@@ -108,6 +108,24 @@ beside it.
 - **A Yes/No pair is always shown Yes, then No** (`displayOptions`). The first option is the default,
   so an author who wanted "International trip?" to start on No typed No first, which flipped that one
   pair against every other. Only the display is reordered; the default is untouched.
+- **A Yes/No question can start from your on-call shifts** (`TemplateQuestion.fromOnCall`, an author's
+  switch, offered only on a single-answer choice that has a Yes and a No). The run's answer starts on
+  Yes when any of its days is on call and on No when none is (`answerFromOnCall`), and a note under the
+  question says what it found or why it couldn't (`onCallNote`), so the starting answer is never
+  unexplained. Items then condition on it like any choice: "work laptop" ticks for `trip type = Work`
+  **or** `on call = Yes` with `conditionsMatch: 'any'`.
+  - **The check and the sentence are one function.** It asks `onCallWarningForDays`, the trip
+    warning's own, so the sheet can never say "not on call" under a Yes. The days are the run's two
+    anchors, and a start with no end is that one day.
+  - **A start, not a pin**, like `fromDates`: a typed answer wins, and a cleared one hands the question
+    back to the shifts.
+  - **Unknown starts on the first option.** No dates, nothing read yet (`useOnCallStore.loaded`), On
+    call not set up, or demo mode gives `onCall: null` and the question starts where any choice does,
+    which is why `resolveAnswers` and `defaultAnswer` take the reading as a required parameter. The
+    MCP replica has no calendar and a scheduled run (`useTemplateStore`) can't import the store that
+    reads one, so both pass null.
+  - **It reads shifts the phone already holds and fetches nothing**, so it needs no switch of its own;
+    On call being off in Settings is what leaves it unknown.
 - **A question can show the destination's forecast under it** (`showForecast`, an author's switch).
   It is the sentence `tripForecast.ts` already writes for the project page ("Paris, 48 to 66°F, rain
   on 2 of 7 days"), fetched through `useDestinationForecast` for the run's place and dates, and

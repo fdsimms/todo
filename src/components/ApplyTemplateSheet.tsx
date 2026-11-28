@@ -32,6 +32,7 @@ import { differenceInCalendarDays } from 'date-fns/differenceInCalendarDays';
 import { useTemplateStore } from '../store/useTemplateStore';
 import { useProjectStore } from '../store/useProjectStore';
 import { useSettingsStore } from '../store/useSettingsStore';
+import { useOnCallStore } from '../store/useOnCallStore';
 import { weatherGearVerdict, type WeatherGearVerdict } from '../utils/tripForecast';
 import { awaySpanOf, awayNights } from '../utils/awayDates';
 import { useDestinationForecast, type DestinationForecastLines } from '../hooks/useDestinationForecast';
@@ -64,6 +65,7 @@ import {
   initialLeafSelection,
   sortCheckedFirst,
   reselectForAnswers,
+  onCallNote,
   questionLabel,
   displayOptions,
   toggleAnswer,
@@ -233,7 +235,16 @@ export function ApplyTemplateSheet({ visible, template: liveTemplate, onClose, p
   const anchors: TemplateAnchors = { start: startAnchor, end: endAnchor };
 
   const questions = useMemo(() => questionsForTree(tree, templatesById), [tree, templatesById]);
-  const answers = resolveAnswers(questions, typedAnswers, anchors);
+  // The on-call shifts, for a question that starts from them. Null until the
+  // phone has read them (nothing marks an event as on call, or demo mode).
+  const onCallSpans = useOnCallStore(s => s.spans);
+  const onCallLoaded = useOnCallStore(s => s.loaded);
+  const dayResetTime = useSettingsStore(s => s.dayResetTime);
+  const onCall = useMemo(
+    () => (onCallLoaded ? { spans: onCallSpans, dayResetTime } : null),
+    [onCallLoaded, onCallSpans, dayResetTime],
+  );
+  const answers = resolveAnswers(questions, typedAnswers, anchors, onCall);
   const people = usePersonStore(useShallow(s => s.people.filter(p => !p.archived)));
   // A 'people' question with nobody on the People screen yet would render an
   // empty picker — exactly the "prompt to start filing your friends" rule 3
@@ -314,7 +325,7 @@ export function ApplyTemplateSheet({ visible, template: liveTemplate, onClose, p
       setSelectedIds(initialLeafSelection(
         freshTree,
         freshQuestions,
-        resolveAnswers(freshQuestions, {}, { start: null, end: null }),
+        resolveAnswers(freshQuestions, {}, { start: null, end: null }, null),
       ));
       setSortStamp(n => n + 1);
       setCollapsedRefIds(new Set());
@@ -800,6 +811,7 @@ export function ApplyTemplateSheet({ visible, template: liveTemplate, onClose, p
                   value={answers[question.id] ?? ''}
                   onChange={value => setTypedAnswers(prev => ({ ...prev, [question.id]: value }))}
                   forecast={question.showForecast ? forecast : null}
+                  note={onCallNote(question, anchors, onCall)}
                   people={people}
                   colors={colors}
                   styles={styles}
@@ -938,13 +950,15 @@ export function ApplyTemplateSheet({ visible, template: liveTemplate, onClose, p
  * one line or wrap ragged, which is a row of pills again inside a box.
  */
 function QuestionRow({
-  question, value, onChange, forecast, people, colors, styles,
+  question, value, onChange, forecast, note, people, colors, styles,
 }: {
   question: TemplateQuestion;
   value: string;
   onChange: (value: string) => void;
   /** The destination forecast to state under the prompt, when this question asks for it. Null draws nothing. */
   forecast: DestinationForecastLines | null;
+  /** What an on-call question found, or why it found nothing (`onCallNote`). Null draws nothing. */
+  note: string | null;
   /** Only read for a `'people'` question — guaranteed non-empty when one reaches this row, see visibleQuestions above. */
   people: Person[];
   colors: Colors;
@@ -960,6 +974,7 @@ function QuestionRow({
           {forecast.gap && <Text style={styles.forecastGap}>{forecast.gap}</Text>}
         </View>
       )}
+      {note && <Text style={styles.forecastLine}>{note}</Text>}
       {question.kind === 'choice' ? (
         <View style={styles.answerRow}>
           {displayOptions(question).map(option => {

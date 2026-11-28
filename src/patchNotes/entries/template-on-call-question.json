@@ -1,0 +1,1 @@
+{ "message": "A template question can now answer itself from your on-call shifts. Turn on \"Answer from my on-call shifts\" on a Yes/No question and it starts on Yes when the trip's dates overlap a shift, with a line under it saying so.", "date": "2026-11-28" }

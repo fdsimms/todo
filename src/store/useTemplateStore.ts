@@ -701,7 +701,10 @@ export const useTemplateStore = create<TemplateStore>((set, get) => ({
       try {
         const tree = buildApplyTree(template.items, template.id, templatesById);
         const questions = questionsForTree(tree, templatesById);
-        const answers = resolveAnswers(questions, {}, due.anchors);
+        // No on-call reading: this store can't import the calendar-reading one (it
+        // pulls react-native into every test that loads a store), and nobody is
+        // there to be asked, so an on-call question starts on its first option.
+        const answers = resolveAnswers(questions, {}, due.anchors, null);
         const selectedIds = initialLeafSelection(tree, questions, answers);
         if (selectedIds.size === 0) continue;
 

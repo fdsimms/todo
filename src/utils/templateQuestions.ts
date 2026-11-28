@@ -22,6 +22,7 @@
 import { differenceInCalendarDays } from 'date-fns/differenceInCalendarDays';
 import { startOfDay } from 'date-fns/startOfDay';
 import type { TaskTemplate, TemplateItem, TemplateItemCondition, TemplateItemVariant, TemplateQuestion, WeatherCondition } from '../types';
+import { onCallWarningForDays, type OnCallSpan } from './onCall';
 import type { ApplyTreeNode, TemplateAnchors } from './templateUtils';
 import { placeholderKey, answerValues, encodeAnswerValues, leafIdsUnder } from './templateUtils';
 
@@ -87,9 +88,77 @@ export function answerFromDates(question: TemplateQuestion, anchors: TemplateAnc
 }
 
 /**
+ * The user's on-call shifts as the apply sheet holds them (`useOnCallStore`), or
+ * null when they can't be known: nothing marks an event as on call, the read
+ * hasn't landed, or this is demo mode. A caller with no calendar (the MCP) passes
+ * null, and a question that asks for it then starts where any choice does.
+ */
+export interface OnCallReading {
+  spans: readonly OnCallSpan[];
+  dayResetTime: string;
+}
+
+/**
+ * The sentence for the days a run covers when any of them is on call, or null
+ * when none is (or there is no start date). **One function for the check and the
+ * words**, since `onCallWarningForDays` is what the trip warning already says and
+ * a second reading of the same spans could disagree with it. The end date is
+ * optional and a run with only a start is that one day.
+ */
+export function onCallLineFor(anchors: TemplateAnchors, reading: OnCallReading): string | null {
+  if (!anchors.start) return null;
+  const last = anchors.end && anchors.end >= anchors.start ? anchors.end : anchors.start;
+  return onCallWarningForDays(reading.spans, anchors.start, last, reading.dayResetTime);
+}
+
+/** The "Yes" and "No" options of a question, matched without regard to case, or null when it has no such pair. */
+function yesNoOptions(options: readonly string[]): { yes: string; no: string } | null {
+  const yes = options.find(o => o.trim().toLowerCase() === 'yes');
+  const no = options.find(o => o.trim().toLowerCase() === 'no');
+  return yes !== undefined && no !== undefined ? { yes, no } : null;
+}
+
+/** Whether a question can take its answer off the on-call shifts: a single-answer choice with a Yes and a No. */
+export function canAnswerFromOnCall(question: Pick<TemplateQuestion, 'kind' | 'multiple' | 'options'>): boolean {
+  return question.kind === 'choice' && !question.multiple && yesNoOptions(question.options) !== null;
+}
+
+/**
+ * What an "On call during this trip?" question reads off the run's dates: Yes
+ * when any day is on call, No when none is, null when it can't tell (not that
+ * kind of question, no dates yet, or the shifts aren't known), so the question
+ * starts on its first option as any choice does.
+ */
+export function answerFromOnCall(
+  question: TemplateQuestion,
+  anchors: TemplateAnchors,
+  onCall: OnCallReading | null,
+): string | null {
+  if (!question.fromOnCall || !canAnswerFromOnCall(question) || !onCall || !anchors.start) return null;
+  const pair = yesNoOptions(question.options)!;
+  return onCallLineFor(anchors, onCall) !== null ? pair.yes : pair.no;
+}
+
+/**
+ * The line the apply sheet shows under a question that reads the on-call shifts,
+ * saying what it found or why it found nothing, so the starting answer is never
+ * unexplained. Null for any other question.
+ */
+export function onCallNote(
+  question: TemplateQuestion,
+  anchors: TemplateAnchors,
+  onCall: OnCallReading | null,
+): string | null {
+  if (!question.fromOnCall || !canAnswerFromOnCall(question)) return null;
+  if (!onCall) return 'Your on-call shifts can\u2019t be read, so pick the answer yourself.';
+  if (!anchors.start) return 'Pick the trip dates to check your on-call shifts.';
+  return onCallLineFor(anchors, onCall) ?? 'You\u2019re not on call on these dates.';
+}
+
+/**
  * What a question's field starts at, before anyone touches it: the dates when
- * it reads them, then the author's own default, then — for a choice — its
- * first option.
+ * it reads them, then the on-call shifts, then the author's own default, then —
+ * for a choice — its first option.
  *
  * **A choice defaults to its first option**, deliberately rather than to
  * unanswered: an item conditioned on "Work" has to be either ticked or not the
@@ -99,9 +168,15 @@ export function answerFromDates(question: TemplateQuestion, anchors: TemplateAnc
  * RecipeComponent.choiceGroup), so ordering the options *is* saying which is
  * usual.
  */
-export function defaultAnswer(question: TemplateQuestion, anchors: TemplateAnchors): string {
+export function defaultAnswer(
+  question: TemplateQuestion,
+  anchors: TemplateAnchors,
+  onCall: OnCallReading | null,
+): string {
   const fromDates = answerFromDates(question, anchors);
   if (fromDates !== null) return fromDates;
+  const fromOnCall = answerFromOnCall(question, anchors, onCall);
+  if (fromOnCall !== null) return fromOnCall;
   if (question.kind === 'choice') {
     const first = question.options[0] ?? '';
     return question.multiple && first ? encodeAnswerValues([first]) : first;
@@ -129,11 +204,12 @@ export function resolveAnswers(
   questions: readonly TemplateQuestion[],
   typed: Record<string, string>,
   anchors: TemplateAnchors,
+  onCall: OnCallReading | null,
 ): Record<string, string> {
   const resolved: Record<string, string> = {};
   for (const question of questions) {
     const entered = (typed[question.id] ?? '').trim();
-    resolved[question.id] = entered || defaultAnswer(question, anchors);
+    resolved[question.id] = entered || defaultAnswer(question, anchors, onCall);
   }
   return resolved;
 }
@@ -500,6 +576,7 @@ export function describeQuestion(question: TemplateQuestion): string {
   if (question.kind === 'choice') {
     parts.push(question.options.length > 0 ? question.options.join(' · ') : 'No answers yet');
     if (question.multiple) parts.push('Pick any');
+    if (question.fromOnCall) parts.push('From your on-call shifts');
   } else if (question.kind === 'number') {
     parts.push(
       question.fromDates === 'none'

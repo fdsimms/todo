@@ -12,6 +12,7 @@ import { TITLE_MAX_LENGTH } from '../types';
 import { useTemplateStore } from '../store/useTemplateStore';
 import { useColors } from '../theme/ThemeContext';
 import { spacing, radius, font, fontWeight, interaction, type Colors } from '../theme';
+import { canAnswerFromOnCall } from '../utils/templateQuestions';
 import { haptics } from '../utils/haptics';
 import { confirmDelete } from '../utils/confirmDelete';
 import { animateLayout } from '../utils/layoutAnimation';
@@ -90,6 +91,7 @@ export function TemplateQuestionSheet({ visible, templateId, question, onClose }
   const [fromDates, setFromDates] = useState<TemplateQuestionSource>('none');
   const [multiple, setMultiple] = useState(false);
   const [showForecast, setShowForecast] = useState(false);
+  const [fromOnCall, setFromOnCall] = useState(false);
   const [itemsSheetVisible, setItemsSheetVisible] = useState(false);
 
   useEffect(() => {
@@ -102,6 +104,7 @@ export function TemplateQuestionSheet({ visible, templateId, question, onClose }
     setFromDates(question?.fromDates ?? 'none');
     setMultiple(question?.multiple ?? false);
     setShowForecast(question?.showForecast ?? false);
+    setFromOnCall(question?.fromOnCall ?? false);
     setItemsSheetVisible(false);
   }, [visible, question]);
 
@@ -146,6 +149,8 @@ export function TemplateQuestionSheet({ visible, templateId, question, onClose }
       fromDates: kind === 'number' ? fromDates : ('none' as TemplateQuestionSource),
       multiple: kind === 'choice' && multiple,
       showForecast: kind === 'choice' && showForecast,
+      // Only while the options are still a Yes and a No, so a saved flag never outlives what it needs.
+      fromOnCall: fromOnCall && canAnswerFromOnCall({ kind, multiple, options: cleanedOptions }),
     };
     if (question) updateQuestion(templateId, question.id, values);
     else addQuestion(templateId, values);
@@ -275,6 +280,25 @@ export function TemplateQuestionSheet({ visible, templateId, question, onClose }
             </View>
             <Toggle value={showForecast} />
           </TouchableOpacity>
+          {canAnswerFromOnCall({ kind, multiple, options }) && (
+            <TouchableOpacity
+              style={styles.switchRow}
+              activeOpacity={interaction.activeOpacity}
+              onPress={() => { haptics.tap(); setFromOnCall(v => !v); }}
+              accessibilityRole="switch"
+              accessibilityState={{ checked: fromOnCall }}
+              accessibilityLabel="Answer from my on-call shifts"
+            >
+              <View style={styles.switchText}>
+                <Text style={styles.switchLabel}>Answer from my on-call shifts</Text>
+                <HelpText style={styles.note}>
+                  Starts on Yes when the trip’s dates overlap a shift, and on No when they don’t.
+                  Needs On call set up in Settings. You can still change the answer.
+                </HelpText>
+              </View>
+              <Toggle value={fromOnCall} />
+            </TouchableOpacity>
+          )}
         </View>
       )}
 

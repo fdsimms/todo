@@ -49,6 +49,7 @@ import type {
 import { stepMedicationError } from './taskFields';
 import { deliverableOptionsFor } from '../../src/utils/deliverables';
 import { parseSunAnchor, SUN_OFFSET_LIMIT } from '../../src/utils/sunTimes';
+import { canAnswerFromOnCall } from '../../src/utils/templateQuestions';
 import { RUN_PLACEHOLDER, itemPlaceholders, placeholderKey, wouldCreateCycle } from '../../src/utils/templateUtils';
 import { MIN_ROTATION_ITEMS, rotationMemberTitle, rotationMemberToInput, type RotationMemberInput } from '../../src/utils/rotation';
 
@@ -96,6 +97,8 @@ export interface QuestionPlan {
   multiple?: boolean;
   /** A choice only: the apply sheet states the destination forecast under the question. */
   showForecast?: boolean;
+  /** A single-answer Yes/No choice only: starts on Yes when the run's dates overlap an on-call shift. The phone reads the shifts; over MCP it starts on its first option. */
+  fromOnCall?: boolean;
 }
 
 export interface ConditionPlan {
@@ -290,6 +293,14 @@ export function validateTemplatePlan(
       // Dropped silently by the normalizer for every other kind, which reads as
       // the flag simply not taking rather than as a mistake.
       errors.push(`multiple and showForecast only apply to a choice question, not "${question.name ?? question.key ?? question.prompt}".`);
+    }
+
+    if (question.fromOnCall && !canAnswerFromOnCall({
+      kind: question.kind, multiple: question.multiple, options: question.options ?? [],
+    })) {
+      // Dropped silently by the normalizer for anything else, which reads as the
+      // flag simply not taking rather than as a mistake.
+      errors.push(`fromOnCall needs a choice question with a Yes and a No option that takes one answer, not "${question.name ?? question.key ?? question.prompt}".`);
     }
 
     if (question.kind === 'people') {
@@ -698,6 +709,7 @@ export function templateToPlan(template: TaskTemplate): TemplatePlan & { id: str
       ...(q.fromDates !== 'none' ? { fromDates: q.fromDates } : {}),
       ...(q.multiple ? { multiple: true } : {}),
       ...(q.showForecast ? { showForecast: true } : {}),
+      ...(q.fromOnCall ? { fromOnCall: true } : {}),
     })),
     items: template.items.map(item => {
       const { groupId, conditions, variants, refTemplateId, refTemplateName, answerGate, blockedByItemIds, chainEnabled, chainItems, chainIndex, rotationEnabled, rotationItems, ...fields } = item;

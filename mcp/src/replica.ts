@@ -6669,7 +6669,9 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
       const leaveOut = new Set((run.leaveOut ?? []).flatMap(leavesFor));
       if (errors.length > 0) throw new Error(errors.join(' '));
 
-      const answers = templateQuestions.resolveAnswers(questions, typed, anchors);
+      const answers = // No calendar here, so an "on call" question starts on its first answer unless
+      // the run passes one (the phone is what reads the shifts).
+      templateQuestions.resolveAnswers(questions, typed, anchors, null);
       const byDefault = templateQuestions.initialLeafSelection(tree, questions, answers);
       const selected = new Set(byDefault);
       for (const id of include) selected.add(id);
