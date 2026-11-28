@@ -27,6 +27,9 @@ import {
   encodeAnswerValues,
   toggleAnswer,
   displayOptions,
+  answerFromOnCall,
+  onCallNote,
+  canAnswerFromOnCall,
 } from '../utils/templateQuestions';
 import { normalizeTemplateItem, normalizeTemplateQuestion, buildApplyTree, substitutePlaceholders } from '../utils/templateUtils';
 import type { TaskTemplate, TemplateItem, TemplateQuestion } from '../types';
@@ -110,18 +113,18 @@ describe('defaultAnswer', () => {
   const noAnchors = { start: null, end: null };
 
   it('starts a choice on its first option', () => {
-    expect(defaultAnswer(makeQuestion(), noAnchors)).toBe('Work');
+    expect(defaultAnswer(makeQuestion(), noAnchors, null)).toBe('Work');
   });
 
   it('starts a text/number question on its authored default', () => {
-    expect(defaultAnswer(makeQuestion({ kind: 'text', options: [], defaultValue: 'Portland' }), noAnchors))
+    expect(defaultAnswer(makeQuestion({ kind: 'text', options: [], defaultValue: 'Portland' }), noAnchors, null))
       .toBe('Portland');
   });
 
   it('prefers the dates to the authored default', () => {
     const question = { ...nights, defaultValue: '3' };
-    expect(defaultAnswer(question, noAnchors)).toBe('3');
-    expect(defaultAnswer(question, { start: new Date('2026-03-03'), end: new Date('2026-03-05') })).toBe('2');
+    expect(defaultAnswer(question, noAnchors, null)).toBe('3');
+    expect(defaultAnswer(question, { start: new Date('2026-03-03'), end: new Date('2026-03-05') }, null)).toBe('2');
   });
 
   // Not the choice rule above (first option): a 'people' question starts at
@@ -129,7 +132,7 @@ describe('defaultAnswer', () => {
   // for this kind, which is what makes this safe for an unattended run.
   it('starts a people question at nobody', () => {
     const question = normalizeTemplateQuestion({ kind: 'people', name: 'ignored', defaultValue: 'ignored' });
-    expect(defaultAnswer(question, noAnchors)).toBe('');
+    expect(defaultAnswer(question, noAnchors, null)).toBe('');
   });
 });
 
@@ -137,12 +140,12 @@ describe('resolveAnswers', () => {
   const anchors = { start: new Date('2026-03-03'), end: new Date('2026-03-10') };
 
   it('takes what was typed over the default', () => {
-    expect(resolveAnswers([nights], { 'q-nights': '2' }, anchors)['q-nights']).toBe('2');
+    expect(resolveAnswers([nights], { 'q-nights': '2' }, anchors, null)['q-nights']).toBe('2');
   });
 
   // Clearing the box is how a field is handed back to the dates.
   it('treats an emptied answer as untouched', () => {
-    expect(resolveAnswers([nights], { 'q-nights': '  ' }, anchors)['q-nights']).toBe('7');
+    expect(resolveAnswers([nights], { 'q-nights': '  ' }, anchors, null)['q-nights']).toBe('7');
   });
 });
 
@@ -197,7 +200,7 @@ describe('personIdsForAnswers', () => {
   // question, because resolveAnswers falls back to defaultAnswer — and
   // defaultAnswer never gives this kind anything but ''.
   it('is empty for an unattended run, even with a people question on the template', () => {
-    const answers = resolveAnswers([whoQuestion], {}, { start: null, end: null });
+    const answers = resolveAnswers([whoQuestion], {}, { start: null, end: null }, null);
     expect(personIdsForAnswers([whoQuestion], answers)).toEqual([]);
   });
 });
@@ -616,12 +619,12 @@ describe('a question that takes several answers', () => {
   });
 
   it('starts on the first option, like any choice', () => {
-    expect(answerValues(defaultAnswer(trip, NO_DATES))).toEqual(['Work']);
-    expect(defaultAnswer({ ...trip, multiple: false }, NO_DATES)).toBe('Work');
+    expect(answerValues(defaultAnswer(trip, NO_DATES, null))).toEqual(['Work']);
+    expect(defaultAnswer({ ...trip, multiple: false }, NO_DATES, null)).toBe('Work');
   });
 
   it('toggles a pick in the question\'s own option order, and keeps the last one', () => {
-    let answer = defaultAnswer(trip, NO_DATES);
+    let answer = defaultAnswer(trip, NO_DATES, null);
     answer = toggleAnswer(trip, answer, 'Camping');
     answer = toggleAnswer(trip, answer, 'Beach');
     expect(answerValues(answer)).toEqual(['Work', 'Beach', 'Camping']);
@@ -672,7 +675,7 @@ describe('displayOptions', () => {
   it('always shows a Yes/No pair as Yes then No, leaving the default alone', () => {
     const flipped = makeQuestion({ options: ['No', 'Yes'] });
     expect(displayOptions(flipped)).toEqual(['Yes', 'No']);
-    expect(defaultAnswer(flipped, NO_DATES)).toBe('No');
+    expect(defaultAnswer(flipped, NO_DATES, null)).toBe('No');
     expect(displayOptions(makeQuestion({ options: ['yes', 'no'] }))).toEqual(['yes', 'no']);
   });
 
@@ -702,5 +705,81 @@ describe('sortCheckedFirst', () => {
   it('does not mutate the tree it was given', () => {
     sortCheckedFirst(tree, new Set(['d']));
     expect(ids(tree)).toEqual(['a', 'b', 'c', 'd']);
+  });
+});
+
+describe('a question that reads the on-call shifts', () => {
+  const onCallQ = makeQuestion({
+    id: 'q-oncall', name: 'on call', prompt: 'On call during this trip?', options: ['Yes', 'No'], fromOnCall: true,
+  });
+  // Fixtures are local times. A shift from 6 PM on the 5th to 6 PM on the 6th.
+  const shift = { start: new Date(2026, 2, 5, 18).getTime(), end: new Date(2026, 2, 6, 18).getTime(), allDay: false };
+  const reading = { spans: [shift], dayResetTime: '04:00' };
+  const during = { start: new Date(2026, 2, 4, 12), end: new Date(2026, 2, 8, 12) };
+  const before = { start: new Date(2026, 2, 10, 12), end: new Date(2026, 2, 12, 12) };
+
+  it('answers Yes when a day of the run is on call and No when none is', () => {
+    expect(answerFromOnCall(onCallQ, during, reading)).toBe('Yes');
+    expect(answerFromOnCall(onCallQ, before, reading)).toBe('No');
+  });
+
+  it('answers a run with only a start date as that one day', () => {
+    expect(answerFromOnCall(onCallQ, { start: new Date(2026, 2, 5, 12), end: null }, reading)).toBe('Yes');
+    expect(answerFromOnCall(onCallQ, { start: new Date(2026, 2, 9, 12), end: null }, reading)).toBe('No');
+  });
+
+  it('returns the options as the author spelled them, whatever the order', () => {
+    const flipped = { ...onCallQ, options: ['no', 'YES'] };
+    expect(answerFromOnCall(flipped, during, reading)).toBe('YES');
+    expect(answerFromOnCall(flipped, before, reading)).toBe('no');
+  });
+
+  it('cannot tell, and starts on the first option, with no dates or no shifts read', () => {
+    expect(answerFromOnCall(onCallQ, { start: null, end: null }, reading)).toBeNull();
+    expect(answerFromOnCall(onCallQ, during, null)).toBeNull();
+    expect(defaultAnswer(onCallQ, during, null)).toBe('Yes');
+    expect(defaultAnswer({ ...onCallQ, options: ['No', 'Yes'] }, during, null)).toBe('No');
+  });
+
+  it('does nothing unless the question asks for it and is a single-answer Yes/No', () => {
+    expect(answerFromOnCall({ ...onCallQ, fromOnCall: false }, during, reading)).toBeNull();
+    expect(answerFromOnCall({ ...onCallQ, options: ['Work', 'Beach'] }, during, reading)).toBeNull();
+    expect(answerFromOnCall({ ...onCallQ, multiple: true }, during, reading)).toBeNull();
+    expect(canAnswerFromOnCall({ kind: 'text', multiple: false, options: ['Yes', 'No'] })).toBe(false);
+  });
+
+  it('lets a typed answer win and a cleared one hand the question back to the dates', () => {
+    expect(resolveAnswers([onCallQ], { 'q-oncall': 'No' }, during, reading)['q-oncall']).toBe('No');
+    expect(resolveAnswers([onCallQ], { 'q-oncall': '' }, during, reading)['q-oncall']).toBe('Yes');
+  });
+
+  it('ticks an item conditioned on it, alongside a work trip', () => {
+    const laptop = normalizeTemplateItem({
+      id: 'laptop', title: 'Work laptop', conditionsMatch: 'any',
+      conditions: [
+        { questionId: 'q-type', values: ['Work'] },
+        { questionId: 'q-oncall', values: ['Yes'] },
+      ],
+    });
+    const tripType = makeQuestion({ options: ['Beach', 'Work'] });
+    const answers = resolveAnswers([tripType, onCallQ], {}, during, reading);
+    expect(answers['q-type']).toBe('Beach');
+    expect(itemMatchesAnswers(laptop, [tripType, onCallQ], answers)).toBe(true);
+    const off = resolveAnswers([tripType, onCallQ], {}, before, reading);
+    expect(itemMatchesAnswers(laptop, [tripType, onCallQ], off)).toBe(false);
+  });
+
+  it('says what it found, or why it found nothing', () => {
+    expect(onCallNote(onCallQ, during, reading)).toBe('You\u2019re on call on 1 of these 5 days');
+    expect(onCallNote(onCallQ, before, reading)).toBe('You\u2019re not on call on these dates.');
+    expect(onCallNote(onCallQ, { start: null, end: null }, reading)).toBe('Pick the trip dates to check your on-call shifts.');
+    expect(onCallNote(onCallQ, during, null)).toBe('Your on-call shifts can\u2019t be read, so pick the answer yourself.');
+    expect(onCallNote({ ...onCallQ, fromOnCall: false }, during, reading)).toBeNull();
+  });
+
+  it('is dropped by the normalizer for anything but a single-answer choice', () => {
+    expect(normalizeTemplateQuestion({ ...onCallQ }).fromOnCall).toBe(true);
+    expect(normalizeTemplateQuestion({ ...onCallQ, multiple: true }).fromOnCall).toBe(false);
+    expect(normalizeTemplateQuestion({ ...onCallQ, kind: 'number' }).fromOnCall).toBe(false);
   });
 });

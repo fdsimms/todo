@@ -114,6 +114,7 @@ import { addMilestone, deleteMilestone, listMilestones, updateMilestone } from '
 import { addExperiment, deleteExperiment, listExperiments, planExperiment, startExperiment, stopExperiment, updateExperiment } from './experimentTools';
 import { addCookware, deleteCookware, listCookware, updateCookware } from './cookwareTools';
 import { listCopyFlags, resolveCopyFlag } from './copyFlagTools';
+import { AUDIT_BATCH_MAX, auditFindings, closeAuditFindings, createAuditStore, listAudits, nextAuditBatch, recordAudit, type AuditStore } from './contentAudits';
 import { DEFAULT_FAST_LIMIT, MAX_FAST_LIMIT, listFasts } from './fastTools';
 import {
   DEFAULT_EXERCISE_LIMIT, MAX_EXERCISE_LIMIT, deleteGym, deleteProgram, deleteRoutine, deleteRoutineGroup, deleteWorkout, exerciseHistory, listExercises, createExercise, updateExercise,
@@ -178,6 +179,18 @@ const syncGateByReplica = new WeakMap<Replica, SyncGate>();
  * and this file builds a fresh server for each.
  */
 const confirmTokensByReplica = new WeakMap<Replica, ConfirmTokens>();
+
+/** Each replica's content audit records (contentAudits.ts): the server's own bookkeeping, apart from the replica. */
+const auditStoreByReplica = new WeakMap<Replica, AuditStore>();
+
+function auditStoreFor(replica: Replica): AuditStore {
+  let store = auditStoreByReplica.get(replica);
+  if (!store) {
+    store = createAuditStore(process.env.AUDIT_STORE_PATH ?? ':memory:');
+    auditStoreByReplica.set(replica, store);
+  }
+  return store;
+}
 
 function confirmTokensFor(replica: Replica): ConfirmTokens {
   let tokens = confirmTokensByReplica.get(replica);
@@ -1225,6 +1238,47 @@ export function buildMcpServer(replica: Replica, scope: AuthScope = 'read'): Mcp
     }
   );
 
+  // Content audits (contentAudits.ts): judgment checklists, a batch at a time, remembered per item.
+  const audits = auditStoreFor(replica);
+  server.tool(
+    'list_audits',
+    'The content audits there are: checklists you work through by reading recipes, templates or grocery items, for what needs judgment (lint_recipes, template_library_check and catalog_audit cover the rest). For each: its checks, how many items are checked against the current checks and how many are due (never checked, edited since, or a check changed since), its open findings, its last run (when, by whom, how many items and findings), and byMonth, the share of items with findings each recent month. Run one with next_audit_batch.',
+    {},
+    async () => json(await withFresh(() => listAudits(replica, audits)))
+  );
+
+  server.tool(
+    'next_audit_batch',
+    `The next items due for an audit (list_audits names them), with its checks. Each item has its content (what get_recipe or get_template shows, or a grocery item's name, aisle, quantity and note), why it's due, the checks due on it, and its itemId and contentHash, which record_audit needs back. Judge each item against each check due on it; a finding is something you're confident is wrong, not a matter of taste. Then call record_audit with every item you checked, passed or not, before fixing anything.`,
+    {
+      audit: z.string().min(1),
+      limit: z.number().int().min(1).max(AUDIT_BATCH_MAX).optional().describe('Default 10.'),
+    },
+    async input => {
+      try {
+        return json(await withFresh(() => nextAuditBatch(replica, audits, input)));
+      } catch (e) {
+        return json({ error: e instanceof Error ? e.message : 'Could not read that audit.' });
+      }
+    }
+  );
+
+  server.tool(
+    'audit_findings',
+    'What the audits found that nobody has acted on yet, oldest first: each finding\'s id, audit, check, item (id and name), problem and suggested fix, when and by whom. Show them to the person; fix one with the item\'s own write tool once they agree, then close it with close_audit_findings.',
+    {
+      audit: z.string().min(1).optional().describe('Only this audit\'s.'),
+      limit: z.number().int().min(1).max(200).optional().describe('Default 50.'),
+    },
+    async input => {
+      try {
+        return json(auditFindings(audits, input));
+      } catch (e) {
+        return json({ error: e instanceof Error ? e.message : 'Could not list the findings.' });
+      }
+    }
+  );
+
   server.tool(
     'list_meal_plan',
     `Meals planned over a range of days. Defaults to the ${DEFAULT_PLAN_DAYS} days from today. pool lists the meals chosen for those weeks with no day yet (the app's "Recipe pool" card); they are not on the plan until place_pool_meal gives them a day. skipped lists the meals the person marked skipped (set_meal_skipped); food logged in the same meal outranks a skip.`,
@@ -1435,6 +1489,51 @@ export function buildMcpServer(replica: Replica, scope: AuthScope = 'read'): Mcp
     (server as unknown as { tool: unknown }).tool = guarded;
     registerWriteTools(server, replica, withWrite);
     (server as unknown as { tool: typeof plain }).tool = plain;
+
+    // An audit's own records, outside the guard: they are the server's bookkeeping in their own file,
+    // never the replica, so there is nothing for a preview to show or Activity to list
+    // (docs/arch/mcp-server.md, "Content audits"). Still write-scoped: the read credential buys no writing.
+    const auditStore = auditStoreFor(replica);
+    server.tool(
+      'record_audit',
+      'Saves which items you checked for an audit, from next_audit_batch: every item passed or not, with the findings on each. checkedBy is who did the checking (your model\'s name, or "user"). Call it right after checking a batch, before fixing anything: an item edited since next_audit_batch read it is refused, with the reason. Leave out a finding the person has already dismissed. Findings are listed by audit_findings. This changes only the audit records on the server, nothing in the app, so it needs no preview.',
+      {
+        audit: z.string().min(1),
+        checked: z.array(z.object({
+          itemId: z.string().min(1).describe('As next_audit_batch gave it.'),
+          contentHash: z.string().min(1).describe('As next_audit_batch gave it.'),
+          findings: z.array(z.object({
+            check: z.string().min(1).describe('The id of the check that failed.'),
+            problem: z.string().min(1).describe('What\'s wrong, in a sentence the person will read.'),
+            suggestion: z.string().optional().describe('The fix you\'d make.'),
+          })).optional().describe('Empty or left out when it passed every check due on it.'),
+        })).max(AUDIT_BATCH_MAX),
+        checkedBy: z.string(),
+      },
+      async input => {
+        try {
+          return json(await withFresh(() => recordAudit(replica, auditStore, input)));
+        } catch (e) {
+          return json({ error: e instanceof Error ? e.message : 'Could not record that audit.' });
+        }
+      }
+    );
+
+    server.tool(
+      'close_audit_findings',
+      'Closes audit findings once the person has decided: "fixed" (the change was made) or "dismissed" (not a problem after all). This changes only the audit records on the server, nothing in the app, so it needs no preview.',
+      {
+        findingIds: z.array(z.number().int()).min(1),
+        how: z.enum(['fixed', 'dismissed']),
+      },
+      async input => {
+        try {
+          return json(closeAuditFindings(auditStore, input));
+        } catch (e) {
+          return json({ error: e instanceof Error ? e.message : 'Could not close those findings.' });
+        }
+      }
+    );
     // The preview as its own read-only tool (annotations: toolAnnotations.ts),
     // so looking at a change does not ask for the approval the change does.
     server.tool(
@@ -1638,6 +1737,7 @@ const questionsSchema = z.array(z.object({
   fromDates: z.enum(QUESTION_SOURCES as unknown as [string, ...string[]]).optional()
     .describe('A number question can take its answer off the anchor dates. nights is end minus start (the 3rd to the 10th is 7); days counts both end days (8). A typed answer wins over the dates. An item can be conditioned on a number with min/max ("only if days > 5" is min 6).'),
   multiple: z.boolean().optional().describe('A choice question only: a run may pick several answers. An item with a condition on it is ticked when any picked answer is one of its values, and a variant applies when its answer is among those picked. A title shows the picks joined with ", ". Starts on the first option, and one pick always stays.'),
+  fromOnCall: z.boolean().optional().describe('A choice question with a Yes and a No option, one answer only: on the phone the apply sheet starts it on Yes when the run\'s dates overlap one of the person\'s on-call shifts and on No when they do not, and says so under the question. Items can then be conditioned on it like any other choice (an "On call" answer of Yes ticks the work laptop). Over MCP there is no calendar, so a run starts on the first option unless it passes an answer.'),
   showForecast: z.boolean().optional().describe('A choice question only: the apply sheet states the destination forecast for the run\'s dates under this question ("Paris, 48 to 66°F, rain on 2 of 7 days"), to help whoever answers it. It only states; it never answers the question or ticks anything. Needs a destination and dates, and the Destination forecast setting on.'),
 })).optional();
 const scheduleSchema = z.object({

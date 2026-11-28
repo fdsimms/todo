@@ -124,6 +124,18 @@ describe('searchExercises filters', () => {
   });
 });
 
+describe('searchExercises plurals', () => {
+  it('finds the singular names from a plural search', () => {
+    const curls = searchExercises([], 'curls').map(r => r.exercise.name);
+    expect(curls.length).toBeGreaterThan(0);
+    expect(curls).toEqual(searchExercises([], 'curl').map(r => r.exercise.name));
+  });
+
+  it('still matches a word ending in s as typed', () => {
+    expect(searchExercises([], 'press').length).toBeGreaterThan(0);
+  });
+});
+
 describe('searchExercises', () => {
   it('still finds a specific machine by the word machine, and by its own name', () => {
     const machine = searchExercises([], 'machine').map(r => r.exercise.id);

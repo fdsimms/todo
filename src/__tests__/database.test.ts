@@ -2159,6 +2159,7 @@ describe('Templates', () => {
       fromDates: 'nights' as const,
       multiple: false,
       showForecast: false,
+      fromOnCall: false,
     }, {
       id: 'q2',
       name: 'weather',
@@ -2169,6 +2170,18 @@ describe('Templates', () => {
       fromDates: 'none' as const,
       multiple: true,
       showForecast: true,
+      fromOnCall: false,
+    }, {
+      id: 'q3',
+      name: 'on call',
+      prompt: 'On call during this trip?',
+      kind: 'choice' as const,
+      options: ['Yes', 'No'],
+      defaultValue: '',
+      fromDates: 'none' as const,
+      multiple: false,
+      showForecast: false,
+      fromOnCall: true,
     }];
     dbInsertTemplate(makeTemplate({ questions }));
     expect(dbGetAllTemplates()[0].questions).toEqual(questions);
@@ -2198,6 +2211,7 @@ describe('Templates', () => {
       fromDates: 'none',
       multiple: false,
       showForecast: false,
+      fromOnCall: false,
     });
   });
 
