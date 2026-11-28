@@ -41,6 +41,15 @@ describe('the experiment tools', () => {
     expect(list.rules).toMatch(/does not show the experiment caused it/);
   });
 
+  it('sets, replaces and reads the angles photographed, cleaned like the phone does', () => {
+    const { experiment } = addExperiment(replica, { label: 'Minoxidil', photoAngles: [' Hairline ', 'hairline', 'Crown'] });
+    expect(experiment.photoAngles).toEqual(['Hairline', 'Crown']);
+    expect(updateExperiment(replica, experiment.id, { photoAngles: ['Front'] }).experiment.photoAngles).toEqual(['Front']);
+    expect(updateExperiment(replica, experiment.id, { photoAngles: [] }).experiment.photoAngles).toEqual([]);
+    expect(addExperiment(replica, { label: 'No dairy' }).experiment.photoAngles).toEqual([]);
+    expect(listExperiments(replica).rules).toMatch(/never claim to have seen one/);
+  });
+
   it('starts one on the days named, anchored at noon, with a baseline of the same length', () => {
     const { experiment } = addExperiment(replica, {
       label: 'No caffeine after noon',

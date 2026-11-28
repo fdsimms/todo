@@ -108,6 +108,7 @@ import { parseFoodNutrition, serializeFoodNutrition } from '../utils/foodNutriti
 import { parseRecipeSources, serializeRecipeSources } from '../utils/recipeSourcesCodec';
 import { parseUnavailableProductIds, productKeyFor } from '../utils/groceryProduct';
 import { parseChainItems } from '../utils/chain';
+import { parseExperimentPhotos, serializeExperimentPhotos } from '../utils/experimentPhotos';
 import { parseMedicationExtras } from '../utils/medicationLog';
 import { parseRotationItems, parseRotationLastDone, parseRotationLog, parseRotationPlan } from '../utils/rotation';
 import { parseFollowUpTaskDraft } from '../utils/followUpTask';
@@ -2658,6 +2659,10 @@ function runInitDatabase(): void {
     'ALTER TABLE experiments ADD COLUMN days INTEGER',
     // Experiment.startedAt: NULL on every existing experiment, so its whole first day counts.
     'ALTER TABLE experiments ADD COLUMN started_at TEXT',
+    // Experiment.photoAngles and Experiment.photos: NULL on every existing
+    // experiment, which tracks no photos. `photos` is device-local.
+    'ALTER TABLE experiments ADD COLUMN photo_angles TEXT',
+    'ALTER TABLE experiments ADD COLUMN photos TEXT',
   ];
   // Asking SQLite for a table's columns once is cheaper than handing it every
   // ALTER for that table and catching the duplicate-column error, and by the
@@ -8413,7 +8418,22 @@ function rowToExperiment(row: Record<string, unknown>): Experiment {
     startedAt: (row.started_at as string | null) ?? null,
     symptoms,
     note: (row.note as string | null) ?? null,
+    ...experimentPhotoFields(row),
     createdAt: row.created_at as string,
+  };
+}
+
+/** The photo columns, each left out when empty so an experiment that tracks none reads as it always did. */
+function experimentPhotoFields(row: Record<string, unknown>): Pick<Experiment, 'photoAngles' | 'photos'> {
+  let angles: string[] = [];
+  try {
+    const parsed = JSON.parse((row.photo_angles as string) ?? '[]');
+    if (Array.isArray(parsed)) angles = parsed.filter((a): a is string => typeof a === 'string');
+  } catch { /* keep none */ }
+  const photos = parseExperimentPhotos(row.photos);
+  return {
+    ...(angles.length > 0 ? { photoAngles: angles } : {}),
+    ...(photos.length > 0 ? { photos } : {}),
   };
 }
 
@@ -8430,21 +8450,25 @@ const dayColumn = (iso: string | null): string => iso ?? '';
 
 export function dbInsertExperiment(experiment: Experiment): void {
   db.runSync(
-    `INSERT INTO experiments (id, label, start_date, end_date, days, started_at, symptoms, note, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO experiments (id, label, start_date, end_date, days, started_at, symptoms, note, photo_angles, photos, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       experiment.id, experiment.label, dayColumn(experiment.startDate), dayColumn(experiment.endDate), experiment.days,
-      experiment.startedAt, JSON.stringify(experiment.symptoms), experiment.note, experiment.createdAt,
+      experiment.startedAt, JSON.stringify(experiment.symptoms), experiment.note,
+      experiment.photoAngles?.length ? JSON.stringify(experiment.photoAngles) : null,
+      serializeExperimentPhotos(experiment.photos), experiment.createdAt,
     ]
   );
 }
 
 export function dbUpdateExperiment(experiment: Experiment): void {
   db.runSync(
-    `UPDATE experiments SET label=?, start_date=?, end_date=?, days=?, started_at=?, symptoms=?, note=? WHERE id=?`,
+    `UPDATE experiments SET label=?, start_date=?, end_date=?, days=?, started_at=?, symptoms=?, note=?, photo_angles=?, photos=? WHERE id=?`,
     [
       experiment.label, dayColumn(experiment.startDate), dayColumn(experiment.endDate), experiment.days,
-      experiment.startedAt, JSON.stringify(experiment.symptoms), experiment.note, experiment.id,
+      experiment.startedAt, JSON.stringify(experiment.symptoms), experiment.note,
+      experiment.photoAngles?.length ? JSON.stringify(experiment.photoAngles) : null,
+      serializeExperimentPhotos(experiment.photos), experiment.id,
     ]
   );
 }

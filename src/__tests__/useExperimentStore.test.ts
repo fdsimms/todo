@@ -153,3 +153,36 @@ describe('planned experiments', () => {
     expect(state().experiments.map(e => e.id)).toEqual([d.id, p.id]);
   });
 });
+
+describe('photos', () => {
+  const tracked = () => state().addExperiment(draft({ photoAngles: [' Hairline ', 'hairline', 'Crown'] }))!;
+
+  it('stores cleaned angles, and none at all as no key', () => {
+    expect(tracked().photoAngles).toEqual(['Hairline', 'Crown']);
+    expect('photoAngles' in state().addExperiment(draft({ label: 'Other' }))!).toBe(false);
+  });
+
+  it('files a photo under the angle as the experiment spells it, stamped with its day', () => {
+    const e = tracked();
+    const next = state().addPhoto(e.id, { name: 'a.jpg', angle: 'hairline' })!;
+    expect(next.photos).toHaveLength(1);
+    expect(next.photos![0]).toMatchObject({ name: 'a.jpg', angle: 'Hairline' });
+    expect(next.photos![0].dayKey).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(dbUpdateExperiment).toHaveBeenLastCalledWith(expect.objectContaining({ photos: next.photos }));
+  });
+
+  it('refuses a photo for an angle it does not track', () => {
+    const e = tracked();
+    expect(state().addPhoto(e.id, { name: 'a.jpg', angle: 'Beard' })).toBeNull();
+  });
+
+  it('keeps its photos through an edit that changes something else, and removes one by name', () => {
+    const e = tracked();
+    state().addPhoto(e.id, { name: 'a.jpg', angle: 'Hairline' });
+    state().addPhoto(e.id, { name: 'b.jpg', angle: 'Crown' });
+    expect(state().updateExperiment(e.id, { note: 'x' })!.photos).toHaveLength(2);
+    expect(state().removePhoto(e.id, 'a.jpg')!.photos!.map(p => p.name)).toEqual(['b.jpg']);
+    expect('photos' in state().removePhoto(e.id, 'b.jpg')!).toBe(false);
+    expect(state().removePhoto(e.id, 'gone.jpg')).toBeNull();
+  });
+});

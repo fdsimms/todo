@@ -382,8 +382,9 @@ const RECIPE_IMAGE_DIR = 'recipe-images';
  * - `journal-photos`: a journal entry's photos, which stay on the device and
  *   travel only in backups, as the journal stays off iCloud.
  * - `task-files`: a task's photos and files (`Task.attachments`).
+ * - `experiment-photos`: an experiment's photo series, device-only like the journal's.
  */
-export type StoredFileFolder = 'recipe-images' | 'journal-photos' | 'task-files';
+export type StoredFileFolder = 'recipe-images' | 'journal-photos' | 'task-files' | 'experiment-photos';
 
 export interface RecipeImageAttachment {
   /** file:// URI under the app's document directory — survives a relaunch. */

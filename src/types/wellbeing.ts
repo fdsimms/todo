@@ -283,7 +283,32 @@ export interface Experiment {
    * this was recorded, and one still planned; the whole first day counts then.
    */
   startedAt: string | null;
+  /**
+   * What is being photographed ("Hairline", "Crown"), one series per name.
+   * Empty or absent means the experiment doesn't track photos. See
+   * `src/utils/experimentPhotos.ts`.
+   */
+  photoAngles?: string[];
+  /**
+   * The photos taken for it, oldest first. The files live in the
+   * `experiment-photos` folder and never leave this device (a device-local
+   * column, `SYNC_DEVICE_LOCAL_COLUMNS`), so another device's copy of the
+   * experiment has the angles and none of these.
+   */
+  photos?: ExperimentPhoto[];
   createdAt: string;
+}
+
+/** One photo in an experiment's series. */
+export interface ExperimentPhoto {
+  /** File name in the `experiment-photos` folder. */
+  name: string;
+  /** Which of the experiment's `photoAngles` it belongs to. */
+  angle: string;
+  /** When it was added. */
+  takenAt: string;
+  /** The logical day it was added on, stamped then (not derived on read, as `MoodLog.dayKey`). */
+  dayKey: string;
 }
 
 /**

@@ -4039,6 +4039,19 @@ function seedExperiment(today: Date): void {
     symptoms: ['Poor sleep'],
     note: null,
   });
+  // One that tracks photos, so its page shows the Photos section (angles and
+  // the empty series with the camera button). The photos themselves are files on
+  // the phone and have no store action to seed through.
+  const photoStart = subDays(today, 6);
+  photoStart.setHours(12, 0, 0, 0);
+  addExperiment({
+    label: 'Minoxidil, hairline',
+    startDate: photoStart,
+    endDate: addDays(photoStart, 83),
+    symptoms: ['Scalp itch'],
+    note: 'Less shedding, and a fuller hairline.',
+    photoAngles: ['Hairline', 'Crown'],
+  });
   // A planned one, with no first day, and the task that starts it: its row
   // reads "Start Magnesium glycinate", and the Mood list offers Start today.
   // Planned so nothing is compared until the person starts it (a doctor's

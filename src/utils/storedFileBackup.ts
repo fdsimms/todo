@@ -12,6 +12,7 @@ import type { StoredFileFolder } from './recipePhoto';
 const SOURCES: { folder: Exclude<StoredFileFolder, 'recipe-images'>; table: string; column: string; key?: string }[] = [
   { folder: 'journal-photos', table: 'journal_entries', column: 'photos' },
   { folder: 'task-files', table: 'tasks', column: 'attachments', key: 'name' },
+  { folder: 'experiment-photos', table: 'experiments', column: 'photos', key: 'name' },
 ];
 
 function namesIn(cell: unknown, key: string | undefined): string[] {

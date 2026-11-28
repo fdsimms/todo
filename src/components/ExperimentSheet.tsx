@@ -33,6 +33,7 @@ import {
   experimentRefusal,
   experimentSpan,
 } from '../utils/experiments';
+import { cleanPhotoAngles, MAX_PHOTO_ANGLES, PHOTO_ANGLE_MAX_LENGTH, photosForAngle } from '../utils/experimentPhotos';
 import { TextField } from './TextField';
 import { HelpText } from './HelpText';
 import { BUTTON_LABEL } from '../copy/shared';
@@ -89,6 +90,8 @@ export function ExperimentSheet({ visible, experiment, onClose }: Props) {
   const [end, setEnd] = useState<Date>(() => endFor(noonOfToday(), DEFAULT_EXPERIMENT_DAYS));
   const [symptoms, setSymptoms] = useState<string[]>([]);
   const [note, setNote] = useState('');
+  const [photoAngles, setPhotoAngles] = useState<string[]>([]);
+  const [angleError, setAngleError] = useState<string | null>(null);
   const [picker, setPicker] = useState<'start' | 'end' | null>(null);
   // Planned: no first day yet, begun later from its page, the Mood list or a task.
   const [startLater, setStartLater] = useState(false);
@@ -110,6 +113,7 @@ export function ExperimentSheet({ visible, experiment, onClose }: Props) {
       setPlannedDays(experiment.days ?? DEFAULT_EXPERIMENT_DAYS);
       setSymptoms(experiment.symptoms);
       setNote(experiment.note ?? '');
+      setPhotoAngles(experiment.photoAngles ?? []);
     } else {
       const today = noonOfToday();
       setLabel('');
@@ -120,8 +124,10 @@ export function ExperimentSheet({ visible, experiment, onClose }: Props) {
       setPlannedDays(DEFAULT_EXPERIMENT_DAYS);
       setSymptoms([]);
       setNote('');
+      setPhotoAngles([]);
     }
     setPicker(null);
+    setAngleError(null);
   }, [visible, experiment]);
 
   const todayKey = dayKeyOf(getLogicalToday());
@@ -153,6 +159,7 @@ export function ExperimentSheet({ visible, experiment, onClose }: Props) {
     ...(startLater ? { days: openEnded ? null : plannedDays } : openEnded ? { days: null } : {}),
     symptoms: cleanExperimentSymptoms(symptoms),
     note: note.trim() ? note : null,
+    photoAngles: cleanPhotoAngles(photoAngles),
   });
 
   const save = () => {
@@ -219,6 +226,23 @@ export function ExperimentSheet({ visible, experiment, onClose }: Props) {
       },
     }));
   }, [logs, symptoms]);
+
+  // An angle with photos can't be removed here: the photos would be left
+  // under a name nothing shows. Removing the photos first is the way out.
+  const angleOptions = photoAngles.map(name => ({
+    key: name,
+    label: name,
+    selected: true,
+    onPress: () => {
+      haptics.tap();
+      if (experiment && photosForAngle(experiment.photos, name).length > 0) {
+        setAngleError(`${name} has photos. Remove them from the experiment’s page to remove the angle.`);
+        return;
+      }
+      setAngleError(null);
+      setPhotoAngles(current => current.filter(a => a !== name));
+    },
+  }));
 
   const presetValue = EXPERIMENT_LENGTH_PRESETS.some(p => p.days === lengthDays) ? lengthDays : -1;
 
@@ -363,6 +387,30 @@ export function ExperimentSheet({ visible, experiment, onClose }: Props) {
       <HelpText style={styles.hint}>
         Your mood is always compared. Pick the symptoms you expect this to change. Other
         symptoms are still shown, apart from these.
+      </HelpText>
+
+      <Text style={styles.groupLabel}>PHOTOS</Text>
+      <View style={[styles.card, styles.pillCard]}>
+        <PillGroup
+          options={angleOptions}
+          noun="angle"
+          createMaxLength={PHOTO_ANGLE_MAX_LENGTH}
+          onCreate={name => {
+            const trimmed = name.trim();
+            if (!trimmed) return 'Type what you’re photographing.';
+            if (photoAngles.some(a => a.toLowerCase() === trimmed.toLowerCase())) return 'That angle is already here.';
+            if (photoAngles.length >= MAX_PHOTO_ANGLES) return `An experiment tracks up to ${MAX_PHOTO_ANGLES} angles.`;
+            setAngleError(null);
+            setPhotoAngles(current => [...current, trimmed]);
+            return null;
+          }}
+        />
+      </View>
+      {angleError && <FieldError style={styles.error}>{angleError}</FieldError>}
+      <HelpText style={styles.hint}>
+        Add what you’re photographing, e.g. Hairline or Front, to take photos for this experiment from its page. Each angle
+        keeps its own series, compared with the last photo from before it started. Photos stay on this phone and are
+        included in backups.
       </HelpText>
 
       <Text style={styles.groupLabel}>WHAT YOU EXPECT</Text>

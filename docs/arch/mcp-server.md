@@ -1675,6 +1675,8 @@ Three areas had no MCP read or write, and the shape of each answer follows from 
   `experimentId` is a core task field (create_task, update_task, project steps), checked against
   the experiments the replica holds. Experiments reach the server only with health logs on, so
   an `experimentId` can name one the server cannot see: the task then reads `deleted: true`.
+  `photoAngles` (what the person photographs for it) is read and set through the same actions; the
+  photos are device-only files the server never receives (`docs/arch/mood-log.md`, "Experiment photos").
 - **Cookware goes through `useCookwareStore`'s own actions** (`cookwareTools.ts`), so a blank name
   or a weight at or below zero is refused as the sheet refuses it. It is a convenience for typing a
   dish's weight and nothing points at it: `cookedWeightG` and a leftover's weight are the food

@@ -2829,6 +2829,11 @@ describe('demo seed — people', () => {
     expect(finished && experimentSummary(finished)).toMatch(/^Mood .* Poor sleep on/);
   });
 
+  it('seeds an experiment that tracks photos, with its angles', () => {
+    const tracked = useExperimentStore.getState().experiments.find(e => e.photoAngles?.length);
+    expect(tracked?.photoAngles).toEqual(['Hairline', 'Crown']);
+  });
+
   it('seeds a planned experiment, with no days and no comparison, and the open task that starts it', () => {
     const planned = useExperimentStore.getState().experiments.filter(e => e.startDate === null);
     expect(planned).toHaveLength(1);
