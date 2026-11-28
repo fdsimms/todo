@@ -3,9 +3,7 @@ import { View, Text, StyleSheet } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useColors } from '../theme/ThemeContext';
 import { spacing, font, fontWeight, radius, type Colors } from '../theme';
-import { useSettingsStore } from '../store/useSettingsStore';
-import { useOnCallStore } from '../store/useOnCallStore';
-import { onCallStripLines } from '../utils/onCall';
+import { useOnCallLines } from '../hooks/useOnCallLines';
 
 interface Props {
   /**
@@ -27,14 +25,7 @@ interface Props {
 export function OnCallStrip({ refreshKey }: Props) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
-  const spans = useOnCallStore(s => s.spans);
-  const dayResetTime = useSettingsStore(s => s.dayResetTime);
-  const use24Hour = useSettingsStore(s => s.use24HourTime);
-  // `refreshKey` is read through the dependency list: it is the clock.
-  const lines = useMemo(
-    () => onCallStripLines(spans, new Date(), dayResetTime, use24Hour),
-    [spans, dayResetTime, use24Hour, refreshKey],
-  );
+  const lines = useOnCallLines(refreshKey);
   if (lines.length === 0) return null;
   return (
     <View

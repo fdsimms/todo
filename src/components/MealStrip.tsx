@@ -1,26 +1,22 @@
 import React, { useMemo, useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, type GestureResponderEvent } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useShallow } from 'zustand/react/shallow';
 import { CardSheet, useCardSheet, type CardAnchor } from './CardSheet';
 import { SpotlightScrim } from './SpotlightOverlay';
 import { useColors } from '../theme/ThemeContext';
 import { spacing, font, fontWeight, radius, border, interaction, type Colors } from '../theme';
-import { useSettingsStore } from '../store/useSettingsStore';
 import { useMealPlanStore } from '../store/useMealPlanStore';
 import { useFoodLogStore } from '../store/useFoodLogStore';
-import { useRecipeStore } from '../store/useRecipeStore';
-import { useGroceryStore } from '../store/useGroceryStore';
 import { useMealSkipStore } from '../store/useMealSkipStore';
-import { describeProductOfItem } from '../utils/groceryProduct';
-import { MEAL_SLOT_ICONS, MEAL_SLOT_LABELS, type FoodLogEntry, type MealPlanEntry, type MealSlot, type Recipe } from '../types';
+import { MEAL_SLOT_ICONS, MEAL_SLOT_LABELS, type MealPlanEntry, type MealSlot } from '../types';
 import { titleForEntry } from '../utils/mealPlan';
-import { isMealStripDone, mealStripCells, mealStripSlots, type MealStripCell } from '../utils/mealStrip';
+import { isMealStripDone, type MealStripCell } from '../utils/mealStrip';
 import { recipeLinkUrl } from '../utils/mealSlotTasks';
 import { openInAppUrl } from '../utils/deepLinks';
 import { resetToFoodLog, resetToMealPlan } from '../navigation/navigationRef';
 import { RecipePickerSheet } from './RecipePickerSheet';
 import { usePlanMeal } from '../hooks/usePlanMeal';
+import { useMealStripCells } from '../hooks/useMealStripCells';
 import { dayKeyToDate } from '../utils/dateUtils';
 import { format } from 'date-fns/format';
 import { animateLayout } from '../utils/layoutAnimation';
@@ -54,14 +50,7 @@ interface Props {
 export function MealStrip({ dayKey, refreshKey }: Props) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
-  const enabled = useSettingsStore(useShallow(s => s.mealSlotsEnabled));
-  const planWindow = useMealPlanStore(s => s.entries);
-  const logCount = useFoodLogStore(s => s.totalCount);
-  const logWindow = useFoodLogStore(s => s.entries);
-  const recipes = useRecipeStore(s => s.recipes);
-  const itemProducts = useGroceryStore(s => s.itemProducts);
-  const items = useGroceryStore(s => s.items);
-  const skips = useMealSkipStore(s => s.skips);
+  const { cells, recipesById } = useMealStripCells(dayKey, refreshKey);
   const [menu, setMenu] = useState<{ cell: MealStripCell; anchor: CardAnchor } | null>(null);
   // The slot whose picker is open. Mounted here, like a meal task's Choose
   // step does, so picking leaves you on Today rather than the Meal Plan tab.
@@ -69,24 +58,6 @@ export function MealStrip({ dayKey, refreshKey }: Props) {
   const planMeal = useMealPlanStore(s => s.planMeal);
   const removeMealPlanEntry = useMealPlanStore(s => s.removeEntry);
   const { offerPrepTasksForEach } = usePlanMeal();
-
-  const recipesById = useMemo(() => new Map<string, Recipe>(recipes.map(r => [r.id, r])), [recipes]);
-  const slots = useMemo(() => mealStripSlots(enabled), [enabled]);
-  const cells = useMemo(() => {
-    const planned = useMealPlanStore.getState().entriesForDayLive(dayKey);
-    const logged = useFoodLogStore.getState().recentEntries(dayKey, dayKey);
-    // A log entry from a product is labeled "item, product". The strip says
-    // one or the other: the product when there is one, else the item.
-    const logLabelOf = (e: FoodLogEntry) => {
-      const product = e.productId ? itemProducts.find(p => p.id === e.productId) : null;
-      const item = e.itemId ? items.find(i => i.id === e.itemId) : null;
-      return (product && describeProductOfItem(product, item?.name)) || e.label;
-    };
-    const skipped = skips.filter(s => s.dayKey === dayKey).map(s => s.slot);
-    return mealStripCells(slots, planned, logged, dayKey, e => titleForEntry(e, recipesById), logLabelOf, skipped);
-    // The window and count deps aren't read here: they're the signal that a
-    // read of the day would now come back different (see `refreshKey`).
-  }, [slots, dayKey, recipesById, itemProducts, items, skips, planWindow, logCount, logWindow, refreshKey]);
 
   const open = (cell: MealStripCell, e: GestureResponderEvent) => {
     haptics.tap();

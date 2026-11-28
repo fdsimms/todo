@@ -115,10 +115,7 @@ import { hasFollowUpSource } from '../utils/followUpTask';
 import { categoryLabel } from '../utils/categoryLabel';
 import { useTaskGroupStore } from '../store/useTaskGroupStore';
 import { useSettingsStore, type MealsOnToday } from '../store/useSettingsStore';
-import { MealStrip } from '../components/MealStrip';
-import { OnCallStrip } from '../components/OnCallStrip';
-import { BiostatsWidget } from '../components/BiostatsWidget';
-import { useOnCallStore } from '../store/useOnCallStore';
+import { TodayGlanceStrip } from '../components/TodayGlanceStrip';
 import { useShallow } from 'zustand/react/shallow';
 import { useStore } from 'zustand';
 import { EDITOR_CLOSED, EditorSheetHost, QUICK_ADD_CLOSED, QuickAddSheetHost, editorChangedSummary, editorHasUnsavedChanges, useSheetStore, type EditorSheetState, type QuickAddSheetState } from '../components/SheetHosts';
@@ -385,6 +382,8 @@ const NO_SECTION_TASKS: string[] = [];
 const NO_GROUP_CHILDREN: Task[] = [];
 const NO_PINNED_ITEMS: never[] = [];
 const NO_LIST_ITEMS: never[] = [];
+/** Biostats rows while "everything else" is hidden: a stable empty list, so the glance strip's chips don't rebuild. */
+const NO_BIOSTATS_ROWS: never[] = [];
 
 // The add button's drop target for "create this already pinned". A module
 // constant so its identity is stable across renders — FabDropZone keys zones by
@@ -2037,8 +2036,6 @@ export function TodayScreen() {
   const shortNightNoteEnabled = useSettingsStore(s => s.shortNightNoteEnabled);
   const shortNightMinutes = useSettingsStore(s => s.shortNightMinutes);
   const healthTodayShown = useSettingsStore(s => s.healthTodayShown);
-  const biostatsCollapsedSetting = useSettingsStore(s => s.biostatsCollapsed);
-  const setBiostatsCollapsed = useSettingsStore(s => s.setBiostatsCollapsed);
   const stepGoal = useSettingsStore(s => s.stepGoal);
   const healthTodayHidden = useSettingsStore(s => s.healthTodayHidden);
   const healthToday = useHealthStore(s => s.today);
@@ -4932,40 +4929,8 @@ export function TodayScreen() {
   // The quiet-projects banner used to sit here, above the pinned block. It's a
   // real task now (see utils/projectReviewTasks.ts), so the offer arrives in
   // the list rather than as a strip over it. What the header holds is the
+  // glance strip (below, once the workload figures it shows are known), the
   // pinned block and, under it, the project bands.
-  // The meal strip is the first thing in the list, so it scrolls with the rows
-  // rather than sitting fixed above them. It replaces the meal tasks (see
-  // MealsOnToday), and has its own gate because simplified mode hides
-  // workloadLine, which it used to hang off.
-  const mealStripBlock = viewMode === 'today' && mealsOnToday === 'top'
-    ? <MealStrip dayKey={todayKey} refreshKey={minuteTick} />
-    : null;
-  // On call comes first: it is the one line that must not be scrolled past
-  // unseen. `OnCallStrip` draws nothing on a day that isn't on call.
-  const anyOnCall = useOnCallStore(s => s.spans.length > 0);
-  const onCallBlock = viewMode === 'today' && anyOnCall ? <OnCallStrip refreshKey={minuteTick} /> : null;
-  // Biostats follows on call and leads everything else: it is about the day as
-  // a whole, not a thing in it. Part of "everything else" for the pinned
-  // block's eye button, and drawn only on Today. Nothing when no switch is on
-  // or nothing has been read yet (`BiostatsWidget` returns null for no rows,
-  // so the null check here is on the rows rather than on its output).
-  const biostatsBlock = viewMode === 'today' && restVisible && biostatsRows.length > 0 ? (
-    <BiostatsWidget
-      rows={biostatsRows}
-      collapsed={biostatsCollapsedSetting}
-      onToggle={() => setBiostatsCollapsed(!biostatsCollapsedSetting)}
-      onNutrientPress={setContributorsKey}
-    />
-  ) : null;
-  const todayListHeader = onCallBlock === null && biostatsBlock === null && mealStripBlock === null && pinnedBlock === null && projectBandsBlock === null ? null : (
-    <>
-      {onCallBlock}
-      {biostatsBlock}
-      {mealStripBlock}
-      {pinnedBlock}
-      {projectBandsBlock}
-    </>
-  );
 
   // The logical day, not the wall-clock one: before dayResetTime the header
   // has to name the same day the date picker calls "Today". In that grace
@@ -5490,6 +5455,39 @@ export function TodayScreen() {
           .join(' · ')
       : undefined;
 
+  // On call, Biostats, the meal strip and the workload line are one row of chips
+  // (`TodayGlanceStrip`) that opens a card in place, so the permanent blocks cost
+  // one row instead of a screen's worth. It is the first thing in the list header,
+  // so it scrolls with the rows rather than sitting fixed above them. Each card's
+  // own gate is still here: the meal strip replaces the meal tasks (`mealsOnToday`),
+  // biostats is part of "everything else" for the pinned block's eye button, and
+  // the workload line stays where a board or the day pane shows it already.
+  const workloadChip = useMemo(
+    () => (
+      viewMode === 'today' && workloadLine && !(boardActive && completedToday.length + visibleTasks.length > 0)
+        ? { line: workloadLine, parts: { done: completedTodayLabel, planned: plannedLabel, eventsLeft: eventsLeftLabel } }
+        : null
+    ),
+    [viewMode, workloadLine, boardActive, completedToday.length, visibleTasks.length, completedTodayLabel, plannedLabel, eventsLeftLabel],
+  );
+  const glanceBlock = viewMode === 'today' ? (
+    <TodayGlanceStrip
+      dayKey={todayKey}
+      refreshKey={minuteTick}
+      mealsOn={mealsOnToday === 'top'}
+      biostatsRows={restVisible ? biostatsRows : NO_BIOSTATS_ROWS}
+      onNutrientPress={setContributorsKey}
+      workload={workloadChip}
+    />
+  ) : null;
+  const todayListHeader = glanceBlock === null && pinnedBlock === null && projectBandsBlock === null ? null : (
+    <>
+      {glanceBlock}
+      {pinnedBlock}
+      {projectBandsBlock}
+    </>
+  );
+
   // The pane beside Today as a list (`TodayDayPane`): the rest of the day an hour a row, with
   // the events the glance would list and the tasks still to surface later today. Read off the
   // same events and the same Later Today tasks the list draws, so the two can't disagree.
@@ -5667,7 +5665,7 @@ export function TodayScreen() {
           <View style={styles.boardGlance}>
             <TodayGlanceLine done={completedToday.length} left={visibleTasks.length} summary={workloadLine} />
           </View>
-        ) : workloadLine && <Text style={styles.workloadLine}>{workloadLine}</Text>}
+        ) : null}
 
         {/* Outside the `viewMode` gate on purpose: a session runs against the
             tasks, not against a lens over them, so switching to Later must
@@ -6682,7 +6680,6 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   coinPillBar: { marginHorizontal: spacing.xs },
   coinPillGoal: { fontSize: font.xxs, fontWeight: fontWeight.medium, color: colors.textSecondary, fontVariant: ['tabular-nums'] },
   coinPillText: { fontSize: font.md, fontWeight: fontWeight.semibold, color: colors.textSecondary },
-  workloadLine: { paddingHorizontal: spacing.md, paddingTop: spacing.sm, paddingBottom: spacing.xs, fontSize: font.xs, color: colors.textSecondary },
   boardGlance: { paddingHorizontal: spacing.md, paddingTop: spacing.sm, paddingBottom: spacing.xs },
   headerWeatherText: { flexShrink: 1, fontSize: font.md, fontWeight: fontWeight.medium, color: colors.textSecondary },
   clearBtn: {
