@@ -1,4 +1,7 @@
 import {
+  applyGlanceModes,
+  DEFAULT_GLANCE_MODES,
+  parseGlanceModes,
   biostatsChip,
   dayChip,
   glanceChips,
@@ -116,5 +119,50 @@ describe('opening a chip', () => {
     expect(openGlance('meals', chips)).toBe('meals');
     expect(openGlance('biostats', chips)).toBeNull();
     expect(openGlance(null, chips)).toBeNull();
+  });
+});
+
+describe('parseGlanceModes', () => {
+  it('shows everything as a chip until told otherwise', () => {
+    expect(parseGlanceModes(null)).toEqual(DEFAULT_GLANCE_MODES);
+    expect(parseGlanceModes('')).toEqual(DEFAULT_GLANCE_MODES);
+  });
+
+  it('reads each chip that is stored', () => {
+    expect(parseGlanceModes('{"meals":"open","day":"hidden"}')).toEqual({
+      onCall: 'chip', biostats: 'chip', meals: 'open', day: 'hidden',
+    });
+  });
+
+  it('never hides a card because of a value it does not understand', () => {
+    expect(parseGlanceModes('{"meals":"sideways","onCall":3}')).toEqual(DEFAULT_GLANCE_MODES);
+    expect(parseGlanceModes('not json')).toEqual(DEFAULT_GLANCE_MODES);
+    expect(parseGlanceModes('["meals"]')).toEqual(DEFAULT_GLANCE_MODES);
+    expect(parseGlanceModes('null')).toEqual(DEFAULT_GLANCE_MODES);
+  });
+});
+
+describe('applyGlanceModes', () => {
+  const all = glanceChips([
+    onCallChip(['All day']),
+    biostatsChip({ bars: [{ id: 's', label: 'Steps', value: '33', fraction: 0 }], text: '' }),
+    mealsChip([cell('lunch', 'empty')]),
+    dayChip({ planned: '3.6h' }, 'full'),
+  ]);
+
+  it('keeps every chip by default', () => {
+    expect(applyGlanceModes(all, DEFAULT_GLANCE_MODES)).toEqual({ chips: all, openIds: [] });
+  });
+
+  it('draws an open one as a card and drops its chip', () => {
+    const result = applyGlanceModes(all, { ...DEFAULT_GLANCE_MODES, meals: 'open' });
+    expect(result.chips.map(c => c.id)).toEqual(['onCall', 'biostats', 'day']);
+    expect(result.openIds).toEqual(['meals']);
+  });
+
+  it('drops a hidden one from both', () => {
+    const result = applyGlanceModes(all, { ...DEFAULT_GLANCE_MODES, day: 'hidden' });
+    expect(result.chips.map(c => c.id)).toEqual(['onCall', 'biostats', 'meals']);
+    expect(result.openIds).toEqual([]);
   });
 });

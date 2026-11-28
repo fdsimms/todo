@@ -1590,8 +1590,7 @@ result. The entry in Activity is a record (subject `automation`) listing what ch
 `healthTodayShown` ("Show Health readings on Today"), `limitsTodayShown` and `goalsTodayShown` are on the list too:
 plain switches for what the Biostats card at the top of Today draws. They replaced
 `healthCategory` and `limitsTodayCategory`, which named a category the rows filed under, so a
-write no longer needs to create or check one. The Biostats card is opened from a chip on Today now, so the old
-fold setting (`biostatsCollapsed`) is no longer read; it was never exposed.
+write no longer needs to create or check one. The Biostats card is opened from a chip on Today.
 
 Adding these found that most generators' "File them under" categories and their own parameters
 (lead days, time segments, thresholds) were missing from `SYNCED_SETTING_KEYS`, so they never

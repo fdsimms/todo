@@ -13,8 +13,11 @@ import { ActivityRingsGlyph, ringColor } from './ActivityRingsCard';
 interface Props {
   /** Today's Health readings and nutrition rows, already filtered by their switches. */
   rows: readonly ContextRow[];
-  /** The header was tapped: the glance strip closes the card it opened. */
-  onClose: () => void;
+  /**
+   * The header was tapped: the glance strip closes the card its chip opened.
+   * Absent when the card is set to stay open, which leaves nothing to close.
+   */
+  onClose?: () => void;
   /** A tile for a nutrient was tapped: open its food contribution breakdown. */
   onNutrientPress: (key: NutrientKey) => void;
 }
@@ -47,11 +50,12 @@ export function BiostatsWidget({ rows, onClose, onNutrientPress }: Props) {
     <View style={[styles.card, shadows.card]}>
       <TouchableOpacity
         style={styles.header}
-        onPress={() => { haptics.tap(); onClose(); }}
+        onPress={() => { haptics.tap(); onClose?.(); }}
+        disabled={!onClose}
         activeOpacity={interaction.activeOpacity}
         accessibilityRole="button"
         accessibilityLabel={`Biostats. ${spoken}`}
-        accessibilityHint="Closes the readings"
+        accessibilityHint={onClose ? 'Closes the readings' : undefined}
         accessibilityState={{ expanded: true }}
       >
         <View style={styles.headerBody}>
@@ -60,7 +64,7 @@ export function BiostatsWidget({ rows, onClose, onNutrientPress }: Props) {
             <Text style={styles.openLabel}>Biostats</Text>
           </View>
         </View>
-        <RotatingChevron open closed="forward" size={iconSize.sm} color={colors.textTertiary} />
+        {onClose && <RotatingChevron open closed="forward" size={iconSize.sm} color={colors.textTertiary} />}
       </TouchableOpacity>
       <View style={styles.grid}>
           {rows.map(row => {

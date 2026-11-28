@@ -15,6 +15,54 @@ import { isMealStripDone, type MealStripCell } from './mealStrip';
 
 export type GlanceId = 'onCall' | 'biostats' | 'meals' | 'day';
 
+/** Every chip, in the order they sit on the strip. */
+export const GLANCE_IDS: readonly GlanceId[] = ['onCall', 'biostats', 'meals', 'day'];
+
+/**
+ * How one of them shows on Today: as a chip that opens its card (the default), as
+ * its card always open with no chip, or not at all. Hidden is for a card whose
+ * own switch is not the place to turn it off (the workload line has none).
+ */
+export type GlanceMode = 'chip' | 'open' | 'hidden';
+
+export type GlanceModes = Record<GlanceId, GlanceMode>;
+
+export const DEFAULT_GLANCE_MODES: GlanceModes = { onCall: 'chip', biostats: 'chip', meals: 'chip', day: 'chip' };
+
+const GLANCE_MODE_VALUES: readonly GlanceMode[] = ['chip', 'open', 'hidden'];
+
+/**
+ * The stored modes, read back. A chip missing from the stored value, or holding
+ * something that isn't a mode, is a chip: a stored value from an older build, or
+ * one edited by hand, never hides a card by accident.
+ */
+export function parseGlanceModes(raw: string | null | undefined): GlanceModes {
+  const modes = { ...DEFAULT_GLANCE_MODES };
+  if (!raw) return modes;
+  let parsed: unknown;
+  try { parsed = JSON.parse(raw); } catch { return modes; }
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return modes;
+  for (const id of GLANCE_IDS) {
+    const value = (parsed as Record<string, unknown>)[id];
+    if (GLANCE_MODE_VALUES.includes(value as GlanceMode)) modes[id] = value as GlanceMode;
+  }
+  return modes;
+}
+
+/**
+ * Splits the chips the data produced by how each is set to show: the ones that
+ * stay chips, and the ids of the cards drawn open. A hidden one is in neither.
+ */
+export function applyGlanceModes(
+  chips: readonly GlanceChip[],
+  modes: GlanceModes,
+): { chips: GlanceChip[]; openIds: GlanceId[] } {
+  return {
+    chips: chips.filter(c => modes[c.id] === 'chip'),
+    openIds: chips.filter(c => modes[c.id] === 'open').map(c => c.id),
+  };
+}
+
 export interface GlanceChip {
   id: GlanceId;
   /** The chip's name: "On call", "Steps", "Meals". */

@@ -725,11 +725,9 @@ export const SYNCED_SETTING_KEYS: readonly string[] = [
   'goalsTodayHidden',
   // The steps row's goal on Today. A typed-in preference.
   'stepGoal',
-  // Whether the Biostats widget on Today draws Health's readings, which of
-  // them, and whether it is folded.
+  // Whether the Biostats widget on Today draws Health's readings, and which of them.
   'healthTodayShown',
   'healthTodayHidden',
-  'biostatsCollapsed',
   // The journal's daily word goal. A typed-in preference, and a count of words
   // rather than anything written, so it needs no switch of its own.
   'journalWordGoal',
@@ -857,7 +855,7 @@ export const SYNCED_SETTING_KEYS: readonly string[] = [
  * - `confirmBeforeDeleting`, `tipsEnabled` — how much the app interrupts on
  *   this device, alongside `shakeToUndoEnabled`. Someone who wants a confirm
  *   on the phone in their pocket may not on the iPad on their desk.
- * - `tabRoutes`, `menuArrangement`, `todayWideLayout`, `sidebarCollapsed` — how
+ * - `tabRoutes`, `menuArrangement`, `todayWideLayout`, `todayGlanceModes`, `sidebarCollapsed` — how
  *   this device's screen is laid out. An iPad's sidebar and a phone's tab bar are
  *   different shapes of the same menu, so each keeps its own, and a Mac on a desk
  *   may want Today as a board where an iPad on a lap wants a list.
