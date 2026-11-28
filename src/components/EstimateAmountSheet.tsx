@@ -411,10 +411,6 @@ export function EstimateAmountSheet({ visible, entry, onSave, onClose, saveLabel
                 {kcal !== undefined ? `${Math.round(kcal).toLocaleString()} cal` : 'No calories stated'}
                 {protein !== undefined ? `, ${Math.round(protein)} g protein` : ''}
               </Text>
-              {/* On its own line: the meal's own words can run long, and
-                  the figures are what the choice is being made on. A
-                  count already says its amount in the row above. */}
-              {!stepped && !!patch.quantity && <Text style={styles.amount}>{patch.quantity}</Text>}
               {/* The parts scale with the total, so the choice can be checked
                   against what each one comes to. */}
               {!partsMode && (patch.nutrition.breakdown ?? []).map((line, index) => (
