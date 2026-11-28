@@ -152,6 +152,9 @@ only the fallback until the first sync.
 | `next_in_project` | The next unchecked checklist item in one project step (the first open step not waiting on anything, unless one is named), with how many items are checked. |
 | `list_recipes` / `get_recipe` | Recipes by name, tag or ingredient (paged, 50 a page; filters for a missing field or no meal type); one recipe's ingredients, steps and source. |
 | `lint_recipes` | Formatting problems across all recipes at once: notes or prep in an amount, truncated amounts, tracking links in a source, empty recipes. |
+| `list_audits` / `next_audit_batch` | Content audits: checklists Claude works through by reading recipes, templates or grocery items, for what needs judgment. Each audit's coverage (checked, and due because never checked, edited since or a check changed), open findings, last run and findings per item each month; the next items due with their checks. |
+| `audit_findings` | What the audits found that nobody has acted on yet, with the item, the problem and the suggested fix. |
+| `record_audit` / `close_audit_findings` | **Write**, with no preview: they change only the audit records in the server's own `AUDIT_STORE_PATH` file, never the app. Saves which items a batch checked, with the findings on each; closes findings as fixed or dismissed. |
 | `list_meal_plan` | Planned meals over a range of days, the coming week by default. |
 | `list_people` / `get_person` | People in the user's own order; one person's details, gift ideas, other notes and shared history, each with its id. |
 | `upcoming_birthdays` | Birthdays and people's other dates (an anniversary) in the next N days, soonest first, each naming its occasion. |

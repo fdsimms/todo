@@ -396,6 +396,15 @@ describe('repeatedSets', () => {
       ]);
   });
 
+  it('lays a set to failure or a drop set out as a working set, since it was marked during the workout', () => {
+    const done = [
+      set('bench', 0, 0, { weightKg: 80, reps: 8, completedAt: DONE }),
+      set('bench', 0, 1, { kind: 'amrap', weightKg: 80, reps: 6, completedAt: DONE }),
+      set('bench', 0, 2, { kind: 'drop', weightKg: 60, reps: 10, completedAt: DONE }),
+    ];
+    expect(repeatedSets(done).map(p => p.values.kind)).toEqual(['working', 'working', 'working']);
+  });
+
   it('lays out nothing for a workout with no set done', () => {
     expect(repeatedSets([set('bench', 0, 0)])).toEqual([]);
   });
@@ -444,6 +453,14 @@ describe('laying sets out', () => {
     expect(plannedSetsFromHistory([])).toEqual([
       { kind: 'working', weightKg: null, reps: null, durationSeconds: null, distanceM: null, supersetKey: null },
     ]);
+  });
+
+  it('does not carry a set to failure into an exercise added mid-session', () => {
+    const last = [
+      set('bench', 0, 0, { weightKg: 80, reps: 8, completedAt: DONE }),
+      set('bench', 0, 1, { kind: 'amrap', weightKg: 80, reps: 6, completedAt: DONE }),
+    ];
+    expect(plannedSetsFromHistory(last).map(p => p.kind)).toEqual(['working', 'working']);
   });
 
   it('adds a set like the last one, and a warm-up copied becomes work', () => {
