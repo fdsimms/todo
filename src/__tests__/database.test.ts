@@ -8,6 +8,9 @@
 
 import {
   initDatabase,
+  dbInsertExperiment,
+  dbGetAllExperiments,
+  dbUpdateExperiment,
   ensureDatabaseReady,
   dbGetAlarms,
   dbSaveAlarm,
@@ -2156,6 +2159,7 @@ describe('Templates', () => {
       fromDates: 'nights' as const,
       multiple: false,
       showForecast: false,
+      fromOnCall: false,
     }, {
       id: 'q2',
       name: 'weather',
@@ -2166,6 +2170,18 @@ describe('Templates', () => {
       fromDates: 'none' as const,
       multiple: true,
       showForecast: true,
+      fromOnCall: false,
+    }, {
+      id: 'q3',
+      name: 'on call',
+      prompt: 'On call during this trip?',
+      kind: 'choice' as const,
+      options: ['Yes', 'No'],
+      defaultValue: '',
+      fromDates: 'none' as const,
+      multiple: false,
+      showForecast: false,
+      fromOnCall: true,
     }];
     dbInsertTemplate(makeTemplate({ questions }));
     expect(dbGetAllTemplates()[0].questions).toEqual(questions);
@@ -2195,6 +2211,7 @@ describe('Templates', () => {
       fromDates: 'none',
       multiple: false,
       showForecast: false,
+      fromOnCall: false,
     });
   });
 
@@ -7004,3 +7021,25 @@ function rowOf(e: { id: string; name: string; kind: string; primaryMuscles: stri
     archived: e.archived ? 1 : 0, is_custom: e.isCustom ? 1 : 0, created_at: e.createdAt,
   };
 }
+
+describe('experiment photos', () => {
+  it('round-trips angles and photos, and reads an experiment with neither as it always did', () => {
+    initDatabase();
+    const base = {
+      label: 'Minoxidil', startDate: '2026-11-10T12:00:00.000Z', endDate: '2026-11-19T12:00:00.000Z', days: null,
+      startedAt: null, symptoms: [], note: null, createdAt: '2026-11-01T00:00:00.000Z',
+    };
+    const photos = [{ name: 'a.jpg', angle: 'Hairline', takenAt: '2026-11-11T09:00:00.000Z', dayKey: '2026-11-11' }];
+    dbInsertExperiment({ id: 'photo-exp', ...base, photoAngles: ['Hairline'], photos });
+    dbInsertExperiment({ id: 'plain-exp', ...base });
+    const read = (id: string) => dbGetAllExperiments().find(e => e.id === id)!;
+    expect(read('photo-exp').photoAngles).toEqual(['Hairline']);
+    expect(read('photo-exp').photos).toEqual(photos);
+    expect('photoAngles' in read('plain-exp')).toBe(false);
+    expect('photos' in read('plain-exp')).toBe(false);
+
+    dbUpdateExperiment({ ...read('photo-exp'), photos: undefined });
+    expect('photos' in read('photo-exp')).toBe(false);
+    expect(read('photo-exp').photoAngles).toEqual(['Hairline']);
+  });
+});

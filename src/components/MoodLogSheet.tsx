@@ -58,6 +58,9 @@ import { NameSheet, type NameRequest } from './NameSheet';
 import { RatingSlider } from './RatingSlider';
 import { ActionMenu, type ActionMenuAction } from './ActionMenu';
 import { BUTTON_LABEL } from '../copy/shared';
+import { CheckInPhotoCard, type StagedPhoto } from './CheckInPhotoCard';
+import { useExperimentStore } from '../store/useExperimentStore';
+import { photoTargets } from '../utils/experimentPhotos';
 
 const NOTE_MAX_LENGTH = 500;
 
@@ -160,6 +163,9 @@ export function MoodLogSheet({ visible, editing = null, prefill = null, onClose 
   // entry so the sheet leads with the mood; open from the start when the entry
   // being edited already has one.
   const [noteOpen, setNoteOpen] = useState(false);
+  // Photos taken here, filed under their experiments on Save.
+  const [stagedPhotos, setStagedPhotos] = useState<StagedPhoto[]>([]);
+  const experiments = useExperimentStore(s => s.experiments);
   // Names typed into the pill grid this session. Held apart from the derived
   // vocabulary so a symptom you have just invented shows in the grid before it
   // has ever been saved — the vocabulary is read off saved entries, and
@@ -227,6 +233,7 @@ export function MoodLogSheet({ visible, editing = null, prefill = null, onClose 
     setOpenedContext(openingTags);
     setNote(editing?.note ?? '');
     setNoteOpen(!!editing?.note);
+    setStagedPhotos([]);
     setDrafted([]);
     setDraftedContext([]);
     setDay(getLogicalToday());
@@ -425,6 +432,7 @@ export function MoodLogSheet({ visible, editing = null, prefill = null, onClose 
   // A pick made while the row was showing is dropped if it stops showing (the
   // Day row moved to a past day), so an answer is never saved unseen.
   const savedChange = showChange ? change : null;
+  const photoChoices = useMemo(() => photoTargets(experiments, dayKeyOf(getLogicalToday())), [experiments]);
 
   const canSave = mood !== null || savedChange !== null || symptoms.length > 0 || contextTags.length > 0
     || note.trim().length > 0;
@@ -432,6 +440,8 @@ export function MoodLogSheet({ visible, editing = null, prefill = null, onClose 
   const save = () => {
     if (!canSave) return;
     haptics.success();
+    // Filed first: the experiment's page shows it as soon as the sheet is gone.
+    for (const photo of stagedPhotos) useExperimentStore.getState().addPhoto(photo.experimentId, { name: photo.name, angle: photo.angle });
     if (editing) {
       // Held until the sheet has dismissed: an edit that drops the last entry
       // carrying a symptom makes the symptom page's "no longer exists" guard
@@ -629,6 +639,14 @@ export function MoodLogSheet({ visible, editing = null, prefill = null, onClose 
           }))}
         />
       </View>
+
+      {/* Only while an experiment that tracks photos is running or about to. */}
+      {photoChoices.length > 0 && (
+        <View style={styles.card}>
+          <Text style={styles.groupLabel}>PHOTO</Text>
+          <CheckInPhotoCard targets={photoChoices} staged={stagedPhotos} onChange={setStagedPhotos} />
+        </View>
+      )}
 
       {/* A short line on why, folded away until asked for. canSave accepts a
           bare note, so it is never required. */}

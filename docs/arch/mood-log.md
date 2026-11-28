@@ -1421,6 +1421,39 @@ Mood list or the experiment's page checks off the open tasks that point at it
 time is the task's own `waitsOn`, not a second ordering on the experiment. Deleting an experiment
 leaves the id on its tasks, and the delete confirmation says how many.
 
+## Experiment photos
+
+An experiment can track pictures as well as ratings (`Experiment.photoAngles`, `Experiment.photos`,
+`src/utils/experimentPhotos.ts`, `ExperimentPhotos`): a hair-loss treatment or a lifting block is
+judged by looking at it. Having at least one angle ("Hairline", "Crown") is what turns it on; there
+is no separate switch. Each angle is its own series, and the page compares the last photo from the
+baseline stretch (the same days every other read of an experiment uses) with the latest photo taken
+during it, falling back to the first photo during it when none was taken before. A photo can be added
+while it is still planned, which is how a baseline gets taken.
+
+- **Photos never leave the device.** The files are in the `experiment-photos` folder and `photos` is
+  a device-local column (`SYNC_DEVICE_LOCAL_COLUMNS`), the journal's rule. The image sync cannot
+  follow the health-logs switch: it is not withheld by `HEALTH_SYNC_TABLES` (that gates rows only),
+  iCloud would receive the files without the experiment row, and the sync server carries no files at
+  all. They travel in a backup (`storedFileBackup.ts`). The angles are an ordinary synced field, so
+  another device shows the angles and an empty series.
+- **A photo carries `dayKey`, stamped when it is added** with the logical day, not derived from
+  `takenAt` on read (the same rule as `MoodLog.dayKey`), so a 1 AM photo belongs to the day before.
+- **A file is never deleted with its photo or its experiment**, for the undo's sake. The launch
+  sweep (`sweepExperimentPhotos`) is the only delete, and it waits for the experiment store to have
+  loaded, since an empty list that means "not read yet" would name no photo and take every file.
+- **An angle that has photos can't be removed in the sheet**; removing the photos first is the way
+  out, so no photo is left under a name nothing shows.
+- **A check-in can carry the photo** (`CheckInPhotoCard` in `MoodLogSheet`): shown while an experiment
+  that tracks photos is running, upcoming or planned (`photoTargets`), it files the picture under the
+  chosen experiment and angle on Save. The photo's `dayKey` is the day it is filed, not the check-in's
+  backdated day.
+- **A dropped angle keeps its photos on the page** (`trackedAngles`): a synced edit or Claude can
+  replace the angle list while the photos are on this phone, and they stay visible under their angle.
+- **The MCP sees and sets the angles only** (`photoAngles` on an experiment, in `add_experiment`,
+  `plan_experiment` and `update_experiment`). It cannot read the files, and its rules say so.
+- **Demo mode seeds the angles, not photos**: a file has no store action to seed through.
+
 ## It syncs, and it hides
 
 `mood_logs` is in `SYNC_TRACKED_TABLES`. Half a person's health record on each

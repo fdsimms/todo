@@ -206,6 +206,8 @@ export function normalizeTemplateQuestion(raw: Partial<TemplateQuestion>): Templ
     // Only a choice has several answers to pick from.
     multiple: kind === 'choice' && raw.multiple === true,
     showForecast: raw.showForecast === true,
+    // One answer per run is what a Yes/No pair has, so it is off for a multi-pick choice.
+    fromOnCall: kind === 'choice' && raw.multiple !== true && raw.fromOnCall === true,
   };
 }
 

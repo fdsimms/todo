@@ -20,7 +20,7 @@ function readStats(): StorageStats | null {
     return {
       ...dbStorageStats(),
       photoBytes: recipeImagesBytes(),
-      otherFileBytes: { journal: storedFolderBytes('journal-photos'), task: storedFolderBytes('task-files') },
+      otherFileBytes: { journal: storedFolderBytes('journal-photos'), task: storedFolderBytes('task-files'), experiment: storedFolderBytes('experiment-photos') },
     };
   } catch {
     return null;
@@ -70,7 +70,7 @@ export function StorageSettings() {
 
   const unavailable = 'Unavailable while demo mode is on';
   const total = stats
-    ? stats.databaseBytes + stats.photoBytes + (stats.otherFileBytes?.journal ?? 0) + (stats.otherFileBytes?.task ?? 0)
+    ? stats.databaseBytes + stats.photoBytes + (stats.otherFileBytes?.journal ?? 0) + (stats.otherFileBytes?.task ?? 0) + (stats.otherFileBytes?.experiment ?? 0)
     : null;
 
   let compactHint: string;
@@ -127,6 +127,18 @@ export function StorageSettings() {
             label="Task photos and files"
             hint="Saved on this device, outside the database"
             value={formatBytes(stats.otherFileBytes.task)}
+          />
+        </>
+      )}
+      {!!stats?.otherFileBytes?.experiment && (
+        <>
+          <View style={styles.sep} />
+          <SettingsRow
+            entryId="storageExperimentPhotos"
+            icon="flask-outline"
+            label="Experiment photos"
+            hint="Kept on this device and in backups, never synced"
+            value={formatBytes(stats.otherFileBytes.experiment)}
           />
         </>
       )}

@@ -52,7 +52,9 @@ import { useUnattendedStore } from '../store/useUnattendedStore';
 import { useWorkoutStore } from '../store/useWorkoutStore';
 import { sweepJournalPhotos } from './journalPhotos';
 import { sweepTaskFiles } from './taskFiles';
+import { sweepExperimentPhotos } from './experimentPhotos';
 import { useJournalStore } from '../store/useJournalStore';
+import { useExperimentStore } from '../store/useExperimentStore';
 import { dbReclaimFreePages } from '../db/database';
 import { rescheduleAllReminders } from './notifications';
 import { recordDeviceTimeZone } from './deviceTimeZone';
@@ -388,6 +390,14 @@ export function retentionPasses(): MaintenanceStep[] {
     // undo's sake (taskFiles.ts), so this is where one finally goes. Every row
     // counts, completed and archived included, since each still shows its files.
     ['sweep unused task files', () => { sweepTaskFiles(useTaskStore.getState().tasks); }],
+    // Experiment photos the same way: never deleted with a photo or an
+    // experiment, for the undo's sake (experimentPhotos.ts). Waits for the store
+    // to have loaded: an empty list that only means "not read yet" would
+    // otherwise name no photo and the sweep would take every file.
+    ['sweep unused experiment photos', () => {
+      const { initialized, experiments } = useExperimentStore.getState();
+      if (initialized) sweepExperimentPhotos(experiments);
+    }],
     // Then give the pages all of the above freed back to the device. Last on
     // purpose: it can only release what the deletes before it have already
     // freed. It deletes no rows and does nothing until the person has run

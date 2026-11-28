@@ -21,6 +21,13 @@ describe('stored files in a backup', () => {
     expect(storedFileNamesIn(withTasks)['task-files']).toEqual(['task-a.pdf']);
   });
 
+  it('reads an experiment\'s photo names out of its objects', () => {
+    const withExperiments = {
+      experiments: [{ id: 'e1', photos: JSON.stringify([{ name: 'exp-a.jpg', angle: 'Hairline', takenAt: 't', dayKey: 'd' }]) }],
+    };
+    expect(storedFileNamesIn(withExperiments)['experiment-photos']).toEqual(['exp-a.jpg']);
+  });
+
   it('embeds the files it can read and leaves out the ones that are gone', () => {
     const files = collectStoredFiles(tables, (_folder, name) => (name === 'a.jpg' ? 'QUJD' : null));
     expect(files).toEqual({ 'journal-photos': { 'a.jpg': 'QUJD' } });

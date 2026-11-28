@@ -33,7 +33,7 @@ import { createTask, completeTask } from './tools';
 import type { GetTaskResult } from './tools';
 import type { TaskFieldsInput } from './taskFields';
 
-const RULES = 'An experiment with status "planned" has no start date yet: it is defined (what, which symptoms) and compared with nothing until start_experiment gives it one, today or an earlier day the person really began. Its baseline is then the same number of days before that real start. One with no end (days left out of start_experiment) runs until stop_experiment, and while it runs its baseline is as long as it has run so far, so its comparison shifts each day; stopping fixes it. One started today records the moment it began, and entries logged earlier that day count as neither before nor during. Each experiment is compared with the same number of days just before it started, counting only days the person logged. Mood and each symptom need at least 3 logged days on each side and 10 in all before a comparison is given. The symptoms under "watched" were picked in advance as what it was meant to change; "otherSymptoms" were not, and with several compared one can differ by chance, so say so if you mention one. A symptom the person rates on the check-in slider also has daysRated and averageRating (0 to 10): a finer scale than the mild-to-severe one, so report it beside averageSeverity and never blend the two. With firstCheckInOnly each day is read from its earliest check-in that has a mood (mornings against mornings) and symptom-only entries are left out. A difference between the two stretches does not show the experiment caused it, and "alsoChanged" names other changes in the same days. Experiments reach this server only with Include health logs turned on for the sync server on the phone, so an empty list is not evidence that none exist.';
+const RULES = 'An experiment with status "planned" has no start date yet: it is defined (what, which symptoms) and compared with nothing until start_experiment gives it one, today or an earlier day the person really began. Its baseline is then the same number of days before that real start. One with no end (days left out of start_experiment) runs until stop_experiment, and while it runs its baseline is as long as it has run so far, so its comparison shifts each day; stopping fixes it. One started today records the moment it began, and entries logged earlier that day count as neither before nor during. Each experiment is compared with the same number of days just before it started, counting only days the person logged. Mood and each symptom need at least 3 logged days on each side and 10 in all before a comparison is given. The symptoms under "watched" were picked in advance as what it was meant to change; "otherSymptoms" were not, and with several compared one can differ by chance, so say so if you mention one. A symptom the person rates on the check-in slider also has daysRated and averageRating (0 to 10): a finer scale than the mild-to-severe one, so report it beside averageSeverity and never blend the two. With firstCheckInOnly each day is read from its earliest check-in that has a mood (mornings against mornings) and symptom-only entries are left out. A difference between the two stretches does not show the experiment caused it, and "alsoChanged" names other changes in the same days. photoAngles lists what the person photographs for an experiment (set them with photoAngles on add_experiment, plan_experiment or update_experiment; a list replaces the old one, and the photos themselves are only ever taken on the phone); the photos stay on their phone and cannot be read here, so never claim to have seen one. Experiments reach this server only with Include health logs turned on for the sync server on the phone, so an empty list is not evidence that none exist.';
 
 function round(n: number): number {
   return Math.round(n * 10) / 10;
@@ -81,6 +81,8 @@ function symptomRow(r: ExperimentSymptomRead): SymptomRow {
 export interface ExperimentRow {
   id: string;
   label: string;
+  /** What the person photographs for it ("Hairline"); the photos themselves stay on their phone. */
+  photoAngles: string[];
   /** `YYYY-MM-DD`, the first and last day, both included. */
   startDate?: string;
   endDate?: string;
@@ -123,6 +125,7 @@ function row(replica: Replica, e: Experiment, all: readonly Experiment[], firstC
   return {
     id: e.id,
     label: e.label,
+    photoAngles: e.photoAngles ?? [],
     ...(span ? { startDate: span.startKey, ...(e.endDate ? { endDate: span.endKey } : {}) } : {}),
     ...(e.startedAt ? { startedAt: localMoment(e.startedAt) } : {}),
     status,
@@ -179,6 +182,8 @@ export interface AddExperimentInput {
   planned?: boolean;
   symptoms?: string[];
   expected?: string;
+  /** What they photograph for it ("Hairline"), one series per name. The photos are taken on the phone. */
+  photoAngles?: string[];
 }
 
 export function addExperiment(replica: Replica, input: AddExperimentInput): { experiment: ExperimentRow; rules: string } {
@@ -197,6 +202,7 @@ export function addExperiment(replica: Replica, input: AddExperimentInput): { ex
     ...(planned ? { days: input.days ?? 28 } : {}),
     symptoms: input.symptoms ?? [],
     note: input.expected ?? null,
+    ...(input.photoAngles !== undefined ? { photoAngles: input.photoAngles } : {}),
   });
   return { experiment: row(replica, experiment, replica.experiments()), rules: RULES };
 }
@@ -274,6 +280,7 @@ export function planExperiment(
     days: experimentInput.days ?? 28,
     symptoms: experimentInput.symptoms ?? [],
     note: experimentInput.expected ?? null,
+    ...(experimentInput.photoAngles !== undefined ? { photoAngles: experimentInput.photoAngles } : {}),
   });
   const task = createTask(replica, {
     ...taskInput,
@@ -291,6 +298,8 @@ export interface ExperimentPatchInput {
   symptoms?: string[];
   /** Null clears it. */
   expected?: string | null;
+  /** Replaces the angles they photograph for it. */
+  photoAngles?: string[];
   /** The planned length, for one not started yet. */
   days?: number;
   /** When it really began, `YYYY-MM-DDTHH:MM` in the person's time zone (or a full instant), on its first day. Null forgets it. */
@@ -307,7 +316,7 @@ function momentOf(value: string): Date {
 }
 export function updateExperiment(replica: Replica, id: string, patch: ExperimentPatchInput): { experiment: ExperimentRow } {
   if (Object.values(patch).every(v => v === undefined)) {
-    throw new Error('Nothing to change: give a label, dates, symptoms, what is expected, the planned length or the start time.');
+    throw new Error('Nothing to change: give a label, dates, symptoms, what is expected, photo angles, the planned length or the start time.');
   }
   const existing = replica.experiments().find(e => e.id === id);
   if (existing && !existing.startDate && patch.startDate !== undefined) {
@@ -322,6 +331,7 @@ export function updateExperiment(replica: Replica, id: string, patch: Experiment
     ...(patch.endDate !== undefined ? { endDate: noonOf(patch.endDate, 'endDate') } : {}),
     ...(patch.symptoms !== undefined ? { symptoms: patch.symptoms } : {}),
     ...(patch.expected !== undefined ? { note: patch.expected } : {}),
+    ...(patch.photoAngles !== undefined ? { photoAngles: patch.photoAngles } : {}),
     ...(patch.days !== undefined ? { days: patch.days } : {}),
     ...(patch.startedAt !== undefined ? { startedAt: patch.startedAt === null ? null : momentOf(patch.startedAt) } : {}),
   });

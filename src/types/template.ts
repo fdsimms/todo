@@ -77,6 +77,11 @@ export interface TemplateQuestion {
   // ("What's the weather like?"). A sentence only: it never answers the
   // question, ticks anything or conditions an item. See docs/arch/away-dates.md.
   showForecast?: boolean;
+  // 'choice' only, and only a Yes/No pair: the run's answer starts on Yes when
+  // the run's dates overlap one of the user's on-call shifts and on No when
+  // they don't, instead of on the first option. A start, not a pin: picking the
+  // other answer wins until the dates change. See `answerFromOnCall`.
+  fromOnCall?: boolean;
 }
 
 /** A template item's answer gate: the item that asks, and the answers that show this one. See `TemplateItem.answerGate`. */

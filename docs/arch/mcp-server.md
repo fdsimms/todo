@@ -18,7 +18,7 @@ file is reference to read narrowly: `grep -n '^## ' docs/arch/mcp-server.md` is 
 - **The server loads only stores with no native import chain, and hydrates `useSettingsStore` and `useCategoryStore` before anything calls `isTaskVisible`.** `useTaskStore`, `useTemplateStore` and `useGroceryStore` can never load here. `openReplica` in `mcp/src/replica.ts`. (§ The replica)
 - **A write never reimplements an app rule.** It calls the core the store calls (`newTaskFromDraft`, `buildCompletion`, `planGroceryAdd`, `src/utils/pantryWrite.ts`), and a rule still fused to a store is lifted into `src/utils` unchanged, not copied. (§ Completing a task, and the core that had to move with it)
 - **The server does no device work**: no reminders, calendar events or Health writes. A food row it logs is flagged `healthWritePending` for the phone to write. (§ Creating a task, and the builder that had to move)
-- **No write tool is registered outside the confirm guard.** A call without `apply` runs the write in a rolled-back transaction and returns `willDo`; only a second call carrying the single-use token for those exact arguments writes. `mcp/src/confirmWrites.ts`. (§ Every write is previewed, and confirmed by the person, before it happens)
+- **No write tool that touches the person's data is registered outside the confirm guard.** A call without `apply` runs the write in a rolled-back transaction and returns `willDo`; only a second call carrying the single-use token for those exact arguments writes. `mcp/src/confirmWrites.ts`. The one exception is the server's own bookkeeping, kept apart from the replica: `record_audit` and `close_audit_findings` (still write-scoped). (§ Every write is previewed, and confirmed by the person, before it happens; § Content audits)
 - **Every write goes through the ledger and lands in Activity as `actor: 'agent'`**, and an undo is offered only while the record still matches the agent's "after". `withAgentLedger` (`mcp/src/agentLedger.ts`), `agentRevertPlan` (`src/utils/agentRevert.ts`). (§ Every agent write is in Activity, and a task write can be undone there)
 - **Every tool is classified in `mcp/src/toolAnnotations.ts`**; `toolAnnotations.test.ts` fails on one that isn't, because an unclassified tool reads as "may write". (§ Working as an agent's surface, not only a data API)
 - **The read credential never buys writing.** With `MCP_WRITE_TOKEN` unset the server is read-only, and a read-scoped request doesn't see write tools in `tools/list`. `scopeFor` (`mcp/src/auth.ts`). (§ Writes have their own token)
@@ -1612,6 +1612,16 @@ The flag is an ordinary synced row (`copy_flags`), so `list_copy_flags` reads it
 
 **Remove before real users.** Delete `copy_flags` (`database.ts`, `syncTracking.ts`, `BACKUP_TABLES`), `CopyFlag`, `useCopyFlagStore` (and its line in `useTaskStore`'s fan-out), `copyFlagMode.ts`, `FlagCopyHost` (and its mount in `App.tsx`), the `withCopyFlagging` hook in `AppFont.tsx`, the About row and its `settingsIndex` entry, `copyFlagTools.ts` and the two tools with their annotations and replica methods, and this section.
 
+### Content audits
+
+Checklists Claude works through by reading recipes, templates and grocery items, for what needs judgment and no lint can decide ("is every ingredient used in a step?"). `lint_recipes`, `template_library_check` and `catalog_audit` keep the mechanical checks; an audit's checks are the rest. The definitions are `AUDITS` in `mcp/src/contentAudits.ts`, each check with a version.
+
+**What's remembered is per item and per check, not per run**: which version of a check passed which content (a hash of what the checks read), when and by whom. An item added or edited since, or a check whose version went up, is due again, and a run can stop after any batch. A recipe is hashed without what changes with use (times cooked, last cooked, vote, Up next), and a grocery item by its name, aisle, quantity and note only, so cooking or buying doesn't make it due. `record_audit` refuses an item whose hash no longer matches the batch, so a finding never lands on content Claude didn't read.
+
+**The records are the server's own, not the person's data**: their own SQLite file (`AUDIT_STORE_PATH`, beside `confirm.db`), never the replica, so nothing syncs to the phone or appears in Activity. That is why `record_audit` and `close_audit_findings` sit outside the confirm guard: a preview would show nothing, and a second approval for bookkeeping on every batch would teach the person to approve without reading. Both are still write-scoped. Fixing what an audit found goes through the item's own write tool (`patch_recipe`, `update_template`, `update_grocery_item`), previewed like any other. Findings are listed by `audit_findings` and have no flag in the app; a recipe has no field one could set.
+
+The same design runs in Franki's MCP (fdsimms/flashcards, `server/mcp/franki_mcp/audits.py`), where a note's finding is flagged on the card.
+
 ### Focus sessions, milestones and the vacation switch
 
 Three areas had no MCP read or write, and the shape of each answer follows from what syncs:
@@ -1665,6 +1675,8 @@ Three areas had no MCP read or write, and the shape of each answer follows from 
   `experimentId` is a core task field (create_task, update_task, project steps), checked against
   the experiments the replica holds. Experiments reach the server only with health logs on, so
   an `experimentId` can name one the server cannot see: the task then reads `deleted: true`.
+  `photoAngles` (what the person photographs for it) is read and set through the same actions; the
+  photos are device-only files the server never receives (`docs/arch/mood-log.md`, "Experiment photos").
 - **Cookware goes through `useCookwareStore`'s own actions** (`cookwareTools.ts`), so a blank name
   or a weight at or below zero is refused as the sheet refuses it. It is a convenience for typing a
   dish's weight and nothing points at it: `cookedWeightG` and a leftover's weight are the food
