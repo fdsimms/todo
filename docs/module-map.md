@@ -210,6 +210,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/exerciseSwap.ts` — swappableSets, swapKindsMatch, swapCandidates, preferredFirst
 - `src/utils/exerciseUsage.ts` — MOST_USED_DAYS, MOST_USED_MIN_SESSIONS, MOST_USED_LIMIT, mostUsedExerciseIds
 - `src/utils/experimentLink.ts` — ExperimentLinkState, experimentLinkState, startExperimentLabel, VIEW_EXPERIMENT_LABEL, MISSING_EXPERIMENT_LABEL, experimentStartedMessage, linkedExperimentTaskCounts, linkedExperimentTasksNote
+- `src/utils/experimentPhotos.ts` — EXPERIMENT_PHOTO_FOLDER, MAX_EXPERIMENT_PHOTOS, MAX_PHOTO_ANGLES, PHOTO_ANGLE_MAX_LENGTH, cleanPhotoAngles, trackedAngles, tracksPhotos, parseExperimentPhotos, serializeExperimentPhotos, photosForAngle, +9 more
 - `src/utils/experimentStart.ts` — startPlannedExperiment
 - `src/utils/experiments.ts` — EXPERIMENT_LENGTH_PRESETS, describeLength, DEFAULT_EXPERIMENT_DAYS, EXPERIMENT_LABEL_MAX_LENGTH, ExperimentStatus, experimentDayKey, startedAtFor, startedAtRefusal, ExperimentSpan, experimentSpan, +26 more
 - `src/utils/expiredTaskGrace.ts` — ExpiredTaskGraceDays, EXPIRED_TASK_GRACE_OPTIONS, expiredTaskGraceLabel, parseExpiredTaskGrace, serializeExpiredTaskGrace

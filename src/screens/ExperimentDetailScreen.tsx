@@ -32,6 +32,8 @@ import { DetailHeader } from '../components/DetailHeader';
 import { EmptyState } from '../components/EmptyState';
 import { ContrastBars } from '../components/ContrastBars';
 import { ExperimentSheet } from '../components/ExperimentSheet';
+import { ExperimentPhotos } from '../components/ExperimentPhotos';
+import { tracksPhotos } from '../utils/experimentPhotos';
 import { LazySheet } from '../components/LazySheet';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { firstMoodEntries } from '../utils/moodLog';
@@ -256,6 +258,8 @@ export function ExperimentDetailScreen() {
             <Text style={styles.note}>{experiment.note}</Text>
           </View>
         )}
+
+        {tracksPhotos(experiment) && <ExperimentPhotos experiment={experiment} todayKey={todayKey} />}
 
         {status === 'planned' ? (
           <>

@@ -291,6 +291,9 @@ export const SYNC_DEVICE_LOCAL_COLUMNS: Readonly<Record<string, readonly string[
   // peer's copy would name pictures that aren't there. A peer's delete leaves
   // the files behind, and the launch sweep (sweepJournalPhotos) takes them.
   journal_entries: ['photos'],
+  // An experiment's photos are files that never leave this device either (see
+  // `src/utils/experimentPhotos.ts`); the angles they are filed under sync.
+  experiments: ['photos'],
   tasks: [
     'calendar_event_id', 'calendar_event_external_id',
     'completion_calendar_event_id', 'completion_calendar_event_external_id',

@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { Experiment } from '../types';
+import type { Experiment, ExperimentPhoto } from '../types';
 import {
   dbGetAllExperiments,
   dbInsertExperiment,
@@ -10,6 +10,7 @@ import { generateId } from '../utils/id';
 import { keepUnchanged } from '../utils/structuralSharing';
 import { DEFAULT_EXPERIMENT_DAYS, cleanExperimentSymptoms, endOfLength, experimentDayKey, experimentRefusal, startedAtFor, startedAtRefusal } from '../utils/experiments';
 import { getLogicalDayKey, getLogicalToday } from '../utils/dateUtils';
+import { cleanPhotoAngles, photoRefusal, trackedAngles } from '../utils/experimentPhotos';
 
 /**
  * Experiments: a change tried for a set stretch of days, read against the
@@ -34,10 +35,12 @@ export interface ExperimentDraft {
   days?: number | null;
   symptoms: string[];
   note: string | null;
+  /** What to photograph; empty or omitted tracks no photos. */
+  photoAngles?: string[];
 }
 
 /** `startedAt`: the moment it really began, on its first day; null forgets it, so the whole first day counts. */
-export type ExperimentPatch = Partial<ExperimentDraft> & { startedAt?: Date | null };
+export type ExperimentPatch = Partial<ExperimentDraft> & { startedAt?: Date | null; photos?: ExperimentPhoto[] };
 
 interface ExperimentStore {
   experiments: Experiment[];
@@ -53,6 +56,10 @@ interface ExperimentStore {
   startExperiment: (id: string, start: { startDate: Date; days?: number | null }) => Experiment | null;
   /** Ends a started experiment on `endDate`. Refuses a planned one, one already ended, or a day before its start. */
   stopExperiment: (id: string, endDate: Date) => Experiment | null;
+  /** Files a photo already saved in the `experiment-photos` folder under one of its angles. Refuses what `photoRefusal` refuses. */
+  addPhoto: (id: string, photo: { name: string; angle: string }) => Experiment | null;
+  /** Drops a photo from its series. The file stays until the launch sweep (see `experimentPhotos.ts`). */
+  removePhoto: (id: string, name: string) => Experiment | null;
   removeExperiment: (id: string) => void;
 }
 
@@ -69,6 +76,12 @@ function noonIso(date: Date): string {
 function cleanNote(note: string | null | undefined): string | null {
   const trimmed = note?.trim();
   return trimmed ? trimmed : null;
+}
+
+/** The angles as stored: left off when none, so an experiment that tracks no photos has no key. */
+function withAngles(angles: readonly string[] | undefined): Pick<Experiment, 'photoAngles'> {
+  const cleaned = cleanPhotoAngles(angles);
+  return cleaned.length > 0 ? { photoAngles: cleaned } : {};
 }
 
 // Planned ones (no start) sort after dated ones, in the order they were made.
@@ -95,6 +108,7 @@ export const useExperimentStore = create<ExperimentStore>((set, get) => ({
       days: draft.days !== undefined ? draft.days : (draft.startDate && draft.endDate ? null : DEFAULT_EXPERIMENT_DAYS),
       symptoms: cleanExperimentSymptoms(draft.symptoms),
       note: cleanNote(draft.note),
+      ...withAngles(draft.photoAngles),
       startedAt: draft.startDate ? startedAtFor(draft.startDate, new Date(), getLogicalToday()) : null,
       createdAt: new Date().toISOString(),
     };
@@ -133,6 +147,14 @@ export const useExperimentStore = create<ExperimentStore>((set, get) => ({
       note: cleanNote(merged.note),
       startedAt,
     };
+    if (patch.photoAngles !== undefined) {
+      delete next.photoAngles;
+      Object.assign(next, withAngles(patch.photoAngles));
+    }
+    if (patch.photos !== undefined) {
+      if (patch.photos.length > 0) next.photos = patch.photos;
+      else delete next.photos;
+    }
     dbUpdateExperiment(next);
     set({ experiments: get().experiments.map(e => (e.id === id ? next : e)).sort(byStart) });
     return next;
@@ -164,6 +186,21 @@ export const useExperimentStore = create<ExperimentStore>((set, get) => ({
     dbUpdateExperiment(next);
     set({ experiments: get().experiments.map(e => (e.id === id ? next : e)).sort(byStart) });
     return next;
+  },
+
+  addPhoto(id, { name, angle }) {
+    const existing = get().experiments.find(e => e.id === id);
+    if (!existing || photoRefusal(existing, angle)) return null;
+    const canonical = trackedAngles(existing).find(a => a.trim().toLowerCase() === angle.trim().toLowerCase()) ?? angle;
+    const now = new Date();
+    const photo: ExperimentPhoto = { name, angle: canonical, takenAt: now.toISOString(), dayKey: getLogicalDayKey(now) };
+    return get().updateExperiment(id, { photos: [...(existing.photos ?? []), photo] });
+  },
+
+  removePhoto(id, name) {
+    const existing = get().experiments.find(e => e.id === id);
+    if (!existing?.photos?.some(p => p.name === name)) return null;
+    return get().updateExperiment(id, { photos: existing.photos.filter(p => p.name !== name) });
   },
 
   removeExperiment(id) {

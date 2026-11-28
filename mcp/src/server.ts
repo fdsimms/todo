@@ -2630,6 +2630,7 @@ function registerWriteTools(
       planned: z.boolean().optional().describe('No dates yet: it waits as "planned" and is compared with nothing until start_experiment. Leave startDate and endDate out.'),
       symptoms: z.array(z.string().min(1).max(60)).max(20).optional().describe('Symptoms to watch, as the person names them.'),
       expected: z.string().min(1).max(300).optional().describe('What they expect it to change, in their words.'),
+      photoAngles: z.array(z.string().min(1).max(24)).max(6).optional().describe('What they photograph for it, e.g. "Hairline", "Front". One series of photos per name, taken on the phone. The list given replaces the old one.'),
     },
     async input => {
       try {
@@ -2642,7 +2643,7 @@ function registerWriteTools(
 
   server.tool(
     'update_experiment',
-    'Change an experiment by its id from list_experiments: its name, first or last day, the symptoms it watches (the list given replaces the old one) or what is expected (null clears it), or the planned length (days) of one not started, or startedAt, the time on its first day it really began (null forgets it). Entries logged on the first day before startedAt count as neither before nor during. Only what you name changes. To end one early, set endDate to today, or stop_experiment. A planned one is started with start_experiment, not by giving it a startDate.',
+    'Change an experiment by its id from list_experiments: its name, first or last day, the symptoms it watches (the list given replaces the old one) or what is expected (null clears it), or the angles they photograph for it (photoAngles, replaced as a list), or the planned length (days) of one not started, or startedAt, the time on its first day it really began (null forgets it). Entries logged on the first day before startedAt count as neither before nor during. Only what you name changes. To end one early, set endDate to today, or stop_experiment. A planned one is started with start_experiment, not by giving it a startDate.',
     {
       id: z.string().min(1),
       label: z.string().min(1).max(200).optional(),
@@ -2650,6 +2651,7 @@ function registerWriteTools(
       endDate: dayKey.optional().describe('YYYY-MM-DD, the last day, included.'),
       symptoms: z.array(z.string().min(1).max(60)).max(20).optional(),
       expected: z.string().max(300).nullable().optional(),
+      photoAngles: z.array(z.string().min(1).max(24)).max(6).optional().describe('What they photograph for it, e.g. "Hairline", "Front". One series of photos per name, taken on the phone. The list given replaces the old one.'),
       days: z.number().int().min(1).max(365).optional().describe('The planned length of one not started yet.'),
       startedAt: z.string().max(40).nullable().optional().describe('When it really began, YYYY-MM-DDTHH:MM in the person\'s time zone, on its first day. null forgets it.'),
     },
@@ -2704,6 +2706,7 @@ function registerWriteTools(
       days: z.number().int().min(1).max(365).optional().describe('How long it will run, counting the first day. Default 28.'),
       symptoms: z.array(z.string().min(1).max(60)).max(20).optional().describe('Symptoms to watch, as the person names them.'),
       expected: z.string().min(1).max(300).optional().describe('What they expect it to change, in their words.'),
+      photoAngles: z.array(z.string().min(1).max(24)).max(6).optional().describe('What they photograph for it, e.g. "Hairline", "Front". One series of photos per name, taken on the phone. The list given replaces the old one.'),
       task: z.object({ title: z.string().min(1).optional(), ...coreTaskFieldsShape }).strict()
         .describe('The start task: category, and optionally projectId, dueDate or deferUntil, waitsOn, notes, tags. experimentId is set for you.'),
     },
