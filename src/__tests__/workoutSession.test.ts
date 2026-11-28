@@ -396,13 +396,13 @@ describe('repeatedSets', () => {
       ]);
   });
 
-  it('lays a set to failure out as a working set, since it was marked during the workout', () => {
+  it('lays a set to failure or a drop set out as a working set, since it was marked during the workout', () => {
     const done = [
       set('bench', 0, 0, { weightKg: 80, reps: 8, completedAt: DONE }),
       set('bench', 0, 1, { kind: 'amrap', weightKg: 80, reps: 6, completedAt: DONE }),
       set('bench', 0, 2, { kind: 'drop', weightKg: 60, reps: 10, completedAt: DONE }),
     ];
-    expect(repeatedSets(done).map(p => p.values.kind)).toEqual(['working', 'working', 'drop']);
+    expect(repeatedSets(done).map(p => p.values.kind)).toEqual(['working', 'working', 'working']);
   });
 
   it('lays out nothing for a workout with no set done', () => {
