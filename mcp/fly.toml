@@ -23,6 +23,8 @@ primary_region = "ewr"
   OAUTH_STORE_PATH = "/data/oauth.db"
   # Outstanding write previews, so a restart between preview and confirm loses none.
   CONFIRM_STORE_PATH = "/data/confirm.db"
+  # Content audits' records (contentAudits.ts): what's been checked, and what was found.
+  AUDIT_STORE_PATH = "/data/audits.db"
 
 # Both SQLite files live here. One volume means one machine, which is the
 # only shape that works: SQLite can't be shared between machines.
