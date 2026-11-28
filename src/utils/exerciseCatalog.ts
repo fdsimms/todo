@@ -150,7 +150,25 @@ function wordScore(text: string, word: string): { score: number; ranges: [number
   const hit = scoreSubstring(text, word);
   if (hit.score >= 100) return hit;
   const w = compact(word);
-  return w && compact(text).includes(w) ? { score: 90, ranges: [] } : { score: 0, ranges: [] };
+  if (w && compact(text).includes(w)) return { score: 90, ranges: [] };
+  // Names are singular ("Hammer curl"), so a plural search ("curls", "crunches")
+  // retries without its ending. Only after the word as typed has missed, so
+  // "press" still matches as itself first.
+  for (const singular of singularForms(word)) {
+    const again = wordScore(text, singular);
+    if (again.score > 0) return again;
+  }
+  return { score: 0, ranges: [] };
+}
+
+/** "curls" -> "curl", "crunches" -> "crunch": the endings a plural search could carry, never shorter than three letters. */
+function singularForms(word: string): string[] {
+  const w = word.toLowerCase();
+  const forms: string[] = [];
+  if (w.length > 3 && w.endsWith('ies')) forms.push(`${w.slice(0, -3)}y`);
+  if (w.length > 4 && w.endsWith('es')) forms.push(w.slice(0, -2));
+  if (w.length > 3 && w.endsWith('s') && !w.endsWith('ss')) forms.push(w.slice(0, -1));
+  return forms;
 }
 
 function matchesFilters(e: CatalogExercise, filters: ExerciseFilters): boolean {
