@@ -73,6 +73,9 @@ const TEMPLATED: { test: (id: string) => boolean; template: (id: string) => stri
   // HealthSettings maps one `MOOD_SOURCE_ROWS` array into the mood log's four
   // suggestion switches, so the literal ids live in the array, not the JSX.
   { test: id => id.startsWith('moodSource'), template: () => 'entryId={entryId}' },
+  // AppearanceSettings maps one `GLANCE_ROWS` record into the four cards at the top
+  // of Today, so the literal ids live in the record, not the JSX.
+  { test: id => id.startsWith('glance'), template: () => 'entryId={row.entryId}' },
 ];
 
 describe('settings entry wiring', () => {

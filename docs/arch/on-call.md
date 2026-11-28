@@ -1,6 +1,6 @@
 # On call
 
-Today's "On call" strip, and the warning when an event, a dated task or a trip is
+Today's "On call" card (opened from a chip in the glance strip, `src/components/TodayGlanceStrip.tsx`), and the warning when an event, a dated task or a trip is
 scheduled over an on-call stretch. The code is `src/utils/onCall.ts` (what counts and
 what to say, pure and tested), `src/store/useOnCallStore.ts` (the read) and
 `useOnCallSync` beside it, `src/components/OnCallStrip.tsx`, `OnCallWarning.tsx` and

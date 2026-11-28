@@ -1679,18 +1679,18 @@ holds for them. What follows is only where they differ.
 ## The readings on Today: the Biostats widget
 
 The reading is a `ContextRow` of kind `health`, built by `healthContextRows`, but
-it is **not a row in the task list**. It draws in `BiostatsWidget`, a card in
-`TodayScreen`'s list header (after On call, before the meal strip) that scrolls
-with the rows. It used to be a row filed under a category (`healthCategory`,
+it is **not a row in the task list**. It draws in `BiostatsWidget`, the card the
+Biostats chip of Today's glance strip opens (`TodayGlanceStrip`, in the list header, so
+it scrolls with the rows). It used to be a row filed under a category (`healthCategory`,
 "Biostats" by default), and a day's readings gained nothing from a category's
 ordering, dragging or section header, while paying for all of it. The widget
 also carries the Stay under and Aim for rows (`limitContextRows`,
 `goalContextRows`), so the day's figures sit in one place.
 
-It folds to calories as a labeled bar, then the two marks most worth a glance (an
-over or close limit first, then steps), chosen by `biostatsCollapsed` in
-`src/utils/biostatsWidget.ts`, and opens to a tile per reading. The fold is
-persisted (`biostatsCollapsed`, folded by default). A tile for a nutrient opens
+The chip is named for the mark most worth a glance: calories as a labeled bar when a
+target has a row, then an over or close limit, then steps ("Steps 33", "Sodium 86%"),
+chosen by `biostatsCollapsed` in `src/utils/biostatsWidget.ts`. It is tinted when that
+mark is over or close. The card is a tile per reading. A tile for a nutrient opens
 its food contribution sheet; steps and the rings have nowhere to go, since this
 app cannot write a step and Health holds the detail. A row carries its figure in
 parts (`ContextRow.reading`) for the tiles, beside the `title` sentence that a

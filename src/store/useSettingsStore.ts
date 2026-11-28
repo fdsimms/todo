@@ -1,5 +1,6 @@
 import { cleanPinnedSymptoms, parsePinnedSymptoms } from '../utils/pinnedSymptoms';
 import { NO_MOOD_CONTEXT_SOURCES, parseMoodContextSources, parseMoodEventTags, type MoodContextSources, type MoodEventTag } from '../utils/moodContextSources';
+import { DEFAULT_GLANCE_MODES, parseGlanceModes, type GlanceId, type GlanceMode, type GlanceModes } from '../utils/glanceStrip';
 import { parseTaskTypeFilters, type TaskTypeFilter } from '../utils/taskTypeFilter';
 import { create } from 'zustand';
 import { dbGetAllSettings, dbGetDeviceId, dbGetSetting, dbSetSetting } from '../db/database';
@@ -768,6 +769,13 @@ interface SettingsStore {
    */
   todayWideLayout: TodayWideLayout;
   /**
+   * How each card at the top of Today shows: a chip in the glance strip that opens
+   * it, the card always open, or not at all (`GlanceMode`). Device-local, for
+   * `todayWideLayout`'s reason: it is how this screen is laid out, and a phone and
+   * an iPad may want different amounts above the first task.
+   */
+  todayGlanceModes: GlanceModes;
+  /**
    * Whether the sidebar is folded to its icon rail (`SIDEBAR_RAIL_WIDTH`) instead
    * of its full width. Only means anything while a sidebar shows. Device-local,
    * for `todayWideLayout`'s reason.
@@ -1527,10 +1535,6 @@ interface SettingsStore {
   // a category; an install that still holds that key reads as on until the
   // switch is written (see `loadShown`).
   healthTodayShown: boolean;
-  // Whether that widget is folded to its one-line summary. Folded by default, as
-  // the Biostats category was when it was first created, and kept across
-  // launches since a person who opens it wants it open tomorrow too.
-  biostatsCollapsed: boolean;
   // The steps row's goal, or null for none (the default). Apple Health holds no
   // step goal an app can read, so this is typed in; see `src/utils/stepGoal.ts`.
   stepGoal: number | null;
@@ -2491,6 +2495,7 @@ interface SettingsStore {
   setHideHelpText: (on: boolean) => void;
   setMirroringMode: (on: boolean) => void;
   setTodayWideLayout: (layout: TodayWideLayout) => void;
+  setTodayGlanceMode: (id: GlanceId, mode: GlanceMode) => void;
   setSidebarCollapsed: (on: boolean) => void;
   setTipsEnabled: (on: boolean) => void;
   setReopenLastScreen: (on: boolean) => void;
@@ -2582,8 +2587,6 @@ interface SettingsStore {
    */
   syncWeightGoalCalorieTarget: (currentKg: number | null, measuredMaintenanceKcal?: number | null) => void;
   setHealthTodayShown: (on: boolean) => void;
-  /** Whether the Biostats widget on Today is folded to its one-line summary. */
-  setBiostatsCollapsed: (collapsed: boolean) => void;
   /** Replaces the whole set of Health readings left off Today's rows. */
   setHealthTodayHidden: (keys: HealthRowKey[]) => void;
   setStepGoal: (goal: number | null) => void;
@@ -2906,6 +2909,7 @@ const DEFAULT_SETTINGS = {
   hideHelpText: false,
   mirroringMode: false,
   todayWideLayout: 'board' as TodayWideLayout,
+  todayGlanceModes: { ...DEFAULT_GLANCE_MODES },
   sidebarCollapsed: false,
   // Only the on/off switch is a default. seenTips and lastTipShown are
   // progress, and are cleared by resetTips rather than by a settings reset —
@@ -3371,6 +3375,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
   hideHelpText: false,
   mirroringMode: false,
   todayWideLayout: 'board',
+  todayGlanceModes: { ...DEFAULT_GLANCE_MODES },
   sidebarCollapsed: false,
   tipsEnabled: true,
   reopenLastScreen: true,
@@ -3492,7 +3497,6 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
   proteinPerWeight: null,
   bodyProfile: { ...EMPTY_BODY_PROFILE },
   healthTodayShown: false,
-  biostatsCollapsed: true,
   stepGoal: null,
   shortNightNoteEnabled: true,
   shortNightMinutes: SHORT_NIGHT_MINUTES_DEFAULT,
@@ -3812,6 +3816,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
     const storedMirroring = dbGetSetting('mirroringMode');
     const mirroringMode = storedMirroring === 'true' || shouldDefaultMirroringOn(storedMirroring, deviceIsMac());
     const todayWideLayout: TodayWideLayout = dbGetSetting('todayWideLayout') === 'list' ? 'list' : 'board';
+    const todayGlanceModes = parseGlanceModes(dbGetSetting('todayGlanceModes'));
     const sidebarCollapsed = dbGetSetting('sidebarCollapsed') === 'true';
     // `!== 'false'`, not `=== 'true'` — defaults on, same reasoning as
     // hapticsEnabled/shakeToUndoEnabled above.
@@ -4007,7 +4012,6 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
     const proteinPerWeight = parseProteinPerWeight(dbGetSetting('proteinPerWeight'));
     const bodyProfile = parseBodyProfile(dbGetSetting('bodyProfile'));
     const healthTodayShown = shownFromStored(dbGetSetting('healthTodayShown'), dbGetSetting('healthCategory'), healthReadEnabled);
-    const biostatsCollapsed = dbGetSetting('biostatsCollapsed') !== 'false';
     const stepGoal = parseStepGoal(dbGetSetting('stepGoal'));
     const shortNightNoteEnabled = dbGetSetting('shortNightNoteEnabled') !== 'false';
     const shortNightMinutes = parseShortNightMinutes(dbGetSetting('shortNightMinutes'));
@@ -4458,7 +4462,6 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
       backgroundRefreshEnabled,
       beatLastDayKey,
       beatSoundEnabled,
-      biostatsCollapsed,
       birthdayGiftLeadDays,
       birthdayGiftTaskCategory,
       birthdayGiftTasks,
@@ -4749,6 +4752,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
       timerLiveActivity,
       tipsEnabled,
       titleRules,
+      todayGlanceModes,
       todayWideLayout,
       transitAlerts,
       transitLines,
@@ -6358,6 +6362,12 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
     set({ todayWideLayout: layout });
   },
 
+  setTodayGlanceMode(id: GlanceId, mode: GlanceMode) {
+    const modes = { ...get().todayGlanceModes, [id]: mode };
+    dbSetSetting('todayGlanceModes', JSON.stringify(modes));
+    set({ todayGlanceModes: modes });
+  },
+
   setSidebarCollapsed(on: boolean) {
     dbSetSetting('sidebarCollapsed', on ? 'true' : 'false');
     set({ sidebarCollapsed: on });
@@ -6913,11 +6923,6 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
   setHealthTodayShown(on: boolean) {
     dbSetSetting('healthTodayShown', on ? 'true' : 'false');
     set({ healthTodayShown: on });
-  },
-
-  setBiostatsCollapsed(collapsed: boolean) {
-    dbSetSetting('biostatsCollapsed', collapsed ? 'true' : 'false');
-    set({ biostatsCollapsed: collapsed });
   },
 
   setHealthTodayHidden(keys: HealthRowKey[]) {

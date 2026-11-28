@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { Platform, View, Text, TouchableOpacity } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useSettingsStore, type FabHand, type TodayWideLayout } from '../../store/useSettingsStore';
+import { GLANCE_IDS, type GlanceId, type GlanceMode } from '../../utils/glanceStrip';
 import { deviceHasWideWindows } from '../../utils/deviceKind';
 import { useColors } from '../../theme/ThemeContext';
 import { interaction, type ThemeMode } from '../../theme';
@@ -28,6 +29,19 @@ const TODAY_WIDE_LAYOUT_OPTIONS: SegmentOption<TodayWideLayout>[] = [
   { value: 'board', label: 'Board', icon: 'grid-outline' },
   { value: 'list', label: 'List', icon: 'list-outline' },
 ];
+const GLANCE_MODE_OPTIONS: SegmentOption<GlanceMode>[] = [
+  { value: 'chip', label: 'Chip' },
+  { value: 'open', label: 'Open' },
+  { value: 'hidden', label: 'Hidden' },
+];
+
+/** The four cards at the top of Today, as Settings names them, with the line under each. */
+const GLANCE_ROWS: Record<GlanceId, { entryId: string; icon: keyof typeof Ionicons.glyphMap; label: string; hint: string }> = {
+  onCall: { entryId: 'glanceOnCall', icon: 'call-outline', label: 'On call', hint: 'Only on a day you are on call.' },
+  biostats: { entryId: 'glanceBiostats', icon: 'pulse-outline', label: 'Biostats', hint: 'Steps and nutrition. Which readings it shows is set in Apple Health and Automations.' },
+  meals: { entryId: 'glanceMeals', icon: 'restaurant-outline', label: 'Meals', hint: 'Only while Show the day’s meals is set to the top of Today.' },
+  day: { entryId: 'glanceDay', icon: 'time-outline', label: 'Planned hours', hint: 'What is done and planned today, and the hours of events left.' },
+};
 const TEXT_SIZE_OPTIONS: SegmentOption<number>[] = TEXT_SIZE_STEPS.map(s => ({ value: s.value, label: s.label }));
 
 const FAB_HAND_OPTIONS: SegmentOption<FabHand>[] = [
@@ -48,6 +62,8 @@ export function AppearanceSettings() {
   const setAppFontRandomize = useSettingsStore(s => s.setAppFontRandomize);
   const appFontPool = useSettingsStore(s => s.appFontPool);
   const setAppFontPool = useSettingsStore(s => s.setAppFontPool);
+  const todayGlanceModes = useSettingsStore(s => s.todayGlanceModes);
+  const setTodayGlanceMode = useSettingsStore(s => s.setTodayGlanceMode);
   const hapticsEnabled = useSettingsStore(s => s.hapticsEnabled);
   const setHapticsEnabled = useSettingsStore(s => s.setHapticsEnabled);
   const shakeToUndoEnabled = useSettingsStore(s => s.shakeToUndoEnabled);
@@ -189,6 +205,35 @@ export function AppearanceSettings() {
                   selected && <Ionicons name="checkmark" size={18} color={colors.accent} />
                 )}
               </TouchableOpacity>
+            </React.Fragment>
+          );
+        })}
+      </SettingsSection>
+
+      <SettingsSection
+        label="Top of Today"
+        footer="A chip shows one figure and opens its card when you tap it. Open keeps the card showing with no chip. This is set on each device."
+      >
+        {GLANCE_IDS.map((id, i) => {
+          const row = GLANCE_ROWS[id];
+          return (
+            <React.Fragment key={id}>
+              {i > 0 && <View style={styles.sep} />}
+              <SettingsRow
+                entryId={row.entryId}
+                icon={row.icon}
+                iconColor={todayGlanceModes[id] === 'hidden' ? undefined : colors.accent}
+                label={row.label}
+                hint={row.hint}
+                tight
+              />
+              <SettingsSegments
+                attached
+                options={GLANCE_MODE_OPTIONS}
+                selected={todayGlanceModes[id]}
+                onSelect={mode => setTodayGlanceMode(id, mode)}
+                accessibilityLabelFor={o => `${row.label} on Today as ${o.label.toLowerCase()}`}
+              />
             </React.Fragment>
           );
         })}
