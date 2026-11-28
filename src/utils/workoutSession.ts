@@ -647,6 +647,14 @@ export interface PlacedPlannedSet {
 }
 
 /**
+ * The kind a set takes when it is laid out from what was done rather than from
+ * a routine. A set to failure or a drop set is marked during a workout, so it
+ * doesn't stay one for the next session: only a routine's target (saved on
+ * purpose) makes a planned set one. A warm-up carries over.
+ */
+const carriedKind = (kind: WorkoutSetKind): WorkoutSetKind => (kind === 'amrap' || kind === 'drop' ? 'working' : kind);
+
+/**
  * A finished workout laid out again, for doing one with no routine behind it
  * a second time: the sets it did, in its order, at the numbers it did them.
  * Only done sets, since a planned set nobody ticked was never part of the
@@ -661,7 +669,7 @@ export function repeatedSets(sets: readonly WorkoutSet[]): PlacedPlannedSet[] {
       position,
       setIndex,
       values: {
-        kind: s.kind,
+        kind: carriedKind(s.kind),
         weightKg: s.weightKg,
         reps: s.reps,
         durationSeconds: s.durationSeconds,
@@ -682,7 +690,7 @@ export function plannedSetsFromHistory(previous: readonly WorkoutSet[]): Planned
     return [{ kind: 'working', weightKg: null, reps: null, durationSeconds: null, distanceM: null, supersetKey: null }];
   }
   return previous.map(s => ({
-    kind: s.kind, weightKg: s.weightKg, reps: s.reps, durationSeconds: s.durationSeconds,
+    kind: carriedKind(s.kind), weightKg: s.weightKg, reps: s.reps, durationSeconds: s.durationSeconds,
     distanceM: s.distanceM, supersetKey: null,
   }));
 }
