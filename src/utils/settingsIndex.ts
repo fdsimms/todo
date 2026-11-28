@@ -509,7 +509,7 @@ export const SETTINGS_ENTRIES: SettingsEntry[] = [
   { id: 'glanceMeals', groupId: 'appearance', label: 'Meals', section: 'Top of Today',
     keywords: ['chip', 'strip', 'glance', 'breakfast', 'lunch', 'dinner', 'hide', 'collapse', 'card'] },
   { id: 'glanceDay', groupId: 'appearance', label: 'Planned hours', section: 'Top of Today',
-    keywords: ['chip', 'strip', 'glance', 'workload', 'planned', 'events left', 'hide', 'collapse'] },
+    keywords: ['chip', 'strip', 'glance', 'workload', 'events left', 'hide', 'collapse'] },
   { id: 'todayWideLayout', groupId: 'appearance', label: 'Today on a wide window', section: 'Wide windows', wideWindowOnly: true,
     keywords: ['ipad', 'mac', 'board', 'columns', 'list', 'compact', 'dense', 'layout', 'split', 'pane', 'desktop'] },
   { id: 'sidebarCollapsed', groupId: 'appearance', label: 'Icons only in the sidebar', section: 'Wide windows', wideWindowOnly: true,
