@@ -3170,9 +3170,22 @@ function seedFoodLog(today: Date): void {
           dueDate: today.toISOString(),
           logMealSlot: 'breakfast',
           logSavedMealId: usual.id,
+          // Task.logSavedMealServings: two helpings, so the row shows the
+          // servings stepper at something other than its default.
+          logSavedMealServings: 2,
         });
       }
     }
+    // A measured dose (grams), which the row steps in place like a count of
+    // tablets does. Live and never completed, like the breakfast task.
+    useTaskStore.getState().addTask({
+      title: '1 scoop psyllium husk',
+      category: 'Health',
+      dueDate: today.toISOString(),
+      medicationName: 'Psyllium husk',
+      medicationAmount: 6,
+      medicationUnit: 'g',
+    });
   }
 
   // A meal described with no signal, still waiting for an estimate, so the

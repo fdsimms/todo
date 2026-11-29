@@ -129,7 +129,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/columnCap.ts` — WIDE_LIST_ROUTES, DASHBOARD_ROUTES, UNCAPPED_WIDTH, dashboardColumnsFor, columnCapFor
 - `src/utils/columnDeal.ts` — DealtRow, dealColumns
 - `src/utils/completionCalendarSync.ts` — logTaskCompletionToCalendar, completionEventLink, deleteCompletionEvent
-- `src/utils/completionLogChip.ts` — CompletionLogChip, completionLogChips
+- `src/utils/completionLogChip.ts` — CompletionLogChip, doseStep, completionLogChips
 - `src/utils/completionTap.ts` — CompletionTap, completionTapFor, offersMealLogOnCompletion, TARGET_FINISH_TAP_GUARD_MS, isStrayTapOnFinishedTarget
 - `src/utils/componentShares.ts` — componentShares, amountUsedCounts, MakesUnits, makesUnitsFor, BATCH_LABEL, amountUnitsFor
 - `src/utils/confirmDelete.ts` — confirmDelete
@@ -581,6 +581,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/savedFocusQueue.ts` — savedFocusQueue
 - `src/utils/savedLinks.ts` — SAVED_LINKS_KEY, SAVED_LINKS_LIMIT, SavedLink, savedLinkKey, parseSavedLinks, isChipUrl, canSaveLink, suggestLinkName, addSavedLink, renameSavedLink, +7 more
 - `src/utils/savedMealReview.ts` — ReviewLine, reviewLinesFor, ItemAmountEdit, itemAmountEdit, withoutMultipleLead, ESTIMATE_CHOICES, ItemChange, itemAtAmount, itemAtEstimateFactor, replaceLine, +8 more
+- `src/utils/savedMealScale.ts` — SERVINGS_STEP, SERVINGS_RANGE, savedMealServings, describeServings, scaleSavedMealItem, scaleSavedMeal
 - `src/utils/savedPlaces.ts` — SAVED_PLACES_KEY, SAVED_PLACES_LIMIT, SAVED_PLACE_SUGGEST_MIN_LENGTH, SavedPlace, savedPlaceKey, parseSavedPlaces, SavedPlaceInput, addSavedPlace, renameSavedPlace, savedPlaceNameTaken, +8 more
 - `src/utils/scanCatalogWrite.ts` — ScanCatalogActions, ScanCatalogDraft, ScanCatalogProduct, saveScanToCatalog
 - `src/utils/scanItemType.ts` — itemTypeFromCategory, cleanModelItemType, catalogSpellingOf, ItemTypeMove, itemTypeMoveFor

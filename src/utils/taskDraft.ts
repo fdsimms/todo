@@ -447,6 +447,7 @@ export function newTaskFromDraft(
     ...(draft.reminderPlaceId ? { reminderPlaceId: draft.reminderPlaceId, reminderPlaceOn: draft.reminderPlaceOn ?? 'arrive' } : {}),
     logMealSlot: draft.logMealSlot ?? null,
     logSavedMealId: draft.logSavedMealId ?? null,
+    logSavedMealServings: draft.logSavedMealServings ?? null,
     logMealSlotByTime: draft.logMealSlotByTime ?? false,
     workoutRoutineId: draft.workoutRoutineId ?? null,
     workoutProgramId: draft.workoutProgramId ?? null,

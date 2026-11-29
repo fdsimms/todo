@@ -78,7 +78,7 @@ const NOT_SEEDED: Record<string, string[]> = {
 
   // Points at a row in this person's own saved meals, which a template shared
   // to another person (or run on another device before sync) can't resolve.
-  'names a saved meal outside the template': ['logSavedMealId'],
+  'names a saved meal outside the template': ['logSavedMealId', 'logSavedMealServings'],
 
   // Points at one of this person's workout routines, for the same reason: a
   // template shared with somebody else, or run before the routine has synced,

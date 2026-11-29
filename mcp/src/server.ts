@@ -1941,6 +1941,7 @@ const taskFieldsShape = {
     slot: z.enum(['breakfast', 'lunch', 'dinner', 'snack', 'other']).describe('other: outside any meal. It cannot go with byTime.'),
     savedMealId: z.string().nullable().optional().describe('A saved meal id (list_saved_meals) to log straight away. Leave it out and the phone asks what was eaten.'),
     byTime: z.boolean().optional().describe('Choose the meal from the time of day it is completed instead, with slot as the fallback.'),
+    servings: z.number().positive().max(20).optional().describe('With savedMealId: how many times the saved meal is logged when the task is completed, e.g. 2 or 1.5. Default 1. The row steps it in halves.'),
   }).nullable().optional()
     .describe('Completing it logs to the food log under this meal; reopen_task undoes it. Replaces the whole setting (name the saved meal again to keep it). null stops it, e.g. before using medication instead.'),
   deadlineRule: z.object({

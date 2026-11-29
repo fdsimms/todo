@@ -1,6 +1,7 @@
 import type { Task } from '../types';
 import { offersMealLogOnCompletion } from './completionTap';
 import { activeChainStep } from './chain';
+import { savedMealServings } from './savedMealScale';
 import { DOSE_UNITS, formatDose, medicationsFor } from './medicationLog';
 
 /**
@@ -27,11 +28,27 @@ export interface CompletionLogChip {
   editable?: boolean;
   /**
    * Set when the row can step the amount in place (`DoseStepper`) instead of
-   * showing the chip: an `editable` dose in a counted unit (tablets, sprays)
-   * with an amount. A measured dose (mg, ml) or one with no amount keeps the
-   * chip and its sheet, since there is no natural step of 1 to offer.
+   * showing the chip: an `editable` dose with a positive amount. A counted unit
+   * (tablets, sprays) steps by 1 and stays whole; a measured one steps by
+   * `doseStep`. A dose with no amount keeps the chip and its sheet.
    */
-  stepper?: { amount: number; unit: string };
+  stepper?: { amount: number; unit: string; step: number };
+  /**
+   * Set on a saved meal's chip: how many servings ticking the task logs, which
+   * the row steps in place (`ServingsStepper`) instead of showing the chip.
+   */
+  servings?: number;
+}
+
+/**
+ * How far one press moves a measured dose, by unit and size. A gram or a
+ * millilitre moves by 1 (a scoop of fiber is 6 g, not 6 mg), and a milligram or
+ * microgram dose by a step that grows with it, since 5 is the natural step for
+ * 20 mg and a useless one for 500 mg. Counted units are always 1.
+ */
+export function doseStep(unit: string, amount: number): number {
+  if (unit === 'mg' || unit === 'mcg') return amount < 50 ? 5 : amount < 500 ? 25 : 50;
+  return 1;
 }
 
 export function completionLogChips(task: Task, mealLogPromptEnabled: boolean): CompletionLogChip[] {
@@ -45,8 +62,13 @@ export function completionLogChips(task: Task, mealLogPromptEnabled: boolean): C
     const unit = doses[0].unit;
     const counted = !!unit && DOSE_UNITS.some(u => u.value === unit && u.plural !== null);
     const amount = doses[0].amount;
-    const stepper = own && counted && amount !== null && Number.isInteger(amount) && amount >= 1
-      ? { stepper: { amount, unit: unit as string } }
+    const measured = !!unit && !counted && DOSE_UNITS.some(u => u.value === unit);
+    const stepper = own && amount !== null && unit
+      ? counted && Number.isInteger(amount) && amount >= 1
+        ? { stepper: { amount, unit, step: 1 } }
+        : measured && amount > 0
+          ? { stepper: { amount, unit, step: doseStep(unit, amount) } }
+          : {}
       : {};
     chips.push({ kind: 'dose', text: phrase ? `Logs ${phrase}` : 'Logs dose', ...(own ? { editable: true } : {}), ...stepper });
   } else if (doses.length > 1) {
@@ -54,7 +76,7 @@ export function completionLogChips(task: Task, mealLogPromptEnabled: boolean): C
   }
 
   if (task.logSavedMealId) {
-    chips.push({ kind: 'food', text: 'Logs to food log' });
+    chips.push({ kind: 'food', text: 'Logs to food log', servings: savedMealServings(task) });
   } else if (offersMealLogOnCompletion(task, mealLogPromptEnabled)) {
     chips.push({ kind: 'food', text: 'Asks what you ate' });
   }

@@ -36,7 +36,7 @@ describe('completionLogChips', () => {
   it('names a dose with its amount and unit', () => {
     const t = task({ medicationName: 'Sodium Chloride', medicationAmount: 1, medicationUnit: 'tablet' });
     expect(completionLogChips(t, true)).toEqual([
-      { kind: 'dose', text: 'Logs 1 tablet', editable: true, stepper: { amount: 1, unit: 'tablet' } },
+      { kind: 'dose', text: 'Logs 1 tablet', editable: true, stepper: { amount: 1, unit: 'tablet', step: 1 } },
     ]);
   });
 
@@ -55,13 +55,28 @@ describe('completionLogChips', () => {
     expect(completionLogChips(t, true)[0].editable).toBeUndefined();
   });
 
-  it('offers a stepper only for a whole amount of a counted unit', () => {
-    const measured = task({ medicationName: 'Iron', medicationAmount: 50, medicationUnit: 'mg' });
-    expect(completionLogChips(measured, true)[0].stepper).toBeUndefined();
+  it('steps a measured dose by a size that suits its unit', () => {
+    const step = (amount: number, unit: string) =>
+      completionLogChips(task({ medicationName: 'Metamucil', medicationAmount: amount, medicationUnit: unit }), true)[0].stepper;
+    expect(step(6, 'g')).toEqual({ amount: 6, unit: 'g', step: 1 });
+    expect(step(5, 'ml')).toEqual({ amount: 5, unit: 'ml', step: 1 });
+    expect(step(20, 'mg')).toEqual({ amount: 20, unit: 'mg', step: 5 });
+    expect(step(50, 'mg')).toEqual({ amount: 50, unit: 'mg', step: 25 });
+    expect(step(500, 'mg')).toEqual({ amount: 500, unit: 'mg', step: 50 });
+    expect(step(2.5, 'g')).toEqual({ amount: 2.5, unit: 'g', step: 1 });
+  });
+
+  it('offers no stepper for a measured dose with no amount, or a chain step\'s dose', () => {
+    expect(completionLogChips(task({ medicationName: 'Iron', medicationUnit: 'mg' }), true)[0].stepper).toBeUndefined();
+    const zero = task({ medicationName: 'Iron', medicationAmount: 0, medicationUnit: 'mg' });
+    expect(completionLogChips(zero, true)[0].stepper).toBeUndefined();
+  });
+
+  it('offers a counted stepper only for a whole amount', () => {
     const fraction = task({ medicationName: 'Iron', medicationAmount: 0.5, medicationUnit: 'tablet' });
     expect(completionLogChips(fraction, true)[0].stepper).toBeUndefined();
     const sprays = task({ medicationName: 'Flonase', medicationAmount: 2, medicationUnit: 'spray' });
-    expect(completionLogChips(sprays, true)[0].stepper).toEqual({ amount: 2, unit: 'spray' });
+    expect(completionLogChips(sprays, true)[0].stepper).toEqual({ amount: 2, unit: 'spray', step: 1 });
   });
 
   it('says "Logs dose" when no amount is set', () => {
@@ -78,7 +93,12 @@ describe('completionLogChips', () => {
 
   it('says a saved meal is logged by the tick', () => {
     const t = task({ logMealSlot: 'breakfast', logSavedMealId: 'm1' });
-    expect(completionLogChips(t, true)).toEqual([{ kind: 'food', text: 'Logs to food log' }]);
+    expect(completionLogChips(t, true)).toEqual([{ kind: 'food', text: 'Logs to food log', servings: 1 }]);
+  });
+
+  it('carries a saved meal\'s servings for the row to step', () => {
+    const t = task({ logMealSlot: 'breakfast', logSavedMealId: 'm1', logSavedMealServings: 2.5 });
+    expect(completionLogChips(t, true)[0].servings).toBe(2.5);
   });
 
   it('says a meal slot task asks what you ate, even with the prompt setting off', () => {

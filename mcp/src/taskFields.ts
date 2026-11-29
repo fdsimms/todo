@@ -339,7 +339,7 @@ export interface TaskFieldsInput {
     also?: { name: string; amount?: number | null; unit?: string | null }[];
   } | null;
   /** Completing it also logs to the food log, in get_task's own `onCompletion` shape. null stops it and drops the saved meal and by-time choice with it. savedMealId is checked by the replica. */
-  logsMeal?: { slot: LogMealSlot; savedMealId?: string | null; byTime?: boolean } | null;
+  logsMeal?: { slot: LogMealSlot; savedMealId?: string | null; byTime?: boolean; servings?: number } | null;
   /** A deadline worked out from the date on every occurrence, in get_task's own shape. null drops the rule. */
   deadlineRule?: DeadlineRule | null;
   /** A reminder placed by rule, in get_task's own shape, plus the time of day for an offset. null drops the rule. */
@@ -1039,12 +1039,16 @@ export function taskFieldsPatch(
     if (l && !LOG_MEAL_SLOTS.includes(l.slot)) errors.push('logsMeal.slot must be breakfast, lunch, dinner, snack or other.');
     else if (l && l.slot === 'other' && l.byTime) errors.push('logsMeal.byTime picks a meal from the clock, so it cannot go with slot "other".');
     else if (l && context.isSubtask) errors.push('logsMeal goes on a top-level task, not a checklist item.');
+    else if (l && l.servings !== undefined && !savedMealId) errors.push('logsMeal.servings multiplies a saved meal, so it needs logsMeal.savedMealId.');
+    else if (l && l.servings !== undefined && !(l.servings > 0 && l.servings <= 20)) errors.push('logsMeal.servings must be above 0 and at most 20 (halves are fine, e.g. 1.5).');
     else {
       // `logsMeal: null` stops the whole thing. Without a saved meal the phone
       // asks what was eaten, and byTime picks the slot from the clock instead.
       patch.logMealSlot = l ? l.slot : null;
       patch.logSavedMealId = l ? savedMealId : null;
       patch.logMealSlotByTime = l ? l.byTime === true : false;
+      // One serving is the absence of a count, the same as a task from before it existed.
+      patch.logSavedMealServings = l && savedMealId && l.servings !== undefined && l.servings !== 1 ? l.servings : null;
     }
   }
 

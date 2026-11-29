@@ -88,6 +88,8 @@ import { offersMealLogOnCompletion } from '../utils/completionTap';
 import { completionLogChips } from '../utils/completionLogChip';
 import { TaskDoseSheet } from './TaskDoseSheet';
 import { DoseStepper } from './DoseStepper';
+import { ServingsStepper } from './ServingsStepper';
+import { useSavedMealsStore } from '../store/useSavedMealsStore';
 import { describeTaskRecurrence } from '../utils/recurrenceLabels';
 import { activeChainStep, chainPreview, isChainFinish, chainStepAdvancesInPlace, nextChainStep } from '../utils/chain';
 import { isAnsweredByRecord, recordLogUrl, recordMicUrl } from '../utils/recordTasks';
@@ -2096,6 +2098,8 @@ const TaskItemRow = React.memo(function TaskItem({
   // doesn't complete anything until it's answered, and this one always does.
   const offersMealLog = offersMealLogOnCompletion(task, mealLogPromptEnabled);
   const logChips = completionLogChips(task, mealLogPromptEnabled);
+  const savedMealName = useSavedMealsStore(st =>
+    task.logSavedMealId ? st.meals.find(m => m.id === task.logSavedMealId)?.name ?? 'saved meal' : 'saved meal');
 
   const slipped = isNegative && isFailedToday(task, getCurrentDayStart());
   const slipsLoggedToday = isNegative ? slipsToday(task, getCurrentDayStart()) : 0;
@@ -4197,11 +4201,19 @@ const TaskItemRow = React.memo(function TaskItem({
           the Settings row that switches the meal on wears. */}
       {/* What ticking this row records (a dose, a meal), so a row that
           logs something is told apart from one that doesn't. */}
-      {logChips.map(chip => chip.stepper ? (
+      {logChips.map(chip => chip.servings !== undefined ? (
+        <ServingsStepper
+          key={chip.kind}
+          servings={chip.servings}
+          meal={savedMealName}
+          onChange={servings => updateTask(task.id, { logSavedMealServings: servings })}
+        />
+      ) : chip.stepper ? (
         <DoseStepper
           key={chip.kind}
           amount={chip.stepper.amount}
           unit={chip.stepper.unit}
+          step={chip.stepper.step}
           medication={task.medicationName ?? 'medication'}
           onChange={amount => updateTask(task.id, { medicationAmount: amount })}
           onOpenSheet={() => setShowDoseSheet(true)}
