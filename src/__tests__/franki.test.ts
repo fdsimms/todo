@@ -62,7 +62,9 @@ describe('frankiSnapshotFrom', () => {
 
   it('reads Franki’s crams, dropping one it can’t place, and no report as unknown rather than none', () => {
     const crams = [
-      { id: 'thai-lesson-2026-10-20', name: 'Thai lesson', date: '2026-10-20', ends_at: '2026-10-21T08:00:00+00:00', practiced_at: '2026-10-18T13:00:00+00:00', finished_at: null },
+      { id: 'thai-lesson-2026-10-20', name: 'Thai lesson', date: '2026-10-20', ends_at: '2026-10-21T08:00:00+00:00', practiced_at: '2026-10-18T13:00:00+00:00', finished_at: null, next_step: { kind: 'rehearse', text: 'Rehearse with Claude', on: '2026-10-19', tomorrow: null } },
+      { id: 'old-franki', name: 'Old Franki', date: '2026-10-22', ends_at: '2026-10-23T08:00:00+00:00' },
+      { id: 'odd-step', name: 'Odd step', date: '2026-10-22', ends_at: '2026-10-23T08:00:00+00:00', next_step: { kind: 'nap', on: '2026-10-19' } },
       { id: 'no-end', name: 'No end', date: '2026-10-20', ends_at: null },
       { id: 'bad-date', name: 'Bad date', date: '20 October', ends_at: '2026-10-21T08:00:00+00:00' },
       { id: 'thai-lesson-2026-10-20', name: 'Twice', date: '2026-10-20', ends_at: '2026-10-21T08:00:00+00:00' },
@@ -75,7 +77,11 @@ describe('frankiSnapshotFrom', () => {
         endsAt: '2026-10-21T08:00:00.000Z',
         practicedAt: '2026-10-18T13:00:00.000Z',
         finishedAt: null,
+        step: { kind: 'rehearse', on: '2026-10-19' },
       },
+      // An older Franki sends no step, and one it doesn't know reads as none.
+      { id: 'old-franki', name: 'Old Franki', date: '2026-10-22', endsAt: '2026-10-23T08:00:00.000Z', practicedAt: null, finishedAt: null, step: null },
+      { id: 'odd-step', name: 'Odd step', date: '2026-10-22', endsAt: '2026-10-23T08:00:00.000Z', practicedAt: null, finishedAt: null, step: null },
     ]);
     expect(frankiSnapshotFrom({ ...statusBody, franki_crams: { crams: [], reported_at: later(9) } }, FETCHED)?.crams).toEqual([]);
     expect(frankiSnapshotFrom({ ...statusBody, franki_crams: null }, FETCHED)?.crams).toBeNull();

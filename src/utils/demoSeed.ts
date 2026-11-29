@@ -126,7 +126,7 @@ import { TRAVEL_LEAD_MINUTES_DEFAULT, travelSourceId, travelTaskTitle } from './
 import { healthSourceId, defaultHealthRules } from './healthRules';
 import { WAKE_UP_DEFAULT_GET_READY_MINUTES, wakeUpSourceId, wakeUpTitle } from './wakeUpTasks';
 import { WANIKANI_REVIEW_URL, wanikaniReviewSourceId, wanikaniReviewTitle } from './wanikaniTasks';
-import { frankiCramPracticeTitle, frankiCramSourceId, frankiCramUrl, frankiReadSourceId, frankiReadUrl, frankiReadTitle } from './frankiTasks';
+import { frankiCramTaskTitle, frankiCramSourceId, frankiCramUrl, frankiReadSourceId, frankiReadUrl, frankiReadTitle } from './frankiTasks';
 import { dueMealPlanNudge, mealPlanNudgeLinkUrl } from './mealPlanNudge';
 import { groceryNameKey } from './groceryParse';
 import { OUT_OF_IT_UNTIL, defaultOnHandUntil } from './grocerySuggest';
@@ -2182,9 +2182,9 @@ export function seedDemoData(): void {
     });
   }
   // And a cram's practice task: a Thai lesson three days out, as Franki would report it.
-  const demoCram = { id: `thai-lesson-${dayKeyOf(addDays(today, 3))}`, name: 'Thai lesson', date: dayKeyOf(addDays(today, 3)) };
+  const demoCram = { id: `thai-lesson-${dayKeyOf(addDays(today, 3))}`, name: 'Thai lesson', date: dayKeyOf(addDays(today, 3)), step: null };
   addTask({
-    title: frankiCramPracticeTitle(demoCram, dayKeyOf(today)),
+    title: frankiCramTaskTitle(demoCram, dayKeyOf(today)) ?? '',
     dueDate: today.toISOString(),
     category: 'Study',
     linkUrl: frankiCramUrl(demoCram.id),

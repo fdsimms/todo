@@ -2,7 +2,9 @@ import {
   frankiCramCheckOffTitle,
   frankiCramDoneSourceId,
   frankiCramPlan,
-  frankiCramPracticeTitle,
+  frankiCramStepToday,
+  frankiCramTaskTitle,
+  frankiCramTaskUrl,
   frankiCramSourceId,
   frankiCramStage,
   frankiCramTaskId,
@@ -287,6 +289,7 @@ describe('crams', () => {
     endsAt: new Date(2026, 9, 21, 4).toISOString(),
     practicedAt: null,
     finishedAt: null,
+    step: null,
     ...overrides,
   });
   const dayStart = new Date(2026, 9, 18, 0, 0);
@@ -306,14 +309,42 @@ describe('crams', () => {
   });
 
   it('counts the days to the cram by the calendar, and never says one has passed', () => {
-    expect(frankiCramPracticeTitle(lesson(), '2026-10-18')).toBe('Practice for Thai lesson (in 2 days)');
-    expect(frankiCramPracticeTitle(lesson(), '2026-10-19')).toBe('Practice for Thai lesson (tomorrow)');
-    expect(frankiCramPracticeTitle(lesson(), '2026-10-20')).toBe('Practice for Thai lesson (today)');
+    expect(frankiCramTaskTitle(lesson(), '2026-10-18')).toBe('Practice for Thai lesson (in 2 days)');
+    expect(frankiCramTaskTitle(lesson(), '2026-10-19')).toBe('Practice for Thai lesson (tomorrow)');
+    expect(frankiCramTaskTitle(lesson(), '2026-10-20')).toBe('Practice for Thai lesson (today)');
     // Past midnight here while Franki's day hasn't turned yet.
-    expect(frankiCramPracticeTitle(lesson(), '2026-10-21')).toBe('Practice for Thai lesson (today)');
+    expect(frankiCramTaskTitle(lesson(), '2026-10-21')).toBe('Practice for Thai lesson (today)');
     // Across the clocks going back (Nov 1 2026 in the US).
-    expect(frankiCramPracticeTitle(lesson({ date: '2026-11-03' }), '2026-10-31')).toBe('Practice for Thai lesson (in 3 days)');
+    expect(frankiCramTaskTitle(lesson({ date: '2026-11-03' }), '2026-10-31')).toBe('Practice for Thai lesson (in 3 days)');
     expect(frankiCramCheckOffTitle(lesson())).toBe('Check off the words you used in Thai lesson');
+  });
+
+  it("says the day's step in Franki, opens lesson mode on the lesson's day, and keeps its title once the step is done", () => {
+    const on = (kind: NonNullable<FrankiCram['step']>['kind'], day = '2026-10-18') => lesson({ step: { kind, on: day } });
+    expect(frankiCramTaskTitle(on('listen'), '2026-10-18')).toBe('Listen to the lesson for Thai lesson (in 2 days)');
+    expect(frankiCramTaskTitle(on('rehearse', '2026-10-19'), '2026-10-19')).toBe('Rehearse for Thai lesson (tomorrow)');
+    expect(frankiCramTaskTitle(on('plan'), '2026-10-18')).toBe('Plan Thai lesson (in 2 days)');
+    expect(frankiCramTaskTitle(on('practice'), '2026-10-18')).toBe('Practice for Thai lesson (in 2 days)');
+    expect(frankiCramTaskTitle(on('lesson', '2026-10-20'), '2026-10-20')).toBe('Start the lesson for Thai lesson');
+    expect(frankiCramTaskTitle(on('done'), '2026-10-18')).toBeNull();
+    expect(frankiCramTaskUrl(on('lesson', '2026-10-20'), '2026-10-20')).toBe('franki://cram-lesson?id=thai-lesson-2026-10-20');
+    expect(frankiCramTaskUrl(on('rehearse'), '2026-10-18')).toBe('franki://cram?id=thai-lesson-2026-10-20');
+    // A step Franki worked out for another day is no step: plain practice, as before Franki sent them.
+    expect(frankiCramStepToday(on('rehearse', '2026-10-17'), '2026-10-18')).toBeNull();
+    expect(frankiCramTaskTitle(on('rehearse', '2026-10-17'), '2026-10-18')).toBe('Practice for Thai lesson (in 2 days)');
+  });
+
+  it("writes and reads a day's task done by Franki's step when it sent one for today, else by practice", () => {
+    const plan = (cram: FrankiCram) => frankiCramPlan({ cram, now: NOW, dayStart, spent: parseFrankiCramSpent(null), todayKey: '2026-10-18' });
+    const practiced = new Date(2026, 9, 18, 9).toISOString();
+    // Practiced, but Franki says Listen is next: still a task to do.
+    expect(plan(lesson({ practicedAt: practiced, step: { kind: 'listen', on: '2026-10-18' } })).writePractice).toBe(true);
+    expect(plan(lesson({ step: { kind: 'done', on: '2026-10-18' } })).writePractice).toBe(false);
+    const task = asTask(frankiCramSourceId('2026-10-18', 'thai-lesson-2026-10-20'));
+    expect(isFrankiTaskReady(task, snapshot({ crams: [lesson({ practicedAt: practiced, step: { kind: 'listen', on: '2026-10-18' } })] }), NOW)).toBe(false);
+    expect(isFrankiTaskReady(task, snapshot({ crams: [lesson({ step: { kind: 'done', on: '2026-10-18' } })] }), NOW)).toBe(true);
+    // Yesterday's step is none: practiced today reads ready, as before.
+    expect(isFrankiTaskReady(task, snapshot({ crams: [lesson({ practicedAt: practiced, step: { kind: 'listen', on: '2026-10-17' } })] }), NOW)).toBe(true);
   });
 
   it('runs until its day ends in Franki, is over until it is finished, then finished', () => {

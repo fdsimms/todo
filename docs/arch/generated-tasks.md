@@ -2323,15 +2323,23 @@ lands. The rules are in `src/utils/frankiTasks.ts`.
   today", `frankiRowMinutes`) and the FLASHCARDS week on Stats (`FrankiStudyCard`, absent until a
   read lands).
 - **The cram tasks follow Franki's crams** (Practice, Cram: the plan for a day coming up, a lesson
-  or a trip), behind their own switch (`frankiCramTasks`, off by default). Crams live only on
-  Franki's phone; it sends them to its server while its "Share today's counts and crams" is on, and
+  or a trip), behind their own switch (`frankiCramTasks`, off by default). Crams live in
+  Franki's Anki collection, which this app doesn't read; Franki sends them to its server while its "Share today's counts and crams" is on, and
   the status lists them as `franki_crams` (`crams` in the snapshot: id, name, day, when its day ends
-  in Franki, last practiced, finished). They mirror Franki's own Today cards (`frankiCramPlan`):
-  - **Practice, once a day while one runs** (`cram:<day>:<id>`, "Practice for Thai lesson (in 2
-    days)"), the Read & Listen task's rules: spent by writing (`frankiCramSpent.practiced`, this
-    device's own), not written when it was already practiced today, ready once it has been, and
-    yesterday's goes at the first pass of the new day. "Runs" is Franki's own: until the end of its
-    day there (`endsAt`), not this app's day.
+  in Franki, last practiced, finished, and the day's step). They mirror Franki's own Today cards (`frankiCramPlan`):
+  - **The day's step, once a day while one runs** (`cram:<day>:<id>`), the Read & Listen task's rules:
+    spent by writing (`frankiCramSpent.practiced`, this device's own), and yesterday's goes at the first
+    pass of the new day. "Runs" is Franki's own: until the end of its day there (`endsAt`), not this
+    app's day. **It says what the cram's Next card in Franki asks for that day** (29 November 2026, the
+    owner: the task always said Practice while the cram's page said Listen or Rehearse): Franki sends
+    each cram's step with the study day it was worked out for (`step`: kind and `on`), and
+    `frankiCramTaskTitle` words it: "Practice for Thai lesson (in 2 days)", "Listen to the lesson for",
+    "Rehearse for", "Plan Thai lesson", and on the day "Start the lesson for Thai lesson", which opens
+    lesson mode (`frankiCramTaskUrl`). It isn't written, and reads ready, once the step is `done`;
+    a task already there keeps its title then rather than change after the fact (`dayTask`'s null
+    title). A step for another day is none (`frankiCramStepToday`): an older Franki, a report from
+    yesterday, or the hours between this app's day starting and Franki's (4 AM by default). Without
+    one the task is plain practice, written unless practiced today and ready once it has been.
   - **Check off the words used, once its day is over** (`cramdone:<id>`, opening At the lesson).
     Not day-keyed, so it stays across days; written once per cram (`frankiCramSpent.checkedOff`,
     kept to the crams still listed), ready once Franki says it's finished.
