@@ -251,8 +251,8 @@ the native half was written against Apple's declarations and can only be checked
   sidebar get no hover tint, which is the Mac's own convention for lists. A button does get the
   system pointer effect (`Hoverable`, used by `PressableScale` and `HoverTouchable`): `HoverEffect.LIFT` through
   react-native-gesture-handler's hover gesture, which installs a `UIPointerInteraction`. It is skipped on an iPhone (`Platform.isPad`, fixed for the process), so a long list pays for no handler per chip there. A swipe
-  row also opens with a two-finger trackpad swipe (`enableTrackpadTwoFingerGesture` on each
-  `Swipeable`), otherwise only a click and drag moves it. Neither has run on an iPad or Mac yet.
+  row opens with a click and drag only: `enableTrackpadTwoFingerGesture` on a `Swipeable` stopped lists
+  scrolling on an iPad (a two-finger scroll is the list's), so don't turn it back on. Neither has run on an iPad or Mac yet.
 - **The keyboard can drive the task list** (`rowCursor.ts`, `rowOrder.ts`, `keyActions.ts`). ↑ and ↓ move
   a **row cursor** down the rows a view draws (a dashed outline, distinct from the pane's solid one); Return
   opens the task (in the pane, or a sheet below the breakpoint), Space completes it, Delete or ⌘Delete
