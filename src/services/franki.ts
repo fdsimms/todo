@@ -1,6 +1,6 @@
 import { isDemoModeActive } from '../utils/demoState';
 import { useSettingsStore } from '../store/useSettingsStore';
-import { frankiStatusUrl, type FrankiCram, type FrankiReadListen, type FrankiReadToday, type FrankiSnapshot } from '../utils/frankiTasks';
+import { FRANKI_CRAM_STEP_KINDS, frankiStatusUrl, type FrankiCram, type FrankiCramStep, type FrankiCramStepKind, type FrankiReadListen, type FrankiReadToday, type FrankiSnapshot } from '../utils/frankiTasks';
 import type { FrankiStudyDay } from '../utils/frankiStudy';
 
 /**
@@ -114,7 +114,7 @@ function studyDaysFrom(body: unknown): FrankiStudyDay[] {
  * Franki's crams, as it last reported them (`franki_crams.crams`). Null when
  * it never has, or from a server older than crams, which is not the same as
  * an empty list: nothing is written or taken away then. A cram missing its id,
- * name, day or end is dropped.
+ * name, day or end is dropped; a step that isn't one Franki sends is read as none.
  */
 function cramsFrom(body: unknown): FrankiCram[] | null {
   const list = (body as { crams?: unknown } | null)?.crams;
@@ -122,7 +122,7 @@ function cramsFrom(body: unknown): FrankiCram[] | null {
   const seen = new Set<string>();
   const crams: FrankiCram[] = [];
   for (const item of list) {
-    const c = item as { id?: unknown; name?: unknown; date?: unknown; ends_at?: unknown; practiced_at?: unknown; finished_at?: unknown } | null;
+    const c = item as { id?: unknown; name?: unknown; date?: unknown; ends_at?: unknown; practiced_at?: unknown; finished_at?: unknown; next_step?: unknown } | null;
     const endsAt = instant(c?.ends_at);
     if (!c || typeof c.id !== 'string' || !c.id || seen.has(c.id) || typeof c.name !== 'string'
       || typeof c.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(c.date) || !endsAt) continue;
@@ -134,9 +134,17 @@ function cramsFrom(body: unknown): FrankiCram[] | null {
       endsAt,
       practicedAt: instant(c.practiced_at),
       finishedAt: instant(c.finished_at),
+      step: stepFrom(c.next_step),
     });
   }
   return crams;
+}
+
+/** A cram's step for one of Franki's study days (`next_step`: kind and day), or null for none or anything else. */
+function stepFrom(raw: unknown): FrankiCramStep | null {
+  const s = raw as { kind?: unknown; on?: unknown } | null;
+  if (!s || typeof s !== 'object' || typeof s.on !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s.on)) return null;
+  return (FRANKI_CRAM_STEP_KINDS as readonly unknown[]).includes(s.kind) ? { kind: s.kind as FrankiCramStepKind, on: s.on } : null;
 }
 
 /** Franki's own new-card count, when it reported one today; null otherwise (`frankiNew`). */

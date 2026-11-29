@@ -148,6 +148,33 @@ export interface FrankiCram {
   practicedAt: string | null;
   /** When Franki's Finish was pressed for it (ISO), or null. */
   finishedAt: string | null;
+  /** What its Next card in Franki asks for on one of Franki's study days, or null from a Franki built before it sent one. */
+  step: FrankiCramStep | null;
+}
+
+/** The kinds of step a cram's Next card asks for in Franki (`cramNextStep` there). */
+export const FRANKI_CRAM_STEP_KINDS = ['plan', 'practice', 'listen', 'rehearse', 'lesson', 'finish', 'done'] as const;
+export type FrankiCramStepKind = (typeof FRANKI_CRAM_STEP_KINDS)[number];
+
+/** A cram's step, and the Franki study day (`YYYY-MM-DD`) it was worked out for. */
+export interface FrankiCramStep {
+  kind: FrankiCramStepKind;
+  on: string;
+}
+
+/**
+ * The cram's step for today, or null when Franki didn't send one for this day: an older Franki, a report
+ * from an earlier day, or the hours between this app's day starting and Franki's (its starts at 4 AM by
+ * default). Null means the task falls back to practice, as before Franki sent steps.
+ */
+export function frankiCramStepToday(cram: Pick<FrankiCram, 'step'>, todayKey: string): FrankiCramStepKind | null {
+  return cram.step && cram.step.on === todayKey ? cram.step.kind : null;
+}
+
+/** Whether the cram's day's work is done: Franki says so for today, or, without a step for today, it was practiced today. */
+function frankiCramDoneToday(cram: Pick<FrankiCram, 'step' | 'practicedAt'>, todayKey: string, dayStart: Date): boolean {
+  const step = frankiCramStepToday(cram, todayKey);
+  return step ? step === 'done' : frankiCramPracticedToday(cram, dayStart);
 }
 
 /** How the reviews task works: once a day for all of today's cards, or in waves. */
@@ -321,11 +348,28 @@ export function frankiGoalTitle(minutes: number, goal: number): string {
   return `Franki: ${minutes} of ${goal} min`;
 }
 
-/** "Practice for Thai lesson (in 3 days)": counted in calendar days from today's key, never below today. */
-export function frankiCramPracticeTitle(cram: Pick<FrankiCram, 'name' | 'date'>, todayKey: string): string {
+/**
+ * A cram's task for the day, saying its step in Franki: "Practice for Thai lesson (in 3 days)", "Listen to
+ * the lesson for Thai lesson (in 2 days)", "Rehearse for Thai lesson (tomorrow)", "Plan Thai lesson (in 5
+ * days)", "Start the lesson for Thai lesson". Days are counted by the calendar from today's key, never
+ * below today. Null once the day's step is done: the task keeps the title it was written with.
+ */
+export function frankiCramTaskTitle(cram: Pick<FrankiCram, 'name' | 'date' | 'step'>, todayKey: string): string | null {
   const days = Math.max(0, calendarDaysBetween(todayKey, cram.date));
   const when = days === 0 ? 'today' : days === 1 ? 'tomorrow' : `in ${days} days`;
-  return `Practice for ${cram.name} (${when})`;
+  switch (frankiCramStepToday(cram, todayKey)) {
+    case 'done': return null;
+    case 'plan': return `Plan ${cram.name} (${when})`;
+    case 'listen': return `Listen to the lesson for ${cram.name} (${when})`;
+    case 'rehearse': return `Rehearse for ${cram.name} (${when})`;
+    case 'lesson': return `Start the lesson for ${cram.name}`;
+    default: return `Practice for ${cram.name} (${when})`;
+  }
+}
+
+/** Where a cram's day task opens: lesson mode on the lesson's day, the cram's page (its Next card) otherwise. */
+export function frankiCramTaskUrl(cram: Pick<FrankiCram, 'id' | 'step'>, todayKey: string): string {
+  return frankiCramStepToday(cram, todayKey) === 'lesson' ? frankiCramCheckOffUrl(cram.id) : frankiCramUrl(cram.id);
 }
 
 export function frankiCramCheckOffTitle(cram: Pick<FrankiCram, 'name'>): string {
@@ -504,7 +548,7 @@ export function frankiCramPlan(input: {
   const practicedSpent = spent && spent.dayKey === todayKey ? spent.practiced : [];
   return {
     keepPractice: stage === 'running',
-    writePractice: stage === 'running' && !practicedSpent.includes(cram.id) && !frankiCramPracticedToday(cram, dayStart),
+    writePractice: stage === 'running' && !practicedSpent.includes(cram.id) && !frankiCramDoneToday(cram, todayKey, dayStart),
     keepCheckOff: stage !== 'running',
     writeCheckOff: stage === 'over' && !(spent?.checkedOff ?? []).includes(cram.id),
   };
@@ -512,8 +556,8 @@ export function frankiCramPlan(input: {
 
 /**
  * Whether a Franki row reads as ready to check off: its queue is empty, a text
- * was read today, every card due today is done, the study-time goal is met, a cram
- * was practiced today, or a cram whose day is over was finished in Franki. Derived only, from the latest read. A reviews task
+ * was read today, every card due today is done, the study-time goal is met, a cram's
+ * step for the day is done in Franki (or, without one, it was practiced today), or a cram whose day is over was finished in Franki. Derived only, from the latest read. A reviews task
  * still held for the forecast is never ready: the queue is empty *because*
  * the cards haven't come due yet.
  */
@@ -549,8 +593,10 @@ export function isFrankiTaskReady(
     const id = frankiCramTaskId(task);
     const cram = snapshot.crams?.find(c => c.id === id);
     if (!cram) return false;
+    const dayStart = logicalDayStart(now, dayResetTime);
     return kind === 'cram'
-      ? frankiCramPracticedToday(cram, logicalDayStart(now, dayResetTime))
+      // The logical day's key: the local date of its start (hourKeyOf is local, so its first ten characters are).
+      ? frankiCramDoneToday(cram, hourKeyOf(dayStart).slice(0, 10), dayStart)
       : cram.finishedAt !== null;
   }
   return false;

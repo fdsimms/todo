@@ -186,7 +186,8 @@ import {
   frankiCramCheckOffUrl,
   frankiCramDoneSourceId,
   frankiCramPlan,
-  frankiCramPracticeTitle,
+  frankiCramTaskTitle,
+  frankiCramTaskUrl,
   frankiCramSourceId,
   frankiCramTaskId,
   frankiCramUrl,
@@ -9773,7 +9774,8 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
       sourceId: string;
       wanted: boolean;
       wants: boolean;
-      title: string;
+      /** Null keeps the title a task already has (a cram's day's step done); never null while one is to be written. */
+      title: string | null;
       link: string;
       spend: () => void;
     }) => {
@@ -9789,12 +9791,12 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
         wanted: true,
         drift: existing => {
           const patch: Partial<Task> = {};
-          if (existing.title !== input.title) patch.title = input.title;
+          if (input.title !== null && existing.title !== input.title) patch.title = input.title;
           if (existing.linkUrl !== input.link) patch.linkUrl = input.link;
           return Object.keys(patch).length > 0 ? patch : null;
         },
         draft: () => ({
-          title: input.title,
+          title: input.title ?? '',
           dueDate: todayNoon.toISOString(),
           category,
           linkUrl: input.link,
@@ -9920,9 +9922,9 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
       });
     }
 
-    // ==== crams: practice while one runs, then check off the words used ====
-    // Franki's crams live on its phone; it sends them to the server while its
-    // "Share today's counts and crams" is on. A server that never had them
+    // ==== crams: the day's step while one runs, then check off the words used ====
+    // Franki sends its crams, each with its step for the day, to its server while
+    // its "Share today's counts and crams" is on. A server that never had them
     // (`crams` null) gets no cram task written or taken away.
     const crams = snapshot.crams;
     if (crams) {
@@ -9947,8 +9949,8 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
           sourceId: frankiCramSourceId(todayKey, id),
           wanted: settings.frankiCramTasks && plan.keepPractice,
           wants: plan.writePractice,
-          title: cram ? frankiCramPracticeTitle(cram, todayKey) : '',
-          link: frankiCramUrl(id),
+          title: cram ? frankiCramTaskTitle(cram, todayKey) : '',
+          link: cram ? frankiCramTaskUrl(cram, todayKey) : frankiCramUrl(id),
           spend: () => spend({ practice: id }),
         });
         dayTask({
