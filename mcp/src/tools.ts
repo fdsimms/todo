@@ -322,6 +322,8 @@ export interface GetTaskResult {
     logsMealSlotByTime?: boolean;
     /** The saved meal's id, when completing the task logs it straight away (`logSavedMealId`). */
     logsSavedMealId?: string;
+    /** How many times that saved meal is logged (`logSavedMealServings`), when not once. */
+    logsSavedMealServings?: number;
   };
   /**
    * The workout routine the task is for (`workoutRoutineId`): the row offers
@@ -422,6 +424,9 @@ function taskExtras(replica: Replica, task: Task): Partial<GetTaskResult> {
   if (task.logMealSlot) onCompletion.logsMealSlot = task.logMealSlot;
   if (task.logMealSlot && task.logMealSlotByTime) onCompletion.logsMealSlotByTime = true;
   if (task.logSavedMealId) onCompletion.logsSavedMealId = task.logSavedMealId;
+  if (task.logSavedMealId && task.logSavedMealServings && task.logSavedMealServings !== 1) {
+    onCompletion.logsSavedMealServings = task.logSavedMealServings;
+  }
   if (Object.keys(onCompletion).length > 0) out.onCompletion = onCompletion;
 
   if (task.workoutProgramId) {

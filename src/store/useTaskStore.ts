@@ -250,6 +250,7 @@ import { BUSY_DAY_MINUTES, assumedMinutesFor, buildDayLoads, weightFor } from '.
 import { hasLogOnDay, hasLoggedSince, ratedLogs } from '../utils/moodLog';
 import { useFoodLogStore } from './useFoodLogStore';
 import { useSavedMealsStore } from './useSavedMealsStore';
+import { savedMealServings, scaleSavedMeal } from '../utils/savedMealScale';
 import { usePendingEstimateStore } from './usePendingEstimateStore';
 import { usePendingRecipeEstimateStore } from './usePendingRecipeEstimateStore';
 import { useMoodStore } from './useMoodStore';
@@ -5129,7 +5130,7 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
         // meal that has since been deleted isn't found above and falls through
         // to the manual offer below, so the tick is never a silent no-op.
         useSavedMealsStore.getState().logMeal(
-          loggedSavedMeal,
+          scaleSavedMeal(loggedSavedMeal, savedMealServings(task)),
           loggedSlot,
           completedAt,
           { taskId: id, undoable: false },

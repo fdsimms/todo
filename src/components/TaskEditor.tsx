@@ -346,6 +346,7 @@ export interface TaskDraft {
   medicationUnit?: string | null;
   logMealSlot?: LogMealSlot | null;
   logSavedMealId?: string | null;
+  logSavedMealServings?: number | null;
   logMealSlotByTime?: boolean;
   workoutRoutineId?: string | null;
   workoutProgramId?: string | null;
@@ -2390,6 +2391,11 @@ function TaskEditorSheet({ visible, task: taskProp, initialDraft, onClose, inlin
       logMealSlot,
       // A food needs a slot to be logged under, so clearing the slot clears it.
       logSavedMealId: logMealSlot !== null ? logSavedMealId : null,
+      // The count is the row stepper's, so it is kept only while the same meal
+      // is still chosen: a different (or no) meal starts again at one serving.
+      logSavedMealServings: logMealSlot !== null && logSavedMealId !== null && task?.logSavedMealId === logSavedMealId
+        ? task.logSavedMealServings ?? null
+        : null,
       logMealSlotByTime: logMealSlot !== null && logMealSlotByTime,
       workoutRoutineId,
       workoutProgramId,

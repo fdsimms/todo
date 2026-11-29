@@ -921,6 +921,15 @@ export interface Task {
   // next occurrence like logMealSlot does.
   logMealSlotByTime?: boolean;
   /**
+   * How many times `logSavedMealId`'s meal is logged when the task is ticked
+   * ("2 servings" of the shake): every item's figures, grams and amount are
+   * multiplied by it. Null or absent is once, which is every task from before
+   * it existed. Only meaningful with `logSavedMealId`; the row steps it in
+   * place (`ServingsStepper`) and it is cleared when the saved meal changes.
+   * Rides `...effective` onto the next occurrence like the meal does.
+   */
+  logSavedMealServings?: number | null;
+  /**
    * The workout routine (`WorkoutRoutine.id`) this task is for: the row offers
    * "Start workout", which opens workout mode laid out from the routine, and
    * finishing that session completes this occurrence through `completeTask`

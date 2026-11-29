@@ -2703,6 +2703,14 @@ describe('demo seed — people', () => {
     expect(task!.logMealSlot).toBe('breakfast');
     const meal = useSavedMealsStore.getState().meals.find(m => m.name === 'Usual breakfast');
     expect(task!.logSavedMealId).toBe(meal!.id);
+    expect(task!.logSavedMealServings).toBe(2);
+  });
+
+  it('seeds a measured dose the row can step', () => {
+    const task = useTaskStore.getState().tasks.find(t => t.title === '1 scoop psyllium husk');
+    expect(task).toBeDefined();
+    expect(task!.medicationAmount).toBe(6);
+    expect(task!.medicationUnit).toBe('g');
   });
 
   it('seeds a limit and a supply on an as-needed medication', () => {
