@@ -299,8 +299,8 @@ export function SwipeableRow({ selectAction, whenAction, undoAction, stopAction,
         // ends up, so the reveal now tracks a swipe long enough to feel
         // deliberate.
         friction={FRICTION}
-        // A two-finger swipe on a trackpad opens the row too, not only a click and drag.
-        enableTrackpadTwoFingerGesture
+        // Not enableTrackpadTwoFingerGesture: on an iPad a two-finger trackpad or wheel scroll is also
+        // how a list scrolls, and a row claiming it stopped the list scrolling.
         enabled={enabled}
         onSwipeableOpenStartDrag={() => { committed.current = false; startWatching(); }}
         onSwipeableWillClose={stopWatching}
