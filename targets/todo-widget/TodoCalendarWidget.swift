@@ -37,6 +37,8 @@ struct CalendarLine: Identifiable {
     let detail: String?
     let completed: Bool
     let taskId: String?
+    /// An event with a video-call link; the medium card marks it with a camera glyph.
+    var videoCall: Bool = false
 
     /// Over by `date`: its end has passed, or its start for a line with no length.
     func isOver(at date: Date) -> Bool { (end ?? start) <= date }
@@ -254,7 +256,8 @@ func buildCalendarDays(_ calendar: WidgetCalendar) -> [CalendarDayModel] {
                 color: colorFor(event),
                 detail: detail,
                 completed: false,
-                taskId: nil
+                taskId: nil,
+                videoCall: event.videoCall
             )
         }
         let lines = (eventLines + taskLines).sorted {
@@ -286,7 +289,7 @@ func gallerySampleCalendarDays(now: Date = Date()) -> [CalendarDayModel] {
         let c = calendar.dateComponents([.year, .month, .day], from: date)
         return String(format: "%04d-%02d-%02d", c.year ?? 1970, c.month ?? 1, c.day ?? 1)
     }
-    func line(_ id: String, _ title: String, start: Date, minutes: Int?, color: Color?, detail: String?, task: Bool = false) -> CalendarLine {
+    func line(_ id: String, _ title: String, start: Date, minutes: Int?, color: Color?, detail: String?, task: Bool = false, video: Bool = false) -> CalendarLine {
         CalendarLine(
             id: id,
             kind: task ? .task : .event,
@@ -296,7 +299,8 @@ func gallerySampleCalendarDays(now: Date = Date()) -> [CalendarDayModel] {
             color: color,
             detail: detail,
             completed: false,
-            taskId: task ? id : nil
+            taskId: task ? id : nil,
+            videoCall: video
         )
     }
     let soon = now.addingTimeInterval(30 * 60)
@@ -306,7 +310,7 @@ func gallerySampleCalendarDays(now: Date = Date()) -> [CalendarDayModel] {
         end: tomorrowStart,
         allDay: [],
         lines: [
-            line("s1", "Design review", start: soon, minutes: 60, color: blue, detail: "Video call"),
+            line("s1", "Design review", start: soon, minutes: 60, color: blue, detail: "Video call", video: true),
             line("s2", "Call Mom", start: soon.addingTimeInterval(2 * 3600), minutes: nil, color: nil, detail: "Family", task: true),
             line("s3", "Climbing", start: soon.addingTimeInterval(3.5 * 3600), minutes: 90, color: green, detail: "Brooklyn Boulders"),
         ],
@@ -318,7 +322,7 @@ func gallerySampleCalendarDays(now: Date = Date()) -> [CalendarDayModel] {
         end: dayAfter,
         allDay: [CalendarAllDay(id: "s4", title: "Sam’s birthday", color: purple)],
         lines: [
-            line("s5", "1:1 with Priya", start: tomorrowStart.addingTimeInterval(10 * 3600), minutes: 60, color: blue, detail: "Video call"),
+            line("s5", "1:1 with Priya", start: tomorrowStart.addingTimeInterval(10 * 3600), minutes: 60, color: blue, detail: "Video call", video: true),
             line("s6", "Dinner at Lilia", start: tomorrowStart.addingTimeInterval(19.5 * 3600), minutes: 120, color: green, detail: "567 Union Ave"),
         ],
         untimed: 2
@@ -491,29 +495,36 @@ struct CalendarWidgetEntryView: View {
         }
     }
 
-    // ---- small: the date and what's next ----
+    // ---- small: the date and what's next, as cards ----
 
     private func small(today: CalendarDayModel, tomorrow: CalendarDayModel?, palette: WidgetPalette) -> some View {
         let remaining = today.remaining(at: entry.date)
         let shown = Array(remaining.prefix(2))
         return VStack(alignment: .leading, spacing: 0) {
-            dateHeading(today, palette: palette)
+            HStack(alignment: .firstTextBaseline, spacing: 5) {
+                Text(abbreviatedWeekday(today).uppercased())
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundColor(palette.accent)
+                Text((dayKeyDate(today.key) ?? entry.date).formatted(.dateTime.day()))
+                    .font(.system(size: 22, weight: .light))
+                    .foregroundColor(palette.text)
+                Spacer(minLength: 2)
+                if remaining.count > shown.count {
+                    Text("+\(remaining.count - shown.count) more")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundColor(palette.textTertiary)
+                }
+            }
             if shown.isEmpty {
                 nothingLeft(today: today, tomorrow: tomorrow, palette: palette)
                     .padding(.top, 6)
             } else {
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: 5) {
                     ForEach(shown) { line in
-                        CalendarLineView(line: line, palette: palette, showsTime: false)
+                        cardLink(line, day: today, palette: palette, showsVideo: false)
                     }
                 }
                 .padding(.top, 6)
-                if remaining.count > shown.count {
-                    Text("+\(remaining.count - shown.count) more today")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundColor(palette.textTertiary)
-                        .padding(.top, 6)
-                }
             }
             Spacer(minLength: 0)
         }
@@ -522,28 +533,37 @@ struct CalendarWidgetEntryView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
-    // ---- medium: the date and the fortnight beside today ----
+    // ---- medium: the date beside today's events as cards ----
 
     private func medium(today: CalendarDayModel, tomorrow: CalendarDayModel?, palette: WidgetPalette) -> some View {
         let remaining = today.remaining(at: entry.date)
-        let shown = Array(remaining.prefix(3))
-        return HStack(alignment: .top, spacing: 14) {
+        // The first all-day event is a pill and takes a row, so one fewer card fits under it.
+        let pill = today.allDay.first
+        let shown = Array(remaining.prefix(pill == nil ? 3 : 2))
+        let hidden = (remaining.count - shown.count) + max(0, today.allDay.count - 1)
+        return HStack(alignment: .top, spacing: 12) {
             VStack(alignment: .leading, spacing: 0) {
-                dateHeading(today, palette: palette)
+                dateHeading(today, palette: palette, abbreviated: true)
                 Spacer(minLength: 4)
-                MiniMonthView(today: dayKeyDate(today.key) ?? entry.date, palette: palette)
+                footer(today: today, hiddenCount: hidden, palette: palette)
             }
-            .frame(width: 100, alignment: .leading)
-            VStack(alignment: .leading, spacing: 7) {
-                if shown.isEmpty {
+            .frame(width: 62, alignment: .leading)
+            VStack(alignment: .leading, spacing: 5) {
+                if shown.isEmpty && pill == nil {
                     nothingLeft(today: today, tomorrow: tomorrow, palette: palette, expanded: true)
                 } else {
+                    if let pill { allDayPill(pill, palette: palette) }
+                    if shown.isEmpty {
+                        Text(today.lines.isEmpty ? "Nothing else scheduled" : "Nothing else today")
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundColor(palette.textTertiary)
+                            .padding(.leading, 4)
+                    }
                     ForEach(shown) { line in
-                        lineLink(line, day: today, palette: palette, showsTime: false)
+                        cardLink(line, day: today, palette: palette)
                     }
                 }
                 Spacer(minLength: 0)
-                footer(today: today, tomorrow: tomorrow, hiddenCount: remaining.count - shown.count, palette: palette)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -556,9 +576,14 @@ struct CalendarWidgetEntryView: View {
 
     private func large(today: CalendarDayModel, tomorrow: CalendarDayModel?, palette: WidgetPalette) -> some View {
         let remaining = today.remaining(at: entry.date)
-        let todayShown = Array(remaining.prefix(5))
-        // Tomorrow takes what today leaves of the eight lines a large widget holds.
-        let tomorrowShown = Array((tomorrow?.lines ?? []).prefix(max(2, 8 - todayShown.count)))
+        let todayPills = Array(today.allDay.prefix(2))
+        let tomorrowPills = Array((tomorrow?.allDay ?? []).prefix(2))
+        // A large widget holds about five cards; each pill costs one. Tomorrow
+        // keeps up to two of them, today takes the rest.
+        let budget = max(2, 5 - todayPills.count - tomorrowPills.count)
+        let tomorrowLines = tomorrow?.lines ?? []
+        let todayShown = Array(remaining.prefix(max(1, budget - min(tomorrowLines.count, 2))))
+        let tomorrowShown = Array(tomorrowLines.prefix(max(0, budget - todayShown.count)))
         return VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(weekday(today).uppercased())
@@ -576,15 +601,15 @@ struct CalendarWidgetEntryView: View {
                     }
                 }
             }
-            allDayChips(today.allDay, palette: palette).padding(.top, 6)
-            VStack(alignment: .leading, spacing: 7) {
+            VStack(alignment: .leading, spacing: 5) {
+                ForEach(todayPills) { allDayPill($0, palette: palette) }
                 if todayShown.isEmpty {
                     Text(today.lines.isEmpty ? "Nothing scheduled today" : "Nothing else today")
                         .font(.system(size: 13))
                         .foregroundColor(palette.textTertiary)
                 } else {
                     ForEach(todayShown) { line in
-                        lineLink(line, day: today, palette: palette, showsTime: true)
+                        cardLink(line, day: today, palette: palette)
                     }
                 }
             }
@@ -596,16 +621,16 @@ struct CalendarWidgetEntryView: View {
                         .tracking(0.5)
                         .foregroundColor(palette.textTertiary)
                 }
-                .padding(.top, 12)
-                allDayChips(tomorrow.allDay, palette: palette).padding(.top, 6)
-                VStack(alignment: .leading, spacing: 7) {
-                    if tomorrowShown.isEmpty && tomorrow.allDay.isEmpty {
+                .padding(.top, 10)
+                VStack(alignment: .leading, spacing: 5) {
+                    ForEach(tomorrowPills) { allDayPill($0, palette: palette) }
+                    if tomorrowShown.isEmpty && tomorrowPills.isEmpty {
                         Text("Nothing scheduled")
                             .font(.system(size: 13))
                             .foregroundColor(palette.textTertiary)
                     }
                     ForEach(tomorrowShown) { line in
-                        lineLink(line, day: tomorrow, palette: palette, showsTime: true)
+                        cardLink(line, day: tomorrow, palette: palette)
                     }
                 }
                 .padding(.top, 6)
@@ -623,13 +648,17 @@ struct CalendarWidgetEntryView: View {
         (dayKeyDate(day.key) ?? entry.date).formatted(.dateTime.weekday(.wide))
     }
 
+    private func abbreviatedWeekday(_ day: CalendarDayModel) -> String {
+        (dayKeyDate(day.key) ?? entry.date).formatted(.dateTime.weekday(.abbreviated))
+    }
+
     private func monthDay(_ day: CalendarDayModel) -> String {
         (dayKeyDate(day.key) ?? entry.date).formatted(.dateTime.month(.wide).day())
     }
 
-    private func dateHeading(_ day: CalendarDayModel, palette: WidgetPalette) -> some View {
+    private func dateHeading(_ day: CalendarDayModel, palette: WidgetPalette, abbreviated: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(weekday(day).uppercased())
+            Text((abbreviated ? abbreviatedWeekday(day) : weekday(day)).uppercased())
                 .font(.system(size: 12, weight: .bold))
                 .foregroundColor(palette.accent)
             Text((dayKeyDate(day.key) ?? entry.date).formatted(.dateTime.day()))
@@ -669,7 +698,7 @@ struct CalendarWidgetEntryView: View {
                 .padding(.top, 3)
                 allDayChips(tomorrow.allDay, palette: palette, limit: 1)
                 ForEach(shown) { line in
-                    lineLink(line, day: tomorrow, palette: palette, showsTime: true, compact: true)
+                    lineLink(line, day: tomorrow, palette: palette)
                 }
             } else if let next = tomorrow?.lines.first {
                 Text("Tomorrow · \(next.title), \(timeText(next.start))")
@@ -680,25 +709,39 @@ struct CalendarWidgetEntryView: View {
         }
     }
 
-    /// Under the medium's lines: what didn't fit, the untimed tasks, or tomorrow's first line.
+    /// Under the medium's date: what didn't fit, else the untimed tasks.
     @ViewBuilder
-    private func footer(today: CalendarDayModel, tomorrow: CalendarDayModel?, hiddenCount: Int, palette: WidgetPalette) -> some View {
+    private func footer(today: CalendarDayModel, hiddenCount: Int, palette: WidgetPalette) -> some View {
         if hiddenCount > 0 {
-            Text("+\(hiddenCount) more today")
+            Text("+\(hiddenCount) more")
                 .font(.system(size: 11.5, weight: .semibold))
                 .foregroundColor(palette.textTertiary)
         } else if today.untimed > 0 {
             Link(destination: openAppURL) {
-                Text(today.untimed == 1 ? "1 task without a time" : "\(today.untimed) tasks without a time")
+                Text(today.untimed == 1 ? "1 untimed task" : "\(today.untimed) untimed tasks")
                     .font(.system(size: 11.5, weight: .semibold))
                     .foregroundColor(palette.accent)
+                    .lineLimit(3)
+                    .multilineTextAlignment(.leading)
             }
-        } else if let next = tomorrow?.lines.first, !today.remaining(at: entry.date).isEmpty {
-            Text("Tomorrow · \(next.title), \(timeText(next.start))")
-                .font(.system(size: 11.5, weight: .medium))
-                .foregroundColor(palette.textTertiary)
-                .lineLimit(1)
         }
+    }
+
+    /// The first all-day event: a full-width gray pill with its calendar's dot.
+    private func allDayPill(_ item: CalendarAllDay, palette: WidgetPalette) -> some View {
+        HStack(spacing: 6) {
+            Circle()
+                .fill(item.color ?? palette.accent)
+                .frame(width: 8, height: 8)
+            Text(item.title.isEmpty ? "Event" : item.title)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundColor(palette.text)
+                .lineLimit(1)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 9)
+        .frame(height: 24)
+        .background(Capsule().fill(palette.text.opacity(0.12)))
     }
 
     @ViewBuilder
@@ -726,37 +769,32 @@ struct CalendarWidgetEntryView: View {
         }
     }
 
-    /// A line that opens what it is: a task's editor, or the calendar on its day.
-    private func lineLink(_ line: CalendarLine, day: CalendarDayModel, palette: WidgetPalette, showsTime: Bool, compact: Bool = false) -> some View {
+    /// A card that opens what it is: a task's editor, or the calendar on its day.
+    /// Inline rather than wrapped in a helper view: the shared header does the
+    /// same, for WidgetKit's tap regions (see WidgetHeaderView).
+    private func cardLink(_ line: CalendarLine, day: CalendarDayModel, palette: WidgetPalette, showsVideo: Bool = true) -> some View {
         let destination = line.taskId.map { taskURL(id: $0) } ?? calendarURL(dayKey: day.key)
-        // Inline rather than wrapped in a helper view: the shared header does
-        // the same, for WidgetKit's tap regions (see WidgetHeaderView).
         return Link(destination: destination) {
-            CalendarLineView(line: line, palette: palette, showsTime: showsTime, compact: compact)
+            CalendarCardView(line: line, palette: palette, showsVideo: showsVideo)
+        }
+    }
+
+    /// The one-row line under "Nothing else today", opening the same places a card does.
+    private func lineLink(_ line: CalendarLine, day: CalendarDayModel, palette: WidgetPalette) -> some View {
+        let destination = line.taskId.map { taskURL(id: $0) } ?? calendarURL(dayKey: day.key)
+        return Link(destination: destination) {
+            CalendarLineView(line: line, palette: palette)
         }
     }
 }
 
-/// One agenda line. An event is marked by its calendar's color; a task by an
-/// empty box, so the two read apart at a glance, as in the app.
+/// The one-row look at tomorrow, shown when today has nothing left: time, a
+/// bar in the event's color (an empty box for a task) and the title.
 struct CalendarLineView: View {
     let line: CalendarLine
     let palette: WidgetPalette
-    /// The large size's time column; the smaller ones put the time under the title.
-    let showsTime: Bool
-    /// One row, title only: the medium size's look at tomorrow, where each line
-    /// can't afford the detail row under it.
-    var compact: Bool = false
 
     var body: some View {
-        if compact {
-            compactBody
-        } else {
-            fullBody
-        }
-    }
-
-    private var compactBody: some View {
         HStack(alignment: .center, spacing: 6) {
             Text(timeText(line.start))
                 .font(.system(size: 11.5, weight: .semibold))
@@ -784,18 +822,20 @@ struct CalendarLineView: View {
                 .lineLimit(1)
         }
     }
+}
 
-    private var fullBody: some View {
-        HStack(alignment: .top, spacing: 7) {
-            if showsTime {
-                Text(timeText(line.start))
-                    .font(.system(size: 11.5, weight: .semibold))
-                    .monospacedDigit()
-                    .foregroundColor(palette.textSecondary)
-                    .frame(width: 58, alignment: .trailing)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-            }
+/// One line of the widget, as a rounded card like a calendar app's: an
+/// event is filled and outlined in its calendar's color, a task is a neutral
+/// card with its empty box. A video-call event carries a camera glyph.
+struct CalendarCardView: View {
+    let line: CalendarLine
+    let palette: WidgetPalette
+    /// The small size has no room for the camera glyph beside a title.
+    var showsVideo: Bool = true
+
+    var body: some View {
+        let tint = line.kind == .event ? (line.color ?? palette.accent) : nil
+        HStack(spacing: 6) {
             if line.kind == .task {
                 RoundedRectangle(cornerRadius: 3.5)
                     .strokeBorder(line.completed ? palette.done : palette.textTertiary, lineWidth: 1.6)
@@ -803,74 +843,44 @@ struct CalendarLineView: View {
                         RoundedRectangle(cornerRadius: 3.5).fill(line.completed ? palette.done : Color.clear)
                     )
                     .frame(width: 12, height: 12)
-                    .padding(.top, 2)
             }
-            // The event's bar is an overlay on the text rather than a sibling,
-            // so it is exactly as tall as the title and detail beside it.
-            VStack(alignment: .leading, spacing: 1) {
+            VStack(alignment: .leading, spacing: 0) {
                 Text(line.title)
-                    .font(.system(size: 13, weight: line.kind == .event ? .semibold : .medium))
+                    .font(.system(size: 13, weight: .semibold))
                     .foregroundColor(line.completed ? palette.textTertiary : palette.text)
                     .strikethrough(line.completed)
                     .lineLimit(1)
-                Text(detailText)
+                Text(subtitle)
                     .font(.system(size: 11.5))
                     .foregroundColor(palette.textSecondary)
                     .lineLimit(1)
+                    .minimumScaleFactor(0.85)
             }
-            .padding(.leading, line.kind == .event ? 10 : 0)
-            .overlay(alignment: .leading) {
-                if line.kind == .event {
-                    RoundedRectangle(cornerRadius: 2)
-                        .fill(line.color ?? palette.accent)
-                        .frame(width: 3.5)
-                }
-            }
-        }
-    }
-
-    private var detailText: String {
-        let parts: [String?] = showsTime
-            ? [line.end.map { "until \(timeText($0))" }, line.detail]
-            : [spanText(line), line.detail]
-        return parts.compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
-    }
-}
-
-/// Two weeks from the start of this week, today marked: the medium size's
-/// glance at what's around the date.
-struct MiniMonthView: View {
-    let today: Date
-    let palette: WidgetPalette
-
-    private var days: [Date] {
-        let calendar = Calendar.current
-        let weekStart = calendar.dateInterval(of: .weekOfYear, for: today)?.start ?? calendar.startOfDay(for: today)
-        return (0..<14).compactMap { calendar.date(byAdding: .day, value: $0, to: weekStart) }
-    }
-
-    var body: some View {
-        let calendar = Calendar.current
-        let columns = Array(repeating: GridItem(.flexible(), spacing: 0), count: 7)
-        let symbols = calendar.veryShortWeekdaySymbols
-        let first = calendar.firstWeekday - 1
-        let ordered = Array(symbols[first...] + symbols[..<first])
-        return LazyVGrid(columns: columns, spacing: 2) {
-            ForEach(Array(ordered.enumerated()), id: \.offset) { pair in
-                Text(pair.element)
-                    .font(.system(size: 8, weight: .semibold))
-                    .foregroundColor(palette.textTertiary)
-            }
-            ForEach(days, id: \.self) { day in
-                let isToday = calendar.isDate(day, inSameDayAs: today)
-                Text(day.formatted(.dateTime.day()))
-                    .font(.system(size: 8.5, weight: .semibold))
-                    .monospacedDigit()
-                    .foregroundColor(isToday ? palette.bgSecondary : palette.textSecondary)
-                    .frame(width: 13, height: 13)
-                    .background(Circle().fill(isToday ? palette.accent : Color.clear))
+            Spacer(minLength: 0)
+            if line.videoCall && showsVideo {
+                Image(systemName: "video.fill")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundColor(palette.text)
+                    .frame(width: 22, height: 22)
+                    .background(Circle().fill(palette.text.opacity(0.14)))
             }
         }
+        .padding(.horizontal, 9)
+        .padding(.vertical, 4)
+        .background(
+            RoundedRectangle(cornerRadius: 9)
+                .fill((tint ?? palette.text).opacity(tint == nil ? 0.06 : 0.22))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 9)
+                .strokeBorder(tint ?? palette.separator, lineWidth: 1.5)
+        )
+    }
+
+    /// "1 – 2 PM", then the location or a task's category. A video call is the glyph, or "Video call" where there is no room for it.
+    private var subtitle: String {
+        let detail = line.videoCall && showsVideo ? nil : line.detail
+        return [spanText(line), detail].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
     }
 }
 

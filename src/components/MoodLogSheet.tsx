@@ -38,7 +38,7 @@ import { isPinnedSymptom, togglePinnedSymptom } from '../utils/pinnedSymptoms';
 import { restingRatingForSeverity } from '../utils/ratingSlider';
 import { useMoodStore } from '../store/useMoodStore';
 import { useTaskStore } from '../store/useTaskStore';
-import { dayKeyOf, getCurrentDayStart, getLogicalToday } from '../utils/dateUtils';
+import { dayKeyOf, getCurrentDayStart, getDayStart, getLogicalToday } from '../utils/dateUtils';
 import { isAwayOn } from '../utils/awayDates';
 import { moodPlaceTagNow } from '../utils/moodPlaceNow';
 import { moodDayOffersFor } from '../utils/moodDayOffers';
@@ -59,6 +59,13 @@ import { RatingSlider } from './RatingSlider';
 import { ActionMenu, type ActionMenuAction } from './ActionMenu';
 import { BUTTON_LABEL } from '../copy/shared';
 import { CheckInPhotoCard, type StagedPhoto } from './CheckInPhotoCard';
+import { addDays } from 'date-fns/addDays';
+import { useFoodLogStore } from '../store/useFoodLogStore';
+import { useFastStore } from '../store/useFastStore';
+import { activeFast } from '../utils/fasting';
+import { isWaterEntry } from '../utils/waterLog';
+import { FOOD_LOG_IN_USE_DAYS, asksAboutFood, foodReminderText, hoursSinceLastFood } from '../utils/moodFoodReminder';
+import { navigateToTab } from '../navigation/navigationRef';
 import { useExperimentStore } from '../store/useExperimentStore';
 import { photoTargets } from '../utils/experimentPhotos';
 
@@ -434,6 +441,28 @@ export function MoodLogSheet({ visible, editing = null, prefill = null, onClose 
   const savedChange = showChange ? change : null;
   const photoChoices = useMemo(() => photoTargets(experiments, dayKeyOf(getLogicalToday())), [experiments]);
 
+  // Hours since food was last logged, asked about only while this entry records
+  // a low mood or a symptom, for a new entry about today. Read from the food
+  // log when the question starts to apply, not subscribed to, so the card
+  // doesn't move under a half-filled form. See `moodFoodReminder.ts`.
+  const asksFood = !editing && isSameDay(day, getLogicalToday()) && asksAboutFood(mood, symptoms.length);
+  const foodReminderHours = useMemo(() => {
+    if (!visible || !asksFood) return null;
+    const now = new Date();
+    const startKey = dayKeyOf(getDayStart(addDays(now, -FOOD_LOG_IN_USE_DAYS), dayResetTime));
+    const endKey = dayKeyOf(getDayStart(now, dayResetTime));
+    const entries = useFoodLogStore.getState().recentEntries(startKey, endKey);
+    return hoursSinceLastFood(entries, now, isWaterEntry, !!activeFast(useFastStore.getState().fasts));
+    // The reading is a snapshot taken when the question starts to apply.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible, asksFood, dayResetTime]);
+
+  const openFoodLog = () => {
+    haptics.tap();
+    onClose();
+    holdUntilDismissed(() => navigateToTab('FoodLog'));
+  };
+
   const canSave = mood !== null || savedChange !== null || symptoms.length > 0 || contextTags.length > 0
     || note.trim().length > 0;
 
@@ -560,6 +589,16 @@ export function MoodLogSheet({ visible, editing = null, prefill = null, onClose 
           </>
         )}
       </View>
+
+      {foodReminderHours !== null && (
+        <View style={[styles.card, styles.foodReminder]}>
+          <Ionicons name="restaurant-outline" size={iconSize.md} color={colors.orangeText} style={styles.foodReminderIcon} />
+          <View style={styles.foodReminderBody}>
+            <Text style={styles.foodReminderText}>{foodReminderText(foodReminderHours)}</Text>
+            <InlineAction label="Log food" onPress={openFoodLog} surface="card" />
+          </View>
+        </View>
+      )}
 
       {pinnedSymptoms.length > 0 && (
         <View style={styles.card}>
@@ -744,6 +783,23 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     borderRadius: radius.lg,
     padding: spacing.md,
     marginBottom: spacing.md,
+  },
+  foodReminder: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.smd,
+  },
+  foodReminderIcon: {
+    marginTop: 1,
+  },
+  foodReminderBody: {
+    flex: 1,
+    alignItems: 'flex-start',
+    gap: spacing.sm,
+  },
+  foodReminderText: {
+    fontSize: font.md,
+    color: colors.text,
   },
   groupLabel: {
     fontSize: font.xs,
