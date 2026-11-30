@@ -1266,7 +1266,15 @@ export function EstimatePanel({ description: rawDescription, onDescriptionChange
       ? `Not ${typedWeight.replace(/g$/, ' g')}: this food has no recorded weight to measure it against. Use Estimate below to log it by weight.`
       : null;
     return (
-      <View key={`${row.kind}-${food.key}`} style={[styles.offerRow, styles.offerRowTop, index > 0 && styles.offerDivider]}>
+      // The whole card logs, like the +. It is not itself an accessibility
+      // element, so VoiceOver still reaches Change amount and the + inside it.
+      <TouchableOpacity
+        key={`${row.kind}-${food.key}`}
+        style={[styles.offerRow, styles.offerRowTop, index > 0 && styles.offerDivider]}
+        activeOpacity={interaction.activeOpacity}
+        onPress={() => quickLog(row)}
+        accessible={false}
+      >
         <View style={styles.offerMain}>
           <Text style={styles.offerName}>{rowTitle}</Text>
           <Text style={styles.offerMeta}>{meta}</Text>
@@ -1289,7 +1297,7 @@ export function EstimatePanel({ description: rawDescription, onDescriptionChange
         >
           <Ionicons name="add" size={iconSize.md} color={colors.accent} />
         </PressableScale>
-      </View>
+      </TouchableOpacity>
     );
   };
 
