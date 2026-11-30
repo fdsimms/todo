@@ -37,6 +37,11 @@ what to say, pure and tested), `src/store/useOnCallStore.ts` (the read) and
   only partly on call reads as a false alarm otherwise.
 - **Never drop a typed word without saying so.** `onCallWordsProblem` is what the
   Settings field shows under itself, from the same `cleanWords` the match uses.
+- **The card's bar is `onCallProgress`, and it is display only.** It follows the first timed
+  stretch under way (the one the strip lists first) and is absent for an all-day run, which has no
+  end moment to count down to. It moves on Today's minute tick through the same `refreshKey` as
+  the lines, so it needs no timer. The card's opening motion (`OnCallStrip`'s `active`) replays each
+  time the chip opens it, since the glance strip keeps a card mounted once it has been opened.
 - **Not in the demo seed.** Demo mode never reads the device calendar, and this is
   derived entirely from it, so there is no row to seed.
 - **An event that runs into a shift gets a swap task** (`onCallSwap`, `docs/arch/generated-tasks.md`).
