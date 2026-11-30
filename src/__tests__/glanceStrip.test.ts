@@ -166,3 +166,21 @@ describe('applyGlanceModes', () => {
     expect(result.openIds).toEqual([]);
   });
 });
+
+describe('what a chip says about its figure', () => {
+  it('carries the calorie mark\'s fill, tone and number', () => {
+    const chip = biostatsChip({ bars: [{ id: 'cal', label: 'Calories', value: '86%', fraction: 0.86, tone: 'near' }], text: '' });
+    expect(chip.fraction).toBe(0.86);
+    expect(chip.tone).toBe('near');
+    expect(chip.figure).toBe(86);
+  });
+  it('has no number to roll to once a limit is over', () => {
+    const chip = biostatsChip({ bars: [{ id: 'cal', label: 'Calories', value: 'Over', fraction: 1.2, tone: 'over' }], text: '' });
+    expect(chip.figure).toBeUndefined();
+    expect(chip.tone).toBe('over');
+  });
+  it('counts meals for its pips', () => {
+    const chip = mealsChip([cell('breakfast', 'logged'), cell('lunch', 'empty'), cell('dinner', 'skipped')]);
+    expect(chip).toMatchObject({ settled: 2, total: 3, figure: 2 });
+  });
+});

@@ -305,6 +305,51 @@ export function onCallStripLines(
   return lines;
 }
 
+/** How much of a timed shift is left, for the card's bar. */
+export interface OnCallProgress {
+  /** The share of the shift still to run: 1 as it starts, 0 as it ends. */
+  fraction: number;
+  /** "4 days 22 hours left", "3 hours 10 minutes left", "25 minutes left". */
+  left: string;
+}
+
+const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+/**
+ * What is left of a shift, in the two largest units that are not zero. A shift
+ * about to end reads in minutes, never as "0 hours left".
+ */
+export function onCallTimeLeft(ms: number): string {
+  const minutes = Math.max(1, Math.round(ms / 60000));
+  const days = Math.floor(minutes / 1440);
+  const hours = Math.floor((minutes % 1440) / 60);
+  const mins = minutes % 60;
+  const parts = days > 0
+    ? [plural(days, 'day'), ...(hours > 0 ? [plural(hours, 'hour')] : [])]
+    : hours > 0
+      ? [plural(hours, 'hour'), ...(mins > 0 ? [plural(mins, 'minute')] : [])]
+      : [plural(mins, 'minute')];
+  return `${parts.join(' ')} left`;
+}
+
+/**
+ * How far through the shift the user is right now, for the bar on the On call
+ * card. It follows the first timed stretch under way, the one `onCallStripLines`
+ * lists first, and is null for an all-day run (there is no end moment to count
+ * down to) and when no timed shift has started. `now` is a parameter so a test
+ * can pin it.
+ */
+export function onCallProgress(spans: readonly OnCallSpan[], now: Date): OnCallProgress | null {
+  const t = now.getTime();
+  for (const span of spans) {
+    if (span.allDay || span.start > t || span.end <= t) continue;
+    const total = span.end - span.start;
+    if (total <= 0) continue;
+    return { fraction: Math.min(1, (span.end - t) / total), left: onCallTimeLeft(span.end - t) };
+  }
+  return null;
+}
+
 // ---- Warnings ----
 
 const YOURE_ON_CALL = 'You’re on call';

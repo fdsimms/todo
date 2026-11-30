@@ -1,13 +1,15 @@
-import React, { useMemo, useState } from 'react';
-import { View, Text, ScrollView, StyleSheet } from 'react-native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, Easing, View, Text, ScrollView, StyleSheet, type LayoutChangeEvent } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { PressableScale } from './PressableScale';
+import Reanimated, { LinearTransition, ZoomIn, ZoomOut } from 'react-native-reanimated';
 import { AnimatedCollapsible } from './AnimatedCollapsible';
+import { GlanceChipView } from './GlanceChipView';
+import { GlancePane } from './GlancePane';
 import { OnCallStrip } from './OnCallStrip';
 import { BiostatsWidget } from './BiostatsWidget';
 import { MealStrip } from './MealStrip';
 import { useColors } from '../theme/ThemeContext';
-import { spacing, font, fontWeight, radius, border, iconSize, type Colors } from '../theme';
+import { animation, spacing, font, radius, border, type Colors } from '../theme';
 import { useOnCallLines } from '../hooks/useOnCallLines';
 import { useMealStripCells } from '../hooks/useMealStripCells';
 import { biostatsCollapsed } from '../utils/biostatsWidget';
@@ -26,6 +28,7 @@ import {
 } from '../utils/glanceStrip';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { haptics } from '../utils/haptics';
+import { useReduceMotion } from '../utils/useReduceMotion';
 import type { ContextRow, NutrientKey } from '../types';
 
 interface Props {
@@ -60,6 +63,13 @@ const ICONS: Record<GlanceId, keyof typeof Ionicons.glyphMap> = {
  * Each card can instead be set to stay open with no chip, or to be left off
  * (`todayGlanceModes`, Settings, Appearance, Top of Today).
  *
+ * Motion (`GlanceChipView`, `GlancePane`): a ring marks the open chip and travels
+ * to the next one instead of snapping; the card area eases to the new card's
+ * height while the old card leaves toward the side it came from and the new one
+ * arrives from the side its chip is on; a chip that appears or goes (a shift
+ * starting or ending) grows into or out of the row while its neighbors slide.
+ * Reduce Motion makes each of those a plain change.
+ *
  * Sits in the list header and scrolls with the rows. Nothing at all when no card
  * has anything to say.
  */
@@ -74,6 +84,11 @@ export function TodayGlanceStrip({ dayKey, refreshKey, mealsOn, biostatsRows, on
   const [mounted, setMounted] = useState<ReadonlySet<GlanceId>>(new Set());
 
   const modes = useSettingsStore(s => s.todayGlanceModes);
+  const reduceMotion = useReduceMotion();
+  // False through the strip's first render, so the chips already there when Today
+  // opens don't all zoom in; a chip that arrives later does.
+  const playedFirstRender = useRef(false);
+  useEffect(() => { playedFirstRender.current = true; }, []);
 
   // Every card that has something to say, then split by how the person set each to
   // show (`todayGlanceModes`): a chip, the card always open, or neither.
@@ -85,12 +100,109 @@ export function TodayGlanceStrip({ dayKey, refreshKey, mealsOn, biostatsRows, on
   ]), [onCallLines, biostatsRows, mealsOn, cells, workload]);
   const { chips, openIds } = useMemo(() => applyGlanceModes(available, modes), [available, modes]);
 
+  const open = openGlance(opened, chips);
+  const openRef = useRef(open);
+  openRef.current = open;
+  // Which way the last tap moved along the strip, for the cards (`GlancePane`).
+  const dirRef = useRef<1 | -1>(1);
+
+  // ==== The ring ====
+  // One ring marks the open chip. It slides and resizes to the next chip instead
+  // of snapping, and fades in and out when a card opens from nothing or closes.
+  // Positions come from each chip's own layout. RN's `Animated`, not Reanimated:
+  // it moves `left` and `width`, which the native driver can't, and its resting
+  // values differ chip to chip (`useRestKey`'s case, which this doesn't need).
+  const chipLayouts = useRef<Partial<Record<GlanceId, { x: number; y: number; width: number; height: number }>>>({});
+  const ringLeft = useRef(new Animated.Value(0)).current;
+  const ringTop = useRef(new Animated.Value(0)).current;
+  const ringWidth = useRef(new Animated.Value(0)).current;
+  const ringHeight = useRef(new Animated.Value(0)).current;
+  const ringOpacity = useRef(new Animated.Value(0)).current;
+  const ringShown = useRef(false);
+  const placeRing = (id: GlanceId | null) => {
+    if (id === null) {
+      if (!ringShown.current) return;
+      ringShown.current = false;
+      Animated.timing(ringOpacity, { toValue: 0, duration: animation.duration.fast, useNativeDriver: true }).start();
+      return;
+    }
+    const l = chipLayouts.current[id];
+    if (!l) return;
+    if (!ringShown.current || reduceMotion) {
+      // Arriving from nothing: appear on the chip, don't travel from wherever it last was.
+      ringLeft.setValue(l.x);
+      ringTop.setValue(l.y);
+      ringWidth.setValue(l.width);
+      ringHeight.setValue(l.height);
+      ringShown.current = true;
+      ringOpacity.setValue(reduceMotion ? 1 : 0);
+      if (!reduceMotion) {
+        Animated.timing(ringOpacity, { toValue: 1, duration: animation.duration.fast, useNativeDriver: true }).start();
+      }
+      return;
+    }
+    Animated.parallel([
+      Animated.spring(ringLeft, { toValue: l.x, ...animation.spring.smooth, useNativeDriver: false }),
+      Animated.spring(ringTop, { toValue: l.y, ...animation.spring.smooth, useNativeDriver: false }),
+      Animated.spring(ringWidth, { toValue: l.width, ...animation.spring.smooth, useNativeDriver: false }),
+      Animated.spring(ringHeight, { toValue: l.height, ...animation.spring.smooth, useNativeDriver: false }),
+    ]).start();
+  };
+  const onChipLayout = (id: GlanceId, e: LayoutChangeEvent) => {
+    chipLayouts.current[id] = e.nativeEvent.layout;
+    if (id === openRef.current) placeRing(id);
+  };
+
+  // ==== The card area's height ====
+  // The open card is in the area's flow, so opening from closed is the plain
+  // `AnimatedCollapsible` grow it always was. Once a card has laid out, the area
+  // is pinned to its height (`locked`) so that a switch can ease it to the next
+  // card's height while the old card, taken out of the flow, leaves over it.
+  // It stays pinned through a close, so the area collapses as one block. JS-driven for the same reason as the ring: it moves a
+  // layout prop.
+  const bodyHeight = useRef(new Animated.Value(0)).current;
+  const paneHeights = useRef<Partial<Record<GlanceId, number>>>({});
+  const lockedRef = useRef(false);
+  const [locked, setLocked] = useState(false);
+  const sizeBody = (h: number) => {
+    if (!lockedRef.current) {
+      bodyHeight.setValue(h);
+      lockedRef.current = true;
+      setLocked(true);
+    } else if (reduceMotion) {
+      bodyHeight.setValue(h);
+    } else {
+      Animated.timing(bodyHeight, {
+        toValue: h,
+        duration: animation.duration.normal,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: false,
+      }).start();
+    }
+  };
+  const onPaneHeight = (id: GlanceId, h: number) => {
+    paneHeights.current[id] = h;
+    if (id === openRef.current) sizeBody(h);
+  };
+
+  useEffect(() => {
+    placeRing(open);
+    // Closing leaves the area pinned at the card's height, so it collapses as one
+    // block; the next open from closed re-eases it to whichever card it opens.
+    if (open === null) return;
+    const h = paneHeights.current[open];
+    if (h !== undefined && lockedRef.current) sizeBody(h);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+
   if (chips.length === 0 && openIds.length === 0) return null;
 
-  const open = openGlance(opened, chips);
   const press = (id: GlanceId) => {
     haptics.tap();
     const next = toggleGlance(open, id);
+    if (next !== null && open !== null) {
+      dirRef.current = chips.findIndex(c => c.id === next) > chips.findIndex(c => c.id === open) ? 1 : -1;
+    }
     setOpened(next);
     if (next !== null && !mounted.has(next)) setMounted(new Set([...mounted, next]));
   };
@@ -99,9 +211,9 @@ export function TodayGlanceStrip({ dayKey, refreshKey, mealsOn, biostatsRows, on
   // The card for one chip. An open one is always drawn; a chip's is drawn after its
   // first open and then hidden rather than unmounted when it is not the open card
   // (see `mounted`).
-  const card = (id: GlanceId, onClose?: () => void): React.ReactNode => {
+  const card = (id: GlanceId, onClose?: () => void, active?: boolean): React.ReactNode => {
     switch (id) {
-      case 'onCall': return <OnCallStrip refreshKey={refreshKey} />;
+      case 'onCall': return <OnCallStrip refreshKey={refreshKey} active={active} />;
       case 'biostats': return <BiostatsWidget rows={biostatsRows} onClose={onClose} onNutrientPress={onNutrientPress} />;
       case 'meals': return <MealStrip dayKey={dayKey} refreshKey={refreshKey} />;
       case 'day': return workload ? <View style={styles.dayCard}><Text style={styles.dayText}>{workload.line}</Text></View> : null;
@@ -109,7 +221,9 @@ export function TodayGlanceStrip({ dayKey, refreshKey, mealsOn, biostatsRows, on
   };
   const pane = (id: GlanceId) => (
     has(id) && mounted.has(id) ? (
-      <View key={id} style={open === id ? undefined : styles.hiddenPane}>{card(id, close)}</View>
+      <GlancePane key={id} shown={open === id} dirRef={dirRef} onHeight={h => onPaneHeight(id, h)}>
+        {card(id, close, open === id)}
+      </GlancePane>
     ) : null
   );
 
@@ -122,31 +236,29 @@ export function TodayGlanceStrip({ dayKey, refreshKey, mealsOn, biostatsRows, on
           contentContainerStyle={styles.row}
           accessibilityRole="toolbar"
         >
-          {chips.map(chip => {
-            const on = open === chip.id;
-            return (
-              <PressableScale
-                key={chip.id}
-                onPress={() => press(chip.id)}
-                style={[styles.chip, (on || chip.hot) && styles.chipTint, on && styles.chipOn]}
-                accessibilityRole="button"
-                accessibilityLabel={chip.spoken}
-                accessibilityHint={on ? 'Closes the details' : 'Shows the details'}
-                accessibilityState={{ expanded: on }}
-              >
-                <Ionicons name={ICONS[chip.id]} size={iconSize.xs} color={colors.accent} />
-                <Text style={styles.label} numberOfLines={1}>{chip.label}</Text>
-                {chip.value !== null && (
-                  <Text style={styles.value} numberOfLines={1}>{chip.value}</Text>
-                )}
-              </PressableScale>
-            );
-          })}
+          {chips.map(chip => (
+            <Reanimated.View
+              key={chip.id}
+              onLayout={e => onChipLayout(chip.id, e)}
+              entering={playedFirstRender.current && !reduceMotion ? ZoomIn.duration(animation.duration.normal) : undefined}
+              exiting={reduceMotion ? undefined : ZoomOut.duration(animation.duration.fast)}
+              layout={reduceMotion ? undefined : LinearTransition.duration(animation.duration.normal)}
+            >
+              <GlanceChipView chip={chip} icon={ICONS[chip.id]} on={open === chip.id} onPress={() => press(chip.id)} />
+            </Reanimated.View>
+          ))}
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              styles.ring,
+              { left: ringLeft, top: ringTop, width: ringWidth, height: ringHeight, opacity: ringOpacity },
+            ]}
+          />
         </ScrollView>
       )}
       {chips.length > 0 && (
         <AnimatedCollapsible expanded={open !== null} lazy>
-          <View>{GLANCE_IDS.map(pane)}</View>
+          <Animated.View style={[styles.body, locked && { height: bodyHeight }]}>{GLANCE_IDS.map(pane)}</Animated.View>
         </AnimatedCollapsible>
       )}
       {openIds.map(id => <React.Fragment key={id}>{card(id)}</React.Fragment>)}
@@ -157,22 +269,13 @@ export function TodayGlanceStrip({ dayKey, refreshKey, mealsOn, biostatsRows, on
 const makeStyles = (colors: Colors) => StyleSheet.create({
   wrap: { marginTop: spacing.sm, marginBottom: spacing.xs },
   row: { paddingHorizontal: spacing.md, gap: spacing.sm },
-  chip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xsm,
-    minHeight: 36,
-    paddingHorizontal: spacing.smd,
+  ring: {
+    position: 'absolute',
     borderRadius: radius.full,
-    backgroundColor: colors.bgSecondary,
     borderWidth: border.sm,
-    borderColor: 'transparent',
+    borderColor: colors.accent,
   },
-  chipTint: { backgroundColor: colors.accentSubtle },
-  chipOn: { borderColor: colors.accent },
-  label: { fontSize: font.sm, fontWeight: fontWeight.semibold, color: colors.textSecondary },
-  value: { fontSize: font.sm, fontWeight: fontWeight.semibold, color: colors.text, fontVariant: ['tabular-nums'] },
-  hiddenPane: { display: 'none' },
+  body: { overflow: 'hidden' },
   dayCard: {
     marginHorizontal: spacing.md,
     marginTop: spacing.sm,

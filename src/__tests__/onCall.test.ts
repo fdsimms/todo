@@ -7,7 +7,9 @@ import {
   splitTypedWords,
   onCallConfigured,
   onCallSpans,
+  onCallProgress,
   onCallStripLines,
+  onCallTimeLeft,
   onCallWarningForDay,
   onCallWarningForDays,
   onCallWarningForTime,
@@ -237,5 +239,40 @@ describe('onCallWarningForDays', () => {
     expect(onCallWarningForDays(spans, new Date(2026, 10, 21), new Date(2026, 10, 21), RESET))
       .toBe('You’re on call on this day');
     expect(onCallWarningForDays(spans, new Date(2026, 10, 24), new Date(2026, 10, 26), RESET)).toBeNull();
+  });
+});
+
+describe('onCallTimeLeft', () => {
+  it('names the two largest units that are not zero', () => {
+    expect(onCallTimeLeft(((4 * 24) + 22) * 3600000)).toBe('4 days 22 hours left');
+    expect(onCallTimeLeft(24 * 3600000)).toBe('1 day left');
+    expect(onCallTimeLeft((3 * 60 + 10) * 60000)).toBe('3 hours 10 minutes left');
+    expect(onCallTimeLeft(60 * 60000)).toBe('1 hour left');
+    expect(onCallTimeLeft(25 * 60000)).toBe('25 minutes left');
+  });
+  it('never reads zero minutes', () => {
+    expect(onCallTimeLeft(0)).toBe('1 minute left');
+    expect(onCallTimeLeft(10000)).toBe('1 minute left');
+  });
+});
+
+describe('onCallProgress', () => {
+  const span = (from: Date, to: Date, allDayFlag = false) => ({ start: from.getTime(), end: to.getTime(), allDay: allDayFlag });
+  it('is the share of a shift under way that is still to run', () => {
+    const shift = span(at(9), at(17));
+    expect(onCallProgress([shift], at(13))).toEqual({ fraction: 0.5, left: '4 hours left' });
+    expect(onCallProgress([shift], at(9))?.fraction).toBe(1);
+  });
+  it('is null before a shift starts and after it ends', () => {
+    const shift = span(at(9), at(17));
+    expect(onCallProgress([shift], at(8))).toBeNull();
+    expect(onCallProgress([shift], at(17))).toBeNull();
+  });
+  it('ignores an all-day run, which has no end moment to count down to', () => {
+    expect(onCallProgress([span(at(0), at(0, 0, 23), true)], at(13))).toBeNull();
+  });
+  it('follows the first timed shift under way', () => {
+    const progress = onCallProgress([span(at(1), at(5)), span(at(9), at(17)), span(at(12), at(20))], at(13));
+    expect(progress?.left).toBe('4 hours left');
   });
 });
