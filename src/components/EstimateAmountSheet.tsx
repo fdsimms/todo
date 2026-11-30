@@ -191,11 +191,13 @@ export function EstimateAmountSheet({ visible, entry, onSave, onClose, saveLabel
         ? Math.round(counted.count * openAtFactor * 100) / 100
         : (entry && currentEstimateCount(entry)) ?? counted.count);
     }
-    // An entry already changed part by part opens on the parts, since no one
-    // multiple of the whole says what it stands at.
+    // A meal with detected parts opens on the parts, since each part is what
+    // there is to change. An entry already changed part by part needs it
+    // regardless: no one multiple of the whole says what it stands at. Only a
+    // caller asking for one multiple of the whole (`openAtFactor`) opens on it.
     const now = entry && parts ? currentPartFactors(entry) : null;
     const wholeNow = entry ? currentEstimateFactor(entry) : null;
-    setMode(parts && now && wholeNow === null && openAtFactor === null ? 'parts' : 'whole');
+    setMode(parts && openAtFactor === null ? 'parts' : 'whole');
     setPartFactors(parts ? (openAtFactor !== null ? parts.map(() => openAtFactor) : now ?? parts.map(() => wholeNow ?? 1)) : []);
     setPartTyped(parts ? parts.map(() => null) : []);
     // eslint-disable-next-line react-hooks/exhaustive-deps
