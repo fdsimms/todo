@@ -52,6 +52,7 @@ import { FieldClearButton } from './FieldClearButton';
 import { BUTTON_LABEL } from '../copy/shared';
 import { TextField } from './TextField';
 import { HoverTouchable } from './HoverTouchable';
+import { useResetOnOpen } from '../hooks/useResetOnOpen';
 
 const CHECKBOX_SIZE = 22;
 
@@ -114,13 +115,15 @@ export function GroceryCatalogSheet({ visible, onClose }: Props) {
 
   // Nothing carries over between openings — a stale selection from last week
   // is a way to add things you didn't mean to.
+  useResetOnOpen(visible, () => {
+    setSelected(new Set());
+    setShopFilter(null);
+    setEditingId(null);
+  });
+  // An imperative write to the native field, so after the commit rather than
+  // in useResetOnOpen's render.
   useEffect(() => {
-    if (visible) {
-      setSelected(new Set());
-      clearQuery();
-      setShopFilter(null);
-      setEditingId(null);
-    }
+    if (visible) clearQuery();
   }, [visible]);
 
   const now = useMemo(() => new Date(), [visible]); // eslint-disable-line react-hooks/exhaustive-deps

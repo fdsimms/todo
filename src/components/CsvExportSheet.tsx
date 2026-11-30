@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { View, Text, StyleSheet, Alert, ActivityIndicator } from 'react-native';
 import { CardSheet, useCardSheet } from './CardSheet';
 import { useColors } from '../theme/ThemeContext';
@@ -14,6 +14,7 @@ import {
 import { dayKeyOf, getCurrentDayStart } from '../utils/dateUtils';
 import { HelpText } from './HelpText';
 import { BUTTON_LABEL } from '../copy/shared';
+import { useResetOnOpen } from '../hooks/useResetOnOpen';
 
 /** How far back an export reaches. Days, so the cutoff is one subtraction. */
 type ExportRange = 30 | 90 | 365 | null;
@@ -70,11 +71,7 @@ export function CsvExportSheet<T>({
   const [range, setRange] = useState<ExportRange>(90);
   const [sharing, setSharing] = useState(false);
 
-  useEffect(() => {
-    if (visible) {
-      setRange(90);
-    }
-  }, [visible]);
+  useResetOnOpen(visible, () => setRange(90));
 
   const dismiss = () => {
     card.close(onClose);

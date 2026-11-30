@@ -18,6 +18,7 @@ import { describeEventLength } from '../utils/eventLength';
 import { liveStartProblem, sameMinute, shiftDays, spanMinutes, withClock, workoutTimesProblem } from '../utils/workoutTimes';
 import { BUTTON_LABEL } from '../copy/shared';
 import { HoverTouchable } from './HoverTouchable';
+import { useResetOnOpen } from '../hooks/useResetOnOpen';
 
 /** Which of the two times is being changed. */
 export type TimeEnd = 'start' | 'end';
@@ -72,16 +73,14 @@ export function WorkoutTimesSheet({ visible, start, end, initial, healthLimited,
   const which = live ? 'start' : whichPicked;
   const [wheelReady, setWheelReady] = useState(false);
 
+  // Seeded on open only: a workout changed elsewhere mid-edit shouldn't move the wheel.
+  useResetOnOpen(visible, () => {
+    setDraftStart(start);
+    setDraftEnd(end);
+    setWhich(initial);
+  });
   useEffect(() => {
-    if (visible) {
-      setDraftStart(start);
-      setDraftEnd(end);
-      setWhich(initial);
-    } else {
-      setWheelReady(false);
-    }
-    // Seeded on open only: a workout changed elsewhere mid-edit shouldn't move the wheel.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (!visible) setWheelReady(false);
   }, [visible]);
 
   const now = new Date();
