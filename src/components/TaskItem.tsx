@@ -48,7 +48,7 @@ import { AnimatedNumber } from './AnimatedNumber';
 import { useProjectLockStore } from '../store/useProjectLockStore';
 import { isProjectLockedAway } from '../utils/projectLock';
 import { CoinIcon } from './CoinIcon';
-import type { Alarm, Task, GroceryItem, ItemSubLink, ItemProduct, Recipe, ChainItem, Experiment } from '../types';
+import type { Alarm, AlarmSoundFile, Task, GroceryItem, ItemSubLink, ItemProduct, Recipe, ChainItem, Experiment } from '../types';
 import { MEAL_SLOT_ICONS, MEAL_SLOT_LABELS, PRIORITY_COLORS, TITLE_MAX_LENGTH } from '../types';
 import { useColors } from '../theme/ThemeContext';
 import { useTrayRaised } from './TaskGroupTray';
@@ -214,7 +214,7 @@ import { experimentLinkState, experimentStartedMessage, startExperimentLabel, VI
 import { startPlannedExperiment } from '../utils/experimentStart';
 import { resetToExperiment, navigateToTab } from '../navigation/navigationRef';
 import { useAlarmStore } from '../store/useAlarmStore';
-import { morningAlarmFor, morningChipLabel } from '../utils/morningAlarm';
+import { morningAlarmFor, morningChipLabel, morningConfirmLine } from '../utils/morningAlarm';
 import { useSheetSubject } from '../hooks/useSheetSubject';
 import { hasMission } from '../utils/missions';
 import { RecipePickerSheet } from './RecipePickerSheet';
@@ -315,6 +315,7 @@ const NO_TRAVEL_PREFS: RowSettings['travelEventPrefs'] = {};
 const NO_TRANSIT_LINES: RowSettings['transitLines'] = [];
 const NO_EVENT_RULES: RowSettings['eventRules'] = [];
 const NO_ALARMS: Alarm[] = [];
+const NO_SOUNDS: AlarmSoundFile[] = [];
 const NO_EXPERIMENTS: Experiment[] = [];
 const EMPTY_RECIPES: Recipe[] = [];
 const EMPTY_ITEM_PRODUCTS: ItemProduct[] = [];
@@ -913,6 +914,7 @@ const TaskItemRow = React.memo(function TaskItem({
   }, [task.id, task.completed]);
   const alarmLink = task.alarmLink ?? null;
   const linkedAlarms = useAlarmStore(s => (alarmLink ? s.alarms : NO_ALARMS));
+  const linkedSounds = useAlarmStore(s => (alarmLink ? s.sounds : NO_SOUNDS));
   // The row's plain settings, read in one subscription. Each was its own:
   // fifteen selectors run per row on every settings write and again on every
   // render of the row, with every row on Today and Later mounted. One
@@ -958,6 +960,11 @@ const TaskItemRow = React.memo(function TaskItem({
   const morning = useMemo(
     () => (alarmLink && !task.completed ? morningAlarmFor(alarmLink, linkedAlarms, new Date(), alarmDayReset) : null),
     [alarmLink, linkedAlarms, alarmDayReset, task.completed],
+  );
+  // What the alarm is, under its chip, so the tick can confirm it as it reads.
+  const morningLine = useMemo(
+    () => (morning ? morningConfirmLine(morning, new Date(), at => formatTimeOfDay(at, use24HourTime), linkedSounds, weekStartsOn) : null),
+    [morning, linkedSounds, use24HourTime, weekStartsOn],
   );
   const [showMealPicker, setShowMealPicker] = useState(false);
   const { offerPrepTasksForEach } = usePlanMeal();
@@ -3054,7 +3061,12 @@ const TaskItemRow = React.memo(function TaskItem({
       );
       return;
     }
-    if (alarmLink && !task.alarmLinkLeavesOpen && !task.completed && !alarmSettledRef.current) {
+    // An alarm already rings tomorrow: its details are on the row, so the tick
+    // confirms them. The card opens only to set one. Read the store now, not
+    // the row's memo, which doesn't move when the clock passes a ring.
+    const alarmRings = alarmLink !== null
+      && morningAlarmFor(alarmLink, useAlarmStore.getState().alarms, new Date(), alarmDayReset).ring !== null;
+    if (alarmLink && !alarmRings && !task.alarmLinkLeavesOpen && !task.completed && !alarmSettledRef.current) {
       haptics.tap();
       setShowAlarmCard(true);
       return;
@@ -3777,6 +3789,7 @@ const TaskItemRow = React.memo(function TaskItem({
           </Text>
         </PressableScale>
       )}
+      {morningLine && <Text style={styles.alarmLine}>{morningLine}</Text>}
       {markersOnMeta && hasNotes && !notesStayInTitle && (
         <View style={styles.metaChip} accessibilityLabel="Has notes">
           <Ionicons name="document-text-outline" size={iconSize.xs} color={colors.textSecondary} />
@@ -6855,6 +6868,8 @@ const makeStyles = (colors: Colors, trayRaised: boolean) => {
     backgroundColor: colors.accentSubtle,
   },
   alarmChipNone: { backgroundColor: colors.warningBg },
+  // On a line of its own under the chip, the way the travel lines are.
+  alarmLine: { flexBasis: '100%', color: colors.textSecondary, fontSize: font.xs },
   alarmChipText: { color: colors.accentText, fontSize: font.xxs, fontWeight: fontWeight.semibold, fontVariant: ['tabular-nums'] },
   alarmChipTextNone: { color: colors.warningText },
   metaChip: {
