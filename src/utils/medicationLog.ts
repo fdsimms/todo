@@ -76,6 +76,32 @@ export const DOSE_UNITS: readonly { value: string; plural: string | null }[] = [
   { value: 'unit', plural: 'units' },
 ];
 
+/** Spellings of a dose unit, each mapped to the `DOSE_UNITS` value it means. */
+export const DOSE_UNIT_WORDS: Record<string, string> = {
+  mg: 'mg', milligram: 'mg', milligrams: 'mg',
+  mcg: 'mcg', 'µg': 'mcg', ug: 'mcg', microgram: 'mcg', micrograms: 'mcg',
+  g: 'g', gram: 'g', grams: 'g',
+  ml: 'ml', milliliter: 'ml', milliliters: 'ml',
+  tablet: 'tablet', tablets: 'tablet', tab: 'tablet', tabs: 'tablet', pill: 'tablet', pills: 'tablet',
+  capsule: 'capsule', capsules: 'capsule', cap: 'capsule', caps: 'capsule',
+  drop: 'drop', drops: 'drop',
+  puff: 'puff', puffs: 'puff',
+  spray: 'spray', sprays: 'spray',
+  unit: 'unit', units: 'unit',
+};
+
+/**
+ * A stored or typed unit as the `DOSE_UNITS` value it means ("sprays" and
+ * "Spray" are "spray"), so the unit menu can show it as selected. A unit the
+ * list doesn't know (an "IU" written through the MCP) comes back trimmed and
+ * otherwise untouched, never dropped.
+ */
+export function normalizeDoseUnit(unit: string | null | undefined): string | null {
+  const trimmed = unit?.trim();
+  if (!trimmed) return null;
+  return DOSE_UNIT_WORDS[trimmed.toLowerCase()] ?? trimmed;
+}
+
 /**
  * Both windows of a frequency comparison have to carry this many doses between
  * them before one is offered.
@@ -122,7 +148,7 @@ export function medicationFor(task: MedicationSource): MedicationDose | null {
     return {
       name: stepName,
       amount: step?.medicationAmount ?? null,
-      unit: step?.medicationUnit ?? null,
+      unit: normalizeDoseUnit(step?.medicationUnit),
     };
   }
   const name = task.medicationName?.trim();
@@ -130,7 +156,7 @@ export function medicationFor(task: MedicationSource): MedicationDose | null {
   return {
     name,
     amount: task.medicationAmount ?? null,
-    unit: task.medicationUnit ?? null,
+    unit: normalizeDoseUnit(task.medicationUnit),
   };
 }
 
@@ -158,7 +184,7 @@ export function parseMedicationExtras(raw: unknown): TaskMedicationExtra[] {
     // A dose is an amount and a unit together or neither, the same set-or-
     // nothing rule `medicationFor` resolves by.
     const amount = typeof r.amount === 'number' && Number.isFinite(r.amount) && r.amount > 0 ? r.amount : null;
-    const unit = typeof r.unit === 'string' && r.unit.trim() ? r.unit.trim() : null;
+    const unit = typeof r.unit === 'string' ? normalizeDoseUnit(r.unit) : null;
     const paired = amount !== null && unit !== null;
     out.push({ name, amount: paired ? amount : null, unit: paired ? unit : null });
   }

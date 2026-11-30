@@ -38,7 +38,7 @@ import type {
 import { LOG_MEAL_SLOTS } from '../../src/types';
 import { minutesToEffort } from '../../src/utils/effort';
 import { cleanLinkUrl } from '../../src/utils/linkClean';
-import { MAX_MEDICATION_EXTRAS, parseMedicationExtras } from '../../src/utils/medicationLog';
+import { MAX_MEDICATION_EXTRAS, normalizeDoseUnit, parseMedicationExtras } from '../../src/utils/medicationLog';
 import { followsRingGoal, hasHealthTarget, HEALTH_TARGET_METRICS, HEALTH_TARGET_RANGES } from '../../src/utils/healthTarget';
 import { isRotationTask, MAX_ROTATION_PER_WEEK, MIN_ROTATION_ITEMS, rotationItemFromInput, rotationMemberTitle, rotationPerWeek, rotationTargetTotal, type RotationMemberInput } from '../../src/utils/rotation';
 import { normalizeTargetUnit } from '../../src/utils/quotaUnit';
@@ -142,7 +142,7 @@ export function stepTextFields(s: ChainStepInput, kept?: ChainItem): Pick<ChainI
   // and unit come from the call or from the stored step, never mixed.
   const med = s.medication !== undefined
     ? (s.medication?.name?.trim()
-        ? { name: s.medication.name.trim(), amount: s.medication.amount ?? null, unit: s.medication.unit?.trim() || null }
+        ? { name: s.medication.name.trim(), amount: s.medication.amount ?? null, unit: normalizeDoseUnit(s.medication.unit) }
         : null)
     : (kept?.medicationName ? { name: kept.medicationName, amount: kept.medicationAmount ?? null, unit: kept.medicationUnit ?? null } : null);
   return {
@@ -1026,7 +1026,7 @@ export function taskFieldsPatch(
     } else {
       patch.medicationName = name;
       patch.medicationAmount = name ? m?.amount ?? null : null;
-      patch.medicationUnit = name ? m?.unit?.trim() || null : null;
+      patch.medicationUnit = name ? normalizeDoseUnit(m?.unit) : null;
       // `medication: null` stops the whole thing, extras included. Otherwise
       // `also` replaces the list when given and leaves it alone when not.
       if (!name) patch.medicationExtras = [];

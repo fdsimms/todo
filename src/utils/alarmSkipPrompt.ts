@@ -3,7 +3,7 @@ import { runWhenReady } from '../navigation/navigationRef';
 import { openScreenByName } from '../navigation/openScreen';
 import { useAlarmStore } from '../store/useAlarmStore';
 import { useSettingsStore } from '../store/useSettingsStore';
-import { skippableRing } from './alarms';
+import { describeRingDay, skippableRing } from './alarms';
 import { formatTimeOfDay } from './dateUtils';
 import { haptics } from './haptics';
 
@@ -33,19 +33,20 @@ export function promptSkipAlarm(alarmId: string, now: Date = new Date()): void {
     }
     const at = skippableRing(alarm, now);
     if (!at) {
-      Alert.alert('Nothing to skip', 'This alarm has already rung today, or it is turned off.');
+      Alert.alert('Nothing to skip', 'This alarm is turned off, or its next ring is already skipped.');
       return;
     }
     const clock = formatTimeOfDay(at, useSettingsStore.getState().use24HourTime);
+    const day = describeRingDay(at, now);
     Alert.alert(
-      `Skip the ${clock} alarm today?`,
+      `Skip the ${clock} alarm ${day}?`,
       'It stays on and rings again on its next day.',
       [
         { text: 'Keep alarm', style: 'cancel' },
         {
-          text: 'Skip today',
+          text: `Skip ${day}`,
           onPress: () => {
-            if (useAlarmStore.getState().skipToday(alarmId)) haptics.success();
+            if (useAlarmStore.getState().skipNext(alarmId)) haptics.success();
           },
         },
       ],
