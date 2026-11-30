@@ -155,6 +155,18 @@ export function SwipeableRow({ selectAction, whenAction, undoAction, stopAction,
     committed.current = true;
     action();
   };
+  // A swipe's action, a frame after the release. Swipeable's spring back is
+  // a native animation, but its start is only queued in JS and sent to the UI
+  // thread at the end of the current batch of work, and React renders the
+  // action's state change (the reschedule picker mounting, Today entering
+  // selection mode) in that same batch, ahead of it. Run in the same tick, the
+  // action held the row frozen where the finger let go for as long as that
+  // render took. One frame later, the spring is already running on its own.
+  const commitAfterFrame = (action: () => void) => {
+    if (committed.current) return;
+    committed.current = true;
+    requestAnimationFrame(action);
+  };
 
   // ==== arming haptic ====
   // A light tick the moment the swipe crosses the line where letting go would
@@ -167,9 +179,10 @@ export function SwipeableRow({ selectAction, whenAction, undoAction, stopAction,
   // closing, so a list of idle rows costs nothing.
   //
   // Processing is deferred a microtask on purpose. On release, Swipeable calls
-  // `dragX.setValue(0)` synchronously *before* onSwipeableWillOpen, which would
-  // otherwise read as the finger coming back and tick a disarm on every commit.
-  // By the time the microtask runs, `released` is set and the update is dropped.
+  // `dragX.setValue(0)` synchronously *before* onSwipeableWillClose and
+  // onSwipeableWillOpen, which would otherwise read as the finger coming back
+  // and tick a disarm on every commit. By the time the microtask runs,
+  // `released` is set and the update is dropped.
   const armed = useRef(false);
   const released = useRef(true);
   const latestDrag = useRef(0);
@@ -210,10 +223,9 @@ export function SwipeableRow({ selectAction, whenAction, undoAction, stopAction,
   };
   useEffect(() => stopWatching, []);
 
-  // No haptic here: both routes to an action (a full swipe, or swiping the
-  // panel open and tapping it) pass through onSwipeableWillOpen, which already
-  // gave the swipe its feedback. Firing again on commit stacks two impacts a
-  // few frames apart.
+  // No haptic here: a panel tap can only follow a swipe, which already passed
+  // through onSwipeableWillOpen and gave its feedback there. Firing again on
+  // commit stacks two impacts a few frames apart.
   const fire = (action: () => void) => {
     ref.current?.close();
     commit(action);
@@ -304,21 +316,18 @@ export function SwipeableRow({ selectAction, whenAction, undoAction, stopAction,
         enabled={enabled}
         onSwipeableOpenStartDrag={() => { committed.current = false; startWatching(); }}
         onSwipeableWillClose={stopWatching}
-        // A full swipe commits, rather than parking the panel open and waiting
-        // for a tap on it — and it commits **here**, on the frame the row
-        // starts animating open, not in onSwipeableOpen when that animation
-        // settles. `Swipeable` springs the row the rest of the way to the
-        // panel's 80pt and only calls onSwipeableOpen from the spring's
-        // completion callback, which — critically damped, driven natively, so
-        // the callback also costs a hop back to JS — lands roughly half a
-        // second after the finger lifts. Committing there meant the haptic
-        // fired on release and the reschedule sheet appeared a beat later,
-        // with nothing in between to explain the gap. The animation itself is
-        // unchanged: the row still slides fully open and is still closed by
-        // onSwipeableOpen below. Only the action moved earlier.
+        // A full swipe commits on release, and the row springs straight back
+        // from where the finger let go (`springBackOnOpen`, our patch to
+        // Swipeable). The panel never rests open, since every open runs its
+        // action at once. It used to spring the rest of the way to the
+        // panel's 80pt and close only from that spring's completion callback,
+        // which waits for a critically damped spring to settle and then for a
+        // hop back to JS. That hop landed while JS was busy rendering the
+        // picker the swipe had just opened, so the row sat open for that whole
+        // render before it started back: the sluggish bounce.
         //
-        // `direction` names the side that opened, so 'right' is the right-hand
-        // panel — i.e. the user swiped left.
+        // `direction` names the side that would have opened, so 'right' is the
+        // right-hand panel — i.e. the user swiped left.
         //
         // The haptic belongs to the arming tick above. A flick fast enough to
         // open without ever crossing the line gets that same light tick here
@@ -332,17 +341,17 @@ export function SwipeableRow({ selectAction, whenAction, undoAction, stopAction,
           if (direction === 'right') {
             if (undoAction) {
               if (!wasArmed) haptics.impactLight();
-              commit(undoAction.onUndo);
+              commitAfterFrame(undoAction.onUndo);
             } else if (stopAction) {
               if (!wasArmed) haptics.impactLight();
-              commit(stopAction.onStop);
-            } else if (selectAction) commit(selectAction.onSelect);
+              commitAfterFrame(stopAction.onStop);
+            } else if (selectAction) commitAfterFrame(selectAction.onSelect);
             return;
           }
           if (!wasArmed) haptics.impactLight();
-          if (whenAction) commit(whenAction.onAction);
+          if (whenAction) commitAfterFrame(whenAction.onAction);
         }}
-        onSwipeableOpen={() => ref.current?.close()}
+        springBackOnOpen
       >
         {children}
       </Swipeable>
