@@ -10,7 +10,7 @@
  * card under it doesn't.
  */
 
-import type { BiostatsCollapsed } from './biostatsWidget';
+import type { BiostatsCollapsed, BiostatsMark } from './biostatsWidget';
 import { isMealStripDone, type MealStripCell } from './mealStrip';
 
 export type GlanceId = 'onCall' | 'biostats' | 'meals' | 'day';
@@ -73,6 +73,15 @@ export interface GlanceChip {
   hot: boolean;
   /** What a screen reader says, since the chip's text is clipped to fit a row. */
   spoken: string;
+  /** How full the chip's figure is toward its limit (0 empty, 1 at it, past 1 over). Drawn as the chip's fill; absent when the chip measures nothing. */
+  fraction?: number;
+  /** How close that limit is, so the fill can change color. Absent while it is comfortably under. */
+  tone?: BiostatsMark['tone'];
+  /** The number behind `value` (a percent, a count), so a change rolls up or down. Absent when the value isn't a number. */
+  figure?: number;
+  /** For a chip that counts things done: how many are, of how many. The Meals chip draws one pip per meal from these. */
+  settled?: number;
+  total?: number;
 }
 
 /** The longest on-call line a chip repeats; a longer one is left to the card. */
@@ -112,6 +121,10 @@ export function biostatsChip(collapsed: BiostatsCollapsed): GlanceChip {
     value: mark.value,
     hot: mark.tone === 'near' || mark.tone === 'over',
     spoken: `${mark.label}, ${mark.value}`,
+    fraction: mark.fraction,
+    ...(mark.tone ? { tone: mark.tone } : {}),
+    // "Over" has no number to roll to, so it crossfades.
+    ...(mark.value.endsWith('%') ? { figure: Math.round(mark.fraction * 100) } : {}),
   };
 }
 
@@ -133,6 +146,9 @@ export function mealsChip(cells: readonly MealStripCell[]): GlanceChip | null {
     value: `${settled}/${cells.length}`,
     hot: settled < cells.length,
     spoken: `Meals, ${settled} of ${cells.length} done`,
+    figure: settled,
+    settled,
+    total: cells.length,
   };
 }
 
