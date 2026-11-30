@@ -51,7 +51,7 @@ const toneRank = (tone: ContextRow['tone']): number => (tone === 'over' ? 2 : to
  * is over or close goes first, then steps, then the fullest remaining limit.
  * Calories never repeat among them.
  */
-export function biostatsCollapsed(rows: readonly ContextRow[]): BiostatsCollapsed {
+export function biostatsCollapsed(rows: readonly ContextRow[], pinnedId: string | null = null): BiostatsCollapsed {
   const calorie = rows.find(r => r.nutrientKey === 'calorieKcal' && r.visual?.type === 'bar');
   const calorieMark: BiostatsMark | null = calorie && calorie.visual?.type === 'bar'
     ? {
@@ -86,9 +86,39 @@ export function biostatsCollapsed(rows: readonly ContextRow[]): BiostatsCollapse
   const urgent = limits.filter(m => toneRank(m.tone) > 0);
   const quiet = limits.filter(m => toneRank(m.tone) === 0);
   const others = [...urgent, ...(steps ? [steps] : []), ...quiet].slice(0, MAX_OTHER_BARS);
-  const bars = calorieMark ? [calorieMark, ...others] : others;
+  const automatic = calorieMark ? [calorieMark, ...others] : others;
+
+  // A metric the person pinned leads, whatever its urgency, and the automatic
+  // marks follow it without repeating it. A pin that has no bar today (its row
+  // is off, or steps with no reading yet) falls back to the automatic order.
+  const pinned = pinnedId ? pinnedMark(rows, pinnedId) : null;
+  const bars = pinned ? [pinned, ...automatic.filter(m => m.id !== pinned.id)] : automatic;
 
   return { bars, text: rows.map(r => r.title).join(' · ') };
+}
+
+/** Whether a tile can be pinned to the chip: it has a labelled bar to say a figure from. */
+export function isPinnableRow(row: ContextRow): boolean {
+  return row.visual?.type === 'bar' && !!row.reading;
+}
+
+/**
+ * The mark for a pinned row. Steps and active calories say their figure
+ * ("Steps 219"), as the automatic steps mark does; a nutrient says its percent
+ * of the target, or "Over" past a limit.
+ */
+function pinnedMark(rows: readonly ContextRow[], pinnedId: string): BiostatsMark | null {
+  const row = rows.find(r => r.id === pinnedId);
+  if (!row || !isPinnableRow(row) || row.visual?.type !== 'bar' || !row.reading) return null;
+  const fraction = row.visual.fraction;
+  const byFigure = row.id.startsWith('health-');
+  return {
+    id: row.id,
+    label: row.reading.label,
+    value: byFigure ? row.reading.figure : row.tone === 'over' ? 'Over' : `${Math.round(fraction * 100)}%`,
+    fraction,
+    ...(row.tone ? { tone: row.tone } : {}),
+  };
 }
 
 /**

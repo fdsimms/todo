@@ -1690,7 +1690,10 @@ also carries the Stay under and Aim for rows (`limitContextRows`,
 The chip is named for the mark most worth a glance: calories as a labeled bar when a
 target has a row, then an over or close limit, then steps ("Steps 33", "Sodium 86%"),
 chosen by `biostatsCollapsed` in `src/utils/biostatsWidget.ts`. It is tinted when that
-mark is over or close. The card is a tile per reading. A tile for a nutrient opens
+mark is over or close. A long press on a tile with a bar offers "Show on chip", which pins it as the
+chip's mark (`biostatsChipPin`, device-local, passed to `biostatsCollapsed`); the pinned tile
+leads whatever its urgency, and a pin whose tile is gone today falls back to the automatic
+order. The card is a tile per reading. A tile for a nutrient opens
 its food contribution sheet; steps and the rings have nowhere to go, since this
 app cannot write a step and Health holds the detail. A row carries its figure in
 parts (`ContextRow.reading`) for the tiles, beside the `title` sentence that a

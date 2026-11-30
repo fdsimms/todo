@@ -111,6 +111,7 @@ describe('table definitions', () => {
       'tabRoutes',            // an iPad's sidebar and a phone's tab bar differ
       'todayWideLayout',      // how one window lays Today out
       'todayGlanceModes',     // and how much it shows above the first task
+      'biostatsChipPin',      // and which tile its Biostats chip says
       'sidebarCollapsed',     // and whether its sidebar is folded
       'reopenLastScreen',     // where this device opens, like the last screen it remembers
       'confirmBeforeDeleting', // how much one device interrupts

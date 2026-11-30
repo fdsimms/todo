@@ -84,6 +84,8 @@ export function TodayGlanceStrip({ dayKey, refreshKey, mealsOn, biostatsRows, on
   const [mounted, setMounted] = useState<ReadonlySet<GlanceId>>(new Set());
 
   const modes = useSettingsStore(s => s.todayGlanceModes);
+  const chipPin = useSettingsStore(s => s.biostatsChipPin);
+  const setChipPin = useSettingsStore(s => s.setBiostatsChipPin);
   const reduceMotion = useReduceMotion();
   // False through the strip's first render, so the chips already there when Today
   // opens don't all zoom in; a chip that arrives later does.
@@ -94,10 +96,10 @@ export function TodayGlanceStrip({ dayKey, refreshKey, mealsOn, biostatsRows, on
   // show (`todayGlanceModes`): a chip, the card always open, or neither.
   const available = useMemo(() => glanceChips([
     onCallChip(onCallLines),
-    biostatsRows.length > 0 ? biostatsChip(biostatsCollapsed(biostatsRows)) : null,
+    biostatsRows.length > 0 ? biostatsChip(biostatsCollapsed(biostatsRows, chipPin)) : null,
     mealsOn ? mealsChip(cells) : null,
     workload ? dayChip(workload.parts, workload.line) : null,
-  ]), [onCallLines, biostatsRows, mealsOn, cells, workload]);
+  ]), [onCallLines, biostatsRows, chipPin, mealsOn, cells, workload]);
   const { chips, openIds } = useMemo(() => applyGlanceModes(available, modes), [available, modes]);
 
   const open = openGlance(opened, chips);
@@ -214,7 +216,7 @@ export function TodayGlanceStrip({ dayKey, refreshKey, mealsOn, biostatsRows, on
   const card = (id: GlanceId, onClose?: () => void, active?: boolean): React.ReactNode => {
     switch (id) {
       case 'onCall': return <OnCallStrip refreshKey={refreshKey} active={active} />;
-      case 'biostats': return <BiostatsWidget rows={biostatsRows} onClose={onClose} onNutrientPress={onNutrientPress} />;
+      case 'biostats': return <BiostatsWidget rows={biostatsRows} onClose={onClose} onNutrientPress={onNutrientPress} pinnedId={chipPin} onPin={setChipPin} />;
       case 'meals': return <MealStrip dayKey={dayKey} refreshKey={refreshKey} />;
       case 'day': return workload ? <View style={styles.dayCard}><Text style={styles.dayText}>{workload.line}</Text></View> : null;
     }
