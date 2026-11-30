@@ -88,7 +88,7 @@ export function calendarKey(day: Date): string {
  * When a repeating alarm rings on `day`'s calendar date, or null if it
  * doesn't ring that day: its own time, or the one-night time its `override`
  * names for that date (see morningAlarm.ts). A day it was told to skip
- * (`skippedOn`, "Skip today") has no ring, so every question about the next or
+ * (`skippedOn`, "Skip next") has no ring, so every question about the next or
  * the last ring (the row, the countdown, a mission owed, a sound re-roll)
  * already leaves that day out.
  */
@@ -104,24 +104,33 @@ export function repeatingRingOn(
 }
 
 /**
- * The ring "Skip today" would cancel: today's, still ahead, of a switched-on
- * repeating alarm that isn't already skipping it. Null when there is nothing
- * to skip, which is when the control is hidden. "Today" is the calendar date,
- * the way a wake-up alarm belongs to a calendar morning (morningAlarm.ts), so
- * a 3:30 AM alarm is Monday's on Monday whatever `dayResetTime` says.
+ * The ring "Skip next" would cancel: the next ring of a switched-on repeating
+ * alarm that isn't already skipped, today's if it is still ahead and otherwise
+ * the next day it rings. Null when there is nothing to skip, which is when the
+ * control is hidden. "Today" is the calendar date, the way a wake-up alarm
+ * belongs to a calendar morning (morningAlarm.ts), so a 3:30 AM alarm is
+ * Monday's on Monday whatever `dayResetTime` says.
  */
 export function skippableRing(alarm: Alarm, now: Date): Date | null {
   if (!alarm.enabled || !isRepeating(alarm)) return null;
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const at = repeatingRingOn({ ...alarm, skippedOn: null }, today);
-  if (!at || at.getTime() <= now.getTime()) return null;
-  return alarm.skippedOn === calendarKey(today) ? null : at;
+  const unskipped = { ...alarm, skippedOn: null };
+  for (let ahead = 0; ahead <= 7; ahead++) {
+    const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + ahead);
+    const at = repeatingRingOn(unskipped, day);
+    if (at && at.getTime() > now.getTime()) return alarm.skippedOn === calendarKey(at) ? null : at;
+  }
+  return null;
 }
 
-/** Whether the alarm is skipping a ring that is still to come (today's, until it would have rung). */
-export function isSkippingToday(alarm: Alarm, now: Date): boolean {
-  if (!alarm.enabled || !isRepeating(alarm) || alarm.skippedOn !== calendarKey(now)) return false;
-  return repeatingRingOn({ ...alarm, skippedOn: null }, now) !== null;
+/**
+ * The ring the alarm is skipping, while it is still to come (until it would
+ * have rung), or null when it isn't skipping one.
+ */
+export function skippedRing(alarm: Alarm, now: Date): Date | null {
+  if (!alarm.enabled || !isRepeating(alarm) || !alarm.skippedOn) return null;
+  const [y, m, d] = alarm.skippedOn.split('-').map(Number);
+  const at = repeatingRingOn({ ...alarm, skippedOn: null }, new Date(y, m - 1, d));
+  return at && at.getTime() > now.getTime() ? at : null;
 }
 
 /** A skip whose day is over: the alarm is back to ringing every day it repeats on. */
@@ -202,6 +211,13 @@ export function missedMissionRing(alarm: Alarm, now: Date): Date | null {
 }
 
 const DAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+/** "today", "tomorrow" or the weekday ("Mon") a ring at `at` falls on, for a line about skipping it. */
+export function describeRingDay(at: Date, now: Date): string {
+  const startOf = (d: Date) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+  const ahead = Math.round((startOf(at) - startOf(now)) / DAY_MS);
+  return ahead === 0 ? 'today' : ahead === 1 ? 'tomorrow' : DAY_SHORT[at.getDay()];
+}
 
 /** "Every day", "Weekdays", "Weekends", "Mon, Wed, Fri", or "Once". */
 export function describeRepeat(days: readonly number[], weekStartsOn: 0 | 1 = 0): string {

@@ -17,9 +17,10 @@ import {
   quickAlarmFields,
   scheduleFields,
   isSkipSpent,
-  isSkippingToday,
+  describeRingDay,
   repeatingRingOn,
   skippableRing,
+  skippedRing,
   sortAlarms,
 } from '../utils/alarms';
 import { taskAlarmUuid } from '../utils/alarmChain';
@@ -240,17 +241,29 @@ describe('alarmMissionLine', () => {
   });
 });
 
-describe('skip today', () => {
+describe('skip next', () => {
   // Wed 14 Oct 2026. The 7:00 weekday alarm has rung; an 18:00 one hasn't.
   const evening = (over: Partial<Alarm> = {}) => alarm({ hour: 18, ...over });
 
-  it('offers the ring still ahead today, and nothing once it has rung or for an alarm it cannot skip', () => {
+  it('offers the next ring, today\'s while it is ahead, and nothing for an alarm it cannot skip', () => {
     expect(skippableRing(evening(), NOW)).toEqual(new Date(2026, 9, 14, 18, 0));
-    expect(skippableRing(alarm(), NOW)).toBeNull();
+    expect(skippableRing(alarm(), NOW)).toEqual(new Date(2026, 9, 15, 7, 0));
+    expect(skippableRing(evening({ repeatDays: [1, 5] }), NOW)).toEqual(new Date(2026, 9, 16, 18, 0));
+    expect(skippableRing(evening({ repeatDays: [3] }), new Date(2026, 9, 14, 19))).toEqual(new Date(2026, 9, 21, 18, 0));
     expect(skippableRing(evening({ enabled: false }), NOW)).toBeNull();
     expect(skippableRing(evening({ repeatDays: [] , fireAt: new Date(2026, 9, 14, 18).toISOString() }), NOW)).toBeNull();
-    expect(skippableRing(evening({ repeatDays: [1, 5] }), NOW)).toBeNull();
     expect(skippableRing(evening({ skippedOn: '2026-10-14' }), NOW)).toBeNull();
+  });
+
+  it('offers the ring after a skipped one that has already passed', () => {
+    const rung = evening({ skippedOn: '2026-10-14' });
+    expect(skippableRing(rung, new Date(2026, 9, 14, 19))).toEqual(new Date(2026, 9, 15, 18, 0));
+  });
+
+  it('names the day a ring falls on', () => {
+    expect(describeRingDay(new Date(2026, 9, 14, 18), NOW)).toBe('today');
+    expect(describeRingDay(new Date(2026, 9, 15, 7), NOW)).toBe('tomorrow');
+    expect(describeRingDay(new Date(2026, 9, 19, 7), NOW)).toBe('Mon');
   });
 
   it('leaves the skipped day out of every question about its rings, and no other day', () => {
@@ -268,9 +281,11 @@ describe('skip today', () => {
   });
 
   it('says it is skipping only on a day it would have rung, and a skip is spent when its day is over', () => {
-    expect(isSkippingToday(evening({ skippedOn: '2026-10-14' }), NOW)).toBe(true);
-    expect(isSkippingToday(evening({ skippedOn: '2026-10-13' }), NOW)).toBe(false);
-    expect(isSkippingToday(evening({ skippedOn: '2026-10-14', enabled: false }), NOW)).toBe(false);
+    expect(skippedRing(evening({ skippedOn: '2026-10-14' }), NOW)).toEqual(new Date(2026, 9, 14, 18, 0));
+    expect(skippedRing(evening({ skippedOn: '2026-10-15' }), NOW)).toEqual(new Date(2026, 9, 15, 18, 0));
+    expect(skippedRing(evening({ skippedOn: '2026-10-13' }), NOW)).toBeNull();
+    expect(skippedRing(evening({ skippedOn: '2026-10-14' }), new Date(2026, 9, 14, 19))).toBeNull();
+    expect(skippedRing(evening({ skippedOn: '2026-10-14', enabled: false }), NOW)).toBeNull();
     expect(isSkipSpent('2026-10-14', new Date(2026, 9, 14, 23, 59))).toBe(false);
     expect(isSkipSpent('2026-10-14', new Date(2026, 9, 15, 0, 0))).toBe(true);
   });

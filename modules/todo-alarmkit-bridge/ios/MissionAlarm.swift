@@ -153,7 +153,7 @@ enum AlarmBuilder {
       tintColor: tint
     )
     // Stop comes back after the short wait; the mission button gives a minute,
-    // which the app keeps pushing back while the counter is open.
+    // which the app replaces with its own wait once the counter opens.
     let stopIntent: (any LiveActivityIntent)? = mission.map {
       MissionAlarmIntent(mission: $0, rearmSeconds: MissionLoop.stopRearmSeconds, alarmID: id) as any LiveActivityIntent
     }
@@ -188,7 +188,8 @@ final class MissionEnds: @unchecked Sendable {
 
 @available(iOS 26, *)
 enum MissionLoop {
-  // MISSION_REARM_SECONDS and MISSION_COUNTING_GRACE_SECONDS in missions.ts.
+  // MISSION_REARM_SECONDS in missions.ts. The mission button's minute is only
+  // until the counter opens, which puts the ring MISSION_IDLE_SECONDS out.
   static let stopRearmSeconds = 15
   static let openRearmSeconds = 60
 
@@ -197,11 +198,11 @@ enum MissionLoop {
   /// Records the mission as pending and puts its next ring `seconds` out,
   /// replacing the one already waiting, so there is only ever one.
   ///
-  /// `sparingRing` is the app's own push (the counter's heartbeat, or its
+  /// `sparingRing` is the app's own push (the counter opening, or its
   /// Cancel), which nobody pressed on the alarm: if the waiting ring is
   /// already sounding, it is left to sound and nothing changes. Replacing it
-  /// cancels it, and an app that came back to the front mid-ring (a timer
-  /// catching up, the counter reopening as the ring came due) cut every ring
+  /// cancels it, and an app that came back to the front mid-ring (the
+  /// counter reopening as the ring came due) cut every ring
   /// after the first off within a second or so. Stop and the mission button
   /// replace it, since pressing one is what ends that ring. The counter's own
   /// pushes while the person is doing the mission (opening, a rep) are not

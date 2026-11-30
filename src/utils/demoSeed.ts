@@ -1301,7 +1301,7 @@ export function seedDemoData(): void {
   });
 
   // A daily evening alarm with no mission, so its row offers "Skip today"
-  // for most of the day (utils/alarms.ts `skippableRing`).
+  // until it rings, and "Skip tomorrow" after (utils/alarms.ts `skippableRing`).
   useAlarmStore.getState().saveAlarm({
     label: 'Wind down',
     hour: 21,
