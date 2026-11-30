@@ -87,8 +87,11 @@ interface RewardStore {
    */
   savingsNeededFor: (rewardId: string) => number | null;
 
-  /** A completion earned `amount`. Keyed by the completed row. */
-  recordEarn: (taskId: string, amount: number, label: string, at: string) => void;
+  /**
+   * A completion earned `amount`, of which `streakBonus` was the streak bonus.
+   * Keyed by the completed row.
+   */
+  recordEarn: (taskId: string, amount: number, label: string, at: string, streakBonus?: number) => void;
   /** Marking an occurrence missed cost `amount`. Keyed by the missed row. */
   recordMiss: (taskId: string, amount: number, label: string, at: string) => void;
   /**
@@ -109,7 +112,7 @@ interface RewardStore {
    * One clean day on a "don't do" habit earned `amount`. Keyed by habit and
    * day (`dayKey`), so collecting early and the rollover finding it later is one row.
    */
-  recordCleanDay: (taskId: string, dayKey: string, amount: number, label: string, at: string) => void;
+  recordCleanDay: (taskId: string, dayKey: string, amount: number, label: string, at: string, streakBonus?: number) => void;
   /** Reopening a day, or a slip that spoils it: drop what `recordCleanDay` wrote. */
   takeBackCleanDay: (taskId: string, dayKey: string) => void;
   /**
@@ -321,9 +324,9 @@ export const useRewardStore = create<RewardStore>((set, get) => {
       return savingsNeededFor(reward.cost, balance, savingsBalance(get().entries, p));
     },
 
-    recordEarn(taskId, amount, label, at) {
+    recordEarn(taskId, amount, label, at, streakBonus = 0) {
       if (!enabled() || amount <= 0) return;
-      const entry = earning({ id: derivedId(spawnSeed.coinEarn(taskId)), kind: 'earn', amount, at, taskId, rewardId: null, label });
+      const entry = earning({ id: derivedId(spawnSeed.coinEarn(taskId)), kind: 'earn', amount, at, taskId, rewardId: null, label, streakBonus });
       write(entry);
       announce(entry);
     },
@@ -364,9 +367,9 @@ export const useRewardStore = create<RewardStore>((set, get) => {
       announce(entry);
     },
 
-    recordCleanDay(taskId, dayKey, amount, label, at) {
+    recordCleanDay(taskId, dayKey, amount, label, at, streakBonus = 0) {
       if (!enabled() || amount <= 0) return;
-      const entry = earning({ id: derivedId(spawnSeed.coinClean(taskId, dayKey)), kind: 'earn', amount, at, taskId, rewardId: null, label });
+      const entry = earning({ id: derivedId(spawnSeed.coinClean(taskId, dayKey)), kind: 'earn', amount, at, taskId, rewardId: null, label, streakBonus });
       write(entry);
       announce(entry);
     },

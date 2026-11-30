@@ -41,6 +41,12 @@ export interface CoinEntry {
    * it was spending money. Never more than `amount`.
    */
   saved?: number;
+  /**
+   * The part of an `earn`'s `amount` that was the streak bonus. 0 or absent:
+   * none of it (every entry from before this field, a tap, a meal). Never more
+   * than `amount`. Unlocks leave it out of the day's work (`coinsEarnedToday`).
+   */
+  streakBonus?: number;
 }
 
 /**
