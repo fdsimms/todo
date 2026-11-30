@@ -67,10 +67,10 @@ export interface Alarm {
    */
   override: AlarmOverride | null;
   /**
-   * "Skip today": the calendar date (`YYYY-MM-DD`, local) of the one ring a
+   * "Skip next": the calendar date (`YYYY-MM-DD`, local) of the one ring a
    * repeating alarm is not to make, or null for none. The alarm stays on and
    * rings as usual on every other day; after that day it clears itself
-   * (`clearSpentOverrides`). See src/utils/alarms.ts `isSkippedOn`.
+   * (`clearSpentOverrides`). See src/utils/alarms.ts `skippableRing`.
    */
   skippedOn: string | null;
   createdAt: string;
