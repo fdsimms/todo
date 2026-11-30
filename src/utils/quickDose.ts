@@ -1,4 +1,4 @@
-import { DOSE_UNITS, medicationKey, type MedicationDose } from './medicationLog';
+import { DOSE_UNITS, DOSE_UNIT_WORDS, medicationKey, type MedicationDose } from './medicationLog';
 
 /**
  * "took ibuprofen 400mg" typed into quick add: a dose to record, not a task.
@@ -16,18 +16,7 @@ import { DOSE_UNITS, medicationKey, type MedicationDose } from './medicationLog'
  * a second one beside it.
  */
 
-const UNIT_WORDS: Record<string, string> = {
-  mg: 'mg', milligram: 'mg', milligrams: 'mg',
-  mcg: 'mcg', 'µg': 'mcg', ug: 'mcg', microgram: 'mcg', micrograms: 'mcg',
-  g: 'g', gram: 'g', grams: 'g',
-  ml: 'ml', milliliter: 'ml', milliliters: 'ml',
-  tablet: 'tablet', tablets: 'tablet', tab: 'tablet', tabs: 'tablet', pill: 'tablet', pills: 'tablet',
-  capsule: 'capsule', capsules: 'capsule', cap: 'capsule', caps: 'capsule',
-  drop: 'drop', drops: 'drop',
-  puff: 'puff', puffs: 'puff',
-  spray: 'spray', sprays: 'spray',
-  unit: 'unit', units: 'unit',
-};
+const UNIT_WORDS = DOSE_UNIT_WORDS;
 
 const AMOUNT_RE = new RegExp(
   `(\\d+(?:\\.\\d+)?)\\s*(${Object.keys(UNIT_WORDS).sort((a, b) => b.length - a.length).join('|')})\\b`,

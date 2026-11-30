@@ -4,7 +4,7 @@ import { useColors } from '../theme/ThemeContext';
 import { font, radius, spacing, type Colors } from '../theme';
 import { useMedicationStore } from '../store/useMedicationStore';
 import { defaultUsualDose, prefsFor } from '../utils/medicationSettings';
-import { formatDose, isCountedUnit } from '../utils/medicationLog';
+import { formatDose, isCountedUnit, normalizeDoseUnit } from '../utils/medicationLog';
 import { describeTaskDose } from '../utils/taskDose';
 import { haptics } from '../utils/haptics';
 import { DoseAmountField } from './DoseAmountField';
@@ -39,8 +39,11 @@ interface Props {
  * same inputs the store reads.
  */
 export function TaskDoseAmount({
-  medication, amount, onChangeAmount, unit, onChangeUnit, menuName, style,
+  medication, amount, onChangeAmount, unit: storedUnit, onChangeUnit, menuName, style,
 }: Props) {
+  // A unit written elsewhere as "sprays" is the "spray" the menu lists, or the
+  // chip would ask for a unit the preview line already shows.
+  const unit = normalizeDoseUnit(storedUnit);
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const settings = useMedicationStore(s => s.settings);

@@ -1,0 +1,4 @@
+{
+  "message": "A task that logs a medication now shows its unit as chosen when it was saved as \"sprays\", \"tablets\" or another plural, instead of asking you to choose a unit.",
+  "date": "2026-11-30"
+}

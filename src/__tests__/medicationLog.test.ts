@@ -6,6 +6,7 @@ import {
   amountInUnit,
   doseTotal,
   isCountedUnit,
+  normalizeDoseUnit,
   canCarryMedication,
   doseCountInWindow,
   dosesOnDay,
@@ -628,5 +629,24 @@ describe('strength', () => {
     expect(amountInUnit(c, 'capsule')).toBe(2);
     expect(amountInUnit(capsule(2), 'mcg')).toBeNull();
     expect(amountInUnit({ amount: 400, unit: 'mg' }, 'mg')).toBe(400);
+  });
+});
+
+describe('normalizeDoseUnit', () => {
+  it('maps plurals and capitals onto the unit the menu lists', () => {
+    expect(normalizeDoseUnit('sprays')).toBe('spray');
+    expect(normalizeDoseUnit(' Tablets ')).toBe('tablet');
+    expect(normalizeDoseUnit('MG')).toBe('mg');
+  });
+
+  it('keeps a unit the list does not know, and returns null for none', () => {
+    expect(normalizeDoseUnit('IU')).toBe('IU');
+    expect(normalizeDoseUnit('  ')).toBeNull();
+    expect(normalizeDoseUnit(null)).toBeNull();
+  });
+
+  it('is what a task logs when its stored unit is a plural', () => {
+    expect(medicationFor({ medicationName: 'Flonase', medicationAmount: 2, medicationUnit: 'sprays' } as never))
+      .toEqual({ name: 'Flonase', amount: 2, unit: 'spray' });
   });
 });
