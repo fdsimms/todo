@@ -1,5 +1,5 @@
 import type { Alarm, AlarmOverride } from '../types';
-import { alarmMissionLine, atTime, calendarKey, isRepeating, isSkippingToday, repeatingRingOn } from './alarms';
+import { alarmMissionLine, atTime, calendarKey, describeRingDay, isRepeating, repeatingRingOn, skippedRing } from './alarms';
 import { logicalDayStart } from './clockTime';
 
 /**
@@ -120,7 +120,7 @@ export type AlarmDetailIcon = 'barbell-outline' | 'volume-high-outline' | 'moon-
 
 /**
  * What an alarm's row says under its time, as a row of icons (mission, a
- * chosen sound, skipping today, a one-night time) and the words for the ones that
+ * chosen sound, a skipped ring, a one-night time) and the words for the ones that
  * need them. Null when it has none, so a plain alarm draws nothing. `clock`
  * formats a time the way the person's settings do.
  */
@@ -137,9 +137,10 @@ export function alarmDetails(
     words.push(mission);
   }
   if (alarm.sound !== null) icons.push('volume-high-outline');
-  if (isSkippingToday(alarm, now)) {
+  const skipped = skippedRing(alarm, now);
+  if (skipped) {
     icons.push('play-skip-forward-outline');
-    words.push('Skipping today');
+    words.push(`Skipping ${describeRingDay(skipped, now)}`);
   }
   const o = alarm.override;
   if (o && isRepeating(alarm) && !isOverrideSpent(o, now)) {
