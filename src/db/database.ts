@@ -2643,6 +2643,9 @@ function runInitDatabase(): void {
     // CoinEntry.saved: 0 on every existing entry, which put nothing into and
     // took nothing out of the savings for a goal.
     'ALTER TABLE coin_entries ADD COLUMN saved INTEGER NOT NULL DEFAULT 0',
+    // CoinEntry.streakBonus: 0 on every existing entry, which counts its whole
+    // amount as work in an unlock's share.
+    'ALTER TABLE coin_entries ADD COLUMN streak_bonus INTEGER NOT NULL DEFAULT 0',
     // Gym.dumbbells (lightest, heaviest, step; kg of one dumbbell): all NULL on
     // every existing gym, which is a rack nobody described.
     'ALTER TABLE gyms ADD COLUMN dumbbell_min_kg REAL',
@@ -9360,6 +9363,7 @@ function rowToCoinEntry(row: Record<string, unknown>): CoinEntry {
     rewardId: (row.reward_id as string | null) || null,
     label: (row.label as string) || '',
     saved: Math.max(0, Math.round(Number(row.saved) || 0)),
+    streakBonus: Math.max(0, Math.round(Number(row.streak_bonus) || 0)),
   };
 }
 
@@ -9375,9 +9379,9 @@ export function dbGetAllCoinEntries(): CoinEntry[] {
  */
 export function dbUpsertCoinEntry(entry: CoinEntry): void {
   db.runSync(
-    `INSERT OR REPLACE INTO coin_entries (id, kind, amount, at, task_id, reward_id, label, saved)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-    [entry.id, entry.kind, entry.amount, entry.at, entry.taskId, entry.rewardId, entry.label, entry.saved ?? 0]
+    `INSERT OR REPLACE INTO coin_entries (id, kind, amount, at, task_id, reward_id, label, saved, streak_bonus)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [entry.id, entry.kind, entry.amount, entry.at, entry.taskId, entry.rewardId, entry.label, entry.saved ?? 0, Math.min(entry.amount, entry.streakBonus ?? 0)]
   );
 }
 

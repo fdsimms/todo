@@ -4237,7 +4237,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
       const title = visibility.displayTitleFor(task);
       const at = new Date().toISOString();
       if (missed) store.recordMiss(id, rewards.coinsForLoss(task), title, at);
-      else store.recordEarn(id, rewards.coinsForCompletion(task, built.completed.streakCount), title, at);
+      else store.recordEarn(id, rewards.coinsForCompletion(task, built.completed.streakCount), title, at, rewards.streakCoinsFor(task, built.completed.streakCount));
     }
 
     // A meal's task finishing is that meal being cooked, as on the phone

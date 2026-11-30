@@ -316,7 +316,9 @@ for the name, subtitle and progress, so a new line about a locked unlock goes th
 
 - **It never moves coins.** No ledger entry, no price, so it can't touch savings. Don't add a cost.
 - **Today's work is counted in coins**: earned today over earned plus what today's open tasks would
-  still pay. Coins already weigh hard against easy and pay nothing for trivial tasks. A share, so a
+  still pay, **without the streak bonus** on either side (`CoinEntry.streakBonus` is taken off what was earned,
+  and the open tasks are counted at base plus bounty), since a bonus rewards consistency and isn't work, and a
+  long streak would otherwise fill the share early. Entries from before the field count whole. Coins already weigh hard against easy and pay nothing for trivial tasks. A share, so a
   light day asks for less; a day with nothing on it is open. Deferring tasks lowers the bar, which
   is accepted: someone gaming it would play anyway.
 - **A target task is left out of the count** (`workCoinsToday`, `isQuotaTask`): neither the coins it

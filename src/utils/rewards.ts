@@ -142,6 +142,18 @@ export function coinsForCompletion(
 }
 
 /**
+ * The part of `coinsForCompletion` that is the streak bonus. Written on the
+ * ledger entry (`CoinEntry.streakBonus`) so an unlock's share of the day's work
+ * can leave it out: the bonus rewards consistency, it is not work.
+ */
+export function streakCoinsFor(
+  task: CoinSource & Partial<Pick<Task, 'bountyPushes'>>,
+  streakCount: number,
+): number {
+  return coinsForCompletion(task, streakCount) - coinsForCompletion(task, 0);
+}
+
+/**
  * What tap number `tap` of `total` earns on a task paid per tap
  * (`Task.coinsPerTap`). The base coins are split by running total, so the
  * shares of taps 1 to `total` add up to exactly `baseCoinsFor` and paying per
