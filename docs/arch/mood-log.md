@@ -350,6 +350,25 @@ wrong about a person rather than about their data. Three rules:
 catching it would have the app offering to cheer up somebody who said they were
 fine.
 
+## Asking about food while you log a bad moment
+
+`MoodLogSheet` shows a card ("You last logged food 6 hours ago. Have you eaten
+since?", with a Log food button) while a new entry for today records a mood at
+or below `LOW_MOOD_AT_OR_BELOW` or any symptom. The rule is `moodFoodReminder.ts`;
+the sheet reads the food log once when the question starts to apply, not live.
+
+- **It asks and never explains.** No "low blood sugar", no link between the
+  symptom and food: same reasoning as `moodNudge` rule 1. The app knows when food
+  was last logged, nothing more.
+- **It needs a food log in use.** With no entry in the last
+  `FOOD_LOG_IN_USE_DAYS` days the app cannot tell "hasn't eaten" from "doesn't
+  log", so it stays quiet. A running fast silences it, and water never counts as
+  food (`isWaterEntry`, the rule `lastMealLoggedAt` uses).
+- **Only a new entry about today.** An edit or a backdated day is about
+  something that has already happened.
+- **It never blocks Save and never writes.** It is a card, not an alert, and it
+  adds no row, task or notification.
+
 ## The log has to be readable back, and for a while it wasn't
 
 The Mood screen shows the newest twenty entries and used to show *only* those.
