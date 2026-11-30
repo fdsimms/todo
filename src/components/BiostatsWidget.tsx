@@ -1,12 +1,17 @@
-import React, { useMemo } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import React, { useMemo, useState } from 'react';
+import { View, Text, TouchableOpacity, StyleSheet, type GestureResponderEvent } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { ContextRow, NutrientKey } from '../types';
 import { useTheme } from '../theme/ThemeContext';
 import { spacing, radius, font, fontWeight, iconSize, interaction, type Colors } from '../theme';
 import { haptics } from '../utils/haptics';
 import { RING_ORDER, describeRing } from '../utils/activityRings';
+import { ActionMenu } from './ActionMenu';
+import { PinIcon } from './PinIcon';
 import { ProgressBar } from './ProgressBar';
+import { useSheetMount } from '../hooks/useSheetMount';
+import { isPinnableRow } from '../utils/biostatsWidget';
+import type { CardAnchor } from '../utils/cardAnchor';
 import { RotatingChevron } from './RotatingChevron';
 import { ActivityRingsGlyph, ringColor } from './ActivityRingsCard';
 
@@ -20,6 +25,10 @@ interface Props {
   onClose?: () => void;
   /** A tile for a nutrient was tapped: open its food contribution breakdown. */
   onNutrientPress: (key: NutrientKey) => void;
+  /** The tile the chip says (`biostatsChipPin`), or null while the chip picks by urgency. */
+  pinnedId: string | null;
+  /** A long press on a tile chose what the chip says; null hands the choice back to the chip. */
+  onPin: (id: string | null) => void;
 }
 
 const BAR_HEIGHT = 6;
@@ -37,10 +46,21 @@ const ROW_MIN_HEIGHT = 48;
  * builders as before (`healthContextRows`, `limitContextRows`,
  * `goalContextRows`).
  */
-export function BiostatsWidget({ rows, onClose, onNutrientPress }: Props) {
+export function BiostatsWidget({ rows, onClose, onNutrientPress, pinnedId, onPin }: Props) {
   const { colors, shadows } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
+  // The tile whose menu is open, and where it was pressed. Kept after it closes so
+  // the card can fade with its own title (`ActionMenu`).
+  const [menuRow, setMenuRow] = useState<{ row: ContextRow; anchor: CardAnchor } | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const mountMenu = useSheetMount(menuOpen);
   if (rows.length === 0) return null;
+
+  const openMenu = (row: ContextRow, e: GestureResponderEvent) => {
+    haptics.tap();
+    setMenuRow({ row, anchor: { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY } });
+    setMenuOpen(true);
+  };
 
   const spoken = rows.map(r => r.title).join(', ');
   const toneColor = (tone: ContextRow['tone']) =>
@@ -87,8 +107,15 @@ export function BiostatsWidget({ rows, onClose, onNutrientPress }: Props) {
             const reading = row.reading;
             if (!reading) return null;
             const key = row.nutrientKey;
+            const pinned = row.id === pinnedId;
+            const pinnable = isPinnableRow(row);
             const body = (
               <>
+                {pinned && (
+                  <View style={styles.pinMark} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                    <PinIcon filled size={iconSize.xs} color={colors.accent} />
+                  </View>
+                )}
                 <Text style={styles.tileLabel} numberOfLines={1}>{reading.label}</Text>
                 <Text
                   style={[
@@ -115,12 +142,26 @@ export function BiostatsWidget({ rows, onClose, onNutrientPress }: Props) {
             return key ? (
               <TouchableOpacity
                 key={row.id}
-                style={styles.tile}
+                style={[styles.tile, pinned && styles.tilePinned]}
                 onPress={() => { haptics.tap(); onNutrientPress(key); }}
+                onLongPress={pinnable ? e => openMenu(row, e) : undefined}
+                delayLongPress={interaction.delayLongPress}
                 activeOpacity={interaction.activeOpacity}
                 accessibilityRole="button"
-                accessibilityLabel={row.title}
-                accessibilityHint="Shows which foods contributed"
+                accessibilityLabel={pinned ? `${row.title}. Shown on the chip` : row.title}
+                accessibilityHint="Shows which foods contributed. Long press for chip options"
+              >
+                {body}
+              </TouchableOpacity>
+            ) : pinnable ? (
+              <TouchableOpacity
+                key={row.id}
+                style={[styles.tile, pinned && styles.tilePinned]}
+                onLongPress={e => openMenu(row, e)}
+                delayLongPress={interaction.delayLongPress}
+                activeOpacity={1}
+                accessibilityLabel={pinned ? `${row.title}. Shown on the chip` : row.title}
+                accessibilityHint="Long press for chip options"
               >
                 {body}
               </TouchableOpacity>
@@ -129,6 +170,19 @@ export function BiostatsWidget({ rows, onClose, onNutrientPress }: Props) {
             );
           })}
       </View>
+      {mountMenu && menuRow && (
+        <ActionMenu
+          visible={menuOpen}
+          title={menuRow.row.reading?.label ?? 'Biostats'}
+          anchor={menuRow.anchor}
+          actions={[
+            menuRow.row.id === pinnedId
+              ? { key: 'unpin', label: 'Let the chip choose', icon: 'refresh-outline', onPress: () => onPin(null) }
+              : { key: 'pin', label: 'Show on chip', icon: 'pin-outline', onPress: () => onPin(menuRow.row.id) },
+          ]}
+          onClose={() => setMenuOpen(false)}
+        />
+      )}
     </View>
   );
 }
@@ -170,6 +224,8 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     paddingHorizontal: spacing.smd,
     paddingBottom: spacing.smd,
   },
+  pinMark: { position: 'absolute', top: spacing.smd, right: spacing.smd },
+  tilePinned: { borderWidth: 1, borderColor: colors.accent },
   tile: {
     flexGrow: 1,
     flexBasis: '45%',

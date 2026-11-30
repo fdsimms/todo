@@ -776,6 +776,13 @@ interface SettingsStore {
    */
   todayGlanceModes: GlanceModes;
   /**
+   * The id of the Biostats tile the chip says ("limit-sodium", "health-steps"), or
+   * null to let the chip pick by urgency (`biostatsCollapsed`). Set by a long press
+   * on a tile. Device-local, with `todayGlanceModes`: it is how this screen's chip is
+   * laid out.
+   */
+  biostatsChipPin: string | null;
+  /**
    * Whether the sidebar is folded to its icon rail (`SIDEBAR_RAIL_WIDTH`) instead
    * of its full width. Only means anything while a sidebar shows. Device-local,
    * for `todayWideLayout`'s reason.
@@ -2496,6 +2503,7 @@ interface SettingsStore {
   setMirroringMode: (on: boolean) => void;
   setTodayWideLayout: (layout: TodayWideLayout) => void;
   setTodayGlanceMode: (id: GlanceId, mode: GlanceMode) => void;
+  setBiostatsChipPin: (id: string | null) => void;
   setSidebarCollapsed: (on: boolean) => void;
   setTipsEnabled: (on: boolean) => void;
   setReopenLastScreen: (on: boolean) => void;
@@ -2910,6 +2918,7 @@ const DEFAULT_SETTINGS = {
   mirroringMode: false,
   todayWideLayout: 'board' as TodayWideLayout,
   todayGlanceModes: { ...DEFAULT_GLANCE_MODES },
+  biostatsChipPin: null,
   sidebarCollapsed: false,
   // Only the on/off switch is a default. seenTips and lastTipShown are
   // progress, and are cleared by resetTips rather than by a settings reset —
@@ -3376,6 +3385,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
   mirroringMode: false,
   todayWideLayout: 'board',
   todayGlanceModes: { ...DEFAULT_GLANCE_MODES },
+  biostatsChipPin: null,
   sidebarCollapsed: false,
   tipsEnabled: true,
   reopenLastScreen: true,
@@ -3817,6 +3827,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
     const mirroringMode = storedMirroring === 'true' || shouldDefaultMirroringOn(storedMirroring, deviceIsMac());
     const todayWideLayout: TodayWideLayout = dbGetSetting('todayWideLayout') === 'list' ? 'list' : 'board';
     const todayGlanceModes = parseGlanceModes(dbGetSetting('todayGlanceModes'));
+    const biostatsChipPin = dbGetSetting('biostatsChipPin') || null;
     const sidebarCollapsed = dbGetSetting('sidebarCollapsed') === 'true';
     // `!== 'false'`, not `=== 'true'` — defaults on, same reasoning as
     // hapticsEnabled/shakeToUndoEnabled above.
@@ -4462,6 +4473,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
       backgroundRefreshEnabled,
       beatLastDayKey,
       beatSoundEnabled,
+      biostatsChipPin,
       birthdayGiftLeadDays,
       birthdayGiftTaskCategory,
       birthdayGiftTasks,
@@ -6366,6 +6378,11 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
     const modes = { ...get().todayGlanceModes, [id]: mode };
     dbSetSetting('todayGlanceModes', JSON.stringify(modes));
     set({ todayGlanceModes: modes });
+  },
+
+  setBiostatsChipPin(id: string | null) {
+    dbSetSetting('biostatsChipPin', id ?? '');
+    set({ biostatsChipPin: id });
   },
 
   setSidebarCollapsed(on: boolean) {

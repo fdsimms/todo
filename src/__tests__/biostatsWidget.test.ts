@@ -100,6 +100,26 @@ describe('biostatsCollapsed', () => {
     expect(biostatsCollapsed(many).bars).toHaveLength(3);
   });
 
+  it('leads with the pinned tile, whatever its urgency, without repeating it', () => {
+    const { bars } = biostatsCollapsed(rows({ sodium: 500 }), 'limit-sodiumMg');
+    expect(bars[0]).toMatchObject({ id: 'limit-sodiumMg', label: 'Sodium' });
+    expect(bars.map(b => b.id)).toEqual(['limit-sodiumMg', 'goal-calorieKcal', 'health-steps']);
+  });
+
+  it('says a pinned nutrient as a percent, and a pinned reading as its figure', () => {
+    expect(biostatsCollapsed(rows(), 'goal-proteinG').bars[0]).toMatchObject({ label: 'Protein', value: expect.stringMatching(/%$/) });
+    expect(biostatsCollapsed(rows(), 'health-steps').bars[0]).toMatchObject({ label: 'Steps', value: '4,229' });
+  });
+
+  it('keeps the tone of a pinned limit that is over', () => {
+    expect(biostatsCollapsed(rows({ sodium: 3000 }), 'limit-sodiumMg').bars[0]).toMatchObject({ value: 'Over', tone: 'over' });
+  });
+
+  it('ignores a pin whose tile is not there today', () => {
+    expect(biostatsCollapsed(rows(), 'limit-gone').bars).toEqual(biostatsCollapsed(rows()).bars);
+    expect(biostatsCollapsed(rows(), 'health-rings').bars).toEqual(biostatsCollapsed(rows()).bars);
+  });
+
   it('falls back to the rows’ own titles when there is nothing to draw', () => {
     const only = healthContextRows(
       { dayKey: TODAY, steps: null, activeEnergyKcal: 352 },
