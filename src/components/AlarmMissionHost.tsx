@@ -22,10 +22,8 @@ import { asksOnCompletion } from '../utils/deliverables';
 import { missedMissionRing } from '../utils/alarms';
 import { taskById as findTaskById } from '../utils/taskRows';
 import {
-  MISSION_COUNTING_GRACE_SECONDS,
-  MISSION_HEARTBEAT_MS,
+  MISSION_IDLE_SECONDS,
   MISSION_REARM_SECONDS,
-  missionEngaged,
   nativeHoldForOwed,
   owedMissions,
   type OwedMission,
@@ -46,14 +44,13 @@ const POLL_MS = 5_000;
  * - **Lets go of the stale**: a pending mission for a task finished elsewhere
  *   (another device, the bulk bar, a miss) is completed natively, so it stops
  *   ringing.
- * - **Opens the first owed mission** over whatever is up, and keeps its next
- *   ring a minute out while the person is at it, silencing one already
- *   sounding (opening, every rep, and a heartbeat that lapses once no rep has
- *   come for `MISSION_IDLE_LIMIT_MS`, so the ring still comes back if they
- *   walk away or the app dies mid-set). Cancel puts the next ring
- *   `MISSION_REARM_SECONDS` out and opens it again then; only done or the held
- *   Give up ends it.
- * - **Sends every native call through one queue**, so a heartbeat or rep push
+ * - **Opens the first owed mission** over whatever is up. Opening puts the
+ *   next ring `MISSION_IDLE_SECONDS` out, and so does every rep, which also
+ *   silences one already sounding; nothing else pushes it, so the ring comes
+ *   back that long after the last rep (missions.ts). Cancel puts the next
+ *   ring `MISSION_REARM_SECONDS` out and opens it again then, without pushing
+ *   it further; only done or the held Give up ends it.
+ * - **Sends every native call through one queue**, so a rep push
  *   can't land after the `completeNativeMission` for the same mission and
  *   write it back as pending, which reopened the counter and rang the alarm
  *   again after it was done.
@@ -71,7 +68,8 @@ export function AlarmMissionHost() {
   const [pending, setPending] = useState<PendingNativeMission[]>([]);
   const [inFront, setInFront] = useState(AppState.currentState === 'active');
   const [tick, setTick] = useState(0);
-  // A mission cancelled a moment ago waits for its next ring before opening again.
+  // A mission cancelled a moment ago waits for its next ring before opening
+  // again, and reopening then leaves that ring where Cancel put it.
   const quietUntil = useRef(new Map<string, number>());
   // Missions just done or given up, until the native pending list has been
   // read back without them (see `ending` in owedMissions).
@@ -80,8 +78,6 @@ export function AlarmMissionHost() {
   const nativeQueue = useRef<Promise<unknown>>(Promise.resolve());
   // The latest pending read; one that finishes after a newer one started is dropped.
   const refreshSeq = useRef(0);
-  // When the person last did something toward the open mission (see `missionEngaged`).
-  const progressAt = useRef(0);
   const [promptTaskId, setPromptTaskId] = useState<string | null>(null);
   // The saved focus session to offer, once the alarm that holds it is done with.
   const [offerSessionId, setOfferSessionId] = useState<string | null>(null);
@@ -183,29 +179,24 @@ export function AlarmMissionHost() {
   }, [activeKey, current, ready]);
   const shown = useSheetSubject(current);
 
-  // While the person is at the mission, the next ring stays a minute away, and
-  // one already sounding is stopped. The renewal lapses once no rep has come
-  // for `MISSION_IDLE_LIMIT_MS`, and the ring comes back with the sheet up.
+  // Opening gives the person `MISSION_IDLE_SECONDS` to get into position
+  // before the next ring. A ring already sounding is left to sound (the push
+  // spares it), and a reopening after Cancel leaves the ring Cancel set.
   const currentKey = current?.key ?? null;
   useEffect(() => {
     if (!current) return;
     const hold = nativeHoldForOwed(current);
     if (!hold) return;
-    progressAt.current = Date.now();
-    const renew = () => {
-      if (missionEngaged(progressAt.current, Date.now())) void defer(hold, MISSION_COUNTING_GRACE_SECONDS, true);
-    };
-    renew();
-    const timer = setInterval(renew, MISSION_HEARTBEAT_MS);
-    return () => clearInterval(timer);
+    if (quietUntil.current.delete(current.key)) return;
+    void defer(hold, MISSION_IDLE_SECONDS, false);
   }, [currentKey]);
 
-  // A rep: the person is at it, so the ring stays silenced even if it came
-  // back while they were getting into position.
+  // A rep: the person is at it, so the next ring goes `MISSION_IDLE_SECONDS`
+  // out again, and one that came back while they were getting into position
+  // stops.
   const progress = (o: OwedMission) => {
-    progressAt.current = Date.now();
     const hold = nativeHoldForOwed(o);
-    if (hold) void defer(hold, MISSION_COUNTING_GRACE_SECONDS, true);
+    if (hold) void defer(hold, MISSION_IDLE_SECONDS, true);
   };
 
   const finish = (o: OwedMission, gaveUp: boolean) => {
@@ -213,7 +204,7 @@ export function AlarmMissionHost() {
     quietUntil.current.delete(o.key);
     // Held out of `owed` until the pending list is read back without it: the
     // list in hand still names it, and owing it again would reopen the
-    // counter, whose heartbeat re-arms the alarm.
+    // counter, whose opening push re-arms the alarm.
     ending.current.add(o.key);
     setTick(t => t + 1);
     void native(() => completeNativeMission(o.key))

@@ -548,7 +548,12 @@ export function buildCompletion(
       const nextDeferUntil = isHoursRecurrence && !effectiveDue && nextDue !== null
         ? new Date(now.getTime() + task.recurrenceInterval * 60 * 60 * 1000).toISOString()
         : null;
-      const nextChainIndex = chainAdvances
+      // A rotation ("Next step: on the next repeat") hands out one step per
+      // occurrence, so a miss that moved the index would skip that step's turn
+      // (a missed Spanish podcast day coming back as French). A miss there
+      // stays on the step and the recurrence places it again.
+      const missStaysOnStep = missed && stepsBySchedule;
+      const nextChainIndex = chainAdvances && !missStaysOnStep
         ? (atChainEnd ? 0 : task.chainIndex + 1)
         : task.chainIndex;
       // A meal-slot chain step's own time gate (see mealSlotStepTimeSegments)

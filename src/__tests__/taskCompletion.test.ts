@@ -485,6 +485,15 @@ describe('buildCompletion', () => {
       expect(build(chained({ chainIndex: 2 }), { missed: true }).nextTask).toBeNull();
     });
 
+    // A rotation gives each step one occurrence, so a miss keeps its turn.
+    it('stays on the same step on a miss when steps follow the schedule', () => {
+      const task = chained({ recurrenceType: 'daily', chainStepOnSchedule: true, dueDate: localIso('2026-03-10T12:00') });
+      expect(build(task, { missed: true }).nextTask!.chainIndex).toBe(0);
+      expect(build({ ...task, chainIndex: 2 }, { missed: true }).nextTask!.chainIndex).toBe(2);
+      // Completing still rotates.
+      expect(build(task).nextTask!.chainIndex).toBe(1);
+    });
+
     // missChain is the escape hatch from the default above, for a chain
     // whose later steps can't stand on their own without the one just
     // missed (meal-slot's Choose → Prepare → Eat).

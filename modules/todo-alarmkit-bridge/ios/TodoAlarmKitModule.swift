@@ -118,7 +118,7 @@ public class TodoAlarmKitModule: Module {
     }
 
     // Marks a mission pending and puts its next ring `seconds` out: 15 when
-    // the counter closes unfinished, a minute (renewed) while it is open. A
+    // the counter closes unfinished, 30 when it opens and after each rep. A
     // ring already sounding is left alone (`sparingRing`), unless the person
     // is doing the mission right now (`silenceRing`): then it is stopped.
     AsyncFunction("deferMission") { (missionJson: String, seconds: Double, silenceRing: Bool) -> Bool in

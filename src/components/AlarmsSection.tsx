@@ -15,10 +15,11 @@ import {
   QUICK_ALARM_MINUTES,
   alarmMissionLine,
   alarmSubtitle,
-  formatAlarmMinutes,
-  isSkippingToday,
+  describeQuickLength,
+  describeRingDay,
   isSpent,
   skippableRing,
+  skippedRing,
   sortAlarms,
 } from '../utils/alarms';
 import { describeMission, missionKeyForAlarm } from '../utils/missions';
@@ -80,10 +81,10 @@ export function AlarmsSection({ onEditAlarm, onQuickAlarm }: Props) {
 
       <Text style={styles.label}>Quick alarm</Text>
       <View style={[styles.card, styles.quick]}>
+        <InlineAction label="Custom…" onPress={() => onQuickAlarm(30)} />
         {QUICK_ALARM_MINUTES.map(m => (
-          <InlineAction key={m} label={formatAlarmMinutes(m)} onPress={() => onQuickAlarm(m)} />
+          <InlineAction key={m} label={describeQuickLength(m)} variant="neutral" onPress={() => onQuickAlarm(m)} />
         ))}
-        <InlineAction label="Other…" variant="neutral" onPress={() => onQuickAlarm(30)} />
       </View>
 
       <Text style={styles.label}>Alarms</Text>
@@ -138,13 +139,15 @@ function AlarmRow({ alarm, now, owed, use24Hour, weekStartsOn, onPress, styles, 
     haptics.tap();
     useAlarmStore.getState().setEnabled(alarm.id, !live);
   };
-  // "Skip today" for a ring still ahead today, "Undo skip" once it is skipped.
-  // No alert: the row says "Skipping today" and Undo is right there.
-  const skipping = isSkippingToday(alarm, now);
-  const canSkip = !owed && skippableRing(alarm, now) !== null;
+  // "Skip today" (or tomorrow, or the weekday) for the alarm's next ring,
+  // "Undo skip" once it is skipped. No alert: the row says "Skipping today" and
+  // Undo is right there.
+  const skipping = skippedRing(alarm, now) !== null;
+  const nextRing = owed ? null : skippableRing(alarm, now);
+  const skipDay = nextRing ? describeRingDay(nextRing, now) : '';
   const skip = () => {
     haptics.tap();
-    useAlarmStore.getState().skipToday(alarm.id, now);
+    useAlarmStore.getState().skipNext(alarm.id, now);
   };
   const undoSkip = () => {
     haptics.tap();
@@ -176,13 +179,13 @@ function AlarmRow({ alarm, now, owed, use24Hour, weekStartsOn, onPress, styles, 
             </View>
           )}
         </TouchableOpacity>
-        {(canSkip || skipping) && (
+        {(nextRing !== null || skipping) && (
           <InlineAction
-            label={skipping ? 'Undo skip' : 'Skip today'}
+            label={skipping ? 'Undo skip' : `Skip ${skipDay}`}
             icon={skipping ? 'arrow-undo-outline' : 'play-skip-forward-outline'}
             variant={skipping ? 'neutral' : 'accent'}
             onPress={skipping ? undoSkip : skip}
-            accessibilityLabel={skipping ? `Undo skipping the ${clock} alarm today` : `Skip the ${clock} alarm today`}
+            accessibilityLabel={skipping ? `Undo skipping the ${clock} alarm` : `Skip the ${clock} alarm ${skipDay}`}
             style={styles.skipAction}
           />
         )}

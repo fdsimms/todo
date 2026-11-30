@@ -138,13 +138,13 @@ interface AlarmStore {
   /** Puts back the alarms whose one-night change or skipped day is over. Run on open. */
   clearSpentOverrides: (now?: Date) => void;
   /**
-   * "Skip today": a switched-on repeating alarm doesn't ring for its ring
-   * today, and rings as usual after that. The alarm stays on. False when there
-   * is no ring left today to skip (it rang, it is off, it doesn't repeat, or it
-   * doesn't ring today).
+   * "Skip next": a switched-on repeating alarm doesn't ring for its next ring
+   * (today's if it is still ahead, otherwise the next day it rings), and rings
+   * as usual after that. The alarm stays on. False when there is nothing to
+   * skip (it is off, it doesn't repeat, or that ring is already skipped).
    */
-  skipToday: (id: string, now?: Date) => boolean;
-  /** Takes back a skip, so today's ring is on again. False when nothing is skipped. */
+  skipNext: (id: string, now?: Date) => boolean;
+  /** Takes back a skip, so its next ring is on again. False when nothing is skipped. */
   undoSkip: (id: string) => boolean;
   /** A one-off alarm at `at` that deletes itself once it has rung, like a quick alarm. */
   addOneOffAlarm: (at: Date, setup: AlarmSetup, now?: Date) => Alarm;
@@ -342,10 +342,11 @@ export const useAlarmStore = create<AlarmStore>((set, get) => ({
     set({ alarms: get().alarms.map(a => cleared.get(a.id) ?? a) });
   },
 
-  skipToday(id, now = new Date()) {
+  skipNext(id, now = new Date()) {
     const current = get().alarms.find(a => a.id === id);
-    if (!current || skippableRing(current, now) === null) return false;
-    const alarm: Alarm = { ...current, skippedOn: calendarKey(now) };
+    const ring = current ? skippableRing(current, now) : null;
+    if (!current || !ring) return false;
+    const alarm: Alarm = { ...current, skippedOn: calendarKey(ring) };
     write(alarm);
     set({ alarms: get().alarms.map(a => (a.id === id ? alarm : a)) });
     return true;
