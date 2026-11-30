@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useDeferredValue } from 'react';
 import { deviceHasWideWindows } from '../utils/deviceKind';
 import {
-  View, Text, TouchableOpacity, StyleSheet, Platform, ScrollView,
+  View, Text, TouchableOpacity, StyleSheet, Platform, ScrollView, KeyboardAvoidingView,
 } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import Constants from 'expo-constants';
@@ -18,6 +18,7 @@ import { useColors } from '../theme/ThemeContext';
 import { spacing, radius, font, fontWeight, interaction, type Colors } from '../theme';
 import { DetailHeader } from '../components/DetailHeader';
 import { SearchField } from '../components/SearchField';
+import { EmptyState } from '../components/EmptyState';
 import { HighlightedText } from '../components/HighlightedText';
 import {
   settingsIndexGroups,
@@ -197,6 +198,22 @@ export function SettingsScreen() {
         accessibilityLabel="Search settings"
       />
 
+      {/* EmptyState centers itself in the height it is given, and on iOS that
+          height ignores the keyboard, so with the search field still focused it
+          would center behind the keys. KeyboardAvoidingView pads by the
+          keyboard's height so it re-centers above it (same as SearchScreen). */}
+      {searching && resultsByGroup.length === 0 ? (
+        <KeyboardAvoidingView
+          style={styles.noResults}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
+          <EmptyState
+            icon="search-outline"
+            title="No settings found"
+            subtitle={`Nothing in Settings matches “${query.trim()}”.${hiddenNote ? `\n\n${hiddenNote}` : ''}`}
+          />
+        </KeyboardAvoidingView>
+      ) : (
       <ScrollView
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
@@ -214,13 +231,6 @@ export function SettingsScreen() {
             <View style={styles.card}>{configureGroups.map(groupRow)}</View>
             <View style={styles.card}>{housekeepingGroups.map(groupRow)}</View>
           </>
-        )}
-
-        {searching && resultsByGroup.length === 0 && (
-          <Text style={styles.noResults}>
-            Nothing in Settings matches “{query.trim()}”.
-            {hiddenNote ? `\n\n${hiddenNote}` : ''}
-          </Text>
         )}
 
         {searching && resultsByGroup.map(({ group, hits }) => (
@@ -259,6 +269,7 @@ export function SettingsScreen() {
           </View>
         ))}
       </ScrollView>
+      )}
     </View>
   );
 }
@@ -301,8 +312,5 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   highlight: { color: colors.accent, fontWeight: fontWeight.bold },
   sep: { height: StyleSheet.hairlineWidth, backgroundColor: colors.separator },
 
-  noResults: {
-    color: colors.textTertiary, fontSize: font.sm, lineHeight: 19,
-    textAlign: 'center', paddingHorizontal: spacing.xl, paddingTop: spacing.xl,
-  },
+  noResults: { flex: 1 },
 });
