@@ -1,5 +1,6 @@
 import {
   DEPTH_AWAY_MS,
+  DEPTH_BOTTOM_M,
   DEPTH_DOWN_M,
   DEPTH_MAX_FACE_M,
   DEPTH_MIN_VALID,
@@ -166,7 +167,22 @@ describe('feedDepth', () => {
 
   it('judges a rep against the person’s own top, whatever their arm length', () => {
     expect(runDepth([...rep(0.5, 0.22), ...rep(0.5, 0.22)]).count).toBe(2);
-    expect(runDepth([...rep(0.75, 0.45), ...rep(0.75, 0.45)]).count).toBe(2);
+    expect(runDepth([...rep(0.75, 0.28), ...rep(0.75, 0.28)]).count).toBe(2);
+  });
+
+  it('needs the face to come close to the phone, however far it travelled', () => {
+    // A long-armed top that comes down the full travel but stops well short of the floor.
+    const s = runDepth([0.85, 0.7, DEPTH_BOTTOM_M + 0.05, 0.6, 0.85]);
+    expect(s.count).toBe(0);
+    expect(s.lastMiss).toBe('shallow');
+    expect(runDepth([0.85, 0.6, DEPTH_BOTTOM_M, 0.6, 0.85]).count).toBe(1);
+  });
+
+  it('counts nothing for a head nodding far above the phone', () => {
+    // Someone standing or leaning over it: the reading swings as the head
+    // moves, past the farthest a face doing pushups is, and back.
+    const nods = [1.2, 0.85, 1.25, 0.8, 1.2, 0.85, 0.6, 0.85, 1.2, 0.55, 0.88];
+    expect(runDepth([...nods, ...nods, ...nods]).count).toBe(0);
   });
 
   it('needs the face to come down by the full travel to be down', () => {

@@ -55,8 +55,8 @@ export interface PushupCounterProps {
    */
   onCounted: () => void;
   /**
-   * A rep was counted: the person is at it. An alarm's host uses it to keep
-   * the ring silenced while reps keep coming (`missionEngaged`).
+   * A rep was counted: the person is at it. An alarm's host uses it to push
+   * the next ring back while reps keep coming (`MISSION_IDLE_SECONDS`).
    */
   onProgress?: () => void;
   /** Cancel: closes the sheet with nothing done. */

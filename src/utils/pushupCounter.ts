@@ -14,13 +14,20 @@
  * person's own range rather than against the floor:
  *
  * - Down is the face `DEPTH_DOWN_M` below the top this rep started from (the
- *   highest it has been since the last rep).
+ *   highest it has been since the last rep), and within `DEPTH_BOTTOM_M` of
+ *   the phone.
  * - The rep counts on the way back up, once the face is `DEPTH_UP_M` above the
  *   lowest it went. Measuring the climb from the bottom rather than back to
  *   the top is what lets a set count while the top sags with tiredness.
  *
- * Both are travel, never a fixed height, so arm length doesn't matter, and the
- * two together are a hysteresis no sensor noise comes near.
+ * The travel is measured from the person's own top, so arm length doesn't
+ * matter there. The bottom is a fixed height because it can be: at the bottom
+ * of any pushup the face is near the floor, whoever is doing it. Travel alone
+ * isn't enough. The reading is the nearest fifth of the middle of the frame,
+ * and from a metre away a face covers little of it, so the reading jumps as
+ * the head moves: a nod a metre above the phone counted a rep.
+ * `DEPTH_MAX_FACE_M` keeps the top within reach of a pushup for the same
+ * reason.
  *
  * The camera can't measure closer than some distance Apple doesn't publish, so
  * the bottom of a deep rep can read as nothing at all. A lost reading right
@@ -202,8 +209,19 @@ export const DEPTH_UP_M = 0.1;
 /** A dip this deep that turns back before reaching down is a rep too shallow to count. */
 export const DEPTH_SHALLOW_M = 0.06;
 
-/** A face farther than this isn't over the phone: it's the ceiling, or someone standing. */
-export const DEPTH_MAX_FACE_M = 1.2;
+/**
+ * How close to the phone the face has to come to be down. The bottom of a
+ * pushup puts the face 10 to 20 cm off the floor; a face that stops higher
+ * than this did a fraction of one, or was never doing one.
+ */
+export const DEPTH_BOTTOM_M = 0.3;
+
+/**
+ * A face farther than this isn't over the phone doing pushups: it's the
+ * ceiling, or someone standing or leaning over it. The top of a pushup holds
+ * the face at about arm's length from the floor, well inside this.
+ */
+export const DEPTH_MAX_FACE_M = 0.9;
 
 /** A reading lost right after one this close is a face too close for the camera, not nobody. */
 export const DEPTH_NEAR_LOST_M = 0.45;
@@ -320,7 +338,8 @@ function tooClose(state: DepthCounterState, last: number): DepthCounterState {
     return state.low !== null && state.low <= last ? state : { ...state, low: last };
   }
   // Only a face that came down to get here: one that went out of range
-  // without leaving the top is a dropout, not a rep.
+  // without leaving the top is a dropout, not a rep. `DEPTH_BOTTOM_M` isn't
+  // asked: a face too close to measure is closer than any reading.
   if (state.top === null || state.top - last < DEPTH_DOWN_M) return state;
   return { ...state, phase: 'down', low: last, lastMiss: null };
 }
@@ -346,7 +365,7 @@ function atDistance(state: DepthCounterState, d: number, at: number): DepthCount
   // starts when the face leaves it, not when it first got there.
   const atTop = state.top - d < DEPTH_SHALLOW_M ? { ...state, repStartAt: at } : state;
   const low = atTop.low === null ? d : Math.min(atTop.low, d);
-  if (atTop.top! - d >= DEPTH_DOWN_M) return { ...atTop, phase: 'down', low: d, lastMiss: null };
+  if (atTop.top! - d >= DEPTH_DOWN_M && d <= DEPTH_BOTTOM_M) return { ...atTop, phase: 'down', low: d, lastMiss: null };
   // A dip that turned back before reaching down.
   if (atTop.top! - low >= DEPTH_SHALLOW_M && d - low >= DEPTH_SHALLOW_M) {
     return { ...atTop, low: d, lastMiss: 'shallow' };
