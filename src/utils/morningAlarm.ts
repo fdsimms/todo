@@ -1,5 +1,6 @@
-import type { Alarm, AlarmOverride } from '../types';
-import { alarmMissionLine, atTime, calendarKey, describeRingDay, isRepeating, repeatingRingOn, skippedRing } from './alarms';
+import type { Alarm, AlarmOverride, AlarmSoundFile } from '../types';
+import { alarmMissionLine, atTime, calendarKey, describeRepeat, describeRingDay, describeTimeUntil, isRepeating, repeatingRingOn, skippedRing } from './alarms';
+import { describeSoundChoice } from './alarmSounds';
 import { logicalDayStart } from './clockTime';
 
 /**
@@ -160,4 +161,33 @@ export function alarmDetails(
 export function morningChipLabel(morning: MorningAlarm, clock: (at: Date) => string): string {
   const day = DAY_SHORT[morning.date.getDay()];
   return morning.ring ? `${day} ${clock(morning.ring.at)}` : `No alarm ${day}`;
+}
+
+/**
+ * The line under the chip on a task that asks you to confirm tomorrow's alarm:
+ * how it repeats (or that this morning has its own time), the mission, a sound
+ * you picked, and how long until it rings. Null when nothing rings that
+ * morning, since the card is what answers that. Each part is the one the
+ * alarm's own screen shows, so the row and the alarm can't disagree.
+ */
+export function morningConfirmLine(
+  morning: MorningAlarm,
+  now: Date,
+  clock: (at: Date) => string,
+  imported: readonly AlarmSoundFile[],
+  weekStartsOn: 0 | 1 = 0,
+): string | null {
+  if (!morning.ring) return null;
+  const { alarm, at } = morning.ring;
+  const parts: string[] = [];
+  if (alarm.override && isRepeating(alarm) && alarm.override.date === calendarKey(morning.date)) {
+    parts.push(`Just tomorrow, usually ${clock(atTime(morning.date, alarm.hour, alarm.minute))}`);
+  } else {
+    parts.push(isRepeating(alarm) ? describeRepeat(alarm.repeatDays, weekStartsOn) : 'Once');
+  }
+  const mission = alarmMissionLine(alarm, now);
+  if (mission) parts.push(mission);
+  if (alarm.sound !== null || alarm.soundPool.length >= 2) parts.push(describeSoundChoice(alarm.sound, alarm.soundPool, imported));
+  parts.push(describeTimeUntil(at, now));
+  return parts.join(' · ');
 }

@@ -5,6 +5,7 @@ import {
   isOverrideSpent,
   morningAlarmFor,
   morningChipLabel,
+  morningConfirmLine,
   morningDate,
   overrideAt,
   overrideFor,
@@ -133,5 +134,33 @@ describe('alarmDetails', () => {
     const d = alarmDetails(alarm({ mission: pushups, override: { date: '2026-10-26', hour: 6, minute: 30 } }), SUNDAY_NIGHT, clock)!;
     expect(d.icons).toEqual(['barbell-outline', 'moon-outline']);
     expect(d.text).toBe('20 pushups · 6:30 tomorrow');
+  });
+});
+
+describe('morningConfirmLine', () => {
+  const line = (a: Alarm, now = SUNDAY_NIGHT) => morningConfirmLine(morningAlarmFor(NEXT_ALARM_LINK, [a], now), now, clock, []);
+
+  it('says how it repeats and how long until it rings', () => {
+    expect(line(alarm())).toBe('Weekdays · in 10 hr');
+  });
+
+  it('adds the mission and a chosen sound', () => {
+    const a = alarm({ mission: { kind: 'pushups', count: 20 }, sound: 'chime' });
+    expect(line(a)).toMatch(/^Weekdays · 20 pushups · Chime · in 10 hr$/);
+  });
+
+  it('names the usual time when this morning has its own', () => {
+    const a = alarm({ override: { date: '2026-10-26', hour: 6, minute: 15 } });
+    expect(line(a)).toBe('Just tomorrow, usually 7:00 · in 9 hr 15 min');
+  });
+
+  it('calls a one-off alarm Once', () => {
+    const a = alarm({ repeatDays: [], fireAt: new Date(2026, 9, 26, 6, 30).toISOString() });
+    expect(line(a)).toBe('Once · in 9 hr 30 min');
+  });
+
+  it('is null with nothing ringing, which is the card\u2019s job', () => {
+    expect(line(alarm({ repeatDays: [3] }))).toBeNull();
+    expect(line(alarm({ skippedOn: '2026-10-26' }))).toBeNull();
   });
 });
