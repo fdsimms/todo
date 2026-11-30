@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { CardSheet, useCardSheet } from './CardSheet';
 import { SheetHeader } from './SheetHeader';
@@ -14,6 +14,7 @@ import {
   MANUAL_BLOCK_PRESETS, MAX_MANUAL_MINUTES, MIN_MANUAL_MINUTES, describeDuration, describeManualBlock, describeManualBlockEnding,
 } from '../utils/manualBlock';
 import { BUTTON_LABEL } from '../copy/shared';
+import { useResetOnOpen } from '../hooks/useResetOnOpen';
 
 interface Props {
   visible: boolean;
@@ -43,13 +44,10 @@ export function ManualBlockSheet({ visible, groups, initialIds, formatEnd, onClo
   const pickGroups = groups.length > 1;
 
   // Seeded on each open, so a cancelled pick isn't what the next one starts from.
-  useEffect(() => {
-    if (visible) {
-      setMinutes(DEFAULT_MINUTES);
-      setSelected([...initialIds]);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visible]);
+  useResetOnOpen(visible, () => {
+    setMinutes(DEFAULT_MINUTES);
+    setSelected([...initialIds]);
+  });
 
   const toggle = (id: string) => {
     haptics.tap();

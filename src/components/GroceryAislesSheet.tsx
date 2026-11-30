@@ -50,6 +50,7 @@ import { TextField } from './TextField';
 import { BUTTON_LABEL } from '../copy/shared';
 import { useGroceryWhileOpen } from '../hooks/useGroceryWhileOpen';
 import { HoverTouchable } from './HoverTouchable';
+import { useResetOnOpen } from '../hooks/useResetOnOpen';
 
 /** What a catalog list reads as before the sheet has ever been opened (see `useGroceryWhileOpen`). */
 const NO_ROWS: never[] = [];
@@ -183,21 +184,19 @@ export function GroceryAislesSheet({ visible, onClose }: Props) {
   const newAisleInputRef = useRef<TextInput>(null);
   const newShopInputRef = useRef<TextInput>(null);
 
-  useEffect(() => {
-    if (visible) {
-      setTab('aisles');
-      setNewAisle('');
-      setNewShop('');
-      setEditingShopId(null);
-      setEditingAisle(null);
-      setRangeShopId(null);
-      // An unfinished answer doesn't survive the sheet closing: reopening to a
-      // store showing "Only some aisles" with nothing ticked, and no memory of
-      // having said so, is a form that looks broken. The store itself is
-      // unchanged either way, which is what makes dropping it safe.
-      setScopedDrafts(new Set());
-    }
-  }, [visible]);
+  useResetOnOpen(visible, () => {
+    setTab('aisles');
+    setNewAisle('');
+    setNewShop('');
+    setEditingShopId(null);
+    setEditingAisle(null);
+    setRangeShopId(null);
+    // An unfinished answer doesn't survive the sheet closing: reopening to a
+    // store showing "Only some aisles" with nothing ticked, and no memory of
+    // having said so, is a form that looks broken. The store itself is
+    // unchanged either way, which is what makes dropping it safe.
+    setScopedDrafts(new Set());
+  });
 
   // Fires on open (tab is forced to 'aisles' above) and on every manual tab
   // switch. Unlike the rename fields above (which remount fresh because

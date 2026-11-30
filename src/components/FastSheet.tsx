@@ -27,6 +27,7 @@ import { askForReminderPermissionIfNeeded } from '../utils/reminderPermission';
 import { BUTTON_LABEL } from '../copy/shared';
 import { confirmDelete } from '../utils/confirmDelete';
 import { HoverTouchable } from './HoverTouchable';
+import { useResetOnOpen } from '../hooks/useResetOnOpen';
 
 interface Props {
   visible: boolean;
@@ -69,15 +70,13 @@ export function FastSheet({ visible, fast, lastMealAt, onClose }: Props) {
   // isn't moving 16 to 18 every time.
   const lastGoal = useFastStore(s => s.fasts[s.fasts.length - 1]?.goalHours ?? DEFAULT_FAST_GOAL_HOURS);
 
+  // Seeded on open only, like WorkoutTimesSheet.
+  useResetOnOpen(visible, () => {
+    setStart(fast ? new Date(fast.startedAt) : new Date());
+    setGoal(fast ? fast.goalHours : lastGoal);
+  });
   useEffect(() => {
-    if (visible) {
-      setStart(fast ? new Date(fast.startedAt) : new Date());
-      setGoal(fast ? fast.goalHours : lastGoal);
-    } else {
-      setWheelReady(false);
-    }
-    // Seeded on open only, like WorkoutTimesSheet.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (!visible) setWheelReady(false);
   }, [visible]);
 
   const now = new Date();

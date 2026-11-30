@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { format } from 'date-fns/format';
 import { SheetModal } from './SheetModal';
@@ -40,6 +40,7 @@ import {
 import type { ExerciseInput } from '../store/useWorkoutStore';
 import { BUTTON_LABEL } from '../copy/shared';
 import { HelpText } from './HelpText';
+import { useResetOnOpen } from '../hooks/useResetOnOpen';
 
 interface Props {
   visible: boolean;
@@ -111,19 +112,18 @@ export function WorkoutImportSheet({ visible, onClose, fileText = '', described 
   // Only a described workout asks; on by default because the person turned on logging workouts to Health.
   const [toHealth, setToHealth] = useState(true);
 
-  useEffect(() => {
-    if (visible) {
-      setUnit(displayUnit);
-      setUnitTouched(false);
-      setDumbbellEntry(dumbbellSetting);
-      setDumbbellTouched(false);
-      setChoices({});
-      setPicking(null);
-      setToHealth(true);
-    }
-    // Reset when the sheet opens on a file, not when the setting changes under it.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visible, fileText, described]);
+  // Reset when the sheet opens on a file, or is handed another while open, not
+  // when the setting changes under it. A described workout wins over the file
+  // (see `described`), so it is the subject whenever there is one.
+  useResetOnOpen(visible, () => {
+    setUnit(displayUnit);
+    setUnitTouched(false);
+    setDumbbellEntry(dumbbellSetting);
+    setDumbbellTouched(false);
+    setChoices({});
+    setPicking(null);
+    setToHealth(true);
+  }, described ?? fileText);
 
   const parsed = useMemo((): CsvParseResult | null => {
     if (described) {

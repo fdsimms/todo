@@ -61,6 +61,7 @@ import { BUTTON_LABEL } from '../copy/shared';
 import { pickerCardMaxHeightFor, pickerCardWidthFor } from '../utils/frameWidth';
 import { FieldLabel } from './FieldLabel';
 import { HoverTouchable } from './HoverTouchable';
+import { useResetOnOpen } from '../hooks/useResetOnOpen';
 
 // Placeholder fields the snooze engine doesn't consider — only the ones it
 // actually reads (title/notes/tags/category/priority/effort) get overridden
@@ -271,6 +272,10 @@ export function WhenPicker({
   const quickPendingKey = pendingFromGrid ? null : pendingKey;
   const [suggestion, setSuggestion] = useState<{ key: string; reason: string } | null>(null);
   const [suggestError, setSuggestError] = useState<string | null>(null);
+  // Session-only: silencing the postpone banner for the rest of *this* visit
+  // is what the three non-mute actions want (the task is being dealt with, so
+  // the prompt has done its job and shouldn't sit there restating the count).
+  const [checkDismissed, setCheckDismissed] = useState(false);
 
   // ==== animation and the confirm timer ====
   const popAnim = useRef(new Animated.Value(1)).current;
@@ -314,8 +319,10 @@ export function WhenPicker({
   const afterVacationKey = afterVacationDay ? dayKeyOf(afterVacationDay) : null;
 
   // ==== resetting on open ====
-  useEffect(() => {
-    if (visible) {
+  // The state half of the opening edge is taken during render
+  // (useResetOnOpen), so the picker opens in one render and its entrance isn't
+  // held back by a second.
+  useResetOnOpen(visible, () => {
       // Clamped, so a picker holding a value from before the floor doesn't open
       // on a month whose every cell is refused and whose back chevron is off.
       // Both bounds, floor first: a value outside either end must not open on a
@@ -324,13 +331,18 @@ export function WhenPicker({
       // dayResetTime, the calendar's month doesn't hold the day being lived.
       setDisplayMonth(clampMonthToLatest(clampMonthToEarliest(value ?? getLogicalToday(dayResetTime), earliestDay), latestDay));
       setSegments(initialSegments ?? []);
-      segmentsTouchedRef.current = false;
       setNlText('');
       setPendingKey(null);
       setPendingFromGrid(false);
       setSuggestion(null);
       setSuggestError(null);
       setCheckDismissed(false);
+  });
+  // The rest of the edge: refs and animated values, which belong after the
+  // commit rather than in a render.
+  useEffect(() => {
+    if (visible) {
+      segmentsTouchedRef.current = false;
       pendingRef.current = false;
       popAnim.setValue(1);
       cardScale.setValue(0.92);
@@ -549,10 +561,6 @@ export function WhenPicker({
   const archiveTask = useTaskStore(s => s.archiveTask);
   const people = usePersonStore(s => s.people);
   const updatePersonRecord = usePersonStore(s => s.updatePerson);
-  // Session-only: silencing the banner for the rest of *this* visit is what the
-  // three non-mute actions want (the task is being dealt with, so the prompt
-  // has done its job and shouldn't sit there restating the count).
-  const [checkDismissed, setCheckDismissed] = useState(false);
 
   const postponeTask = postponeTaskId ? tasks.find(t => t.id === postponeTaskId) : undefined;
   // Resolves only for a solo reach-out task — a group-sourced one

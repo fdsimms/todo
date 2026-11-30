@@ -1,8 +1,28 @@
 diff --git a/node_modules/react-native-gesture-handler/lib/commonjs/components/Swipeable.js b/node_modules/react-native-gesture-handler/lib/commonjs/components/Swipeable.js
-index e7e2354..6d4ad0f 100644
+index e7e2354..5cebf30 100644
 --- a/node_modules/react-native-gesture-handler/lib/commonjs/components/Swipeable.js
 +++ b/node_modules/react-native-gesture-handler/lib/commonjs/components/Swipeable.js
-@@ -226,6 +226,8 @@ class Swipeable extends _react.Component {
+@@ -176,6 +176,19 @@ class Swipeable extends _react.Component {
+         toValue = -rightWidth;
+       }
+     }
++    // Patched (see patches/ in the app): springBackOnOpen.
++    if (this.props.springBackOnOpen && rowState === 0 && toValue !== 0) {
++      const fromValue = Math.min(leftWidth, Math.max(-rightWidth, startOffsetX));
++      this.animateRow(fromValue, 0);
++      if (toValue > 0) {
++        this.props.onSwipeableLeftWillOpen?.();
++        this.props.onSwipeableWillOpen?.('left');
++      } else {
++        this.props.onSwipeableRightWillOpen?.();
++        this.props.onSwipeableWillOpen?.('right');
++      }
++      return;
++    }
+     this.animateRow(startOffsetX, toValue, velocityX / friction);
+   };
+   animateRow = (fromValue, toValue, velocityX) => {
+@@ -226,6 +239,8 @@ class Swipeable extends _react.Component {
    onRowLayout = ({
      nativeEvent
    }) => {
@@ -12,10 +32,30 @@ index e7e2354..6d4ad0f 100644
        rowWidth: nativeEvent.layout.width
      });
 diff --git a/node_modules/react-native-gesture-handler/lib/module/components/Swipeable.js b/node_modules/react-native-gesture-handler/lib/module/components/Swipeable.js
-index b3bbc4a..a991fc4 100644
+index b3bbc4a..0e8b549 100644
 --- a/node_modules/react-native-gesture-handler/lib/module/components/Swipeable.js
 +++ b/node_modules/react-native-gesture-handler/lib/module/components/Swipeable.js
-@@ -221,6 +221,8 @@ export default class Swipeable extends Component {
+@@ -171,6 +171,19 @@ export default class Swipeable extends Component {
+         toValue = -rightWidth;
+       }
+     }
++    // Patched (see patches/ in the app): springBackOnOpen.
++    if (this.props.springBackOnOpen && rowState === 0 && toValue !== 0) {
++      const fromValue = Math.min(leftWidth, Math.max(-rightWidth, startOffsetX));
++      this.animateRow(fromValue, 0);
++      if (toValue > 0) {
++        this.props.onSwipeableLeftWillOpen?.();
++        this.props.onSwipeableWillOpen?.('left');
++      } else {
++        this.props.onSwipeableRightWillOpen?.();
++        this.props.onSwipeableWillOpen?.('right');
++      }
++      return;
++    }
+     this.animateRow(startOffsetX, toValue, velocityX / friction);
+   };
+   animateRow = (fromValue, toValue, velocityX) => {
+@@ -221,6 +234,8 @@ export default class Swipeable extends Component {
    onRowLayout = ({
      nativeEvent
    }) => {
@@ -24,11 +64,68 @@ index b3bbc4a..a991fc4 100644
      this.setState({
        rowWidth: nativeEvent.layout.width
      });
+diff --git a/node_modules/react-native-gesture-handler/lib/typescript/components/Swipeable.d.ts b/node_modules/react-native-gesture-handler/lib/typescript/components/Swipeable.d.ts
+index 687d0b9..3ea1e86 100644
+--- a/node_modules/react-native-gesture-handler/lib/typescript/components/Swipeable.d.ts
++++ b/node_modules/react-native-gesture-handler/lib/typescript/components/Swipeable.d.ts
+@@ -129,6 +129,12 @@ export interface SwipeableProps extends Pick<PanGestureHandlerProps, SwipeableEx
+     renderRightActions?: (progressAnimatedValue: AnimatedInterpolation, dragAnimatedValue: AnimatedInterpolation, swipeable: Swipeable) => React.ReactNode;
+     useNativeAnimations?: boolean;
+     animationOptions?: Record<string, unknown>;
++    /**
++     * Patched (see patches/ in the app): a release that would open a panel
++     * calls onSwipeableWillOpen for it and springs the row straight back to
++     * closed instead.
++     */
++    springBackOnOpen?: boolean;
+     /**
+      * Style object for the container (`Animated.View`), for example to override
+      * `overflow: 'hidden'`.
 diff --git a/node_modules/react-native-gesture-handler/src/components/Swipeable.tsx b/node_modules/react-native-gesture-handler/src/components/Swipeable.tsx
-index 5ea40b0..334eaad 100644
+index 5ea40b0..09ea107 100644
 --- a/node_modules/react-native-gesture-handler/src/components/Swipeable.tsx
 +++ b/node_modules/react-native-gesture-handler/src/components/Swipeable.tsx
-@@ -463,6 +463,11 @@ export default class Swipeable extends Component<
+@@ -200,6 +200,14 @@ export interface SwipeableProps
+ 
+   animationOptions?: Record<string, unknown>;
+ 
++  /**
++   * Patched (see patches/ in the app): a release that would open a panel
++   * calls onSwipeableWillOpen for it and springs the row straight back to
++   * closed instead, from where the finger let go. For a row whose every open
++   * runs an action at once, so the panel never needs to rest open.
++   */
++  springBackOnOpen?: boolean;
++
+   /**
+    * Style object for the container (`Animated.View`), for example to override
+    * `overflow: 'hidden'`.
+@@ -410,6 +418,24 @@ export default class Swipeable extends Component<
+       }
+     }
+ 
++    // Patched (see patches/ in the app): springBackOnOpen.
++    if (this.props.springBackOnOpen && rowState === 0 && toValue !== 0) {
++      // Clamped to the panel, which is as far as the row is drawn, so the
++      // spring moves it from its first frame rather than first running down
++      // a stretch of finger travel the clamp hides. No release velocity: it
++      // points away from closed and would carry the row past the panel.
++      const fromValue = Math.min(leftWidth, Math.max(-rightWidth, startOffsetX));
++      this.animateRow(fromValue, 0);
++      if (toValue > 0) {
++        this.props.onSwipeableLeftWillOpen?.();
++        this.props.onSwipeableWillOpen?.('left');
++      } else {
++        this.props.onSwipeableRightWillOpen?.();
++        this.props.onSwipeableWillOpen?.('right');
++      }
++      return;
++    }
++
+     this.animateRow(startOffsetX, toValue, velocityX / friction!);
+   };
+ 
+@@ -463,6 +489,11 @@ export default class Swipeable extends Component<
    };
  
    private onRowLayout = ({ nativeEvent }: LayoutChangeEvent) => {

@@ -961,6 +961,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/hooks/useRecordTaskReady.ts` — useRecordTaskReady
 - `src/hooks/useReminderMeetingResync.ts` — useReminderMeetingResync
 - `src/hooks/useReminderWithholdSync.ts` — useReminderWithholdSync
+- `src/hooks/useResetOnOpen.ts` — useResetOnOpen
 - `src/hooks/useRestKey.ts` — useRestKey
 - `src/hooks/useRestTimer.ts` — useRestTimer, useRestChime
 - `src/hooks/useRetrySecrets.ts` — useRetrySecrets
