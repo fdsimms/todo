@@ -4,6 +4,7 @@ import type { AlarmMission } from '../types';
 import { CardSheet, useCardSheet } from './CardSheet';
 import { SheetHeaderButton } from './SheetHeaderButton';
 import { SegmentedControl, type SegmentOption } from './SegmentedControl';
+import { CountStepper } from './CountStepper';
 import { MissionPicker } from './MissionPicker';
 import { AlarmSoundRows } from './AlarmSoundRows';
 import { RingtonePickerSheet } from './RingtonePickerSheet';
@@ -11,7 +12,9 @@ import { useColors } from '../theme/ThemeContext';
 import { spacing, radius, font, fontWeight, interaction, type Colors } from '../theme';
 import { haptics } from '../utils/haptics';
 import { formatTimeOfDay } from '../utils/dateUtils';
-import { QUICK_ALARM_CHOICES, formatAlarmMinutes } from '../utils/alarms';
+import {
+  QUICK_ALARM_CHOICES, QUICK_ALARM_MAX_MINUTES, QUICK_ALARM_MIN_MINUTES, describeQuickLength,
+} from '../utils/alarms';
 import { soundChoiceFrom } from '../utils/alarmSounds';
 import { useAlarmStore } from '../store/useAlarmStore';
 import { BUTTON_LABEL } from '../copy/shared';
@@ -23,10 +26,11 @@ interface Props {
   onClose: () => void;
 }
 
-const MINUTE_OPTIONS: SegmentOption<number>[] = QUICK_ALARM_CHOICES.map(m => ({ value: m, label: formatAlarmMinutes(m) }));
+const MINUTE_OPTIONS: SegmentOption<number>[] = QUICK_ALARM_CHOICES.map(m => ({ value: m, label: describeQuickLength(m) }));
 
 /**
- * A one-off alarm a set time from now, with a mission if it should take one
+ * A one-off alarm any length of time from now (a stepper, or a tap on the
+ * number to type one; the segments are shortcuts), with a mission if it should take one
  * to stop ("a 30-minute nap I have to do pushups to wake up from"). A card,
  * since it is one small decision (CLAUDE.md, CardSheet).
  *
@@ -82,15 +86,25 @@ export function QuickAlarmSheet({ visible, initialMinutes, onClose }: Props) {
         <View style={styles.headerRow}>
           <SheetHeaderButton label={BUTTON_LABEL.cancel} role="cancel" onPress={() => dismiss()} minWidth={56} />
           <View style={styles.headingWrap}>
-            <Text style={styles.heading}>Alarm in {formatAlarmMinutes(minutes)}</Text>
+            <Text style={styles.heading}>Alarm in {describeQuickLength(minutes)}</Text>
             <Text style={styles.when}>Rings at {formatTimeOfDay(ringsAt)}</Text>
           </View>
           <View style={styles.headerSpacer} />
         </View>
 
         <View style={styles.body}>
+          <Text style={styles.label}>Length</Text>
+          <CountStepper
+            value={minutes}
+            onChange={next => { if (next !== null) setMinutes(next); }}
+            min={QUICK_ALARM_MIN_MINUTES}
+            max={QUICK_ALARM_MAX_MINUTES}
+            step={5}
+            format={n => describeQuickLength(n)}
+            label="Alarm length"
+            describeValue={n => describeQuickLength(n ?? minutes)}
+          />
           <SegmentedControl
-            label="Length"
             options={MINUTE_OPTIONS}
             value={minutes}
             onChange={setMinutes}

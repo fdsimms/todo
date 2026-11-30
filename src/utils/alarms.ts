@@ -34,6 +34,19 @@ export const QUICK_ALARM_CHOICES = [10, 20, 30, 45, 60, 90] as const;
  */
 export const MISSED_MISSION_WINDOW_MS = 12 * 60 * 60 * 1000;
 
+/** The shortest and longest a quick alarm can be set for, in minutes. */
+export const QUICK_ALARM_MIN_MINUTES = 1;
+export const QUICK_ALARM_MAX_MINUTES = 12 * 60;
+
+/** A quick alarm's length as a person says it: "40 min", "1 hr", "1 hr 40 min". */
+export function describeQuickLength(minutes: number): string {
+  const total = Math.round(minutes);
+  if (total < 60) return `${total} min`;
+  const hours = Math.floor(total / 60);
+  const rest = total % 60;
+  return rest === 0 ? `${hours} hr` : `${hours} hr ${rest} min`;
+}
+
 /** "30 min", "1 hr", "1.5 hr". */
 export function formatAlarmMinutes(minutes: number): string {
   if (minutes < 60) return `${minutes} min`;

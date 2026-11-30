@@ -7,6 +7,7 @@ import {
   describeRepeat,
   describeTimeUntil,
   formatAlarmMinutes,
+  describeQuickLength,
   isSpent,
   missedMissionRing,
   MISSED_MISSION_WINDOW_MS,
@@ -202,6 +203,15 @@ describe('scheduleFields and quickAlarmFields', () => {
     expect(quickAlarmFields(30, now)).toEqual({
       hour: 14, minute: 45, repeatDays: [], fireAt: new Date(2026, 9, 14, 14, 45).toISOString(), quick: true,
     });
+  });
+});
+
+describe('describeQuickLength', () => {
+  it('says a length the way a person would', () => {
+    expect(describeQuickLength(40)).toBe('40 min');
+    expect(describeQuickLength(60)).toBe('1 hr');
+    expect(describeQuickLength(100)).toBe('1 hr 40 min');
+    expect(describeQuickLength(90)).toBe('1 hr 30 min');
   });
 });
 

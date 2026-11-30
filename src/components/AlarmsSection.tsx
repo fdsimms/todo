@@ -15,7 +15,7 @@ import {
   QUICK_ALARM_MINUTES,
   alarmMissionLine,
   alarmSubtitle,
-  formatAlarmMinutes,
+  describeQuickLength,
   describeRingDay,
   isSpent,
   skippableRing,
@@ -81,10 +81,10 @@ export function AlarmsSection({ onEditAlarm, onQuickAlarm }: Props) {
 
       <Text style={styles.label}>Quick alarm</Text>
       <View style={[styles.card, styles.quick]}>
+        <InlineAction label="Custom…" onPress={() => onQuickAlarm(30)} />
         {QUICK_ALARM_MINUTES.map(m => (
-          <InlineAction key={m} label={formatAlarmMinutes(m)} onPress={() => onQuickAlarm(m)} />
+          <InlineAction key={m} label={describeQuickLength(m)} variant="neutral" onPress={() => onQuickAlarm(m)} />
         ))}
-        <InlineAction label="Other…" variant="neutral" onPress={() => onQuickAlarm(30)} />
       </View>
 
       <Text style={styles.label}>Alarms</Text>
