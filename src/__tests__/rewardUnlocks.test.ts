@@ -77,6 +77,12 @@ describe("today's work", () => {
     expect(coinsEarnedToday(entries, TODAY)).toBe(5);
   });
 
+  it('leaves the streak bonus out of what was earned', () => {
+    const entries = [earn(8, at(9), { streakBonus: 3 }), earn(4, at(10)), earn(2, at(11), { streakBonus: 9 })];
+    // The bonus is capped at the entry's own amount, so it can never go negative.
+    expect(coinsEarnedToday(entries, TODAY)).toBe(5 + 4);
+  });
+
   it('counts what open tasks would pay, leaving out habits, subtasks and done ones', () => {
     const open = [
       task('a', { estimatedMinutes: 30 }),

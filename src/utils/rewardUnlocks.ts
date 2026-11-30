@@ -176,7 +176,12 @@ export function joinPhrases(phrases: readonly string[]): string {
 
 // ==== Today's work ====
 
-/** Coins earned in the logical day starting at `todayStart`. A reset is no earning. */
+/**
+ * Coins earned in the logical day starting at `todayStart`, without the streak
+ * bonus (`CoinEntry.streakBonus`): the open side (`coinsStillOpenToday`) has no
+ * streak term, so counting it here would let a long streak fill the share early.
+ * A reset is no earning.
+ */
 export function coinsEarnedToday(entries: readonly CoinEntry[], todayStart: Date, skip?: (taskId: string) => boolean): number {
   const from = todayStart.getTime();
   const to = addDays(todayStart, 1).getTime();
@@ -185,7 +190,7 @@ export function coinsEarnedToday(entries: readonly CoinEntry[], todayStart: Date
     if (e.kind !== 'earn' || isBalanceReset(e)) continue;
     if (skip && e.taskId && skip(e.taskId)) continue;
     const at = Date.parse(e.at);
-    if (at >= from && at < to) total += e.amount;
+    if (at >= from && at < to) total += e.amount - Math.min(e.amount, e.streakBonus ?? 0);
   }
   return total;
 }

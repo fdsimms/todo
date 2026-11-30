@@ -48,6 +48,7 @@ import {
   signedAmount,
   sortCoinEntries,
   streakBonusFor,
+  streakCoinsFor,
   taskEarnsCoins,
   BOUNTY_MIN_COINS,
   BOUNTY_PUSHES_TO_EXPIRE,
@@ -171,6 +172,16 @@ describe('difficulty', () => {
   it('never makes an easy task cost more to miss than it earns', () => {
     expect(coinsForLoss(rated(600, 'easy'))).toBe(6);
     expect(coinsForLoss(rated(600, 'easy'))).toBeLessThanOrEqual(baseCoinsFor(rated(600, 'easy')));
+  });
+});
+
+describe('streakCoinsFor', () => {
+  it('is the streak bonus of a completion, and nothing for a trivial task', () => {
+    const task = { estimatedMinutes: 30 } as Parameters<typeof coinsForCompletion>[0];
+    expect(streakCoinsFor(task, STREAK_BONUS_EVERY * 2)).toBe(2);
+    expect(streakCoinsFor(task, 0)).toBe(0);
+    expect(streakCoinsFor({ ...task, difficulty: 'trivial' }, STREAK_BONUS_EVERY * 2)).toBe(0);
+    expect(coinsForCompletion(task, 14) - streakCoinsFor(task, 14)).toBe(coinsForCompletion(task, 0));
   });
 });
 

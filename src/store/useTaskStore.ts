@@ -271,6 +271,7 @@ import { guardChargeSeed, guardingReward } from '../utils/rewardGuard';
 import {
   canPostBounty,
   coinsForCompletion,
+  streakCoinsFor,
   coinsForLoss,
   coinsForTap,
   liveBountyCount,
@@ -3535,7 +3536,7 @@ function payCleanDays(before: Task, patch: Partial<Task> | null, now: Date): voi
     const key = dayKeyOf(day);
     // Today is paid as it happens; an earlier day is dated to when it ended.
     const at = key === todayKey ? now : addDays(day, 1);
-    rewards.recordCleanDay(before.id, key, coinsForCompletion(before, streak), label, at.toISOString());
+    rewards.recordCleanDay(before.id, key, coinsForCompletion(before, streak), label, at.toISOString(), streakCoinsFor(before, streak));
   }
 }
 
@@ -4904,7 +4905,7 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
             ? blockOfferCoinsFor(task, readBlockOfferRuns(), useSettingsStore.getState().blockOfferRules)
             : null;
           const owed = offerCoins ?? coinsForCompletion(task, completed.streakCount) - rewards.tapCoinsPaid(id);
-          rewards.recordEarn(id, owed, label, completedAt.toISOString());
+          rewards.recordEarn(id, owed, label, completedAt.toISOString(), offerCoins === null ? streakCoinsFor(task, completed.streakCount) : 0);
         }
       }
       // A completed row has nothing left to be late for — its deadline event,
@@ -5706,7 +5707,7 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
     // Undoing the slip that broke a day already collected as clean restores the
     // closed day, so its coins come back with it.
     if (isClosedToday(updated, dayStart)) {
-      rewardStore.recordCleanDay(id, dayKeyOf(dayStart), coinsForCompletion(updated, updated.streakCount), displayTitleFor(updated), new Date().toISOString());
+      rewardStore.recordCleanDay(id, dayKeyOf(dayStart), coinsForCompletion(updated, updated.streakCount), displayTitleFor(updated), new Date().toISOString(), streakCoinsFor(updated, updated.streakCount));
     }
     const seed = guardChargeSeed(id, dayStart, slipsToday(task, dayStart) - 1);
     if (!rewardStore.takeBackGuardCharge(seed) && !guardingReward(rewardStore.rewards, id)) rewardStore.takeBackSlip(id);
