@@ -125,10 +125,6 @@ export function RatingSlider({
           style={[styles.thumb, { left: usable * fraction }, hollow && styles.thumbHollow]}
         />
       </View>
-      <View style={styles.ends}>
-        <Text style={styles.endLabel}>None</Text>
-        <Text style={styles.endLabel}>Worst</Text>
-      </View>
     </View>
   );
 }
@@ -155,6 +151,4 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     borderColor: colors.accent,
   },
   thumbHollow: { borderColor: colors.controlBorder },
-  ends: { flexDirection: 'row', justifyContent: 'space-between' },
-  endLabel: { fontSize: font.xs, color: colors.textSecondary },
 });

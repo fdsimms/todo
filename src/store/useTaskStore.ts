@@ -491,7 +491,7 @@ import {
   goalReadings, goalTargetDayOf, goalTargetKeyOf, goalTargetNotes, goalTargetSourceId, goalTargetTitle,
   GOAL_TARGET_LINK,
 } from '../utils/goalTargetTasks';
-import { foodLogTotals } from '../utils/foodLog';
+import { FOOD_LOG_ADD_LINK_URL, FOOD_LOG_LINK_URL, foodLogTotals } from '../utils/foodLog';
 import { effectiveCalorieTargetKcal } from '../utils/activeEnergyBoost';
 import { effectiveWaterTargetMl } from '../utils/waterExerciseBoost';
 import {
@@ -3108,6 +3108,7 @@ function reconcileWaterShortfall(args: {
       notes: WATER_SHORTFALL_NOTES,
       dueDate: dueDate.toISOString(),
       category: settings.waterShortfallTaskCategory,
+      linkUrl: FOOD_LOG_LINK_URL,
       // Completing it logs the water it asked for, through the same path the
       // daily task uses, so the food log and the target both move.
       logHealthMetric: 'waterMl',
@@ -3242,6 +3243,7 @@ function reconcileSnackNudge(tasks: Task[]): void {
       notes: SNACK_NUDGE_NOTES,
       dueDate: dueDate.toISOString(),
       category: settings.snackNudgeTaskCategory,
+      linkUrl: FOOD_LOG_ADD_LINK_URL,
       ...generatedBy('snackNudge', todayKey),
     }),
   });
@@ -3309,6 +3311,7 @@ function reconcileProduceNudge(tasks: Task[]): void {
       notes: notes(),
       dueDate: dueDate.toISOString(),
       category: settings.produceNudgeTaskCategory,
+      linkUrl: FOOD_LOG_ADD_LINK_URL,
       ...generatedBy('produceNudge', todayKey),
     }),
   });
