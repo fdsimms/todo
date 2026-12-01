@@ -230,6 +230,20 @@ export function MedicationScreen() {
     });
   };
 
+  // A swipe runs on release, so the alert is the only chance to back out of one
+  // made by accident. Cancel leaves the row where it was.
+  const confirmStop = (name: string) => {
+    haptics.tap();
+    Alert.alert(
+      `Stop taking ${name}?`,
+      'It moves to Archived. Your doses stay in your log, and recording another dose brings it back.',
+      [
+        { text: BUTTON_LABEL.cancel, style: 'cancel' },
+        { text: 'Stop taking', onPress: () => archiveMedication(name) },
+      ],
+    );
+  };
+
   const showUndo = (log: MedicationLog) => {
     if (undoTimer.current) clearTimeout(undoTimer.current);
     setUndo(log);
@@ -502,7 +516,7 @@ export function MedicationScreen() {
                   styles={styles}
                   colors={colors}
                   onPress={() => openDetail(stat)}
-                  onStop={() => { haptics.tap(); archiveMedication(stat.name); }}
+                  onStop={() => confirmStop(stat.name)}
                 />
               ))}
             </View>
@@ -527,7 +541,7 @@ export function MedicationScreen() {
                   colors={colors}
                   onPress={() => openDetail(stat)}
                   onRecord={() => { void quickRecord(stat); }}
-                  onStop={() => { haptics.tap(); archiveMedication(stat.name); }}
+                  onStop={() => confirmStop(stat.name)}
                 />
               ))}
             </View>

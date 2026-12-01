@@ -35,3 +35,16 @@ export function setArriveEarlyForEvent(eventId: string, key: string): void {
   const pref = settings.travelEventPrefs[eventId] ?? NO_PREF;
   settings.setTravelEventPref(eventId, { ...pref, arriveEarlyMinutes: key === 'default' ? null : Number(key) });
 }
+
+/**
+ * Writes where one event's trip starts from a "Leave for X" row: the same
+ * `originPlaceId` the quick event sheet's "Start from" chip writes. `key` is the
+ * picker's (`'default'` for null, which follows Settings, `TRAVEL_ORIGIN_PHONE`,
+ * or a saved place's id). The rest of the preference stays as it was, and the
+ * write wakes the sweep, which asks Apple Maps again for the new starting point.
+ */
+export function setTravelOriginForEvent(eventId: string, key: string): void {
+  const settings = useSettingsStore.getState();
+  const pref = settings.travelEventPrefs[eventId] ?? NO_PREF;
+  settings.setTravelEventPref(eventId, { ...pref, originPlaceId: key === 'default' ? null : key });
+}

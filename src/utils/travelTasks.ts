@@ -334,6 +334,35 @@ export function travelOriginLabel(origin: TravelOrigin | null): string {
   return origin ? `From ${origin.name}:` : 'From current location:';
 }
 
+/** What the "Start from" picker calls the phone's position. */
+export const TRAVEL_ORIGIN_PHONE_LABEL = 'Where I am';
+
+/**
+ * The rows of the "Start from" picker, written once for the event card and for
+ * a "Leave for X" row's origin line. The default row says what it resolves to.
+ */
+export function travelOriginPickerOptions(
+  defaultPlaceId: string | null,
+  places: readonly SavedPlace[],
+): { key: string; label: string }[] {
+  const settingsName = travelOriginFor(defaultPlaceId, places)?.name ?? TRAVEL_ORIGIN_PHONE_LABEL;
+  return [
+    { key: 'default', label: `Settings default (${settingsName})` },
+    { key: TRAVEL_ORIGIN_PHONE, label: TRAVEL_ORIGIN_PHONE_LABEL },
+    ...originCandidates(places).map(p => ({ key: p.id, label: p.name })),
+  ];
+}
+
+/**
+ * Which "Start from" row an event's pick lands on. A place since removed, or
+ * with no pin, reads as the Settings default, the same fallback
+ * `travelOriginForEvent` applies.
+ */
+export function travelOriginPickKey(pick: string | null, places: readonly SavedPlace[]): string {
+  if (pick === TRAVEL_ORIGIN_PHONE) return TRAVEL_ORIGIN_PHONE;
+  return pick && originCandidates(places).some(p => p.id === pick) ? pick : 'default';
+}
+
 /** What an estimate is filed under: moving the starting point (or the pin) changes it, a rename doesn't. */
 export function travelOriginKey(origin: TravelOrigin | null): string {
   return origin ? `at:${origin.latitude.toFixed(5)},${origin.longitude.toFixed(5)}` : TRAVEL_ORIGIN_CURRENT;

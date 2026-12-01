@@ -1503,6 +1503,7 @@ argued out before it was built; read them before reopening one.
   the choice in use, or on the lone note with the comparison off, opens `TravelModeSheet`, the card's
   "Getting there" list (`travelModePickerOptions`, shared with `QuickEventSheet`), which is also the only
   way to the Settings default and "no leave-by task" from the row.
+  The "From ..." line above the strip opens `TravelOriginSheet` ("Start from", rows from `travelOriginPickerOptions`, shared with the event card), which writes `originPlaceId` through `setTravelOriginForEvent`.
 - **One event can override the mode, how early to arrive and where the trip starts, and that stays in the app.** The quick
   event sheet shows "Getting there" and "Arrive" chips for an event with a place and a time (plus "Start from" while estimates are on), saved
   to `travelEventPrefs` (`TravelEventPref`) by calendar event id, so a repeating event keeps its
