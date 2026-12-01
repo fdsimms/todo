@@ -114,6 +114,11 @@ export function TodayGlanceStrip({ dayKey, refreshKey, mealsOn, biostatsRows, on
   // Positions come from each chip's own layout. RN's `Animated`, not Reanimated:
   // it moves `left` and `width`, which the native driver can't, and its resting
   // values differ chip to chip (`useRestKey`'s case, which this doesn't need).
+  // All five values, opacity included, are JS-driven: they sit on one
+  // `Animated.View`, and RN moves a view's whole props node to native as soon as
+  // one native animation runs on it, so a later JS spring on `left` throws
+  // "Attempting to run JS driven animation on animated node that has been moved
+  // to native".
   const chipLayouts = useRef<Partial<Record<GlanceId, { x: number; y: number; width: number; height: number }>>>({});
   const ringLeft = useRef(new Animated.Value(0)).current;
   const ringTop = useRef(new Animated.Value(0)).current;
@@ -125,7 +130,7 @@ export function TodayGlanceStrip({ dayKey, refreshKey, mealsOn, biostatsRows, on
     if (id === null) {
       if (!ringShown.current) return;
       ringShown.current = false;
-      Animated.timing(ringOpacity, { toValue: 0, duration: animation.duration.fast, useNativeDriver: true }).start();
+      Animated.timing(ringOpacity, { toValue: 0, duration: animation.duration.fast, useNativeDriver: false }).start();
       return;
     }
     const l = chipLayouts.current[id];
@@ -139,7 +144,7 @@ export function TodayGlanceStrip({ dayKey, refreshKey, mealsOn, biostatsRows, on
       ringShown.current = true;
       ringOpacity.setValue(reduceMotion ? 1 : 0);
       if (!reduceMotion) {
-        Animated.timing(ringOpacity, { toValue: 1, duration: animation.duration.fast, useNativeDriver: true }).start();
+        Animated.timing(ringOpacity, { toValue: 1, duration: animation.duration.fast, useNativeDriver: false }).start();
       }
       return;
     }
