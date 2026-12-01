@@ -44,6 +44,8 @@ import {
   originCandidates,
   travelOriginFor,
   travelOriginForEvent,
+  travelOriginPickerOptions,
+  travelOriginPickKey,
   TRAVEL_ORIGIN_PHONE,
   travelOriginKey,
   TRAVEL_ORIGIN_CURRENT,
@@ -816,5 +818,25 @@ describe('leaveIsBeforePinCutoff', () => {
   it('ignores a malformed cutoff or time', () => {
     expect(leaveIsBeforePinCutoff(at(6), 'soon')).toBe(false);
     expect(leaveIsBeforePinCutoff('not a date', '08:00')).toBe(false);
+  });
+});
+
+describe('travelOriginPickerOptions', () => {
+  const place = (id: string, name: string, pinned = true) => ({ id, name, latitude: pinned ? 1 : null, longitude: pinned ? 2 : null }) as never;
+  const places = [place('home', 'Home'), place('nopin', 'Gym', false)];
+  it('names what the default resolves to, then the phone, then each pinned place', () => {
+    expect(travelOriginPickerOptions('home', places)).toEqual([
+      { key: 'default', label: 'Settings default (Home)' },
+      { key: 'phone', label: 'Where I am' },
+      { key: 'home', label: 'Home' },
+    ]);
+    expect(travelOriginPickerOptions(null, places)[0].label).toBe('Settings default (Where I am)');
+  });
+  it('lands a removed or unpinned pick on the default row', () => {
+    expect(travelOriginPickKey('home', places)).toBe('home');
+    expect(travelOriginPickKey('nopin', places)).toBe('default');
+    expect(travelOriginPickKey('gone', places)).toBe('default');
+    expect(travelOriginPickKey('phone', places)).toBe('phone');
+    expect(travelOriginPickKey(null, places)).toBe('default');
   });
 });
