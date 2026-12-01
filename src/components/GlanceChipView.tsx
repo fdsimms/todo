@@ -18,7 +18,7 @@ import { useColors } from '../theme/ThemeContext';
 import { animation, spacing, font, fontWeight, radius, border, iconSize, type Colors } from '../theme';
 import { useReduceMotion } from '../utils/useReduceMotion';
 import { useRestKey } from '../hooks/useRestKey';
-import type { GlanceChip } from '../utils/glanceStrip';
+import type { GlanceChip, GlancePip } from '../utils/glanceStrip';
 
 interface Props {
   chip: GlanceChip;
@@ -39,7 +39,7 @@ interface Props {
  *   glides to a new length, and turns orange near the limit and red over it,
  *   with one small pulse as it crosses either line.
  * - **Pips**, for a chip that counts things done (Meals): one per meal, each
- *   popping as it fills. Finishing the last one sweeps a gold glint across the
+ *   filled when that meal is settled and popping as it fills. Finishing the last one sweeps a gold glint across the
  *   chip and pulses it once, and the tint it carried while meals were left
  *   fades out.
  * - **The figure** rolls (`AnimatedNumber`) rather than swapping.
@@ -128,10 +128,10 @@ export function GlanceChipView({ chip, icon, on, onPress }: Props) {
         {chip.value !== null && (
           <AnimatedNumber text={chip.value} value={chip.figure ?? null} style={styles.value} />
         )}
-        {chip.total !== undefined && chip.settled !== undefined && chip.total > 0 && (
+        {chip.pips !== undefined && chip.pips.length > 0 && (
           <View style={styles.pips} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-            {Array.from({ length: chip.total }, (_, i) => (
-              <Pip key={i} filled={i < chip.settled!} />
+            {chip.pips.map((kind, i) => (
+              <Pip key={i} kind={kind} />
             ))}
           </View>
         )}
@@ -140,8 +140,9 @@ export function GlanceChipView({ chip, icon, on, onPress }: Props) {
   );
 }
 
-/** One meal's dot: it pops as it fills, and sits plain when it mounts filled. */
-function Pip({ filled }: { filled: boolean }) {
+/** One meal's dot: it pops as it fills, and sits plain when it mounts filled. A skipped meal is a ring, so it differs by shape as well as color. */
+function Pip({ kind }: { kind: GlancePip }) {
+  const filled = kind !== 'open';
   const colors = useColors();
   const reduceMotion = useReduceMotion();
   const scale = useSharedValue(1);
@@ -160,7 +161,9 @@ function Pip({ filled }: { filled: boolean }) {
     <Reanimated.View
       style={[
         pipStyles.pip,
-        { backgroundColor: filled ? colors.done : colors.controlBorder },
+        kind === 'skipped'
+          ? { borderWidth: 1.5, borderColor: colors.done }
+          : { backgroundColor: kind === 'done' ? colors.done : colors.controlBorder },
         style,
       ]}
     />

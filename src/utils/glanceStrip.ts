@@ -63,6 +63,9 @@ export function applyGlanceModes(
   };
 }
 
+/** How one counted thing is drawn: `done` a filled dot, `skipped` a ring, `open` a gray dot. */
+export type GlancePip = 'done' | 'skipped' | 'open';
+
 export interface GlanceChip {
   id: GlanceId;
   /** The chip's name: "On call", "Steps", "Meals". */
@@ -79,9 +82,11 @@ export interface GlanceChip {
   tone?: BiostatsMark['tone'];
   /** The number behind `value` (a percent, a count), so a change rolls up or down. Absent when the value isn't a number. */
   figure?: number;
-  /** For a chip that counts things done: how many are, of how many. The Meals chip draws one pip per meal from these. */
+  /** For a chip that counts things done: how many are, of how many. The chip rolls and celebrates from these. */
   settled?: number;
   total?: number;
+  /** One entry per thing counted, in order. The Meals chip draws a pip per meal from these: a filled dot for one eaten, a ring for one skipped on purpose, a gray dot for one still open. Position follows the meal, so a skipped breakfast is the first pip, not the last. */
+  pips?: GlancePip[];
 }
 
 /** The longest on-call line a chip repeats; a longer one is left to the card. */
@@ -130,7 +135,15 @@ export function biostatsChip(collapsed: BiostatsCollapsed): GlanceChip {
 
 /** How many of a day's meals are settled: eaten or logged, or skipped on purpose. */
 export function mealsSettled(cells: readonly MealStripCell[]): number {
-  return cells.filter(c => isMealStripDone(c) || c.state === 'skipped').length;
+  return cells.filter(isMealSettled).length;
+}
+
+function isMealSettled(c: MealStripCell): boolean {
+  return isMealStripDone(c) || c.state === 'skipped';
+}
+
+function mealPip(c: MealStripCell): GlancePip {
+  return isMealStripDone(c) ? 'done' : c.state === 'skipped' ? 'skipped' : 'open';
 }
 
 /**
@@ -149,6 +162,7 @@ export function mealsChip(cells: readonly MealStripCell[]): GlanceChip | null {
     figure: settled,
     settled,
     total: cells.length,
+    pips: cells.map(mealPip),
   };
 }
 
