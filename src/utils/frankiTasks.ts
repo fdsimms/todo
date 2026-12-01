@@ -10,7 +10,7 @@ import { logicalDayStart } from './clockTime';
  * "Franki: 42 cards left" once a day, ready once every card due today is done,
  * new cards included; or "Franki: 30 reviews" in waves, whenever that many
  * come due. Beside it, "Read & Listen: Thai", a task for each language chosen
- * for the day (below) while a text is waiting in it and none was read today, and "Franki: 12 of 20 min" once a day while
+ * for the day (below) while none was read today, and "Franki: 12 of 20 min" once a day while
  * a study-time goal is set. See the `franki` section of
  * `docs/arch/generated-tasks.md`.
  *
@@ -20,10 +20,10 @@ import { logicalDayStart } from './clockTime';
  * rule (`reviewQueue.ts`): the forecast is the learning cards Anki says come
  * due later today. The Read & Listen tasks are day-keyed, one per language:
  *
- * - **Once a day per language, spent by writing it.** Only while a text is
- *   waiting in that language and nothing in it was read to the end since the
- *   logical day began. A day that doesn't qualify yet can later (a text gets
- *   written), so declining spends nothing.
+ * - **Once a day per language, spent by writing it.** Only while nothing in
+ *   that language was read to the end since the logical day began. A text
+ *   needn't be waiting: Franki lists a language without one and the task opens
+ *   its shelf, where one is asked for.
  * - **Which languages get one is Franki's call**, not this app's: which to read next
  *   depends on what has been read, which Franki holds. Its status lists today's
  *   languages (`readToday`, Franki's Settings, Daily reading tasks), and this app
