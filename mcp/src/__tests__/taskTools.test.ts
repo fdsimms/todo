@@ -120,10 +120,10 @@ describe('the new task fields', () => {
   });
 
   it('rings when the task surfaces', () => {
-    const made = createTask(replica, { title: 'Water plants', category: 'Home', deferUntil: '2026-12-01', reminderRule: { whenItSurfaces: true } });
+    const made = createTask(replica, { title: 'Water plants', category: 'Home', deferUntil: '2030-06-03', reminderRule: { whenItSurfaces: true } });
     const row = replica.taskById(made.task.id)!;
     expect(row.reminderTracksVisibility).toBe(true);
-    expect(local(row.reminderTime)).toBe('2026-12-01');
+    expect(local(row.reminderTime)).toBe('2030-06-03');
   });
 });
 

@@ -1,0 +1,4 @@
+{
+  "message": "The Food log no longer prints \"288mg left\" under a Stay under nutrient. The figure and bar already show it. The red \"over\" line still appears once you pass the limit.",
+  "date": "2026-12-01"
+}
