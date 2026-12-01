@@ -122,6 +122,7 @@ import { SegmentedControl } from './SegmentedControl';
 import { travelDisruptionNote, travelEventOf, travelModeFor, travelArrivalNote, travelChoices, describeTravelEstimate, travelRowEstimate, travelSourceEventId, TRAVEL_MODES, TRAVEL_MODE_LABELS, travelSourceStart, travelWalkUnderFor, travelOriginForEvent, travelOriginLabel, type TravelChoice } from '../utils/travelTasks';
 import { setTravelModeForEvent } from '../utils/travelModeWrite';
 import { TravelModeSheet } from './TravelModeSheet';
+import { TravelOriginSheet } from './TravelOriginSheet';
 import { TravelArriveSheet } from './TravelArriveSheet';
 import { openEventInSystemCalendar } from '../utils/calendarSync';
 import { alertFailedWithSettings } from '../utils/permissionAlert';
@@ -1005,6 +1006,8 @@ const TaskItemRow = React.memo(function TaskItem({
   const mountTravelPicker = useSheetMount(showTravelPicker);
   const [showArrivePicker, setShowArrivePicker] = useState(false);
   const mountArrivePicker = useSheetMount(showArrivePicker);
+  const [showOriginPicker, setShowOriginPicker] = useState(false);
+  const mountOriginPicker = useSheetMount(showOriginPicker);
   // A tap on another way switches the event to it; a tap on the one in use (or
   // on the lone estimate) opens the full "Getting there" card, which is also
   // where the Settings default and "no leave-by task" are.
@@ -5210,7 +5213,17 @@ const TaskItemRow = React.memo(function TaskItem({
       {travelOptions.length > 0 && (
         <View style={styles.travelStrip} pointerEvents={selectionMode ? 'none' : 'auto'}>
           {travelOriginText !== null && (
-            <Text style={styles.travelOriginLabel}>{travelOriginText}</Text>
+            <HoverTouchable
+              activeOpacity={interaction.activeOpacity}
+              onPress={() => { haptics.tap(); setShowOriginPicker(true); }}
+              hitSlop={8}
+              style={styles.travelOriginBtn}
+              accessibilityRole="button"
+              accessibilityLabel={`${travelOriginText.replace(/:$/, '')}. Change where the trip starts`}
+            >
+              <Text style={styles.travelOriginLabel}>{travelOriginText}</Text>
+              <Ionicons name="chevron-forward" size={iconSize.xs} color={colors.textSecondary} />
+            </HoverTouchable>
           )}
           <SegmentedControl
             label="Way of getting there"
@@ -6288,6 +6301,13 @@ const TaskItemRow = React.memo(function TaskItem({
           onClose={() => setShowTravelPicker(false)}
         />
       )}
+      {mountOriginPicker && (
+        <TravelOriginSheet
+          visible={showOriginPicker}
+          eventId={task.generatedSourceId ? localTravelEventId(task.generatedSourceId) : null}
+          onClose={() => setShowOriginPicker(false)}
+        />
+      )}
       {mountArrivePicker && (
         <TravelArriveSheet
           visible={showArrivePicker}
@@ -6979,10 +6999,18 @@ const makeStyles = (colors: Colors, trayRaised: boolean) => {
     paddingLeft: spacing.md,
     paddingTop: spacing.xs,
   },
+  // The "From ..." line opens the Start from card, so it is a row of its own
+  // with a chevron, the same cue the Arrive line above it uses.
+  travelOriginBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: spacing.xs,
+    paddingBottom: spacing.xs,
+  },
   travelOriginLabel: {
     color: colors.textSecondary,
     fontSize: font.xs,
-    paddingBottom: spacing.xs,
   },
   travelDisruptionLabel: {
     color: colors.warningText,

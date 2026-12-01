@@ -41,11 +41,13 @@ import { usePersonGroupStore } from '../store/usePersonGroupStore';
 import { useSettingsStore } from '../store/useSettingsStore';
 import {
   TRAVEL_MODE_LABELS,
-  TRAVEL_ORIGIN_PHONE,
   TRAVEL_SKIP_KEY,
   describeArrivalWithClock,
   travelArrivePickerOptions,
   originCandidates,
+  travelOriginPickerOptions,
+  travelOriginPickKey,
+  TRAVEL_ORIGIN_PHONE_LABEL,
   travelModePickerOptions,
   travelOriginFor,
   type TravelMode,
@@ -1140,17 +1142,10 @@ export function QuickEventSheet({ visible, onClose, seed, editing, onSaved, onDe
   // Where the trip starts only matters to an Apple Maps estimate, so the chip
   // appears with that switch. A pick of a place since removed reads as the
   // Settings default, the same fallback `travelOriginForEvent` applies.
-  const originPlaces = originCandidates(savedPlaces);
-  const settingsOriginName = travelOriginFor(defaultOriginPlaceId, savedPlaces)?.name ?? 'Where I am';
-  const pickedOriginName =
-    effectiveTravelOrigin === TRAVEL_ORIGIN_PHONE ? 'Where I am'
-    : originPlaces.find(p => p.id === effectiveTravelOrigin)?.name ?? null;
-  const originChipLabel = pickedOriginName ?? settingsOriginName;
-  const originOptions: EventOption[] = [
-    { key: 'default', label: `Settings default (${settingsOriginName})` },
-    { key: TRAVEL_ORIGIN_PHONE, label: 'Where I am' },
-    ...originPlaces.map(p => ({ key: p.id, label: p.name })),
-  ];
+  const originOptions: EventOption[] = travelOriginPickerOptions(defaultOriginPlaceId, savedPlaces);
+  const originPickKey = travelOriginPickKey(effectiveTravelOrigin, savedPlaces);
+  const pickedOriginName = originPickKey === 'default' ? null : originOptions.find(o => o.key === originPickKey)?.label ?? null;
+  const originChipLabel = pickedOriginName ?? travelOriginFor(defaultOriginPlaceId, savedPlaces)?.name ?? TRAVEL_ORIGIN_PHONE_LABEL;
   const showOriginChip = showTravelChips && travelEstimatesOn && !effectiveTravelSkip;
 
   // ==== layout helpers ====
@@ -1310,7 +1305,7 @@ export function QuickEventSheet({ visible, onClose, seed, editing, onSaved, onDe
     ),
     showOriginChip && (
       <EditorRow
-        icon={originChipLabel === 'Where I am' ? 'locate-outline' : 'home-outline'}
+        icon={originChipLabel === TRAVEL_ORIGIN_PHONE_LABEL ? 'locate-outline' : 'home-outline'}
         label="Start from"
         value={pickedOriginName !== null ? originChipLabel : undefined}
         onPress={openPicker(() => setOriginPickerVisible(true))}
@@ -1848,7 +1843,7 @@ export function QuickEventSheet({ visible, onClose, seed, editing, onSaved, onDe
         visible={originPickerVisible}
         title="Start from"
         options={originOptions}
-        selectedKey={pickedOriginName !== null ? effectiveTravelOrigin ?? 'default' : 'default'}
+        selectedKey={originPickKey}
         onSelect={key => {
           if (draft.originSpan) cutFromLine(draft.originSpan);
           setTravelOriginPick(key === 'default' ? null : key);
