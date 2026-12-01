@@ -393,7 +393,7 @@ export function ExperimentSheet({ visible, experiment, onClose }: Props) {
       <View style={[styles.card, styles.pillCard]}>
         <PillGroup
           options={angleOptions}
-          noun="angle"
+          noun="photo"
           createMaxLength={PHOTO_ANGLE_MAX_LENGTH}
           onCreate={name => {
             const trimmed = name.trim();
