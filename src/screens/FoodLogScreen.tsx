@@ -1390,13 +1390,12 @@ export function FoodLogScreen() {
         {describeNutrientCoverage(dayEntries, key) !== null && (
           <Text style={styles.coverageNote}>{describeNutrientCoverage(dayEntries, key)}</Text>
         )}
-        {isActiveLimit(key, effectiveTargets, nutritionLimits) && (
-          <Text
-            style={[
-              styles.limitNote,
-              limitStatus(key, totals.total[key], effectiveTargets, limitWarnPercent) === 'over' && styles.limitNoteOver,
-            ]}
-          >
+        {/* Only the overage is said: "288mg left" repeated what the
+            figure and bar above already show, but "5.6g over" is the
+            warning, so it stays. */}
+        {isActiveLimit(key, effectiveTargets, nutritionLimits)
+          && limitStatus(key, totals.total[key], effectiveTargets, limitWarnPercent) === 'over' && (
+          <Text style={[styles.limitNote, styles.limitNoteOver]}>
             {describeLimit(key, totals.total[key], effectiveTargets)}
           </Text>
         )}
