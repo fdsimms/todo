@@ -38,7 +38,7 @@ const entry = (itemId: string, over: Partial<GroceryListEntry> = {}): GroceryLis
   checked: false,
   sortOrder: 1,
   choiceGroup: null,
-  addedAt: '2026-01-01T00:00:00.000Z',
+  checkedAt: null, addedAt: '2026-01-01T00:00:00.000Z',
   ...over,
 });
 

@@ -138,6 +138,17 @@ export interface GroceryListEntry {
   choiceGroup: string | null;
   /** When this row joined this list. The per-list half of `lastAddedAt`. */
   addedAt: string;
+  /**
+   * When this row was ticked into the cart (ISO), null while unchecked. Also
+   * null on a checked row whose age is unknown (a peer on an older build wrote
+   * it), which `staleCart` never reads as stale. Rows already checked when the
+   * column arrived were stamped with the upgrade time once.
+   *
+   * Written only where `checked` flips, and dropped by `dbSetGroceryListEntry`
+   * whenever `checked` is false, so a stale value can't outlive an uncheck. It is
+   * what lets the list say a cart is left over from an earlier shop.
+   */
+  checkedAt: string | null;
 }
 
 /** One recipe's own amount of a grocery row. See `GroceryItem.recipeSources`. */

@@ -12,7 +12,7 @@ function entry(itemId: string, overrides: Partial<GroceryListEntry> = {}): Groce
     checked: true,
     sortOrder: 1,
     choiceGroup: null,
-    addedAt: '2026-08-12T09:00:00.000Z',
+    checkedAt: null, addedAt: '2026-08-12T09:00:00.000Z',
     ...overrides,
   };
 }

@@ -2058,6 +2058,7 @@ function joinList(itemId: string, listId: string | null, at: string): void {
       itemId,
       listId,
       checked: false,
+      checkedAt: null,
       sortOrder: nextListSortOrder(listEntries, listId),
       choiceGroup: null,
       addedAt: at,
@@ -2521,7 +2522,7 @@ export const useGroceryStore = create<GroceryStore>((set, get, api) => (batchNot
       if (entryFor(get().listEntries, item.id, listId)) continue;
       updates.push({ ...item, lastAddedAt: now });
       entries.push({
-        itemId: item.id, listId, checked: false, sortOrder: order++,
+        itemId: item.id, listId, checked: false, checkedAt: null, sortOrder: order++,
         choiceGroup: null, addedAt: now,
       });
     }
@@ -2674,7 +2675,7 @@ export const useGroceryStore = create<GroceryStore>((set, get, api) => (batchNot
     if (!entry) return;
 
     const checked = !entry.checked;
-    writeMembership({ upsert: [{ ...entry, checked }] });
+    writeMembership({ upsert: [{ ...entry, checked, checkedAt: checked ? new Date().toISOString() : null }] });
     set(s => ({
       cartHoldIds: checked
         ? [...s.cartHoldIds.filter(x => x !== id), id]
@@ -2701,7 +2702,8 @@ export const useGroceryStore = create<GroceryStore>((set, get, api) => (batchNot
     );
     if (updates.length === 0) return;
 
-    writeMembership({ upsert: updates.map(e => ({ ...e, checked })) });
+    const tickedAt = checked ? new Date().toISOString() : null;
+    writeMembership({ upsert: updates.map(e => ({ ...e, checked, checkedAt: tickedAt })) });
     const touched = new Set(updates.map(e => e.itemId));
     set(s => ({
       cartHoldIds: checked
@@ -4107,7 +4109,7 @@ export const useGroceryStore = create<GroceryStore>((set, get, api) => (batchNot
     // winner goes back *unticked*: the tick is what made the choice (this only
     // ever runs from toggleChecked), so undoing the choice has to undo the tick
     // too, or the group comes back with one option already in the trolley.
-    const beforeEntries = [{ ...entry, checked: false }, ...losers];
+    const beforeEntries = [{ ...entry, checked: false, checkedAt: null }, ...losers];
     const loserIds = new Set(losers.map(e => e.itemId));
     const beforeItems = get().items.filter(i => loserIds.has(i.id));
     // Same park shape removeFromList uses, recipe-owned quantity included: a
@@ -5699,7 +5701,7 @@ export const useGroceryStore = create<GroceryStore>((set, get, api) => (batchNot
     writeMembership({
       upsert: subEntry
         ? []
-        : [{ ...swappedEntry, itemId: sub.id, checked: false, addedAt: new Date().toISOString() }],
+        : [{ ...swappedEntry, itemId: sub.id, checked: false, checkedAt: null, addedAt: new Date().toISOString() }],
       remove: [{ itemId: item.id, listId }],
     });
 

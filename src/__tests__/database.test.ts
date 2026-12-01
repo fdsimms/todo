@@ -2968,7 +2968,7 @@ function insertListedGroceryItem(item: GroceryItem): void {
     checked: item.checked,
     sortOrder: item.sortOrder,
     choiceGroup: item.choiceGroup,
-    addedAt: item.lastAddedAt ?? item.createdAt,
+    checkedAt: null, addedAt: item.lastAddedAt ?? item.createdAt,
   });
 }
 
@@ -3200,11 +3200,26 @@ describe('grocery items', () => {
     // it directly would leave the trip nothing to find.
     dbSetGroceryListEntry({
       itemId: 'g1', listId: null, checked: true, sortOrder: 1,
-      choiceGroup: null, addedAt: '2026-07-01T00:00:00.000Z',
+      choiceGroup: null, checkedAt: null, addedAt: '2026-07-01T00:00:00.000Z',
     });
     dbFinishGroceryShopping('2026-08-01T00:00:00.000Z', null, {}, { g1: 1399 });
 
     expect(dbGetAllGroceryItems()[0].priceHistory.map(o => o.minor)).toEqual([1399, 1299]);
+  });
+
+  it('keeps a checked row\'s check time and drops it once the row is unchecked', () => {
+    insertListedGroceryItem(makeGroceryItem({ id: 'g1', name: 'Olive oil', onList: true }));
+    const entry = {
+      itemId: 'g1', listId: null, checked: true, sortOrder: 1, choiceGroup: null,
+      checkedAt: '2026-07-01T10:00:00.000Z', addedAt: '2026-07-01T00:00:00.000Z',
+    };
+
+    dbSetGroceryListEntry(entry);
+    expect(dbGetAllGroceryListEntries()[0].checkedAt).toBe('2026-07-01T10:00:00.000Z');
+
+    // Even an entry that still carries a time stores none once it is unchecked.
+    dbSetGroceryListEntry({ ...entry, checked: false });
+    expect(dbGetAllGroceryListEntries()[0].checkedAt).toBeNull();
   });
 
   it('records nothing for a trip that named no price', () => {
@@ -3829,15 +3844,15 @@ describe('grocery items', () => {
       // `list_id` column could not express.
       dbSetGroceryListEntry({
         itemId: 'milk', listId: null, checked: true, sortOrder: 1,
-        choiceGroup: null, addedAt: '2026-08-01T00:00:00.000Z',
+        choiceGroup: null, checkedAt: null, addedAt: '2026-08-01T00:00:00.000Z',
       });
       dbSetGroceryListEntry({
         itemId: 'milk', listId: 'l1', checked: false, sortOrder: 1,
-        choiceGroup: null, addedAt: '2026-08-01T00:00:00.000Z',
+        choiceGroup: null, checkedAt: null, addedAt: '2026-08-01T00:00:00.000Z',
       });
       dbSetGroceryListEntry({
         itemId: 'coffee', listId: 'l1', checked: true, sortOrder: 2,
-        choiceGroup: null, addedAt: '2026-08-01T00:00:00.000Z',
+        choiceGroup: null, checkedAt: null, addedAt: '2026-08-01T00:00:00.000Z',
       });
     }
 
@@ -3892,7 +3907,7 @@ describe('grocery items', () => {
       }));
       dbSetGroceryListEntry({
         itemId: 'coffee', listId: 'l1', checked: true, sortOrder: 1,
-        choiceGroup: null, addedAt: '2026-08-01T00:00:00.000Z',
+        choiceGroup: null, checkedAt: null, addedAt: '2026-08-01T00:00:00.000Z',
       });
 
       dbFinishGroceryShopping('2026-08-07T12:00:00.000Z', null, {}, {}, new Set(), 'l1');

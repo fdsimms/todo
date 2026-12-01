@@ -1045,6 +1045,7 @@ function runInitDatabase(): void {
       sort_order REAL NOT NULL DEFAULT 0,
       choice_group TEXT,
       added_at TEXT,
+      checked_at TEXT,
       PRIMARY KEY (item_id, list_id)
     );
 
@@ -2267,6 +2268,10 @@ function runInitDatabase(): void {
     // the state that lets the review task keep appearing exactly as it always
     // has. See Project.reviewedAt.
     'ALTER TABLE projects ADD COLUMN reviewed_at TEXT',
+    // When the row was ticked into the cart, NULL while unchecked and on rows
+    // ticked before this existed (which read as "unknown age", never stale).
+    // See GroceryListEntry.checkedAt.
+    'ALTER TABLE grocery_list_items ADD COLUMN checked_at TEXT',
     // Null on every existing row: a completion timer with no note falls back
     // to the generic notification body. See Task.completionTimerNote.
     'ALTER TABLE tasks ADD COLUMN completion_timer_note TEXT',
@@ -2954,6 +2959,20 @@ function runInitDatabase(): void {
       );
     } catch (_) { /* a column this install never had */ }
     dbSetSetting('grocery_list_items_migration_done', '1');
+  }
+
+  // One-time: a row already checked when `checked_at` arrived has no tick time.
+  // Stamp it with now, so a cart left over from before the update is named stale
+  // six hours after it, rather than never. Rows are unchecked or stamped from
+  // here on (`dbSetGroceryListEntry`), so this needs to run once.
+  if (dbGetSetting('grocery_checked_at_backfill_done') !== '1') {
+    try {
+      db.runSync(
+        'UPDATE grocery_list_items SET checked_at = ? WHERE checked = 1 AND checked_at IS NULL',
+        [new Date().toISOString()]
+      );
+    } catch (_) { /* a column this install never had */ }
+    dbSetSetting('grocery_checked_at_backfill_done', '1');
   }
 
   // One-time migration: collapse all existing task groups by default.
@@ -6891,6 +6910,7 @@ function rowToListEntry(row: Record<string, unknown>): GroceryListEntry {
     sortOrder: (row.sort_order as number) ?? 0,
     choiceGroup: (row.choice_group as string) ?? null,
     addedAt: (row.added_at as string) ?? '',
+    checkedAt: (row.checked_at as string) ?? null,
   };
 }
 
@@ -6901,15 +6921,17 @@ export function dbGetAllGroceryListEntries(): GroceryListEntry[] {
 
 export function dbSetGroceryListEntry(entry: GroceryListEntry): void {
   db.runSync(
-    `INSERT INTO grocery_list_items (item_id, list_id, checked, sort_order, choice_group, added_at)
-     VALUES (?,?,?,?,?,?)
+    `INSERT INTO grocery_list_items (item_id, list_id, checked, sort_order, choice_group, added_at, checked_at)
+     VALUES (?,?,?,?,?,?,?)
      ON CONFLICT(item_id, list_id)
      DO UPDATE SET checked = excluded.checked,
                    sort_order = excluded.sort_order,
-                   choice_group = excluded.choice_group`,
+                   choice_group = excluded.choice_group,
+                   checked_at = excluded.checked_at`,
     [
       entry.itemId, listKey(entry.listId), entry.checked ? 1 : 0,
       entry.sortOrder, entry.choiceGroup ?? null, entry.addedAt,
+      entry.checked ? entry.checkedAt : null,
     ]
   );
   dbSyncGroceryHomeColumns(entry.itemId);

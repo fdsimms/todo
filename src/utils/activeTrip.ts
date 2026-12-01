@@ -1,4 +1,7 @@
-import type { GroceryItem, ItemProduct, ItemShopLink, ItemSubLink, Shop } from '../types';
+import { addDays } from 'date-fns/addDays';
+import { format } from 'date-fns/format';
+import type { GroceryItem, GroceryListEntry, ItemProduct, ItemShopLink, ItemSubLink, Shop } from '../types';
+import { logicalDayStart } from './clockTime';
 import { exclusiveShopFor, isOutOfRange, isUnavailable, lacksWantedProduct, primaryShopFor } from './groceryShops';
 import { describePreferredProduct, describeProduct, productsForItem } from './groceryProduct';
 import { substitutesFor } from './itemSubs';
@@ -423,4 +426,53 @@ export function describeGroupedUnavailable(marker: TripMarker, aisle?: string): 
   if (marker.substitute) parts.push(`or ${marker.substitute.name}`);
   // An aisle alone isn't something worth a caption.
   return parts.length > (aisle ? 1 : 0) ? parts.join(' \u00b7 ') : '';
+}
+
+/**
+ * A cart nobody is adding to any more: something is checked, and the newest
+ * check is older than a trip can live (`TRIP_MAX_MS`). Null when the cart is
+ * empty, when anything was checked inside that window (someone is shopping),
+ * and when no checked row knows its age, because an unknown age is never read
+ * as stale.
+ *
+ * **The newest check decides, not the oldest.** One carrot checked on Saturday
+ * must not turn a shop that started ten minutes ago into "a cart from
+ * Saturday"; the card is for a cart that has gone quiet. `since` is that newest
+ * check, which is what the card names.
+ *
+ * `listId` is the trolley on screen, and the caller leaves this out while a
+ * trip is live: a running trip says where you are and needs no second card.
+ */
+export function staleCart(
+  entries: readonly GroceryListEntry[],
+  listId: string | null,
+  now: Date,
+): { count: number; since: string } | null {
+  let count = 0;
+  let newest = -Infinity;
+  for (const e of entries) {
+    if (e.listId !== listId || !e.checked) continue;
+    count++;
+    if (!e.checkedAt) continue;
+    const at = Date.parse(e.checkedAt);
+    if (!Number.isNaN(at) && at > newest) newest = at;
+  }
+  if (count === 0 || newest === -Infinity) return null;
+  if (now.getTime() - newest < TRIP_MAX_MS) return null;
+  return { count, since: new Date(newest).toISOString() };
+}
+
+/**
+ * How the stale-cart card names the day: "earlier today", "yesterday", the
+ * weekday inside the last six days, then the date. A day here is the logical
+ * one (`dayResetTime`), so a cart checked at 1 AM is still "yesterday"'s.
+ */
+export function describeCartAge(since: string, now: Date, dayResetTime: string): string {
+  const then = new Date(since);
+  const today = logicalDayStart(now, dayResetTime);
+  const thenDay = logicalDayStart(then, dayResetTime);
+  if (thenDay.getTime() >= today.getTime()) return 'earlier today';
+  if (thenDay.getTime() >= addDays(today, -1).getTime()) return 'yesterday';
+  if (thenDay.getTime() > addDays(today, -7).getTime()) return format(thenDay, 'EEEE');
+  return format(thenDay, 'MMM d');
 }

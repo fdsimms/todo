@@ -63,9 +63,11 @@ import { ReminderRemovalsCard } from '../components/ReminderRemovalsCard';
 import { featureHidden } from '../utils/simpleMode';
 import { ActiveTripBanner } from '../components/ActiveTripBanner';
 import {
+  describeCartAge,
   describeGroupedUnavailable,
   describeTripMarker,
   resolveActiveTrip,
+  staleCart,
   tripMarkerFor,
 } from '../utils/activeTrip';
 import { InlineAction } from '../components/InlineAction';
@@ -218,6 +220,8 @@ export function GroceryScreen() {
   const lists = useGroceryStore(useShallow(s => s.lists));
   const listEntries = useGroceryStore(useShallow(s => s.listEntries));
   const activeListId = useGroceryStore(s => s.activeListId);
+  const dayResetTime = useSettingsStore(s => s.dayResetTime);
+  const [clockStamp, setClockStamp] = useState(() => Date.now());
   /**
    * The trolley this screen is showing — the rows of the active list, and only
    * those. `items` beside it stays the whole catalog, which is what the sheets
@@ -506,6 +510,9 @@ export function GroceryScreen() {
   useFocusEffect(
     useCallback(() => {
       checkTripExpiry();
+      // Whether the cart has gone quiet depends on the clock, which no memo's
+      // inputs would notice moving: re-read it whenever the screen is returned to.
+      setClockStamp(Date.now());
     }, [checkTripExpiry])
   );
 
@@ -615,6 +622,29 @@ export function GroceryScreen() {
   );
 
   const checkedCount = useMemo(() => listRows.filter(i => i.checked).length, [listRows]);
+
+  // A cart left over from an earlier shop. Not while a trip is running, which
+  // already says where you are, and never an inference about the store.
+  const stale = useMemo(() => {
+    if (activeTripShop) return null;
+    const found = staleCart(listEntries, activeListId, new Date(clockStamp));
+    return found
+      ? { count: found.count, ageLabel: describeCartAge(found.since, new Date(clockStamp), dayResetTime) }
+      : null;
+  }, [activeTripShop, listEntries, activeListId, clockStamp, dayResetTime]);
+
+  // Unchecks the whole cart, one undo for all of it. The undo re-checks them,
+  // which stamps the cart as just checked: it is back in the cart, not back in time.
+  const handlePutBackCart = useCallback(() => {
+    const ids = listRows.filter(i => i.checked).map(i => i.id);
+    if (ids.length === 0) return;
+    const store = useGroceryStore.getState();
+    store.setCheckedMany(ids, false);
+    store.setLastAction({
+      label: `${ids.length} ${ids.length === 1 ? 'item' : 'items'} put back on the list`,
+      undo: () => useGroceryStore.getState().setCheckedMany(ids, true),
+    });
+  }, [listRows]);
 
   /**
    * "Finish the shop" asked for from somewhere that hasn't got the sheet — the
@@ -1753,6 +1783,8 @@ export function GroceryScreen() {
         onOpenSheet={() => setTripOpen(true)}
         checkedCount={checkedCount}
         onFinish={() => setFinishOpen(true)}
+        stale={stale}
+        onPutBack={handlePutBackCart}
       />
     );
 

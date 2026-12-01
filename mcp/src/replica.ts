@@ -7390,7 +7390,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
       db.dbTransaction(() => {
         if (!entries.some(e => e.itemId === subItemId && e.listId === listId)) {
           db.dbUpdateGroceryItem({ ...sub, quantity: q ?? sub.quantity, quantityFromRecipe: q ? item.quantityFromRecipe : sub.quantityFromRecipe, lastAddedAt: now });
-          db.dbSetGroceryListEntry({ ...entry, itemId: subItemId, checked: false, addedAt: now });
+          db.dbSetGroceryListEntry({ ...entry, itemId: subItemId, checked: false, checkedAt: null, addedAt: now });
         }
         db.dbUpdateGroceryItem({ ...item, quantity: item.quantityFromRecipe ? null : item.quantity, quantityFromRecipe: false, sourceRecipeId: null, sourceRecipeTitle: null });
         db.dbDeleteGroceryListEntry(itemId, listId);
@@ -7669,7 +7669,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
       const entry = db.dbGetAllGroceryListEntries().find(e => e.itemId === id && e.listId === listId);
       if (!entry) throw new Error(`"${item.name}" is not on ${listId === null ? 'the home list' : 'that list'}, so there is nothing to check off.`);
 
-      db.dbSetGroceryListEntry({ ...entry, checked });
+      db.dbSetGroceryListEntry({ ...entry, checked, checkedAt: checked ? new Date().toISOString() : null });
       // Checking one option of an either/or takes the others off this list,
       // as the app's own tick does (resolveChoice).
       if (checked) resolveChoiceOn(id, listId);
@@ -8003,8 +8003,8 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
             const entries = db.dbGetAllGroceryListEntries();
             const entry = entries.find(e => e.itemId === item.id && e.listId === input.listId);
             db.dbSetGroceryListEntry(entry
-              ? { ...entry, checked: true }
-              : { itemId: item.id, listId: input.listId, checked: true, choiceGroup: null, addedAt: nowIso, sortOrder: groceryLists.nextListSortOrder(entries, input.listId) });
+              ? { ...entry, checked: true, checkedAt: entry.checked ? entry.checkedAt : nowIso }
+              : { itemId: item.id, listId: input.listId, checked: true, checkedAt: nowIso, choiceGroup: null, addedAt: nowIso, sortOrder: groceryLists.nextListSortOrder(entries, input.listId) });
             resolveChoiceOn(item.id, input.listId);
             if (line.priceMinor !== undefined && line.priceMinor !== null) priceById[item.id] = line.priceMinor;
             if (line.frozen) frozen.add(item.id);
@@ -8123,7 +8123,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
           // and clearing it never takes it off.
           if (next && change.runningLow && adds && !onHome) {
             db.dbSetGroceryListEntry({
-              itemId: id, listId: null, checked: false, choiceGroup: null, addedAt: nowIso,
+              itemId: id, listId: null, checked: false, checkedAt: null, choiceGroup: null, addedAt: nowIso,
               sortOrder: groceryLists.nextListSortOrder(entries, null),
             });
             changed.push('put on the grocery list');
@@ -8246,7 +8246,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
             db.dbUpdateGroceryItem(next);
             if (adds && !onHome) {
               db.dbSetGroceryListEntry({
-                itemId: id, listId: null, checked: false, choiceGroup: null, addedAt: now.toISOString(),
+                itemId: id, listId: null, checked: false, checkedAt: null, choiceGroup: null, addedAt: now.toISOString(),
                 sortOrder: groceryLists.nextListSortOrder(entries, null),
               });
             }
