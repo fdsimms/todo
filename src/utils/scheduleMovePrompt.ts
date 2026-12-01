@@ -4,6 +4,7 @@ import type { Task, TimeOfDay } from '../types';
 import { useTaskStore } from '../store/useTaskStore';
 import { pullForwardChoice } from './taskMoves';
 import { BUTTON_LABEL } from '../copy/shared';
+import { haptics } from './haptics';
 
 const day = (date: Date) => format(date, 'EEE, MMM d');
 
@@ -116,6 +117,7 @@ export function confirmBulkSetWhen(
   confirmScheduleMove(selected, date ?? null, restart => {
     confirmSegmentScope(selected, timeSegments, scope => {
       bulkSetWhen(ids, date, timeSegments, { restartSchedules: restart, scope });
+      haptics.tap();
       onDone();
     });
   });

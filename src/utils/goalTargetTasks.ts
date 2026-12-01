@@ -1,5 +1,6 @@
 import type { NutrientKey } from '../types';
 import { NUTRIENT_KEYS } from '../types';
+import { FOOD_LOG_LINK_URL } from './foodLog';
 import { figure, shortName } from './limitWarningTasks';
 import { goalNutrientKeys, targetStatus, type NutritionTargets } from './nutritionTargets';
 
@@ -38,7 +39,7 @@ export interface GoalReading {
   reached: boolean;
 }
 
-export const GOAL_TARGET_LINK = 'dundundun://foodlog';
+export const GOAL_TARGET_LINK = FOOD_LOG_LINK_URL;
 
 export const GOAL_TARGET_NOTES =
   'From the food log, against the goal set in Nutrition. It is checked off when the day reaches the goal.';

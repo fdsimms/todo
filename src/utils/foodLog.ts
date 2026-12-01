@@ -13,6 +13,12 @@ import { gramsForLine, hasKnownDensity, panelMultiplier, portionsWithServing } f
 import { formatQuantityAmount, inflectUnit, parseQuantity, rationalToNumber } from './quantity';
 import { measureParsedQuantity, unitBase } from './unitConvert';
 
+/** Opens the Food log. Every generated task about food points here. */
+export const FOOD_LOG_LINK_URL = 'dundundun://foodlog';
+
+/** Opens the Food log with the add sheet already up, for a task asking you to log a meal. */
+export const FOOD_LOG_ADD_LINK_URL = 'dundundun://foodlog?add=1';
+
 /**
  * The food log's rules: what a helping of something works out to, and what a
  * day of them adds up to.
