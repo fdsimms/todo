@@ -5,6 +5,8 @@ jest.mock('react-native', () => ({ Alert: { alert: jest.fn() } }));
 jest.mock('../store/useSettingsStore', () => ({
   useSettingsStore: { getState: () => ({ dayResetTime: '00:00', weekStartsOn: 0 }) },
 }));
+const mockTap = jest.fn();
+jest.mock('../utils/haptics', () => ({ haptics: { tap: (...args: unknown[]) => mockTap(...args) } }));
 const mockBulkSetWhen = jest.fn();
 let mockStoreTasks: Task[] = [];
 jest.mock('../store/useTaskStore', () => ({
@@ -118,6 +120,7 @@ describe('confirmBulkSetWhen', () => {
     buttons()[1].onPress!();
     expect(mockBulkSetWhen).toHaveBeenCalledWith(['a'], at(9), [], { restartSchedules: true, scope: 'series' });
     expect(done).toHaveBeenCalled();
+    expect(mockTap).toHaveBeenCalledTimes(1);
   });
 
   it('leaves the selection alone on Cancel', () => {
@@ -127,5 +130,6 @@ describe('confirmBulkSetWhen', () => {
     buttons()[2].onPress?.();
     expect(mockBulkSetWhen).not.toHaveBeenCalled();
     expect(done).not.toHaveBeenCalled();
+    expect(mockTap).not.toHaveBeenCalled();
   });
 });
