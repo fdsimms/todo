@@ -1,6 +1,7 @@
 import type { FoodLogEntry, NutrientKey } from '../types';
 import { NUTRIENT_KEYS } from '../types';
 import { NUTRIENT_LABEL } from './foodNutrition';
+import { FOOD_LOG_LINK_URL } from './foodLog';
 import { LIMIT_ROW_NAME, activeLimits, describeLimit, displayFigure, limitStatus, type LimitStatus, type NutritionTargets } from './nutritionTargets';
 
 /**
@@ -75,7 +76,7 @@ export function limitWarningTitle(reading: LimitReading): string {
 }
 
 /** What opens the Food log, for the task's link button. */
-export const LIMIT_WARNING_LINK = 'dundundun://foodlog';
+export const LIMIT_WARNING_LINK = FOOD_LOG_LINK_URL;
 
 /** How many of the day's biggest contributors the notes name. */
 export const LIMIT_WARNING_TOP_FOODS = 3;
