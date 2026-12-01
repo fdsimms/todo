@@ -56,6 +56,23 @@ describe('archiving', () => {
     expect(dbSetSetting).toHaveBeenCalledWith('medication_archived', '["valtrex"]');
   });
 
+  it('registers an undo that restores it, and a redo that archives it again', () => {
+    state().archiveMedication('Valtrex');
+    expect(state().lastAction?.label).toBe('Stopped Valtrex');
+    expect(state().lastAction?.announce).toBe(true);
+    state().undoLastAction();
+    expect(state().archived).toEqual([]);
+    state().redoLastUndone();
+    expect(state().archived).toEqual(['valtrex']);
+  });
+
+  it('registers no undo when it was already archived', () => {
+    state().archiveMedication('Valtrex');
+    state().setLastAction(null);
+    state().archiveMedication('valtrex');
+    expect(state().lastAction).toBeNull();
+  });
+
   it('archives a name once', () => {
     state().archiveMedication('Valtrex');
     state().archiveMedication('valtrex');
