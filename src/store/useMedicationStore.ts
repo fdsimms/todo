@@ -436,6 +436,14 @@ export const useMedicationStore = create<MedicationStore>((set, get) => ({
     const key = medicationKey(name);
     if (!key || get().archived.includes(key)) return;
     writeArchived(set, [...get().archived, key]);
+    // Announced so the UndoBar offers it: a swipe moves the row out of the list,
+    // and the bar is how the person sees where it went and takes it back.
+    get().setLastAction({
+      label: `Stopped ${name.trim()}`,
+      undo: () => get().unarchiveMedication(name),
+      redo: () => get().archiveMedication(name),
+      announce: true,
+    });
   },
 
   unarchiveMedication(name) {
