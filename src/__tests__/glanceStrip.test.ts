@@ -183,4 +183,8 @@ describe('what a chip says about its figure', () => {
     const chip = mealsChip([cell('breakfast', 'logged'), cell('lunch', 'empty'), cell('dinner', 'skipped')]);
     expect(chip).toMatchObject({ settled: 2, total: 3, figure: 2 });
   });
+  it('fills each pip for its own meal, not left to right', () => {
+    const chip = mealsChip([cell('breakfast', 'empty'), cell('lunch', 'logged'), cell('dinner', 'planned')]);
+    expect(chip?.pips).toEqual([false, true, false]);
+  });
 });

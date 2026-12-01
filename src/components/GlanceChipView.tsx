@@ -39,7 +39,7 @@ interface Props {
  *   glides to a new length, and turns orange near the limit and red over it,
  *   with one small pulse as it crosses either line.
  * - **Pips**, for a chip that counts things done (Meals): one per meal, each
- *   popping as it fills. Finishing the last one sweeps a gold glint across the
+ *   filled when that meal is settled and popping as it fills. Finishing the last one sweeps a gold glint across the
  *   chip and pulses it once, and the tint it carried while meals were left
  *   fades out.
  * - **The figure** rolls (`AnimatedNumber`) rather than swapping.
@@ -128,10 +128,10 @@ export function GlanceChipView({ chip, icon, on, onPress }: Props) {
         {chip.value !== null && (
           <AnimatedNumber text={chip.value} value={chip.figure ?? null} style={styles.value} />
         )}
-        {chip.total !== undefined && chip.settled !== undefined && chip.total > 0 && (
+        {chip.pips !== undefined && chip.pips.length > 0 && (
           <View style={styles.pips} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-            {Array.from({ length: chip.total }, (_, i) => (
-              <Pip key={i} filled={i < chip.settled!} />
+            {chip.pips.map((filled, i) => (
+              <Pip key={i} filled={filled} />
             ))}
           </View>
         )}

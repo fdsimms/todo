@@ -79,9 +79,11 @@ export interface GlanceChip {
   tone?: BiostatsMark['tone'];
   /** The number behind `value` (a percent, a count), so a change rolls up or down. Absent when the value isn't a number. */
   figure?: number;
-  /** For a chip that counts things done: how many are, of how many. The Meals chip draws one pip per meal from these. */
+  /** For a chip that counts things done: how many are, of how many. The chip rolls and celebrates from these. */
   settled?: number;
   total?: number;
+  /** One entry per thing counted, in order, true when that one is done. The Meals chip draws a pip per meal from these, so a skipped breakfast leaves the first pip empty rather than the last. */
+  pips?: boolean[];
 }
 
 /** The longest on-call line a chip repeats; a longer one is left to the card. */
@@ -130,7 +132,11 @@ export function biostatsChip(collapsed: BiostatsCollapsed): GlanceChip {
 
 /** How many of a day's meals are settled: eaten or logged, or skipped on purpose. */
 export function mealsSettled(cells: readonly MealStripCell[]): number {
-  return cells.filter(c => isMealStripDone(c) || c.state === 'skipped').length;
+  return cells.filter(isMealSettled).length;
+}
+
+function isMealSettled(c: MealStripCell): boolean {
+  return isMealStripDone(c) || c.state === 'skipped';
 }
 
 /**
@@ -149,6 +155,7 @@ export function mealsChip(cells: readonly MealStripCell[]): GlanceChip | null {
     figure: settled,
     settled,
     total: cells.length,
+    pips: cells.map(isMealSettled),
   };
 }
 
