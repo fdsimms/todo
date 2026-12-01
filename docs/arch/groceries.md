@@ -914,7 +914,9 @@ bought.
   through, so cancelling the finish sheet leaves the row in the cart rather than half undoing it.
 - **"Add to cart" in the add menu** opens the ordinary add sheet with `intoCart`, which ticks what the
   field adds. It is offered only while shopping (a trip is running, or something is already ticked),
-  so it never sits beside "Add an item" on a list nobody is shopping from.
+  so it never sits beside "Add an item" on a list nobody is shopping from. A tap on the button is
+  always "Add an item" (`tapKey="item"`); the cart add is a hold away, because "something is already
+  ticked" outlives any trip and a tap that ticked what you typed put new items in a days-old cart.
 - **"Replaced by" offers a narrow set** (`substituteCandidates`): the row's usual substitute, then
   incidentals. The old prompt offered the whole trolley, which meant paper towels for skyr, and a
   later version added same-aisle rows already on the list, which meant oat milk for tofu. A row that

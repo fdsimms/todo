@@ -1968,9 +1968,10 @@ export function GroceryScreen() {
           channel={fabIntentChannel}
           items={addMenuItems}
           onSelect={handleAddMenuSelect}
-          // A tap adds the way the bottom entry does, the one nearly every
-          // press is for; the recipe and the scanner are a hold away.
-          tapKey={shopping ? 'cart' : 'item'}
+          // A tap always puts the item on the list, unticked. "Add to cart" is a
+          // hold away: `shopping` is true for any ticked row, so a cart left over
+          // from days ago used to turn every tap into "already bought".
+          tapKey="item"
           accessibilityLabel="Add groceries"
           drag={fabDrag}
           dragHint="Drop on the list to add an item there. Drop on the button to cancel."
