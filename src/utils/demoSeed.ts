@@ -86,7 +86,7 @@ import { produceNudgeNotes, produceNudgeTitle } from './produceNudgeTasks';
 import { produceFloorNotes, produceFloorTitle } from './produceFloorTasks';
 import { GOAL_TARGET_LINK, goalTargetNotes, goalTargetSourceId, goalTargetTitle } from './goalTargetTasks';
 import { LIMIT_WARNING_LINK, LIMIT_WARNING_NOTES, limitWarningTitle } from './limitWarningTasks';
-import { helpingNutrition, scalePanelToAmount } from './foodLog';
+import { FOOD_LOG_ADD_LINK_URL, helpingNutrition, scalePanelToAmount } from './foodLog';
 import { waterHelping } from './waterLog';
 import { cookedDishGrams, mealHelping, weighedHelping } from './mealLog';
 import { perServing, recipeNutrition } from './recipeNutrition';
@@ -2258,6 +2258,7 @@ export function seedDemoData(): void {
     notes: SNACK_NUDGE_NOTES,
     dueDate: today.toISOString(),
     category: 'Health',
+    linkUrl: FOOD_LOG_ADD_LINK_URL,
     ...generatedBy('snackNudge', dayKeyOf(today)),
   });
 
@@ -2269,6 +2270,7 @@ export function seedDemoData(): void {
     notes: produceNudgeNotes({ servings: 1.5, unmeasured: 0 }, []),
     dueDate: today.toISOString(),
     category: 'Health',
+    linkUrl: FOOD_LOG_ADD_LINK_URL,
     ...generatedBy('produceNudge', dayKeyOf(today)),
   });
 

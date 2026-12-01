@@ -16387,6 +16387,7 @@ describe('quota tasks', () => {
           run();
           expect(snackTasks()).toHaveLength(1);
           expect(snackTasks()[0].title).toBe('Have a snack (600 of 2,000 kcal logged)');
+          expect(snackTasks()[0].linkUrl).toBe('dundundun://foodlog?add=1');
         });
 
         it('writes nothing before the hour', () => {
