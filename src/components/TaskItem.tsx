@@ -2107,7 +2107,15 @@ const TaskItemRow = React.memo(function TaskItem({
   // glyph rather than joining asksOnComplete's "?": that one means the tap
   // doesn't complete anything until it's answered, and this one always does.
   const offersMealLog = offersMealLogOnCompletion(task, mealLogPromptEnabled);
-  const logChips = completionLogChips(task, mealLogPromptEnabled);
+  // A row ticked live stays on screen for the completion hold, but the store
+  // has already marked it completed, and `completionLogChips` returns nothing
+  // for a completed task. The stepper vanished under the finger while the row
+  // stayed, so the next tap in a run landed on whatever moved up. Keep the chips
+  // drawn (inert, see `disabled` below) for the hold. A task handed in already
+  // completed (Calendar) never showed them, hence the mount-time check.
+  const mountedCompleted = useRef(task.completed);
+  const holdLogChips = completing && task.completed && !mountedCompleted.current;
+  const logChips = completionLogChips(holdLogChips ? { ...task, completed: false } : task, mealLogPromptEnabled);
   const savedMealName = useSavedMealsStore(st =>
     task.logSavedMealId ? st.meals.find(m => m.id === task.logSavedMealId)?.name ?? 'saved meal' : 'saved meal');
 
@@ -4222,6 +4230,7 @@ const TaskItemRow = React.memo(function TaskItem({
           key={chip.kind}
           servings={chip.servings}
           meal={savedMealName}
+          disabled={holdLogChips}
           onChange={servings => updateTask(task.id, { logSavedMealServings: servings })}
         />
       ) : chip.stepper ? (
@@ -4231,6 +4240,7 @@ const TaskItemRow = React.memo(function TaskItem({
           unit={chip.stepper.unit}
           step={chip.stepper.step}
           medication={task.medicationName ?? 'medication'}
+          disabled={holdLogChips}
           onChange={amount => updateTask(task.id, { medicationAmount: amount })}
           onOpenSheet={() => setShowDoseSheet(true)}
         />
@@ -4238,7 +4248,7 @@ const TaskItemRow = React.memo(function TaskItem({
         <HoverTouchable
           key={chip.kind}
           style={styles.logsChip}
-          disabled={!chip.editable}
+          disabled={!chip.editable || holdLogChips}
           onPress={() => { haptics.tap(); setShowDoseSheet(true); }}
           activeOpacity={interaction.activeOpacity}
           accessibilityRole={chip.editable ? 'button' : undefined}

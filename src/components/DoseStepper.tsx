@@ -27,6 +27,8 @@ interface Props {
   /** Tapping the amount opens the full dose sheet, where the unit can change too. */
   onOpenSheet: () => void;
   medication: string;
+  /** Draws the pill but ignores presses, while the row is finishing its completion. */
+  disabled?: boolean;
 }
 
 /**
@@ -41,7 +43,7 @@ interface Props {
  * A counted unit steps by 1; a measured one (g, mg, ml) by `doseStep`
  * (`completionLogChips`' `stepper`).
  */
-export function DoseStepper({ amount, unit, step: stepSize, onChange, onOpenSheet, medication }: Props) {
+export function DoseStepper({ amount, unit, step: stepSize, onChange, onOpenSheet, medication, disabled = false }: Props) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const label = formatDose({ amount, unit, strength: null }) ?? `${amount} ${unit}`;
@@ -55,7 +57,7 @@ export function DoseStepper({ amount, unit, step: stepSize, onChange, onOpenShee
   };
 
   const key = (delta: number, icon: 'remove' | 'add', verb: string) => {
-    const enabled = canStep(amount, delta * stepSize, range);
+    const enabled = !disabled && canStep(amount, delta * stepSize, range);
     return (
       <PressableScale
         style={[styles.key, !enabled && styles.keyDisabled]}
@@ -75,6 +77,7 @@ export function DoseStepper({ amount, unit, step: stepSize, onChange, onOpenShee
       {key(-1, 'remove', 'Decrease')}
       <TouchableOpacity
         onPress={() => { haptics.tap(); onOpenSheet(); }}
+        disabled={disabled}
         activeOpacity={interaction.activeOpacity}
         accessibilityRole="button"
         accessibilityLabel={`Logs ${label}. Change the unit`}

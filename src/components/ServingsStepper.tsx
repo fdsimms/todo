@@ -13,6 +13,8 @@ interface Props {
   onChange: (servings: number) => void;
   /** The saved meal's name, for the keys' accessibility labels. */
   meal: string;
+  /** Draws the pill but ignores presses, while the row is finishing its completion. */
+  disabled?: boolean;
 }
 
 /**
@@ -22,7 +24,7 @@ interface Props {
  * through `hitSlop`. Unlike a dose there is no sheet behind the label, since a
  * saved meal has no unit to change.
  */
-export function ServingsStepper({ servings, onChange, meal }: Props) {
+export function ServingsStepper({ servings, onChange, meal, disabled = false }: Props) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
 
@@ -34,7 +36,7 @@ export function ServingsStepper({ servings, onChange, meal }: Props) {
   };
 
   const key = (delta: number, icon: 'remove' | 'add', verb: string) => {
-    const enabled = canStep(servings, delta, SERVINGS_RANGE);
+    const enabled = !disabled && canStep(servings, delta, SERVINGS_RANGE);
     return (
       <PressableScale
         style={[styles.key, !enabled && styles.keyDisabled]}
