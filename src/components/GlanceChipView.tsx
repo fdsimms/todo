@@ -18,7 +18,7 @@ import { useColors } from '../theme/ThemeContext';
 import { animation, spacing, font, fontWeight, radius, border, iconSize, type Colors } from '../theme';
 import { useReduceMotion } from '../utils/useReduceMotion';
 import { useRestKey } from '../hooks/useRestKey';
-import type { GlanceChip } from '../utils/glanceStrip';
+import type { GlanceChip, GlancePip } from '../utils/glanceStrip';
 
 interface Props {
   chip: GlanceChip;
@@ -130,8 +130,8 @@ export function GlanceChipView({ chip, icon, on, onPress }: Props) {
         )}
         {chip.pips !== undefined && chip.pips.length > 0 && (
           <View style={styles.pips} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-            {chip.pips.map((filled, i) => (
-              <Pip key={i} filled={filled} />
+            {chip.pips.map((kind, i) => (
+              <Pip key={i} kind={kind} />
             ))}
           </View>
         )}
@@ -140,8 +140,9 @@ export function GlanceChipView({ chip, icon, on, onPress }: Props) {
   );
 }
 
-/** One meal's dot: it pops as it fills, and sits plain when it mounts filled. */
-function Pip({ filled }: { filled: boolean }) {
+/** One meal's dot: it pops as it fills, and sits plain when it mounts filled. A skipped meal is a ring, so it differs by shape as well as color. */
+function Pip({ kind }: { kind: GlancePip }) {
+  const filled = kind !== 'open';
   const colors = useColors();
   const reduceMotion = useReduceMotion();
   const scale = useSharedValue(1);
@@ -160,7 +161,9 @@ function Pip({ filled }: { filled: boolean }) {
     <Reanimated.View
       style={[
         pipStyles.pip,
-        { backgroundColor: filled ? colors.done : colors.controlBorder },
+        kind === 'skipped'
+          ? { borderWidth: 1.5, borderColor: colors.done }
+          : { backgroundColor: kind === 'done' ? colors.done : colors.controlBorder },
         style,
       ]}
     />

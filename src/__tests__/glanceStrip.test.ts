@@ -185,6 +185,11 @@ describe('what a chip says about its figure', () => {
   });
   it('fills each pip for its own meal, not left to right', () => {
     const chip = mealsChip([cell('breakfast', 'empty'), cell('lunch', 'logged'), cell('dinner', 'planned')]);
-    expect(chip?.pips).toEqual([false, true, false]);
+    expect(chip?.pips).toEqual(['open', 'done', 'open']);
+  });
+  it('draws a skipped meal as its own kind of pip', () => {
+    const chip = mealsChip([cell('breakfast', 'skipped'), cell('lunch', 'eaten'), cell('dinner', 'planned')]);
+    expect(chip?.pips).toEqual(['skipped', 'done', 'open']);
+    expect(chip?.settled).toBe(2);
   });
 });

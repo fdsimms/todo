@@ -63,6 +63,9 @@ export function applyGlanceModes(
   };
 }
 
+/** How one counted thing is drawn: `done` a filled dot, `skipped` a ring, `open` a gray dot. */
+export type GlancePip = 'done' | 'skipped' | 'open';
+
 export interface GlanceChip {
   id: GlanceId;
   /** The chip's name: "On call", "Steps", "Meals". */
@@ -82,8 +85,8 @@ export interface GlanceChip {
   /** For a chip that counts things done: how many are, of how many. The chip rolls and celebrates from these. */
   settled?: number;
   total?: number;
-  /** One entry per thing counted, in order, true when that one is done. The Meals chip draws a pip per meal from these, so a skipped breakfast leaves the first pip empty rather than the last. */
-  pips?: boolean[];
+  /** One entry per thing counted, in order. The Meals chip draws a pip per meal from these: a filled dot for one eaten, a ring for one skipped on purpose, a gray dot for one still open. Position follows the meal, so a skipped breakfast is the first pip, not the last. */
+  pips?: GlancePip[];
 }
 
 /** The longest on-call line a chip repeats; a longer one is left to the card. */
@@ -139,6 +142,10 @@ function isMealSettled(c: MealStripCell): boolean {
   return isMealStripDone(c) || c.state === 'skipped';
 }
 
+function mealPip(c: MealStripCell): GlancePip {
+  return isMealStripDone(c) ? 'done' : c.state === 'skipped' ? 'skipped' : 'open';
+}
+
 /**
  * Meals, always present while the meal strip is on, so the figure is there to
  * read at 3/3 as well as at 0/3. It is tinted only while a meal is still open.
@@ -155,7 +162,7 @@ export function mealsChip(cells: readonly MealStripCell[]): GlanceChip | null {
     figure: settled,
     settled,
     total: cells.length,
-    pips: cells.map(isMealSettled),
+    pips: cells.map(mealPip),
   };
 }
 
