@@ -6387,6 +6387,9 @@ const TaskItemRow = React.memo(function TaskItem({
               return prev ? getTaskDayStart(new Date(prev)).getTime() : null;
             })();
             const moved = task.pinned && (picked?.getTime() ?? null) !== previousDay;
+            // The row usually leaves its list on a move, so the buzz is the
+            // physical confirmation that it went (a time-of-day-only change too).
+            haptics.tap();
             // The user just picked this date, so a task pulled onto today by
             // it must not read as unseen — see updateTask's transitionedIntoNew.
             updateTask(
