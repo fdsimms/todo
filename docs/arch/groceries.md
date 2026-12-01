@@ -826,6 +826,16 @@ which rows you don't usually get here.
   watched you buy tahini anywhere is ignorance, not evidence. Marking those would caption most of
   the list on anyone's first trip, which is how the feature would come to read as noise. Same
   discipline as `shoppingTrip.ts`.
+- **A cart nobody has touched for a trip's length is named, never ended for you** (`staleCart`,
+  `describeCartAge`, `StartTripPrompt`'s `stale`). A trip expires on its own (`TRIP_MAX_MS`) but a
+  checked row never does, and "something is checked" is what the screen reads as shopping, so a
+  forgotten cart used to sit there for days. `GroceryListEntry.checkedAt` is when a row was checked;
+  once the **newest** check on the list is `TRIP_MAX_MS` old the card above the list says "Your cart
+  is from Saturday" with Finish and Put back (uncheck all, one undo). Newest, not oldest, so a
+  carrot left from Saturday can't call a shop begun ten minutes ago stale. Nothing finishes or
+  unchecks on its own: finishing records purchases and pantry stock, and a wrong guess about what
+  was bought corrupts that. A checked row with no `checkedAt` is "age unknown" and never stale; rows
+  already checked when the column arrived were stamped once at upgrade (`grocery_checked_at_backfill_done`).
 - **The banner is a sibling of the list, not its `ListHeaderComponent`.** A mode indicator that
   scrolls away is one you can't find to turn off, and it's the answer to "why does this row say
   that" at the moment you're looking at the row. The two never render together: the card is for
@@ -914,7 +924,9 @@ bought.
   through, so cancelling the finish sheet leaves the row in the cart rather than half undoing it.
 - **"Add to cart" in the add menu** opens the ordinary add sheet with `intoCart`, which ticks what the
   field adds. It is offered only while shopping (a trip is running, or something is already ticked),
-  so it never sits beside "Add an item" on a list nobody is shopping from.
+  so it never sits beside "Add an item" on a list nobody is shopping from. A tap on the button is
+  always "Add an item" (`tapKey="item"`); the cart add is a hold away, because "something is already
+  ticked" outlives any trip and a tap that ticked what you typed put new items in a days-old cart.
 - **"Replaced by" offers a narrow set** (`substituteCandidates`): the row's usual substitute, then
   incidentals. The old prompt offered the whole trolley, which meant paper towels for skyr, and a
   later version added same-aisle rows already on the list, which meant oat milk for tofu. A row that

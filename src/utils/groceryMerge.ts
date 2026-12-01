@@ -13,6 +13,22 @@ import { GROCERY_VARIANT_MAX_LENGTH } from '../types';
  */
 
 /**
+ * When a merged entry was ticked. Both rows ticked: the earlier time, since the
+ * cart is as old as its oldest tick. One ticked: that one's own. Neither: null,
+ * which is what an unchecked entry carries.
+ */
+function mergedCheckedAt(a: GroceryListEntry, b: GroceryListEntry): string | null {
+  if (a.checked && b.checked) {
+    if (!a.checkedAt) return b.checkedAt;
+    if (!b.checkedAt) return a.checkedAt;
+    return a.checkedAt < b.checkedAt ? a.checkedAt : b.checkedAt;
+  }
+  if (a.checked) return a.checkedAt;
+  if (b.checked) return b.checkedAt;
+  return null;
+}
+
+/**
  * The later of two ISO stamps, treating null as older than any of them —
  * i.e. an explicit assertion always beats no assertion. Used for every "which
  * of two timestamps wins" question, including `onHandUntil`:
@@ -376,7 +392,7 @@ export function planMergeItems(fromId: string, intoId: string, rows: MergeRows):
     .map(e => {
       const own = beforeListEntries.find(o => o.itemId === intoId && o.listId === e.listId);
       if (own) mergedInto.add(e.listId);
-      return ungroup(own ? { ...own, checked: own.checked || e.checked } : { ...e, itemId: intoId });
+      return ungroup(own ? { ...own, checked: own.checked || e.checked, checkedAt: mergedCheckedAt(own, e) } : { ...e, itemId: intoId });
     });
   for (const own of beforeListEntries) {
     if (own.itemId !== intoId || mergedInto.has(own.listId)) continue;

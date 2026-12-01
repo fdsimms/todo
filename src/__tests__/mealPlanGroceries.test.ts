@@ -1472,7 +1472,7 @@ describe('mealCreditIds', () => {
 
 describe('rowsLeftBehind', () => {
   const home = (i: GroceryItem, checked = false): GroceryListEntry => ({
-    itemId: i.id, listId: null, checked, sortOrder: 0, choiceGroup: null, addedAt: i.createdAt,
+    itemId: i.id, listId: null, checked, sortOrder: 0, choiceGroup: null, checkedAt: null, addedAt: i.createdAt,
   });
   const credited = (name: string, recipeId: string, overrides: Partial<GroceryItem> = {}) =>
     item({ name, sourceRecipeId: recipeId, sourceRecipeTitle: 'Tacos', quantity: '8', quantityFromRecipe: true, ...overrides });

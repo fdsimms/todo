@@ -352,6 +352,7 @@ export function planGroceryAdd(
       itemId,
       listId,
       checked: false,
+      checkedAt: null,
       sortOrder: nextListSortOrder(listEntries, listId),
       choiceGroup,
       addedAt: now,

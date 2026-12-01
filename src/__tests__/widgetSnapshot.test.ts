@@ -74,7 +74,7 @@ const makeEntry = (overrides: Partial<GroceryListEntry> = {}): GroceryListEntry 
   checked: false,
   sortOrder: 0,
   choiceGroup: null,
-  addedAt: NOW.toISOString(),
+  checkedAt: null, addedAt: NOW.toISOString(),
   ...overrides,
 });
 

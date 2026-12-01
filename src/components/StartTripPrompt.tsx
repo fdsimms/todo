@@ -16,6 +16,15 @@ interface Props {
   checkedCount: number;
   /** Opens `FinishShoppingSheet`. Only called with something in the trolley. */
   onFinish: () => void;
+  /**
+   * A cart nobody has added to for longer than a trip lasts (`staleCart`), with
+   * the day it names. It replaces the Start shopping row until the cart is
+   * finished or put back, so a leftover cart is dealt with rather than scrolled
+   * past. Null for an ordinary cart or none.
+   */
+  stale?: { count: number; ageLabel: string } | null;
+  /** Unchecks every row in the stale cart. Only called when `stale` is set. */
+  onPutBack?: () => void;
 }
 
 /**
@@ -64,7 +73,7 @@ interface Props {
  * gated on `suggestable` being non-empty — someone with no stores recorded can
  * still tick a list off, and they'd have no way to finish it at all.
  */
-export function StartTripPrompt({ suggestable, onOpenSheet, checkedCount, onFinish }: Props) {
+export function StartTripPrompt({ suggestable, onOpenSheet, checkedCount, onFinish, stale, onPutBack }: Props) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
 
@@ -75,6 +84,38 @@ export function StartTripPrompt({ suggestable, onOpenSheet, checkedCount, onFini
     haptics.tap();
     onFinish();
   };
+
+  if (stale && onPutBack) {
+    const them = stale.count === 1 ? 'it' : 'them';
+    return (
+      <View style={styles.card}>
+        <View>
+          <Text style={styles.title}>Your cart is from {stale.ageLabel}</Text>
+          <Text style={styles.staleBody}>
+            {stale.count === 1 ? '1 item has' : `${stale.count} items have`} been in your cart since then.
+            {' '}Finish to record {them} as bought, or put {them} back on the list.
+          </Text>
+        </View>
+        <View style={styles.staleButtons}>
+          <PressableScale
+            style={[styles.finishButton, styles.staleButton]}
+            onPress={handleFinish}
+            accessibilityLabel={`Finish shopping, ${checkedCount} in cart`}
+          >
+            <Ionicons name="bag-check-outline" size={iconSize.sm} color={colors.onAccent} />
+            <Text style={styles.finishText}>Finish · {checkedCount} in cart</Text>
+          </PressableScale>
+          <PressableScale
+            style={[styles.finishButton, styles.staleButton, styles.putBackButton]}
+            onPress={() => { haptics.tap(); onPutBack(); }}
+            accessibilityLabel={`Put ${stale.count} ${stale.count === 1 ? 'item' : 'items'} back on the list`}
+          >
+            <Text style={styles.putBackText}>Put back</Text>
+          </PressableScale>
+        </View>
+      </View>
+    );
+  }
 
   const startRow = suggestable.length > 0 && (
     <TouchableOpacity
@@ -150,5 +191,10 @@ function makeStyles(colors: Colors) {
       borderRadius: radius.full,
     },
     finishText: { color: colors.onAccent, fontSize: font.sm, fontWeight: fontWeight.bold },
+    staleBody: { color: colors.textSecondary, fontSize: font.sm, marginTop: spacing.xxs },
+    staleButtons: { flexDirection: 'row', gap: spacing.sm },
+    staleButton: { flex: 1 },
+    putBackButton: { backgroundColor: colors.bgTertiary },
+    putBackText: { color: colors.text, fontSize: font.sm, fontWeight: fontWeight.bold },
   });
 }

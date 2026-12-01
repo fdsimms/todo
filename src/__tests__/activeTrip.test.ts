@@ -8,9 +8,11 @@ import {
   tripMarkerFor,
   describeTripMarker,
   describeGroupedUnavailable,
+  staleCart,
+  describeCartAge,
 } from '../utils/activeTrip';
 import { groceryNameKey } from '../utils/groceryParse';
-import type { GroceryItem, ItemShopLink, ItemSubLink, Shop } from '../types';
+import type { GroceryItem, GroceryListEntry, ItemShopLink, ItemSubLink, Shop } from '../types';
 
 function makeShop(name: string, overrides: Partial<Shop> = {}): Shop {
   return {
@@ -674,5 +676,66 @@ describe('tripMarkerFor and a store\'s aisle range', () => {
     expect(describeGroupedUnavailable({ kind: 'outOfRange', shop: cvs, substitute: jerky })).toBe(
       'or Jerky'
     );
+  });
+});
+
+describe('staleCart', () => {
+  const now = new Date(2026, 11, 1, 14, 0);
+  const entry = (over: Partial<GroceryListEntry>): GroceryListEntry => ({
+    itemId: 'a', listId: null, checked: true, sortOrder: 0, choiceGroup: null,
+    addedAt: '2026-11-20T09:00', checkedAt: '2026-11-24T10:00', ...over,
+  });
+
+  it('is null for an empty cart', () => {
+    expect(staleCart([entry({ checked: false, checkedAt: null })], null, now)).toBeNull();
+  });
+
+  it('names a cart whose newest check is older than a trip can live', () => {
+    const result = staleCart([entry({ itemId: 'a' }), entry({ itemId: 'b', checkedAt: '2026-11-25T08:00' })], null, now);
+    expect(result?.count).toBe(2);
+    expect(result?.since).toBe(new Date(2026, 10, 25, 8).toISOString());
+  });
+
+  it('is judged on the newest check, so one old row does not hide a shop under way', () => {
+    const recent = new Date(2026, 11, 1, 12).toISOString();
+    expect(staleCart([entry({ itemId: 'a' }), entry({ itemId: 'b', checkedAt: recent })], null, now)).toBeNull();
+  });
+
+  it('is stale exactly at the trip limit and not a moment before', () => {
+    const justInside = new Date(now.getTime() - TRIP_MAX_MS + 1).toISOString();
+    const atLimit = new Date(now.getTime() - TRIP_MAX_MS).toISOString();
+    expect(staleCart([entry({ checkedAt: justInside })], null, now)).toBeNull();
+    expect(staleCart([entry({ checkedAt: atLimit })], null, now)).not.toBeNull();
+  });
+
+  it('never calls a cart stale when no checked row knows its age', () => {
+    expect(staleCart([entry({ checkedAt: null })], null, now)).toBeNull();
+  });
+
+  it('counts a row with no age toward the cart but is decided by the rows that have one', () => {
+    const result = staleCart([entry({ itemId: 'a', checkedAt: null }), entry({ itemId: 'b' })], null, now);
+    expect(result?.count).toBe(2);
+  });
+
+  it('reads only the trolley on screen', () => {
+    expect(staleCart([entry({ listId: 'trip' })], null, now)).toBeNull();
+    expect(staleCart([entry({ listId: 'trip' })], 'trip', now)?.count).toBe(1);
+  });
+});
+
+describe('describeCartAge', () => {
+  const now = new Date(2026, 11, 1, 14, 0); // Tuesday
+  const at = (y: number, mo: number, d: number, h = 10) => new Date(y, mo, d, h).toISOString();
+
+  it('says earlier today, yesterday, a weekday, then a date', () => {
+    expect(describeCartAge(at(2026, 11, 1, 6), now, '04:00')).toBe('earlier today');
+    expect(describeCartAge(at(2026, 10, 30), now, '04:00')).toBe('yesterday');
+    expect(describeCartAge(at(2026, 10, 28), now, '04:00')).toBe('Saturday');
+    expect(describeCartAge(at(2026, 10, 20), now, '04:00')).toBe('Nov 20');
+  });
+
+  it('keeps a check made after midnight in the previous logical day', () => {
+    // 1 AM Tuesday belongs to Monday's day when the day starts at 4 AM.
+    expect(describeCartAge(new Date(2026, 11, 1, 1).toISOString(), new Date(2026, 11, 1, 14), '04:00')).toBe('yesterday');
   });
 });
