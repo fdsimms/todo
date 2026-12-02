@@ -1,7 +1,10 @@
 // The running total of weight lifted, in a pill under the workout screen's header.
 // It bounces and shows what the set just ticked added (`+225`) for a moment, so
 // logging a set pays off. Nothing happens on the first render, so reopening a
-// session in progress doesn't celebrate sets from earlier.
+// session in progress doesn't celebrate sets from earlier. Both figures share one
+// row, so the bar keeps its height when a bodyweight estimate joins the lifted total.
+// The "bodyweight" word steps aside while the +delta badge is up, which is the one
+// moment the row is too wide for it at 390pt.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Reanimated, { useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
@@ -19,7 +22,7 @@ const COUNT_MS = 350;
 interface Props {
   /** `liftVolumeKg` over the session's sets. Null leaves the lifted line off. */
   volumeKg: number | null;
-  /** `bodyweightVolumeKg` over the session's sets, an estimate shown beneath the lifted total. Null leaves its line off. */
+  /** `bodyweightVolumeKg` over the session's sets, an estimate shown beside the lifted total. Null leaves its line off. */
   bodyweightVolumeKg?: number | null;
   unit: WeightUnit;
 }
@@ -71,36 +74,40 @@ export function WorkoutVolumePill({ volumeKg, bodyweightVolumeKg, unit }: Props)
   ].filter(Boolean).join(', ');
   return (
     <Reanimated.View style={[styles.pill, bump]} accessible accessibilityLabel={spoken}>
-      {target !== null && shown !== null && (
-        <View style={styles.line}>
-          <Ionicons name="barbell" size={iconSize.md} color={colors.accentText} />
-          <Text style={styles.total}>{`${withThousands(shown)} ${unit}`}</Text>
-          <Text style={styles.label}>lifted</Text>
-          {delta !== null && (
-            <View style={styles.badge}>
-              <Text style={styles.badgeText}>{`+${withThousands(delta)}`}</Text>
-            </View>
-          )}
-        </View>
-      )}
-      {bodyweight !== null && (
-        <View style={styles.line}>
-          <Ionicons name="body" size={iconSize.md} color={colors.accentText} />
-          <Text style={target === null ? styles.total : styles.secondaryTotal}>{`${withThousands(bodyweight)} ${unit}`}</Text>
-          <Text style={styles.label}>bodyweight, est.</Text>
-        </View>
-      )}
+      <View style={styles.row}>
+        {target !== null && shown !== null && (
+          <View style={styles.line}>
+            <Ionicons name="barbell" size={iconSize.md} color={colors.accentText} />
+            <Text style={styles.total} numberOfLines={1}>{`${withThousands(shown)} ${unit}`}</Text>
+            <Text style={styles.label} numberOfLines={1}>lifted</Text>
+            {delta !== null && (
+              <View style={styles.badge}>
+                <Text style={styles.badgeText}>{`+${withThousands(delta)}`}</Text>
+              </View>
+            )}
+          </View>
+        )}
+        {bodyweight !== null && (
+          <View style={styles.line}>
+            <Ionicons name="body" size={iconSize.md} color={colors.accentText} />
+            <Text style={target === null ? styles.total : styles.secondaryTotal} numberOfLines={1}>{`~${withThousands(bodyweight)} ${unit}`}</Text>
+            {delta === null && <Text style={[styles.label, styles.shrinks]} numberOfLines={1}>bodyweight</Text>}
+          </View>
+        )}
+      </View>
     </Reanimated.View>
   );
 }
 
 const makeStyles = (colors: Colors) => StyleSheet.create({
   pill: {
-    alignItems: 'center', justifyContent: 'center', gap: spacing.xs,
+    alignItems: 'center', justifyContent: 'center',
     marginHorizontal: spacing.md, marginBottom: spacing.smd, paddingVertical: spacing.sm, paddingHorizontal: spacing.smd,
     borderRadius: radius.full, backgroundColor: colors.accentSubtle,
   },
-  line: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm },
+  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.smd },
+  line: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, flexShrink: 1 },
+  shrinks: { flexShrink: 1 },
   secondaryTotal: { color: colors.accentText, fontSize: font.md, fontWeight: fontWeight.bold, fontVariant: ['tabular-nums'] },
   total: { color: colors.accentText, fontSize: font.lg, fontWeight: fontWeight.bold, fontVariant: ['tabular-nums'] },
   label: { color: colors.textSecondary, fontSize: font.sm },
