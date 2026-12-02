@@ -16,7 +16,7 @@ import {
   type TimelineDragKind,
 } from '../utils/dayTimeline';
 import { MergedCalendarsBadge } from './MergedCalendarsBadge';
-import { MERGED_BADGE_COMPACT_GUTTER, mergedBadgeLabel } from '../utils/mergeCalendarEvents';
+import { MERGED_BADGE_COMPACT_GUTTER, MERGED_BADGE_ROW_HEIGHT, mergedBadgeLabel } from '../utils/mergeCalendarEvents';
 import { MEAL_SLOT_LABELS, type MealPlanEntry } from '../types';
 
 /** How tall one hour of the axis is. */
@@ -30,6 +30,8 @@ const BLOCK_GAP = 2;
 const LOCATION_MIN_HEIGHT = 66;
 /** An address never takes more lines than this, however tall the block. */
 const MAX_LOCATION_LINES = 3;
+/** Tall enough for an hour label's line. */
+const HOUR_ROW_HEIGHT = 16;
 const GUTTER_WIDTH = 52;
 /** One rail's share of the track's left edge: its 3pt line and the gap after it. */
 const RAIL_STEP = 7;
@@ -397,6 +399,12 @@ export function DayTimeline({
           }
 
           const blockHeight = Math.max(MIN_BLOCK_HEIGHT, rawHeight - BLOCK_GAP);
+          // The full pill has a row of its own at the foot, which the address can't use.
+          const blockWidth = trackWidth > 0 ? laneBox(entry, trackWidth, RAIL_STEP).width : Infinity;
+          const badgeLayout = entry.calendarCount > 1 && !isRail
+            ? mergedBadgeLabel(entry.calendarCount, blockHeight, blockWidth).layout
+            : 'none';
+          const badgeRow = badgeLayout === 'row' ? MERGED_BADGE_ROW_HEIGHT : 0;
           return (
             <TouchableOpacity
               key={entry.key}
@@ -430,7 +438,7 @@ export function DayTimeline({
                   styles.blockTitle,
                   isTask ? styles.blockTitleTask : styles.blockTitleEvent,
                   tint !== null && styles.blockTitleTask,
-                  entry.calendarCount > 1 && mergedBadgeLabel(entry.calendarCount, blockHeight).compact && { paddingRight: MERGED_BADGE_COMPACT_GUTTER },
+                  badgeLayout === 'corner' && { paddingRight: MERGED_BADGE_COMPACT_GUTTER },
                 ]}
                 numberOfLines={rawHeight > MIN_BLOCK_HEIGHT * 1.6 ? 2 : 1}
               >
@@ -440,16 +448,16 @@ export function DayTimeline({
                 <Text style={styles.blockTime} numberOfLines={1}>{timeLabel}</Text>
               )}
               {/* The address, once the title, time and a line of it all fit. */}
-              {!isRail && entry.location !== null && rawHeight >= LOCATION_MIN_HEIGHT && (
+              {!isRail && entry.location !== null && rawHeight - badgeRow >= LOCATION_MIN_HEIGHT && (
                 <Text
                   style={styles.blockLocation}
-                  numberOfLines={Math.min(MAX_LOCATION_LINES, Math.floor((rawHeight - LOCATION_MIN_HEIGHT) / lineHeight.xs) + 1)}
+                  numberOfLines={Math.min(MAX_LOCATION_LINES, Math.floor((rawHeight - badgeRow - LOCATION_MIN_HEIGHT) / lineHeight.xs) + 1)}
                 >
                   {entry.location}
                 </Text>
               )}
               {entry.calendarCount > 1 && !isRail && (
-                <MergedCalendarsBadge calendarCount={entry.calendarCount} blockHeight={blockHeight} />
+                <MergedCalendarsBadge calendarCount={entry.calendarCount} blockHeight={blockHeight} blockWidth={blockWidth} />
               )}
               {/* The grip at the foot of a movable event (undrawn): hold and drag
                   it to change when the event ends. Its own press target, so a hold
@@ -544,8 +552,10 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     position: 'absolute',
     left: 0,
     right: 0,
-    // No height of its own, so the rule sits at the hour's offset with the label centered on it.
-    height: 0,
+    // A real height, pulled up by half of it, so the rule sits at the hour's offset with the label
+    // centered on it. A zero-height row left the label to overflow its parent, and it didn't draw.
+    height: HOUR_ROW_HEIGHT,
+    marginTop: -HOUR_ROW_HEIGHT / 2,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,

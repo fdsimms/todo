@@ -9,7 +9,6 @@ import { haptics } from '../utils/haptics';
 import { animateLayout } from '../utils/layoutAnimation';
 import { layoutAllDay } from '../utils/allDaySpans';
 import {
-  capOverlaps,
   cascadeEntries,
   draggedColumn,
   draggedRange,
@@ -22,7 +21,7 @@ import {
   type TimelineDragKind,
 } from '../utils/dayTimeline';
 import type { BusyEvent } from '../utils/calendarBusy';
-import { MERGED_BADGE_COMPACT_GUTTER, mergedBadgeLabel } from '../utils/mergeCalendarEvents';
+import { MERGED_BADGE_COMPACT_GUTTER, MERGED_BADGE_ROW_HEIGHT, mergedBadgeLabel } from '../utils/mergeCalendarEvents';
 import { HoverTouchable } from './HoverTouchable';
 import { MergedCalendarsBadge } from './MergedCalendarsBadge';
 
@@ -31,15 +30,13 @@ const HOUR_HEIGHT = 48;
 const MIN_BLOCK_HEIGHT = 18;
 const BLOCK_GAP = 2;
 /** Wide enough for "12 PM" on one line, which is what lets the hour labels be one line. */
+/** Tall enough for an hour label's line. */
+const HOUR_ROW_HEIGHT = 16;
 const GUTTER_WIDTH = 36;
 /** The screen's edge to the first and last column: the days are what this view is for. */
 const EDGE_INSET = spacing.xs;
 /** How far each step of an overlap sits in from the one beneath it. */
 const CASCADE_STEP = 22;
-/** The same step in the week view, where 22pt would leave a covered block about half its column. */
-const NARROW_CASCADE_STEP = 10;
-/** The "+N" badge on a block that stands in for the entries the week view hides (`capOverlaps`). */
-const MORE_BADGE_HEIGHT = 15;
 /** What a title's lines and the block's own padding cost, for fitting lines in the part of a block left uncovered. */
 const TITLE_LINE_HEIGHT = 15;
 const TITLE_PADDING = 4;
@@ -50,6 +47,8 @@ const RAIL_STEP = 5;
 const RAIL_WIDTH = 3;
 /** The fold toggle's chevron: small enough for "+3" and the arrow to share the 36pt gutter. */
 const MORE_CHEVRON = 12;
+/** The checkbox beside a narrow column's task count, marking the number as tasks. */
+const UNTIMED_ICON = 11;
 /** A rail's header, drawn a line tall; its line starts at its foot. */
 const RAIL_HEADER_HEIGHT = Math.max(MIN_BLOCK_HEIGHT, (RAIL_HEADER_MINUTES / 60) * HOUR_HEIGHT - BLOCK_GAP);
 /** How many all-day events a column shows before the rest are a count. */
@@ -89,8 +88,6 @@ interface Props {
   columns: readonly MultiDayColumn[];
   use24Hour: boolean;
   eventColor: (eventId: string) => string | undefined;
-  /** A day's "+N" badge on a crowded block opens that day. */
-  onPressDay: (dayKey: string) => void;
   onPressEvent: (dayKey: string, eventId: string) => void;
   onPressTask: (taskId: string) => void;
   /** An empty stretch of a column tapped, with the minute it snaps to and the touch's page position. */
@@ -117,12 +114,10 @@ interface Props {
   /** True while a drag holds the finger, for the screen to switch its scroll off (as in DayTimeline). */
   onDragStateChange?: (dragging: boolean) => void;
   /**
-   * The week view: at most this many entries drawn at once in a column, the
-   * rest counted on a "+N" badge that opens the day (`capOverlaps`), and the
-   * header and captions narrowed to fit seven columns. Omit for the three-day
-   * view's cascade, which splits a crowded run into lanes instead.
+   * The week view: overlaps always split the column into side-by-side lanes
+   * (never the three-day view's cascade), and blocks drop their location line.
    */
-  maxVisible?: number;
+  narrow?: boolean;
 }
 
 /**
@@ -138,13 +133,11 @@ interface Props {
  * aim at.
  */
 export function MultiDayTimeline({
-  columns, use24Hour, eventColor, onPressDay, onPressEvent, onPressTask, onPressSlot,
-  placeholder = null, canMoveEvent, onHoldLockedEvent, onCreateRange, onRescheduleEvent, onDragStateChange, maxVisible,
+  columns, use24Hour, eventColor, onPressEvent, onPressTask, onPressSlot,
+  placeholder = null, canMoveEvent, onHoldLockedEvent, onCreateRange, onRescheduleEvent, onDragStateChange, narrow = false,
 }: Props) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
-  const narrow = maxVisible !== undefined;
-  const cascadeStep = narrow ? NARROW_CASCADE_STEP : CASCADE_STEP;
 
   // ==== dragging: making, moving and stretching events ====
   // DayTimeline's shape (lifted by a long-press, then followed by a responder
@@ -284,8 +277,8 @@ export function MultiDayTimeline({
             // serves them all.
             const at = offsetFor;
             const cascade = narrow
-              ? capOverlaps(column.timeline.entries, maxVisible).map(c => ({ ...c, split: false }))
-              : cascadeEntries(column.timeline.entries).map(c => ({ ...c, hidden: false, more: 0 }));
+              ? column.timeline.entries.map(() => ({ depth: 0, order: 0, overlays: false, visibleMinutes: null, split: true }))
+              : cascadeEntries(column.timeline.entries);
             // A day with an all-day event gets a line down its left edge, so
             // one that is folded away in the header is still noticed.
             const shift = column.timeline.allDay.length > 0 ? RAIL_STEP : 0;
@@ -326,7 +319,7 @@ export function MultiDayTimeline({
                     header. Not a touch target: too thin to aim at, and the
                     header is one. */}
                 {column.timeline.entries.map((entry, entryIndex) => {
-                  if (entry.rail === null || cascade[entryIndex].hidden) return null;
+                  if (entry.rail === null) return null;
                   // From the header's foot, with no gap, so header and line are one shape.
                   const lineTop = at(entry.labelMinutes) + RAIL_HEADER_HEIGHT;
                   if (at(entry.endMinutes) <= lineTop) return null;
@@ -351,7 +344,6 @@ export function MultiDayTimeline({
                   const color = !isTask && entry.eventId ? eventColor(entry.eventId) : undefined;
                   const tint = tintFor(color, isRail ? '4D' : '33');
                   const placement = cascade[entryIndex];
-                  if (placement.hidden) return null;
                   // A rail draws only its one-line header here; its line is above.
                   const rawHeight = ((isRail ? RAIL_HEADER_MINUTES : entry.endMinutes - entry.startMinutes) / 60) * HOUR_HEIGHT;
                   const timeLabel = formatTimeOfDay(new Date(column.dayStart.getTime() + entry.startMinutes * 60000), use24Hour);
@@ -375,7 +367,15 @@ export function MultiDayTimeline({
                   const titleLines = fitLines(roomyLines);
                   // The address takes the lines below the title, as many as the block has to spare.
                   // The title keeps two lines for itself so a long one isn't cut to make room.
-                  const totalLines = isRail ? 1 : fitLines(Math.floor((rawHeight - TITLE_PADDING) / TITLE_LINE_HEIGHT));
+                  // The full "N calendars" pill takes a row of its own at the foot, so the address can't run under it.
+                  const blockWidth = placement.split && columnWidth > 0
+                    ? laneBox(entry, columnWidth - shift, RAIL_STEP).width
+                    : columnWidth > 0 ? columnWidth - shift - inset - placement.depth * CASCADE_STEP : Infinity;
+                  const badgeLayout = entry.calendarCount > 1 && !isRail
+                    ? mergedBadgeLabel(entry.calendarCount, blockHeight, blockWidth).layout
+                    : 'none';
+                  const badgeRow = badgeLayout === 'row' ? MERGED_BADGE_ROW_HEIGHT : 0;
+                  const totalLines = isRail ? 1 : fitLines(Math.floor((rawHeight - badgeRow - TITLE_PADDING) / TITLE_LINE_HEIGHT));
                   // Not in the week view: at a seventh of the width the block is for its title.
                   const locationLines = !narrow && entry.location !== null && totalLines >= 2
                     ? Math.min(MAX_LOCATION_LINES, totalLines - Math.min(titleLines, 2))
@@ -395,7 +395,7 @@ export function MultiDayTimeline({
                             ? columnWidth > 0
                               ? laneBox(entry, columnWidth - shift, RAIL_STEP)
                               : { left: `${100 * entry.laneLeft}%` as const, width: `${100 * entry.laneWidth}%` as const }
-                            : { left: inset + placement.depth * cascadeStep, right: 0, zIndex: placement.order }),
+                            : { left: inset + placement.depth * CASCADE_STEP, right: 0, zIndex: placement.order }),
                         },
                         placement.overlays && !placement.split && styles.blockOverlay,
                         roomyLines === 1 && styles.blockOneLine,
@@ -419,7 +419,7 @@ export function MultiDayTimeline({
                       accessibilityHint={movable ? 'Touch and hold, then drag, to move it to another time or day.' : undefined}
                     >
                       <Text
-                        style={[styles.blockTitle, entry.calendarCount > 1 && mergedBadgeLabel(entry.calendarCount, blockHeight).compact && { paddingRight: MERGED_BADGE_COMPACT_GUTTER }]}
+                        style={[styles.blockTitle, badgeLayout === 'corner' && { paddingRight: MERGED_BADGE_COMPACT_GUTTER }]}
                         numberOfLines={locationLines > 0 ? Math.min(titleLines, 2) : titleLines}
                       >
                         {entry.title}
@@ -430,7 +430,7 @@ export function MultiDayTimeline({
                         </Text>
                       )}
                       {entry.calendarCount > 1 && !isRail && (
-                        <MergedCalendarsBadge calendarCount={entry.calendarCount} blockHeight={blockHeight} />
+                        <MergedCalendarsBadge calendarCount={entry.calendarCount} blockHeight={blockHeight} blockWidth={blockWidth} />
                       )}
                       {/* The grip at the foot (undrawn), its own press target so a hold
                           on it stretches rather than moves. */}
@@ -447,29 +447,7 @@ export function MultiDayTimeline({
                       )}
                     </TouchableOpacity>
                   );
-                  if (placement.more === 0) return block;
-                  // The entries capOverlaps left out, counted at this block's
-                  // foot, where nothing later is drawn over it, and opening the
-                  // day, which has room to show them side by side.
-                  return (
-                    <React.Fragment key={entry.key}>
-                      {block}
-                      <HoverTouchable
-                        style={[
-                          styles.moreBadge,
-                          { top: at(entry.labelMinutes) + blockHeight - MORE_BADGE_HEIGHT - 1 },
-                        ]}
-                        activeOpacity={interaction.activeOpacity}
-                        onPress={() => onPressDay(column.key)}
-                        hitSlop={6}
-                        accessibilityRole="button"
-                        accessibilityLabel={`${placement.more} more at this time on ${format(column.date, 'EEEE')}`}
-                        accessibilityHint="Opens the day."
-                      >
-                        <Text maxFontSizeMultiplier={textScale.badge} style={styles.moreBadgeText}>+{placement.more}</Text>
-                      </HoverTouchable>
-                    </React.Fragment>
-                  );
+                  return block;
                 })}
                 {placeholder !== null && placeholder.dayKey === column.key
                   && placeholder.minutes >= firstMinute && placeholder.minutes < lastMinute && (
@@ -633,6 +611,11 @@ export function MultiDayHeader({ columns, eventColor, onPressDay, onPressAllDay,
             );
             cursor = bar.startColumn + bar.span;
           }
+          // The days after the last bar. Without this spacer the bar's own flex
+          // is all that's left to share, so it stretches to the end of the row.
+          if (cursor < columns.length) {
+            segments.push(<View key="tail" style={{ flex: columns.length - cursor }} />);
+          }
           return (
             <View key={rowIndex} style={styles.offAxisRow}>
               {/* The toggle sits in the gutter so the bars stay lined up with their days. */}
@@ -670,9 +653,16 @@ export function MultiDayHeader({ columns, eventColor, onPressDay, onPressAllDay,
                       accessibilityRole="button"
                       accessibilityLabel={`${column.untimed} ${column.untimed === 1 ? 'task' : 'tasks'} without a time on ${format(column.date, 'EEEE')}`}
                     >
-                      <Text style={[styles.untimedText, narrow && styles.captionNarrow]} numberOfLines={1}>
-                        {narrow ? column.untimed : `${column.untimed} ${column.untimed === 1 ? 'task' : 'tasks'} ›`}
-                      </Text>
+                      {narrow ? (
+                        <View style={styles.untimedNarrow}>
+                          <Ionicons name="checkbox-outline" size={UNTIMED_ICON} color={colors.accentText} />
+                          <Text style={styles.untimedText} numberOfLines={1}>{column.untimed}</Text>
+                        </View>
+                      ) : (
+                        <Text style={styles.untimedText} numberOfLines={1}>
+                          {`${column.untimed} ${column.untimed === 1 ? 'task' : 'tasks'} ›`}
+                        </Text>
+                      )}
                     </HoverTouchable>
                   )}
                 </View>
@@ -799,29 +789,12 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     fontWeight: fontWeight.semibold,
     color: colors.accentText,
   },
-  // A count alone, centered under its day, when the words don't fit seven across.
-  captionNarrow: {
-    textAlign: 'center',
-    paddingHorizontal: 0,
-  },
-  moreBadge: {
-    position: 'absolute',
-    right: 2,
-    zIndex: 999,
-    minWidth: MORE_BADGE_HEIGHT,
-    minHeight: MORE_BADGE_HEIGHT,
-    borderRadius: radius.full,
-    paddingHorizontal: spacing.xs,
+  // A checkbox and the count, centered under its day, when the words don't fit seven across.
+  untimedNarrow: {
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.text,
-    borderWidth: 1,
-    borderColor: colors.bg,
-  },
-  moreBadgeText: {
-    fontSize: font.xxs,
-    fontWeight: fontWeight.bold,
-    color: colors.bg,
+    gap: 2,
   },
   axis: {
     marginHorizontal: EDGE_INSET,
@@ -831,8 +804,10 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     position: 'absolute',
     left: 0,
     right: 0,
-    // No height of its own, so the rule sits at the hour's offset with the label centered on it.
-    height: 0,
+    // A real height, pulled up by half of it, so the rule sits at the hour's offset with the label
+    // centered on it. A zero-height row left the label to overflow its parent, and it didn't draw.
+    height: HOUR_ROW_HEIGHT,
+    marginTop: -HOUR_ROW_HEIGHT / 2,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,

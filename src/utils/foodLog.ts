@@ -1429,6 +1429,9 @@ function dishAmountFrom(text: string): { amount: string; dishMeasure: 'weight' |
  */
 export const MAX_ESTIMATE_MULTIPLE = 10;
 
+/** Decimal places a typed count keeps (1.25 slices). The stepper itself moves by whole numbers. */
+export const COUNT_PLACES = 2;
+
 /**
  * One amount "Change amount" offers an estimate whose words give no count
  * (`estimateCount`), and how the entry's amount says it.
@@ -1489,8 +1492,6 @@ export interface EstimateCount {
    * oz") and nothing else.
    */
   measure: boolean;
-  /** How far one press of a stepper moves it: whole things, or halves of a small count. */
-  step: number;
   /**
    * The words gave no count of their own, so this counts servings of them
    * ("2 servings of 1 piece (9 g)"). Set only by `singleThingServings`.
@@ -1540,7 +1541,6 @@ export function estimateCount(words: string | null | undefined): EstimateCount |
         rest,
         decimal: parsed.decimal,
         measure: unitBase(parsed.unitWritten) !== null,
-        step: Number.isInteger(count) && count >= 2 ? 1 : 0.5,
       };
     }
   }
@@ -1565,7 +1565,7 @@ const LISTS_THINGS = /[,;&+]/;
 function singleThingServings(text: string, ranged: boolean): EstimateCount | null {
   if (ranged || !/[a-z]/i.test(text)) return null;
   if (LISTS_THINGS.test(text) || MORE_THAN_ONE_THING.test(text)) return null;
-  return { count: 1, noun: 'serving', rest: ` of ${text}`, decimal: false, measure: false, step: 0.5, servings: true };
+  return { count: 1, noun: 'serving', rest: ` of ${text}`, decimal: false, measure: false, servings: true };
 }
 
 /** Whether `unitKey`'s own table inflects this word, which then decides its number. */

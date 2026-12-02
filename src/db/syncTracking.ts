@@ -523,7 +523,6 @@ export const SYNCED_SETTING_KEYS: readonly string[] = [
   'postponeCheckEnabled',
   'postponeCheckThreshold',
   'simpleTaskForm',
-  'simpleMode',
   'sortOption',
   'hideCategories',
   'hideGroceryRecipeNames',
@@ -539,7 +538,6 @@ export const SYNCED_SETTING_KEYS: readonly string[] = [
   'collapsedGroceryGroups',
   'mealsOnToday',
   'calendarEventCategory',
-  'kitchenEnabled',
   'unitSystem',
   'cookTextSize',
   'householdServings',
@@ -759,10 +757,9 @@ export const SYNCED_SETTING_KEYS: readonly string[] = [
   // Whether "Lighten today" mentions a short night, and how short that is.
   'shortNightNoteEnabled',
   'shortNightMinutes',
-  // Workouts: the area's switch, the unit weights are shown in (stored in kg
-  // either way), the bars and plates owned, and the rest a set gets when its
-  // routine doesn't say. Preferences about the person's training, not the phone.
-  'workoutsEnabled',
+  // Workouts: the unit weights are shown in (stored in kg either way), the
+  // bars and plates owned, and the rest a set gets when its routine doesn't
+  // say. Preferences about the person's training, not the phone.
   'workoutUnit',
   'plateInventory',
   'defaultGymId',
@@ -861,6 +858,12 @@ export const SYNCED_SETTING_KEYS: readonly string[] = [
  *   this device's screen is laid out. An iPad's sidebar and a phone's tab bar are
  *   different shapes of the same menu, so each keeps its own, and a Mac on a desk
  *   may want Today as a board where an iPad on a lap wants a list.
+ * - `kitchenEnabled`, `workoutsEnabled`, `simpleMode` — which feature areas this
+ *   device shows. Hiding one is about what a screen is for (a phone in the
+ *   kitchen wants groceries, a Mac on a desk may not), so each device keeps its
+ *   own. `rewardsEnabled` is the exception and stays synced: it decides whether
+ *   completions earn coins into a synced ledger. The MCP server reads the synced
+ *   copy only, so it treats these areas as shown (`ReplicaSettings`).
  * - `appLockEnabled`, `appLockGraceSeconds`, `journalLockEnabled`, `lockedProjectIds` — syncing these would let a
  *   device turn the lock off on another one. Security settings are per-device
  *   by design.

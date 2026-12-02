@@ -4790,7 +4790,10 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
         mealsOnToday: s.mealsOnToday,
         simpleMode: s.simpleMode,
         rewardsEnabled: s.rewardsEnabled,
-        workoutsEnabled: s.workoutsEnabled,
+        // Device-local (not in SYNCED_SETTING_KEYS), so this replica only ever holds
+        // the defaults. Report the areas as shown, so no tool hides data the person
+        // has because one phone hides it.
+        workoutsEnabled: true,
         rewardGoalId: s.rewardGoalId,
         rewardGoalPlan: s.rewardGoalPlan,
         rewardWeeklyBudgetMinor: s.rewardWeeklyBudgetMinor,

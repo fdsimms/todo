@@ -18,6 +18,14 @@ describe('overlappingEvents', () => {
   it('lets back-to-back events touch without overlapping', () => {
     expect(overlappingEvents(at(12, 30), at(13), [standup])).toEqual([]);
   });
+  it('skips the event being edited, but not its other occurrences', () => {
+    const today = event('Weekly', at(9), at(10, 30));
+    const nextWeek = event('Weekly', at(9, 0, 12), at(10, 30, 12));
+    expect(overlappingEvents(at(9), at(10, 30), [today], { id: 'Weekly' })).toEqual([]);
+    expect(overlappingEvents(at(9), at(10, 30), [today], { id: 'Weekly', start: today.start })).toEqual([]);
+    expect(overlappingEvents(at(9, 0, 12), at(10, 30, 12), [today, nextWeek], { id: 'Weekly', start: today.start })).toEqual([nextWeek]);
+    expect(overlappingEvents(at(9), at(10, 30), [today, standup], { id: 'Weekly' })).toEqual([]);
+  });
   it('ignores all-day, free and cancelled events', () => {
     const events = [
       event('Holiday', at(0), at(0, 0, 6), { allDay: true }),
