@@ -119,14 +119,35 @@ export function mergeDuplicateEvents(events: readonly BusyEvent[]): MergedEvent[
 
 /** A block shorter than this (points) has no room for the full pill, so it shows the short form. */
 export const MERGED_BADGE_FULL_MIN_HEIGHT = 72;
+/** A block narrower than this (points) can't hold "3 calendars" in a row of its own. */
+export const MERGED_BADGE_FULL_MIN_WIDTH = 96;
+/** The shortest a narrow block can be and still spare a row for "×3" under its title. */
+export const MERGED_BADGE_NARROW_MIN_HEIGHT = 40;
 
-/** What the full pill takes at the foot of a block: its own row, so it never sits over the text above it. */
+/** What the pill takes at the foot of a block: its own row, so it never sits over the text above it. */
 export const MERGED_BADGE_ROW_HEIGHT = 18;
 
-/** What a merged block says about itself: "3 calendars", or "×3" where that doesn't fit. */
-export function mergedBadgeLabel(calendarCount: number, blockHeight: number): { text: string; compact: boolean } {
-  const compact = blockHeight < MERGED_BADGE_FULL_MIN_HEIGHT;
-  return { text: compact ? `×${calendarCount}` : calendarCountText(calendarCount), compact };
+/**
+ * What a merged block says about itself and where. `row`: its own line at the foot (the caller takes
+ * `MERGED_BADGE_ROW_HEIGHT` off the room for text). `corner`: a short "×3" at the top right of a wide,
+ * short block, with `MERGED_BADGE_COMPACT_GUTTER` kept clear in the title. `none`: a block with no
+ * room for either (the count is still in its accessibility label). A narrow lane never takes the
+ * corner or the gutter: a title squeezed into the other 36pt of a 3 Day lane broke mid-word.
+ * Pass `Infinity` for a width that isn't known yet.
+ */
+export function mergedBadgeLabel(
+  calendarCount: number,
+  blockHeight: number,
+  blockWidth: number,
+): { text: string; layout: 'row' | 'corner' | 'none' } {
+  const short = `×${calendarCount}`;
+  if (blockHeight >= MERGED_BADGE_FULL_MIN_HEIGHT && blockWidth >= MERGED_BADGE_FULL_MIN_WIDTH) {
+    return { text: calendarCountText(calendarCount), layout: 'row' };
+  }
+  if (blockWidth < MERGED_BADGE_FULL_MIN_WIDTH) {
+    return { text: short, layout: blockHeight >= MERGED_BADGE_NARROW_MIN_HEIGHT ? 'row' : 'none' };
+  }
+  return { text: short, layout: 'corner' };
 }
 
 /** "3 calendars": the wording on a block and on an agenda line, so they can't drift. */

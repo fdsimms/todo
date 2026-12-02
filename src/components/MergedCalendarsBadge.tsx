@@ -12,12 +12,13 @@ import { mergedBadgeLabel } from '../utils/mergeCalendarEvents';
  * 3 Day timelines so the two can't word it differently. Draws over the block
  * and takes no touches, so a tap still opens the event.
  */
-export function MergedCalendarsBadge({ calendarCount, blockHeight }: { calendarCount: number; blockHeight: number }) {
+export function MergedCalendarsBadge({ calendarCount, blockHeight, blockWidth }: { calendarCount: number; blockHeight: number; blockWidth: number }) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
-  const { text, compact } = mergedBadgeLabel(calendarCount, blockHeight);
+  const { text, layout } = mergedBadgeLabel(calendarCount, blockHeight, blockWidth);
+  if (layout === 'none') return null;
   return (
-    <View pointerEvents="none" style={[styles.pill, compact ? styles.pillCompact : styles.pillFull]}>
+    <View pointerEvents="none" style={[styles.pill, layout === 'corner' ? styles.pillCompact : styles.pillFull]}>
       <Text style={styles.text} numberOfLines={1}>{text}</Text>
     </View>
   );

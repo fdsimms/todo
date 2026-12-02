@@ -376,9 +376,13 @@ export function MultiDayTimeline({
                   // The address takes the lines below the title, as many as the block has to spare.
                   // The title keeps two lines for itself so a long one isn't cut to make room.
                   // The full "N calendars" pill takes a row of its own at the foot, so the address can't run under it.
-                  const badgeRow = entry.calendarCount > 1 && !isRail && !mergedBadgeLabel(entry.calendarCount, blockHeight).compact
-                    ? MERGED_BADGE_ROW_HEIGHT
-                    : 0;
+                  const blockWidth = placement.split && columnWidth > 0
+                    ? laneBox(entry, columnWidth - shift, RAIL_STEP).width
+                    : columnWidth > 0 ? columnWidth - shift - inset - placement.depth * cascadeStep : Infinity;
+                  const badgeLayout = entry.calendarCount > 1 && !isRail
+                    ? mergedBadgeLabel(entry.calendarCount, blockHeight, blockWidth).layout
+                    : 'none';
+                  const badgeRow = badgeLayout === 'row' ? MERGED_BADGE_ROW_HEIGHT : 0;
                   const totalLines = isRail ? 1 : fitLines(Math.floor((rawHeight - badgeRow - TITLE_PADDING) / TITLE_LINE_HEIGHT));
                   // Not in the week view: at a seventh of the width the block is for its title.
                   const locationLines = !narrow && entry.location !== null && totalLines >= 2
@@ -423,7 +427,7 @@ export function MultiDayTimeline({
                       accessibilityHint={movable ? 'Touch and hold, then drag, to move it to another time or day.' : undefined}
                     >
                       <Text
-                        style={[styles.blockTitle, entry.calendarCount > 1 && mergedBadgeLabel(entry.calendarCount, blockHeight).compact && { paddingRight: MERGED_BADGE_COMPACT_GUTTER }]}
+                        style={[styles.blockTitle, badgeLayout === 'corner' && { paddingRight: MERGED_BADGE_COMPACT_GUTTER }]}
                         numberOfLines={locationLines > 0 ? Math.min(titleLines, 2) : titleLines}
                       >
                         {entry.title}
@@ -434,7 +438,7 @@ export function MultiDayTimeline({
                         </Text>
                       )}
                       {entry.calendarCount > 1 && !isRail && (
-                        <MergedCalendarsBadge calendarCount={entry.calendarCount} blockHeight={blockHeight} />
+                        <MergedCalendarsBadge calendarCount={entry.calendarCount} blockHeight={blockHeight} blockWidth={blockWidth} />
                       )}
                       {/* The grip at the foot (undrawn), its own press target so a hold
                           on it stretches rather than moves. */}
