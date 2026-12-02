@@ -1,6 +1,7 @@
 import type { Task } from '../types';
 import type { BusyEvent } from '../utils/calendarBusy';
 import {
+  buildCalendarDayTimeline,
   buildDayTimeline,
   cascadeEntries,
   MAX_CASCADE_DEPTH,
@@ -640,5 +641,79 @@ describe('railInsetFor', () => {
   it('does not count a rail that has ended or whose line has not begun', () => {
     expect(railInsetFor([rail(0, 0, 540)], 540, 600)).toBe(0);
     expect(railInsetFor([rail(0, 600, 900)], 540, 600)).toBe(0);
+  });
+});
+
+describe('buildCalendarDayTimeline', () => {
+  // A 04:00 reset: the logical Wednesday runs 04:00 Wed to 04:00 Thu.
+  const wedMidnight = new Date(2026, 11, 2, 0, 0);
+  const tueStart = new Date(2026, 11, 1, 4, 0);
+  const wedStart = new Date(2026, 11, 2, 4, 0);
+
+  it('always draws midnight to midnight, even with one event at 4 AM', () => {
+    const timeline = buildCalendarDayTimeline({
+      dayStart: wedMidnight,
+      taskDays: [],
+      events: [makeEvent('2026-12-02T04:00', '2026-12-02T05:00')],
+    });
+    expect(timeline.firstMinute).toBe(0);
+    expect(timeline.lastMinute).toBe(MINUTES_IN_DAY);
+    expect(timeline.entries[0].startMinutes).toBe(240);
+  });
+
+  it('draws an event between midnight and the reset time on its own date', () => {
+    const timeline = buildCalendarDayTimeline({
+      dayStart: wedMidnight,
+      taskDays: [],
+      events: [makeEvent('2026-12-02T01:00', '2026-12-02T02:00')],
+    });
+    expect(timeline.entries.map(e => [e.startMinutes, e.endMinutes])).toEqual([[60, 120]]);
+  });
+
+  it('draws a 1 AM task on the date it happens, which is the next date for its logical day', () => {
+    const task = makeTask({ windowStart: '01:00', estimatedMinutes: 30 });
+    const onWed = buildCalendarDayTimeline({
+      dayStart: wedMidnight, taskDays: [{ dayStart: wedStart, tasks: [task], own: true }], events: [],
+    });
+    expect(onWed.entries).toHaveLength(0);
+    const onThu = buildCalendarDayTimeline({
+      dayStart: new Date(2026, 11, 3, 0, 0),
+      taskDays: [{ dayStart: wedStart, tasks: [task], own: false }],
+      events: [],
+    });
+    expect(onThu.entries.map(e => [e.startMinutes, e.endMinutes])).toEqual([[60, 90]]);
+  });
+
+  it('draws a 9 AM task on its own logical date and reports untimed tasks only for that date', () => {
+    const timed = makeTask({ id: 'a', windowStart: '09:00', estimatedMinutes: 60 });
+    const untimed = makeTask({ id: 'b' });
+    const timeline = buildCalendarDayTimeline({
+      dayStart: wedMidnight,
+      taskDays: [
+        { dayStart: tueStart, tasks: [makeTask({ id: 'c' })], own: false },
+        { dayStart: wedStart, tasks: [timed, untimed], own: true },
+      ],
+      events: [],
+    });
+    expect(timeline.entries.map(e => [e.taskId, e.startMinutes])).toEqual([['a', 540]]);
+    expect(timeline.unplaced.map(t => t.id)).toEqual(['b']);
+  });
+
+  it('is the same on a midnight reset', () => {
+    const task = makeTask({ windowStart: '09:00', estimatedMinutes: 60 });
+    const timeline = buildCalendarDayTimeline({
+      dayStart: wedMidnight,
+      taskDays: [
+        { dayStart: new Date(2026, 11, 1, 0, 0), tasks: [makeTask({ id: 'x', windowStart: '09:00' })], own: false },
+        { dayStart: wedMidnight, tasks: [task], own: true },
+      ],
+      events: [],
+    });
+    expect(timeline.entries.map(e => e.startMinutes)).toEqual([540]);
+  });
+
+  it('is 23 hours long on the day the clocks go forward', () => {
+    const timeline = buildCalendarDayTimeline({ dayStart: new Date(2026, 2, 8, 0, 0), taskDays: [], events: [] });
+    expect(timeline.lastMinute).toBe(dayLengthMinutes(new Date(2026, 2, 8, 0, 0)));
   });
 });

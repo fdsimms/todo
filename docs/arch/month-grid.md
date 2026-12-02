@@ -59,6 +59,14 @@ completions, which made it read as one more task list. What it does now:
   the month's grid, two days past it (so 3 Day starting on the grid's last cell has its other
   columns), and in Schedule the two weeks from today. Switching to Schedule moves the month to
   today's, which keeps that range short.
+- **The Day and 3 Day grids run 12 AM to 12 AM on the calendar date, whatever `dayResetTime` is**
+  (`buildCalendarDayTimeline`; the axis is `axisStartOf` in `CalendarScreen`, `eventsForDay(key, true)`
+  its events). A grid is read against a watch, and starting it at the reset time put 4 AM at the top.
+  Only the axis is the calendar's: a task still belongs to its logical day, and is placed against that
+  day and then moved to the date its time falls on (a 1 AM task on a 4 AM-reset Wednesday draws on
+  Thursday). A tap on a slot dates its task from the logical day of that instant (`getLogicalDayKey`),
+  not from the column. The screen opens scrolled to 7 AM, or an hour before the first entry if that is
+  earlier. Month and Schedule still count by the logical day.
 - **3 Day** (`MultiDayTimeline`) is `buildDayTimeline` for each day on one shared axis; a
   column's header opens that day in the Day view. Its columns are a third of the width, so it
   spends the width on titles: 4pt side margins, a one-line hour gutter, and overlaps that
