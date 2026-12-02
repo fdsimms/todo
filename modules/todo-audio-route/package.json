@@ -1,0 +1,7 @@
+{
+  "name": "todo-audio-route",
+  "version": "1.0.0",
+  "description": "Local Expo module that says whether headphones are the audio output, so a workout's rest chime can play through the silent switch for them.",
+  "main": "index.ts",
+  "private": true
+}

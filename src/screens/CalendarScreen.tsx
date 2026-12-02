@@ -24,7 +24,7 @@ import { TodayEventsSheet } from '../components/TodayEventsSheet';
 import { CalendarAgenda, UntimedRow, type UntimedLink } from '../components/CalendarAgenda';
 import { EmptyNote } from '../components/EmptyNote';
 import { useColors } from '../theme/ThemeContext';
-import { spacing, font, fontWeight, radius, interaction, iconSize, type Colors, textScale } from '../theme';
+import { border, spacing, font, fontWeight, radius, interaction, iconSize, type Colors, textScale } from '../theme';
 import { useTextScale } from '../hooks/useTextScale';
 import { monthCellSizeFor } from '../utils/frameWidth';
 import { haptics } from '../utils/haptics';
@@ -76,7 +76,9 @@ import {
 import { LazySheet } from '../components/LazySheet';
 import { useAnswerFirstCompletion } from '../hooks/useAnswerFirstCompletion';
 import { DeliverablePromptQueue } from '../components/DeliverablePromptQueue';
-import { HoverTouchable } from '../components/HoverTouchable';
+import { FabMenu, FAB_SIZE, type FabMenuItem } from '../components/Fab';
+import { PressableScale } from '../components/PressableScale';
+import { SegmentedControl } from '../components/SegmentedControl';
 
 // A cell is a seventh of the column, read from the window as it is now: a Mac
 // window or an iPad in Split View is resized after launch, so this can't be a
@@ -100,6 +102,11 @@ const VIEW_MODES: { value: CalendarViewMode; label: string }[] = [
   { value: 'threeDay', label: '3 Day' },
   { value: 'month', label: 'Month' },
   { value: 'schedule', label: 'Schedule' },
+];
+/** What the add button offers. Both land on the selected day. */
+const FAB_ITEMS: FabMenuItem[] = [
+  { key: 'event', label: 'Event', icon: 'calendar-outline' },
+  { key: 'task', label: 'Task', icon: 'checkbox-outline' },
 ];
 /** How many days the 3 Day view draws side by side, from the selected one. */
 const MULTI_DAY_COLUMNS = 3;
@@ -159,8 +166,8 @@ const GRID_READ_COVERS_MS = 250;
  * stores and screen state, the month (grid, buckets, events, the selected
  * day's agenda), the Day view's drags, 3 Day, Schedule, moving between days
  * and months, tasks and the
- * editor, then the JSX. The header's "+" opens the quick-add event card
- * (`QuickEventSheet`) on the selected day.
+ * editor, then the JSX. The add button (a FabMenu) opens the quick-add event
+ * card (`QuickEventSheet`) or quick add for a task, on the selected day.
  */
 export function CalendarScreen() {
   const pullSearch = usePullToSearch();
@@ -648,8 +655,8 @@ export function CalendarScreen() {
     setSelectedKey(key);
   }, []);
 
+  // SegmentedControl taps its own haptic.
   const switchViewMode = (mode: CalendarViewMode) => {
-    haptics.tap();
     // Schedule always starts at today, so the month and the selection follow
     // it there, which also keeps the days read to today's month.
     if (mode === 'schedule') {
@@ -993,6 +1000,41 @@ export function CalendarScreen() {
       <ScreenHeader
         title="Calendar"
         compact
+        // The period on screen is the title, with its arrows, so the hour grid
+        // gets the row a separate pager took. Schedule doesn't page: it is
+        // always the two weeks from today.
+        titleSlot={viewMode === 'schedule' ? (
+          <Text style={styles.headerTitle} numberOfLines={1} accessibilityRole="header">{scheduleLabel}</Text>
+        ) : viewMode === 'month' ? (
+          // Collapsed to one week, the arrows page by week and the label follows
+          // the selected day, since the week can straddle two months.
+          <PeriodNav
+            inline
+            label={format(gridCollapsed ? selectedDate : displayMonth, 'MMMM yyyy')}
+            onPrev={() => (gridCollapsed ? stepDay(-7) : stepMonth(-1))}
+            onNext={() => (gridCollapsed ? stepDay(7) : stepMonth(1))}
+            prevAccessibilityLabel={gridCollapsed ? 'Previous week' : 'Previous month'}
+            nextAccessibilityLabel={gridCollapsed ? 'Next week' : 'Next month'}
+          />
+        ) : viewMode === 'threeDay' ? (
+          <PeriodNav
+            inline
+            label={threeDayLabel}
+            onPrev={() => stepDay(-MULTI_DAY_COLUMNS)}
+            onNext={() => stepDay(MULTI_DAY_COLUMNS)}
+            prevAccessibilityLabel="Previous three days"
+            nextAccessibilityLabel="Next three days"
+          />
+        ) : (
+          <PeriodNav
+            inline
+            label={`${selectedKey === todayKey ? 'Today' : format(selectedDate, 'EEE')}, ${format(selectedDate, 'MMM d')}`}
+            onPrev={() => stepDay(-1)}
+            onNext={() => stepDay(1)}
+            prevAccessibilityLabel="Previous day"
+            nextAccessibilityLabel="Next day"
+          />
+        )}
         actions={withScreenSettings([
           // Re-reads the system calendar now, for an event just changed in
           // another app. Absent when nothing is being read (or in a demo).
@@ -1018,78 +1060,19 @@ export function CalendarScreen() {
             onPress: goToToday,
             accessibilityLabel: 'Go to today',
           },
-          // Opens the quick-add event card on the selected day; its calendar
-          // chip picks where it's saved (Google included). Absent in a demo,
-          // where it would write to the real calendar.
-          ...(isDemoModeActive() ? [] : [{
-            icon: 'add' as const,
-            onPress: () => {
-              haptics.tap();
-              setNewEventSeed(null);
-              setNewEventVisible(true);
-            },
-            accessibilityLabel: `New event on ${format(dayKeyToDate(selectedKey), 'MMMM d')}`,
-          }]),
         ], screenSettings.action)}
       />
       <ScreenSettingsSheet {...screenSettings.sheet} />
 
-      {/* Same shape as Today's own lens pills. Deliberately not HubPills:
-          these switch a sub-view rather than navigating. */}
-      <View style={styles.viewModePills}>
-        {VIEW_MODES.map(mode => {
-          const active = viewMode === mode.value;
-          return (
-            <HoverTouchable
-              key={mode.value}
-              style={[styles.viewModePill, active && styles.viewModePillActive]}
-              activeOpacity={interaction.activeOpacity}
-              onPress={() => switchViewMode(mode.value)}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: active }}
-              accessibilityLabel={`${mode.label} view`}
-            >
-              <Text style={[styles.viewModePillText, active && styles.viewModePillTextActive]}>
-                {mode.label}
-              </Text>
-            </HoverTouchable>
-          );
-        })}
+      <View style={styles.viewModes}>
+        <SegmentedControl
+          options={VIEW_MODES}
+          value={viewMode}
+          onChange={switchViewMode}
+          surface="page"
+          label="Calendar view"
+        />
       </View>
-
-      {viewMode === 'month' ? (
-        // Collapsed to one week, the arrows page by week and the label follows
-        // the selected day, since the week can straddle two months.
-        <PeriodNav
-          label={format(gridCollapsed ? selectedDate : displayMonth, 'MMMM yyyy')}
-          onPrev={() => (gridCollapsed ? stepDay(-7) : stepMonth(-1))}
-          onNext={() => (gridCollapsed ? stepDay(7) : stepMonth(1))}
-          prevAccessibilityLabel={gridCollapsed ? 'Previous week' : 'Previous month'}
-          nextAccessibilityLabel={gridCollapsed ? 'Next week' : 'Next month'}
-        />
-      ) : viewMode === 'threeDay' ? (
-        <PeriodNav
-          label={threeDayLabel}
-          onPrev={() => stepDay(-MULTI_DAY_COLUMNS)}
-          onNext={() => stepDay(MULTI_DAY_COLUMNS)}
-          prevAccessibilityLabel="Previous three days"
-          nextAccessibilityLabel="Next three days"
-        />
-      ) : viewMode === 'schedule' ? (
-        // Schedule doesn't page: it is always the two weeks from today.
-        <View style={styles.scheduleRange}>
-          <Text style={styles.scheduleRangeText}>{scheduleLabel}</Text>
-        </View>
-      ) : (
-        <PeriodNav
-          label={format(selectedDate, 'EEEE, MMMM d')}
-          sublabel={selectedKey === todayKey ? 'Today' : undefined}
-          onPrev={() => stepDay(-1)}
-          onNext={() => stepDay(1)}
-          prevAccessibilityLabel="Previous day"
-          nextAccessibilityLabel="Next day"
-        />
-      )}
 
       {viewMode === 'month' && (
       <View style={styles.calendar}>
@@ -1128,24 +1111,18 @@ export function CalendarScreen() {
             </View>
           ))}
         </View>
-        {/* The dots are calendar events only, so a day full of tasks looks as
-            empty as one with nothing on it. Only while reading is on: with it
-            off there are no dots to explain, and the link below says why. */}
-        {reading && !gridCollapsed && (
-          <View style={styles.gridLegend}>
-            <View style={styles.gridLegendDot} />
-            <Text style={styles.gridLegendText}>Dots are calendar events. The day you select lists its tasks below.</Text>
-          </View>
-        )}
-        <TouchableOpacity
-          style={styles.gridHandle}
-          activeOpacity={interaction.activeOpacity}
-          onPress={() => { haptics.tap(); animateLayout(); setGridCollapsed(c => !c); }}
-          accessibilityRole="button"
-          accessibilityLabel={gridCollapsed ? 'Show the whole month' : 'Show only this week'}
-        >
-          <RotatingChevron open={!gridCollapsed} size={iconSize.md} color={colors.textTertiary} />
-        </TouchableOpacity>
+        {/* Says what a tap does rather than being a bare chevron: the grid
+            folds to the selected week so the day's list can have the screen. */}
+        <View style={styles.gridToggleRow}>
+          <PressableScale
+            style={styles.gridToggle}
+            onPress={() => { haptics.tap(); animateLayout(); setGridCollapsed(c => !c); }}
+            accessibilityLabel={gridCollapsed ? 'Show the whole month' : 'Show only this week'}
+          >
+            <RotatingChevron open={!gridCollapsed} size={iconSize.sm} color={colors.textSecondary} />
+            <Text style={styles.gridToggleText}>{gridCollapsed ? 'Month' : 'Week'}</Text>
+          </PressableScale>
+        </View>
       </View>
       )}
 
@@ -1165,7 +1142,7 @@ export function CalendarScreen() {
         ref={detailScrollRef}
         scrollEnabled={!timelineDragging}
         style={styles.detail}
-        contentContainerStyle={{ paddingBottom: tabBarHeight + spacing.xl }}
+        contentContainerStyle={{ paddingBottom: tabBarHeight + FAB_SIZE + spacing.xl }}
         showsVerticalScrollIndicator={false}
       >
         {viewMode === 'schedule' ? renderSchedule() : viewMode === 'month' ? (
@@ -1236,6 +1213,23 @@ export function CalendarScreen() {
         )}
         {!reading && !isDemoModeActive() && viewMode !== 'day' && <CalendarSettingsLink styles={styles} />}
       </ScrollView>
+
+      {/* Adds on the selected day. Event is left off in a demo, where it
+          would write to the real calendar, and a menu of one is a tap. */}
+      <FabMenu
+        items={isDemoModeActive() ? FAB_ITEMS.filter(item => item.key !== 'event') : FAB_ITEMS}
+        accessibilityLabel={`Add on ${format(dayKeyToDate(selectedKey), 'MMMM d')}`}
+        onSelect={key => {
+          if (key === 'event') {
+            setNewEventSeed(null);
+            setNewEventVisible(true);
+          } else {
+            setQuickAddTime(null);
+            setSlotDayKey(null);
+            setQuickAddVisible(true);
+          }
+        }}
+      />
 
       <DeliverablePromptQueue {...queueProps} />
 
@@ -1389,32 +1383,15 @@ function makeStyles(colors: Colors, textScaleFactor = 1, cellSize = 0) {
     calendar: {
       paddingHorizontal: spacing.md,
     },
-    // Matches Today's own lens pills rather than inventing a second treatment.
-    viewModePills: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: spacing.sm,
+    viewModes: {
       paddingHorizontal: spacing.md,
-      paddingTop: spacing.xsm,
-      paddingBottom: 4,
+      paddingBottom: spacing.sm,
     },
-    viewModePill: {
-      paddingHorizontal: spacing.md,
-      paddingVertical: spacing.sm,
-      borderRadius: radius.full,
-      backgroundColor: colors.bgSecondary,
-    },
-    viewModePillActive: {
-      backgroundColor: colors.accentFill,
-    },
-    viewModePillText: {
-      color: colors.textSecondary,
-      fontSize: font.sm,
-      fontWeight: fontWeight.medium,
-    },
-    viewModePillTextActive: {
-      color: colors.onAccent,
-      fontWeight: fontWeight.semibold,
+    // PeriodNav's inline label, for Schedule's range, which doesn't page.
+    headerTitle: {
+      color: colors.text,
+      fontSize: font.xl,
+      fontWeight: fontWeight.bold,
     },
     dayHeaders: {
       flexDirection: 'row',
@@ -1521,28 +1498,27 @@ function makeStyles(colors: Colors, textScaleFactor = 1, cellSize = 0) {
     dotOtherMonth: {
       opacity: 0.5,
     },
-    gridLegend: {
+    gridToggleRow: {
+      alignItems: 'center',
+      marginTop: spacing.xs,
+    },
+    // A small labelled pill, so it reads as a control rather than a stray
+    // chevron: what it does is written on it.
+    gridToggle: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: spacing.sm,
-      marginTop: spacing.sm,
+      gap: spacing.xs,
+      minHeight: 28,
+      paddingHorizontal: spacing.smd,
+      borderRadius: radius.full,
+      backgroundColor: colors.bgSecondary,
+      borderWidth: border.hairline,
+      borderColor: colors.separator,
     },
-    // Full width and tall enough to hit: the chevron alone is a small target.
-    gridHandle: {
-      alignItems: 'center',
-      justifyContent: 'center',
-      minHeight: 32,
-    },
-    gridLegendDot: {
-      width: EVENT_DOT,
-      height: EVENT_DOT,
-      borderRadius: EVENT_DOT / 2,
-      backgroundColor: colors.textTertiary,
-    },
-    gridLegendText: {
-      flex: 1,
-      color: colors.textTertiary,
+    gridToggleText: {
+      color: colors.textSecondary,
       fontSize: font.xs,
+      fontWeight: fontWeight.semibold,
     },
     // Both sides: the grid sits directly above and the scrolling detail
     // directly below, and neither carries a margin of its own.
@@ -1568,17 +1544,6 @@ function makeStyles(colors: Colors, textScaleFactor = 1, cellSize = 0) {
     },
     detail: {
       flex: 1,
-    },
-    // Schedule's line where the other views have their pager.
-    scheduleRange: {
-      minHeight: 44,
-      justifyContent: 'center',
-      paddingHorizontal: spacing.md,
-    },
-    scheduleRangeText: {
-      color: colors.text,
-      fontSize: font.lg,
-      fontWeight: fontWeight.semibold,
     },
     scheduleDay: {
       marginTop: spacing.md,

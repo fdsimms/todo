@@ -1420,6 +1420,16 @@ stretch (`docs/arch/on-call.md`). `src/utils/onCallSwapTasks.ts` is the rules mo
   calendar is full of meetings nobody swaps on call for. Its events are not conflicts, so a task
   already written for one reads "No longer conflicts" and is left for the person to delete, as
   for any other clash that goes away.
+- **An event at home is not a conflict** (`eventIsAtHome`, `onCall.ts`). `onCallSwapHomePlaceId` names a
+  saved place (the synced `savedPlaces`, so it follows the person across devices, unlike the calendar
+  ids). An event whose location matches that place's address or name, loosely and from either side
+  once both are long enough to mean an address, is skipped, and so is a video call (`videoCall`, or
+  a location that is a link or a service's name), since a call is taken from wherever the person is
+  and they said where home is. **With no home chosen, nothing counts as at home**, video calls
+  included, so the setting changes nothing until it is set. An event with no location is not at
+  home: it may be anywhere. The pin is never geocoded to compare coordinates, because nothing here
+  may go to the network. Like an ignored calendar, it makes a task already written read "No longer
+  conflicts".
 - **Nothing deletes the task when the conflict goes away**, because the person may already have
   messaged someone. The row says so instead: `onCallSwapContext` derives "No longer conflicts" at
   render (never stored) once the occurrence is not among the conflicts and has not started, in the
@@ -1489,6 +1499,14 @@ argued out before it was built; read them before reopening one.
   own pick, or when the Settings mode is already walking) and accepts either the Settings mode or a
   walk, and an estimate carries the `walkUnder` it was asked under, so changing the number asks again
   instead of keeping a mode the old number chose. A reader of a held estimate passes `walkUnder` too.
+- **With the modes compared, the "Leave for X" row rests folded and opens under a chevron** (`travelOpen` in
+  `TaskItem`, session-only). Folded it is the title, the Leave chip and a one-line arrival note ("Arrive
+  6:55 PM, 25 min late"), with a chevron where the calendar, directions and pin buttons were. Open it draws
+  leave and arrive as the two ends of a line with the mode in use between them, a "Starts 6:30 PM" strip
+  (tapping it is still the Arrive picker, so how early to arrive stays reachable), the mode track, and the
+  origin beside the three buttons. The buttons are `trailingActions` rendered in the open card instead of
+  the row, so they exist once. `travelArrivalNote` returns the pieces (`arriveAt`, `startsAt`,
+  `lateMinutes`) so the timeline and the folded note read the same numbers as the old sentence.
 - **"Compare ways to get there" lists every mode on the row, and a tap on one switches the event to it.**
   `travelCompareModes` (on by default but under `travelEstimates`, so it asks nothing until that opt-in is on; device-local like it) makes
   `useTravelTimeStore.refresh` ask the other modes after the one in use, so the three requests go to the

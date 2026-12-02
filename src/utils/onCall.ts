@@ -5,6 +5,8 @@ import type { BusyEvent } from './calendarBusy';
 import { allDayRangeMs, isLiveEvent } from './calendarBusy';
 import { clockTimeToken, logicalDayStart } from './clockTime';
 import { EVENT_MATCH_MAX_LENGTH, EVENT_MATCH_MIN_LENGTH, ruleMatchesTitle } from './eventTasks';
+import { eventHasLocation } from './travelTasks';
+import type { SavedPlace } from './savedPlaces';
 
 /**
  * On call: the stretches of the calendar the user is reachable for work, found
@@ -216,10 +218,54 @@ function appDayOfDate(date: Date, dayResetTime: string): { start: Date; end: Dat
 
 // ---- Events that clash with a shift ----
 
+/** A location compared loosely: case, punctuation and spacing don't make a different address. */
+function locationKey(text: string): string {
+  return text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+}
+
+/** Fewer characters than this are too little to tell one address from another by containment. */
+const HOME_MATCH_MIN_LENGTH = 5;
+
+/**
+ * Whether the event is one the person attends from home, so there is nothing to
+ * swap on call for: its location is the home place, or it is a video call.
+ *
+ * **Without a home place, nothing counts as at home**, video calls included. A
+ * video call is "at home" only because the person said where home is, and a call
+ * taken from an office is still a clash. A place that was removed reads as none.
+ *
+ * The location is matched against the place's address and its name, loosely,
+ * because the calendar usually holds the full address ("123 Main St, Brooklyn, NY
+ * 11201, United States") where the saved text may be only the street. Either side
+ * containing the other counts once it is long enough to mean an address. A pin
+ * is never geocoded to compare coordinates: nothing here goes to the network.
+ * An event with no location is not at home: it may be anywhere.
+ */
+export function eventIsAtHome(
+  event: Pick<BusyEvent, 'location' | 'videoCall'>,
+  home: Pick<SavedPlace, 'name' | 'text'> | null,
+): boolean {
+  if (!home) return false;
+  const location = (event.location ?? '').trim();
+  // A link or a service's name ("Zoom") is not a place; a call is taken from wherever you are.
+  if (event.videoCall || (location && !eventHasLocation(event))) return true;
+  if (!location) return false;
+  const where = locationKey(location);
+  if (!where) return false;
+  return [home.text, home.name].some(candidate => {
+    const key = locationKey(candidate);
+    if (!key) return false;
+    if (where === key) return true;
+    return key.length >= HOME_MATCH_MIN_LENGTH && where.length >= HOME_MATCH_MIN_LENGTH
+      && (where.includes(key) || key.includes(where));
+  });
+}
+
 /**
  * The events that run into an on-call stretch: live, not themselves on call, and
  * not marked Free (a free event is one the user says does not take them away), and
- * not on a calendar the user has set aside for this. An
+ * not on a calendar the user has set aside for this, and not at home
+ * (`eventIsAtHome`). An
  * all-day event counts, by the days it names; a timed one by its hours. These are
  * what the "find someone to swap" tasks (`onCallSwapTasks.ts`) are written for.
  */
@@ -228,12 +274,15 @@ export function onCallConflicts(
   config: OnCallConfig,
   spans: readonly OnCallSpan[],
   ignoredCalendarIds: readonly string[],
+  home: Pick<SavedPlace, 'name' | 'text'> | null,
 ): BusyEvent[] {
   if (spans.length === 0) return [];
   return events.filter(event => {
     // A calendar the user said not to count: a work calendar is full of meetings
     // that were never going to be swapped for.
     if (ignoredCalendarIds.includes(event.calendarId)) return false;
+    // At home, or a call taken from there: nothing to arrange cover for.
+    if (eventIsAtHome(event, home)) return false;
     if (!isLiveEvent(event) || isOnCallEvent(event, config) || event.availability === 'free') return false;
     let start: Date;
     let end: Date;

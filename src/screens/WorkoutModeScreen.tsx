@@ -39,6 +39,7 @@ import { ExercisePickerSheet } from '../components/ExercisePickerSheet';
 import { DescribeWorkoutSheet } from '../components/DescribeWorkoutSheet';
 import { ExerciseDetailSheet } from '../components/ExerciseDetailSheet';
 import { ExercisePhotos } from '../components/ExercisePhotos';
+import { MuscleDiagram } from '../components/MuscleDiagram';
 import { PlateLine } from '../components/PlateLine';
 import { SelectionDot } from '../components/SelectionDot';
 import { SortableList } from '../components/SortableList';
@@ -117,6 +118,8 @@ import type { SessionExercise } from '../utils/workoutSession';
 // `amrap` is "Failure" to match the F badge and `setName`'s "To failure".
 /** Width of the set column: the set button, and the header and plate line that line up with it. */
 const SET_COL_WIDTH = 34;
+/** The muscle diagram beside an exercise's muscle names: small enough not to push the sets down. */
+const EX_MUSCLE_DIAGRAM_HEIGHT = 48;
 
 const SET_KIND_ORDER: { value: WorkoutSetKind; label: string }[] = [
   { value: 'working', label: 'Working' },
@@ -476,6 +479,12 @@ export function WorkoutModeScreen() {
     useWorkoutStore.getState().deleteSet(session.id, set.id);
     if (keep) for (const p of exerciseDayNotePatches(exercise.sets.filter(x => x.id !== set.id), keep)) edit(p.setId, { note: p.note });
     setOpenSetId(null);
+  };
+
+  // A set dragged to a new place within its exercise (long-press its number).
+  const dropSets = (exercise: SessionExercise, next: WorkoutSet[]) => {
+    if (!session) return;
+    useWorkoutStore.getState().reorderSets(session.id, exercise.exerciseId, next.map(x => x.id));
   };
 
   // Last time's numbers written into a set: the Previous column, tapped.
@@ -1392,9 +1401,17 @@ export function WorkoutModeScreen() {
                     <Text style={styles.exMuscles} numberOfLines={1}>{collapsedSummary}</Text>
                   )}
                   {!collapsed && !!viewedInfo && viewedInfo.primaryMuscles.length > 0 && (
-                    <Text style={styles.exMuscles}>
-                      {viewedInfo.primaryMuscles.map(m => MUSCLE_LABELS[m]).join(', ')}
-                    </Text>
+                    <View style={styles.exMusclesRow}>
+                      <Text style={[styles.exMuscles, styles.exMusclesText]}>
+                        {viewedInfo.primaryMuscles.map(m => MUSCLE_LABELS[m]).join(', ')}
+                      </Text>
+                      <MuscleDiagram
+                        primary={viewedInfo.primaryMuscles}
+                        secondary={viewedInfo.secondaryMuscles}
+                        height={EX_MUSCLE_DIAGRAM_HEIGHT}
+                        edge={colors.bg}
+                      />
+                    </View>
                   )}
                   {!collapsed && !!viewedInfo?.cue && (
                     <Text style={styles.exMuscles}>{viewedInfo.cue}</Text>
@@ -1571,7 +1588,11 @@ export function WorkoutModeScreen() {
                   <View style={styles.colCheck} />
                 </View>
 
-                {viewed.sets.map(set => {
+                <SortableList
+                  data={viewed.sets}
+                  onDragStateChange={setDragging}
+                  onReorder={next => dropSets(viewed, next)}
+                  renderItem={(set, _index, drag) => {
                   const isOpen = openSet?.id === set.id;
                   const done = set.completedAt !== null;
                   const prev = previousBySet.get(set.id);
@@ -1582,7 +1603,6 @@ export function WorkoutModeScreen() {
                   const lines = recordLines(setRecords, kind, unit, scale);
                   return (
                     <DeletableSet
-                      key={set.id}
                       label={setName(set.kind, labels.get(set.id) ?? '')}
                       onDelete={() => removeSet(set, viewed)}
                       styles={styles}
@@ -1592,11 +1612,13 @@ export function WorkoutModeScreen() {
                           activeOpacity={interaction.activeOpacity}
                           style={styles.setButton}
                           onPress={e => openSetMenu(set, { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY })}
+                          onLongPress={drag}
+                          delayLongPress={interaction.delayLongPress}
                           hitSlop={{ top: 8, bottom: 8, left: 8, right: 4 }}
                           accessibilityRole="button"
                           accessibilityState={{ expanded: isOpen }}
                           accessibilityLabel={`${setName(set.kind, label)}, set type`}
-                          accessibilityHint="Changes the set type"
+                          accessibilityHint="Changes the set type. Touch and hold, then drag to move the set"
                         >
                           <Text style={setBadge(set.kind) ? styles.setBadge : styles.setNumber}>{label}</Text>
                         </HoverTouchable>
@@ -1672,7 +1694,8 @@ export function WorkoutModeScreen() {
                       )}
                     </DeletableSet>
                   );
-                })}
+                  }}
+                />
 
                 <View style={styles.adds}>
                   <InlineAction icon="add" label="Add set" onPress={() => addSet(viewed)} />
@@ -2343,6 +2366,8 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   changeDetail: { color: colors.textSecondary, fontSize: font.sm, marginTop: spacing.xxs },
   changeFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
   changeCount: { color: colors.textSecondary, fontSize: font.sm },
+  exMusclesRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
+  exMusclesText: { flex: 1 },
   exMuscles: { color: colors.textSecondary, fontSize: font.sm, marginTop: spacing.xs },
   suggest: { backgroundColor: colors.bgTertiary, borderRadius: radius.md, padding: spacing.smd, marginTop: spacing.smd, gap: spacing.sm },
   suggestText: { color: colors.text, fontSize: font.sm },

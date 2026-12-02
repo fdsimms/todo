@@ -16,6 +16,7 @@ import { PillGroup } from './PillGroup';
 import { useGymStore } from '../store/useGymStore';
 import { describeGymSetting, gymSettingFor, gymsUsedBy, setsAtGym } from '../utils/gyms';
 import { ExercisePhotos } from './ExercisePhotos';
+import { MuscleDiagram } from './MuscleDiagram';
 import { RecordBadge } from './RecordBadge';
 import { haptics } from '../utils/haptics';
 import { chartPoints as toChartPoints, chartSegments } from '../utils/exerciseChart';
@@ -30,6 +31,8 @@ import {
   analyzeExercise, bodyweightVolumeKg, countsForRecords, isNewRecordRow, metricsFor, recordSessions, type RecordMetric,
 } from '../utils/workoutRecords';
 import { bodyweightFractionFor } from '../utils/bodyweightLoad';
+import { MUSCLE_LABELS } from '../utils/workoutData';
+import { HELPING_OPACITY } from '../utils/muscleDiagram';
 import { kgToUnit } from '../utils/weightLog';
 import { withThousands } from '../utils/workoutRecordText';
 import {
@@ -82,6 +85,8 @@ interface Props {
 }
 
 const HISTORY_STEP = 10;
+/** The diagram's height in points; its width follows from the two views. */
+const MUSCLE_DIAGRAM_HEIGHT = 170;
 
 /** "Oct 14", with the year once it isn't this one. */
 function shortDate(dayKey: string, todayKey: string): string {
@@ -224,6 +229,8 @@ export function ExerciseDetailSheet({ visible, exerciseId, onClose }: Props) {
   const name = info?.name ?? 'Exercise';
   const subtitle = info ? describeExercise(info) : '';
   const about = info ? info.notes || info.cue : null;
+  // A muscle listed as both main and helping is drawn, and counted, as main.
+  const helpingMuscles = info ? info.secondaryMuscles.filter(m => !info.primaryMuscles.includes(m)) : [];
   const history = analysis ? [...analysis.points].reverse() : [];
   const noHistory = !analysis || analysis.points.length === 0;
 
@@ -233,6 +240,28 @@ export function ExerciseDetailSheet({ visible, exerciseId, onClose }: Props) {
       {!!subtitle && <Text style={styles.subtitle}>{subtitle}</Text>}
       {!!about && <Text style={styles.about}>{about}</Text>}
       {!!info && !!exerciseId && <ExercisePhotos exerciseId={exerciseId} name={name} />}
+      {!!info && (info.primaryMuscles.length > 0 || info.secondaryMuscles.length > 0) && (
+        <View style={styles.gymBlock}>
+          <Text style={styles.groupLabel}>Muscles worked</Text>
+          <View style={styles.muscleCard}>
+            <MuscleDiagram primary={info.primaryMuscles} secondary={info.secondaryMuscles} height={MUSCLE_DIAGRAM_HEIGHT} edge={colors.bgSecondary} />
+            <View style={styles.muscleLegend}>
+              {info.primaryMuscles.length > 0 && (
+                <View style={styles.legendItem}>
+                  <View style={[styles.legendDot, { backgroundColor: colors.accent }]} />
+                  <Text style={styles.legendText}>{`Main: ${info.primaryMuscles.map(m => MUSCLE_LABELS[m]).join(', ')}`}</Text>
+                </View>
+              )}
+              {helpingMuscles.length > 0 && (
+                <View style={styles.legendItem}>
+                  <View style={[styles.legendDot, { backgroundColor: colors.accent, opacity: HELPING_OPACITY }]} />
+                  <Text style={styles.legendText}>{`Helping: ${helpingMuscles.map(m => MUSCLE_LABELS[m]).join(', ')}`}</Text>
+                </View>
+              )}
+            </View>
+          </View>
+        </View>
+      )}
       {!!info && !!exerciseId && gyms.some(g => !g.archived) && (
         <View style={styles.gymBlock}>
           <Text style={styles.groupLabel}>At your gyms</Text>
@@ -418,6 +447,11 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   subtitle: { color: colors.textSecondary, fontSize: font.sm },
   about: { color: colors.textSecondary, fontSize: font.sm, marginTop: spacing.xs },
   gymBlock: { marginTop: spacing.xs },
+  muscleCard: { backgroundColor: colors.bgSecondary, borderRadius: radius.md, marginTop: spacing.sm, paddingVertical: spacing.md, paddingHorizontal: spacing.md, alignItems: 'center', gap: spacing.smd },
+  muscleLegend: { alignSelf: 'stretch', gap: spacing.xs },
+  legendItem: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
+  legendDot: { width: 10, height: 10, borderRadius: 5, marginTop: spacing.xsm },
+  legendText: { flex: 1, color: colors.textSecondary, fontSize: font.sm },
   gymCard: { backgroundColor: colors.bgSecondary, borderRadius: radius.md, overflow: 'hidden', marginTop: spacing.sm },
   gymRow: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.smd,
