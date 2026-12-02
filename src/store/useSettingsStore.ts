@@ -419,6 +419,12 @@ interface SettingsStore {
   // moment on its own, and a sound nobody asked for is the fastest way to get
   // one muted. Device-local, like hapticsEnabled.
   beatSoundEnabled: boolean;
+  // Whether a workout's rest running out plays two notes (src/utils/restChime.ts)
+  // with the app in front. On by default, unlike beatSoundEnabled: a rest is
+  // something the person is standing there waiting on, and the sound follows
+  // the silent switch unless headphones are connected. Device-local, like
+  // hapticsEnabled.
+  restChimeEnabled: boolean;
   // Whether a simple "delete this?" confirmation (recipe, template, tag,
   // category, leftover, grocery item/aisle/shop, clearing a list, …) shows an
   // Alert before firing — see src/utils/confirmDelete.ts, the one place that
@@ -1866,6 +1872,11 @@ interface SettingsStore {
   // Calendars whose events never get a swap task (a work calendar full of
   // meetings). EventKit ids, so device-only like `calendarIds`.
   onCallSwapIgnoredCalendarIds: string[];
+  // The saved place (id in the synced `savedPlaces`) that counts as home for the
+  // swap tasks: an event there, or a video call, is not one to swap for. Null is
+  // no home chosen. Read through `eventIsAtHome` (utils/onCall.ts), which also
+  // answers "not at home" for a place that was removed.
+  onCallSwapHomePlaceId: string | null;
   // calendarReviewLastDayKey's job for this generator: the logical day key the
   // check last decided about, spent before it looks at the events, so a task
   // swiped away stays gone until the next day. State, not a preference.
@@ -2435,6 +2446,7 @@ interface SettingsStore {
   setHapticsEnabled: (on: boolean) => void;
   setShakeToUndoEnabled: (on: boolean) => void;
   setBeatSoundEnabled: (on: boolean) => void;
+  setRestChimeEnabled: (on: boolean) => void;
   setConfirmBeforeDeleting: (on: boolean) => void;
   setMealsOnToday: (mode: MealsOnToday) => void;
   setUnitSystem: (system: UnitSystem) => void;
@@ -2693,6 +2705,7 @@ interface SettingsStore {
   setOnCallSwapTasks: (on: boolean) => void;
   setOnCallSwapTaskCategory: (category: string | null) => void;
   setOnCallSwapIgnoredCalendarIds: (ids: string[]) => void;
+  setOnCallSwapHomePlaceId: (id: string | null) => void;
   setEventDetailsLastDayKey: (dayKey: string | null) => void;
   setEventDetailsSkipped: (skipped: HandledEventTasks) => void;
   setWeatherTasks: (on: boolean) => void;
@@ -2890,6 +2903,7 @@ const DEFAULT_SETTINGS = {
   hapticsEnabled: true,
   shakeToUndoEnabled: true,
   beatSoundEnabled: false,
+  restChimeEnabled: true,
   confirmBeforeDeleting: true,
   dailyAgendaEnabled: false,
   dailyAgendaTime: '08:00',
@@ -3331,6 +3345,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
   hapticsEnabled: true,
   shakeToUndoEnabled: true,
   beatSoundEnabled: false,
+  restChimeEnabled: true,
   confirmBeforeDeleting: true,
   sortOption: 'default',
   filterPriorities: [],
@@ -3557,6 +3572,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
   onCallSwapTasks: true,
   onCallSwapTaskCategory: null,
   onCallSwapIgnoredCalendarIds: [],
+  onCallSwapHomePlaceId: null,
   eventDetailsLastDayKey: null,
   eventDetailsSkipped: {},
   weatherTasks: false,
@@ -3756,6 +3772,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
     // predates the setting keeps shake-to-undo working.
     const shakeToUndoEnabled = dbGetSetting('shakeToUndoEnabled') !== 'false';
     const beatSoundEnabled = dbGetSetting('beatSoundEnabled') === 'true';
+    const restChimeEnabled = dbGetSetting('restChimeEnabled') !== 'false';
     const beatLastDayKey = dbGetSetting('beatLastDayKey') || null;
     const confirmBeforeDeleting = dbGetSetting('confirmBeforeDeleting') !== 'false';
     const storedSort = dbGetSetting('sortOption') as SortOption | null;
@@ -4143,6 +4160,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
     const eventDetailsTaskCategory = dbGetSetting('eventDetailsTaskCategory') || null;
     const onCallSwapTasks = dbGetSetting('onCallSwapTasks') !== 'false';
     const onCallSwapTaskCategory = dbGetSetting('onCallSwapTaskCategory') || null;
+    const onCallSwapHomePlaceId = dbGetSetting('onCallSwapHomePlaceId') || null;
     const onCallSwapIgnoredCalendarIds = parseCalendarIds(dbGetSetting('onCallSwapIgnoredCalendarIds'));
     const eventDetailsLastDayKey = dbGetSetting('eventDetailsLastDayKey') || null;
     // Pruned on load for eventTaskHandled's reason.
@@ -4690,6 +4708,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
       nutritionLimits,
       nutritionTargets,
       onCallCalendarIds,
+      onCallSwapHomePlaceId,
       onCallSwapIgnoredCalendarIds,
       onCallSwapTaskCategory,
       onCallSwapTasks,
@@ -4739,6 +4758,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
       remindersImportListId,
       remindersImportReview,
       reopenLastScreen,
+      restChimeEnabled,
       restockOfferEnabled,
       rewardGoalId,
       rewardGoalPlan,
@@ -5023,6 +5043,11 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
   setBeatSoundEnabled(on: boolean) {
     dbSetSetting('beatSoundEnabled', on ? 'true' : 'false');
     set({ beatSoundEnabled: on });
+  },
+
+  setRestChimeEnabled(on: boolean) {
+    dbSetSetting('restChimeEnabled', on ? 'true' : 'false');
+    set({ restChimeEnabled: on });
   },
 
   setShakeToUndoEnabled(on: boolean) {
@@ -5481,6 +5506,11 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
   setOnCallSwapIgnoredCalendarIds(ids: string[]) {
     dbSetSetting('onCallSwapIgnoredCalendarIds', JSON.stringify(ids));
     set({ onCallSwapIgnoredCalendarIds: ids });
+  },
+
+  setOnCallSwapHomePlaceId(id: string | null) {
+    dbSetSetting('onCallSwapHomePlaceId', id ?? '');
+    set({ onCallSwapHomePlaceId: id });
   },
 
   setOnCallSwapTaskCategory(category: string | null) {

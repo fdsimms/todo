@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useColors } from '../theme/ThemeContext';
@@ -8,7 +8,12 @@ import { useClockTimeToken } from '../hooks/useClockTimeToken';
 import { navigateToTab } from '../navigation/navigationRef';
 import { haptics } from '../utils/haptics';
 import { lockedProgressLine } from '../utils/rewardUnlocks';
+import { unlockWorldNow } from '../utils/unlockWorld';
+import type { RewardUnlock } from '../types';
+import { UnlockWorkSheet } from './UnlockWorkSheet';
 import { LockedProgress, UnlockHead, unlockSubtitle } from './UnlockProgress';
+
+const EMPTY_WORLD: ReturnType<typeof unlockWorldNow> = { entries: [], tasks: [], onToday: [], todayStart: new Date(0), todayKey: '', vacation: false };
 
 /**
  * The Screen Time page's "Unlocks today": one card for each locked unlock that
@@ -22,6 +27,10 @@ export function LockedUnlockCards() {
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const timeToken = useClockTimeToken();
   const progress = useLockedUnlockProgress();
+  // Read when the sheet opens: the card re-renders as tasks change, and the sheet is a snapshot of that moment.
+  const [looking, setLooking] = useState<{ unlock: RewardUnlock; world: ReturnType<typeof unlockWorldNow> } | null>(null);
+  const [lookingOpen, setLookingOpen] = useState(false);
+  const openWhatCounts = (unlock: RewardUnlock) => { setLooking({ unlock, world: unlockWorldNow() }); setLookingOpen(true); };
   if (progress.length === 0) return null;
   return (
     <>
@@ -40,16 +49,24 @@ export function LockedUnlockCards() {
               pendingTitles.length > 0 ? `Still needs ${pendingTitles.join(', ')}` : null,
             ].filter(Boolean).join('. ')}
             accessibilityHint="Opens Rewards"
+            accessibilityActions={[{ name: 'seeWhatCounts', label: 'See what counts' }]}
+            onAccessibilityAction={e => { if (e.nativeEvent.actionName === 'seeWhatCounts') openWhatCounts(unlock); }}
           >
             <UnlockHead
               unlock={unlock}
               subtitle={unlockSubtitle(unlock, { kind: 'locked', share, coinsShort, pending: [] }, false, timeToken)}
               trailing={<Ionicons name="chevron-forward" size={iconSize.sm} color={colors.textSecondary} />}
             />
-            <LockedProgress sharePct={unlock.sharePct} share={share} coinsShort={coinsShort} pendingTitles={pendingTitles} />
+            <LockedProgress sharePct={unlock.sharePct} share={share} coinsShort={coinsShort} pendingTitles={pendingTitles} onSeeWhatCounts={() => openWhatCounts(unlock)} />
           </TouchableOpacity>
         ))}
       </View>
+      <UnlockWorkSheet
+        visible={lookingOpen}
+        onClose={() => setLookingOpen(false)}
+        unlock={looking?.unlock ?? null}
+        world={looking?.world ?? EMPTY_WORLD}
+      />
     </>
   );
 }

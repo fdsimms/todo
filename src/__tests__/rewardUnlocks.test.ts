@@ -24,6 +24,7 @@ import {
   lockedUnlockNeeding,
   unlockLooseningsOf,
   unlockStatus,
+  unlockWorkBreakdown,
   workCoinsToday,
   workShareDone,
 } from '../utils/rewardUnlocks';
@@ -379,5 +380,54 @@ describe('lockedProgressLine', () => {
 
   it('leaves the coins out when only a required task is holding it shut', () => {
     expect(lockedProgressLine(0.8, 0)).toBe('80% of today’s work done');
+  });
+});
+
+describe('unlockWorkBreakdown', () => {
+  const base = { ignoreAfter: null, ignoreList: null };
+  const mk = (tasks: Task[], onToday: Task[], entries: CoinEntry[]) =>
+    ({ entries, tasks, onToday, todayStart: TODAY, todayKey: KEY, vacation: false });
+
+  it('lists what is to do, what counted and what is left out, and matches the percentage', () => {
+    const plain = task('plain', { estimatedMinutes: 30 });
+    const late = task('late', { estimatedMinutes: 30, windowStart: '21:00' });
+    const cups = task('cups', { estimatedMinutes: 30, targetCount: 15, progressCount: 7 });
+    const trivial = task('trivial', { difficulty: 'trivial' });
+    const doneLate = task('doneLate', { completed: true, windowStart: '21:00' });
+    const doneDay = task('doneDay', { completed: true });
+    const entries = [
+      earn(5, at(9), { taskId: 'doneDay', streakBonus: 2 }),
+      earn(4, at(9), { taskId: 'doneLate' }),
+      earn(4, at(8), { taskId: 'gone' }),
+    ];
+    const u = unlock({ ignoreAfter: '20:00' });
+    const world = mk([plain, late, cups, trivial, doneLate, doneDay], [plain, late, cups, trivial], entries);
+    const b = unlockWorkBreakdown(u, world);
+
+    expect(b.todo.map(r => r.key)).toEqual(['plain']);
+    expect(b.done.map(r => [r.key, r.coins])).toEqual([['gone', 4], ['doneDay', 3]]);
+    expect(b.leftOut.map(r => [r.key, r.reason]).sort()).toEqual([
+      ['cups', 'target'], ['doneLate', 'cutoff'], ['late', 'cutoff'], ['trivial', 'trivial'],
+    ]);
+    const { earned, open } = workCoinsToday(base.ignoreAfter ? base : u, world);
+    expect(b.doneCoins).toBe(earned);
+    expect(b.todoCoins).toBe(open);
+  });
+
+  it('puts a required task first, even one that pays nothing', () => {
+    const big = task('big', { estimatedMinutes: 120 });
+    const req = task('req', { difficulty: 'trivial' });
+    const u = unlock({ requiredTaskIds: ['req'] });
+    const b = unlockWorkBreakdown(u, mk([big, req], [big, req], []));
+    expect(b.todo.map(r => [r.key, r.required])).toEqual([['req', true], ['big', false]]);
+    expect(b.leftOut).toEqual([]);
+  });
+
+  it('reports a leave-out list as the reason', () => {
+    const hobby = task('hobby', { category: 'Hobbies' });
+    const u = unlock({ ignoreList: { categories: ['Hobbies'], stackIds: [], projectIds: [] } });
+    const b = unlockWorkBreakdown(u, mk([hobby], [hobby], []));
+    expect(b.leftOut.map(r => r.reason)).toEqual(['list']);
+    expect(b.todo).toEqual([]);
   });
 });

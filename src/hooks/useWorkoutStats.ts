@@ -30,6 +30,8 @@ export interface WorkoutStatsRecord {
 export interface WorkoutStats {
   weeks: WeekBar[];
   muscles: MuscleRow[];
+  /** Every muscle with sets this week, for the diagram; `muscles` is the top few for the bars. */
+  allMuscles: MuscleRow[];
   records: WorkoutStatsRecord[];
 }
 
@@ -46,6 +48,9 @@ export interface WorkoutStats {
  * which is when a workout is finished, deleted or arrives from another device;
  * the records' own memoization is keyed on that array.
  */
+/** More than the muscle groups there are, so `allMuscles` never cuts one off. */
+const MUSCLE_COUNT = 99;
+
 export function useWorkoutStats(enabled: boolean, todayKey: string): WorkoutStats | null {
   const sessions = useWorkoutStore(s => s.sessions);
   const exercises = useWorkoutStore(s => s.exercises);
@@ -85,6 +90,6 @@ export function useWorkoutStats(enabled: boolean, todayKey: string): WorkoutStat
       name: lookups.find(event.exerciseId)?.name ?? 'Unknown exercise',
       kind: lookups.kindOf(event.exerciseId),
     }));
-    return { weeks, muscles: topMuscles(thisWeek, 6), records };
+    return { weeks, muscles: topMuscles(thisWeek, 6), allMuscles: topMuscles(thisWeek, MUSCLE_COUNT), records };
   }, [enabled, finished, sets, recSessions, lookups, dayResetTime, weekStartsOn, todayKey]);
 }

@@ -1,5 +1,5 @@
 import type { BusyEvent } from '../utils/calendarBusy';
-import { onCallConflicts, onCallSpans, type OnCallConfig } from '../utils/onCall';
+import { eventIsAtHome, onCallConflicts, onCallSpans, type OnCallConfig } from '../utils/onCall';
 import {
   matchedOnCallSwaps,
   onCallSwapContext,
@@ -33,7 +33,7 @@ describe('onCallConflicts', () => {
   it('finds a timed event that runs into a shift, and not one that clears it', () => {
     const clash = timed('Dinner', at(16), at(18));
     const clear = timed('Late dinner', at(17), at(19));
-    expect(onCallConflicts([clash, clear], CONFIG, spans, [])).toEqual([clash]);
+    expect(onCallConflicts([clash, clear], CONFIG, spans, [], null)).toEqual([clash]);
   });
   it('is not fooled by the shift itself, a canceled event or one marked Free', () => {
     const events = [
@@ -41,22 +41,54 @@ describe('onCallConflicts', () => {
       timed('Cancelled', at(10), at(11), { status: 'canceled' }),
       timed('Focus', at(10), at(11), { availability: 'free' }),
     ];
-    expect(onCallConflicts(events, CONFIG, spans, [])).toEqual([]);
+    expect(onCallConflicts(events, CONFIG, spans, [], null)).toEqual([]);
   });
   it('counts an all-day event on a shift day and against an all-day shift', () => {
     const birthday = allDay('Mom birthday', 21);
-    expect(onCallConflicts([birthday], CONFIG, spans, [])).toEqual([birthday]);
+    expect(onCallConflicts([birthday], CONFIG, spans, [], null)).toEqual([birthday]);
     const weekend = onCallSpans([allDay('on call', 21, 22)], CONFIG);
     const wedding = timed('Wedding', at(14, 0, 22), at(22, 0, 22));
-    expect(onCallConflicts([wedding, allDay('Holiday', 23)], CONFIG, weekend, [])).toEqual([wedding]);
+    expect(onCallConflicts([wedding, allDay('Holiday', 23)], CONFIG, weekend, [], null)).toEqual([wedding]);
   });
   it('skips events on a calendar that is set aside, and keeps the rest', () => {
     const meeting = timed('Standup', at(10), at(11), { calendarId: 'work' });
     const dinner = timed('Dinner', at(16), at(18), { calendarId: 'home' });
-    expect(onCallConflicts([meeting, dinner], CONFIG, spans, ['work'])).toEqual([dinner]);
+    expect(onCallConflicts([meeting, dinner], CONFIG, spans, ['work'], null)).toEqual([dinner]);
   });
   it('has nothing to find with no shifts', () => {
-    expect(onCallConflicts([timed('Dinner', at(16), at(18))], CONFIG, [], [])).toEqual([]);
+    expect(onCallConflicts([timed('Dinner', at(16), at(18))], CONFIG, [], [], null)).toEqual([]);
+  });
+  it('skips events at the home place and video calls, and keeps events elsewhere', () => {
+    const atHome = timed('Game night', at(16), at(18), { location: '123 Main St, Brooklyn, NY 11201, United States' });
+    const lesson = timed('italki', at(10), at(11), { videoCall: true });
+    const zoom = timed('Sync', at(12), at(13), { location: 'https://zoom.us/j/123' });
+    const away = timed('Dinner', at(16), at(18), { location: '9 Elm Ave, Queens' });
+    const noPlace = timed('Coffee', at(14), at(15));
+    expect(onCallConflicts([atHome, lesson, zoom, away, noPlace], CONFIG, spans, [], HOME)).toEqual([away, noPlace]);
+  });
+  it('treats nothing as at home until a home place is chosen', () => {
+    const lesson = timed('italki', at(10), at(11), { videoCall: true });
+    expect(onCallConflicts([lesson], CONFIG, spans, [], null)).toEqual([lesson]);
+  });
+});
+
+const HOME = { name: 'Home', text: '123 Main St' };
+
+describe('eventIsAtHome', () => {
+  it('matches the address loosely, from either side, and by the place name', () => {
+    expect(eventIsAtHome({ location: '123 MAIN ST.' }, HOME)).toBe(true);
+    expect(eventIsAtHome({ location: '123 Main St, Brooklyn, NY' }, HOME)).toBe(true);
+    expect(eventIsAtHome({ location: 'Home' }, HOME)).toBe(true);
+    expect(eventIsAtHome({ location: '123 Main St, Brooklyn' }, { name: 'Home', text: '123 Main St, Brooklyn, NY 11201' })).toBe(true);
+  });
+  it('does not match another address, a short fragment or no location', () => {
+    expect(eventIsAtHome({ location: '12 Main St' }, HOME)).toBe(false);
+    expect(eventIsAtHome({ location: 'Main' }, HOME)).toBe(false);
+    expect(eventIsAtHome({ location: null }, HOME)).toBe(false);
+    expect(eventIsAtHome({ location: '' }, HOME)).toBe(false);
+  });
+  it('is never at home with no home place', () => {
+    expect(eventIsAtHome({ location: '123 Main St', videoCall: true }, null)).toBe(false);
   });
 });
 

@@ -14,6 +14,7 @@ import {
   matchPreviousByPosition,
   previousBadge,
   movedExerciseOrder,
+  reorderedSets,
   movedWithinSuperset,
   movedUpNextOrder,
   exerciseBlocks,
@@ -157,6 +158,31 @@ describe('movedUpNextOrder', () => {
     expect(movedUpNextOrder(plain(['a', 'b', 'c', 'd']), 'c')).toBeNull();
     expect(movedUpNextOrder(plain(['a', 'c']), 'c')).toBeNull();
     expect(movedUpNextOrder(plain(), 'zzz')).toBeNull();
+  });
+});
+
+describe('reorderedSets', () => {
+  const three = () => [
+    set('bench', 0, 0, { id: 'a', reps: 12 }),
+    set('bench', 0, 1, { id: 'b', reps: 16 }),
+    set('bench', 0, 2, { id: 'c', reps: 15 }),
+    set('fly', 1, 0, { id: 'd' }),
+  ];
+  const order = (sets: WorkoutSet[]) => sets.filter(s => s.exerciseId === 'bench').sort((x, y) => x.setIndex - y.setIndex).map(s => s.id);
+  it('lays the exercise out in the new order and keeps each set\'s values', () => {
+    const next = reorderedSets(three(), 'bench', ['c', 'a', 'b']);
+    expect(order(next)).toEqual(['c', 'a', 'b']);
+    expect(next.find(s => s.id === 'a')!.reps).toBe(12);
+    expect(next.find(s => s.id === 'c')!.setIndex).toBe(0);
+  });
+  it('leaves other exercises alone', () => {
+    expect(reorderedSets(three(), 'bench', ['c', 'b', 'a']).find(s => s.id === 'd')).toEqual(three()[3]);
+  });
+  it('puts a set the order leaves out after the named ones, and ignores a stranger', () => {
+    expect(order(reorderedSets(three(), 'bench', ['c', 'fly-x', 'b']))).toEqual(['c', 'b', 'a']);
+  });
+  it('changes nothing when the order is the current one', () => {
+    expect(reorderedSets(three(), 'bench', ['a', 'b', 'c'])).toEqual(three());
   });
 });
 

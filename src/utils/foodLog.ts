@@ -184,6 +184,22 @@ export function scalePanelToAmount(
     }
   }
 
+  // "1 serving" of a drink on a per-100g panel whose label states the serving
+  // as a volume only ("1 bottle (414 ml)"): no serving weight exists to scale
+  // by, so water's density stands in, flagged approximate like the fallbacks
+  // above. No name check: a label that states its serving as a volume has said
+  // it is a liquid ("Protein shake" is no beverage name). A label that states a
+  // serving weight never reaches this.
+  if (factor === null && panel.basis === 'per100g' && panel.servingGrams === null && panel.servingMl && panel.servingMl > 0) {
+    const asked = parseQuantity(measured);
+    if (asked.unit === 'serving' && asked.amount !== null && rationalToNumber(asked.amount) > 0) {
+      const millilitres = rationalToNumber(asked.amount) * panel.servingMl;
+      factor = millilitres / 100;
+      approximate = true;
+      fallbackGrams = millilitres;
+    }
+  }
+
   // "1 serving" of a drink whose label states the serving as a volume and no
   // weight: the calories are already exact (`panelMultiplier` used the volume),
   // and the weight is water's, 1 ml about 1 g, flagged approximate for the same
@@ -1475,6 +1491,11 @@ export interface EstimateCount {
   measure: boolean;
   /** How far one press of a stepper moves it: whole things, or halves of a small count. */
   step: number;
+  /**
+   * The words gave no count of their own, so this counts servings of them
+   * ("2 servings of 1 piece (9 g)"). Set only by `singleThingServings`.
+   */
+  servings?: true;
 }
 
 /** "of" and the name of the one thing counted: " of pepperoni pizza". */
@@ -1496,8 +1517,11 @@ const MORE_THAN_ONE_THING = /\b(?:and|with|plus|or)\b/i;
  * would double the fries while saying it hadn't. So the count has to be the
  * whole of the words, or the whole with "of" and one thing after it, and
  * anything else (a second food, a size word in front, a range, a sized
- * container, words with no number at all like "a bowl of pho") has none. An
- * estimate without one is offered `ESTIMATE_AMOUNTS` instead.
+ * container, words with no number at all like "a bowl of pho") has none of
+ * its own. A description of one thing with no countable shape ("1 piece
+ * (9 g)", a bare name) is counted in servings of it instead
+ * (`singleThingServings`); only several things are offered
+ * `ESTIMATE_AMOUNTS`.
  *
  * Read through `parseQuantity`, so a count is read exactly as a recipe line's
  * amount is: "1 1/2 cups" and "1.5 cups" are both one and a half.
@@ -1506,19 +1530,42 @@ export function estimateCount(words: string | null | undefined): EstimateCount |
   const text = (words ?? '').trim();
   if (!text) return null;
   const parsed = parseQuantity(text);
-  if (parsed.amount === null || parsed.container || parsed.rangeMax || !parsed.unitWritten) return null;
-  const count = rationalToNumber(parsed.amount);
-  if (!(count > 0)) return null;
-  const rest = parsed.trailing;
-  if (rest && (!COUNTED_OF.test(rest) || MORE_THAN_ONE_THING.test(rest))) return null;
-  return {
-    count,
-    noun: parsed.unitWritten,
-    rest,
-    decimal: parsed.decimal,
-    measure: unitBase(parsed.unitWritten) !== null,
-    step: Number.isInteger(count) && count >= 2 ? 1 : 0.5,
-  };
+  if (parsed.amount !== null && !parsed.container && !parsed.rangeMax && parsed.unitWritten) {
+    const count = rationalToNumber(parsed.amount);
+    const rest = parsed.trailing;
+    if (count > 0 && !(rest && (!COUNTED_OF.test(rest) || MORE_THAN_ONE_THING.test(rest)))) {
+      return {
+        count,
+        noun: parsed.unitWritten,
+        rest,
+        decimal: parsed.decimal,
+        measure: unitBase(parsed.unitWritten) !== null,
+        step: Number.isInteger(count) && count >= 2 ? 1 : 0.5,
+      };
+    }
+  }
+  return singleThingServings(text, !!parsed.rangeMax);
+}
+
+/** Separators that make a description more than one food: "a, b", "a & b", "a + b", "a; b". */
+const LISTS_THINGS = /[,;&+]/;
+
+/**
+ * The count of servings of a description that gives no count of its own, so
+ * the question can still be "how many" rather than a percent.
+ *
+ * **Only for one thing.** "Reese's Peanut Butter Cup Miniature" or "1 piece
+ * (9 g)" is one food at one size, so twice as much is twice the figures; the
+ * words are kept after "of" so the row still says what it was. A description
+ * of several things ("a burger and fries", "rice, beans") has no one count that
+ * scales all of it (see `estimateCount`), and stays with the percent chips.
+ * A range ("1-2 slices") says no one amount, and words with no letters
+ * ("3") name no food.
+ */
+function singleThingServings(text: string, ranged: boolean): EstimateCount | null {
+  if (ranged || !/[a-z]/i.test(text)) return null;
+  if (LISTS_THINGS.test(text) || MORE_THAN_ONE_THING.test(text)) return null;
+  return { count: 1, noun: 'serving', rest: ` of ${text}`, decimal: false, measure: false, step: 0.5, servings: true };
 }
 
 /** Whether `unitKey`'s own table inflects this word, which then decides its number. */

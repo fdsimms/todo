@@ -315,6 +315,11 @@ which takes its list from the shield's own `lockedUnlockBlocks`). Both screens s
 for the name, subtitle and progress, so a new line about a locked unlock goes there.
 
 - **It never moves coins.** No ledger entry, no price, so it can't touch savings. Don't add a cost.
+- **The percentage can be explained task by task.** "See what counts" on a locked card opens
+  `UnlockWorkSheet` over `unlockWorkBreakdown`: what is still to do, what has counted, and what is left
+  out with the reason. Which tasks are left out is decided by `leftOutReason`, the same function
+  `workCoinsToday` uses, so a new leave-out rule goes there and both follow. Its two totals equal
+  `workCoinsToday`'s `open` and `earned` (a test holds them to it).
 - **Today's work is counted in coins**: earned today over earned plus what today's open tasks would
   still pay, **without the streak bonus** on either side (`CoinEntry.streakBonus` is taken off what was earned,
   and the open tasks are counted at base plus bounty), since a bonus rewards consistency and isn't work, and a

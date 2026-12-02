@@ -113,9 +113,19 @@ export interface LogFoodResult {
   breakdown?: { label: string; amounts: Partial<Record<NutrientKey, number>> }[];
   /** How many given parts were dropped (no name, no readable figures, or past the limit). */
   breakdownDropped?: number;
+  /**
+   * Present when `quantity` is not a count of one thing, so the app cannot ask
+   * "how many" when the person changes the amount and offers a percent or a
+   * count of servings instead. Says how to write it.
+   */
+  quantityAdvice?: string;
   id?: string;
   note: string;
 }
+
+/** How a quantity the app cannot count is fixed, in the words the app's own count reads. */
+const QUANTITY_ADVICE =
+  'The app can ask "how many" when the person changes this amount only if quantity is a number and one unit word, optionally "of" and one food: "1 piece", "3 slices", "1 bowl of pho", "2 cups". Yours reads as a description, so the phone asks about servings (or a percent for several foods). Put sizes, weights and brand words in label or in a breakdown, not in quantity, and write it that way before logging with apply: true.';
 
 export function logFood(replica: Replica, input: LogFoodInput): LogFoodResult {
   const at = atFrom(input.at);
@@ -137,6 +147,7 @@ export function logFood(replica: Replica, input: LogFoodInput): LogFoodResult {
   const given = replica.lib().nutritionEstimate.readBreakdown(input.breakdown);
   const mismatch = replica.lib().nutritionEstimate.breakdownMismatch(read.amounts, given);
   if (mismatch) throw new Error(`The breakdown has to add up to the total. ${mismatch}. Fix the parts or the total and try again.`);
+  const counted = replica.lib().foodLog.estimateCount(read.quantity);
   const ignored = Object.keys(input.amounts ?? {}).filter(k => !(ESTIMATE_KEY_LIST as readonly string[]).includes(k));
   const base = {
     label: read.label,
@@ -144,6 +155,8 @@ export function logFood(replica: Replica, input: LogFoodInput): LogFoodResult {
     ...(input.slot ? { slot: input.slot } : {}),
     amounts: read.amounts,
     ...(ignored.length > 0 ? { ignored } : {}),
+    // One thing written as a description. Several foods are rightly left to the percent chips.
+    ...(input.quantity && counted?.servings ? { quantityAdvice: QUANTITY_ADVICE } : {}),
     ...(read.breakdown.length > 0 ? { breakdown: read.breakdown } : {}),
     // Said rather than silently shortened, so a part that did not take is not
     // assumed to be on the entry.

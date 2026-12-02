@@ -1,11 +1,11 @@
 // Workout mode: the live session, one exercise at a time, with the rest in
-// a strip under the header, then a summary to save it from. One component of ~1,000 lines, so
+// a floating banner at the bottom, then a summary to save it from. One component of ~1,000 lines, so
 // grep a landmark rather than reading it start to finish:
 //
 //   ==== <name> ====        the section banners through the logic half
 //   SuggestionCard          the progression's proposal on the exercise's card
 //   SessionClock            the header's elapsed time and start time, its own tick
-//   RestStrip               the rest countdown and its three buttons
+//   RestStrip               the floating rest banner: countdown and its three buttons
 //   ScreenAwake             the keep-awake helper
 //   makeStyles              styles, at the bottom
 //
@@ -15,7 +15,7 @@
 // in docs/arch/workouts-mocks/workout-mode.png.
 import { format } from 'date-fns/format';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Keyboard, ScrollView, StyleProp, StyleSheet, Text, TextStyle, TouchableOpacity, View } from 'react-native';
+import { Alert, Animated, Keyboard, ScrollView, StyleProp, StyleSheet, Text, TextStyle, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Swipeable } from 'react-native-gesture-handler';
 import { useKeepAwake } from 'expo-keep-awake';
@@ -39,6 +39,7 @@ import { ExercisePickerSheet } from '../components/ExercisePickerSheet';
 import { DescribeWorkoutSheet } from '../components/DescribeWorkoutSheet';
 import { ExerciseDetailSheet } from '../components/ExerciseDetailSheet';
 import { ExercisePhotos } from '../components/ExercisePhotos';
+import { MuscleDiagram } from '../components/MuscleDiagram';
 import { PlateLine } from '../components/PlateLine';
 import { SelectionDot } from '../components/SelectionDot';
 import { SortableList } from '../components/SortableList';
@@ -57,8 +58,9 @@ import { ExerciseRestSheet } from '../components/ExerciseRestSheet';
 import { ManualRestSheet } from '../components/ManualRestSheet';
 import { useAiRoute } from '../hooks/useOnDeviceAi';
 import { useKeyboardInsetScroll } from '../hooks/useKeyboardInsetScroll';
+import { useKeyboardLift } from '../hooks/useKeyboardLift';
 import { useColors } from '../theme/ThemeContext';
-import { font, fontWeight, iconSize, interaction, lineHeight, radius, spacing, type Colors } from '../theme';
+import { font, fontWeight, iconSize, interaction, lineHeight, radius, shadow, spacing, type Colors } from '../theme';
 import { confirmDiscardWorkout } from '../utils/confirmDiscardWorkout';
 import { haptics } from '../utils/haptics';
 import { animateLayout } from '../utils/layoutAnimation';
@@ -116,6 +118,8 @@ import type { SessionExercise } from '../utils/workoutSession';
 // `amrap` is "Failure" to match the F badge and `setName`'s "To failure".
 /** Width of the set column: the set button, and the header and plate line that line up with it. */
 const SET_COL_WIDTH = 34;
+/** The muscle diagram beside an exercise's muscle names: small enough not to push the sets down. */
+const EX_MUSCLE_DIAGRAM_HEIGHT = 48;
 
 const SET_KIND_ORDER: { value: WorkoutSetKind; label: string }[] = [
   { value: 'working', label: 'Working' },
@@ -337,6 +341,8 @@ export function WorkoutModeScreen() {
   const collapsed = useWorkoutModeStore(s => s.collapsed);
   const collapsedIds = session && collapsed?.sessionId === session.id ? collapsed.ids : NO_COLLAPSED;
   const keyboardScroll = useKeyboardInsetScroll<ScrollView>();
+  // Whether this workout has a rest on screen, so the list leaves room under the floating banner.
+  const restRunning = useStepTimerStore(s => s.timers.some(t => t.kind === 'rest' && t.sessionId === session?.id));
 
   useEffect(() => {
     setViewedId(nextSet(sets)?.exerciseId ?? exercises[0]?.exerciseId ?? null);
@@ -473,6 +479,12 @@ export function WorkoutModeScreen() {
     useWorkoutStore.getState().deleteSet(session.id, set.id);
     if (keep) for (const p of exerciseDayNotePatches(exercise.sets.filter(x => x.id !== set.id), keep)) edit(p.setId, { note: p.note });
     setOpenSetId(null);
+  };
+
+  // A set dragged to a new place within its exercise (long-press its number).
+  const dropSets = (exercise: SessionExercise, next: WorkoutSet[]) => {
+    if (!session) return;
+    useWorkoutStore.getState().reorderSets(session.id, exercise.exerciseId, next.map(x => x.id));
   };
 
   // Last time's numbers written into a set: the Previous column, tapped.
@@ -996,9 +1008,6 @@ export function WorkoutModeScreen() {
           )}
         </View>
 
-        {/* Under the header, not in a footer: the keyboard is up while sets are
-            typed, and anything at the bottom of the sheet is behind it. */}
-        {session && !finishing && <RestStrip sessionId={session.id} styles={styles} />}
         {session && !finishing && restsOff && (
           <View style={styles.restsOffBanner}>
             <Text style={styles.restsOffText}><Text style={styles.restsOffBold}>Rest timers off</Text> for this workout</Text>
@@ -1190,7 +1199,7 @@ export function WorkoutModeScreen() {
           <ScrollView
             key="live"
             style={styles.flex}
-            contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + spacing.xl }]}
+            contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + spacing.xl + (restRunning ? REST_BANNER_CLEARANCE : 0) }]}
             keyboardShouldPersistTaps="handled"
             scrollEnabled={!dragging}
             {...keyboardScroll.props}
@@ -1392,9 +1401,20 @@ export function WorkoutModeScreen() {
                     <Text style={styles.exMuscles} numberOfLines={1}>{collapsedSummary}</Text>
                   )}
                   {!collapsed && !!viewedInfo && viewedInfo.primaryMuscles.length > 0 && (
-                    <Text style={styles.exMuscles}>
-                      {viewedInfo.primaryMuscles.map(m => MUSCLE_LABELS[m]).join(', ')}
-                    </Text>
+                    <View style={styles.exMusclesRow}>
+                      <Text style={[styles.exMuscles, styles.exMusclesText]}>
+                        {viewedInfo.primaryMuscles.map(m => MUSCLE_LABELS[m]).join(', ')}
+                      </Text>
+                      <MuscleDiagram
+                        primary={viewedInfo.primaryMuscles}
+                        secondary={viewedInfo.secondaryMuscles}
+                        height={EX_MUSCLE_DIAGRAM_HEIGHT}
+                        edge={colors.bg}
+                      />
+                    </View>
+                  )}
+                  {!collapsed && !!viewedInfo?.cue && (
+                    <Text style={styles.exMuscles}>{viewedInfo.cue}</Text>
                   )}
                   {!collapsed && (<>
                   {gym && unavailableIds.includes(viewed.exerciseId) && !keptIds.has(viewed.exerciseId) && (() => {
@@ -1568,7 +1588,11 @@ export function WorkoutModeScreen() {
                   <View style={styles.colCheck} />
                 </View>
 
-                {viewed.sets.map(set => {
+                <SortableList
+                  data={viewed.sets}
+                  onDragStateChange={setDragging}
+                  onReorder={next => dropSets(viewed, next)}
+                  renderItem={(set, _index, drag) => {
                   const isOpen = openSet?.id === set.id;
                   const done = set.completedAt !== null;
                   const prev = previousBySet.get(set.id);
@@ -1579,7 +1603,6 @@ export function WorkoutModeScreen() {
                   const lines = recordLines(setRecords, kind, unit, scale);
                   return (
                     <DeletableSet
-                      key={set.id}
                       label={setName(set.kind, labels.get(set.id) ?? '')}
                       onDelete={() => removeSet(set, viewed)}
                       styles={styles}
@@ -1589,11 +1612,13 @@ export function WorkoutModeScreen() {
                           activeOpacity={interaction.activeOpacity}
                           style={styles.setButton}
                           onPress={e => openSetMenu(set, { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY })}
+                          onLongPress={drag}
+                          delayLongPress={interaction.delayLongPress}
                           hitSlop={{ top: 8, bottom: 8, left: 8, right: 4 }}
                           accessibilityRole="button"
                           accessibilityState={{ expanded: isOpen }}
                           accessibilityLabel={`${setName(set.kind, label)}, set type`}
-                          accessibilityHint="Changes the set type"
+                          accessibilityHint="Changes the set type. Touch and hold, then drag to move the set"
                         >
                           <Text style={setBadge(set.kind) ? styles.setBadge : styles.setNumber}>{label}</Text>
                         </HoverTouchable>
@@ -1669,7 +1694,8 @@ export function WorkoutModeScreen() {
                       )}
                     </DeletableSet>
                   );
-                })}
+                  }}
+                />
 
                 <View style={styles.adds}>
                   <InlineAction icon="add" label="Add set" onPress={() => addSet(viewed)} />
@@ -1716,6 +1742,10 @@ export function WorkoutModeScreen() {
             )}
           </View>
         ) : null}
+
+        {/* Floats over the bottom of the page and rides up with the keyboard, so
+            the countdown is in view while a set is being typed. */}
+        {session && !finishing && <RestStrip sessionId={session.id} bottomInset={insets.bottom} styles={styles} />}
       </View>
       {(() => {
         const menuExercise = exercises.find(e => e.sets.some(x => x.id === openSetId)) ?? null;
@@ -2164,23 +2194,33 @@ function SessionClock({ startedAt, elapsedStyle }: {
 
 /**
  * The rest after the last set: how long is left, how long it was, and −15,
- * +30 and Skip, in one strip under the header so the keyboard can't cover it.
+ * +30 and Skip, in a banner floating at the bottom that rides above the keyboard.
  * Once it runs out it says so and counts up, and stays until it is dismissed
  * or the next set starts another: nothing moves on by itself. Absent while
  * there is no rest. Its own component, for the per-second tick.
  */
-function RestStrip({ sessionId, styles }: {
+function RestStrip({ sessionId, bottomInset, styles }: {
   sessionId: string | undefined;
+  bottomInset: number;
   styles: ReturnType<typeof makeStyles>;
 }) {
   const colors = useColors();
   const { rest, now } = useRestTimer(sessionId);
+  const { height: keyboardHeight, offset } = useKeyboardLift(rest !== null);
+  // The banner sits `bottomInset` above the screen's edge, and the keyboard covers that inset, so the
+  // lift is the keyboard's height less the inset. Interpolated against the last height seen, so it
+  // still lands on 0 while the keyboard is leaving (the state is already 0 then, the spring is not).
+  const lastKeyboard = useRef(0);
+  if (keyboardHeight > 0) lastKeyboard.current = keyboardHeight;
+  const span = Math.max(lastKeyboard.current, 1);
+  const lift = offset.interpolate({ inputRange: [-span, 0], outputRange: [-Math.max(span - bottomInset, 0), 0] });
   if (rest === null) return null;
   const store = useStepTimerStore.getState();
   const over = isStepTimerReady(rest, now);
   const label = rest.label ? `Rest ${rest.label.charAt(0).toLowerCase()}${rest.label.slice(1)}` : 'Rest';
   const overText = over ? `+${formatStopwatch(stepTimerOverSeconds(rest, now))}` : '';
   return (
+    <Animated.View style={[styles.restFloat, { bottom: bottomInset + spacing.sm, transform: [{ translateY: lift }] }]} pointerEvents="box-none">
     <View style={[styles.restStrip, over && styles.restStripOver]}>
       <View style={styles.restBody}>
         <View style={styles.restText}>
@@ -2233,6 +2273,7 @@ function RestStrip({ sessionId, styles }: {
       </View>
       {!over && <ProgressBar progress={stepTimerProgress(rest, now)} height={3} decorative style={styles.restBar} />}
     </View>
+    </Animated.View>
   );
 }
 
@@ -2243,6 +2284,9 @@ function ScreenAwake() {
   useKeepAwake();
   return null;
 }
+
+/** Room the list keeps under a running rest's floating banner: its height plus the gap above the edge. */
+const REST_BANNER_CLEARANCE = 96;
 
 const makeStyles = (colors: Colors) => StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
@@ -2322,6 +2366,8 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   changeDetail: { color: colors.textSecondary, fontSize: font.sm, marginTop: spacing.xxs },
   changeFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
   changeCount: { color: colors.textSecondary, fontSize: font.sm },
+  exMusclesRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
+  exMusclesText: { flex: 1 },
   exMuscles: { color: colors.textSecondary, fontSize: font.sm, marginTop: spacing.xs },
   suggest: { backgroundColor: colors.bgTertiary, borderRadius: radius.md, padding: spacing.smd, marginTop: spacing.smd, gap: spacing.sm },
   suggestText: { color: colors.text, fontSize: font.sm },
@@ -2403,7 +2449,9 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     backgroundColor: colors.bgSecondary, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.separator,
     paddingHorizontal: spacing.md, paddingTop: spacing.smd,
   },
-  restStrip: { marginHorizontal: spacing.md, marginBottom: spacing.smd, backgroundColor: colors.bgSecondary, borderRadius: radius.md, overflow: 'hidden' },
+  // The shadow is on this wrapper because the strip clips its progress bar with overflow hidden, which clips a shadow too.
+  restFloat: { position: 'absolute', left: spacing.smd, right: spacing.smd, ...shadow.fab },
+  restStrip: { backgroundColor: colors.bgSecondary, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.separator, overflow: 'hidden' },
   restBody: { flexDirection: 'row', alignItems: 'center', gap: spacing.smd, paddingLeft: spacing.md, paddingRight: spacing.sm, paddingTop: spacing.sm, paddingBottom: spacing.smd },
   restText: { flex: 1, minWidth: 0 },
   restLabel: { color: colors.textSecondary, fontSize: font.xs },

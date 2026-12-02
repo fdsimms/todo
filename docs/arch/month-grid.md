@@ -36,8 +36,10 @@ completions, which made it read as one more task list. What it does now:
   picking a day for a task is exactly when task load is the question.
 - **The month grid collapses to the selected week** (the chevron handle under it), so the day's
   list can have the screen. Month view only, session-only like `viewMode`. Collapsed, the arrows page
-  by week (`stepDay(±7)`, which carries the month along) and the legend is hidden. The buckets are still
-  built over the whole month, so nothing about the reads changes.
+  by week (`stepDay(±7)`, which carries the month along). The toggle is a small pill that says what it
+  shows next (Week, Month), not a bare chevron. There is no legend explaining the dots: it cost a row
+  of the grid's space to say what the cells already show. The buckets are still built over the whole
+  month, so nothing about the reads changes.
 - **Hidden events are left off the grid and the agenda** (`useHiddenEventsStore`), as on Today,
   but stay in the event sheet a tap opens, which is where they are unhidden.
 - **There is no bulk selection, no task drag onto a day, and no projected repeats** on this screen
@@ -59,6 +61,19 @@ completions, which made it read as one more task list. What it does now:
   works while every covered title keeps its first line, so a run of overlaps splits into lanes
   after all when a later start is within 20 minutes of an earlier one, or when it is five deep.
   An all-day event on several days is one bar across them (`layoutAllDay`).
+- **A long entry is a rail, in Day and 3 Day** (`TimelineEntry.rail`, `assignRails`): one of four
+  hours or more (`RAIL_MIN_MINUTES`; an on-call shift, a workday) is a one-line header at its start and
+  a thin line down the column's left edge, and only the header takes part in the lane packing. Drawn as
+  a block, a shift running all day made the whole day one overlapping run, so every other event was
+  split into a third of the column. Blocks beside a rail sit in past its line (`inset`, placed in points
+  by `laneBox`, since a lane's percentage can't take a fixed inset off first). Rails that start together
+  stack their headers rather than share a line (`labelMinutes`). A header sits on its own line (its
+  inset is its slot, and it wins ties for the first lane), with a left edge as wide as the line, a square
+  foot and the line starting right under it, so the two read as one stroke. A rail's header has no
+  grip: it is a line tall.
+- **The header is the period**: the title slot holds the range with its arrows (`PeriodNav`'s
+  `inline`), the four views are a `SegmentedControl` under it, and adding is the add button
+  (`FabMenu`: Event or Task, on the selected day), all so the hour grid starts as high as it can.
 - **Dragging works in Day and 3 Day** (`DayTimeline`, `MultiDayTimeline`): a long-press on empty time then a drag down
   makes an event that long (the quick-add card opens with the span), a long-press on an event
   moves it, and its foot's grip stretches it. The arithmetic is `draggedRange` (quarter-hour
