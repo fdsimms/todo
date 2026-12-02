@@ -13,6 +13,9 @@
  * device must not be able to switch the feature on for another one.
  */
 import { create } from 'zustand';
+import { CATCH_UP_SYNC_TIMEOUT_MS, catchUpWaitsForSync } from '../utils/catchUpSync';
+import { getCurrentDayStartMs } from '../utils/dateUtils';
+import { isDemoModeActive } from '../utils/demoState';
 import {
   dbEraseForSyncJoin,
   dbGetDeviceId,
@@ -375,6 +378,42 @@ let currentRun: Promise<SyncSummary | null> | null = null;
  */
 export function whenSyncIdle(): Promise<void> {
   return currentRun ? currentRun.then(() => undefined, () => undefined) : Promise.resolve();
+}
+
+/**
+ * Whether this device has to sync before it runs the day's catch-up passes
+ * (`catchUpWaitsForSync`, which says why). Read synchronously, so the launch
+ * sequence can decide before the first frame whether those passes run now.
+ */
+export function catchUpWaitsNow(): boolean {
+  const s = useSyncStore.getState();
+  if (isDemoModeActive()) return false;
+  return catchUpWaitsForSync({
+    syncing: (s.supported && s.enabled) || (!!s.serverUrl && s.hasServerToken && !s.serverHeld),
+    lastSyncedAt: s.lastSyncedAt,
+    dayStartMs: getCurrentDayStartMs(),
+  });
+}
+
+/**
+ * Syncs first when `catchUpWaitsNow` says to, and resolves once that sync and
+ * its follow-up rounds are done, or after `timeoutMs`, whichever is sooner. A
+ * failed sync resolves too: the passes still have to run on a device that's
+ * offline. Resolves at once when no wait is needed.
+ */
+export async function syncBeforeCatchUp(timeoutMs = CATCH_UP_SYNC_TIMEOUT_MS): Promise<void> {
+  if (!catchUpWaitsNow()) return;
+  const synced = (async () => {
+    await useSyncStore.getState().syncNow();
+    await whenSyncIdle();
+  })().catch(() => undefined);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timedOut = new Promise<void>(resolve => { timer = setTimeout(resolve, timeoutMs); });
+  try {
+    await Promise.race([synced, timedOut]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /**

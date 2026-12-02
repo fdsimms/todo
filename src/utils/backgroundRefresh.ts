@@ -43,6 +43,9 @@
  *
  * ## Sync is the one asynchronous step, and it runs last
  *
+ * (Except when this device hasn't synced since today began: then it also
+ * syncs first, before the passes. See src/utils/catchUpSync.ts.)
+ *
  * Everything above is synchronous, and `runBackgroundRefresh` stays that way.
  * A sync is a network call, so it cannot be — which is why it sits outside that
  * function, in `runBackgroundSync`, awaited by the executor after the passes
@@ -120,7 +123,7 @@ import { useTaskStore } from '../store/useTaskStore';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { useMealPlanStore } from '../store/useMealPlanStore';
 import { drainCalendarRequests } from './calendarRequestDrain';
-import { registerSyncReload, useSyncStore } from '../store/useSyncStore';
+import { registerSyncReload, syncBeforeCatchUp, useSyncStore } from '../store/useSyncStore';
 import type { SyncSummary } from './syncEngine';
 import { isDemoModeActive } from './demoState';
 import { runPendingHealthFoodWrites } from './pendingHealthFoodWrites';
@@ -339,6 +342,13 @@ registerSyncReload(applied => {
 
 TaskManager.defineTask(BACKGROUND_REFRESH_TASK, async () => {
   try {
+    // The one exception to the sync running last: a device that hasn't synced
+    // since today began pulls before the passes, so they act on what the other
+    // devices already did rather than stamping its stale rows over it
+    // (src/utils/catchUpSync.ts). The stores have to be open to know.
+    if (!isDemoModeActive() && runStartupStep('initialize stores', openStoresIfClosed)) {
+      await syncBeforeCatchUp();
+    }
     const outcome = runBackgroundRefresh();
     savePerfRun('background');
     // A pass that threw was already isolated and logged by name
