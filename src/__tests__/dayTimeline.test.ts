@@ -12,6 +12,7 @@ import {
   draggedRange,
   instantToDayMinutes,
   isRailEntry,
+  LANE_GAP,
   laneBox,
   railInsetFor,
   RAIL_HEADER_MINUTES,
@@ -508,8 +509,8 @@ describe('buildDayTimeline rails', () => {
 });
 
 describe('laneBox', () => {
-  it('splits what is left past the rails between the lanes', () => {
-    expect(laneBox({ lane: 1, laneCount: 2, inset: 2 }, 110, 5)).toEqual({ left: 60, width: 50 });
+  it('splits what is left past the rails between the lanes, leaving a gap between them', () => {
+    expect(laneBox({ lane: 1, laneCount: 2, inset: 2 }, 110, 5)).toEqual({ left: 10 + (97 / 2 + LANE_GAP), width: 97 / 2 });
     expect(laneBox({ lane: 0, laneCount: 1, inset: 0 }, 110, 5)).toEqual({ left: 0, width: 110 });
   });
 

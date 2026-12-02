@@ -123,9 +123,14 @@ describe('mergeDuplicateEvents', () => {
 });
 
 describe('mergedBadgeLabel', () => {
-  it('spells it out where there is room and shortens it where there is not', () => {
-    expect(mergedBadgeLabel(3, 120)).toEqual({ text: '3 calendars', compact: false });
-    expect(mergedBadgeLabel(3, 30)).toEqual({ text: '×3', compact: true });
+  it('spells it out in a row where there is room and shortens it where there is not', () => {
+    expect(mergedBadgeLabel(3, 120, 200)).toEqual({ text: '3 calendars', layout: 'row' });
+    expect(mergedBadgeLabel(3, 30, 200)).toEqual({ text: '×3', layout: 'corner' });
+  });
+
+  it('keeps a narrow lane to a row or nothing, never the corner that squeezes the title', () => {
+    expect(mergedBadgeLabel(2, 120, 40)).toEqual({ text: '×2', layout: 'row' });
+    expect(mergedBadgeLabel(2, 30, 40)).toEqual({ text: '×2', layout: 'none' });
   });
 });
 
