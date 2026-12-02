@@ -537,7 +537,6 @@ import { isWakeUpTaskStale, matchedWakeUp, wakeUpInputs, wakeUpSourceOf, wakeUpT
 import {
   isTravelTaskStale,
   matchedTravelTasks,
-  travelEventOf,
   travelOriginKey,
   travelSourceOf,
   travelTaskTitle,
@@ -8855,12 +8854,15 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
         return !sourceId || isTravelTaskStale(sourceId, calendar.events, now, settings.travelEventPrefs);
       })
       .forEach(task => {
-        // A row cleared because its event was turned off is forgotten as well, so
-        // turning the event back on writes it again. A row the user deleted
-        // keeps its handled entry, which is what stops it coming back.
+        // A row cleared because its event was turned off, moved, cancelled or lost
+        // its location is forgotten as well: the app withdrew it, not the user, so
+        // the event coming back (turned on again, or dragged back to a start it
+        // already had, which is the same key) must write it again. Without this a
+        // moved event's old key stayed handled with no live row, which reads as
+        // "the user deleted it", and the row never returned. A row the user
+        // deleted is not stale, so it keeps its handled entry and stays gone.
         const sourceId = travelSourceOf(task);
-        const event = sourceId ? travelEventOf(sourceId, calendar.events) : null;
-        if (sourceId && event && settings.travelEventPrefs[event.id]?.skip) delete handled[sourceId];
+        if (sourceId) delete handled[sourceId];
         deleteGeneratedTaskQuietly(task.id);
       });
     // Through the end of the logical tomorrow, so the evening before is
@@ -9001,7 +9003,14 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
         const sourceId = wakeUpSourceOf(task);
         return !sourceId || isWakeUpTaskStale(sourceId, match, now);
       })
-      .forEach(task => deleteGeneratedTaskQuietly(task.id));
+      .forEach(task => {
+        // Withdrawn by the app, not deleted by the person, so its handled entry
+        // goes too: an event dragged back to a start it already had is the same
+        // key, and a kept entry would read as "deleted" and never write it again.
+        const sourceId = wakeUpSourceOf(task);
+        if (sourceId) delete handled[sourceId];
+        deleteGeneratedTaskQuietly(task.id);
+      });
 
     const nextHandled: HandledEventTasks = { ...handled };
     let wroteNew = false;

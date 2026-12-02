@@ -94,6 +94,16 @@ describe('buildDayTimeline placement', () => {
 
   // effectiveWindowEndTime's rule: a window that doesn't close on its own day
   // is open-ended, not inverted, so it must not produce a negative block.
+  it('carries an event\'s address onto its entry, trimmed, and null when it has none', () => {
+    const events = [
+      makeEvent(at(10), at(11), { id: 'a', location: '  12 Main St\n' }),
+      makeEvent(at(12), at(13), { id: 'b', location: '   ' }),
+      makeEvent(at(14), at(15), { id: 'c', location: null }),
+    ];
+    const { entries } = buildDayTimeline({ dayStart: MIDNIGHT, tasks: [], events });
+    expect(entries.map((e) => e.location)).toEqual(['12 Main St', null, null]);
+  });
+
   it('treats a window running into the small hours as open-ended', () => {
     const task = makeTask({ windowStart: '22:00', windowEnd: '02:00', estimatedMinutes: 30 });
     const { entries } = buildDayTimeline({ dayStart: MIDNIGHT, tasks: [task], events: [] });

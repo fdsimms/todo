@@ -23,6 +23,7 @@ import { PeriodNav } from '../components/PeriodNav';
 import { SwipePager } from '../components/SwipePager';
 import { QuickAddModal } from '../components/QuickAddModal';
 import { TodayEventsSheet } from '../components/TodayEventsSheet';
+import { EventPeekSheet } from '../components/EventPeekSheet';
 import { CalendarAgenda, UntimedRow, type UntimedLink } from '../components/CalendarAgenda';
 import { EmptyNote } from '../components/EmptyNote';
 import { useColors } from '../theme/ThemeContext';
@@ -725,13 +726,26 @@ export function CalendarScreen() {
     }
   }, [completeTask, uncompleteTask, enqueue]);
 
-  // The event sheet opens on the event tapped, narrowed to it (`focus`); with
-  // no event it lists the day.
+  // Tapping an event opens the peek card (`EventPeekSheet`); its Details button
+  // opens the event sheet narrowed to that event (`focus`). With no event the
+  // sheet lists the day.
   const [focusEvent, setFocusEvent] = useState<BusyEvent | null>(null);
+  const [peekEvent, setPeekEvent] = useState<BusyEvent | null>(null);
+  const [peekVisible, setPeekVisible] = useState(false);
   const openEvent = useCallback((key: string, event: BusyEvent | null = null) => {
     haptics.tap();
     setSelectedKey(key);
+    if (event) {
+      setPeekEvent(event);
+      setPeekVisible(true);
+      return;
+    }
+    setFocusEvent(null);
+    setEventsSheetVisible(true);
+  }, []);
+  const openEventDetails = useCallback((event: BusyEvent) => {
     setFocusEvent(event);
+    setPeekVisible(false);
     setEventsSheetVisible(true);
   }, []);
 
@@ -1312,6 +1326,15 @@ export function CalendarScreen() {
             setNewEventSeed({ start: at, end: new Date(at.getTime() + 60 * 60000) });
             setNewEventVisible(true);
           }}
+        />
+      </LazySheet>
+      <LazySheet open={peekVisible}>
+        <EventPeekSheet
+          visible={peekVisible}
+          onClose={() => setPeekVisible(false)}
+          event={peekEvent}
+          calendar={peekEvent ? eventCalendarTags?.[peekEvent.calendarId] ?? null : null}
+          onOpenDetails={openEventDetails}
         />
       </LazySheet>
       <LazySheet open={eventsSheetVisible}>
