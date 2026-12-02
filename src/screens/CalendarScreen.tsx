@@ -11,6 +11,7 @@ import { addMonths } from 'date-fns/addMonths';
 import { format } from 'date-fns/format';
 import { isSameMonth } from 'date-fns/isSameMonth';
 import { startOfMonth } from 'date-fns/startOfMonth';
+import { startOfWeek } from 'date-fns/startOfWeek';
 import { MEAL_SLOT_LABELS, type MealPlanEntry, type Task } from '../types';
 import { useTaskStore } from '../store/useTaskStore';
 import { useSettingsStore } from '../store/useSettingsStore';
@@ -58,7 +59,7 @@ import { useFocusRefreshedRead } from '../hooks/useFocusRefreshedRead';
 import { usePullToSearch } from '../hooks/usePullToSearch';
 import { DayTimeline } from '../components/DayTimeline';
 import { MultiDayTimeline, type MultiDayColumn } from '../components/MultiDayTimeline';
-import { buildDayTimeline } from '../utils/dayTimeline';
+import { buildDayTimeline, WEEK_MAX_VISIBLE } from '../utils/dayTimeline';
 import { sunLocationOn } from '../utils/visibilityUtils';
 import { eventsIn, type BusyEvent } from '../utils/calendarBusy';
 import { isDemoModeActive } from '../utils/demoState';
@@ -99,10 +100,11 @@ const NO_DOTS: readonly string[] = [];
 const TRIP_BAND_HEIGHT = 16;
 const TRIP_BAND_GAP = 2;
 
-type CalendarViewMode = 'day' | 'threeDay' | 'month' | 'schedule';
+type CalendarViewMode = 'day' | 'threeDay' | 'week' | 'month' | 'schedule';
 const VIEW_MODES: { value: CalendarViewMode; label: string }[] = [
   { value: 'day', label: 'Day' },
   { value: 'threeDay', label: '3 Day' },
+  { value: 'week', label: 'Week' },
   { value: 'month', label: 'Month' },
   { value: 'schedule', label: 'Schedule' },
 ];
@@ -159,15 +161,15 @@ const GRID_READ_COVERS_MS = 250;
  * weeks, the grid read over the same days, and the multi-day read 90 days out
  * (`eventsForDay`).
  *
- * Four ways to read it, switched by the pill row: one day on a clock (where
+ * Five ways to read it, switched by the pill row: one day on a clock (where
  * an event can be made, moved or stretched by dragging), three days side by
- * side on one clock, the month grid over the selected day's agenda, and
- * Schedule, the two weeks from today as one list. All four read the same
- * buckets and events.
+ * side on one clock, the selected day's week on one clock, the month grid
+ * over the selected day's agenda, and Schedule, the two weeks from today as
+ * one list. All five read the same buckets and events.
  *
  * The component is one function; `grep -n '// ===='` is its table of contents:
  * stores and screen state, the month (grid, buckets, events, the selected
- * day's agenda), the Day view's drags, 3 Day, Schedule, moving between days
+ * day's agenda), the Day view's drags, 3 Day and Week, Schedule, moving between days
  * and months, tasks and the
  * editor, then the JSX. The add button (a FabMenu) opens the quick-add event
  * card (`QuickEventSheet`) or quick add for a task, on the selected day.
@@ -583,11 +585,21 @@ export function CalendarScreen() {
   const nowMinutes = nowMinutesOn(selectedKey, selectedDayStart);
   const reading = calendarReadEnabled && !isDemoModeActive();
 
-  // ==== 3 Day: the selected day and the two after it, on one clock ====
+  // ==== 3 Day and Week: several days on one clock ====
+  // 3 Day is the selected day and the two after it; Week is the week holding
+  // the selected day, starting on the weekStartsOn setting like the month grid,
+  // so its days are always inside the grid the buckets are read over.
+  const multiDayFirst = useMemo(
+    () => (viewMode === 'week'
+      ? startOfWeek(dayKeyToDate(selectedKey), { weekStartsOn })
+      : dayKeyToDate(selectedKey)),
+    [viewMode, selectedKey, weekStartsOn],
+  );
+  const multiDayCount = viewMode === 'week' ? 7 : MULTI_DAY_COLUMNS;
   const multiDayColumns = useMemo((): MultiDayColumn[] => {
-    if (viewMode !== 'threeDay') return [];
-    return Array.from({ length: MULTI_DAY_COLUMNS }, (_, i) => {
-      const date = addDays(dayKeyToDate(selectedKey), i);
+    if (viewMode !== 'threeDay' && viewMode !== 'week') return [];
+    return Array.from({ length: multiDayCount }, (_, i) => {
+      const date = addDays(multiDayFirst, i);
       const key = dayKeyOf(date);
       const dayEvents = eventsForDay(key);
       const timeline = buildDayTimeline({
@@ -608,8 +620,8 @@ export function CalendarScreen() {
     });
     // `sunLocation` and `projects` are deps because sunLocationOn reads both.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [viewMode, selectedKey, eventsForDay, withPendingMove, buckets, taskById, todayKey, sunLocation, projects]);
-  // A column's event color, by event id, over all three columns' events.
+  }, [viewMode, multiDayFirst, multiDayCount, eventsForDay, withPendingMove, buckets, taskById, todayKey, sunLocation, projects]);
+  // A column's event color, by event id, over all the columns' events.
   const multiDayEventColor = useCallback((eventId: string) => {
     for (const column of multiDayColumns) {
       const event = eventsForDay(column.key).shown.find(e => e.id === eventId);
@@ -682,13 +694,13 @@ export function CalendarScreen() {
     setSelectedKey(key);
   }, []);
 
-  // The header's arrows, which a sideways swipe on the grid or the Day and
-  // 3 Day views also turns. Schedule doesn't page.
+  // The header's arrows, which a sideways swipe on the grid or the Day, 3 Day
+  // and Week views also turns. Schedule doesn't page.
   const pagePeriod = (direction: 1 | -1) => {
     if (viewMode === 'month') {
       if (gridCollapsed) stepDay(7 * direction); else stepMonth(direction);
-    } else if (viewMode === 'threeDay') {
-      stepDay(MULTI_DAY_COLUMNS * direction);
+    } else if (viewMode === 'threeDay' || viewMode === 'week') {
+      stepDay(multiDayCount * direction);
     } else {
       stepDay(direction);
     }
@@ -1034,9 +1046,9 @@ export function CalendarScreen() {
     );
   });
 
-  const threeDayLabel = (() => {
-    const first = dayKeyToDate(selectedKey);
-    const last = addDays(first, MULTI_DAY_COLUMNS - 1);
+  const multiDayLabel = (() => {
+    const first = multiDayFirst;
+    const last = addDays(first, multiDayCount - 1);
     return isSameMonth(first, last)
       ? `${format(first, 'MMM d')} – ${format(last, 'd')}`
       : `${format(first, 'MMM d')} – ${format(last, 'MMM d')}`;
@@ -1068,14 +1080,14 @@ export function CalendarScreen() {
             prevAccessibilityLabel={gridCollapsed ? 'Previous week' : 'Previous month'}
             nextAccessibilityLabel={gridCollapsed ? 'Next week' : 'Next month'}
           />
-        ) : viewMode === 'threeDay' ? (
+        ) : viewMode === 'threeDay' || viewMode === 'week' ? (
           <PeriodNav
             inline
-            label={threeDayLabel}
+            label={multiDayLabel}
             onPrev={() => pagePeriod(-1)}
             onNext={() => pagePeriod(1)}
-            prevAccessibilityLabel="Previous three days"
-            nextAccessibilityLabel="Next three days"
+            prevAccessibilityLabel={viewMode === 'week' ? 'Previous week' : 'Previous three days'}
+            nextAccessibilityLabel={viewMode === 'week' ? 'Next week' : 'Next three days'}
           />
         ) : (
           <PeriodNav
@@ -1191,7 +1203,7 @@ export function CalendarScreen() {
 
       {/* Swiping the page under the grid moves the selected day, where the
           grid's own swipe turns the month: the list is about one day. Off
-          while a timeline drag is live, which owns sideways moves in 3 Day. */}
+          while a timeline drag is live, which owns sideways moves in 3 Day and Week. */}
       <SwipePager
         style={styles.detail}
         enabled={viewMode !== 'schedule' && !timelineDragging}
@@ -1208,9 +1220,10 @@ export function CalendarScreen() {
       >
         {viewMode === 'schedule' ? renderSchedule() : viewMode === 'month' ? (
           renderAgendaDay(selectedKey, selectedDay, selectedAgenda, true)
-        ) : viewMode === 'threeDay' ? (
+        ) : viewMode === 'threeDay' || viewMode === 'week' ? (
           <MultiDayTimeline
             columns={multiDayColumns}
+            maxVisible={viewMode === 'week' ? WEEK_MAX_VISIBLE : undefined}
             use24Hour={use24Hour}
             eventColor={multiDayEventColor}
             onPressDay={key => { haptics.tap(); setSelectedKey(key); setViewMode('day'); }}
