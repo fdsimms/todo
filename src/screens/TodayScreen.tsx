@@ -102,6 +102,7 @@ import { activeGoalPlan, savingsBalance } from '../utils/rewardSavings';
 import { useRewardStore } from '../store/useRewardStore';
 import { CoinIcon } from '../components/CoinIcon';
 import { navigateToTab } from '../navigation/navigationRef';
+import { menuLabelFor } from '../utils/navHubs';
 import { KeyboardInsetFlatList } from '../components/KeyboardInsetFlatList';
 import { useKeyboardLift } from '../hooks/useKeyboardLift';
 import { InlineNameField } from '../components/InlineNameField';
@@ -1310,7 +1311,7 @@ export function TodayScreen() {
   // isn't still expanded when the user comes back.
   useFocusEffect(
     useCallback(() => {
-      return () => setExpandedTaskId(null);
+      return () => { setExpandedTaskId(null); setLensReturn(null); };
     }, [])
   );
 
@@ -2153,6 +2154,11 @@ export function TodayScreen() {
   // A day Later should scroll to once it is the lens on show (the calendar's
   // "open in Later"). Applied after laterOrder below, which it reads.
   const [pendingLaterDay, setPendingLaterDay] = useState<string | null>(null);
+  // The tab that opened this lens (the Calendar's "open in Later"), so the
+  // header can offer a way back. It belongs to that one visit: leaving the
+  // lens or the tab drops it.
+  const [lensReturn, setLensReturn] = useState<{ tab: string; mode: ViewMode } | null>(null);
+  const lensReturnTo = lensReturn && lensReturn.mode === viewMode ? lensReturn.tab : null;
   useEffect(() => {
     const at: number | undefined = route.params?.showViewModeAt;
     if (at === undefined || at === handledShowViewMode) return;
@@ -2160,6 +2166,8 @@ export function TodayScreen() {
     const mode: ViewMode = route.params.showViewMode;
     if (!viewModes.includes(mode)) return;
     const day: string | null = route.params.showViewModeDay ?? null;
+    const returnTab = (route.params.showViewModeReturnTo as string | null | undefined) ?? null;
+    setLensReturn(returnTab ? { tab: returnTab, mode } : null);
     if (mode === 'later' && day) setPendingLaterDay(day);
     if (mode === viewMode) return;
     leaveViewMode();
@@ -5607,6 +5615,18 @@ export function TodayScreen() {
           title={VIEW_TITLES[viewMode]}
           gridLayout
           overline={viewMode === 'today' ? today : undefined}
+          topLeft={lensReturnTo ? (
+            <PressableScale
+              style={styles.lensBack}
+              onPress={() => { haptics.tap(); setLensReturn(null); navigateToTab(lensReturnTo); }}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel={`Back to ${menuLabelFor(lensReturnTo)}`}
+            >
+              <Ionicons name="chevron-back" size={18} color={colors.accent} />
+              <Text style={styles.lensBackLabel}>{menuLabelFor(lensReturnTo)}</Text>
+            </PressableScale>
+          ) : undefined}
           actions={headerActions}
           titleAdornment={
             viewMode === 'today' && headerWeather ? (
@@ -6713,6 +6733,8 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   },
   viewModePillActive: { backgroundColor: colors.accentFill },
   viewModePillLayered: { backgroundColor: 'transparent' },
+  lensBack: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', marginLeft: -spacing.xs },
+  lensBackLabel: { color: colors.accentText, fontSize: font.sm, fontWeight: fontWeight.medium },
   viewModePillText: { color: colors.textSecondary, fontSize: font.sm, fontWeight: fontWeight.medium },
   viewModePillTextActive: { color: colors.onAccent, fontWeight: fontWeight.semibold },
   viewModePillBadge: {
