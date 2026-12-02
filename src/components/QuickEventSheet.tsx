@@ -481,6 +481,7 @@ export function QuickEventSheet({ visible, onClose, seed, editing, onSaved, onDe
       today: getCurrentDayStart(),
       wallClock: new Date(),
       dayResetTime,
+      chosenDay: startOverride,
       mentionOverrides: personOverrides,
       travel: travelTasksOn,
       originPlaces: originCandidates(savedPlaces).map(p => ({ id: p.id, name: p.name })),
@@ -495,7 +496,7 @@ export function QuickEventSheet({ visible, onClose, seed, editing, onSaved, onDe
     const read = parseQuickEvent(text, base);
     const dismissed = read.phrase !== null && `${read.phrase.start}|${read.phrase.text}` === dismissedSignature;
     return dismissed ? parseQuickEvent(text, { ...base, ignoreSchedule: true }) : read;
-  }, [text, people, groupTokens, dayResetTime, personOverrides, dismissedSignature, original, seed, travelTasksOn, savedPlaces, calendars]);
+  }, [text, people, groupTokens, dayResetTime, personOverrides, dismissedSignature, original, seed, travelTasksOn, savedPlaces, calendars, startOverride]);
 
   const phrase = draft.phrase;
   // A trip clause typed in the line is live, like a typed alert: it wins over
