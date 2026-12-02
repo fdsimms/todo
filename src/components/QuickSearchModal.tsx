@@ -65,6 +65,7 @@ import type { Task, TaskGroup } from '../types';
 import { useFilterField } from '../hooks/useFilterField';
 import { BUTTON_LABEL } from '../copy/shared';
 import { overlaySearchCard } from '../utils/frameWidth';
+import { landingDuration } from '../utils/linkLanding';
 
 // Keeps the field's own value/onChangeText bound to the raw, fast-updating
 // `query` state below — only the quickSearch recompute waits on this delay.
@@ -556,9 +557,9 @@ export function QuickSearchModal({ visible, onClose, onSelectTask, onSelectGroup
   const dismiss = (then?: () => void) => {
     Keyboard.dismiss();
     Animated.parallel([
-      Animated.timing(scaleAnim, { toValue: 0.94, duration: animation.duration.dismiss, useNativeDriver: true }),
-      Animated.timing(cardOpacity, { toValue: 0, duration: animation.duration.dismiss, useNativeDriver: true }),
-      Animated.timing(backdropOpacity, { toValue: 0, duration: animation.duration.fast, useNativeDriver: true }),
+      Animated.timing(scaleAnim, { toValue: 0.94, duration: landingDuration(animation.duration.dismiss), useNativeDriver: true }),
+      Animated.timing(cardOpacity, { toValue: 0, duration: landingDuration(animation.duration.dismiss), useNativeDriver: true }),
+      Animated.timing(backdropOpacity, { toValue: 0, duration: landingDuration(animation.duration.fast), useNativeDriver: true }),
     ]).start(() => {
       scaleAnim.setValue(0.94);
       cardOpacity.setValue(0);

@@ -20,6 +20,7 @@ import { haptics } from '../utils/haptics';
 import { TextField } from './TextField';
 import { overlayCard } from '../utils/frameWidth';
 import { HoverTouchable } from './HoverTouchable';
+import { landingDuration } from '../utils/linkLanding';
 
 interface Props {
   visible: boolean;
@@ -112,9 +113,9 @@ export function QuickAddNameSheet({
   const dismiss = (after?: () => void) => {
     Keyboard.dismiss();
     Animated.parallel([
-      Animated.timing(scaleAnim, { toValue: 0.95, duration: animation.duration.dismiss, useNativeDriver: true }),
-      Animated.timing(sheetOpacity, { toValue: 0, duration: animation.duration.dismiss, useNativeDriver: true }),
-      Animated.timing(backdropOpacity, { toValue: 0, duration: animation.duration.fast, useNativeDriver: true }),
+      Animated.timing(scaleAnim, { toValue: 0.95, duration: landingDuration(animation.duration.dismiss), useNativeDriver: true }),
+      Animated.timing(sheetOpacity, { toValue: 0, duration: landingDuration(animation.duration.dismiss), useNativeDriver: true }),
+      Animated.timing(backdropOpacity, { toValue: 0, duration: landingDuration(animation.duration.fast), useNativeDriver: true }),
     ]).start(() => {
       scaleAnim.setValue(0.95);
       sheetOpacity.setValue(0);

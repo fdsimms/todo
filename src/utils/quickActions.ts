@@ -3,6 +3,7 @@ import * as QuickActions from 'expo-quick-actions';
 import { resetToSearch, openQuickAddFromShortcut } from '../navigation/navigationRef';
 import { openScreenByName } from '../navigation/openScreen';
 import { isDemoModeActive } from './demoState';
+import { landInstantly } from './linkLanding';
 import { screenSymbol } from './screenLinks';
 
 /**
@@ -83,8 +84,10 @@ export function handleQuickActionId(id: string | null | undefined): boolean {
 // on the routes so a visit that leaves the picks alone writes nothing.
 export function useHomeScreenQuickActions(screens: readonly QuickActionScreen[]): void {
   useEffect(() => {
-    if (QuickActions.initial) handleQuickActionId(QuickActions.initial.id);
-    const sub = QuickActions.addListener(action => handleQuickActionId(action.id));
+    // Without animating, like a link from outside (see linkLanding.ts).
+    const land = (id: string) => landInstantly(() => { handleQuickActionId(id); });
+    if (QuickActions.initial) land(QuickActions.initial.id);
+    const sub = QuickActions.addListener(action => land(action.id));
     return () => sub.remove();
   }, []);
 

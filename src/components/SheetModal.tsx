@@ -296,9 +296,14 @@ function PresentedSheetModal({ visible = true, children, name, preempts = false,
   // real signal; the timer is only for a Modal that never fires it.
   const wasShown = useRef(shown);
   const dismissTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // A link from outside closing this sheet without its slide-down (see the
+  // `requestDismissAllSheets` subscription below).
+  const [closeInstantly, setCloseInstantly] = useState(false);
+  const instantTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const finishDismissal = () => {
     if (dismissTimer.current) { clearTimeout(dismissTimer.current); dismissTimer.current = null; }
     endDismissal(parentLevel, id);
+    setCloseInstantly(false);
   };
   useEffect(() => {
     if (wasShown.current && !shown) {
@@ -327,12 +332,30 @@ function PresentedSheetModal({ visible = true, children, name, preempts = false,
   // The lock screen is exempt: it is the one sheet that has to stay up.
   const onRequestCloseRef = useRef(rest.onRequestClose);
   onRequestCloseRef.current = rest.onRequestClose;
+  //
+  // With `instant`, the close skips the slide-down. The `animationType` has to
+  // be 'none' in the commit that hides the Modal (RN reads it from the same
+  // props update), and that commit can come a render or two later, after the
+  // presentation hold below lets go, so the flag stays up until the dismissal
+  // has finished (`finishDismissal`). A guard that keeps the sheet open (an
+  // unsaved-changes alert) would otherwise leave its eventual close
+  // unanimated, so it also lapses after the backstop.
   useEffect(() => {
     if (preempts) return;
-    return subscribeDismissAllSheets(() => {
-      if (shownRef.current) onRequestCloseRef.current?.({} as never);
+    return subscribeDismissAllSheets(({ instant }) => {
+      if (!shownRef.current) return;
+      if (instant) {
+        setCloseInstantly(true);
+        if (instantTimer.current) clearTimeout(instantTimer.current);
+        instantTimer.current = setTimeout(() => {
+          instantTimer.current = null;
+          if (shownRef.current) setCloseInstantly(false);
+        }, DISMISS_BACKSTOP_MS);
+      }
+      onRequestCloseRef.current?.({} as never);
     });
   }, [preempts]);
+  useEffect(() => () => { if (instantTimer.current) clearTimeout(instantTimer.current); }, []);
 
   // Registering is not a development-only courtesy: it is what tells the sheet
   // *below* this one that it may not dismiss yet (see the closing effect). The
@@ -394,6 +417,7 @@ function PresentedSheetModal({ visible = true, children, name, preempts = false,
     <Modal
       visible={shown}
       {...rest}
+      animationType={closeInstantly ? 'none' : rest.animationType}
       onDismiss={() => { finishDismissal(); rest.onDismiss?.(); }}
     >
       {fillsWindow ? <AppFrame>{body}</AppFrame> : body}

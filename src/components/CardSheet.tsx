@@ -19,6 +19,7 @@ import { useColors, useTheme } from '../theme/ThemeContext';
 import { spacing, animation, type Colors } from '../theme';
 import { cardAnchorPlacement, type CardAnchor } from '../utils/cardAnchor';
 import { overlayCard } from '../utils/frameWidth';
+import { landingDuration } from '../utils/linkLanding';
 
 export type { CardAnchor } from '../utils/cardAnchor';
 
@@ -190,12 +191,13 @@ export function CardSheet({
     if (closing.current) return;
     closing.current = true;
     Keyboard.dismiss();
+    // A link from outside the app closing it goes in one frame (linkLanding.ts).
     Animated.parallel([
       Animated.timing(scale, {
-        toValue: anchor ? 0.9 : 0.95, duration: animation.duration.dismiss, easing: Easing.in(Easing.quad), useNativeDriver: true,
+        toValue: anchor ? 0.9 : 0.95, duration: landingDuration(animation.duration.dismiss), easing: Easing.in(Easing.quad), useNativeDriver: true,
       }),
-      Animated.timing(opacity, { toValue: 0, duration: animation.duration.dismiss, useNativeDriver: true }),
-      Animated.timing(backdropOpacity, { toValue: 0, duration: animation.duration.fast, useNativeDriver: true }),
+      Animated.timing(opacity, { toValue: 0, duration: landingDuration(animation.duration.dismiss), useNativeDriver: true }),
+      Animated.timing(backdropOpacity, { toValue: 0, duration: landingDuration(animation.duration.fast), useNativeDriver: true }),
     ]).start(() => {
       onClose?.();
       after?.();

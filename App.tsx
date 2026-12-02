@@ -27,6 +27,7 @@ import { useKeyShortcuts } from './src/hooks/useKeyShortcuts';
 import { useMenuBar } from './src/hooks/useMenuBar';
 import { useMacWindow } from './src/hooks/useMacWindow';
 import { useTaskDeepLinks } from './src/utils/deepLinks';
+import { launchSplash } from './src/utils/linkLanding';
 import { useHomeScreenQuickActions } from './src/utils/quickActions';
 import { quickActionScreenList } from './src/utils/screenLinks';
 import { useNavMenuOptions } from './src/hooks/useNavMenuOptions';
@@ -211,8 +212,11 @@ function AppGate() {
     return () => { cancelled = true; };
   }, []);
 
+  // Not hidden here: it stays up until the navigator is ready and a launch link
+  // has landed, so a widget tap opens straight onto its screen rather than
+  // showing Today first (linkLanding.ts). This starts its backstop.
   useEffect(() => {
-    if (ready) SplashScreen.hideAsync().catch(() => {});
+    if (ready) launchSplash.storesReady(() => { SplashScreen.hideAsync().catch(() => {}); });
   }, [ready]);
 
   if (!ready) return null;

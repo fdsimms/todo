@@ -325,7 +325,16 @@ export function subscribeSheetCover(level: PresentationLevel, fn: () => void): (
   };
 }
 
-const dismissAllListeners = new Set<() => void>();
+export interface DismissAllOptions {
+  /**
+   * Close without the slide-down. A link from outside the app asks for this so
+   * the sheet isn't seen leaving the screen the link is replacing (see
+   * `linkLanding.ts`). An in-app caller leaves it off and the sheet animates.
+   */
+  instant?: boolean;
+}
+
+const dismissAllListeners = new Set<(options: DismissAllOptions) => void>();
 
 /**
  * Asks every open sheet to close through its own `onRequestClose`.
@@ -339,12 +348,12 @@ const dismissAllListeners = new Set<() => void>();
  *
  * A native `Alert` is not a sheet and cannot be dismissed from JS.
  */
-export function requestDismissAllSheets(): void {
-  for (const fn of [...dismissAllListeners]) fn();
+export function requestDismissAllSheets(options: DismissAllOptions = {}): void {
+  for (const fn of [...dismissAllListeners]) fn(options);
 }
 
 /** Registers a sheet for `requestDismissAllSheets`. Returns the unsubscribe. */
-export function subscribeDismissAllSheets(fn: () => void): () => void {
+export function subscribeDismissAllSheets(fn: (options: DismissAllOptions) => void): () => void {
   dismissAllListeners.add(fn);
   return () => { dismissAllListeners.delete(fn); };
 }
