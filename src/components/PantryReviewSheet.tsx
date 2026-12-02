@@ -969,6 +969,9 @@ const makeStyles = (colors: Colors, textScaleFactor = 1) =>
       paddingHorizontal: spacing.md - 2,
       borderRadius: radius.sm,
       borderWidth: border.md + 0.5,
+      // Opaque, matching the card: the stamp lands on top of the aisle label
+      // and the name, and a clear fill let both show through its text.
+      backgroundColor: colors.bgSecondary,
     },
     stampOut: { right: spacing.lg, transform: [{ rotate: '11deg' }], borderColor: colors.red },
     stampHave: { left: spacing.lg, transform: [{ rotate: '-11deg' }], borderColor: colors.green },
