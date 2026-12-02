@@ -14,6 +14,7 @@ import {
   matchPreviousByPosition,
   previousBadge,
   movedExerciseOrder,
+  movedSetOrder,
   movedWithinSuperset,
   movedUpNextOrder,
   exerciseBlocks,
@@ -157,6 +158,29 @@ describe('movedUpNextOrder', () => {
     expect(movedUpNextOrder(plain(['a', 'b', 'c', 'd']), 'c')).toBeNull();
     expect(movedUpNextOrder(plain(['a', 'c']), 'c')).toBeNull();
     expect(movedUpNextOrder(plain(), 'zzz')).toBeNull();
+  });
+});
+
+describe('movedSetOrder', () => {
+  const three = () => [
+    set('bench', 0, 0, { id: 'a', reps: 12 }),
+    set('bench', 0, 1, { id: 'b', reps: 16 }),
+    set('bench', 0, 2, { id: 'c', reps: 15 }),
+    set('fly', 1, 0, { id: 'd' }),
+  ];
+  const order = (sets: WorkoutSet[]) => sets.filter(s => s.exerciseId === 'bench').sort((x, y) => x.setIndex - y.setIndex).map(s => s.id);
+  it('swaps a set with its neighbour and leaves everything else alone', () => {
+    const down = movedSetOrder(three(), 'a', 'down')!;
+    expect(order(down)).toEqual(['b', 'a', 'c']);
+    expect(down.find(s => s.id === 'a')!.reps).toBe(12);
+    expect(down.find(s => s.id === 'd')).toEqual(three()[3]);
+    expect(order(movedSetOrder(three(), 'c', 'up')!)).toEqual(['a', 'c', 'b']);
+  });
+  it('is null at either end and for an unknown set', () => {
+    expect(movedSetOrder(three(), 'a', 'up')).toBeNull();
+    expect(movedSetOrder(three(), 'c', 'down')).toBeNull();
+    expect(movedSetOrder(three(), 'd', 'down')).toBeNull();
+    expect(movedSetOrder(three(), 'nope', 'up')).toBeNull();
   });
 });
 

@@ -475,6 +475,13 @@ export function WorkoutModeScreen() {
     setOpenSetId(null);
   };
 
+  const moveSet = (set: WorkoutSet, direction: 'up' | 'down') => {
+    if (!session) return;
+    haptics.tap();
+    animateLayout();
+    useWorkoutStore.getState().moveSet(session.id, set.id, direction);
+  };
+
   // Last time's numbers written into a set: the Previous column, tapped.
   const fillFromPrevious = (set: WorkoutSet, prev: WorkoutSet | null | undefined) => {
     if (!prev) return;
@@ -1754,6 +1761,29 @@ export function WorkoutModeScreen() {
                     </TouchableOpacity>
                   );
                 })}
+                {menuSet && menuExercise && menuExercise.sets.length > 1 && (
+                  <>
+                    <Text style={[styles.kindLabel, styles.positionLabel]}>Position</Text>
+                    {(['up', 'down'] as const).map(dir => {
+                      const at = menuExercise.sets.findIndex(x => x.id === menuSet.id);
+                      const blocked = dir === 'up' ? at === 0 : at === menuExercise.sets.length - 1;
+                      if (blocked) return null;
+                      return (
+                        <TouchableOpacity
+                          key={dir}
+                          activeOpacity={interaction.activeOpacity}
+                          style={[styles.kindRow, styles.moveRow]}
+                          onPress={() => { moveSet(menuSet, dir); close(); }}
+                          accessibilityRole="button"
+                          accessibilityLabel={dir === 'up' ? 'Move set up' : 'Move set down'}
+                        >
+                          <Ionicons name={dir === 'up' ? 'arrow-up' : 'arrow-down'} size={iconSize.sm} color={colors.accentText} />
+                          <Text style={styles.moveText}>{dir === 'up' ? 'Move up' : 'Move down'}</Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </>
+                )}
                 {!!menuPlate && (
                   <View style={styles.kindPlates}>
                     <PlateLine load={menuPlate} unit={unit} />
@@ -2381,6 +2411,9 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     paddingHorizontal: spacing.md, paddingVertical: spacing.smd,
     borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.separator,
   },
+  positionLabel: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.separator },
+  moveRow: { alignItems: 'center' },
+  moveText: { color: colors.accentText, fontSize: font.md },
   kindText: { flex: 1 },
   kindName: { color: colors.text, fontSize: font.md, fontWeight: fontWeight.semibold },
   kindHelp: { color: colors.textSecondary, fontSize: font.sm, marginTop: spacing.xxs },

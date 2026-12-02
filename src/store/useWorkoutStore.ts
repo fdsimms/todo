@@ -62,6 +62,7 @@ import {
   leftSuperset,
   matchPrevious,
   movedExerciseOrder,
+  movedSetOrder,
   plannedSetsFor,
   plannedSetsFromHistory,
   previousSets,
@@ -639,6 +640,8 @@ interface WorkoutStore {
   noteExerciseOfSet: (sessionId: string, setId: string, text: string) => void;
   /** Removes a set and closes the gap it leaves, in its exercise and, if it was the last, in the session. */
   deleteSet: (sessionId: string, setId: string) => void;
+  /** One set a place up or down within its exercise, its values and tick going with it. False when it can't move that way. */
+  moveSet: (sessionId: string, setId: string, direction: 'up' | 'down') => boolean;
   /** Puts a session's exercises in this order. Exercises not named keep their order, after these. */
   reorderExercises: (sessionId: string, exerciseIds: string[]) => void;
   /**
@@ -2555,6 +2558,16 @@ export const useWorkoutStore = create<WorkoutStore>((set, get) => {
         dbSaveWorkoutSets(next.filter(s => changed(s, before.get(s.id)!)));
       });
       putSets(sessionId, next);
+    },
+
+    moveSet(sessionId, setId, direction) {
+      const sets = get().loadSets(sessionId);
+      const next = movedSetOrder(sets, setId, direction);
+      if (!next) return false;
+      const before = new Map(sets.map(s => [s.id, s]));
+      dbSaveWorkoutSets(next.filter(s => changed(s, before.get(s.id)!)));
+      putSets(sessionId, [...next].sort(bySetOrder));
+      return true;
     },
 
     removeSessionExercise(sessionId, exerciseId) {

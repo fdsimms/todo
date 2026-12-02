@@ -148,6 +148,29 @@ export function movedExerciseOrder(
 }
 
 /**
+ * The session's sets with one set moved a place up or down within its own
+ * exercise, for `moveSet`. Only the two neighbours trade places (their
+ * `setIndex` values swap), so a set's values, tick and note travel with it.
+ * Null when the set is unknown or already first (up) or last (down).
+ */
+export function movedSetOrder(
+  sets: readonly WorkoutSet[],
+  setId: string,
+  direction: 'up' | 'down',
+): WorkoutSet[] | null {
+  const target = sets.find(s => s.id === setId);
+  if (!target) return null;
+  const mine = sets.filter(s => s.exerciseId === target.exerciseId).sort((a, b) => a.setIndex - b.setIndex);
+  const at = mine.findIndex(s => s.id === setId);
+  const other = mine[direction === 'up' ? at - 1 : at + 1];
+  if (!other) return null;
+  return sets.map(s =>
+    s.id === target.id ? { ...s, setIndex: other.setIndex }
+    : s.id === other.id ? { ...s, setIndex: target.setIndex }
+    : s);
+}
+
+/**
  * The session's exercise order with one superset member moved a place up or
  * down inside its superset, for `reorderExercises`: the pair swaps order and
  * nothing else moves. Null when the exercise isn't in a superset, or is
