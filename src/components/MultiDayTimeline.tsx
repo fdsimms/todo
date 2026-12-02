@@ -439,6 +439,7 @@ export function MultiDayTimeline({
                             : { left: inset + placement.depth * CASCADE_STEP, right: 0, zIndex: placement.order }),
                         },
                         placement.overlays && !placement.split && styles.blockOverlay,
+                        roomyLines === 1 && styles.blockOneLine,
                         beingDragged && styles.blockLifted,
                       ]}
                       activeOpacity={interaction.activeOpacity}
@@ -718,10 +719,18 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     backgroundColor: colors.bgTertiary,
     borderLeftColor: colors.textSecondary,
   },
+  // A fixed line height, so a title is the TITLE_LINE_HEIGHT the line count
+  // above is worked out from, whatever glyphs it holds.
   blockTitle: {
     fontSize: font.xxs,
+    lineHeight: TITLE_LINE_HEIGHT,
     fontWeight: fontWeight.semibold,
     color: colors.text,
+  },
+  // A block with room for one line centres it: hung from the top, the line
+  // sat low and clipped in a block barely taller than it.
+  blockOneLine: {
+    justifyContent: 'center',
   },
   // The block a drag has lifted, left in place faded so it's clear what moved.
   blockLifted: {
