@@ -719,8 +719,8 @@ export function CalendarScreen() {
       action: target === 'later' ? 'Open in Later' : 'Open Today',
       onPress: () => {
         haptics.tap();
-        if (target === 'later') showTodayViewMode('later', key);
-        else showTodayViewMode('today');
+        if (target === 'later') showTodayViewMode('later', key, true);
+        else showTodayViewMode('today', undefined, true);
       },
     };
   };
