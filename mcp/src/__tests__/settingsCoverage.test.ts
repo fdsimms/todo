@@ -46,6 +46,14 @@ const NOT_EXPOSED: Record<string, string[]> = {
     'snackNudgeDeclinedDayKey', 'produceNudgeDeclinedDayKey', 'produceFloorDeclinedWeekKey',
     'weighInDeclinedDayKey', 'bloodPressureDeclinedDayKey',
   ],
+
+  // A pick among the person's saved places, held as the place's id. `settingsSpec`
+  // writes through a setter given only the settings state, which cannot turn a
+  // place's name into an id (the replica holds the places), and an id an agent
+  // typed would point at nothing. Chosen from the app's own place picker.
+  'a saved place, by id': [
+    'onCallSwapHomePlaceId',
+  ],
 };
 
 /**

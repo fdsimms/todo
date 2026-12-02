@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import type { RestTimer } from '../types';
 import { useStepTimerStore } from '../store/useStepTimerStore';
+import { useSettingsStore } from '../store/useSettingsStore';
 import { haptics } from '../utils/haptics';
+import { playRestChime } from '../utils/restChime';
 import { isStepTimerRunning, stepTimerRemaining } from '../utils/stepTimers';
 
 /** A workout's rest, if one is going: the one rest timer belonging to this session. */
@@ -41,8 +43,9 @@ export function useRestTimer(sessionId: string | undefined): { rest: RestTimer |
 const BUZZ_GRACE_MS = 3000;
 
 /**
- * Buzzes when the live session's rest runs out with the app in front,
- * whatever screen is showing. The alarm is a notification, which iOS shows a
+ * Buzzes, and chimes when the Rest chime setting is on (`playRestChime`: the
+ * silent switch decides unless headphones are connected), when the live
+ * session's rest runs out with the app in front, whatever screen is showing. The alarm is a notification, which iOS shows a
  * foreground app as a banner at best and which quiet hours suppress entirely;
  * this is the in-app half that still comes (docs/arch/workouts.md, "Rest
  * timers respect quiet hours").
@@ -59,7 +62,9 @@ export function useRestChime(sessionId: string | undefined): void {
     if (remainingMs <= 0) return;
     const due = Date.now() + remainingMs;
     const timeout = setTimeout(() => {
-      if (Date.now() - due <= BUZZ_GRACE_MS) haptics.timerDone();
+      if (Date.now() - due > BUZZ_GRACE_MS) return;
+      haptics.timerDone();
+      if (useSettingsStore.getState().restChimeEnabled) void playRestChime();
     }, remainingMs);
     return () => clearTimeout(timeout);
     // Keyed on the fields that move the end, not on the object, which the
