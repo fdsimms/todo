@@ -180,17 +180,29 @@ describe('onCallSwapContext', () => {
   const task = { generatedKind: 'onCallSwap' as const, generatedSourceId: onCallSwapSourceId(dinner) };
   const when = (e: { start: string }) => `at ${e.start}`;
   it('says when the event is while it still clashes', () => {
-    expect(onCallSwapContext(task, [dinner], true, NOW, when)).toEqual({ label: `at ${dinner.start}`, stale: false });
+    expect(onCallSwapContext(task, [dinner], true, NOW, when, [])).toEqual({ label: `at ${dinner.start}`, stale: false });
   });
   it('says it no longer conflicts once the event is gone or moved clear, before it starts', () => {
-    expect(onCallSwapContext(task, [], true, NOW, when)).toEqual({ label: 'No longer conflicts', stale: true });
+    expect(onCallSwapContext(task, [], true, NOW, when, [])).toEqual({ label: 'No longer conflicts', stale: true });
   });
   it('says nothing for an event that has started, or before the read has landed', () => {
-    expect(onCallSwapContext(task, [], true, at(17), when)).toBeNull();
-    expect(onCallSwapContext(task, [], false, NOW, when)).toBeNull();
+    expect(onCallSwapContext(task, [], true, at(17), when, [])).toBeNull();
+    expect(onCallSwapContext(task, [], false, NOW, when, [])).toBeNull();
+  });
+  it('follows a moved event to its new time, and says nothing is wrong', () => {
+    const moved = { ...dinner, start: at(15).toISOString(), end: at(17).toISOString() };
+    const stub = (e: BusyEvent) => ({ id: e.id, externalId: e.externalId, start: e.start, status: e.status });
+    expect(onCallSwapContext(task, [moved], true, NOW, when, [stub(moved)])).toEqual({ label: `at ${moved.start}`, stale: false });
+  });
+  it('does not guess which occurrence of a series a clash is, or follow a move that cleared', () => {
+    const moved = { ...dinner, start: at(15).toISOString(), end: at(17).toISOString() };
+    const other = { ...dinner, start: at(16, 0, 28).toISOString(), end: at(18, 0, 28).toISOString() };
+    const stub = (e: BusyEvent) => ({ id: e.id, externalId: e.externalId, start: e.start, status: e.status });
+    expect(onCallSwapContext(task, [moved], true, NOW, when, [stub(moved), stub(other)])).toEqual({ label: 'No longer conflicts', stale: true });
+    expect(onCallSwapContext(task, [], true, NOW, when, [stub(moved)])).toEqual({ label: 'No longer conflicts', stale: true });
   });
   it('is null for any other task', () => {
-    expect(onCallSwapContext({ generatedKind: null, generatedSourceId: null }, [dinner], true, NOW, when)).toBeNull();
-    expect(onCallSwapContext({ generatedKind: 'eventTask', generatedSourceId: task.generatedSourceId }, [dinner], true, NOW, when)).toBeNull();
+    expect(onCallSwapContext({ generatedKind: null, generatedSourceId: null }, [dinner], true, NOW, when, [])).toBeNull();
+    expect(onCallSwapContext({ generatedKind: 'eventTask', generatedSourceId: task.generatedSourceId }, [dinner], true, NOW, when, [])).toBeNull();
   });
 });

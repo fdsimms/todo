@@ -1,4 +1,4 @@
-import type { BusyEvent } from './calendarBusy';
+import { isLiveEvent, type BusyEvent } from './calendarBusy';
 import type { Task } from '../types';
 import { generatedSourceOf } from './generatedTasks';
 import {
@@ -147,11 +147,33 @@ export function onCallSwapContext(
   loaded: boolean,
   now: Date,
   formatWhen: (event: Pick<BusyEvent, 'start' | 'allDay'> | { start: string; allDay: boolean }) => string,
+  occurrences: readonly OccurrenceStub[],
 ): OnCallSwapContext | null {
   const occurrence = occurrenceOf(task);
   if (!occurrence || !loaded) return null;
   const event = conflicts.find(e => eventOccurrenceKeys(e).includes(occurrence.key));
   if (event) return { label: formatWhen(event), stale: false };
   if (Date.parse(occurrence.start) <= now.getTime()) return null;
+  // The event was moved and still clashes: say when it is now, not that it stopped.
+  const moved = movedConflict(occurrence.key, conflicts, occurrences);
+  if (moved) return { label: formatWhen(moved), stale: false };
   return { label: 'No longer conflicts', stale: true };
+}
+
+/**
+ * The conflict this occurrence became when its event was moved, or null. A move is
+ * read as `movedFromHandled` reads one: the id has exactly one live occurrence in the
+ * whole read (more is a series, and which one this was is a guess), it is not the
+ * occurrence the task was written for, and it is among the conflicts.
+ */
+function movedConflict(
+  key: string,
+  conflicts: readonly BusyEvent[],
+  occurrences: readonly OccurrenceStub[],
+): BusyEvent | null {
+  const id = key.slice(0, key.lastIndexOf('|'));
+  const named = (e: Pick<BusyEvent, 'id' | 'externalId'>) => (e.externalId || e.id) === id || e.id === id;
+  const same = occurrences.filter(e => isLiveEvent(e) && named(e));
+  if (same.length !== 1) return null;
+  return conflicts.find(c => named(c) && c.start === same[0].start) ?? null;
 }
