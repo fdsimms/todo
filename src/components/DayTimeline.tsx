@@ -12,10 +12,12 @@ import {
   railInsetFor,
   RAIL_HEADER_MINUTES,
   slotMinutesAt,
+  taskBoxFits,
   type DayTimeline as DayTimelineData,
   type TimelineDragKind,
 } from '../utils/dayTimeline';
 import { MergedCalendarsBadge } from './MergedCalendarsBadge';
+import { TimelineTaskBox } from './TimelineTaskBox';
 import { MERGED_BADGE_COMPACT_GUTTER, mergedBadgeLabel } from '../utils/mergeCalendarEvents';
 import { MEAL_SLOT_LABELS, type MealPlanEntry } from '../types';
 
@@ -35,6 +37,9 @@ const GUTTER_WIDTH = 52;
 const RAIL_STEP = 7;
 const RAIL_WIDTH = 3;
 /** A rail's header, drawn a line tall; its line starts at its foot. */
+/** A task's checkbox beside its title, and the gap between them. */
+const TASK_BOX = 16;
+const TASK_BOX_GAP = spacing.xsm;
 const RAIL_HEADER_HEIGHT = Math.max(MIN_BLOCK_HEIGHT, (RAIL_HEADER_MINUTES / 60) * HOUR_HEIGHT - BLOCK_GAP);
 
 interface Props {
@@ -59,6 +64,8 @@ interface Props {
   /** Minutes from `dayStart` to draw the now line at, or null when not today. */
   nowMinutes: number | null;
   onPressTask: (taskId: string) => void;
+  /** A task's checkbox tapped: check it off, or do what its own row's box would. */
+  onToggleTask: (taskId: string) => void;
   /**
    * Tapping a calendar event's block. Omit to leave events inert, the way they
    * were before an event had anything to open.
@@ -134,7 +141,7 @@ function blockTint(color: string | undefined, colors: Colors, alpha = '33'): str
  * distinction the whole feature rests on.
  */
 export function DayTimeline({
-  dayStart, timeline, meals, busyKnown, tripOnly = false, use24Hour, nowMinutes, onPressTask, onPressEvent, onPressSlot,
+  dayStart, timeline, meals, busyKnown, tripOnly = false, use24Hour, nowMinutes, onPressTask, onToggleTask, onPressEvent, onPressSlot,
   placeholderMinutes = null, eventColor, canMoveEvent, onHoldLockedEvent, onCreateRange, onRescheduleEvent, onDragStateChange,
 }: Props) {
   const colors = useColors();
@@ -375,6 +382,8 @@ export function DayTimeline({
           const position = trackWidth > 0
             ? { top, ...laneBox(entry, trackWidth, RAIL_STEP) }
             : { top, left: `${entry.lane * laneWidth}%` as const, width: `${laneWidth}%` as const };
+          const blockWidth = trackWidth > 0 ? laneBox(entry, trackWidth, RAIL_STEP).width : 0;
+          const showBox = isTask && !!entry.taskId && taskBoxFits(blockWidth);
 
           if (entry.instant) {
             // No length to draw, so it is a mark rather than a block. The rule
@@ -389,8 +398,17 @@ export function DayTimeline({
                 accessibilityRole={pressable ? 'button' : undefined}
                 accessibilityLabel={`${entry.title} at ${timeLabel}, no time estimate`}
               >
-                <View style={styles.instantDot} />
-                <Text style={styles.instantText} numberOfLines={2}>
+                {showBox ? (
+                  <TimelineTaskBox
+                    done={entry.done}
+                    size={TASK_BOX}
+                    title={entry.title}
+                    onToggle={() => onToggleTask(entry.taskId!)}
+                  />
+                ) : (
+                  <View style={styles.instantDot} />
+                )}
+                <Text style={[styles.instantText, isTask && entry.done && styles.blockTitleDone]} numberOfLines={2}>
                   {timeLabel}  {entry.title}
                 </Text>
               </TouchableOpacity>
@@ -404,7 +422,7 @@ export function DayTimeline({
               style={[
                 styles.entry,
                 styles.block,
-                isTask ? styles.blockTask : styles.blockEvent,
+                isTask ? [styles.blockTask, entry.done && styles.blockTaskDone, showBox && styles.blockTaskBoxed] : styles.blockEvent,
                 tint !== null && { backgroundColor: tint },
                 isRail && [styles.railHeader, isTask ? styles.railHeaderTask : color ? { borderLeftColor: color } : null],
                 { ...position, height: blockHeight },
@@ -423,14 +441,28 @@ export function DayTimeline({
               accessibilityRole={pressable ? 'button' : undefined}
               accessibilityLabel={isRail
                 ? `${entry.title}, ${timeLabel} to ${formatTimeOfDay(new Date(dayStart.getTime() + entry.endMinutes * 60000), use24Hour)}`
-                : `${entry.title}, ${timeLabel}${entry.calendarCount > 1 ? `, on ${entry.calendarCount} calendars` : ''}`}
+                : `${entry.title}, ${timeLabel}${isTask ? (entry.done ? ', task, done' : ', task') : ''}${entry.calendarCount > 1 ? `, on ${entry.calendarCount} calendars` : ''}`}
               accessibilityHint={movable ? 'Touch and hold, then drag, to move it.' : undefined}
             >
+              {showBox ? (
+                // The box sits on the title's first line: centred on the one
+                // line of a short block, and level with the first of several
+                // in a tall one.
+                <View style={[styles.blockRow, rawHeight <= MIN_BLOCK_HEIGHT * 1.6 && styles.blockRowCentered]}>
+                  <TimelineTaskBox
+                    done={entry.done}
+                    size={TASK_BOX}
+                    title={entry.title}
+                    onToggle={() => onToggleTask(entry.taskId!)}
+                    style={rawHeight > MIN_BLOCK_HEIGHT * 1.6 ? styles.blockBoxFirstLine : undefined}
+                  />
+                  <View style={styles.blockRowText}>
               <Text
                 style={[
                   styles.blockTitle,
                   isTask ? styles.blockTitleTask : styles.blockTitleEvent,
                   tint !== null && styles.blockTitleTask,
+                  isTask && entry.done && styles.blockTitleDone,
                   entry.calendarCount > 1 && mergedBadgeLabel(entry.calendarCount, blockHeight).compact && { paddingRight: MERGED_BADGE_COMPACT_GUTTER },
                 ]}
                 numberOfLines={rawHeight > MIN_BLOCK_HEIGHT * 1.6 ? 2 : 1}
@@ -448,6 +480,36 @@ export function DayTimeline({
                 >
                   {entry.location}
                 </Text>
+              )}
+                  </View>
+                </View>
+              ) : (
+                <>
+              <Text
+                style={[
+                  styles.blockTitle,
+                  isTask ? styles.blockTitleTask : styles.blockTitleEvent,
+                  tint !== null && styles.blockTitleTask,
+                  isTask && entry.done && styles.blockTitleDone,
+                  entry.calendarCount > 1 && mergedBadgeLabel(entry.calendarCount, blockHeight).compact && { paddingRight: MERGED_BADGE_COMPACT_GUTTER },
+                ]}
+                numberOfLines={rawHeight > MIN_BLOCK_HEIGHT * 1.6 ? 2 : 1}
+              >
+                {entry.title}
+              </Text>
+              {!isRail && rawHeight > MIN_BLOCK_HEIGHT * 1.6 && (
+                <Text style={styles.blockTime} numberOfLines={1}>{timeLabel}</Text>
+              )}
+              {/* The address, once the title, time and a line of it all fit. */}
+              {!isRail && entry.location !== null && rawHeight >= LOCATION_MIN_HEIGHT && (
+                <Text
+                  style={styles.blockLocation}
+                  numberOfLines={Math.min(MAX_LOCATION_LINES, Math.floor((rawHeight - LOCATION_MIN_HEIGHT) / lineHeight.xs) + 1)}
+                >
+                  {entry.location}
+                </Text>
+              )}
+                </>
               )}
               {entry.calendarCount > 1 && !isRail && (
                 <MergedCalendarsBadge calendarCount={entry.calendarCount} blockHeight={blockHeight} />
@@ -645,8 +707,42 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     paddingVertical: 3,
     overflow: 'hidden',
   },
+  // An outline on the page colour rather than a tinted fill, so a task reads
+  // apart from an event's solid block. Opaque for the same reason the grid's
+  // other blocks are, and padded by what the outline takes.
   blockTask: {
-    backgroundColor: colors.accentSubtle,
+    backgroundColor: colors.bg,
+    borderWidth: 1.5,
+    borderColor: colors.accent,
+    paddingHorizontal: spacing.xsm - 1.5,
+    paddingVertical: 3 - 1.5,
+  },
+  blockTaskDone: {
+    borderColor: colors.separator,
+  },
+  // Room to the box's left, so it sits clear of the outline.
+  blockTaskBoxed: {
+    paddingLeft: spacing.xsm,
+  },
+  blockRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: TASK_BOX_GAP,
+  },
+  blockRowCentered: {
+    alignItems: 'center',
+  },
+  blockRowText: {
+    flex: 1,
+    minWidth: 0,
+  },
+  // Centres the box on the title's first line when the title can wrap below it.
+  blockBoxFirstLine: {
+    marginTop: (lineHeight.xs - TASK_BOX) / 2,
+  },
+  blockTitleDone: {
+    color: colors.textSecondary,
+    textDecorationLine: 'line-through',
   },
   blockEvent: {
     backgroundColor: colors.bgTertiary,
