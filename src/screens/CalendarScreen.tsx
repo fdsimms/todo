@@ -252,9 +252,9 @@ export function CalendarScreen() {
     setSelectedKey(focusDay);
   }, [focusDay, focusStamp, handledFocus]);
   const [syncingCalendar, setSyncingCalendar] = useState(false);
-  // Month, week or one day on a clock. Session-only: which way you are reading
+  // Week, month or one day on a clock (opens on week). Session-only: which way you are reading
   // this month is not a preference about the app.
-  const [viewMode, setViewMode] = useState<CalendarViewMode>('month');
+  const [viewMode, setViewMode] = useState<CalendarViewMode>('week');
   // Month view only: the grid shrinks to the selected week so the day's list
   // gets the room. Session-only for the same reason `viewMode` is.
   const [gridCollapsed, setGridCollapsed] = useState(false);
