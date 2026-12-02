@@ -44,6 +44,14 @@ describe('taskRevert', () => {
     expect(taskRevert(before, { ...before, title: 'B' })).toEqual({ before: { title: 'A' }, after: { title: 'B' } });
     expect(taskRevert(before, { ...before })).toBeNull();
   });
+
+  it('keeps both blocker fields when either changes, since they are one list', () => {
+    const blocked = { id: 't', title: 'A', blockedById: 'a', blockedByIds: ['b'] } as unknown as Task;
+    expect(taskRevert(blocked, { ...blocked, blockedByIds: ['b', 'c'] })).toEqual({
+      before: { blockedById: 'a', blockedByIds: ['b'] },
+      after: { blockedById: 'a', blockedByIds: ['b', 'c'] },
+    });
+  });
 });
 
 describe('the agent ledger', () => {

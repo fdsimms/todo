@@ -188,6 +188,15 @@ export function taskRevert(before: Task, after: Task): UnattendedRevert | null {
     out.before[key] = b[key] ?? null;
     out.after[key] = a[key] ?? null;
   }
+  // The blockers are one list split across two fields (blockerFields), so a
+  // change to either keeps both: the preview reads the whole list from them,
+  // and an unchanged first blocker would otherwise drop out of its "waits on".
+  if ('blockedById' in out.after || 'blockedByIds' in out.after) {
+    for (const key of ['blockedById', 'blockedByIds']) {
+      out.before[key] = b[key] ?? null;
+      out.after[key] = a[key] ?? null;
+    }
+  }
   return Object.keys(out.after).length > 0 ? out : null;
 }
 
