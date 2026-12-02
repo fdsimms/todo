@@ -109,6 +109,7 @@ here names a file it is the authority: the two maps are indexes, not write-ups.
 | filling a person in from the contact book | `src/utils/contactsImport.ts` + `src/utils/contactsAccess.ts` — see `docs/arch/people.md` |
 | what demo mode shows | `src/utils/demoSeed.ts` — see Demo data in `CLAUDE.md`, Key conventions |
 | the switch that hides the advanced half of the app | `src/utils/simpleMode.ts` — see `docs/arch/simple-mode.md` |
+| the Links widget (a grid of buttons that open screens you pick) | `targets/todo-widget/TodoLinksWidget.swift` + `LinksWidgetScreen`/`LinksWidgetIntent` in `WidgetConfigIntents.swift`; `src/__tests__/widgetLinks.test.ts` keeps its routes real |
 | what the widget shows | `src/utils/widgetSync.ts` → `src/utils/widgetBridge.ts` → `modules/todo-widget-bridge` |
 | the Apple Watch app and its complication | `targets/todo-watch/` + `plugins/withWatchApp.js`, fed by `modules/todo-widget-bridge/ios/WatchSession.swift` — see `docs/native-targets.md`. The watch gets the widget's snapshot (`WATCH_CAPS`) and its taps join the widget's quiet-tap queue, so it has no task rules of its own. Its workout (the phone's, or one run on the watch alone) is `src/utils/watchWorkout.ts` and the workout kinds in `widgetQuietTaps.ts`; see `docs/arch/workouts.md`, "Phase 8, as built" |
 | anything written outside the app's own database (widget, Live Activities, the two queues) | `src/utils/widgetBridge.ts` — the one gate, demo mode included |

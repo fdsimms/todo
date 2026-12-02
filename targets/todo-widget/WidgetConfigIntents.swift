@@ -118,3 +118,202 @@ struct KitchenWidgetIntent: WidgetConfigurationIntent {
     @Parameter(title: "Show", default: .both)
     var mode: KitchenWidgetMode
 }
+
+
+// ==== Links widget ====
+
+/// Every screen the Links widget can point at. The raw value is the screen's
+/// route, the word `dundundun://open?screen=` takes (`resolveScreen` in
+/// src/utils/screenLinks.ts), so a tile's destination is its own raw value
+/// and nothing here is a second copy of a URL. `src/__tests__/widgetLinks.test.ts`
+/// reads this list and fails the build for a route the app can't resolve.
+///
+/// Declared in the order the widget fills when nothing is picked (`allCases`).
+/// The display names are literals, not computed: the AppIntents metadata
+/// extraction at archive time reads them statically.
+enum LinksWidgetScreen: String, AppEnum {
+    case today = "Today"
+    case groceries = "Groceries"
+    case recipes = "Recipes"
+    case mealPlan = "MealPlan"
+    case pantry = "Kitchen"
+    case foodLog = "FoodLog"
+    case projects = "Projects"
+    case calendar = "Calendar"
+    case search = "Search"
+    case people = "People"
+    case stacks = "Stacks"
+    case templates = "Templates"
+    case categories = "Categories"
+    case tags = "Tags"
+    case logbook = "Logbook"
+    case stats = "Stats"
+    case archived = "Archived"
+    case activity = "UnattendedLog"
+    case mood = "Mood"
+    case insights = "Insights"
+    case journal = "Journal"
+    case dreams = "Dreams"
+    case notes = "Notes"
+    case sleep = "Sleep"
+    case weight = "Weight"
+    case bloodPressure = "BloodPressure"
+    case medications = "Medications"
+    case workouts = "Workouts"
+    case symptoms = "Symptoms"
+    case experiments = "Experiments"
+    case reminders = "Reminders"
+    case automations = "Automations"
+    case rewards = "Rewards"
+    case screenTime = "ScreenTime"
+    case stuck = "Stuck"
+    case backfill = "Backfill"
+
+    static var typeDisplayRepresentation = TypeDisplayRepresentation(name: "Screen")
+    static var caseDisplayRepresentations: [LinksWidgetScreen: DisplayRepresentation] = [
+        .today: "Today",
+        .groceries: "Groceries",
+        .recipes: "Recipes",
+        .mealPlan: "Meal plan",
+        .pantry: "Pantry",
+        .foodLog: "Food log",
+        .projects: "Projects",
+        .calendar: "Calendar",
+        .search: "Search",
+        .people: "People",
+        .stacks: "Stacks",
+        .templates: "Templates",
+        .categories: "Categories",
+        .tags: "Tags",
+        .logbook: "Logbook",
+        .stats: "Stats",
+        .archived: "Archived",
+        .activity: "Activity",
+        .mood: "Mood",
+        .insights: "Insights",
+        .journal: "Journal",
+        .dreams: "Dreams",
+        .notes: "Notes",
+        .sleep: "Sleep",
+        .weight: "Weight",
+        .bloodPressure: "Blood pressure",
+        .medications: "Medications",
+        .workouts: "Workouts",
+        .symptoms: "Symptoms",
+        .experiments: "Experiments",
+        .reminders: "Reminders",
+        .automations: "Automations",
+        .rewards: "Rewards",
+        .screenTime: "Screen time",
+        .stuck: "Stuck",
+        .backfill: "Backfill",
+    ]
+
+    /// The tile's label, the same words as the menu row.
+    var label: String {
+        switch self {
+        case .today: return "Today"
+        case .groceries: return "Groceries"
+        case .recipes: return "Recipes"
+        case .mealPlan: return "Meal plan"
+        case .pantry: return "Pantry"
+        case .foodLog: return "Food log"
+        case .projects: return "Projects"
+        case .calendar: return "Calendar"
+        case .search: return "Search"
+        case .people: return "People"
+        case .stacks: return "Stacks"
+        case .templates: return "Templates"
+        case .categories: return "Categories"
+        case .tags: return "Tags"
+        case .logbook: return "Logbook"
+        case .stats: return "Stats"
+        case .archived: return "Archived"
+        case .activity: return "Activity"
+        case .mood: return "Mood"
+        case .insights: return "Insights"
+        case .journal: return "Journal"
+        case .dreams: return "Dreams"
+        case .notes: return "Notes"
+        case .sleep: return "Sleep"
+        case .weight: return "Weight"
+        case .bloodPressure: return "Blood pressure"
+        case .medications: return "Medications"
+        case .workouts: return "Workouts"
+        case .symptoms: return "Symptoms"
+        case .experiments: return "Experiments"
+        case .reminders: return "Reminders"
+        case .automations: return "Automations"
+        case .rewards: return "Rewards"
+        case .screenTime: return "Screen time"
+        case .stuck: return "Stuck"
+        case .backfill: return "Backfill"
+        }
+    }
+
+    /// An SF Symbol, since the menu's own icons are Ionicons and a widget can't draw those.
+    var symbolName: String {
+        switch self {
+        case .today: return "checkmark.circle"
+        case .groceries: return "cart"
+        case .recipes: return "book"
+        case .mealPlan: return "fork.knife"
+        case .pantry: return "refrigerator"
+        case .foodLog: return "carrot"
+        case .projects: return "folder"
+        case .calendar: return "calendar"
+        case .search: return "magnifyingglass"
+        case .people: return "person.2"
+        case .stacks: return "square.stack.3d.up"
+        case .templates: return "doc.on.doc"
+        case .categories: return "square.grid.2x2"
+        case .tags: return "tag"
+        case .logbook: return "checklist"
+        case .stats: return "chart.bar"
+        case .archived: return "archivebox"
+        case .activity: return "waveform.path.ecg"
+        case .mood: return "face.smiling"
+        case .insights: return "chart.line.uptrend.xyaxis"
+        case .journal: return "book.closed"
+        case .dreams: return "cloud"
+        case .notes: return "note.text"
+        case .sleep: return "moon"
+        case .weight: return "scalemass"
+        case .bloodPressure: return "heart"
+        case .medications: return "pills"
+        case .workouts: return "dumbbell"
+        case .symptoms: return "cross.case"
+        case .experiments: return "testtube.2"
+        case .reminders: return "bell"
+        case .automations: return "bolt"
+        case .rewards: return "rosette"
+        case .screenTime: return "iphone"
+        case .stuck: return "questionmark.circle"
+        case .backfill: return "clock.arrow.circlepath"
+        }
+    }
+
+    var url: URL { URL(string: "dundundun://open?screen=\(rawValue)")! }
+}
+
+struct LinksWidgetIntent: WidgetConfigurationIntent {
+    static var title: LocalizedStringResource = "Links"
+    static var description = IntentDescription("Pick the screens this widget opens.")
+
+    /// Nil or empty means the default set, in the order above. The parameter
+    /// is optional because a widget configuration intent may only have optional
+    /// or defaulted parameters.
+    @Parameter(title: "Links")
+    var links: [LinksWidgetScreen]?
+
+    @Parameter(title: "Show labels", default: true)
+    var showLabels: Bool
+
+    /// The screens to draw: the picked ones in the order picked, each once,
+    /// or the default set when none are picked, cut to what the widget holds.
+    func screens(capacity: Int) -> [LinksWidgetScreen] {
+        let source = (links ?? []).isEmpty ? LinksWidgetScreen.allCases : (links ?? [])
+        var seen = Set<LinksWidgetScreen>()
+        return Array(source.filter { seen.insert($0).inserted }.prefix(capacity))
+    }
+}

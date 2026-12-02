@@ -32,6 +32,7 @@ const SWIFT_FILES = [
   // The Calendar widget, which reads EventKit itself (see the Info.plist and
   // frameworks below).
   'TodoCalendarWidget.swift',
+  'TodoLinksWidget.swift',
   'TimerLiveActivity.swift',
   'TripLiveActivity.swift',
   'LeaveLiveActivity.swift',
