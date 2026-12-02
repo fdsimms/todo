@@ -1435,8 +1435,12 @@ stretch (`docs/arch/on-call.md`). `src/utils/onCallSwapTasks.ts` is the rules mo
   render (never stored) once the occurrence is not among the conflicts and has not started, in the
   warning colour on the task row. An event that has started is left alone, since it may only have
   finished, and nothing says so until the read has landed (`loaded`), so an unread window is not
-  taken for a cleared one. A moved event is a new occurrence: it gets a new task, and the old one
-  reads as no longer conflicting.
+  taken for a cleared one. A moved event is carried over, as for `eventTask` (`movedFromHandled`):
+  dragging one around the calendar used to write a task for every spot it landed in on a shift, each
+  reading "No longer conflicts" once it moved on. `useOnCallStore` therefore also holds every
+  occurrence the read saw (`occurrences`) and its `window`, because `conflicts` alone cannot tell a
+  move from a series. The new key is recorded as handled, nothing is written, and the existing task
+  keeps its old date and its "No longer conflicts" label.
 - **On by default, unlike `eventTask`**, because the person asked for it along with the on-call
   setting itself and it writes nothing until on call is set up and an event clashes. It keeps running
   on vacation, for `eventTask`'s reason, and refuses in demo mode.

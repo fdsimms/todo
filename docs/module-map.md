@@ -200,7 +200,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/eventRowMemo.ts` — EVENT_ROW_MEMO_KEY, MAX_EVENT_PLACEHOLDERS, EventRowShape, readEventRowMemo, eventRowMemoValue, loadEventRowMemo, saveEventRowMemo
 - `src/utils/eventStoreChanges.ts` — CoalescedTrigger, createCoalescedTrigger, onEventStoreChanged
 - `src/utils/eventTaskLinks.ts` — EventTaskLink, EventTaskLinks, eventTaskKey, tasksForEvent, withEventTasks, rekeyEventTasks, EVENT_TASK_LINK_GRACE_DAYS, pruneStaleEventTaskLinks, parseEventTaskLinks, MovedEvent, +4 more
-- `src/utils/eventTasks.ts` — EVENT_RULE_TITLE_MAX_LENGTH, EVENT_MATCH_MAX_LENGTH, EVENT_MATCH_MIN_LENGTH, EVENT_RULE_MAX_MATCHES, EVENT_LEAD_DAYS_MAX, FOLLOW_UP_LOOKBACK_DAYS, FOLLOW_UP_AHEAD_DAYS, defaultEventRules, parseEventRules, ruleMatchesTitle, +24 more
+- `src/utils/eventTasks.ts` — EVENT_RULE_TITLE_MAX_LENGTH, EVENT_MATCH_MAX_LENGTH, EVENT_MATCH_MIN_LENGTH, EVENT_RULE_MAX_MATCHES, EVENT_LEAD_DAYS_MAX, FOLLOW_UP_LOOKBACK_DAYS, FOLLOW_UP_AHEAD_DAYS, defaultEventRules, parseEventRules, ruleMatchesTitle, +26 more
 - `src/utils/eventTextParse.ts` — MAX_EVENT_TEXT_CHARS, ParsedEventText, parseEventText
 - `src/utils/exerciseCatalog.ts` — CatalogExercise, namesOf, buildCatalog, activeExercises, catalogExercise, exerciseName, ExerciseFilters, ExerciseSearchResult, searchExercises, muscleFilterOptions, +2 more
 - `src/utils/exerciseChart.ts` — ChartInput, ChartPoint, CHART_GAP_DAYS, daysBetween, chartPoints, chartSegments, recordIndexes, ChartDomain, chartDomain, domainFraction, +3 more
@@ -416,7 +416,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/occurrenceReset.ts` — freshOccurrenceFields
 - `src/utils/okAgainNotification.ts` — syncOkAgainNotification
 - `src/utils/onCall.ts` — ON_CALL_WINDOW_DAYS, ON_CALL_MAX_WORDS, OnCallConfig, OnCallSpan, onCallConfigured, cleanWords, splitTypedWords, onCallWordsProblem, parseOnCallWords, isOnCallEvent, +12 more
-- `src/utils/onCallSwapTasks.ts` — ON_CALL_SWAP_RULE_ID, ON_CALL_SWAP_AHEAD_DAYS, onCallSwapSourceId, onCallSwapTitle, OnCallSwapMatch, matchedOnCallSwaps, OnCallSwapContext, onCallSwapContext
+- `src/utils/onCallSwapTasks.ts` — ON_CALL_SWAP_RULE_ID, ON_CALL_SWAP_AHEAD_DAYS, onCallSwapSourceId, onCallSwapTitle, OnCallSwapMatch, OnCallReadContext, matchedOnCallSwaps, OnCallSwapContext, onCallSwapContext
 - `src/utils/openExternalUrl.ts` — ExternalKind, externalKindFor, externalFailureCopy, openExternalUrl
 - `src/utils/openTasks.ts` — openTasksOf
 - `src/utils/ordinal.ts` — ordinal

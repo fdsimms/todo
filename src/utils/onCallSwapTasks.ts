@@ -5,8 +5,11 @@ import {
   eventOccurrenceKey,
   eventOccurrenceKeys,
   eventTaskSourceId,
+  movedFromHandled,
   parseEventTaskSourceId,
+  type EventWindow,
   type HandledEventTasks,
+  type OccurrenceStub,
 } from './eventTasks';
 
 /**
@@ -61,18 +64,35 @@ export interface OnCallSwapMatch {
   event: BusyEvent;
   /** ISO. When the occurrence ends, which is when its handled entry expires. */
   endsAt: string;
+  /**
+   * The occurrence is a handled one moved to a new start. The sweep records it as
+   * handled and writes nothing: the task already exists, for the old time.
+   */
+  carriedOver?: true;
+}
+
+/** Every event the calendar read saw, and the span it covered, for telling a move from a series. */
+export interface OnCallReadContext {
+  occurrences: readonly OccurrenceStub[];
+  window: EventWindow;
 }
 
 /**
  * The conflicts still worth a task: not over, within `aheadDays`, and not already
  * written for or answered. A key written before the calendar server named the event is checked
  * too (`eventOccurrenceKeys`), or the same event is two tasks across the change.
+ *
+ * **A moved event is carried over, not matched again** (`movedFromHandled`, as for an event
+ * task). A new start is a new key, so dragging an event around the calendar wrote a task for
+ * every spot it landed in on a shift. With `read` the carry-over applies; without it every
+ * new start is a new conflict.
  */
 export function matchedOnCallSwaps(
   conflicts: readonly BusyEvent[],
   now: Date,
   handled: Readonly<HandledEventTasks>,
   aheadDays: number,
+  read?: OnCallReadContext,
 ): OnCallSwapMatch[] {
   const out: OnCallSwapMatch[] = [];
   const horizon = now.getTime() + aheadDays * 86400000;
@@ -80,12 +100,19 @@ export function matchedOnCallSwaps(
     const end = Date.parse(event.end);
     const start = Date.parse(event.start);
     if (!Number.isFinite(end) || end <= now.getTime()) continue;
-    // Not yet: it is written once it is within `aheadDays`, when it will be seen.
-    if (!Number.isFinite(start) || start > horizon) continue;
+    if (!Number.isFinite(start)) continue;
     const alreadyHandled = eventOccurrenceKeys(event).some(
       key => eventTaskSourceId(key, ON_CALL_SWAP_RULE_ID) in handled,
     );
     if (alreadyHandled) continue;
+    // Before the look-ahead check, so the new key is recorded at once and the old
+    // entry expiring cannot let a task be written for the moved event.
+    if (read && movedFromHandled(event, ON_CALL_SWAP_RULE_ID, handled, read.occurrences, now, read.window)) {
+      out.push({ sourceId: onCallSwapSourceId(event), event, endsAt: event.end, carriedOver: true });
+      continue;
+    }
+    // Not yet: it is written once it is within `aheadDays`, when it will be seen.
+    if (start > horizon) continue;
     out.push({ sourceId: onCallSwapSourceId(event), event, endsAt: event.end });
   }
   return out;
