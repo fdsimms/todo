@@ -6947,6 +6947,26 @@ describe('checkTravelTasks', () => {
       expect(tasks[0].generatedSourceId).toBe(`e-1|${later.toISOString()}`);
     });
 
+    it('writes the task again when a moved event is dragged back to its first start', () => {
+      written();
+      const later = new Date(2026, 9, 5, 16, 0, 0);
+      useCalendarStore.getState.mockReturnValue({
+        events: [dentist({ start: later.toISOString(), end: new Date(2026, 9, 5, 17, 0, 0).toISOString() })],
+        loaded: true,
+      });
+      useTaskStore.getState().checkTravelTasks();
+      // The first key's handled entry must be gone, or moving back finds a handled key with no live row.
+      const handledAfterMove = setTravelTaskHandled.mock.calls.at(-1)?.[0] as Record<string, string>;
+      expect(handledAfterMove[sourceId]).toBeUndefined();
+
+      useSettingsStore.getState.mockReturnValue(settings({ travelTaskHandled: handledAfterMove }));
+      useCalendarStore.getState.mockReturnValue({ events: [dentist()], loaded: true });
+      useTaskStore.getState().checkTravelTasks();
+      const tasks = travelTasks();
+      expect(tasks).toHaveLength(1);
+      expect(tasks[0].generatedSourceId).toBe(sourceId);
+    });
+
     it('leaves the task alone once the event has started', () => {
       written();
       jest.setSystemTime(new Date(2026, 9, 5, 14, 30, 0));
