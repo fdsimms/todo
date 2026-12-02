@@ -4,6 +4,7 @@ import { SheetModal } from './SheetModal';
 import { SheetHeader } from './SheetHeader';
 import { SheetHeaderButton } from './SheetHeaderButton';
 import { SegmentedControl } from './SegmentedControl';
+import { MuscleDiagram } from './MuscleDiagram';
 import { PillGroup } from './PillGroup';
 import { CountStepper } from './CountStepper';
 import { HelpText } from './HelpText';
@@ -254,6 +255,9 @@ export function ExerciseEditorSheet({ visible, exerciseId, onClose }: Props) {
               <Text style={styles.label}>Helping muscles</Text>
               {musclePills(v.secondary, m => setV(prev => ({ ...prev, secondary: toggle(prev.secondary, m) })), 'muscle')}
               <HelpText style={styles.hint}>A main muscle counts a whole set toward its weekly sets on Stats, a helping one half.</HelpText>
+              <View style={styles.diagram}>
+                <MuscleDiagram primary={v.primary} secondary={v.secondary} height={120} edge={colors.bg} />
+              </View>
             </>
           )}
 
@@ -380,6 +384,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     color: colors.textSecondary, fontSize: font.xs, fontWeight: fontWeight.semibold, textTransform: 'uppercase',
     letterSpacing: 0.8, marginTop: spacing.lg, marginBottom: spacing.sm, marginHorizontal: spacing.xs,
   },
+  diagram: { alignItems: 'center', marginTop: spacing.md },
   hint: { color: colors.textTertiary, fontSize: font.xs, marginTop: spacing.sm, marginHorizontal: spacing.xs },
   card: { backgroundColor: colors.bgSecondary, borderRadius: radius.md, overflow: 'hidden' },
   kv: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },

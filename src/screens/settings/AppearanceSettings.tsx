@@ -70,6 +70,8 @@ export function AppearanceSettings() {
   const setShakeToUndoEnabled = useSettingsStore(s => s.setShakeToUndoEnabled);
   const beatSoundEnabled = useSettingsStore(s => s.beatSoundEnabled);
   const setBeatSoundEnabled = useSettingsStore(s => s.setBeatSoundEnabled);
+  const restChimeEnabled = useSettingsStore(s => s.restChimeEnabled);
+  const setRestChimeEnabled = useSettingsStore(s => s.setRestChimeEnabled);
   const confirmBeforeDeleting = useSettingsStore(s => s.confirmBeforeDeleting);
   const setConfirmBeforeDeleting = useSettingsStore(s => s.setConfirmBeforeDeleting);
   const hideHelpText = useSettingsStore(s => s.hideHelpText);
@@ -319,6 +321,16 @@ export function AppearanceSettings() {
           hint="Plays three notes when you finish the last task on Today. Follows the silent switch"
           toggle={beatSoundEnabled}
           onPress={() => setBeatSoundEnabled(!beatSoundEnabled)}
+        />
+        <View style={styles.sep} />
+        <SettingsRow
+          entryId="restChime"
+          icon="timer-outline"
+          iconColor={restChimeEnabled ? colors.accent : undefined}
+          label="Sound when a rest ends"
+          hint="Plays two notes when the rest between sets runs out. Follows the silent switch, except with headphones connected, where it always plays"
+          toggle={restChimeEnabled}
+          onPress={() => setRestChimeEnabled(!restChimeEnabled)}
         />
         <View style={styles.sep} />
         <SettingsRow

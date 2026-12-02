@@ -542,7 +542,7 @@ describe('panelMultiplier with a serving stated as a volume', () => {
   });
 
   it('still refuses a serving with no stated volume or weight', () => {
-    expect(panelMultiplier('1 serving', null, drink({ servingMl: null }))).toBeNull();
+    expect(panelMultiplier('1 serving', null, drink({ servingMl: null, servingText: '1 bottle' }))).toBeNull();
   });
 
   it('answers a volume against a per-serving panel with no serving weight', () => {

@@ -8,6 +8,7 @@ import { isDemoModeActive } from '../utils/demoState';
 import { getDayStart } from '../utils/dateUtils';
 import { createRefreshGuard } from '../utils/refreshGuard';
 import type { BusyEvent } from '../utils/calendarBusy';
+import { readSavedPlaces } from '../utils/savedPlaces';
 import { ON_CALL_WINDOW_DAYS, onCallConfigured, onCallConflicts, onCallSpans, type OnCallSpan } from '../utils/onCall';
 import { CALENDAR_CHANGE_COALESCE_MS } from './useCalendarStore';
 import { useSettingsStore } from './useSettingsStore';
@@ -80,7 +81,12 @@ export const useOnCallStore = create<OnCallState>((set, get) => ({
     // the whole point is not missing it.
     if (result === null) return;
     const spans = onCallSpans(result.events, config);
-    const conflicts = settings.onCallSwapTasks ? onCallConflicts(result.events, config, spans, settings.onCallSwapIgnoredCalendarIds) : [];
+    const home = settings.onCallSwapHomePlaceId
+      ? readSavedPlaces().find(p => p.id === settings.onCallSwapHomePlaceId) ?? null
+      : null;
+    const conflicts = settings.onCallSwapTasks
+      ? onCallConflicts(result.events, config, spans, settings.onCallSwapIgnoredCalendarIds, home)
+      : [];
     const held = get();
     if (
       held.loaded
@@ -121,6 +127,7 @@ export function useOnCallSync(): void {
         || state.onCallWords !== prev.onCallWords
         || state.onCallSwapTasks !== prev.onCallSwapTasks
         || state.onCallSwapIgnoredCalendarIds !== prev.onCallSwapIgnoredCalendarIds
+        || state.onCallSwapHomePlaceId !== prev.onCallSwapHomePlaceId
         || state.vacationMode !== prev.vacationMode
         || state.vacationHiddenCalendarIds !== prev.vacationHiddenCalendarIds
         || state.dayResetTime !== prev.dayResetTime

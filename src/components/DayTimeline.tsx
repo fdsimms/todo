@@ -8,6 +8,8 @@ import { haptics } from '../utils/haptics';
 import {
   draggedRange,
   dayLengthMinutes,
+  laneBox,
+  RAIL_HEADER_MINUTES,
   slotMinutesAt,
   type DayTimeline as DayTimelineData,
   type TimelineDragKind,
@@ -22,6 +24,11 @@ const MIN_BLOCK_HEIGHT = 22;
  *  next starts) read as two cards instead of one merged shape. */
 const BLOCK_GAP = 2;
 const GUTTER_WIDTH = 52;
+/** One rail's share of the track's left edge: its 3pt line and the gap after it. */
+const RAIL_STEP = 7;
+const RAIL_WIDTH = 3;
+/** A rail's header, drawn a line tall; its line starts at its foot. */
+const RAIL_HEADER_HEIGHT = Math.max(MIN_BLOCK_HEIGHT, (RAIL_HEADER_MINUTES / 60) * HOUR_HEIGHT - BLOCK_GAP);
 
 interface Props {
   /** Start of the logical day, the origin every offset is measured from. */
@@ -97,11 +104,12 @@ interface DragState {
 
 /**
  * A calendar's color as a block's fill: a fifth of it over the page, made
- * opaque. A color that isn't a plain hex is no color.
+ * opaque. A color that isn't a plain hex is no color. A rail's header takes
+ * 30% (`'4D'`), so it reads as the head of its line.
  */
-function blockTint(color: string | undefined, colors: Colors): string | null {
+function blockTint(color: string | undefined, colors: Colors, alpha = '33'): string | null {
   if (!color || !/^#[0-9a-fA-F]{6}$/.test(color)) return null;
-  return flattenOverlay(`${color}33`, colors.bg);
+  return flattenOverlay(`${color}${alpha}`, colors.bg);
 }
 
 /**
@@ -127,6 +135,9 @@ export function DayTimeline({
   // switched off for the drag's length (onDragStateChange). The drag's state
   // re-renders this component only, never the screen.
   const [drag, setDrag] = useState<DragState | null>(null);
+  // The track's width, for placing a block past the rails in points; a lane's
+  // percentage can't take a fixed inset off first. 0 until it has laid out.
+  const [trackWidth, setTrackWidth] = useState(0);
   const dragRef = useRef<DragState | null>(null);
   // Where the finger was when the responder took the touch, null until then.
   const grantYRef = useRef<number | null>(null);
@@ -279,7 +290,33 @@ export function DayTimeline({
           </View>
         ))}
 
-        <View style={styles.track} pointerEvents="box-none">
+        <View style={styles.track} pointerEvents="box-none" onLayout={e => setTrackWidth(e.nativeEvent.layout.width)}>
+        {/* A long entry's line down the left edge, under its header. Not a
+            touch target: it is too thin to aim at, and the header is one. */}
+        {entries.map(entry => {
+          if (entry.rail === null) return null;
+          // From the header's foot, with no gap, so header and line are one shape.
+          const lineTop = offsetFor(entry.labelMinutes) + RAIL_HEADER_HEIGHT;
+          if (offsetFor(entry.endMinutes) <= lineTop) return null;
+          const color = entry.kind === 'event' && entry.eventId ? eventColor?.(entry.eventId) : undefined;
+          return (
+            <View
+              key={`rail:${entry.key}`}
+              pointerEvents="none"
+              accessibilityElementsHidden
+              importantForAccessibility="no"
+              style={[
+                styles.railLine,
+                color ? { backgroundColor: color } : entry.kind === 'task' && styles.railLineTask,
+                {
+                  left: entry.rail * RAIL_STEP,
+                  top: lineTop,
+                  height: offsetFor(entry.endMinutes) - lineTop,
+                },
+              ]}
+            />
+          );
+        })}
         {placeholderMinutes !== null && placeholderMinutes >= firstMinute && placeholderMinutes < lastMinute && (
           <View
             pointerEvents="none"
@@ -302,12 +339,14 @@ export function DayTimeline({
           </View>
         )}
         {entries.map(entry => {
-          const top = offsetFor(entry.startMinutes);
-          const rawHeight = ((entry.endMinutes - entry.startMinutes) / 60) * HOUR_HEIGHT;
+          const top = offsetFor(entry.labelMinutes);
+          const isRail = entry.rail !== null;
+          // A rail draws only its one-line header here; its line is above.
+          const rawHeight = (((isRail ? RAIL_HEADER_MINUTES : entry.endMinutes - entry.startMinutes)) / 60) * HOUR_HEIGHT;
           const isTask = entry.kind === 'task';
           const pressable = isTask || (!!onPressEvent && !!entry.eventId);
           const color = !isTask && entry.eventId ? eventColor?.(entry.eventId) : undefined;
-          const tint = blockTint(color, colors);
+          const tint = blockTint(color, colors, isRail ? '4D' : '33');
           const movable = !isTask && !entry.instant && !!entry.eventId && !!onRescheduleEvent
             && (canMoveEvent?.(entry.eventId) ?? false);
           const beingDragged = drag !== null && drag.eventId !== null && drag.eventId === entry.eventId;
@@ -318,11 +357,9 @@ export function DayTimeline({
           const startClock = new Date(dayStart.getTime() + entry.startMinutes * 60000);
           const timeLabel = formatTimeOfDay(startClock, use24Hour);
           const laneWidth = 100 / entry.laneCount;
-          const position = {
-            top,
-            left: `${entry.lane * laneWidth}%` as const,
-            width: `${laneWidth}%` as const,
-          };
+          const position = trackWidth > 0
+            ? { top, ...laneBox(entry, trackWidth, RAIL_STEP) }
+            : { top, left: `${entry.lane * laneWidth}%` as const, width: `${laneWidth}%` as const };
 
           if (entry.instant) {
             // No length to draw, so it is a mark rather than a block. The rule
@@ -354,6 +391,7 @@ export function DayTimeline({
                 styles.block,
                 isTask ? styles.blockTask : styles.blockEvent,
                 tint !== null && { backgroundColor: tint, borderLeftColor: color },
+                isRail && styles.railHeader,
                 { ...position, height: blockHeight },
                 beingDragged && styles.blockLifted,
               ]}
@@ -363,7 +401,9 @@ export function DayTimeline({
               onLongPress={movable ? () => beginDrag('move', entry.eventId, { start: entry.startMinutes, end: entry.endMinutes }) : undefined}
               delayLongPress={interaction.delayLongPress}
               accessibilityRole={pressable ? 'button' : undefined}
-              accessibilityLabel={`${entry.title}, ${timeLabel}`}
+              accessibilityLabel={isRail
+                ? `${entry.title}, ${timeLabel} to ${formatTimeOfDay(new Date(dayStart.getTime() + entry.endMinutes * 60000), use24Hour)}`
+                : `${entry.title}, ${timeLabel}`}
               accessibilityHint={movable ? 'Touch and hold, then drag, to move it.' : undefined}
             >
               <Text
@@ -372,13 +412,13 @@ export function DayTimeline({
               >
                 {entry.title}
               </Text>
-              {rawHeight > MIN_BLOCK_HEIGHT * 1.6 && (
+              {!isRail && rawHeight > MIN_BLOCK_HEIGHT * 1.6 && (
                 <Text style={styles.blockTime} numberOfLines={1}>{timeLabel}</Text>
               )}
               {/* The grip at the foot of a movable event: hold and drag it to
                   change when the event ends. Its own press target, so a hold
                   on it stretches rather than moves. */}
-              {movable && blockHeight >= MIN_GRIP_BLOCK_HEIGHT && (
+              {movable && !isRail && blockHeight >= MIN_GRIP_BLOCK_HEIGHT && (
                 <Pressable
                   style={styles.gripArea}
                   onLongPress={() => beginDrag('resize', entry.eventId, { start: entry.startMinutes, end: entry.endMinutes })}
@@ -514,6 +554,26 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   entry: {
     position: 'absolute',
     paddingRight: spacing.xs,
+  },
+  // A long entry's line (TimelineEntry.rail): its calendar's color, or the
+  // accent for a task, the same edge color its block would have had.
+  // Square at the top, where it meets its header's edge.
+  railLine: {
+    position: 'absolute',
+    width: RAIL_WIDTH,
+    borderBottomLeftRadius: radius.full,
+    borderBottomRightRadius: radius.full,
+    backgroundColor: colors.textSecondary,
+  },
+  // Its left edge is as wide as the line under it, and square at the foot
+  // where the line carries on, so the two read as one stroke.
+  railHeader: {
+    borderLeftWidth: RAIL_WIDTH,
+    borderTopLeftRadius: 2,
+    borderBottomLeftRadius: 0,
+  },
+  railLineTask: {
+    backgroundColor: colors.accent,
   },
   // A dashed outline rather than a fill, so it reads as "something goes here"
   // and not as a task or event that already exists.

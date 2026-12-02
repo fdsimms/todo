@@ -3,6 +3,8 @@ import { StyleSheet, Text, View } from 'react-native';
 import { format } from 'date-fns/format';
 import { AnimatedBarFill } from './AnimatedBarFill';
 import { RecordBadge } from './RecordBadge';
+import { MuscleDiagram } from './MuscleDiagram';
+import { muscleHeat } from '../utils/muscleDiagram';
 import { useColors } from '../theme/ThemeContext';
 import { font, fontWeight, radius, spacing, type Colors } from '../theme';
 import type { WeightUnit } from '../utils/weightLog';
@@ -26,6 +28,7 @@ import type { WorkoutStatsRecord } from '../hooks/useWorkoutStats';
  */
 
 const BAR_HEIGHT = 96;
+const DIAGRAM_HEIGHT = 150;
 /** Every second week is labeled, counting back from the current one: eight dates would touch. */
 const LABEL_EVERY = 2;
 
@@ -66,12 +69,21 @@ export function WorkoutWeeksCard({ weeks }: { weeks: readonly WeekBar[] }) {
 }
 
 /** Sets credited to each muscle this week, on one scale. Whole numbers and halves, since a helper gets half a set. */
-export function WorkoutMusclesCard({ muscles }: { muscles: readonly MuscleRow[] }) {
+export function WorkoutMusclesCard({ muscles, allMuscles }: { muscles: readonly MuscleRow[]; allMuscles: readonly MuscleRow[] }) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
+  const heat = useMemo(() => muscleHeat(allMuscles), [allMuscles]);
   const max = Math.max(1, ...muscles.map(m => m.sets));
   return (
     <View style={styles.card}>
+      <View style={styles.diagram}>
+        <MuscleDiagram
+          heat={heat}
+          height={DIAGRAM_HEIGHT}
+          edge={colors.bgSecondary}
+          label={`Muscles trained this week, shaded by sets: ${allMuscles.map(m => `${MUSCLE_LABELS[m.muscle]} ${Number(m.sets.toFixed(1))}`).join(', ')}`}
+        />
+      </View>
       <View style={styles.muscleList}>
         {muscles.map(m => (
           <View
@@ -89,7 +101,7 @@ export function WorkoutMusclesCard({ muscles }: { muscles: readonly MuscleRow[] 
         ))}
       </View>
       <Text style={styles.caption}>
-        A set counts once for each muscle it mainly trains and half for each it helps. Warm-ups don’t count.
+        A set counts once for each muscle it mainly trains and half for each it helps. Warm-ups don’t count. The darker a muscle is on the body, the more sets it got.
       </Text>
     </View>
   );
@@ -138,6 +150,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   barTrack: { width: 20, height: BAR_HEIGHT, justifyContent: 'flex-end' },
   bar: { width: 20, borderRadius: 4 },
   barLabel: { marginTop: 4, color: colors.textTertiary, fontSize: font.xxs, fontWeight: fontWeight.medium, textAlign: 'center' },
+  diagram: { alignItems: 'center', paddingTop: spacing.md },
   muscleList: { paddingTop: spacing.smd, paddingBottom: spacing.xs, gap: spacing.sm },
   muscleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.md },
   muscleName: { width: 96, color: colors.text, fontSize: font.sm },

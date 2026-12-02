@@ -1402,7 +1402,7 @@ export function StatsScreen() {
             <StaggerIn index={workoutStagger + 1}>
             <View style={styles.section}>
               <Text style={styles.sectionTitle}>SETS PER MUSCLE THIS WEEK</Text>
-              <WorkoutMusclesCard muscles={workoutStats.muscles} />
+              <WorkoutMusclesCard muscles={workoutStats.muscles} allMuscles={workoutStats.allMuscles} />
             </View>
             </StaggerIn>
           )}

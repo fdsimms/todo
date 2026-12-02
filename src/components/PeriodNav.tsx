@@ -37,6 +37,13 @@ interface Props {
    */
   onMore?: (e: GestureResponderEvent) => void;
   moreAccessibilityLabel?: string;
+  /**
+   * Drawn as a screen's title rather than a row under it: the arrows hug the
+   * label, which takes the title's weight, and there is no row padding. For
+   * `ScreenHeader`'s `titleSlot` (the Calendar, which gives the hour grid the
+   * room a separate row took). `sublabel` and `grouped` don't apply.
+   */
+  inline?: boolean;
 }
 
 /**
@@ -64,6 +71,7 @@ export function PeriodNav({
   grouped = false,
   onMore,
   moreAccessibilityLabel,
+  inline = false,
 }: Props) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -88,6 +96,20 @@ export function PeriodNav({
       </PressableScale>
     </>
   );
+
+  if (inline) {
+    return (
+      <View style={styles.navInline}>
+        <PressableScale hitSlop={8} style={styles.btnInline} onPress={onPrev} accessibilityLabel={prevAccessibilityLabel}>
+          <Ionicons name="chevron-back" size={iconSize.md} color={colors.accent} />
+        </PressableScale>
+        <Text style={styles.labelInline} numberOfLines={1} accessibilityRole="header">{label}</Text>
+        <PressableScale hitSlop={8} style={styles.btnInline} onPress={onNext} accessibilityLabel={nextAccessibilityLabel}>
+          <Ionicons name="chevron-forward" size={iconSize.md} color={colors.accent} />
+        </PressableScale>
+      </View>
+    );
+  }
 
   if (grouped) {
     return (
@@ -134,6 +156,25 @@ const makeStyles = (colors: Colors) =>
       fontSize: font.md,
       fontWeight: fontWeight.semibold,
       textAlign: 'center',
+    },
+    navInline: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      flexShrink: 1,
+    },
+    // Narrower than the row's 34pt buttons so the arrows sit against the
+    // label; the hit slop keeps them as easy to hit.
+    btnInline: {
+      width: 26,
+      height: 34,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    labelInline: {
+      flexShrink: 1,
+      color: colors.text,
+      fontSize: font.xl,
+      fontWeight: fontWeight.bold,
     },
     labelBlock: {
       alignItems: 'center',

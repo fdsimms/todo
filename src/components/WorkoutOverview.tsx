@@ -180,7 +180,7 @@ export function WorkoutOverview({ recent, live, onSeeAll, onOpenRoutine, refresh
           {stats.muscles.length > 0 && (
             <>
               {heading('Sets by muscle this week')}
-              <WorkoutMusclesCard muscles={stats.muscles} />
+              <WorkoutMusclesCard muscles={stats.muscles} allMuscles={stats.allMuscles} />
             </>
           )}
           {stats.records.length > 0 && (
