@@ -18,6 +18,8 @@ import {
   RAIL_MIN_MINUTES,
   MINUTES_IN_DAY,
   slotMinutesAt,
+  TASK_BOX_MIN_BLOCK_WIDTH,
+  taskBoxFits,
 } from '../utils/dayTimeline';
 import { sunAnchorHHMM } from '../utils/sunTimes';
 
@@ -90,6 +92,22 @@ describe('buildDayTimeline placement', () => {
     const { entries } = buildDayTimeline({ mergeDuplicates: false, dayStart: MIDNIGHT, tasks: [task], events: [] });
     expect(entries).toHaveLength(1);
     expect(entries[0]).toMatchObject({ startMinutes: 540, endMinutes: 660, instant: false });
+  });
+
+  it('marks a checked-off task done, and never an event', () => {
+    const open = makeTask({ id: 'open', windowStart: '09:00', windowEnd: '10:00' });
+    const checked = makeTask({ id: 'checked', windowStart: '11:00', windowEnd: '12:00', completed: true });
+    const { entries } = buildDayTimeline({
+      mergeDuplicates: false,
+      dayStart: MIDNIGHT,
+      tasks: [open, checked],
+      events: [makeEvent(at(13), at(14), { id: 'e' })],
+    });
+    expect(entries.map(e => [e.key, e.done])).toEqual([
+      ['task:open', false],
+      ['task:checked', true],
+      ['event:e', false],
+    ]);
   });
 
   // effectiveWindowEndTime's rule: a window that doesn't close on its own day
@@ -545,6 +563,20 @@ describe('buildDayTimeline rails', () => {
     ]);
     expect(byId(entries, 'day').rail).toBe(0);
     expect(byId(entries, 'day').inset).toBe(0);
+  });
+});
+
+describe('taskBoxFits', () => {
+  it('needs the width a title and its box share, and none before the column is measured', () => {
+    expect(taskBoxFits(TASK_BOX_MIN_BLOCK_WIDTH)).toBe(true);
+    expect(taskBoxFits(TASK_BOX_MIN_BLOCK_WIDTH - 1)).toBe(false);
+    expect(taskBoxFits(0)).toBe(false);
+  });
+
+  it('gives a lone task in a three-day column its box and drops it for two side by side', () => {
+    // A phone's column: about 115pt across, so a second lane (about 57pt) is too narrow.
+    expect(taskBoxFits(laneBox({ laneLeft: 0, laneWidth: 1, inset: 0 }, 115, 5).width)).toBe(true);
+    expect(taskBoxFits(laneBox({ laneLeft: 0, laneWidth: 0.5, inset: 0 }, 115, 5).width)).toBe(false);
   });
 });
 

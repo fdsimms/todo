@@ -57,6 +57,8 @@ export interface TimelineEntry {
   /** Drawn as a mark rather than a block: nothing here says how long it runs. */
   instant: boolean;
   taskId: string | null;
+  /** A task that is checked off. Always false for an event. */
+  done: boolean;
   eventId: string | null;
   /**
    * Where it sits across the column when entries overlap, as fractions of the
@@ -330,6 +332,19 @@ export const LANE_GAP = 3;
 const EDGE_EPS = 1e-9;
 
 /**
+ * The narrowest a task's block can be and still hold its checkbox beside the
+ * title. Below it (a task sharing a column with another, the week view's
+ * seventh of the screen) the title keeps the room and the box is left off; the
+ * block's outline still marks it as a task, and tapping it opens the task.
+ */
+export const TASK_BOX_MIN_BLOCK_WIDTH = 90;
+
+/** Whether a task's block, `blockWidth` points across, has room for its checkbox. 0 means not measured yet. */
+export function taskBoxFits(blockWidth: number): boolean {
+  return blockWidth >= TASK_BOX_MIN_BLOCK_WIDTH;
+}
+
+/**
  * Where a block sits across its column, in points: its inset past the rails,
  * then its slot's share of what is left, with `LANE_GAP` between neighbors.
  * `step` is one rail's width.
@@ -532,6 +547,7 @@ export function buildDayTimeline({ dayStart, tasks, events, sunLocation = null, 
           endMinutes: end !== null && end > start ? end : start,
           instant: end === null || end <= start,
           taskId: task.id,
+          done: task.completed,
           eventId: blockEvent.id,
           laneLeft: 0,
           laneWidth: 1,
@@ -557,6 +573,7 @@ export function buildDayTimeline({ dayStart, tasks, events, sunLocation = null, 
       endMinutes: placed.end,
       instant: placed.instant,
       taskId: task.id,
+      done: task.completed,
       eventId: null,
       laneLeft: 0,
       laneWidth: 1,
@@ -586,6 +603,7 @@ export function buildDayTimeline({ dayStart, tasks, events, sunLocation = null, 
       endMinutes: placed.end,
       instant: placed.instant,
       taskId: null,
+      done: false,
       eventId: event.id,
       laneLeft: 0,
       laneWidth: 1,
