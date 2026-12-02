@@ -39,6 +39,7 @@ import { ExercisePickerSheet } from '../components/ExercisePickerSheet';
 import { DescribeWorkoutSheet } from '../components/DescribeWorkoutSheet';
 import { ExerciseDetailSheet } from '../components/ExerciseDetailSheet';
 import { ExercisePhotos } from '../components/ExercisePhotos';
+import { MuscleDiagram } from '../components/MuscleDiagram';
 import { PlateLine } from '../components/PlateLine';
 import { SelectionDot } from '../components/SelectionDot';
 import { SortableList } from '../components/SortableList';
@@ -117,6 +118,8 @@ import type { SessionExercise } from '../utils/workoutSession';
 // `amrap` is "Failure" to match the F badge and `setName`'s "To failure".
 /** Width of the set column: the set button, and the header and plate line that line up with it. */
 const SET_COL_WIDTH = 34;
+/** The muscle diagram beside an exercise's muscle names: small enough not to push the sets down. */
+const EX_MUSCLE_DIAGRAM_HEIGHT = 48;
 
 const SET_KIND_ORDER: { value: WorkoutSetKind; label: string }[] = [
   { value: 'working', label: 'Working' },
@@ -1398,9 +1401,17 @@ export function WorkoutModeScreen() {
                     <Text style={styles.exMuscles} numberOfLines={1}>{collapsedSummary}</Text>
                   )}
                   {!collapsed && !!viewedInfo && viewedInfo.primaryMuscles.length > 0 && (
-                    <Text style={styles.exMuscles}>
-                      {viewedInfo.primaryMuscles.map(m => MUSCLE_LABELS[m]).join(', ')}
-                    </Text>
+                    <View style={styles.exMusclesRow}>
+                      <Text style={[styles.exMuscles, styles.exMusclesText]}>
+                        {viewedInfo.primaryMuscles.map(m => MUSCLE_LABELS[m]).join(', ')}
+                      </Text>
+                      <MuscleDiagram
+                        primary={viewedInfo.primaryMuscles}
+                        secondary={viewedInfo.secondaryMuscles}
+                        height={EX_MUSCLE_DIAGRAM_HEIGHT}
+                        edge={colors.bg}
+                      />
+                    </View>
                   )}
                   {!collapsed && (<>
                   {gym && unavailableIds.includes(viewed.exerciseId) && !keptIds.has(viewed.exerciseId) && (() => {
@@ -2352,6 +2363,8 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   changeDetail: { color: colors.textSecondary, fontSize: font.sm, marginTop: spacing.xxs },
   changeFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
   changeCount: { color: colors.textSecondary, fontSize: font.sm },
+  exMusclesRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
+  exMusclesText: { flex: 1 },
   exMuscles: { color: colors.textSecondary, fontSize: font.sm, marginTop: spacing.xs },
   suggest: { backgroundColor: colors.bgTertiary, borderRadius: radius.md, padding: spacing.smd, marginTop: spacing.smd, gap: spacing.sm },
   suggestText: { color: colors.text, fontSize: font.sm },
