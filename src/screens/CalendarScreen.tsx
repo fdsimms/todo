@@ -59,7 +59,7 @@ import { useFocusRefreshedRead } from '../hooks/useFocusRefreshedRead';
 import { usePullToSearch } from '../hooks/usePullToSearch';
 import { DayTimeline } from '../components/DayTimeline';
 import { MultiDayHeader, MultiDayTimeline, type MultiDayColumn } from '../components/MultiDayTimeline';
-import { buildDayTimeline, WEEK_MAX_VISIBLE } from '../utils/dayTimeline';
+import { buildDayTimeline } from '../utils/dayTimeline';
 import { otherCopiesOf } from '../utils/mergeCalendarEvents';
 import { sunLocationOn } from '../utils/visibilityUtils';
 import { eventsIn, type BusyEvent } from '../utils/calendarBusy';
@@ -1252,10 +1252,9 @@ export function CalendarScreen() {
         ) : viewMode === 'threeDay' || viewMode === 'week' ? (
           <MultiDayTimeline
             columns={multiDayColumns}
-            maxVisible={viewMode === 'week' ? WEEK_MAX_VISIBLE : undefined}
+            narrow={viewMode === 'week'}
             use24Hour={use24Hour}
             eventColor={multiDayEventColor}
-            onPressDay={key => { haptics.tap(); setSelectedKey(key); setViewMode('day'); }}
             onPressEvent={(key, eventId) => openEvent(key, eventsForDay(key).events.find(e => e.id === eventId) ?? null)}
             onPressTask={taskId => handlePressTimelineTask(taskId)}
             onPressSlot={handlePressSlotOn}
