@@ -34,6 +34,8 @@ const CASCADE_STEP = 22;
 /** What a title's lines and the block's own padding cost, for fitting lines in the part of a block left uncovered. */
 const TITLE_LINE_HEIGHT = 15;
 const TITLE_PADDING = 4;
+/** An address never takes more lines than this, however tall the block. */
+const MAX_LOCATION_LINES = 3;
 /** One rail's share of a column's left edge (TimelineEntry.rail): its line and a point either side. */
 const RAIL_STEP = 5;
 const RAIL_WIDTH = 3;
@@ -418,12 +420,19 @@ export function MultiDayTimeline({
                   const span = { start: entry.startMinutes, end: entry.endMinutes };
                   const roomyLines = !isRail && rawHeight > MIN_BLOCK_HEIGHT * 2 ? 3 : 1;
                   // Whatever starts on top of this block leaves it only the time before that.
-                  const titleLines = placement.split || placement.visibleMinutes === null
-                    ? roomyLines
+                  const fitLines = (cap: number) => placement.split || placement.visibleMinutes === null
+                    ? cap
                     : Math.max(1, Math.min(
-                      roomyLines,
+                      cap,
                       Math.floor(((placement.visibleMinutes / 60) * HOUR_HEIGHT - TITLE_PADDING) / TITLE_LINE_HEIGHT),
                     ));
+                  const titleLines = fitLines(roomyLines);
+                  // The address takes the lines below the title, as many as the block has to spare.
+                  // The title keeps two lines for itself so a long one isn't cut to make room.
+                  const totalLines = isRail ? 1 : fitLines(Math.floor((rawHeight - TITLE_PADDING) / TITLE_LINE_HEIGHT));
+                  const locationLines = entry.location !== null && totalLines >= 2
+                    ? Math.min(MAX_LOCATION_LINES, totalLines - Math.min(titleLines, 2))
+                    : 0;
                   return (
                     <TouchableOpacity
                       key={entry.key}
@@ -462,9 +471,14 @@ export function MultiDayTimeline({
                         : ''}${isTask ? ', task' : ''}`}
                       accessibilityHint={movable ? 'Touch and hold, then drag, to move it to another time or day.' : undefined}
                     >
-                      <Text style={styles.blockTitle} numberOfLines={titleLines}>
+                      <Text style={styles.blockTitle} numberOfLines={locationLines > 0 ? Math.min(titleLines, 2) : titleLines}>
                         {entry.title}
                       </Text>
+                      {locationLines > 0 && (
+                        <Text style={styles.blockLocation} numberOfLines={locationLines}>
+                          {entry.location}
+                        </Text>
+                      )}
                       {/* The grip at the foot (undrawn), its own press target so a hold
                           on it stretches rather than moves. */}
                       {movable && !isRail && blockHeight >= MIN_GRIP_BLOCK_HEIGHT && (
@@ -738,6 +752,11 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     lineHeight: TITLE_LINE_HEIGHT,
     fontWeight: fontWeight.semibold,
     color: colors.text,
+  },
+  blockLocation: {
+    fontSize: font.xxs,
+    lineHeight: TITLE_LINE_HEIGHT,
+    color: colors.textSecondary,
   },
   // A block with room for one line centres it: hung from the top, the line
   // sat low and clipped in a block barely taller than it.

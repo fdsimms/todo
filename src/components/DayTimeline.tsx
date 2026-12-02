@@ -24,6 +24,10 @@ const MIN_BLOCK_HEIGHT = 22;
 /** Trimmed off the bottom of every block so two that abut (one ends as the
  *  next starts) read as two cards instead of one merged shape. */
 const BLOCK_GAP = 2;
+/** Room for a one-line title, the time and one line of address, with the block's padding. */
+const LOCATION_MIN_HEIGHT = 66;
+/** An address never takes more lines than this, however tall the block. */
+const MAX_LOCATION_LINES = 3;
 const GUTTER_WIDTH = 52;
 /** One rail's share of the track's left edge: its 3pt line and the gap after it. */
 const RAIL_STEP = 7;
@@ -427,6 +431,15 @@ export function DayTimeline({
               {!isRail && rawHeight > MIN_BLOCK_HEIGHT * 1.6 && (
                 <Text style={styles.blockTime} numberOfLines={1}>{timeLabel}</Text>
               )}
+              {/* The address, once the title, time and a line of it all fit. */}
+              {!isRail && entry.location !== null && rawHeight >= LOCATION_MIN_HEIGHT && (
+                <Text
+                  style={styles.blockLocation}
+                  numberOfLines={Math.min(MAX_LOCATION_LINES, Math.floor((rawHeight - LOCATION_MIN_HEIGHT) / lineHeight.xs) + 1)}
+                >
+                  {entry.location}
+                </Text>
+              )}
               {/* The grip at the foot of a movable event (undrawn): hold and drag
                   it to change when the event ends. Its own press target, so a hold
                   on it stretches rather than moves. */}
@@ -640,6 +653,11 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   blockTime: {
     fontSize: font.xxs,
     color: colors.textTertiary,
+    marginTop: 1,
+  },
+  blockLocation: {
+    fontSize: font.xxs,
+    color: colors.textSecondary,
     marginTop: 1,
   },
   // The block a drag has lifted, left in place faded so it's clear what moved.
