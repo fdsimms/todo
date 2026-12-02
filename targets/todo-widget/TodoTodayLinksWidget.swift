@@ -3,7 +3,7 @@ import SwiftUI
 import AppIntents
 
 /// Today's list on the left, a 3×3 grid of links on the right, one medium
-/// widget. It is the Today widget's rows (`TaskRowView`, `EventRowView`)
+/// widget. It is the Today widget's rows (`TaskRowView`)
 /// and the Links widget's tiles (`linksGrid`) side by side, with
 /// a hairline between them. Medium only: a small widget has no room for both,
 /// and a large one is better served by the two widgets it already has.
@@ -91,11 +91,6 @@ struct TodayLinksWidgetEntryView: View {
         return base.filter { $0.category == category }
     }
 
-    private var nextEvent: WidgetEvent? {
-        guard entry.configuration.categoryFilter == nil, !entry.configuration.pinnedOnly else { return nil }
-        return entry.result.snapshot?.nextEvent(after: entry.date)
-    }
-
     private var emptyStateMessage: String {
         switch entry.result {
         case .noAppGroupAccess: return "Can’t access shared data (App Group)"
@@ -150,9 +145,7 @@ struct TodayLinksWidgetEntryView: View {
     private var linkScreens: [LinksWidgetScreen] { entry.configuration.screens(capacity: 9) }
 
     private func todayHalf(palette: WidgetPalette) -> some View {
-        let event = nextEvent
-        let available = slots - (event == nil ? 0 : 1)
-        let shown = Array(tasks.prefix(max(0, available)))
+        let shown = Array(tasks.prefix(slots))
 
         return GeometryReader { geo in
             let rowHeight = WidgetLayout.rowHeight(
@@ -177,9 +170,6 @@ struct TodayLinksWidgetEntryView: View {
                         )
                     }
                     Spacer(minLength: 0)
-                    if let event {
-                        EventRowView(event: event, palette: palette, height: rowHeight)
-                    }
                 }
             }
         }
