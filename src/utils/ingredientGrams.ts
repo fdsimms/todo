@@ -1,5 +1,5 @@
 import type { FoodNutrition, FoodPortion } from '../types';
-import { addCustomPortion } from './foodNutrition';
+import { addCustomPortion, volumeInText } from './foodNutrition';
 import {
   formatRational,
   inflectUnit,
@@ -447,8 +447,11 @@ export function panelMultiplier(
     if (nutrition.basis === 'perServing') return servings;
     // A per-100ml panel whose serving the label gave as a volume: figures per
     // 100 ml times the serving's own millilitres, exact and density-free.
-    if (nutrition.basis === 'per100ml' && nutrition.servingMl && nutrition.servingMl > 0) {
-      return (servings * nutrition.servingMl) / 100;
+    // The volume may be only in the serving's own words ("1 bottle (414 ml)")
+    // on a panel saved with a serving weight beside it.
+    const servingMl = nutrition.servingMl && nutrition.servingMl > 0 ? nutrition.servingMl : volumeInText(nutrition.servingText);
+    if (nutrition.basis === 'per100ml' && servingMl && servingMl > 0) {
+      return (servings * servingMl) / 100;
     }
     if (nutrition.servingGrams !== null && nutrition.servingGrams > 0) {
       if (nutrition.basis === 'per100g') return (servings * nutrition.servingGrams) / 100;
