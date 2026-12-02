@@ -16,7 +16,7 @@ import {
   type TimelineDragKind,
 } from '../utils/dayTimeline';
 import { MergedCalendarsBadge } from './MergedCalendarsBadge';
-import { MERGED_BADGE_COMPACT_GUTTER, mergedBadgeLabel } from '../utils/mergeCalendarEvents';
+import { MERGED_BADGE_COMPACT_GUTTER, MERGED_BADGE_ROW_HEIGHT, mergedBadgeLabel } from '../utils/mergeCalendarEvents';
 import { MEAL_SLOT_LABELS, type MealPlanEntry } from '../types';
 
 /** How tall one hour of the axis is. */
@@ -398,6 +398,10 @@ export function DayTimeline({
           }
 
           const blockHeight = Math.max(MIN_BLOCK_HEIGHT, rawHeight - BLOCK_GAP);
+          // The full pill has a row of its own at the foot, which the address can't use.
+          const badgeRow = entry.calendarCount > 1 && !isRail && !mergedBadgeLabel(entry.calendarCount, blockHeight).compact
+            ? MERGED_BADGE_ROW_HEIGHT
+            : 0;
           return (
             <TouchableOpacity
               key={entry.key}
@@ -441,10 +445,10 @@ export function DayTimeline({
                 <Text style={styles.blockTime} numberOfLines={1}>{timeLabel}</Text>
               )}
               {/* The address, once the title, time and a line of it all fit. */}
-              {!isRail && entry.location !== null && rawHeight >= LOCATION_MIN_HEIGHT && (
+              {!isRail && entry.location !== null && rawHeight - badgeRow >= LOCATION_MIN_HEIGHT && (
                 <Text
                   style={styles.blockLocation}
-                  numberOfLines={Math.min(MAX_LOCATION_LINES, Math.floor((rawHeight - LOCATION_MIN_HEIGHT) / lineHeight.xs) + 1)}
+                  numberOfLines={Math.min(MAX_LOCATION_LINES, Math.floor((rawHeight - badgeRow - LOCATION_MIN_HEIGHT) / lineHeight.xs) + 1)}
                 >
                   {entry.location}
                 </Text>

@@ -318,9 +318,13 @@ export function railInsetFor(
   return inset;
 }
 
+/** Space left between two blocks that sit side by side, so they read as two cards. */
+export const LANE_GAP = 3;
+
 /**
  * Where a block sits across its column, in points: its inset past the rails,
- * then its lane's share of what is left. `step` is one rail's width.
+ * then its lane's share of what is left, with `LANE_GAP` between neighbors.
+ * `step` is one rail's width.
  */
 export function laneBox(
   entry: Pick<TimelineEntry, 'lane' | 'laneCount' | 'inset'>,
@@ -328,8 +332,9 @@ export function laneBox(
   step: number,
 ): { left: number; width: number } {
   const start = entry.inset * step;
-  const share = Math.max(0, columnWidth - start) / entry.laneCount;
-  return { left: start + share * entry.lane, width: share };
+  const room = Math.max(0, columnWidth - start - (entry.laneCount - 1) * LANE_GAP);
+  const width = room / entry.laneCount;
+  return { left: start + (width + LANE_GAP) * entry.lane, width };
 }
 
 /**

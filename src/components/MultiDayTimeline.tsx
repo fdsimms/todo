@@ -22,7 +22,7 @@ import {
   type TimelineDragKind,
 } from '../utils/dayTimeline';
 import type { BusyEvent } from '../utils/calendarBusy';
-import { MERGED_BADGE_COMPACT_GUTTER, mergedBadgeLabel } from '../utils/mergeCalendarEvents';
+import { MERGED_BADGE_COMPACT_GUTTER, MERGED_BADGE_ROW_HEIGHT, mergedBadgeLabel } from '../utils/mergeCalendarEvents';
 import { HoverTouchable } from './HoverTouchable';
 import { MergedCalendarsBadge } from './MergedCalendarsBadge';
 
@@ -375,7 +375,11 @@ export function MultiDayTimeline({
                   const titleLines = fitLines(roomyLines);
                   // The address takes the lines below the title, as many as the block has to spare.
                   // The title keeps two lines for itself so a long one isn't cut to make room.
-                  const totalLines = isRail ? 1 : fitLines(Math.floor((rawHeight - TITLE_PADDING) / TITLE_LINE_HEIGHT));
+                  // The full "N calendars" pill takes a row of its own at the foot, so the address can't run under it.
+                  const badgeRow = entry.calendarCount > 1 && !isRail && !mergedBadgeLabel(entry.calendarCount, blockHeight).compact
+                    ? MERGED_BADGE_ROW_HEIGHT
+                    : 0;
+                  const totalLines = isRail ? 1 : fitLines(Math.floor((rawHeight - badgeRow - TITLE_PADDING) / TITLE_LINE_HEIGHT));
                   // Not in the week view: at a seventh of the width the block is for its title.
                   const locationLines = !narrow && entry.location !== null && totalLines >= 2
                     ? Math.min(MAX_LOCATION_LINES, totalLines - Math.min(titleLines, 2))

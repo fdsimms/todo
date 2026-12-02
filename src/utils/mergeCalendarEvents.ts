@@ -118,7 +118,10 @@ export function mergeDuplicateEvents(events: readonly BusyEvent[]): MergedEvent[
 }
 
 /** A block shorter than this (points) has no room for the full pill, so it shows the short form. */
-export const MERGED_BADGE_FULL_MIN_HEIGHT = 56;
+export const MERGED_BADGE_FULL_MIN_HEIGHT = 72;
+
+/** What the full pill takes at the foot of a block: its own row, so it never sits over the text above it. */
+export const MERGED_BADGE_ROW_HEIGHT = 18;
 
 /** What a merged block says about itself: "3 calendars", or "×3" where that doesn't fit. */
 export function mergedBadgeLabel(calendarCount: number, blockHeight: number): { text: string; compact: boolean } {
