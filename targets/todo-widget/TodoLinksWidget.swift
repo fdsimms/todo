@@ -6,9 +6,14 @@ import AppIntents
 /// the snapshot, so there is no data to go stale and nothing to refresh: it is
 /// redrawn only when its configuration changes.
 ///
-/// **Medium and large only.** A small widget has one tap target (`widgetURL`);
-/// `Link` is ignored in it, so a small grid of links would open one screen
-/// whichever tile was touched.
+/// **A small widget has one `Link` target (`widgetURL`), so its tiles are
+/// `Button(intent: OpenURLIntent(_:))` instead.** Buttons are the one control a
+/// small widget gives several of. Medium and large keep `Link`, which opens
+/// the URL itself with nothing in between.
+///
+/// Open risk, unverified without a device: Apple documents `OpenURLIntent` as
+/// opening a universal link, and says nothing either way about a custom scheme
+/// like `dundundun://`. If a small tile does nothing when tapped, that is why.
 
 struct LinksEntry: TimelineEntry {
     let date: Date
@@ -34,10 +39,16 @@ struct LinksWidgetEntryView: View {
     @Environment(\.colorScheme) var colorScheme
     @Environment(\.widgetFamily) var family
 
-    private let columns = 6
+    private var columns: Int { family == .systemSmall ? 3 : 6 }
     private let gap: CGFloat = 4
 
-    private var capacity: Int { family == .systemLarge ? 36 : 18 }
+    private var capacity: Int {
+        switch family {
+        case .systemSmall: return 9
+        case .systemLarge: return 36
+        default: return 18
+        }
+    }
 
     var body: some View {
         let palette = WidgetPalette.forScheme(colorScheme)
@@ -63,29 +74,39 @@ struct LinksWidgetEntryView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
+    @ViewBuilder
     private func tile(_ screen: LinksWidgetScreen, accented: Bool, palette: WidgetPalette) -> some View {
+        let face = tileFace(screen, accented: accented, palette: palette)
+        if family == .systemSmall {
+            Button(intent: OpenURLIntent(screen.url)) { face }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text(screen.label))
+        } else {
+            Link(destination: screen.url) { face }
+                .accessibilityLabel(Text(screen.label))
+        }
+    }
+
+    private func tileFace(_ screen: LinksWidgetScreen, accented: Bool, palette: WidgetPalette) -> some View {
         let showLabels = entry.configuration.showLabels
         // Ink on the dark theme's pale accent, white on the light theme's deep
         // one, the same pairing as `onAccent` in src/theme/index.ts.
         let onAccent: Color = colorScheme == .dark ? palette.onDone : .white
-        return Link(destination: screen.url) {
-            VStack(spacing: 3) {
-                Image(systemName: screen.symbolName)
-                    .font(.system(size: showLabels ? 16 : 22, weight: .medium))
-                    .foregroundStyle(accented ? onAccent : palette.accent)
-                if showLabels {
-                    Text(screen.label)
-                        .font(.system(size: 8.5, weight: .semibold))
-                        .foregroundStyle(accented ? onAccent : palette.text)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                }
+        return VStack(spacing: 3) {
+            Image(systemName: screen.symbolName)
+                .font(.system(size: showLabels ? 16 : 22, weight: .medium))
+                .foregroundStyle(accented ? onAccent : palette.accent)
+            if showLabels {
+                Text(screen.label)
+                    .font(.system(size: 8.5, weight: .semibold))
+                    .foregroundStyle(accented ? onAccent : palette.text)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
             }
-            .frame(maxWidth: .infinity, maxHeight: 64)
-            .frame(maxHeight: .infinity)
-            .background(RoundedRectangle(cornerRadius: 9).fill(accented ? palette.accent : palette.bg))
         }
-        .accessibilityLabel(Text(screen.label))
+        .frame(maxWidth: .infinity, maxHeight: 64)
+        .frame(maxHeight: .infinity)
+        .background(RoundedRectangle(cornerRadius: 9).fill(accented ? palette.accent : palette.bg))
     }
 }
 
@@ -101,7 +122,7 @@ struct TodoLinksWidget: Widget {
         }
         .configurationDisplayName("Links")
         .description("Buttons that open the screens you pick.")
-        .supportedFamilies([.systemMedium, .systemLarge])
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
         .contentMarginsDisabled()
     }
 }

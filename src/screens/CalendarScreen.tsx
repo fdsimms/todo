@@ -20,6 +20,7 @@ import { ScreenSettingsSheet } from '../components/ScreenSettingsSheet';
 import { useScreenSettings, withScreenSettings } from '../hooks/useScreenSettings';
 import { TaskEditor, type TaskDraft } from '../components/TaskEditor';
 import { PeriodNav } from '../components/PeriodNav';
+import { SwipePager } from '../components/SwipePager';
 import { QuickAddModal } from '../components/QuickAddModal';
 import { TodayEventsSheet } from '../components/TodayEventsSheet';
 import { CalendarAgenda, UntimedRow, type UntimedLink } from '../components/CalendarAgenda';
@@ -667,6 +668,18 @@ export function CalendarScreen() {
     setSelectedKey(key);
   }, []);
 
+  // The header's arrows, which a sideways swipe on the grid or the Day, 3 Day
+  // and Week views also turns. Schedule doesn't page.
+  const pagePeriod = (direction: 1 | -1) => {
+    if (viewMode === 'month') {
+      if (gridCollapsed) stepDay(7 * direction); else stepMonth(direction);
+    } else if (viewMode === 'threeDay' || viewMode === 'week') {
+      stepDay(multiDayCount * direction);
+    } else {
+      stepDay(direction);
+    }
+  };
+
   // SegmentedControl taps its own haptic.
   const switchViewMode = (mode: CalendarViewMode) => {
     // Schedule always starts at today, so the month and the selection follow
@@ -1023,8 +1036,8 @@ export function CalendarScreen() {
           <PeriodNav
             inline
             label={format(gridCollapsed ? selectedDate : displayMonth, 'MMMM yyyy')}
-            onPrev={() => (gridCollapsed ? stepDay(-7) : stepMonth(-1))}
-            onNext={() => (gridCollapsed ? stepDay(7) : stepMonth(1))}
+            onPrev={() => pagePeriod(-1)}
+            onNext={() => pagePeriod(1)}
             prevAccessibilityLabel={gridCollapsed ? 'Previous week' : 'Previous month'}
             nextAccessibilityLabel={gridCollapsed ? 'Next week' : 'Next month'}
           />
@@ -1032,8 +1045,8 @@ export function CalendarScreen() {
           <PeriodNav
             inline
             label={multiDayLabel}
-            onPrev={() => stepDay(-multiDayCount)}
-            onNext={() => stepDay(multiDayCount)}
+            onPrev={() => pagePeriod(-1)}
+            onNext={() => pagePeriod(1)}
             prevAccessibilityLabel={viewMode === 'week' ? 'Previous week' : 'Previous three days'}
             nextAccessibilityLabel={viewMode === 'week' ? 'Next week' : 'Next three days'}
           />
@@ -1041,8 +1054,8 @@ export function CalendarScreen() {
           <PeriodNav
             inline
             label={`${selectedKey === todayKey ? 'Today' : format(selectedDate, 'EEE')}, ${format(selectedDate, 'MMM d')}`}
-            onPrev={() => stepDay(-1)}
-            onNext={() => stepDay(1)}
+            onPrev={() => pagePeriod(-1)}
+            onNext={() => pagePeriod(1)}
             prevAccessibilityLabel="Previous day"
             nextAccessibilityLabel="Next day"
           />
@@ -1087,7 +1100,7 @@ export function CalendarScreen() {
       </View>
 
       {viewMode === 'month' && (
-      <View style={styles.calendar}>
+      <SwipePager style={styles.calendar} onPrev={() => pagePeriod(-1)} onNext={() => pagePeriod(1)}>
         <View style={styles.dayHeaders}>
           {dayHeaders.map((d, i) => (
             <View key={i} style={styles.dayHeaderCell}>
@@ -1135,7 +1148,7 @@ export function CalendarScreen() {
             <Text style={styles.gridToggleText}>{gridCollapsed ? 'Month' : 'Week'}</Text>
           </PressableScale>
         </View>
-      </View>
+      </SwipePager>
       )}
 
       {viewMode === 'month' && (
@@ -1149,6 +1162,15 @@ export function CalendarScreen() {
       </View>
       )}
 
+      {/* Swiping the page under the grid moves the selected day, where the
+          grid's own swipe turns the month: the list is about one day. Off
+          while a timeline drag is live, which owns sideways moves in 3 Day and Week. */}
+      <SwipePager
+        style={styles.detail}
+        enabled={viewMode !== 'schedule' && !timelineDragging}
+        onPrev={() => (viewMode === 'month' ? stepDay(-1) : pagePeriod(-1))}
+        onNext={() => (viewMode === 'month' ? stepDay(1) : pagePeriod(1))}
+      >
       <ScrollView
         refreshControl={pullSearch.refreshControl}
         ref={detailScrollRef}
@@ -1226,6 +1248,7 @@ export function CalendarScreen() {
         )}
         {!reading && !isDemoModeActive() && viewMode !== 'day' && <CalendarSettingsLink styles={styles} />}
       </ScrollView>
+      </SwipePager>
 
       {/* Adds on the selected day. Event is left off in a demo, where it
           would write to the real calendar, and a menu of one is a tap. */}

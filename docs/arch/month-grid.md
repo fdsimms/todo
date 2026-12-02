@@ -40,6 +40,12 @@ completions, which made it read as one more task list. What it does now:
   shows next (Week, Month), not a bare chevron. There is no legend explaining the dots: it cost a row
   of the grid's space to say what the cells already show. The buckets are still built over the whole
   month, so nothing about the reads changes.
+- **A sideways swipe turns the page, the same as the header's arrows** (`SwipePager`, `pagePeriod`):
+  on the grid it turns the month (the week, collapsed); on the Day and 3 Day views it moves a day or
+  three; on the month's day list under the grid it moves the selected day. Schedule doesn't page.
+  The pager claims a drag only once it is clearly sideways, in the bubble phase, so the timelines'
+  long-press drags (which claim in the capture phase) and the vertical scroll keep theirs, and it
+  is off while a timeline drag is live.
 - **Hidden events are left off the grid and the agenda** (`useHiddenEventsStore`), as on Today,
   but stay in the event sheet a tap opens, which is where they are unhidden.
 - **There is no bulk selection, no task drag onto a day, and no projected repeats** on this screen
