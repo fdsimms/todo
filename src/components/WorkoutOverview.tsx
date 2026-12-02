@@ -1,9 +1,9 @@
 import React, { useMemo, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View, type RefreshControlProps } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { addDays } from 'date-fns/addDays';
 import { format } from 'date-fns/format';
 import { useColors } from '../theme/ThemeContext';
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { font, fontWeight, iconSize, interaction, radius, spacing, type Colors } from '../theme';
 import { useWorkoutStore } from '../store/useWorkoutStore';
 import { useSettingsStore } from '../store/useSettingsStore';

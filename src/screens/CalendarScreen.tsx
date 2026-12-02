@@ -1070,7 +1070,6 @@ export function CalendarScreen() {
       ) : viewMode === 'threeDay' ? (
         <PeriodNav
           label={threeDayLabel}
-          sublabel={multiDayColumns.some(c => c.isToday) ? 'Includes today' : undefined}
           onPrev={() => stepDay(-MULTI_DAY_COLUMNS)}
           onNext={() => stepDay(MULTI_DAY_COLUMNS)}
           prevAccessibilityLabel="Previous three days"
