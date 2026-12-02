@@ -12,6 +12,7 @@ import {
   draggedRange,
   dayLengthMinutes,
   laneBox,
+  railInsetFor,
   RAIL_HEADER_MINUTES,
   slotMinutesAt,
   type DayTimeline as DayTimelineData,
@@ -84,7 +85,7 @@ interface Props {
   /** An empty stretch of a column tapped, with the minute it snaps to and the touch's page position. */
   onPressSlot?: (dayKey: string, minutes: number, pageX: number, pageY: number) => void;
   /**
-   * A dashed block for the slot a menu is open on, so the tap's landing spot
+   * A tinted block for the slot a menu is open on, so the tap's landing spot
    * stays visible under the popover. Minutes count from that day's start.
    */
   placeholder?: { dayKey: string; minutes: number } | null;
@@ -484,6 +485,7 @@ export function MultiDayTimeline({
                       styles.placeholder,
                       {
                         top: at(placeholder.minutes),
+                        left: railInsetFor(column.timeline.entries, placeholder.minutes, placeholder.minutes + PLACEHOLDER_MINUTES) * RAIL_STEP,
                         height: Math.max(
                           MIN_BLOCK_HEIGHT,
                           (Math.min(PLACEHOLDER_MINUTES, lastMinute - placeholder.minutes) / 60) * HOUR_HEIGHT - BLOCK_GAP,
@@ -501,7 +503,8 @@ export function MultiDayTimeline({
                 {drag !== null && drag.toIndex === index && (() => {
                   const draggedColor = drag.eventId ? eventColor(drag.eventId) : undefined;
                   const draggedTint = tintFor(draggedColor);
-                  const height = Math.max(MIN_BLOCK_HEIGHT, ((drag.range.end - drag.range.start) / 60) * HOUR_HEIGHT - BLOCK_GAP);
+                  // No gap taken off: the block being placed fills its slot exactly, so its edges can be lined up with the grid.
+                  const height = Math.max(MIN_BLOCK_HEIGHT, ((drag.range.end - drag.range.start) / 60) * HOUR_HEIGHT);
                   const clock = (minutes: number) =>
                     formatTimeOfDay(new Date(column.dayStart.getTime() + minutes * 60000), use24Hour);
                   return (
@@ -513,6 +516,8 @@ export function MultiDayTimeline({
                         drag.kind === 'create' ? styles.placeholder : [styles.block, styles.blockEvent, styles.ghost],
                         drag.kind !== 'create' && draggedTint !== null && { backgroundColor: draggedTint },
                         { top: at(drag.range.start), height },
+                        styles.dragSquare,
+                        { left: railInsetFor(column.timeline.entries.filter(e => e.eventId === null || e.eventId !== drag.eventId), drag.range.start, drag.range.end) * RAIL_STEP },
                       ]}
                     >
                       <Text style={drag.kind === 'create' ? styles.placeholderTime : styles.ghostTime} numberOfLines={2}>
@@ -640,6 +645,8 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     position: 'absolute',
     left: 0,
     right: 0,
+    // No height of its own, so the rule sits at the hour's offset with the label centered on it.
+    height: 0,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,
@@ -753,13 +760,14 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     left: 0,
     right: 0,
     borderRadius: radius.sm,
-    borderWidth: 1.5,
-    borderStyle: 'dashed',
-    borderColor: colors.accent,
     zIndex: 1000,
     backgroundColor: colors.accentSubtle,
     paddingHorizontal: 4,
     paddingVertical: 2,
+  },
+  // Square while a block is being dragged, so its edges can be lined up with the grid.
+  dragSquare: {
+    borderRadius: 0,
   },
   placeholderTime: {
     fontSize: font.xxs,

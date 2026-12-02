@@ -279,14 +279,28 @@ function assignRails(entries: TimelineEntry[]): void {
     }
     const from = entry.labelMinutes;
     const to = laneEnd(entry);
-    let inset = 0;
-    for (const rail of rails) {
-      if (rail === entry || rail.rail === null) continue;
-      const lineFrom = rail.labelMinutes + RAIL_HEADER_MINUTES;
-      if (lineFrom < to && rail.endMinutes > from) inset = Math.max(inset, rail.rail + 1);
-    }
-    entry.inset = inset;
+    entry.inset = railInsetFor(rails.filter(r => r !== entry), from, to);
   }
+}
+
+/**
+ * How many rail slots lie beside a span of minutes: one past the rightmost
+ * rail whose line (below its header) runs anywhere within it. Anything drawn
+ * in the column that isn't an entry (a placeholder for a slot being chosen)
+ * starts this many rails in, so it isn't drawn over a line.
+ */
+export function railInsetFor(
+  entries: readonly Pick<TimelineEntry, 'rail' | 'labelMinutes' | 'endMinutes'>[],
+  from: number,
+  to: number,
+): number {
+  let inset = 0;
+  for (const rail of entries) {
+    if (rail.rail === null) continue;
+    const lineFrom = rail.labelMinutes + RAIL_HEADER_MINUTES;
+    if (lineFrom < to && rail.endMinutes > from) inset = Math.max(inset, rail.rail + 1);
+  }
+  return inset;
 }
 
 /**
