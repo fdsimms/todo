@@ -225,7 +225,11 @@ func buildCalendarDays(_ calendar: WidgetCalendar) -> [CalendarDayModel] {
             ?? rawEvents(from: day)
             ?? []
         let events = read.filter { !isHidden($0) && !blockIds.contains($0.id) }
-        let allDay = events.filter(\.allDay).map {
+        // A timed event running right through the day (a shift from Tuesday 6 PM
+        // to Thursday 6 PM, on Wednesday) has no time to show for that day, so it
+        // is drawn as an all-day pill, the way Google Calendar draws it.
+        let coversDay: (RawEvent) -> Bool = { $0.allDay || ($0.start <= start && $0.end >= end) }
+        let allDay = events.filter(coversDay).map {
             CalendarAllDay(id: "\($0.id)|\($0.start.timeIntervalSince1970)", title: $0.title, color: colorFor($0))
         }
         // A task blocked out on the calendar is drawn once, as the task (the
@@ -247,7 +251,7 @@ func buildCalendarDays(_ calendar: WidgetCalendar) -> [CalendarDayModel] {
                 taskId: task.id
             )
         }
-        let eventLines: [CalendarLine] = events.filter { !$0.allDay }.map { event in
+        let eventLines: [CalendarLine] = events.filter { !coversDay($0) }.map { event in
             let detail = event.videoCall ? "Video call" : (event.location?.isEmpty == false ? event.location : nil)
             return CalendarLine(
                 id: "event:\(event.id)|\(event.start.timeIntervalSince1970)",
@@ -545,33 +549,28 @@ struct CalendarWidgetEntryView: View {
             VStack(alignment: .leading, spacing: 0) {
                 dateHeading(today, palette: palette, abbreviated: true)
                 Spacer(minLength: 4)
-                footer(today: today, hiddenCount: hidden, palette: palette)
+                addButton(palette: palette)
             }
             .frame(width: 62, alignment: .leading)
             VStack(alignment: .leading, spacing: 5) {
                 if shown.isEmpty && pill == nil {
                     nothingLeft(today: today, tomorrow: tomorrow, palette: palette, expanded: true)
                 } else {
-                    if let pill {
-                        allDayPill(pill, palette: palette)
-                            .padding(.trailing, addButtonReserve)
-                    }
+                    if let pill { allDayPill(pill, palette: palette) }
                     if shown.isEmpty {
                         Text(today.lines.isEmpty ? "Nothing else scheduled" : "Nothing else today")
                             .font(.system(size: 12, weight: .medium))
                             .foregroundColor(palette.textTertiary)
                             .padding(.leading, 4)
                     }
-                    ForEach(Array(shown.enumerated()), id: \.element.id) { index, line in
-                        // The button sits over the first row, so that row gives up its trailing edge.
+                    ForEach(shown) { line in
                         cardLink(line, day: today, palette: palette)
-                            .padding(.trailing, index == 0 && pill == nil ? addButtonReserve : 0)
                     }
+                    footer(today: today, hiddenCount: hidden, palette: palette)
                 }
                 Spacer(minLength: 0)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .overlay(alignment: .topTrailing) { addButton(palette: palette) }
         }
         .padding(.horizontal, WidgetLayout.horizontalPadding)
         .padding(.vertical, WidgetLayout.topPadding)
@@ -651,13 +650,10 @@ struct CalendarWidgetEntryView: View {
 
     // ---- pieces ----
 
-    /// Width the first row on the medium gives up so its text stops short of the button.
-    private var addButtonReserve: CGFloat { WidgetLayout.headerHeight + 6 }
-
-    /// The same quick-add plus the Today widget has: a Link into the app's add
-    /// sheet. Written inline for the reason `cardLink` is (see WidgetHeaderView).
+    /// The plus that opens the add-event sheet (`addEventURL`, QuickEventSheet),
+    /// drawn like the Today widget's add button. Written inline for the reason `cardLink` is (see WidgetHeaderView).
     private func addButton(palette: WidgetPalette) -> some View {
-        Link(destination: quickAddURL) {
+        Link(destination: addEventURL) {
             // See AddButtonShape: the plus is a hole, not a white glyph.
             AddButtonShape()
                 .fill(palette.accent, style: FillStyle(eoFill: true))
@@ -665,7 +661,7 @@ struct CalendarWidgetEntryView: View {
                 .contentShape(Circle())
         }
         .widgetAccentable()
-        .accessibilityLabel("Add task")
+        .accessibilityLabel("Add event")
     }
 
     private func weekday(_ day: CalendarDayModel) -> String {
@@ -733,21 +729,22 @@ struct CalendarWidgetEntryView: View {
         }
     }
 
-    /// Under the medium's date: what didn't fit, else the untimed tasks.
+    /// Under the medium's rows, at the right: what didn't fit, else the untimed tasks.
     @ViewBuilder
     private func footer(today: CalendarDayModel, hiddenCount: Int, palette: WidgetPalette) -> some View {
         if hiddenCount > 0 {
             Text("+\(hiddenCount) more")
                 .font(.system(size: 11.5, weight: .semibold))
                 .foregroundColor(palette.textTertiary)
+                .frame(maxWidth: .infinity, alignment: .trailing)
         } else if today.untimed > 0 {
             Link(destination: openAppURL) {
                 Text(today.untimed == 1 ? "1 untimed task" : "\(today.untimed) untimed tasks")
                     .font(.system(size: 11.5, weight: .semibold))
                     .foregroundColor(palette.accent)
-                    .lineLimit(3)
-                    .multilineTextAlignment(.leading)
+                    .lineLimit(1)
             }
+            .frame(maxWidth: .infinity, alignment: .trailing)
         }
     }
 
