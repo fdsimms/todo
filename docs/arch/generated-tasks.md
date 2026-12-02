@@ -1499,6 +1499,14 @@ argued out before it was built; read them before reopening one.
   own pick, or when the Settings mode is already walking) and accepts either the Settings mode or a
   walk, and an estimate carries the `walkUnder` it was asked under, so changing the number asks again
   instead of keeping a mode the old number chose. A reader of a held estimate passes `walkUnder` too.
+- **With the modes compared, the "Leave for X" row rests folded and opens under a chevron** (`travelOpen` in
+  `TaskItem`, session-only). Folded it is the title, the Leave chip and a one-line arrival note ("Arrive
+  6:55 PM, 25 min late"), with a chevron where the calendar, directions and pin buttons were. Open it draws
+  leave and arrive as the two ends of a line with the mode in use between them, a "Starts 6:30 PM" strip
+  (tapping it is still the Arrive picker, so how early to arrive stays reachable), the mode track, and the
+  origin beside the three buttons. The buttons are `trailingActions` rendered in the open card instead of
+  the row, so they exist once. `travelArrivalNote` returns the pieces (`arriveAt`, `startsAt`,
+  `lateMinutes`) so the timeline and the folded note read the same numbers as the old sentence.
 - **"Compare ways to get there" lists every mode on the row, and a tap on one switches the event to it.**
   `travelCompareModes` (on by default but under `travelEstimates`, so it asks nothing until that opt-in is on; device-local like it) makes
   `useTravelTimeStore.refresh` ask the other modes after the one in use, so the three requests go to the

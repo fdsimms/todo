@@ -1008,6 +1008,11 @@ const TaskItemRow = React.memo(function TaskItem({
   const mountArrivePicker = useSheetMount(showArrivePicker);
   const [showOriginPicker, setShowOriginPicker] = useState(false);
   const mountOriginPicker = useSheetMount(showOriginPicker);
+  // With the modes compared, the row rests as title, leave time and arrival,
+  // and the timeline, the modes, the origin and the buttons open under a
+  // chevron. Session-only, the same as an expanded row.
+  const travelFold = travelOptions.length > 0;
+  const [travelOpen, setTravelOpen] = useState(false);
   // A tap on another way switches the event to it; a tap on the one in use (or
   // on the lone estimate) opens the full "Getting there" card, which is also
   // where the Settings default and "no leave-by task" are.
@@ -3608,7 +3613,9 @@ const TaskItemRow = React.memo(function TaskItem({
   const showAutoTab = task.generatedKind != null && !nutrientRow;
   // The comparison strip runs the full width of the card under the row's
   // content, not inside the narrow content column beside the action buttons.
-  const showTravelStrip = (travelPending && travelCompareModes) || travelOptions.length > 0;
+  const showTravelStrip = (travelPending && travelCompareModes) || (travelFold && travelOpen);
+  // The open card draws leave and arrive as a timeline, so the two chips above it step aside.
+  const travelTimeline = travelFold && travelOpen && travelArrival !== null && reminderTimeLabel !== null;
   const notesStayInTitle = markersOnMeta && (hasNotes || hasAttachments) && !hasOtherMeta && !deadlineOnMeta;
 
   // The calendar, directions and pin buttons.
@@ -4123,7 +4130,7 @@ const TaskItemRow = React.memo(function TaskItem({
       {/* The hour a reminder actually fires at — see reminderTimeLabel's
           own comment on why this exists regardless of the scheduled
           chip above. */}
-      {reminderTimeLabel !== null && (
+      {reminderTimeLabel !== null && !travelTimeline && (
         <View
           style={styles.metaChip}
           accessibilityLabel={isTravelRow ? `Leave at ${reminderTimeLabel}` : `Reminder at ${reminderTimeLabel}`}
@@ -4138,7 +4145,7 @@ const TaskItemRow = React.memo(function TaskItem({
           line under the reminder chip, so it can't run into the row's
           buttons whatever the width; with the start time, in the warning
           colour, when the arrival is after the start. */}
-      {travelArrival !== null && (
+      {travelArrival !== null && !travelTimeline && (
         <HoverTouchable
           style={[styles.metaChip, styles.travelDisruptionChip]}
           disabled={selectionMode}
@@ -4151,7 +4158,7 @@ const TaskItemRow = React.memo(function TaskItem({
         >
           <Ionicons name="flag-outline" size={iconSize.xs} color={travelArrival.late ? colors.warningText : colors.textSecondary} />
           <Text style={travelArrival.late ? styles.travelDisruptionLabel : styles.scheduledLabel} numberOfLines={2}>
-            {travelArrival.text}
+            {travelFold && travelArrival.late ? `Arrive ${travelArrival.arriveAt}, ${travelArrival.lateMinutes} min late` : travelArrival.text}
           </Text>
           <Ionicons name="chevron-forward" size={iconSize.xs} color={colors.textTertiary} />
         </HoverTouchable>
@@ -5179,7 +5186,21 @@ const TaskItemRow = React.memo(function TaskItem({
         </HoverTouchable>
       )}
 
-      {trailingActions}
+      {travelFold ? (
+        !selectionMode && showActions && (
+          <HoverTouchable
+            activeOpacity={interaction.activeOpacity}
+            onPress={() => { haptics.tap(); animateLayout(); setTravelOpen(open => !open); }}
+            hitSlop={8}
+            style={styles.travelFoldBtn}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: travelOpen }}
+            accessibilityLabel={travelOpen ? `Hide ways to get there for ${task.title}` : `Show ways to get there for ${task.title}`}
+          >
+            <RotatingChevron open={travelOpen} size={iconSize.sm} color={colors.textSecondary} />
+          </HoverTouchable>
+        )
+      ) : trailingActions}
 
       {showActions && (
         <SpotlitSwipeActionButtons
@@ -5220,20 +5241,52 @@ const TaskItemRow = React.memo(function TaskItem({
           "Getting there" card. One control rather than a pill each. It is
           the row's last child so `rowWrap` puts it on a line of its own,
           the full width of the card under the checkbox, title and buttons. */}
-      {travelOptions.length > 0 && (
+      {travelFold && travelOpen && (
         <View style={styles.travelStrip} pointerEvents={selectionMode ? 'none' : 'auto'}>
-          {travelOriginText !== null && (
-            <HoverTouchable
-              activeOpacity={interaction.activeOpacity}
-              onPress={() => { haptics.tap(); setShowOriginPicker(true); }}
-              hitSlop={8}
-              style={styles.travelOriginBtn}
-              accessibilityRole="button"
-              accessibilityLabel={`${travelOriginText.replace(/:$/, '')}. Change where the trip starts`}
-            >
-              <Text style={styles.travelOriginLabel}>{travelOriginText}</Text>
-              <Ionicons name="chevron-forward" size={iconSize.xs} color={colors.textSecondary} />
-            </HoverTouchable>
+          {travelTimeline && travelArrival !== null && (
+            <>
+              <View style={styles.travelTimeline}>
+                <View style={styles.travelTimelineEnd}>
+                  <Text style={styles.travelTimelineTime}>{reminderTimeLabel}</Text>
+                  <Text style={styles.travelTimelineCaption}>Leave</Text>
+                </View>
+                <View style={styles.travelTimelineTrack}>
+                  <View style={styles.travelTimelineLine} />
+                  {(() => {
+                    const inUse = travelOptions.find(c => c.selected);
+                    return inUse ? (
+                      <View style={styles.travelTimelineMode} accessibilityLabel={`${inUse.label}, ${inUse.duration}`}>
+                        <Ionicons name={TRAVEL_CHOICE_ICONS[inUse.mode] as keyof typeof Ionicons.glyphMap} size={iconSize.sm} color={colors.accentText} />
+                        <Text style={styles.travelTimelineCaption}>{inUse.duration}</Text>
+                      </View>
+                    ) : null;
+                  })()}
+                  <View style={styles.travelTimelineLine} />
+                </View>
+                <View style={[styles.travelTimelineEnd, styles.travelTimelineEndRight]}>
+                  <Text style={styles.travelTimelineTime}>{travelArrival.arriveAt}</Text>
+                  <Text style={styles.travelTimelineCaption}>Arrive</Text>
+                </View>
+              </View>
+              <HoverTouchable
+                style={[styles.travelStartsStrip, travelArrival.late && styles.travelStartsStripLate]}
+                disabled={selectionMode}
+                onPress={() => { haptics.tap(); setShowArrivePicker(true); }}
+                hitSlop={8}
+                activeOpacity={interaction.activeOpacity}
+                accessibilityRole="button"
+                accessibilityLabel={travelArrival.text}
+                accessibilityHint="Choose how early to arrive"
+              >
+                <Ionicons name="flag-outline" size={iconSize.xs} color={travelArrival.late ? colors.warningText : colors.textSecondary} />
+                <Text style={travelArrival.late ? styles.travelDisruptionLabel : styles.scheduledLabel} numberOfLines={2}>
+                  {travelArrival.late
+                    ? `Starts ${travelArrival.startsAt}. You would be ${travelArrival.lateMinutes} min late.`
+                    : `Starts ${travelArrival.startsAt}`}
+                </Text>
+                <Ionicons name="chevron-forward" size={iconSize.xs} color={colors.textTertiary} />
+              </HoverTouchable>
+            </>
           )}
           <SegmentedControl
             label="Way of getting there"
@@ -5254,6 +5307,22 @@ const TaskItemRow = React.memo(function TaskItem({
               if (choice) handleTravelChoice(choice);
             }}
           />
+          <View style={styles.travelFooter}>
+            {travelOriginText !== null && (
+              <HoverTouchable
+                activeOpacity={interaction.activeOpacity}
+                onPress={() => { haptics.tap(); setShowOriginPicker(true); }}
+                hitSlop={8}
+                style={styles.travelOriginBtn}
+                accessibilityRole="button"
+                accessibilityLabel={`${travelOriginText.replace(/:$/, '')}. Change where the trip starts`}
+              >
+                <Text style={styles.travelOriginLabel}>{travelOriginText.replace(/:$/, '')}</Text>
+                <Ionicons name="chevron-forward" size={iconSize.xs} color={colors.textSecondary} />
+              </HoverTouchable>
+            )}
+            <View style={styles.travelFooterActions}>{trailingActions}</View>
+          </View>
         </View>
       )}
     </View>
@@ -7017,9 +7086,72 @@ const makeStyles = (colors: Colors, trayRaised: boolean) => {
   travelOriginBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    alignSelf: 'flex-start',
     gap: spacing.xs,
-    paddingBottom: spacing.xs,
+  },
+  // The chevron that opens the card. Its own width, so the title keeps the rest of the row.
+  travelFoldBtn: {
+    padding: 4,
+  },
+  // Open card: leave and arrive as the two ends of a line with the way of
+  // getting there between them, then what that does to the event's start.
+  travelTimeline: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.smd,
+    paddingBottom: spacing.xsm,
+  },
+  travelTimelineEnd: {
+    gap: 2,
+  },
+  travelTimelineEndRight: {
+    alignItems: 'flex-end',
+  },
+  travelTimelineTime: {
+    color: colors.text,
+    fontSize: font.lg,
+    fontWeight: fontWeight.bold,
+  },
+  travelTimelineCaption: {
+    color: colors.textSecondary,
+    fontSize: font.xs,
+  },
+  travelTimelineTrack: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xsm,
+  },
+  travelTimelineLine: {
+    flex: 1,
+    height: 1,
+    backgroundColor: colors.separator,
+  },
+  travelTimelineMode: {
+    alignItems: 'center',
+    gap: 2,
+  },
+  travelStartsStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xsm,
+    paddingHorizontal: spacing.smd,
+    paddingVertical: spacing.xsm,
+    borderRadius: radius.sm,
+    marginBottom: spacing.smd,
+  },
+  travelStartsStripLate: {
+    backgroundColor: colors.warningBg,
+  },
+  travelFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingTop: spacing.smd,
+  },
+  travelFooterActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
   },
   travelOriginLabel: {
     color: colors.textSecondary,
