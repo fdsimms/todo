@@ -1396,6 +1396,9 @@ export function WorkoutModeScreen() {
                       {viewedInfo.primaryMuscles.map(m => MUSCLE_LABELS[m]).join(', ')}
                     </Text>
                   )}
+                  {!collapsed && !!viewedInfo?.cue && (
+                    <Text style={styles.exMuscles}>{viewedInfo.cue}</Text>
+                  )}
                   {!collapsed && (<>
                   {gym && unavailableIds.includes(viewed.exerciseId) && !keptIds.has(viewed.exerciseId) && (() => {
                     const best = candidatesFor(viewed.exerciseId)[0] ?? null;
