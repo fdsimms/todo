@@ -67,12 +67,12 @@ repeated the shape, which is why it is now one set of caps in `frameWidth.ts` an
 
 ## The sidebar (phase 2)
 
-From `SIDEBAR_MIN_WINDOW_WIDTH` (900pt) up, the menu is a 236pt column that is always on screen
+From `SIDEBAR_MIN_WINDOW_WIDTH` (900pt) up, the menu is a column (236pt until its edge is dragged, see "Resizing panes") that is always on screen
 (`Sidebar`), the bottom tab bar is hidden and the side menu drawer never opens. It folds to a 60pt rail of
 icons (`SidebarRail`, `sidebarCollapsed`) from the button at its foot, Settings › Appearance or ⌃⌘S
 (View › Toggle Sidebar): the same rows in the same order, a hub's members in a popover. **Every width helper
-takes `sidebarCollapsed`, required** (`sidebarWidthFor` and everything built on it), so nothing can center
-a column against the full strip while the rail is up. An upright iPad
+takes `WidePrefs`, required** (`sidebarWidthFor` and everything built on it; read it with `useWidePrefs`), so
+nothing can center a column against the default strip while the rail is up or the edge has been dragged. An upright iPad
 (about 820pt) stays on the drawer; a landscape iPad or a Mac window gets the sidebar. Four things
 to know:
 
@@ -155,6 +155,30 @@ they always were, and a tap pushes the page. Four things to know:
   tap, because the list is where you act. On a Mac the list's rows are one line (`TaskItem`'s `compact`: the
   title with its details beside it, the details giving way first); an iPad keeps touch-sized rows. With no
   tasks at all, or on Later, Unscheduled and Inbox, the old icon and hint stay.
+
+## Resizing panes (`PaneDivider`)
+
+The sidebar's right edge, a list pane's edge beside its page, and the edge of the task pane beside Today's board
+drag to resize. At rest each is the hairline it always was; under a pointer or a finger it shows as an accent
+bar with a grip. A double-tap (a double-click on a Mac) puts the pane back to automatic, as does Settings ›
+Appearance › Reset pane widths, and VoiceOver can step it (`adjustable`). The sidebar's edge dragged
+`SIDEBAR_FOLD_DISTANCE` past its narrowest folds it to the rail on release, and the rail's edge dragged out as
+far opens it (`sidebarSnapFor`); a drag that only overshoots the minimum stops there. Four things to know:
+
+- **The widths are `sidebarWidth`, `listPaneWidth` and `boardPaneWidth`**, device-local, null meaning "the
+  window decides" (the old formulas). They live in `WidePrefs` beside `sidebarCollapsed`, which is why the
+  helpers take one object: a fourth boolean-or-number parameter per helper is how one gets left out.
+- **The stored width is clamped where it is used, never where it is saved.** `twoPaneListWidthFor` always
+  leaves the page `TWO_PANE_DETAIL_MIN_WIDTH`, `boardPaneWidthFor` always leaves the board one column, and
+  both stop at `PANE_DRAG_MAX_WIDTH`. A window made smaller after a drag squeezes the pane, not the page, and
+  growing it again gives the pane back.
+- **A drag moves the pane in its own state and saves once, on release** (`onLive`, `onCommit`). Saving per
+  frame would re-render everything that reads `useFrameWidth` on every move. While the drag is under way the
+  floating bars and `useFrameWidth().left` still read the saved width, which is a few frames of being off by
+  the drag and nothing that a touch can land on.
+- **The strip must be inside the box that takes the touch.** A touch outside a view's bounds never reaches
+  it, so `TwoPane` draws the divider as the last child of the row holding both panes (straddling their edge),
+  and the sidebar draws it just inside its own right edge (`align="end"`).
 
 ## Today's board (`TodayBoard`)
 

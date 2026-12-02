@@ -9508,6 +9508,10 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
   checkJournalTasks() {
     const settings = useSettingsStore.getState();
     if (!settings.journalLogTasks && !settings.dreamLogTasks) return;
+    // Paused with the Writing area (WRITING_KINDS): a reminder to write
+    // somewhere the menu no longer offers. Its switches keep their value, so
+    // turning Writing back on picks up where it left off.
+    if (!settings.writingEnabled) return;
     // A demo session's entries are fiction, the refusal checkMoodTasks makes.
     if (isDemoModeActive()) return;
 

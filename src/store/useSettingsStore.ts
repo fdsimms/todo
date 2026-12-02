@@ -1,3 +1,4 @@
+import { parsePaneWidth } from '../utils/frameWidth';
 import { cleanPinnedSymptoms, parsePinnedSymptoms } from '../utils/pinnedSymptoms';
 import { NO_MOOD_CONTEXT_SOURCES, parseMoodContextSources, parseMoodEventTags, type MoodContextSources, type MoodEventTag } from '../utils/moodContextSources';
 import { DEFAULT_GLANCE_MODES, parseGlanceModes, type GlanceId, type GlanceMode, type GlanceModes } from '../utils/glanceStrip';
@@ -795,6 +796,18 @@ interface SettingsStore {
    */
   sidebarCollapsed: boolean;
   /**
+   * The widths a dragged edge sets on a wide window (`PaneDivider`): the open
+   * sidebar, the list pane beside an open page, and the task pane beside
+   * Today's board. Null until dragged, and after a double-click resets one,
+   * meaning the window decides (`WidePrefs`, `frameWidth.ts`). Stored as
+   * dragged and clamped where it is used, so a window resized afterwards
+   * squeezes the pane rather than the page. Device-local, for
+   * `sidebarCollapsed`'s reason: a width picked for a monitor is wrong on an iPad.
+   */
+  sidebarWidth: number | null;
+  listPaneWidth: number | null;
+  boardPaneWidth: number | null;
+  /**
    * Whether a tip may surface itself as a banner on a hub screen (`TipHost`).
    * Off means the app never volunteers one; the Tips screen still lists every
    * one of them, since turning off interruptions isn't the same as saying you
@@ -1376,6 +1389,17 @@ interface SettingsStore {
    * whole feature area.
    */
   workoutsEnabled: boolean;
+  /**
+   * The Writing area: Journal, Dreams and Notes (the `writing` hub). On by
+   * default, read `!== 'false'` like kitchenEnabled, so an existing install is
+   * unchanged. While off, the hub leaves the menu, the tab bar and the find
+   * field, and the journal and dream reminders stand down (`WRITING_KINDS`,
+   * their own switches kept as they were). Entries stay, search still finds
+   * what was written, and the Journal section of Settings stays (the screens'
+   * gear rows land on it). Kept out of DEFAULT_SETTINGS for
+   * kitchenEnabled's reason.
+   */
+  writingEnabled: boolean;
   /**
    * Kilograms or pounds, for every weight the Workouts area shows and steps.
    * **Stored in kg either way**, the split `weightUnit` keeps: this decides
@@ -2529,6 +2553,9 @@ interface SettingsStore {
   setTodayGlanceMode: (id: GlanceId, mode: GlanceMode) => void;
   setBiostatsChipPin: (id: string | null) => void;
   setSidebarCollapsed: (on: boolean) => void;
+  setSidebarWidth: (width: number | null) => void;
+  setListPaneWidth: (width: number | null) => void;
+  setBoardPaneWidth: (width: number | null) => void;
   setTipsEnabled: (on: boolean) => void;
   setReopenLastScreen: (on: boolean) => void;
   setFirstRunDone: (done: boolean) => void;
@@ -2578,6 +2605,7 @@ interface SettingsStore {
   setWaterUnit: (unit: WaterUnit) => void;
   setStandardDrinkGrams: (grams: number) => void;
   setWorkoutsEnabled: (on: boolean) => void;
+  setWritingEnabled: (on: boolean) => void;
   setWorkoutUnit: (unit: WeightUnit) => void;
   setWorkoutBodyweightKg: (kg: number | null) => void;
   setDumbbellEntry: (entry: DumbbellEntry) => void;
@@ -2949,6 +2977,9 @@ const DEFAULT_SETTINGS = {
   todayGlanceModes: { ...DEFAULT_GLANCE_MODES },
   biostatsChipPin: null,
   sidebarCollapsed: false,
+  sidebarWidth: null as number | null,
+  listPaneWidth: null as number | null,
+  boardPaneWidth: null as number | null,
   // Only the on/off switch is a default. seenTips and lastTipShown are
   // progress, and are cleared by resetTips rather than by a settings reset —
   // see their notes on the interface above.
@@ -3420,6 +3451,9 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
   todayGlanceModes: { ...DEFAULT_GLANCE_MODES },
   biostatsChipPin: null,
   sidebarCollapsed: false,
+  sidebarWidth: null,
+  listPaneWidth: null,
+  boardPaneWidth: null,
   tipsEnabled: true,
   reopenLastScreen: true,
   seenTips: [],
@@ -3525,6 +3559,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
   waterUnit: 'ml',
   standardDrinkGrams: 14,
   workoutsEnabled: false,
+  writingEnabled: true,
   workoutUnit: 'kg',
   workoutBodyweightKg: null,
   dumbbellEntry: 'each',
@@ -3867,6 +3902,9 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
     const todayGlanceModes = parseGlanceModes(dbGetSetting('todayGlanceModes'));
     const biostatsChipPin = dbGetSetting('biostatsChipPin') || null;
     const sidebarCollapsed = dbGetSetting('sidebarCollapsed') === 'true';
+    const sidebarWidth = parsePaneWidth(dbGetSetting('sidebarWidth'));
+    const listPaneWidth = parsePaneWidth(dbGetSetting('listPaneWidth'));
+    const boardPaneWidth = parsePaneWidth(dbGetSetting('boardPaneWidth'));
     // `!== 'false'`, not `=== 'true'` — defaults on, same reasoning as
     // hapticsEnabled/shakeToUndoEnabled above.
     const timerLiveActivity = dbGetSetting('timerLiveActivity') !== 'false';
@@ -4040,6 +4078,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
     const standardDrinkGrams = normalizeStandardDrinkGrams(dbGetSetting('standardDrinkGrams'));
     setDisplayDrinkGrams(standardDrinkGrams);
     const workoutsEnabled = dbGetSetting('workoutsEnabled') === 'true';
+    const writingEnabled = dbGetSetting('writingEnabled') !== 'false';
     // As weightUnit: anything that isn't 'lb' reads as kilograms.
     const workoutUnit: WeightUnit = dbGetSetting('workoutUnit') === 'lb' ? 'lb' : 'kg';
     const workoutBodyweightKg = parseWorkoutBodyweightKg(dbGetSetting('workoutBodyweightKg'));
@@ -4531,6 +4570,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
       bloodPressureLastDayKey,
       bloodPressureTaskCategory,
       bloodPressureTasks,
+      boardPaneWidth,
       bodyProfile,
       bookEventTaskCategory,
       bookEventTasks,
@@ -4671,6 +4711,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
       limitWarningTaskCategory,
       limitWarningTasks,
       limitWarnPercent,
+      listPaneWidth,
       mapsApp,
       maxHeartRate,
       mealCalendarId,
@@ -4785,6 +4826,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
       shortNightMinutes,
       shortNightNoteEnabled,
       sidebarCollapsed,
+      sidebarWidth,
       simpleMode,
       simpleTaskForm,
       sleepGoalMinutes,
@@ -4884,6 +4926,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
       workoutSheetEnabled,
       workoutSheetUrl,
       workoutUnit,
+      writingEnabled,
       initialized: true,
     }));
   },
@@ -6447,6 +6490,24 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
     set({ sidebarCollapsed: on });
   },
 
+  setSidebarWidth(width: number | null) {
+    const next = parsePaneWidth(width === null ? null : String(width));
+    dbSetSetting('sidebarWidth', next === null ? '' : String(next));
+    set({ sidebarWidth: next });
+  },
+
+  setListPaneWidth(width: number | null) {
+    const next = parsePaneWidth(width === null ? null : String(width));
+    dbSetSetting('listPaneWidth', next === null ? '' : String(next));
+    set({ listPaneWidth: next });
+  },
+
+  setBoardPaneWidth(width: number | null) {
+    const next = parsePaneWidth(width === null ? null : String(width));
+    dbSetSetting('boardPaneWidth', next === null ? '' : String(next));
+    set({ boardPaneWidth: next });
+  },
+
   setTipsEnabled(on: boolean) {
     dbSetSetting('tipsEnabled', on ? 'true' : 'false');
     set({ tipsEnabled: on });
@@ -6859,6 +6920,11 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
   setWorkoutsEnabled(on: boolean) {
     dbSetSetting('workoutsEnabled', on ? 'true' : 'false');
     set({ workoutsEnabled: on });
+  },
+
+  setWritingEnabled(on: boolean) {
+    dbSetSetting('writingEnabled', on ? 'true' : 'false');
+    set({ writingEnabled: on });
   },
 
   setWorkoutUnit(unit: WeightUnit) {

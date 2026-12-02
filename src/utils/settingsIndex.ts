@@ -515,7 +515,7 @@ export const SETTINGS_ENTRIES: SettingsEntry[] = [
   { id: 'todayWideLayout', groupId: 'appearance', label: 'Today on a wide window', section: 'Wide windows', wideWindowOnly: true,
     keywords: ['ipad', 'mac', 'board', 'columns', 'list', 'compact', 'dense', 'layout', 'split', 'pane', 'desktop'] },
   { id: 'sidebarCollapsed', groupId: 'appearance', label: 'Icons only in the sidebar', section: 'Wide windows', wideWindowOnly: true,
-    keywords: ['ipad', 'mac', 'rail', 'collapse', 'narrow', 'menu', 'hide labels'] },
+    keywords: ['ipad', 'mac', 'rail', 'collapse', 'narrow', 'menu', 'hide labels', 'resize', 'width', 'wider', 'drag', 'pane'] },
   { id: 'mirroringMode', groupId: 'appearance', label: 'iPhone Mirroring', section: 'Feedback',
     keywords: ['mac', 'laptop', 'computer', 'desktop', 'mouse', 'pointer', 'trackpad', 'click', 'continuity', 'keyboard', 'shortcuts', 'hotkeys'] },
   { id: 'tipsEnabled', groupId: 'appearance', label: 'Tips', section: 'Feedback',
@@ -946,6 +946,9 @@ export const SETTINGS_ENTRIES: SettingsEntry[] = [
   { id: 'workoutsEnabled', groupId: 'featureAreas', label: 'Workouts', section: 'Feature areas',
     keywords: ['gym', 'lifting', 'strength', 'training', 'exercise', 'routine', 'sets', 'reps', 'weights',
       'hide', 'remove', 'disable', 'turn on', 'turn off'] },
+  // Writing: Journal, Dreams and Notes. Unflagged like the switches around it.
+  { id: 'writingEnabled', groupId: 'featureAreas', label: 'Writing', section: 'Feature areas',
+    keywords: ['journal', 'diary', 'dreams', 'notes', 'write', 'hide', 'remove', 'disable', 'turn on', 'turn off'] },
   // The other master switch, and unflagged for the same reason. Keyworded for
   // the features it removes as well as for what it is: someone who wants
   // chains or the focus timer gone will search for those, not for "simplified".

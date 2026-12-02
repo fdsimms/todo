@@ -1,4 +1,13 @@
 import {
+  DEFAULT_WIDE_PREFS,
+  SIDEBAR_MAX_WIDTH,
+  SIDEBAR_MIN_WIDTH,
+  clampWidth,
+  draggedWidth,
+  parsePaneWidth,
+  sidebarOpenWidthFor,
+  sidebarSnapFor,
+  SIDEBAR_FOLD_DISTANCE,
   MAX_CONTENT_WIDTH,
   MAX_DRAWER_WIDTH,
   OVERLAY_CARD_MAX_WIDTH,
@@ -15,66 +24,69 @@ import {
   sidebarWidthFor,
 } from '../utils/frameWidth';
 
+const WIDE = DEFAULT_WIDE_PREFS;
+const RAIL = { ...DEFAULT_WIDE_PREFS, sidebarCollapsed: true };
+
 describe('frameWidthFor', () => {
   it('is the whole window on a phone', () => {
-    expect(frameWidthFor(393, false)).toBe(393);
-    expect(frameWidthFor(MAX_CONTENT_WIDTH, false)).toBe(MAX_CONTENT_WIDTH);
+    expect(frameWidthFor(393, WIDE)).toBe(393);
+    expect(frameWidthFor(MAX_CONTENT_WIDTH, WIDE)).toBe(MAX_CONTENT_WIDTH);
   });
 
   it('stops at the cap on anything wider', () => {
-    expect(frameWidthFor(834, false)).toBe(MAX_CONTENT_WIDTH);
-    expect(frameWidthFor(1440, false)).toBe(MAX_CONTENT_WIDTH);
+    expect(frameWidthFor(834, WIDE)).toBe(MAX_CONTENT_WIDTH);
+    expect(frameWidthFor(1440, WIDE)).toBe(MAX_CONTENT_WIDTH);
   });
 
   it('is what the sidebar leaves once there is one', () => {
-    expect(frameWidthFor(SIDEBAR_MIN_WINDOW_WIDTH, false)).toBe(SIDEBAR_MIN_WINDOW_WIDTH - SIDEBAR_WIDTH);
+    expect(frameWidthFor(SIDEBAR_MIN_WINDOW_WIDTH, WIDE)).toBe(SIDEBAR_MIN_WINDOW_WIDTH - SIDEBAR_WIDTH);
   });
 });
 
 describe('sidebarWidthFor', () => {
   it('is nothing below the breakpoint, so a phone and an upright iPad keep the drawer', () => {
-    expect(sidebarWidthFor(393, false)).toBe(0);
-    expect(sidebarWidthFor(834, false)).toBe(0);
-    expect(sidebarWidthFor(SIDEBAR_MIN_WINDOW_WIDTH - 1, false)).toBe(0);
+    expect(sidebarWidthFor(393, WIDE)).toBe(0);
+    expect(sidebarWidthFor(834, WIDE)).toBe(0);
+    expect(sidebarWidthFor(SIDEBAR_MIN_WINDOW_WIDTH - 1, WIDE)).toBe(0);
   });
 
   it('is a fixed strip from the breakpoint up', () => {
-    expect(sidebarWidthFor(SIDEBAR_MIN_WINDOW_WIDTH, false)).toBe(SIDEBAR_WIDTH);
-    expect(sidebarWidthFor(1440, false)).toBe(SIDEBAR_WIDTH);
+    expect(sidebarWidthFor(SIDEBAR_MIN_WINDOW_WIDTH, WIDE)).toBe(SIDEBAR_WIDTH);
+    expect(sidebarWidthFor(1440, WIDE)).toBe(SIDEBAR_WIDTH);
   });
 
   it('is the rail when folded, and still nothing below the breakpoint', () => {
-    expect(sidebarWidthFor(1440, true)).toBe(SIDEBAR_RAIL_WIDTH);
-    expect(sidebarWidthFor(834, true)).toBe(0);
+    expect(sidebarWidthFor(1440, RAIL)).toBe(SIDEBAR_RAIL_WIDTH);
+    expect(sidebarWidthFor(834, RAIL)).toBe(0);
   });
 
   it('centers the column in what the rail leaves', () => {
-    expect(frameLeftFor(1440, true)).toBe(SIDEBAR_RAIL_WIDTH + (1440 - SIDEBAR_RAIL_WIDTH - MAX_CONTENT_WIDTH) / 2);
+    expect(frameLeftFor(1440, RAIL)).toBe(SIDEBAR_RAIL_WIDTH + (1440 - SIDEBAR_RAIL_WIDTH - MAX_CONTENT_WIDTH) / 2);
   });
 
   it('never leaves the column narrower than a phone', () => {
-    expect(frameWidthFor(SIDEBAR_MIN_WINDOW_WIDTH, false)).toBeGreaterThan(393);
+    expect(frameWidthFor(SIDEBAR_MIN_WINDOW_WIDTH, WIDE)).toBeGreaterThan(393);
   });
 });
 
 describe('frameLeftFor', () => {
   it('is zero when the column fills the window', () => {
-    expect(frameLeftFor(393, false)).toBe(0);
-    expect(frameLeftFor(MAX_CONTENT_WIDTH, false)).toBe(0);
+    expect(frameLeftFor(393, WIDE)).toBe(0);
+    expect(frameLeftFor(MAX_CONTENT_WIDTH, WIDE)).toBe(0);
   });
 
   it('centers the column in a wider window', () => {
-    expect(frameLeftFor(834, false)).toBe(57);
+    expect(frameLeftFor(834, WIDE)).toBe(57);
   });
 
   it('starts after the sidebar, and centers in what it leaves', () => {
-    expect(frameLeftFor(SIDEBAR_MIN_WINDOW_WIDTH, false)).toBe(SIDEBAR_WIDTH);
-    expect(frameLeftFor(1440, false)).toBe(SIDEBAR_WIDTH + (1440 - SIDEBAR_WIDTH - MAX_CONTENT_WIDTH) / 2);
+    expect(frameLeftFor(SIDEBAR_MIN_WINDOW_WIDTH, WIDE)).toBe(SIDEBAR_WIDTH);
+    expect(frameLeftFor(1440, WIDE)).toBe(SIDEBAR_WIDTH + (1440 - SIDEBAR_WIDTH - MAX_CONTENT_WIDTH) / 2);
   });
 
   it('rounds down on an odd gutter so the column is never pushed off the window', () => {
-    expect(frameLeftFor(MAX_CONTENT_WIDTH + 1, false)).toBe(0);
-    expect(frameLeftFor(MAX_CONTENT_WIDTH + 3, false)).toBe(1);
+    expect(frameLeftFor(MAX_CONTENT_WIDTH + 1, WIDE)).toBe(0);
+    expect(frameLeftFor(MAX_CONTENT_WIDTH + 3, WIDE)).toBe(1);
   });
 });
 
@@ -91,12 +103,12 @@ describe('drawerWidthFor', () => {
 
 describe('monthCellSizeFor', () => {
   it('is seven columns across a phone, less the margins', () => {
-    expect(monthCellSizeFor(393, 16, false)).toBe(51);
+    expect(monthCellSizeFor(393, 16, WIDE)).toBe(51);
   });
 
   it('is measured against the column, not the window', () => {
-    expect(monthCellSizeFor(1440, 16, false)).toBe(monthCellSizeFor(MAX_CONTENT_WIDTH, 16, false));
-    expect(monthCellSizeFor(1440, 16, false)).toBe(98);
+    expect(monthCellSizeFor(1440, 16, WIDE)).toBe(monthCellSizeFor(MAX_CONTENT_WIDTH, 16, WIDE));
+    expect(monthCellSizeFor(1440, 16, WIDE)).toBe(98);
   });
 });
 
@@ -126,5 +138,67 @@ describe('pickerCardWidthFor', () => {
     expect(pickerCardWidthFor(360)).toBe(328);
     expect(pickerCardWidthFor(393)).toBe(361);
     expect(pickerCardWidthFor(1440)).toBe(380);
+  });
+});
+
+describe('a dragged sidebar', () => {
+  it('is drawn at the dragged width, kept within its bounds', () => {
+    expect(sidebarOpenWidthFor(null)).toBe(SIDEBAR_WIDTH);
+    expect(sidebarOpenWidthFor(300)).toBe(300);
+    expect(sidebarOpenWidthFor(50)).toBe(SIDEBAR_MIN_WIDTH);
+    expect(sidebarOpenWidthFor(900)).toBe(SIDEBAR_MAX_WIDTH);
+    expect(sidebarWidthFor(1440, { ...WIDE, sidebarWidth: 300 })).toBe(300);
+  });
+
+  it('gives way to the rail and to a window with no sidebar', () => {
+    expect(sidebarWidthFor(1440, { ...RAIL, sidebarWidth: 300 })).toBe(SIDEBAR_RAIL_WIDTH);
+    expect(sidebarWidthFor(834, { ...WIDE, sidebarWidth: 300 })).toBe(0);
+  });
+
+  it('centers the column in what it leaves', () => {
+    const prefs = { ...WIDE, sidebarWidth: 320 };
+    expect(frameLeftFor(1440, prefs)).toBe(320 + (1440 - 320 - MAX_CONTENT_WIDTH) / 2);
+  });
+});
+
+describe('parsePaneWidth', () => {
+  it('reads a stored width, and anything unreadable as not dragged', () => {
+    expect(parsePaneWidth('312')).toBe(312);
+    expect(parsePaneWidth('312.6')).toBe(313);
+    expect(parsePaneWidth('')).toBeNull();
+    expect(parsePaneWidth(null)).toBeNull();
+    expect(parsePaneWidth('wide')).toBeNull();
+    expect(parsePaneWidth('-40')).toBeNull();
+    expect(parsePaneWidth('0')).toBeNull();
+  });
+});
+
+describe('draggedWidth and clampWidth', () => {
+  it('widens a pane toward the side its edge is on', () => {
+    expect(draggedWidth(400, 30, 'right')).toBe(430);
+    expect(draggedWidth(400, 30, 'left')).toBe(370);
+    expect(draggedWidth(400, -30, 'left')).toBe(430);
+  });
+
+  it('keeps a width between its bounds, and at the floor when the room is less than it', () => {
+    expect(clampWidth(250, 200, 360)).toBe(250);
+    expect(clampWidth(100, 200, 360)).toBe(200);
+    expect(clampWidth(500, 200, 360)).toBe(360);
+    expect(clampWidth(250, 200, 150)).toBe(200);
+  });
+});
+
+describe('sidebarSnapFor', () => {
+  it('folds the open sidebar only when dragged well past its narrowest', () => {
+    expect(sidebarSnapFor(SIDEBAR_MIN_WIDTH, false)).toBeNull();
+    expect(sidebarSnapFor(SIDEBAR_MIN_WIDTH - SIDEBAR_FOLD_DISTANCE + 1, false)).toBeNull();
+    expect(sidebarSnapFor(SIDEBAR_MIN_WIDTH - SIDEBAR_FOLD_DISTANCE, false)).toBe('fold');
+    expect(sidebarSnapFor(300, false)).toBeNull();
+  });
+
+  it('opens the rail when its edge is dragged outward far enough', () => {
+    expect(sidebarSnapFor(SIDEBAR_RAIL_WIDTH + 10, true)).toBeNull();
+    expect(sidebarSnapFor(SIDEBAR_RAIL_WIDTH + SIDEBAR_FOLD_DISTANCE, true)).toBe('open');
+    expect(sidebarSnapFor(20, true)).toBeNull();
   });
 });

@@ -84,6 +84,8 @@ export function AppearanceSettings() {
   const setTodayWideLayout = useSettingsStore(s => s.setTodayWideLayout);
   const sidebarCollapsed = useSettingsStore(s => s.sidebarCollapsed);
   const setSidebarCollapsed = useSettingsStore(s => s.setSidebarCollapsed);
+  // Any edge dragged on this device (PaneDivider), for the reset row below.
+  const panesResized = useSettingsStore(s => s.sidebarWidth !== null || s.listPaneWidth !== null || s.boardPaneWidth !== null);
   // An iPad or a Mac: a phone never draws the sidebar or two panes these set.
   const wideWindows = deviceHasWideWindows(Platform.OS === 'ios' && Platform.isPad);
 
@@ -244,7 +246,7 @@ export function AppearanceSettings() {
       {wideWindows && (
         <SettingsSection
           label="Wide windows"
-          footer="For a window wide enough for the sidebar and a second pane: an iPad held sideways, or a Mac."
+          footer="For a window wide enough for the sidebar and a second pane: an iPad held sideways, or a Mac. Drag the edge of the sidebar or a pane to make it wider or narrower, and drag the sidebar’s edge all the way in to fold it to icons. Double-tap an edge to put it back."
         >
           <SettingsRow
             entryId="todayWideLayout"
@@ -273,6 +275,24 @@ export function AppearanceSettings() {
             toggle={sidebarCollapsed}
             onPress={() => setSidebarCollapsed(!sidebarCollapsed)}
           />
+          {panesResized && (
+            <>
+              <View style={styles.sep} />
+              <SettingsRow
+                icon="refresh-outline"
+                label="Reset pane widths"
+                labelColor={colors.accent}
+                hint="Puts the sidebar and every pane back to the width the window decides"
+                onPress={() => {
+                  haptics.tap();
+                  const store = useSettingsStore.getState();
+                  store.setSidebarWidth(null);
+                  store.setListPaneWidth(null);
+                  store.setBoardPaneWidth(null);
+                }}
+              />
+            </>
+          )}
         </SettingsSection>
       )}
 

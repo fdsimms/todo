@@ -13,8 +13,19 @@ import {
   nextLayoutHold,
   twoPaneFor,
 } from '../utils/twoPane';
-import { SIDEBAR_RAIL_WIDTH, SIDEBAR_WIDTH } from '../utils/frameWidth';
-import { TWO_PANE_LIST_MAX_WIDTH, TWO_PANE_LIST_WIDTH, twoPaneListWidthFor } from '../utils/twoPane';
+import { DEFAULT_WIDE_PREFS, SIDEBAR_RAIL_WIDTH, SIDEBAR_WIDTH } from '../utils/frameWidth';
+import {
+  BOARD_PANE_DRAG_MIN_WIDTH,
+  PANE_DRAG_MAX_WIDTH,
+  TWO_PANE_DETAIL_MIN_WIDTH,
+  TWO_PANE_LIST_DRAG_MIN_WIDTH,
+  TWO_PANE_LIST_MAX_WIDTH,
+  TWO_PANE_LIST_WIDTH,
+  twoPaneListWidthFor,
+} from '../utils/twoPane';
+
+const WIDE = DEFAULT_WIDE_PREFS;
+const RAIL = { ...DEFAULT_WIDE_PREFS, sidebarCollapsed: true };
 
 describe('twoPaneFor', () => {
   it('is false on a phone, an upright iPad and a window that only fits the sidebar', () => {
@@ -59,19 +70,19 @@ describe('columnUncappedFor', () => {
 
 describe('twoPaneListWidthFor', () => {
   it('is the narrowest width at the breakpoint', () => {
-    expect(twoPaneListWidthFor(TWO_PANE_MIN_WINDOW_WIDTH, false)).toBe(TWO_PANE_LIST_WIDTH);
+    expect(twoPaneListWidthFor(TWO_PANE_MIN_WINDOW_WIDTH, WIDE)).toBe(TWO_PANE_LIST_WIDTH);
   });
 
   it('grows with a wider window, up to its cap', () => {
-    const laptop = twoPaneListWidthFor(1512, false);
+    const laptop = twoPaneListWidthFor(1512, WIDE);
     expect(laptop).toBeGreaterThan(TWO_PANE_LIST_WIDTH);
     expect(laptop).toBeLessThan(TWO_PANE_LIST_MAX_WIDTH);
-    expect(twoPaneListWidthFor(2560, false)).toBe(TWO_PANE_LIST_MAX_WIDTH);
+    expect(twoPaneListWidthFor(2560, WIDE)).toBe(TWO_PANE_LIST_MAX_WIDTH);
   });
 
   it('always leaves the page at least a phone wide', () => {
     for (let w = TWO_PANE_MIN_WINDOW_WIDTH; w <= 2560; w += 10) {
-      expect(w - SIDEBAR_WIDTH - twoPaneListWidthFor(w, false)).toBeGreaterThan(393);
+      expect(w - SIDEBAR_WIDTH - twoPaneListWidthFor(w, WIDE)).toBeGreaterThan(393);
     }
   });
 });
@@ -114,70 +125,70 @@ describe('nextLayoutHold', () => {
 
 describe('floatingLayerInsetFor', () => {
   it('is nothing on a screen with one pane, so the bars span the column as they always did', () => {
-    expect(floatingLayerInsetFor(393, 'Today', false, null)).toBe(0);
-    expect(floatingLayerInsetFor(1400, 'Stats', false, null)).toBe(0);
-    expect(floatingLayerInsetFor(1400, null, false, null)).toBe(0);
+    expect(floatingLayerInsetFor(393, 'Today', WIDE, null)).toBe(0);
+    expect(floatingLayerInsetFor(1400, 'Stats', WIDE, null)).toBe(0);
+    expect(floatingLayerInsetFor(1400, null, WIDE, null)).toBe(0);
   });
 
   it('is nothing in a window too narrow for two panes', () => {
-    expect(floatingLayerInsetFor(TWO_PANE_MIN_WINDOW_WIDTH - 1, 'Today', false, null)).toBe(0);
+    expect(floatingLayerInsetFor(TWO_PANE_MIN_WINDOW_WIDTH - 1, 'Today', WIDE, null)).toBe(0);
   });
 
   it('ends the layer at the list pane on a two-pane screen', () => {
     const window = 1600;
     const column = window - SIDEBAR_WIDTH;
-    expect(floatingLayerInsetFor(window, 'Today', false, null)).toBe(column - twoPaneListWidthFor(window, false));
+    expect(floatingLayerInsetFor(window, 'Today', WIDE, null)).toBe(column - twoPaneListWidthFor(window, WIDE));
     // The layer is then exactly as wide as the list, where the add button sits.
-    expect(column - floatingLayerInsetFor(window, 'Today', false, null)).toBe(twoPaneListWidthFor(window, false));
+    expect(column - floatingLayerInsetFor(window, 'Today', WIDE, null)).toBe(twoPaneListWidthFor(window, WIDE));
   });
 
   it('covers every screen that has a second pane', () => {
     for (const route of TWO_PANE_ROUTES) {
-      expect(floatingLayerInsetFor(1600, route, false, null)).toBeGreaterThan(0);
+      expect(floatingLayerInsetFor(1600, route, WIDE, null)).toBeGreaterThan(0);
     }
   });
 });
 
 describe('floatingLayerInsetFor on Today as a board', () => {
   it('spans the whole board while nothing is open, since there is no list pane', () => {
-    expect(floatingLayerInsetFor(1600, 'Today', false, 'closed')).toBe(0);
+    expect(floatingLayerInsetFor(1600, 'Today', WIDE, 'closed')).toBe(0);
   });
 
   it('stops at the task pane while one is open', () => {
-    expect(floatingLayerInsetFor(1600, 'Today', false, 'open')).toBe(boardPaneWidthFor(1600, false));
+    expect(floatingLayerInsetFor(1600, 'Today', WIDE, 'open')).toBe(boardPaneWidthFor(1600, WIDE));
   });
 
   it('leaves the other two-pane screens on their list pane', () => {
-    expect(floatingLayerInsetFor(1600, 'Recipes', false, 'open'))
-      .toBe(1600 - SIDEBAR_WIDTH - twoPaneListWidthFor(1600, false));
+    expect(floatingLayerInsetFor(1600, 'Recipes', WIDE, 'open'))
+      .toBe(1600 - SIDEBAR_WIDTH - twoPaneListWidthFor(1600, WIDE));
   });
 
   it('is nothing below two panes whatever the layout, since a phone has no board', () => {
-    expect(floatingLayerInsetFor(TWO_PANE_MIN_WINDOW_WIDTH - 1, 'Today', false, 'open')).toBe(0);
+    expect(floatingLayerInsetFor(TWO_PANE_MIN_WINDOW_WIDTH - 1, 'Today', WIDE, 'open')).toBe(0);
   });
 });
 
 describe('the sidebar rail', () => {
   it('gives the list pane the room the full sidebar took', () => {
     const window = 1200;
-    expect(twoPaneListWidthFor(window, true)).toBeGreaterThanOrEqual(twoPaneListWidthFor(window, false));
-    expect(window - SIDEBAR_RAIL_WIDTH - twoPaneListWidthFor(window, true))
-      .toBeGreaterThan(window - SIDEBAR_WIDTH - twoPaneListWidthFor(window, false));
+    expect(twoPaneListWidthFor(window, RAIL)).toBeGreaterThanOrEqual(twoPaneListWidthFor(window, WIDE));
+    expect(window - SIDEBAR_RAIL_WIDTH - twoPaneListWidthFor(window, RAIL))
+      .toBeGreaterThan(window - SIDEBAR_WIDTH - twoPaneListWidthFor(window, WIDE));
   });
 });
 
 describe('boardPaneWidthFor', () => {
   it('is a phone-width form at the breakpoint', () => {
-    expect(boardPaneWidthFor(TWO_PANE_MIN_WINDOW_WIDTH, false)).toBe(BOARD_PANE_WIDTH);
+    expect(boardPaneWidthFor(TWO_PANE_MIN_WINDOW_WIDTH, WIDE)).toBe(BOARD_PANE_WIDTH);
   });
 
   it('grows with the window and stops at its cap', () => {
-    expect(boardPaneWidthFor(1440, false)).toBeGreaterThanOrEqual(BOARD_PANE_WIDTH);
-    expect(boardPaneWidthFor(2560, false)).toBe(BOARD_PANE_MAX_WIDTH);
+    expect(boardPaneWidthFor(1440, WIDE)).toBeGreaterThanOrEqual(BOARD_PANE_WIDTH);
+    expect(boardPaneWidthFor(2560, WIDE)).toBe(BOARD_PANE_MAX_WIDTH);
   });
 
   it('leaves the board at least one column beside it at the breakpoint', () => {
-    const board = TWO_PANE_MIN_WINDOW_WIDTH - SIDEBAR_WIDTH - boardPaneWidthFor(TWO_PANE_MIN_WINDOW_WIDTH, false);
+    const board = TWO_PANE_MIN_WINDOW_WIDTH - SIDEBAR_WIDTH - boardPaneWidthFor(TWO_PANE_MIN_WINDOW_WIDTH, WIDE);
     expect(board).toBeGreaterThanOrEqual(BOARD_COLUMN_MIN_WIDTH);
   });
 });
@@ -200,5 +211,54 @@ describe('boardColumnsFor', () => {
   it('is three columns on a 1440pt window beside the full sidebar, and four beside the rail', () => {
     expect(boardColumnsFor(1440 - SIDEBAR_WIDTH)).toBe(3);
     expect(boardColumnsFor(1440 - SIDEBAR_RAIL_WIDTH)).toBe(4);
+  });
+});
+
+describe('a dragged list pane', () => {
+  const list = (window: number, listPaneWidth: number | null, extra = {}) =>
+    twoPaneListWidthFor(window, { ...WIDE, listPaneWidth, ...extra });
+
+  it('is drawn at the dragged width', () => {
+    expect(list(1600, 480)).toBe(480);
+    expect(list(1600, null)).toBe(twoPaneListWidthFor(1600, WIDE));
+  });
+
+  it('keeps its bounds', () => {
+    expect(list(1600, 100)).toBe(TWO_PANE_LIST_DRAG_MIN_WIDTH);
+    expect(list(2560, 2000)).toBe(PANE_DRAG_MAX_WIDTH);
+  });
+
+  it('always leaves the page a phone\'s width, so a smaller window squeezes the list, not the page', () => {
+    const window = TWO_PANE_MIN_WINDOW_WIDTH;
+    expect(window - SIDEBAR_WIDTH - list(window, 700)).toBe(TWO_PANE_DETAIL_MIN_WIDTH);
+  });
+
+  it('gives the floating bars the list it is drawn at', () => {
+    const prefs = { ...WIDE, listPaneWidth: 480 };
+    expect(1600 - SIDEBAR_WIDTH - floatingLayerInsetFor(1600, 'Recipes', prefs, null)).toBe(480);
+  });
+
+  it('follows a dragged sidebar', () => {
+    const window = TWO_PANE_MIN_WINDOW_WIDTH;
+    expect(window - 360 - list(window, 700, { sidebarWidth: 360 })).toBe(TWO_PANE_DETAIL_MIN_WIDTH);
+  });
+});
+
+describe('a dragged board task pane', () => {
+  const pane = (window: number, boardPaneWidth: number | null) => boardPaneWidthFor(window, { ...WIDE, boardPaneWidth });
+
+  it('is drawn at the dragged width, within its bounds', () => {
+    expect(pane(1600, 600)).toBe(600);
+    expect(pane(1600, 100)).toBe(BOARD_PANE_DRAG_MIN_WIDTH);
+    expect(pane(2560, 2000)).toBe(PANE_DRAG_MAX_WIDTH);
+  });
+
+  it('always leaves the board one column', () => {
+    const window = TWO_PANE_MIN_WINDOW_WIDTH;
+    expect(window - SIDEBAR_WIDTH - pane(window, 700)).toBe(BOARD_COLUMN_MIN_WIDTH);
+  });
+
+  it('gives the floating bars the pane it is drawn at', () => {
+    expect(floatingLayerInsetFor(1600, 'Today', { ...WIDE, boardPaneWidth: 600 }, 'open')).toBe(600);
   });
 });

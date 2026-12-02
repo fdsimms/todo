@@ -2,8 +2,8 @@ import React from 'react';
 import { ScrollView, StyleSheet, useWindowDimensions, View, type ScrollViewProps } from 'react-native';
 import { spacing } from '../theme';
 import { dashboardColumnsFor } from '../utils/columnCap';
-import { useSettingsStore } from '../store/useSettingsStore';
 import { dealColumns } from '../utils/columnDeal';
+import { useWidePrefs } from '../hooks/useWidePrefs';
 
 /**
  * A dashboard's `ScrollView`: on a window with room for two columns of cards it
@@ -24,8 +24,8 @@ export const WideScroll = React.forwardRef<ScrollView, ScrollViewProps>(function
   ref,
 ) {
   const { width } = useWindowDimensions();
-  const sidebarCollapsed = useSettingsStore(s => s.sidebarCollapsed);
-  const twoColumns = dashboardColumnsFor(width, sidebarCollapsed) === 2;
+  const widePrefs = useWidePrefs();
+  const twoColumns = dashboardColumnsFor(width, widePrefs) === 2;
   return (
     <ScrollView ref={ref} {...rest}>
       {twoColumns ? dealt(children) : children}

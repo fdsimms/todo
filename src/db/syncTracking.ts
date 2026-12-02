@@ -854,11 +854,12 @@ export const SYNCED_SETTING_KEYS: readonly string[] = [
  * - `confirmBeforeDeleting`, `tipsEnabled` — how much the app interrupts on
  *   this device, alongside `shakeToUndoEnabled`. Someone who wants a confirm
  *   on the phone in their pocket may not on the iPad on their desk.
- * - `tabRoutes`, `menuArrangement`, `todayWideLayout`, `todayGlanceModes`, `biostatsChipPin`, `sidebarCollapsed` — how
+ * - `tabRoutes`, `menuArrangement`, `todayWideLayout`, `todayGlanceModes`, `biostatsChipPin`, `sidebarCollapsed`,
+ *   `sidebarWidth`, `listPaneWidth`, `boardPaneWidth` — how
  *   this device's screen is laid out. An iPad's sidebar and a phone's tab bar are
  *   different shapes of the same menu, so each keeps its own, and a Mac on a desk
  *   may want Today as a board where an iPad on a lap wants a list.
- * - `kitchenEnabled`, `workoutsEnabled`, `simpleMode` — which feature areas this
+ * - `kitchenEnabled`, `workoutsEnabled`, `writingEnabled`, `simpleMode` — which feature areas this
  *   device shows. Hiding one is about what a screen is for (a phone in the
  *   kitchen wants groceries, a Mac on a desk may not), so each device keeps its
  *   own. `rewardsEnabled` is the exception and stays synced: it decides whether

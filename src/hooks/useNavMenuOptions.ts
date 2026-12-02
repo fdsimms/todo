@@ -42,6 +42,7 @@ const foodLogCountOf = (s: ReturnType<typeof useFoodLogStore.getState>) => s.tot
 export function useNavMenuOptions(): NavMenuOptions {
   const kitchenEnabled = useSettingsStore(s => s.kitchenEnabled);
   const workoutsEnabled = useSettingsStore(s => s.workoutsEnabled);
+  const writingEnabled = useSettingsStore(s => s.writingEnabled);
   const simpleMode = useSettingsStore(s => s.simpleMode);
   const stackCount = useTaskGroupStore(stackCountOf);
   const templateCount = useTemplateStore(templateCountOf);
@@ -67,8 +68,9 @@ export function useNavMenuOptions(): NavMenuOptions {
     simpleMode,
     screenTimeSupported,
     workoutsEnabled,
+    writingEnabled,
     counts: { stacks: stackCount, templates: templateCount, people: peopleCount, mood: moodCount, medications: medicationCount, foodLog: foodLogCount, journal: journalCount, dreams: dreamCount, notes: noteCount, workouts: workoutCount },
-  }), [kitchenEnabled, simpleMode, screenTimeSupported, workoutsEnabled, stackCount, templateCount, peopleCount, moodCount, medicationCount, foodLogCount, journalCount, dreamCount, noteCount, workoutCount]);
+  }), [kitchenEnabled, simpleMode, screenTimeSupported, workoutsEnabled, writingEnabled, stackCount, templateCount, peopleCount, moodCount, medicationCount, foodLogCount, journalCount, dreamCount, noteCount, workoutCount]);
 }
 
 /**
@@ -85,6 +87,7 @@ export function navMenuOptionsNow(): NavMenuOptions {
     simpleMode: settings.simpleMode,
     screenTimeSupported: Platform.OS === 'ios' && (isScreenTimeSupported() || demoActive),
     workoutsEnabled: settings.workoutsEnabled,
+    writingEnabled: settings.writingEnabled,
     counts: {
       stacks: stackCountOf(useTaskGroupStore.getState()),
       templates: templateCountOf(useTemplateStore.getState()),

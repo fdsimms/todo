@@ -84,6 +84,7 @@ import { ReadOnlyEventBar } from '../components/ReadOnlyEventBar';
 import { FabMenu, FAB_SIZE, type FabMenuItem } from '../components/Fab';
 import { PressableScale } from '../components/PressableScale';
 import { SegmentedControl } from '../components/SegmentedControl';
+import { useWidePrefs } from '../hooks/useWidePrefs';
 
 // A cell is a seventh of the column, read from the window as it is now: a Mac
 // window or an iPad in Split View is resized after launch, so this can't be a
@@ -184,8 +185,8 @@ export function CalendarScreen() {
   const screenSettings = useScreenSettings('Calendar', 'Calendar settings');
   const textScaleFactor = useTextScale();
   const { width: windowWidth } = useWindowDimensions();
-  const sidebarCollapsed = useSettingsStore(s => s.sidebarCollapsed);
-  const cellSize = monthCellSizeFor(windowWidth, spacing.md, sidebarCollapsed);
+  const widePrefs = useWidePrefs();
+  const cellSize = monthCellSizeFor(windowWidth, spacing.md, widePrefs);
   const styles = useMemo(
     () => makeStyles(colors, textScaleFactor, cellSize),
     [colors, textScaleFactor, cellSize],

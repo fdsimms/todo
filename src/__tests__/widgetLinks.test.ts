@@ -19,6 +19,7 @@ describe('Links widget screens', () => {
     counts: { stacks: 1, templates: 1, people: 1, mood: 1, medications: 1, foodLog: 1, journal: 1, dreams: 1, notes: 1, workouts: 1 },
     screenTimeSupported: true,
     workoutsEnabled: true,
+    writingEnabled: true,
   });
 
   it('reads the Swift enum', () => {
