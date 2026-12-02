@@ -202,5 +202,7 @@ Meal Plan last opened), birthdays and project deadlines.
 - **The longest copy stands for the group** (its title, its hours, what a tap opens) and the block
   says "N calendars", or "×N" when it is too short for that (`MergedCalendarsBadge`). A merged block
   can't be dragged, since the other copies would stay where they were.
-- **Display only:** nothing on any calendar changes, and the agenda lists, the month grid and the
-  widget keep one line per copy (`buildDayAgenda` is passed `mergeDuplicates: false`).
+- **The agenda lists merge too** (`buildDayAgenda` takes the same flag; the line's meta reads "3 calendars"),
+  and the peek sheet lists the other calendars under "Also on" (`otherCopiesOf`, so it asks the same
+  function the block was drawn from). The widget and the month grid's dots keep one entry per copy.
+- **Display only:** nothing on any calendar changes.

@@ -59,6 +59,7 @@ import { usePullToSearch } from '../hooks/usePullToSearch';
 import { DayTimeline } from '../components/DayTimeline';
 import { MultiDayTimeline, type MultiDayColumn } from '../components/MultiDayTimeline';
 import { buildDayTimeline } from '../utils/dayTimeline';
+import { otherCopiesOf } from '../utils/mergeCalendarEvents';
 import { sunLocationOn } from '../utils/visibilityUtils';
 import { eventsIn, type BusyEvent } from '../utils/calendarBusy';
 import { isDemoModeActive } from '../utils/demoState';
@@ -451,13 +452,12 @@ export function CalendarScreen() {
       events: dayEvents.shown,
       // The day's own sun: a trip's destination on a day it covers, else home.
       sunLocation: sunLocationOn(dayEvents.start),
-      // A list line costs no width, so a copy on each calendar stays its own line.
-      mergeDuplicates: false,
+      mergeDuplicates: mergeDuplicateEvents,
       now: key === todayKey ? new Date() : null,
     });
     // `sunLocation` and `projects` are deps because sunLocationOn reads both.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [buckets, taskById, todayKey, sunLocation, projects]);
+  }, [buckets, taskById, todayKey, sunLocation, projects, mergeDuplicateEvents]);
 
   const selectedDay = useMemo(() => eventsForDay(selectedKey), [eventsForDay, selectedKey]);
   const selectedDayStart = selectedDay.start;
@@ -725,17 +725,24 @@ export function CalendarScreen() {
   const [focusEvent, setFocusEvent] = useState<BusyEvent | null>(null);
   const [peekEvent, setPeekEvent] = useState<BusyEvent | null>(null);
   const [peekVisible, setPeekVisible] = useState(false);
+  // The other calendars a merged event is on, named for the peek sheet's "Also on".
+  const [peekAlsoOn, setPeekAlsoOn] = useState<string[]>([]);
   const openEvent = useCallback((key: string, event: BusyEvent | null = null) => {
     haptics.tap();
     setSelectedKey(key);
     if (event) {
+      setPeekAlsoOn(mergeDuplicateEvents
+        ? otherCopiesOf(eventsForDay(key).shown, event.id)
+          .map(copy => calendarsById[copy.calendarId]?.title ?? gridCalendarsById[copy.calendarId]?.title)
+          .filter((title): title is string => !!title)
+        : []);
       setPeekEvent(event);
       setPeekVisible(true);
       return;
     }
     setFocusEvent(null);
     setEventsSheetVisible(true);
-  }, []);
+  }, [mergeDuplicateEvents, eventsForDay, calendarsById, gridCalendarsById]);
   const openEventDetails = useCallback((event: BusyEvent) => {
     setFocusEvent(event);
     setPeekVisible(false);
@@ -1326,6 +1333,7 @@ export function CalendarScreen() {
           onClose={() => setPeekVisible(false)}
           event={peekEvent}
           calendar={peekEvent ? eventCalendarTags?.[peekEvent.calendarId] ?? null : null}
+          alsoOn={peekAlsoOn}
           onOpenDetails={openEventDetails}
         />
       </LazySheet>

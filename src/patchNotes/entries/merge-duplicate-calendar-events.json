@@ -1,1 +1,1 @@
-{ "message": "An event that is on more than one calendar now shows as a single block in the Day and 3 Day views, marked with how many calendars it is on. Turn it off in Calendar settings under Merge duplicate events.", "date": "2026-12-02" }
+{ "message": "An event that is on more than one calendar now shows as a single block in the Day and 3 Day views, and as one line in the agenda, marked with how many calendars it is on. Tapping it lists the other calendars. Turn it off in Calendar settings under Merge duplicate events.", "date": "2026-12-02" }

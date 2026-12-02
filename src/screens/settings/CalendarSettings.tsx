@@ -554,7 +554,7 @@ export function CalendarSettings() {
             icon="copy-outline"
             iconColor={mergeDuplicateEvents ? colors.accent : undefined}
             label="Merge duplicate events"
-            hint="An event that is on more than one calendar shows as one block in the Day and 3 Day views, marked with how many calendars it is on"
+            hint="An event that is on more than one calendar shows as one block in the Day and 3 Day views and as one line in the agenda, marked with how many calendars it is on"
             toggle={mergeDuplicateEvents}
             onPress={() => setMergeDuplicateEvents(!mergeDuplicateEvents)}
             accessibilityLabel="Merge duplicate events"

@@ -247,3 +247,21 @@ describe('scheduleBlocks', () => {
     ]);
   });
 });
+
+describe('buildDayAgenda merging duplicate events', () => {
+  const copies = [
+    { id: 'w', title: 'Dinner at Dirt Candy', start: at(21), end: at(22), allDay: false, calendarId: 'work', location: null, status: 'confirmed', availability: 'busy' },
+    { id: 'h', title: 'Dinner at Dirt Candy', start: at(21), end: at(22), allDay: false, calendarId: 'home', location: null, status: 'confirmed', availability: 'busy' },
+  ] as BusyEvent[];
+
+  it('lists one line carrying the calendar count when merging is on', () => {
+    const { items } = buildDayAgenda({ mergeDuplicates: true, dayStart: DAY, tasks: [], events: copies });
+    expect(items).toHaveLength(1);
+    expect(items[0].calendarCount).toBe(2);
+  });
+
+  it('lists a line per copy when merging is off', () => {
+    const { items } = buildDayAgenda({ mergeDuplicates: false, dayStart: DAY, tasks: [], events: copies });
+    expect(items.map(i => i.calendarCount)).toEqual([1, 1]);
+  });
+});

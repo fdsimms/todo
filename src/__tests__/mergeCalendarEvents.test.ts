@@ -1,6 +1,8 @@
 import type { BusyEvent } from '../utils/calendarBusy';
 import {
+  calendarCountText,
   mergedBadgeLabel,
+  otherCopiesOf,
   mergeDuplicateEvents,
   normalizeEventTitle,
 } from '../utils/mergeCalendarEvents';
@@ -124,5 +126,23 @@ describe('mergedBadgeLabel', () => {
   it('spells it out where there is room and shortens it where there is not', () => {
     expect(mergedBadgeLabel(3, 120)).toEqual({ text: '3 calendars', compact: false });
     expect(mergedBadgeLabel(3, 30)).toEqual({ text: '×3', compact: true });
+  });
+});
+
+describe('otherCopiesOf', () => {
+  it('lists the other copies of a merged event, and none for a lone one', () => {
+    const a = ev('Dinner', 'work', '21:00', '22:00');
+    const b = ev('Dinner at Dirt Candy', 'home', '21:00', '22:00');
+    const c = ev('Dentist', 'work', '09:00', '10:00');
+    expect(otherCopiesOf([a, b, c], a.id).map(e => e.id)).toEqual([b.id]);
+    expect(otherCopiesOf([a, b, c], b.id).map(e => e.id)).toEqual([a.id]);
+    expect(otherCopiesOf([a, b, c], c.id)).toEqual([]);
+    expect(otherCopiesOf([a, b, c], 'missing')).toEqual([]);
+  });
+});
+
+describe('calendarCountText', () => {
+  it('is the wording the block and the agenda line share', () => {
+    expect(calendarCountText(3)).toBe('3 calendars');
   });
 });

@@ -34,6 +34,8 @@ export interface AgendaItem {
   /** Set for an event line, and for a task blocked out on the calendar. */
   event: BusyEvent | null;
   task: Task | null;
+  /** How many calendars carry this event (`TimelineEntry.calendarCount`); 1 for a task or an unmerged event. */
+  calendarCount: number;
   /**
    * Free minutes between everything before this line and its start, when
    * there are at least `AGENDA_GAP_MINUTES` of them. Never set on the first
@@ -80,6 +82,7 @@ export function buildDayAgenda({ now = null, ...input }: DayAgendaInput): DayAge
       instant: entry.instant,
       event: entry.eventId ? eventById.get(entry.eventId) ?? null : null,
       task: entry.taskId ? taskById.get(entry.taskId) ?? null : null,
+      calendarCount: entry.calendarCount,
       gapBefore: gap !== null && gap >= AGENDA_GAP_MINUTES ? gap : null,
     };
   });

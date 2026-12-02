@@ -123,7 +123,25 @@ export const MERGED_BADGE_FULL_MIN_HEIGHT = 56;
 /** What a merged block says about itself: "3 calendars", or "×3" where that doesn't fit. */
 export function mergedBadgeLabel(calendarCount: number, blockHeight: number): { text: string; compact: boolean } {
   const compact = blockHeight < MERGED_BADGE_FULL_MIN_HEIGHT;
-  return { text: compact ? `×${calendarCount}` : `${calendarCount} calendars`, compact };
+  return { text: compact ? `×${calendarCount}` : calendarCountText(calendarCount), compact };
+}
+
+/** "3 calendars": the wording on a block and on an agenda line, so they can't drift. */
+export function calendarCountText(calendarCount: number): string {
+  return `${calendarCount} calendars`;
+}
+
+/**
+ * The other copies of `eventId` among `events`: what the event sheet lists
+ * under "Also on". Empty when the event is on one calendar. Asks the same
+ * `mergeDuplicateEvents` the timeline drew from, so the sheet can't name a
+ * copy the block didn't merge.
+ */
+export function otherCopiesOf(events: readonly BusyEvent[], eventId: string): BusyEvent[] {
+  const group = mergeDuplicateEvents(events).find(m => m.ids.includes(eventId));
+  if (!group) return [];
+  const byId = new Map(events.map(e => [e.id, e]));
+  return group.ids.filter(id => id !== eventId).map(id => byId.get(id)!).filter(Boolean);
 }
 
 /** Room a short block keeps at its right edge so a title doesn't run under the "×3". */
