@@ -540,6 +540,8 @@ export const SYNCED_SETTING_KEYS: readonly string[] = [
   'mealsOnToday',
   'calendarEventCategory',
   'kitchenEnabled',
+  // The Writing area's switch (Journal, Dreams, Notes), kitchenEnabled's twin.
+  'writingEnabled',
   'unitSystem',
   'cookTextSize',
   'householdServings',

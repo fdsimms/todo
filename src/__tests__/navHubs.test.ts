@@ -9,7 +9,7 @@ import {
 } from '../utils/navHubs';
 import { SIMPLE_HIDDEN_SCREENS } from '../utils/simpleMode';
 
-const FULL = { kitchenEnabled: true, simpleMode: false, screenTimeSupported: true, workoutsEnabled: true, counts: { stacks: 3, templates: 2, people: 4, mood: 5, medications: 2, foodLog: 6 } };
+const FULL = { kitchenEnabled: true, simpleMode: false, screenTimeSupported: true, workoutsEnabled: true, writingEnabled: true, counts: { stacks: 3, templates: 2, people: 4, mood: 5, medications: 2, foodLog: 6 } };
 const routesOf = (rows: ReturnType<typeof visibleMenuRows>) => rows.map(rowEntryRoute);
 
 describe('the menu as data', () => {
@@ -437,7 +437,7 @@ describe('Screen Time', () => {
 });
 
 describe('arranging the menu', () => {
-  const rows = visibleMenuRows({ kitchenEnabled: true, simpleMode: false, counts: { stacks: 0, templates: 0 } });
+  const rows = visibleMenuRows({ kitchenEnabled: true, simpleMode: false, writingEnabled: true, counts: { stacks: 0, templates: 0 } });
   const keys = (list: { kind: string }[]) => list.map(r => menuRowKey(r as never));
 
   it('leaves out a plain row that is already a tab, but never a hub', () => {
@@ -466,10 +466,30 @@ describe('arranging the menu', () => {
   });
 });
 
+describe('the Writing switch', () => {
+  const off = { ...FULL, writingEnabled: false };
+  const writing = ['Journal', 'Dreams', 'Notes'];
+
+  it('takes the Writing hub out of the menu, the find field and the tab bar', () => {
+    expect(visibleMenuRows(off).some(r => r.kind === 'hub' && r.hub.id === 'writing')).toBe(false);
+    expect(visibleMenuRows(FULL).some(r => r.kind === 'hub' && r.hub.id === 'writing')).toBe(true);
+    const found = menuDestinations(off).map(d => d.route);
+    for (const route of writing) expect(found).not.toContain(route);
+    expect(visibleTabRoutes(['Today', 'Journal', 'Projects', 'Notes'], off)).toEqual(['Today', 'Projects']);
+  });
+
+  it('leaves Health and the rest of the menu alone', () => {
+    const rest = (o: typeof FULL) => routesOf(visibleMenuRows(o)).filter(r => !writing.includes(r));
+    expect(rest(off)).toEqual(rest(FULL));
+  });
+});
+
 describe('switchedOffMatches', () => {
   it('names the area whose switch hides a screen the search would find', () => {
     expect(switchedOffMatches({ ...FULL, workoutsEnabled: false }, ['gym']))
       .toEqual([{ label: 'Workouts', settingId: 'workoutsEnabled' }]);
+    expect(switchedOffMatches({ ...FULL, writingEnabled: false }, ['diary']))
+      .toEqual([{ label: 'Writing', settingId: 'writingEnabled' }]);
     expect(switchedOffMatches({ ...FULL, kitchenEnabled: false }, ['recipes']))
       .toEqual([{ label: 'Groceries & meals', settingId: 'kitchenEnabled' }]);
   });

@@ -1377,6 +1377,16 @@ interface SettingsStore {
    */
   workoutsEnabled: boolean;
   /**
+   * The Writing area: Journal, Dreams and Notes (the `writing` hub). On by
+   * default, read `!== 'false'` like kitchenEnabled, so an existing install is
+   * unchanged. While off, the hub leaves the menu, the tab bar and the find
+   * field. Nothing else is switched off: entries stay, a journal reminder
+   * task keeps coming, search still finds what was written, and the Journal
+   * section of Settings stays (the screens' gear rows land on it). Kept out of DEFAULT_SETTINGS for
+   * kitchenEnabled's reason.
+   */
+  writingEnabled: boolean;
+  /**
    * Kilograms or pounds, for every weight the Workouts area shows and steps.
    * **Stored in kg either way**, the split `weightUnit` keeps: this decides
    * what a screen displays, never what a set's `weightKg` holds.
@@ -2578,6 +2588,7 @@ interface SettingsStore {
   setWaterUnit: (unit: WaterUnit) => void;
   setStandardDrinkGrams: (grams: number) => void;
   setWorkoutsEnabled: (on: boolean) => void;
+  setWritingEnabled: (on: boolean) => void;
   setWorkoutUnit: (unit: WeightUnit) => void;
   setWorkoutBodyweightKg: (kg: number | null) => void;
   setDumbbellEntry: (entry: DumbbellEntry) => void;
@@ -3525,6 +3536,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
   waterUnit: 'ml',
   standardDrinkGrams: 14,
   workoutsEnabled: false,
+  writingEnabled: true,
   workoutUnit: 'kg',
   workoutBodyweightKg: null,
   dumbbellEntry: 'each',
@@ -4040,6 +4052,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
     const standardDrinkGrams = normalizeStandardDrinkGrams(dbGetSetting('standardDrinkGrams'));
     setDisplayDrinkGrams(standardDrinkGrams);
     const workoutsEnabled = dbGetSetting('workoutsEnabled') === 'true';
+    const writingEnabled = dbGetSetting('writingEnabled') !== 'false';
     // As weightUnit: anything that isn't 'lb' reads as kilograms.
     const workoutUnit: WeightUnit = dbGetSetting('workoutUnit') === 'lb' ? 'lb' : 'kg';
     const workoutBodyweightKg = parseWorkoutBodyweightKg(dbGetSetting('workoutBodyweightKg'));
@@ -4884,6 +4897,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
       workoutSheetEnabled,
       workoutSheetUrl,
       workoutUnit,
+      writingEnabled,
       initialized: true,
     }));
   },
@@ -6859,6 +6873,11 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
   setWorkoutsEnabled(on: boolean) {
     dbSetSetting('workoutsEnabled', on ? 'true' : 'false');
     set({ workoutsEnabled: on });
+  },
+
+  setWritingEnabled(on: boolean) {
+    dbSetSetting('writingEnabled', on ? 'true' : 'false');
+    set({ writingEnabled: on });
   },
 
   setWorkoutUnit(unit: WeightUnit) {

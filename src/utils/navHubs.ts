@@ -103,6 +103,8 @@ export interface NavHub {
   icon: string;
   /** Dropped from the menu entirely while `kitchenEnabled` is off. */
   kitchen?: boolean;
+  /** Dropped from the menu entirely while `writingEnabled` is off. */
+  writing?: boolean;
   /**
    * In pill order. The row opens the first one still visible, so a hub whose
    * usual entry point is hidden by simplified mode still lands somewhere real.
@@ -209,6 +211,7 @@ const WRITING_HUB: NavHub = {
   id: 'writing',
   label: 'Writing',
   icon: 'create-outline',
+  writing: true,
   members: [
     { route: 'Journal', label: 'Journal', icon: 'book-outline', keywords: ['diary', 'write', 'writing', 'notes', 'reflect'] },
     { route: 'Dreams', label: 'Dreams', icon: 'cloudy-night-outline', keywords: ['dream journal', 'nightmare', 'asleep', 'woke'] },
@@ -379,6 +382,11 @@ export interface NavMenuOptions {
   screenTimeSupported?: boolean;
   /** The Workouts switch. Left out means off, which hides the screen. */
   workoutsEnabled?: boolean;
+  /**
+   * The Writing switch (Journal, Dreams, Notes). Required, unlike Workouts:
+   * it ships on, so a caller that forgot it would hide a hub people use.
+   */
+  writingEnabled: boolean;
 }
 
 /**
@@ -387,7 +395,7 @@ export interface NavMenuOptions {
  * an empty pill row.
  */
 export function visibleMenuRows(
-  { kitchenEnabled, simpleMode, counts, screenTimeSupported = false, workoutsEnabled = false }: NavMenuOptions,
+  { kitchenEnabled, simpleMode, counts, screenTimeSupported = false, workoutsEnabled = false, writingEnabled }: NavMenuOptions,
 ): NavMenuRow[] {
   const rows: NavMenuRow[] = [];
   for (const row of NAV_MENU_ROWS) {
@@ -400,6 +408,7 @@ export function visibleMenuRows(
       continue;
     }
     if (row.hub.kitchen && !kitchenEnabled) continue;
+    if (row.hub.writing && !writingEnabled) continue;
     const members = visibleHubMembers(row.hub, simpleMode, counts, workoutsEnabled);
     if (members.length === 0) continue;
     rows.push({ kind: 'hub', hub: { ...row.hub, members } });
@@ -747,7 +756,7 @@ export function toggleMenuHidden(arrangement: MenuArrangement, key: string): Men
 /** An area switched off in Feature areas, and the settings row that turns it back on. */
 export interface SwitchedOffArea {
   label: string;
-  settingId: 'kitchenEnabled' | 'workoutsEnabled';
+  settingId: 'kitchenEnabled' | 'workoutsEnabled' | 'writingEnabled';
 }
 
 /**
@@ -766,6 +775,9 @@ export function switchedOffMatches(options: NavMenuOptions, terms: readonly stri
   }
   if (!options.kitchenEnabled && opensUp({ ...options, kitchenEnabled: true })) {
     areas.push({ label: 'Groceries & meals', settingId: 'kitchenEnabled' });
+  }
+  if (!options.writingEnabled && opensUp({ ...options, writingEnabled: true })) {
+    areas.push({ label: 'Writing', settingId: 'writingEnabled' });
   }
   return areas;
 }

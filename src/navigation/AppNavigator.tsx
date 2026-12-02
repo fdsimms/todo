@@ -238,6 +238,11 @@ const WORKOUT_SCREENS: ReadonlySet<string> = new Set(
   NAV_HUBS.flatMap(h => h.members).filter(m => m.workouts).map(m => m.route)
 );
 
+// The screens the Writing switch takes out of the menu, for the same guard.
+const WRITING_SCREENS: ReadonlySet<string> = new Set(
+  NAV_HUBS.filter(h => h.writing).flatMap(h => h.members).map(m => m.route)
+);
+
 // RootStack cards, not tabs. Pushing one must leave the drawer's highlight on
 // whichever tab you pushed it *from*, so these never become the active tab.
 // A new pushed route missing from here highlights nothing and blanks the
@@ -540,7 +545,7 @@ const TAB_HUB_MENU = (
 // re-render MainTabs) on every tab switch for the rest of the session, which
 // is exactly what MainTabs's own React.memo exists to prevent.
 function initialScreenFromSettings(): string {
-  const { kitchenEnabled, simpleMode, workoutsEnabled, reopenLastScreen } = useSettingsStore.getState();
+  const { kitchenEnabled, simpleMode, workoutsEnabled, writingEnabled, reopenLastScreen } = useSettingsStore.getState();
   // "Open the app on: Today". The last screen is still recorded as it changes
   // (see flushScreenBookkeeping), so switching back has somewhere to go.
   if (!reopenLastScreen) return 'Today';
@@ -558,6 +563,7 @@ function initialScreenFromSettings(): string {
   if (KITCHEN_SCREENS.has(lastVisitedScreen) && !kitchenEnabled) return 'Today';
   // The Workouts switch, on the kitchen guard's reasoning.
   if (WORKOUT_SCREENS.has(lastVisitedScreen) && !workoutsEnabled) return 'Today';
+  if (WRITING_SCREENS.has(lastVisitedScreen) && !writingEnabled) return 'Today';
   // Same question the drawer asks, with the same counts — reopening onto a
   // screen the menu no longer lists would be the kitchen guard's problem all
   // over again. Safe to read the stores here: `useTaskStore.initialize()`

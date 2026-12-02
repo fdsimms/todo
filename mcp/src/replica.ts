@@ -277,6 +277,8 @@ export interface ReplicaSettings {
   rewardsEnabled: boolean;
   /** The Workouts area. Off by default; off means its screen is not in the app's menu. */
   workoutsEnabled: boolean;
+  /** The Writing area (Journal, Dreams, Notes). On by default; off means those screens are not in the app's menu. */
+  writingEnabled: boolean;
   /** The reward being saved for, or null. */
   rewardGoalId: string | null;
   /** How the goal is saved for (src/utils/rewardSavings.ts), or null. In force only while it names `rewardGoalId`. */
@@ -4791,6 +4793,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
         simpleMode: s.simpleMode,
         rewardsEnabled: s.rewardsEnabled,
         workoutsEnabled: s.workoutsEnabled,
+        writingEnabled: s.writingEnabled,
         rewardGoalId: s.rewardGoalId,
         rewardGoalPlan: s.rewardGoalPlan,
         rewardWeeklyBudgetMinor: s.rewardWeeklyBudgetMinor,

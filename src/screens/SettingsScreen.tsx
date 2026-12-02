@@ -102,6 +102,7 @@ export function SettingsScreen() {
     kitchenEnabled: settings.kitchenEnabled,
     rewardsEnabled: settings.rewardsEnabled,
     workoutsEnabled: settings.workoutsEnabled,
+    writingEnabled: settings.writingEnabled,
     calendarReadEnabled: settings.calendarReadEnabled,
     calendarIds: settings.calendarIds,
     healthReadEnabled: settings.healthReadEnabled,

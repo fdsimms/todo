@@ -3,7 +3,7 @@ import {
   HUB_MENU_TIP_GAP, HUB_MENU_WIDTH, hubMenuIndexAt, hubMenuItems, hubMenuLayout, hubMenuRelease, isOverButton,
 } from '../utils/tabHubMenu';
 
-const FULL = { kitchenEnabled: true, simpleMode: false, screenTimeSupported: true, counts: { stacks: 3, templates: 2, people: 4, mood: 5, medications: 2, foodLog: 6 } };
+const FULL = { kitchenEnabled: true, simpleMode: false, screenTimeSupported: true, writingEnabled: true, counts: { stacks: 3, templates: 2, people: 4, mood: 5, medications: 2, foodLog: 6 } };
 const routes = (items: ReturnType<typeof hubMenuItems>) => (items ?? []).map(d => d.route);
 
 describe('hubMenuItems', () => {

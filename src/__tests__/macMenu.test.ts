@@ -15,6 +15,7 @@ const options: NavMenuOptions = {
   counts: { stacks: 0, templates: 0 },
   screenTimeSupported: true,
   workoutsEnabled: false,
+  writingEnabled: true,
 };
 
 describe('menuTitleCase', () => {

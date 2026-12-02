@@ -16,6 +16,7 @@ jest.mock('../store/useSettingsStore', () => ({
 const options: NavMenuOptions = {
   kitchenEnabled: true,
   simpleMode: false,
+  writingEnabled: true,
   counts: { stacks: 1, templates: 1, people: 1, mood: 1, medications: 1, foodLog: 1 },
 };
 

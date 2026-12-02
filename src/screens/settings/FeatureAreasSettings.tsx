@@ -24,7 +24,8 @@ const DESTINATION_BY_ROUTE: ReadonlyMap<string, NavDestination> = new Map(
  * `simpleMode` (every advanced feature `SIMPLE_FEATURES` names), plus
  * `rewardsEnabled` (coins, bounties and the difficulty field), which had no way
  * off once the Rewards screen's own Turn on button was pressed, and
- * `workoutsEnabled` (the Workouts screen, docs/arch/workouts.md).
+ * `workoutsEnabled` (the Workouts screen, docs/arch/workouts.md), and
+ * `writingEnabled` (the Writing hub: Journal, Dreams, Notes).
  *
  * This used to be the last section of Tasks & projects, the group that was
  * already the widest in Settings — eleven sections deep, so the two controls
@@ -42,6 +43,8 @@ export function FeatureAreasSettings() {
   const setRewardsEnabled = useSettingsStore(s => s.setRewardsEnabled);
   const workoutsEnabled = useSettingsStore(s => s.workoutsEnabled);
   const setWorkoutsEnabled = useSettingsStore(s => s.setWorkoutsEnabled);
+  const writingEnabled = useSettingsStore(s => s.writingEnabled);
+  const setWritingEnabled = useSettingsStore(s => s.setWritingEnabled);
   const simpleMode = useSettingsStore(s => s.simpleMode);
   const setSimpleMode = useSettingsStore(s => s.setSimpleMode);
   const tabRoutes = useSettingsStore(s => s.tabRoutes);
@@ -101,6 +104,16 @@ export function FeatureAreasSettings() {
         hint="Workouts and their history. When off, they are hidden from the menu and the tab bar"
         toggle={workoutsEnabled}
         onPress={() => setWorkoutsEnabled(!workoutsEnabled)}
+      />
+      <View style={styles.sep} />
+      <SettingsRow
+        entryId="writingEnabled"
+        icon="create-outline"
+        iconColor={writingEnabled ? colors.accent : undefined}
+        label="Writing"
+        hint="Journal, Dreams and Notes. When off, they are hidden from the menu and the tab bar"
+        toggle={writingEnabled}
+        onPress={() => setWritingEnabled(!writingEnabled)}
       />
       <View style={styles.sep} />
       <SettingsRow

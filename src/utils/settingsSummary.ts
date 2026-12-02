@@ -35,6 +35,8 @@ export interface SettingsSummaryInput {
   /** The other two areas with a switch in Feature areas, both off on a fresh install. */
   rewardsEnabled: boolean;
   workoutsEnabled: boolean;
+  /** Writing (Journal, Dreams, Notes), on by default like the kitchen. */
+  writingEnabled: boolean;
   calendarReadEnabled: boolean;
   /**
    * Read alongside the switch rather than trusting it, and the count is the
@@ -112,6 +114,7 @@ export function settingsSummaries(s: SettingsSummaryInput): Record<IndexedSettin
         !s.kitchenEnabled && 'Groceries & meals',
         !s.rewardsEnabled && 'Rewards',
         !s.workoutsEnabled && 'Workouts',
+        !s.writingEnabled && 'Writing',
       ].filter((name): name is string => !!name);
       return line(
         off.length > 0 && `${andList(off)} off`,

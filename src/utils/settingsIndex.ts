@@ -946,6 +946,9 @@ export const SETTINGS_ENTRIES: SettingsEntry[] = [
   { id: 'workoutsEnabled', groupId: 'featureAreas', label: 'Workouts', section: 'Feature areas',
     keywords: ['gym', 'lifting', 'strength', 'training', 'exercise', 'routine', 'sets', 'reps', 'weights',
       'hide', 'remove', 'disable', 'turn on', 'turn off'] },
+  // Writing: Journal, Dreams and Notes. Unflagged like the switches around it.
+  { id: 'writingEnabled', groupId: 'featureAreas', label: 'Writing', section: 'Feature areas',
+    keywords: ['journal', 'diary', 'dreams', 'notes', 'write', 'hide', 'remove', 'disable', 'turn on', 'turn off'] },
   // The other master switch, and unflagged for the same reason. Keyworded for
   // the features it removes as well as for what it is: someone who wants
   // chains or the focus timer gone will search for those, not for "simplified".

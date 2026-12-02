@@ -14,6 +14,7 @@ const defaults: SettingsSummaryInput = {
   kitchenEnabled: true,
   rewardsEnabled: true,
   workoutsEnabled: true,
+  writingEnabled: true,
   simpleMode: false,
   mealsOnToday: false,
   unitSystemLabel: null,
@@ -63,6 +64,7 @@ describe('settingsSummaries', () => {
       expect(summarise({ rewardsEnabled: false, workoutsEnabled: false }).featureAreas)
         .toBe('Rewards and Workouts off');
       expect(summarise({ workoutsEnabled: false }).featureAreas).toBe('Workouts off');
+      expect(summarise({ writingEnabled: false }).featureAreas).toBe('Writing off');
       expect(summarise({ kitchenEnabled: false, rewardsEnabled: false, workoutsEnabled: false }).featureAreas)
         .toBe('Groceries & meals, Rewards and Workouts off');
     });
