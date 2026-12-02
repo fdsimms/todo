@@ -50,6 +50,8 @@ const RAIL_STEP = 5;
 const RAIL_WIDTH = 3;
 /** The fold toggle's chevron: small enough for "+3" and the arrow to share the 36pt gutter. */
 const MORE_CHEVRON = 12;
+/** The checkbox beside a narrow column's task count, marking the number as tasks. */
+const UNTIMED_ICON = 11;
 /** A rail's header, drawn a line tall; its line starts at its foot. */
 const RAIL_HEADER_HEIGHT = Math.max(MIN_BLOCK_HEIGHT, (RAIL_HEADER_MINUTES / 60) * HOUR_HEIGHT - BLOCK_GAP);
 /** How many all-day events a column shows before the rest are a count. */
@@ -670,9 +672,16 @@ export function MultiDayHeader({ columns, eventColor, onPressDay, onPressAllDay,
                       accessibilityRole="button"
                       accessibilityLabel={`${column.untimed} ${column.untimed === 1 ? 'task' : 'tasks'} without a time on ${format(column.date, 'EEEE')}`}
                     >
-                      <Text style={[styles.untimedText, narrow && styles.captionNarrow]} numberOfLines={1}>
-                        {narrow ? column.untimed : `${column.untimed} ${column.untimed === 1 ? 'task' : 'tasks'} ›`}
-                      </Text>
+                      {narrow ? (
+                        <View style={styles.untimedNarrow}>
+                          <Ionicons name="checkbox-outline" size={UNTIMED_ICON} color={colors.accentText} />
+                          <Text style={styles.untimedText} numberOfLines={1}>{column.untimed}</Text>
+                        </View>
+                      ) : (
+                        <Text style={styles.untimedText} numberOfLines={1}>
+                          {`${column.untimed} ${column.untimed === 1 ? 'task' : 'tasks'} ›`}
+                        </Text>
+                      )}
                     </HoverTouchable>
                   )}
                 </View>
@@ -799,10 +808,12 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     fontWeight: fontWeight.semibold,
     color: colors.accentText,
   },
-  // A count alone, centered under its day, when the words don't fit seven across.
-  captionNarrow: {
-    textAlign: 'center',
-    paddingHorizontal: 0,
+  // A checkbox and the count, centered under its day, when the words don't fit seven across.
+  untimedNarrow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 2,
   },
   moreBadge: {
     position: 'absolute',
