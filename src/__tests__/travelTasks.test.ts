@@ -619,11 +619,11 @@ describe('travelArrivalNote', () => {
   const fmt = (ms: number) => { const d = new Date(ms); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
 
   it('says when you arrive, and leaves the start time out when on time', () => {
-    expect(travelArrivalNote(task(new Date(2026, 9, 5, 13, 55)), 31, fmt)).toEqual({ text: 'Arrive 14:26', late: false });
+    expect(travelArrivalNote(task(new Date(2026, 9, 5, 13, 55)), 31, fmt)).toEqual({ text: 'Arrive 14:26', late: false, arriveAt: '14:26', startsAt: '14:30', lateMinutes: 0 });
   });
 
   it('turns to a late note when the arrival is after the start', () => {
-    expect(travelArrivalNote(task(new Date(2026, 9, 5, 14, 7)), 31, fmt)).toEqual({ text: 'Arrive 14:38, 8 min after it starts at 14:30', late: true });
+    expect(travelArrivalNote(task(new Date(2026, 9, 5, 14, 7)), 31, fmt)).toEqual({ text: 'Arrive 14:38, 8 min after it starts at 14:30', late: true, arriveAt: '14:38', startsAt: '14:30', lateMinutes: 8 });
   });
 
   it('is not late when arriving exactly at the start', () => {

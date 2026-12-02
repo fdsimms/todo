@@ -11,6 +11,8 @@ import {
   draggedColumn,
   draggedRange,
   dayLengthMinutes,
+  laneBox,
+  RAIL_HEADER_MINUTES,
   slotMinutesAt,
   type DayTimeline as DayTimelineData,
   type TimelineDragKind,
@@ -31,6 +33,11 @@ const CASCADE_STEP = 22;
 /** What a title's lines and the block's own padding cost, for fitting lines in the part of a block left uncovered. */
 const TITLE_LINE_HEIGHT = 15;
 const TITLE_PADDING = 4;
+/** One rail's share of a column's left edge (TimelineEntry.rail): its line and a point either side. */
+const RAIL_STEP = 5;
+const RAIL_WIDTH = 3;
+/** A rail's header, drawn a line tall; its line starts at its foot. */
+const RAIL_HEADER_HEIGHT = Math.max(MIN_BLOCK_HEIGHT, (RAIL_HEADER_MINUTES / 60) * HOUR_HEIGHT - BLOCK_GAP);
 /** How many all-day events a column shows before the rest are a count. */
 const MAX_ALL_DAY = 2;
 /** How long a new event made by a long-press that never moved is, in minutes. */
@@ -125,6 +132,9 @@ export function MultiDayTimeline({
   // Where the finger was when the responder took the touch, null until then.
   const grantRef = useRef<{ x: number; y: number } | null>(null);
   const columnWidthRef = useRef(0);
+  // The same width as state, for placing a block past a column's rails in
+  // points (a lane's percentage can't take a fixed inset off first).
+  const [columnWidth, setColumnWidth] = useState(0);
   const columnCountRef = useRef(columns.length);
   columnCountRef.current = columns.length;
   const columnKeysRef = useRef(columns.map(c => c.key));
@@ -222,8 +232,9 @@ export function MultiDayTimeline({
   const allDayLayout = useMemo(() => layoutAllDay(columns.map(c => c.timeline.allDay), MAX_ALL_DAY), [columns]);
   const showCaptions = columns.some((c, i) => allDayLayout.hidden[i] > 0 || c.untimed > 0);
 
-  const tintFor = (color: string | undefined): string | null =>
-    color && /^#[0-9a-fA-F]{6}$/.test(color) ? flattenOverlay(`${color}33`, colors.bg) : null;
+  // A rail's header takes a stronger tint (30%), so it reads as the head of its line.
+  const tintFor = (color: string | undefined, alpha = '33'): string | null =>
+    color && /^#[0-9a-fA-F]{6}$/.test(color) ? flattenOverlay(`${color}${alpha}`, colors.bg) : null;
 
   return (
     <View>
@@ -236,6 +247,7 @@ export function MultiDayTimeline({
             style={styles.headerCell}
             activeOpacity={interaction.activeOpacity}
             onPress={() => onPressDay(column.key)}
+            hitSlop={{ top: spacing.xsm, bottom: spacing.xsm }}
             accessibilityRole="button"
             accessibilityLabel={`${format(column.date, 'EEEE, MMMM d')}. Opens the day.`}
           >
@@ -330,6 +342,7 @@ export function MultiDayTimeline({
           pointerEvents="box-none"
           onLayout={e => {
             columnWidthRef.current = columns.length > 0 ? e.nativeEvent.layout.width / columns.length : 0;
+            setColumnWidth(columnWidthRef.current);
           }}
         >
           {columns.map((column, index) => {
@@ -361,20 +374,46 @@ export function MultiDayTimeline({
                       : undefined}
                   />
                 )}
+                {/* A long entry's line down the column's left edge, under its
+                    header. Not a touch target: too thin to aim at, and the
+                    header is one. */}
+                {column.timeline.entries.map(entry => {
+                  if (entry.rail === null) return null;
+                  // From the header's foot, with no gap, so header and line are one shape.
+                  const lineTop = at(entry.labelMinutes) + RAIL_HEADER_HEIGHT;
+                  if (at(entry.endMinutes) <= lineTop) return null;
+                  const color = entry.kind === 'event' && entry.eventId ? eventColor(entry.eventId) : undefined;
+                  return (
+                    <View
+                      key={`rail:${entry.key}`}
+                      pointerEvents="none"
+                      accessibilityElementsHidden
+                      importantForAccessibility="no"
+                      style={[
+                        styles.railLine,
+                        color ? { backgroundColor: color } : entry.kind === 'task' && styles.railLineTask,
+                        { left: entry.rail * RAIL_STEP, top: lineTop, height: at(entry.endMinutes) - lineTop },
+                      ]}
+                    />
+                  );
+                })}
                 {column.timeline.entries.map((entry, entryIndex) => {
                   const isTask = entry.kind === 'task';
+                  const isRail = entry.rail !== null;
                   const color = !isTask && entry.eventId ? eventColor(entry.eventId) : undefined;
-                  const tint = tintFor(color);
+                  const tint = tintFor(color, isRail ? '4D' : '33');
                   const placement = cascade[entryIndex];
-                  const rawHeight = ((entry.endMinutes - entry.startMinutes) / 60) * HOUR_HEIGHT;
+                  // A rail draws only its one-line header here; its line is above.
+                  const rawHeight = ((isRail ? RAIL_HEADER_MINUTES : entry.endMinutes - entry.startMinutes) / 60) * HOUR_HEIGHT;
                   const timeLabel = formatTimeOfDay(new Date(column.dayStart.getTime() + entry.startMinutes * 60000), use24Hour);
+                  const inset = entry.inset * RAIL_STEP;
                   const blockHeight = Math.max(MIN_BLOCK_HEIGHT, rawHeight - BLOCK_GAP);
                   const movable = !isTask && !entry.instant && !!entry.eventId && !!onRescheduleEvent
                     && (canMoveEvent?.(column.key, entry.eventId) ?? false);
                   const beingDragged = drag !== null && drag.eventId !== null
                     && drag.eventId === entry.eventId && drag.fromIndex === index;
                   const span = { start: entry.startMinutes, end: entry.endMinutes };
-                  const roomyLines = rawHeight > MIN_BLOCK_HEIGHT * 2 ? 3 : 1;
+                  const roomyLines = !isRail && rawHeight > MIN_BLOCK_HEIGHT * 2 ? 3 : 1;
                   // Whatever starts on top of this block leaves it only the time before that.
                   const titleLines = placement.split || placement.visibleMinutes === null
                     ? roomyLines
@@ -389,12 +428,15 @@ export function MultiDayTimeline({
                         styles.block,
                         isTask ? styles.blockTask : styles.blockEvent,
                         tint !== null && { backgroundColor: tint, borderLeftColor: color },
+                        isRail && styles.railHeader,
                         {
-                          top: at(entry.startMinutes),
+                          top: at(entry.labelMinutes),
                           height: blockHeight,
                           ...(placement.split
-                            ? { left: `${(100 / entry.laneCount) * entry.lane}%` as const, width: `${100 / entry.laneCount}%` as const }
-                            : { left: placement.depth * CASCADE_STEP, right: 0, zIndex: placement.order }),
+                            ? columnWidth > 0
+                              ? laneBox(entry, columnWidth, RAIL_STEP)
+                              : { left: `${(100 / entry.laneCount) * entry.lane}%` as const, width: `${100 / entry.laneCount}%` as const }
+                            : { left: inset + placement.depth * CASCADE_STEP, right: 0, zIndex: placement.order }),
                         },
                         placement.overlays && !placement.split && styles.blockOverlay,
                         beingDragged && styles.blockLifted,
@@ -407,7 +449,9 @@ export function MultiDayTimeline({
                       onLongPress={movable ? () => beginDrag('move', entry.eventId, index, span) : undefined}
                       delayLongPress={interaction.delayLongPress}
                       accessibilityRole="button"
-                      accessibilityLabel={`${entry.title}, ${timeLabel}${isTask ? ', task' : ''}`}
+                      accessibilityLabel={`${entry.title}, ${timeLabel}${isRail
+                        ? ` to ${formatTimeOfDay(new Date(column.dayStart.getTime() + entry.endMinutes * 60000), use24Hour)}`
+                        : ''}${isTask ? ', task' : ''}`}
                       accessibilityHint={movable ? 'Touch and hold, then drag, to move it to another time or day.' : undefined}
                     >
                       <Text style={styles.blockTitle} numberOfLines={titleLines}>
@@ -415,7 +459,7 @@ export function MultiDayTimeline({
                       </Text>
                       {/* The grip at the foot, its own press target so a hold
                           on it stretches rather than moves. */}
-                      {movable && blockHeight >= MIN_GRIP_BLOCK_HEIGHT && (
+                      {movable && !isRail && blockHeight >= MIN_GRIP_BLOCK_HEIGHT && (
                         <Pressable
                           style={styles.gripArea}
                           onLongPress={() => beginDrag('resize', entry.eventId, index, span)}
@@ -507,11 +551,14 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   gutter: {
     width: GUTTER_WIDTH,
   },
+  // The weekday and the date on one line, so the days take one row from the
+  // hour grid rather than two.
   headerCell: {
     flex: 1,
+    flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.xxs,
-    minHeight: 44,
+    gap: spacing.xsm,
+    minHeight: 32,
     justifyContent: 'center',
   },
   weekday: {
@@ -524,9 +571,9 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     color: colors.accentText,
   },
   dateCircle: {
-    minWidth: 30,
-    height: 30,
-    borderRadius: 15,
+    minWidth: 26,
+    height: 26,
+    borderRadius: 13,
     paddingHorizontal: spacing.xs,
     alignItems: 'center',
     justifyContent: 'center',
@@ -535,7 +582,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     backgroundColor: colors.accentFill,
   },
   dateText: {
-    fontSize: font.lg,
+    fontSize: font.md,
     fontWeight: fontWeight.semibold,
     color: colors.text,
   },
@@ -620,6 +667,25 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   },
   column: {
     flex: 1,
+  },
+  // A long entry's line (TimelineEntry.rail), in the color its block's edge would have been.
+  // Square at the top, where it meets its header's edge.
+  railLine: {
+    position: 'absolute',
+    width: RAIL_WIDTH,
+    borderBottomLeftRadius: radius.full,
+    borderBottomRightRadius: radius.full,
+    backgroundColor: colors.textSecondary,
+  },
+  // Its left edge is as wide as the line under it, and square at the foot
+  // where the line carries on, so the two read as one stroke.
+  railHeader: {
+    borderLeftWidth: RAIL_WIDTH,
+    borderTopLeftRadius: 2,
+    borderBottomLeftRadius: 0,
+  },
+  railLineTask: {
+    backgroundColor: colors.accent,
   },
   columnDivided: {
     borderLeftWidth: border.hairline,

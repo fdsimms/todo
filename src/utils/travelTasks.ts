@@ -921,7 +921,7 @@ export function travelArrivalNote(
   task: Pick<Task, 'generatedKind' | 'generatedSourceId' | 'reminderTime'>,
   minutes: number | null,
   format: (ms: number) => string,
-): { text: string; late: boolean } | null {
+): { text: string; late: boolean; arriveAt: string; startsAt: string; lateMinutes: number } | null {
   const sourceId = travelSourceOf(task);
   if (!sourceId || minutes === null || !task.reminderTime) return null;
   const startMs = travelSourceStart(sourceId);
@@ -929,8 +929,10 @@ export function travelArrivalNote(
   if (startMs === null || !Number.isFinite(leaveMs)) return null;
   const arriveMs = leaveMs + Math.max(1, Math.round(minutes)) * 60000;
   const lateMinutes = Math.round((arriveMs - startMs) / 60000);
+  const arriveAt = format(arriveMs);
+  const startsAt = format(startMs);
   if (lateMinutes > 0) {
-    return { text: `Arrive ${format(arriveMs)}, ${lateMinutes} min after it starts at ${format(startMs)}`, late: true };
+    return { text: `Arrive ${arriveAt}, ${lateMinutes} min after it starts at ${startsAt}`, late: true, arriveAt, startsAt, lateMinutes };
   }
-  return { text: `Arrive ${format(arriveMs)}`, late: false };
+  return { text: `Arrive ${arriveAt}`, late: false, arriveAt, startsAt, lateMinutes: 0 };
 }
