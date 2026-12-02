@@ -101,7 +101,7 @@ export interface BusyInterval {
  * shows in no calendar UI — counting one would mean the app says the day has
  * three things on it while every other app on the phone says two.
  */
-export function isLiveEvent(event: BusyEvent): boolean {
+export function isLiveEvent(event: Pick<BusyEvent, 'status'>): boolean {
   return event.status !== 'canceled';
 }
 

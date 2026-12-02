@@ -543,17 +543,19 @@ export interface EventWindow {
  * Wrong in the rare case (one occurrence of a series cancelled with another
  * still in range), and then the cost is one task not written.
  */
-function movedFromHandled(
-  event: BusyEvent,
+export type OccurrenceStub = Pick<BusyEvent, 'id' | 'externalId' | 'start' | 'status'>;
+
+export function movedFromHandled(
+  event: Pick<BusyEvent, 'id' | 'externalId' | 'start'>,
   ruleId: string,
   handled: Readonly<HandledEventTasks>,
-  events: readonly BusyEvent[],
+  events: readonly OccurrenceStub[],
   now: Date,
   window: EventWindow,
 ): boolean {
   const ids = new Set([event.externalId || event.id, event.id]);
   const nowMs = now.getTime();
-  const sameEvent = (e: BusyEvent) => isLiveEvent(e) && (ids.has(e.externalId || e.id) || ids.has(e.id));
+  const sameEvent = (e: OccurrenceStub) => isLiveEvent(e) && (ids.has(e.externalId || e.id) || ids.has(e.id));
   let sawOld = false;
   for (const key of Object.keys(handled)) {
     const parsed = parseEventTaskSourceId(key);
