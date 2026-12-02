@@ -60,14 +60,19 @@ completions, which made it read as one more task list. What it does now:
   Schedule the two weeks from today. Switching to Schedule moves the month to today's, which keeps
   that range short. Week was once dropped for Schedule and came back as a time grid, which shows
   something no other view does (the whole week's busy stretches at once) rather than a second list.
-- **3 Day** (`MultiDayTimeline`) is `buildDayTimeline` for each day on one shared axis; a
+- **3 Day** (`MultiDayTimeline`, with its header `MultiDayHeader` drawn above the scroll so it stays in view) is `buildDayTimeline` for each day on one shared axis; a
   column's header opens that day in the Day view. Its columns are a third of the width, so it
   spends the width on titles: 4pt side margins, a one-line hour gutter, and overlaps that
   **cascade** (`cascadeEntries`: a later start sits on top, offset 22pt, at an opaque fill) where
   Day splits them into lanes, because a half-width lane left about 40pt of text. A stack only
   works while every covered title keeps its first line, so a run of overlaps splits into lanes
   after all when a later start is within 20 minutes of an earlier one, or when it is five deep.
-  An all-day event on several days is one bar across them (`layoutAllDay`).
+  An all-day event on several days is one bar across them (`layoutAllDay`). The header is
+  folded to one all-day row, and the rest sit behind a "+N" toggle in the hour gutter (the
+  bars stay lined up with their days, which a toggle at the row's end would not allow). Its
+  parent keys it on the first day, so paging folds it again. A day with any all-day event also
+  gets a line down its column's left edge, one slot of `RAIL_STEP`, so one folded out of sight is
+  still noticed.
 - **Week** is `MultiDayTimeline` with seven columns, the week holding the selected day from
   `weekStartsOn` (so its days are always inside the grid's range), paged a week at a time. A
   column is about 50pt, so it never splits into lanes and never draws more than two entries at

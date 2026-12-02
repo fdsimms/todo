@@ -1,10 +1,12 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { PanResponder, Pressable, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { format } from 'date-fns/format';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useColors } from '../theme/ThemeContext';
 import { border, flattenOverlay, font, fontWeight, interaction, radius, spacing, textScale, type Colors } from '../theme';
 import { formatTimeOfDay } from '../utils/dateUtils';
 import { haptics } from '../utils/haptics';
+import { animateLayout } from '../utils/layoutAnimation';
 import { layoutAllDay } from '../utils/allDaySpans';
 import {
   capOverlaps,
@@ -44,10 +46,11 @@ const MAX_LOCATION_LINES = 3;
 /** One rail's share of a column's left edge (TimelineEntry.rail): its line and a point either side. */
 const RAIL_STEP = 5;
 const RAIL_WIDTH = 3;
+/** The fold toggle's chevron: small enough for "+3" and the arrow to share the 36pt gutter. */
+const MORE_CHEVRON = 12;
 /** A rail's header, drawn a line tall; its line starts at its foot. */
 const RAIL_HEADER_HEIGHT = Math.max(MIN_BLOCK_HEIGHT, (RAIL_HEADER_MINUTES / 60) * HOUR_HEIGHT - BLOCK_GAP);
 /** How many all-day events a column shows before the rest are a count. */
-const MAX_ALL_DAY = 2;
 /** How long a new event made by a long-press that never moved is, in minutes. */
 const PLACEHOLDER_MINUTES = 60;
 /** A block this short has no room for a grip to stretch it by. */
@@ -84,11 +87,10 @@ interface Props {
   columns: readonly MultiDayColumn[];
   use24Hour: boolean;
   eventColor: (eventId: string) => string | undefined;
+  /** A day's "+N" badge on a crowded block opens that day. */
   onPressDay: (dayKey: string) => void;
   onPressEvent: (dayKey: string, eventId: string) => void;
-  onPressAllDay: (dayKey: string, event: BusyEvent) => void;
   onPressTask: (taskId: string) => void;
-  onPressUntimed: (dayKey: string) => void;
   /** An empty stretch of a column tapped, with the minute it snaps to and the touch's page position. */
   onPressSlot?: (dayKey: string, minutes: number, pageX: number, pageY: number) => void;
   /**
@@ -134,7 +136,7 @@ interface Props {
  * aim at.
  */
 export function MultiDayTimeline({
-  columns, use24Hour, eventColor, onPressDay, onPressEvent, onPressAllDay, onPressTask, onPressUntimed, onPressSlot,
+  columns, use24Hour, eventColor, onPressDay, onPressEvent, onPressTask, onPressSlot,
   placeholder = null, canMoveEvent, onHoldLockedEvent, onCreateRange, onRescheduleEvent, onDragStateChange, maxVisible,
 }: Props) {
   const colors = useColors();
@@ -248,106 +250,12 @@ export function MultiDayTimeline({
     hourMarks.push({ minutes: m, label: format(new Date(origin.getTime() + m * 60000), use24Hour ? 'HH:mm' : 'h a') });
   }
 
-  const allDayLayout = useMemo(() => layoutAllDay(columns.map(c => c.timeline.allDay), MAX_ALL_DAY), [columns]);
-  const showCaptions = columns.some((c, i) => allDayLayout.hidden[i] > 0 || c.untimed > 0);
-
   // A rail's header takes a stronger tint (30%), so it reads as the head of its line.
   const tintFor = (color: string | undefined, alpha = '33'): string | null =>
     color && /^#[0-9a-fA-F]{6}$/.test(color) ? flattenOverlay(`${color}${alpha}`, colors.bg) : null;
 
   return (
     <View>
-      {/* The days' names, each a way into that day on its own. */}
-      <View style={styles.headerRow}>
-        <View style={styles.gutter} />
-        {columns.map(column => (
-          <TouchableOpacity
-            key={column.key}
-            style={[styles.headerCell, narrow && styles.headerCellNarrow]}
-            activeOpacity={interaction.activeOpacity}
-            onPress={() => onPressDay(column.key)}
-            hitSlop={{ top: spacing.xsm, bottom: spacing.xsm }}
-            accessibilityRole="button"
-            accessibilityLabel={`${format(column.date, 'EEEE, MMMM d')}. Opens the day.`}
-          >
-            <Text maxFontSizeMultiplier={textScale.badge} style={[styles.weekday, column.isToday && styles.weekdayToday]}>
-              {format(column.date, 'EEE').toUpperCase()}
-            </Text>
-            <View style={[styles.dateCircle, column.isToday && styles.dateCircleToday]}>
-              <Text maxFontSizeMultiplier={textScale.badge} style={[styles.dateText, column.isToday && styles.dateTextToday]}>
-                {column.date.getDate()}
-              </Text>
-            </View>
-          </TouchableOpacity>
-        ))}
-      </View>
-
-      {/* What has no time: all-day events, one bar across the days it covers,
-          then the count of untimed tasks under each day. */}
-      <View style={styles.offAxis}>
-        {allDayLayout.rows.map((row, rowIndex) => {
-          const segments: React.ReactNode[] = [];
-          let cursor = 0;
-          for (const bar of row) {
-            if (bar.startColumn > cursor) {
-              segments.push(<View key={`gap-${cursor}`} style={{ flex: bar.startColumn - cursor }} />);
-            }
-            const color = eventColor(bar.event.id);
-            const day = columns[bar.startColumn];
-            segments.push(
-              <View key={`${bar.event.id}:${bar.event.start}:${bar.startColumn}`} style={{ flex: bar.span }}>
-                <HoverTouchable
-                  style={[styles.allDayChip, { backgroundColor: tintFor(color) ?? flattenOverlay(colors.accentSubtle, colors.bg) }]}
-                  activeOpacity={interaction.activeOpacity}
-                  onPress={() => onPressAllDay(day.key, bar.event)}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${bar.event.title || 'Event'}, all day${bar.span > 1 ? `, ${bar.span} days` : ''}`}
-                >
-                  <Text style={styles.allDayText} numberOfLines={1}>{bar.event.title || 'Event'}</Text>
-                </HoverTouchable>
-              </View>,
-            );
-            cursor = bar.startColumn + bar.span;
-          }
-          return (
-            <View key={rowIndex} style={styles.offAxisRow}>
-              <View style={styles.gutter} />
-              <View style={styles.allDayTrack}>{segments}</View>
-            </View>
-          );
-        })}
-        {showCaptions && (
-          <View style={styles.offAxisRow}>
-            <View style={styles.gutter} />
-            {columns.map((column, i) => {
-              const more = allDayLayout.hidden[i];
-              return (
-                <View key={column.key} style={styles.offAxisCell}>
-                  {more > 0 && (
-                    <Text style={[styles.moreText, narrow && styles.captionNarrow]} numberOfLines={1}>
-                      +{more}{narrow ? '' : ' more'}
-                    </Text>
-                  )}
-                  {column.untimed > 0 && (
-                    <HoverTouchable
-                      style={styles.untimedChip}
-                      activeOpacity={interaction.activeOpacity}
-                      onPress={() => onPressUntimed(column.key)}
-                      accessibilityRole="button"
-                      accessibilityLabel={`${column.untimed} ${column.untimed === 1 ? 'task' : 'tasks'} without a time on ${format(column.date, 'EEEE')}`}
-                    >
-                      <Text style={[styles.untimedText, narrow && styles.captionNarrow]} numberOfLines={1}>
-                        {narrow ? column.untimed : `${column.untimed} ${column.untimed === 1 ? 'task' : 'tasks'} ›`}
-                      </Text>
-                    </HoverTouchable>
-                  )}
-                </View>
-              );
-            })}
-          </View>
-        )}
-      </View>
-
       <View
         style={[styles.axis, { height: axisHeight }]}
         {...responder.panHandlers}
@@ -376,6 +284,9 @@ export function MultiDayTimeline({
             const cascade = narrow
               ? capOverlaps(column.timeline.entries, maxVisible).map(c => ({ ...c, split: false }))
               : cascadeEntries(column.timeline.entries).map(c => ({ ...c, hidden: false, more: 0 }));
+            // A day with an all-day event gets a line down its left edge, so
+            // one that is folded away in the header is still noticed.
+            const shift = column.timeline.allDay.length > 0 ? RAIL_STEP : 0;
             return (
               <View key={column.key} style={[styles.column, index > 0 && styles.columnDivided]}>
                 {(onPressSlot || onCreateRange) && (
@@ -399,6 +310,16 @@ export function MultiDayTimeline({
                       : undefined}
                   />
                 )}
+                {shift > 0 && (
+                  <View
+                    pointerEvents="none"
+                    accessibilityElementsHidden
+                    importantForAccessibility="no"
+                    style={styles.allDayRail}
+                  />
+                )}
+                {/* Everything else starts one slot in from that line. */}
+                <View style={[StyleSheet.absoluteFill, { left: shift }]} pointerEvents="box-none">
                 {/* A long entry's line down the column's left edge, under its
                     header. Not a touch target: too thin to aim at, and the
                     header is one. */}
@@ -468,7 +389,7 @@ export function MultiDayTimeline({
                           height: blockHeight,
                           ...(placement.split
                             ? columnWidth > 0
-                              ? laneBox(entry, columnWidth, RAIL_STEP)
+                              ? laneBox(entry, columnWidth - shift, RAIL_STEP)
                               : { left: `${(100 / entry.laneCount) * entry.lane}%` as const, width: `${100 / entry.laneCount}%` as const }
                             : { left: inset + placement.depth * cascadeStep, right: 0, zIndex: placement.order }),
                         },
@@ -602,6 +523,7 @@ export function MultiDayTimeline({
                     <View style={styles.nowRule} />
                   </View>
                 )}
+                </View>
               </View>
             );
           })}
@@ -611,7 +533,155 @@ export function MultiDayTimeline({
   );
 }
 
+interface HeaderProps {
+  columns: readonly MultiDayColumn[];
+  eventColor: (eventId: string) => string | undefined;
+  onPressDay: (dayKey: string) => void;
+  onPressAllDay: (dayKey: string, event: BusyEvent) => void;
+  onPressUntimed: (dayKey: string) => void;
+  /** Seven columns (the Week view): the day names stack and the captions shrink to bare counts. */
+  narrow?: boolean;
+}
+
+/**
+ * The 3 Day and Week views' header: the days' names, the all-day bars and the untimed
+ * counts. It is its own component so the screen can draw it above the scrolling
+ * timeline and keep it in view, as Google Calendar does.
+ */
+export function MultiDayHeader({ columns, eventColor, onPressDay, onPressAllDay, onPressUntimed, narrow = false }: HeaderProps) {
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  // Folded, one row of all-day events and a pill for the rest; the screen
+  // keys this component on the first day, so paging folds it again.
+  const [expanded, setExpanded] = useState(false);
+  const { rows: allDayRows, more } = useMemo(() => {
+    const days = columns.map(c => c.timeline.allDay);
+    const all = layoutAllDay(days, Number.MAX_SAFE_INTEGER);
+    const first = layoutAllDay(days, 1);
+    const total = all.rows.reduce((n, r) => n + r.length, 0);
+    return { rows: { all: all.rows, first: first.rows }, more: total - (first.rows[0]?.length ?? 0) };
+  }, [columns]);
+  const shownRows = expanded ? allDayRows.all : allDayRows.first;
+  const showCaptions = columns.some(c => c.untimed > 0);
+
+  // A rail's header takes a stronger tint (30%), so it reads as the head of its line.
+  const tintFor = (color: string | undefined, alpha = '33'): string | null =>
+    color && /^#[0-9a-fA-F]{6}$/.test(color) ? flattenOverlay(`${color}${alpha}`, colors.bg) : null;
+
+
+  return (
+    <View style={styles.header}>
+      {/* The days' names, each a way into that day on its own. */}
+      <View style={styles.headerRow}>
+        <View style={styles.gutter} />
+        {columns.map(column => (
+          <TouchableOpacity
+            key={column.key}
+            style={[styles.headerCell, narrow && styles.headerCellNarrow]}
+            activeOpacity={interaction.activeOpacity}
+            onPress={() => onPressDay(column.key)}
+            hitSlop={{ top: spacing.xsm, bottom: spacing.xsm }}
+            accessibilityRole="button"
+            accessibilityLabel={`${format(column.date, 'EEEE, MMMM d')}. Opens the day.`}
+          >
+            <Text maxFontSizeMultiplier={textScale.badge} style={[styles.weekday, column.isToday && styles.weekdayToday]}>
+              {format(column.date, 'EEE').toUpperCase()}
+            </Text>
+            <View style={[styles.dateCircle, column.isToday && styles.dateCircleToday]}>
+              <Text maxFontSizeMultiplier={textScale.badge} style={[styles.dateText, column.isToday && styles.dateTextToday]}>
+                {column.date.getDate()}
+              </Text>
+            </View>
+          </TouchableOpacity>
+        ))}
+      </View>
+
+      {/* What has no time: all-day events, one bar across the days it covers,
+          then the count of untimed tasks under each day. */}
+      <View style={styles.offAxis}>
+        {shownRows.map((row, rowIndex) => {
+          const segments: React.ReactNode[] = [];
+          let cursor = 0;
+          for (const bar of row) {
+            if (bar.startColumn > cursor) {
+              segments.push(<View key={`gap-${cursor}`} style={{ flex: bar.startColumn - cursor }} />);
+            }
+            const color = eventColor(bar.event.id);
+            const day = columns[bar.startColumn];
+            segments.push(
+              <View key={`${bar.event.id}:${bar.event.start}:${bar.startColumn}`} style={{ flex: bar.span }}>
+                <HoverTouchable
+                  style={[styles.allDayChip, { backgroundColor: tintFor(color) ?? flattenOverlay(colors.accentSubtle, colors.bg) }]}
+                  activeOpacity={interaction.activeOpacity}
+                  onPress={() => onPressAllDay(day.key, bar.event)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${bar.event.title || 'Event'}, all day${bar.span > 1 ? `, ${bar.span} days` : ''}`}
+                >
+                  <Text style={styles.allDayText} numberOfLines={1}>{bar.event.title || 'Event'}</Text>
+                </HoverTouchable>
+              </View>,
+            );
+            cursor = bar.startColumn + bar.span;
+          }
+          return (
+            <View key={rowIndex} style={styles.offAxisRow}>
+              {/* The toggle sits in the gutter so the bars stay lined up with their days. */}
+              <View style={styles.gutter}>
+                {rowIndex === 0 && more > 0 && (
+                  <HoverTouchable
+                    style={styles.moreToggle}
+                    activeOpacity={interaction.activeOpacity}
+                    onPress={() => { haptics.tap(); animateLayout(); setExpanded(e => !e); }}
+                    accessibilityRole="button"
+                    accessibilityLabel={expanded
+                      ? 'Show fewer all-day events'
+                      : `${more} more all-day ${more === 1 ? 'event' : 'events'}. Shows them all.`}
+                  >
+                    {!expanded && <Text style={styles.moreToggleText}>+{more}</Text>}
+                    <Ionicons name={expanded ? 'chevron-up' : 'chevron-down'} size={MORE_CHEVRON} color={colors.textSecondary} />
+                  </HoverTouchable>
+                )}
+              </View>
+              <View style={styles.allDayTrack}>{segments}</View>
+            </View>
+          );
+        })}
+        {showCaptions && (
+          <View style={styles.offAxisRow}>
+            <View style={styles.gutter} />
+            {columns.map(column => {
+              return (
+                <View key={column.key} style={styles.offAxisCell}>
+                  {column.untimed > 0 && (
+                    <HoverTouchable
+                      style={styles.untimedChip}
+                      activeOpacity={interaction.activeOpacity}
+                      onPress={() => onPressUntimed(column.key)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${column.untimed} ${column.untimed === 1 ? 'task' : 'tasks'} without a time on ${format(column.date, 'EEEE')}`}
+                    >
+                      <Text style={[styles.untimedText, narrow && styles.captionNarrow]} numberOfLines={1}>
+                        {narrow ? column.untimed : `${column.untimed} ${column.untimed === 1 ? 'task' : 'tasks'} ›`}
+                      </Text>
+                    </HoverTouchable>
+                  )}
+                </View>
+              );
+            })}
+          </View>
+        )}
+      </View>
+    </View>
+  );
+}
+
+
 const makeStyles = (colors: Colors) => StyleSheet.create({
+  // Opaque, so the timeline scrolls out of sight behind it.
+  header: {
+    backgroundColor: colors.bg,
+    paddingBottom: spacing.xs,
+  },
   headerRow: {
     flexDirection: 'row',
     paddingHorizontal: EDGE_INSET,
@@ -665,7 +735,6 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   },
   offAxis: {
     gap: 3,
-    marginBottom: spacing.sm,
   },
   offAxisRow: {
     flexDirection: 'row',
@@ -691,10 +760,23 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     fontWeight: fontWeight.semibold,
     color: colors.text,
   },
-  moreText: {
+  // The fold toggle, in the gutter beside the first all-day row. Its chevron is
+  // centered on the pill, with the count to its left only while folded.
+  moreToggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 1,
+    alignSelf: 'stretch',
+    marginRight: 2,
+    minHeight: 22,
+    borderRadius: radius.sm,
+    backgroundColor: colors.bgSecondary,
+  },
+  moreToggleText: {
     fontSize: font.xxs,
+    fontWeight: fontWeight.semibold,
     color: colors.textSecondary,
-    paddingHorizontal: spacing.xsm,
   },
   untimedChip: {
     borderRadius: radius.sm,
@@ -770,6 +852,16 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   },
   // A long entry's line (TimelineEntry.rail), in the color its block's edge would have been.
   // Square at the top, where it meets its header's edge.
+  // An all-day event somewhere on the day, in the column's own left edge.
+  allDayRail: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    bottom: 0,
+    width: RAIL_WIDTH,
+    borderRadius: RAIL_WIDTH / 2,
+    backgroundColor: colors.accent,
+  },
   railLine: {
     position: 'absolute',
     width: RAIL_WIDTH,
