@@ -3,6 +3,7 @@ import { Animated, Easing, Keyboard, type LayoutChangeEvent } from 'react-native
 import { animation } from '../theme';
 import { sheetTravel } from '../utils/sheetMotion';
 import { useSheetHiddenOffset } from './useSheetHiddenOffset';
+import { landingDuration } from '../utils/linkLanding';
 
 /** Accelerating out, the way a card leaves on iOS. */
 const EXIT_EASING = Easing.bezier(0.4, 0, 1, 1);
@@ -95,7 +96,7 @@ export function useSheetMotion(visible: boolean) {
     awaitingLayout.current = false;
     clearFallback();
     Animated.timing(translateY, {
-      toValue: travel(), duration: animation.duration.sheetExit, easing: EXIT_EASING, useNativeDriver: true,
+      toValue: travel(), duration: landingDuration(animation.duration.sheetExit), easing: EXIT_EASING, useNativeDriver: true,
     }).start(() => after?.());
   };
 
@@ -104,10 +105,10 @@ export function useSheetMotion(visible: boolean) {
     clearFallback();
     Animated.parallel([
       Animated.timing(translateY, {
-        toValue: travel(), duration: animation.duration.sheetExit, easing: EXIT_EASING, useNativeDriver: true,
+        toValue: travel(), duration: landingDuration(animation.duration.sheetExit), easing: EXIT_EASING, useNativeDriver: true,
       }),
       Animated.timing(backdropOpacity, {
-        toValue: 0, duration: animation.duration.sheetBackdropOut, useNativeDriver: true,
+        toValue: 0, duration: landingDuration(animation.duration.sheetBackdropOut), useNativeDriver: true,
       }),
     ]).start(() => after?.());
   };

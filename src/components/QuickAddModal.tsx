@@ -145,6 +145,7 @@ import { TextField } from './TextField';
 import { BUTTON_LABEL } from '../copy/shared';
 import { overlayCard } from '../utils/frameWidth';
 import { HoverTouchable } from './HoverTouchable';
+import { landingDuration } from '../utils/linkLanding';
 
 /** How long a draft left by tapping outside quick add waits to be picked up. */
 const QUICK_ADD_KEEP_DRAFT_MS = 10 * 60 * 1000;
@@ -455,9 +456,9 @@ export const QuickAddModal = React.memo(function QuickAddModal({
   const dismiss = (onDone?: () => void) => {
     Keyboard.dismiss();
     Animated.parallel([
-      Animated.timing(scaleAnim, { toValue: 0.95, duration: animation.duration.dismiss, useNativeDriver: true }),
-      Animated.timing(sheetOpacity, { toValue: 0, duration: animation.duration.dismiss, useNativeDriver: true }),
-      Animated.timing(backdropOpacity, { toValue: 0, duration: animation.duration.fast, useNativeDriver: true }),
+      Animated.timing(scaleAnim, { toValue: 0.95, duration: landingDuration(animation.duration.dismiss), useNativeDriver: true }),
+      Animated.timing(sheetOpacity, { toValue: 0, duration: landingDuration(animation.duration.dismiss), useNativeDriver: true }),
+      Animated.timing(backdropOpacity, { toValue: 0, duration: landingDuration(animation.duration.fast), useNativeDriver: true }),
     ]).start(() => {
       scaleAnim.setValue(0.95);
       sheetOpacity.setValue(0);

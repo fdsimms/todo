@@ -11,6 +11,7 @@ import { animation } from '../theme';
 import { haptics } from '../utils/haptics';
 import { runAfterPaint, type DeferredHandle } from '../utils/afterPaint';
 import { drawerWidthFor } from '../utils/frameWidth';
+import { landingDuration } from '../utils/linkLanding';
 
 // 85% of a phone rather than the 72% this used to be. The drawer is the only
 // thing on screen while it's open — everything behind it is blurred and dimmed
@@ -149,12 +150,12 @@ export function SideMenuDrawer({ visible, onClose, onNavigate, onOpenSettings, o
             // Same reasoning as `useSheetMotion`'s exit.
             Animated.timing(translateX, {
               toValue: -drawerWidthRef.current,
-              duration: animation.duration.sheetExit,
+              duration: landingDuration(animation.duration.sheetExit),
               useNativeDriver: true,
             }),
             Animated.timing(backdropOpacity, {
               toValue: 0,
-              duration: animation.duration.sheetBackdropOut,
+              duration: landingDuration(animation.duration.sheetBackdropOut),
               useNativeDriver: true,
             }),
           ];

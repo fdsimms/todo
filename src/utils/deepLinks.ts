@@ -1222,11 +1222,12 @@ export function useTaskDeepLinks(): void {
       // was open when the app was left. A silent add leaves the screen alone.
       // Both without animating, so the old screen doesn't slide away in view
       // first (see linkLanding.ts).
-      if (!added) requestDismissAllSheets({ instant: true });
+      // Landing starts first: the hand-animated sheets read it as they close.
       landInstantly(() => {
         openInAppUrl(url);
         landed?.();
       });
+      if (!added) requestDismissAllSheets({ instant: true });
     });
     // The launch link holds the splash until it has landed (linkLanding.ts),
     // and so does its absence. A link held for a demo doesn't: the splash

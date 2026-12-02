@@ -38,6 +38,7 @@ import type { TaskTemplate } from '../types';
 import { BUTTON_LABEL } from '../copy/shared';
 import { overlayCard } from '../utils/frameWidth';
 import { HoverTouchable } from './HoverTouchable';
+import { landingDuration } from '../utils/linkLanding';
 
 /** How long a name left by tapping outside waits to be picked up. */
 const QUICK_PROJECT_KEEP_TITLE_MS = 10 * 60 * 1000;
@@ -197,9 +198,9 @@ export function QuickAddProjectModal({
   const dismiss = () => {
     Keyboard.dismiss();
     Animated.parallel([
-      Animated.timing(scaleAnim, { toValue: 0.95, duration: animation.duration.dismiss, useNativeDriver: true }),
-      Animated.timing(sheetOpacity, { toValue: 0, duration: animation.duration.dismiss, useNativeDriver: true }),
-      Animated.timing(backdropOpacity, { toValue: 0, duration: animation.duration.fast, useNativeDriver: true }),
+      Animated.timing(scaleAnim, { toValue: 0.95, duration: landingDuration(animation.duration.dismiss), useNativeDriver: true }),
+      Animated.timing(sheetOpacity, { toValue: 0, duration: landingDuration(animation.duration.dismiss), useNativeDriver: true }),
+      Animated.timing(backdropOpacity, { toValue: 0, duration: landingDuration(animation.duration.fast), useNativeDriver: true }),
     ]).start(() => { scaleAnim.setValue(0.95); sheetOpacity.setValue(0); onClose(); });
   };
   const dismissKeepingTitle = () => {

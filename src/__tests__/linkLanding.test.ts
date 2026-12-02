@@ -1,4 +1,4 @@
-import { createLaunchSplashGate, isInstantLanding, landInstantly, subscribeInstantLanding } from '../utils/linkLanding';
+import { createLaunchSplashGate, isInstantLanding, landingDuration, landInstantly, subscribeInstantLanding } from '../utils/linkLanding';
 import type { DeferredHandle } from '../utils/afterPaint';
 
 // A hand-cranked stand-in for runAfterPaint: tasks wait until `flush` runs
@@ -54,6 +54,16 @@ describe('landInstantly', () => {
     expect(isInstantLanding()).toBe(true);
     flush();
     expect(isInstantLanding()).toBe(false);
+  });
+
+  it('shortens a hand-animated exit to nothing only while a link is landing', () => {
+    const { defer, flush } = manualDefer();
+    expect(landingDuration(250)).toBe(250);
+    landInstantly(() => {}, defer);
+    expect(landingDuration(250)).toBe(0);
+    flush();
+    flush();
+    expect(landingDuration(250)).toBe(250);
   });
 
   it('turns animations back on even when the navigation throws', () => {

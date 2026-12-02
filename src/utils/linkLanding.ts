@@ -19,8 +19,9 @@ import { runAfterPaint, TRANSITION_SETTLE_MS, type DeferredHandle } from './afte
  *   down, a card sliding off) and the slide in to the destination.
  *   `landInstantly` turns those animations off for the length of one link's
  *   navigation, so the old screen is replaced in one frame. The root stack
- *   reads `isInstantLanding` for its `animation`, and `SheetModal` closes
- *   without animating when `requestDismissAllSheets` asks it to.
+ *   reads `isInstantLanding` for its `animation`, `SheetModal` closes
+ *   without animating when `requestDismissAllSheets` asks it to, and every
+ *   hand-animated close times itself with `landingDuration`.
  */
 
 // ==== instant landing ====
@@ -35,6 +36,16 @@ function notifyInstant(): void {
 /** Whether a link's navigation is under way and should not animate. */
 export function isInstantLanding(): boolean {
   return instantDepth > 0;
+}
+
+/**
+ * A hand-animated sheet's exit duration: `ms`, or 0 while a link is landing, so
+ * the sheet goes in one frame rather than sliding away over the screen being
+ * replaced. For every close built on `Animated.timing` rather than a Modal's
+ * own `animationType` (`useSheetMotion`, `CardSheet`, the quick-add modals).
+ */
+export function landingDuration(ms: number): number {
+  return instantDepth > 0 ? 0 : ms;
 }
 
 /** For `useSyncExternalStore`. Returns the unsubscribe. */

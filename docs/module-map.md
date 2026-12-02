@@ -333,7 +333,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/lineWeight.ts` — lineWeightGrams, lineWeightText, panelForLine, WeightLookups, weightLookups, ingredientWeightText
 - `src/utils/linkClean.ts` — cleanLinkUrl, trackingParamNames
 - `src/utils/linkCleanPrompt.ts` — linkNeedsAnswer, acceptExistingLink, settledLink, askAboutLink, deferForLinkAnswer
-- `src/utils/linkLanding.ts` — isInstantLanding, subscribeInstantLanding, landInstantly, LAUNCH_SPLASH_BACKSTOP_MS, LAUNCH_SOURCES, LaunchSource, LaunchSplashGate, createLaunchSplashGate, launchSplash
+- `src/utils/linkLanding.ts` — isInstantLanding, landingDuration, subscribeInstantLanding, landInstantly, LAUNCH_SPLASH_BACKSTOP_MS, LAUNCH_SOURCES, LaunchSource, LaunchSplashGate, createLaunchSplashGate, launchSplash
 - `src/utils/listLineParse.ts` — LineParseContext, LineMarkerFields, lineMarkerFields, LineSuggestion, lineSuggestion, LinePending, NO_LINE_PENDING, confirmLineSuggestion, linePendingFields
 - `src/utils/listMode.ts` — sectionIsList, sectionListPatch, listItemFinder, isOpenEnded, listCountNote, LIST_ITEM_EDITOR_ROWS, listItemRowShown
 - `src/utils/liveActivity.ts` — TimerRunKind, TimerRun, buildTimerRuns, playRun, fastRun, useTimerLiveActivitySync
