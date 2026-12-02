@@ -252,25 +252,6 @@ struct TaskRowView: View {
     }
 }
 
-/// The small widget's last slot when there are more rows than it can hold.
-/// The small size drops the header count for room, so without this a list
-/// cut off at four reads the same as a list of four.
-struct MoreRowView: View {
-    let count: Int
-    let palette: WidgetPalette
-    let height: CGFloat
-
-    var body: some View {
-        Text("+\(count) more")
-            .font(.system(size: 11, weight: .medium))
-            .foregroundColor(palette.textSecondary)
-            .lineLimit(1)
-            // Lined up with the task titles, past the checkbox column.
-            .padding(.leading, 28 + 8)
-            .frame(height: height, alignment: .leading)
-    }
-}
-
 struct TodoTodayWidgetEntryView: View {
     var entry: TodoTodayProvider.Entry
     @Environment(\.colorScheme) var colorScheme
@@ -466,15 +447,10 @@ struct TodoTodayWidgetEntryView: View {
         // Small is one column; medium and large are two.
         let columns = family == .systemSmall ? 1 : 2
         // The next meeting takes the grid's last slot, so one task fewer fits.
-        let event = nextEvent
+        // The small size leaves it out: those rows are all tasks.
+        let event = family == .systemSmall ? nil : nextEvent
         let capacity = perColumn * columns - (event == nil ? 0 : 1)
-        // Only the small size says what's cut off. Its header has no count
-        // (see `header`), so four rows of a twelve-task day look like the
-        // whole day; medium and large already say "12 tasks" up top, and a
-        // row spent repeating that would be one task fewer on screen.
-        let overflows = family == .systemSmall && tasks.count > capacity
-        let shown = Array(tasks.prefix(max(0, overflows ? capacity - 1 : capacity)))
-        let moreCount = overflows ? tasks.count - shown.count : 0
+        let shown = Array(tasks.prefix(max(0, capacity)))
         let leftColumn = Array(shown.prefix(perColumn))
         let rightColumn = Array(shown.dropFirst(perColumn))
 
@@ -497,7 +473,7 @@ struct TodoTodayWidgetEntryView: View {
                         // each. Same reason the grid keeps its empty slots.
                         HStack(alignment: .top, spacing: WidgetLayout.columnGap) {
                             columnView(leftColumn, palette: palette, rowHeight: rowHeight,
-                                       moreCount: moreCount, footer: columns == 1 ? event : nil)
+                                       footer: columns == 1 ? event : nil)
                             if columns > 1 {
                                 columnView(rightColumn, palette: palette, rowHeight: rowHeight, footer: event)
                             }
@@ -516,7 +492,6 @@ struct TodoTodayWidgetEntryView: View {
         _ tasks: [WidgetTask],
         palette: WidgetPalette,
         rowHeight: CGFloat,
-        moreCount: Int = 0,
         footer: WidgetEvent? = nil
     ) -> some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -528,9 +503,6 @@ struct TodoTodayWidgetEntryView: View {
                     isDone: widgetRowDone(task, entry: entry),
                     height: rowHeight
                 )
-            }
-            if moreCount > 0 {
-                MoreRowView(count: moreCount, palette: palette, height: rowHeight)
             }
             Spacer(minLength: 0)
             // Pinned to the bottom slot, so it sits in the same place on a

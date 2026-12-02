@@ -345,6 +345,18 @@ export function describeLastPurchase(item: Pick<GroceryItem, 'lastPurchasedAt'>)
 }
 
 /**
+ * The card's "Added Nov 12" line: when the row first entered the pantry, so
+ * the person can tell a row they have had for weeks from one just restocked.
+ * Same `MMM d` shape as `describeLastPurchase`.
+ */
+export function describePantryAdded(item: Pick<GroceryItem, 'createdAt'>): string | null {
+  if (!item.createdAt) return null;
+  const at = new Date(item.createdAt);
+  if (Number.isNaN(at.getTime())) return null;
+  return `Added ${format(at, 'MMM d')}`;
+}
+
+/**
  * The doubt pill, or null for a card that hasn't got one.
  *
  * Only a `lapsed` or `pastUseBy` card carries one: it is the reason that card is at the front

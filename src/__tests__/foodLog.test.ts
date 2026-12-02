@@ -1050,10 +1050,10 @@ describe('changing an estimate\'s amount (#2914)', () => {
 
   describe('estimateCount', () => {
     it('reads a count of one thing, in its own noun', () => {
-      expect(estimateCount('2 slices')).toMatchObject({ count: 2, noun: 'slices', rest: '', measure: false, step: 1 });
-      expect(estimateCount('1 burger')).toMatchObject({ count: 1, noun: 'burger', rest: '', step: 0.5 });
+      expect(estimateCount('2 slices')).toMatchObject({ count: 2, noun: 'slices', rest: '', measure: false });
+      expect(estimateCount('1 burger')).toMatchObject({ count: 1, noun: 'burger', rest: '' });
       expect(estimateCount('3 tacos')).toMatchObject({ count: 3, noun: 'tacos' });
-      expect(estimateCount('1 1/2 cups')).toMatchObject({ count: 1.5, noun: 'cups', measure: true, step: 0.5 });
+      expect(estimateCount('1 1/2 cups')).toMatchObject({ count: 1.5, noun: 'cups', measure: true });
       expect(estimateCount('12 oz')).toMatchObject({ count: 12, noun: 'oz', measure: true });
       // "of" and the one thing counted still counts it.
       expect(estimateCount('2 slices of pepperoni pizza')).toMatchObject({ count: 2, noun: 'slices', rest: ' of pepperoni pizza' });

@@ -32,13 +32,24 @@ export function checkOnCallSwapTasks(): void {
 
   const now = new Date();
   const handled = pruneHandledEventTasks(settings.eventTaskHandled, now);
-  const matches = matchedOnCallSwaps(onCall.conflicts, now, handled, ON_CALL_SWAP_AHEAD_DAYS);
+  const matches = matchedOnCallSwaps(
+    onCall.conflicts,
+    now,
+    handled,
+    ON_CALL_SWAP_AHEAD_DAYS,
+    onCall.window ? { occurrences: onCall.occurrences, window: onCall.window } : undefined,
+  );
   const day = getCurrentDayStart();
   day.setHours(12, 0, 0, 0);
   const dueDate = day.toISOString();
 
   const next: HandledEventTasks = { ...handled };
   for (const match of matches) {
+    // A moved event keeps the task already written for it; only the new key is recorded.
+    if (match.carriedOver) {
+      next[match.sourceId] = match.endsAt;
+      continue;
+    }
     reconcileGeneratedTask({
       kind: 'onCallSwap',
       sourceId: match.sourceId,

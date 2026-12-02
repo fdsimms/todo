@@ -121,6 +121,50 @@ describe('matchedOnCallSwaps', () => {
   it('skips an event that is over', () => {
     expect(matchedOnCallSwaps([dinner], at(19), {}, 7)).toEqual([]);
   });
+
+  describe('a moved event', () => {
+    const window = { start: at(0, 0, 19), end: at(0, 0, 19 + 90) };
+    const stub = (e: BusyEvent) => ({ id: e.id, externalId: e.externalId, start: e.start, status: e.status });
+    const base = timed('Dinner', at(16), at(18), { id: 'dinner' });
+    const moved = timed('Dinner', at(15), at(17), { id: 'dinner' });
+    const handled = { [onCallSwapSourceId(base)]: base.end };
+
+    it('is carried over, so dragging it writes no second task', () => {
+      const [match] = matchedOnCallSwaps([moved], NOW, handled, 7, { occurrences: [stub(moved)], window });
+      expect(match.carriedOver).toBe(true);
+      expect(match.sourceId).toBe(onCallSwapSourceId(moved));
+    });
+    it('is carried over again on the next move, however many keys are handled', () => {
+      const again = timed('Dinner', at(14), at(16), { id: 'dinner' });
+      const both = { ...handled, [onCallSwapSourceId(moved)]: moved.end };
+      const [match] = matchedOnCallSwaps([again], NOW, both, 7, { occurrences: [stub(again)], window });
+      expect(match.carriedOver).toBe(true);
+    });
+    it('is carried over even when it now sits past the look-ahead', () => {
+      const far = timed('Dinner', at(15, 0, 30), at(17, 0, 30), { id: 'dinner' });
+      const [match] = matchedOnCallSwaps([far], NOW, handled, 7, { occurrences: [stub(far)], window });
+      expect(match.carriedOver).toBe(true);
+    });
+    it('is a new conflict when the old occurrence is still there, as in a series', () => {
+      const [match] = matchedOnCallSwaps([moved], NOW, handled, 7, {
+        occurrences: [stub(base), stub(moved)],
+        window,
+      });
+      expect(match.carriedOver).toBeUndefined();
+    });
+    it('is a new conflict when other occurrences of its id are in the window', () => {
+      const other = timed('Dinner', at(16, 0, 25), at(18, 0, 25), { id: 'dinner' });
+      const [match] = matchedOnCallSwaps([moved], NOW, handled, 7, {
+        occurrences: [stub(moved), stub(other)],
+        window,
+      });
+      expect(match.carriedOver).toBeUndefined();
+    });
+    it('is matched as before when the read context is not given', () => {
+      const [match] = matchedOnCallSwaps([moved], NOW, handled, 7);
+      expect(match.carriedOver).toBeUndefined();
+    });
+  });
 });
 
 describe('onCallSwapTitle', () => {
@@ -136,17 +180,29 @@ describe('onCallSwapContext', () => {
   const task = { generatedKind: 'onCallSwap' as const, generatedSourceId: onCallSwapSourceId(dinner) };
   const when = (e: { start: string }) => `at ${e.start}`;
   it('says when the event is while it still clashes', () => {
-    expect(onCallSwapContext(task, [dinner], true, NOW, when)).toEqual({ label: `at ${dinner.start}`, stale: false });
+    expect(onCallSwapContext(task, [dinner], true, NOW, when, [])).toEqual({ label: `at ${dinner.start}`, stale: false });
   });
   it('says it no longer conflicts once the event is gone or moved clear, before it starts', () => {
-    expect(onCallSwapContext(task, [], true, NOW, when)).toEqual({ label: 'No longer conflicts', stale: true });
+    expect(onCallSwapContext(task, [], true, NOW, when, [])).toEqual({ label: 'No longer conflicts', stale: true });
   });
   it('says nothing for an event that has started, or before the read has landed', () => {
-    expect(onCallSwapContext(task, [], true, at(17), when)).toBeNull();
-    expect(onCallSwapContext(task, [], false, NOW, when)).toBeNull();
+    expect(onCallSwapContext(task, [], true, at(17), when, [])).toBeNull();
+    expect(onCallSwapContext(task, [], false, NOW, when, [])).toBeNull();
+  });
+  it('follows a moved event to its new time, and says nothing is wrong', () => {
+    const moved = { ...dinner, start: at(15).toISOString(), end: at(17).toISOString() };
+    const stub = (e: BusyEvent) => ({ id: e.id, externalId: e.externalId, start: e.start, status: e.status });
+    expect(onCallSwapContext(task, [moved], true, NOW, when, [stub(moved)])).toEqual({ label: `at ${moved.start}`, stale: false });
+  });
+  it('does not guess which occurrence of a series a clash is, or follow a move that cleared', () => {
+    const moved = { ...dinner, start: at(15).toISOString(), end: at(17).toISOString() };
+    const other = { ...dinner, start: at(16, 0, 28).toISOString(), end: at(18, 0, 28).toISOString() };
+    const stub = (e: BusyEvent) => ({ id: e.id, externalId: e.externalId, start: e.start, status: e.status });
+    expect(onCallSwapContext(task, [moved], true, NOW, when, [stub(moved), stub(other)])).toEqual({ label: 'No longer conflicts', stale: true });
+    expect(onCallSwapContext(task, [], true, NOW, when, [stub(moved)])).toEqual({ label: 'No longer conflicts', stale: true });
   });
   it('is null for any other task', () => {
-    expect(onCallSwapContext({ generatedKind: null, generatedSourceId: null }, [dinner], true, NOW, when)).toBeNull();
-    expect(onCallSwapContext({ generatedKind: 'eventTask', generatedSourceId: task.generatedSourceId }, [dinner], true, NOW, when)).toBeNull();
+    expect(onCallSwapContext({ generatedKind: null, generatedSourceId: null }, [dinner], true, NOW, when, [])).toBeNull();
+    expect(onCallSwapContext({ generatedKind: 'eventTask', generatedSourceId: task.generatedSourceId }, [dinner], true, NOW, when, [])).toBeNull();
   });
 });
