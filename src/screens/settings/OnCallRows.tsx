@@ -7,6 +7,7 @@ import { FieldError } from '../../components/FieldError';
 import { animateLayout } from '../../utils/layoutAnimation';
 import { haptics } from '../../utils/haptics';
 import { cleanWords, onCallWordsProblem, splitTypedWords } from '../../utils/onCall';
+import { readSavedPlaces, type SavedPlace } from '../../utils/savedPlaces';
 import { SettingsRow } from './SettingsRow';
 import { SettingsChoiceTray } from './SettingsChoiceTray';
 import { makeSettingsStyles } from './settingsStyles';
@@ -36,8 +37,13 @@ export function OnCallRows({ calendars }: Props) {
   const onCallSwapTasks = useSettingsStore(s => s.onCallSwapTasks);
   const ignoredIds = useSettingsStore(s => s.onCallSwapIgnoredCalendarIds);
   const setIgnoredIds = useSettingsStore(s => s.setOnCallSwapIgnoredCalendarIds);
+  const homePlaceId = useSettingsStore(s => s.onCallSwapHomePlaceId);
+  const setHomePlaceId = useSettingsStore(s => s.setOnCallSwapHomePlaceId);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [ignoredOpen, setIgnoredOpen] = useState(false);
+  const [homeOpen, setHomeOpen] = useState(false);
+  // Read when the tray opens, so a place saved since this screen mounted is offered.
+  const [homePlaces, setHomePlaces] = useState<SavedPlace[]>(readSavedPlaces);
   const [typed, setTyped] = useState(() => onCallWords.join(', '));
   const typedRef = useRef(typed);
   typedRef.current = typed;
@@ -79,6 +85,14 @@ export function OnCallRows({ calendars }: Props) {
   const toggleIgnored = (id: string) => {
     haptics.tap();
     setIgnoredIds(ignoredIds.includes(id) ? ignoredIds.filter(c => c !== id) : [...ignoredIds, id]);
+  };
+
+  const home = homePlaces.find(p => p.id === homePlaceId) ?? null;
+  const toggleHome = (id: string) => {
+    haptics.tap();
+    setHomePlaceId(id === homePlaceId ? null : id);
+    animateLayout();
+    setHomeOpen(false);
   };
 
   return (
@@ -154,6 +168,34 @@ export function OnCallRows({ calendars }: Props) {
               onSelect={option => toggleIgnored(option.id)}
               emptyText="Pick the calendars to read above first."
               accessibilityLabelFor={option => `Skip ${option.title} for swap tasks`}
+            />
+          )}
+
+          <View style={styles.sep} />
+          <SettingsRow
+            entryId="onCallSwapHome"
+            icon="home-outline"
+            iconColor={home ? colors.accent : undefined}
+            label="Home"
+            hint="Events at this saved place, and video calls, never get a task to find someone to swap with."
+            value={home?.name}
+            stackValue
+            expanded={homeOpen}
+            onPress={() => {
+              animateLayout();
+              if (!homeOpen) setHomePlaces(readSavedPlaces());
+              setHomeOpen(open => !open);
+            }}
+            accessibilityLabel="Choose which saved place counts as home for swap tasks"
+          />
+          {homeOpen && (
+            <SettingsChoiceTray
+              caption="Home"
+              options={homePlaces.map(p => ({ id: p.id, title: p.name }))}
+              selectedId={homePlaceId}
+              onSelect={option => toggleHome(option.id)}
+              emptyText="No saved places yet. Save one when you add an event with a location, or in Settings, Saved places."
+              accessibilityLabelFor={option => `${option.title} is home`}
             />
           )}
         </>
