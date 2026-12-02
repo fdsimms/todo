@@ -633,6 +633,11 @@ export function MultiDayHeader({ columns, eventColor, onPressDay, onPressAllDay,
             );
             cursor = bar.startColumn + bar.span;
           }
+          // The days after the last bar. Without this spacer the bar's own flex
+          // is all that's left to share, so it stretches to the end of the row.
+          if (cursor < columns.length) {
+            segments.push(<View key="tail" style={{ flex: columns.length - cursor }} />);
+          }
           return (
             <View key={rowIndex} style={styles.offAxisRow}>
               {/* The toggle sits in the gutter so the bars stay lined up with their days. */}
