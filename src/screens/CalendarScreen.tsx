@@ -55,7 +55,7 @@ import { sameMealPlanEntries, useMealPlanStore } from '../store/useMealPlanStore
 import { useFocusRefreshedRead } from '../hooks/useFocusRefreshedRead';
 import { usePullToSearch } from '../hooks/usePullToSearch';
 import { DayTimeline } from '../components/DayTimeline';
-import { MultiDayTimeline, type MultiDayColumn } from '../components/MultiDayTimeline';
+import { MultiDayHeader, MultiDayTimeline, type MultiDayColumn } from '../components/MultiDayTimeline';
 import { buildDayTimeline } from '../utils/dayTimeline';
 import { sunLocationOn } from '../utils/visibilityUtils';
 import { eventsIn, type BusyEvent } from '../utils/calendarBusy';
@@ -1137,6 +1137,21 @@ export function CalendarScreen() {
       </View>
       )}
 
+      {/* The 3 Day view's days, all-day bars and task counts sit outside the
+          scroll, so they stay in view while the hours move, as in Google Calendar. */}
+      {viewMode === 'threeDay' && (
+        <MultiDayHeader
+          columns={multiDayColumns}
+          eventColor={multiDayEventColor}
+          onPressDay={key => { haptics.tap(); setSelectedKey(key); setViewMode('day'); }}
+          onPressAllDay={(key, event) => openEvent(key, event)}
+          onPressUntimed={key => {
+            const column = multiDayColumns.find(c => c.key === key);
+            untimedLinkFor(key, column?.untimed ?? 0)?.onPress();
+          }}
+        />
+      )}
+
       <ScrollView
         refreshControl={pullSearch.refreshControl}
         ref={detailScrollRef}
@@ -1152,14 +1167,8 @@ export function CalendarScreen() {
             columns={multiDayColumns}
             use24Hour={use24Hour}
             eventColor={multiDayEventColor}
-            onPressDay={key => { haptics.tap(); setSelectedKey(key); setViewMode('day'); }}
             onPressEvent={(key, eventId) => openEvent(key, eventsForDay(key).events.find(e => e.id === eventId) ?? null)}
-            onPressAllDay={(key, event) => openEvent(key, event)}
             onPressTask={taskId => handlePressTimelineTask(taskId)}
-            onPressUntimed={key => {
-              const column = multiDayColumns.find(c => c.key === key);
-              untimedLinkFor(key, column?.untimed ?? 0)?.onPress();
-            }}
             onPressSlot={handlePressSlotOn}
             placeholder={slotMenuOpen && slotMenu && slotDayKey !== null
               ? {

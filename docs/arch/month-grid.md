@@ -53,7 +53,7 @@ completions, which made it read as one more task list. What it does now:
   the month's grid, two days past it (so 3 Day starting on the grid's last cell has its other
   columns), and in Schedule the two weeks from today. Switching to Schedule moves the month to
   today's, which keeps that range short.
-- **3 Day** (`MultiDayTimeline`) is `buildDayTimeline` for each day on one shared axis; a
+- **3 Day** (`MultiDayTimeline`, with its header `MultiDayHeader` drawn above the scroll so it stays in view) is `buildDayTimeline` for each day on one shared axis; a
   column's header opens that day in the Day view. Its columns are a third of the width, so it
   spends the width on titles: 4pt side margins, a one-line hour gutter, and overlaps that
   **cascade** (`cascadeEntries`: a later start sits on top, offset 22pt, at an opaque fill) where
