@@ -583,7 +583,7 @@ export function TodayEventsSheet({ visible, onClose, events, calendarsById, titl
 
                 {detailsOpen && (
                   <View style={styles.reminderPanel}>
-                    <View style={styles.pillRow}>
+                    <View style={[styles.pillRow, people.length > 0 && styles.pillRowAboveDivider]}>
                       <InlineAction
                         icon="create-outline"
                         label="Edit event"
@@ -781,6 +781,9 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   rowPeople: { color: colors.textSecondary, fontSize: font.xs },
   panelHint: { color: colors.textSecondary, fontSize: font.xs, marginBottom: spacing.sm },
   pillRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
+  // The "Who it's with" row below draws a hairline on its top edge, so the
+  // pills need their own gap above it or they sit right on the line.
+  pillRowAboveDivider: { marginBottom: spacing.smd },
   detailRow: {
     flexDirection: 'row',
     alignItems: 'center',
