@@ -2,7 +2,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import { PanResponder, Pressable, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useColors } from '../theme/ThemeContext';
-import { border, flattenOverlay, font, fontWeight, interaction, radius, spacing, type Colors } from '../theme';
+import { border, flattenOverlay, font, fontWeight, interaction, lineHeight, radius, spacing, type Colors } from '../theme';
 import { formatTimeOfDay } from '../utils/dateUtils';
 import { haptics } from '../utils/haptics';
 import {
@@ -393,6 +393,7 @@ export function DayTimeline({
                 tint !== null && { backgroundColor: tint, borderLeftColor: color },
                 isRail && styles.railHeader,
                 { ...position, height: blockHeight },
+                rawHeight <= MIN_BLOCK_HEIGHT * 1.6 && styles.blockOneLine,
                 beingDragged && styles.blockLifted,
               ]}
               activeOpacity={interaction.activeOpacity}
@@ -611,7 +612,12 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   },
   blockTitle: {
     fontSize: font.xs,
+    lineHeight: lineHeight.xs,
     fontWeight: fontWeight.medium,
+  },
+  // A block with room for one line centres it rather than hanging it from the top.
+  blockOneLine: {
+    justifyContent: 'center',
   },
   blockTitleTask: { color: colors.text },
   blockTitleEvent: { color: colors.textSecondary },
