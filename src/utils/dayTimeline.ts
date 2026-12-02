@@ -60,9 +60,14 @@ export interface TimelineEntry {
   /** A task that is checked off. Always false for an event. */
   done: boolean;
   eventId: string | null;
-  /** Which column it sits in, and how many the overlapping run needs. */
-  lane: number;
-  laneCount: number;
+  /**
+   * Where it sits across the column when entries overlap, as fractions of the
+   * column's width (0 to 1). The width is one share of the most entries that
+   * run at once anywhere in its own span, so a short entry is not narrowed by a
+   * crowd that gathers elsewhere in the same run. See `assignLanes`.
+   */
+  laneLeft: number;
+  laneWidth: number;
   /**
    * A long entry (`RAIL_MIN_MINUTES` or more) is drawn as a one-line header
    * and a thin line down the column's left edge rather than as a block, so it
@@ -323,6 +328,9 @@ export function railInsetFor(
 /** Space left between two blocks that sit side by side, so they read as two cards. */
 export const LANE_GAP = 3;
 
+/** Float slack when asking whether a slot touches the column's left or right edge. */
+const EDGE_EPS = 1e-9;
+
 /**
  * The narrowest a task's block can be and still hold its checkbox beside the
  * title. Below it (a task sharing a column with another, the week view's
@@ -338,52 +346,77 @@ export function taskBoxFits(blockWidth: number): boolean {
 
 /**
  * Where a block sits across its column, in points: its inset past the rails,
- * then its lane's share of what is left, with `LANE_GAP` between neighbors.
+ * then its slot's share of what is left, with `LANE_GAP` between neighbors.
  * `step` is one rail's width.
  */
 export function laneBox(
-  entry: Pick<TimelineEntry, 'lane' | 'laneCount' | 'inset'>,
+  entry: Pick<TimelineEntry, 'laneLeft' | 'laneWidth' | 'inset'>,
   columnWidth: number,
   step: number,
 ): { left: number; width: number } {
   const start = entry.inset * step;
-  const room = Math.max(0, columnWidth - start - (entry.laneCount - 1) * LANE_GAP);
-  const width = room / entry.laneCount;
-  return { left: start + (width + LANE_GAP) * entry.lane, width };
+  const room = Math.max(0, columnWidth - start);
+  // Half the gap comes off each edge that has a neighbor, so none is cut where the block meets the column's edge.
+  const left = room * entry.laneLeft + (entry.laneLeft > EDGE_EPS ? LANE_GAP / 2 : 0);
+  const right = room * (entry.laneLeft + entry.laneWidth) - (entry.laneLeft + entry.laneWidth < 1 - EDGE_EPS ? LANE_GAP / 2 : 0);
+  return { left: start + left, width: Math.max(0, right - left) };
 }
 
 /**
- * Greedy column packing over a sorted run.
+ * Side-by-side slots for overlapping entries, sized per cluster rather than
+ * per run.
  *
- * An instant holds a slot for overlap purposes only, so a reminder landing
- * inside a meeting sits beside it rather than on top of it, while still
- * reporting `startMinutes === endMinutes` to the caller.
+ * An entry's width is one share of the most entries running at once anywhere
+ * in its own span, so two events that only meet each other are halves even when
+ * a longer event elsewhere in the same chain of overlaps has four beside it.
+ * (Sizing every entry of the chain by its widest point, as this once did, left
+ * a pair of short events a fifth of the column each.) Entries are placed in
+ * start order in the leftmost gap that no earlier overlapping entry holds and
+ * that is wide enough; when none is, they take the widest gap, so two blocks
+ * never share space. An instant holds a slot for overlap purposes only, so a
+ * reminder landing inside a meeting sits beside it rather than on top of it,
+ * while still reporting `startMinutes === endMinutes` to the caller.
  */
 function assignLanes(entries: TimelineEntry[]): void {
-  let run: TimelineEntry[] = [];
-  let runEnd = -1;
-
-  const closeRun = () => {
-    const laneCount = run.reduce((max, e) => Math.max(max, e.lane + 1), 0);
-    for (const entry of run) entry.laneCount = laneCount;
-    run = [];
-    runEnd = -1;
-  };
-
+  const EPS = 1e-9;
+  const placed: TimelineEntry[] = [];
   for (const entry of entries) {
-    const width = laneEnd(entry);
     const start = laneStart(entry);
-    if (run.length > 0 && start >= runEnd) closeRun();
-    const taken = new Set(
-      run.filter(e => laneEnd(e) > start).map(e => e.lane),
-    );
-    let lane = 0;
-    while (taken.has(lane)) lane += 1;
-    entry.lane = lane;
-    run.push(entry);
-    runEnd = Math.max(runEnd, width);
+    const end = laneEnd(entry);
+    const overlapping = entries.filter(f => f !== entry && laneStart(f) < end && laneEnd(f) > start);
+
+    // The busiest moment of this entry's own span: it, plus whatever is running at that minute.
+    let busiest = 1;
+    for (const t of [start, ...overlapping.map(laneStart).filter(m => m > start && m < end)]) {
+      const running = 1 + overlapping.filter(f => laneStart(f) <= t && laneEnd(f) > t).length;
+      busiest = Math.max(busiest, running);
+    }
+    const want = 1 / busiest;
+
+    // What the entries already placed beside it hold, left to right, and the gaps between.
+    const held = placed
+      .filter(f => laneEnd(f) > start)
+      .map(f => ({ from: f.laneLeft, to: f.laneLeft + f.laneWidth }))
+      .sort((a, b) => a.from - b.from);
+    const gaps: { from: number; to: number }[] = [];
+    let cursor = 0;
+    for (const h of held) {
+      if (h.from - cursor > EPS) gaps.push({ from: cursor, to: h.from });
+      cursor = Math.max(cursor, h.to);
+    }
+    if (1 - cursor > EPS) gaps.push({ from: cursor, to: 1 });
+
+    const fits = gaps.find(g => g.to - g.from >= want - EPS);
+    if (fits) {
+      entry.laneLeft = fits.from;
+      entry.laneWidth = want;
+    } else {
+      const widest = gaps.reduce((a, b) => (b.to - b.from > a.to - a.from ? b : a), { from: 0, to: 0 });
+      entry.laneLeft = widest.from;
+      entry.laneWidth = widest.to - widest.from;
+    }
+    placed.push(entry);
   }
-  if (run.length > 0) closeRun();
 }
 
 /** How many offsets deep a cascade goes before it gives up and splits the column. */
@@ -406,7 +439,7 @@ export interface CascadePlacement {
   visibleMinutes: number | null;
   /**
    * True when stacking this entry's overlap would hide a title, so it takes the
-   * entry's `lane` and `laneCount` column like the Day view does. Every entry of
+   * entry's `laneLeft` and `laneWidth` slot like the Day view does. Every entry of
    * an overlapping run answers the same.
    */
   split: boolean;
@@ -516,8 +549,8 @@ export function buildDayTimeline({ dayStart, tasks, events, sunLocation = null, 
           taskId: task.id,
           done: task.completed,
           eventId: blockEvent.id,
-          lane: 0,
-          laneCount: 1,
+          laneLeft: 0,
+          laneWidth: 1,
           rail: null,
           labelMinutes: 0,
           inset: 0,
@@ -542,8 +575,8 @@ export function buildDayTimeline({ dayStart, tasks, events, sunLocation = null, 
       taskId: task.id,
       done: task.completed,
       eventId: null,
-      lane: 0,
-      laneCount: 1,
+      laneLeft: 0,
+      laneWidth: 1,
       rail: null,
       labelMinutes: 0,
       inset: 0,
@@ -572,8 +605,8 @@ export function buildDayTimeline({ dayStart, tasks, events, sunLocation = null, 
       taskId: null,
       done: false,
       eventId: event.id,
-      lane: 0,
-      laneCount: 1,
+      laneLeft: 0,
+      laneWidth: 1,
       rail: null,
       labelMinutes: 0,
       inset: 0,

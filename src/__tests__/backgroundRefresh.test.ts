@@ -137,6 +137,9 @@ const mockFrankiState: { snapshot: object | null; refresh: () => Promise<void> }
     return Promise.resolve();
   },
 };
+// Whether this device last synced before today began (catchUpWaitsNow), which
+// is when the executor syncs before the passes as well as after them.
+let mockCatchUpWaits = false;
 const mockSyncState = {
   initialize: mockRecord('initializeSync'),
   syncNow: async () => { mockCalls.push('syncNow'); return null; },
@@ -207,6 +210,7 @@ jest.mock('../store/useSyncStore', () => {
   return {
     useSyncStore: { getState: () => mockSyncState },
     registerSyncReload: (reload: SyncReload) => { registered.reload = reload; },
+    syncBeforeCatchUp: async () => { if (mockCatchUpWaits) mockCalls.push('syncBeforeCatchUp'); },
     mockRegistered: registered,
   };
 });
@@ -501,6 +505,20 @@ describe('the background task executor', () => {
     await executor()();
     // Pushing first would publish the state the app went to sleep in: the
     // passes are what write the rows worth sending.
+    expect(mockCalls.indexOf('syncNow')).toBeGreaterThan(mockCalls.indexOf('writeWidgetSnapshot'));
+  });
+
+  it('syncs before the passes too when it has not synced since today began', async () => {
+    mockCatchUpWaits = true;
+    try {
+      await executor()();
+    } finally {
+      mockCatchUpWaits = false;
+    }
+    // The passes acting on stale rows would stamp them over what the other
+    // devices did (catchUpSync.ts), so the pull comes first.
+    expect(mockCalls.indexOf('syncBeforeCatchUp')).toBeGreaterThanOrEqual(0);
+    expect(mockCalls.indexOf('syncBeforeCatchUp')).toBeLessThan(mockCalls.indexOf('writeWidgetSnapshot'));
     expect(mockCalls.indexOf('syncNow')).toBeGreaterThan(mockCalls.indexOf('writeWidgetSnapshot'));
   });
 

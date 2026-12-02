@@ -67,6 +67,9 @@ completions, which made it read as one more task list. What it does now:
   Day splits them into lanes, because a half-width lane left about 40pt of text. A stack only
   works while every covered title keeps its first line, so a run of overlaps splits into lanes
   after all when a later start is within 20 minutes of an earlier one, or when it is five deep.
+  Lanes are sized per cluster, not per run (`assignLanes`): an entry is one share of the most
+  entries running at once during its own span, so a pair of short events stay halves even when a
+  longer event in the same chain of overlaps has four beside it.
   An all-day event on several days is one bar across them (`layoutAllDay`). The header is
   folded to one all-day row, and the rest sit behind a "+N" toggle in the hour gutter (the
   bars stay lined up with their days, which a toggle at the row's end would not allow). Its

@@ -289,8 +289,51 @@ describe('buildDayTimeline lanes', () => {
         makeEvent(at(10), at(12), { id: 'b' }),
       ],
     });
-    expect(entries.map(e => e.lane)).toEqual([0, 1]);
-    expect(entries.every(e => e.laneCount === 2)).toBe(true);
+    expect(entries.map(e => [e.laneLeft, e.laneWidth])).toEqual([[0, 0.5], [0.5, 0.5]]);
+  });
+
+  it('sizes a pair by their own overlap, not by a crowd elsewhere in the same chain', () => {
+    // a and b meet only each other; c runs through b's end and has two more beside it.
+    const { entries } = buildDayTimeline({
+      mergeDuplicates: false,
+      dayStart: MIDNIGHT,
+      tasks: [],
+      events: [
+        makeEvent(at(12), at(12, 30), { id: 'a' }),
+        makeEvent(at(12, 15), at(13), { id: 'b' }),
+        makeEvent(at(12, 50), at(15), { id: 'c' }),
+        makeEvent(at(13), at(15), { id: 'd' }),
+        makeEvent(at(13), at(15), { id: 'e' }),
+        makeEvent(at(13), at(15), { id: 'f' }),
+      ],
+    });
+    const slot = (id: string) => entries.find(e => e.eventId === id)!;
+    expect(slot('a')).toMatchObject({ laneLeft: 0, laneWidth: 0.5 });
+    expect(slot('b')).toMatchObject({ laneLeft: 0.5, laneWidth: 0.5 });
+    expect(slot('d').laneWidth).toBe(0.25);
+  });
+
+  it('never lets two overlapping blocks share space', () => {
+    const { entries } = buildDayTimeline({
+      mergeDuplicates: false,
+      dayStart: MIDNIGHT,
+      tasks: [],
+      events: [
+        makeEvent(at(9), at(12), { id: 'a' }),
+        makeEvent(at(9), at(10), { id: 'b' }),
+        makeEvent(at(9, 30), at(11), { id: 'c' }),
+        makeEvent(at(10), at(12), { id: 'd' }),
+        makeEvent(at(10, 30), at(11, 30), { id: 'e' }),
+        makeEvent(at(11), at(12), { id: 'f' }),
+      ],
+    });
+    for (const x of entries) {
+      for (const y of entries) {
+        if (x === y || x.endMinutes <= y.startMinutes || y.endMinutes <= x.startMinutes) continue;
+        const apart = x.laneLeft + x.laneWidth <= y.laneLeft + 1e-9 || y.laneLeft + y.laneWidth <= x.laneLeft + 1e-9;
+        expect(apart).toBe(true);
+      }
+    }
   });
 
   it('reuses a column once the earlier entry has finished', () => {
@@ -303,8 +346,7 @@ describe('buildDayTimeline lanes', () => {
         makeEvent(at(10), at(11), { id: 'b' }),
       ],
     });
-    expect(entries.map(e => e.lane)).toEqual([0, 0]);
-    expect(entries.map(e => e.laneCount)).toEqual([1, 1]);
+    expect(entries.map(e => [e.laneLeft, e.laneWidth])).toEqual([[0, 1], [0, 1]]);
   });
 
   it('sets an instant beside the block it lands inside, not on top of it', () => {
@@ -314,8 +356,7 @@ describe('buildDayTimeline lanes', () => {
       tasks: [makeTask({ reminderTime: at(10) })],
       events: [makeEvent(at(9), at(11), { id: 'a' })],
     });
-    const lanes = entries.map(e => e.lane).sort();
-    expect(lanes).toEqual([0, 1]);
+    expect(entries.map(e => e.laneLeft).sort()).toEqual([0, 0.5]);
   });
 
   it('keeps a block starting shortly after an instant off the instant\'s wrapped title', () => {
@@ -325,8 +366,8 @@ describe('buildDayTimeline lanes', () => {
       tasks: [makeTask({ reminderTime: at(11, 50) })],
       events: [makeEvent(at(12), at(13), { id: 'a' })],
     });
-    expect(entries.map(e => e.lane).sort()).toEqual([0, 1]);
-    expect(entries.every(e => e.laneCount === 2)).toBe(true);
+    expect(entries.map(e => e.laneLeft).sort()).toEqual([0, 0.5]);
+    expect(entries.every(e => e.laneWidth === 0.5)).toBe(true);
   });
 
   it('packs a short block by the height it is drawn at, so a mark just after it gets its own column', () => {
@@ -336,7 +377,7 @@ describe('buildDayTimeline lanes', () => {
       tasks: [makeTask({ reminderTime: at(21, 10) })],
       events: [makeEvent(at(21), at(21, 5), { id: 'a' })],
     });
-    expect(entries.map(e => e.lane).sort()).toEqual([0, 1]);
+    expect(entries.map(e => e.laneLeft).sort()).toEqual([0, 0.5]);
   });
 });
 
@@ -463,7 +504,7 @@ describe('buildDayTimeline rails', () => {
       makeEvent(at(14), at(15), { id: 'b' }),
     ]);
     for (const id of ['a', 'b']) {
-      expect(byId(entries, id)).toMatchObject({ lane: 0, laneCount: 1, inset: 1 });
+      expect(byId(entries, id)).toMatchObject({ laneLeft: 0, laneWidth: 1, inset: 1 });
     }
     expect(cascadeEntries(entries).every(c => !c.split)).toBe(true);
   });
@@ -474,8 +515,8 @@ describe('buildDayTimeline rails', () => {
       makeEvent(at(9), at(10), { id: 'standup' }),
       makeEvent(at(11), at(12), { id: 'later' }),
     ]);
-    expect(byId(entries, 'standup').laneCount).toBe(2);
-    expect(byId(entries, 'later')).toMatchObject({ laneCount: 1, inset: 1 });
+    expect(byId(entries, 'standup').laneWidth).toBe(0.5);
+    expect(byId(entries, 'later')).toMatchObject({ laneWidth: 1, inset: 1 });
   });
 
   it('puts a rail\'s header on its own line: the first lane, inset to its slot', () => {
@@ -483,8 +524,8 @@ describe('buildDayTimeline rails', () => {
       makeEvent(at(9), at(9, 30), { id: 'standup' }),
       makeEvent(at(9), at(17), { id: 'shift' }),
     ]);
-    expect(byId(entries, 'shift')).toMatchObject({ rail: 0, lane: 0, inset: 0 });
-    expect(byId(entries, 'standup').lane).toBe(1);
+    expect(byId(entries, 'shift')).toMatchObject({ rail: 0, laneLeft: 0, inset: 0 });
+    expect(byId(entries, 'standup').laneLeft).toBe(0.5);
     const cascade = cascadeEntries(entries);
     expect(cascade[entries.indexOf(byId(entries, 'shift'))].depth).toBe(0);
   });
@@ -501,7 +542,7 @@ describe('buildDayTimeline rails', () => {
     const [first, second] = [tele, primary].sort((x, y) => x.labelMinutes - y.labelMinutes);
     expect(first.labelMinutes).toBe(0);
     expect(second.labelMinutes).toBe(RAIL_HEADER_MINUTES);
-    expect(first.laneCount).toBe(1);
+    expect(first.laneWidth).toBe(1);
     expect(second.inset).toBe(first.rail! + 1);
     expect(byId(entries, 'a').inset).toBe(2);
   });
@@ -534,19 +575,20 @@ describe('taskBoxFits', () => {
 
   it('gives a lone task in a three-day column its box and drops it for two side by side', () => {
     // A phone's column: about 115pt across, so a second lane (about 57pt) is too narrow.
-    expect(taskBoxFits(laneBox({ lane: 0, laneCount: 1, inset: 0 }, 115, 5).width)).toBe(true);
-    expect(taskBoxFits(laneBox({ lane: 0, laneCount: 2, inset: 0 }, 115, 5).width)).toBe(false);
+    expect(taskBoxFits(laneBox({ laneLeft: 0, laneWidth: 1, inset: 0 }, 115, 5).width)).toBe(true);
+    expect(taskBoxFits(laneBox({ laneLeft: 0, laneWidth: 0.5, inset: 0 }, 115, 5).width)).toBe(false);
   });
 });
 
 describe('laneBox', () => {
-  it('splits what is left past the rails between the lanes, leaving a gap between them', () => {
-    expect(laneBox({ lane: 1, laneCount: 2, inset: 2 }, 110, 5)).toEqual({ left: 10 + (97 / 2 + LANE_GAP), width: 97 / 2 });
-    expect(laneBox({ lane: 0, laneCount: 1, inset: 0 }, 110, 5)).toEqual({ left: 0, width: 110 });
+  it('splits what is left past the rails between the slots, leaving a gap between them', () => {
+    expect(laneBox({ laneLeft: 0.5, laneWidth: 0.5, inset: 2 }, 110, 5)).toEqual({ left: 10 + 50 + LANE_GAP / 2, width: 50 - LANE_GAP / 2 });
+    expect(laneBox({ laneLeft: 0, laneWidth: 0.5, inset: 2 }, 110, 5)).toEqual({ left: 10, width: 50 - LANE_GAP / 2 });
+    expect(laneBox({ laneLeft: 0, laneWidth: 1, inset: 0 }, 110, 5)).toEqual({ left: 0, width: 110 });
   });
 
   it('never goes negative in a column narrower than its rails', () => {
-    expect(laneBox({ lane: 0, laneCount: 1, inset: 3 }, 10, 5).width).toBe(0);
+    expect(laneBox({ laneLeft: 0, laneWidth: 1, inset: 3 }, 10, 5).width).toBe(0);
   });
 });
 
@@ -617,7 +659,7 @@ describe('cascadeEntries', () => {
       makeEvent(at(9), at(10), { id: 'b' }),
     ]);
     expect(cascade.map(c => c.split)).toEqual([true, true]);
-    expect(entries.map(e => [e.lane, e.laneCount])).toEqual([[0, 2], [1, 2]]);
+    expect(entries.map(e => [e.laneLeft, e.laneWidth])).toEqual([[0, 0.5], [0.5, 0.5]]);
   });
 
   it('splits when a later start would cover the first line of a title', () => {
@@ -702,12 +744,12 @@ describe('buildDayTimeline merging duplicate events', () => {
   it('draws one full-width entry for copies on several calendars when merging is on', () => {
     const { entries } = buildDayTimeline({ mergeDuplicates: true, dayStart: MIDNIGHT, tasks: [], events: copies() });
     expect(entries).toHaveLength(1);
-    expect(entries[0]).toMatchObject({ eventId: 'h', calendarCount: 2, lane: 0, laneCount: 1 });
+    expect(entries[0]).toMatchObject({ eventId: 'h', calendarCount: 2, laneLeft: 0, laneWidth: 1 });
   });
 
   it('keeps each copy in its own lane when merging is off', () => {
     const { entries } = buildDayTimeline({ mergeDuplicates: false, dayStart: MIDNIGHT, tasks: [], events: copies() });
     expect(entries).toHaveLength(2);
-    expect(entries.every(e => e.calendarCount === 1 && e.laneCount === 2)).toBe(true);
+    expect(entries.every(e => e.calendarCount === 1 && e.laneWidth === 0.5)).toBe(true);
   });
 });

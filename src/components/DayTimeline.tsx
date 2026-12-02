@@ -380,10 +380,9 @@ export function DayTimeline({
           };
           const startClock = new Date(dayStart.getTime() + entry.startMinutes * 60000);
           const timeLabel = formatTimeOfDay(startClock, use24Hour);
-          const laneWidth = 100 / entry.laneCount;
           const position = trackWidth > 0
             ? { top, ...laneBox(entry, trackWidth, RAIL_STEP) }
-            : { top, left: `${entry.lane * laneWidth}%` as const, width: `${laneWidth}%` as const };
+            : { top, left: `${100 * entry.laneLeft}%` as const, width: `${100 * entry.laneWidth}%` as const };
           // A task's box needs a measured track and room beside the title.
           const showBox = isTask && !!entry.taskId && trackWidth > 0 && taskBoxFits(laneBox(entry, trackWidth, RAIL_STEP).width);
 

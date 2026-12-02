@@ -425,7 +425,7 @@ export function MultiDayTimeline({
                           ...(placement.split
                             ? columnWidth > 0
                               ? laneBox(entry, columnWidth - shift, RAIL_STEP)
-                              : { left: `${(100 / entry.laneCount) * entry.lane}%` as const, width: `${100 / entry.laneCount}%` as const }
+                              : { left: `${100 * entry.laneLeft}%` as const, width: `${100 * entry.laneWidth}%` as const }
                             : { left: inset + placement.depth * CASCADE_STEP, right: 0, zIndex: placement.order }),
                         },
                         // A task's outline already sets it apart from what it covers.
