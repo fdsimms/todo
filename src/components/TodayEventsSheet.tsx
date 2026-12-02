@@ -412,16 +412,18 @@ export function TodayEventsSheet({ visible, onClose, events, calendarsById, titl
               : describeEventTiming(new Date(focused.start), new Date(focused.end), new Date());
             return (
               <View style={styles.focusHeading}>
-                <View style={styles.focusTitleRow}>
-                  {calendar?.color ? <View style={[styles.focusDot, { backgroundColor: calendar.color }]} /> : null}
-                  <Text style={styles.focusTitle}>{focused.title || 'Event'}</Text>
-                </View>
+                <Text style={styles.focusTitle}>{focused.title || 'Event'}</Text>
                 <Text style={styles.focusWhen}>
                   {focused.allDay
                     ? 'All day'
                     : `${formatTimeOfDay(new Date(focused.start))} – ${formatTimeOfDay(new Date(focused.end))}`}
-                  {calendar ? ` · ${calendar.title}` : ''}
                 </Text>
+                {calendar ? (
+                  <View style={styles.focusCalendarRow} accessibilityLabel={`Calendar: ${calendar.title}`}>
+                    <Ionicons name="calendar-outline" size={iconSize.sm} color={calendar.color || colors.textSecondary} />
+                    <Text style={styles.focusCalendar}>{calendar.title}</Text>
+                  </View>
+                ) : null}
                 {timing && <Text style={styles.focusTiming}>{timing}</Text>}
                 {joinLink && (
                   <View style={styles.focusActions}>
@@ -740,10 +742,10 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     marginBottom: spacing.md,
     gap: spacing.xs,
   },
-  focusTitleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  focusDot: { width: 12, height: 12, borderRadius: 4 },
-  focusTitle: { flex: 1, color: colors.text, fontSize: font.xl, fontWeight: fontWeight.bold },
+  focusTitle: { color: colors.text, fontSize: font.xl, fontWeight: fontWeight.bold },
   focusWhen: { color: colors.textSecondary, fontSize: font.md },
+  focusCalendarRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xsm },
+  focusCalendar: { flex: 1, color: colors.textSecondary, fontSize: font.md },
   focusTiming: { color: colors.accentText, fontSize: font.sm, fontWeight: fontWeight.semibold },
   focusActions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.xs },
   headerSpacer: { width: 64 },

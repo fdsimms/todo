@@ -160,14 +160,14 @@ export function EventPeekSheet({ visible, onClose, event: liveEvent, calendar, a
             <View style={styles.handle} />
           </View>
 
-          <View style={styles.titleRow}>
-            {calendar?.color ? <View style={[styles.dot, { backgroundColor: calendar.color }]} /> : null}
-            <Text style={styles.title} numberOfLines={3}>{event.title || 'Event'}</Text>
-          </View>
-          <Text style={styles.when}>
-            {when}
-            {calendar ? ` · ${calendar.title}` : ''}
-          </Text>
+          <Text style={styles.title} numberOfLines={3}>{event.title || 'Event'}</Text>
+          <Text style={styles.when}>{when}</Text>
+          {calendar ? (
+            <View style={styles.calendarRow} accessibilityLabel={`Calendar: ${calendar.title}`}>
+              <Ionicons name="calendar-outline" size={iconSize.sm} color={calendar.color || colors.textSecondary} />
+              <Text style={styles.calendarName} numberOfLines={1}>{calendar.title}</Text>
+            </View>
+          ) : null}
           {timing ? <Text style={styles.timing}>{timing}</Text> : null}
 
           {!!event.location && <Text style={styles.meta} numberOfLines={2}>{event.location}</Text>}
@@ -244,10 +244,10 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   card: { backgroundColor: colors.bgSecondary, borderRadius: radius.lg, paddingHorizontal: spacing.md, paddingBottom: spacing.md },
   handleArea: { alignItems: 'center', paddingTop: spacing.sm, paddingBottom: spacing.smd },
   handle: { width: 36, height: 5, borderRadius: 2.5, backgroundColor: colors.separator },
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  dot: { width: 10, height: 10, borderRadius: 5 },
-  title: { flex: 1, fontSize: font.lg, fontWeight: fontWeight.bold, color: colors.text },
+  title: { fontSize: font.lg, fontWeight: fontWeight.bold, color: colors.text },
   when: { fontSize: font.sm, color: colors.textSecondary, marginTop: spacing.xs },
+  calendarRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xsm, marginTop: spacing.xxs },
+  calendarName: { flex: 1, fontSize: font.sm, color: colors.textSecondary },
   timing: { fontSize: font.sm, color: colors.textSecondary, marginTop: spacing.xxs },
   meta: { fontSize: font.sm, color: colors.textSecondary, marginTop: spacing.sm },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xsm, marginTop: spacing.smd },

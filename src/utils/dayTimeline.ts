@@ -318,9 +318,13 @@ export function railInsetFor(
   return inset;
 }
 
+/** Space left between two blocks that sit side by side, so they read as two cards. */
+export const LANE_GAP = 3;
+
 /**
  * Where a block sits across its column, in points: its inset past the rails,
- * then its lane's share of what is left. `step` is one rail's width.
+ * then its lane's share of what is left, with `LANE_GAP` between neighbors.
+ * `step` is one rail's width.
  */
 export function laneBox(
   entry: Pick<TimelineEntry, 'lane' | 'laneCount' | 'inset'>,
@@ -328,8 +332,9 @@ export function laneBox(
   step: number,
 ): { left: number; width: number } {
   const start = entry.inset * step;
-  const share = Math.max(0, columnWidth - start) / entry.laneCount;
-  return { left: start + share * entry.lane, width: share };
+  const room = Math.max(0, columnWidth - start - (entry.laneCount - 1) * LANE_GAP);
+  const width = room / entry.laneCount;
+  return { left: start + (width + LANE_GAP) * entry.lane, width };
 }
 
 /**
@@ -390,76 +395,6 @@ export interface CascadePlacement {
    * an overlapping run answers the same.
    */
   split: boolean;
-}
-
-/** How many entries the week view draws at once in one column before the rest are a count. */
-export const WEEK_MAX_VISIBLE = 2;
-
-export interface CappedPlacement {
-  /** Not drawn: it is counted on `host`'s badge instead. */
-  hidden: boolean;
-  /** 0 is flush left; each step in is one cascade offset. Meaningless when hidden. */
-  depth: number;
-  /** Paint order: a later-starting entry sits on top of an earlier one. */
-  order: number;
-  /** True when it starts while another drawn entry is still running under it. */
-  overlays: boolean;
-  /** Minutes of this entry nothing drawn later starts on top of, or null when none does. */
-  visibleMinutes: number | null;
-  /** For a hidden entry, the index (in the input) of the drawn entry whose badge counts it. */
-  host: number | null;
-  /** How many hidden entries this one's badge counts. */
-  more: number;
-}
-
-/**
- * The week view's overlap rule, for columns about 50pt wide: a cascade like
- * `cascadeEntries`, but never more than `maxVisible` entries drawn at once, and
- * never one starting within `MIN_CASCADE_VISIBLE_MINUTES` of a drawn entry still
- * running (it would cover that title's first line). Where the three-day view
- * splits a crowded run into lanes, this hides the extra entries instead, since a
- * lane a seventh of the width wide holds two letters of a title. Each hidden entry
- * is counted on the badge of the most recently started drawn entry running when
- * it starts, the one painted on top there, so the count sits where the crowd is.
- *
- * Results are in the input's order, the same as `cascadeEntries`.
- */
-export function capOverlaps(entries: readonly TimelineEntry[], maxVisible = WEEK_MAX_VISIBLE): CappedPlacement[] {
-  const sorted = entries
-    .map((entry, index) => ({ entry, index }))
-    .sort((a, b) =>
-      laneStart(a.entry) - laneStart(b.entry)
-      || railFirst(a.entry, b.entry)
-      || laneEnd(b.entry) - laneEnd(a.entry)
-      || a.index - b.index);
-  const placements: CappedPlacement[] = new Array(entries.length);
-  const drawn: { entry: TimelineEntry; index: number }[] = [];
-  let order = 0;
-  for (const { entry, index } of sorted) {
-    const start = laneStart(entry);
-    const running = drawn.filter(d => laneEnd(d.entry) > start);
-    const crowded = running.length >= maxVisible
-      || running.some(d => start - laneStart(d.entry) < MIN_CASCADE_VISIBLE_MINUTES);
-    if (crowded && running.length > 0) {
-      // The latest drawn, which is the one on top at this minute.
-      const host = running.reduce((a, b) => (placements[b.index].order > placements[a.index].order ? b : a));
-      placements[host.index].more += 1;
-      placements[index] = { hidden: true, depth: 0, order: 0, overlays: true, visibleMinutes: null, host: host.index, more: 0 };
-      continue;
-    }
-    const taken = running.map(d => placements[d.index].depth);
-    let depth = 0;
-    while (taken.includes(depth)) depth += 1;
-    order += 1;
-    placements[index] = { hidden: false, depth, order, overlays: running.length > 0, visibleMinutes: null, host: null, more: 0 };
-    // This start is what's left of the title under it, for each drawn entry still running.
-    for (const d of running) {
-      const p = placements[d.index];
-      if (p.visibleMinutes === null) p.visibleMinutes = start - laneStart(d.entry);
-    }
-    drawn.push({ entry, index });
-  }
-  return placements;
 }
 
 /**

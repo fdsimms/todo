@@ -33,6 +33,7 @@ import { useRecipeStore } from '../store/useRecipeStore';
 import {
   buildPantryReviewDeck,
   describeLastPurchase,
+  describePantryAdded,
   describePantryDoubt,
   describePantryListNotice,
   describePantryReviewDone,
@@ -679,6 +680,7 @@ function CardBody({ card, name, styles }: { card: PantryReviewCard; name: string
   // none by definition — the guess it would have quoted is what ran out — so it
   // falls back to the bare purchase date rather than showing a naked name.
   const line = card.reason ?? describeLastPurchase(card.item);
+  const added = describePantryAdded(card.item);
   const doubt = describePantryDoubt(card);
   return (
     <>
@@ -689,6 +691,7 @@ function CardBody({ card, name, styles }: { card: PantryReviewCard; name: string
         {name}
       </Text>
       {!!line && <Text style={styles.reason}>{line}</Text>}
+      {!!added && <Text style={styles.added}>{added}</Text>}
       {!!doubt && (
         <View style={styles.doubt}>
           <Text style={styles.doubtText}>{doubt}</Text>
@@ -951,6 +954,7 @@ const makeStyles = (colors: Colors, textScaleFactor = 1) =>
     },
     name: { fontSize: font.xxl, fontWeight: fontWeight.bold, color: colors.text, marginTop: spacing.md },
     reason: { fontSize: font.md, color: colors.textSecondary, marginTop: spacing.sm },
+    added: { fontSize: font.sm, color: colors.textSecondary, marginTop: spacing.xs },
     doubt: {
       alignSelf: 'flex-start',
       marginTop: spacing.md,
@@ -969,6 +973,9 @@ const makeStyles = (colors: Colors, textScaleFactor = 1) =>
       paddingHorizontal: spacing.md - 2,
       borderRadius: radius.sm,
       borderWidth: border.md + 0.5,
+      // Opaque, matching the card: the stamp lands on top of the aisle label
+      // and the name, and a clear fill let both show through its text.
+      backgroundColor: colors.bgSecondary,
     },
     stampOut: { right: spacing.lg, transform: [{ rotate: '11deg' }], borderColor: colors.red },
     stampHave: { left: spacing.lg, transform: [{ rotate: '-11deg' }], borderColor: colors.green },

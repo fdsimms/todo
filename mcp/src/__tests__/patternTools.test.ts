@@ -62,7 +62,6 @@ beforeEach(() => {
   mockRaw.runSync('DELETE FROM milestones');
   mockRaw.runSync('DELETE FROM workout_sessions');
   mockRaw.runSync('DELETE FROM screen_time_days');
-  mockRaw.runSync("DELETE FROM settings WHERE key = 'workoutsEnabled'");
   replica.refresh();
 });
 
@@ -177,11 +176,9 @@ describe('moodInsights, training days', () => {
       if (i % 2 === 0) workout(i);
     }
   }
-  const enable = () => mockRaw.runSync("INSERT OR REPLACE INTO settings (key, value) VALUES ('workoutsEnabled', 'true')");
 
   it('compares mood on workout days with the other days since the first, as an association', () => {
     seed();
-    enable();
     replica.refresh();
     const result = moodInsights(replica);
     expect(result.byTrainingDay).toEqual([
@@ -192,13 +189,6 @@ describe('moodInsights, training days', () => {
 
   it('is absent when workout history is withheld from the server', () => {
     for (let i = 0; i < 14; i++) mood(i, i % 2 === 0 ? 4 : 2);
-    enable();
-    replica.refresh();
-    expect(moodInsights(replica).byTrainingDay).toEqual([]);
-  });
-
-  it('is absent while Workouts is switched off', () => {
-    seed();
     replica.refresh();
     expect(moodInsights(replica).byTrainingDay).toEqual([]);
   });
