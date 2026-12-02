@@ -29,6 +29,7 @@ import {
   updateTemplate as updateTemplateTool,
 } from '../tools';
 import { templateToPlan, templateVersion } from '../templatePlan';
+import { isInboxTask } from '../../../src/utils/visibilityUtils';
 
 let mockRaw: ShimDatabase;
 
@@ -2234,6 +2235,24 @@ describe('the replica', () => {
     // Editing an existing task doesn't demand one.
     const t = replica.createTask({ title: 'Old one' });
     expect(() => replica.taskPatch({ notes: 'x' }, t, false)).not.toThrow();
+  });
+
+  it('puts a task in the Inbox when asked, with none of the filing a new task gets', () => {
+    // Every default that would file it is set, and none applies.
+    replica.applySettings({ newTaskDefaults: { category: 'Home', priority: 2, timeSegment: 'morning' } });
+    try {
+      const { task } = createTaskTool(replica, { title: 'Run fill_stress in Franki', notes: 'After the deploy.', inbox: true });
+      const row = replica.taskById(task.id)!;
+      expect(row).toMatchObject({ category: null, priority: 0, timeSegments: [], tags: [], dueDate: null, notes: 'After the deploy.' });
+      expect(isInboxTask(row)).toBe(true);
+    } finally {
+      replica.applySettings({ newTaskDefaults: { category: null, priority: null, timeSegment: null } });
+    }
+    // Anything that would file it is refused, named, rather than half-filed.
+    expect(() => createTaskTool(replica, { title: 'x', inbox: true, category: 'Home', dueDate: '2026-12-03', tags: ['franki'] }))
+      .toThrow(/can't also take category, tags, dueDate\. Leave them out, or create the task without inbox\./);
+    // An empty or cleared value files nothing.
+    expect(() => createTaskTool(replica, { title: 'y', inbox: true, tags: [], priority: 0, habit: 'do' })).not.toThrow();
   });
 
   it('refuses a category that isn\'t one of the user\'s, unless it is flagged new, and then creates it', () => {

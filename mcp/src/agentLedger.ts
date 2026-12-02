@@ -252,9 +252,10 @@ export function withAgentLedger(replica: Replica, record: (entries: AgentLedgerE
   return {
     ...replica,
 
-    createTask(draft) {
-      const task = replica.createTask(draft);
+    createTask(draft, options) {
+      const task = replica.createTask(draft, options);
       const details = [
+        options?.inbox && 'in the Inbox',
         task.dueDate && `on ${replica.dayKeyOf(task.dueDate)}`,
         task.category && `in ${task.category}`,
         task.recurrenceType !== 'none' && `repeating ${task.recurrenceType}`,
