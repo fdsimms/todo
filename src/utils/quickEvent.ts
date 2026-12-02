@@ -423,6 +423,12 @@ export function parseQuickEvent(
     /** Places a clock time said without a date in the grace window (parseTaskInput). */
     dayResetTime?: string;
     /**
+     * The day the sheet already has (picked, seeded by the opener, or the event's own).
+     * A bare clock time ("9:30am", "9-10am") lands on it instead of today, and isn't
+     * pushed to tomorrow when it has passed, since the day was chosen.
+     */
+    chosenDay?: Date | null;
+    /**
      * Read no schedule phrase at all: the user said "not that" to it, so it
      * stays part of the title and the day falls back to the default.
      */
@@ -616,7 +622,7 @@ export function parseQuickEvent(
   let start: Date;
   let durationMinutes: number | null = null;
   if (range) {
-    const d = day ?? opts.today;
+    const d = day ?? opts.chosenDay ?? opts.today;
     start = onDay(d, range.from);
     let finish = onDay(d, range.to);
     // "11pm-1am" ends the next morning.
@@ -630,7 +636,9 @@ export function parseQuickEvent(
     const finish = onDay(schedule.dueDate, schedule.explicitClockTime);
     if (finish > start) durationMinutes = Math.round((finish.getTime() - start.getTime()) / 60000);
   } else if (schedule?.explicitClockTime) {
-    start = onDay(schedule.dueDate, schedule.explicitClockTime);
+    // A clock time with no day of its own goes on the day already chosen.
+    const bare = !!opts.chosenDay && BARE_CLOCK_PHRASE.test(parsed?.matchedText ?? '');
+    start = onDay(bare ? opts.chosenDay! : schedule.dueDate, schedule.explicitClockTime);
   } else if (schedule && schedule.timeSegments.length > 0) {
     start = onDay(schedule.dueDate, { h: DAY_PART_HOUR[schedule.timeSegments[0]], m: 0 });
   } else {
@@ -643,7 +651,7 @@ export function parseQuickEvent(
   // (it is simply overdue); an event in the past is never what was meant. A
   // phrase that names a day ("today 9am", "fri 9am") is taken as written.
   const bareClock = range ? !day : !!schedule?.explicitClockTime && BARE_CLOCK_PHRASE.test(parsed?.matchedText ?? '');
-  if (bareClock && start.getTime() <= opts.wallClock.getTime()) start = addDays(start, 1);
+  if (bareClock && !opts.chosenDay && start.getTime() <= opts.wallClock.getTime()) start = addDays(start, 1);
   // "for 90m" sets the length unless a range already did.
   if (durationMinutes === null && forMinutes !== null) durationMinutes = forMinutes;
   const timed = range !== null || !!schedule?.explicitClockTime || (schedule?.timeSegments.length ?? 0) > 0;

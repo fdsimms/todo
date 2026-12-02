@@ -55,6 +55,19 @@ describe('parseQuickEvent', () => {
     expect(parseQuickEvent('Frankie italki 9-10am', opts).start).toEqual(new Date(2026, 8, 26, 9, 0));
   });
 
+  // The sheet already has Sunday Sep 27: a bare time belongs to it, passed or not.
+  it('puts a bare clock time on the day already chosen', () => {
+    const chosenDay = new Date(2026, 8, 27, 18, 0);
+    expect(parseQuickEvent('Frankie italki 9:30am', { ...opts, chosenDay }).start).toEqual(new Date(2026, 8, 27, 9, 30));
+    expect(parseQuickEvent('Frankie italki 9-10am', { ...opts, chosenDay }).start).toEqual(new Date(2026, 8, 27, 9, 0));
+    expect(parseQuickEvent('Frankie italki 9am', { ...opts, chosenDay: now }).start).toEqual(new Date(2026, 8, 25, 9, 0));
+  });
+
+  it('lets a day named in the line win over the chosen day', () => {
+    const chosenDay = new Date(2026, 8, 27, 18, 0);
+    expect(parseQuickEvent('Frankie italki sat 9am', { ...opts, chosenDay }).start).toEqual(new Date(2026, 8, 26, 9, 0));
+  });
+
   it('names everybody mentioned', () => {
     const draft = parseQuickEvent('beach with @gideon and @tessa tomorrow', opts);
     expect(draft.title).toBe('beach with Gideon and Tessa');
