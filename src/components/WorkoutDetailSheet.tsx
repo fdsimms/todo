@@ -19,6 +19,7 @@ import type { WorkoutSet } from '../types';
 import { useWorkoutStore } from '../store/useWorkoutStore';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { useGymStore } from '../store/useGymStore';
+import { queueWorkoutSheet } from '../services/workoutSheet';
 import { useDemoStore } from '../store/useDemoStore';
 import { useTaskStore } from '../store/useTaskStore';
 import { useKeyboardInsetScroll } from '../hooks/useKeyboardInsetScroll';
@@ -308,6 +309,25 @@ export function WorkoutDetailSheet({ visible, sessionId, onClose, onOpenRoutine 
   const anotherLive = useWorkoutStore(s => s.sessions.some(x => x.endedAt === null));
   const canRepeat = !anotherLive && session?.endedAt != null && (routineLive || sets.some(s => s.completedAt !== null));
 
+  // ==== trainer's sheet ====
+  // Sends this workout's rows again: after an edit, for one an agent logged, or
+  // when a send failed. The script replaces what it wrote for this workout.
+  const sheetOn = useSettingsStore(s => s.workoutSheetEnabled);
+  const [sheetSending, setSheetSending] = useState(false);
+  const canSendToSheet = sheetOn && session?.endedAt != null && sets.some(s => s.completedAt !== null);
+  const sendToSheet = () => {
+    if (!current || sheetSending) return;
+    setSheetSending(true);
+    void queueWorkoutSheet(current.id).then(outcome => {
+      setSheetSending(false);
+      if (outcome === 'sent') Alert.alert('Sent to your sheet', 'This workout’s rows are in the sheet now.');
+      else Alert.alert(
+        'Couldn’t send to your sheet',
+        'It will be tried again when you open the app. Settings, Workouts, Trainer’s sheet says what went wrong.',
+      );
+    });
+  };
+
   const doAgain = () => {
     if (!current) return;
     const input = routineLive && current.routineId
@@ -563,6 +583,19 @@ export function WorkoutDetailSheet({ visible, sessionId, onClose, onOpenRoutine 
                 accessibilityHint="Makes a routine from this workout’s exercises and sets"
               >
                 <Text style={styles.actionText}>Save as routine</Text>
+              </TouchableOpacity>
+            )}
+
+            {canSendToSheet && (
+              <TouchableOpacity
+                style={[styles.actionRow, (canRepeat || routineItems.length > 0) && styles.actionRowNext]}
+                onPress={sendToSheet}
+                disabled={sheetSending}
+                activeOpacity={interaction.activeOpacity}
+                accessibilityRole="button"
+                accessibilityHint="Adds this workout to your trainer’s Google Sheet, replacing what was sent before"
+              >
+                <Text style={styles.actionText}>{sheetSending ? 'Sending…' : 'Send to sheet'}</Text>
               </TouchableOpacity>
             )}
 
