@@ -3,6 +3,7 @@ import {
   PANTRY_REVIEW_QUIET_DAYS,
   buildPantryReviewDeck,
   describeLastPurchase,
+  describePantryAdded,
   describePantryDoubt,
   describePantryReviewDone,
   describePantryListNotice,
@@ -433,5 +434,15 @@ describe('describePantryListNotice', () => {
       title: 'Basmati rice taken off the list',
       detail: 'Still marked out of it',
     });
+  });
+});
+
+describe('describePantryAdded', () => {
+  it('dates when the row was added', () => {
+    expect(describePantryAdded({ createdAt: localIso('2026-11-12T09:00') })).toBe('Added Nov 12');
+  });
+
+  it('is null for an unparseable stamp', () => {
+    expect(describePantryAdded({ createdAt: 'nope' })).toBeNull();
   });
 });
