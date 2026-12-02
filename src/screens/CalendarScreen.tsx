@@ -19,8 +19,10 @@ import { ScreenSettingsSheet } from '../components/ScreenSettingsSheet';
 import { useScreenSettings, withScreenSettings } from '../hooks/useScreenSettings';
 import { TaskEditor, type TaskDraft } from '../components/TaskEditor';
 import { PeriodNav } from '../components/PeriodNav';
+import { SwipePager } from '../components/SwipePager';
 import { QuickAddModal } from '../components/QuickAddModal';
 import { TodayEventsSheet } from '../components/TodayEventsSheet';
+import { EventPeekSheet } from '../components/EventPeekSheet';
 import { CalendarAgenda, UntimedRow, type UntimedLink } from '../components/CalendarAgenda';
 import { EmptyNote } from '../components/EmptyNote';
 import { useColors } from '../theme/ThemeContext';
@@ -76,6 +78,7 @@ import {
 import { LazySheet } from '../components/LazySheet';
 import { useAnswerFirstCompletion } from '../hooks/useAnswerFirstCompletion';
 import { DeliverablePromptQueue } from '../components/DeliverablePromptQueue';
+import { ReadOnlyEventBar } from '../components/ReadOnlyEventBar';
 import { FabMenu, FAB_SIZE, type FabMenuItem } from '../components/Fab';
 import { PressableScale } from '../components/PressableScale';
 import { SegmentedControl } from '../components/SegmentedControl';
@@ -504,13 +507,37 @@ export function CalendarScreen() {
   }, [selectedDay, colorFor]);
   // Only an event wholly on its day: a block the day clipped is part of an
   // event, and dragging the part would move or shorten the whole.
+  const readOnlyCalendarOf = useCallback((dayKey: string, eventId: string) => {
+    const event = eventsForDay(dayKey).shown.find(e => e.id === eventId);
+    const info = event ? calendarsById[event.calendarId] ?? gridCalendarsById[event.calendarId] : undefined;
+    return info?.readOnly ? info : null;
+  }, [eventsForDay, calendarsById, gridCalendarsById]);
   const canMoveEventOn = useCallback((dayKey: string, eventId: string) => {
     if (isDemoModeActive()) return false;
     const event = eventsForDay(dayKey).shown.find(e => e.id === eventId);
     if (!event || event.allDay) return false;
+    if (readOnlyCalendarOf(dayKey, eventId)) return false;
     const dayStart = dayStartOf(dayKey);
     return Date.parse(event.start) >= dayStart.getTime() && Date.parse(event.end) <= addDays(dayStart, 1).getTime();
-  }, [eventsForDay, dayStartOf]);
+  }, [eventsForDay, dayStartOf, readOnlyCalendarOf]);
+  // Holding an event in a read-only calendar says so up front, where the drop
+  // used to be the first place anyone found out ("Couldn't move the event").
+  const [readOnlyNotice, setReadOnlyNotice] = useState<{ text: string } | null>(null);
+  const clearReadOnlyNotice = useCallback(() => setReadOnlyNotice(null), []);
+  const holdLockedEventOn = useCallback((dayKey: string, eventId: string) => {
+    const info = readOnlyCalendarOf(dayKey, eventId);
+    if (!info) return;
+    haptics.impactMedium();
+    setReadOnlyNotice({
+      text: info.title
+        ? `${info.title} is a read-only calendar, so its events can’t be moved.`
+        : 'This is a read-only calendar, so its events can’t be moved.',
+    });
+  }, [readOnlyCalendarOf]);
+  const holdLockedTimelineEvent = useCallback(
+    (eventId: string) => holdLockedEventOn(selectedKey, eventId),
+    [holdLockedEventOn, selectedKey],
+  );
   const canMoveTimelineEvent = useCallback(
     (eventId: string) => canMoveEventOn(selectedKey, eventId),
     [canMoveEventOn, selectedKey],
@@ -655,6 +682,18 @@ export function CalendarScreen() {
     setSelectedKey(key);
   }, []);
 
+  // The header's arrows, which a sideways swipe on the grid or the Day and
+  // 3 Day views also turns. Schedule doesn't page.
+  const pagePeriod = (direction: 1 | -1) => {
+    if (viewMode === 'month') {
+      if (gridCollapsed) stepDay(7 * direction); else stepMonth(direction);
+    } else if (viewMode === 'threeDay') {
+      stepDay(MULTI_DAY_COLUMNS * direction);
+    } else {
+      stepDay(direction);
+    }
+  };
+
   // SegmentedControl taps its own haptic.
   const switchViewMode = (mode: CalendarViewMode) => {
     // Schedule always starts at today, so the month and the selection follow
@@ -700,13 +739,26 @@ export function CalendarScreen() {
     }
   }, [completeTask, uncompleteTask, enqueue]);
 
-  // The event sheet opens on the event tapped, narrowed to it (`focus`); with
-  // no event it lists the day.
+  // Tapping an event opens the peek card (`EventPeekSheet`); its Details button
+  // opens the event sheet narrowed to that event (`focus`). With no event the
+  // sheet lists the day.
   const [focusEvent, setFocusEvent] = useState<BusyEvent | null>(null);
+  const [peekEvent, setPeekEvent] = useState<BusyEvent | null>(null);
+  const [peekVisible, setPeekVisible] = useState(false);
   const openEvent = useCallback((key: string, event: BusyEvent | null = null) => {
     haptics.tap();
     setSelectedKey(key);
+    if (event) {
+      setPeekEvent(event);
+      setPeekVisible(true);
+      return;
+    }
+    setFocusEvent(null);
+    setEventsSheetVisible(true);
+  }, []);
+  const openEventDetails = useCallback((event: BusyEvent) => {
     setFocusEvent(event);
+    setPeekVisible(false);
     setEventsSheetVisible(true);
   }, []);
 
@@ -1011,8 +1063,8 @@ export function CalendarScreen() {
           <PeriodNav
             inline
             label={format(gridCollapsed ? selectedDate : displayMonth, 'MMMM yyyy')}
-            onPrev={() => (gridCollapsed ? stepDay(-7) : stepMonth(-1))}
-            onNext={() => (gridCollapsed ? stepDay(7) : stepMonth(1))}
+            onPrev={() => pagePeriod(-1)}
+            onNext={() => pagePeriod(1)}
             prevAccessibilityLabel={gridCollapsed ? 'Previous week' : 'Previous month'}
             nextAccessibilityLabel={gridCollapsed ? 'Next week' : 'Next month'}
           />
@@ -1020,8 +1072,8 @@ export function CalendarScreen() {
           <PeriodNav
             inline
             label={threeDayLabel}
-            onPrev={() => stepDay(-MULTI_DAY_COLUMNS)}
-            onNext={() => stepDay(MULTI_DAY_COLUMNS)}
+            onPrev={() => pagePeriod(-1)}
+            onNext={() => pagePeriod(1)}
             prevAccessibilityLabel="Previous three days"
             nextAccessibilityLabel="Next three days"
           />
@@ -1029,8 +1081,8 @@ export function CalendarScreen() {
           <PeriodNav
             inline
             label={`${selectedKey === todayKey ? 'Today' : format(selectedDate, 'EEE')}, ${format(selectedDate, 'MMM d')}`}
-            onPrev={() => stepDay(-1)}
-            onNext={() => stepDay(1)}
+            onPrev={() => pagePeriod(-1)}
+            onNext={() => pagePeriod(1)}
             prevAccessibilityLabel="Previous day"
             nextAccessibilityLabel="Next day"
           />
@@ -1075,7 +1127,7 @@ export function CalendarScreen() {
       </View>
 
       {viewMode === 'month' && (
-      <View style={styles.calendar}>
+      <SwipePager style={styles.calendar} onPrev={() => pagePeriod(-1)} onNext={() => pagePeriod(1)}>
         <View style={styles.dayHeaders}>
           {dayHeaders.map((d, i) => (
             <View key={i} style={styles.dayHeaderCell}>
@@ -1123,7 +1175,7 @@ export function CalendarScreen() {
             <Text style={styles.gridToggleText}>{gridCollapsed ? 'Month' : 'Week'}</Text>
           </PressableScale>
         </View>
-      </View>
+      </SwipePager>
       )}
 
       {viewMode === 'month' && (
@@ -1137,6 +1189,15 @@ export function CalendarScreen() {
       </View>
       )}
 
+      {/* Swiping the page under the grid moves the selected day, where the
+          grid's own swipe turns the month: the list is about one day. Off
+          while a timeline drag is live, which owns sideways moves in 3 Day. */}
+      <SwipePager
+        style={styles.detail}
+        enabled={viewMode !== 'schedule' && !timelineDragging}
+        onPrev={() => (viewMode === 'month' ? stepDay(-1) : pagePeriod(-1))}
+        onNext={() => (viewMode === 'month' ? stepDay(1) : pagePeriod(1))}
+      >
       <ScrollView
         refreshControl={pullSearch.refreshControl}
         ref={detailScrollRef}
@@ -1168,6 +1229,7 @@ export function CalendarScreen() {
               }
               : null}
             canMoveEvent={canMoveEventOn}
+            onHoldLockedEvent={holdLockedEventOn}
             onCreateRange={isDemoModeActive() ? undefined : handleCreateRangeOn}
             onRescheduleEvent={handleRescheduleEventOn}
             onDragStateChange={setTimelineDragging}
@@ -1200,6 +1262,7 @@ export function CalendarScreen() {
                 : null}
               eventColor={timelineEventColor}
               canMoveEvent={canMoveTimelineEvent}
+              onHoldLockedEvent={holdLockedTimelineEvent}
               onCreateRange={isDemoModeActive() ? undefined : handleCreateRange}
               onRescheduleEvent={handleRescheduleEvent}
               onDragStateChange={setTimelineDragging}
@@ -1213,9 +1276,11 @@ export function CalendarScreen() {
         )}
         {!reading && !isDemoModeActive() && viewMode !== 'day' && <CalendarSettingsLink styles={styles} />}
       </ScrollView>
+      </SwipePager>
 
       {/* Adds on the selected day. Event is left off in a demo, where it
           would write to the real calendar, and a menu of one is a tap. */}
+      <ReadOnlyEventBar notice={readOnlyNotice} onClear={clearReadOnlyNotice} />
       <FabMenu
         items={isDemoModeActive() ? FAB_ITEMS.filter(item => item.key !== 'event') : FAB_ITEMS}
         accessibilityLabel={`Add on ${format(dayKeyToDate(selectedKey), 'MMMM d')}`}
@@ -1276,6 +1341,15 @@ export function CalendarScreen() {
             setNewEventSeed({ start: at, end: new Date(at.getTime() + 60 * 60000) });
             setNewEventVisible(true);
           }}
+        />
+      </LazySheet>
+      <LazySheet open={peekVisible}>
+        <EventPeekSheet
+          visible={peekVisible}
+          onClose={() => setPeekVisible(false)}
+          event={peekEvent}
+          calendar={peekEvent ? eventCalendarTags?.[peekEvent.calendarId] ?? null : null}
+          onOpenDetails={openEventDetails}
         />
       </LazySheet>
       <LazySheet open={eventsSheetVisible}>

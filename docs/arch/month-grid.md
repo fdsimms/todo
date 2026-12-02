@@ -40,6 +40,12 @@ completions, which made it read as one more task list. What it does now:
   shows next (Week, Month), not a bare chevron. There is no legend explaining the dots: it cost a row
   of the grid's space to say what the cells already show. The buckets are still built over the whole
   month, so nothing about the reads changes.
+- **A sideways swipe turns the page, the same as the header's arrows** (`SwipePager`, `pagePeriod`):
+  on the grid it turns the month (the week, collapsed); on the Day and 3 Day views it moves a day or
+  three; on the month's day list under the grid it moves the selected day. Schedule doesn't page.
+  The pager claims a drag only once it is clearly sideways, in the bubble phase, so the timelines'
+  long-press drags (which claim in the capture phase) and the vertical scroll keep theirs, and it
+  is off while a timeline drag is live.
 - **Hidden events are left off the grid and the agenda** (`useHiddenEventsStore`), as on Today,
   but stay in the event sheet a tap opens, which is where they are unhidden.
 - **There is no bulk selection, no task drag onto a day, and no projected repeats** on this screen
@@ -88,9 +94,13 @@ completions, which made it read as one more task list. What it does now:
   event's occurrences share one). In 3 Day a moved block also tracks sideways and lands on the
   column it is dropped over, at the same clock position (`draggedColumn`, whole columns, past
   halfway); making and stretching stay on their own day.
-- **Tapping an event opens the event sheet on it** (`TodayEventsSheet`'s `focus`): the sheet
-  narrows to that event with its details open, says how soon it starts, and offers Join when its
-  URL or notes hold a call link (`videoCallLink`, read on the tap since notes are never kept).
+- **Tapping an event opens a peek card first** (`EventPeekSheet`): a card docked at the bottom
+  with the time, calendar, location, who it is with, the reminder, and the open tasks planned
+  around it, plus Directions and Join call. It only reads, so closing it confirms nothing. Its
+  Details button (or a drag up on the grabber) opens the event sheet on that event
+  (`TodayEventsSheet`'s `focus`): the sheet narrows to it with its details open, says how soon it
+  starts, and offers Join when its URL or notes hold a call link (`videoCallLink`, read on the
+  tap since notes are never kept). Edit, reminder, hide and plan-from-template live only there.
 
 ## Projected occurrences
 

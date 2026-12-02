@@ -12,6 +12,7 @@ import {
   instantToDayMinutes,
   isRailEntry,
   laneBox,
+  railInsetFor,
   RAIL_HEADER_MINUTES,
   RAIL_MIN_MINUTES,
   MINUTES_IN_DAY,
@@ -92,6 +93,16 @@ describe('buildDayTimeline placement', () => {
 
   // effectiveWindowEndTime's rule: a window that doesn't close on its own day
   // is open-ended, not inverted, so it must not produce a negative block.
+  it('carries an event\'s address onto its entry, trimmed, and null when it has none', () => {
+    const events = [
+      makeEvent(at(10), at(11), { id: 'a', location: '  12 Main St\n' }),
+      makeEvent(at(12), at(13), { id: 'b', location: '   ' }),
+      makeEvent(at(14), at(15), { id: 'c', location: null }),
+    ];
+    const { entries } = buildDayTimeline({ dayStart: MIDNIGHT, tasks: [], events });
+    expect(entries.map((e) => e.location)).toEqual(['12 Main St', null, null]);
+  });
+
   it('treats a window running into the small hours as open-ended', () => {
     const task = makeTask({ windowStart: '22:00', windowEnd: '02:00', estimatedMinutes: 30 });
     const { entries } = buildDayTimeline({ dayStart: MIDNIGHT, tasks: [task], events: [] });
@@ -619,5 +630,25 @@ describe('cascadeEntries', () => {
     ]);
     const cascade = cascadeEntries([entries[1], entries[0]]);
     expect(cascade.map(c => c.order)).toEqual([2, 1]);
+  });
+});
+
+describe('railInsetFor', () => {
+  const rail = (slot: number, start: number, end: number) => ({ rail: slot, labelMinutes: start, endMinutes: end });
+
+  it('is 0 with no rails, and ignores plain entries', () => {
+    expect(railInsetFor([], 540, 600)).toBe(0);
+    expect(railInsetFor([{ rail: null, labelMinutes: 0, endMinutes: 1440 }], 540, 600)).toBe(0);
+  });
+
+  it('is one past the rightmost rail whose line runs beside the span', () => {
+    const entries = [rail(0, 0, 1440), rail(1, 480, 720)];
+    expect(railInsetFor(entries, 540, 600)).toBe(2);
+    expect(railInsetFor(entries, 780, 840)).toBe(1);
+  });
+
+  it('does not count a rail that has ended or whose line has not begun', () => {
+    expect(railInsetFor([rail(0, 0, 540)], 540, 600)).toBe(0);
+    expect(railInsetFor([rail(0, 600, 900)], 540, 600)).toBe(0);
   });
 });

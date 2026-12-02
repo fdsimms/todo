@@ -9,6 +9,7 @@ import {
   draggedRange,
   dayLengthMinutes,
   laneBox,
+  railInsetFor,
   RAIL_HEADER_MINUTES,
   slotMinutesAt,
   type DayTimeline as DayTimelineData,
@@ -23,6 +24,10 @@ const MIN_BLOCK_HEIGHT = 22;
 /** Trimmed off the bottom of every block so two that abut (one ends as the
  *  next starts) read as two cards instead of one merged shape. */
 const BLOCK_GAP = 2;
+/** Room for a one-line title, the time and one line of address, with the block's padding. */
+const LOCATION_MIN_HEIGHT = 66;
+/** An address never takes more lines than this, however tall the block. */
+const MAX_LOCATION_LINES = 3;
 const GUTTER_WIDTH = 52;
 /** One rail's share of the track's left edge: its 3pt line and the gap after it. */
 const RAIL_STEP = 7;
@@ -64,7 +69,7 @@ interface Props {
    */
   onPressSlot?: (minutes: number, pageX: number, pageY: number) => void;
   /**
-   * Minutes from `dayStart` to draw a dashed placeholder at, for the slot a
+   * Minutes from `dayStart` to draw a tinted placeholder at, for the slot a
    * tap is choosing between a task and an event for. Drawn an hour long, the
    * default length of a new event. Null when nothing is being placed.
    */
@@ -77,6 +82,11 @@ interface Props {
    * clipped. Omit to make no event movable.
    */
   canMoveEvent?: (eventId: string) => boolean;
+  /**
+   * A long-press on an event that can't be dragged. The screen decides whether
+   * there is a reason worth telling the person (a read-only calendar).
+   */
+  onHoldLockedEvent?: (eventId: string) => void;
   /** A long-press on an empty stretch, dragged down to where it should end: a new event. */
   onCreateRange?: (startMinutes: number, endMinutes: number) => void;
   /** An event's block moved, or stretched by its grip, to new minutes. */
@@ -123,7 +133,7 @@ function blockTint(color: string | undefined, colors: Colors, alpha = '33'): str
  */
 export function DayTimeline({
   dayStart, timeline, meals, busyKnown, tripOnly = false, use24Hour, nowMinutes, onPressTask, onPressEvent, onPressSlot,
-  placeholderMinutes = null, eventColor, canMoveEvent, onCreateRange, onRescheduleEvent, onDragStateChange,
+  placeholderMinutes = null, eventColor, canMoveEvent, onHoldLockedEvent, onCreateRange, onRescheduleEvent, onDragStateChange,
 }: Props) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -326,6 +336,7 @@ export function DayTimeline({
               styles.placeholder,
               {
                 top: offsetFor(placeholderMinutes),
+                left: railInsetFor(entries, placeholderMinutes, placeholderMinutes + PLACEHOLDER_MINUTES) * RAIL_STEP,
                 height: Math.max(
                   MIN_BLOCK_HEIGHT,
                   (Math.min(PLACEHOLDER_MINUTES, lastMinute - placeholderMinutes) / 60) * HOUR_HEIGHT - BLOCK_GAP,
@@ -399,7 +410,11 @@ export function DayTimeline({
               activeOpacity={interaction.activeOpacity}
               disabled={!pressable && !movable}
               onPress={press}
-              onLongPress={movable ? () => beginDrag('move', entry.eventId, { start: entry.startMinutes, end: entry.endMinutes }) : undefined}
+              onLongPress={movable
+                ? () => beginDrag('move', entry.eventId, { start: entry.startMinutes, end: entry.endMinutes })
+                : !isTask && !entry.instant && entry.eventId && onHoldLockedEvent
+                  ? () => onHoldLockedEvent(entry.eventId!)
+                  : undefined}
               delayLongPress={interaction.delayLongPress}
               accessibilityRole={pressable ? 'button' : undefined}
               accessibilityLabel={isRail
@@ -415,6 +430,15 @@ export function DayTimeline({
               </Text>
               {!isRail && rawHeight > MIN_BLOCK_HEIGHT * 1.6 && (
                 <Text style={styles.blockTime} numberOfLines={1}>{timeLabel}</Text>
+              )}
+              {/* The address, once the title, time and a line of it all fit. */}
+              {!isRail && entry.location !== null && rawHeight >= LOCATION_MIN_HEIGHT && (
+                <Text
+                  style={styles.blockLocation}
+                  numberOfLines={Math.min(MAX_LOCATION_LINES, Math.floor((rawHeight - LOCATION_MIN_HEIGHT) / lineHeight.xs) + 1)}
+                >
+                  {entry.location}
+                </Text>
               )}
               {/* The grip at the foot of a movable event (undrawn): hold and drag
                   it to change when the event ends. Its own press target, so a hold
@@ -440,7 +464,8 @@ export function DayTimeline({
         {drag !== null && (() => {
           const draggedColor = drag.eventId ? eventColor?.(drag.eventId) : undefined;
           const draggedTint = blockTint(draggedColor, colors);
-          const height = Math.max(MIN_BLOCK_HEIGHT, ((drag.range.end - drag.range.start) / 60) * HOUR_HEIGHT - BLOCK_GAP);
+          // No gap taken off: the block being placed fills its slot exactly, so its edges can be lined up with the grid.
+          const height = Math.max(MIN_BLOCK_HEIGHT, ((drag.range.end - drag.range.start) / 60) * HOUR_HEIGHT);
           return (
             <View
               pointerEvents="none"
@@ -450,6 +475,8 @@ export function DayTimeline({
                 drag.kind === 'create' ? styles.placeholder : [styles.block, styles.blockEvent, styles.ghost],
                 drag.kind !== 'create' && draggedTint !== null && { backgroundColor: draggedTint },
                 { top: offsetFor(drag.range.start), height },
+                styles.dragSquare,
+                { left: railInsetFor(entries.filter(e => e.eventId === null || e.eventId !== drag.eventId), drag.range.start, drag.range.end) * RAIL_STEP },
               ]}
             >
               <Text style={drag.kind === 'create' ? styles.placeholderTime : styles.ghostTime} numberOfLines={1}>
@@ -506,6 +533,8 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     position: 'absolute',
     left: 0,
     right: 0,
+    // No height of its own, so the rule sits at the hour's offset with the label centered on it.
+    height: 0,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
@@ -578,19 +607,20 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   railHeaderTask: {
     borderLeftColor: colors.accent,
   },
-  // A dashed outline rather than a fill, so it reads as "something goes here"
+  // A tinted fill, so it reads as "something goes here"
   // and not as a task or event that already exists.
   placeholder: {
     position: 'absolute',
     left: 0,
     right: spacing.xs,
     borderRadius: radius.sm,
-    borderWidth: 1.5,
-    borderStyle: 'dashed',
-    borderColor: colors.accent,
     backgroundColor: colors.accentSubtle,
     paddingHorizontal: spacing.xsm,
     paddingVertical: 3,
+  },
+  // Square while a block is being dragged, so its edges can be lined up with the grid.
+  dragSquare: {
+    borderRadius: 0,
   },
   placeholderTime: {
     fontSize: font.xxs,
@@ -623,6 +653,11 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   blockTime: {
     fontSize: font.xxs,
     color: colors.textTertiary,
+    marginTop: 1,
+  },
+  blockLocation: {
+    fontSize: font.xxs,
+    color: colors.textSecondary,
     marginTop: 1,
   },
   // The block a drag has lifted, left in place faded so it's clear what moved.

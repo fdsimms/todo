@@ -12,6 +12,7 @@ import {
   draggedRange,
   dayLengthMinutes,
   laneBox,
+  railInsetFor,
   RAIL_HEADER_MINUTES,
   slotMinutesAt,
   type DayTimeline as DayTimelineData,
@@ -33,6 +34,8 @@ const CASCADE_STEP = 22;
 /** What a title's lines and the block's own padding cost, for fitting lines in the part of a block left uncovered. */
 const TITLE_LINE_HEIGHT = 15;
 const TITLE_PADDING = 4;
+/** An address never takes more lines than this, however tall the block. */
+const MAX_LOCATION_LINES = 3;
 /** One rail's share of a column's left edge (TimelineEntry.rail): its line and a point either side. */
 const RAIL_STEP = 5;
 const RAIL_WIDTH = 3;
@@ -84,7 +87,7 @@ interface Props {
   /** An empty stretch of a column tapped, with the minute it snaps to and the touch's page position. */
   onPressSlot?: (dayKey: string, minutes: number, pageX: number, pageY: number) => void;
   /**
-   * A dashed block for the slot a menu is open on, so the tap's landing spot
+   * A tinted block for the slot a menu is open on, so the tap's landing spot
    * stays visible under the popover. Minutes count from that day's start.
    */
   placeholder?: { dayKey: string; minutes: number } | null;
@@ -93,6 +96,8 @@ interface Props {
    * the block is the whole event. Omit to make no event movable.
    */
   canMoveEvent?: (dayKey: string, eventId: string) => boolean;
+  /** A long-press on an event that can't be dragged; the screen says why, if there is a reason. */
+  onHoldLockedEvent?: (dayKey: string, eventId: string) => void;
   /** A long-press on an empty stretch of a column, dragged down to where it should end: a new event. */
   onCreateRange?: (dayKey: string, startMinutes: number, endMinutes: number) => void;
   /**
@@ -118,7 +123,7 @@ interface Props {
  */
 export function MultiDayTimeline({
   columns, use24Hour, eventColor, onPressDay, onPressEvent, onPressAllDay, onPressTask, onPressUntimed, onPressSlot,
-  placeholder = null, canMoveEvent, onCreateRange, onRescheduleEvent, onDragStateChange,
+  placeholder = null, canMoveEvent, onHoldLockedEvent, onCreateRange, onRescheduleEvent, onDragStateChange,
 }: Props) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -415,12 +420,19 @@ export function MultiDayTimeline({
                   const span = { start: entry.startMinutes, end: entry.endMinutes };
                   const roomyLines = !isRail && rawHeight > MIN_BLOCK_HEIGHT * 2 ? 3 : 1;
                   // Whatever starts on top of this block leaves it only the time before that.
-                  const titleLines = placement.split || placement.visibleMinutes === null
-                    ? roomyLines
+                  const fitLines = (cap: number) => placement.split || placement.visibleMinutes === null
+                    ? cap
                     : Math.max(1, Math.min(
-                      roomyLines,
+                      cap,
                       Math.floor(((placement.visibleMinutes / 60) * HOUR_HEIGHT - TITLE_PADDING) / TITLE_LINE_HEIGHT),
                     ));
+                  const titleLines = fitLines(roomyLines);
+                  // The address takes the lines below the title, as many as the block has to spare.
+                  // The title keeps two lines for itself so a long one isn't cut to make room.
+                  const totalLines = isRail ? 1 : fitLines(Math.floor((rawHeight - TITLE_PADDING) / TITLE_LINE_HEIGHT));
+                  const locationLines = entry.location !== null && totalLines >= 2
+                    ? Math.min(MAX_LOCATION_LINES, totalLines - Math.min(titleLines, 2))
+                    : 0;
                   return (
                     <TouchableOpacity
                       key={entry.key}
@@ -447,7 +459,11 @@ export function MultiDayTimeline({
                         if (isTask && entry.taskId) onPressTask(entry.taskId);
                         else if (entry.eventId) onPressEvent(column.key, entry.eventId);
                       }}
-                      onLongPress={movable ? () => beginDrag('move', entry.eventId, index, span) : undefined}
+                      onLongPress={movable
+                        ? () => beginDrag('move', entry.eventId, index, span)
+                        : !isTask && !entry.instant && entry.eventId && onHoldLockedEvent
+                          ? () => onHoldLockedEvent(column.key, entry.eventId!)
+                          : undefined}
                       delayLongPress={interaction.delayLongPress}
                       accessibilityRole="button"
                       accessibilityLabel={`${entry.title}, ${timeLabel}${isRail
@@ -455,9 +471,14 @@ export function MultiDayTimeline({
                         : ''}${isTask ? ', task' : ''}`}
                       accessibilityHint={movable ? 'Touch and hold, then drag, to move it to another time or day.' : undefined}
                     >
-                      <Text style={styles.blockTitle} numberOfLines={titleLines}>
+                      <Text style={styles.blockTitle} numberOfLines={locationLines > 0 ? Math.min(titleLines, 2) : titleLines}>
                         {entry.title}
                       </Text>
+                      {locationLines > 0 && (
+                        <Text style={styles.blockLocation} numberOfLines={locationLines}>
+                          {entry.location}
+                        </Text>
+                      )}
                       {/* The grip at the foot (undrawn), its own press target so a hold
                           on it stretches rather than moves. */}
                       {movable && !isRail && blockHeight >= MIN_GRIP_BLOCK_HEIGHT && (
@@ -484,6 +505,7 @@ export function MultiDayTimeline({
                       styles.placeholder,
                       {
                         top: at(placeholder.minutes),
+                        left: railInsetFor(column.timeline.entries, placeholder.minutes, placeholder.minutes + PLACEHOLDER_MINUTES) * RAIL_STEP,
                         height: Math.max(
                           MIN_BLOCK_HEIGHT,
                           (Math.min(PLACEHOLDER_MINUTES, lastMinute - placeholder.minutes) / 60) * HOUR_HEIGHT - BLOCK_GAP,
@@ -501,7 +523,8 @@ export function MultiDayTimeline({
                 {drag !== null && drag.toIndex === index && (() => {
                   const draggedColor = drag.eventId ? eventColor(drag.eventId) : undefined;
                   const draggedTint = tintFor(draggedColor);
-                  const height = Math.max(MIN_BLOCK_HEIGHT, ((drag.range.end - drag.range.start) / 60) * HOUR_HEIGHT - BLOCK_GAP);
+                  // No gap taken off: the block being placed fills its slot exactly, so its edges can be lined up with the grid.
+                  const height = Math.max(MIN_BLOCK_HEIGHT, ((drag.range.end - drag.range.start) / 60) * HOUR_HEIGHT);
                   const clock = (minutes: number) =>
                     formatTimeOfDay(new Date(column.dayStart.getTime() + minutes * 60000), use24Hour);
                   return (
@@ -513,6 +536,8 @@ export function MultiDayTimeline({
                         drag.kind === 'create' ? styles.placeholder : [styles.block, styles.blockEvent, styles.ghost],
                         drag.kind !== 'create' && draggedTint !== null && { backgroundColor: draggedTint },
                         { top: at(drag.range.start), height },
+                        styles.dragSquare,
+                        { left: railInsetFor(column.timeline.entries.filter(e => e.eventId === null || e.eventId !== drag.eventId), drag.range.start, drag.range.end) * RAIL_STEP },
                       ]}
                     >
                       <Text style={drag.kind === 'create' ? styles.placeholderTime : styles.ghostTime} numberOfLines={2}>
@@ -640,6 +665,8 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     position: 'absolute',
     left: 0,
     right: 0,
+    // No height of its own, so the rule sits at the hour's offset with the label centered on it.
+    height: 0,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,
@@ -726,6 +753,11 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     fontWeight: fontWeight.semibold,
     color: colors.text,
   },
+  blockLocation: {
+    fontSize: font.xxs,
+    lineHeight: TITLE_LINE_HEIGHT,
+    color: colors.textSecondary,
+  },
   // A block with room for one line centres it: hung from the top, the line
   // sat low and clipped in a block barely taller than it.
   blockOneLine: {
@@ -753,13 +785,14 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     left: 0,
     right: 0,
     borderRadius: radius.sm,
-    borderWidth: 1.5,
-    borderStyle: 'dashed',
-    borderColor: colors.accent,
     zIndex: 1000,
     backgroundColor: colors.accentSubtle,
     paddingHorizontal: 4,
     paddingVertical: 2,
+  },
+  // Square while a block is being dragged, so its edges can be lined up with the grid.
+  dragSquare: {
+    borderRadius: 0,
   },
   placeholderTime: {
     fontSize: font.xxs,
