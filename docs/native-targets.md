@@ -8,7 +8,7 @@ Targets are injected at prebuild time by custom config plugins rather than a che
 `ios/` folder:
 
 - **`targets/todo-widget/`** — the Home Screen widgets (Today, Groceries, Kitchen, Medications,
-  Limits, Calendar) and the Live Activities, added by `plugins/withWidgetExtension.js`.
+  Limits, Calendar, Links) and the Live Activities, added by `plugins/withWidgetExtension.js`.
 - **`targets/todo-share/`** — the share extension ("dundundun" in another app's share sheet,
   for a recipe page or a screenshot to read tasks from), added by `plugins/withShareExtension.js`.
   A link goes to `SharedRecipeQueue` (one JSON file the app drains and deletes). An image goes to
@@ -100,6 +100,10 @@ the two runs compare exactly, which is how to prove a refactor left a target unc
   and timed tasks always come from the snapshot. It has Lock Screen sizes too (rectangular,
   inline, circular), drawn in `.primary`/`.secondary` only, since the Lock Screen renders an
   accessory as one vibrant tone.
+- **The Links widget is medium and large only.** A small widget has one tap target (`widgetURL`) and ignores
+  `Link`, so a small grid of links would open one screen whichever tile was touched. Each tile opens
+  `dundundun://open?screen=<route>`; `LinksWidgetScreen`'s raw values are routes, and `widgetLinks.test.ts`
+  fails for one the app no longer resolves. Add a screen to the picker by adding a case there.
 - **The widget bundle is two nested bundles** (`TodoWidgetBundle.swift`), because there are more
   than ten widgets and a builder block past ten needs the parameter-pack `buildBlock` an older SDK
   may lack. A new widget goes in `TodoHomeScreenWidgets` or `TodoLiveActivities`, not the outer one.
