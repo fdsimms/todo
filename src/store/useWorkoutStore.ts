@@ -924,6 +924,25 @@ let historyReads: {
   byExercise: Map<string, WorkoutSet[]>;
 } = { setsBySession: null, sessions: null, byExercise: new Map() };
 
+/**
+ * Puts a workout in line for the trainer's sheet (`src/services/workoutSheet.ts`),
+ * which does nothing unless sending is switched on and set up. Required at the
+ * call, never imported: the service reads this store, and the MCP replica loads
+ * this file in Node, where the service has nothing to send with (its
+ * device-local switch is off). A workout finished, logged afterwards or handed
+ * over by the watch is sent; one imported from a file, or arriving from another
+ * device through sync, is history and is not.
+ */
+function sendToSheet(sessionId: string): void {
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { queueWorkoutSheet } = require('../services/workoutSheet') as typeof import('../services/workoutSheet');
+    void queueWorkoutSheet(sessionId).catch(() => undefined);
+  } catch {
+    // A failure to queue must never fail the save it follows.
+  }
+}
+
 export const useWorkoutStore = create<WorkoutStore>((set, get) => {
   /**
    * Whether a name is already somebody's: an exercise on offer goes by it, or
@@ -2119,6 +2138,7 @@ export const useWorkoutStore = create<WorkoutStore>((set, get) => {
         else if (effect === 'pick') tasks.logRotationUnit(task!.id, member!.id);
       }
       writeToHealth(finished, deferHealthWrite);
+      sendToSheet(finished.id);
       return finished;
     },
 
@@ -2152,6 +2172,7 @@ export const useWorkoutStore = create<WorkoutStore>((set, get) => {
       });
       set({ sessions: [...get().sessions, session].sort(byStartedDesc) });
       putSets(session.id, sets);
+      sendToSheet(session.id);
       return { session, sets };
     },
 
@@ -2238,6 +2259,7 @@ export const useWorkoutStore = create<WorkoutStore>((set, get) => {
       if (!input.health && now.getTime() - endMs <= PENDING_WORKOUT_WRITE_MAX_AGE_DAYS * 86_400_000) {
         writeToHealth(session, deferHealthWrite);
       }
+      sendToSheet(session.id);
       return { session: get().sessions.find(x => x.id === session.id) ?? session, sets, duplicate: false, clashesWith };
     },
 

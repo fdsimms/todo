@@ -1170,6 +1170,12 @@ export const SETTINGS_ENTRIES: SettingsEntry[] = [
     keywords: ['images', 'pictures', 'demo', 'form', 'how to', 'gym', 'lifting', 'download', 'internet', 'network'] },
   { id: 'workoutLiveActivity', iosOnly: true, groupId: 'workouts', label: 'Live Activity while working out', section: 'Workouts',
     keywords: ['lock screen', 'dynamic island', 'rest timer', 'sets', 'gym', 'lifting', 'countdown'] },
+  { id: 'workoutSheetEnabled', groupId: 'workouts', label: 'Send workouts to a Google Sheet', section: 'Trainer’s sheet',
+    keywords: ['trainer', 'coach', 'spreadsheet', 'google sheets', 'export', 'share workouts', 'apps script', 'gym', 'lifting', 'internet', 'network'] },
+  { id: 'workoutSheetUrl', groupId: 'workouts', label: 'Web app address', section: 'Trainer’s sheet',
+    keywords: ['trainer', 'coach', 'spreadsheet', 'google sheets', 'apps script', 'url', 'link', 'exec', 'deployment'] },
+  { id: 'workoutSheetToken', groupId: 'workouts', label: 'Token', section: 'Trainer’s sheet',
+    keywords: ['trainer', 'coach', 'spreadsheet', 'google sheets', 'apps script', 'secret', 'password', 'key'] },
   { id: 'maxHeartRate', iosOnly: true, groupId: 'workouts', label: 'Maximum heart rate', section: 'Workouts',
     keywords: ['max hr', 'bpm', 'pulse', 'zones', 'apple watch', 'age', 'estimate'] },
 

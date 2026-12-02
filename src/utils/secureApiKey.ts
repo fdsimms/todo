@@ -142,6 +142,14 @@ export const WANIKANI_TOKEN_SECURE_KEY = 'wanikaniApiToken';
  */
 export const FRANKI_TOKEN_SECURE_KEY = 'frankiStatusToken';
 /**
+ * The token the trainer's sheet script checks (`src/services/workoutSheet.ts`):
+ * a long random string the person pastes into the script and into Settings.
+ * With the script's address it is what lets a request add rows to the sheet.
+ * Device-local for the WaniKani token's reason, and readable while locked so a
+ * retry after a workout finished on the watch can go out in the background.
+ */
+export const WORKOUT_SHEET_TOKEN_SECURE_KEY = 'workoutSheetToken';
+/**
  * The write token of the person's own MCP server (`MCP_WRITE_TOKEN` in
  * `mcp/`), for Ask Claude (`src/services/askClaudeCalls.ts`): it goes to
  * Anthropic with each request so the connector can call the server, and to the
