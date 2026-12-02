@@ -189,3 +189,18 @@ Meal Plan last opened), birthdays and project deadlines.
   (`slotMinutesAt` snaps it down to the quarter hour): a task at that time is seeded with
   `windowStart` on the column's day, the field that places a task on the axis, and an event with
   an hour-long span. Blocks sit above the tap layer and keep their own taps.
+
+## One event on several calendars
+
+- **The Day and 3 Day timelines draw one block for an event several calendars carry**
+  (`mergeCalendarEvents.ts`, called from `buildDayTimeline`, switched by the `mergeDuplicateEvents`
+  setting). Without it each copy takes a lane, and a dinner added to three calendars is three slivers.
+- **The match is loose on purpose:** different calendars, starts within 10 minutes, overlapping, and
+  one title inside the other as whole words ("Reservation at X", "Dinner at X" and "X" are one
+  event). Links are closed over every pair, so the order events arrive in never changes the groups.
+  A calendar appears once per group: two events on the same calendar are never merged.
+- **The longest copy stands for the group** (its title, its hours, what a tap opens) and the block
+  says "N calendars", or "×N" when it is too short for that (`MergedCalendarsBadge`). A merged block
+  can't be dragged, since the other copies would stay where they were.
+- **Display only:** nothing on any calendar changes, and the agenda lists, the month grid and the
+  widget keep one line per copy (`buildDayAgenda` is passed `mergeDuplicates: false`).

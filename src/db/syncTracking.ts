@@ -867,7 +867,7 @@ export const SYNCED_SETTING_KEYS: readonly string[] = [
  * - `dailyAgendaEnabled`, `dailyAgendaTime`, `reminderMeetingNudgeEnabled` —
  *   notification schedules. Shared, both devices would fire the same
  *   notification and every reminder would arrive twice.
- * - `calendarIds`, `calendarReadEnabled`, `calendarPeopleHistory`,
+ * - `calendarIds`, `calendarReadEnabled`, `calendarPeopleHistory`, `mergeDuplicateEvents`,
  *   `deadlineCalendarId`, `completionCalendarId`, `mealCalendarId`, `calendarRequestCalendarId`,
  *   `remindersImport*`,
  *   `groceryImport*` — identifiers for calendars and lists that exist on one

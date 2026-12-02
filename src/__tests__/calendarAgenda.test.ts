@@ -56,6 +56,7 @@ const at = (h: number, m = 0) => new Date(2026, 9, 23, h, m).toISOString();
 describe('buildDayAgenda', () => {
   it('lists events and timed tasks together by start, and only counts the untimed ones', () => {
     const agenda = buildDayAgenda({
+      mergeDuplicates: false,
       dayStart: DAY,
       events: [makeEvent(at(12, 30), at(13, 30), { id: 'lunch', title: 'Lunch' }), makeEvent(at(9), at(9, 30), { id: 'standup' })],
       tasks: [
@@ -72,6 +73,7 @@ describe('buildDayAgenda', () => {
 
   it('leaves a finished untimed task out of the count', () => {
     const agenda = buildDayAgenda({
+      mergeDuplicates: false,
       dayStart: DAY,
       events: [],
       tasks: [makeTask({ id: 'a' }), makeTask({ id: 'b', completed: true })],
@@ -81,13 +83,14 @@ describe('buildDayAgenda', () => {
 
   it('keeps all-day events apart from the timed lines', () => {
     const allDay = makeEvent('2026-10-23T00:00:00.000Z', '2026-10-24T00:00:00.000Z', { id: 'bday', allDay: true });
-    const agenda = buildDayAgenda({ dayStart: DAY, events: [allDay], tasks: [] });
+    const agenda = buildDayAgenda({ mergeDuplicates: false, dayStart: DAY, events: [allDay], tasks: [] });
     expect(agenda.allDay.map(e => e.id)).toEqual(['bday']);
     expect(agenda.items).toEqual([]);
   });
 
   it('marks a long free stretch between two lines, measured from the latest end so far', () => {
     const agenda = buildDayAgenda({
+      mergeDuplicates: false,
       dayStart: DAY,
       events: [
         makeEvent(at(9), at(12), { id: 'long' }),
@@ -104,6 +107,7 @@ describe('buildDayAgenda', () => {
 
   it('says nothing about a gap shorter than the threshold', () => {
     const agenda = buildDayAgenda({
+      mergeDuplicates: false,
       dayStart: DAY,
       events: [makeEvent(at(9), at(10), { id: 'a' }), makeEvent(at(10, 59), at(11, 30), { id: 'b' })],
       tasks: [],
@@ -118,21 +122,22 @@ describe('buildDayAgenda', () => {
       makeEvent(at(14), at(15), { id: 'b' }),
       makeEvent(at(16), at(17), { id: 'c' }),
     ];
-    expect(buildDayAgenda({ dayStart: DAY, events, tasks: [], now: new Date(2026, 9, 23, 14, 10) }).nowIndex).toBe(2);
-    expect(buildDayAgenda({ dayStart: DAY, events, tasks: [], now: new Date(2026, 9, 23, 8) }).nowIndex).toBe(0);
-    expect(buildDayAgenda({ dayStart: DAY, events, tasks: [], now: new Date(2026, 9, 23, 20) }).nowIndex).toBe(3);
+    expect(buildDayAgenda({ mergeDuplicates: false, dayStart: DAY, events, tasks: [], now: new Date(2026, 9, 23, 14, 10) }).nowIndex).toBe(2);
+    expect(buildDayAgenda({ mergeDuplicates: false, dayStart: DAY, events, tasks: [], now: new Date(2026, 9, 23, 8) }).nowIndex).toBe(0);
+    expect(buildDayAgenda({ mergeDuplicates: false, dayStart: DAY, events, tasks: [], now: new Date(2026, 9, 23, 20) }).nowIndex).toBe(3);
   });
 
   it('has no now line on another day, or with no now given', () => {
     const events = [makeEvent(at(9), at(10))];
-    expect(buildDayAgenda({ dayStart: DAY, events, tasks: [], now: new Date(2026, 9, 24, 9) }).nowIndex).toBeNull();
-    expect(buildDayAgenda({ dayStart: DAY, events, tasks: [] }).nowIndex).toBeNull();
+    expect(buildDayAgenda({ mergeDuplicates: false, dayStart: DAY, events, tasks: [], now: new Date(2026, 9, 24, 9) }).nowIndex).toBeNull();
+    expect(buildDayAgenda({ mergeDuplicates: false, dayStart: DAY, events, tasks: [] }).nowIndex).toBeNull();
   });
 });
 
 describe('isAgendaItemPast', () => {
   it('compares the end, or the start of a line with no length', () => {
     const agenda = buildDayAgenda({
+      mergeDuplicates: false,
       dayStart: DAY,
       events: [makeEvent(at(9), at(10))],
       tasks: [makeTask({ reminderTime: at(11) })],
@@ -181,6 +186,7 @@ describe('describeGap', () => {
 describe('summarizeAgenda', () => {
   it('counts events, all-day ones included, and timed tasks', () => {
     const agenda = buildDayAgenda({
+      mergeDuplicates: false,
       dayStart: DAY,
       events: [
         makeEvent(at(9), at(10), { id: 'a' }),
@@ -192,7 +198,7 @@ describe('summarizeAgenda', () => {
   });
 
   it('is empty for an empty day', () => {
-    expect(summarizeAgenda(buildDayAgenda({ dayStart: DAY, events: [], tasks: [] }))).toBe('');
+    expect(summarizeAgenda(buildDayAgenda({ mergeDuplicates: false, dayStart: DAY, events: [], tasks: [] }))).toBe('');
   });
 });
 

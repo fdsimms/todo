@@ -86,7 +86,7 @@ describe('instantToDayMinutes', () => {
 describe('buildDayTimeline placement', () => {
   it('places a task at its own window, using both ends the user typed', () => {
     const task = makeTask({ windowStart: '09:00', windowEnd: '11:00' });
-    const { entries } = buildDayTimeline({ dayStart: MIDNIGHT, tasks: [task], events: [] });
+    const { entries } = buildDayTimeline({ mergeDuplicates: false, dayStart: MIDNIGHT, tasks: [task], events: [] });
     expect(entries).toHaveLength(1);
     expect(entries[0]).toMatchObject({ startMinutes: 540, endMinutes: 660, instant: false });
   });
@@ -99,13 +99,13 @@ describe('buildDayTimeline placement', () => {
       makeEvent(at(12), at(13), { id: 'b', location: '   ' }),
       makeEvent(at(14), at(15), { id: 'c', location: null }),
     ];
-    const { entries } = buildDayTimeline({ dayStart: MIDNIGHT, tasks: [], events });
+    const { entries } = buildDayTimeline({ mergeDuplicates: false, dayStart: MIDNIGHT, tasks: [], events });
     expect(entries.map((e) => e.location)).toEqual(['12 Main St', null, null]);
   });
 
   it('treats a window running into the small hours as open-ended', () => {
     const task = makeTask({ windowStart: '22:00', windowEnd: '02:00', estimatedMinutes: 30 });
-    const { entries } = buildDayTimeline({ dayStart: MIDNIGHT, tasks: [task], events: [] });
+    const { entries } = buildDayTimeline({ mergeDuplicates: false, dayStart: MIDNIGHT, tasks: [task], events: [] });
     expect(entries[0].startMinutes).toBe(22 * 60);
     expect(entries[0].endMinutes).toBe(22 * 60 + 30);
     expect(entries[0].endMinutes).toBeGreaterThan(entries[0].startMinutes);
@@ -116,23 +116,23 @@ describe('buildDayTimeline placement', () => {
     const here = { latitude: 0, longitude };
     const task = makeTask({ windowStart: '08:00', windowStartSun: 'sunset', estimatedMinutes: 30 });
     const sunset = sunAnchorHHMM('sunset', MIDNIGHT, here)!;
-    const { entries } = buildDayTimeline({ dayStart: MIDNIGHT, tasks: [task], events: [], sunLocation: here });
+    const { entries } = buildDayTimeline({ mergeDuplicates: false, dayStart: MIDNIGHT, tasks: [task], events: [], sunLocation: here });
     expect(entries[0].startMinutes).toBe(clockToDayMinutes(sunset, MIDNIGHT));
     // With no location it keeps the clock time it was saved with.
-    const fallback = buildDayTimeline({ dayStart: MIDNIGHT, tasks: [task], events: [] });
+    const fallback = buildDayTimeline({ mergeDuplicates: false, dayStart: MIDNIGHT, tasks: [task], events: [] });
     expect(fallback.entries[0].startMinutes).toBe(8 * 60);
   });
 
   it('places a task at its reminder when it has no window', () => {
     const task = makeTask({ reminderTime: at(14, 15), estimatedMinutes: 45 });
-    const { entries } = buildDayTimeline({ dayStart: MIDNIGHT, tasks: [task], events: [] });
+    const { entries } = buildDayTimeline({ mergeDuplicates: false, dayStart: MIDNIGHT, tasks: [task], events: [] });
     expect(entries[0]).toMatchObject({ startMinutes: 855, endMinutes: 900, instant: false });
   });
 
   // "No length means no height."
   it('draws a placed task with no estimate as an instant, not a block', () => {
     const task = makeTask({ reminderTime: at(14), estimatedMinutes: null, effort: 0 });
-    const { entries } = buildDayTimeline({ dayStart: MIDNIGHT, tasks: [task], events: [] });
+    const { entries } = buildDayTimeline({ mergeDuplicates: false, dayStart: MIDNIGHT, tasks: [task], events: [] });
     expect(entries[0].instant).toBe(true);
     expect(entries[0].endMinutes).toBe(entries[0].startMinutes);
   });
@@ -145,14 +145,14 @@ describe('buildDayTimeline placement', () => {
       chainIndex: 0,
       chainItems: [{ title: 'Step one', estimatedMinutes: 15 }, { title: 'Step two' }],
     } as Partial<Task>);
-    const { entries } = buildDayTimeline({ dayStart: MIDNIGHT, tasks: [task], events: [] });
+    const { entries } = buildDayTimeline({ mergeDuplicates: false, dayStart: MIDNIGHT, tasks: [task], events: [] });
     expect(entries[0].endMinutes - entries[0].startMinutes).toBe(15);
   });
 
   // "No time means no position."
   it('sends a task with nothing saying when to unplaced', () => {
     const task = makeTask({ estimatedMinutes: 30 });
-    const { entries, unplaced } = buildDayTimeline({ dayStart: MIDNIGHT, tasks: [task], events: [] });
+    const { entries, unplaced } = buildDayTimeline({ mergeDuplicates: false, dayStart: MIDNIGHT, tasks: [task], events: [] });
     expect(entries).toHaveLength(0);
     expect(unplaced.map(t => t.id)).toEqual(['t1']);
   });
@@ -161,14 +161,14 @@ describe('buildDayTimeline placement', () => {
   // put every task at midday and call that a plan.
   it('never places a task from its due date alone', () => {
     const task = makeTask({ dueDate: at(12) });
-    const { entries, unplaced } = buildDayTimeline({ dayStart: MIDNIGHT, tasks: [task], events: [] });
+    const { entries, unplaced } = buildDayTimeline({ mergeDuplicates: false, dayStart: MIDNIGHT, tasks: [task], events: [] });
     expect(entries).toHaveLength(0);
     expect(unplaced).toHaveLength(1);
   });
 
   it('sends a reminder that falls on another day to unplaced', () => {
     const task = makeTask({ reminderTime: new Date(2026, 8, 16, 9).toISOString() });
-    const { unplaced } = buildDayTimeline({ dayStart: MIDNIGHT, tasks: [task], events: [] });
+    const { unplaced } = buildDayTimeline({ mergeDuplicates: false, dayStart: MIDNIGHT, tasks: [task], events: [] });
     expect(unplaced).toHaveLength(1);
   });
 });
@@ -177,6 +177,7 @@ describe('buildDayTimeline events', () => {
   it('keeps all-day events off the axis entirely', () => {
     const allDay = makeEvent(at(0), at(0), { id: 'e-allday', allDay: true, title: 'Bank holiday' });
     const { entries, allDay: band } = buildDayTimeline({
+      mergeDuplicates: false,
       dayStart: MIDNIGHT, tasks: [], events: [allDay, makeEvent(at(10), at(11))],
     });
     expect(band.map(e => e.id)).toEqual(['e-allday']);
@@ -185,7 +186,7 @@ describe('buildDayTimeline events', () => {
 
   it('clamps an event that runs past the end of the day rather than dropping it', () => {
     const late = makeEvent(at(23), new Date(2026, 8, 16, 1).toISOString());
-    const { entries } = buildDayTimeline({ dayStart: MIDNIGHT, tasks: [], events: [late] });
+    const { entries } = buildDayTimeline({ mergeDuplicates: false, dayStart: MIDNIGHT, tasks: [], events: [late] });
     expect(entries[0].startMinutes).toBe(23 * 60);
     expect(entries[0].endMinutes).toBe(MINUTES_IN_DAY);
   });
@@ -199,7 +200,7 @@ describe('buildDayTimeline events', () => {
       at(6),
       { id: 'e-night', title: 'Night shift' },
     );
-    const { entries } = buildDayTimeline({ dayStart: MIDNIGHT, tasks: [], events: [overnight] });
+    const { entries } = buildDayTimeline({ mergeDuplicates: false, dayStart: MIDNIGHT, tasks: [], events: [overnight] });
     expect(entries).toHaveLength(1);
     expect(entries[0]).toMatchObject({ eventId: 'e-night', startMinutes: 0, endMinutes: 6 * 60 });
     expect(entries[0].instant).toBe(false);
@@ -211,7 +212,7 @@ describe('buildDayTimeline events', () => {
       new Date(2026, 8, 16, 3).toISOString(),
       { id: 'e-through' },
     );
-    const { entries } = buildDayTimeline({ dayStart: MIDNIGHT, tasks: [], events: [through] });
+    const { entries } = buildDayTimeline({ mergeDuplicates: false, dayStart: MIDNIGHT, tasks: [], events: [through] });
     expect(entries[0]).toMatchObject({ startMinutes: 0, endMinutes: MINUTES_IN_DAY });
   });
 
@@ -219,7 +220,7 @@ describe('buildDayTimeline events', () => {
   // genuinely before this day starts and gets the same clamp.
   it('clamps against the logical day start, not midnight', () => {
     const early = makeEvent(at(2), at(6), { id: 'e-early' });
-    const { entries } = buildDayTimeline({ dayStart: FOUR_AM, tasks: [], events: [early] });
+    const { entries } = buildDayTimeline({ mergeDuplicates: false, dayStart: FOUR_AM, tasks: [], events: [early] });
     expect(entries[0]).toMatchObject({ startMinutes: 0, endMinutes: 2 * 60 });
   });
 
@@ -229,7 +230,7 @@ describe('buildDayTimeline events', () => {
       new Date(2026, 8, 14, 10).toISOString(),
       { id: 'e-yesterday' },
     );
-    const { entries } = buildDayTimeline({ dayStart: MIDNIGHT, tasks: [], events: [yesterday] });
+    const { entries } = buildDayTimeline({ mergeDuplicates: false, dayStart: MIDNIGHT, tasks: [], events: [yesterday] });
     expect(entries).toEqual([]);
   });
 
@@ -237,7 +238,7 @@ describe('buildDayTimeline events', () => {
   // trailing clamp, drawing a mark on the axis as a block to midnight.
   it('draws a zero-length event as an instant, not a block to midnight', () => {
     const mark = makeEvent(at(10), at(10), { id: 'e-mark', title: 'Renewal date' });
-    const { entries } = buildDayTimeline({ dayStart: MIDNIGHT, tasks: [], events: [mark] });
+    const { entries } = buildDayTimeline({ mergeDuplicates: false, dayStart: MIDNIGHT, tasks: [], events: [mark] });
     expect(entries[0]).toMatchObject({ startMinutes: 600, endMinutes: 600, instant: true });
   });
 
@@ -246,14 +247,14 @@ describe('buildDayTimeline events', () => {
   it('draws a time-blocked task once, at the event hours', () => {
     const event = makeEvent(at(13), at(14), { id: 'blk-1', title: 'Write the report' });
     const task = makeTask({ timeBlockEventId: 'blk-1' });
-    const { entries } = buildDayTimeline({ dayStart: MIDNIGHT, tasks: [task], events: [event] });
+    const { entries } = buildDayTimeline({ mergeDuplicates: false, dayStart: MIDNIGHT, tasks: [task], events: [event] });
     expect(entries).toHaveLength(1);
     expect(entries[0]).toMatchObject({ kind: 'task', taskId: 't1', eventId: 'blk-1', startMinutes: 780, endMinutes: 840 });
   });
 
   it('still places the task when its block event is outside the loaded window', () => {
     const task = makeTask({ timeBlockEventId: 'missing', windowStart: '09:00', windowEnd: '10:00' });
-    const { entries } = buildDayTimeline({ dayStart: MIDNIGHT, tasks: [task], events: [] });
+    const { entries } = buildDayTimeline({ mergeDuplicates: false, dayStart: MIDNIGHT, tasks: [task], events: [] });
     expect(entries[0]).toMatchObject({ startMinutes: 540, endMinutes: 600, eventId: null });
   });
 });
@@ -261,6 +262,7 @@ describe('buildDayTimeline events', () => {
 describe('buildDayTimeline lanes', () => {
   it('gives overlapping entries their own column', () => {
     const { entries } = buildDayTimeline({
+      mergeDuplicates: false,
       dayStart: MIDNIGHT,
       tasks: [],
       events: [
@@ -274,6 +276,7 @@ describe('buildDayTimeline lanes', () => {
 
   it('reuses a column once the earlier entry has finished', () => {
     const { entries } = buildDayTimeline({
+      mergeDuplicates: false,
       dayStart: MIDNIGHT,
       tasks: [],
       events: [
@@ -287,6 +290,7 @@ describe('buildDayTimeline lanes', () => {
 
   it('sets an instant beside the block it lands inside, not on top of it', () => {
     const { entries } = buildDayTimeline({
+      mergeDuplicates: false,
       dayStart: MIDNIGHT,
       tasks: [makeTask({ reminderTime: at(10) })],
       events: [makeEvent(at(9), at(11), { id: 'a' })],
@@ -297,6 +301,7 @@ describe('buildDayTimeline lanes', () => {
 
   it('keeps a block starting shortly after an instant off the instant\'s wrapped title', () => {
     const { entries } = buildDayTimeline({
+      mergeDuplicates: false,
       dayStart: MIDNIGHT,
       tasks: [makeTask({ reminderTime: at(11, 50) })],
       events: [makeEvent(at(12), at(13), { id: 'a' })],
@@ -307,6 +312,7 @@ describe('buildDayTimeline lanes', () => {
 
   it('packs a short block by the height it is drawn at, so a mark just after it gets its own column', () => {
     const { entries } = buildDayTimeline({
+      mergeDuplicates: false,
       dayStart: MIDNIGHT,
       tasks: [makeTask({ reminderTime: at(21, 10) })],
       events: [makeEvent(at(21), at(21, 5), { id: 'a' })],
@@ -317,13 +323,14 @@ describe('buildDayTimeline lanes', () => {
 
 describe('buildDayTimeline span', () => {
   it('draws a sensible default span for an empty day', () => {
-    const { firstMinute, lastMinute } = buildDayTimeline({ dayStart: MIDNIGHT, tasks: [], events: [] });
+    const { firstMinute, lastMinute } = buildDayTimeline({ mergeDuplicates: false, dayStart: MIDNIGHT, tasks: [], events: [] });
     expect(firstMinute).toBe(8 * 60);
     expect(lastMinute).toBe(22 * 60);
   });
 
   it('widens to the hour around anything outside the default span', () => {
     const { firstMinute, lastMinute } = buildDayTimeline({
+      mergeDuplicates: false,
       dayStart: MIDNIGHT,
       tasks: [],
       events: [makeEvent(at(6, 30), at(7)), makeEvent(at(23), at(23, 30))],
@@ -416,7 +423,7 @@ describe('draggedColumn', () => {
 
 describe('buildDayTimeline rails', () => {
   const build = (events: BusyEvent[]) =>
-    buildDayTimeline({ dayStart: MIDNIGHT, tasks: [], events }).entries;
+    buildDayTimeline({ mergeDuplicates: false, dayStart: MIDNIGHT, tasks: [], events }).entries;
   const byId = (entries: ReturnType<typeof build>, id: string) => entries.find(e => e.eventId === id)!;
 
   it('draws an entry of four hours or more as a rail and a shorter one as a block', () => {
@@ -512,7 +519,7 @@ describe('laneBox', () => {
 
 describe('cascadeEntries', () => {
   const place = (events: BusyEvent[]) => {
-    const { entries } = buildDayTimeline({ dayStart: MIDNIGHT, tasks: [], events });
+    const { entries } = buildDayTimeline({ mergeDuplicates: false, dayStart: MIDNIGHT, tasks: [], events });
     return { entries, cascade: cascadeEntries(entries) };
   };
 
@@ -650,5 +657,24 @@ describe('railInsetFor', () => {
   it('does not count a rail that has ended or whose line has not begun', () => {
     expect(railInsetFor([rail(0, 0, 540)], 540, 600)).toBe(0);
     expect(railInsetFor([rail(0, 600, 900)], 540, 600)).toBe(0);
+  });
+});
+
+describe('buildDayTimeline merging duplicate events', () => {
+  const copies = () => [
+    makeEvent(at(21), at(22), { id: 'w', title: 'Dinner at Dirt Candy', calendarId: 'work' }),
+    makeEvent(at(21), at(23), { id: 'h', title: 'Dirt Candy', calendarId: 'home' }),
+  ];
+
+  it('draws one full-width entry for copies on several calendars when merging is on', () => {
+    const { entries } = buildDayTimeline({ mergeDuplicates: true, dayStart: MIDNIGHT, tasks: [], events: copies() });
+    expect(entries).toHaveLength(1);
+    expect(entries[0]).toMatchObject({ eventId: 'h', calendarCount: 2, lane: 0, laneCount: 1 });
+  });
+
+  it('keeps each copy in its own lane when merging is off', () => {
+    const { entries } = buildDayTimeline({ mergeDuplicates: false, dayStart: MIDNIGHT, tasks: [], events: copies() });
+    expect(entries).toHaveLength(2);
+    expect(entries.every(e => e.calendarCount === 1 && e.laneCount === 2)).toBe(true);
   });
 });

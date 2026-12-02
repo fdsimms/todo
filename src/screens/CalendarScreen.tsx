@@ -195,6 +195,7 @@ export function CalendarScreen() {
   const dayResetTime = useSettingsStore(s => s.dayResetTime);
   const sunLocation = useSettingsStore(s => s.sunLocation);
   const calendarReadEnabled = useSettingsStore(s => s.calendarReadEnabled);
+  const mergeDuplicateEvents = useSettingsStore(s => s.mergeDuplicateEvents);
   const calendarIds = useSettingsStore(s => s.calendarIds);
   const kitchenEnabled = useSettingsStore(s => s.kitchenEnabled);
   const use24Hour = useSettingsStore(s => s.use24HourTime);
@@ -450,6 +451,8 @@ export function CalendarScreen() {
       events: dayEvents.shown,
       // The day's own sun: a trip's destination on a day it covers, else home.
       sunLocation: sunLocationOn(dayEvents.start),
+      // A list line costs no width, so a copy on each calendar stays its own line.
+      mergeDuplicates: false,
       now: key === todayKey ? new Date() : null,
     });
     // `sunLocation` and `projects` are deps because sunLocationOn reads both.
@@ -491,9 +494,10 @@ export function CalendarScreen() {
       tasks: dayRows(dayDetail(buckets.get(selectedKey), taskById)),
       events: timelineEvents,
       sunLocation: sunLocationOn(selectedDayStart),
+      mergeDuplicates: mergeDuplicateEvents,
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [buckets, taskById, selectedKey, selectedDayStart, timelineEvents, sunLocation, projects],
+    [buckets, taskById, selectedKey, selectedDayStart, timelineEvents, sunLocation, projects, mergeDuplicateEvents],
   );
 
   // ==== the Day and 3 Day views' drags: making, moving and stretching events ====
@@ -570,6 +574,7 @@ export function CalendarScreen() {
         tasks: dayRows(dayDetail(buckets.get(key), taskById)),
         events: withPendingMove(dayEvents.shown, dayEvents.start),
         sunLocation: sunLocationOn(dayEvents.start),
+        mergeDuplicates: mergeDuplicateEvents,
       });
       return {
         key,
@@ -583,7 +588,7 @@ export function CalendarScreen() {
     });
     // `sunLocation` and `projects` are deps because sunLocationOn reads both.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [viewMode, selectedKey, eventsForDay, withPendingMove, buckets, taskById, todayKey, sunLocation, projects]);
+  }, [viewMode, selectedKey, eventsForDay, withPendingMove, buckets, taskById, todayKey, sunLocation, projects, mergeDuplicateEvents]);
   // A column's event color, by event id, over all three columns' events.
   const multiDayEventColor = useCallback((eventId: string) => {
     for (const column of multiDayColumns) {

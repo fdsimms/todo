@@ -2,6 +2,7 @@ import type { Task } from '../types';
 import type { BusyEvent } from './calendarBusy';
 import { effectiveWindowEndTime, hhmmMinutes } from './clockTime';
 import { estimatedMinutesFor } from './effort';
+import { mergeDuplicateEvents } from './mergeCalendarEvents';
 import { windowBounds, type SunLocation } from './sunTimes';
 
 /**
@@ -75,6 +76,12 @@ export interface TimelineEntry {
   labelMinutes: number;
   /** Rail slots to its left: how far its block sits in from the column's edge. */
   inset: number;
+  /**
+   * How many calendars carry this event (`mergeDuplicateEvents`). 1 for an
+   * ordinary entry and for every task; 2 or more means the block stands for
+   * several copies, and `eventId` is the one a tap opens.
+   */
+  calendarCount: number;
 }
 
 export interface DayTimeline {
@@ -97,6 +104,12 @@ export interface DayTimelineInput {
   events: readonly BusyEvent[];
   /** Where a window that follows the sun is worked out for (sunTimes.ts). */
   sunLocation?: SunLocation | null;
+  /**
+   * Draw one block for an event that two or more calendars carry (the
+   * "Merge duplicate events" setting). Required so a caller decides: the agenda
+   * and the Day views must agree on how many events a day has.
+   */
+  mergeDuplicates: boolean;
 }
 
 /**
@@ -450,7 +463,7 @@ export function cascadeEntries(entries: readonly TimelineEntry[]): CascadePlacem
   return placements;
 }
 
-export function buildDayTimeline({ dayStart, tasks, events, sunLocation = null }: DayTimelineInput): DayTimeline {
+export function buildDayTimeline({ dayStart, tasks, events, sunLocation = null, mergeDuplicates }: DayTimelineInput): DayTimeline {
   const allDay = events.filter(e => e.allDay);
   const timed = events.filter(e => !e.allDay);
 
@@ -487,6 +500,7 @@ export function buildDayTimeline({ dayStart, tasks, events, sunLocation = null }
           rail: null,
           labelMinutes: 0,
           inset: 0,
+          calendarCount: 1,
         });
         continue;
       }
@@ -511,11 +525,15 @@ export function buildDayTimeline({ dayStart, tasks, events, sunLocation = null }
       rail: null,
       labelMinutes: 0,
       inset: 0,
+      calendarCount: 1,
     });
   }
 
-  for (const event of timed) {
-    if (blockedEventIds.has(event.id)) continue;
+  const standing = timed.filter(e => !blockedEventIds.has(e.id));
+  const drawn = mergeDuplicates
+    ? mergeDuplicateEvents(standing)
+    : standing.map(event => ({ event, calendarCount: 1 }));
+  for (const { event, calendarCount } of drawn) {
     // Clipped to the day at both ends rather than dropped when it overruns
     // either of them: it really is on this day, it just doesn't begin or
     // finish on it. See placeEvent.
@@ -536,6 +554,7 @@ export function buildDayTimeline({ dayStart, tasks, events, sunLocation = null }
       rail: null,
       labelMinutes: 0,
       inset: 0,
+      calendarCount,
     });
   }
 

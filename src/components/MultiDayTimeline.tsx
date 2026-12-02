@@ -19,7 +19,9 @@ import {
   type TimelineDragKind,
 } from '../utils/dayTimeline';
 import type { BusyEvent } from '../utils/calendarBusy';
+import { MERGED_BADGE_COMPACT_GUTTER, mergedBadgeLabel } from '../utils/mergeCalendarEvents';
 import { HoverTouchable } from './HoverTouchable';
+import { MergedCalendarsBadge } from './MergedCalendarsBadge';
 
 /** One hour of the axis: a little shorter than the Day view's, so more of the day fits three across. */
 const HOUR_HEIGHT = 48;
@@ -411,7 +413,9 @@ export function MultiDayTimeline({
                   const timeLabel = formatTimeOfDay(new Date(column.dayStart.getTime() + entry.startMinutes * 60000), use24Hour);
                   const inset = entry.inset * RAIL_STEP;
                   const blockHeight = Math.max(MIN_BLOCK_HEIGHT, rawHeight - BLOCK_GAP);
+                  // A block standing for several copies can't be moved: the others would stay behind.
                   const movable = !isTask && !entry.instant && !!entry.eventId && !!onRescheduleEvent
+                    && entry.calendarCount === 1
                     && (canMoveEvent?.(column.key, entry.eventId) ?? false);
                   const beingDragged = drag !== null && drag.eventId !== null
                     && drag.eventId === entry.eventId && drag.fromIndex === index;
@@ -462,16 +466,22 @@ export function MultiDayTimeline({
                       accessibilityRole="button"
                       accessibilityLabel={`${entry.title}, ${timeLabel}${isRail
                         ? ` to ${formatTimeOfDay(new Date(column.dayStart.getTime() + entry.endMinutes * 60000), use24Hour)}`
-                        : ''}${isTask ? ', task' : ''}`}
+                        : ''}${isTask ? ', task' : ''}${entry.calendarCount > 1 ? `, on ${entry.calendarCount} calendars` : ''}`}
                       accessibilityHint={movable ? 'Touch and hold, then drag, to move it to another time or day.' : undefined}
                     >
-                      <Text style={styles.blockTitle} numberOfLines={locationLines > 0 ? Math.min(titleLines, 2) : titleLines}>
+                      <Text
+                        style={[styles.blockTitle, entry.calendarCount > 1 && mergedBadgeLabel(entry.calendarCount, blockHeight).compact && { paddingRight: MERGED_BADGE_COMPACT_GUTTER }]}
+                        numberOfLines={locationLines > 0 ? Math.min(titleLines, 2) : titleLines}
+                      >
                         {entry.title}
                       </Text>
                       {locationLines > 0 && (
                         <Text style={styles.blockLocation} numberOfLines={locationLines}>
                           {entry.location}
                         </Text>
+                      )}
+                      {entry.calendarCount > 1 && !isRail && (
+                        <MergedCalendarsBadge calendarCount={entry.calendarCount} blockHeight={blockHeight} />
                       )}
                       {/* The grip at the foot (undrawn), its own press target so a hold
                           on it stretches rather than moves. */}

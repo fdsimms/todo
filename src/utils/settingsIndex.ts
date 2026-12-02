@@ -650,6 +650,8 @@ export const SETTINGS_ENTRIES: SettingsEntry[] = [
     keywords: ['appointment', 'regular', 'repeat', 'saved', 'bookmark', 'book', 'checkup', 'reminder'] },
   { id: 'calendarPeopleHistory', requires: 'calendarRead', groupId: 'calendar', label: 'Match events to people', section: 'Calendar',
     keywords: ['friends', 'family', 'history', 'together', 'name', 'title', 'suggest', 'past'] },
+  { id: 'mergeDuplicateEvents', requires: 'calendarRead', groupId: 'calendar', label: 'Merge duplicate events', section: 'Calendar',
+    keywords: ['same', 'combine', 'double', 'copies', 'overlap', 'calendars', 'timeline', '3 day', 'day view'] },
   { id: 'deadlineCalendar', groupId: 'calendar', label: 'Write deadlines to', section: 'Deadlines on your calendar',
     keywords: ['all-day', 'event', 'export', 'google', 'sync'] },
   { id: 'completionCalendar', groupId: 'calendar', label: 'Write completions to', section: 'Completions on your calendar',

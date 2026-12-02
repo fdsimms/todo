@@ -128,7 +128,7 @@ export function buildWidgetCalendar(input: WidgetCalendarInput): WidgetCalendar 
     const dayEvents = input.events ? eventsIn(input.events, day.start, day.end) : [];
     // The same placement the Calendar screen's agenda makes, with the day's
     // events passed so a task blocked out on the calendar sits at its block.
-    const agenda = buildDayAgenda({ dayStart: day.start, tasks: day.tasks, events: dayEvents, sunLocation: day.sunLocation ?? null });
+    const agenda = buildDayAgenda({ dayStart: day.start, tasks: day.tasks, events: dayEvents, sunLocation: day.sunLocation ?? null, mergeDuplicates: false });
     const at = (minutes: number) => new Date(day.start.getTime() + minutes * 60000).toISOString();
     const tasks = agenda.items
       .filter(item => item.kind === 'task' && item.task !== null)

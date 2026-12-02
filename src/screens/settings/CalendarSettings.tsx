@@ -57,6 +57,8 @@ export function CalendarSettings() {
   const calendarReadEnabled = useSettingsStore(s => s.calendarReadEnabled);
   const calendarPeopleHistory = useSettingsStore(s => s.calendarPeopleHistory);
   const setCalendarPeopleHistory = useSettingsStore(s => s.setCalendarPeopleHistory);
+  const mergeDuplicateEvents = useSettingsStore(s => s.mergeDuplicateEvents);
+  const setMergeDuplicateEvents = useSettingsStore(s => s.setMergeDuplicateEvents);
   const setCalendarReadEnabled = useSettingsStore(s => s.setCalendarReadEnabled);
   const calendarIds = useSettingsStore(s => s.calendarIds);
   const setCalendarIds = useSettingsStore(s => s.setCalendarIds);
@@ -545,6 +547,17 @@ export function CalendarSettings() {
             toggle={calendarPeopleHistory}
             onPress={() => setCalendarPeopleHistory(!calendarPeopleHistory)}
             accessibilityLabel="Match events to people"
+          />
+          <View style={styles.sep} />
+          <SettingsRow
+            entryId="mergeDuplicateEvents"
+            icon="copy-outline"
+            iconColor={mergeDuplicateEvents ? colors.accent : undefined}
+            label="Merge duplicate events"
+            hint="An event that is on more than one calendar shows as one block in the Day and 3 Day views, marked with how many calendars it is on"
+            toggle={mergeDuplicateEvents}
+            onPress={() => setMergeDuplicateEvents(!mergeDuplicateEvents)}
+            accessibilityLabel="Merge duplicate events"
           />
         </>
       )}
