@@ -35,6 +35,8 @@ interface Props {
   event: BusyEvent | null;
   /** The event's calendar (name and color), when it is worth saying; see `TodayEventsSheet`'s `calendarsById`. */
   calendar?: { title: string; color: string } | null;
+  /** Names of the other calendars this event is on, when it was merged from several. */
+  alsoOn?: readonly string[];
   /** Opens the event's full details (`TodayEventsSheet`, focused on it). */
   onOpenDetails: (event: BusyEvent) => void;
 }
@@ -50,7 +52,7 @@ interface Props {
  * here, so closing it has nothing to confirm. The event is held through the
  * exit (`useSheetSubject`) so the card doesn't empty while it slides away.
  */
-export function EventPeekSheet({ visible, onClose, event: liveEvent, calendar, onOpenDetails }: Props) {
+export function EventPeekSheet({ visible, onClose, event: liveEvent, calendar, alsoOn = [], onOpenDetails }: Props) {
   const colors = useColors();
   const { isDark } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -169,6 +171,7 @@ export function EventPeekSheet({ visible, onClose, event: liveEvent, calendar, o
           {timing ? <Text style={styles.timing}>{timing}</Text> : null}
 
           {!!event.location && <Text style={styles.meta} numberOfLines={2}>{event.location}</Text>}
+          {alsoOn.length > 0 && <Text style={styles.meta} numberOfLines={2}>Also on {alsoOn.join(', ')}</Text>}
 
           {(withNames.length > 0 || reminder) && (
             <View style={styles.chips}>

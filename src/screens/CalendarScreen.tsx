@@ -60,6 +60,7 @@ import { usePullToSearch } from '../hooks/usePullToSearch';
 import { DayTimeline } from '../components/DayTimeline';
 import { MultiDayHeader, MultiDayTimeline, type MultiDayColumn } from '../components/MultiDayTimeline';
 import { buildDayTimeline, WEEK_MAX_VISIBLE } from '../utils/dayTimeline';
+import { otherCopiesOf } from '../utils/mergeCalendarEvents';
 import { sunLocationOn } from '../utils/visibilityUtils';
 import { eventsIn, type BusyEvent } from '../utils/calendarBusy';
 import { isDemoModeActive } from '../utils/demoState';
@@ -198,6 +199,7 @@ export function CalendarScreen() {
   const dayResetTime = useSettingsStore(s => s.dayResetTime);
   const sunLocation = useSettingsStore(s => s.sunLocation);
   const calendarReadEnabled = useSettingsStore(s => s.calendarReadEnabled);
+  const mergeDuplicateEvents = useSettingsStore(s => s.mergeDuplicateEvents);
   const calendarIds = useSettingsStore(s => s.calendarIds);
   const kitchenEnabled = useSettingsStore(s => s.kitchenEnabled);
   const use24Hour = useSettingsStore(s => s.use24HourTime);
@@ -453,11 +455,12 @@ export function CalendarScreen() {
       events: dayEvents.shown,
       // The day's own sun: a trip's destination on a day it covers, else home.
       sunLocation: sunLocationOn(dayEvents.start),
+      mergeDuplicates: mergeDuplicateEvents,
       now: key === todayKey ? new Date() : null,
     });
     // `sunLocation` and `projects` are deps because sunLocationOn reads both.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [buckets, taskById, todayKey, sunLocation, projects]);
+  }, [buckets, taskById, todayKey, sunLocation, projects, mergeDuplicateEvents]);
 
   const selectedDay = useMemo(() => eventsForDay(selectedKey), [eventsForDay, selectedKey]);
   const selectedDayStart = selectedDay.start;
@@ -494,9 +497,10 @@ export function CalendarScreen() {
       tasks: dayRows(dayDetail(buckets.get(selectedKey), taskById)),
       events: timelineEvents,
       sunLocation: sunLocationOn(selectedDayStart),
+      mergeDuplicates: mergeDuplicateEvents,
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [buckets, taskById, selectedKey, selectedDayStart, timelineEvents, sunLocation, projects],
+    [buckets, taskById, selectedKey, selectedDayStart, timelineEvents, sunLocation, projects, mergeDuplicateEvents],
   );
 
   // ==== the Day and 3 Day views' drags: making, moving and stretching events ====
@@ -607,6 +611,7 @@ export function CalendarScreen() {
         tasks: dayRows(dayDetail(buckets.get(key), taskById)),
         events: withPendingMove(dayEvents.shown, dayEvents.start),
         sunLocation: sunLocationOn(dayEvents.start),
+        mergeDuplicates: mergeDuplicateEvents,
       });
       return {
         key,
@@ -620,7 +625,7 @@ export function CalendarScreen() {
     });
     // `sunLocation` and `projects` are deps because sunLocationOn reads both.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [viewMode, multiDayFirst, multiDayCount, eventsForDay, withPendingMove, buckets, taskById, todayKey, sunLocation, projects]);
+  }, [viewMode, multiDayFirst, multiDayCount, eventsForDay, withPendingMove, buckets, taskById, todayKey, sunLocation, projects, mergeDuplicateEvents]);
   // A column's event color, by event id, over all the columns' events.
   const multiDayEventColor = useCallback((eventId: string) => {
     for (const column of multiDayColumns) {
@@ -757,17 +762,24 @@ export function CalendarScreen() {
   const [focusEvent, setFocusEvent] = useState<BusyEvent | null>(null);
   const [peekEvent, setPeekEvent] = useState<BusyEvent | null>(null);
   const [peekVisible, setPeekVisible] = useState(false);
+  // The other calendars a merged event is on, named for the peek sheet's "Also on".
+  const [peekAlsoOn, setPeekAlsoOn] = useState<string[]>([]);
   const openEvent = useCallback((key: string, event: BusyEvent | null = null) => {
     haptics.tap();
     setSelectedKey(key);
     if (event) {
+      setPeekAlsoOn(mergeDuplicateEvents
+        ? otherCopiesOf(eventsForDay(key).shown, event.id)
+          .map(copy => calendarsById[copy.calendarId]?.title ?? gridCalendarsById[copy.calendarId]?.title)
+          .filter((title): title is string => !!title)
+        : []);
       setPeekEvent(event);
       setPeekVisible(true);
       return;
     }
     setFocusEvent(null);
     setEventsSheetVisible(true);
-  }, []);
+  }, [mergeDuplicateEvents, eventsForDay, calendarsById, gridCalendarsById]);
   const openEventDetails = useCallback((event: BusyEvent) => {
     setFocusEvent(event);
     setPeekVisible(false);
@@ -1374,6 +1386,7 @@ export function CalendarScreen() {
           onClose={() => setPeekVisible(false)}
           event={peekEvent}
           calendar={peekEvent ? eventCalendarTags?.[peekEvent.calendarId] ?? null : null}
+          alsoOn={peekAlsoOn}
           onOpenDetails={openEventDetails}
         />
       </LazySheet>

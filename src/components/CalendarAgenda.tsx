@@ -9,6 +9,7 @@ import {
   type AgendaItem,
   type DayAgenda,
 } from '../utils/calendarAgenda';
+import { calendarCountText } from '../utils/mergeCalendarEvents';
 import { formatTimeOfDay } from '../utils/dateUtils';
 import { useColors } from '../theme/ThemeContext';
 import { useTextScale } from '../hooks/useTextScale';
@@ -78,7 +79,7 @@ export function CalendarAgenda({
     const isTask = item.kind === 'task' && task !== null;
     const meta = isTask
       ? ['Task', task.category ?? null].filter(Boolean).join(' · ')
-      : [event?.videoCall ? 'Video call' : null, event?.location || null].filter(Boolean).join(' · ');
+      : [event?.videoCall ? 'Video call' : null, event?.location || null, item.calendarCount > 1 ? calendarCountText(item.calendarCount) : null].filter(Boolean).join(' · ');
     const barColor = event ? colorFor(event.calendarId) ?? colors.accent : colors.accent;
     const done = isTask && task.completed;
     const onPress = () => {

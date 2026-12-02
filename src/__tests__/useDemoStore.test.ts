@@ -1071,7 +1071,7 @@ describe('demo mode', () => {
     const buckets = buildDayBuckets(tasks, { from: today, to: today });
     const rows = dayRows(dayDetail(buckets.get(key), new Map(tasks.map(t => [t.id, t]))));
     const dayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-    const agenda = buildDayAgenda({ dayStart, tasks: rows, events: [] });
+    const agenda = buildDayAgenda({ mergeDuplicates: false, dayStart, tasks: rows, events: [] });
     expect(agenda.items.some(i => i.kind === 'task')).toBe(true);
     // And the line under it, leading to the rest of the day's tasks.
     expect(agenda.untimed.length).toBeGreaterThan(0);

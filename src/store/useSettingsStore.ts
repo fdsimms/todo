@@ -1215,6 +1215,10 @@ interface SettingsStore {
   // two deliberate acts — see docs/arch/people.md — and shows nothing at all
   // until a name actually matches.
   calendarPeopleHistory: boolean;
+  // Draw one block for an event several calendars carry (mergeCalendarEvents.ts).
+  // Display only: nothing on any calendar changes. Defaults on, so a missing row
+  // reads as on.
+  mergeDuplicateEvents: boolean;
   // Which calendar a task's deadline is mirrored onto as an all-day event
   // (#1493), separate from `calendarIds` — those are what's *read*, this is
   // the one place the app *writes*. Null means the write is off: there is no
@@ -2636,6 +2640,7 @@ interface SettingsStore {
   setCollapsedGroceryGroups: (groups: string[]) => void;
   setReminderMeetingNudgeEnabled: (on: boolean) => void;
   setCalendarPeopleHistory: (on: boolean) => void;
+  setMergeDuplicateEvents: (on: boolean) => void;
   setDeadlineCalendarId: (id: string | null) => void;
   setCompletionCalendarId: (id: string | null) => void;
   setMealCalendarId: (id: string | null) => void;
@@ -3019,6 +3024,7 @@ const DEFAULT_SETTINGS = {
   healthTasks: false,
   reminderMeetingNudgeEnabled: true,
   calendarPeopleHistory: true,
+  mergeDuplicateEvents: true,
   defaultProjectNudgeCadenceDays: 0,
   mealPlanNudgeEnabled: false,
   mealPlanNudgeIgnoresVacation: false,
@@ -3501,6 +3507,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
   calendarEventCategory: null,
   reminderMeetingNudgeEnabled: true,
   calendarPeopleHistory: true,
+  mergeDuplicateEvents: true,
   deadlineCalendarId: null,
   completionCalendarId: null,
   mealCalendarId: null,
@@ -4011,6 +4018,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
     // uses, so an existing calendar-read user doesn't lose the nudge silently.
     const reminderMeetingNudgeEnabled = dbGetSetting('reminderMeetingNudgeEnabled') !== 'false';
     const calendarPeopleHistory = dbGetSetting('calendarPeopleHistory') !== 'false';
+    const mergeDuplicateEvents = dbGetSetting('mergeDuplicateEvents') !== 'false';
     const deadlineCalendarId = dbGetSetting('deadlineCalendarId') || null;
     const completionCalendarId = dbGetSetting('completionCalendarId') || null;
     const mealCalendarId = dbGetSetting('mealCalendarId') || null;
@@ -4690,6 +4698,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
       mealThawTaskCategory,
       mealThawTasks,
       menuArrangement,
+      mergeDuplicateEvents,
       mirroringMode,
       moodContextSources,
       moodEventTags,
@@ -7124,6 +7133,11 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
   setCalendarPeopleHistory(on: boolean) {
     dbSetSetting('calendarPeopleHistory', on ? 'true' : 'false');
     set({ calendarPeopleHistory: on });
+  },
+
+  setMergeDuplicateEvents(on: boolean) {
+    dbSetSetting('mergeDuplicateEvents', on ? 'true' : 'false');
+    set({ mergeDuplicateEvents: on });
   },
 
   // Switching from one calendar to another moves nothing here, the same call

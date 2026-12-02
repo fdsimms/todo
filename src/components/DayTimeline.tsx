@@ -15,6 +15,8 @@ import {
   type DayTimeline as DayTimelineData,
   type TimelineDragKind,
 } from '../utils/dayTimeline';
+import { MergedCalendarsBadge } from './MergedCalendarsBadge';
+import { MERGED_BADGE_COMPACT_GUTTER, mergedBadgeLabel } from '../utils/mergeCalendarEvents';
 import { MEAL_SLOT_LABELS, type MealPlanEntry } from '../types';
 
 /** How tall one hour of the axis is. */
@@ -358,7 +360,9 @@ export function DayTimeline({
           const pressable = isTask || (!!onPressEvent && !!entry.eventId);
           const color = !isTask && entry.eventId ? eventColor?.(entry.eventId) : undefined;
           const tint = blockTint(color, colors, isRail ? '4D' : '33');
+          // A block standing for several copies can't be moved: the others would stay behind.
           const movable = !isTask && !entry.instant && !!entry.eventId && !!onRescheduleEvent
+            && entry.calendarCount === 1
             && (canMoveEvent?.(entry.eventId) ?? false);
           const beingDragged = drag !== null && drag.eventId !== null && drag.eventId === entry.eventId;
           const press = () => {
@@ -419,11 +423,16 @@ export function DayTimeline({
               accessibilityRole={pressable ? 'button' : undefined}
               accessibilityLabel={isRail
                 ? `${entry.title}, ${timeLabel} to ${formatTimeOfDay(new Date(dayStart.getTime() + entry.endMinutes * 60000), use24Hour)}`
-                : `${entry.title}, ${timeLabel}`}
+                : `${entry.title}, ${timeLabel}${entry.calendarCount > 1 ? `, on ${entry.calendarCount} calendars` : ''}`}
               accessibilityHint={movable ? 'Touch and hold, then drag, to move it.' : undefined}
             >
               <Text
-                style={[styles.blockTitle, isTask ? styles.blockTitleTask : styles.blockTitleEvent, tint !== null && styles.blockTitleTask]}
+                style={[
+                  styles.blockTitle,
+                  isTask ? styles.blockTitleTask : styles.blockTitleEvent,
+                  tint !== null && styles.blockTitleTask,
+                  entry.calendarCount > 1 && mergedBadgeLabel(entry.calendarCount, blockHeight).compact && { paddingRight: MERGED_BADGE_COMPACT_GUTTER },
+                ]}
                 numberOfLines={rawHeight > MIN_BLOCK_HEIGHT * 1.6 ? 2 : 1}
               >
                 {entry.title}
@@ -439,6 +448,9 @@ export function DayTimeline({
                 >
                   {entry.location}
                 </Text>
+              )}
+              {entry.calendarCount > 1 && !isRail && (
+                <MergedCalendarsBadge calendarCount={entry.calendarCount} blockHeight={blockHeight} />
               )}
               {/* The grip at the foot of a movable event (undrawn): hold and drag
                   it to change when the event ends. Its own press target, so a hold
