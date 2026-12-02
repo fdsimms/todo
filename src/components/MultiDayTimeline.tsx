@@ -368,7 +368,7 @@ export function MultiDayTimeline({
                   // The full "N calendars" pill takes a row of its own at the foot, so the address can't run under it.
                   const blockWidth = placement.split && columnWidth > 0
                     ? laneBox(entry, columnWidth - shift, RAIL_STEP).width
-                    : columnWidth > 0 ? columnWidth - shift - inset - placement.depth * cascadeStep : Infinity;
+                    : columnWidth > 0 ? columnWidth - shift - inset - placement.depth * CASCADE_STEP : Infinity;
                   const badgeLayout = entry.calendarCount > 1 && !isRail
                     ? mergedBadgeLabel(entry.calendarCount, blockHeight, blockWidth).layout
                     : 'none';
