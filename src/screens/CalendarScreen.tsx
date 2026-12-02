@@ -735,7 +735,7 @@ export function CalendarScreen() {
       enqueue([task.id]);
     } else {
       haptics.tap();
-      resetToLocateTask(task.id);
+      resetToLocateTask(task.id, true, true);
     }
   }, [completeTask, uncompleteTask, enqueue]);
 
@@ -912,7 +912,7 @@ export function CalendarScreen() {
         text: `${MEAL_SLOT_LABELS[m.slot]}: ${m.title}`,
         onPress: m.recipeId
           ? () => navigation.navigate('RecipeDetail', { recipeId: m.recipeId! })
-          : () => resetToMealPlan(m.date),
+          : () => resetToMealPlan(m.date, null, null, true),
         label: `${MEAL_SLOT_LABELS[m.slot]}: ${m.title}. ${m.recipeId ? 'Opens the recipe.' : 'Opens the meal plan.'}`,
       })),
       ...dayExtras.birthdays.map(b => ({

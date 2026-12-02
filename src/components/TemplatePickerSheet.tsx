@@ -21,7 +21,7 @@ import { useTemplateStore } from '../store/useTemplateStore';
 import { useTemplateCategoryStore } from '../store/useTemplateCategoryStore';
 import { groupTemplatesByCategory } from '../utils/templateGrouping';
 import type { TaskTemplate } from '../types';
-import { navigateToTab } from '../navigation/navigationRef';
+import { navigateToTabWithBack } from '../navigation/navigationRef';
 import { useSheetMotion } from '../hooks/useSheetMotion';
 import { BUTTON_LABEL } from '../copy/shared';
 import { overlayDock } from '../utils/frameWidth';
@@ -126,7 +126,7 @@ export function TemplatePickerSheet({ visible, onClose, onSelect }: Props) {
                 actionLabel="Make a template"
                 // navigateToTab, so it resolves from a pushed screen (a
                 // project's page) as well as from a tab.
-                onAction={() => dismiss(() => navigateToTab('Templates'))}
+                onAction={() => dismiss(() => navigateToTabWithBack('Templates'))}
               />
             </View>
           ) : (

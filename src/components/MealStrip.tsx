@@ -165,7 +165,7 @@ function menuItems(
     run: () => useFoodLogStore.getState().setPendingManualMealLog({ label, slot, dayKey, mealPlanEntryId: null }),
   });
   const plan: MenuItem = { key: 'plan', icon: 'calendar-outline', label: 'Plan it', run: () => onPick(slot) };
-  const openPlan: MenuItem = { key: 'openPlan', icon: 'calendar-outline', label: 'Open meal plan', run: () => resetToMealPlan(dayKey) };
+  const openPlan: MenuItem = { key: 'openPlan', icon: 'calendar-outline', label: 'Open meal plan', run: () => resetToMealPlan(dayKey, null, null, true) };
   // A skip is the strip's own record (`useMealSkipStore`), undone from the
   // same toast an Ate it is.
   const skip: MenuItem = {
@@ -237,7 +237,7 @@ function menuItems(
     }
     case 'logged':
       return [
-        { key: 'foodLog', icon: 'nutrition-outline', label: 'Open food log', run: () => resetToFoodLog() },
+        { key: 'foodLog', icon: 'nutrition-outline', label: 'Open food log', run: () => resetToFoodLog(false, true) },
         logManually(),
       ];
   }
