@@ -94,6 +94,8 @@ interface Props {
    * the block is the whole event. Omit to make no event movable.
    */
   canMoveEvent?: (dayKey: string, eventId: string) => boolean;
+  /** A long-press on an event that can't be dragged; the screen says why, if there is a reason. */
+  onHoldLockedEvent?: (dayKey: string, eventId: string) => void;
   /** A long-press on an empty stretch of a column, dragged down to where it should end: a new event. */
   onCreateRange?: (dayKey: string, startMinutes: number, endMinutes: number) => void;
   /**
@@ -119,7 +121,7 @@ interface Props {
  */
 export function MultiDayTimeline({
   columns, use24Hour, eventColor, onPressDay, onPressEvent, onPressAllDay, onPressTask, onPressUntimed, onPressSlot,
-  placeholder = null, canMoveEvent, onCreateRange, onRescheduleEvent, onDragStateChange,
+  placeholder = null, canMoveEvent, onHoldLockedEvent, onCreateRange, onRescheduleEvent, onDragStateChange,
 }: Props) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -448,7 +450,11 @@ export function MultiDayTimeline({
                         if (isTask && entry.taskId) onPressTask(entry.taskId);
                         else if (entry.eventId) onPressEvent(column.key, entry.eventId);
                       }}
-                      onLongPress={movable ? () => beginDrag('move', entry.eventId, index, span) : undefined}
+                      onLongPress={movable
+                        ? () => beginDrag('move', entry.eventId, index, span)
+                        : !isTask && !entry.instant && entry.eventId && onHoldLockedEvent
+                          ? () => onHoldLockedEvent(column.key, entry.eventId!)
+                          : undefined}
                       delayLongPress={interaction.delayLongPress}
                       accessibilityRole="button"
                       accessibilityLabel={`${entry.title}, ${timeLabel}${isRail

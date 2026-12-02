@@ -78,6 +78,11 @@ interface Props {
    * clipped. Omit to make no event movable.
    */
   canMoveEvent?: (eventId: string) => boolean;
+  /**
+   * A long-press on an event that can't be dragged. The screen decides whether
+   * there is a reason worth telling the person (a read-only calendar).
+   */
+  onHoldLockedEvent?: (eventId: string) => void;
   /** A long-press on an empty stretch, dragged down to where it should end: a new event. */
   onCreateRange?: (startMinutes: number, endMinutes: number) => void;
   /** An event's block moved, or stretched by its grip, to new minutes. */
@@ -124,7 +129,7 @@ function blockTint(color: string | undefined, colors: Colors, alpha = '33'): str
  */
 export function DayTimeline({
   dayStart, timeline, meals, busyKnown, tripOnly = false, use24Hour, nowMinutes, onPressTask, onPressEvent, onPressSlot,
-  placeholderMinutes = null, eventColor, canMoveEvent, onCreateRange, onRescheduleEvent, onDragStateChange,
+  placeholderMinutes = null, eventColor, canMoveEvent, onHoldLockedEvent, onCreateRange, onRescheduleEvent, onDragStateChange,
 }: Props) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -401,7 +406,11 @@ export function DayTimeline({
               activeOpacity={interaction.activeOpacity}
               disabled={!pressable && !movable}
               onPress={press}
-              onLongPress={movable ? () => beginDrag('move', entry.eventId, { start: entry.startMinutes, end: entry.endMinutes }) : undefined}
+              onLongPress={movable
+                ? () => beginDrag('move', entry.eventId, { start: entry.startMinutes, end: entry.endMinutes })
+                : !isTask && !entry.instant && entry.eventId && onHoldLockedEvent
+                  ? () => onHoldLockedEvent(entry.eventId!)
+                  : undefined}
               delayLongPress={interaction.delayLongPress}
               accessibilityRole={pressable ? 'button' : undefined}
               accessibilityLabel={isRail
