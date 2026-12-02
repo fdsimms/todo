@@ -31,6 +31,8 @@ const HOUR_HEIGHT = 48;
 const MIN_BLOCK_HEIGHT = 18;
 const BLOCK_GAP = 2;
 /** Wide enough for "12 PM" on one line, which is what lets the hour labels be one line. */
+/** Tall enough for an hour label's line. */
+const HOUR_ROW_HEIGHT = 16;
 const GUTTER_WIDTH = 36;
 /** The screen's edge to the first and last column: the days are what this view is for. */
 const EDGE_INSET = spacing.xs;
@@ -831,8 +833,10 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     position: 'absolute',
     left: 0,
     right: 0,
-    // No height of its own, so the rule sits at the hour's offset with the label centered on it.
-    height: 0,
+    // A real height, pulled up by half of it, so the rule sits at the hour's offset with the label
+    // centered on it. A zero-height row left the label to overflow its parent, and it didn't draw.
+    height: HOUR_ROW_HEIGHT,
+    marginTop: -HOUR_ROW_HEIGHT / 2,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,
