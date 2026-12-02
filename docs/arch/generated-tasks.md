@@ -1440,7 +1440,8 @@ stretch (`docs/arch/on-call.md`). `src/utils/onCallSwapTasks.ts` is the rules mo
   reading "No longer conflicts" once it moved on. `useOnCallStore` therefore also holds every
   occurrence the read saw (`occurrences`) and its `window`, because `conflicts` alone cannot tell a
   move from a series. The new key is recorded as handled, nothing is written, and the existing task
-  keeps its old date and its "No longer conflicts" label.
+  keeps its old date. Its row follows the move (`onCallSwapContext` reads the same single live
+  occurrence) and shows the new time, instead of "No longer conflicts" for an event that still clashes.
 - **On by default, unlike `eventTask`**, because the person asked for it along with the on-call
   setting itself and it writes nothing until on call is set up and an event clashes. It keeps running
   on vacation, for `eventTask`'s reason, and refuses in demo mode.
