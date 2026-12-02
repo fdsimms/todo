@@ -359,6 +359,7 @@ export interface ReplicaLib {
   dates: typeof import('../../src/utils/dateUtils');
   agentNotes: typeof import('../../src/utils/agentNotes');
   nutritionEstimate: typeof import('../../src/utils/nutritionEstimate');
+  foodLog: FoodLogModule;
   generatedTasks: typeof import('../../src/utils/generatedTasks');
   generatedTaskSettings: typeof import('../../src/utils/generatedTaskSettings');
   taskFieldDefaults: typeof import('../../src/utils/taskFieldDefaults');
@@ -4865,6 +4866,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
         dates,
         agentNotes: require('../../src/utils/agentNotes'),
         nutritionEstimate: require('../../src/utils/nutritionEstimate'),
+        foodLog: require('../../src/utils/foodLog'),
         generatedTasks: require('../../src/utils/generatedTasks'),
         generatedTaskSettings: require('../../src/utils/generatedTaskSettings'),
         taskFieldDefaults: require('../../src/utils/taskFieldDefaults'),
