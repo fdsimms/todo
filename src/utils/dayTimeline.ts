@@ -449,6 +449,23 @@ export function cascadeEntries(entries: readonly TimelineEntry[]): CascadePlacem
 }
 
 export function buildDayTimeline({ dayStart, tasks, events, sunLocation = null }: DayTimelineInput): DayTimeline {
+  const { entries, allDay, unplaced } = placeEntries(dayStart, tasks, events, sunLocation);
+  return arrangeTimeline(entries, allDay, unplaced, dayStart);
+}
+
+interface PlacedEntries {
+  entries: TimelineEntry[];
+  allDay: BusyEvent[];
+  unplaced: Task[];
+}
+
+/** Every task and timed event of one day as an entry, minutes from `dayStart`, before any lane is chosen. */
+function placeEntries(
+  dayStart: Date,
+  tasks: readonly Task[],
+  events: readonly BusyEvent[],
+  sunLocation: SunLocation | null,
+): PlacedEntries {
   const allDay = events.filter(e => e.allDay);
   const timed = events.filter(e => !e.allDay);
 
@@ -534,6 +551,16 @@ export function buildDayTimeline({ dayStart, tasks, events, sunLocation = null }
     });
   }
 
+  return { entries, allDay, unplaced };
+}
+
+/** Rails, lanes and the span to draw, for entries already placed on one axis. */
+function arrangeTimeline(
+  entries: TimelineEntry[],
+  allDay: BusyEvent[],
+  unplaced: Task[],
+  dayStart: Date,
+): DayTimeline {
   for (const entry of entries) entry.labelMinutes = entry.startMinutes;
   const byStart = (a: TimelineEntry, b: TimelineEntry) =>
     a.startMinutes - b.startMinutes
@@ -561,6 +588,61 @@ export function buildDayTimeline({ dayStart, tasks, events, sunLocation = null }
   }
 
   return { entries, allDay, unplaced, firstMinute, lastMinute };
+}
+
+export interface CalendarDayTimelineInput {
+  /** Local midnight that starts the calendar date being drawn. */
+  dayStart: Date;
+  /**
+   * The logical days whose tasks can land on this date: the day itself, and
+   * the one before it, whose tasks timed between midnight and `dayResetTime`
+   * fall after its own midnight. `own` marks the one whose untimed tasks the
+   * column reports.
+   */
+  taskDays: readonly { dayStart: Date; tasks: readonly Task[]; own: boolean }[];
+  /** The calendar date's events, already sliced by `eventsIn` over midnight to midnight. */
+  events: readonly BusyEvent[];
+  sunLocation?: SunLocation | null;
+}
+
+/**
+ * One calendar date, 12 AM to 12 AM, for the Day and 3 Day grids.
+ *
+ * The grid is a clock face people read against their own watch, so it starts
+ * and ends at midnight whatever `dayResetTime` is, and always draws the whole
+ * day (`firstMinute` 0, `lastMinute` the day's length). Everything else keeps
+ * the logical day: a task still belongs to the day `taskDays` says, and this
+ * only decides which column its time is drawn in. Each task is placed against
+ * its own logical day, then moved by that day's distance from midnight, so a
+ * 1 AM task on a 4 AM-reset Wednesday is drawn at 1 AM Thursday, where it is.
+ */
+export function buildCalendarDayTimeline({ dayStart, taskDays, events, sunLocation = null }: CalendarDayTimelineInput): DayTimeline {
+  const length = dayLengthMinutes(dayStart);
+  const entries: TimelineEntry[] = [];
+  const unplaced: Task[] = [];
+  const blockedEvents = new Set<string>();
+
+  for (const day of taskDays) {
+    const placed = placeEntries(day.dayStart, day.tasks, events, sunLocation);
+    if (day.own) unplaced.push(...placed.unplaced);
+    const shift = Math.round((day.dayStart.getTime() - dayStart.getTime()) / 60000);
+    for (const entry of placed.entries) {
+      if (entry.kind !== 'task') continue;
+      const start = entry.startMinutes + shift;
+      if (start < 0 || start >= length) continue;
+      if (entry.eventId) blockedEvents.add(entry.eventId);
+      entries.push({ ...entry, startMinutes: start, endMinutes: Math.min(length, entry.endMinutes + shift) });
+    }
+  }
+
+  const eventPlaced = placeEntries(dayStart, [], events, sunLocation);
+  for (const entry of eventPlaced.entries) {
+    if (entry.eventId && blockedEvents.has(entry.eventId)) continue;
+    entries.push({ ...entry, endMinutes: Math.min(length, entry.endMinutes) });
+  }
+
+  const timeline = arrangeTimeline(entries, eventPlaced.allDay, unplaced, dayStart);
+  return { ...timeline, firstMinute: 0, lastMinute: length };
 }
 
 /** What a tap on an empty stretch of the axis snaps to. */

@@ -18,7 +18,7 @@ import {
 import { MEAL_SLOT_LABELS, type MealPlanEntry } from '../types';
 
 /** How tall one hour of the axis is. */
-const HOUR_HEIGHT = 56;
+export const HOUR_HEIGHT = 56;
 /** A block never draws shorter than this, however few minutes it covers. */
 const MIN_BLOCK_HEIGHT = 22;
 /** Trimmed off the bottom of every block so two that abut (one ends as the

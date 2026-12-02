@@ -10,6 +10,7 @@ import { addDays } from 'date-fns/addDays';
 import { addMonths } from 'date-fns/addMonths';
 import { format } from 'date-fns/format';
 import { isSameMonth } from 'date-fns/isSameMonth';
+import { startOfDay } from 'date-fns/startOfDay';
 import { startOfMonth } from 'date-fns/startOfMonth';
 import { MEAL_SLOT_LABELS, type MealPlanEntry, type Task } from '../types';
 import { useTaskStore } from '../store/useTaskStore';
@@ -34,7 +35,7 @@ import { RotatingChevron } from '../components/RotatingChevron';
 import { resetToLocateTask, resetToMealPlan, showTodayViewMode } from '../navigation/navigationRef';
 import { openSettingsEntryById } from '../navigation/openScreen';
 import { buildCalendarGrid, weekdayHeaders } from '../utils/calendarGrid';
-import { dateToHHMM, dayKeyOf, dayKeyToDate, formatTimeOfDay, getDayStart, getLogicalToday, hhmmToDate } from '../utils/dateUtils';
+import { dateToHHMM, dayKeyOf, dayKeyToDate, formatTimeOfDay, getDayStart, getLogicalDayKey, getLogicalToday, hhmmToDate } from '../utils/dateUtils';
 import { buildDayBuckets, dayDetail, dayRows } from '../utils/calendarMonth';
 import {
   buildDayAgenda,
@@ -55,9 +56,9 @@ import { hiddenEventKey } from '../utils/hiddenEvents';
 import { sameMealPlanEntries, useMealPlanStore } from '../store/useMealPlanStore';
 import { useFocusRefreshedRead } from '../hooks/useFocusRefreshedRead';
 import { usePullToSearch } from '../hooks/usePullToSearch';
-import { DayTimeline } from '../components/DayTimeline';
-import { MultiDayTimeline, type MultiDayColumn } from '../components/MultiDayTimeline';
-import { buildDayTimeline } from '../utils/dayTimeline';
+import { DayTimeline, HOUR_HEIGHT as DAY_HOUR_HEIGHT } from '../components/DayTimeline';
+import { MultiDayTimeline, HOUR_HEIGHT as MULTI_HOUR_HEIGHT, type MultiDayColumn } from '../components/MultiDayTimeline';
+import { buildCalendarDayTimeline } from '../utils/dayTimeline';
 import { sunLocationOn } from '../utils/visibilityUtils';
 import { eventsIn, type BusyEvent } from '../utils/calendarBusy';
 import { isDemoModeActive } from '../utils/demoState';
@@ -365,12 +366,22 @@ export function CalendarScreen() {
     noon.setHours(12, 0, 0, 0);
     return getDayStart(noon, dayResetTime);
   }, [dayResetTime]);
+  /**
+   * Where a column of the Day and 3 Day grids starts: local midnight of its
+   * date, not the logical day's start. The grid is read against a clock, so it
+   * runs 12 AM to 12 AM (`buildCalendarDayTimeline`).
+   */
+  const axisStartOf = useCallback((key: string) => startOfDay(dayKeyToDate(key)), []);
   const gridRangeKey = `${dayKeyOf(rangeDays[0])}:${dayKeyOf(rangeDays[rangeDays.length - 1])}`;
   const readGrid = useCallback(() => {
     if (!useSettingsStore.getState().calendarReadEnabled) return;
     const [firstKey, lastKey] = gridRangeKey.split(':');
-    void useCalendarStore.getState().refreshGrid(dayStartOf(firstKey), addDays(dayStartOf(lastKey), 1));
-  }, [gridRangeKey, dayStartOf]);
+    // Wide enough for both clocks: the logical days the month and agenda read,
+    // and the midnight-to-midnight columns of the Day and 3 Day grids.
+    const from = Math.min(dayStartOf(firstKey).getTime(), axisStartOf(firstKey).getTime());
+    const to = Math.max(addDays(dayStartOf(lastKey), 1).getTime(), addDays(axisStartOf(lastKey), 1).getTime());
+    void useCalendarStore.getState().refreshGrid(new Date(from), new Date(to));
+  }, [gridRangeKey, dayStartOf, axisStartOf]);
   // Arriving on the screen runs both of these (and so does every return to
   // the tab, since a tab coming back from frozen runs its effects again), which
   // was the grid read twice in a row. The effect stands down when the focus
@@ -396,8 +407,8 @@ export function CalendarScreen() {
    *   and the day still reads as not known for anything else, since one long
    *   event says nothing about the meetings around it.
    */
-  const eventsForDay = useCallback((key: string): DayEvents => {
-    const start = dayStartOf(key);
+  const eventsForDay = useCallback((key: string, axis = false): DayEvents => {
+    const start = axis ? axisStartOf(key) : dayStartOf(key);
     const end = addDays(start, 1);
     const reading = calendarReadEnabled && !isDemoModeActive();
     const inWindow = (from: string | null, to: string | null) =>
@@ -412,7 +423,7 @@ export function CalendarScreen() {
         : tripOnly ? eventsIn(aheadEvents, start, end) : [];
     const shown = events.filter(e => !(hiddenEventKey(e) in hiddenByKey));
     return { start, known, tripOnly, events, shown };
-  }, [dayStartOf, calendarReadEnabled, calendarLoaded, calendarWindowStart, calendarWindowEnd, gridLoaded,
+  }, [dayStartOf, axisStartOf, calendarReadEnabled, calendarLoaded, calendarWindowStart, calendarWindowEnd, gridLoaded,
       gridStart, gridEnd, aheadLoaded, aheadWindowEnd, calendarEvents, gridEvents, aheadEvents, hiddenByKey]);
 
   // A calendar's color from whichever read last named it. EventKit can hand
@@ -457,6 +468,23 @@ export function CalendarScreen() {
 
   const selectedDay = useMemo(() => eventsForDay(selectedKey), [eventsForDay, selectedKey]);
   const selectedDayStart = selectedDay.start;
+  // The Day view reads the same date as a 12 AM to 12 AM column.
+  const selectedAxisDay = useMemo(() => eventsForDay(selectedKey, true), [eventsForDay, selectedKey]);
+  const selectedAxisStart = selectedAxisDay.start;
+  /** One date's 12 AM to 12 AM timeline, from that date's events and the tasks timed on it. */
+  const axisTimelineFor = (key: string, shown: BusyEvent[]) => {
+    const axisStart = axisStartOf(key);
+    const before = dayKeyOf(addDays(dayKeyToDate(key), -1));
+    return buildCalendarDayTimeline({
+      dayStart: axisStart,
+      taskDays: [
+        { dayStart: dayStartOf(before), tasks: dayRows(dayDetail(buckets.get(before), taskById)), own: false },
+        { dayStart: dayStartOf(key), tasks: dayRows(dayDetail(buckets.get(key), taskById)), own: true },
+      ],
+      events: shown,
+      sunLocation: sunLocationOn(axisStart),
+    });
+  };
   const selectedAgenda = useMemo(() => agendaFor(selectedKey, selectedDay), [agendaFor, selectedKey, selectedDay]);
 
   /**
@@ -481,18 +509,13 @@ export function CalendarScreen() {
     return lands ? [...rest, { ...event, start: pendingMove.start, end: pendingMove.end }] : rest;
   }, [pendingMove]);
   const timelineEvents = useMemo(
-    () => withPendingMove(selectedDay.shown, selectedDayStart),
-    [selectedDay, selectedDayStart, withPendingMove],
+    () => withPendingMove(selectedAxisDay.shown, selectedAxisStart),
+    [selectedAxisDay, selectedAxisStart, withPendingMove],
   );
   const dayTimeline = useMemo(
-    () => buildDayTimeline({
-      dayStart: selectedDayStart,
-      tasks: dayRows(dayDetail(buckets.get(selectedKey), taskById)),
-      events: timelineEvents,
-      sunLocation: sunLocationOn(selectedDayStart),
-    }),
+    () => axisTimelineFor(selectedKey, timelineEvents),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [buckets, taskById, selectedKey, selectedDayStart, timelineEvents, sunLocation, projects],
+    [buckets, taskById, selectedKey, timelineEvents, sunLocation, projects, dayResetTime],
   );
 
   // ==== the Day and 3 Day views' drags: making, moving and stretching events ====
@@ -500,23 +523,23 @@ export function CalendarScreen() {
   // for that long (see DayTimeline's onDragStateChange).
   const [timelineDragging, setTimelineDragging] = useState(false);
   const timelineEventColor = useCallback((eventId: string) => {
-    const event = selectedDay.shown.find(e => e.id === eventId);
+    const event = selectedAxisDay.shown.find(e => e.id === eventId);
     return event ? colorFor(event.calendarId) : undefined;
-  }, [selectedDay, colorFor]);
+  }, [selectedAxisDay, colorFor]);
   // Only an event wholly on its day: a block the day clipped is part of an
   // event, and dragging the part would move or shorten the whole.
   const canMoveEventOn = useCallback((dayKey: string, eventId: string) => {
     if (isDemoModeActive()) return false;
-    const event = eventsForDay(dayKey).shown.find(e => e.id === eventId);
+    const event = eventsForDay(dayKey, true).shown.find(e => e.id === eventId);
     if (!event || event.allDay) return false;
-    const dayStart = dayStartOf(dayKey);
+    const dayStart = axisStartOf(dayKey);
     return Date.parse(event.start) >= dayStart.getTime() && Date.parse(event.end) <= addDays(dayStart, 1).getTime();
-  }, [eventsForDay, dayStartOf]);
+  }, [eventsForDay, axisStartOf]);
   const canMoveTimelineEvent = useCallback(
     (eventId: string) => canMoveEventOn(selectedKey, eventId),
     [canMoveEventOn, selectedKey],
   );
-  const atMinutesOn = (dayKey: string, minutes: number) => new Date(dayStartOf(dayKey).getTime() + minutes * 60000);
+  const atMinutesOn = (dayKey: string, minutes: number) => new Date(axisStartOf(dayKey).getTime() + minutes * 60000);
   const handleCreateRangeOn = (dayKey: string, startMinutes: number, endMinutes: number) => {
     setNewEventSeed({ start: atMinutesOn(dayKey, startMinutes), end: atMinutesOn(dayKey, endMinutes) });
     setNewEventVisible(true);
@@ -530,7 +553,7 @@ export function CalendarScreen() {
   const handleRescheduleEventOn = async (
     eventId: string, fromKey: string, toKey: string, startMinutes: number, endMinutes: number,
   ) => {
-    const event = eventsForDay(fromKey).shown.find(e => e.id === eventId);
+    const event = eventsForDay(fromKey, true).shown.find(e => e.id === eventId);
     if (!event) return;
     const start = atMinutesOn(toKey, startMinutes);
     const end = atMinutesOn(toKey, endMinutes);
@@ -554,7 +577,13 @@ export function CalendarScreen() {
   const nowMinutesOn = (key: string, start: Date) => (key === todayKey
     ? Math.round((Date.now() - start.getTime()) / 60000)
     : null);
-  const nowMinutes = nowMinutesOn(selectedKey, selectedDayStart);
+  // The grids are on the calendar's own clock, so their now line is on the
+  // calendar's date, which before the day-start time is not the logical today.
+  const axisTodayKey = dayKeyOf(new Date());
+  const nowMinutesOnAxis = (key: string) => (key === axisTodayKey
+    ? Math.round((Date.now() - axisStartOf(key).getTime()) / 60000)
+    : null);
+  const nowMinutes = nowMinutesOnAxis(selectedKey);
   const reading = calendarReadEnabled && !isDemoModeActive();
 
   // ==== 3 Day: the selected day and the two after it, on one clock ====
@@ -563,20 +592,15 @@ export function CalendarScreen() {
     return Array.from({ length: MULTI_DAY_COLUMNS }, (_, i) => {
       const date = addDays(dayKeyToDate(selectedKey), i);
       const key = dayKeyOf(date);
-      const dayEvents = eventsForDay(key);
-      const timeline = buildDayTimeline({
-        dayStart: dayEvents.start,
-        tasks: dayRows(dayDetail(buckets.get(key), taskById)),
-        events: withPendingMove(dayEvents.shown, dayEvents.start),
-        sunLocation: sunLocationOn(dayEvents.start),
-      });
+      const dayEvents = eventsForDay(key, true);
+      const timeline = axisTimelineFor(key, withPendingMove(dayEvents.shown, dayEvents.start));
       return {
         key,
         date,
         dayStart: dayEvents.start,
         timeline,
         isToday: key === todayKey,
-        nowMinutes: key === todayKey ? Math.round((Date.now() - dayEvents.start.getTime()) / 60000) : null,
+        nowMinutes: nowMinutesOnAxis(key),
         untimed: timeline.unplaced.filter(t => !t.completed).length,
       };
     });
@@ -586,7 +610,7 @@ export function CalendarScreen() {
   // A column's event color, by event id, over all three columns' events.
   const multiDayEventColor = useCallback((eventId: string) => {
     for (const column of multiDayColumns) {
-      const event = eventsForDay(column.key).shown.find(e => e.id === eventId);
+      const event = eventsForDay(column.key, true).shown.find(e => e.id === eventId);
       if (event) return colorFor(event.calendarId);
     }
     return undefined;
@@ -609,6 +633,15 @@ export function CalendarScreen() {
     [scheduleItems, todayKey],
   );
   const detailScrollRef = useRef<ScrollView>(null);
+  /**
+   * The grids run the whole day, 12 AM to 12 AM, so they open scrolled to
+   * the morning instead of the middle of the night: 7 AM, or an hour before
+   * the first thing on the page when that is earlier.
+   */
+  const scrollTimelineToMorning = useCallback((blockY: number, hourHeight: number, firstEntryMinute: number | null) => {
+    const hour = firstEntryMinute === null ? 7 : Math.max(0, Math.min(7, Math.floor(firstEntryMinute / 60) - 1));
+    detailScrollRef.current?.scrollTo({ y: blockY + hour * hourHeight, animated: false });
+  }, []);
 
   const selectedDate = dayKeyToDate(selectedKey);
 
@@ -768,10 +801,13 @@ export function CalendarScreen() {
   const [newEventSeed, setNewEventSeed] = useState<QuickEventSeed | null>(null);
   const handlePressSlotOn = useCallback((dayKey: string, minutes: number, pageX: number, pageY: number) => {
     haptics.tap();
-    setSlotDayKey(dayKey);
-    setSlotMenu({ at: new Date(dayStartOf(dayKey).getTime() + minutes * 60000), anchor: { x: pageX, y: pageY } });
+    const at = new Date(axisStartOf(dayKey).getTime() + minutes * 60000);
+    // The column is a calendar date; the task made from the tap belongs to the
+    // logical day that instant falls in (2 AM is the previous day's late night).
+    setSlotDayKey(getLogicalDayKey(at, dayResetTime));
+    setSlotMenu({ at, anchor: { x: pageX, y: pageY } });
     setSlotMenuOpen(true);
-  }, [dayStartOf]);
+  }, [axisStartOf, dayResetTime]);
   const handlePressSlot = useCallback(
     (minutes: number, pageX: number, pageY: number) => handlePressSlotOn(selectedKey, minutes, pageX, pageY),
     [handlePressSlotOn, selectedKey],
@@ -1170,12 +1206,19 @@ export function CalendarScreen() {
         {viewMode === 'schedule' ? renderSchedule() : viewMode === 'month' ? (
           renderAgendaDay(selectedKey, selectedDay, selectedAgenda, true)
         ) : viewMode === 'threeDay' ? (
+          <View onLayout={e => scrollTimelineToMorning(
+            e.nativeEvent.layout.y, MULTI_HOUR_HEIGHT,
+            multiDayColumns.reduce<number | null>((min, c) => {
+              const first = c.timeline.entries[0]?.startMinutes;
+              return first === undefined ? min : min === null ? first : Math.min(min, first);
+            }, null),
+          )}>
           <MultiDayTimeline
             columns={multiDayColumns}
             use24Hour={use24Hour}
             eventColor={multiDayEventColor}
             onPressDay={key => { haptics.tap(); setSelectedKey(key); setViewMode('day'); }}
-            onPressEvent={(key, eventId) => openEvent(key, eventsForDay(key).events.find(e => e.id === eventId) ?? null)}
+            onPressEvent={(key, eventId) => openEvent(key, eventsForDay(key, true).events.find(e => e.id === eventId) ?? null)}
             onPressAllDay={(key, event) => openEvent(key, event)}
             onPressTask={taskId => handlePressTimelineTask(taskId)}
             onPressUntimed={key => {
@@ -1183,10 +1226,10 @@ export function CalendarScreen() {
               untimedLinkFor(key, column?.untimed ?? 0)?.onPress();
             }}
             onPressSlot={handlePressSlotOn}
-            placeholder={slotMenuOpen && slotMenu && slotDayKey !== null
+            placeholder={slotMenuOpen && slotMenu
               ? {
-                dayKey: slotDayKey,
-                minutes: Math.round((slotMenu.at.getTime() - dayStartOf(slotDayKey).getTime()) / 60000),
+                dayKey: dayKeyOf(slotMenu.at),
+                minutes: Math.round((slotMenu.at.getTime() - startOfDay(slotMenu.at).getTime()) / 60000),
               }
               : null}
             canMoveEvent={canMoveEventOn}
@@ -1194,6 +1237,7 @@ export function CalendarScreen() {
             onRescheduleEvent={handleRescheduleEventOn}
             onDragStateChange={setTimelineDragging}
           />
+          </View>
         ) : (
           <>
             {renderNotes(selectedExtras, false)}
@@ -1206,19 +1250,22 @@ export function CalendarScreen() {
                 <CalendarSettingsLink styles={styles} style={styles.settingsLinkInBody} />
               </View>
             )}
+            <View onLayout={e => scrollTimelineToMorning(
+              e.nativeEvent.layout.y, DAY_HOUR_HEIGHT, dayTimeline.entries[0]?.startMinutes ?? null,
+            )}>
             <DayTimeline
-              dayStart={selectedDayStart}
+              dayStart={selectedAxisStart}
               timeline={dayTimeline}
               meals={dayMeals}
-              busyKnown={selectedDay.known}
-              tripOnly={selectedDay.tripOnly}
+              busyKnown={selectedAxisDay.known}
+              tripOnly={selectedAxisDay.tripOnly}
               use24Hour={use24Hour}
               nowMinutes={nowMinutes}
               onPressTask={handlePressTimelineTask}
-              onPressEvent={eventId => openEvent(selectedKey, selectedDay.events.find(e => e.id === eventId) ?? null)}
+              onPressEvent={eventId => openEvent(selectedKey, selectedAxisDay.events.find(e => e.id === eventId) ?? null)}
               onPressSlot={handlePressSlot}
-              placeholderMinutes={slotMenuOpen && slotMenu && (slotDayKey ?? selectedKey) === selectedKey
-                ? Math.round((slotMenu.at.getTime() - selectedDayStart.getTime()) / 60000)
+              placeholderMinutes={slotMenuOpen && slotMenu && dayKeyOf(slotMenu.at) === selectedKey
+                ? Math.round((slotMenu.at.getTime() - selectedAxisStart.getTime()) / 60000)
                 : null}
               eventColor={timelineEventColor}
               canMoveEvent={canMoveTimelineEvent}
@@ -1226,6 +1273,7 @@ export function CalendarScreen() {
               onRescheduleEvent={handleRescheduleEvent}
               onDragStateChange={setTimelineDragging}
             />
+            </View>
             {selectedUntimed && (
               <View style={styles.dayBody}>
                 <UntimedRow link={selectedUntimed} />
