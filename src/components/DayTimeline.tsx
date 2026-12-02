@@ -373,10 +373,9 @@ export function DayTimeline({
           };
           const startClock = new Date(dayStart.getTime() + entry.startMinutes * 60000);
           const timeLabel = formatTimeOfDay(startClock, use24Hour);
-          const laneWidth = 100 / entry.laneCount;
           const position = trackWidth > 0
             ? { top, ...laneBox(entry, trackWidth, RAIL_STEP) }
-            : { top, left: `${entry.lane * laneWidth}%` as const, width: `${laneWidth}%` as const };
+            : { top, left: `${100 * entry.laneLeft}%` as const, width: `${100 * entry.laneWidth}%` as const };
 
           if (entry.instant) {
             // No length to draw, so it is a mark rather than a block. The rule
