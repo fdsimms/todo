@@ -108,6 +108,12 @@ interface Props {
    */
   compact?: boolean;
   /**
+   * With `compact`: drawn where the title would be, in its place. For a header
+   * whose title is a control (the Calendar's period, with its arrows). `title`
+   * is still required, as the name it says nothing about on screen.
+   */
+  titleSlot?: React.ReactNode;
+  /**
    * The actions go in their own row under the title block instead of beside it,
    * so the title gets the full width. For a title the user names (a shopping
    * list), where five 34pt buttons beside it left about 140pt and "Thanksgiving"
@@ -120,7 +126,7 @@ interface Props {
  * The standard large-title header used at the top of every screen, so
  * titles, counts and 34pt icon buttons render identically app-wide.
  */
-export function ScreenHeader({ title, subtitle, overline, actions, right, onTitlePress, titleAccessibilityLabel, onSubtitlePress, subtitleAccessibilityLabel, subtitleRolls = false, titleAdornment, topRight, gridLayout = false, compact = false, actionsBelow = false }: Props) {
+export function ScreenHeader({ title, subtitle, overline, actions, right, onTitlePress, titleAccessibilityLabel, onSubtitlePress, subtitleAccessibilityLabel, subtitleRolls = false, titleAdornment, topRight, gridLayout = false, compact = false, actionsBelow = false, titleSlot }: Props) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const brandFace = useBrandFace('heavy');
@@ -180,7 +186,9 @@ export function ScreenHeader({ title, subtitle, overline, actions, right, onTitl
   if (compact) {
     return (
       <View style={styles.compactHeader}>
-        <Text style={[styles.title, brandFace]}>{title}</Text>
+        {titleSlot != null
+          ? <View style={styles.titleSlot}>{titleSlot}</View>
+          : <Text style={[styles.title, brandFace]}>{title}</Text>}
         {actionButtons}
       </View>
     );
@@ -284,6 +292,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     paddingHorizontal: spacing.md, paddingTop: spacing.xs, paddingBottom: spacing.sm,
   },
+  titleSlot: { flexShrink: 1, marginRight: spacing.sm },
   gridHeader: { paddingHorizontal: spacing.md, paddingTop: spacing.xs, paddingBottom: spacing.sm },
   gridTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 30 },
   gridOverline: { flexShrink: 1, color: colors.textSecondary, fontSize: font.sm, fontWeight: fontWeight.medium, marginRight: spacing.md },

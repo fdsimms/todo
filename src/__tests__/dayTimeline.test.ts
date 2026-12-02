@@ -10,6 +10,10 @@ import {
   draggedColumn,
   draggedRange,
   instantToDayMinutes,
+  isRailEntry,
+  laneBox,
+  RAIL_HEADER_MINUTES,
+  RAIL_MIN_MINUTES,
   MINUTES_IN_DAY,
   slotMinutesAt,
 } from '../utils/dayTimeline';
@@ -399,6 +403,91 @@ describe('draggedColumn', () => {
   });
 });
 
+describe('buildDayTimeline rails', () => {
+  const build = (events: BusyEvent[]) =>
+    buildDayTimeline({ dayStart: MIDNIGHT, tasks: [], events }).entries;
+  const byId = (entries: ReturnType<typeof build>, id: string) => entries.find(e => e.eventId === id)!;
+
+  it('draws an entry of four hours or more as a rail and a shorter one as a block', () => {
+    const entries = build([
+      makeEvent(at(8), at(12), { id: 'shift' }),
+      makeEvent(at(13), at(16, 59), { id: 'deep' }),
+    ]);
+    expect(byId(entries, 'shift').rail).toBe(0);
+    expect(byId(entries, 'deep').rail).toBeNull();
+    expect(isRailEntry({ instant: false, startMinutes: 0, endMinutes: RAIL_MIN_MINUTES })).toBe(true);
+    expect(isRailEntry({ instant: true, startMinutes: 0, endMinutes: RAIL_MIN_MINUTES })).toBe(false);
+  });
+
+  it('leaves the blocks beside a rail one lane each, inset past its line', () => {
+    const entries = build([
+      makeEvent(at(0), at(23), { id: 'oncall' }),
+      makeEvent(at(9), at(10), { id: 'a' }),
+      makeEvent(at(14), at(15), { id: 'b' }),
+    ]);
+    for (const id of ['a', 'b']) {
+      expect(byId(entries, id)).toMatchObject({ lane: 0, laneCount: 1, inset: 1 });
+    }
+    expect(cascadeEntries(entries).every(c => !c.split)).toBe(true);
+  });
+
+  it('only packs a rail\'s header, so a block starting with it shares that line alone', () => {
+    const entries = build([
+      makeEvent(at(9), at(17), { id: 'shift' }),
+      makeEvent(at(9), at(10), { id: 'standup' }),
+      makeEvent(at(11), at(12), { id: 'later' }),
+    ]);
+    expect(byId(entries, 'standup').laneCount).toBe(2);
+    expect(byId(entries, 'later')).toMatchObject({ laneCount: 1, inset: 1 });
+  });
+
+  it('stacks the headers of rails that start together and gives each its own line', () => {
+    const entries = build([
+      makeEvent(at(0), at(23), { id: 'tele' }),
+      makeEvent(at(0), at(23, 30), { id: 'primary' }),
+      makeEvent(at(9), at(10), { id: 'a' }),
+    ]);
+    const tele = byId(entries, 'tele');
+    const primary = byId(entries, 'primary');
+    expect([tele.rail, primary.rail].sort()).toEqual([0, 1]);
+    const [first, second] = [tele, primary].sort((x, y) => x.labelMinutes - y.labelMinutes);
+    expect(first.labelMinutes).toBe(0);
+    expect(second.labelMinutes).toBe(RAIL_HEADER_MINUTES);
+    expect(first.laneCount).toBe(1);
+    expect(second.inset).toBe(first.rail! + 1);
+    expect(byId(entries, 'a').inset).toBe(2);
+  });
+
+  it('keeps the entries in start order for the agenda, whatever a stacked header did', () => {
+    const entries = build([
+      makeEvent(at(0), at(23), { id: 'tele' }),
+      makeEvent(at(0), at(23, 30), { id: 'primary' }),
+      makeEvent(at(0, 10), at(0, 40), { id: 'early' }),
+    ]);
+    expect(entries.map(e => e.eventId)).toEqual(['tele', 'primary', 'early']);
+  });
+
+  it('reuses a rail slot once the earlier rail has ended', () => {
+    const entries = build([
+      makeEvent(at(0), at(6), { id: 'night' }),
+      makeEvent(at(8), at(16), { id: 'day' }),
+    ]);
+    expect(byId(entries, 'day').rail).toBe(0);
+    expect(byId(entries, 'day').inset).toBe(0);
+  });
+});
+
+describe('laneBox', () => {
+  it('splits what is left past the rails between the lanes', () => {
+    expect(laneBox({ lane: 1, laneCount: 2, inset: 2 }, 110, 5)).toEqual({ left: 60, width: 50 });
+    expect(laneBox({ lane: 0, laneCount: 1, inset: 0 }, 110, 5)).toEqual({ left: 0, width: 110 });
+  });
+
+  it('never goes negative in a column narrower than its rails', () => {
+    expect(laneBox({ lane: 0, laneCount: 1, inset: 3 }, 10, 5).width).toBe(0);
+  });
+});
+
 describe('cascadeEntries', () => {
   const place = (events: BusyEvent[]) => {
     const { entries } = buildDayTimeline({ dayStart: MIDNIGHT, tasks: [], events });
@@ -433,7 +522,7 @@ describe('cascadeEntries', () => {
     // Deep work ends before noon, so the noon entry only overlaps the long one.
     const { cascade } = place([
       makeEvent(at(9), at(11, 45), { id: 'work' }),
-      makeEvent(at(9, 45), at(16), { id: 'vote' }),
+      makeEvent(at(9, 45), at(13, 30), { id: 'vote' }),
       makeEvent(at(12), at(12, 30), { id: 'wani' }),
     ]);
     expect(cascade.map(c => c.depth)).toEqual([0, 1, 0]);
@@ -487,7 +576,8 @@ describe('cascadeEntries', () => {
 
   it('splits rather than bury an entry past the deepest offset', () => {
     const { cascade } = place(
-      [0, 1, 2, 3, 4].map(i => makeEvent(at(9 + i), at(14), { id: `e${i}` })),
+      // Half an hour apart, so each keeps a line and none runs long enough to be a rail.
+      [0, 1, 2, 3, 4].map(i => makeEvent(at(9, 30 * i), at(12, 30), { id: `e${i}` })),
     );
     expect(Math.max(...cascade.map(c => c.depth))).toBe(MAX_CASCADE_DEPTH + 1);
     expect(cascade.every(c => c.split)).toBe(true);
@@ -495,7 +585,7 @@ describe('cascadeEntries', () => {
 
   it('keeps the stack at the deepest offset itself', () => {
     const { cascade } = place(
-      [0, 1, 2, 3].map(i => makeEvent(at(9 + i), at(14), { id: `e${i}` })),
+      [0, 1, 2, 3].map(i => makeEvent(at(9, 30 * i), at(12, 30), { id: `e${i}` })),
     );
     expect(Math.max(...cascade.map(c => c.depth))).toBe(MAX_CASCADE_DEPTH);
     expect(cascade.some(c => c.split)).toBe(false);
