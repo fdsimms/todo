@@ -23,6 +23,7 @@ struct TodoHomeScreenWidgets: WidgetBundle {
         TodoLimitsWidget()
         TodoCalendarWidget()
         TodoLinksWidget()
+        TodoTodayLinksWidget()
     }
 }
 

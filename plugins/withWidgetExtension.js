@@ -33,6 +33,7 @@ const SWIFT_FILES = [
   // frameworks below).
   'TodoCalendarWidget.swift',
   'TodoLinksWidget.swift',
+  'TodoTodayLinksWidget.swift',
   'TimerLiveActivity.swift',
   'TripLiveActivity.swift',
   'LeaveLiveActivity.swift',

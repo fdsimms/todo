@@ -92,18 +92,28 @@ private let maxTimelineEntries = 40
 /// checkbox's run of units, plus one for a tap on the checkbox that opens the
 /// app (which the app also applies as one unit; see TaskItem's autoComplete).
 func widgetQueuedUnits(_ task: WidgetTask, entry: TodoEntry) -> Int {
-    (entry.queuedUnits[task.id] ?? 0) + (entry.pendingCompletionIds.contains(task.id) ? 1 : 0)
+    widgetQueuedUnits(task, pending: entry.pendingCompletionIds, units: entry.queuedUnits)
+}
+
+/// The same count from the two values it reads, for a widget whose entry isn't
+/// a `TodoEntry` (the Today and links widget carries its own configuration).
+func widgetQueuedUnits(_ task: WidgetTask, pending: Set<String>, units: [String: Int]) -> Int {
+    (units[task.id] ?? 0) + (pending.contains(task.id) ? 1 : 0)
 }
 
 /// Whether a row reads as finished: an ordinary task once its tap is queued, a
 /// daily target only once its queued units reach the target. A target below
 /// that is still owed more, so it keeps its place in the count.
 func widgetRowDone(_ task: WidgetTask, entry: TodoEntry) -> Bool {
+    widgetRowDone(task, pending: entry.pendingCompletionIds, units: entry.queuedUnits)
+}
+
+func widgetRowDone(_ task: WidgetTask, pending: Set<String>, units: [String: Int]) -> Bool {
     if task.tapsAreUnits, let target = task.targetCount {
-        let queued = widgetQueuedUnits(task, entry: entry)
+        let queued = widgetQueuedUnits(task, pending: pending, units: units)
         return queued > 0 && task.progressCount + queued >= target
     }
-    return entry.pendingCompletionIds.contains(task.id)
+    return pending.contains(task.id)
 }
 
 /// The next meeting, in the grid's last row slot: same height as a task row,
