@@ -1128,6 +1128,13 @@ projects, before anything is stored.
 `list_categories` is what the model chooses from, with a few open tasks per category so it can
 judge what belongs where. A checklist item is exempt: it has no section of its own.
 
+**The one other exception is a task sent to the Inbox on purpose** (`create_task`'s `inbox`), for
+something the person wants to file and date themselves, such as a step a PR left for them. It is
+all or nothing: `inbox` refuses every field that files a task (`INBOX_FILING_FIELDS` in
+`tools.ts`), and the replica builds the row with none of a new task's own filing (no title rules,
+no new-task default category, priority or time of day), then refuses it unless `isInboxTask`
+agrees. A task that is half filed would land on some list other than the one asked for.
+
 ### The task kinds it can set, and the two it can only read about
 
 `update_task` takes `timed`, `rotation`, `healthTarget` and `supply` beside the older `chain` and

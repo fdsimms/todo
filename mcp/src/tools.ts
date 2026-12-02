@@ -1252,11 +1252,37 @@ export function createTemplate(replica: Replica, plan: TemplatePlan): CreateTemp
  * time-of-day segment from that category, a title the rules rewrote — and a
  * caller that cannot see those cannot tell the user what it made.
  */
-export function createTask(replica: Replica, input: TaskFieldsInput & { parentId?: string | null }): GetTaskResult {
-  const { parentId, ...fields } = input;
+/**
+ * The fields that file a task somewhere, so `create_task`'s `inbox` refuses them:
+ * each takes it out of the Inbox (`isInboxTask`) onto another list.
+ */
+const INBOX_FILING_FIELDS = [
+  'category', 'newCategory', 'projectId', 'parentId', 'tags', 'dueDate', 'dueDaysFromEvent', 'dueEndOfMonthAfterEvent',
+  'deadline', 'deadlineDaysFromEvent', 'deadlineEndOfMonthAfterEvent', 'deadlineRule', 'deadlineTime', 'deferUntil',
+  'timeSegments', 'window', 'reminderTime', 'reminderRule', 'priority', 'waitsOn', 'habit', 'weatherWait',
+] as const;
+
+/** The filing fields `input` names with a value that files it (an empty list, null, 0 and habit "do" don't). */
+export function inboxFilingFields(input: Record<string, unknown>): string[] {
+  return INBOX_FILING_FIELDS.filter(k => {
+    const v = input[k];
+    if (v === undefined || v === null || v === false || v === 0) return false;
+    if (Array.isArray(v)) return v.length > 0;
+    return !(k === 'habit' && v === 'do');
+  });
+}
+
+export function createTask(replica: Replica, input: TaskFieldsInput & { parentId?: string | null; inbox?: boolean }): GetTaskResult {
+  const { parentId, inbox, ...fields } = input;
+  if (inbox) {
+    const filing = inboxFilingFields(input as Record<string, unknown>);
+    if (filing.length > 0) {
+      throw new Error(`inbox puts the task in the Inbox, which holds only tasks nothing has filed yet, so it can't also take ${filing.join(', ')}. Leave ${filing.length === 1 ? 'it' : 'them'} out, or create the task without inbox.`);
+    }
+  }
   if (parentId && !replica.taskById(parentId)) throw new Error(`No task with id ${parentId} to add a subtask to.`);
-  const patch = replica.taskPatch(fields, null, !!parentId);
-  const task = replica.createTask({ ...patch, ...(parentId ? { parentId } : {}) });
+  const patch = replica.taskPatch(fields, null, !!parentId, { inbox });
+  const task = replica.createTask({ ...patch, ...(parentId ? { parentId } : {}) }, { inbox });
   // The app's own default for a weekly target set up midweek: fewer that first
   // week (see firstWeekPatch). Only on create; an existing weekly target's
   // week is already running.

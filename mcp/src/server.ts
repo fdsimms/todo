@@ -2031,11 +2031,12 @@ function registerWriteTools(
 ): void {
   server.tool(
     'create_task',
-    "Add a task with the plain fields: dates, category, tags, project, priority, a reminder, a time window, blockers it waits on, a habit of not doing something and the rest. To make it repeat, a chain of steps, a daily or weekly target, a countdown (timed), a weekly rotation, an Apple Health target, a supply, a follow-up, a medication or meal it logs, or a branch on an answer, create it and then set those with update_task on its id, in the person's same request. It needs a category (see list_categories) unless its project has a default one; the app's other defaults apply (its time-of-day segment, title rules), and an invalid combination is refused with every problem listed. The result is the task in full, as get_task shows it, so check it says what you meant.",
+    "Add a task with the plain fields: dates, category, tags, project, priority, a reminder, a time window, blockers it waits on, a habit of not doing something and the rest. To make it repeat, a chain of steps, a daily or weekly target, a countdown (timed), a weekly rotation, an Apple Health target, a supply, a follow-up, a medication or meal it logs, or a branch on an answer, create it and then set those with update_task on its id, in the person's same request. It needs a category (see list_categories) unless its project has a default one, or inbox is true; the app's other defaults apply (its time-of-day segment, title rules), and an invalid combination is refused with every problem listed. The result is the task in full, as get_task shows it, so check it says what you meant.",
     {
       title: z.string().min(1),
       ...coreTaskFieldsShape,
       parentId: z.string().nullable().optional().describe('Makes this a subtask (a checklist item) of that task.'),
+      inbox: z.boolean().optional().describe("Put it in the Inbox, untriaged, for the person to file and date themselves: for something they asked to see there, or a step left for them to do whenever they choose. Takes no category, date, tags, project, time of day, window, reminder, priority or blocker, and the new-task defaults and title rules aren't applied; notes, a link and an estimate are fine."),
       ...refusedAdvancedTaskFields,
     },
     async input => {

@@ -1885,7 +1885,7 @@ export interface Replica {
    * whichever device the task syncs to, and `rebuildNotificationQueue` there
    * reschedules from every task rather than from the one that changed.
    */
-  createTask(draft: Partial<TaskDraft>): Task;
+  createTask(draft: Partial<TaskDraft>, options?: { inbox?: boolean }): Task;
   /**
    * The category a task made from this draft would land in, by the same steps
    * `createTask` takes: the draft's own, a title rule's, the project's default,
@@ -2182,7 +2182,7 @@ export interface Replica {
    * to exist, be a live top-level task, and not wait on this one in turn.
    * Throws with every problem at once.
    */
-  taskPatch(input: TaskFieldsInput, current: Task | null, isSubtask: boolean): Partial<Task>;
+  taskPatch(input: TaskFieldsInput, current: Task | null, isSubtask: boolean, options?: { inbox?: boolean }): Partial<Task>;
 
   /**
    * Edit a task, exactly as the app's own `updateTask` would.
@@ -3902,6 +3902,8 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
       eventDate?: string | null;
       /** The default task category of a project that isn't written yet. Otherwise read off the task's project. */
       projectCategory?: string | null;
+      /** A task headed for the Inbox (create_task's `inbox`), which by definition has no category. */
+      inbox?: boolean;
     } = {},
   ): Partial<Task> => {
     const { newCategory, ...rest } = input;
@@ -3923,8 +3925,10 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
     }
     // Every top-level task created here lands in a category: one named, the
     // project's own default, or one a title rule of the person's supplies.
-    // A checklist item has no section of its own, so it's exempt.
-    if (!current && !isSubtask && !patch.category) {
+    // A checklist item has no section of its own, so it's exempt, and so is a
+    // task sent to the Inbox on purpose (create_task's `inbox`), which is the
+    // untriaged list a category would take it out of.
+    if (!current && !isSubtask && !ctx.inbox && !patch.category) {
       const projectId = fields.projectId ?? null;
       const fromProject = ctx.projectCategory !== undefined
         ? ctx.projectCategory
@@ -6753,20 +6757,36 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
       return taskDraft.newTaskFromDraft(taskDraft.applyTitleRulesToDraft(draft), new Date().toISOString(), 0, true).category;
     },
 
-    createTask(draft: Partial<TaskDraft>): Task {
+    createTask(draft: Partial<TaskDraft>, options?: { inbox?: boolean }): Task {
       if (!draft.title?.trim()) throw new Error('A task needs a title.');
 
       // Only a list already loaded is kept: loading one here just to patch it
       // would be the full read this saves.
       const before = taskCache;
-      const task = taskDraft.newTaskFromDraft(
-        taskDraft.applyTitleRulesToDraft(draft),
-        new Date().toISOString(),
-        nextTaskOrder(),
-        // Seed time-of-day from the category, as the two from-scratch creation
-        // paths in the app do. This is a from-scratch creation.
-        true
-      );
+      const task = options?.inbox
+        // The Inbox is the list nothing has filed yet, so none of the filing a
+        // new task gets is applied: no title rules, no new-task default
+        // category or priority, no time of day. What's left has to read as an
+        // Inbox task, or it would be on some other list than the one asked for.
+        ? taskDraft.newTaskFromDraft(
+          { ...draft, priority: 0, timeSegments: [] },
+          new Date().toISOString(),
+          nextTaskOrder(),
+          false,
+          undefined,
+          true,
+        )
+        : taskDraft.newTaskFromDraft(
+          taskDraft.applyTitleRulesToDraft(draft),
+          new Date().toISOString(),
+          nextTaskOrder(),
+          // Seed time-of-day from the category, as the two from-scratch creation
+          // paths in the app do. This is a from-scratch creation.
+          true
+        );
+      if (options?.inbox && !visibility.isInboxTask(task)) {
+        throw new Error(`"${task.title}" would not land in the Inbox, which holds only tasks with no date, category, tags, project, time of day, window, reminder, repeat, priority or blocker. Leave those out, or create it without inbox and file it.`);
+      }
       ensureCategory(task.category);
       db.dbInsertTask(task);
       refresh();
@@ -8338,7 +8358,8 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
       return leftover;
     },
 
-    taskPatch: (input: TaskFieldsInput, current: Task | null, isSubtask: boolean) => taskPatch(input, current, isSubtask),
+    taskPatch: (input: TaskFieldsInput, current: Task | null, isSubtask: boolean, options?: { inbox?: boolean }) =>
+      taskPatch(input, current, isSubtask, { inbox: options?.inbox }),
 
     updateTask(id: string, patch: Partial<Task>, options?: { futureFollowUps?: boolean }) {
       const task = tasks().find(t => t.id === id);
