@@ -676,6 +676,8 @@ export const SYNCED_SETTING_KEYS: readonly string[] = [
   // The feed's own switch (`transitAlerts`) stays per device: it is a request
   // nobody tapped for.
   'travelOriginPlaceId',
+  // The saved place that counts as home for the on-call swap tasks.
+  'onCallSwapHomePlaceId',
   'transitLines',
   'useUpTaskCap',
   'waitingFollowUpTaskCategory',

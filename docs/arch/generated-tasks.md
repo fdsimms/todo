@@ -1420,6 +1420,16 @@ stretch (`docs/arch/on-call.md`). `src/utils/onCallSwapTasks.ts` is the rules mo
   calendar is full of meetings nobody swaps on call for. Its events are not conflicts, so a task
   already written for one reads "No longer conflicts" and is left for the person to delete, as
   for any other clash that goes away.
+- **An event at home is not a conflict** (`eventIsAtHome`, `onCall.ts`). `onCallSwapHomePlaceId` names a
+  saved place (the synced `savedPlaces`, so it follows the person across devices, unlike the calendar
+  ids). An event whose location matches that place's address or name, loosely and from either side
+  once both are long enough to mean an address, is skipped, and so is a video call (`videoCall`, or
+  a location that is a link or a service's name), since a call is taken from wherever the person is
+  and they said where home is. **With no home chosen, nothing counts as at home**, video calls
+  included, so the setting changes nothing until it is set. An event with no location is not at
+  home: it may be anywhere. The pin is never geocoded to compare coordinates, because nothing here
+  may go to the network. Like an ignored calendar, it makes a task already written read "No longer
+  conflicts".
 - **Nothing deletes the task when the conflict goes away**, because the person may already have
   messaged someone. The row says so instead: `onCallSwapContext` derives "No longer conflicts" at
   render (never stored) once the occurrence is not among the conflicts and has not started, in the

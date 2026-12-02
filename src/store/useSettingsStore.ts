@@ -1858,6 +1858,11 @@ interface SettingsStore {
   // Calendars whose events never get a swap task (a work calendar full of
   // meetings). EventKit ids, so device-only like `calendarIds`.
   onCallSwapIgnoredCalendarIds: string[];
+  // The saved place (id in the synced `savedPlaces`) that counts as home for the
+  // swap tasks: an event there, or a video call, is not one to swap for. Null is
+  // no home chosen. Read through `eventIsAtHome` (utils/onCall.ts), which also
+  // answers "not at home" for a place that was removed.
+  onCallSwapHomePlaceId: string | null;
   // calendarReviewLastDayKey's job for this generator: the logical day key the
   // check last decided about, spent before it looks at the events, so a task
   // swiped away stays gone until the next day. State, not a preference.
@@ -2683,6 +2688,7 @@ interface SettingsStore {
   setOnCallSwapTasks: (on: boolean) => void;
   setOnCallSwapTaskCategory: (category: string | null) => void;
   setOnCallSwapIgnoredCalendarIds: (ids: string[]) => void;
+  setOnCallSwapHomePlaceId: (id: string | null) => void;
   setEventDetailsLastDayKey: (dayKey: string | null) => void;
   setEventDetailsSkipped: (skipped: HandledEventTasks) => void;
   setWeatherTasks: (on: boolean) => void;
@@ -3543,6 +3549,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
   onCallSwapTasks: true,
   onCallSwapTaskCategory: null,
   onCallSwapIgnoredCalendarIds: [],
+  onCallSwapHomePlaceId: null,
   eventDetailsLastDayKey: null,
   eventDetailsSkipped: {},
   weatherTasks: false,
@@ -4127,6 +4134,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
     const eventDetailsTaskCategory = dbGetSetting('eventDetailsTaskCategory') || null;
     const onCallSwapTasks = dbGetSetting('onCallSwapTasks') !== 'false';
     const onCallSwapTaskCategory = dbGetSetting('onCallSwapTaskCategory') || null;
+    const onCallSwapHomePlaceId = dbGetSetting('onCallSwapHomePlaceId') || null;
     const onCallSwapIgnoredCalendarIds = parseCalendarIds(dbGetSetting('onCallSwapIgnoredCalendarIds'));
     const eventDetailsLastDayKey = dbGetSetting('eventDetailsLastDayKey') || null;
     // Pruned on load for eventTaskHandled's reason.
@@ -4674,6 +4682,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
       nutritionLimits,
       nutritionTargets,
       onCallCalendarIds,
+      onCallSwapHomePlaceId,
       onCallSwapIgnoredCalendarIds,
       onCallSwapTaskCategory,
       onCallSwapTasks,
@@ -5463,6 +5472,11 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
   setOnCallSwapIgnoredCalendarIds(ids: string[]) {
     dbSetSetting('onCallSwapIgnoredCalendarIds', JSON.stringify(ids));
     set({ onCallSwapIgnoredCalendarIds: ids });
+  },
+
+  setOnCallSwapHomePlaceId(id: string | null) {
+    dbSetSetting('onCallSwapHomePlaceId', id ?? '');
+    set({ onCallSwapHomePlaceId: id });
   },
 
   setOnCallSwapTaskCategory(category: string | null) {
