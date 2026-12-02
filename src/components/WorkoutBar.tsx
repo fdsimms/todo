@@ -25,7 +25,7 @@ import { haptics } from '../utils/haptics';
 import { GlassLayer, glassSupported } from './GlassLayer';
 
 /**
- * "Workout Full Body · Rest 0:58 · 36:20" (the whole bar turns amber and reads
+ * "Full Body" over "Rest 0:58  36:20" (the whole bar turns amber and reads
  * "Rest over +0:07" once the rest runs out, like the sheet's rest strip), floating just above the tab bar on
  * every screen while a workout is running and workout mode is closed: the way
  * back in once its sheet has been minimized, the way `CookingBar` is for Cook
@@ -113,11 +113,15 @@ export function WorkoutBar() {
           accessibilityRole="button"
           accessibilityLabel={`${live.title} in progress, ${elapsed} elapsed${restLeft > 0 ? `, rest ${formatStopwatch(restLeft)} left` : ''}${restOver ? `, rest over ${overFor} seconds ago` : ''}. Return to workout`}
         >
-          <Ionicons name="barbell" size={iconSize.sm} color={restOver ? colors.onDone : colors.accentText} />
-          <Text style={[styles.name, restOver && styles.onDone]} numberOfLines={1}>{live.title}</Text>
-          {restLeft > 0 && <Text style={styles.rest}>{`Rest ${formatStopwatch(restLeft)}`}</Text>}
-          {restOver && <Text style={[styles.rest, styles.onDone]}>{`Rest over +${formatStopwatch(overFor)}`}</Text>}
-          <Text style={[styles.elapsed, restOver && styles.onDone]}>{elapsed}</Text>
+          <View style={styles.titleRow}>
+            <Ionicons name="barbell" size={iconSize.sm} color={restOver ? colors.onDone : colors.accentText} />
+            <Text style={[styles.name, restOver && styles.onDone]} numberOfLines={1}>{live.title}</Text>
+          </View>
+          <View style={styles.statusRow}>
+            {restLeft > 0 && <Text style={styles.rest} numberOfLines={1}>{`Rest ${formatStopwatch(restLeft)}`}</Text>}
+            {restOver && <Text style={[styles.rest, styles.onDone]} numberOfLines={1}>{`Rest over +${formatStopwatch(overFor)}`}</Text>}
+            <Text style={[styles.elapsed, restOver && styles.onDone]} numberOfLines={1}>{elapsed}</Text>
+          </View>
         </TouchableOpacity>
         <TouchableOpacity
           style={styles.trash}
@@ -162,7 +166,12 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   },
   onDone: { color: colors.onDone },
   glassRadius: { borderRadius: radius.lg },
-  open: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingVertical: spacing.smd },
+  // Two lines so the workout's name gets the bar's whole width instead of
+  // sharing a row with the rest timer and the clock (it truncated to "Full Body (Dumb…").
+  open: { flex: 1, gap: spacing.xxs, paddingVertical: spacing.sm + spacing.xxs },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  // Lines up under the name, past the icon and its gap.
+  statusRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingLeft: iconSize.sm + spacing.sm },
   trash: { minWidth: 40, minHeight: 40, alignItems: 'center', justifyContent: 'center' },
   name: { flex: 1, color: colors.text, fontSize: font.md, fontWeight: fontWeight.bold },
   rest: { color: colors.accentText, fontSize: font.sm, fontWeight: fontWeight.semibold, fontVariant: ['tabular-nums'] },
