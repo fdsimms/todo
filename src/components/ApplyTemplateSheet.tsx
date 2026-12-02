@@ -33,6 +33,14 @@ import { useTemplateStore } from '../store/useTemplateStore';
 import { useProjectStore } from '../store/useProjectStore';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { useOnCallStore } from '../store/useOnCallStore';
+import { useCalendarStore } from '../store/useCalendarStore';
+import { useEventTaskLinkStore } from '../store/useEventTaskLinkStore';
+import { useEventPeopleStore } from '../store/useEventPeopleStore';
+import { useStoreWhileOpen } from '../hooks/useStoreWhileOpen';
+import type { BusyEvent } from '../utils/calendarBusy';
+import { anchorsForEvent, eventPickerSections, eventTaskKey } from '../utils/eventTaskLinks';
+import { peopleForEvent } from '../utils/eventPeople';
+import { EventPickerSheet } from './EventPickerSheet';
 import { weatherGearVerdict, type WeatherGearVerdict } from '../utils/tripForecast';
 import { awaySpanOf, awayNights } from '../utils/awayDates';
 import { useDestinationForecast, type DestinationForecastLines } from '../hooks/useDestinationForecast';
@@ -55,7 +63,7 @@ import {
   type TemplateAnchors,
   type ApplyTreeNode,
 } from '../utils/templateUtils';
-import { formatScheduledDate, dayKeyOf } from '../utils/dateUtils';
+import { formatScheduledDate, dayKeyOf, getCurrentDayStart } from '../utils/dateUtils';
 import { TITLE_MAX_LENGTH } from '../types';
 import {
   questionsForTree,
@@ -115,7 +123,15 @@ interface Props {
    * names: whoever the event is linked to.
    */
   extraPersonIds?: readonly string[];
+  /**
+   * The calendar event this run is planned around from the start: its dates,
+   * title and people fill the sheet in, and the tasks are recorded against it.
+   * The "For an event" row picks one, or changes this one.
+   */
+  event?: BusyEvent | null;
 }
+
+const NO_EVENTS: BusyEvent[] = [];
 
 /** Sub-label for a checklist row: live dates when its anchor is set, offset labels otherwise. */
 function itemSublabel(item: TemplateItem, anchors: TemplateAnchors, away = false, onlyDate = false): string | null {
@@ -174,7 +190,7 @@ const GEAR_ICONS: Record<WeatherCondition, React.ComponentProps<typeof Ionicons>
  * blocks; a conditioned one starts on what the answers say), then create them
  * all as real tasks. A template with nothing to ask opens on the items.
  */
-export function ApplyTemplateSheet({ visible, template: liveTemplate, onClose, projectId, asProject = false, onApplied, initialAnchors, initialRunName, extraPersonIds }: Props) {
+export function ApplyTemplateSheet({ visible, template: liveTemplate, onClose, projectId, asProject = false, onApplied, initialAnchors, initialRunName, extraPersonIds, event = null }: Props) {
   // ==== store bindings and the template tree ====
   // Held past the host clearing it, so the `return null` below can't tear the
   // presented sheet out of the tree while it is still closing: every host
@@ -233,6 +249,19 @@ export function ApplyTemplateSheet({ visible, template: liveTemplate, onClose, p
   // skips the first (`onItems` below).
   const [step, setStep] = useState<'details' | 'items'>('details');
   const anchors: TemplateAnchors = { start: startAnchor, end: endAnchor };
+  // The calendar event the run is planned around, and whether its picker is up.
+  const [linkedEvent, setLinkedEvent] = useState<BusyEvent | null>(null);
+  const [eventPickerOpen, setEventPickerOpen] = useState(false);
+  const eventPeopleLinks = useEventPeopleStore(s => s.links);
+  const addEventTasks = useEventTaskLinkStore(s => s.addTasks);
+  // Read only while open (a sheet on a busy screen stays mounted once seen).
+  const calendarEvents = useStoreWhileOpen(useCalendarStore, visible, s => s.events, NO_EVENTS);
+  const aheadEvents = useStoreWhileOpen(useCalendarStore, visible, s => s.aheadEvents, NO_EVENTS);
+  const hasUpcomingEvents = useMemo(
+    () => visible && eventPickerSections([calendarEvents, aheadEvents], new Date(), getCurrentDayStart()).length > 0,
+    [visible, calendarEvents, aheadEvents],
+  );
+  const startingRunName = initialRunName ?? event?.title ?? '';
 
   const questions = useMemo(() => questionsForTree(tree, templatesById), [tree, templatesById]);
   // The on-call shifts, for a question that starts from them. Null until the
@@ -334,22 +363,29 @@ export function ApplyTemplateSheet({ visible, template: liveTemplate, onClose, p
       // being typed twice. This direction needs no nomination on the template —
       // the project declared itself by having a span.
       const span = targetProject ? awaySpanOf(targetProject) : null;
-      setStartAnchor(initialAnchors?.start ?? span?.start ?? null);
+      const eventAnchors = event ? anchorsForEvent(event) : null;
+      setStartAnchor(initialAnchors?.start ?? eventAnchors?.start ?? span?.start ?? null);
       // Short of a trip, a project's deadline is its end date: a party's
       // "N days before" items count back from the party, which the project
       // already knows. It used to be typed in a second time here.
       setEndAnchor(
         initialAnchors?.end
+          ?? eventAnchors?.end
           ?? span?.end
           ?? (!template.anchorsAreAway && targetProject?.deadline ? new Date(targetProject.deadline) : null),
       );
       setCalendarTarget(null);
-      setRunName(initialRunName ?? '');
+      setRunName(startingRunName);
+      setLinkedEvent(event);
+      setEventPickerOpen(false);
       setDraft(false);
       setPlaceholderValues({});
       setTypedAnswers({});
       setStep('details');
       sheet.show();
+      // The trip read is otherwise taken only on the Calendar screen, and a
+      // trip a month out is what this list is most often opened for.
+      if (useSettingsStore.getState().calendarReadEnabled) void useCalendarStore.getState().refreshAhead();
     }
   }, [visible, template]);
 
@@ -395,7 +431,8 @@ export function ApplyTemplateSheet({ visible, template: liveTemplate, onClose, p
   // link only appears everywhere else.
   const onTemplateScreen = route.name === 'TemplateDetail';
   const answeredAnything =
-    runName !== (initialRunName ?? '')
+    runName !== startingRunName
+    || (linkedEvent ? eventTaskKey(linkedEvent) : null) !== (event ? eventTaskKey(event) : null)
     || draft
     || Object.keys(typedAnswers).length > 0
     || Object.values(placeholderValues).some(v => v !== '');
@@ -419,6 +456,26 @@ export function ApplyTemplateSheet({ visible, template: liveTemplate, onClose, p
   const restoreSheet = () => {
     setCalendarTarget(null);
     sheet.slideIn();
+  };
+
+  // Same hand-off as the calendar: this sheet slides away, the picker takes the
+  // screen, and it slides back whichever way the picker closes.
+  const openEventPicker = () => {
+    sheet.slideOut(() => setEventPickerOpen(true));
+  };
+  const closeEventPicker = () => {
+    setEventPickerOpen(false);
+    sheet.slideIn();
+  };
+  // Choosing an event is a deliberate act, so its dates replace any already
+  // set. The name is only filled when it's blank or is still the previous
+  // event's title, so a name typed by hand is kept.
+  const chooseEvent = (picked: BusyEvent) => {
+    const eventAnchors = anchorsForEvent(picked);
+    setStartAnchor(eventAnchors.start);
+    setEndAnchor(eventAnchors.end);
+    if (runName.trim() === '' || runName === (linkedEvent?.title ?? '')) setRunName(picked.title);
+    setLinkedEvent(picked);
   };
 
   const panResponder = useRef(
@@ -530,6 +587,7 @@ export function ApplyTemplateSheet({ visible, template: liveTemplate, onClose, p
   // screen or doesn't, and ticking items can't add or remove it.
   const hasDetails = showRunField || placeholderNames.length > 0 || visibleQuestions.length > 0 || showStartRow || showEndRow;
   const onItems = !hasDetails || step === 'items';
+  const showEventRow = !projectId && hasDetails && (hasUpcomingEvents || linkedEvent !== null);
   // On the items screen an unset date sends the button back to the details
   // (`handleApply`), so it stays live there instead of reading as dead.
   const applyDisabled = onItems && !canApply && !(anchorless && hasDetails);
@@ -554,9 +612,14 @@ export function ApplyTemplateSheet({ visible, template: liveTemplate, onClose, p
       targetProjectId: projectId,
       asProject,
       draft: createsProject && draft,
-      personIds: [...new Set([...(extraPersonIds ?? []), ...personIdsForAnswers(questions, answers)])],
+      personIds: [...new Set([
+        ...(extraPersonIds ?? []),
+        ...(linkedEvent ? peopleForEvent(eventPeopleLinks, linkedEvent) : []),
+        ...personIdsForAnswers(questions, answers),
+      ])],
       registerUndo: true,
     });
+    if (linkedEvent && created.length > 0) addEventTasks(linkedEvent, created.map(t => t.id));
     // Waits for the sheet to be fully gone — a caller opening the task editor
     // straight off this callback would stack two Modals mid-animation, the
     // same touch-conflict openCalendar above avoids by sliding away first.
@@ -759,6 +822,23 @@ export function ApplyTemplateSheet({ visible, template: liveTemplate, onClose, p
               a template with many questions can still reach its checklist. */}
           <ScrollView style={styles.body} bounces={false} keyboardShouldPersistTaps="handled">
           {!onItems && (<>
+          {/* Plan the run around a calendar event: its dates, title and people
+              fill the sheet in below, and the tasks are recorded against it.
+              Only where there's a details screen already (an applied-into
+              project owns its own dates), and only when there's an event to pick. */}
+          {showEventRow && (
+            <>
+              <EditorRow
+                icon="calendar-outline"
+                label="For an event"
+                hint="Uses the event’s dates, name and people. If it moves, you can move these tasks too."
+                value={linkedEvent ? linkedEvent.title || 'Event' : undefined}
+                onPress={openEventPicker}
+                onClear={() => setLinkedEvent(null)}
+              />
+              <View style={styles.inlineSep} />
+            </>
+          )}
           {/* What this run is about — the one field that carries the context
               the item titles leave out. Optional: blank means loose, unnamed
               tasks, exactly as before it existed. */}
@@ -914,6 +994,13 @@ export function ApplyTemplateSheet({ visible, template: liveTemplate, onClose, p
           <Text style={styles.cancelLabel}>{BUTTON_LABEL.cancel}</Text>
         </TouchableOpacity>
       </Animated.View>
+
+      <EventPickerSheet
+        visible={eventPickerOpen}
+        onClose={closeEventPicker}
+        value={linkedEvent}
+        onSelect={chooseEvent}
+      />
 
       <WhenPicker
         visible={calendarTarget !== null}

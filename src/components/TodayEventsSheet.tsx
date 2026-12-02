@@ -50,7 +50,6 @@ import { useProjectStore } from '../store/useProjectStore';
 import { useNavigation } from '@react-navigation/native';
 import { awayFieldsFromEvent, destinationFromEvent, projectForTripEvent, spansDays } from '../utils/tripEvents';
 import {
-  anchorsForEvent,
   eventTaskKey,
   movedLinkedEvents,
   tasksForEvent,
@@ -130,7 +129,9 @@ interface Props {
  * **Tasks can be planned around an event** (`src/utils/eventTaskLinks.ts`):
  * the "+" adds one, and "Plan from a template" in the row's details runs a
  * template anchored to the event's first and last day, named after it and
- * carrying its people. Either records the tasks against the event, and if the
+ * carrying its people (`ApplyTemplateSheet`'s `event`, the same thing its "For
+ * an event" row does from any other entry point). Either records the tasks
+ * against the event, and if the
  * event later moves, its row says so and offers to move them with it (the
  * trip move's `AwayShiftSheet`). The offer is all it does: nothing moves
  * until the user says which tasks were tied to the date.
@@ -693,14 +694,9 @@ export function TodayEventsSheet({ visible, onClose, events, calendarsById, titl
         <ApplyTemplateSheet
           visible={applyTemplate !== null}
           template={applyTemplate}
-          initialAnchors={planningFor ? anchorsForEvent(planningFor) : undefined}
-          initialRunName={planningFor?.title || undefined}
-          extraPersonIds={planningFor ? peopleForEvent(eventPeople, planningFor) : undefined}
+          event={planningFor}
           onClose={() => setApplyTemplate(null)}
-          onApplied={tasks => {
-            if (planningFor && tasks.length > 0) addEventTasks(planningFor, tasks.map(t => t.id));
-            setPlanningFor(null);
-          }}
+          onApplied={() => setPlanningFor(null)}
         />
         <QuickEventSheet
           visible={newEventOpen}
