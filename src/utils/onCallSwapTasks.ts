@@ -1,12 +1,15 @@
-import type { BusyEvent } from './calendarBusy';
+import { isLiveEvent, type BusyEvent } from './calendarBusy';
 import type { Task } from '../types';
 import { generatedSourceOf } from './generatedTasks';
 import {
   eventOccurrenceKey,
   eventOccurrenceKeys,
   eventTaskSourceId,
+  movedFromHandled,
   parseEventTaskSourceId,
+  type EventWindow,
   type HandledEventTasks,
+  type OccurrenceStub,
 } from './eventTasks';
 
 /**
@@ -61,18 +64,35 @@ export interface OnCallSwapMatch {
   event: BusyEvent;
   /** ISO. When the occurrence ends, which is when its handled entry expires. */
   endsAt: string;
+  /**
+   * The occurrence is a handled one moved to a new start. The sweep records it as
+   * handled and writes nothing: the task already exists, for the old time.
+   */
+  carriedOver?: true;
+}
+
+/** Every event the calendar read saw, and the span it covered, for telling a move from a series. */
+export interface OnCallReadContext {
+  occurrences: readonly OccurrenceStub[];
+  window: EventWindow;
 }
 
 /**
  * The conflicts still worth a task: not over, within `aheadDays`, and not already
  * written for or answered. A key written before the calendar server named the event is checked
  * too (`eventOccurrenceKeys`), or the same event is two tasks across the change.
+ *
+ * **A moved event is carried over, not matched again** (`movedFromHandled`, as for an event
+ * task). A new start is a new key, so dragging an event around the calendar wrote a task for
+ * every spot it landed in on a shift. With `read` the carry-over applies; without it every
+ * new start is a new conflict.
  */
 export function matchedOnCallSwaps(
   conflicts: readonly BusyEvent[],
   now: Date,
   handled: Readonly<HandledEventTasks>,
   aheadDays: number,
+  read?: OnCallReadContext,
 ): OnCallSwapMatch[] {
   const out: OnCallSwapMatch[] = [];
   const horizon = now.getTime() + aheadDays * 86400000;
@@ -80,12 +100,19 @@ export function matchedOnCallSwaps(
     const end = Date.parse(event.end);
     const start = Date.parse(event.start);
     if (!Number.isFinite(end) || end <= now.getTime()) continue;
-    // Not yet: it is written once it is within `aheadDays`, when it will be seen.
-    if (!Number.isFinite(start) || start > horizon) continue;
+    if (!Number.isFinite(start)) continue;
     const alreadyHandled = eventOccurrenceKeys(event).some(
       key => eventTaskSourceId(key, ON_CALL_SWAP_RULE_ID) in handled,
     );
     if (alreadyHandled) continue;
+    // Before the look-ahead check, so the new key is recorded at once and the old
+    // entry expiring cannot let a task be written for the moved event.
+    if (read && movedFromHandled(event, ON_CALL_SWAP_RULE_ID, handled, read.occurrences, now, read.window)) {
+      out.push({ sourceId: onCallSwapSourceId(event), event, endsAt: event.end, carriedOver: true });
+      continue;
+    }
+    // Not yet: it is written once it is within `aheadDays`, when it will be seen.
+    if (start > horizon) continue;
     out.push({ sourceId: onCallSwapSourceId(event), event, endsAt: event.end });
   }
   return out;
@@ -120,11 +147,33 @@ export function onCallSwapContext(
   loaded: boolean,
   now: Date,
   formatWhen: (event: Pick<BusyEvent, 'start' | 'allDay'> | { start: string; allDay: boolean }) => string,
+  occurrences: readonly OccurrenceStub[],
 ): OnCallSwapContext | null {
   const occurrence = occurrenceOf(task);
   if (!occurrence || !loaded) return null;
   const event = conflicts.find(e => eventOccurrenceKeys(e).includes(occurrence.key));
   if (event) return { label: formatWhen(event), stale: false };
   if (Date.parse(occurrence.start) <= now.getTime()) return null;
+  // The event was moved and still clashes: say when it is now, not that it stopped.
+  const moved = movedConflict(occurrence.key, conflicts, occurrences);
+  if (moved) return { label: formatWhen(moved), stale: false };
   return { label: 'No longer conflicts', stale: true };
+}
+
+/**
+ * The conflict this occurrence became when its event was moved, or null. A move is
+ * read as `movedFromHandled` reads one: the id has exactly one live occurrence in the
+ * whole read (more is a series, and which one this was is a guess), it is not the
+ * occurrence the task was written for, and it is among the conflicts.
+ */
+function movedConflict(
+  key: string,
+  conflicts: readonly BusyEvent[],
+  occurrences: readonly OccurrenceStub[],
+): BusyEvent | null {
+  const id = key.slice(0, key.lastIndexOf('|'));
+  const named = (e: Pick<BusyEvent, 'id' | 'externalId'>) => (e.externalId || e.id) === id || e.id === id;
+  const same = occurrences.filter(e => isLiveEvent(e) && named(e));
+  if (same.length !== 1) return null;
+  return conflicts.find(c => named(c) && c.start === same[0].start) ?? null;
 }

@@ -8,6 +8,7 @@ function settings(overrides: Partial<SettingsGateState> = {}): SettingsGateState
     healthReadEnabled: false,
     healthWriteEnabled: false,
     calendarReadEnabled: false,
+    writingEnabled: true,
     kitchenEnabled: true,
     simpleMode: false,
     postponeCheckEnabled: false,

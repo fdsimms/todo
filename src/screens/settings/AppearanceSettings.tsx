@@ -246,7 +246,7 @@ export function AppearanceSettings() {
       {wideWindows && (
         <SettingsSection
           label="Wide windows"
-          footer="For a window wide enough for the sidebar and a second pane: an iPad held sideways, or a Mac. Drag the edge of the sidebar or a pane to make it wider or narrower. Double-tap the edge to put it back."
+          footer="For a window wide enough for the sidebar and a second pane: an iPad held sideways, or a Mac. Drag the edge of the sidebar or a pane to make it wider or narrower, and drag the sidebar’s edge all the way in to fold it to icons. Double-tap an edge to put it back."
         >
           <SettingsRow
             entryId="todayWideLayout"

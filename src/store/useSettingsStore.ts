@@ -1393,9 +1393,10 @@ interface SettingsStore {
    * The Writing area: Journal, Dreams and Notes (the `writing` hub). On by
    * default, read `!== 'false'` like kitchenEnabled, so an existing install is
    * unchanged. While off, the hub leaves the menu, the tab bar and the find
-   * field. Nothing else is switched off: entries stay, a journal reminder
-   * task keeps coming, search still finds what was written, and the Journal
-   * section of Settings stays (the screens' gear rows land on it). Kept out of DEFAULT_SETTINGS for
+   * field, and the journal and dream reminders stand down (`WRITING_KINDS`,
+   * their own switches kept as they were). Entries stay, search still finds
+   * what was written, and the Journal section of Settings stays (the screens'
+   * gear rows land on it). Kept out of DEFAULT_SETTINGS for
    * kitchenEnabled's reason.
    */
   writingEnabled: boolean;

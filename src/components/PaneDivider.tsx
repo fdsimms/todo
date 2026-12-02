@@ -28,6 +28,12 @@ interface Props {
   onCommit: (width: number) => void;
   /** A double-tap or double-click: back to the width the window decides. */
   onReset: () => void;
+  /**
+   * Called on release with the width the drag asked for before any bounds,
+   * ahead of `onCommit`. Returning true means it handled the release (the
+   * sidebar folding to its rail) and nothing is saved.
+   */
+  onRelease?: (rawWidth: number) => boolean;
   /** What the pane is, for VoiceOver ("Sidebar width"). */
   label: string;
   /**
@@ -50,15 +56,16 @@ interface Props {
  * phone. Gesture callbacks run on the JS thread (`runOnJS(true)`), since each
  * one sets React state.
  */
-export function PaneDivider({ position, width, grows, clamp, onLive, onCommit, onReset, label, align = 'center' }: Props) {
+export function PaneDivider({ position, width, grows, clamp, onLive, onCommit, onReset, onRelease, label, align = 'center' }: Props) {
   const colors = useColors();
   const [hovered, setHovered] = useState(false);
   const [dragging, setDragging] = useState(false);
   // Read through refs so the gesture objects can be built once.
-  const latest = useRef({ width, grows, clamp, onLive, onCommit, onReset });
-  latest.current = { width, grows, clamp, onLive, onCommit, onReset };
+  const latest = useRef({ width, grows, clamp, onLive, onCommit, onReset, onRelease });
+  latest.current = { width, grows, clamp, onLive, onCommit, onReset, onRelease };
   const start = useRef(width);
   const last = useRef(width);
+  const raw = useRef(width);
 
   const gesture = useMemo(() => {
     const pan = Gesture.Pan()
@@ -67,19 +74,22 @@ export function PaneDivider({ position, width, grows, clamp, onLive, onCommit, o
       .onStart(() => {
         start.current = latest.current.width;
         last.current = latest.current.width;
+        raw.current = latest.current.width;
         setDragging(true);
         haptics.tap();
       })
       .onUpdate(e => {
         const { grows: way, clamp: fit, onLive: live } = latest.current;
-        const next = fit(draggedWidth(start.current, e.translationX, way));
+        raw.current = draggedWidth(start.current, e.translationX, way);
+        const next = fit(raw.current);
         if (next !== last.current) {
           last.current = next;
           live(next);
         }
       })
       .onEnd(() => {
-        latest.current.onCommit(last.current);
+        if (latest.current.onRelease?.(raw.current)) return;
+        if (last.current !== start.current) latest.current.onCommit(last.current);
       })
       .onFinalize(() => {
         setDragging(false);

@@ -1446,7 +1446,7 @@ export function describeGeneratedCounts({ on, total }: { on: number; total: numb
  */
 export type GeneratedEnabledFlags =
   Record<GeneratedEnabledKey, boolean>
-  & { healthReadEnabled: boolean; healthWriteEnabled: boolean; calendarReadEnabled: boolean };
+  & { healthReadEnabled: boolean; healthWriteEnabled: boolean; calendarReadEnabled: boolean; writingEnabled: boolean };
 
 /**
  * The generators whose pass refuses to run while "Read my calendar" is off,
@@ -1457,6 +1457,14 @@ export type GeneratedEnabledFlags =
  * or loses that refusal without this list following.
  */
 export const CALENDAR_READ_KINDS: readonly GeneratedKind[] = ['calendarReview', 'eventDetails', 'eventTask', 'onCallSwap', 'travel', 'wakeUp'];
+
+/**
+ * The generators that ask for something written in the Writing area, and so
+ * stand down while its switch (`writingEnabled`, Feature areas) is off: a
+ * reminder to open a screen the menu no longer offers. `checkJournalTasks`
+ * refuses to run for them, and their switches read off and say why.
+ */
+export const WRITING_KINDS: readonly GeneratedKind[] = ['journalLog', 'dreamLog'];
 
 /**
  * What a generator needs turned on before its own switch can mean anything,
@@ -1474,6 +1482,9 @@ export function generatorBlockedBy(
   }
   if (CALENDAR_READ_KINDS.includes(kind) && !flags.calendarReadEnabled) {
     return { setting: 'Read my calendar', entryId: 'calendarRead' };
+  }
+  if (WRITING_KINDS.includes(kind) && !flags.writingEnabled) {
+    return { setting: 'Writing', entryId: 'writingEnabled' };
   }
   // The weigh-in needs both Health switches — see generatorSwitchedOn.
   if (kind === 'weighIn' && !flags.healthReadEnabled) {
@@ -1505,6 +1516,7 @@ export function generatorSwitchedOn(kind: GeneratedKind, flags: GeneratedEnabled
   if (!flags[GENERATED_KIND_SPECS[kind].enabledKey]) return false;
   if (kind === 'health') return flags.healthReadEnabled;
   if (CALENDAR_READ_KINDS.includes(kind)) return flags.calendarReadEnabled;
+  if (WRITING_KINDS.includes(kind)) return flags.writingEnabled;
   // Both Health switches, the same pair `checkWeighInTasks` refuses to run
   // without: the read to see whether a weight is already in, the write because
   // the weight is recorded there. With either off the row read "on" and the

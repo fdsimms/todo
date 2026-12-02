@@ -67,20 +67,21 @@ completions, which made it read as one more task list. What it does now:
   Day splits them into lanes, because a half-width lane left about 40pt of text. A stack only
   works while every covered title keeps its first line, so a run of overlaps splits into lanes
   after all when a later start is within 20 minutes of an earlier one, or when it is five deep.
+  Lanes are sized per cluster, not per run (`assignLanes`): an entry is one share of the most
+  entries running at once during its own span, so a pair of short events stay halves even when a
+  longer event in the same chain of overlaps has four beside it.
   An all-day event on several days is one bar across them (`layoutAllDay`). The header is
   folded to one all-day row, and the rest sit behind a "+N" toggle in the hour gutter (the
   bars stay lined up with their days, which a toggle at the row's end would not allow). Its
   parent keys it on the first day, so paging folds it again. A day with any all-day event also
   gets a line down its column's left edge, one slot of `RAIL_STEP`, so one folded out of sight is
   still noticed.
-- **Week** is `MultiDayTimeline` with seven columns, the week holding the selected day from
-  `weekStartsOn` (so its days are always inside the grid's range), paged a week at a time. A
-  column is about 50pt, so it never splits into lanes and never draws more than two entries at
-  once (`capOverlaps`, `WEEK_MAX_VISIBLE`): a 10pt cascade for the second, and anything a third
-  deep, or starting within 20 minutes of a drawn entry still running, is left out and counted on a
-  "+N" badge at the foot of the block on top there. The badge, like a column's header, opens that
-  day in the Day view, which has the width to show everything. Blocks carry no times (the grid is
-  the time), the weekday sits over the date, and the captions above the axis are bare counts.
+- **Week** is `MultiDayTimeline` with seven columns (`narrow`), the week holding the selected day from
+  `weekStartsOn` (so its days are always inside the grid's range), paged a week at a time. Overlaps
+  always split the column into side-by-side lanes, as Google Calendar does, never a cascade and never
+  a hidden "+N" count: a column is about 50pt, so a crowded run gets thin lanes, but every event
+  stays on screen and tappable. Blocks carry no times or location (the grid is the time), the weekday
+  sits over the date, and the captions above the axis are bare counts.
 - **A long entry is a rail, in Day and 3 Day** (`TimelineEntry.rail`, `assignRails`): one of four
   hours or more (`RAIL_MIN_MINUTES`; an on-call shift, a workday) is a one-line header at its start and
   a thin line down the column's left edge, and only the header takes part in the lane packing. Drawn as

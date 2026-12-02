@@ -13,7 +13,9 @@ import {
   generatorPausedForVacation,
   CALENDAR_READ_KINDS,
   describeGeneratedCounts,
+  generatorBlockedBy,
   generatorSwitchedOn,
+  WRITING_KINDS,
   stoppableGenerator,
   hasAnyGeneratedTask,
   latestOfferedDayKey,
@@ -508,6 +510,7 @@ describe('generatorSwitchedOn', () => {
     healthReadEnabled: true,
     healthWriteEnabled: true,
     calendarReadEnabled: true,
+    writingEnabled: true,
     ...over,
   } as Parameters<typeof generatorSwitchedOn>[1]);
 
@@ -554,6 +557,22 @@ describe('generatorSwitchedOn', () => {
     expect([...gated].sort()).toEqual([...CALENDAR_READ_KINDS].sort());
   });
 
+  it('stands the journal and dream reminders down with the Writing area, and says why', () => {
+    for (const kind of WRITING_KINDS) {
+      expect(generatorSwitchedOn(kind, flags({ writingEnabled: false }))).toBe(false);
+      expect(generatorSwitchedOn(kind, flags())).toBe(true);
+      expect(generatorBlockedBy(kind, flags({ writingEnabled: false }))).toEqual({ setting: 'Writing', entryId: 'writingEnabled' });
+      expect(generatorBlockedBy(kind, flags())).toBeNull();
+    }
+    expect(generatorSwitchedOn('moodLog', flags({ writingEnabled: false }))).toBe(true);
+  });
+
+  it('has the journal pass refuse to run while Writing is off, as its switches say', () => {
+    const source = readFileSync(join(__dirname, '..', 'store', 'useTaskStore.ts'), 'utf8');
+    const body = source.split(/\n  (?=checkJournalTasks\(\) \{)/)[1].split(/\n  \},\n/)[0];
+    expect(body).toContain('if (!settings.writingEnabled) return;');
+  });
+
   it('leaves the other generators alone when a read is off', () => {
     const noReads = flags({ healthReadEnabled: false, healthWriteEnabled: false, calendarReadEnabled: false });
     expect(generatorSwitchedOn('birthday', noReads)).toBe(true);
@@ -569,6 +588,7 @@ describe('stoppableGenerator', () => {
     healthReadEnabled: true,
     healthWriteEnabled: true,
     calendarReadEnabled: true,
+    writingEnabled: true,
     ...over,
   } as Parameters<typeof stoppableGenerator>[1]);
 

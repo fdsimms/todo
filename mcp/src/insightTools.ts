@@ -110,8 +110,6 @@ export interface Overview {
     kitchen: boolean; simplifiedMode: boolean; rewards: boolean;
     /** The Workouts area's own switch, off by default. */
     workouts: boolean;
-    /** The Writing area's switch (Journal, Dreams, Notes), on by default. */
-    writing: boolean;
     /** Whether a device is set to add the events request_calendar_event asks for. */
     calendarRequests: boolean;
   };
@@ -219,7 +217,7 @@ export function getOverview(replica: Replica, access: 'read' | 'write' = 'read')
       .map(p => ({ id: p.id, title: p.title, outstanding: p.outstanding, ...(p.deadline ? { deadline: p.deadline } : {}) })),
     features: {
       kitchen: settings.kitchenEnabled, simplifiedMode: settings.simpleMode, rewards: settings.rewardsEnabled,
-      workouts: settings.workoutsEnabled, writing: settings.writingEnabled,
+      workouts: settings.workoutsEnabled,
       calendarRequests: settings.calendarRequestsOn,
     },
     healthLogs: {

@@ -5,7 +5,8 @@ import { MenuPanel } from './MenuPanel';
 import { SidebarRail } from './SidebarRail';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { useColors } from '../theme/ThemeContext';
-import { SIDEBAR_RAIL_WIDTH, sidebarOpenWidthFor } from '../utils/frameWidth';
+import { SIDEBAR_RAIL_WIDTH, sidebarOpenWidthFor, sidebarSnapFor } from '../utils/frameWidth';
+import { haptics } from '../utils/haptics';
 import { PaneDivider } from './PaneDivider';
 
 interface Props {
@@ -25,6 +26,8 @@ interface Props {
  * `SidebarRail`, the same rows as icons. Open, its right edge drags to resize
  * it (`sidebarWidth`, `PaneDivider`); the strip that takes the drag sits just
  * inside the edge, since a touch outside a view's bounds never reaches it.
+ * Dragged well past its narrowest it folds to the rail, and the rail's edge
+ * dragged outward opens it again (`sidebarSnapFor`), the way a Mac sidebar does.
  */
 export function Sidebar({ activeTab, onNavigate, onOpenSettings, onOpenSettingsEntry, onSearchEverything }: Props) {
   const colors = useColors();
@@ -59,19 +62,25 @@ export function Sidebar({ activeTab, onNavigate, onOpenSettings, onOpenSettingsE
         onSearchEverything={onSearchEverything}
       />
       )}
-      {!collapsed && (
-        <PaneDivider
-          position={{ right: 0 }}
-          width={openWidth}
-          grows="right"
-          clamp={sidebarOpenWidthFor}
-          onLive={setLiveWidth}
-          onCommit={w => useSettingsStore.getState().setSidebarWidth(w)}
-          onReset={() => useSettingsStore.getState().setSidebarWidth(null)}
-          label="Sidebar width"
-          align="end"
-        />
-      )}
+      <PaneDivider
+        position={{ right: 0 }}
+        width={collapsed ? SIDEBAR_RAIL_WIDTH : openWidth}
+        grows="right"
+        // The rail has one width; its edge only opens it.
+        clamp={collapsed ? () => SIDEBAR_RAIL_WIDTH : sidebarOpenWidthFor}
+        onLive={setLiveWidth}
+        onCommit={w => { if (!collapsed) useSettingsStore.getState().setSidebarWidth(w); }}
+        onReset={() => useSettingsStore.getState().setSidebarWidth(null)}
+        onRelease={rawWidth => {
+          const snap = sidebarSnapFor(rawWidth, collapsed);
+          if (snap === null) return false;
+          haptics.impactLight();
+          useSettingsStore.getState().setSidebarCollapsed(snap === 'fold');
+          return true;
+        }}
+        label="Sidebar width"
+        align="end"
+      />
     </View>
   );
 }

@@ -16,14 +16,25 @@ export const FREE_SLOT_DAY_END_HOUR = 21;
 /** Suggested starts land on the quarter hour, the way a person would pick one. */
 const SLOT_STEP_MINUTES = 15;
 
-/** The busy events [start, end) runs into, earliest first. */
-export function overlappingEvents(start: Date, end: Date, events: readonly BusyEvent[]): BusyEvent[] {
+/**
+ * The busy events [start, end) runs into, earliest first. `skip` is the event
+ * being edited, which is already on the calendar at its old time and would
+ * otherwise collide with itself. A repeating event's occurrences share one id,
+ * so `start` narrows the skip to the occurrence being edited.
+ */
+export function overlappingEvents(
+  start: Date,
+  end: Date,
+  events: readonly BusyEvent[],
+  skip?: { id: string; start?: string | null },
+): BusyEvent[] {
   const from = start.getTime();
   const to = end.getTime();
   if (!(to > from)) return [];
   return events
     .filter(event => {
       if (!occupiesTime(event)) return false;
+      if (skip && event.id === skip.id && (!skip.start || Date.parse(event.start) === Date.parse(skip.start))) return false;
       const s = Date.parse(event.start);
       const e = Date.parse(event.end);
       return Number.isFinite(s) && Number.isFinite(e) && s < to && e > from;

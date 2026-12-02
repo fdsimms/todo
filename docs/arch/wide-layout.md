@@ -161,7 +161,9 @@ they always were, and a tap pushes the page. Four things to know:
 The sidebar's right edge, a list pane's edge beside its page, and the edge of the task pane beside Today's board
 drag to resize. At rest each is the hairline it always was; under a pointer or a finger it shows as an accent
 bar with a grip. A double-tap (a double-click on a Mac) puts the pane back to automatic, as does Settings ›
-Appearance › Reset pane widths, and VoiceOver can step it (`adjustable`). Four things to know:
+Appearance › Reset pane widths, and VoiceOver can step it (`adjustable`). The sidebar's edge dragged
+`SIDEBAR_FOLD_DISTANCE` past its narrowest folds it to the rail on release, and the rail's edge dragged out as
+far opens it (`sidebarSnapFor`); a drag that only overshoots the minimum stops there. Four things to know:
 
 - **The widths are `sidebarWidth`, `listPaneWidth` and `boardPaneWidth`**, device-local, null meaning "the
   window decides" (the old formulas). They live in `WidePrefs` beside `sidebarCollapsed`, which is why the

@@ -8,6 +8,7 @@ import { isDemoModeActive } from '../utils/demoState';
 import { getDayStart } from '../utils/dateUtils';
 import { createRefreshGuard } from '../utils/refreshGuard';
 import type { BusyEvent } from '../utils/calendarBusy';
+import type { EventWindow, OccurrenceStub } from '../utils/eventTasks';
 import { readSavedPlaces } from '../utils/savedPlaces';
 import { ON_CALL_WINDOW_DAYS, onCallConfigured, onCallConflicts, onCallSpans, type OnCallSpan } from '../utils/onCall';
 import { CALENDAR_CHANGE_COALESCE_MS } from './useCalendarStore';
@@ -38,6 +39,14 @@ interface OnCallState {
    * read while those tasks are on, since finding them means reading every calendar.
    */
   conflicts: BusyEvent[];
+  /**
+   * Every event the read saw, as bare occurrences, and the span it covered. Only the swap
+   * tasks use them: they tell a moved event (one live occurrence of its id, the old one gone)
+   * from a series, which `conflicts` alone cannot, since it holds only the clashing ones.
+   * Held only while those tasks are on.
+   */
+  occurrences: OccurrenceStub[];
+  window: EventWindow | null;
   /** Whether a read has landed. A reader that must tell "nothing" from "not read yet" checks it. */
   loaded: boolean;
   refresh: () => Promise<void>;
@@ -49,6 +58,8 @@ const guard = createRefreshGuard();
 export const useOnCallStore = create<OnCallState>((set, get) => ({
   spans: [],
   conflicts: [],
+  occurrences: [],
+  window: null,
   loaded: false,
 
   async refresh() {
@@ -70,12 +81,13 @@ export const useOnCallStore = create<OnCallState>((set, get) => ({
       || Platform.OS !== 'ios' || isDemoModeActive()
     ) {
       guard.invalidate();
-      if (get().loaded || get().spans.length > 0) set({ spans: [], conflicts: [], loaded: false });
+      if (get().loaded || get().spans.length > 0) set({ spans: [], conflicts: [], occurrences: [], window: null, loaded: false });
       return;
     }
     const start = getDayStart(new Date(), settings.dayResetTime);
+    const end = addDays(start, ON_CALL_WINDOW_DAYS);
     const token = guard.begin();
-    const result = await fetchEvents(readIds, start, addDays(start, ON_CALL_WINDOW_DAYS));
+    const result = await fetchEvents(readIds, start, end);
     if (!guard.isCurrent(token)) return;
     // A failed read keeps what is held: a stale on-call strip beats none when
     // the whole point is not missing it.
@@ -87,18 +99,23 @@ export const useOnCallStore = create<OnCallState>((set, get) => ({
     const conflicts = settings.onCallSwapTasks
       ? onCallConflicts(result.events, config, spans, settings.onCallSwapIgnoredCalendarIds, home)
       : [];
+    const occurrences: OccurrenceStub[] = settings.onCallSwapTasks
+      ? result.events.map(e => ({ id: e.id, externalId: e.externalId, start: e.start, status: e.status }))
+      : [];
+    const window = settings.onCallSwapTasks ? { start, end } : null;
     const held = get();
     if (
       held.loaded
       && JSON.stringify(held.spans) === JSON.stringify(spans)
       && JSON.stringify(held.conflicts) === JSON.stringify(conflicts)
+      && JSON.stringify(held.occurrences) === JSON.stringify(occurrences)
     ) return;
-    set({ spans, conflicts, loaded: true });
+    set({ spans, conflicts, occurrences, window, loaded: true });
   },
 
   clear() {
     guard.invalidate();
-    set({ spans: [], conflicts: [], loaded: false });
+    set({ spans: [], conflicts: [], occurrences: [], window: null, loaded: false });
   },
 }));
 

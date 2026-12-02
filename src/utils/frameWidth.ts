@@ -92,6 +92,25 @@ export function draggedWidth(startWidth: number, translationX: number, grows: 'r
   return Math.round(startWidth + (grows === 'right' ? translationX : -translationX));
 }
 
+/**
+ * How far past its narrowest the open sidebar's edge has to be dragged before
+ * letting go folds it to the rail, and how far out the rail's edge has to be
+ * dragged to open it again. Far enough that a drag meant to make the sidebar
+ * narrow, which stops at its minimum, doesn't fold it by overshooting.
+ */
+export const SIDEBAR_FOLD_DISTANCE = 48;
+
+/**
+ * What letting go of the sidebar's edge does, given the width the finger asked
+ * for (`draggedWidth`, before any bounds): fold it to the rail, open the rail,
+ * or nothing beyond saving the width.
+ */
+export function sidebarSnapFor(rawWidth: number, collapsed: boolean): 'fold' | 'open' | null {
+  if (!collapsed && rawWidth <= SIDEBAR_MIN_WIDTH - SIDEBAR_FOLD_DISTANCE) return 'fold';
+  if (collapsed && rawWidth >= SIDEBAR_RAIL_WIDTH + SIDEBAR_FOLD_DISTANCE) return 'open';
+  return null;
+}
+
 /** How far one VoiceOver swipe (increment or decrement) moves a pane's edge. */
 export const PANE_ADJUST_STEP = 40;
 

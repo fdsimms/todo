@@ -111,7 +111,7 @@ export function FeatureAreasSettings() {
         icon="create-outline"
         iconColor={writingEnabled ? colors.accent : undefined}
         label="Writing"
-        hint="Journal, Dreams and Notes. When off, they are hidden from the menu and the tab bar"
+        hint="Journal, Dreams and Notes. When off, they are hidden from the menu and the tab bar, and the journal and dream reminders pause"
         toggle={writingEnabled}
         onPress={() => setWritingEnabled(!writingEnabled)}
       />

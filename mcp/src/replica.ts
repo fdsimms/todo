@@ -277,8 +277,6 @@ export interface ReplicaSettings {
   rewardsEnabled: boolean;
   /** The Workouts area. Off by default; off means its screen is not in the app's menu. */
   workoutsEnabled: boolean;
-  /** The Writing area (Journal, Dreams, Notes). On by default; off means those screens are not in the app's menu. */
-  writingEnabled: boolean;
   /** The reward being saved for, or null. */
   rewardGoalId: string | null;
   /** How the goal is saved for (src/utils/rewardSavings.ts), or null. In force only while it names `rewardGoalId`. */
@@ -4792,8 +4790,10 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
         mealsOnToday: s.mealsOnToday,
         simpleMode: s.simpleMode,
         rewardsEnabled: s.rewardsEnabled,
-        workoutsEnabled: s.workoutsEnabled,
-        writingEnabled: s.writingEnabled,
+        // Device-local (not in SYNCED_SETTING_KEYS), so this replica only ever holds
+        // the defaults. Report the areas as shown, so no tool hides data the person
+        // has because one phone hides it.
+        workoutsEnabled: true,
         rewardGoalId: s.rewardGoalId,
         rewardGoalPlan: s.rewardGoalPlan,
         rewardWeeklyBudgetMinor: s.rewardWeeklyBudgetMinor,

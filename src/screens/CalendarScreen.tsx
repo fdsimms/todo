@@ -59,7 +59,7 @@ import { useFocusRefreshedRead } from '../hooks/useFocusRefreshedRead';
 import { usePullToSearch } from '../hooks/usePullToSearch';
 import { DayTimeline } from '../components/DayTimeline';
 import { MultiDayHeader, MultiDayTimeline, type MultiDayColumn } from '../components/MultiDayTimeline';
-import { buildDayTimeline, WEEK_MAX_VISIBLE } from '../utils/dayTimeline';
+import { buildDayTimeline } from '../utils/dayTimeline';
 import { otherCopiesOf } from '../utils/mergeCalendarEvents';
 import { sunLocationOn } from '../utils/visibilityUtils';
 import { eventsIn, type BusyEvent } from '../utils/calendarBusy';
@@ -253,9 +253,9 @@ export function CalendarScreen() {
     setSelectedKey(focusDay);
   }, [focusDay, focusStamp, handledFocus]);
   const [syncingCalendar, setSyncingCalendar] = useState(false);
-  // Month, week or one day on a clock. Session-only: which way you are reading
+  // Week, month or one day on a clock (opens on week). Session-only: which way you are reading
   // this month is not a preference about the app.
-  const [viewMode, setViewMode] = useState<CalendarViewMode>('month');
+  const [viewMode, setViewMode] = useState<CalendarViewMode>('week');
   // Month view only: the grid shrinks to the selected week so the day's list
   // gets the room. Session-only for the same reason `viewMode` is.
   const [gridCollapsed, setGridCollapsed] = useState(false);
@@ -1253,10 +1253,9 @@ export function CalendarScreen() {
         ) : viewMode === 'threeDay' || viewMode === 'week' ? (
           <MultiDayTimeline
             columns={multiDayColumns}
-            maxVisible={viewMode === 'week' ? WEEK_MAX_VISIBLE : undefined}
+            narrow={viewMode === 'week'}
             use24Hour={use24Hour}
             eventColor={multiDayEventColor}
-            onPressDay={key => { haptics.tap(); setSelectedKey(key); setViewMode('day'); }}
             onPressEvent={(key, eventId) => openEvent(key, eventsForDay(key).events.find(e => e.id === eventId) ?? null)}
             onPressTask={taskId => handlePressTimelineTask(taskId)}
             onPressSlot={handlePressSlotOn}
@@ -1613,7 +1612,7 @@ function makeStyles(colors: Colors, textScaleFactor = 1, cellSize = 0) {
     },
     gridToggleRow: {
       alignItems: 'center',
-      marginTop: spacing.xs,
+      marginTop: spacing.smd,
     },
     // A small labelled pill, so it reads as a control rather than a stray
     // chevron: what it does is written on it.

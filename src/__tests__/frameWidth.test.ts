@@ -6,6 +6,8 @@ import {
   draggedWidth,
   parsePaneWidth,
   sidebarOpenWidthFor,
+  sidebarSnapFor,
+  SIDEBAR_FOLD_DISTANCE,
   MAX_CONTENT_WIDTH,
   MAX_DRAWER_WIDTH,
   OVERLAY_CARD_MAX_WIDTH,
@@ -183,5 +185,20 @@ describe('draggedWidth and clampWidth', () => {
     expect(clampWidth(100, 200, 360)).toBe(200);
     expect(clampWidth(500, 200, 360)).toBe(360);
     expect(clampWidth(250, 200, 150)).toBe(200);
+  });
+});
+
+describe('sidebarSnapFor', () => {
+  it('folds the open sidebar only when dragged well past its narrowest', () => {
+    expect(sidebarSnapFor(SIDEBAR_MIN_WIDTH, false)).toBeNull();
+    expect(sidebarSnapFor(SIDEBAR_MIN_WIDTH - SIDEBAR_FOLD_DISTANCE + 1, false)).toBeNull();
+    expect(sidebarSnapFor(SIDEBAR_MIN_WIDTH - SIDEBAR_FOLD_DISTANCE, false)).toBe('fold');
+    expect(sidebarSnapFor(300, false)).toBeNull();
+  });
+
+  it('opens the rail when its edge is dragged outward far enough', () => {
+    expect(sidebarSnapFor(SIDEBAR_RAIL_WIDTH + 10, true)).toBeNull();
+    expect(sidebarSnapFor(SIDEBAR_RAIL_WIDTH + SIDEBAR_FOLD_DISTANCE, true)).toBe('open');
+    expect(sidebarSnapFor(20, true)).toBeNull();
   });
 });

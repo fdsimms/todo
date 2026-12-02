@@ -3,7 +3,7 @@ import type { BusyEvent } from './calendarBusy';
 import { isLiveEvent } from './calendarBusy';
 import type { TemplateAnchors } from './templateUtils';
 import type { ContextRow } from '../types';
-import { formatTimeOfDay } from './dateUtils';
+import { dayKeyOf, formatTimeOfDay } from './dateUtils';
 
 /**
  * Which tasks were planned around a calendar event: the ones added from its
@@ -254,4 +254,69 @@ export function movedEventContextRows(
     });
   }
   return rows;
+}
+
+/** How many events the picker lists: the nearest ones, which is all anyone scrolls to. */
+export const EVENT_PICKER_LIMIT = 50;
+
+export interface EventPickerSection {
+  key: 'week' | 'later';
+  label: string;
+  events: BusyEvent[];
+}
+
+/**
+ * The events the apply sheet offers to plan a template around: live, not yet
+ * over, one copy per occurrence, nearest first. The fortnight read and the
+ * trip read overlap for a multi-day event near today, so the two lists are
+ * merged by `eventTaskKey` rather than concatenated.
+ *
+ * Split at a week from today's start into "This week" and "Later", so a trip
+ * three weeks out is not buried under a month of meetings. `todayStart` is the
+ * logical day's start (`getCurrentDayStart()`), passed in so this stays pure.
+ */
+export function eventPickerSections(
+  lists: readonly (readonly BusyEvent[])[],
+  now: Date,
+  todayStart: Date
+): EventPickerSection[] {
+  const seen = new Set<string>();
+  const upcoming: BusyEvent[] = [];
+  for (const list of lists) {
+    for (const event of list) {
+      if (!isLiveEvent(event)) continue;
+      if (!(Date.parse(event.end) > now.getTime())) continue;
+      const key = eventTaskKey(event);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      upcoming.push(event);
+    }
+  }
+  upcoming.sort((a, b) => Date.parse(a.start) - Date.parse(b.start) || a.title.localeCompare(b.title));
+  const shown = upcoming.slice(0, EVENT_PICKER_LIMIT);
+  const weekEnd = addDays(todayStart, 7).getTime();
+  const week = shown.filter(e => Date.parse(e.start) < weekEnd);
+  const later = shown.filter(e => Date.parse(e.start) >= weekEnd);
+  const sections: EventPickerSection[] = [];
+  if (week.length > 0) sections.push({ key: 'week', label: 'This week', events: week });
+  if (later.length > 0) sections.push({ key: 'later', label: 'Later', events: later });
+  return sections;
+}
+
+/**
+ * The line under an event's title in the picker: "Fri, Dec 4 · 7:00 PM",
+ * "Sat, Dec 5 · All day", "Dec 12 to Dec 17 · All day". A multi-day event
+ * names its last day, read the way `anchorsForEvent` does (an all-day event's
+ * end is the midnight after it).
+ */
+export function eventPickerWhen(event: Pick<BusyEvent, 'start' | 'end' | 'allDay'>, use24Hour: boolean): string {
+  const anchors = anchorsForEvent(event);
+  const start = anchors.start ?? new Date(event.start);
+  const end = anchors.end ?? start;
+  const day = (d: Date, weekday: boolean) =>
+    d.toLocaleDateString('en-US', weekday ? { weekday: 'short', month: 'short', day: 'numeric' } : { month: 'short', day: 'numeric' });
+  if (dayKeyOf(start) !== dayKeyOf(end)) {
+    return `${day(start, false)} to ${day(end, false)}${event.allDay ? ' · All day' : ''}`;
+  }
+  return `${day(start, true)} · ${event.allDay ? 'All day' : formatTimeOfDay(start, use24Hour)}`;
 }

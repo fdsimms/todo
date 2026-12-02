@@ -8410,6 +8410,7 @@ describe('checkJournalTasks', () => {
     afternoonStart: '12:00',
     eveningStart: '18:00',
     nightStart: '21:00',
+    writingEnabled: true,
     journalLogTasks: true,
     journalLogTaskCategory: 'Personal',
     journalLogLastDayKey: null as string | null,
@@ -8462,6 +8463,18 @@ describe('checkJournalTasks', () => {
     expect(task.category).toBe('Personal');
     expect(task.linkUrl).toBe('dundundun://journal?log=1');
     expect(task.timeSegments).toEqual([]);
+  });
+
+  it('writes neither reminder while the Writing area is off, and picks up again once it is on', () => {
+    useSettingsStore.getState.mockReturnValue(settings({ dreamLogTasks: true, writingEnabled: false }));
+    useTaskStore.getState().checkJournalTasks();
+    expect(tasksOfKind('journalLog')).toHaveLength(0);
+    expect(tasksOfKind('dreamLog')).toHaveLength(0);
+
+    useSettingsStore.getState.mockReturnValue(settings({ dreamLogTasks: true }));
+    useTaskStore.getState().checkJournalTasks();
+    expect(tasksOfKind('journalLog')).toHaveLength(1);
+    expect(tasksOfKind('dreamLog')).toHaveLength(1);
   });
 
   it('writes nothing when another device already finished today\'s reminder', () => {

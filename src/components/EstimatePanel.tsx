@@ -54,7 +54,7 @@ import {
   type RecalledHelping,
 } from '../utils/foodRecall';
 import { creditedKeys, foodLogRecency, rankByRecency } from '../utils/foodLogRecents';
-import { MAX_ESTIMATE_MULTIPLE, describeEstimateCount, estimateCountNoun, savedMealAmounts, savedMealsMatching, scalePanelToAmount, wholeEstimate } from '../utils/foodLog';
+import { COUNT_PLACES, MAX_ESTIMATE_MULTIPLE, describeEstimateCount, estimateCountNoun, savedMealAmounts, savedMealsMatching, scalePanelToAmount, wholeEstimate } from '../utils/foodLog';
 import { useSavedMealsStore } from '../store/useSavedMealsStore';
 import { formatQuantityAmount } from '../utils/quantity';
 import { UNANSWERED } from '../utils/itemEither';
@@ -1115,9 +1115,9 @@ export function EstimatePanel({ description: rawDescription, onDescriptionChange
             <CountStepper
               value={count}
               onChange={next => { if (next !== null) editPending({ count: next }); }}
-              min={Math.min(ask.count.step, ask.count.count)}
+              min={Math.min(1, ask.count.count)}
               max={ask.count.count * MAX_ESTIMATE_MULTIPLE}
-              step={ask.count.step}
+              places={COUNT_PLACES}
               format={n => formatQuantityAmount(n, ask.count.decimal)}
               label={`Amount of ${food.label} to log`}
               describeValue={n => describeEstimateCount(ask.count, n ?? ask.count.count)}
