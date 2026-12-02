@@ -1554,9 +1554,9 @@ argued out before it was built; read them before reopening one.
 - **It clears on a change, never on the event happening.** `isTravelTaskStale` clears a row
   whose event was cancelled, moved (a new start is a new key) or lost its location while it is
   still ahead. Once the start has passed it reads nothing into the occurrence leaving the window,
-  for `eventTask`'s reason above. The row carries `windowEnd` set to the event's start instead, so
-  it expires once leaving is no longer possible and the user's own expiry setting decides what
-  happens to it. The start comes back out of the source id (the occurrence key ends in it), so
+  for `eventTask`'s reason above. The row carries `windowEnd` set to the event's end instead, so
+  it expires once the event is over (running late is still a reason to see it) and the user's own
+  expiry setting decides what happens to it. The start comes back out of the source id (the occurrence key ends in it), so
   the decision needs no calendar read.
 - **It is a notice** (`notice: true`). A leave reminder moved to Thursday has nothing to mean, and
   its title and reminder are rewritten by every sweep, so an edit would not survive one anyway.

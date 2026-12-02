@@ -127,7 +127,7 @@ New files in `src/utils/`, each with its test in `src/__tests__/`. All of them a
 - **Quiet hours.** The subject decides whether quiet hours apply: `rest` respects them and `recipe` keeps ringing through. One store with two policies, not two stores.
 
 - **A timer can be started by hand.** The timer icon in workout mode's header opens `ManualRestSheet` (a length by stepper or preset, then Start), which calls `startRest` with an empty `exerciseId` and `label`, so it is the workout's one rest: same strip, same alarm, quiet hours and Lock Screen, and it replaces a rest already running.
-- **The rest strip is under the header, never at the bottom.** Sets are typed with the keyboard up, and a footer sits exactly where it opens, so the countdown was hidden while it mattered. `RestStrip` in `WorkoutModeScreen.tsx` is one row (countdown and label left, −15, +30 and Skip right) with the progress bar along its bottom edge, in the same place with or without the keyboard.
+- **The rest is a floating banner at the bottom, lifted by the keyboard.** Sets are typed with the keyboard up, and a plain footer sits exactly where it opens, so the countdown was hidden while it mattered; it started under the header for that reason. The banner keeps the countdown in view either way by riding above the keyboard (`useKeyboardLift`), and the list gets `REST_BANNER_CLEARANCE` of bottom padding while a rest runs so the last set isn't covered. `RestStrip` in `WorkoutModeScreen.tsx` is one row (countdown and label left, −15, +30 and Skip right) with the progress bar along its bottom edge. Don't make it a footer that doesn't move with the keyboard.
 
 ### UI (each piece mocked before it is built)
 
@@ -140,7 +140,7 @@ New files in `src/utils/`, each with its test in `src/__tests__/`. All of them a
 **Workout mode** is a page (`WorkoutModeScreen`, a card on the root stack, opened through `useWorkoutModeStore.show()`; it began as a `fullScreen` sheet modelled on `CookModeSheet`, see "Workout mode is a page" below):
 - the screen stays awake;
 - one exercise card at a time, with sets as rows whose weight and reps are typed in place under the table's own headings (`parseSetCell`, written on blur), and a plate line ("20 + 10 + 2.5 per side");
-- you tap a set's check to log it, and the rest timer starts in a strip under the header;
+- you tap a set's check to log it, and the rest timer starts in a banner floating at the bottom;
 - a "finish" summary shows PRs hit, and its Save also writes the workout to Health while that is switched on (phase 5).
 
 **Stats** gains a WORKOUTS section: sessions per week, sets per muscle per week and recent PRs.
