@@ -626,8 +626,8 @@ export function QuickEventSheet({ visible, onClose, seed, editing, onSaved, onDe
   const conflicts = useMemo(
     () => (allDay || !startChosen || !calendarCovers(calendarWindowStart, calendarWindowEnd, effectiveStart, effectiveEnd)
       ? []
-      : overlappingEvents(effectiveStart, effectiveEnd, calendarEvents)),
-    [allDay, startChosen, effectiveStart.getTime(),effectiveEnd.getTime(), calendarEvents, calendarWindowStart, calendarWindowEnd],
+      : overlappingEvents(effectiveStart, effectiveEnd, calendarEvents, editing ? { id: editing.eventId, start: editing.occurrenceStart } : undefined)),
+    [allDay, startChosen, effectiveStart.getTime(),effectiveEnd.getTime(), calendarEvents, calendarWindowStart, calendarWindowEnd, editing],
   );
   // On call is read for its own, longer window (`useOnCallStore`), not the
   // fortnight above, and counts all-day events, which `conflicts` leaves out.
