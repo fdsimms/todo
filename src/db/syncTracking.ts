@@ -845,7 +845,7 @@ export const SYNCED_SETTING_KEYS: readonly string[] = [
  * can't be mistaken for something the code enforces:
  *
  * - `hapticsEnabled`, `shakeToUndoEnabled`, `beatSoundEnabled`,
- *   `beatLastDayKey`, `timerLiveActivity`,
+ *   `restChimeEnabled`, `beatLastDayKey`, `timerLiveActivity`,
  *   `tripLiveActivity`, `leaveLiveActivity`, `leaveWindowMinutes`, `alarmLiveActivity`, `focusLiveActivity`,
  *   `workoutLiveActivity`, `fabHand`, `mapsApp`,
  *   `mirroringMode`, `textSize` — capabilities and
