@@ -1733,6 +1733,29 @@ describe('beatSoundEnabled', () => {
   });
 });
 
+describe('restChimeEnabled', () => {
+  // On unless stored as "false": a rest is something the person is waiting on,
+  // and the chime follows the silent switch, so an install predating it gets it.
+  it('defaults to on, including when nothing is stored', () => {
+    useSettingsStore.getState().initialize();
+    expect(useSettingsStore.getState().restChimeEnabled).toBe(true);
+  });
+
+  it('only turns off for an explicit "false"', () => {
+    (dbGetSetting as jest.Mock).mockImplementation((key: string) =>
+      key === 'restChimeEnabled' ? 'false' : null,
+    );
+    useSettingsStore.getState().initialize();
+    expect(useSettingsStore.getState().restChimeEnabled).toBe(false);
+  });
+
+  it('round-trips through setRestChimeEnabled', () => {
+    useSettingsStore.getState().setRestChimeEnabled(false);
+    expect(dbSetSetting).toHaveBeenCalledWith('restChimeEnabled', 'false');
+    expect(useSettingsStore.getState().restChimeEnabled).toBe(false);
+  });
+});
+
 describe('beatLastDayKey', () => {
   it('loads the stored day, or null when there is none', () => {
     useSettingsStore.getState().initialize();
