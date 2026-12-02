@@ -1,4 +1,5 @@
-import React, { useMemo } from 'react';
+import React, { useContext, useEffect, useMemo } from 'react';
+import { NavigationContext, NavigationRouteContext } from '@react-navigation/native';
 import { View, Text, ActivityIndicator, TouchableOpacity, StyleSheet, type GestureResponderEvent } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useColors } from '../theme/ThemeContext';
@@ -8,6 +9,7 @@ import { PressableScale } from './PressableScale';
 import { PointerView } from './PointerView';
 import { TargetIcon, TARGET_ICON } from './TargetIcon';
 import { AnimatedNumber } from './AnimatedNumber';
+import { BackChip } from './BackChip';
 
 export interface ScreenHeaderAction {
   icon: keyof typeof Ionicons.glyphMap | typeof TARGET_ICON;
@@ -89,9 +91,9 @@ interface Props {
    */
   topRight?: React.ReactNode;
   /**
-   * `gridLayout` only: content on the top row's left edge when there is no
-   * overline, e.g. a "back to the Calendar" button. Kept to one short line so
-   * the header doesn't grow.
+   * `gridLayout` only: content on the top row's left edge, before the
+   * overline. Today's back chip, which keeps its own state. Kept to one short
+   * line so the header doesn't grow.
    */
   topLeft?: React.ReactNode;
   /**
@@ -136,6 +138,19 @@ export function ScreenHeader({ title, subtitle, overline, actions, right, onTitl
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const brandFace = useBrandFace('heavy');
+
+  // A screen opened from another tab's link carries `backTo` (the tab to hand
+  // back to; `navigateToTabWithBack`). It belongs to that one visit, so it is
+  // cleared when the screen loses focus, which is also what tapping the chip
+  // does by changing tabs.
+  const navigation = useContext(NavigationContext);
+  const routeParams = useContext(NavigationRouteContext)?.params as { backTo?: unknown } | undefined;
+  const backTo = typeof routeParams?.backTo === 'string' ? routeParams.backTo : undefined;
+  useEffect(() => {
+    if (!backTo || !navigation) return;
+    return navigation.addListener('blur', () => navigation.setParams({ backTo: undefined } as never));
+  }, [backTo, navigation]);
+  const backChip = backTo ? <BackChip tab={backTo} /> : null;
 
   const actionButtons = (
       <View style={[styles.actions, (gridLayout || compact) && styles.actionsGrid]}>
@@ -204,9 +219,12 @@ export function ScreenHeader({ title, subtitle, overline, actions, right, onTitl
     return (
       <View style={styles.gridHeader}>
         <View style={styles.gridTop}>
-          {overline != null ? (
-            <Text style={styles.gridOverline} numberOfLines={1}>{overline}</Text>
-          ) : (topLeft ?? <View />)}
+          {topLeft != null || backChip != null || overline != null ? (
+            <View style={styles.gridTopLeft}>
+              {topLeft ?? backChip}
+              {overline != null && <Text style={styles.gridOverline} numberOfLines={1}>{overline}</Text>}
+            </View>
+          ) : <View />}
           {topRight}
         </View>
         <View style={styles.gridMain}>
@@ -223,7 +241,12 @@ export function ScreenHeader({ title, subtitle, overline, actions, right, onTitl
   return (
     <View style={[styles.header, actionsBelow && styles.headerStacked]}>
       <View style={[styles.titleBlock, actionsBelow && styles.titleBlockStacked]}>
-        {overline != null ? (
+        {backChip != null ? (
+          <View style={styles.overlineRow}>
+            {backChip}
+            {overline != null && <Text style={[styles.overline, styles.overlineShrinks]} numberOfLines={1}>{overline}</Text>}
+          </View>
+        ) : overline != null ? (
           <Text style={styles.overline} numberOfLines={1}>{overline}</Text>
         ) : (
           // Reserves the overline's line height even when unused, so the
@@ -301,6 +324,9 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   titleSlot: { flexShrink: 1, marginRight: spacing.sm },
   gridHeader: { paddingHorizontal: spacing.md, paddingTop: spacing.xs, paddingBottom: spacing.sm },
   gridTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 30 },
+  gridTopLeft: { flexDirection: 'row', alignItems: 'center', flexShrink: 1 },
+  overlineRow: { flexDirection: 'row', alignItems: 'center' },
+  overlineShrinks: { flexShrink: 1 },
   gridOverline: { flexShrink: 1, color: colors.textSecondary, fontSize: font.sm, fontWeight: fontWeight.medium, marginRight: spacing.md },
   gridMain: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: spacing.xsm },
   gridTitleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xsm, flexShrink: 1, marginRight: spacing.md },
