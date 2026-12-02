@@ -89,6 +89,12 @@ interface Props {
    */
   topRight?: React.ReactNode;
   /**
+   * `gridLayout` only: content on the top row's left edge when there is no
+   * overline, e.g. a "back to the Calendar" button. Kept to one short line so
+   * the header doesn't grow.
+   */
+  topLeft?: React.ReactNode;
+  /**
    * Two fixed rows instead of a title block with the actions stacked beside it:
    * the overline and `topRight` share the top row, the title (with its
    * adornment) and the actions share the second. Both sides of the header then
@@ -126,7 +132,7 @@ interface Props {
  * The standard large-title header used at the top of every screen, so
  * titles, counts and 34pt icon buttons render identically app-wide.
  */
-export function ScreenHeader({ title, subtitle, overline, actions, right, onTitlePress, titleAccessibilityLabel, onSubtitlePress, subtitleAccessibilityLabel, subtitleRolls = false, titleAdornment, topRight, gridLayout = false, compact = false, actionsBelow = false, titleSlot }: Props) {
+export function ScreenHeader({ title, subtitle, overline, actions, right, onTitlePress, titleAccessibilityLabel, onSubtitlePress, subtitleAccessibilityLabel, subtitleRolls = false, titleAdornment, topRight, topLeft, gridLayout = false, compact = false, actionsBelow = false, titleSlot }: Props) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const brandFace = useBrandFace('heavy');
@@ -200,7 +206,7 @@ export function ScreenHeader({ title, subtitle, overline, actions, right, onTitl
         <View style={styles.gridTop}>
           {overline != null ? (
             <Text style={styles.gridOverline} numberOfLines={1}>{overline}</Text>
-          ) : <View />}
+          ) : (topLeft ?? <View />)}
           {topRight}
         </View>
         <View style={styles.gridMain}>

@@ -293,10 +293,21 @@ export function openQuickSearchFromKeyboard(): void {
 /**
  * Today on one of its lenses. `dayKey` (Later only) scrolls the list to the
  * first task surfacing on that day or after it: the calendar's "open in
- * Later" for a day still to come.
+ * Later" for a day still to come. `handBack` is for a caller that is another
+ * tab: Today shows a button back to it, read here before the tab changes.
  */
-export function showTodayViewMode(mode: 'today' | 'later' | 'unscheduled' | 'inbox', dayKey?: string): void {
-  runWhenReady(() => navigateToTab('Today', { showViewMode: mode, showViewModeAt: Date.now(), showViewModeDay: dayKey ?? null }));
+export function showTodayViewMode(
+  mode: 'today' | 'later' | 'unscheduled' | 'inbox',
+  dayKey?: string,
+  handBack = false,
+): void {
+  const returnTo = returnTabFor(handBack, 'Today') ?? null;
+  runWhenReady(() => navigateToTab('Today', {
+    showViewMode: mode,
+    showViewModeAt: Date.now(),
+    showViewModeDay: dayKey ?? null,
+    showViewModeReturnTo: returnTo,
+  }));
 }
 
 export const showTodayViewModeFromKeyboard = showTodayViewMode;

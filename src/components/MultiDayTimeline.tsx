@@ -448,8 +448,8 @@ export function MultiDayTimeline({
                       style={[
                         styles.block,
                         isTask ? styles.blockTask : styles.blockEvent,
-                        tint !== null && { backgroundColor: tint, borderLeftColor: color },
-                        isRail && styles.railHeader,
+                        tint !== null && { backgroundColor: tint },
+                        isRail && [styles.railHeader, isTask ? styles.railHeaderTask : color ? { borderLeftColor: color } : null],
                         {
                           top: at(entry.labelMinutes),
                           height: blockHeight,
@@ -460,6 +460,7 @@ export function MultiDayTimeline({
                             : { left: inset + placement.depth * cascadeStep, right: 0, zIndex: placement.order }),
                         },
                         placement.overlays && !placement.split && styles.blockOverlay,
+                        roomyLines === 1 && styles.blockOneLine,
                         beingDragged && styles.blockLifted,
                       ]}
                       activeOpacity={interaction.activeOpacity}
@@ -478,7 +479,7 @@ export function MultiDayTimeline({
                       <Text style={styles.blockTitle} numberOfLines={titleLines}>
                         {entry.title}
                       </Text>
-                      {/* The grip at the foot, its own press target so a hold
+                      {/* The grip at the foot (undrawn), its own press target so a hold
                           on it stretches rather than moves. */}
                       {movable && !isRail && blockHeight >= MIN_GRIP_BLOCK_HEIGHT && (
                         <Pressable
@@ -489,9 +490,7 @@ export function MultiDayTimeline({
                           accessibilityRole="button"
                           accessibilityLabel={`Change when ${entry.title} ends`}
                           accessibilityHint="Touch and hold, then drag."
-                        >
-                          <View style={[styles.grip, color ? { backgroundColor: color } : null]} />
-                        </Pressable>
+                        />
                       )}
                     </TouchableOpacity>
                   );
@@ -556,7 +555,7 @@ export function MultiDayTimeline({
                       importantForAccessibility="no"
                       style={[
                         drag.kind === 'create' ? styles.placeholder : [styles.block, styles.blockEvent, styles.ghost],
-                        drag.kind !== 'create' && draggedTint !== null && { backgroundColor: draggedTint, borderLeftColor: draggedColor },
+                        drag.kind !== 'create' && draggedTint !== null && { backgroundColor: draggedTint },
                         { top: at(drag.range.start), height },
                       ]}
                     >
@@ -754,11 +753,15 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   // where the line carries on, so the two read as one stroke.
   railHeader: {
     borderLeftWidth: RAIL_WIDTH,
+    borderLeftColor: colors.textSecondary,
     borderTopLeftRadius: 2,
     borderBottomLeftRadius: 0,
   },
   railLineTask: {
     backgroundColor: colors.accent,
+  },
+  railHeaderTask: {
+    borderLeftColor: colors.accent,
   },
   columnDivided: {
     borderLeftWidth: border.hairline,
@@ -767,7 +770,6 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   block: {
     position: 'absolute',
     borderRadius: radius.sm,
-    borderLeftWidth: 2,
     paddingHorizontal: 3,
     paddingVertical: 2,
     overflow: 'hidden',
@@ -785,16 +787,22 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   // Opaque, not the translucent tint: a block stacked on another must hide it.
   blockTask: {
     backgroundColor: flattenOverlay(colors.accentSubtle, colors.bg),
-    borderLeftColor: colors.accent,
   },
   blockEvent: {
     backgroundColor: colors.bgTertiary,
-    borderLeftColor: colors.textSecondary,
   },
+  // A fixed line height, so a title is the TITLE_LINE_HEIGHT the line count
+  // above is worked out from, whatever glyphs it holds.
   blockTitle: {
     fontSize: font.xxs,
+    lineHeight: TITLE_LINE_HEIGHT,
     fontWeight: fontWeight.semibold,
     color: colors.text,
+  },
+  // A block with room for one line centres it: hung from the top, the line
+  // sat low and clipped in a block barely taller than it.
+  blockOneLine: {
+    justifyContent: 'center',
   },
   // The block a drag has lifted, left in place faded so it's clear what moved.
   blockLifted: {
@@ -831,22 +839,13 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     fontWeight: fontWeight.medium,
     color: colors.accentText,
   },
-  // A touch target wider than the grip it draws, along the block's foot.
+  // An undrawn touch target along the block's foot: hold it to stretch the block.
   gripArea: {
     position: 'absolute',
     left: 0,
     right: 0,
     bottom: 0,
     height: 12,
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-    paddingBottom: 3,
-  },
-  grip: {
-    width: 16,
-    height: 3,
-    borderRadius: radius.full,
-    backgroundColor: colors.textTertiary,
   },
   nowLine: {
     position: 'absolute',
