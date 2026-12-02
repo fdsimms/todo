@@ -18,6 +18,7 @@ import { useWidgetCompletionStore } from '../store/useWidgetCompletionStore';
 import { haptics } from './haptics';
 import { normalizeLinkToken } from './nfcKey';
 import { requestDismissAllSheets } from './sheetModal';
+import { landInstantly, launchSplash } from './linkLanding';
 import { openScreenByName, openSettingsEntryById } from '../navigation/openScreen';
 import {
   resetToToday,
@@ -1214,14 +1215,29 @@ export function openInAppUrl(url: string | null | undefined): boolean {
 export function useTaskDeepLinks(): void {
   useEffect(() => {
     // Held during a demo: see demoHold.ts.
-    const handle = (url: string | null) => runOrHoldForDemo(() => {
+    const handle = (url: string | null, landed?: () => void) => runOrHoldForDemo(() => {
       const added = handleIncomingUrl(url);
+      if (!url) { landed?.(); return; }
       // A link from outside lands on its destination, not under whatever sheet
       // was open when the app was left. A silent add leaves the screen alone.
-      if (url && !added) requestDismissAllSheets();
-      if (url) openInAppUrl(url);
+      // Both without animating, so the old screen doesn't slide away in view
+      // first (see linkLanding.ts).
+      if (!added) requestDismissAllSheets({ instant: true });
+      landInstantly(() => {
+        openInAppUrl(url);
+        landed?.();
+      });
     });
-    Linking.getInitialURL().then(handle).catch(() => {});
+    // The launch link holds the splash until it has landed (linkLanding.ts),
+    // and so does its absence. A link held for a demo doesn't: the splash
+    // isn't kept up for the length of one.
+    const landedAtLaunch = () => launchSplash.sourceHandled('link');
+    Linking.getInitialURL()
+      .then(url => {
+        handle(url, landedAtLaunch);
+        if (isDemoModeActive()) landedAtLaunch();
+      })
+      .catch(landedAtLaunch);
     const sub = Linking.addEventListener('url', ({ url }) => handle(url));
     return () => sub.remove();
   }, []);

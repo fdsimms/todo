@@ -333,6 +333,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/lineWeight.ts` — lineWeightGrams, lineWeightText, panelForLine, WeightLookups, weightLookups, ingredientWeightText
 - `src/utils/linkClean.ts` — cleanLinkUrl, trackingParamNames
 - `src/utils/linkCleanPrompt.ts` — linkNeedsAnswer, acceptExistingLink, settledLink, askAboutLink, deferForLinkAnswer
+- `src/utils/linkLanding.ts` — isInstantLanding, subscribeInstantLanding, landInstantly, LAUNCH_SPLASH_BACKSTOP_MS, LAUNCH_SOURCES, LaunchSource, LaunchSplashGate, createLaunchSplashGate, launchSplash
 - `src/utils/listLineParse.ts` — LineParseContext, LineMarkerFields, lineMarkerFields, LineSuggestion, lineSuggestion, LinePending, NO_LINE_PENDING, confirmLineSuggestion, linePendingFields
 - `src/utils/listMode.ts` — sectionIsList, sectionListPatch, listItemFinder, isOpenEnded, listCountNote, LIST_ITEM_EDITOR_ROWS, listItemRowShown
 - `src/utils/liveActivity.ts` — TimerRunKind, TimerRun, buildTimerRuns, playRun, fastRun, useTimerLiveActivitySync
@@ -622,7 +623,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/shareText.ts` — buildRecipeShareText, unscaledNoteFor, servingsLineFor, IngredientPrintSection, buildIngredientSections, buildIngredientsText, buildGroceryListShareText, buildGroceryListText, buildWeekPlanShareText
 - `src/utils/sharedRecipeLinks.ts` — SHARED_LINK_QUEUE_CAP, mergeSharedLinks, parseSharedLinkQueue, serializeSharedLinkQueue, sharedLinkLabel
 - `src/utils/sharedTaskImages.ts` — MAX_SHARED_IMAGES_PER_READ, listSharedTaskImages, readSharedTaskImage, discardSharedTaskImage
-- `src/utils/sheetModal.ts` — SheetVisibilityStep, nextSheetVisibility, PresentationLevel, createPresentationLevel, PresentationLevelContext, subscribePresentation, canHideSheet, beginDismissal, endDismissal, canShowSheet, +14 more
+- `src/utils/sheetModal.ts` — SheetVisibilityStep, nextSheetVisibility, PresentationLevel, createPresentationLevel, PresentationLevelContext, subscribePresentation, canHideSheet, beginDismissal, endDismissal, canShowSheet, +15 more
 - `src/utils/sheetMotion.ts` — SHEET_TRAVEL_SLACK, sheetTravel
 - `src/utils/shelfLabel.ts` — ScanBox, ScanText, printedPricesIn, priceNearBarcode
 - `src/utils/shieldReasonText.ts` — MAX_NAMED_GATES, shieldReasonLines, shieldHeadline, shieldHeadlineNote, shieldNotEnforced, shieldSkippedLine, selectionLabel

@@ -1,4 +1,5 @@
-import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { isInstantLanding, launchSplash, subscribeInstantLanding } from '../utils/linkLanding';
 import { PanResponder, StyleSheet, View } from 'react-native';
 import { DarkTheme, DefaultTheme, NavigationContainer, type Theme } from '@react-navigation/native';
 import { navigationRef, navigateToTab, flushPendingNavigation, currentTabName, WORKOUT_MODE_ROUTE, COOK_MODE_ROUTE } from './navigationRef';
@@ -112,6 +113,10 @@ import { useMoodStore } from '../store/useMoodStore';
 const Tab = createBottomTabNavigator();
 const RootStack = createNativeStackNavigator();
 const ROOT_STACK_OPTIONS = { headerShown: false };
+// While a link from outside the app is landing (`landInstantly`), cards come
+// and go without sliding, so the screen the app was left on isn't seen sliding
+// away first. See linkLanding.ts.
+const ROOT_STACK_OPTIONS_INSTANT = { headerShown: false, animation: 'none' as const };
 // A card finishing its pop is the moment a sheet may be presented again (UIKit
 // drops one raised mid-transition). Workout mode's saved-workout question waits
 // for it: see `WorkoutModeHost`, and cook mode's end-screen offers wait the same way
@@ -766,8 +771,9 @@ export default function AppNavigator() {
   // changes (the theme, the sidebar). Inline it was a new element on every
   // render of this component, so the stack navigator went back over all of
   // its routes each time the menu opened or closed.
+  const instantLanding = useSyncExternalStore(subscribeInstantLanding, isInstantLanding);
   const rootStack = useMemo(() => (
-    <RootStack.Navigator screenOptions={ROOT_STACK_OPTIONS} screenListeners={ROOT_STACK_LISTENERS}>
+    <RootStack.Navigator screenOptions={instantLanding ? ROOT_STACK_OPTIONS_INSTANT : ROOT_STACK_OPTIONS} screenListeners={ROOT_STACK_LISTENERS}>
       <RootStack.Screen name="MainTabs">
         {() => (
           <MainTabs
@@ -861,7 +867,7 @@ export default function AppNavigator() {
         options={{ presentation: 'card' }}
       />
     </RootStack.Navigator>
-  ), [initialRouteName, screenOptions, tabPressHaptic, colors.accent, openMenu, sidebarShown]);
+  ), [initialRouteName, screenOptions, tabPressHaptic, colors.accent, openMenu, sidebarShown, instantLanding]);
 
   return (
     <>
@@ -891,6 +897,7 @@ export default function AppNavigator() {
         onReady={() => {
           useFocusedRouteStore.getState().setRoute(navRef.current?.getCurrentRoute()?.name ?? null);
           flushPendingNavigation();
+          launchSplash.navigatorReady();
         }}
       >
         {rootStack}

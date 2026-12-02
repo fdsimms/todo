@@ -8,6 +8,8 @@ import { routeNotificationTap, type NotificationTapData } from './notificationTa
 import { useSettingsStore } from '../store/useSettingsStore';
 import { speakAgenda } from './agendaSpeech';
 import { runOrHoldForDemo } from './demoHold';
+import { isDemoModeActive } from './demoState';
+import { landInstantly, launchSplash } from './linkLanding';
 import { answerCheckIn, askCheckIn } from './checkInRecording';
 import { resetToExperiment, resetToMedications } from '../navigation/navigationRef';
 import { useLookAwayStore } from '../store/useLookAwayStore';
@@ -105,11 +107,18 @@ export function useNotificationTapSync(): void {
 
     // Held during a demo: a Complete or Snooze names a real task, which the
     // demo's stores can't find. See demoHold.ts.
-    const handle = (response: Notifications.NotificationResponse | null) => {
-      if (response) runOrHoldForDemo(() => act(response));
+    // It lands without animating, like a link (see linkLanding.ts), and the
+    // launch tap holds the splash until it has.
+    const handle = (response: Notifications.NotificationResponse | null, landed?: () => void) => {
+      if (!response) { landed?.(); return; }
+      runOrHoldForDemo(() => landInstantly(() => { act(response); landed?.(); }));
+      if (isDemoModeActive()) landed?.();
     };
 
-    Notifications.getLastNotificationResponseAsync().then(handle).catch(() => {});
+    const landedAtLaunch = () => launchSplash.sourceHandled('notification');
+    Notifications.getLastNotificationResponseAsync()
+      .then(response => handle(response, landedAtLaunch))
+      .catch(landedAtLaunch);
     const sub = Notifications.addNotificationResponseReceivedListener(handle);
     return () => sub.remove();
   }, []);
