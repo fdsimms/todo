@@ -110,25 +110,13 @@ private struct WorkoutClockView: View {
         Group {
             if state.phase == "rest", let end = state.restEndsAt {
                 if over {
-                    // Signed the way workout mode's footer signs it. An HStack
-                    // rather than `Text("+") + Text(_:style:)`: a date-style Text
-                    // renders specially and doesn't survive concatenation.
-                    //
-                    // A timer-style Text reserves room for its widest reading
-                    // (hours included) and right-aligns the digits inside it, so
-                    // as a plain sibling the "+" sat far left of the figure. A
-                    // hidden "00:00" sets the width the "+" sits against, and the
-                    // timer is drawn over it at its own width, trailing-aligned,
-                    // so any spare width is blank space left of the "+" instead.
-                    HStack(spacing: 0) {
-                        Text("+")
-                        Text("00:00")
-                            .hidden()
-                            .overlay(alignment: .trailing) {
-                                Text(end, style: .timer)
-                                    .fixedSize()
-                            }
-                    }
+                    // Unsigned: the orange and "Rest is over" already say it is
+                    // counting up. A "+" can't sit against a timer-style Text,
+                    // which reserves room for its widest reading (hours
+                    // included) and right-aligns the digits inside it, so the
+                    // sign ended up stranded from the figure (or the figure
+                    // vanished) on the Lock Screen.
+                    Text(end, style: .timer)
                 } else {
                     // Re-sorted defensively even though workoutLiveActivity.ts
                     // already clamps the end to never precede the start: an
