@@ -7,6 +7,7 @@ import { useColors } from '../theme/ThemeContext';
 import { font, fontWeight, iconSize, radius, spacing, type Colors } from '../theme';
 import { describePlayMinutes, lockedProgressLine, type UnlockStatus } from '../utils/rewardUnlocks';
 import { ProgressBar } from './ProgressBar';
+import { InlineAction } from './InlineAction';
 
 /**
  * The pieces of an unlock's card that the Rewards screen (`UnlocksSection`)
@@ -45,11 +46,13 @@ export function UnlockHead({ unlock, subtitle, trailing }: { unlock: Pick<Reward
 }
 
 /** How much of today's work is done toward a locked unlock, and what it still needs. */
-export function LockedProgress({ sharePct, share, coinsShort, pendingTitles }: {
+export function LockedProgress({ sharePct, share, coinsShort, pendingTitles, onSeeWhatCounts }: {
   sharePct: number;
   share: number;
   coinsShort: number;
   pendingTitles: readonly string[];
+  /** Opens the list of tasks behind the percentage (`UnlockWorkSheet`). */
+  onSeeWhatCounts?: () => void;
 }) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -59,6 +62,16 @@ export function LockedProgress({ sharePct, share, coinsShort, pendingTitles }: {
       <ProgressBar progress={Math.min(1, share * 100 / sharePct)} height={6} color={colors.green} decorative />
       {pendingTitles.length > 0 && (
         <Text style={styles.meta}>{`Still needs ${pendingTitles.join(', ')}`}</Text>
+      )}
+      {onSeeWhatCounts && (
+        <InlineAction
+          label="See what counts"
+          icon="list-outline"
+          variant="neutral"
+          onPress={onSeeWhatCounts}
+          accessibilityLabel="See which tasks count toward this unlock"
+          style={styles.seeWhatCounts}
+        />
       )}
     </View>
   );
@@ -83,5 +96,6 @@ function makeStyles(colors: Colors) {
     block: { gap: spacing.sm },
     status: { color: colors.text, fontSize: font.sm, fontWeight: fontWeight.semibold },
     meta: { color: colors.textSecondary, fontSize: font.xs },
+    seeWhatCounts: { alignSelf: 'flex-start' },
   });
 }
