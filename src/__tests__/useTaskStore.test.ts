@@ -17097,6 +17097,32 @@ describe('quota tasks', () => {
     });
   });
 
+  // A device back from days offline rolls over a row another device already
+  // carried further. The successor it would spawn is a row that synced in
+  // already completed, and writing it back open forks the habit.
+  describe('rolloverQuotas: a successor already completed elsewhere', () => {
+    it('closes the stale row and leaves the completed successor completed', () => {
+      jest.setSystemTime(new Date(2025, 5, 14, 9, 0, 0)); // Saturday June 14
+      const stale = quota({
+        recurrenceType: 'daily', targetCount: 2, progressCount: 1,
+        dueDate: new Date(2025, 5, 12, 12, 0, 0).toISOString(),
+      });
+      const successorId = derivedId(spawnSeed.occurrence(stale.id));
+      const settled = quota({
+        id: successorId, previousOccurrenceId: stale.id, completed: true,
+        completedAt: new Date(2025, 5, 13, 20, 0, 0).toISOString(),
+        dueDate: new Date(2025, 5, 13, 12, 0, 0).toISOString(),
+      });
+      useTaskStore.setState({ tasks: [stale, settled] });
+      useTaskStore.getState().rolloverQuotas();
+
+      const tasks = useTaskStore.getState().tasks;
+      expect(tasks.find(t => t.id === stale.id)!.completed).toBe(true);
+      expect(tasks.find(t => t.id === successorId)!.completed).toBe(true);
+      expect(tasks.filter(t => !t.completed)).toHaveLength(0);
+    });
+  });
+
   describe('rolloverQuotas: a daily target that repeats from completion', () => {
     it('lands on today after a short day, not on tomorrow', () => {
       jest.setSystemTime(new Date(2025, 5, 14, 9, 0, 0)); // Saturday June 14

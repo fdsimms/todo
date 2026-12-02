@@ -694,9 +694,16 @@ function writeSpawnedTask(row: Task, held: ReadonlySet<string>): void {
  * each. Scheduling the reminders stays outside it, since that reaches the
  * notification system rather than the database.
  */
-function applyQuotaPlan({ closed, spawned, scaled = [] }: QuotaRolloverPlan & { scaled?: Task[] }): void {
-  if (closed.length === 0 && spawned.length === 0 && scaled.length === 0) return;
+function applyQuotaPlan({ closed, spawned: planned, scaled = [] }: QuotaRolloverPlan & { scaled?: Task[] }): void {
+  if (closed.length === 0 && planned.length === 0 && scaled.length === 0) return;
   const held = new Set(useTaskStore.getState().tasks.map(t => t.id));
+  // A successor already completed (synced in from a device that got further
+  // down the chain) is never written back open: a stale rollover that did would
+  // fork the habit into a second open copy, and every later rollover of that
+  // copy would reopen the next settled one. `completeTask`'s `successorSettled`
+  // is the same guard.
+  const settled = new Set(useTaskStore.getState().tasks.filter(t => t.completed).map(t => t.id));
+  const spawned = planned.filter(row => !settled.has(row.id));
   dbTransaction(() => {
     closed.forEach(row => dbUpdateTask(row));
     spawned.forEach(row => writeSpawnedTask(row, held));
