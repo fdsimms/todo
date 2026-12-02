@@ -8,7 +8,7 @@ Targets are injected at prebuild time by custom config plugins rather than a che
 `ios/` folder:
 
 - **`targets/todo-widget/`** — the Home Screen widgets (Today, Groceries, Kitchen, Medications,
-  Limits, Calendar, Links) and the Live Activities, added by `plugins/withWidgetExtension.js`.
+  Limits, Calendar, Links, Today and links) and the Live Activities, added by `plugins/withWidgetExtension.js`.
 - **`targets/todo-share/`** — the share extension ("dundundun" in another app's share sheet,
   for a recipe page or a screenshot to read tasks from), added by `plugins/withShareExtension.js`.
   A link goes to `SharedRecipeQueue` (one JSON file the app drains and deletes). An image goes to
@@ -100,10 +100,13 @@ the two runs compare exactly, which is how to prove a refactor left a target unc
   and timed tasks always come from the snapshot. It has Lock Screen sizes too (rectangular,
   inline, circular), drawn in `.primary`/`.secondary` only, since the Lock Screen renders an
   accessory as one vibrant tone.
-- **The Links widget's small size uses `Button(intent: OpenURLIntent(_:))`, not `Link`.** A small widget has one
-  `Link` target (`widgetURL`) and ignores the rest, so a grid of links there would open one screen whichever
-  tile was touched; medium and large keep `Link`. `OpenURLIntent` is documented for universal links, and
-  whether it opens a custom `dundundun://` scheme is unverified without a device. Each tile opens
+- **The Links widgets have no small size.** A small widget has one `Link` target (`widgetURL`) and ignores
+  the rest; `Button(intent: OpenURLIntent(_:))` was tried there and did not work on a device. The Links
+  widget is medium and large, and the Today and links widget (`TodoTodayLinksWidget.swift`, Today's rows
+  beside a 3×3 grid) is medium only. Both draw tiles through `linkTile`, which is a function and not a
+  `View` type for the reason `WidgetHeaderView` writes its `Link`s in place, and which draws a translucent
+  tile with `.primary` content outside full-colour rendering: a tinted or clear Home Screen flattens colour
+  to alpha, so an opaque tile with a coloured glyph came out as a blank white block. Each tile opens
   `dundundun://open?screen=<route>`; `LinksWidgetScreen`'s raw values are routes, and `widgetLinks.test.ts`
   fails for one the app no longer resolves. Add a screen to the picker by adding a case there.
 - **The widget bundle is two nested bundles** (`TodoWidgetBundle.swift`), because there are more

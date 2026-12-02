@@ -296,6 +296,21 @@ enum LinksWidgetScreen: String, AppEnum {
     var url: URL { URL(string: "dundundun://open?screen=\(rawValue)")! }
 }
 
+/// The screens a widget draws: the picked ones in the order picked, each once,
+/// or the default set when none are picked, cut to what the widget holds.
+/// `skipToday` is for a widget that already shows Today's own list, where a
+/// "Today" tile would repeat its header.
+func linksWidgetScreens(picked: [LinksWidgetScreen]?, capacity: Int, skipToday: Bool = false) -> [LinksWidgetScreen] {
+    let source = (picked ?? []).isEmpty ? LinksWidgetScreen.allCases : (picked ?? [])
+    var seen = Set<LinksWidgetScreen>()
+    return Array(
+        source
+            .filter { !(skipToday && $0 == .today) }
+            .filter { seen.insert($0).inserted }
+            .prefix(capacity)
+    )
+}
+
 struct LinksWidgetIntent: WidgetConfigurationIntent {
     static var title: LocalizedStringResource = "Links"
     static var description = IntentDescription("Pick the screens this widget opens.")
@@ -309,11 +324,36 @@ struct LinksWidgetIntent: WidgetConfigurationIntent {
     @Parameter(title: "Show labels", default: true)
     var showLabels: Bool
 
-    /// The screens to draw: the picked ones in the order picked, each once,
-    /// or the default set when none are picked, cut to what the widget holds.
     func screens(capacity: Int) -> [LinksWidgetScreen] {
-        let source = (links ?? []).isEmpty ? LinksWidgetScreen.allCases : (links ?? [])
-        var seen = Set<LinksWidgetScreen>()
-        return Array(source.filter { seen.insert($0).inserted }.prefix(capacity))
+        linksWidgetScreens(picked: links, capacity: capacity)
+    }
+}
+
+/// The Today and links widget: Today's list beside a grid of links. Its
+/// category and pinned switches mean what they mean on the Today widget.
+struct TodayLinksWidgetIntent: WidgetConfigurationIntent {
+    static var title: LocalizedStringResource = "Today and links"
+    static var description = IntentDescription("Today's tasks, with buttons for the screens you pick.")
+
+    @Parameter(title: "Category", optionsProvider: CategoryOptionsProvider())
+    var category: String?
+
+    @Parameter(title: "Pinned only", default: false)
+    var pinnedOnly: Bool
+
+    @Parameter(title: "Links")
+    var links: [LinksWidgetScreen]?
+
+    @Parameter(title: "Show labels", default: true)
+    var showLabels: Bool
+
+    /// Nil means "every category", which is what the sentinel stands for.
+    var categoryFilter: String? {
+        guard let category, !category.isEmpty, category != allCategoriesOption else { return nil }
+        return category
+    }
+
+    func screens(capacity: Int) -> [LinksWidgetScreen] {
+        linksWidgetScreens(picked: links, capacity: capacity, skipToday: true)
     }
 }
