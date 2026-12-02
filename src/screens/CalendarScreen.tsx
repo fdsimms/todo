@@ -844,6 +844,11 @@ export function CalendarScreen() {
     const task = useTaskStore.getState().tasks.find(t => t.id === taskId);
     if (task) openTask(task);
   }, [openTask]);
+  // A box on a timeline's task block: the same answer as the agenda's box.
+  const handleToggleTimelineTask = useCallback((taskId: string) => {
+    const task = useTaskStore.getState().tasks.find(t => t.id === taskId);
+    if (task) toggleTask(task);
+  }, [toggleTask]);
 
   // The month as six rows of seven, so each row can carry its own trip band.
   const gridRows = useMemo(
@@ -1258,6 +1263,7 @@ export function CalendarScreen() {
             eventColor={multiDayEventColor}
             onPressEvent={(key, eventId) => openEvent(key, eventsForDay(key).events.find(e => e.id === eventId) ?? null)}
             onPressTask={taskId => handlePressTimelineTask(taskId)}
+            onToggleTask={handleToggleTimelineTask}
             onPressSlot={handlePressSlotOn}
             placeholder={slotMenuOpen && slotMenu && slotDayKey !== null
               ? {
@@ -1292,6 +1298,7 @@ export function CalendarScreen() {
               use24Hour={use24Hour}
               nowMinutes={nowMinutes}
               onPressTask={handlePressTimelineTask}
+              onToggleTask={handleToggleTimelineTask}
               onPressEvent={eventId => openEvent(selectedKey, selectedDay.events.find(e => e.id === eventId) ?? null)}
               onPressSlot={handlePressSlot}
               placeholderMinutes={slotMenuOpen && slotMenu && (slotDayKey ?? selectedKey) === selectedKey

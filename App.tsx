@@ -69,7 +69,7 @@ import { useExperimentNotices } from './src/hooks/useExperimentNotices';
 import { useScreenTimeSync } from './src/store/useScreenTimeStore';
 import { useHealthSync } from './src/store/useHealthStore';
 import { useAppShieldSync } from './src/hooks/useAppShieldSync';
-import { useSyncStore } from './src/store/useSyncStore';
+import { catchUpWaitsNow, syncBeforeCatchUp, useSyncStore } from './src/store/useSyncStore';
 import { useSyncOnForeground } from './src/utils/useSyncOnForeground';
 import { runStartupSequence, runStartupSequenceSpaced, runStartupStep } from './src/utils/startup';
 import { STANDALONE_STORE_LOADS } from './src/utils/standaloneStores';
@@ -247,6 +247,13 @@ function AppRoot() {
     // where it does — runStartupSequence just refuses to let a failure halfway
     // down take the app with it.
     const { first, deferred } = launchCatchUpPasses();
+    // A device that hasn't synced since today began syncs before any of the
+    // passes a day going by owes, so they act on what the other devices already
+    // did instead of stamping this device's stale rows over it
+    // (src/utils/catchUpSync.ts). Today's first frame then shows the rows as
+    // they were, and the passes run once the sync is in (or has timed out).
+    const holdForSync = catchUpWaitsNow();
+    const dayPasses = [...expiryPasses(), ...first];
     runStartupSequence([
       // The task and settings stores' initialize() ran already, in AppGate
       // above — before this component even mounted — so the DB is open and
@@ -266,8 +273,7 @@ function AppRoot() {
       // The expiry sweep is first because it needs settings (vacationMode,
       // dayResetTime, autoRemoveExpiredTasks) loaded for real, and has to run
       // before vacation expiry can turn vacationMode back off — see #689.
-      ...expiryPasses(),
-      ...first,
+      ...(holdForSync ? [] : dayPasses),
     ]);
     markMilestone('launch passes before first frame done');
     // Everything else waits for the first frame. The splash hides when this
@@ -280,8 +286,12 @@ function AppRoot() {
     // back between slices of them (runStartupSequenceSpaced), so a tap made
     // just after the splash is not held behind the whole list.
     let spaced: { cancel: () => void } | null = null;
-    const cancelFirstFrame = afterFirstFrame(() => {
+    let cancelled = false;
+    const runAfterFirstFrame = () => {
+      if (cancelled) return;
       spaced = runStartupSequenceSpaced([
+        // Held back above, so still first, in the same order.
+        ...(holdForSync ? dayPasses : []),
         ...deferred,
         // The purges last, after everything that can write a completion.
         ...retentionPasses(),
@@ -342,8 +352,13 @@ function AppRoot() {
         ]);
         savePerfRun('launch');
       });
+    };
+    const cancelFirstFrame = afterFirstFrame(() => {
+      if (holdForSync) void syncBeforeCatchUp().then(runAfterFirstFrame);
+      else runAfterFirstFrame();
     });
     return () => {
+      cancelled = true;
       cancelFirstFrame();
       spaced?.cancel();
     };

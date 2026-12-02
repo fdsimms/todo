@@ -693,3 +693,58 @@ describe('a category renamed on the losing side of a duplicate fold', () => {
   });
 });
 
+
+/**
+ * A laptop away for days comes back. Its day-rollover passes write synced rows
+ * stamped "now", and the merge keeps the latest stamp, so passes run on its
+ * stale copy before it has heard from the phone beat what the phone did in the
+ * meantime. That is why they wait for a sync first (src/utils/catchUpSync.ts).
+ * The rollover here is a stand-in for the real passes: every open row due
+ * before today is moved to today, which is what the expiry sweep does to it.
+ */
+describe('a device back after days away', () => {
+  const TODAY = '2026-12-02T17:00:00.000Z';
+
+  function rollOverStale(d: Device): void {
+    const stale = d.raw.prepare('SELECT id FROM tasks WHERE completed = 0 AND due_date < ?').all(TODAY) as { id: string }[];
+    for (const { id } of stale) editTask(d, id, { due_date: TODAY });
+  }
+
+  function openIds(d: Device): string[] {
+    return (d.raw.prepare('SELECT id FROM tasks WHERE completed = 0 ORDER BY id').all() as { id: string }[]).map(r => r.id);
+  }
+
+  async function phoneMovesOnWithoutTheLaptop() {
+    const cloud = fakeICloud();
+    const phone = newDevice('phone');
+    const laptop = newDevice('laptop');
+    addTask(phone, 'x', 'Drink water', { due_date: '2026-11-23T17:00:00.000Z' });
+    await settle(cloud, phone, laptop);
+    // The days the laptop was away: the phone finished x and the one after it.
+    editTask(phone, 'x', { completed: 1, completed_at: '2026-11-23T22:00:00.000Z' });
+    addTask(phone, 'x1', 'Drink water', { due_date: '2026-11-24T17:00:00.000Z', completed: 1, completed_at: '2026-11-24T22:00:00.000Z' });
+    addTask(phone, 'x2', 'Drink water', { due_date: TODAY });
+    await sync(cloud, phone);
+    return { cloud, phone, laptop };
+  }
+
+  it('pulling before its catch-up leaves one open occurrence on both devices', async () => {
+    const { cloud, phone, laptop } = await phoneMovesOnWithoutTheLaptop();
+
+    await sync(cloud, laptop);
+    rollOverStale(laptop);
+    await settle(cloud, phone, laptop);
+
+    expect(openIds(phone)).toEqual(['x2']);
+    expect(openIds(laptop)).toEqual(['x2']);
+  });
+
+  it('running its catch-up first reopens what the phone finished', async () => {
+    const { cloud, phone, laptop } = await phoneMovesOnWithoutTheLaptop();
+
+    rollOverStale(laptop);
+    await settle(cloud, phone, laptop);
+
+    expect(openIds(phone)).toEqual(['x', 'x2']);
+  });
+});
