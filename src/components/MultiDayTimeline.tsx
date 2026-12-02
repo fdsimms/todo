@@ -9,6 +9,7 @@ import { haptics } from '../utils/haptics';
 import { animateLayout } from '../utils/layoutAnimation';
 import { layoutAllDay } from '../utils/allDaySpans';
 import {
+  capOverlaps,
   cascadeEntries,
   draggedColumn,
   draggedRange,
@@ -33,9 +34,15 @@ const GUTTER_WIDTH = 36;
 const EDGE_INSET = spacing.xs;
 /** How far each step of an overlap sits in from the one beneath it. */
 const CASCADE_STEP = 22;
+/** The same step in the week view, where 22pt would leave a covered block about half its column. */
+const NARROW_CASCADE_STEP = 10;
+/** The "+N" badge on a block that stands in for the entries the week view hides (`capOverlaps`). */
+const MORE_BADGE_HEIGHT = 15;
 /** What a title's lines and the block's own padding cost, for fitting lines in the part of a block left uncovered. */
 const TITLE_LINE_HEIGHT = 15;
 const TITLE_PADDING = 4;
+/** An address never takes more lines than this, however tall the block. */
+const MAX_LOCATION_LINES = 3;
 /** One rail's share of a column's left edge (TimelineEntry.rail): its line and a point either side. */
 const RAIL_STEP = 5;
 const RAIL_WIDTH = 3;
@@ -80,6 +87,8 @@ interface Props {
   columns: readonly MultiDayColumn[];
   use24Hour: boolean;
   eventColor: (eventId: string) => string | undefined;
+  /** A day's "+N" badge on a crowded block opens that day. */
+  onPressDay: (dayKey: string) => void;
   onPressEvent: (dayKey: string, eventId: string) => void;
   onPressTask: (taskId: string) => void;
   /** An empty stretch of a column tapped, with the minute it snaps to and the touch's page position. */
@@ -94,6 +103,8 @@ interface Props {
    * the block is the whole event. Omit to make no event movable.
    */
   canMoveEvent?: (dayKey: string, eventId: string) => boolean;
+  /** A long-press on an event that can't be dragged; the screen says why, if there is a reason. */
+  onHoldLockedEvent?: (dayKey: string, eventId: string) => void;
   /** A long-press on an empty stretch of a column, dragged down to where it should end: a new event. */
   onCreateRange?: (dayKey: string, startMinutes: number, endMinutes: number) => void;
   /**
@@ -103,6 +114,13 @@ interface Props {
   onRescheduleEvent?: (eventId: string, fromDayKey: string, toDayKey: string, startMinutes: number, endMinutes: number) => void;
   /** True while a drag holds the finger, for the screen to switch its scroll off (as in DayTimeline). */
   onDragStateChange?: (dragging: boolean) => void;
+  /**
+   * The week view: at most this many entries drawn at once in a column, the
+   * rest counted on a "+N" badge that opens the day (`capOverlaps`), and the
+   * header and captions narrowed to fit seven columns. Omit for the three-day
+   * view's cascade, which splits a crowded run into lanes instead.
+   */
+  maxVisible?: number;
 }
 
 /**
@@ -118,11 +136,13 @@ interface Props {
  * aim at.
  */
 export function MultiDayTimeline({
-  columns, use24Hour, eventColor, onPressEvent, onPressTask, onPressSlot,
-  placeholder = null, canMoveEvent, onCreateRange, onRescheduleEvent, onDragStateChange,
+  columns, use24Hour, eventColor, onPressDay, onPressEvent, onPressTask, onPressSlot,
+  placeholder = null, canMoveEvent, onHoldLockedEvent, onCreateRange, onRescheduleEvent, onDragStateChange, maxVisible,
 }: Props) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
+  const narrow = maxVisible !== undefined;
+  const cascadeStep = narrow ? NARROW_CASCADE_STEP : CASCADE_STEP;
 
   // ==== dragging: making, moving and stretching events ====
   // DayTimeline's shape (lifted by a long-press, then followed by a responder
@@ -261,7 +281,9 @@ export function MultiDayTimeline({
             // the same clock time each day (the reset time), so one axis
             // serves them all.
             const at = offsetFor;
-            const cascade = cascadeEntries(column.timeline.entries);
+            const cascade = narrow
+              ? capOverlaps(column.timeline.entries, maxVisible).map(c => ({ ...c, split: false }))
+              : cascadeEntries(column.timeline.entries).map(c => ({ ...c, hidden: false, more: 0 }));
             // A day with an all-day event gets a line down its left edge, so
             // one that is folded away in the header is still noticed.
             const shift = column.timeline.allDay.length > 0 ? RAIL_STEP : 0;
@@ -301,8 +323,8 @@ export function MultiDayTimeline({
                 {/* A long entry's line down the column's left edge, under its
                     header. Not a touch target: too thin to aim at, and the
                     header is one. */}
-                {column.timeline.entries.map(entry => {
-                  if (entry.rail === null) return null;
+                {column.timeline.entries.map((entry, entryIndex) => {
+                  if (entry.rail === null || cascade[entryIndex].hidden) return null;
                   // From the header's foot, with no gap, so header and line are one shape.
                   const lineTop = at(entry.labelMinutes) + RAIL_HEADER_HEIGHT;
                   if (at(entry.endMinutes) <= lineTop) return null;
@@ -327,6 +349,7 @@ export function MultiDayTimeline({
                   const color = !isTask && entry.eventId ? eventColor(entry.eventId) : undefined;
                   const tint = tintFor(color, isRail ? '4D' : '33');
                   const placement = cascade[entryIndex];
+                  if (placement.hidden) return null;
                   // A rail draws only its one-line header here; its line is above.
                   const rawHeight = ((isRail ? RAIL_HEADER_MINUTES : entry.endMinutes - entry.startMinutes) / 60) * HOUR_HEIGHT;
                   const timeLabel = formatTimeOfDay(new Date(column.dayStart.getTime() + entry.startMinutes * 60000), use24Hour);
@@ -339,13 +362,21 @@ export function MultiDayTimeline({
                   const span = { start: entry.startMinutes, end: entry.endMinutes };
                   const roomyLines = !isRail && rawHeight > MIN_BLOCK_HEIGHT * 2 ? 3 : 1;
                   // Whatever starts on top of this block leaves it only the time before that.
-                  const titleLines = placement.split || placement.visibleMinutes === null
-                    ? roomyLines
+                  const fitLines = (cap: number) => placement.split || placement.visibleMinutes === null
+                    ? cap
                     : Math.max(1, Math.min(
-                      roomyLines,
+                      cap,
                       Math.floor(((placement.visibleMinutes / 60) * HOUR_HEIGHT - TITLE_PADDING) / TITLE_LINE_HEIGHT),
                     ));
-                  return (
+                  const titleLines = fitLines(roomyLines);
+                  // The address takes the lines below the title, as many as the block has to spare.
+                  // The title keeps two lines for itself so a long one isn't cut to make room.
+                  const totalLines = isRail ? 1 : fitLines(Math.floor((rawHeight - TITLE_PADDING) / TITLE_LINE_HEIGHT));
+                  // Not in the week view: at a seventh of the width the block is for its title.
+                  const locationLines = !narrow && entry.location !== null && totalLines >= 2
+                    ? Math.min(MAX_LOCATION_LINES, totalLines - Math.min(titleLines, 2))
+                    : 0;
+                  const block = (
                     <TouchableOpacity
                       key={entry.key}
                       style={[
@@ -360,7 +391,7 @@ export function MultiDayTimeline({
                             ? columnWidth > 0
                               ? laneBox(entry, columnWidth - shift, RAIL_STEP)
                               : { left: `${(100 / entry.laneCount) * entry.lane}%` as const, width: `${100 / entry.laneCount}%` as const }
-                            : { left: inset + placement.depth * CASCADE_STEP, right: 0, zIndex: placement.order }),
+                            : { left: inset + placement.depth * cascadeStep, right: 0, zIndex: placement.order }),
                         },
                         placement.overlays && !placement.split && styles.blockOverlay,
                         roomyLines === 1 && styles.blockOneLine,
@@ -371,7 +402,11 @@ export function MultiDayTimeline({
                         if (isTask && entry.taskId) onPressTask(entry.taskId);
                         else if (entry.eventId) onPressEvent(column.key, entry.eventId);
                       }}
-                      onLongPress={movable ? () => beginDrag('move', entry.eventId, index, span) : undefined}
+                      onLongPress={movable
+                        ? () => beginDrag('move', entry.eventId, index, span)
+                        : !isTask && !entry.instant && entry.eventId && onHoldLockedEvent
+                          ? () => onHoldLockedEvent(column.key, entry.eventId!)
+                          : undefined}
                       delayLongPress={interaction.delayLongPress}
                       accessibilityRole="button"
                       accessibilityLabel={`${entry.title}, ${timeLabel}${isRail
@@ -379,9 +414,14 @@ export function MultiDayTimeline({
                         : ''}${isTask ? ', task' : ''}`}
                       accessibilityHint={movable ? 'Touch and hold, then drag, to move it to another time or day.' : undefined}
                     >
-                      <Text style={styles.blockTitle} numberOfLines={titleLines}>
+                      <Text style={styles.blockTitle} numberOfLines={locationLines > 0 ? Math.min(titleLines, 2) : titleLines}>
                         {entry.title}
                       </Text>
+                      {locationLines > 0 && (
+                        <Text style={styles.blockLocation} numberOfLines={locationLines}>
+                          {entry.location}
+                        </Text>
+                      )}
                       {/* The grip at the foot (undrawn), its own press target so a hold
                           on it stretches rather than moves. */}
                       {movable && !isRail && blockHeight >= MIN_GRIP_BLOCK_HEIGHT && (
@@ -396,6 +436,29 @@ export function MultiDayTimeline({
                         />
                       )}
                     </TouchableOpacity>
+                  );
+                  if (placement.more === 0) return block;
+                  // The entries capOverlaps left out, counted at this block's
+                  // foot, where nothing later is drawn over it, and opening the
+                  // day, which has room to show them side by side.
+                  return (
+                    <React.Fragment key={entry.key}>
+                      {block}
+                      <HoverTouchable
+                        style={[
+                          styles.moreBadge,
+                          { top: at(entry.labelMinutes) + blockHeight - MORE_BADGE_HEIGHT - 1 },
+                        ]}
+                        activeOpacity={interaction.activeOpacity}
+                        onPress={() => onPressDay(column.key)}
+                        hitSlop={6}
+                        accessibilityRole="button"
+                        accessibilityLabel={`${placement.more} more at this time on ${format(column.date, 'EEEE')}`}
+                        accessibilityHint="Opens the day."
+                      >
+                        <Text maxFontSizeMultiplier={textScale.badge} style={styles.moreBadgeText}>+{placement.more}</Text>
+                      </HoverTouchable>
+                    </React.Fragment>
                   );
                 })}
                 {placeholder !== null && placeholder.dayKey === column.key
@@ -476,14 +539,16 @@ interface HeaderProps {
   onPressDay: (dayKey: string) => void;
   onPressAllDay: (dayKey: string, event: BusyEvent) => void;
   onPressUntimed: (dayKey: string) => void;
+  /** Seven columns (the Week view): the day names stack and the captions shrink to bare counts. */
+  narrow?: boolean;
 }
 
 /**
- * The 3 Day view's header: the days' names, the all-day bars and the untimed
+ * The 3 Day and Week views' header: the days' names, the all-day bars and the untimed
  * counts. It is its own component so the screen can draw it above the scrolling
  * timeline and keep it in view, as Google Calendar does.
  */
-export function MultiDayHeader({ columns, eventColor, onPressDay, onPressAllDay, onPressUntimed }: HeaderProps) {
+export function MultiDayHeader({ columns, eventColor, onPressDay, onPressAllDay, onPressUntimed, narrow = false }: HeaderProps) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   // Folded, one row of all-day events and a pill for the rest; the screen
@@ -512,7 +577,7 @@ export function MultiDayHeader({ columns, eventColor, onPressDay, onPressAllDay,
         {columns.map(column => (
           <TouchableOpacity
             key={column.key}
-            style={styles.headerCell}
+            style={[styles.headerCell, narrow && styles.headerCellNarrow]}
             activeOpacity={interaction.activeOpacity}
             onPress={() => onPressDay(column.key)}
             hitSlop={{ top: spacing.xsm, bottom: spacing.xsm }}
@@ -595,8 +660,8 @@ export function MultiDayHeader({ columns, eventColor, onPressDay, onPressAllDay,
                       accessibilityRole="button"
                       accessibilityLabel={`${column.untimed} ${column.untimed === 1 ? 'task' : 'tasks'} without a time on ${format(column.date, 'EEEE')}`}
                     >
-                      <Text style={styles.untimedText} numberOfLines={1}>
-                        {column.untimed} {column.untimed === 1 ? 'task' : 'tasks'} ›
+                      <Text style={[styles.untimedText, narrow && styles.captionNarrow]} numberOfLines={1}>
+                        {narrow ? column.untimed : `${column.untimed} ${column.untimed === 1 ? 'task' : 'tasks'} ›`}
                       </Text>
                     </HoverTouchable>
                   )}
@@ -634,6 +699,11 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     gap: spacing.xsm,
     minHeight: 32,
     justifyContent: 'center',
+  },
+  // Seven across leaves a column about 50pt wide: the weekday goes over the date.
+  headerCellNarrow: {
+    flexDirection: 'column',
+    gap: 2,
   },
   weekday: {
     fontSize: font.xxs,
@@ -718,6 +788,30 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     fontSize: font.xxs,
     fontWeight: fontWeight.semibold,
     color: colors.accentText,
+  },
+  // A count alone, centered under its day, when the words don't fit seven across.
+  captionNarrow: {
+    textAlign: 'center',
+    paddingHorizontal: 0,
+  },
+  moreBadge: {
+    position: 'absolute',
+    right: 2,
+    zIndex: 999,
+    minWidth: MORE_BADGE_HEIGHT,
+    minHeight: MORE_BADGE_HEIGHT,
+    borderRadius: radius.full,
+    paddingHorizontal: spacing.xs,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.text,
+    borderWidth: 1,
+    borderColor: colors.bg,
+  },
+  moreBadgeText: {
+    fontSize: font.xxs,
+    fontWeight: fontWeight.bold,
+    color: colors.bg,
   },
   axis: {
     marginHorizontal: EDGE_INSET,
@@ -824,6 +918,11 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     lineHeight: TITLE_LINE_HEIGHT,
     fontWeight: fontWeight.semibold,
     color: colors.text,
+  },
+  blockLocation: {
+    fontSize: font.xxs,
+    lineHeight: TITLE_LINE_HEIGHT,
+    color: colors.textSecondary,
   },
   // A block with room for one line centres it: hung from the top, the line
   // sat low and clipped in a block barely taller than it.

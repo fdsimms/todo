@@ -31,7 +31,7 @@ const event = (id: string, start = '2026-08-27T09:00:00.000Z'): BusyEvent =>
 const readResult = (events: BusyEvent[] = [event('e-1')]) => ({
   events,
   perCalendar: { 'cal-1': { eventCount: events.length, ok: true } },
-  calendarsById: { 'cal-1': { title: 'Work', color: '#000' } },
+  calendarsById: { 'cal-1': { title: 'Work', color: '#000', readOnly: false } },
 });
 
 beforeEach(() => {
@@ -327,7 +327,7 @@ describe('refreshGrid', () => {
     expect(fetchEvents).toHaveBeenCalledWith(['cal-1'], start, end);
     expect(state.gridLoaded).toBe(true);
     expect(state.gridEvents.map(e => e.id)).toEqual(['e-1']);
-    expect(state.gridCalendarsById).toEqual({ 'cal-1': { title: 'Work', color: '#000' } });
+    expect(state.gridCalendarsById).toEqual({ 'cal-1': { title: 'Work', color: '#000', readOnly: false } });
     expect(state.gridStart).toBe(start.toISOString());
     expect(state.gridEnd).toBe(end.toISOString());
     // The fortnight window is a different read and stays untouched.

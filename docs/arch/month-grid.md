@@ -53,12 +53,13 @@ completions, which made it read as one more task list. What it does now:
 - **Its own route, not a fifth Today lens** — see the Navigation note in `CLAUDE.md`. And paging months carries
   the selection with it: an agenda naming a day outside the grid would be about a day the
   buckets don't reach.
-- **Four views: Day, 3 Day, Month and Schedule.** Week was dropped for Schedule, the two weeks
-  from today as one list (`scheduleBlocks` folds each run of empty days into one line; today is
-  always its own section). All four read the same buckets and events, built over `rangeDays`:
-  the month's grid, two days past it (so 3 Day starting on the grid's last cell has its other
-  columns), and in Schedule the two weeks from today. Switching to Schedule moves the month to
-  today's, which keeps that range short.
+- **Five views: Day, 3 Day, Week, Month and Schedule.** Schedule is the two weeks from today as
+  one list (`scheduleBlocks` folds each run of empty days into one line; today is always its own
+  section). All five read the same buckets and events, built over `rangeDays`: the month's grid,
+  two days past it (so 3 Day starting on the grid's last cell has its other columns), and in
+  Schedule the two weeks from today. Switching to Schedule moves the month to today's, which keeps
+  that range short. Week was once dropped for Schedule and came back as a time grid, which shows
+  something no other view does (the whole week's busy stretches at once) rather than a second list.
 - **3 Day** (`MultiDayTimeline`, with its header `MultiDayHeader` drawn above the scroll so it stays in view) is `buildDayTimeline` for each day on one shared axis; a
   column's header opens that day in the Day view. Its columns are a third of the width, so it
   spends the width on titles: 4pt side margins, a one-line hour gutter, and overlaps that
@@ -72,6 +73,14 @@ completions, which made it read as one more task list. What it does now:
   parent keys it on the first day, so paging folds it again. A day with any all-day event also
   gets a line down its column's left edge, one slot of `RAIL_STEP`, so one folded out of sight is
   still noticed.
+- **Week** is `MultiDayTimeline` with seven columns, the week holding the selected day from
+  `weekStartsOn` (so its days are always inside the grid's range), paged a week at a time. A
+  column is about 50pt, so it never splits into lanes and never draws more than two entries at
+  once (`capOverlaps`, `WEEK_MAX_VISIBLE`): a 10pt cascade for the second, and anything a third
+  deep, or starting within 20 minutes of a drawn entry still running, is left out and counted on a
+  "+N" badge at the foot of the block on top there. The badge, like a column's header, opens that
+  day in the Day view, which has the width to show everything. Blocks carry no times (the grid is
+  the time), the weekday sits over the date, and the captions above the axis are bare counts.
 - **A long entry is a rail, in Day and 3 Day** (`TimelineEntry.rail`, `assignRails`): one of four
   hours or more (`RAIL_MIN_MINUTES`; an on-call shift, a workday) is a one-line header at its start and
   a thin line down the column's left edge, and only the header takes part in the lane packing. Drawn as
@@ -99,9 +108,13 @@ completions, which made it read as one more task list. What it does now:
   event's occurrences share one). In 3 Day a moved block also tracks sideways and lands on the
   column it is dropped over, at the same clock position (`draggedColumn`, whole columns, past
   halfway); making and stretching stay on their own day.
-- **Tapping an event opens the event sheet on it** (`TodayEventsSheet`'s `focus`): the sheet
-  narrows to that event with its details open, says how soon it starts, and offers Join when its
-  URL or notes hold a call link (`videoCallLink`, read on the tap since notes are never kept).
+- **Tapping an event opens a peek card first** (`EventPeekSheet`): a card docked at the bottom
+  with the time, calendar, location, who it is with, the reminder, and the open tasks planned
+  around it, plus Directions and Join call. It only reads, so closing it confirms nothing. Its
+  Details button (or a drag up on the grabber) opens the event sheet on that event
+  (`TodayEventsSheet`'s `focus`): the sheet narrows to it with its details open, says how soon it
+  starts, and offers Join when its URL or notes hold a call link (`videoCallLink`, read on the
+  tap since notes are never kept). Edit, reminder, hide and plan-from-template live only there.
 
 ## Projected occurrences
 

@@ -65,7 +65,7 @@ import { useFastStore } from '../store/useFastStore';
 import { activeFast } from '../utils/fasting';
 import { isWaterEntry } from '../utils/waterLog';
 import { FOOD_LOG_IN_USE_DAYS, asksAboutFood, foodReminderText, hoursSinceLastFood } from '../utils/moodFoodReminder';
-import { navigateToTab } from '../navigation/navigationRef';
+import { navigateToTabWithBack } from '../navigation/navigationRef';
 import { useExperimentStore } from '../store/useExperimentStore';
 import { photoTargets } from '../utils/experimentPhotos';
 
@@ -460,7 +460,7 @@ export function MoodLogSheet({ visible, editing = null, prefill = null, onClose 
   const openFoodLog = () => {
     haptics.tap();
     onClose();
-    holdUntilDismissed(() => navigateToTab('FoodLog'));
+    holdUntilDismissed(() => navigateToTabWithBack('FoodLog'));
   };
 
   const canSave = mood !== null || savedChange !== null || symptoms.length > 0 || contextTags.length > 0

@@ -3,6 +3,7 @@ import type { BusyEvent } from '../utils/calendarBusy';
 import {
   buildDayTimeline,
   cascadeEntries,
+  capOverlaps,
   MAX_CASCADE_DEPTH,
   MIN_CASCADE_VISIBLE_MINUTES,
   clockToDayMinutes,
@@ -93,6 +94,16 @@ describe('buildDayTimeline placement', () => {
 
   // effectiveWindowEndTime's rule: a window that doesn't close on its own day
   // is open-ended, not inverted, so it must not produce a negative block.
+  it('carries an event\'s address onto its entry, trimmed, and null when it has none', () => {
+    const events = [
+      makeEvent(at(10), at(11), { id: 'a', location: '  12 Main St\n' }),
+      makeEvent(at(12), at(13), { id: 'b', location: '   ' }),
+      makeEvent(at(14), at(15), { id: 'c', location: null }),
+    ];
+    const { entries } = buildDayTimeline({ dayStart: MIDNIGHT, tasks: [], events });
+    expect(entries.map((e) => e.location)).toEqual(['12 Main St', null, null]);
+  });
+
   it('treats a window running into the small hours as open-ended', () => {
     const task = makeTask({ windowStart: '22:00', windowEnd: '02:00', estimatedMinutes: 30 });
     const { entries } = buildDayTimeline({ dayStart: MIDNIGHT, tasks: [task], events: [] });
@@ -620,6 +631,99 @@ describe('cascadeEntries', () => {
     ]);
     const cascade = cascadeEntries([entries[1], entries[0]]);
     expect(cascade.map(c => c.order)).toEqual([2, 1]);
+  });
+});
+
+describe('capOverlaps', () => {
+  const place = (events: BusyEvent[]) => {
+    const { entries } = buildDayTimeline({ dayStart: MIDNIGHT, tasks: [], events });
+    const capped = capOverlaps(entries);
+    const of = (id: string) => capped[entries.findIndex(e => e.eventId === id)];
+    const idAt = (index: number | null) => (index === null ? null : entries[index].eventId);
+    return { capped, of, idAt };
+  };
+
+  it('draws a lone entry flush left with nothing counted', () => {
+    const { of } = place([makeEvent(at(9), at(10), { id: 'a' })]);
+    expect(of('a')).toEqual({ hidden: false, depth: 0, order: 1, overlays: false, visibleMinutes: null, host: null, more: 0 });
+  });
+
+  it('cascades two overlapping entries, as the three-day view does', () => {
+    const { of } = place([
+      makeEvent(at(9), at(11), { id: 'a' }),
+      makeEvent(at(10), at(11), { id: 'b' }),
+    ]);
+    expect([of('a').depth, of('b').depth]).toEqual([0, 1]);
+    expect(of('b').overlays).toBe(true);
+    expect(of('a').visibleMinutes).toBe(60);
+    expect(of('a').more).toBe(0);
+  });
+
+  it('hides a third entry running alongside two drawn ones, counted on the one on top', () => {
+    const { of, idAt } = place([
+      makeEvent(at(15), at(16), { id: 'demo' }),
+      makeEvent(at(15, 30), at(16, 30), { id: 'retro' }),
+      makeEvent(at(15, 45), at(17), { id: 'prep' }),
+    ]);
+    expect(of('prep').hidden).toBe(true);
+    expect(idAt(of('prep').host)).toBe('retro');
+    expect(of('retro').more).toBe(1);
+    expect(of('demo').more).toBe(0);
+  });
+
+  it('hides an entry starting with a drawn one rather than splitting the column', () => {
+    const { of, idAt } = place([
+      makeEvent(at(13), at(14), { id: 'interview' }),
+      makeEvent(at(13), at(14), { id: 'debrief' }),
+    ]);
+    // Which of two identical spans is drawn is a tie; one is, and counts the other.
+    const [drawn, hidden] = of('interview').hidden ? ['debrief', 'interview'] : ['interview', 'debrief'];
+    expect(of(hidden).hidden).toBe(true);
+    expect(idAt(of(hidden).host)).toBe(drawn);
+    expect(of(drawn).more).toBe(1);
+  });
+
+  it(`hides one starting within ${MIN_CASCADE_VISIBLE_MINUTES} minutes of a drawn one`, () => {
+    const { of } = place([
+      makeEvent(at(9), at(10), { id: 'a' }),
+      makeEvent(at(9, 10), at(10), { id: 'b' }),
+    ]);
+    expect(of('b').hidden).toBe(true);
+  });
+
+  it('draws an entry again once one of the two drawn has ended', () => {
+    const { of } = place([
+      makeEvent(at(15), at(16), { id: 'demo' }),
+      makeEvent(at(15, 30), at(16, 30), { id: 'retro' }),
+      makeEvent(at(16), at(17, 30), { id: 'gym' }),
+    ]);
+    expect(of('gym').hidden).toBe(false);
+    expect(of('gym').depth).toBe(0);
+    expect(of('gym').overlays).toBe(true);
+  });
+
+  it('paints drawn entries in start order and leaves hidden ones unpainted', () => {
+    const { capped } = place([
+      makeEvent(at(9), at(10), { id: 'a' }),
+      makeEvent(at(9), at(10), { id: 'b' }),
+      makeEvent(at(9, 30), at(10, 30), { id: 'c' }),
+    ]);
+    expect(capped.filter(c => !c.hidden).map(c => c.order).sort()).toEqual([1, 2]);
+    expect(capped.filter(c => c.hidden).every(c => c.order === 0)).toBe(true);
+  });
+
+  it('honors a larger cap', () => {
+    const { entries } = buildDayTimeline({
+      dayStart: MIDNIGHT,
+      tasks: [],
+      events: [
+        makeEvent(at(9), at(12), { id: 'a' }),
+        makeEvent(at(10), at(12), { id: 'b' }),
+        makeEvent(at(11), at(12), { id: 'c' }),
+      ],
+    });
+    expect(capOverlaps(entries, 3).some(c => c.hidden)).toBe(false);
+    expect(capOverlaps(entries, 2).filter(c => c.hidden)).toHaveLength(1);
   });
 });
 

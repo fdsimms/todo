@@ -11,6 +11,7 @@ import { addMonths } from 'date-fns/addMonths';
 import { format } from 'date-fns/format';
 import { isSameMonth } from 'date-fns/isSameMonth';
 import { startOfMonth } from 'date-fns/startOfMonth';
+import { startOfWeek } from 'date-fns/startOfWeek';
 import { MEAL_SLOT_LABELS, type MealPlanEntry, type Task } from '../types';
 import { useTaskStore } from '../store/useTaskStore';
 import { useSettingsStore } from '../store/useSettingsStore';
@@ -22,6 +23,7 @@ import { PeriodNav } from '../components/PeriodNav';
 import { SwipePager } from '../components/SwipePager';
 import { QuickAddModal } from '../components/QuickAddModal';
 import { TodayEventsSheet } from '../components/TodayEventsSheet';
+import { EventPeekSheet } from '../components/EventPeekSheet';
 import { CalendarAgenda, UntimedRow, type UntimedLink } from '../components/CalendarAgenda';
 import { EmptyNote } from '../components/EmptyNote';
 import { useColors } from '../theme/ThemeContext';
@@ -57,7 +59,7 @@ import { useFocusRefreshedRead } from '../hooks/useFocusRefreshedRead';
 import { usePullToSearch } from '../hooks/usePullToSearch';
 import { DayTimeline } from '../components/DayTimeline';
 import { MultiDayHeader, MultiDayTimeline, type MultiDayColumn } from '../components/MultiDayTimeline';
-import { buildDayTimeline } from '../utils/dayTimeline';
+import { buildDayTimeline, WEEK_MAX_VISIBLE } from '../utils/dayTimeline';
 import { sunLocationOn } from '../utils/visibilityUtils';
 import { eventsIn, type BusyEvent } from '../utils/calendarBusy';
 import { isDemoModeActive } from '../utils/demoState';
@@ -77,6 +79,7 @@ import {
 import { LazySheet } from '../components/LazySheet';
 import { useAnswerFirstCompletion } from '../hooks/useAnswerFirstCompletion';
 import { DeliverablePromptQueue } from '../components/DeliverablePromptQueue';
+import { ReadOnlyEventBar } from '../components/ReadOnlyEventBar';
 import { FabMenu, FAB_SIZE, type FabMenuItem } from '../components/Fab';
 import { PressableScale } from '../components/PressableScale';
 import { SegmentedControl } from '../components/SegmentedControl';
@@ -97,10 +100,11 @@ const NO_DOTS: readonly string[] = [];
 const TRIP_BAND_HEIGHT = 16;
 const TRIP_BAND_GAP = 2;
 
-type CalendarViewMode = 'day' | 'threeDay' | 'month' | 'schedule';
+type CalendarViewMode = 'day' | 'threeDay' | 'week' | 'month' | 'schedule';
 const VIEW_MODES: { value: CalendarViewMode; label: string }[] = [
   { value: 'day', label: 'Day' },
   { value: 'threeDay', label: '3 Day' },
+  { value: 'week', label: 'Week' },
   { value: 'month', label: 'Month' },
   { value: 'schedule', label: 'Schedule' },
 ];
@@ -157,15 +161,15 @@ const GRID_READ_COVERS_MS = 250;
  * weeks, the grid read over the same days, and the multi-day read 90 days out
  * (`eventsForDay`).
  *
- * Four ways to read it, switched by the pill row: one day on a clock (where
+ * Five ways to read it, switched by the pill row: one day on a clock (where
  * an event can be made, moved or stretched by dragging), three days side by
- * side on one clock, the month grid over the selected day's agenda, and
- * Schedule, the two weeks from today as one list. All four read the same
- * buckets and events.
+ * side on one clock, the selected day's week on one clock, the month grid
+ * over the selected day's agenda, and Schedule, the two weeks from today as
+ * one list. All five read the same buckets and events.
  *
  * The component is one function; `grep -n '// ===='` is its table of contents:
  * stores and screen state, the month (grid, buckets, events, the selected
- * day's agenda), the Day view's drags, 3 Day, Schedule, moving between days
+ * day's agenda), the Day view's drags, 3 Day and Week, Schedule, moving between days
  * and months, tasks and the
  * editor, then the JSX. The add button (a FabMenu) opens the quick-add event
  * card (`QuickEventSheet`) or quick add for a task, on the selected day.
@@ -505,13 +509,37 @@ export function CalendarScreen() {
   }, [selectedDay, colorFor]);
   // Only an event wholly on its day: a block the day clipped is part of an
   // event, and dragging the part would move or shorten the whole.
+  const readOnlyCalendarOf = useCallback((dayKey: string, eventId: string) => {
+    const event = eventsForDay(dayKey).shown.find(e => e.id === eventId);
+    const info = event ? calendarsById[event.calendarId] ?? gridCalendarsById[event.calendarId] : undefined;
+    return info?.readOnly ? info : null;
+  }, [eventsForDay, calendarsById, gridCalendarsById]);
   const canMoveEventOn = useCallback((dayKey: string, eventId: string) => {
     if (isDemoModeActive()) return false;
     const event = eventsForDay(dayKey).shown.find(e => e.id === eventId);
     if (!event || event.allDay) return false;
+    if (readOnlyCalendarOf(dayKey, eventId)) return false;
     const dayStart = dayStartOf(dayKey);
     return Date.parse(event.start) >= dayStart.getTime() && Date.parse(event.end) <= addDays(dayStart, 1).getTime();
-  }, [eventsForDay, dayStartOf]);
+  }, [eventsForDay, dayStartOf, readOnlyCalendarOf]);
+  // Holding an event in a read-only calendar says so up front, where the drop
+  // used to be the first place anyone found out ("Couldn't move the event").
+  const [readOnlyNotice, setReadOnlyNotice] = useState<{ text: string } | null>(null);
+  const clearReadOnlyNotice = useCallback(() => setReadOnlyNotice(null), []);
+  const holdLockedEventOn = useCallback((dayKey: string, eventId: string) => {
+    const info = readOnlyCalendarOf(dayKey, eventId);
+    if (!info) return;
+    haptics.impactMedium();
+    setReadOnlyNotice({
+      text: info.title
+        ? `${info.title} is a read-only calendar, so its events can’t be moved.`
+        : 'This is a read-only calendar, so its events can’t be moved.',
+    });
+  }, [readOnlyCalendarOf]);
+  const holdLockedTimelineEvent = useCallback(
+    (eventId: string) => holdLockedEventOn(selectedKey, eventId),
+    [holdLockedEventOn, selectedKey],
+  );
   const canMoveTimelineEvent = useCallback(
     (eventId: string) => canMoveEventOn(selectedKey, eventId),
     [canMoveEventOn, selectedKey],
@@ -557,11 +585,21 @@ export function CalendarScreen() {
   const nowMinutes = nowMinutesOn(selectedKey, selectedDayStart);
   const reading = calendarReadEnabled && !isDemoModeActive();
 
-  // ==== 3 Day: the selected day and the two after it, on one clock ====
+  // ==== 3 Day and Week: several days on one clock ====
+  // 3 Day is the selected day and the two after it; Week is the week holding
+  // the selected day, starting on the weekStartsOn setting like the month grid,
+  // so its days are always inside the grid the buckets are read over.
+  const multiDayFirst = useMemo(
+    () => (viewMode === 'week'
+      ? startOfWeek(dayKeyToDate(selectedKey), { weekStartsOn })
+      : dayKeyToDate(selectedKey)),
+    [viewMode, selectedKey, weekStartsOn],
+  );
+  const multiDayCount = viewMode === 'week' ? 7 : MULTI_DAY_COLUMNS;
   const multiDayColumns = useMemo((): MultiDayColumn[] => {
-    if (viewMode !== 'threeDay') return [];
-    return Array.from({ length: MULTI_DAY_COLUMNS }, (_, i) => {
-      const date = addDays(dayKeyToDate(selectedKey), i);
+    if (viewMode !== 'threeDay' && viewMode !== 'week') return [];
+    return Array.from({ length: multiDayCount }, (_, i) => {
+      const date = addDays(multiDayFirst, i);
       const key = dayKeyOf(date);
       const dayEvents = eventsForDay(key);
       const timeline = buildDayTimeline({
@@ -582,8 +620,8 @@ export function CalendarScreen() {
     });
     // `sunLocation` and `projects` are deps because sunLocationOn reads both.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [viewMode, selectedKey, eventsForDay, withPendingMove, buckets, taskById, todayKey, sunLocation, projects]);
-  // A column's event color, by event id, over all three columns' events.
+  }, [viewMode, multiDayFirst, multiDayCount, eventsForDay, withPendingMove, buckets, taskById, todayKey, sunLocation, projects]);
+  // A column's event color, by event id, over all the columns' events.
   const multiDayEventColor = useCallback((eventId: string) => {
     for (const column of multiDayColumns) {
       const event = eventsForDay(column.key).shown.find(e => e.id === eventId);
@@ -656,13 +694,13 @@ export function CalendarScreen() {
     setSelectedKey(key);
   }, []);
 
-  // The header's arrows, which a sideways swipe on the grid or the Day and
-  // 3 Day views also turns. Schedule doesn't page.
+  // The header's arrows, which a sideways swipe on the grid or the Day, 3 Day
+  // and Week views also turns. Schedule doesn't page.
   const pagePeriod = (direction: 1 | -1) => {
     if (viewMode === 'month') {
       if (gridCollapsed) stepDay(7 * direction); else stepMonth(direction);
-    } else if (viewMode === 'threeDay') {
-      stepDay(MULTI_DAY_COLUMNS * direction);
+    } else if (viewMode === 'threeDay' || viewMode === 'week') {
+      stepDay(multiDayCount * direction);
     } else {
       stepDay(direction);
     }
@@ -709,17 +747,30 @@ export function CalendarScreen() {
       enqueue([task.id]);
     } else {
       haptics.tap();
-      resetToLocateTask(task.id);
+      resetToLocateTask(task.id, true, true);
     }
   }, [completeTask, uncompleteTask, enqueue]);
 
-  // The event sheet opens on the event tapped, narrowed to it (`focus`); with
-  // no event it lists the day.
+  // Tapping an event opens the peek card (`EventPeekSheet`); its Details button
+  // opens the event sheet narrowed to that event (`focus`). With no event the
+  // sheet lists the day.
   const [focusEvent, setFocusEvent] = useState<BusyEvent | null>(null);
+  const [peekEvent, setPeekEvent] = useState<BusyEvent | null>(null);
+  const [peekVisible, setPeekVisible] = useState(false);
   const openEvent = useCallback((key: string, event: BusyEvent | null = null) => {
     haptics.tap();
     setSelectedKey(key);
+    if (event) {
+      setPeekEvent(event);
+      setPeekVisible(true);
+      return;
+    }
+    setFocusEvent(null);
+    setEventsSheetVisible(true);
+  }, []);
+  const openEventDetails = useCallback((event: BusyEvent) => {
     setFocusEvent(event);
+    setPeekVisible(false);
     setEventsSheetVisible(true);
   }, []);
 
@@ -873,7 +924,7 @@ export function CalendarScreen() {
         text: `${MEAL_SLOT_LABELS[m.slot]}: ${m.title}`,
         onPress: m.recipeId
           ? () => navigation.navigate('RecipeDetail', { recipeId: m.recipeId! })
-          : () => resetToMealPlan(m.date),
+          : () => resetToMealPlan(m.date, null, null, true),
         label: `${MEAL_SLOT_LABELS[m.slot]}: ${m.title}. ${m.recipeId ? 'Opens the recipe.' : 'Opens the meal plan.'}`,
       })),
       ...dayExtras.birthdays.map(b => ({
@@ -995,9 +1046,9 @@ export function CalendarScreen() {
     );
   });
 
-  const threeDayLabel = (() => {
-    const first = dayKeyToDate(selectedKey);
-    const last = addDays(first, MULTI_DAY_COLUMNS - 1);
+  const multiDayLabel = (() => {
+    const first = multiDayFirst;
+    const last = addDays(first, multiDayCount - 1);
     return isSameMonth(first, last)
       ? `${format(first, 'MMM d')} – ${format(last, 'd')}`
       : `${format(first, 'MMM d')} – ${format(last, 'MMM d')}`;
@@ -1029,14 +1080,14 @@ export function CalendarScreen() {
             prevAccessibilityLabel={gridCollapsed ? 'Previous week' : 'Previous month'}
             nextAccessibilityLabel={gridCollapsed ? 'Next week' : 'Next month'}
           />
-        ) : viewMode === 'threeDay' ? (
+        ) : viewMode === 'threeDay' || viewMode === 'week' ? (
           <PeriodNav
             inline
-            label={threeDayLabel}
+            label={multiDayLabel}
             onPrev={() => pagePeriod(-1)}
             onNext={() => pagePeriod(1)}
-            prevAccessibilityLabel="Previous three days"
-            nextAccessibilityLabel="Next three days"
+            prevAccessibilityLabel={viewMode === 'week' ? 'Previous week' : 'Previous three days'}
+            nextAccessibilityLabel={viewMode === 'week' ? 'Next week' : 'Next three days'}
           />
         ) : (
           <PeriodNav
@@ -1150,12 +1201,13 @@ export function CalendarScreen() {
       </View>
       )}
 
-      {/* The 3 Day view's days, all-day bars and task counts sit outside the
-          scroll, so they stay in view while the hours move, as in Google Calendar. */}
-      {viewMode === 'threeDay' && (
+      {/* The 3 Day and Week views' days, all-day bars and task counts sit outside
+          the scroll, so they stay in view while the hours move, as in Google Calendar. */}
+      {(viewMode === 'threeDay' || viewMode === 'week') && (
         <MultiDayHeader
-          key={multiDayColumns[0]?.key}
+          key={`${viewMode}:${multiDayColumns[0]?.key}`}
           columns={multiDayColumns}
+          narrow={viewMode === 'week'}
           eventColor={multiDayEventColor}
           onPressDay={key => { haptics.tap(); setSelectedKey(key); setViewMode('day'); }}
           onPressAllDay={(key, event) => openEvent(key, event)}
@@ -1168,7 +1220,7 @@ export function CalendarScreen() {
 
       {/* Swiping the page under the grid moves the selected day, where the
           grid's own swipe turns the month: the list is about one day. Off
-          while a timeline drag is live, which owns sideways moves in 3 Day. */}
+          while a timeline drag is live, which owns sideways moves in 3 Day and Week. */}
       <SwipePager
         style={styles.detail}
         enabled={viewMode !== 'schedule' && !timelineDragging}
@@ -1185,11 +1237,13 @@ export function CalendarScreen() {
       >
         {viewMode === 'schedule' ? renderSchedule() : viewMode === 'month' ? (
           renderAgendaDay(selectedKey, selectedDay, selectedAgenda, true)
-        ) : viewMode === 'threeDay' ? (
+        ) : viewMode === 'threeDay' || viewMode === 'week' ? (
           <MultiDayTimeline
             columns={multiDayColumns}
+            maxVisible={viewMode === 'week' ? WEEK_MAX_VISIBLE : undefined}
             use24Hour={use24Hour}
             eventColor={multiDayEventColor}
+            onPressDay={key => { haptics.tap(); setSelectedKey(key); setViewMode('day'); }}
             onPressEvent={(key, eventId) => openEvent(key, eventsForDay(key).events.find(e => e.id === eventId) ?? null)}
             onPressTask={taskId => handlePressTimelineTask(taskId)}
             onPressSlot={handlePressSlotOn}
@@ -1200,6 +1254,7 @@ export function CalendarScreen() {
               }
               : null}
             canMoveEvent={canMoveEventOn}
+            onHoldLockedEvent={holdLockedEventOn}
             onCreateRange={isDemoModeActive() ? undefined : handleCreateRangeOn}
             onRescheduleEvent={handleRescheduleEventOn}
             onDragStateChange={setTimelineDragging}
@@ -1232,6 +1287,7 @@ export function CalendarScreen() {
                 : null}
               eventColor={timelineEventColor}
               canMoveEvent={canMoveTimelineEvent}
+              onHoldLockedEvent={holdLockedTimelineEvent}
               onCreateRange={isDemoModeActive() ? undefined : handleCreateRange}
               onRescheduleEvent={handleRescheduleEvent}
               onDragStateChange={setTimelineDragging}
@@ -1249,6 +1305,7 @@ export function CalendarScreen() {
 
       {/* Adds on the selected day. Event is left off in a demo, where it
           would write to the real calendar, and a menu of one is a tap. */}
+      <ReadOnlyEventBar notice={readOnlyNotice} onClear={clearReadOnlyNotice} />
       <FabMenu
         items={isDemoModeActive() ? FAB_ITEMS.filter(item => item.key !== 'event') : FAB_ITEMS}
         accessibilityLabel={`Add on ${format(dayKeyToDate(selectedKey), 'MMMM d')}`}
@@ -1309,6 +1366,15 @@ export function CalendarScreen() {
             setNewEventSeed({ start: at, end: new Date(at.getTime() + 60 * 60000) });
             setNewEventVisible(true);
           }}
+        />
+      </LazySheet>
+      <LazySheet open={peekVisible}>
+        <EventPeekSheet
+          visible={peekVisible}
+          onClose={() => setPeekVisible(false)}
+          event={peekEvent}
+          calendar={peekEvent ? eventCalendarTags?.[peekEvent.calendarId] ?? null : null}
+          onOpenDetails={openEventDetails}
         />
       </LazySheet>
       <LazySheet open={eventsSheetVisible}>

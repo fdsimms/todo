@@ -159,6 +159,14 @@ export interface CalendarReadStatus {
 export interface CalendarInfo {
   title: string;
   color: string;
+  /**
+   * EventKit's `allowsModifications` is false: a subscribed, holiday or shared
+   * read-only calendar. Its events can't be moved or edited, so the Calendar
+   * screen refuses to lift one instead of letting the drop fail. Only an
+   * explicit false counts, so a calendar that doesn't say stays draggable and
+   * the drop-time failure (`rescheduleEventDirect`) remains the backstop.
+   */
+  readOnly: boolean;
 }
 
 export interface FetchEventsResult {
@@ -230,7 +238,7 @@ export async function fetchEvents(
   const calendarsById: Record<string, CalendarInfo> = {};
   for (const id of ids) {
     const match = calendars.find(c => c.id === id);
-    if (match) calendarsById[id] = { title: match.title ?? '', color: match.color ?? '' };
+    if (match) calendarsById[id] = { title: match.title ?? '', color: match.color ?? '', readOnly: match.allowsModifications === false };
   }
 
   const events: BusyEvent[] = [];
