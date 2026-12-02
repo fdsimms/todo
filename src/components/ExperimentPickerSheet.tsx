@@ -10,7 +10,7 @@ import { haptics } from '../utils/haptics';
 import { BUTTON_LABEL } from '../copy/shared';
 import type { Experiment } from '../types';
 import { describeLength } from '../utils/experiments';
-import { navigateToTab } from '../navigation/navigationRef';
+import { navigateToTabWithBack } from '../navigation/navigationRef';
 
 interface Props {
   visible: boolean;
@@ -35,7 +35,7 @@ export function ExperimentPickerSheet({ visible, experiments, selectedId, onSele
   const dismiss = () => card.close(onClose);
   // A way to the place, rather than directions to it. navigateToTab resolves
   // from a pushed screen as well as from a tab; the card finishes leaving first.
-  const goToExperiments = () => { haptics.tap(); card.close(() => { onClose(); navigateToTab('Experiments'); }); };
+  const goToExperiments = () => { haptics.tap(); card.close(() => { onClose(); navigateToTabWithBack('Experiments'); }); };
   const planned = useMemo(() => experiments.filter(e => !e.startDate), [experiments]);
 
   return (

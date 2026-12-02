@@ -213,7 +213,7 @@ import { anchorsForRun, runTemplateLabel, templateLinkState } from '../utils/tem
 import { useExperimentStore } from '../store/useExperimentStore';
 import { experimentLinkState, experimentStartedMessage, startExperimentLabel, VIEW_EXPERIMENT_LABEL, MISSING_EXPERIMENT_LABEL } from '../utils/experimentLink';
 import { startPlannedExperiment } from '../utils/experimentStart';
-import { resetToExperiment, navigateToTab } from '../navigation/navigationRef';
+import { resetToExperiment, navigateToTabWithBack } from '../navigation/navigationRef';
 import { useAlarmStore } from '../store/useAlarmStore';
 import { morningAlarmFor, morningChipLabel, morningConfirmLine } from '../utils/morningAlarm';
 import { useSheetSubject } from '../hooks/useSheetSubject';
@@ -2950,7 +2950,7 @@ const TaskItemRow = React.memo(function TaskItem({
         'It may have been started or deleted on another phone. Open Experiments to check.',
         [
           { text: BUTTON_LABEL.cancel, style: 'cancel' },
-          { text: 'Open Experiments', onPress: () => navigateToTab('Experiments') },
+          { text: 'Open Experiments', onPress: () => navigateToTabWithBack('Experiments') },
         ],
       );
       return;

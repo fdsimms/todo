@@ -101,8 +101,8 @@ import { coinBalance, goalBarFill, savingForGoal, formatCoins } from '../utils/r
 import { activeGoalPlan, savingsBalance } from '../utils/rewardSavings';
 import { useRewardStore } from '../store/useRewardStore';
 import { CoinIcon } from '../components/CoinIcon';
-import { navigateToTab } from '../navigation/navigationRef';
-import { menuLabelFor } from '../utils/navHubs';
+import { navigateToTab, navigateToTabWithBack, resetToMealPlan } from '../navigation/navigationRef';
+import { BackChip } from '../components/BackChip';
 import { KeyboardInsetFlatList } from '../components/KeyboardInsetFlatList';
 import { useKeyboardLift } from '../hooks/useKeyboardLift';
 import { InlineNameField } from '../components/InlineNameField';
@@ -2822,7 +2822,7 @@ export function TodayScreen() {
   // Opens on today, not on whichever week the plan was last left showing:
   // these rows are today's meals (see MealPlanScreen's focusDay/focusStamp).
   const openMealPlan = useCallback(() => {
-    navigation.navigate({ name: 'MealPlan', params: { focusDay: todayKey, focusStamp: Date.now() } } as never);
+    resetToMealPlan(todayKey, null, null, true);
   }, [navigation, todayKey]);
   const setMealCookedPaired = useMealPlanStore(s => s.setCookedPaired);
   const setMealLastAction = useMealPlanStore(s => s.setLastAction);
@@ -4931,7 +4931,14 @@ export function TodayScreen() {
     if (stamp === undefined || stamp === handledLocateTask) return;
     setHandledLocateTask(stamp);
     const task = taskById(useTaskStore.getState().tasks, route.params?.locateTaskId);
-    if (task) locateTask(task, route.params?.locateEditorIfMissing !== false);
+    if (task) {
+      locateTask(task, route.params?.locateEditorIfMissing !== false);
+      // The Calendar's task row: the lens the task lives on gets a way back.
+      const returnTab = (route.params?.locateReturnTo as string | null | undefined) ?? null;
+      const root = (task.parentId ? taskById(useTaskStore.getState().tasks, task.parentId) : undefined) ?? task;
+      const home = taskHomeFor(root);
+      setLensReturn(returnTab && home && viewModes.includes(home as ViewMode) ? { tab: returnTab, mode: home as ViewMode } : null);
+    }
   }, [route.params?.locateTask, route.params?.locateTaskId, handledLocateTask]);
 
   // The quiet-projects banner used to sit here, above the pinned block. It's a
@@ -5615,18 +5622,7 @@ export function TodayScreen() {
           title={VIEW_TITLES[viewMode]}
           gridLayout
           overline={viewMode === 'today' ? today : undefined}
-          topLeft={lensReturnTo ? (
-            <PressableScale
-              style={styles.lensBack}
-              onPress={() => { haptics.tap(); setLensReturn(null); navigateToTab(lensReturnTo); }}
-              hitSlop={8}
-              accessibilityRole="button"
-              accessibilityLabel={`Back to ${menuLabelFor(lensReturnTo)}`}
-            >
-              <Ionicons name="chevron-back" size={18} color={colors.accent} />
-              <Text style={styles.lensBackLabel}>{menuLabelFor(lensReturnTo)}</Text>
-            </PressableScale>
-          ) : undefined}
+          topLeft={lensReturnTo ? <BackChip tab={lensReturnTo} onPress={() => setLensReturn(null)} /> : undefined}
           actions={headerActions}
           titleAdornment={
             viewMode === 'today' && headerWeather ? (
@@ -5640,7 +5636,7 @@ export function TodayScreen() {
             viewMode === 'today' && showCoinPill ? (
               <HoverTouchable
                 style={styles.coinPill}
-                onPress={() => navigateToTab('Rewards')}
+                onPress={() => navigateToTabWithBack('Rewards')}
                 activeOpacity={interaction.activeOpacity}
                 accessibilityRole="button"
                 accessibilityLabel={savingGoal
@@ -6733,8 +6729,6 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   },
   viewModePillActive: { backgroundColor: colors.accentFill },
   viewModePillLayered: { backgroundColor: 'transparent' },
-  lensBack: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', marginLeft: -spacing.xs },
-  lensBackLabel: { color: colors.accentText, fontSize: font.sm, fontWeight: fontWeight.medium },
   viewModePillText: { color: colors.textSecondary, fontSize: font.sm, fontWeight: fontWeight.medium },
   viewModePillTextActive: { color: colors.onAccent, fontWeight: fontWeight.semibold },
   viewModePillBadge: {

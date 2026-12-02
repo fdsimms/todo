@@ -10,7 +10,7 @@ import { useMemo, useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation, useRoute } from '@react-navigation/native';
-import { navigateToTab } from '../navigation/navigationRef';
+import { navigateToTab, navigateToTabWithBack } from '../navigation/navigationRef';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
 import { format } from 'date-fns/format';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -398,7 +398,7 @@ export function MoodScreen() {
             <TouchableOpacity
               style={styles.linkRow}
               activeOpacity={interaction.activeOpacity}
-              onPress={() => { haptics.tap(); navigateToTab('Insights'); }}
+              onPress={() => { haptics.tap(); navigateToTabWithBack('Insights'); }}
               accessibilityRole="button"
               accessibilityLabel="Insights, your mood against what you finish, eat, sleep and train"
             >
