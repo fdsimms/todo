@@ -47,6 +47,8 @@ export interface TimelineEntry {
   key: string;
   kind: 'event' | 'task';
   title: string;
+  /** The event's address or place name as the calendar holds it, or null for a task or an event without one. */
+  location: string | null;
   /** Minutes from the logical day's start. */
   startMinutes: number;
   /** Equal to `startMinutes` when the entry has no known length. */
@@ -474,6 +476,7 @@ export function buildDayTimeline({ dayStart, tasks, events, sunLocation = null }
           key: `task:${task.id}`,
           kind: 'task',
           title: task.title,
+          location: null,
           startMinutes: start,
           endMinutes: end !== null && end > start ? end : start,
           instant: end === null || end <= start,
@@ -497,6 +500,7 @@ export function buildDayTimeline({ dayStart, tasks, events, sunLocation = null }
       key: `task:${task.id}`,
       kind: 'task',
       title: task.title,
+      location: null,
       startMinutes: placed.start,
       endMinutes: placed.end,
       instant: placed.instant,
@@ -521,6 +525,7 @@ export function buildDayTimeline({ dayStart, tasks, events, sunLocation = null }
       key: `event:${event.id}`,
       kind: 'event',
       title: event.title,
+      location: event.location?.trim() || null,
       startMinutes: placed.start,
       endMinutes: placed.end,
       instant: placed.instant,
