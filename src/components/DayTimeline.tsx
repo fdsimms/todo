@@ -30,6 +30,8 @@ const BLOCK_GAP = 2;
 const LOCATION_MIN_HEIGHT = 66;
 /** An address never takes more lines than this, however tall the block. */
 const MAX_LOCATION_LINES = 3;
+/** Tall enough for an hour label's line. */
+const HOUR_ROW_HEIGHT = 16;
 const GUTTER_WIDTH = 52;
 /** One rail's share of the track's left edge: its 3pt line and the gap after it. */
 const RAIL_STEP = 7;
@@ -551,8 +553,10 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     position: 'absolute',
     left: 0,
     right: 0,
-    // No height of its own, so the rule sits at the hour's offset with the label centered on it.
-    height: 0,
+    // A real height, pulled up by half of it, so the rule sits at the hour's offset with the label
+    // centered on it. A zero-height row left the label to overflow its parent, and it didn't draw.
+    height: HOUR_ROW_HEIGHT,
+    marginTop: -HOUR_ROW_HEIGHT / 2,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
