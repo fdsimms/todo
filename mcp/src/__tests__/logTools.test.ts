@@ -548,6 +548,24 @@ describe('changing the amount of a measured food entry', () => {
   });
 });
 
+describe('log_food quantity the phone can count', () => {
+  const log = (quantity?: string) => logFood(replica, { label: "Reese's Peanut Butter Cup Miniature", quantity, amounts: { calorieKcal: 23 } });
+
+  it('says nothing for a count the app reads', () => {
+    expect(log('1 piece').quantityAdvice).toBeUndefined();
+    expect(log('3 slices of pizza').quantityAdvice).toBeUndefined();
+    expect(log().quantityAdvice).toBeUndefined();
+  });
+
+  it('says how to write one thing given as a description', () => {
+    expect(log('1 miniature peanut butter cup (9 g)').quantityAdvice).toMatch(/number and one unit word/);
+  });
+
+  it('leaves several foods to the percent chips', () => {
+    expect(log('1 burger and a regular fries').quantityAdvice).toBeUndefined();
+  });
+});
+
 describe('log_food and the vitamins and minerals', () => {
   it('reports a vitamin figure as ignored: a meal\'s figures are estimates and these are read off a label', () => {
     const preview = logFood(replica, { label: 'Fortified cereal', amounts: { calorieKcal: 120, vitaminDMcg: 2, magnesiumMg: 40 } });

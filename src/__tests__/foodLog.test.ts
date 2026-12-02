@@ -17,6 +17,7 @@ import {
   describeEstimateCount,
   estimateAmountPatch,
   estimateAmountUnchanged,
+  estimateAmountWords,
   estimateCount,
   estimateCountQuestion,
   estimateWholeGrams,
@@ -140,6 +141,20 @@ describe('scalePanelToAmount by other nutrient amounts and weights', () => {
   it('measures ounces and pounds on a per-100g panel', () => {
     expect(scalePanelToAmount(panel(), '4 oz', null)?.grams).toBe(113.4);
     expect(scalePanelToAmount(panel(), '1 lb', null)?.grams).toBe(453.6);
+  });
+
+  it('logs 1 serving of a drink whose label gives only a volume, whichever way the panel is stored', () => {
+    const shake = { servingText: '1 bottle (414 ml)', servingGrams: null, portions: [], amounts: { calorieKcal: 160, proteinG: 26 } };
+    // Per 100 ml with the volume only in the serving's words.
+    const perMl = scalePanelToAmount(panel({ ...shake, basis: 'per100ml', servingGrams: 414 }), '1 serving', null, new Date(), 'Protein shake');
+    expect(perMl?.nutrition.amounts.calorieKcal).toBe(662.4);
+    // Per 100 g with a serving volume and no serving weight: water's density, flagged.
+    const perG = scalePanelToAmount(panel({ ...shake, basis: 'per100g', servingMl: 414 }), '1 serving', null, new Date(), 'Protein shake');
+    expect(perG?.approximate).toBe(true);
+    expect(perG?.grams).toBe(414);
+    expect(perG?.nutrition.amounts.calorieKcal).toBe(662.4);
+    // No volume anywhere: still refused rather than guessed.
+    expect(scalePanelToAmount(panel({ ...shake, servingText: '1 bottle', basis: 'per100g' }), '1 serving', null, new Date(), 'Protein shake')).toBeNull();
   });
 
   it('counts a weight of a per-100ml drink as water, flagged approximate', () => {
@@ -1051,14 +1066,30 @@ describe('changing an estimate\'s amount (#2914)', () => {
       expect(estimateCount('1 plate of rice and beans')).toBeNull();
       expect(estimateCount('1 bowl of rice with 2 eggs')).toBeNull();
       expect(estimateCount('2 slices, large')).toBeNull();
-      // A size in front of the noun is not the noun.
-      expect(estimateCount('1 large pizza')).toBeNull();
-      expect(estimateCount('a bowl of pho')).toBeNull();
+      expect(estimateCount('rice, beans')).toBeNull();
       expect(estimateCount('1-2 slices')).toBeNull();
-      expect(estimateCount('1 14 oz can')).toBeNull();
+      expect(estimateCount('1 14 oz can')).toMatchObject({ servings: true });
       expect(estimateCount('3')).toBeNull();
       expect(estimateCount('')).toBeNull();
       expect(estimateCount(null)).toBeNull();
+    });
+
+    it('counts servings of one thing whose words give no count of their own', () => {
+      // The case that asked for "% of the meal" of a single candy.
+      expect(estimateCount("Reese's Peanut Butter Cup Miniature")).toMatchObject({
+        count: 1, noun: 'serving', rest: " of Reese's Peanut Butter Cup Miniature", servings: true, measure: false,
+      });
+      expect(estimateCount('1 piece (9 g)')).toMatchObject({ count: 1, noun: 'serving', rest: ' of 1 piece (9 g)', servings: true });
+      expect(estimateCount('1 large pizza')).toMatchObject({ servings: true });
+      expect(estimateCount('a bowl of pho')).toMatchObject({ servings: true });
+      // A real count is never replaced by servings.
+      expect(estimateCount('2 slices')?.servings).toBeUndefined();
+    });
+
+    it('says a changed amount of such a thing as servings of the same words', () => {
+      expect(estimateAmountWords("Reese's Peanut Butter Cup Miniature", 3)).toBe("3 servings of Reese's Peanut Butter Cup Miniature");
+      expect(estimateAmountWords('1 piece (9 g)', 2)).toBe('2 servings of 1 piece (9 g)');
+      expect(estimateAmountWords('1 piece (9 g)', 0.5)).toBe('1/2 serving of 1 piece (9 g)');
     });
 
     it('asks in the plural of the noun, or in the unit for a measure', () => {
@@ -1865,7 +1896,7 @@ describe('1 serving of a drink whose label states a volume and no weight', () =>
   });
 
   it('refuses a serving of a drink with no stated volume, as before', () => {
-    expect(scalePanelToAmount(drink({ servingMl: null }), '1 serving', null)).toBeNull();
+    expect(scalePanelToAmount(drink({ servingMl: null, servingText: '1 bottle' }), '1 serving', null)).toBeNull();
   });
 
   it('keeps a stated serving weight in place of the water fallback', () => {
