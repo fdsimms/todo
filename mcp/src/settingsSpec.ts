@@ -132,8 +132,6 @@ export const SETTINGS_SPEC: Record<string, SettingSpec> = {
   },
 
   // ---- what is switched on ------------------------------------------------
-  kitchenEnabled: { group: 'features', describe: 'Groceries, recipes and the meal plan. Off hides that whole area.', read: s => s.kitchenEnabled, write: (s, v) => s.setKitchenEnabled(bool('kitchenEnabled', v)) },
-  simpleMode: { group: 'features', describe: 'Simplified mode: hides the advanced half of the app.', read: s => s.simpleMode, write: (s, v) => s.setSimpleMode(bool('simpleMode', v)) },
   simpleTaskForm: { group: 'features', describe: 'A shorter task editor.', read: s => s.simpleTaskForm, write: (s, v) => s.setSimpleTaskForm(bool('simpleTaskForm', v)) },
   hideCategories: { group: 'features', describe: 'Today shows one list instead of a section per category.', read: s => s.hideCategories, write: (s, v) => s.setHideCategories(bool('hideCategories', v)) },
   healthTodayShown: { group: 'features', describe: 'Whether the Biostats widget at the top of Today shows Apple Health readings (steps, active calories, rings). Readings only appear once Health access is on, which is set on the phone.', read: s => s.healthTodayShown, write: (s, v) => s.setHealthTodayShown(bool('healthTodayShown', v)) },
