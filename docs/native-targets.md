@@ -100,8 +100,10 @@ the two runs compare exactly, which is how to prove a refactor left a target unc
   and timed tasks always come from the snapshot. It has Lock Screen sizes too (rectangular,
   inline, circular), drawn in `.primary`/`.secondary` only, since the Lock Screen renders an
   accessory as one vibrant tone.
-- **The Links widget is medium and large only.** A small widget has one tap target (`widgetURL`) and ignores
-  `Link`, so a small grid of links would open one screen whichever tile was touched. Each tile opens
+- **The Links widget's small size uses `Button(intent: OpenURLIntent(_:))`, not `Link`.** A small widget has one
+  `Link` target (`widgetURL`) and ignores the rest, so a grid of links there would open one screen whichever
+  tile was touched; medium and large keep `Link`. `OpenURLIntent` is documented for universal links, and
+  whether it opens a custom `dundundun://` scheme is unverified without a device. Each tile opens
   `dundundun://open?screen=<route>`; `LinksWidgetScreen`'s raw values are routes, and `widgetLinks.test.ts`
   fails for one the app no longer resolves. Add a screen to the picker by adding a case there.
 - **The widget bundle is two nested bundles** (`TodoWidgetBundle.swift`), because there are more
