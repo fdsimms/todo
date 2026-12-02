@@ -12,6 +12,7 @@
 
 const mockCalendar = {
   getEventAsync: jest.fn(),
+  getEventsAsync: jest.fn(),
   updateEventAsync: jest.fn(),
   deleteEventAsync: jest.fn(),
   createEventInCalendarAsync: jest.fn(),
@@ -35,6 +36,7 @@ import {
   carriedEventFields,
   deleteEventDirect,
   eventCoordinate,
+  fetchEvents,
   readEventForEdit,
   readEventJoinLink,
   rescheduleEventDirect,
@@ -448,5 +450,27 @@ describe('readEventJoinLink', () => {
     await expect(readEventJoinLink('evt-1')).resolves.toBeNull();
     mockCalendar.getEventAsync.mockResolvedValue(null);
     await expect(readEventJoinLink('evt-1')).resolves.toBeNull();
+  });
+});
+
+// The Calendar screen refuses to lift an event from a read-only calendar, so
+// the read has to say which calendars those are.
+describe('fetchEvents marking read-only calendars', () => {
+  it('flags a calendar that does not allow modifications and only that one', async () => {
+    mockCalendar.getCalendarsAsync.mockResolvedValue([
+      { id: 'cal-1', title: 'Home', color: '#111', allowsModifications: true },
+      { id: 'cal-subscribed', title: 'Holidays', color: '#222', allowsModifications: false },
+      { id: 'cal-silent', title: 'Unknown', color: '#333' },
+    ]);
+    mockCalendar.getEventsAsync.mockResolvedValue([]);
+
+    const result = await fetchEvents(['cal-1', 'cal-subscribed', 'cal-silent'], new Date(2026, 7, 20), new Date(2026, 7, 21));
+
+    expect(result!.calendarsById).toEqual({
+      'cal-1': { title: 'Home', color: '#111', readOnly: false },
+      'cal-subscribed': { title: 'Holidays', color: '#222', readOnly: true },
+      // A calendar that doesn't say stays draggable; a refused drop is the backstop.
+      'cal-silent': { title: 'Unknown', color: '#333', readOnly: false },
+    });
   });
 });
