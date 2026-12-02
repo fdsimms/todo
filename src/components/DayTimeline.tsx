@@ -443,7 +443,8 @@ export function DayTimeline({
         {drag !== null && (() => {
           const draggedColor = drag.eventId ? eventColor?.(drag.eventId) : undefined;
           const draggedTint = blockTint(draggedColor, colors);
-          const height = Math.max(MIN_BLOCK_HEIGHT, ((drag.range.end - drag.range.start) / 60) * HOUR_HEIGHT - BLOCK_GAP);
+          // No gap taken off: the block being placed fills its slot exactly, so its edges can be lined up with the grid.
+          const height = Math.max(MIN_BLOCK_HEIGHT, ((drag.range.end - drag.range.start) / 60) * HOUR_HEIGHT);
           return (
             <View
               pointerEvents="none"
@@ -453,7 +454,8 @@ export function DayTimeline({
                 drag.kind === 'create' ? styles.placeholder : [styles.block, styles.blockEvent, styles.ghost],
                 drag.kind !== 'create' && draggedTint !== null && { backgroundColor: draggedTint, borderLeftColor: draggedColor },
                 { top: offsetFor(drag.range.start), height },
-                drag.kind === 'create' && { left: railInsetFor(entries, drag.range.start, drag.range.end) * RAIL_STEP },
+                styles.dragSquare,
+                { left: railInsetFor(entries.filter(e => e.eventId === null || e.eventId !== drag.eventId), drag.range.start, drag.range.end) * RAIL_STEP },
               ]}
             >
               <Text style={drag.kind === 'create' ? styles.placeholderTime : styles.ghostTime} numberOfLines={1}>
@@ -592,6 +594,10 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     backgroundColor: colors.accentSubtle,
     paddingHorizontal: spacing.xsm,
     paddingVertical: 3,
+  },
+  // Square while a block is being dragged, so its edges can be lined up with the grid.
+  dragSquare: {
+    borderRadius: 0,
   },
   placeholderTime: {
     fontSize: font.xxs,

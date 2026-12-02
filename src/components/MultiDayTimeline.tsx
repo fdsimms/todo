@@ -504,7 +504,8 @@ export function MultiDayTimeline({
                 {drag !== null && drag.toIndex === index && (() => {
                   const draggedColor = drag.eventId ? eventColor(drag.eventId) : undefined;
                   const draggedTint = tintFor(draggedColor);
-                  const height = Math.max(MIN_BLOCK_HEIGHT, ((drag.range.end - drag.range.start) / 60) * HOUR_HEIGHT - BLOCK_GAP);
+                  // No gap taken off: the block being placed fills its slot exactly, so its edges can be lined up with the grid.
+                  const height = Math.max(MIN_BLOCK_HEIGHT, ((drag.range.end - drag.range.start) / 60) * HOUR_HEIGHT);
                   const clock = (minutes: number) =>
                     formatTimeOfDay(new Date(column.dayStart.getTime() + minutes * 60000), use24Hour);
                   return (
@@ -516,7 +517,8 @@ export function MultiDayTimeline({
                         drag.kind === 'create' ? styles.placeholder : [styles.block, styles.blockEvent, styles.ghost],
                         drag.kind !== 'create' && draggedTint !== null && { backgroundColor: draggedTint, borderLeftColor: draggedColor },
                         { top: at(drag.range.start), height },
-                        drag.kind === 'create' && { left: railInsetFor(column.timeline.entries, drag.range.start, drag.range.end) * RAIL_STEP },
+                        styles.dragSquare,
+                        { left: railInsetFor(column.timeline.entries.filter(e => e.eventId === null || e.eventId !== drag.eventId), drag.range.start, drag.range.end) * RAIL_STEP },
                       ]}
                     >
                       <Text style={drag.kind === 'create' ? styles.placeholderTime : styles.ghostTime} numberOfLines={2}>
@@ -756,6 +758,10 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     backgroundColor: colors.accentSubtle,
     paddingHorizontal: 4,
     paddingVertical: 2,
+  },
+  // Square while a block is being dragged, so its edges can be lined up with the grid.
+  dragSquare: {
+    borderRadius: 0,
   },
   placeholderTime: {
     fontSize: font.xxs,
