@@ -390,8 +390,8 @@ export function DayTimeline({
                 styles.entry,
                 styles.block,
                 isTask ? styles.blockTask : styles.blockEvent,
-                tint !== null && { backgroundColor: tint, borderLeftColor: color },
-                isRail && styles.railHeader,
+                tint !== null && { backgroundColor: tint },
+                isRail && [styles.railHeader, isTask ? styles.railHeaderTask : color ? { borderLeftColor: color } : null],
                 { ...position, height: blockHeight },
                 beingDragged && styles.blockLifted,
               ]}
@@ -415,8 +415,8 @@ export function DayTimeline({
               {!isRail && rawHeight > MIN_BLOCK_HEIGHT * 1.6 && (
                 <Text style={styles.blockTime} numberOfLines={1}>{timeLabel}</Text>
               )}
-              {/* The grip at the foot of a movable event: hold and drag it to
-                  change when the event ends. Its own press target, so a hold
+              {/* The grip at the foot of a movable event (undrawn): hold and drag
+                  it to change when the event ends. Its own press target, so a hold
                   on it stretches rather than moves. */}
               {movable && !isRail && blockHeight >= MIN_GRIP_BLOCK_HEIGHT && (
                 <Pressable
@@ -427,9 +427,7 @@ export function DayTimeline({
                   accessibilityRole="button"
                   accessibilityLabel={`Change when ${entry.title} ends`}
                   accessibilityHint="Touch and hold, then drag."
-                >
-                  <View style={[styles.grip, color ? { backgroundColor: color } : null]} />
-                </Pressable>
+                />
               )}
             </TouchableOpacity>
           );
@@ -449,7 +447,7 @@ export function DayTimeline({
               importantForAccessibility="no"
               style={[
                 drag.kind === 'create' ? styles.placeholder : [styles.block, styles.blockEvent, styles.ghost],
-                drag.kind !== 'create' && draggedTint !== null && { backgroundColor: draggedTint, borderLeftColor: draggedColor },
+                drag.kind !== 'create' && draggedTint !== null && { backgroundColor: draggedTint },
                 { top: offsetFor(drag.range.start), height },
               ]}
             >
@@ -569,11 +567,15 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   // where the line carries on, so the two read as one stroke.
   railHeader: {
     borderLeftWidth: RAIL_WIDTH,
+    borderLeftColor: colors.textSecondary,
     borderTopLeftRadius: 2,
     borderBottomLeftRadius: 0,
   },
   railLineTask: {
     backgroundColor: colors.accent,
+  },
+  railHeaderTask: {
+    borderLeftColor: colors.accent,
   },
   // A dashed outline rather than a fill, so it reads as "something goes here"
   // and not as a task or event that already exists.
@@ -596,18 +598,15 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   },
   block: {
     borderRadius: radius.sm,
-    borderLeftWidth: 3,
     paddingHorizontal: spacing.xsm,
     paddingVertical: 3,
     overflow: 'hidden',
   },
   blockTask: {
     backgroundColor: colors.accentSubtle,
-    borderLeftColor: colors.accent,
   },
   blockEvent: {
     backgroundColor: colors.bgTertiary,
-    borderLeftColor: colors.textSecondary,
   },
   blockTitle: {
     fontSize: font.xs,
@@ -637,22 +636,13 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     fontWeight: fontWeight.semibold,
     color: colors.text,
   },
-  // A touch target wider than the grip it draws, along the block's foot.
+  // An undrawn touch target along the block's foot: hold it to stretch the block.
   gripArea: {
     position: 'absolute',
     left: 0,
     right: 0,
     bottom: 0,
     height: 12,
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-    paddingBottom: 3,
-  },
-  grip: {
-    width: 20,
-    height: 3,
-    borderRadius: radius.full,
-    backgroundColor: colors.textTertiary,
   },
   instant: {
     flexDirection: 'row',
