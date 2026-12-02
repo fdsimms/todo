@@ -475,11 +475,10 @@ export function WorkoutModeScreen() {
     setOpenSetId(null);
   };
 
-  const moveSet = (set: WorkoutSet, direction: 'up' | 'down') => {
+  // A set dragged to a new place within its exercise (long-press its number).
+  const dropSets = (exercise: SessionExercise, next: WorkoutSet[]) => {
     if (!session) return;
-    haptics.tap();
-    animateLayout();
-    useWorkoutStore.getState().moveSet(session.id, set.id, direction);
+    useWorkoutStore.getState().reorderSets(session.id, exercise.exerciseId, next.map(x => x.id));
   };
 
   // Last time's numbers written into a set: the Previous column, tapped.
@@ -1575,7 +1574,11 @@ export function WorkoutModeScreen() {
                   <View style={styles.colCheck} />
                 </View>
 
-                {viewed.sets.map(set => {
+                <SortableList
+                  data={viewed.sets}
+                  onDragStateChange={setDragging}
+                  onReorder={next => dropSets(viewed, next)}
+                  renderItem={(set, _index, drag) => {
                   const isOpen = openSet?.id === set.id;
                   const done = set.completedAt !== null;
                   const prev = previousBySet.get(set.id);
@@ -1586,7 +1589,6 @@ export function WorkoutModeScreen() {
                   const lines = recordLines(setRecords, kind, unit, scale);
                   return (
                     <DeletableSet
-                      key={set.id}
                       label={setName(set.kind, labels.get(set.id) ?? '')}
                       onDelete={() => removeSet(set, viewed)}
                       styles={styles}
@@ -1596,11 +1598,13 @@ export function WorkoutModeScreen() {
                           activeOpacity={interaction.activeOpacity}
                           style={styles.setButton}
                           onPress={e => openSetMenu(set, { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY })}
+                          onLongPress={drag}
+                          delayLongPress={interaction.delayLongPress}
                           hitSlop={{ top: 8, bottom: 8, left: 8, right: 4 }}
                           accessibilityRole="button"
                           accessibilityState={{ expanded: isOpen }}
                           accessibilityLabel={`${setName(set.kind, label)}, set type`}
-                          accessibilityHint="Changes the set type"
+                          accessibilityHint="Changes the set type. Touch and hold, then drag to move the set"
                         >
                           <Text style={setBadge(set.kind) ? styles.setBadge : styles.setNumber}>{label}</Text>
                         </HoverTouchable>
@@ -1676,7 +1680,8 @@ export function WorkoutModeScreen() {
                       )}
                     </DeletableSet>
                   );
-                })}
+                  }}
+                />
 
                 <View style={styles.adds}>
                   <InlineAction icon="add" label="Add set" onPress={() => addSet(viewed)} />
@@ -1761,29 +1766,6 @@ export function WorkoutModeScreen() {
                     </TouchableOpacity>
                   );
                 })}
-                {menuSet && menuExercise && menuExercise.sets.length > 1 && (
-                  <>
-                    <Text style={[styles.kindLabel, styles.positionLabel]}>Position</Text>
-                    {(['up', 'down'] as const).map(dir => {
-                      const at = menuExercise.sets.findIndex(x => x.id === menuSet.id);
-                      const blocked = dir === 'up' ? at === 0 : at === menuExercise.sets.length - 1;
-                      if (blocked) return null;
-                      return (
-                        <TouchableOpacity
-                          key={dir}
-                          activeOpacity={interaction.activeOpacity}
-                          style={[styles.kindRow, styles.moveRow]}
-                          onPress={() => { moveSet(menuSet, dir); close(); }}
-                          accessibilityRole="button"
-                          accessibilityLabel={dir === 'up' ? 'Move set up' : 'Move set down'}
-                        >
-                          <Ionicons name={dir === 'up' ? 'arrow-up' : 'arrow-down'} size={iconSize.sm} color={colors.accentText} />
-                          <Text style={styles.moveText}>{dir === 'up' ? 'Move up' : 'Move down'}</Text>
-                        </TouchableOpacity>
-                      );
-                    })}
-                  </>
-                )}
                 {!!menuPlate && (
                   <View style={styles.kindPlates}>
                     <PlateLine load={menuPlate} unit={unit} />
@@ -2411,9 +2393,6 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     paddingHorizontal: spacing.md, paddingVertical: spacing.smd,
     borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.separator,
   },
-  positionLabel: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.separator },
-  moveRow: { alignItems: 'center' },
-  moveText: { color: colors.accentText, fontSize: font.md },
   kindText: { flex: 1 },
   kindName: { color: colors.text, fontSize: font.md, fontWeight: fontWeight.semibold },
   kindHelp: { color: colors.textSecondary, fontSize: font.sm, marginTop: spacing.xxs },

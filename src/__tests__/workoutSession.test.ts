@@ -14,7 +14,7 @@ import {
   matchPreviousByPosition,
   previousBadge,
   movedExerciseOrder,
-  movedSetOrder,
+  reorderedSets,
   movedWithinSuperset,
   movedUpNextOrder,
   exerciseBlocks,
@@ -161,7 +161,7 @@ describe('movedUpNextOrder', () => {
   });
 });
 
-describe('movedSetOrder', () => {
+describe('reorderedSets', () => {
   const three = () => [
     set('bench', 0, 0, { id: 'a', reps: 12 }),
     set('bench', 0, 1, { id: 'b', reps: 16 }),
@@ -169,18 +169,20 @@ describe('movedSetOrder', () => {
     set('fly', 1, 0, { id: 'd' }),
   ];
   const order = (sets: WorkoutSet[]) => sets.filter(s => s.exerciseId === 'bench').sort((x, y) => x.setIndex - y.setIndex).map(s => s.id);
-  it('swaps a set with its neighbour and leaves everything else alone', () => {
-    const down = movedSetOrder(three(), 'a', 'down')!;
-    expect(order(down)).toEqual(['b', 'a', 'c']);
-    expect(down.find(s => s.id === 'a')!.reps).toBe(12);
-    expect(down.find(s => s.id === 'd')).toEqual(three()[3]);
-    expect(order(movedSetOrder(three(), 'c', 'up')!)).toEqual(['a', 'c', 'b']);
+  it('lays the exercise out in the new order and keeps each set\'s values', () => {
+    const next = reorderedSets(three(), 'bench', ['c', 'a', 'b']);
+    expect(order(next)).toEqual(['c', 'a', 'b']);
+    expect(next.find(s => s.id === 'a')!.reps).toBe(12);
+    expect(next.find(s => s.id === 'c')!.setIndex).toBe(0);
   });
-  it('is null at either end and for an unknown set', () => {
-    expect(movedSetOrder(three(), 'a', 'up')).toBeNull();
-    expect(movedSetOrder(three(), 'c', 'down')).toBeNull();
-    expect(movedSetOrder(three(), 'd', 'down')).toBeNull();
-    expect(movedSetOrder(three(), 'nope', 'up')).toBeNull();
+  it('leaves other exercises alone', () => {
+    expect(reorderedSets(three(), 'bench', ['c', 'b', 'a']).find(s => s.id === 'd')).toEqual(three()[3]);
+  });
+  it('puts a set the order leaves out after the named ones, and ignores a stranger', () => {
+    expect(order(reorderedSets(three(), 'bench', ['c', 'fly-x', 'b']))).toEqual(['c', 'b', 'a']);
+  });
+  it('changes nothing when the order is the current one', () => {
+    expect(reorderedSets(three(), 'bench', ['a', 'b', 'c'])).toEqual(three());
   });
 });
 

@@ -148,26 +148,25 @@ export function movedExerciseOrder(
 }
 
 /**
- * The session's sets with one set moved a place up or down within its own
- * exercise, for `moveSet`. Only the two neighbours trade places (their
- * `setIndex` values swap), so a set's values, tick and note travel with it.
- * Null when the set is unknown or already first (up) or last (down).
+ * The session's sets with one exercise's sets laid out in the given order, for
+ * `reorderSets`. Only that exercise's `setIndex` values change (they are
+ * handed out again 0..n in the new order), so a set's values, tick and note
+ * travel with it. A set the order doesn't name keeps its place after the named
+ * ones, and an id that isn't one of the exercise's is ignored.
  */
-export function movedSetOrder(
+export function reorderedSets(
   sets: readonly WorkoutSet[],
-  setId: string,
-  direction: 'up' | 'down',
-): WorkoutSet[] | null {
-  const target = sets.find(s => s.id === setId);
-  if (!target) return null;
-  const mine = sets.filter(s => s.exerciseId === target.exerciseId).sort((a, b) => a.setIndex - b.setIndex);
-  const at = mine.findIndex(s => s.id === setId);
-  const other = mine[direction === 'up' ? at - 1 : at + 1];
-  if (!other) return null;
-  return sets.map(s =>
-    s.id === target.id ? { ...s, setIndex: other.setIndex }
-    : s.id === other.id ? { ...s, setIndex: target.setIndex }
-    : s);
+  exerciseId: string,
+  setIds: readonly string[],
+): WorkoutSet[] {
+  const mine = sets.filter(s => s.exerciseId === exerciseId).sort((a, b) => a.setIndex - b.setIndex);
+  const rank = new Map(setIds.map((id, i) => [id, i]));
+  const ordered = [
+    ...mine.filter(s => rank.has(s.id)).sort((a, b) => rank.get(a.id)! - rank.get(b.id)!),
+    ...mine.filter(s => !rank.has(s.id)),
+  ];
+  const indexOf = new Map(ordered.map((s, i) => [s.id, i]));
+  return sets.map(s => (indexOf.has(s.id) ? { ...s, setIndex: indexOf.get(s.id)! } : s));
 }
 
 /**
