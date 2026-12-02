@@ -1,4 +1,4 @@
-import { sidebarWidthFor } from './frameWidth';
+import { clampWidth, sidebarWidthFor, type WidePrefs } from './frameWidth';
 
 /**
  * When a screen shows a list and the thing selected in it side by side.
@@ -23,14 +23,28 @@ export const TWO_PANE_LIST_MAX_WIDTH = 560;
 /** How much of the room beside the sidebar the list takes, between the two widths above. */
 const TWO_PANE_LIST_SHARE = 0.4;
 
+/** The narrowest the list pane can be dragged: a row's title and its meta on two lines. */
+export const TWO_PANE_LIST_DRAG_MIN_WIDTH = 300;
+
+/** The widest a dragged pane gets, list or board task pane: a column's width, past which rows only spread. */
+export const PANE_DRAG_MAX_WIDTH = 720;
+
+/** What a dragged list pane always leaves the page beside it: a phone's width. */
+export const TWO_PANE_DETAIL_MIN_WIDTH = 360;
+
 /**
- * The list pane's width in a window this wide. A fixed 400pt left a big
- * window's list wrapping titles beside a page with room to spare, so it grows
- * with the window; at the breakpoint it is still 400, which is what leaves the
- * page a phone's width there.
+ * The list pane's width in a window this wide. Until its edge is dragged it
+ * grows with the window (a fixed 400pt left a big window's list wrapping
+ * titles beside a page with room to spare); at the breakpoint it is 400, which
+ * leaves the page a phone's width there. A dragged width is kept within its
+ * bounds and within what the window leaves the page, so a window made smaller
+ * afterwards squeezes the list back rather than the page.
  */
-export function twoPaneListWidthFor(windowWidth: number, sidebarCollapsed: boolean): number {
-  const room = windowWidth - sidebarWidthFor(windowWidth, sidebarCollapsed);
+export function twoPaneListWidthFor(windowWidth: number, prefs: WidePrefs): number {
+  const room = windowWidth - sidebarWidthFor(windowWidth, prefs);
+  if (prefs.listPaneWidth !== null) {
+    return clampWidth(prefs.listPaneWidth, TWO_PANE_LIST_DRAG_MIN_WIDTH, Math.min(PANE_DRAG_MAX_WIDTH, room - TWO_PANE_DETAIL_MIN_WIDTH));
+  }
   return Math.min(TWO_PANE_LIST_MAX_WIDTH, Math.max(TWO_PANE_LIST_WIDTH, Math.round(room * TWO_PANE_LIST_SHARE)));
 }
 
@@ -83,14 +97,14 @@ export function nextLayoutHold(
 export function floatingLayerInsetFor(
   windowWidth: number,
   route: string | null | undefined,
-  sidebarCollapsed: boolean,
+  prefs: WidePrefs,
   todayBoardPane: TodayBoardPane | null,
 ): number {
   if (!columnUncappedFor(windowWidth, route)) return 0;
   if (route === 'Today' && todayBoardPane !== null) {
-    return todayBoardPane === 'open' ? boardPaneWidthFor(windowWidth, sidebarCollapsed) : 0;
+    return todayBoardPane === 'open' ? boardPaneWidthFor(windowWidth, prefs) : 0;
   }
-  return Math.max(0, windowWidth - sidebarWidthFor(windowWidth, sidebarCollapsed) - twoPaneListWidthFor(windowWidth, sidebarCollapsed));
+  return Math.max(0, windowWidth - sidebarWidthFor(windowWidth, prefs) - twoPaneListWidthFor(windowWidth, prefs));
 }
 
 /**
@@ -121,9 +135,19 @@ export const BOARD_MAX_COLUMNS = 4;
 /** Space between two board columns beyond the cards' own margins: none, since those already make a 32pt gutter. */
 export const BOARD_COLUMN_GAP = 0;
 
-/** The task pane's width beside the board: a third of the room, between the two widths above. */
-export function boardPaneWidthFor(windowWidth: number, sidebarCollapsed: boolean): number {
-  const room = windowWidth - sidebarWidthFor(windowWidth, sidebarCollapsed);
+/** The narrowest the board's task pane can be dragged: the editor at a phone's width. */
+export const BOARD_PANE_DRAG_MIN_WIDTH = 360;
+
+/**
+ * The task pane's width beside the board: a third of the room, between the two
+ * widths above, until its edge is dragged. A dragged width always leaves the
+ * board one column (`BOARD_COLUMN_MIN_WIDTH`).
+ */
+export function boardPaneWidthFor(windowWidth: number, prefs: WidePrefs): number {
+  const room = windowWidth - sidebarWidthFor(windowWidth, prefs);
+  if (prefs.boardPaneWidth !== null) {
+    return clampWidth(prefs.boardPaneWidth, BOARD_PANE_DRAG_MIN_WIDTH, Math.min(PANE_DRAG_MAX_WIDTH, room - BOARD_COLUMN_MIN_WIDTH));
+  }
   return Math.min(BOARD_PANE_MAX_WIDTH, Math.max(BOARD_PANE_WIDTH, Math.round(room / 3)));
 }
 

@@ -38,8 +38,72 @@ export const MAX_DRAWER_WIDTH = 400;
  */
 export const SIDEBAR_MIN_WINDOW_WIDTH = 900;
 
-/** The sidebar's width, a fixed strip so the content column keeps the rest. */
+/** The sidebar's width until its edge is dragged, so the content column keeps the rest. */
 export const SIDEBAR_WIDTH = 236;
+
+/** The narrowest the sidebar can be dragged, which still fits "Groceries & meals" and its icon. */
+export const SIDEBAR_MIN_WIDTH = 200;
+
+/** The widest the sidebar can be dragged, so the column beside it is never squeezed by the menu. */
+export const SIDEBAR_MAX_WIDTH = 360;
+
+/**
+ * The person's layout choices for a wide window, all device-local: the sidebar
+ * folded to its rail, and the three widths a dragged edge sets (null until one
+ * is dragged, or after a double-click resets it, meaning "work it out from the
+ * window"). One object rather than a flag each, and required by every width
+ * helper, so no caller can size against a default the person has changed.
+ */
+export interface WidePrefs {
+  sidebarCollapsed: boolean;
+  sidebarWidth: number | null;
+  /** The list pane beside an open page (`TwoPane`). */
+  listPaneWidth: number | null;
+  /** The task pane beside Today's board. */
+  boardPaneWidth: number | null;
+}
+
+/** Nothing dragged, sidebar open: what a fresh install draws. */
+export const DEFAULT_WIDE_PREFS: WidePrefs = {
+  sidebarCollapsed: false,
+  sidebarWidth: null,
+  listPaneWidth: null,
+  boardPaneWidth: null,
+};
+
+/**
+ * A stored pane width read back: a positive whole number of points, or null
+ * for "not dragged" (an empty or unreadable value). Bounds are applied where
+ * the width is used, not here, since they depend on the window.
+ */
+export function parsePaneWidth(raw: string | null | undefined): number | null {
+  if (raw == null || raw.trim() === '') return null;
+  const n = Number(raw);
+  return Number.isFinite(n) && n > 0 ? Math.round(n) : null;
+}
+
+/**
+ * A pane's width while its edge is dragged `translationX` points from where it
+ * started. `grows` is the direction that widens it: right for a pane whose
+ * edge is on its right (the sidebar, a list), left for one whose edge is on its
+ * left (the board's task pane).
+ */
+export function draggedWidth(startWidth: number, translationX: number, grows: 'right' | 'left'): number {
+  return Math.round(startWidth + (grows === 'right' ? translationX : -translationX));
+}
+
+/** How far one VoiceOver swipe (increment or decrement) moves a pane's edge. */
+export const PANE_ADJUST_STEP = 40;
+
+/** A width kept between two bounds, rounded to a whole point. A `max` under `min` gives `min`. */
+export function clampWidth(width: number, min: number, max: number): number {
+  return Math.round(Math.max(min, Math.min(Math.max(min, max), width)));
+}
+
+/** The open sidebar's width: the dragged one within its bounds, or the default. */
+export function sidebarOpenWidthFor(preferred: number | null): number {
+  return preferred === null ? SIDEBAR_WIDTH : clampWidth(preferred, SIDEBAR_MIN_WIDTH, SIDEBAR_MAX_WIDTH);
+}
 
 /**
  * The sidebar folded to its icon rail (Settings › Appearance, the button at its
@@ -51,19 +115,19 @@ export const SIDEBAR_RAIL_WIDTH = 60;
 
 /**
  * How much of the window the sidebar takes: nothing, below the breakpoint, and
- * the rail or the full strip above it. `collapsed` is the person's
- * `sidebarCollapsed` setting, required so every caller has to say which it is
- * sizing against: a helper that assumed the full strip would center a column
- * 88pt off from where the rail leaves it.
+ * the rail or the open strip above it. `prefs` is required so every caller
+ * has to say which it is sizing against: a helper that assumed the default
+ * strip would center a column off from where the rail, or a dragged edge,
+ * leaves it.
  */
-export function sidebarWidthFor(windowWidth: number, collapsed: boolean): number {
+export function sidebarWidthFor(windowWidth: number, prefs: WidePrefs): number {
   if (windowWidth < SIDEBAR_MIN_WINDOW_WIDTH) return 0;
-  return collapsed ? SIDEBAR_RAIL_WIDTH : SIDEBAR_WIDTH;
+  return prefs.sidebarCollapsed ? SIDEBAR_RAIL_WIDTH : sidebarOpenWidthFor(prefs.sidebarWidth);
 }
 
 /** The column's width in a window `windowWidth` wide, after the sidebar if there is one. */
-export function frameWidthFor(windowWidth: number, collapsed: boolean): number {
-  return Math.min(windowWidth - sidebarWidthFor(windowWidth, collapsed), MAX_CONTENT_WIDTH);
+export function frameWidthFor(windowWidth: number, prefs: WidePrefs): number {
+  return Math.min(windowWidth - sidebarWidthFor(windowWidth, prefs), MAX_CONTENT_WIDTH);
 }
 
 /**
@@ -71,9 +135,9 @@ export function frameWidthFor(windowWidth: number, collapsed: boolean): number {
  * `pageX` has to be offset by to land in the column's own coordinates. The
  * column is centered in what the sidebar leaves.
  */
-export function frameLeftFor(windowWidth: number, collapsed: boolean): number {
-  const sidebar = sidebarWidthFor(windowWidth, collapsed);
-  return sidebar + Math.max(0, Math.floor((windowWidth - sidebar - frameWidthFor(windowWidth, collapsed)) / 2));
+export function frameLeftFor(windowWidth: number, prefs: WidePrefs): number {
+  const sidebar = sidebarWidthFor(windowWidth, prefs);
+  return sidebar + Math.max(0, Math.floor((windowWidth - sidebar - frameWidthFor(windowWidth, prefs)) / 2));
 }
 
 /** The side menu's width: most of a phone, a fixed strip on anything wider. */
@@ -82,8 +146,8 @@ export function drawerWidthFor(windowWidth: number): number {
 }
 
 /** A month grid's cell: seven columns across the column, less its side margins. */
-export function monthCellSizeFor(windowWidth: number, sideMargin: number, sidebarCollapsed: boolean): number {
-  return Math.floor((frameWidthFor(windowWidth, sidebarCollapsed) - sideMargin * 2) / 7);
+export function monthCellSizeFor(windowWidth: number, sideMargin: number, prefs: WidePrefs): number {
+  return Math.floor((frameWidthFor(windowWidth, prefs) - sideMargin * 2) / 7);
 }
 
 /** A centered picker card (date, reminder, birthday): a phone's width less a margin, never past 380. */

@@ -1,11 +1,12 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useAskClaudeStore } from '../store/useAskClaudeStore';
 import { MenuPanel } from './MenuPanel';
 import { SidebarRail } from './SidebarRail';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { useColors } from '../theme/ThemeContext';
-import { SIDEBAR_RAIL_WIDTH, SIDEBAR_WIDTH } from '../utils/frameWidth';
+import { SIDEBAR_RAIL_WIDTH, sidebarOpenWidthFor } from '../utils/frameWidth';
+import { PaneDivider } from './PaneDivider';
 
 interface Props {
   activeTab: string;
@@ -21,16 +22,21 @@ interface Props {
  * (`MenuPanel`) on a flat surface: same rows, same find field, same hubs, so
  * nothing in the menu can exist in one and not the other. Narrower windows
  * keep the drawer and the tab bar. Folded (`sidebarCollapsed`) it is
- * `SidebarRail`, the same rows as icons.
+ * `SidebarRail`, the same rows as icons. Open, its right edge drags to resize
+ * it (`sidebarWidth`, `PaneDivider`); the strip that takes the drag sits just
+ * inside the edge, since a touch outside a view's bounds never reaches it.
  */
 export function Sidebar({ activeTab, onNavigate, onOpenSettings, onOpenSettingsEntry, onSearchEverything }: Props) {
   const colors = useColors();
   const collapsed = useSettingsStore(s => s.sidebarCollapsed);
+  const savedWidth = useSettingsStore(s => s.sidebarWidth);
+  const [liveWidth, setLiveWidth] = useState<number | null>(null);
+  const openWidth = liveWidth ?? sidebarOpenWidthFor(savedWidth);
   return (
     <View
       style={[
         styles.sidebar,
-        { width: collapsed ? SIDEBAR_RAIL_WIDTH : SIDEBAR_WIDTH },
+        { width: collapsed ? SIDEBAR_RAIL_WIDTH : openWidth },
         { backgroundColor: colors.bgSunken, borderRightColor: colors.separator },
       ]}
     >
@@ -52,6 +58,19 @@ export function Sidebar({ activeTab, onNavigate, onOpenSettings, onOpenSettingsE
         onOpenSettingsEntry={onOpenSettingsEntry}
         onSearchEverything={onSearchEverything}
       />
+      )}
+      {!collapsed && (
+        <PaneDivider
+          position={{ right: 0 }}
+          width={openWidth}
+          grows="right"
+          clamp={sidebarOpenWidthFor}
+          onLive={setLiveWidth}
+          onCommit={w => useSettingsStore.getState().setSidebarWidth(w)}
+          onReset={() => useSettingsStore.getState().setSidebarWidth(null)}
+          label="Sidebar width"
+          align="end"
+        />
       )}
     </View>
   );

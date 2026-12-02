@@ -1,9 +1,9 @@
 import React from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useFocusedRouteStore } from '../store/useFocusedRouteStore';
-import { useSettingsStore } from '../store/useSettingsStore';
 import { useTodayPaneStore } from '../store/useTodayPaneStore';
 import { floatingLayerInsetFor } from '../utils/twoPane';
+import { useWidePrefs } from '../hooks/useWidePrefs';
 
 /**
  * The box the app's floating bars (undo, the ready offer, the cook timer, the
@@ -23,11 +23,11 @@ import { floatingLayerInsetFor } from '../utils/twoPane';
 export function FloatingLayer({ children }: { children: React.ReactNode }) {
   const route = useFocusedRouteStore(s => s.route);
   const { width } = useWindowDimensions();
-  const sidebarCollapsed = useSettingsStore(s => s.sidebarCollapsed);
+  const widePrefs = useWidePrefs();
   const todayBoardPane = useTodayPaneStore(s => s.board);
   // A number in every case, never `undefined`: a style prop that goes from a
   // number to unset can leave a native view on its old value (see `AppFrame`).
-  const right = floatingLayerInsetFor(width, route, sidebarCollapsed, todayBoardPane);
+  const right = floatingLayerInsetFor(width, route, widePrefs, todayBoardPane);
   return (
     <View pointerEvents="box-none" style={[styles.layer, { right }]}>
       {children}

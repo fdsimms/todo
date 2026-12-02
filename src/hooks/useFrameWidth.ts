@@ -1,6 +1,6 @@
 import { useWindowDimensions } from 'react-native';
 import { frameLeftFor, frameWidthFor, sidebarWidthFor } from '../utils/frameWidth';
-import { useSettingsStore } from '../store/useSettingsStore';
+import { useWidePrefs } from './useWidePrefs';
 
 /**
  * The width of the column the app is drawn in, how far its left edge is from
@@ -12,10 +12,10 @@ import { useSettingsStore } from '../store/useSettingsStore';
  */
 export function useFrameWidth(): { width: number; left: number; sidebar: number } {
   const { width: windowWidth } = useWindowDimensions();
-  const collapsed = useSettingsStore(s => s.sidebarCollapsed);
+  const prefs = useWidePrefs();
   return {
-    width: frameWidthFor(windowWidth, collapsed),
-    left: frameLeftFor(windowWidth, collapsed),
-    sidebar: sidebarWidthFor(windowWidth, collapsed),
+    width: frameWidthFor(windowWidth, prefs),
+    left: frameLeftFor(windowWidth, prefs),
+    sidebar: sidebarWidthFor(windowWidth, prefs),
   };
 }
