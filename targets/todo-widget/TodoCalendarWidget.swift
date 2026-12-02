@@ -35,7 +35,6 @@ struct CalendarLine: Identifiable {
     let color: Color?
     /// A location, "Video call", or a task's category.
     let detail: String?
-    let completed: Bool
     let taskId: String?
     /// An event with a video-call link; the medium card marks it with a camera glyph.
     var videoCall: Bool = false
@@ -231,7 +230,11 @@ func buildCalendarDays(_ calendar: WidgetCalendar) -> [CalendarDayModel] {
         }
         // A task blocked out on the calendar is drawn once, as the task (the
         // same call buildDayTimeline makes), so its event was left out above.
-        let taskLines: [CalendarLine] = day.tasks.compactMap { task in
+        // A finished task is left off: the widget is for what's still ahead,
+        // and a struck-through line only took a row from one that isn't done.
+        // Its block stays hidden through blockIds, so it doesn't come back as
+        // a plain event.
+        let taskLines: [CalendarLine] = day.tasks.filter { !$0.completed }.compactMap { task in
             guard let taskStart = isoDate(task.start) else { return nil }
             return CalendarLine(
                 id: "task:\(task.id)",
@@ -241,7 +244,6 @@ func buildCalendarDays(_ calendar: WidgetCalendar) -> [CalendarDayModel] {
                 end: task.end.flatMap(isoDate),
                 color: nil,
                 detail: task.category,
-                completed: task.completed,
                 taskId: task.id
             )
         }
@@ -255,7 +257,6 @@ func buildCalendarDays(_ calendar: WidgetCalendar) -> [CalendarDayModel] {
                 end: event.end > event.start ? event.end : nil,
                 color: colorFor(event),
                 detail: detail,
-                completed: false,
                 taskId: nil,
                 videoCall: event.videoCall
             )
@@ -298,7 +299,6 @@ func gallerySampleCalendarDays(now: Date = Date()) -> [CalendarDayModel] {
             end: minutes.map { start.addingTimeInterval(TimeInterval($0 * 60)) },
             color: color,
             detail: detail,
-            completed: false,
             taskId: task ? id : nil,
             videoCall: video
         )
@@ -805,10 +805,7 @@ struct CalendarLineView: View {
                 .minimumScaleFactor(0.8)
             if line.kind == .task {
                 RoundedRectangle(cornerRadius: 3.5)
-                    .strokeBorder(line.completed ? palette.done : palette.textTertiary, lineWidth: 1.6)
-                    .background(
-                        RoundedRectangle(cornerRadius: 3.5).fill(line.completed ? palette.done : Color.clear)
-                    )
+                    .strokeBorder(palette.textTertiary, lineWidth: 1.6)
                     .frame(width: 12, height: 12)
             } else {
                 RoundedRectangle(cornerRadius: 2)
@@ -817,8 +814,7 @@ struct CalendarLineView: View {
             }
             Text(line.title)
                 .font(.system(size: 13, weight: line.kind == .event ? .semibold : .medium))
-                .foregroundColor(line.completed ? palette.textTertiary : palette.text)
-                .strikethrough(line.completed)
+                .foregroundColor(palette.text)
                 .lineLimit(1)
         }
     }
@@ -838,17 +834,13 @@ struct CalendarCardView: View {
         HStack(spacing: 6) {
             if line.kind == .task {
                 RoundedRectangle(cornerRadius: 3.5)
-                    .strokeBorder(line.completed ? palette.done : palette.textTertiary, lineWidth: 1.6)
-                    .background(
-                        RoundedRectangle(cornerRadius: 3.5).fill(line.completed ? palette.done : Color.clear)
-                    )
+                    .strokeBorder(palette.textTertiary, lineWidth: 1.6)
                     .frame(width: 12, height: 12)
             }
             VStack(alignment: .leading, spacing: 0) {
                 Text(line.title)
                     .font(.system(size: 13, weight: .semibold))
-                    .foregroundColor(line.completed ? palette.textTertiary : palette.text)
-                    .strikethrough(line.completed)
+                    .foregroundColor(palette.text)
                     .lineLimit(1)
                 Text(subtitle)
                     .font(.system(size: 11.5))
