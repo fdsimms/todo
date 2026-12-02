@@ -158,12 +158,36 @@ function show(value: unknown, dayOf: (iso: string) => string, key = '', names?: 
   return String(value);
 }
 
+/**
+ * Every blocker a version of a task holds, first one first: the two fields
+ * read as one list, as `blockerIdsOf` (src/utils/blocking.ts) reads them.
+ */
+function blockerList(side: Record<string, unknown>): string[] {
+  const ids = [side.blockedById, ...(Array.isArray(side.blockedByIds) ? side.blockedByIds : [])];
+  return [...new Set(ids.filter((id): id is string => typeof id === 'string' && id !== ''))];
+}
+
 function fieldChanges(entry: AgentLedgerEntry, dayOf: (iso: string) => string, names?: NameLookup): string[] {
   const revert = entry.revert;
   if (!revert) return [];
-  return Object.keys(revert.after)
-    .filter(k => FIELD_NAMES[k])
-    .map(k => `${FIELD_NAMES[k]} from ${show(revert.before[k], dayOf, k, names)} to ${show(revert.after[k], dayOf, k, names)}`);
+  const lines: string[] = [];
+  let blockersDone = false;
+  for (const k of Object.keys(revert.after)) {
+    if (!FIELD_NAMES[k]) continue;
+    // One "waits on" line for the whole list, never one per field.
+    if (k === 'blockedById' || k === 'blockedByIds') {
+      if (blockersDone) continue;
+      blockersDone = true;
+      const before = blockerList(revert.before);
+      const after = blockerList(revert.after);
+      if (JSON.stringify(before) !== JSON.stringify(after)) {
+        lines.push(`waits on from ${show(before, dayOf, 'blockedByIds', names)} to ${show(after, dayOf, 'blockedByIds', names)}`);
+      }
+      continue;
+    }
+    lines.push(`${FIELD_NAMES[k]} from ${show(revert.before[k], dayOf, k, names)} to ${show(revert.after[k], dayOf, k, names)}`);
+  }
+  return lines;
 }
 
 /**

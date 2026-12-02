@@ -89,6 +89,16 @@ describe('describeEffects, field changes', () => {
     expect(lines).toEqual(['Change "Pay rent": project from nothing to "Home"; waits on from none to "Find lease"']);
   });
 
+  it('reads the two blocker fields as one list, so an unchanged first blocker still shows', () => {
+    const title: Record<string, string> = { a: 'Deploy', b: 'Turn on Pages', c: 'Allow your email' };
+    const names = { project: () => undefined, task: (id: string) => title[id], stack: () => undefined };
+    const added = describeEffects([entry({ blockedById: 'a', blockedByIds: ['b'] }, { blockedById: 'a', blockedByIds: ['b', 'c'] })], dayOf, names);
+    expect(added).toEqual(['Change "Pay rent": waits on from "Deploy", "Turn on Pages" to "Deploy", "Turn on Pages", "Allow your email"']);
+    // Both fields changing is still one line, not two half-lists.
+    const swapped = describeEffects([entry({ blockedById: 'a', blockedByIds: [] }, { blockedById: 'b', blockedByIds: ['c'] })], dayOf, names);
+    expect(swapped).toEqual(['Change "Pay rent": waits on from "Deploy" to "Turn on Pages", "Allow your email"']);
+  });
+
   it('names fields it used to drop, and labels weekdays, priority and a reminder time', () => {
     const lines = describeEffects([entry(
       { weatherWait: null, recurrenceDays: [1], priority: 1, reminderTime: null },
