@@ -147,7 +147,9 @@ export function WorkoutOverview({ recent, live, onSeeAll, onOpenRoutine, refresh
           {week.days.map(d => (
             <View key={d.key} style={styles.day}>
               <Text style={[styles.dayLetter, d.today && styles.dayToday]}>{d.letter}</Text>
-              <View style={[styles.dot, d.done && styles.dotDone]} />
+              <View style={[styles.dot, d.done && styles.dotDone]}>
+                {d.done && <Ionicons name="checkmark" size={iconSize.sm} color={colors.onAccent} />}
+              </View>
             </View>
           ))}
         </View>
@@ -228,7 +230,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   day: { alignItems: 'center', gap: spacing.xs, flex: 1 },
   dayLetter: { color: colors.textSecondary, fontSize: font.xs },
   dayToday: { color: colors.accentText, fontWeight: fontWeight.semibold },
-  dot: { width: 28, height: 28, borderRadius: 14, borderWidth: 1.5, borderColor: colors.controlBorder },
+  dot: { width: 28, height: 28, borderRadius: 14, borderWidth: 1.5, borderColor: colors.controlBorder, alignItems: 'center', justifyContent: 'center' },
   dotDone: { backgroundColor: colors.accent, borderColor: colors.accent },
   tiles: { marginTop: spacing.md },
   recent: { gap: spacing.sm },
