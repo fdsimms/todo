@@ -1315,6 +1315,14 @@ interface SettingsStore {
    */
   workoutHealthWrite: boolean;
   /**
+   * Send each finished workout to a Google Sheet, through the Apps Script
+   * web app at `workoutSheetUrl` (`src/services/workoutSheet.ts`). Off by
+   * default and device-local: it says what this phone may send somewhere, and
+   * the address is half the credential (the token is in the keychain).
+   */
+  workoutSheetEnabled: boolean;
+  workoutSheetUrl: string;
+  /**
    * `healthFoodWriteRefusalSeen` for workouts: the person has been told once
    * that Health is refusing the workouts this app writes, and nothing has gone
    * in since. Its own flag because workout sharing is allowed or refused apart
@@ -2557,6 +2565,8 @@ interface SettingsStore {
   setHealthWriteEnabled: (on: boolean) => void;
   setHealthFoodWriteRefusalSeen: (seen: boolean) => void;
   setWorkoutHealthWrite: (on: boolean) => void;
+  setWorkoutSheetEnabled: (on: boolean) => void;
+  setWorkoutSheetUrl: (address: string) => void;
   setHealthWorkoutWriteRefusalSeen: (seen: boolean) => void;
   setHealthWriteNutrients: (keys: NutrientKey[]) => void;
   setKeepOpenAfterFoodLog: (on: boolean) => void;
@@ -2995,6 +3005,8 @@ const DEFAULT_SETTINGS = {
   healthWriteEnabled: false,
   healthFoodWriteRefusalSeen: false,
   workoutHealthWrite: false,
+  workoutSheetEnabled: false,
+  workoutSheetUrl: '',
   healthWorkoutWriteRefusalSeen: false,
   weightUnit: 'kg' as WeightUnit,
   waterUnit: 'ml' as WaterUnit,
@@ -3499,6 +3511,8 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
   healthWriteEnabled: false,
   healthFoodWriteRefusalSeen: false,
   workoutHealthWrite: false,
+  workoutSheetEnabled: false,
+  workoutSheetUrl: '',
   healthWorkoutWriteRefusalSeen: false,
   weightUnit: 'kg',
   waterUnit: 'ml',
@@ -4007,6 +4021,8 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
     const healthWriteEnabled = dbGetSetting('healthWriteEnabled') === 'true';
     const healthFoodWriteRefusalSeen = dbGetSetting('healthFoodWriteRefusalSeen') === 'true';
     const workoutHealthWrite = dbGetSetting('workoutHealthWrite') === 'true';
+    const workoutSheetEnabled = dbGetSetting('workoutSheetEnabled') === 'true';
+    const workoutSheetUrl = dbGetSetting('workoutSheetUrl') ?? '';
     const healthWorkoutWriteRefusalSeen = dbGetSetting('healthWorkoutWriteRefusalSeen') === 'true';
     // Anything that isn't 'lb' reads as kilograms, so a stored value from a
     // future unit this build doesn't know about degrades to the default rather
@@ -4856,6 +4872,8 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
       workoutHealthWrite,
       workoutLiveActivity,
       workoutsEnabled,
+      workoutSheetEnabled,
+      workoutSheetUrl,
       workoutUnit,
       initialized: true,
     }));
@@ -6794,6 +6812,17 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
   setWorkoutHealthWrite(on: boolean) {
     dbSetSetting('workoutHealthWrite', on ? 'true' : 'false');
     set({ workoutHealthWrite: on });
+  },
+
+  setWorkoutSheetEnabled(on: boolean) {
+    dbSetSetting('workoutSheetEnabled', on ? 'true' : 'false');
+    set({ workoutSheetEnabled: on });
+  },
+
+  setWorkoutSheetUrl(address: string) {
+    const trimmed = address.trim();
+    dbSetSetting('workoutSheetUrl', trimmed);
+    set({ workoutSheetUrl: trimmed });
   },
 
   setHealthWorkoutWriteRefusalSeen(seen: boolean) {

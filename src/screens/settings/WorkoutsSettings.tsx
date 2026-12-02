@@ -10,6 +10,7 @@ import { REST_SECONDS_MAX, REST_SECONDS_MIN, formatRestSeconds, weightFromDispla
 import { WORKOUT_BODYWEIGHT_RANGE_KG } from '../../utils/workoutBodyweight';
 import { describeMaxHeartRate, resolveMaxHeartRate } from '../../utils/heartRateZones';
 import { SettingsSection } from './SettingsSection';
+import { WorkoutSheetSettings } from './WorkoutSheetSettings';
 import { SettingsRow } from './SettingsRow';
 import { SettingsSegments } from './SettingsSegments';
 import { makeSettingsStyles } from './settingsStyles';
@@ -172,6 +173,7 @@ export function WorkoutsSettings() {
           </>
         )}
       </SettingsSection>
+      <WorkoutSheetSettings />
       <MaxHeartRateSheet
         visible={Platform.OS === 'ios' && maxHeartRateOpen}
         onClose={() => setMaxHeartRateOpen(false)}
