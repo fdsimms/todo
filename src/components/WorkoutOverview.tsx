@@ -3,8 +3,7 @@ import { ScrollView, StyleSheet, Text, TouchableOpacity, View, type RefreshContr
 import { addDays } from 'date-fns/addDays';
 import { format } from 'date-fns/format';
 import { useColors } from '../theme/ThemeContext';
-import Ionicons from '@expo/vector-icons/Ionicons';
-import { font, fontWeight, iconSize, interaction, radius, spacing, type Colors } from '../theme';
+import { font, fontWeight, interaction, radius, spacing, type Colors } from '../theme';
 import { useWorkoutStore } from '../store/useWorkoutStore';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { useWorkoutStats } from '../hooks/useWorkoutStats';
@@ -25,7 +24,7 @@ interface Props {
   /** Whether a workout is in progress: the screen's own card already says so above every view, so no start card here. */
   live: boolean;
   onSeeAll: () => void;
-  /** Opens a routine's page; the Up next card's name and exercises are the button. */
+  /** Opens a routine's page; the Up next card's View routine button. The rest of the card starts the workout. */
   onOpenRoutine: (routineId: string) => void;
   refreshControl?: React.ReactElement<RefreshControlProps>;
   bottomPadding: number;
@@ -73,6 +72,12 @@ export function WorkoutOverview({ recent, live, onSeeAll, onOpenRoutine, refresh
     return routine ? { routine, tag: 'Up next', programId: null } : null;
   }, [programs, currentProgramId, sessions, routines, finished]);
 
+  const begin = () => {
+    haptics.tap();
+    if (next?.programId) startWorkout({ programId: next.programId });
+    else startWorkout({ routineId: next?.routine.id ?? null });
+  };
+
   // ==== this week ====
   const week = useMemo(() => {
     const weekKey = weekKeyOf(todayKey, weekStartsOn);
@@ -108,37 +113,38 @@ export function WorkoutOverview({ recent, live, onSeeAll, onOpenRoutine, refresh
       showsVerticalScrollIndicator={false}
     >
       {!live && (
-        <View style={styles.card}>
-          <TouchableOpacity
-            disabled={!next}
-            onPress={() => next && onOpenRoutine(next.routine.id)}
-            activeOpacity={interaction.activeOpacity}
-            accessibilityRole="button"
-            accessibilityLabel={next ? `Open routine ${next.routine.name}` : undefined}
-          >
-            <Text style={styles.tag}>{next ? next.tag : 'Ready when you are'}</Text>
-            <View style={styles.titleRow}>
-              <Text style={styles.heroTitle}>{next ? next.routine.name : 'Empty workout'}</Text>
-              {next && <Ionicons name="chevron-forward" size={iconSize.md} color={colors.textSecondary} style={styles.chevron} />}
-            </View>
-            <Text style={styles.detail}>
-              {next
-                ? describeRoutine(next.routine.items, id => catalogExercise(exercises, id)?.primaryMuscles ?? [])
-                : 'Add exercises as you go.'}
-            </Text>
-          </TouchableOpacity>
-          <InlineAction
-            icon="play"
-            label="Start workout"
-            style={styles.start}
-            onPress={() => {
-              haptics.tap();
-              if (next?.programId) startWorkout({ programId: next.programId });
-              else startWorkout({ routineId: next?.routine.id ?? null });
-            }}
-            accessibilityLabel={next ? `Start ${next.routine.name}` : 'Start an empty workout'}
-          />
-        </View>
+        <TouchableOpacity
+          style={styles.card}
+          onPress={begin}
+          activeOpacity={interaction.activeOpacity}
+          accessibilityRole="button"
+          accessibilityLabel={next ? `Start ${next.routine.name}` : 'Start an empty workout'}
+        >
+          <Text style={styles.tag}>{next ? next.tag : 'Ready when you are'}</Text>
+          <Text style={styles.heroTitle}>{next ? next.routine.name : 'Empty workout'}</Text>
+          <Text style={styles.detail}>
+            {next
+              ? describeRoutine(next.routine.items, id => catalogExercise(exercises, id)?.primaryMuscles ?? [])
+              : 'Add exercises as you go.'}
+          </Text>
+          <View style={styles.actions}>
+            <InlineAction
+              icon="play"
+              label="Start workout"
+              onPress={begin}
+              accessibilityLabel={next ? `Start ${next.routine.name}` : 'Start an empty workout'}
+            />
+            {next && (
+              <InlineAction
+                variant="neutral"
+                icon="list"
+                label="View routine"
+                onPress={() => onOpenRoutine(next.routine.id)}
+                accessibilityLabel={`Open routine ${next.routine.name}`}
+              />
+            )}
+          </View>
+        </TouchableOpacity>
       )}
 
       {heading('This week')}
@@ -210,11 +216,9 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     color: colors.textSecondary, fontSize: font.xxs, fontWeight: fontWeight.semibold,
     letterSpacing: 0.8, textTransform: 'uppercase',
   },
-  titleRow: { flexDirection: 'row', alignItems: 'center', marginTop: spacing.xs },
-  heroTitle: { flex: 1, color: colors.text, fontSize: font.xl, fontWeight: fontWeight.bold },
-  chevron: { marginLeft: spacing.xs },
+  heroTitle: { color: colors.text, fontSize: font.xl, fontWeight: fontWeight.bold, marginTop: spacing.xs },
   detail: { color: colors.textSecondary, fontSize: font.sm, marginTop: spacing.xxs },
-  start: { alignSelf: 'flex-start', marginTop: spacing.smd },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm, marginTop: spacing.smd },
   headingRow: {
     flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between',
     marginTop: spacing.lg, marginBottom: spacing.sm, paddingHorizontal: spacing.xs,
