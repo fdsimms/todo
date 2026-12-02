@@ -552,20 +552,26 @@ struct CalendarWidgetEntryView: View {
                 if shown.isEmpty && pill == nil {
                     nothingLeft(today: today, tomorrow: tomorrow, palette: palette, expanded: true)
                 } else {
-                    if let pill { allDayPill(pill, palette: palette) }
+                    if let pill {
+                        allDayPill(pill, palette: palette)
+                            .padding(.trailing, addButtonReserve)
+                    }
                     if shown.isEmpty {
                         Text(today.lines.isEmpty ? "Nothing else scheduled" : "Nothing else today")
                             .font(.system(size: 12, weight: .medium))
                             .foregroundColor(palette.textTertiary)
                             .padding(.leading, 4)
                     }
-                    ForEach(shown) { line in
+                    ForEach(Array(shown.enumerated()), id: \.element.id) { index, line in
+                        // The button sits over the first row, so that row gives up its trailing edge.
                         cardLink(line, day: today, palette: palette)
+                            .padding(.trailing, index == 0 && pill == nil ? addButtonReserve : 0)
                     }
                 }
                 Spacer(minLength: 0)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            .overlay(alignment: .topTrailing) { addButton(palette: palette) }
         }
         .padding(.horizontal, WidgetLayout.horizontalPadding)
         .padding(.vertical, WidgetLayout.topPadding)
@@ -600,6 +606,7 @@ struct CalendarWidgetEntryView: View {
                             .foregroundColor(palette.accent)
                     }
                 }
+                addButton(palette: palette)
             }
             VStack(alignment: .leading, spacing: 5) {
                 ForEach(todayPills) { allDayPill($0, palette: palette) }
@@ -643,6 +650,23 @@ struct CalendarWidgetEntryView: View {
     }
 
     // ---- pieces ----
+
+    /// Width the first row on the medium gives up so its text stops short of the button.
+    private var addButtonReserve: CGFloat { WidgetLayout.headerHeight + 6 }
+
+    /// The same quick-add plus the Today widget has: a Link into the app's add
+    /// sheet. Written inline for the reason `cardLink` is (see WidgetHeaderView).
+    private func addButton(palette: WidgetPalette) -> some View {
+        Link(destination: quickAddURL) {
+            // See AddButtonShape: the plus is a hole, not a white glyph.
+            AddButtonShape()
+                .fill(palette.accent, style: FillStyle(eoFill: true))
+                .frame(width: WidgetLayout.headerHeight, height: WidgetLayout.headerHeight)
+                .contentShape(Circle())
+        }
+        .widgetAccentable()
+        .accessibilityLabel("Add task")
+    }
 
     private func weekday(_ day: CalendarDayModel) -> String {
         (dayKeyDate(day.key) ?? entry.date).formatted(.dateTime.weekday(.wide))

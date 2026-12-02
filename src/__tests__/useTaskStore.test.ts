@@ -6762,7 +6762,8 @@ describe('checkTravelTasks', () => {
     expect(task.reminderTime).toBe(new Date(2026, 9, 5, 13, 30, 0).toISOString());
     // Measured back from the event's start, so a zone change must not move it.
     expect(task.reminderTimeAnchor).toBe('fixed');
-    expect(task.windowEnd).toBe('14:00');
+    // Closes when the event ends (15:00), not when it starts (14:00).
+    expect(task.windowEnd).toBe('15:00');
     expect(task.location).toBe('123 Main St');
     expect(task.category).toBe('Calendar');
     expect(task.dueDate).not.toBeNull();
