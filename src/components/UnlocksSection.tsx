@@ -49,6 +49,7 @@ import { TaskRelationPickerSheet } from './TaskRelationPickerSheet';
 import { TextField } from './TextField';
 import { Toggle } from './Toggle';
 import { UnlockLeaveOutSheet } from './UnlockLeaveOutSheet';
+import { UnlockWorkSheet } from './UnlockWorkSheet';
 import { LockedProgress, UnlockHead, unlockSubtitle } from './UnlockProgress';
 import { HoverTouchable } from './HoverTouchable';
 
@@ -127,6 +128,9 @@ export function UnlocksSection({ tasks, entries, guardedByRewards }: Props) {
   const [habitPickerOpen, setHabitPickerOpen] = useState(false);
   const [taskPickerOpen, setTaskPickerOpen] = useState(false);
   const [leaveOutOpen, setLeaveOutOpen] = useState(false);
+  // The unlock the "what counts" sheet is about stays set after it closes, so its list holds while it slides away.
+  const [whatCountsId, setWhatCountsId] = useState<string | null>(null);
+  const [whatCountsOpen, setWhatCountsOpen] = useState(false);
   const stackTitles = useTaskGroupStore(useShallow(s => Object.fromEntries(s.groups.map(g => [g.id, g.title]))));
   const projectTitles = useProjectStore(useShallow(s => Object.fromEntries(s.projects.map(p => [p.id, p.title]))));
   const [revealed, setRevealed] = useState<ReadonlySet<string>>(new Set());
@@ -474,6 +478,7 @@ export function UnlocksSection({ tasks, entries, guardedByRewards }: Props) {
             share={status.share}
             coinsShort={status.coinsShort}
             pendingTitles={status.pending.map(t => displayTitleFor(t))}
+            onSeeWhatCounts={() => { setWhatCountsId(unlock.id); setWhatCountsOpen(true); }}
           />
         )}
         {status.kind === 'open' && !play.running && (
@@ -573,6 +578,12 @@ export function UnlocksSection({ tasks, entries, guardedByRewards }: Props) {
         value={fields.ignoreList ?? null}
         onChange={next => set('ignoreList', next)}
         addingRefused={editingLocked}
+      />
+      <UnlockWorkSheet
+        visible={whatCountsOpen}
+        onClose={() => setWhatCountsOpen(false)}
+        unlock={unlocks.find(u => u.id === whatCountsId) ?? null}
+        world={world}
       />
       <TaskRelationPickerSheet
         visible={taskPickerOpen}

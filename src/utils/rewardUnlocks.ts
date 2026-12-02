@@ -482,13 +482,104 @@ export interface UnlockWorld {
  * its window or target from.
  */
 export function workCoinsToday(unlock: Pick<RewardUnlock, 'ignoreAfter' | 'ignoreList'>, world: UnlockWorld): { earned: number; open: number } {
-  const cutoff = unlock.ignoreAfter;
-  const list = unlock.ignoreList;
   const byId = new Map(world.tasks.map(t => [t.id, t]));
-  const skipTask = (t: Task) => isQuotaTask(t) || isIgnoredByList(t, list) || (!!cutoff && isAfterCutoff(t, cutoff, world.todayStart));
+  const skipTask = (t: Task) => leftOutReason(unlock, t, world.todayStart) !== null;
   return {
     earned: coinsEarnedToday(world.entries, world.todayStart, taskId => { const t = byId.get(taskId); return !!t && skipTask(t); }),
     open: coinsStillOpenToday(world.onToday, skipTask),
+  };
+}
+
+/** Why a task is on neither side of an unlock's share. */
+export type LeftOutReason = 'target' | 'list' | 'cutoff';
+
+/**
+ * Whether, and why, a task is left out of an unlock's share. The one place the
+ * three leave-out rules are decided, so `workCoinsToday` (the percentage) and
+ * `unlockWorkBreakdown` (the list behind it) can't disagree.
+ */
+export function leftOutReason(unlock: Pick<RewardUnlock, 'ignoreAfter' | 'ignoreList'>, task: Task, todayStart: Date): LeftOutReason | null {
+  if (isQuotaTask(task)) return 'target';
+  if (isIgnoredByList(task, unlock.ignoreList)) return 'list';
+  if (unlock.ignoreAfter && isAfterCutoff(task, unlock.ignoreAfter, todayStart)) return 'cutoff';
+  return null;
+}
+
+/** One line in the "what counts" sheet. `task` is null when the row is gone (purged) or the coins have no task. */
+export interface WorkRow {
+  key: string;
+  task: Task | null;
+  coins: number;
+  /** An "Also needs" task of the unlock, still to do. */
+  required: boolean;
+}
+
+export interface LeftOutRow {
+  key: string;
+  task: Task;
+  /** 'trivial' is a task rated trivial: it pays nothing, so it is on neither side. */
+  reason: LeftOutReason | 'trivial';
+}
+
+export interface UnlockWorkBreakdown {
+  /** Open tasks that would still add to the share, required ones on top, then biggest first. */
+  todo: WorkRow[];
+  /** Coins earned today that count, by task, biggest first. */
+  done: WorkRow[];
+  /** Today's tasks (open or done) that don't count, with why. */
+  leftOut: LeftOutRow[];
+  todoCoins: number;
+  doneCoins: number;
+}
+
+/**
+ * The tasks behind an unlock's percentage: what is still to do, what has
+ * counted, and what is left out and why. It reads the same rules as
+ * `workCoinsToday`, so `todoCoins` and `doneCoins` equal its `open` and
+ * `earned`. A required task still to do is listed even when it pays nothing,
+ * since it holds the unlock shut either way.
+ */
+export function unlockWorkBreakdown(unlock: RewardUnlock, world: UnlockWorld): UnlockWorkBreakdown {
+  const byId = new Map(world.tasks.map(t => [t.id, t]));
+  const required = new Set(requiredToday(unlock.requiredTaskIds, world.tasks, world.onToday, world.todayStart).pending.map(t => t.id));
+  const todo: WorkRow[] = [];
+  const leftOut: LeftOutRow[] = [];
+  for (const t of world.onToday) {
+    if (t.completed || t.parentId || isNegativeTask(t)) continue;
+    const reason = leftOutReason(unlock, t, world.todayStart);
+    if (reason) { leftOut.push({ key: t.id, task: t, reason }); continue; }
+    const coins = baseCoinsFor(t) + bountyCoinsFor(t);
+    if (coins <= 0 && !required.has(t.id)) { leftOut.push({ key: t.id, task: t, reason: 'trivial' }); continue; }
+    todo.push({ key: t.id, task: t, coins, required: required.has(t.id) });
+  }
+  const from = world.todayStart.getTime();
+  const to = addDays(world.todayStart, 1).getTime();
+  const doneByTask = new Map<string, WorkRow>();
+  for (const e of world.entries) {
+    if (e.kind !== 'earn' || isBalanceReset(e)) continue;
+    const when = Date.parse(e.at);
+    if (when < from || when >= to) continue;
+    const task = e.taskId ? byId.get(e.taskId) ?? null : null;
+    const reason = task ? leftOutReason(unlock, task, world.todayStart) : null;
+    if (task && reason) {
+      if (!leftOut.some(r => r.key === task.id)) leftOut.push({ key: task.id, task, reason });
+      continue;
+    }
+    const coins = e.amount - Math.min(e.amount, e.streakBonus ?? 0);
+    if (coins <= 0) continue;
+    const key = e.taskId ?? 'other';
+    const row = doneByTask.get(key);
+    if (row) row.coins += coins; else doneByTask.set(key, { key, task, coins, required: false });
+  }
+  const byCoins = (a: WorkRow, b: WorkRow) => Number(b.required) - Number(a.required) || b.coins - a.coins;
+  todo.sort(byCoins);
+  const done = [...doneByTask.values()].sort(byCoins);
+  return {
+    todo,
+    done,
+    leftOut,
+    todoCoins: todo.reduce((n, r) => n + r.coins, 0),
+    doneCoins: done.reduce((n, r) => n + r.coins, 0),
   };
 }
 
