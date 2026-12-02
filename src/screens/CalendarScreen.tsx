@@ -1154,6 +1154,7 @@ export function CalendarScreen() {
           scroll, so they stay in view while the hours move, as in Google Calendar. */}
       {viewMode === 'threeDay' && (
         <MultiDayHeader
+          key={multiDayColumns[0]?.key}
           columns={multiDayColumns}
           eventColor={multiDayEventColor}
           onPressDay={key => { haptics.tap(); setSelectedKey(key); setViewMode('day'); }}
