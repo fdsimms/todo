@@ -1,0 +1,4 @@
+{
+  "message": "Fixed the workout Lock Screen card after a rest ends: the count-up timer no longer shows a stray \"+\" far from the numbers",
+  "date": "2026-12-02"
+}
