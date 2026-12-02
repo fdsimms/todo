@@ -12,6 +12,7 @@ import {
   draggedRange,
   dayLengthMinutes,
   laneBox,
+  railInsetFor,
   RAIL_HEADER_MINUTES,
   slotMinutesAt,
   type DayTimeline as DayTimelineData,
@@ -84,7 +85,7 @@ interface Props {
   /** An empty stretch of a column tapped, with the minute it snaps to and the touch's page position. */
   onPressSlot?: (dayKey: string, minutes: number, pageX: number, pageY: number) => void;
   /**
-   * A dashed block for the slot a menu is open on, so the tap's landing spot
+   * A tinted block for the slot a menu is open on, so the tap's landing spot
    * stays visible under the popover. Minutes count from that day's start.
    */
   placeholder?: { dayKey: string; minutes: number } | null;
@@ -485,6 +486,7 @@ export function MultiDayTimeline({
                       styles.placeholder,
                       {
                         top: at(placeholder.minutes),
+                        left: railInsetFor(column.timeline.entries, placeholder.minutes, placeholder.minutes + PLACEHOLDER_MINUTES) * RAIL_STEP,
                         height: Math.max(
                           MIN_BLOCK_HEIGHT,
                           (Math.min(PLACEHOLDER_MINUTES, lastMinute - placeholder.minutes) / 60) * HOUR_HEIGHT - BLOCK_GAP,
@@ -514,6 +516,7 @@ export function MultiDayTimeline({
                         drag.kind === 'create' ? styles.placeholder : [styles.block, styles.blockEvent, styles.ghost],
                         drag.kind !== 'create' && draggedTint !== null && { backgroundColor: draggedTint, borderLeftColor: draggedColor },
                         { top: at(drag.range.start), height },
+                        drag.kind === 'create' && { left: railInsetFor(column.timeline.entries, drag.range.start, drag.range.end) * RAIL_STEP },
                       ]}
                     >
                       <Text style={drag.kind === 'create' ? styles.placeholderTime : styles.ghostTime} numberOfLines={2}>
@@ -641,6 +644,8 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     position: 'absolute',
     left: 0,
     right: 0,
+    // No height of its own, so the rule sits at the hour's offset with the label centered on it.
+    height: 0,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,
@@ -745,9 +750,8 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     left: 0,
     right: 0,
     borderRadius: radius.sm,
-    borderWidth: 1.5,
-    borderStyle: 'dashed',
-    borderColor: colors.accent,
+    borderLeftWidth: 2,
+    borderLeftColor: colors.accent,
     zIndex: 1000,
     backgroundColor: colors.accentSubtle,
     paddingHorizontal: 4,

@@ -9,6 +9,7 @@ import {
   draggedRange,
   dayLengthMinutes,
   laneBox,
+  railInsetFor,
   RAIL_HEADER_MINUTES,
   slotMinutesAt,
   type DayTimeline as DayTimelineData,
@@ -64,7 +65,7 @@ interface Props {
    */
   onPressSlot?: (minutes: number, pageX: number, pageY: number) => void;
   /**
-   * Minutes from `dayStart` to draw a dashed placeholder at, for the slot a
+   * Minutes from `dayStart` to draw a tinted placeholder at, for the slot a
    * tap is choosing between a task and an event for. Drawn an hour long, the
    * default length of a new event. Null when nothing is being placed.
    */
@@ -326,6 +327,7 @@ export function DayTimeline({
               styles.placeholder,
               {
                 top: offsetFor(placeholderMinutes),
+                left: railInsetFor(entries, placeholderMinutes, placeholderMinutes + PLACEHOLDER_MINUTES) * RAIL_STEP,
                 height: Math.max(
                   MIN_BLOCK_HEIGHT,
                   (Math.min(PLACEHOLDER_MINUTES, lastMinute - placeholderMinutes) / 60) * HOUR_HEIGHT - BLOCK_GAP,
@@ -451,6 +453,7 @@ export function DayTimeline({
                 drag.kind === 'create' ? styles.placeholder : [styles.block, styles.blockEvent, styles.ghost],
                 drag.kind !== 'create' && draggedTint !== null && { backgroundColor: draggedTint, borderLeftColor: draggedColor },
                 { top: offsetFor(drag.range.start), height },
+                drag.kind === 'create' && { left: railInsetFor(entries, drag.range.start, drag.range.end) * RAIL_STEP },
               ]}
             >
               <Text style={drag.kind === 'create' ? styles.placeholderTime : styles.ghostTime} numberOfLines={1}>
@@ -507,6 +510,8 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     position: 'absolute',
     left: 0,
     right: 0,
+    // No height of its own, so the rule sits at the hour's offset with the label centered on it.
+    height: 0,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
@@ -575,16 +580,15 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   railLineTask: {
     backgroundColor: colors.accent,
   },
-  // A dashed outline rather than a fill, so it reads as "something goes here"
+  // A tinted fill with an accent edge, so it reads as "something goes here"
   // and not as a task or event that already exists.
   placeholder: {
     position: 'absolute',
     left: 0,
     right: spacing.xs,
     borderRadius: radius.sm,
-    borderWidth: 1.5,
-    borderStyle: 'dashed',
-    borderColor: colors.accent,
+    borderLeftWidth: 2,
+    borderLeftColor: colors.accent,
     backgroundColor: colors.accentSubtle,
     paddingHorizontal: spacing.xsm,
     paddingVertical: 3,

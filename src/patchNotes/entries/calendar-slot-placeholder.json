@@ -1,1 +1,1 @@
-{ "message": "Tapping a time on the Calendar's day view now shows a dashed block at that time while you choose between a new task and a new event.", "date": "2026-10-12" }
+{ "message": "On the Calendar, the block shown when you tap a time slot now has a solid edge, stays clear of all-day event lines, and lines up with its time on the grid. The hour lines now sit exactly at their hour too.", "date": "2026-12-02" }
