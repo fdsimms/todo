@@ -8897,6 +8897,11 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
 
       const leaveMs = Date.parse(match.leaveAt);
       const startMs = Date.parse(match.event.start);
+      // The row stays until the event is over, not until it starts: running
+      // late is still a reason to see it. An end that isn't after the start
+      // (all-day or malformed) falls back to the start.
+      const endMs = Date.parse(match.endsAt);
+      const windowEnd = dateToHHMM(new Date(endMs > startMs ? endMs : startMs));
       // Judged over the trip itself, leaving to arriving — see alertOverlaps.
       // Live incidents only count for a trip leaving today (see journeyDisruptions).
       const disruptions = journeyDisruptions(
@@ -8928,6 +8933,8 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
           if ((existing.notes ?? '') !== notes) patch.notes = notes;
           if (existing.reminderTime !== match.leaveAt) patch.reminderTime = match.leaveAt;
           if (existing.reminderTimeAnchor !== 'fixed') patch.reminderTimeAnchor = 'fixed';
+          // Rows written when the window closed at the event's start move to its end.
+          if (existing.windowEnd !== windowEnd) patch.windowEnd = windowEnd;
           // The reminder's body leads with the note, which no field holds, so a
           // change to it alone (the same headline under a new effect) would
           // leave the scheduled one stale. A patch reschedules through
@@ -8949,10 +8956,10 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
           // Leaving is measured back from the event's start, which is a moment
           // and not a clock time: a zone change must not move it (#1205).
           reminderTimeAnchor: 'fixed',
-          // The event's start as the window's close, so the row expires once
-          // leaving is no longer possible and the user's expiry setting
-          // decides what happens to it then.
-          windowEnd: dateToHHMM(new Date(startMs)),
+          // The event's end as the window's close, so the row expires once the
+          // event is over and the user's expiry setting decides what happens
+          // to it then.
+          windowEnd,
           category: settings.travelTaskCategory,
           // Written pinned when leaving is early (Settings, Leave-by reminders).
           // Only here, on creation: a pin the person removes is not put back.
