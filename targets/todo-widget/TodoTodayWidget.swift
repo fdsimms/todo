@@ -447,7 +447,8 @@ struct TodoTodayWidgetEntryView: View {
         // Small is one column; medium and large are two.
         let columns = family == .systemSmall ? 1 : 2
         // The next meeting takes the grid's last slot, so one task fewer fits.
-        let event = nextEvent
+        // The small size leaves it out: those rows are all tasks.
+        let event = family == .systemSmall ? nil : nextEvent
         let capacity = perColumn * columns - (event == nil ? 0 : 1)
         let shown = Array(tasks.prefix(max(0, capacity)))
         let leftColumn = Array(shown.prefix(perColumn))
