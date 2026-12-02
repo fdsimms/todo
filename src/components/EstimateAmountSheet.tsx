@@ -7,6 +7,7 @@ import { font, fontWeight, interaction, radius, spacing, type Colors } from '../
 import { haptics } from '../utils/haptics';
 import {
   ESTIMATE_AMOUNTS,
+  COUNT_PLACES,
   MAX_ESTIMATE_MULTIPLE,
   currentEstimateCount,
   currentEstimateFactor,
@@ -333,9 +334,9 @@ export function EstimateAmountSheet({ visible, entry, onSave, onClose, saveLabel
               <CountStepper
                 value={count}
                 onChange={next => { if (next !== null) setCount(next); }}
-                min={Math.min(counted.step, counted.count)}
+                min={Math.min(1, counted.count)}
                 max={counted.count * MAX_ESTIMATE_MULTIPLE}
-                step={counted.step}
+                places={COUNT_PLACES}
                 format={n => formatQuantityAmount(n, counted.decimal)}
                 label={question}
                 describeValue={n => describeEstimateCount(counted, n ?? counted.count)}
