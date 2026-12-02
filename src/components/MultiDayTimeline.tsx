@@ -21,7 +21,7 @@ import {
   type TimelineDragKind,
 } from '../utils/dayTimeline';
 import type { BusyEvent } from '../utils/calendarBusy';
-import { MERGED_BADGE_COMPACT_GUTTER, mergedBadgeLabel } from '../utils/mergeCalendarEvents';
+import { MERGED_BADGE_COMPACT_GUTTER, MERGED_BADGE_ROW_HEIGHT, mergedBadgeLabel } from '../utils/mergeCalendarEvents';
 import { HoverTouchable } from './HoverTouchable';
 import { MergedCalendarsBadge } from './MergedCalendarsBadge';
 
@@ -45,6 +45,8 @@ const RAIL_STEP = 5;
 const RAIL_WIDTH = 3;
 /** The fold toggle's chevron: small enough for "+3" and the arrow to share the 36pt gutter. */
 const MORE_CHEVRON = 12;
+/** The checkbox beside a narrow column's task count, marking the number as tasks. */
+const UNTIMED_ICON = 11;
 /** A rail's header, drawn a line tall; its line starts at its foot. */
 const RAIL_HEADER_HEIGHT = Math.max(MIN_BLOCK_HEIGHT, (RAIL_HEADER_MINUTES / 60) * HOUR_HEIGHT - BLOCK_GAP);
 /** How many all-day events a column shows before the rest are a count. */
@@ -363,7 +365,15 @@ export function MultiDayTimeline({
                   const titleLines = fitLines(roomyLines);
                   // The address takes the lines below the title, as many as the block has to spare.
                   // The title keeps two lines for itself so a long one isn't cut to make room.
-                  const totalLines = isRail ? 1 : fitLines(Math.floor((rawHeight - TITLE_PADDING) / TITLE_LINE_HEIGHT));
+                  // The full "N calendars" pill takes a row of its own at the foot, so the address can't run under it.
+                  const blockWidth = placement.split && columnWidth > 0
+                    ? laneBox(entry, columnWidth - shift, RAIL_STEP).width
+                    : columnWidth > 0 ? columnWidth - shift - inset - placement.depth * cascadeStep : Infinity;
+                  const badgeLayout = entry.calendarCount > 1 && !isRail
+                    ? mergedBadgeLabel(entry.calendarCount, blockHeight, blockWidth).layout
+                    : 'none';
+                  const badgeRow = badgeLayout === 'row' ? MERGED_BADGE_ROW_HEIGHT : 0;
+                  const totalLines = isRail ? 1 : fitLines(Math.floor((rawHeight - badgeRow - TITLE_PADDING) / TITLE_LINE_HEIGHT));
                   // Not in the week view: at a seventh of the width the block is for its title.
                   const locationLines = !narrow && entry.location !== null && totalLines >= 2
                     ? Math.min(MAX_LOCATION_LINES, totalLines - Math.min(titleLines, 2))
@@ -407,7 +417,7 @@ export function MultiDayTimeline({
                       accessibilityHint={movable ? 'Touch and hold, then drag, to move it to another time or day.' : undefined}
                     >
                       <Text
-                        style={[styles.blockTitle, entry.calendarCount > 1 && mergedBadgeLabel(entry.calendarCount, blockHeight).compact && { paddingRight: MERGED_BADGE_COMPACT_GUTTER }]}
+                        style={[styles.blockTitle, badgeLayout === 'corner' && { paddingRight: MERGED_BADGE_COMPACT_GUTTER }]}
                         numberOfLines={locationLines > 0 ? Math.min(titleLines, 2) : titleLines}
                       >
                         {entry.title}
@@ -418,7 +428,7 @@ export function MultiDayTimeline({
                         </Text>
                       )}
                       {entry.calendarCount > 1 && !isRail && (
-                        <MergedCalendarsBadge calendarCount={entry.calendarCount} blockHeight={blockHeight} />
+                        <MergedCalendarsBadge calendarCount={entry.calendarCount} blockHeight={blockHeight} blockWidth={blockWidth} />
                       )}
                       {/* The grip at the foot (undrawn), its own press target so a hold
                           on it stretches rather than moves. */}
@@ -599,6 +609,11 @@ export function MultiDayHeader({ columns, eventColor, onPressDay, onPressAllDay,
             );
             cursor = bar.startColumn + bar.span;
           }
+          // The days after the last bar. Without this spacer the bar's own flex
+          // is all that's left to share, so it stretches to the end of the row.
+          if (cursor < columns.length) {
+            segments.push(<View key="tail" style={{ flex: columns.length - cursor }} />);
+          }
           return (
             <View key={rowIndex} style={styles.offAxisRow}>
               {/* The toggle sits in the gutter so the bars stay lined up with their days. */}
@@ -636,9 +651,16 @@ export function MultiDayHeader({ columns, eventColor, onPressDay, onPressAllDay,
                       accessibilityRole="button"
                       accessibilityLabel={`${column.untimed} ${column.untimed === 1 ? 'task' : 'tasks'} without a time on ${format(column.date, 'EEEE')}`}
                     >
-                      <Text style={[styles.untimedText, narrow && styles.captionNarrow]} numberOfLines={1}>
-                        {narrow ? column.untimed : `${column.untimed} ${column.untimed === 1 ? 'task' : 'tasks'} ›`}
-                      </Text>
+                      {narrow ? (
+                        <View style={styles.untimedNarrow}>
+                          <Ionicons name="checkbox-outline" size={UNTIMED_ICON} color={colors.accentText} />
+                          <Text style={styles.untimedText} numberOfLines={1}>{column.untimed}</Text>
+                        </View>
+                      ) : (
+                        <Text style={styles.untimedText} numberOfLines={1}>
+                          {`${column.untimed} ${column.untimed === 1 ? 'task' : 'tasks'} ›`}
+                        </Text>
+                      )}
                     </HoverTouchable>
                   )}
                 </View>
@@ -765,10 +787,12 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     fontWeight: fontWeight.semibold,
     color: colors.accentText,
   },
-  // A count alone, centered under its day, when the words don't fit seven across.
-  captionNarrow: {
-    textAlign: 'center',
-    paddingHorizontal: 0,
+  // A checkbox and the count, centered under its day, when the words don't fit seven across.
+  untimedNarrow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 2,
   },
   axis: {
     marginHorizontal: EDGE_INSET,
