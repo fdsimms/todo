@@ -1612,7 +1612,7 @@ function makeStyles(colors: Colors, textScaleFactor = 1, cellSize = 0) {
     },
     gridToggleRow: {
       alignItems: 'center',
-      marginTop: spacing.xs,
+      marginTop: spacing.smd,
     },
     // A small labelled pill, so it reads as a control rather than a stray
     // chevron: what it does is written on it.
