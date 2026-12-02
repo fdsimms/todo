@@ -27,6 +27,8 @@ const GUTTER_WIDTH = 52;
 /** One rail's share of the track's left edge: its 3pt line and the gap after it. */
 const RAIL_STEP = 7;
 const RAIL_WIDTH = 3;
+/** A rail's header, drawn a line tall; its line starts at its foot. */
+const RAIL_HEADER_HEIGHT = Math.max(MIN_BLOCK_HEIGHT, (RAIL_HEADER_MINUTES / 60) * HOUR_HEIGHT - BLOCK_GAP);
 
 interface Props {
   /** Start of the logical day, the origin every offset is measured from. */
@@ -102,11 +104,12 @@ interface DragState {
 
 /**
  * A calendar's color as a block's fill: a fifth of it over the page, made
- * opaque. A color that isn't a plain hex is no color.
+ * opaque. A color that isn't a plain hex is no color. A rail's header takes
+ * 30% (`'4D'`), so it reads as the head of its line.
  */
-function blockTint(color: string | undefined, colors: Colors): string | null {
+function blockTint(color: string | undefined, colors: Colors, alpha = '33'): string | null {
   if (!color || !/^#[0-9a-fA-F]{6}$/.test(color)) return null;
-  return flattenOverlay(`${color}33`, colors.bg);
+  return flattenOverlay(`${color}${alpha}`, colors.bg);
 }
 
 /**
@@ -292,8 +295,9 @@ export function DayTimeline({
             touch target: it is too thin to aim at, and the header is one. */}
         {entries.map(entry => {
           if (entry.rail === null) return null;
-          const lineFrom = entry.labelMinutes + RAIL_HEADER_MINUTES;
-          if (entry.endMinutes <= lineFrom) return null;
+          // From the header's foot, with no gap, so header and line are one shape.
+          const lineTop = offsetFor(entry.labelMinutes) + RAIL_HEADER_HEIGHT;
+          if (offsetFor(entry.endMinutes) <= lineTop) return null;
           const color = entry.kind === 'event' && entry.eventId ? eventColor?.(entry.eventId) : undefined;
           return (
             <View
@@ -306,8 +310,8 @@ export function DayTimeline({
                 color ? { backgroundColor: color } : entry.kind === 'task' && styles.railLineTask,
                 {
                   left: entry.rail * RAIL_STEP,
-                  top: offsetFor(lineFrom),
-                  height: offsetFor(entry.endMinutes) - offsetFor(lineFrom),
+                  top: lineTop,
+                  height: offsetFor(entry.endMinutes) - lineTop,
                 },
               ]}
             />
@@ -342,7 +346,7 @@ export function DayTimeline({
           const isTask = entry.kind === 'task';
           const pressable = isTask || (!!onPressEvent && !!entry.eventId);
           const color = !isTask && entry.eventId ? eventColor?.(entry.eventId) : undefined;
-          const tint = blockTint(color, colors);
+          const tint = blockTint(color, colors, isRail ? '4D' : '33');
           const movable = !isTask && !entry.instant && !!entry.eventId && !!onRescheduleEvent
             && (canMoveEvent?.(entry.eventId) ?? false);
           const beingDragged = drag !== null && drag.eventId !== null && drag.eventId === entry.eventId;
@@ -387,6 +391,7 @@ export function DayTimeline({
                 styles.block,
                 isTask ? styles.blockTask : styles.blockEvent,
                 tint !== null && { backgroundColor: tint, borderLeftColor: color },
+                isRail && styles.railHeader,
                 { ...position, height: blockHeight },
                 beingDragged && styles.blockLifted,
               ]}
@@ -552,11 +557,20 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   },
   // A long entry's line (TimelineEntry.rail): its calendar's color, or the
   // accent for a task, the same edge color its block would have had.
+  // Square at the top, where it meets its header's edge.
   railLine: {
     position: 'absolute',
     width: RAIL_WIDTH,
-    borderRadius: radius.full,
+    borderBottomLeftRadius: radius.full,
+    borderBottomRightRadius: radius.full,
     backgroundColor: colors.textSecondary,
+  },
+  // Its left edge is as wide as the line under it, and square at the foot
+  // where the line carries on, so the two read as one stroke.
+  railHeader: {
+    borderLeftWidth: RAIL_WIDTH,
+    borderTopLeftRadius: 2,
+    borderBottomLeftRadius: 0,
   },
   railLineTask: {
     backgroundColor: colors.accent,

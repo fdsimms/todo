@@ -242,6 +242,9 @@ const laneEnd = (e: TimelineEntry) =>
       ? e.startMinutes + INSTANT_SLOT_MINUTES
       : Math.max(e.endMinutes, e.startMinutes + MIN_BLOCK_MINUTES);
 
+/** Sorts a rail ahead of a block starting with it: its header belongs on its own line, at the left. */
+const railFirst = (a: TimelineEntry, b: TimelineEntry) => (a.rail !== null ? 0 : 1) - (b.rail !== null ? 0 : 1);
+
 /** Whether an entry is long enough to be drawn as a rail. */
 export function isRailEntry(e: Pick<TimelineEntry, 'instant' | 'startMinutes' | 'endMinutes'>): boolean {
   return !e.instant && e.endMinutes - e.startMinutes >= RAIL_MIN_MINUTES;
@@ -251,8 +254,8 @@ export function isRailEntry(e: Pick<TimelineEntry, 'instant' | 'startMinutes' | 
  * Gives each long entry its rail slot and header line, then each entry its
  * inset: one past the rightmost rail whose line (below its header) runs
  * anywhere beside the entry's block, so no block is drawn over a rail. A rail's
- * own header, and any level with it, are drawn across the column from the
- * left. Entries in start order.
+ * own header starts on its own line (its inset is its slot) and runs across
+ * the column. Entries in start order.
  */
 function assignRails(entries: TimelineEntry[]): void {
   const rails = entries.filter(isRailEntry);
@@ -268,6 +271,12 @@ function assignRails(entries: TimelineEntry[]): void {
     headerEnd = rail.labelMinutes + RAIL_HEADER_MINUTES;
   });
   for (const entry of entries) {
+    // A rail's header sits on its own line, so the header's edge and the line
+    // read as one stroke.
+    if (entry.rail !== null) {
+      entry.inset = entry.rail;
+      continue;
+    }
     const from = entry.labelMinutes;
     const to = laneEnd(entry);
     let inset = 0;
@@ -377,6 +386,7 @@ export function cascadeEntries(entries: readonly TimelineEntry[]): CascadePlacem
     .map((entry, index) => ({ entry, index }))
     .sort((a, b) =>
       laneStart(a.entry) - laneStart(b.entry)
+      || railFirst(a.entry, b.entry)
       || laneEnd(b.entry) - laneEnd(a.entry)
       || a.index - b.index);
   const placements: CascadePlacement[] = new Array(entries.length);
@@ -519,7 +529,8 @@ export function buildDayTimeline({ dayStart, tasks, events, sunLocation = null }
   assignRails(entries);
   // Packing reads the header line, which a stacked rail header moved later;
   // the result goes back to start order, which the agenda lists in.
-  entries.sort((a, b) => laneStart(a) - laneStart(b) || byStart(a, b));
+  // Ties go to a rail, so its header takes the first lane, over its line.
+  entries.sort((a, b) => laneStart(a) - laneStart(b) || railFirst(a, b) || byStart(a, b));
   assignLanes(entries);
   entries.sort(byStart);
 

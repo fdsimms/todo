@@ -36,6 +36,8 @@ const TITLE_PADDING = 4;
 /** One rail's share of a column's left edge (TimelineEntry.rail): its line and a point either side. */
 const RAIL_STEP = 5;
 const RAIL_WIDTH = 3;
+/** A rail's header, drawn a line tall; its line starts at its foot. */
+const RAIL_HEADER_HEIGHT = Math.max(MIN_BLOCK_HEIGHT, (RAIL_HEADER_MINUTES / 60) * HOUR_HEIGHT - BLOCK_GAP);
 /** How many all-day events a column shows before the rest are a count. */
 const MAX_ALL_DAY = 2;
 /** How long a new event made by a long-press that never moved is, in minutes. */
@@ -230,8 +232,9 @@ export function MultiDayTimeline({
   const allDayLayout = useMemo(() => layoutAllDay(columns.map(c => c.timeline.allDay), MAX_ALL_DAY), [columns]);
   const showCaptions = columns.some((c, i) => allDayLayout.hidden[i] > 0 || c.untimed > 0);
 
-  const tintFor = (color: string | undefined): string | null =>
-    color && /^#[0-9a-fA-F]{6}$/.test(color) ? flattenOverlay(`${color}33`, colors.bg) : null;
+  // A rail's header takes a stronger tint (30%), so it reads as the head of its line.
+  const tintFor = (color: string | undefined, alpha = '33'): string | null =>
+    color && /^#[0-9a-fA-F]{6}$/.test(color) ? flattenOverlay(`${color}${alpha}`, colors.bg) : null;
 
   return (
     <View>
@@ -376,8 +379,9 @@ export function MultiDayTimeline({
                     header is one. */}
                 {column.timeline.entries.map(entry => {
                   if (entry.rail === null) return null;
-                  const lineFrom = entry.labelMinutes + RAIL_HEADER_MINUTES;
-                  if (entry.endMinutes <= lineFrom) return null;
+                  // From the header's foot, with no gap, so header and line are one shape.
+                  const lineTop = at(entry.labelMinutes) + RAIL_HEADER_HEIGHT;
+                  if (at(entry.endMinutes) <= lineTop) return null;
                   const color = entry.kind === 'event' && entry.eventId ? eventColor(entry.eventId) : undefined;
                   return (
                     <View
@@ -388,7 +392,7 @@ export function MultiDayTimeline({
                       style={[
                         styles.railLine,
                         color ? { backgroundColor: color } : entry.kind === 'task' && styles.railLineTask,
-                        { left: 1 + entry.rail * RAIL_STEP, top: at(lineFrom), height: at(entry.endMinutes) - at(lineFrom) },
+                        { left: entry.rail * RAIL_STEP, top: lineTop, height: at(entry.endMinutes) - lineTop },
                       ]}
                     />
                   );
@@ -397,7 +401,7 @@ export function MultiDayTimeline({
                   const isTask = entry.kind === 'task';
                   const isRail = entry.rail !== null;
                   const color = !isTask && entry.eventId ? eventColor(entry.eventId) : undefined;
-                  const tint = tintFor(color);
+                  const tint = tintFor(color, isRail ? '4D' : '33');
                   const placement = cascade[entryIndex];
                   // A rail draws only its one-line header here; its line is above.
                   const rawHeight = ((isRail ? RAIL_HEADER_MINUTES : entry.endMinutes - entry.startMinutes) / 60) * HOUR_HEIGHT;
@@ -424,6 +428,7 @@ export function MultiDayTimeline({
                         styles.block,
                         isTask ? styles.blockTask : styles.blockEvent,
                         tint !== null && { backgroundColor: tint, borderLeftColor: color },
+                        isRail && styles.railHeader,
                         {
                           top: at(entry.labelMinutes),
                           height: blockHeight,
@@ -664,11 +669,20 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     flex: 1,
   },
   // A long entry's line (TimelineEntry.rail), in the color its block's edge would have been.
+  // Square at the top, where it meets its header's edge.
   railLine: {
     position: 'absolute',
     width: RAIL_WIDTH,
-    borderRadius: radius.full,
+    borderBottomLeftRadius: radius.full,
+    borderBottomRightRadius: radius.full,
     backgroundColor: colors.textSecondary,
+  },
+  // Its left edge is as wide as the line under it, and square at the foot
+  // where the line carries on, so the two read as one stroke.
+  railHeader: {
+    borderLeftWidth: RAIL_WIDTH,
+    borderTopLeftRadius: 2,
+    borderBottomLeftRadius: 0,
   },
   railLineTask: {
     backgroundColor: colors.accent,

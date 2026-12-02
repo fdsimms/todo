@@ -67,8 +67,10 @@ completions, which made it read as one more task list. What it does now:
   a block, a shift running all day made the whole day one overlapping run, so every other event was
   split into a third of the column. Blocks beside a rail sit in past its line (`inset`, placed in points
   by `laneBox`, since a lane's percentage can't take a fixed inset off first). Rails that start together
-  stack their headers rather than share a line (`labelMinutes`). A rail's header has no grip: it is a
-  line tall.
+  stack their headers rather than share a line (`labelMinutes`). A header sits on its own line (its
+  inset is its slot, and it wins ties for the first lane), with a left edge as wide as the line, a square
+  foot and the line starting right under it, so the two read as one stroke. A rail's header has no
+  grip: it is a line tall.
 - **The header is the period**: the title slot holds the range with its arrows (`PeriodNav`'s
   `inline`), the four views are a `SegmentedControl` under it, and adding is the add button
   (`FabMenu`: Event or Task, on the selected day), all so the hour grid starts as high as it can.

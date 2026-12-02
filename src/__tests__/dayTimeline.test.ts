@@ -441,6 +441,17 @@ describe('buildDayTimeline rails', () => {
     expect(byId(entries, 'later')).toMatchObject({ laneCount: 1, inset: 1 });
   });
 
+  it('puts a rail\'s header on its own line: the first lane, inset to its slot', () => {
+    const entries = build([
+      makeEvent(at(9), at(9, 30), { id: 'standup' }),
+      makeEvent(at(9), at(17), { id: 'shift' }),
+    ]);
+    expect(byId(entries, 'shift')).toMatchObject({ rail: 0, lane: 0, inset: 0 });
+    expect(byId(entries, 'standup').lane).toBe(1);
+    const cascade = cascadeEntries(entries);
+    expect(cascade[entries.indexOf(byId(entries, 'shift'))].depth).toBe(0);
+  });
+
   it('stacks the headers of rails that start together and gives each its own line', () => {
     const entries = build([
       makeEvent(at(0), at(23), { id: 'tele' }),
