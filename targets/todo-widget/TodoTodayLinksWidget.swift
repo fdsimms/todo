@@ -3,8 +3,8 @@ import SwiftUI
 import AppIntents
 
 /// Today's list on the left, a 3×3 grid of links on the right, one medium
-/// widget. It is the Today widget's rows (`TaskRowView`, `EventRowView`,
-/// `MoreRowView`) and the Links widget's tiles (`linksGrid`) side by side, with
+/// widget. It is the Today widget's rows (`TaskRowView`, `EventRowView`)
+/// and the Links widget's tiles (`linksGrid`) side by side, with
 /// a hairline between them. Medium only: a small widget has no room for both,
 /// and a large one is better served by the two widgets it already has.
 
@@ -152,12 +152,7 @@ struct TodayLinksWidgetEntryView: View {
     private func todayHalf(palette: WidgetPalette) -> some View {
         let event = nextEvent
         let available = slots - (event == nil ? 0 : 1)
-        // What doesn't fit is counted rather than cut off silently: this half
-        // is narrower than the Today widget's medium, which says "12 tasks" up
-        // top, and its header has no room for a count.
-        let overflows = tasks.count > available
-        let shown = Array(tasks.prefix(max(0, overflows ? available - 1 : available)))
-        let moreCount = overflows ? tasks.count - shown.count : 0
+        let shown = Array(tasks.prefix(max(0, available)))
 
         return GeometryReader { geo in
             let rowHeight = WidgetLayout.rowHeight(
@@ -180,9 +175,6 @@ struct TodayLinksWidgetEntryView: View {
                             isDone: widgetRowDone(task, pending: entry.pendingCompletionIds, units: entry.queuedUnits),
                             height: rowHeight
                         )
-                    }
-                    if moreCount > 0 {
-                        MoreRowView(count: moreCount, palette: palette, height: rowHeight)
                     }
                     Spacer(minLength: 0)
                     if let event {
