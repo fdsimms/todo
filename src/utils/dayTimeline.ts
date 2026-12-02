@@ -58,6 +58,21 @@ export interface TimelineEntry {
   /** Which column it sits in, and how many the overlapping run needs. */
   lane: number;
   laneCount: number;
+  /**
+   * A long entry (`RAIL_MIN_MINUTES` or more) is drawn as a one-line header
+   * and a thin line down the column's left edge rather than as a block, so it
+   * doesn't take a lane from everything it runs alongside. This is that line's
+   * slot (0 is leftmost), or null for an ordinary block. See `assignRails`.
+   */
+  rail: number | null;
+  /**
+   * Where the entry's block (or a rail's header) is drawn, in minutes. The
+   * start, except for a rail header pushed down below another that starts at
+   * the same time, so two headers stack rather than share a line.
+   */
+  labelMinutes: number;
+  /** Rail slots to its left: how far its block sits in from the column's edge. */
+  inset: number;
 }
 
 export interface DayTimeline {
@@ -205,10 +220,88 @@ const INSTANT_SLOT_MINUTES = 30;
  */
 const MIN_BLOCK_MINUTES = 24;
 
+/**
+ * How long an entry runs before it is a rail (`TimelineEntry.rail`): four
+ * hours. An on-call shift or a workday drawn as a block took a lane from the
+ * whole day, so everything beside it was squeezed into a third of a column.
+ */
+export const RAIL_MIN_MINUTES = 4 * 60;
+
+/** What a rail's header holds in the packing: its one line, the height of the shortest block. */
+export const RAIL_HEADER_MINUTES = MIN_BLOCK_MINUTES;
+
+/**
+ * Where an entry starts and ends in the lane packing. A rail packs only its
+ * header, since its line runs beside the lanes rather than in one.
+ */
+const laneStart = (e: TimelineEntry) => (e.rail !== null ? e.labelMinutes : e.startMinutes);
 const laneEnd = (e: TimelineEntry) =>
-  e.instant
-    ? e.startMinutes + INSTANT_SLOT_MINUTES
-    : Math.max(e.endMinutes, e.startMinutes + MIN_BLOCK_MINUTES);
+  e.rail !== null
+    ? e.labelMinutes + RAIL_HEADER_MINUTES
+    : e.instant
+      ? e.startMinutes + INSTANT_SLOT_MINUTES
+      : Math.max(e.endMinutes, e.startMinutes + MIN_BLOCK_MINUTES);
+
+/** Sorts a rail ahead of a block starting with it: its header belongs on its own line, at the left. */
+const railFirst = (a: TimelineEntry, b: TimelineEntry) => (a.rail !== null ? 0 : 1) - (b.rail !== null ? 0 : 1);
+
+/** Whether an entry is long enough to be drawn as a rail. */
+export function isRailEntry(e: Pick<TimelineEntry, 'instant' | 'startMinutes' | 'endMinutes'>): boolean {
+  return !e.instant && e.endMinutes - e.startMinutes >= RAIL_MIN_MINUTES;
+}
+
+/**
+ * Gives each long entry its rail slot and header line, then each entry its
+ * inset: one past the rightmost rail whose line (below its header) runs
+ * anywhere beside the entry's block, so no block is drawn over a rail. A rail's
+ * own header starts on its own line (its inset is its slot) and runs across
+ * the column. Entries in start order.
+ */
+function assignRails(entries: TimelineEntry[]): void {
+  const rails = entries.filter(isRailEntry);
+  let headerEnd = -1;
+  rails.forEach((rail, i) => {
+    const taken = new Set(
+      rails.slice(0, i).filter(r => r.endMinutes > rail.startMinutes).map(r => r.rail),
+    );
+    let slot = 0;
+    while (taken.has(slot)) slot += 1;
+    rail.rail = slot;
+    rail.labelMinutes = Math.max(rail.startMinutes, headerEnd);
+    headerEnd = rail.labelMinutes + RAIL_HEADER_MINUTES;
+  });
+  for (const entry of entries) {
+    // A rail's header sits on its own line, so the header's edge and the line
+    // read as one stroke.
+    if (entry.rail !== null) {
+      entry.inset = entry.rail;
+      continue;
+    }
+    const from = entry.labelMinutes;
+    const to = laneEnd(entry);
+    let inset = 0;
+    for (const rail of rails) {
+      if (rail === entry || rail.rail === null) continue;
+      const lineFrom = rail.labelMinutes + RAIL_HEADER_MINUTES;
+      if (lineFrom < to && rail.endMinutes > from) inset = Math.max(inset, rail.rail + 1);
+    }
+    entry.inset = inset;
+  }
+}
+
+/**
+ * Where a block sits across its column, in points: its inset past the rails,
+ * then its lane's share of what is left. `step` is one rail's width.
+ */
+export function laneBox(
+  entry: Pick<TimelineEntry, 'lane' | 'laneCount' | 'inset'>,
+  columnWidth: number,
+  step: number,
+): { left: number; width: number } {
+  const start = entry.inset * step;
+  const share = Math.max(0, columnWidth - start) / entry.laneCount;
+  return { left: start + share * entry.lane, width: share };
+}
 
 /**
  * Greedy column packing over a sorted run.
@@ -230,9 +323,10 @@ function assignLanes(entries: TimelineEntry[]): void {
 
   for (const entry of entries) {
     const width = laneEnd(entry);
-    if (run.length > 0 && entry.startMinutes >= runEnd) closeRun();
+    const start = laneStart(entry);
+    if (run.length > 0 && start >= runEnd) closeRun();
     const taken = new Set(
-      run.filter(e => laneEnd(e) > entry.startMinutes).map(e => e.lane),
+      run.filter(e => laneEnd(e) > start).map(e => e.lane),
     );
     let lane = 0;
     while (taken.has(lane)) lane += 1;
@@ -291,7 +385,8 @@ export function cascadeEntries(entries: readonly TimelineEntry[]): CascadePlacem
   const sorted = entries
     .map((entry, index) => ({ entry, index }))
     .sort((a, b) =>
-      a.entry.startMinutes - b.entry.startMinutes
+      laneStart(a.entry) - laneStart(b.entry)
+      || railFirst(a.entry, b.entry)
       || laneEnd(b.entry) - laneEnd(a.entry)
       || a.index - b.index);
   const placements: CascadePlacement[] = new Array(entries.length);
@@ -299,19 +394,20 @@ export function cascadeEntries(entries: readonly TimelineEntry[]): CascadePlacem
   sorted.forEach(({ entry, index }, rank) => {
     const running: number[] = [];
     for (let i = 0; i < rank; i += 1) {
-      if (laneEnd(sorted[i].entry) > entry.startMinutes) running.push(depths[i]);
+      if (laneEnd(sorted[i].entry) > laneStart(entry)) running.push(depths[i]);
     }
     let depth = 0;
     while (running.includes(depth)) depth += 1;
     depths[rank] = depth;
 
-    const next = sorted[rank + 1]?.entry.startMinutes;
+    const following = sorted[rank + 1]?.entry;
+    const next = following ? laneStart(following) : undefined;
     const nextStart = next !== undefined && next < laneEnd(entry) ? next : null;
     placements[index] = {
       depth,
       order: rank + 1,
       overlays: running.length > 0,
-      visibleMinutes: nextStart === null ? null : nextStart - entry.startMinutes,
+      visibleMinutes: nextStart === null ? null : nextStart - laneStart(entry),
       split: false,
     };
   });
@@ -330,7 +426,7 @@ export function cascadeEntries(entries: readonly TimelineEntry[]): CascadePlacem
     runEnd = -1;
   };
   sorted.forEach(({ entry, index }) => {
-    if (run.length > 0 && entry.startMinutes >= runEnd) closeRun();
+    if (run.length > 0 && laneStart(entry) >= runEnd) closeRun();
     run.push(index);
     runEnd = Math.max(runEnd, laneEnd(entry));
   });
@@ -371,6 +467,9 @@ export function buildDayTimeline({ dayStart, tasks, events, sunLocation = null }
           eventId: blockEvent.id,
           lane: 0,
           laneCount: 1,
+          rail: null,
+          labelMinutes: 0,
+          inset: 0,
         });
         continue;
       }
@@ -391,6 +490,9 @@ export function buildDayTimeline({ dayStart, tasks, events, sunLocation = null }
       eventId: null,
       lane: 0,
       laneCount: 1,
+      rail: null,
+      labelMinutes: 0,
+      inset: 0,
     });
   }
 
@@ -412,14 +514,25 @@ export function buildDayTimeline({ dayStart, tasks, events, sunLocation = null }
       eventId: event.id,
       lane: 0,
       laneCount: 1,
+      rail: null,
+      labelMinutes: 0,
+      inset: 0,
     });
   }
 
-  entries.sort((a, b) =>
+  for (const entry of entries) entry.labelMinutes = entry.startMinutes;
+  const byStart = (a: TimelineEntry, b: TimelineEntry) =>
     a.startMinutes - b.startMinutes
     || a.endMinutes - b.endMinutes
-    || a.key.localeCompare(b.key));
+    || a.key.localeCompare(b.key);
+  entries.sort(byStart);
+  assignRails(entries);
+  // Packing reads the header line, which a stacked rail header moved later;
+  // the result goes back to start order, which the agenda lists in.
+  // Ties go to a rail, so its header takes the first lane, over its line.
+  entries.sort((a, b) => laneStart(a) - laneStart(b) || railFirst(a, b) || byStart(a, b));
   assignLanes(entries);
+  entries.sort(byStart);
 
   const defaultFirst = clockToDayMinutes(`${String(DEFAULT_FIRST_HOUR).padStart(2, '0')}:00`, dayStart);
   const defaultLast = clockToDayMinutes(`${String(DEFAULT_LAST_HOUR).padStart(2, '0')}:00`, dayStart);
