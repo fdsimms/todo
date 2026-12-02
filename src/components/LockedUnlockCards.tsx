@@ -5,7 +5,7 @@ import { useColors } from '../theme/ThemeContext';
 import { font, fontWeight, iconSize, interaction, radius, spacing, type Colors } from '../theme';
 import { useLockedUnlockProgress } from '../hooks/useLockedUnlockProgress';
 import { useClockTimeToken } from '../hooks/useClockTimeToken';
-import { navigateToTab } from '../navigation/navigationRef';
+import { navigateToTabWithBack } from '../navigation/navigationRef';
 import { haptics } from '../utils/haptics';
 import { lockedProgressLine } from '../utils/rewardUnlocks';
 import { unlockWorldNow } from '../utils/unlockWorld';
@@ -41,7 +41,7 @@ export function LockedUnlockCards() {
             key={unlock.id}
             style={styles.card}
             activeOpacity={interaction.activeOpacity}
-            onPress={() => { haptics.tap(); navigateToTab('Rewards'); }}
+            onPress={() => { haptics.tap(); navigateToTabWithBack('Rewards'); }}
             accessibilityRole="button"
             accessibilityLabel={[
               unlock.title,

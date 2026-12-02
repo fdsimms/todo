@@ -93,6 +93,16 @@ function returnTabFor(handBack: boolean, destinationTab: string): string | undef
   return tab !== destinationTab ? tab : undefined;
 }
 
+/**
+ * `navigateToTab` for a link tapped on one screen that lands on another: the
+ * destination's header shows a button back to the tab it came from
+ * (`backTo`, read by `ScreenHeader`). Not for deep links, widgets or
+ * notifications, which have no tab to return to.
+ */
+export function navigateToTabWithBack(name: string, params?: object): void {
+  navigateToTab(name, { ...params, backTo: returnTabFor(true, name) });
+}
+
 // Bare `dundundun://` launches (the Today widget's `.widgetURL`, and the
 // timer Live Activity's) should always land on the Today tab's Today sub-view, even if
 // the app was left on Later/Search/Projects when it was backgrounded.
@@ -142,8 +152,9 @@ export function resetToRecipes(): void {
 // Where `dundundun://foodlog[?add=1]` lands: the Today widget's food log
 // shortcut. `add=1` opens the add sheet on arrival, the way resetToMood's
 // `log=1` opens the mood sheet, with the screen's own stamped `openAdd`.
-export function resetToFoodLog(openAdd = false): void {
-  runWhenReady(() => navigateToTab('FoodLog', openAdd ? { openAdd: Date.now() } : undefined));
+export function resetToFoodLog(openAdd = false, handBack = false): void {
+  const backTo = returnTabFor(handBack, 'FoodLog');
+  runWhenReady(() => navigateToTab('FoodLog', { ...(openAdd ? { openAdd: Date.now() } : {}), backTo }));
 }
 
 // Where `dundundun://medications` lands: the Medications widget's own tap.
@@ -228,8 +239,10 @@ export function resetToRecipeDetail(
 export function resetToMealPlan(
   focusDay?: string | null,
   pickSlot?: MealSlot | null,
-  shopEntryId?: string | null
+  shopEntryId?: string | null,
+  handBack = false,
 ): void {
+  const backTo = returnTabFor(handBack, 'MealPlan');
   runWhenReady(() => {
     navigateToTab(
       'MealPlan',
@@ -239,8 +252,9 @@ export function resetToMealPlan(
             focusStamp: Date.now(),
             ...(pickSlot ? { pickSlot } : {}),
             ...(shopEntryId ? { shopEntryId } : {}),
+            backTo,
           }
-        : undefined
+        : { backTo }
     );
   });
 }
@@ -589,9 +603,10 @@ export function resetToTask(taskId: string, handBack = false): void {
  * Unscheduled, Inbox or Archived) and scrolls it into view, rather than
  * opening its editor. Today decides where that is, because it owns the lists.
  */
-export function resetToLocateTask(taskId: string, editorIfMissing = true): void {
+export function resetToLocateTask(taskId: string, editorIfMissing = true, handBack = false): void {
+  const locateReturnTo = returnTabFor(handBack, 'Today') ?? null;
   runWhenReady(() => {
-    navigateToTab('Today', { locateTask: Date.now(), locateTaskId: taskId, locateEditorIfMissing: editorIfMissing });
+    navigateToTab('Today', { locateTask: Date.now(), locateTaskId: taskId, locateEditorIfMissing: editorIfMissing, locateReturnTo });
   });
 }
 
