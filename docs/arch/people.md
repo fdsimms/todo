@@ -798,6 +798,13 @@ user writes). The rules:
 The events sheet's "+" and its "Plan from a template" (a template run whose
 two anchors are the event's first and last day, named after it and carrying
 its linked people) both record the tasks they create against the occurrence.
+Any template run can do the same: `ApplyTemplateSheet`'s "For an event" row
+(details screen, shown only while the calendar has an upcoming event and the run
+isn't going into an existing project) picks one from `EventPickerSheet`, replaces
+the dates, fills a blank name with the title, adds the event's people and records
+the created tasks. The events sheet's own button is the `event` prop of the same
+sheet, so there is one copy of that logic. Demo mode has no events to pick: the
+calendar reads are gated off there.
 
 - **A record, not a `Task` field.** Per-task provenance is refused in
   `docs/arch/away-dates.md` (a column plus the four-site `TemplateItem`

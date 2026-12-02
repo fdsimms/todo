@@ -1,6 +1,8 @@
 import {
   EVENT_TASK_LINK_GRACE_DAYS,
   anchorsForEvent,
+  eventPickerSections,
+  eventPickerWhen,
   eventTaskKey,
   movedLinkedEvents,
   movedEventNote,
@@ -176,5 +178,82 @@ describe('movedEventContextRows', () => {
 
   it('draws nothing once none of its tasks are left', () => {
     expect(movedEventContextRows(moved, { ...base, liveTaskIds: new Set(), isOnToday: () => false })).toEqual([]);
+  });
+});
+
+
+describe('eventPickerSections', () => {
+  const now = new Date(2026, 8, 26, 12);
+  const todayStart = new Date(2026, 8, 26);
+
+  it('lists live events that are not over, nearest first, one copy per occurrence', () => {
+    const sections = eventPickerSections(
+      [
+        [
+          event({ id: 'late', title: 'Late', start: at(28, 9), end: at(28, 10) }),
+          event({ id: 'over', title: 'Over', start: at(26, 8), end: at(26, 9) }),
+          event({ id: 'cancelled', title: 'Cancelled', start: at(27, 9), end: at(27, 10), status: 'canceled' }),
+          event({ id: 'soon', title: 'Soon', start: at(26, 18), end: at(26, 20) }),
+        ],
+        // The trip read repeats a multi-day event the fortnight read already holds.
+        [event({ id: 'soon', title: 'Soon', start: at(26, 18), end: at(26, 20) })],
+      ],
+      now,
+      todayStart
+    );
+    expect(sections).toHaveLength(1);
+    expect(sections[0].key).toBe('week');
+    expect(sections[0].events.map(e => e.title)).toEqual(['Soon', 'Late']);
+  });
+
+  it('keeps an event that is under way', () => {
+    const [section] = eventPickerSections(
+      [[event({ id: 'now', title: 'Now', start: at(26, 11), end: at(26, 13) })]],
+      now,
+      todayStart
+    );
+    expect(section.events.map(e => e.title)).toEqual(['Now']);
+  });
+
+  it('puts events a week or more out under Later', () => {
+    const sections = eventPickerSections(
+      [[
+        event({ id: 'a', title: 'A', start: at(27, 9), end: at(27, 10) }),
+        event({ id: 'b', title: 'B', start: at(30, 9), end: at(30, 10) }),
+        event({ id: 'c', title: 'C', start: new Date(2026, 9, 3, 9).toISOString(), end: new Date(2026, 9, 3, 10).toISOString() }),
+      ]],
+      now,
+      todayStart
+    );
+    expect(sections.map(s => s.key)).toEqual(['week', 'later']);
+    expect(sections[0].events.map(e => e.title)).toEqual(['A', 'B']);
+    expect(sections[1].events.map(e => e.title)).toEqual(['C']);
+  });
+
+  it('is empty when nothing is coming up', () => {
+    expect(eventPickerSections([[]], now, todayStart)).toEqual([]);
+  });
+});
+
+describe('eventPickerWhen', () => {
+  it('names the day and the time for a timed event', () => {
+    expect(eventPickerWhen(event({ start: at(26, 19), end: at(26, 20) }), false)).toBe('Sat, Sep 26 · 7:00 PM');
+    expect(eventPickerWhen(event({ start: at(26, 19), end: at(26, 20) }), true)).toBe('Sat, Sep 26 · 19:00');
+  });
+
+  it('says all day for a one-day all-day event', () => {
+    const when = eventPickerWhen(
+      event({ allDay: true, start: new Date(2026, 8, 26).toISOString(), end: new Date(2026, 8, 27).toISOString() }),
+      false
+    );
+    expect(when).toBe('Sat, Sep 26 · All day');
+  });
+
+  it('names the last day of a trip, not the midnight after it', () => {
+    const when = eventPickerWhen(
+      event({ allDay: true, start: new Date(2026, 8, 28).toISOString(), end: new Date(2026, 9, 3).toISOString() }),
+      false
+    );
+    expect(when).toBe('Sep 28 to Oct 2 · All day');
   });
 });
