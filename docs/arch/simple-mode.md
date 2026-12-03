@@ -62,13 +62,13 @@ prevent.
 Pantry is a member of a hub rather than a menu row, so it is hidden through its feature's `screen:
 'Kitchen'` like any other, and the same gate answers for the pill and the restore.
 
-## The lens pills stay
+## The lens rows stay
 
-Today's Later and Inbox pills are never dropped, whatever the mode. Each is the only route to a set
+Today's Later and Inbox rows in the title menu are never dropped, whatever the mode. Each is the only route to a set
 of real tasks, and a lens that hides tasks is a leak rather than a simplification. Only Unscheduled
 goes, and only while it is empty and isn't the view you are standing on: a task with no date signal
 at all is one simplified mode doesn't produce (the default `newTaskDefaults.destination` is
-`today`), so on a fresh install the pill is simply never there.
+`today`), so on a fresh install the row is simply never there.
 
 The count behind that runs only while the mode is on, so nobody else pays for the pass over every
 task.
