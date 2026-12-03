@@ -12,7 +12,8 @@ import { haptics } from './haptics';
  * (`dundundun://alarm-skip?id=…`, deepLinks.ts): the Alarms & Reminders screen
  * with a question over it. The button can't skip on its own, because the
  * alarm lives in the app's database and on the device's alarm schedule, which
- * only the app can change.
+ * only the app can change. A tap on the rest of the card sends the same link
+ * without an id, which only opens the screen.
  *
  * Asked rather than done at once, because a tap on a card on the Lock Screen
  * is easy to make by accident and the alarm is what wakes the person up. A
