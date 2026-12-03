@@ -9594,8 +9594,8 @@ describe('checkMealSlotTasks', () => {
         mealEntry('2026-08-22', 'breakfast'),
       ]);
 
-      useTaskStore.getState().syncMealStripCoins();
-      useTaskStore.getState().syncMealStripCoins();
+      useTaskStore.getState().syncMealStripCoins(undefined, true);
+      useTaskStore.getState().syncMealStripCoins(undefined, true);
 
       const paid = mealStripCoins();
       expect(coins()).toEqual(expect.arrayContaining([['Ate lunch', paid], ['Ate dinner', paid]]));
@@ -9606,22 +9606,35 @@ describe('checkMealSlotTasks', () => {
     it('takes a meal’s coins back once it no longer counts as eaten', () => {
       useSettingsStore.getState.mockReturnValue(strip());
       (dbGetFoodLogEntries as jest.Mock).mockReturnValue([foodRow('2026-08-22', 'lunch', 'Sandwich')]);
-      useTaskStore.getState().syncMealStripCoins();
+      useTaskStore.getState().syncMealStripCoins(undefined, true);
       expect(coins()).toHaveLength(1);
 
       (dbGetFoodLogEntries as jest.Mock).mockReturnValue([]);
-      useTaskStore.getState().syncMealStripCoins('2026-08-22');
+      useTaskStore.getState().syncMealStripCoins('2026-08-22', true);
       expect(coins()).toEqual([]);
+    });
+
+    // The coin syncs and the food log doesn't: on another device, a lunch
+    // logged on the phone reads as not eaten.
+    it('keeps a meal’s coins on a pass no write here set off', () => {
+      useSettingsStore.getState.mockReturnValue(strip());
+      (dbGetFoodLogEntries as jest.Mock).mockReturnValue([foodRow('2026-08-22', 'lunch', 'Sandwich')]);
+      useTaskStore.getState().syncMealStripCoins(undefined, true);
+      expect(coins()).toHaveLength(1);
+
+      (dbGetFoodLogEntries as jest.Mock).mockReturnValue([]);
+      useTaskStore.getState().syncMealStripCoins('2026-08-22', false);
+      expect(coins()).toHaveLength(1);
     });
 
     it('pays nothing with the strip off, or for a day still ahead', () => {
       (dbGetFoodLogEntries as jest.Mock).mockReturnValue([foodRow('2026-08-23', 'lunch', 'Sandwich'), foodRow('2026-08-22', 'lunch', 'Soup')]);
       useSettingsStore.getState.mockReturnValue(strip());
-      useTaskStore.getState().syncMealStripCoins('2026-08-23');
+      useTaskStore.getState().syncMealStripCoins('2026-08-23', true);
       expect(coins()).toEqual([]);
 
       useSettingsStore.getState.mockReturnValue(settings({ mealsOnToday: 'inline', rewardsEnabled: true }));
-      useTaskStore.getState().syncMealStripCoins('2026-08-22');
+      useTaskStore.getState().syncMealStripCoins('2026-08-22', true);
       expect(coins()).toEqual([]);
     });
 
@@ -16047,7 +16060,7 @@ describe('quota tasks', () => {
         tasks: [quota({ progressCount: 4, logHealthMetric: 'waterMl', logHealthAmount: 250 })],
       });
       useTaskStore.getState().unlogQuotaUnit('water');
-      expect(unlogTaskNutrientFromFoodLog).toHaveBeenCalledWith('waterMl', 250, expect.any(Date));
+      expect(unlogTaskNutrientFromFoodLog).toHaveBeenCalledWith('water', 'waterMl', 250, expect.any(Date));
     });
 
     it('does not touch the food log for a plain quota task', () => {
@@ -16096,18 +16109,64 @@ describe('quota tasks', () => {
       (dbGetFoodLogEntries as jest.Mock).mockReturnValue([]);
     });
 
-    it('catches progressCount up to what the food log actually says', () => {
+    const logged = (ml: number) => ({ ml, byTaskId: null });
+
+    it('moves progressCount by the glasses a write added', () => {
       useTaskStore.setState({ tasks: [waterQuota({ progressCount: 1 })] });
-      (dbGetFoodLogEntries as jest.Mock).mockReturnValue([waterEntry(1000)]); // 4 glasses
-      useTaskStore.getState().syncWaterQuotaTasks();
-      expect(useTaskStore.getState().tasks[0].progressCount).toBe(4);
+      (dbGetFoodLogEntries as jest.Mock).mockReturnValue([waterEntry(1000)]); // 4 glasses now
+      useTaskStore.getState().syncWaterQuotaTasks(logged(500)); // 2 of them just logged
+      expect(useTaskStore.getState().tasks[0].progressCount).toBe(3);
       expect(useTaskStore.getState().tasks[0].completed).toBe(false);
+    });
+
+    it('counts a step smaller than a glass once the day passes the next whole one', () => {
+      useTaskStore.setState({ tasks: [waterQuota({ progressCount: 3 })] });
+      (dbGetFoodLogEntries as jest.Mock).mockReturnValue([waterEntry(1000)]);
+      useTaskStore.getState().syncWaterQuotaTasks(logged(100)); // 900 -> 1000 crosses the 4th
+      expect(useTaskStore.getState().tasks[0].progressCount).toBe(4);
+    });
+
+    it('takes glasses back when a write lowers the day\'s water, never below zero', () => {
+      useTaskStore.setState({ tasks: [waterQuota({ progressCount: 5 })] });
+      (dbGetFoodLogEntries as jest.Mock).mockReturnValue([waterEntry(500)]);
+      useTaskStore.getState().syncWaterQuotaTasks(logged(-500)); // 1000 -> 500
+      expect(useTaskStore.getState().tasks[0].progressCount).toBe(3);
+
+      (dbGetFoodLogEntries as jest.Mock).mockReturnValue([]);
+      useTaskStore.getState().syncWaterQuotaTasks(logged(-2000));
+      expect(useTaskStore.getState().tasks[0].progressCount).toBe(0);
+    });
+
+    // The reported bug: the count lives on the task row, which syncs, and the
+    // food log is per device over iCloud. A device that holds none of the
+    // day's water used to set the count back to 0 on any pass.
+    it('never sets the count to this device\'s total when nothing was written here', () => {
+      useTaskStore.setState({ tasks: [waterQuota({ progressCount: 7 })] });
+      (dbGetFoodLogEntries as jest.Mock).mockReturnValue([]); // this device logged none of it
+      useTaskStore.getState().syncWaterQuotaTasks(null);
+      expect(useTaskStore.getState().tasks[0].progressCount).toBe(7);
+      expect(dbUpdateTask).not.toHaveBeenCalled();
+    });
+
+    it('adds a glass logged here onto taps made on another device', () => {
+      useTaskStore.setState({ tasks: [waterQuota({ progressCount: 7 })] });
+      (dbGetFoodLogEntries as jest.Mock).mockReturnValue([waterEntry(250)]); // the only glass this device holds
+      useTaskStore.getState().syncWaterQuotaTasks(logged(250));
+      expect(useTaskStore.getState().tasks[0].progressCount).toBe(8);
+    });
+
+    it('leaves the task whose own tap wrote the water alone, since the tap counted it', () => {
+      useTaskStore.setState({ tasks: [waterQuota({ progressCount: 2 })] });
+      (dbGetFoodLogEntries as jest.Mock).mockReturnValue([waterEntry(500)]);
+      useTaskStore.getState().syncWaterQuotaTasks({ ml: 250, byTaskId: 'water' });
+      expect(useTaskStore.getState().tasks[0].progressCount).toBe(2);
+      expect(dbUpdateTask).not.toHaveBeenCalled();
     });
 
     it('completes the task once the log alone reaches the target, without a tap', () => {
       useTaskStore.setState({ tasks: [waterQuota({ progressCount: 6 })] });
       (dbGetFoodLogEntries as jest.Mock).mockReturnValue([waterEntry(2000)]); // 8 glasses, the target
-      useTaskStore.getState().syncWaterQuotaTasks();
+      useTaskStore.getState().syncWaterQuotaTasks(logged(500));
       const task = useTaskStore.getState().tasks.find(t => t.id === 'water')!;
       expect(task.completed).toBe(true);
       expect(task.progressCount).toBe(8);
@@ -16116,21 +16175,21 @@ describe('quota tasks', () => {
     it('does not double-write the food log when the log itself completed the task', () => {
       useTaskStore.setState({ tasks: [waterQuota({ progressCount: 6 })] });
       (dbGetFoodLogEntries as jest.Mock).mockReturnValue([waterEntry(2000)]);
-      useTaskStore.getState().syncWaterQuotaTasks();
+      useTaskStore.getState().syncWaterQuotaTasks(logged(500));
       expect(logTaskHealthValue).not.toHaveBeenCalled();
     });
 
-    it('is a no-op when the log already matches progressCount', () => {
+    it('is a no-op when a write crossed no whole glass', () => {
       useTaskStore.setState({ tasks: [waterQuota({ progressCount: 4 })] });
-      (dbGetFoodLogEntries as jest.Mock).mockReturnValue([waterEntry(1000)]);
-      useTaskStore.getState().syncWaterQuotaTasks();
+      (dbGetFoodLogEntries as jest.Mock).mockReturnValue([waterEntry(1100)]);
+      useTaskStore.getState().syncWaterQuotaTasks(logged(100)); // 1000 -> 1100
       expect(dbUpdateTask).not.toHaveBeenCalled();
     });
 
     it('leaves an allowOvershoot water task to log purely from taps', () => {
       useTaskStore.setState({ tasks: [waterQuota({ progressCount: 1, allowOvershoot: true })] });
       (dbGetFoodLogEntries as jest.Mock).mockReturnValue([waterEntry(3000)]); // 12 glasses, past the target
-      useTaskStore.getState().syncWaterQuotaTasks();
+      useTaskStore.getState().syncWaterQuotaTasks(logged(3000));
       const task = useTaskStore.getState().tasks.find(t => t.id === 'water')!;
       expect(task.progressCount).toBe(1);
       expect(task.completed).toBe(false);
@@ -16139,7 +16198,7 @@ describe('quota tasks', () => {
     it('leaves a weekly water target alone — its span is not "today\'s food log"', () => {
       useTaskStore.setState({ tasks: [waterQuota({ progressCount: 1, quotaPeriod: 'week' })] });
       (dbGetFoodLogEntries as jest.Mock).mockReturnValue([waterEntry(2000)]);
-      useTaskStore.getState().syncWaterQuotaTasks();
+      useTaskStore.getState().syncWaterQuotaTasks(logged(2000));
       expect(useTaskStore.getState().tasks[0].progressCount).toBe(1);
     });
 
@@ -16149,14 +16208,14 @@ describe('quota tasks', () => {
         tasks: [waterQuota({ progressCount: 1, dueDate: tomorrow, deferUntil: tomorrow })],
       });
       (dbGetFoodLogEntries as jest.Mock).mockReturnValue([waterEntry(2000)]);
-      useTaskStore.getState().syncWaterQuotaTasks();
+      useTaskStore.getState().syncWaterQuotaTasks(logged(2000));
       expect(useTaskStore.getState().tasks[0].progressCount).toBe(1);
     });
 
     it('ignores a plain quota task with no logHealthMetric', () => {
       useTaskStore.setState({ tasks: [quota({ progressCount: 1 })] });
       (dbGetFoodLogEntries as jest.Mock).mockReturnValue([waterEntry(2000)]);
-      useTaskStore.getState().syncWaterQuotaTasks();
+      useTaskStore.getState().syncWaterQuotaTasks(logged(2000));
       expect(useTaskStore.getState().tasks[0].progressCount).toBe(1);
     });
 
@@ -16179,7 +16238,7 @@ describe('quota tasks', () => {
       it('counts the food log\'s target in the task\'s own unit', () => {
         withSettings({ nutritionTargets: { waterMl: 2500 } });
         useTaskStore.setState({ tasks: [waterQuota({ followWaterTarget: true })] });
-        useTaskStore.getState().syncWaterQuotaTasks();
+        useTaskStore.getState().syncWaterQuotaTasks(null);
         expect(target()).toBe(10);
       });
 
@@ -16190,7 +16249,7 @@ describe('quota tasks', () => {
         });
         setExercise(45);
         useTaskStore.setState({ tasks: [waterQuota({ followWaterTarget: true })] });
-        useTaskStore.getState().syncWaterQuotaTasks();
+        useTaskStore.getState().syncWaterQuotaTasks(null);
         expect(target()).toBe(10);
       });
 
@@ -16201,7 +16260,7 @@ describe('quota tasks', () => {
         });
         useTaskStore.setState({ tasks: [waterQuota({ followWaterTarget: true, targetCount: 10, progressCount: 8 })] });
         (dbGetFoodLogEntries as jest.Mock).mockReturnValue([waterEntry(2000)]);
-        useTaskStore.getState().syncWaterQuotaTasks();
+        useTaskStore.getState().syncWaterQuotaTasks(null);
         // Recomputed against the base target, this would be 8 of 8 and complete.
         const task = useTaskStore.getState().tasks.find(t => t.id === 'water')!;
         expect(task.targetCount).toBe(10);
@@ -16212,7 +16271,7 @@ describe('quota tasks', () => {
         withSettings({ nutritionTargets: { waterMl: 2500 } });
         useTaskStore.setState({ tasks: [waterQuota({ followWaterTarget: true, progressCount: 7 })] });
         (dbGetFoodLogEntries as jest.Mock).mockReturnValue([waterEntry(2000)]); // 8 glasses
-        useTaskStore.getState().syncWaterQuotaTasks();
+        useTaskStore.getState().syncWaterQuotaTasks({ ml: 250, byTaskId: null }); // the 8th just logged
         const task = useTaskStore.getState().tasks.find(t => t.id === 'water')!;
         expect(task.targetCount).toBe(10);
         expect(task.progressCount).toBe(8);
@@ -16234,7 +16293,7 @@ describe('quota tasks', () => {
           withSettings({ ...on, nutritionTargets: { waterMl: 2500 } });
           useTaskStore.setState({ tasks: [finished()] });
           (dbGetFoodLogEntries as jest.Mock).mockReturnValue([waterEntry(2000)]);
-          useTaskStore.getState().syncWaterQuotaTasks();
+          useTaskStore.getState().syncWaterQuotaTasks(null);
           expect(shortfallTasks()).toHaveLength(1);
           expect(shortfallTasks()[0].title).toBe('Drink 500 ml more water');
           // Completing it logs the water it asks for.
@@ -16246,11 +16305,11 @@ describe('quota tasks', () => {
           withSettings({ ...on, nutritionTargets: { waterMl: 2500 } });
           useTaskStore.setState({ tasks: [finished()] });
           (dbGetFoodLogEntries as jest.Mock).mockReturnValue([waterEntry(2000)]);
-          useTaskStore.getState().syncWaterQuotaTasks();
+          useTaskStore.getState().syncWaterQuotaTasks(null);
           expect(shortfallTasks()[0].generatedReadyAt ?? null).toBeNull();
 
           (dbGetFoodLogEntries as jest.Mock).mockReturnValue([waterEntry(2500)]);
-          useTaskStore.getState().syncWaterQuotaTasks();
+          useTaskStore.getState().syncWaterQuotaTasks(null);
           expect(shortfallTasks()).toHaveLength(1);
           expect(shortfallTasks()[0].generatedReadyAt).toEqual(expect.any(String));
 
@@ -16264,11 +16323,16 @@ describe('quota tasks', () => {
           withSettings({ ...on, nutritionTargets: { waterMl: 2500 } });
           useTaskStore.setState({ tasks: [finished()] });
           (dbGetFoodLogEntries as jest.Mock).mockReturnValue([waterEntry(2000)]);
-          useTaskStore.getState().syncWaterQuotaTasks();
+          useTaskStore.getState().syncWaterQuotaTasks(null);
           (dbGetFoodLogEntries as jest.Mock).mockReturnValue([waterEntry(2500)]);
-          useTaskStore.getState().syncWaterQuotaTasks();
+          useTaskStore.getState().syncWaterQuotaTasks({ ml: 500, byTaskId: null });
           (dbGetFoodLogEntries as jest.Mock).mockReturnValue([waterEntry(2000)]);
-          useTaskStore.getState().syncWaterQuotaTasks();
+          // A pass no write here set off can't tell a deleted entry from water
+          // logged on another device, so the mark stays...
+          useTaskStore.getState().syncWaterQuotaTasks(null);
+          expect(shortfallTasks()[0].generatedReadyAt).toEqual(expect.any(String));
+          // ...and the delete itself, made here, takes it off.
+          useTaskStore.getState().syncWaterQuotaTasks({ ml: -500, byTaskId: null });
           expect(shortfallTasks()[0].generatedReadyAt).toBeNull();
         });
 
@@ -16276,7 +16340,7 @@ describe('quota tasks', () => {
           withSettings({ ...on, waterShortfallTasks: false, nutritionTargets: { waterMl: 2500 } });
           useTaskStore.setState({ tasks: [finished()] });
           (dbGetFoodLogEntries as jest.Mock).mockReturnValue([waterEntry(2000)]);
-          useTaskStore.getState().syncWaterQuotaTasks();
+          useTaskStore.getState().syncWaterQuotaTasks(null);
           expect(shortfallTasks()).toHaveLength(0);
         });
 
@@ -16284,15 +16348,30 @@ describe('quota tasks', () => {
           withSettings({ ...on, nutritionTargets: { waterMl: 2000 } });
           useTaskStore.setState({ tasks: [finished()] });
           (dbGetFoodLogEntries as jest.Mock).mockReturnValue([waterEntry(2000)]);
-          useTaskStore.getState().syncWaterQuotaTasks();
+          useTaskStore.getState().syncWaterQuotaTasks(null);
           expect(shortfallTasks()).toHaveLength(0);
+        });
+
+        // Targets are held off iCloud: a device with none used to delete the
+        // phone's row on launch.
+        it('keeps the row on a pass no write here set off, when this device has no target', () => {
+          withSettings({ ...on, nutritionTargets: { waterMl: 2500 } });
+          useTaskStore.setState({ tasks: [finished()] });
+          (dbGetFoodLogEntries as jest.Mock).mockReturnValue([waterEntry(2000)]);
+          useTaskStore.getState().syncWaterQuotaTasks(null);
+          expect(shortfallTasks()).toHaveLength(1);
+
+          withSettings({ ...on, nutritionTargets: {} });
+          (dbGetFoodLogEntries as jest.Mock).mockReturnValue([]);
+          useTaskStore.getState().syncWaterQuotaTasks(null);
+          expect(shortfallTasks()).toHaveLength(1);
         });
 
         it('writes nothing while the followed task is still open', () => {
           withSettings({ ...on, nutritionTargets: { waterMl: 2500 } });
           useTaskStore.setState({ tasks: [waterQuota({ followWaterTarget: true, progressCount: 8 })] });
           (dbGetFoodLogEntries as jest.Mock).mockReturnValue([waterEntry(2000)]);
-          useTaskStore.getState().syncWaterQuotaTasks();
+          useTaskStore.getState().syncWaterQuotaTasks(null);
           expect(shortfallTasks()).toHaveLength(0);
         });
 
@@ -16304,7 +16383,7 @@ describe('quota tasks', () => {
           });
           useTaskStore.setState({ tasks: [finished()] });
           (dbGetFoodLogEntries as jest.Mock).mockReturnValue([waterEntry(2000)]);
-          useTaskStore.getState().syncWaterQuotaTasks();
+          useTaskStore.getState().syncWaterQuotaTasks(null);
           expect(shortfallTasks()).toHaveLength(0);
         });
       });
@@ -16407,7 +16486,8 @@ describe('quota tasks', () => {
           snackNudgeTasks: true, snackNudgeTaskCategory: 'Health', vacationMode: false,
           activeEnergyBoost: null, nutritionTargets: { calorieKcal: 2000 },
         };
-        const run = () => useTaskStore.getState().syncSnackNudgeTasks();
+        // A food log write on this device, unless a test says otherwise.
+        const run = (afterLocalWrite = true) => useTaskStore.getState().syncSnackNudgeTasks(afterLocalWrite);
 
         beforeEach(() => {
           jest.useFakeTimers({ now: new Date(2026, 9, 5, 16, 0) });
@@ -16469,6 +16549,28 @@ describe('quota tasks', () => {
           expect(snackTasks()[0].generatedReadyAt).toBeNull();
         });
 
+        // The food log and the targets never travel over iCloud; the task does.
+        // A second device opening with an empty log or no target must not read
+        // that as the snack being eaten.
+        it('neither marks it ready nor deletes it on a pass no write here set off', () => {
+          withSettings(on);
+          (dbGetFoodLogEntries as jest.Mock).mockReturnValue([calorieEntry(600)]);
+          run();
+          (dbGetFoodLogEntries as jest.Mock).mockReturnValue([]);
+          withSettings({ ...on, nutritionTargets: {} });
+          run(false);
+          expect(snackTasks()).toHaveLength(1);
+          expect(snackTasks()[0].generatedReadyAt ?? null).toBeNull();
+          expect(snackTasks()[0].completed).toBe(false);
+        });
+
+        it('still writes one on a pass no write here set off, once the hour comes', () => {
+          withSettings(on);
+          (dbGetFoodLogEntries as jest.Mock).mockReturnValue([calorieEntry(600)]);
+          run(false);
+          expect(snackTasks()).toHaveLength(1);
+        });
+
         it('does not write one back the day it was deleted', () => {
           withSettings({ ...on, snackNudgeDeclinedDayKey: dayKeyOf(getCurrentDayStart()) });
           (dbGetFoodLogEntries as jest.Mock).mockReturnValue([calorieEntry(600)]);
@@ -16500,7 +16602,7 @@ describe('quota tasks', () => {
           // The pass records its own slips; the mock keeps what it wrote.
           setLimitWarningAutoSlips: (days: Record<string, string>) => withSettings({ limitWarningAutoSlips: days }),
         });
-        const run = () => useTaskStore.getState().syncLimitWarningTasks();
+        const run = (afterLocalWrite = true) => useTaskStore.getState().syncLimitWarningTasks(afterLocalWrite);
         const log = (...entries: FoodLogEntry[]) => (dbGetFoodLogEntries as jest.Mock).mockReturnValue(entries);
         const todayStart = () => getCurrentDayStart();
 
@@ -16574,6 +16676,44 @@ describe('quota tasks', () => {
         });
       });
 
+      describe('the limit task on a device that holds none of the day', () => {
+        const limitTasks = () =>
+          useTaskStore.getState().tasks.filter(t => t.generatedKind === 'limitWarning' && !t.archived);
+        const on = () => ({
+          limitWarningTasks: true, limitWarningTaskCategory: 'Health', vacationMode: false,
+          nutritionTargets: { satFatG: 16 }, nutritionLimits: ['satFatG'],
+          limitWarnPercent: 75, limitWarningDeclined: [], limitWarningAutoSlips: {},
+          setLimitWarningAutoSlips: (days: Record<string, string>) => withSettings({ limitWarningAutoSlips: days }),
+        });
+        const run = (afterLocalWrite: boolean) => useTaskStore.getState().syncLimitWarningTasks(afterLocalWrite);
+
+        beforeEach(() => {
+          jest.useFakeTimers({ now: new Date(2026, 9, 5, 16, 0) });
+          useTaskStore.setState({ tasks: [] });
+          (dbGetFoodLogEntries as jest.Mock).mockReturnValue([]);
+        });
+        afterEach(() => jest.useRealTimers());
+
+        // The limits are held off iCloud with the log: another device has none
+        // set, and its launch used to delete every Stay under row and its streak.
+        it('keeps the rows when this device has no limits set and nothing was written here', () => {
+          withSettings(on());
+          run(true);
+          expect(limitTasks()).toHaveLength(1);
+          withSettings({ ...on(), nutritionTargets: {}, nutritionLimits: [] });
+          run(false);
+          expect(limitTasks()).toHaveLength(1);
+        });
+
+        it('drops a limit taken away on this device', () => {
+          withSettings(on());
+          run(true);
+          withSettings({ ...on(), nutritionTargets: {}, nutritionLimits: [] });
+          run(true);
+          expect(limitTasks()).toHaveLength(0);
+        });
+      });
+
       describe('the aim for task', () => {
         const proteinEntry = (proteinG: number, id = 'p1'): FoodLogEntry => ({
           ...waterEntry(0),
@@ -16588,7 +16728,7 @@ describe('quota tasks', () => {
           nutritionTargets: { proteinG: 120, satFatG: 16 }, nutritionLimits: ['satFatG'],
           goalTargetDeclined: [],
         });
-        const run = () => useTaskStore.getState().syncGoalTargetTasks();
+        const run = (afterLocalWrite = true) => useTaskStore.getState().syncGoalTargetTasks(afterLocalWrite);
         const log = (...entries: FoodLogEntry[]) => (dbGetFoodLogEntries as jest.Mock).mockReturnValue(entries);
 
         beforeEach(() => {
@@ -16634,6 +16774,25 @@ describe('quota tasks', () => {
           expect(goalTasks()[0].completed).toBe(true);
         });
 
+        it('keeps an unreached goal, and its ready mark, on a pass no write here set off', () => {
+          withSettings(on());
+          log(proteinEntry(80));
+          run();
+          // A device with no goals set and none of the day's food.
+          withSettings({ ...on(), nutritionTargets: {}, nutritionLimits: [] });
+          log();
+          run(false);
+          expect(goalTasks()).toHaveLength(1);
+
+          withSettings(on());
+          log(proteinEntry(80), proteinEntry(45, 'p2'));
+          run();
+          expect(goalTasks()[0].generatedReadyAt).toEqual(expect.any(String));
+          log(proteinEntry(10));
+          run(false);
+          expect(goalTasks()[0].generatedReadyAt).toEqual(expect.any(String));
+        });
+
         it('writes none for a goal that is switched off, and none when the automation is off', () => {
           withSettings({ ...on(), goalTargetDeclined: ['proteinG'] });
           log();
@@ -16660,7 +16819,7 @@ describe('quota tasks', () => {
       it('leaves the count alone when the task does not follow', () => {
         withSettings({ nutritionTargets: { waterMl: 2500 } });
         useTaskStore.setState({ tasks: [waterQuota()] });
-        useTaskStore.getState().syncWaterQuotaTasks();
+        useTaskStore.getState().syncWaterQuotaTasks(null);
         expect(target()).toBe(8);
       });
     });

@@ -247,6 +247,44 @@ describe('logWater', () => {
   });
 });
 
+// The phone moves a water target only for water written on that phone, and
+// never for water that arrives by sync (src/utils/waterQuotaProgress.ts), so
+// water logged here has to move it here.
+describe('logWater and a daily water target', () => {
+  const today = () => new Date();
+  const waterTarget = () => replica.createTask({
+    title: 'Drink water', dueDate: today().toISOString(),
+    targetCount: 8, quotaPeriod: 'day', logHealthMetric: 'waterMl', logHealthAmount: 250,
+  });
+  const count = (id: string) => replica.tasks().find(t => t.id === id)!.progressCount;
+
+  it('moves today\'s target by the glasses logged, and back down when the entry is deleted', () => {
+    const task = waterTarget();
+    try {
+      const first = logWater(replica, { ml: 500 });
+      expect(count(task.id)).toBe(2);
+      logWater(replica, { ml: 100 });
+      expect(count(task.id)).toBe(2); // 600 ml, still two whole glasses
+      logWater(replica, { ml: 150 });
+      expect(count(task.id)).toBe(3); // 750 ml crosses the third
+      replica.deleteFoodEntry(first.id);
+      expect(count(task.id)).toBe(0);
+    } finally {
+      replica.deleteTask(task.id);
+    }
+  });
+
+  it('leaves the target alone for water logged on another day', () => {
+    const task = waterTarget();
+    try {
+      logWater(replica, { ml: 500, at: '2026-09-02' });
+      expect(count(task.id)).toBe(0);
+    } finally {
+      replica.deleteTask(task.id);
+    }
+  });
+});
+
 describe('logMood', () => {
   it('uses the spellings already in the log, and leaves an unrated check-in unrated', () => {
     logMood(replica, { mood: 2, symptoms: [{ name: 'Headache', severity: 3 }], contextTags: ['Poor sleep'] });

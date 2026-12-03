@@ -21,9 +21,15 @@ jest.mock('../db/database', () => ({
 const mockAddEntry = jest.fn();
 const mockReviseEntry = jest.fn();
 const mockRemoveEntry = jest.fn();
+// The task whose tap each write was made for, as writingForTask saw it.
+let mockWritingFor: string[] = [];
 jest.mock('../store/useFoodLogStore', () => ({
   useFoodLogStore: {
     getState: () => ({ addEntry: mockAddEntry, reviseEntry: mockReviseEntry, removeEntry: mockRemoveEntry }),
+  },
+  writingForTask: (taskId: string, write: () => unknown) => {
+    mockWritingFor.push(taskId);
+    return write();
   },
 }));
 
@@ -298,14 +304,14 @@ describe('logTaskHealthValue — the food log is the only write, for water and e
 describe('unlogTaskNutrientFromFoodLog — the mirror, for unlogQuotaUnit\'s undo', () => {
   it('does nothing when today has no water entry to correct', () => {
     mockDayEntries = [];
-    unlogTaskNutrientFromFoodLog('waterMl', 250, new Date());
+    unlogTaskNutrientFromFoodLog('task-1', 'waterMl', 250, new Date());
     expect(mockReviseEntry).not.toHaveBeenCalled();
     expect(mockRemoveEntry).not.toHaveBeenCalled();
   });
 
   it('subtracts one unit off today’s existing total', () => {
     mockDayEntries = [waterEntry(750)];
-    unlogTaskNutrientFromFoodLog('waterMl', 250, new Date());
+    unlogTaskNutrientFromFoodLog('task-1', 'waterMl', 250, new Date());
     expect(mockRemoveEntry).not.toHaveBeenCalled();
     expect(mockReviseEntry).toHaveBeenCalledTimes(1);
     const [id, patch] = mockReviseEntry.mock.calls[0];
@@ -315,16 +321,33 @@ describe('unlogTaskNutrientFromFoodLog — the mirror, for unlogQuotaUnit\'s und
 
   it('deletes the row rather than storing a zero once the total falls to nothing', () => {
     mockDayEntries = [waterEntry(250)];
-    unlogTaskNutrientFromFoodLog('waterMl', 250, new Date());
+    unlogTaskNutrientFromFoodLog('task-1', 'waterMl', 250, new Date());
     expect(mockReviseEntry).not.toHaveBeenCalled();
     expect(mockRemoveEntry).toHaveBeenCalledWith('water-entry-1');
   });
 
   it('deletes the row rather than going negative when the amount overshoots what is logged', () => {
     mockDayEntries = [waterEntry(150)];
-    unlogTaskNutrientFromFoodLog('waterMl', 250, new Date());
+    unlogTaskNutrientFromFoodLog('task-1', 'waterMl', 250, new Date());
     expect(mockReviseEntry).not.toHaveBeenCalled();
     expect(mockRemoveEntry).toHaveBeenCalledWith('water-entry-1');
+  });
+});
+
+describe('writes made for a task\'s own tap', () => {
+  beforeEach(() => { mockWritingFor = []; });
+
+  it('marks the log write as the task\'s own, so its water doesn\'t count the unit twice', async () => {
+    mockDayEntries = [waterEntry(500)];
+    const task = makeTask({ logHealthMetric: 'waterMl', logHealthAmount: 250 });
+    await logTaskHealthValue(task);
+    expect(mockWritingFor).toEqual([task.id]);
+  });
+
+  it('marks the undo the same way', () => {
+    mockDayEntries = [waterEntry(500)];
+    unlogTaskNutrientFromFoodLog('task-9', 'waterMl', 250, new Date());
+    expect(mockWritingFor).toEqual(['task-9']);
   });
 });
 
@@ -367,18 +390,18 @@ describe('a nutrient other than water', () => {
 
   it('takes one unit back off on undo, and deletes the entry at zero', () => {
     mockDayEntries = [sodiumEntry(800)];
-    unlogTaskNutrientFromFoodLog('sodiumMg', 300, new Date());
+    unlogTaskNutrientFromFoodLog('task-1', 'sodiumMg', 300, new Date());
     expect(mockReviseEntry.mock.calls[0][1].nutrition.amounts).toEqual({ sodiumMg: 500 });
 
     mockDayEntries = [sodiumEntry(300)];
-    unlogTaskNutrientFromFoodLog('sodiumMg', 300, new Date());
+    unlogTaskNutrientFromFoodLog('task-1', 'sodiumMg', 300, new Date());
     expect(mockRemoveEntry).toHaveBeenCalledWith('sodium-entry-1');
   });
 
   it('does not undo anything while the Health write switch is off', () => {
     mockSettings.healthWriteEnabled = false;
     mockDayEntries = [sodiumEntry(800)];
-    unlogTaskNutrientFromFoodLog('sodiumMg', 300, new Date());
+    unlogTaskNutrientFromFoodLog('task-1', 'sodiumMg', 300, new Date());
     expect(mockReviseEntry).not.toHaveBeenCalled();
     expect(mockRemoveEntry).not.toHaveBeenCalled();
   });

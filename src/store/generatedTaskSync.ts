@@ -102,8 +102,11 @@ export function markGeneratedReady(task: Pick<Task, 'id' | 'generatedReadyAt' | 
  * still carries a mark loses it, because what made it ready no longer holds (a
  * log entry deleted, an item bought and then used up again).
  */
-export function settleReadyMarks(live: readonly Task[], ready: readonly Task[]): void {
+export function settleReadyMarks(live: readonly Task[], ready: readonly Task[], retracts = true): void {
   ready.forEach(markGeneratedReady);
+  // See ReconcileGeneratedOptions.retracts: only a write on this device may
+  // take a mark off.
+  if (!retracts) return;
   const { updateTask } = useTaskStore.getState();
   live
     .filter(task => task.generatedReadyAt && !ready.includes(task))
@@ -170,6 +173,21 @@ export interface ReconcileGeneratedOptions {
    * deleted food entry doesn't leave a row saying the goal is met.
    */
   satisfied?: boolean;
+  /**
+   * Whether this reconcile may take something back: delete a live row as no
+   * longer wanted, or clear its ready mark. Default `true`.
+   *
+   * `false` for a pass over the food log that no write on this device set
+   * off (a launch, a foreground, the day tick). The food log, and the targets
+   * and limits it is read against, never travel over iCloud, so another
+   * device's view of today can be empty or partial while the task rows sync
+   * everywhere: a "no longer wanted" or "no longer met" read there is missing
+   * data, not news, and acting on it deleted or un-readied the phone's rows
+   * (`src/utils/waterQuotaProgress.ts` has the same rule for the water task).
+   * Creating, retitling and marking ready on what this device does see stay
+   * allowed; a write on this device is what may retract.
+   */
+  retracts?: boolean;
 }
 
 /**
@@ -188,7 +206,7 @@ export interface ReconcileGeneratedOptions {
  * `deleteGeneratedTaskQuietly` never writes one.
  */
 export function reconcileGeneratedTask(options: ReconcileGeneratedOptions): void {
-  const { kind, sourceId, wanted, drift, draft, blocksOnFinished = false, useUpCap = null, satisfied = false } = options;
+  const { kind, sourceId, wanted, drift, draft, blocksOnFinished = false, useUpCap = null, satisfied = false, retracts = true } = options;
   const { tasks, addTask, updateTask } = useTaskStore.getState();
   const existing = liveGeneratedTask(tasks, kind, sourceId);
 
@@ -197,7 +215,7 @@ export function reconcileGeneratedTask(options: ReconcileGeneratedOptions): void
     // that was done, and the source changing its mind is not a claim it wasn't.
     if (existing) {
       if (satisfied) markGeneratedReady(existing);
-      else deleteGeneratedTaskQuietly(existing.id);
+      else if (retracts) deleteGeneratedTaskQuietly(existing.id);
     }
     return;
   }
@@ -205,7 +223,7 @@ export function reconcileGeneratedTask(options: ReconcileGeneratedOptions): void
   if (existing) {
     // Not satisfied (any more): a food entry deleted, a total back under the
     // goal. What made the row ready no longer holds, so it stops saying so.
-    const unready = !satisfied && existing.generatedReadyAt ? { generatedReadyAt: null } : null;
+    const unready = retracts && !satisfied && existing.generatedReadyAt ? { generatedReadyAt: null } : null;
     const drifted = drift(existing);
     const updates = drifted || unready ? { ...drifted, ...unready } : null;
     // skipPostponeCount: this row's date is the source's date, not a schedule

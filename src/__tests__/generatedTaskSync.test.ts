@@ -364,6 +364,18 @@ describe('reconcileGeneratedTask — removing', () => {
     expect(mockTaskState.deleteTask).not.toHaveBeenCalled();
   });
 
+  // A pass no write on this device set off reads a food log (and targets) that
+  // never travel over iCloud, so "not wanted" there can be missing data.
+  it('deletes nothing and clears no mark when told it may not retract', () => {
+    seedTask({ generatedReadyAt: '2026-08-01T00:00:00.000Z' });
+
+    reconcileGeneratedTask(opts({ wanted: false, retracts: false }));
+    expect(mockTaskState.deleteTask).not.toHaveBeenCalled();
+
+    reconcileGeneratedTask(opts({ wanted: true, retracts: false }));
+    expect(mockTaskState.tasks[0].generatedReadyAt).toBe('2026-08-01T00:00:00.000Z');
+  });
+
   it('does not arm shake-to-undo for a delete the user did not perform', () => {
     seedTask();
 
@@ -583,5 +595,16 @@ describe('satisfied sources', () => {
     const byId = new Map(mockTaskState.tasks.map(t => [t.id, t]));
     expect(byId.get('a')!.generatedReadyAt).toEqual(expect.any(String));
     expect(byId.get('b')!.generatedReadyAt).toBeNull();
+  });
+
+  it('settleReadyMarks only adds marks when told it may not retract', () => {
+    const a = seedTask({ id: 'a', generatedSourceId: 'a' });
+    const b = seedTask({ id: 'b', generatedSourceId: 'b', generatedReadyAt: '2026-08-01T00:00:00.000Z' });
+
+    settleReadyMarks([a, b], [a], false);
+
+    const byId = new Map(mockTaskState.tasks.map(t => [t.id, t]));
+    expect(byId.get('a')!.generatedReadyAt).toEqual(expect.any(String));
+    expect(byId.get('b')!.generatedReadyAt).toBe('2026-08-01T00:00:00.000Z');
   });
 });

@@ -842,7 +842,7 @@ export function useHealthSync(): void {
         state.nutritionTargets.waterMl !== prev.nutritionTargets.waterMl ||
         state.waterExerciseBoost !== prev.waterExerciseBoost
       ) {
-        useTaskStore.getState().syncWaterQuotaTasks();
+        useTaskStore.getState().syncWaterQuotaTasks(null);
       }
     });
     const unsubscribeHealthWater = useHealthStore.subscribe((state, prev) => {
@@ -850,7 +850,7 @@ export function useHealthSync(): void {
         state.today?.dayKey !== prev.today?.dayKey ||
         state.today?.exerciseMinutes !== prev.today?.exerciseMinutes
       ) {
-        useTaskStore.getState().syncWaterQuotaTasks();
+        useTaskStore.getState().syncWaterQuotaTasks(null);
       }
     });
 

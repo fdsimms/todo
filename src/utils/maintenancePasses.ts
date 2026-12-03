@@ -120,15 +120,15 @@ export function catchUpPasses(): MaintenanceStep[] {
     // A water task following the food log's target starts the new day on the
     // count it finished yesterday with. After the rollover above, which is what
     // creates today's occurrence; see Task.followWaterTarget.
-    ['sync water quotas', () => tasks().syncWaterQuotaTasks()],
+    ['sync water quotas', () => tasks().syncWaterQuotaTasks(null)],
     // Beside it, reading the same food log: 3 PM arriving is time passing, and
     // the food log's own writes cover everything else. See snackNudgeTasks.ts.
-    ['sync snack nudge', () => tasks().syncSnackNudgeTasks()],
+    ['sync snack nudge', () => tasks().syncSnackNudgeTasks(false)],
     // And the Stay under warnings, off the same log. See limitWarningTasks.ts.
-    ['sync limit warnings', () => tasks().syncLimitWarningTasks()],
+    ['sync limit warnings', () => tasks().syncLimitWarningTasks(false)],
     // And the Aim for goals, which also need the day turning over to retire
     // yesterday's. See goalTargetTasks.ts.
-    ['sync goal targets', () => tasks().syncGoalTargetTasks()],
+    ['sync goal targets', () => tasks().syncGoalTargetTasks(false)],
     // A saved event's booking interval running out is a day passing, so it is
     // caught up here. Reads only its own setting; see savedEventTasks.ts.
     ['check book-event tasks', () => tasks().checkBookEventTasks()],

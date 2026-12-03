@@ -1,4 +1,4 @@
-import { useFoodLogStore, type FoodLogDraft } from '../store/useFoodLogStore';
+import { useFoodLogStore, writingForTask, type FoodLogDraft } from '../store/useFoodLogStore';
 import { cancelCheckInFor } from '../utils/checkInRecording';
 import {
   dbBulkDeleteFoodLogEntries,
@@ -446,10 +446,27 @@ describe('writePendingHealthEntries', () => {
  * the write lands.
  */
 describe('syncing water-quota tasks after a food-log write', () => {
-  it('runs after a same-day addEntry', () => {
+  it('runs after a same-day addEntry, with no water change for food without water', () => {
     state().loadRange('2026-04-02', '2026-04-02');
     state().addEntry(draft({ at: new Date(2026, 3, 2, 9, 0) }));
-    expect(mockSyncWaterQuotaTasks).toHaveBeenCalled();
+    expect(mockSyncWaterQuotaTasks).toHaveBeenCalledWith(null);
+  });
+
+  it('passes the water an added entry holds, so a target moves by what changed', () => {
+    state().loadRange('2026-04-02', '2026-04-02');
+    state().addEntry(draft({ label: 'Water', nutrition: panel({ amounts: { waterMl: 250 } }) }));
+    expect(mockSyncWaterQuotaTasks).toHaveBeenCalledWith({ ml: 250, byTaskId: null });
+  });
+
+  it('names the task when the write is that task\'s own tap', () => {
+    state().loadRange('2026-04-02', '2026-04-02');
+    writingForTask('water-task', () =>
+      state().addEntry(draft({ label: 'Water', nutrition: panel({ amounts: { waterMl: 250 } }) })));
+    expect(mockSyncWaterQuotaTasks).toHaveBeenCalledWith({ ml: 250, byTaskId: 'water-task' });
+    // And only for that write.
+    mockSyncWaterQuotaTasks.mockClear();
+    state().addEntry(draft({ label: 'Water', nutrition: panel({ amounts: { waterMl: 250 } }) }));
+    expect(mockSyncWaterQuotaTasks).toHaveBeenCalledWith({ ml: 250, byTaskId: null });
   });
 
   it('does not run for a backdated addEntry', () => {
@@ -469,7 +486,7 @@ describe('syncing water-quota tasks after a food-log write', () => {
     useFoodLogStore.setState({ entries: [entry], rangeStart: '2026-04-02', rangeEnd: '2026-04-02' });
 
     state().reviseEntry('w1', { nutrition: panel({ amounts: { waterMl: 750 } }) });
-    expect(mockSyncWaterQuotaTasks).toHaveBeenCalled();
+    expect(mockSyncWaterQuotaTasks).toHaveBeenCalledWith({ ml: 250, byTaskId: null });
   });
 
   it('does not run for a reviseEntry that changed nothing Health-relevant', () => {
@@ -488,10 +505,10 @@ describe('syncing water-quota tasks after a food-log write', () => {
 
   it('runs after a same-day removeEntry', () => {
     (dbGetFoodLogEntry as jest.Mock).mockReturnValue({
-      id: 'w1', dayKey: '2026-04-02', healthSampleIds: [],
+      id: 'w1', dayKey: '2026-04-02', healthSampleIds: [], nutrition: panel({ amounts: { waterMl: 500 } }),
     });
     state().removeEntry('w1');
-    expect(mockSyncWaterQuotaTasks).toHaveBeenCalled();
+    expect(mockSyncWaterQuotaTasks).toHaveBeenCalledWith({ ml: -500, byTaskId: null });
   });
 
   it('does not run for a backdated removeEntry', () => {
@@ -505,9 +522,11 @@ describe('syncing water-quota tasks after a food-log write', () => {
   it('runs after removeEntries when any removed row was today\'s', () => {
     (dbGetFoodLogEntry as jest.Mock).mockImplementation((id: string) => ({
       id, dayKey: id === 'a' ? '2026-04-01' : '2026-04-02', healthSampleIds: [],
+      nutrition: panel({ amounts: { waterMl: 300 } }),
     }));
     state().removeEntries(['a', 'b']);
-    expect(mockSyncWaterQuotaTasks).toHaveBeenCalled();
+    // Only today's row counts toward today's change.
+    expect(mockSyncWaterQuotaTasks).toHaveBeenCalledWith({ ml: -300, byTaskId: null });
   });
 
   it('does not run for removeEntries when every removed row was backdated', () => {
@@ -793,7 +812,7 @@ describe('reviseEntry', () => {
   it('resyncs the meal strip and the meal tasks when only the meal changed, though Health is untouched', () => {
     const entry = stored({ slot: 'breakfast' });
     state().reviseEntry(entry.id, { slot: 'dinner' });
-    expect(mockSyncMealStripCoins).toHaveBeenCalledWith('2026-04-02');
+    expect(mockSyncMealStripCoins).toHaveBeenCalledWith('2026-04-02', true);
     expect(mockSyncLoggedMealSlotTasks).toHaveBeenCalled();
     expect(logFoodEntryToHealth).not.toHaveBeenCalled();
   });
@@ -1008,7 +1027,7 @@ describe('removeEntry', () => {
   });
 
   it('drops the check-in about the meal it forgets', () => {
-    (dbGetFoodLogEntry as jest.Mock).mockReturnValue({ id: 'e1', label: 'Toast', dayKey: '2026-04-02', healthSampleIds: [] });
+    (dbGetFoodLogEntry as jest.Mock).mockReturnValue({ id: 'e1', label: 'Toast', dayKey: '2026-04-02', healthSampleIds: [], nutrition: panel() });
     state().removeEntry('e1');
     expect(cancelCheckInFor).toHaveBeenCalledWith('food', 'e1');
   });
@@ -1071,15 +1090,15 @@ describe('removeEntries', () => {
 
   it('resyncs the meal strip for each day it forgot food on, so a paid meal is not left paid', () => {
     (dbGetFoodLogEntry as jest.Mock).mockImplementation((id: string) => ({
-      id, label: id, dayKey: id === 'a' ? '2026-04-02' : '2026-04-01', healthSampleIds: [],
+      id, label: id, dayKey: id === 'a' ? '2026-04-02' : '2026-04-01', healthSampleIds: [], nutrition: panel(),
     }));
     state().removeEntries(['a', 'b']);
-    expect(mockSyncMealStripCoins).toHaveBeenCalledWith('2026-04-02');
-    expect(mockSyncMealStripCoins).toHaveBeenCalledWith('2026-04-01');
+    expect(mockSyncMealStripCoins).toHaveBeenCalledWith('2026-04-02', true);
+    expect(mockSyncMealStripCoins).toHaveBeenCalledWith('2026-04-01', true);
   });
 
   it('drops the check-in about each meal it forgets', () => {
-    (dbGetFoodLogEntry as jest.Mock).mockImplementation((id: string) => ({ id, label: id, dayKey: '2026-04-02', healthSampleIds: [] }));
+    (dbGetFoodLogEntry as jest.Mock).mockImplementation((id: string) => ({ id, label: id, dayKey: '2026-04-02', healthSampleIds: [], nutrition: panel() }));
     state().removeEntries(['a', 'b']);
     expect(cancelCheckInFor).toHaveBeenCalledWith('food', 'a');
     expect(cancelCheckInFor).toHaveBeenCalledWith('food', 'b');
@@ -1145,7 +1164,7 @@ describe('moveEntries', () => {
     state().moveEntries([a.id], 'breakfast');
     expect(mockSyncMealStripCoins).not.toHaveBeenCalled();
     state().moveEntries([a.id], 'lunch');
-    expect(mockSyncMealStripCoins).toHaveBeenCalledWith(a.dayKey);
+    expect(mockSyncMealStripCoins).toHaveBeenCalledWith(a.dayKey, true);
     expect(mockSyncLoggedMealSlotTasks).toHaveBeenCalled();
   });
 });
@@ -1196,7 +1215,7 @@ describe('reorderEntries', () => {
     state().reorderEntries([{ id: b.id, slot: 'breakfast', sortOrder: 1 }, { id: a.id, slot: 'breakfast', sortOrder: 2 }]);
     expect(mockSyncMealStripCoins).not.toHaveBeenCalled();
     state().reorderEntries([{ id: a.id, slot: 'dinner', sortOrder: 1 }]);
-    expect(mockSyncMealStripCoins).toHaveBeenCalledWith(a.dayKey);
+    expect(mockSyncMealStripCoins).toHaveBeenCalledWith(a.dayKey, true);
   });
 });
 

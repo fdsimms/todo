@@ -1219,7 +1219,7 @@ export const useMealPlanStore = create<MealPlanStore>((set, get, api) => withBat
     syncCookTaskCompletion(next, cooked);
     // With the meal strip on there is no task to tick, so the meal's coins are
     // paid (or, un-ticked, taken back) here instead. A no-op with it off.
-    useTaskStore.getState().syncMealStripCoins(next.date);
+    useTaskStore.getState().syncMealStripCoins(next.date, true);
     // Eating a leftover-backed meal is what empties the container, so ask
     // whether that was the last of it. Here rather than only in completeTask,
     // which used to be the one place it was asked: a meal marked cooked with no

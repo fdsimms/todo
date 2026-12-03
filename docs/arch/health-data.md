@@ -1115,6 +1115,21 @@ Three things about it are worth not re-deriving:
   ids the previous write had not finished stamping back. The day view holds the
   pending figure for 600ms and lands it once.
 
+- **Water moves a daily water task by what a write changed, never to the
+  log's total.** The food log never travels over iCloud and reaches the sync
+  server only with Include health logs on, while the task row goes everywhere,
+  so each device's log holds only the water written there. Setting the count
+  to this device's total let a second device holding none of the day's water
+  reset it to 0 on launch, and sync carried the zero back to the phone that
+  logged it (and Log to Health off did the same on one device). So
+  `syncWaterQuotaTasks` takes the change a food log write made
+  (`useFoodLogStore`, `writingForTask` marking a task's own tap so its unit
+  isn't counted twice) and moves the count by the glasses it crossed; a pass
+  with no write behind it only re-reads the target. Water arriving by sync
+  moves nothing, because its device moved the task row that came with it, so
+  the MCP's `log_water` and food deletes move the target themselves
+  (`moveWaterTargets` in `mcp/src/replica.ts`). The rule is
+  `src/utils/waterQuotaProgress.ts`, shared by both.
 - **A task can follow the target this card shows.** `Task.followWaterTarget` makes
   a daily water task's count the effective target (`effectiveWaterTargetMl`, so
   the exercise boost included) over its per-unit amount, written by

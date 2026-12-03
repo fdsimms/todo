@@ -2745,6 +2745,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
     if (!entry) return null;
     const flagged = { ...entry, healthWritePending: true };
     db.dbInsertFoodLogEntry(flagged);
+    moveWaterTargets(flagged.dayKey, waterOf(flagged));
     return flagged;
   }
 
@@ -3798,6 +3799,40 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
     useMedicationStore.getState().initialize();
     const { useMoodStore } = require('../../src/store/useMoodStore') as typeof import('../../src/store/useMoodStore'); // eslint-disable-line @typescript-eslint/no-require-imports
     useMoodStore.getState().initialize();
+  };
+
+  /**
+   * Water logged or deleted here moves today's daily water targets by the
+   * whole units it crossed, as the phone's `syncWaterQuotaTasks` does for a
+   * write made there. The phone never moves the count for water that arrives
+   * by sync (the device that wrote it moved the task row instead), so this
+   * server is the one that has to. A count carried to its target is left for
+   * the phone to complete on its next pass, where the completion's coins,
+   * streak and successor live. See src/utils/waterQuotaProgress.ts.
+   */
+  const waterOf = (entry: FoodLogEntry): number =>
+    (require('../../src/utils/waterLog') as typeof import('../../src/utils/waterLog')).waterTotalMl([entry]); // eslint-disable-line @typescript-eslint/no-require-imports
+
+  const moveWaterTargets = (dayKey: string, changeMl: number): void => {
+    /* eslint-disable @typescript-eslint/no-require-imports */
+    const waterQuota = require('../../src/utils/waterQuotaProgress') as typeof import('../../src/utils/waterQuotaProgress');
+    const water = require('../../src/utils/waterLog') as typeof import('../../src/utils/waterLog');
+    /* eslint-enable @typescript-eslint/no-require-imports */
+    if (changeMl === 0 || dayKey !== dates.getCurrentLogicalDayKey()) return;
+    const { dayResetTime } = useSettingsStore.getState();
+    const todayStart = dates.getCurrentDayStart();
+    const totalMl = water.waterTotalMl(db.dbGetFoodLogEntries(dayKey, dayKey));
+    let moved = false;
+    for (const task of tasks()) {
+      if (!waterQuota.isLogMovedWaterQuota(task)) continue;
+      const on = dates.getEffectiveTaskDate(task, dayResetTime);
+      if (!on || +dates.getTaskDayStart(new Date(on), dayResetTime) !== +todayStart) continue;
+      const progressCount = waterQuota.progressAfterWaterChange(task, totalMl, { ml: changeMl, byTaskId: null });
+      if (progressCount === task.progressCount) continue;
+      db.dbUpdateTask({ ...task, progressCount });
+      moved = true;
+    }
+    if (moved) refresh();
   };
 
   /**
@@ -5741,6 +5776,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
       // confirms it, or the hold runs out (FoodLogEntry.healthHeldUntil).
       const flagged = entry.healthHeldUntil ? entry : { ...entry, healthWritePending: true };
       db.dbInsertFoodLogEntry(flagged);
+      moveWaterTargets(flagged.dayKey, waterOf(flagged));
       return flagged;
     },
 
@@ -5781,6 +5817,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
         entry = { ...row, healthWritePending: true };
         db.dbInsertFoodLogEntry(entry);
       }
+      moveWaterTargets(dayKey, input.ml);
       return {
         entry,
         dayTotalMl: water.waterTotalMl(dayEntries()),
@@ -5877,6 +5914,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
         nutrition,
       };
       db.dbUpdateFoodLogEntry(updated);
+      moveWaterTargets(updated.dayKey, waterOf(updated) - waterOf(entry));
       return updated;
     },
 
@@ -5890,6 +5928,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
         db.dbDeleteFoodLogEntry(id);
         moved = insertFoodCopy(entry, at, entry.slot, entry.mealPlanEntryId);
       });
+      moveWaterTargets(entry.dayKey, -waterOf(entry));
       return { from: entry, to: moved! };
     },
 
@@ -6015,6 +6054,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
       if (!result.ok) throw new Error(result.reason);
       const after: FoodLogEntry = { ...entry, ...result.fields };
       db.dbUpdateFoodLogEntry(after);
+      moveWaterTargets(after.dayKey, waterOf(after) - waterOf(entry));
       return { before: entry, after };
     },
 
@@ -6056,6 +6096,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
         throw new Error('That entry was written to Apple Health, which only the phone can remove it from. Delete it in the app.');
       }
       db.dbDeleteFoodLogEntry(id);
+      moveWaterTargets(entry.dayKey, -waterOf(entry));
       return entry;
     },
 
