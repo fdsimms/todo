@@ -8,7 +8,7 @@
 //
 // The small components above TodayScreen (SectionHeader, LaterTodaySection,
 // HeldBackSection, …) are its section furniture and are declared at module level.
-import React, { useState, useCallback, useMemo, useEffect, useRef, startTransition } from 'react';
+import React, { useState, useCallback, useMemo, useEffect, useRef, useOptimistic, startTransition } from 'react';
 import {
   View,
   Text,
@@ -269,7 +269,7 @@ import { PressableScale } from '../components/PressableScale';
 import { AddTaskFab, type AddTaskType } from '../components/AddTaskFab';
 import { type FabDragHandlers, FAB_SIZE, useFabBottom } from '../components/Fab';
 import { useColors, useTheme } from '../theme/ThemeContext';
-import { spacing, font, fontWeight, radius, interaction, iconSize, animation, type Colors } from '../theme';
+import { spacing, font, fontWeight, radius, interaction, iconSize, textScale, animation, type Colors } from '../theme';
 import { AnimatedCollapsible } from '../components/AnimatedCollapsible';
 import { haptics } from '../utils/haptics';
 import { openEventDirections, openEventJoinLink } from '../utils/eventDirections';
@@ -292,7 +292,8 @@ import { deviceIsMac } from '../utils/deviceKind';
 import { ProgressBar } from '../components/ProgressBar';
 import { AnimatedNumber } from '../components/AnimatedNumber';
 import { useLingering } from '../hooks/useLingering';
-import { TodayListMenu, type TodayListMenuRow } from '../components/TodayListMenu';
+import { PillHighlightLayer, PillLabel, usePillHighlight } from '../components/SlidingPills';
+import { usePillRowReveal } from '../hooks/usePillRowReveal';
 import { BUTTON_LABEL } from '../copy/shared';
 import { RotatingChevron } from '../components/RotatingChevron';
 import { loadEventRowMemo, saveEventRowMemo } from '../utils/eventRowMemo';
@@ -314,6 +315,15 @@ const VIEW_TITLES: Record<ViewMode, string> = {
   later: 'Later',
   unscheduled: 'Unscheduled',
   inbox: 'Inbox',
+};
+
+// What a pill's badge count means, read out after the view's name. Only the two
+// lenses holding tasks that haven't been placed anywhere carry a badge — Today
+// and Later already say their size in the header subtitle, and a count on every
+// pill is a count on none of them.
+const VIEW_BADGE_LABELS: Partial<Record<ViewMode, string>> = {
+  unscheduled: 'with no date',
+  inbox: 'to sort',
 };
 
 // Task budgets for the Later list (see the laterTaskLimit block below for why
@@ -691,12 +701,12 @@ function HeldBackSection({
   );
 }
 
-// Id on the view switch's channel while a pick from the list menu is waiting for its list.
+// Id on the view switch's channel while a pill tap is waiting for its list.
 const VIEW_SWITCHING = 'switching';
 
-// Hides the outgoing list the instant a list is picked. It subscribes to the
-// channel itself, so the pick repaints this wrapper and nothing else: the list
-// inside arrives as an untouched prop. Without it the menu closed at once and
+// Hides the outgoing list the instant a pill is tapped. It subscribes to the
+// channel itself, so the tap repaints this wrapper and nothing else: the list
+// inside arrives as an untouched prop. Without it the pill moved at once and
 // the old list sat there until the new one finished rendering.
 function ViewSwitchVeil({
   channel,
@@ -713,6 +723,130 @@ const veilStyles = StyleSheet.create({
   shown: { flex: 1 },
   hidden: { flex: 1, opacity: 0 },
 });
+
+// The view mode switcher. Its own component so a tap can light the pill on a
+// render of just this row: the switch itself (setViewMode) unmounts one list
+// and mounts another, the most expensive render this screen does, so it runs
+// as a transition and the optimistic highlight shows in the meantime. Without
+// that, the pill, the haptic's visual partner, waited out the whole new list.
+// A transition is also interruptible, so a second tap before the first list
+// has rendered abandons it rather than queueing behind it. Programmatic
+// switches (tabPress, a created task's jump) stay synchronous on purpose:
+// they scroll the destination list straight after, and need it mounted.
+// `onLeave` runs outside the transition: leaving selection mode calls
+// animateLayout(), which applies to whichever commit lands next, and inside the
+// transition that would be the pill's own render rather than the rows leaving.
+//
+// The highlight slides between pills (SlidingPills), aimed at `shownMode`, so
+// it sets off on the tap rather than waiting for the list.
+function ViewModePills({
+  modes,
+  viewMode,
+  inboxCount,
+  unscheduledCount,
+  onLeave,
+  onSelect,
+  switchChannel,
+  styles,
+}: {
+  modes: ViewMode[];
+  viewMode: ViewMode;
+  inboxCount: number;
+  unscheduledCount: number;
+  onLeave: () => void;
+  onSelect: (mode: ViewMode) => void;
+  switchChannel: DropTargetChannel;
+  styles: ReturnType<typeof makeStyles>;
+}) {
+  const colors = useColors();
+  const [shownMode, showMode] = useOptimistic(viewMode);
+  const highlight = usePillHighlight(shownMode);
+  // At large text sizes the row outgrows the screen; keep the chosen pill on it.
+  const reveal = usePillRowReveal(shownMode);
+  // Clears once the new mode has committed (or the tap changed nothing).
+  useEffect(() => {
+    switchChannel.publish(null);
+  }, [viewMode, switchChannel]);
+  return (
+    <ScrollView
+      {...reveal.scrollProps}
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      style={styles.viewModePillsScroll}
+      contentContainerStyle={styles.viewModePills}
+    >
+      <PillHighlightLayer
+        highlight={highlight}
+        keys={modes}
+        restColor={colors.bgSecondary}
+        activeColor={colors.accentFill}
+      />
+      {modes.map(mode => {
+        const active = shownMode === mode;
+        const badge = mode === 'inbox'
+          ? inboxCount
+          : mode === 'unscheduled' ? unscheduledCount : 0;
+        return (
+          <HoverTouchable
+            key={mode}
+            onLayout={e => {
+              highlight.onPillLayout(mode)(e);
+              reveal.onPillLayout(mode)(e);
+            }}
+            style={[
+              styles.viewModePill,
+              active && styles.viewModePillActive,
+              // Drawn by the layers underneath once they're placed.
+              highlight.ready && styles.viewModePillLayered,
+            ]}
+            onPress={() => {
+              haptics.tap();
+              onLeave();
+              // Urgent, outside the transition, so it lands with the pill.
+              // Tapping the active pill switches nothing, so it hides nothing.
+              if (mode !== viewMode) switchChannel.publish(VIEW_SWITCHING);
+              startTransition(() => {
+                showMode(mode);
+                onSelect(mode);
+              });
+            }}
+            activeOpacity={interaction.activeOpacity}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: active }}
+            accessibilityLabel={
+              badge > 0
+                ? `${VIEW_TITLES[mode]} view, ${badge} ${VIEW_BADGE_LABELS[mode]}`
+                : `${VIEW_TITLES[mode]} view`
+            }
+          >
+            <PillLabel
+              highlight={highlight}
+              pillKey={mode}
+              active={active}
+              style={styles.viewModePillText}
+              activeStyle={styles.viewModePillTextActive}
+            >
+              {VIEW_TITLES[mode]}
+            </PillLabel>
+            {badge > 0 && (
+              <View style={[styles.viewModePillBadge, mode !== 'inbox' && styles.viewModePillBadgeQuiet]}>
+                <AnimatedNumber
+                  text={String(badge)}
+                  value={badge}
+                  style={[
+                    styles.viewModePillBadgeText,
+                    mode !== 'inbox' && styles.viewModePillBadgeTextQuiet,
+                  ]}
+                  maxFontSizeMultiplier={textScale.badge}
+                />
+              </View>
+            )}
+          </HoverTouchable>
+        );
+      })}
+    </ScrollView>
+  );
+}
 
 /** How long a task link waits for its task to arrive by sync before giving up. */
 const OPEN_TASK_WAIT_MS = 20_000;
@@ -990,9 +1124,6 @@ export function TodayScreen() {
   const [filterVisible, setFilterVisible] = useState(false);
   const [optionsMenuVisible, setOptionsMenuVisible] = useState(false);
   const [optionsMenuAnchor, setOptionsMenuAnchor] = useState<CardAnchor | null>(null);
-  // The menu under the title that switches between Today, Later, Unscheduled and Inbox.
-  const [listMenuVisible, setListMenuVisible] = useState(false);
-  const [listMenuAnchor, setListMenuAnchor] = useState<CardAnchor | null>(null);
   // Today's own settings, from the last row of the "…" menu rather than a
   // header icon: the header already holds up to four. See SCREEN_SETTINGS.
   const screenSettings = useScreenSettings('Today', 'Today settings');
@@ -1432,7 +1563,7 @@ export function TodayScreen() {
       setViewMode(destination);
       // A row left spotlighted on the view being switched away from has no
       // match in the destination's rows, so the dimmed backdrop would stay
-      // up with nothing lit — same reset a pick from the list menu does on a manual
+      // up with nothing lit — same reset the view-mode pills do on a manual
       // switch (see leaveViewMode/selectViewMode below).
       setExpandedTaskId(null);
     }
@@ -1989,8 +2120,8 @@ export function TodayScreen() {
   const askClaudeReady = useAskClaudeReady();
   const setHideCategories = useSettingsStore(s => s.setHideCategories);
   const simpleMode = useSettingsStore(s => s.simpleMode);
-  // Counted in every mode now, not just simplified: it's the count on the
-  // Unscheduled row of the list menu, which every view shows, so it can't be gated on the view
+  // Counted in every mode now, not just simplified: it's the badge on the
+  // Unscheduled pill, which every view shows, so it can't be gated on the view
   // that reads the list (same trade inboxTasks makes above). A scalar, so it
   // can't churn renders — this recomputes on every store write and re-renders
   // only when the number itself moves.
@@ -1999,7 +2130,7 @@ export function TodayScreen() {
   // of real tasks, and a lens that hides tasks isn't a simplification. Only
   // Unscheduled goes, and only while it's empty and isn't the view you're on.
   // What a pill tap does: the first half at once, the second once its
-  // transition renders (see pickViewMode). Same reset goToCreatedTask does on
+  // transition renders (see ViewModePills). Same reset goToCreatedTask does on
   // a switch: an expanded or selected row on the view being left has no match
   // in the destination's rows.
   const leaveViewMode = () => {
@@ -3605,39 +3736,6 @@ export function TodayScreen() {
   const dropTargetChannel = useDropTargetChannel();
   // Whether a pill tap is waiting on its list (see ViewSwitchVeil).
   const viewSwitchChannel = useDropTargetChannel();
-  // Clears once the new mode has committed.
-  useEffect(() => {
-    viewSwitchChannel.publish(null);
-  }, [viewMode, viewSwitchChannel]);
-  // What the Inbox says about itself, on its chip and in the list menu: the
-  // tasks in it plus the suggestions waiting to be sorted.
-  const inboxChipCount = inboxTasksAll.length + suggestionCount;
-  // What picking a list does: the first half at once, the second once its
-  // transition renders. The switch itself (setViewMode) unmounts one list and
-  // mounts another, the most expensive render this screen does, so it runs as a
-  // transition: the menu closes and the old list is veiled meanwhile, and a
-  // second pick before the first list has rendered abandons it rather than
-  // queueing behind it. Programmatic switches (tabPress, a created task's jump)
-  // stay synchronous on purpose: they scroll the destination list straight
-  // after, and need it mounted. `leaveViewMode` runs outside the transition:
-  // leaving selection mode calls animateLayout(), which applies to whichever
-  // commit lands next, and inside the transition that would be the list's own
-  // render rather than the rows leaving.
-  const pickViewMode = (mode: ViewMode) => {
-    setListMenuVisible(false);
-    // Picking the list already on screen switches nothing, so it hides nothing.
-    if (mode === viewMode) return;
-    leaveViewMode();
-    viewSwitchChannel.publish(VIEW_SWITCHING);
-    startTransition(() => selectViewMode(mode));
-  };
-  const listMenuRows: TodayListMenuRow[] = viewModes.map(mode => ({
-    id: mode,
-    label: VIEW_TITLES[mode],
-    count: mode === 'inbox' ? inboxChipCount : mode === 'unscheduled' ? unscheduledCount : 0,
-    badge: mode === 'inbox',
-    countSpoken: mode === 'inbox' ? 'to sort' : mode === 'unscheduled' ? 'with no date' : undefined,
-  }));
   const dropCapture = useRef<DropCapture>(null);
   // Task the drop just handed to a group (set in onDragEnd, which runs before
   // onReorder), so the placement pass below leaves it alone — it belongs to
@@ -4853,10 +4951,9 @@ export function TodayScreen() {
   // has to name the same day the date picker calls "Today". In that grace
   // window the calendar has already rolled over, so it also says which date
   // that is ("Mon, Oct 12 → Tue, Oct 13"), or the two read as a mismatch.
-  const inGraceWindow = isBeforeDayReset(dayResetTime);
-  const today = inGraceWindow
+  const today = isBeforeDayReset(dayResetTime)
     ? `${format(getLogicalToday(dayResetTime), 'EEE, MMM d')} → ${format(new Date(), 'EEE, MMM d')}`
-    : format(new Date(), 'EEE, MMM d');
+    : format(new Date(), 'EEEE, MMMM d');
 
 
   // Split in two memos on purpose. The ordering is the O(every deferred task)
@@ -5396,7 +5493,6 @@ export function TodayScreen() {
       biostatsRows={restVisible ? biostatsRows : NO_BIOSTATS_ROWS}
       onNutrientPress={setContributorsKey}
       workload={workloadChip}
-      inbox={inboxChipCount > 0 ? { count: inboxChipCount, onPress: () => pickViewMode('inbox') } : null}
     />
   ) : null;
   const todayListHeader = glanceBlock === null && pinnedBlock === null && projectBandsBlock === null ? null : (
@@ -5525,19 +5621,11 @@ export function TodayScreen() {
         <ScreenHeader
           title={VIEW_TITLES[viewMode]}
           gridLayout
-          // The weather shares the date's line, except in the grace window, where
-          // the two dates fill it and the weather moves beside the title instead.
-          overline={viewMode === 'today' ? (headerWeather && !inGraceWindow ? `${today} · ${headerWeather.label}` : today) : undefined}
+          overline={viewMode === 'today' ? today : undefined}
           topLeft={lensReturnTo ? <BackChip tab={lensReturnTo} onPress={() => setLensReturn(null)} /> : undefined}
           actions={headerActions}
-          onTitlePress={e => {
-            haptics.tap();
-            setListMenuAnchor({ x: e.nativeEvent.pageX, y: e.nativeEvent.pageY });
-            setListMenuVisible(true);
-          }}
-          titleAccessibilityLabel={`${VIEW_TITLES[viewMode]}. Choose a list`}
           titleAdornment={
-            viewMode === 'today' && headerWeather && inGraceWindow ? (
+            viewMode === 'today' && headerWeather ? (
               <View style={styles.headerWeather}>
                 <Ionicons name={headerWeather.icon} size={16} color={colors.textSecondary} />
                 <Text style={styles.headerWeatherText} numberOfLines={1}>{headerWeather.label}</Text>
@@ -5566,6 +5654,17 @@ export function TodayScreen() {
               </HoverTouchable>
             ) : undefined
           }
+        />
+
+        <ViewModePills
+          modes={viewModes}
+          viewMode={viewMode}
+          inboxCount={inboxTasksAll.length + suggestionCount}
+          unscheduledCount={unscheduledCount}
+          onLeave={leaveViewMode}
+          onSelect={selectViewMode}
+          switchChannel={viewSwitchChannel}
+          styles={styles}
         />
 
         {viewMode === 'later' && (
@@ -6304,17 +6403,6 @@ export function TodayScreen() {
           />
         </LazySheet>
 
-        <LazySheet open={listMenuVisible}>
-          <TodayListMenu
-            visible={listMenuVisible}
-            onClose={() => setListMenuVisible(false)}
-            rows={listMenuRows}
-            selectedId={viewMode}
-            onSelect={id => pickViewMode(id as ViewMode)}
-            anchor={listMenuAnchor}
-          />
-        </LazySheet>
-
         <LazySheet open={optionsMenuVisible}>
           <TodayOptionsMenu
             visible={optionsMenuVisible}
@@ -6608,8 +6696,8 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   coinPillBar: { marginHorizontal: spacing.xs },
   coinPillGoal: { fontSize: font.xxs, fontWeight: fontWeight.medium, color: colors.textSecondary, fontVariant: ['tabular-nums'] },
   coinPillText: { fontSize: font.md, fontWeight: fontWeight.semibold, color: colors.textSecondary },
-  headerWeatherText: { flexShrink: 1, fontSize: font.md, fontWeight: fontWeight.medium, color: colors.textSecondary },
   boardGlance: { paddingHorizontal: spacing.md, paddingTop: spacing.sm, paddingBottom: spacing.xs },
+  headerWeatherText: { flexShrink: 1, fontSize: font.md, fontWeight: fontWeight.medium, color: colors.textSecondary },
   clearBtn: {
     paddingHorizontal: spacing.md, paddingVertical: 7,
     borderRadius: radius.full, backgroundColor: colors.bgSecondary,
@@ -6621,6 +6709,39 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     borderRadius: radius.full, backgroundColor: colors.accent,
   },
   selectText: { color: colors.text, fontSize: font.sm, fontWeight: fontWeight.semibold },
+  // ScrollView defaults its outer container to flexGrow/flexShrink: 1, which
+  // let it balloon to fill the screen's remaining flex space (competing with
+  // listWrapper below) instead of sizing to its own (short, pill-height)
+  // content — this pins it back to its natural height.
+  viewModePillsScroll: { flexGrow: 0, flexShrink: 0 },
+  // gap: spacing.sm, not xs. A badge hangs 4pt past its pill's right edge, which
+  // an xs gap gave it exactly nowhere to hang — fine while Inbox (the last pill)
+  // was the only badged one, but Unscheduled's landed on the Inbox pill's left
+  // edge, and RN paints later siblings on top, so the neighbour would have
+  // clipped it rather than the other way round.
+  viewModePills: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
+    paddingHorizontal: spacing.md, paddingTop: spacing.xsm, paddingBottom: 4,
+  },
+  viewModePill: {
+    paddingHorizontal: spacing.md, paddingVertical: spacing.sm,
+    borderRadius: radius.full, backgroundColor: colors.bgSecondary,
+  },
+  viewModePillActive: { backgroundColor: colors.accentFill },
+  viewModePillLayered: { backgroundColor: 'transparent' },
+  viewModePillText: { color: colors.textSecondary, fontSize: font.sm, fontWeight: fontWeight.medium },
+  viewModePillTextActive: { color: colors.onAccent, fontWeight: fontWeight.semibold },
+  viewModePillBadge: {
+    position: 'absolute', top: -4, right: -4,
+    minWidth: 16, minHeight: 16, borderRadius: radius.full, paddingHorizontal: 3,
+    backgroundColor: colors.redFill, alignItems: 'center', justifyContent: 'center',
+  },
+  viewModePillBadgeText: { color: colors.onFill, fontSize: font.xxs, fontWeight: fontWeight.bold },
+  // Same badge, muted: Unscheduled is a pile of things with no date, not a pile
+  // of things owed, so a red alert dot overstates it — and two red dots side by
+  // side stop reading as "this one needs you". Red stays the Inbox's alone.
+  viewModePillBadgeQuiet: { backgroundColor: colors.bgQuaternary },
+  viewModePillBadgeTextQuiet: { color: colors.text },
   sectionHeader: {
     paddingHorizontal: spacing.md, paddingTop: spacing.md, paddingBottom: spacing.xs,
     backgroundColor: colors.bg,

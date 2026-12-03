@@ -470,7 +470,7 @@ export function taskKindsForMode(simpleMode: boolean, current: TaskKind): TaskKi
 }
 
 /**
- * The Today lens rows in the list menu, given what each holds. Called only once the caller has
+ * The Today lens pills, given what each holds. Called only once the caller has
  * checked `featureHidden('unscheduledLens', …)`.
  *
  * Only Unscheduled is ever dropped, and only while empty. Later and Inbox stay

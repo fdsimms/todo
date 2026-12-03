@@ -59,7 +59,7 @@ interface Props {
    * every tap reads as the whole screen moving, which is why full-width rows
    * keep the plain touchable too.
    */
-  onTitlePress?: (e: GestureResponderEvent) => void;
+  onTitlePress?: () => void;
   /** Spoken label for the title button. Falls back to the title itself. */
   titleAccessibilityLabel?: string;
   /**
@@ -102,9 +102,8 @@ interface Props {
    * adornment) and the actions share the second. Both sides of the header then
    * sit on the same lines, with no reserved empty subtitle line, so every
    * screen using it has the same height and the title never moves. Takes a
-   * title (a control when `onTitlePress` is given, which also hands the press
-   * event over so a menu can open from the title) plus `titleAdornment`, and
-   * no subtitle, which is all Today's four lenses need. Without an overline or `topRight`
+   * plain title plus `titleAdornment` only (no `onTitlePress`, no subtitle),
+   * which is all Today's four lenses need. Without an overline or `topRight`
    * the top row stays empty, so the lenses without one match Today's height.
    */
   gridLayout?: boolean;
@@ -230,20 +229,7 @@ export function ScreenHeader({ title, subtitle, overline, actions, right, onTitl
         </View>
         <View style={styles.gridMain}>
           <View style={styles.gridTitleRow}>
-            {onTitlePress ? (
-              <TouchableOpacity
-                style={styles.titleRow}
-                onPress={onTitlePress}
-                activeOpacity={interaction.activeOpacity}
-                accessibilityRole="button"
-                accessibilityLabel={titleAccessibilityLabel ?? title}
-              >
-                <Text style={[styles.title, brandFace, styles.titleHolds]}>{title}</Text>
-                <Ionicons name="chevron-down" size={iconSize.sm} color={colors.textSecondary} style={styles.titleChevron} />
-              </TouchableOpacity>
-            ) : (
-              <Text style={[styles.title, brandFace, styles.titleHolds]}>{title}</Text>
-            )}
+            <Text style={[styles.title, brandFace, styles.titleHolds]}>{title}</Text>
             {titleAdornment != null && <View style={styles.adornment}>{titleAdornment}</View>}
           </View>
           {actionButtons}
@@ -309,7 +295,7 @@ export function ScreenHeader({ title, subtitle, overline, actions, right, onTitl
           // subtitle depends on data (a count that's sometimes 0, Today's
           // workload total) has two different header heights depending on
           // whether that data renders anything — and on Today specifically,
-          // that's what put its list one line below Later's/
+          // that's what put its view-mode pills a line below Later's/
           // Unscheduled's/Inbox's, since only the 'today' sub-view ever
           // passes one.
           <Text style={styles.subtitle} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"> </Text>
@@ -388,7 +374,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     alignItems: 'center', justifyContent: 'center',
   },
   // minWidth rather than a fixed width, matching the three sibling badges that
-  // already grow (HubPills, Today's list menu, RecipeSourcePicker's
+  // already grow (HubPills, Today's view-mode pills, RecipeSourcePicker's
   // thumb order): this holds an arbitrary count, and a fixed 16pt box left a
   // two-digit one touching both edges once the text moved onto `font.xxs`.
   badge: {
