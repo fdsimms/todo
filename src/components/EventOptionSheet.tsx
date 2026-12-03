@@ -21,6 +21,8 @@ interface Props {
   title: string;
   options: readonly EventOption[];
   selectedKey: string | null;
+  /** A line above the list, e.g. the event's start time for a choice that is relative to it. */
+  note?: string;
   /** Shown instead of the list when there are no options to pick. */
   emptyText?: string;
   onSelect: (key: string) => void;
@@ -41,7 +43,7 @@ interface Props {
  * `CalendarChoiceSheet`, is written around a task's mirror setting (an "Off"
  * row, copy about every task), so it isn't reused here.
  */
-export function EventOptionSheet({ visible, title, options, selectedKey, emptyText, onSelect, onOther, onClose }: Props) {
+export function EventOptionSheet({ visible, title, note, options, selectedKey, emptyText, onSelect, onOther, onClose }: Props) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const card = useCardSheet();
@@ -56,6 +58,7 @@ export function EventOptionSheet({ visible, title, options, selectedKey, emptyTe
           right={<View style={styles.headerSpacer} />}
         />
         <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
+          {note ? <Text style={styles.note}>{note}</Text> : null}
           {options.length === 0 ? (
             <Text style={styles.empty}>{emptyText ?? 'Nothing to pick.'}</Text>
           ) : (
@@ -114,6 +117,7 @@ function makeStyles(colors: Colors) {
     dot: { width: 10, height: 10, borderRadius: 5 },
     rowTitle: { flex: 1, color: colors.text, fontSize: font.md },
     rowOther: { flex: 1, color: colors.accentText, fontSize: font.md },
+    note: { color: colors.textSecondary, fontSize: font.sm, marginBottom: spacing.sm, paddingHorizontal: spacing.xs },
     empty: { color: colors.textSecondary, fontSize: font.sm, lineHeight: 18 },
   });
 }

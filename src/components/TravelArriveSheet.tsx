@@ -32,6 +32,7 @@ export function TravelArriveSheet({ visible, eventId, sourceId, onClose }: Props
       <EventOptionSheet
         visible={visible && !atVisible}
         title="Arrive"
+        note={start ? `Event starts at ${formatTimeOfDay(start, use24Hour)}` : undefined}
         options={travelArrivePickerOptions(defaultMinutes, picked, start, d => formatTimeOfDay(d, use24Hour))}
         selectedKey={picked === null ? 'default' : String(picked)}
         onSelect={key => { if (eventId) setArriveEarlyForEvent(eventId, key); }}
