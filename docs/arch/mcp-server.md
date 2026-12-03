@@ -1361,7 +1361,14 @@ the matches, and `filteredBy` says so.
 `duplicate_food_entry` is the app's `duplicateEntry` (a new meal, not tied to the planned one the
 original was), and saved meals (`list_saved_meals`, `save_meal_from_entries`, `log_saved_meal`,
 `delete_saved_meal`) write the rows `useSavedMealsStore` writes, a logged one being each food built
-through `buildFoodLogEntry`. Every new food row is flagged `healthWritePending`, as `log_food`'s is.
+through `buildFoodLogEntry`. A saved meal logs each food that points at a catalog item, product or
+recipe as it measures now (`currentSavedMeal`, `savedMealFigures.ts`), the same function the app's
+`logMeal` and its sheets call, and `list_saved_meals` shows those figures, marking a food that keeps
+the ones it was saved with (`figures: "as saved"`). `save_meal` builds a meal from foods rather than
+entries (or replaces a meal's foods): it measures each catalog item or recipe through that same
+function, so a food it saves is one the meal can log, and refuses an amount that can't be measured.
+`extra` on a catalog food is added on top every time it is measured (`SavedMealItem.extra`), for what
+it is made up with, since a water-only line would log as a second water entry for the day. Every new food row is flagged `healthWritePending`, as `log_food`'s is.
 `set_nutrition_targets` goes through the settings store's own setters and checks each figure against
 the Settings stepper's range (`NUTRITION_TARGET_RANGES`); `list_food_log` returns the targets. The
 tool says to set only figures the person gives, since the app ships with none and never suggests

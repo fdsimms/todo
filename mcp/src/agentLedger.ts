@@ -813,6 +813,22 @@ export function withAgentLedger(replica: Replica, record: (entries: AgentLedgerE
       return meal;
     },
 
+    saveMeal(input) {
+      const result = replica.saveMeal(input);
+      const { meal } = result;
+      const foods = `${meal.items.length} ${meal.items.length === 1 ? 'food' : 'foods'}`;
+      log({
+        action: result.created ? 'created' : 'edited',
+        subject: 'food',
+        title: meal.name,
+        taskId: null,
+        note: result.created
+          ? `Save "${meal.name}" as a meal of ${foods}, to log again in one tap`
+          : `Replace the foods in the saved meal "${meal.name}" with ${foods}`,
+      });
+      return result;
+    },
+
     logRecipe(input) {
       const entry = replica.logRecipe(input);
       const kcal = entry.nutrition.amounts.calorieKcal;

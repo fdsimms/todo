@@ -21,6 +21,7 @@ import {
   type SlotCoverage,
 } from '../utils/mealLogCoverage';
 import { useSavedMealsStore } from '../store/useSavedMealsStore';
+import { useCurrentSavedMeals } from '../hooks/useCurrentSavedMeals';
 import { dayKeyOf, dayKeyToDate, formatTimeOfDay, getCurrentDayStart, getLogicalDayKey, getLogicalToday } from '../utils/dateUtils';
 import { slotForHour } from '../utils/mealLog';
 import {
@@ -251,7 +252,7 @@ export function FoodLogScreen() {
   const moveEntry = useFoodLogStore(s => s.moveEntry);
   const duplicateEntry = useFoodLogStore(s => s.duplicateEntry);
   const reorderEntries = useFoodLogStore(s => s.reorderEntries);
-  const savedMeals = useSavedMealsStore(useShallow(s => s.meals));
+  const savedMeals = useCurrentSavedMeals(useSavedMealsStore(useShallow(s => s.meals)));
   const addSavedMealFromEntries = useSavedMealsStore(s => s.addFromEntries);
   const removeSavedMeal = useSavedMealsStore(s => s.removeMeal);
   const logSavedMeal = useSavedMealsStore(s => s.logMeal);

@@ -63,7 +63,7 @@ export function resolveShop(replica: Replica, ref: string | null | undefined) {
 }
 
 /** An item by id if one has that id, otherwise by name. For lists a caller fills with either. */
-function itemByIdOrName(replica: Replica, ref: string): GroceryItem {
+export function itemByIdOrName(replica: Replica, ref: string): GroceryItem {
   return replica.groceryItems().some(i => i.id === ref) ? findPantryItem(replica, { id: ref }) : findPantryItem(replica, { name: ref });
 }
 

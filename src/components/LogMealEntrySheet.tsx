@@ -4,6 +4,7 @@ import { useFoodLogStore } from '../store/useFoodLogStore';
 import { useLeftoverStore } from '../store/useLeftoverStore';
 import { useMealPlanStore } from '../store/useMealPlanStore';
 import { useSavedMealsStore } from '../store/useSavedMealsStore';
+import { useCurrentSavedMeals } from '../hooks/useCurrentSavedMeals';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { useAiRoute } from '../hooks/useOnDeviceAi';
 import { useSheetSubject } from '../hooks/useSheetSubject';
@@ -134,7 +135,7 @@ export function LogMealEntrySheet() {
   >(null);
 
   // ==== saved meals ====
-  const savedMeals = useSavedMealsStore(useShallow(s => s.meals));
+  const savedMeals = useCurrentSavedMeals(useSavedMealsStore(useShallow(s => s.meals)));
   const logSavedMeal = useSavedMealsStore(s => s.logMeal);
   const removeSavedMeal = useSavedMealsStore(s => s.removeMeal);
   const replaceSavedMealItems = useSavedMealsStore(s => s.replaceItems);

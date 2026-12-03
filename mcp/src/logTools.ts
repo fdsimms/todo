@@ -16,13 +16,16 @@
  * Health from here, since a Node process has no HealthKit: the entry is flagged
  * (`healthWritePending`) and the phone writes it on its next foreground.
  */
-import { EXTERNAL_NUTRIENT_KEYS, NUTRIENT_KEYS, type FoodLogEntry, type MealSlot, type NutrientKey } from '../../src/types';
+import { EXTERNAL_NUTRIENT_KEYS, NUTRIENT_KEYS, type FoodLogEntry, type MealSlot, type NutrientKey, type SavedMealItem } from '../../src/types';
 import type { RecipeInput, RecipePatch, RecipePatchOp, Replica } from './replica';
 import { getRecipe, type RecipeDetail } from './kitchenTools';
 // Pure over its arguments (types, the target ranges and the unit maths), so
 // safe to import for its value here; the replica loads the same module for the
 // write.
 import { HELD_RELEASE_HOURS } from '../../src/utils/foodHold';
+import { savedMealAmounts } from '../../src/utils/foodLog';
+import { describeProduct } from '../../src/utils/groceryProduct';
+import { itemByIdOrName } from './groceryTools';
 import { describeWater, waterToMl, type WaterUnit } from '../../src/utils/waterLog';
 import { INGREDIENT_UNITS, MAX_PANEL_INGREDIENTS, MAX_USUAL_DOSES, PANEL_UNITS, SUPPLY_UNITS } from '../../src/utils/medicationSettings';
 import type { PanelIngredient } from '../../src/utils/medicationSettings';
@@ -325,11 +328,133 @@ export function duplicateFoodEntry(replica: Replica, id: string, at: string | un
 
 export function listSavedMeals(replica: Replica) {
   return {
-    meals: replica.savedMeals().map(m => ({
-      id: m.id,
-      name: m.name,
-      foods: m.items.map(i => ({ label: i.label, ...(i.quantity ? { quantity: i.quantity } : {}) })),
+    meals: replica.savedMealsNow().map(({ meal, foods }) => ({
+      id: meal.id,
+      name: meal.name,
+      foods: foods.map(({ item, current }) => ({
+        label: item.label,
+        ...(item.quantity ? { quantity: item.quantity } : {}),
+        amounts: item.nutrition.amounts,
+        // A food with nothing to measure against (a described estimate, a
+        // deleted row, an amount its panel can no longer read) logs the
+        // figures it was saved with; say which those are.
+        ...(current ? {} : { figures: 'as saved' }),
+      })),
+      total: savedMealAmounts(foods.map(f => f.item)),
     })),
+    note: 'Each food that points at a catalog item, product or recipe is measured again at its saved amount whenever the meal is logged, so these are the figures log_saved_meal writes. One marked figures: "as saved" has nothing current to measure against and logs the figures it was saved with.',
+  };
+}
+
+/** One food for `save_meal`: a catalog item (or a recipe) at an amount, or a described food with its figures. */
+export interface SaveMealFood {
+  item?: string;
+  boxId?: string;
+  recipeId?: string;
+  quantity?: string;
+  label?: string;
+  amounts?: Record<string, number>;
+  extra?: Record<string, number>;
+}
+
+/** Nutrient figures keyed as the food log keys them, refusing a key it does not know or a negative. */
+function readFigures(raw: Record<string, number> | undefined, what: string): Partial<Record<NutrientKey, number>> | null {
+  if (!raw) return null;
+  const out: Partial<Record<NutrientKey, number>> = {};
+  for (const [key, value] of Object.entries(raw)) {
+    if (!(NUTRIENT_KEYS as readonly string[]).includes(key)) throw new Error(`${what}: "${key}" is not a nutrient the food log keeps. Use ${ESTIMATE_KEY_LIST.join(', ')}.`);
+    if (!Number.isFinite(value) || value < 0) throw new Error(`${what}: ${key} has to be a number of zero or more.`);
+    out[key as NutrientKey] = value;
+  }
+  return Object.keys(out).length > 0 ? out : null;
+}
+
+/** A provisional item at an amount, with no figures yet: what `measureSavedMealItems` fills in. */
+function unmeasured(fields: Pick<SavedMealItem, 'label' | 'recipeId' | 'itemId' | 'productId' | 'quantity'>): SavedMealItem {
+  return {
+    ...fields,
+    grams: null,
+    nutrition: {
+      basis: 'perServing', servingGrams: null, servingText: fields.quantity, amounts: {},
+      source: 'manual', sourceId: null, portions: [], recordedAt: new Date().toISOString(),
+    },
+  };
+}
+
+function buildSavedMealItem(replica: Replica, food: SaveMealFood, n: number): SavedMealItem {
+  const where = `Food ${n + 1}`;
+  const extra = readFigures(food.extra, where);
+  const picked = [food.item, food.recipeId].filter(Boolean).length;
+  if (picked > 1) throw new Error(`${where}: name a catalog item or a recipe, not both.`);
+
+  if (food.item || food.recipeId) {
+    const quantity = food.quantity?.trim() || (food.recipeId ? '1 serving' : '');
+    if (!quantity) throw new Error(`${where}: give the amount, as the food log takes it ("2 tsp", "57 g", "2 cup", "1 serving").`);
+    if (food.amounts) throw new Error(`${where}: a catalog item or recipe is measured from its own figures, so leave amounts out (use extra for what it is made up with).`);
+    let provisional: SavedMealItem;
+    if (food.recipeId) {
+      if (extra) throw new Error(`${where}: extra goes on a catalog item, not a recipe.`);
+      const recipe = replica.recipes().find(r => r.id === food.recipeId);
+      if (!recipe) throw new Error(`${where}: no recipe with id ${food.recipeId}.`);
+      provisional = unmeasured({ label: food.label?.trim() || recipe.name, recipeId: recipe.id, itemId: null, productId: null, quantity });
+    } else {
+      const item = itemByIdOrName(replica, food.item!);
+      const product = food.boxId ? replica.itemProducts().find(p => p.id === food.boxId && p.itemId === item.id) : undefined;
+      if (food.boxId && !product) throw new Error(`${where}: "${item.name}" has no brand with id ${food.boxId} (get_grocery_item lists its boxes).`);
+      const brand = product ? describeProduct(product) : null;
+      provisional = unmeasured({
+        label: food.label?.trim() || `${item.name}${brand ? `, ${brand}` : ''}`,
+        recipeId: null,
+        itemId: item.id,
+        productId: product?.id ?? null,
+        quantity,
+      });
+    }
+    const [measured] = replica.measureSavedMealItems([{ ...provisional, ...(extra ? { extra } : {}) }]);
+    if (!measured.current) {
+      throw new Error(food.recipeId
+        ? `${where}: the recipe can't give figures for ${quantity} (too few known ingredients, no servings count, or an either/or it would have to guess).`
+        : `${where}: "${quantity}" can't be measured against this food's panel, or it has none. Try grams, or a portion the panel lists (get_grocery_item shows it).`);
+    }
+    return measured.item;
+  }
+
+  // A described food: its own label, amount and figures, marked as estimated.
+  if (extra) throw new Error(`${where}: a described food states all its figures in amounts; extra is for a catalog item.`);
+  const amounts = readFigures(food.amounts, where);
+  const label = food.label?.trim();
+  const quantity = food.quantity?.trim() || '1 serving';
+  if (!label || !amounts) throw new Error(`${where}: name a catalog item (item), a recipe (recipeId), or describe the food with a label and amounts.`);
+  const stated = Object.keys(amounts);
+  if (stated.length === 1 && stated[0] === 'waterMl') {
+    throw new Error(`${where}: a food stating only water logs as the day's water entry. Put the water on the food it is mixed into as extra (extra: { waterMl: 240 }), or log it with log_water.`);
+  }
+  const estimate = replica.lib().nutritionEstimate;
+  const read = estimate.readNutritionEstimate({ label, quantity, amounts, basis: 'typical', confidence: 'medium' });
+  const nutrition = read ? estimate.estimateToPanel(read) : null;
+  if (!read || !nutrition) throw new Error(`${where}: those figures could not be read.`);
+  return { label: read.label, recipeId: null, itemId: null, productId: null, quantity: read.quantity || quantity, grams: null, nutrition };
+}
+
+/**
+ * Save foods as a meal without logging them first, or (with `id`) replace a
+ * saved meal's foods. Each catalog item and recipe is measured by the same
+ * function that measures it when the meal is logged, so what this reports is
+ * what the meal logs, and it keeps following the food's panel afterwards.
+ */
+export function saveMeal(replica: Replica, input: { id?: string; name?: string; foods: SaveMealFood[] }) {
+  if (input.foods.length === 0) throw new Error('Name at least one food.');
+  if (input.id && input.name) throw new Error('A saved meal keeps its name here; pass id to change its foods, or name (without id) to make a new one.');
+  const items = input.foods.map((food, n) => buildSavedMealItem(replica, food, n));
+  const { meal, created } = replica.saveMeal({ id: input.id, name: input.name, items });
+  return {
+    saved: {
+      id: meal.id,
+      name: meal.name,
+      created,
+      foods: meal.items.map(i => ({ label: i.label, quantity: i.quantity, amounts: i.nutrition.amounts })),
+      total: savedMealAmounts(meal.items),
+    },
   };
 }
 

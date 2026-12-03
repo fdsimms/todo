@@ -116,6 +116,16 @@ describe('itemAtAmount', () => {
     }
   });
 
+  it('puts what the food is made up with back on top of a new amount', () => {
+    const item: SavedMealItem = { ...chickenItem(), itemId: 'i1', sourcePanel: undefined, extra: { waterMl: 240 } };
+    const result = itemAtAmount(item, '50 g', () => panel());
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.item.nutrition.amounts).toMatchObject({ calorieKcal: 50, waterMl: 240 });
+      expect(result.item.extra).toEqual({ waterMl: 240 });
+    }
+  });
+
   it('refuses a linked item whose record is gone', () => {
     const item: SavedMealItem = { ...chickenItem(), itemId: 'i1', sourcePanel: undefined };
     const result = itemAtAmount(item, '50 g', () => null);
