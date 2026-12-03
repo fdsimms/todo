@@ -458,6 +458,26 @@ export function frankiRowMinutes(
 
 // ==== Read & Listen ====
 
+/** How far Franki's study day may end from this app's day end before its reading list is ignored (DST, a reset an hour off Anki's). */
+const FRANKI_DAY_TOLERANCE_MS = 2 * 60 * 60 * 1000;
+
+/**
+ * Whether Franki's study day is this app's logical day: its day ends within two
+ * hours of when this one does. A server whose time zone isn't set (`TZ` in its
+ * .env, UTC by default) rolls its day over at 11 PM Eastern, picks a fresh
+ * rotation language then, and lists it while this app still has hours of the
+ * old day to run, so its reading list is for another day and writes nothing.
+ * True when the server didn't say when its day ends.
+ */
+export function frankiDayMatchesLogicalDay(dayEndsAt: string | null, dayStart: Date): boolean {
+  if (dayEndsAt === null) return true;
+  const end = Date.parse(dayEndsAt);
+  if (Number.isNaN(end)) return true;
+  const nextStart = new Date(dayStart);
+  nextStart.setDate(nextStart.getDate() + 1);
+  return Math.abs(end - nextStart.getTime()) <= FRANKI_DAY_TOLERANCE_MS;
+}
+
 /**
  * The languages that should get a Read & Listen task written now: those Franki
  * lists today that weren't read to the end and haven't had their task today

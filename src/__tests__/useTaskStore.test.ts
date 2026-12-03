@@ -23727,7 +23727,8 @@ describe('checkFrankiTasks', () => {
       fetchedAt: NOW.toISOString(),
       reviewsNow: 12,
       upcoming: [{ at: new Date(2026, 9, 18, 11, 5).toISOString(), count: 4 }],
-      dayEndsAt: new Date(2026, 9, 19, 4, 0).toISOString(),
+      // Franki's day ends when this suite's logical day (a midnight reset) does.
+      dayEndsAt: new Date(2026, 9, 19).toISOString(),
       readListen,
       readToday: [todayThai],
       frankiNew: null,
@@ -23970,7 +23971,14 @@ describe('checkFrankiTasks', () => {
     expect(live('read:')).toHaveLength(1);
     jest.setSystemTime(new Date(2026, 9, 19, 9, 0));
     // A new day, and Franki lists nothing for it yet.
-    setSnapshot({ readToday: [] });
+    setSnapshot({ readToday: [], dayEndsAt: new Date(2026, 9, 20).toISOString() });
+    check();
+    expect(live('read:')).toHaveLength(0);
+  });
+
+  it('writes no Read & Listen task from a server whose day ends hours before this one does', () => {
+    // An unset server time zone: its day rolls over hours before this app's (11 PM Eastern against a 4 AM reset).
+    setSnapshot({ readToday: [todayFrench], dayEndsAt: new Date(2026, 9, 18, 18).toISOString() });
     check();
     expect(live('read:')).toHaveLength(0);
   });
