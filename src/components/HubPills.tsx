@@ -49,7 +49,7 @@ interface Props {
  * says where you are — and the mode can be flipped from Settings while a
  * screen sits behind it.
  *
- * **The selection doesn't slide**, unlike the sliding highlight Today's old view pills had.
+ * **The selection doesn't slide**, unlike Today's view pills (SlidingPills).
  * Each member screen draws its own row, so a slide had to be handed from the
  * row being left to the one arriving, and could only start once the arriving
  * screen was on screen and laid out. It began a frame or more late and ran

@@ -5,7 +5,6 @@ import Reanimated, { LinearTransition, ZoomIn, ZoomOut } from 'react-native-rean
 import { AnimatedCollapsible } from './AnimatedCollapsible';
 import { GlanceChipView } from './GlanceChipView';
 import { GlancePane } from './GlancePane';
-import { InboxChip } from './InboxChip';
 import { OnCallStrip } from './OnCallStrip';
 import { BiostatsWidget } from './BiostatsWidget';
 import { MealStrip } from './MealStrip';
@@ -44,8 +43,6 @@ interface Props {
   onNutrientPress: (key: NutrientKey) => void;
   /** The workload line and the figures it is built from; null when the line isn't shown. */
   workload: { line: string; parts: WorkloadParts } | null;
-  /** The Inbox, as the chip at the front of the row; null while it is empty or not worth a chip. */
-  inbox: { count: number; onPress: () => void } | null;
 }
 
 const ICONS: Record<GlanceId, keyof typeof Ionicons.glyphMap> = {
@@ -76,7 +73,7 @@ const ICONS: Record<GlanceId, keyof typeof Ionicons.glyphMap> = {
  * Sits in the list header and scrolls with the rows. Nothing at all when no card
  * has anything to say.
  */
-export function TodayGlanceStrip({ dayKey, refreshKey, mealsOn, biostatsRows, onNutrientPress, workload, inbox }: Props) {
+export function TodayGlanceStrip({ dayKey, refreshKey, mealsOn, biostatsRows, onNutrientPress, workload }: Props) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const onCallLines = useOnCallLines(refreshKey);
@@ -205,7 +202,7 @@ export function TodayGlanceStrip({ dayKey, refreshKey, mealsOn, biostatsRows, on
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
-  if (chips.length === 0 && openIds.length === 0 && inbox === null) return null;
+  if (chips.length === 0 && openIds.length === 0) return null;
 
   const press = (id: GlanceId) => {
     haptics.tap();
@@ -239,22 +236,13 @@ export function TodayGlanceStrip({ dayKey, refreshKey, mealsOn, biostatsRows, on
 
   return (
     <View style={styles.wrap}>
-      {(chips.length > 0 || inbox !== null) && (
+      {chips.length > 0 && (
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.row}
           accessibilityRole="toolbar"
         >
-          {inbox !== null && (
-            <Reanimated.View
-              entering={playedFirstRender.current && !reduceMotion ? ZoomIn.duration(animation.duration.normal) : undefined}
-              exiting={reduceMotion ? undefined : ZoomOut.duration(animation.duration.fast)}
-              layout={reduceMotion ? undefined : LinearTransition.duration(animation.duration.normal)}
-            >
-              <InboxChip count={inbox.count} onPress={inbox.onPress} />
-            </Reanimated.View>
-          )}
           {chips.map(chip => (
             <Reanimated.View
               key={chip.id}

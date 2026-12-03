@@ -35,7 +35,7 @@ in `src/theme/index.ts`.
 (a badge count, the weekday letter under a chart bar, the chips on a task row). **A container too
 small to hold 11pt is the container that's wrong** — grow the box with `minWidth` +
 `paddingHorizontal` instead of shrinking the text, the way `ScreenHeader`'s, `HubPills`' and
-Today's Inbox chip and list-menu badge do. Literal font sizes are for what the scale isn't for: an emoji glyph
+Today's view-mode badges do. Literal font sizes are for what the scale isn't for: an emoji glyph
 sized as an icon, a large hero number (a focus countdown, an estimate's total), and
 `ErrorBoundary.tsx`, which sits outside `ThemeProvider` and can't import tokens at all.
 
@@ -149,7 +149,7 @@ are worth not re-deriving:
   Groceries & Meals). A member hidden by a feature says so as `screen:` on that feature in
   `simpleMode.ts`, so one gate answers for the menu row, the pill and the cold-launch restore.
 
-Today, Later, Unscheduled and Inbox are **not** separate screens — they're four `viewMode` sub-views of `TodayScreen`, switched from the menu under Today's title (the title is the control, and the Inbox also gets a chip on the glance strip while it has items), and they share one set of screen state (selection mode, expanded row, quick-add, editor). They're disjoint lenses over the same tasks (`isUnscheduledTask()` excludes inbox tasks, `isTaskVisible()` excludes both), each backed by its own store selector. Keep it that way when adding a fifth: a sub-view as its own route has to be handed over as a navigation param, which paints a frame of the *previous* sub-view before the param lands. A switcher shouldn't navigate.
+Today, Later, Unscheduled and Inbox are **not** separate screens — they're four `viewMode` sub-views of `TodayScreen`, switched by the pill row under its header, and they share one set of screen state (selection mode, expanded row, quick-add, editor). They're disjoint lenses over the same tasks (`isUnscheduledTask()` excludes inbox tasks, `isTaskVisible()` excludes both), each backed by its own store selector. Keep it that way when adding a fifth: a sub-view as its own route has to be handed over as a navigation param, which paints a frame of the *previous* sub-view before the param lands. A segmented control shouldn't navigate.
 
 ## Copy in a field
 
