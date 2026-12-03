@@ -6,6 +6,14 @@ import type { FoodLogEntry, FoodNutrition, SavedMeal } from '../types';
 // useFoodLogStore cancels a deleted meal's check-in, which reaches the notification module.
 jest.mock('../utils/checkInRecording', () => ({ cancelCheckInFor: jest.fn() }));
 jest.mock('react-native', () => ({ Platform: { OS: 'ios' } }));
+// What logMeal measures a saved food against. Empty unless a test fills it,
+// so a food logs the figures it was saved with; savedMealFigures.test.ts covers
+// the measuring itself.
+let mockCatalog: unknown[] = [];
+jest.mock('../store/useGroceryStore', () => ({
+  useGroceryStore: { getState: () => ({ items: mockCatalog, itemProducts: [], itemSubs: [] }) },
+}));
+jest.mock('../store/useRecipeStore', () => ({ useRecipeStore: { getState: () => ({ recipes: [] }) } }));
 
 /** Standing in for the tables rather than for one call, same shape useFoodLogStore.test.ts keeps. */
 const mockFoodLogRows: { dayKey: string }[] = [];
@@ -182,6 +190,25 @@ describe('useSavedMealsStore', () => {
   });
 
   describe('logMeal', () => {
+    afterEach(() => { mockCatalog = []; });
+
+    it('logs a catalog food at its panel as it is now, then multiplies by servings', () => {
+      const meal = useSavedMealsStore.getState().addFromEntries('Milk', [makeEntry({
+        label: 'Milk',
+        itemId: 'item-milk',
+        quantity: '240 g',
+        nutrition: { ...nutrition(150), servingText: '240 g', servingGrams: 240 },
+      })]);
+      // The milk's panel was corrected since: 50 kcal per 100 g, so 120 for the helping.
+      mockCatalog = [{ id: 'item-milk', nutrition: { ...nutrition(50), basis: 'per100g', servingText: null } }];
+      const written = useSavedMealsStore.getState().logMeal(meal as SavedMeal, 'breakfast', new Date(2026, 3, 5, 8), { servings: 2 });
+      expect(written).toHaveLength(1);
+      expect(written[0].nutrition.amounts.calorieKcal).toBe(240);
+      expect(written[0].quantity).toBe('480 g');
+      // The saved meal itself still holds the figures it was saved with.
+      expect(useSavedMealsStore.getState().meals[0].items[0].nutrition.amounts.calorieKcal).toBe(150);
+    });
+
     it('writes one new food log entry per item, at the given slot and moment', () => {
       const meal = useSavedMealsStore.getState().addFromEntries('Usual breakfast', [
         makeEntry({ label: 'Milk' }),

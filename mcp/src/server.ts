@@ -106,7 +106,7 @@ import { deleteRule, listAutomations, saveRule, setAutomation, RULE_TYPES } from
 import { createCategory, deleteCategory, updateCategory } from './categoryTools';
 import { REORDER_KINDS, reorder } from './reorderTools';
 import { cancelCalendarRequest, changeCalendarEvent, listCalendarRequests, proposeAlarm, proposeTaskDeviceAction, requestCalendarEvent, WEEKDAYS } from './calendarTools';
-import { ESTIMATE_KEY_LIST, NUTRIENT_KEY_LIST, atFrom, pastAtFrom, deleteSavedMeal, duplicateFoodEntry, listSavedMeals, logRecipe, logSavedMeal, moveFoodEntry, saveMealFromEntries, setNutritionTargets, renameMedication, renameMoodTag, setMedicationArchived, addMedication, removeMedication, setMedicationProfile, setMedicationLimit, setMedicationSupply, logFood, logMedication, setSupplementNutrients, logMood, logWater, updateRecipe, patchRecipe, deleteRecipe, updateFoodEntry, refreshDishEntry, deleteFoodEntry, updateMoodLog, deleteMoodLog, updateMedicationLog, deleteMedicationLog, saveRecipe } from './logTools';
+import { ESTIMATE_KEY_LIST, NUTRIENT_KEY_LIST, atFrom, pastAtFrom, deleteSavedMeal, duplicateFoodEntry, listSavedMeals, logRecipe, logSavedMeal, moveFoodEntry, saveMeal, saveMealFromEntries, setNutritionTargets, renameMedication, renameMoodTag, setMedicationArchived, addMedication, removeMedication, setMedicationProfile, setMedicationLimit, setMedicationSupply, logFood, logMedication, setSupplementNutrients, logMood, logWater, updateRecipe, patchRecipe, deleteRecipe, updateFoodEntry, refreshDishEntry, deleteFoodEntry, updateMoodLog, deleteMoodLog, updateMedicationLog, deleteMedicationLog, saveRecipe } from './logTools';
 import { listErrors, MAX_ERRORS } from './errorTools';
 import { storageReport } from './storageTools';
 import { DEFAULT_PATTERN_DAYS, focusHistory, habitPatterns, moodInsights } from './patternTools';
@@ -588,7 +588,7 @@ export function buildMcpServer(replica: Replica, scope: AuthScope = 'read'): Mcp
 
   server.tool(
     'list_saved_meals',
-    'The person\'s saved meals: foods they log together under one name ("Usual breakfast"), to log again in one go with log_saved_meal.',
+    'The person\'s saved meals: foods they log together under one name ("Usual breakfast"), to log again in one go with log_saved_meal. Each food comes with the figures it logs now (a catalog item, product or recipe is measured again at its saved amount, so a corrected panel shows here), and the meal\'s total.',
     {},
     async () => json(await withFresh(() => listSavedMeals(replica)))
   );
@@ -2346,6 +2346,31 @@ function registerWriteTools(
     async ({ name, entryIds }) => {
       try {
         return json(await withWrite(() => saveMealFromEntries(replica, name, entryIds)));
+      } catch (e) {
+        return json({ error: e instanceof Error ? e.message : 'Could not save that meal.' });
+      }
+    }
+  );
+
+  server.tool(
+    'save_meal',
+    'Save foods as a meal to log again in one go, without logging them first, or with id replace a saved meal\'s foods (its name stays). Each food is one of: a catalog item at an amount (item, an id or name from list_grocery_items, with boxId for one of its brands, and quantity as the food log takes it: "2 tsp", "57 g", "2 cup", "1 serving"); a recipe (recipeId, quantity in servings, default 1); or a described food (label, quantity and amounts, marked as estimated). A catalog item or recipe is measured from its own figures, now and every time the meal is logged, so a corrected panel reaches the meal; an amount its panel cannot measure is refused with the reason. extra adds figures to a catalog item that its panel knows nothing about, for what it is made up with, e.g. extra: { waterMl: 240 } for the cup of water a spoonful of broth base goes into. A food stating only water is refused: water is the day\'s own entry (log_water). The result lists each food\'s figures and the total.',
+    {
+      id: z.string().optional().describe('A saved meal id (list_saved_meals): replace its foods. Leave out to make a new meal.'),
+      name: z.string().optional().describe('The new meal\'s name. Only without id.'),
+      foods: z.array(z.object({
+        item: z.string().optional().describe('A catalog item id or name.'),
+        boxId: z.string().optional().describe('One of the item\'s brands (get_grocery_item lists them as boxes).'),
+        recipeId: z.string().optional().describe('A saved recipe, instead of item.'),
+        quantity: z.string().optional().describe('The amount, e.g. "2 tsp", "57 g", "2 cup", "1 serving".'),
+        label: z.string().optional().describe('The name it logs under. Defaults to the item (and brand) or recipe name; required for a described food.'),
+        amounts: z.record(z.number()).optional().describe(`A described food\'s figures for the whole amount, keyed ${ESTIMATE_KEY_LIST.join(', ')}.`),
+        extra: z.record(z.number()).optional().describe('Figures added to a catalog item\'s own, for what it is made up with (waterMl for the water it is stirred into).'),
+      })).min(1),
+    },
+    async input => {
+      try {
+        return json(await withWrite(() => saveMeal(replica, input)));
       } catch (e) {
         return json({ error: e instanceof Error ? e.message : 'Could not save that meal.' });
       }

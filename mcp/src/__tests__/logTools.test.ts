@@ -8,7 +8,7 @@ import { openShimDatabase, type ShimDatabase } from '../expoSqliteShim';
 import { openReplica } from '../replica';
 import { listFoodLog, listFoodLogByMeal } from '../tools';
 import { useMedicationStore } from '../../../src/store/useMedicationStore';
-import { atFrom, pastAtFrom, deleteMedicationLog, deleteSavedMeal, setSupplementNutrients, duplicateFoodEntry, listSavedMeals, logFood, logRecipe, logMedication, logMood, logSavedMeal, logWater, moveFoodEntry, renameMedication, renameMoodTag, saveMealFromEntries, saveRecipe, patchRecipe, updateRecipe, setMedicationArchived, addMedication, removeMedication, setMedicationProfile, setMedicationLimit, setMedicationSupply, setNutritionTargets, updateFoodEntry, updateMoodLog } from '../logTools';
+import { atFrom, pastAtFrom, deleteMedicationLog, deleteSavedMeal, setSupplementNutrients, duplicateFoodEntry, listSavedMeals, logFood, logRecipe, logMedication, logMood, logSavedMeal, logWater, moveFoodEntry, renameMedication, renameMoodTag, saveMeal, saveMealFromEntries, saveRecipe, patchRecipe, updateRecipe, setMedicationArchived, addMedication, removeMedication, setMedicationProfile, setMedicationLimit, setMedicationSupply, setNutritionTargets, updateFoodEntry, updateMoodLog } from '../logTools';
 
 let mockRaw: ShimDatabase;
 
@@ -463,6 +463,48 @@ describe('moving, copying and saving food', () => {
     expect(logged.map(e => [e.label, e.day, e.slot])).toEqual([['Toast', '2030-03-12', 'breakfast'], ['Eggs', '2030-03-12', 'breakfast']]);
     deleteSavedMeal(replica, saved.id);
     expect(listSavedMeals(replica).meals.find(m => m.id === saved.id)).toBeUndefined();
+  });
+
+  it('saves foods as a meal without logging them, and logs each catalog food at its panel as it is now', () => {
+    const [base] = replica.addToPantry(['Broth base']).map(x => x.item);
+    const perTsp = (sodiumMg: number) => ({
+      basis: 'perServing' as const, servingGrams: 6, servingText: '1 tsp (6 g)', amounts: { calorieKcal: 5, sodiumMg },
+      portions: [{ amount: 1, label: 'tsp', grams: 6 }], source: 'manual' as const, sourceId: null, recordedAt: '2030-01-01T00:00:00.000Z',
+    });
+    replica.setNutritionPanel(base.id, null, perTsp(600));
+    const { saved } = saveMeal(replica, {
+      name: 'Broth mug',
+      foods: [{ item: 'Broth base', quantity: '2 tsp', extra: { waterMl: 240 } }],
+    });
+    expect(saved.foods[0]).toMatchObject({ label: 'Broth base', quantity: '2 tsp', amounts: { calorieKcal: 10, sodiumMg: 1200, waterMl: 240 } });
+
+    // The label is corrected afterwards: the meal follows it, and keeps its water.
+    replica.setNutritionPanel(base.id, null, perTsp(700));
+    expect(listSavedMeals(replica).meals.find(m => m.id === saved.id)?.total).toMatchObject({ sodiumMg: 1400, waterMl: 240 });
+    const { logged } = logSavedMeal(replica, saved.id, null, '2030-03-12');
+    expect(all().find(e => e.id === logged[0].id)?.nutrition.amounts).toMatchObject({ sodiumMg: 1400, waterMl: 240 });
+
+    // Replacing its foods keeps the meal, and its name.
+    const changed = saveMeal(replica, { id: saved.id, foods: [{ item: 'Broth base', quantity: '1 tsp' }] }).saved;
+    expect(changed).toMatchObject({ id: saved.id, name: 'Broth mug', created: false });
+    expect(changed.total).toMatchObject({ sodiumMg: 700 });
+    deleteSavedMeal(replica, saved.id);
+  });
+
+  it('refuses a food it could not measure or would log as the day\'s water, saying why', () => {
+    const [plain] = replica.addToPantry(['Plain thing']).map(x => x.item);
+    replica.setNutritionPanel(plain.id, null, {
+      basis: 'perServing', servingGrams: null, servingText: '1 piece', amounts: { calorieKcal: 50 },
+      portions: [], source: 'manual', sourceId: null, recordedAt: '2030-01-01T00:00:00.000Z',
+    });
+    expect(() => saveMeal(replica, { name: 'X', foods: [{ item: 'Plain thing', quantity: '200 g' }] })).toThrow(/Food 1: "200 g" can't be measured/);
+    expect(() => saveMeal(replica, { name: 'X', foods: [{ label: 'Water', amounts: { waterMl: 240 } }] })).toThrow(/extra/);
+    expect(() => saveMeal(replica, { name: 'X', foods: [{ label: 'Toast', amounts: { vibes: 3 } }] })).toThrow(/not a nutrient/);
+    // A described food keeps the figures it was given.
+    const { saved } = saveMeal(replica, { name: 'Toast', foods: [{ label: 'Toast', quantity: '2 slices', amounts: { calorieKcal: 150 } }] });
+    expect(saved.total).toEqual({ calorieKcal: 150 });
+    expect(listSavedMeals(replica).meals.find(m => m.id === saved.id)?.foods[0]).toMatchObject({ figures: 'as saved' });
+    deleteSavedMeal(replica, saved.id);
   });
 
   it('sets and clears targets within the Settings range', () => {

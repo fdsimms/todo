@@ -1182,6 +1182,19 @@ phantom entry would corrupt the day's totals. And **a missed completion logs not
 saved meal that has since been deleted: that case falls back to the manual offer, so the tick is
 never a silent no-op. Deleting the task leaves its entries, since the food was eaten.
 
+### A saved meal logs its foods as they are now
+
+A saved meal is a template for the next log, not a record of a past one, so its stored figures are
+not what it logs for a food that points at something. Each catalog item, scanned product or recipe
+in it is measured again at its saved amount whenever the meal is shown or logged
+(`currentSavedMeal` in `savedMealFigures.ts`, through the same `remeasureEntry` and
+`remeasureDishEntry` an entry's correction runs), so a panel corrected since reaches the next log.
+Nothing already logged changes, since each entry keeps its own copy. A food with nothing to measure
+against (a described estimate, a deleted row, an amount the panel can no longer read, a recipe that
+has lost its servings count or asks an either/or) logs the figures it was saved with. The sheets
+read the same function (`useCurrentSavedMeals`), so the calories a row shows are the ones it logs,
+and a task's servings multiply the measured meal rather than the stored one.
+
 ### A photo of the plate is a description in another form
 
 The Meal mode of the add sheet's camera ("Scan or photograph", `FoodCameraSheet`) sends a photo to the same

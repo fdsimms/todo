@@ -648,9 +648,15 @@ export interface FoodLogEntry {
  * (`slot`, `atISO`, `sortOrder`) — those are decided fresh each time the meal
  * is logged again, not carried from the entries it was built from.
  *
- * `nutrition` is a snapshot, same rule and same reason as `FoodLogEntry.nutrition`:
- * editing the recipe or catalog row next month must not change what a saved
- * meal logs today.
+ * `nutrition` is the figures the food had when it was saved, and **not what a
+ * log writes for a food that points at something**: a saved meal is a template
+ * for the next log, so a catalog item, a scanned product or a recipe is measured
+ * again at its saved amount every time the meal is shown or logged
+ * (`currentSavedMeal` in `savedMealFigures.ts`). The stored figures are what a
+ * food with nothing to measure against logs (a described estimate, a deleted
+ * row, an amount the panel can no longer read), and what the others fall back
+ * to. Entries the meal already logged keep their own copy, so nothing logged
+ * before changes.
  */
 export interface SavedMealItem {
   label: string;
@@ -675,6 +681,18 @@ export interface SavedMealItem {
    * rides inside the `items` JSON blob, so sync and backups carry it as-is.
    */
   sourcePanel?: FoodNutrition | null;
+  /**
+   * Figures added on top of the food's own whenever it is measured: what it is
+   * made up with, which its panel knows nothing about (the cup of water a
+   * spoonful of broth base is stirred into, so the mug counts toward the day's
+   * water). Already included in `nutrition`. Only a food that points at a
+   * catalog item or product carries one, since only those are measured again;
+   * a described food states its whole figures itself.
+   *
+   * Optional and inside the `items` JSON blob, like `sourcePanel`, so sync and
+   * backups carry it with no migration. Set by the MCP's `save_meal`.
+   */
+  extra?: Partial<Record<NutrientKey, number>> | null;
 }
 
 /**
