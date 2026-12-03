@@ -238,7 +238,6 @@ import { useRowCursorStore } from '../store/useRowCursorStore';
 import * as Clipboard from 'expo-clipboard';
 import { explainLockedDelete } from '../utils/lockedDelete';
 import { HoverTouchable } from './HoverTouchable';
-import { CalendarReviewEventRow } from './CalendarReviewEventRow';
 
 /**
  * This device's id for the event a "Leave for X" row was written for. The row
@@ -5692,7 +5691,14 @@ const TaskItemRow = React.memo(function TaskItem({
                 <View style={styles.expandSection}>
                   {calendarReviewEvents.length > 0 ? (
                     calendarReviewEvents.map(event => (
-                      <CalendarReviewEventRow key={event.id} event={event} />
+                      <View key={event.id} style={styles.calendarReviewEventRow}>
+                        <Ionicons name="calendar-outline" size={12} color={colors.textSecondary} />
+                        <Text style={[styles.expandMeta, styles.calendarReviewEventTitle]} numberOfLines={1}>
+                          {event.allDay ? 'All day' : formatTimeOfDay(new Date(event.start))}
+                          {' · '}
+                          {event.title || 'Event'}
+                        </Text>
+                      </View>
                     ))
                   ) : (
                     <Text style={styles.expandMeta}>No events found</Text>
@@ -7465,6 +7471,9 @@ const makeStyles = (colors: Colors, trayRaised: boolean) => {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
+  },
+  calendarReviewEventTitle: {
+    flex: 1,
   },
   calendarReviewSyncRow: {
     flexDirection: 'row',
