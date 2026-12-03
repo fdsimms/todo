@@ -6,7 +6,10 @@ import { nutritionFor } from './foodNutrition';
 import {
   currentEstimateCount,
   currentEstimateFactor,
+  currentPartFactors,
   estimateAmountPatch,
+  estimateParts,
+  estimatePartsPatch,
   wholeEstimateCount,
   estimateWholeGrams as wholeEstimateGrams,
   keptDatabasePanel,
@@ -14,6 +17,7 @@ import {
   scalePanelToAmount,
   wholeEstimate,
   type EstimateCount,
+  type EstimatePart,
 } from './foodLog';
 import { describeProduct } from './groceryProduct';
 import { looseNameWeight } from './looseNameMatch';
@@ -427,6 +431,12 @@ export function measuresByWeight(panel: FoodNutrition): boolean {
  * - **`multiple`**: an estimate whose words give no count. The same closed
  *   set of shares and multiples "Change amount" offers, `opensAt` being the
  *   one last logged, or null when it was none of them.
+ * - **`parts`**: an estimate whose words and breakdown split into the same
+ *   parts ("91 g rice and 220 g curry"). Each part is asked on its own, in
+ *   grams when its words state a weight and in percent otherwise
+ *   (`estimateParts`), and `opensAt` is the multiple each stands at now. This
+ *   outranks `count` and `multiple`: one number for the whole meal can't say
+ *   "less rice, same curry".
  * - **`weight`**: anything else its measuring panel can weigh, in grams.
  * - **`none`**: nothing a different amount could be measured against. It
  *   logs as recorded, and the step shows no field that would be ignored.
@@ -438,12 +448,18 @@ export function measuresByWeight(panel: FoodNutrition): boolean {
 export type RecallAmountAsk =
   | { kind: 'count'; count: EstimateCount; opensAt: number | null }
   | { kind: 'multiple'; opensAt: number | null }
+  | { kind: 'parts'; parts: EstimatePart[]; opensAt: number[] }
   | { kind: 'weight' }
   | { kind: 'none' };
 
 export function recallAmountAsk(food: RecalledFood): RecallAmountAsk {
   const whole = wholeEstimate(food);
   if (whole) {
+    const parts = estimateParts(food);
+    if (parts) {
+      const whole1 = currentEstimateFactor(food) ?? 1;
+      return { kind: 'parts', parts, opensAt: currentPartFactors(food) ?? parts.map(() => whole1) };
+    }
     const count = wholeEstimateCount(whole);
     if (count) return { kind: 'count', count, opensAt: currentEstimateCount(food) };
     return { kind: 'multiple', opensAt: currentEstimateFactor(food) };
@@ -464,7 +480,7 @@ export interface RecalledHelping {
  * estimate a multiple of the whole meal it described (a count asked in its
  * own unit arrives here as new over old).
  */
-export type RecallChange = { grams: number } | { factor: number };
+export type RecallChange = { grams: number } | { factor: number } | { factors: number[] };
 
 /**
  * A recalled food as it is logged again: as recorded when `change` is null,
@@ -503,6 +519,15 @@ export function recalledHelping(food: RecalledFood, change: RecallChange | null,
 
   const whole = wholeEstimate(food);
   if (whole) {
+    if ('factors' in change) {
+      const patch = estimatePartsPatch(food, change.factors);
+      return patch && {
+        quantity: patch.quantity,
+        grams: patch.grams,
+        nutrition: patch.nutrition,
+        sourcePanel: patch.sourcePanel,
+      };
+    }
     const factor = 'factor' in change
       ? change.factor
       : whole.servingGrams !== null && whole.servingGrams > 0 ? change.grams / whole.servingGrams : null;
