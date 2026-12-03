@@ -93,6 +93,7 @@ Where each component can appear.
 - `src/components/AlarmEditorSheet.tsx` — on RemindersScreen
 - `src/components/AlarmMissionHost.tsx` — on app shell
 - `src/components/AlarmSoundRows.tsx` — on RemindersScreen
+- `src/components/AlarmSwitchToast.tsx` — on app shell
 - `src/components/AlarmsSection.tsx` — on RemindersScreen
 - `src/components/AllClearMark.tsx` — on TodayScreen
 - `src/components/AllFieldsSheet.tsx` — on BackfillScreen

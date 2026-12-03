@@ -124,6 +124,13 @@ interface AlarmStore {
    */
   rerollSounds: (now?: Date, random?: () => number) => void;
   setEnabled: (id: string, enabled: boolean, now?: Date) => void;
+  /**
+   * Puts `before` back after a switch, for the toast's Undo. Only when the
+   * alarm is still exactly what that switch wrote (`after`): anything done to
+   * it since (an edit, a skip) is newer than the switch and is not overwritten.
+   * Restores the whole alarm, so a skipped day the switch cleared comes back.
+   */
+  restoreAfterSwitch: (before: Alarm, after: Alarm) => boolean;
   deleteAlarm: (id: string) => void;
   /** Its mission was done, or given up. A spent quick alarm goes with it. */
   markMissionDone: (id: string, gaveUp?: boolean, now?: Date) => void;
@@ -290,6 +297,13 @@ export const useAlarmStore = create<AlarmStore>((set, get) => ({
       : { ...current, enabled, skippedOn: null };
     write(alarm);
     set({ alarms: get().alarms.map(a => (a.id === id ? alarm : a)) });
+  },
+
+  restoreAfterSwitch(before, after) {
+    if (get().alarms.find(a => a.id === before.id) !== after) return false;
+    write(before);
+    set({ alarms: get().alarms.map(a => (a.id === before.id ? before : a)) });
+    return true;
   },
 
   deleteAlarm(id) {

@@ -204,6 +204,7 @@ import {
   frankiTaskDayKey,
   frankiTaskKind,
   wantedFrankiReadLanguages,
+  frankiDayMatchesLogicalDay,
   wantsFrankiDailyTask,
   wantsFrankiGoalTask,
   withFrankiCramSpent,
@@ -9928,8 +9929,9 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
     liveOf('read')
       .filter(task => frankiReadTaskLanguage(task) === null)
       .forEach(task => deleteGeneratedTaskQuietly(task.id));
-    // A server that doesn't send the list gets no reading task written or taken away.
-    const readToday = snapshot.readToday;
+    // A server that doesn't send the list gets no reading task written or taken away,
+    // and neither does one whose study day isn't this one (its rotation picks are for another day).
+    const readToday = frankiDayMatchesLogicalDay(snapshot.dayEndsAt, dayStart) ? snapshot.readToday : null;
     if (readToday) {
       const readPlanned = wantedFrankiReadLanguages(readToday, frankiReadSpentToday(settings.frankiReadSpent, todayKey));
       const readLanguages = new Map(readToday.map(l => [l.language, l]));

@@ -133,6 +133,15 @@ describe('recallWeight', () => {
     expect(recallWeight('toast', 'two eggs on toast')).toBeGreaterThan(0);
   });
 
+  it('does not offer a food that only modifies another food in the description', () => {
+    // A logged "11g sugar" is keyed "sugar", a whole word of "cinnamon sugar
+    // toast" that describes the toast rather than being eaten.
+    expect(recallWeight('sugar', '1 piece cinnamon sugar toast')).toBe(0);
+    expect(recallWeight('sugar', '1 tsp sugar')).toBeGreaterThan(0);
+    expect(recallWeight('sugar', 'coffee with sugar')).toBeGreaterThan(0);
+    expect(recallWeight('toast', 'cinnamon sugar toast')).toBeGreaterThan(0);
+  });
+
   it('scores nothing for an empty side', () => {
     expect(recallWeight('', 'oats')).toBe(0);
     expect(recallWeight('oats', '')).toBe(0);
@@ -476,6 +485,66 @@ describe('logging a recalled food again (#2914)', () => {
       // It kept nothing before, so the whole it is twice of is kept now.
       expect(twice.sourcePanel?.amounts.calorieKcal).toBe(1250);
       expect(twice.sourcePanel?.servingText).toBe('1 burger and a regular fries');
+    });
+  });
+
+  describe('a multi-part estimate recalled part by part', () => {
+    const whole: FoodNutrition = {
+      basis: 'perServing',
+      portions: [],
+      source: 'estimated',
+      sourceId: null,
+      recordedAt: '2026-04-02T19:00:00.000Z',
+      servingGrams: null,
+      servingText: '91 g white rice and 220 g massaman curry',
+      amounts: { calorieKcal: 500, proteinG: 10 },
+      breakdown: [
+        { label: 'white rice', amounts: { calorieKcal: 120, proteinG: 2 } },
+        { label: 'massaman curry', amounts: { calorieKcal: 380, proteinG: 8 } },
+      ],
+    };
+    function meal(): RecalledFood {
+      return recallFoods([entry({
+        label: 'White rice with massaman curry',
+        quantity: whole.servingText!,
+        grams: null,
+        nutrition: whole,
+        sourcePanel: whole,
+      })], 'massaman')[0];
+    }
+
+    it('asks for each part in its own unit, opened on where each stands', () => {
+      const ask = recallAmountAsk(meal());
+      expect(ask.kind).toBe('parts');
+      if (ask.kind !== 'parts') return;
+      expect(ask.parts.map(p => [p.label, p.grams])).toEqual([['white rice', 91], ['massaman curry', 220]]);
+      expect(ask.opensAt).toEqual([1, 1]);
+    });
+
+    it('changes one part and leaves the other as estimated', () => {
+      const again = recalledHelping(meal(), { factors: [0.4, 1] }, now)!;
+      expect(again.quantity).toBe('36.4 g white rice and 220 g massaman curry');
+      expect(again.nutrition.breakdown![0].amounts.calorieKcal).toBe(48);
+      expect(again.nutrition.breakdown![1].amounts.calorieKcal).toBe(380);
+      expect(again.nutrition.amounts.calorieKcal).toBe(428);
+      expect(again.sourcePanel).toBe(whole);
+    });
+
+    it('opens on the amounts a changed entry stands at, so it can be changed again', () => {
+      const changed = recalledHelping(meal(), { factors: [0.5, 2] }, now)!;
+      const next = recallFoods([entry({
+        label: 'White rice with massaman curry',
+        quantity: changed.quantity,
+        grams: changed.grams,
+        nutrition: changed.nutrition,
+        sourcePanel: changed.sourcePanel,
+      })], 'massaman')[0];
+      const ask = recallAmountAsk(next);
+      expect(ask.kind === 'parts' && ask.opensAt).toEqual([0.5, 2]);
+    });
+
+    it('refuses a part amount that is no amount', () => {
+      expect(recalledHelping(meal(), { factors: [0, 1] }, now)).toBeNull();
     });
   });
 

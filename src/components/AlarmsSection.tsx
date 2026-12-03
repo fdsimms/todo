@@ -8,6 +8,7 @@ import { InlineAction } from './InlineAction';
 import { useColors } from '../theme/ThemeContext';
 import { spacing, radius, font, fontWeight, iconSize, interaction, type Colors } from '../theme';
 import { useAlarmStore } from '../store/useAlarmStore';
+import { useAlarmSwitchToastStore } from '../store/useAlarmSwitchToastStore';
 import { useMissionStore } from '../store/useMissionStore';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { formatTimeOfDay } from '../utils/dateUtils';
@@ -15,6 +16,7 @@ import {
   QUICK_ALARM_MINUTES,
   alarmMissionLine,
   alarmSubtitle,
+  alarmToggleMessage,
   describeQuickLength,
   describeRingDay,
   isSpent,
@@ -137,7 +139,14 @@ function AlarmRow({ alarm, now, owed, use24Hour, weekStartsOn, onPress, styles, 
   };
   const toggle = () => {
     haptics.tap();
-    useAlarmStore.getState().setEnabled(alarm.id, !live);
+    const now = new Date();
+    const before = useAlarmStore.getState().alarms.find(a => a.id === alarm.id);
+    useAlarmStore.getState().setEnabled(alarm.id, !live, now);
+    const after = useAlarmStore.getState().alarms.find(a => a.id === alarm.id);
+    // Say when it rings (or that it is off), with an Undo (AlarmSwitchToast).
+    if (before && after && after !== before) {
+      useAlarmSwitchToastStore.getState().announce(before, after, alarmToggleMessage(after, now));
+    }
   };
   // "Skip today" (or tomorrow, or the weekday) for the alarm's next ring,
   // "Undo skip" once it is skipped. No alert: the row says "Skipping today" and

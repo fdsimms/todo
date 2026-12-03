@@ -316,10 +316,10 @@ function matchRecurrenceCore(text: string, now: Date, segments: TimeOfDay[]): Pa
     return recurrence('daily', 1, [], [DAY_PART_SEGMENT[m[1]]], now);
   }
 
-  // "every 3 days", "every 2 weeks", "every 8 hours"
-  if ((m = text.match(/^every (\d+) (days?|weeks?|months?|years?|hours?)$/))) {
+  // "every 3 days", "every 2 weeks", "every two weeks", "every 8 hours"
+  if ((m = text.match(new RegExp(`^every (\\d+|${NUMBER_WORD_ALT}) (days?|weeks?|months?|years?|hours?)$`)))) {
     const type = unitToType(m[2])!;
-    const n = parseInt(m[1], 10);
+    const n = parseCount(m[1]);
     if (n < 1) return null;
     return forceFromCompletionIfHours(type, recurrence(type, n, [], segments, now));
   }

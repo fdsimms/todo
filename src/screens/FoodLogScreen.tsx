@@ -513,8 +513,16 @@ export function FoodLogScreen() {
   // again, so this runs on every arrival from another tab as well as on mount.
   // The focus effect below runs only after that frame, which is a frame of the
   // day left behind (yesterday, after midnight) before today replaced it.
+  // The scroll back to the top belongs here too, not only in the focus effect:
+  // the list keeps the offset it was left at while hidden, and the timer that
+  // resets it while away is held back while the app is in the background, so a
+  // return from the widget after a while drew one frame scrolled down and then
+  // jumped, which read as the page sliding in from above the screen. Not on the
+  // first arrival: a list that hasn't laid out yet is already at the top.
   useLayoutEffect(() => {
-    if (decideArrivalRef.current()) landOnTodayRef.current();
+    if (!decideArrivalRef.current()) return;
+    landOnTodayRef.current();
+    if (arrivedBefore.current) foodScrollControl.current?.scrollToOffset(0);
   }, []);
   useFocusEffect(
     useCallback(() => {

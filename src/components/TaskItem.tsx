@@ -259,6 +259,9 @@ const TRAVEL_CHOICE_ICONS: Record<TravelChoice['mode'], string> = {
 
 const CHECKBOX_SIZE = 20;
 const SUBTASK_CHECKBOX_SIZE = 16;
+// Extra top padding a row takes to clear the "Auto" tab (`rowBelowAutoTab`). A control
+// that should sit on the card's own middle rather than the padded content's takes it back.
+const AUTO_TAB_CLEARANCE = 16;
 // Peak scale of the completion circle's pop bounce (see circleScale below).
 const CIRCLE_POP_SCALE = 1.35;
 // The second, smaller pulse a routine's last step gets, carrying the heavy
@@ -5192,7 +5195,7 @@ const TaskItemRow = React.memo(function TaskItem({
             activeOpacity={interaction.activeOpacity}
             onPress={() => { haptics.tap(); animateLayout(); setTravelOpen(open => !open); }}
             hitSlop={8}
-            style={styles.travelFoldBtn}
+            style={[styles.travelFoldBtn, showAutoTab && !showTravelStrip && styles.travelFoldBtnUnderTab]}
             accessibilityRole="button"
             accessibilityState={{ expanded: travelOpen }}
             accessibilityLabel={travelOpen ? `Hide ways to get there for ${task.title}` : `Show ways to get there for ${task.title}`}
@@ -6657,7 +6660,7 @@ const makeStyles = (colors: Colors, trayRaised: boolean) => {
   // pill rather than as the row's own padding. At the largest text size the
   // tab grows to about 25pt and sits a hair into that gap, which is fine.
   rowBelowAutoTab: {
-    paddingTop: 10 + 16,
+    paddingTop: 10 + AUTO_TAB_CLEARANCE,
   },
   // The "Auto" marker on a generated task. Flush to the card's top-left corner
   // (cardClip rounds the outer corner) and over the priority bar, whose top it
@@ -7091,6 +7094,12 @@ const makeStyles = (colors: Colors, trayRaised: boolean) => {
   // The chevron that opens the card. Its own width, so the title keeps the rest of the row.
   travelFoldBtn: {
     padding: 4,
+  },
+  // With the Auto tab the row's content sits below it, so centering in the row puts the
+  // chevron lower than the card's middle. Half the tab's clearance back up centers it on
+  // the card (a negative top margin moves the box by half of it).
+  travelFoldBtnUnderTab: {
+    marginTop: -AUTO_TAB_CLEARANCE,
   },
   // Open card: leave and arrive as the two ends of a line with the way of
   // getting there between them, then what that does to the event's start.

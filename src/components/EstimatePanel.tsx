@@ -183,6 +183,13 @@ interface StagedAmount {
    */
   typed: string | null;
   unit: AmountUnit;
+  /**
+   * A multi-part estimate's amount, part by part: the multiple of each part it
+   * opened on, and what was typed for each (null while the field shows the
+   * multiple). Only the `parts` question reads these.
+   */
+  partBase: number[];
+  partTyped: (string | null)[];
 }
 
 /** What logging a staged row writes, beside where and when it lands. */
@@ -776,6 +783,8 @@ export function EstimatePanel({ description: rawDescription, onDescriptionChange
       factor: ask.kind === 'multiple' ? ask.opensAt : null,
       typed: ask.kind === 'multiple' ? typedGrams : null,
       unit: wholeGramsOf(staged) ? 'grams' : 'percent',
+      partBase: ask.kind === 'parts' ? ask.opensAt : [],
+      partTyped: ask.kind === 'parts' ? ask.parts.map(() => null) : [],
     };
   };
 
@@ -817,6 +826,18 @@ export function EstimatePanel({ description: rawDescription, onDescriptionChange
         if (factor === null) return { error: amountRefusal(amount.unit, wholeGramsOf(staged)) };
       }
       if (factor !== null && factor !== ask.opensAt) change = { factor };
+    } else if (ask.kind === 'parts') {
+      // Each part is read in its own unit; one that isn't an amount is said,
+      // never swapped for the multiple it opened on.
+      const factors: number[] = [];
+      for (let i = 0; i < ask.parts.length; i++) {
+        const typed = amount.partTyped[i];
+        const unit: AmountUnit = ask.parts[i].grams ? 'grams' : 'percent';
+        const factor = typed == null ? amount.partBase[i] : factorFromTyped(typed, unit, ask.parts[i].grams);
+        if (factor === null) return { error: `${ask.parts[i].label}: ${amountRefusal(unit, ask.parts[i].grams)}` };
+        factors.push(factor);
+      }
+      if (factors.some((f, i) => f !== amount.partBase[i])) change = { factors };
     } else if (ask.kind === 'weight') {
       const text = amount.weight.trim();
       const reading = parseWeightGrams(text);
@@ -1125,6 +1146,46 @@ export function EstimatePanel({ description: rawDescription, onDescriptionChange
             />
             <Text style={styles.confirmWeightUnit}>{estimateCountNoun(ask.count, count)}</Text>
             </View>
+          </View>
+        );
+      }
+      case 'parts': {
+        const write = stagedWrite(row, amount);
+        const lines = 'error' in write ? null : write.nutrition.breakdown;
+        return (
+          <View>
+            <Text style={styles.confirmCaption}>HOW MUCH OF EACH</Text>
+            {ask.parts.map((part, i) => {
+              const unit: AmountUnit = part.grams ? 'grams' : 'percent';
+              const typed = amount.partTyped[i];
+              const text = typed ?? amountText(amount.partBase[i] ?? 1, unit, part.grams);
+              const bad = typed != null && typed.trim() !== '' && factorFromTyped(typed, unit, part.grams) === null;
+              const line = lines?.[i]?.amounts.calorieKcal;
+              return (
+                <View key={`${i}-${part.label}`} style={i > 0 ? styles.confirmPartGap : undefined}>
+                  <Text style={styles.confirmPartLabel}>
+                    {line !== undefined ? `${part.label}, ${Math.round(line).toLocaleString()} cal` : part.label}
+                  </Text>
+                  <View style={styles.confirmInputRow}>
+                    <TextField
+                      style={styles.confirmInput}
+                      value={text}
+                      onChangeText={next => editPending({
+                        partTyped: amount.partTyped.map((v, j) => (j === i ? next : v)),
+                      })}
+                      keyboardType="decimal-pad"
+                      inputAccessoryViewID={Platform.OS === 'ios' ? NUMBER_PAD_ACCESSORY_ID : undefined}
+                      selectTextOnFocus
+                      placeholder="Amount"
+                      placeholderTextColor={colors.textTertiary}
+                      accessibilityLabel={`Amount of ${part.label} to log, in ${unit === 'grams' ? 'grams' : 'percent of the part shown'}`}
+                    />
+                    <Text style={styles.confirmSuffix}>{unit === 'grams' ? 'g' : '%'}</Text>
+                  </View>
+                  {bad && <Text style={[styles.error, styles.confirmErrorGap]}>{amountRefusal(unit, part.grams)}</Text>}
+                </View>
+              );
+            })}
           </View>
         );
       }
@@ -1925,6 +1986,8 @@ function makeStyles(colors: Colors) {
     confirmChipText: { color: colors.text, fontSize: font.sm },
     confirmChipTextOn: { color: colors.onAccent, fontWeight: fontWeight.medium },
     confirmErrorGap: { marginTop: spacing.sm },
+    confirmPartLabel: { color: colors.text, fontSize: font.sm, marginBottom: spacing.xs },
+    confirmPartGap: { marginTop: spacing.md },
     confirmPreview: { color: colors.textSecondary, fontSize: font.sm },
     confirmActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: spacing.sm },
     error: { color: colors.redText, fontSize: font.sm, lineHeight: 18 },

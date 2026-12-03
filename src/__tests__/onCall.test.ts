@@ -195,6 +195,12 @@ describe('onCallWarningForTime', () => {
     const night = onCallSpans([timed('on call', at(17), at(8, 0, 22))], WORD);
     expect(onCallWarningForTime(night, at(19), at(20), false)).toBe('You’re on call 5:00 PM to Sun 8:00 AM');
   });
+  it('names the date when a shift runs a week or more, so its two ends do not read the same', () => {
+    // Friday Nov 20 6 PM to Friday Nov 27 6 PM, a weekly rotation.
+    const week = onCallSpans([timed('on call', at(18, 0, 20), at(18, 0, 27))], WORD);
+    expect(onCallWarningForTime(week, at(12, 0, 21), at(13, 0, 21), false))
+      .toBe('You’re on call Fri, Nov 20 6:00 PM to Fri, Nov 27 6:00 PM');
+  });
   it('says all day for an all-day span, even for an event that straddles midnight into it', () => {
     const weekend = onCallSpans([allDay('on call', 22)], WORD);
     expect(onCallWarningForTime(weekend, at(23), at(1, 0, 22), false)).toBe('You’re on call all day');

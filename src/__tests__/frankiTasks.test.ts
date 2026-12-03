@@ -35,6 +35,7 @@ import {
   frankiReadSpentToday,
   frankiReadTaskLanguage,
   wantedFrankiReadLanguages,
+  frankiDayMatchesLogicalDay,
   parseFrankiReadSpent,
   withFrankiReadSpent,
   type FrankiReadListen,
@@ -141,6 +142,26 @@ describe('which languages get a Read & Listen task', () => {
   it('never rewrites a language whose task was already written today', () => {
     expect(wantedFrankiReadLanguages([today('th', 'Thai'), today('pl', 'Polish')], ['th'])).toEqual(['pl']);
     expect(wantedFrankiReadLanguages([today('th', 'Thai')], ['th', 'pl'])).toEqual([]);
+  });
+});
+
+describe('whether Franki is on this day', () => {
+  // The logical day began at 4 AM on the 18th, so it ends at 4 AM on the 19th.
+  const dayStart = new Date(2026, 9, 18, 4);
+
+  it('matches when its day ends when this one does, or within two hours of it', () => {
+    expect(frankiDayMatchesLogicalDay(new Date(2026, 9, 19, 4).toISOString(), dayStart)).toBe(true);
+    expect(frankiDayMatchesLogicalDay(new Date(2026, 9, 19, 3).toISOString(), dayStart)).toBe(true);
+  });
+
+  it('does not match a server whose day rolled over hours early (an unset time zone)', () => {
+    expect(frankiDayMatchesLogicalDay(new Date(2026, 9, 18, 23).toISOString(), dayStart)).toBe(false);
+    expect(frankiDayMatchesLogicalDay(new Date(2026, 9, 19, 23).toISOString(), dayStart)).toBe(false);
+  });
+
+  it('trusts a server that does not say', () => {
+    expect(frankiDayMatchesLogicalDay(null, dayStart)).toBe(true);
+    expect(frankiDayMatchesLogicalDay('not a date', dayStart)).toBe(true);
   });
 });
 
