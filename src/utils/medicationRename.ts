@@ -78,7 +78,9 @@ export function renamedSettings(
     ...((target?.usualDoses?.length ? target.usualDoses : source.usualDoses)?.length
       ? { usualDoses: target?.usualDoses?.length ? target.usualDoses : source.usualDoses }
       : {}),
+    ...((target?.schedule ?? source.schedule) ? { schedule: target?.schedule ?? source.schedule } : {}),
     ...((target?.strength ?? source.strength) ? { strength: target?.strength ?? source.strength } : {}),
+    ...((target?.instructions ?? source.instructions) ? { instructions: target?.instructions ?? source.instructions } : {}),
   };
   return next;
 }

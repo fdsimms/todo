@@ -27,7 +27,7 @@ import { savedMealAmounts } from '../../src/utils/foodLog';
 import { describeProduct } from '../../src/utils/groceryProduct';
 import { itemByIdOrName } from './groceryTools';
 import { describeWater, waterToMl, type WaterUnit } from '../../src/utils/waterLog';
-import { INGREDIENT_UNITS, MAX_PANEL_INGREDIENTS, MAX_USUAL_DOSES, PANEL_UNITS, SUPPLY_UNITS } from '../../src/utils/medicationSettings';
+import { INGREDIENT_UNITS, MAX_PANEL_INGREDIENTS, MAX_INSTRUCTIONS_LENGTH, MAX_USUAL_DOSES, PANEL_UNITS, SUPPLY_UNITS, parseInstructions } from '../../src/utils/medicationSettings';
 import type { PanelIngredient } from '../../src/utils/medicationSettings';
 import { MAX_SCHEDULE_INTERVAL, describeSchedule, parseSchedule, type MedicationSchedule } from '../../src/utils/medicationSchedule';
 import { DOSE_UNITS, STRENGTH_UNITS } from '../../src/utils/medicationLog';
@@ -654,11 +654,16 @@ export function setMedicationProfile(
     usualAmounts?: { amount: number; unit: string }[];
     strength?: { amount: number; unit: string } | null;
     schedule?: { everyDays: number } | { weekdays: number[] } | null;
+    instructions?: string | null;
   },
-): { medicine: string; asNeeded?: boolean | null; usualAmounts?: string[]; strength?: string | null; schedule?: string | null } {
-  if (input.asNeeded === undefined && input.usualAmounts === undefined && input.strength === undefined && input.schedule === undefined) {
-    throw new Error('Give asNeeded, usualAmounts, strength, schedule, or any of them.');
+): { medicine: string; asNeeded?: boolean | null; usualAmounts?: string[]; strength?: string | null; schedule?: string | null; instructions?: string | null } {
+  if (input.asNeeded === undefined && input.usualAmounts === undefined && input.strength === undefined && input.schedule === undefined && input.instructions === undefined) {
+    throw new Error('Give asNeeded, usualAmounts, strength, schedule, instructions, or any of them.');
   }
+  if (typeof input.instructions === 'string' && input.instructions.trim().length > MAX_INSTRUCTIONS_LENGTH) {
+    throw new Error(`instructions is at most ${MAX_INSTRUCTIONS_LENGTH} characters. Shorten it, or keep the label's main line.`);
+  }
+  const instructions = input.instructions === undefined ? undefined : parseInstructions(input.instructions);
   let schedule: MedicationSchedule | null | undefined;
   if (input.schedule === null) schedule = null;
   else if (input.schedule !== undefined) {
@@ -696,6 +701,7 @@ export function setMedicationProfile(
     ...(usualDoses !== undefined ? { usualDoses } : {}),
     ...(input.strength !== undefined ? { strength: input.strength } : {}),
     ...(schedule !== undefined ? { schedule } : {}),
+    ...(instructions !== undefined ? { instructions } : {}),
   });
   return {
     medicine,
@@ -703,6 +709,7 @@ export function setMedicationProfile(
     ...(input.asNeeded !== undefined ? { asNeeded: input.asNeeded } : {}),
     ...(usualDoses !== undefined ? { usualAmounts: usualDoses.map(d => `${d.amount} ${d.unit}`) } : {}),
     ...(schedule !== undefined ? { schedule: schedule ? describeSchedule(schedule) : null } : {}),
+    ...(instructions !== undefined ? { instructions } : {}),
   };
 }
 

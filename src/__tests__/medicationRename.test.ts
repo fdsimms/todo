@@ -53,6 +53,20 @@ describe('renamedSettings', () => {
   const limit = { minHours: 6, maxPer24h: null, notify: false, since: '2026-01-01T00:00:00.000Z' };
   const supply = { count: 10, unit: 'tablet', refillCount: null, reorderAt: 5, since: '2026-01-01T00:00:00.000Z', declinedAt: null };
 
+  it('carries instructions to the new key, and keeps the target\'s own when both have them', () => {
+    expect(renamedSettings({ a: { limit: null, supply: null, instructions: 'Take 1.' } }, 'a', 'b').b.instructions).toBe('Take 1.');
+    const both = renamedSettings({
+      a: { limit: null, supply: null, instructions: 'Old' },
+      b: { limit: null, supply: null, instructions: 'Kept' },
+    }, 'a', 'b');
+    expect(both.b.instructions).toBe('Kept');
+  });
+
+  it('carries the days it is taken on to the new key', () => {
+    const schedule = { kind: 'interval' as const, everyDays: 2 };
+    expect(renamedSettings({ a: { limit: null, supply: null, schedule } }, 'a', 'b').b.schedule).toEqual(schedule);
+  });
+
   it('moves the settings to the new key', () => {
     const out = renamedSettings({ a: { limit, supply: null } }, 'a', 'b');
     expect(out).toEqual({ b: { limit, supply: null } });

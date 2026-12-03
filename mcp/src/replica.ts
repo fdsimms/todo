@@ -1116,6 +1116,8 @@ export interface MedicationSettingsView {
   usualAmounts?: string[];
   /** "Every other day" or "Mon, Wed, Fri": the days the person set for taking it. */
   schedule?: string;
+  /** How the person was told to take it, in the words they or the label gave ("Take 1 tablet by mouth once as needed for headache"). */
+  instructions?: string;
   /** "Due today", "Taken today. Next tomorrow": where that schedule stands now. Absent for a medicine taken as needed. */
   scheduleStatus?: string;
   /** Listed by name with no dose recorded yet. */
@@ -1716,6 +1718,7 @@ export interface Replica {
       usualDoses?: { amount: number; unit: string }[];
       strength?: { amount: number; unit: string } | null;
       schedule?: import('../../src/utils/medicationSchedule').MedicationSchedule | null;
+      instructions?: string | null;
     },
   ): string;
   /**
@@ -4751,6 +4754,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
           })() : {}),
           ...(typeof prefs.asNeeded === 'boolean' ? { takenAsNeeded: prefs.asNeeded } : {}),
           ...(prefs.usualDoses?.length ? { usualAmounts: prefs.usualDoses.map(d => medication.formatDose(d) ?? '') } : {}),
+          ...(prefs.instructions ? { instructions: prefs.instructions } : {}),
           ...(prefs.strength ? { eachCountedUnitContains: medicationSettings.formatCapAmount(prefs.strength) } : {}),
           ...(logs.some(l => medication.medicationKey(l.name) === key) ? {} : { noDosesYet: true as const }),
         };
@@ -6442,6 +6446,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
       if (profile.usualDoses !== undefined) meds.getState().setUsualDoses(spelled, profile.usualDoses);
       if (profile.strength !== undefined) meds.getState().setStrength(spelled, profile.strength);
       if (profile.schedule !== undefined) meds.getState().setSchedule(spelled, profile.schedule);
+      if (profile.instructions !== undefined) meds.getState().setInstructions(spelled, profile.instructions);
       return spelled;
     },
 

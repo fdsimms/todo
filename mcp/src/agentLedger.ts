@@ -22,6 +22,7 @@
  */
 import type { Task, UnattendedEntry, UnattendedRevert, UnattendedSubject } from '../../src/types';
 import type { Replica } from './replica';
+import { describeSchedule } from '../../src/utils/medicationSchedule';
 import { PROJECT_REVERT_FIELDS, deletedPersonRevert, deletedProjectRevert, deletedStackRevert } from '../../src/utils/agentRecordRevert';
 import { deletedTaskRevert } from '../../src/utils/agentRevert';
 import { catalogRevertOf, catalogSnapshot, deletedItemRevert } from '../../src/utils/agentCatalogRevert';
@@ -904,6 +905,8 @@ export function withAgentLedger(replica: Replica, record: (entries: AgentLedgerE
         profile.asNeeded === undefined ? null : profile.asNeeded === null ? 'taken as needed or not, read from the doses' : profile.asNeeded ? 'taken as needed' : 'taken on a schedule',
         profile.usualDoses === undefined ? null : profile.usualDoses.length > 0 ? `usual amounts ${profile.usualDoses.map(d => `${d.amount} ${d.unit}`).join(', ')}` : 'usual amounts cleared',
         profile.strength === undefined ? null : profile.strength ? `each capsule or tablet contains ${profile.strength.amount} ${profile.strength.unit}` : 'strength cleared',
+        profile.schedule === undefined ? null : profile.schedule ? `days ${describeSchedule(profile.schedule).toLowerCase()}` : 'days cleared',
+        profile.instructions === undefined ? null : profile.instructions ? `instructions "${profile.instructions}"` : 'instructions cleared',
       ].filter(Boolean).join(', ');
       log({ action: 'edited', subject: 'medication', title: spelled, taskId: null, note: `Set ${spelled}: ${said}` });
       return spelled;

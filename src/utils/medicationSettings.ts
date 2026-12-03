@@ -202,6 +202,14 @@ export interface MedicationPrefs {
    * leaves the ones before alone. Typed by the person, never looked up.
    */
   strength?: AmountCap | null;
+  /**
+   * How you were told to take it, as the label or your doctor words it ("Take 1
+   * tablet by mouth once as needed for headache"). Free text, shown on the
+   * medication's page and in the dose sheet. Nothing reads it: a limit, a
+   * schedule and a usual amount are their own fields. Absent when none was
+   * entered.
+   */
+  instructions?: string;
 }
 
 export type MedicationSettingsMap = Record<string, MedicationPrefs>;
@@ -265,6 +273,16 @@ function parseUsualDoses(list: unknown, legacy: unknown): UsualDose[] {
   return out;
 }
 
+/** Longer than a label prints, so one paste can't fill a settings row. */
+export const MAX_INSTRUCTIONS_LENGTH = 500;
+
+/** Instructions as stored: trimmed, and null when nothing is left. */
+export function parseInstructions(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const text = raw.trim().slice(0, MAX_INSTRUCTIONS_LENGTH).trim();
+  return text ? text : null;
+}
+
 /** A strength read back from storage: a positive amount in one of the measured units. */
 export function parseStrength(raw: unknown): AmountCap | null {
   if (!raw || typeof raw !== 'object') return null;
@@ -281,7 +299,7 @@ export function defaultUsualDose(prefs: Pick<MedicationPrefs, 'usualDoses'> | un
 
 /** Whether an entry says anything; an entry that doesn't is dropped rather than stored empty. */
 function hasPrefs(p: MedicationPrefs): boolean {
-  return !!(p.limit || p.supply || p.nutrition || p.strength || p.schedule || p.usualDoses?.length || typeof p.asNeeded === 'boolean');
+  return !!(p.limit || p.supply || p.nutrition || p.strength || p.schedule || p.instructions || p.usualDoses?.length || typeof p.asNeeded === 'boolean');
 }
 
 function parseSupply(raw: unknown): MedicationSupply | null {
@@ -367,6 +385,7 @@ export function parseMedicationSettings(raw: string | null): MedicationSettingsM
     const usualDoses = parseUsualDoses(v.usualDoses, v.usualDose);
     const strength = parseStrength(v.strength);
     const schedule = parseSchedule(v.schedule);
+    const instructions = parseInstructions(v.instructions);
     const prefs: MedicationPrefs = {
       limit: parseLimit(v.limit),
       supply: parseSupply(v.supply),
@@ -375,6 +394,7 @@ export function parseMedicationSettings(raw: string | null): MedicationSettingsM
       ...(usualDoses.length > 0 ? { usualDoses } : {}),
       ...(strength ? { strength } : {}),
       ...(schedule ? { schedule } : {}),
+      ...(instructions ? { instructions } : {}),
     };
     if (hasPrefs(prefs)) out[key] = prefs;
   }
