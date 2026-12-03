@@ -252,6 +252,46 @@ struct TaskRowView: View {
     }
 }
 
+/// One slot of the Today grid: a task of today, the label that opens
+/// tomorrow's preview, or one of tomorrow's tasks.
+enum GridCell: Identifiable {
+    case task(WidgetTask)
+    case tomorrowHeader
+    case tomorrow(WidgetTask)
+
+    var id: String {
+        switch self {
+        case .task(let t): return t.id
+        case .tomorrowHeader: return "tomorrow-header"
+        case .tomorrow(let t): return "tomorrow-" + t.id
+        }
+    }
+}
+
+/// A task for tomorrow: the title in the dimmest text with an empty dotted box
+/// where the checkbox would be, since it can't be ticked until it is Today's.
+struct TomorrowRowView: View {
+    let task: WidgetTask
+    let palette: WidgetPalette
+    let height: CGFloat
+
+    var body: some View {
+        HStack(spacing: 8) {
+            RoundedRectangle(cornerRadius: 5, style: .continuous)
+                .strokeBorder(palette.separator, style: StrokeStyle(lineWidth: 1.5, dash: [2, 2]))
+                .frame(width: 16, height: 16)
+                .padding(.horizontal, 6)
+            Text(task.title)
+                .font(.system(size: 12))
+                .foregroundColor(palette.textSecondary)
+                .lineLimit(1)
+                .truncationMode(.tail)
+            Spacer(minLength: 0)
+        }
+        .frame(height: height)
+    }
+}
+
 struct TodoTodayWidgetEntryView: View {
     var entry: TodoTodayProvider.Entry
     @Environment(\.colorScheme) var colorScheme
@@ -291,6 +331,15 @@ struct TodoTodayWidgetEntryView: View {
         let base = entry.configuration.pinnedOnly
             ? snapshot.pinnedTasks
             : snapshot.visibleTasks(at: entry.date)
+        guard let category = entry.configuration.categoryFilter else { return base }
+        return base.filter { $0.category == category }
+    }
+
+    /// Tomorrow's non-daily tasks, drawn dimmed under today's when the grid has
+    /// room. Left out for a pinned-only widget, which isn't a day's list.
+    private var tomorrowTasks: [WidgetTask] {
+        guard !entry.configuration.pinnedOnly, !isStale, let snapshot = entry.result.snapshot else { return [] }
+        let base = snapshot.tomorrowTasks(at: entry.date)
         guard let category = entry.configuration.categoryFilter else { return base }
         return base.filter { $0.category == category }
     }
@@ -451,8 +500,17 @@ struct TodoTodayWidgetEntryView: View {
         let event = family == .systemSmall ? nil : nextEvent
         let capacity = perColumn * columns - (event == nil ? 0 : 1)
         let shown = Array(tasks.prefix(max(0, capacity)))
-        let leftColumn = Array(shown.prefix(perColumn))
-        let rightColumn = Array(shown.dropFirst(perColumn))
+        // Free slots after today's rows: a "Tomorrow" label and as many of
+        // tomorrow's tasks as fit, so a light day still shows what's coming.
+        let free = capacity - shown.count
+        let tomorrowShown = free >= 2 ? Array(tomorrowTasks.prefix(free - 1)) : []
+        var cells: [GridCell] = shown.map { .task($0) }
+        if !tomorrowShown.isEmpty {
+            cells.append(.tomorrowHeader)
+            cells += tomorrowShown.map { .tomorrow($0) }
+        }
+        let leftColumn = Array(cells.prefix(perColumn))
+        let rightColumn = Array(cells.dropFirst(perColumn))
 
         return GeometryReader { geo in
             let rowHeight = WidgetLayout.rowHeight(forWidgetHeight: geo.size.height, rows: perColumn)
@@ -461,9 +519,9 @@ struct TodoTodayWidgetEntryView: View {
             // row and the bottom edge in exactly the same places.
             let gridHeight = rowHeight * CGFloat(perColumn)
 
-            WidgetFrame(header: header, holdsTop: !shown.isEmpty) {
+            WidgetFrame(header: header, holdsTop: !cells.isEmpty) {
                 Group {
-                    if shown.isEmpty {
+                    if cells.isEmpty {
                         WidgetEmptyState(palette: palette, message: emptyStateMessage)
                     } else {
                         // Both columns are always laid out, even when the
@@ -489,20 +547,32 @@ struct TodoTodayWidgetEntryView: View {
     /// One column of the grid. Always its share of the width and always the
     /// grid's full height, however few rows it holds.
     private func columnView(
-        _ tasks: [WidgetTask],
+        _ cells: [GridCell],
         palette: WidgetPalette,
         rowHeight: CGFloat,
         footer: WidgetEvent? = nil
     ) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            ForEach(tasks) { task in
-                TaskRowView(
-                    task: task,
-                    palette: palette,
-                    queuedUnits: widgetQueuedUnits(task, entry: entry),
-                    isDone: widgetRowDone(task, entry: entry),
-                    height: rowHeight
-                )
+            ForEach(cells) { cell in
+                switch cell {
+                case .task(let task):
+                    TaskRowView(
+                        task: task,
+                        palette: palette,
+                        queuedUnits: widgetQueuedUnits(task, entry: entry),
+                        isDone: widgetRowDone(task, entry: entry),
+                        height: rowHeight
+                    )
+                case .tomorrowHeader:
+                    Text("TOMORROW")
+                        .font(.system(size: 10, weight: .bold))
+                        .tracking(0.5)
+                        .foregroundColor(palette.textTertiary)
+                        .padding(.leading, 6)
+                        .frame(height: rowHeight, alignment: .bottom)
+                case .tomorrow(let task):
+                    TomorrowRowView(task: task, palette: palette, height: rowHeight)
+                }
             }
             Spacer(minLength: 0)
             // Pinned to the bottom slot, so it sits in the same place on a

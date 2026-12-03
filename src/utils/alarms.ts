@@ -240,6 +240,31 @@ export function describeTimeUntil(at: Date, now: Date): string {
 }
 
 /**
+ * `describeTimeUntil` for a ring that can be days away ("in 2 days 5 hr"): a
+ * weekday alarm switched on Friday night rings Monday. Under a day it is the
+ * same words.
+ */
+export function describeLongTimeUntil(at: Date, now: Date): string {
+  const minutes = Math.max(1, Math.ceil((at.getTime() - now.getTime()) / 60_000));
+  if (minutes < 24 * 60) return describeTimeUntil(at, now);
+  const days = Math.floor(minutes / (24 * 60));
+  const hours = Math.floor((minutes % (24 * 60)) / 60);
+  const dayText = `${days} ${days === 1 ? 'day' : 'days'}`;
+  return hours === 0 ? `in ${dayText}` : `in ${dayText} ${hours} hr`;
+}
+
+/**
+ * What the toast after a switch says: when the alarm rings next once it is on
+ * ("Alarm rings in 7 hr 26 min"), or that it is off. A repeating alarm with
+ * nothing coming up (every ring skipped) just says it is on.
+ */
+export function alarmToggleMessage(alarm: Alarm, now: Date): string {
+  if (!alarm.enabled) return 'Alarm off';
+  const next = nextFireAt(alarm, now);
+  return next ? `Alarm rings ${describeLongTimeUntil(next, now)}` : 'Alarm on';
+}
+
+/**
  * The secondary line under an alarm's time: its label, then when it repeats
  * or, for a one-off, how far off it is (or that it has rung).
  */

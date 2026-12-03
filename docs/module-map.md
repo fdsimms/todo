@@ -41,7 +41,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/alarmSkipPrompt.ts` — promptSkipAlarm
 - `src/utils/alarmSoundDevice.ts` — soundFileForAlarm, PickedSound, pickSoundFile, installImportedSound, removeImportedSound, subscribeSoundPreview, playSoundPreview, stopSoundPreview
 - `src/utils/alarmSounds.ts` — BUILT_IN_SOUNDS, BuiltInSoundId, CUSTOM_SOUND_PREFIX, ALARM_SOUND_MAX_SECONDS, ALARM_SOUNDS_SETTING, DEFAULT_SOUND_LABEL, isBuiltInSound, customSoundId, customSoundRef, parseAlarmSound, +9 more
-- `src/utils/alarms.ts` — QUICK_ALARM_MINUTES, QUICK_ALARM_CHOICES, MISSED_MISSION_WINDOW_MS, QUICK_ALARM_MIN_MINUTES, QUICK_ALARM_MAX_MINUTES, describeQuickLength, formatAlarmMinutes, atTime, nextClockTime, isRepeating, +20 more
+- `src/utils/alarms.ts` — QUICK_ALARM_MINUTES, QUICK_ALARM_CHOICES, MISSED_MISSION_WINDOW_MS, QUICK_ALARM_MIN_MINUTES, QUICK_ALARM_MAX_MINUTES, describeQuickLength, formatAlarmMinutes, atTime, nextClockTime, isRepeating, +22 more
 - `src/utils/alcohol.ts` — US_STANDARD_DRINK_G, STANDARD_DRINK_SIZES, setDisplayDrinkGrams, getDisplayDrinkGrams, normalizeStandardDrinkGrams, DRINK_PRESETS, DRINK_STEP, MAX_ENTRY_DRINKS, gramsFromDrinks, drinksFromGrams, +9 more
 - `src/utils/allClear.ts` — completedOnDay, describeAllClear, shouldPlayBeat
 - `src/utils/allDaySpans.ts` — AllDayBar, AllDayLayout, layoutAllDay
@@ -245,7 +245,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/foregroundCatchUp.ts` — CATCH_UP_QUIET_MS, CatchUpRun, shouldCatchUp
 - `src/utils/frameWidth.ts` — MAX_CONTENT_WIDTH, LIST_CONTENT_WIDTH, DASHBOARD_CONTENT_WIDTH, DASHBOARD_TWO_COLUMN_MIN_WIDTH, MAX_DRAWER_WIDTH, SIDEBAR_MIN_WINDOW_WIDTH, SIDEBAR_WIDTH, SIDEBAR_MIN_WIDTH, SIDEBAR_MAX_WIDTH, WidePrefs, +24 more
 - `src/utils/frankiStudy.ts` — FrankiStudyDay, studySeconds, studyDayAt, minutesStudiedToday, minutesReadToday, formatStudyMinutes, FrankiWeekBar, FrankiWeek, frankiWeek, describeFrankiWeek
-- `src/utils/frankiTasks.ts` — FrankiReadListen, FrankiReadToday, FrankiReadSpent, parseFrankiReadSpent, frankiReadSpentToday, withFrankiReadSpent, FrankiSnapshot, FrankiCram, FRANKI_CRAM_STEP_KINDS, FrankiCramStepKind, +51 more
+- `src/utils/frankiTasks.ts` — FrankiReadListen, FrankiReadToday, FrankiReadSpent, parseFrankiReadSpent, frankiReadSpentToday, withFrankiReadSpent, FrankiSnapshot, FrankiCram, FRANKI_CRAM_STEP_KINDS, FrankiCramStepKind, +52 more
 - `src/utils/freshness.ts` — daysUntilDay, freshnessFor, FRESHNESS_ORDER, freshnessRank, isUseUpSoon, describeUseBy, liveUseBy, describeOpenedOn, describeFrozenSince
 - `src/utils/fuzzySearch.ts` — SearchResult, fuzzySearch, ranksAsActive, ProjectSearchResult, searchProjects, GroupSearchResult, searchGroups
 - `src/utils/generatedCategoryPrompt.ts` — offerGeneratedCategoryWriteBack, bulkSetCategoryOffering, offerFollowUpWriteBack
@@ -814,6 +814,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/store/onCallSwapSweep.ts` — checkOnCallSwapTasks
 - `src/store/useAgentSuggestionStore.ts` — useAgentSuggestionStore
 - `src/store/useAlarmStore.ts` — AlarmSetup, AlarmInput, ImportSoundResult, useAlarmStore
+- `src/store/useAlarmSwitchToastStore.ts` — AlarmSwitch, useAlarmSwitchToastStore
 - `src/store/useAppGroupStore.ts` — NewSchedule, ScheduleResult, useAppGroupStore, resolvedAssignments, allowGroupsNow, resolveGroupNow, expandGroupNow
 - `src/store/useAppLockStore.ts` — useAppLockStore, isAppLocked
 - `src/store/useAskClaudeStore.ts` — useAskClaudeStore

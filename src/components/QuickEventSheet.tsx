@@ -1821,6 +1821,7 @@ export function QuickEventSheet({ visible, onClose, seed, editing, onSaved, onDe
       <EventOptionSheet
         visible={arrivePickerVisible}
         title="Arrive"
+        note={effectiveStart ? `Event starts at ${formatTimeOfDay(effectiveStart, use24Hour)}` : undefined}
         options={arriveOptions}
         selectedKey={effectiveArriveEarly === null ? 'default' : String(effectiveArriveEarly)}
         onSelect={key => {

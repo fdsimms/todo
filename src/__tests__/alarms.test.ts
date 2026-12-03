@@ -5,6 +5,8 @@ import {
   alarmNativeUuid,
   alarmSubtitle,
   describeRepeat,
+  alarmToggleMessage,
+  describeLongTimeUntil,
   describeTimeUntil,
   formatAlarmMinutes,
   describeQuickLength,
@@ -182,6 +184,17 @@ describe('describing time', () => {
     expect(describeTimeUntil(new Date(NOW.getTime() + 28 * 60_000), NOW)).toBe('in 28 min');
     expect(describeTimeUntil(new Date(NOW.getTime() + 125 * 60_000), NOW)).toBe('in 2 hr 5 min');
     expect(describeTimeUntil(new Date(NOW.getTime() + 120 * 60_000), NOW)).toBe('in 2 hr');
+  });
+
+  it('spells out a wait of days, and says it for the toast after a switch', () => {
+    expect(describeLongTimeUntil(new Date(NOW.getTime() + 28 * 60_000), NOW)).toBe('in 28 min');
+    expect(describeLongTimeUntil(new Date(NOW.getTime() + 24 * 3_600_000), NOW)).toBe('in 1 day');
+    expect(describeLongTimeUntil(new Date(NOW.getTime() + 53 * 3_600_000), NOW)).toBe('in 2 days 5 hr');
+    const nap = alarm({ repeatDays: [], fireAt: new Date(NOW.getTime() + 28 * 60_000).toISOString() });
+    expect(alarmToggleMessage(nap, NOW)).toBe('Alarm rings in 28 min');
+    expect(alarmToggleMessage({ ...nap, enabled: false }, NOW)).toBe('Alarm off');
+    expect(alarmToggleMessage(alarm({ repeatDays: [1, 2, 3, 4, 5], hour: 8, minute: 0 }), new Date(2026, 9, 16, 22, 0))).toBe('Alarm rings in 2 days 10 hr');
+    expect(alarmToggleMessage(alarm({ repeatDays: [3], hour: 8, minute: 0, skippedOn: '2026-10-21' }), NOW)).toBe('Alarm on');
   });
 
   it('builds the row subtitle', () => {

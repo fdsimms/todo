@@ -367,6 +367,13 @@ describe('parseTaskInput — recurrence', () => {
     expectDay(r.schedule.dueDate, 2025, 5, 10); // anchors today
   });
 
+  it('parses a spelled-out count: "every two weeks"', () => {
+    const r = parseTaskInput('clean phone every two weeks', NOW)!;
+    expect(r.cleanTitle).toBe('clean phone');
+    expect(r.schedule.recurrenceType).toBe('weekly');
+    expect(r.schedule.recurrenceInterval).toBe(2);
+  });
+
   it('parses "every N hours" as sub-day recurrence, measured from completion', () => {
     const r = parseTaskInput('take zaltrex every 8 hours', NOW)!;
     expect(r.cleanTitle).toBe('take zaltrex');

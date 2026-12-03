@@ -1017,7 +1017,11 @@ something nobody measured:
   slices", opened on the count last logged) or, with no count, the same
   closed set of shares and multiples, scaled off the whole it kept (or its
   helping, when it kept none) by `estimateAmountPatch`, and the new entry
-  keeps that whole so it can be changed again. It used to show a grams field
+  keeps that whole so it can be changed again. **A meal whose words and
+  breakdown split into the same parts is asked part by part** (`kind:
+  'parts'`, `estimateParts`): one field per part, in grams when its words
+  state a weight, scaled by `estimatePartsPatch`, the same "By part" the Food
+  log's own Change amount offers. It used to show a grams field
   that an estimate of "2 slices" had nothing to measure against, so 110 typed
   there logged the whole previous helping with the field still reading 110.
   The same rule holds for every other food on the card: **no field whose
