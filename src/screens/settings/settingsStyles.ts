@@ -64,14 +64,14 @@ export const makeSettingsStyles = (colors: Colors) => StyleSheet.create({
   // The unfolded "what simplified mode hides" list. Reads as prose per area
   // rather than as 34 rows: it is something to skim before flipping a switch,
   // not a set of controls.
-  simpleList: { paddingHorizontal: spacing.md, paddingTop: spacing.sm, paddingBottom: spacing.md },
-  simpleArea: { marginTop: spacing.sm },
+  simpleList: { paddingHorizontal: spacing.md, paddingBottom: spacing.md },
+  simpleArea: { marginTop: spacing.md },
   simpleAreaLabel: {
     color: colors.textSecondary, fontSize: font.xs, fontWeight: fontWeight.semibold,
     textTransform: 'uppercase', letterSpacing: 0.8,
   },
   simpleAreaFeatures: {
-    color: colors.textSecondary, fontSize: font.sm, lineHeight: 19, marginTop: 2,
+    color: colors.textSecondary, fontSize: font.sm, lineHeight: 19, marginTop: spacing.xs,
   },
 
   // A `SegmentedControl` in the padding a settings card expects — see
