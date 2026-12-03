@@ -147,7 +147,6 @@ import { useStartWorkout } from '../hooks/useStartWorkout';
 import { useRewardStore } from '../store/useRewardStore';
 import { useUnlockStore } from '../store/useUnlockStore';
 import { guardingReward } from '../utils/rewardGuard';
-import { taskFieldsFromEvent } from '../utils/calendarEventImport';
 import { useMealPlanStore } from '../store/useMealPlanStore';
 import { mealPlanNudgeDayKey } from '../utils/mealPlanNudge';
 import { activeMealSlotStepId, mealSlotOf, parseMealSlotSource } from '../utils/mealSlotTasks';
@@ -239,6 +238,7 @@ import { useRowCursorStore } from '../store/useRowCursorStore';
 import * as Clipboard from 'expo-clipboard';
 import { explainLockedDelete } from '../utils/lockedDelete';
 import { HoverTouchable } from './HoverTouchable';
+import { CalendarReviewEventRow } from './CalendarReviewEventRow';
 
 /**
  * This device's id for the event a "Leave for X" row was written for. The row
@@ -5692,35 +5692,7 @@ const TaskItemRow = React.memo(function TaskItem({
                 <View style={styles.expandSection}>
                   {calendarReviewEvents.length > 0 ? (
                     calendarReviewEvents.map(event => (
-                      <View key={event.id} style={styles.calendarReviewEventRow}>
-                        <Ionicons name="calendar-outline" size={12} color={colors.textSecondary} />
-                        <Text style={[styles.expandMeta, styles.calendarReviewEventTitle]} numberOfLines={1}>
-                          {event.allDay ? 'All day' : formatTimeOfDay(new Date(event.start))}
-                          {' · '}
-                          {event.title || 'Event'}
-                        </Text>
-                        {/* The one thing this panel could never do: answer its
-                            own question with work. Reaches the stores directly
-                            rather than taking a callback prop, the same way the
-                            Sync row below does — a fresh closure per row would
-                            cost every TaskItem on the list its memo. */}
-                        <HoverTouchable
-                          activeOpacity={interaction.activeOpacity}
-                          onPress={() => {
-                            haptics.success();
-                            const category = useSettingsStore.getState().calendarEventCategory;
-                            useTaskStore.getState().addTask({
-                              ...taskFieldsFromEvent(event),
-                              category: category ?? undefined,
-                            });
-                          }}
-                          hitSlop={8}
-                          accessibilityRole="button"
-                          accessibilityLabel={`Add a task for ${event.title || 'this event'}`}
-                        >
-                          <Ionicons name="add-circle-outline" size={12} color={colors.accent} />
-                        </HoverTouchable>
-                      </View>
+                      <CalendarReviewEventRow key={event.id} event={event} />
                     ))
                   ) : (
                     <Text style={styles.expandMeta}>No events found</Text>
@@ -7493,12 +7465,6 @@ const makeStyles = (colors: Colors, trayRaised: boolean) => {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-  },
-  // The event's name wins the row; the add button is the short fixed sibling
-  // beside it. See CLAUDE.md on why a numberOfLines={1} name may not share a
-  // flex row with anything whose width can grow.
-  calendarReviewEventTitle: {
-    flex: 1,
   },
   calendarReviewSyncRow: {
     flexDirection: 'row',
