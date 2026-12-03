@@ -1,4 +1,4 @@
 {
-  "message": "Recording a medication's first dose from search now uses its usual amount, so \"Record a dose of Sumatriptan\" records 1 tablet instead of a dose with no amount",
+  "message": "A first dose recorded from search now uses the medication's usual amount instead of recording no amount. Typing \"took sumatriptan\" in Quick Add shows a Record row that starts at the usual amount, with a stepper to change it before you add",
   "date": "2026-12-03"
 }
