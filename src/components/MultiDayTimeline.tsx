@@ -289,9 +289,6 @@ export function MultiDayTimeline({
             const cascade = narrow
               ? column.timeline.entries.map(() => ({ depth: 0, order: 0, overlays: false, visibleMinutes: null, split: true }))
               : cascadeEntries(column.timeline.entries);
-            // A day with an all-day event gets a line down its left edge, so
-            // one that is folded away in the header is still noticed.
-            const shift = column.timeline.allDay.length > 0 ? RAIL_STEP : 0;
             return (
               <View key={column.key} style={[styles.column, index > 0 && styles.columnDivided]}>
                 {(onPressSlot || onCreateRange) && (
@@ -315,16 +312,6 @@ export function MultiDayTimeline({
                       : undefined}
                   />
                 )}
-                {shift > 0 && (
-                  <View
-                    pointerEvents="none"
-                    accessibilityElementsHidden
-                    importantForAccessibility="no"
-                    style={styles.allDayRail}
-                  />
-                )}
-                {/* Everything else starts one slot in from that line. */}
-                <View style={[StyleSheet.absoluteFill, { left: shift }]} pointerEvents="box-none">
                 {/* A long entry's line down the column's left edge, under its
                     header. Not a touch target: too thin to aim at, and the
                     header is one. */}
@@ -379,8 +366,8 @@ export function MultiDayTimeline({
                   // The title keeps two lines for itself so a long one isn't cut to make room.
                   // The full "N calendars" pill takes a row of its own at the foot, so the address can't run under it.
                   const blockWidth = placement.split && columnWidth > 0
-                    ? laneBox(entry, columnWidth - shift, RAIL_STEP).width
-                    : columnWidth > 0 ? columnWidth - shift - inset - placement.depth * CASCADE_STEP : Infinity;
+                    ? laneBox(entry, columnWidth, RAIL_STEP).width
+                    : columnWidth > 0 ? columnWidth - inset - placement.depth * CASCADE_STEP : Infinity;
                   const badgeLayout = entry.calendarCount > 1 && !isRail
                     ? mergedBadgeLabel(entry.calendarCount, blockHeight, blockWidth).layout
                     : 'none';
@@ -424,7 +411,7 @@ export function MultiDayTimeline({
                           height: blockHeight,
                           ...(placement.split
                             ? columnWidth > 0
-                              ? laneBox(entry, columnWidth - shift, RAIL_STEP)
+                              ? laneBox(entry, columnWidth, RAIL_STEP)
                               : { left: `${100 * entry.laneLeft}%` as const, width: `${100 * entry.laneWidth}%` as const }
                             : { left: inset + placement.depth * CASCADE_STEP, right: 0, zIndex: placement.order }),
                         },
@@ -547,7 +534,6 @@ export function MultiDayTimeline({
                     <View style={styles.nowRule} />
                   </View>
                 )}
-                </View>
               </View>
             );
           })}
@@ -873,16 +859,6 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   },
   // A long entry's line (TimelineEntry.rail), in the color its block's edge would have been.
   // Square at the top, where it meets its header's edge.
-  // An all-day event somewhere on the day, in the column's own left edge.
-  allDayRail: {
-    position: 'absolute',
-    left: 0,
-    top: 0,
-    bottom: 0,
-    width: RAIL_WIDTH,
-    borderRadius: RAIL_WIDTH / 2,
-    backgroundColor: colors.accent,
-  },
   railLine: {
     position: 'absolute',
     width: RAIL_WIDTH,

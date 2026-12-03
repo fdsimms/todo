@@ -73,9 +73,9 @@ completions, which made it read as one more task list. What it does now:
   An all-day event on several days is one bar across them (`layoutAllDay`). The header is
   folded to one all-day row, and the rest sit behind a "+N" toggle in the hour gutter (the
   bars stay lined up with their days, which a toggle at the row's end would not allow). Its
-  parent keys it on the first day, so paging folds it again. A day with any all-day event also
-  gets a line down its column's left edge, one slot of `RAIL_STEP`, so one folded out of sight is
-  still noticed.
+  parent keys it on the first day, so paging folds it again. All-day events live only in the
+  header, as Google Calendar does: the days' columns used to carry a line down their left edge for
+  one, which read as a long timed event's rail and was taken out.
 - **Week** is `MultiDayTimeline` with seven columns (`narrow`), the week holding the selected day from
   `weekStartsOn` (so its days are always inside the grid's range), paged a week at a time. Overlaps
   always split the column into side-by-side lanes, as Google Calendar does, never a cascade and never
