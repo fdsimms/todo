@@ -410,10 +410,16 @@ function describeSpan(span: OnCallSpan, around: Date, use24Hour: boolean): strin
   const start = new Date(span.start);
   const end = new Date(span.end);
   // A day word on the end that isn't the day being asked about, so an overnight
-  // shift does not read as 5 PM to 8 AM of the same date.
-  const named = (d: Date, dayOf: Date) => (differenceInCalendarDays(d, dayOf) === 0
-    ? format(d, clock)
-    : `${format(d, 'EEE')} ${format(d, clock)}`);
+  // shift does not read as 5 PM to 8 AM of the same date. A weekday alone only
+  // names a day within a week of it: a rotation from Friday 6 PM to the next
+  // Friday would read "Fri 6:00 PM to Fri 6:00 PM", so a shift of a week or more
+  // (or an end a week from the day asked about) names its dates.
+  const longShift = differenceInCalendarDays(end, start) >= 7;
+  const named = (d: Date, dayOf: Date) => {
+    const diff = differenceInCalendarDays(d, dayOf);
+    if (diff === 0) return format(d, clock);
+    return `${format(d, longShift || Math.abs(diff) > 6 ? 'EEE, MMM d' : 'EEE')} ${format(d, clock)}`;
+  };
   return `${named(start, around)} to ${named(end, around)}`;
 }
 
