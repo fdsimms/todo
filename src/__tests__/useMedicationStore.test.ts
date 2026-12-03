@@ -576,6 +576,21 @@ describe('usual amount and strength on a dose', () => {
     expect(after.strength).toEqual({ amount: 250, unit: 'mcg' });
   });
 
+  it('keeps instructions trimmed, clears them when blank, and drops the entry when nothing else is set', () => {
+    state().setInstructions('Sumatriptan', '  Take 1 tablet by mouth once as needed for headache.  ');
+    expect(state().settings.sumatriptan?.instructions).toBe('Take 1 tablet by mouth once as needed for headache.');
+    state().setInstructions('Sumatriptan', '   ');
+    expect(state().settings.sumatriptan).toBeUndefined();
+  });
+
+  it('keeps the other settings when instructions change', () => {
+    state().setStrength('Sumatriptan', { amount: 25, unit: 'mg' });
+    state().setInstructions('Sumatriptan', 'Take 1 tablet.');
+    state().setInstructions('Sumatriptan', null);
+    expect(state().settings.sumatriptan).toEqual(expect.objectContaining({ strength: { amount: 25, unit: 'mg' } }));
+    expect(state().settings.sumatriptan?.instructions).toBeUndefined();
+  });
+
   it('clears a strength, and refuses one that is not a measured unit', () => {
     state().setStrength('Vitamin D', { amount: 125, unit: 'mcg' });
     state().setStrength('Vitamin D', null);

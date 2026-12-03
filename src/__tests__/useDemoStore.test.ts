@@ -2719,6 +2719,7 @@ describe('demo seed — people', () => {
     expect(limit).toMatchObject({ minHours: 6, maxPer24h: 3, maxAmount24h: { amount: 1200, unit: 'mg' }, maxDose: { amount: 400, unit: 'mg' } });
     // And two usual strengths, the first being the default.
     expect(prefsFor(settings, 'Ibuprofen').usualDoses).toEqual([{ amount: 400, unit: 'mg' }, { amount: 200, unit: 'mg' }]);
+    expect(prefsFor(settings, 'Ibuprofen').instructions).toMatch(/every 6 hours as needed/);
     expect(limitStatus(logs, 'Ibuprofen', limit, new Date()).inLast24h).toBe(0);
     expect(supplyRemaining(logs, refills, 'Ibuprofen', supply)).toBe(9);
   });

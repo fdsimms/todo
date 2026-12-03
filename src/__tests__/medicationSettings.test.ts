@@ -8,6 +8,7 @@ import {
   formatHours,
   limitBreaches,
   limitStatus,
+  MAX_INSTRUCTIONS_LENGTH,
   MAX_USUAL_DOSES,
   defaultUsualDose,
   parseMedicationSettings,
@@ -483,6 +484,21 @@ describe('a limit on one dose', () => {
     const late = limit({ minHours: null, maxPer24h: null, maxDose: tablets, since: new Date('2026-09-14T12:00').toISOString() });
     const logs = [dose('2026-09-14T06:00', { amount: 5, unit: 'tablet' })];
     expect(limitBreaches(logs, 'Ibuprofen', late)).toEqual([]);
+  });
+});
+
+describe('instructions', () => {
+  it('reads stored instructions back trimmed, and drops anything that is not text', () => {
+    const map = parseMedicationSettings(JSON.stringify({
+      a: { instructions: '  Take 1 tablet by mouth once as needed.  ' },
+      b: { instructions: '   ' },
+      c: { instructions: 42 },
+      d: { instructions: 'x'.repeat(MAX_INSTRUCTIONS_LENGTH + 50) },
+    }));
+    expect(map.a.instructions).toBe('Take 1 tablet by mouth once as needed.');
+    expect(map.b).toBeUndefined();
+    expect(map.c).toBeUndefined();
+    expect(map.d.instructions).toHaveLength(MAX_INSTRUCTIONS_LENGTH);
   });
 });
 

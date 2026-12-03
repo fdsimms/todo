@@ -182,6 +182,7 @@ export function MedicationLogSheet({ visible, log, initialName, onClose, onDelet
 
   // The amounts set up for this medication, as quick picks above the field.
   const usualDoses = prefsFor(settings, name).usualDoses ?? [];
+  const instructions = prefsFor(settings, name).instructions ?? null;
 
   // Picking a medication for a new dose starts it from what was set up for
   // that medication, the same as opening the sheet on it by name does: its
@@ -366,6 +367,9 @@ export function MedicationLogSheet({ visible, log, initialName, onClose, onDelet
         <HelpText style={styles.hint}>
           Optional. Leave it blank to record only that you took it.
         </HelpText>
+        {instructions && (
+          <Text style={styles.instructions} accessibilityLabel={`Instructions: ${instructions}`}>{instructions}</Text>
+        )}
         {usualDoses.length > 0 && (
           <PillGroup
             noun="amount"
@@ -509,6 +513,12 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     fontSize: font.xs,
     fontWeight: fontWeight.semibold,
     letterSpacing: 0.8,
+    marginBottom: spacing.sm,
+  },
+  // What the label says, in the sheet's body color: it is the answer to "how much", not a footnote.
+  instructions: {
+    color: colors.textSecondary,
+    fontSize: font.sm,
     marginBottom: spacing.sm,
   },
   hint: {

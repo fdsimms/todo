@@ -22,6 +22,7 @@ import {
   taskSupplyFor,
 } from '../utils/medicationLog';
 import {
+  MAX_INSTRUCTIONS_LENGTH,
   MAX_USUAL_DOSES,
   SUPPLY_UNITS,
   describeLimit,
@@ -44,6 +45,7 @@ import { HelpText } from '../components/HelpText';
 import { Toggle } from '../components/Toggle';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { DoseAmountField } from '../components/DoseAmountField';
+import { TextField } from '../components/TextField';
 import { InlineAction } from '../components/InlineAction';
 import { MedicationLogSheet } from '../components/MedicationLogSheet';
 import { SheetUndoBar } from '../components/SheetUndoBar';
@@ -108,6 +110,7 @@ export function MedicationDetailScreen() {
   const setSupply = useMedicationStore(s => s.setSupply);
   const setSupplementPanel = useMedicationStore(s => s.setSupplementPanel);
   const setAsNeeded = useMedicationStore(s => s.setAsNeeded);
+  const setInstructions = useMedicationStore(s => s.setInstructions);
   const setSchedule = useMedicationStore(s => s.setSchedule);
   const setUsualDoses = useMedicationStore(s => s.setUsualDoses);
   const setStrength = useMedicationStore(s => s.setStrength);
@@ -194,6 +197,8 @@ export function MedicationDetailScreen() {
   const [usualAmount, setUsualAmount] = useState('');
   const [usualUnit, setUsualUnit] = useState<string | null>(null);
   const storedStrength = prefsFor(settings, medName).strength ?? null;
+  // Kept as typed and saved on every change: the stored text is trimmed, which would eat a trailing space mid-sentence.
+  const [instructionsText, setInstructionsText] = useState(prefsFor(settings, medName).instructions ?? '');
   const [strengthAmount, setStrengthAmount] = useState(storedStrength ? String(storedStrength.amount) : '');
   const [strengthUnit, setStrengthUnit] = useState<string | null>(storedStrength?.unit ?? null);
   const [capAmount, setCapAmount] = useState(storedCap ? String(storedCap.amount) : '');
@@ -202,6 +207,7 @@ export function MedicationDetailScreen() {
   const [doseCapAmount, setDoseCapAmount] = useState(storedDoseCap ? String(storedDoseCap.amount) : '');
   const [doseCapUnit, setDoseCapUnit] = useState<string | null>(storedDoseCap?.unit ?? null);
   useEffect(() => {
+    setInstructionsText(prefsFor(settings, medName).instructions ?? '');
     setUsualAmount('');
     setUsualUnit(null);
     setStrengthAmount(storedStrength ? String(storedStrength.amount) : '');
@@ -587,6 +593,26 @@ export function MedicationDetailScreen() {
           </Text>
         </View>
 
+        <Text style={styles.sectionTitle}>INSTRUCTIONS</Text>
+        <View style={[styles.card, styles.formCard]}>
+          <TextField
+            style={styles.instructionsInput}
+            value={instructionsText}
+            onChangeText={text => {
+              setInstructionsText(text);
+              setInstructions(name, text);
+            }}
+            placeholder="e.g. Take 1 tablet by mouth as needed for headache"
+            placeholderTextColor={colors.textTertiary}
+            maxLength={MAX_INSTRUCTIONS_LENGTH}
+            multiline
+            textAlignVertical="top"
+            autoCapitalize="sentences"
+            accessibilityLabel="Instructions"
+          />
+          <Text style={styles.instructionsHint}>From the label or your doctor. Also shown when you record a dose.</Text>
+        </View>
+
         <Text style={styles.sectionTitle}>LIMIT</Text>
         <View style={[styles.card, styles.formCard]}>
           <View style={styles.fieldRow}>
@@ -893,6 +919,16 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   panelHeading: { paddingHorizontal: spacing.md, paddingTop: spacing.sm, paddingBottom: spacing.xsm },
   // The card has no horizontal padding (rows carry their own), so the field needs its own inset.
   amountField: { marginHorizontal: spacing.md },
+  // No lineHeight on a TextInput; a taller minimum is what makes it read as a text area.
+  instructionsInput: {
+    marginHorizontal: spacing.md, marginTop: spacing.sm, minHeight: 88,
+    paddingHorizontal: spacing.smd, paddingVertical: spacing.smd,
+    backgroundColor: colors.bgTertiary, borderRadius: radius.sm, color: colors.text, fontSize: font.md,
+  },
+  instructionsHint: {
+    color: colors.textSecondary, fontSize: font.sm,
+    paddingHorizontal: spacing.md, paddingTop: spacing.smd, paddingBottom: spacing.sm,
+  },
   usualChips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, paddingHorizontal: spacing.md, paddingBottom: spacing.sm },
   usualChip: { backgroundColor: colors.bgTertiary, borderRadius: radius.sm, paddingHorizontal: spacing.smd, paddingVertical: spacing.xsm },
   usualChipText: { color: colors.text, fontSize: font.sm },

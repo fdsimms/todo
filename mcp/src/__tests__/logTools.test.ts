@@ -724,6 +724,17 @@ describe('add_medication and set_medication_profile', () => {
     expect(() => addMedication(replica, '  ')).toThrow(/needs a name/);
   });
 
+  it('sets instructions as free text, lists them, and clears them', () => {
+    addMedication(replica, 'Sumatriptan');
+    const text = 'Take 1 tablet by mouth once as needed for headache. May repeat dose if no response.';
+    expect(setMedicationProfile(replica, { name: 'sumatriptan', instructions: `  ${text} ` }))
+      .toEqual({ medicine: 'Sumatriptan', instructions: text });
+    expect(replica.medicationSettings().find(m => m.name === 'Sumatriptan')).toMatchObject({ instructions: text });
+    setMedicationProfile(replica, { name: 'Sumatriptan', instructions: null });
+    expect(replica.medicationSettings().find(m => m.name === 'Sumatriptan')?.instructions).toBeUndefined();
+    expect(() => setMedicationProfile(replica, { name: 'Sumatriptan', instructions: 'x'.repeat(501) })).toThrow(/at most 500/);
+  });
+
   it('removes a medicine with no doses, and refuses one that has doses', () => {
     addMedication(replica, 'Biotin');
     expect(removeMedication(replica, 'biotin')).toEqual({ removed: 'Biotin' });

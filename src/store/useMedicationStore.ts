@@ -35,6 +35,7 @@ import {
 import {
   MEDICATION_SETTINGS_KEY,
   defaultUsualDose,
+  parseInstructions,
   parseMedicationSettings,
   parseStrength,
   prefsFor,
@@ -210,6 +211,8 @@ interface MedicationStore extends UndoHistoryActions {
    * after this carry it; earlier doses keep what they were stamped with.
    */
   setStrength: (name: string, strength: AmountCap | null) => void;
+  /** Set how you were told to take it; blank clears it. */
+  setInstructions: (name: string, instructions: string | null) => void;
   /** Add a refill to what's left. */
   refillSupply: (name: string, added: number) => void;
   /** Turn down the refill offer at the current count. */
@@ -367,6 +370,14 @@ export const useMedicationStore = create<MedicationStore>((set, get) => ({
     }
     const { usualDoses: _dropped, ...rest } = current;
     writeSettings(set, withPrefs(get().settings, name, usualDoses.length > 0 ? { ...rest, usualDoses } : rest));
+  },
+
+  setInstructions(name, instructions) {
+    if (!medicationKey(name)) return;
+    const current = prefsFor(get().settings, name);
+    const { instructions: _dropped, ...rest } = current;
+    const clean = parseInstructions(instructions);
+    writeSettings(set, withPrefs(get().settings, name, clean ? { ...rest, instructions: clean } : rest));
   },
 
   setStrength(name, strength) {

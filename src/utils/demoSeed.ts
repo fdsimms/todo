@@ -4322,6 +4322,8 @@ function seedAsNeededDoses(today: Date): void {
   meds.setLimit('Ibuprofen', { minHours: 6, maxPer24h: 3, notify: false, maxAmount24h: { amount: 1200, unit: 'mg' }, maxDose: { amount: 400, unit: 'mg' } });
   // Two usual strengths, so the dose sheet shows quick picks and the page shows a default.
   meds.setUsualDoses('Ibuprofen', [{ amount: 400, unit: 'mg' }, { amount: 200, unit: 'mg' }]);
+  // What a label would say, so the Instructions card on its page and the line in the dose sheet are filled in.
+  meds.setInstructions('Ibuprofen', 'Take 1 or 2 tablets by mouth every 6 hours as needed for pain, with food.');
   meds.setSupply('Ibuprofen', { count: 9, unit: 'dose', refillCount: 24, reorderAt: 3 });
 
   // A multivitamin with its label typed in, and a few days of doses, so the
