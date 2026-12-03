@@ -26,7 +26,6 @@ import {
   ruleCanBeJudgedYet,
   isWithinActiveHours,
   ruleShortfallToday,
-  serializeHealthRules,
   shortSleepDeloadNote,
   usesCheckpoint,
   healthTaskLinkUrl,
@@ -114,7 +113,7 @@ describe('clampHealthThreshold', () => {
 describe('parseHealthRules', () => {
   it('round-trips what was written', () => {
     const rules = defaultHealthRules();
-    expect(parseHealthRules(serializeHealthRules(rules))).toEqual(rules);
+    expect(parseHealthRules(JSON.stringify(rules))).toEqual(rules);
   });
 
   it('reads nothing saved, and malformed, as no rules', () => {

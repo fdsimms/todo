@@ -108,10 +108,6 @@ export function parseBlockOfferRules(raw: string | null | undefined): BlockOffer
   });
 }
 
-export function serializeBlockOfferRules(rules: readonly BlockOfferRule[]): string {
-  return JSON.stringify(rules);
-}
-
 /** `${dayKey}#${ruleId}` — a square on the calendar and the rule that named it. */
 export function blockOfferSourceId(dayKey: string, ruleId: string): string {
   return `${dayKey}#${ruleId}`;

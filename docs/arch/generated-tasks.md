@@ -27,7 +27,7 @@ file is reference to read narrowly: `grep -n '^## ' docs/arch/generated-tasks.md
 
 - **A generator whose "wanted" input or day mark is device-local passes `blocksOnFinished`, or names what stands in for it.** The mood and journal entries stay off iCloud and the calendar, Health and WaniKani/Franki reads are per device, so a second device that has synced a finished row sees nothing and writes its own. A cadence reads the newest synced row with `latestOfferedDayKey`. Enforced by `src/__tests__/generatedBlocksOnFinished.test.ts`, whose list holds the reason for each kind without it.
 - **A new generator is a rules module, a registry entry and a firing, never a `Task` column or a reconcile of its own.** `GENERATED_KINDS` and `GENERATED_KIND_SPECS` in `src/utils/generatedTasks.ts`, fired from `src/utils/maintenancePasses.ts`. (§ The shared mechanism)
-- **Every generator's switch and rule list is on `SYNCED_SETTING_KEYS`**, so a second phone and the MCP server see the same automations. Enforced by `src/__tests__/generatedSync.test.ts`. (§ The shared mechanism)
+- **Every generator's switch is on `SYNCED_SETTING_KEYS`, and every rule is a row of the synced `rules` table**, so a second phone and the MCP server see the same automations. Enforced by `src/__tests__/generatedSync.test.ts`. (§ The shared mechanism)
 - **A read of `generatedSourceId` that means one kind goes through `generatedSourceOf(task, kind)`**, because two generators can hand out the same source id. (§ The shared mechanism)
 - **A reconcile re-dates a row only when its source's own date moved.** A date recomputed from anything else overwrites a defer the person set by hand. The `drift` callback given to `reconcileGeneratedTask` (`src/store/generatedTaskSync.ts`). (§ The shared mechanism)
 - **The person's delete writes its "no" onto the source row (or a settings mark for a day-keyed generator); the app's own tidying writes none**, going through `dropGeneratedTask` or `skipGeneratedOptOut`. `writeGeneratedOptOut` in `src/store/useTaskStore.ts`. (§ The shared mechanism)
@@ -60,11 +60,14 @@ anything keyed by a day) keeps a settings-level mark instead (`calendarReviewLas
 Two generators that share a subject can share a rules module and a firing pass (`birthday` and
 `birthdayGift` in `birthdayTasks.ts`; `moodLog` and `moodNudge` in `moodTasks.ts`).
 
-**Every generator's switch and every rule list syncs** (`SYNCED_SETTING_KEYS`), so a second phone
-starts with the person's automations and the MCP server can change them (`docs/arch/mcp-server.md`).
-A new generator's `enabledKey` goes on that list; `generatedSync.test.ts` fails until it does. A rule
-list is one row, so edits on two devices at once keep the later one, and a rule's day mark travels
-with it, which also keeps two phones from firing one rule twice on one day.
+**Every generator's switch and every rule list syncs**, so a second phone starts with the person's
+automations and the MCP server can change them (`docs/arch/mcp-server.md`). A new generator's
+`enabledKey` goes on `SYNCED_SETTING_KEYS`; `generatedSync.test.ts` fails until it does. The rules
+themselves are rows of the `rules` table, one per rule (`dbSaveRuleList`), and their day marks are
+rows of `rule_day_marks`. Each list used to be one JSON settings row, so an edit on each of two
+phones kept only the later list, and a mark spent on one phone could be dropped by the other's
+write. A save writes only the rules that changed, so two phones editing different rules keep both.
+The store's setters still take a whole list, which is what the sheets, the MCP and undo pass.
 
 What kind of trigger a generator answers is worth naming, because a few are unusual and their rules
 follow from it: most fire on a date or a source row; `mealShortfall` and `mealLogNudge` re-run their

@@ -106,10 +106,6 @@ export function parseScreenTimeRules(raw: string | null | undefined): ScreenTime
   });
 }
 
-export function serializeScreenTimeRules(rules: readonly ScreenTimeRule[]): string {
-  return JSON.stringify(rules);
-}
-
 /** `${dayKey}#${ruleId}` — a square on the calendar and the rule that named it. */
 export function screenTimeSourceId(dayKey: string, ruleId: string): string {
   return `${dayKey}#${ruleId}`;

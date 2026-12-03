@@ -18,6 +18,10 @@ import {
   dbGetSetting,
   dbGetAllSettings,
   dbRuleMarkSpent,
+  dbGetRuleBodies,
+  dbRuleListStarted,
+  dbSaveRuleList,
+  dbSeedRuleList,
   dbSpendRuleMark,
   dbClearRuleMarks,
   dbPruneRuleMarks,
@@ -825,6 +829,91 @@ describe('rule day marks', () => {
     dbClearRuleMarks('weather', 'w1');
     initDatabase();
     expect(dbRuleMarkSpent('weather', 'w1', 'fired', '2026-10-04')).toBe(false);
+  });
+});
+
+// Each rule is a row (`rules`), so an edit to one rule never restamps another:
+// two phones editing different rules keep both through sync.
+describe('rule rows', () => {
+  const stampOf = (list: string, id: string) =>
+    (mockRawDb.prepare('SELECT updated_at FROM rules WHERE list = ? AND id = ?').get(list, id) as { updated_at: string } | undefined)?.updated_at;
+  const setStamp = (list: string, id: string, stamp: string) =>
+    mockRawDb.prepare('UPDATE rules SET updated_at = ? WHERE list = ? AND id = ?').run(stamp, list, id);
+  const ids = (list: Parameters<typeof dbGetRuleBodies>[0]) => dbGetRuleBodies(list).map(r => (r as { id: string }).id);
+
+  it('saves a list, and reads it back in order', () => {
+    dbSaveRuleList('weather', [{ id: 'a', title: 'A' }, { id: 'b', title: 'B' }]);
+    expect(dbGetRuleBodies('weather')).toEqual([{ id: 'a', title: 'A' }, { id: 'b', title: 'B' }]);
+    expect(dbGetRuleBodies('title')).toEqual([]);
+    expect(dbRuleListStarted('weather')).toBe(true);
+  });
+
+  it('rewrites only the rule that changed, and deletes the one that went', () => {
+    dbSaveRuleList('health', [{ id: 'a', title: 'A' }, { id: 'b', title: 'B' }, { id: 'c', title: 'C' }]);
+    setStamp('health', 'a', '2026-01-01T00:00:00.000Z');
+    setStamp('health', 'b', '2026-01-01T00:00:00.000Z');
+
+    dbSaveRuleList('health', [{ id: 'a', title: 'A' }, { id: 'b', title: 'B, edited' }]);
+
+    expect(stampOf('health', 'a')).toBe('2026-01-01T00:00:00.000Z');
+    expect(stampOf('health', 'b')).not.toBe('2026-01-01T00:00:00.000Z');
+    expect(ids('health')).toEqual(['a', 'b']);
+  });
+
+  it('puts a rule added mid-list between its neighbours, and keeps a kept rule\'s place', () => {
+    dbSaveRuleList('title', [{ id: 'a' }, { id: 'c' }]);
+    dbSaveRuleList('title', [{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }]);
+    expect(ids('title')).toEqual(['a', 'b', 'c', 'd']);
+    // An undo putting a deleted rule back returns it where it was.
+    dbSaveRuleList('title', [{ id: 'a' }, { id: 'c' }, { id: 'd' }]);
+    dbSaveRuleList('title', [{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }]);
+    expect(ids('title')).toEqual(['a', 'b', 'c', 'd']);
+  });
+
+  it('seeds defaults with the oldest stamp, and never over a rule already there', () => {
+    dbSaveRuleList('event', [{ id: 'default-event-flight', title: 'Edited here' }]);
+    dbSeedRuleList('screenTime', [{ id: 'default-screentime-30', title: 'Take a walk' }]);
+    dbSeedRuleList('event', [{ id: 'default-event-flight', title: 'Pack a bag' }, { id: 'default-event-dentist', title: 'Bring insurance card' }]);
+
+    expect(stampOf('screenTime', 'default-screentime-30')).toBe('1970-01-01T00:00:00.000Z');
+    expect(dbGetRuleBodies('event')).toEqual([
+      { id: 'default-event-flight', title: 'Edited here' },
+      { id: 'default-event-dentist', title: 'Bring insurance card' },
+    ]);
+  });
+
+  it('copies each JSON list into rows once, with the stamp the list was saved with', () => {
+    dbSetSetting('weatherRules', JSON.stringify([{ id: 'w1', title: 'Umbrella' }]));
+    dbSetSetting('titleRules', '[]');
+    mockRawDb.prepare("UPDATE settings SET updated_at = '2026-03-01T00:00:00.000Z' WHERE key = 'weatherRules'").run();
+    dbSetSetting('rule_rows_migration_done', '');
+
+    initDatabase();
+
+    expect(dbGetRuleBodies('weather')).toEqual([{ id: 'w1', title: 'Umbrella' }]);
+    expect(stampOf('weather', 'w1')).toBe('2026-03-01T00:00:00.000Z');
+    // An emptied list counts as started, so its defaults aren't seeded over it.
+    expect(dbRuleListStarted('title')).toBe(true);
+    expect(dbRuleListStarted('health')).toBe(false);
+
+    // Flagged: a rule deleted afterwards is not copied back by the next launch.
+    dbSaveRuleList('weather', []);
+    initDatabase();
+    expect(dbGetRuleBodies('weather')).toEqual([]);
+  });
+
+  it('rebuilds the rows from a backup taken before rules had a table', () => {
+    dbSaveRuleList('weather', [{ id: 'now', title: 'Here now' }]);
+    const tables = dbExportTables();
+    delete (tables as Record<string, unknown>).rules;
+    tables.settings = [
+      ...tables.settings.filter(r => r.key !== 'weatherRules'),
+      { key: 'weatherRules', value: JSON.stringify([{ id: 'old', title: 'From the backup' }]) },
+    ];
+
+    dbReplaceAllData(tables);
+
+    expect(dbGetRuleBodies('weather')).toEqual([{ id: 'old', title: 'From the backup' }]);
   });
 });
 

@@ -4,7 +4,10 @@ import { NO_MOOD_CONTEXT_SOURCES, parseMoodContextSources, parseMoodEventTags, t
 import { DEFAULT_GLANCE_MODES, parseGlanceModes, type GlanceId, type GlanceMode, type GlanceModes } from '../utils/glanceStrip';
 import { parseTaskTypeFilters, type TaskTypeFilter } from '../utils/taskTypeFilter';
 import { create } from 'zustand';
-import { dbClearRuleMarks, dbGetAllSettings, dbGetDeviceId, dbGetSetting, dbSetSetting } from '../db/database';
+import {
+  dbClearRuleMarks, dbGetAllSettings, dbGetDeviceId, dbGetRuleBodies, dbGetSetting, dbRuleListStarted,
+  dbSaveRuleList, dbSeedRuleList, dbSetSetting, type RuleListName,
+} from '../db/database';
 import { shouldDefaultMirroringOn } from '../utils/mirroringDefault';
 import { deviceIsMac } from '../utils/deviceKind';
 import type { ThemeMode } from '../theme';
@@ -212,10 +215,10 @@ import {
   type FrankiReviewMode,
 } from '../utils/frankiTasks';
 import { REVIEW_WAVE_INITIAL_STATE, parseReviewWaveState, type ReviewWaveState } from '../utils/reviewQueue';
-import { parseScreenTimeRules, defaultScreenTimeRules, serializeScreenTimeRules } from '../utils/screenTimeRules';
-import { parseBlockOfferRules, serializeBlockOfferRules } from '../utils/blockOfferTasks';
+import { parseScreenTimeRules, defaultScreenTimeRules } from '../utils/screenTimeRules';
+import { parseBlockOfferRules } from '../utils/blockOfferTasks';
 import { clampBumpReset, clampBumpWarn, parseBumpReset, parseBumpWarn, parseSpeedBumpRules, serializeSpeedBumpRules } from '../utils/speedBump';
-import { parseHealthRules, defaultHealthRules, serializeHealthRules, clearMarksOnRuleEdit } from '../utils/healthRules';
+import { parseHealthRules, defaultHealthRules, clearMarksOnRuleEdit } from '../utils/healthRules';
 import { parseReminderCaptures, serializeReminderCaptures } from '../utils/reminderCaptures';
 import { cleanWords, parseOnCallWords } from '../utils/onCall';
 import {
@@ -3139,6 +3142,16 @@ export const DEFAULT_REMINDER_LEAD_OPTIONS: { value: number | null; label: strin
  * longer than CURRENCY_SYMBOL_MAX_LENGTH. Anything that fails falls back to
  * the default rather than being stored malformed.
  */
+/**
+ * A rule list from `rules`, read through the list's own parser (which salvages
+ * what it can and drops what it can't). A list this device has never started
+ * is seeded with its shipped defaults first; one emptied on purpose stays empty.
+ */
+function loadRuleList<T>(list: RuleListName, parse: (raw: string) => T[], defaults?: () => T[]): T[] {
+  if (defaults && !dbRuleListStarted(list)) dbSeedRuleList(list, defaults());
+  return parse(JSON.stringify(dbGetRuleBodies(list)));
+}
+
 function parseCurrencySymbol(raw: string | null): string {
   const trimmed = raw?.trim() ?? '';
   if (!trimmed || trimmed.length > CURRENCY_SYMBOL_MAX_LENGTH || /\s/.test(trimmed)) {
@@ -4120,8 +4133,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
     const healthTaskCategory = dbGetSetting('healthTaskCategory') || null;
     // Absent means never answered, so the shipped defaults apply; a stored but
     // unreadable value salvages what it can. Same pair weatherRules draws.
-    const storedHealthRules = dbGetSetting('healthRules');
-    const healthRules = storedHealthRules ? parseHealthRules(storedHealthRules) : defaultHealthRules();
+    const healthRules = loadRuleList('health', parseHealthRules, defaultHealthRules);
     // `!== 'false'`: defaults on, the same reading mealCookTasks takes — see
     // the field note for why this one isn't opt-in like the nudge beside it.
     const projectReviewTasks = dbGetSetting('projectReviewTasks') !== 'false';
@@ -4226,19 +4238,15 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
     );
     const weatherTasks = dbGetSetting('weatherTasks') === 'true';
     const weatherTaskCategory = dbGetSetting('weatherTaskCategory') || null;
-    // Falls back to the shipped defaults rather than an empty list, unlike
-    // parseTitleRules — a fresh install has never saved anything here, and
-    // the feature is more useful with three obvious rules already filled in
-    // than with a blank sheet (see defaultWeatherRules). A stored value,
-    // even an explicitly emptied list ('[]'), always wins.
-    const storedWeatherRules = dbGetSetting('weatherRules');
-    const weatherRules = storedWeatherRules ? parseWeatherRules(storedWeatherRules) : defaultWeatherRules();
+    // Starts from the shipped defaults rather than an empty list, unlike
+    // title rules: the feature is more useful with three obvious rules
+    // already filled in than with a blank sheet (see defaultWeatherRules). A
+    // list emptied on purpose stays empty (dbRuleListStarted).
+    const weatherRules = loadRuleList('weather', parseWeatherRules, defaultWeatherRules);
     const eventTasks = dbGetSetting('eventTasks') === 'true';
     const eventTaskCategory = dbGetSetting('eventTaskCategory') || null;
-    // Same fall-back-to-shipped-defaults call weatherRules makes above, and an
-    // explicitly emptied list still wins.
-    const storedEventRules = dbGetSetting('eventRules');
-    const eventRules = storedEventRules ? parseEventRules(storedEventRules) : defaultEventRules();
+    // Same shipped-defaults call weatherRules makes above.
+    const eventRules = loadRuleList('event', parseEventRules, defaultEventRules);
     const generatorEstimates = parseGeneratorEstimates(dbGetSetting('generatorEstimates'));
     // Pruned on load rather than only on the sweep, so an install that sat
     // closed across a fortnight doesn't carry a window's worth of finished
@@ -4421,13 +4429,10 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
     const screenTimeTasks = dbGetSetting('screenTimeTasks') === 'true';
     const screenTimeUsage = dbGetSetting('screenTimeUsage') === 'true';
     const screenTimeTaskCategory = dbGetSetting('screenTimeTaskCategory') || null;
-    const storedScreenTimeRules = dbGetSetting('screenTimeRules');
-    const screenTimeRules = storedScreenTimeRules
-      ? parseScreenTimeRules(storedScreenTimeRules)
-      : defaultScreenTimeRules();
+    const screenTimeRules = loadRuleList('screenTime', parseScreenTimeRules, defaultScreenTimeRules);
     const blockOfferTasks = dbGetSetting('blockOfferTasks') === 'true';
     const blockOfferTaskCategory = dbGetSetting('blockOfferTaskCategory') || null;
-    const blockOfferRules = parseBlockOfferRules(dbGetSetting('blockOfferRules'));
+    const blockOfferRules = loadRuleList('blockOffer', parseBlockOfferRules);
     const speedBumpRules = parseSpeedBumpRules(dbGetSetting('speedBumpRules'));
     const speedBumpWarnMinutes = parseBumpWarn(dbGetSetting('speedBumpWarnMinutes'));
     const speedBumpResetHours = parseBumpReset(dbGetSetting('speedBumpResetHours'));
@@ -4519,7 +4524,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
       }
     }
     const newTaskDefaults = parseNewTaskDefaults(dbGetSetting('newTaskDefaults'));
-    const titleRules = parseTitleRules(dbGetSetting('titleRules'));
+    const titleRules = loadRuleList('title', parseTitleRules);
     const generatedTaskDefaults = parseGeneratedTaskDefaults(dbGetSetting('generatedTaskDefaults'));
     const generatedTaskExtras = parseGeneratedTaskExtras(dbGetSetting('generatedTaskExtras'));
     const lastVisitedScreen = dbGetSetting('lastVisitedScreen') || null;
@@ -5611,7 +5616,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
   // (clearWeatherMarksOnEdit), and where a deleted rule's go.
   setWeatherRules(rules: WeatherRule[]) {
     const cleared = clearWeatherMarksOnEdit(get().weatherRules, rules);
-    dbSetSetting('weatherRules', JSON.stringify(rules));
+    dbSaveRuleList('weather', rules);
     cleared.forEach(id => dbClearRuleMarks('weather', id));
     set({ weatherRules: rules });
   },
@@ -5626,9 +5631,9 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
     set({ eventTaskCategory: category });
   },
 
-  // Written whole, like setWeatherRules.
+  // Saved like setWeatherRules (dbSaveRuleList writes only the rules that changed).
   setEventRules(rules: EventTaskRule[]) {
-    dbSetSetting('eventRules', JSON.stringify(rules));
+    dbSaveRuleList('event', rules);
     set({ eventRules: rules });
   },
 
@@ -5813,7 +5818,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
   setScreenTimeRules(rules: ScreenTimeRule[]) {
     const kept = new Set(rules.map(r => r.id));
     const gone = get().screenTimeRules.filter(r => !kept.has(r.id));
-    dbSetSetting('screenTimeRules', serializeScreenTimeRules(rules));
+    dbSaveRuleList('screenTime', rules);
     gone.forEach(r => dbClearRuleMarks('screenTime', r.id));
     set({ screenTimeRules: rules });
   },
@@ -5828,13 +5833,13 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
     set({ blockOfferTaskCategory: category });
   },
 
-  // Written whole, like setScreenTimeRules.
+  // Saved like setScreenTimeRules.
   // A deleted rule's day marks go with it; an edit keeps them, since the offer
   // it stands for was already made today.
   setBlockOfferRules(rules: BlockOfferRule[]) {
     const kept = new Set(rules.map(r => r.id));
     const gone = get().blockOfferRules.filter(r => !kept.has(r.id));
-    dbSetSetting('blockOfferRules', serializeBlockOfferRules(rules));
+    dbSaveRuleList('blockOffer', rules);
     gone.forEach(r => dbClearRuleMarks('blockOffer', r.id));
     set({ blockOfferRules: rules });
   },
@@ -7141,7 +7146,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
   // deleted (clearMarksOnRuleEdit), the way setWeatherRules does.
   setHealthRules(rules: HealthRule[]) {
     const cleared = clearMarksOnRuleEdit(get().healthRules, rules);
-    dbSetSetting('healthRules', serializeHealthRules(rules));
+    dbSaveRuleList('health', rules);
     cleared.forEach(id => dbClearRuleMarks('health', id));
     set({ healthRules: rules });
   },
@@ -7393,7 +7398,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
   },
 
   setTitleRules(rules: TitleRule[]) {
-    dbSetSetting('titleRules', JSON.stringify(rules));
+    dbSaveRuleList('title', rules);
     set({ titleRules: rules });
   },
 

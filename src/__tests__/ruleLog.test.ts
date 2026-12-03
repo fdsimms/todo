@@ -8,7 +8,7 @@ import {
   taskLogChanged,
   withRuleLog,
 } from '../utils/ruleLog';
-import { parseHealthRules, serializeHealthRules } from '../utils/healthRules';
+import { parseHealthRules } from '../utils/healthRules';
 import { parseWeatherRules } from '../utils/weatherTasks';
 import { parseScreenTimeRules } from '../utils/screenTimeRules';
 import { parseEventRules } from '../utils/eventTasks';
@@ -115,7 +115,7 @@ describe('writing back from a task', () => {
 describe('a stored rule', () => {
   it('reads back through every rule kind\'s parser', () => {
     const log = { medicationName: 'Metamucil', logMealSlot: 'breakfast', logSavedMealId: 'm1' };
-    const health = parseHealthRules(serializeHealthRules([rule(log as Partial<HealthRule>)]));
+    const health = parseHealthRules(JSON.stringify([rule(log as Partial<HealthRule>)]));
     expect(health[0]).toMatchObject(log);
 
     const weather = parseWeatherRules(JSON.stringify([{ id: 'w', condition: 'sunny', title: 'Sunscreen', enabled: true, ...log }]));
@@ -127,7 +127,7 @@ describe('a stored rule', () => {
   });
 
   it('reads a rule saved before this existed unchanged', () => {
-    const parsed = parseHealthRules(serializeHealthRules([rule()]));
+    const parsed = parseHealthRules(JSON.stringify([rule()]));
     expect(parsed[0]).not.toHaveProperty('medicationName');
     expect(parsed[0]).not.toHaveProperty('logMealSlot');
   });

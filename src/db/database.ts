@@ -963,7 +963,7 @@ function runInitDatabase(): void {
       minutes INTEGER NOT NULL DEFAULT 0
     );
 
-    -- Each automation rule's "already judged" mark for a day (ruleMarks.ts):
+    -- Each automation rule's "already judged" mark for a day (dbSpendRuleMark):
     -- one row per rule list, rule, kind and day, written once and never
     -- changed. The mark used to be a field on the rule inside the list's one
     -- settings row, so every daily pass rewrote the whole list and its stamp
@@ -976,6 +976,20 @@ function runInitDatabase(): void {
       kind TEXT NOT NULL,
       day_key TEXT NOT NULL,
       PRIMARY KEY (list, rule_id, kind, day_key)
+    );
+
+    -- The rules the person wrote for title rules and the five rule-driven
+    -- generators, one row per rule (dbSaveRuleList). Each list used to be one
+    -- JSON settings row, so an edit to one rule on one phone and to another
+    -- rule on the other phone kept only the later list. body is the rule as
+    -- its list's parser reads it; position orders a list (and breaks a title
+    -- rule's ties), and is never rewritten for rules that didn't move.
+    CREATE TABLE IF NOT EXISTS rules (
+      list TEXT NOT NULL,
+      id TEXT NOT NULL,
+      position REAL NOT NULL DEFAULT 0,
+      body TEXT NOT NULL,
+      PRIMARY KEY (list, id)
     );
 
     -- A recipe's nutrition estimate asked for with no connection — see
@@ -2849,6 +2863,15 @@ function runInitDatabase(): void {
     dbSetSetting('rule_day_marks_backfill_done', '1');
   }
 
+  // One-time copy of each rule list out of its JSON settings row into `rules`.
+  // Device-local flag on purpose: every device copies its own JSON, and each
+  // row keeps the stamp of the list it came from, so a device that upgrades
+  // later, holding an older copy, can't beat an edit made since.
+  if (dbGetSetting('rule_rows_migration_done') !== '1') {
+    copyRuleListsFromSettings();
+    dbSetSetting('rule_rows_migration_done', '1');
+  }
+
   // One-time cleanup: the cookbook index feature was removed, so its table is
   // dropped from installs that still have it. Its sync triggers go with it.
   if (dbGetSetting('cookbook_index_table_dropped_done') !== '1') {
@@ -3178,8 +3201,12 @@ export const BACKUP_TABLES = [
   'fasts',
   // Daily phone use points at nothing; it is read against the mood log above.
   'screen_time_days',
-  // A rule's day marks name a rule inside a settings row, which restores after them.
+  // A rule's day marks name a rule, which restores after them.
   'rule_day_marks',
+  // The rules themselves point at nothing (a category or project by name or
+  // id, which may dangle). A backup from before this table rebuilds them from
+  // the settings rows it does carry (dbReplaceAllData).
+  'rules',
   // Workouts, parents first: a routine names a program and exercises, a
   // session names a routine and a program, a set names a session and an
   // exercise. All of them are ids that may dangle (a set on a built-in
@@ -3422,6 +3449,11 @@ export function dbReplaceAllData(tables: Record<string, BackupRow[]>): void {
     for (const row of preserved) {
       db.runSync('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)', [row.key, row.value]);
     }
+
+    // A backup taken before rules had rows of their own carries them only as
+    // the JSON settings rows it just restored. Restoring is a choice made now,
+    // so they are stamped now, like every other restored row.
+    if (!('rules' in tables)) copyRuleListsFromSettings({ stampNow: true });
   });
 }
 
@@ -4576,6 +4608,144 @@ export function dbGetAllSettings(): Map<string, string> {
 
 export function dbSetSetting(key: string, value: string): void {
   db.runSync('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)', [key, value]);
+}
+
+/** Every list of user-authored rules (`rules.list`). */
+export type RuleListName = 'title' | 'weather' | 'event' | 'health' | 'screenTime' | 'blockOffer';
+
+/** The settings key each list was stored under, as one JSON row, before `rules`. */
+const RULE_LIST_SETTING_KEYS: Readonly<Record<RuleListName, string>> = {
+  title: 'titleRules',
+  weather: 'weatherRules',
+  event: 'eventRules',
+  health: 'healthRules',
+  screenTime: 'screenTimeRules',
+  blockOffer: 'blockOfferRules',
+};
+
+/** The oldest stamp a row can carry: any real edit, on any device, beats it. */
+const OLDEST_STAMP = '1970-01-01T00:00:00.000Z';
+
+const ruleListStartedKey = (list: RuleListName) => `rule_list_started_${list}`;
+
+/**
+ * Whether this list has ever been written on this device: by the copy out of
+ * settings, a save, or seeding the shipped defaults. A list that was never
+ * started gets its defaults; one emptied on purpose stays empty.
+ */
+export function dbRuleListStarted(list: RuleListName): boolean {
+  return dbGetSetting(ruleListStartedKey(list)) === '1';
+}
+
+/** The list's rules as stored, in order, for the list's own parser. */
+export function dbGetRuleBodies(list: RuleListName): unknown[] {
+  const rows = db.getAllSync<{ body: string }>(
+    'SELECT body FROM rules WHERE list = ? ORDER BY position, id', [list]
+  );
+  const out: unknown[] = [];
+  for (const row of rows) {
+    try { out.push(JSON.parse(row.body)); } catch (_) { /* a row that won't parse is skipped, as the old list's parser skipped an entry */ }
+  }
+  return out;
+}
+
+const ruleIdOf = (rule: unknown): string | null => {
+  const id = rule && typeof rule === 'object' ? (rule as { id?: unknown }).id : null;
+  return typeof id === 'string' && id ? id : null;
+};
+
+/**
+ * The shipped defaults, for a list this device has never started. Stamped as
+ * old as a row can be, so a peer that already edited or deleted a default
+ * wins over this copy when the two meet; the ids are fixed, so two devices
+ * seeding the same defaults write the same rows.
+ */
+export function dbSeedRuleList(list: RuleListName, rules: readonly unknown[]): void {
+  withTransaction(() => {
+    rules.forEach((rule, i) => {
+      const id = ruleIdOf(rule);
+      if (!id) return;
+      db.runSync(
+        'INSERT OR IGNORE INTO rules (list, id, position, body, updated_at) VALUES (?, ?, ?, ?, ?)',
+        [list, id, i, JSON.stringify(rule), OLDEST_STAMP]
+      );
+    });
+    dbSetSetting(ruleListStartedKey(list), '1');
+  });
+}
+
+/**
+ * Saves a whole list, writing only what changed: a rule whose body is the same
+ * keeps its row and its stamp, so editing one rule here never beats an edit
+ * to a different rule on another device. A rule already stored keeps its
+ * position; a new one is placed between its neighbours in the list given, so
+ * an undo putting a deleted rule back returns it where it was.
+ */
+export function dbSaveRuleList(list: RuleListName, rules: readonly unknown[]): void {
+  withTransaction(() => {
+    const existing = new Map(
+      db.getAllSync<{ id: string; position: number; body: string }>(
+        'SELECT id, position, body FROM rules WHERE list = ?', [list]
+      ).map(r => [r.id, r])
+    );
+    const ids = rules.map(ruleIdOf);
+    const positions: (number | null)[] = ids.map(id => (id && existing.has(id) ? existing.get(id)!.position : null));
+    for (let i = 0; i < positions.length; i++) {
+      if (positions[i] !== null || !ids[i]) continue;
+      let prev: number | null = null;
+      for (let j = i - 1; j >= 0 && prev === null; j--) prev = positions[j];
+      let next: number | null = null;
+      for (let j = i + 1; j < positions.length && next === null; j++) next = positions[j];
+      positions[i] = prev === null && next === null ? i
+        : prev === null ? next! - 1
+        : next === null ? prev + 1
+        : (prev + next) / 2;
+    }
+    const kept = new Set<string>();
+    rules.forEach((rule, i) => {
+      const id = ids[i];
+      if (!id || kept.has(id)) return;
+      kept.add(id);
+      const body = JSON.stringify(rule);
+      const row = existing.get(id);
+      if (!row) {
+        db.runSync('INSERT INTO rules (list, id, position, body) VALUES (?, ?, ?, ?)', [list, id, positions[i], body]);
+      } else if (row.body !== body) {
+        db.runSync('UPDATE rules SET body = ? WHERE list = ? AND id = ?', [body, list, id]);
+      }
+    });
+    for (const id of existing.keys()) {
+      if (!kept.has(id)) db.runSync('DELETE FROM rules WHERE list = ? AND id = ?', [list, id]);
+    }
+    dbSetSetting(ruleListStartedKey(list), '1');
+  });
+}
+
+/**
+ * Copies each list's JSON settings row into `rules`, stamped with that row's
+ * own stamp (or now, for a restore). A list with no row is left unstarted, so
+ * its defaults are seeded on load.
+ */
+function copyRuleListsFromSettings(opts: { stampNow?: boolean } = {}): void {
+  for (const [list, key] of Object.entries(RULE_LIST_SETTING_KEYS) as [RuleListName, string][]) {
+    const row = db.getFirstSync<{ value: string; updated_at: string | null }>(
+      'SELECT value, updated_at FROM settings WHERE key = ?', [key]
+    );
+    if (!row) continue;
+    let parsed: unknown;
+    try { parsed = JSON.parse(row.value); } catch (_) { parsed = null; }
+    if (!Array.isArray(parsed)) continue;
+    const stamp = opts.stampNow ? null : row.updated_at ?? OLDEST_STAMP;
+    parsed.forEach((rule, i) => {
+      const id = ruleIdOf(rule);
+      if (!id) return;
+      db.runSync(
+        'INSERT OR REPLACE INTO rules (list, id, position, body, updated_at) VALUES (?, ?, ?, ?, ?)',
+        [list, id, i, JSON.stringify(rule), stamp]
+      );
+    });
+    dbSetSetting(ruleListStartedKey(list), '1');
+  }
 }
 
 /** The rule lists whose rules carry a day mark, and the settings key each is stored under. */

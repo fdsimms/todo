@@ -363,7 +363,9 @@ describe('what each part of the reload reads', () => {
     // read by its own screen when it opens (`dbGetErrorLog`), and phone use is
     // read by the Mood Insights screen each time it is shown (`loadUsage`), and
     // a rule's day mark is read by the pass judging it (`dbRuleMarkSpent`).
-    expect(unread).toEqual(['error_log', 'rule_day_marks', 'screen_time_days']);
+    // The rules themselves are the settings store's, which reloads on its own
+    // gate (`reloadReachesSettings`) rather than as a part of this fan-out.
+    expect(unread).toEqual(['error_log', 'rule_day_marks', 'rules', 'screen_time_days']);
   });
 });
 

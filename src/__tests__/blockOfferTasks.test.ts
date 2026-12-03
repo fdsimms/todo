@@ -1,7 +1,7 @@
 import {
   blockOfferCoinsFor, blockOfferOpenNotes, blockOfferRuleIdOf, blockOfferRunOutcome, blockOfferSourceId, blockOfferTitle,
   clampBlockOfferCoins, clampBlockOfferMinutes, clearsOfferWithoutRun, describeOfferCoins, newBlockOfferRule, offersBlockStart,
-  parseBlockOfferRules, parseBlockOfferRuns, parseBlockOfferSourceId, serializeBlockOfferRules, withRunAdded,
+  parseBlockOfferRules, parseBlockOfferRuns, parseBlockOfferSourceId, withRunAdded,
   type BlockOfferRun,
 } from '../utils/blockOfferTasks';
 import type { Task } from '../types';
@@ -28,7 +28,7 @@ const run = (over: Partial<BlockOfferRun> = {}): BlockOfferRun => ({
 describe('block offer rules', () => {
   it('round-trips through storage', () => {
     const rules = [{ ...newBlockOfferRule('Block Games for 1 hour', 'games'), category: 'Screen Time' }];
-    expect(parseBlockOfferRules(serializeBlockOfferRules(rules))).toEqual(rules);
+    expect(parseBlockOfferRules(JSON.stringify(rules))).toEqual(rules);
   });
 
   it('reads a malformed value as nothing saved and drops a bad entry without losing the rest', () => {

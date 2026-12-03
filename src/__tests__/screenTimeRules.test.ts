@@ -7,7 +7,6 @@ import {
   parseScreenTimeSourceId,
   screenTimeRuleIdOf,
   screenTimeSourceId,
-  serializeScreenTimeRules,
   SCREEN_TIME_RULE_TITLE_MAX_LENGTH,
   SCREEN_TIME_THRESHOLD_MAX,
   SCREEN_TIME_THRESHOLD_MIN,
@@ -65,7 +64,7 @@ describe('parseScreenTimeRules', () => {
 
   it('round-trips what serialize wrote', () => {
     const rules = [makeRule(), makeRule({ id: 'rule-2', thresholdMinutes: 90, title: 'Stretch' })];
-    expect(parseScreenTimeRules(serializeScreenTimeRules(rules))).toEqual(rules);
+    expect(parseScreenTimeRules(JSON.stringify(rules))).toEqual(rules);
   });
 
   it('drops a bad entry rather than discarding the whole list', () => {

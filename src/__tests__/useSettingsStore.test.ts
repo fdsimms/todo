@@ -9,6 +9,12 @@ jest.mock('../db/database', () => ({
   dbGetAllSettings: jest.fn(),
   dbSetSetting: jest.fn(),
   dbGetDeviceId: jest.fn().mockReturnValue('device-self'),
+  // The rule lists live in their own table (database.test.ts covers it).
+  dbGetRuleBodies: jest.fn().mockReturnValue([]),
+  dbRuleListStarted: jest.fn().mockReturnValue(true),
+  dbSeedRuleList: jest.fn(),
+  dbSaveRuleList: jest.fn(),
+  dbClearRuleMarks: jest.fn(),
 }));
 
 // The key lives in the keychain now — see secureApiKey.test.ts for the module

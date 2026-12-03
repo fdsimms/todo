@@ -1,4 +1,4 @@
-import { isSyncedSettingKey } from '../db/syncTracking';
+import { isSyncedSettingKey, SYNC_TRACKED_TABLES } from '../db/syncTracking';
 import { GENERATED_KIND_LIST } from '../utils/generatedTasks';
 
 /**
@@ -13,9 +13,14 @@ describe('automation settings sync', () => {
     expect(missing).toEqual([]);
   });
 
-  it('includes every rule list', () => {
+  // A rule list is rows of the synced `rules` table, one per rule, so two
+  // phones editing different rules keep both. The old one-row-per-list keys
+  // stay off the wire: nothing reads them once a device has copied them into
+  // rows, and they would carry the whole-list overwrite with them.
+  it('syncs every rule list as rows, not as a settings row', () => {
+    expect(SYNC_TRACKED_TABLES.some(t => t.name === 'rules')).toBe(true);
     for (const key of ['titleRules', 'weatherRules', 'eventRules', 'healthRules', 'screenTimeRules', 'blockOfferRules']) {
-      expect({ key, synced: isSyncedSettingKey(key) }).toEqual({ key, synced: true });
+      expect({ key, synced: isSyncedSettingKey(key) }).toEqual({ key, synced: false });
     }
   });
 });

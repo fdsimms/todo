@@ -544,10 +544,6 @@ export function parseHealthRules(raw: string | null | undefined): HealthRule[] {
   });
 }
 
-export function serializeHealthRules(rules: readonly HealthRule[]): string {
-  return JSON.stringify(rules);
-}
-
 /**
  * The rules whose day mark an edit from `before` to `after` clears: every rule
  * whose *question* changed, and every rule deleted. `setHealthRules` clears

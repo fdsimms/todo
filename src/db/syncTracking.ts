@@ -93,6 +93,10 @@ export const SYNC_TRACKED_TABLES: readonly SyncTable[] = [
   // rows keyed by everything they hold, so two phones' marks merge as a union
   // and spending one never rewrites the rule list it belongs to.
   { name: 'rule_day_marks', key: ['list', 'rule_id', 'kind', 'day_key'] },
+  // The rules the person wrote (database.ts, `rules`), one row per rule, so an
+  // edit to one rule on each of two phones keeps both. Rule ids are base36,
+  // derived, or a fixed `default-…` id, none holding KEY_SEPARATOR.
+  { name: 'rules', key: ['list', 'id'] },
   // Workouts (docs/arch/workouts.md). Custom exercises, routines and programs
   // are plans, and travel like any other synced data; a custom exercise's name
   // is a natural key (NATURAL_KEYS), so the same one made on two phones folds
@@ -447,24 +451,17 @@ export const SYNCED_SETTING_KEYS: readonly string[] = [
   // same answer the person set on the phone.
   'calendarRequestAsksFirst',
 
-  // Automations: every generator's own switch, and the rules the person wrote
-  // for the four that take rules, plus title rules. They were missing from
-  // this list rather than left out on purpose, so a second phone started with
-  // none of them and the sync server could not change them. Each list is one
-  // row, so edits made on two devices at once keep the later one. A rule's
-  // day mark is not in the list: it is a `rule_day_marks` row of its own, so
-  // two phones spending marks on the same day keep both, and that is what
-  // stops them firing the same rule twice. The switches that already
-  // synced are with their own generators above. `generatedSync.test.ts` fails
-  // when a generator's switch is missing from this list.
-  'titleRules',
+  // Automations: every generator's own switch. They were missing from this
+  // list rather than left out on purpose, so a second phone started with none
+  // of them and the sync server could not change them. The rules the person
+  // wrote are not settings: each is a row of the synced `rules` table, and its
+  // day marks are `rule_day_marks` rows, so edits and marks made on two phones
+  // at once keep both (the old `titleRules`, `weatherRules` and the rest were
+  // one JSON row per list, which kept only the later write). The switches
+  // that already synced are with their own generators above.
+  // `generatedSync.test.ts` fails when a generator's switch is missing here.
   'generatedTaskDefaults',
   'generatedTaskExtras',
-  'weatherRules',
-  'eventRules',
-  'healthRules',
-  'screenTimeRules',
-  'blockOfferRules',
   'mealShortfallTasks',
   'mealThawTasks',
   'mealLogNudgeTasks',
