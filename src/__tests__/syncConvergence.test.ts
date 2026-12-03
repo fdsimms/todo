@@ -462,6 +462,76 @@ describe('a daily target logged on two devices apart', () => {
   });
 });
 
+/** One column of one row on one device. */
+function valueOf(d: Device, table: string, id: string, column: string): unknown {
+  return (d.raw.prepare(`SELECT "${column}" AS v FROM "${table}" WHERE id = ?`).get(id) as { v: unknown }).v;
+}
+
+/** A raw edit of any table, the way a store's write reaches the database: the tally triggers record it. */
+function editRow(d: Device, table: string, id: string, fields: Record<string, unknown>): void {
+  later();
+  d.raw.prepare(
+    `UPDATE "${table}" SET ${Object.keys(fields).map(c => `"${c}" = ?`).join(', ')} WHERE id = ?`
+  ).run(...Object.values(fields), id);
+}
+
+describe('running counts changed on two devices apart', () => {
+  it('adds both devices\' changes to a count kept for no period', async () => {
+    const cloud = fakeICloud();
+    const phone = newDevice('phone');
+    const mac = newDevice('mac');
+    addTask(phone, 't', 'Vitamins', { postpone_count: 2, supply_count: 30 });
+    later();
+    phone.raw.prepare("INSERT INTO recipes (id, name, name_key, created_at, cook_count) VALUES ('r', 'Dal', 'dal', '2026-10-01T00:00:00.000Z', 3)").run();
+    await settle(cloud, phone, mac);
+
+    editRow(phone, 'tasks', 't', { postpone_count: 3, supply_count: 29 });
+    editRow(mac, 'tasks', 't', { postpone_count: 3, supply_count: 29 });
+    editRow(phone, 'recipes', 'r', { cook_count: 4 });
+    editRow(mac, 'recipes', 'r', { cook_count: 4 });
+    await settle(cloud, phone, mac);
+
+    for (const d of [phone, mac]) {
+      expect(valueOf(d, 'tasks', 't', 'postpone_count')).toBe(4);
+      expect(valueOf(d, 'tasks', 't', 'supply_count')).toBe(28);
+      expect(valueOf(d, 'recipes', 'r', 'cook_count')).toBe(5);
+    }
+  });
+
+  it('counts both devices\' first slips of a day from the same zero', async () => {
+    const cloud = fakeICloud();
+    const phone = newDevice('phone');
+    const watch = newDevice('watch');
+    addTask(phone, 'h', 'No snacks', { slip_count: 2, slip_date: '2026-12-02' });
+    await settle(cloud, phone, watch);
+
+    editRow(phone, 'tasks', 'h', { slip_count: 1, slip_date: '2026-12-03' });
+    editRow(watch, 'tasks', 'h', { slip_count: 1, slip_date: '2026-12-03' });
+    editRow(watch, 'tasks', 'h', { slip_count: 2 });
+    await settle(cloud, phone, watch);
+
+    for (const d of [phone, watch]) {
+      expect(valueOf(d, 'tasks', 'h', 'slip_count')).toBe(3);
+      expect(valueOf(d, 'tasks', 'h', 'slip_date')).toBe('2026-12-03');
+    }
+  });
+
+  it('keeps a count set to none, and a recount does not restamp the row', async () => {
+    const cloud = fakeICloud();
+    const phone = newDevice('phone');
+    const mac = newDevice('mac');
+    addTask(phone, 't', 'Vitamins', { supply_count: 30 });
+    await settle(cloud, phone, mac);
+
+    editRow(phone, 'tasks', 't', { supply_count: null });
+    await settle(cloud, phone, mac);
+    expect(valueOf(mac, 'tasks', 't', 'supply_count')).toBeNull();
+    const stamp = valueOf(mac, 'tasks', 't', 'updated_at');
+    await settle(cloud, phone, mac);
+    expect(valueOf(mac, 'tasks', 't', 'updated_at')).toBe(stamp);
+  });
+});
+
 describe('a device erased to join, so the phone stays the source', () => {
   async function eraseAndJoin(cloud: SyncTransport, d: Device): Promise<string> {
     later();

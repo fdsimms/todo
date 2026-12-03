@@ -12,6 +12,7 @@ import {
   dbUndoQuotaTap,
   dbQuotaTally,
   dbPruneQuotaChanges,
+  dbPruneTallyChanges,
   dbInsertExperiment,
   dbGetAllExperiments,
   dbUpdateExperiment,
@@ -874,6 +875,68 @@ describe('daily-target change records', () => {
     expect(kinds('open')).toEqual(['set', 'tap']);
     expect(kinds('done')).toEqual([]);
     expect(kinds('gone')).toEqual([]);
+  });
+});
+
+describe('running-count change records', () => {
+  const changes = (field: string) =>
+    mockRawDb.prepare("SELECT kind, amount, period FROM tally_changes WHERE tbl = 'tasks' AND row_key = 't' AND field = ? ORDER BY at, kind DESC, id")
+      .all(field) as { kind: string; amount: number | null; period: string }[];
+
+  it('records a move as the difference', () => {
+    dbInsertTask(makeTask({ id: 't', postponeCount: 2 }));
+    mockRawDb.prepare("UPDATE tasks SET postpone_count = 3 WHERE id = 't'").run();
+    expect(changes('postpone_count')).toEqual([{ kind: 'set', amount: 2, period: '' }, { kind: 'add', amount: 1, period: '' }]);
+  });
+
+  it('starts a count that has no records from its old value, under an id every device derives alike', () => {
+    dbInsertTask(makeTask({ id: 't', postponeCount: 2 }));
+    mockRawDb.prepare('DELETE FROM tally_changes').run();
+    mockRawDb.prepare("UPDATE tasks SET postpone_count = 3 WHERE id = 't'").run();
+    expect(changes('postpone_count')).toEqual([{ kind: 'set', amount: 2, period: '' }, { kind: 'add', amount: 1, period: '' }]);
+    expect(mockRawDb.prepare("SELECT id, at FROM tally_changes WHERE kind = 'set'").get())
+      .toEqual({ id: 'tally-base:tasks:t:postpone_count:', at: '1970-01-01T00:00:00.000Z' });
+  });
+
+  it('records a new row only when it holds something', () => {
+    dbInsertTask(makeTask({ id: 't' }));
+    expect(changes('postpone_count')).toEqual([]);
+    expect(changes('supply_count')).toEqual([]);
+  });
+
+  it('starts a new day\'s count from a zero every device shares', () => {
+    dbInsertTask(makeTask({ id: 't', slipCount: 2, slipDate: '2026-12-02' }));
+    mockRawDb.prepare("UPDATE tasks SET slip_count = 1, slip_date = '2026-12-03' WHERE id = 't'").run();
+    const ids = mockRawDb.prepare("SELECT id FROM tally_changes WHERE field = 'slip_count' AND period = '2026-12-03' AND kind = 'set'").all() as { id: string }[];
+    expect(ids).toEqual([{ id: 'tally-base:tasks:t:slip_count:2026-12-03' }]);
+    expect(changes('slip_count').filter(c => c.period === '2026-12-03')).toEqual([
+      { kind: 'set', amount: 0, period: '2026-12-03' },
+      { kind: 'add', amount: 1, period: '2026-12-03' },
+    ]);
+  });
+
+  it('records nothing for a restore', () => {
+    dbInsertTask(makeTask({ id: 't' }));
+    const row = mockRawDb.prepare("SELECT * FROM tasks WHERE id = 't'").get() as Record<string, unknown>;
+    dbReplaceAllData({ tasks: [{ ...row, postpone_count: 4 }] as never });
+    expect(changes('postpone_count')).toEqual([]);
+  });
+
+  it('prunes the records of rows gone and those before a later set', () => {
+    dbInsertTask(makeTask({ id: 't', postponeCount: 2 }));
+    dbInsertTask(makeTask({ id: 'gone', postponeCount: 2 }));
+    mockRawDb.prepare("UPDATE tasks SET postpone_count = 3 WHERE id = 't'").run();
+    mockRawDb.prepare("UPDATE tasks SET supply_count = 5 WHERE id = 't'").run();
+    mockRawDb.prepare("DELETE FROM tasks WHERE id = 'gone'").run();
+
+    dbPruneTallyChanges('2999-01-01T00:00:00.000Z');
+    expect(mockRawDb.prepare("SELECT COUNT(*) AS n FROM tally_changes WHERE row_key = 'gone'").get()).toEqual({ n: 0 });
+    expect(changes('postpone_count').map(c => c.kind)).toEqual(['set', 'add']);
+
+    // A set to none supersedes what came before it.
+    mockRawDb.prepare("UPDATE tasks SET supply_count = NULL WHERE id = 't'").run();
+    dbPruneTallyChanges('2999-01-01T00:00:00.000Z');
+    expect(changes('supply_count')).toEqual([{ kind: 'set', amount: null, period: '' }]);
   });
 });
 

@@ -101,6 +101,9 @@ export const SYNC_TRACKED_TABLES: readonly SyncTable[] = [
   // utils/quotaLedger.ts): one row per tap, undo or outright set, so two
   // phones' taps add up instead of one count overwriting the other.
   { name: 'quota_changes', key: ['id'] },
+  // The other running counts as change records (database.ts, tally_changes;
+  // utils/tallyLedger.ts), written by the triggers SYNC_TALLIES installs.
+  { name: 'tally_changes', key: ['id'] },
   // Workouts (docs/arch/workouts.md). Custom exercises, routines and programs
   // are plans, and travel like any other synced data; a custom exercise's name
   // is a natural key (NATURAL_KEYS), so the same one made on two phones folds
@@ -384,6 +387,10 @@ export const SYNC_EXCLUDED_TABLES = [
   // nap alarm set on the phone must not also ring on the iPad, and a device
   // that turns one off says nothing about another's.
   'alarms',
+  // One flag: whether this device's tally triggers are paused (a sync apply
+  // writing a peer's counts, a restore). About this device's own writes in
+  // progress, so nothing a peer could use.
+  'tally_guard',
 ] as const;
 
 /**
@@ -1297,5 +1304,99 @@ export function installStatements(): string[] {
     // Arrow rather than a bare reference: flatMap passes (element, index),
     // and the index would land in changeTrackingStatements' nowExpr parameter.
     ...SYNC_TRACKED_TABLES.flatMap(t => changeTrackingStatements(t)),
+    ...tallyTriggerStatements(),
   ];
+}
+
+/** A running count on a synced row, and the column naming the period it counts, if any. */
+export interface TallyField {
+  column: string;
+  period?: string;
+}
+
+/**
+ * The running counts kept as change records (`tally_changes`,
+ * utils/tallyLedger.ts), by table. A count here is changed by adding to it on
+ * one device and another, so last writer wins on the row lost one device's
+ * change. A daily target's count is not here: it has its own records
+ * (`quota_changes`), which also carry each tap's time and coins.
+ *
+ * A bounty's push count (`tasks.bounty_pushes`) is deliberately not here: it
+ * only climbs, by one, to a cap of three, so a lost push leaves it one step
+ * short at worst, and posting and withdrawing set it outright.
+ */
+export const SYNC_TALLIES: Readonly<Record<string, readonly TallyField[]>> = {
+  tasks: [{ column: 'slip_count', period: 'slip_date' }, { column: 'postpone_count' }, { column: 'supply_count' }],
+  reward_unlocks: [{ column: 'play_used_ms', period: 'play_day' }, { column: 'play_extra_ms', period: 'play_day' }],
+  recipes: [
+    { column: 'cook_count' }, { column: 'cook_time_count' }, { column: 'total_cook_minutes' },
+    { column: 'prep_time_count' }, { column: 'total_prep_minutes' },
+  ],
+  grocery_items: [{ column: 'purchase_count' }, { column: 'used_up_count' }, { column: 'spoiled_count' }],
+  grocery_item_shops: [{ column: 'purchase_count' }],
+  grocery_item_products: [{ column: 'purchase_count' }],
+  grocery_store_aliases: [{ column: 'hit_count' }],
+};
+
+/** The tally triggers are paused while this is true (`tally_guard`). */
+const TALLY_LIVE = '(SELECT suspended FROM tally_guard LIMIT 1) IS NOT 1';
+
+/**
+ * Two triggers per count in SYNC_TALLIES, recording each local change to it as
+ * a `tally_changes` row:
+ * - On update, when the count or its period moved:
+ *   - into a new period: that period's zero, under an id every device derives
+ *     alike and dated at the epoch, then an `add` of the new value;
+ *   - to or from null: a `set` of the new value;
+ *   - otherwise: an `add` of the difference, after a starting `set` of the old
+ *     value (derived id, the epoch) if the count has none yet, so a count that
+ *     predates its records keeps what it had.
+ * - On insert, a `set` of the value unless it is zero and the count has no
+ *   records, so a new row costs nothing.
+ * Paused by `tally_guard` while a sync writes a peer's counts.
+ */
+export function tallyTriggerStatements(nowExpr: string = NOW_EXPR): string[] {
+  const out: string[] = [];
+  for (const [tableName, fields] of Object.entries(SYNC_TALLIES)) {
+    const table = SYNC_TRACKED_TABLES.find(t => t.name === tableName);
+    if (!table) continue;
+    for (const { column, period } of fields) {
+      const name = `${tableName}_tally_${column}`;
+      const key = rowKeyExpr(table, 'NEW');
+      const newPeriod = period ? `COALESCE(NEW.${period}, '')` : `''`;
+      const oldPeriod = period ? `COALESCE(OLD.${period}, '')` : `''`;
+      const baseId = (p: string) =>
+        `'tally-base:${tableName}:' || replace(${key}, '${KEY_SEPARATOR}', '/') || ':${column}:' || ${p}`;
+      const randomId = `lower(hex(randomblob(10)))`;
+      const insertChange = (id: string, kind: string, amount: string, p: string, at: string, extra = '') =>
+        `INSERT OR IGNORE INTO tally_changes (id, tbl, row_key, field, period, kind, amount, at)
+           SELECT ${id}, '${tableName}', ${key}, '${column}', ${p}, '${kind}', ${amount}, ${at}${extra};`;
+      const hasSet = (p: string) =>
+        `EXISTS (SELECT 1 FROM tally_changes WHERE tbl = '${tableName}' AND row_key = ${key} AND field = '${column}' AND period = ${p} AND kind = 'set')`;
+      const periodMoved = `${newPeriod} IS NOT ${oldPeriod}`;
+      const toOrFromNull = `(NEW.${column} IS NULL OR OLD.${column} IS NULL)`;
+      out.push(
+        `DROP TRIGGER IF EXISTS ${name}_update`,
+        `DROP TRIGGER IF EXISTS ${name}_insert`,
+        `CREATE TRIGGER ${name}_update
+           AFTER UPDATE ON ${tableName}
+           WHEN ${TALLY_LIVE} AND (NEW.${column} IS NOT OLD.${column} OR ${periodMoved})
+         BEGIN
+           ${insertChange(baseId(newPeriod), 'set', '0', newPeriod, `'1970-01-01T00:00:00.000Z'`, ` WHERE ${periodMoved} AND NOT ${hasSet(newPeriod)}`)}
+           ${insertChange(randomId, 'add', `NEW.${column}`, newPeriod, nowExpr, ` WHERE ${periodMoved} AND NOT ${toOrFromNull} AND NEW.${column} <> 0`)}
+           ${insertChange(randomId, 'set', `NEW.${column}`, newPeriod, nowExpr, ` WHERE NOT ${periodMoved} AND ${toOrFromNull}`)}
+           ${insertChange(baseId(newPeriod), 'set', `OLD.${column}`, newPeriod, `'1970-01-01T00:00:00.000Z'`, ` WHERE NOT ${periodMoved} AND NOT ${toOrFromNull} AND NOT ${hasSet(newPeriod)}`)}
+           ${insertChange(randomId, 'add', `NEW.${column} - OLD.${column}`, newPeriod, nowExpr, ` WHERE NOT ${periodMoved} AND NOT ${toOrFromNull}`)}
+         END`,
+        `CREATE TRIGGER ${name}_insert
+           AFTER INSERT ON ${tableName}
+           WHEN ${TALLY_LIVE} AND NEW.${column} IS NOT NULL
+             AND (NEW.${column} <> 0 OR EXISTS (SELECT 1 FROM tally_changes WHERE tbl = '${tableName}' AND row_key = ${key} AND field = '${column}'))
+         BEGIN
+           ${insertChange(randomId, 'set', `NEW.${column}`, newPeriod, nowExpr)}
+         END`,
+      );
+    }
+  }
+  return out;
 }

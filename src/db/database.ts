@@ -99,6 +99,7 @@ import { DEFAULT_NUDGE_CADENCE_DAYS, LOG_MEAL_SLOTS, MEAL_SLOTS, NUTRIENT_KEYS, 
 import { generateId } from '../utils/id';
 import { derivedId, spawnSeed } from '../utils/syncIds';
 import { latestLiveTap, quotaTally, tallyMatches, type QuotaChange, type QuotaTally } from '../utils/quotaLedger';
+import { tallyValue, type TallyChange } from '../utils/tallyLedger';
 import { cleanRack } from '../utils/dumbbellRack';
 import { isCookwareType } from '../utils/cookware';
 import type { PendingEstimate } from '../utils/estimateQueue';
@@ -148,6 +149,7 @@ import {
   installSignature,
   SYNC_INSTALL_SIGNATURE_KEY,
   SYNC_TRIGGERS_PER_TABLE,
+  SYNC_TALLIES,
   updatedAtMigrations,
   type SyncTable,
 } from './syncTracking';
@@ -1011,6 +1013,28 @@ function runInitDatabase(): void {
       at TEXT NOT NULL
     );
     CREATE INDEX IF NOT EXISTS idx_quota_changes_task ON quota_changes (task_id);
+
+    -- The other running counts as change records (utils/tallyLedger.ts),
+    -- written by the triggers SYNC_TALLIES installs (syncTracking.ts): one row
+    -- per change to one count (tbl, row_key, field), within its period ('' for
+    -- a count kept for no period). kind is set or add; amount is the value or
+    -- the difference.
+    CREATE TABLE IF NOT EXISTS tally_changes (
+      id TEXT PRIMARY KEY NOT NULL,
+      tbl TEXT NOT NULL,
+      row_key TEXT NOT NULL,
+      field TEXT NOT NULL,
+      period TEXT NOT NULL DEFAULT '',
+      kind TEXT NOT NULL,
+      amount REAL,
+      at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_tally_changes_count ON tally_changes (tbl, row_key, field, period);
+
+    -- Device-local: 1 while a sync apply or a restore writes counts this
+    -- device must not record as its own changes (the tally triggers' WHEN).
+    CREATE TABLE IF NOT EXISTS tally_guard (id INTEGER PRIMARY KEY CHECK (id = 1), suspended INTEGER NOT NULL DEFAULT 0);
+    INSERT OR IGNORE INTO tally_guard (id, suspended) VALUES (1, 0);
 
     -- A recipe's nutrition estimate asked for with no connection — see
     -- utils/recipeEstimateQueue.ts. One row per recipe, device-local like
@@ -3231,6 +3255,10 @@ export const BACKUP_TABLES = [
   // table has none, and a task with none keeps its own columns until its next
   // tap writes a starting row from them (dbLogQuotaTap).
   'quota_changes',
+  // The other running counts' change records name a row in one of the tables
+  // above by key. A backup from before this table has none, and a count with
+  // none keeps its column until its next change writes a starting row.
+  'tally_changes',
   // Workouts, parents first: a routine names a program and exercises, a
   // session names a routine and a program, a set names a session and an
   // exercise. All of them are ids that may dangle (a set on a built-in
@@ -3328,6 +3356,9 @@ export const BACKUP_EXCLUDED_TABLES = [
   // Which id a folded row now lives under (see SYNC_ALIASES_TABLE). About ids
   // the restore is about to replace; the same reasoning again.
   'sync_aliases',
+  // Whether this device's tally triggers are paused: about a write in
+  // progress here, so nothing a backup describes.
+  'tally_guard',
   // The barcode cache. Every row is reconstructible from the barcode alone,
   // and reconstructing one costs a single free request the next time that item
   // is scanned — so putting it in a backup would inflate the file with data
@@ -3391,6 +3422,12 @@ export function dbExportTables(): Record<string, BackupRow[]> {
  * build these statements from names that came out of a file.
  */
 export function dbReplaceAllData(tables: Record<string, BackupRow[]>): void {
+  // A restore writes counts as the backup holds them, not changes made here;
+  // the backup's own change records (tally_changes) come back with it.
+  withTalliesPaused(() => replaceAllData(tables));
+}
+
+function replaceAllData(tables: Record<string, BackupRow[]>): void {
   // The settings a backup deliberately doesn't carry are device-local, not
   // part of what a backup describes — so a restore has no business deleting
   // them either. Without this the API key is wiped by restoring, and because
@@ -4109,6 +4146,9 @@ function insertRowStampNow(name: string, row: BackupRow): void {
 
 /** Bookkeeping a table keeps derived from others, redone for a row a fold touched. */
 function afterFold(name: string, id: string): void {
+  // A fold takes the larger of two counts; recorded as this device's own set
+  // once the apply is done (recordFoldedTallies), so a recount keeps it.
+  if (SYNC_TALLIES[name] && applyFoldedTallies) applyFoldedTallies.add(`${name}\u0000${id}`);
   // The item's on-list columns mirror its home-list entry, which the fold may
   // just have merged or moved onto it.
   // Restamped where it corrects anything, so the fix travels back (the
@@ -4279,15 +4319,159 @@ function recordRemoteTombstone(deletion: SyncPayload['deletions'][number], trans
 export function dbApplySyncChanges(payload: SyncPayload, transport?: string): ApplyReport {
   const writes = { tables: new Set<string>(), settingKeys: new Set<string>(), folded: false };
   applyWrites = writes;
+  const folded = new Set<string>();
+  applyFoldedTallies = folded;
   try {
-    const report = applySyncChanges(payload, transport);
+    // A peer's counts are not this device's changes to them.
+    const report = withTalliesPaused(() => applySyncChanges(payload, transport));
+    recordFoldedTallies(folded);
     report.changedTables = [...writes.tables];
     report.changedSettingKeys = [...writes.settingKeys];
     report.folded = writes.folded;
     return report;
   } finally {
     applyWrites = null;
+    applyFoldedTallies = null;
   }
+}
+
+/** Tally rows a fold in the apply under way wrote into, as `table\0id`. */
+let applyFoldedTallies: Set<string> | null = null;
+
+/** Runs `fn` with the tally triggers paused (`tally_guard`), and turns them back on after. */
+function withTalliesPaused<T>(fn: () => T): T {
+  const was = db.getFirstSync<{ suspended: number }>('SELECT suspended FROM tally_guard LIMIT 1')?.suspended ?? 0;
+  // Written whole rather than updated, so a missing row (none yet, or wiped)
+  // can't leave the triggers running.
+  db.runSync('INSERT OR REPLACE INTO tally_guard (id, suspended) VALUES (1, 1)');
+  try {
+    return fn();
+  } finally {
+    db.runSync('INSERT OR REPLACE INTO tally_guard (id, suspended) VALUES (1, ?)', [was]);
+  }
+}
+
+/** The key columns and table entry for a tally table, as SYNC_TRACKED_TABLES lists it. */
+function tallyTable(name: string) {
+  return SYNC_TRACKED_TABLES.find(t => t.name === name) ?? null;
+}
+
+/** A tally row's period: its period column's value, or '' for a count kept for no period. */
+function periodOf(row: BackupRow, period: string | undefined): string {
+  if (!period) return '';
+  const value = row[period];
+  return typeof value === 'string' ? value : '';
+}
+
+/**
+ * Puts each named row's counts back to what their change records add up to,
+ * after a sync wrote a peer's row or records. Keeps the row's stamp, as
+ * `recomputeQuotaTallies` does, and runs with the triggers paused, so the
+ * recount is no change of this device's. Returns the rows it changed, as
+ * `[table, rowKey]`.
+ */
+function recomputeTallies(rows: Iterable<string>): [string, string][] {
+  const changed: [string, string][] = [];
+  for (const entry of new Set(rows)) {
+    const [name, rowKey] = entry.split('\u0000');
+    const table = tallyTable(name);
+    const fields = SYNC_TALLIES[name];
+    if (!table || !fields) continue;
+    const where = rowKeyWhere(table, rowKey);
+    const row = db.getFirstSync<BackupRow>(`SELECT * FROM "${name}" WHERE ${where.sql}`, where.values);
+    if (!row) continue;
+    const sets: string[] = [];
+    const values: (number | null)[] = [];
+    for (const { column, period } of fields) {
+      const changes = db
+        .getAllSync<{ id: string; kind: string; amount: number | null; at: string }>(
+          'SELECT id, kind, amount, at FROM tally_changes WHERE tbl = ? AND row_key = ? AND field = ? AND period = ?',
+          [name, rowKey, column, periodOf(row, period)]
+        )
+        .map((c): TallyChange => ({ id: c.id, kind: c.kind === 'set' ? 'set' : 'add', amount: c.amount, at: c.at }));
+      const value = tallyValue(changes);
+      if (value === undefined) continue;
+      const current = row[column] === null || row[column] === undefined ? null : Number(row[column]);
+      if (current === value) continue;
+      sets.push(`"${column}" = ?`);
+      values.push(value);
+    }
+    if (sets.length === 0) continue;
+    db.runSync(`UPDATE "${name}" SET ${sets.join(', ')} WHERE ${where.sql}`, [...values, ...where.values]);
+    // A second statement: the stamp trigger restamps an update that leaves it as it was.
+    db.runSync(`UPDATE "${name}" SET updated_at = ? WHERE ${where.sql}`, [row.updated_at ?? null, ...where.values]);
+    changed.push([name, rowKey]);
+  }
+  return changed;
+}
+
+/** `WHERE` for one row by its sync key (composite keys joined by KEY_SEPARATOR). */
+function rowKeyWhere(table: { key: readonly string[] }, rowKey: string): { sql: string; values: string[] } {
+  const parts = table.key.length === 1 ? [rowKey] : rowKey.split(KEY_SEPARATOR);
+  return { sql: table.key.map(c => `"${c}" = ?`).join(' AND '), values: parts };
+}
+
+/**
+ * Records the counts a fold just wrote (the larger of two) as this device's
+ * own `set`s, so a recount keeps them and the next sync tells the peers.
+ */
+function recordFoldedTallies(rows: ReadonlySet<string>): void {
+  for (const entry of rows) {
+    const [name, id] = entry.split('\u0000');
+    const fields = SYNC_TALLIES[name];
+    // Only a table keyed by id folds rows together.
+    if (!fields || tallyTable(name)?.key.join() !== 'id') continue;
+    const row = db.getFirstSync<BackupRow>(`SELECT * FROM "${name}" WHERE id = ?`, [id]);
+    if (!row) continue;
+    for (const { column, period } of fields) {
+      db.runSync(
+        `INSERT INTO tally_changes (id, tbl, row_key, field, period, kind, amount, at)
+         VALUES (?, ?, ?, ?, ?, 'set', ?, ${NOW_EXPR})`,
+        [generateId(), name, id, column, periodOf(row, period), (row[column] as number | null) ?? null]
+      );
+    }
+  }
+}
+
+/**
+ * Drops change records nothing reads any more: those of rows that are gone,
+ * those of a period a row has moved past, and those before a count's latest
+ * set, once older than `before`. Deletes travel as tombstones.
+ */
+export function dbPruneTallyChanges(before: string): void {
+  withTransaction(() => {
+    for (const [name, fields] of Object.entries(SYNC_TALLIES)) {
+      const table = tallyTable(name);
+      if (!table) continue;
+      const key = table.key.map(c => `t."${c}"`).join(` || '${KEY_SEPARATOR}' || `);
+      db.runSync(
+        `DELETE FROM tally_changes WHERE tbl = ? AND row_key NOT IN (SELECT ${key} FROM "${name}" t)`,
+        [name]
+      );
+      for (const { column, period } of fields) {
+        if (!period) continue;
+        db.runSync(
+          `DELETE FROM tally_changes WHERE tbl = ? AND field = ? AND at < ? AND id NOT LIKE 'tally-base:%'
+             AND period <> COALESCE((SELECT t."${period}" FROM "${name}" t WHERE ${key} = tally_changes.row_key), '')`,
+          [name, column, before]
+        );
+        db.runSync(
+          `DELETE FROM tally_changes WHERE tbl = ? AND field = ? AND id LIKE 'tally-base:%'
+             AND period <> COALESCE((SELECT t."${period}" FROM "${name}" t WHERE ${key} = tally_changes.row_key), '')
+             AND NOT EXISTS (SELECT 1 FROM tally_changes c WHERE c.tbl = tally_changes.tbl AND c.row_key = tally_changes.row_key
+               AND c.field = tally_changes.field AND c.period = tally_changes.period AND c.id <> tally_changes.id)`,
+          [name, column]
+        );
+      }
+    }
+    db.runSync(
+      `DELETE FROM tally_changes WHERE at < ? AND EXISTS (
+         SELECT 1 FROM tally_changes s WHERE s.tbl = tally_changes.tbl AND s.row_key = tally_changes.row_key
+           AND s.field = tally_changes.field AND s.period = tally_changes.period AND s.kind = 'set'
+           AND s.at > tally_changes.at)`,
+      [before]
+    );
+  });
 }
 
 function applySyncChanges(payload: SyncPayload, transport?: string): ApplyReport {
@@ -4303,6 +4487,9 @@ function applySyncChanges(payload: SyncPayload, transport?: string): ApplyReport
     // Tasks whose count a peer's row or change record may have moved, put back
     // to what their change records add up to once every row is in.
     const quotaTaskIds = new Set<string>();
+    // Rows holding a running count (SYNC_TALLIES) a peer's row or change
+    // record may have moved, as `table\0rowKey`, recounted the same way.
+    const tallyRows = new Set<string>();
     for (const [name, rows] of Object.entries(payload.tables)) {
       const table = trackedTable(name);
       if (!table) {
@@ -4398,6 +4585,10 @@ function applySyncChanges(payload: SyncPayload, transport?: string): ApplyReport
         noteApplyWrite(name, rowKey);
         if (name === 'tasks' && typeof placed.row.id === 'string') quotaTaskIds.add(placed.row.id);
         if (name === 'quota_changes' && typeof placed.row.task_id === 'string') quotaTaskIds.add(placed.row.task_id);
+        if (SYNC_TALLIES[name]) tallyRows.add(`${name}\u0000${rowKey}`);
+        if (name === 'tally_changes' && typeof placed.row.tbl === 'string' && typeof placed.row.row_key === 'string') {
+          tallyRows.add(`${placed.row.tbl}\u0000${placed.row.row_key}`);
+        }
         if (placed.folded) {
           if (local) updateRowStampNow(name, where, placed.row);
           else insertRowStampNow(name, placed.row);
@@ -4561,6 +4752,12 @@ function applySyncChanges(payload: SyncPayload, transport?: string): ApplyReport
       // A task whose own row didn't arrive is still a changed task, for the
       // store's delta reload and the event reconcile.
       if (!report.taskIds.includes(id)) report.taskIds.push(id);
+    }
+    // A row a fold wrote into keeps the fold's count (recordFoldedTallies).
+    for (const entry of applyFoldedTallies ?? []) tallyRows.delete(entry);
+    for (const [name, rowKey] of recomputeTallies(tallyRows)) {
+      noteApplyWrite(name, rowKey);
+      if (name === 'tasks' && !report.taskIds.includes(rowKey)) report.taskIds.push(rowKey);
     }
   });
 

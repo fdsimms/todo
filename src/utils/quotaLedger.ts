@@ -45,8 +45,11 @@ export interface QuotaTally {
   tapTimes: string[];
 }
 
+// A set and a tap in the same millisecond are a start and a change to it, so
+// the set sorts first.
 function byTime(a: QuotaChange, b: QuotaChange): number {
   if (a.at !== b.at) return a.at < b.at ? -1 : 1;
+  if ((a.kind === 'set') !== (b.kind === 'set')) return a.kind === 'set' ? -1 : 1;
   return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 }
 

@@ -366,8 +366,9 @@ describe('what each part of the reload reads', () => {
     // The rules themselves are the settings store's, which reloads on its own
     // gate (`reloadReachesSettings`) rather than as a part of this fan-out.
     // A daily target's change records reach the task store through the task
-    // rows the apply recomputes from them (`recomputeQuotaTallies`).
-    expect(unread).toEqual(['error_log', 'quota_changes', 'rule_day_marks', 'rules', 'screen_time_days']);
+    // rows the apply recomputes from them (`recomputeQuotaTallies`), and the
+    // other counts' change records the same way (`recomputeTallies`).
+    expect(unread).toEqual(['error_log', 'quota_changes', 'rule_day_marks', 'rules', 'screen_time_days', 'tally_changes']);
   });
 });
 

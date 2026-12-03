@@ -55,7 +55,7 @@ import { sweepTaskFiles } from './taskFiles';
 import { sweepExperimentPhotos } from './experimentPhotos';
 import { useJournalStore } from '../store/useJournalStore';
 import { useExperimentStore } from '../store/useExperimentStore';
-import { dbPruneQuotaChanges, dbPruneRuleMarks, dbReclaimFreePages } from '../db/database';
+import { dbPruneQuotaChanges, dbPruneRuleMarks, dbPruneTallyChanges, dbReclaimFreePages } from '../db/database';
 import { addDays } from 'date-fns/addDays';
 import { dayKeyOf, getCurrentDayStart } from './dateUtils';
 import { rescheduleAllReminders } from './notifications';
@@ -387,6 +387,10 @@ export function retentionPasses(): MaintenanceStep[] {
     // or a week finished: a reopen writes a fresh starting row, so nothing
     // reads the old ones. A week, so a phone that synced late still gets them.
     ['prune finished quota changes', () => dbPruneQuotaChanges(addDays(new Date(), -7).toISOString())],
+    // The other running counts' change records (`tally_changes`): those of
+    // rows gone, of a day a count has moved past, and before a count's latest
+    // set, once a week old, for the same late-syncing phone.
+    ['prune old tally changes', () => dbPruneTallyChanges(addDays(new Date(), -7).toISOString())],
     // A workout left live with nothing done in it for half an hour, which only
     // ever has planned sets to lose. The watch's own idle workout ends itself
     // on the wrist (`endIdleOwnWorkout`); this is the phone's counterpart.
