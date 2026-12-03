@@ -267,6 +267,28 @@ function labelWordsInQuery(labelKey: string, queryKey: string): boolean {
   });
 }
 
+/** Words that end a food's name in a description: what follows them is another part of the meal. */
+const PHRASE_JOINERS = new Set(['with', 'and', 'on', 'in', 'of', 'plus', 'w']);
+
+/**
+ * Whether a stored label is the food the description names, rather than a
+ * modifier inside another food's name.
+ *
+ * **A label is the food only when it ends where the description's phrase ends:
+ * at the end, or before a joiner ("with", "and", "on").** A logged "11g sugar"
+ * (its key is "sugar", `groceryNameKey` drops the amount) is a whole word of
+ * "1 piece cinnamon sugar toast", but there it describes the toast. "Chicken
+ * burrito bowl" before "with extra guac" and "toast" at the end of "two eggs
+ * on toast" still pass.
+ */
+function labelEndsPhrase(labelKey: string, queryKey: string): boolean {
+  const last = labelKey.split(' ').pop() ?? '';
+  const queryWords = queryKey.split(' ');
+  const forms = new Set([last, `${last}s`, `${last}es`, last.endsWith('s') ? last.slice(0, -1) : last]);
+  const ends = queryWords.some((word, i) => forms.has(word) && (i === queryWords.length - 1 || PHRASE_JOINERS.has(queryWords[i + 1])));
+  return ends;
+}
+
 /**
  * How well a stored label answers a typed description, in `matchWeight`'s own
  * 3/2/1 ladder.
@@ -298,7 +320,7 @@ export function recallWeight(labelKey: string, queryKey: string): number {
   const wordBag = direct > 0 && direct < 1;
   const tooLong = wordBag && labelKey.split(' ').length > queryKey.split(' ').length * 2;
   if (direct > 0 && !tooLong) return direct;
-  const contained = labelKey.length < MIN_CONTAINED_LABEL || !labelWordsInQuery(labelKey, queryKey)
+  const contained = labelKey.length < MIN_CONTAINED_LABEL || !labelWordsInQuery(labelKey, queryKey) || !labelEndsPhrase(labelKey, queryKey)
     ? 0
     : matchWeight(queryKey, labelKey) / CONTAINED_SCALE;
   // Last, under both: an amount, a filler word or a one-letter typo in the

@@ -133,6 +133,15 @@ describe('recallWeight', () => {
     expect(recallWeight('toast', 'two eggs on toast')).toBeGreaterThan(0);
   });
 
+  it('does not offer a food that only modifies another food in the description', () => {
+    // A logged "11g sugar" is keyed "sugar", a whole word of "cinnamon sugar
+    // toast" that describes the toast rather than being eaten.
+    expect(recallWeight('sugar', '1 piece cinnamon sugar toast')).toBe(0);
+    expect(recallWeight('sugar', '1 tsp sugar')).toBeGreaterThan(0);
+    expect(recallWeight('sugar', 'coffee with sugar')).toBeGreaterThan(0);
+    expect(recallWeight('toast', 'cinnamon sugar toast')).toBeGreaterThan(0);
+  });
+
   it('scores nothing for an empty side', () => {
     expect(recallWeight('', 'oats')).toBe(0);
     expect(recallWeight('oats', '')).toBe(0);
