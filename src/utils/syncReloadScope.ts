@@ -71,7 +71,7 @@ export const STORE_RELOAD_READS = {
   Gym: { tables: ['gyms', 'gym_exercises'] },
   Journal: { tables: ['journal_entries'] },
   Medication: {
-    tables: ['medication_logs'],
+    tables: ['medication_logs', 'medication_refills'],
     settings: [
       'medication_archived',
       'medication_registered',

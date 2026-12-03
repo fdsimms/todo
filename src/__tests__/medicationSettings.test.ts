@@ -12,7 +12,6 @@ import {
   defaultUsualDose,
   parseMedicationSettings,
   prefsFor,
-  refilledSupply,
   supplyRemaining,
   supplyUseOf,
   wantsRefill,
@@ -240,13 +239,13 @@ describe('supply', () => {
       dose('2026-09-04T09:00', { amount: 1, unit: 'tablet', taskId: 't1' }),
       dose('2026-09-04T09:00', { name: 'Other', amount: 1, unit: 'tablet' }),
     ];
-    expect(supplyRemaining(logs, 'Ibuprofen', supply())).toBe(17);
-    expect(supplyRemaining(logs, 'Ibuprofen', null)).toBeNull();
+    expect(supplyRemaining(logs, [], 'Ibuprofen', supply())).toBe(17);
+    expect(supplyRemaining(logs, [], 'Ibuprofen', null)).toBeNull();
   });
 
   it('never goes below zero', () => {
     const logs = [dose('2026-09-02T09:00', { amount: 50, unit: 'tablet' })];
-    expect(supplyRemaining(logs, 'Ibuprofen', supply())).toBe(0);
+    expect(supplyRemaining(logs, [], 'Ibuprofen', supply())).toBe(0);
   });
 
   it('offers a refill at the threshold unless declined at this count or lower', () => {
@@ -263,12 +262,17 @@ describe('supply', () => {
     expect(crossedRefill(9, 8, supply())).toBe(false);
   });
 
-  it('a refill adds to what is left and re-anchors', () => {
-    const now = new Date('2026-09-10T12:00');
-    const next = refilledSupply(supply({ declinedAt: 4 }), 3, 30, now);
-    expect(next.count).toBe(33);
-    expect(next.since).toBe(now.toISOString());
-    expect(next.declinedAt).toBeNull();
+  it('adds every refill recorded since the count was typed, each device\'s alike', () => {
+    const logs = [dose('2026-09-02T09:00', { amount: 3, unit: 'tablet' })];
+    const refill = (id: string, at: string, amount: number, key = 'ibuprofen') => ({ id, medicationKey: key, amount, at });
+    const refills = [
+      refill('a', new Date('2026-09-05T09:00').toISOString(), 30),
+      refill('b', new Date('2026-09-05T09:01').toISOString(), 30),
+      // Before the count was typed: already in it.
+      refill('c', new Date('2026-08-01T09:00').toISOString(), 30),
+      refill('d', new Date('2026-09-05T09:00').toISOString(), 30, 'other'),
+    ];
+    expect(supplyRemaining(logs, refills, 'Ibuprofen', supply())).toBe(77);
   });
 
   it('describes what is left', () => {

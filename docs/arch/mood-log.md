@@ -741,7 +741,10 @@ hours, optionally a notification when the next dose is within it) and a
   less what doses since have used (`supplyRemaining`). The rewards ledger's
   argument: a synced setting is last-write-wins, so two devices each
   decrementing would lose a dose, and undo, delete and editing an amount
-  re-count themselves. A refill re-anchors (`refilledSupply`).
+  re-count themselves. A refill is a row of its own (`medication_refills`,
+  `MedicationRefill`) that `supplyRemaining` adds in from `since` on, for the
+  same reason: re-anchoring the count in the settings row lost one of two
+  refills recorded on two devices while apart.
 - **Only doses with no `taskId` spend it.** A scheduled medicine already has a
   task supply (`supply.ts`) spent by the completion; counting the same dose here
   too would spend it twice. The detail page shows the task's count instead of

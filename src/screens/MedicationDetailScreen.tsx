@@ -99,6 +99,7 @@ export function MedicationDetailScreen() {
   const guideGutter = useGuideGutter(GUIDE_LABEL_WIDTH);
 
   const logs = useMedicationStore(s => s.logs);
+  const refills = useMedicationStore(s => s.refills);
   const archived = useMedicationStore(s => s.archived);
   const registered = useMedicationStore(s => s.registered);
   const removeMedication = useMedicationStore(s => s.removeMedication);
@@ -271,7 +272,7 @@ export function MedicationDetailScreen() {
   };
   const panelSummary = supplementPanel ? describeSupplementPanel(supplementPanel) : null;
   const status = limitStatus(logs, name, limit, new Date());
-  const remaining = supplyRemaining(logs, name, supply);
+  const remaining = supplyRemaining(logs, refills, name, supply);
 
   const updateLimit = (patch: Partial<{ minHours: number | null; maxPer24h: number | null; maxAmount24h: AmountCap | null; maxDose: AmountCap | null; notify: boolean }>) => {
     const next = {

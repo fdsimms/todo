@@ -100,6 +100,7 @@ import { generateId } from '../utils/id';
 import { derivedId, spawnSeed } from '../utils/syncIds';
 import { latestLiveTap, quotaTally, tallyMatches, type QuotaChange, type QuotaTally } from '../utils/quotaLedger';
 import { tallyValue, type TallyChange } from '../utils/tallyLedger';
+import type { MedicationRefill } from '../utils/medicationSettings';
 import { cleanRack } from '../utils/dumbbellRack';
 import { isCookwareType } from '../utils/cookware';
 import type { PendingEstimate } from '../utils/estimateQueue';
@@ -830,6 +831,15 @@ function runInitDatabase(): void {
       as_needed INTEGER NOT NULL DEFAULT 0,
       task_id TEXT,
       note TEXT
+    );
+
+    -- A medication supply's refills, one row each (MedicationRefill), counted
+    -- into what is left by supplyRemaining from the supply's since onward.
+    CREATE TABLE IF NOT EXISTS medication_refills (
+      id TEXT PRIMARY KEY NOT NULL,
+      medication_key TEXT NOT NULL,
+      amount REAL NOT NULL,
+      at TEXT NOT NULL
     );
 
     -- A follow-up asked after a dose or a food (see CheckIn). source_id is
@@ -3284,6 +3294,8 @@ export const BACKUP_TABLES = [
   // provenance rather than a reference — a dose whose task is gone is still a
   // dose — so it has no ordering requirement against `tasks`.
   'medication_logs',
+  // A medication's refills name it by key, like its doses.
+  'medication_refills',
   // A check-in is a health record beside the dose or food it follows up on.
   // source_id is provenance, so no ordering requirement against either log.
   'check_ins',
@@ -10003,6 +10015,22 @@ function rowToMedicationLog(row: Record<string, unknown>): MedicationLog {
       ? { strength: { amount: row.strength_amount, unit: row.strength_unit as string } }
       : {}),
   };
+}
+
+/** Every refill of every medication's supply (`medication_refills`), oldest first. */
+export function dbGetMedicationRefills(): MedicationRefill[] {
+  return db
+    .getAllSync<{ id: string; medication_key: string; amount: number; at: string }>(
+      'SELECT id, medication_key, amount, at FROM medication_refills ORDER BY at'
+    )
+    .map(r => ({ id: r.id, medicationKey: r.medication_key, amount: Number(r.amount) || 0, at: r.at }));
+}
+
+export function dbInsertMedicationRefill(refill: MedicationRefill): void {
+  db.runSync(
+    'INSERT INTO medication_refills (id, medication_key, amount, at) VALUES (?, ?, ?, ?)',
+    [refill.id, refill.medicationKey, refill.amount, refill.at]
+  );
 }
 
 export function dbGetAllMedicationLogs(): MedicationLog[] {

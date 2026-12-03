@@ -4723,7 +4723,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
       const withSettings = Object.entries(map).map(([key, prefs]) => {
         const name = names.get(key) ?? key;
         const status = medicationSettings.limitStatus(logs, name, prefs.limit, now);
-        const left = medicationSettings.supplyRemaining(logs, name, prefs.supply);
+        const left = medicationSettings.supplyRemaining(logs, db.dbGetMedicationRefills(), name, prefs.supply);
         return {
           name,
           limit: medicationSettings.describeLimit(prefs.limit) ?? undefined,
@@ -6426,7 +6426,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
         });
       }
       const after = medicationSettings.prefsFor(meds.getState().settings, spelled).supply;
-      const left = medicationSettings.supplyRemaining(db.dbGetAllMedicationLogs(), spelled, after);
+      const left = medicationSettings.supplyRemaining(db.dbGetAllMedicationLogs(), db.dbGetMedicationRefills(), spelled, after);
       return { medicine: spelled, left: left === null || !after ? null : medicationSettings.describeSupplyLeft(left, after.unit) };
     },
 

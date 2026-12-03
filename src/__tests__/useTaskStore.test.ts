@@ -200,6 +200,7 @@ jest.mock('../db/database', () => ({
   // The medication log rides the same fan-out, and completing a task carrying
   // a medication writes through it.
   dbGetAllMedicationLogs: jest.fn().mockReturnValue([]),
+  dbGetMedicationRefills: jest.fn().mockReturnValue([]),
   dbGetAllCheckIns: jest.fn().mockReturnValue([]),
   dbInsertMedicationLog: jest.fn(),
   dbUpdateMedicationLog: jest.fn(),

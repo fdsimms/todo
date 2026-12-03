@@ -32,6 +32,7 @@ import {
   formatCapAmount,
   supplyRemaining,
   wantsRefill,
+  type MedicationRefill,
   type MedicationSettingsMap,
 } from '../utils/medicationSettings';
 import { describeSupply } from '../utils/supply';
@@ -649,6 +650,7 @@ export function MedicationScreen() {
 function statusParts(
   stat: MedicationStat,
   logs: readonly MedicationLog[],
+  refills: readonly MedicationRefill[],
   settings: MedicationSettingsMap,
   supplyTask: Task | null,
   now: Date,
@@ -666,7 +668,7 @@ function statusParts(
       parts.push({ text: `${status.amountInLast24h.toLocaleString('en-US', { maximumFractionDigits: 2 })} of ${formatCapAmount(status.maxAmount24h)} in 24 hours`, warn: false });
     }
   }
-  const remaining = supplyRemaining(logs, stat.name, supply);
+  const remaining = supplyRemaining(logs, refills, stat.name, supply);
   if (supply && remaining !== null) {
     parts.push({ text: describeSupplyLeft(remaining, supply.unit), warn: wantsRefill(remaining, supply) || remaining === 0 });
   } else if (supplyTask) {
@@ -713,7 +715,8 @@ function MedicationRow({
   // being compared against anything, and neither its limit nor its supply is
   // a live question.
   const trend = stat.asNeeded && !archivedRow ? frequencyTrend(logs, stat.key, today, TREND_DAYS) : null;
-  const status = archivedRow ? [] : statusParts(stat, logs, settings, supplyTask, now, timeToken);
+  const refills = useMedicationStore(s => s.refills);
+  const status = archivedRow ? [] : statusParts(stat, logs, refills, settings, supplyTask, now, timeToken);
 
   const row = (
     <View style={styles.medRow}>

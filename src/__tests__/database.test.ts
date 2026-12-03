@@ -193,6 +193,7 @@ import {
 import { SYNC_FORMAT, type SyncPayload } from '../utils/syncMerge';
 import {
   SYNC_TRACKED_TABLES,
+  SYNC_TALLIES,
   SYNC_EXCLUDED_TABLES,
   SYNC_DELETIONS_TABLE,
   SYNC_DEVICE_LOCAL_COLUMNS,
@@ -6219,6 +6220,53 @@ describe('schema completeness', () => {
         .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")
         .all() as Array<{ name: string }>
     ).map(r => r.name);
+
+  // A number two devices each add to while apart loses one device's change
+  // under last-writer-wins, unless it is kept as change records (SYNC_TALLIES,
+  // or a daily target's quota_changes). Every column on a synced table whose
+  // name says it counts or measures something is named here, so a new one is
+  // decided rather than left to last-writer-wins by default.
+  it('decides for every count-like column on a synced table whether it is a running count', () => {
+    const NOT_RUNNING_COUNTS: Record<string, string> = {
+      // A daily target's count and the streak a unit-counting target adds to:
+      // their own change records (quota_changes, utils/quotaLedger.ts).
+      'tasks.progress_count': 'quota_changes',
+      'tasks.streak_count': 'quota_changes for a target; otherwise set by a completion, the same on every device',
+      // Settings typed by the person, or values a pass sets outright.
+      'tasks.recurrence_count': 'a setting', 'tasks.estimated_minutes': 'a setting', 'tasks.target_count': 'a setting',
+      'tasks.timed_minutes': 'a setting', 'tasks.supply_refill_count': 'a setting',
+      'tasks.quota_interval_minutes': 'a setting', 'tasks.completion_timer_minutes': 'a setting',
+      'tasks.penalty_minutes': 'a setting', 'tasks.streak_counts_units': 'a flag',
+      'tasks.quota_countdown_seconds': 'a setting', 'tasks.reminder_utc_offset_minutes': 'derived per device',
+      'reward_unlocks.play_minutes': 'a setting', 'recipes.estimated_minutes': 'a setting', 'recipes.prep_minutes': 'a setting',
+      'tasks.supply_declined_at_count': 'a stamp of the count an offer was declined at',
+      'tasks.previous_streak_count': 'a snapshot for undo',
+      'tasks.quota_ramp_hits': 'occurrences in a row, set by a completion the same way on every device',
+      'tasks.actual_minutes': 'set by a completion from its own timer',
+      'recipes.last_cook_minutes': 'the latest measurement, not a total', 'recipes.last_prep_minutes': 'the latest measurement, not a total',
+      // Running timers: one runs on one device at a time (decided: left as is).
+      'tasks.timer_elapsed_seconds': 'a running timer', 'recipes.timer_elapsed_seconds': 'a running timer',
+      'recipes.prep_timer_elapsed_seconds': 'a running timer',
+      // Rows that are each one record, written once.
+      'screen_time_days.minutes': 'one day, only ever raised', 'workout_sets.duration_seconds': 'one set',
+      'focus_session_log.worked_seconds': 'one session', 'focus_session_log.rested_seconds': 'one session',
+      'focus_session_log.planned_work_minutes': 'one session', 'unattended_log.row_count': 'one entry',
+      'quota_changes.count': 'a change record itself',
+    };
+    const tallies = new Set(Object.entries(SYNC_TALLIES).flatMap(([t, fields]) => fields.map(f => `${t}.${f.column}`)));
+    const undecided: string[] = [];
+    for (const table of SYNC_TRACKED_TABLES) {
+      const columns = mockRawDb.prepare(`PRAGMA table_info("${table.name}")`).all() as { name: string; type: string }[];
+      for (const c of columns) {
+        if (!/(count|_ms$|minutes|seconds|^total_|_hits?$)/.test(c.name) || !/INT|REAL/i.test(c.type)) continue;
+        const name = `${table.name}.${c.name}`;
+        if (!tallies.has(name) && !(name in NOT_RUNNING_COUNTS)) undecided.push(name);
+      }
+    }
+    expect(undecided).toEqual([]);
+    // And nothing named both ways.
+    expect([...tallies].filter(n => n in NOT_RUNNING_COUNTS)).toEqual([]);
+  });
 
   it('accounts for every real table in BACKUP_TABLES or its exclusion list', () => {
     const accounted = new Set<string>([...BACKUP_TABLES, ...BACKUP_EXCLUDED_TABLES]);

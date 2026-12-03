@@ -146,6 +146,8 @@ export const SYNC_TRACKED_TABLES: readonly SyncTable[] = [
   // number looks wrong. A dose is written once and edited rarely, so
   // last-writer-wins is a no-op on almost every row.
   { name: 'medication_logs', key: ['id'] },
+  // A supply's refills, one row each, so two devices' refills both count.
+  { name: 'medication_refills', key: ['id'] },
   // A follow-up answer ("better", "same", "worse") after a dose or a food.
   // Written once and answered once, so last-writer-wins loses nothing.
   { name: 'check_ins', key: ['id'] },
@@ -1013,7 +1015,7 @@ export interface ServerSharing {
  * a peer on an older build that still sends them does no harm.
  */
 export const HEALTH_SYNC_TABLES: readonly string[] = [
-  'mood_logs', 'milestones', 'experiments', 'medication_logs', 'check_ins', 'food_logs', 'workout_sessions', 'workout_sets',
+  'mood_logs', 'milestones', 'experiments', 'medication_logs', 'medication_refills', 'check_ins', 'food_logs', 'workout_sessions', 'workout_sets',
   // A fast is a record of what a body did, beside the food log it is read with.
   'fasts',
   // How long somebody used their phone each day is behavioural health data
@@ -1320,6 +1322,10 @@ export interface TallyField {
  * one device and another, so last writer wins on the row lost one device's
  * change. A daily target's count is not here: it has its own records
  * (`quota_changes`), which also carry each tap's time and coins.
+ *
+ * `database.test.ts` ("count-like column") fails on a column on a synced
+ * table whose name says it counts, until it is here or named there as not a
+ * running count.
  *
  * A bounty's push count (`tasks.bounty_pushes`) is deliberately not here: it
  * only climbs, by one, to a cap of three, so a lost push leaves it one step
