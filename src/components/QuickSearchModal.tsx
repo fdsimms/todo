@@ -678,7 +678,11 @@ export function QuickSearchModal({ visible, onClose, onSelectTask, onSelectGroup
         <SafeBlurView intensity={isDark ? 20 : 15} tint="dark" style={StyleSheet.absoluteFill} />
         <View style={[StyleSheet.absoluteFill, styles.backdropDim]} />
       </Animated.View>
-      <SheetScrim onPress={() => dismiss()} label="Close quick search" />
+      <SheetScrim
+        // With the keyboard up, a tap on the backdrop drops it first; the next one closes.
+        onPress={() => (keyboardHeight > 0 ? Keyboard.dismiss() : dismiss())}
+        label="Close quick search"
+      />
 
       <View style={[styles.topContainer, { paddingTop: insets.top + spacing.md }]} pointerEvents="box-none">
         <Animated.View
