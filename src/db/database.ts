@@ -4555,7 +4555,13 @@ function applySyncChanges(payload: SyncPayload, transport?: string): ApplyReport
 
     for (const id of groceryItemIds) resyncGroceryHomeColumns(id);
     if (groceryItemIds.size > 0) noteApplyWrite('grocery_items');
-    for (const id of recomputeQuotaTallies(quotaTaskIds)) noteApplyWrite('tasks', id);
+    for (const id of recomputeQuotaTallies(quotaTaskIds)) {
+      noteApplyWrite('tasks', id);
+      report.quotaTallied.push(id);
+      // A task whose own row didn't arrive is still a changed task, for the
+      // store's delta reload and the event reconcile.
+      if (!report.taskIds.includes(id)) report.taskIds.push(id);
+    }
   });
 
   return report;

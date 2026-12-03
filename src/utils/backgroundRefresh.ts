@@ -313,6 +313,10 @@ registerSyncReload(applied => {
   // stale for any stretch writes its whole copy of a row back on the next
   // edit, over what the peer just sent: `onApplied` in runSync.
   timed('sync reload: tasks', () => useTaskStore.getState().initialize({ reload: true, applied }));
+  // Two devices' taps can meet a target neither device's own tap reached.
+  if (applied.quotaTallied.length > 0) {
+    timed('sync reload: targets met', () => useTaskStore.getState().completeTargetsMetBySync(applied.quotaTallied));
+  }
   if (reloadReachesSettings(syncReloadScope(applied))) {
     timed('sync reload: settings', () => useSettingsStore.getState().initialize());
   }

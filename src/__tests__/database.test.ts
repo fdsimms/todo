@@ -832,6 +832,37 @@ describe('daily-target change records', () => {
     expect(dbQuotaTally('w')!.progressCount).toBe(0);
   });
 
+  it('recounts a task when only a peer\'s tap arrives, and reports it as a changed task', () => {
+    const task = makeTask({ id: 'w', targetCount: 8 });
+    dbInsertTask(task);
+    const at = '2026-12-03T09:00:00.000Z';
+    dbLogQuotaTap('w', at, 0);
+    dbUpdateTask({ ...task, progressCount: 1, quotaTapTimes: [at] }, task);
+    const stampBefore = (mockRawDb.prepare("SELECT updated_at FROM tasks WHERE id = 'w'").get() as { updated_at: string }).updated_at;
+
+    const report = dbApplySyncChanges({
+      format: SYNC_FORMAT,
+      deviceId: 'peer',
+      since: null,
+      until: '2030-01-01T00:00:00.000Z',
+      tables: {
+        quota_changes: [{
+          id: 'peer-tap', task_id: 'w', kind: 'tap', count: 1, streak: 0, tap_times: null, undoes: null,
+          at: '2026-12-03T09:30:00.000Z', updated_at: '2026-12-03T09:30:00.000Z',
+        }],
+      },
+      deletions: [],
+    });
+
+    const row = mockRawDb.prepare("SELECT progress_count, updated_at FROM tasks WHERE id = 'w'").get() as { progress_count: number; updated_at: string };
+    expect(row.progress_count).toBe(2);
+    // A recount is no edit of this device's, so the row keeps its stamp.
+    expect(row.updated_at).toBe(stampBefore);
+    expect(report.quotaTallied).toEqual(['w']);
+    expect(report.taskIds).toContain('w');
+    expect(report.changedTables).toContain('tasks');
+  });
+
   it('prunes the rows of a task that is gone or finished before the cutoff', () => {
     dbInsertTask(makeTask({ id: 'open', targetCount: 8 }));
     dbInsertTask(makeTask({ id: 'done', targetCount: 8, completed: true, completedAt: '2026-11-01T09:00:00.000Z' }));

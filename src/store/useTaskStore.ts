@@ -2432,6 +2432,13 @@ interface TaskStore extends UndoHistoryActions {
   logQuotaUnit: (id: string) => void;
   unlogQuotaUnit: (id: string) => void;
   /**
+   * Completes each named daily target that a sync's taps brought to its
+   * target: each device logged some of the units while apart, so no tap of
+   * either was the one that reached it (`logQuotaUnit` completes on that tap).
+   * `ids` are the targets the sync recounted (`ApplyReport.quotaTallied`).
+   */
+  completeTargetsMetBySync: (ids: readonly string[]) => void;
+  /**
    * Moves every daily water-quota task's `progressCount` by the whole units a
    * change to today's water crossed, completing a task outright once that
    * carries it to its target, and re-reads a followed target either way.
@@ -6155,6 +6162,20 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
     // the unit back from it a second time (the count above already did).
     if (task.logHealthMetric && task.logHealthAmount) {
       unlogTaskNutrientFromFoodLog(id, task.logHealthMetric, task.logHealthAmount, new Date());
+    }
+  },
+
+  completeTargetsMetBySync(ids) {
+    for (const id of ids) {
+      const task = taskById(get().tasks, id);
+      if (!task || task.completed || task.archived || !isQuotaTask(task)) continue;
+      // The kinds that ride the day out never complete on a count (logQuotaUnit).
+      if (quotaRidesOutTheDay(task) || task.progressCount < task.targetCount!) continue;
+      // swept: every unit already logged its own dose and Health amount, on the
+      // device that tapped it, and the completion must not log one more. The
+      // other device does the same, and the two converge: the successor and
+      // the completion's coins are derived ids (syncIds.ts).
+      get().completeTask(id, { swept: true });
     }
   },
 

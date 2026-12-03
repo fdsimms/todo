@@ -16188,6 +16188,30 @@ describe('quota tasks', () => {
     });
   });
 
+  describe('completeTargetsMetBySync', () => {
+    const open = () => useTaskStore.getState().tasks.filter(t => t.id === 'water' && !t.completed);
+
+    it('completes a target the sync brought to its count', () => {
+      useTaskStore.setState({ tasks: [quota({ targetCount: 2, progressCount: 2 })] });
+      useTaskStore.getState().completeTargetsMetBySync(['water']);
+      expect(open()).toHaveLength(0);
+    });
+
+    it('leaves one short of its target, one not named, and one that rides out the day', () => {
+      useTaskStore.setState({ tasks: [quota({ targetCount: 3, progressCount: 2 })] });
+      useTaskStore.getState().completeTargetsMetBySync(['water']);
+      expect(open()).toHaveLength(1);
+
+      useTaskStore.setState({ tasks: [quota({ targetCount: 2, progressCount: 2 })] });
+      useTaskStore.getState().completeTargetsMetBySync([]);
+      expect(open()).toHaveLength(1);
+
+      useTaskStore.setState({ tasks: [quota({ targetCount: 2, progressCount: 2, allowOvershoot: true })] });
+      useTaskStore.getState().completeTargetsMetBySync(['water']);
+      expect(open()).toHaveLength(1);
+    });
+  });
+
   describe('unlogQuotaUnit', () => {
     it('takes one back but never below zero', () => {
       useTaskStore.setState({ tasks: [quota({ progressCount: 1 })] });
