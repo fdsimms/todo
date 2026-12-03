@@ -1,0 +1,4 @@
+{
+  "message": "Recording a medication's first dose from search now uses its usual amount, so \"Record a dose of Sumatriptan\" records 1 tablet instead of a dose with no amount",
+  "date": "2026-12-03"
+}
