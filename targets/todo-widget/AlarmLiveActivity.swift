@@ -11,7 +11,9 @@ import SwiftUI
 // app's database and on the device's alarm schedule, and a widget extension
 // can reach neither, so `Link` opens `dundundun://alarm-skip?id=…` and the app
 // asks "Skip the 7:00 AM alarm today?" before it does anything (see
-// src/utils/alarmSkipPrompt.ts). Tapping elsewhere on the card opens the same.
+// src/utils/alarmSkipPrompt.ts). Tapping elsewhere on the card only opens the
+// Alarms screen (`openURL`, no id), because a stray tap on the Lock Screen
+// shouldn't put a question about the wake-up alarm in front of the person.
 //
 // **It draws two states, and `context.isStale` picks between them**, the way
 // LeaveLiveActivity does. The stale date is the ring time: before it, a
@@ -26,7 +28,7 @@ private func hasRung(_ context: ActivityViewContext<AlarmActivityAttributes>) ->
 }
 
 // `dundundun://alarm-skip?id=…`, matched by `isAlarmSkipUrl` in
-// src/utils/deepLinks.ts.
+// src/utils/deepLinks.ts. Only the Skip today button uses it.
 @available(iOS 17.0, *)
 private func skipURL(_ context: ActivityViewContext<AlarmActivityAttributes>) -> URL? {
     var components = URLComponents()
@@ -35,6 +37,10 @@ private func skipURL(_ context: ActivityViewContext<AlarmActivityAttributes>) ->
     components.queryItems = [URLQueryItem(name: "id", value: context.attributes.alarmId)]
     return components.url
 }
+
+// The same route without an id: opens the Alarms screen and asks nothing. What
+// a tap on the card itself (`widgetURL`) opens.
+private let openURL = URL(string: "dundundun://alarm-skip")
 
 @available(iOS 17.0, *)
 private struct AlarmCountdown: View {
@@ -125,7 +131,7 @@ struct AlarmLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: AlarmActivityAttributes.self) { context in
             AlarmLockScreenView(context: context)
-                .widgetURL(skipURL(context))
+                .widgetURL(openURL)
                 .activityBackgroundTint(WidgetPalette.dark.bgSecondary)
                 .activitySystemActionForegroundColor(WidgetPalette.dark.text)
         } dynamicIsland: { context in
@@ -177,7 +183,7 @@ struct AlarmLiveActivity: Widget {
                 Image(systemName: "alarm.fill")
                     .foregroundColor(palette.brand)
             }
-            .widgetURL(skipURL(context))
+            .widgetURL(openURL)
             .keylineTint(palette.brand)
         }
     }
