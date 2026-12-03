@@ -1,5 +1,5 @@
 import React from 'react';
-import { Keyboard, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Keyboard, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useColors, useTheme } from '../theme/ThemeContext';
 import { font, fontWeight, radius, spacing, type Colors } from '../theme';
 import { BUTTON_LABEL } from '../copy/shared';
@@ -34,6 +34,11 @@ export function accessoryFill(colors: Colors): string {
  *
  * `style` is the content row's own layout (direction, spacing, padding).
  *
+ * The strip's empty space dismisses the keyboard: a native `InputAccessoryView`
+ * claims its whole rectangle for touches, so a tap there did nothing at all.
+ * The controls inside take their own taps; the space is hidden from VoiceOver
+ * because the Done button already says it.
+ *
  * `passThrough` is for a bar drawn as a floating view rather than an
  * `InputAccessoryView`: its two full-width wrappers then let touches fall
  * through to what is behind them, so only the capsules take a tap
@@ -47,13 +52,19 @@ export function AccessoryBar({ children, style, passThrough }: {
   const colors = useColors();
   const glass = glassSupported();
   const pointerEvents = passThrough ? 'box-none' : undefined;
+  const Strip = passThrough ? View : Pressable;
   return (
-    <View
-      pointerEvents={pointerEvents}
+    <Strip
+      {...(passThrough
+        ? { pointerEvents }
+        : {
+            onPress: () => Keyboard.dismiss(),
+            accessible: false,
+          })}
       style={glass ? undefined : [styles.strip, { backgroundColor: colors.bgSecondary, borderTopColor: colors.separator }]}
     >
       <View pointerEvents={pointerEvents} style={[styles.column, style]}>{children}</View>
-    </View>
+    </Strip>
   );
 }
 
