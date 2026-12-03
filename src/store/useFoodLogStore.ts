@@ -529,15 +529,15 @@ function restoreEntries(rows: FoodLogEntry[], get: () => FoodLogStore, set: Food
     void logFoodEntryToHealth(restored).then(result => recordHealthWrite(restored, result, set));
   }
   // The meal strip's coins, taken back by the delete, come back with the rows.
-  new Set(rows.map(r => r.dayKey)).forEach(day => useTaskStore.getState().syncMealStripCoins(day));
+  new Set(rows.map(r => r.dayKey)).forEach(day => useTaskStore.getState().syncMealStripCoins(day, true));
   const todayKey = dayKeyOf(getCurrentDayStart());
   const today = rows.filter(r => r.dayKey === todayKey);
   if (today.length > 0) {
     const restoredMl = waterTotalMl(today);
     useTaskStore.getState().syncWaterQuotaTasks(restoredMl === 0 ? null : { ml: restoredMl, byTaskId: null });
-    useTaskStore.getState().syncSnackNudgeTasks();
-    useTaskStore.getState().syncLimitWarningTasks();
-    useTaskStore.getState().syncGoalTargetTasks();
+    useTaskStore.getState().syncSnackNudgeTasks(true);
+    useTaskStore.getState().syncLimitWarningTasks(true);
+    useTaskStore.getState().syncGoalTargetTasks(true);
   }
 }
 
@@ -619,18 +619,18 @@ function syncWaterQuotaTasksIfToday(dayKey: string, waterMl: () => number): void
   // Any day, unlike the passes below: food logged into last night's dinner
   // the next morning is that meal eaten, and the strip pays for it. A no-op
   // unless Today shows the meal strip.
-  useTaskStore.getState().syncMealStripCoins(dayKey);
+  useTaskStore.getState().syncMealStripCoins(dayKey, true);
   if (dayKey !== dayKeyOf(getCurrentDayStart())) return;
   const changeMl = waterMl();
   useTaskStore.getState().syncWaterQuotaTasks(changeMl === 0 ? null : { ml: changeMl, byTaskId: writingTaskId });
   // The snack suggestion reads the same log, so a write that lands is also the
   // moment it should come on or go away.
-  useTaskStore.getState().syncSnackNudgeTasks();
+  useTaskStore.getState().syncSnackNudgeTasks(true);
   // And the Stay under warnings, off the same totals.
-  useTaskStore.getState().syncLimitWarningTasks();
-  useTaskStore.getState().syncGoalTargetTasks();
+  useTaskStore.getState().syncLimitWarningTasks(true);
+  useTaskStore.getState().syncGoalTargetTasks(true);
   // And the meal's own task: food logged into lunch answers "Choose lunch".
-  useTaskStore.getState().syncLoggedMealSlotTasks();
+  useTaskStore.getState().syncLoggedMealSlotTasks(true);
 }
 
 /**
@@ -641,8 +641,8 @@ function syncWaterQuotaTasksIfToday(dayKey: string, waterMl: () => number): void
  * food sat in dinner.
  */
 function syncMealsAfterSlotChange(dayKeys: Iterable<string>): void {
-  new Set(dayKeys).forEach(day => useTaskStore.getState().syncMealStripCoins(day));
-  useTaskStore.getState().syncLoggedMealSlotTasks();
+  new Set(dayKeys).forEach(day => useTaskStore.getState().syncMealStripCoins(day, true));
+  useTaskStore.getState().syncLoggedMealSlotTasks(true);
 }
 
 /**

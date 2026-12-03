@@ -1800,9 +1800,9 @@ export function TodayScreen() {
         if (dayKey !== foodTaskDayKey) {
           foodTaskDayKey = dayKey;
           judgeMorningCheckInRef.current();
-          useTaskStore.getState().syncSnackNudgeTasks();
-          useTaskStore.getState().syncLimitWarningTasks();
-          useTaskStore.getState().syncGoalTargetTasks();
+          useTaskStore.getState().syncSnackNudgeTasks(false);
+          useTaskStore.getState().syncLimitWarningTasks(false);
+          useTaskStore.getState().syncGoalTargetTasks(false);
         }
         // On the tick as well as on foreground, unlike every other maintenance
         // pass, because this is the one whose trigger can arrive while the

@@ -1276,7 +1276,7 @@ describe('setCooked', () => {
     useMealPlanStore.getState().setCooked(dinner.id, true);
     useMealPlanStore.getState().setCooked(dinner.id, false);
     expect(mockTaskState.syncMealStripCoins).toHaveBeenCalledTimes(2);
-    expect(mockTaskState.syncMealStripCoins).toHaveBeenCalledWith('2026-08-05');
+    expect(mockTaskState.syncMealStripCoins).toHaveBeenCalledWith('2026-08-05', true);
   });
 
   // A snack, or a slot whose task is switched off, has no task to complete,

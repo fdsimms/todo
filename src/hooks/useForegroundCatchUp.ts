@@ -121,9 +121,9 @@ function runPasses(): void {
   // empties it: without this a phone reopened the next morning showed
   // yesterday's "24.9g so far" until the first meal was logged, since
   // the food log's writes were the only trigger outside a cold start.
-  useTaskStore.getState().syncSnackNudgeTasks();
-  useTaskStore.getState().syncLimitWarningTasks();
-  useTaskStore.getState().syncGoalTargetTasks();
+  useTaskStore.getState().syncSnackNudgeTasks(false);
+  useTaskStore.getState().syncLimitWarningTasks(false);
+  useTaskStore.getState().syncGoalTargetTasks(false);
   // Same shape one shelf over: a pantry guess runs out purely by time
   // passing, and stops needing an answer the moment the user gives one
   // from the sheet this task links to.

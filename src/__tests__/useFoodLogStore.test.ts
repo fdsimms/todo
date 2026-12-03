@@ -812,7 +812,7 @@ describe('reviseEntry', () => {
   it('resyncs the meal strip and the meal tasks when only the meal changed, though Health is untouched', () => {
     const entry = stored({ slot: 'breakfast' });
     state().reviseEntry(entry.id, { slot: 'dinner' });
-    expect(mockSyncMealStripCoins).toHaveBeenCalledWith('2026-04-02');
+    expect(mockSyncMealStripCoins).toHaveBeenCalledWith('2026-04-02', true);
     expect(mockSyncLoggedMealSlotTasks).toHaveBeenCalled();
     expect(logFoodEntryToHealth).not.toHaveBeenCalled();
   });
@@ -1093,8 +1093,8 @@ describe('removeEntries', () => {
       id, label: id, dayKey: id === 'a' ? '2026-04-02' : '2026-04-01', healthSampleIds: [], nutrition: panel(),
     }));
     state().removeEntries(['a', 'b']);
-    expect(mockSyncMealStripCoins).toHaveBeenCalledWith('2026-04-02');
-    expect(mockSyncMealStripCoins).toHaveBeenCalledWith('2026-04-01');
+    expect(mockSyncMealStripCoins).toHaveBeenCalledWith('2026-04-02', true);
+    expect(mockSyncMealStripCoins).toHaveBeenCalledWith('2026-04-01', true);
   });
 
   it('drops the check-in about each meal it forgets', () => {
@@ -1164,7 +1164,7 @@ describe('moveEntries', () => {
     state().moveEntries([a.id], 'breakfast');
     expect(mockSyncMealStripCoins).not.toHaveBeenCalled();
     state().moveEntries([a.id], 'lunch');
-    expect(mockSyncMealStripCoins).toHaveBeenCalledWith(a.dayKey);
+    expect(mockSyncMealStripCoins).toHaveBeenCalledWith(a.dayKey, true);
     expect(mockSyncLoggedMealSlotTasks).toHaveBeenCalled();
   });
 });
@@ -1215,7 +1215,7 @@ describe('reorderEntries', () => {
     state().reorderEntries([{ id: b.id, slot: 'breakfast', sortOrder: 1 }, { id: a.id, slot: 'breakfast', sortOrder: 2 }]);
     expect(mockSyncMealStripCoins).not.toHaveBeenCalled();
     state().reorderEntries([{ id: a.id, slot: 'dinner', sortOrder: 1 }]);
-    expect(mockSyncMealStripCoins).toHaveBeenCalledWith(a.dayKey);
+    expect(mockSyncMealStripCoins).toHaveBeenCalledWith(a.dayKey, true);
   });
 });
 

@@ -2425,11 +2425,11 @@ interface TaskStore extends UndoHistoryActions {
    */
   syncWaterQuotaTasks: (change: WaterChange | null) => void;
   /** The `snackNudge` pass, called from the food log's writes and the catch-up sweep. */
-  syncSnackNudgeTasks: () => void;
+  syncSnackNudgeTasks: (afterLocalWrite: boolean) => void;
   /** The `limitWarning` pass, called beside the snack one. */
-  syncLimitWarningTasks: () => void;
+  syncLimitWarningTasks: (afterLocalWrite: boolean) => void;
   /** The `goalTarget` pass, run on the same triggers as the limit one. */
-  syncGoalTargetTasks: () => void;
+  syncGoalTargetTasks: (afterLocalWrite: boolean) => void;
   /** The `bookEvent` pass: "Book <saved event>" once its interval is nearly up. */
   checkBookEventTasks: () => void;
   /**
@@ -2560,7 +2560,7 @@ interface TaskStore extends UndoHistoryActions {
    */
   checkMealSlotTasks: () => void;
   /** Drop the meal tasks whose (day, slot) already has food logged in it. */
-  syncLoggedMealSlotTasks: () => void;
+  syncLoggedMealSlotTasks: (afterLocalWrite: boolean) => void;
   /**
    * Pays, or takes back, the coins for one day's meals while Today shows the
    * meal strip: a meal counts as eaten once food is logged in its slot or its
@@ -2568,7 +2568,7 @@ interface TaskStore extends UndoHistoryActions {
    * (`spawnSeed.coinMeal`). Defaults to the logical today. A no-op with the
    * strip off, and for a day still ahead.
    */
-  syncMealStripCoins: (dayKey?: string) => void;
+  syncMealStripCoins: (dayKey: string | undefined, afterLocalWrite: boolean) => void;
   /**
    * Fill the already-written days with meals just switched on in Settings —
    * see the implementation for why the mark is never rewound instead.
@@ -3072,6 +3072,8 @@ function reconcileWaterShortfall(args: {
   exerciseReadToday: boolean;
   exerciseMinutes: number | null;
   tasks: Task[];
+  /** A food log write on this device set this pass off; see ReconcileGeneratedOptions.retracts. */
+  afterLocalWrite: boolean;
 }): void {
   const settings = useSettingsStore.getState();
   if (!settings.waterShortfallTasks || !settings.waterShortfallTaskCategory) return;
@@ -3111,6 +3113,7 @@ function reconcileWaterShortfall(args: {
     // A completed one blocks a second today, which is what stops completing it
     // (and logging only part of what it asked for) from asking again.
     blocksOnFinished: true,
+    retracts: args.afterLocalWrite,
     drift: existing => {
       if (owedMl === null) return null;
       const title = waterShortfallTitle(owedMl, settings.waterUnit);
@@ -3201,7 +3204,7 @@ function reconcileBookEvents(tasks: Task[]): void {
  * first is what removes the task once a snack is logged, the second is what
  * brings it on when 3 PM arrives with nothing having been logged since.
  */
-function reconcileSnackNudge(tasks: Task[]): void {
+function reconcileSnackNudge(tasks: Task[], afterLocalWrite: boolean): void {
   const settings = useSettingsStore.getState();
   if (!settings.snackNudgeTasks || !settings.snackNudgeTaskCategory) return;
   if (generatorPausedForVacation('snackNudge', settings.vacationMode)) return;
@@ -3243,10 +3246,13 @@ function reconcileSnackNudge(tasks: Task[]): void {
     sourceId: todayKey,
     wanted,
     // No longer applying means something was logged; the row stays, ready.
-    satisfied: !wanted && settings.snackNudgeDeclinedDayKey !== todayKey,
+    // Only after a write here: on a device that logged nothing today, "no
+    // longer applies" is an empty log, not a snack eaten.
+    satisfied: afterLocalWrite && !wanted && settings.snackNudgeDeclinedDayKey !== todayKey,
     // A completed one blocks a second today: eating the snack and logging it
     // should end the question, not ask it again at the next write.
     blocksOnFinished: true,
+    retracts: afterLocalWrite,
     drift: existing => {
       if (loggedKcal === null || targetKcal === undefined) return null;
       const title = snackNudgeTitle(loggedKcal, targetKcal);
@@ -3271,7 +3277,7 @@ function reconcileSnackNudge(tasks: Task[]): void {
  * pantry and recipes, which change without a food log write; the sweep
  * refreshes them, and a task is never created or removed by them alone.
  */
-function reconcileProduceNudge(tasks: Task[]): void {
+function reconcileProduceNudge(tasks: Task[], afterLocalWrite: boolean): void {
   const settings = useSettingsStore.getState();
   if (!settings.produceNudgeTasks || !settings.produceNudgeTaskCategory) return;
   if (generatorPausedForVacation('produceNudge', settings.vacationMode)) return;
@@ -3309,8 +3315,10 @@ function reconcileProduceNudge(tasks: Task[]): void {
     sourceId: todayKey,
     wanted,
     // No longer applying means produce was logged; the row stays, ready.
-    satisfied: !wanted && settings.produceNudgeDeclinedDayKey !== todayKey,
+    // Only after a write here, for the snack one's reason.
+    satisfied: afterLocalWrite && !wanted && settings.produceNudgeDeclinedDayKey !== todayKey,
     blocksOnFinished: true,
+    retracts: afterLocalWrite,
     drift: existing => {
       if (reading === null) return null;
       const title = produceNudgeTitle(reading.servings, settings.produceNudgeGoal);
@@ -3339,7 +3347,7 @@ function reconcileProduceNudge(tasks: Task[]): void {
  * catch-up sweep, so the title follows the total as it is logged and the slip
  * lands the moment an entry takes the day over.
  */
-function reconcileLimitWarnings(tasks: Task[]): void {
+function reconcileLimitWarnings(tasks: Task[], afterLocalWrite: boolean): void {
   const settings = useSettingsStore.getState();
   // The demo seed's task has no food log behind it; see reconcileSnackNudge.
   if (isDemoModeActive()) return;
@@ -3360,10 +3368,15 @@ function reconcileLimitWarnings(tasks: Task[]): void {
   );
 
   // A nutrient no longer a limit (or a row from an older shape of this
-  // generator): dropped without an opt-out, since nobody declined it.
-  liveGeneratedTasksOfKind(tasks, 'limitWarning')
-    .filter(t => !readings.some(r => r.key === limitWarningKeyOf(t.generatedSourceId)))
-    .forEach(t => dropGeneratedTask('limitWarning', t.generatedSourceId));
+  // generator): dropped without an opt-out, since nobody declined it. The
+  // limits are held off iCloud like the log, so a device with none set at all
+  // knows nothing about them, and only a write here drops every row
+  // (ReconcileGeneratedOptions.retracts).
+  if (afterLocalWrite || readings.length > 0) {
+    liveGeneratedTasksOfKind(tasks, 'limitWarning')
+      .filter(t => !readings.some(r => r.key === limitWarningKeyOf(t.generatedSourceId)))
+      .forEach(t => dropGeneratedTask('limitWarning', t.generatedSourceId));
+  }
 
   for (const reading of readings) {
     reconcileGeneratedTask({
@@ -3373,6 +3386,7 @@ function reconcileLimitWarnings(tasks: Task[]): void {
       // Archiving one is how a person stops tracking it, the way they would a
       // "don't do" task of their own, so an archived row is never replaced.
       blocksOnFinished: true,
+      retracts: afterLocalWrite,
       drift: existing => {
         const title = limitWarningTitle(reading);
         const notes = limitWarningNotes(todayEntries, reading);
@@ -3391,7 +3405,7 @@ function reconcileLimitWarnings(tasks: Task[]): void {
         ...generatedBy('limitWarning', reading.key),
       }),
     });
-    syncLimitAutoSlip(reading, todayKey, dayStart);
+    syncLimitAutoSlip(reading, todayKey, dayStart, afterLocalWrite);
   }
 }
 
@@ -3402,7 +3416,7 @@ function reconcileLimitWarnings(tasks: Task[]): void {
  *
  * Run beside the limit one, so the title follows the total as it is logged.
  */
-function reconcileGoalTargets(tasks: Task[]): void {
+function reconcileGoalTargets(tasks: Task[], afterLocalWrite: boolean): void {
   const settings = useSettingsStore.getState();
   // The demo database has no food log behind it; see reconcileSnackNudge.
   if (isDemoModeActive()) return;
@@ -3422,9 +3436,13 @@ function reconcileGoalTargets(tasks: Task[]): void {
 
   // A day that has gone, or a nutrient that is no longer a goal: dropped
   // without an opt-out, since nobody declined it.
+  // A device with no goals set at all knows nothing about them (the targets
+  // are held off iCloud), so it drops only the days that have gone; see
+  // reconcileLimitWarnings.
+  const knowsGoals = afterLocalWrite || readings.length > 0;
   liveGeneratedTasksOfKind(tasks, 'goalTarget')
     .filter(t => !t.generatedReadyAt && (goalTargetDayOf(t.generatedSourceId) !== todayKey
-      || !readings.some(r => r.key === goalTargetKeyOf(t.generatedSourceId))))
+      || (knowsGoals && !readings.some(r => r.key === goalTargetKeyOf(t.generatedSourceId)))))
     .forEach(t => dropGeneratedTask('goalTarget', t.generatedSourceId));
 
   for (const reading of readings) {
@@ -3438,6 +3456,7 @@ function reconcileGoalTargets(tasks: Task[]): void {
       satisfied: reading.reached,
       // A checked-off one blocks a second today.
       blocksOnFinished: true,
+      retracts: afterLocalWrite,
       drift: existing => {
         const title = goalTargetTitle(reading);
         const notes = goalTargetNotes(reading);
@@ -3464,7 +3483,7 @@ function reconcileGoalTargets(tasks: Task[]): void {
  * for shake-to-undo to find under the food log's own, no coins and no app
  * block. The broken streak is the record.
  */
-function syncLimitAutoSlip(reading: LimitReading, todayKey: string, dayStart: Date): void {
+function syncLimitAutoSlip(reading: LimitReading, todayKey: string, dayStart: Date, afterLocalWrite: boolean): void {
   const task = liveGeneratedTask(useTaskStore.getState().tasks, 'limitWarning', reading.key);
   if (!task || !isNegativeTask(task)) return;
   const settings = useSettingsStore.getState();
@@ -3475,7 +3494,8 @@ function syncLimitAutoSlip(reading: LimitReading, todayKey: string, dayStart: Da
   if (shouldAutoSlip(reading, slips, autoToday)) {
     patch = slipPatch(task, dayStart);
     nextAuto = todayKey;
-  } else if (shouldTakeBackAutoSlip(reading, slips, autoToday)) {
+  } else if (afterLocalWrite && shouldTakeBackAutoSlip(reading, slips, autoToday)) {
+    // Taken back only after a write here, for reconcileLimitWarnings' reason.
     patch = undoSlipPatch(task, dayStart);
     nextAuto = null;
   }
@@ -6111,22 +6131,23 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
     reconcileWaterShortfall({
       todayKey, totalMl, exerciseReadToday, exerciseMinutes,
       tasks: get().tasks,
+      afterLocalWrite: change !== null,
     });
   },
 
-  syncSnackNudgeTasks() {
-    reconcileSnackNudge(get().tasks);
+  syncSnackNudgeTasks(afterLocalWrite) {
+    reconcileSnackNudge(get().tasks, afterLocalWrite);
     // The produce suggestion reads the same log, so it rides every call site
     // that already re-judges the snack one rather than adding a sixth.
-    reconcileProduceNudge(get().tasks);
+    reconcileProduceNudge(get().tasks, afterLocalWrite);
   },
 
-  syncGoalTargetTasks() {
-    reconcileGoalTargets(get().tasks);
+  syncGoalTargetTasks(afterLocalWrite) {
+    reconcileGoalTargets(get().tasks, afterLocalWrite);
   },
 
-  syncLimitWarningTasks() {
-    reconcileLimitWarnings(get().tasks);
+  syncLimitWarningTasks(afterLocalWrite) {
+    reconcileLimitWarnings(get().tasks, afterLocalWrite);
   },
 
   checkBookEventTasks() {
@@ -7316,7 +7337,7 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
     );
     // And the rows for a meal that is already in the food log, which food
     // logged straight into the day would otherwise leave sitting on Today.
-    get().syncLoggedMealSlotTasks();
+    get().syncLoggedMealSlotTasks(false);
 
     // The meal strip stands in for these tasks (see MealsOnToday): while it's
     // on, nothing is written and every open row goes, the week ahead's and
@@ -7332,8 +7353,8 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
       if (settings.mealSlotTasksWrittenThroughDayKey !== null) settings.setMealSlotTasksWrittenThroughDayKey(null);
       // Yesterday too: a dinner logged after the day turned over, or a row
       // synced in from another device, lands where no store write re-checked.
-      get().syncMealStripCoins(shiftDayKey(today, -1));
-      get().syncMealStripCoins(today);
+      get().syncMealStripCoins(shiftDayKey(today, -1), false);
+      get().syncMealStripCoins(today, false);
       return;
     }
 
@@ -7375,7 +7396,7 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
    * past the mark, which with a week's window is a week of silence after
    * answering a question in Settings.
    */
-  syncLoggedMealSlotTasks() {
+  syncLoggedMealSlotTasks(afterLocalWrite) {
     const tasks = get().tasks;
     if (liveGeneratedTasksOfKind(tasks, 'mealSlot').length === 0) return;
     // The window the pass writes, read from SQLite: the food log store holds
@@ -7390,11 +7411,13 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
     // entry is deleted later.
     // Marked ready rather than dropped: logging the meal is what the chain
     // asks for, and the ticks (and their coins) are the person's. A row whose
-    // slot is no longer logged (the entry was deleted) loses the mark.
-    settleReadyMarks(liveGeneratedTasksOfKind(tasks, 'mealSlot'), loggedMealSlotTasks(tasks, logged));
+    // slot is no longer logged (the entry was deleted here) loses the mark;
+    // a pass no write here set off can't tell a deleted entry from one logged
+    // on another device, so it only adds marks (ReconcileGeneratedOptions.retracts).
+    settleReadyMarks(liveGeneratedTasksOfKind(tasks, 'mealSlot'), loggedMealSlotTasks(tasks, logged), afterLocalWrite);
   },
 
-  syncMealStripCoins(dayKey) {
+  syncMealStripCoins(dayKey, afterLocalWrite) {
     const settings = useSettingsStore.getState();
     if (!mealStripOn(settings)) return;
     const today = dayKeyOf(getLogicalToday());
@@ -7409,7 +7432,10 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
       const paid = rewards.hasMealEarn(day, slot);
       if (done.has(slot) && !paid) {
         rewards.recordMealEarn(day, slot, mealStripCoins(), `Ate ${MEAL_SLOT_LABELS[slot].toLowerCase()}`, new Date().toISOString());
-      } else if (!done.has(slot) && paid) {
+      } else if (afterLocalWrite && !done.has(slot) && paid) {
+        // Only after a write here: the coin syncs and the food log doesn't, so
+        // on another device a meal logged on the phone reads as not eaten
+        // (ReconcileGeneratedOptions.retracts).
         rewards.takeBackMealEarn(day, slot);
       }
     }
