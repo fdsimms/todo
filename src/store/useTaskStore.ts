@@ -14,6 +14,7 @@ import {
   dbInsertTask,
   dbUpdateTask,
   dbUpdateTaskCalendarLinks,
+  dbUpdateTaskReminderKeepingStamp,
   dbFillTaskCalendarExternalIds,
   dbBackfillRecurrenceAnchorDays,
   dbDeleteTask,
@@ -534,6 +535,7 @@ import {
   matchedEventTasks,
   matchedFollowUpTasks,
   pruneHandledEventTasks,
+  matchedHere,
   type HandledEventTasks,
 } from '../utils/eventTasks';
 import { taskFieldsFromEvent } from '../utils/calendarEventImport';
@@ -707,19 +709,25 @@ function applyQuotaPlan({ closed, spawned: planned, scaled = [] }: QuotaRollover
   // fork the habit into a second open copy, and every later rollover of that
   // copy would reopen the next settled one. `completeTask`'s `successorSettled`
   // is the same guard.
-  const settled = new Set(useTaskStore.getState().tasks.filter(t => t.completed).map(t => t.id));
-  const spawned = planned.filter(row => !settled.has(row.id));
+  //
+  // Nor is one already here written over at all, open or not: the id is
+  // derived, so a successor this device holds was spawned by the other
+  // device's rollover and synced in, and units may already be logged on it.
+  // Writing the fresh row at a count of 0 over it, stamped later, took those
+  // taps away on every device. The row as it stands is the one to keep.
+  const spawned = planned.filter(row => !held.has(row.id));
+  const kept = new Set(planned.filter(row => held.has(row.id)).map(row => row.id));
   dbTransaction(() => {
     closed.forEach(row => dbUpdateTask(row));
-    spawned.forEach(row => writeSpawnedTask(row, held));
-    scaled.forEach(row => dbUpdateTask(row));
+    spawned.forEach(row => dbInsertTask(row));
+    scaled.filter(row => !kept.has(row.id)).forEach(row => dbUpdateTask(row));
   });
   spawned.forEach(scheduleTaskReminder);
   // The day's nudges belong to the row that just closed; the new day's come
   // from its successor.
   closed.forEach(t => { if (t.quotaReminders) cancelQuotaNudges(t.id); });
   spawned.forEach(t => { scheduleQuotaNudges(t); });
-  const rewritten = new Map([...closed, ...scaled].map(t => [t.id, t]));
+  const rewritten = new Map([...closed, ...scaled.filter(row => !kept.has(row.id))].map(t => [t.id, t]));
   useTaskStore.setState(s => ({
     tasks: withSpawnedTasks(s.tasks.map(t => rewritten.get(t.id) ?? t), spawned),
   }));
@@ -6307,13 +6315,18 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
     if (updated.length === 0) return;
 
     // This is the app moving the row itself, not a user edit or a schedule
-    // move — same low-level write updateTask's own side effects (series
-    // fan-out, postpone bumps, seriesDefaults handling) aren't wanted for,
-    // same as rolloverQuotas above. The notification has to be rescheduled
+    // move, so none of updateTask's side effects (series fan-out, postpone
+    // bumps, seriesDefaults handling) are wanted. And it keeps the row's sync
+    // stamp (dbUpdateTaskReminderKeepingStamp says why): the value is derived,
+    // every device works it out for itself, and a restamp here at launch
+    // would beat a peer's real edits that hadn't synced in yet. The
+    // notification has to be rescheduled
     // here explicitly: the launch call path chains into
     // rescheduleAllReminders right after this, but the foreground listener
     // doesn't, so this is the only place that would ever correct it there.
-    dbTransaction(() => updated.forEach(row => dbUpdateTask(row)));
+    dbTransaction(() => updated.forEach(row => dbUpdateTaskReminderKeepingStamp(
+      row.id, row.reminderTime!, row.reminderUtcOffsetMinutes!,
+    )));
     updated.forEach(scheduleTaskReminder);
     const updatedById = new Map(updated.map(t => [t.id, t]));
     set(s => ({
@@ -8959,7 +8972,8 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
     liveGeneratedTasksOfKind(openTasksOf(get().tasks), 'travel')
       .filter(task => {
         const sourceId = travelSourceOf(task);
-        return !sourceId || isTravelTaskStale(sourceId, calendar.events, now, settings.travelEventPrefs);
+        if (!sourceId) return true;
+        return matchedHere(sourceId, handled) && isTravelTaskStale(sourceId, calendar.events, now, settings.travelEventPrefs);
       })
       .forEach(task => {
         // A row cleared because its event was turned off, moved, cancelled or lost
@@ -9109,7 +9123,8 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
     liveGeneratedTasksOfKind(openTasksOf(get().tasks), 'wakeUp')
       .filter(task => {
         const sourceId = wakeUpSourceOf(task);
-        return !sourceId || isWakeUpTaskStale(sourceId, match, now);
+        if (!sourceId) return true;
+        return matchedHere(sourceId, handled) && isWakeUpTaskStale(sourceId, match, now);
       })
       .forEach(task => {
         // Withdrawn by the app, not deleted by the person, so its handled entry

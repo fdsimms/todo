@@ -151,6 +151,7 @@ import {
   dbBackfillRecurrenceAnchorDays,
   dbFillMealCalendarExternalIds,
   dbUpdateTaskCalendarLinks,
+  dbUpdateTaskReminderKeepingStamp,
   dbUpdateMealCalendarLink,
   dbCalendarEventIdsWantingExternalIds,
   dbPruneSyncDeletions,
@@ -2779,6 +2780,26 @@ describe('backup and restore', () => {
         .toMatchObject({ title: 'Chili', calendarEventId: 'meal-2', calendarEventExternalId: 'ext-meal-2' });
       expect(stampOf('meal_plan_entries', 'm1')).toBe('2026-01-02T00:00:00.000Z');
       expect(dbSyncChangesSince('2026-06-01T00:00:00.000Z').tables.meal_plan_entries ?? []).toEqual([]);
+    });
+
+    // A reminder time the launch pass derives (a zone move, a visibility
+    // reminder following getVisibleAt): every device works it out itself, so
+    // the write mustn't read as an edit that beats a peer's.
+    it('writes a recomputed reminder time and keeps the sync stamp', () => {
+      dbInsertTask(makeTask({
+        id: 't1', title: 'Call Mom',
+        reminderTime: '2026-01-15T14:00:00.000Z', reminderUtcOffsetMinutes: 300,
+      }));
+      setStamp('tasks', 't1', '2026-01-01T00:00:00.000Z');
+
+      dbUpdateTaskReminderKeepingStamp('t1', '2026-01-15T17:00:00.000Z', 480);
+
+      expect(dbGetAllTasks().find(t => t.id === 't1')).toMatchObject({
+        title: 'Call Mom', reminderTime: '2026-01-15T17:00:00.000Z', reminderUtcOffsetMinutes: 480,
+      });
+      expect(stampOf('tasks', 't1')).toBe('2026-01-01T00:00:00.000Z');
+      expect(dbSyncChangesSince('2026-06-01T00:00:00.000Z').tables.tasks ?? []).toEqual([]);
+      expect(() => dbUpdateTaskReminderKeepingStamp('gone', '2026-01-15T17:00:00.000Z', 480)).not.toThrow();
     });
 
     // The ordinary whole-row write is the contrast: it restamps, which is what

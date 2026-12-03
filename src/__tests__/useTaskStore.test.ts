@@ -49,6 +49,7 @@ import {
   dbInsertTask,
   dbUpdateTask,
   dbUpdateTaskCalendarLinks,
+  dbUpdateTaskReminderKeepingStamp,
   dbDeleteTask,
   dbDeleteSubtasks,
   dbClearAllPins,
@@ -221,6 +222,7 @@ jest.mock('../db/database', () => ({
   dbUpdateTask: jest.fn(),
   // The post-sync reconcile's write: the link columns only, stamp kept.
   dbUpdateTaskCalendarLinks: jest.fn(),
+  dbUpdateTaskReminderKeepingStamp: jest.fn(),
   dbDeleteTask: jest.fn(),
   dbDeleteSubtasks: jest.fn(),
   dbClearAllPins: jest.fn(),
@@ -6954,6 +6956,15 @@ describe('checkTravelTasks', () => {
       useCalendarStore.getState.mockReturnValue({ events: [dentist({ status: 'canceled' })], loaded: true });
       useTaskStore.getState().checkTravelTasks();
       expect(travelTasks()).toHaveLength(0);
+    });
+
+    it('leaves a row another device wrote when its event is not on this calendar', () => {
+      // Written on the phone; this device's handled record never had it.
+      useTaskStore.getState().checkTravelTasks();
+      useSettingsStore.getState.mockReturnValue(settings());
+      useCalendarStore.getState.mockReturnValue({ events: [], loaded: true });
+      useTaskStore.getState().checkTravelTasks();
+      expect(travelTasks()).toHaveLength(1);
     });
 
     it('clears the task when the event is turned off, and writes it again when it is turned back on', () => {
@@ -17396,6 +17407,30 @@ describe('quota tasks', () => {
     });
   });
 
+  // The other device rolled over first and the person logged on the new day's
+  // row there; this device, offline, rolls over the same stale row later.
+  describe('rolloverQuotas: a successor already open elsewhere', () => {
+    it('keeps the units logged on it rather than writing a fresh one at 0', () => {
+      jest.setSystemTime(new Date(2025, 5, 14, 9, 0, 0));
+      const stale = quota({
+        recurrenceType: 'daily', targetCount: 8, progressCount: 1,
+        dueDate: new Date(2025, 5, 13, 12, 0, 0).toISOString(),
+      });
+      const successorId = derivedId(spawnSeed.occurrence(stale.id));
+      const open = quota({
+        id: successorId, previousOccurrenceId: stale.id, progressCount: 3,
+        dueDate: new Date(2025, 5, 14, 12, 0, 0).toISOString(),
+      });
+      useTaskStore.setState({ tasks: [stale, open] });
+      useTaskStore.getState().rolloverQuotas();
+
+      const tasks = useTaskStore.getState().tasks;
+      expect(tasks.find(t => t.id === stale.id)!.completed).toBe(true);
+      expect(tasks.find(t => t.id === successorId)!.progressCount).toBe(3);
+      expect(dbUpdateTask).not.toHaveBeenCalledWith(expect.objectContaining({ id: successorId }));
+    });
+  });
+
   describe('rolloverQuotas: a daily target that repeats from completion', () => {
     it('lands on today after a short day, not on tomorrow', () => {
       jest.setSystemTime(new Date(2025, 5, 14, 9, 0, 0)); // Saturday June 14
@@ -17807,6 +17842,12 @@ describe('quota tasks', () => {
       expect(reminder.getHours()).toBe(9);
       expect(reminder.getMinutes()).toBe(0);
       expect(updated.reminderUtcOffsetMinutes).toBe(reminder.getTimezoneOffset());
+      // A derived value every device works out for itself: written without a
+      // restamp, so it can't beat a peer's edit that hasn't synced in yet.
+      expect(dbUpdateTaskReminderKeepingStamp).toHaveBeenCalledWith(
+        'reminder-wallclock', updated.reminderTime, updated.reminderUtcOffsetMinutes,
+      );
+      expect(dbUpdateTask).not.toHaveBeenCalled();
     });
 
     it('settles after one move, even when the reminder sits across a DST change from today', () => {

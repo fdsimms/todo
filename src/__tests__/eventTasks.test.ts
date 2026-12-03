@@ -20,6 +20,7 @@ import {
   parseEventTaskSourceId,
   parseHandledEventTasks,
   pruneHandledEventTasks,
+  matchedHere,
   ruleMatchesTitle,
   summarizeRuleAgainstEvents,
   eventTaskEventOf,
@@ -873,5 +874,15 @@ describe('occurrence keys across devices', () => {
     const e = event({ id: 'evt1', externalId: 'server-1' });
     const task = { generatedKind: 'eventTask' as const, generatedSourceId: eventTaskSourceId(`evt1|${e.start}`, 'r1') };
     expect(eventTaskEventOf(task, [e])).toBe(e);
+  });
+});
+
+describe('matchedHere', () => {
+  it('is true only for an occurrence this device recorded matching', () => {
+    const handled = { 'e-1|2026-10-05T14:00:00.000Z': '2026-10-05T15:00:00.000Z' };
+    expect(matchedHere('e-1|2026-10-05T14:00:00.000Z', handled)).toBe(true);
+    expect(matchedHere('e-2|2026-10-05T14:00:00.000Z', handled)).toBe(false);
+    // Not fooled by a key that names an Object.prototype member.
+    expect(matchedHere('toString', {})).toBe(false);
   });
 });

@@ -468,6 +468,22 @@ export function eventTaskContextLabel(
 export type HandledEventTasks = Record<string, string>;
 
 /**
+ * Whether this device's own calendar matched this occurrence, so its reading
+ * that the occurrence has gone (cancelled, moved) is evidence about it.
+ *
+ * The handled record is device-local and written when this device writes a
+ * row for an occurrence it matched. Calendars differ between devices (an
+ * account on one phone only, an event keyed by one phone's EventKit id), and
+ * a device that never matched an occurrence reads it as missing whatever
+ * happened to it: the travel and wake-up passes deleted the other phone's
+ * "Leave for" and wake-up rows, and the phone that set the alarm then took
+ * its alarm away. A stale row is cleared only by a device that matched it.
+ */
+export function matchedHere(sourceId: string, handled: Readonly<HandledEventTasks>): boolean {
+  return Object.prototype.hasOwnProperty.call(handled, sourceId);
+}
+
+/**
  * `eventTaskHandled` off `dbGetSetting`, defensively — same shape as
  * `parseEventRules`: an unreadable value reads as "nothing handled yet", and a
  * single bad entry is dropped rather than discarding the record. Erring toward

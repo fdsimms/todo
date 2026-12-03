@@ -54,3 +54,8 @@ closed haven't arrived yet: the next sync would have put this device's stale cop
 them. `dbFillTaskCalendarExternalIds` reads `updated_at` first and writes it back after, which
 the trigger lets through. A one-row write that follows a real local edit (a reconcile writing
 back the event id it just got) doesn't need this, since that row genuinely changed here.
+
+The same goes for a synced column whose value every device derives for itself on launch:
+`reanchorWallClockReminders` writes the recomputed reminder through
+`dbUpdateTaskReminderKeepingStamp`, so a zone move can't beat a peer's edit, and two phones in
+different zones don't rewrite each other's reminder on every sync.

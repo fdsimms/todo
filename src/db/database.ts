@@ -5593,6 +5593,38 @@ export function dbUpdateTaskCalendarLinks(id: string, links: TaskCalendarLinks):
   updateDeviceLocalColumns('tasks', id, linkColumns(TASK_CALENDAR_LINK_COLUMNS, links));
 }
 
+/**
+ * Writes a reminder time this device worked out for itself (a wall-clock
+ * reminder moved to the zone the phone is in now, a visibility-tracking one
+ * that followed `getVisibleAt`), keeping the row's sync stamp.
+ *
+ * These columns sync, unlike the ones `updateDeviceLocalColumns` takes, but
+ * this value is derived: every device recomputes it from the row on its own
+ * launch and foreground passes. Restamped, the pass made the row read as
+ * edited here at launch, before a peer's edits made while the app was closed
+ * had arrived, so the next sync put this copy over them; and two phones in
+ * different zones each rewrote the other's reminder on every sync. Kept
+ * stamped, the new time rides along with the row's next real edit, and a
+ * peer's copy that wins is recomputed again here by the next pass.
+ */
+export function dbUpdateTaskReminderKeepingStamp(
+  id: string,
+  reminderTime: string,
+  reminderUtcOffsetMinutes: number
+): void {
+  withTransaction(() => {
+    const row = db.getFirstSync<{ updated_at: string | null }>(
+      'SELECT updated_at FROM tasks WHERE id = ?', [id]
+    );
+    if (!row) return;
+    db.runSync(
+      'UPDATE tasks SET reminder_time = ?, reminder_utc_offset_minutes = ? WHERE id = ?',
+      [reminderTime, reminderUtcOffsetMinutes, id]
+    );
+    db.runSync('UPDATE tasks SET updated_at = ? WHERE id = ?', [row.updated_at ?? null, id]);
+  });
+}
+
 /** `dbUpdateTaskCalendarLinks` for a planned meal's event. */
 export function dbUpdateMealCalendarLink(id: string, link: MealCalendarLink): void {
   updateDeviceLocalColumns('meal_plan_entries', id, linkColumns(MEAL_CALENDAR_LINK_COLUMNS, link));
