@@ -83,6 +83,7 @@ import { syncDeadlineEvent } from '../utils/deadlineCalendarSync';
 import { logTaskCompletionToCalendar } from '../utils/completionCalendarSync';
 import { deleteCalendarEvent } from '../utils/calendarSync';
 import { setDemoModeActive } from '../utils/demoState';
+import { blockOfferOpenNotes } from '../utils/blockOfferTasks';
 import type { FoodLogEntry, FoodNutrition, GroceryItem, Person, Project, Task, TaskGroup, TitleRule } from '../types';
 
 jest.mock('../db/database', () => ({
@@ -91,6 +92,8 @@ jest.mock('../db/database', () => ({
   dbFillTaskCalendarExternalIds: jest.fn().mockReturnValue([]),
   dbBackfillRecurrenceAnchorDays: jest.fn(),
   dbGetSetting: jest.fn().mockReturnValue(null),
+  dbHasFoodLogEntries: jest.fn().mockReturnValue(false),
+  dbTaskWasDeleted: jest.fn().mockReturnValue(false),
   dbSetSetting: jest.fn(),
   dbGetAllTasks: jest.fn().mockReturnValue([]),
   dbGetTagRegistry: jest.fn().mockReturnValue([]),
@@ -4828,6 +4831,17 @@ describe('checkWeekendNudgeTasks', () => {
     expect(nudges()).toHaveLength(1);
   });
 
+  it('keeps the ready mark another device gave it when this one does not read the calendar', () => {
+    useProjectStore.setState({ projects: [] });
+    useTaskStore.getState().checkWeekendNudgeTasks();
+    // The phone's calendar has a party on Saturday, so it marked the row ready.
+    useTaskStore.setState({ tasks: nudges().map(t => ({ ...t, generatedReadyAt: '2026-10-15T09:00:00.000Z' })) });
+
+    useTaskStore.getState().checkWeekendNudgeTasks();
+
+    expect(nudges()[0].generatedReadyAt).toBe('2026-10-15T09:00:00.000Z');
+  });
+
   // A trip's span silences it even when the trip doesn't arm vacation mode,
   // which is the only other thing that would.
   it('stays quiet for a weekend inside a trip', () => {
@@ -6599,6 +6613,27 @@ describe('checkEventDetailsTasks', () => {
     useTaskStore.getState().checkEventDetailsTasks();
 
     expect(detailTasks()).toHaveLength(0);
+  });
+
+  it('leaves today\'s row when this device\'s calendar has nothing to ask, and drops it once its day has gone', () => {
+    useTaskStore.getState().checkEventDetailsTasks();
+    // The other device: its calendar does not have the event.
+    useCalendarStore.getState.mockReturnValue({ events: [], vacationReturnEvents: [], loaded: true });
+    useTaskStore.getState().checkEventDetailsTasks();
+    expect(detailTasks()).toHaveLength(1);
+
+    jest.setSystemTime(new Date(2026, 10, 18, 9, 0, 0));
+    useTaskStore.getState().checkEventDetailsTasks();
+    expect(detailTasks()).toHaveLength(0);
+  });
+
+  it('never takes off a ready mark the other device gave the row', () => {
+    useTaskStore.getState().checkEventDetailsTasks();
+    useTaskStore.setState({ tasks: detailTasks().map(t => ({ ...t, generatedReadyAt: '2026-11-17T08:00:00.000Z' })) });
+
+    useTaskStore.getState().checkEventDetailsTasks();
+
+    expect(detailTasks()[0].generatedReadyAt).toBe('2026-11-17T08:00:00.000Z');
   });
 
   it('reads an unread calendar window as nothing to decide, not as no events', () => {
@@ -8568,6 +8603,29 @@ describe('checkJournalTasks', () => {
     expect(tasksOfKind('dreamLog').map(t => t.generatedSourceId).sort()).toEqual([TODAY, '2026-08-26']);
   });
 
+  it('marks an answered reminder ready on the row, so a device without the entry keeps it and can tick it', () => {
+    useSettingsStore.getState.mockReturnValue(settings({ dreamLogTasks: true, journalLogTasks: false }));
+    useTaskStore.getState().checkJournalTasks();
+    setEntries([written('dream', TODAY)]);
+    useTaskStore.getState().checkJournalTasks();
+    const [task] = tasksOfKind('dreamLog');
+    expect(task.generatedReadyAt).not.toBeNull();
+
+    // The other device: the row synced, the dream did not, and the day has turned.
+    setEntries([]);
+    jest.setSystemTime(new Date(2026, 7, 26, 9, 0, 0));
+    useSettingsStore.getState.mockReturnValue(settings({
+      dreamLogTasks: true,
+      journalLogTasks: false,
+      dreamLogLastDayKey: TODAY,
+    }));
+    useTaskStore.getState().checkJournalTasks();
+    expect(tasksOfKind('dreamLog').map(t => t.generatedSourceId)).toContain(TODAY);
+
+    useTaskStore.getState().completeTask(task.id);
+    expect(tasksOfKind('dreamLog').map(t => t.generatedSourceId)).not.toContain(TODAY);
+  });
+
   it('refuses a tick on a reminder until its entry exists', () => {
     useSettingsStore.getState.mockReturnValue(settings({ dreamLogTasks: true }));
     useTaskStore.getState().checkJournalTasks();
@@ -8956,6 +9014,30 @@ describe('checkMealPlanNudge', () => {
       expect(useTaskGroupStore.getState().groups.map(g => g.id)).toEqual([sharedId]);
       expect(useTaskStore.getState().tasks.every(t => t.groupId === sharedId)).toBe(true);
     } finally {
+      useTaskGroupStore.setState({ groups: [] });
+    }
+  });
+
+  it('does not write again a day the person deleted on the other device', () => {
+    jest.setSystemTime(new Date(2025, 7, 3, 9, 0, 0));
+    useSettingsStore.getState.mockReturnValue(settings());
+    useTaskStore.setState({ tasks: [] });
+    useTaskStore.getState().checkMealPlanNudge();
+    const first = useTaskStore.getState().tasks.filter(t => t.generatedKind === 'mealPlanNudge');
+    const monday = first.find(t => t.title.startsWith('Monday'))!;
+
+    // The other device: its week mark is its own, and Monday's row was deleted.
+    const { dbTaskWasDeleted } = jest.requireMock('../db/database') as { dbTaskWasDeleted: jest.Mock };
+    dbTaskWasDeleted.mockImplementation((id: string) => id === monday.id);
+    try {
+      useTaskStore.setState({ tasks: [] });
+      useTaskStore.getState().checkMealPlanNudge();
+      const again = useTaskStore.getState().tasks.filter(t => t.generatedKind === 'mealPlanNudge');
+      expect(again.map(t => t.id)).not.toContain(monday.id);
+      expect(again).toHaveLength(first.length - 1);
+    } finally {
+      dbTaskWasDeleted.mockReset();
+      dbTaskWasDeleted.mockReturnValue(false);
       useTaskGroupStore.setState({ groups: [] });
     }
   });
@@ -10464,6 +10546,25 @@ describe('checkMealLogNudgeTasks', () => {
     useTaskStore.getState().checkMealLogNudgeTasks();
 
     expect(nudgeRows().map(t => t.generatedSourceId)).toEqual(['m-dinner']);
+  });
+
+  it('leaves the asking to the device that keeps the food log, when this one syncs and keeps none', () => {
+    const { dbGetSetting } = jest.requireMock('../db/database') as { dbGetSetting: jest.Mock };
+    dbGetSetting.mockImplementation((key: string) => (key === 'syncEnabled' ? '1' : null));
+    try {
+      useTaskStore.getState().checkMealLogNudgeTasks();
+      expect(nudgeRows()).toHaveLength(0);
+
+      // A ready row the phone marked keeps its mark here, where the entry never arrives.
+      useTaskStore.setState({ tasks: [makeTask({
+        id: 'n', generatedKind: 'mealLogNudge', generatedSourceId: 'm-dinner', generatedReadyAt: '2026-08-21T21:00:00.000Z',
+      })] });
+      useTaskStore.getState().checkMealLogNudgeTasks();
+      expect(nudgeRows()[0].generatedReadyAt).toBe('2026-08-21T21:00:00.000Z');
+    } finally {
+      dbGetSetting.mockReset();
+      dbGetSetting.mockReturnValue(null);
+    }
   });
 
   it('does not ask about a meal marked skipped, and drops a row already raised for it', () => {
@@ -17866,6 +17967,27 @@ describe('quota tasks', () => {
       expect(done.streakCount).toBe(4);
     });
 
+    it('records no dose when it closes a target that takes a medicine, since every tap already did', () => {
+      useMedicationStore.setState({ logs: [], initialized: false });
+      useTaskStore.setState({
+        tasks: [quota({
+          allowOvershoot: true,
+          quotaIntervalMinutes: null,
+          quotaReminders: false,
+          quotaCountdownSeconds: null,
+          quotaStartedAt: null, quotaAlwaysVisible: false, followWaterTarget: false,
+          logHealthMetric: null,
+          medicationName: 'Ibuprofen', medicationAmount: 200, medicationUnit: 'mg',
+          progressCount: 3,
+          dueDate: new Date(2025, 5, 9, 12, 0, 0).toISOString(),
+        })],
+      });
+      useTaskStore.getState().sweepOvershootQuotas();
+
+      expect(useTaskStore.getState().tasks.find(t => t.id === 'water')!.completed).toBe(true);
+      expect(useMedicationStore.getState().logs).toHaveLength(0);
+    });
+
     it('closes the day as of its own end, so a repeat-after-completion target is not a day late', () => {
       useTaskStore.setState({
         tasks: [quota({
@@ -23716,13 +23838,25 @@ describe('checkBlockOfferTasks', () => {
     setSettings({ blockOfferRules: [rule({ lastFiredDayKey: '2026-10-19' })] });
     useTaskStore.setState({
       tasks: [
-        makeTask({ id: 'stale', generatedKind: 'blockOffer', generatedSourceId: '2026-10-18#rule1' }),
+        makeTask({ id: 'stale', generatedKind: 'blockOffer', generatedSourceId: '2026-10-18#rule1', notes: blockOfferOpenNotes(10) }),
         makeTask({ id: 'orphan', generatedKind: 'blockOffer', generatedSourceId: '2026-10-19#gone' }),
         makeTask({ id: 'today', generatedKind: 'blockOffer', generatedSourceId: '2026-10-19#rule1' }),
       ],
     });
     check();
     expect(offers().map(t => t.id)).toEqual(['today']);
+  });
+
+  it('leaves yesterday\'s offer that another device took or finished, since its run is there', () => {
+    setSettings({ blockOfferRules: [rule({ lastFiredDayKey: '2026-10-19' })] });
+    useTaskStore.setState({
+      tasks: [
+        makeTask({ id: 'finished', generatedKind: 'blockOffer', generatedSourceId: '2026-10-18#rule1', generatedReadyAt: '2026-10-18T23:30:00', notes: blockOfferOpenNotes(10) }),
+        makeTask({ id: 'running', generatedKind: 'blockOffer', generatedSourceId: '2026-10-18#rule1', notes: 'Blocking until 12:30 AM. Check this off after it ends to collect 10 coins.' }),
+      ],
+    });
+    check();
+    expect(offers().map(t => t.id).sort()).toEqual(['finished', 'running']);
   });
 
   it('marks the task ready once its block has run to the end, and keeps it across the day', () => {

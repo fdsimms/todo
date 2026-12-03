@@ -1,6 +1,6 @@
 import {
-  blockOfferCoinsFor, blockOfferRuleIdOf, blockOfferRunOutcome, blockOfferSourceId, blockOfferTitle,
-  clampBlockOfferCoins, clampBlockOfferMinutes, describeOfferCoins, newBlockOfferRule, offersBlockStart,
+  blockOfferCoinsFor, blockOfferOpenNotes, blockOfferRuleIdOf, blockOfferRunOutcome, blockOfferSourceId, blockOfferTitle,
+  clampBlockOfferCoins, clampBlockOfferMinutes, clearsOfferWithoutRun, describeOfferCoins, newBlockOfferRule, offersBlockStart,
   parseBlockOfferRules, parseBlockOfferRuns, parseBlockOfferSourceId, serializeBlockOfferRules, withRunAdded,
   type BlockOfferRun,
 } from '../utils/blockOfferTasks';
@@ -135,5 +135,25 @@ describe('offersBlockStart', () => {
 
   it('leaves every other task alone', () => {
     expect(offersBlockStart(task({ generatedKind: null }))).toBe(false);
+  });
+});
+
+describe('clearsOfferWithoutRun', () => {
+  const rules = new Set(['rule1']);
+  const open = (over: Partial<Task> = {}) => task({ notes: blockOfferOpenNotes(10), ...over });
+
+  it('keeps today\'s offer and clears an untaken one from an earlier day', () => {
+    expect(clearsOfferWithoutRun(open(), '2026-10-19', rules)).toBe(false);
+    expect(clearsOfferWithoutRun(open(), '2026-10-20', rules)).toBe(true);
+  });
+
+  it('clears an offer whose rule is gone, whatever its day', () => {
+    expect(clearsOfferWithoutRun(open(), '2026-10-19', new Set())).toBe(true);
+  });
+
+  it('leaves an earlier offer the other device finished or started', () => {
+    // The run that would settle these lives on the phone that blocked.
+    expect(clearsOfferWithoutRun(open({ generatedReadyAt: '2026-10-19T23:30:00' }), '2026-10-20', rules)).toBe(false);
+    expect(clearsOfferWithoutRun(open({ notes: 'Blocking until 11:30 PM. Check this off after it ends to collect 10 coins.' }), '2026-10-20', rules)).toBe(false);
   });
 });

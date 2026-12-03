@@ -40,7 +40,10 @@ import {
   dbGetMealSkipsSince,
   dbGetMealPlanEntry,
   dbGetFoodLogEntries,
+  dbHasFoodLogEntries,
+  dbTaskWasDeleted,
 } from '../db/database';
+import { SYNC_ENABLED_SETTING } from '../db/syncTracking';
 import { useSettingsStore } from './useSettingsStore';
 import { useWidgetCompletionStore } from './useWidgetCompletionStore';
 import { claimPendingCompletionDate } from '../utils/pendingCompletionDate';
@@ -558,7 +561,7 @@ import { useScreenTimeStore } from './useScreenTimeStore';
 import { useHealthStore } from './useHealthStore';
 import { screenTimeSourceId, parseScreenTimeSourceId, crossingWantsTask, screenTimeRuleIdOf } from '../utils/screenTimeRules';
 import {
-  blockOfferCoinsFor, isBlockOfferTask, blockOfferRunOutcome, blockOfferSourceId, describeOfferCoins, parseBlockOfferSourceId,
+  blockOfferCoinsFor, isBlockOfferTask, blockOfferRunOutcome, blockOfferSourceId, describeOfferCoins, blockOfferOpenNotes, clearsOfferWithoutRun,
 } from '../utils/blockOfferTasks';
 import { readBlockOfferRuns, writeBlockOfferRuns } from './blockOfferRuns';
 import { useShieldReleaseStore } from './useShieldReleaseStore';
@@ -1413,6 +1416,11 @@ function writeMealSlotTasks(
       if (entry?.cookedAt) continue;
       // A meal whose recipe was deleted is written as the typed meal it now
       // reads as, rather than "Make X" linking to a recipe that's gone.
+      // One deleted already, here or on the other device, stays deleted: this
+      // device's own "visited" mark is what keeps it from coming back here,
+      // and the other device's mark is its own (blocksOnDeleted's reason).
+      const slotId = derivedId(spawnSeed.generated('mealSlot', sourceId, generatedTaskCountOf(tasks, 'mealSlot', sourceId)));
+      if (dbTaskWasDeleted(slotId)) continue;
       const planned = slotEntryForTask(entry, library);
       const recipe = planned?.recipeId ? library.recipes.find(r => r.id === planned.recipeId) : undefined;
       const created = useTaskStore.getState().addTask(
@@ -1420,7 +1428,7 @@ function writeMealSlotTasks(
           dayKey, slot, planned, category, recipe ? totalMinutes(recipe) : null,
           useSettingsStore.getState().mealSlotStepEstimates
         ),
-        derivedId(spawnSeed.generated('mealSlot', sourceId, generatedTaskCountOf(tasks, 'mealSlot', sourceId))),
+        slotId,
         { skipCategoryDefault: true, skipTitleRules: true },
       );
       // Written straight through addTask rather than reconcileGeneratedTask,
@@ -1436,6 +1444,8 @@ function writeMealSlotTasks(
         const extraSource = mealSlotSourceId(dayKey, slot, extra.id);
         const latest = useTaskStore.getState().tasks;
         if (hasAnyGeneratedTask(latest, 'mealSlot', extraSource)) continue;
+        const extraId = derivedId(spawnSeed.generated('mealSlot', extraSource, generatedTaskCountOf(latest, 'mealSlot', extraSource)));
+        if (dbTaskWasDeleted(extraId)) continue;
         const plannedExtra = slotEntryForTask(extra, library);
         const extraRecipe = plannedExtra?.recipeId
           ? library.recipes.find(r => r.id === plannedExtra.recipeId)
@@ -1445,7 +1455,7 @@ function writeMealSlotTasks(
             dayKey, slot, plannedExtra, category, extraRecipe ? totalMinutes(extraRecipe) : null,
             useSettingsStore.getState().mealSlotStepEstimates, extra.id
           ),
-          derivedId(spawnSeed.generated('mealSlot', extraSource, generatedTaskCountOf(latest, 'mealSlot', extraSource))),
+          extraId,
           { skipCategoryDefault: true, skipTitleRules: true },
         );
         if (record) useUnattendedStore.getState().recordGenerated('created', createdExtra);
@@ -2304,6 +2314,15 @@ interface TaskStore extends UndoHistoryActions {
      * this call would otherwise make is skipped rather than double-added.
      */
     skipHealthLog?: boolean;
+    /**
+     * A pass closed this, not a tap: a quota whose period or run ended
+     * (`sweepOvershootQuotas`, `sweepFinishedQuotaRuns`). Nothing was taken or
+     * eaten at that moment, so the dose, saved meal and Health amount a tap's
+     * completion records are not written. They were also written once per
+     * device: every device runs the sweep, and each wrote its own copy under a
+     * fresh id, so a medication read as taken twice after sync.
+     */
+    swept?: boolean;
   }) => void;
   uncompleteTask: (id: string) => void;
   /**
@@ -3602,6 +3621,21 @@ function negativeHabitDuePatch(task: Task, todayStart: Date, resetTime: string):
   return { dueDate: next.toISOString(), recurrenceAnchorDate: null };
 }
 
+/**
+ * Whether this device's food log can be read as the whole record, so "nothing
+ * logged for that meal" means the meal went unlogged.
+ *
+ * The food log is a health table and never travels over iCloud
+ * (`HEALTH_SYNC_TABLES`), while the tasks a pass writes from it do. A synced
+ * iPad that never logs food read every meal the phone had logged as missing,
+ * and raised a "Log Tuesday's dinner" for each. So a device that syncs and
+ * holds no food log of its own leaves those decisions to the device that
+ * does. Without sync, the log here is the only one there is.
+ */
+function foodLogIsWholeHere(): boolean {
+  return dbGetSetting(SYNC_ENABLED_SETTING) !== '1' || dbHasFoodLogEntries();
+}
+
 /** Whether the entry a mood, journal, dream or weigh-in task asks for exists right now. */
 function recordTaskAnswered(task: Task): boolean {
   return isRecordAnswered(task, {
@@ -3630,7 +3664,29 @@ function isCurrentAskRequest(task: Task, sourceKey: string | null, todayKey: str
  * tick, with its coins, is still theirs to take.
  */
 function isReadyRecordTask(task: Task): boolean {
-  return isAnsweredByRecord(task) && recordTaskAnswered(task);
+  return isAnsweredByRecord(task) && (!!task.generatedReadyAt || recordTaskAnswered(task));
+}
+
+/**
+ * Puts the ready mark on each live record task of a kind whose entry this
+ * device holds.
+ *
+ * Readiness is read off the entry, and the entries (mood and journal logs, the
+ * Health readings behind a weigh-in) never leave the device that wrote them,
+ * while the task row syncs. The mark is how the other device learns the
+ * question was answered: without it, that device's clear pass read the row as
+ * unanswered and deleted it once its slot or day had passed, coins and all,
+ * and its checkbox opened the sheet to ask again. Only ever added here, never
+ * taken off, since a device without the entry cannot tell it was removed.
+ * Written straight rather than through `markGeneratedReady`, which also asks
+ * to auto-complete: saving the entry already asked that, at the moment it
+ * happened.
+ */
+function stampAnsweredRecordTasks(kind: GeneratedKind): void {
+  const { tasks, updateTask } = useTaskStore.getState();
+  liveGeneratedTasksOfKind(openTasksOf(tasks), kind)
+    .filter(task => !task.generatedReadyAt && recordTaskAnswered(task))
+    .forEach(task => updateTask(task.id, { generatedReadyAt: new Date().toISOString() }, { skipPostponeCount: true }));
 }
 
 /**
@@ -3703,7 +3759,7 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
       const reason = autoCompleteReason(task);
       if (!reason) continue;
       // The record has to exist, or the completion below would be refused.
-      if (isAnsweredByRecord(task) && !recordTaskAnswered(task)) continue;
+      if (isAnsweredByRecord(task) && !isReadyRecordTask(task)) continue;
       requested[id] = reason;
     }
     if (Object.keys(requested).length === 0) return;
@@ -4808,7 +4864,9 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
     // save; see recordTasks.ts. A missed mark claims nothing, so the sweep still
     // closes one out.
     if (isAnsweredByRecord(task) && !missed && !options?.recorded) {
-      if (!recordTaskAnswered(task)) return;
+      // The mark counts as the record: it was written by the device holding
+      // the entry, which may not be this one (stampAnsweredRecordTasks).
+      if (!isReadyRecordTask(task)) return;
       options = { ...options, recorded: true };
     }
     // A task with a mission is checked off by the sheet that ran it (see
@@ -4967,7 +5025,7 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
       // A target records one dose per unit logged, so its extras are left out:
       // `uncompleteTask` takes back only the last of those, which would strand the
       // others' doses. Every other task records its main dose and its extras.
-      const completedDoses = options?.missed
+      const completedDoses = options?.missed || options?.swept
         ? []
         : isQuotaTask(task) ? [medicationFor(task)].filter(d => d !== null) : medicationsFor(task);
       if (completedDoses.length > 0) {
@@ -5048,7 +5106,7 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
     // still incomplete and try to complete it a second time. skipHealthLog is
     // for that same sync: a completion it already drove from the food log's
     // own total needs no second write of the amount that got it there.
-    if (task.logHealthMetric && !options?.skipHealthLog && !task.generatedReadyAt) void logTaskHealthValue(completed);
+    if (task.logHealthMetric && !options?.skipHealthLog && !options?.swept && !task.generatedReadyAt) void logTaskHealthValue(completed);
 
     // Opt-in convenience only (autoCompleteProjectsOnDone, default off) —
     // finishing a project never happens automatically otherwise; the user
@@ -5143,7 +5201,7 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
     // same reason mealSlotDrift withholds the chain once it is under way.
     // Never on a miss, matching the cook pairing above: a missed deadline did
     // not feed anybody.
-    if (!missed) {
+    if (!missed && !options?.swept) {
       const loggableEntryId = cookedEntryId ?? logNudgeEntryId;
       const loggable = loggableEntryId ? dbGetMealPlanEntry(loggableEntryId) : null;
       const loggedSavedMeal = !loggable && task.logSavedMealId
@@ -6329,6 +6387,7 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
       const ownDayStart = getTaskDayStart(new Date(t.dueDate!), dayResetTime);
       const ownPeriodStart = periodStartOf(new Date(t.dueDate!), t.quotaPeriod);
       get().completeTask(t.id, {
+        swept: true,
         neutral: !isCategoryScheduledDay(t.category, ownDayStart),
         completedAt: new Date(+addDays(ownPeriodStart, t.quotaPeriod === 'week' ? 7 : 1) - 1).toISOString(),
       });
@@ -6394,6 +6453,7 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
     // neutral on a day the task's own category schedule didn't cover — see
     // #2201, isCategoryScheduledDay, and rolloverQuotas' own note above.
     finished.forEach(t => get().completeTask(t.id, {
+      swept: true,
       neutral: !isCategoryScheduledDay(t.category, getTaskDayStart(new Date(t.dueDate!), dayResetTime)),
     }));
   },
@@ -6676,6 +6736,16 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
     const plannedEntries = dbGetMealPlanEntries(due.targetWeekStartKey, due.targetWeekEndKey);
     if (mealPlanNudgeSuppressed(due, plannedEntries, settings.mealPlanNudgeSlots)) return;
 
+    // A day's row deleted already, here or on the other device, stays deleted:
+    // the week mark that keeps it from coming back is this device's own, so
+    // the other device wrote the set again under the same ids (blocksOnDeleted's
+    // reason). A week whose every row was deleted is answered.
+    const dayIds = new Map(due.days.map(day => [day.dayKey, derivedId(spawnSeed.generated(
+      'mealPlanNudge', day.dayKey, generatedTaskCountOf(get().tasks, 'mealPlanNudge', day.dayKey),
+    ))]));
+    const days = due.days.filter(day => !dbTaskWasDeleted(dayIds.get(day.dayKey)!));
+    if (days.length === 0) return;
+
     // Filed like every other generator's tasks. Without this the one thing
     // the app writes entirely on its own schedule was also the one with no
     // category, so it landed loose above every section.
@@ -6707,7 +6777,7 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
       settings.setMealPlanNudgeGroupId(group.id);
     }
 
-    due.days.forEach((day, index) => {
+    days.forEach((day, index) => {
       const task = get().addTask({
         title: day.title,
         // Every day shares the firing day's due date rather than taking its
@@ -6729,14 +6799,10 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
         // its own "File them under" setting (mealPlanNudgeTaskCategory). A
         // user rule matching one of its words would file it somewhere that
         // setting didn't say.
-      }, derivedId(spawnSeed.generated(
-        'mealPlanNudge',
-        day.dayKey,
-        generatedTaskCountOf(get().tasks, 'mealPlanNudge', day.dayKey)
         // skipCategoryDefault too, for the reason generatedTaskSync passes
         // it: a "File them under: None" here meant none, and without the flag
         // addTask filed the rows under the new-task default category instead.
-      )), { skipTitleRules: true, skipCategoryDefault: true });
+      }, dayIds.get(day.dayKey), { skipTitleRules: true, skipCategoryDefault: true });
       // An unattended create like any other generator's, so it belongs in the
       // ledger; this path doesn't go through reconcileGeneratedTask, which is
       // where the others are recorded.
@@ -7768,6 +7834,8 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
     reconcileGeneratedTask({
       kind: 'pantryReview',
       sourceId: todayKey,
+      // Its "no" is a day mark on the device it was swiped on.
+      blocksOnDeleted: true,
       // Never false: the not-wanted half is the stale pass above.
       wanted: true,
       // The title never varies, so there is nothing to chase — and the due date
@@ -8042,9 +8110,12 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
       .filter(task => !answered.includes(task))
       .forEach(task => dropGeneratedTask('mealLogNudge', mealLogNudgeEntryId(task)));
     // Logging the meal is what the row asked for: it stays, ready, and loses
-    // the mark if the log entry is deleted again.
-    settleReadyMarks(liveGeneratedTasksOfKind(tasks, 'mealLogNudge'), answered);
-    if (!creating) return;
+    // the mark if the log entry is deleted again. Only where this device's log
+    // is the record (see foodLogIsWholeHere): elsewhere, a missing entry says
+    // nothing about the meal.
+    const wholeLog = foodLogIsWholeHere();
+    settleReadyMarks(liveGeneratedTasksOfKind(tasks, 'mealLogNudge'), answered, wholeLog);
+    if (!creating || !wholeLog) return;
 
     const wanted = wantedMealLogNudges(entries, logged, todayKey);
     if (wanted.length === 0) return;
@@ -8272,6 +8343,8 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
     reconcileGeneratedTask({
       kind: 'calendarReview',
       sourceId: tomorrowKey,
+      // Its "no" is a day mark on the device it was swiped on.
+      blocksOnDeleted: true,
       // A finished row blocks a second one. The marks that keep this device
       // from repeating itself are local, so another device only learns it
       // was answered from the synced completed row.
@@ -8303,9 +8376,16 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
    *   to the count. Yesterday's row is replaced by today's, except one the
    *   person deferred: a defer is theirs, so it keeps its date, and when it
    *   comes back it lists only events still ahead (`eventDetailEntries`).
-   * - **A row with nothing left to ask goes** (every event answered elsewhere,
-   *   or past), unless it is already marked ready: the panel marks it when the
-   *   person answers the last one, and the tick is theirs.
+   * - **A row with nothing left to ask goes once its day has**, unless it is
+   *   already marked ready: the panel marks it when the person answers the
+   *   last one, and the tick is theirs.
+   * - **The calendar read here is this device's own, so it never takes back
+   *   what the other device decided.** Calendars differ between devices (an
+   *   account on one only, a person linked by the other phone's event id), so
+   *   "nothing to ask" here is not evidence the row is done, and "something to
+   *   ask" is not evidence a ready mark was wrong. Deleting on emptiness took
+   *   away the other phone's row the same morning, and retracting the mark
+   *   un-readied a row its person had just finished.
    */
   checkEventDetailsTasks() {
     const settings = useSettingsStore.getState();
@@ -8324,25 +8404,22 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
 
     let kept = false;
     for (const task of liveGeneratedTasksOfKind(openTasksOf(get().tasks), 'eventDetails')) {
+      const deferred = !!task.deferUntil && Date.parse(task.deferUntil) > now.getTime();
+      const pastItsDay = eventDetailsDayKey(task) !== todayKey && !deferred;
       if (entries.length === 0) {
-        // A ready row waits for its tick; any other has nothing left to ask.
-        if (!task.generatedReadyAt) deleteGeneratedTaskQuietly(task.id);
+        // A ready row waits for its tick; any other goes with its day.
+        if (!task.generatedReadyAt && pastItsDay) deleteGeneratedTaskQuietly(task.id);
+        else kept = true;
         continue;
       }
-      const deferred = !!task.deferUntil && Date.parse(task.deferUntil) > now.getTime();
       // One row at a time, and today's unless the person deferred it.
-      if (kept || (eventDetailsDayKey(task) !== todayKey && !deferred)) {
+      if (kept || pastItsDay) {
         deleteGeneratedTaskQuietly(task.id);
         continue;
       }
       kept = true;
       const title = eventDetailsTitle(entries.length);
-      // A new event to ask about takes a ready mark back off (settleReadyMarks' rule).
-      const updates: Partial<Task> = {
-        ...(task.title !== title ? { title } : {}),
-        ...(task.generatedReadyAt ? { generatedReadyAt: null } : {}),
-      };
-      if (Object.keys(updates).length > 0) get().updateTask(task.id, updates, { skipPostponeCount: true });
+      if (task.title !== title) get().updateTask(task.id, { title }, { skipPostponeCount: true });
     }
     if (kept) return;
 
@@ -8355,6 +8432,8 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
     reconcileGeneratedTask({
       kind: 'eventDetails',
       sourceId: todayKey,
+      // Its "no" is a day mark on the device it was swiped on.
+      blocksOnDeleted: true,
       // A finished row blocks a second one. The marks that keep this device
       // from repeating itself are local, so another device only learns it
       // was answered from the synced completed row.
@@ -9181,6 +9260,9 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
    * 2. **Clear offers nobody took**: yesterday's, or a deleted rule's. An
    *    accepted one is kept across the day boundary because its block may
    *    still be running, and a ready one because its coins would be lost.
+   *    The run is device-local, so a device without one judges the synced row
+   *    alone (`clearsOfferWithoutRun`): an offer taken on the other phone is
+   *    that phone's to settle.
    * 3. **Make today's offers.** The mark is written before the task, so a
    *    swiped-away offer cannot come straight back.
    *
@@ -9207,8 +9289,7 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
         else if (outcome === 'ready') markGeneratedReady(task);
         continue;
       }
-      const parsed = parseBlockOfferSourceId(task.generatedSourceId);
-      if (!parsed || parsed.dayKey !== todayKey || !ruleIds.has(parsed.ruleId)) deleteGeneratedTaskQuietly(task.id);
+      if (clearsOfferWithoutRun(task, todayKey, ruleIds)) deleteGeneratedTaskQuietly(task.id);
     }
 
     // A run whose task is gone has nothing left to settle.
@@ -9235,7 +9316,7 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
         drift: () => null,
         draft: () => ({
           title: `${rule.title} (${describeOfferCoins(rule.coins)})`,
-          notes: `Tap the checkbox to start the block. Check this off after it ends to collect ${describeOfferCoins(rule.coins)}. Ending the block early forfeits them.`,
+          notes: blockOfferOpenNotes(rule.coins),
           dueDate: dueDate.toISOString(),
           category: ruleCategoryFor(rule, settings.blockOfferTaskCategory),
           ...generatedBy('blockOffer', sourceId),
@@ -9423,6 +9504,7 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
       // At most one check-in is ever live: an earlier segment's unanswered
       // task is a question about a part of the day that's passed, not a task
       // still owed, the same reasoning the day-to-day clear always used.
+      stampAnsweredRecordTasks('moodLog');
       liveGeneratedTasksOfKind(openTasksOf(get().tasks), 'moodLog')
         .filter(task => moodLogDayKey(task) !== todayKey || task.generatedSourceId !== sourceId)
         .filter(task => !isReadyRecordTask(task))
@@ -9455,6 +9537,8 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
             kind: 'moodLog',
             sourceId,
             wanted: true,
+            // Its "no" is a slot mark on the device it was swiped on.
+            blocksOnDeleted: true,
             // A finished check-in for this slot blocks a second one. The mood
             // log is off iCloud, so another device can't see that it was
             // answered, but the completed row syncs and says so.
@@ -9554,6 +9638,7 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
       const segment = segments.length > 0 ? currentTimeSegment(segments) : null;
       const noSlotYet = segments.length > 0 && segment === null;
       const sourceId = noSlotYet ? null : journalTaskSourceId(todayKey, segment);
+      stampAnsweredRecordTasks(generatedKind);
       liveGeneratedTasksOfKind(openTasksOf(get().tasks), generatedKind)
         .filter(task => journalTaskDayKey(task, kind) !== todayKey || task.generatedSourceId !== sourceId)
         .filter(task => !isReadyRecordTask(task))
@@ -9571,6 +9656,8 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
         kind: generatedKind,
         sourceId,
         wanted: true,
+        // Its "no" is a slot mark on the device it was swiped on.
+        blocksOnDeleted: true,
         // Same as the mood check-in: the entries stay off iCloud, the
         // completed row is what another device can see.
         blocksOnFinished: true,
@@ -10109,7 +10196,15 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
     for (const task of staleWeekend) {
       if (!plansMade.includes(task)) dropGeneratedTask('weekendNudge', weekendNudgeWeekendKey(task));
     }
-    settleReadyMarks(liveGeneratedTasksOfKind(tasks, 'weekendNudge'), plansMade);
+    // The calendar is half of what "plans made" reads, and it is this device's
+    // own: one with calendar reading off, or not yet loaded, saw an empty
+    // weekend where the other device's calendar had a party, and took that
+    // device's ready mark off. Unheard, it neither takes a mark off nor raises
+    // a nudge; reading is off means the tasks are the whole reading, and only
+    // the retraction waits.
+    const calendarHeard = settings.calendarReadEnabled && calendar.loaded;
+    settleReadyMarks(liveGeneratedTasksOfKind(tasks, 'weekendNudge'), plansMade, calendarHeard);
+    if (settings.calendarReadEnabled && !calendar.loaded) return;
 
     // Rule 6: the mood nudge already asked for the same thing, off a more
     // specific signal. Read here rather than from a settings flag because what
@@ -10155,6 +10250,8 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
     reconcileGeneratedTask({
       kind: 'weekendNudge',
       sourceId: window.saturdayKey,
+      // Bare here may be bare only for want of a calendar (calendarHeard).
+      retracts: calendarHeard,
       // A finished row blocks a second one. The marks that keep this device
       // from repeating itself are local, so another device only learns it
       // was answered from the synced completed row.
@@ -10219,6 +10316,7 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
     // Dropped rather than deleted quietly: the quiet delete writes the opt-out,
     // which for this kind is the decline stamp below, and a request nobody
     // answered has not been declined.
+    stampAnsweredRecordTasks('weighIn');
     liveGeneratedTasksOfKind(openTasksOf(get().tasks), 'weighIn')
       .filter(task => !isCurrentAskRequest(task, weighInDayKey(task), todayKey))
       .filter(task => !isReadyRecordTask(task))
@@ -10333,6 +10431,7 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
     dueDate.setHours(12, 0, 0, 0);
 
     // An unanswered request from a day that has gone is dropped, not declined.
+    stampAnsweredRecordTasks('bloodPressureLog');
     liveGeneratedTasksOfKind(openTasksOf(get().tasks), 'bloodPressureLog')
       .filter(task => !isCurrentAskRequest(task, bloodPressureDayKey(task), todayKey))
       .filter(task => !isReadyRecordTask(task))

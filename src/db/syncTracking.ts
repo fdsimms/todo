@@ -1031,6 +1031,9 @@ export const HEALTH_SYNC_SETTING_KEYS: readonly string[] = [
  */
 export const JOURNAL_SYNC_TABLES: readonly string[] = ['journal_entries'];
 
+/** The settings row holding whether sync is switched on ('1'). Device-local. */
+export const SYNC_ENABLED_SETTING = 'syncEnabled';
+
 /** Where deletions go. A row here is the only evidence a row ever existed. */
 export const SYNC_DELETIONS_TABLE = 'sync_deletions';
 

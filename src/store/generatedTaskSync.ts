@@ -8,6 +8,7 @@ import {
   liveUseUpTaskCount,
   type GeneratedKind,
 } from '../utils/generatedTasks';
+import { dbTaskWasDeleted } from '../db/database';
 import { derivedId, spawnSeed } from '../utils/syncIds';
 import { useRewardStore } from './useRewardStore';
 import { useSettingsStore } from './useSettingsStore';
@@ -143,6 +144,21 @@ export interface ReconcileGeneratedOptions {
    */
   blocksOnFinished?: boolean;
   /**
+   * A deleted row with the id this create would use blocks it, as a finished
+   * one does under `blocksOnFinished`. For the day-keyed kinds whose
+   * swipe-away "no" is only a day mark on the device it was swiped on
+   * (`calendarReview`, `moodLog` and the rest; see `writeGeneratedOptOut`):
+   * the other device's mark is its own, so its first pass of the day wrote
+   * the row again under the same derived id, newer than the deletion, and the
+   * swiped task came back on both. The deletion record (`dbTaskWasDeleted`)
+   * is the evidence both devices share.
+   *
+   * Only for a kind whose source id never wants the same row twice: a kind
+   * whose app-side delete reverses by itself (an item frozen, then thawed)
+   * must not set it, or that quiet delete would become a permanent "no".
+   */
+  blocksOnDeleted?: boolean;
+  /**
    * The shared ceiling grocery and leftover use-up tasks draw from (#1675) —
    * omitted by `mealCook` and `mealPlanNudge`, which have no flooding problem
    * of their own (see `isUseUpKind`). `null`/omitted is unlimited.
@@ -206,7 +222,7 @@ export interface ReconcileGeneratedOptions {
  * `deleteGeneratedTaskQuietly` never writes one.
  */
 export function reconcileGeneratedTask(options: ReconcileGeneratedOptions): void {
-  const { kind, sourceId, wanted, drift, draft, blocksOnFinished = false, useUpCap = null, satisfied = false, retracts = true } = options;
+  const { kind, sourceId, wanted, drift, draft, blocksOnFinished = false, blocksOnDeleted = false, useUpCap = null, satisfied = false, retracts = true } = options;
   const { tasks, addTask, updateTask } = useTaskStore.getState();
   const existing = liveGeneratedTask(tasks, kind, sourceId);
 
@@ -258,6 +274,7 @@ export function reconcileGeneratedTask(options: ReconcileGeneratedOptions): void
   const id = sourceId !== null
     ? derivedId(spawnSeed.generated(kind, sourceId, generatedTaskCountOf(tasks, kind, sourceId)))
     : undefined;
+  if (blocksOnDeleted && id !== undefined && dbTaskWasDeleted(id)) return;
   // skipCategoryDefault: this draft's category is the source's own dedicated
   // setting, already resolved and possibly deliberately null — not an
   // unanswered field that should fall back to the unrelated

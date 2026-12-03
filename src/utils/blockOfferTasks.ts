@@ -128,6 +128,40 @@ export function parseBlockOfferSourceId(
   return { dayKey: sourceId.slice(0, index), ruleId: sourceId.slice(index + 1) };
 }
 
+/**
+ * The notes an offer carries until somebody accepts it. Accepting rewrites them
+ * (`blockOfferAccept.ts`), and since notes sync, that rewrite is how a device
+ * that did not start the block can tell the offer was taken somewhere else.
+ */
+const OPEN_OFFER_LEAD = 'Tap the checkbox to start the block.';
+
+export function blockOfferOpenNotes(coins: number): string {
+  return `${OPEN_OFFER_LEAD} Check this off after it ends to collect ${describeOfferCoins(coins)}. Ending the block early forfeits them.`;
+}
+
+/**
+ * Whether a device holding **no run** for this offer clears it.
+ *
+ * Runs stay on the device that started the block, so a device without one
+ * cannot see a block that is running or has finished elsewhere. It clears
+ * only what it can judge from the synced row: an offer whose rule is gone, or
+ * one from an earlier day that nobody took (still its untouched notes, never
+ * marked ready). An offer accepted or finished on the other device is left to
+ * that device, which forfeits or readies it from its run. Clearing it here
+ * deleted a finished offer, and its coins, the next morning.
+ */
+export function clearsOfferWithoutRun(
+  task: Pick<Task, 'generatedSourceId' | 'generatedReadyAt' | 'notes'>,
+  todayKey: string,
+  ruleIds: ReadonlySet<string>,
+): boolean {
+  const parsed = parseBlockOfferSourceId(task.generatedSourceId);
+  if (!parsed || !ruleIds.has(parsed.ruleId)) return true;
+  if (parsed.dayKey === todayKey) return false;
+  if (task.generatedReadyAt) return false;
+  return (task.notes ?? '').startsWith(OPEN_OFFER_LEAD);
+}
+
 /** The rule id a block-offer task came from, or null for any other task. */
 export function blockOfferRuleIdOf(task: Pick<Task, 'generatedKind' | 'generatedSourceId'>): string | null {
   return parseBlockOfferSourceId(generatedSourceOf(task, 'blockOffer'))?.ruleId ?? null;

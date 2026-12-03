@@ -4155,6 +4155,19 @@ function absorbAliasedRow(ctx: FoldContext, name: string, row: BackupRow): boole
 }
 
 /**
+ * Whether a task with this id was deleted, here or on a peer, within the
+ * tombstone window. A derived id is the same on every device, so this is how a
+ * pass that writes one learns the row it is about to write was already
+ * written and deleted.
+ */
+export function dbTaskWasDeleted(id: string): boolean {
+  return db.getFirstSync<{ one: number }>(
+    `SELECT 1 AS one FROM ${SYNC_DELETIONS_TABLE} WHERE table_name = 'tasks' AND row_key = ?`,
+    [id]
+  ) !== null;
+}
+
+/**
  * Keeps a peer's deletion of a row this device doesn't hold, under the peer's
  * time, unless a later deletion of it is already here. Recorded as received,
  * the way an applied deletion is, so it is relayed to the other transports
@@ -9605,6 +9618,11 @@ export function dbGetFoodLogEntries(startKey: string, endKey: string): FoodLogEn
  * difference between retracting those samples and stranding them in somebody's
  * medical record. See `healthFoodSync.ts`.
  */
+/** Whether this device's food log holds any entry at all. */
+export function dbHasFoodLogEntries(): boolean {
+  return db.getFirstSync<{ one: number }>('SELECT 1 AS one FROM food_logs LIMIT 1') !== null;
+}
+
 export function dbGetFoodLogEntry(id: string): FoodLogEntry | null {
   const row = db.getFirstSync<Record<string, unknown>>(
     'SELECT * FROM food_logs WHERE id = ?',

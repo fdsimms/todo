@@ -28,6 +28,7 @@ import {
 } from '../db/database';
 import {
   HEALTH_SYNC_SETTING_KEYS, HEALTH_SYNC_TABLES, JOURNAL_SYNC_TABLES, SERVER_SHARING_KEY_PREFIX, serverSharingKey, type ServerSharing,
+  SYNC_ENABLED_SETTING,
 } from '../db/syncTracking';
 import { CLOUDKIT_SOURCE, cloudKitTransport, cloudKitUnavailableReason, isCloudKitSyncAvailable } from '../utils/cloudKitTransport';
 import { HTTP_SYNC_SOURCE, httpSyncTransport, isHttpSyncConfigured } from '../utils/httpSyncTransport';
@@ -52,7 +53,6 @@ import {
 import { describeApply, type ApplyReport } from '../utils/syncMerge';
 import { logError } from '../utils/errorLog';
 
-const ENABLED_KEY = 'syncEnabled';
 const LAST_SYNCED_KEY = 'syncLastSyncedAt';
 const SERVER_URL_KEY = 'syncServerUrl';
 export const SERVER_HEALTH_LOGS_KEY = 'syncServerHealthLogs';
@@ -463,7 +463,7 @@ export const useSyncStore = create<SyncState>((set, get) => ({
     const serverJournal = dbGetSetting(SERVER_JOURNAL_KEY) === '1';
     set({
       initialized: true,
-      enabled: dbGetSetting(ENABLED_KEY) === '1',
+      enabled: dbGetSetting(SYNC_ENABLED_SETTING) === '1',
       supported: isCloudKitSyncAvailable(),
       lastSyncedAt: dbGetSetting(LAST_SYNCED_KEY),
       serverUrl: dbGetSetting(SERVER_URL_KEY) ?? '',
@@ -523,7 +523,7 @@ export const useSyncStore = create<SyncState>((set, get) => ({
   },
 
   setEnabled: async (enabled: boolean) => {
-    dbSetSetting(ENABLED_KEY, enabled ? '1' : '0');
+    dbSetSetting(SYNC_ENABLED_SETTING, enabled ? '1' : '0');
     set({ enabled, problem: null });
 
     if (!enabled) return;
@@ -607,7 +607,7 @@ export const useSyncStore = create<SyncState>((set, get) => ({
       // starts from the beginning again because no cursor moved.
       dbSetSetting(JOIN_DECIDED_KEY, '1');
       if (destination === 'icloud') {
-        dbSetSetting(ENABLED_KEY, '1');
+        dbSetSetting(SYNC_ENABLED_SETTING, '1');
         set({ enabled: true });
       }
       set({ problem });
