@@ -4,6 +4,8 @@ import { dbDeleteSavedMeal, dbGetSavedMeals, dbInsertSavedMeal, dbUpdateSavedMea
 import { generateId } from '../utils/id';
 import { useFoodLogStore } from './useFoodLogStore';
 import { keepUnchanged } from '../utils/structuralSharing';
+import { currentSavedMeal, type SavedMealSources } from '../utils/savedMealFigures';
+import { scaleSavedMeal } from '../utils/savedMealScale';
 
 /**
  * Saved meals — several food log entries bundled under a name so the whole
@@ -45,8 +47,10 @@ interface SavedMealsStore {
    *
    * Each item becomes its own new `FoodLogEntry` — the same rows re-picking
    * each food one at a time would have produced, just without re-finding or
-   * re-amounting any of them. Skips whatever `addEntry` itself refuses (an
-   * item with no figures can't exist here, since `dbGetSavedMeals` already
+   * re-amounting any of them. **Each food is measured as it stands now**
+   * (`currentSavedMeal`), so a panel corrected since the meal was saved is the
+   * figure it logs, and only then multiplied by `servings` (`scaleSavedMeal`).
+   * Skips whatever `addEntry` itself refuses (an item with no figures can't exist here, since `dbGetSavedMeals` already
    * dropped it on read, but the check costs nothing to keep in step with it).
    */
   logMeal: (
@@ -58,9 +62,11 @@ interface SavedMealsStore {
      * and `undoable: false` keeps the entries out of shake-to-undo, for that
      * caller: the completion already has the undo bar. `mealPlanEntryId` links
      * each entry to the planned meal it answers, for a caller that already
-     * knows which one (`LogMealEntrySheet`).
+     * knows which one (`LogMealEntrySheet`). `servings` logs the meal that many
+     * times over (a task's `logSavedMealServings`), multiplied after each
+     * food's figures are brought up to date.
      */
-    opts?: { taskId?: string; undoable?: boolean; mealPlanEntryId?: string | null },
+    opts?: { taskId?: string; undoable?: boolean; mealPlanEntryId?: string | null; servings?: number },
   ) => FoodLogEntry[];
 }
 
@@ -118,8 +124,9 @@ export const useSavedMealsStore = create<SavedMealsStore>((set, get) => ({
     return true;
   },
 
-  logMeal(meal, slot, at, opts) {
+  logMeal(saved, slot, at, opts) {
     const addEntry = useFoodLogStore.getState().addEntry;
+    const meal = scaleSavedMeal(currentSavedMeal(saved, savedMealSources(), at), opts?.servings ?? 1);
     const written: FoodLogEntry[] = [];
     for (const item of meal.items) {
       const entry = addEntry({
@@ -145,3 +152,22 @@ export const useSavedMealsStore = create<SavedMealsStore>((set, get) => ({
     return written;
   },
 }));
+
+/**
+ * What a saved meal's foods are measured against, read from the stores as they
+ * are now. `useCurrentSavedMeals` reads the same four lists for the sheets that
+ * show a meal before it is logged, so the screen and the log read one answer.
+ */
+function savedMealSources(): SavedMealSources {
+  // Required at the call, as the grocery store requires this one: both stores
+  // are heavy, and a saved meal only needs them at the moment it is logged.
+  const { useGroceryStore } = require('./useGroceryStore') as typeof import('./useGroceryStore');
+  const { useRecipeStore } = require('./useRecipeStore') as typeof import('./useRecipeStore');
+  const grocery = useGroceryStore.getState();
+  return {
+    items: grocery.items,
+    products: grocery.itemProducts,
+    itemSubs: grocery.itemSubs,
+    recipes: useRecipeStore.getState().recipes,
+  };
+}

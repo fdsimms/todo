@@ -587,6 +587,8 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/savedFocus.ts` — SAVED_FOCUS_SETTING, MAX_SAVED_FOCUS, normalizeWindow, normalizeSavedFocus, parseSavedFocusSessions, savedFocusNameKey, savedFocusNameTaken, describeFilter, matchesFilter, focusOfferFor, +1 more
 - `src/utils/savedFocusQueue.ts` — savedFocusQueue
 - `src/utils/savedLinks.ts` — SAVED_LINKS_KEY, SAVED_LINKS_LIMIT, SavedLink, savedLinkKey, parseSavedLinks, isChipUrl, canSaveLink, suggestLinkName, addSavedLink, renameSavedLink, +7 more
+- `src/utils/savedMealFigures.ts` — SavedMealSources, CurrentSavedMealItem, currentSavedMealItems, currentSavedMeal, currentSavedMeals
+- `src/utils/savedMealItem.ts` — savedMealItemAsEntry, withExtraAmounts
 - `src/utils/savedMealReview.ts` — ReviewLine, reviewLinesFor, ItemAmountEdit, itemAmountEdit, withoutMultipleLead, ESTIMATE_CHOICES, ItemChange, itemAtAmount, itemAtEstimateFactor, replaceLine, +8 more
 - `src/utils/savedMealScale.ts` — SERVINGS_STEP, SERVINGS_RANGE, savedMealServings, describeServings, scaleSavedMealItem, scaleSavedMeal
 - `src/utils/savedPlaces.ts` — SAVED_PLACES_KEY, SAVED_PLACES_LIMIT, SAVED_PLACE_SUGGEST_MIN_LENGTH, SavedPlace, savedPlaceKey, parseSavedPlaces, SavedPlaceInput, addSavedPlace, renameSavedPlace, savedPlaceNameTaken, +8 more
@@ -914,6 +916,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/hooks/useCommitHandler.ts` — useCommitHandler
 - `src/hooks/useCookModeLink.ts` — useCookModeLink
 - `src/hooks/useCopyToClipboard.ts` — COPIED_TICK_MS, useCopyToClipboard
+- `src/hooks/useCurrentSavedMeals.ts` — useCurrentSavedMeals
 - `src/hooks/useDebouncedValue.ts` — useDebouncedValue
 - `src/hooks/useDeletedDoseUndo.ts` — useDeletedDoseUndo
 - `src/hooks/useDestinationForecast.ts` — DestinationForecastLines, useDestinationForecast

@@ -1633,8 +1633,25 @@ export interface Replica {
   duplicateFoodEntry(id: string, at: Date, amount?: FoodAmount): FoodLogEntry;
   /** Saved meals: several foods logged together under a name, newest first. */
   savedMeals(): SavedMeal[];
+  /**
+   * Saved meals with each food as it would log now (`currentSavedMealItems`): a
+   * catalog item, a product or a recipe measured again at its saved amount, and
+   * `current: false` for one that keeps the figures it was saved with.
+   */
+  savedMealsNow(): { meal: SavedMeal; foods: { item: SavedMeal['items'][number]; current: boolean }[] }[];
   /** A saved meal from logged entries, as the bulk bar's "Save as meal". */
   saveMealFromEntries(name: string, entryIds: string[]): SavedMeal;
+  /**
+   * Each food as `currentSavedMealItems` measures it against the database now,
+   * for a caller building a saved meal from foods rather than entries
+   * (`save_meal`), so what it saves is what the meal will log.
+   */
+  measureSavedMealItems(items: SavedMeal['items']): { item: SavedMeal['items'][number]; current: boolean }[];
+  /**
+   * Save foods as a meal, as `useSavedMealsStore.addMeal` does, or with `id`
+   * replace an existing meal's foods (`replaceItems`). Refuses an empty list.
+   */
+  saveMeal(input: { id?: string; name?: string; items: SavedMeal['items'] }): { meal: SavedMeal; created: boolean };
   /** Log every food in a saved meal at one moment and meal, as tapping it in the food log does. */
   logSavedMeal(id: string, slot: MealSlot | null, at: Date): FoodLogEntry[];
   deleteSavedMeal(id: string): SavedMeal;
@@ -2802,6 +2819,20 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
     return dish
       ? { total: dish.total, perServing: recipeNutrition.perServing(dish), servings: dish.servings, cookedGrams: mealLog.cookedDishGrams(recipe.cookedWeightG, 1) }
       : null;
+  }
+
+  function savedMealFigures(): typeof import('../../src/utils/savedMealFigures') {
+    return require('../../src/utils/savedMealFigures') as typeof import('../../src/utils/savedMealFigures'); // eslint-disable-line @typescript-eslint/no-require-imports
+  }
+
+  /** What a saved meal's foods are measured against, read from the database as it is now. */
+  function savedMealSourcesNow(): import('../../src/utils/savedMealFigures').SavedMealSources {
+    return {
+      items: db.dbGetAllGroceryItems(),
+      products: db.dbGetAllItemProducts(),
+      recipes: db.dbGetAllRecipes(),
+      itemSubs: db.dbGetAllItemSubLinks(),
+    };
   }
 
   /** An entry that can be moved or copied: not water, which is one entry a day stepped up a glass at a time. */
@@ -5944,6 +5975,14 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
       return db.dbGetSavedMeals();
     },
 
+    savedMealsNow() {
+      const sources = savedMealSourcesNow();
+      return db.dbGetSavedMeals().map(meal => ({
+        meal,
+        foods: savedMealFigures().currentSavedMealItems(meal.items, sources),
+      }));
+    },
+
     saveMealFromEntries(name: string, entryIds: string[]): SavedMeal {
       if (!name.trim()) throw new Error('A saved meal needs a name.');
       if (entryIds.length === 0) throw new Error('Name the entries to save together.');
@@ -5972,9 +6011,30 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
       return meal;
     },
 
+    measureSavedMealItems(items) {
+      return savedMealFigures().currentSavedMealItems(items, savedMealSourcesNow());
+    },
+
+    saveMeal({ id, name, items }) {
+      if (items.length === 0) throw new Error('A saved meal needs at least one food.');
+      if (id) {
+        const existing = db.dbGetSavedMeals().find(m => m.id === id);
+        if (!existing) throw new Error(`No saved meal with id ${id}.`);
+        db.dbUpdateSavedMealItems(id, items);
+        return { meal: { ...existing, items }, created: false };
+      }
+      const trimmed = name?.trim() ?? '';
+      if (!trimmed) throw new Error('A saved meal needs a name.');
+      const meal: SavedMeal = { id: generateId(), name: trimmed, items, createdAt: new Date().toISOString() };
+      db.dbInsertSavedMeal(meal);
+      return { meal, created: true };
+    },
+
     logSavedMeal(id: string, slot: MealSlot | null, at: Date): FoodLogEntry[] {
-      const meal = db.dbGetSavedMeals().find(m => m.id === id);
-      if (!meal) throw new Error(`No saved meal with id ${id}.`);
+      const saved = db.dbGetSavedMeals().find(m => m.id === id);
+      if (!saved) throw new Error(`No saved meal with id ${id}.`);
+      // Each food as it stands now, as the app's `logMeal` measures it.
+      const meal = savedMealFigures().currentSavedMeal(saved, savedMealSourcesNow(), at);
       const written: FoodLogEntry[] = [];
       db.dbTransaction(() => {
         for (const item of meal.items) {

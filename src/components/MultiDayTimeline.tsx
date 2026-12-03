@@ -53,7 +53,6 @@ const MORE_CHEVRON = 12;
 const UNTIMED_ICON = 11;
 /** A rail's header, drawn a line tall; its line starts at its foot. */
 const RAIL_HEADER_HEIGHT = Math.max(MIN_BLOCK_HEIGHT, (RAIL_HEADER_MINUTES / 60) * HOUR_HEIGHT - BLOCK_GAP);
-/** How many all-day events a column shows before the rest are a count. */
 /** How long a new event made by a long-press that never moved is, in minutes. */
 const PLACEHOLDER_MINUTES = 60;
 /**
@@ -289,9 +288,6 @@ export function MultiDayTimeline({
             const cascade = narrow
               ? column.timeline.entries.map(() => ({ depth: 0, order: 0, overlays: false, visibleMinutes: null, split: true }))
               : cascadeEntries(column.timeline.entries);
-            // A day with an all-day event gets a line down its left edge, so
-            // one that is folded away in the header is still noticed.
-            const shift = column.timeline.allDay.length > 0 ? RAIL_STEP : 0;
             return (
               <View key={column.key} style={[styles.column, index > 0 && styles.columnDivided]}>
                 {(onPressSlot || onCreateRange) && (
@@ -315,16 +311,6 @@ export function MultiDayTimeline({
                       : undefined}
                   />
                 )}
-                {shift > 0 && (
-                  <View
-                    pointerEvents="none"
-                    accessibilityElementsHidden
-                    importantForAccessibility="no"
-                    style={styles.allDayRail}
-                  />
-                )}
-                {/* Everything else starts one slot in from that line. */}
-                <View style={[StyleSheet.absoluteFill, { left: shift }]} pointerEvents="box-none">
                 {/* A long entry's line down the column's left edge, under its
                     header. Not a touch target: too thin to aim at, and the
                     header is one. */}
@@ -379,8 +365,8 @@ export function MultiDayTimeline({
                   // The title keeps two lines for itself so a long one isn't cut to make room.
                   // The full "N calendars" pill takes a row of its own at the foot, so the address can't run under it.
                   const blockWidth = placement.split && columnWidth > 0
-                    ? laneBox(entry, columnWidth - shift, RAIL_STEP).width
-                    : columnWidth > 0 ? columnWidth - shift - inset - placement.depth * CASCADE_STEP : Infinity;
+                    ? laneBox(entry, columnWidth, RAIL_STEP).width
+                    : columnWidth > 0 ? columnWidth - inset - placement.depth * CASCADE_STEP : Infinity;
                   const badgeLayout = entry.calendarCount > 1 && !isRail
                     ? mergedBadgeLabel(entry.calendarCount, blockHeight, blockWidth).layout
                     : 'none';
@@ -424,7 +410,7 @@ export function MultiDayTimeline({
                           height: blockHeight,
                           ...(placement.split
                             ? columnWidth > 0
-                              ? laneBox(entry, columnWidth - shift, RAIL_STEP)
+                              ? laneBox(entry, columnWidth, RAIL_STEP)
                               : { left: `${100 * entry.laneLeft}%` as const, width: `${100 * entry.laneWidth}%` as const }
                             : { left: inset + placement.depth * CASCADE_STEP, right: 0, zIndex: placement.order }),
                         },
@@ -547,7 +533,6 @@ export function MultiDayTimeline({
                     <View style={styles.nowRule} />
                   </View>
                 )}
-                </View>
               </View>
             );
           })}
@@ -575,16 +560,18 @@ interface HeaderProps {
 export function MultiDayHeader({ columns, eventColor, onPressDay, onPressAllDay, onPressUntimed, narrow = false }: HeaderProps) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
-  // Folded, one row of all-day events and a pill for the rest; the screen
-  // keys this component on the first day, so paging folds it again.
+  // Folded, one row of all-day events and, under each day with more, a
+  // "+N more" that unfolds them; the screen keys this component on the first
+  // day, so paging folds it again.
   const [expanded, setExpanded] = useState(false);
-  const { rows: allDayRows, more } = useMemo(() => {
+  const { rows: allDayRows, more, hidden } = useMemo(() => {
     const days = columns.map(c => c.timeline.allDay);
     const all = layoutAllDay(days, Number.MAX_SAFE_INTEGER);
     const first = layoutAllDay(days, 1);
     const total = all.rows.reduce((n, r) => n + r.length, 0);
-    return { rows: { all: all.rows, first: first.rows }, more: total - (first.rows[0]?.length ?? 0) };
+    return { rows: { all: all.rows, first: first.rows }, more: total - (first.rows[0]?.length ?? 0), hidden: first.hidden };
   }, [columns]);
+  const toggleExpanded = () => { haptics.tap(); animateLayout(); setExpanded(e => !e); };
   const shownRows = expanded ? allDayRows.all : allDayRows.first;
   const showCaptions = columns.some(c => c.untimed > 0);
 
@@ -660,13 +647,12 @@ export function MultiDayHeader({ columns, eventColor, onPressDay, onPressAllDay,
                   <HoverTouchable
                     style={styles.moreToggle}
                     activeOpacity={interaction.activeOpacity}
-                    onPress={() => { haptics.tap(); animateLayout(); setExpanded(e => !e); }}
+                    onPress={toggleExpanded}
                     accessibilityRole="button"
                     accessibilityLabel={expanded
                       ? 'Show fewer all-day events'
                       : `${more} more all-day ${more === 1 ? 'event' : 'events'}. Shows them all.`}
                   >
-                    {!expanded && <Text style={styles.moreToggleText}>+{more}</Text>}
                     <Ionicons name={expanded ? 'chevron-up' : 'chevron-down'} size={MORE_CHEVRON} color={colors.textSecondary} />
                   </HoverTouchable>
                 )}
@@ -675,6 +661,30 @@ export function MultiDayHeader({ columns, eventColor, onPressDay, onPressAllDay,
             </View>
           );
         })}
+        {/* Folded, each day says how many of its own are hidden, so the day
+            they're on shows at a glance. */}
+        {!expanded && more > 0 && (
+          <View style={styles.offAxisRow}>
+            <View style={styles.gutter} />
+            {columns.map((column, index) => (
+              <View key={column.key} style={styles.offAxisCell}>
+                {hidden[index] > 0 && (
+                  <HoverTouchable
+                    style={styles.untimedChip}
+                    activeOpacity={interaction.activeOpacity}
+                    onPress={toggleExpanded}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${hidden[index]} more all-day ${hidden[index] === 1 ? 'event' : 'events'} on ${format(column.date, 'EEEE')}. Shows them all.`}
+                  >
+                    <Text style={styles.hiddenText} numberOfLines={1}>
+                      {narrow ? `+${hidden[index]}` : `+${hidden[index]} more`}
+                    </Text>
+                  </HoverTouchable>
+                )}
+              </View>
+            ))}
+          </View>
+        )}
         {showCaptions && (
           <View style={styles.offAxisRow}>
             <View style={styles.gutter} />
@@ -796,8 +806,8 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     fontWeight: fontWeight.semibold,
     color: colors.text,
   },
-  // The fold toggle, in the gutter beside the first all-day row. Its chevron is
-  // centered on the pill, with the count to its left only while folded.
+  // The fold toggle, in the gutter beside the first all-day row: a chevron,
+  // since each day's "+N more" under the row carries the counts.
   moreToggle: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -809,10 +819,13 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     borderRadius: radius.sm,
     backgroundColor: colors.bgSecondary,
   },
-  moreToggleText: {
+  // A day's "+N more", in the untimed chip's shape but grey, so it reads as a
+  // count of what's folded rather than as a way into the day's tasks.
+  hiddenText: {
     fontSize: font.xxs,
     fontWeight: fontWeight.semibold,
     color: colors.textSecondary,
+    textAlign: 'center',
   },
   untimedChip: {
     borderRadius: radius.sm,
@@ -873,16 +886,6 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   },
   // A long entry's line (TimelineEntry.rail), in the color its block's edge would have been.
   // Square at the top, where it meets its header's edge.
-  // An all-day event somewhere on the day, in the column's own left edge.
-  allDayRail: {
-    position: 'absolute',
-    left: 0,
-    top: 0,
-    bottom: 0,
-    width: RAIL_WIDTH,
-    borderRadius: RAIL_WIDTH / 2,
-    backgroundColor: colors.accent,
-  },
   railLine: {
     position: 'absolute',
     width: RAIL_WIDTH,

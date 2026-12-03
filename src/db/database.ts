@@ -10277,6 +10277,16 @@ export function dbCountFoodLogEntries(): number {
   return row?.n ?? 0;
 }
 
+function savedMealExtraOf(raw: unknown): { extra?: SavedMealItem['extra'] } {
+  if (!raw || typeof raw !== 'object') return {};
+  const extra: NonNullable<SavedMealItem['extra']> = {};
+  for (const key of NUTRIENT_KEYS) {
+    const value = (raw as Record<string, unknown>)[key];
+    if (typeof value === 'number' && Number.isFinite(value)) extra[key] = value;
+  }
+  return Object.keys(extra).length > 0 ? { extra } : {};
+}
+
 /**
  * Reads a saved meal's items back out of its JSON blob, resolve-or-shrug per
  * item the way rowToFoodLogEntry reads a nutrition panel: an item whose
@@ -10310,6 +10320,10 @@ function rowToSavedMeal(row: Record<string, unknown>): SavedMeal | null {
             // the item: the helping is still whole, which is the same call
             // rowToFoodLogEntry makes for the entry's own column.
             sourcePanel: parseFoodNutrition(JSON.stringify(r.sourcePanel ?? null)),
+            // What the food is made up with (`SavedMealItem.extra`). Only the
+            // nutrient keys with a finite figure are kept, and none reads as
+            // absent, which is every meal saved before it existed.
+            ...savedMealExtraOf(r.extra),
           };
         })
         .filter((i): i is SavedMealItem => i !== null);

@@ -25,6 +25,7 @@ import { mealPickerShelves, pickerSavedMeals } from '../utils/mealPicker';
 import { useRecipeStore } from '../store/useRecipeStore';
 import { useLeftoverStore } from '../store/useLeftoverStore';
 import { useSavedMealsStore } from '../store/useSavedMealsStore';
+import { useCurrentSavedMeals } from '../hooks/useCurrentSavedMeals';
 import { savedMealCalories } from '../utils/foodLog';
 import { rankRecipes, describeRecipe, cleanRecipeName, sharedRecipeNameKeys } from '../utils/recipeUtils';
 import { recipeMap } from '../utils/recipeComponents';
@@ -171,7 +172,7 @@ export function RecipePickerSheet({ visible, dayKey, dayLabel, defaultSlot, forc
   const sharedNames = useMemo(() => sharedRecipeNameKeys(recipes), [recipes]);
   const libraryById = useMemo(() => recipeMap(recipes), [recipes]);
   const leftovers = useLeftoverStore(useShallow(s => s.leftovers));
-  const savedMeals = useSavedMealsStore(useShallow(s => s.meals));
+  const savedMeals = useCurrentSavedMeals(useSavedMealsStore(useShallow(s => s.meals)));
   const { query, clear: clearQuery, props: filterField, inputRef: searchInputRef } = useFilterField();
   const [slot, setSlot] = useState<MealSlot>(defaultSlot);
   // The day being planned now, which the week's chips move; opens on `dayKey`.

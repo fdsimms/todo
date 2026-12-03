@@ -56,6 +56,7 @@ import {
 import { creditedKeys, foodLogRecency, rankByRecency } from '../utils/foodLogRecents';
 import { COUNT_PLACES, MAX_ESTIMATE_MULTIPLE, describeEstimateCount, estimateCountNoun, savedMealAmounts, savedMealsMatching, scalePanelToAmount, wholeEstimate } from '../utils/foodLog';
 import { useSavedMealsStore } from '../store/useSavedMealsStore';
+import { useCurrentSavedMeals } from '../hooks/useCurrentSavedMeals';
 import { formatQuantityAmount } from '../utils/quantity';
 import { UNANSWERED } from '../utils/itemEither';
 import { perServing, recipeNutrition } from '../utils/recipeNutrition';
@@ -275,7 +276,7 @@ export function EstimatePanel({ description: rawDescription, onDescriptionChange
   const addEntry = useFoodLogStore(s => s.addEntry);
   const recentEntries = useFoodLogStore(s => s.recentEntries);
   const recipes = useRecipeStore(s => s.recipes);
-  const savedMeals = useSavedMealsStore(s => s.meals);
+  const savedMeals = useCurrentSavedMeals(useSavedMealsStore(s => s.meals));
   // Every recipe, so a composed dish counts its components — see the same
   // map in FoodLogEntrySheet.
   const recipesById = useMemo(() => new Map(recipes.map(r => [r.id, r])), [recipes]);

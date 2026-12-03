@@ -8,6 +8,7 @@ import {
   wholeEstimate,
 } from './foodLog';
 import { OUT_OF_IT_UNTIL } from './grocerySuggest';
+import { savedMealItemAsEntry, withExtraAmounts } from './savedMealItem';
 
 /**
  * Looking over a saved meal before it is logged: change an amount, drop a food,
@@ -46,28 +47,6 @@ export function reviewLinesFor(meal: SavedMeal): ReviewLine[] {
   return meal.items.map((item, i) => ({ key: `item-${i}`, item, removed: false, fromMeal: true }));
 }
 
-/** An item read as the entry logging it would write, for the rules that take an entry. */
-function itemAsEntry(item: SavedMealItem): FoodLogEntry {
-  return {
-    id: 'review',
-    dayKey: '',
-    atISO: '',
-    slot: null,
-    label: item.label,
-    recipeId: item.recipeId,
-    itemId: item.itemId,
-    productId: item.productId,
-    mealPlanEntryId: null,
-    quantity: item.quantity,
-    grams: item.grams,
-    nutrition: item.nutrition,
-    sourcePanel: item.sourcePanel ?? null,
-    healthSampleIds: [],
-    sortOrder: 0,
-    createdAt: '',
-  };
-}
-
 /** How an item's amount can be changed before it is logged. */
 export type ItemAmountEdit =
   /** A typed amount, measured against the food's own panel ("170 g", "2 servings"). */
@@ -79,7 +58,7 @@ export type ItemAmountEdit =
 
 /** Which kind of change an item's amount takes, and what an amount field opens on. */
 export function itemAmountEdit(item: SavedMealItem): ItemAmountEdit {
-  const entry = itemAsEntry(item);
+  const entry = savedMealItemAsEntry(item);
   if (wholeEstimate(entry)) return { kind: 'estimate' };
   if (item.recipeId) {
     return { kind: 'none', reason: 'A dish’s amount is rebuilt from its recipe. Remove it and add the dish again to change it.' };
@@ -120,7 +99,7 @@ export function itemAtAmount(
   amount: string,
   panelFor: (item: SavedMealItem) => FoodNutrition | null,
 ): ItemChange {
-  const entry = itemAsEntry(item);
+  const entry = savedMealItemAsEntry(item);
   const linked = !!(item.itemId || item.productId);
   const result = remeasureEntry(entry, linked ? panelFor(item) : null, amount);
   if (!result.ok) return { ok: false, reason: result.reason };
@@ -130,7 +109,7 @@ export function itemAtAmount(
 
 /** An estimated item at a multiple of the whole it described. */
 export function itemAtEstimateFactor(item: SavedMealItem, factor: number): ItemChange {
-  const patch = estimateAmountPatch(itemAsEntry(item), factor);
+  const patch = estimateAmountPatch(savedMealItemAsEntry(item), factor);
   if (!patch) return { ok: false, reason: 'That amount can’t be applied to this food.' };
   return {
     ok: true,
@@ -152,7 +131,9 @@ function withMeasurement(
     ...rest,
     quantity: m.quantity,
     grams: m.grams,
-    nutrition: m.nutrition,
+    // What the food is made up with, put back on top of its own figures
+    // (`SavedMealItem.extra`), as logging the meal does.
+    nutrition: withExtraAmounts(m.nutrition, item.extra),
     // Written only when there is one, which leaves an ordinary item's stored
     // JSON exactly as it was (the `addFromEntries` rule).
     ...(m.sourcePanel ? { sourcePanel: m.sourcePanel } : {}),
