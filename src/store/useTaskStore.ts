@@ -37,6 +37,8 @@ import {
   dbRemoveTagFromAllTasks,
   dbMarkTaskSeen,
   dbTransaction,
+  dbLogQuotaTap,
+  dbUndoQuotaTap,
   dbGetMealPlanEntries,
   dbGetMealSkipsSince,
   dbGetMealPlanEntry,
@@ -48,6 +50,8 @@ import {
   dbClearRuleMarks,
   dbGetDeviceId,
 } from '../db/database';
+// How many logged units' times a target remembers; a week holds far fewer, and a water target's day is the long case.
+import { QUOTA_TAP_HISTORY } from '../utils/quotaLedger';
 import { SYNC_ENABLED_SETTING } from '../db/syncTracking';
 import { useSettingsStore } from './useSettingsStore';
 import { useWidgetCompletionStore } from './useWidgetCompletionStore';
@@ -1662,8 +1666,6 @@ let autoCompleteTimer: ReturnType<typeof setTimeout> | null = null;
 // change or a filter mid-window — where the release would otherwise never come.
 const QUOTA_HOLD_BACKSTOP_MS = 30000;
 
-/** How many logged units' times a target remembers; a week holds far fewer, and a water target's day is the long case. */
-const QUOTA_TAP_HISTORY = 50;
 let quotaHoldTimer: ReturnType<typeof setTimeout> | null = null;
 // Ids of tasks completed while pinned, whose pin should be cleared once the
 // completion hold above expires — keeps a pinned row from vanishing out of
@@ -5970,12 +5972,13 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
     // Logging never waits on the countdown, which only says when it's ready.
     const hadCountdown = task.timerStartedAt !== null || task.timerElapsedSeconds > 0;
     if (hadCountdown) cancelTimerAlarm(id);
+    const tappedAt = new Date().toISOString();
     const updated = {
       ...task,
       progressCount: task.progressCount + 1,
       // What quotaRestAfterLog reads to rest the row until the next day.
       quotaLoggedDayKey: getCurrentLogicalDayKey(),
-      quotaTapTimes: [...(task.quotaTapTimes ?? []), new Date().toISOString()].slice(-QUOTA_TAP_HISTORY),
+      quotaTapTimes: [...(task.quotaTapTimes ?? []), tappedAt].slice(-QUOTA_TAP_HISTORY),
       ...(hadCountdown ? { timerStartedAt: null, timerElapsedSeconds: 0 } : {}),
       // streakDate is stamped too: the first unit of a task that has never
       // completed would otherwise leave a total with no date to read it by.
@@ -5983,14 +5986,22 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
         ? { streakCount: task.streakCount + 1, streakDate: task.streakDate ?? getCurrentDayStart().toISOString() }
         : {}),
     };
-    dbUpdateTask(updated);
+    // The tap is a row of its own (`quota_changes`, utils/quotaLedger.ts), so
+    // a unit logged on another phone while the two were apart adds to this
+    // one at the next sync instead of being overwritten by it. Written first,
+    // so the task row's new count is already accounted for.
+    let tapId = '';
+    dbTransaction(() => {
+      tapId = dbLogQuotaTap(id, tappedAt, countsUnits(task) ? 1 : 0);
+      dbUpdateTask(updated, task);
+    });
     set(s => ({ tasks: withTaskReplaced(s.tasks, id, updated) }));
     // Paid per tap (Task.coinsPerTap): this tap's share of the base coins now,
     // the rest at the completion. The tap that reaches the target took the
     // branch above, so this is never the completing one.
     if (task.coinsPerTap && earnsCoins(task) && updated.targetCount) {
       useRewardStore.getState().recordTap(
-        id, updated.progressCount, coinsForTap(task, updated.progressCount, updated.targetCount), displayTitleFor(task),
+        id, tapId, coinsForTap(task, updated.progressCount, updated.targetCount), displayTitleFor(task),
       );
     }
     // Same reasoning as the dose below: a daily target is several units, not
@@ -6120,11 +6131,16 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
       quotaTapTimes: (task.quotaTapTimes ?? []).slice(0, -1),
       ...(countsUnits(task) && task.streakCount > 0 ? { streakCount: task.streakCount - 1 } : {}),
     };
-    dbUpdateTask(updated);
+    // A row of its own, as logQuotaUnit's tap is, naming the tap it takes back.
+    let undoneTap: string | null = null;
+    dbTransaction(() => {
+      undoneTap = dbUndoQuotaTap(id, new Date().toISOString(), updated.streakCount - task.streakCount);
+      dbUpdateTask(updated, task);
+    });
     set(s => ({ tasks: withTaskReplaced(s.tasks, id, updated) }));
     // The tap's coins go with it. Not gated on coinsPerTap: switching the
     // setting off after a tap was paid must still let the undo take it back.
-    useRewardStore.getState().takeBackTap(id, task.progressCount);
+    useRewardStore.getState().takeBackTap(id, undoneTap, task.progressCount);
     // The unit being taken back is the dose that unit recorded, and only that
     // one — the day's earlier doses were still taken.
     const unitDose = medicationFor(task);

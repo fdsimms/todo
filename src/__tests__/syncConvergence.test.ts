@@ -377,6 +377,91 @@ function compactingICloud(compactAfter: number) {
   return cloud;
 }
 
+/** A daily target's count on one device. */
+function countOf(d: Device, id: string): number {
+  return d.db.dbGetAllTasks().find(t => t.id === id)!.progressCount;
+}
+
+/** One unit logged the way `logQuotaUnit` writes it: the tap's row, then the task row. */
+function tap(d: Device, id: string): void {
+  later();
+  const task = d.db.dbGetAllTasks().find(t => t.id === id)!;
+  const at = new Date().toISOString();
+  d.db.dbTransaction(() => {
+    d.db.dbLogQuotaTap(id, at, 0);
+    d.db.dbUpdateTask({ ...task, progressCount: task.progressCount + 1, quotaTapTimes: [...(task.quotaTapTimes ?? []), at] }, task);
+  });
+}
+
+/** One unit taken back the way `unlogQuotaUnit` writes it. */
+function untap(d: Device, id: string): void {
+  later();
+  const task = d.db.dbGetAllTasks().find(t => t.id === id)!;
+  d.db.dbTransaction(() => {
+    d.db.dbUndoQuotaTap(id, new Date().toISOString(), 0);
+    d.db.dbUpdateTask({ ...task, progressCount: task.progressCount - 1, quotaTapTimes: (task.quotaTapTimes ?? []).slice(0, -1) }, task);
+  });
+}
+
+describe('a daily target logged on two devices apart', () => {
+  it('counts every tap, not the last device\'s count', async () => {
+    const cloud = fakeICloud();
+    const phone = newDevice('phone');
+    const watch = newDevice('watch');
+    addTask(phone, 'w', 'Water', { target_count: 8, progress_count: 1 });
+    await settle(cloud, phone, watch);
+
+    tap(phone, 'w');
+    tap(watch, 'w');
+    tap(watch, 'w');
+    await settle(cloud, phone, watch);
+
+    expect(countOf(phone, 'w')).toBe(4);
+    expect(countOf(watch, 'w')).toBe(4);
+  });
+
+  it('an undo takes back one tap, however many devices undo it', async () => {
+    const cloud = fakeICloud();
+    const phone = newDevice('phone');
+    const watch = newDevice('watch');
+    addTask(phone, 'w', 'Water', { target_count: 8 });
+    await settle(cloud, phone, watch);
+    tap(phone, 'w');
+    tap(phone, 'w');
+    await settle(cloud, phone, watch);
+
+    // Both take back the same (latest) tap while apart, and the watch logs another.
+    untap(phone, 'w');
+    untap(watch, 'w');
+    tap(watch, 'w');
+    await settle(cloud, phone, watch);
+
+    expect(countOf(phone, 'w')).toBe(2);
+    expect(countOf(watch, 'w')).toBe(2);
+  });
+
+  it('a count set outright (a new day) starts over, and later taps add to it', async () => {
+    const cloud = fakeICloud();
+    const phone = newDevice('phone');
+    const watch = newDevice('watch');
+    addTask(phone, 'w', 'Water', { target_count: 8 });
+    await settle(cloud, phone, watch);
+    tap(phone, 'w');
+    tap(watch, 'w');
+    await settle(cloud, phone, watch);
+    expect(countOf(phone, 'w')).toBe(2);
+
+    later();
+    const task = phone.db.dbGetAllTasks().find(t => t.id === 'w')!;
+    phone.db.dbUpdateTask({ ...task, progressCount: 0, quotaTapTimes: [] }, task);
+    tap(watch, 'w');
+    await settle(cloud, phone, watch);
+
+    expect(countOf(phone, 'w')).toBe(1);
+    expect(countOf(watch, 'w')).toBe(1);
+  });
+});
+
 describe('a device erased to join, so the phone stays the source', () => {
   async function eraseAndJoin(cloud: SyncTransport, d: Device): Promise<string> {
     later();

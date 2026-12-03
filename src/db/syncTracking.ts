@@ -97,6 +97,10 @@ export const SYNC_TRACKED_TABLES: readonly SyncTable[] = [
   // edit to one rule on each of two phones keeps both. Rule ids are base36,
   // derived, or a fixed `default-…` id, none holding KEY_SEPARATOR.
   { name: 'rules', key: ['list', 'id'] },
+  // A daily target's count as change records (database.ts, quota_changes;
+  // utils/quotaLedger.ts): one row per tap, undo or outright set, so two
+  // phones' taps add up instead of one count overwriting the other.
+  { name: 'quota_changes', key: ['id'] },
   // Workouts (docs/arch/workouts.md). Custom exercises, routines and programs
   // are plans, and travel like any other synced data; a custom exercise's name
   // is a natural key (NATURAL_KEYS), so the same one made on two phones folds

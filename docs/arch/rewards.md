@@ -119,9 +119,12 @@ under the target in the task editor, shown only while rewards are on). Rules in 
   split: they ride the completion.
 - **The completion earns the total less what the taps were paid** (`tapCoinsPaid`), so switching the
   setting on or off mid-day, or logging past the target, can't pay twice or lose coins.
-- **A tap's entry is keyed by occurrence and tap number** (`spawnSeed.coinTap`), and undoing the tap
-  removes that entry whether or not the setting is still on. Unticking the completion removes only
-  its own entry, as before.
+- **A tap's entry is keyed by the tap's own row** (`spawnSeed.coinTapRow`, over the tap's
+  `quota_changes` id), and undoing the tap removes that entry whether or not the setting is still on.
+  It was keyed by occurrence and tap number (`spawnSeed.coinTap`), so two phones each logging the
+  second unit while apart wrote one id and one payment was lost at the next sync; `coinTap` is kept
+  only to take back a tap paid before taps had rows. Unticking the completion removes only its own
+  entry, as before.
 - **A short period keeps what its taps paid.** The quota rollover still earns and costs nothing, so
   coins already paid for taps stay: that is the point of paying per tap.
 - **It seeds from a template item** (`TemplateItem.coinsPerTap`) and is settable over MCP (`target.coinsPerTap`).

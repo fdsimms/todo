@@ -8,6 +8,10 @@
 
 import {
   initDatabase,
+  dbLogQuotaTap,
+  dbUndoQuotaTap,
+  dbQuotaTally,
+  dbPruneQuotaChanges,
   dbInsertExperiment,
   dbGetAllExperiments,
   dbUpdateExperiment,
@@ -776,6 +780,72 @@ describe('dbUpdateTask given the row as it was', () => {
 // A rule's "already judged this day" mark is a row of its own, so two phones
 // spending marks on different rules (or days) both keep theirs through sync,
 // where one JSON list of rules let the later write drop the other's.
+describe('daily-target change records', () => {
+  const kinds = (id: string) =>
+    (mockRawDb.prepare('SELECT kind FROM quota_changes WHERE task_id = ? ORDER BY at, id').all(id) as { kind: string }[]).map(r => r.kind);
+
+  it('writes nothing for a target nobody has logged yet', () => {
+    dbInsertTask(makeTask({ id: 'w', targetCount: 8 }));
+    expect(kinds('w')).toEqual([]);
+  });
+
+  it('starts a tap from the row\'s own count, and a tap\'s own write adds no set', () => {
+    const task = makeTask({ id: 'w', targetCount: 8, progressCount: 2 });
+    dbInsertTask(task);
+    expect(kinds('w')).toEqual(['set']);
+    mockRawDb.prepare('DELETE FROM quota_changes').run();
+
+    const at = '2026-12-03T09:00:00.000Z';
+    dbLogQuotaTap('w', at, 0);
+    dbUpdateTask({ ...task, progressCount: 3, quotaTapTimes: [at] }, task);
+    expect(kinds('w')).toEqual(['set', 'tap']);
+    expect(dbQuotaTally('w')).toEqual({ progressCount: 3, streakCount: 0, tapTimes: [at] });
+  });
+
+  it('records a count put somewhere outright as a set, with or without the row before', () => {
+    const task = makeTask({ id: 'w', targetCount: 8 });
+    dbInsertTask(task);
+    dbLogQuotaTap('w', '2026-12-03T09:00:00.000Z', 0);
+    const tapped = { ...task, progressCount: 1, quotaTapTimes: ['2026-12-03T09:00:00.000Z'] };
+    dbUpdateTask(tapped, task);
+
+    dbUpdateTask({ ...tapped, progressCount: 0, quotaTapTimes: [] });
+    expect(dbQuotaTally('w')!.progressCount).toBe(0);
+    expect(kinds('w')).toEqual(['set', 'tap', 'set']);
+  });
+
+  it('writes no set for an edit that leaves the count alone', () => {
+    const task = makeTask({ id: 'w', targetCount: 8, progressCount: 2 });
+    dbInsertTask(task);
+    dbUpdateTask({ ...task, title: 'Water, still' }, task);
+    dbUpdateTask({ ...task, title: 'Water, again' });
+    expect(kinds('w')).toEqual(['set']);
+  });
+
+  it('undoes the latest tap under an id derived from it', () => {
+    dbInsertTask(makeTask({ id: 'w', targetCount: 8 }));
+    const first = dbLogQuotaTap('w', '2026-12-03T09:00:00.000Z', 0);
+    const second = dbLogQuotaTap('w', '2026-12-03T10:00:00.000Z', 0);
+    expect(dbUndoQuotaTap('w', '2026-12-03T11:00:00.000Z', 0)).toBe(second);
+    expect(dbUndoQuotaTap('w', '2026-12-03T11:01:00.000Z', 0)).toBe(first);
+    expect(dbUndoQuotaTap('w', '2026-12-03T11:02:00.000Z', 0)).toBeNull();
+    expect(dbQuotaTally('w')!.progressCount).toBe(0);
+  });
+
+  it('prunes the rows of a task that is gone or finished before the cutoff', () => {
+    dbInsertTask(makeTask({ id: 'open', targetCount: 8 }));
+    dbInsertTask(makeTask({ id: 'done', targetCount: 8, completed: true, completedAt: '2026-11-01T09:00:00.000Z' }));
+    dbInsertTask(makeTask({ id: 'gone', targetCount: 8 }));
+    for (const id of ['open', 'done', 'gone']) dbLogQuotaTap(id, '2026-11-01T08:00:00.000Z', 0);
+    mockRawDb.prepare("DELETE FROM tasks WHERE id = 'gone'").run();
+
+    dbPruneQuotaChanges('2026-11-20T00:00:00.000Z');
+    expect(kinds('open')).toEqual(['set', 'tap']);
+    expect(kinds('done')).toEqual([]);
+    expect(kinds('gone')).toEqual([]);
+  });
+});
+
 describe('rule day marks', () => {
   it('spends a mark once, per list, rule, kind and day', () => {
     expect(dbRuleMarkSpent('weather', 'r1', 'fired', '2026-10-04')).toBe(false);

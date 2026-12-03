@@ -97,6 +97,8 @@ import type {
 import { HEALTH_TARGET_METRICS } from '../utils/healthTarget';
 import { DEFAULT_NUDGE_CADENCE_DAYS, LOG_MEAL_SLOTS, MEAL_SLOTS, NUTRIENT_KEYS, PERSON_NOTE_KINDS, RECIPE_MEAL_TYPES, RECIPE_SOURCE_TYPES, isReceiptStyle } from '../types';
 import { generateId } from '../utils/id';
+import { derivedId, spawnSeed } from '../utils/syncIds';
+import { latestLiveTap, quotaTally, tallyMatches, type QuotaChange, type QuotaTally } from '../utils/quotaLedger';
 import { cleanRack } from '../utils/dumbbellRack';
 import { isCookwareType } from '../utils/cookware';
 import type { PendingEstimate } from '../utils/estimateQueue';
@@ -991,6 +993,24 @@ function runInitDatabase(): void {
       body TEXT NOT NULL,
       PRIMARY KEY (list, id)
     );
+
+    -- A daily target's count, streak and tap times as change records, one row
+    -- per tap, undo or outright set (utils/quotaLedger.ts). The columns on the
+    -- task row are what these add up to, recomputed after every sync, so two
+    -- phones each logging a unit while apart both count. kind is set, tap or
+    -- undo; tap_times is a set's JSON list; undoes names the tap an undo takes
+    -- back; at orders the rows.
+    CREATE TABLE IF NOT EXISTS quota_changes (
+      id TEXT PRIMARY KEY NOT NULL,
+      task_id TEXT NOT NULL,
+      kind TEXT NOT NULL,
+      count INTEGER NOT NULL DEFAULT 0,
+      streak INTEGER NOT NULL DEFAULT 0,
+      tap_times TEXT,
+      undoes TEXT,
+      at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_quota_changes_task ON quota_changes (task_id);
 
     -- A recipe's nutrition estimate asked for with no connection — see
     -- utils/recipeEstimateQueue.ts. One row per recipe, device-local like
@@ -3207,6 +3227,10 @@ export const BACKUP_TABLES = [
   // id, which may dangle). A backup from before this table rebuilds them from
   // the settings rows it does carry (dbReplaceAllData).
   'rules',
+  // A daily target's change records name a task. A backup from before this
+  // table has none, and a task with none keeps its own columns until its next
+  // tap writes a starting row from them (dbLogQuotaTap).
+  'quota_changes',
   // Workouts, parents first: a routine names a program and exercises, a
   // session names a routine and a program, a set names a session and an
   // exercise. All of them are ids that may dangle (a set on a built-in
@@ -4276,6 +4300,9 @@ function applySyncChanges(payload: SyncPayload, transport?: string): ApplyReport
     // changes what it should be. Recomputed once at the end, after every table
     // and deletion, since a payload's tables arrive in no particular order.
     const groceryItemIds = new Set<string>();
+    // Tasks whose count a peer's row or change record may have moved, put back
+    // to what their change records add up to once every row is in.
+    const quotaTaskIds = new Set<string>();
     for (const [name, rows] of Object.entries(payload.tables)) {
       const table = trackedTable(name);
       if (!table) {
@@ -4369,6 +4396,8 @@ function applySyncChanges(payload: SyncPayload, transport?: string): ApplyReport
           report.taskIds.push(placed.row.id);
         }
         noteApplyWrite(name, rowKey);
+        if (name === 'tasks' && typeof placed.row.id === 'string') quotaTaskIds.add(placed.row.id);
+        if (name === 'quota_changes' && typeof placed.row.task_id === 'string') quotaTaskIds.add(placed.row.task_id);
         if (placed.folded) {
           if (local) updateRowStampNow(name, where, placed.row);
           else insertRowStampNow(name, placed.row);
@@ -4526,6 +4555,7 @@ function applySyncChanges(payload: SyncPayload, transport?: string): ApplyReport
 
     for (const id of groceryItemIds) resyncGroceryHomeColumns(id);
     if (groceryItemIds.size > 0) noteApplyWrite('grocery_items');
+    for (const id of recomputeQuotaTallies(quotaTaskIds)) noteApplyWrite('tasks', id);
   });
 
   return report;
@@ -4789,6 +4819,183 @@ export function dbClearRuleMarks(list: RuleMarkList, ruleId: string, kind?: Rule
 /** Drops marks for days before `beforeDayKey`. Only today's and tomorrow's are ever read. */
 export function dbPruneRuleMarks(beforeDayKey: string): void {
   db.runSync('DELETE FROM rule_day_marks WHERE day_key < ?', [beforeDayKey]);
+}
+
+// ==== Daily-target change records (quota_changes, utils/quotaLedger.ts) ====
+
+/** A task's change records, as `quotaTally` reads them. */
+function quotaChangesOf(taskId: string): QuotaChange[] {
+  return db
+    .getAllSync<{ id: string; kind: string; count: number; streak: number; tap_times: string | null; undoes: string | null; at: string }>(
+      'SELECT id, kind, count, streak, tap_times, undoes, at FROM quota_changes WHERE task_id = ?',
+      [taskId]
+    )
+    .map(r => ({
+      id: r.id,
+      kind: r.kind === 'set' || r.kind === 'undo' ? r.kind : 'tap',
+      count: Number(r.count) || 0,
+      streak: Number(r.streak) || 0,
+      tapTimes: parseIdList(r.tap_times),
+      undoes: r.undoes ?? null,
+      at: r.at,
+    }));
+}
+
+/** What a task's change records add up to, or null when it has none to start from. */
+export function dbQuotaTally(taskId: string): QuotaTally | null {
+  return quotaTallyOf(taskId);
+}
+
+function quotaTallyOf(taskId: string): QuotaTally | null {
+  return quotaTally(quotaChangesOf(taskId));
+}
+
+type QuotaColumns = Pick<Task, 'progressCount' | 'streakCount' | 'quotaTapTimes'>;
+
+function storedQuotaColumns(taskId: string): QuotaColumns | null {
+  const row = db.getFirstSync<{ progress_count: number | null; streak_count: number | null; quota_tap_times: string | null }>(
+    'SELECT progress_count, streak_count, quota_tap_times FROM tasks WHERE id = ?',
+    [taskId]
+  );
+  if (!row) return null;
+  return {
+    progressCount: Number(row.progress_count) || 0,
+    streakCount: Number(row.streak_count) || 0,
+    quotaTapTimes: parseIdList(row.quota_tap_times),
+  };
+}
+
+function insertQuotaSet(taskId: string, values: QuotaColumns, at: string, id: string = generateId()): void {
+  db.runSync(
+    `INSERT OR IGNORE INTO quota_changes (id, task_id, kind, count, streak, tap_times, undoes, at)
+     VALUES (?, ?, 'set', ?, ?, ?, NULL, ?)`,
+    [
+      id, taskId, values.progressCount, values.streakCount,
+      values.quotaTapTimes?.length ? JSON.stringify(values.quotaTapTimes) : null, at,
+    ]
+  );
+}
+
+/**
+ * Gives a task with no `set` row one from its own columns, dated at the epoch
+ * under a derived id, so the tap about to be written has a count to add to and
+ * two phones starting the same task write one row.
+ */
+function ensureQuotaBase(taskId: string): void {
+  const hasSet = db.getFirstSync(`SELECT 1 AS one FROM quota_changes WHERE task_id = ? AND kind = 'set'`, [taskId]);
+  if (hasSet) return;
+  const stored = storedQuotaColumns(taskId);
+  if (!stored) return;
+  insertQuotaSet(taskId, stored, OLDEST_STAMP, derivedId(spawnSeed.quotaBase(taskId)));
+}
+
+/**
+ * One unit logged on a daily target, at `at` (the instant the caller also
+ * appends to `quotaTapTimes`). `streak` is what the unit adds to the streak (1
+ * for a target that counts units, else 0). Returns the tap's id, which its coins
+ * are keyed by (`spawnSeed.coinTapRow`). Write it before the task row, so
+ * `dbUpdateTask` finds the row's new count already accounted for.
+ */
+export function dbLogQuotaTap(taskId: string, at: string, streak: number): string {
+  ensureQuotaBase(taskId);
+  const id = generateId();
+  db.runSync(
+    `INSERT INTO quota_changes (id, task_id, kind, count, streak, tap_times, undoes, at)
+     VALUES (?, ?, 'tap', 1, ?, NULL, NULL, ?)`,
+    [id, taskId, streak, at]
+  );
+  return id;
+}
+
+/**
+ * One unit taken back: the latest tap nothing has undone, under an id derived
+ * from it, or a bare -1 when every tap since the latest set is already undone
+ * (a count that came from a set). `streak` is what the undo takes off the
+ * streak when no tap is named (0 or -1); a named tap's own is taken back.
+ * Returns the tap undone, or null.
+ */
+export function dbUndoQuotaTap(taskId: string, at: string, streak: number): string | null {
+  ensureQuotaBase(taskId);
+  const tap = latestLiveTap(quotaChangesOf(taskId));
+  db.runSync(
+    `INSERT OR IGNORE INTO quota_changes (id, task_id, kind, count, streak, tap_times, undoes, at)
+     VALUES (?, ?, 'undo', -1, ?, NULL, ?, ?)`,
+    tap
+      ? [derivedId(spawnSeed.quotaUndo(tap.id)), taskId, -tap.streak, tap.id, at]
+      : [generateId(), taskId, streak, null, at]
+  );
+  return tap?.id ?? null;
+}
+
+/**
+ * Records a write that put a target's count, streak or tap times somewhere
+ * outright (a reset, a completion, a reopen, the water log), as a `set` row,
+ * so a sync's recompute starts from it rather than putting the old count back.
+ * Called by `dbInsertTask` and `dbUpdateTask` for every task with a target, and
+ * a no-op when nothing changed or when the rows already add up to the new
+ * values (a tap's own write, which `dbLogQuotaTap` recorded first).
+ */
+function noteQuotaWrite(task: Task, previous: QuotaColumns | null): void {
+  if (task.targetCount === null) return;
+  if (previous && tallyMatches(task, {
+    progressCount: previous.progressCount,
+    streakCount: previous.streakCount,
+    tapTimes: [...(previous.quotaTapTimes ?? [])],
+  })) return;
+  const tally = quotaTallyOf(task.id);
+  // A task that has never had a row and still holds nothing needs no start.
+  if (!tally && !previous && task.progressCount === 0 && !(task.quotaTapTimes?.length)) {
+    const any = db.getFirstSync('SELECT 1 AS one FROM quota_changes WHERE task_id = ?', [task.id]);
+    if (!any) return;
+  }
+  if (tallyMatches(task, tally)) return;
+  insertQuotaSet(task.id, task, new Date().toISOString());
+}
+
+/**
+ * Puts each named task's count, streak and tap times back to what its change
+ * records add up to, after a sync wrote a peer's task row or change records.
+ * Keeps the row's stamp, as `dbUpdateTaskReminderKeepingStamp` does: every
+ * device derives the same values from the same rows, so the recompute is no
+ * edit of this device's and must not beat a peer's. Returns the ids it changed.
+ */
+function recomputeQuotaTallies(taskIds: Iterable<string>): string[] {
+  const changed: string[] = [];
+  for (const id of new Set(taskIds)) {
+    const tally = quotaTallyOf(id);
+    if (!tally) continue;
+    const stored = storedQuotaColumns(id);
+    if (!stored || tallyMatches(stored, tally)) continue;
+    const row = db.getFirstSync<{ updated_at: string | null; target_count: number | null }>(
+      'SELECT updated_at, target_count FROM tasks WHERE id = ?',
+      [id]
+    );
+    // A target taken off the task leaves its rows behind; they no longer count.
+    if (row?.target_count === null || row?.target_count === undefined) continue;
+    db.runSync(
+      'UPDATE tasks SET progress_count = ?, streak_count = ?, quota_tap_times = ? WHERE id = ?',
+      [tally.progressCount, tally.streakCount, tally.tapTimes.length ? JSON.stringify(tally.tapTimes) : null, id]
+    );
+    // A second statement, as dbUpdateTaskReminderKeepingStamp does: the stamp
+    // trigger restamps any update that leaves updated_at as it was.
+    db.runSync('UPDATE tasks SET updated_at = ? WHERE id = ?', [row?.updated_at ?? null, id]);
+    changed.push(id);
+  }
+  return changed;
+}
+
+/**
+ * Drops the change records of tasks that are gone, or finished more than
+ * `keepDays` days ago. Nothing reads them once a task is closed for good: a
+ * reopen writes a set of its own. Deletes travel as tombstones, so the other
+ * phone's copies go too.
+ */
+export function dbPruneQuotaChanges(finishedBefore: string): void {
+  db.runSync(
+    `DELETE FROM quota_changes WHERE task_id NOT IN (SELECT id FROM tasks)
+       OR task_id IN (SELECT id FROM tasks WHERE completed = 1 AND completed_at IS NOT NULL AND completed_at < ?)`,
+    [finishedBefore]
+  );
 }
 
 /** Every day the usage monitor has a reading for, oldest first (`screen_time_days`). */
@@ -5134,6 +5341,11 @@ export function dbGetTasksByIds(ids: string[]): Task[] {
 }
 
 export function dbInsertTask(task: Task): void {
+  insertTaskRow(task);
+  noteQuotaWrite(task, null);
+}
+
+function insertTaskRow(task: Task): void {
   db.runSync(
     `INSERT INTO tasks (
       id, title, notes, completed, completed_at, created_at, seen_at,
@@ -5547,9 +5759,12 @@ function taskUpdateValues(task: Task) {
 export function dbUpdateTask(task: Task, before?: Task): void {
   const values = taskUpdateValues(task);
   if (!before || before.id !== task.id) {
+    const previous = task.targetCount === null ? null : storedQuotaColumns(task.id);
     db.runSync(`UPDATE tasks SET${TASK_UPDATE_SET}\n    WHERE id=?`, [...values, task.id]);
+    if (previous) noteQuotaWrite(task, previous);
     return;
   }
+  noteQuotaWrite(task, before);
   const was = taskUpdateValues(before);
   const sets: string[] = [];
   const changed: typeof values = [];

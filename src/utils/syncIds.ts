@@ -140,6 +140,25 @@ export const spawnSeed = {
    */
   coinTap: (taskId: string, tap: number) => `coin-tap:${taskId}:${tap}`,
   /**
+   * The coins one tap earned, keyed by the tap's own row (`quota_changes`). Two
+   * phones each logging the second glass while apart wrote the same `coinTap`
+   * id, and one of the two payments disappeared at the next sync. `coinTap`
+   * stays for taking back a tap paid before taps had rows.
+   */
+  coinTapRow: (tapId: string) => `coin-tap-row:${tapId}`,
+  /**
+   * The undo of one daily-target tap (`quota_changes`), keyed by the tap, so
+   * two phones taking back the same tap write one row and the count falls by one.
+   */
+  quotaUndo: (tapId: string) => `quota-undo:${tapId}`,
+  /**
+   * A daily target's starting point in `quota_changes`, written from the task
+   * row the first time a tap is logged on a task with no rows yet. Dated at the
+   * epoch, so it sorts under every real change, and derived, so two phones
+   * starting the same task write one row.
+   */
+  quotaBase: (taskId: string) => `quota-base:${taskId}`,
+  /**
    * The coins one clean day on a "don't do" habit earned. Keyed by the habit
    * and the day, so collecting a day by hand and the rollover finding it later
    * (or two devices doing either) is one row, and a reopen names what to drop.

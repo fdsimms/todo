@@ -92,6 +92,10 @@ import type { FoodLogEntry, FoodNutrition, GroceryItem, Person, Project, Task, T
 // top-level beforeEach.
 const mockRuleMarks = new Set<string>();
 const mockWeatherWrittenHere = new Set<string>();
+// The daily-target taps (`quota_changes`) each task has logged and not undone,
+// newest last, so an undo takes back the tap it names; cleared with the marks.
+const mockQuotaTaps = new Map<string, string[]>();
+let mockQuotaTapSeq = 0;
 jest.mock('../store/weatherWrittenHere', () => ({
   readWeatherWrittenHere: () => new Set(mockWeatherWrittenHere),
   writeWeatherWrittenHere: (ids: ReadonlySet<string>) => {
@@ -108,6 +112,12 @@ jest.mock('../db/database', () => ({
     mockRuleMarks.add(`${list}|${ruleId}|${kind}|${dayKey}`);
   }),
   dbClearRuleMarks: jest.fn(),
+  dbLogQuotaTap: jest.fn((taskId: string) => {
+    const id = `tap-${++mockQuotaTapSeq}`;
+    mockQuotaTaps.set(taskId, [...(mockQuotaTaps.get(taskId) ?? []), id]);
+    return id;
+  }),
+  dbUndoQuotaTap: jest.fn((taskId: string) => mockQuotaTaps.get(taskId)?.pop() ?? null),
   dbGetDeviceId: jest.fn().mockReturnValue('this-phone'),
   // #2950's launch backfill: the ids of the rows the write filled.
   dbFillTaskCalendarExternalIds: jest.fn().mockReturnValue([]),
@@ -681,6 +691,7 @@ const makeTemplate = (overrides: Partial<import('../types').TaskTemplate> = {}):
 beforeEach(() => {
   jest.clearAllMocks();
   mockRuleMarks.clear();
+  mockQuotaTaps.clear();
   mockWeatherWrittenHere.clear();
   // clearAllMocks clears calls, not return values, so every shared mock a test
   // below overrides with mockReturnValue/mockResolvedValue is put back to its
@@ -23429,8 +23440,8 @@ describe('coins', () => {
 
     it('takes only the completion back when the task is unticked', () => {
       useTaskStore.setState({ tasks: [target({ progressCount: 2 })] });
-      useRewardStore.getState().recordTap('t1', 1, 1, 'x');
-      useRewardStore.getState().recordTap('t1', 2, 2, 'x');
+      useRewardStore.getState().recordTap('t1', 'tap-a', 1, 'x');
+      useRewardStore.getState().recordTap('t1', 'tap-b', 2, 'x');
       useTaskStore.getState().logQuotaUnit('t1');
       expect(balance()).toBe(5);
       useTaskStore.getState().uncompleteTask('t1');
