@@ -98,9 +98,14 @@ interface RewardStore {
    * One tap on a target paid `amount` (`Task.coinsPerTap`). Keyed by the
    * occurrence and the tap number, so the tap that is undone names its entry.
    */
-  recordTap: (taskId: string, tap: number, amount: number, label: string) => void;
-  /** Undoing tap number `tap`: drop what `recordTap` wrote for it. */
-  takeBackTap: (taskId: string, tap: number) => void;
+  /** One tap on a target paid `amount`, keyed by the tap's own row (`dbLogQuotaTap`). */
+  recordTap: (taskId: string, tapId: string, amount: number, label: string) => void;
+  /**
+   * Undoing a tap: drop what `recordTap` wrote for it. `tapId` is the tap the
+   * undo named (`dbUndoQuotaTap`); without one, `legacyTap` is the count the
+   * tap left, which is how a tap paid before taps had rows was keyed.
+   */
+  takeBackTap: (taskId: string, tapId: string | null, legacyTap: number) => void;
   /**
    * Coins already paid to an occurrence's taps. The completion earns the
    * total less this, so paying per tap never pays twice.
@@ -338,16 +343,17 @@ export const useRewardStore = create<RewardStore>((set, get) => {
       announce(entry);
     },
 
-    recordTap(taskId, tap, amount, label) {
+    recordTap(taskId, tapId, amount, label) {
       if (!enabled() || amount <= 0) return;
-      const entry = earning({ id: derivedId(spawnSeed.coinTap(taskId, tap)), kind: 'earn', amount, at: new Date().toISOString(), taskId, rewardId: null, label });
+      const entry = earning({ id: derivedId(spawnSeed.coinTapRow(tapId)), kind: 'earn', amount, at: new Date().toISOString(), taskId, rewardId: null, label });
       write(entry);
       announce(entry);
     },
 
     // Not gated, for the reason takeBackTask gives.
-    takeBackTap(taskId, tap) {
-      const id = derivedId(spawnSeed.coinTap(taskId, tap));
+    takeBackTap(taskId, tapId, legacyTap) {
+      // A tap with no row is one logged before taps had rows, paid the old way.
+      const id = tapId ? derivedId(spawnSeed.coinTapRow(tapId)) : derivedId(spawnSeed.coinTap(taskId, legacyTap));
       if (get().entries.some(e => e.id === id)) remove([id]);
     },
 

@@ -140,7 +140,7 @@ function offerRefill(name: string, remaining: number, unit: string): void {
 export function recordDose(input: DoseInput, opts: { quiet?: boolean; undoable?: boolean } = {}): MedicationLog | null {
   const store = useMedicationStore.getState();
   const { supply } = prefsFor(store.settings, input.name);
-  const before = supplyRemaining(store.logs, input.name, supply);
+  const before = supplyRemaining(store.logs, store.refills, input.name, supply);
   const log = store.addLog(input);
   if (!log) return null;
   syncOkAgainNotification(log.name);
@@ -150,7 +150,7 @@ export function recordDose(input: DoseInput, opts: { quiet?: boolean; undoable?:
   if (supplyTask && supplyTask.supplyCount !== null) {
     useTaskStore.getState().updateTask(supplyTask.id, { supplyCount: Math.max(0, supplyTask.supplyCount - 1) });
   }
-  const after = supplyRemaining(useMedicationStore.getState().logs, log.name, supply);
+  const after = supplyRemaining(useMedicationStore.getState().logs, store.refills, log.name, supply);
   if (!opts.quiet && supply && after !== null && crossedRefill(before, after, supply)) {
     const unit = supply.unit;
     setTimeout(() => offerRefill(log.name, after, unit), REFILL_OFFER_DELAY_MS);

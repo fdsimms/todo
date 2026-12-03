@@ -27,7 +27,7 @@ file is reference to read narrowly: `grep -n '^## ' docs/arch/generated-tasks.md
 
 - **A generator whose "wanted" input or day mark is device-local passes `blocksOnFinished`, or names what stands in for it.** The mood and journal entries stay off iCloud and the calendar, Health and WaniKani/Franki reads are per device, so a second device that has synced a finished row sees nothing and writes its own. A cadence reads the newest synced row with `latestOfferedDayKey`. Enforced by `src/__tests__/generatedBlocksOnFinished.test.ts`, whose list holds the reason for each kind without it.
 - **A new generator is a rules module, a registry entry and a firing, never a `Task` column or a reconcile of its own.** `GENERATED_KINDS` and `GENERATED_KIND_SPECS` in `src/utils/generatedTasks.ts`, fired from `src/utils/maintenancePasses.ts`. (§ The shared mechanism)
-- **Every generator's switch and rule list is on `SYNCED_SETTING_KEYS`**, so a second phone and the MCP server see the same automations. Enforced by `src/__tests__/generatedSync.test.ts`. (§ The shared mechanism)
+- **Every generator's switch is on `SYNCED_SETTING_KEYS`, and every rule is a row of the synced `rules` table**, so a second phone and the MCP server see the same automations. Enforced by `src/__tests__/generatedSync.test.ts`. (§ The shared mechanism)
 - **A read of `generatedSourceId` that means one kind goes through `generatedSourceOf(task, kind)`**, because two generators can hand out the same source id. (§ The shared mechanism)
 - **A reconcile re-dates a row only when its source's own date moved.** A date recomputed from anything else overwrites a defer the person set by hand. The `drift` callback given to `reconcileGeneratedTask` (`src/store/generatedTaskSync.ts`). (§ The shared mechanism)
 - **The person's delete writes its "no" onto the source row (or a settings mark for a day-keyed generator); the app's own tidying writes none**, going through `dropGeneratedTask` or `skipGeneratedOptOut`. `writeGeneratedOptOut` in `src/store/useTaskStore.ts`. (§ The shared mechanism)
@@ -36,6 +36,8 @@ file is reference to read narrowly: `grep -n '^## ' docs/arch/generated-tasks.md
 - **A pass that reads a device source (calendar, weather, Screen Time, Health) refuses in demo mode and never asks for a permission itself.** Asking is a Settings tap. `isDemoModeActive` (`src/utils/demoState.ts`). (§ The shared mechanism)
 - **A missing input is never read as zero or "nothing happened".** With no reading, a pass leaves its rows alone. `loggedKcalToday` in `src/utils/snackNudgeTasks.ts`, and `src/utils/healthRules.ts` and `src/utils/weightTasks.ts` the same way. (§ `snackNudge`)
 - **A pass over the food log that no write on this device set off never retracts.** The food log, and the targets and limits it is read against, stay off iCloud while the rows sync, so another device's empty or partial view is missing data: it never deletes a row as unwanted, clears a ready mark, marks a row ready because the ask stopped applying, takes back a slip or a meal coin, or drops rows because it has no targets or limits set. Creating, retitling and marking ready on what it does see stay allowed. `retracts` in `reconcileGeneratedTask` and `settleReadyMarks`, and the required `afterLocalWrite` on each food-log pass in `src/store/useTaskStore.ts`; the water task's form is `src/utils/waterQuotaProgress.ts`.
+- **Nothing a device holds alone decides that another device's row is done with.** Beyond the food log: block offer runs (`clearsOfferWithoutRun`), the mood and journal logs and Health answers behind record tasks (the device holding the entry stamps `generatedReadyAt`, `stampAnsweredRecordTasks`, and the mark counts as the entry everywhere), and the calendar (the weekend nudge retracts only with the calendar read here, event details deletes only by day and never retracts). The meal-log nudge acts only where this device's food log is the record (`foodLogIsWholeHere`).
+- **A day-keyed kind whose "no" is a mark on one device sets `blocksOnDeleted`.** Its derived id is the same on every device, so the other device's first pass of the day wrote a swiped row again under that id, newer than the deletion, and it came back on both. The deletion record (`dbTaskWasDeleted`) is shared; `writeMealSlotTasks` and `checkMealPlanNudge` check it directly. Never on a kind whose app-side delete reverses by itself.
 - **An ask already met sets `generatedReadyAt` and keeps the row; only withdrawal deletes** (source gone, declined, out of its window, setting off). `settleReadyMarks` and `markGeneratedReady` in `src/store/generatedTaskSync.ts`. (§ A satisfied task stays, and reads ready)
 - **A row completes itself only from the person's own action in the app, and only for a kind on the allow-list.** Siri, another device, MCP or a background step leave it ready to tick. `canAutoComplete` (`src/utils/autoCompleteScope.ts`). (§ A satisfied task stays, and reads ready)
 - **Every kind declares `pausedOnVacation`, and vacation stops only creation**: the gate in `reconcileGeneratedTask` sits after the remove and drift branches. A pass that returns early never spends its period mark. `generatorPausedForVacation`. (§ Vacation mode: which of them stand down)
@@ -58,11 +60,14 @@ anything keyed by a day) keeps a settings-level mark instead (`calendarReviewLas
 Two generators that share a subject can share a rules module and a firing pass (`birthday` and
 `birthdayGift` in `birthdayTasks.ts`; `moodLog` and `moodNudge` in `moodTasks.ts`).
 
-**Every generator's switch and every rule list syncs** (`SYNCED_SETTING_KEYS`), so a second phone
-starts with the person's automations and the MCP server can change them (`docs/arch/mcp-server.md`).
-A new generator's `enabledKey` goes on that list; `generatedSync.test.ts` fails until it does. A rule
-list is one row, so edits on two devices at once keep the later one, and a rule's day mark travels
-with it, which also keeps two phones from firing one rule twice on one day.
+**Every generator's switch and every rule list syncs**, so a second phone starts with the person's
+automations and the MCP server can change them (`docs/arch/mcp-server.md`). A new generator's
+`enabledKey` goes on `SYNCED_SETTING_KEYS`; `generatedSync.test.ts` fails until it does. The rules
+themselves are rows of the `rules` table, one per rule (`dbSaveRuleList`), and their day marks are
+rows of `rule_day_marks`. Each list used to be one JSON settings row, so an edit on each of two
+phones kept only the later list, and a mark spent on one phone could be dropped by the other's
+write. A save writes only the rules that changed, so two phones editing different rules keep both.
+The store's setters still take a whole list, which is what the sheets, the MCP and undo pass.
 
 What kind of trigger a generator answers is worth naming, because a few are unusual and their rules
 follow from it: most fire on a date or a source row; `mealShortfall` and `mealLogNudge` re-run their
@@ -503,13 +508,18 @@ one. Those three rules and the reasoning behind them are in
     colliding on the same day.** `calendarReview` gets away with a bare day key because it asks
     exactly one question a day; a weather rule set can ask several ("sunny → sunscreen" and "cold
     → coat" can both be true of the same clear, chilly morning), and each needs its own row.
-  - **Each rule carries its own `lastFiredDayKey`, rather than one shared settings field.**
-    `calendarReviewLastDayKey` is a single scalar because there's a single question; here the mark
-    has to be per-rule, so it lives on the rule object itself — the same place `pantryCheck`'s
-    stamp lives on its source row, and bounded for the same reason: deleting the rule deletes the
-    mark with it, no separate pruning pass required. Written unconditionally before the day's
-    weather is even checked, the same order `calendarReviewLastDayKey` is written in, so a task
-    swiped away doesn't come straight back on the next foreground sweep the same day.
+  - **Each rule has its own day marks, as rows in `rule_day_marks`, rather than one shared
+    settings field.** `calendarReviewLastDayKey` is a single scalar because there's a single
+    question; here the mark has to be per rule. It used to be a field on the rule object, inside
+    the one synced `weatherRules` row, so two phones spending marks on the same day overwrote each
+    other's and one rule fired twice. A row per (list, rule, kind, day) merges instead.
+    `setWeatherRules` clears a deleted rule's marks, and a maintenance pass prunes old days.
+    A mark is spent when the rule writes its row, never for a forecast that didn't match: the other
+    phone may be under a different sky. Once spent it is what keeps a task swiped away from coming
+    straight back on the next foreground sweep the same day.
+  - **Only the phone that wrote a weather row drops or retitles it.** Each phone keeps the source
+    ids it wrote (`weatherWrittenHere.ts`, device-local). A row that arrived by sync answers the
+    other phone's forecast, for wherever that phone is, so this phone's forecast leaves it alone.
   - **`writeGeneratedOptOut` has nothing to write for this kind either, and for the identical
     reason `calendarReview` has nothing: the "source" is a rule living in settings, not a row.**
     The per-rule mark above is what stands between a delete and a recreate, not an opt-out stamped
@@ -526,7 +536,7 @@ one. Those three rules and the reasoning behind them are in
     read at, not that instant alone.** The refresh above happens once a day, usually at the first
     open — so a rule that only ever saw the live `current.weather_code` at that moment would warn
     about rain no earlier than the moment it started falling, and often not even then, since the
-    per-rule mark (`lastFiredDayKey`) is spent the first time the rule is considered that day.
+    per-rule mark used to be spent the first time the rule was considered that day.
     `checkWeatherTasks` unions `classifyWeather` over both `weatherCode` (the instant) and
     `todayWeatherCode` (Open-Meteo's own summary for the whole day, `daily.weather_code[0]`), so
     "rain due this afternoon" already matches on a dry morning's first read. It stays a look-ahead
@@ -563,7 +573,7 @@ one. Those three rules and the reasoning behind them are in
       *new* one. `applyRule` checks `liveGeneratedTask` before it does anything, so a task the
       user swiped away is left deleted rather than being handed back by the correction pass.
   - **From 6pm a rule is asked about tomorrow as well, and that is a second question with a second
-    mark.** `WEATHER_AHEAD_FROM_HOUR`, and `WeatherRule.lastAheadDayKey` beside `lastFiredDayKey`.
+    mark.** `WEATHER_AHEAD_FROM_HOUR`, and an `ahead` mark beside the `fired` one in `rule_day_marks`.
     Evening rather than any hour because a day-ahead row is only worth having while there is still
     an evening to act on it.
     - **Two marks, because on the evening of the 17th both questions have been answered and they
@@ -1184,7 +1194,7 @@ the differences all come from one place: **the app cannot see usage.**
   tripped, not by how much.
 - **The idempotency mark can't be spent before the decision.** Every other day-keyed generator
   writes its mark ahead of the qualifying check, so a swiped-away task can't return the same day.
-  That order is unavailable when the deciding happens in the OS: `ScreenTimeRule.lastFiredDayKey`
+  That order is unavailable when the deciding happens in the OS: the rule's `rule_day_marks` row
   is written when a crossing is *turned into* a task. There is no "considered and found not to
   apply" case to mark, because a rule that didn't trip produces no crossing at all.
 - **Every rule watches one app selection**, and it is not stored in the rule. iOS hands back opaque
@@ -1316,7 +1326,7 @@ events at once, where every other rule generator asks one question a day.**
   `peopleNamedInTitle` uses, for the same reason: "gym" firing on "Gymnastics recital" is a rule
   nobody can predict, and a rule nobody can predict is one nobody leaves on.
 - **The idempotency mark is a record, not a day key, and this is the one real departure.** A
-  weather rule can carry `lastFiredDayKey` because tomorrow is a different question. A rule here is
+  weather rule can have one day mark per day because tomorrow is a different question. A rule here is
   asked about every event in the window at once, so a day key cannot say *which* of them has been
   answered. `eventTaskHandled` is therefore keyed by occurrence (`${eventId}|${eventStart}#${ruleId}`)
   and valued by that occurrence's end.

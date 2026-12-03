@@ -1,0 +1,1 @@
+{ "message": "Fixed an edit to a title, weather, calendar event, Health, Screen Time or block offer rule being undone when you changed a different rule on your other phone before the two had synced. Rules now sync one at a time.", "date": "2026-12-03" }

@@ -145,7 +145,7 @@ import { useLeftoverStore } from '../store/useLeftoverStore';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { useTransitStore } from '../store/useTransitStore';
 import { shouldNudgePostpone, DEFAULT_POSTPONE_THRESHOLD, driftingTasks } from '../utils/postpone';
-import { dbGetScreenTimeDays, initDatabase, isUsingDemoDatabase } from '../db/database';
+import { dbGetScreenTimeDays, dbRuleMarkSpent, initDatabase, isUsingDemoDatabase } from '../db/database';
 import { dayKeyOf, dayKeyToDate, getCurrentDayStart, getDeadlineFromOffset, getLogicalToday } from '../utils/dateUtils';
 import { eventTaskRuleIdOf } from '../utils/eventTasks';
 import { TRAVEL_LEAD_MINUTES_DEFAULT, travelDisruptionNote, travelSourceOf, travelSourceStart } from '../utils/travelTasks';
@@ -2714,13 +2714,13 @@ describe('demo seed — people', () => {
   });
 
   it('seeds a limit and a supply on an as-needed medication', () => {
-    const { logs, settings } = useMedicationStore.getState();
+    const { logs, refills, settings } = useMedicationStore.getState();
     const { limit, supply } = prefsFor(settings, 'Ibuprofen');
     expect(limit).toMatchObject({ minHours: 6, maxPer24h: 3, maxAmount24h: { amount: 1200, unit: 'mg' }, maxDose: { amount: 400, unit: 'mg' } });
     // And two usual strengths, the first being the default.
     expect(prefsFor(settings, 'Ibuprofen').usualDoses).toEqual([{ amount: 400, unit: 'mg' }, { amount: 200, unit: 'mg' }]);
     expect(limitStatus(logs, 'Ibuprofen', limit, new Date()).inLast24h).toBe(0);
-    expect(supplyRemaining(logs, 'Ibuprofen', supply)).toBe(9);
+    expect(supplyRemaining(logs, refills, 'Ibuprofen', supply)).toBe(9);
   });
 
   it('seeds a task that records the usual amount, read through the capsule strength', () => {
@@ -5297,9 +5297,10 @@ describe('demo seed — groceries, recipes, meals and the fridge', () => {
     expect(weatherTask!.generatedSourceId).toBe(`${dayKeyOf(getCurrentDayStart())}#${sunscreenRule!.id}`);
     // Only the rule that fired is marked considered for today — the other two
     // are still askable on whatever day their own condition shows up.
-    expect(sunscreenRule!.lastFiredDayKey).toBe(dayKeyOf(getCurrentDayStart()));
+    const todayKey = dayKeyOf(getCurrentDayStart());
+    expect(dbRuleMarkSpent('weather', sunscreenRule!.id, 'fired', todayKey)).toBe(true);
     rules.filter(r => r.id !== sunscreenRule!.id).forEach(r => {
-      expect(r.lastFiredDayKey).toBeNull();
+      expect(dbRuleMarkSpent('weather', r.id, 'fired', todayKey)).toBe(false);
     });
   });
 
@@ -5312,7 +5313,7 @@ describe('demo seed — groceries, recipes, meals and the fridge', () => {
 
     const rainRule = rules.find(r => r.condition === 'rainy');
     expect(rainRule).toBeDefined();
-    expect(rainRule!.lastAheadDayKey).toBe(tomorrowKey);
+    expect(dbRuleMarkSpent('weather', rainRule!.id, 'ahead', tomorrowKey)).toBe(true);
 
     const ahead = tasks.find(t => t.generatedKind === 'weather' && t.generatedSourceId === `${tomorrowKey}#${rainRule!.id}`);
     expect(ahead).toBeDefined();
@@ -5326,7 +5327,7 @@ describe('demo seed — groceries, recipes, meals and the fridge', () => {
 
     const [rule] = settings.blockOfferRules;
     expect(rule).toBeDefined();
-    expect(rule.lastFiredDayKey).toBe(dayKeyOf(getCurrentDayStart()));
+    expect(dbRuleMarkSpent('blockOffer', rule.id, 'fired', dayKeyOf(getCurrentDayStart()))).toBe(true);
     expect(settings.blockOfferTaskCategory).toBe('Screen Time');
 
     const task = tasks.find(t => t.generatedKind === 'blockOffer');
@@ -5353,9 +5354,10 @@ describe('demo seed — groceries, recipes, meals and the fridge', () => {
     expect(task!.generatedSourceId).toBe(`${dayKeyOf(getCurrentDayStart())}#${firedRule!.id}`);
     // Only the rule that fired is spent for today — the others are still
     // askable if their own threshold is crossed later on.
-    expect(firedRule!.lastFiredDayKey).toBe(dayKeyOf(getCurrentDayStart()));
+    const todayKey = dayKeyOf(getCurrentDayStart());
+    expect(dbRuleMarkSpent('screenTime', firedRule!.id, 'fired', todayKey)).toBe(true);
     rules.filter(r => r.id !== firedRule!.id).forEach(r => {
-      expect(r.lastFiredDayKey).toBeNull();
+      expect(dbRuleMarkSpent('screenTime', r.id, 'fired', todayKey)).toBe(false);
     });
   });
 
@@ -5463,9 +5465,10 @@ describe('demo seed — groceries, recipes, meals and the fridge', () => {
     const firedRule = rules.find(r => r.title === task!.title);
     expect(firedRule).toBeDefined();
     expect(task!.generatedSourceId).toBe(`${dayKeyOf(getCurrentDayStart())}#${firedRule!.id}`);
-    expect(firedRule!.lastFiredDayKey).toBe(dayKeyOf(getCurrentDayStart()));
+    const todayKey = dayKeyOf(getCurrentDayStart());
+    expect(dbRuleMarkSpent('health', firedRule!.id, 'fired', todayKey)).toBe(true);
     rules.filter(r => r.id !== firedRule!.id).forEach(r => {
-      expect(r.lastFiredDayKey).toBeNull();
+      expect(dbRuleMarkSpent('health', r.id, 'fired', todayKey)).toBe(false);
     });
   });
 

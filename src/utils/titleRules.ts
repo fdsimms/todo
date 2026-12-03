@@ -2,6 +2,7 @@ import type { Effort, Priority, Task, TitleRule, TitleRuleMatch } from '../types
 import { PRIORITY_LABELS } from '../types';
 import { effortTimeLabel } from './effort';
 import { generateId } from './id';
+import { derivedId, spawnSeed } from './syncIds';
 
 /**
  * Title rules — "anything starting with 'expense' goes to Work".
@@ -312,10 +313,14 @@ export function parseTitleRules(raw: string | null | undefined): TitleRule[] {
   for (const entry of parsed) {
     if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue;
     const r = entry as Partial<TitleRule>;
+    const keywords = normalizeKeywords(Array.isArray(r.keywords) ? r.keywords : []);
+    const match = TITLE_RULE_MATCHES.includes(r.match as TitleRuleMatch) ? (r.match as TitleRuleMatch) : 'startsWith';
     const rule: TitleRule = {
-      id: typeof r.id === 'string' && r.id ? r.id : generateId(),
-      keywords: normalizeKeywords(Array.isArray(r.keywords) ? r.keywords : []),
-      match: TITLE_RULE_MATCHES.includes(r.match as TitleRuleMatch) ? (r.match as TitleRuleMatch) : 'startsWith',
+      // Derived, not random: every device parses the same list, and a random
+      // id per device made the one rule two rules once sync merged them.
+      id: typeof r.id === 'string' && r.id ? r.id : derivedId(spawnSeed.ruleWithoutId('title', `${match}|${keywords.join('\n')}`)),
+      keywords,
+      match,
       category: typeof r.category === 'string' ? r.category : null,
       projectId: typeof r.projectId === 'string' ? r.projectId : null,
       tags: Array.isArray(r.tags) ? r.tags.filter((t): t is string => typeof t === 'string') : [],

@@ -4723,7 +4723,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
       const withSettings = Object.entries(map).map(([key, prefs]) => {
         const name = names.get(key) ?? key;
         const status = medicationSettings.limitStatus(logs, name, prefs.limit, now);
-        const left = medicationSettings.supplyRemaining(logs, name, prefs.supply);
+        const left = medicationSettings.supplyRemaining(logs, db.dbGetMedicationRefills(), name, prefs.supply);
         return {
           name,
           limit: medicationSettings.describeLimit(prefs.limit) ?? undefined,
@@ -6426,7 +6426,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
         });
       }
       const after = medicationSettings.prefsFor(meds.getState().settings, spelled).supply;
-      const left = medicationSettings.supplyRemaining(db.dbGetAllMedicationLogs(), spelled, after);
+      const left = medicationSettings.supplyRemaining(db.dbGetAllMedicationLogs(), db.dbGetMedicationRefills(), spelled, after);
       return { medicine: spelled, left: left === null || !after ? null : medicationSettings.describeSupplyLeft(left, after.unit) };
     },
 
@@ -7084,9 +7084,6 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
       if (task.logHealthMetric && task.logHealthAmount) {
         throw new Error(`Each unit of "${task.title}" also wrote to the food log, which this server cannot take back. Undo it in the app.`);
       }
-      // Coins and the dose first, as unlogQuotaUnit does: both were written by the tap.
-      useRewardStore.getState().takeBackTap(id, task.progressCount);
-      if (medication.medicationFor(task)) useMedicationStore.getState().removeLatestLogForTask(id);
       const { countsUnits } = require('../../src/utils/streakUnits') as typeof import('../../src/utils/streakUnits');
       const updated: Task = {
         ...task,
@@ -7095,7 +7092,16 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
         quotaTapTimes: (task.quotaTapTimes ?? []).slice(0, -1),
         ...(countsUnits(task) && task.streakCount > 0 ? { streakCount: task.streakCount - 1 } : {}),
       };
-      db.dbUpdateTask(updated);
+      // A row naming the tap it takes back, as unlogQuotaUnit writes, so a tap
+      // logged on the phone meanwhile still counts once the two sync.
+      let undoneTap: string | null = null;
+      db.dbTransaction(() => {
+        undoneTap = db.dbUndoQuotaTap(id, new Date().toISOString(), updated.streakCount - task.streakCount);
+        db.dbUpdateTask(updated);
+      });
+      // Coins and the dose, as unlogQuotaUnit does: both were written by the tap.
+      useRewardStore.getState().takeBackTap(id, undoneTap, task.progressCount);
+      if (medication.medicationFor(task)) useMedicationStore.getState().removeLatestLogForTask(id);
       refresh();
       return updated;
     },

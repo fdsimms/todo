@@ -97,6 +97,10 @@ import type {
 import { HEALTH_TARGET_METRICS } from '../utils/healthTarget';
 import { DEFAULT_NUDGE_CADENCE_DAYS, LOG_MEAL_SLOTS, MEAL_SLOTS, NUTRIENT_KEYS, PERSON_NOTE_KINDS, RECIPE_MEAL_TYPES, RECIPE_SOURCE_TYPES, isReceiptStyle } from '../types';
 import { generateId } from '../utils/id';
+import { derivedId, spawnSeed } from '../utils/syncIds';
+import { latestLiveTap, quotaTally, tallyMatches, type QuotaChange, type QuotaTally } from '../utils/quotaLedger';
+import { tallyValue, type TallyChange } from '../utils/tallyLedger';
+import type { MedicationRefill } from '../utils/medicationSettings';
 import { cleanRack } from '../utils/dumbbellRack';
 import { isCookwareType } from '../utils/cookware';
 import type { PendingEstimate } from '../utils/estimateQueue';
@@ -146,6 +150,7 @@ import {
   installSignature,
   SYNC_INSTALL_SIGNATURE_KEY,
   SYNC_TRIGGERS_PER_TABLE,
+  SYNC_TALLIES,
   updatedAtMigrations,
   type SyncTable,
 } from './syncTracking';
@@ -828,6 +833,15 @@ function runInitDatabase(): void {
       note TEXT
     );
 
+    -- A medication supply's refills, one row each (MedicationRefill), counted
+    -- into what is left by supplyRemaining from the supply's since onward.
+    CREATE TABLE IF NOT EXISTS medication_refills (
+      id TEXT PRIMARY KEY NOT NULL,
+      medication_key TEXT NOT NULL,
+      amount REAL NOT NULL,
+      at TEXT NOT NULL
+    );
+
     -- A follow-up asked after a dose or a food (see CheckIn). source_id is
     -- provenance and carries no foreign key: the dose or entry it was about
     -- may be deleted, and the answer is still what it was.
@@ -962,6 +976,75 @@ function runInitDatabase(): void {
       day_key TEXT PRIMARY KEY NOT NULL,
       minutes INTEGER NOT NULL DEFAULT 0
     );
+
+    -- Each automation rule's "already judged" mark for a day (dbSpendRuleMark):
+    -- one row per rule list, rule, kind and day, written once and never
+    -- changed. The mark used to be a field on the rule inside the list's one
+    -- settings row, so every daily pass rewrote the whole list and its stamp
+    -- beat an edit made on another phone before the two had synced. A row
+    -- here is only ever inserted or deleted, so two phones' marks merge as a
+    -- union and no rule is rewritten to record one.
+    CREATE TABLE IF NOT EXISTS rule_day_marks (
+      list TEXT NOT NULL,
+      rule_id TEXT NOT NULL,
+      kind TEXT NOT NULL,
+      day_key TEXT NOT NULL,
+      PRIMARY KEY (list, rule_id, kind, day_key)
+    );
+
+    -- The rules the person wrote for title rules and the five rule-driven
+    -- generators, one row per rule (dbSaveRuleList). Each list used to be one
+    -- JSON settings row, so an edit to one rule on one phone and to another
+    -- rule on the other phone kept only the later list. body is the rule as
+    -- its list's parser reads it; position orders a list (and breaks a title
+    -- rule's ties), and is never rewritten for rules that didn't move.
+    CREATE TABLE IF NOT EXISTS rules (
+      list TEXT NOT NULL,
+      id TEXT NOT NULL,
+      position REAL NOT NULL DEFAULT 0,
+      body TEXT NOT NULL,
+      PRIMARY KEY (list, id)
+    );
+
+    -- A daily target's count, streak and tap times as change records, one row
+    -- per tap, undo or outright set (utils/quotaLedger.ts). The columns on the
+    -- task row are what these add up to, recomputed after every sync, so two
+    -- phones each logging a unit while apart both count. kind is set, tap or
+    -- undo; tap_times is a set's JSON list; undoes names the tap an undo takes
+    -- back; at orders the rows.
+    CREATE TABLE IF NOT EXISTS quota_changes (
+      id TEXT PRIMARY KEY NOT NULL,
+      task_id TEXT NOT NULL,
+      kind TEXT NOT NULL,
+      count INTEGER NOT NULL DEFAULT 0,
+      streak INTEGER NOT NULL DEFAULT 0,
+      tap_times TEXT,
+      undoes TEXT,
+      at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_quota_changes_task ON quota_changes (task_id);
+
+    -- The other running counts as change records (utils/tallyLedger.ts),
+    -- written by the triggers SYNC_TALLIES installs (syncTracking.ts): one row
+    -- per change to one count (tbl, row_key, field), within its period ('' for
+    -- a count kept for no period). kind is set or add; amount is the value or
+    -- the difference.
+    CREATE TABLE IF NOT EXISTS tally_changes (
+      id TEXT PRIMARY KEY NOT NULL,
+      tbl TEXT NOT NULL,
+      row_key TEXT NOT NULL,
+      field TEXT NOT NULL,
+      period TEXT NOT NULL DEFAULT '',
+      kind TEXT NOT NULL,
+      amount REAL,
+      at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_tally_changes_count ON tally_changes (tbl, row_key, field, period);
+
+    -- Device-local: 1 while a sync apply or a restore writes counts this
+    -- device must not record as its own changes (the tally triggers' WHEN).
+    CREATE TABLE IF NOT EXISTS tally_guard (id INTEGER PRIMARY KEY CHECK (id = 1), suspended INTEGER NOT NULL DEFAULT 0);
+    INSERT OR IGNORE INTO tally_guard (id, suspended) VALUES (1, 0);
 
     -- A recipe's nutrition estimate asked for with no connection — see
     -- utils/recipeEstimateQueue.ts. One row per recipe, device-local like
@@ -2817,6 +2900,32 @@ function runInitDatabase(): void {
     dbSetSetting('project_categories_seed_done', '1');
   }
 
+  // One-time move of each rule's day marks out of its rule list into
+  // rule_day_marks, so a mark spent before the upgrade still counts after it
+  // and a rule isn't judged twice that day.
+  if (dbGetSetting('rule_day_marks_backfill_done') !== '1') {
+    for (const [key, list] of RULE_MARK_SETTING_KEYS) {
+      let rules: unknown;
+      try { rules = JSON.parse(dbGetSetting(key) ?? 'null'); } catch (_) { rules = null; }
+      if (!Array.isArray(rules)) continue;
+      for (const rule of rules) {
+        if (!rule || typeof rule !== 'object' || typeof rule.id !== 'string') continue;
+        if (typeof rule.lastFiredDayKey === 'string') dbSpendRuleMark(list, rule.id, 'fired', rule.lastFiredDayKey);
+        if (typeof rule.lastAheadDayKey === 'string') dbSpendRuleMark(list, rule.id, 'ahead', rule.lastAheadDayKey);
+      }
+    }
+    dbSetSetting('rule_day_marks_backfill_done', '1');
+  }
+
+  // One-time copy of each rule list out of its JSON settings row into `rules`.
+  // Device-local flag on purpose: every device copies its own JSON, and each
+  // row keeps the stamp of the list it came from, so a device that upgrades
+  // later, holding an older copy, can't beat an edit made since.
+  if (dbGetSetting('rule_rows_migration_done') !== '1') {
+    copyRuleListsFromSettings();
+    dbSetSetting('rule_rows_migration_done', '1');
+  }
+
   // One-time cleanup: the cookbook index feature was removed, so its table is
   // dropped from installs that still have it. Its sync triggers go with it.
   if (dbGetSetting('cookbook_index_table_dropped_done') !== '1') {
@@ -3146,6 +3255,20 @@ export const BACKUP_TABLES = [
   'fasts',
   // Daily phone use points at nothing; it is read against the mood log above.
   'screen_time_days',
+  // A rule's day marks name a rule, which restores after them.
+  'rule_day_marks',
+  // The rules themselves point at nothing (a category or project by name or
+  // id, which may dangle). A backup from before this table rebuilds them from
+  // the settings rows it does carry (dbReplaceAllData).
+  'rules',
+  // A daily target's change records name a task. A backup from before this
+  // table has none, and a task with none keeps its own columns until its next
+  // tap writes a starting row from them (dbLogQuotaTap).
+  'quota_changes',
+  // The other running counts' change records name a row in one of the tables
+  // above by key. A backup from before this table has none, and a count with
+  // none keeps its column until its next change writes a starting row.
+  'tally_changes',
   // Workouts, parents first: a routine names a program and exercises, a
   // session names a routine and a program, a set names a session and an
   // exercise. All of them are ids that may dangle (a set on a built-in
@@ -3171,6 +3294,8 @@ export const BACKUP_TABLES = [
   // provenance rather than a reference — a dose whose task is gone is still a
   // dose — so it has no ordering requirement against `tasks`.
   'medication_logs',
+  // A medication's refills name it by key, like its doses.
+  'medication_refills',
   // A check-in is a health record beside the dose or food it follows up on.
   // source_id is provenance, so no ordering requirement against either log.
   'check_ins',
@@ -3243,6 +3368,9 @@ export const BACKUP_EXCLUDED_TABLES = [
   // Which id a folded row now lives under (see SYNC_ALIASES_TABLE). About ids
   // the restore is about to replace; the same reasoning again.
   'sync_aliases',
+  // Whether this device's tally triggers are paused: about a write in
+  // progress here, so nothing a backup describes.
+  'tally_guard',
   // The barcode cache. Every row is reconstructible from the barcode alone,
   // and reconstructing one costs a single free request the next time that item
   // is scanned — so putting it in a backup would inflate the file with data
@@ -3306,6 +3434,12 @@ export function dbExportTables(): Record<string, BackupRow[]> {
  * build these statements from names that came out of a file.
  */
 export function dbReplaceAllData(tables: Record<string, BackupRow[]>): void {
+  // A restore writes counts as the backup holds them, not changes made here;
+  // the backup's own change records (tally_changes) come back with it.
+  withTalliesPaused(() => replaceAllData(tables));
+}
+
+function replaceAllData(tables: Record<string, BackupRow[]>): void {
   // The settings a backup deliberately doesn't carry are device-local, not
   // part of what a backup describes — so a restore has no business deleting
   // them either. Without this the API key is wiped by restoring, and because
@@ -3388,6 +3522,11 @@ export function dbReplaceAllData(tables: Record<string, BackupRow[]>): void {
     for (const row of preserved) {
       db.runSync('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)', [row.key, row.value]);
     }
+
+    // A backup taken before rules had rows of their own carries them only as
+    // the JSON settings rows it just restored. Restoring is a choice made now,
+    // so they are stamped now, like every other restored row.
+    if (!('rules' in tables)) copyRuleListsFromSettings({ stampNow: true });
   });
 }
 
@@ -4019,6 +4158,9 @@ function insertRowStampNow(name: string, row: BackupRow): void {
 
 /** Bookkeeping a table keeps derived from others, redone for a row a fold touched. */
 function afterFold(name: string, id: string): void {
+  // A fold takes the larger of two counts; recorded as this device's own set
+  // once the apply is done (recordFoldedTallies), so a recount keeps it.
+  if (SYNC_TALLIES[name] && applyFoldedTallies) applyFoldedTallies.add(`${name}\u0000${id}`);
   // The item's on-list columns mirror its home-list entry, which the fold may
   // just have merged or moved onto it.
   // Restamped where it corrects anything, so the fix travels back (the
@@ -4155,6 +4297,19 @@ function absorbAliasedRow(ctx: FoldContext, name: string, row: BackupRow): boole
 }
 
 /**
+ * Whether a task with this id was deleted, here or on a peer, within the
+ * tombstone window. A derived id is the same on every device, so this is how a
+ * pass that writes one learns the row it is about to write was already
+ * written and deleted.
+ */
+export function dbTaskWasDeleted(id: string): boolean {
+  return db.getFirstSync<{ one: number }>(
+    `SELECT 1 AS one FROM ${SYNC_DELETIONS_TABLE} WHERE table_name = 'tasks' AND row_key = ?`,
+    [id]
+  ) !== null;
+}
+
+/**
  * Keeps a peer's deletion of a row this device doesn't hold, under the peer's
  * time, unless a later deletion of it is already here. Recorded as received,
  * the way an applied deletion is, so it is relayed to the other transports
@@ -4176,15 +4331,159 @@ function recordRemoteTombstone(deletion: SyncPayload['deletions'][number], trans
 export function dbApplySyncChanges(payload: SyncPayload, transport?: string): ApplyReport {
   const writes = { tables: new Set<string>(), settingKeys: new Set<string>(), folded: false };
   applyWrites = writes;
+  const folded = new Set<string>();
+  applyFoldedTallies = folded;
   try {
-    const report = applySyncChanges(payload, transport);
+    // A peer's counts are not this device's changes to them.
+    const report = withTalliesPaused(() => applySyncChanges(payload, transport));
+    recordFoldedTallies(folded);
     report.changedTables = [...writes.tables];
     report.changedSettingKeys = [...writes.settingKeys];
     report.folded = writes.folded;
     return report;
   } finally {
     applyWrites = null;
+    applyFoldedTallies = null;
   }
+}
+
+/** Tally rows a fold in the apply under way wrote into, as `table\0id`. */
+let applyFoldedTallies: Set<string> | null = null;
+
+/** Runs `fn` with the tally triggers paused (`tally_guard`), and turns them back on after. */
+function withTalliesPaused<T>(fn: () => T): T {
+  const was = db.getFirstSync<{ suspended: number }>('SELECT suspended FROM tally_guard LIMIT 1')?.suspended ?? 0;
+  // Written whole rather than updated, so a missing row (none yet, or wiped)
+  // can't leave the triggers running.
+  db.runSync('INSERT OR REPLACE INTO tally_guard (id, suspended) VALUES (1, 1)');
+  try {
+    return fn();
+  } finally {
+    db.runSync('INSERT OR REPLACE INTO tally_guard (id, suspended) VALUES (1, ?)', [was]);
+  }
+}
+
+/** The key columns and table entry for a tally table, as SYNC_TRACKED_TABLES lists it. */
+function tallyTable(name: string) {
+  return SYNC_TRACKED_TABLES.find(t => t.name === name) ?? null;
+}
+
+/** A tally row's period: its period column's value, or '' for a count kept for no period. */
+function periodOf(row: BackupRow, period: string | undefined): string {
+  if (!period) return '';
+  const value = row[period];
+  return typeof value === 'string' ? value : '';
+}
+
+/**
+ * Puts each named row's counts back to what their change records add up to,
+ * after a sync wrote a peer's row or records. Keeps the row's stamp, as
+ * `recomputeQuotaTallies` does, and runs with the triggers paused, so the
+ * recount is no change of this device's. Returns the rows it changed, as
+ * `[table, rowKey]`.
+ */
+function recomputeTallies(rows: Iterable<string>): [string, string][] {
+  const changed: [string, string][] = [];
+  for (const entry of new Set(rows)) {
+    const [name, rowKey] = entry.split('\u0000');
+    const table = tallyTable(name);
+    const fields = SYNC_TALLIES[name];
+    if (!table || !fields) continue;
+    const where = rowKeyWhere(table, rowKey);
+    const row = db.getFirstSync<BackupRow>(`SELECT * FROM "${name}" WHERE ${where.sql}`, where.values);
+    if (!row) continue;
+    const sets: string[] = [];
+    const values: (number | null)[] = [];
+    for (const { column, period } of fields) {
+      const changes = db
+        .getAllSync<{ id: string; kind: string; amount: number | null; at: string }>(
+          'SELECT id, kind, amount, at FROM tally_changes WHERE tbl = ? AND row_key = ? AND field = ? AND period = ?',
+          [name, rowKey, column, periodOf(row, period)]
+        )
+        .map((c): TallyChange => ({ id: c.id, kind: c.kind === 'set' ? 'set' : 'add', amount: c.amount, at: c.at }));
+      const value = tallyValue(changes);
+      if (value === undefined) continue;
+      const current = row[column] === null || row[column] === undefined ? null : Number(row[column]);
+      if (current === value) continue;
+      sets.push(`"${column}" = ?`);
+      values.push(value);
+    }
+    if (sets.length === 0) continue;
+    db.runSync(`UPDATE "${name}" SET ${sets.join(', ')} WHERE ${where.sql}`, [...values, ...where.values]);
+    // A second statement: the stamp trigger restamps an update that leaves it as it was.
+    db.runSync(`UPDATE "${name}" SET updated_at = ? WHERE ${where.sql}`, [row.updated_at ?? null, ...where.values]);
+    changed.push([name, rowKey]);
+  }
+  return changed;
+}
+
+/** `WHERE` for one row by its sync key (composite keys joined by KEY_SEPARATOR). */
+function rowKeyWhere(table: { key: readonly string[] }, rowKey: string): { sql: string; values: string[] } {
+  const parts = table.key.length === 1 ? [rowKey] : rowKey.split(KEY_SEPARATOR);
+  return { sql: table.key.map(c => `"${c}" = ?`).join(' AND '), values: parts };
+}
+
+/**
+ * Records the counts a fold just wrote (the larger of two) as this device's
+ * own `set`s, so a recount keeps them and the next sync tells the peers.
+ */
+function recordFoldedTallies(rows: ReadonlySet<string>): void {
+  for (const entry of rows) {
+    const [name, id] = entry.split('\u0000');
+    const fields = SYNC_TALLIES[name];
+    // Only a table keyed by id folds rows together.
+    if (!fields || tallyTable(name)?.key.join() !== 'id') continue;
+    const row = db.getFirstSync<BackupRow>(`SELECT * FROM "${name}" WHERE id = ?`, [id]);
+    if (!row) continue;
+    for (const { column, period } of fields) {
+      db.runSync(
+        `INSERT INTO tally_changes (id, tbl, row_key, field, period, kind, amount, at)
+         VALUES (?, ?, ?, ?, ?, 'set', ?, ${NOW_EXPR})`,
+        [generateId(), name, id, column, periodOf(row, period), (row[column] as number | null) ?? null]
+      );
+    }
+  }
+}
+
+/**
+ * Drops change records nothing reads any more: those of rows that are gone,
+ * those of a period a row has moved past, and those before a count's latest
+ * set, once older than `before`. Deletes travel as tombstones.
+ */
+export function dbPruneTallyChanges(before: string): void {
+  withTransaction(() => {
+    for (const [name, fields] of Object.entries(SYNC_TALLIES)) {
+      const table = tallyTable(name);
+      if (!table) continue;
+      const key = table.key.map(c => `t."${c}"`).join(` || '${KEY_SEPARATOR}' || `);
+      db.runSync(
+        `DELETE FROM tally_changes WHERE tbl = ? AND row_key NOT IN (SELECT ${key} FROM "${name}" t)`,
+        [name]
+      );
+      for (const { column, period } of fields) {
+        if (!period) continue;
+        db.runSync(
+          `DELETE FROM tally_changes WHERE tbl = ? AND field = ? AND at < ? AND id NOT LIKE 'tally-base:%'
+             AND period <> COALESCE((SELECT t."${period}" FROM "${name}" t WHERE ${key} = tally_changes.row_key), '')`,
+          [name, column, before]
+        );
+        db.runSync(
+          `DELETE FROM tally_changes WHERE tbl = ? AND field = ? AND id LIKE 'tally-base:%'
+             AND period <> COALESCE((SELECT t."${period}" FROM "${name}" t WHERE ${key} = tally_changes.row_key), '')
+             AND NOT EXISTS (SELECT 1 FROM tally_changes c WHERE c.tbl = tally_changes.tbl AND c.row_key = tally_changes.row_key
+               AND c.field = tally_changes.field AND c.period = tally_changes.period AND c.id <> tally_changes.id)`,
+          [name, column]
+        );
+      }
+    }
+    db.runSync(
+      `DELETE FROM tally_changes WHERE at < ? AND EXISTS (
+         SELECT 1 FROM tally_changes s WHERE s.tbl = tally_changes.tbl AND s.row_key = tally_changes.row_key
+           AND s.field = tally_changes.field AND s.period = tally_changes.period AND s.kind = 'set'
+           AND s.at > tally_changes.at)`,
+      [before]
+    );
+  });
 }
 
 function applySyncChanges(payload: SyncPayload, transport?: string): ApplyReport {
@@ -4197,6 +4496,12 @@ function applySyncChanges(payload: SyncPayload, transport?: string): ApplyReport
     // changes what it should be. Recomputed once at the end, after every table
     // and deletion, since a payload's tables arrive in no particular order.
     const groceryItemIds = new Set<string>();
+    // Tasks whose count a peer's row or change record may have moved, put back
+    // to what their change records add up to once every row is in.
+    const quotaTaskIds = new Set<string>();
+    // Rows holding a running count (SYNC_TALLIES) a peer's row or change
+    // record may have moved, as `table\0rowKey`, recounted the same way.
+    const tallyRows = new Set<string>();
     for (const [name, rows] of Object.entries(payload.tables)) {
       const table = trackedTable(name);
       if (!table) {
@@ -4290,6 +4595,12 @@ function applySyncChanges(payload: SyncPayload, transport?: string): ApplyReport
           report.taskIds.push(placed.row.id);
         }
         noteApplyWrite(name, rowKey);
+        if (name === 'tasks' && typeof placed.row.id === 'string') quotaTaskIds.add(placed.row.id);
+        if (name === 'quota_changes' && typeof placed.row.task_id === 'string') quotaTaskIds.add(placed.row.task_id);
+        if (SYNC_TALLIES[name]) tallyRows.add(`${name}\u0000${rowKey}`);
+        if (name === 'tally_changes' && typeof placed.row.tbl === 'string' && typeof placed.row.row_key === 'string') {
+          tallyRows.add(`${placed.row.tbl}\u0000${placed.row.row_key}`);
+        }
         if (placed.folded) {
           if (local) updateRowStampNow(name, where, placed.row);
           else insertRowStampNow(name, placed.row);
@@ -4447,6 +4758,19 @@ function applySyncChanges(payload: SyncPayload, transport?: string): ApplyReport
 
     for (const id of groceryItemIds) resyncGroceryHomeColumns(id);
     if (groceryItemIds.size > 0) noteApplyWrite('grocery_items');
+    for (const id of recomputeQuotaTallies(quotaTaskIds)) {
+      noteApplyWrite('tasks', id);
+      report.quotaTallied.push(id);
+      // A task whose own row didn't arrive is still a changed task, for the
+      // store's delta reload and the event reconcile.
+      if (!report.taskIds.includes(id)) report.taskIds.push(id);
+    }
+    // A row a fold wrote into keeps the fold's count (recordFoldedTallies).
+    for (const entry of applyFoldedTallies ?? []) tallyRows.delete(entry);
+    for (const [name, rowKey] of recomputeTallies(tallyRows)) {
+      noteApplyWrite(name, rowKey);
+      if (name === 'tasks' && !report.taskIds.includes(rowKey)) report.taskIds.push(rowKey);
+    }
   });
 
   return report;
@@ -4529,6 +4853,364 @@ export function dbGetAllSettings(): Map<string, string> {
 
 export function dbSetSetting(key: string, value: string): void {
   db.runSync('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)', [key, value]);
+}
+
+/** Every list of user-authored rules (`rules.list`). */
+export type RuleListName = 'title' | 'weather' | 'event' | 'health' | 'screenTime' | 'blockOffer';
+
+/** The settings key each list was stored under, as one JSON row, before `rules`. */
+const RULE_LIST_SETTING_KEYS: Readonly<Record<RuleListName, string>> = {
+  title: 'titleRules',
+  weather: 'weatherRules',
+  event: 'eventRules',
+  health: 'healthRules',
+  screenTime: 'screenTimeRules',
+  blockOffer: 'blockOfferRules',
+};
+
+/** The oldest stamp a row can carry: any real edit, on any device, beats it. */
+const OLDEST_STAMP = '1970-01-01T00:00:00.000Z';
+
+const ruleListStartedKey = (list: RuleListName) => `rule_list_started_${list}`;
+
+/**
+ * Whether this list has ever been written on this device: by the copy out of
+ * settings, a save, or seeding the shipped defaults. A list that was never
+ * started gets its defaults; one emptied on purpose stays empty.
+ */
+export function dbRuleListStarted(list: RuleListName): boolean {
+  return dbGetSetting(ruleListStartedKey(list)) === '1';
+}
+
+/** The list's rules as stored, in order, for the list's own parser. */
+export function dbGetRuleBodies(list: RuleListName): unknown[] {
+  const rows = db.getAllSync<{ body: string }>(
+    'SELECT body FROM rules WHERE list = ? ORDER BY position, id', [list]
+  );
+  const out: unknown[] = [];
+  for (const row of rows) {
+    try { out.push(JSON.parse(row.body)); } catch (_) { /* a row that won't parse is skipped, as the old list's parser skipped an entry */ }
+  }
+  return out;
+}
+
+const ruleIdOf = (rule: unknown): string | null => {
+  const id = rule && typeof rule === 'object' ? (rule as { id?: unknown }).id : null;
+  return typeof id === 'string' && id ? id : null;
+};
+
+/**
+ * The shipped defaults, for a list this device has never started. Stamped as
+ * old as a row can be, so a peer that already edited or deleted a default
+ * wins over this copy when the two meet; the ids are fixed, so two devices
+ * seeding the same defaults write the same rows.
+ */
+export function dbSeedRuleList(list: RuleListName, rules: readonly unknown[]): void {
+  withTransaction(() => {
+    rules.forEach((rule, i) => {
+      const id = ruleIdOf(rule);
+      if (!id) return;
+      db.runSync(
+        'INSERT OR IGNORE INTO rules (list, id, position, body, updated_at) VALUES (?, ?, ?, ?, ?)',
+        [list, id, i, JSON.stringify(rule), OLDEST_STAMP]
+      );
+    });
+    dbSetSetting(ruleListStartedKey(list), '1');
+  });
+}
+
+/**
+ * Saves a whole list, writing only what changed: a rule whose body is the same
+ * keeps its row and its stamp, so editing one rule here never beats an edit
+ * to a different rule on another device. A rule already stored keeps its
+ * position; a new one is placed between its neighbours in the list given, so
+ * an undo putting a deleted rule back returns it where it was.
+ */
+export function dbSaveRuleList(list: RuleListName, rules: readonly unknown[]): void {
+  withTransaction(() => {
+    const existing = new Map(
+      db.getAllSync<{ id: string; position: number; body: string }>(
+        'SELECT id, position, body FROM rules WHERE list = ?', [list]
+      ).map(r => [r.id, r])
+    );
+    const ids = rules.map(ruleIdOf);
+    const positions: (number | null)[] = ids.map(id => (id && existing.has(id) ? existing.get(id)!.position : null));
+    for (let i = 0; i < positions.length; i++) {
+      if (positions[i] !== null || !ids[i]) continue;
+      let prev: number | null = null;
+      for (let j = i - 1; j >= 0 && prev === null; j--) prev = positions[j];
+      let next: number | null = null;
+      for (let j = i + 1; j < positions.length && next === null; j++) next = positions[j];
+      positions[i] = prev === null && next === null ? i
+        : prev === null ? next! - 1
+        : next === null ? prev + 1
+        : (prev + next) / 2;
+    }
+    const kept = new Set<string>();
+    rules.forEach((rule, i) => {
+      const id = ids[i];
+      if (!id || kept.has(id)) return;
+      kept.add(id);
+      const body = JSON.stringify(rule);
+      const row = existing.get(id);
+      if (!row) {
+        db.runSync('INSERT INTO rules (list, id, position, body) VALUES (?, ?, ?, ?)', [list, id, positions[i], body]);
+      } else if (row.body !== body) {
+        db.runSync('UPDATE rules SET body = ? WHERE list = ? AND id = ?', [body, list, id]);
+      }
+    });
+    for (const id of existing.keys()) {
+      if (!kept.has(id)) db.runSync('DELETE FROM rules WHERE list = ? AND id = ?', [list, id]);
+    }
+    dbSetSetting(ruleListStartedKey(list), '1');
+  });
+}
+
+/**
+ * Copies each list's JSON settings row into `rules`, stamped with that row's
+ * own stamp (or now, for a restore). A list with no row is left unstarted, so
+ * its defaults are seeded on load.
+ */
+function copyRuleListsFromSettings(opts: { stampNow?: boolean } = {}): void {
+  for (const [list, key] of Object.entries(RULE_LIST_SETTING_KEYS) as [RuleListName, string][]) {
+    const row = db.getFirstSync<{ value: string; updated_at: string | null }>(
+      'SELECT value, updated_at FROM settings WHERE key = ?', [key]
+    );
+    if (!row) continue;
+    let parsed: unknown;
+    try { parsed = JSON.parse(row.value); } catch (_) { parsed = null; }
+    if (!Array.isArray(parsed)) continue;
+    const stamp = opts.stampNow ? null : row.updated_at ?? OLDEST_STAMP;
+    parsed.forEach((rule, i) => {
+      const id = ruleIdOf(rule);
+      if (!id) return;
+      db.runSync(
+        'INSERT OR REPLACE INTO rules (list, id, position, body, updated_at) VALUES (?, ?, ?, ?, ?)',
+        [list, id, i, JSON.stringify(rule), stamp]
+      );
+    });
+    dbSetSetting(ruleListStartedKey(list), '1');
+  }
+}
+
+/** The rule lists whose rules carry a day mark, and the settings key each is stored under. */
+export type RuleMarkList = 'weather' | 'health' | 'screenTime' | 'blockOffer';
+/** `fired`: judged for that day. `ahead`: a weather rule's evening look at that day. */
+export type RuleMarkKind = 'fired' | 'ahead';
+
+const RULE_MARK_SETTING_KEYS: readonly (readonly [string, RuleMarkList])[] = [
+  ['weatherRules', 'weather'],
+  ['healthRules', 'health'],
+  ['screenTimeRules', 'screenTime'],
+  ['blockOfferRules', 'blockOffer'],
+];
+
+/** Whether this rule's mark of this kind is spent for `dayKey` (`rule_day_marks`). */
+export function dbRuleMarkSpent(list: RuleMarkList, ruleId: string, kind: RuleMarkKind, dayKey: string): boolean {
+  return !!db.getFirstSync(
+    'SELECT 1 AS one FROM rule_day_marks WHERE list = ? AND rule_id = ? AND kind = ? AND day_key = ?',
+    [list, ruleId, kind, dayKey]
+  );
+}
+
+/** Spends the mark. Already spent is left alone, so the row and its stamp don't change. */
+export function dbSpendRuleMark(list: RuleMarkList, ruleId: string, kind: RuleMarkKind, dayKey: string): void {
+  db.runSync(
+    'INSERT OR IGNORE INTO rule_day_marks (list, rule_id, kind, day_key) VALUES (?, ?, ?, ?)',
+    [list, ruleId, kind, dayKey]
+  );
+}
+
+/**
+ * Every mark this rule has, for an edit that changed what the rule asks
+ * (`clearMarksOnRuleEdit`) or a rule deleted. Deletes travel as tombstones, so
+ * the other phone's copy goes too.
+ */
+export function dbClearRuleMarks(list: RuleMarkList, ruleId: string, kind?: RuleMarkKind): void {
+  if (kind) db.runSync('DELETE FROM rule_day_marks WHERE list = ? AND rule_id = ? AND kind = ?', [list, ruleId, kind]);
+  else db.runSync('DELETE FROM rule_day_marks WHERE list = ? AND rule_id = ?', [list, ruleId]);
+}
+
+/** Drops marks for days before `beforeDayKey`. Only today's and tomorrow's are ever read. */
+export function dbPruneRuleMarks(beforeDayKey: string): void {
+  db.runSync('DELETE FROM rule_day_marks WHERE day_key < ?', [beforeDayKey]);
+}
+
+// ==== Daily-target change records (quota_changes, utils/quotaLedger.ts) ====
+
+/** A task's change records, as `quotaTally` reads them. */
+function quotaChangesOf(taskId: string): QuotaChange[] {
+  return db
+    .getAllSync<{ id: string; kind: string; count: number; streak: number; tap_times: string | null; undoes: string | null; at: string }>(
+      'SELECT id, kind, count, streak, tap_times, undoes, at FROM quota_changes WHERE task_id = ?',
+      [taskId]
+    )
+    .map(r => ({
+      id: r.id,
+      kind: r.kind === 'set' || r.kind === 'undo' ? r.kind : 'tap',
+      count: Number(r.count) || 0,
+      streak: Number(r.streak) || 0,
+      tapTimes: parseIdList(r.tap_times),
+      undoes: r.undoes ?? null,
+      at: r.at,
+    }));
+}
+
+/** What a task's change records add up to, or null when it has none to start from. */
+export function dbQuotaTally(taskId: string): QuotaTally | null {
+  return quotaTallyOf(taskId);
+}
+
+function quotaTallyOf(taskId: string): QuotaTally | null {
+  return quotaTally(quotaChangesOf(taskId));
+}
+
+type QuotaColumns = Pick<Task, 'progressCount' | 'streakCount' | 'quotaTapTimes'>;
+
+function storedQuotaColumns(taskId: string): QuotaColumns | null {
+  const row = db.getFirstSync<{ progress_count: number | null; streak_count: number | null; quota_tap_times: string | null }>(
+    'SELECT progress_count, streak_count, quota_tap_times FROM tasks WHERE id = ?',
+    [taskId]
+  );
+  if (!row) return null;
+  return {
+    progressCount: Number(row.progress_count) || 0,
+    streakCount: Number(row.streak_count) || 0,
+    quotaTapTimes: parseIdList(row.quota_tap_times),
+  };
+}
+
+function insertQuotaSet(taskId: string, values: QuotaColumns, at: string, id: string = generateId()): void {
+  db.runSync(
+    `INSERT OR IGNORE INTO quota_changes (id, task_id, kind, count, streak, tap_times, undoes, at)
+     VALUES (?, ?, 'set', ?, ?, ?, NULL, ?)`,
+    [
+      id, taskId, values.progressCount, values.streakCount,
+      values.quotaTapTimes?.length ? JSON.stringify(values.quotaTapTimes) : null, at,
+    ]
+  );
+}
+
+/**
+ * Gives a task with no `set` row one from its own columns, dated at the epoch
+ * under a derived id, so the tap about to be written has a count to add to and
+ * two phones starting the same task write one row.
+ */
+function ensureQuotaBase(taskId: string): void {
+  const hasSet = db.getFirstSync(`SELECT 1 AS one FROM quota_changes WHERE task_id = ? AND kind = 'set'`, [taskId]);
+  if (hasSet) return;
+  const stored = storedQuotaColumns(taskId);
+  if (!stored) return;
+  insertQuotaSet(taskId, stored, OLDEST_STAMP, derivedId(spawnSeed.quotaBase(taskId)));
+}
+
+/**
+ * One unit logged on a daily target, at `at` (the instant the caller also
+ * appends to `quotaTapTimes`). `streak` is what the unit adds to the streak (1
+ * for a target that counts units, else 0). Returns the tap's id, which its coins
+ * are keyed by (`spawnSeed.coinTapRow`). Write it before the task row, so
+ * `dbUpdateTask` finds the row's new count already accounted for.
+ */
+export function dbLogQuotaTap(taskId: string, at: string, streak: number): string {
+  ensureQuotaBase(taskId);
+  const id = generateId();
+  db.runSync(
+    `INSERT INTO quota_changes (id, task_id, kind, count, streak, tap_times, undoes, at)
+     VALUES (?, ?, 'tap', 1, ?, NULL, NULL, ?)`,
+    [id, taskId, streak, at]
+  );
+  return id;
+}
+
+/**
+ * One unit taken back: the latest tap nothing has undone, under an id derived
+ * from it, or a bare -1 when every tap since the latest set is already undone
+ * (a count that came from a set). `streak` is what the undo takes off the
+ * streak when no tap is named (0 or -1); a named tap's own is taken back.
+ * Returns the tap undone, or null.
+ */
+export function dbUndoQuotaTap(taskId: string, at: string, streak: number): string | null {
+  ensureQuotaBase(taskId);
+  const tap = latestLiveTap(quotaChangesOf(taskId));
+  db.runSync(
+    `INSERT OR IGNORE INTO quota_changes (id, task_id, kind, count, streak, tap_times, undoes, at)
+     VALUES (?, ?, 'undo', -1, ?, NULL, ?, ?)`,
+    tap
+      ? [derivedId(spawnSeed.quotaUndo(tap.id)), taskId, -tap.streak, tap.id, at]
+      : [generateId(), taskId, streak, null, at]
+  );
+  return tap?.id ?? null;
+}
+
+/**
+ * Records a write that put a target's count, streak or tap times somewhere
+ * outright (a reset, a completion, a reopen, the water log), as a `set` row,
+ * so a sync's recompute starts from it rather than putting the old count back.
+ * Called by `dbInsertTask` and `dbUpdateTask` for every task with a target, and
+ * a no-op when nothing changed or when the rows already add up to the new
+ * values (a tap's own write, which `dbLogQuotaTap` recorded first).
+ */
+function noteQuotaWrite(task: Task, previous: QuotaColumns | null): void {
+  if (task.targetCount === null) return;
+  if (previous && tallyMatches(task, {
+    progressCount: previous.progressCount,
+    streakCount: previous.streakCount,
+    tapTimes: [...(previous.quotaTapTimes ?? [])],
+  })) return;
+  const tally = quotaTallyOf(task.id);
+  // A task that has never had a row and still holds nothing needs no start.
+  if (!tally && !previous && task.progressCount === 0 && !(task.quotaTapTimes?.length)) {
+    const any = db.getFirstSync('SELECT 1 AS one FROM quota_changes WHERE task_id = ?', [task.id]);
+    if (!any) return;
+  }
+  if (tallyMatches(task, tally)) return;
+  insertQuotaSet(task.id, task, new Date().toISOString());
+}
+
+/**
+ * Puts each named task's count, streak and tap times back to what its change
+ * records add up to, after a sync wrote a peer's task row or change records.
+ * Keeps the row's stamp, as `dbUpdateTaskReminderKeepingStamp` does: every
+ * device derives the same values from the same rows, so the recompute is no
+ * edit of this device's and must not beat a peer's. Returns the ids it changed.
+ */
+function recomputeQuotaTallies(taskIds: Iterable<string>): string[] {
+  const changed: string[] = [];
+  for (const id of new Set(taskIds)) {
+    const tally = quotaTallyOf(id);
+    if (!tally) continue;
+    const stored = storedQuotaColumns(id);
+    if (!stored || tallyMatches(stored, tally)) continue;
+    const row = db.getFirstSync<{ updated_at: string | null; target_count: number | null }>(
+      'SELECT updated_at, target_count FROM tasks WHERE id = ?',
+      [id]
+    );
+    // A target taken off the task leaves its rows behind; they no longer count.
+    if (row?.target_count === null || row?.target_count === undefined) continue;
+    db.runSync(
+      'UPDATE tasks SET progress_count = ?, streak_count = ?, quota_tap_times = ? WHERE id = ?',
+      [tally.progressCount, tally.streakCount, tally.tapTimes.length ? JSON.stringify(tally.tapTimes) : null, id]
+    );
+    // A second statement, as dbUpdateTaskReminderKeepingStamp does: the stamp
+    // trigger restamps any update that leaves updated_at as it was.
+    db.runSync('UPDATE tasks SET updated_at = ? WHERE id = ?', [row?.updated_at ?? null, id]);
+    changed.push(id);
+  }
+  return changed;
+}
+
+/**
+ * Drops the change records of tasks that are gone, or finished more than
+ * `keepDays` days ago. Nothing reads them once a task is closed for good: a
+ * reopen writes a set of its own. Deletes travel as tombstones, so the other
+ * phone's copies go too.
+ */
+export function dbPruneQuotaChanges(finishedBefore: string): void {
+  db.runSync(
+    `DELETE FROM quota_changes WHERE task_id NOT IN (SELECT id FROM tasks)
+       OR task_id IN (SELECT id FROM tasks WHERE completed = 1 AND completed_at IS NOT NULL AND completed_at < ?)`,
+    [finishedBefore]
+  );
 }
 
 /** Every day the usage monitor has a reading for, oldest first (`screen_time_days`). */
@@ -4874,6 +5556,11 @@ export function dbGetTasksByIds(ids: string[]): Task[] {
 }
 
 export function dbInsertTask(task: Task): void {
+  insertTaskRow(task);
+  noteQuotaWrite(task, null);
+}
+
+function insertTaskRow(task: Task): void {
   db.runSync(
     `INSERT INTO tasks (
       id, title, notes, completed, completed_at, created_at, seen_at,
@@ -5287,9 +5974,12 @@ function taskUpdateValues(task: Task) {
 export function dbUpdateTask(task: Task, before?: Task): void {
   const values = taskUpdateValues(task);
   if (!before || before.id !== task.id) {
+    const previous = task.targetCount === null ? null : storedQuotaColumns(task.id);
     db.runSync(`UPDATE tasks SET${TASK_UPDATE_SET}\n    WHERE id=?`, [...values, task.id]);
+    if (previous) noteQuotaWrite(task, previous);
     return;
   }
+  noteQuotaWrite(task, before);
   const was = taskUpdateValues(before);
   const sets: string[] = [];
   const changed: typeof values = [];
@@ -5578,6 +6268,38 @@ function linkColumns(
  */
 export function dbUpdateTaskCalendarLinks(id: string, links: TaskCalendarLinks): void {
   updateDeviceLocalColumns('tasks', id, linkColumns(TASK_CALENDAR_LINK_COLUMNS, links));
+}
+
+/**
+ * Writes a reminder time this device worked out for itself (a wall-clock
+ * reminder moved to the zone the phone is in now, a visibility-tracking one
+ * that followed `getVisibleAt`), keeping the row's sync stamp.
+ *
+ * These columns sync, unlike the ones `updateDeviceLocalColumns` takes, but
+ * this value is derived: every device recomputes it from the row on its own
+ * launch and foreground passes. Restamped, the pass made the row read as
+ * edited here at launch, before a peer's edits made while the app was closed
+ * had arrived, so the next sync put this copy over them; and two phones in
+ * different zones each rewrote the other's reminder on every sync. Kept
+ * stamped, the new time rides along with the row's next real edit, and a
+ * peer's copy that wins is recomputed again here by the next pass.
+ */
+export function dbUpdateTaskReminderKeepingStamp(
+  id: string,
+  reminderTime: string,
+  reminderUtcOffsetMinutes: number
+): void {
+  withTransaction(() => {
+    const row = db.getFirstSync<{ updated_at: string | null }>(
+      'SELECT updated_at FROM tasks WHERE id = ?', [id]
+    );
+    if (!row) return;
+    db.runSync(
+      'UPDATE tasks SET reminder_time = ?, reminder_utc_offset_minutes = ? WHERE id = ?',
+      [reminderTime, reminderUtcOffsetMinutes, id]
+    );
+    db.runSync('UPDATE tasks SET updated_at = ? WHERE id = ?', [row.updated_at ?? null, id]);
+  });
 }
 
 /** `dbUpdateTaskCalendarLinks` for a planned meal's event. */
@@ -9295,6 +10017,22 @@ function rowToMedicationLog(row: Record<string, unknown>): MedicationLog {
   };
 }
 
+/** Every refill of every medication's supply (`medication_refills`), oldest first. */
+export function dbGetMedicationRefills(): MedicationRefill[] {
+  return db
+    .getAllSync<{ id: string; medication_key: string; amount: number; at: string }>(
+      'SELECT id, medication_key, amount, at FROM medication_refills ORDER BY at'
+    )
+    .map(r => ({ id: r.id, medicationKey: r.medication_key, amount: Number(r.amount) || 0, at: r.at }));
+}
+
+export function dbInsertMedicationRefill(refill: MedicationRefill): void {
+  db.runSync(
+    'INSERT INTO medication_refills (id, medication_key, amount, at) VALUES (?, ?, ?, ?)',
+    [refill.id, refill.medicationKey, refill.amount, refill.at]
+  );
+}
+
 export function dbGetAllMedicationLogs(): MedicationLog[] {
   const rows = db.getAllSync<Record<string, unknown>>(
     'SELECT * FROM medication_logs ORDER BY taken_at DESC'
@@ -9605,6 +10343,11 @@ export function dbGetFoodLogEntries(startKey: string, endKey: string): FoodLogEn
  * difference between retracting those samples and stranding them in somebody's
  * medical record. See `healthFoodSync.ts`.
  */
+/** Whether this device's food log holds any entry at all. */
+export function dbHasFoodLogEntries(): boolean {
+  return db.getFirstSync<{ one: number }>('SELECT 1 AS one FROM food_logs LIMIT 1') !== null;
+}
+
 export function dbGetFoodLogEntry(id: string): FoodLogEntry | null {
   const row = db.getFirstSync<Record<string, unknown>>(
     'SELECT * FROM food_logs WHERE id = ?',

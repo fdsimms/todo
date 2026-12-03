@@ -1,4 +1,5 @@
 import type { GeneratedKind, Task } from '../types';
+import { derivedId, spawnSeed } from './syncIds';
 
 export type { GeneratedKind };
 
@@ -1652,6 +1653,43 @@ export function generatedTaskCountOf(
   sourceId: string | null = null
 ): number {
   return tasks.filter(t => isFrom(t, kind, sourceId)).length;
+}
+
+/**
+ * The derived id for this source's next generated task: the index
+ * `generatedTaskCountOf` gives, moved past any id this device has already
+ * used, whether its row is still here or was deleted.
+ *
+ * The count alone drifts once the completed-task purge runs on one device
+ * before its deletions reach the other. The device that purged counts fewer
+ * rows, derives an index the other device spent long ago, and the two write
+ * different ids for one task: a duplicate once they sync, and on the purging
+ * device an id whose tombstone is still on record. Skipping ids that are
+ * present or tombstoned lands both on the same index: the purged rows'
+ * tombstones stand in for the rows on the one device, and the rows themselves
+ * on the other. Once the tombstones are pruned, the rows have gone everywhere,
+ * so reusing an index is a fresh row, not a collision.
+ *
+ * Not for a generator that reads a tombstone on its own index as "the person
+ * deleted this, don't write it again" (`blocksOnDeleted`): skipping past it
+ * would write the task again under the next index. Those generators' sources
+ * are one-off (a day, an event), so the purge can't move their count.
+ */
+export function nextGeneratedTaskId(
+  tasks: readonly Pick<Task, 'id' | 'generatedKind' | 'generatedSourceId'>[],
+  kind: GeneratedKind,
+  sourceId: string,
+  wasDeleted: (id: string) => boolean,
+): string {
+  const ids = new Set<string>();
+  for (const t of tasks) if (isFrom(t, kind, sourceId)) ids.add(t.id);
+  let index = ids.size;
+  let id = derivedId(spawnSeed.generated(kind, sourceId, index));
+  while (ids.has(id) || wasDeleted(id)) {
+    index += 1;
+    id = derivedId(spawnSeed.generated(kind, sourceId, index));
+  }
+  return id;
 }
 
 /**

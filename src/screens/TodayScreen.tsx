@@ -177,7 +177,7 @@ import { EventImportSheet } from '../components/EventImportSheet';
 import { TaskImportSheet } from '../components/TaskImportSheet';
 import { SharedImageBanner } from '../components/SharedImageBanner';
 import { SyncProblemBanner } from '../components/SyncProblemBanner';
-import { useSyncStore, selectSyncBannerProblem } from '../store/useSyncStore';
+import { catchUpWaitsNow, syncBeforeCatchUp, useSyncStore, selectSyncBannerProblem } from '../store/useSyncStore';
 import { isDemoModeActive } from '../utils/demoState';
 import { useSharedImageStore } from '../store/useSharedImageStore';
 import {
@@ -217,7 +217,7 @@ import { mealSlotSourceId } from '../utils/mealSlotTasks';
 import { useMealPlanStore } from '../store/useMealPlanStore';
 import { useRecipeStore } from '../store/useRecipeStore';
 import { selectTodayMealEntries, recipeIndex } from '../utils/mealPlan';
-import { formatTimeOfDay, getDayStart, getLogicalDayKey, getLogicalToday, isBeforeDayReset, liveStreakCount } from '../utils/dateUtils';
+import { formatTimeOfDay, getCurrentLogicalDayKey, getDayStart, getLogicalDayKey, getLogicalToday, isBeforeDayReset, liveStreakCount } from '../utils/dateUtils';
 import { effectiveCalorieTargetKcal } from '../utils/activeEnergyBoost';
 import { QuickEventSheet, type QuickEventSeed } from '../components/QuickEventSheet';
 import { useEventTaskLinkStore } from '../store/useEventTaskLinkStore';
@@ -1745,6 +1745,8 @@ export function TodayScreen() {
   // clocks meant two commits per half minute, the screen's and then every
   // row's, where one heartbeat batches both into one.
   const minuteTick = useNowTick();
+  // The logical day the focus sweeps last ran on, after their sync wait.
+  const caughtUpDayKeyRef = useRef<string | null>(null);
   useFocusEffect(
     useCallback(() => {
       // After the switch onto Today has settled rather than in the focus
@@ -1752,7 +1754,13 @@ export function TodayScreen() {
       // one that writes re-renders this whole screen, so running them inline
       // stacked that work on the frame the tab switch was trying to paint.
       // A stale row they clear can show for that moment and no longer.
-      const sweeps = runAfterTransition(() => {
+      const sweeps = runAfterTransition(() => void syncBeforeCatchUp().then(() => {
+        caughtUpDayKeyRef.current = getCurrentLogicalDayKey();
+        // Behind syncBeforeCatchUp, as the foreground catch-up is: these write
+        // whole rows, and on a device that hasn't synced since today began
+        // that copy is stale. The negative-habit rollover especially, which
+        // credited a clean day over a slip logged on the other device last
+        // night and paid its coins. Past the sync's timeout they run anyway.
         // On *focus* as well as on foreground below, which is this pass alone and
         // deliberate: a pantry check is answered on another screen — its own link
         // opens the item sheet — and the six writes that answer it (both Pantry
@@ -1789,13 +1797,17 @@ export function TodayScreen() {
         // 'active' listener misses, since the app is already active by the time it
         // is registered. A no-op on all but the first call of each day.
         useTaskStore.getState().rolloverNegativeStreaks();
-      });
+      }));
       // The logical day the food-log tasks were last caught up on. The tick below
       // re-runs them only when it changes, so a phone left open across midnight
       // swaps yesterday's Stay under / Aim for figures without a database read
       // every 30 seconds.
       let foodTaskDayKey = getLogicalDayKey(new Date(), useSettingsStore.getState().dayResetTime);
       const interval = setInterval(() => {
+        // Waits on a sync the way the focus sweeps do, and for their reason,
+        // until they have run today: past that the sync landed or timed out
+        // (offline), and the tick carries on either way.
+        if (catchUpWaitsNow() && caughtUpDayKeyRef.current !== getCurrentLogicalDayKey()) return;
         const dayKey = getLogicalDayKey(new Date(), useSettingsStore.getState().dayResetTime);
         if (dayKey !== foodTaskDayKey) {
           foodTaskDayKey = dayKey;

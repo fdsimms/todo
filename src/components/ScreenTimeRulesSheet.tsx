@@ -109,7 +109,6 @@ export function ScreenTimeRulesSheet({ visible, onClose }: Props) {
         thresholdMinutes: SCREEN_TIME_THRESHOLD_DEFAULT,
         title: '',
         enabled: true,
-        lastFiredDayKey: null,
       })}
       describeRule={rule => `After ${rule.thresholdMinutes} min`}
       editorLabel="After this much use"

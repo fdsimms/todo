@@ -33,10 +33,10 @@ const WITHOUT_BLOCK: Record<string, string> = {
   supplyReorder: 'completing it stamps supplyDeclinedAtCount on the source task, which syncs',
   pantryReview: 'a cadence: latestOfferedDayKey reads the newest synced row. Its source is a day, so it would also work',
   backfill: 'a cadence: latestOfferedDayKey reads the newest synced row. blocksOnFinished would block a pool for good',
-  weather: 'the day mark lives inside the synced weatherRules (lastFiredDayKey)',
-  screenTime: 'the day mark lives inside the synced screenTimeRules',
-  blockOffer: 'the day mark lives inside the synced blockOfferRules',
-  health: 'the day mark lives inside the synced healthRules',
+  weather: 'the day mark is a synced rule_day_marks row',
+  screenTime: 'the day mark is a synced rule_day_marks row',
+  blockOffer: 'the day mark is a synced rule_day_marks row',
+  health: 'the day mark is a synced rule_day_marks row',
   // Not decided: queue-driven, and they correct themselves once the work is done.
   // Ticking one with work remaining can still duplicate it on another device.
   wanikani: 'open: its marks are per device and a wave is keyed to an hour, so blocksOnFinished needs a design call',

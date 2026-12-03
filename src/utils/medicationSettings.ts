@@ -82,6 +82,22 @@ export interface MedicationLimit {
   since: string;
 }
 
+/**
+ * One refill of a medication's supply (`medication_refills`): its own synced
+ * row, so two devices each recording a refill while apart both add to what is
+ * left. A refill used to re-anchor the supply in the one synced settings row,
+ * and the later of two re-anchors dropped the other refill.
+ */
+export interface MedicationRefill {
+  id: string;
+  /** The medication's `medicationKey`. */
+  medicationKey: string;
+  /** How many arrived, in the supply's unit. */
+  amount: number;
+  /** ISO instant it was recorded. Only refills after the supply's `since` count. */
+  at: string;
+}
+
 export interface MedicationSupply {
   /** How many you had at `since`, as typed. */
   count: number;
@@ -622,9 +638,13 @@ export function supplyUseOf(log: MedicationLog, supply: MedicationSupply): numbe
   return 1;
 }
 
-/** What's left: the count you typed, less what doses recorded since have used. */
+/**
+ * What's left: the count you typed, plus the refills recorded since, less what
+ * doses recorded since have used.
+ */
 export function supplyRemaining(
   logs: readonly MedicationLog[],
+  refills: readonly MedicationRefill[],
   name: string,
   supply: MedicationSupply | null,
 ): number | null {
@@ -632,6 +652,10 @@ export function supplyRemaining(
   const key = medicationKey(name);
   const since = Date.parse(supply.since);
   let used = 0;
+  for (const refill of refills) {
+    if (refill.medicationKey !== key || Date.parse(refill.at) < since) continue;
+    used -= Math.max(0, refill.amount);
+  }
   for (const log of logs) {
     if (log.taskId !== null || medicationKey(log.name) !== key) continue;
     if (Date.parse(log.takenAt) < since) continue;
@@ -657,24 +681,6 @@ export function wantsRefill(remaining: number | null, supply: MedicationSupply |
   if (remaining > supply.reorderAt) return false;
   if (supply.declinedAt !== null && remaining >= supply.declinedAt) return false;
   return true;
-}
-
-/**
- * The supply after a refill: what was left plus what arrived, counted from now.
- * Re-anchoring is what keeps the count derived (see the header).
- */
-export function refilledSupply(
-  supply: MedicationSupply,
-  remaining: number,
-  added: number,
-  now: Date,
-): MedicationSupply {
-  return {
-    ...supply,
-    count: Math.max(0, Math.round(remaining + Math.max(0, added))),
-    since: now.toISOString(),
-    declinedAt: null,
-  };
 }
 
 /** Whether a dose just recorded crossed a supply onto its refill threshold. */

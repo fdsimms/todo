@@ -54,7 +54,7 @@ import { useFocusStore } from '../store/useFocusStore';
 import { useSharedLinkStore } from '../store/useSharedLinkStore';
 import { useUnattendedStore } from '../store/useUnattendedStore';
 import type { DeliverableKind, FocusSession, GroceryItem, MealSlot, MoodChange, MoodLevel, NovaGroup, Recipe, RecipeOverride, Shop, SymptomSeverity, TemplateItem, WorkoutRoutineItem } from '../types';
-import { dbGetFocusSessionLog, dbInsertFocusSessionRecord, dbRaiseScreenTimeDay, dbSetGtinLookup } from '../db/database';
+import { dbGetFocusSessionLog, dbInsertFocusSessionRecord, dbRaiseScreenTimeDay, dbSetGtinLookup, dbSpendRuleMark } from '../db/database';
 import { advanceFocusSession, buildFocusPlan, closeFocusSession } from './focusPlan';
 import { buildWeekDays } from './calendarGrid';
 import { quotaProrationPatch } from './quotaSchedule';
@@ -120,7 +120,7 @@ import {
 import { weatherSourceId, defaultWeatherRules, describeWeatherWindow, weatherTaskTitle, WEATHER_LINK_URL } from './weatherTasks';
 import { screenTimeSourceId, defaultScreenTimeRules } from './screenTimeRules';
 import { newSpeedBumpRule } from './speedBump';
-import { blockOfferSourceId, blockOfferTitle, describeOfferCoins, newBlockOfferRule } from './blockOfferTasks';
+import { blockOfferSourceId, blockOfferTitle, blockOfferOpenNotes, describeOfferCoins, newBlockOfferRule } from './blockOfferTasks';
 import { defaultEventRules, eventOccurrenceKey, eventTaskSourceId } from './eventTasks';
 import { TRAVEL_LEAD_MINUTES_DEFAULT, travelSourceId, travelTaskTitle } from './travelTasks';
 import { healthSourceId, defaultHealthRules } from './healthRules';
@@ -1889,11 +1889,9 @@ export function seedDemoData(): void {
   useSettingsStore.getState().setWeatherTaskCategory('Weather');
   const [sunscreenRule, rainRule, ...otherWeatherRules] = defaultWeatherRules();
   const tomorrowKey = dayKeyOf(addDays(today, 1));
-  useSettingsStore.getState().setWeatherRules([
-    { ...sunscreenRule, lastFiredDayKey: dayKeyOf(today) },
-    { ...rainRule, lastAheadDayKey: tomorrowKey },
-    ...otherWeatherRules,
-  ]);
+  useSettingsStore.getState().setWeatherRules([sunscreenRule, rainRule, ...otherWeatherRules]);
+  dbSpendRuleMark('weather', sunscreenRule.id, 'fired', dayKeyOf(today));
+  dbSpendRuleMark('weather', rainRule.id, 'ahead', tomorrowKey);
   addTask({
     // Composed through the same helpers the generator uses, rather than
     // spelled out: the window is the whole reason the row reads as more than
@@ -1932,10 +1930,8 @@ export function seedDemoData(): void {
   setCategoryEmoji('Screen Time', '📱');
   useSettingsStore.getState().setScreenTimeTaskCategory('Screen Time');
   const [walkRule, ...otherScreenTimeRules] = defaultScreenTimeRules();
-  useSettingsStore.getState().setScreenTimeRules([
-    { ...walkRule, lastFiredDayKey: dayKeyOf(today) },
-    ...otherScreenTimeRules,
-  ]);
+  useSettingsStore.getState().setScreenTimeRules([walkRule, ...otherScreenTimeRules]);
+  dbSpendRuleMark('screenTime', walkRule.id, 'fired', dayKeyOf(today));
   addTask({
     title: walkRule.title,
     dueDate: today.toISOString(),
@@ -1980,10 +1976,11 @@ export function seedDemoData(): void {
   // just turned the feature on sees.
   const gamesOffer = newBlockOfferRule(blockOfferTitle('Default', 60));
   useSettingsStore.getState().setBlockOfferTaskCategory('Screen Time');
-  useSettingsStore.getState().setBlockOfferRules([{ ...gamesOffer, lastFiredDayKey: dayKeyOf(today) }]);
+  useSettingsStore.getState().setBlockOfferRules([gamesOffer]);
+  dbSpendRuleMark('blockOffer', gamesOffer.id, 'fired', dayKeyOf(today));
   addTask({
     title: `${gamesOffer.title} (${describeOfferCoins(gamesOffer.coins)})`,
-    notes: `Tap the checkbox to start the block. Check this off after it ends to collect ${describeOfferCoins(gamesOffer.coins)}. Ending the block early forfeits them.`,
+    notes: blockOfferOpenNotes(gamesOffer.coins),
     dueDate: today.toISOString(),
     category: 'Screen Time',
     ...generatedBy('blockOffer', blockOfferSourceId(dayKeyOf(today), gamesOffer.id)),
@@ -2130,16 +2127,17 @@ export function seedDemoData(): void {
   useSettingsStore.getState().setHealthTaskCategory('Health');
   const [sleepRule, ...otherHealthRules] = defaultHealthRules();
   useSettingsStore.getState().setHealthRules([
-    { ...sleepRule, lastFiredDayKey: dayKeyOf(today) },
+    sleepRule,
     // A rule whose task logs a dose when it is completed (RuleTaskLog), so the
     // "When completed" section of the rule sheet has something to show.
     {
       id: generateId(), metric: 'sodiumMg', threshold: 3000, checkpointHour: 12, direction: 'under',
-      title: 'Take a salt tablet', enabled: true, lastFiredDayKey: null,
+      title: 'Take a salt tablet', enabled: true,
       medicationName: 'Salt tablet', medicationAmount: 1, medicationUnit: 'tablet',
     },
     ...otherHealthRules,
   ]);
+  dbSpendRuleMark('health', sleepRule.id, 'fired', dayKeyOf(today));
   addTask({
     title: sleepRule.title,
     dueDate: today.toISOString(),

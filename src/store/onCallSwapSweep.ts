@@ -1,5 +1,5 @@
 import { isDemoModeActive } from '../utils/demoState';
-import { pruneHandledEventTasks, type HandledEventTasks } from '../utils/eventTasks';
+import { eventsWithSharedKeys, pruneHandledEventTasks, type HandledEventTasks } from '../utils/eventTasks';
 import { generatedBy } from '../utils/generatedTasks';
 import { getCurrentDayStart } from '../utils/dateUtils';
 import { ON_CALL_SWAP_AHEAD_DAYS, matchedOnCallSwaps, onCallSwapTitle } from '../utils/onCallSwapTasks';
@@ -33,7 +33,8 @@ export function checkOnCallSwapTasks(): void {
   const now = new Date();
   const handled = pruneHandledEventTasks(settings.eventTaskHandled, now);
   const matches = matchedOnCallSwaps(
-    onCall.conflicts,
+    // Only events every device keys the same way (eventsWithSharedKeys).
+    eventsWithSharedKeys(onCall.conflicts),
     now,
     handled,
     ON_CALL_SWAP_AHEAD_DAYS,

@@ -390,15 +390,22 @@ export function reminderCreatedAt(reminder: Reminder): Date | null {
 /**
  * The id of the task a reminder imports as, the same on every device reading
  * the same list (see spawnSeed.reminderImport), so two devices draining one
- * reminder before either has synced write one task between them. Null for a
- * reminder with no creation date or title, which imports under a fresh id as
- * before.
+ * reminder before either has synced write one task between them.
+ *
+ * A reminder EventKit gave no creation date is named by its last-modified
+ * time instead (spawnSeed.reminderImportModified), which also comes from
+ * iCloud rather than this device. A fresh id there gave each device its own
+ * copy of the task. Null only for a reminder with neither date or no title,
+ * which imports under a fresh id.
  */
 export function importedTaskId(reminder: Reminder): string | null {
-  const at = creationTime(reminder);
   const title = reminder.title?.trim();
-  if (at === null || !title) return null;
-  return derivedId(spawnSeed.reminderImport(Math.floor(at / 1000), title));
+  if (!title) return null;
+  const at = creationTime(reminder);
+  if (at !== null) return derivedId(spawnSeed.reminderImport(Math.floor(at / 1000), title));
+  const modified = toDate(reminder.lastModifiedDate)?.getTime() ?? null;
+  if (modified === null) return null;
+  return derivedId(spawnSeed.reminderImportModified(Math.floor(modified / 1000), title));
 }
 
 /**

@@ -87,6 +87,8 @@ export const spawnSeed = {
    * bought again) is a new occurrence, not a duplicate of the old one, so it
    * needs a new id; counting what already exists is the disambiguator
    * `occurrence` gets for free by keying off the completion it came from.
+   * `nextGeneratedTaskId` steps the count past ids already used here, so a
+   * purge on one device doesn't move it off the other device's index.
    */
   generated: (kind: string, sourceId: string, index: number) => `gen:${kind}:${sourceId}:${index}`,
   /**
@@ -97,6 +99,13 @@ export const spawnSeed = {
    * milliseconds), and its title.
    */
   reminderImport: (createdAtSeconds: number, title: string) => `reminder:${createdAtSeconds}:${title}`,
+  /**
+   * `reminderImport` for a reminder EventKit gave no creation date: named by
+   * when iCloud last changed it instead, which every device reading the list
+   * agrees on as well. Its own prefix, so it can't meet a creation-time seed
+   * that happens to share the second and the title.
+   */
+  reminderImportModified: (modifiedAtSeconds: number, title: string) => `reminder-mod:${modifiedAtSeconds}:${title}`,
   /**
    * The one stack the weekly meal-plan nudge reuses. Which stack that is was
    * device-local (`mealPlanNudgeGroupId`), so two devices that each fired the
@@ -130,6 +139,25 @@ export const spawnSeed = {
    * row. The tap that reaches the target is the completion and uses `coinEarn`.
    */
   coinTap: (taskId: string, tap: number) => `coin-tap:${taskId}:${tap}`,
+  /**
+   * The coins one tap earned, keyed by the tap's own row (`quota_changes`). Two
+   * phones each logging the second glass while apart wrote the same `coinTap`
+   * id, and one of the two payments disappeared at the next sync. `coinTap`
+   * stays for taking back a tap paid before taps had rows.
+   */
+  coinTapRow: (tapId: string) => `coin-tap-row:${tapId}`,
+  /**
+   * The undo of one daily-target tap (`quota_changes`), keyed by the tap, so
+   * two phones taking back the same tap write one row and the count falls by one.
+   */
+  quotaUndo: (tapId: string) => `quota-undo:${tapId}`,
+  /**
+   * A daily target's starting point in `quota_changes`, written from the task
+   * row the first time a tap is logged on a task with no rows yet. Dated at the
+   * epoch, so it sorts under every real change, and derived, so two phones
+   * starting the same task write one row.
+   */
+  quotaBase: (taskId: string) => `quota-base:${taskId}`,
   /**
    * The coins one clean day on a "don't do" habit earned. Keyed by the habit
    * and the day, so collecting a day by hand and the rollover finding it later

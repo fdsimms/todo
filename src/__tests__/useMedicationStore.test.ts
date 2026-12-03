@@ -1,4 +1,5 @@
 import { useMedicationStore, setDoseEffects } from '../store/useMedicationStore';
+import { supplyRemaining } from '../utils/medicationSettings';
 import {
   dbGetAllMedicationLogs,
   dbInsertMedicationLog,
@@ -11,6 +12,8 @@ import {
 
 jest.mock('../db/database', () => ({
   dbGetAllMedicationLogs: jest.fn(() => []),
+  dbGetMedicationRefills: jest.fn(() => []),
+  dbInsertMedicationRefill: jest.fn(),
   dbInsertMedicationLog: jest.fn(),
   dbUpdateMedicationLog: jest.fn(),
   dbDeleteMedicationLog: jest.fn(),
@@ -306,7 +309,12 @@ describe('limits and supply', () => {
     state().declineRefill('Ibuprofen');
     expect(state().settings.ibuprofen.supply!.declinedAt).toBe(8);
     state().refillSupply('Ibuprofen', 30);
-    expect(state().settings.ibuprofen.supply!).toMatchObject({ count: 38, declinedAt: null });
+    // The typed count stays; the refill is a row of its own, counted in.
+    expect(state().settings.ibuprofen.supply!).toMatchObject({ count: 10, declinedAt: null });
+    expect(state().refills).toEqual([expect.objectContaining({ medicationKey: 'ibuprofen', amount: 30 })]);
+    const { dbInsertMedicationRefill } = jest.requireMock('../db/database') as { dbInsertMedicationRefill: jest.Mock };
+    expect(dbInsertMedicationRefill).toHaveBeenCalledWith(state().refills[0]);
+    expect(supplyRemaining(state().logs, state().refills, 'Ibuprofen', state().settings.ibuprofen.supply!)).toBe(38);
   });
 
   it('remembers when a summary was shared', () => {

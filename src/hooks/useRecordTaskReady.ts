@@ -20,6 +20,9 @@ export function useRecordTaskReady(task: Task): boolean {
   const weighInAnsweredOn = useHealthStore(s => (relevant && task.generatedKind === 'weighIn' ? s.weighInAnsweredOn : null));
   const bloodPressureAnsweredOn = useHealthStore(s => (relevant && task.generatedKind === 'bloodPressureLog' ? s.bloodPressureAnsweredOn : null));
   if (!relevant) return false;
+  // Marked on the device that holds the entry, which may not be this one
+  // (`stampAnsweredRecordTasks`): the entries stay where they were written.
+  if (task.generatedReadyAt) return true;
   return isRecordAnswered(task, { moodLogs, journalEntries, weighInAnsweredOn, bloodPressureAnsweredOn });
 }
 

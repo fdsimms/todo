@@ -49,6 +49,7 @@ import {
   dbInsertTask,
   dbUpdateTask,
   dbUpdateTaskCalendarLinks,
+  dbUpdateTaskReminderKeepingStamp,
   dbDeleteTask,
   dbDeleteSubtasks,
   dbClearAllPins,
@@ -83,14 +84,47 @@ import { syncDeadlineEvent } from '../utils/deadlineCalendarSync';
 import { logTaskCompletionToCalendar } from '../utils/completionCalendarSync';
 import { deleteCalendarEvent } from '../utils/calendarSync';
 import { setDemoModeActive } from '../utils/demoState';
+import { blockOfferOpenNotes } from '../utils/blockOfferTasks';
 import type { FoodLogEntry, FoodNutrition, GroceryItem, Person, Project, Task, TaskGroup, TitleRule } from '../types';
+
+// The rule day marks (`rule_day_marks`) and the weather rows this phone wrote,
+// kept in memory so a pass's spend and check meet the same set; cleared in the
+// top-level beforeEach.
+const mockRuleMarks = new Set<string>();
+const mockWeatherWrittenHere = new Set<string>();
+// The daily-target taps (`quota_changes`) each task has logged and not undone,
+// newest last, so an undo takes back the tap it names; cleared with the marks.
+const mockQuotaTaps = new Map<string, string[]>();
+let mockQuotaTapSeq = 0;
+jest.mock('../store/weatherWrittenHere', () => ({
+  readWeatherWrittenHere: () => new Set(mockWeatherWrittenHere),
+  writeWeatherWrittenHere: (ids: ReadonlySet<string>) => {
+    mockWeatherWrittenHere.clear();
+    ids.forEach(id => mockWeatherWrittenHere.add(id));
+  },
+}));
 
 jest.mock('../db/database', () => ({
   initDatabase: jest.fn(),
+  dbRuleMarkSpent: jest.fn((list: string, ruleId: string, kind: string, dayKey: string) =>
+    mockRuleMarks.has(`${list}|${ruleId}|${kind}|${dayKey}`)),
+  dbSpendRuleMark: jest.fn((list: string, ruleId: string, kind: string, dayKey: string) => {
+    mockRuleMarks.add(`${list}|${ruleId}|${kind}|${dayKey}`);
+  }),
+  dbClearRuleMarks: jest.fn(),
+  dbLogQuotaTap: jest.fn((taskId: string) => {
+    const id = `tap-${++mockQuotaTapSeq}`;
+    mockQuotaTaps.set(taskId, [...(mockQuotaTaps.get(taskId) ?? []), id]);
+    return id;
+  }),
+  dbUndoQuotaTap: jest.fn((taskId: string) => mockQuotaTaps.get(taskId)?.pop() ?? null),
+  dbGetDeviceId: jest.fn().mockReturnValue('this-phone'),
   // #2950's launch backfill: the ids of the rows the write filled.
   dbFillTaskCalendarExternalIds: jest.fn().mockReturnValue([]),
   dbBackfillRecurrenceAnchorDays: jest.fn(),
   dbGetSetting: jest.fn().mockReturnValue(null),
+  dbHasFoodLogEntries: jest.fn().mockReturnValue(false),
+  dbTaskWasDeleted: jest.fn().mockReturnValue(false),
   dbSetSetting: jest.fn(),
   dbGetAllTasks: jest.fn().mockReturnValue([]),
   dbGetTagRegistry: jest.fn().mockReturnValue([]),
@@ -166,6 +200,7 @@ jest.mock('../db/database', () => ({
   // The medication log rides the same fan-out, and completing a task carrying
   // a medication writes through it.
   dbGetAllMedicationLogs: jest.fn().mockReturnValue([]),
+  dbGetMedicationRefills: jest.fn().mockReturnValue([]),
   dbGetAllCheckIns: jest.fn().mockReturnValue([]),
   dbInsertMedicationLog: jest.fn(),
   dbUpdateMedicationLog: jest.fn(),
@@ -218,6 +253,7 @@ jest.mock('../db/database', () => ({
   dbUpdateTask: jest.fn(),
   // The post-sync reconcile's write: the link columns only, stamp kept.
   dbUpdateTaskCalendarLinks: jest.fn(),
+  dbUpdateTaskReminderKeepingStamp: jest.fn(),
   dbDeleteTask: jest.fn(),
   dbDeleteSubtasks: jest.fn(),
   dbClearAllPins: jest.fn(),
@@ -655,6 +691,9 @@ const makeTemplate = (overrides: Partial<import('../types').TaskTemplate> = {}):
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockRuleMarks.clear();
+  mockQuotaTaps.clear();
+  mockWeatherWrittenHere.clear();
   // clearAllMocks clears calls, not return values, so every shared mock a test
   // below overrides with mockReturnValue/mockResolvedValue is put back to its
   // factory default here; otherwise the override outlives its test and the
@@ -4828,6 +4867,17 @@ describe('checkWeekendNudgeTasks', () => {
     expect(nudges()).toHaveLength(1);
   });
 
+  it('keeps the ready mark another device gave it when this one does not read the calendar', () => {
+    useProjectStore.setState({ projects: [] });
+    useTaskStore.getState().checkWeekendNudgeTasks();
+    // The phone's calendar has a party on Saturday, so it marked the row ready.
+    useTaskStore.setState({ tasks: nudges().map(t => ({ ...t, generatedReadyAt: '2026-10-15T09:00:00.000Z' })) });
+
+    useTaskStore.getState().checkWeekendNudgeTasks();
+
+    expect(nudges()[0].generatedReadyAt).toBe('2026-10-15T09:00:00.000Z');
+  });
+
   // A trip's span silences it even when the trip doesn't arm vacation mode,
   // which is the only other thing that would.
   it('stays quiet for a weekend inside a trip', () => {
@@ -6601,6 +6651,27 @@ describe('checkEventDetailsTasks', () => {
     expect(detailTasks()).toHaveLength(0);
   });
 
+  it('leaves today\'s row when this device\'s calendar has nothing to ask, and drops it once its day has gone', () => {
+    useTaskStore.getState().checkEventDetailsTasks();
+    // The other device: its calendar does not have the event.
+    useCalendarStore.getState.mockReturnValue({ events: [], vacationReturnEvents: [], loaded: true });
+    useTaskStore.getState().checkEventDetailsTasks();
+    expect(detailTasks()).toHaveLength(1);
+
+    jest.setSystemTime(new Date(2026, 10, 18, 9, 0, 0));
+    useTaskStore.getState().checkEventDetailsTasks();
+    expect(detailTasks()).toHaveLength(0);
+  });
+
+  it('never takes off a ready mark the other device gave the row', () => {
+    useTaskStore.getState().checkEventDetailsTasks();
+    useTaskStore.setState({ tasks: detailTasks().map(t => ({ ...t, generatedReadyAt: '2026-11-17T08:00:00.000Z' })) });
+
+    useTaskStore.getState().checkEventDetailsTasks();
+
+    expect(detailTasks()[0].generatedReadyAt).toBe('2026-11-17T08:00:00.000Z');
+  });
+
   it('reads an unread calendar window as nothing to decide, not as no events', () => {
     useCalendarStore.getState.mockReturnValue({ events: [], vacationReturnEvents: [], loaded: false });
 
@@ -6921,6 +6992,15 @@ describe('checkTravelTasks', () => {
       expect(travelTasks()).toHaveLength(0);
     });
 
+    it('leaves a row another device wrote when its event is not on this calendar', () => {
+      // Written on the phone; this device's handled record never had it.
+      useTaskStore.getState().checkTravelTasks();
+      useSettingsStore.getState.mockReturnValue(settings());
+      useCalendarStore.getState.mockReturnValue({ events: [], loaded: true });
+      useTaskStore.getState().checkTravelTasks();
+      expect(travelTasks()).toHaveLength(1);
+    });
+
     it('clears the task when the event is turned off, and writes it again when it is turned back on', () => {
       written();
       const off = { 'e-1': { mode: null, arriveEarlyMinutes: null, originPlaceId: null, skip: true } };
@@ -7236,7 +7316,7 @@ describe('checkWeatherTasks', () => {
   });
   afterAll(() => jest.useRealTimers());
 
-  const rainyRule = { id: 'rule-rain', condition: 'rainy' as const, title: 'Bring an umbrella', enabled: true, lastFiredDayKey: null as string | null, lastAheadDayKey: null as string | null };
+  const rainyRule = { id: 'rule-rain', condition: 'rainy' as const, title: 'Bring an umbrella', enabled: true };
 
   const settings = (overrides: Record<string, unknown> = {}) => ({
     dayResetTime: '00:00',
@@ -7443,9 +7523,6 @@ describe('checkWeatherTasks', () => {
 
     // The rule's mark is spent by now, so this is the drift path, not a second
     // creation — the count is the half of this worth asserting.
-    useSettingsStore.getState.mockReturnValue(
-      settings({ weatherRules: [{ ...rainyRule, lastFiredDayKey: TODAY_KEY }] }),
-    );
     useWeatherStore.getState.mockReturnValue({
       snapshot: snapshot({ weatherCode: 0, todayWeatherCode: 61, todayHours: hoursFrom(16) }),
       snapshotDayKey: TODAY_KEY,
@@ -7460,9 +7537,7 @@ describe('checkWeatherTasks', () => {
   // Drift must not become a way back in for a task the user swiped away: the
   // mark is the whole of what stands between a swipe and a recreate.
   it('does not recreate a task that was deleted after the mark was spent', () => {
-    useSettingsStore.getState.mockReturnValue(
-      settings({ weatherRules: [{ ...rainyRule, lastFiredDayKey: TODAY_KEY }] }),
-    );
+    mockRuleMarks.add(`weather|${rainyRule.id}|fired|${TODAY_KEY}`);
     useWeatherStore.getState.mockReturnValue({ snapshot: snapshot({ weatherCode: 61 }), snapshotDayKey: TODAY_KEY });
 
     useTaskStore.getState().checkWeatherTasks();
@@ -7736,18 +7811,13 @@ describe('checkWeatherTasks (day ahead)', () => {
     condition: 'snowy' as const,
     title: 'Clear the drive',
     enabled: true,
-    lastFiredDayKey: null as string | null,
-    lastAheadDayKey: null as string | null,
   };
-
-  const setRules = jest.fn();
 
   const settings = (overrides: Record<string, unknown> = {}) => ({
     dayResetTime: '00:00',
     weatherTasks: true,
     weatherTaskCategory: 'Weather',
     weatherRules: [snowyRule],
-    setWeatherRules: setRules,
     newTaskDefaults: { category: null, priority: null, effort: null, timeSegment: null, destination: 'today', openEditorAfterQuickAdd: false },
     titleRules: [],
     collapsedCategories: [],
@@ -7782,7 +7852,6 @@ describe('checkWeatherTasks (day ahead)', () => {
   afterAll(() => jest.useRealTimers());
 
   beforeEach(() => {
-    setRules.mockClear();
     useSettingsStore.getState.mockReturnValue(settings());
     useWeatherStore.getState.mockReturnValue({ snapshot: snapshot(), snapshotDayKey: TODAY_KEY });
     useTaskStore.setState({ tasks: [] });
@@ -7804,16 +7873,38 @@ describe('checkWeatherTasks (day ahead)', () => {
   it('marks the rule against tomorrow, not today', () => {
     useTaskStore.getState().checkWeatherTasks();
 
-    const [written] = setRules.mock.calls[setRules.mock.calls.length - 1];
-    expect(written[0].lastAheadDayKey).toBe(TOMORROW_KEY);
-    expect(written[0].lastFiredDayKey).toBe(TODAY_KEY);
+    expect(mockRuleMarks.has(`weather|${snowyRule.id}|ahead|${TOMORROW_KEY}`)).toBe(true);
+    // Today isn't snowy, so today's mark stays open: a mark is spent only by
+    // a row written, never by a forecast that didn't match.
+    expect(mockRuleMarks.has(`weather|${snowyRule.id}|fired|${TODAY_KEY}`)).toBe(false);
+  });
+
+  // Each phone answers its own sky. A row another phone wrote (it arrived by
+  // sync) is never dropped or retitled here, and a forecast here that says
+  // otherwise leaves the mark unspent rather than spending it on a decision
+  // this phone didn't make.
+  it('leaves a row another phone wrote alone, and does not spend the mark', () => {
+    jest.setSystemTime(new Date(2026, 7, 26, 6, 0, 0));
+    const theirs = makeTask({
+      id: 'their-weather', title: 'Clear the drive (snow 7am to 11am)', category: 'Weather',
+      generatedKind: 'weather', generatedSourceId: `${TOMORROW_KEY}#${snowyRule.id}`,
+      dueDate: new Date(2026, 7, 26).toISOString(),
+    });
+    useTaskStore.setState({ tasks: [theirs] });
+    useWeatherStore.getState.mockReturnValue({
+      snapshot: snapshot({ todayWeatherCode: 0, todayHours: null, tomorrowHours: null }),
+      snapshotDayKey: TOMORROW_KEY,
+    });
+
+    useTaskStore.getState().checkWeatherTasks();
+
+    expect(weatherTasks()).toEqual([theirs]);
+    expect(mockRuleMarks.has(`weather|${snowyRule.id}|fired|${TOMORROW_KEY}`)).toBe(false);
+    jest.setSystemTime(EVENING);
   });
 
   it('does not pile up a second one on the next sweep', () => {
     useTaskStore.getState().checkWeatherTasks();
-    useSettingsStore.getState.mockReturnValue(
-      settings({ weatherRules: [{ ...snowyRule, lastFiredDayKey: TODAY_KEY, lastAheadDayKey: TOMORROW_KEY }] }),
-    );
 
     useTaskStore.getState().checkWeatherTasks();
 
@@ -7850,9 +7941,6 @@ describe('checkWeatherTasks (day ahead)', () => {
     useTaskStore.getState().checkWeatherTasks();
     expect(weatherTasks()).toHaveLength(1);
 
-    useSettingsStore.getState.mockReturnValue(
-      settings({ weatherRules: [{ ...snowyRule, lastFiredDayKey: TODAY_KEY, lastAheadDayKey: TOMORROW_KEY }] }),
-    );
     useTaskStore.getState().checkWeatherTasks();
 
     expect(weatherTasks()).toHaveLength(1);
@@ -7867,9 +7955,6 @@ describe('checkWeatherTasks (day ahead)', () => {
 
     // Now it is the 26th, early, and the snow is today's.
     jest.setSystemTime(new Date(2026, 7, 26, 6, 0, 0));
-    useSettingsStore.getState.mockReturnValue(
-      settings({ weatherRules: [{ ...snowyRule, lastFiredDayKey: TODAY_KEY, lastAheadDayKey: TOMORROW_KEY }] }),
-    );
     useWeatherStore.getState.mockReturnValue({
       snapshot: snapshot({ todayWeatherCode: 71, todayHours: snowyMorning(), tomorrowHours: null }),
       snapshotDayKey: TOMORROW_KEY,
@@ -7890,9 +7975,6 @@ describe('checkWeatherTasks (day ahead)', () => {
     expect(weatherTasks()).toHaveLength(1);
 
     jest.setSystemTime(new Date(2026, 7, 26, 6, 0, 0));
-    useSettingsStore.getState.mockReturnValue(
-      settings({ weatherRules: [{ ...snowyRule, lastFiredDayKey: TODAY_KEY, lastAheadDayKey: TOMORROW_KEY }] }),
-    );
     useWeatherStore.getState.mockReturnValue({
       snapshot: snapshot({ todayWeatherCode: 0, todayHours: null, tomorrowHours: null }),
       snapshotDayKey: TOMORROW_KEY,
@@ -7910,9 +7992,6 @@ describe('checkWeatherTasks (day ahead)', () => {
 
     // Snow was 7am to 11am; it is now 2pm on the 26th.
     jest.setSystemTime(new Date(2026, 7, 26, 14, 0, 0));
-    useSettingsStore.getState.mockReturnValue(
-      settings({ weatherRules: [{ ...snowyRule, lastFiredDayKey: TODAY_KEY, lastAheadDayKey: TOMORROW_KEY }] }),
-    );
     useWeatherStore.getState.mockReturnValue({
       snapshot: snapshot({ todayWeatherCode: 71, todayHours: snowyMorning(), tomorrowHours: null }),
       snapshotDayKey: TOMORROW_KEY,
@@ -8568,6 +8647,29 @@ describe('checkJournalTasks', () => {
     expect(tasksOfKind('dreamLog').map(t => t.generatedSourceId).sort()).toEqual([TODAY, '2026-08-26']);
   });
 
+  it('marks an answered reminder ready on the row, so a device without the entry keeps it and can tick it', () => {
+    useSettingsStore.getState.mockReturnValue(settings({ dreamLogTasks: true, journalLogTasks: false }));
+    useTaskStore.getState().checkJournalTasks();
+    setEntries([written('dream', TODAY)]);
+    useTaskStore.getState().checkJournalTasks();
+    const [task] = tasksOfKind('dreamLog');
+    expect(task.generatedReadyAt).not.toBeNull();
+
+    // The other device: the row synced, the dream did not, and the day has turned.
+    setEntries([]);
+    jest.setSystemTime(new Date(2026, 7, 26, 9, 0, 0));
+    useSettingsStore.getState.mockReturnValue(settings({
+      dreamLogTasks: true,
+      journalLogTasks: false,
+      dreamLogLastDayKey: TODAY,
+    }));
+    useTaskStore.getState().checkJournalTasks();
+    expect(tasksOfKind('dreamLog').map(t => t.generatedSourceId)).toContain(TODAY);
+
+    useTaskStore.getState().completeTask(task.id);
+    expect(tasksOfKind('dreamLog').map(t => t.generatedSourceId)).not.toContain(TODAY);
+  });
+
   it('refuses a tick on a reminder until its entry exists', () => {
     useSettingsStore.getState.mockReturnValue(settings({ dreamLogTasks: true }));
     useTaskStore.getState().checkJournalTasks();
@@ -8956,6 +9058,30 @@ describe('checkMealPlanNudge', () => {
       expect(useTaskGroupStore.getState().groups.map(g => g.id)).toEqual([sharedId]);
       expect(useTaskStore.getState().tasks.every(t => t.groupId === sharedId)).toBe(true);
     } finally {
+      useTaskGroupStore.setState({ groups: [] });
+    }
+  });
+
+  it('does not write again a day the person deleted on the other device', () => {
+    jest.setSystemTime(new Date(2025, 7, 3, 9, 0, 0));
+    useSettingsStore.getState.mockReturnValue(settings());
+    useTaskStore.setState({ tasks: [] });
+    useTaskStore.getState().checkMealPlanNudge();
+    const first = useTaskStore.getState().tasks.filter(t => t.generatedKind === 'mealPlanNudge');
+    const monday = first.find(t => t.title.startsWith('Monday'))!;
+
+    // The other device: its week mark is its own, and Monday's row was deleted.
+    const { dbTaskWasDeleted } = jest.requireMock('../db/database') as { dbTaskWasDeleted: jest.Mock };
+    dbTaskWasDeleted.mockImplementation((id: string) => id === monday.id);
+    try {
+      useTaskStore.setState({ tasks: [] });
+      useTaskStore.getState().checkMealPlanNudge();
+      const again = useTaskStore.getState().tasks.filter(t => t.generatedKind === 'mealPlanNudge');
+      expect(again.map(t => t.id)).not.toContain(monday.id);
+      expect(again).toHaveLength(first.length - 1);
+    } finally {
+      dbTaskWasDeleted.mockReset();
+      dbTaskWasDeleted.mockReturnValue(false);
       useTaskGroupStore.setState({ groups: [] });
     }
   });
@@ -10464,6 +10590,25 @@ describe('checkMealLogNudgeTasks', () => {
     useTaskStore.getState().checkMealLogNudgeTasks();
 
     expect(nudgeRows().map(t => t.generatedSourceId)).toEqual(['m-dinner']);
+  });
+
+  it('leaves the asking to the device that keeps the food log, when this one syncs and keeps none', () => {
+    const { dbGetSetting } = jest.requireMock('../db/database') as { dbGetSetting: jest.Mock };
+    dbGetSetting.mockImplementation((key: string) => (key === 'syncEnabled' ? '1' : null));
+    try {
+      useTaskStore.getState().checkMealLogNudgeTasks();
+      expect(nudgeRows()).toHaveLength(0);
+
+      // A ready row the phone marked keeps its mark here, where the entry never arrives.
+      useTaskStore.setState({ tasks: [makeTask({
+        id: 'n', generatedKind: 'mealLogNudge', generatedSourceId: 'm-dinner', generatedReadyAt: '2026-08-21T21:00:00.000Z',
+      })] });
+      useTaskStore.getState().checkMealLogNudgeTasks();
+      expect(nudgeRows()[0].generatedReadyAt).toBe('2026-08-21T21:00:00.000Z');
+    } finally {
+      dbGetSetting.mockReset();
+      dbGetSetting.mockReturnValue(null);
+    }
   });
 
   it('does not ask about a meal marked skipped, and drops a row already raised for it', () => {
@@ -16044,6 +16189,30 @@ describe('quota tasks', () => {
     });
   });
 
+  describe('completeTargetsMetBySync', () => {
+    const open = () => useTaskStore.getState().tasks.filter(t => t.id === 'water' && !t.completed);
+
+    it('completes a target the sync brought to its count', () => {
+      useTaskStore.setState({ tasks: [quota({ targetCount: 2, progressCount: 2 })] });
+      useTaskStore.getState().completeTargetsMetBySync(['water']);
+      expect(open()).toHaveLength(0);
+    });
+
+    it('leaves one short of its target, one not named, and one that rides out the day', () => {
+      useTaskStore.setState({ tasks: [quota({ targetCount: 3, progressCount: 2 })] });
+      useTaskStore.getState().completeTargetsMetBySync(['water']);
+      expect(open()).toHaveLength(1);
+
+      useTaskStore.setState({ tasks: [quota({ targetCount: 2, progressCount: 2 })] });
+      useTaskStore.getState().completeTargetsMetBySync([]);
+      expect(open()).toHaveLength(1);
+
+      useTaskStore.setState({ tasks: [quota({ targetCount: 2, progressCount: 2, allowOvershoot: true })] });
+      useTaskStore.getState().completeTargetsMetBySync(['water']);
+      expect(open()).toHaveLength(1);
+    });
+  });
+
   describe('unlogQuotaUnit', () => {
     it('takes one back but never below zero', () => {
       useTaskStore.setState({ tasks: [quota({ progressCount: 1 })] });
@@ -17295,6 +17464,30 @@ describe('quota tasks', () => {
     });
   });
 
+  // The other device rolled over first and the person logged on the new day's
+  // row there; this device, offline, rolls over the same stale row later.
+  describe('rolloverQuotas: a successor already open elsewhere', () => {
+    it('keeps the units logged on it rather than writing a fresh one at 0', () => {
+      jest.setSystemTime(new Date(2025, 5, 14, 9, 0, 0));
+      const stale = quota({
+        recurrenceType: 'daily', targetCount: 8, progressCount: 1,
+        dueDate: new Date(2025, 5, 13, 12, 0, 0).toISOString(),
+      });
+      const successorId = derivedId(spawnSeed.occurrence(stale.id));
+      const open = quota({
+        id: successorId, previousOccurrenceId: stale.id, progressCount: 3,
+        dueDate: new Date(2025, 5, 14, 12, 0, 0).toISOString(),
+      });
+      useTaskStore.setState({ tasks: [stale, open] });
+      useTaskStore.getState().rolloverQuotas();
+
+      const tasks = useTaskStore.getState().tasks;
+      expect(tasks.find(t => t.id === stale.id)!.completed).toBe(true);
+      expect(tasks.find(t => t.id === successorId)!.progressCount).toBe(3);
+      expect(dbUpdateTask).not.toHaveBeenCalledWith(expect.objectContaining({ id: successorId }));
+    });
+  });
+
   describe('rolloverQuotas: a daily target that repeats from completion', () => {
     it('lands on today after a short day, not on tomorrow', () => {
       jest.setSystemTime(new Date(2025, 5, 14, 9, 0, 0)); // Saturday June 14
@@ -17706,6 +17899,12 @@ describe('quota tasks', () => {
       expect(reminder.getHours()).toBe(9);
       expect(reminder.getMinutes()).toBe(0);
       expect(updated.reminderUtcOffsetMinutes).toBe(reminder.getTimezoneOffset());
+      // A derived value every device works out for itself: written without a
+      // restamp, so it can't beat a peer's edit that hasn't synced in yet.
+      expect(dbUpdateTaskReminderKeepingStamp).toHaveBeenCalledWith(
+        'reminder-wallclock', updated.reminderTime, updated.reminderUtcOffsetMinutes,
+      );
+      expect(dbUpdateTask).not.toHaveBeenCalled();
     });
 
     it('settles after one move, even when the reminder sits across a DST change from today', () => {
@@ -17864,6 +18063,27 @@ describe('quota tasks', () => {
       // Not the manual-close streak break rolloverQuotas uses — a normal
       // completeTask call, so the cadence-based streak advances.
       expect(done.streakCount).toBe(4);
+    });
+
+    it('records no dose when it closes a target that takes a medicine, since every tap already did', () => {
+      useMedicationStore.setState({ logs: [], initialized: false });
+      useTaskStore.setState({
+        tasks: [quota({
+          allowOvershoot: true,
+          quotaIntervalMinutes: null,
+          quotaReminders: false,
+          quotaCountdownSeconds: null,
+          quotaStartedAt: null, quotaAlwaysVisible: false, followWaterTarget: false,
+          logHealthMetric: null,
+          medicationName: 'Ibuprofen', medicationAmount: 200, medicationUnit: 'mg',
+          progressCount: 3,
+          dueDate: new Date(2025, 5, 9, 12, 0, 0).toISOString(),
+        })],
+      });
+      useTaskStore.getState().sweepOvershootQuotas();
+
+      expect(useTaskStore.getState().tasks.find(t => t.id === 'water')!.completed).toBe(true);
+      expect(useMedicationStore.getState().logs).toHaveLength(0);
     });
 
     it('closes the day as of its own end, so a repeat-after-completion target is not a day late', () => {
@@ -23245,8 +23465,8 @@ describe('coins', () => {
 
     it('takes only the completion back when the task is unticked', () => {
       useTaskStore.setState({ tasks: [target({ progressCount: 2 })] });
-      useRewardStore.getState().recordTap('t1', 1, 1, 'x');
-      useRewardStore.getState().recordTap('t1', 2, 2, 'x');
+      useRewardStore.getState().recordTap('t1', 'tap-a', 1, 'x');
+      useRewardStore.getState().recordTap('t1', 'tap-b', 2, 'x');
       useTaskStore.getState().logQuotaUnit('t1');
       expect(balance()).toBe(5);
       useTaskStore.getState().uncompleteTask('t1');
@@ -23565,7 +23785,7 @@ describe('updateTask: what a rule-written task logs is kept on its rule', () => 
 
   const ruleOf = (over: Record<string, unknown> = {}) => ({
     id: 'rule1', metric: 'sodiumMg', threshold: 6000, title: 'Take sodium chloride',
-    enabled: true, lastFiredDayKey: null, ...over,
+    enabled: true, ...over,
   });
 
   const withRules = (rules: unknown[]) => {
@@ -23634,8 +23854,9 @@ describe('checkBlockOfferTasks', () => {
   const NOW = new Date(2026, 9, 19, 10, 0);
   const rule = (over: Record<string, unknown> = {}) => ({
     id: 'rule1', title: 'Block Games for 1 hour', groupId: 'games', minutes: 60, coins: 10,
-    enabled: true, lastFiredDayKey: null, ...over,
+    enabled: true, ...over,
   });
+  const spendToday = () => mockRuleMarks.add('blockOffer|rule1|fired|2026-10-19');
 
   let current: Record<string, unknown>;
   const setSettings = (over: Record<string, unknown> = {}) => {
@@ -23683,7 +23904,7 @@ describe('checkBlockOfferTasks', () => {
     expect(task.category).toBe('Screen Time');
     expect(task.generatedSourceId).toBe('2026-10-19#rule1');
     expect(task.generatedReadyAt).toBeFalsy();
-    expect((current.blockOfferRules as { lastFiredDayKey: string }[])[0].lastFiredDayKey).toBe('2026-10-19');
+    expect(mockRuleMarks.has('blockOffer|rule1|fired|2026-10-19')).toBe(true);
   });
 
   it('does not offer again the same day, even after the task is gone', () => {
@@ -23713,10 +23934,10 @@ describe('checkBlockOfferTasks', () => {
   });
 
   it('clears an offer nobody took once its day has gone, and one whose rule was deleted', () => {
-    setSettings({ blockOfferRules: [rule({ lastFiredDayKey: '2026-10-19' })] });
+    spendToday();
     useTaskStore.setState({
       tasks: [
-        makeTask({ id: 'stale', generatedKind: 'blockOffer', generatedSourceId: '2026-10-18#rule1' }),
+        makeTask({ id: 'stale', generatedKind: 'blockOffer', generatedSourceId: '2026-10-18#rule1', notes: blockOfferOpenNotes(10) }),
         makeTask({ id: 'orphan', generatedKind: 'blockOffer', generatedSourceId: '2026-10-19#gone' }),
         makeTask({ id: 'today', generatedKind: 'blockOffer', generatedSourceId: '2026-10-19#rule1' }),
       ],
@@ -23725,8 +23946,20 @@ describe('checkBlockOfferTasks', () => {
     expect(offers().map(t => t.id)).toEqual(['today']);
   });
 
+  it('leaves yesterday\'s offer that another device took or finished, since its run is there', () => {
+    spendToday();
+    useTaskStore.setState({
+      tasks: [
+        makeTask({ id: 'finished', generatedKind: 'blockOffer', generatedSourceId: '2026-10-18#rule1', generatedReadyAt: '2026-10-18T23:30:00', notes: blockOfferOpenNotes(10) }),
+        makeTask({ id: 'running', generatedKind: 'blockOffer', generatedSourceId: '2026-10-18#rule1', notes: 'Blocking until 12:30 AM. Check this off after it ends to collect 10 coins.' }),
+      ],
+    });
+    check();
+    expect(offers().map(t => t.id).sort()).toEqual(['finished', 'running']);
+  });
+
   it('marks the task ready once its block has run to the end, and keeps it across the day', () => {
-    setSettings({ blockOfferRules: [rule({ lastFiredDayKey: '2026-10-19' })] });
+    spendToday();
     useTaskStore.setState({
       tasks: [makeTask({ id: 'yesterday', generatedKind: 'blockOffer', generatedSourceId: '2026-10-18#rule1' })],
     });
@@ -23747,7 +23980,7 @@ describe('checkBlockOfferTasks', () => {
   });
 
   it('deletes the task when a key tag or the emergency button ended the block early, and does not offer it again', () => {
-    setSettings({ blockOfferRules: [rule({ lastFiredDayKey: '2026-10-19' })] });
+    spendToday();
     useTaskStore.setState({
       tasks: [makeTask({ id: 't1', generatedKind: 'blockOffer', generatedSourceId: '2026-10-19#rule1' })],
     });

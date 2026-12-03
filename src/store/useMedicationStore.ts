@@ -2,6 +2,8 @@ import { create } from 'zustand';
 import type { MedicationLog } from '../types';
 import {
   dbGetAllMedicationLogs,
+  dbGetMedicationRefills,
+  dbInsertMedicationRefill,
   dbInsertMedicationLog,
   dbUpdateMedicationLog,
   dbDeleteMedicationLog,
@@ -36,12 +38,12 @@ import {
   parseMedicationSettings,
   parseStrength,
   prefsFor,
-  refilledSupply,
   supplyRemaining,
   withPrefs,
   type AmountCap,
   type MedicationLimit,
   type MedicationSettingsMap,
+  type MedicationRefill,
   type MedicationSupply,
   type SupplementPanel,
   MAX_USUAL_DOSES,
@@ -159,6 +161,8 @@ interface MedicationStore extends UndoHistoryActions {
   undoStack: UndoableAction[];
   redoStack: UndoableAction[];
   logs: MedicationLog[];
+  /** Every supply refill (`medication_refills`), which `supplyRemaining` counts in. */
+  refills: MedicationRefill[];
   /** `medicationKey`s you have archived. A set of names, not a flag on a dose. */
   archived: string[];
   /**
@@ -268,6 +272,7 @@ export const useMedicationStore = create<MedicationStore>((set, get) => ({
   redoStack: [],
   ...undoHistoryActions(set, get),
   logs: [],
+  refills: [],
   archived: [],
   registered: [],
   settings: {},
@@ -277,6 +282,7 @@ export const useMedicationStore = create<MedicationStore>((set, get) => ({
 
   initialize() {
     const logs = dbGetAllMedicationLogs();
+    const refills = dbGetMedicationRefills();
     const archived = parseArchivedMedications(dbGetSetting(ARCHIVED_MEDICATIONS_SETTING_KEY));
     const registered = parseRegisteredMedications(dbGetSetting(REGISTERED_MEDICATIONS_SETTING_KEY));
     const settings = parseMedicationSettings(dbGetSetting(MEDICATION_SETTINGS_KEY));
@@ -285,6 +291,7 @@ export const useMedicationStore = create<MedicationStore>((set, get) => ({
     set(state => keepUnchanged(state, {
       milestoneDismissed,
       logs,
+      refills,
       archived,
       registered,
       settings,
@@ -372,16 +379,23 @@ export const useMedicationStore = create<MedicationStore>((set, get) => ({
 
   refillSupply(name, added) {
     const current = prefsFor(get().settings, name);
-    if (!current.supply) return;
-    const remaining = supplyRemaining(get().logs, name, current.supply) ?? 0;
-    const supply = refilledSupply(current.supply, remaining, added, new Date());
-    writeSettings(set, withPrefs(get().settings, name, { ...current, supply }));
+    const key = medicationKey(name);
+    if (!current.supply || !key || !(added > 0)) return;
+    // A row of its own rather than a new count in the settings row, so a refill
+    // recorded on another device meanwhile still counts once the two sync.
+    const refill: MedicationRefill = { id: generateId(), medicationKey: key, amount: Math.round(added), at: new Date().toISOString() };
+    dbInsertMedicationRefill(refill);
+    set(s => ({ refills: [...s.refills, refill] }));
+    // A refill ends a declined offer, as it always has.
+    if (current.supply.declinedAt !== null) {
+      writeSettings(set, withPrefs(get().settings, name, { ...current, supply: { ...current.supply, declinedAt: null } }));
+    }
   },
 
   declineRefill(name) {
     const current = prefsFor(get().settings, name);
     if (!current.supply) return;
-    const remaining = supplyRemaining(get().logs, name, current.supply) ?? 0;
+    const remaining = supplyRemaining(get().logs, get().refills, name, current.supply) ?? 0;
     const supply = { ...current.supply, declinedAt: remaining };
     writeSettings(set, withPrefs(get().settings, name, { ...current, supply }));
   },

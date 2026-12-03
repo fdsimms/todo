@@ -76,5 +76,7 @@ describe('reloadReachesSettings', () => {
     expect(reloadReachesSettings(null)).toBe(true);
     expect(reloadReachesSettings(syncReloadScope(applied({ changedTables: ['settings'], changedSettingKeys: ['a'] })))).toBe(true);
     expect(reloadReachesSettings(syncReloadScope(applied({ changedTables: ['tasks'] })))).toBe(false);
+    // A rule is a row of its own table now, and the settings store holds it.
+    expect(reloadReachesSettings(syncReloadScope(applied({ changedTables: ['rules'] })))).toBe(true);
   });
 });

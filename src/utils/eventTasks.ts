@@ -332,6 +332,22 @@ export function eventOccurrenceKey(event: Pick<BusyEvent, 'id' | 'start' | 'exte
 }
 
 /**
+ * The events a generator may write a task for now: those the calendar server
+ * has named (`externalId`), so the task's key is the same on every device.
+ *
+ * An event without one is keyed by this device's own EventKit id, so two
+ * phones each wrote their own copy of its task. It is usually an event made
+ * moments ago that iCloud hasn't uploaded yet, and it is named on a later read,
+ * so it waits for that. When no event in the read has a server id, this build
+ * or calendar can't name any, and every event is returned keyed as before:
+ * waiting would never end.
+ */
+export function eventsWithSharedKeys<E extends Pick<BusyEvent, 'externalId'>>(events: readonly E[]): readonly E[] {
+  if (!events.some(e => !!e.externalId)) return events;
+  return events.filter(e => !!e.externalId);
+}
+
+/**
  * Every key this occurrence may already be filed under: the one above, then
  * the local-id key it was given before the calendar server's id was read.
  *
@@ -460,12 +476,28 @@ export function eventTaskContextLabel(
  * `pruneStaleReminders` and `pruneStaleHiddenEvents` already run on.
  *
  * It is what stands between a swiped-away task and the next foreground sweep,
- * the job `WeatherRule.lastFiredDayKey` does one shelf over. A rule there can
+ * the job a weather rule's day mark does one shelf over. A rule there can
  * carry its own mark because it asks one question a day; a rule here is asked
  * about every event in a fourteen-day window at once, so the mark has to name
  * the occurrence rather than the day.
  */
 export type HandledEventTasks = Record<string, string>;
+
+/**
+ * Whether this device's own calendar matched this occurrence, so its reading
+ * that the occurrence has gone (cancelled, moved) is evidence about it.
+ *
+ * The handled record is device-local and written when this device writes a
+ * row for an occurrence it matched. Calendars differ between devices (an
+ * account on one phone only, an event keyed by one phone's EventKit id), and
+ * a device that never matched an occurrence reads it as missing whatever
+ * happened to it: the travel and wake-up passes deleted the other phone's
+ * "Leave for" and wake-up rows, and the phone that set the alarm then took
+ * its alarm away. A stale row is cleared only by a device that matched it.
+ */
+export function matchedHere(sourceId: string, handled: Readonly<HandledEventTasks>): boolean {
+  return Object.prototype.hasOwnProperty.call(handled, sourceId);
+}
 
 /**
  * `eventTaskHandled` off `dbGetSetting`, defensively — same shape as

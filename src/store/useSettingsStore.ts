@@ -4,7 +4,10 @@ import { NO_MOOD_CONTEXT_SOURCES, parseMoodContextSources, parseMoodEventTags, t
 import { DEFAULT_GLANCE_MODES, parseGlanceModes, type GlanceId, type GlanceMode, type GlanceModes } from '../utils/glanceStrip';
 import { parseTaskTypeFilters, type TaskTypeFilter } from '../utils/taskTypeFilter';
 import { create } from 'zustand';
-import { dbGetAllSettings, dbGetDeviceId, dbGetSetting, dbSetSetting } from '../db/database';
+import {
+  dbClearRuleMarks, dbGetAllSettings, dbGetDeviceId, dbGetRuleBodies, dbGetSetting, dbRuleListStarted,
+  dbSaveRuleList, dbSeedRuleList, dbSetSetting, type RuleListName,
+} from '../db/database';
 import { shouldDefaultMirroringOn } from '../utils/mirroringDefault';
 import { deviceIsMac } from '../utils/deviceKind';
 import type { ThemeMode } from '../theme';
@@ -157,7 +160,7 @@ import { MAX_HOUSEHOLD_SERVINGS } from '../utils/recipeScale';
 import { parseTitleRules } from '../utils/titleRules';
 import { parseGeneratedTaskDefaults, hasTaskFieldDefaults } from '../utils/taskFieldDefaults';
 import { hasGeneratedTaskExtras, parseGeneratedTaskExtras } from '../utils/generatedTaskSettings';
-import { parseWeatherRules, defaultWeatherRules } from '../utils/weatherTasks';
+import { parseWeatherRules, defaultWeatherRules, clearWeatherMarksOnEdit } from '../utils/weatherTasks';
 import { parseSunLocation, roundSunLocation, type SunLocation } from '../utils/sunTimes';
 import { parseCustomHolidays, parseHolidaySet, type HolidaySet } from '../utils/holidays';
 import {
@@ -212,10 +215,10 @@ import {
   type FrankiReviewMode,
 } from '../utils/frankiTasks';
 import { REVIEW_WAVE_INITIAL_STATE, parseReviewWaveState, type ReviewWaveState } from '../utils/reviewQueue';
-import { parseScreenTimeRules, defaultScreenTimeRules, serializeScreenTimeRules } from '../utils/screenTimeRules';
-import { parseBlockOfferRules, serializeBlockOfferRules } from '../utils/blockOfferTasks';
+import { parseScreenTimeRules, defaultScreenTimeRules } from '../utils/screenTimeRules';
+import { parseBlockOfferRules } from '../utils/blockOfferTasks';
 import { clampBumpReset, clampBumpWarn, parseBumpReset, parseBumpWarn, parseSpeedBumpRules, serializeSpeedBumpRules } from '../utils/speedBump';
-import { parseHealthRules, defaultHealthRules, serializeHealthRules } from '../utils/healthRules';
+import { parseHealthRules, defaultHealthRules, clearMarksOnRuleEdit } from '../utils/healthRules';
 import { parseReminderCaptures, serializeReminderCaptures } from '../utils/reminderCaptures';
 import { cleanWords, parseOnCallWords } from '../utils/onCall';
 import {
@@ -1266,6 +1269,12 @@ interface SettingsStore {
   // Synced, so choosing this device switches whichever one held it off, and
   // the server can refuse a request nobody would write.
   calendarRequestDeviceId: string | null;
+  // Which device judges Health rules (checkHealthTasks): a device id, or null
+  // until the first phone that reads Health takes it. Synced, so one phone
+  // judges and the other leaves its rules alone: HealthKit can't say whether
+  // a reading holds the whole day, and a phone without the Watch's data reads
+  // a partial step count as a shortfall.
+  healthRulesDeviceId: string | null;
   // The calendar those events go into on this device. Device-local, like the
   // three above. Only read while `calendarRequestDeviceId` names this device.
   calendarRequestCalendarId: string | null;
@@ -1925,10 +1934,10 @@ interface SettingsStore {
   // The rules themselves — "on a sunny day, add a task to put on sunscreen".
   // Kept out of DEFAULT_SETTINGS/resetToDefaults for the mechanical reason
   // titleRules is: it's an array, and String(value) doesn't round-trip one.
-  // Each rule carries its own idempotency mark (WeatherRule.lastFiredDayKey),
-  // so unlike calendarReviewTasks this generator needs no sibling
-  // ...LastDayKey field here — the mark lives on the rule it belongs to,
-  // which is also what keeps a deleted rule from leaving a mark behind.
+  // Each rule has its own day marks (`rule_day_marks`, a synced table of their
+  // own so two devices spending marks don't overwrite each other's), so unlike
+  // calendarReviewTasks this generator needs no ...LastDayKey field here.
+  // setWeatherRules clears a deleted or re-asked rule's marks.
   weatherRules: WeatherRule[];
   // Whether a calendar event matching a rule gets its task (see
   // src/utils/eventTasks.ts). Off for the reason weatherTasks is: it adds a
@@ -1951,8 +1960,8 @@ interface SettingsStore {
   // What the event generator has already written a task for, or considered and
   // answered — keyed by `${eventId}|${eventStart}#${ruleId}`, valued by the
   // occurrence's end instant so it prunes itself. This is the one rule
-  // generator whose mark can't live on the rule: weather/screenTime/health each
-  // ask one question a day and carry a `lastFiredDayKey`, where a rule here is
+  // generator whose mark isn't one per rule per day: weather/screenTime/health
+  // each ask one question a day (`rule_day_marks`), where a rule here is
   // asked about every event in a fourteen-day window at once. See
   // `HandledEventTasks` in eventTasks.ts for why a bounded record is allowed
   // where generatedTasks.ts rules out a generic one.
@@ -2679,6 +2688,7 @@ interface SettingsStore {
    */
   setCalendarRequestCalendar: (calendarId: string | null) => void;
   setCalendarRequestAsksFirst: (on: boolean) => void;
+  setHealthRulesDevice: (deviceId: string) => void;
   setProjectReviewTasks: (on: boolean) => void;
   setProjectReviewTaskCategory: (category: string | null) => void;
   setBirthdayTasks: (on: boolean) => void;
@@ -3132,6 +3142,16 @@ export const DEFAULT_REMINDER_LEAD_OPTIONS: { value: number | null; label: strin
  * longer than CURRENCY_SYMBOL_MAX_LENGTH. Anything that fails falls back to
  * the default rather than being stored malformed.
  */
+/**
+ * A rule list from `rules`, read through the list's own parser (which salvages
+ * what it can and drops what it can't). A list this device has never started
+ * is seeded with its shipped defaults first; one emptied on purpose stays empty.
+ */
+function loadRuleList<T>(list: RuleListName, parse: (raw: string) => T[], defaults?: () => T[]): T[] {
+  if (defaults && !dbRuleListStarted(list)) dbSeedRuleList(list, defaults());
+  return parse(JSON.stringify(dbGetRuleBodies(list)));
+}
+
 function parseCurrencySymbol(raw: string | null): string {
   const trimmed = raw?.trim() ?? '';
   if (!trimmed || trimmed.length > CURRENCY_SYMBOL_MAX_LENGTH || /\s/.test(trimmed)) {
@@ -3548,6 +3568,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
   calendarRequestDeviceId: null,
   calendarRequestCalendarId: null,
   calendarRequestAsksFirst: false,
+  healthRulesDeviceId: null,
   healthReadEnabled: false,
   healthWriteEnabled: false,
   healthFoodWriteRefusalSeen: false,
@@ -4061,6 +4082,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
     const completionCalendarId = dbGetSetting('completionCalendarId') || null;
     const mealCalendarId = dbGetSetting('mealCalendarId') || null;
     const calendarRequestDeviceId = dbGetSetting('calendarRequestDeviceId') || null;
+    const healthRulesDeviceId = dbGetSetting('healthRulesDeviceId') || null;
     const calendarRequestCalendarId = dbGetSetting('calendarRequestCalendarId') || null;
     const calendarRequestAsksFirst = dbGetSetting('calendarRequestAsksFirst') === 'true';
     const healthReadEnabled = dbGetSetting('healthReadEnabled') === 'true';
@@ -4111,8 +4133,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
     const healthTaskCategory = dbGetSetting('healthTaskCategory') || null;
     // Absent means never answered, so the shipped defaults apply; a stored but
     // unreadable value salvages what it can. Same pair weatherRules draws.
-    const storedHealthRules = dbGetSetting('healthRules');
-    const healthRules = storedHealthRules ? parseHealthRules(storedHealthRules) : defaultHealthRules();
+    const healthRules = loadRuleList('health', parseHealthRules, defaultHealthRules);
     // `!== 'false'`: defaults on, the same reading mealCookTasks takes — see
     // the field note for why this one isn't opt-in like the nudge beside it.
     const projectReviewTasks = dbGetSetting('projectReviewTasks') !== 'false';
@@ -4217,19 +4238,15 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
     );
     const weatherTasks = dbGetSetting('weatherTasks') === 'true';
     const weatherTaskCategory = dbGetSetting('weatherTaskCategory') || null;
-    // Falls back to the shipped defaults rather than an empty list, unlike
-    // parseTitleRules — a fresh install has never saved anything here, and
-    // the feature is more useful with three obvious rules already filled in
-    // than with a blank sheet (see defaultWeatherRules). A stored value,
-    // even an explicitly emptied list ('[]'), always wins.
-    const storedWeatherRules = dbGetSetting('weatherRules');
-    const weatherRules = storedWeatherRules ? parseWeatherRules(storedWeatherRules) : defaultWeatherRules();
+    // Starts from the shipped defaults rather than an empty list, unlike
+    // title rules: the feature is more useful with three obvious rules
+    // already filled in than with a blank sheet (see defaultWeatherRules). A
+    // list emptied on purpose stays empty (dbRuleListStarted).
+    const weatherRules = loadRuleList('weather', parseWeatherRules, defaultWeatherRules);
     const eventTasks = dbGetSetting('eventTasks') === 'true';
     const eventTaskCategory = dbGetSetting('eventTaskCategory') || null;
-    // Same fall-back-to-shipped-defaults call weatherRules makes above, and an
-    // explicitly emptied list still wins.
-    const storedEventRules = dbGetSetting('eventRules');
-    const eventRules = storedEventRules ? parseEventRules(storedEventRules) : defaultEventRules();
+    // Same shipped-defaults call weatherRules makes above.
+    const eventRules = loadRuleList('event', parseEventRules, defaultEventRules);
     const generatorEstimates = parseGeneratorEstimates(dbGetSetting('generatorEstimates'));
     // Pruned on load rather than only on the sweep, so an install that sat
     // closed across a fortnight doesn't carry a window's worth of finished
@@ -4412,13 +4429,10 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
     const screenTimeTasks = dbGetSetting('screenTimeTasks') === 'true';
     const screenTimeUsage = dbGetSetting('screenTimeUsage') === 'true';
     const screenTimeTaskCategory = dbGetSetting('screenTimeTaskCategory') || null;
-    const storedScreenTimeRules = dbGetSetting('screenTimeRules');
-    const screenTimeRules = storedScreenTimeRules
-      ? parseScreenTimeRules(storedScreenTimeRules)
-      : defaultScreenTimeRules();
+    const screenTimeRules = loadRuleList('screenTime', parseScreenTimeRules, defaultScreenTimeRules);
     const blockOfferTasks = dbGetSetting('blockOfferTasks') === 'true';
     const blockOfferTaskCategory = dbGetSetting('blockOfferTaskCategory') || null;
-    const blockOfferRules = parseBlockOfferRules(dbGetSetting('blockOfferRules'));
+    const blockOfferRules = loadRuleList('blockOffer', parseBlockOfferRules);
     const speedBumpRules = parseSpeedBumpRules(dbGetSetting('speedBumpRules'));
     const speedBumpWarnMinutes = parseBumpWarn(dbGetSetting('speedBumpWarnMinutes'));
     const speedBumpResetHours = parseBumpReset(dbGetSetting('speedBumpResetHours'));
@@ -4510,7 +4524,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
       }
     }
     const newTaskDefaults = parseNewTaskDefaults(dbGetSetting('newTaskDefaults'));
-    const titleRules = parseTitleRules(dbGetSetting('titleRules'));
+    const titleRules = loadRuleList('title', parseTitleRules);
     const generatedTaskDefaults = parseGeneratedTaskDefaults(dbGetSetting('generatedTaskDefaults'));
     const generatedTaskExtras = parseGeneratedTaskExtras(dbGetSetting('generatedTaskExtras'));
     const lastVisitedScreen = dbGetSetting('lastVisitedScreen') || null;
@@ -4675,6 +4689,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
       healthFoodWriteRefusalSeen,
       healthReadEnabled,
       healthRules,
+      healthRulesDeviceId,
       healthTaskCategory,
       healthTasks,
       healthTodayHidden,
@@ -5596,8 +5611,13 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
 
   // Written whole rather than patched, like setTitleRules: the sheet editing
   // these already holds the full list.
+  // Every write path comes through here (the sheet, the MCP, a rename), so
+  // this is where an edit that changes a rule's question clears its day marks
+  // (clearWeatherMarksOnEdit), and where a deleted rule's go.
   setWeatherRules(rules: WeatherRule[]) {
-    dbSetSetting('weatherRules', JSON.stringify(rules));
+    const cleared = clearWeatherMarksOnEdit(get().weatherRules, rules);
+    dbSaveRuleList('weather', rules);
+    cleared.forEach(id => dbClearRuleMarks('weather', id));
     set({ weatherRules: rules });
   },
 
@@ -5611,9 +5631,9 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
     set({ eventTaskCategory: category });
   },
 
-  // Written whole, like setWeatherRules.
+  // Saved like setWeatherRules (dbSaveRuleList writes only the rules that changed).
   setEventRules(rules: EventTaskRule[]) {
-    dbSetSetting('eventRules', JSON.stringify(rules));
+    dbSaveRuleList('event', rules);
     set({ eventRules: rules });
   },
 
@@ -5792,8 +5812,14 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
   },
 
   // Written whole rather than patched, same as setWeatherRules.
+  // A deleted rule's day marks go with it. An edit keeps them: a Screen Time
+  // mark is spent only by a crossing that became a task, so it never answered
+  // a question an edit could change.
   setScreenTimeRules(rules: ScreenTimeRule[]) {
-    dbSetSetting('screenTimeRules', serializeScreenTimeRules(rules));
+    const kept = new Set(rules.map(r => r.id));
+    const gone = get().screenTimeRules.filter(r => !kept.has(r.id));
+    dbSaveRuleList('screenTime', rules);
+    gone.forEach(r => dbClearRuleMarks('screenTime', r.id));
     set({ screenTimeRules: rules });
   },
 
@@ -5807,9 +5833,14 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
     set({ blockOfferTaskCategory: category });
   },
 
-  // Written whole, like setScreenTimeRules.
+  // Saved like setScreenTimeRules.
+  // A deleted rule's day marks go with it; an edit keeps them, since the offer
+  // it stands for was already made today.
   setBlockOfferRules(rules: BlockOfferRule[]) {
-    dbSetSetting('blockOfferRules', serializeBlockOfferRules(rules));
+    const kept = new Set(rules.map(r => r.id));
+    const gone = get().blockOfferRules.filter(r => !kept.has(r.id));
+    dbSaveRuleList('blockOffer', rules);
+    gone.forEach(r => dbClearRuleMarks('blockOffer', r.id));
     set({ blockOfferRules: rules });
   },
 
@@ -7111,8 +7142,12 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
   // Written whole, never patched — the list is one setting, same as
   // weatherRules and screenTimeRules. Kept out of DEFAULT_SETTINGS for their
   // mechanical reason: String(value) doesn't round-trip an array.
+  // Clears the day mark of a rule whose question an edit changed, or that was
+  // deleted (clearMarksOnRuleEdit), the way setWeatherRules does.
   setHealthRules(rules: HealthRule[]) {
-    dbSetSetting('healthRules', serializeHealthRules(rules));
+    const cleared = clearMarksOnRuleEdit(get().healthRules, rules);
+    dbSaveRuleList('health', rules);
+    cleared.forEach(id => dbClearRuleMarks('health', id));
     set({ healthRules: rules });
   },
 
@@ -7219,6 +7254,11 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
   setCalendarRequestAsksFirst(on: boolean) {
     dbSetSetting('calendarRequestAsksFirst', on ? 'true' : 'false');
     set({ calendarRequestAsksFirst: on });
+  },
+
+  setHealthRulesDevice(deviceId: string) {
+    dbSetSetting('healthRulesDeviceId', deviceId);
+    set({ healthRulesDeviceId: deviceId });
   },
 
   setCalendarRequestCalendar(calendarId: string | null) {
@@ -7358,7 +7398,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
   },
 
   setTitleRules(rules: TitleRule[]) {
-    dbSetSetting('titleRules', JSON.stringify(rules));
+    dbSaveRuleList('title', rules);
     set({ titleRules: rules });
   },
 
@@ -7467,6 +7507,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
       calendarRequestDeviceId: requestWriter,
       // Synced, so a reset here doesn't reach the answer other devices hold.
       calendarRequestAsksFirst: get().calendarRequestAsksFirst,
+      healthRulesDeviceId: get().healthRulesDeviceId,
       reminderCaptures: clearedCaptures,
     });
   },

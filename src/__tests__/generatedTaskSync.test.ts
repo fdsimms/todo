@@ -45,6 +45,12 @@ const mockTaskState = {
 const mockSettingsState = { vacationMode: false };
 jest.mock('../store/useRewardStore', () => ({ useRewardStore: { getState: () => ({ takeBackTask: jest.fn() }) } }));
 
+// Whether a derived id was deleted (blocksOnDeleted). Mocked for the stores' reason.
+const mockDeletedIds = new Set<string>();
+jest.mock('../db/database', () => ({
+  dbTaskWasDeleted: (id: string) => mockDeletedIds.has(id),
+}));
+
 jest.mock('../store/useSettingsStore', () => ({
   useSettingsStore: { getState: () => mockSettingsState },
 }));
@@ -173,6 +179,24 @@ describe('reconcileGeneratedTask — creating', () => {
 
     expect(mockTaskState.addTask).not.toHaveBeenCalled();
     expect(mockTaskState.tasks).toHaveLength(1);
+  });
+
+  it('refuses one whose derived id was deleted when blocksOnDeleted is set, and only then', () => {
+    // The first device writes it and the person deletes it there.
+    reconcileGeneratedTask(opts({ kind: 'calendarReview', sourceId: '2026-08-22' }));
+    const id = mockTaskState.tasks[0].id;
+    mockTaskState.tasks = [];
+    (mockTaskState.addTask as jest.Mock).mockClear();
+    mockDeletedIds.add(id);
+    try {
+      reconcileGeneratedTask(opts({ kind: 'calendarReview', sourceId: '2026-08-22', blocksOnDeleted: true }));
+      expect(mockTaskState.addTask).not.toHaveBeenCalled();
+
+      reconcileGeneratedTask(opts({ kind: 'calendarReview', sourceId: '2026-08-22' }));
+      expect(mockTaskState.addTask).toHaveBeenCalled();
+    } finally {
+      mockDeletedIds.clear();
+    }
   });
 
   it('ignores a task of another kind carrying the same source id', () => {

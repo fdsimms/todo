@@ -65,6 +65,8 @@ const DEVICE_ID_SETTING_KEYS = [
   // A calendar id, and the id of the device that writes into it. Restored onto
   // a new phone, the second names a phone that is not this one.
   'calendarRequestCalendarId', 'calendarRequestDeviceId',
+  // The device that judges Health rules, which on a new phone names the old one.
+  'healthRulesDeviceId',
 ];
 const DEVICE_ID_SETTING_PREFIXES = ['remindersImport', 'groceryImport'];
 

@@ -8,6 +8,11 @@
 
 import {
   initDatabase,
+  dbLogQuotaTap,
+  dbUndoQuotaTap,
+  dbQuotaTally,
+  dbPruneQuotaChanges,
+  dbPruneTallyChanges,
   dbInsertExperiment,
   dbGetAllExperiments,
   dbUpdateExperiment,
@@ -17,6 +22,14 @@ import {
   dbDeleteAlarm,
   dbGetSetting,
   dbGetAllSettings,
+  dbRuleMarkSpent,
+  dbGetRuleBodies,
+  dbRuleListStarted,
+  dbSaveRuleList,
+  dbSeedRuleList,
+  dbSpendRuleMark,
+  dbClearRuleMarks,
+  dbPruneRuleMarks,
   dbStorageStats,
   dbOptimizeStorage,
   dbReclaimFreePages,
@@ -151,6 +164,7 @@ import {
   dbBackfillRecurrenceAnchorDays,
   dbFillMealCalendarExternalIds,
   dbUpdateTaskCalendarLinks,
+  dbUpdateTaskReminderKeepingStamp,
   dbUpdateMealCalendarLink,
   dbCalendarEventIdsWantingExternalIds,
   dbPruneSyncDeletions,
@@ -179,6 +193,7 @@ import {
 import { SYNC_FORMAT, type SyncPayload } from '../utils/syncMerge';
 import {
   SYNC_TRACKED_TABLES,
+  SYNC_TALLIES,
   SYNC_EXCLUDED_TABLES,
   SYNC_DELETIONS_TABLE,
   SYNC_DEVICE_LOCAL_COLUMNS,
@@ -761,6 +776,309 @@ describe('dbUpdateTask given the row as it was', () => {
     const stored = dbGetAllTasks().find(t => t.id === 't1')!;
     expect(stored.completed).toBe(true);
     expect(stored.notes).toBe('changed since');
+  });
+});
+
+// A rule's "already judged this day" mark is a row of its own, so two phones
+// spending marks on different rules (or days) both keep theirs through sync,
+// where one JSON list of rules let the later write drop the other's.
+describe('daily-target change records', () => {
+  const kinds = (id: string) =>
+    (mockRawDb.prepare('SELECT kind FROM quota_changes WHERE task_id = ? ORDER BY at, id').all(id) as { kind: string }[]).map(r => r.kind);
+
+  it('writes nothing for a target nobody has logged yet', () => {
+    dbInsertTask(makeTask({ id: 'w', targetCount: 8 }));
+    expect(kinds('w')).toEqual([]);
+  });
+
+  it('starts a tap from the row\'s own count, and a tap\'s own write adds no set', () => {
+    const task = makeTask({ id: 'w', targetCount: 8, progressCount: 2 });
+    dbInsertTask(task);
+    expect(kinds('w')).toEqual(['set']);
+    mockRawDb.prepare('DELETE FROM quota_changes').run();
+
+    const at = '2026-12-03T09:00:00.000Z';
+    dbLogQuotaTap('w', at, 0);
+    dbUpdateTask({ ...task, progressCount: 3, quotaTapTimes: [at] }, task);
+    expect(kinds('w')).toEqual(['set', 'tap']);
+    expect(dbQuotaTally('w')).toEqual({ progressCount: 3, streakCount: 0, tapTimes: [at] });
+  });
+
+  it('records a count put somewhere outright as a set, with or without the row before', () => {
+    const task = makeTask({ id: 'w', targetCount: 8 });
+    dbInsertTask(task);
+    dbLogQuotaTap('w', '2026-12-03T09:00:00.000Z', 0);
+    const tapped = { ...task, progressCount: 1, quotaTapTimes: ['2026-12-03T09:00:00.000Z'] };
+    dbUpdateTask(tapped, task);
+
+    dbUpdateTask({ ...tapped, progressCount: 0, quotaTapTimes: [] });
+    expect(dbQuotaTally('w')!.progressCount).toBe(0);
+    expect(kinds('w')).toEqual(['set', 'tap', 'set']);
+  });
+
+  it('writes no set for an edit that leaves the count alone', () => {
+    const task = makeTask({ id: 'w', targetCount: 8, progressCount: 2 });
+    dbInsertTask(task);
+    dbUpdateTask({ ...task, title: 'Water, still' }, task);
+    dbUpdateTask({ ...task, title: 'Water, again' });
+    expect(kinds('w')).toEqual(['set']);
+  });
+
+  it('undoes the latest tap under an id derived from it', () => {
+    dbInsertTask(makeTask({ id: 'w', targetCount: 8 }));
+    const first = dbLogQuotaTap('w', '2026-12-03T09:00:00.000Z', 0);
+    const second = dbLogQuotaTap('w', '2026-12-03T10:00:00.000Z', 0);
+    expect(dbUndoQuotaTap('w', '2026-12-03T11:00:00.000Z', 0)).toBe(second);
+    expect(dbUndoQuotaTap('w', '2026-12-03T11:01:00.000Z', 0)).toBe(first);
+    expect(dbUndoQuotaTap('w', '2026-12-03T11:02:00.000Z', 0)).toBeNull();
+    expect(dbQuotaTally('w')!.progressCount).toBe(0);
+  });
+
+  it('recounts a task when only a peer\'s tap arrives, and reports it as a changed task', () => {
+    const task = makeTask({ id: 'w', targetCount: 8 });
+    dbInsertTask(task);
+    const at = '2026-12-03T09:00:00.000Z';
+    dbLogQuotaTap('w', at, 0);
+    dbUpdateTask({ ...task, progressCount: 1, quotaTapTimes: [at] }, task);
+    const stampBefore = (mockRawDb.prepare("SELECT updated_at FROM tasks WHERE id = 'w'").get() as { updated_at: string }).updated_at;
+
+    const report = dbApplySyncChanges({
+      format: SYNC_FORMAT,
+      deviceId: 'peer',
+      since: null,
+      until: '2030-01-01T00:00:00.000Z',
+      tables: {
+        quota_changes: [{
+          id: 'peer-tap', task_id: 'w', kind: 'tap', count: 1, streak: 0, tap_times: null, undoes: null,
+          at: '2026-12-03T09:30:00.000Z', updated_at: '2026-12-03T09:30:00.000Z',
+        }],
+      },
+      deletions: [],
+    });
+
+    const row = mockRawDb.prepare("SELECT progress_count, updated_at FROM tasks WHERE id = 'w'").get() as { progress_count: number; updated_at: string };
+    expect(row.progress_count).toBe(2);
+    // A recount is no edit of this device's, so the row keeps its stamp.
+    expect(row.updated_at).toBe(stampBefore);
+    expect(report.quotaTallied).toEqual(['w']);
+    expect(report.taskIds).toContain('w');
+    expect(report.changedTables).toContain('tasks');
+  });
+
+  it('prunes the rows of a task that is gone or finished before the cutoff', () => {
+    dbInsertTask(makeTask({ id: 'open', targetCount: 8 }));
+    dbInsertTask(makeTask({ id: 'done', targetCount: 8, completed: true, completedAt: '2026-11-01T09:00:00.000Z' }));
+    dbInsertTask(makeTask({ id: 'gone', targetCount: 8 }));
+    for (const id of ['open', 'done', 'gone']) dbLogQuotaTap(id, '2026-11-01T08:00:00.000Z', 0);
+    mockRawDb.prepare("DELETE FROM tasks WHERE id = 'gone'").run();
+
+    dbPruneQuotaChanges('2026-11-20T00:00:00.000Z');
+    expect(kinds('open')).toEqual(['set', 'tap']);
+    expect(kinds('done')).toEqual([]);
+    expect(kinds('gone')).toEqual([]);
+  });
+});
+
+describe('running-count change records', () => {
+  const changes = (field: string) =>
+    mockRawDb.prepare("SELECT kind, amount, period FROM tally_changes WHERE tbl = 'tasks' AND row_key = 't' AND field = ? ORDER BY at, kind DESC, id")
+      .all(field) as { kind: string; amount: number | null; period: string }[];
+
+  it('records a move as the difference', () => {
+    dbInsertTask(makeTask({ id: 't', postponeCount: 2 }));
+    mockRawDb.prepare("UPDATE tasks SET postpone_count = 3 WHERE id = 't'").run();
+    expect(changes('postpone_count')).toEqual([{ kind: 'set', amount: 2, period: '' }, { kind: 'add', amount: 1, period: '' }]);
+  });
+
+  it('starts a count that has no records from its old value, under an id every device derives alike', () => {
+    dbInsertTask(makeTask({ id: 't', postponeCount: 2 }));
+    mockRawDb.prepare('DELETE FROM tally_changes').run();
+    mockRawDb.prepare("UPDATE tasks SET postpone_count = 3 WHERE id = 't'").run();
+    expect(changes('postpone_count')).toEqual([{ kind: 'set', amount: 2, period: '' }, { kind: 'add', amount: 1, period: '' }]);
+    expect(mockRawDb.prepare("SELECT id, at FROM tally_changes WHERE kind = 'set'").get())
+      .toEqual({ id: 'tally-base:tasks:t:postpone_count:', at: '1970-01-01T00:00:00.000Z' });
+  });
+
+  it('records a new row only when it holds something', () => {
+    dbInsertTask(makeTask({ id: 't' }));
+    expect(changes('postpone_count')).toEqual([]);
+    expect(changes('supply_count')).toEqual([]);
+  });
+
+  it('starts a new day\'s count from a zero every device shares', () => {
+    dbInsertTask(makeTask({ id: 't', slipCount: 2, slipDate: '2026-12-02' }));
+    mockRawDb.prepare("UPDATE tasks SET slip_count = 1, slip_date = '2026-12-03' WHERE id = 't'").run();
+    const ids = mockRawDb.prepare("SELECT id FROM tally_changes WHERE field = 'slip_count' AND period = '2026-12-03' AND kind = 'set'").all() as { id: string }[];
+    expect(ids).toEqual([{ id: 'tally-base:tasks:t:slip_count:2026-12-03' }]);
+    expect(changes('slip_count').filter(c => c.period === '2026-12-03')).toEqual([
+      { kind: 'set', amount: 0, period: '2026-12-03' },
+      { kind: 'add', amount: 1, period: '2026-12-03' },
+    ]);
+  });
+
+  it('records nothing for a restore', () => {
+    dbInsertTask(makeTask({ id: 't' }));
+    const row = mockRawDb.prepare("SELECT * FROM tasks WHERE id = 't'").get() as Record<string, unknown>;
+    dbReplaceAllData({ tasks: [{ ...row, postpone_count: 4 }] as never });
+    expect(changes('postpone_count')).toEqual([]);
+  });
+
+  it('prunes the records of rows gone and those before a later set', () => {
+    dbInsertTask(makeTask({ id: 't', postponeCount: 2 }));
+    dbInsertTask(makeTask({ id: 'gone', postponeCount: 2 }));
+    mockRawDb.prepare("UPDATE tasks SET postpone_count = 3 WHERE id = 't'").run();
+    mockRawDb.prepare("UPDATE tasks SET supply_count = 5 WHERE id = 't'").run();
+    mockRawDb.prepare("DELETE FROM tasks WHERE id = 'gone'").run();
+
+    dbPruneTallyChanges('2999-01-01T00:00:00.000Z');
+    expect(mockRawDb.prepare("SELECT COUNT(*) AS n FROM tally_changes WHERE row_key = 'gone'").get()).toEqual({ n: 0 });
+    expect(changes('postpone_count').map(c => c.kind)).toEqual(['set', 'add']);
+
+    // A set to none supersedes what came before it.
+    mockRawDb.prepare("UPDATE tasks SET supply_count = NULL WHERE id = 't'").run();
+    dbPruneTallyChanges('2999-01-01T00:00:00.000Z');
+    expect(changes('supply_count')).toEqual([{ kind: 'set', amount: null, period: '' }]);
+  });
+});
+
+describe('rule day marks', () => {
+  it('spends a mark once, per list, rule, kind and day', () => {
+    expect(dbRuleMarkSpent('weather', 'r1', 'fired', '2026-10-04')).toBe(false);
+    dbSpendRuleMark('weather', 'r1', 'fired', '2026-10-04');
+    dbSpendRuleMark('weather', 'r1', 'fired', '2026-10-04');
+    expect(dbRuleMarkSpent('weather', 'r1', 'fired', '2026-10-04')).toBe(true);
+    expect(dbRuleMarkSpent('weather', 'r1', 'ahead', '2026-10-04')).toBe(false);
+    expect(dbRuleMarkSpent('weather', 'r1', 'fired', '2026-10-05')).toBe(false);
+    expect(dbRuleMarkSpent('health', 'r1', 'fired', '2026-10-04')).toBe(false);
+  });
+
+  it('clears one rule\'s marks, of one kind or all of them', () => {
+    dbSpendRuleMark('weather', 'r1', 'fired', '2026-10-04');
+    dbSpendRuleMark('weather', 'r1', 'ahead', '2026-10-05');
+    dbSpendRuleMark('weather', 'r2', 'fired', '2026-10-04');
+
+    dbClearRuleMarks('weather', 'r1', 'ahead');
+    expect(dbRuleMarkSpent('weather', 'r1', 'ahead', '2026-10-05')).toBe(false);
+    expect(dbRuleMarkSpent('weather', 'r1', 'fired', '2026-10-04')).toBe(true);
+
+    dbClearRuleMarks('weather', 'r1');
+    expect(dbRuleMarkSpent('weather', 'r1', 'fired', '2026-10-04')).toBe(false);
+    expect(dbRuleMarkSpent('weather', 'r2', 'fired', '2026-10-04')).toBe(true);
+  });
+
+  it('prunes days before the cutoff and keeps the rest', () => {
+    dbSpendRuleMark('screenTime', 'r1', 'fired', '2026-09-30');
+    dbSpendRuleMark('screenTime', 'r1', 'fired', '2026-10-01');
+    dbPruneRuleMarks('2026-10-01');
+    expect(dbRuleMarkSpent('screenTime', 'r1', 'fired', '2026-09-30')).toBe(false);
+    expect(dbRuleMarkSpent('screenTime', 'r1', 'fired', '2026-10-01')).toBe(true);
+  });
+
+  it('carries the marks the rule lists held over into rows, once', () => {
+    dbSetSetting('weatherRules', JSON.stringify([
+      { id: 'w1', lastFiredDayKey: '2026-10-04', lastAheadDayKey: '2026-10-05' },
+      { id: 'w2', lastFiredDayKey: null },
+    ]));
+    dbSetSetting('healthRules', JSON.stringify([{ id: 'h1', lastFiredDayKey: '2026-10-04' }]));
+    dbSetSetting('blockOfferRules', 'not json');
+    dbSetSetting('rule_day_marks_backfill_done', '');
+
+    initDatabase();
+
+    expect(dbRuleMarkSpent('weather', 'w1', 'fired', '2026-10-04')).toBe(true);
+    expect(dbRuleMarkSpent('weather', 'w1', 'ahead', '2026-10-05')).toBe(true);
+    expect(dbRuleMarkSpent('weather', 'w2', 'fired', '2026-10-04')).toBe(false);
+    expect(dbRuleMarkSpent('health', 'h1', 'fired', '2026-10-04')).toBe(true);
+
+    // Flagged: a mark cleared afterwards is not put back by the next launch.
+    dbClearRuleMarks('weather', 'w1');
+    initDatabase();
+    expect(dbRuleMarkSpent('weather', 'w1', 'fired', '2026-10-04')).toBe(false);
+  });
+});
+
+// Each rule is a row (`rules`), so an edit to one rule never restamps another:
+// two phones editing different rules keep both through sync.
+describe('rule rows', () => {
+  const stampOf = (list: string, id: string) =>
+    (mockRawDb.prepare('SELECT updated_at FROM rules WHERE list = ? AND id = ?').get(list, id) as { updated_at: string } | undefined)?.updated_at;
+  const setStamp = (list: string, id: string, stamp: string) =>
+    mockRawDb.prepare('UPDATE rules SET updated_at = ? WHERE list = ? AND id = ?').run(stamp, list, id);
+  const ids = (list: Parameters<typeof dbGetRuleBodies>[0]) => dbGetRuleBodies(list).map(r => (r as { id: string }).id);
+
+  it('saves a list, and reads it back in order', () => {
+    dbSaveRuleList('weather', [{ id: 'a', title: 'A' }, { id: 'b', title: 'B' }]);
+    expect(dbGetRuleBodies('weather')).toEqual([{ id: 'a', title: 'A' }, { id: 'b', title: 'B' }]);
+    expect(dbGetRuleBodies('title')).toEqual([]);
+    expect(dbRuleListStarted('weather')).toBe(true);
+  });
+
+  it('rewrites only the rule that changed, and deletes the one that went', () => {
+    dbSaveRuleList('health', [{ id: 'a', title: 'A' }, { id: 'b', title: 'B' }, { id: 'c', title: 'C' }]);
+    setStamp('health', 'a', '2026-01-01T00:00:00.000Z');
+    setStamp('health', 'b', '2026-01-01T00:00:00.000Z');
+
+    dbSaveRuleList('health', [{ id: 'a', title: 'A' }, { id: 'b', title: 'B, edited' }]);
+
+    expect(stampOf('health', 'a')).toBe('2026-01-01T00:00:00.000Z');
+    expect(stampOf('health', 'b')).not.toBe('2026-01-01T00:00:00.000Z');
+    expect(ids('health')).toEqual(['a', 'b']);
+  });
+
+  it('puts a rule added mid-list between its neighbours, and keeps a kept rule\'s place', () => {
+    dbSaveRuleList('title', [{ id: 'a' }, { id: 'c' }]);
+    dbSaveRuleList('title', [{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }]);
+    expect(ids('title')).toEqual(['a', 'b', 'c', 'd']);
+    // An undo putting a deleted rule back returns it where it was.
+    dbSaveRuleList('title', [{ id: 'a' }, { id: 'c' }, { id: 'd' }]);
+    dbSaveRuleList('title', [{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }]);
+    expect(ids('title')).toEqual(['a', 'b', 'c', 'd']);
+  });
+
+  it('seeds defaults with the oldest stamp, and never over a rule already there', () => {
+    dbSaveRuleList('event', [{ id: 'default-event-flight', title: 'Edited here' }]);
+    dbSeedRuleList('screenTime', [{ id: 'default-screentime-30', title: 'Take a walk' }]);
+    dbSeedRuleList('event', [{ id: 'default-event-flight', title: 'Pack a bag' }, { id: 'default-event-dentist', title: 'Bring insurance card' }]);
+
+    expect(stampOf('screenTime', 'default-screentime-30')).toBe('1970-01-01T00:00:00.000Z');
+    expect(dbGetRuleBodies('event')).toEqual([
+      { id: 'default-event-flight', title: 'Edited here' },
+      { id: 'default-event-dentist', title: 'Bring insurance card' },
+    ]);
+  });
+
+  it('copies each JSON list into rows once, with the stamp the list was saved with', () => {
+    dbSetSetting('weatherRules', JSON.stringify([{ id: 'w1', title: 'Umbrella' }]));
+    dbSetSetting('titleRules', '[]');
+    mockRawDb.prepare("UPDATE settings SET updated_at = '2026-03-01T00:00:00.000Z' WHERE key = 'weatherRules'").run();
+    dbSetSetting('rule_rows_migration_done', '');
+
+    initDatabase();
+
+    expect(dbGetRuleBodies('weather')).toEqual([{ id: 'w1', title: 'Umbrella' }]);
+    expect(stampOf('weather', 'w1')).toBe('2026-03-01T00:00:00.000Z');
+    // An emptied list counts as started, so its defaults aren't seeded over it.
+    expect(dbRuleListStarted('title')).toBe(true);
+    expect(dbRuleListStarted('health')).toBe(false);
+
+    // Flagged: a rule deleted afterwards is not copied back by the next launch.
+    dbSaveRuleList('weather', []);
+    initDatabase();
+    expect(dbGetRuleBodies('weather')).toEqual([]);
+  });
+
+  it('rebuilds the rows from a backup taken before rules had a table', () => {
+    dbSaveRuleList('weather', [{ id: 'now', title: 'Here now' }]);
+    const tables = dbExportTables();
+    delete (tables as Record<string, unknown>).rules;
+    tables.settings = [
+      ...tables.settings.filter(r => r.key !== 'weatherRules'),
+      { key: 'weatherRules', value: JSON.stringify([{ id: 'old', title: 'From the backup' }]) },
+    ];
+
+    dbReplaceAllData(tables);
+
+    expect(dbGetRuleBodies('weather')).toEqual([{ id: 'old', title: 'From the backup' }]);
   });
 });
 
@@ -2779,6 +3097,26 @@ describe('backup and restore', () => {
         .toMatchObject({ title: 'Chili', calendarEventId: 'meal-2', calendarEventExternalId: 'ext-meal-2' });
       expect(stampOf('meal_plan_entries', 'm1')).toBe('2026-01-02T00:00:00.000Z');
       expect(dbSyncChangesSince('2026-06-01T00:00:00.000Z').tables.meal_plan_entries ?? []).toEqual([]);
+    });
+
+    // A reminder time the launch pass derives (a zone move, a visibility
+    // reminder following getVisibleAt): every device works it out itself, so
+    // the write mustn't read as an edit that beats a peer's.
+    it('writes a recomputed reminder time and keeps the sync stamp', () => {
+      dbInsertTask(makeTask({
+        id: 't1', title: 'Call Mom',
+        reminderTime: '2026-01-15T14:00:00.000Z', reminderUtcOffsetMinutes: 300,
+      }));
+      setStamp('tasks', 't1', '2026-01-01T00:00:00.000Z');
+
+      dbUpdateTaskReminderKeepingStamp('t1', '2026-01-15T17:00:00.000Z', 480);
+
+      expect(dbGetAllTasks().find(t => t.id === 't1')).toMatchObject({
+        title: 'Call Mom', reminderTime: '2026-01-15T17:00:00.000Z', reminderUtcOffsetMinutes: 480,
+      });
+      expect(stampOf('tasks', 't1')).toBe('2026-01-01T00:00:00.000Z');
+      expect(dbSyncChangesSince('2026-06-01T00:00:00.000Z').tables.tasks ?? []).toEqual([]);
+      expect(() => dbUpdateTaskReminderKeepingStamp('gone', '2026-01-15T17:00:00.000Z', 480)).not.toThrow();
     });
 
     // The ordinary whole-row write is the contrast: it restamps, which is what
@@ -5882,6 +6220,53 @@ describe('schema completeness', () => {
         .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")
         .all() as Array<{ name: string }>
     ).map(r => r.name);
+
+  // A number two devices each add to while apart loses one device's change
+  // under last-writer-wins, unless it is kept as change records (SYNC_TALLIES,
+  // or a daily target's quota_changes). Every column on a synced table whose
+  // name says it counts or measures something is named here, so a new one is
+  // decided rather than left to last-writer-wins by default.
+  it('decides for every count-like column on a synced table whether it is a running count', () => {
+    const NOT_RUNNING_COUNTS: Record<string, string> = {
+      // A daily target's count and the streak a unit-counting target adds to:
+      // their own change records (quota_changes, utils/quotaLedger.ts).
+      'tasks.progress_count': 'quota_changes',
+      'tasks.streak_count': 'quota_changes for a target; otherwise set by a completion, the same on every device',
+      // Settings typed by the person, or values a pass sets outright.
+      'tasks.recurrence_count': 'a setting', 'tasks.estimated_minutes': 'a setting', 'tasks.target_count': 'a setting',
+      'tasks.timed_minutes': 'a setting', 'tasks.supply_refill_count': 'a setting',
+      'tasks.quota_interval_minutes': 'a setting', 'tasks.completion_timer_minutes': 'a setting',
+      'tasks.penalty_minutes': 'a setting', 'tasks.streak_counts_units': 'a flag',
+      'tasks.quota_countdown_seconds': 'a setting', 'tasks.reminder_utc_offset_minutes': 'derived per device',
+      'reward_unlocks.play_minutes': 'a setting', 'recipes.estimated_minutes': 'a setting', 'recipes.prep_minutes': 'a setting',
+      'tasks.supply_declined_at_count': 'a stamp of the count an offer was declined at',
+      'tasks.previous_streak_count': 'a snapshot for undo',
+      'tasks.quota_ramp_hits': 'occurrences in a row, set by a completion the same way on every device',
+      'tasks.actual_minutes': 'set by a completion from its own timer',
+      'recipes.last_cook_minutes': 'the latest measurement, not a total', 'recipes.last_prep_minutes': 'the latest measurement, not a total',
+      // Running timers: one runs on one device at a time (decided: left as is).
+      'tasks.timer_elapsed_seconds': 'a running timer', 'recipes.timer_elapsed_seconds': 'a running timer',
+      'recipes.prep_timer_elapsed_seconds': 'a running timer',
+      // Rows that are each one record, written once.
+      'screen_time_days.minutes': 'one day, only ever raised', 'workout_sets.duration_seconds': 'one set',
+      'focus_session_log.worked_seconds': 'one session', 'focus_session_log.rested_seconds': 'one session',
+      'focus_session_log.planned_work_minutes': 'one session', 'unattended_log.row_count': 'one entry',
+      'quota_changes.count': 'a change record itself',
+    };
+    const tallies = new Set(Object.entries(SYNC_TALLIES).flatMap(([t, fields]) => fields.map(f => `${t}.${f.column}`)));
+    const undecided: string[] = [];
+    for (const table of SYNC_TRACKED_TABLES) {
+      const columns = mockRawDb.prepare(`PRAGMA table_info("${table.name}")`).all() as { name: string; type: string }[];
+      for (const c of columns) {
+        if (!/(count|_ms$|minutes|seconds|^total_|_hits?$)/.test(c.name) || !/INT|REAL/i.test(c.type)) continue;
+        const name = `${table.name}.${c.name}`;
+        if (!tallies.has(name) && !(name in NOT_RUNNING_COUNTS)) undecided.push(name);
+      }
+    }
+    expect(undecided).toEqual([]);
+    // And nothing named both ways.
+    expect([...tallies].filter(n => n in NOT_RUNNING_COUNTS)).toEqual([]);
+  });
 
   it('accounts for every real table in BACKUP_TABLES or its exclusion list', () => {
     const accounted = new Set<string>([...BACKUP_TABLES, ...BACKUP_EXCLUDED_TABLES]);

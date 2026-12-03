@@ -19,7 +19,7 @@ export type WeatherCondition = 'sunny' | 'rainy' | 'snowy' | 'cold' | 'hot';
  * `weatherTasks.ts`). Unlike a title rule, a match doesn't fill in fields on a
  * task somebody's already creating — it creates the task, through the shared
  * generated-task mechanism (`generatedBy('weather', ...)`), which is why a
- * rule needs its own `lastFiredDayKey` rather than reading the tri-state
+ * rule needs its own day mark (`rule_day_marks`, `dbRuleMarkSpent`) rather than reading the tri-state
  * opt-out every sourced generator gets: the "source" here is a rule living in
  * settings, not a row anything could stamp a decline onto (see the
  * `'weather'` case of `GeneratedKind` above).
@@ -69,28 +69,6 @@ export interface WeatherRule extends RuleTaskEstimate, RuleTaskCategory, RuleTas
   // Off keeps the rule written down but stops it firing — the same call
   // TitleRule.enabled makes, so turning one off doesn't mean losing it.
   enabled: boolean;
-  /**
-   * The day key (`dayKeyOf`) this rule last created a task on, or was
-   * considered and found not to apply — whichever happened most recently.
-   * Written unconditionally before the day's weather is even checked, the
-   * same "mark the day considered before deciding" order calendarReview's
-   * `calendarReviewLastDayKey` uses, so a task swiped away doesn't come
-   * straight back on the next foreground sweep the same day.
-   */
-  lastFiredDayKey: string | null;
-  /**
-   * The day key of the *weather* this rule last produced a day-ahead task for
-   * — tomorrow's, written the evening before (see `checkWeatherTasks`).
-   *
-   * A second mark rather than a second meaning for the one above, because the
-   * two are live at the same time and mean different things: on the evening of
-   * the 17th a rule has answered "what is today doing" for the 17th and "what
-   * is tomorrow doing" for the 18th, and one scalar holding whichever was
-   * written last would let the other question be asked again. That would
-   * recreate a task the user had already swiped away, which is the single
-   * thing both marks exist to prevent.
-   */
-  lastAheadDayKey: string | null;
 }
 
 /**
@@ -124,18 +102,6 @@ export interface ScreenTimeRule extends RuleTaskEstimate, RuleTaskCategory, Rule
   title: string;
   // Off keeps the rule written down but stops it firing, same as WeatherRule.
   enabled: boolean;
-  /**
-   * The day key (`dayKeyOf`) this rule last created a task on.
-   *
-   * Serves the job `WeatherRule.lastFiredDayKey` does — a task swiped away
-   * must not come straight back — but it cannot be written the same way. The
-   * weather mark is stamped before the day is even checked, because the app
-   * is what does the deciding; here the deciding happens in the OS and arrives
-   * as a crossing the app drains. So this is written when a crossing is
-   * actually turned into a task, and it is what makes a second report of the
-   * same rule on the same day a no-op.
-   */
-  lastFiredDayKey: string | null;
 }
 
 /**
@@ -190,12 +156,6 @@ export interface BlockOfferRule extends RuleTaskCategory {
   /** Coins paid when the finished block's task is checked off. Fixed on the rule, not worked out from effort. */
   coins: number;
   enabled: boolean;
-  /**
-   * The day key this rule last offered on. Written before the offer is made,
-   * the way `WeatherRule.lastFiredDayKey` is, so a task swiped away or
-   * forfeited cannot come straight back the same day.
-   */
-  lastFiredDayKey: string | null;
 }
 
 /**
@@ -287,16 +247,6 @@ export interface HealthRule extends RuleTaskEstimate, RuleTaskCategory, RuleTask
   title: string;
   // Off keeps the rule written down but stops it firing, same as WeatherRule.
   enabled: boolean;
-  /**
-   * The day key (`dayKeyOf`) this rule last created a task on.
-   *
-   * Written the moment the rule is *considered*, the way `WeatherRule`'s is
-   * rather than `ScreenTimeRule`'s, because the app is what does the deciding
-   * here. The one exception is the whole of `ruleCanBeJudgedYet`: a steps rule
-   * cannot be judged before evening, and spending the mark at 8am would mean
-   * it never fires that day.
-   */
-  lastFiredDayKey: string | null;
 }
 
 /**

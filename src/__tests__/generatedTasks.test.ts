@@ -9,6 +9,7 @@ import {
   generatedBy,
   generatedSourceOf,
   generatedTaskCountOf,
+  nextGeneratedTaskId,
   latestCompletedTaskIdFor,
   generatorPausedForVacation,
   CALENDAR_READ_KINDS,
@@ -27,6 +28,7 @@ import {
   liveUseUpTaskCount,
   wantsGeneratedTask,
 } from '../utils/generatedTasks';
+import { derivedId, spawnSeed } from '../utils/syncIds';
 import { settingsEntryTarget } from '../utils/settingsIndex';
 import type { GeneratedKind, Task } from '../types';
 
@@ -178,6 +180,38 @@ describe('hasAnyGeneratedTask', () => {
   it('is still scoped to the kind and the source', () => {
     expect(hasAnyGeneratedTask([from('leftoverUseUp', 'm-1')], 'mealCook', 'm-1')).toBe(false);
     expect(hasAnyGeneratedTask([from('mealCook', 'm-2')], 'mealCook', 'm-1')).toBe(false);
+  });
+});
+
+// The purge deletes old finished rows on one device before the deletions reach
+// the other, so a bare count would give the two devices different indexes for
+// the same next task.
+describe('nextGeneratedTaskId', () => {
+  const idAt = (i: number) => derivedId(spawnSeed.generated('groceryUseUp', 'g-1', i));
+  const row = (i: number, rest: Partial<TaskShape> = {}) =>
+    from('groceryUseUp', 'g-1', { id: idAt(i), completed: true, ...rest });
+  const none = () => false;
+
+  it('is the count index when nothing is in the way', () => {
+    expect(nextGeneratedTaskId([], 'groceryUseUp', 'g-1', none)).toBe(idAt(0));
+    expect(nextGeneratedTaskId([row(0), row(1)], 'groceryUseUp', 'g-1', none)).toBe(idAt(2));
+  });
+
+  it('lands on the same id on a device that purged the old rows and one that has not heard yet', () => {
+    const unpurged = nextGeneratedTaskId([row(0), row(1), row(2)], 'groceryUseUp', 'g-1', none);
+    const purgedIds = new Set([idAt(0), idAt(1)]);
+    const purged = nextGeneratedTaskId([row(2)], 'groceryUseUp', 'g-1', id => purgedIds.has(id));
+    expect(purged).toBe(unpurged);
+    expect(purged).toBe(idAt(3));
+  });
+
+  it('reuses an index once its row and tombstone are gone everywhere', () => {
+    expect(nextGeneratedTaskId([row(2)], 'groceryUseUp', 'g-1', none)).toBe(idAt(1));
+  });
+
+  it('only counts rows of its own kind and source', () => {
+    const other = from('leftoverUseUp', 'g-1', { id: derivedId(spawnSeed.generated('leftoverUseUp', 'g-1', 0)) });
+    expect(nextGeneratedTaskId([other], 'groceryUseUp', 'g-1', none)).toBe(idAt(0));
   });
 });
 

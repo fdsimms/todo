@@ -301,6 +301,13 @@ export interface ApplyReport {
    */
   taskIds: string[];
   /**
+   * The daily targets whose count the apply put back to what their change
+   * records add up to (`quota_changes`), also in `taskIds`. Read after the
+   * reload by `completeTargetsMetBySync`: two devices' taps can meet a target
+   * that neither device's own tap reached.
+   */
+  quotaTallied: string[];
+  /**
    * The deadline events of the tasks the apply deleted, read before the delete
    * for the reason `removedMealEvents` is. Only the deadline event: the app
    * never deletes a time block (`Task.timeBlockEventId`), and a completion
@@ -344,6 +351,7 @@ export function emptyApplyReport(): ApplyReport {
     mealEntryIds: [],
     removedMealEvents: [],
     taskIds: [],
+    quotaTallied: [],
     removedTaskEvents: [],
     removedWatchWorkouts: [],
     changedTables: [],

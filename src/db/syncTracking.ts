@@ -89,6 +89,21 @@ export const SYNC_TRACKED_TABLES: readonly SyncTable[] = [
   // (dbRaiseScreenTimeDay), or every foreground would restamp it. Health
   // record, so HEALTH_SYNC_TABLES below.
   { name: 'screen_time_days', key: ['day_key'] },
+  // Automation rules' day marks (database.ts, rule_day_marks): insert-only
+  // rows keyed by everything they hold, so two phones' marks merge as a union
+  // and spending one never rewrites the rule list it belongs to.
+  { name: 'rule_day_marks', key: ['list', 'rule_id', 'kind', 'day_key'] },
+  // The rules the person wrote (database.ts, `rules`), one row per rule, so an
+  // edit to one rule on each of two phones keeps both. Rule ids are base36,
+  // derived, or a fixed `default-…` id, none holding KEY_SEPARATOR.
+  { name: 'rules', key: ['list', 'id'] },
+  // A daily target's count as change records (database.ts, quota_changes;
+  // utils/quotaLedger.ts): one row per tap, undo or outright set, so two
+  // phones' taps add up instead of one count overwriting the other.
+  { name: 'quota_changes', key: ['id'] },
+  // The other running counts as change records (database.ts, tally_changes;
+  // utils/tallyLedger.ts), written by the triggers SYNC_TALLIES installs.
+  { name: 'tally_changes', key: ['id'] },
   // Workouts (docs/arch/workouts.md). Custom exercises, routines and programs
   // are plans, and travel like any other synced data; a custom exercise's name
   // is a natural key (NATURAL_KEYS), so the same one made on two phones folds
@@ -131,6 +146,8 @@ export const SYNC_TRACKED_TABLES: readonly SyncTable[] = [
   // number looks wrong. A dose is written once and edited rarely, so
   // last-writer-wins is a no-op on almost every row.
   { name: 'medication_logs', key: ['id'] },
+  // A supply's refills, one row each, so two devices' refills both count.
+  { name: 'medication_refills', key: ['id'] },
   // A follow-up answer ("better", "same", "worse") after a dose or a food.
   // Written once and answered once, so last-writer-wins loses nothing.
   { name: 'check_ins', key: ['id'] },
@@ -372,6 +389,10 @@ export const SYNC_EXCLUDED_TABLES = [
   // nap alarm set on the phone must not also ring on the iPad, and a device
   // that turns one off says nothing about another's.
   'alarms',
+  // One flag: whether this device's tally triggers are paused (a sync apply
+  // writing a peer's counts, a restore). About this device's own writes in
+  // progress, so nothing a peer could use.
+  'tally_guard',
 ] as const;
 
 /**
@@ -434,29 +455,26 @@ export const SYNCED_SETTING_KEYS: readonly string[] = [
   // refuses a request when nobody is set to write it. The calendar it goes
   // into is `calendarRequestCalendarId`, which is device-local (below).
   'calendarRequestDeviceId',
+  // Which device judges Health rules (checkHealthTasks). Synced for the
+  // reason the one above is: choosing a device has to switch the other off.
+  'healthRulesDeviceId',
   // Whether an event an agent asks for waits in the Inbox for a tap
   // (`CalendarRequest` status `proposed`) instead of being written as soon as
   // it syncs. Synced so the MCP server, which only has a replica, reads the
   // same answer the person set on the phone.
   'calendarRequestAsksFirst',
 
-  // Automations: every generator's own switch, and the rules the person wrote
-  // for the four that take rules, plus title rules. They were missing from
-  // this list rather than left out on purpose, so a second phone started with
-  // none of them and the sync server could not change them. Each list is one
-  // row, so edits made on two devices at once keep the later one; and a rule's
-  // day mark (`lastFiredDayKey`) travels with it, which is what stops two
-  // phones firing the same rule on the same day. The switches that already
-  // synced are with their own generators above. `generatedSync.test.ts` fails
-  // when a generator's switch is missing from this list.
-  'titleRules',
+  // Automations: every generator's own switch. They were missing from this
+  // list rather than left out on purpose, so a second phone started with none
+  // of them and the sync server could not change them. The rules the person
+  // wrote are not settings: each is a row of the synced `rules` table, and its
+  // day marks are `rule_day_marks` rows, so edits and marks made on two phones
+  // at once keep both (the old `titleRules`, `weatherRules` and the rest were
+  // one JSON row per list, which kept only the later write). The switches
+  // that already synced are with their own generators above.
+  // `generatedSync.test.ts` fails when a generator's switch is missing here.
   'generatedTaskDefaults',
   'generatedTaskExtras',
-  'weatherRules',
-  'eventRules',
-  'healthRules',
-  'screenTimeRules',
-  'blockOfferRules',
   'mealShortfallTasks',
   'mealThawTasks',
   'mealLogNudgeTasks',
@@ -997,7 +1015,7 @@ export interface ServerSharing {
  * a peer on an older build that still sends them does no harm.
  */
 export const HEALTH_SYNC_TABLES: readonly string[] = [
-  'mood_logs', 'milestones', 'experiments', 'medication_logs', 'check_ins', 'food_logs', 'workout_sessions', 'workout_sets',
+  'mood_logs', 'milestones', 'experiments', 'medication_logs', 'medication_refills', 'check_ins', 'food_logs', 'workout_sessions', 'workout_sets',
   // A fast is a record of what a body did, beside the food log it is read with.
   'fasts',
   // How long somebody used their phone each day is behavioural health data
@@ -1030,6 +1048,9 @@ export const HEALTH_SYNC_SETTING_KEYS: readonly string[] = [
  * Pushes only, like the health tables.
  */
 export const JOURNAL_SYNC_TABLES: readonly string[] = ['journal_entries'];
+
+/** The settings row holding whether sync is switched on ('1'). Device-local. */
+export const SYNC_ENABLED_SETTING = 'syncEnabled';
 
 /** Where deletions go. A row here is the only evidence a row ever existed. */
 export const SYNC_DELETIONS_TABLE = 'sync_deletions';
@@ -1285,5 +1306,103 @@ export function installStatements(): string[] {
     // Arrow rather than a bare reference: flatMap passes (element, index),
     // and the index would land in changeTrackingStatements' nowExpr parameter.
     ...SYNC_TRACKED_TABLES.flatMap(t => changeTrackingStatements(t)),
+    ...tallyTriggerStatements(),
   ];
+}
+
+/** A running count on a synced row, and the column naming the period it counts, if any. */
+export interface TallyField {
+  column: string;
+  period?: string;
+}
+
+/**
+ * The running counts kept as change records (`tally_changes`,
+ * utils/tallyLedger.ts), by table. A count here is changed by adding to it on
+ * one device and another, so last writer wins on the row lost one device's
+ * change. A daily target's count is not here: it has its own records
+ * (`quota_changes`), which also carry each tap's time and coins.
+ *
+ * `database.test.ts` ("count-like column") fails on a column on a synced
+ * table whose name says it counts, until it is here or named there as not a
+ * running count.
+ *
+ * A bounty's push count (`tasks.bounty_pushes`) is deliberately not here: it
+ * only climbs, by one, to a cap of three, so a lost push leaves it one step
+ * short at worst, and posting and withdrawing set it outright.
+ */
+export const SYNC_TALLIES: Readonly<Record<string, readonly TallyField[]>> = {
+  tasks: [{ column: 'slip_count', period: 'slip_date' }, { column: 'postpone_count' }, { column: 'supply_count' }],
+  reward_unlocks: [{ column: 'play_used_ms', period: 'play_day' }, { column: 'play_extra_ms', period: 'play_day' }],
+  recipes: [
+    { column: 'cook_count' }, { column: 'cook_time_count' }, { column: 'total_cook_minutes' },
+    { column: 'prep_time_count' }, { column: 'total_prep_minutes' },
+  ],
+  grocery_items: [{ column: 'purchase_count' }, { column: 'used_up_count' }, { column: 'spoiled_count' }],
+  grocery_item_shops: [{ column: 'purchase_count' }],
+  grocery_item_products: [{ column: 'purchase_count' }],
+  grocery_store_aliases: [{ column: 'hit_count' }],
+};
+
+/** The tally triggers are paused while this is true (`tally_guard`). */
+const TALLY_LIVE = '(SELECT suspended FROM tally_guard LIMIT 1) IS NOT 1';
+
+/**
+ * Two triggers per count in SYNC_TALLIES, recording each local change to it as
+ * a `tally_changes` row:
+ * - On update, when the count or its period moved:
+ *   - into a new period: that period's zero, under an id every device derives
+ *     alike and dated at the epoch, then an `add` of the new value;
+ *   - to or from null: a `set` of the new value;
+ *   - otherwise: an `add` of the difference, after a starting `set` of the old
+ *     value (derived id, the epoch) if the count has none yet, so a count that
+ *     predates its records keeps what it had.
+ * - On insert, a `set` of the value unless it is zero and the count has no
+ *   records, so a new row costs nothing.
+ * Paused by `tally_guard` while a sync writes a peer's counts.
+ */
+export function tallyTriggerStatements(nowExpr: string = NOW_EXPR): string[] {
+  const out: string[] = [];
+  for (const [tableName, fields] of Object.entries(SYNC_TALLIES)) {
+    const table = SYNC_TRACKED_TABLES.find(t => t.name === tableName);
+    if (!table) continue;
+    for (const { column, period } of fields) {
+      const name = `${tableName}_tally_${column}`;
+      const key = rowKeyExpr(table, 'NEW');
+      const newPeriod = period ? `COALESCE(NEW.${period}, '')` : `''`;
+      const oldPeriod = period ? `COALESCE(OLD.${period}, '')` : `''`;
+      const baseId = (p: string) =>
+        `'tally-base:${tableName}:' || replace(${key}, '${KEY_SEPARATOR}', '/') || ':${column}:' || ${p}`;
+      const randomId = `lower(hex(randomblob(10)))`;
+      const insertChange = (id: string, kind: string, amount: string, p: string, at: string, extra = '') =>
+        `INSERT OR IGNORE INTO tally_changes (id, tbl, row_key, field, period, kind, amount, at)
+           SELECT ${id}, '${tableName}', ${key}, '${column}', ${p}, '${kind}', ${amount}, ${at}${extra};`;
+      const hasSet = (p: string) =>
+        `EXISTS (SELECT 1 FROM tally_changes WHERE tbl = '${tableName}' AND row_key = ${key} AND field = '${column}' AND period = ${p} AND kind = 'set')`;
+      const periodMoved = `${newPeriod} IS NOT ${oldPeriod}`;
+      const toOrFromNull = `(NEW.${column} IS NULL OR OLD.${column} IS NULL)`;
+      out.push(
+        `DROP TRIGGER IF EXISTS ${name}_update`,
+        `DROP TRIGGER IF EXISTS ${name}_insert`,
+        `CREATE TRIGGER ${name}_update
+           AFTER UPDATE ON ${tableName}
+           WHEN ${TALLY_LIVE} AND (NEW.${column} IS NOT OLD.${column} OR ${periodMoved})
+         BEGIN
+           ${insertChange(baseId(newPeriod), 'set', '0', newPeriod, `'1970-01-01T00:00:00.000Z'`, ` WHERE ${periodMoved} AND NOT ${hasSet(newPeriod)}`)}
+           ${insertChange(randomId, 'add', `NEW.${column}`, newPeriod, nowExpr, ` WHERE ${periodMoved} AND NOT ${toOrFromNull} AND NEW.${column} <> 0`)}
+           ${insertChange(randomId, 'set', `NEW.${column}`, newPeriod, nowExpr, ` WHERE NOT ${periodMoved} AND ${toOrFromNull}`)}
+           ${insertChange(baseId(newPeriod), 'set', `OLD.${column}`, newPeriod, `'1970-01-01T00:00:00.000Z'`, ` WHERE NOT ${periodMoved} AND NOT ${toOrFromNull} AND NOT ${hasSet(newPeriod)}`)}
+           ${insertChange(randomId, 'add', `NEW.${column} - OLD.${column}`, newPeriod, nowExpr, ` WHERE NOT ${periodMoved} AND NOT ${toOrFromNull}`)}
+         END`,
+        `CREATE TRIGGER ${name}_insert
+           AFTER INSERT ON ${tableName}
+           WHEN ${TALLY_LIVE} AND NEW.${column} IS NOT NULL
+             AND (NEW.${column} <> 0 OR EXISTS (SELECT 1 FROM tally_changes WHERE tbl = '${tableName}' AND row_key = ${key} AND field = '${column}'))
+         BEGIN
+           ${insertChange(randomId, 'set', `NEW.${column}`, newPeriod, nowExpr)}
+         END`,
+      );
+    }
+  }
+  return out;
 }

@@ -71,7 +71,7 @@ export const STORE_RELOAD_READS = {
   Gym: { tables: ['gyms', 'gym_exercises'] },
   Journal: { tables: ['journal_entries'] },
   Medication: {
-    tables: ['medication_logs'],
+    tables: ['medication_logs', 'medication_refills'],
     settings: [
       'medication_archived',
       'medication_registered',
@@ -178,7 +178,7 @@ export function reloadReaches(scope: SyncReloadScope | null, part: ReloadPart): 
   return scopeReaches(scope, STORE_RELOAD_READS[part]);
 }
 
-/** Whether the settings store itself has anything to re-read. */
+/** Whether the settings store itself has anything to re-read: a setting, or a rule (`rules`), which it holds. */
 export function reloadReachesSettings(scope: SyncReloadScope | null): boolean {
-  return !scope || scope.tables.has('settings');
+  return !scope || scope.tables.has('settings') || scope.tables.has('rules');
 }

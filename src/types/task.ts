@@ -1063,7 +1063,11 @@ export interface Task {
   // each new occurrence starts at progressCount 0. Requires daily recurrence to
   // be meaningful — the editor turns it on with the target.
   targetCount: number | null; // null = ordinary task; >= 2 = quota task
-  progressCount: number;      // units logged toward targetCount on this occurrence
+  // Units logged toward targetCount on this occurrence. With streakCount and
+  // quotaTapTimes, what the task's change records add up to (`quota_changes`,
+  // utils/quotaLedger.ts): a tap is a row of its own, so two phones' taps both
+  // count after a sync, and a write that sets these outright records a `set`.
+  progressCount: number;
   // What the count counts, e.g. "8oz glasses" — free text, optional, and shown
   // beside the numbers wherever they are ("5/12 8oz glasses"). It exists so the
   // unit doesn't have to live in the title: "Drink water" with a unit says the

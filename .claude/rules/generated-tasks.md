@@ -23,12 +23,20 @@ must not leave a permanent "never" behind. A new path that deletes a generated t
 it, not a bare `deleteTask`. Only a delete the user performs records a decision.
 
 **Editing a day-keyed rule clears its idempotency mark when the edit changes what the rule
-asks.** `HealthRule` and `WeatherRule` spend `lastFiredDayKey` the first time a rule is judged
-that day, matched or not, so the mark means "this question was answered today". Change the
-question (a threshold, hour, direction, condition, or the enabled flag) after that and the old
-answer still stands: a sodium rule tuned from "under 2,000mg from noon" to "under 4,000mg from
-8 PM" at 10 PM was skipped until tomorrow with nothing on screen to say why. The sheets run
-every edit through `clearMarksOnRuleEdit` / `clearWeatherMarksOnEdit`; a retitle deliberately
-keeps the mark, or a task swiped away today would return on rename. A new rule sheet with a
-per-day mark does the same. `ScreenTimeRule` is the exception: its mark is written only when a
-rule actually fires, so an edit cannot retire it early.
+asks.** A rule's day marks are rows in `rule_day_marks` (synced, one row per list, rule, kind
+and day, so two phones spending marks never overwrite each other's). A health rule spends its
+mark when it is judged on a reading, matched or not, so the mark means "this question was
+answered today". Change the question (a threshold, hour, direction, condition, or the enabled
+flag) after that and the old answer still stands: a sodium rule tuned from "under 2,000mg from
+noon" to "under 4,000mg from 8 PM" at 10 PM was skipped until tomorrow with nothing on screen to
+say why. `setHealthRules` / `setWeatherRules` clear the marks of every rule
+`clearMarksOnRuleEdit` / `clearWeatherMarksOnEdit` names, so the sheets, the MCP and an undo all
+get it; a retitle deliberately keeps the mark, or a task swiped away today would return on
+rename. A new rule list with a per-day mark does the same in its setter.
+
+**A pass spends a mark only on what this device actually read.** A weather rule spends its mark
+when it writes a row, never for a forecast that didn't match, since the other phone may be under
+a different sky; and a weather row is dropped or retitled only by the phone that wrote it
+(`weatherWrittenHere.ts`). Health rules run on one device (`healthRulesDeviceId`, the first to
+check unless the sheet's "Use this one" moves it), since two phones can hold different readings
+for one day.

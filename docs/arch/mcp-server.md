@@ -512,8 +512,9 @@ millilitres whichever is picked), and takes the amount in either unit for the sa
 
 `list_automations`, `set_automation`, `save_rule` and `delete_rule` (`mcp/src/automationTools.ts`)
 change the generators' switches and the rules people write for them, plus title rules. None of
-these synced before, so a change on the server would never have reached the phone; they are on
-`SYNCED_SETTING_KEYS` now (see `docs/arch/generated-tasks.md`). The server only writes them: the
+these synced before, so a change on the server would never have reached the phone; the switches
+are on `SYNCED_SETTING_KEYS` now and each rule is a row of the synced `rules` table (see
+`docs/arch/generated-tasks.md`). The server only writes them: the
 generators still run on the phone, the one place with a forecast, a calendar, Health and Screen
 Time to read, and the list says what each needs there.
 

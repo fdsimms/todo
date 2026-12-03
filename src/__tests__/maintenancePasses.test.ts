@@ -15,7 +15,7 @@ jest.mock('../store/useUnattendedStore', () => ({ useUnattendedStore: { getState
 jest.mock('../store/useEventReminderStore', () => ({
   useEventReminderStore: { getState: () => ({ remindersByKey: {} }) },
 }));
-jest.mock('../db/database', () => ({ dbReclaimFreePages: jest.fn() }));
+jest.mock('../db/database', () => ({ dbReclaimFreePages: jest.fn(), dbPruneRuleMarks: jest.fn(), dbPruneQuotaChanges: jest.fn(), dbPruneTallyChanges: jest.fn() }));
 jest.mock('../utils/notifications', () => ({ rescheduleAllReminders: jest.fn() }));
 jest.mock('../utils/deviceTimeZone', () => ({ recordDeviceTimeZone: jest.fn() }));
 jest.mock('../utils/wakeUpAlarm', () => ({ syncWakeUpAlarm: jest.fn() }));
@@ -102,6 +102,9 @@ describe('the three maintenance groups', () => {
       'purge old meal plan entries',
       'purge old leftovers',
       'purge unattended ledger',
+      'prune old rule day marks',
+      'prune finished quota changes',
+      'prune old tally changes',
       'discard idle workout',
       'sweep unused journal photos',
       'sweep unused task files',

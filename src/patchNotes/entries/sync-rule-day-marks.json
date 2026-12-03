@@ -1,0 +1,1 @@
+{ "message": "Fixed weather, Health, Screen Time and block offer tasks sometimes showing up twice, or being removed, with iCloud sync on. Each weather task is now only changed by the phone that added it, and Health rules are checked on one phone. If you have two, the Health rules sheet shows which one and lets you switch.", "date": "2026-12-03" }
