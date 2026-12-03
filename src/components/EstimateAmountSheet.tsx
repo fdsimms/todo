@@ -18,6 +18,7 @@ import {
   estimatePartsPatch,
   currentPartFactors,
   estimateCount,
+  wholeEstimateCount,
   estimateCountNoun,
   estimateCountQuestion,
   estimateWholeGrams,
@@ -158,7 +159,7 @@ export function EstimateAmountSheet({ visible, entry, onSave, onClose, saveLabel
   const amountRef = useRef<TextInput>(null);
 
   const whole = entry ? wholeEstimate(entry) : null;
-  const counted = whole ? estimateCount(whole.servingText) : null;
+  const counted = whole ? wholeEstimateCount(whole) : null;
 
   /** The count asked for, when the estimate's words give one. */
   const [count, setCount] = useState(1);
