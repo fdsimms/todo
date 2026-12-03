@@ -87,6 +87,8 @@ export const spawnSeed = {
    * bought again) is a new occurrence, not a duplicate of the old one, so it
    * needs a new id; counting what already exists is the disambiguator
    * `occurrence` gets for free by keying off the completion it came from.
+   * `nextGeneratedTaskId` steps the count past ids already used here, so a
+   * purge on one device doesn't move it off the other device's index.
    */
   generated: (kind: string, sourceId: string, index: number) => `gen:${kind}:${sourceId}:${index}`,
   /**
@@ -97,6 +99,13 @@ export const spawnSeed = {
    * milliseconds), and its title.
    */
   reminderImport: (createdAtSeconds: number, title: string) => `reminder:${createdAtSeconds}:${title}`,
+  /**
+   * `reminderImport` for a reminder EventKit gave no creation date: named by
+   * when iCloud last changed it instead, which every device reading the list
+   * agrees on as well. Its own prefix, so it can't meet a creation-time seed
+   * that happens to share the second and the title.
+   */
+  reminderImportModified: (modifiedAtSeconds: number, title: string) => `reminder-mod:${modifiedAtSeconds}:${title}`,
   /**
    * The one stack the weekly meal-plan nudge reuses. Which stack that is was
    * device-local (`mealPlanNudgeGroupId`), so two devices that each fired the

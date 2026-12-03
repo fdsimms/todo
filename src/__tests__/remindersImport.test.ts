@@ -904,7 +904,17 @@ describe('importedTaskId', () => {
     expect(importedTaskId(reminder({ title: 'Call mum', creationDate: '2026-08-06T09:00:01Z' }))).not.toBe(base);
   });
 
-  it('has no id to offer for a reminder with no creation date', () => {
-    expect(importedTaskId(reminder({ title: 'Call mum', creationDate: undefined }))).toBeNull();
+  // A fresh id there gave each device draining the list its own copy.
+  it('falls back to the last-modified second, which iCloud gives every device too', () => {
+    const a = importedTaskId(reminder({ id: 'a', title: 'Call mum', creationDate: undefined, lastModifiedDate: '2026-08-06T09:00:00.500Z' }));
+    const b = importedTaskId(reminder({ id: 'b', title: 'Call mum', creationDate: undefined, lastModifiedDate: '2026-08-06T09:00:00.000Z' }));
+    expect(a).toMatch(/^d/);
+    expect(b).toBe(a);
+    // Never the creation-time id of another capture at the same second.
+    expect(a).not.toBe(importedTaskId(reminder({ title: 'Call mum', creationDate: '2026-08-06T09:00:00Z' })));
+  });
+
+  it('has no id to offer for a reminder with neither date', () => {
+    expect(importedTaskId(reminder({ title: 'Call mum', creationDate: undefined, lastModifiedDate: undefined }))).toBeNull();
   });
 });

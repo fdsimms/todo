@@ -21,6 +21,7 @@ jest.mock('../utils/checkInRecording', () => ({ cancelCheckInFor: jest.fn() }));
 jest.mock('react-native', () => ({ Platform: { OS: 'ios' } }));
 
 jest.mock('../db/database', () => ({
+  dbTaskWasDeleted: jest.fn().mockReturnValue(false),
   dbGetAllLeftovers: jest.fn().mockReturnValue([]),
   dbInsertLeftover: jest.fn(),
   dbUpdateLeftover: jest.fn(),

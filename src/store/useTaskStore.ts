@@ -535,6 +535,7 @@ import {
   matchedEventTasks,
   matchedFollowUpTasks,
   pruneHandledEventTasks,
+  eventsWithSharedKeys,
   matchedHere,
   type HandledEventTasks,
 } from '../utils/eventTasks';
@@ -8861,10 +8862,10 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
     // unread, for `loaded`'s reason: an empty list would read as "no other
     // appointment is booked" and write a task that isn't wanted.
     const followUps = calendar.followUpLoaded
-      ? matchedFollowUpTasks(settings.eventRules, calendar.followUpEvents, now, handled)
+      ? matchedFollowUpTasks(settings.eventRules, eventsWithSharedKeys(calendar.followUpEvents), now, handled)
       : [];
     const matches = [
-      ...matchedEventTasks(settings.eventRules, calendar.events, now, handled,
+      ...matchedEventTasks(settings.eventRules, eventsWithSharedKeys(calendar.events), now, handled,
         calendar.windowStart && calendar.windowEnd
           ? { start: new Date(calendar.windowStart), end: new Date(calendar.windowEnd) }
           : undefined),
@@ -9008,7 +9009,7 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
         byCalendar: settings.travelLeadByCalendar,
         arriveEarlyMinutes: settings.travelArriveEarlyMinutes,
       },
-      calendar.events, now, horizonEnd, handled, estimated, settings.travelEventPrefs);
+      eventsWithSharedKeys(calendar.events), now, horizonEnd, handled, estimated, settings.travelEventPrefs);
     // Read only while the switch is on, so turning it off takes the notes off
     // on the next sweep even if a snapshot is still held.
     const transit = settings.transitAlerts ? useTransitStore.getState().snapshot : null;
@@ -9115,7 +9116,7 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
     const now = new Date();
     const handled = pruneHandledEventTasks(settings.wakeUpTaskHandled, now);
     const { leads, prefs } = wakeUpInputs(settings);
-    const match = matchedWakeUp(leads, prefs, calendar.events, now, morningDate(now, settings.dayResetTime), handled);
+    const match = matchedWakeUp(leads, prefs, eventsWithSharedKeys(calendar.events), now, morningDate(now, settings.dayResetTime), handled);
 
     // One task a morning: a row for any other occurrence (the event moved, was
     // cancelled, or an earlier one appeared) is cleared, quietly, and the one

@@ -6,6 +6,7 @@ import {
   latestCompletedTaskIdFor,
   liveGeneratedTask,
   liveUseUpTaskCount,
+  nextGeneratedTaskId,
   type GeneratedKind,
 } from '../utils/generatedTasks';
 import { dbTaskWasDeleted } from '../db/database';
@@ -271,9 +272,16 @@ export function reconcileGeneratedTask(options: ReconcileGeneratedOptions): void
   // same id, or the ordinary merge keeps both as separate rows instead of
   // collapsing them into one. An unsourced generator (none exist yet) has
   // nothing to derive from, so it falls back to addTask's own random id.
-  const id = sourceId !== null
-    ? derivedId(spawnSeed.generated(kind, sourceId, generatedTaskCountOf(tasks, kind, sourceId)))
-    : undefined;
+  //
+  // A generator whose deleted row stays deleted takes the plain count, so a
+  // tombstone on it reads as the person's deletion; the rest step past ids
+  // already spent here, so a purge on one device can't move it off the other
+  // device's index (nextGeneratedTaskId).
+  const id = sourceId === null
+    ? undefined
+    : blocksOnDeleted
+      ? derivedId(spawnSeed.generated(kind, sourceId, generatedTaskCountOf(tasks, kind, sourceId)))
+      : nextGeneratedTaskId(tasks, kind, sourceId, dbTaskWasDeleted);
   if (blocksOnDeleted && id !== undefined && dbTaskWasDeleted(id)) return;
   // skipCategoryDefault: this draft's category is the source's own dedicated
   // setting, already resolved and possibly deliberately null — not an

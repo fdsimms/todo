@@ -332,6 +332,22 @@ export function eventOccurrenceKey(event: Pick<BusyEvent, 'id' | 'start' | 'exte
 }
 
 /**
+ * The events a generator may write a task for now: those the calendar server
+ * has named (`externalId`), so the task's key is the same on every device.
+ *
+ * An event without one is keyed by this device's own EventKit id, so two
+ * phones each wrote their own copy of its task. It is usually an event made
+ * moments ago that iCloud hasn't uploaded yet, and it is named on a later read,
+ * so it waits for that. When no event in the read has a server id, this build
+ * or calendar can't name any, and every event is returned keyed as before:
+ * waiting would never end.
+ */
+export function eventsWithSharedKeys<E extends Pick<BusyEvent, 'externalId'>>(events: readonly E[]): readonly E[] {
+  if (!events.some(e => !!e.externalId)) return events;
+  return events.filter(e => !!e.externalId);
+}
+
+/**
  * Every key this occurrence may already be filed under: the one above, then
  * the local-id key it was given before the calendar server's id was read.
  *

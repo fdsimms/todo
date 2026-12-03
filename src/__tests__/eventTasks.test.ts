@@ -21,6 +21,7 @@ import {
   parseHandledEventTasks,
   pruneHandledEventTasks,
   matchedHere,
+  eventsWithSharedKeys,
   ruleMatchesTitle,
   summarizeRuleAgainstEvents,
   eventTaskEventOf,
@@ -874,6 +875,22 @@ describe('occurrence keys across devices', () => {
     const e = event({ id: 'evt1', externalId: 'server-1' });
     const task = { generatedKind: 'eventTask' as const, generatedSourceId: eventTaskSourceId(`evt1|${e.start}`, 'r1') };
     expect(eventTaskEventOf(task, [e])).toBe(e);
+  });
+});
+
+// A task keyed by one phone's EventKit id was written again by the other phone
+// under its own id.
+describe('eventsWithSharedKeys', () => {
+  const named = { id: 'local-1', externalId: 'srv-1' };
+  const unnamed = { id: 'local-2', externalId: null };
+
+  it('holds back an event the server has not named while others are named', () => {
+    expect(eventsWithSharedKeys([named, unnamed])).toEqual([named]);
+  });
+
+  it('keeps every event when none is named, since waiting would never end', () => {
+    const none = [unnamed, { id: 'local-3', externalId: undefined }];
+    expect(eventsWithSharedKeys(none)).toEqual(none);
   });
 });
 
