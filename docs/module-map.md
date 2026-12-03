@@ -814,6 +814,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/store/onCallSwapSweep.ts` — checkOnCallSwapTasks
 - `src/store/useAgentSuggestionStore.ts` — useAgentSuggestionStore
 - `src/store/useAlarmStore.ts` — AlarmSetup, AlarmInput, ImportSoundResult, useAlarmStore
+- `src/store/useAlarmSwitchToastStore.ts` — AlarmSwitch, useAlarmSwitchToastStore
 - `src/store/useAppGroupStore.ts` — NewSchedule, ScheduleResult, useAppGroupStore, resolvedAssignments, allowGroupsNow, resolveGroupNow, expandGroupNow
 - `src/store/useAppLockStore.ts` — useAppLockStore, isAppLocked
 - `src/store/useAskClaudeStore.ts` — useAskClaudeStore

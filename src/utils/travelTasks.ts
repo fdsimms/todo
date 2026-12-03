@@ -221,14 +221,19 @@ export function describeArrival(arriveEarlyMinutes: number): string {
   return `${amount} ${arriveEarlyMinutes > 0 ? 'early' : 'late'}`;
 }
 
-/** "8:00 PM (3 hr late)" for an arrival the presets don't have, when the event's start is known; else `describeArrival`. */
+/**
+ * "8:00 PM (3 hr late)" for an arrival the presets don't have, when the event's start is known; else
+ * `describeArrival`. `always` puts the clock on a preset too, for the picker, where every row says
+ * when you would actually arrive; the compact chip leaves it off.
+ */
 export function describeArrivalWithClock(
   arriveEarlyMinutes: number,
   start: Date | null,
   /** The app's clock format (`formatTimeOfDay`), passed in because dateUtils reads the settings store, which imports this file. */
   formatTime: (date: Date) => string,
+  always = false,
 ): string {
-  if (!start || TRAVEL_ARRIVE_CHOICES.includes(arriveEarlyMinutes)) return describeArrival(arriveEarlyMinutes);
+  if (!start || (!always && TRAVEL_ARRIVE_CHOICES.includes(arriveEarlyMinutes))) return describeArrival(arriveEarlyMinutes);
   return `${formatTime(arriveClockFor(start, arriveEarlyMinutes))} (${describeArrival(arriveEarlyMinutes)})`;
 }
 
@@ -460,7 +465,8 @@ export function travelModePickerOptions(
 
 /**
  * The "Arrive" picker's rows: the Settings default (naming what it resolves to)
- * then each preset. Shared by the quick event sheet and a "Leave for X" row's
+ * then each preset, each with the clock time it arrives at when the event's
+ * start is known. Shared by the quick event sheet and a "Leave for X" row's
  * arrival line, so the two can't list different choices. Keys are `'default'`
  * or the minutes as a string.
  */
@@ -473,8 +479,11 @@ export function travelArrivePickerOptions(
 ): { key: string; label: string }[] {
   const custom = picked !== null && !TRAVEL_ARRIVE_CHOICES.includes(picked) ? [picked] : [];
   return [
-    { key: 'default', label: `Settings default (${describeArrival(defaultMinutes)})` },
-    ...[...TRAVEL_ARRIVE_CHOICES, ...custom].map(m => ({ key: String(m), label: describeArrivalWithClock(m, start, formatTime) })),
+    {
+      key: 'default',
+      label: `Settings default (${start ? `${describeArrival(defaultMinutes)}, ${formatTime(arriveClockFor(start, defaultMinutes))}` : describeArrival(defaultMinutes)})`,
+    },
+    ...[...TRAVEL_ARRIVE_CHOICES, ...custom].map(m => ({ key: String(m), label: describeArrivalWithClock(m, start, formatTime, true) })),
   ];
 }
 
