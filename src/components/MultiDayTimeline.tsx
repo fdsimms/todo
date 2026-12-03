@@ -53,7 +53,6 @@ const MORE_CHEVRON = 12;
 const UNTIMED_ICON = 11;
 /** A rail's header, drawn a line tall; its line starts at its foot. */
 const RAIL_HEADER_HEIGHT = Math.max(MIN_BLOCK_HEIGHT, (RAIL_HEADER_MINUTES / 60) * HOUR_HEIGHT - BLOCK_GAP);
-/** How many all-day events a column shows before the rest are a count. */
 /** How long a new event made by a long-press that never moved is, in minutes. */
 const PLACEHOLDER_MINUTES = 60;
 /**
@@ -561,16 +560,18 @@ interface HeaderProps {
 export function MultiDayHeader({ columns, eventColor, onPressDay, onPressAllDay, onPressUntimed, narrow = false }: HeaderProps) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
-  // Folded, one row of all-day events and a pill for the rest; the screen
-  // keys this component on the first day, so paging folds it again.
+  // Folded, one row of all-day events and, under each day with more, a
+  // "+N more" that unfolds them; the screen keys this component on the first
+  // day, so paging folds it again.
   const [expanded, setExpanded] = useState(false);
-  const { rows: allDayRows, more } = useMemo(() => {
+  const { rows: allDayRows, more, hidden } = useMemo(() => {
     const days = columns.map(c => c.timeline.allDay);
     const all = layoutAllDay(days, Number.MAX_SAFE_INTEGER);
     const first = layoutAllDay(days, 1);
     const total = all.rows.reduce((n, r) => n + r.length, 0);
-    return { rows: { all: all.rows, first: first.rows }, more: total - (first.rows[0]?.length ?? 0) };
+    return { rows: { all: all.rows, first: first.rows }, more: total - (first.rows[0]?.length ?? 0), hidden: first.hidden };
   }, [columns]);
+  const toggleExpanded = () => { haptics.tap(); animateLayout(); setExpanded(e => !e); };
   const shownRows = expanded ? allDayRows.all : allDayRows.first;
   const showCaptions = columns.some(c => c.untimed > 0);
 
@@ -646,13 +647,12 @@ export function MultiDayHeader({ columns, eventColor, onPressDay, onPressAllDay,
                   <HoverTouchable
                     style={styles.moreToggle}
                     activeOpacity={interaction.activeOpacity}
-                    onPress={() => { haptics.tap(); animateLayout(); setExpanded(e => !e); }}
+                    onPress={toggleExpanded}
                     accessibilityRole="button"
                     accessibilityLabel={expanded
                       ? 'Show fewer all-day events'
                       : `${more} more all-day ${more === 1 ? 'event' : 'events'}. Shows them all.`}
                   >
-                    {!expanded && <Text style={styles.moreToggleText}>+{more}</Text>}
                     <Ionicons name={expanded ? 'chevron-up' : 'chevron-down'} size={MORE_CHEVRON} color={colors.textSecondary} />
                   </HoverTouchable>
                 )}
@@ -661,6 +661,30 @@ export function MultiDayHeader({ columns, eventColor, onPressDay, onPressAllDay,
             </View>
           );
         })}
+        {/* Folded, each day says how many of its own are hidden, so the day
+            they're on shows at a glance. */}
+        {!expanded && more > 0 && (
+          <View style={styles.offAxisRow}>
+            <View style={styles.gutter} />
+            {columns.map((column, index) => (
+              <View key={column.key} style={styles.offAxisCell}>
+                {hidden[index] > 0 && (
+                  <HoverTouchable
+                    style={styles.untimedChip}
+                    activeOpacity={interaction.activeOpacity}
+                    onPress={toggleExpanded}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${hidden[index]} more all-day ${hidden[index] === 1 ? 'event' : 'events'} on ${format(column.date, 'EEEE')}. Shows them all.`}
+                  >
+                    <Text style={styles.hiddenText} numberOfLines={1}>
+                      {narrow ? `+${hidden[index]}` : `+${hidden[index]} more`}
+                    </Text>
+                  </HoverTouchable>
+                )}
+              </View>
+            ))}
+          </View>
+        )}
         {showCaptions && (
           <View style={styles.offAxisRow}>
             <View style={styles.gutter} />
@@ -782,8 +806,8 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     fontWeight: fontWeight.semibold,
     color: colors.text,
   },
-  // The fold toggle, in the gutter beside the first all-day row. Its chevron is
-  // centered on the pill, with the count to its left only while folded.
+  // The fold toggle, in the gutter beside the first all-day row: a chevron,
+  // since each day's "+N more" under the row carries the counts.
   moreToggle: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -795,10 +819,13 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     borderRadius: radius.sm,
     backgroundColor: colors.bgSecondary,
   },
-  moreToggleText: {
+  // A day's "+N more", in the untimed chip's shape but grey, so it reads as a
+  // count of what's folded rather than as a way into the day's tasks.
+  hiddenText: {
     fontSize: font.xxs,
     fontWeight: fontWeight.semibold,
     color: colors.textSecondary,
+    textAlign: 'center',
   },
   untimedChip: {
     borderRadius: radius.sm,
