@@ -66,8 +66,8 @@ export function clampThresholdMinutes(minutes: number): number {
  */
 export function defaultScreenTimeRules(): ScreenTimeRule[] {
   return [
-    { id: 'default-screentime-30', thresholdMinutes: 30, title: 'Take a walk', enabled: true, lastFiredDayKey: null },
-    { id: 'default-screentime-90', thresholdMinutes: 90, title: 'Put the phone in another room', enabled: true, lastFiredDayKey: null },
+    { id: 'default-screentime-30', thresholdMinutes: 30, title: 'Take a walk', enabled: true },
+    { id: 'default-screentime-90', thresholdMinutes: 90, title: 'Put the phone in another room', enabled: true },
   ];
 }
 
@@ -99,7 +99,6 @@ export function parseScreenTimeRules(raw: string | null | undefined): ScreenTime
       title: rule.title.slice(0, SCREEN_TIME_RULE_TITLE_MAX_LENGTH),
       ...(typeof rule.groupId === 'string' && rule.groupId !== '' ? { groupId: rule.groupId } : {}),
       enabled: rule.enabled !== false,
-      lastFiredDayKey: typeof rule.lastFiredDayKey === 'string' ? rule.lastFiredDayKey : null,
       ...parseRuleEstimate(rule),
       ...parseRuleCategory(rule),
       ...parseRuleLog(rule),
@@ -157,8 +156,8 @@ export function armableRules(
  * working. What it does check is the idempotency mark, which is the whole
  * defence against a rule firing twice in a day: unlike weather, the mark can't
  * be spent ahead of the decision, because the decision isn't the app's to
- * make (see ScreenTimeRule.lastFiredDayKey).
+ * make. So the mark is spent only when a crossing becomes a task.
  */
-export function crossingWantsTask(rule: ScreenTimeRule, dayKey: string): boolean {
-  return rule.enabled && rule.lastFiredDayKey !== dayKey;
+export function crossingWantsTask(rule: ScreenTimeRule, markSpent: boolean): boolean {
+  return rule.enabled && !markSpent;
 }

@@ -164,9 +164,9 @@ describe('records an undo can find again', () => {
   });
 
   it('describes a rule change in words for the approval prompt', () => {
-    const rule = { id: 'h1', metric: 'steps', threshold: 5000, direction: 'under', checkpointHour: 20, title: 'Take a walk', enabled: true, lastFiredDayKey: null };
+    const rule = { id: 'h1', metric: 'steps', threshold: 5000, direction: 'under', checkpointHour: 20, title: 'Take a walk', enabled: true };
     expect(describeRuleListChange('health', [], [rule])).toBe('Add a Health rule: when steps is under 5000 by 8 PM, add the task "Take a walk"');
-    expect(describeRuleListChange('health', [rule], [{ ...rule, threshold: 6000, lastFiredDayKey: '2026-10-08' }]))
+    expect(describeRuleListChange('health', [rule], [{ ...rule, threshold: 6000 }]))
       .toBe('Change a Health rule (when steps is under 6000 by 8 PM, add the task "Take a walk"): threshold from 5000 to 6000');
     expect(describeRuleListChange('health', [rule], [])).toBe('Delete a Health rule: when steps is under 5000 by 8 PM, add the task "Take a walk"');
     const cap = { id: 'r2', metric: 'satFatG', threshold: 12, checkpointHour: 0, direction: 'over', title: 'Ease off' };

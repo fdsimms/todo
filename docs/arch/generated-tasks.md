@@ -505,13 +505,18 @@ one. Those three rules and the reasoning behind them are in
     colliding on the same day.** `calendarReview` gets away with a bare day key because it asks
     exactly one question a day; a weather rule set can ask several ("sunny → sunscreen" and "cold
     → coat" can both be true of the same clear, chilly morning), and each needs its own row.
-  - **Each rule carries its own `lastFiredDayKey`, rather than one shared settings field.**
-    `calendarReviewLastDayKey` is a single scalar because there's a single question; here the mark
-    has to be per-rule, so it lives on the rule object itself — the same place `pantryCheck`'s
-    stamp lives on its source row, and bounded for the same reason: deleting the rule deletes the
-    mark with it, no separate pruning pass required. Written unconditionally before the day's
-    weather is even checked, the same order `calendarReviewLastDayKey` is written in, so a task
-    swiped away doesn't come straight back on the next foreground sweep the same day.
+  - **Each rule has its own day marks, as rows in `rule_day_marks`, rather than one shared
+    settings field.** `calendarReviewLastDayKey` is a single scalar because there's a single
+    question; here the mark has to be per rule. It used to be a field on the rule object, inside
+    the one synced `weatherRules` row, so two phones spending marks on the same day overwrote each
+    other's and one rule fired twice. A row per (list, rule, kind, day) merges instead.
+    `setWeatherRules` clears a deleted rule's marks, and a maintenance pass prunes old days.
+    A mark is spent when the rule writes its row, never for a forecast that didn't match: the other
+    phone may be under a different sky. Once spent it is what keeps a task swiped away from coming
+    straight back on the next foreground sweep the same day.
+  - **Only the phone that wrote a weather row drops or retitles it.** Each phone keeps the source
+    ids it wrote (`weatherWrittenHere.ts`, device-local). A row that arrived by sync answers the
+    other phone's forecast, for wherever that phone is, so this phone's forecast leaves it alone.
   - **`writeGeneratedOptOut` has nothing to write for this kind either, and for the identical
     reason `calendarReview` has nothing: the "source" is a rule living in settings, not a row.**
     The per-rule mark above is what stands between a delete and a recreate, not an opt-out stamped
@@ -528,7 +533,7 @@ one. Those three rules and the reasoning behind them are in
     read at, not that instant alone.** The refresh above happens once a day, usually at the first
     open — so a rule that only ever saw the live `current.weather_code` at that moment would warn
     about rain no earlier than the moment it started falling, and often not even then, since the
-    per-rule mark (`lastFiredDayKey`) is spent the first time the rule is considered that day.
+    per-rule mark used to be spent the first time the rule was considered that day.
     `checkWeatherTasks` unions `classifyWeather` over both `weatherCode` (the instant) and
     `todayWeatherCode` (Open-Meteo's own summary for the whole day, `daily.weather_code[0]`), so
     "rain due this afternoon" already matches on a dry morning's first read. It stays a look-ahead
@@ -565,7 +570,7 @@ one. Those three rules and the reasoning behind them are in
       *new* one. `applyRule` checks `liveGeneratedTask` before it does anything, so a task the
       user swiped away is left deleted rather than being handed back by the correction pass.
   - **From 6pm a rule is asked about tomorrow as well, and that is a second question with a second
-    mark.** `WEATHER_AHEAD_FROM_HOUR`, and `WeatherRule.lastAheadDayKey` beside `lastFiredDayKey`.
+    mark.** `WEATHER_AHEAD_FROM_HOUR`, and an `ahead` mark beside the `fired` one in `rule_day_marks`.
     Evening rather than any hour because a day-ahead row is only worth having while there is still
     an evening to act on it.
     - **Two marks, because on the evening of the 17th both questions have been answered and they
@@ -1186,7 +1191,7 @@ the differences all come from one place: **the app cannot see usage.**
   tripped, not by how much.
 - **The idempotency mark can't be spent before the decision.** Every other day-keyed generator
   writes its mark ahead of the qualifying check, so a swiped-away task can't return the same day.
-  That order is unavailable when the deciding happens in the OS: `ScreenTimeRule.lastFiredDayKey`
+  That order is unavailable when the deciding happens in the OS: the rule's `rule_day_marks` row
   is written when a crossing is *turned into* a task. There is no "considered and found not to
   apply" case to mark, because a rule that didn't trip produces no crossing at all.
 - **Every rule watches one app selection**, and it is not stored in the rule. iOS hands back opaque
@@ -1318,7 +1323,7 @@ events at once, where every other rule generator asks one question a day.**
   `peopleNamedInTitle` uses, for the same reason: "gym" firing on "Gymnastics recital" is a rule
   nobody can predict, and a rule nobody can predict is one nobody leaves on.
 - **The idempotency mark is a record, not a day key, and this is the one real departure.** A
-  weather rule can carry `lastFiredDayKey` because tomorrow is a different question. A rule here is
+  weather rule can have one day mark per day because tomorrow is a different question. A rule here is
   asked about every event in the window at once, so a day key cannot say *which* of them has been
   answered. `eventTaskHandled` is therefore keyed by occurrence (`${eventId}|${eventStart}#${ruleId}`)
   and valued by that occurrence's end.

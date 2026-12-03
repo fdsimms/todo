@@ -19,7 +19,6 @@ const makeRule = (overrides: Partial<ScreenTimeRule> = {}): ScreenTimeRule => ({
   thresholdMinutes: 30,
   title: 'Take a walk',
   enabled: true,
-  lastFiredDayKey: null,
   ...overrides,
 });
 
@@ -32,10 +31,9 @@ describe('defaultScreenTimeRules', () => {
     expect(new Set(rules.map(r => r.thresholdMinutes)).size).toBe(rules.length);
   });
 
-  it('gives each rule its own id, and no rule a spent mark', () => {
+  it('gives each rule its own id', () => {
     const rules = defaultScreenTimeRules();
     expect(new Set(rules.map(r => r.id)).size).toBe(rules.length);
-    expect(rules.every(r => r.lastFiredDayKey === null)).toBe(true);
   });
 });
 
@@ -171,21 +169,17 @@ describe('parseScreenTimeRules groupId', () => {
 });
 
 describe('crossingWantsTask', () => {
-  it('accepts a crossing for an enabled rule that has not fired today', () => {
-    expect(crossingWantsTask(makeRule(), '2026-08-28')).toBe(true);
+  it('accepts a crossing for an enabled rule whose mark is unspent today', () => {
+    expect(crossingWantsTask(makeRule(), false)).toBe(true);
   });
 
   it('refuses a second crossing on the same day', () => {
-    expect(crossingWantsTask(makeRule({ lastFiredDayKey: '2026-08-28' }), '2026-08-28')).toBe(false);
-  });
-
-  it('accepts again once the day has rolled over', () => {
-    expect(crossingWantsTask(makeRule({ lastFiredDayKey: '2026-08-27' }), '2026-08-28')).toBe(true);
+    expect(crossingWantsTask(makeRule(), true)).toBe(false);
   });
 
   it('never fires a disabled rule, even for a crossing already reported', () => {
     // The monitor can still be armed from before the rule was switched off.
-    expect(crossingWantsTask(makeRule({ enabled: false }), '2026-08-28')).toBe(false);
+    expect(crossingWantsTask(makeRule({ enabled: false }), false)).toBe(false);
   });
 });
 

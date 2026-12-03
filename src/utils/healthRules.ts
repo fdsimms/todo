@@ -482,7 +482,6 @@ export function defaultHealthRules(): HealthRule[] {
       threshold: 6,
       title: 'Keep today light',
       enabled: true,
-      lastFiredDayKey: null,
     },
     {
       id: 'default-health-steps',
@@ -490,7 +489,6 @@ export function defaultHealthRules(): HealthRule[] {
       threshold: 3000,
       title: 'Go for a walk',
       enabled: true,
-      lastFiredDayKey: null,
     },
   ];
 }
@@ -539,7 +537,6 @@ export function parseHealthRules(raw: string | null | undefined): HealthRule[] {
       direction: parseDirection(rule.direction),
       title: rule.title.slice(0, HEALTH_RULE_TITLE_MAX_LENGTH),
       enabled: rule.enabled !== false,
-      lastFiredDayKey: typeof rule.lastFiredDayKey === 'string' ? rule.lastFiredDayKey : null,
       ...parseRuleEstimate(rule),
       ...parseRuleCategory(rule),
       ...parseRuleLog(rule),
@@ -552,10 +549,11 @@ export function serializeHealthRules(rules: readonly HealthRule[]): string {
 }
 
 /**
- * The edited list with the day's mark cleared on every rule whose *question*
- * changed.
+ * The rules whose day mark an edit from `before` to `after` clears: every rule
+ * whose *question* changed, and every rule deleted. `setHealthRules` clears
+ * them (`dbClearRuleMarks`).
  *
- * `lastFiredDayKey` answers "has this rule been judged today", and an 'under'
+ * The mark answers "has this rule been judged today", and an 'under'
  * rule spends it on its first judgment past the checkpoint hour whether or not
  * it matched (`checkHealthTasks`). That answer belongs to the rule as it was
  * then. Tune a sodium rule from "under 2,000mg from noon" to "under 4,000mg
@@ -569,19 +567,17 @@ export function serializeHealthRules(rules: readonly HealthRule[]): string {
 export function clearMarksOnRuleEdit(
   before: readonly HealthRule[],
   after: readonly HealthRule[],
-): HealthRule[] {
-  const previous = new Map(before.map(r => [r.id, r]));
-  return after.map(rule => {
-    const old = previous.get(rule.id);
-    if (!old || rule.lastFiredDayKey === null) return rule;
-    const judgmentChanged =
-      old.metric !== rule.metric
+): string[] {
+  const next = new Map(after.map(r => [r.id, r]));
+  return before.filter(old => {
+    const rule = next.get(old.id);
+    return !rule
+      || old.metric !== rule.metric
       || old.threshold !== rule.threshold
       || old.enabled !== rule.enabled
       || healthRuleDirection(old) !== healthRuleDirection(rule)
       || healthRuleCheckpointHour(old) !== healthRuleCheckpointHour(rule);
-    return judgmentChanged ? { ...rule, lastFiredDayKey: null } : rule;
-  });
+  }).map(r => r.id);
 }
 
 /** `${dayKey}#${ruleId}` — a square on the calendar and the rule that named it. */
@@ -684,7 +680,7 @@ export function isWithinActiveHours(now: Date, start: string, end: string): bool
  * reading too, which is the identical failure in the other direction. See
  * `docs/arch/health-data.md`.
  *
- * Doesn't consult `lastFiredDayKey`; the caller spends that mark itself, the
+ * Doesn't consult the rule's day mark; the caller spends that mark itself, the
  * way `weatherTasks.ts`'s `ruleMatchesToday` leaves it to `checkWeatherTasks`
  * — and, for an 'over' rule, spends it only when this returns true; see
  * `ruleCanBeJudgedYet`'s comment for why the two directions can't share one

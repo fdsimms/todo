@@ -3,6 +3,7 @@ import { View, Text, StyleSheet } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 import type { HealthRule, HealthRuleMetric } from '../types';
 import { useSettingsStore } from '../store/useSettingsStore';
+import { dbGetDeviceId } from '../db/database';
 import { useColors } from '../theme/ThemeContext';
 import { font, spacing, type Colors } from '../theme';
 import { haptics } from '../utils/haptics';
@@ -15,7 +16,6 @@ import {
   HEALTH_THRESHOLDS,
   clampCheckpointHour,
   clampHealthThreshold,
-  clearMarksOnRuleEdit,
   describeHealthRule,
   formatCheckpointHour,
   healthMetricAmount,
@@ -108,6 +108,13 @@ export function HealthRulesSheet({ visible, onClose }: Props) {
   const setRules = useSettingsStore(s => s.setHealthRules);
   const healthReadEnabled = useSettingsStore(s => s.healthReadEnabled);
   const setHealthReadEnabled = useSettingsStore(s => s.setHealthReadEnabled);
+  // Health rules run on one device (checkHealthTasks), since two devices can
+  // hold different readings for the same day. Unset means the first device to
+  // check claims it, so only a device that isn't the one says so.
+  const rulesDeviceId = useSettingsStore(s => s.healthRulesDeviceId);
+  const setHealthRulesDevice = useSettingsStore(s => s.setHealthRulesDevice);
+  const selfId = useMemo(() => dbGetDeviceId(), []);
+  const checkedElsewhere = !!rulesDeviceId && rulesDeviceId !== selfId;
   const styles = useMemo(() => makeStyles(colors), [colors]);
 
   return (
@@ -127,14 +134,13 @@ export function HealthRulesSheet({ visible, onClose }: Props) {
       rules={rules}
       categoryFallback={fallbackCategory}
       logOnComplete
-      onChange={next => setRules(clearMarksOnRuleEdit(rules, next))}
+      onChange={setRules}
       makeRule={() => ({
         id: generateId(),
         metric: 'sleepHours',
         threshold: HEALTH_THRESHOLDS.sleepHours.default,
         title: '',
         enabled: true,
-        lastFiredDayKey: null,
       })}
       describeRule={describeHealthRule}
       editorLabel={() => ''}
@@ -236,6 +242,19 @@ export function HealthRulesSheet({ visible, onClose }: Props) {
                 icon="heart-outline"
                 label="Turn on"
                 onPress={() => { haptics.tap(); setHealthReadEnabled(true); }}
+              />
+            }
+          />
+        ) : checkedElsewhere ? (
+          <RuleSheetNoticeCard
+            icon="phone-portrait-outline"
+            iconColor={colors.textSecondary}
+            title="Another device checks these rules"
+            hint="Health readings differ from one device to the next, so only one device adds these tasks."
+            action={
+              <InlineAction
+                label="Use this one"
+                onPress={() => { haptics.tap(); setHealthRulesDevice(selfId); }}
               />
             }
           />

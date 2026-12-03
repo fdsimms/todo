@@ -379,7 +379,7 @@ describe('the exercise live-metric window', () => {
     useSettingsStore.setState({
       healthRules: [{
         id: 'r1', metric: 'exerciseMinutes', threshold: 20,
-        title: 'Go for a walk', enabled: true, lastFiredDayKey: null,
+        title: 'Go for a walk', enabled: true,
       }],
     });
   }

@@ -55,7 +55,9 @@ import { sweepTaskFiles } from './taskFiles';
 import { sweepExperimentPhotos } from './experimentPhotos';
 import { useJournalStore } from '../store/useJournalStore';
 import { useExperimentStore } from '../store/useExperimentStore';
-import { dbReclaimFreePages } from '../db/database';
+import { dbPruneRuleMarks, dbReclaimFreePages } from '../db/database';
+import { addDays } from 'date-fns/addDays';
+import { dayKeyOf, getCurrentDayStart } from './dateUtils';
 import { rescheduleAllReminders } from './notifications';
 import { recordDeviceTimeZone } from './deviceTimeZone';
 import { syncWakeUpAlarm } from './wakeUpAlarm';
@@ -377,6 +379,10 @@ export function retentionPasses(): MaintenanceStep[] {
     // the ledger is the one table in the app with no "keep forever" answer
     // available to it (see ledgerCutoff).
     ['purge unattended ledger', () => useUnattendedStore.getState().purgeOldEntries()],
+    // The rule day marks (`rule_day_marks`): only today's and tomorrow's are
+    // read, so a week back is margin for a phone a day or a zone behind. A
+    // pruned row syncs as a tombstone, which takes nothing a pass still reads.
+    ['prune old rule day marks', () => dbPruneRuleMarks(dayKeyOf(addDays(getCurrentDayStart(), -7)))],
     // A workout left live with nothing done in it for half an hour, which only
     // ever has planned sets to lose. The watch's own idle workout ends itself
     // on the wrist (`endIdleOwnWorkout`); this is the phone's counterpart.

@@ -17,6 +17,10 @@ import {
   dbDeleteAlarm,
   dbGetSetting,
   dbGetAllSettings,
+  dbRuleMarkSpent,
+  dbSpendRuleMark,
+  dbClearRuleMarks,
+  dbPruneRuleMarks,
   dbStorageStats,
   dbOptimizeStorage,
   dbReclaimFreePages,
@@ -762,6 +766,65 @@ describe('dbUpdateTask given the row as it was', () => {
     const stored = dbGetAllTasks().find(t => t.id === 't1')!;
     expect(stored.completed).toBe(true);
     expect(stored.notes).toBe('changed since');
+  });
+});
+
+// A rule's "already judged this day" mark is a row of its own, so two phones
+// spending marks on different rules (or days) both keep theirs through sync,
+// where one JSON list of rules let the later write drop the other's.
+describe('rule day marks', () => {
+  it('spends a mark once, per list, rule, kind and day', () => {
+    expect(dbRuleMarkSpent('weather', 'r1', 'fired', '2026-10-04')).toBe(false);
+    dbSpendRuleMark('weather', 'r1', 'fired', '2026-10-04');
+    dbSpendRuleMark('weather', 'r1', 'fired', '2026-10-04');
+    expect(dbRuleMarkSpent('weather', 'r1', 'fired', '2026-10-04')).toBe(true);
+    expect(dbRuleMarkSpent('weather', 'r1', 'ahead', '2026-10-04')).toBe(false);
+    expect(dbRuleMarkSpent('weather', 'r1', 'fired', '2026-10-05')).toBe(false);
+    expect(dbRuleMarkSpent('health', 'r1', 'fired', '2026-10-04')).toBe(false);
+  });
+
+  it('clears one rule\'s marks, of one kind or all of them', () => {
+    dbSpendRuleMark('weather', 'r1', 'fired', '2026-10-04');
+    dbSpendRuleMark('weather', 'r1', 'ahead', '2026-10-05');
+    dbSpendRuleMark('weather', 'r2', 'fired', '2026-10-04');
+
+    dbClearRuleMarks('weather', 'r1', 'ahead');
+    expect(dbRuleMarkSpent('weather', 'r1', 'ahead', '2026-10-05')).toBe(false);
+    expect(dbRuleMarkSpent('weather', 'r1', 'fired', '2026-10-04')).toBe(true);
+
+    dbClearRuleMarks('weather', 'r1');
+    expect(dbRuleMarkSpent('weather', 'r1', 'fired', '2026-10-04')).toBe(false);
+    expect(dbRuleMarkSpent('weather', 'r2', 'fired', '2026-10-04')).toBe(true);
+  });
+
+  it('prunes days before the cutoff and keeps the rest', () => {
+    dbSpendRuleMark('screenTime', 'r1', 'fired', '2026-09-30');
+    dbSpendRuleMark('screenTime', 'r1', 'fired', '2026-10-01');
+    dbPruneRuleMarks('2026-10-01');
+    expect(dbRuleMarkSpent('screenTime', 'r1', 'fired', '2026-09-30')).toBe(false);
+    expect(dbRuleMarkSpent('screenTime', 'r1', 'fired', '2026-10-01')).toBe(true);
+  });
+
+  it('carries the marks the rule lists held over into rows, once', () => {
+    dbSetSetting('weatherRules', JSON.stringify([
+      { id: 'w1', lastFiredDayKey: '2026-10-04', lastAheadDayKey: '2026-10-05' },
+      { id: 'w2', lastFiredDayKey: null },
+    ]));
+    dbSetSetting('healthRules', JSON.stringify([{ id: 'h1', lastFiredDayKey: '2026-10-04' }]));
+    dbSetSetting('blockOfferRules', 'not json');
+    dbSetSetting('rule_day_marks_backfill_done', '');
+
+    initDatabase();
+
+    expect(dbRuleMarkSpent('weather', 'w1', 'fired', '2026-10-04')).toBe(true);
+    expect(dbRuleMarkSpent('weather', 'w1', 'ahead', '2026-10-05')).toBe(true);
+    expect(dbRuleMarkSpent('weather', 'w2', 'fired', '2026-10-04')).toBe(false);
+    expect(dbRuleMarkSpent('health', 'h1', 'fired', '2026-10-04')).toBe(true);
+
+    // Flagged: a mark cleared afterwards is not put back by the next launch.
+    dbClearRuleMarks('weather', 'w1');
+    initDatabase();
+    expect(dbRuleMarkSpent('weather', 'w1', 'fired', '2026-10-04')).toBe(false);
   });
 });
 

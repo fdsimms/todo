@@ -89,6 +89,10 @@ export const SYNC_TRACKED_TABLES: readonly SyncTable[] = [
   // (dbRaiseScreenTimeDay), or every foreground would restamp it. Health
   // record, so HEALTH_SYNC_TABLES below.
   { name: 'screen_time_days', key: ['day_key'] },
+  // Automation rules' day marks (database.ts, rule_day_marks): insert-only
+  // rows keyed by everything they hold, so two phones' marks merge as a union
+  // and spending one never rewrites the rule list it belongs to.
+  { name: 'rule_day_marks', key: ['list', 'rule_id', 'kind', 'day_key'] },
   // Workouts (docs/arch/workouts.md). Custom exercises, routines and programs
   // are plans, and travel like any other synced data; a custom exercise's name
   // is a natural key (NATURAL_KEYS), so the same one made on two phones folds
@@ -434,6 +438,9 @@ export const SYNCED_SETTING_KEYS: readonly string[] = [
   // refuses a request when nobody is set to write it. The calendar it goes
   // into is `calendarRequestCalendarId`, which is device-local (below).
   'calendarRequestDeviceId',
+  // Which device judges Health rules (checkHealthTasks). Synced for the
+  // reason the one above is: choosing a device has to switch the other off.
+  'healthRulesDeviceId',
   // Whether an event an agent asks for waits in the Inbox for a tap
   // (`CalendarRequest` status `proposed`) instead of being written as soon as
   // it syncs. Synced so the MCP server, which only has a replica, reads the
@@ -444,9 +451,10 @@ export const SYNCED_SETTING_KEYS: readonly string[] = [
   // for the four that take rules, plus title rules. They were missing from
   // this list rather than left out on purpose, so a second phone started with
   // none of them and the sync server could not change them. Each list is one
-  // row, so edits made on two devices at once keep the later one; and a rule's
-  // day mark (`lastFiredDayKey`) travels with it, which is what stops two
-  // phones firing the same rule on the same day. The switches that already
+  // row, so edits made on two devices at once keep the later one. A rule's
+  // day mark is not in the list: it is a `rule_day_marks` row of its own, so
+  // two phones spending marks on the same day keep both, and that is what
+  // stops them firing the same rule twice. The switches that already
   // synced are with their own generators above. `generatedSync.test.ts` fails
   // when a generator's switch is missing from this list.
   'titleRules',

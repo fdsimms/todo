@@ -361,8 +361,9 @@ describe('what each part of the reload reads', () => {
     const unread = [...TRACKED].filter(t => t !== 'settings' && !read.has(t)).sort();
     // The only synced tables no store on the fan-out holds: the error log is
     // read by its own screen when it opens (`dbGetErrorLog`), and phone use is
-    // read by the Mood Insights screen each time it is shown (`loadUsage`).
-    expect(unread).toEqual(['error_log', 'screen_time_days']);
+    // read by the Mood Insights screen each time it is shown (`loadUsage`), and
+    // a rule's day mark is read by the pass judging it (`dbRuleMarkSpent`).
+    expect(unread).toEqual(['error_log', 'rule_day_marks', 'screen_time_days']);
   });
 });
 

@@ -17,10 +17,10 @@
  * refused with the reason, and one that survived changed comes back as stored,
  * so the agent can say what the app actually kept.
  *
- * **An edit that changes what a rule asks clears its day mark**
- * (`clearWeatherMarksOnEdit`, `clearMarksOnRuleEdit`), the rule the rule sheets
- * already follow: a rule tuned at 10pm would otherwise stay spent until
- * tomorrow with nothing to say why.
+ * **An edit that changes what a rule asks clears its day mark**, which the
+ * app's own setter does for every write (`setWeatherRules`, `setHealthRules`):
+ * a rule tuned at 10pm would otherwise stay spent until tomorrow with nothing
+ * to say why.
  */
 import type { DeliverableKind, Difficulty, Effort, GeneratedKind, GeneratedTaskExtras, Priority, TaskFieldDefaults, TimeOfDay } from '../../src/types';
 import type { Replica, RuleListType, RuleLists } from './replica';
@@ -52,13 +52,6 @@ const NEEDS_ON_PHONE: Partial<Record<GeneratedKind, string>> = {
   blockOffer: 'Rewards switched on, Screen Time access, and apps chosen in the rule\u2019s app group on the phone (the phone starts the block when its task is checked, and groups exist only there, so a rule\u2019s groupId can be read and kept but not set from here)',
   screenTime: 'Screen Time access, and the apps chosen in each rule\u2019s app group on the phone (a rule\u2019s groupId names the group; groups exist only on the phone, so it can be read and kept but not set from here)',
 };
-
-/** Device bookkeeping the person never sees, left out of what a read returns. */
-const MARK_FIELDS = ['lastFiredDayKey', 'lastAheadDayKey'];
-
-function withoutMarks<T extends object>(rule: T): Partial<T> {
-  return Object.fromEntries(Object.entries(rule).filter(([k]) => !MARK_FIELDS.includes(k))) as Partial<T>;
-}
 
 export interface AutomationSummary {
   kind: string;
@@ -202,12 +195,12 @@ export function listAutomations(replica: Replica): {
   return {
     automations,
     rules: {
-      title: lists.title.map(withoutMarks),
-      weather: lists.weather.map(withoutMarks),
-      event: lists.event.map(withoutMarks),
-      health: lists.health.map(withoutMarks),
-      screenTime: lists.screenTime.map(withoutMarks),
-      blockOffer: lists.blockOffer.map(withoutMarks),
+      title: lists.title,
+      weather: lists.weather,
+      event: lists.event,
+      health: lists.health,
+      screenTime: lists.screenTime,
+      blockOffer: lists.blockOffer,
     },
     note: 'Automations run on the phone, which reads the forecast, calendar, Health and Screen Time; changes reach it on its next sync. They are in the app under Menu › Automations.',
   };
@@ -294,8 +287,8 @@ const DROPPED: Record<RuleListType, string> = {
 function fresh(replica: Replica, type: RuleListType): Record<string, unknown> {
   if (type === 'title') return { ...replica.lib().titleRules.emptyTitleRule() };
   // A block offer's coins and length are the person's call, so a new one asks for both.
-  if (type === 'blockOffer') return { enabled: true, lastFiredDayKey: null, minutes: 60, coins: 10 };
-  return { enabled: true, lastFiredDayKey: null, ...(type === 'weather' ? { lastAheadDayKey: null } : {}) };
+  if (type === 'blockOffer') return { enabled: true, minutes: 60, coins: 10 };
+  return { enabled: true };
 }
 
 export function saveRule(
@@ -313,15 +306,10 @@ export function saveRule(
   const merged = { ...(existing ?? fresh(replica, type)), ...given, id };
   const next = existing ? current.map(r => (r.id === id ? merged : r)) : [...current, merged];
 
-  let normalized = normalize(replica, type, next) as unknown as Record<string, unknown>[];
+  const normalized = normalize(replica, type, next) as unknown as Record<string, unknown>[];
   const stored = normalized.find(r => r.id === id);
   if (!stored) throw new Error(DROPPED[type]);
 
-  if (type === 'weather') {
-    normalized = lib.weatherTasks.clearWeatherMarksOnEdit(current as never, normalized as never) as unknown as Record<string, unknown>[];
-  } else if (type === 'health') {
-    normalized = lib.healthRules.clearMarksOnRuleEdit(current as never, normalized as never) as unknown as Record<string, unknown>[];
-  }
   replica.setRuleList(type, normalized as never);
 
   // What the parser changed on the way in, so a rule is never reported as
@@ -330,7 +318,7 @@ export function saveRule(
     .filter(k => k !== 'id' && JSON.stringify(given[k]) !== JSON.stringify(stored[k]))
     .map(k => `${k} was stored as ${JSON.stringify(stored[k] ?? null)}`);
   return {
-    saved: withoutMarks(normalized.find(r => r.id === id)!),
+    saved: normalized.find(r => r.id === id)!,
     created: !existing,
     ...(adjusted.length > 0 ? { adjusted } : {}),
   };
@@ -342,5 +330,5 @@ export function deleteRule(replica: Replica, type: RuleListType, id: string): { 
   if (!removed) throw new Error(`No ${type} rule with id ${id}.`);
   const next = current.filter(r => r.id !== id);
   replica.setRuleList(type, next as never);
-  return { removed: withoutMarks(removed), remaining: next.length };
+  return { removed, remaining: next.length };
 }

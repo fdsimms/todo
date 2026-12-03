@@ -8,6 +8,7 @@
 import { openShimDatabase, type ShimDatabase } from '../expoSqliteShim';
 import { openReplica } from '../replica';
 import { deleteRule, listAutomations, saveRule, setAutomation } from '../automationTools';
+import { dbRuleMarkSpent, dbSpendRuleMark } from '../../../src/db/database';
 import { deleteCategory } from '../categoryTools';
 
 let mockRaw: ShimDatabase;
@@ -54,13 +55,12 @@ describe('automations', () => {
     expect(created).toBe(true);
     const id = saved.id as string;
     // As if the phone had already judged it today.
-    const spent = replica.ruleLists().weather.map(r => (r.id === id ? { ...r, lastFiredDayKey: '2026-10-04' } : r));
-    replica.setRuleList('weather', spent);
+    dbSpendRuleMark('weather', id, 'fired', '2026-10-04');
 
     saveRule(replica, 'weather', { id, title: 'Take the big umbrella' });
-    expect(replica.ruleLists().weather.find(r => r.id === id)!.lastFiredDayKey).toBe('2026-10-04');
+    expect(dbRuleMarkSpent('weather', id, 'fired', '2026-10-04')).toBe(true);
     saveRule(replica, 'weather', { id, condition: 'snowy' });
-    expect(replica.ruleLists().weather.find(r => r.id === id)!.lastFiredDayKey).toBeNull();
+    expect(dbRuleMarkSpent('weather', id, 'fired', '2026-10-04')).toBe(false);
   });
 
   it('refuses a title rule the app would drop, and reports one it adjusted', () => {
@@ -86,7 +86,6 @@ describe('automations', () => {
   it('starts a block offer at an hour and ten coins, clamps what it is given, and keeps its app group', () => {
     const { saved } = saveRule(replica, 'blockOffer', { title: 'Block Games for 1 hour', groupId: 'phone-only' });
     expect(saved).toMatchObject({ minutes: 60, coins: 10, groupId: 'phone-only' });
-    expect(saved).not.toHaveProperty('lastFiredDayKey');
     const edited = saveRule(replica, 'blockOffer', { id: saved.id as string, minutes: 5, coins: 900 });
     expect(edited.saved).toMatchObject({ minutes: 15, coins: 500, groupId: 'phone-only' });
     expect(edited.adjusted?.join(' ')).toMatch(/minutes.*coins/);

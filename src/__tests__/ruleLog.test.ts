@@ -16,7 +16,7 @@ import { parseEventRules } from '../utils/eventTasks';
 function rule(over: Partial<HealthRule> = {}): HealthRule {
   return {
     id: 'r1', metric: 'sodiumMg', threshold: 6000, title: 'Take sodium chloride',
-    enabled: true, lastFiredDayKey: null, ...over,
+    enabled: true, ...over,
   };
 }
 

@@ -14,7 +14,7 @@ describe('automation settings sync', () => {
   });
 
   it('includes every rule list', () => {
-    for (const key of ['titleRules', 'weatherRules', 'eventRules', 'healthRules', 'screenTimeRules']) {
+    for (const key of ['titleRules', 'weatherRules', 'eventRules', 'healthRules', 'screenTimeRules', 'blockOfferRules']) {
       expect({ key, synced: isSyncedSettingKey(key) }).toEqual({ key, synced: true });
     }
   });

@@ -97,6 +97,7 @@ export function applyAgentUndo(plan: AgentUndoAction): void {
       else if (plan.type === 'weather') s.setWeatherRules(rules);
       else if (plan.type === 'event') s.setEventRules(rules);
       else if (plan.type === 'health') s.setHealthRules(rules);
+      else if (plan.type === 'blockOffer') s.setBlockOfferRules(rules);
       else s.setScreenTimeRules(rules);
       return;
     }

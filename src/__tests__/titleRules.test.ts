@@ -205,6 +205,15 @@ describe('parseTitleRules', () => {
     ]);
   });
 
+  // Every device parses the same synced list, so a rule saved without an id
+  // has to come back with the same one on each, or sync merges two rules.
+  it('gives a rule with no id the same id on every read', () => {
+    const stored = JSON.stringify([{ keywords: ['expense'], category: 'Work' }]);
+    const [first] = parseTitleRules(stored);
+    expect(first.id).toBeTruthy();
+    expect(parseTitleRules(stored)[0].id).toBe(first.id);
+  });
+
   it('returns [] for absent or unreadable storage', () => {
     expect(parseTitleRules(null)).toEqual([]);
     expect(parseTitleRules('not json')).toEqual([]);

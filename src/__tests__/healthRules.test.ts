@@ -39,7 +39,6 @@ function rule(over: Partial<HealthRule> = {}): HealthRule {
     threshold: 6,
     title: 'Keep today light',
     enabled: true,
-    lastFiredDayKey: null,
     ...over,
   };
 }
@@ -72,10 +71,10 @@ const NUTRIENT_METRICS = [
 ] as const;
 
 describe('defaultHealthRules', () => {
-  it('ships two, both enabled and unfired', () => {
+  it('ships two, both enabled', () => {
     const rules = defaultHealthRules();
     expect(rules).toHaveLength(2);
-    expect(rules.every(r => r.enabled && r.lastFiredDayKey === null)).toBe(true);
+    expect(rules.every(r => r.enabled)).toBe(true);
     expect(new Set(rules.map(r => r.id)).size).toBe(2);
   });
 
@@ -197,45 +196,37 @@ describe('the source id', () => {
 });
 
 describe('clearMarksOnRuleEdit', () => {
-  const judged = rule({
-    metric: 'sodiumMg', threshold: 2000, direction: 'under', checkpointHour: 12,
-    lastFiredDayKey: '2026-09-30',
+  const judged = rule({ metric: 'sodiumMg', threshold: 2000, direction: 'under', checkpointHour: 12 });
+
+  it('names a rule whose threshold changed', () => {
+    expect(clearMarksOnRuleEdit([judged], [{ ...judged, threshold: 4000 }])).toEqual(['r1']);
   });
 
-  it('clears the mark when the threshold changes', () => {
-    const [out] = clearMarksOnRuleEdit([judged], [{ ...judged, threshold: 4000 }]);
-    expect(out.lastFiredDayKey).toBeNull();
-  });
-
-  it('clears the mark when the checkpoint hour, direction, metric or enabled flag changes', () => {
+  it('names a rule whose checkpoint hour, direction, metric or enabled flag changed', () => {
     for (const change of [
       { checkpointHour: 20 },
       { direction: 'over' as const },
       { metric: 'proteinG' as const },
       { enabled: false },
     ]) {
-      const [out] = clearMarksOnRuleEdit([judged], [{ ...judged, ...change }]);
-      expect(out.lastFiredDayKey).toBeNull();
+      expect(clearMarksOnRuleEdit([judged], [{ ...judged, ...change }])).toEqual(['r1']);
     }
   });
 
   it('keeps the mark on a retitle, so a swiped-away task stays away', () => {
-    const [out] = clearMarksOnRuleEdit([judged], [{ ...judged, title: 'Take salt' }]);
-    expect(out.lastFiredDayKey).toBe('2026-09-30');
+    expect(clearMarksOnRuleEdit([judged], [{ ...judged, title: 'Take salt' }])).toEqual([]);
   });
 
   it('does not treat writing out a default as a change', () => {
-    const before = rule({ metric: 'sodiumMg', threshold: 2000, lastFiredDayKey: '2026-09-30' });
+    const before = rule({ metric: 'sodiumMg', threshold: 2000 });
     const after = { ...before, direction: 'under' as const, checkpointHour: 12 };
-    const [out] = clearMarksOnRuleEdit([before], [after]);
-    expect(out.lastFiredDayKey).toBe('2026-09-30');
+    expect(clearMarksOnRuleEdit([before], [after])).toEqual([]);
   });
 
-  it('leaves a new rule and its neighbours alone', () => {
-    const other = rule({ id: 'r2', lastFiredDayKey: '2026-09-30' });
-    const fresh = rule({ id: 'r3', lastFiredDayKey: '2026-09-30' });
-    const out = clearMarksOnRuleEdit([judged, other], [judged, other, fresh]);
-    expect(out.map(r => r.lastFiredDayKey)).toEqual(['2026-09-30', '2026-09-30', '2026-09-30']);
+  it('leaves a new rule and its neighbours alone, and names a deleted one', () => {
+    const other = rule({ id: 'r2' });
+    expect(clearMarksOnRuleEdit([judged, other], [judged, other, rule({ id: 'r3' })])).toEqual([]);
+    expect(clearMarksOnRuleEdit([judged, other], [judged])).toEqual(['r2']);
   });
 });
 
@@ -344,9 +335,6 @@ describe('ruleShortfallToday', () => {
     expect(ruleShortfallToday(rule({ enabled: false }), reading({ sleepHours: 2 }))).toBe(false);
   });
 
-  it('ignores the mark, which the caller spends itself', () => {
-    expect(ruleShortfallToday(rule({ lastFiredDayKey: '2026-09-02' }), reading({ sleepHours: 2 }))).toBe(true);
-  });
 
   it('reads every floor nutrient the same way sodium is', () => {
     for (const metric of ['sodiumMg', 'proteinG', 'fiberG', 'waterMl', 'calorieKcal'] as const) {

@@ -54,6 +54,13 @@ const NOT_EXPOSED: Record<string, string[]> = {
   'a saved place, by id': [
     'onCallSwapHomePlaceId',
   ],
+
+  // Which of the person's devices does a job, held as that device's own id.
+  // An agent has no device id to give, and the sheet on the phone that should
+  // take the job over is where it is moved ("Use this one").
+  'a device, by id': [
+    'healthRulesDeviceId',
+  ],
 };
 
 /**

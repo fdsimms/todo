@@ -896,6 +896,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/store/useWorkoutModeStore.ts` — useWorkoutModeStore
 - `src/store/useWorkoutSheetStore.ts` — useWorkoutSheetStore
 - `src/store/useWorkoutStore.ts` — ExerciseInput, ExercisePatch, RoutinePatch, ProgramInput, ProgramPatch, VersionMode, RoutineSaveOptions, RoutineAddOptions, StartSessionInput, SessionPatch, +10 more
+- `src/store/weatherWrittenHere.ts` — WEATHER_WRITTEN_HERE_SETTING, readWeatherWrittenHere, writeWeatherWrittenHere
 
 ## `src/hooks`
 
@@ -1025,7 +1026,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 
 ## `src/db`
 
-- `src/db/database.ts` — switchToDemoDatabase, switchToRealDatabase, isUsingDemoDatabase, initDatabase, ensureDatabaseReady, BACKUP_TABLES, BACKUP_EXCLUDED_TABLES, dbTableColumns, dbExportTables, dbReplaceAllData, +345 more
+- `src/db/database.ts` — switchToDemoDatabase, switchToRealDatabase, isUsingDemoDatabase, initDatabase, ensureDatabaseReady, BACKUP_TABLES, BACKUP_EXCLUDED_TABLES, dbTableColumns, dbExportTables, dbReplaceAllData, +351 more
 - `src/db/syncTracking.ts` — SyncTable, KEY_SEPARATOR, SYNC_TRACKED_TABLES, SYNC_DEVICE_LOCAL_COLUMNS, isDeviceLocalColumn, withoutDeviceLocalColumns, SYNC_EXCLUDED_TABLES, SYNCED_SETTING_KEYS, isSyncedSettingKey, SERVER_SHARING_KEY_PREFIX, +20 more
 
 ## `src/services`

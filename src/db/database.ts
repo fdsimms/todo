@@ -963,6 +963,21 @@ function runInitDatabase(): void {
       minutes INTEGER NOT NULL DEFAULT 0
     );
 
+    -- Each automation rule's "already judged" mark for a day (ruleMarks.ts):
+    -- one row per rule list, rule, kind and day, written once and never
+    -- changed. The mark used to be a field on the rule inside the list's one
+    -- settings row, so every daily pass rewrote the whole list and its stamp
+    -- beat an edit made on another phone before the two had synced. A row
+    -- here is only ever inserted or deleted, so two phones' marks merge as a
+    -- union and no rule is rewritten to record one.
+    CREATE TABLE IF NOT EXISTS rule_day_marks (
+      list TEXT NOT NULL,
+      rule_id TEXT NOT NULL,
+      kind TEXT NOT NULL,
+      day_key TEXT NOT NULL,
+      PRIMARY KEY (list, rule_id, kind, day_key)
+    );
+
     -- A recipe's nutrition estimate asked for with no connection — see
     -- utils/recipeEstimateQueue.ts. One row per recipe, device-local like
     -- pending_estimates. estimate_key is the sheet's fingerprint of what was
@@ -2817,6 +2832,23 @@ function runInitDatabase(): void {
     dbSetSetting('project_categories_seed_done', '1');
   }
 
+  // One-time move of each rule's day marks out of its rule list into
+  // rule_day_marks, so a mark spent before the upgrade still counts after it
+  // and a rule isn't judged twice that day.
+  if (dbGetSetting('rule_day_marks_backfill_done') !== '1') {
+    for (const [key, list] of RULE_MARK_SETTING_KEYS) {
+      let rules: unknown;
+      try { rules = JSON.parse(dbGetSetting(key) ?? 'null'); } catch (_) { rules = null; }
+      if (!Array.isArray(rules)) continue;
+      for (const rule of rules) {
+        if (!rule || typeof rule !== 'object' || typeof rule.id !== 'string') continue;
+        if (typeof rule.lastFiredDayKey === 'string') dbSpendRuleMark(list, rule.id, 'fired', rule.lastFiredDayKey);
+        if (typeof rule.lastAheadDayKey === 'string') dbSpendRuleMark(list, rule.id, 'ahead', rule.lastAheadDayKey);
+      }
+    }
+    dbSetSetting('rule_day_marks_backfill_done', '1');
+  }
+
   // One-time cleanup: the cookbook index feature was removed, so its table is
   // dropped from installs that still have it. Its sync triggers go with it.
   if (dbGetSetting('cookbook_index_table_dropped_done') !== '1') {
@@ -3146,6 +3178,8 @@ export const BACKUP_TABLES = [
   'fasts',
   // Daily phone use points at nothing; it is read against the mood log above.
   'screen_time_days',
+  // A rule's day marks name a rule inside a settings row, which restores after them.
+  'rule_day_marks',
   // Workouts, parents first: a routine names a program and exercises, a
   // session names a routine and a program, a set names a session and an
   // exercise. All of them are ids that may dangle (a set on a built-in
@@ -4542,6 +4576,49 @@ export function dbGetAllSettings(): Map<string, string> {
 
 export function dbSetSetting(key: string, value: string): void {
   db.runSync('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)', [key, value]);
+}
+
+/** The rule lists whose rules carry a day mark, and the settings key each is stored under. */
+export type RuleMarkList = 'weather' | 'health' | 'screenTime' | 'blockOffer';
+/** `fired`: judged for that day. `ahead`: a weather rule's evening look at that day. */
+export type RuleMarkKind = 'fired' | 'ahead';
+
+const RULE_MARK_SETTING_KEYS: readonly (readonly [string, RuleMarkList])[] = [
+  ['weatherRules', 'weather'],
+  ['healthRules', 'health'],
+  ['screenTimeRules', 'screenTime'],
+  ['blockOfferRules', 'blockOffer'],
+];
+
+/** Whether this rule's mark of this kind is spent for `dayKey` (`rule_day_marks`). */
+export function dbRuleMarkSpent(list: RuleMarkList, ruleId: string, kind: RuleMarkKind, dayKey: string): boolean {
+  return !!db.getFirstSync(
+    'SELECT 1 AS one FROM rule_day_marks WHERE list = ? AND rule_id = ? AND kind = ? AND day_key = ?',
+    [list, ruleId, kind, dayKey]
+  );
+}
+
+/** Spends the mark. Already spent is left alone, so the row and its stamp don't change. */
+export function dbSpendRuleMark(list: RuleMarkList, ruleId: string, kind: RuleMarkKind, dayKey: string): void {
+  db.runSync(
+    'INSERT OR IGNORE INTO rule_day_marks (list, rule_id, kind, day_key) VALUES (?, ?, ?, ?)',
+    [list, ruleId, kind, dayKey]
+  );
+}
+
+/**
+ * Every mark this rule has, for an edit that changed what the rule asks
+ * (`clearMarksOnRuleEdit`) or a rule deleted. Deletes travel as tombstones, so
+ * the other phone's copy goes too.
+ */
+export function dbClearRuleMarks(list: RuleMarkList, ruleId: string, kind?: RuleMarkKind): void {
+  if (kind) db.runSync('DELETE FROM rule_day_marks WHERE list = ? AND rule_id = ? AND kind = ?', [list, ruleId, kind]);
+  else db.runSync('DELETE FROM rule_day_marks WHERE list = ? AND rule_id = ?', [list, ruleId]);
+}
+
+/** Drops marks for days before `beforeDayKey`. Only today's and tomorrow's are ever read. */
+export function dbPruneRuleMarks(beforeDayKey: string): void {
+  db.runSync('DELETE FROM rule_day_marks WHERE day_key < ?', [beforeDayKey]);
 }
 
 /** Every day the usage monitor has a reading for, oldest first (`screen_time_days`). */

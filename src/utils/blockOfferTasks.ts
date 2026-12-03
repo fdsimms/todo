@@ -72,7 +72,6 @@ export function newBlockOfferRule(title: string, groupId?: string): BlockOfferRu
     minutes: BLOCK_OFFER_MINUTES_DEFAULT,
     coins: BLOCK_OFFER_COINS_DEFAULT,
     enabled: true,
-    lastFiredDayKey: null,
   };
 }
 
@@ -104,7 +103,6 @@ export function parseBlockOfferRules(raw: string | null | undefined): BlockOffer
       minutes: clampBlockOfferMinutes(rule.minutes),
       coins: clampBlockOfferCoins(rule.coins),
       enabled: rule.enabled !== false,
-      lastFiredDayKey: typeof rule.lastFiredDayKey === 'string' ? rule.lastFiredDayKey : null,
       ...parseRuleCategory(rule),
     }];
   });

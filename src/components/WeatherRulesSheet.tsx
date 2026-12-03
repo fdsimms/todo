@@ -9,7 +9,6 @@ import { generateId } from '../utils/id';
 import {
   WEATHER_CONDITIONS,
   WEATHER_RULE_TITLE_MAX_LENGTH,
-  clearWeatherMarksOnEdit,
   weatherConditionLabel,
 } from '../utils/weatherTasks';
 import {
@@ -76,14 +75,12 @@ export function WeatherRulesSheet({ visible, onClose }: Props) {
       rules={rules}
       categoryFallback={fallbackCategory}
       logOnComplete
-      onChange={next => setRules(clearWeatherMarksOnEdit(rules, next))}
+      onChange={setRules}
       makeRule={() => ({
         id: generateId(),
         condition: 'sunny',
         title: '',
         enabled: true,
-        lastFiredDayKey: null,
-        lastAheadDayKey: null,
       })}
       describeRule={rule => weatherConditionLabel(rule.condition)}
       editorLabel="On a day that’s"

@@ -35,33 +35,26 @@ function makeRule(overrides: Partial<WeatherRule> = {}): WeatherRule {
     condition: 'sunny',
     title: 'Put on sunscreen',
     enabled: true,
-    lastFiredDayKey: null,
-    lastAheadDayKey: null,
     ...overrides,
   };
 }
 
 describe('clearWeatherMarksOnEdit', () => {
-  const considered = makeRule({ lastFiredDayKey: '2026-09-30', lastAheadDayKey: '2026-10-01' });
+  const considered = makeRule();
 
-  it('clears both marks when the condition or enabled flag changes', () => {
+  it('names a rule whose condition or enabled flag changed', () => {
     for (const change of [{ condition: 'rainy' as const }, { enabled: false }]) {
-      const [out] = clearWeatherMarksOnEdit([considered], [{ ...considered, ...change }]);
-      expect(out.lastFiredDayKey).toBeNull();
-      expect(out.lastAheadDayKey).toBeNull();
+      expect(clearWeatherMarksOnEdit([considered], [{ ...considered, ...change }])).toEqual(['rule-1']);
     }
   });
 
   it('keeps the marks on a retitle', () => {
-    const [out] = clearWeatherMarksOnEdit([considered], [{ ...considered, title: 'Sunscreen' }]);
-    expect(out.lastFiredDayKey).toBe('2026-09-30');
-    expect(out.lastAheadDayKey).toBe('2026-10-01');
+    expect(clearWeatherMarksOnEdit([considered], [{ ...considered, title: 'Sunscreen' }])).toEqual([]);
   });
 
-  it('leaves a new rule alone', () => {
-    const fresh = makeRule({ id: 'rule-2', lastFiredDayKey: '2026-09-30' });
-    const out = clearWeatherMarksOnEdit([considered], [considered, fresh]);
-    expect(out[1].lastFiredDayKey).toBe('2026-09-30');
+  it('leaves a new rule alone, and names a deleted one', () => {
+    expect(clearWeatherMarksOnEdit([considered], [considered, makeRule({ id: 'rule-2' })])).toEqual([]);
+    expect(clearWeatherMarksOnEdit([considered], [])).toEqual(['rule-1']);
   });
 });
 
@@ -70,11 +63,6 @@ describe('defaultWeatherRules', () => {
     const rules = defaultWeatherRules();
     expect(rules.map(r => r.condition).sort()).toEqual(['cold', 'rainy', 'sunny']);
     expect(rules.every(r => r.enabled)).toBe(true);
-    expect(rules.every(r => r.lastFiredDayKey === null)).toBe(true);
-  });
-
-  it('ships both idempotency marks unspent', () => {
-    expect(defaultWeatherRules().every(r => r.lastAheadDayKey === null)).toBe(true);
   });
 
   it('gives each rule its own id', () => {
@@ -114,14 +102,13 @@ describe('parseWeatherRules', () => {
     expect(parsed[0].id).toBe('rule-1');
   });
 
-  // Every rule stored before the day-ahead pass existed is missing this, and
-  // reads as "never fired ahead" rather than dropping the rule.
-  it('reads a rule with no day-ahead mark as never having fired one', () => {
+  // A rule stored before the day marks moved out (rule_day_marks) keeps its
+  // place; the marks themselves are carried over by initDatabase's backfill.
+  it('reads a rule stored with day marks on it, and drops the marks', () => {
     const raw = JSON.stringify([{ id: 'rule-1', title: 'Bring an umbrella', condition: 'rainy', lastFiredDayKey: '2026-08-25' }]);
     const parsed = parseWeatherRules(raw);
     expect(parsed.length).toBe(1);
-    expect(parsed[0].lastAheadDayKey).toBeNull();
-    expect(parsed[0].lastFiredDayKey).toBe('2026-08-25');
+    expect(parsed[0]).not.toHaveProperty('lastFiredDayKey');
   });
 
   it('falls back to a valid condition and fills a missing id', () => {

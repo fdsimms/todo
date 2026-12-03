@@ -476,7 +476,7 @@ export function eventTaskContextLabel(
  * `pruneStaleReminders` and `pruneStaleHiddenEvents` already run on.
  *
  * It is what stands between a swiped-away task and the next foreground sweep,
- * the job `WeatherRule.lastFiredDayKey` does one shelf over. A rule there can
+ * the job a weather rule's day mark does one shelf over. A rule there can
  * carry its own mark because it asks one question a day; a rule here is asked
  * about every event in a fourteen-day window at once, so the mark has to name
  * the occurrence rather than the day.

@@ -69,33 +69,31 @@ export function weatherConditionLabel(condition: WeatherCondition): string {
  */
 export function defaultWeatherRules(): WeatherRule[] {
   return [
-    { id: 'default-weather-sunny', condition: 'sunny', title: 'Put on sunscreen', enabled: true, lastFiredDayKey: null, lastAheadDayKey: null },
-    { id: 'default-weather-rainy', condition: 'rainy', title: 'Bring an umbrella', enabled: true, lastFiredDayKey: null, lastAheadDayKey: null },
-    { id: 'default-weather-cold', condition: 'cold', title: 'Wear a coat', enabled: true, lastFiredDayKey: null, lastAheadDayKey: null },
+    { id: 'default-weather-sunny', condition: 'sunny', title: 'Put on sunscreen', enabled: true },
+    { id: 'default-weather-rainy', condition: 'rainy', title: 'Bring an umbrella', enabled: true },
+    { id: 'default-weather-cold', condition: 'cold', title: 'Wear a coat', enabled: true },
   ];
 }
 
 /**
- * The edited list with both day marks cleared on every rule whose condition or
- * enabled flag changed.
+ * The rules whose day marks (both kinds) an edit from `before` to `after`
+ * clears: every rule whose condition or enabled flag changed, and every rule
+ * deleted. `setWeatherRules` clears them (`dbClearRuleMarks`).
  *
- * `checkWeatherTasks` spends `lastFiredDayKey` (and `lastAheadDayKey`) on the
- * first look at a rule each day, matched or not, so a rule changed from
- * "sunny" to "rainy" after that look was skipped until tomorrow. The mark
- * answered the old question. A retitle keeps both, or renaming a task swiped
- * away today would bring it straight back.
+ * `checkWeatherTasks` spends a rule's mark once it writes that day's row, so a
+ * rule changed from "sunny" to "rainy" after that was skipped until tomorrow.
+ * The mark answered the old question. A retitle keeps both, or renaming a task
+ * swiped away today would bring it straight back.
  */
 export function clearWeatherMarksOnEdit(
   before: readonly WeatherRule[],
   after: readonly WeatherRule[],
-): WeatherRule[] {
-  const previous = new Map(before.map(r => [r.id, r]));
-  return after.map(rule => {
-    const old = previous.get(rule.id);
-    if (!old) return rule;
-    if (old.condition === rule.condition && old.enabled === rule.enabled) return rule;
-    return { ...rule, lastFiredDayKey: null, lastAheadDayKey: null };
-  });
+): string[] {
+  const next = new Map(after.map(r => [r.id, r]));
+  return before.filter(old => {
+    const rule = next.get(old.id);
+    return !rule || old.condition !== rule.condition || old.enabled !== rule.enabled;
+  }).map(r => r.id);
 }
 
 /**
@@ -121,10 +119,6 @@ export function parseWeatherRules(raw: string | null | undefined): WeatherRule[]
       condition,
       title,
       enabled: r.enabled !== false,
-      lastFiredDayKey: typeof r.lastFiredDayKey === 'string' ? r.lastFiredDayKey : null,
-      // Absent in every rule stored before the day-ahead pass existed, which
-      // reads as "never fired ahead" and costs that rule one evening.
-      lastAheadDayKey: typeof r.lastAheadDayKey === 'string' ? r.lastAheadDayKey : null,
       ...parseRuleEstimate(r),
       ...parseRuleCategory(r),
       ...parseRuleLog(r),
@@ -156,7 +150,7 @@ export function weatherRuleIdOf(task: Pick<Task, 'generatedKind' | 'generatedSou
 
 /**
  * Whether `rule` should produce a task today, given what the weather turned
- * out to be. Doesn't look at `lastFiredDayKey` — that's the idempotency mark,
+ * out to be. Doesn't look at the rule's day mark — that's the idempotency mark,
  * spent by the caller before this is even asked (see `checkCalendarReviewTasks`
  * for the pattern: the mark is written unconditionally, ahead of the
  * qualifying check, so it covers "created" and "found not to apply" alike).
