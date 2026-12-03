@@ -553,16 +553,13 @@ struct CalendarWidgetEntryView: View {
             }
             .frame(width: 62, alignment: .leading)
             VStack(alignment: .leading, spacing: 5) {
-                if shown.isEmpty && pill == nil {
-                    nothingLeft(today: today, tomorrow: tomorrow, palette: palette, expanded: true)
+                if shown.isEmpty {
+                    // Nothing left today: an all-day pill still heads the column,
+                    // and tomorrow follows it, as a calendar app's widget does.
+                    if let pill { allDayPill(pill, palette: palette) }
+                    nothingLeft(today: today, tomorrow: tomorrow, palette: palette, expanded: true, hasPill: pill != nil)
                 } else {
                     if let pill { allDayPill(pill, palette: palette) }
-                    if shown.isEmpty {
-                        Text(today.lines.isEmpty ? "Nothing else scheduled" : "Nothing else today")
-                            .font(.system(size: 12, weight: .medium))
-                            .foregroundColor(palette.textTertiary)
-                            .padding(.leading, 4)
-                    }
                     ForEach(shown) { line in
                         cardLink(line, day: today, palette: palette)
                     }
@@ -691,14 +688,17 @@ struct CalendarWidgetEntryView: View {
     /// has room for only tomorrow's first line; the medium (`expanded`) lists the
     /// next few, with the first all-day event as a chip above them.
     @ViewBuilder
-    private func nothingLeft(today: CalendarDayModel, tomorrow: CalendarDayModel?, palette: WidgetPalette, expanded: Bool = false) -> some View {
+    private func nothingLeft(today: CalendarDayModel, tomorrow: CalendarDayModel?, palette: WidgetPalette, expanded: Bool = false, hasPill: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(today.lines.isEmpty ? "Nothing scheduled today" : "Nothing else today")
-                .font(.system(size: 13, weight: .medium))
-                .foregroundColor(palette.textSecondary)
+            // Today's all-day pill above already says what today holds.
+            if !hasPill || !expanded || (tomorrow?.lines.isEmpty ?? true) && (tomorrow?.allDay.isEmpty ?? true) {
+                Text(today.lines.isEmpty ? "Nothing scheduled today" : "Nothing else today")
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundColor(palette.textSecondary)
+            }
             if expanded, let tomorrow, !(tomorrow.lines.isEmpty && tomorrow.allDay.isEmpty) {
                 // The chip takes a row of its own, so one fewer line fits beside it.
-                let rowCap = tomorrow.allDay.isEmpty ? 3 : 2
+                let rowCap = (tomorrow.allDay.isEmpty ? 3 : 2) - (hasPill ? 1 : 0)
                 let shown = Array(tomorrow.lines.prefix(rowCap))
                 let more = (tomorrow.lines.count - shown.count) + max(0, tomorrow.allDay.count - 1)
                 HStack {

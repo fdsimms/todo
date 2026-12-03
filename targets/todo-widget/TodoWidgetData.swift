@@ -479,6 +479,17 @@ struct WidgetSnapshot: Codable {
         visibleTasks + upcomingTasks.filter { ($0.visibleAtDate ?? .distantFuture) <= date }
     }
 
+    /// Tomorrow's tasks as of `date`, for the Today widget to preview when
+    /// today's rows leave room. Daily tasks are left out: they come back every
+    /// day, so listing them says nothing. Empty once the snapshot's own day has
+    /// ended, since what it calls tomorrow is then today.
+    func tomorrowTasks(at date: Date) -> [WidgetTask] {
+        guard !isLaterDay(at: date), let start = nextDayStart.flatMap(isoDate) else { return [] }
+        return upcomingTasks.filter {
+            ($0.visibleAtDate ?? .distantPast) >= start && $0.recurrenceType != "daily"
+        }
+    }
+
     /// The day's completions, which belong to the day they were counted on.
     func doneToday(at date: Date) -> Int { isLaterDay(at: date) ? 0 : doneToday }
 
