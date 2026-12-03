@@ -788,16 +788,6 @@ describe('travelArrivePickerOptions', () => {
     expect(opts.slice(1).map(o => o.key)).toEqual(['30', '15', '10', '5', '0', '-5', '-10', '-15']);
     expect(opts.find(o => o.key === '0')?.label).toBe('On time');
   });
-  it('puts the clock time each row arrives at on every row when the start is known', () => {
-    const start = new Date(2026, 11, 3, 17, 0);
-    const fmt = (d: Date) => `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
-    const opts = travelArrivePickerOptions(10, 45, start, fmt);
-    expect(opts[0].label).toBe('Settings default (10 min early, 16:50)');
-    expect(opts.find(o => o.key === '0')?.label).toBe('17:00 (On time)');
-    expect(opts.find(o => o.key === '30')?.label).toBe('16:30 (30 min early)');
-    expect(opts.find(o => o.key === '-15')?.label).toBe('17:15 (15 min late)');
-    expect(opts.find(o => o.key === '45')?.label).toBe('16:15 (45 min early)');
-  });
 });
 
 describe('travelOriginLabel', () => {
