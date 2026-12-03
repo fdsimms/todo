@@ -235,7 +235,7 @@ import { describeDrinks } from '../utils/alcohol';
 import { NUTRIENT_LABEL } from '../utils/foodNutrition';
 import { activeLimits, limitsShownOnToday } from '../utils/nutritionTargets';
 import { useWeatherStore } from '../store/useWeatherStore';
-import { weatherConditionAdjective } from '../utils/weatherCondition';
+import { weatherConditionAdjective, weatherIconFor } from '../utils/weatherCondition';
 import { capitalize } from '../utils/capitalize';
 import { busyMinutesIn, eventsIn, type BusyEvent } from '../utils/calendarBusy';
 import { useHiddenEventsStore } from '../store/useHiddenEventsStore';
@@ -1954,7 +1954,10 @@ export function TodayScreen() {
   const headerWeather = weatherTaskCategory
     && weatherSnapshot
     && weatherSnapshotDayKey === getLogicalDayKey(new Date(), dayResetTime)
-    ? `${Math.round(weatherSnapshot.tempF)}° ${capitalize(weatherConditionAdjective(weatherSnapshot.weatherCode, weatherSnapshot.isDay ?? true))}`
+    ? {
+        label: `${Math.round(weatherSnapshot.tempF)}° ${capitalize(weatherConditionAdjective(weatherSnapshot.weatherCode, weatherSnapshot.isDay ?? true))}`,
+        icon: weatherIconFor(weatherSnapshot.weatherCode, weatherSnapshot.isDay ?? true),
+      }
     : undefined;
 
   // The second line the same menu can carry, and the health feature's only
@@ -4850,7 +4853,8 @@ export function TodayScreen() {
   // has to name the same day the date picker calls "Today". In that grace
   // window the calendar has already rolled over, so it also says which date
   // that is ("Mon, Oct 12 → Tue, Oct 13"), or the two read as a mismatch.
-  const today = isBeforeDayReset(dayResetTime)
+  const inGraceWindow = isBeforeDayReset(dayResetTime);
+  const today = inGraceWindow
     ? `${format(getLogicalToday(dayResetTime), 'EEE, MMM d')} → ${format(new Date(), 'EEE, MMM d')}`
     : format(new Date(), 'EEE, MMM d');
 
@@ -5521,7 +5525,9 @@ export function TodayScreen() {
         <ScreenHeader
           title={VIEW_TITLES[viewMode]}
           gridLayout
-          overline={viewMode === 'today' ? (headerWeather ? `${today} · ${headerWeather}` : today) : undefined}
+          // The weather shares the date's line, except in the grace window, where
+          // the two dates fill it and the weather moves beside the title instead.
+          overline={viewMode === 'today' ? (headerWeather && !inGraceWindow ? `${today} · ${headerWeather.label}` : today) : undefined}
           topLeft={lensReturnTo ? <BackChip tab={lensReturnTo} onPress={() => setLensReturn(null)} /> : undefined}
           actions={headerActions}
           onTitlePress={e => {
@@ -5530,6 +5536,14 @@ export function TodayScreen() {
             setListMenuVisible(true);
           }}
           titleAccessibilityLabel={`${VIEW_TITLES[viewMode]}. Choose a list`}
+          titleAdornment={
+            viewMode === 'today' && headerWeather && inGraceWindow ? (
+              <View style={styles.headerWeather}>
+                <Ionicons name={headerWeather.icon} size={16} color={colors.textSecondary} />
+                <Text style={styles.headerWeatherText} numberOfLines={1}>{headerWeather.label}</Text>
+              </View>
+            ) : undefined
+          }
           topRight={
             viewMode === 'today' && showCoinPill ? (
               <HoverTouchable
@@ -6586,6 +6600,7 @@ export function TodayScreen() {
 
 const makeStyles = (colors: Colors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
+  headerWeather: { flexDirection: 'row', alignItems: 'center', gap: spacing.xxs },
   // Column so the saving-for bar can sit under the count; with no goal it is one row, as before.
   coinPill: { paddingHorizontal: spacing.xsm, paddingVertical: spacing.xxs, borderRadius: radius.full, backgroundColor: colors.bgSecondary, gap: spacing.xxs },
   coinPillTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
@@ -6593,6 +6608,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   coinPillBar: { marginHorizontal: spacing.xs },
   coinPillGoal: { fontSize: font.xxs, fontWeight: fontWeight.medium, color: colors.textSecondary, fontVariant: ['tabular-nums'] },
   coinPillText: { fontSize: font.md, fontWeight: fontWeight.semibold, color: colors.textSecondary },
+  headerWeatherText: { flexShrink: 1, fontSize: font.md, fontWeight: fontWeight.medium, color: colors.textSecondary },
   boardGlance: { paddingHorizontal: spacing.md, paddingTop: spacing.sm, paddingBottom: spacing.xs },
   clearBtn: {
     paddingHorizontal: spacing.md, paddingVertical: 7,
