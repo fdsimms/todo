@@ -82,6 +82,7 @@ import { TAB_BAR_HEIGHT } from '../utils/frameWidth';
 import { UndoBar } from '../components/UndoBar';
 import { CoinToast } from '../components/CoinToast';
 import { EventCreatedToast } from '../components/EventCreatedToast';
+import { AlarmSwitchToast } from '../components/AlarmSwitchToast';
 import { ReadyOfferBar } from '../components/ReadyOfferBar';
 import { TripDatePrompt } from '../components/TripDatePrompt';
 import { UseUpResolveSheet } from '../components/UseUpResolveSheet';
@@ -501,6 +502,9 @@ const FLOATING_OVERLAYS = (
     {/* And the event a person just added: a moment with one tap to see it
         in the system calendar. See EventCreatedToast. */}
     <EventCreatedToast />
+    {/* And an alarm just switched on or off: when it rings next, with an
+        Undo. See AlarmSwitchToast. */}
+    <AlarmSwitchToast />
     {/* Beside it, for the same reason: "X is ready" is a moment after a
         tap, not a screen. See ReadyOfferBar. */}
     <ReadyOfferBar />

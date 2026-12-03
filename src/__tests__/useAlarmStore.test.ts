@@ -286,6 +286,23 @@ describe('skip next', () => {
     expect(useAlarmStore.getState().alarms[0].skippedOn).toBeNull();
   });
 
+  it('puts an alarm back after a switch, skip included, unless it changed since', () => {
+    const alarm = useAlarmStore.getState().saveAlarm(evening, NOW);
+    useAlarmStore.getState().skipNext(alarm.id, NOW);
+    const before = useAlarmStore.getState().alarms[0];
+    useAlarmStore.getState().setEnabled(alarm.id, false, NOW);
+    const after = useAlarmStore.getState().alarms[0];
+    expect(useAlarmStore.getState().restoreAfterSwitch(before, after)).toBe(true);
+    expect(useAlarmStore.getState().alarms[0]).toEqual(before);
+    expect(mockRows.get(alarm.id)).toEqual(before);
+    // An edit made after the switch is newer than it, so Undo leaves it alone.
+    useAlarmStore.getState().setEnabled(alarm.id, false, NOW);
+    const off = useAlarmStore.getState().alarms[0];
+    useAlarmStore.getState().saveAlarm({ ...evening, id: alarm.id, label: 'Dinner' }, NOW);
+    expect(useAlarmStore.getState().restoreAfterSwitch(before, off)).toBe(false);
+    expect(useAlarmStore.getState().alarms[0].label).toBe('Dinner');
+  });
+
   it('keeps a skip through an edit of the alarm, and drops it from one that no longer repeats', () => {
     const alarm = useAlarmStore.getState().saveAlarm(evening, NOW);
     useAlarmStore.getState().skipNext(alarm.id, NOW);
