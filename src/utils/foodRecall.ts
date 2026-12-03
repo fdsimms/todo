@@ -7,7 +7,7 @@ import {
   currentEstimateCount,
   currentEstimateFactor,
   estimateAmountPatch,
-  estimateCount,
+  wholeEstimateCount,
   estimateWholeGrams as wholeEstimateGrams,
   keptDatabasePanel,
   MAX_ESTIMATE_MULTIPLE,
@@ -444,7 +444,7 @@ export type RecallAmountAsk =
 export function recallAmountAsk(food: RecalledFood): RecallAmountAsk {
   const whole = wholeEstimate(food);
   if (whole) {
-    const count = estimateCount(whole.servingText);
+    const count = wholeEstimateCount(whole);
     if (count) return { kind: 'count', count, opensAt: currentEstimateCount(food) };
     return { kind: 'multiple', opensAt: currentEstimateFactor(food) };
   }

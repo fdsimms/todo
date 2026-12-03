@@ -19,6 +19,7 @@ import {
   estimateAmountUnchanged,
   estimateAmountWords,
   estimateCount,
+  wholeEstimateCount,
   estimateCountQuestion,
   estimateWholeGrams,
   estimateParts,
@@ -1084,6 +1085,18 @@ describe('changing an estimate\'s amount (#2914)', () => {
       expect(estimateCount('a bowl of pho')).toMatchObject({ servings: true });
       // A real count is never replaced by servings.
       expect(estimateCount('2 slices')?.servings).toBeUndefined();
+    });
+
+    it('asks in grams, not servings, once the whole has a weight', () => {
+      const whole = (servingGrams: number | null, servingText = 'walnut halves') => ({
+        source: 'estimated', servingText, servingGrams, amounts: {},
+      }) as unknown as FoodNutrition;
+      expect(wholeEstimateCount(whole(null))).toMatchObject({ servings: true });
+      expect(wholeEstimateCount(whole(33))).toBeNull();
+      // A weight the words open with counts too (the Walnuts case).
+      expect(wholeEstimateCount(whole(null, '33 g (about 1/3 cup halves)'))).toBeNull();
+      // A count the words really give still wins over a weight.
+      expect(wholeEstimateCount({ ...whole(60), servingText: '2 slices' })).toMatchObject({ count: 2 });
     });
 
     it('says a changed amount of such a thing as servings of the same words', () => {

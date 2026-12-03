@@ -44,7 +44,7 @@ import {
   convertAmountNumber,
   currentEstimateCount,
   currentEstimateFactor,
-  estimateCount,
+  wholeEstimateCount,
   estimateCountNoun,
   estimateWholeGrams,
   foodUnitOptionsFor,
@@ -88,7 +88,7 @@ type PickTarget = { kind: 'replace'; key: string } | { kind: 'add' };
 function estimateAsk(item: SavedMealItem) {
   const whole = wholeEstimate(item);
   return {
-    counted: whole ? estimateCount(whole.servingText) : null,
+    counted: whole ? wholeEstimateCount(whole) : null,
     wholeGrams: whole ? estimateWholeGrams(whole) : null,
   };
 }

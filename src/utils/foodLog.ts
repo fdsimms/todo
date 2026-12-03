@@ -1547,6 +1547,17 @@ export function estimateCount(words: string | null | undefined): EstimateCount |
   return singleThingServings(text, !!parsed.rangeMax);
 }
 
+/**
+ * The count a whole estimate is asked in. Servings of a described food
+ * (`singleThingServings`) are only the way to ask when no weight is known:
+ * with a weight, the question is grams, which is how the person weighed it.
+ * A count the words really give ("2 slices") still wins.
+ */
+export function wholeEstimateCount(whole: FoodNutrition): EstimateCount | null {
+  const count = estimateCount(whole.servingText);
+  return count?.servings && estimateWholeGrams(whole) !== null ? null : count;
+}
+
 /** Separators that make a description more than one food: "a, b", "a & b", "a + b", "a; b". */
 const LISTS_THINGS = /[,;&+]/;
 
@@ -1767,9 +1778,12 @@ function sameFactor(a: number, b: number): boolean {
  * one ("3 slices"), or in words in front of them ("half of 1 burger and a
  * regular fries", "twice a bowl of pho").
  */
-export function estimateAmountWords(wholeWords: string, factor: number): string {
+export function estimateAmountWords(
+  wholeWords: string,
+  factor: number,
+  count: EstimateCount | null = estimateCount(wholeWords.trim()),
+): string {
   const base = wholeWords.trim();
-  const count = estimateCount(base);
   if (count) return describeEstimateCount(count, count.count * factor);
   const preset = ESTIMATE_AMOUNTS.find(a => sameFactor(a.value, factor));
   const lead = preset
@@ -1818,7 +1832,7 @@ export function estimateAmountPatch(entry: EstimatedHelping, factor: number): Es
     const amount = whole.amounts[key];
     if (amount !== undefined) amounts[key] = round(amount * factor);
   }
-  const quantity = estimateAmountWords(base, factor);
+  const quantity = estimateAmountWords(base, factor, wholeEstimateCount(whole));
   const grams = whole.servingGrams !== null ? Math.round(whole.servingGrams * factor) : null;
   // The lines are scaled by the same number as the total they split, so they
   // still add up to it. `whole` keeps the unscaled lines for the next change.
@@ -1991,7 +2005,7 @@ export function currentEstimateFactor(entry: EstimatedHelping): number | null {
   const whole = wholeEstimate(entry);
   if (!whole) return null;
   const candidates: number[] = [1];
-  const count = estimateCount(whole.servingText);
+  const count = wholeEstimateCount(whole);
   const said = (entry.nutrition.servingText ?? entry.quantity).trim();
   const saidCount = count ? estimateCount(said) : null;
   if (count && saidCount && describeEstimateCount(count, saidCount.count) === said) {
@@ -2019,7 +2033,7 @@ export function currentEstimateFactor(entry: EstimatedHelping): number | null {
  */
 export function currentEstimateCount(entry: EstimatedHelping): number | null {
   const whole = wholeEstimate(entry);
-  const count = whole ? estimateCount(whole.servingText) : null;
+  const count = whole ? wholeEstimateCount(whole) : null;
   const factor = count ? currentEstimateFactor(entry) : null;
   if (!count || factor === null) return null;
   return Math.round(count.count * factor * 1e6) / 1e6;
