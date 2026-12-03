@@ -760,6 +760,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/watchWorkoutClash.ts` — WatchClash, WATCH_CLASHES_SETTING, MAX_PENDING_CLASHES, overlappingSessions, parseWatchClashes, withClash, withoutClash, ClashToAsk, nextClash, ClashChoice, +3 more
 - `src/utils/waterExerciseBoost.ts` — WaterExerciseBoost, WATER_EXERCISE_BOOST_MINUTES_RANGE, WATER_EXERCISE_BOOST_ML_RANGE, parseWaterExerciseBoost, serializeWaterExerciseBoost, effectiveWaterTargetMl, waterExerciseBoostApplies
 - `src/utils/waterLog.ts` — WaterUnit, WATER_STEP_ML, WATER_MIN_ML, WATER_MAX_ML, WATER_STEP_FL_OZ, WATER_MIN_FL_OZ, WATER_MAX_FL_OZ, isWaterEntry, waterEntryOf, waterTotalMl, +10 more
+- `src/utils/waterQuotaProgress.ts` — WaterChange, isLogMovedWaterQuota, waterUnitsMoved, progressAfterWaterChange
 - `src/utils/waterShortfallTasks.ts` — waterShortfallTitle, WATER_SHORTFALL_NOTES, waterShortfallMl, followedWaterTaskDoneOn
 - `src/utils/waterTargetUnits.ts` — followedWaterTargetCount
 - `src/utils/weatherCondition.ts` — classifyWeather, weatherIconFor, weatherConditionAdjective, conditionNoun, weatherConditionNoun, isWeatherCondition, canWaitForWeather
@@ -837,7 +838,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/store/useFloatingBarStore.ts` — useFloatingBarStore, selectFloatingBarsTop
 - `src/store/useFocusStore.ts` — useFocusStore
 - `src/store/useFocusedRouteStore.ts` — useFocusedRouteStore
-- `src/store/useFoodLogStore.ts` — FOOD_INSIGHT_DAYS, FoodLogDraft, PendingMealLog, PendingManualMealLog, FoodLogPatch, FoodLogPlacement, sameEntries, useFoodLogStore
+- `src/store/useFoodLogStore.ts` — FOOD_INSIGHT_DAYS, FoodLogDraft, PendingMealLog, PendingManualMealLog, FoodLogPatch, FoodLogPlacement, writingForTask, sameEntries, useFoodLogStore
 - `src/store/useFrankiStore.ts` — FRANKI_SNAPSHOT_STALE_MS, useFrankiStore
 - `src/store/useGroceryStore.ts` — subscribeCartHoldRelease, PlannedRow, PlanAddResult, describePlanAdd, swapLabel, useGroceryStore
 - `src/store/useGymStore.ts` — GymRefusal, GymInput, GymPatch, GymExercisePatch, useGymStore

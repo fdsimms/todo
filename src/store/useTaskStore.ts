@@ -469,6 +469,7 @@ import { logTaskCompletionToCalendar, completionEventLink, deleteCompletionEvent
 import { logTaskHealthValue, unlogTaskNutrientFromFoodLog } from '../utils/healthCompletionSync';
 import { waterTotalMl } from '../utils/waterLog';
 import { followedWaterTargetCount } from '../utils/waterTargetUnits';
+import { isLogMovedWaterQuota, progressAfterWaterChange, type WaterChange } from '../utils/waterQuotaProgress';
 import {
   followedWaterTaskDoneOn, waterShortfallMl, waterShortfallTitle, WATER_SHORTFALL_NOTES,
 } from '../utils/waterShortfallTasks';
@@ -2398,25 +2399,31 @@ interface TaskStore extends UndoHistoryActions {
   logQuotaUnit: (id: string) => void;
   unlogQuotaUnit: (id: string) => void;
   /**
-   * Reconciles every daily water-quota task's `progressCount` to what the
-   * food log's own water total for today actually says, completing a task
-   * outright once that total reaches its target.
+   * Moves every daily water-quota task's `progressCount` by the whole units a
+   * change to today's water crossed, completing a task outright once that
+   * carries it to its target, and re-reads a followed target either way.
    *
    * The log-to-task half of the connection `logHealthMetric: 'waterMl'`
    * makes — see the note on `logTaskHealthValue` in `healthCompletionSync.ts`
    * for the whole picture and why the two directions can't both write to the
    * food log in the same pass. Called by `useFoodLogStore` after any add,
-   * revision or delete that touches today's water, so a glass logged through
-   * the day view's stepper (or a bottled water logged as food) catches the
-   * task up exactly as tapping it would have — including finishing it, with
-   * no further tap needed, once the log alone carries it past the target.
+   * revision or delete that touches today's water, with what it changed, so a
+   * glass logged through the day view's stepper (or a bottled water logged as
+   * food) catches the task up exactly as tapping it would have, including
+   * finishing it once the log alone carries it past the target.
+   *
+   * **`change` is required, and `null` moves no count.** A pass with no write
+   * behind it (a launch, a sync, a target or exercise change) only re-reads the
+   * target. It never sets the count to this device's total, which holds only
+   * this device's water: see `src/utils/waterQuotaProgress.ts` for the reset
+   * that caused.
    *
    * Scoped to `quotaPeriod === 'day'` tasks that don't ride out the day
    * (`quotaRidesOutTheDay`): a weekly target's relevant total isn't "today's
    * food log", and an overshoot or interval quota's target isn't a finish
    * line to begin with, so both are left to log purely from taps, as before.
    */
-  syncWaterQuotaTasks: () => void;
+  syncWaterQuotaTasks: (change: WaterChange | null) => void;
   /** The `snackNudge` pass, called from the food log's writes and the catch-up sweep. */
   syncSnackNudgeTasks: () => void;
   /** The `limitWarning` pass, called beside the snack one. */
@@ -6036,18 +6043,16 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
       resyncOkAgain([unitDose.name]);
     }
     // Same reasoning, for a logged nutrient: the tap this undoes had logged
-    // one unit into the food log (logQuotaUnit's own logTaskHealthValue call).
-    // For water, leaving that in place would have syncWaterQuotaTasks read the
-    // unchanged total back and immediately bump progressCount up again on the
-    // next food-log write, undoing this undo. Set after progressCount above, so
-    // that sync (triggered synchronously from within this call) reads the count
-    // this line just wrote rather than the one from before the tap was undone.
+    // one unit into the food log (logQuotaUnit's own logTaskHealthValue call),
+    // so the food log would otherwise go on saying more water than was drunk.
+    // Written as this task's own change, so syncWaterQuotaTasks doesn't take
+    // the unit back from it a second time (the count above already did).
     if (task.logHealthMetric && task.logHealthAmount) {
-      unlogTaskNutrientFromFoodLog(task.logHealthMetric, task.logHealthAmount, new Date());
+      unlogTaskNutrientFromFoodLog(id, task.logHealthMetric, task.logHealthAmount, new Date());
     }
   },
 
-  syncWaterQuotaTasks() {
+  syncWaterQuotaTasks(change) {
     const dayResetTime = useSettingsStore.getState().dayResetTime;
     const todayStart = getCurrentDayStart();
     const todayKey = dayKeyOf(todayStart);
@@ -6060,18 +6065,7 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
     const exerciseMinutes = exerciseReadToday ? healthToday?.exerciseMinutes ?? null : null;
 
     for (const task of get().tasks) {
-      if (
-        !isQuotaTask(task) ||
-        task.completed ||
-        task.archived ||
-        task.logHealthMetric !== 'waterMl' ||
-        !task.logHealthAmount ||
-        task.logHealthAmount <= 0 ||
-        task.quotaPeriod !== 'day' ||
-        quotaRidesOutTheDay(task)
-      ) {
-        continue;
-      }
+      if (!isLogMovedWaterQuota(task)) continue;
       // Only the occurrence actually on today's board — a task deferred to a
       // later day still holds whatever progressCount its last real day left
       // it with, and today's water total has nothing to say about that.
@@ -6096,18 +6090,19 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
         set(s => ({ tasks: withTaskReplaced(s.tasks, task.id, current) }));
       }
 
-      const units = Math.min(current.targetCount!, Math.floor(totalMl / current.logHealthAmount!));
-      if (units === current.progressCount) continue;
+      // Moved by what this write changed, never set to this device's total:
+      // the log here holds only this device's water (src/utils/waterQuotaProgress.ts).
+      const progress = progressAfterWaterChange(current, totalMl, change);
 
-      if (units >= current.targetCount!) {
+      if (progress >= current.targetCount!) {
         // buildCompletion stamps progressCount to targetCount on its own —
         // see taskCompletion.ts — so there's nothing to write here first.
         // skipHealthLog: the amount that got the log to this total is
         // already there; completeTask's own logHealthMetric write would add
         // it a second time.
         get().completeTask(task.id, { skipHealthLog: true });
-      } else {
-        const updated = { ...current, progressCount: units };
+      } else if (progress !== current.progressCount) {
+        const updated = { ...current, progressCount: progress };
         dbUpdateTask(updated);
         set(s => ({ tasks: withTaskReplaced(s.tasks, task.id, updated) }));
       }

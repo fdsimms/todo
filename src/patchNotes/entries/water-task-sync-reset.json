@@ -1,0 +1,1 @@
+{ "message": "Fixed a daily water task going back to 0 after syncing with another device that had no water logged that day. Water logged on one device now adds to the task's count instead of replacing it.", "date": "2026-12-03" }

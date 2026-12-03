@@ -3038,7 +3038,7 @@ function seedFoodLog(today: Date): void {
     useSettingsStore.getState().setWaterShortfallTasks(true);
     useSettingsStore.getState().setWaterShortfallTaskCategory('Health');
     setNutritionTarget('waterMl', 2500);
-    useTaskStore.getState().syncWaterQuotaTasks();
+    useTaskStore.getState().syncWaterQuotaTasks(null);
   }
 
   for (const meal of meals) {

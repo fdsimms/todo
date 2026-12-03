@@ -28,6 +28,7 @@ import { useSettingsStore } from './useSettingsStore';
 import { useHealthStore } from './useHealthStore';
 import { useTaskStore } from './useTaskStore';
 import { buildFoodLogEntry } from '../utils/foodLogEntry';
+import { waterTotalMl } from '../utils/waterLog';
 import { heldEntryDue } from '../utils/foodHold';
 import { cancelCheckInFor } from '../utils/checkInRecording';
 import {
@@ -492,15 +493,6 @@ type FoodLogSet = (
 ) => void;
 
 /**
- * Reconciles the water-quota tasks against today's food log total, once a
- * write has actually landed — the log-to-task half of the connection
- * `logHealthMetric: 'waterMl'` makes. See `syncWaterQuotaTasks`'s own doc
- * comment in `useTaskStore.ts` for what it does; this is only the choke
- * point that calls it. Skipped for anything backdated, which cannot change
- * what today's own total is, the same gate the Health re-read above it uses
- * and for the same reason.
- */
-/**
  * Puts a row into whichever of the three loaded windows its day falls inside,
  * and nothing else. Shared by `addEntry` and by undoing a delete, so a restored
  * row lands exactly where a fresh one would.
@@ -539,8 +531,10 @@ function restoreEntries(rows: FoodLogEntry[], get: () => FoodLogStore, set: Food
   // The meal strip's coins, taken back by the delete, come back with the rows.
   new Set(rows.map(r => r.dayKey)).forEach(day => useTaskStore.getState().syncMealStripCoins(day));
   const todayKey = dayKeyOf(getCurrentDayStart());
-  if (rows.some(r => r.dayKey === todayKey)) {
-    useTaskStore.getState().syncWaterQuotaTasks();
+  const today = rows.filter(r => r.dayKey === todayKey);
+  if (today.length > 0) {
+    const restoredMl = waterTotalMl(today);
+    useTaskStore.getState().syncWaterQuotaTasks(restoredMl === 0 ? null : { ml: restoredMl, byTaskId: null });
     useTaskStore.getState().syncSnackNudgeTasks();
     useTaskStore.getState().syncLimitWarningTasks();
     useTaskStore.getState().syncGoalTargetTasks();
@@ -588,13 +582,47 @@ function priorFields(entry: FoodLogEntry, patch: FoodLogPatch): FoodLogPatch {
   return before as FoodLogPatch;
 }
 
-function syncWaterQuotaTasksIfToday(dayKey: string): void {
+/**
+ * The task whose own tap is writing to the log right now, if any. Its unit is
+ * already counted on the task (`logQuotaUnit`, `unlogQuotaUnit`), so the water
+ * change this write reports must not move that task again.
+ */
+let writingTaskId: string | null = null;
+
+/**
+ * Runs a food log write on behalf of a task's own tap (`healthCompletionSync`).
+ * Water it changes still moves every other daily water target, just not this
+ * one, which counted its unit itself.
+ */
+export function writingForTask<T>(taskId: string, write: () => T): T {
+  const outer = writingTaskId;
+  writingTaskId = taskId;
+  try {
+    return write();
+  } finally {
+    writingTaskId = outer;
+  }
+}
+
+/**
+ * The passes that read the food log, run once a write has landed: the
+ * log-to-task half of the connection `logHealthMetric: 'waterMl'` makes among
+ * them (`syncWaterQuotaTasks`; this is only the choke point that calls it).
+ * Skipped for anything backdated, which cannot change today's own total.
+ *
+ * `waterMl` gives the signed millilitres this write moved today's water by,
+ * from the rows it added, revised or removed, so a water target moves by what
+ * changed rather than being set to this device's total (`waterQuotaProgress.ts`).
+ * Read only once the day is known to be today.
+ */
+function syncWaterQuotaTasksIfToday(dayKey: string, waterMl: () => number): void {
   // Any day, unlike the passes below: food logged into last night's dinner
   // the next morning is that meal eaten, and the strip pays for it. A no-op
   // unless Today shows the meal strip.
   useTaskStore.getState().syncMealStripCoins(dayKey);
   if (dayKey !== dayKeyOf(getCurrentDayStart())) return;
-  useTaskStore.getState().syncWaterQuotaTasks();
+  const changeMl = waterMl();
+  useTaskStore.getState().syncWaterQuotaTasks(changeMl === 0 ? null : { ml: changeMl, byTaskId: writingTaskId });
   // The snack suggestion reads the same log, so a write that lands is also the
   // moment it should come on or go away.
   useTaskStore.getState().syncSnackNudgeTasks();
@@ -856,7 +884,7 @@ export const useFoodLogStore = create<FoodLogStore>((set, get, api) => withBatch
     // nothing, so there is nothing to retract" means. It does need *saying*,
     // for the one outcome a person can act on — see `recordHealthWrite`.
     void logFoodEntryToHealth(entry).then(result => recordHealthWrite(entry, result, set));
-    syncWaterQuotaTasksIfToday(entry.dayKey);
+    syncWaterQuotaTasksIfToday(entry.dayKey, () => waterTotalMl([entry]));
 
     if (opts?.undoable !== false) {
       get().setLastAction({
@@ -947,7 +975,7 @@ export const useFoodLogStore = create<FoodLogStore>((set, get, api) => withBatch
       return;
     }
 
-    syncWaterQuotaTasksIfToday(updated.dayKey);
+    syncWaterQuotaTasksIfToday(updated.dayKey, () => waterTotalMl([updated]) - waterTotalMl([current]));
 
     const stale = current.healthSampleIds;
     void (async () => {
@@ -1077,7 +1105,7 @@ export const useFoodLogStore = create<FoodLogStore>((set, get, api) => withBatch
       // count negative and make the screen vanish while it still holds entries.
       totalCount: Math.max(0, s.totalCount - 1),
     }));
-    if (removed) syncWaterQuotaTasksIfToday(removed.dayKey);
+    if (removed) syncWaterQuotaTasksIfToday(removed.dayKey, () => -waterTotalMl([removed]));
     // "How do you feel after this?" is about a meal that is gone now; without
     // this the notification still arrived and the tap found nothing to ask.
     if (removed) cancelCheckInFor('food', id);
@@ -1114,7 +1142,8 @@ export const useFoodLogStore = create<FoodLogStore>((set, get, api) => withBatch
     // and the passes that read today's log when it was today's. Only the
     // second half was here, so "Forget all" on a saved-meal tray left the
     // coin paid for a lunch that was no longer in the log.
-    new Set(removed.map(e => e.dayKey)).forEach(syncWaterQuotaTasksIfToday);
+    new Set(removed.map(e => e.dayKey)).forEach(day =>
+      syncWaterQuotaTasksIfToday(day, () => -waterTotalMl(removed.filter(e => e.dayKey === day))));
     if (removed.length > 0) {
       get().setLastAction({
         label: removed.length === 1 ? `Deleted “${removed[0].label}”` : `${removed.length} entries deleted`,

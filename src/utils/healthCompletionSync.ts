@@ -1,6 +1,6 @@
 import type { NutrientKey, Task } from '../types';
 import { useSettingsStore } from '../store/useSettingsStore';
-import { useFoodLogStore } from '../store/useFoodLogStore';
+import { useFoodLogStore, writingForTask } from '../store/useFoodLogStore';
 import { isDemoModeActive } from './demoState';
 import { dbGetFoodLogEntries } from '../db/database';
 import { getLogicalDayKey } from './dateUtils';
@@ -41,9 +41,11 @@ import { nutrientHelping, nutrientOnlyEntryOf } from './nutrientLog';
  * **Water's connection runs the other way too.** `useTaskStore`'s
  * `syncWaterQuotaTasks` is the log-to-task half, called from
  * `useFoodLogStore`'s own `addEntry`/`reviseEntry`/`removeEntry` whenever
- * today's water changes for any reason, and reconciles a daily water-quota
- * task's `progressCount` to the food log's total. Only water has that half:
+ * today's water changes for any reason, and moves a daily water-quota task's
+ * `progressCount` by the units that change crossed. Only water has that half:
  * other nutrients aren't a count of identical units a day's log can finish.
+ * The writes here go through `writingForTask`, so the task whose tap made one
+ * (and already counted its unit) isn't moved by it a second time.
  */
 export async function logTaskHealthValue(task: Task): Promise<boolean> {
   // Same guard every device write in this app makes — demo-seeded fiction
@@ -63,6 +65,7 @@ export async function logTaskHealthValue(task: Task): Promise<boolean> {
   }
 
   return logTaskNutrientToFoodLog(
+    task.id,
     task.logHealthMetric,
     task.logHealthAmount,
     task.completedAt ? new Date(task.completedAt) : new Date(),
@@ -74,7 +77,7 @@ export async function logTaskHealthValue(task: Task): Promise<boolean> {
  * than writing a second Health sample beside it. Creates the entry on the
  * day's first one.
  */
-function logTaskNutrientToFoodLog(key: NutrientKey, amount: number, at: Date): boolean {
+function logTaskNutrientToFoodLog(taskId: string, key: NutrientKey, amount: number, at: Date): boolean {
   const dayKey = getLogicalDayKey(at);
   const existing = nutrientOnlyEntryOf(dbGetFoodLogEntries(dayKey, dayKey), key);
   const total = (existing?.nutrition.amounts[key] ?? 0) + amount;
@@ -82,20 +85,22 @@ function logTaskNutrientToFoodLog(key: NutrientKey, amount: number, at: Date): b
   if (!built) return false;
 
   const { addEntry, reviseEntry } = useFoodLogStore.getState();
-  if (existing) {
-    reviseEntry(existing.id, built);
-  } else {
-    addEntry({
-      ...built,
-      grams: null,
-      slot: null,
-      recipeId: null,
-      itemId: null,
-      productId: null,
-      mealPlanEntryId: null,
-      at,
-    });
-  }
+  writingForTask(taskId, () => {
+    if (existing) {
+      reviseEntry(existing.id, built);
+    } else {
+      addEntry({
+        ...built,
+        grams: null,
+        slot: null,
+        recipeId: null,
+        itemId: null,
+        productId: null,
+        mealPlanEntryId: null,
+        at,
+      });
+    }
+  });
   return true;
 }
 
@@ -105,14 +110,12 @@ function logTaskNutrientToFoodLog(key: NutrientKey, amount: number, at: Date): b
  * when a quota task's tap is undone.
  *
  * Left unfixed, an undone tap would decrement the task's `progressCount` while
- * the food log kept the amount it had already logged (and, for water,
- * `syncWaterQuotaTasks` would read that unchanged total back and bump
- * `progressCount` up again, undoing the undo).
+ * the food log kept the amount it had already logged.
  *
  * Deletes the row outright once the total would fall to zero or below,
  * matching `nutrientHelping`'s own "delete rather than store a zero" contract.
  */
-export function unlogTaskNutrientFromFoodLog(key: NutrientKey, amount: number, at: Date): void {
+export function unlogTaskNutrientFromFoodLog(taskId: string, key: NutrientKey, amount: number, at: Date): void {
   // Gated as the log is: with the switch off the tap never logged anything, and
   // an undo must not take the person's own entry down by that amount.
   if (isDemoModeActive() || !useSettingsStore.getState().healthWriteEnabled) return;
@@ -122,9 +125,8 @@ export function unlogTaskNutrientFromFoodLog(key: NutrientKey, amount: number, a
   const total = (existing.nutrition.amounts[key] ?? 0) - amount;
   const built = nutrientHelping(key, total, at);
   const { reviseEntry, removeEntry } = useFoodLogStore.getState();
-  if (!built) {
-    removeEntry(existing.id);
-    return;
-  }
-  reviseEntry(existing.id, built);
+  writingForTask(taskId, () => {
+    if (!built) removeEntry(existing.id);
+    else reviseEntry(existing.id, built);
+  });
 }
