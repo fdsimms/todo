@@ -2333,7 +2333,11 @@ lands. The rules are in `src/utils/frankiTasks.ts`.
   spent by writing it, ready once Franki says it's `done`, and yesterday's goes at the first pass of
   the new day. A language Franki stops listing (set to Off there) has its task taken away. A server
   that doesn't send the list (`readToday` null) gets nothing written or taken away, which is not
-  the same as an empty list. `frankiReadTasks` switches all of them off inside the generator.
+  the same as an empty list. **Neither does a server whose study day isn't this app's**
+  (`frankiDayMatchesLogicalDay`: its `day_ends_at` is more than two hours from this day's end): with
+  no `TZ` in its .env the server rolls its day over at 11 PM Eastern and picks a new rotation
+  language then, and this app would write that pick into a day that still has hours to run.
+  `frankiReadTasks` switches all of them off inside the generator.
   Which languages is set in Franki's Settings, Read & Listen, Daily reading tasks, not here: the
   `frankiReadLanguages` and `frankiReadRotateCount` settings this app had were removed.
   - **A task from before this** (`read:<day>`, no language) is deleted at the first pass and its
