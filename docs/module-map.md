@@ -918,6 +918,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/hooks/useCookModeLink.ts` — useCookModeLink
 - `src/hooks/useCopyToClipboard.ts` — COPIED_TICK_MS, useCopyToClipboard
 - `src/hooks/useCurrentSavedMeals.ts` — useCurrentSavedMeals
+- `src/hooks/useCurrentTab.ts` — useCurrentTab
 - `src/hooks/useDebouncedValue.ts` — useDebouncedValue
 - `src/hooks/useDeletedDoseUndo.ts` — useDeletedDoseUndo
 - `src/hooks/useDestinationForecast.ts` — DestinationForecastLines, useDestinationForecast

@@ -11,7 +11,7 @@ import { useNavMenuOptions } from '../hooks/useNavMenuOptions';
 import { useAskClaudeReady } from '../hooks/useAskClaudeReady';
 import { useActionMenu } from '../hooks/useActionMenu';
 import { arrangeMenuRows, hubEntryRoute, visibleMenuRows, type NavMenuRow } from '../utils/navHubs';
-import { currentTabName } from '../navigation/navigationRef';
+import { useCurrentTab } from '../hooks/useCurrentTab';
 import { tipsFor } from '../utils/tips';
 import { haptics } from '../utils/haptics';
 import type { ActionMenuAction } from './ActionMenu';
@@ -55,7 +55,7 @@ export function SidebarRail({ activeTab, onNavigate, onOpenSettings, onOpenAskCl
     [menuOptions, menuArrangement],
   );
   const hubMenu = useActionMenu();
-  const currentRoute = currentTabName() ?? activeTab;
+  const currentRoute = useCurrentTab(activeTab);
 
   const isActive = (row: NavMenuRow) =>
     row.kind === 'screen'

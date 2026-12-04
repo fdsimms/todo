@@ -91,6 +91,11 @@ to know:
   reads `useBottomBarHeight`, which is zero while the sidebar shows. Reading `TAB_BAR_HEIGHT`
   directly would hang those a bar's height above an empty edge, so `noFixedTabBarHeight.test.ts`
   fails the build on it.
+- **The lit row follows the navigator, not a prop** (`useCurrentTab`). The sidebar and its rail are always on
+  screen, so they can't read the current tab once when they open, as the drawer did, and `activeTab` is set
+  before a sidebar tap navigates and again, unchanged, after it: reading the tab while rendering for that
+  prop left the highlight a screen behind. The hook subscribes to the focused route, which changes on every
+  navigation, and reads the tab from the state it landed on.
 - **Crossing the breakpoint** closes a drawer left open (`AppNavigator`'s effect), and the window is
   resizable, so nothing may cache which side of it it was on.
 
