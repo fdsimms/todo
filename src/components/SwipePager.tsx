@@ -56,8 +56,14 @@ export function SwipePager({
   latest.current = { onPrev, onNext, enabled, width, reduceMotion };
 
   const responder = useMemo(() => {
+    // Opacity comes back too: a drag that starts while a page turn is still
+    // sliding stops that animation partway (its `parallel` stops together),
+    // and a spring on `x` alone left the page at 0 opacity, a blank body.
     const springBack = () => {
-      Animated.spring(x, { toValue: 0, ...animation.spring.snappy, useNativeDriver: true }).start();
+      Animated.parallel([
+        Animated.spring(x, { toValue: 0, ...animation.spring.snappy, useNativeDriver: true }),
+        Animated.timing(opacity, { toValue: 1, duration: animation.duration.fast, useNativeDriver: true }),
+      ]).start();
     };
     return PanResponder.create({
       onMoveShouldSetPanResponder: (_e, g) =>
