@@ -179,7 +179,15 @@ export function confirmChangeRequest(preview: AskPreview): Record<string, unknow
   };
 }
 
-export type ConfirmOutcome = { ok: true; batchId: string | null } | { ok: false; reason: string };
+/**
+ * What the server sent back for a confirm whose preview had expired: it made
+ * the preview again from the request it kept, and wrote nothing
+ * (`previewAgain`, mcp/src/confirmWrites.ts). `sameAsBefore` is whether it
+ * would still do what the card showed.
+ */
+export interface FreshPreview { confirmToken: string; willDo: string[]; sameAsBefore: boolean }
+
+export type ConfirmOutcome = { ok: true; batchId: string | null } | { ok: false; reason: string; fresh?: FreshPreview };
 
 /**
  * The server's answer to `confirmChangeRequest`. It may come back as plain
@@ -207,8 +215,18 @@ export function readConfirmResponse(body: string): ConfirmOutcome {
   } catch {
     return message.result?.isError === true ? { ok: false, reason: text } : { ok: true, batchId: null };
   }
-  const v = value as { error?: unknown; batchId?: unknown };
+  const v = value as { error?: unknown; batchId?: unknown; preview?: unknown; confirmToken?: unknown; willDo?: unknown; sameAsBefore?: unknown };
   if (v && typeof v.error === 'string') return { ok: false, reason: v.error };
+  // A preview, not a write: the token had expired, so nothing was changed.
+  if (v && v.preview === true) {
+    const fresh = typeof v.confirmToken === 'string' && Array.isArray(v.willDo)
+      ? { confirmToken: v.confirmToken, willDo: v.willDo.filter((l): l is string => typeof l === 'string'), sameAsBefore: v.sameAsBefore === true }
+      : undefined;
+    const reason = fresh && !fresh.sameAsBefore
+      ? 'That preview is more than 15 minutes old, and what it would do has changed since.'
+      : 'That preview is more than 15 minutes old, so it is no longer valid.';
+    return { ok: false, reason, ...(fresh ? { fresh } : {}) };
+  }
   return { ok: true, batchId: v && typeof v.batchId === 'string' ? v.batchId : null };
 }
 
@@ -232,10 +250,11 @@ export function doneLine(preview: AskPreview): string {
 
 /**
  * The server's refusal of a confirm, for a person. Its own sentences are
- * written for the model (they name `preview_change`), so the three a person
+ * written for the model (they name `preview_change`), so the four a person
  * can meet are said again in the sheet's terms.
  */
 export function confirmRefusalText(reason: string): string {
+  if (/has changed since/i.test(reason)) return 'This change is more than 15 minutes old, and it would do something different now, so it wasn’t made. Ask again for a fresh one.';
   if (/more than 15 minutes old/i.test(reason)) return 'This change is more than 15 minutes old, so it wasn’t made. Ask again for a fresh one.';
   if (/already used/i.test(reason)) return 'This change was already made.';
   if (/no preview has that/i.test(reason)) return 'Your server no longer has this change, so it wasn’t made. Ask again for a fresh one.';

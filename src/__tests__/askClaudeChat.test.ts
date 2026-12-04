@@ -143,6 +143,18 @@ describe('readConfirmResponse', () => {
   it('says so when the answer cannot be read (an HTML error page, say)', () => {
     expect(readConfirmResponse('<html>Bad Request</html>')).toEqual({ ok: false, reason: expect.stringMatching(/could not be read/) });
   });
+
+  it('reads a preview made again for an expired token as nothing written, with the new token', () => {
+    const again = (sameAsBefore: boolean) => rpc(JSON.stringify({ preview: true, willDo: ['Log "Doubles"'], confirmToken: 't2', expired: true, sameAsBefore }));
+    expect(readConfirmResponse(again(true))).toEqual({
+      ok: false,
+      reason: expect.stringMatching(/more than 15 minutes old/),
+      fresh: { confirmToken: 't2', willDo: ['Log "Doubles"'], sameAsBefore: true },
+    });
+    const moved = readConfirmResponse(again(false));
+    expect(moved).toMatchObject({ ok: false, fresh: { sameAsBefore: false } });
+    expect(moved.ok ? '' : confirmRefusalText(moved.reason)).toMatch(/would do something different now/);
+  });
 });
 
 describe('previewNote and doneLine', () => {

@@ -97,22 +97,31 @@ export async function confirmPreview(preview: AskPreview): Promise<ConfirmOutcom
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), CONFIRM_TIMEOUT_MS);
   try {
-    const response = await fetch(mcpUrl, {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        accept: 'application/json, text/event-stream',
-        authorization: `Bearer ${writeToken}`,
-      },
-      body: JSON.stringify(confirmChangeRequest(preview)),
-      // Cast for the reason httpSyncTransport.ts gives.
-      signal: controller.signal as unknown as RequestInit['signal'],
-    });
-    if (response.status === 401 || response.status === 403) {
-      return { ok: false, reason: 'Your server didn’t accept the write token. Check it in Settings, Privacy & AI, under Ask Claude.' };
+    const send = async (change: AskPreview): Promise<ConfirmOutcome> => {
+      const response = await fetch(mcpUrl, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          accept: 'application/json, text/event-stream',
+          authorization: `Bearer ${writeToken}`,
+        },
+        body: JSON.stringify(confirmChangeRequest(change)),
+        // Cast for the reason httpSyncTransport.ts gives.
+        signal: controller.signal as unknown as RequestInit['signal'],
+      });
+      if (response.status === 401 || response.status === 403) {
+        return { ok: false, reason: 'Your server didn’t accept the write token. Check it in Settings, Privacy & AI, under Ask Claude.' };
+      }
+      if (!response.ok) return { ok: false, reason: `Your server answered with an error (${response.status}), so nothing changed. Try again.` };
+      return readConfirmResponse(await response.text());
+    };
+    let outcome = await send(preview);
+    // A card confirmed after its preview expired gets the preview made again
+    // instead of a write. When it would still do exactly what the card shows,
+    // the tap is the yes for it: send the new token once.
+    if (!outcome.ok && outcome.fresh?.sameAsBefore) {
+      outcome = await send({ ...preview, confirmToken: outcome.fresh.confirmToken, willDo: outcome.fresh.willDo });
     }
-    if (!response.ok) return { ok: false, reason: `Your server answered with an error (${response.status}), so nothing changed. Try again.` };
-    const outcome = readConfirmResponse(await response.text());
     return outcome.ok ? outcome : { ok: false, reason: confirmRefusalText(outcome.reason) };
   } catch (e) {
     if (e instanceof Error && e.name === 'AbortError') {

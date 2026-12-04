@@ -4293,7 +4293,9 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
       : visibility.isQuotaTask(task)
         ? [medication.medicationFor(task)].filter(d => d !== null)
         : medication.medicationsFor(task);
-    const doseAt = new Date();
+    // At the completion's own moment, as the app's completeTask logs it: a
+    // completion recorded after the fact (completedAt) took its dose now.
+    const doseAt = options?.completedAt ? new Date(options.completedAt) : new Date();
     for (const dose of doses) useMedicationStore.getState().addLog({ ...dose, taskId: id, at: doseAt, useUsualDose: true });
 
     // Coins, kept for the same reason: the ledger is a record, and a task
