@@ -5,12 +5,16 @@ import type { FoodLogEntry } from '../types';
 // this without that chain (`noEagerDatabaseImport.test.ts`).
 
 /**
- * How long an entry logged before it was eaten waits for a confirm before the
- * phone writes it to Health anyway. Long enough to finish the meal and say how
- * much was eaten; short enough that a forgotten entry still reaches Health the
- * same day.
+ * How long a new entry waits for a confirm before the phone writes it to
+ * Health anyway. Every entry the sheet logs is held by default, so this is
+ * the usual delay between logging and Health: long enough to finish the meal
+ * and correct the amount, short enough that a forgotten entry still reaches
+ * Health the same day.
  */
-export const HELD_RELEASE_HOURS = 4;
+export const HELD_RELEASE_HOURS = 1;
+
+/** The wait in words for copy: "an hour", "2 hours". */
+export const HELD_RELEASE_WORDS = HELD_RELEASE_HOURS === 1 ? 'an hour' : `${HELD_RELEASE_HOURS} hours`;
 
 /** When an entry logged at `loggedAt` is let go to Health if nobody confirms it. */
 export function heldUntilFor(loggedAt: Date): string {
