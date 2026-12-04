@@ -13,6 +13,9 @@ import type { FoodLogEntry } from '../types';
  */
 export const HELD_RELEASE_HOURS = 1;
 
+/** The wait in words for copy: "an hour", "2 hours". */
+export const HELD_RELEASE_WORDS = HELD_RELEASE_HOURS === 1 ? 'an hour' : `${HELD_RELEASE_HOURS} hours`;
+
 /** When an entry logged at `loggedAt` is let go to Health if nobody confirms it. */
 export function heldUntilFor(loggedAt: Date): string {
   return new Date(loggedAt.getTime() + HELD_RELEASE_HOURS * 3_600_000).toISOString();

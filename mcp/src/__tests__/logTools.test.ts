@@ -145,6 +145,19 @@ describe('logFood', () => {
     expect(logged.note).toMatch(/Do not say it is in Health/);
   });
 
+  it('holds an entry by default, and writes it through the phone only when hold is false', () => {
+    const held = logFood(replica, { label: 'Toast', amounts: { calorieKcal: 120 }, apply: true });
+    const eaten = logFood(replica, { label: 'Soup', amounts: { calorieKcal: 200 }, hold: false, apply: true });
+    const entries = replica.foodLogEntries('2000-01-01', '2100-01-01');
+    const heldEntry = entries.find(e => e.id === held.id);
+    const eatenEntry = entries.find(e => e.id === eaten.id);
+    expect(heldEntry?.healthHeldUntil).toEqual(expect.any(String));
+    expect(heldEntry?.healthWritePending).toBeFalsy();
+    expect(eatenEntry?.healthHeldUntil).toBeFalsy();
+    expect(eatenEntry?.healthWritePending).toBe(true);
+    expect(eaten.note).toMatch(/next time the app is opened/);
+  });
+
   it('keeps a breakdown on the entry, previews it, and says when a part was dropped', () => {
     const parts: { label: string; amounts: Record<string, number> }[] = [
       { label: 'Birch beer', amounts: { calorieKcal: 250, vibes: 1 } },

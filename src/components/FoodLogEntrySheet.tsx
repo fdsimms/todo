@@ -150,7 +150,7 @@ import { TextField } from './TextField';
 import { OTHER_UNIT_KEY, UnitMenuChip } from './UnitMenuChip';
 import { ChoiceMenuChip } from './ChoiceMenuChip';
 import { HelpText } from './HelpText';
-import { HELD_RELEASE_HOURS } from '../utils/foodHold';
+import { HELD_RELEASE_WORDS } from '../utils/foodHold';
 import { CheckInFields } from './CheckInFields';
 import { allowCheckInNotification, startCheckIn } from '../utils/checkInRecording';
 import { defaultWaitMinutes } from '../utils/checkIns';
@@ -3037,7 +3037,7 @@ export function FoodLogEntrySheet({
                 <View style={styles.holdText}>
                   <Text style={styles.holdLabel}>Hold from Apple Health</Text>
                   <HelpText style={styles.hint}>
-                    {`Confirm it once you’ve eaten, or it’s sent ${HELD_RELEASE_HOURS === 1 ? 'an hour' : `${HELD_RELEASE_HOURS} hours`} after you log it.`}
+                    {`Confirm it once you’ve eaten, or it’s sent ${HELD_RELEASE_WORDS} after you log it.`}
                   </HelpText>
                 </View>
                 <Toggle value={holdFromHealth} />
