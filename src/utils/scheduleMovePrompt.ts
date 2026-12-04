@@ -20,6 +20,8 @@ const sameSegments = (a: TimeOfDay[], b: TimeOfDay[]) => a.length === b.length &
  * date". Cancel calls nothing, so the caller's picker or selection is still
  * there to try another date from. Shared by a row's own date picker and the
  * bulk bar's When, which are the same gesture and have to ask the same thing.
+ * `onCancel` is for a caller whose picker is still open behind the alert and
+ * must be unlocked again (the row's, see WhenPicker's `release`).
  *
  * One task gets its two real next dates on the buttons, since that is the
  * whole difference between the answers. Several get one question for all of
@@ -29,6 +31,7 @@ export function confirmScheduleMove(
   tasks: Task[],
   date: Date | null,
   proceed: (restart: boolean) => void,
+  onCancel?: () => void,
 ): void {
   const asked = tasks
     .map(task => ({ task, choice: pullForwardChoice(task, date) }))
@@ -45,7 +48,7 @@ export function confirmScheduleMove(
       [
         { text: `Next on ${day(choice.keepNext)}`, onPress: () => proceed(false) },
         { text: `Next on ${day(choice.restartNext)}`, onPress: () => proceed(true) },
-        { text: BUTTON_LABEL.cancel, style: 'cancel' },
+        { text: BUTTON_LABEL.cancel, style: 'cancel', onPress: onCancel },
       ],
     );
     return;
@@ -56,7 +59,7 @@ export function confirmScheduleMove(
     [
       { text: 'Keep schedules', onPress: () => proceed(false) },
       { text: `Count from ${day(date)}`, onPress: () => proceed(true) },
-      { text: BUTTON_LABEL.cancel, style: 'cancel' },
+      { text: BUTTON_LABEL.cancel, style: 'cancel', onPress: onCancel },
     ],
   );
 }
@@ -76,6 +79,7 @@ export function confirmSegmentScope(
   tasks: Task[],
   timeSegments: TimeOfDay[],
   proceed: (scope: 'occurrence' | 'series') => void,
+  onCancel?: () => void,
 ): void {
   const asked = tasks.filter(
     t => (t.recurrenceType !== 'none' || !!t.seriesId) && !sameSegments(t.timeSegments ?? [], timeSegments),
@@ -96,7 +100,7 @@ export function confirmSegmentScope(
     [
       { text: isSeries ? 'This date' : one ? 'This task' : 'These tasks', onPress: () => proceed('occurrence') },
       { text: isSeries ? 'This and later dates' : one ? 'This and future tasks' : 'These and future tasks', onPress: () => proceed('series') },
-      { text: BUTTON_LABEL.cancel, style: 'cancel' },
+      { text: BUTTON_LABEL.cancel, style: 'cancel', onPress: onCancel },
     ],
   );
 }

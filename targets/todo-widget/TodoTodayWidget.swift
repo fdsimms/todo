@@ -177,7 +177,7 @@ struct TaskRowView: View {
             // Rounded square, matching the app's checkbox — .continuous
             // is the same superellipse RN draws with borderCurve.
             RoundedRectangle(cornerRadius: 5, style: .continuous)
-                .stroke(palette.separator, lineWidth: 2)
+                .stroke(palette.textTertiary, lineWidth: 2)
             if isDone {
                 RoundedRectangle(cornerRadius: 5, style: .continuous)
                     .fill(palette.done)

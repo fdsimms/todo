@@ -12,6 +12,8 @@ import {
   panelFormFrom,
   readPanelNumber,
   servingWeightToGrams,
+  preferPerServing,
+  switchPanelBasis,
   type PanelForm,
 } from '../utils/nutritionPanelForm';
 import type { FoodNutrition } from '../types';
@@ -477,5 +479,110 @@ describe('the serving volume on the form', () => {
     const stored = panel({ basis: 'per100ml', servingText: '1 can', servingMl: 330 });
     expect(buildPanelNutrition(typed('1 can'), stored, NOW)?.servingMl).toBe(330);
     expect('servingMl' in buildPanelNutrition(typed('1 bottle'), stored, NOW)!).toBe(false);
+  });
+});
+
+describe('moving the basis selector', () => {
+  const per100 = (extra: FormOverrides = {}) =>
+    form({ basis: 'per100g', servingGrams: '120', amounts: { calorieKcal: '83.3333', carbsG: '33.3333', fatG: '0' }, ...extra });
+
+  it('converts per 100 g to per serving using the serving weight', () => {
+    const { form: next, note } = switchPanelBasis(per100(), 'perServing');
+    expect(next.basis).toBe('perServing');
+    expect(next.amounts.calorieKcal).toBe('100');
+    expect(next.amounts.carbsG).toBe('40');
+    expect(next.amounts.fatG).toBe('0');
+    expect(note).toBe('Converted using the 120 g serving.');
+  });
+
+  it('converts per serving to per 100 g', () => {
+    const { form: next } = switchPanelBasis(form({ basis: 'perServing', servingGrams: '120', amounts: { calorieKcal: '100' } }), 'per100g');
+    expect(next.amounts.calorieKcal).toBe('83.3333');
+  });
+
+  it('comes back to the same figure after a round trip', () => {
+    const there = switchPanelBasis(form({ basis: 'perServing', servingGrams: '120', amounts: { calorieKcal: '100' } }), 'per100g').form;
+    expect(switchPanelBasis(there, 'perServing').form.amounts.calorieKcal).toBe('100');
+  });
+
+  it('leaves a blank figure blank rather than writing a zero', () => {
+    const { form: next } = switchPanelBasis(per100(), 'perServing');
+    expect(next.amounts.transFatG).toBe('');
+  });
+
+  it('keeps the figures and says why when there is no serving weight', () => {
+    const { form: next, note } = switchPanelBasis(per100({ servingGrams: '' }), 'perServing');
+    expect(next.basis).toBe('perServing');
+    expect(next.amounts.calorieKcal).toBe('83.3333');
+    expect(note).toBe('Figures not changed. Enter the serving weight to convert them.');
+  });
+
+  it('treats a serving weight of zero as no weight', () => {
+    expect(switchPanelBasis(per100({ servingGrams: '0' }), 'perServing').form.amounts.calorieKcal).toBe('83.3333');
+  });
+
+  it('converts per serving and per 100 ml using the serving volume', () => {
+    const base = form({ basis: 'perServing', servingText: '1 cup (240 ml)', amounts: { calorieKcal: '120' } });
+    const { form: next, note } = switchPanelBasis(base, 'per100ml');
+    expect(next.amounts.calorieKcal).toBe('50');
+    expect(note).toBe('Converted using the 240 ml serving.');
+  });
+
+  it('reads a volume unit in the serving size, not only milliliters', () => {
+    const { form: next, note } = switchPanelBasis(form({ basis: 'perServing', servingText: '1 cup', amounts: { calorieKcal: '120' } }), 'per100ml');
+    expect(next.amounts.calorieKcal).toBe('50.7207');
+    expect(note).toBe('Converted using the 236.59 ml serving.');
+  });
+
+  it('keeps the figures and says why when the serving has no volume', () => {
+    const { form: next, note } = switchPanelBasis(form({ basis: 'perServing', servingText: '1 bar', amounts: { calorieKcal: '120' } }), 'per100ml');
+    expect(next.amounts.calorieKcal).toBe('120');
+    expect(note).toMatch(/^Figures not changed\. Include the volume/);
+  });
+
+  it('never converts between grams and milliliters', () => {
+    const { form: next, note } = switchPanelBasis(per100(), 'per100ml');
+    expect(next.basis).toBe('per100ml');
+    expect(next.amounts.calorieKcal).toBe('83.3333');
+    expect(note).toMatch(/can’t be converted into each other/);
+  });
+
+  it('refuses the whole conversion when one figure is unreadable', () => {
+    const { form: next, note } = switchPanelBasis(per100({ amounts: { calorieKcal: '83.3333', fatG: 'abt 2' } }), 'perServing');
+    expect(next.amounts.calorieKcal).toBe('83.3333');
+    expect(note).toBe('Figures not changed. One of the figures isn’t a number.');
+  });
+
+  it('says nothing when nothing was typed, and nothing when the basis did not move', () => {
+    expect(switchPanelBasis(form({ servingGrams: '120' }), 'per100g').note).toBeNull();
+    const same = per100();
+    expect(switchPanelBasis(same, 'per100g')).toEqual({ form: same, note: null, converted: false });
+  });
+});
+
+describe('showing a filled form per serving', () => {
+  const filled = (extra: FormOverrides = {}) =>
+    form({ basis: 'per100g', servingGrams: '30', amounts: { calorieKcal: '480', fatG: '21' }, ...extra });
+
+  it('converts a per 100 g fill when the serving weight is known', () => {
+    const { form: next, note } = preferPerServing(filled());
+    expect(next.basis).toBe('perServing');
+    expect(next.amounts.calorieKcal).toBe('144');
+    expect(note).toBe('Converted using the 30 g serving.');
+  });
+
+  it('leaves a fill with no serving weight per 100 g, with no note', () => {
+    const start = filled({ servingGrams: '' });
+    expect(preferPerServing(start)).toEqual({ form: start, note: null, converted: false });
+  });
+
+  it('leaves a per 100 ml fill alone when the serving has no volume', () => {
+    const start = filled({ basis: 'per100ml', servingText: '1 can' });
+    expect(preferPerServing(start).form.basis).toBe('per100ml');
+  });
+
+  it('leaves a per serving fill alone', () => {
+    const start = form({ basis: 'perServing', amounts: { calorieKcal: '100' } });
+    expect(preferPerServing(start).form).toBe(start);
   });
 });

@@ -194,9 +194,7 @@ import {
   frankiReadUrl,
   FRANKI_REVIEW_URL,
   frankiCardsLeft,
-  frankiCramCheckOffTitle,
-  frankiCramCheckOffUrl,
-  frankiCramDoneSourceId,
+  isLegacyFrankiCramDone,
   frankiCramPlan,
   frankiCramTaskTitle,
   frankiCramTaskUrl,
@@ -555,6 +553,7 @@ import { isWakeUpTaskStale, matchedWakeUp, wakeUpInputs, wakeUpSourceOf, wakeUpT
 import {
   isTravelTaskStale,
   travelOccurrenceMovedAway,
+  travelEventsOnePerGroup,
   matchedTravelTasks,
   travelOriginKey,
   travelSourceOf,
@@ -9014,16 +9013,20 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
     const nowMs = now.getTime();
 
     const handled = pruneHandledEventTasks(settings.travelTaskHandled, now);
+    // One event on several calendars is one trip: the copies that don't stand for
+    // their group read as stale below, so rows already written for them are cleared.
+    const tripEvents = travelEventsOnePerGroup(
+      calendar.events, now, settings.travelEventPrefs, settings.mergeDuplicateEvents);
 
     liveGeneratedTasksOfKind(openTasksOf(get().tasks), 'travel')
       .filter(task => {
         const sourceId = travelSourceOf(task);
         if (!sourceId) return true;
-        if (!isTravelTaskStale(sourceId, calendar.events, now, settings.travelEventPrefs)) return false;
+        if (!isTravelTaskStale(sourceId, tripEvents, now, settings.travelEventPrefs)) return false;
         // Cleared by a device that matched it, or by one whose own read shows the
         // occurrence moved off its start (a row another device wrote).
         return matchedHere(sourceId, handled)
-          || travelOccurrenceMovedAway(sourceId, calendar.events, calendar.windowStart, calendar.windowEnd);
+          || travelOccurrenceMovedAway(sourceId, tripEvents, calendar.windowStart, calendar.windowEnd);
       })
       .forEach(task => {
         // A row cleared because its event was turned off, moved, cancelled or lost
@@ -9058,7 +9061,7 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
         byCalendar: settings.travelLeadByCalendar,
         arriveEarlyMinutes: settings.travelArriveEarlyMinutes,
       },
-      eventsWithSharedKeys(calendar.events), now, horizonEnd, handled, estimated, settings.travelEventPrefs);
+      eventsWithSharedKeys(tripEvents), now, horizonEnd, handled, estimated, settings.travelEventPrefs);
     // Read only while the switch is on, so turning it off takes the notes off
     // on the next sweep even if a snapshot is still held.
     const transit = settings.transitAlerts ? useTransitStore.getState().snapshot : null;
@@ -9939,6 +9942,11 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
       }
     });
 
+    // The check-off task for a cram's words is gone: an earlier version's rows are taken away.
+    liveGeneratedTasksOfKind(openTasksOf(get().tasks), 'franki')
+      .filter(isLegacyFrankiCramDone)
+      .forEach(task => deleteGeneratedTaskQuietly(task.id));
+
     if (!settings.frankiTasks) return;
     if (!settings.frankiTaskCategory) return;
     // At the top and spending nothing, so the first pass after a trip picks
@@ -10123,44 +10131,34 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
       });
     }
 
-    // ==== crams: the day's step while one runs, then check off the words used ====
+    // ==== crams: the day's step while one runs ====
     // Franki sends its crams, each with its step for the day, to its server while
     // its "Share today's counts and crams" is on. A server that never had them
     // (`crams` null) gets no cram task written or taken away.
     const crams = snapshot.crams;
     if (crams) {
-      const listed = crams.map(c => c.id);
       const byId = new Map(crams.map(c => [c.id, c]));
       // The crams Franki lists, and any that still have a task here (one it stopped listing goes).
       const cramIds = new Set([
-        ...listed,
-        ...[...liveOf('cram'), ...liveOf('cramDone')].flatMap(task => frankiCramTaskId(task) ?? []),
+        ...byId.keys(),
+        ...liveOf('cram').flatMap(task => frankiCramTaskId(task) ?? []),
       ]);
       cramIds.forEach(id => {
         const cram = byId.get(id);
         const plan = cram
           ? frankiCramPlan({ cram, now, dayStart, spent: settings.frankiCramSpent, todayKey })
-          : { keepPractice: false, writePractice: false, keepCheckOff: false, writeCheckOff: false };
-        // The latest record, since another cram's task may have spent just before this one.
-        const spend = (written: { practice: string } | { checkOff: string }) => {
-          const latest = useSettingsStore.getState();
-          latest.setFrankiCramSpent(withFrankiCramSpent(latest.frankiCramSpent, todayKey, written, listed));
-        };
+          : { keepPractice: false, writePractice: false };
         dayTask({
           sourceId: frankiCramSourceId(todayKey, id),
           wanted: settings.frankiCramTasks && plan.keepPractice,
           wants: plan.writePractice,
           title: cram ? frankiCramTaskTitle(cram, todayKey) : '',
           link: cram ? frankiCramTaskUrl(cram, todayKey) : frankiCramUrl(id),
-          spend: () => spend({ practice: id }),
-        });
-        dayTask({
-          sourceId: frankiCramDoneSourceId(id),
-          wanted: settings.frankiCramTasks && plan.keepCheckOff,
-          wants: plan.writeCheckOff,
-          title: cram ? frankiCramCheckOffTitle(cram) : '',
-          link: frankiCramCheckOffUrl(id),
-          spend: () => spend({ checkOff: id }),
+          // The latest record, since another cram's task may have spent just before this one.
+          spend: () => {
+            const latest = useSettingsStore.getState();
+            latest.setFrankiCramSpent(withFrankiCramSpent(latest.frankiCramSpent, todayKey, id));
+          },
         });
       });
     }

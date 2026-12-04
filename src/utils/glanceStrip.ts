@@ -11,6 +11,7 @@
  */
 
 import type { BiostatsCollapsed, BiostatsMark } from './biostatsWidget';
+import { BUTTON_LABEL } from '../copy/shared';
 import { isMealStripDone, type MealStripCell } from './mealStrip';
 
 export type GlanceId = 'onCall' | 'biostats' | 'meals' | 'day';
@@ -179,9 +180,9 @@ export interface WorkloadParts {
  */
 export function dayChip(parts: WorkloadParts, fullLine: string | undefined): GlanceChip | null {
   if (!fullLine) return null;
-  const [value, label] = parts.planned ? [parts.planned, 'planned']
-    : parts.done ? [parts.done, 'done']
-    : parts.eventsLeft ? [parts.eventsLeft, 'of events left']
+  const [value, label] = parts.planned ? [parts.planned, 'Planned']
+    : parts.done ? [parts.done, BUTTON_LABEL.done]
+    : parts.eventsLeft ? [parts.eventsLeft, 'Events left']
     : [null, ''];
   if (value === null) return null;
   return { id: 'day', label, value, hot: false, spoken: fullLine };

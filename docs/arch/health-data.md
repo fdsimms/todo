@@ -822,8 +822,11 @@ documentation JSON first, then the headers.
 
   **Holding an entry** (`FoodLogEntry.healthHeldUntil`). Logging before eating
   means logging an amount that may not be the amount eaten, and a sample in
-  Health is costly to be wrong about. A person (the sheet's "Hold from Apple
-  Health" switch) or an agent (`log_food`'s `hold`) can log an entry as held: it
+  Health is costly to be wrong about. The food sheet's "Hold from Apple
+  Health" switch starts on for every new log (and again after each one in a
+  burst), so a meal reaches Health `HELD_RELEASE_HOURS` (one hour) after it is
+  logged unless confirmed sooner; a person turns it off to write at once. An
+  agent's `log_food` holds only when it passes `hold`. Either can log an entry as held: it
   counts in the day's totals and has no samples. `logFoodEntryToHealth` returns
   `held` for it, so no route (add, correction, undo of a delete, the pending
   pass) can write it. Confirm (`confirmHeldEntry`) takes the hold off and writes

@@ -51,6 +51,7 @@ import {
   TRAVEL_ORIGIN_CURRENT,
   travelEventOf,
   travelOccurrenceMovedAway,
+  travelEventsOnePerGroup,
 } from '../utils/travelTasks';
 
 function event(overrides: Partial<BusyEvent> = {}): BusyEvent {
@@ -246,6 +247,34 @@ describe('travelSourceStart', () => {
   it('is null for anything that is not one', () => {
     expect(travelSourceStart('no-bar')).toBeNull();
     expect(travelSourceStart('id|garbage')).toBeNull();
+  });
+});
+
+describe('travelEventsOnePerGroup', () => {
+  const dinner = [
+    event({ id: 'a', title: 'Dinner at Dirt Candy', calendarId: 'cal-a' }),
+    event({ id: 'b', title: 'Dinner at Dirt Candy', calendarId: 'cal-b' }),
+    event({ id: 'c', title: 'Reservation at Dirt Candy', calendarId: 'cal-a', end: '2026-10-05T14:30:00.000Z' }),
+    event({ id: 'd', title: 'Dirt Candy', calendarId: 'cal-b', end: '2026-10-05T17:00:00.000Z' }),
+  ];
+
+  it('gives one event for the copies of a dinner, the longest standing for them', () => {
+    expect(travelEventsOnePerGroup(dinner, NOW, {}, true).map(e => e.id)).toEqual(['d']);
+  });
+
+  it('keeps every copy when merging is off', () => {
+    expect(travelEventsOnePerGroup(dinner, NOW, {}, false)).toHaveLength(4);
+  });
+
+  it('groups only the eligible copies, so one with no location cannot take the row', () => {
+    const list = [dinner[0], event({ ...dinner[3], location: '' })];
+    expect(travelEventsOnePerGroup(list, NOW, {}, true).map(e => e.id)).toEqual(['a']);
+  });
+
+  it('reads the row of a copy that does not stand for its group as stale', () => {
+    const kept = travelEventsOnePerGroup(dinner, NOW, {}, true);
+    expect(isTravelTaskStale(travelSourceId(dinner[0]), kept, NOW)).toBe(true);
+    expect(isTravelTaskStale(travelSourceId(dinner[3]), kept, NOW)).toBe(false);
   });
 });
 

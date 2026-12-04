@@ -4410,8 +4410,7 @@ function recomputeTallies(rows: Iterable<string>): [string, string][] {
     }
     if (sets.length === 0) continue;
     db.runSync(`UPDATE "${name}" SET ${sets.join(', ')} WHERE ${where.sql}`, [...values, ...where.values]);
-    // A second statement: the stamp trigger restamps an update that leaves it as it was.
-    db.runSync(`UPDATE "${name}" SET updated_at = ? WHERE ${where.sql}`, [row.updated_at ?? null, ...where.values]);
+    restoreStamp(name, where.sql, where.values, row.updated_at ?? null);
     changed.push([name, rowKey]);
   }
   return changed;
@@ -5168,6 +5167,22 @@ function noteQuotaWrite(task: Task, previous: QuotaColumns | null): void {
 }
 
 /**
+ * Puts a row's `updated_at` back to `stamp` after an update that was no edit of
+ * this device's (a recompute, a keep-the-stamp write). It is a second statement
+ * because the stamp trigger restamps an update that leaves `updated_at` as it
+ * was. When the first update landed in the same millisecond as the old stamp,
+ * the trigger already left it alone, so the stamp is as wanted and a second
+ * statement would be the very no-op the trigger restamps, a millisecond later.
+ */
+function restoreStamp(table: string, whereSql: string, whereValues: SQLite.SQLiteBindValue[], stamp: string | number | null): void {
+  const now = db.getFirstSync<{ updated_at: string | null }>(
+    `SELECT updated_at FROM "${table}" WHERE ${whereSql}`, whereValues
+  );
+  if (!now || (now.updated_at ?? null) === stamp) return;
+  db.runSync(`UPDATE "${table}" SET updated_at = ? WHERE ${whereSql}`, [stamp, ...whereValues]);
+}
+
+/**
  * Puts each named task's count, streak and tap times back to what its change
  * records add up to, after a sync wrote a peer's task row or change records.
  * Keeps the row's stamp, as `dbUpdateTaskReminderKeepingStamp` does: every
@@ -5191,9 +5206,7 @@ function recomputeQuotaTallies(taskIds: Iterable<string>): string[] {
       'UPDATE tasks SET progress_count = ?, streak_count = ?, quota_tap_times = ? WHERE id = ?',
       [tally.progressCount, tally.streakCount, tally.tapTimes.length ? JSON.stringify(tally.tapTimes) : null, id]
     );
-    // A second statement, as dbUpdateTaskReminderKeepingStamp does: the stamp
-    // trigger restamps any update that leaves updated_at as it was.
-    db.runSync('UPDATE tasks SET updated_at = ? WHERE id = ?', [row?.updated_at ?? null, id]);
+    restoreStamp('tasks', 'id = ?', [id], row?.updated_at ?? null);
     changed.push(id);
   }
   return changed;
@@ -6298,7 +6311,7 @@ export function dbUpdateTaskReminderKeepingStamp(
       'UPDATE tasks SET reminder_time = ?, reminder_utc_offset_minutes = ? WHERE id = ?',
       [reminderTime, reminderUtcOffsetMinutes, id]
     );
-    db.runSync('UPDATE tasks SET updated_at = ? WHERE id = ?', [row.updated_at ?? null, id]);
+    restoreStamp('tasks', 'id = ?', [id], row.updated_at ?? null);
   });
 }
 
