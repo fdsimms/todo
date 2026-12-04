@@ -10,7 +10,9 @@ import {
   dayLengthMinutes,
   laneBox,
   railInsetFor,
+  RAIL_ALPHA,
   RAIL_HEADER_MINUTES,
+  RAIL_WIDTH,
   slotMinutesAt,
   taskBoxFits,
   type DayTimeline as DayTimelineData,
@@ -35,9 +37,8 @@ const MAX_LOCATION_LINES = 3;
 /** Tall enough for an hour label's line. */
 const HOUR_ROW_HEIGHT = 16;
 const GUTTER_WIDTH = 52;
-/** One rail's share of the track's left edge: its 3pt line and the gap after it. */
+/** One rail's share of the track's left edge: its line and the gap after it. */
 const RAIL_STEP = 7;
-const RAIL_WIDTH = 3;
 /** A rail's header, drawn a line tall; its line starts at its foot. */
 /** A task's checkbox beside its title, and the gap between them. */
 const TASK_BOX = 16;
@@ -320,6 +321,7 @@ export function DayTimeline({
           const lineTop = offsetFor(entry.labelMinutes) + RAIL_HEADER_HEIGHT;
           if (offsetFor(entry.endMinutes) <= lineTop) return null;
           const color = entry.kind === 'event' && entry.eventId ? eventColor?.(entry.eventId) : undefined;
+          const base = color ?? (entry.kind === 'task' ? colors.accent : colors.textSecondary);
           return (
             <View
               key={`rail:${entry.key}`}
@@ -328,7 +330,7 @@ export function DayTimeline({
               importantForAccessibility="no"
               style={[
                 styles.railLine,
-                color ? { backgroundColor: color } : entry.kind === 'task' && styles.railLineTask,
+                { backgroundColor: blockTint(base, colors, RAIL_ALPHA) ?? base },
                 {
                   left: entry.rail * RAIL_STEP,
                   top: lineTop,
@@ -368,6 +370,7 @@ export function DayTimeline({
           const isTask = entry.kind === 'task';
           const pressable = isTask || (!!onPressEvent && !!entry.eventId);
           const color = !isTask && entry.eventId ? eventColor?.(entry.eventId) : undefined;
+          const railBase = color ?? (isTask ? colors.accent : colors.textSecondary);
           const tint = blockTint(color, colors, isRail ? '4D' : '33');
           // A block standing for several copies can't be moved: the others would stay behind.
           const movable = !isTask && !entry.instant && !!entry.eventId && !!onRescheduleEvent
@@ -436,7 +439,7 @@ export function DayTimeline({
                 styles.block,
                 isTask ? [styles.blockTask, entry.done && styles.blockTaskDone, showBox && styles.blockTaskBoxed] : styles.blockEvent,
                 tint !== null && { backgroundColor: tint },
-                isRail && [styles.railHeader, isTask ? styles.railHeaderTask : color ? { borderLeftColor: color } : null],
+                isRail && [styles.railHeader, { borderLeftColor: blockTint(railBase, colors, RAIL_ALPHA) ?? railBase }],
                 { ...position, height: blockHeight },
                 rawHeight <= MIN_BLOCK_HEIGHT * 1.6 && styles.blockOneLine,
                 beingDragged && styles.blockLifted,
@@ -679,21 +682,13 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     width: RAIL_WIDTH,
     borderBottomLeftRadius: radius.full,
     borderBottomRightRadius: radius.full,
-    backgroundColor: colors.textSecondary,
   },
   // Its left edge is as wide as the line under it, and square at the foot
   // where the line carries on, so the two read as one stroke.
   railHeader: {
     borderLeftWidth: RAIL_WIDTH,
-    borderLeftColor: colors.textSecondary,
     borderTopLeftRadius: 2,
     borderBottomLeftRadius: 0,
-  },
-  railLineTask: {
-    backgroundColor: colors.accent,
-  },
-  railHeaderTask: {
-    borderLeftColor: colors.accent,
   },
   // A tinted fill, so it reads as "something goes here"
   // and not as a task or event that already exists.
