@@ -554,6 +554,7 @@ import { NEXT_ALARM_LINK, morningDate } from '../utils/morningAlarm';
 import { isWakeUpTaskStale, matchedWakeUp, wakeUpInputs, wakeUpSourceOf, wakeUpTitle } from '../utils/wakeUpTasks';
 import {
   isTravelTaskStale,
+  travelOccurrenceMovedAway,
   matchedTravelTasks,
   travelOriginKey,
   travelSourceOf,
@@ -9018,7 +9019,11 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
       .filter(task => {
         const sourceId = travelSourceOf(task);
         if (!sourceId) return true;
-        return matchedHere(sourceId, handled) && isTravelTaskStale(sourceId, calendar.events, now, settings.travelEventPrefs);
+        if (!isTravelTaskStale(sourceId, calendar.events, now, settings.travelEventPrefs)) return false;
+        // Cleared by a device that matched it, or by one whose own read shows the
+        // occurrence moved off its start (a row another device wrote).
+        return matchedHere(sourceId, handled)
+          || travelOccurrenceMovedAway(sourceId, calendar.events, calendar.windowStart, calendar.windowEnd);
       })
       .forEach(task => {
         // A row cleared because its event was turned off, moved, cancelled or lost

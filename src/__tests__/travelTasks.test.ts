@@ -50,6 +50,7 @@ import {
   travelOriginKey,
   TRAVEL_ORIGIN_CURRENT,
   travelEventOf,
+  travelOccurrenceMovedAway,
 } from '../utils/travelTasks';
 
 function event(overrides: Partial<BusyEvent> = {}): BusyEvent {
@@ -278,6 +279,33 @@ describe('isTravelTaskStale', () => {
 
   it('clears a task whose source id does not parse', () => {
     expect(isTravelTaskStale('garbage', [event()], NOW)).toBe(true);
+  });
+});
+
+describe('travelOccurrenceMovedAway', () => {
+  const id = travelSourceId(event());
+  const moved = event({ start: '2026-10-05T16:00:00.000Z', end: '2026-10-05T17:00:00.000Z' });
+  const W0 = '2026-10-01T00:00:00.000Z';
+  const W1 = '2026-10-15T00:00:00.000Z';
+
+  it('is true when the same event is read at another start inside the window', () => {
+    expect(travelOccurrenceMovedAway(id, [moved], W0, W1)).toBe(true);
+  });
+
+  it('is false when the event is not in this read at all', () => {
+    expect(travelOccurrenceMovedAway(id, [], W0, W1)).toBe(false);
+    expect(travelOccurrenceMovedAway(id, [event({ id: 'other' })], W0, W1)).toBe(false);
+  });
+
+  it('is false while the occurrence is still there, or the window is unknown or does not cover it', () => {
+    expect(travelOccurrenceMovedAway(id, [event()], W0, W1)).toBe(false);
+    expect(travelOccurrenceMovedAway(id, [moved], null, null)).toBe(false);
+    expect(travelOccurrenceMovedAway(id, [moved], '2026-10-06T00:00:00.000Z', W1)).toBe(false);
+  });
+
+  it('matches by the calendar server id too', () => {
+    const keyed = travelSourceId(event({ externalId: 'srv-1' }));
+    expect(travelOccurrenceMovedAway(keyed, [{ ...moved, externalId: 'srv-1' }], W0, W1)).toBe(true);
   });
 });
 
