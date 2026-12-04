@@ -3,14 +3,13 @@ import { isSameDay } from 'date-fns/isSameDay';
 import type { GroceryItem, GroceryListEntry, MedicationLog, MoodLevel, SymptomSeverity } from '../types';
 import {
   formatDose,
-  isCountedUnit,
   medicationKey,
   medicationVocabulary,
   repeatDose,
   type MedicationDose,
 } from './medicationLog';
-import { limitStatus, prefsFor, type MedicationSettingsMap } from './medicationSettings';
-import { readDoseWords } from './quickDose';
+import { defaultUsualDose, limitStatus, prefsFor, type MedicationSettingsMap } from './medicationSettings';
+import { MAX_DOSE_STEPS, doseSteps, readDoseWords, steppedDose } from './quickDose';
 import { clockTimeToken } from './clockTime';
 import { MOOD_LEVELS, severityForRating, symptomKey } from './moodLog';
 import { isPinnedSymptom } from './pinnedSymptoms';
@@ -55,8 +54,7 @@ const BARE_NAME_MIN_LENGTH = 3;
 /** The most glasses one row offers to log; past it the number is a typo. */
 export const MAX_GLASSES = 10;
 
-/** The most steps a dose row's stepper goes to; past it the number is a typo. */
-export const MAX_DOSE_STEPS = 10;
+export { MAX_DOSE_STEPS };
 
 export interface DoseAction {
   kind: 'dose';
@@ -139,7 +137,13 @@ export type SearchAction = DoseAction | WaterAction | MoodAction | SymptomAction
 
 /** What each kind needs to match against, or null while its screen is hidden. */
 export interface SearchActionSources {
-  medications?: { logs: readonly MedicationLog[]; archived: readonly string[]; registered?: readonly string[] } | null;
+  medications?: {
+    logs: readonly MedicationLog[];
+    archived: readonly string[];
+    registered?: readonly string[];
+    /** Each medication's usual amount, which a first dose starts from (`repeatDose`). */
+    settings: MedicationSettingsMap;
+  } | null;
   water?: { unit: WaterUnit } | null;
   mood?: { symptoms: readonly string[]; /** Symptoms rated 0 to 10 on the check-in's slider; only these take "headache 6". */ pinned?: readonly string[] } | null;
   groceries?: {
@@ -234,7 +238,8 @@ function doseActions(
   query: string,
   logs: readonly MedicationLog[],
   archived: readonly string[],
-  registered: readonly string[] = [],
+  registered: readonly string[],
+  settings: MedicationSettingsMap,
 ): DoseAction[] {
   const explicit = DOSE_VERB_RE.test(query);
   const { typed, amount, unit } = readDoseWords(query.replace(DOSE_VERB_RE, ''));
@@ -251,11 +256,12 @@ function doseActions(
   }
 
   return tiers.flat().map((name): DoseAction => {
-    // `repeatDose`'s answer for a medication with no usual amount, read from the index.
+    // `repeatDose`'s answer, read from the index once there is a dose. Before the first one the
+    // usual amount stands in, the same as the Medications screen's round button.
     const latest = doseIndexFor(logs).latest.get(medicationKey(name));
     const last = latest
       ? { name: latest.name.trim(), amount: latest.amount, unit: latest.unit, asNeeded: true as const }
-      : repeatDose(logs, name);
+      : repeatDose(logs, name, defaultUsualDose(prefsFor(settings, name)));
     return {
       kind: 'dose',
       key: `dose:${medicationKey(name)}`,
@@ -265,28 +271,15 @@ function doseActions(
   });
 }
 
-/**
- * What a dose row's stepper moves by, and where the row starts on it, or null
- * when the dose states no amount (there is nothing to step from).
- *
- * A counted unit (tablets, drops) steps by one, or by a half when the amount
- * itself is fractional. A measured one (mg, ml) has no natural step, so it
- * steps by the amount the row would record: 200 mg goes to 400, 600. The row
- * starts at the amount it would have recorded.
- */
+/** What a dose row's stepper moves by and starts at (`doseSteps`), or null when the dose states no amount. */
 export function doseStepper(action: DoseAction): { step: number; count: number } | null {
-  const { amount, unit } = action.dose;
-  if (amount === null || !unit || !(amount > 0)) return null;
-  const step = isCountedUnit(unit) ? (Number.isInteger(amount) ? 1 : 0.5) : amount;
-  return { step, count: Math.max(1, Math.round(amount / step)) };
+  return doseSteps(action.dose);
 }
 
-/** The same row for `count` steps of its stepper. Clamped, and rounded past float noise. */
+/** The same row for `count` steps of its stepper. */
 export function withDoseCount(action: DoseAction, count: number): DoseAction {
-  const stepper = doseStepper(action);
-  if (!stepper) return action;
-  const n = Math.min(Math.max(MAX_DOSE_STEPS, stepper.count), Math.max(1, Math.round(count)));
-  return { ...action, dose: { ...action.dose, amount: Math.round(stepper.step * n * 100) / 100 } };
+  const dose = steppedDose(action.dose, count);
+  return dose === action.dose ? action : { ...action, dose };
 }
 
 // ==== water ====
@@ -526,7 +519,7 @@ export function searchActions(
 
   const found: SearchAction[] = [];
   if (sources.medications) {
-    found.push(...doseActions(text, sources.medications.logs, sources.medications.archived, sources.medications.registered));
+    found.push(...doseActions(text, sources.medications.logs, sources.medications.archived, sources.medications.registered ?? [], sources.medications.settings));
   }
   if (sources.water) {
     const water = waterAction(text, sources.water.unit);

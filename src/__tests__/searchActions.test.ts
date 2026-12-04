@@ -55,8 +55,8 @@ const logs: MedicationLog[] = [
   dose('Vitamin D', '2026-10-03T09:00', { amount: 1, unit: 'tablet' }),
 ];
 
-const meds = (from: MedicationLog[] = logs, archived: string[] = []): SearchActionSources =>
-  ({ medications: { logs: from, archived } });
+const meds = (from: MedicationLog[] = logs, archived: string[] = [], settings: MedicationSettingsMap = {}): SearchActionSources =>
+  ({ medications: { logs: from, archived, settings } });
 
 const doseNames = (query: string, sources: SearchActionSources = meds()) =>
   searchActions(query, sources).actions.map(a => (a as DoseAction).dose.name);
@@ -118,6 +118,22 @@ describe('searchActions: doses', () => {
     expect(doseNames('')).toEqual([]);
     expect(doseNames('take aleve', meds([]))).toEqual([]);
     expect(doseNames('take aleve', { medications: null })).toEqual([]);
+  });
+
+  it('starts a first dose from the usual amount, and lets the last dose win after that', () => {
+    const settings: MedicationSettingsMap = {
+      sumatriptan: { limit: null, supply: null, usualDoses: [{ amount: 1, unit: 'tablet' }] },
+    };
+    const sources: SearchActionSources = { medications: { logs: [], archived: [], registered: ['Sumatriptan'], settings } };
+    const first = searchActions('sumatriptan', sources).actions[0] as DoseAction;
+    expect(first.dose).toMatchObject({ name: 'Sumatriptan', amount: 1, unit: 'tablet' });
+    // Without one set, the first dose has no amount, as before.
+    const bare = searchActions('sumatriptan', { medications: { logs: [], archived: [], registered: ['Sumatriptan'], settings: {} } }).actions[0] as DoseAction;
+    expect(bare.dose).toMatchObject({ amount: null, unit: null });
+    // Once a dose exists the usual amount no longer stands in: what was last taken is repeated.
+    const taken = [dose('Sumatriptan', '2026-10-06T09:00', { amount: 2, unit: 'tablet' })];
+    const again = searchActions('sumatriptan', { medications: { logs: taken, archived: [], settings } }).actions[0] as DoseAction;
+    expect(again.dose).toMatchObject({ amount: 2, unit: 'tablet' });
   });
 
   it('leaves out archived medications', () => {

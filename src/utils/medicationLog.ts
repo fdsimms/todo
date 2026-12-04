@@ -365,6 +365,12 @@ export function hasDoseOnDay(
   return logs.some(l => l.dayKey === dayKey && medicationKey(l.name) === key);
 }
 
+/** A unit as it reads beside an amount: "tablet" for 1, "tablets" for 2, "mg" always. */
+export function doseUnitLabel(amount: number, unit: string): string {
+  const spec = DOSE_UNITS.find(u => u.value === unit);
+  return amount !== 1 && spec?.plural ? spec.plural : unit;
+}
+
 /**
  * The dose as a phrase — "20 mg", "2 tablets" — or null when none was stated.
  *
@@ -374,8 +380,7 @@ export function hasDoseOnDay(
  */
 export function formatDose(log: Pick<MedicationLog, 'amount' | 'unit' | 'strength'>): string | null {
   if (log.amount === null || !log.unit) return null;
-  const spec = DOSE_UNITS.find(u => u.value === log.unit);
-  const unit = log.amount !== 1 && spec?.plural ? spec.plural : log.unit;
+  const unit = doseUnitLabel(log.amount, log.unit);
   const total = doseTotal(log);
   return total ? `${log.amount} ${unit} (${total.amount} ${total.unit})` : `${log.amount} ${unit}`;
 }

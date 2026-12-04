@@ -36,8 +36,9 @@ import { useTitleSelection } from '../hooks/useTitleSelection';
 import { animateLayout } from '../utils/layoutAnimation';
 import { RotatingChevron } from './RotatingChevron';
 import { useMedicationStore } from '../store/useMedicationStore';
-import { medicationVocabulary, type MedicationDose } from '../utils/medicationLog';
-import { parseQuickDose } from '../utils/quickDose';
+import { doseUnitLabel, medicationVocabulary, type MedicationDose } from '../utils/medicationLog';
+import { MAX_DOSE_STEPS, doseSteps, parseQuickDose, steppedDose, withUsualAmount } from '../utils/quickDose';
+import { defaultUsualDose, prefsFor } from '../utils/medicationSettings';
 import { confirmWithinLimit, recordDose } from '../utils/doseRecording';
 import { useTaskStore } from '../store/useTaskStore';
 import { useSettingsStore } from '../store/useSettingsStore';
@@ -2108,6 +2109,20 @@ export const QuickAddModal = React.memo(function QuickAddModal({
     () => (eventText === null ? parseQuickDose(title, medicationVocabulary(medicationLogs)) : null),
     [eventText, title, medicationLogs],
   );
+  // A bare "took sumatriptan" starts at the medication's usual amount, the same
+  // as its search row, and the row under the input steps it before it's recorded.
+  const medicationSettings = useMedicationStore(s => s.settings);
+  const baseDose = useMemo(
+    () => (doseParse ? withUsualAmount(doseParse, defaultUsualDose(prefsFor(medicationSettings, doseParse.name))) : null),
+    [doseParse, medicationSettings],
+  );
+  const baseSteps = baseDose ? doseSteps(baseDose) : null;
+  const [doseCount, setDoseCount] = useState(1);
+  const doseBase = baseDose ? `${baseDose.name}|${baseDose.amount}|${baseDose.unit}` : '';
+  // Typing a different dose or amount starts the stepper over, as the search row's does.
+  useEffect(() => setDoseCount(baseSteps?.count ?? 1), [doseBase]); // eslint-disable-line react-hooks/exhaustive-deps
+  const shownDose = baseDose ? steppedDose(baseDose, doseCount) : null;
+  const maxDoseCount = Math.max(MAX_DOSE_STEPS, baseSteps?.count ?? 1);
   const addAsDose = async (dose: MedicationDose) => {
     haptics.tap();
     if (!(await confirmWithinLimit(dose.name, new Date(), dose))) return;
@@ -2235,7 +2250,7 @@ export const QuickAddModal = React.memo(function QuickAddModal({
   const handleAdd = () => {
     if (activePanel === 'link' && deferForLinkAnswer(savedLinks.saved, customLinkText, linkUrl, handleAdd)) return;
     if (eventText !== null) { void addAsEvent(eventText); return; }
-    if (doseParse !== null) { void addAsDose(doseParse); return; }
+    if (shownDose !== null) { void addAsDose(shownDose); return; }
     const applySignature = confirmVisible ? `${rawMatchSignature}|${soleMentionCandidate?.id ?? ''}` : null;
     if (applySignature !== null && applySignature !== lastAppliedOnAdd.current) {
       lastAppliedOnAdd.current = applySignature;
@@ -2800,6 +2815,44 @@ export const QuickAddModal = React.memo(function QuickAddModal({
               </HoverTouchable>
             )}
           </View>
+
+          {/* A line that reads as a dose: what Add will record, with a stepper for the amount. */}
+          {shownDose !== null && (
+            <View style={styles.doseRow}>
+              <Ionicons name="medkit-outline" size={iconSize.sm} color={colors.accentText} />
+              <Text style={styles.doseName} numberOfLines={1}>{`Record ${shownDose.name}`}</Text>
+              {shownDose.amount !== null && shownDose.unit ? (
+                <>
+                  <View style={styles.doseStepper}>
+                    <PressableScale
+                      onPress={() => { haptics.tap(); setDoseCount(n => Math.max(1, n - 1)); }}
+                      disabled={doseCount <= 1}
+                      style={styles.doseStepButton}
+                      hitSlop={DOSE_STEP_HIT_SLOP}
+                      accessibilityLabel="Smaller dose"
+                    >
+                      <Ionicons name="remove" size={iconSize.sm} color={colors.text} style={doseCount <= 1 ? styles.doseStepOff : undefined} />
+                    </PressableScale>
+                    <Text style={styles.doseValue} accessibilityLabel={`Dose of ${shownDose.amount} ${doseUnitLabel(shownDose.amount, shownDose.unit)}`}>
+                      {shownDose.amount}
+                    </Text>
+                    <PressableScale
+                      onPress={() => { haptics.tap(); setDoseCount(n => Math.min(maxDoseCount, n + 1)); }}
+                      disabled={doseCount >= maxDoseCount}
+                      style={styles.doseStepButton}
+                      hitSlop={DOSE_STEP_HIT_SLOP}
+                      accessibilityLabel="Larger dose"
+                    >
+                      <Ionicons name="add" size={iconSize.sm} color={colors.text} style={doseCount >= maxDoseCount ? styles.doseStepOff : undefined} />
+                    </PressableScale>
+                  </View>
+                  <Text style={styles.doseUnit}>{doseUnitLabel(shownDose.amount, shownDose.unit)}</Text>
+                </>
+              ) : (
+                <Text style={styles.doseUnit}>no amount</Text>
+              )}
+            </View>
+          )}
 
           {/* Autosuggest — previously-used titles matching the current input */}
           {suggestions.length > 0 && (
@@ -4003,6 +4056,9 @@ parsed
   );
 });
 
+// The dose stepper's ± buttons are 36 by 32; this brings each to 44.
+const DOSE_STEP_HIT_SLOP = { top: 6, bottom: 6, left: 4, right: 4 } as const;
+
 const makeStyles = (colors: Colors, sheetMaxHeight: number, textScaleFactor = 1) => StyleSheet.create({
   backdropDim: { backgroundColor: colors.backdrop },
   keyboardBacking: {
@@ -4099,6 +4155,25 @@ const makeStyles = (colors: Colors, sheetMaxHeight: number, textScaleFactor = 1)
   inputMention: {
     color: colors.accent,
   },
+  doseRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingVertical: spacing.xs,
+    marginBottom: spacing.sm,
+  },
+  doseName: { flex: 1, color: colors.text, fontSize: font.md },
+  doseStepper: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: radius.full,
+    backgroundColor: colors.bgTertiary,
+  },
+  // 36 by 32 inside the pill; DOSE_STEP_HIT_SLOP brings each to 44, as the search row's does.
+  doseStepButton: { width: 36, height: 32, alignItems: 'center', justifyContent: 'center' },
+  doseStepOff: { opacity: 0.35 },
+  doseValue: { minWidth: 20, textAlign: 'center', color: colors.text, fontSize: font.md, fontWeight: fontWeight.semibold },
+  doseUnit: { color: colors.textSecondary, fontSize: font.sm },
   suggestionsBox: {
     backgroundColor: colors.bgTertiary,
     borderRadius: radius.md,

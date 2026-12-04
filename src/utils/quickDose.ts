@@ -1,4 +1,4 @@
-import { DOSE_UNITS, DOSE_UNIT_WORDS, medicationKey, type MedicationDose } from './medicationLog';
+import { DOSE_UNITS, DOSE_UNIT_WORDS, isCountedUnit, medicationKey, type MedicationDose } from './medicationLog';
 
 /**
  * "took ibuprofen 400mg" typed into quick add: a dose to record, not a task.
@@ -51,6 +51,48 @@ export function readDoseWords(text: string): { typed: string; amount: number | n
   while (words.length > 0 && FILLER.has(words[0].toLowerCase())) words.shift();
   while (words.length > 0 && FILLER.has(words[words.length - 1].toLowerCase())) words.pop();
   return { typed: words.join(' ').trim(), amount, unit };
+}
+
+/**
+ * A parsed dose with the medication's usual amount filled in when the text gave
+ * none ("took sumatriptan"), so it records the same dose the search row and the
+ * Medications screen's round button would. An amount that was typed ("took
+ * ibuprofen 400mg") is never replaced, and a medication with no usual amount
+ * stays a dose with no amount.
+ */
+export function withUsualAmount(
+  dose: MedicationDose,
+  usual: { amount: number; unit: string } | null,
+): MedicationDose {
+  if (dose.amount != null || !usual) return dose;
+  return { ...dose, amount: usual.amount, unit: usual.unit };
+}
+
+/** The most steps a dose's stepper goes to; past it the number is a typo. */
+export const MAX_DOSE_STEPS = 10;
+
+/**
+ * What a dose stepper moves by, and where it starts, or null when the dose
+ * states no amount (there is nothing to step from). Shared by the search row
+ * and Quick Add's dose row, so the two step the same way.
+ *
+ * A counted unit (tablets, drops) steps by one, or by a half when the amount
+ * itself is fractional. A measured one (mg, ml) has no natural step, so it
+ * steps by the amount it started at: 200 mg goes to 400, 600.
+ */
+export function doseSteps(dose: MedicationDose): { step: number; count: number } | null {
+  const { amount, unit } = dose;
+  if (amount === null || !unit || !(amount > 0)) return null;
+  const step = isCountedUnit(unit) ? (Number.isInteger(amount) ? 1 : 0.5) : amount;
+  return { step, count: Math.max(1, Math.round(amount / step)) };
+}
+
+/** The same dose for `count` steps of its stepper. Clamped, and rounded past float noise. */
+export function steppedDose<T extends MedicationDose>(dose: T, count: number): T {
+  const stepper = doseSteps(dose);
+  if (!stepper) return dose;
+  const n = Math.min(Math.max(MAX_DOSE_STEPS, stepper.count), Math.max(1, Math.round(count)));
+  return { ...dose, amount: Math.round(stepper.step * n * 100) / 100 };
 }
 
 /** The dose a quick-add line records, or null when the line is a task. */

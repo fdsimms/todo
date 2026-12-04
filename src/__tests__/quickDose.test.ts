@@ -1,4 +1,4 @@
-import { parseQuickDose } from '../utils/quickDose';
+import { MAX_DOSE_STEPS, doseSteps, parseQuickDose, steppedDose, withUsualAmount } from '../utils/quickDose';
 
 const vocab = ['Ibuprofen', 'Vitamin D'];
 
@@ -27,5 +27,49 @@ describe('parseQuickDose', () => {
     expect(parseQuickDose('took the car in', vocab)).toBeNull();
     expect(parseQuickDose('ibuprofen 400mg', vocab)).toBeNull();
     expect(parseQuickDose('took', vocab)).toBeNull();
+  });
+});
+
+describe('withUsualAmount', () => {
+  const usual = { amount: 1, unit: 'tablet' };
+
+  it('fills in the usual amount when none was typed', () => {
+    expect(withUsualAmount({ name: 'Sumatriptan', amount: null, unit: null }, usual))
+      .toEqual({ name: 'Sumatriptan', amount: 1, unit: 'tablet' });
+  });
+
+  it('keeps an amount that was typed', () => {
+    const typed = { name: 'Ibuprofen', amount: 400, unit: 'mg' };
+    expect(withUsualAmount(typed, usual)).toBe(typed);
+  });
+
+  it('leaves a dose with no amount alone when the medication has no usual one', () => {
+    const bare = { name: 'Vitamin D', amount: null, unit: null };
+    expect(withUsualAmount(bare, null)).toBe(bare);
+  });
+});
+
+describe('doseSteps and steppedDose', () => {
+  it('steps a counted unit by one, and a fractional one by a half', () => {
+    expect(doseSteps({ name: 'Sumatriptan', amount: 1, unit: 'tablet' })).toEqual({ step: 1, count: 1 });
+    expect(doseSteps({ name: 'Sumatriptan', amount: 1.5, unit: 'tablet' })).toEqual({ step: 0.5, count: 3 });
+    expect(steppedDose({ name: 'Sumatriptan', amount: 1, unit: 'tablet' }, 2).amount).toBe(2);
+  });
+
+  it('steps a measured unit by the amount it started at', () => {
+    expect(doseSteps({ name: 'Ibuprofen', amount: 400, unit: 'mg' })).toEqual({ step: 400, count: 1 });
+    expect(steppedDose({ name: 'Ibuprofen', amount: 400, unit: 'mg' }, 3).amount).toBe(1200);
+  });
+
+  it('has nothing to step on a dose with no amount', () => {
+    const bare = { name: 'Vitamin D', amount: null, unit: null };
+    expect(doseSteps(bare)).toBeNull();
+    expect(steppedDose(bare, 3)).toBe(bare);
+  });
+
+  it('never goes below one step or past the most a row offers', () => {
+    const one = { name: 'Sumatriptan', amount: 1, unit: 'tablet' };
+    expect(steppedDose(one, 0).amount).toBe(1);
+    expect(steppedDose(one, 500).amount).toBe(MAX_DOSE_STEPS);
   });
 });
