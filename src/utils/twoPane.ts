@@ -123,11 +123,21 @@ export const BOARD_PANE_WIDTH = 420;
 export const BOARD_PANE_MAX_WIDTH = 520;
 
 /**
- * The narrowest a board column gets, so a two-line row's title and meta still
- * fit. It includes the 16pt margin a task card keeps on each side, which is
- * also what separates two columns.
+ * The narrowest a board column gets, so a title still fits beside a row's
+ * checkbox and its chips. It includes the 16pt margin a task card keeps on each
+ * side, which is also what separates two columns. At 320 a 1,500pt window dealt
+ * four columns, and a stack's name ("Supplements") and a Leave by row's title
+ * were cut to a few letters; 380 gives such a window three roomy columns.
  */
-export const BOARD_COLUMN_MIN_WIDTH = 320;
+export const BOARD_COLUMN_MIN_WIDTH = 380;
+
+/**
+ * The widest the board's header and footer (the tips, the Pinned Tasks block,
+ * Later Today) get. They are full-width bands over the columns, and across a
+ * 1,400pt window a sentence of tip ran one line and a pinned stack held one
+ * short row in a bar the width of the screen.
+ */
+export const BOARD_BAND_MAX_WIDTH = 760;
 
 /** The most columns a board deals into, so a section is never a sliver on a 32-inch display. */
 export const BOARD_MAX_COLUMNS = 4;

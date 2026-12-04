@@ -19,7 +19,7 @@ import {
   recentMenuDestinations, searchMenu, switchedOffMatches, toggleMenuHidden, toggleMenuPin, visibleMenuRows, TAB_SLOT_COUNT,
   type NavDestination, type NavHub, type NavMenuRow, type NavSearchResult,
 } from '../utils/navHubs';
-import { currentTabName } from '../navigation/navigationRef';
+import { useCurrentTab } from '../hooks/useCurrentTab';
 import { tipsFor } from '../utils/tips';
 import { hiddenResultsNote } from '../utils/simpleMode';
 import { useFilterField } from '../hooks/useFilterField';
@@ -99,10 +99,7 @@ export function MenuPanel({ variant, onScreen, activeTab, onNavigate, onOpenSett
   // isn't it: a hub's own pill row and a link both switch screens without
   // going through the menu, and the highlight (and now the lit chip) would
   // stay on wherever the menu last sent you.
-  const currentRoute = useMemo(
-    () => (onScreen ? currentTabName() ?? activeTab : activeTab),
-    [onScreen, activeTab],
-  );
+  const currentRoute = useCurrentTab(activeTab, onScreen);
 
   const searchFilter = useFilterField();
   const query = searchFilter.query;

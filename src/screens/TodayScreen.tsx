@@ -451,7 +451,7 @@ function SectionHeader({
   // pin button into the row and hide it from VoiceOver.
   return (
     <View style={styles.categorySectionHeader}>
-      <TouchableOpacity
+      <HoverTouchable
         style={styles.categorySectionToggle}
         onPress={onToggle}
         // Still pins all, for anyone who learned it before the button below.
@@ -470,7 +470,7 @@ function SectionHeader({
             <Text style={styles.sectionHeaderSummary} numberOfLines={1}>{summary}</Text>
           ) : null}
         </View>
-      </TouchableOpacity>
+      </HoverTouchable>
       {/* Pinning a whole category was a long press on this header and
           nothing on screen said so. The button is that, visible; it's lit
           (filled, orange) when every task shown here is already pinned,

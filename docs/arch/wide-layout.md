@@ -91,6 +91,11 @@ to know:
   reads `useBottomBarHeight`, which is zero while the sidebar shows. Reading `TAB_BAR_HEIGHT`
   directly would hang those a bar's height above an empty edge, so `noFixedTabBarHeight.test.ts`
   fails the build on it.
+- **The lit row follows the navigator, not a prop** (`useCurrentTab`). The sidebar and its rail are always on
+  screen, so they can't read the current tab once when they open, as the drawer did, and `activeTab` is set
+  before a sidebar tap navigates and again, unchanged, after it: reading the tab while rendering for that
+  prop left the highlight a screen behind. The hook subscribes to the focused route, which changes on every
+  navigation, and reads the tab from the state it landed on.
 - **Crossing the breakpoint** closes a drawer left open (`AppNavigator`'s effect), and the window is
   resizable, so nothing may cache which side of it it was on.
 
@@ -184,8 +189,10 @@ far opens it (`sidebarSnapFor`); a drag that only overshoots the minimum stops t
 
 With `todayWideLayout: 'board'` on a two-pane window, Today's own view (not Later, Unscheduled or Inbox,
 which keep the list beside a pane) deals its sections into columns across the window: as many as fit at
-`BOARD_COLUMN_MIN_WIDTH` (`boardColumnsFor`), at most four. The Pinned Tasks block and the bands sit above
-the columns, Later Today and held back below, the whole width. The editor is a pane at the right
+`BOARD_COLUMN_MIN_WIDTH` (380, `boardColumnsFor`), at most four. At 320 a 1,500pt window dealt four columns and
+cut a stack's name and a Leave by title to a few letters. The Pinned Tasks block and the bands sit above
+the columns, Later Today and held back below, each capped at `BOARD_BAND_MAX_WIDTH` (760) and left-aligned, since a
+tip and a one-row stack in a bar the width of the window read as empty. The editor is a pane at the right
 (`boardPaneWidthFor`, `TwoPane`'s `board`) drawn only while a task is open, and the day's figure moves into
 the header as one line (`TodayGlanceLine`). Five rules:
 
@@ -271,8 +278,9 @@ the native half was written against Apple's declarations and can only be checked
   start the drag): a row drags after a 350ms still hold, and a mouse press that starts moving sooner is a
   scroll, so a click-drag could never lift one. A shorter hold would turn a slow click into a lifted row with
   the click lost, so the handle is the way in. React Native reports hover as
-  `onPointerEnter`/`onPointerLeave` with no flag. Rows and the
-  sidebar get no hover tint, which is the Mac's own convention for lists. A button does get the
+  `onPointerEnter`/`onPointerLeave` with no flag. Every swipe row
+  (`SwipeableRow`) gets a faint tint while the pointer is over it, drawn once there rather than per row, so a
+  row's clickable surface shows before the click; the sidebar gets none. A button does get the
   system pointer effect (`Hoverable`, used by `PressableScale` and `HoverTouchable`): `HoverEffect.LIFT` through
   react-native-gesture-handler's hover gesture, which installs a `UIPointerInteraction`. It is skipped on an iPhone (`Platform.isPad`, fixed for the process), so a long list pays for no handler per chip there. A swipe
   row opens with a click and drag only: `enableTrackpadTwoFingerGesture` on a `Swipeable` stopped lists

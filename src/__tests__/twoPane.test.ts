@@ -208,9 +208,14 @@ describe('boardColumnsFor', () => {
     expect(boardColumnsFor(5000)).toBe(BOARD_MAX_COLUMNS);
   });
 
-  it('is three columns on a 1440pt window beside the full sidebar, and four beside the rail', () => {
+  it('is three columns on a 1440pt window whether the sidebar is full or the rail', () => {
     expect(boardColumnsFor(1440 - SIDEBAR_WIDTH)).toBe(3);
-    expect(boardColumnsFor(1440 - SIDEBAR_RAIL_WIDTH)).toBe(4);
+    expect(boardColumnsFor(1440 - SIDEBAR_RAIL_WIDTH)).toBe(3);
+  });
+
+  it('is three columns on a 1728pt window beside the full sidebar, and four beside the rail', () => {
+    expect(boardColumnsFor(1728 - SIDEBAR_WIDTH)).toBe(3);
+    expect(boardColumnsFor(1728 - SIDEBAR_RAIL_WIDTH)).toBe(4);
   });
 });
 
