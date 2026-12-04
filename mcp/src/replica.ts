@@ -3714,6 +3714,11 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const notesModule = () => require('../../src/utils/agentNotes') as typeof import('../../src/utils/agentNotes');
 
+  // Every task row, cached until the next write's `refresh()`. Inside a loop or
+  // a batch, read rows by id (`db.dbGetTasksByIds`) and keep the cache with
+  // `keepTasksAfterWrite` below; never a full read per row (`dbGetAllTasks`, or
+  // this after a bare `refresh()`). One costs seconds on a real replica (about
+  // 3s at 5,500 tasks), and the client gives up on a call after 60s.
   const tasks = (): Task[] => (taskCache ??= db.dbGetAllTasks());
 
   /**
