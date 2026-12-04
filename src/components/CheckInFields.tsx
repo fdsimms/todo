@@ -27,8 +27,11 @@ interface Props {
   onMinutesChange: (next: number) => void;
   about: string;
   onAboutChange: (next: string) => void;
-  /** Drop the card: for a sheet that lays its fields straight on the page. */
-  flat?: boolean;
+  /**
+   * One row of a grouped card the sheet draws itself (the food sheet's MORE
+   * card): no card or heading of its own, just the row's padding.
+   */
+  inGroup?: boolean;
 }
 
 /**
@@ -36,7 +39,7 @@ interface Props {
  * wait, and what it is for. Everything starts off, and nothing is asked unless
  * the switch is on, so a quick dose or meal stays one tap.
  */
-export function CheckInFields({ kind, subject, enabled, onEnabledChange, minutes, onMinutesChange, about, onAboutChange, flat }: Props) {
+export function CheckInFields({ kind, subject, enabled, onEnabledChange, minutes, onMinutesChange, about, onAboutChange, inGroup }: Props) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const effective = minutes ?? defaultWaitMinutes(kind, subject);
@@ -49,8 +52,8 @@ export function CheckInFields({ kind, subject, enabled, onEnabledChange, minutes
   }, [effective]);
 
   return (
-    <View style={flat ? styles.flat : styles.card}>
-      <Text style={styles.groupLabel}>CHECK IN LATER</Text>
+    <View style={inGroup ? styles.inGroup : styles.card}>
+      {!inGroup && <Text style={styles.groupLabel}>CHECK IN LATER</Text>}
       <TouchableOpacity
         style={styles.row}
         onPress={() => { haptics.tap(); onEnabledChange(!enabled); }}
@@ -75,7 +78,7 @@ export function CheckInFields({ kind, subject, enabled, onEnabledChange, minutes
             columns={options.length}
             label="Wait before the check-in"
             onChange={onMinutesChange}
-            surface={flat ? 'page' : 'card'}
+            surface="card"
           />
           <TextField
             style={styles.input}
@@ -103,7 +106,7 @@ function makeStyles(colors: Colors) {
       padding: spacing.md,
       marginBottom: spacing.md,
     },
-    flat: { marginTop: spacing.md, marginBottom: spacing.sm },
+    inGroup: { paddingHorizontal: spacing.md, paddingVertical: spacing.smd, minHeight: 48, justifyContent: 'center' },
     groupLabel: {
       color: colors.textSecondary,
       fontSize: font.xs,
