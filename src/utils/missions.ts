@@ -45,7 +45,14 @@ export const MISSION_REARM_SECONDS = 15;
  */
 export const MISSION_IDLE_SECONDS = 30;
 
-/** How long the counter shows the finished count before it hands the completion back. */
+/**
+ * How long the counter holds the last rep (the final number, the ring full)
+ * before it turns into the done state. Without it the last rep and the done
+ * state land in the same frame and the final count is never seen.
+ */
+export const MISSION_FINAL_REP_BEAT_MS = 700;
+
+/** How long the counter shows the done state before it hands the completion back. */
 export const MISSION_DONE_HOLD_MS = 3_000;
 
 /** How long Give up has to be held. */

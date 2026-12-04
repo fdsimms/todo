@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Animated, AppState, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import Svg, { Circle } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -13,7 +13,7 @@ import {
   isProximitySupported,
 } from 'todo-proximity-bridge';
 import { useColors } from '../theme/ThemeContext';
-import { type Colors, font, fontWeight, iconSize, interaction, lineHeight, radius, spacing } from '../theme';
+import { type Colors, animation, font, fontWeight, iconSize, interaction, lineHeight, radius, spacing } from '../theme';
 import { SheetModal } from './SheetModal';
 import { SheetHeader } from './SheetHeader';
 import { SheetHeaderButton } from './SheetHeaderButton';
@@ -22,7 +22,8 @@ import { InlineAction } from './InlineAction';
 import { HoldToConfirmButton } from './HoldToConfirmButton';
 import { BUTTON_LABEL } from '../copy/shared';
 import { haptics } from '../utils/haptics';
-import { MISSION_DONE_HOLD_MS, MISSION_GIVE_UP_HOLD_MS } from '../utils/missions';
+import { MISSION_DONE_HOLD_MS, MISSION_FINAL_REP_BEAT_MS, MISSION_GIVE_UP_HOLD_MS } from '../utils/missions';
+import { useReduceMotion } from '../utils/useReduceMotion';
 import {
   DEPTH_SILENCE_MS,
   depthSensorStatus,
@@ -153,7 +154,13 @@ export function PushupCounterSheet({
   const [cameraLost, setCameraLost] = useState(false);
   const reps = mode === 'depth' ? depth.count : counter.count;
   const counted = reps >= target;
-  const countedRef = useRef(false);
+  // The last rep has been on screen for a beat, and the ring has turned into
+  // the done state. `counted` stops the sensors and starts the hand-back;
+  // this is only what is drawn.
+  const [finished, setFinished] = useState(false);
+  const reduceMotion = useReduceMotion();
+  // 0 while the last rep is showing, springing to 1 as the done state arrives.
+  const finish = useRef(new Animated.Value(0)).current;
   // `onCounted` has been called for this opening.
   const reportedRef = useRef(false);
   // The count the last rep effect saw.
@@ -174,7 +181,8 @@ export function PushupCounterSheet({
     setModes(null);
     setMode(null);
     setCameraLost(false);
-    countedRef.current = false;
+    setFinished(false);
+    finish.setValue(0);
     reportedRef.current = false;
     lastCount.current = 0;
     let live = true;
@@ -186,7 +194,7 @@ export function PushupCounterSheet({
     return () => {
       live = false;
     };
-  }, [visible, subjectKey]);
+  }, [visible, subjectKey, finish]);
 
   // From depth to the fallback, carrying the reps counted so far.
   const fallBack = useCallback((lost: boolean) => {
@@ -278,15 +286,24 @@ export function PushupCounterSheet({
     lastCount.current = reps;
     if (reps === 0) return;
     onProgressRef.current?.();
-    if (reps >= target) {
-      if (!countedRef.current) {
-        countedRef.current = true;
-        haptics.success();
+    haptics.impactLight();
+  }, [reps]);
+
+  // The last rep shows for a beat, then the ring turns gold and the check
+  // springs in. Reduce Motion goes straight there.
+  useEffect(() => {
+    if (!visible || !counted || finished) return;
+    const timer = setTimeout(() => {
+      setFinished(true);
+      haptics.success();
+      if (reduceMotion) {
+        finish.setValue(1);
+      } else {
+        Animated.spring(finish, { toValue: 1, ...animation.spring.bouncy, useNativeDriver: true }).start();
       }
-    } else {
-      haptics.impactLight();
-    }
-  }, [reps, target]);
+    }, reduceMotion ? 0 : MISSION_FINAL_REP_BEAT_MS);
+    return () => clearTimeout(timer);
+  }, [visible, counted, finished, reduceMotion, finish]);
 
   // The finished count stays up for a moment before the caller closes the
   // sheet: it used to hand back in the same commit, and the success state
@@ -294,7 +311,7 @@ export function PushupCounterSheet({
   // leaving the app, which would suspend the timer with the mission still owed.
   useEffect(() => {
     if (!visible || !counted) return;
-    const timer = setTimeout(reportCounted, MISSION_DONE_HOLD_MS);
+    const timer = setTimeout(reportCounted, MISSION_FINAL_REP_BEAT_MS + MISSION_DONE_HOLD_MS);
     const sub = AppState.addEventListener('change', state => {
       if (state !== 'active') reportCounted();
     });
@@ -309,13 +326,17 @@ export function PushupCounterSheet({
   const statusDot = status.tone === 'miss' ? colors.orange : status.tone === 'counting' ? colors.green : colors.textTertiary;
 
   const ring = (
-    <View style={styles.ring}>
+    <Animated.View
+      style={[styles.ring, {
+        transform: [{ scale: finish.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1, 1.06, 1] }) }],
+      }]}
+    >
       <Svg width={RING_SIZE} height={RING_SIZE}>
         <Circle
           cx={RING_SIZE / 2} cy={RING_SIZE / 2} r={RING_RADIUS}
-          fill="none" stroke={counted ? colors.done : colors.bgQuaternary} strokeWidth={RING_STROKE}
+          fill="none" stroke={colors.bgQuaternary} strokeWidth={RING_STROKE}
         />
-        {!counted && progress > 0 && (
+        {progress > 0 && (
           <Circle
             cx={RING_SIZE / 2} cy={RING_SIZE / 2} r={RING_RADIUS}
             fill="none" stroke={colors.accent} strokeWidth={RING_STROKE} strokeLinecap="round"
@@ -324,14 +345,32 @@ export function PushupCounterSheet({
           />
         )}
       </Svg>
+      {finished && (
+        <Animated.View
+          style={[styles.ringCenter, { opacity: finish }]}
+          pointerEvents="none"
+        >
+          <Svg width={RING_SIZE} height={RING_SIZE}>
+            <Circle
+              cx={RING_SIZE / 2} cy={RING_SIZE / 2} r={RING_RADIUS}
+              fill="none" stroke={colors.done} strokeWidth={RING_STROKE}
+            />
+          </Svg>
+        </Animated.View>
+      )}
       <View style={styles.ringCenter} pointerEvents="none">
-        {counted ? (
-          <>
+        {finished ? (
+          <Animated.View
+            style={[styles.checkWrap, {
+              opacity: finish,
+              transform: [{ scale: finish.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1] }) }],
+            }]}
+          >
             <View style={styles.check}>
               <Ionicons name="checkmark" size={iconSize.xl + 12} color={colors.onDone} />
             </View>
             <Text style={styles.ringCaption}>{target} pushups</Text>
-          </>
+          </Animated.View>
         ) : (
           <>
             <AnimatedNumber
@@ -344,7 +383,7 @@ export function PushupCounterSheet({
           </>
         )}
       </View>
-    </View>
+    </Animated.View>
   );
 
   return (
@@ -374,7 +413,7 @@ export function PushupCounterSheet({
           ) : ring}
 
           {counted ? (
-            <Text style={styles.doneNote}>{doneNote}</Text>
+            finished ? <Text style={styles.doneNote}>{doneNote}</Text> : null
           ) : mode === null ? null : (
             <>
               {mode !== 'tap' && (
@@ -516,6 +555,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     fontSize: font.md,
     marginTop: spacing.xsm,
   },
+  checkWrap: { alignItems: 'center' },
   check: {
     width: 72,
     height: 72,
