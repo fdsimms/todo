@@ -24431,7 +24431,7 @@ describe('checkFrankiTasks', () => {
     expect(task.linkUrl).toBe('franki://cram?id=thai-lesson-2026-10-20');
     expect(task.category).toBe('Study');
     expect(live('cramdone:')).toHaveLength(0);
-    expect(current.frankiCramSpent).toEqual({ dayKey: '2026-10-18', practiced: ['thai-lesson-2026-10-20'], checkedOff: [] });
+    expect(current.frankiCramSpent).toEqual({ dayKey: '2026-10-18', practiced: ['thai-lesson-2026-10-20'] });
 
     // Deleted by the person: spent for today, so it doesn't come back until tomorrow.
     useTaskStore.setState({ tasks: useTaskStore.getState().tasks.filter(t => t.id !== task.id) });
@@ -24458,39 +24458,24 @@ describe('checkFrankiTasks', () => {
     expect(live('cram:')).toHaveLength(1);
   });
 
-  it('once the cram’s day is over, takes practice away and asks to check off the words used, until it’s finished', () => {
+  it('once the cram’s day is over, takes practice away and writes no task to check off the words used', () => {
     setSnapshot({ crams: [lesson({ endsAt: new Date(2026, 9, 18, 4).toISOString(), date: '2026-10-17' })] });
     check();
     expect(live('cram:')).toHaveLength(0);
-    const [task] = live('cramdone:');
-    expect(task.title).toBe('Check off the words you used in Thai lesson');
-    expect(task.linkUrl).toBe('franki://cram-lesson?id=thai-lesson-2026-10-20');
-    expect(current.frankiCramSpent).toEqual({ dayKey: '2026-10-18', practiced: [], checkedOff: ['thai-lesson-2026-10-20'] });
-
-    // Not day-keyed: still there the next day.
-    jest.setSystemTime(new Date(2026, 9, 19, 9, 0));
-    check();
-    expect(live('cramdone:')).toHaveLength(1);
-    // Finished in Franki: kept, ready to check off.
-    setSnapshot({ crams: [lesson({ endsAt: new Date(2026, 9, 18, 4).toISOString(), finishedAt: new Date(2026, 9, 19, 8).toISOString() })] });
-    check();
-    expect(live('cramdone:')).toHaveLength(1);
-    // Franki stops listing it (finished on an earlier day): it goes.
-    setSnapshot({ crams: [] });
-    check();
     expect(live('cramdone:')).toHaveLength(0);
+    expect(current.frankiCramSpent).toBeNull();
   });
 
-  it('writes a deleted check-off task only once, and none for a cram finished before its task was written', () => {
-    const over = lesson({ endsAt: new Date(2026, 9, 18, 4).toISOString() });
-    setSnapshot({ crams: [over] });
+  it('takes away a check-off task an earlier version wrote, even with the cram switch off', () => {
+    setSnapshot({ crams: [lesson()] });
     check();
-    useTaskStore.setState({ tasks: [] });
-    check();
-    expect(live('cramdone:')).toHaveLength(0);
-
-    setSettings();
-    setSnapshot({ crams: [lesson({ endsAt: over.endsAt, finishedAt: new Date(2026, 9, 18, 9).toISOString() })] });
+    const [practice] = live('cram:');
+    useTaskStore.setState({
+      tasks: useTaskStore.getState().tasks.map(t => (t.id === practice.id ? { ...t, generatedSourceId: 'cramdone:thai-lesson-2026-10-20' } : t)),
+    });
+    expect(live('cramdone:')).toHaveLength(1);
+    setSettings({ frankiCramTasks: false });
+    setSnapshot({ crams: [lesson({ endsAt: new Date(2026, 9, 18, 4).toISOString() })] });
     check();
     expect(live('cramdone:')).toHaveLength(0);
   });
