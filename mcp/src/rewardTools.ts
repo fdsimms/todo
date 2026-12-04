@@ -423,7 +423,7 @@ export function markMissed(replica: Replica, id: string): MissedResult {
   if (before && before.streakCount > 0) effects.push(`Its streak of ${before.streakCount} was broken.`);
   if (result.nextTask) effects.push(`The next occurrence was created${result.nextTask.dueDate ? `, due ${replica.dayKeyOf(result.nextTask.dueDate)}` : ''}.`);
   if (rewardsEnabled) {
-    const cost = replica.lib().rewards.coinsForLoss(result.completed);
+    const cost = replica.lib().rewards.coinsForMiss(result.completed, prevId => replica.taskById(prevId));
     effects.push(`Rewards are on, so the miss costs ${cost} ${cost === 1 ? 'coin' : 'coins'}.`);
   }
   return {

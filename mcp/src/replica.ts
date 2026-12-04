@@ -4319,7 +4319,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
       const store = useRewardStore.getState();
       const title = visibility.displayTitleFor(task);
       const at = new Date().toISOString();
-      if (missed) store.recordMiss(id, rewards.coinsForLoss(task), title, at);
+      if (missed) store.recordMiss(id, rewards.coinsForMiss(task, prevId => tasks().find(t => t.id === prevId)), title, at);
       else store.recordEarn(id, rewards.coinsForCompletion(task, built.completed.streakCount), title, at, rewards.streakCoinsFor(task, built.completed.streakCount));
     }
 
@@ -9415,7 +9415,11 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
         useRewardStore.getState().recordGuardCharge(id, guard.amount, visibility.displayTitleFor(updated),
           rewardGuard.guardChargeSeed(id, dayStart, negativeHabits.slipsToday(task, dayStart)));
       } else if (!free) {
-        useRewardStore.getState().recordSlip(id, rewards.coinsForLoss(updated), visibility.displayTitleFor(updated));
+        useRewardStore.getState().recordSlip(
+          id,
+          rewards.coinsForSlip(updated, rewards.slipStreakBefore(useRewardStore.getState().entries, id, dayStart, at => dates.getDayStart(new Date(at)))),
+          visibility.displayTitleFor(updated),
+        );
       }
       refresh();
       return { task: updated, claim: null };

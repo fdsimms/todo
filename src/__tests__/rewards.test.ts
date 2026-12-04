@@ -38,6 +38,10 @@ import {
   coinsForCompletion,
   coinsForTap,
   coinsForLoss,
+  coinsForMiss,
+  coinsForSlip,
+  slipStreakBefore,
+  missStreakBefore,
   fullBountyFor,
   DIFFICULTY_MULTIPLIER,
   formatCoins,
@@ -839,5 +843,71 @@ describe('netCoinsForTask and formatCoinChange', () => {
     expect(formatCoinChange(1)).toBe('+1 coin');
     expect(formatCoinChange(-1)).toBe('-1 coin');
     expect(formatCoinChange(-4)).toBe('-4 coins');
+  });
+});
+
+describe('miss streaks', () => {
+  type Row = { id: string; previousOccurrenceId: string | null; missedAt: string | null };
+  const row = (id: string, prev: string | null, missed: boolean): Row => ({ id, previousOccurrenceId: prev, missedAt: missed ? '2026-12-01T09:00:00' : null });
+  const lookup = (rows: Row[]) => (id: string) => (rows.find(r => r.id === id) ?? null) as never;
+  const current = (prev: string | null) => ({ ...task(30), difficulty: 'normal' as const, previousOccurrenceId: prev });
+
+  it('costs one and a half times the usual amount for a first miss', () => {
+    expect(coinsForMiss(current(null), lookup([]))).toBe(5);
+    expect(coinsForMiss(current('a'), lookup([row('a', null, false)]))).toBe(5);
+  });
+
+  it('counts misses in a row before this one and stops at a completion', () => {
+    const rows = [row('d', 'c', false), row('c', 'b', true), row('b', 'a', true), row('a', null, true)];
+    expect(missStreakBefore({ previousOccurrenceId: 'c' }, lookup(rows))).toBe(3);
+    expect(missStreakBefore({ previousOccurrenceId: 'd' }, lookup(rows))).toBe(0);
+  });
+
+  it('escalates 1.5x, 2x, 2.5x, 3x and then holds', () => {
+    const chain = (n: number) => {
+      const rows: Row[] = [];
+      for (let i = 0; i < n; i++) rows.push(row(`m${i}`, i + 1 < n ? `m${i + 1}` : null, true));
+      return rows;
+    };
+    const cost = (n: number) => coinsForMiss(current(n ? 'm0' : null), lookup(chain(n)));
+    expect([0, 1, 2, 3, 4, 9].map(cost)).toEqual([5, 6, 8, 9, 9, 9]);
+  });
+
+  it('treats a purged predecessor as the end of the run', () => {
+    expect(missStreakBefore({ previousOccurrenceId: 'gone' }, lookup([]))).toBe(0);
+  });
+
+  it('never loops on a cyclic chain', () => {
+    const rows = [row('a', 'b', true), row('b', 'a', true)];
+    expect(missStreakBefore({ previousOccurrenceId: 'a' }, lookup(rows))).toBeLessThanOrEqual(50);
+  });
+
+  it('keeps a trivial task free to miss at any streak', () => {
+    const t = { ...task(600), difficulty: 'trivial' as const, previousOccurrenceId: 'a' };
+    expect(coinsForMiss(t, lookup([row('a', null, true)]))).toBe(0);
+  });
+});
+
+describe('slip streaks', () => {
+  const today = new Date(2026, 11, 10, 4);
+  const dayStartOf = (at: string) => { const d = new Date(at); d.setHours(4, 0, 0, 0); return d; };
+  const slip = (day: number, taskId = 'h') => ({ id: `s${day}${taskId}`, kind: 'loss' as const, amount: 2, at: new Date(2026, 11, day, 12).toISOString(), taskId, rewardId: null, label: 'x' });
+
+  it('counts days in a row ending yesterday, and not today', () => {
+    expect(slipStreakBefore([slip(9), slip(8), slip(7), slip(10)], 'h', today, dayStartOf)).toBe(3);
+  });
+
+  it('stops at a day with no slip and ignores other habits', () => {
+    expect(slipStreakBefore([slip(9), slip(7), slip(8, 'other')], 'h', today, dayStartOf)).toBe(1);
+    expect(slipStreakBefore([slip(8)], 'h', today, dayStartOf)).toBe(0);
+  });
+
+  it('counts several slips on one day once', () => {
+    expect(slipStreakBefore([slip(9), slip(9), slip(9)], 'h', today, dayStartOf)).toBe(1);
+  });
+
+  it('scales the cost with the same steps as repeated misses', () => {
+    const t = { ...task(30), difficulty: 'normal' as const };
+    expect([0, 1, 2, 3, 9].map(n => coinsForSlip(t, n))).toEqual([5, 6, 8, 9, 9]);
   });
 });

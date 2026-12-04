@@ -23477,7 +23477,27 @@ describe('coins', () => {
   it('charges for an occurrence marked missed', () => {
     useTaskStore.setState({ tasks: [recurring({ estimatedMinutes: 30 })] });
     useTaskStore.getState().markMissed('t1');
-    expect(balance()).toBe(-3);
+    expect(balance()).toBe(-5);
+  });
+
+  it('charges more for each miss in a row on a repeating task, and starts over after a completion', () => {
+    useTaskStore.setState({ tasks: [recurring({ estimatedMinutes: 30 })] });
+    // The next occurrence lands tomorrow and can't be missed until its day comes, so the test brings it to today.
+    const next = (prev: string) => {
+      const row = useTaskStore.getState().tasks.find(t => t.previousOccurrenceId === prev && !t.completed)!;
+      useTaskStore.setState({ tasks: useTaskStore.getState().tasks.map(t => t.id === row.id ? { ...t, dueDate: new Date(2025, 5, 10, 9, 0, 0).toISOString() } : t) });
+      return row;
+    };
+    useTaskStore.getState().markMissed('t1');
+    const second = next('t1');
+    useTaskStore.getState().markMissed(second.id);
+    expect(balance()).toBe(-(5 + 6));
+    const third = next(second.id);
+    useTaskStore.getState().completeTask(third.id);
+    const fourth = next(third.id);
+    const before = balance();
+    useTaskStore.getState().markMissed(fourth.id);
+    expect(balance() - before).toBe(-5);
   });
 
   it('takes the coins back when the task is unticked', () => {
@@ -23546,9 +23566,24 @@ describe('coins', () => {
     useTaskStore.setState({ tasks: [makeTask({ id: 'smoke', title: "Don't smoke", polarity: 'negative' })] });
     useTaskStore.getState().logSlip('smoke');
     useTaskStore.getState().logSlip('smoke');
-    expect(balance()).toBe(-4);
+    expect(balance()).toBe(-6);
     useTaskStore.getState().undoSlip('smoke');
-    expect(balance()).toBe(-2);
+    expect(balance()).toBe(-3);
+  });
+
+  it('charges more for a slip on each day in a row, and starts over after a clean day', () => {
+    const day = (n: number) => new Date(2025, 5, n, 12).toISOString();
+    const earlierSlip = (n: number) => ({ id: `slip-${n}`, kind: 'loss' as const, amount: 2, at: day(n), taskId: 'smoke', rewardId: null, label: "Don't smoke" });
+    useTaskStore.setState({ tasks: [makeTask({ id: 'smoke', title: "Don't smoke", polarity: 'negative' })] });
+    // Slipped on the 8th and 9th, so today (the 10th) is the third day in a row.
+    useRewardStore.setState({ entries: [earlierSlip(8), earlierSlip(9)], rewards: [], initialized: true });
+    useTaskStore.getState().logSlip('smoke');
+    expect(balance()).toBe(-(2 + 2 + 5));
+    // A gap on the 9th ends the run, so today costs the first step again.
+    useTaskStore.getState().undoSlip('smoke');
+    useRewardStore.setState({ entries: [earlierSlip(8)], rewards: [], initialized: true });
+    useTaskStore.getState().logSlip('smoke');
+    expect(balance()).toBe(-(2 + 3));
   });
 
   describe("clean days on a don't-do habit", () => {
@@ -23592,7 +23627,7 @@ describe('coins', () => {
       seed();
       useTaskStore.getState().closeNegativeDay('smoke');
       useTaskStore.getState().logSlip('smoke');
-      expect(balance()).toBe(-2); // the slip's cost, with no clean-day pay left
+      expect(balance()).toBe(-3); // the slip's cost, with no clean-day pay left
       useTaskStore.getState().undoSlip('smoke');
       expect(balance()).toBe(2);
     });

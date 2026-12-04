@@ -154,6 +154,19 @@ rewards are on, since nothing else reads it.
 - **A miss costs the effort bucket's value or what doing it would earn, whichever is less**
   (`coinsForLoss`). A hard task costing double to miss would raise the stake on trying the tasks the
   rating is meant to get done.
+- **Missing the same repeating task again and again costs more each time** (`coinsForMiss`,
+  `MISS_STREAK_MULTIPLIERS`): the loss above times 1.5, 2, 2.5, then 3 for the fourth miss in a row and
+  after. The run is the `previousOccurrenceId` chain read at the moment of the miss
+  (`missStreakBefore`), so it is derived, never stored, and any completion of that task ends it. A
+  retention purge that removed old rows shortens a run. `markMissed` calls `coinsForMiss` (the app and
+  the MCP replica). Undo is unchanged: it removes the entry the miss wrote.
+- **A slip on a "don't do" habit steps up the same way, by days in a row** (`coinsForSlip`,
+  `slipStreakBefore`). The habit is one row that keeps only today's slip count, so the run is read off the
+  ledger: consecutive earlier days, ending yesterday, with a loss entry on that habit (`dayStartOf` is the
+  caller's `dayResetTime`-aware day start). Slips inside the day's allowance write no entry and don't count,
+  several slips in one day count once, and every slip on a day costs that day's step. A guarded slip's charge
+  is the reward's price and is not scaled. Undoing a slip removes its entry, which can shorten the run. Still only a person's mark: a task left
+  undone is not a miss, and no sweep charges for one.
 - **Rating everything Hard is not much of a cheat.** Reward prices are suggested from the earning rate,
   which scales with it; what the rating changes is how tasks pay relative to each other.
 

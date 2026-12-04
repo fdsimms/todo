@@ -1,6 +1,8 @@
 import type { CoinEntry, Difficulty, Reward, Task } from '../types';
+import { addDays } from 'date-fns/addDays';
 import { differenceInCalendarDays } from 'date-fns/differenceInCalendarDays';
 import { estimatedMinutesFor, minutesToEffort, type EstimateSource } from './effort';
+import { isMissed } from './missed';
 import { CADENCE_UNIT_DAYS, CADENCE_UNIT_MAX, toCadenceParts } from './nudgeCadence';
 
 /**
@@ -333,6 +335,97 @@ export function describeBounty(task: BountySource & BountyState): string | null 
  */
 export function coinsForLoss(task: CoinSource): number {
   return Math.min(effortCoinsFor(task), baseCoinsFor(task));
+}
+
+/**
+ * What a repeating task costs to miss again: the multiplier on `coinsForLoss`,
+ * indexed by how many occurrences just before this one were also missed. The
+ * first miss already costs more than `coinsForLoss`, and each miss in a row
+ * after it costs more again. The last step holds from then on, so a long run
+ * stays a price rather than a debt. Any completion in between ends the run (the walk below stops).
+ */
+export const MISS_STREAK_MULTIPLIERS: readonly number[] = [1.5, 2, 2.5, 3];
+
+/** Walks past this many missed occurrences are not worth reading: the multiplier stopped rising long before. */
+const MISS_STREAK_WALK_LIMIT = 50;
+
+/**
+ * How many occurrences immediately before this one, of the same repeating
+ * task, were marked missed. Read off the `previousOccurrenceId` chain, so it is
+ * derived and never stored (no column, nothing to sync or drift). A row the
+ * lookup can't find ends the walk, the way every cross-row pointer is read: a
+ * retention purge that removed old history shortens a run rather than
+ * breaking anything. A missed row can only end it if it is itself a miss.
+ */
+export function missStreakBefore(
+  task: Pick<Task, 'previousOccurrenceId'>,
+  taskById: (id: string) => Task | null | undefined,
+): number {
+  let count = 0;
+  let id = task.previousOccurrenceId;
+  while (id && count < MISS_STREAK_WALK_LIMIT) {
+    const prev = taskById(id);
+    if (!prev || !isMissed(prev)) break;
+    count++;
+    id = prev.previousOccurrenceId;
+  }
+  return count;
+}
+
+/**
+ * What marking this occurrence missed costs, counting the misses in a row
+ * before it. Even a first miss is `coinsForLoss` scaled by the first step.
+ */
+export function coinsForMiss(
+  task: CoinSource & Pick<Task, 'previousOccurrenceId'>,
+  taskById: (id: string) => Task | null | undefined,
+): number {
+  return Math.round(coinsForLoss(task) * missStreakMultiplier(missStreakBefore(task, taskById)));
+}
+
+/** The multiplier for a run of this many earlier misses (or slip days), holding at the last step. */
+function missStreakMultiplier(earlier: number): number {
+  const steps = MISS_STREAK_MULTIPLIERS;
+  return steps[Math.min(Math.max(0, earlier), steps.length - 1)];
+}
+
+/**
+ * How many days in a row, ending yesterday, a "don't do" habit had a slip
+ * charged against it. There is no occurrence chain to walk (the habit is one
+ * row that keeps only today's slip count), so this reads the coin ledger: a
+ * loss entry on the habit is a slip that cost something. A slip inside the
+ * day's allowance writes no entry and so doesn't count, and a day with no
+ * slip ends the run. `dayStartOf` is the caller's `dayResetTime`-aware day
+ * start for an entry's timestamp, so a 1 AM slip belongs to the day before.
+ * Derived like `missStreakBefore`: nothing stored, and undoing a slip removes
+ * its entry and so shortens the run.
+ */
+export function slipStreakBefore(
+  entries: readonly CoinEntry[],
+  taskId: string,
+  todayStart: Date,
+  dayStartOf: (at: string) => Date,
+): number {
+  const slippedDays = new Set<number>();
+  for (const e of entries) {
+    if (e.kind === 'loss' && e.taskId === taskId) slippedDays.add(dayStartOf(e.at).getTime());
+  }
+  let count = 0;
+  let day = addDays(todayStart, -1);
+  while (count < MISS_STREAK_WALK_LIMIT && slippedDays.has(day.getTime())) {
+    count++;
+    day = addDays(day, -1);
+  }
+  return count;
+}
+
+/**
+ * What a slip costs after this many days in a row with one before today: the
+ * same steps as repeated misses, so the first slip of a run is already
+ * `coinsForLoss` times the first step.
+ */
+export function coinsForSlip(task: CoinSource, slipDaysBefore: number): number {
+  return Math.round(coinsForLoss(task) * missStreakMultiplier(slipDaysBefore));
 }
 
 /**
