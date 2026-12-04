@@ -28,7 +28,20 @@ import type { AgentLedgerEntry } from './agentLedger';
 /** How long a preview stays confirmable. Long enough to ask a person; short enough not to act on stale state. */
 export const CONFIRM_TTL_MS = 15 * 60_000;
 
-export type TakenChange = { ok: true; tool: string; args: Record<string, unknown>; summary: string[] } | { ok: false; reason: string };
+/**
+ * How long an expired preview's request is kept, so confirm_change can run its
+ * dry run again rather than send the agent back to rebuild the call. A person
+ * often answers long after the 15 minutes, and the request is still what they
+ * agreed to; it is the state it ran against that may be stale.
+ */
+export const EXPIRED_KEPT_MS = 24 * 60 * 60_000;
+
+/** A previewed request: the write tool, its arguments, and the lines the preview showed. */
+export interface PreviewedChange { tool: string; args: Record<string, unknown>; summary: string[] }
+
+export type TakenChange =
+  | ({ ok: true } & PreviewedChange)
+  | { ok: false; reason: string; /** Set when the token only timed out: the request it was for, to preview again. */ expired?: PreviewedChange };
 
 export interface ConfirmTokens {
   issue(tool: string, args: Record<string, unknown>, summary: string[]): string;
@@ -36,7 +49,8 @@ export interface ConfirmTokens {
    * The previewed tool, its arguments and summary, or the reason the token
    * cannot be used. Spends the token, except when `echoed` is given and differs
    * from the summary: that is refused without spending it, so the caller can
-   * repeat the call with the right lines.
+   * repeat the call with the right lines. An expired token is refused with
+   * its request as `expired`, and not spent, so the caller can preview it again.
    */
   take(token: string, echoed?: readonly string[]): TakenChange;
 }
@@ -44,14 +58,15 @@ export interface ConfirmTokens {
 /**
  * Kept in SQLite (`path`, `:memory:` for tests) rather than in a Map: a restart
  * or crash between a preview and its confirm lost every outstanding token, and
- * the agent saw "expired" for what was not. A spent token stays until it would
- * have expired, so a second use reads as "already used" and not as unknown.
+ * the agent saw "expired" for what was not. Every token is kept for
+ * `EXPIRED_KEPT_MS` past its expiry, so a second use reads as "already used"
+ * and a late one can be previewed again, rather than either reading as unknown.
  */
 export function createConfirmTokens(now: () => number = Date.now, path = ':memory:'): ConfirmTokens {
   const db = new BetterSqlite3(path);
   db.pragma('journal_mode = WAL');
   db.exec('CREATE TABLE IF NOT EXISTS confirm_tokens (token TEXT PRIMARY KEY, tool TEXT NOT NULL, args TEXT NOT NULL, summary TEXT NOT NULL, expires INTEGER NOT NULL, spent INTEGER NOT NULL DEFAULT 0)');
-  const sweep = () => { db.prepare('DELETE FROM confirm_tokens WHERE expires < ?').run(now() - CONFIRM_TTL_MS); };
+  const sweep = () => { db.prepare('DELETE FROM confirm_tokens WHERE expires < ?').run(now() - EXPIRED_KEPT_MS); };
   return {
     issue(tool, args, summary) {
       sweep();
@@ -66,14 +81,63 @@ export function createConfirmTokens(now: () => number = Date.now, path = ':memor
         { tool: string; args: string; summary: string; expires: number; spent: number } | undefined;
       if (!row) return { ok: false, reason: 'No preview has that confirmToken (it may be mistyped, or too old). Nothing was changed. Call preview_change again and use the confirmToken it returns; do not make one up.' };
       if (row.spent) return { ok: false, reason: 'That confirmToken was already used, so the change was already made. Nothing more was changed.' };
-      if (row.expires < now()) return { ok: false, reason: 'That preview is more than 15 minutes old, so it is no longer valid. Nothing was changed. Call preview_change again.' };
       const summary = JSON.parse(row.summary) as string[];
+      if (row.expires < now()) {
+        return {
+          ok: false,
+          reason: 'That preview is more than 15 minutes old, so it is no longer valid. Nothing was changed. Call preview_change again.',
+          expired: { tool: row.tool, args: JSON.parse(row.args) as Record<string, unknown>, summary },
+        };
+      }
       if (echoed !== undefined && JSON.stringify(echoed) !== JSON.stringify(summary)) {
         return { ok: false, reason: `willDo must repeat the preview's lines exactly, so the approval prompt shows what will happen. Nothing was changed and the confirmToken still works. The lines are: ${JSON.stringify(summary)}` };
       }
       db.prepare('UPDATE confirm_tokens SET spent = 1 WHERE token = ?').run(token);
       return { ok: true, tool: row.tool, args: JSON.parse(row.args) as Record<string, unknown>, summary };
     },
+  };
+}
+
+/**
+ * The request with every "when it happened" field the caller left out set to
+ * the moment of the preview. Those fields default to now, and a write runs
+ * twice, once as the preview and again at the confirm, so left empty the
+ * second run took the confirm's moment instead: a dinner previewed at 7:20 PM
+ * and agreed to after the day rolled over landed on the next day, under a
+ * willDo that named the day before. Pinned here, the confirm writes what the
+ * preview showed.
+ */
+export function pinNow(request: Record<string, unknown>, keys: readonly string[], nowIso: string): Record<string, unknown> {
+  const missing = keys.filter(k => request[k] === undefined);
+  return missing.length === 0 ? request : { ...request, ...Object.fromEntries(missing.map(k => [k, nowIso])) };
+}
+
+/**
+ * confirm_change's answer for an expired token: the fresh preview of the same
+ * request, said against the lines the person agreed to. When the lines are the
+ * same, their yes covers it; when they differ, the state moved under the
+ * preview and the new lines need a yes of their own. A dry run that now fails
+ * is reported as the refusal it is.
+ */
+export function previewAgain(previewText: string, agreed: readonly string[]): Record<string, unknown> {
+  let value: unknown;
+  try {
+    value = JSON.parse(previewText);
+  } catch {
+    return { error: 'That preview was more than 15 minutes old, and it could not be made again. Nothing was changed. Call preview_change again.' };
+  }
+  const fresh = (value ?? {}) as Record<string, unknown>;
+  if ('error' in fresh) {
+    return { error: `That preview was more than 15 minutes old, and making it again was refused: ${String(fresh.error)} Nothing was changed.` };
+  }
+  const sameAsBefore = JSON.stringify(fresh.willDo) === JSON.stringify(agreed);
+  return {
+    ...fresh,
+    expired: true,
+    sameAsBefore,
+    next: sameAsBefore
+      ? 'Nothing was changed: that preview was more than 15 minutes old, so it was made again, and willDo is the same as the lines the person agreed to. Their yes still covers it: call confirm_change with this new confirmToken and willDo.'
+      : 'Nothing was changed: that preview was more than 15 minutes old, so it was made again, and willDo is no longer what the person agreed to. Tell them the new willDo and wait for a yes before calling confirm_change with this new confirmToken.',
   };
 }
 

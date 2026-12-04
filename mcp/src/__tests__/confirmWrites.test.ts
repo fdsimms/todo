@@ -1,7 +1,7 @@
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createConfirmTokens, describeEffects, withBatchId, CONFIRM_TTL_MS } from '../confirmWrites';
+import { createConfirmTokens, describeEffects, pinNow, previewAgain, withBatchId, CONFIRM_TTL_MS, EXPIRED_KEPT_MS } from '../confirmWrites';
 
 describe('confirm tokens', () => {
   it('hand back the previewed request, once', () => {
@@ -20,6 +20,19 @@ describe('confirm tokens', () => {
     expect(tokens.take(a)).toMatchObject({ ok: false, reason: expect.stringMatching(/15 minutes/) });
   });
 
+  it('hand back an expired preview\'s request without spending it, until it is a day past expiry', () => {
+    let now = 0;
+    const tokens = createConfirmTokens(() => now);
+    const a = tokens.issue('log_food', { label: 'Doubles', at: '2026-12-03T19:22:00.000Z' }, ['Log "Doubles"']);
+    now = CONFIRM_TTL_MS + 1;
+    const expired = { tool: 'log_food', args: { label: 'Doubles', at: '2026-12-03T19:22:00.000Z' }, summary: ['Log "Doubles"'] };
+    expect(tokens.take(a, ['Log "Doubles"'])).toMatchObject({ ok: false, expired });
+    expect(tokens.take(a)).toMatchObject({ ok: false, expired });
+    now = CONFIRM_TTL_MS + EXPIRED_KEPT_MS + 1;
+    tokens.issue('log_food', {}, []);
+    expect(tokens.take(a)).toMatchObject({ ok: false, reason: expect.stringMatching(/do not make one up/) });
+  });
+
   it('survive a restart: a token issued by one instance is taken by another on the same file', () => {
     const path = join(mkdtempSync(join(tmpdir(), 'confirm-')), 'confirm.db');
     const token = createConfirmTokens(Date.now, path).issue('complete_task', { id: 't1' }, ['Complete "A"']);
@@ -31,6 +44,39 @@ describe('confirm tokens', () => {
     const token = tokens.issue('complete_task', { id: 't1' }, ['Complete the task "A"']);
     expect(tokens.take(token, [])).toMatchObject({ ok: false, reason: expect.stringContaining('Complete the task \\"A\\"') });
     expect(tokens.take(token, ['Complete the task "A"'])).toMatchObject({ ok: true, summary: ['Complete the task "A"'] });
+  });
+});
+
+describe('pinNow', () => {
+  it('fills only the time fields the caller left out', () => {
+    const now = '2026-12-04T00:22:00.000Z';
+    expect(pinNow({ label: 'Doubles' }, ['at'], now)).toEqual({ label: 'Doubles', at: now });
+    expect(pinNow({ label: 'Doubles', at: '2026-12-02' }, ['at'], now)).toEqual({ label: 'Doubles', at: '2026-12-02' });
+    const untouched = { label: 'Doubles' };
+    expect(pinNow(untouched, [], now)).toBe(untouched);
+  });
+});
+
+describe('previewAgain', () => {
+  const fresh = (willDo: string[]) => JSON.stringify({ preview: true, willDo, confirmToken: 'new' });
+
+  it('says the yes still stands when the lines are unchanged', () => {
+    expect(previewAgain(fresh(['Log "Doubles"']), ['Log "Doubles"'])).toMatchObject({
+      expired: true, sameAsBefore: true, confirmToken: 'new', next: expect.stringMatching(/yes still covers it/),
+    });
+  });
+
+  it('asks again when the lines moved', () => {
+    expect(previewAgain(fresh(['Change "A": title from "B" to "C"']), ['Change "A": title from "A" to "C"'])).toMatchObject({
+      expired: true, sameAsBefore: false, next: expect.stringMatching(/wait for a yes/),
+    });
+  });
+
+  it('reports a dry run that is now refused, and text it cannot read, as errors', () => {
+    expect(previewAgain(JSON.stringify({ error: 'No task with id t1.' }), [])).toEqual({
+      error: 'That preview was more than 15 minutes old, and making it again was refused: No task with id t1. Nothing was changed.',
+    });
+    expect(previewAgain('not json', [])).toHaveProperty('error');
   });
 });
 

@@ -97,7 +97,7 @@ import { DEFAULT_HELP_LIMIT, appHelp } from './helpTools';
 import { DEFAULT_SUGGESTION_LIMIT, unusedFeatures } from './adoptionTools';
 import { SERVER_INSTRUCTIONS } from './instructions';
 import { annotationsFor } from './toolAnnotations';
-import { createConfirmTokens, describeEffects, withBatchId, type ConfirmTokens } from './confirmWrites';
+import { createConfirmTokens, describeEffects, pinNow, previewAgain, withBatchId, type ConfirmTokens } from './confirmWrites';
 import { confirmByElicitation } from './elicitConfirm';
 import type { AgentLedgerEntry } from './agentLedger';
 import { PROMPTS } from './prompts';
@@ -206,6 +206,21 @@ function confirmTokensFor(replica: Replica): ConfirmTokens {
  * full flow is in the server instructions and in preview_change, and a
  * paragraph repeated on 158 tools was a quarter of the whole tools/list.
  */
+/**
+ * The "when it happened" fields of write tools, those that default to now
+ * (`happenedAt`). The write guard fills each one the caller left out with the
+ * moment of the preview (`pinNow`, confirmWrites.ts), so a confirm given after
+ * a delay writes the time and day the preview showed rather than its own.
+ * `happenedAt.test.ts` fails on a "Default now" field written without it.
+ */
+const HAPPENED_AT = new WeakSet<z.ZodTypeAny>();
+
+function happenedAt(description: string): z.ZodOptional<z.ZodString> {
+  const schema = z.string().optional().describe(description);
+  HAPPENED_AT.add(schema);
+  return schema;
+}
+
 const CONFIRM_NOTE = 'Never writes by itself: it returns a preview. Confirm with confirm_change (see the server instructions).';
 
 /** A tool result's JSON back as a value, or undefined when it is not JSON. */
@@ -1435,7 +1450,8 @@ export function buildMcpServer(replica: Replica, scope: AuthScope = 'read'): Mcp
     const tokens = confirmTokensFor(replica);
     const plain = server.tool.bind(server) as (...args: unknown[]) => RegisteredTool;
     type WriteCallback = (args: Record<string, unknown>, extra: unknown) => Promise<{ content: { type: 'text'; text: string }[] }>;
-    const writes = new Map<string, { shape: Record<string, z.ZodTypeAny>; cb: WriteCallback }>();
+    const writes = new Map<string, { shape: Record<string, z.ZodTypeAny>; cb: WriteCallback; pinned: string[] }>();
+    const pinnedKeys = (shape: Record<string, z.ZodTypeAny>) => Object.keys(shape).filter(k => HAPPENED_AT.has(shape[k]));
     /** The dry run, shared by a write called without apply and by preview_change. */
     const preview = async (name: string, request: Record<string, unknown>, cb: WriteCallback, extra: unknown) => {
       previewing = [];
@@ -1470,7 +1486,8 @@ export function buildMcpServer(replica: Replica, scope: AuthScope = 'read'): Mcp
       shape: Record<string, z.ZodTypeAny>,
       cb: WriteCallback,
     ) => {
-      writes.set(name, { shape, cb });
+      const pinned = pinnedKeys(shape);
+      writes.set(name, { shape, cb, pinned });
       // A tool's own `apply` (batch_update_tasks and a few more) is the guard's
       // job here, so it is not offered: the schema has no apply, confirmToken
       // or willDo, and a call that still sends them has them ignored.
@@ -1480,7 +1497,8 @@ export function buildMcpServer(replica: Replica, scope: AuthScope = 'read'): Mcp
         `${description} ${CONFIRM_NOTE}`,
         visible,
         async (args: Record<string, unknown>, extra: unknown) => {
-          const { apply: _a, confirmToken: _c, willDo: _w, ...request } = args;
+          const { apply: _a, confirmToken: _c, willDo: _w, ...given } = args;
+          const request = pinNow(given, pinned, new Date().toISOString());
           const previewed = await preview(name, request, cb, extra);
           return confirmByElicitation(server.server, tokens, previewed, () => cb({ ...request, apply: true }, extra));
         },
@@ -1549,18 +1567,28 @@ export function buildMcpServer(replica: Replica, scope: AuthScope = 'read'): Mcp
         const { apply: _a, confirmToken: _c, willDo: _w, ...given } = (raw ?? {}) as Record<string, unknown>;
         const parsed = z.object(target.shape).safeParse(given);
         if (!parsed.success) return json({ error: `Those are not valid arguments for ${tool}: ${parsed.error.issues.map(i => `${i.path.join('.') || 'arguments'}: ${i.message}`).join('; ')}` });
-        return preview(tool, parsed.data as Record<string, unknown>, target.cb, extra);
+        return preview(tool, pinNow(parsed.data as Record<string, unknown>, target.pinned, new Date().toISOString()), target.cb, extra);
       },
     );
     server.tool(
       'confirm_change',
-      'Makes the change a preview described, after the person has said yes. Pass the confirmToken from preview_change and its willDo lines exactly; nothing else, because the server kept the request. Refused if the token is spent or expired, or willDo differs from the preview.',
+      'Makes the change a preview described, after the person has said yes. Pass the confirmToken from preview_change and its willDo lines exactly; nothing else, because the server kept the request. Refused if the token is spent or willDo differs from the preview. A token more than 15 minutes old writes nothing: the same request is previewed again and returned with a new confirmToken, and sameAsBefore says whether the person\'s yes still covers it.',
       {
         confirmToken: z.string().describe('From preview_change.'),
         willDo: z.array(z.string()).describe("The preview's willDo lines, exactly."),
       },
       async ({ confirmToken, willDo }, extra: unknown) => {
         const taken = tokens.take(confirmToken, willDo);
+        if (!taken.ok && taken.expired) {
+          // Run the kept request's dry run again (its time was pinned at the
+          // first preview), so the agent need not rebuild the call: previewAgain
+          // says whether the person's yes still covers what it would do now.
+          const target = writes.get(taken.expired.tool);
+          if (!target) return json({ error: taken.reason });
+          const fresh = await preview(taken.expired.tool, taken.expired.args, target.cb, extra);
+          const text = fresh.content.find(c => c.type === 'text')?.text ?? '';
+          return json(previewAgain(text, taken.expired.summary));
+        }
         if (!taken.ok) return json({ error: taken.reason });
         const target = writes.get(taken.tool);
         if (!target) return json({ error: `${taken.tool} is no longer available. Preview again.` });
@@ -2273,7 +2301,7 @@ function registerWriteTools(
       amounts: z.record(z.number().nonnegative()),
       breakdown: breakdownSchema.optional(),
       slot: z.enum(KITCHEN_MEAL_SLOTS as unknown as [MealSlot, ...MealSlot[]]).nullable().optional(),
-      at: z.string().optional().describe('When it was eaten: an ISO date-time, or YYYY-MM-DD. Default now.'),
+      at: happenedAt('When it was eaten: an ISO date-time, or YYYY-MM-DD. Default now.'),
       hold: z.boolean().optional().describe('Hold it back from Apple Health until the person confirms it on the phone. For food not eaten yet.'),
       apply: z.boolean().optional(),
     },
@@ -2294,7 +2322,7 @@ function registerWriteTools(
       grams: z.number().positive().optional().describe('The weight of the helping on the plate, bowl already subtracted. Give this or servings.'),
       servings: z.number().positive().optional().describe('How many helpings of the recipe, e.g. 1 or 0.5. Give this or grams.'),
       slot: z.enum(KITCHEN_MEAL_SLOTS as unknown as [MealSlot, ...MealSlot[]]).nullable().optional(),
-      at: z.string().optional().describe('When it was eaten: an ISO date-time, or YYYY-MM-DD for noon that day. Default now.'),
+      at: happenedAt('When it was eaten: an ISO date-time, or YYYY-MM-DD for noon that day. Default now.'),
     },
     async ({ recipeId, grams, servings, slot, at }) => {
       try {
@@ -2326,7 +2354,7 @@ function registerWriteTools(
     'Log the same food again ("had the same lunch today"): a copy of an entry at another moment, default now. The original stays. For "the same food, a different amount" give grams (or quantity, e.g. "2 servings") and the copy is re-measured from the food\'s own database or catalog record, exactly as changing the amount in the app does, so the nutrients are scaled for the new amount rather than copied. That works for a measured entry (list_food_log shows grams and a database-style label); an estimated entry has no record to measure against, so it can only be copied as it is. Leave both out to copy at the original amount.',
     {
       id: z.string().min(1),
-      at: z.string().optional().describe('An ISO date-time, or YYYY-MM-DD for noon that day. Default now.'),
+      at: happenedAt('An ISO date-time, or YYYY-MM-DD for noon that day. Default now.'),
       grams: z.number().positive().optional().describe('Weight of the new helping in grams. Give this or quantity.'),
       quantity: z.string().min(1).optional().describe('The new amount as the app\'s amount field takes it, e.g. "2 servings" or "1 slice". Give this or grams.'),
     },
@@ -2383,7 +2411,7 @@ function registerWriteTools(
     {
       id: z.string().min(1),
       slot: z.enum(KITCHEN_MEAL_SLOTS as unknown as [MealSlot, ...MealSlot[]]).nullable().optional(),
-      at: z.string().optional().describe('An ISO date-time, or YYYY-MM-DD for noon that day. Default now.'),
+      at: happenedAt('An ISO date-time, or YYYY-MM-DD for noon that day. Default now.'),
     },
     async ({ id, slot, at }) => {
       try {
@@ -2426,7 +2454,7 @@ function registerWriteTools(
     {
       ml: z.number().positive().optional().describe('Millilitres drunk. Give this or flOz.'),
       flOz: z.number().positive().optional().describe('Fluid ounces drunk. Give this or ml.'),
-      at: z.string().optional().describe('When: an ISO date-time, or YYYY-MM-DD. Default now.'),
+      at: happenedAt('When: an ISO date-time, or YYYY-MM-DD. Default now.'),
     },
     async input => {
       try {
@@ -2446,7 +2474,7 @@ function registerWriteTools(
       symptoms: z.array(z.object({ name: z.string().min(1), severity: z.number().int().min(1).max(3).optional(), rating: z.number().int().min(1).max(10).optional().describe('1 to 10, for a symptom they rate on the check-in slider. Sets the severity as well (1-3 mild, 4-6 moderate, 7-10 severe), so give a rating or a severity, not both. Leave the symptom out for "none right now".') })).optional(),
       contextTags: z.array(z.string().min(1)).optional(),
       note: z.string().nullable().optional(),
-      at: z.string().optional().describe('An ISO date-time, or YYYY-MM-DD for a day gone by. Default now.'),
+      at: happenedAt('An ISO date-time, or YYYY-MM-DD for a day gone by. Default now.'),
     },
     async input => {
       try {
@@ -2466,7 +2494,7 @@ function registerWriteTools(
       unit: z.string().nullable().optional(),
       asNeeded: z.boolean().optional(),
       note: z.string().nullable().optional(),
-      at: z.string().optional().describe('When it was taken: an ISO date-time, or YYYY-MM-DD. Default now.'),
+      at: happenedAt('When it was taken: an ISO date-time, or YYYY-MM-DD. Default now.'),
     },
     async input => {
       try {
@@ -2670,7 +2698,7 @@ function registerWriteTools(
     {
       kind: z.enum(['journal', 'dream', 'note']),
       text: z.string().min(1).max(5000),
-      at: z.string().optional().describe('An ISO date-time, or YYYY-MM-DD for a day gone by. Default now.'),
+      at: happenedAt('An ISO date-time, or YYYY-MM-DD for a day gone by. Default now.'),
       tags: z.array(z.string().min(1)).max(8).optional().describe('Labels, only ones the person named. Never invent tags to describe what an entry means.'),
       personIds: z.array(z.string().min(1)).optional().describe('People it is about, by id from list_people, only when the person said so.'),
     },
@@ -5091,7 +5119,7 @@ function registerWriteTools(
     {
       personIds: z.array(z.string().min(1)).min(1),
       title: z.string().min(1),
-      date: z.string().optional().describe('ISO date or date-time it happened. Defaults to now.'),
+      date: happenedAt('ISO date or date-time it happened. Defaults to now.'),
     },
     async input => {
       try {

@@ -373,10 +373,25 @@ that does not is refused without spending the token, with the lines to copy. Wri
 `apply`, `confirmToken` or `willDo` parameters.
 
 **Tokens live in SQLite (`CONFIRM_STORE_PATH`), not memory.** A restart or crash between preview and
-confirm used to lose every token, and the agent was told "expired". A spent token stays until it
-would have expired, so the refusal can say "already used", "older than 15 minutes" or "no preview
-has that token" and tell the agent to preview again rather than invent one. **A preview's `details`
-is capped** (`cappedDetails`): a write that answers with a whole list made every preview slow.
+confirm used to lose every token, and the agent was told "expired". Every token is kept for a day
+past its expiry (`EXPIRED_KEPT_MS`), so the refusal can say "already used" or "no preview has that
+token" and tell the agent to preview again rather than invent one. **A preview's `details` is
+capped** (`cappedDetails`): a write that answers with a whole list made every preview slow.
+
+**An expired token is previewed again, not refused** (`previewAgain`). A person often answers after
+the 15 minutes, and what they agreed to is still the kept request; only the state it ran against may
+be stale. So confirm_change reruns the dry run and returns the new preview, writing nothing, with
+`sameAsBefore` saying whether its `willDo` matches the lines the person agreed to: when it does
+their yes stands and the agent confirms the new token, and when it doesn't they are asked again. The
+app's Ask Claude sheet sends the new token once on its own when `sameAsBefore` holds
+(`confirmPreview`), since the tap was the yes for exactly those lines.
+
+**A "when it happened" field is pinned to the preview's moment** (`happenedAt`, `pinNow`). A write
+runs twice, as the preview and again at the confirm, and a field defaulting to now took the
+confirm's moment: a dinner previewed at 7:20 PM and agreed to after the day rolled over landed on
+the next day, under a preview naming the day before. A field declared with `happenedAt` that the
+caller left out is filled with the preview's instant before the dry run, and kept with the token.
+`happenedAt.test.ts` fails on a "Default now" field written without it.
 
 ### Keep `tools/list` small
 
