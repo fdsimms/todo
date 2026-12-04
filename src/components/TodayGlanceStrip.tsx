@@ -171,8 +171,17 @@ export function TodayGlanceStrip({ dayKey, refreshKey, mealsOn, biostatsRows, on
   const paneHeights = useRef<Partial<Record<GlanceId, number>>>({});
   const lockedRef = useRef(false);
   const [locked, setLocked] = useState(false);
+  // Set when a card opens from closed. The area is still pinned at whichever card
+  // was open last, and the section above it is growing from zero, so easing the pin
+  // to the new card's height as well showed a gap as tall as the old card (Meals
+  // opened after Biostats). The first height reported for that open is taken at
+  // once instead.
+  const snapNextRef = useRef(false);
+  const prevOpenRef = useRef<GlanceId | null>(null);
   const sizeBody = (h: number) => {
-    if (!lockedRef.current) {
+    if (snapNextRef.current || !lockedRef.current) {
+      snapNextRef.current = false;
+      bodyHeight.stopAnimation();
       bodyHeight.setValue(h);
       lockedRef.current = true;
       setLocked(true);
@@ -194,8 +203,11 @@ export function TodayGlanceStrip({ dayKey, refreshKey, mealsOn, biostatsRows, on
 
   useEffect(() => {
     placeRing(open);
+    snapNextRef.current = open !== null && prevOpenRef.current === null;
+    prevOpenRef.current = open;
     // Closing leaves the area pinned at the card's height, so it collapses as one
-    // block; the next open from closed re-eases it to whichever card it opens.
+    // block; the next open from closed jumps it to whichever card it opens
+    // (`snapNextRef`).
     if (open === null) return;
     const h = paneHeights.current[open];
     if (h !== undefined && lockedRef.current) sizeBody(h);
