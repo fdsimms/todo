@@ -46,6 +46,13 @@ const TITLE_LINE_HEIGHT = 15;
 const TITLE_PADDING = 4;
 /** An address never takes more lines than this, however tall the block. */
 const MAX_LOCATION_LINES = 3;
+/**
+ * Space between a block and the edge of its day's column, on each side, so a
+ * block at the right of one day doesn't run into one at the left of the next.
+ * A rail's header and a block beside a rail keep that edge: the rail already
+ * sets them apart.
+ */
+const COLUMN_GAP = 3;
 /** One rail's share of a column's left edge (TimelineEntry.rail): its line and a point either side. */
 const RAIL_STEP = 5;
 /** The fold toggle's chevron: small enough for "+3" and the arrow to share the 36pt gutter. */
@@ -347,6 +354,7 @@ export function MultiDayTimeline({
                   const rawHeight = ((isRail ? RAIL_HEADER_MINUTES : entry.endMinutes - entry.startMinutes) / 60) * HOUR_HEIGHT;
                   const timeLabel = formatTimeOfDay(new Date(column.dayStart.getTime() + entry.startMinutes * 60000), use24Hour);
                   const inset = entry.inset * RAIL_STEP;
+                  const gapLeft = inset === 0 && !isRail ? COLUMN_GAP : 0;
                   const blockHeight = Math.max(MIN_BLOCK_HEIGHT, rawHeight - BLOCK_GAP);
                   // A block standing for several copies can't be moved: the others would stay behind.
                   const movable = !isTask && !entry.instant && !!entry.eventId && !!onRescheduleEvent
@@ -368,8 +376,8 @@ export function MultiDayTimeline({
                   // The title keeps two lines for itself so a long one isn't cut to make room.
                   // The full "N calendars" pill takes a row of its own at the foot, so the address can't run under it.
                   const blockWidth = placement.split && columnWidth > 0
-                    ? laneBox(entry, columnWidth, RAIL_STEP).width
-                    : columnWidth > 0 ? columnWidth - inset - placement.depth * CASCADE_STEP : Infinity;
+                    ? laneBox(entry, columnWidth - gapLeft - COLUMN_GAP, RAIL_STEP).width
+                    : columnWidth > 0 ? columnWidth - inset - gapLeft - COLUMN_GAP - placement.depth * CASCADE_STEP : Infinity;
                   const badgeLayout = entry.calendarCount > 1 && !isRail
                     ? mergedBadgeLabel(entry.calendarCount, blockHeight, blockWidth).layout
                     : 'none';
@@ -413,9 +421,12 @@ export function MultiDayTimeline({
                           height: blockHeight,
                           ...(placement.split
                             ? columnWidth > 0
-                              ? laneBox(entry, columnWidth, RAIL_STEP)
+                              ? (() => {
+                                const box = laneBox(entry, columnWidth - gapLeft - COLUMN_GAP, RAIL_STEP);
+                                return { left: box.left + gapLeft, width: box.width };
+                              })()
                               : { left: `${100 * entry.laneLeft}%` as const, width: `${100 * entry.laneWidth}%` as const }
-                            : { left: inset + placement.depth * CASCADE_STEP, right: 0, zIndex: placement.order }),
+                            : { left: inset + gapLeft + placement.depth * CASCADE_STEP, right: COLUMN_GAP, zIndex: placement.order }),
                         },
                         // A task's outline already sets it apart from what it covers.
                         placement.overlays && !placement.split && !isTask && styles.blockOverlay,

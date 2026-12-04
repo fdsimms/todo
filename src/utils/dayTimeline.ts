@@ -334,6 +334,30 @@ export function railInsetFor(
   return inset;
 }
 
+/**
+ * How far into the next entry an earlier one may run and still not share its
+ * lane with it: the overlap is only the earlier block's empty tail, so the two
+ * keep the full width instead of halves. The later block paints over that tail.
+ */
+const SLIGHT_OVERLAP_MINUTES = 15;
+
+/**
+ * Whether two entries need separate lanes. Any overlap does, unless it is no
+ * more than `SLIGHT_OVERLAP_MINUTES` and the earlier one still has at least
+ * `MIN_CASCADE_VISIBLE_MINUTES` above where the later one starts, so its title
+ * stays uncovered.
+ */
+function needsOwnLane(a: TimelineEntry, b: TimelineEntry): boolean {
+  const from = Math.max(laneStart(a), laneStart(b));
+  const to = Math.min(laneEnd(a), laneEnd(b));
+  if (to <= from) return false;
+  const [first, second] = laneStart(a) <= laneStart(b) ? [a, b] : [b, a];
+  const slight = to - from <= SLIGHT_OVERLAP_MINUTES
+    && laneEnd(first) <= laneEnd(second)
+    && laneStart(second) - laneStart(first) >= MIN_CASCADE_VISIBLE_MINUTES;
+  return !slight;
+}
+
 /** Space left between two blocks that sit side by side, so they read as two cards. */
 export const LANE_GAP = 3;
 
@@ -392,7 +416,7 @@ function assignLanes(entries: TimelineEntry[]): void {
   for (const entry of entries) {
     const start = laneStart(entry);
     const end = laneEnd(entry);
-    const overlapping = entries.filter(f => f !== entry && laneStart(f) < end && laneEnd(f) > start);
+    const overlapping = entries.filter(f => f !== entry && needsOwnLane(f, entry));
 
     // The busiest moment of this entry's own span: it, plus whatever is running at that minute.
     let busiest = 1;
@@ -404,7 +428,7 @@ function assignLanes(entries: TimelineEntry[]): void {
 
     // What the entries already placed beside it hold, left to right, and the gaps between.
     const held = placed
-      .filter(f => laneEnd(f) > start)
+      .filter(f => needsOwnLane(f, entry))
       .map(f => ({ from: f.laneLeft, to: f.laneLeft + f.laneWidth }))
       .sort((a, b) => a.from - b.from);
     const gaps: { from: number; to: number }[] = [];

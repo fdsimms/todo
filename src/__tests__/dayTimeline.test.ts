@@ -326,6 +326,33 @@ describe('buildDayTimeline lanes', () => {
     expect(slot('d').laneWidth).toBe(0.25);
   });
 
+  it('keeps the full width for two blocks that only brush each other', () => {
+    // a runs 7:00 to 8:10 and b starts at 8:00: ten minutes of a's empty tail.
+    const { entries } = buildDayTimeline({
+      mergeDuplicates: false,
+      dayStart: MIDNIGHT,
+      tasks: [],
+      events: [
+        makeEvent(at(7), at(8, 10), { id: 'a' }),
+        makeEvent(at(8), at(9), { id: 'b' }),
+      ],
+    });
+    expect(entries.map(e => [e.laneLeft, e.laneWidth])).toEqual([[0, 1], [0, 1]]);
+  });
+
+  it('still splits when the later block starts too soon after the earlier one', () => {
+    const { entries } = buildDayTimeline({
+      mergeDuplicates: false,
+      dayStart: MIDNIGHT,
+      tasks: [],
+      events: [
+        makeEvent(at(8), at(8, 30), { id: 'a' }),
+        makeEvent(at(8, 15), at(9), { id: 'b' }),
+      ],
+    });
+    expect(entries.map(e => e.laneWidth)).toEqual([0.5, 0.5]);
+  });
+
   it('never lets two overlapping blocks share space', () => {
     const { entries } = buildDayTimeline({
       mergeDuplicates: false,
