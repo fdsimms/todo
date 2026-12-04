@@ -5,9 +5,13 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## PR workflow
 
 Once a change is complete and verified (`npm run verify` green, feature manually
-exercised where applicable), open a PR automatically — don't wait to be asked. Skip only when
-there's a concrete reason (work is incomplete, checks are red, or the user said to hold off);
-say why instead of opening one silently.
+exercised where applicable), open a PR without waiting to be asked. Skip only for a concrete
+reason (work is incomplete, checks are red, or the user said to hold off), and say why.
+
+**Then turn on auto-merge** (`gh api -X PUT repos/fdsimms/todo/pulls/{n}/ccr/auto_merge -f
+merge_method=merge`) so it merges once CI is green, unless the owner has an open question or
+asked to see it first. Turn it off before asking one later. If GitHub refuses, say so; never
+merge by hand.
 
 **Before every push to a branch whose PR you opened, check whether that PR already merged**, for
 more of the same work as much as for a fix to a failure reported after the fact. Commits pushed to a
