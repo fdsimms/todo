@@ -103,6 +103,66 @@ export function panelFormFrom(nutrition: FoodNutrition | null): PanelForm {
   return form;
 }
 
+/** A form after the basis selector moved, and what to tell the person about the figures. */
+export interface BasisSwitch {
+  form: PanelForm;
+  /** Said under the selector. Null when nothing was typed yet, so there was nothing to say. */
+  note: string | null;
+}
+
+/** Four decimals keeps 83.3333 and still brings 99.99996 back to 100, so a round trip doesn't drift. */
+function convertedFigure(value: number, factor: number): string {
+  return String(Number((value * factor).toFixed(4)));
+}
+
+/**
+ * The form after the basis selector moved to `to`.
+ *
+ * **Typed figures are converted when the serving's size says how, and left alone
+ * with a reason when it doesn't.** The selector reads as a unit switch, so a
+ * switch that left 83.3333 standing under a new heading read as a bug. Per
+ * serving to or from per 100 g needs the serving's weight; per serving to or
+ * from per 100 ml needs its volume (`servingMillilitres`). **Grams and
+ * milliliters are never converted into each other**, since that needs a density
+ * this app does not have (`FoodNutrition.basis`). Every refusal still changes
+ * the basis, because the person picked it, and says why the figures stayed.
+ *
+ * Blank figures stay blank (an unknown is not a zero), and one unreadable figure
+ * refuses the whole conversion rather than converting some and not others.
+ */
+export function switchPanelBasis(form: PanelForm, to: FoodNutrition['basis']): BasisSwitch {
+  if (to === form.basis) return { form, note: null };
+  const moved: PanelForm = { ...form, basis: to };
+  const typed = NUTRIENT_KEYS.filter(key => form.amounts[key].trim() !== '');
+  if (typed.length === 0) return { form: moved, note: null };
+  const kept = (why: string): BasisSwitch => ({ form: moved, note: `Figures not changed. ${why}` });
+
+  const pair = new Set([form.basis, to]);
+  if (pair.has('per100g') && pair.has('per100ml')) return kept('Grams and milliliters can’t be converted into each other.');
+  const byVolume = pair.has('per100ml');
+
+  let size: number | null;
+  if (byVolume) {
+    size = servingMillilitres(form.servingText);
+    if (size === null || size <= 0) return kept('Include the volume in the serving size (e.g. 1 cup (240 ml)) to convert them.');
+  } else {
+    const grams = readPanelNumber(form.servingGrams);
+    if (typeof grams !== 'number' || grams <= 0) return kept('Enter the serving weight to convert them.');
+    size = grams;
+  }
+
+  const values = typed.map(key => readPanelNumber(form.amounts[key]));
+  if (values.some(value => typeof value !== 'number')) return kept('One of the figures isn’t a number.');
+
+  const factor = to === 'perServing' ? size / 100 : 100 / size;
+  const amounts = { ...form.amounts };
+  typed.forEach((key, i) => { amounts[key] = convertedFigure(values[i] as number, factor); });
+  return {
+    form: { ...moved, amounts },
+    note: `Converted using the ${Number(size.toFixed(2))} ${byVolume ? 'ml' : 'g'} serving.`,
+  };
+}
+
 /**
  * A typed figure, or what went wrong with it.
  *

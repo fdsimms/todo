@@ -24,6 +24,7 @@ import {
   labelColumnFieldCount,
   panelFormChanges,
   panelFormFrom,
+  switchPanelBasis,
   readPanelNumber,
   servingWeightToGrams,
   type PanelFieldKey,
@@ -74,7 +75,8 @@ import { BUTTON_LABEL } from '../copy/shared';
  *
  * **The basis selector heads the NUTRIENTS section, not the serving.** It answers
  * "which column of the label are these figures from", so it sits directly over
- * the figures it describes and says in a line what to type. `servingGrams` is
+ * the figures it describes and says in a line what to type. Per serving is the
+ * first option, since it is the US label's one column. `servingGrams` is
  * unrelated to `basis` (see that field's own doc comment in `types/index.ts`):
  * it describes the food, so the SERVING card holds only facts about the food
  * and nothing in it scopes the figures.
@@ -144,10 +146,13 @@ import { BUTTON_LABEL } from '../copy/shared';
  *
  * **A g/oz toggle on Serving weight is the one piece of arithmetic done for
  * you** (`servingWeightToGrams`): a label with no metric figure needs no mental
- * multiplication. There is deliberately no converting between per 100g and per
- * serving, and no dividing of whole-package totals: both bases log correctly as
- * typed, and the actions that rewrote typed figures were the part of this sheet
- * nobody could follow.
+ * multiplication. **Moving the basis selector converts the typed figures when
+ * the serving's size allows it** (`switchPanelBasis`), and says under the
+ * selector what it did or why it left them alone. The selector reads as a unit
+ * switch, so relabeling figures in place read as a bug. It happens only on the
+ * person's own tap, never as a side effect of a scan or search filling the form,
+ * and a button that rewrote figures on request (the old "Recalculate") stays
+ * gone, along with any dividing of whole-package totals.
  *
  * **Package weight is typed the same way, and only a barcode's plain mass pack
  * size ever fills it for you** (`packSizeGrams`; a photo never does). It is what lets a scan offer "the whole package"
@@ -191,7 +196,8 @@ interface Props {
   initialPhoto?: RecipePhoto | null;
 }
 
-const BASIS_OPTIONS = (['per100g', 'per100ml', 'perServing'] as const).map(value => ({
+// Per serving first: it is the US label's one column and what a blank form opens on.
+const BASIS_OPTIONS = (['perServing', 'per100g', 'per100ml'] as const).map(value => ({
   value,
   label: NUTRITION_BASIS_LABEL[value],
 }));
@@ -241,6 +247,9 @@ export function NutritionPanelSheet({ visible, foodName, scopeNote, nutrition, o
   // ever on screen.
   const [scanning, setScanning] = useState(false);
   const [scanNote, setScanNote] = useState<string | null>(null);
+  // What the last move of the basis selector did to the typed figures. Cleared by
+  // anything else that changes them, so it never describes figures that moved on.
+  const [basisNote, setBasisNote] = useState<string | null>(null);
   const [foodSearching, setFoodSearching] = useState(false);
   // The portion table of a food picked from the search, merged into the saved
   // panel; the form has no field for it. See the header note.
@@ -283,6 +292,7 @@ export function NutritionPanelSheet({ visible, foodName, scopeNote, nutrition, o
     setReading(false);
     setScanning(false);
     setScanNote(null);
+    setBasisNote(null);
     setFoodSearching(false);
     pickedPortions.current = null;
     setServingOpen(false);
@@ -362,6 +372,7 @@ export function NutritionPanelSheet({ visible, foodName, scopeNote, nutrition, o
       setColumn(0);
       const next = applyLabelReading(formRef.current, read, 0);
       setForm(next);
+      setBasisNote(null);
       // A fresh read is grams, same as every source here — see the field's own
       // reset in the `visible` effect for why this always lands back on 'g'.
       setWeightUnit('g');
@@ -413,6 +424,7 @@ export function NutritionPanelSheet({ visible, foodName, scopeNote, nutrition, o
     setColumn(index);
     const next = applyLabelReading(formRef.current, label, index);
     setForm(next);
+    setBasisNote(null);
     setWeightUnit('g');
     setWeightText(next.servingGrams);
     setBad([]);
@@ -449,6 +461,7 @@ export function NutritionPanelSheet({ visible, foodName, scopeNote, nutrition, o
       setPackageText(String(packGrams));
     }
     setForm(next);
+    setBasisNote(null);
     setWeightUnit('g');
     setWeightText(next.servingGrams);
     setBad([]);
@@ -471,6 +484,7 @@ export function NutritionPanelSheet({ visible, foodName, scopeNote, nutrition, o
   const handleFoodPicked = useCallback((found: FoodNutrition, description: string) => {
     const next = applyFoodNutrition(formRef.current, found);
     setForm(next);
+    setBasisNote(null);
     setWeightUnit('g');
     setWeightText(next.servingGrams);
     setBad([]);
@@ -486,6 +500,7 @@ export function NutritionPanelSheet({ visible, foodName, scopeNote, nutrition, o
 
   const setAmount = (key: NutrientKey, text: string) => {
     setForm(f => ({ ...f, amounts: { ...f.amounts, [key]: text } }));
+    setBasisNote(null);
     setBad(b => (b.includes(key) ? b.filter(k => k !== key) : b));
   };
 
@@ -876,10 +891,15 @@ export function NutritionPanelSheet({ visible, foodName, scopeNote, nutrition, o
                 label="The numbers on the label are"
                 options={BASIS_OPTIONS}
                 value={form.basis}
-                onChange={basis => setForm(f => ({ ...f, basis }))}
+                onChange={basis => {
+                  const switched = switchPanelBasis(formRef.current, basis);
+                  setForm(switched.form);
+                  setBasisNote(switched.note);
+                }}
                 surface="card"
               />
               <HelpText style={styles.hint}>{basisCaption}</HelpText>
+              {basisNote !== null && <Text style={styles.basisNote}>{basisNote}</Text>}
             </View>
             <NutrientFieldsCard amounts={form.amounts} bad={bad} onChange={setAmount} />
 
@@ -988,6 +1008,7 @@ function makeStyles(colors: Colors) {
     servingRowLabel: { flex: 1, color: colors.text, fontSize: font.md },
     servingRowValue: { color: colors.textSecondary, fontSize: font.sm },
     hint: { color: colors.textSecondary, fontSize: font.xs, lineHeight: 16 },
+    basisNote: { color: colors.text, fontSize: font.xs, lineHeight: 16 },
     derived: { color: colors.text, fontSize: font.xs, lineHeight: 16, fontWeight: fontWeight.semibold },
     error: { color: colors.redText, fontSize: font.sm, lineHeight: 18, marginTop: spacing.md },
   });
