@@ -108,6 +108,8 @@ export interface BasisSwitch {
   form: PanelForm;
   /** Said under the selector. Null when nothing was typed yet, so there was nothing to say. */
   note: string | null;
+  /** Whether the figures were rewritten for the new basis. */
+  converted: boolean;
 }
 
 /** Four decimals keeps 83.3333 and still brings 99.99996 back to 100, so a round trip doesn't drift. */
@@ -131,11 +133,11 @@ function convertedFigure(value: number, factor: number): string {
  * refuses the whole conversion rather than converting some and not others.
  */
 export function switchPanelBasis(form: PanelForm, to: FoodNutrition['basis']): BasisSwitch {
-  if (to === form.basis) return { form, note: null };
+  if (to === form.basis) return { form, note: null, converted: false };
   const moved: PanelForm = { ...form, basis: to };
   const typed = NUTRIENT_KEYS.filter(key => form.amounts[key].trim() !== '');
-  if (typed.length === 0) return { form: moved, note: null };
-  const kept = (why: string): BasisSwitch => ({ form: moved, note: `Figures not changed. ${why}` });
+  if (typed.length === 0) return { form: moved, note: null, converted: false };
+  const kept = (why: string): BasisSwitch => ({ form: moved, note: `Figures not changed. ${why}`, converted: false });
 
   const pair = new Set([form.basis, to]);
   if (pair.has('per100g') && pair.has('per100ml')) return kept('Grams and milliliters can’t be converted into each other.');
@@ -160,7 +162,24 @@ export function switchPanelBasis(form: PanelForm, to: FoodNutrition['basis']): B
   return {
     form: { ...moved, amounts },
     note: `Converted using the ${Number(size.toFixed(2))} ${byVolume ? 'ml' : 'g'} serving.`,
+    converted: true,
   };
+}
+
+/**
+ * A form a scan or search just filled, shown per serving when that can be done
+ * exactly, since that is the column a US label prints.
+ *
+ * **Only when the figures really convert.** `switchPanelBasis` also moves the
+ * basis when it can't convert, because there the person picked it; here nobody
+ * did, so a source with no serving weight is left per 100 g rather than
+ * relabeled. Nothing stored changes: the saved record is whichever basis the
+ * form ends on, with figures that match it.
+ */
+export function preferPerServing(form: PanelForm): BasisSwitch {
+  if (form.basis === 'perServing') return { form, note: null, converted: false };
+  const switched = switchPanelBasis(form, 'perServing');
+  return switched.converted ? switched : { form, note: null, converted: false };
 }
 
 /**

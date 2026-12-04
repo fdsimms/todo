@@ -24,6 +24,7 @@ import {
   labelColumnFieldCount,
   panelFormChanges,
   panelFormFrom,
+  preferPerServing,
   switchPanelBasis,
   readPanelNumber,
   servingWeightToGrams,
@@ -149,10 +150,11 @@ import { BUTTON_LABEL } from '../copy/shared';
  * multiplication. **Moving the basis selector converts the typed figures when
  * the serving's size allows it** (`switchPanelBasis`), and says under the
  * selector what it did or why it left them alone. The selector reads as a unit
- * switch, so relabeling figures in place read as a bug. It happens only on the
- * person's own tap, never as a side effect of a scan or search filling the form,
- * and a button that rewrote figures on request (the old "Recalculate") stays
- * gone, along with any dividing of whole-package totals.
+ * switch, so relabeling figures in place read as a bug. A barcode or search fill
+ * is shown per serving too when that converts exactly (`preferPerServing`), and
+ * stays in the source's basis when it can't, since nobody picked that tab. A
+ * button that rewrote figures on request (the old "Recalculate") stays gone,
+ * along with any dividing of whole-package totals.
  *
  * **Package weight is typed the same way, and only a barcode's plain mass pack
  * size ever fills it for you** (`packSizeGrams`; a photo never does). It is what lets a scan offer "the whole package"
@@ -460,8 +462,10 @@ export function NutritionPanelSheet({ visible, foodName, scopeNote, nutrition, o
       setPackageUnit('g');
       setPackageText(String(packGrams));
     }
+    const asServing = preferPerServing(next);
+    next = asServing.form;
     setForm(next);
-    setBasisNote(null);
+    setBasisNote(asServing.note);
     setWeightUnit('g');
     setWeightText(next.servingGrams);
     setBad([]);
@@ -482,9 +486,10 @@ export function NutritionPanelSheet({ visible, foodName, scopeNote, nutrition, o
    * Closing is the search sheet's own doing once a food is picked.
    */
   const handleFoodPicked = useCallback((found: FoodNutrition, description: string) => {
-    const next = applyFoodNutrition(formRef.current, found);
+    const asServing = preferPerServing(applyFoodNutrition(formRef.current, found));
+    const next = asServing.form;
     setForm(next);
-    setBasisNote(null);
+    setBasisNote(asServing.note);
     setWeightUnit('g');
     setWeightText(next.servingGrams);
     setBad([]);

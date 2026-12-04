@@ -1,4 +1,4 @@
 {
-  "message": "In the nutrition label editor, \"per serving\" is now the first choice, and switching between per serving, per 100g and per 100ml converts the figures you've typed when the serving's weight or volume is known",
+  "message": "In the nutrition label editor, \"per serving\" is now the first choice. Switching between per serving, per 100g and per 100ml converts the figures you've typed when the serving's weight or volume is known, and a barcode scan or food search is shown per serving when it can be",
   "date": "2026-12-04"
 }

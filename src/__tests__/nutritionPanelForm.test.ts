@@ -12,6 +12,7 @@ import {
   panelFormFrom,
   readPanelNumber,
   servingWeightToGrams,
+  preferPerServing,
   switchPanelBasis,
   type PanelForm,
 } from '../utils/nutritionPanelForm';
@@ -555,6 +556,33 @@ describe('moving the basis selector', () => {
   it('says nothing when nothing was typed, and nothing when the basis did not move', () => {
     expect(switchPanelBasis(form({ servingGrams: '120' }), 'per100g').note).toBeNull();
     const same = per100();
-    expect(switchPanelBasis(same, 'per100g')).toEqual({ form: same, note: null });
+    expect(switchPanelBasis(same, 'per100g')).toEqual({ form: same, note: null, converted: false });
+  });
+});
+
+describe('showing a filled form per serving', () => {
+  const filled = (extra: FormOverrides = {}) =>
+    form({ basis: 'per100g', servingGrams: '30', amounts: { calorieKcal: '480', fatG: '21' }, ...extra });
+
+  it('converts a per 100 g fill when the serving weight is known', () => {
+    const { form: next, note } = preferPerServing(filled());
+    expect(next.basis).toBe('perServing');
+    expect(next.amounts.calorieKcal).toBe('144');
+    expect(note).toBe('Converted using the 30 g serving.');
+  });
+
+  it('leaves a fill with no serving weight per 100 g, with no note', () => {
+    const start = filled({ servingGrams: '' });
+    expect(preferPerServing(start)).toEqual({ form: start, note: null, converted: false });
+  });
+
+  it('leaves a per 100 ml fill alone when the serving has no volume', () => {
+    const start = filled({ basis: 'per100ml', servingText: '1 can' });
+    expect(preferPerServing(start).form.basis).toBe('per100ml');
+  });
+
+  it('leaves a per serving fill alone', () => {
+    const start = form({ basis: 'perServing', amounts: { calorieKcal: '100' } });
+    expect(preferPerServing(start).form).toBe(start);
   });
 });
