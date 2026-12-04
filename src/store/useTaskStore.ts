@@ -554,6 +554,7 @@ import { NEXT_ALARM_LINK, morningDate } from '../utils/morningAlarm';
 import { isWakeUpTaskStale, matchedWakeUp, wakeUpInputs, wakeUpSourceOf, wakeUpTitle } from '../utils/wakeUpTasks';
 import {
   isTravelTaskStale,
+  travelEventsOnePerGroup,
   matchedTravelTasks,
   travelOriginKey,
   travelSourceOf,
@@ -9013,12 +9014,16 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
     const nowMs = now.getTime();
 
     const handled = pruneHandledEventTasks(settings.travelTaskHandled, now);
+    // One event on several calendars is one trip: the copies that don't stand for
+    // their group read as stale below, so rows already written for them are cleared.
+    const tripEvents = travelEventsOnePerGroup(
+      calendar.events, now, settings.travelEventPrefs, settings.mergeDuplicateEvents);
 
     liveGeneratedTasksOfKind(openTasksOf(get().tasks), 'travel')
       .filter(task => {
         const sourceId = travelSourceOf(task);
         if (!sourceId) return true;
-        return matchedHere(sourceId, handled) && isTravelTaskStale(sourceId, calendar.events, now, settings.travelEventPrefs);
+        return matchedHere(sourceId, handled) && isTravelTaskStale(sourceId, tripEvents, now, settings.travelEventPrefs);
       })
       .forEach(task => {
         // A row cleared because its event was turned off, moved, cancelled or lost
@@ -9053,7 +9058,7 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
         byCalendar: settings.travelLeadByCalendar,
         arriveEarlyMinutes: settings.travelArriveEarlyMinutes,
       },
-      eventsWithSharedKeys(calendar.events), now, horizonEnd, handled, estimated, settings.travelEventPrefs);
+      eventsWithSharedKeys(tripEvents), now, horizonEnd, handled, estimated, settings.travelEventPrefs);
     // Read only while the switch is on, so turning it off takes the notes off
     // on the next sweep even if a snapshot is still held.
     const transit = settings.transitAlerts ? useTransitStore.getState().snapshot : null;

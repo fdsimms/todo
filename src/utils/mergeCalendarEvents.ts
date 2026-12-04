@@ -7,11 +7,12 @@ import type { BusyEvent } from './calendarBusy';
  * single dinner turns into three or four slivers too narrow to read.
  *
  * Looser than "same title": a confirmation is often "Reservation at X" beside
- * "Dinner at X" and "X". Two events are the same one when they are on
+ * "Dinner at X" and "X", and those three are one group even if two share a calendar. Two events are the same one when they are on
  * different calendars, start within `START_TOLERANCE_MINUTES` of each other,
  * overlap, and one title (compared without case, accents or punctuation, whole
  * words only) contains the other. Two events on the *same* calendar are never
- * merged, because that is a person who put two things there.
+ * merged directly, because that is a person who put two things there; they
+ * only end up together when a third event on another calendar matches both.
  *
  * Pure and read-only: it picks which event stands for the group and says how
  * many calendars it covers. Nothing is deleted or changed on the calendar,
@@ -28,7 +29,7 @@ export interface MergedEvent {
   event: BusyEvent;
   /** Every id in the group, `event.id` first. One element when nothing merged. */
   ids: string[];
-  /** How many distinct calendars the group covers. 1 means nothing merged. */
+  /** How many distinct calendars the group covers (not how many events). 1 means nothing merged. */
   calendarCount: number;
 }
 
@@ -89,22 +90,21 @@ export function mergeDuplicateEvents(events: readonly BusyEvent[]): MergedEvent[
     }
   }
 
-  // A group holds one event per calendar. A second one from a calendar already
-  // in it (reached through a third event) stays a block of its own.
+  // Everything linked is one group, even when two of its events share a
+  // calendar: "Reservation at X" and "Dinner at X" on one calendar both match
+  // an "X" on another, and a person looking at the day sees one dinner. A
+  // same-calendar pair that nothing else links stays two blocks (`sameEvent`).
   const groups = new Map<number, BusyEvent[]>();
   const order: BusyEvent[][] = [];
-  const calendarsIn = new Map<BusyEvent[], Set<string>>();
   events.forEach((event, i) => {
     const root = find(i);
     let group = groups.get(root);
-    if (!group || calendarsIn.get(group)!.has(event.calendarId)) {
+    if (!group) {
       group = [];
-      calendarsIn.set(group, new Set());
+      groups.set(root, group);
       order.push(group);
-      if (!groups.has(root)) groups.set(root, group);
     }
     group.push(event);
-    calendarsIn.get(group)!.add(event.calendarId);
   });
 
   return order.map(members => {
@@ -112,7 +112,7 @@ export function mergeDuplicateEvents(events: readonly BusyEvent[]): MergedEvent[
     return {
       event: ranked[0],
       ids: ranked.map(e => e.id),
-      calendarCount: members.length,
+      calendarCount: new Set(members.map(e => e.calendarId)).size,
     };
   });
 }
