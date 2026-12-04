@@ -1,0 +1,1 @@
+{ "message": "Calendar: events at the edge of one day no longer run into the next day's events, and two events that only touch at the end now keep their full width.", "date": "2026-12-04" }
