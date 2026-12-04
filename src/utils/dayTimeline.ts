@@ -516,9 +516,16 @@ export function cascadeEntries(entries: readonly TimelineEntry[]): CascadePlacem
   return placements;
 }
 
+function runsAFullDay(event: BusyEvent): boolean {
+  return new Date(event.end).getTime() - new Date(event.start).getTime() >= 24 * 60 * 60 * 1000;
+}
+
 export function buildDayTimeline({ dayStart, tasks, events, sunLocation = null, mergeDuplicates }: DayTimelineInput): DayTimeline {
-  const allDay = events.filter(e => e.allDay);
-  const timed = events.filter(e => !e.allDay);
+  // A timed event that runs a day or longer (an on-call week) has no hours to
+  // place on a day's axis: it would draw as a full-height strip in every column.
+  // It rides with the all-day events, and `layoutAllDay` draws it once across days.
+  const allDay = events.filter(e => e.allDay || runsAFullDay(e));
+  const timed = events.filter(e => !e.allDay && !runsAFullDay(e));
 
   // A task blocked out on the calendar is one thing, not two: the event owns
   // the time (see Task.timeBlockEventId) and the task is the actionable half,

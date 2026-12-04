@@ -203,6 +203,16 @@ describe('buildDayTimeline events', () => {
     expect(entries.map(e => e.kind)).toEqual(['event']);
   });
 
+  it('puts a timed event that runs a day or longer in the all-day band, not on the axis', () => {
+    const week = makeEvent(new Date(2026, 8, 11, 18).toISOString(), new Date(2026, 8, 18, 18).toISOString(), { id: 'e-oncall', title: 'On Call' });
+    const { entries, allDay: band } = buildDayTimeline({
+      mergeDuplicates: false,
+      dayStart: MIDNIGHT, tasks: [], events: [week, makeEvent(at(10), at(11))],
+    });
+    expect(band.map(e => e.id)).toEqual(['e-oncall']);
+    expect(entries.map(e => e.kind)).toEqual(['event']);
+  });
+
   it('clamps an event that runs past the end of the day rather than dropping it', () => {
     const late = makeEvent(at(23), new Date(2026, 8, 16, 1).toISOString());
     const { entries } = buildDayTimeline({ mergeDuplicates: false, dayStart: MIDNIGHT, tasks: [], events: [late] });
@@ -225,14 +235,17 @@ describe('buildDayTimeline events', () => {
     expect(entries[0].instant).toBe(false);
   });
 
-  it('clamps an event that straddles the day at both ends', () => {
+  // Straddling a whole day means running over 24 hours, so it is an all-day band
+  // event rather than a full-height strip on the axis.
+  it('moves an event that straddles the day at both ends to the all-day band', () => {
     const through = makeEvent(
       new Date(2026, 8, 14, 20).toISOString(),
       new Date(2026, 8, 16, 3).toISOString(),
       { id: 'e-through' },
     );
-    const { entries } = buildDayTimeline({ mergeDuplicates: false, dayStart: MIDNIGHT, tasks: [], events: [through] });
-    expect(entries[0]).toMatchObject({ startMinutes: 0, endMinutes: MINUTES_IN_DAY });
+    const { entries, allDay } = buildDayTimeline({ mergeDuplicates: false, dayStart: MIDNIGHT, tasks: [], events: [through] });
+    expect(entries).toHaveLength(0);
+    expect(allDay.map(e => e.id)).toEqual(['e-through']);
   });
 
   // Under a 04:00 reset, "the day" runs 04:00–04:00, so yesterday's evening is
