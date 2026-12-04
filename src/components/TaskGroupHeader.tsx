@@ -88,8 +88,9 @@ interface Props {
   selectionMode?: boolean;
   onPressEdit: (groupId: string) => void;
   /**
-   * Opens the stack's whole roster on a screen of its own. Omitted, no button
-   * renders (a project's section has no such screen).
+   * Opens the stack's whole roster on a screen of its own, from a long press
+   * on the tile. Omitted (a project's section has no such screen), that long
+   * press completes the group instead.
    */
   onPressOpen?: (groupId: string) => void;
   /** Long-pressing the title starts dragging the whole group (see TodayScreen). */
@@ -211,6 +212,14 @@ export const TaskGroupHeader = React.memo(function TaskGroupHeader({
     onComplete(group.id, totalToday > 0 ? dueToday.filter(c => !c.completed).map(c => c.id) : undefined);
   };
 
+  // The tile's long press: the stack's own screen, or complete-all where the
+  // header has none (the complete-all button is in the stack editor and the
+  // screen's bulk bar).
+  const openOrCompleteAll = () => {
+    if (onPressOpen) { haptics.impactMedium(); onPressOpen(group.id); return; }
+    completeAll();
+  };
+
   // Shared by the swipe and the iPhone Mirroring buttons, so the two can't
   // disagree about what this row offers.
   const swipeSelect = onSwipeSelect ? {
@@ -294,23 +303,25 @@ export const TaskGroupHeader = React.memo(function TaskGroupHeader({
                   gutter to the left of the column its tasks occupy. Keep at
                   least the fill and the size if either ever changes. */}
               <HoverTouchable
-                // Tap is just the row's own expand/collapse — completing every
-                // child is a long-press instead. Tap used to cascade, which put
-                // an N-task completion (with its recurrence spawns, chain
-                // advances and streak writes) one stray tap away from the child
-                // checkboxes directly below it.
+                // Tap is just the row's own expand/collapse. Tap used to
+                // cascade, which put an N-task completion (with its recurrence
+                // spawns, chain advances and streak writes) one stray tap away
+                // from the child checkboxes directly below it. Long-press opens
+                // the stack's own screen, where complete-all is a deliberate
+                // bulk action; a header with no such screen (a project's
+                // section) keeps complete-all here.
                 onPress={toggleCollapse}
-                onLongPress={completeAll}
+                onLongPress={openOrCompleteAll}
                 delayLongPress={interaction.delayLongPress}
                 activeOpacity={interaction.activeOpacity}
                 hitSlop={10}
                 style={styles.glyphWrapper}
                 // This glyph does nothing the row itself doesn't (tap collapses
-                // either way), and its one unique function — complete-all — is
-                // a long-press, which VoiceOver can't reach. So it stays out of
-                // the accessibility tree entirely, and complete-all rides on
-                // the row as a rotor action instead of as a second element
-                // saying the same thing.
+                // either way), and its one unique function is a long-press,
+                // which VoiceOver can't reach. So it stays out of the
+                // accessibility tree entirely, and that function rides on the
+                // row as a rotor action instead of as a second element saying
+                // the same thing.
                 accessibilityElementsHidden
                 importantForAccessibility="no-hide-descendants"
               >
@@ -339,11 +350,12 @@ export const TaskGroupHeader = React.memo(function TaskGroupHeader({
                     : `${group.title} ${isList ? 'list' : group.projectId ? 'section' : 'stack'}`
                 }
                 accessibilityHint={onDrag ? 'Long press to reorder' : undefined}
-                // Complete-all is a long-press on the glyph, which VoiceOver
-                // has no gesture for — it's offered here as a rotor action so
-                // it isn't sighted-only.
-                accessibilityActions={allDone ? undefined : [{ name: 'longpress', label: 'Complete all' }]}
-                onAccessibilityAction={e => { if (e.nativeEvent.actionName === 'longpress') completeAll(); }}
+                // The glyph's long-press has no VoiceOver gesture — it's offered
+                // here as a rotor action so it isn't sighted-only.
+                accessibilityActions={onPressOpen
+                  ? [{ name: 'longpress', label: 'Open stack' }]
+                  : allDone ? undefined : [{ name: 'longpress', label: 'Complete all' }]}
+                onAccessibilityAction={e => { if (e.nativeEvent.actionName === 'longpress') openOrCompleteAll(); }}
               >
                 <View style={styles.titleRow}>
                   <Text style={styles.title} numberOfLines={1}>{group.title}</Text>
@@ -403,18 +415,6 @@ export const TaskGroupHeader = React.memo(function TaskGroupHeader({
                 />
               </TouchableOpacity>
 
-              {onPressOpen && (
-                <HoverTouchable
-                  activeOpacity={interaction.activeOpacity}
-                  onPress={() => { haptics.tap(); onPressOpen(group.id); }}
-                  hitSlop={8}
-                  style={styles.iconBtn}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Open ${group.title} full screen`}
-                >
-                  <Ionicons name="expand-outline" size={iconSize.sm} color={colors.textSecondary} />
-                </HoverTouchable>
-              )}
               {onPressPin && (
                 <HoverTouchable
                   activeOpacity={interaction.activeOpacity}
