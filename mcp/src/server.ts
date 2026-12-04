@@ -3252,8 +3252,7 @@ function registerWriteTools(
       id: z.string().min(1),
       deliverableValue: z.string().nullable().optional()
         .describe('The answer, for a task that asks one. Null completes it without an answer. Omitting it on a task that asks is refused.'),
-      completedAt: z.string().optional()
-        .describe('ISO date-time, for recording something done earlier. Defaults to now.'),
+      completedAt: happenedAt('ISO date-time, for recording something done earlier. Defaults to now.'),
       why: z.string().optional().describe('With an answer: why it was chosen, in a sentence. Shown under the answer in the project\'s Decisions.'),
       revisitIf: z.string().optional().describe('With an answer: what would reopen the decision ("the guest list goes over 25").'),
     },
