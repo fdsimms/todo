@@ -845,6 +845,34 @@ export function isTravelTaskStale(
 }
 
 /**
+ * Whether this device's own calendar read shows the occurrence a travel row
+ * was written for has moved or been dropped from its series, as opposed to
+ * simply not being visible here.
+ *
+ * `matchedHere` stops a device that never matched an occurrence from clearing
+ * its row, because absence alone proves nothing: the other phone's calendar
+ * may differ. This is the evidence that does prove something: the read holds
+ * the same calendar event (by its server id or local id) and the row's old
+ * start lies inside the window that read covered, yet nothing sits at that
+ * start. A row a laptop wrote and this phone never swept stayed at the old
+ * time for exactly that reason when the event was dragged elsewhere.
+ * Without a window there is no evidence.
+ */
+export function travelOccurrenceMovedAway(
+  sourceId: string,
+  events: readonly BusyEvent[],
+  windowStart: string | null | undefined,
+  windowEnd: string | null | undefined,
+): boolean {
+  const start = travelSourceStart(sourceId);
+  const eventId = travelSourceEventId(sourceId);
+  if (start === null || !eventId || !windowStart || !windowEnd) return false;
+  if (start < Date.parse(windowStart) || start >= Date.parse(windowEnd)) return false;
+  if (events.some(event => eventOccurrenceKeys(event).includes(sourceId))) return false;
+  return events.some(event => event.externalId === eventId || event.id === eventId);
+}
+
+/**
  * Whether a "Leave for" row starts the pin cutoff's early: its leave-by time
  * of day (the phone's clock, which is what the person reads) is before
  * `pinBefore`. `null` is the setting off. The row is pinned when it is

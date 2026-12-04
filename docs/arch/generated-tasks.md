@@ -1593,6 +1593,11 @@ argued out before it was built; read them before reopening one.
   it expires once the event is over (running late is still a reason to see it) and the user's own
   expiry setting decides what happens to it. The start comes back out of the source id (the occurrence key ends in it), so
   the decision needs no calendar read.
+- **A device that never matched a row still clears it when its own read shows the event moved.** The
+  handled record is device-local, so a row another device wrote is otherwise untouchable here.
+  `travelOccurrenceMovedAway` is the evidence: the read holds the same calendar event, the row's old
+  start is inside the window read, and nothing sits at it. An event missing from the read is still no
+  evidence.
 - **It is a notice** (`notice: true`). A leave reminder moved to Thursday has nothing to mean, and
   its title and reminder are rewritten by every sweep, so an edit would not survive one anyway.
 

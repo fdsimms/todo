@@ -7001,6 +7001,23 @@ describe('checkTravelTasks', () => {
       expect(travelTasks()).toHaveLength(1);
     });
 
+    it('clears a row another device wrote when this calendar shows its event moved', () => {
+      // Written elsewhere and synced here: this device's handled record never had it.
+      useTaskStore.getState().checkTravelTasks();
+      useSettingsStore.getState.mockReturnValue(settings());
+      const later = new Date(2026, 9, 5, 16, 0, 0);
+      useCalendarStore.getState.mockReturnValue({
+        events: [dentist({ start: later.toISOString(), end: new Date(2026, 9, 5, 17, 0, 0).toISOString() })],
+        loaded: true,
+        windowStart: new Date(2026, 9, 1).toISOString(),
+        windowEnd: new Date(2026, 9, 20).toISOString(),
+      });
+      useTaskStore.getState().checkTravelTasks();
+      const tasks = travelTasks();
+      expect(tasks).toHaveLength(1);
+      expect(tasks[0].generatedSourceId).toBe(`e-1|${later.toISOString()}`);
+    });
+
     it('clears the task when the event is turned off, and writes it again when it is turned back on', () => {
       written();
       const off = { 'e-1': { mode: null, arriveEarlyMinutes: null, originPlaceId: null, skip: true } };
