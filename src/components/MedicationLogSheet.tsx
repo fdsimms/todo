@@ -383,7 +383,7 @@ export function MedicationLogSheet({ visible, log, initialName, onClose, onDelet
           />
         )}
         <TextField
-          style={styles.amountInput}
+          style={[styles.amountInput, usualDoses.length > 0 && styles.amountInputAfterPicks]}
           value={amount}
           onChangeText={setAmount}
           placeholder="e.g. 400"
@@ -538,6 +538,8 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     fontSize: font.md,
     marginBottom: spacing.sm,
   },
+  // The usual-dose pills carry no bottom gap of their own, so the field adds one.
+  amountInputAfterPicks: { marginTop: spacing.sm },
   noteInput: {
     backgroundColor: colors.bgTertiary,
     borderRadius: radius.sm,
