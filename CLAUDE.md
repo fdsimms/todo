@@ -298,8 +298,11 @@ npm run verify       # the whole verification loop, below
 **The verification loop is `npm run verify`**, which is:
 
 ```bash
-tsc --noEmit && tsc -p mcp/tsconfig.json && npm test && npm run docs && git status --short
+node scripts/check-node-modules.js && tsc --noEmit && tsc -p mcp/tsconfig.json && npm test && npm run docs && git status --short
 ```
+
+The first step fails when `node_modules` (or `mcp/node_modules`) no longer matches its lockfile, a
+red tsc that otherwise reads as a break on `main`; it names the install to run.
 
 It is one command rather than a chain to retype because the part that gets dropped is always the
 same part: the generators at the end, which is the single most common reason a PR goes red (see

@@ -20,7 +20,7 @@
     "bench": "jest --runInBand --testMatch '**/__bench__/*.bench.ts'",
     "copy": "node scripts/list-copy.js",
     "docs": "node scripts/build-module-map.js && node scripts/build-screen-map.js && node scripts/check-doc-stats.js",
-    "verify": "tsc --noEmit && tsc -p mcp/tsconfig.json && npm test && npm run docs && git status --short"
+    "verify": "node scripts/check-node-modules.js && tsc --noEmit && tsc -p mcp/tsconfig.json && npm test && npm run docs && git status --short"
   },
   "jest": {
     "testEnvironment": "node",
