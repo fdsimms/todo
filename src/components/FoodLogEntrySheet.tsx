@@ -637,12 +637,14 @@ export function FoodLogEntrySheet({
   const [checkInMinutes, setCheckInMinutes] = useState<number | null>(null);
   const [checkInAbout, setCheckInAbout] = useState('');
   // "Hold from Apple Health": logged before it is eaten, so it is written to
-  // Health only once confirmed. Off for every new log. See `healthHeldUntil`.
-  const [holdFromHealth, setHoldFromHealth] = useState(false);
+  // Health only once confirmed or `HELD_RELEASE_HOURS` later. On for every new
+  // log (when Health writing is on); the switch lets one go straight through.
+  // See `healthHeldUntil`.
+  const [holdFromHealth, setHoldFromHealth] = useState(true);
   const healthWriteEnabled = useSettingsStore(s => s.healthWriteEnabled);
   useEffect(() => {
     if (!visible) return;
-    setHoldFromHealth(false);
+    setHoldFromHealth(true);
     setCheckIn(false);
     setCheckInMinutes(null);
     setCheckInAbout('');
@@ -1710,8 +1712,8 @@ export function FoodLogEntrySheet({
       haptics.error();
       return false;
     }
-    // Each food in a burst is its own decision, so the next starts unheld.
-    setHoldFromHealth(false);
+    // Each food in a burst is its own decision, so the next starts held again.
+    setHoldFromHealth(true);
     if (checkIn) {
       // Refused permission still logs the food; the alert says why no check-in will arrive.
       allowCheckInNotification().then(granted => {
@@ -3030,12 +3032,12 @@ export function FoodLogEntrySheet({
                 onPress={() => { haptics.tap(); setHoldFromHealth(h => !h); }}
                 accessibilityRole="switch"
                 accessibilityState={{ checked: holdFromHealth }}
-                accessibilityLabel="Hold from Apple Health. Not eaten yet"
+                accessibilityLabel="Hold from Apple Health. Sent to Health after you confirm, or later"
               >
                 <View style={styles.holdText}>
                   <Text style={styles.holdLabel}>Hold from Apple Health</Text>
                   <HelpText style={styles.hint}>
-                    {`Confirm it once you’ve eaten, or it’s sent after ${HELD_RELEASE_HOURS} hours.`}
+                    {`Confirm it once you’ve eaten, or it’s sent ${HELD_RELEASE_HOURS === 1 ? 'an hour' : `${HELD_RELEASE_HOURS} hours`} after you log it.`}
                   </HelpText>
                 </View>
                 <Toggle value={holdFromHealth} />

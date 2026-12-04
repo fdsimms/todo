@@ -46,7 +46,7 @@ describe('held entries', () => {
 
   it('is due once its wait is over, never for an entry that is not held', () => {
     const entry = { healthHeldUntil: heldUntilFor(now) } as FoodLogEntry;
-    expect(heldEntryDue(entry, new Date(now.getTime() + 3_600_000))).toBe(false);
+    expect(heldEntryDue(entry, new Date(now.getTime() + HELD_RELEASE_HOURS * 1_800_000))).toBe(false);
     expect(heldEntryDue(entry, new Date(now.getTime() + HELD_RELEASE_HOURS * 3_600_000))).toBe(true);
     expect(heldEntryDue({} as FoodLogEntry, now)).toBe(false);
     expect(heldEntryDue({ healthHeldUntil: null } as FoodLogEntry, now)).toBe(false);
