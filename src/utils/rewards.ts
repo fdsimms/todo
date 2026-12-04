@@ -339,11 +339,11 @@ export function coinsForLoss(task: CoinSource): number {
 /**
  * What a repeating task costs to miss again: the multiplier on `coinsForLoss`,
  * indexed by how many occurrences just before this one were also missed. The
- * first miss costs the usual amount; each miss in a row after it costs more,
- * and the last step holds from then on, so a long run stays a price rather
- * than a debt. Any completion in between ends the run (the walk below stops).
+ * first miss already costs more than `coinsForLoss`, and each miss in a row
+ * after it costs more again. The last step holds from then on, so a long run
+ * stays a price rather than a debt. Any completion in between ends the run (the walk below stops).
  */
-export const MISS_STREAK_MULTIPLIERS: readonly number[] = [1, 1.5, 2, 3];
+export const MISS_STREAK_MULTIPLIERS: readonly number[] = [1.5, 2, 2.5, 3];
 
 /** Walks past this many missed occurrences are not worth reading: the multiplier stopped rising long before. */
 const MISS_STREAK_WALK_LIMIT = 50;
@@ -373,7 +373,7 @@ export function missStreakBefore(
 
 /**
  * What marking this occurrence missed costs, counting the misses in a row
- * before it. A miss with none before it is exactly `coinsForLoss`.
+ * before it. Even a first miss is `coinsForLoss` scaled by the first step.
  */
 export function coinsForMiss(
   task: CoinSource & Pick<Task, 'previousOccurrenceId'>,

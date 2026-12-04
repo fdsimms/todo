@@ -23477,7 +23477,27 @@ describe('coins', () => {
   it('charges for an occurrence marked missed', () => {
     useTaskStore.setState({ tasks: [recurring({ estimatedMinutes: 30 })] });
     useTaskStore.getState().markMissed('t1');
-    expect(balance()).toBe(-3);
+    expect(balance()).toBe(-5);
+  });
+
+  it('charges more for each miss in a row on a repeating task, and starts over after a completion', () => {
+    useTaskStore.setState({ tasks: [recurring({ estimatedMinutes: 30 })] });
+    // The next occurrence lands tomorrow and can't be missed until its day comes, so the test brings it to today.
+    const next = (prev: string) => {
+      const row = useTaskStore.getState().tasks.find(t => t.previousOccurrenceId === prev && !t.completed)!;
+      useTaskStore.setState({ tasks: useTaskStore.getState().tasks.map(t => t.id === row.id ? { ...t, dueDate: new Date(2025, 5, 10, 9, 0, 0).toISOString() } : t) });
+      return row;
+    };
+    useTaskStore.getState().markMissed('t1');
+    const second = next('t1');
+    useTaskStore.getState().markMissed(second.id);
+    expect(balance()).toBe(-(5 + 6));
+    const third = next(second.id);
+    useTaskStore.getState().completeTask(third.id);
+    const fourth = next(third.id);
+    const before = balance();
+    useTaskStore.getState().markMissed(fourth.id);
+    expect(balance() - before).toBe(-5);
   });
 
   it('takes the coins back when the task is unticked', () => {

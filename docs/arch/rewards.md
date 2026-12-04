@@ -155,7 +155,7 @@ rewards are on, since nothing else reads it.
   (`coinsForLoss`). A hard task costing double to miss would raise the stake on trying the tasks the
   rating is meant to get done.
 - **Missing the same repeating task again and again costs more each time** (`coinsForMiss`,
-  `MISS_STREAK_MULTIPLIERS`): the loss above times 1, 1.5, 2, then 3 for the fourth miss in a row and
+  `MISS_STREAK_MULTIPLIERS`): the loss above times 1.5, 2, 2.5, then 3 for the fourth miss in a row and
   after. The run is the `previousOccurrenceId` chain read at the moment of the miss
   (`missStreakBefore`), so it is derived, never stored, and any completion of that task ends it. A
   retention purge that removed old rows shortens a run. It applies to `markMissed` only (the app, the

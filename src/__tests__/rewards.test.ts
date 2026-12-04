@@ -850,9 +850,9 @@ describe('miss streaks', () => {
   const lookup = (rows: Row[]) => (id: string) => (rows.find(r => r.id === id) ?? null) as never;
   const current = (prev: string | null) => ({ ...task(30), difficulty: 'normal' as const, previousOccurrenceId: prev });
 
-  it('costs the usual amount for a first miss', () => {
-    expect(coinsForMiss(current(null), lookup([]))).toBe(coinsForLoss(current(null)));
-    expect(coinsForMiss(current('a'), lookup([row('a', null, false)]))).toBe(3);
+  it('costs one and a half times the usual amount for a first miss', () => {
+    expect(coinsForMiss(current(null), lookup([]))).toBe(5);
+    expect(coinsForMiss(current('a'), lookup([row('a', null, false)]))).toBe(5);
   });
 
   it('counts misses in a row before this one and stops at a completion', () => {
@@ -861,14 +861,14 @@ describe('miss streaks', () => {
     expect(missStreakBefore({ previousOccurrenceId: 'd' }, lookup(rows))).toBe(0);
   });
 
-  it('escalates 1x, 1.5x, 2x, 3x and then holds', () => {
+  it('escalates 1.5x, 2x, 2.5x, 3x and then holds', () => {
     const chain = (n: number) => {
       const rows: Row[] = [];
       for (let i = 0; i < n; i++) rows.push(row(`m${i}`, i + 1 < n ? `m${i + 1}` : null, true));
       return rows;
     };
     const cost = (n: number) => coinsForMiss(current(n ? 'm0' : null), lookup(chain(n)));
-    expect([0, 1, 2, 3, 4, 9].map(cost)).toEqual([3, 5, 6, 9, 9, 9]);
+    expect([0, 1, 2, 3, 4, 9].map(cost)).toEqual([5, 6, 8, 9, 9, 9]);
   });
 
   it('treats a purged predecessor as the end of the run', () => {

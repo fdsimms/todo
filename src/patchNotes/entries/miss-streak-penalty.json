@@ -1,1 +1,1 @@
-{ "message": "Marking the same repeating task missed several times in a row now costs more coins each time: the usual amount, then 1.5 times, 2 times, and 3 times from the fourth miss on. Doing the task once starts it over.", "date": "2026-12-04" }
+{ "message": "Marking a task missed now costs 1.5 times the usual coins, and marking the same repeating task missed again and again costs more each time: 2 times, 2.5 times, then 3 times from the fourth miss on. Doing the task once starts it over.", "date": "2026-12-04" }
