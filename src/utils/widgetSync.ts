@@ -12,6 +12,7 @@ import { resetToKitchen, resetToMood, resetToToday, resetToWorkouts } from '../n
 import { buildWidgetSnapshot, WATCH_CAPS, type SnapshotInput, type WidgetSnapshot } from './widgetSnapshot';
 import { completedOnDay } from './allClear';
 import { dayKeyOf, dayKeyToDate, getDayStart, getLogicalDayKey } from './dateUtils';
+import { matchesWorkMode } from './workMode';
 import { beginVisibleAtPass, getVisibleAt, sunLocationOn } from './visibilityUtils';
 import { buildWidgetCalendar, type WidgetCalendar } from './widgetCalendar';
 import { buildDayBuckets, dayDetail, dayRows } from './calendarMonth';
@@ -790,6 +791,7 @@ function writeSnapshotNow(): void {
   const leftovers = useLeftoverStore.getState();
   const dayResetTime = settings.dayResetTime;
   const todayKey = getLogicalDayKey(now, dayResetTime);
+  const inWork = (t: Task) => matchesWorkMode(t, settings.workMode);
 
   const input: SnapshotInput = {
     now,
@@ -797,7 +799,9 @@ function writeSnapshotNow(): void {
     // while the app is unlocked.
     visibleTasks: tasks.visibleTasks().filter(notLocked),
     pinnedTasks: tasks.pinnedTasks().filter(notLocked),
-    allTasks: tasks.tasks.filter(notLocked),
+    // The lenses above narrow themselves under Work mode; these two take the raw
+    // array, so they are narrowed here (utils/workMode.ts).
+    allTasks: tasks.tasks.filter(notLocked).filter(inWork),
     categories: useCategoryStore.getState().categories.map(c => c.name),
     dayResetTime,
     doneToday: completedOnDay(tasks.tasks, todayKey, dayResetTime).length,
@@ -847,7 +851,7 @@ function writeSnapshotNow(): void {
     dayEnd: addDays(getDayStart(now, dayResetTime), 1),
     upcoming: widgetUpcoming(tasks.deferredTasks().filter(notLocked), now),
     mealLogPrompt: settings.mealLogPrompt,
-    calendar: widgetCalendar(tasks.tasks.filter(notLocked), now),
+    calendar: widgetCalendar(tasks.tasks.filter(notLocked).filter(inWork), now),
   };
 
   writeToNativeBridge(JSON.stringify(buildWidgetSnapshot(input)));
@@ -1150,6 +1154,8 @@ function subscribeToStores(): () => void {
         // which day a task belongs to. Neither changes a task.
         s.vacationMode !== p.vacationMode ||
         s.dayResetTime !== p.dayResetTime ||
+        // Work mode narrows the same lists, and changes no task either.
+        s.workMode !== p.workMode ||
         // The Calendar widget reads these calendars itself.
         s.calendarReadEnabled !== p.calendarReadEnabled ||
         s.calendarIds !== p.calendarIds

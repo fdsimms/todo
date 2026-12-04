@@ -196,6 +196,9 @@ import { TemplateAppliedToast } from '../components/TemplateAppliedToast';
 import { templateRunDestination, templateRunDestinationLabel, type TemplateRunDestination } from '../utils/templateRunDestination';
 import { goToTemplateRun } from '../navigation/navigationRef';
 import { SortFilterSheet } from '../components/SortFilterSheet';
+import { WorkModeSheet } from '../components/WorkModeSheet';
+import { ActiveFilterPill } from '../components/ActiveFilterPill';
+import { matchesWorkMode, workModeActive, workModeHasPicks } from '../utils/workMode';
 import { filterByTaskTypes } from '../utils/taskTypeFilter';
 import { slotUpdates } from '../utils/projectOrder';
 import { TodayOptionsMenu } from '../components/TodayOptionsMenu';
@@ -1122,6 +1125,11 @@ export function TodayScreen() {
   // The Inbox's one-card-at-a-time sort (InboxSortSheet).
   const [inboxSortVisible, setInboxSortVisible] = useState(false);
   const [filterVisible, setFilterVisible] = useState(false);
+  // Work mode (utils/workMode.ts): the header button switches it, a long press opens
+  // its sheet, and the pill under the tabs says it is narrowing the lists.
+  const workMode = useSettingsStore(s => s.workMode);
+  const setWorkMode = useSettingsStore(s => s.setWorkMode);
+  const [workModeSheetVisible, setWorkModeSheetVisible] = useState(false);
   const [optionsMenuVisible, setOptionsMenuVisible] = useState(false);
   const [optionsMenuAnchor, setOptionsMenuAnchor] = useState<CardAnchor | null>(null);
   // Today's own settings, from the last row of the "…" menu rather than a
@@ -1553,6 +1561,11 @@ export function TodayScreen() {
   // going there straight away (destination === 'today', in handleTaskCreated)
   // and going there later from the created-task toast's "Go to it".
   const goToCreatedTask = (task: Task, destination: CreatedTaskDestination) => {
+    if (destination === 'workHidden') {
+      // Work mode is what is hiding it, so showing it means switching Work mode off.
+      setWorkMode({ enabled: false });
+      return;
+    }
     if (destination === 'project') {
       // On none of this screen's lists: an undated project task lives on its
       // project's page, so that's where "Go to it" has to go.
@@ -1693,6 +1706,11 @@ export function TodayScreen() {
     const dropped = pendingDropRef.current;
     pendingDropRef.current = null;
 
+    // Work mode hides it on every list, so say so rather than leave it nowhere.
+    if (!matchesWorkMode(task, workMode)) {
+      showCreatedTaskToast(task, 'workHidden');
+      return;
+    }
     const destination = landingFor(task);
     // Position it only if it actually landed in the list it was dropped on: the
     // sheet can push a task out of Today entirely (a defer date, no date at
@@ -5565,6 +5583,18 @@ export function TodayScreen() {
       onPress: () => setQuickSearchVisible(true),
       accessibilityLabel: 'Search',
     },
+    // Work mode narrows all four lenses, so the button is on every one of them. A tap
+    // switches it once something is picked; with nothing picked there is nothing to
+    // switch, so the tap opens the sheet where the picking is.
+    {
+      icon: 'briefcase-outline' as const,
+      onPress: () => (workModeHasPicks(workMode)
+        ? setWorkMode({ enabled: !workMode.enabled })
+        : setWorkModeSheetVisible(true)),
+      onLongPress: () => setWorkModeSheetVisible(true),
+      active: workModeActive(workMode),
+      accessibilityLabel: workModeActive(workMode) ? 'Turn off Work mode' : 'Work mode',
+    },
     // Filing the Inbox a task at a time: its date, category and project on one
     // card, where a row needs a swipe and a sheet per field and leaves the
     // Inbox after the first.
@@ -5678,6 +5708,16 @@ export function TodayScreen() {
           switchChannel={viewSwitchChannel}
           styles={styles}
         />
+
+        {workModeActive(workMode) && (
+          <View style={styles.workModePillRow}>
+            <ActiveFilterPill
+              label="Work mode"
+              color={colors.accent}
+              onRemove={() => setWorkMode({ enabled: false })}
+            />
+          </View>
+        )}
 
         {viewMode === 'later' && (
           <LaterDayStrip
@@ -6400,6 +6440,10 @@ export function TodayScreen() {
           <EditorSheetHost store={editorStore} onClose={closeEditor} />
         )}
 
+        <LazySheet open={workModeSheetVisible}>
+          <WorkModeSheet visible={workModeSheetVisible} onClose={() => setWorkModeSheetVisible(false)} />
+        </LazySheet>
+
         <LazySheet open={filterVisible}>
           <SortFilterSheet
             visible={filterVisible}
@@ -6735,6 +6779,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
     paddingHorizontal: spacing.md, paddingTop: spacing.xsm, paddingBottom: 4,
   },
+  workModePillRow: { flexDirection: 'row', paddingHorizontal: spacing.md, paddingTop: spacing.xsm, paddingBottom: spacing.xs },
   viewModePill: {
     paddingHorizontal: spacing.md, paddingVertical: spacing.sm,
     borderRadius: radius.full, backgroundColor: colors.bgSecondary,

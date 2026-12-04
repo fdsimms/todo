@@ -110,6 +110,7 @@ describe('table definitions', () => {
       'grocery_trip_shop_id', // what one device is doing right now
       'tabRoutes',            // an iPad's sidebar and a phone's tab bar differ
       'todayWideLayout',      // how one window lays Today out
+      'workMode',             // whether this machine is for work: the phone must not hide its own tasks
       'todayGlanceModes',     // and how much it shows above the first task
       'biostatsChipPin',      // and which tile its Biostats chip says
       'sidebarCollapsed',     // and whether its sidebar is folded

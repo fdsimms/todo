@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useProjectLockStore } from '../store/useProjectLockStore';
 import { isProjectLockedAway } from '../utils/projectLock';
 import { useWithoutLockedTasks } from '../hooks/useWithoutLockedTasks';
+import { useWorkModeTasks } from '../hooks/useWorkModeTasks';
 import {
   Keyboard,
   View,
@@ -414,7 +415,7 @@ export function QuickSearchModal({ visible, onClose, onSelectTask, onSelectGroup
   const styles = useMemo(() => makeStyles(colors), [colors]);
 
   // A locked project's tasks are not findable until it is unlocked.
-  const tasks = useWithoutLockedTasks(useTasksWhileOpen(visible));
+  const tasks = useWorkModeTasks(useWithoutLockedTasks(useTasksWhileOpen(visible)));
   const projects = useProjectStore(s => s.projects);
   const groups = useTaskGroupStore(s => s.groups);
   const recentSearches = useSettingsStore(useShallow(s => s.recentSearches));

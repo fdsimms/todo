@@ -12,6 +12,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useTaskStore } from '../store/useTaskStore';
 import { useCategoryStore } from '../store/useCategoryStore';
+import { useSettingsStore } from '../store/useSettingsStore';
+import { categoryInWorkMode, reorderWithinFull } from '../utils/workMode';
 import { useShallow } from 'zustand/react/shallow';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { ScreenSettingsSheet } from '../components/ScreenSettingsSheet';
@@ -40,7 +42,13 @@ export function CategoriesScreen() {
   const fabBottom = useFabBottom();
   const tabBarHeight = useBottomTabBarHeight();
   const navigation = useNavigation();
-  const allCategories = useTaskStore(useShallow(s => s.allCategories()));
+  const everyCategory = useTaskStore(useShallow(s => s.allCategories()));
+  // Work mode narrows the list to the picked categories; a drag still reorders the full set.
+  const workMode = useSettingsStore(s => s.workMode);
+  const allCategories = useMemo(
+    () => everyCategory.filter(c => categoryInWorkMode(c, workMode)),
+    [everyCategory, workMode],
+  );
   const tasksByCategory = useTaskStore(s => s.tasksByCategory);
   const addCategory = useTaskStore(s => s.addCategory);
   const categories = useCategoryStore(useShallow(s => s.categories));
@@ -115,7 +123,7 @@ export function CategoriesScreen() {
           // dragTick, not tap: a fast drag crosses several rows between frames
           // and unthrottled selection ticks run together into one long buzz
           // (see haptics.ts). The lift itself is fired by ReorderableList.
-          onReorder={reordered => reorderCategories(reordered)}
+          onReorder={reordered => reorderCategories(reorderWithinFull(everyCategory, reordered))}
           renderItem={({ item: cat, drag, isActive }) => {
             const count = tasksByCategory(cat).length;
             const catObj = getCategoryObj(cat);

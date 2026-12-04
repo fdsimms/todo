@@ -1194,6 +1194,37 @@ describe('meal plan nudge settings', () => {
   });
 });
 
+describe('work mode', () => {
+  it('starts off with nothing picked', () => {
+    expect(useSettingsStore.getState().workMode).toEqual({ enabled: false, categories: [], projectIds: [] });
+  });
+
+  it('refuses to turn on with nothing picked', () => {
+    useSettingsStore.getState().setWorkMode({ enabled: true });
+    expect(useSettingsStore.getState().workMode.enabled).toBe(false);
+  });
+
+  it('turns on once something is picked and persists it', () => {
+    useSettingsStore.getState().setWorkMode({ categories: ['Work'], enabled: true });
+    expect(useSettingsStore.getState().workMode).toEqual({ enabled: true, categories: ['Work'], projectIds: [] });
+    expect(dbSetSetting).toHaveBeenCalledWith('workMode', JSON.stringify({ enabled: true, categories: ['Work'], projectIds: [] }));
+  });
+
+  it('turns itself off when the last pick is removed', () => {
+    useSettingsStore.getState().setWorkMode({ categories: ['Work'], enabled: true });
+    useSettingsStore.getState().setWorkMode({ categories: [] });
+    expect(useSettingsStore.getState().workMode.enabled).toBe(false);
+  });
+
+  it('loads a stored value', () => {
+    (dbGetSetting as jest.Mock).mockImplementation((key: string) =>
+      key === 'workMode' ? JSON.stringify({ enabled: true, categories: ['Work'], projectIds: ['p1'] }) : null,
+    );
+    useSettingsStore.getState().initialize();
+    expect(useSettingsStore.getState().workMode).toEqual({ enabled: true, categories: ['Work'], projectIds: ['p1'] });
+  });
+});
+
 describe('setVacationEnd', () => {
   it('updates vacationEnd independently of vacationMode', () => {
     useSettingsStore.getState().setVacationEnd('2025-09-01T23:59:59.999Z');

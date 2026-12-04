@@ -18,7 +18,7 @@ import type { SettingsEntry } from './settingsIndex';
  * `screenSettings.test.ts` holds the list to that, and to every id existing.
  */
 export const SCREEN_SETTINGS: Readonly<Record<string, readonly string[]>> = {
-  Today: ['newTaskDestination', 'mealsOnToday', 'calendarRead', 'hideCategories', 'dayReset', 'vacationMode'],
+  Today: ['workMode', 'newTaskDestination', 'mealsOnToday', 'calendarRead', 'hideCategories', 'dayReset', 'vacationMode'],
   Projects: ['autoCompleteProjects', 'defaultProjectNudgeCadence', 'gen:projectReview'],
   Calendar: ['calendarRead', 'deadlineCalendar', 'completionCalendar', 'claudeCalendar'],
   Reminders: ['defaultReminderLead', 'quietHours', 'notifPermission', 'alarmLiveActivity'],

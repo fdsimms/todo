@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useWithoutLockedTasks } from '../hooks/useWithoutLockedTasks';
+import { useWorkModeTasks } from '../hooks/useWorkModeTasks';
 import { useStableCallback } from '../hooks/useStableCallback';
 import { View, Text, ScrollView, StyleSheet, useWindowDimensions, TouchableOpacity, type StyleProp, type ViewStyle } from 'react-native';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
@@ -193,7 +194,7 @@ export function CalendarScreen() {
   );
 
   // ==== stores and screen state ====
-  const allTasks = useWithoutLockedTasks(useTaskStore(s => s.tasks));
+  const allTasks = useWorkModeTasks(useWithoutLockedTasks(useTaskStore(s => s.tasks)));
   const completeTask = useTaskStore(s => s.completeTask);
   const uncompleteTask = useTaskStore(s => s.uncompleteTask);
   const weekStartsOn = useSettingsStore(s => s.weekStartsOn);

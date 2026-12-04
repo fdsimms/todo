@@ -96,3 +96,11 @@ describe('describeRescheduled', () => {
     expect(describeRescheduled(3, new Date(2025, 5, 11, 9, 0, 0))).toBe('3 tasks rescheduled to Tomorrow');
   });
 });
+
+describe('work mode hiding a new task', () => {
+  it('says Work mode is hiding it', () => {
+    const task = { title: 'Call Sam', dueDate: null, deferUntil: null };
+    expect(describeCreatedTaskPlacement(task, 'workHidden')).toBe('Created “Call Sam”, but Work mode is hiding it');
+    expect(describeMovedTaskPlacement(task, 'workHidden')).toBe('Moved “Call Sam”, but Work mode is hiding it');
+  });
+});

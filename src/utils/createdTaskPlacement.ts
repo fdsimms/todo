@@ -8,7 +8,7 @@ import { formatScheduledDate, formatTaskDate } from './dateUtils';
  * undated project task, which is on none of them and lives on its project's
  * page.
  */
-export type CreatedTaskDestination = 'later' | 'unscheduled' | 'inbox' | 'project';
+export type CreatedTaskDestination = 'later' | 'unscheduled' | 'inbox' | 'project' | 'workHidden';
 
 /**
  * The toast's message for a task that didn't land on Today — names where it
@@ -33,6 +33,8 @@ export function describeCreatedTaskPlacement(
       return `Created “${task.title}” in Inbox`;
     case 'project':
       return `Created “${task.title}” in ${projectName ?? 'its project'}`;
+    case 'workHidden':
+      return `Created “${task.title}”, but Work mode is hiding it`;
   }
 }
 
@@ -70,5 +72,7 @@ export function describeMovedTaskPlacement(
       return `Moved “${task.title}” to Inbox`;
     case 'project':
       return `Moved “${task.title}” to ${projectName ?? 'its project'}`;
+    case 'workHidden':
+      return `Moved “${task.title}”, but Work mode is hiding it`;
   }
 }

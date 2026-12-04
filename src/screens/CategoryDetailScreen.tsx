@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useRef, useCallback } from 'react';
 import { useWithoutLockedTasks } from '../hooks/useWithoutLockedTasks';
+import { useWorkModeTasks } from '../hooks/useWorkModeTasks';
 import {
   View,
   Text,
@@ -66,7 +67,7 @@ export function CategoryDetailScreen() {
   const tasksByCategory = useTaskStore(s => s.tasksByCategory);
   const applyPendingImport = useTaskStore(s => s.applyPendingImport);
   const dismissPendingImport = useTaskStore(s => s.dismissPendingImport);
-  const allTasks = useWithoutLockedTasks(useTaskStore(s => s.tasks));
+  const allTasks = useWorkModeTasks(useWithoutLockedTasks(useTaskStore(s => s.tasks)));
   const allTags = useTaskStore(useShallow(s => s.allTags()));
   const bulkCompleteTasks = useTaskStore(s => s.bulkCompleteTasks);
   const bulkMarkMissed = useTaskStore(s => s.bulkMarkMissed);

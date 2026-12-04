@@ -857,6 +857,14 @@ describe('demo mode', () => {
     useDemoStore.getState().exitDemoMode();
   });
 
+  it('seeds a Work mode pick and leaves it off', () => {
+    useDemoStore.getState().enterDemoMode();
+
+    const { workMode } = useSettingsStore.getState();
+    expect(workMode.categories).toEqual(['Work']);
+    expect(workMode.enabled).toBe(false);
+  });
+
   it('seeds both sides of the apps-blocked penalty, with the feature switched on', () => {
     useDemoStore.getState().enterDemoMode();
 

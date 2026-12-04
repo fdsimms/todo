@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useRef, useCallback } from 'react';
 import { useWithoutLockedTasks } from '../hooks/useWithoutLockedTasks';
+import { useWorkModeTasks } from '../hooks/useWorkModeTasks';
 import {
   View,
   Text,
@@ -72,7 +73,7 @@ export function StackDetailScreen() {
   const route = useRoute<RouteProp<RootStackParamList, 'StackDetail'>>();
   const { groupId } = route.params;
   const [bulkBarHeight, setBulkBarHeight] = useState(0);
-  const allTasks = useWithoutLockedTasks(useTaskStore(s => s.tasks));
+  const allTasks = useWorkModeTasks(useWithoutLockedTasks(useTaskStore(s => s.tasks)));
   const applyPendingImport = useTaskStore(s => s.applyPendingImport);
   const dismissPendingImport = useTaskStore(s => s.dismissPendingImport);
   const allTags = useTaskStore(useShallow(s => s.allTags()));

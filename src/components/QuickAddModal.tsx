@@ -42,6 +42,7 @@ import { defaultUsualDose, prefsFor } from '../utils/medicationSettings';
 import { confirmWithinLimit, recordDose } from '../utils/doseRecording';
 import { useTaskStore } from '../store/useTaskStore';
 import { useSettingsStore } from '../store/useSettingsStore';
+import { workModeCategory } from '../utils/workMode';
 import { useCategoryStore } from '../store/useCategoryStore';
 import { useProjectStore } from '../store/useProjectStore';
 import { useTemplateStore } from '../store/useTemplateStore';
@@ -321,6 +322,10 @@ export const QuickAddModal = React.memo(function QuickAddModal({
   // the next task rather than frozen at mount.
   const hostDefaultCategory = () =>
     (intoProjectId ? projects.find(p => p.id === intoProjectId)?.defaultTaskCategory : null) ?? null;
+  // A default category Work mode hides would make the task vanish the moment it is
+  // added, so it is swapped for the first picked one (utils/workMode.ts).
+  const workMode = useSettingsStore(s => s.workMode);
+  const visibleCategory = (category: string | null) => workModeCategory(category, workMode);
   // The project's own priority, difficulty and estimate, seeded the way its
   // category is, so the sheet shows what the task will get. Only the project the
   // sheet was opened into: one picked by hand mid-sheet is still covered by
@@ -668,7 +673,7 @@ export const QuickAddModal = React.memo(function QuickAddModal({
     setWindowEnd(null);
     setTags([]);
     setPersonOverrides({});
-    setCategory(hostDefaultCategory() ?? newTaskDefaults.category);
+    setCategory(visibleCategory(hostDefaultCategory() ?? newTaskDefaults.category));
     setSeedActive(false);
     setLinkUrl(null);
     setPhoneNumber(null);
@@ -832,8 +837,8 @@ export const QuickAddModal = React.memo(function QuickAddModal({
     // than those, so it wins them, and losing the match hands the field back.
     // linkUrl has no such baseline (the sheet always opens with none), so its
     // base is simply null, same as projectId.
-    const baseCategory = seedRef.current?.category ?? hostDefaultCategory()
-      ?? newTaskDefaults.category;
+    const baseCategory = seedRef.current?.category ?? visibleCategory(hostDefaultCategory()
+      ?? newTaskDefaults.category);
     const basePriority: Priority = hostFieldDefaults()?.priority ?? newTaskDefaults.priority ?? 0;
     const baseEffort: Effort = hostFieldDefaults()?.effort ?? newTaskDefaults.effort ?? 0;
     const prev = appliedRuleRef.current
