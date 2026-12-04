@@ -285,8 +285,9 @@ import {
   canPostBounty,
   coinsForCompletion,
   streakCoinsFor,
-  coinsForLoss,
   coinsForMiss,
+  coinsForSlip,
+  slipStreakBefore,
   coinsForTap,
   liveBountyCount,
   nextBountyPushes,
@@ -348,7 +349,7 @@ import {
   supplyRestockReleasesItem,
   wantedSupplyReorders,
 } from '../utils/supply';
-import { formatTimeOfDay, getNextDueDate, getNextOccurrence, getCurrentDayStart, getCurrentLogicalDayKey, getLogicalDayKey, getLogicalToday, getLogicalTomorrow, getTaskDayStart, getEffectiveTaskDate, dayKeyOf, dayKeyToDate, getDeadlineFromOffset, getDeadlineFromMonthDay, getReminderOffsetDate, getStreakOutcome, getNextSeriesDates, recurrenceAnchorDayFor, captureReminderOffset, reanchorReminderToWallClock } from '../utils/dateUtils';
+import { formatTimeOfDay, getNextDueDate, getNextOccurrence, getCurrentDayStart, getDayStart, getCurrentLogicalDayKey, getLogicalDayKey, getLogicalToday, getLogicalTomorrow, getTaskDayStart, getEffectiveTaskDate, dayKeyOf, dayKeyToDate, getDeadlineFromOffset, getDeadlineFromMonthDay, getReminderOffsetDate, getStreakOutcome, getNextSeriesDates, recurrenceAnchorDayFor, captureReminderOffset, reanchorReminderToWallClock } from '../utils/dateUtils';
 import { describeRescheduled } from '../utils/createdTaskPlacement';
 import { entriesForSlot, shiftDayKey } from '../utils/mealPlan';
 import { mealStripCoins, mealStripDoneSlots, mealStripOn, mealStripSlots } from '../utils/mealStrip';
@@ -5788,7 +5789,11 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
     if (guard?.kind === 'charge') {
       useRewardStore.getState().recordGuardCharge(id, guard.amount, displayTitleFor(updated), guardChargeSeed(id, dayStart, slipsToday(task, dayStart)));
     } else {
-      useRewardStore.getState().recordSlip(id, coinsForLoss(updated), displayTitleFor(updated));
+      useRewardStore.getState().recordSlip(
+        id,
+        coinsForSlip(updated, slipStreakBefore(useRewardStore.getState().entries, id, dayStart, at => getDayStart(new Date(at)))),
+        displayTitleFor(updated),
+      );
     }
     // A tap here costs a run that may be weeks long, so the undo is offered
     // rather than buried — the same affordance a logged quota unit gets, for a

@@ -39,6 +39,8 @@ import {
   coinsForTap,
   coinsForLoss,
   coinsForMiss,
+  coinsForSlip,
+  slipStreakBefore,
   missStreakBefore,
   fullBountyFor,
   DIFFICULTY_MULTIPLIER,
@@ -883,5 +885,29 @@ describe('miss streaks', () => {
   it('keeps a trivial task free to miss at any streak', () => {
     const t = { ...task(600), difficulty: 'trivial' as const, previousOccurrenceId: 'a' };
     expect(coinsForMiss(t, lookup([row('a', null, true)]))).toBe(0);
+  });
+});
+
+describe('slip streaks', () => {
+  const today = new Date(2026, 11, 10, 4);
+  const dayStartOf = (at: string) => { const d = new Date(at); d.setHours(4, 0, 0, 0); return d; };
+  const slip = (day: number, taskId = 'h') => ({ id: `s${day}${taskId}`, kind: 'loss' as const, amount: 2, at: new Date(2026, 11, day, 12).toISOString(), taskId, rewardId: null, label: 'x' });
+
+  it('counts days in a row ending yesterday, and not today', () => {
+    expect(slipStreakBefore([slip(9), slip(8), slip(7), slip(10)], 'h', today, dayStartOf)).toBe(3);
+  });
+
+  it('stops at a day with no slip and ignores other habits', () => {
+    expect(slipStreakBefore([slip(9), slip(7), slip(8, 'other')], 'h', today, dayStartOf)).toBe(1);
+    expect(slipStreakBefore([slip(8)], 'h', today, dayStartOf)).toBe(0);
+  });
+
+  it('counts several slips on one day once', () => {
+    expect(slipStreakBefore([slip(9), slip(9), slip(9)], 'h', today, dayStartOf)).toBe(1);
+  });
+
+  it('scales the cost with the same steps as repeated misses', () => {
+    const t = { ...task(30), difficulty: 'normal' as const };
+    expect([0, 1, 2, 3, 9].map(n => coinsForSlip(t, n))).toEqual([5, 6, 8, 9, 9]);
   });
 });

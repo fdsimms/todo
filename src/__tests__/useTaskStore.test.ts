@@ -23566,9 +23566,24 @@ describe('coins', () => {
     useTaskStore.setState({ tasks: [makeTask({ id: 'smoke', title: "Don't smoke", polarity: 'negative' })] });
     useTaskStore.getState().logSlip('smoke');
     useTaskStore.getState().logSlip('smoke');
-    expect(balance()).toBe(-4);
+    expect(balance()).toBe(-6);
     useTaskStore.getState().undoSlip('smoke');
-    expect(balance()).toBe(-2);
+    expect(balance()).toBe(-3);
+  });
+
+  it('charges more for a slip on each day in a row, and starts over after a clean day', () => {
+    const day = (n: number) => new Date(2025, 5, n, 12).toISOString();
+    const earlierSlip = (n: number) => ({ id: `slip-${n}`, kind: 'loss' as const, amount: 2, at: day(n), taskId: 'smoke', rewardId: null, label: "Don't smoke" });
+    useTaskStore.setState({ tasks: [makeTask({ id: 'smoke', title: "Don't smoke", polarity: 'negative' })] });
+    // Slipped on the 8th and 9th, so today (the 10th) is the third day in a row.
+    useRewardStore.setState({ entries: [earlierSlip(8), earlierSlip(9)], rewards: [], initialized: true });
+    useTaskStore.getState().logSlip('smoke');
+    expect(balance()).toBe(-(2 + 2 + 5));
+    // A gap on the 9th ends the run, so today costs the first step again.
+    useTaskStore.getState().undoSlip('smoke');
+    useRewardStore.setState({ entries: [earlierSlip(8)], rewards: [], initialized: true });
+    useTaskStore.getState().logSlip('smoke');
+    expect(balance()).toBe(-(2 + 3));
   });
 
   describe("clean days on a don't-do habit", () => {
@@ -23612,7 +23627,7 @@ describe('coins', () => {
       seed();
       useTaskStore.getState().closeNegativeDay('smoke');
       useTaskStore.getState().logSlip('smoke');
-      expect(balance()).toBe(-2); // the slip's cost, with no clean-day pay left
+      expect(balance()).toBe(-3); // the slip's cost, with no clean-day pay left
       useTaskStore.getState().undoSlip('smoke');
       expect(balance()).toBe(2);
     });
