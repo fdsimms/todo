@@ -198,7 +198,7 @@ import { goToTemplateRun } from '../navigation/navigationRef';
 import { SortFilterSheet } from '../components/SortFilterSheet';
 import { WorkModeSheet } from '../components/WorkModeSheet';
 import { ActiveFilterPill } from '../components/ActiveFilterPill';
-import { workModeActive, workModeHasPicks } from '../utils/workMode';
+import { matchesWorkMode, workModeActive, workModeHasPicks } from '../utils/workMode';
 import { filterByTaskTypes } from '../utils/taskTypeFilter';
 import { slotUpdates } from '../utils/projectOrder';
 import { TodayOptionsMenu } from '../components/TodayOptionsMenu';
@@ -1561,6 +1561,11 @@ export function TodayScreen() {
   // going there straight away (destination === 'today', in handleTaskCreated)
   // and going there later from the created-task toast's "Go to it".
   const goToCreatedTask = (task: Task, destination: CreatedTaskDestination) => {
+    if (destination === 'workHidden') {
+      // Work mode is what is hiding it, so showing it means switching Work mode off.
+      setWorkMode({ enabled: false });
+      return;
+    }
     if (destination === 'project') {
       // On none of this screen's lists: an undated project task lives on its
       // project's page, so that's where "Go to it" has to go.
@@ -1701,6 +1706,11 @@ export function TodayScreen() {
     const dropped = pendingDropRef.current;
     pendingDropRef.current = null;
 
+    // Work mode hides it on every list, so say so rather than leave it nowhere.
+    if (!matchesWorkMode(task, workMode)) {
+      showCreatedTaskToast(task, 'workHidden');
+      return;
+    }
     const destination = landingFor(task);
     // Position it only if it actually landed in the list it was dropped on: the
     // sheet can push a task out of Today entirely (a defer date, no date at

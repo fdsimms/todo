@@ -6,6 +6,9 @@ import {
   parseWorkMode,
   togglePick,
   workModeCategory,
+  categoryInWorkMode,
+  projectInWorkMode,
+  reorderWithinFull,
   workModeActive,
   type WorkMode,
 } from '../utils/workMode';
@@ -135,5 +138,24 @@ describe('workModeCategory', () => {
 
   it('keeps a default when only projects are picked', () => {
     expect(workModeCategory('Health', on({ categories: [] }))).toBe('Health');
+  });
+});
+
+describe('list rows', () => {
+  it('shows only picked categories while narrowing', () => {
+    expect(categoryInWorkMode('Work', on())).toBe(true);
+    expect(categoryInWorkMode('Health', on())).toBe(false);
+    expect(categoryInWorkMode('Health', DEFAULT_WORK_MODE)).toBe(true);
+  });
+
+  it('shows a project that is picked or filed under a picked category', () => {
+    expect(projectInWorkMode({ id: 'p-career', category: 'Health' }, on())).toBe(true);
+    expect(projectInWorkMode({ id: 'x', category: 'Work' }, on())).toBe(true);
+    expect(projectInWorkMode({ id: 'x', category: 'Health' }, on())).toBe(false);
+    expect(projectInWorkMode({ id: 'x' }, on())).toBe(false);
+  });
+
+  it('lays a reordered subset into its own slots and leaves hidden rows put', () => {
+    expect(reorderWithinFull(['a', 'h1', 'b', 'h2', 'c'], ['c', 'a', 'b'])).toEqual(['c', 'h1', 'a', 'h2', 'b']);
   });
 });

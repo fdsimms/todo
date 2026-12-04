@@ -59,7 +59,7 @@ export function CreatedTaskToast({ task, destination, mode = 'created', dayReset
       onLeft={onLeft}
       actions={
         <>
-          <InlineAction label="Go to it" onPress={onGoToTask} accessibilityLabel={`Go to “${task.title}”`} />
+          <InlineAction label={destination === 'workHidden' ? 'Show it' : 'Go to it'} onPress={onGoToTask} accessibilityLabel={`Go to “${task.title}”`} />
           {canUndo && <InlineAction label="Undo" onPress={onUndo} variant="neutral" accessibilityLabel={undoHint} />}
         </>
       }

@@ -86,6 +86,7 @@ import {
   sortProjects,
 } from '../utils/projectList';
 import { useSettingsStore } from '../store/useSettingsStore';
+import { projectInWorkMode } from '../utils/workMode';
 import { SearchField } from '../components/SearchField';
 import { useFilterField } from '../hooks/useFilterField';
 import { useLogicalDayKey } from '../hooks/useLogicalDayKey';
@@ -156,6 +157,8 @@ function ProjectsList() {
   }, [paneSelect, navigation]);
   // ==== store reads, the day rolling over, and the search field ====
   const projects = useProjectStore(useShallow(s => s.projects));
+  // Work mode (utils/workMode.ts) narrows the list to the picked projects.
+  const workMode = useSettingsStore(s => s.workMode);
   const createProject = useProjectStore(s => s.createProject);
   const removeProjectRow = useProjectStore(s => s.removeProjectRow);
   const reorderProjectsWithCategoryUpdates = useProjectStore(s => s.reorderProjectsWithCategoryUpdates);
@@ -216,11 +219,12 @@ function ProjectsList() {
   // is always the final resting state, so it can't show in two lists at once.
   const listProjects = useMemo(
     () => projects.filter(p => {
+      if (!projectInWorkMode(p, workMode)) return false;
       if (projectFilter === 'archived') return p.archived;
       if (projectFilter === 'completed') return p.completed && !p.archived;
       return !p.archived && !p.completed;
     }),
-    [projects, projectFilter]
+    [projects, projectFilter, workMode]
   );
 
   // Every listed project's progress, computed once per store change rather

@@ -109,3 +109,25 @@ export function workModeCategory(category: string | null, mode: WorkMode): strin
   if (mode.categories.includes(category) || mode.categories.length === 0) return category;
   return mode.categories[0];
 }
+
+/** Whether a category's own list row shows: only the picked ones while Work mode narrows. */
+export function categoryInWorkMode(name: string, mode: WorkMode): boolean {
+  return !workModeActive(mode) || mode.categories.includes(name);
+}
+
+/** A project's list row shows when it is picked, or filed under a picked category. */
+export function projectInWorkMode(project: { id: string; category?: string | null }, mode: WorkMode): boolean {
+  if (!workModeActive(mode)) return true;
+  return mode.projectIds.includes(project.id) || (!!project.category && mode.categories.includes(project.category));
+}
+
+/**
+ * A drag on a list narrowed by Work mode hands back only the rows on screen. Lays
+ * them into the slots those rows already hold in the full order, so the hidden ones
+ * keep their places (the same rule as `reorderProjects`).
+ */
+export function reorderWithinFull(full: readonly string[], reordered: readonly string[]): string[] {
+  const moving = new Set(reordered);
+  const queue = reordered.filter(k => full.includes(k));
+  return full.map(k => (moving.has(k) ? queue.shift()! : k));
+}
