@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useRef, useCallback } from 'react';
 import { useWithoutLockedTasks } from '../hooks/useWithoutLockedTasks';
+import { useWorkModeTasks } from '../hooks/useWorkModeTasks';
 import {
   View,
   Text,
@@ -120,7 +121,7 @@ export function TagsScreen() {
     setEditorDraft(draft);
     setEditorVisible(true);
   }, []);
-  const allTasks = useWithoutLockedTasks(useTaskStore(s => s.tasks));
+  const allTasks = useWorkModeTasks(useWithoutLockedTasks(useTaskStore(s => s.tasks)));
   const {
     selectionMode,
     selectedIds,

@@ -14,6 +14,8 @@ import { SettingsSegments } from './SettingsSegments';
 import { type SegmentOption } from '../../components/SegmentedControl';
 import { PillGroup } from '../../components/PillGroup';
 import { TitleRulesSheet } from '../../components/TitleRulesSheet';
+import { WorkModeSheet } from '../../components/WorkModeSheet';
+import { workModeActive } from '../../utils/workMode';
 import { makeSettingsStyles } from './settingsStyles';
 import { haptics } from '../../utils/haptics';
 import { categoryLabel } from '../../utils/categoryLabel';
@@ -86,6 +88,8 @@ export function TasksProjectsSettings() {
   const colors = useColors();
   const styles = useMemo(() => makeSettingsStyles(colors), [colors]);
   const [titleRulesVisible, setTitleRulesVisible] = useState(false);
+  const workMode = useSettingsStore(s => s.workMode);
+  const [workModeVisible, setWorkModeVisible] = useState(false);
 
   // What the row's value counts: rules that are actually filing things. A rule
   // switched off is kept and listed, but reporting it here would have the row
@@ -255,6 +259,21 @@ export function TasksProjectsSettings() {
       </SettingsSection>
 
       <SettingsSection
+        label="Work mode"
+        footer="Only changes this device. Also available from the briefcase button on Today."
+      >
+        <SettingsRow
+          entryId="workMode"
+          icon="briefcase-outline"
+          iconColor={workModeActive(workMode) ? colors.accent : undefined}
+          label="Work mode"
+          hint="Shows only the categories and projects you pick, and stops reminders for the rest"
+          value={workModeActive(workMode) ? 'On' : 'Off'}
+          onPress={() => { haptics.tap(); setWorkModeVisible(true); }}
+        />
+      </SettingsSection>
+
+      <SettingsSection
         label="Today"
         footer="Also available from Today’s … menu."
       >
@@ -420,6 +439,7 @@ export function TasksProjectsSettings() {
       </SettingsSection>
       )}
 
+      <WorkModeSheet visible={workModeVisible} onClose={() => setWorkModeVisible(false)} />
       <TitleRulesSheet
         visible={titleRulesVisible}
         onClose={() => setTitleRulesVisible(false)}

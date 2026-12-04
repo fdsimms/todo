@@ -12,6 +12,7 @@ import { useRewardStore } from '../store/useRewardStore';
 import { mealStripCoins } from '../utils/mealStrip';
 import { useShieldReleaseStore } from '../store/useShieldReleaseStore';
 import { useSettingsStore } from '../store/useSettingsStore';
+import { DEFAULT_WORK_MODE, type WorkMode } from '../utils/workMode';
 import { useMoodStore } from '../store/useMoodStore';
 import { setAutoCompleteAttended, setAutoCompleteRowsLive, runUnattended } from '../utils/autoCompleteScope';
 import { useJournalStore } from '../store/useJournalStore';
@@ -370,6 +371,7 @@ jest.mock('../store/useSettingsStore', () => ({
   useSettingsStore: {
     getState: jest.fn(() => ({
       dayResetTime: '00:00', autoCompleteProjectsOnDone: false, activeHoursStart: '08:00', activeHoursEnd: '22:00', weekStartsOn: 0,
+      workMode: { enabled: false, categories: [], projectIds: [] },
       newTaskDefaults: { category: null, priority: null, effort: null, timeSegment: null, destination: 'today', openEditorAfterQuickAdd: false },
       // The settings that name a category — renaming or deleting one has to
       // carry them with it (see renameCategory/deleteCategory).
@@ -724,6 +726,7 @@ beforeEach(() => {
   const { useSettingsStore } = jest.requireMock('../store/useSettingsStore') as { useSettingsStore: { getState: jest.Mock } };
   useSettingsStore.getState.mockReturnValue({
     dayResetTime: '00:00', autoCompleteProjectsOnDone: false, activeHoursStart: '08:00', activeHoursEnd: '22:00', weekStartsOn: 0,
+    workMode: { enabled: false, categories: [], projectIds: [] },
     newTaskDefaults: { category: null, priority: null, effort: null, timeSegment: null, destination: 'today', openEditorAfterQuickAdd: false },
     mealCookTaskCategory: null, groceryUseUpTaskCategory: null, leftoverUseUpTaskCategory: null,
     calendarEventCategory: null,
@@ -1363,6 +1366,7 @@ describe('newTaskFromDraft: newTaskDefaults', () => {
   const withDefaults = (newTaskDefaults: Record<string, unknown>) => {
     useSettingsStore.getState.mockReturnValue({
       dayResetTime: '00:00', autoCompleteProjectsOnDone: false, activeHoursStart: '08:00', activeHoursEnd: '22:00', weekStartsOn: 0,
+      workMode: { enabled: false, categories: [], projectIds: [] },
       newTaskDefaults,
     });
   };
@@ -1485,6 +1489,7 @@ describe('newTaskFromDraft: newTaskDefaults', () => {
       useProjectStore.setState({ projects: [makeProject({ id: 'proj1', taskDefaults: { priority: 1, difficulty: null, effort: null, showStreak: null, vacationPause: null, excludeFromSuggestions: null } })] });
       useSettingsStore.getState.mockReturnValue({
         dayResetTime: '00:00', autoCompleteProjectsOnDone: false, activeHoursStart: '08:00', activeHoursEnd: '22:00', weekStartsOn: 0,
+        workMode: { enabled: false, categories: [], projectIds: [] },
         newTaskDefaults: { category: null, priority: null, effort: null, difficulty: null, timeSegment: null, destination: 'today', openEditorAfterQuickAdd: false },
         generatedTaskDefaults: { birthdayGift: { priority: 3, difficulty: 'easy', effort: null, showStreak: null, vacationPause: null, excludeFromSuggestions: null } },
       });
@@ -1495,6 +1500,7 @@ describe('newTaskFromDraft: newTaskDefaults', () => {
     it('adds a generated kind\'s tags, time of day and question beneath its draft', () => {
       useSettingsStore.getState.mockReturnValue({
         dayResetTime: '00:00', autoCompleteProjectsOnDone: false, activeHoursStart: '08:00', activeHoursEnd: '22:00', weekStartsOn: 0,
+        workMode: { enabled: false, categories: [], projectIds: [] },
         newTaskDefaults: { category: null, priority: null, effort: null, difficulty: null, timeSegment: null, destination: 'today', openEditorAfterQuickAdd: false },
         generatedTaskDefaults: {},
         generatedTaskExtras: { groceryUseUp: { tags: ['cooking'], timeSegments: ['evening'], deliverableKind: 'yesno', deliverableOptions: [] } },
@@ -4905,6 +4911,7 @@ describe('supplies', () => {
     dayResetTime: '00:00',
     vacationMode: false,
     weekStartsOn: 0,
+    workMode: { enabled: false, categories: [], projectIds: [] },
     kitchenEnabled: false,
     supplyReorderTasks: true,
     newTaskDefaults: { category: null, priority: null, effort: null, timeSegment: null, destination: 'today', openEditorAfterQuickAdd: false },
@@ -9013,6 +9020,7 @@ describe('checkMealPlanNudge', () => {
   const settings = (overrides: Record<string, unknown> = {}) => ({
     dayResetTime: '00:00',
     weekStartsOn: 0,
+    workMode: { enabled: false, categories: [], projectIds: [] },
     vacationMode: false,
     kitchenEnabled: true,
     mealPlanNudgeEnabled: true,
@@ -15290,6 +15298,7 @@ describe('deleteCategory', () => {
     const weatherRules = [{ id: 'w1', category: 'Work' }, { id: 'w2', category: 'Home' }];
     useSettingsStore.getState.mockReturnValue({
       dayResetTime: '00:00', autoCompleteProjectsOnDone: false, activeHoursStart: '08:00', activeHoursEnd: '22:00', weekStartsOn: 0,
+      workMode: { enabled: false, categories: [], projectIds: [] },
       newTaskDefaults: { category: 'Work', priority: null, effort: null, timeSegment: null, destination: 'today', openEditorAfterQuickAdd: false },
       calendarEventCategory: null,
       collapsedCategories: [], titleRules: [], weatherRules, screenTimeRules: [], blockOfferRules: [], healthRules: [], eventRules: [],
@@ -15389,6 +15398,7 @@ describe('deleteCategory', () => {
     categoryStore.clearGeneratedCategorySettings.mockReturnValueOnce(['mealSlot', 'groceryUseUp', 'pantryCheck']);
     useSettingsStore.getState.mockReturnValue({
       dayResetTime: '00:00', autoCompleteProjectsOnDone: false, activeHoursStart: '08:00', activeHoursEnd: '22:00', weekStartsOn: 0,
+      workMode: { enabled: false, categories: [], projectIds: [] },
       newTaskDefaults: { category: null, priority: null, effort: null, timeSegment: null, destination: 'today', openEditorAfterQuickAdd: false },
       calendarEventCategory: 'Kitchen', collapsedCategories: [], titleRules: [],
       weatherRules: [], screenTimeRules: [], blockOfferRules: [], healthRules: [], eventRules: [],
@@ -24516,5 +24526,80 @@ describe('checkFrankiTasks', () => {
     setSnapshot({ crams: [] });
     check();
     expect(live('cram:')).toHaveLength(0);
+  });
+});
+
+// Work mode narrows every lens at the selector, so the screens and the pill badges
+// agree (utils/workMode.ts). The predicate's own rules are in workMode.test.ts; this
+// checks the store actually applies it to each list and caches nothing stale.
+describe('Work mode and the lens selectors', () => {
+  const TODAY = dayKeyOf(new Date());
+  const settings = () =>
+    (jest.requireMock('../store/useSettingsStore') as { useSettingsStore: { getState: jest.Mock } })
+      .useSettingsStore;
+  const picks = (over: Partial<WorkMode> = {}): WorkMode => ({
+    enabled: true,
+    categories: ['Work'],
+    projectIds: [],
+    ...over,
+  });
+  const setMode = (workMode: WorkMode) => {
+    const store = settings();
+    store.getState.mockReturnValue({ ...store.getState(), workMode });
+  };
+
+  afterEach(() => setMode(DEFAULT_WORK_MODE));
+
+  const seed = () => useTaskStore.setState({
+    tasks: [
+      makeTask({ id: 'work', category: 'Work', dueDate: TODAY }),
+      makeTask({ id: 'home', category: 'Home', dueDate: TODAY }),
+      makeTask({ id: 'work-later', category: 'Work', dueDate: '2999-01-01T12:00:00.000Z' }),
+      makeTask({ id: 'home-later', category: 'Home', dueDate: '2999-01-01T12:00:00.000Z' }),
+      makeTask({ id: 'work-loose', category: 'Work' }),
+      makeTask({ id: 'home-loose', category: 'Home' }),
+      makeTask({ id: 'bare' }),
+    ],
+  });
+  const ids = (list: Task[]) => list.map(t => t.id).sort();
+
+  it('shows every task while it is off', () => {
+    seed();
+    expect(ids(useTaskStore.getState().visibleTasks())).toEqual(['home', 'work']);
+  });
+
+  it('narrows Today, Later and Unscheduled to the picked category', () => {
+    seed();
+    setMode(picks());
+    const s = useTaskStore.getState();
+    expect(ids(s.visibleTasks())).toEqual(['work']);
+    expect(ids(s.deferredTasks())).toEqual(['work-later']);
+    expect(ids(s.unscheduledTasks())).toEqual(['work-loose']);
+  });
+
+  it('leaves an Inbox task alone, since it is filed under nothing', () => {
+    seed();
+    setMode(picks());
+    expect(ids(useTaskStore.getState().inboxTasks())).toEqual(['bare']);
+  });
+
+  it('does not serve a cached list across switching it on and off', () => {
+    seed();
+    expect(ids(useTaskStore.getState().visibleTasks())).toEqual(['home', 'work']);
+    setMode(picks());
+    expect(ids(useTaskStore.getState().visibleTasks())).toEqual(['work']);
+    setMode(picks({ enabled: false }));
+    expect(ids(useTaskStore.getState().visibleTasks())).toEqual(['home', 'work']);
+  });
+
+  it('narrows the pinned block as well', () => {
+    useTaskStore.setState({
+      tasks: [
+        makeTask({ id: 'pin-work', category: 'Work', pinned: true, dueDate: TODAY }),
+        makeTask({ id: 'pin-home', category: 'Home', pinned: true, dueDate: TODAY }),
+      ],
+    });
+    setMode(picks());
+    expect(ids(useTaskStore.getState().pinnedTasks())).toEqual(['pin-work']);
   });
 });

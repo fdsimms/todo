@@ -1,6 +1,7 @@
 import { parsePaneWidth } from '../utils/frameWidth';
 import { cleanPinnedSymptoms, parsePinnedSymptoms } from '../utils/pinnedSymptoms';
 import { NO_MOOD_CONTEXT_SOURCES, parseMoodContextSources, parseMoodEventTags, type MoodContextSources, type MoodEventTag } from '../utils/moodContextSources';
+import { DEFAULT_WORK_MODE, parseWorkMode, type WorkMode } from '../utils/workMode';
 import { DEFAULT_GLANCE_MODES, parseGlanceModes, type GlanceId, type GlanceMode, type GlanceModes } from '../utils/glanceStrip';
 import { parseTaskTypeFilters, type TaskTypeFilter } from '../utils/taskTypeFilter';
 import { create } from 'zustand';
@@ -785,6 +786,14 @@ interface SettingsStore {
    * an iPad may want different amounts above the first task.
    */
   todayGlanceModes: GlanceModes;
+  /**
+   * Work mode (`src/utils/workMode.ts`): narrows every task list on this device to the
+   * categories and projects picked, and stops reminders for the rest. Device-local and
+   * deliberately absent from `SYNCED_SETTING_KEYS`: "this machine is for work" is a fact
+   * about the machine, and syncing it would hide the phone's tasks too. Replaced as a
+   * whole on every change, so a shallow-equality read sees the new identity.
+   */
+  workMode: WorkMode;
   /**
    * The id of the Biostats tile the chip says ("limit-sodium", "health-steps"), or
    * null to let the chip pick by urgency (`biostatsCollapsed`). Set by a long press
@@ -2560,6 +2569,8 @@ interface SettingsStore {
   setMirroringMode: (on: boolean) => void;
   setTodayWideLayout: (layout: TodayWideLayout) => void;
   setTodayGlanceMode: (id: GlanceId, mode: GlanceMode) => void;
+  /** Merges a change into Work mode. Switching it on with nothing picked is refused. */
+  setWorkMode: (change: Partial<WorkMode>) => void;
   setBiostatsChipPin: (id: string | null) => void;
   setSidebarCollapsed: (on: boolean) => void;
   setSidebarWidth: (width: number | null) => void;
@@ -2985,6 +2996,7 @@ const DEFAULT_SETTINGS = {
   mirroringMode: false,
   todayWideLayout: 'board' as TodayWideLayout,
   todayGlanceModes: { ...DEFAULT_GLANCE_MODES },
+  workMode: DEFAULT_WORK_MODE,
   biostatsChipPin: null,
   sidebarCollapsed: false,
   sidebarWidth: null as number | null,
@@ -3469,6 +3481,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
   mirroringMode: false,
   todayWideLayout: 'board',
   todayGlanceModes: { ...DEFAULT_GLANCE_MODES },
+  workMode: DEFAULT_WORK_MODE,
   biostatsChipPin: null,
   sidebarCollapsed: false,
   sidebarWidth: null,
@@ -3921,6 +3934,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
     const mirroringMode = storedMirroring === 'true' || shouldDefaultMirroringOn(storedMirroring, deviceIsMac());
     const todayWideLayout: TodayWideLayout = dbGetSetting('todayWideLayout') === 'list' ? 'list' : 'board';
     const todayGlanceModes = parseGlanceModes(dbGetSetting('todayGlanceModes'));
+    const workMode = parseWorkMode(dbGetSetting('workMode'));
     const biostatsChipPin = dbGetSetting('biostatsChipPin') || null;
     const sidebarCollapsed = dbGetSetting('sidebarCollapsed') === 'true';
     const sidebarWidth = parsePaneWidth(dbGetSetting('sidebarWidth'));
@@ -4934,6 +4948,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
       weighInTasks,
       weightGoal,
       weightUnit,
+      workMode,
       workoutBodyweightKg,
       workoutHealthWrite,
       workoutLiveActivity,
@@ -6509,6 +6524,15 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
     const modes = { ...get().todayGlanceModes, [id]: mode };
     dbSetSetting('todayGlanceModes', JSON.stringify(modes));
     set({ todayGlanceModes: modes });
+  },
+
+  setWorkMode(change: Partial<WorkMode>) {
+    const next = { ...get().workMode, ...change };
+    // On with nothing picked would narrow nothing (`workModeActive`), so the switch
+    // would look broken. The sheet disables it; this keeps any other caller honest.
+    if (next.categories.length === 0 && next.projectIds.length === 0) next.enabled = false;
+    dbSetSetting('workMode', JSON.stringify(next));
+    set({ workMode: next });
   },
 
   setBiostatsChipPin(id: string | null) {

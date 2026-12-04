@@ -222,6 +222,12 @@ export function seedDemoData(): void {
     useSettingsStore.getState().pushRecentSearch(q)
   );
 
+  // --- Work mode -----------------------------------------------------------
+  // Picked but left off, so the lists are whole and the briefcase on Today has
+  // something to switch on; a seeded mode that was already on would hide the
+  // Home tasks from whoever is handed the phone.
+  useSettingsStore.getState().setWorkMode({ categories: ['Work'], enabled: false });
+
   // --- Title rules ---------------------------------------------------------
   // Seeded before the tasks on purpose: the "Expense the client lunch" task
   // below names no category and no tag, so what files it under Work is the

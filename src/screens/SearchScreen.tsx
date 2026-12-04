@@ -9,6 +9,7 @@
 // ProjectResultItem) are above it.
 import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { useWithoutLockedTasks } from '../hooks/useWithoutLockedTasks';
+import { useWorkModeTasks } from '../hooks/useWorkModeTasks';
 import {
   View,
   Text,
@@ -478,7 +479,7 @@ export function SearchScreen() {
   const route = useRoute<any>();
   const tabBarHeight = useBottomTabBarHeight();
   // A locked project's tasks are not findable until it is unlocked.
-  const tasks = useWithoutLockedTasks(useTaskStore(s => s.tasks));
+  const tasks = useWorkModeTasks(useWithoutLockedTasks(useTaskStore(s => s.tasks)));
   const projects = useProjectStore(s => s.projects);
   const groups = useTaskGroupStore(s => s.groups);
   const categories = useCategoryStore(s => s.categories);

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useWithoutLockedTasks } from '../hooks/useWithoutLockedTasks';
+import { useWorkModeTasks } from '../hooks/useWorkModeTasks';
 import { View, Text, TouchableOpacity, ScrollView, StyleSheet } from 'react-native';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -134,7 +135,7 @@ export function PersonDetailScreen() {
   // The index rather than a scan: `Task.personIds` is an array on the row (see
   // the field note), so this is the reverse direction and it is rebuilt only
   // when the store replaces its array.
-  const allTasks = useWithoutLockedTasks(useTaskStore(useShallow(s => s.tasks)));
+  const allTasks = useWorkModeTasks(useWithoutLockedTasks(useTaskStore(useShallow(s => s.tasks))));
   const [editing, setEditing] = useState(false);
   // The details card edits one field at a time, in a short card of its own.
   const [fieldRequest, setFieldRequest] = useState<PersonFieldRequest | null>(null);

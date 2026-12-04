@@ -18,6 +18,8 @@ export interface ScreenHeaderAction {
    * from (see `CardSheet`'s `anchor`).
    */
   onPress: (e: GestureResponderEvent) => void;
+  /** A second action on a long press, for a button whose tap is a switch (Today's Work mode). */
+  onLongPress?: () => void;
   /** Filled accent/orange background for an engaged state. */
   active?: boolean;
   tint?: 'accent' | 'orange';
@@ -168,6 +170,8 @@ export function ScreenHeader({ title, subtitle, overline, actions, right, onTitl
             <PressableScale
               style={[styles.iconBtn, action.active && { backgroundColor: tintColor }]}
               onPress={action.onPress}
+              onLongPress={action.onLongPress}
+              delayLongPress={interaction.delayLongPress}
               disabled={action.disabled}
               haptic
               hitSlop={4}

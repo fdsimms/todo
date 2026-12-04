@@ -27,6 +27,7 @@ import { PLACE_REMINDER_PREFIX, placeRemindersToCancel, wantedPlaceReminders } f
 import { agendaBirthdays, agendaCounts, agendaBody, agendaDinners, agendaMeetings, agendaSpokenBody, nextAgendaTime } from './dailyAgenda';
 import { calendarCovers } from './eventConflicts';
 import { useSettingsStore } from '../store/useSettingsStore';
+import { matchesWorkMode } from './workMode';
 import { useCalendarStore } from '../store/useCalendarStore';
 import { useTransitStore } from '../store/useTransitStore';
 import { travelDisruptionNote } from './travelTasks';
@@ -290,6 +291,18 @@ function reminderBodyFor(task: Task): string {
   return notes || 'You have a task coming up';
 }
 
+/**
+ * Whether Work mode (`utils/workMode.ts`) has this task's reminders switched off on
+ * this device. Sits beside `isWithheld` at every place a reminder is scheduled, and
+ * for the same reason: the rebuild only schedules what is wanted, so a reminder
+ * already pending when the mode came on is let go of by the cancel loop in
+ * `rescheduleAllReminders`, which `useReminderWithholdSync` runs on a change. Local
+ * to this device: the phone's own copy of the task keeps reminding.
+ */
+function silencedByWorkMode(task: Task): boolean {
+  return !matchesWorkMode(task, useSettingsStore.getState().workMode);
+}
+
 export async function scheduleTaskReminder(task: Task): Promise<void> {
   // Demo tasks are seeded through this same store action, but a real native
   // notification or AlarmKit alarm is a side effect on the device, not on the
@@ -302,6 +315,7 @@ export async function scheduleTaskReminder(task: Task): Promise<void> {
   // reminder back. Checked through isWithheld rather than the pause alone, as
   // every day-driven pass is (CLAUDE.md, "Visibility model").
   if (isWithheld(task)) return;
+  if (silencedByWorkMode(task)) return;
   // A task on a branch that wasn't taken will never be done (Task.answerGate).
   if (isTaskNotNeeded(task)) return;
   let triggerDate = new Date(task.reminderTime);
@@ -664,7 +678,7 @@ export const MAX_PENDING_REMINDERS = 64;
  */
 export function upcomingReminders(tasks: Task[], now: Date = new Date()): Task[] {
   return tasks
-    .filter(t => t.reminderTime && !t.completed && !t.archived && !isWithheld(t) && !isTaskNotNeeded(t) && new Date(t.reminderTime) > now)
+    .filter(t => t.reminderTime && !t.completed && !t.archived && !isWithheld(t) && !silencedByWorkMode(t) && !isTaskNotNeeded(t) && new Date(t.reminderTime) > now)
     .sort((a, b) => new Date(a.reminderTime!).getTime() - new Date(b.reminderTime!).getTime());
 }
 
@@ -854,7 +868,7 @@ export async function rescheduleAllReminders(
   if (!isDemoModeActive()) {
     for (const task of tasks) {
       if (!task.reminderTime || task.completed || task.archived) continue;
-      if (isWithheld(task) || isTaskNotNeeded(task)) await cancelTaskReminder(task.id);
+      if (isWithheld(task) || isTaskNotNeeded(task) || silencedByWorkMode(task)) await cancelTaskReminder(task.id);
     }
   }
 
@@ -900,7 +914,7 @@ export async function rescheduleAllPlaceReminders(tasks: readonly Task[]): Promi
   const wanted = wantedPlaceReminders(
     tasks as Task[],
     readSavedPlaces(),
-    task => !isWithheld(task) && !isHeldBack(task) && !isTaskNotNeeded(task) && hasDayArrived(task),
+    task => !isWithheld(task) && !silencedByWorkMode(task) && !isHeldBack(task) && !isTaskNotNeeded(task) && hasDayArrived(task),
   );
   const pending = await bridge.pendingNotificationIds(PLACE_REMINDER_PREFIX);
   await bridge.cancelPlaceNotifications(placeRemindersToCancel(pending, wanted));
@@ -963,7 +977,7 @@ function agendaRequest(
   // store reads so it can be tested directly. Neither can be done today, so
   // counting them "due" and then "carried over" every morning was noise.
   // Finished rows go first for cost alone: agendaCounts skips them anyway.
-  const counts = agendaCounts(tasks.filter(t => !t.completed && !isWithheld(t) && !isHeldBack(t)), when, dayResetTime);
+  const counts = agendaCounts(tasks.filter(t => !t.completed && !isWithheld(t) && !silencedByWorkMode(t) && !isHeldBack(t)), when, dayResetTime);
   // The day's meetings, when the calendar was read for it; a day it wasn't
   // read for says nothing about meetings rather than claiming none.
   if (calendarReadEnabled) {
@@ -1465,6 +1479,7 @@ export async function scheduleQuotaNudges(
 ): Promise<void> {
   await cancelQuotaNudges(task.id);
   if (isDemoModeActive()) return;
+  if (silencedByWorkMode(task)) return;
 
   // A locked project's target is not named or quoted: this lands on the lock screen.
   const title = maskedOutsideApp(task.projectId, displayTitleFor(task) || 'Daily target', 'Daily target');

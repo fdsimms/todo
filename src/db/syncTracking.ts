@@ -872,6 +872,9 @@ export const SYNCED_SETTING_KEYS: readonly string[] = [
  * - `confirmBeforeDeleting`, `tipsEnabled` — how much the app interrupts on
  *   this device, alongside `shakeToUndoEnabled`. Someone who wants a confirm
  *   on the phone in their pocket may not on the iPad on their desk.
+ * - `workMode` — which categories and projects this device narrows its lists to, and
+ *   whether it is on. "This machine is for work" is a fact about the machine: synced, the
+ *   phone would hide its own personal tasks the moment the laptop switched it on.
  * - `tabRoutes`, `menuArrangement`, `todayWideLayout`, `todayGlanceModes`, `biostatsChipPin`, `sidebarCollapsed`,
  *   `sidebarWidth`, `listPaneWidth`, `boardPaneWidth` — how
  *   this device's screen is laid out. An iPad's sidebar and a phone's tab bar are

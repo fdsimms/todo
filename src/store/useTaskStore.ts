@@ -54,6 +54,7 @@ import {
 import { QUOTA_TAP_HISTORY } from '../utils/quotaLedger';
 import { SYNC_ENABLED_SETTING } from '../db/syncTracking';
 import { useSettingsStore } from './useSettingsStore';
+import { matchesWorkMode } from '../utils/workMode';
 import { useWidgetCompletionStore } from './useWidgetCompletionStore';
 import { claimPendingCompletionDate } from '../utils/pendingCompletionDate';
 import { useCategoryStore, ensureCalendarEventCategory, ensureGeneratedTaskCategories, ensureGeneratedTaskCategory, renameGeneratedCategorySettings, clearGeneratedCategorySettings, setGeneratedCategory } from './useCategoryStore';
@@ -1852,6 +1853,7 @@ export const LENS_SETTING_KEYS = [
   'activeHoursEnd',
   'weekStartsOn',
   'sunLocation',
+  'workMode',
 ] as const;
 
 function lensInputs(state: Pick<TaskStore, 'tasks' | 'completionHoldIds' | 'quotaHoldIds'>, readsHolds: boolean): unknown[] {
@@ -1892,6 +1894,15 @@ function cachedLens(
 // archive) leave it out.
 function isLockedAway(task: Pick<Task, 'projectId'>): boolean {
   return isProjectHidden(task.projectId);
+}
+
+// Work mode (`utils/workMode.ts`): whether this device is narrowing its lists to the
+// picked categories and projects. Read here, in the lens selectors, rather than in
+// each screen, so Today, Later, Unscheduled, the held-back groups and the pill
+// badges agree. The setting is one of `LENS_SETTING_KEYS`, so a cached lens is not
+// served across a change to it.
+function inWorkMode(task: Task): boolean {
+  return matchesWorkMode(task, useSettingsStore.getState().workMode);
 }
 
 // A daily target whose row is still playing out its send-off (see
@@ -12695,7 +12706,7 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
     const state = get();
     const { tasks, completionHoldIds, quotaHoldIds } = state;
     return cachedLens('visible', state, () => liveListRows(tasks, completionHoldIds)
-      .filter(t => !t.parentId && (isTaskVisible(t) || isQuotaHeld(t, quotaHoldIds)))
+      .filter(t => !t.parentId && (isTaskVisible(t) || isQuotaHeld(t, quotaHoldIds)) && inWorkMode(t))
       .sort((a, b) => a.sortOrder - b.sortOrder));
   },
 
@@ -12707,7 +12718,7 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
     const state = get();
     const { tasks, completionHoldIds, quotaHoldIds } = state;
     return cachedLens('upcomingToday', state, () => liveListRows(tasks, completionHoldIds)
-      .filter(t => !t.parentId && isUpcomingToday(t) && !isQuotaHeld(t, quotaHoldIds))
+      .filter(t => !t.parentId && isUpcomingToday(t) && !isQuotaHeld(t, quotaHoldIds) && inWorkMode(t))
       .sort((a, b) => a.sortOrder - b.sortOrder));
   },
 
@@ -12721,7 +12732,7 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
   unscheduledTasks() {
     const state = get();
     return cachedLens('unscheduled', state, () => openTasksOf(state.tasks)
-      .filter(isUnscheduledTask)
+      .filter(t => isUnscheduledTask(t) && inWorkMode(t))
       .sort((a, b) => a.sortOrder - b.sortOrder), false);
   },
 
@@ -12735,7 +12746,7 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
     const waitKey = (t: Task) => blockerOf(t, resolveBlocker)?.id ?? blockerIdsOf(t)[0] ?? t.waitingOnPersonId ?? '';
     const state = get();
     return cachedLens('waiting', state, () => openTasksOf(state.tasks)
-      .filter(isWaitingTask)
+      .filter(t => isWaitingTask(t) && inWorkMode(t))
       .sort((a, b) => waitKey(a).localeCompare(waitKey(b)) || a.sortOrder - b.sortOrder), false);
   },
 
@@ -12759,7 +12770,7 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
     const state = get();
     const { tasks, completionHoldIds, quotaHoldIds } = state;
     return cachedLens('deferred', state, () => liveListRows(tasks, completionHoldIds)
-      .filter(t => !t.parentId && isTaskDeferred(t) && !isQuotaHeld(t, quotaHoldIds))
+      .filter(t => !t.parentId && isTaskDeferred(t) && !isQuotaHeld(t, quotaHoldIds) && inWorkMode(t))
       .sort((a, b) => a.sortOrder - b.sortOrder));
   },
 
@@ -12767,7 +12778,7 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
     const state = get();
     const { tasks, completionHoldIds } = state;
     return cachedLens('expired', state, () => liveListRows(tasks, completionHoldIds)
-      .filter(t => !t.parentId && isTaskExpired(t))
+      .filter(t => !t.parentId && isTaskExpired(t) && inWorkMode(t))
       .sort((a, b) => a.sortOrder - b.sortOrder));
   },
 
@@ -12777,7 +12788,7 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
     // The pass's hold fields outlive an archive, a vacation pause or a paused project,
     // so a held task is listed only if Later would list it too.
     return cachedLens('slotWaiting', state, () =>
-      slotWaitingTasks(liveListRows(tasks, completionHoldIds), getCurrentLogicalDayKey()).filter(isTaskDeferred));
+      slotWaitingTasks(liveListRows(tasks, completionHoldIds), getCurrentLogicalDayKey()).filter(t => isTaskDeferred(t) && inWorkMode(t)));
   },
 
   vacationHiddenTasks() {
@@ -12788,7 +12799,7 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
       // would otherwise be on Today — isVisibleApartFromVacation is what makes
       // this "what vacation is currently hiding from today" rather than
       // "every vacation-paused task that exists".
-      .filter(t => !t.parentId && isHiddenForVacation(t) && isVisibleApartFromVacation(t))
+      .filter(t => !t.parentId && isHiddenForVacation(t) && isVisibleApartFromVacation(t) && inWorkMode(t))
       .sort((a, b) => a.sortOrder - b.sortOrder));
   },
 
@@ -12814,7 +12825,7 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
       // isPinnedOnToday). Its successor is spawned pinned, so without that gate
       // a daily task finished today would sit at the top of Today all day.
       .filter(t => !t.parentId && !t.completed && !t.archived
-        && !isHeldBack(t) && !isWithheld(t) && isPinnedOnToday(t))
+        && !isHeldBack(t) && !isWithheld(t) && isPinnedOnToday(t) && inWorkMode(t))
       // sortOrder breaks ties rather than being the sort: every row starts at
       // pinnedOrder 0, so an install that has never dragged a pin (or upgraded
       // into the column) reads exactly as it did before. See Task.pinnedOrder.

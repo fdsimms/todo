@@ -55,6 +55,7 @@ const DEFAULT_MOCK_SETTINGS = {
   reminderMeetingNudgeEnabled: true,
   activeHoursStart: '08:00',
   activeHoursEnd: '22:00',
+  workMode: { enabled: false, categories: [], projectIds: [] },
 };
 
 // The place gate reads its stored fix from the database; its own rule is
@@ -2687,5 +2688,59 @@ describe('experiment finish notices', () => {
     } finally {
       setDemoModeActive(false);
     }
+  });
+});
+
+// Work mode (utils/workMode.ts) stops a hidden task's reminders on this device. It
+// sits beside isWithheld at every scheduling point, and the rebuild's cancel loop is
+// what takes back one that was already pending when the mode came on.
+describe('Work mode silences reminders for tasks outside the picks', () => {
+  const workOnly = () => {
+    mockSettings.workMode = { enabled: true, categories: ['Work'], projectIds: [] };
+  };
+
+  it('schedules a reminder for a picked category and not for another', async () => {
+    workOnly();
+    await scheduleTaskReminder(makeTask({ id: 'w', category: 'Work', reminderTime: FUTURE }));
+    expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledTimes(1);
+    jest.clearAllMocks();
+    await scheduleTaskReminder(makeTask({ id: 'h', category: 'Health', reminderTime: FUTURE }));
+    expect(Notifications.scheduleNotificationAsync).not.toHaveBeenCalled();
+  });
+
+  it('still schedules a task filed under nothing', async () => {
+    workOnly();
+    await scheduleTaskReminder(makeTask({ id: 'bare', reminderTime: FUTURE }));
+    expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves a silenced task out of the upcoming reminders', () => {
+    workOnly();
+    const tasks = [
+      makeTask({ id: 'w', category: 'Work', reminderTime: FUTURE }),
+      makeTask({ id: 'h', category: 'Health', reminderTime: FUTURE }),
+    ];
+    expect(upcomingReminders(tasks).map(t => t.id)).toEqual(['w']);
+  });
+
+  it('cancels a reminder already pending for a task the mode now hides', async () => {
+    workOnly();
+    jest.clearAllMocks();
+    await rescheduleAllReminders([
+      makeTask({ id: 'w', category: 'Work', reminderTime: FUTURE }),
+      makeTask({ id: 'h', category: 'Health', reminderTime: FUTURE }),
+    ]);
+    const cancelled = (Notifications.cancelScheduledNotificationAsync as jest.Mock).mock.calls.map(c => c[0]);
+    expect(cancelled).toContain('h');
+    // A reminder that is kept replaces itself by id, so only the hidden one is left
+    // with nothing scheduled behind its cancel.
+    const scheduled = (Notifications.scheduleNotificationAsync as jest.Mock).mock.calls.map(c => c[0].identifier);
+    expect(scheduled).toEqual(['w']);
+  });
+
+  it('schedules everything again when the mode is off', async () => {
+    mockSettings.workMode = { enabled: false, categories: ['Work'], projectIds: [] };
+    await scheduleTaskReminder(makeTask({ id: 'h', category: 'Health', reminderTime: FUTURE }));
+    expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledTimes(1);
   });
 });

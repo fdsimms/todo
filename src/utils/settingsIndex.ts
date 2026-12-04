@@ -830,6 +830,8 @@ export const SETTINGS_ENTRIES: SettingsEntry[] = [
       'nutrition', 'diet', 'threshold', 'under', 'over', 'ceiling', 'floor'] },
   { id: 'simpleTaskForm', groupId: 'tasksProjects', label: 'Show fewer fields', section: 'Task form',
     keywords: ['simple', 'quick add', 'chips', 'declutter', 'basic', 'minimal'] },
+  { id: 'workMode', groupId: 'tasksProjects', label: 'Work mode', section: 'Work mode',
+    keywords: ['laptop', 'office', 'job', 'focus', 'hide', 'categories', 'projects', 'this device', 'reminders', 'filter'] },
   { id: 'hideCategories', groupId: 'tasksProjects', label: 'Hide categories', section: 'Today',
     keywords: ['flat', 'one list', 'headers', 'sections', 'group', 'ungrouped', 'today'] },
   { id: 'autoCompleteProjects', groupId: 'tasksProjects', label: 'Auto-complete projects', section: 'Projects',
