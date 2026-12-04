@@ -1,13 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, PanResponder, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { SheetModal } from './SheetModal';
-import { SheetScrim } from './SheetScrim';
-import { SafeBlurView } from './SafeBlurView';
+import { CardSheet, useCardSheet } from './CardSheet';
 import { PressableScale } from './PressableScale';
-import { useColors, useTheme } from '../theme/ThemeContext';
+import { useColors } from '../theme/ThemeContext';
 import { border, font, fontWeight, iconSize, interaction, radius, spacing, type Colors } from '../theme';
-import { useSheetMotion } from '../hooks/useSheetMotion';
 import { useSheetSubject } from '../hooks/useSheetSubject';
 import { useTasksWhileOpen } from '../hooks/useTasksWhileOpen';
 import { useEventPeopleStore } from '../store/useEventPeopleStore';
@@ -23,7 +20,6 @@ import { openEventDirections } from '../utils/eventDirections';
 import { openExternalUrl } from '../utils/openExternalUrl';
 import { formatTimeOfDay } from '../utils/dateUtils';
 import { haptics } from '../utils/haptics';
-import { overlayDock } from '../utils/frameWidth';
 import type { BusyEvent } from '../utils/calendarBusy';
 
 /** How many planned tasks the card lists before it says "and N more". */
@@ -43,54 +39,21 @@ interface Props {
 
 /**
  * The quick look an event on the Calendar screen opens on a tap: a card
- * docked at the bottom with what the event is (when, where, with whom, what
+ * in the middle of the screen with what the event is (when, where, with whom, what
  * is planned around it) and the two things most often wanted next, directions
  * and the call link. Everything else (edit, reminder, hide, plan from a
- * template) is in the full details, one tap or a swipe up away.
+ * template) is in the full details, one tap away.
  *
  * It reads and never writes: no reminder, no link and no task is changed from
  * here, so closing it has nothing to confirm. The event is held through the
- * exit (`useSheetSubject`) so the card doesn't empty while it slides away.
+ * exit (`useSheetSubject`) so the card doesn't empty while it fades away.
  */
 export function EventPeekSheet({ visible, onClose, event: liveEvent, calendar, alsoOn = [], onOpenDetails }: Props) {
   const colors = useColors();
-  const { isDark } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const event = useSheetSubject(liveEvent);
-  const sheet = useSheetMotion(visible);
-  const { translateY, backdropOpacity } = sheet;
-
-  useEffect(() => {
-    if (visible) sheet.show();
-    // Keyed on `visible` alone, same as the sheets beside it.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visible]);
-
-  const dismiss = () => {
-    sheet.hide(onClose);
-  };
-
-  // Dragging the grabber down closes; up opens the full details, the way the
-  // card's own "Details" button does.
-  const eventRef = useRef(event);
-  eventRef.current = event;
-  const dismissRef = useRef(dismiss);
-  dismissRef.current = dismiss;
-  const detailsRef = useRef<() => void>(() => {});
-  const panResponder = useRef(
-    PanResponder.create({
-      onStartShouldSetPanResponder: () => true,
-      onMoveShouldSetPanResponder: (_, { dy }) => Math.abs(dy) > 4,
-      onPanResponderMove: (_, { dy }) => {
-        if (dy > 0) translateY.setValue(dy);
-      },
-      onPanResponderRelease: (_, { dy, vy }) => {
-        if (dy > 80 || vy > 1.2) dismissRef.current();
-        else if (dy < -40 || vy < -1.2) detailsRef.current();
-        else sheet.restore();
-      },
-    })
-  ).current;
+  const card = useCardSheet();
+  const dismiss = () => card.close(onClose);
 
   // The call link, read when the card opens: the notes it lives in are never
   // kept (`videoCallLink`). Checked against the occurrence it was asked for,
@@ -141,109 +104,92 @@ export function EventPeekSheet({ visible, onClose, event: liveEvent, calendar, a
     haptics.tap();
     onOpenDetails(event);
   };
-  detailsRef.current = openDetails;
 
   const shownTasks = plannedTasks.slice(0, MAX_TASKS_SHOWN);
   const moreTasks = plannedTasks.length - shownTasks.length;
 
   return (
-    <SheetModal visible={visible} animationType="none" transparent onRequestClose={dismiss} name="EventPeekSheet">
-      <Animated.View style={[StyleSheet.absoluteFill, { opacity: backdropOpacity }]} pointerEvents="none">
-        <SafeBlurView intensity={isDark ? 20 : 15} tint="dark" style={StyleSheet.absoluteFill} />
-        <View style={[StyleSheet.absoluteFill, styles.backdropDim]} />
-      </Animated.View>
-      <SheetScrim onPress={dismiss} />
-
-      <Animated.View onLayout={sheet.onCardLayout} style={[styles.sheetOuter, { transform: [{ translateY }] }]}>
-        <View style={styles.card}>
-          <View style={styles.handleArea} {...panResponder.panHandlers}>
-            <View style={styles.handle} />
+    <CardSheet name="EventPeekSheet" visible={visible} controller={card} onRequestClose={dismiss}>
+      <View style={styles.content}>
+        <Text style={styles.title} numberOfLines={3}>{event.title || 'Event'}</Text>
+        <Text style={styles.when}>{when}</Text>
+        {calendar ? (
+          <View style={styles.calendarRow} accessibilityLabel={`Calendar: ${calendar.title}`}>
+            <Ionicons name="calendar-outline" size={iconSize.sm} color={calendar.color || colors.textSecondary} />
+            <Text style={styles.calendarName} numberOfLines={1}>{calendar.title}</Text>
           </View>
+        ) : null}
+        {timing ? <Text style={styles.timing}>{timing}</Text> : null}
 
-          <Text style={styles.title} numberOfLines={3}>{event.title || 'Event'}</Text>
-          <Text style={styles.when}>{when}</Text>
-          {calendar ? (
-            <View style={styles.calendarRow} accessibilityLabel={`Calendar: ${calendar.title}`}>
-              <Ionicons name="calendar-outline" size={iconSize.sm} color={calendar.color || colors.textSecondary} />
-              <Text style={styles.calendarName} numberOfLines={1}>{calendar.title}</Text>
-            </View>
-          ) : null}
-          {timing ? <Text style={styles.timing}>{timing}</Text> : null}
+        {!!event.location && <Text style={styles.meta} numberOfLines={2}>{event.location}</Text>}
+        {alsoOn.length > 0 && <Text style={styles.meta} numberOfLines={2}>Also on {alsoOn.join(', ')}</Text>}
 
-          {!!event.location && <Text style={styles.meta} numberOfLines={2}>{event.location}</Text>}
-          {alsoOn.length > 0 && <Text style={styles.meta} numberOfLines={2}>Also on {alsoOn.join(', ')}</Text>}
+        {(withNames.length > 0 || reminder) && (
+          <View style={styles.chips}>
+            {withNames.length > 0 && (
+              <View style={[styles.chip, styles.chipAccent]}>
+                <Text style={[styles.chipLabel, styles.chipLabelAccent]} numberOfLines={1}>With {withNames.join(', ')}</Text>
+              </View>
+            )}
+            {reminder && (
+              <View style={styles.chip}>
+                <Ionicons name="notifications-outline" size={iconSize.xs} color={colors.textSecondary} />
+                <Text style={styles.chipLabel}>
+                  {reminder.offsetMinutes === 0 ? 'At start' : `${reminder.offsetMinutes} min before`}
+                </Text>
+              </View>
+            )}
+          </View>
+        )}
 
-          {(withNames.length > 0 || reminder) && (
-            <View style={styles.chips}>
-              {withNames.length > 0 && (
-                <View style={[styles.chip, styles.chipAccent]}>
-                  <Text style={[styles.chipLabel, styles.chipLabelAccent]} numberOfLines={1}>With {withNames.join(', ')}</Text>
-                </View>
-              )}
-              {reminder && (
-                <View style={styles.chip}>
-                  <Ionicons name="notifications-outline" size={iconSize.xs} color={colors.textSecondary} />
-                  <Text style={styles.chipLabel}>
-                    {reminder.offsetMinutes === 0 ? 'At start' : `${reminder.offsetMinutes} min before`}
-                  </Text>
-                </View>
-              )}
-            </View>
-          )}
+        {shownTasks.length > 0 && (
+          <View style={styles.tasks}>
+            {shownTasks.map(task => (
+              <View key={task.id} style={styles.taskRow}>
+                <Ionicons name="square-outline" size={iconSize.sm} color={colors.controlBorder} />
+                <Text style={styles.taskTitle} numberOfLines={1}>{task.title}</Text>
+              </View>
+            ))}
+            {moreTasks > 0 && <Text style={styles.moreTasks}>{`and ${moreTasks} more`}</Text>}
+          </View>
+        )}
 
-          {shownTasks.length > 0 && (
-            <View style={styles.tasks}>
-              {shownTasks.map(task => (
-                <View key={task.id} style={styles.taskRow}>
-                  <Ionicons name="square-outline" size={iconSize.sm} color={colors.controlBorder} />
-                  <Text style={styles.taskTitle} numberOfLines={1}>{task.title}</Text>
-                </View>
-              ))}
-              {moreTasks > 0 && <Text style={styles.moreTasks}>{`and ${moreTasks} more`}</Text>}
-            </View>
-          )}
-
-          <View style={styles.actions}>
-            {joinLink ? (
-              <PressableScale
-                style={styles.secondary}
-                onPress={() => { haptics.tap(); void openExternalUrl(joinLink, 'link'); }}
-                accessibilityLabel="Join call"
-              >
-                <Text style={styles.secondaryLabel}>Join call</Text>
-              </PressableScale>
-            ) : null}
-            {event.location ? (
-              <PressableScale
-                style={styles.secondary}
-                onPress={() => { void openEventDirections(event.id, event.location); }}
-                accessibilityLabel={`Get directions to ${event.location}`}
-              >
-                <Text style={styles.secondaryLabel}>Directions</Text>
-              </PressableScale>
-            ) : null}
-            <TouchableOpacity
-              style={styles.primary}
-              onPress={openDetails}
-              activeOpacity={interaction.activeOpacity}
-              accessibilityRole="button"
-              accessibilityLabel={`Details for ${event.title || 'event'}`}
+        <View style={styles.actions}>
+          {joinLink ? (
+            <PressableScale
+              style={styles.secondary}
+              onPress={() => { haptics.tap(); void openExternalUrl(joinLink, 'link'); }}
+              accessibilityLabel="Join call"
             >
-              <Text style={styles.primaryLabel}>Details</Text>
-            </TouchableOpacity>
-          </View>
+              <Text style={styles.secondaryLabel}>Join call</Text>
+            </PressableScale>
+          ) : null}
+          {event.location ? (
+            <PressableScale
+              style={styles.secondary}
+              onPress={() => { void openEventDirections(event.id, event.location); }}
+              accessibilityLabel={`Get directions to ${event.location}`}
+            >
+              <Text style={styles.secondaryLabel}>Directions</Text>
+            </PressableScale>
+          ) : null}
+          <TouchableOpacity
+            style={styles.primary}
+            onPress={openDetails}
+            activeOpacity={interaction.activeOpacity}
+            accessibilityRole="button"
+            accessibilityLabel={`Details for ${event.title || 'event'}`}
+          >
+            <Text style={styles.primaryLabel}>Details</Text>
+          </TouchableOpacity>
         </View>
-      </Animated.View>
-    </SheetModal>
+      </View>
+    </CardSheet>
   );
 }
 
 const makeStyles = (colors: Colors) => StyleSheet.create({
-  backdropDim: { backgroundColor: colors.backdrop },
-  sheetOuter: { position: 'absolute', ...overlayDock, bottom: 0, paddingHorizontal: spacing.sm, paddingBottom: spacing.lg },
-  card: { backgroundColor: colors.bgSecondary, borderRadius: radius.lg, paddingHorizontal: spacing.md, paddingBottom: spacing.md },
-  handleArea: { alignItems: 'center', paddingTop: spacing.sm, paddingBottom: spacing.smd },
-  handle: { width: 36, height: 5, borderRadius: 2.5, backgroundColor: colors.separator },
+  content: { paddingHorizontal: spacing.md, paddingTop: spacing.md, paddingBottom: spacing.md },
   title: { fontSize: font.lg, fontWeight: fontWeight.bold, color: colors.text },
   when: { fontSize: font.sm, color: colors.textSecondary, marginTop: spacing.xs },
   calendarRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xsm, marginTop: spacing.xxs },
