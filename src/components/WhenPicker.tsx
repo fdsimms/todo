@@ -120,7 +120,14 @@ interface Props {
   taskPriority?: Priority;
   taskEffort?: Effort;
   taskEstimatedMinutes?: number | null;
-  onConfirm: (date: Date | null, timeSegments: TimeOfDay[]) => void;
+  /**
+   * `release` puts the picker back to taking taps. A day tap locks it while it
+   * confirms, and a host that closes the picker itself never needs this. One
+   * that asks something first and may be told Cancel (the row's reschedule,
+   * through `confirmScheduleMove`) calls it then, or the open picker stays
+   * locked with its tapped day still showing as pending.
+   */
+  onConfirm: (date: Date | null, timeSegments: TimeOfDay[], release: () => void) => void;
   onClear?: () => void;
   onCancel: () => void;
   /** Runs once the picker is fully gone, for a host that unmounts itself on confirm (the bulk bar). */
@@ -443,6 +450,13 @@ export function WhenPicker({
   };
 
   // Play a quick pop + haptic on the chosen target, then commit & close.
+  const release = () => {
+    pendingRef.current = false;
+    setPendingKey(null);
+    setPendingFromGrid(false);
+    popAnim.setValue(1);
+  };
+
   const confirmWithFeedback = (date: Date | null, key: string, fromGrid = false) => {
     if (pendingRef.current) return;
     pendingRef.current = true;
@@ -462,7 +476,7 @@ export function WhenPicker({
     }).start();
     const movedDay = !!date && (!value || getTaskDayStart(date).getTime() !== getTaskDayStart(value).getTime());
     const committed = resetTimeOfDayOnMove && movedDay && !segmentsTouchedRef.current ? [] : segments;
-    confirmTimer.current = setTimeout(() => onConfirm(date, committed), CONFIRM_DELAY_MS);
+    confirmTimer.current = setTimeout(() => onConfirm(date, committed, release), CONFIRM_DELAY_MS);
   };
 
   const handleDayPress = (day: Date) => {
@@ -522,7 +536,7 @@ export function WhenPicker({
     if (pendingRef.current) return;
     Keyboard.dismiss();
     haptics.tap();
-    onConfirm(value ?? null, segments);
+    onConfirm(value ?? null, segments, release);
   };
 
   const handleSuggest = () => {

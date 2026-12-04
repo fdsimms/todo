@@ -6408,7 +6408,7 @@ const TaskItemRow = React.memo(function TaskItem({
           taskNotes={task.notes}
           taskEffort={task.effort}
           taskEstimatedMinutes={task.estimatedMinutes}
-          onConfirm={(date, segs) => confirmScheduleMove([task], date, restartSchedule => confirmSegmentScope([task], segs, segmentScope => {
+          onConfirm={(date, segs, release) => confirmScheduleMove([task], date, restartSchedule => confirmSegmentScope([task], segs, segmentScope => {
             setShowWhenPicker(false);
             holdUntilWhenPickerGone(() => {
             const snapshot = { ...task };
@@ -6466,7 +6466,7 @@ const TaskItemRow = React.memo(function TaskItem({
               redo: redoRestoringRows([task.id]),
             });
             });
-          }))}
+          }, release), release)}
           onClear={() => {
             setShowWhenPicker(false);
             holdUntilWhenPickerGone(() => {
