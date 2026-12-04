@@ -392,7 +392,12 @@ export function DayTimeline({
             return (
               <TouchableOpacity
                 key={entry.key}
-                style={[styles.entry, styles.instant, position]}
+                style={[
+                  styles.entry,
+                  styles.instant,
+                  isTask && [styles.instantTask, entry.done && styles.blockTaskDone],
+                  position,
+                ]}
                 activeOpacity={interaction.activeOpacity}
                 disabled={!pressable}
                 onPress={press}
@@ -406,9 +411,9 @@ export function DayTimeline({
                     title={entry.title}
                     onToggle={() => onToggleTask(entry.taskId!)}
                   />
-                ) : (
+                ) : !isTask ? (
                   <View style={styles.instantDot} />
-                )}
+                ) : null}
                 <Text style={[styles.instantText, isTask && entry.done && styles.blockTitleDone]} numberOfLines={2}>
                   {timeLabel}  {entry.title}
                 </Text>
@@ -806,6 +811,16 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: spacing.xs,
+  },
+  // The same outline on the page colour a task's block has, so a task with no
+  // length still reads as a task and not as an event's mark.
+  instantTask: {
+    backgroundColor: colors.bg,
+    borderWidth: 1.5,
+    borderColor: colors.accent,
+    borderRadius: radius.sm,
+    paddingHorizontal: spacing.xsm - 1.5,
+    paddingVertical: 3 - 1.5,
   },
   instantDot: {
     width: 6,
