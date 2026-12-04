@@ -50,6 +50,15 @@ describe('confirmScheduleMove', () => {
     expect(proceed).toHaveBeenCalledWith(false);
   });
 
+  it('tells an open picker about Cancel so it can unlock', () => {
+    const proceed = jest.fn();
+    const onCancel = jest.fn();
+    confirmScheduleMove([task()], at(9), proceed, onCancel);
+    buttons()[2].onPress!();
+    expect(proceed).not.toHaveBeenCalled();
+    expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+
   it('puts both next dates on the buttons for one task', () => {
     const proceed = jest.fn();
     confirmScheduleMove([task()], at(9), proceed);
