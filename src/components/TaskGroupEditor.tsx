@@ -249,7 +249,8 @@ export function TaskGroupEditor({ visible, group: liveGroup, isNew, onClose, pro
   // occurrences they've generated are Logbook history.
   const members = group ? groupRosterOf(group.id) : [];
   // The members the stack's Today tally counts as still to do, which is what
-  // its long press completes too (see TaskGroupHeader's completeAll).
+  // its "Complete today's" button completes (and a section header's long
+  // press, see TaskGroupHeader's completeAll).
   const openToday = members.filter(t => !t.completed && isRelevantToGroupToday(t));
   const dueToday = members.filter(isRelevantToGroupToday);
   const doneToday = dueToday.filter(c => c.completed).length;
