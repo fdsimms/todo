@@ -61,13 +61,33 @@ describe('mergeDuplicateEvents', () => {
     expect(mergeDuplicateEvents([list[1], list[0], list[2]])).toHaveLength(1);
   });
 
-  it('keeps a second event from a calendar already in the group as its own block', () => {
+  it('merges events linked through a third one even when two share a calendar', () => {
+    // Two calendars, four events: "Dinner" is on both, and a confirmation and the
+    // restaurant's own entry each sit on one. That is one dinner, not three blocks.
+    const list = [
+      ev('Dinner at Dirt Candy', 'a', '20:45', '22:00'),
+      ev('Dinner at Dirt Candy', 'b', '20:45', '22:00'),
+      ev('Reservation at Dirt Candy', 'a', '20:45', '21:15'),
+      ev('Dirt Candy', 'b', '20:45', '23:30'),
+    ];
+    for (const order of [list, [...list].reverse(), [list[2], list[3], list[0], list[1]]]) {
+      const out = mergeDuplicateEvents(order);
+      expect(out).toHaveLength(1);
+      expect(out[0].calendarCount).toBe(2);
+      expect(out[0].ids).toHaveLength(4);
+      expect(out[0].event.title).toBe('Dirt Candy');
+    }
+  });
+
+  it('counts calendars, not events, when a calendar holds two of a group', () => {
     const out = mergeDuplicateEvents([
       ev('Standup', 'work', '10:00', '10:30'),
       ev('Standup', 'work', '10:00', '10:30'),
       ev('Standup', 'home', '10:00', '10:30'),
     ]);
-    expect(out.map(m => m.calendarCount).sort()).toEqual([1, 2]);
+    expect(out).toHaveLength(1);
+    expect(out[0].calendarCount).toBe(2);
+    expect(out[0].ids).toHaveLength(3);
   });
 
   it('never merges two events on the same calendar', () => {

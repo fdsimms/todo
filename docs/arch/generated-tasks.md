@@ -2380,9 +2380,9 @@ lands. The rules are in `src/utils/frankiTasks.ts`.
     title). A step for another day is none (`frankiCramStepToday`): an older Franki, a report from
     yesterday, or the hours between this app's day starting and Franki's (4 AM by default). Without
     one the task is plain practice, written unless practiced today and ready once it has been.
-  - **Check off the words used, once its day is over** (`cramdone:<id>`, opening At the lesson).
-    Not day-keyed, so it stays across days; written once per cram (`frankiCramSpent.checkedOff`,
-    kept to the crams still listed), ready once Franki says it's finished.
+  - **No task for checking off the words used** once a cram's day is over: Franki has its own card
+    for that (the owner, 4 December 2026). Rows an earlier version wrote (`cramdone:<id>`) are taken
+    away at each pass (`isLegacyFrankiCramDone`).
   - **A cram Franki stops listing takes its tasks away**: Franki sends the crams not finished and
     any finished today, so one deleted, or finished on an earlier day, is gone. A server that never
     had a report (`crams` null) gets nothing written or taken away, which is not the same as an

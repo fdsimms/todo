@@ -2,6 +2,7 @@ import type { BusyEvent } from './calendarBusy';
 import type { Task } from '../types';
 import { eventIsRuleEligible, eventOccurrenceKey, eventOccurrenceKeys, type HandledEventTasks } from './eventTasks';
 import { generatedSourceOf } from './generatedTasks';
+import { mergeDuplicateEvents } from './mergeCalendarEvents';
 import type { SavedPlace } from './savedPlaces';
 import { describeDisruptions, journeyDisruptions, type TransitSnapshot } from './transitAlerts';
 
@@ -661,6 +662,24 @@ export function eventHasLocation(event: Pick<BusyEvent, 'location'>): boolean {
  */
 export function eventIsTravelEligible(event: BusyEvent, now: Date, prefs: TravelEventPrefs = {}): boolean {
   return !prefs[event.id]?.skip && !event.allDay && !event.videoCall && eventHasLocation(event) && eventIsRuleEligible(event, now);
+}
+
+/**
+ * The events a "Leave for" row is written for: the eligible ones, with an event
+ * several calendars carry counted once (`mergeDuplicateEvents`), so one dinner
+ * is one row and not one per copy. Grouped among the eligible events only, so a
+ * copy with no location can't stand for the group and leave it without a row.
+ * With `merge` off every copy keeps its own row. The longest copy stands for a
+ * group, which is deterministic, so the same copy owns the row every sweep.
+ */
+export function travelEventsOnePerGroup(
+  events: readonly BusyEvent[],
+  now: Date,
+  prefs: TravelEventPrefs,
+  merge: boolean,
+): BusyEvent[] {
+  const eligible = events.filter(event => eventIsTravelEligible(event, now, prefs));
+  return merge ? mergeDuplicateEvents(eligible).map(group => group.event) : eligible;
 }
 
 /** The moment to leave: the event's start, less the lead. Null for a start that doesn't parse. */

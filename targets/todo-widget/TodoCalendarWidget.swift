@@ -548,8 +548,7 @@ struct CalendarWidgetEntryView: View {
         return HStack(alignment: .top, spacing: 12) {
             VStack(alignment: .leading, spacing: 0) {
                 dateHeading(today, palette: palette, abbreviated: true)
-                Spacer(minLength: 4)
-                addButton(palette: palette)
+                Spacer(minLength: 0)
             }
             .frame(width: 62, alignment: .leading)
             VStack(alignment: .leading, spacing: 5) {
@@ -563,9 +562,9 @@ struct CalendarWidgetEntryView: View {
                     ForEach(shown) { line in
                         cardLink(line, day: today, palette: palette)
                     }
-                    footer(today: today, hiddenCount: hidden, palette: palette)
                 }
                 Spacer(minLength: 0)
+                bottomRow(today: today, hiddenCount: shown.isEmpty ? 0 : hidden, showsUntimed: !shown.isEmpty, palette: palette)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -729,23 +728,27 @@ struct CalendarWidgetEntryView: View {
         }
     }
 
-    /// Under the medium's rows, at the right: what didn't fit, else the untimed tasks.
-    @ViewBuilder
-    private func footer(today: CalendarDayModel, hiddenCount: Int, palette: WidgetPalette) -> some View {
-        if hiddenCount > 0 {
-            Text("+\(hiddenCount) more")
-                .font(.system(size: 11.5, weight: .semibold))
-                .foregroundColor(palette.textTertiary)
-                .frame(maxWidth: .infinity, alignment: .trailing)
-        } else if today.untimed > 0 {
-            Link(destination: openAppURL) {
-                Text(today.untimed == 1 ? "1 untimed task" : "\(today.untimed) untimed tasks")
+    /// The medium's bottom row: what didn't fit, else the untimed tasks, at the left under the
+    /// cards, and the add button at the right. The row is as tall as the text, so the 22pt
+    /// button overhangs into the gap above and the padding below instead of pushing the cards up.
+    private func bottomRow(today: CalendarDayModel, hiddenCount: Int, showsUntimed: Bool, palette: WidgetPalette) -> some View {
+        HStack(alignment: .center, spacing: 6) {
+            if hiddenCount > 0 {
+                Text("+\(hiddenCount) more")
                     .font(.system(size: 11.5, weight: .semibold))
-                    .foregroundColor(palette.accent)
-                    .lineLimit(1)
+                    .foregroundColor(palette.textTertiary)
+            } else if showsUntimed && today.untimed > 0 {
+                Link(destination: openAppURL) {
+                    Text(today.untimed == 1 ? "1 untimed task" : "\(today.untimed) untimed tasks")
+                        .font(.system(size: 11.5, weight: .semibold))
+                        .foregroundColor(palette.accent)
+                        .lineLimit(1)
+                }
             }
-            .frame(maxWidth: .infinity, alignment: .trailing)
+            Spacer(minLength: 4)
+            addButton(palette: palette)
         }
+        .frame(height: 14)
     }
 
     /// The first all-day event: a full-width gray pill with its calendar's dot.

@@ -546,6 +546,33 @@ describe('getLogicalNow', () => {
 // #1953: pulling an occurrence forward has to move its real date, because
 // there is no "un-hide" to pair with deferUntil's hide — so the grid keeps its
 // own anchor and steps from that instead.
+describe('getNextDueDate for a weekly target', () => {
+  afterEach(() => { settings.weekStartsOn = 0; });
+
+  const target = (dueDate: Date): Task => ({
+    ...baseTask,
+    recurrenceType: 'weekly',
+    recurrenceInterval: 1,
+    quotaPeriod: 'week',
+    targetCount: 3,
+    dueDate: dueDate.toISOString(),
+  });
+
+  it('opens the next week on the first day of the week, not the day it was moved to', () => {
+    settings.weekStartsOn = 1;
+    // Thu Dec 3 2026 counts from Mon Nov 30, so the next row is Mon Dec 7.
+    expect(getNextDueDate(target(new Date(2026, 11, 3, 12)))!.toDateString()).toBe('Mon Dec 07 2026');
+    settings.weekStartsOn = 0;
+    expect(getNextDueDate(target(new Date(2026, 11, 3, 12)))!.toDateString()).toBe('Sun Dec 06 2026');
+  });
+
+  it('keeps the weekdays of a weekly schedule that is not a target', () => {
+    settings.weekStartsOn = 1;
+    const plain: Task = { ...target(new Date(2026, 11, 3, 12)), quotaPeriod: 'day' };
+    expect(getNextDueDate(plain)!.toDateString()).toBe('Thu Dec 10 2026');
+  });
+});
+
 describe('getNextDueDate with a grid anchor', () => {
   it('steps from the anchor, not from the day the occurrence was pulled to', () => {
     const friday = new Date(2026, 7, 28, 12);
