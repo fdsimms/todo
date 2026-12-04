@@ -14,7 +14,7 @@ import {
 import { useColors } from '../theme/ThemeContext';
 import { radius, spacing } from '../theme';
 import { haptics } from '../utils/haptics';
-import { boardColumnsFor, BOARD_COLUMN_GAP } from '../utils/twoPane';
+import { boardColumnsFor, BOARD_BAND_MAX_WIDTH, BOARD_COLUMN_GAP } from '../utils/twoPane';
 import {
   boardAimAt,
   boardSections,
@@ -439,7 +439,7 @@ export function TodayBoard<T extends { type: string }>({
         keyboardShouldPersistTaps="handled"
       >
         {header != null && (
-          <View ref={headerRef} collapsable={false}>{wrap(header, 'header')}</View>
+          <View ref={headerRef} collapsable={false} style={styles.band}>{wrap(header, 'header')}</View>
         )}
         {data.length === 0 ? empty : (
           <View
@@ -462,7 +462,7 @@ export function TodayBoard<T extends { type: string }>({
             ))}
           </View>
         )}
-        {footer != null && wrap(footer, 'footer')}
+        {footer != null && <View style={styles.band}>{wrap(footer, 'footer')}</View>}
       </ScrollView>
       {lineColumn && line && (
         <View
@@ -501,6 +501,8 @@ export function TodayBoard<T extends { type: string }>({
 const styles = StyleSheet.create({
   container: { flex: 1 },
   scroll: { flex: 1 },
+  // Left-aligned over the first columns, so the bands and the rows below share an edge.
+  band: { maxWidth: BOARD_BAND_MAX_WIDTH },
   columns: { flexDirection: 'row', alignItems: 'flex-start' },
   column: { flex: 1, minWidth: 0 },
   lifted: { opacity: 0.35 },

@@ -356,6 +356,12 @@ export function SwipeableRow({ selectAction, whenAction, undoAction, stopAction,
         {children}
       </Swipeable>
       </RowHoverContext.Provider>
+      {/* The pointer is over the row. Drawn over the row rather than behind its content, since this
+          component doesn't own the row's background, and faint (a few percent of the text colour,
+          which reads as a lift in every theme) so the text under it is unchanged. Inside the clip,
+          so it takes the radius a caller gives `style`. It stays put while a swipe slides the row
+          over its panel: a pointer drag is a swipe, and the overlay is that faint. */}
+      {tracksHover && hovered && <View pointerEvents="none" style={styles.hoverTint} />}
     </View>
   );
 }
@@ -363,6 +369,11 @@ export function SwipeableRow({ selectAction, whenAction, undoAction, stopAction,
 const makeStyles = (colors: Colors) => StyleSheet.create({
   clip: {
     overflow: 'hidden',
+  },
+  hoverTint: {
+    ...StyleSheet.absoluteFill,
+    // Alpha on the text colour: 6% over a card.
+    backgroundColor: colors.text + '0F',
   },
   selectAction: {
     width: ACTION_WIDTH,
