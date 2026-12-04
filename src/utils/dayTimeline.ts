@@ -249,6 +249,15 @@ const MIN_BLOCK_MINUTES = 24;
  */
 export const RAIL_MIN_MINUTES = 4 * 60;
 
+/**
+ * A rail's line and its header's left edge: 2pt, at 40% (`'66'`) of the event's
+ * color over the page. At full color a week of on-call shifts was the loudest
+ * thing in the grid. The line and its header must take the same color so they
+ * still read as one stroke.
+ */
+export const RAIL_WIDTH = 2;
+export const RAIL_ALPHA = '66';
+
 /** What a rail's header holds in the packing: its one line, the height of the shortest block. */
 export const RAIL_HEADER_MINUTES = MIN_BLOCK_MINUTES;
 

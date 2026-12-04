@@ -15,7 +15,9 @@ import {
   dayLengthMinutes,
   laneBox,
   railInsetFor,
+  RAIL_ALPHA,
   RAIL_HEADER_MINUTES,
+  RAIL_WIDTH,
   slotMinutesAt,
   taskBoxFits,
   type DayTimeline as DayTimelineData,
@@ -46,7 +48,6 @@ const TITLE_PADDING = 4;
 const MAX_LOCATION_LINES = 3;
 /** One rail's share of a column's left edge (TimelineEntry.rail): its line and a point either side. */
 const RAIL_STEP = 5;
-const RAIL_WIDTH = 3;
 /** The fold toggle's chevron: small enough for "+3" and the arrow to share the 36pt gutter. */
 const MORE_CHEVRON = 12;
 /** The checkbox beside a narrow column's task count, marking the number as tasks. */
@@ -320,6 +321,7 @@ export function MultiDayTimeline({
                   const lineTop = at(entry.labelMinutes) + RAIL_HEADER_HEIGHT;
                   if (at(entry.endMinutes) <= lineTop) return null;
                   const color = entry.kind === 'event' && entry.eventId ? eventColor(entry.eventId) : undefined;
+                  const base = color ?? (entry.kind === 'task' ? colors.accent : colors.textSecondary);
                   return (
                     <View
                       key={`rail:${entry.key}`}
@@ -328,7 +330,7 @@ export function MultiDayTimeline({
                       importantForAccessibility="no"
                       style={[
                         styles.railLine,
-                        color ? { backgroundColor: color } : entry.kind === 'task' && styles.railLineTask,
+                        { backgroundColor: tintFor(base, RAIL_ALPHA) ?? base },
                         { left: entry.rail * RAIL_STEP, top: lineTop, height: at(entry.endMinutes) - lineTop },
                       ]}
                     />
@@ -338,6 +340,7 @@ export function MultiDayTimeline({
                   const isTask = entry.kind === 'task';
                   const isRail = entry.rail !== null;
                   const color = !isTask && entry.eventId ? eventColor(entry.eventId) : undefined;
+                  const railBase = color ?? (isTask ? colors.accent : colors.textSecondary);
                   const tint = tintFor(color, isRail ? '4D' : '33');
                   const placement = cascade[entryIndex];
                   // A rail draws only its one-line header here; its line is above.
@@ -404,7 +407,7 @@ export function MultiDayTimeline({
                         styles.block,
                         isTask ? [styles.blockTask, entry.done && styles.blockTaskDone, roomyLines > 1 && styles.blockTaskRoomy, showBox && styles.blockTaskBoxed] : styles.blockEvent,
                         tint !== null && { backgroundColor: tint },
-                        isRail && [styles.railHeader, isTask ? styles.railHeaderTask : color ? { borderLeftColor: color } : null],
+                        isRail && [styles.railHeader, { borderLeftColor: tintFor(railBase, RAIL_ALPHA) ?? railBase }],
                         {
                           top: at(entry.labelMinutes),
                           height: blockHeight,
@@ -891,21 +894,13 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     width: RAIL_WIDTH,
     borderBottomLeftRadius: radius.full,
     borderBottomRightRadius: radius.full,
-    backgroundColor: colors.textSecondary,
   },
   // Its left edge is as wide as the line under it, and square at the foot
   // where the line carries on, so the two read as one stroke.
   railHeader: {
     borderLeftWidth: RAIL_WIDTH,
-    borderLeftColor: colors.textSecondary,
     borderTopLeftRadius: 2,
     borderBottomLeftRadius: 0,
-  },
-  railLineTask: {
-    backgroundColor: colors.accent,
-  },
-  railHeaderTask: {
-    borderLeftColor: colors.accent,
   },
   columnDivided: {
     borderLeftWidth: border.hairline,
