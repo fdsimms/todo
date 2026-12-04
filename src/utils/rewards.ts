@@ -1,6 +1,7 @@
 import type { CoinEntry, Difficulty, Reward, Task } from '../types';
 import { differenceInCalendarDays } from 'date-fns/differenceInCalendarDays';
 import { estimatedMinutesFor, minutesToEffort, type EstimateSource } from './effort';
+import { isMissed } from './missed';
 import { CADENCE_UNIT_DAYS, CADENCE_UNIT_MAX, toCadenceParts } from './nudgeCadence';
 
 /**
@@ -333,6 +334,54 @@ export function describeBounty(task: BountySource & BountyState): string | null 
  */
 export function coinsForLoss(task: CoinSource): number {
   return Math.min(effortCoinsFor(task), baseCoinsFor(task));
+}
+
+/**
+ * What a repeating task costs to miss again: the multiplier on `coinsForLoss`,
+ * indexed by how many occurrences just before this one were also missed. The
+ * first miss costs the usual amount; each miss in a row after it costs more,
+ * and the last step holds from then on, so a long run stays a price rather
+ * than a debt. Any completion in between ends the run (the walk below stops).
+ */
+export const MISS_STREAK_MULTIPLIERS: readonly number[] = [1, 1.5, 2, 3];
+
+/** Walks past this many missed occurrences are not worth reading: the multiplier stopped rising long before. */
+const MISS_STREAK_WALK_LIMIT = 50;
+
+/**
+ * How many occurrences immediately before this one, of the same repeating
+ * task, were marked missed. Read off the `previousOccurrenceId` chain, so it is
+ * derived and never stored (no column, nothing to sync or drift). A row the
+ * lookup can't find ends the walk, the way every cross-row pointer is read: a
+ * retention purge that removed old history shortens a run rather than
+ * breaking anything. A missed row can only end it if it is itself a miss.
+ */
+export function missStreakBefore(
+  task: Pick<Task, 'previousOccurrenceId'>,
+  taskById: (id: string) => Task | null | undefined,
+): number {
+  let count = 0;
+  let id = task.previousOccurrenceId;
+  while (id && count < MISS_STREAK_WALK_LIMIT) {
+    const prev = taskById(id);
+    if (!prev || !isMissed(prev)) break;
+    count++;
+    id = prev.previousOccurrenceId;
+  }
+  return count;
+}
+
+/**
+ * What marking this occurrence missed costs, counting the misses in a row
+ * before it. A miss with none before it is exactly `coinsForLoss`.
+ */
+export function coinsForMiss(
+  task: CoinSource & Pick<Task, 'previousOccurrenceId'>,
+  taskById: (id: string) => Task | null | undefined,
+): number {
+  const steps = MISS_STREAK_MULTIPLIERS;
+  const multiplier = steps[Math.min(missStreakBefore(task, taskById), steps.length - 1)];
+  return Math.round(coinsForLoss(task) * multiplier);
 }
 
 /**

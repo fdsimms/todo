@@ -4312,7 +4312,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
       const store = useRewardStore.getState();
       const title = visibility.displayTitleFor(task);
       const at = new Date().toISOString();
-      if (missed) store.recordMiss(id, rewards.coinsForLoss(task), title, at);
+      if (missed) store.recordMiss(id, rewards.coinsForMiss(task, prevId => tasks().find(t => t.id === prevId)), title, at);
       else store.recordEarn(id, rewards.coinsForCompletion(task, built.completed.streakCount), title, at, rewards.streakCoinsFor(task, built.completed.streakCount));
     }
 

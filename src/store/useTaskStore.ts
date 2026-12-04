@@ -286,6 +286,7 @@ import {
   coinsForCompletion,
   streakCoinsFor,
   coinsForLoss,
+  coinsForMiss,
   coinsForTap,
   liveBountyCount,
   nextBountyPushes,
@@ -5009,7 +5010,7 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
         const rewards = useRewardStore.getState();
         const label = displayTitleFor(task);
         // Declining an offer is not failing a task, so a block offer costs nothing to miss.
-        if (missed) rewards.recordMiss(id, task.generatedKind === 'blockOffer' ? 0 : coinsForLoss(task), label, completedAt.toISOString());
+        if (missed) rewards.recordMiss(id, task.generatedKind === 'blockOffer' ? 0 : coinsForMiss(task, prevId => taskById(get().tasks, prevId)), label, completedAt.toISOString());
         else {
           // Taps on a task paid per tap (Task.coinsPerTap) were paid as they
           // happened, so the completion earns the rest of the total.

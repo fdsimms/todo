@@ -154,6 +154,14 @@ rewards are on, since nothing else reads it.
 - **A miss costs the effort bucket's value or what doing it would earn, whichever is less**
   (`coinsForLoss`). A hard task costing double to miss would raise the stake on trying the tasks the
   rating is meant to get done.
+- **Missing the same repeating task again and again costs more each time** (`coinsForMiss`,
+  `MISS_STREAK_MULTIPLIERS`): the loss above times 1, 1.5, 2, then 3 for the fourth miss in a row and
+  after. The run is the `previousOccurrenceId` chain read at the moment of the miss
+  (`missStreakBefore`), so it is derived, never stored, and any completion of that task ends it. A
+  retention purge that removed old rows shortens a run. It applies to `markMissed` only (the app, the
+  MCP replica and the MCP's cost message all call `coinsForMiss`); a slip has no occurrence chain.
+  Undo is unchanged: it removes the entry the miss wrote. Still only a person's mark: a task left
+  undone is not a miss, and no sweep charges for one.
 - **Rating everything Hard is not much of a cheat.** Reward prices are suggested from the earning rate,
   which scales with it; what the rating changes is how tasks pay relative to each other.
 
