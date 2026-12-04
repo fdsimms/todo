@@ -135,7 +135,7 @@ export function FrankiSettingsRows(): React.ReactElement {
       <SettingsRow
         entryId="frankiCramTasks"
         label="Crams"
-        hint="Adds a task each day a cram runs in Franki, to practice for it, and one to check off the words you used once its day is over. Turn on “Share today’s counts and crams” in Franki, Settings, Read & Listen."
+        hint="Adds a task each day a cram runs in Franki, to practice for it. Turn on “Share today’s counts and crams” in Franki, Settings, Read & Listen."
         toggle={s.cramTasks}
         onPress={() => s.setCramTasks(!s.cramTasks)}
       />
