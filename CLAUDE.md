@@ -233,6 +233,8 @@ text only — the codebase's comments and test descriptions have long used Briti
 phrasing (colour, behaviour, labelled, organised, and so on) as their own established internal
 style, and that's a separate, deliberate thing; don't go rewrite comments to "fix" this.
 
+**One fact per line; no dots between facts.** "Christmas 2026 · 7 of 7 still available" wraps mid-phrase on a phone. Give each fact its own line or a labeled row/badge, render each optional part only when it exists instead of joining parts with " · ", and cut a fact rather than squeezing them together. Applies to commas, slashes and hyphens used as separators too. A short byline that can't wrap ("You · Dec 3") is the exception.
+
 **No em dashes.** A sentence held together by an em dash reads as machine-written, and they had
 spread through UI copy, patch notes and PR descriptions alike. Use the punctuation the sentence
 actually wants: a period when it's two thoughts, a colon when the second half explains the first,
