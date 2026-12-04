@@ -1064,6 +1064,32 @@ describe('the replica', () => {
         }
       });
 
+      // Filing each task into a group's stack moves its sortOrder, which used to
+      // leave the cache empty, so the next task's filing read every row again.
+      it('does not read every task once per task filed into a group\'s stack', () => {
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        const db = require('../../../src/db/database') as typeof import('../../../src/db/database');
+        const t = replica.createTemplate({
+          name: 'Evenings',
+          groups: [{ key: 'wind', title: 'Wind down' }],
+          items: [1, 2, 3, 4, 5, 6].map(n => ({ title: `Evening ${n}`, category: 'Home', groupKey: 'wind' })),
+        });
+        replica.tasks();
+        const spy = jest.spyOn(db, 'dbGetAllTasks');
+        try {
+          const run = replica.applyTemplate(t.id, {});
+          expect(run.tasks).toHaveLength(6);
+          const stackId = replica.taskById(run.tasks[0].id)!.groupId;
+          expect(stackId).toBeTruthy();
+          expect(replica.tasks().filter(x => x.groupId === stackId)).toHaveLength(6);
+          expect(spy.mock.calls.length).toBeLessThan(4);
+        } finally {
+          spy.mockRestore();
+        }
+        // The rows that moved were put back where a fresh read puts them.
+        expect(replica.tasks()).toEqual(db.dbGetAllTasks());
+      });
+
       // The default selection names leaves; the run has to find its way into
       // a nested template by itself or everything inside one is dropped.
       it('creates the items of a nested template', () => {
@@ -2387,6 +2413,40 @@ describe('the replica', () => {
       spy.mockRestore();
       replica.refresh();
       expect(replica.projects().some(p => p.title === 'Half')).toBe(false);
+    });
+
+    // The bug: pointing each copy's blockers at the copies read every task once
+    // per step, so a long project ran past the client's 60s limit on a real replica.
+    it('starts a project fresh without reading every task once per step', () => {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const db = require('../../../src/db/database') as typeof import('../../../src/db/database');
+      const { project } = replica.createProjectPlan({
+        defaultTaskCategory: 'Home',
+        title: 'Move house',
+        steps: [
+          { fields: { title: 'Book the van' } },
+          { fields: { title: 'Pack' }, subtasks: ['Books', 'Kitchen'], waitsOn: [0] },
+          { fields: { title: 'Load' }, waitsOn: [1] },
+          { fields: { title: 'Clean' }, waitsOn: [1, 2] },
+          { fields: { title: 'Hand back keys' }, waitsOn: [3] },
+        ],
+      });
+      const spy = jest.spyOn(db, 'dbGetAllTasks');
+      try {
+        replica.refresh();
+        replica.tasks();
+        spy.mockClear();
+        const { project: fresh, tasks: made } = replica.startFreshProject(project.id);
+        const copies = replica.tasks().filter(t => t.projectId === fresh.id && !t.parentId);
+        expect(copies.map(t => t.title).sort()).toEqual(['Book the van', 'Clean', 'Hand back keys', 'Load', 'Pack']);
+        const byTitle = new Map(copies.map(t => [t.title, t]));
+        expect(byTitle.get('Load')!.blockedById).toBe(byTitle.get('Pack')!.id);
+        expect(replica.tasks().filter(t => t.parentId === byTitle.get('Pack')!.id).map(t => t.title).sort()).toEqual(['Books', 'Kitchen']);
+        expect(made).toHaveLength(5);
+        expect(spy.mock.calls.length).toBeLessThan(2);
+      } finally {
+        spy.mockRestore();
+      }
     });
 
     it('completes and archives a project without touching its tasks', () => {

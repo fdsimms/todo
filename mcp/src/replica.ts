@@ -3714,6 +3714,11 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const notesModule = () => require('../../src/utils/agentNotes') as typeof import('../../src/utils/agentNotes');
 
+  // Every task row, cached until the next write's `refresh()`. Inside a loop or
+  // a batch, read rows by id (`db.dbGetTasksByIds`) and keep the cache with
+  // `keepTasksAfterWrite` below; never a full read per row (`dbGetAllTasks`, or
+  // this after a bare `refresh()`). One costs seconds on a real replica (about
+  // 3s at 5,500 tasks), and the client gives up on a call after 60s.
   const tasks = (): Task[] => (taskCache ??= db.dbGetAllTasks());
 
   /**
@@ -3724,10 +3729,11 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
    * every row. In a batch edit that is one full reload per row (about 2.8s each
    * at 5,500 tasks, so 54 rows ran past the client's 60s limit); this makes it
    * one per request. A named row not in `before` was inserted, and goes where
-   * `dbGetAllTasks`' `ORDER BY sort_order, created_at` puts it. Left empty
-   * instead when a named row is gone, an existing one's place in the list moved
-   * (`sortOrder`, `createdAt`), or an inserted one ties another row on both,
-   * since a patched copy could then be in a different order than a reload.
+   * `dbGetAllTasks`' `ORDER BY sort_order, created_at` puts it; so does one
+   * whose `sortOrder` or `createdAt` changed (filed into a stack), taken out of
+   * its old place first. Left empty instead when a named row is gone, or a row
+   * placed that way ties another row on both, since a patched copy could then
+   * be in a different order than a reload.
    *
    * Two rules for a task write here:
    * - End it with `refresh()` then this, naming every row it wrote, rather
@@ -3745,15 +3751,16 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
     const fresh = db.dbGetTasksByIds(wanted);
     if (fresh.length !== wanted.length) return;
     const byId = new Map(fresh.map(t => [t.id, t]));
-    let moved = false;
-    const next = before.map(t => {
+    const next: Task[] = [];
+    for (const t of before) {
       const row = byId.get(t.id);
-      if (!row) return t;
-      byId.delete(t.id);
-      if (row.sortOrder !== t.sortOrder || row.createdAt !== t.createdAt) moved = true;
-      return row;
-    });
-    if (moved) return;
+      if (!row) next.push(t);
+      // A row that moved stays in byId, and is placed below with the inserted ones.
+      else if (row.sortOrder === t.sortOrder && row.createdAt === t.createdAt) {
+        byId.delete(t.id);
+        next.push(row);
+      }
+    }
     const sortsBefore = (a: Task, b: Task) =>
       a.sortOrder < b.sortOrder || (a.sortOrder === b.sortOrder && a.createdAt < b.createdAt);
     for (const row of byId.values()) {
@@ -8978,9 +8985,11 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
       if (!source) throw new Error(`No project with id ${id}.`);
       const projectTemplate = require('../../src/utils/projectTemplate') as typeof import('../../src/utils/projectTemplate'); // eslint-disable-line @typescript-eslint/no-require-imports
       const groupsNow = useTaskGroupStore.getState().groups;
-      const blueprint = projectTemplate.projectBlueprint(id, tasks(), groupsNow);
+      const before = tasks();
+      const blueprint = projectTemplate.projectBlueprint(id, before, groupsNow);
       const sectionFlags = new Map(groupsNow.map(g => [g.id, { checklist: !!g.checklist, keepsTasks: !!g.keepsTasks }]));
       const made: Task[] = [];
+      const written: string[] = [];
       let created: Project | undefined;
       db.dbTransaction(() => {
         const store = useProjectStore.getState();
@@ -9014,19 +9023,24 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
           const copy = taskDraft.newTaskFromDraft(projectTemplate.freshCopyDraft(task, created.id, groupId, today), new Date().toISOString(), sortOrder, false);
           db.dbInsertTask(copy);
           made.push(copy);
+          written.push(copy.id);
           copyOf.set(task.id, copy.id);
           const slot = groupId ?? copy.id;
           if (!pageOrder.includes(slot)) pageOrder.push(slot);
           subtasks.forEach((title, i) => {
             const sub = taskDraft.newTaskFromDraft({ title, parentId: copy.id }, new Date().toISOString(), i + 1, false);
             db.dbInsertTask(sub);
+            written.push(sub.id);
           });
         }
         // What each copy waits on, pointed at the copies; a blocker outside
-        // the project isn't carried, since it was about then.
+        // the project isn't carried, since it was about then. The copies are
+        // read once by id: a full read per entry took seconds each on a real
+        // replica, so a long project ran past the client's 60s limit.
+        const stored = new Map(db.dbGetTasksByIds(made.map(t => t.id)).map(t => [t.id, t]));
         for (const { task } of blueprint.entries) {
           const copyId = copyOf.get(task.id)!;
-          const row = db.dbGetAllTasks().find(t => t.id === copyId)!;
+          const row = stored.get(copyId)!;
           const mapped = blocking.blockerIdsOf(task).map(b => copyOf.get(b)).filter((x): x is string => !!x);
           const question = task.answerGate ? copyOf.get(task.answerGate.taskId) : undefined;
           if (mapped.length === 0 && !question) continue;
@@ -9040,7 +9054,8 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
         // tasks (empty ones at the end), as the app's reorderProjectItems lays
         // it: one slot space for tasks and stacks.
         for (const sectionId of sectionFor.values()) if (!pageOrder.includes(sectionId)) pageOrder.push(sectionId);
-        const live = projectOrder.liveProjectSteps(created.id, db.dbGetAllTasks()).filter(t => !t.groupId);
+        // The new project holds only the copies, so they are all its steps can be.
+        const live = projectOrder.liveProjectSteps(created.id, db.dbGetTasksByIds(made.map(t => t.id))).filter(t => !t.groupId);
         const homed = useTaskGroupStore.getState().groups.filter(g => g.projectId === created!.id);
         const updates = projectOrder.slotUpdates([...live, ...homed], pageOrder);
         const taskSlots = updates.filter(u => live.some(t => t.id === u.id));
@@ -9048,6 +9063,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
         for (const u of updates) if (homed.some(g => g.id === u.id)) useTaskGroupStore.getState().updateGroup(u.id, { sortOrder: u.sortOrder });
       });
       refresh();
+      keepTasksAfterWrite(before, written);
       return { project: projects().find(p => p.id === created!.id)!, tasks: made };
     },
 
@@ -9108,6 +9124,8 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
         db.dbUpdateTask(updated);
       });
       refresh();
+      // A template run files its tasks into a stack one at a time through here.
+      keepTasksAfterWrite(all, [updated.id]);
       return updated;
     },
 
