@@ -9,16 +9,14 @@ exercised where applicable), open a PR automatically — don't wait to be asked.
 there's a concrete reason (work is incomplete, checks are red, or the user said to hold off);
 say why instead of opening one silently.
 
-**Before pushing a follow-up fix to a PR you opened, check whether it already merged.** A build
-or submission failure reported after the fact (an EAS log, an App Store Connect rejection) often
-arrives once the PR that introduced the problem is already merged into `main` — `git fetch origin
-main && git merge-base --is-ancestor <your-branch> origin/main` says so in one line. Pushing more
-commits onto an already-merged branch doesn't reach `main` again; nothing rebuilds it and the fix
-sits stranded on a branch nobody looks at. When it's merged, cut a fresh branch off the latest
-`main` for the fix (`git checkout -b <new-branch> origin/main`) and open a new PR, same as the
-"merged PR" case this session's own designated-branch instructions already describe — this is
-that same situation recurring mid-task, not a one-off. When it's *not* merged yet, push the fix to
-the existing branch and PR as usual; don't open a new one just because a build failed once.
+**Before every push to a branch whose PR you opened, check whether that PR already merged**, for
+more of the same work as much as for a fix to a failure reported after the fact. Commits pushed to a
+merged branch never reach `main`: nothing merges them again, and they sit on a branch nobody looks
+at. `.githooks/pre-push` refuses that push (`refuse-merged-branch.sh`; it fails open offline and
+can't see a squash merge). When it has merged, put the commits on a branch cut from the latest
+`main` and open a new PR, same as the "merged PR" case this session's designated-branch
+instructions describe; the hook's message says how to reuse the branch name. When it hasn't, push
+to the existing branch and PR as usual; don't open a new one just because a build failed once.
 
 **Target every PR at `main`; never base one on another PR's branch.** GitHub merges a PR into
 whatever base it names, so a PR stacked on a sibling's branch merges into that branch once the

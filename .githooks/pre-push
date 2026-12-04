@@ -1,4 +1,9 @@
 #!/bin/sh
+# First, while stdin still holds the refs being pushed: refuse adding commits
+# to a branch whose pull request already merged (see the sourced file).
+. "$(dirname "$0")/refuse-merged-branch.sh"
+refuse_merged_branch main || exit 1
+
 # The backstop. Everything else here reduces the chance of pushing a stale
 # generated doc; this is what makes it not happen. All three generators are
 # idempotent and take milliseconds, so this costs nothing on a push that is
