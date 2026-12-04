@@ -111,10 +111,10 @@ completions, which made it read as one more task list. What it does now:
   event's occurrences share one). In 3 Day a moved block also tracks sideways and lands on the
   column it is dropped over, at the same clock position (`draggedColumn`, whole columns, past
   halfway); making and stretching stay on their own day.
-- **Tapping an event opens a peek card first** (`EventPeekSheet`): a card docked at the bottom
-  with the time, calendar, location, who it is with, the reminder, and the open tasks planned
+- **Tapping an event opens a peek card first** (`EventPeekSheet`): a card in the middle of the screen
+  (`CardSheet`) with the time, calendar, location, who it is with, the reminder, and the open tasks planned
   around it, plus Directions and Join call. It only reads, so closing it confirms nothing. Its
-  Details button (or a drag up on the grabber) opens the event sheet on that event
+  Details button opens the event sheet on that event
   (`TodayEventsSheet`'s `focus`): the sheet narrows to it with its details open, says how soon it
   starts, and offers Join when its URL or notes hold a call link (`videoCallLink`, read on the
   tap since notes are never kept). Edit, reminder, hide and plan-from-template live only there.
