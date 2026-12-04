@@ -17,6 +17,7 @@ import { setDate } from 'date-fns/setDate';
 import { setMonth } from 'date-fns/setMonth';
 import { lastDayOfMonth } from 'date-fns/lastDayOfMonth';
 import type { Task } from '../types';
+import { quotaWeekStart } from './quotaSchedule';
 import { hhmmToDate, formatHHMM as formatClockTime, clockTimeToken, logicalDayStart, taskDayStart, onLogicalDay } from './clockTime';
 import { useSettingsStore, type WeekStart } from '../store/useSettingsStore';
 import { hasAnyHolidays, holidayOn } from './holidays';
@@ -423,7 +424,7 @@ export type RecurrenceScheduleInput = Pick<Task,
   | 'recurrenceType' | 'recurrenceInterval' | 'recurrenceDays' | 'recurrenceMonthDay' | 'recurrenceMonth'
   | 'recurrenceWeekOrdinal' | 'recurrenceAnchorDay' | 'recurrenceAnchorDate'
   | 'recurrenceFromCompletion' | 'recurrenceEndDate' | 'recurrenceCount' | 'dueDate'
-> & Partial<Pick<Task, 'recurrenceHolidays'>>;
+> & Partial<Pick<Task, 'recurrenceHolidays' | 'quotaPeriod'>>;
 
 export interface RecurrenceStepOptions {
   catchUp?: boolean;
@@ -537,7 +538,14 @@ export function getNextOccurrence(
     }
   };
 
-  let next = step(base);
+  // A weekly target stands for its whole week, so its next row opens on the
+  // first day of that week, whichever day this one was moved to or finished
+  // on. Snapping the base (not the result) keeps the interval and the catch-up
+  // walk below working in whole weeks. A weekly rule with named weekdays is a
+  // schedule, not a target, and keeps its days.
+  const weeklyTarget =
+    task.quotaPeriod === 'week' && task.recurrenceType === 'weekly' && task.recurrenceDays.length === 0;
+  let next = step(weeklyTarget ? quotaWeekStart(base, getWeekStart()) : base);
   if (options?.catchUp) {
     const todayStart = getDayStart(new Date(), dayResetTime);
     // A real completion covers the day it happened on, so the successor lands

@@ -15,7 +15,7 @@ import { PressableScale } from './PressableScale';
 import { AnimatedBarFill } from './AnimatedBarFill';
 import { AnimatedNumber } from './AnimatedNumber';
 import { useColors } from '../theme/ThemeContext';
-import { animation, spacing, font, fontWeight, radius, border, iconSize, type Colors } from '../theme';
+import { animation, spacing, font, fontWeight, radius, iconSize, type Colors } from '../theme';
 import { useReduceMotion } from '../utils/useReduceMotion';
 import { useRestKey } from '../hooks/useRestKey';
 import type { GlanceChip, GlancePip } from '../utils/glanceStrip';
@@ -182,8 +182,8 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     minHeight: 36,
     paddingHorizontal: spacing.smd,
     borderRadius: radius.full,
-    borderWidth: border.sm,
-    borderColor: 'transparent',
+    // No border: the fill layers are absoluteFill, which sits inside a border, so even a
+    // transparent one left a visible sliver of page color down both sides of the chip.
     overflow: 'hidden',
   },
   label: { fontSize: font.sm, fontWeight: fontWeight.semibold, color: colors.textSecondary },

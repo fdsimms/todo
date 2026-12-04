@@ -150,7 +150,7 @@ import { TextField } from './TextField';
 import { OTHER_UNIT_KEY, UnitMenuChip } from './UnitMenuChip';
 import { ChoiceMenuChip } from './ChoiceMenuChip';
 import { HelpText } from './HelpText';
-import { HELD_RELEASE_HOURS } from '../utils/foodHold';
+import { HELD_RELEASE_WORDS } from '../utils/foodHold';
 import { CheckInFields } from './CheckInFields';
 import { allowCheckInNotification, startCheckIn } from '../utils/checkInRecording';
 import { defaultWaitMinutes } from '../utils/checkIns';
@@ -637,12 +637,14 @@ export function FoodLogEntrySheet({
   const [checkInMinutes, setCheckInMinutes] = useState<number | null>(null);
   const [checkInAbout, setCheckInAbout] = useState('');
   // "Hold from Apple Health": logged before it is eaten, so it is written to
-  // Health only once confirmed. Off for every new log. See `healthHeldUntil`.
-  const [holdFromHealth, setHoldFromHealth] = useState(false);
+  // Health only once confirmed or `HELD_RELEASE_HOURS` later. On for every new
+  // log (when Health writing is on); the switch lets one go straight through.
+  // See `healthHeldUntil`.
+  const [holdFromHealth, setHoldFromHealth] = useState(true);
   const healthWriteEnabled = useSettingsStore(s => s.healthWriteEnabled);
   useEffect(() => {
     if (!visible) return;
-    setHoldFromHealth(false);
+    setHoldFromHealth(true);
     setCheckIn(false);
     setCheckInMinutes(null);
     setCheckInAbout('');
@@ -1710,8 +1712,8 @@ export function FoodLogEntrySheet({
       haptics.error();
       return false;
     }
-    // Each food in a burst is its own decision, so the next starts unheld.
-    setHoldFromHealth(false);
+    // Each food in a burst is its own decision, so the next starts held again.
+    setHoldFromHealth(true);
     if (checkIn) {
       // Refused permission still logs the food; the alert says why no check-in will arrive.
       allowCheckInNotification().then(granted => {
@@ -2614,14 +2616,14 @@ export function FoodLogEntrySheet({
               : <SheetHeaderButton label={BUTTON_LABEL.cancel} role="cancel" onPress={handleCancel} minWidth={64} />}
             {!picked && (
               <Text style={styles.headerTitle} numberOfLines={1}>
-                {editing ? 'What was it?' : 'What did you eat?'}
+                {editing ? 'What was it?' : onPickFood ? 'Add a food' : 'What did you eat?'}
               </Text>
             )}
             {/* While the Estimate panel is open there is no picked food for Log
                 to save, so it runs the same action as the pinned Log button. */}
             {!editing && !picked && estimateOpen && !!estimateLog
               ? <SheetHeaderButton label="Log" onPress={estimateLog.run} disabled={estimateLog.loading} minWidth={64} />
-              : <SheetHeaderButton label={editing ? BUTTON_LABEL.save : 'Log'} onPress={handleSave} disabled={!built} minWidth={64} />}
+              : <SheetHeaderButton label={editing ? BUTTON_LABEL.save : onPickFood ? 'Add' : 'Log'} onPress={handleSave} disabled={!built} minWidth={64} />}
           </View>
           {/* Full width of the header rather than squeezed between the two
               buttons, so a long scanned product name gets far more room
@@ -2648,7 +2650,8 @@ export function FoodLogEntrySheet({
             keyboardShouldPersistTaps="handled"
             {...keyboardScroll.props}
           >
-            <MealPickerRow value={chosenSlot} onChange={setChosenSlot} />
+            {/* A picker hands the helping back to a meal that already has its own slot. */}
+            {!onPickFood && <MealPickerRow value={chosenSlot} onChange={setChosenSlot} />}
             <Text style={styles.label}>HOW MUCH</Text>
             {/* Only for a dish that can answer both ways. A weighed dish with
                 no servings count has nothing to switch to, and offering the
@@ -3030,12 +3033,12 @@ export function FoodLogEntrySheet({
                 onPress={() => { haptics.tap(); setHoldFromHealth(h => !h); }}
                 accessibilityRole="switch"
                 accessibilityState={{ checked: holdFromHealth }}
-                accessibilityLabel="Hold from Apple Health. Not eaten yet"
+                accessibilityLabel="Hold from Apple Health. Sent to Health after you confirm, or later"
               >
                 <View style={styles.holdText}>
                   <Text style={styles.holdLabel}>Hold from Apple Health</Text>
                   <HelpText style={styles.hint}>
-                    {`Confirm it once you’ve eaten, or it’s sent after ${HELD_RELEASE_HOURS} hours.`}
+                    {`Confirm it once you’ve eaten, or it’s sent ${HELD_RELEASE_WORDS} after you log it.`}
                   </HelpText>
                 </View>
                 <Toggle value={holdFromHealth} />
@@ -3059,7 +3062,7 @@ export function FoodLogEntrySheet({
             {/* Only for a food that is a catalog row (a dish or a bare database
                 food has no pantry entry to update), and not when correcting an
                 entry that was logged already. */}
-            {!!picked.itemId && !editing && (
+            {!!picked.itemId && !editing && !onPickFood && (
               <>
                 <PantryAnswerField
                   itemId={picked.itemId}

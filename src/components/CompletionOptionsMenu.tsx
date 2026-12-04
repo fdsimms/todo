@@ -79,7 +79,7 @@ export function CompletionOptionsMenu({ visible, anchor, onSkip, onMiss, onSomeo
     rows.push({ key: 'endChain', icon: 'stop-circle-outline', label: 'Mark missed and end the chain', detail: 'Skips the rest of its steps for today.', feedback: haptics.impactMedium, onPress: onEndChain, miss: true });
   }
   if (onSomeoneElse) {
-    rows.push({ key: 'someoneElse', icon: 'people-outline', label: 'Someone else did it', detail: 'Shows as done in your history, with no coins. Your streak is unchanged.', feedback: haptics.tap, onPress: onSomeoneElse });
+    rows.push({ key: 'someoneElse', icon: 'people-outline', label: 'Someone else did it', detail: 'Shows as done in your history, with no coins. Your streak is unchanged.', feedback: haptics.impactMedium, onPress: onSomeoneElse });
   }
   if (onNextStep) {
     rows.push({ key: 'nextStep', icon: 'play-forward-outline', label: 'Skip to the next step', detail: 'This step isn’t completed.', feedback: haptics.tap, onPress: onNextStep });

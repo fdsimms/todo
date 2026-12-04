@@ -203,7 +203,7 @@ struct GroceryRowView: View {
                 Button(intent: CheckGroceryItemIntent(itemId: row.id, listId: listId)) {
                     ZStack {
                         RoundedRectangle(cornerRadius: 5, style: .continuous)
-                            .stroke(palette.separator, lineWidth: 2)
+                            .stroke(palette.textTertiary, lineWidth: 2)
                         if isChecked {
                             RoundedRectangle(cornerRadius: 5, style: .continuous)
                                 .fill(palette.done)

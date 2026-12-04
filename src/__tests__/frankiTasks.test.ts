@@ -1,6 +1,4 @@
 import {
-  frankiCramCheckOffTitle,
-  frankiCramDoneSourceId,
   frankiCramPlan,
   frankiCramStepToday,
   frankiCramTaskTitle,
@@ -31,6 +29,7 @@ import {
   frankiReviewTitle,
   frankiStatusUrl,
   frankiTaskKind,
+  isLegacyFrankiCramDone,
   isFrankiTaskReady,
   frankiReadSpentToday,
   frankiReadTaskLanguage,
@@ -316,16 +315,15 @@ describe('crams', () => {
   const dayStart = new Date(2026, 9, 18, 0, 0);
   const asTask = (sourceId: string) => ({ generatedKind: 'franki' as const, generatedSourceId: sourceId });
 
-  it('names a practice task by day and cram, and a check-off task by the cram alone', () => {
+  it('names a practice task by day and cram, and knows the retired check-off row only as legacy', () => {
     const practice = asTask(frankiCramSourceId('2026-10-18', 'thai-lesson-2026-10-20'));
-    const done = asTask(frankiCramDoneSourceId('thai-lesson-2026-10-20'));
+    const done = asTask('cramdone:thai-lesson-2026-10-20');
     expect(frankiTaskKind(practice)).toBe('cram');
-    expect(frankiTaskKind(done)).toBe('cramDone');
+    expect(frankiTaskKind(done)).toBeNull();
+    expect(isLegacyFrankiCramDone(done)).toBe(true);
+    expect(isLegacyFrankiCramDone(practice)).toBe(false);
     expect(frankiTaskDayKey(practice)).toBe('2026-10-18');
-    // Not a day's, so the first pass of a new day leaves it alone.
-    expect(frankiTaskDayKey(done)).toBeNull();
     expect(frankiCramTaskId(practice)).toBe('thai-lesson-2026-10-20');
-    expect(frankiCramTaskId(done)).toBe('thai-lesson-2026-10-20');
     expect(frankiCramTaskId(asTask(frankiReadSourceId('2026-10-18', 'th')))).toBeNull();
   });
 
@@ -337,7 +335,6 @@ describe('crams', () => {
     expect(frankiCramTaskTitle(lesson(), '2026-10-21')).toBe('Practice for Thai lesson (today)');
     // Across the clocks going back (Nov 1 2026 in the US).
     expect(frankiCramTaskTitle(lesson({ date: '2026-11-03' }), '2026-10-31')).toBe('Practice for Thai lesson (in 3 days)');
-    expect(frankiCramCheckOffTitle(lesson())).toBe('Check off the words you used in Thai lesson');
   });
 
   it("says the day's step in Franki, opens lesson mode on the lesson's day, and keeps its title once the step is done", () => {
@@ -374,42 +371,40 @@ describe('crams', () => {
     expect(frankiCramStage(lesson({ finishedAt: NOW.toISOString() }), NOW)).toBe('finished');
   });
 
-  it('plans practice while it runs and wasn’t practiced or written today, and a check-off once it’s over', () => {
+  it('plans practice while it runs and wasn’t practiced or written today, and none once it’s over', () => {
     const plan = (cram: FrankiCram, now = NOW, spent = parseFrankiCramSpent(null)) =>
       frankiCramPlan({ cram, now, dayStart, spent, todayKey: '2026-10-18' });
-    expect(plan(lesson())).toEqual({ keepPractice: true, writePractice: true, keepCheckOff: false, writeCheckOff: false });
+    expect(plan(lesson())).toEqual({ keepPractice: true, writePractice: true });
     expect(plan(lesson({ practicedAt: new Date(2026, 9, 18, 9).toISOString() })).writePractice).toBe(false);
     expect(plan(lesson({ practicedAt: new Date(2026, 9, 17, 23).toISOString() })).writePractice).toBe(true);
-    expect(plan(lesson(), NOW, { dayKey: '2026-10-18', practiced: ['thai-lesson-2026-10-20'], checkedOff: [] }).writePractice).toBe(false);
-    expect(plan(lesson(), NOW, { dayKey: '2026-10-17', practiced: ['thai-lesson-2026-10-20'], checkedOff: [] }).writePractice).toBe(true);
+    expect(plan(lesson(), NOW, { dayKey: '2026-10-18', practiced: ['thai-lesson-2026-10-20'] }).writePractice).toBe(false);
+    expect(plan(lesson(), NOW, { dayKey: '2026-10-17', practiced: ['thai-lesson-2026-10-20'] }).writePractice).toBe(true);
 
     const over = lesson({ endsAt: new Date(2026, 9, 18, 4).toISOString() });
-    expect(plan(over)).toEqual({ keepPractice: false, writePractice: false, keepCheckOff: true, writeCheckOff: true });
-    expect(plan(over, NOW, { dayKey: '2026-10-15', practiced: [], checkedOff: ['thai-lesson-2026-10-20'] }).writeCheckOff).toBe(false);
-    // Finished: a check-off task already there stays (ready), and none is written.
-    expect(plan({ ...over, finishedAt: NOW.toISOString() })).toEqual({ keepPractice: false, writePractice: false, keepCheckOff: true, writeCheckOff: false });
+    expect(plan(over)).toEqual({ keepPractice: false, writePractice: false });
+    expect(plan({ ...over, finishedAt: NOW.toISOString() })).toEqual({ keepPractice: false, writePractice: false });
   });
 
-  it('records what was written, a new day starting practice afresh and check-offs kept to the crams still listed', () => {
-    const spent = withFrankiCramSpent(null, '2026-10-17', { practice: 'a' }, ['a', 'b']);
-    expect(spent).toEqual({ dayKey: '2026-10-17', practiced: ['a'], checkedOff: [] });
-    const next = withFrankiCramSpent({ ...spent, checkedOff: ['b', 'gone'] }, '2026-10-18', { checkOff: 'a' }, ['a', 'b']);
-    expect(next).toEqual({ dayKey: '2026-10-18', practiced: [], checkedOff: ['b', 'a'] });
+  it('records what was written, a new day starting practice afresh', () => {
+    const spent = withFrankiCramSpent(null, '2026-10-17', 'a');
+    expect(spent).toEqual({ dayKey: '2026-10-17', practiced: ['a'] });
+    expect(withFrankiCramSpent(spent, '2026-10-17', 'a')).toEqual(spent);
+    const next = withFrankiCramSpent(spent, '2026-10-18', 'b');
+    expect(next).toEqual({ dayKey: '2026-10-18', practiced: ['b'] });
     expect(parseFrankiCramSpent(JSON.stringify(next))).toEqual(next);
+    // A record an earlier version stored still reads.
+    expect(parseFrankiCramSpent({ dayKey: '2026-10-18', practiced: ['a'], checkedOff: ['b'] })).toEqual({ dayKey: '2026-10-18', practiced: ['a'] });
     expect(parseFrankiCramSpent('not json')).toBeNull();
     expect(parseFrankiCramSpent({ practiced: [] })).toBeNull();
   });
 
-  it('reads practice ready once practiced today, and a check-off ready once finished in Franki', () => {
+  it('reads practice ready once practiced today', () => {
     const practice = asTask(frankiCramSourceId('2026-10-18', 'thai-lesson-2026-10-20'));
-    const done = asTask(frankiCramDoneSourceId('thai-lesson-2026-10-20'));
     const withCram = (cram: FrankiCram) => snapshot({ crams: [cram] });
     expect(isFrankiTaskReady(practice, withCram(lesson()), NOW)).toBe(false);
     expect(isFrankiTaskReady(practice, withCram(lesson({ practicedAt: new Date(2026, 9, 18, 9).toISOString() })), NOW)).toBe(true);
     // Practiced before today's reset (4 AM) is yesterday's.
     expect(isFrankiTaskReady(practice, withCram(lesson({ practicedAt: new Date(2026, 9, 18, 3).toISOString() })), NOW, '04:00')).toBe(false);
-    expect(isFrankiTaskReady(done, withCram(lesson()), NOW)).toBe(false);
-    expect(isFrankiTaskReady(done, withCram(lesson({ finishedAt: NOW.toISOString() })), NOW)).toBe(true);
-    expect(isFrankiTaskReady(done, snapshot({ crams: null }), NOW)).toBe(false);
+    expect(isFrankiTaskReady(practice, snapshot({ crams: null }), NOW)).toBe(false);
   });
 });

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { View, Text, StyleSheet, Platform } from 'react-native';
+import { View, Text, StyleSheet, Platform, TouchableOpacity } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { format } from 'date-fns/format';
 import type { MedicationLog } from '../types';
@@ -33,7 +33,6 @@ import { useTaskStore } from '../store/useTaskStore';
 import { displayTitleFor } from '../utils/visibilityUtils';
 import { HelpText } from './HelpText';
 import { BUTTON_LABEL } from '../copy/shared';
-import { HoverTouchable } from './HoverTouchable';
 import { taskById } from '../utils/taskRows';
 
 const NAME_MAX_LENGTH = 60;
@@ -306,13 +305,7 @@ export function MedicationLogSheet({ visible, log, initialName, onClose, onDelet
           bare
           title={log ? 'Edit dose' : 'Record a dose'}
           left={<SheetHeaderButton label={BUTTON_LABEL.cancel} role="cancel" onPress={onClose} />}
-          right={log ? (
-            <HoverTouchable activeOpacity={interaction.activeOpacity} onPress={handleDelete} hitSlop={8} accessibilityRole="button" accessibilityLabel="Delete dose">
-              <Ionicons name="trash-outline" size={20} color={colors.red} />
-            </HoverTouchable>
-          ) : (
-            <SheetHeaderButton label={BUTTON_LABEL.save} onPress={() => { void handleSave(); }} disabled={!canSave} />
-          )}
+          right={<SheetHeaderButton label={BUTTON_LABEL.save} onPress={() => { void handleSave(); }} disabled={!canSave} />}
         />
       }
       footer={
@@ -383,7 +376,7 @@ export function MedicationLogSheet({ visible, log, initialName, onClose, onDelet
           />
         )}
         <TextField
-          style={styles.amountInput}
+          style={[styles.amountInput, usualDoses.length > 0 && styles.amountInputAfterPicks]}
           value={amount}
           onChangeText={setAmount}
           placeholder="e.g. 400"
@@ -489,6 +482,20 @@ export function MedicationLogSheet({ visible, log, initialName, onClose, onDelet
           accessibilityLabel="Notes"
         />
       </View>
+
+      {/* Where a dose is deleted: a row in the sheet, so the header's right slot stays Save. */}
+      {log && (
+        <TouchableOpacity
+          style={[styles.card, styles.deleteRow]}
+          activeOpacity={interaction.activeOpacity}
+          onPress={handleDelete}
+          accessibilityRole="button"
+          accessibilityLabel="Delete dose"
+        >
+          <Ionicons name="trash-outline" size={20} color={colors.red} />
+          <Text style={styles.deleteText}>Delete dose</Text>
+        </TouchableOpacity>
+      )}
     </EditorSheet>
   );
 }
@@ -528,6 +535,8 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     marginBottom: spacing.sm,
   },
   agoRow: { marginTop: spacing.sm },
+  deleteRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.smd },
+  deleteText: { color: colors.redText, fontSize: font.md },
   taskActions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   amountInput: {
     backgroundColor: colors.bgTertiary,
@@ -538,6 +547,8 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     fontSize: font.md,
     marginBottom: spacing.sm,
   },
+  // The usual-dose pills carry no bottom gap of their own, so the field adds one.
+  amountInputAfterPicks: { marginTop: spacing.sm },
   noteInput: {
     backgroundColor: colors.bgTertiary,
     borderRadius: radius.sm,

@@ -86,12 +86,12 @@ describe('mealsChip', () => {
 
 describe('dayChip', () => {
   it('leads with what is planned', () => {
-    expect(dayChip({ planned: '3.6h', done: '40m', eventsLeft: '19h' }, 'full')).toMatchObject({ value: '3.6h', label: 'planned' });
+    expect(dayChip({ planned: '3.6h', done: '40m', eventsLeft: '19h' }, 'full')).toMatchObject({ value: '3.6h', label: 'Planned' });
   });
 
   it('falls back to done, then to events left', () => {
-    expect(dayChip({ done: '40m', eventsLeft: '19h' }, 'full')).toMatchObject({ value: '40m', label: 'done' });
-    expect(dayChip({ eventsLeft: '19h' }, 'full')).toMatchObject({ value: '19h', label: 'of events left' });
+    expect(dayChip({ done: '40m', eventsLeft: '19h' }, 'full')).toMatchObject({ value: '40m', label: 'Done' });
+    expect(dayChip({ eventsLeft: '19h' }, 'full')).toMatchObject({ value: '19h', label: 'Events left' });
   });
 
   it('is absent without a line, which simplified mode takes away', () => {

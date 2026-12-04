@@ -2640,7 +2640,7 @@ const TaskItemRow = React.memo(function TaskItem({
     // so the extra buzz lands on something you can see.
     const finishing = !kind && isChainFinish(task);
     if (kind === 'missed') haptics.warning();
-    else if (kind === 'byOther') haptics.tap();
+    else if (kind === 'byOther') haptics.impactMedium();
     else haptics.success();
     setCompleting(true);
     // Asked of the same function completeTask records it with, so the number
@@ -6408,7 +6408,7 @@ const TaskItemRow = React.memo(function TaskItem({
           taskNotes={task.notes}
           taskEffort={task.effort}
           taskEstimatedMinutes={task.estimatedMinutes}
-          onConfirm={(date, segs) => confirmScheduleMove([task], date, restartSchedule => confirmSegmentScope([task], segs, segmentScope => {
+          onConfirm={(date, segs, release) => confirmScheduleMove([task], date, restartSchedule => confirmSegmentScope([task], segs, segmentScope => {
             setShowWhenPicker(false);
             holdUntilWhenPickerGone(() => {
             const snapshot = { ...task };
@@ -6466,7 +6466,7 @@ const TaskItemRow = React.memo(function TaskItem({
               redo: redoRestoringRows([task.id]),
             });
             });
-          }))}
+          }, release), release)}
           onClear={() => {
             setShowWhenPicker(false);
             holdUntilWhenPickerGone(() => {
