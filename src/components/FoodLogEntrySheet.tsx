@@ -2170,7 +2170,11 @@ export function FoodLogEntrySheet({
   }, [picked, built, varyingLines]);
 
   // ==== render. Everything below is JSX ====
-  const renderRow = ({ item }: { item: Candidate }) => {
+  // Each section's rows are one card, rounded at its ends with a divider
+  // between rows, rather than a separate card per row.
+  const grouped = (index: number, count: number) => [index === 0 && styles.rowFirst, index === count - 1 && styles.rowLast];
+  const divider = (index: number) => (index > 0 ? <View style={styles.rowDivider} pointerEvents="none" /> : null);
+  const renderRow = (item: Candidate, index: number, count: number) => {
     const recalled = editing ? null : recallFor(item);
     // The plus logs the amount last time's helping had, so the row says it.
     const meta = [recalled ? describeRecalledAmount(recalled) : '', item.detail].filter(Boolean).join(' · ');
@@ -2186,12 +2190,13 @@ export function FoodLogEntrySheet({
     if (!recalled) {
       return (
         <TouchableOpacity
-          style={styles.row}
+          style={[styles.row, ...grouped(index, count)]}
           activeOpacity={interaction.activeOpacity}
           onPress={() => { haptics.tap(); choose(item); }}
           accessibilityRole="button"
           accessibilityLabel={`Log ${item.label}`}
         >
+          {divider(index)}
           {body}
         </TouchableOpacity>
       );
@@ -2199,7 +2204,8 @@ export function FoodLogEntrySheet({
     // Laid out like an earlier helping's row: the body opens the amount, the
     // plus logs it at last time's amount.
     return (
-      <View style={[styles.row, styles.helpingRow]}>
+      <View style={[styles.row, styles.helpingRow, ...grouped(index, count)]}>
+        {divider(index)}
         <TouchableOpacity
           style={[styles.helpingBody, styles.quickBody]}
           activeOpacity={interaction.activeOpacity}
@@ -2216,7 +2222,7 @@ export function FoodLogEntrySheet({
           accessibilityRole="button"
           accessibilityLabel={`Log ${item.label} again, ${describeRecalledAmount(recalled)}`}
         >
-          <Ionicons name="add-circle-outline" size={iconSize.md} color={colors.accent} />
+          <QuickAddGlyph icon="add" colors={colors} styles={styles} />
         </HoverTouchable>
       </View>
     );
@@ -2230,7 +2236,7 @@ export function FoodLogEntrySheet({
   const helpingsBlock = helpings.length > 0 ? (
     <View style={helpingsAfterResults ? styles.footerGap : undefined}>
       <Text style={[styles.label, styles.helpingsLabel]}>RECENTLY LOGGED</Text>
-      {helpings.map(entry => {
+      {helpings.map((entry, index) => {
         // A weight typed in the search ("181g steamed") is the amount the + logs.
         const typed = helpingAtTypedWeight(entry, query, new Date());
         const typedGrams = describedGrams(query);
@@ -2239,7 +2245,8 @@ export function FoodLogEntrySheet({
           ? `Not ${typedGrams.replace(/g$/, ' g')}: this food has no recorded weight to measure it against.`
           : null;
         return (
-          <View key={entry.id} style={[styles.row, styles.helpingRow]}>
+          <View key={entry.id} style={[styles.row, styles.helpingRow, ...grouped(index, helpings.length)]}>
+            {divider(index)}
             {/* The body opens the amount first, like a row below. */}
             <TouchableOpacity
               style={styles.helpingBody}
@@ -2262,7 +2269,7 @@ export function FoodLogEntrySheet({
               accessibilityRole="button"
               accessibilityLabel={`Log ${entry.label} again, ${meta}`}
             >
-              <Ionicons name="add-circle-outline" size={iconSize.md} color={colors.accent} />
+              <QuickAddGlyph icon="add" colors={colors} styles={styles} />
             </HoverTouchable>
           </View>
         );
@@ -2279,11 +2286,12 @@ export function FoodLogEntrySheet({
   const savedBlock = savedMatches.length > 0 ? (
     <View style={usual.length > 0 || (helpings.length > 0 && !helpingsAfterResults) ? styles.usualGap : undefined}>
       <Text style={[styles.label, styles.helpingsLabel]}>SAVED MEALS</Text>
-      {savedMatches.map(meal => {
+      {savedMatches.map((meal, index) => {
         const calories = savedMealCalories(meal.items);
         const meta = `${meal.items.length} ${meal.items.length === 1 ? 'item' : 'items'}${calories !== null ? ` · ${calories} cal` : ''}`;
         return (
-          <View key={meal.id} style={[styles.row, styles.helpingRow]}>
+          <View key={meal.id} style={[styles.row, styles.helpingRow, ...grouped(index, savedMatches.length)]}>
+            {divider(index)}
             <TouchableOpacity
               style={styles.helpingBody}
               activeOpacity={interaction.activeOpacity}
@@ -2303,7 +2311,7 @@ export function FoodLogEntrySheet({
               accessibilityRole="button"
               accessibilityLabel={`Log ${meal.name} as saved, ${meta}`}
             >
-              <Ionicons name="add-circle-outline" size={iconSize.md} color={colors.accent} />
+              <QuickAddGlyph icon="add" colors={colors} styles={styles} />
             </HoverTouchable>
           </View>
         );
@@ -2323,7 +2331,7 @@ export function FoodLogEntrySheet({
   const fridgeBlock = fridge.length > 0 ? (
     <View style={usual.length > 0 || (helpings.length > 0 && !helpingsAfterResults) || savedMatches.length > 0 ? styles.usualGap : undefined}>
       <Text style={[styles.label, styles.helpingsLabel]}>IN YOUR FRIDGE</Text>
-      {fridge.map(l => {
+      {fridge.map((l, index) => {
         const figures = fridgeFigures.get(l.id) ?? null;
         const calories = figures?.nutrition.amounts.calorieKcal;
         const age = describeLeftover(l);
@@ -2331,7 +2339,8 @@ export function FoodLogEntrySheet({
           ? `${age}${calories !== undefined ? ` · ${Math.round(calories)} cal${figures.nutrition.source === 'estimated' ? ' (estimate)' : ''}` : ''}`
           : age;
         return (
-          <View key={l.id} style={[styles.row, styles.helpingRow]}>
+          <View key={l.id} style={[styles.row, styles.helpingRow, ...grouped(index, fridge.length)]}>
+            {divider(index)}
             <TouchableOpacity
               style={styles.helpingBody}
               activeOpacity={interaction.activeOpacity}
@@ -2351,7 +2360,7 @@ export function FoodLogEntrySheet({
               accessibilityRole="button"
               accessibilityLabel={figures ? `Choose how much of ${l.title} to log, ${meta}` : `Estimate the nutrition of ${l.title}`}
             >
-              <Ionicons name={figures ? 'add-circle-outline' : 'sparkles-outline'} size={iconSize.md} color={colors.accent} />
+              <QuickAddGlyph icon={figures ? 'add' : 'sparkles-outline'} colors={colors} styles={styles} />
             </HoverTouchable>
           </View>
         );
@@ -2386,7 +2395,7 @@ export function FoodLogEntrySheet({
   const yesterdayBlock = yesterday.length > 0 && chosenSlot ? (
     <View style={styles.usualGap}>
       <Text style={[styles.label, styles.helpingsLabel]}>SAME AS YESTERDAY</Text>
-      <View style={[styles.row, styles.yesterdayRow]}>
+      <View style={[styles.row, styles.yesterdayRow, ...grouped(0, 1)]}>
         <View style={styles.rowText}>
           <Text style={styles.rowTitle} numberOfLines={2}>{yesterday.map(e => e.label).join(', ')}</Text>
           <Text style={styles.rowMeta}>
@@ -2409,7 +2418,7 @@ export function FoodLogEntrySheet({
       <Text style={[styles.label, styles.helpingsLabel]}>
         {`YOUR USUAL ${MEAL_SLOT_LABELS[chosenSlot].toUpperCase()}`}
       </Text>
-      {usual.map(item => <React.Fragment key={item.key}>{renderRow({ item })}</React.Fragment>)}
+      {usual.map((item, index) => <React.Fragment key={item.key}>{renderRow(item, index, usual.length)}</React.Fragment>)}
       {/* The helpings block labels the list when it is there; with none, this does. */}
       {helpings.length === 0 && results.length > 0 && (
         <Text style={[styles.label, styles.listLabel]}>FOODS AND RECIPES</Text>
@@ -2561,16 +2570,17 @@ export function FoodLogEntrySheet({
               No matching foods. Try a plainer name, like “Onions, raw”. This database doesn’t list foods by brand.
             </Text>
           )}
-          {dbRows.map(row => (
+          {dbRows.map((row, index) => (
             <TouchableOpacity
               key={row.candidate.fdcId}
-              style={styles.row}
+              style={[styles.row, ...grouped(index, dbRows.length)]}
               activeOpacity={interaction.activeOpacity}
               disabled={!!db.picking}
               onPress={() => void pickDatabaseFood(row)}
               accessibilityRole="button"
               accessibilityLabel={`Log ${row.candidate.description}, from a food database`}
             >
+              {divider(index)}
               <View style={styles.rowText}>
                 <Text style={styles.rowTitle}>{row.candidate.description}</Text>
                 <Text style={styles.rowMeta}>
@@ -2625,13 +2635,6 @@ export function FoodLogEntrySheet({
               ? <SheetHeaderButton label="Log" onPress={estimateLog.run} disabled={estimateLog.loading} minWidth={64} />
               : <SheetHeaderButton label={editing ? BUTTON_LABEL.save : onPickFood ? 'Add' : 'Log'} onPress={handleSave} disabled={!built} minWidth={64} />}
           </View>
-          {/* Full width of the header rather than squeezed between the two
-              buttons, so a long scanned product name gets far more room
-              before it has to truncate — see the header title note in
-              CLAUDE.md's design system section. */}
-          {!!picked && (
-            <Text style={styles.headerFoodName} numberOfLines={2}>{picked.label}</Text>
-          )}
         </View>
 
         {picked ? (
@@ -2650,9 +2653,12 @@ export function FoodLogEntrySheet({
             keyboardShouldPersistTaps="handled"
             {...keyboardScroll.props}
           >
+            {/* The page's title rather than a line in the header: full width,
+                and never truncated, so a long scanned product name reads whole. */}
+            <Text style={styles.foodName}>{picked.label}</Text>
             {/* A picker hands the helping back to a meal that already has its own slot. */}
             {!onPickFood && <MealPickerRow value={chosenSlot} onChange={setChosenSlot} />}
-            <Text style={styles.label}>HOW MUCH</Text>
+            <Text style={[styles.label, styles.amountLabel]}>HOW MUCH</Text>
             {/* Only for a dish that can answer both ways. A weighed dish with
                 no servings count has nothing to switch to, and offering the
                 switch would offer a question with no answer. */}
@@ -2666,12 +2672,15 @@ export function FoodLogEntrySheet({
                 />
               </View>
             )}
+            {/* One card for the amount and what it comes to, so the figures
+                read as the answer to the number typed above them. */}
+            <View style={styles.amountCard}>
             {(() => {
               const selectedFoodUnit = usingFoodUnitPills ? foodUnitOptions.find(o => o.key === amountUnit) : undefined;
               return (
-                <View style={(picked.kind === 'food' && foodUnitOptions.length > 0) || dishAmountSuffix ? styles.inputRow : undefined}>
+                <View style={styles.amountRow}>
                   <TextField
-                    style={(picked.kind === 'food' && foodUnitOptions.length > 0) || dishAmountSuffix ? styles.inputWithSuffix : styles.input}
+                    style={styles.amountInput}
                     value={usingFoodUnitPills ? amountNumber : amount}
                     onChangeText={text => {
                       if (usingFoodUnitPills) {
@@ -2766,21 +2775,57 @@ export function FoodLogEntrySheet({
                 </View>
               );
             })()}
-            <Text style={styles.hint}>
-              {picked.kind === 'dish'
+            {!!built && (
+              <LimitImpactLines
+                impacts={limitImpacts}
+                stats={[
+                  {
+                    value: built.nutrition.amounts.calorieKcal !== undefined
+                      ? String(Math.round(built.nutrition.amounts.calorieKcal)) : '--',
+                    label: 'cal',
+                  },
+                  ...(built.nutrition.amounts.proteinG !== undefined
+                    ? [{ value: `${Math.round(built.nutrition.amounts.proteinG)} g`, label: 'protein' }] : []),
+                  ...(built.grams !== null ? [{ value: `${built.grams} g`, label: 'weight' }] : []),
+                ]}
+                style={styles.amountFigures}
+              />
+            )}
+            </View>
+            {/* With the unit chip beside the number, how to type it needs no
+                saying; what a serving is still does. The other hints say what
+                the free-text field can take. */}
+            {(() => {
+              const hintText = picked.kind === 'dish'
                 ? dishWeightHint
                 : foodUnitOptions.length > 0 && amountUnit !== 'other'
-                  ? `Type the amount and pick its unit beside it.${
-                  picked.panel && servingMeaning(picked.panel) ? ` ${servingMeaning(picked.panel)}` : ''
-                }`
+                  ? (picked.panel ? servingMeaning(picked.panel) : null)
                   : picked.panel
                     ? `${amountHint(picked.panel)}${
                       picked.panel.basis === 'per100ml'
                         ? ' Type an amount by volume and you can weigh it once to add its weight.'
                         : ' Type an amount by volume or count and you can weigh it once to add its weight.'
                     }`
-                    : 'A weight, like 100g.'}
-            </Text>
+                    : 'A weight, like 100g.';
+              if (!hintText && !factsEditable) return null;
+              // Beside a serving's one short line; under the free-text field's
+              // longer hints, which would be squeezed into a column beside it.
+              const besideHint = picked.kind === 'food' && foodUnitOptions.length > 0 && amountUnit !== 'other';
+              return (
+                <View style={[styles.hintRow, !besideHint && styles.hintRowStacked]}>
+                  {!!hintText && <Text style={[styles.hint, styles.hintRowText]}>{hintText}</Text>}
+                  {factsEditable && (
+                    <InlineAction
+                      label="Edit nutrition facts"
+                      icon="create-outline"
+                      variant="neutral"
+                      style={besideHint ? styles.hintRowAction : undefined}
+                      onPress={() => { haptics.tap(); Keyboard.dismiss(); setFactsOpen(true); }}
+                    />
+                  )}
+                </View>
+              );
+            })()}
 
             {usingFoodUnitPills && amountUnit === 'g' && (
               <View style={styles.plateWeighIn}>
@@ -2855,22 +2900,6 @@ export function FoodLogEntrySheet({
               </View>
             )}
 
-            {!!built && (
-              <LimitImpactLines
-                impacts={limitImpacts}
-                stats={[
-                  {
-                    value: built.nutrition.amounts.calorieKcal !== undefined
-                      ? String(Math.round(built.nutrition.amounts.calorieKcal)) : '--',
-                    label: 'cal',
-                  },
-                  ...(built.nutrition.amounts.proteinG !== undefined
-                    ? [{ value: `${Math.round(built.nutrition.amounts.proteinG)} g`, label: 'protein' }] : []),
-                  ...(built.grams !== null ? [{ value: `${built.grams} g`, label: 'weight' }] : []),
-                ]}
-                style={styles.limitImpacts}
-              />
-            )}
             {/* This label states no density of its own, so the weight behind
                 a volume amount is approximated from water's — right for most
                 drinks, off for anything syrupy or creamy. See
@@ -2879,16 +2908,6 @@ export function FoodLogEntrySheet({
               <Text style={styles.hint}>Approximate: no manufacturer serving data.</Text>
             )}
 
-            {factsEditable && (
-              <View style={styles.fileRow}>
-                <InlineAction
-                  label="Edit nutrition facts"
-                  icon="create-outline"
-                  variant="neutral"
-                  onPress={() => { haptics.tap(); Keyboard.dismiss(); setFactsOpen(true); }}
-                />
-              </View>
-            )}
 
             {unfiled && (
               <>
@@ -3026,130 +3045,136 @@ export function FoodLogEntrySheet({
               </>
             )}
 
-            {!editing && !onPickFood && healthWriteEnabled && (
-              <TouchableOpacity
-                style={styles.holdRow}
-                activeOpacity={interaction.activeOpacity}
-                onPress={() => { haptics.tap(); setHoldFromHealth(h => !h); }}
-                accessibilityRole="switch"
-                accessibilityState={{ checked: holdFromHealth }}
-                accessibilityLabel="Hold from Apple Health. Sent to Health after you confirm, or later"
-              >
-                <View style={styles.holdText}>
-                  <Text style={styles.holdLabel}>Hold from Apple Health</Text>
-                  <HelpText style={styles.hint}>
-                    {`Confirm it once you’ve eaten, or it’s sent ${HELD_RELEASE_WORDS} after you log it.`}
-                  </HelpText>
-                </View>
-                <Toggle value={holdFromHealth} />
-              </TouchableOpacity>
-            )}
-
-            {!editing && !onPickFood && (
-              <CheckInFields
-                flat
-                kind="food"
-                subject={picked.label}
-                enabled={checkIn}
-                onEnabledChange={setCheckIn}
-                minutes={checkInMinutes}
-                onMinutesChange={setCheckInMinutes}
-                about={checkInAbout}
-                onAboutChange={setCheckInAbout}
-              />
-            )}
-
             {/* Only for a food that is a catalog row (a dish or a bare database
                 food has no pantry entry to update), and not when correcting an
                 entry that was logged already. */}
             {!!picked.itemId && !editing && !onPickFood && (
-              <>
-                <PantryAnswerField
-                  itemId={picked.itemId}
-                  value={pantryAnswer}
-                  onChange={setPantryAnswer}
-                  addToList={pantryAddToList}
-                  onAddToListChange={setPantryAddToList}
-                  surface="page"
-                  style={styles.pantryField}
-                />
-              </>
+              <PantryAnswerField
+                itemId={picked.itemId}
+                value={pantryAnswer}
+                onChange={setPantryAnswer}
+                addToList={pantryAddToList}
+                onAddToListChange={setPantryAddToList}
+                surface="page"
+                style={styles.pantryField}
+              />
             )}
 
-            {/* One row on every entry, so alcohol can be added to anything
-                (a homemade sangria, a pour with no label). It opens already
+            {/* The switches that change what happens around the entry, in one
+                grouped card rather than three blocks each laid out its own way.
+                Alcohol is on every entry, so it can be added to anything (a
+                homemade sangria, a pour with no label); it opens already
                 answered when the figures or the food's name say it is a drink,
                 so the usual case needs no tap at all. A picker (`onPickFood`)
                 saves a food for later with no day to count it on, so it has no
-                use for the row. */}
-            {!onPickFood && !!built && (
+                use for any of them. */}
+            {!onPickFood && (!!built || !editing) && (
               <>
-                <Text style={[styles.label, styles.labelSpaced]}>ALCOHOL</Text>
-                <View style={styles.alcoholCard}>
-                  {!alcoholStated && (
-                    <TouchableOpacity
-                      style={styles.alcoholRow}
-                      activeOpacity={interaction.activeOpacity}
-                      onPress={() => {
-                        haptics.tap();
-                        const on = alcoholDrinks === 0;
-                        setAlcohol({ on, drinks: on ? (suggestedDrinks ?? 1) : 0 });
-                      }}
-                      accessibilityRole="switch"
-                      accessibilityState={{ checked: alcoholDrinks > 0 }}
-                      accessibilityLabel="Contains alcohol"
-                    >
-                      <View style={styles.alcoholRowText}>
-                        <Text style={styles.alcoholRowTitle}>Contains alcohol</Text>
-                        <HelpText style={styles.alcoholRowHint}>Counts toward your daily drinks.</HelpText>
-                      </View>
-                      <Toggle value={alcoholDrinks > 0} />
-                    </TouchableOpacity>
-                  )}
-                  {!alcoholStated && alcoholDrinks > 0 && (
-                    <View style={[styles.alcoholRow, styles.alcoholRowDivided]}>
-                      <View style={styles.alcoholRowText}>
-                        <SegmentedControl<string | null>
-                          options={DRINK_PRESETS.map(p => ({ value: p.key as string | null, label: p.label }))}
-                          value={presetForDrinks(alcoholDrinks)}
-                          onChange={key => {
-                            const preset = DRINK_PRESETS.find(p => p.key === key);
-                            if (preset) setAlcohol({ on: true, drinks: preset.drinks });
+                <Text style={[styles.label, styles.labelSpaced]}>MORE</Text>
+                <View style={styles.moreCard}>
+                  {!!built && (
+                    <>
+                      {!alcoholStated && (
+                        <TouchableOpacity
+                          style={styles.moreRow}
+                          activeOpacity={interaction.activeOpacity}
+                          onPress={() => {
+                            haptics.tap();
+                            const on = alcoholDrinks === 0;
+                            setAlcohol({ on, drinks: on ? (suggestedDrinks ?? 1) : 0 });
                           }}
-                          columns={3}
-                          label="Kind of drink"
-                        />
-                      </View>
-                    </View>
+                          accessibilityRole="switch"
+                          accessibilityState={{ checked: alcoholDrinks > 0 }}
+                          accessibilityLabel="Contains alcohol"
+                        >
+                          <View style={styles.moreRowText}>
+                            <Text style={styles.moreRowTitle}>Contains alcohol</Text>
+                            <HelpText style={styles.moreRowHint}>Counts toward your daily drinks.</HelpText>
+                          </View>
+                          <Toggle value={alcoholDrinks > 0} />
+                        </TouchableOpacity>
+                      )}
+                      {!alcoholStated && alcoholDrinks > 0 && (
+                        <View style={[styles.moreRow, styles.moreRowDivided]}>
+                          <View style={styles.moreRowText}>
+                            <SegmentedControl<string | null>
+                              options={DRINK_PRESETS.map(p => ({ value: p.key as string | null, label: p.label }))}
+                              value={presetForDrinks(alcoholDrinks)}
+                              onChange={key => {
+                                const preset = DRINK_PRESETS.find(p => p.key === key);
+                                if (preset) setAlcohol({ on: true, drinks: preset.drinks });
+                              }}
+                              columns={3}
+                              label="Kind of drink"
+                            />
+                          </View>
+                        </View>
+                      )}
+                      {(alcoholStated || alcoholDrinks > 0) && (
+                        <View style={[styles.moreRow, !alcoholStated && styles.moreRowDivided]}>
+                          <View style={styles.moreRowText}>
+                            <Text style={styles.moreRowTitle}>Drinks</Text>
+                            {alcoholStated && alcohol === null && (
+                              <Text style={styles.moreRowHint}>From this food’s figures.</Text>
+                            )}
+                          </View>
+                          <CountStepper
+                            value={alcoholDrinks}
+                            onChange={next => setAlcohol({ on: (next ?? 0) > 0, drinks: next ?? 0 })}
+                            min={alcoholStated ? 0 : DRINK_STEP}
+                            max={MAX_ENTRY_DRINKS}
+                            step={DRINK_STEP}
+                            places={1}
+                            format={n => (n === 1 ? '1 drink' : `${n} drinks`)}
+                            label="Drinks"
+                            inline
+                          />
+                        </View>
+                      )}
+                      {/* Inside the card, under the rows it is about, so the
+                          rows below it don't separate the two. */}
+                      {alcoholGrams > 0 && (
+                        <Text style={styles.alcoholNote}>
+                          {describeAlcoholGrams(alcoholGrams)}.
+                          {alcoholStated ? ' Changing it only changes this entry.' : ''}
+                        </Text>
+                      )}
+                    </>
                   )}
-                  {(alcoholStated || alcoholDrinks > 0) && (
-                    <View style={[styles.alcoholRow, !alcoholStated && styles.alcoholRowDivided]}>
-                      <View style={styles.alcoholRowText}>
-                        <Text style={styles.alcoholRowTitle}>Drinks</Text>
-                        {alcoholStated && alcohol === null && (
-                          <Text style={styles.alcoholRowHint}>From this food’s figures.</Text>
-                        )}
-                      </View>
-                      <CountStepper
-                        value={alcoholDrinks}
-                        onChange={next => setAlcohol({ on: (next ?? 0) > 0, drinks: next ?? 0 })}
-                        min={alcoholStated ? 0 : DRINK_STEP}
-                        max={MAX_ENTRY_DRINKS}
-                        step={DRINK_STEP}
-                        places={1}
-                        format={n => (n === 1 ? '1 drink' : `${n} drinks`)}
-                        label="Drinks"
-                        inline
+                  {!editing && (
+                    <View style={!!built && styles.moreRowDivided}>
+                      <CheckInFields
+                        inGroup
+                        kind="food"
+                        subject={picked.label}
+                        enabled={checkIn}
+                        onEnabledChange={setCheckIn}
+                        minutes={checkInMinutes}
+                        onMinutesChange={setCheckInMinutes}
+                        about={checkInAbout}
+                        onAboutChange={setCheckInAbout}
                       />
                     </View>
                   )}
+                  {!editing && healthWriteEnabled && (
+                    <TouchableOpacity
+                      style={[styles.moreRow, styles.moreRowDivided]}
+                      activeOpacity={interaction.activeOpacity}
+                      onPress={() => { haptics.tap(); setHoldFromHealth(h => !h); }}
+                      accessibilityRole="switch"
+                      accessibilityState={{ checked: holdFromHealth }}
+                      accessibilityLabel="Hold from Apple Health. Sent to Health after you confirm, or later"
+                    >
+                      <View style={styles.moreRowText}>
+                        <Text style={styles.moreRowTitle}>Hold from Apple Health</Text>
+                        <HelpText style={styles.moreRowHint}>
+                          {`Confirm it once you’ve eaten, or it’s sent ${HELD_RELEASE_WORDS} after you log it.`}
+                        </HelpText>
+                      </View>
+                      <Toggle value={holdFromHealth} />
+                    </TouchableOpacity>
+                  )}
                 </View>
-                {alcoholGrams > 0 && (
-                  <Text style={styles.alcoholNote}>
-                    {describeAlcoholGrams(alcoholGrams)}.
-                    {alcoholStated ? ' Changing it only changes this entry.' : ''}
-                  </Text>
-                )}
               </>
             )}
           </ScrollView>
@@ -3199,6 +3224,19 @@ export function FoodLogEntrySheet({
                 </PressableScale>
               )}
             </View>
+            {/* The ways to start that need no text, as one row of tiles. They
+                are only here while the field is empty: once something is typed
+                the keyboard is up and the space under the field belongs to
+                the list. The two ways past what this app has figures for are
+                what the typed text can be sent to, and they appear then, as
+                the first rows of the list (`lookupOffers`). */}
+            {!hasQuery && startTiles.length > 0 && (
+              <View style={styles.startRow}>
+                {startTiles.map(t => (
+                  <StartTile key={t.label} styles={styles} colors={colors} icon={t.icon} label={t.label} onPress={t.onPress} />
+                ))}
+              </View>
+            )}
             {/* Under the field, not at the foot of the sheet: the keyboard is up
                 nearly every time this half is open, and a bar at the foot sat
                 behind it. */}
@@ -3220,22 +3258,6 @@ export function FoodLogEntrySheet({
                 <Toggle value={keepOpenAfterFoodLog} />
               </TouchableOpacity>
             )}
-            {/* The ways to start that need no text, as one row of tiles. They
-                are only here while the field is empty: once something is typed
-                the keyboard is up and the space under the field belongs to
-                the list. The two ways past what this app has figures for are
-                what the typed text can be sent to, and they appear then, as
-                the first rows of the list (`lookupOffers`). */}
-            {!hasQuery && startTiles.length > 0 && (
-              <>
-                <Text style={styles.startLabel}>OR START FROM</Text>
-                <View style={styles.startRow}>
-                  {startTiles.map(t => (
-                    <StartTile key={t.label} styles={styles} colors={colors} icon={t.icon} label={t.label} onPress={t.onPress} />
-                  ))}
-                </View>
-              </>
-            )}
             {!!onDeclineMeal && (
               <TouchableOpacity
                 style={styles.declineMeal}
@@ -3254,7 +3276,7 @@ export function FoodLogEntrySheet({
               contentContainerStyle={styles.listContent}
               data={results}
               keyExtractor={c => c.key}
-              renderItem={renderRow}
+              renderItem={({ item, index }) => renderRow(item, index, results.length)}
               keyboardShouldPersistTaps="handled"
               // Dragging the list (`listScroll.props`) is a way to put the
               // keyboard away from here: nothing else on this half is
@@ -3403,7 +3425,7 @@ interface StartTileProps {
 
 /**
  * One of the ways to start that need no text (scan, photograph a label, a
- * saved meal): an equal share of its row, icon over label.
+ * saved meal): an equal share of its row, icon beside label.
  */
 function StartTile({ styles, colors, icon, label, onPress }: StartTileProps) {
   return (
@@ -3414,13 +3436,25 @@ function StartTile({ styles, colors, icon, label, onPress }: StartTileProps) {
   );
 }
 
+/**
+ * The trailing button on a row that logs it in one tap (an earlier helping, a
+ * saved meal, a container): a filled circle, so it reads as its own button
+ * apart from the row it sits on.
+ */
+function QuickAddGlyph({ icon, colors, styles }: { icon: React.ComponentProps<typeof Ionicons>['name']; colors: Colors; styles: ReturnType<typeof makeStyles> }) {
+  return (
+    <View style={styles.quickAdd}>
+      <Ionicons name={icon} size={icon === 'add' ? iconSize.md : iconSize.sm} color={colors.accentText} />
+    </View>
+  );
+}
+
 function makeStyles(colors: Colors) {
   return StyleSheet.create({
     root: { flex: 1, backgroundColor: colors.bg },
     header: {
       paddingHorizontal: spacing.md,
-      paddingTop: spacing.md,
-      paddingBottom: spacing.lg,
+      paddingVertical: spacing.md,
       borderBottomWidth: border.hairline,
       borderBottomColor: colors.separator,
     },
@@ -3436,13 +3470,6 @@ function makeStyles(colors: Colors) {
       fontSize: font.md,
       fontWeight: fontWeight.semibold,
     },
-    headerFoodName: {
-      marginTop: spacing.smd,
-      textAlign: 'center',
-      color: colors.text,
-      fontSize: font.md,
-      fontWeight: fontWeight.semibold,
-    },
     bodyScroll: { flex: 1 },
     body: { padding: spacing.md, paddingBottom: spacing.xl, gap: spacing.xs },
     label: {
@@ -3452,26 +3479,53 @@ function makeStyles(colors: Colors) {
       letterSpacing: 0.8,
     },
     labelSpaced: { marginTop: spacing.lg },
+    // The page's title on the amount step: the food, in full.
+    foodName: { color: colors.text, fontSize: font.xl, fontWeight: fontWeight.semibold, marginTop: spacing.xs },
+    // The body's gap is spacing.xs, so this is a block gap above and a label's
+    // gap below.
+    amountLabel: { marginTop: spacing.sm, marginBottom: spacing.xs },
     pantryField: { marginTop: spacing.lg },
-    alcoholCard: { backgroundColor: colors.bgSecondary, borderRadius: radius.md, overflow: 'hidden' },
-    alcoholRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.smd, paddingHorizontal: spacing.md, paddingVertical: spacing.smd, minHeight: 48 },
-    alcoholRowDivided: { borderTopWidth: border.hairline, borderTopColor: colors.separator },
-    alcoholRowText: { flex: 1 },
-    alcoholRowTitle: { fontSize: font.md, color: colors.text },
-    alcoholRowHint: { fontSize: font.xs, color: colors.textSecondary, marginTop: spacing.xxs },
-    alcoholNote: { fontSize: font.xs, color: colors.textSecondary, marginTop: spacing.xsm, paddingHorizontal: spacing.xs },
+    // The switches at the foot of the amount step, one row each.
+    moreCard: { backgroundColor: colors.bgSecondary, borderRadius: radius.md, overflow: 'hidden', marginTop: spacing.xs },
+    moreRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.smd, paddingHorizontal: spacing.md, paddingVertical: spacing.smd, minHeight: 48 },
+    moreRowDivided: { borderTopWidth: border.hairline, borderTopColor: colors.separator },
+    moreRowText: { flex: 1 },
+    moreRowTitle: { fontSize: font.md, color: colors.text },
+    moreRowHint: { fontSize: font.xs, color: colors.textSecondary, marginTop: spacing.xxs },
+    alcoholNote: { fontSize: font.xs, color: colors.textSecondary, paddingHorizontal: spacing.md, paddingBottom: spacing.smd },
     // Margin on both sides: the label above has none of its own below it, and
     // the amount field below has only spacing.xs of its own.
     measureRow: { marginTop: spacing.sm, marginBottom: spacing.xs },
-    input: {
-      color: colors.text,
-      fontSize: font.md,
-      backgroundColor: colors.bgSecondary,
-      borderRadius: radius.md,
-      paddingHorizontal: spacing.md,
-      paddingVertical: spacing.sm,
-      marginTop: spacing.xs,
+    // The amount and what it comes to, one card.
+    amountCard: { backgroundColor: colors.bgSecondary, borderRadius: radius.md, overflow: 'hidden' },
+    amountRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
+      paddingLeft: spacing.md,
+      paddingRight: spacing.sm,
+      minHeight: 52,
     },
+    amountInput: {
+      flex: 1,
+      paddingVertical: spacing.smd,
+      color: colors.text,
+      fontSize: font.xl,
+      fontWeight: fontWeight.semibold,
+    },
+    // `LimitImpactLines` brings a card of its own; inside this one it is only
+    // the lower half, under a divider.
+    amountFigures: {
+      backgroundColor: 'transparent',
+      borderRadius: 0,
+      borderTopWidth: border.hairline,
+      borderTopColor: colors.separator,
+    },
+    // The hint under the card, with "Edit nutrition facts" beside it or under it.
+    hintRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.xs },
+    hintRowStacked: { flexDirection: 'column', alignItems: 'flex-start' },
+    hintRowText: { flexShrink: 1, marginTop: 0 },
+    hintRowAction: { marginLeft: 'auto' },
     inputRow: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -3492,7 +3546,6 @@ function makeStyles(colors: Colors) {
     hint: { color: colors.textSecondary, fontSize: font.xs, lineHeight: 16, marginTop: spacing.xs },
     plateWeighIn: { marginTop: spacing.smd },
     error: { color: colors.redText, fontSize: font.sm, lineHeight: 18, marginTop: spacing.sm },
-    limitImpacts: { marginTop: spacing.md },
     // Wraps rather than truncating: the first pill carries the food's own name,
     // which can be a database description several words long.
     fileRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.sm },
@@ -3595,32 +3648,18 @@ function makeStyles(colors: Colors) {
     estimateLogGlass: { borderRadius: radius.full },
     estimateLogOff: { opacity: interaction.activeOpacity * 0.6 },
     estimateLogText: { color: colors.onAccent, fontSize: font.md, fontWeight: fontWeight.semibold },
-    // The "Log several" switch, a card under the search field.
+    // The "Log several" switch under the field and the tiles: a plain row on
+    // the page rather than a card, so it doesn't read as one of the foods.
     burstRow: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: spacing.sm,
       marginHorizontal: spacing.md,
-      marginBottom: spacing.md,
-      paddingHorizontal: spacing.md,
-      paddingVertical: spacing.sm,
-      backgroundColor: colors.bgSecondary,
-      borderRadius: radius.md,
+      marginTop: -spacing.xs,
+      marginBottom: spacing.smd,
+      paddingHorizontal: spacing.xs,
     },
     burstLabel: { flex: 1, color: colors.text, fontSize: font.md },
-    holdRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: spacing.md,
-      marginHorizontal: spacing.md,
-      marginBottom: spacing.md,
-      paddingHorizontal: spacing.md,
-      paddingVertical: spacing.smd,
-      backgroundColor: colors.bgSecondary,
-      borderRadius: radius.md,
-    },
-    holdText: { flex: 1, gap: spacing.xxs },
-    holdLabel: { color: colors.text, fontSize: font.md },
     scanButton: {
       width: 34,
       height: 34,
@@ -3636,16 +3675,8 @@ function makeStyles(colors: Colors) {
       color: colors.textSecondary,
       fontSize: font.sm,
     },
-    // The tiles under an empty field. spacing.md below, as the field above
-    // keeps, so the list's first block doesn't sit against them.
-    startLabel: {
-      color: colors.textSecondary,
-      fontSize: font.xs,
-      fontWeight: fontWeight.semibold,
-      letterSpacing: 0.8,
-      marginHorizontal: spacing.md,
-      marginBottom: spacing.sm,
-    },
+    // The tiles under an empty field: one short row, so the list starts
+    // higher. spacing.md below, as the field above keeps.
     startRow: {
       flexDirection: 'row',
       gap: spacing.sm,
@@ -3653,23 +3684,24 @@ function makeStyles(colors: Colors) {
       marginBottom: spacing.md,
     },
     // minHeight, not height: a larger system text size wraps the label onto a
-    // third line and the tile has to grow with it.
+    // second line and the tile has to grow with it.
     startTile: {
       flex: 1,
+      flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
-      gap: spacing.xsm,
-      minHeight: 76,
-      paddingHorizontal: spacing.xsm,
-      paddingVertical: spacing.smd,
+      gap: spacing.sm,
+      minHeight: 44,
+      paddingHorizontal: spacing.sm,
+      paddingVertical: spacing.sm,
       borderRadius: radius.md,
       backgroundColor: colors.bgSecondary,
     },
     startTileText: {
+      flexShrink: 1,
       color: colors.text,
       fontSize: font.sm,
       fontWeight: fontWeight.semibold,
-      textAlign: 'center',
     },
     // Rows of the list, so the list's own gap (the row's marginBottom) is what
     // spaces them from what follows.
@@ -3683,8 +3715,8 @@ function makeStyles(colors: Colors) {
     // Rows keep spacing.sm below themselves; this makes it a block gap before
     // the label that follows a block, which has none above it. Also used as
     // marginTop where a block follows the list's own rows (the footer).
-    usualGap: { marginBottom: spacing.sm },
-    footerGap: { marginTop: spacing.sm },
+    usualGap: { marginBottom: spacing.md },
+    footerGap: { marginTop: spacing.md },
     lookupHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.sm },
     lookupTitle: { flex: 1 },
     lookupClose: { padding: spacing.xxs },
@@ -3693,15 +3725,35 @@ function makeStyles(colors: Colors) {
     lookupAgain: { marginTop: spacing.xs },
     list: { flex: 1 },
     listContent: { flexGrow: 1, paddingHorizontal: spacing.md, paddingBottom: spacing.xl },
+    // A row of a section's card; `grouped` rounds the first and last, and the
+    // last keeps spacing.sm below it, the gap the labels and blocks count on.
     row: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: spacing.sm,
       backgroundColor: colors.bgSecondary,
-      borderRadius: radius.md,
       paddingHorizontal: spacing.md,
       paddingVertical: spacing.md,
-      marginBottom: spacing.sm,
+    },
+    rowFirst: { borderTopLeftRadius: radius.md, borderTopRightRadius: radius.md },
+    rowLast: { borderBottomLeftRadius: radius.md, borderBottomRightRadius: radius.md, marginBottom: spacing.sm },
+    // Inset to the text, the way an iOS grouped list divides its rows.
+    rowDivider: {
+      position: 'absolute',
+      top: 0,
+      left: spacing.md,
+      right: 0,
+      height: border.hairline,
+      backgroundColor: colors.separator,
+    },
+    // Fixed: it holds a glyph, not text.
+    quickAdd: {
+      width: 30,
+      height: 30,
+      borderRadius: 15,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: colors.accentSubtle,
     },
     rowText: { flex: 1, gap: spacing.xxs },
     rowTitle: { color: colors.text, fontSize: font.md },
@@ -3713,7 +3765,7 @@ function makeStyles(colors: Colors) {
     // plus each reach the card's edge instead of leaving a dead margin.
     helpingRow: { paddingHorizontal: 0, paddingVertical: 0, gap: 0, alignItems: 'stretch' },
     helpingBody: { flex: 1, justifyContent: 'center', paddingLeft: spacing.md, paddingVertical: spacing.md },
-    helpingAdd: { justifyContent: 'center', paddingHorizontal: spacing.md },
+    helpingAdd: { justifyContent: 'center', paddingHorizontal: spacing.smd },
     yesterdayRow: { alignItems: 'center', gap: spacing.sm },
     quickBody: { flexDirection: 'row', alignItems: 'center' },
     helpingsLabel: { marginBottom: spacing.sm },
