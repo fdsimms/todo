@@ -2614,14 +2614,14 @@ export function FoodLogEntrySheet({
               : <SheetHeaderButton label={BUTTON_LABEL.cancel} role="cancel" onPress={handleCancel} minWidth={64} />}
             {!picked && (
               <Text style={styles.headerTitle} numberOfLines={1}>
-                {editing ? 'What was it?' : 'What did you eat?'}
+                {editing ? 'What was it?' : onPickFood ? 'Add a food' : 'What did you eat?'}
               </Text>
             )}
             {/* While the Estimate panel is open there is no picked food for Log
                 to save, so it runs the same action as the pinned Log button. */}
             {!editing && !picked && estimateOpen && !!estimateLog
               ? <SheetHeaderButton label="Log" onPress={estimateLog.run} disabled={estimateLog.loading} minWidth={64} />
-              : <SheetHeaderButton label={editing ? BUTTON_LABEL.save : 'Log'} onPress={handleSave} disabled={!built} minWidth={64} />}
+              : <SheetHeaderButton label={editing ? BUTTON_LABEL.save : onPickFood ? 'Add' : 'Log'} onPress={handleSave} disabled={!built} minWidth={64} />}
           </View>
           {/* Full width of the header rather than squeezed between the two
               buttons, so a long scanned product name gets far more room
@@ -2648,7 +2648,8 @@ export function FoodLogEntrySheet({
             keyboardShouldPersistTaps="handled"
             {...keyboardScroll.props}
           >
-            <MealPickerRow value={chosenSlot} onChange={setChosenSlot} />
+            {/* A picker hands the helping back to a meal that already has its own slot. */}
+            {!onPickFood && <MealPickerRow value={chosenSlot} onChange={setChosenSlot} />}
             <Text style={styles.label}>HOW MUCH</Text>
             {/* Only for a dish that can answer both ways. A weighed dish with
                 no servings count has nothing to switch to, and offering the
@@ -3059,7 +3060,7 @@ export function FoodLogEntrySheet({
             {/* Only for a food that is a catalog row (a dish or a bare database
                 food has no pantry entry to update), and not when correcting an
                 entry that was logged already. */}
-            {!!picked.itemId && !editing && (
+            {!!picked.itemId && !editing && !onPickFood && (
               <>
                 <PantryAnswerField
                   itemId={picked.itemId}
