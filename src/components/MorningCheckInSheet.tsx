@@ -178,7 +178,7 @@ export function MorningCheckInSheet({ visible, onClose, tasks }: Props) {
   };
 
   const answerSomeoneElse = (task: Task) => {
-    haptics.tap();
+    haptics.impactMedium();
     animateLayout();
     completeTask(task.id, { byOther: true, completedAt: task.dueDate ?? undefined });
     record(task, 'someoneElse');

@@ -2640,7 +2640,7 @@ const TaskItemRow = React.memo(function TaskItem({
     // so the extra buzz lands on something you can see.
     const finishing = !kind && isChainFinish(task);
     if (kind === 'missed') haptics.warning();
-    else if (kind === 'byOther') haptics.tap();
+    else if (kind === 'byOther') haptics.impactMedium();
     else haptics.success();
     setCompleting(true);
     // Asked of the same function completeTask records it with, so the number
