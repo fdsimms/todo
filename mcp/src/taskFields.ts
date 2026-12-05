@@ -48,6 +48,7 @@ import { canWaitForWeather } from '../../src/utils/weatherCondition';
 import { isSlotHold } from '../../src/utils/slotIn';
 import { PUSHUP_MAX_COUNT } from '../../src/utils/pushupCounter';
 import { normalizeMission } from '../../src/utils/missions';
+import { NEXT_ALARM_LINK } from '../../src/utils/morningAlarm';
 import { formatSunAnchor, parseSunAnchor, SUN_OFFSET_LIMIT } from '../../src/utils/sunTimes';
 import { localDateInput } from './timeZone';
 
@@ -293,6 +294,14 @@ export interface TaskFieldsInput {
    * be completed from here. null removes it.
    */
   mission?: AlarmMission | null;
+  /**
+   * Points the task at the phone's own alarms, as the editor's Alarm row does:
+   * "next" is whichever alarm rings first tomorrow. null removes the link.
+   * Alarms live only on the phone, so a particular alarm can't be named here.
+   */
+  alarmLink?: typeof NEXT_ALARM_LINK | null;
+  /** With alarmLink: leave the task open once the alarm is set, instead of checking it off. */
+  alarmLinkLeavesOpen?: boolean;
   deliverableKind?: DeliverableKind | null;
   deliverableOptions?: string[];
   repeat?: RepeatInput;
@@ -533,6 +542,18 @@ export function taskFieldsPatch(
     if (input.mission !== null && (mission === null || mission.count !== input.mission.count)) {
       errors.push(`mission must be { kind: 'pushups', count } with a whole count from 1 to ${PUSHUP_MAX_COUNT}, or null.`);
     } else patch.mission = mission;
+  }
+  if (input.alarmLink !== undefined || input.alarmLinkLeavesOpen !== undefined) {
+    if (input.alarmLink !== undefined && input.alarmLink !== null && input.alarmLink !== NEXT_ALARM_LINK) {
+      errors.push(`alarmLink must be "${NEXT_ALARM_LINK}" (whichever alarm rings first tomorrow) or null. Alarms live only on the phone, so one can't be named here.`);
+    } else if (context.isSubtask) {
+      errors.push('alarmLink is set on the task a checklist item belongs to, not on the item.');
+    } else {
+      if (input.alarmLink !== undefined) patch.alarmLink = input.alarmLink;
+      const linked = input.alarmLink !== undefined ? input.alarmLink !== null : (current?.alarmLink ?? null) !== null;
+      const leavesOpen = input.alarmLinkLeavesOpen ?? (input.alarmLink === null ? false : current?.alarmLinkLeavesOpen ?? false);
+      patch.alarmLinkLeavesOpen = linked && leavesOpen;
+    }
   }
   if (input.deliverableKind !== undefined) {
     if (input.deliverableKind !== null && !DELIVERABLE_KINDS.includes(input.deliverableKind)) {

@@ -670,6 +670,41 @@ describe('supply', () => {
 
 });
 
+describe('alarmLink', () => {
+  it('links a task to tomorrow\'s alarm, checking itself off by default', () => {
+    expect(ok({ alarmLink: 'next' })).toMatchObject({ alarmLink: 'next', alarmLinkLeavesOpen: false });
+  });
+
+  it('can leave the task open once the alarm is set', () => {
+    expect(ok({ alarmLink: 'next', alarmLinkLeavesOpen: true })).toMatchObject({ alarmLink: 'next', alarmLinkLeavesOpen: true });
+  });
+
+  it('keeps an existing "stays open" choice when only the link is re-sent', () => {
+    expect(ok({ alarmLink: 'next' }, existing({ alarmLink: 'next', alarmLinkLeavesOpen: true }))).toMatchObject({ alarmLinkLeavesOpen: true });
+  });
+
+  it('changes "stays open" on a task that is already linked', () => {
+    expect(ok({ alarmLinkLeavesOpen: true }, existing({ alarmLink: 'next' }))).toMatchObject({ alarmLinkLeavesOpen: true });
+  });
+
+  it('never sets "stays open" on a task with no link', () => {
+    expect(ok({ alarmLinkLeavesOpen: true }, existing())).toMatchObject({ alarmLinkLeavesOpen: false });
+  });
+
+  it('removes the link and its "stays open" flag with null', () => {
+    const patch = ok({ alarmLink: null }, existing({ alarmLink: 'next', alarmLinkLeavesOpen: true }));
+    expect(patch).toMatchObject({ alarmLink: null, alarmLinkLeavesOpen: false });
+  });
+
+  it('refuses a particular alarm, since alarms live only on the phone', () => {
+    expect(errorsOf({ alarmLink: 'some-alarm-id' as 'next' })).toMatch(/can't be named here/);
+  });
+
+  it('refuses a checklist item', () => {
+    expect(errorsOf({ alarmLink: 'next' }, existing({ parentId: 'p1' }))).toMatch(/checklist item/);
+  });
+});
+
 describe('weatherWait', () => {
   it('records the want on a plain one-off', () => {
     expect(ok({ weatherWait: 'sunny' })).toMatchObject({ weatherWait: 'sunny' });

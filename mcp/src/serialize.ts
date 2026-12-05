@@ -66,6 +66,10 @@ export interface SerializedTask {
   estimatedMinutes?: number;
   /** What has to be done on the phone (e.g. 20 pushups) before it can be checked off. Absent when none. */
   mission?: AlarmMission;
+  /** "next": the task is linked to whichever alarm rings first tomorrow. Absent when not linked. */
+  alarmLink?: string;
+  /** With alarmLink: the task stays open once the alarm is set. Absent when it checks itself off. */
+  alarmLinkLeavesOpen?: true;
   /** Present only mid-chain, and then it is where `title` came from. */
   chainStep?: string;
   /** The question this task asks when it is completed, if it asks one. */
@@ -196,6 +200,8 @@ export function serializeTask(replica: Replica, task: Task, names?: Map<string, 
     difficulty: task.difficulty ?? undefined,
     estimatedMinutes: replica.estimatedMinutes(task) ?? undefined,
     mission: task.mission ?? undefined,
+    alarmLink: task.alarmLink ?? undefined,
+    alarmLinkLeavesOpen: task.alarmLink && task.alarmLinkLeavesOpen ? true : undefined,
     chainStep: step?.title,
     asksOnCompletion: replica.deliverableKind(task) ?? undefined,
     answerOptions: (() => {
