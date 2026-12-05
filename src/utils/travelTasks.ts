@@ -708,6 +708,25 @@ export function travelEventOf(sourceId: string, events: readonly BusyEvent[]): B
   return events.find(event => eventOccurrenceKeys(event).includes(sourceId)) ?? null;
 }
 
+/**
+ * The event a travel task's per-event preferences are filed under: the copy that
+ * stands for its group, which is the one `checkTravelTasks` reads them by.
+ * `travelEventOf` alone returns the first event holding the key, and a duplicate
+ * on a second calendar (an invite) shares the key, so a pick written under the
+ * other copy was never read and the row did not move.
+ */
+export function travelPrefEventOf(
+  sourceId: string,
+  events: readonly BusyEvent[],
+  now: Date,
+  prefs: TravelEventPrefs,
+  merge: boolean,
+): BusyEvent | null {
+  const standing = travelEventsOnePerGroup(events, now, prefs, merge)
+    .find(event => eventOccurrenceKeys(event).includes(sourceId));
+  return standing ?? travelEventOf(sourceId, events);
+}
+
 /** The occurrence key a travel task was written for, or null for any other task. */
 export function travelSourceOf(task: Pick<Task, 'generatedKind' | 'generatedSourceId'>): string | null {
   return generatedSourceOf(task, 'travel');
