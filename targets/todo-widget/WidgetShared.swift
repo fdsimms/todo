@@ -365,12 +365,6 @@ func calendarURL(dayKey: String?) -> URL {
     return URL(string: "dundundun://calendar?date=\(dayKey)") ?? bare
 }
 
-/// One task's editor (`dundundun://task?id=`, TASK_RE in src/utils/deepLinks.ts).
-func taskURL(id: String) -> URL {
-    let encoded = id.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? id
-    return URL(string: "dundundun://task?id=\(encoded)") ?? openAppURL
-}
-
 // ==== Formatting ====
 
 func taskCountLabel(_ count: Int) -> String {
