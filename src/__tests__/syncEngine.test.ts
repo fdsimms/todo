@@ -416,6 +416,38 @@ describe('runSync', () => {
 // Two devices, one store — the property that actually matters.
 // ---------------------------------------------------------------------------
 
+describe('a push too big for one request', () => {
+  it('goes in several payloads and a peer ends up with every row', async () => {
+    const a = new FakeDevice('a');
+    for (let i = 0; i < 6; i++) a.write(`t${i}`, 'x'.repeat(2_000_000), '2026-01-01T00:00:00.000Z');
+    a.tombstones.set('gone', '2026-01-02T00:00:00.000Z');
+    const cloud = new FakeCloud();
+
+    await runSync(cloud, a);
+    expect(cloud.entries.length).toBeGreaterThan(1);
+
+    const b = new FakeDevice('b');
+    b.write('gone', 'Old', '2025-12-01T00:00:00.000Z');
+    await runSync(cloud, b);
+    expect(b.rows.size).toBe(6);
+    expect(b.rows.has('gone')).toBe(false);
+  });
+
+  it('keeps the cursor where it was when a later piece fails, so the whole window is sent again', async () => {
+    const a = new FakeDevice('a');
+    for (let i = 0; i < 6; i++) a.write(`t${i}`, 'x'.repeat(2_000_000), '2026-01-01T00:00:00.000Z');
+    const cloud = new FakeCloud();
+    const push = cloud.push.bind(cloud);
+    let calls = 0;
+    cloud.push = async (p: string) => { if (++calls === 2) throw new Error('413'); return push(p); };
+
+    const result = await runSync(cloud, a);
+
+    expect(result.status).toBe('failed');
+    expect(a.getCursor('fake:push')).toBeNull();
+  });
+});
+
 describe('two devices converge', () => {
   const sync = async (cloud: FakeCloud, ...devices: FakeDevice[]) => {
     // Twice round, so each device sees what the other published this pass.
