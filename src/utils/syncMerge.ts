@@ -123,6 +123,49 @@ export function buildImagePayload(
   return { format: SYNC_FORMAT, deviceId, since: window.since, until: window.until, tables: {}, deletions: [], images };
 }
 
+/**
+ * `changes` cut into pieces of at most about `maxChars` of row JSON each, in
+ * order, for a transport that refuses a big request (the self-hosted store
+ * answers 413 past 32 MB, and a phone on cellular drops a long upload).
+ *
+ * Every piece keeps the whole window's `since` and `until`, like the photo
+ * payloads, and applying them one by one is the same as applying the whole,
+ * since rows merge one at a time. Deletions go with the first piece. A row
+ * larger than `maxChars` goes alone rather than being refused. A set that
+ * fits comes back as one piece, the same object, so the usual push is
+ * unchanged. The caller moves its cursor only after every piece has been
+ * sent: a failure partway re-sends them all, which merging tolerates.
+ */
+export function splitChangeSet(changes: SyncChangeSet, maxChars: number): SyncChangeSet[] {
+  const pieces: SyncChangeSet[] = [];
+  let tables: Record<string, BackupRow[]> = {};
+  let chars = 0;
+  let count = 0;
+
+  const flush = () => {
+    if (count === 0) return;
+    pieces.push({ since: changes.since, until: changes.until, tables, deletions: [] });
+    tables = {};
+    chars = 0;
+    count = 0;
+  };
+
+  for (const [table, rows] of Object.entries(changes.tables)) {
+    for (const row of rows) {
+      const size = JSON.stringify(row).length;
+      if (count > 0 && chars + size > maxChars) flush();
+      (tables[table] ??= []).push(row);
+      chars += size;
+      count += 1;
+    }
+  }
+  flush();
+
+  if (pieces.length <= 1) return [changes];
+  pieces[0] = { ...pieces[0], deletions: changes.deletions };
+  return pieces;
+}
+
 export function serializePayload(payload: SyncPayload): string {
   return JSON.stringify(payload);
 }

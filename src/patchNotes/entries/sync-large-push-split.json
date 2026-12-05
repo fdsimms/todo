@@ -1,0 +1,1 @@
+{ "message": "Syncing to your own server no longer fails with a 413 error after a long time offline. Large updates are now sent in several smaller pieces.", "date": "2026-12-05" }

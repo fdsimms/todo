@@ -1,4 +1,6 @@
+import type { BackupRow } from '../utils/backup';
 import {
+  splitChangeSet,
   MAX_SYNC_IMAGE_CHARS,
   SYNC_FORMAT,
   buildImagePayload,
@@ -201,5 +203,45 @@ describe('describeApply', () => {
     // A skip is the common case on every echo; reporting it would make an
     // idle sync read as though it had done something.
     expect(describeApply({ ...emptyApplyReport(), skipped: 40 })).toBe('Nothing new');
+  });
+});
+
+describe('splitChangeSet', () => {
+  const row = (id: string): BackupRow => ({ id, title: 'x'.repeat(100), updated_at: '2026-01-01T00:00:00.000Z' });
+  const deletion = { table: 'tasks', rowKey: 'gone', deletedAt: '2026-01-01T00:00:00.000Z' };
+  const changes = (n: number): SyncChangeSet => ({
+    since: 'a', until: 'b',
+    tables: { tasks: Array.from({ length: n }, (_, i) => row(`t${i}`)), lists: [row('l1')] },
+    deletions: [deletion],
+  });
+
+  it('returns a set that fits as one piece, untouched', () => {
+    const set = changes(3);
+    expect(splitChangeSet(set, 1_000_000)).toEqual([set]);
+  });
+
+  it('cuts a big set into pieces under the budget, losing no row', () => {
+    const set = changes(50);
+    const pieces = splitChangeSet(set, 1_000);
+    expect(pieces.length).toBeGreaterThan(1);
+    for (const piece of pieces) {
+      expect(JSON.stringify(Object.values(piece.tables)).length).toBeLessThan(1_500);
+      expect(piece.since).toBe('a');
+      expect(piece.until).toBe('b');
+    }
+    const ids = pieces.flatMap(p => Object.values(p.tables).flat().map(r => r.id));
+    expect(ids).toHaveLength(51);
+    expect(new Set(ids).size).toBe(51);
+  });
+
+  it('sends each deletion once, with the first piece', () => {
+    const pieces = splitChangeSet(changes(50), 1_000);
+    expect(pieces[0].deletions).toEqual([deletion]);
+    expect(pieces.slice(1).every(p => p.deletions.length === 0)).toBe(true);
+  });
+
+  it('sends a row bigger than the budget on its own', () => {
+    const pieces = splitChangeSet(changes(3), 10);
+    expect(pieces).toHaveLength(4);
   });
 });

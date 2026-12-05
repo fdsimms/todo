@@ -22,6 +22,7 @@
 import {
   buildImagePayload,
   buildPayload,
+  splitChangeSet,
   emptyApplyReport,
   parsePayload,
   serializePayload,
@@ -180,6 +181,9 @@ export interface SyncLocal {
  * well under both rather than finding either limit.
  */
 export const IMAGE_PAYLOAD_BUDGET_CHARS = 6_000_000;
+
+/** How much row JSON one pushed payload carries before the rest go in another (`splitChangeSet`). Same reasoning as the photo budget. */
+export const ROW_PAYLOAD_BUDGET_CHARS = 6_000_000;
 
 /** The device-local cursor key holding which photos a transport already has. */
 export function imagesSentKey(transportName: string): string {
@@ -527,7 +531,11 @@ export async function runSync(
       transport.withhold
     );
     if (hasChanges(changes)) {
-      await transport.push(serializePayload(buildPayload(changes, local.deviceId())));
+      // One request per piece: a long offline stretch is one window, and as a
+      // single body it passes the store's limit and answers 413.
+      for (const piece of splitChangeSet(changes, ROW_PAYLOAD_BUDGET_CHARS)) {
+        await transport.push(serializePayload(buildPayload(piece, local.deviceId())));
+      }
       pushed = true;
     }
     // Advanced even when nothing was sent: the window was genuinely read and
