@@ -15,6 +15,7 @@ import { explainRefusedDeletes } from '../utils/lockedDelete';
 export function useTaskSelection(allTasks: Task[]) {
   const bulkDeleteTasks = useTaskStore(s => s.bulkDeleteTasks);
   const markMissed = useTaskStore(s => s.markMissed);
+  const bulkSkipRecurrence = useTaskStore(s => s.bulkSkipRecurrence);
 
   const selection = useRowSelection();
   const { selectedIds, exitSelection } = selection;
@@ -46,13 +47,22 @@ export function useTaskSelection(allTasks: Task[]) {
       });
       return;
     }
-    const { missableIds, restIds, message, deleteLabel } = prompt;
+    const { missableIds, restIds, message, deleteLabel, canSkip } = prompt;
 
     Alert.alert(
       `Delete ${count} ${plural}?`,
       `${message} You can undo it right after.`,
       [
         { text: BUTTON_LABEL.cancel, style: 'cancel' },
+        // Every task in the selection repeats here (`canSkip`), so this is the
+        // same bulk Skip the bar's More menu runs.
+        ...(canSkip ? [{
+          text: 'Skip this time',
+          onPress: () => {
+            bulkSkipRecurrence(ids);
+            exitSelection();
+          },
+        }] : []),
         {
           text: 'Mark missed',
           onPress: () => {
