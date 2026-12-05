@@ -889,7 +889,8 @@ export const SYNCED_SETTING_KEYS: readonly string[] = [
  * - `appLockEnabled`, `appLockGraceSeconds`, `journalLockEnabled`, `lockedProjectIds` — syncing these would let a
  *   device turn the lock off on another one. Security settings are per-device
  *   by design.
- * - `dailyAgendaEnabled`, `dailyAgendaTime`, `reminderMeetingNudgeEnabled` —
+ * - `dailyAgendaEnabled`, `dailyAgendaTime`, `reminderMeetingNudgeEnabled`,
+ *   `transitHeadsUp`, `transitHeadsUpTime`, `transitHeadsUpMorningOnly` —
  *   notification schedules. Shared, both devices would fire the same
  *   notification and every reminder would arrive twice.
  * - `calendarIds`, `calendarReadEnabled`, `calendarPeopleHistory`, `mergeDuplicateEvents`,

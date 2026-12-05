@@ -31,6 +31,7 @@ import { matchesWorkMode } from './workMode';
 import { useCalendarStore } from '../store/useCalendarStore';
 import { useTransitStore } from '../store/useTransitStore';
 import { travelDisruptionNote } from './travelTasks';
+import { headsUpNotice } from './transitHeadsUpNotice';
 import { nudgeReminderPastMeeting } from './reminderNudge';
 import { isAlarmKitAvailable, requestAlarmAuthorization, scheduleNativeAlarm, cancelNativeAlarm } from 'todo-alarmkit-bridge';
 import { ALARM_MAX_RINGS, alarmChainIds, alarmChainTimes, stepTimerAlarmUuid, taskAlarmUuid } from './alarmChain';
@@ -720,6 +721,7 @@ export interface NonReminderSlots {
   nudges: number;
   timerAlarms: number;
   dailyAgenda: number;
+  transitHeadsUp: number;
   tripReminder: number;
   eventReminders: number;
   /** Every slot above, and so what the reminders don't get. */
@@ -745,6 +747,7 @@ export function nonReminderSlots(
   );
   const timerAlarms = tasks.filter(t => timerAlarmTrigger(t, now) !== null).length;
   const dailyAgenda = agendaRequest(tasks, now) ? 1 : 0;
+  const transitHeadsUp = headsUpRequest(tasks, now) ? 1 : 0;
   const tripReminder =
     tripReminderTrigger(extras?.trip?.shopId ?? null, extras?.trip?.startedAt ?? null,
       extras?.trip?.shops ?? [], now) ? 1 : 0;
@@ -756,9 +759,10 @@ export function nonReminderSlots(
     nudges,
     timerAlarms,
     dailyAgenda,
+    transitHeadsUp,
     tripReminder,
     eventReminders,
-    total: nudges + timerAlarms + dailyAgenda + tripReminder + eventReminders,
+    total: nudges + timerAlarms + dailyAgenda + transitHeadsUp + tripReminder + eventReminders,
   };
 }
 
@@ -886,6 +890,7 @@ export async function rescheduleAllReminders(
   await rescheduleAllTimerAlarms(tasks);
   await rescheduleAllPlaceReminders(tasks);
   await scheduleDailyAgenda(tasks);
+  await scheduleTransitHeadsUp(tasks);
   await rescheduleTripReminder(trip?.shopId ?? null, trip?.startedAt ?? null, trip?.shops ?? []);
   await rescheduleAllEventReminders(eventReminders ?? []);
 }
@@ -1046,6 +1051,94 @@ export async function scheduleDailyAgenda(tasks: Task[]): Promise<void> {
 
 export async function cancelDailyAgenda(): Promise<void> {
   await Notifications.cancelScheduledNotificationAsync(DAILY_AGENDA_ID).catch(() => {});
+}
+
+// ─── Subway heads-up ─────────────────────────────────────────────────────────
+
+// A fixed id, like the daily agenda: scheduling replaces the pending one.
+const TRANSIT_HEADS_UP_ID = 'transit-heads-up';
+
+/**
+ * What the next evening heads-up would say and when it lands, `'keep'` for a
+ * moment the feed hasn't been read yet, or null for no notice.
+ *
+ * **`'keep'` is what stops a launch erasing a good notice.** The snapshot lives
+ * in memory (`useTransitStore`), so a cold start, and every background run
+ * iOS gives the app, begins with none. Rebuilding from nothing would cancel
+ * the notice a foreground session scheduled hours earlier, and the evening
+ * after an app was left closed all day would have none. With no snapshot the
+ * pending notice is left exactly as it is, and the next foreground read
+ * replaces it with one built from the feed.
+ *
+ * **Only the next one**, for the agenda's reason: its text is worked out
+ * when it is scheduled, so each firing covers one day and an app left closed
+ * for days stops sending, which beats sending a stale one.
+ */
+function headsUpRequest(
+  tasks: Task[], now: Date,
+): { when: Date; title: string; body: string } | 'keep' | null {
+  const settings = useSettingsStore.getState();
+  if (!settings.transitHeadsUp || !settings.transitAlerts || settings.transitLines.length === 0) return null;
+  const snapshot = useTransitStore.getState().snapshot;
+  if (!snapshot) return 'keep';
+
+  const target = nextAgendaTime(now, settings.transitHeadsUpTime);
+  const when = deferPastQuietHours(target, settings.quietHoursStart, settings.quietHoursEnd);
+  // The logical day the notice is sent on, then the one after it: the day it
+  // is about. A time past midnight but before the day resets is still the day
+  // before, so "tomorrow" is counted from the logical day, not the calendar.
+  const sentOn = getDayStart(target, settings.dayResetTime);
+  const dayStart = addDays(sentOn, 1);
+  const dayEnd = addDays(sentOn, 2);
+  const arrivesOn = getDayStart(when, settings.dayResetTime);
+  const notice = headsUpNotice({
+    tasks,
+    snapshot,
+    lineKeys: settings.transitLines,
+    nowMs: now.getTime(),
+    dayStartMs: +dayStart,
+    dayEndMs: +dayEnd,
+    liveUntilMs: +dayStart,
+    morningOnly: settings.transitHeadsUpMorningOnly,
+    // Quiet hours can hold it into the day it is about, and "tomorrow" would
+    // then be wrong on arrival.
+    dayWord: +arrivesOn >= +dayStart ? 'today' : 'tomorrow',
+    formatTime: date => formatTimeOfDay(date, settings.use24HourTime),
+  });
+  return notice ? { when, ...notice } : null;
+}
+
+/**
+ * Schedules the next evening notice about planned subway work on the person's
+ * lines, replacing any pending one. See `headsUpRequest` for when it leaves the
+ * pending one alone.
+ */
+export async function scheduleTransitHeadsUp(tasks: Task[]): Promise<void> {
+  // Nothing at all, cancelling included: the pending notice was built from the
+  // real tasks and feed, and a demo session's invented ones must not erase it.
+  if (isDemoModeActive()) return;
+  const request = headsUpRequest(tasks, new Date());
+  if (request === 'keep') return;
+  await cancelTransitHeadsUp();
+  if (!request) return;
+
+  await Notifications.scheduleNotificationAsync({
+    identifier: TRANSIT_HEADS_UP_ID,
+    content: {
+      title: request.title,
+      body: request.body,
+      data: { transitHeadsUp: true },
+      sound: true,
+      // Not `passive` like the agenda: this one was switched on to be told, at a
+      // time the person chose, so it is allowed to light the screen.
+      interruptionLevel: 'active' as const,
+    },
+    trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: request.when },
+  });
+}
+
+export async function cancelTransitHeadsUp(): Promise<void> {
+  await Notifications.cancelScheduledNotificationAsync(TRANSIT_HEADS_UP_ID).catch(() => {});
 }
 
 // ─── Look-away countdown ─────────────────────────────────────────────────────

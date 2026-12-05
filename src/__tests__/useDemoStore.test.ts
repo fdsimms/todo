@@ -5423,6 +5423,8 @@ describe('demo seed — groceries, recipes, meals and the fridge', () => {
     expect(settings.travelTaskCategory).toBe('Leave By');
     expect(settings.transitLines).toEqual(['L']);
     expect(settings.transitAlerts).toBe(true);
+    expect(settings.transitHeadsUp).toBe(true);
+    expect(settings.transitHeadsUpTime).toBe('21:00');
 
     // The row's note line is derived from a held snapshot, which exists only in
     // memory: it is seeded for the demo and cleared again on the way out.

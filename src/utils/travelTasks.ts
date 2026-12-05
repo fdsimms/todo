@@ -4,7 +4,7 @@ import { eventIsRuleEligible, eventOccurrenceKey, eventOccurrenceKeys, type Hand
 import { generatedSourceOf } from './generatedTasks';
 import { mergeDuplicateEvents } from './mergeCalendarEvents';
 import type { SavedPlace } from './savedPlaces';
-import { describeDisruptions, journeyDisruptions, type TransitSnapshot } from './transitAlerts';
+import { describeDisruptions, journeyDisruptions, type LineDisruption, type TransitSnapshot } from './transitAlerts';
 
 /**
  * Travel tasks — "Leave for Dentist", for a calendar event somewhere else.
@@ -917,12 +917,29 @@ export function travelDisruptionNote(
   nowMs: number,
   liveUntilMs: number,
 ): string | null {
+  return describeDisruptions(travelDisruptions(task, snapshot, lineKeys, nowMs, liveUntilMs));
+}
+
+/**
+ * The disruptions behind `travelDisruptionNote`, before they are put into
+ * words, for a reader that wants the MTA's own headline too (the evening
+ * heads-up, `transitHeadsUpNotice.ts`). One function decides which alerts
+ * apply to a "Leave for X" trip, so the row, the reminder and the heads-up
+ * can't disagree about it.
+ */
+export function travelDisruptions(
+  task: Pick<Task, 'generatedKind' | 'generatedSourceId' | 'reminderTime'>,
+  snapshot: TransitSnapshot | null,
+  lineKeys: readonly string[],
+  nowMs: number,
+  liveUntilMs: number,
+): LineDisruption[] {
   const sourceId = travelSourceOf(task);
-  if (!sourceId || !task.reminderTime) return null;
+  if (!sourceId || !task.reminderTime) return [];
   const startMs = travelSourceStart(sourceId);
   const leaveMs = Date.parse(task.reminderTime);
-  if (startMs === null || !Number.isFinite(leaveMs)) return null;
-  return describeDisruptions(journeyDisruptions(snapshot, lineKeys, leaveMs, startMs, nowMs, liveUntilMs));
+  if (startMs === null || !Number.isFinite(leaveMs)) return [];
+  return journeyDisruptions(snapshot, lineKeys, leaveMs, startMs, nowMs, liveUntilMs);
 }
 
 /**

@@ -193,6 +193,7 @@ import {
   parseWakeUpAlarmIds,
 } from '../utils/wakeUpTasks';
 import { parseTransitLines } from '../utils/transitAlerts';
+import { TRANSIT_HEADS_UP_TIME_DEFAULT, parseHeadsUpTime } from '../utils/transitHeadsUp';
 import {
   WANIKANI_APPRENTICE_CAP_DEFAULT,
   WANIKANI_INITIAL_REVIEW_STATE,
@@ -2058,6 +2059,16 @@ interface SettingsStore {
   // An alert on any other line is never reported. Kept out of the reset path's
   // String() round trip the way the other arrays here are.
   transitLines: string[];
+  // The evening notice about tomorrow's planned subway work on those lines
+  // (src/utils/transitHeadsUp.ts). Its own switch under transitAlerts, off by
+  // default, and device-local like the daily agenda: synced, two phones would
+  // each send it.
+  transitHeadsUp: boolean;
+  // "HH:MM" the notice is sent, 21:00 unless changed.
+  transitHeadsUpTime: string;
+  // Only events starting before noon count, for someone whose evening trips
+  // aren't the ones a reroute catches out.
+  transitHeadsUpMorningOnly: boolean;
   // Whether a Screen Time rule the OS reports crossed gets its task (see
   // src/utils/screenTimeRules.ts). Off for the same reason weatherTasks is,
   // with one more on top: it wants a Screen Time authorization the app doesn't
@@ -2795,6 +2806,9 @@ interface SettingsStore {
   setWakeUpAlarmIds: (ids: Record<string, string>) => void;
   setTransitAlerts: (on: boolean) => void;
   setTransitLines: (lines: string[]) => void;
+  setTransitHeadsUp: (on: boolean) => void;
+  setTransitHeadsUpTime: (time: string) => void;
+  setTransitHeadsUpMorningOnly: (on: boolean) => void;
   setScreenTimeTasks: (on: boolean) => void;
   setScreenTimeUsage: (on: boolean) => void;
   setScreenTimeTaskCategory: (category: string | null) => void;
@@ -3686,6 +3700,9 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
   wakeUpAlarmIds: {},
   transitAlerts: false,
   transitLines: [],
+  transitHeadsUp: false,
+  transitHeadsUpTime: TRANSIT_HEADS_UP_TIME_DEFAULT,
+  transitHeadsUpMorningOnly: false,
   screenTimeTasks: false,
   screenTimeUsage: false,
   screenTimeTaskCategory: null,
@@ -4315,6 +4332,9 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
     const wakeUpAlarmIds = parseWakeUpAlarmIds(dbGetSetting('wakeUpAlarmIds'));
     const transitAlerts = dbGetSetting('transitAlerts') === 'true';
     const transitLines = parseTransitLines(dbGetSetting('transitLines'));
+    const transitHeadsUp = dbGetSetting('transitHeadsUp') === 'true';
+    const transitHeadsUpTime = parseHeadsUpTime(dbGetSetting('transitHeadsUpTime'));
+    const transitHeadsUpMorningOnly = dbGetSetting('transitHeadsUpMorningOnly') === 'true';
     const moodLogTasks = dbGetSetting('moodLogTasks') === 'true';
     const moodLogTaskCategory = dbGetSetting('moodLogTaskCategory') || null;
     const moodLogLastDayKey = dbGetSetting('moodLogLastDayKey') || null;
@@ -4883,6 +4903,9 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
       todayGlanceModes,
       todayWideLayout,
       transitAlerts,
+      transitHeadsUp,
+      transitHeadsUpMorningOnly,
+      transitHeadsUpTime,
       transitLines,
       travelArriveEarlyMinutes,
       travelCompareModes,
@@ -5809,6 +5832,22 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
     const normalized = parseTransitLines(lines);
     dbSetSetting('transitLines', JSON.stringify(normalized));
     set({ transitLines: normalized });
+  },
+
+  setTransitHeadsUp(on: boolean) {
+    dbSetSetting('transitHeadsUp', on ? 'true' : 'false');
+    set({ transitHeadsUp: on });
+  },
+
+  setTransitHeadsUpTime(time: string) {
+    const clean = parseHeadsUpTime(time);
+    dbSetSetting('transitHeadsUpTime', clean);
+    set({ transitHeadsUpTime: clean });
+  },
+
+  setTransitHeadsUpMorningOnly(on: boolean) {
+    dbSetSetting('transitHeadsUpMorningOnly', on ? 'true' : 'false');
+    set({ transitHeadsUpMorningOnly: on });
   },
 
   setScreenTimeTasks(on: boolean) {
