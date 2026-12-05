@@ -169,6 +169,15 @@ describe('eventContextRows', () => {
     expect(rows.map(r => r.sourceId)).toEqual(['keep-me']);
   });
 
+  it('says how many calendars carry a merged event in place of the calendar tag', () => {
+    const calendars = { a: { title: 'B+F', color: '#111' }, b: { title: 'Personal', color: '#222' } };
+    const rows = eventContextRows(
+      [ev(at(16), at(17), { title: 'Dinner', calendarId: 'a' }), ev(at(18), at(19), { id: 'x', title: 'Gym', calendarId: 'b' })],
+      { ...eventOpts, calendarsById: calendars, calendarCountOf: e => (e.title === 'Dinner' ? 2 : 1) },
+    );
+    expect(rows.map(r => [r.calendarCount, r.calendarTag?.name ?? null])).toEqual([[2, null], [undefined, 'Personal']]);
+  });
+
   it('keeps every event when no isHidden predicate is given', () => {
     const rows = eventContextRows([ev(at(16), at(17)), ev(at(18), at(19))], eventOpts);
     expect(rows).toHaveLength(2);

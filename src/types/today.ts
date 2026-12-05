@@ -100,6 +100,11 @@ export interface ContextRow {
    */
   calendarTag: { name: string; color: string } | null;
   /**
+   * How many calendars carry this event, set only above 1 (`mergeDuplicateEvents`). The row stands
+   * for every copy, so it says "2 calendars" in place of `calendarTag`, which would name just one.
+   */
+  calendarCount?: number;
+  /**
    * A blank stand-in for an event row while the calendar read is under way on
    * a cold launch (`eventPlaceholderRows`). Drawn as the row's shape with no
    * text, never pressable, and hidden from VoiceOver. `withLocation` draws the
