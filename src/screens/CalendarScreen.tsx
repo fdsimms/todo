@@ -60,7 +60,7 @@ import { useFocusRefreshedRead } from '../hooks/useFocusRefreshedRead';
 import { usePullToSearch } from '../hooks/usePullToSearch';
 import { DayTimeline } from '../components/DayTimeline';
 import { MultiDayHeader, MultiDayTimeline, type MultiDayColumn } from '../components/MultiDayTimeline';
-import { buildDayTimeline } from '../utils/dayTimeline';
+import { buildDayTimeline, PLACEHOLDER_MINUTES } from '../utils/dayTimeline';
 import { otherCopiesOf } from '../utils/mergeCalendarEvents';
 import { sunLocationOn } from '../utils/visibilityUtils';
 import { eventsIn, type BusyEvent } from '../utils/calendarBusy';
@@ -1381,9 +1381,9 @@ export function CalendarScreen() {
           onClose={() => setSlotMenuOpen(false)}
           onNewTask={at => { setQuickAddTime(dateToHHMM(at)); setQuickAddVisible(true); }}
           onNewEvent={at => {
-            // An hour, the length a calendar app gives a new event by default;
+            // Half an hour, the same length a dragged-out event starts at;
             // the card's own fields change it.
-            setNewEventSeed({ start: at, end: new Date(at.getTime() + 60 * 60000) });
+            setNewEventSeed({ start: at, end: new Date(at.getTime() + PLACEHOLDER_MINUTES * 60000) });
             setNewEventVisible(true);
           }}
         />

@@ -686,6 +686,9 @@ export function buildDayTimeline({ dayStart, tasks, events, sunLocation = null, 
 /** What a tap on an empty stretch of the axis snaps to. */
 export const SLOT_STEP_MINUTES = 15;
 
+/** How long the placeholder block is, in minutes, and a new event made by a long-press that never moved. */
+export const PLACEHOLDER_MINUTES = 30;
+
 /**
  * The minute of the day a tap at `y` (points down the axis) lands on, snapped
  * down to `SLOT_STEP_MINUTES` and kept inside the drawn span. Down rather than
