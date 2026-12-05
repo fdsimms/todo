@@ -238,6 +238,7 @@ import { useRowCursorStore } from '../store/useRowCursorStore';
 import * as Clipboard from 'expo-clipboard';
 import { explainLockedDelete } from '../utils/lockedDelete';
 import { HoverTouchable } from './HoverTouchable';
+import { TravelTripRow } from './TravelTripRow';
 
 /**
  * This device's id for the event a "Leave for X" row was written for. The row
@@ -1028,12 +1029,12 @@ const TaskItemRow = React.memo(function TaskItem({
   };
   // `Date.now()` is fresh on every render, and a travel row renders on every
   // clock tick (`rowFollowsClock`), so this flips at the leave time on its own.
-  // A completed row has left: its plan is not moved by the clock (0 never wins).
-  const travelNowMs = task.completed ? 0 : Date.now();
-  const travelArrival = travelArrivalNote(task, travelHeld?.minutes ?? null, ms => formatTimeOfDay(new Date(ms), use24HourTime), travelNowMs);
-  // Past the leave time with the row still open: "Leave ASAP", and the arrival
+  // A completed row has left, so the clock no longer moves its plan.
+  const travelNowMs = Date.now();
+  const travelArrival = travelArrivalNote(task, travelHeld?.minutes ?? null, ms => formatTimeOfDay(new Date(ms), use24HourTime), travelNowMs, !task.completed);
+  // Past the leave time with the row still open: "ASAP", and the arrival
   // above counts from now, as if the person left this minute.
-  const travelAsap = travelLeaveAsap(task, travelNowMs);
+  const travelAsap = !task.completed && travelLeaveAsap(task, travelNowMs);
   // The same row's disruption note ("G skipping stops; F delayed"), which is no
   // longer in its title. Worked out from the held MTA snapshot, so a refresh
   // re-renders only travel rows (every other row selects null).
@@ -4139,7 +4140,7 @@ const TaskItemRow = React.memo(function TaskItem({
       {/* The hour a reminder actually fires at — see reminderTimeLabel's
           own comment on why this exists regardless of the scheduled
           chip above. */}
-      {reminderTimeLabel !== null && !travelTimeline && (
+      {reminderTimeLabel !== null && !travelTimeline && travelArrival === null && (
         <View
           style={styles.metaChip}
           accessibilityLabel={travelAsap ? 'Leave as soon as possible' : isTravelRow ? `Leave at ${reminderTimeLabel}` : `Reminder at ${reminderTimeLabel}`}
@@ -4154,23 +4155,17 @@ const TaskItemRow = React.memo(function TaskItem({
           line under the reminder chip, so it can't run into the row's
           buttons whatever the width; with the start time, in the warning
           colour, when the arrival is after the start. */}
-      {travelArrival !== null && !travelTimeline && (
-        <HoverTouchable
-          style={[styles.metaChip, styles.travelDisruptionChip]}
+      {travelArrival !== null && !travelTimeline && reminderTimeLabel !== null && (
+        <TravelTripRow
+          leave={travelAsap ? 'ASAP' : reminderTimeLabel}
+          leaveAsap={travelAsap}
+          arriveAt={travelArrival.arriveAt}
+          arriveLate={travelArrival.late}
+          startsAt={travelArrival.startsAt}
+          started={travelArrival.started}
           disabled={selectionMode}
-          onPress={() => { haptics.tap(); setShowArrivePicker(true); }}
-          hitSlop={8}
-          activeOpacity={interaction.activeOpacity}
-          accessibilityRole="button"
-          accessibilityLabel={travelArrival.text}
-          accessibilityHint="Choose how early to arrive"
-        >
-          <Ionicons name="flag-outline" size={iconSize.xs} color={travelArrival.late ? colors.warningText : colors.textSecondary} />
-          <Text style={travelArrival.late ? styles.travelDisruptionLabel : styles.scheduledLabel} numberOfLines={2}>
-            {travelFold && travelArrival.late ? `Arrive ${travelArrival.arriveAt}, ${travelArrival.lateMinutes} min late` : travelArrival.text}
-          </Text>
-          <Ionicons name="chevron-forward" size={iconSize.xs} color={colors.textTertiary} />
-        </HoverTouchable>
+          onPressArrive={() => { haptics.tap(); setShowArrivePicker(true); }}
+        />
       )}
       {placeReminderLabel !== null && (
         <View style={styles.metaChip} accessibilityLabel={`Reminder when ${placeReminderLabel.toLowerCase()}`}>
@@ -4226,9 +4221,11 @@ const TaskItemRow = React.memo(function TaskItem({
           and in the warning colour, so it reads as a notice rather than as
           one more fact beside the time. */}
       {travelDisruption !== null && (
-        <View style={[styles.metaChip, styles.travelDisruptionChip]} accessibilityLabel={`Transit alert: ${travelDisruption}`}>
-          <Ionicons name="warning-outline" size={iconSize.xs} color={colors.warningText} />
-          <Text style={styles.travelDisruptionLabel} numberOfLines={2}>
+        <View style={[styles.metaChip, styles.travelDisruptionChip, styles.travelAlertChip]} accessibilityLabel={`Transit alert: ${travelDisruption}`}>
+          <View style={styles.travelAlertIcon}>
+            <Ionicons name="warning-outline" size={iconSize.xs} color={colors.warningText} />
+          </View>
+          <Text style={[styles.travelDisruptionLabel, styles.travelAlertLabel]} numberOfLines={2}>
             {travelDisruption}
           </Text>
         </View>
@@ -5290,8 +5287,8 @@ const TaskItemRow = React.memo(function TaskItem({
                 <Ionicons name="flag-outline" size={iconSize.xs} color={travelArrival.late ? colors.warningText : colors.textSecondary} />
                 <Text style={travelArrival.late ? styles.travelDisruptionLabel : styles.scheduledLabel} numberOfLines={2}>
                   {travelArrival.late
-                    ? `Starts ${travelArrival.startsAt}. You would be ${travelArrival.lateMinutes} min late.`
-                    : `Starts ${travelArrival.startsAt}`}
+                    ? `${travelArrival.started ? 'Started' : 'Starts'} ${travelArrival.startsAt}. You would be ${travelArrival.lateMinutes} min late.`
+                    : `${travelArrival.started ? 'Started' : 'Starts'} ${travelArrival.startsAt}`}
                 </Text>
                 <Ionicons name="chevron-forward" size={iconSize.xs} color={colors.textTertiary} />
               </HoverTouchable>
@@ -7061,6 +7058,19 @@ const makeStyles = (colors: Colors, trayRaised: boolean) => {
   },
   leaveAsapLabel: {
     color: colors.warningText,
+  },
+  // The alert's icon sits in a box as tall as one line of its text and the chip
+  // aligns to the top, so the icon is centered on the first line, and stays there
+  // when a long note wraps, instead of floating between two lines.
+  travelAlertChip: {
+    alignItems: 'flex-start',
+  },
+  travelAlertIcon: {
+    height: lineHeight.xs,
+    justifyContent: 'center',
+  },
+  travelAlertLabel: {
+    lineHeight: lineHeight.xs,
   },
   travelDisruptionChip: {
     flexBasis: '100%',

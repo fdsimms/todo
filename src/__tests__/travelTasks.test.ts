@@ -677,26 +677,37 @@ describe('travelArrivalNote', () => {
   const fmt = (ms: number) => { const d = new Date(ms); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
 
   it('says when you arrive, and leaves the start time out when on time', () => {
-    expect(travelArrivalNote(task(new Date(2026, 9, 5, 13, 55)), 31, fmt, 0)).toEqual({ text: 'Arrive 14:26', late: false, arriveAt: '14:26', startsAt: '14:30', lateMinutes: 0 });
+    expect(travelArrivalNote(task(new Date(2026, 9, 5, 13, 55)), 31, fmt, 0, true)).toEqual({ text: 'Arrive 14:26', late: false, started: false, arriveAt: '14:26', startsAt: '14:30', lateMinutes: 0 });
   });
 
   it('turns to a late note when the arrival is after the start', () => {
-    expect(travelArrivalNote(task(new Date(2026, 9, 5, 14, 7)), 31, fmt, 0)).toEqual({ text: 'Arrive 14:38, 8 min after it starts at 14:30', late: true, arriveAt: '14:38', startsAt: '14:30', lateMinutes: 8 });
+    expect(travelArrivalNote(task(new Date(2026, 9, 5, 14, 7)), 31, fmt, 0, true)).toEqual({ text: 'Arrive 14:38, 8 min after it starts at 14:30', late: true, started: false, arriveAt: '14:38', startsAt: '14:30', lateMinutes: 8 });
   });
 
   it('is not late when arriving exactly at the start', () => {
-    expect(travelArrivalNote(task(new Date(2026, 9, 5, 13, 59)), 31, fmt, 0)?.late).toBe(false);
+    expect(travelArrivalNote(task(new Date(2026, 9, 5, 13, 59)), 31, fmt, 0, true)?.late).toBe(false);
   });
 
   it('is null with no estimate, no leave time, or on a task that is not a travel task', () => {
-    expect(travelArrivalNote(task(new Date(2026, 9, 5, 13, 55)), null, fmt, 0)).toBeNull();
-    expect(travelArrivalNote(task(null), 31, fmt, 0)).toBeNull();
-    expect(travelArrivalNote({ generatedKind: null, generatedSourceId: null, reminderTime: new Date().toISOString() }, 31, fmt, 0)).toBeNull();
+    expect(travelArrivalNote(task(new Date(2026, 9, 5, 13, 55)), null, fmt, 0, true)).toBeNull();
+    expect(travelArrivalNote(task(null), 31, fmt, 0, true)).toBeNull();
+    expect(travelArrivalNote({ generatedKind: null, generatedSourceId: null, reminderTime: new Date().toISOString() }, 31, fmt, 0, true)).toBeNull();
   });
 
   it('counts the trip from now once the leave time has passed', () => {
     const now = new Date(2026, 9, 5, 14, 5).getTime();
-    expect(travelArrivalNote(task(new Date(2026, 9, 5, 13, 55)), 31, fmt, now)).toMatchObject({ arriveAt: '14:36', late: true, lateMinutes: 6 });
+    expect(travelArrivalNote(task(new Date(2026, 9, 5, 13, 55)), 31, fmt, now, true)).toMatchObject({ arriveAt: '14:36', late: true, lateMinutes: 6 });
+  });
+
+  it('keeps the planned arrival once the row is no longer open', () => {
+    const now = new Date(2026, 9, 5, 14, 5).getTime();
+    expect(travelArrivalNote(task(new Date(2026, 9, 5, 13, 55)), 31, fmt, now, false)).toMatchObject({ arriveAt: '14:26', late: false });
+  });
+
+  it('says whether the event has started', () => {
+    const t = task(new Date(2026, 9, 5, 13, 55));
+    expect(travelArrivalNote(t, 31, fmt, new Date(2026, 9, 5, 14, 29).getTime(), true)?.started).toBe(false);
+    expect(travelArrivalNote(t, 31, fmt, new Date(2026, 9, 5, 14, 30).getTime(), true)?.started).toBe(true);
   });
 });
 
