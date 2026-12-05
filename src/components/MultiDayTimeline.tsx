@@ -22,6 +22,7 @@ import {
   taskBoxFits,
   type DayTimeline as DayTimelineData,
   type TimelineDragKind,
+  PLACEHOLDER_MINUTES,
 } from '../utils/dayTimeline';
 import type { BusyEvent } from '../utils/calendarBusy';
 import { MERGED_BADGE_COMPACT_GUTTER, MERGED_BADGE_ROW_HEIGHT, mergedBadgeLabel } from '../utils/mergeCalendarEvents';
@@ -61,8 +62,6 @@ const MORE_CHEVRON = 12;
 const UNTIMED_ICON = 11;
 /** A rail's header, drawn a line tall; its line starts at its foot. */
 const RAIL_HEADER_HEIGHT = Math.max(MIN_BLOCK_HEIGHT, (RAIL_HEADER_MINUTES / 60) * HOUR_HEIGHT - BLOCK_GAP);
-/** How long a new event made by a long-press that never moved is, in minutes. */
-const PLACEHOLDER_MINUTES = 60;
 /**
  * A task's checkbox here: 12pt, the most a one-line block (18pt tall, less its
  * outline) holds. The gap is what sits between it and the title.

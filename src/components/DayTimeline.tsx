@@ -17,6 +17,7 @@ import {
   taskBoxFits,
   type DayTimeline as DayTimelineData,
   type TimelineDragKind,
+  PLACEHOLDER_MINUTES,
 } from '../utils/dayTimeline';
 import { MergedCalendarsBadge } from './MergedCalendarsBadge';
 import { TimelineTaskBox } from './TimelineTaskBox';
@@ -111,8 +112,6 @@ interface Props {
   onDragStateChange?: (dragging: boolean) => void;
 }
 
-/** How long the placeholder block is, in minutes, and a new event made by a long-press that never moved. */
-const PLACEHOLDER_MINUTES = 60;
 /** A block this short has no room for a grip to stretch it by. */
 const MIN_GRIP_BLOCK_HEIGHT = 30;
 

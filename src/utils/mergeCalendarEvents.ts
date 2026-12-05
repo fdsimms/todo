@@ -117,6 +117,22 @@ export function mergeDuplicateEvents(events: readonly BusyEvent[]): MergedEvent[
   });
 }
 
+/**
+ * Today's list reads: one event per group, and how many calendars each covers. `on` is the
+ * `mergeDuplicateEvents` setting; off, every event stands alone with a count of 1 so a caller
+ * has one path either way. Pass events the user hasn't hidden, so a hidden copy can't stand
+ * for a group that still has a visible one.
+ */
+export function mergedForList(
+  events: readonly BusyEvent[],
+  on: boolean,
+): { events: BusyEvent[]; calendarCountOf: (event: Pick<BusyEvent, 'id'>) => number } {
+  if (!on) return { events: [...events], calendarCountOf: () => 1 };
+  const groups = mergeDuplicateEvents(events);
+  const counts = new Map(groups.map(g => [g.event.id, g.calendarCount]));
+  return { events: groups.map(g => g.event), calendarCountOf: e => counts.get(e.id) ?? 1 };
+}
+
 /** A block shorter than this (points) has no room for the full pill, so it shows the short form. */
 export const MERGED_BADGE_FULL_MIN_HEIGHT = 72;
 /** A block narrower than this (points) can't hold "3 calendars" in a row of its own. */
