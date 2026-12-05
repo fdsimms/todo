@@ -3,7 +3,7 @@ import type { Task } from '../types';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { useTaskStore } from '../store/useTaskStore';
 import { stoppableGenerator } from './generatedTasks';
-import { isMissableMealPlanTask } from './visibilityUtils';
+import { isLiveRecurring, isMissableMealPlanTask } from './visibilityUtils';
 import { isMissableOneOff } from './bulkDelete';
 import { confirmDelete } from './confirmDelete';
 import { confirmDeleteGenerated } from './confirmDeleteGenerated';
@@ -36,11 +36,16 @@ export function confirmDeleteTask(task: Task, onDone?: () => void): void {
   };
 
   if (task.recurrenceType !== 'none') {
+    // A skip needs a next date to move to; a finished or ended repeat has none.
+    const canSkip = isLiveRecurring(task);
     Alert.alert(
       'Delete recurring task',
-      'This task repeats. Mark this one missed, or delete it and stop it repeating?',
+      canSkip
+        ? 'This task repeats. Skip this time, mark it missed, or delete it and stop it repeating?'
+        : 'This task repeats. Mark this one missed, or delete it and stop it repeating?',
       [
         { text: BUTTON_LABEL.cancel, style: 'cancel' },
+        ...(canSkip ? [{ text: 'Skip this time', onPress: () => finish(() => store().skipNextRecurrence(task.id), false) }] : []),
         { text: 'Mark missed', onPress: () => finish(() => store().markMissed(task.id), false) },
         {
           text: 'Delete and stop repeating',
