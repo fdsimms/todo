@@ -53,6 +53,7 @@ import {
   travelEventOf,
   travelOccurrenceMovedAway,
   travelEventsOnePerGroup,
+  travelPrefEventOf,
 } from '../utils/travelTasks';
 
 function event(overrides: Partial<BusyEvent> = {}): BusyEvent {
@@ -735,5 +736,20 @@ describe('travelLeaveAsap', () => {
   it('is false with no leave time or on a task that is not a travel task', () => {
     expect(travelLeaveAsap(task(null), at(14, 7))).toBe(false);
     expect(travelLeaveAsap({ generatedKind: null, generatedSourceId: null, reminderTime: leave.toISOString() }, at(14, 7))).toBe(false);
+  });
+});
+
+describe('travelPrefEventOf', () => {
+  // An invite on two calendars shares its server id, so both copies carry the row's key.
+  const first = event({ id: 'a', externalId: 'srv', calendarId: 'cal-1', title: 'Party' });
+  const second = event({ id: 'b', externalId: 'srv', calendarId: 'cal-2', title: 'White Elephant Party' });
+  const key = `srv|${first.start}`;
+
+  it('names the copy that stands for the group, so a pick is read by the sweep', () => {
+    expect(travelPrefEventOf(key, [first, second], NOW, {}, true)?.id).toBe('b');
+  });
+
+  it('names the first holder of the key when copies are not merged', () => {
+    expect(travelPrefEventOf(key, [first, second], NOW, {}, false)?.id).toBe('a');
   });
 });

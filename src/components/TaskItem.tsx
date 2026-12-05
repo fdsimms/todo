@@ -119,7 +119,7 @@ import { taskChatPrompt } from '../utils/askClaude';
 import { discussWithClaude } from '../utils/discussWithClaude';
 import { eventCoordinate } from '../utils/calendarSync';
 import { SegmentedControl } from './SegmentedControl';
-import { travelDisruptionNote, travelEventOf, travelModeFor, travelArrivalNote, travelLeaveAsap, travelChoices, describeTravelEstimate, travelRowEstimate, travelSourceEventId, TRAVEL_MODES, TRAVEL_MODE_LABELS, travelSourceStart, travelWalkUnderFor, travelOriginForEvent, travelOriginLabel, type TravelChoice } from '../utils/travelTasks';
+import { travelDisruptionNote, travelEventOf, travelPrefEventOf, travelModeFor, travelArrivalNote, travelLeaveAsap, travelChoices, describeTravelEstimate, travelRowEstimate, travelSourceEventId, TRAVEL_MODES, TRAVEL_MODE_LABELS, travelSourceStart, travelWalkUnderFor, travelOriginForEvent, travelOriginLabel, type TravelChoice } from '../utils/travelTasks';
 import { setTravelModeForEvent } from '../utils/travelModeWrite';
 import { TravelModeSheet } from './TravelModeSheet';
 import { TravelOriginSheet } from './TravelOriginSheet';
@@ -247,7 +247,9 @@ import { TravelTripRow } from './TravelTripRow';
  * use, so the event is looked up in the calendar window first.
  */
 function localTravelEventId(sourceId: string): string | null {
-  return travelEventOf(sourceId, useCalendarStore.getState().events)?.id ?? travelSourceEventId(sourceId);
+  const { travelEventPrefs, mergeDuplicateEvents } = useSettingsStore.getState();
+  return travelPrefEventOf(sourceId, useCalendarStore.getState().events, new Date(), travelEventPrefs, mergeDuplicateEvents)?.id
+    ?? travelSourceEventId(sourceId);
 }
 
 /** The glyph for each way of getting there on a "Leave for X" row's track. */
