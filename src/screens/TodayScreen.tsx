@@ -227,6 +227,7 @@ import { useEventTaskLinkStore } from '../store/useEventTaskLinkStore';
 import { eventTaskKey, movedEventContextRows, movedEventNote, movedLinkedEvents } from '../utils/eventTaskLinks';
 import { morningCheckInTasks } from '../utils/morningCheckIn';
 import { reportMorningCheckIn } from '../components/FreezeWhenBlurred';
+import { subscribeDismissAllSheets } from '../utils/sheetModal';
 import { addDays } from 'date-fns/addDays';
 import { useCalendarStore } from '../store/useCalendarStore';
 import { useHealthStore } from '../store/useHealthStore';
@@ -2014,6 +2015,7 @@ export function TodayScreen() {
   // what keeps those from asking twice.
   const checkInTasksLoaded = useTaskStore(s => s.initialized);
   const morningCheckInJudgedDay = useRef<string | null>(null);
+  const morningCheckInPrevKey = useRef<string | null>(null);
   const judgeMorningCheckInRef = useRef<() => void>(() => {});
   judgeMorningCheckInRef.current = () => {
     if (!useTaskStore.getState().initialized) return;
@@ -2035,9 +2037,24 @@ export function TodayScreen() {
       titles: candidates.map(t => t.title),
     });
     if (!opens) return;
+    morningCheckInPrevKey.current = settings.morningCheckInLastDayKey;
     setMorningCheckInVisible(true);
     setMorningCheckInLastDayKey(todayKey);
   };
+  // A link from outside the app (a widget tap, a notification) or an alarm
+  // mission closes every open sheet, and the check-in has already been marked
+  // shown, so it never came back that day: it opened and vanished with nothing
+  // answered. Undo the mark when that is what closed it, so the next return to
+  // the app asks again (whatever is still unanswered; nothing if it all is).
+  // Read off a ref set during render, not state: the sheet's own listener may
+  // run first and queue its close, and this has to see the sheet as it was.
+  const morningCheckInOpenRef = useRef(false);
+  morningCheckInOpenRef.current = morningCheckInVisible;
+  useEffect(() => subscribeDismissAllSheets(() => {
+    if (!morningCheckInOpenRef.current) return;
+    setMorningCheckInLastDayKey(morningCheckInPrevKey.current);
+    morningCheckInJudgedDay.current = null;
+  }), [setMorningCheckInLastDayKey]);
   useEffect(() => {
     if (checkInTasksLoaded) judgeMorningCheckInRef.current();
   }, [checkInTasksLoaded]);
