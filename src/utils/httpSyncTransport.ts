@@ -62,7 +62,44 @@ function origin(url: string): string {
   return url.trim().replace(/\/+$/, '');
 }
 
+/**
+ * Statuses that mean the server was not there to take the request, which is
+ * what Fly's proxy answers while the machine restarts after a deploy. The app
+ * never saw the request, so sending it again cannot double a push. A 504 is
+ * left out: the server may have started on it.
+ */
+const RESTARTING_STATUSES = new Set([502, 503]);
+
+/** How long to wait before the one retry; a restart is a few seconds, not milliseconds. */
+export const SYNC_RETRY_DELAY_MS = 4_000;
+
+/** An error that carries the response status, so `request` can tell a restart from a refusal. */
+type StatusError = Error & { status?: number };
+
+/**
+ * One request, tried again once if the server was restarting.
+ *
+ * Without this a deploy (the MCP server redeploys on most merges to `main`)
+ * put "Sync problem" on Today for a restart that was over by the time anyone
+ * read it. A second 502 is a real outage and still surfaces.
+ */
 async function request<T>(
+  config: HttpSyncConfig,
+  path: string,
+  init: RequestInit,
+  read: (response: Response) => Promise<T>
+): Promise<T> {
+  try {
+    return await requestOnce(config, path, init, read);
+  } catch (e) {
+    const status = (e as StatusError | null)?.status;
+    if (status === undefined || !RESTARTING_STATUSES.has(status)) throw e;
+    await new Promise(resolve => setTimeout(resolve, SYNC_RETRY_DELAY_MS));
+    return requestOnce(config, path, init, read);
+  }
+}
+
+async function requestOnce<T>(
   config: HttpSyncConfig,
   path: string,
   init: RequestInit,
@@ -93,11 +130,13 @@ async function request<T>(
       // The status is worth surfacing because the two common ones mean
       // different things to the person reading the settings row: 401 is a token
       // to fix, anything 5xx is a server to restart.
-      throw new Error(
+      const error: StatusError = new Error(
         response.status === 401
           ? 'The sync server rejected this token.'
           : `The sync server returned ${response.status}.`
       );
+      error.status = response.status;
+      throw error;
     }
     // Read inside the same abort, so a body that stalls fails like a server
     // that never answered instead of hanging the sync.
