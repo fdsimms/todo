@@ -10,6 +10,7 @@ import {
   weatherWindowFor,
   describeWeatherWindow,
   weatherTaskTitle,
+  withoutStaleTomorrow,
   splitWeatherTitle,
 } from '../utils/weatherTasks';
 
@@ -293,5 +294,17 @@ describe('defaultWeatherRules ids', () => {
     const ids = defaultWeatherRules().map(r => r.id);
     expect(defaultWeatherRules().map(r => r.id)).toEqual(ids);
     expect(new Set(ids).size).toBe(ids.length);
+  });
+});
+
+describe('withoutStaleTomorrow', () => {
+  it('takes "tomorrow" out of the window and keeps the rest', () => {
+    expect(withoutStaleTomorrow('Wear rain-appropriate gear (rain until 7am tomorrow)'))
+      .toBe('Wear rain-appropriate gear (rain until 7am)');
+  });
+
+  it('leaves a title with no day-ahead wording alone', () => {
+    expect(withoutStaleTomorrow('Put on sunscreen (sun 9am to 2pm)')).toBe('Put on sunscreen (sun 9am to 2pm)');
+    expect(withoutStaleTomorrow('Put on sunscreen')).toBe('Put on sunscreen');
   });
 });
