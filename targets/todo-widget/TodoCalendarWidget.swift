@@ -35,7 +35,6 @@ struct CalendarLine: Identifiable {
     let color: Color?
     /// A location, "Video call", or a task's category.
     let detail: String?
-    let taskId: String?
     /// An event with a video-call link; the medium card marks it with a camera glyph.
     var videoCall: Bool = false
 
@@ -247,8 +246,7 @@ func buildCalendarDays(_ calendar: WidgetCalendar) -> [CalendarDayModel] {
                 start: taskStart,
                 end: task.end.flatMap(isoDate),
                 color: nil,
-                detail: task.category,
-                taskId: task.id
+                detail: task.category
             )
         }
         let eventLines: [CalendarLine] = events.filter { !coversDay($0) }.map { event in
@@ -261,7 +259,6 @@ func buildCalendarDays(_ calendar: WidgetCalendar) -> [CalendarDayModel] {
                 end: event.end > event.start ? event.end : nil,
                 color: colorFor(event),
                 detail: detail,
-                taskId: nil,
                 videoCall: event.videoCall
             )
         }
@@ -303,7 +300,6 @@ func gallerySampleCalendarDays(now: Date = Date()) -> [CalendarDayModel] {
             end: minutes.map { start.addingTimeInterval(TimeInterval($0 * 60)) },
             color: color,
             detail: detail,
-            taskId: task ? id : nil,
             videoCall: video
         )
     }
@@ -834,20 +830,18 @@ struct CalendarWidgetEntryView: View {
         }
     }
 
-    /// A card that opens what it is: a task's editor, or the calendar on its day.
+    /// A card opens the calendar on its day, whether it is an event or a task.
     /// Inline rather than wrapped in a helper view: the shared header does the
     /// same, for WidgetKit's tap regions (see WidgetHeaderView).
     private func cardLink(_ line: CalendarLine, day: CalendarDayModel, palette: WidgetPalette, showsVideo: Bool = true) -> some View {
-        let destination = line.taskId.map { taskURL(id: $0) } ?? calendarURL(dayKey: day.key)
-        return Link(destination: destination) {
+        return Link(destination: calendarURL(dayKey: day.key)) {
             CalendarCardView(line: line, palette: palette, showsVideo: showsVideo)
         }
     }
 
-    /// The one-row line under "Nothing else today", opening the same places a card does.
+    /// The one-row line under "Nothing else today", opening the same place a card does.
     private func lineLink(_ line: CalendarLine, day: CalendarDayModel, palette: WidgetPalette) -> some View {
-        let destination = line.taskId.map { taskURL(id: $0) } ?? calendarURL(dayKey: day.key)
-        return Link(destination: destination) {
+        return Link(destination: calendarURL(dayKey: day.key)) {
             CalendarLineView(line: line, palette: palette)
         }
     }
