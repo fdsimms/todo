@@ -1,8 +1,9 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { HoverTouchable } from './HoverTouchable';
 import { useColors } from '../theme/ThemeContext';
-import { font, fontWeight, interaction, spacing, type Colors } from '../theme';
+import { font, fontWeight, iconSize, interaction, spacing, type Colors } from '../theme';
 
 interface Props {
   /** The clock time to leave at, or "ASAP" once that has passed. */
@@ -51,7 +52,11 @@ export function TravelTripRow({ leave, leaveAsap, arriveAt, arriveLate, startsAt
         accessibilityHint="Choose how early to arrive"
       >
         <Text style={styles.label}>Arrive</Text>
-        <Text style={[styles.value, arriveLate && styles.warn]} numberOfLines={1}>{arriveAt}</Text>
+        <View style={styles.valueRow}>
+          <Text style={[styles.value, arriveLate && styles.warn]} numberOfLines={1}>{arriveAt}</Text>
+          {/* The only cell that opens a picker, so it says so. */}
+          <Ionicons name="chevron-down" size={iconSize.xs} color={arriveLate ? colors.warningText : colors.textSecondary} />
+        </View>
       </HoverTouchable>
       <View style={styles.cell}>
         <Text style={styles.label}>{startLabel}</Text>
@@ -72,6 +77,11 @@ function makeStyles(colors: Colors) {
     },
     cell: {
       gap: 1,
+    },
+    valueRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      columnGap: spacing.xxs,
     },
     label: {
       color: colors.textSecondary,

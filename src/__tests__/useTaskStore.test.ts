@@ -6848,6 +6848,14 @@ describe('checkTravelTasks', () => {
     expect(setTravelTaskHandled).toHaveBeenCalledWith({ [sourceId]: dentist().end });
   });
 
+  it('moves the reminder when the event\'s arrival preference changes', () => {
+    useTaskStore.getState().checkTravelTasks();
+    const prefs = { 'e-1': { mode: null, arriveEarlyMinutes: -15, originPlaceId: null, skip: false } };
+    useSettingsStore.getState.mockReturnValue(settings({ travelTaskHandled: { [sourceId]: dentist().end }, travelEventPrefs: prefs }));
+    useTaskStore.getState().checkTravelTasks();
+    expect(travelTasks()[0].reminderTime).toBe(new Date(2026, 9, 5, 13, 45, 0).toISOString());
+  });
+
   it('writes nothing for an event with no location', () => {
     useCalendarStore.getState.mockReturnValue({ events: [dentist({ location: '' })], loaded: true });
     useTaskStore.getState().checkTravelTasks();
