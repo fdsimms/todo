@@ -14,6 +14,7 @@ import { completedOnDay } from './allClear';
 import { dayKeyOf, dayKeyToDate, getDayStart, getLogicalDayKey } from './dateUtils';
 import { matchesWorkMode } from './workMode';
 import { beginVisibleAtPass, getVisibleAt, sunLocationOn } from './visibilityUtils';
+import { showsOnCalendar } from './generatedTasks';
 import { buildWidgetCalendar, type WidgetCalendar } from './widgetCalendar';
 import { buildDayBuckets, dayDetail, dayRows } from './calendarMonth';
 import { parseQuietTaps, planQuietTaps, quietDeferUpdates, tapsToRequeue, workoutHandOffTaps, type QuietTap, type QuietTapWorkouts } from './widgetQuietTaps';
@@ -851,7 +852,7 @@ function writeSnapshotNow(): void {
     dayEnd: addDays(getDayStart(now, dayResetTime), 1),
     upcoming: widgetUpcoming(tasks.deferredTasks().filter(notLocked), now),
     mealLogPrompt: settings.mealLogPrompt,
-    calendar: widgetCalendar(tasks.tasks.filter(notLocked).filter(inWork), now),
+    calendar: widgetCalendar(tasks.tasks.filter(notLocked).filter(inWork).filter(showsOnCalendar), now),
   };
 
   writeToNativeBridge(JSON.stringify(buildWidgetSnapshot(input)));

@@ -60,6 +60,7 @@ import { useFocusRefreshedRead } from '../hooks/useFocusRefreshedRead';
 import { usePullToSearch } from '../hooks/usePullToSearch';
 import { DayTimeline } from '../components/DayTimeline';
 import { MultiDayHeader, MultiDayTimeline, type MultiDayColumn } from '../components/MultiDayTimeline';
+import { showsOnCalendar } from '../utils/generatedTasks';
 import { buildDayTimeline, PLACEHOLDER_MINUTES } from '../utils/dayTimeline';
 import { otherCopiesOf } from '../utils/mergeCalendarEvents';
 import { sunLocationOn } from '../utils/visibilityUtils';
@@ -194,7 +195,8 @@ export function CalendarScreen() {
   );
 
   // ==== stores and screen state ====
-  const allTasks = useWorkModeTasks(useWithoutLockedTasks(useTaskStore(s => s.tasks)));
+  const workModeTasks = useWorkModeTasks(useWithoutLockedTasks(useTaskStore(s => s.tasks)));
+  const allTasks = useMemo(() => workModeTasks.filter(showsOnCalendar), [workModeTasks]);
   const completeTask = useTaskStore(s => s.completeTask);
   const uncompleteTask = useTaskStore(s => s.uncompleteTask);
   const weekStartsOn = useSettingsStore(s => s.weekStartsOn);
