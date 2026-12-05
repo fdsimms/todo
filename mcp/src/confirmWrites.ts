@@ -179,6 +179,7 @@ const FIELD_NAMES: Record<string, string> = {
   supplyCount: 'supply left', supplyUnit: 'supply unit', supplyRefillCount: 'refill amount',
   supplyReorderAt: 'reorder at', supplyLeadDays: 'delivery days',
   deliverableValue: 'answer', deliverableWhy: 'reason for the answer', deliverableRevisitIf: 'revisit if',
+  alarmLink: 'linked alarm', alarmLinkLeavesOpen: 'stays open once the alarm is set',
   weatherWait: 'waits for weather', linkUrl: 'link', phoneNumber: 'phone number', emailAddress: 'email', location: 'location',
   personIds: 'people', deadlineTime: 'deadline time', vacationPause: 'hidden on vacation', pinEachOccurrence: 'pin each occurrence',
   slipAllowance: 'slips allowed', targetUnit: 'target unit', allowOvershoot: 'allow going over the target', coinsPerTap: 'coins on every tap', quotaAlwaysVisible: 'always visible', quotaRestAfterLog: 'hide for the rest of the day after logging', quotaPeriod: 'target period',
