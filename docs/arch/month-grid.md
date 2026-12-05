@@ -80,9 +80,10 @@ completions, which made it read as one more task list. What it does now:
   one, which read as a long timed event's rail and was taken out.
 - **Week** is `MultiDayTimeline` with seven columns (`narrow`), the week holding the selected day from
   `weekStartsOn` (so its days are always inside the grid's range), paged a week at a time. Overlaps
-  always split the column into side-by-side lanes, as Google Calendar does, never a cascade and never
-  a hidden "+N" count: a column is about 50pt, so a crowded run gets thin lanes, but every event
-  stays on screen and tappable. Blocks carry no times or location (the grid is the time), the weekday
+  cascade as in 3 Day but with an 8pt step (`NARROW_CASCADE_STEP`), since a column is about 50pt and
+  22pt would leave a covered block 28pt of title. A run that `cascadeEntries` marks `split` (a later
+  start within 20 minutes, or deeper than three) falls back to side-by-side lanes, so every event
+  stays on screen and tappable, with no hidden "+N" count. Blocks carry no times or location (the grid is the time), the weekday
   sits over the date, and the captions above the axis are bare counts.
 - **A long entry is a rail, in Day and 3 Day** (`TimelineEntry.rail`, `assignRails`): one of four
   hours or more (`RAIL_MIN_MINUTES`; an on-call shift, a workday) is a one-line header at its start and
