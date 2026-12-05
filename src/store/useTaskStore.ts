@@ -535,6 +535,7 @@ import {
   weatherWindowFor,
   describeWeatherWindow,
   weatherTaskTitle,
+  withoutStaleTomorrow,
   weatherRuleIdOf,
   WEATHER_AHEAD_FROM_HOUR,
   WEATHER_LINK_URL,
@@ -8748,7 +8749,17 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
       if (considered && !existing) return false;
       // A row the other phone wrote is its forecast's, for wherever that
       // phone is; this phone's forecast neither drops nor retitles it.
-      if (existing && !writtenHere.has(sourceId)) return false;
+      if (existing && !writtenHere.has(sourceId)) {
+        // Except the one word that goes stale by itself: a row the other phone
+        // wrote last evening says "tomorrow" and is dated today once the day
+        // rolls over, and only that phone's own check would ever retitle it.
+        // The window in it stays the other phone's.
+        if (!tomorrow) {
+          const title = withoutStaleTomorrow(existing.title);
+          if (title !== existing.title) get().updateTask(existing.id, { title }, { skipPostponeCount: true });
+        }
+        return false;
+      }
       const category = ruleCategoryFor(rule, settings.weatherTaskCategory);
       // A row this rule already wrote that the forecast no longer backs goes,
       // rather than staying as it was written. Last evening's "cold 5am to 8am
