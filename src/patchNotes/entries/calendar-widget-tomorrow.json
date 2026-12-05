@@ -1,1 +1,4 @@
-{ "message": "The medium Calendar widget now lists tomorrow's first events, and its all-day event, once today is finished.", "date": "2026-10-26" }
+{
+  "message": "The medium Calendar widget now lists tomorrow's events under today's when there is room, and the task count reads \"16 tasks\" instead of \"16 untimed tasks\"",
+  "date": "2026-12-05"
+}
