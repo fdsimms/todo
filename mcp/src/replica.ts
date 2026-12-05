@@ -4171,8 +4171,15 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
       throw new Error('Rewards are switched off in the app. Turn them on with update_settings (rewardsEnabled: true) if the person wants them.');
     }
   };
+  // Every read of an unlock goes through this, so a change held for a day that has
+  // arrived is in place (`settleUnlock`). Writes start from these and store the settled row.
+  const settledUnlocks = (): RewardUnlock[] => {
+    const { settleUnlock } = require('../../src/utils/rewardUnlocks') as typeof import('../../src/utils/rewardUnlocks'); // eslint-disable-line @typescript-eslint/no-require-imports
+    const key = dates.getLogicalDayKey(new Date(), useSettingsStore.getState().dayResetTime);
+    return db.dbGetAllRewardUnlocks().map(u => settleUnlock(u, key));
+  };
   const requireUnlock = (id: string): RewardUnlock => {
-    const unlock = db.dbGetAllRewardUnlocks().find(u => u.id === id);
+    const unlock = settledUnlocks().find(u => u.id === id);
     if (!unlock) throw new Error(`No unlock with id ${id}. get_rewards lists them.`);
     return unlock;
   };
@@ -4205,7 +4212,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
       if (!habit || !rewardGuard.isGuardableHabit(habit)) throw new Error(`No live "Avoid this" habit with id ${draft.guardsTaskId}.`);
       const byReward = db.dbGetAllRewards().find(r => r.guardsTaskId === habit.id && rewardGuard.canGuard(r));
       if (byReward) throw new Error(`"${habit.title}" is already linked to the reward "${byReward.title}". A habit has one link.`);
-      const byUnlock = db.dbGetAllRewardUnlocks().find(u => u.id !== selfId && u.guardsTaskId === habit.id);
+      const byUnlock = settledUnlocks().find(u => u.id !== selfId && u.guardsTaskId === habit.id);
       if (byUnlock) throw new Error(`"${habit.title}" is already linked to the unlock "${byUnlock.title}". A habit has one link.`);
     }
   };
@@ -7050,7 +7057,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
       // Same rule as the app's deleteTask: a required task of a locked unlock stays.
       if (useSettingsStore.getState().rewardsEnabled) {
         const unlockLib = require('../../src/utils/rewardUnlocks') as typeof import('../../src/utils/rewardUnlocks');
-        const lock = unlockLib.lockedUnlockNeeding(task, tasks(), db.dbGetAllRewardUnlocks(), replica.unlockWorld());
+        const lock = unlockLib.lockedUnlockNeeding(task, tasks(), settledUnlocks(), replica.unlockWorld());
         if (lock) throw new Error(`"${task.title}" is needed by "${lock.title}", which is locked until today's work is done, so it can't be deleted yet. Delete it once the unlock opens.`);
       }
       const subtasks = tasks().filter(t => t.parentId === id);
@@ -8810,10 +8817,10 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
           db.dbUpdateTemplate({ ...template, items: template.items.map(i => (i.category === from ? { ...i, category: to } : i)) });
         }
         // An unlock's leave-out list names categories too.
-        const { renameInIgnoreList } = require('../../src/utils/rewardUnlocks') as typeof import('../../src/utils/rewardUnlocks'); // eslint-disable-line @typescript-eslint/no-require-imports
+        const { renameCategoryInUnlock } = require('../../src/utils/rewardUnlocks') as typeof import('../../src/utils/rewardUnlocks'); // eslint-disable-line @typescript-eslint/no-require-imports
         for (const unlock of db.dbGetAllRewardUnlocks()) {
-          const ignoreList = renameInIgnoreList(unlock.ignoreList, from, to);
-          if (ignoreList !== unlock.ignoreList) db.dbUpsertRewardUnlock({ ...unlock, ignoreList });
+          const renamed = renameCategoryInUnlock(unlock, from, to);
+          if (renamed !== unlock) db.dbUpsertRewardUnlock(renamed);
         }
         categoryStore.renameGeneratedCategorySettings(from, to);
         const settings = useSettingsStore.getState();
@@ -9137,7 +9144,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
       return {
         entries: rewards.sortCoinEntries(db.dbGetAllCoinEntries()),
         rewards: [...db.dbGetAllRewards()].sort((a, b) => a.cost - b.cost || (a.createdAt < b.createdAt ? -1 : 1)),
-        unlocks: db.dbGetAllRewardUnlocks(),
+        unlocks: settledUnlocks(),
       };
     },
 
@@ -9309,15 +9316,16 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
       const current = requireUnlock(id);
       // The code is the phone's: whatever a patch says, it stays as it was.
       const { pin: _ignored, ...allowed } = patch as Partial<UnlockInput> & { pin?: unknown };
-      const clean = unlockLib.cleanUnlockDraft({ ...current, ...allowed, pin: current.pin });
-      if (!clean.title) throw new Error('An unlock needs a name.');
-      checkUnlockLinks(clean, id, current.ignoreList);
-      // Same rule as the app's form: a locked unlock can't be made easier to open.
-      if (unlockLib.statusOfUnlock(current, replica.unlockWorld()).status.kind === 'locked') {
-        const loosenings = unlockLib.unlockLooseningsOf(current, clean);
-        if (loosenings.length > 0) throw new Error(`"${current.title}" is locked until today's work is done, so you can't ${unlockLib.joinPhrases(loosenings)} yet. Make the other changes now and this one once it's unlocked.`);
-      }
-      const next: RewardUnlock = { ...current, ...clean };
+      // A patch starts from what was last asked for, held changes included.
+      const wanted = unlockLib.cleanUnlockDraft({ ...unlockLib.withPendingChange(current), ...allowed, pin: current.pin });
+      if (!wanted.title) throw new Error('An unlock needs a name.');
+      checkUnlockLinks(wanted, id, current.ignoreList);
+      // A locked unlock can't be made easier to open today: such a change is saved
+      // and counts from tomorrow (the app's form does the same), except dropping its app block.
+      const locked = unlockLib.statusOfUnlock(current, replica.unlockWorld()).status.kind === 'locked';
+      const plan = unlockLib.planUnlockEdit(current, wanted, locked, dates.getLogicalTomorrowKey(new Date(), useSettingsStore.getState().dayResetTime));
+      if (plan.refused.length > 0) throw new Error(`"${current.title}" is locked until today's work is done, so you can't ${unlockLib.joinPhrases(plan.refused)} yet. Do it once it's unlocked.`);
+      const next: RewardUnlock = { ...current, ...plan.fields, pendingChange: plan.pendingChange };
       db.dbUpsertRewardUnlock(next);
       refresh();
       return next;

@@ -95,6 +95,21 @@ export interface SerializedUnlock {
   linkedHabitId?: string;
   /** It keeps a code (a parental controls PIN) for the person. The code itself is never shown here. */
   hasCode?: true;
+  /**
+   * A change that would have made it easier to open, saved while it was locked and
+   * counting from `from` (a day, `YYYY-MM-DD`), not today. The fields above are what
+   * counts now. Named as the tool's inputs are.
+   */
+  startsCounting?: {
+    from: string;
+    unlocksAtPct?: number;
+    alsoNeedsTaskIds?: string[];
+    freeOnWeekends?: boolean;
+    freeOnVacation?: boolean;
+    ignoreTasksStartingAfter?: string | null;
+    leaveOut?: { categories: string[]; stackIds: string[]; projectIds: string[] } | null;
+    linkedHabitId?: string | null;
+  };
   /** It blocks a group of apps on the phone while locked. Which group is the phone's to set, not Claude's. */
   blocksAppsWhileLocked?: true;
 }
@@ -495,6 +510,21 @@ function serializeUnlock(
     ...(habit ? { linkedHabit: replica.displayTitle(habit), linkedHabitId: habit.id } : {}),
     ...(u.pin ? { hasCode: true as const } : {}),
     ...(u.blockGroupId ? { blocksAppsWhileLocked: true as const } : {}),
+    ...(u.pendingChange ? { startsCounting: serializePendingChange(u.pendingChange) } : {}),
+  };
+}
+
+function serializePendingChange(held: NonNullable<RewardUnlock['pendingChange']>): NonNullable<SerializedUnlock['startsCounting']> {
+  const f = held.fields;
+  return {
+    from: held.from,
+    ...(f.sharePct !== undefined ? { unlocksAtPct: f.sharePct } : {}),
+    ...(f.requiredTaskIds !== undefined ? { alsoNeedsTaskIds: f.requiredTaskIds } : {}),
+    ...(f.freeOnWeekends !== undefined ? { freeOnWeekends: f.freeOnWeekends } : {}),
+    ...(f.freeOnVacation !== undefined ? { freeOnVacation: f.freeOnVacation } : {}),
+    ...(f.ignoreAfter !== undefined ? { ignoreTasksStartingAfter: f.ignoreAfter } : {}),
+    ...(f.ignoreList !== undefined ? { leaveOut: f.ignoreList } : {}),
+    ...(f.guardsTaskId !== undefined ? { linkedHabitId: f.guardsTaskId } : {}),
   };
 }
 

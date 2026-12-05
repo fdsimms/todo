@@ -23,6 +23,10 @@ import {
   joinPhrases,
   lockedUnlockNeeding,
   unlockLooseningsOf,
+  planUnlockEdit,
+  settleUnlock,
+  withPendingChange,
+  renameCategoryInUnlock,
   unlockStatus,
   unlockWorkBreakdown,
   workCoinsToday,
@@ -255,6 +259,76 @@ describe('unlockLooseningsOf', () => {
     expect(joinPhrases(['a'])).toBe('a');
     expect(joinPhrases(['a', 'b'])).toBe('a or b');
     expect(joinPhrases(['a', 'b', 'c'])).toBe('a, b or c');
+  });
+});
+
+describe('editing a locked unlock', () => {
+  const stored = { title: 'Switch', glyph: null, sharePct: 80, requiredTaskIds: ['a'], playMinutes: 120, freeOnWeekends: false, freeOnVacation: false, ignoreAfter: null, ignoreList: null, guardsTaskId: null, blockGroupId: null, pin: null };
+  const list = (categories: string[]) => ({ categories, stackIds: [], projectIds: [] });
+  const TOMORROW = '2026-11-05';
+  const row = (pendingChange: RewardUnlock['pendingChange']): RewardUnlock => ({
+    ...stored, id: 'u', createdAt: '2026-11-01T00:00:00.000Z', playDay: null, playUsedMs: 0, playExtraMs: 0, playStartedAt: null, pendingChange,
+  });
+
+
+  it('applies everything at once when it is open', () => {
+    const plan = planUnlockEdit(stored, { ...stored, sharePct: 40, ignoreList: list(['Leave By']) }, false, TOMORROW);
+    expect(plan.fields).toMatchObject({ sharePct: 40, ignoreList: list(['Leave By']) });
+    expect(plan.pendingChange).toBeNull();
+  });
+
+  it('holds an easier change for tomorrow and keeps today as it was', () => {
+    const plan = planUnlockEdit(stored, { ...stored, ignoreList: list(['Leave By', 'Evening Tasks']) }, true, TOMORROW);
+    expect(plan.fields.ignoreList).toBeNull();
+    expect(plan.pendingChange).toEqual({ from: TOMORROW, fields: { ignoreList: list(['Leave By', 'Evening Tasks']) } });
+    expect(plan.deferred).toEqual(['leave out more categories, stacks or projects']);
+    expect(plan.refused).toEqual([]);
+  });
+
+  it('applies the rest of the edit now', () => {
+    const plan = planUnlockEdit(stored, { ...stored, title: 'Switch 2', sharePct: 90, requiredTaskIds: ['a', 'b'], freeOnWeekends: true }, true, TOMORROW);
+    expect(plan.fields).toMatchObject({ title: 'Switch 2', sharePct: 90, requiredTaskIds: ['a', 'b'], freeOnWeekends: false });
+    expect(plan.pendingChange).toEqual({ from: TOMORROW, fields: { freeOnWeekends: true } });
+  });
+
+  it('holds back only the easier half of a list change', () => {
+    const before = { ...stored, requiredTaskIds: ['a', 'b'], ignoreList: list(['X', 'Y']) };
+    const plan = planUnlockEdit(before, { ...before, requiredTaskIds: ['b', 'c'], ignoreList: list(['Y', 'Z']) }, true, TOMORROW);
+    // A requirement added counts now and the one dropped stays; a place taken off goes now and the one added waits.
+    expect(plan.fields.requiredTaskIds).toEqual(['a', 'b', 'c']);
+    expect(plan.fields.ignoreList).toEqual(list(['Y']));
+    expect(plan.pendingChange?.fields).toEqual({ requiredTaskIds: ['b', 'c'], ignoreList: list(['Y', 'Z']) });
+  });
+
+  it('holds nothing when the edit is only harder, and drops a held change that was undone', () => {
+    expect(planUnlockEdit(stored, { ...stored, sharePct: 90 }, true, TOMORROW).pendingChange).toBeNull();
+    const held = row({ from: TOMORROW, fields: { sharePct: 50 } });
+    const undone = planUnlockEdit(held, { ...withPendingChange(held), sharePct: 80 }, true, TOMORROW);
+    expect(undone.pendingChange).toBeNull();
+  });
+
+  it('refuses dropping the app block, which is device-local and so cannot be held', () => {
+    const plan = planUnlockEdit({ ...stored, blockGroupId: 'g' }, { ...stored, blockGroupId: null }, true, TOMORROW);
+    expect(plan.refused).toEqual(['stop blocking its apps']);
+  });
+
+  it('settles a held change from its day on, and never before', () => {
+    const held = row({ from: TOMORROW, fields: { sharePct: 50, ignoreList: list(['Leave By']) } });
+    expect(settleUnlock(held, '2026-11-04')).toBe(held);
+    expect(settleUnlock(held, TOMORROW)).toMatchObject({ sharePct: 50, ignoreList: list(['Leave By']), pendingChange: null });
+    expect(settleUnlock(held, '2026-12-01').sharePct).toBe(50);
+  });
+
+  it('shows a held change as what was asked for', () => {
+    expect(withPendingChange(row({ from: TOMORROW, fields: { sharePct: 50 } })).sharePct).toBe(50);
+    const none = row(null);
+    expect(withPendingChange(none)).toBe(none);
+  });
+
+  it('follows a category rename into a held list', () => {
+    const held = row({ from: TOMORROW, fields: { ignoreList: list(['Hobbies']) } });
+    expect(renameCategoryInUnlock(held, 'Hobbies', 'Play').pendingChange?.fields.ignoreList).toEqual(list(['Play']));
+    expect(renameCategoryInUnlock(held, 'Other', 'Play')).toBe(held);
   });
 });
 

@@ -1,4 +1,4 @@
-import type { CoinEntry, RewardUnlock, Task, UnlockIgnoreList } from '../types';
+import type { CoinEntry, RewardUnlock, Task, UnlockIgnoreList, UnlockPendingChange } from '../types';
 import { addDays } from 'date-fns/addDays';
 import { baseCoinsFor, bountyCoinsFor, cleanRewardGlyph, isBalanceReset } from './rewards';
 import { isNegativeTask } from './negativeHabits';
@@ -106,6 +106,22 @@ export function renameInIgnoreList<T extends UnlockIgnoreList | null | undefined
   return { ...list, categories: Array.from(new Set(list.categories.map(c => (c === from ? to : c)))) } as T;
 }
 
+/**
+ * The unlock after a category rename: the leave-out list and a held change's
+ * list both follow it. The same object when neither names the category.
+ */
+export function renameCategoryInUnlock<T extends RewardUnlock>(unlock: T, from: string, to: string): T {
+  const ignoreList = renameInIgnoreList(unlock.ignoreList, from, to);
+  const held = unlock.pendingChange;
+  const heldList = renameInIgnoreList(held?.fields.ignoreList, from, to);
+  if (ignoreList === unlock.ignoreList && heldList === held?.fields.ignoreList) return unlock;
+  return {
+    ...unlock,
+    ignoreList,
+    ...(held ? { pendingChange: { ...held, fields: { ...held.fields, ...(held.fields.ignoreList !== undefined ? { ignoreList: heldList } : {}) } } } : {}),
+  };
+}
+
 /** Whether the unlock's leave-out list names where `task` is filed. */
 export function isIgnoredByList(task: Pick<Task, 'category' | 'groupId' | 'projectId'>, list: UnlockIgnoreList | null | undefined): boolean {
   if (!list) return false;
@@ -139,33 +155,140 @@ export function cleanUnlockDraft(draft: UnlockDraft): UnlockDraft {
 
 // ==== Editing a locked unlock ====
 
+type DeferrableField = keyof UnlockPendingChange['fields'];
+
+/**
+ * Each change that would make an unlock easier to open: the field it is on, how
+ * to say it ("you can't ___ today"), whether `after` is easier than `before`,
+ * and what to keep for today instead (`today`, only for a field where part of
+ * the edit is not easier: adding a requirement while dropping another).
+ * Anything that only makes it harder (a higher share, another required task)
+ * is not here, nor is a name, glyph, play time or code, which don't decide
+ * whether it opens.
+ */
+const EASIER: readonly {
+  field: DeferrableField;
+  phrase: string;
+  easier: (before: UnlockDraft, after: UnlockDraft) => boolean;
+  today?: (before: UnlockDraft, after: UnlockDraft) => UnlockPendingChange['fields'];
+}[] = [
+  {
+    field: 'sharePct',
+    phrase: 'lower the percentage',
+    easier: (b, a) => cleanUnlockSharePct(a.sharePct) < cleanUnlockSharePct(b.sharePct),
+  },
+  {
+    field: 'requiredTaskIds',
+    phrase: 'remove a task from Also needs',
+    easier: (b, a) => b.requiredTaskIds.some(id => !a.requiredTaskIds.includes(id)),
+    // Today it keeps everything it needed and takes on what was added.
+    today: (b, a) => ({ requiredTaskIds: Array.from(new Set([...b.requiredTaskIds, ...a.requiredTaskIds])) }),
+  },
+  {
+    field: 'freeOnWeekends',
+    phrase: 'open it all weekend',
+    easier: (b, a) => !b.freeOnWeekends && a.freeOnWeekends,
+  },
+  {
+    field: 'freeOnVacation',
+    phrase: 'open it all vacation',
+    easier: (b, a) => !b.freeOnVacation && a.freeOnVacation,
+  },
+  {
+    // A cutoff only shrinks what is owed, so setting one or moving it earlier is easier.
+    field: 'ignoreAfter',
+    phrase: 'ignore tasks that start later in the day',
+    easier: (b, a) => {
+      const before = cleanIgnoreAfter(b.ignoreAfter);
+      const after = cleanIgnoreAfter(a.ignoreAfter);
+      return !!after && (!before || after < before);
+    },
+  },
+  {
+    // Leaving a place out only shrinks what is owed, so adding to the list is easier; taking from it is not.
+    field: 'ignoreList',
+    phrase: 'leave out more categories, stacks or projects',
+    easier: (b, a) => {
+      const was = cleanIgnoreList(b.ignoreList);
+      const now = cleanIgnoreList(a.ignoreList);
+      const addedTo = (key: keyof UnlockIgnoreList) => (now?.[key] ?? []).some(x => !(was?.[key] ?? []).includes(x));
+      return addedTo('categories') || addedTo('stackIds') || addedTo('projectIds');
+    },
+    // Today it leaves out only what it already did, minus anything taken off.
+    today: (b, a) => {
+      const was = cleanIgnoreList(b.ignoreList);
+      const now = cleanIgnoreList(a.ignoreList);
+      const kept = (key: keyof UnlockIgnoreList) => (was?.[key] ?? []).filter(x => (now?.[key] ?? []).includes(x));
+      return { ignoreList: cleanIgnoreList({ categories: kept('categories'), stackIds: kept('stackIds'), projectIds: kept('projectIds') }) };
+    },
+  },
+  {
+    field: 'guardsTaskId',
+    phrase: 'unlink its habit',
+    easier: (b, a) => !!b.guardsTaskId && b.guardsTaskId !== (a.guardsTaskId || null),
+  },
+];
+
+/** What dropping or swapping the blocked group would be called. Device-local, so it is refused, not held back. */
+const UNBLOCK_PHRASE = 'stop blocking its apps';
+
 /**
  * What a change to a locked unlock would do to make it easier to open, as
- * phrases for "you can't ___ while it's locked". Anything that only makes it
- * harder (a higher share, another required task) is not listed, nor is a name,
- * glyph, play time or code, which don't decide whether it opens. The app's form
- * and the MCP server both call this, so asking Claude isn't a way round it.
+ * phrases for "you can't ___ while it's locked". The MCP server's refusal and
+ * the form's note both read it, so asking Claude isn't a way round it.
  */
 export function unlockLooseningsOf(before: UnlockDraft, after: UnlockDraft): string[] {
-  const out: string[] = [];
-  if (cleanUnlockSharePct(after.sharePct) < cleanUnlockSharePct(before.sharePct)) out.push('lower the percentage');
-  const kept = new Set(after.requiredTaskIds);
-  if (before.requiredTaskIds.some(id => !kept.has(id))) out.push('remove a task from Also needs');
-  if (!before.freeOnWeekends && after.freeOnWeekends) out.push('open it all weekend');
-  if (!before.freeOnVacation && after.freeOnVacation) out.push('open it all vacation');
-  // A cutoff only shrinks what is owed, so setting one or moving it earlier is easier.
-  const beforeCut = cleanIgnoreAfter(before.ignoreAfter);
-  const afterCut = cleanIgnoreAfter(after.ignoreAfter);
-  if (afterCut && (!beforeCut || afterCut < beforeCut)) out.push('ignore tasks that start later in the day');
-  // Leaving a place out only shrinks what is owed, so adding to the list is easier; taking from it is not.
-  const was = cleanIgnoreList(before.ignoreList);
-  const now = cleanIgnoreList(after.ignoreList);
-  const addedTo = (key: keyof UnlockIgnoreList) => (now?.[key] ?? []).some(x => !(was?.[key] ?? []).includes(x));
-  if (addedTo('categories') || addedTo('stackIds') || addedTo('projectIds')) out.push('leave out more categories, stacks or projects');
-  if (before.guardsTaskId && before.guardsTaskId !== (after.guardsTaskId || null)) out.push('unlink its habit');
+  const out = EASIER.filter(e => e.easier(before, after)).map(e => e.phrase);
   // Dropping or swapping the blocked group would lift the block the lock was set with.
-  if (before.blockGroupId && before.blockGroupId !== (after.blockGroupId || null)) out.push('stop blocking its apps');
+  if (before.blockGroupId && before.blockGroupId !== (after.blockGroupId || null)) out.push(UNBLOCK_PHRASE);
   return out;
+}
+
+/**
+ * What saving `wanted` over a stored unlock does. Open, or only harder to open:
+ * all of it now. Locked and easier: the parts that aren't easier now, the easier
+ * parts held in `pendingChange` for the next logical day (`tomorrowKey`), so the
+ * edit can never help the lock it was made against. `refused` is the one thing
+ * that can't be held back, dropping its app-block group (`blockGroupId` is
+ * device-local, and a held change would sync). `deferred` says what is waiting,
+ * for the form and the MCP server to tell the person.
+ */
+export function planUnlockEdit(
+  stored: UnlockDraft,
+  wanted: UnlockDraft,
+  locked: boolean,
+  tomorrowKey: string,
+): { fields: UnlockDraft; pendingChange: UnlockPendingChange | null; deferred: string[]; refused: string[] } {
+  const clean = cleanUnlockDraft(wanted);
+  if (!locked) return { fields: clean, pendingChange: null, deferred: [], refused: [] };
+  const refused = stored.blockGroupId && stored.blockGroupId !== (clean.blockGroupId || null) ? [UNBLOCK_PHRASE] : [];
+  const fields: UnlockDraft = { ...clean };
+  const held: UnlockPendingChange['fields'] = {};
+  const deferred: string[] = [];
+  for (const e of EASIER) {
+    if (!e.easier(stored, clean)) continue;
+    Object.assign(held, { [e.field]: clean[e.field] });
+    Object.assign(fields, e.today ? e.today(stored, clean) : { [e.field]: stored[e.field] });
+    deferred.push(e.phrase);
+  }
+  return { fields, pendingChange: deferred.length > 0 ? { from: tomorrowKey, fields: held } : null, deferred, refused };
+}
+
+/** The unlock as the person last asked for it: what is stored, with the held changes in place. For the form and for a patch to start from. */
+export function withPendingChange<T extends RewardUnlock>(unlock: T): T {
+  return unlock.pendingChange ? { ...unlock, ...unlock.pendingChange.fields } : unlock;
+}
+
+/**
+ * The unlock as it stands on the logical day `todayKey`: a held change that has
+ * come due is in place and no longer held, anything else is the same object.
+ * Read, never written: every device and the MCP server settle the same row the
+ * same way, so nothing has to run at midnight, and the next real edit stores it.
+ */
+export function settleUnlock<T extends RewardUnlock>(unlock: T, todayKey: string): T {
+  const held = unlock.pendingChange;
+  if (!held || todayKey < held.from) return unlock;
+  return { ...unlock, ...held.fields, pendingChange: null };
 }
 
 /** "a", "a or b", "a, b or c". */

@@ -18,7 +18,7 @@ import { font, fontWeight, iconSize, interaction, radius, spacing, type Colors }
 import { haptics } from '../utils/haptics';
 import { animateLayout } from '../utils/layoutAnimation';
 import { confirmDelete } from '../utils/confirmDelete';
-import { formatHHMM, getCurrentDayStart, getLogicalDayKey } from '../utils/dateUtils';
+import { formatHHMM, getCurrentDayStart, getLogicalDayKey, getLogicalTomorrowKey } from '../utils/dateUtils';
 import { hhmmToDate } from '../utils/clockTime';
 import { displayTitleFor } from '../utils/visibilityUtils';
 import { MAX_GLYPH_CHARS } from '../utils/rewards';
@@ -34,7 +34,8 @@ import {
   joinPhrases,
   playState,
   statusOfUnlock,
-  unlockLooseningsOf,
+  planUnlockEdit,
+  withPendingChange,
 } from '../utils/rewardUnlocks';
 import { BUTTON_LABEL } from '../copy/shared';
 import { useClockTimeToken } from '../hooks/useClockTimeToken';
@@ -142,10 +143,12 @@ export function UnlocksSection({ tasks, entries, guardedByRewards }: Props) {
   const openDraft = (next: Draft, from?: RewardUnlock) => {
     haptics.tap();
     animateLayout();
-    setFields(from ? {
-      title: from.title, glyph: from.glyph, sharePct: from.sharePct, requiredTaskIds: from.requiredTaskIds,
-      playMinutes: from.playMinutes, freeOnWeekends: from.freeOnWeekends, freeOnVacation: from.freeOnVacation,
-      ignoreAfter: from.ignoreAfter ?? null, ignoreList: from.ignoreList ?? null, guardsTaskId: from.guardsTaskId, blockGroupId: from.blockGroupId ?? null, pin: from.pin,
+    // The form shows what was last asked for, so a change held for tomorrow is still on screen.
+    const asked = from ? withPendingChange(from) : null;
+    setFields(asked ? {
+      title: asked.title, glyph: asked.glyph, sharePct: asked.sharePct, requiredTaskIds: asked.requiredTaskIds,
+      playMinutes: asked.playMinutes, freeOnWeekends: asked.freeOnWeekends, freeOnVacation: asked.freeOnVacation,
+      ignoreAfter: asked.ignoreAfter ?? null, ignoreList: asked.ignoreList ?? null, guardsTaskId: asked.guardsTaskId, blockGroupId: asked.blockGroupId ?? null, pin: asked.pin,
     } : EMPTY_DRAFT);
     setDraft(next);
   };
@@ -153,16 +156,17 @@ export function UnlocksSection({ tasks, entries, guardedByRewards }: Props) {
     animateLayout();
     setDraft(null);
   };
-  // A locked unlock can be made harder to open but not easier: lowering the
-  // share or dropping a requirement would be a way round it.
+  // A locked unlock can't be opened by editing it: a change that makes it easier
+  // to open is saved and counts from tomorrow (`planUnlockEdit`). Only dropping its
+  // app block can't be held back, so that one blocks Save.
   const editingUnlock = editingId ? unlocks.find(u => u.id === editingId) : undefined;
   const editingLocked = !!editingUnlock && statusOfUnlock(editingUnlock, world).status.kind === 'locked';
-  const loosenings = editingUnlock && editingLocked ? unlockLooseningsOf(editingUnlock, fields) : [];
-  const canSave = fields.title.trim().length > 0 && loosenings.length === 0;
+  const plan = editingUnlock && editingLocked ? planUnlockEdit(editingUnlock, fields, true, getLogicalTomorrowKey(new Date(), dayResetTime)) : null;
+  const canSave = fields.title.trim().length > 0 && (plan?.refused.length ?? 0) === 0;
   const save = () => {
     if (!canSave || !draft) return;
     haptics.success();
-    if (draft.mode === 'edit') useUnlockStore.getState().updateUnlock(draft.id, fields);
+    if (draft.mode === 'edit') useUnlockStore.getState().updateUnlock(draft.id, fields, editingLocked);
     else useUnlockStore.getState().addUnlock(fields);
     closeDraft();
   };
@@ -438,8 +442,11 @@ export function UnlocksSection({ tasks, entries, guardedByRewards }: Props) {
         </FormField>
         )}
 
-        {loosenings.length > 0 && (
-          <Text style={styles.meta}>{`While it’s locked you can’t ${joinPhrases(loosenings)}. You can once it’s unlocked.`}</Text>
+        {plan && plan.refused.length > 0 && (
+          <Text style={styles.meta}>{`While it’s locked you can’t ${joinPhrases(plan.refused)}. You can once it’s unlocked.`}</Text>
+        )}
+        {plan && plan.deferred.length > 0 && (
+          <Text style={styles.meta}>{`While it’s locked, changes that ${joinPhrases(plan.deferred)} start tomorrow.`}</Text>
         )}
 
         {draft?.mode === 'edit' && (() => {
@@ -577,7 +584,6 @@ export function UnlocksSection({ tasks, entries, guardedByRewards }: Props) {
         onClose={() => setLeaveOutOpen(false)}
         value={fields.ignoreList ?? null}
         onChange={next => set('ignoreList', next)}
-        addingRefused={editingLocked}
       />
       <UnlockWorkSheet
         visible={whatCountsOpen}

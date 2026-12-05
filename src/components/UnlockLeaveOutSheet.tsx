@@ -23,8 +23,6 @@ interface Props {
   value: UnlockIgnoreList | null;
   /** Called on every tap, so there is nothing staged to lose on a swipe away. */
   onChange: (next: UnlockIgnoreList | null) => void;
-  /** Adding is refused while the unlock is locked, so those chips say so instead of going dead. */
-  addingRefused: boolean;
 }
 
 type Kind = keyof UnlockIgnoreList;
@@ -37,7 +35,7 @@ const EMPTY: UnlockIgnoreList = { categories: [], stackIds: [], projectIds: [] }
  * person thinking "my evening routine" doesn't know which of the three it is.
  * Chips toggle on tap and commit at once; Done only closes.
  */
-export function UnlockLeaveOutSheet({ visible, onClose, value, onChange, addingRefused }: Props) {
+export function UnlockLeaveOutSheet({ visible, onClose, value, onChange }: Props) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const filter = useFilterField();
@@ -57,7 +55,6 @@ export function UnlockLeaveOutSheet({ visible, onClose, value, onChange, addingR
   const matches = (text: string) => !q || text.toLowerCase().includes(q);
   const toggle = (kind: Kind, key: string) => {
     const has = list[kind].includes(key);
-    if (!has && addingRefused) return;
     haptics.tap();
     const next = { ...list, [kind]: has ? list[kind].filter(x => x !== key) : [...list[kind], key] };
     onChange(next.categories.length + next.stackIds.length + next.projectIds.length > 0 ? next : null);
@@ -97,11 +94,11 @@ export function UnlockLeaveOutSheet({ visible, onClose, value, onChange, addingR
                         onPress={() => toggle(kind, o.key)}
                         activeOpacity={interaction.activeOpacity}
                         accessibilityRole="button"
-                        accessibilityState={{ selected: on, disabled: !on && addingRefused }}
+                        accessibilityState={{ selected: on }}
                         accessibilityLabel={`${on ? 'Stop leaving out' : 'Leave out'} ${o.label}`}
                       >
                         {on ? <Ionicons name="checkmark" size={iconSize.xs} color={colors.onAccent} /> : null}
-                        <Text style={[styles.chipText, on && styles.chipTextOn, !on && addingRefused && styles.chipTextDim]} numberOfLines={1}>{o.label}</Text>
+                        <Text style={[styles.chipText, on && styles.chipTextOn]} numberOfLines={1}>{o.label}</Text>
                       </HoverTouchable>
                     );
                   })}
@@ -109,11 +106,7 @@ export function UnlockLeaveOutSheet({ visible, onClose, value, onChange, addingR
               </View>
             );
           })}
-          {addingRefused ? (
-            <Text style={styles.locked}>While it’s locked you can remove places but not add them. You can once it’s unlocked.</Text>
-          ) : (
-            <HelpText style={styles.hint}>Tasks in these don’t count toward the percentage, done or not.</HelpText>
-          )}
+          <HelpText style={styles.hint}>Tasks in these don’t count toward the percentage, done or not.</HelpText>
           <View style={styles.done}>
             <InlineAction label={BUTTON_LABEL.done} variant="neutral" onPress={() => { haptics.tap(); choose(() => filter.clear()); }} />
           </View>
@@ -155,8 +148,6 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   chipOn: { backgroundColor: colors.accentFill },
   chipText: { color: colors.text, fontSize: font.sm, flexShrink: 1 },
   chipTextOn: { color: colors.onAccent, fontWeight: fontWeight.semibold },
-  chipTextDim: { color: colors.textTertiary },
   hint: { color: colors.textSecondary, fontSize: font.xs, marginTop: spacing.md },
-  locked: { color: colors.textSecondary, fontSize: font.xs, marginTop: spacing.md },
   done: { flexDirection: 'row', justifyContent: 'flex-end', marginTop: spacing.md, marginBottom: spacing.sm },
 });

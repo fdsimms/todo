@@ -350,8 +350,8 @@ for the name, subtitle and progress, so a new line about a locked unlock goes th
   in a listed category, stack or project count as neither owed nor earned, for an evening stack or a
   hobby category. It hides nothing and changes no coins. Categories are stored by name, so
   `useTaskStore.renameCategory` (and the MCP replica's) rewrites the lists that name one; stacks and
-  projects are ids. **Adding to it is a loosening** (`unlockLooseningsOf`), so a locked unlock can
-  only drop entries, in the form and over MCP.
+  projects are ids. **Adding to it is a loosening** (`unlockLooseningsOf`), so while the unlock is
+  locked an added place counts from tomorrow, in the form and over MCP.
 - **Required tasks count on the days they're due**, matched by family (`occurrenceFamilyKey`) so a
   repeating task's later rows match. The Rewards screen moves each requirement to its family's newest
   row (`repointRequirements`), so the retention window purging the row it was set on doesn't lose it.
@@ -364,11 +364,21 @@ for the name, subtitle and progress, so a new line about a locked unlock goes th
   `liveActivity.ts`, behind the same `timerLiveActivity` setting), whose Done stops it
   (`play:` in `deepLinks.ts`). The store re-settles its notice from the rows on every load, so a
   timer started on another device or by the MCP server still rings here.
-- **A locked unlock can be made harder to open, never easier.** While its status is `locked`, the form
-  and the MCP server refuse a lower share, a dropped requirement, weekend or vacation opening switched
-  on, or an unlinked habit (`unlockLooseningsOf`), and refuse a delete. Without that, "edit it" was
-  the way past the lock. Once it is open, edits are free, which leaves loosening it while open as the
-  one way round; the lock only ever bound the day it was set against.
+- **Editing a locked unlock can't open it today.** While its status is `locked`, an edit that makes it
+  easier to open (a lower share, a dropped requirement, weekend or vacation opening switched on, a
+  cutoff set or moved earlier, more places left out, an unlinked habit; `unlockLooseningsOf`) is saved,
+  but only as `RewardUnlock.pendingChange`, which starts counting on the next logical day. Everything
+  else in the same edit counts now, and a list that is both added to and taken from is split
+  (`planUnlockEdit`). Without the hold, "edit it" was the way past the lock; refusing the edit instead
+  made the person wait until it opened to say what should count tomorrow, which is when they'd forgotten.
+  A held change is applied by reading, never by a write at midnight: `settleUnlock` is run when the store
+  loads and on a new day (`settlePending`, from the foreground catch-up) and in the MCP replica's reads
+  (`settledUnlocks`), so every device settles the same row the same way. Anything that edits an unlock
+  starts from `withPendingChange` (what was last asked for), the form included, and a category rename
+  follows into the held list (`renameCategoryInUnlock`). Dropping the app-block group is still refused,
+  since `block_group_id` is device-local and a held change would sync. Once it is open, edits are free,
+  which leaves loosening it while open as the one way round; the lock only ever bound the day it was set
+  against. A delete is refused while it is locked.
 - **A required task of a locked unlock can't be deleted either.** Deleting it would drop the requirement
   the same way, so `deleteTask` refuses while the unlock is locked (`lockedUnlockNeeding`), and the MCP
   replica does the same. Internal tidy-up passes (generated-task sync, the expiry sweep) pass
@@ -378,7 +388,7 @@ for the name, subtitle and progress, so a new line about a locked unlock goes th
   starts at or after it (`isAfterCutoff`, reading `windowBoundsFor` so a sun anchor resolves) is neither
   coins owed nor coins earned for that unlock, so a bedtime routine doesn't hold the share down all
   day. An earning whose task has been purged still counts, since there is no window left to read. Only
-  the window's start is read, not `timeSegments`. Setting or moving it earlier is a loosening.
+  the window's start is read, not `timeSegments`. Setting or moving it earlier is a loosening (held for tomorrow while locked).
 - **The code is shown only while it's open**, and the MCP server neither returns nor writes it, so
   asking Claude isn't a way round the lock. Everything else about an unlock it can read and change
   (`create_unlock`, `update_unlock`, `delete_unlock`, `set_unlock_play`).
@@ -389,7 +399,7 @@ for the name, subtitle and progress, so a new line about a locked unlock goes th
   is the rule; it reads no coins of its own. This is work unblocking apps, the direction "coins never
   touch the app shield" leaves open, and nothing is bought. Like a gate it is an "other reason" the
   monitor extension must not lift when a penalty or schedule ends. Changing or dropping the group is a
-  loosening (`unlockLooseningsOf`), so the lock can't be edited away. A key tag or the emergency button
+  loosening that is refused while locked (`unlockLooseningsOf`), so the lock can't be edited away. A key tag or the emergency button
   ends it for the rest of the logical day (`ShieldReleases.unlockDays`), logged like any other release.
   Which apps are in a group is the phone's, so the MCP server only reads `blocksAppsWhileLocked`.
   Anything else that acts on whether an unlock is locked reads `statusOfUnlock`, never its own copy of

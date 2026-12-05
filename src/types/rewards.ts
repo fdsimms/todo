@@ -61,6 +61,26 @@ export interface UnlockIgnoreList {
 }
 
 /**
+ * An edit to a locked unlock that would have made it easier to open, held back
+ * so it can't help the lock it was made against. `fields` are the values the
+ * person asked for, and they replace the stored ones on the first logical day
+ * at or after `from` (`settleUnlock`, `src/utils/rewardUnlocks.ts`).
+ */
+export interface UnlockPendingChange {
+  /** The logical day (`YYYY-MM-DD`) it starts to count, the day after it was made. */
+  from: string;
+  fields: {
+    sharePct?: number;
+    requiredTaskIds?: string[];
+    freeOnWeekends?: boolean;
+    freeOnVacation?: boolean;
+    ignoreAfter?: string | null;
+    ignoreList?: UnlockIgnoreList | null;
+    guardsTaskId?: string | null;
+  };
+}
+
+/**
  * A treat opened by doing a share of the day's work rather than bought with
  * coins ("Switch, once 60% of today's work is done"). Rules in
  * `src/utils/rewardUnlocks.ts`. It never moves the balance.
@@ -112,6 +132,12 @@ export interface RewardUnlock {
    * apps, so only the id is stored here. Rules in `src/utils/unlockShield.ts`.
    */
   blockGroupId?: string | null;
+  /**
+   * Changes made while it was locked that would have made it easier to open.
+   * They count from the next logical day, so they can't open today's lock; null
+   * when none is waiting. Read through `settleUnlock`, never directly.
+   */
+  pendingChange?: UnlockPendingChange | null;
   /**
    * A code kept for the person (a console's parental controls PIN), shown only
    * while the unlock is open. Never sent to the MCP server's reader.

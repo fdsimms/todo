@@ -16,6 +16,7 @@ import type {
   Reward,
   RewardUnlock,
   UnlockIgnoreList,
+  UnlockPendingChange,
   Milestone,
   Experiment,
   Cookware,
@@ -2605,6 +2606,8 @@ function runInitDatabase(): void {
     'ALTER TABLE sync_aliases ADD COLUMN loser_key TEXT',
     // JSON { categories, stackIds, projectIds }, null on every existing unlock: nothing is left out. See RewardUnlock.ignoreList.
     'ALTER TABLE reward_unlocks ADD COLUMN ignore_list TEXT',
+    // JSON { from, fields }, null on every existing unlock: no change is waiting. See RewardUnlock.pendingChange.
+    'ALTER TABLE reward_unlocks ADD COLUMN pending_change TEXT',
     // Null on every existing row: no row has had a second recipe fold into it
     // yet. See GroceryItem.recipeSources.
     'ALTER TABLE grocery_items ADD COLUMN recipe_sources TEXT',
@@ -10226,6 +10229,7 @@ function rowToRewardUnlock(row: Record<string, unknown>): RewardUnlock {
     freeOnVacation: row.free_on_vacation === 1,
     ignoreAfter: typeof row.ignore_after === 'string' && /^\d{2}:\d{2}$/.test(row.ignore_after) ? row.ignore_after : null,
     ignoreList: parseUnlockIgnoreList(row.ignore_list),
+    pendingChange: parseUnlockPendingChange(row.pending_change),
     guardsTaskId: (row.guards_task_id as string | null) || null,
     blockGroupId: (row.block_group_id as string | null) || null,
     pin: (row.pin as string | null) || null,
@@ -10249,6 +10253,19 @@ function parseUnlockIgnoreList(raw: unknown): UnlockIgnoreList | null {
   }
 }
 
+/** A stored pending change, or null when it is empty or won't parse (nothing is waiting). */
+function parseUnlockPendingChange(raw: unknown): UnlockPendingChange | null {
+  if (typeof raw !== 'string' || !raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as { from?: unknown; fields?: unknown };
+    if (typeof parsed.from !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(parsed.from)) return null;
+    if (!parsed.fields || typeof parsed.fields !== 'object') return null;
+    return { from: parsed.from, fields: parsed.fields as UnlockPendingChange['fields'] };
+  } catch {
+    return null;
+  }
+}
+
 export function dbGetAllRewardUnlocks(): RewardUnlock[] {
   return db.getAllSync<Record<string, unknown>>(
     'SELECT * FROM reward_unlocks ORDER BY created_at ASC'
@@ -10259,12 +10276,13 @@ export function dbGetAllRewardUnlocks(): RewardUnlock[] {
 export function dbUpsertRewardUnlock(unlock: RewardUnlock): void {
   db.runSync(
     `INSERT OR REPLACE INTO reward_unlocks (id, title, glyph, created_at, share_pct, required_task_ids, play_minutes,
-       free_on_weekends, free_on_vacation, guards_task_id, pin, play_day, play_used_ms, play_extra_ms, play_started_at, ignore_after, block_group_id, ignore_list)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       free_on_weekends, free_on_vacation, guards_task_id, pin, play_day, play_used_ms, play_extra_ms, play_started_at, ignore_after, block_group_id, ignore_list, pending_change)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [unlock.id, unlock.title, unlock.glyph, unlock.createdAt, unlock.sharePct, JSON.stringify(unlock.requiredTaskIds),
       unlock.playMinutes, unlock.freeOnWeekends ? 1 : 0, unlock.freeOnVacation ? 1 : 0, unlock.guardsTaskId, unlock.pin,
       unlock.playDay, unlock.playUsedMs, unlock.playExtraMs, unlock.playStartedAt, unlock.ignoreAfter ?? null, unlock.blockGroupId ?? null,
-      unlock.ignoreList ? JSON.stringify(unlock.ignoreList) : null]
+      unlock.ignoreList ? JSON.stringify(unlock.ignoreList) : null,
+      unlock.pendingChange ? JSON.stringify(unlock.pendingChange) : null]
   );
 }
 

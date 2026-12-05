@@ -93,6 +93,11 @@ export function getLogicalDayKey(date: Date, dayResetTime?: string): string {
   return dayKeyOf(getDayStart(date, dayResetTime));
 }
 
+/** The key of the logical day after the one `date` falls in (`getLogicalDayKey`'s next day). */
+export function getLogicalTomorrowKey(date: Date, dayResetTime?: string): string {
+  return dayKeyOf(addDays(getDayStart(date, dayResetTime), 1));
+}
+
 /**
  * A date's calendar day as a `YYYY-MM-DD` string, in local time.
  *
