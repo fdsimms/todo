@@ -1586,6 +1586,7 @@ argued out before it was built; read them before reopening one.
   flagged rather than skipped, and a handled one with no live row is left alone: the user deleted
   or finished it, and the handled entry is what keeps that answer. `updateTask` requeues the
   reminder on a title change, which is how a note reaches a notification already in the queue.
+- **A row past its leave time that is still open says "Running late", and the arrival counts from now.** `travelRunningLate` (`travelTasks.ts`) takes `nowMs` and answers null until a full minute past the leave time; once the event itself has started it says how long ago instead. The row is already on the clock tick (`rowFollowsClock` covers any generated row), so it appears without a sweep or a notification, and nothing is written to the task. `travelArrivalNote` takes the later of the leave time and now, since someone who hasn't left arrives later than the plan says.
 - **It clears on a change, never on the event happening.** `isTravelTaskStale` clears a row
   whose event was cancelled, moved (a new start is a new key) or lost its location while it is
   still ahead. Once the start has passed it reads nothing into the occurrence leaving the window,

@@ -119,7 +119,7 @@ import { taskChatPrompt } from '../utils/askClaude';
 import { discussWithClaude } from '../utils/discussWithClaude';
 import { eventCoordinate } from '../utils/calendarSync';
 import { SegmentedControl } from './SegmentedControl';
-import { travelDisruptionNote, travelEventOf, travelModeFor, travelArrivalNote, travelChoices, describeTravelEstimate, travelRowEstimate, travelSourceEventId, TRAVEL_MODES, TRAVEL_MODE_LABELS, travelSourceStart, travelWalkUnderFor, travelOriginForEvent, travelOriginLabel, type TravelChoice } from '../utils/travelTasks';
+import { travelDisruptionNote, travelEventOf, travelModeFor, travelArrivalNote, travelRunningLate, travelChoices, describeTravelEstimate, travelRowEstimate, travelSourceEventId, TRAVEL_MODES, TRAVEL_MODE_LABELS, travelSourceStart, travelWalkUnderFor, travelOriginForEvent, travelOriginLabel, type TravelChoice } from '../utils/travelTasks';
 import { setTravelModeForEvent } from '../utils/travelModeWrite';
 import { TravelModeSheet } from './TravelModeSheet';
 import { TravelOriginSheet } from './TravelOriginSheet';
@@ -1026,7 +1026,12 @@ const TaskItemRow = React.memo(function TaskItem({
     if (choice.selected) { setShowTravelPicker(true); return; }
     setTravelModeForEvent(eventId, sourceId, choice.mode);
   };
-  const travelArrival = travelArrivalNote(task, travelHeld?.minutes ?? null, ms => formatTimeOfDay(new Date(ms), use24HourTime));
+  // `Date.now()` is fresh on every render, and a travel row renders on every
+  // clock tick (`rowFollowsClock`), so these appear at the leave time on their own.
+  const travelNowMs = Date.now();
+  const travelArrival = travelArrivalNote(task, travelHeld?.minutes ?? null, ms => formatTimeOfDay(new Date(ms), use24HourTime), travelNowMs);
+  // Past the leave time with the row still open: "Running late".
+  const travelLate = task.completed ? null : travelRunningLate(task, travelNowMs);
   // The same row's disruption note ("G skipping stops; F delayed"), which is no
   // longer in its title. Worked out from the held MTA snapshot, so a refresh
   // re-renders only travel rows (every other row selects null).
@@ -4147,6 +4152,12 @@ const TaskItemRow = React.memo(function TaskItem({
           line under the reminder chip, so it can't run into the row's
           buttons whatever the width; with the start time, in the warning
           colour, when the arrival is after the start. */}
+      {travelLate !== null && (
+        <View style={[styles.metaChip, styles.travelDisruptionChip]} accessibilityLabel={travelLate.text}>
+          <Ionicons name="alert-circle-outline" size={iconSize.xs} color={colors.warningText} />
+          <Text style={styles.travelDisruptionLabel} numberOfLines={1}>{travelLate.text}</Text>
+        </View>
+      )}
       {travelArrival !== null && !travelTimeline && (
         <HoverTouchable
           style={[styles.metaChip, styles.travelDisruptionChip]}

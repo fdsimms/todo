@@ -956,11 +956,39 @@ export function travelRowEstimate(
 }
 
 /**
+ * Whether a "Leave for X" row's leave time has passed with the row still open:
+ * the person is running late. `minutes` counts from the leave time, and
+ * `started` is true once the event itself has begun, when "leave now" is no
+ * longer the useful thing to say. Null before the leave time, with no readable
+ * leave time or start, and for a row that is not a travel task. The caller
+ * passes only an open row, since a completed one has left. Takes `nowMs` so the
+ * row's clock tick decides when it appears, and a test can pin it.
+ */
+export function travelRunningLate(
+  task: Pick<Task, 'generatedKind' | 'generatedSourceId' | 'reminderTime'>,
+  nowMs: number,
+): { text: string; started: boolean; minutes: number } | null {
+  const sourceId = travelSourceOf(task);
+  if (!sourceId || !task.reminderTime) return null;
+  const startMs = travelSourceStart(sourceId);
+  const leaveMs = Date.parse(task.reminderTime);
+  if (startMs === null || !Number.isFinite(leaveMs)) return null;
+  const minutes = Math.floor((nowMs - leaveMs) / 60000);
+  if (minutes < 1) return null;
+  if (nowMs >= startMs) {
+    const sinceStart = Math.max(1, Math.floor((nowMs - startMs) / 60000));
+    return { text: `Started ${sinceStart} min ago`, started: true, minutes };
+  }
+  return { text: `Running late, ${minutes} min past leave time`, started: false, minutes };
+}
+
+/**
  * The second line of a "Leave for X" row's trip: when leaving at the task's own
  * time gets you there, against when the event starts ("Arrive 2:26 PM · starts
  * 2:30 PM"). Null with no held estimate or no readable leave time or start.
  * Worked out from the row's leave time at the moment it is drawn, so an edited
- * reminder moves it, and `late` is true when the arrival is after the start so
+ * reminder moves it, and from `nowMs` instead once that has passed (the
+ * person hasn't left, so leaving now is what gets them there), and `late` is true when the arrival is after the start so
  * the row can say so in the warning colour. `format` turns an instant into a
  * clock time, which keeps the 12/24-hour setting out of this module.
  */
@@ -968,12 +996,14 @@ export function travelArrivalNote(
   task: Pick<Task, 'generatedKind' | 'generatedSourceId' | 'reminderTime'>,
   minutes: number | null,
   format: (ms: number) => string,
+  nowMs: number,
 ): { text: string; late: boolean; arriveAt: string; startsAt: string; lateMinutes: number } | null {
   const sourceId = travelSourceOf(task);
   if (!sourceId || minutes === null || !task.reminderTime) return null;
   const startMs = travelSourceStart(sourceId);
-  const leaveMs = Date.parse(task.reminderTime);
-  if (startMs === null || !Number.isFinite(leaveMs)) return null;
+  const reminderMs = Date.parse(task.reminderTime);
+  if (startMs === null || !Number.isFinite(reminderMs)) return null;
+  const leaveMs = Math.max(reminderMs, nowMs);
   const arriveMs = leaveMs + Math.max(1, Math.round(minutes)) * 60000;
   const lateMinutes = Math.round((arriveMs - startMs) / 60000);
   const arriveAt = format(arriveMs);
