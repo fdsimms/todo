@@ -562,6 +562,11 @@ struct CalendarWidgetEntryView: View {
                     ForEach(shown) { line in
                         cardLink(line, day: today, palette: palette)
                     }
+                    // Room left under today's cards: start tomorrow's list there.
+                    if hidden == 0, let tomorrow {
+                        let used = (pill == nil ? 0 : 29) + CGFloat(shown.count) * 43
+                        tomorrowPreview(tomorrow, freeHeight: 120 - used, palette: palette)
+                    }
                 }
                 Spacer(minLength: 0)
                 bottomRow(today: today, hiddenCount: shown.isEmpty ? 0 : hidden, showsUntimed: !shown.isEmpty, palette: palette)
@@ -596,7 +601,7 @@ struct CalendarWidgetEntryView: View {
                 Spacer(minLength: 4)
                 if today.untimed > 0 {
                     Link(destination: openAppURL) {
-                        Text(today.untimed == 1 ? "1 untimed task" : "\(today.untimed) untimed tasks")
+                        Text(today.untimed == 1 ? "1 task" : "\(today.untimed) tasks")
                             .font(.system(size: 11.5, weight: .semibold))
                             .foregroundColor(palette.accent)
                     }
@@ -728,7 +733,43 @@ struct CalendarWidgetEntryView: View {
         }
     }
 
-    /// The medium's bottom row: what didn't fit, else the untimed tasks, at the left under the
+    /// What fits of tomorrow under today's cards on the medium: a TOMORROW label, a
+    /// chip for its first all-day event, then one-row lines. Nothing when there is
+    /// no room for the label and a row, or tomorrow is empty. `freeHeight` is the
+    /// column's height not yet taken by today (a card is about 43pt with its gap).
+    @ViewBuilder
+    private func tomorrowPreview(_ tomorrow: CalendarDayModel, freeHeight: CGFloat, palette: WidgetPalette) -> some View {
+        // The label and its gap take 19pt, each row (a line or the chip) 21pt.
+        let rows = Int((freeHeight - 5 - 19) / 21)
+        let chipRows = tomorrow.allDay.isEmpty ? 0 : 1
+        if rows > chipRows, !(tomorrow.lines.isEmpty && tomorrow.allDay.isEmpty) {
+            let shown = Array(tomorrow.lines.prefix(rows - chipRows))
+            let more = (tomorrow.lines.count - shown.count) + max(0, tomorrow.allDay.count - 1)
+            VStack(alignment: .leading, spacing: 3) {
+                HStack {
+                    Link(destination: calendarURL(dayKey: tomorrow.key)) {
+                        Text("TOMORROW")
+                            .font(.system(size: 11, weight: .bold))
+                            .tracking(0.5)
+                            .foregroundColor(palette.textTertiary)
+                    }
+                    Spacer(minLength: 4)
+                    if more > 0 {
+                        Text("+\(more) more")
+                            .font(.system(size: 11.5, weight: .semibold))
+                            .foregroundColor(palette.textTertiary)
+                    }
+                }
+                allDayChips(tomorrow.allDay, palette: palette, limit: 1)
+                ForEach(shown) { line in
+                    lineLink(line, day: tomorrow, palette: palette)
+                }
+            }
+            .padding(.top, 3)
+        }
+    }
+
+    /// The medium's bottom row: what didn't fit, else the day's task count, at the left under the
     /// cards, and the add button at the right. The row is as tall as the text, so the 22pt
     /// button overhangs into the gap above and the padding below instead of pushing the cards up.
     private func bottomRow(today: CalendarDayModel, hiddenCount: Int, showsUntimed: Bool, palette: WidgetPalette) -> some View {
@@ -739,7 +780,7 @@ struct CalendarWidgetEntryView: View {
                     .foregroundColor(palette.textTertiary)
             } else if showsUntimed && today.untimed > 0 {
                 Link(destination: openAppURL) {
-                    Text(today.untimed == 1 ? "1 untimed task" : "\(today.untimed) untimed tasks")
+                    Text(today.untimed == 1 ? "1 task" : "\(today.untimed) tasks")
                         .font(.system(size: 11.5, weight: .semibold))
                         .foregroundColor(palette.accent)
                         .lineLimit(1)
