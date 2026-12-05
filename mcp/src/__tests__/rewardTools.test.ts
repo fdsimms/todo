@@ -122,8 +122,13 @@ describe('the rewards tools', () => {
       const tv = createUnlock(replica, { title: 'TV', unlocksAtPct: 100 });
       expect(tv.status).toBe('locked');
       expect(() => setUnlockPlay(replica, tv.id, 'start')).toThrow(/is locked/);
-      // A locked one can't be made easier to open or deleted; making it harder is fine.
-      expect(() => updateUnlock(replica, tv.id, { unlocksAtPct: 50 })).toThrow(/can't lower the percentage/);
+      // A locked one can't be deleted. An easier change is saved but counts from tomorrow, so it stays locked now.
+      const eased = updateUnlock(replica, tv.id, { unlocksAtPct: 50, title: 'TV' });
+      expect(eased).toMatchObject({ status: 'locked', unlocksAtPct: 100, title: 'TV' });
+      expect(eased.startsCounting).toMatchObject({ unlocksAtPct: 50 });
+      expect(eased.startsCounting?.from).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      // A harder change counts now, and a change back clears what was held.
+      expect(updateUnlock(replica, tv.id, { unlocksAtPct: 100 }).startsCounting).toBeUndefined();
       expect(() => deleteUnlock(replica, tv.id)).toThrow(/can't be deleted yet/);
       expect(updateUnlock(replica, tv.id, { title: 'TV room' }).title).toBe('TV room');
 

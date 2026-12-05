@@ -1123,8 +1123,9 @@ A dollar-priced reward can be `taxable`: `create_reward`/`update_reward` add the
   notice and Live Activity on the phone when it syncs in (`useUnlockStore.initialize` settles the
   notice from the rows). `leaveOut` (categories by name, stacks and projects by id) replaces the
   unlock's leave-out list; a name or id that doesn't exist is refused when it is added, and adding
-  to the list while locked is refused as a loosening. A category rename rewrites the lists that name
-  it in the replica too. **The code is the phone's in both directions**: nothing the server returns
+  to the list while locked is saved as a held change that counts from tomorrow (`startsCounting` in
+  the result; `planUnlockEdit`, see `rewards.md`, "Unlocks"). Reads go through `settledUnlocks`. A
+  category rename rewrites the lists that name it, held ones included, in the replica too. **The code is the phone's in both directions**: nothing the server returns
   carries it and no tool writes it, so asking Claude is not a way round a lock the person set.
 - **Logged as `subject: 'reward'`**, a record only like a stack's. A reward, claim or goal has no
   task to revert; a bounty edit carries the task revert; a miss has its own `missed` action ("Marked

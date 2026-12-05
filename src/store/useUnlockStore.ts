@@ -5,15 +5,18 @@ import { generateId } from '../utils/id';
 import {
   addPlayTime,
   cleanUnlockDraft,
+  planUnlockEdit,
   playState,
-  renameInIgnoreList,
+  renameCategoryInUnlock,
   repointRequired,
+  settleUnlock,
   startPlay,
   stopPlay,
+  withPendingChange,
   type UnlockDraft,
 } from '../utils/rewardUnlocks';
 import { cancelPlayTimeUp, schedulePlayTimeUp } from '../utils/notifications';
-import { getLogicalDayKey } from '../utils/dateUtils';
+import { getLogicalDayKey, getLogicalTomorrowKey } from '../utils/dateUtils';
 import { useSettingsStore } from './useSettingsStore';
 import { keepUnchanged } from '../utils/structuralSharing';
 
@@ -34,7 +37,19 @@ interface UnlockStore {
   /** Follow a category rename in every unlock's leave-out list (`useTaskStore.renameCategory`). */
   renameIgnoredCategory: (from: string, to: string) => void;
   addUnlock: (draft: UnlockDraft) => RewardUnlock | null;
-  updateUnlock: (id: string, patch: Partial<UnlockDraft>) => void;
+  /**
+   * `locked` is whether the unlock is locked right now (`statusOfUnlock`, which
+   * needs the tasks and coins this store doesn't hold). While it is, a change
+   * that makes it easier to open is held for the next logical day
+   * (`planUnlockEdit`); a change to its blocked app group that would lift the
+   * block is not saved. The caller says so before it saves (`unlockLooseningsOf`).
+   */
+  updateUnlock: (id: string, patch: Partial<UnlockDraft>, locked: boolean) => void;
+  /**
+   * Put in place any held change that has come due. The rows are settled when
+   * loaded; this is the new logical day arriving while the app stays open.
+   */
+  settlePending: (now?: Date) => void;
   deleteUnlock: (id: string) => void;
   /** Start (or carry on) today's play, and schedule the time-up notice. */
   startPlay: (id: string, now?: Date) => void;
@@ -84,7 +99,8 @@ export const useUnlockStore = create<UnlockStore>((set, get) => {
     initialized: false,
 
     initialize() {
-      const unlocks = dbGetAllRewardUnlocks();
+      const key = todayKey(new Date());
+      const unlocks = dbGetAllRewardUnlocks().map(u => settleUnlock(u, key));
       set(state => keepUnchanged(state, { unlocks, initialized: true }));
       // A timer started on another device, or by the MCP server, arrives here
       // with no notice scheduled on this one; one stopped elsewhere leaves a
@@ -95,8 +111,8 @@ export const useUnlockStore = create<UnlockStore>((set, get) => {
 
     renameIgnoredCategory(from, to) {
       for (const unlock of get().unlocks) {
-        const list = renameInIgnoreList(unlock.ignoreList, from, to);
-        if (list !== unlock.ignoreList) write({ ...unlock, ignoreList: list });
+        const next = renameCategoryInUnlock(unlock, from, to);
+        if (next !== unlock) write(next);
       }
     },
 
@@ -117,12 +133,21 @@ export const useUnlockStore = create<UnlockStore>((set, get) => {
       return unlock;
     },
 
-    updateUnlock(id, patch) {
+    settlePending(now = new Date()) {
+      const key = todayKey(now);
+      set(state => keepUnchanged(state, { unlocks: state.unlocks.map(u => settleUnlock(u, key)) }));
+    },
+
+    updateUnlock(id, patch, locked) {
       const current = get().unlocks.find(u => u.id === id);
       if (!current) return;
-      const clean = cleanUnlockDraft({ ...current, ...patch });
-      if (!clean.title) return;
-      const next = { ...current, ...clean };
+      const now = new Date();
+      // A patch starts from what the person last asked for, held changes included.
+      const wanted = cleanUnlockDraft({ ...withPendingChange(current), ...patch });
+      if (!wanted.title) return;
+      const plan = planUnlockEdit(current, wanted, locked, getLogicalTomorrowKey(now, useSettingsStore.getState().dayResetTime));
+      if (plan.refused.length > 0) return;
+      const next = { ...current, ...plan.fields, pendingChange: plan.pendingChange };
       write(next);
       // A new play time moves when the running stretch ends.
       if (patch.playMinutes !== undefined || patch.title !== undefined) syncNotice(next, new Date());

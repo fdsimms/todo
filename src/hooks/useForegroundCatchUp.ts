@@ -3,6 +3,7 @@ import { AppState } from 'react-native';
 import { useTaskStore } from '../store/useTaskStore';
 import { useTemplateStore } from '../store/useTemplateStore';
 import { useGroceryStore } from '../store/useGroceryStore';
+import { useUnlockStore } from '../store/useUnlockStore';
 import { syncWakeUpAlarm } from '../utils/wakeUpAlarm';
 import { shouldCatchUp, type CatchUpRun } from '../utils/foregroundCatchUp';
 import { getCurrentLogicalDayKey } from '../utils/dateUtils';
@@ -68,6 +69,8 @@ function runPasses(): void {
   // next one fires at the old zone's hour (#1205).
   useTaskStore.getState().reanchorWallClockReminders();
   useTaskStore.getState().rolloverQuotas();
+  // An unlock change held for the new day (made while it was locked) takes effect now.
+  useUnlockStore.getState().settlePending();
   // After checkVacationExpiry: a run that was protected while vacation
   // was on should start counting again in the same pass vacation ends,
   // not one day later.

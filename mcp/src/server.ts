@@ -4617,12 +4617,12 @@ function registerWriteTools(
     playMinutes: z.number().int().min(1).max(720).nullable().optional().describe('Minutes of play a day once open, with a timer and a notice when it is used up. Null for no limit and no timer. Default 120.'),
     freeOnWeekends: z.boolean().optional().describe('Open all day on Saturday and Sunday with no work.'),
     freeOnVacation: z.boolean().optional().describe('Open all day while vacation mode is on.'),
-    ignoreTasksStartingAfter: z.string().regex(/^\d{1,2}:\d{2}$/).nullable().optional().describe('"HH:MM". Tasks whose time window starts at or after it do not count toward the share, done or not (a bedtime routine). Null counts everything. Setting or moving it earlier is refused while the unlock is locked.'),
+    ignoreTasksStartingAfter: z.string().regex(/^\d{1,2}:\d{2}$/).nullable().optional().describe('"HH:MM". Tasks whose time window starts at or after it do not count toward the share, done or not (a bedtime routine). Null counts everything. Setting or moving it earlier while the unlock is locked counts from tomorrow.'),
     leaveOut: z.object({
       categories: z.array(z.string().min(1)).optional().describe('Category names (list_categories).'),
       stackIds: z.array(z.string().min(1)).optional().describe('Stack ids (list_stacks).'),
       projectIds: z.array(z.string().min(1)).optional().describe('Project ids (list_projects).'),
-    }).nullable().optional().describe('Places whose tasks do not count toward the share, done or not (an evening stack, a hobby category). Replaces the whole list; null or {} clears it. Adding to it is refused while the unlock is locked, since it makes it easier to open.'),
+    }).nullable().optional().describe('Places whose tasks do not count toward the share, done or not (an evening stack, a hobby category). Replaces the whole list; null or {} clears it. Adding to it while the unlock is locked counts from tomorrow, not today.'),
     linkedHabitId: z.string().min(1).nullable().optional().describe('An "Avoid this" habit (task id) for doing it while it is locked. A slip logged on it while the unlock is open asks first. One link per habit. Null unlinks it.'),
   };
 
@@ -4641,7 +4641,7 @@ function registerWriteTools(
 
   server.tool(
     'update_unlock',
-    "Change an unlock (ids from get_rewards' unlocks). Only the fields given change; its code and today's timer are left as they are. While an unlock is locked (status 'locked') a change that makes it easier to open is refused: a lower unlocksAtPct, a dropped alsoNeedsTaskIds task, weekend/vacation opening switched on, more places added to leaveOut, or its linked habit removed. Those work once it is open. Don't suggest a way round it.",
+    "Change an unlock (ids from get_rewards' unlocks). Only the fields given change; its code and today's timer are left as they are. While an unlock is locked (status 'locked'), a change that makes it easier to open is saved but only counts from tomorrow, so it can't open today's lock: a lower unlocksAtPct, a dropped alsoNeedsTaskIds task, weekend/vacation opening switched on, a cutoff set or moved earlier, more places added to leaveOut, or its linked habit removed. The result's startsCounting says what is waiting and from when; tell the person it starts tomorrow. Everything else in the same call counts now. Don't suggest a way to make it count today.",
     { id: z.string().min(1), title: z.string().min(1).optional(), ...unlockFieldsShape },
     async ({ id, ...patch }) => {
       try {

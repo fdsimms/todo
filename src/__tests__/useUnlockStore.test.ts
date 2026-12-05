@@ -70,6 +70,34 @@ describe('useUnlockStore', () => {
     expect(dbUpsertRewardUnlock).toHaveBeenCalledTimes(1);
   });
 
+  it('holds an easier change made while locked for the next day', () => {
+    const u = state().addUnlock(draft({ sharePct: 80 }))!;
+    const asked = { categories: ['Leave By'], stackIds: [], projectIds: [] };
+    state().updateUnlock(u.id, { ignoreList: asked, title: 'Switch 2' }, true);
+    const saved = state().unlocks[0];
+    // The rename counts now; the leave-out does not.
+    expect(saved).toMatchObject({ title: 'Switch 2', ignoreList: null });
+    expect(saved.pendingChange?.fields).toEqual({ ignoreList: asked });
+    expect(saved.pendingChange?.from).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    // A day later it is in place, and the row stops holding it.
+    state().settlePending(new Date(2100, 0, 1, 12));
+    expect(state().unlocks[0]).toMatchObject({ ignoreList: asked, pendingChange: null });
+  });
+
+  it('applies an edit at once when it is not locked', () => {
+    const u = state().addUnlock(draft({ sharePct: 80 }))!;
+    state().updateUnlock(u.id, { sharePct: 40 }, false);
+    expect(state().unlocks[0]).toMatchObject({ sharePct: 40, pendingChange: null });
+  });
+
+  it('does not save dropping the app block while locked', () => {
+    const u = state().addUnlock(draft({ blockGroupId: 'g' }))!;
+    jest.clearAllMocks();
+    state().updateUnlock(u.id, { blockGroupId: null }, true);
+    expect(state().unlocks[0].blockGroupId).toBe('g');
+    expect(dbUpsertRewardUnlock).not.toHaveBeenCalled();
+  });
+
   it('deletes the row and its notice', () => {
     const u = state().addUnlock(draft())!;
     state().deleteUnlock(u.id);
