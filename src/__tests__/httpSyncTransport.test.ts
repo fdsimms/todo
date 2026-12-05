@@ -5,6 +5,7 @@ import {
   readPullBody,
   HTTP_SYNC_SOURCE,
   SYNC_BODY_TIMEOUT_MS,
+  SYNC_RETRY_DELAY_MS,
   SYNC_REQUEST_TIMEOUT_MS,
 } from '../utils/httpSyncTransport';
 
@@ -76,8 +77,45 @@ describe('the transport', () => {
     // the settings row, so they must not share a message.
     await expect(httpSyncTransport(config).push('x')).rejects.toThrow('rejected this token');
 
+    mockFetch({ ok: false, status: 500 });
+    await expect(httpSyncTransport(config).push('x')).rejects.toThrow('returned 500');
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('a server that is restarting', () => {
+  afterEach(() => jest.useRealTimers());
+
+  // The server redeploys on most merges, and Fly answers 502 until it is back.
+  it('is tried again once, so a deploy does not show as a sync problem', async () => {
+    jest.useFakeTimers();
+    let calls = 0;
+    global.fetch = jest.fn(async () => {
+      calls += 1;
+      return { ok: calls > 1, status: calls > 1 ? 200 : 502, json: async () => ({ payloads: ['a'], cursor: '1' }) } as Response;
+    }) as unknown as typeof fetch;
+
+    const pulled = httpSyncTransport(config).pull(null);
+    await jest.advanceTimersByTimeAsync(SYNC_RETRY_DELAY_MS);
+    expect(await pulled).toEqual({ payloads: ['a'], cursor: '1' });
+    expect(calls).toBe(2);
+  });
+
+  it('still reports an outage that outlasts the retry', async () => {
+    jest.useFakeTimers();
     mockFetch({ ok: false, status: 502 });
-    await expect(httpSyncTransport(config).push('x')).rejects.toThrow('returned 502');
+
+    const pushed = httpSyncTransport(config).push('x');
+    const settled = expect(pushed).rejects.toThrow('returned 502');
+    await jest.advanceTimersByTimeAsync(SYNC_RETRY_DELAY_MS);
+    await settled;
+    expect(global.fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not retry a 504, which may have reached the server', async () => {
+    mockFetch({ ok: false, status: 504 });
+    await expect(httpSyncTransport(config).push('x')).rejects.toThrow('returned 504');
+    expect(global.fetch).toHaveBeenCalledTimes(1);
   });
 });
 
