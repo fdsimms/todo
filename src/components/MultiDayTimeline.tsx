@@ -42,6 +42,8 @@ const GUTTER_WIDTH = 36;
 const EDGE_INSET = spacing.xs;
 /** How far each step of an overlap sits in from the one beneath it. */
 const CASCADE_STEP = 22;
+/** The week view's step: a column is about 50pt, so 22pt would leave a covered block 28pt of title. */
+const NARROW_CASCADE_STEP = 8;
 /** What a title's lines and the block's own padding cost, for fitting lines in the part of a block left uncovered. */
 const TITLE_LINE_HEIGHT = 15;
 const TITLE_PADDING = 4;
@@ -130,8 +132,8 @@ interface Props {
   /** True while a drag holds the finger, for the screen to switch its scroll off (as in DayTimeline). */
   onDragStateChange?: (dragging: boolean) => void;
   /**
-   * The week view: overlaps always split the column into side-by-side lanes
-   * (never the three-day view's cascade), and blocks drop their location line.
+   * The week view: overlaps cascade with a smaller offset (`NARROW_CASCADE_STEP`),
+   * and blocks drop their location line.
    */
   narrow?: boolean;
 }
@@ -292,9 +294,8 @@ export function MultiDayTimeline({
             // the same clock time each day (the reset time), so one axis
             // serves them all.
             const at = offsetFor;
-            const cascade = narrow
-              ? column.timeline.entries.map(() => ({ depth: 0, order: 0, overlays: false, visibleMinutes: null, split: true }))
-              : cascadeEntries(column.timeline.entries);
+            const cascade = cascadeEntries(column.timeline.entries);
+            const cascadeStep = narrow ? NARROW_CASCADE_STEP : CASCADE_STEP;
             return (
               <View key={column.key} style={[styles.column, index > 0 && styles.columnDivided]}>
                 {(onPressSlot || onCreateRange) && (
@@ -376,7 +377,7 @@ export function MultiDayTimeline({
                   // The full "N calendars" pill takes a row of its own at the foot, so the address can't run under it.
                   const blockWidth = placement.split && columnWidth > 0
                     ? laneBox(entry, columnWidth - gapLeft - COLUMN_GAP, RAIL_STEP).width
-                    : columnWidth > 0 ? columnWidth - inset - gapLeft - COLUMN_GAP - placement.depth * CASCADE_STEP : Infinity;
+                    : columnWidth > 0 ? columnWidth - inset - gapLeft - COLUMN_GAP - placement.depth * cascadeStep : Infinity;
                   const badgeLayout = entry.calendarCount > 1 && !isRail
                     ? mergedBadgeLabel(entry.calendarCount, blockHeight, blockWidth).layout
                     : 'none';
@@ -425,7 +426,7 @@ export function MultiDayTimeline({
                                 return { left: box.left + gapLeft, width: box.width };
                               })()
                               : { left: `${100 * entry.laneLeft}%` as const, width: `${100 * entry.laneWidth}%` as const }
-                            : { left: inset + gapLeft + placement.depth * CASCADE_STEP, right: COLUMN_GAP, zIndex: placement.order }),
+                            : { left: inset + gapLeft + placement.depth * cascadeStep, right: COLUMN_GAP, zIndex: placement.order }),
                         },
                         // A task's outline already sets it apart from what it covers.
                         placement.overlays && !placement.split && !isTask && styles.blockOverlay,

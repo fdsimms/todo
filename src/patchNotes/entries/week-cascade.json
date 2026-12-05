@@ -1,0 +1,1 @@
+{ "message": "Overlapping events in the Week view now stack on top of each other with a small offset, like Google Calendar, instead of always splitting the column into thin strips.", "date": "2026-12-05" }
