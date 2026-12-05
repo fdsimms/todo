@@ -107,14 +107,16 @@ describe('bulkDeletePrompt', () => {
       kind: 'missable',
       missableIds: ['r'],
       restIds: [],
-      message: 'This task repeats. Mark this one missed, or delete it and stop it repeating?',
+      canSkip: true,
+      message: 'This task repeats. Skip this time, mark it missed, or delete it and stop it repeating?',
       deleteLabel: 'Delete and stop repeating',
     });
   });
 
   it('pluralises for several repeating tasks and still offers to end the series', () => {
     expect(bulkDeletePrompt(['r1', 'r2'], [recurring('r1'), recurring('r2')])).toMatchObject({
-      message: 'These tasks repeat. Mark them missed, or delete them and stop them repeating?',
+      canSkip: true,
+      message: 'These tasks repeat. Skip them this time, mark them missed, or delete them and stop them repeating?',
       deleteLabel: 'Delete and stop repeating',
     });
   });
@@ -124,6 +126,7 @@ describe('bulkDeletePrompt', () => {
       kind: 'missable',
       missableIds: ['r'],
       restIds: ['p'],
+      canSkip: false,
       message: 'This task repeats. Mark this one missed, or delete it and stop it repeating?',
       deleteLabel: 'Delete anyway',
     });
@@ -134,6 +137,7 @@ describe('bulkDeletePrompt', () => {
       kind: 'missable',
       missableIds: ['m'],
       restIds: [],
+      canSkip: false,
       message: 'This came from your meal plan. Mark it missed to keep a record, or delete it?',
       deleteLabel: 'Delete',
     });
@@ -150,6 +154,7 @@ describe('bulkDeletePrompt', () => {
       kind: 'missable',
       missableIds: ['r', 'm'],
       restIds: [],
+      canSkip: false,
       message: 'Some selected tasks repeat or came from your meal plan. Mark those missed, or delete the whole selection?',
       deleteLabel: 'Delete anyway',
     });
@@ -167,6 +172,7 @@ describe('bulkDeletePrompt', () => {
       kind: 'missable',
       missableIds: ['o'],
       restIds: [],
+      canSkip: false,
       message: 'Mark this one missed to keep a record, or delete it?',
       deleteLabel: 'Delete',
     });
@@ -191,6 +197,7 @@ describe('bulkDeletePrompt', () => {
       kind: 'missable',
       missableIds: ['o', 'r'],
       restIds: [],
+      canSkip: false,
       message: 'Mark these missed to keep a record, or delete the whole selection?',
       deleteLabel: 'Delete anyway',
     });

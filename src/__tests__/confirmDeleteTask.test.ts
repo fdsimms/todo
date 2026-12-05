@@ -10,6 +10,8 @@ let mockSeriesRows: Partial<Task>[] = [];
 let mockMealPlan = false;
 let mockOneOff = false;
 let mockStoppable = false;
+let mockLive = true;
+const mockSkip = jest.fn();
 
 jest.mock('react-native', () => ({ Alert: { alert: (...args: unknown[]) => mockAlert(...args) } }));
 jest.mock('../utils/haptics', () => ({ haptics: { success: jest.fn() } }));
@@ -19,7 +21,10 @@ jest.mock('../utils/confirmDeleteGenerated', () => ({
   confirmDeleteGenerated: (...args: unknown[]) => mockConfirmDeleteGenerated(...args),
 }));
 jest.mock('../utils/bulkDelete', () => ({ isMissableOneOff: () => mockOneOff }));
-jest.mock('../utils/visibilityUtils', () => ({ isMissableMealPlanTask: () => mockMealPlan }));
+jest.mock('../utils/visibilityUtils', () => ({
+  isMissableMealPlanTask: () => mockMealPlan,
+  isLiveRecurring: () => mockLive,
+}));
 jest.mock('../utils/generatedTasks', () => ({ stoppableGenerator: () => (mockStoppable ? { label: 'Meals' } : null) }));
 jest.mock('../store/useSettingsStore', () => ({ useSettingsStore: { getState: () => ({}) } }));
 jest.mock('../store/useTaskStore', () => ({
@@ -28,6 +33,7 @@ jest.mock('../store/useTaskStore', () => ({
       deleteTask: mockDeleteTask,
       deleteSeries: mockDeleteSeries,
       markMissed: mockMarkMissed,
+      skipNextRecurrence: mockSkip,
       seriesRowsOf: () => mockSeriesRows,
     }),
   },
@@ -52,6 +58,7 @@ beforeEach(() => {
   mockMealPlan = false;
   mockOneOff = false;
   mockStoppable = false;
+  mockLive = true;
 });
 
 describe('confirmDeleteTask', () => {
@@ -92,6 +99,20 @@ describe('confirmDeleteTask', () => {
     b['Delete and stop repeating'].onPress!();
     expect(mockDeleteTask).toHaveBeenCalledWith('t1');
     expect(onDone).toHaveBeenCalledTimes(2);
+  });
+
+  it('offers a repeating task skipped, only while it has a next date', () => {
+    const onDone = jest.fn();
+    confirmDeleteTask(task({ recurrenceType: 'daily' }), onDone);
+    buttons()['Skip this time'].onPress!();
+    expect(mockSkip).toHaveBeenCalledWith('t1');
+    expect(mockDeleteTask).not.toHaveBeenCalled();
+    expect(onDone).toHaveBeenCalledTimes(1);
+
+    jest.clearAllMocks();
+    mockLive = false;
+    confirmDeleteTask(task({ recurrenceType: 'daily' }));
+    expect(buttons()['Skip this time']).toBeUndefined();
   });
 
   it('marks a whole meal-plan chain missed, and offers turning the generator off only when it can be', () => {

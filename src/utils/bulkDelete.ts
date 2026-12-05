@@ -46,6 +46,12 @@ export type BulkDeletePrompt =
       message: string;
       /** The destructive button's label. */
       deleteLabel: string;
+      /**
+       * Whether to offer "Skip this time" too: only when the whole selection
+       * is repeating tasks, since a skip leaves anything that doesn't repeat
+       * alone and a button that quietly deleted it would be the wrong answer.
+       */
+      canSkip: boolean;
     };
 
 /**
@@ -75,12 +81,14 @@ export function bulkDeletePrompt(ids: readonly string[], tasks: readonly Task[])
   const hasMealPlan = missable.some(isMissableMealPlanTask);
   const hasOneOff = missable.some(isMissableOneOff);
   const one = missable.length === 1;
+  const canSkip = restIds.length === 0 && missable.every(isLiveRecurring);
 
   if (hasOneOff && !hasRecurring && !hasMealPlan) {
     return {
       kind: 'missable',
       missableIds,
       restIds,
+      canSkip,
       message: one
         ? 'Mark this one missed to keep a record, or delete it?'
         : 'Mark these missed to keep a record, or delete them?',
@@ -92,6 +100,7 @@ export function bulkDeletePrompt(ids: readonly string[], tasks: readonly Task[])
       kind: 'missable',
       missableIds,
       restIds,
+      canSkip,
       message: 'Mark these missed to keep a record, or delete the whole selection?',
       deleteLabel: 'Delete anyway',
     };
@@ -101,9 +110,14 @@ export function bulkDeletePrompt(ids: readonly string[], tasks: readonly Task[])
       kind: 'missable',
       missableIds,
       restIds,
+      canSkip,
       message: one
-        ? 'This task repeats. Mark this one missed, or delete it and stop it repeating?'
-        : 'These tasks repeat. Mark them missed, or delete them and stop them repeating?',
+        ? (canSkip
+          ? 'This task repeats. Skip this time, mark it missed, or delete it and stop it repeating?'
+          : 'This task repeats. Mark this one missed, or delete it and stop it repeating?')
+        : (canSkip
+          ? 'These tasks repeat. Skip them this time, mark them missed, or delete them and stop them repeating?'
+          : 'These tasks repeat. Mark them missed, or delete them and stop them repeating?'),
       deleteLabel: wholeSelectionMissable ? 'Delete and stop repeating' : 'Delete anyway',
     };
   }
@@ -112,6 +126,7 @@ export function bulkDeletePrompt(ids: readonly string[], tasks: readonly Task[])
       kind: 'missable',
       missableIds,
       restIds,
+      canSkip,
       message: one
         ? 'This came from your meal plan. Mark it missed to keep a record, or delete it?'
         : 'These came from your meal plan. Mark them missed to keep a record, or delete them?',
@@ -122,6 +137,7 @@ export function bulkDeletePrompt(ids: readonly string[], tasks: readonly Task[])
     kind: 'missable',
     missableIds,
     restIds,
+    canSkip,
     message: 'Some selected tasks repeat or came from your meal plan. Mark those missed, or delete the whole selection?',
     deleteLabel: 'Delete anyway',
   };
