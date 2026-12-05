@@ -4,6 +4,7 @@ import {
   mergedBadgeLabel,
   otherCopiesOf,
   mergeDuplicateEvents,
+  mergedForList,
   normalizeEventTitle,
 } from '../utils/mergeCalendarEvents';
 
@@ -169,5 +170,31 @@ describe('otherCopiesOf', () => {
 describe('calendarCountText', () => {
   it('is the wording the block and the agenda line share', () => {
     expect(calendarCountText(3)).toBe('3 calendars');
+  });
+});
+
+describe('mergedForList', () => {
+  const dinner = () => [
+    ev('Dinner at Dirt Candy', 'bf', '20:45', '22:00'),
+    ev('Dirt Candy', 'bf', '20:45', '22:00'),
+    ev('Dinner at Dirt Candy', 'personal', '20:45', '22:00'),
+    ev('Reservation at Dirt Candy', 'personal', '20:45', '22:00'),
+    ev('Outlast', 'bf', '19:00', '23:00'),
+  ];
+
+  it('collapses the same dinner on two calendars to one event and reports 2 calendars', () => {
+    const events = dinner();
+    const out = mergedForList(events, true);
+    expect(out.events).toHaveLength(2);
+    const candy = out.events.find(e => e.title.includes('Candy'))!;
+    expect(out.calendarCountOf(candy)).toBe(2);
+    expect(out.calendarCountOf(out.events.find(e => e.title === 'Outlast')!)).toBe(1);
+  });
+
+  it('leaves every event alone when the setting is off', () => {
+    const events = dinner();
+    const out = mergedForList(events, false);
+    expect(out.events).toHaveLength(5);
+    expect(out.calendarCountOf(events[0])).toBe(1);
   });
 });

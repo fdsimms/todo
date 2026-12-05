@@ -243,6 +243,7 @@ import { capitalize } from '../utils/capitalize';
 import { busyMinutesIn, eventsIn, type BusyEvent } from '../utils/calendarBusy';
 import { useHiddenEventsStore } from '../store/useHiddenEventsStore';
 import { hiddenEventKey } from '../utils/hiddenEvents';
+import { mergedForList } from '../utils/mergeCalendarEvents';
 import { TodayEventsSheet } from '../components/TodayEventsSheet';
 import {
   SpotlightOverlay,
@@ -2967,6 +2968,18 @@ export function TodayScreen() {
       : []),
     [calendarReadEnabled, calendarLoaded, demoActive, calendarEvents, todayCalendarDayEnd]
   );
+  // One row per event even when several calendars carry it (mergeCalendarEvents.ts), the same
+  // grouping the Day timeline and the agenda draw. Hidden copies are left out first so one can't
+  // stand for a group that still has a visible copy.
+  const mergeDuplicateEventsOn = useSettingsStore(s => s.mergeDuplicateEvents);
+  const hiddenEventsByKey = useHiddenEventsStore(s => s.hiddenByKey);
+  const todayMerged = useMemo(
+    () => mergedForList(
+      todayCalendarEvents.filter(e => !(hiddenEventKey(e) in hiddenEventsByKey)),
+      mergeDuplicateEventsOn,
+    ),
+    [todayCalendarEvents, hiddenEventsByKey, mergeDuplicateEventsOn]
+  );
   const showEventPlaceholders = rememberedEventRows.length > 0
     && !eventReadSettled
     && calendarReadEnabled
@@ -2987,7 +3000,6 @@ export function TodayScreen() {
   // map (not the store's own `isHidden`, which closes over `get()` and so
   // wouldn't re-render this on a change) same as TodayEventsSheet reads
   // `remindersByKey` directly rather than through `reminderFor`.
-  const hiddenEventsByKey = useHiddenEventsStore(s => s.hiddenByKey);
   const isEventHidden = useCallback(
     (event: Pick<BusyEvent, 'id' | 'start'>) => hiddenEventKey(event) in hiddenEventsByKey,
     [hiddenEventsByKey]
@@ -3099,7 +3111,8 @@ export function TodayScreen() {
     if (calendarEventCategory && showEventPlaceholders) {
       rows.push(...eventPlaceholderRows(rememberedEventRows, calendarEventCategory));
     } else if (calendarEventCategory) {
-      rows.push(...eventContextRows(todayCalendarEvents, {
+      rows.push(...eventContextRows(todayMerged.events, {
+        calendarCountOf: todayMerged.calendarCountOf,
         now: new Date(),
         category: calendarEventCategory,
         use24Hour: use24HourTime,
@@ -3140,7 +3153,7 @@ export function TodayScreen() {
     if (contextRowsPainted.current && prev.length !== rows.length) animateLayout();
     return (contextRowsPrev.current = same ? prev : rows);
   }, [
-    todayCalendarEvents, calendarEventCategory, use24HourTime, eventCalendarTags,
+    todayCalendarEvents, todayMerged, calendarEventCategory, use24HourTime, eventCalendarTags,
     isEventHidden, movedEventNotes, movedEvents, liveTaskIds, eventTravelNote,
     mealsOnToday, todayMealEntries, recipesById, mealCookTaskCategory, allTasks,
     minuteTick, showEventPlaceholders, rememberedEventRows,
@@ -5541,8 +5554,7 @@ export function TodayScreen() {
     const now = new Date();
     const entries: DayEntry[] = [];
     const allDay: string[] = [];
-    for (const event of todayCalendarEvents) {
-      if (isEventHidden(event)) continue;
+    for (const event of todayMerged.events) {
       if (event.allDay) { allDay.push(event.title); continue; }
       if (new Date(event.end).getTime() <= now.getTime()) continue;
       entries.push({ key: `e-${event.id}-${event.start}`, title: event.title, kind: 'event', at: new Date(event.start) });
@@ -5551,7 +5563,7 @@ export function TodayScreen() {
       entries.push({ key: `t-${task.id}`, title: displayTitleFor(task), kind: 'task', at: getVisibleAt(task) });
     }
     return { hours: dayTimeline(entries, now, todayCalendarDayEnd), allDay };
-  }, [twoPane, todayWideLayout, todayCalendarEvents, isEventHidden, upcomingTodayTasks, todayCalendarDayEnd, minuteTick]);
+  }, [twoPane, todayWideLayout, todayMerged, upcomingTodayTasks, todayCalendarDayEnd, minuteTick]);
   const formatPaneTime = useCallback((at: Date) => formatTimeOfDay(at, use24HourTime), [use24HourTime]);
 
 

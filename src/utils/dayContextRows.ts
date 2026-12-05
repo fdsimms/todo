@@ -174,9 +174,11 @@ export function eventContextRows(
     movedNote?: (event: BusyEvent) => string | null;
     /** A travel time for an event with a location, or null. */
     travelNote?: (event: BusyEvent) => string | null;
+    /** How many calendars carry the event (`mergedForList`); omitted or 1 draws the calendar tag. */
+    calendarCountOf?: (event: BusyEvent) => number;
   },
 ): ContextRow[] {
-  const { now, category, use24Hour, calendarsById, isHidden, movedNote, travelNote } = opts;
+  const { now, category, use24Hour, calendarsById, isHidden, movedNote, travelNote, calendarCountOf } = opts;
   const at = now.getTime();
 
   const rows: Array<{ row: ContextRow; allDay: boolean; start: number }> = [];
@@ -190,6 +192,7 @@ export function eventContextRows(
     if (!event.allDay && end <= at) continue;
     const running = !event.allDay && start <= at && end > at;
     const calendar = calendarsById?.[event.calendarId];
+    const calendarCount = calendarCountOf?.(event) ?? 1;
     rows.push({
       row: {
         id: `event-${event.id}`,
@@ -201,7 +204,8 @@ export function eventContextRows(
           : formatTimeOfDay(new Date(start), use24Hour),
         category,
         now: running,
-        calendarTag: calendar ? { name: calendar.title, color: calendar.color } : null,
+        calendarTag: calendar && calendarCount <= 1 ? { name: calendar.title, color: calendar.color } : null,
+        ...(calendarCount > 1 ? { calendarCount } : {}),
         movedNote: movedNote?.(event) ?? null,
         ...(event.location?.trim() ? { location: event.location.trim(), travelNote: travelNote?.(event) ?? null } : {}),
         ...(event.videoCall && !event.allDay ? { videoCallStart: event.start } : {}),

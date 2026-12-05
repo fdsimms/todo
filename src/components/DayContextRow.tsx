@@ -5,6 +5,7 @@ import type { ContextRow } from '../types';
 import { useTheme } from '../theme/ThemeContext';
 import { spacing, radius, font, lineHeight, fontWeight, border, iconSize, interaction, checkboxRadius, type Colors } from '../theme';
 import { haptics } from '../utils/haptics';
+import { calendarCountText } from '../utils/mergeCalendarEvents';
 import { SpotlightScrim } from './SpotlightOverlay';
 import type { CardPosition } from '../utils/contextCards';
 import { CheckPop } from './CheckPop';
@@ -168,8 +169,8 @@ export function DayContextRow({ row, onPress, onMarkCooked, cardPosition, onDire
     </View>
   );
 
-  const hasMeta = row.caption !== '' || !!row.calendarTag || !!row.movedNote;
-  const a11yLabel = [row.title, row.caption, row.movedNote].filter(Boolean).join(', ');
+  const hasMeta = row.caption !== '' || !!row.calendarTag || !!row.calendarCount || !!row.movedNote;
+  const a11yLabel = [row.title, row.caption, row.calendarCount ? calendarCountText(row.calendarCount) : '', row.movedNote].filter(Boolean).join(', ');
 
   const body = (
     <>
@@ -205,6 +206,16 @@ export function DayContextRow({ row, onPress, onMarkCooked, cardPosition, onDire
             </Text>
           </View>
         )}
+        {/* The same event on several calendars (mergeCalendarEvents.ts): one row, so it says
+            how many rather than naming whichever copy stands for them. */}
+        {row.calendarCount ? (
+          <View style={styles.metaChip}>
+            <Ionicons name="calendar-outline" size={iconSize.xs} color={colors.textTertiary} />
+            <Text style={styles.caption} numberOfLines={1}>
+              {calendarCountText(row.calendarCount)}
+            </Text>
+          </View>
+        ) : null}
         {/* An event that moved with tasks planned around it. Tapping the row
             opens the events sheet, where the offer to move them is. */}
         {row.movedNote && (
