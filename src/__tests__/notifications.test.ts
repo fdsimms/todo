@@ -2,6 +2,7 @@ import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 import type { FocusSession, FocusStep, Task } from '../types';
 import { nextAgendaTime } from '../utils/dailyAgenda';
+import { useTransitStore } from '../store/useTransitStore';
 import { ALARM_MAX_RINGS, ALARM_RING_INTERVAL_MINUTES, stepTimerAlarmUuid, taskAlarmUuid } from '../utils/alarmChain';
 
 jest.mock('expo-notifications', () => ({
@@ -123,6 +124,7 @@ import {
   MAX_PENDING_REMINDERS,
   scheduleDailyAgenda,
   cancelDailyAgenda,
+  scheduleTransitHeadsUp,
   isWithinQuietHours,
   deferPastQuietHours,
   scheduleTripReminder,
@@ -1387,6 +1389,122 @@ describe('getNotificationPermission', () => {
     (Platform as any).OS = 'web';
     expect(await getNotificationPermission()).toBe('unsupported');
     expect(Notifications.getPermissionsAsync).not.toHaveBeenCalled();
+  });
+});
+
+// ─── subway heads-up ──────────────────────────────────────────────────────────
+
+const headsUpCall = () =>
+  (Notifications.scheduleNotificationAsync as jest.Mock).mock.calls
+    .map(c => c[0])
+    .find(a => a.identifier === 'transit-heads-up');
+
+describe('scheduleTransitHeadsUp', () => {
+  // The notice covers the logical day after the one it is sent on, so the
+  // fixture is dated off the same send time and not off today.
+  const sendAt = () => nextAgendaTime(new Date(), '21:00');
+  const leaveRow = (): Task => {
+    const sent = sendAt();
+    const start = new Date(sent.getFullYear(), sent.getMonth(), sent.getDate() + 1, 8, 30);
+    const leave = new Date(sent.getFullYear(), sent.getMonth(), sent.getDate() + 1, 8, 0);
+    return makeTask({
+      id: 'leave-1',
+      title: 'Leave for Dentist',
+      generatedKind: 'travel',
+      generatedSourceId: `Dentist|${start.toISOString()}`,
+      reminderTime: leave.toISOString(),
+    });
+  };
+  const plannedF = {
+    id: 'lmm:planned_work:9', routeIds: ['F'], effect: 'rerouted' as const,
+    planned: true, periods: [], headline: 'G replaces F in Brooklyn.',
+  };
+  const readFeed = (...alerts: typeof plannedF[]) =>
+    useTransitStore.setState({ snapshot: { alerts, fetchedAt: new Date().toISOString() } });
+
+  beforeEach(() => {
+    Object.assign(mockSettings, {
+      transitHeadsUp: true, transitAlerts: true, transitLines: ['F'],
+      transitHeadsUpTime: '21:00', transitHeadsUpMorningOnly: false, use24HourTime: false,
+    });
+    useTransitStore.setState({ snapshot: null });
+  });
+
+  it('schedules one notice at the chosen time, under a fixed id', async () => {
+    readFeed(plannedF);
+    await scheduleTransitHeadsUp([leaveRow()]);
+    const call = headsUpCall();
+    expect(call.trigger.date.getHours()).toBe(21);
+    expect(call.trigger.date.getMinutes()).toBe(0);
+    expect(call.content.title).toBe('Subway changes tomorrow');
+    expect(call.content.body).toBe('Leave for Dentist at 8:00 AM\nF rerouted\nG replaces F in Brooklyn.');
+    expect(call.content.data).toEqual({ transitHeadsUp: true });
+    expect(call.content.interruptionLevel).toBe('active');
+    expect(Notifications.cancelScheduledNotificationAsync).toHaveBeenCalledWith('transit-heads-up');
+  });
+
+  it('leaves a pending notice alone until the feed has been read', async () => {
+    // A cold start has no snapshot; rebuilding from nothing must not erase the
+    // notice a foreground session scheduled earlier.
+    await scheduleTransitHeadsUp([leaveRow()]);
+    expect(Notifications.scheduleNotificationAsync).not.toHaveBeenCalled();
+    expect(Notifications.cancelScheduledNotificationAsync).not.toHaveBeenCalled();
+  });
+
+  it('cancels the pending notice once the feed says nothing affects the trips', async () => {
+    readFeed();
+    await scheduleTransitHeadsUp([leaveRow()]);
+    expect(Notifications.cancelScheduledNotificationAsync).toHaveBeenCalledWith('transit-heads-up');
+    expect(headsUpCall()).toBeUndefined();
+  });
+
+  it('cancels and schedules nothing when it is switched off, or has no lines', async () => {
+    readFeed(plannedF);
+    mockSettings.transitHeadsUp = false;
+    await scheduleTransitHeadsUp([leaveRow()]);
+    mockSettings.transitHeadsUp = true;
+    mockSettings.transitLines = [];
+    await scheduleTransitHeadsUp([leaveRow()]);
+    expect(headsUpCall()).toBeUndefined();
+    expect(Notifications.cancelScheduledNotificationAsync).toHaveBeenCalledWith('transit-heads-up');
+  });
+
+  it('honors the morning-only option', async () => {
+    readFeed(plannedF);
+    mockSettings.transitHeadsUpMorningOnly = true;
+    const evening = leaveRow();
+    const start = new Date(+new Date(evening.reminderTime!) + 10 * 3600_000);
+    await scheduleTransitHeadsUp([{
+      ...evening,
+      generatedSourceId: `Dinner|${start.toISOString()}`,
+      reminderTime: start.toISOString(),
+    }]);
+    expect(headsUpCall()).toBeUndefined();
+  });
+
+  it('says today when quiet hours hold it past midnight into the day it is about', async () => {
+    readFeed(plannedF);
+    // 21:00 falls inside 20:00 to 07:00, so it is held to the morning of the trip.
+    mockSettings.quietHoursStart = '20:00';
+    mockSettings.quietHoursEnd = '07:00';
+    await scheduleTransitHeadsUp([leaveRow()]);
+    const call = headsUpCall();
+    expect(call.trigger.date.getHours()).toBe(7);
+    expect(call.content.title).toBe('Subway changes today');
+  });
+
+  it('reserves a budget slot while a notice may be pending, and none once it has nothing to say', () => {
+    // Feed not read yet: an earlier session may have left one pending.
+    expect(nonReminderSlots([leaveRow()]).transitHeadsUp).toBe(1);
+    readFeed(plannedF);
+    const slots = nonReminderSlots([leaveRow()]);
+    expect(slots.transitHeadsUp).toBe(1);
+    expect(slots.total).toBe(1);
+    readFeed();
+    expect(nonReminderSlots([leaveRow()]).transitHeadsUp).toBe(0);
+    mockSettings.transitHeadsUp = false;
+    readFeed(plannedF);
+    expect(nonReminderSlots([leaveRow()]).transitHeadsUp).toBe(0);
   });
 });
 

@@ -1645,6 +1645,31 @@ argued out before it was built; read them before reopening one.
   minutes while it stays in front, the one poll in the app, justified because a delay goes stale
   in minutes where a forecast holds for hours. A reliable push for live incidents would need a
   server, which is the "no backend" promise, and is deliberately not built.
+- **The evening heads-up is the one notification the note can be, and it only says what is
+  planned.** `transitHeadsUp` (off, under Subway alerts; `transitHeadsUpTime` 21:00;
+  `transitHeadsUpMorningOnly`, off) schedules one local notification, "Subway changes tomorrow",
+  listing tomorrow's trips the person's lines touch. Four decisions hold it together:
+  - **It reads tomorrow's "Leave for" rows, not the calendar** (`headsUpNotice`,
+    `src/utils/transitHeadsUpNotice.ts`). The rows already are the event rules (a location, not
+    all-day, not a video call, not skipped) with the lead folded in, and `travelDisruptions` (the
+    function `travelDisruptionNote` is built on) already decides which alerts touch a trip, so the row,
+    the reminder and this notice cannot disagree. A trip finished or deleted is not listed. It needs
+    Leave-by tasks on, since those rows are its input.
+  - **Planned work only.** The feed can't be read again before the trip, so a live delay would be a
+    guess: `journeyDisruptions`' `liveUntilMs` is the end of the day it is sent on, which drops live
+    incidents for tomorrow's trips and keeps what the MTA published ahead.
+  - **It is built when it is scheduled and replaced, never repeated** (`scheduleTransitHeadsUp`, fixed
+    id `transit-heads-up`, one slot in `nonReminderSlots`), like the daily agenda. `useTransitHeadsUpSync`
+    rebuilds it when the trips, the snapshot or a setting changes and on foreground, and the
+    snapshot arriving is the trigger that matters, since it is the only time the MTA's answer can
+    get into it. **With no snapshot it leaves the pending notice alone** (`headsUpRequest` returns
+    `'keep'`): the snapshot is memory-only, so a cold start or a background run starts without one, and
+    rebuilding from nothing would erase last session's good notice. The cost is that the app has to
+    have been open at some point before the send time for the notice to carry that day's feed.
+  - **It lands as an ordinary alert (`active`)**, not `passive` like the agenda: it was switched on
+    to be told, at a time the person chose. Quiet hours hold it, and a notice held into the day it is
+    about says "today". Device-local like the agenda's settings (two phones would each send it),
+    nothing in it reaches the network, and demo mode neither schedules nor cancels it.
 - **The check re-runs when its data lands.** Every other generator checks on the launch sequence
   and the foreground sweep (`useForegroundCatchUp`), which fire before the calendar read resolves. For a forecast a
   late answer costs nothing; for a delay it is the feature. `useTravelTaskSync` subscribes to the

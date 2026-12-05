@@ -18,6 +18,7 @@ import { useSettingsStore } from './src/store/useSettingsStore';
 import { requestNotificationPermissions, isAlarmKitAvailable, requestAlarmAuthorization } from './src/utils/notifications';
 import { runAfterPaint } from './src/utils/afterPaint';
 import { useDailyAgendaSync } from './src/utils/dailyAgendaSync';
+import { useTransitHeadsUpSync } from './src/hooks/useTransitHeadsUpSync';
 import { LookAwayHost } from './src/components/LookAwayHost';
 import { useNotificationTapSync } from './src/utils/notificationTapSync';
 import { useShakeToUndo } from './src/utils/useShakeToUndo';
@@ -529,6 +530,10 @@ function AppRoot() {
 
   // Keeps the pending daily agenda's count matching the tasks it describes.
   useDailyAgendaSync();
+
+  // The evening notice about tomorrow's planned subway work, rebuilt as the
+  // trips, the MTA's feed and the settings change.
+  useTransitHeadsUpSync();
 
   // An experiment's "finished" notice, kept in step with the rows (which sync)
   // and with the settings that place it.

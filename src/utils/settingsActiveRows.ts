@@ -33,6 +33,7 @@ export type SettingsGateState = GeneratedEnabledFlags & {
   remindersImportEnabled: boolean;
   travelEstimates: boolean;
   transitAlerts: boolean;
+  transitHeadsUp: boolean;
   workoutsEnabled: boolean;
   workoutHealthWrite: boolean;
 };
@@ -84,6 +85,7 @@ export function activeSettingsEntryIds(settings: SettingsGateState, sync: SyncGa
   // they need it on as well as their own switch.
   if (on.has('gen:travel') && settings.travelEstimates) on.add('travelEstimates');
   if (on.has('gen:travel') && settings.transitAlerts) on.add('transitAlerts');
+  if (on.has('transitAlerts') && settings.transitHeadsUp) on.add('transitHeadsUp');
   return on;
 }
 

@@ -290,6 +290,8 @@ export function GeneratedTasksSection({ query = '' }: { query?: string }) {
   const goalNutrients = goalNutrientKeys(s.nutritionTargets, s.nutritionLimits);
   const [timePickerOpen, setTimePickerOpen] = useState(false);
   const [pinTimePickerOpen, setPinTimePickerOpen] = useState(false);
+  const [headsUpTimePickerOpen, setHeadsUpTimePickerOpen] = useState(false);
+  const [headsUpPickerDate, setHeadsUpPickerDate] = useState(() => hhmmToDate('21:00'));
   const [pinPickerDate, setPinPickerDate] = useState(() => hhmmToDate('08:00'));
   // The saved places a leave-by trip can start from. A plain setting read on
   // focus, as SavedPlacesRows does: places are added from the new-event card.
@@ -1578,6 +1580,51 @@ export function GeneratedTasksSection({ query = '' }: { query?: string }) {
                   }))}
                 />
               </View>
+              <View style={styles.sep} />
+              <SettingsRow
+                entryId="transitHeadsUp"
+                label="Evening heads-up"
+                hint="Sends a notice about planned subway work on your lines that affects tomorrow’s trips. It uses the alerts the app last read, so open the app once during the day."
+                toggle={s.transitHeadsUp}
+                onPress={() => {
+                  setHeadsUpTimePickerOpen(false);
+                  s.setTransitHeadsUp(!s.transitHeadsUp);
+                }}
+                tight={s.transitHeadsUp}
+              />
+              {s.transitHeadsUp && (
+                <SettingsNested>
+                  <SettingsRow
+                    entryId="transitHeadsUpTime"
+                    label="Time"
+                    value={formatHHMM(s.transitHeadsUpTime)}
+                    onPress={() => {
+                      if (headsUpTimePickerOpen) { setHeadsUpTimePickerOpen(false); return; }
+                      setHeadsUpPickerDate(hhmmToDate(s.transitHeadsUpTime));
+                      setHeadsUpTimePickerOpen(true);
+                    }}
+                  />
+                  {headsUpTimePickerOpen && (
+                    <InlineTimePicker
+                      value={headsUpPickerDate}
+                      onChange={setHeadsUpPickerDate}
+                      onCancel={() => setHeadsUpTimePickerOpen(false)}
+                      onConfirm={() => {
+                        s.setTransitHeadsUpTime(dateToHHMM(headsUpPickerDate));
+                        setHeadsUpTimePickerOpen(false);
+                      }}
+                    />
+                  )}
+                  <View style={styles.sep} />
+                  <SettingsRow
+                    entryId="transitHeadsUpMorningOnly"
+                    label="Only morning events"
+                    hint="Skips events that start after noon."
+                    toggle={s.transitHeadsUpMorningOnly}
+                    onPress={() => s.setTransitHeadsUpMorningOnly(!s.transitHeadsUpMorningOnly)}
+                  />
+                </SettingsNested>
+              )}
             </SettingsNested>
           )}
         </>

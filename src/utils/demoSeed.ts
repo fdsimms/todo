@@ -2060,6 +2060,9 @@ export function seedDemoData(): void {
   useSettingsStore.getState().setWakeUpTaskCategory('Leave By');
   useSettingsStore.getState().setTransitAlerts(true);
   useSettingsStore.getState().setTransitLines(['L']);
+  // On, so the evening heads-up's rows read as set up. Nothing is scheduled in
+  // demo mode (`scheduleTransitHeadsUp` returns first), which is the point.
+  useSettingsStore.getState().setTransitHeadsUp(true);
   // Planned work on the L across the day, held as the snapshot the row reads its
   // note from. `useDemoStore` clears the store on entering and leaving demo mode.
   const demoDayStart = new Date(today);
