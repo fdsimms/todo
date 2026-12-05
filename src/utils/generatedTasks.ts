@@ -1800,6 +1800,15 @@ export function isNoticeTask(task: Pick<Task, 'generatedKind'>): boolean {
 }
 
 /**
+ * Whether the Calendar screen and the widget's calendar draw this task. The
+ * WaniKani prompts are a to-do nudge with a fetched time, not a plan for the
+ * day, so they stay on Today and out of the week grid and its counts.
+ */
+export function showsOnCalendar(task: Pick<Task, 'generatedKind'>): boolean {
+  return task.generatedKind !== 'wanikani';
+}
+
+/**
  * Whether the pin control is offered on this row: every task that isn't a
  * notice, plus the notices that opt back in (`pinnableNotice`).
  */
