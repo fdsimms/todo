@@ -256,6 +256,16 @@ export function weatherTaskTitle(ruleTitle: string, phrase: string | null): stri
 }
 
 /**
+ * A day-ahead title with its "tomorrow" taken back out, for a row dated the day
+ * it was written about. Only the word goes: the window in it (rain until 7am)
+ * is the forecast of whichever phone wrote it, and stays that phone's to
+ * correct. Returns the title unchanged when it doesn't end in the word.
+ */
+export function withoutStaleTomorrow(title: string): string {
+  return title.replace(/ tomorrow\)$/, ')');
+}
+
+/**
  * The inverse of `weatherTaskTitle`, for a row that draws the window on its
  * own line under the title. The stored title keeps the parenthetical (the
  * day-ahead drift check compares whole titles), so the split happens at

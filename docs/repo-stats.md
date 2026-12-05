@@ -11,7 +11,7 @@ them source rather than tests. The ten biggest source files:
 `store/useTaskStore.ts` (13.3k), `db/database.ts` (11.7k), `mcp/src/replica.ts` (10.2k),
 `components/TaskEditor.tsx` (9.7k), `components/TaskItem.tsx` (7.7k),
 `store/useSettingsStore.ts` (7.6k), `utils/demoSeed.ts` (7.0k),
-`screens/TodayScreen.tsx` (6.9k), `store/useGroceryStore.ts` (5.9k),
+`screens/TodayScreen.tsx` (7.0k), `store/useGroceryStore.ts` (5.9k),
 `mcp/src/server.ts` (5.4k).
 
 Grep for the symbol and read the surrounding range; reading any of them end to end costs more

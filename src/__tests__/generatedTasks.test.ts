@@ -3,6 +3,7 @@ import { join } from 'path';
 import {
   automationEntryIdFor,
   matchesAutomationQuery,
+  showsOnCalendar,
   GENERATED_KINDS,
   GENERATED_KIND_LIST,
   GENERATED_KIND_SPECS,
@@ -702,5 +703,13 @@ describe('latestOfferedDayKey', () => {
     const tasks = [row('birthday', '2026-09-01'), row('pantryReview', null), row('pantryReview', 'not-a-day')];
     expect(latestOfferedDayKey('2026-08-01', tasks, 'pantryReview', bySource)).toBe('2026-08-01');
     expect(latestOfferedDayKey(null, tasks, 'pantryReview', bySource)).toBeNull();
+  });
+});
+
+describe('showsOnCalendar', () => {
+  it('hides WaniKani prompts and keeps every other task', () => {
+    expect(showsOnCalendar({ generatedKind: 'wanikani' })).toBe(false);
+    expect(showsOnCalendar({ generatedKind: 'franki' })).toBe(true);
+    expect(showsOnCalendar({ generatedKind: null })).toBe(true);
   });
 });

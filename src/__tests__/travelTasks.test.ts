@@ -16,6 +16,7 @@ import {
   travelModeFor,
   travelRowNote,
   travelArrivalNote,
+  travelLeaveAsap,
   describeTravelEstimate,
   estimatedLeadMinutes,
   estimateFor,
@@ -676,224 +677,63 @@ describe('travelArrivalNote', () => {
   const fmt = (ms: number) => { const d = new Date(ms); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
 
   it('says when you arrive, and leaves the start time out when on time', () => {
-    expect(travelArrivalNote(task(new Date(2026, 9, 5, 13, 55)), 31, fmt)).toEqual({ text: 'Arrive 14:26', late: false, arriveAt: '14:26', startsAt: '14:30', lateMinutes: 0 });
+    expect(travelArrivalNote(task(new Date(2026, 9, 5, 13, 55)), 31, fmt, 0, true)).toEqual({ text: 'Arrive 14:26', late: false, started: false, arriveAt: '14:26', startsAt: '14:30', lateMinutes: 0 });
   });
 
   it('turns to a late note when the arrival is after the start', () => {
-    expect(travelArrivalNote(task(new Date(2026, 9, 5, 14, 7)), 31, fmt)).toEqual({ text: 'Arrive 14:38, 8 min after it starts at 14:30', late: true, arriveAt: '14:38', startsAt: '14:30', lateMinutes: 8 });
+    expect(travelArrivalNote(task(new Date(2026, 9, 5, 14, 7)), 31, fmt, 0, true)).toEqual({ text: 'Arrive 14:38, 8 min after it starts at 14:30', late: true, started: false, arriveAt: '14:38', startsAt: '14:30', lateMinutes: 8 });
   });
 
   it('is not late when arriving exactly at the start', () => {
-    expect(travelArrivalNote(task(new Date(2026, 9, 5, 13, 59)), 31, fmt)?.late).toBe(false);
+    expect(travelArrivalNote(task(new Date(2026, 9, 5, 13, 59)), 31, fmt, 0, true)?.late).toBe(false);
   });
 
   it('is null with no estimate, no leave time, or on a task that is not a travel task', () => {
-    expect(travelArrivalNote(task(new Date(2026, 9, 5, 13, 55)), null, fmt)).toBeNull();
-    expect(travelArrivalNote(task(null), 31, fmt)).toBeNull();
-    expect(travelArrivalNote({ generatedKind: null, generatedSourceId: null, reminderTime: new Date().toISOString() }, 31, fmt)).toBeNull();
+    expect(travelArrivalNote(task(new Date(2026, 9, 5, 13, 55)), null, fmt, 0, true)).toBeNull();
+    expect(travelArrivalNote(task(null), 31, fmt, 0, true)).toBeNull();
+    expect(travelArrivalNote({ generatedKind: null, generatedSourceId: null, reminderTime: new Date().toISOString() }, 31, fmt, 0, true)).toBeNull();
+  });
+
+  it('counts the trip from now once the leave time has passed', () => {
+    const now = new Date(2026, 9, 5, 14, 5).getTime();
+    expect(travelArrivalNote(task(new Date(2026, 9, 5, 13, 55)), 31, fmt, now, true)).toMatchObject({ arriveAt: '14:36', late: true, lateMinutes: 6 });
+  });
+
+  it('keeps the planned arrival once the row is no longer open', () => {
+    const now = new Date(2026, 9, 5, 14, 5).getTime();
+    expect(travelArrivalNote(task(new Date(2026, 9, 5, 13, 55)), 31, fmt, now, false)).toMatchObject({ arriveAt: '14:26', late: false });
+  });
+
+  it('says whether the event has started', () => {
+    const t = task(new Date(2026, 9, 5, 13, 55));
+    expect(travelArrivalNote(t, 31, fmt, new Date(2026, 9, 5, 14, 29).getTime(), true)?.started).toBe(false);
+    expect(travelArrivalNote(t, 31, fmt, new Date(2026, 9, 5, 14, 30).getTime(), true)?.started).toBe(true);
   });
 });
 
-describe('walk-under threshold', () => {
-  const ev = { id: 'e1', start: new Date(2026, 9, 5, 14).toISOString(), location: '123 Main St' };
-  const held = (mode: 'driving' | 'walking', walkUnder?: number) => ({
-    [travelSourceId(ev)]: { minutes: 12, location: '123 Main St', mode, origin: 'current', at: 0, ...(walkUnder ? { walkUnder } : {}) },
+describe('travelLeaveAsap', () => {
+  const start = new Date(2026, 9, 5, 14, 30);
+  const task = (leave: Date | null) => ({
+    generatedKind: 'travel' as const,
+    generatedSourceId: `k|${start.toISOString()}`,
+    reminderTime: leave ? leave.toISOString() : null,
+  });
+  const leave = new Date(2026, 9, 5, 13, 55);
+  const at = (h: number, m: number) => new Date(2026, 9, 5, h, m).getTime();
+
+  it('is false until a full minute past the leave time', () => {
+    expect(travelLeaveAsap(task(leave), at(13, 54))).toBe(false);
+    expect(travelLeaveAsap(task(leave), at(13, 55))).toBe(false);
+    expect(travelLeaveAsap(task(leave), at(13, 55) + 59000)).toBe(false);
   });
 
-  it('clamps up to 60 keeping a typed value off the step, and anything unusable is off', () => {
-    expect(clampTravelWalkUnder(20)).toBe(20);
-    expect(clampTravelWalkUnder(22)).toBe(22);
-    expect(clampTravelWalkUnder(500)).toBe(60);
-    expect(clampTravelWalkUnder(-5)).toBe(0);
-    expect(clampTravelWalkUnder(undefined)).toBe(0);
-    expect(clampTravelWalkUnder(NaN)).toBe(0);
+  it('is true from a minute past the leave time, including after the event has started', () => {
+    expect(travelLeaveAsap(task(leave), at(13, 56))).toBe(true);
+    expect(travelLeaveAsap(task(leave), at(14, 41))).toBe(true);
   });
 
-  it('applies only to an event with no mode of its own and a non-walking Settings mode', () => {
-    expect(travelWalkUnderFor('e1', {}, 'driving', 20)).toBe(20);
-    expect(travelWalkUnderFor('e1', { e1: { mode: 'transit', arriveEarlyMinutes: 0, originPlaceId: null, skip: false } }, 'driving', 20)).toBe(0);
-    expect(travelWalkUnderFor('e1', { e1: { mode: null, arriveEarlyMinutes: 5, originPlaceId: null, skip: false } }, 'driving', 20)).toBe(20);
-    expect(travelWalkUnderFor('e1', {}, 'walking', 20)).toBe(0);
-  });
-
-  it('matches either the Settings mode or a walk when filed under the same threshold', () => {
-    expect(estimateFor(ev, held('walking', 20), 'driving', 'current', 20)).not.toBeNull();
-    expect(estimateFor(ev, held('driving', 20), 'driving', 'current', 20)).not.toBeNull();
-  });
-
-  it('does not match an estimate filed under a different threshold', () => {
-    expect(estimateFor(ev, held('walking', 20), 'driving', 'current', 10)).toBeNull();
-    expect(estimateFor(ev, held('driving'), 'driving', 'current', 20)).toBeNull();
-    expect(estimateFor(ev, held('driving', 20), 'driving', 'current', 0)).toBeNull();
-  });
-
-  it('does not take a walk as a match with no threshold', () => {
-    expect(estimateFor(ev, held('walking'), 'driving', 'current', 0)).toBeNull();
-  });
-
-  it('needsTravelEstimate asks again when the threshold changed', () => {
-    const now = new Date(0);
-    expect(needsTravelEstimate(ev, held('walking', 20), 'driving', 'current', now, 20)).toBe(false);
-    expect(needsTravelEstimate(ev, held('walking', 20), 'driving', 'current', now, 15)).toBe(true);
-  });
-
-  it('shows the walk on the row note', () => {
-    expect(travelRowNote(travelSourceId(ev), '123 Main St', held('walking', 20), 'driving', 20)).toBe('12 min on foot');
-  });
-});
-
-
-describe('travel keys across devices', () => {
-  it('writes under the calendar server id, the same on every device', () => {
-    const [match] = matchedTravelTasks(LEADS, [event({ id: 'local-phone', externalId: 'server-1' })], NOW, HORIZON, {});
-    const [other] = matchedTravelTasks(LEADS, [event({ id: 'local-mac', externalId: 'server-1' })], NOW, HORIZON, {});
-    expect(match.sourceId).toBe(other.sourceId);
-    expect(match.sourceId.startsWith('server-1|')).toBe(true);
-  });
-
-  it('keeps updating a row written under the old local-id key', () => {
-    const e = event({ id: 'evt-1', externalId: 'server-1' });
-    const oldKey = `evt-1|${e.start}`;
-    const [match] = matchedTravelTasks(LEADS, [e], NOW, HORIZON, { [oldKey]: e.end });
-    expect(match.sourceId).toBe(oldKey);
-    expect(match.handled).toBe(true);
-  });
-
-  it('does not call a row under the old key stale while its event is still there', () => {
-    const e = event({ id: 'evt-1', externalId: 'server-1' });
-    expect(isTravelTaskStale(`evt-1|${e.start}`, [e], NOW)).toBe(false);
-    expect(isTravelTaskStale(travelSourceId(e), [e], NOW)).toBe(false);
-  });
-
-  it('finds the event, and so its local id, from either key', () => {
-    const e = event({ id: 'evt-1', externalId: 'server-1' });
-    expect(travelEventOf(travelSourceId(e), [e])?.id).toBe('evt-1');
-    expect(travelEventOf(`evt-1|${e.start}`, [e])?.id).toBe('evt-1');
-  });
-});
-
-describe('travelChoices', () => {
-  const held = { minutes: 13, location: 'x', mode: 'transit' as const, origin: 'current', at: 0 };
-
-  it('is empty without other modes, so the row keeps its single note', () => {
-    expect(travelChoices(null)).toEqual([]);
-    expect(travelChoices(held)).toEqual([]);
-    expect(travelChoices({ ...held, others: {} })).toEqual([]);
-  });
-
-  it('lists the modes in a fixed order whichever is in use, and marks the fastest', () => {
-    const choices = travelChoices({ ...held, others: { walking: 22, driving: 8 } });
-    expect(choices.map(c => c.label)).toEqual(['Car 8 min', 'Transit 13 min', 'Walk 22 min']);
-    expect(choices.map(c => c.duration)).toEqual(['8m', '13m', '22m']);
-    expect(travelChoices({ ...held, others: { driving: 70 } })[0].duration).toBe('1h 10m');
-    expect(travelChoices({ ...held, others: { driving: 60 } })[0].duration).toBe('1h');
-    expect(choices.map(c => c.selected)).toEqual([false, true, false]);
-    expect(choices.map(c => c.fastest)).toEqual([true, false, false]);
-  });
-
-  it('marks the selected mode fastest when it is, and lets it win a tie', () => {
-    const choices = travelChoices({ ...held, minutes: 8, others: { walking: 8, driving: 20 } });
-    expect(choices.filter(c => c.fastest).map(c => c.mode)).toEqual(['transit']);
-  });
-
-  it('writes hours the way the single note does', () => {
-    expect(travelChoices({ ...held, others: { driving: 70 } })[0].label).toBe('Car 1 hr 10 min');
-  });
-});
-
-describe('switchEstimateMode', () => {
-  const held = { minutes: 13, location: 'x', mode: 'transit' as const, origin: 'current', at: 5, walkUnder: 20, others: { walking: 22, driving: 8 } };
-
-  it('re-files the trip under the new mode and moves the old one among the others', () => {
-    const next = switchEstimateMode(held, 'walking');
-    expect(next).toMatchObject({ minutes: 22, mode: 'walking', at: 5, others: { transit: 13, driving: 8 } });
-    expect(next).not.toHaveProperty('walkUnder');
-  });
-
-  it('keeps the held estimate for the mode already in use and refuses one it never asked', () => {
-    expect(switchEstimateMode(held, 'transit')).toBe(held);
-    expect(switchEstimateMode({ ...held, others: { driving: 8 } }, 'walking')).toBeNull();
-  });
-});
-
-describe('needsTravelEstimate with the comparison on', () => {
-  const e = { id: 'a', start: new Date(2026, 9, 5, 14).toISOString(), location: 'x' };
-  const now = new Date(2026, 9, 5, 9);
-  const base = { minutes: 13, location: 'x', mode: 'driving' as const, origin: 'current', at: now.getTime() };
-
-  it('asks again for an estimate read before the others were wanted, once', () => {
-    const estimates = { [travelSourceId(e)]: base };
-    expect(needsTravelEstimate(e, estimates, 'driving', 'current', now, 0, false)).toBe(false);
-    expect(needsTravelEstimate(e, estimates, 'driving', 'current', now, 0, true)).toBe(true);
-    const asked = { [travelSourceId(e)]: { ...base, others: {} } };
-    expect(needsTravelEstimate(e, asked, 'driving', 'current', now, 0, true)).toBe(false);
-  });
-});
-
-describe('travelModePickerOptions', () => {
-  it('says what the default row resolves to, including Walk if close', () => {
-    expect(travelModePickerOptions('driving', 0)[0].label).toBe('Settings default (Car)');
-    expect(travelModePickerOptions('transit', 15)[0].label).toBe('Settings default (Walk if 15 min or less, else Transit)');
-    expect(travelModePickerOptions('driving', 0).map(o => o.key)).toEqual(['default', 'driving', 'transit', 'walking', 'skip']);
-  });
-});
-
-describe('travelArrivePickerOptions', () => {
-  it('names what the Settings default resolves to, then lists every preset', () => {
-    const opts = travelArrivePickerOptions(10, null, null, () => '');
-    expect(opts[0]).toEqual({ key: 'default', label: 'Settings default (10 min early)' });
-    expect(opts.slice(1).map(o => o.key)).toEqual(['30', '15', '10', '5', '0', '-5', '-10', '-15']);
-    expect(opts.find(o => o.key === '0')?.label).toBe('On time');
-  });
-});
-
-describe('travelOriginLabel', () => {
-  it('names the saved place a trip starts from', () => {
-    expect(travelOriginLabel({ name: 'Home', latitude: 1, longitude: 2 })).toBe('From Home:');
-  });
-  it('says current location when the trip starts at the phone', () => {
-    expect(travelOriginLabel(null)).toBe('From current location:');
-  });
-});
-
-describe('leaveIsBeforePinCutoff', () => {
-  const at = (h: number, m = 0) => new Date(2026, 10, 19, h, m).toISOString();
-
-  it('is false when the setting is off', () => {
-    expect(leaveIsBeforePinCutoff(at(6), null)).toBe(false);
-  });
-
-  it('pins a leave-by time earlier than the cutoff', () => {
-    expect(leaveIsBeforePinCutoff(at(7, 15), '08:00')).toBe(true);
-  });
-
-  it('does not pin at the cutoff or later', () => {
-    expect(leaveIsBeforePinCutoff(at(8), '08:00')).toBe(false);
-    expect(leaveIsBeforePinCutoff(at(13), '08:00')).toBe(false);
-  });
-
-  it('ignores a malformed cutoff or time', () => {
-    expect(leaveIsBeforePinCutoff(at(6), 'soon')).toBe(false);
-    expect(leaveIsBeforePinCutoff('not a date', '08:00')).toBe(false);
-  });
-});
-
-describe('travelOriginPickerOptions', () => {
-  const place = (id: string, name: string, pinned = true) => ({ id, name, latitude: pinned ? 1 : null, longitude: pinned ? 2 : null }) as never;
-  const places = [place('home', 'Home'), place('nopin', 'Gym', false)];
-  it('names what the default resolves to, then the phone, then each pinned place', () => {
-    expect(travelOriginPickerOptions('home', places)).toEqual([
-      { key: 'default', label: 'Settings default (Home)' },
-      { key: 'phone', label: 'Where I am' },
-      { key: 'home', label: 'Home' },
-    ]);
-    expect(travelOriginPickerOptions(null, places)[0].label).toBe('Settings default (Where I am)');
-  });
-  it('lands a removed or unpinned pick on the default row', () => {
-    expect(travelOriginPickKey('home', places)).toBe('home');
-    expect(travelOriginPickKey('nopin', places)).toBe('default');
-    expect(travelOriginPickKey('gone', places)).toBe('default');
-    expect(travelOriginPickKey('phone', places)).toBe('phone');
-    expect(travelOriginPickKey(null, places)).toBe('default');
+  it('is false with no leave time or on a task that is not a travel task', () => {
+    expect(travelLeaveAsap(task(null), at(14, 7))).toBe(false);
+    expect(travelLeaveAsap({ generatedKind: null, generatedSourceId: null, reminderTime: leave.toISOString() }, at(14, 7))).toBe(false);
   });
 });

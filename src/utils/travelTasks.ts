@@ -973,30 +973,52 @@ export function travelRowEstimate(
 }
 
 /**
+ * Whether a "Leave for X" row's leave time has passed (a full minute ago), so
+ * the row should say "Leave ASAP" instead of a time that is behind the person.
+ * False for a row that is not a travel task or has no readable leave time.
+ * The caller passes only an open row, since a completed one has left. Takes
+ * `nowMs` so the row's clock tick decides when it flips, and a test can pin it.
+ */
+export function travelLeaveAsap(
+  task: Pick<Task, 'generatedKind' | 'generatedSourceId' | 'reminderTime'>,
+  nowMs: number,
+): boolean {
+  if (!travelSourceOf(task) || !task.reminderTime) return false;
+  const leaveMs = Date.parse(task.reminderTime);
+  return Number.isFinite(leaveMs) && nowMs - leaveMs >= 60000;
+}
+
+/**
  * The second line of a "Leave for X" row's trip: when leaving at the task's own
  * time gets you there, against when the event starts ("Arrive 2:26 PM · starts
  * 2:30 PM"). Null with no held estimate or no readable leave time or start.
  * Worked out from the row's leave time at the moment it is drawn, so an edited
- * reminder moves it, and `late` is true when the arrival is after the start so
- * the row can say so in the warning colour. `format` turns an instant into a
+ * reminder moves it. While the row is `open` it counts from `nowMs` once the
+ * leave time has passed (the person hasn't left, so leaving now is what gets
+ * them there). `late` is true when the arrival is after the start so the row
+ * can say so in the warning colour, and `started` when `nowMs` is past the
+ * start, so the row can say "Started" instead of "Starts". `format` turns an instant into a
  * clock time, which keeps the 12/24-hour setting out of this module.
  */
 export function travelArrivalNote(
   task: Pick<Task, 'generatedKind' | 'generatedSourceId' | 'reminderTime'>,
   minutes: number | null,
   format: (ms: number) => string,
-): { text: string; late: boolean; arriveAt: string; startsAt: string; lateMinutes: number } | null {
+  nowMs: number,
+  open: boolean,
+): { text: string; late: boolean; started: boolean; arriveAt: string; startsAt: string; lateMinutes: number } | null {
   const sourceId = travelSourceOf(task);
   if (!sourceId || minutes === null || !task.reminderTime) return null;
   const startMs = travelSourceStart(sourceId);
-  const leaveMs = Date.parse(task.reminderTime);
-  if (startMs === null || !Number.isFinite(leaveMs)) return null;
+  const reminderMs = Date.parse(task.reminderTime);
+  if (startMs === null || !Number.isFinite(reminderMs)) return null;
+  const leaveMs = open ? Math.max(reminderMs, nowMs) : reminderMs;
   const arriveMs = leaveMs + Math.max(1, Math.round(minutes)) * 60000;
   const lateMinutes = Math.round((arriveMs - startMs) / 60000);
   const arriveAt = format(arriveMs);
   const startsAt = format(startMs);
   if (lateMinutes > 0) {
-    return { text: `Arrive ${arriveAt}, ${lateMinutes} min after it starts at ${startsAt}`, late: true, arriveAt, startsAt, lateMinutes };
+    return { text: `Arrive ${arriveAt}, ${lateMinutes} min after it starts at ${startsAt}`, late: true, started: nowMs >= startMs, arriveAt, startsAt, lateMinutes };
   }
-  return { text: `Arrive ${arriveAt}`, late: false, arriveAt, startsAt, lateMinutes: 0 };
+  return { text: `Arrive ${arriveAt}`, late: false, started: nowMs >= startMs, arriveAt, startsAt, lateMinutes: 0 };
 }
