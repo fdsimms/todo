@@ -1,1 +1,1 @@
-{ "message": "A \"Leave for\" task now says \"Running late\" once its leave time has passed and you haven't checked it off, and the arrival time counts from now.", "date": "2026-12-05" }
+{ "message": "A \"Leave for\" task now says \"Leave ASAP\" once its leave time has passed, and the arrival time counts from now.", "date": "2026-12-05" }

@@ -956,30 +956,19 @@ export function travelRowEstimate(
 }
 
 /**
- * Whether a "Leave for X" row's leave time has passed with the row still open:
- * the person is running late. `minutes` counts from the leave time, and
- * `started` is true once the event itself has begun, when "leave now" is no
- * longer the useful thing to say. Null before the leave time, with no readable
- * leave time or start, and for a row that is not a travel task. The caller
- * passes only an open row, since a completed one has left. Takes `nowMs` so the
- * row's clock tick decides when it appears, and a test can pin it.
+ * Whether a "Leave for X" row's leave time has passed (a full minute ago), so
+ * the row should say "Leave ASAP" instead of a time that is behind the person.
+ * False for a row that is not a travel task or has no readable leave time.
+ * The caller passes only an open row, since a completed one has left. Takes
+ * `nowMs` so the row's clock tick decides when it flips, and a test can pin it.
  */
-export function travelRunningLate(
+export function travelLeaveAsap(
   task: Pick<Task, 'generatedKind' | 'generatedSourceId' | 'reminderTime'>,
   nowMs: number,
-): { text: string; started: boolean; minutes: number } | null {
-  const sourceId = travelSourceOf(task);
-  if (!sourceId || !task.reminderTime) return null;
-  const startMs = travelSourceStart(sourceId);
+): boolean {
+  if (!travelSourceOf(task) || !task.reminderTime) return false;
   const leaveMs = Date.parse(task.reminderTime);
-  if (startMs === null || !Number.isFinite(leaveMs)) return null;
-  const minutes = Math.floor((nowMs - leaveMs) / 60000);
-  if (minutes < 1) return null;
-  if (nowMs >= startMs) {
-    const sinceStart = Math.max(1, Math.floor((nowMs - startMs) / 60000));
-    return { text: `Started ${sinceStart} min ago`, started: true, minutes };
-  }
-  return { text: `Running late, ${minutes} min past leave time`, started: false, minutes };
+  return Number.isFinite(leaveMs) && nowMs - leaveMs >= 60000;
 }
 
 /**

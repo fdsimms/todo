@@ -119,7 +119,7 @@ import { taskChatPrompt } from '../utils/askClaude';
 import { discussWithClaude } from '../utils/discussWithClaude';
 import { eventCoordinate } from '../utils/calendarSync';
 import { SegmentedControl } from './SegmentedControl';
-import { travelDisruptionNote, travelEventOf, travelModeFor, travelArrivalNote, travelRunningLate, travelChoices, describeTravelEstimate, travelRowEstimate, travelSourceEventId, TRAVEL_MODES, TRAVEL_MODE_LABELS, travelSourceStart, travelWalkUnderFor, travelOriginForEvent, travelOriginLabel, type TravelChoice } from '../utils/travelTasks';
+import { travelDisruptionNote, travelEventOf, travelModeFor, travelArrivalNote, travelLeaveAsap, travelChoices, describeTravelEstimate, travelRowEstimate, travelSourceEventId, TRAVEL_MODES, TRAVEL_MODE_LABELS, travelSourceStart, travelWalkUnderFor, travelOriginForEvent, travelOriginLabel, type TravelChoice } from '../utils/travelTasks';
 import { setTravelModeForEvent } from '../utils/travelModeWrite';
 import { TravelModeSheet } from './TravelModeSheet';
 import { TravelOriginSheet } from './TravelOriginSheet';
@@ -1027,11 +1027,13 @@ const TaskItemRow = React.memo(function TaskItem({
     setTravelModeForEvent(eventId, sourceId, choice.mode);
   };
   // `Date.now()` is fresh on every render, and a travel row renders on every
-  // clock tick (`rowFollowsClock`), so these appear at the leave time on their own.
-  const travelNowMs = Date.now();
+  // clock tick (`rowFollowsClock`), so this flips at the leave time on its own.
+  // A completed row has left: its plan is not moved by the clock (0 never wins).
+  const travelNowMs = task.completed ? 0 : Date.now();
   const travelArrival = travelArrivalNote(task, travelHeld?.minutes ?? null, ms => formatTimeOfDay(new Date(ms), use24HourTime), travelNowMs);
-  // Past the leave time with the row still open: "Running late".
-  const travelLate = task.completed ? null : travelRunningLate(task, travelNowMs);
+  // Past the leave time with the row still open: "Leave ASAP", and the arrival
+  // above counts from now, as if the person left this minute.
+  const travelAsap = travelLeaveAsap(task, travelNowMs);
   // The same row's disruption note ("G skipping stops; F delayed"), which is no
   // longer in its title. Worked out from the held MTA snapshot, so a refresh
   // re-renders only travel rows (every other row selects null).
@@ -4140,11 +4142,11 @@ const TaskItemRow = React.memo(function TaskItem({
       {reminderTimeLabel !== null && !travelTimeline && (
         <View
           style={styles.metaChip}
-          accessibilityLabel={isTravelRow ? `Leave at ${reminderTimeLabel}` : `Reminder at ${reminderTimeLabel}`}
+          accessibilityLabel={travelAsap ? 'Leave as soon as possible' : isTravelRow ? `Leave at ${reminderTimeLabel}` : `Reminder at ${reminderTimeLabel}`}
         >
-          <Ionicons name={isTravelRow ? 'walk-outline' : 'notifications-outline'} size={iconSize.xs} color={colors.textSecondary} />
-          <Text style={isTravelRow ? styles.leaveTimeLabel : styles.scheduledLabel} numberOfLines={1}>
-            {isTravelRow ? `Leave at ${reminderTimeLabel}` : reminderTimeLabel}
+          <Ionicons name={isTravelRow ? 'walk-outline' : 'notifications-outline'} size={iconSize.xs} color={travelAsap ? colors.warningText : colors.textSecondary} />
+          <Text style={isTravelRow ? [styles.leaveTimeLabel, travelAsap && styles.leaveAsapLabel] : styles.scheduledLabel} numberOfLines={1}>
+            {travelAsap ? 'Leave ASAP' : isTravelRow ? `Leave at ${reminderTimeLabel}` : reminderTimeLabel}
           </Text>
         </View>
       )}
@@ -4152,12 +4154,6 @@ const TaskItemRow = React.memo(function TaskItem({
           line under the reminder chip, so it can't run into the row's
           buttons whatever the width; with the start time, in the warning
           colour, when the arrival is after the start. */}
-      {travelLate !== null && (
-        <View style={[styles.metaChip, styles.travelDisruptionChip]} accessibilityLabel={travelLate.text}>
-          <Ionicons name="alert-circle-outline" size={iconSize.xs} color={colors.warningText} />
-          <Text style={styles.travelDisruptionLabel} numberOfLines={1}>{travelLate.text}</Text>
-        </View>
-      )}
       {travelArrival !== null && !travelTimeline && (
         <HoverTouchable
           style={[styles.metaChip, styles.travelDisruptionChip]}
@@ -5260,7 +5256,7 @@ const TaskItemRow = React.memo(function TaskItem({
             <>
               <View style={styles.travelTimeline}>
                 <View style={styles.travelTimelineEnd}>
-                  <Text style={styles.travelTimelineTime}>{reminderTimeLabel}</Text>
+                  <Text style={[styles.travelTimelineTime, travelAsap && styles.leaveAsapLabel]}>{travelAsap ? 'ASAP' : reminderTimeLabel}</Text>
                   <Text style={styles.travelTimelineCaption}>Leave</Text>
                 </View>
                 <View style={styles.travelTimelineTrack}>
@@ -7062,6 +7058,9 @@ const makeStyles = (colors: Colors, trayRaised: boolean) => {
     color: colors.text,
     fontSize: font.sm,
     fontWeight: fontWeight.semibold,
+  },
+  leaveAsapLabel: {
+    color: colors.warningText,
   },
   travelDisruptionChip: {
     flexBasis: '100%',
