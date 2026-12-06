@@ -65,8 +65,10 @@ completions, which made it read as one more task list. What it does now:
   spends the width on titles: 4pt side margins, a one-line hour gutter, and overlaps that
   **cascade** (`cascadeEntries`: a later start sits on top, offset 22pt, at an opaque fill) where
   Day splits them into lanes, because a half-width lane left about 40pt of text. A stack only
-  works while every covered title keeps its first line, so a run of overlaps splits into lanes
-  after all when a later start is within 20 minutes of an earlier one, or when it is five deep.
+  works while every covered title keeps a readable line, so a covered title whose top a later
+  start lands on moves down to the first uncovered stretch (`titleFrom`, under the covering entry),
+  and a run of overlaps splits into lanes after all only when an entry has no uncovered 20 minutes
+  anywhere in it, or when it is five deep.
   Lanes are sized per cluster, not per run (`assignLanes`): an entry is one share of the most
   entries running at once during its own span, so a pair of short events stay halves even when a
   longer event in the same chain of overlaps has four beside it.
@@ -81,8 +83,8 @@ completions, which made it read as one more task list. What it does now:
 - **Week** is `MultiDayTimeline` with seven columns (`narrow`), the week holding the selected day from
   `weekStartsOn` (so its days are always inside the grid's range), paged a week at a time. Overlaps
   cascade as in 3 Day but with an 8pt step (`NARROW_CASCADE_STEP`), since a column is about 50pt and
-  22pt would leave a covered block 28pt of title. A run that `cascadeEntries` marks `split` (a later
-  start within 20 minutes, or deeper than three) falls back to side-by-side lanes, so every event
+  22pt would leave a covered block 28pt of title. A run that `cascadeEntries` marks `split` (an entry with no
+  uncovered 20 minutes, or deeper than three) falls back to side-by-side lanes, so every event
   stays on screen and tappable, with no hidden "+N" count. Blocks carry no times or location (the grid is the time), the weekday
   sits over the date, and the captions above the axis are bare counts.
 - **A long entry is a rail, in Day and 3 Day** (`TimelineEntry.rail`, `assignRails`): one of four

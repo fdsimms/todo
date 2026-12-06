@@ -363,7 +363,9 @@ export function MultiDayTimeline({
                   const beingDragged = drag !== null && drag.eventId !== null
                     && drag.eventId === entry.eventId && drag.fromIndex === index;
                   const span = { start: entry.startMinutes, end: entry.endMinutes };
-                  const roomyLines = !isRail && rawHeight > MIN_BLOCK_HEIGHT * 2 ? 3 : 1;
+                  // A title a later entry would cover starts lower down, under that entry.
+                  const titleTop = placement.split ? 0 : (placement.titleFrom / 60) * HOUR_HEIGHT;
+                  const roomyLines = !isRail && rawHeight - titleTop > MIN_BLOCK_HEIGHT * 2 ? 3 : 1;
                   // Whatever starts on top of this block leaves it only the time before that.
                   const fitLines = (cap: number) => placement.split || placement.visibleMinutes === null
                     ? cap
@@ -382,7 +384,7 @@ export function MultiDayTimeline({
                     ? mergedBadgeLabel(entry.calendarCount, blockHeight, blockWidth).layout
                     : 'none';
                   const badgeRow = badgeLayout === 'row' ? MERGED_BADGE_ROW_HEIGHT : 0;
-                  const totalLines = isRail ? 1 : fitLines(Math.floor((rawHeight - badgeRow - TITLE_PADDING) / TITLE_LINE_HEIGHT));
+                  const totalLines = isRail ? 1 : fitLines(Math.floor((rawHeight - titleTop - badgeRow - TITLE_PADDING) / TITLE_LINE_HEIGHT));
                   // Not in the week view: at a seventh of the width the block is for its title.
                   const locationLines = !narrow && entry.location !== null && totalLines >= 2
                     ? Math.min(MAX_LOCATION_LINES, totalLines - Math.min(titleLines, 2))
@@ -430,7 +432,7 @@ export function MultiDayTimeline({
                         },
                         // A task's outline already sets it apart from what it covers.
                         placement.overlays && !placement.split && !isTask && styles.blockOverlay,
-                        roomyLines === 1 && styles.blockOneLine,
+                        roomyLines === 1 && titleTop === 0 && styles.blockOneLine,
                         beingDragged && styles.blockLifted,
                       ]}
                       activeOpacity={interaction.activeOpacity}
@@ -450,6 +452,7 @@ export function MultiDayTimeline({
                         : ''}${isTask ? (entry.done ? ', task, done' : ', task') : ''}${entry.calendarCount > 1 ? `, on ${entry.calendarCount} calendars` : ''}`}
                       accessibilityHint={movable ? 'Touch and hold, then drag, to move it to another time or day.' : undefined}
                     >
+                      <View style={titleTop > 0 ? { marginTop: titleTop } : undefined}>
                       {showBox ? (
                         // The box sits on the title's first line: centred on the
                         // one line of a short block, and level with the first of
@@ -465,6 +468,7 @@ export function MultiDayTimeline({
                           <View style={styles.blockRowText}>{titleBlock}</View>
                         </View>
                       ) : titleBlock}
+                      </View>
                       {entry.calendarCount > 1 && !isRail && (
                         <MergedCalendarsBadge calendarCount={entry.calendarCount} blockHeight={blockHeight} blockWidth={blockWidth} />
                       )}

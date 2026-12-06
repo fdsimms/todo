@@ -468,10 +468,17 @@ export interface CascadePlacement {
   order: number;
   /** True when it starts while another entry is still running under it. */
   overlays: boolean;
-  /** Minutes of this entry nothing later starts on top of, or null when none does. */
+  /**
+   * Minutes from the entry's start to where its title begins: 0 unless something
+   * later covers the entry's top, in which case the title moves down to the first
+   * stretch nothing covers (under the covering entry, not behind it).
+   */
+  titleFrom: number;
+  /** Minutes from `titleFrom` until a later entry starts on top, or null when none does. */
   visibleMinutes: number | null;
   /**
-   * True when stacking this entry's overlap would hide a title, so it takes the
+   * True when stacking this entry's overlap would hide a title (no uncovered
+   * stretch of `MIN_CASCADE_VISIBLE_MINUTES` anywhere in it), so it takes the
    * entry's `laneLeft` and `laneWidth` slot like the Day view does. Every entry of
    * an overlapping run answers the same.
    */
@@ -485,14 +492,16 @@ export interface CascadePlacement {
  * An entry takes the smallest offset not held by something still running when
  * it starts, so a short entry after a long one reuses the left edge once the
  * earlier one finishes and sits on top of it at full width. The one that starts
- * last paints last. The first line of an earlier entry's title is never
- * covered because whatever overlaps it starts after it, and `visibleMinutes`
- * says how much of it a later start leaves, so the caller can cut a title to
- * the lines that fit. Results are in the input's order.
+ * last paints last. An earlier entry's title starts at its top while nothing
+ * covers a full line of it; when a later entry starts within that line, the title
+ * moves down to the first stretch nothing covers (`titleFrom`, under the
+ * covering entry), and `visibleMinutes` says how much room it has before the next
+ * start, so the caller can cut a title to the lines that fit. Results are in the
+ * input's order.
  *
- * A stack only works while each covered entry keeps a readable first line, so a
- * run of overlapping entries falls back to the lane layout (`split`) when a later
- * one starts within `MIN_CASCADE_VISIBLE_MINUTES` of an earlier one, or when it
+ * A stack only works while each covered entry keeps a readable line somewhere, so
+ * a run of overlapping entries falls back to the lane layout (`split`) when an
+ * entry has no uncovered stretch of `MIN_CASCADE_VISIBLE_MINUTES`, or when it
  * would sit deeper than `MAX_CASCADE_DEPTH`, where entries would cover each
  * other completely. Narrow columns that stay readable beat a stack that doesn't.
  */
@@ -515,14 +524,25 @@ export function cascadeEntries(entries: readonly TimelineEntry[]): CascadePlacem
     while (running.includes(depth)) depth += 1;
     depths[rank] = depth;
 
-    const following = sorted[rank + 1]?.entry;
-    const next = following ? laneStart(following) : undefined;
-    const nextStart = next !== undefined && next < laneEnd(entry) ? next : null;
+    // What starts on top of this entry while it is still running.
+    const end = laneEnd(entry);
+    const covers = sorted
+      .slice(rank + 1)
+      .map(c => ({ from: laneStart(c.entry), to: laneEnd(c.entry) }))
+      .filter(c => c.from < end);
+    const start = laneStart(entry);
+    // The title goes at the first spot that has a full line free of every cover.
+    const spots = [start, ...covers.map(c => c.to).filter(t => t > start)].sort((a, b) => a - b);
+    const freeAt = (t: number) => t + MIN_CASCADE_VISIBLE_MINUTES <= end
+      && covers.every(c => c.from >= t + MIN_CASCADE_VISIBLE_MINUTES || c.to <= t);
+    const spot = covers.length === 0 ? start : spots.find(freeAt) ?? start;
+    const nextCover = covers.map(c => c.from).filter(f => f >= spot).sort((a, b) => a - b)[0];
     placements[index] = {
       depth,
       order: rank + 1,
       overlays: running.length > 0,
-      visibleMinutes: nextStart === null ? null : nextStart - laneStart(entry),
+      titleFrom: spot - start,
+      visibleMinutes: nextCover === undefined ? null : nextCover - spot,
       split: false,
     };
   });
