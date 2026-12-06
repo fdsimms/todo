@@ -640,7 +640,7 @@ describe('cascadeEntries', () => {
 
   it('leaves a lone entry flush left and on nothing', () => {
     const { cascade } = place([makeEvent(at(9), at(10), { id: 'a' })]);
-    expect(cascade).toEqual([{ depth: 0, order: 1, overlays: false, visibleMinutes: null, split: false }]);
+    expect(cascade).toEqual([{ depth: 0, order: 1, overlays: false, titleFrom: 0, visibleMinutes: null, split: false }]);
   });
 
   it('steps an overlapping entry in and paints it on top', () => {
@@ -702,12 +702,34 @@ describe('cascadeEntries', () => {
     expect(entries.map(e => [e.laneLeft, e.laneWidth])).toEqual([[0, 0.5], [0.5, 0.5]]);
   });
 
-  it('splits when a later start would cover the first line of a title', () => {
+  it('splits when a later start covers a title with no uncovered line anywhere in it', () => {
     const { cascade } = place([
-      makeEvent(at(9), at(11), { id: 'a' }),
+      makeEvent(at(9), at(10), { id: 'a' }),
       makeEvent(at(9, 15), at(10), { id: 'b' }),
     ]);
     expect(cascade.map(c => c.split)).toEqual([true, true]);
+  });
+
+  it('moves a covered title below the entry that covers it instead of splitting', () => {
+    // Fr and D start together at 9: D (short) paints over Fr's top, so Fr's title goes under D.
+    const { entries, cascade } = place([
+      makeEvent(at(9), at(10, 30), { id: 'fr' }),
+      makeEvent(at(9), at(9, 24), { id: 'd' }),
+    ]);
+    const of = (id: string) => cascade[entries.findIndex(e => e.eventId === id)];
+    expect(cascade.map(c => c.split)).toEqual([false, false]);
+    expect(of('fr').titleFrom).toBe(24);
+    expect(of('fr').visibleMinutes).toBeNull();
+    expect(of('d').titleFrom).toBe(0);
+  });
+
+  it('keeps the title at the top when a later start leaves a full line', () => {
+    const { cascade } = place([
+      makeEvent(at(9), at(11), { id: 'a' }),
+      makeEvent(at(9, 30), at(10), { id: 'b' }),
+    ]);
+    expect(cascade[0].titleFrom).toBe(0);
+    expect(cascade[0].visibleMinutes).toBe(30);
   });
 
   it('stacks when the later start leaves a full line', () => {
