@@ -1,11 +1,15 @@
 import {
   MOOD_EXPORT_COLUMNS,
   csvCell,
-  moodExportCsv,
+  moodExportCsv as exportWithDetails,
   moodExportFileName,
   moodExportSummary,
 } from '../utils/moodExport';
 import type { MoodLog } from '../types';
+import type { SymptomDetail } from '../utils/symptomDetails';
+
+// Most of this file is about the entries, so it exports without any symptom details.
+const moodExportCsv = (logs: readonly MoodLog[]) => exportWithDetails(logs, []);
 
 /** A local wall-clock time as the ISO instant the app stores, so the suite reads the same in any zone. */
 const localIso = (local: string) => new Date(local).toISOString();
@@ -137,5 +141,30 @@ describe('the summary', () => {
 
   it('says so when there is nothing', () => {
     expect(moodExportSummary([])).toBe('No entries in this range.');
+  });
+});
+
+describe('the symptom details table', () => {
+  const detail: SymptomDetail = { name: 'Foot pain', startedOn: '2026-12-01', seeDoctorBy: '2026-12-14', note: 'Left foot, outer side' };
+
+  it('adds nothing when no symptom has details', () => {
+    expect(exportWithDetails([log()], [])).toBe(moodExportCsv([log()]));
+  });
+
+  it('follows the entries after one blank line, with its own columns', () => {
+    const csv = exportWithDetails([log()], [detail]);
+    const lines = csv.split('\n');
+    const blank = lines.indexOf('');
+    expect(lines[blank - 1]).not.toBe('');
+    expect(lines[blank + 1]).toBe('Symptom,Started,See a doctor by,Went away,Note');
+    expect(lines[blank + 2]).toBe('Foot pain,2026-12-01,2026-12-14,,"Left foot, outer side"');
+    expect(csv.endsWith('\n')).toBe(true);
+  });
+
+  it('lists the symptoms by name and carries the went-away day', () => {
+    const csv = exportWithDetails([], [{ name: 'Headache', resolvedOn: '2026-12-05' }, detail]);
+    const table = csv.split('\n').slice(-4, -1);
+    expect(table[1]).toBe('Foot pain,2026-12-01,2026-12-14,,"Left foot, outer side"');
+    expect(table[2]).toBe('Headache,,,2026-12-05,');
   });
 });

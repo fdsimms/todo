@@ -5,7 +5,6 @@ import { dayKeyOf, dayKeyToDate } from './dateUtils';
 import { generatedSourceOf, liveGeneratedTasksOfKind } from './generatedTasks';
 import { symptomKey } from './moodLog';
 import type { SymptomDetail } from './symptomDetails';
-import { MOOD_LOG_LINK_URL } from './moodTasks';
 
 /**
  * The tasks a symptom's details ask for — `symptomWatch`, see
@@ -43,6 +42,11 @@ export const SYMPTOM_CHECK_IN_EVERY_DAYS = 3;
  * for them to decide about, not for a task to keep asking.
  */
 export const SYMPTOM_CHECK_IN_NO_DOCTOR_DAYS = 28;
+
+/** The link every part carries: the symptom's own page (`dundundun://symptom?key=…`). */
+export function symptomLinkUrl(key: string): string {
+  return `dundundun://symptom?key=${encodeURIComponent(key)}`;
+}
 
 export type SymptomTaskPart = 'doctor' | 'eve' | 'check';
 
@@ -98,6 +102,8 @@ export function symptomWants(details: readonly SymptomDetail[], today: Date): Sy
   for (const detail of details) {
     const key = symptomKey(detail.name);
     if (!key) continue;
+    // Gone away: nothing is asked, and rows already written are stale.
+    if (detail.resolvedOn) continue;
     const about = nameInSentence(detail.name);
     const notes = notesFor(detail);
 
@@ -110,7 +116,7 @@ export function symptomWants(details: readonly SymptomDetail[], today: Date): Sy
         title: `See a doctor about ${about}`,
         dueDate: dayKeyToDate(doctorKey),
         notes,
-        linkUrl: null,
+        linkUrl: symptomLinkUrl(key),
         create: doctorKey >= todayKey,
       });
       const eveKey = dayKeyOf(addDays(dayKeyToDate(doctorKey), -1));
@@ -121,7 +127,7 @@ export function symptomWants(details: readonly SymptomDetail[], today: Date): Sy
         title: `Get ready to see a doctor about ${about}`,
         dueDate: dayKeyToDate(eveKey),
         notes: notes ? `${notes}\nBook the visit if it isn’t booked yet.` : 'Book the visit if it isn’t booked yet.',
-        linkUrl: null,
+        linkUrl: symptomLinkUrl(key),
         create: eveKey >= todayKey,
       });
     }
@@ -143,7 +149,7 @@ export function symptomWants(details: readonly SymptomDetail[], today: Date): Sy
         title: `How is your ${about}?`,
         dueDate: dayKeyToDate(todayKey),
         notes: null,
-        linkUrl: MOOD_LOG_LINK_URL,
+        linkUrl: symptomLinkUrl(key),
         create: true,
       });
     }

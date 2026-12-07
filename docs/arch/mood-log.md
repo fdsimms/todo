@@ -430,14 +430,24 @@ the rules (`withSymptomDetail`, `cleanSymptomDetails`, `seeDoctorByCountdown`).
 
 - **A date that isn't a real day throws.** Silently clearing it would let a typo
   erase a date the person set.
-- **A record with all three fields empty is dropped**, so clearing the last one
+- **A record with every field empty is dropped**, so clearing the last one
   leaves nothing behind.
+- **`resolvedOn` is the day it went away**, a date the person sets ("Went away"
+  on the sheet). A symptom with one asks for no tasks and the ones written are
+  taken back; the entries and the page stay. Logging the symptom again does not
+  clear it, since the app can't tell a relapse from a late entry. Only the
+  person clears it.
 - **The dates are the person's own.** Nothing computes a "wait this long" from
   the symptom, and the MCP tool (`set_symptom_details`) says to set one only from
   a date they gave. `SymptomDetailScreen` shows the card and `SymptomDetailsSheet`
   edits it.
 - **The details are keyed by name, so a rename of the symptom in the log is not
   followed.** There is no symptom rename today; adding one has to move the record.
+
+**The doctor export carries them.** `moodExportCsv` takes the details and puts a
+second table (Symptom, Started, See a doctor by, Went away, Note) under the
+entries after one blank line, since it has its own columns. Nothing is added
+when no symptom has details.
 
 The tasks these dates ask for are `symptomWatch`, in
 `docs/arch/generated-tasks.md`.

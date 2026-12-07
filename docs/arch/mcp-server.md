@@ -1635,7 +1635,7 @@ synced with the health record), and `rename_mood_tag` renames a context tag acro
 entry that carries it, through the mood store's own `renameContextTag`, as the Mood screen does. `rename_medication` is the medication page's Rename (`useMedicationStore.renameMedication`, rules in `docs/arch/mood-log.md`), with the tasks and templates that record the medicine rewritten through `db` as the rest of the replica writes; naming an existing medicine combines the two. Gates and penalties stay read-only: they decide what the phone blocks, and that is the
 person's to set on the phone.
 
-`set_symptom_details` sets a symptom's start date, see-a-doctor-by day and note (`useSettingsStore.setSymptomDetail`, rules in `docs/arch/mood-log.md`). The symptom has to be in a check-in already, and the log's spelling is used; each field left out is kept and `null` clears one. `list_mood_logs` returns the stored `symptomDetails` next to the entries.
+`set_symptom_details` sets a symptom's start date, see-a-doctor-by day and note (`useSettingsStore.setSymptomDetail`, rules in `docs/arch/mood-log.md`). The symptom has to be in a check-in already, and the log's spelling is used; each field left out is kept and `null` clears one. `resolvedOn` is the day it went away and stops the reminders. `list_mood_logs` returns the stored `symptomDetails` next to the entries.
 
 ### Copy flags: temporary dev tooling
 

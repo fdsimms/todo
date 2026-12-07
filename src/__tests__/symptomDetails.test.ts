@@ -108,3 +108,14 @@ describe('see a doctor by', () => {
     expect(seeDoctorByCountdown('2026-12-07', '2026-12-01')).toBe('6 days ago');
   });
 });
+
+describe('resolvedOn', () => {
+  it('is kept on its own, cleared with null, and refused when it is not a real day', () => {
+    const one = withSymptomDetail([], 'Foot pain', { resolvedOn: '2026-12-08' });
+    expect(one).toEqual([{ name: 'Foot pain', resolvedOn: '2026-12-08' }]);
+    expect(withSymptomDetail(one, 'foot pain', { note: 'x' })[0]).toMatchObject({ resolvedOn: '2026-12-08', note: 'x' });
+    expect(withSymptomDetail(one, 'Foot pain', { resolvedOn: null })).toEqual([]);
+    expect(() => withSymptomDetail(one, 'Foot pain', { resolvedOn: '2026-13-40' })).toThrow(/YYYY-MM-DD/);
+    expect(cleanSymptomDetails([{ name: 'Foot pain', resolvedOn: '2026-12-08' }])).toEqual(one);
+  });
+});

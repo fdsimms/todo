@@ -649,6 +649,18 @@ export function resetToProject(projectId: string, handBack = false): void {
   });
 }
 
+/**
+ * One symptom's own page (`dundundun://symptom?key=…`). A card on the root
+ * stack, pushed over the Mood tab the way `resetToProject` pushes over
+ * Projects, so Back lands on the Mood screen.
+ */
+export function resetToSymptom(symptomKey: string): void {
+  runWhenReady(() => {
+    navigateToTab('Mood');
+    navigationRef.navigate({ name: 'SymptomDetail', params: { symptomKey } });
+  });
+}
+
 /** Where a template run landed: its project's page, or the Today sub-view holding it. */
 export function goToTemplateRun(destination: TemplateRunDestination): void {
   if (destination.kind === 'project') resetToProject(destination.projectId);

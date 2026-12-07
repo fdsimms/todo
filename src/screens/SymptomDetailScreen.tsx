@@ -192,6 +192,7 @@ export function SymptomDetailScreen() {
   const startedLabel = detail?.startedOn ? format(dayKeyToDate(detail.startedOn), 'MMM d, yyyy') : '';
   const todayKey = dayKeyOf(getCurrentDayStart());
   const seeDoctorByLabel = detail?.seeDoctorBy ? format(dayKeyToDate(detail.seeDoctorBy), 'MMM d, yyyy') : '';
+  const resolvedLabel = detail?.resolvedOn ? format(dayKeyToDate(detail.resolvedOn), 'MMM d, yyyy') : '';
   const seeDoctorByWhen = detail?.seeDoctorBy ? seeDoctorByCountdown(todayKey, detail.seeDoctorBy) : '';
   const lastLabel = stat.lastDayKey === todayKey
     ? 'Today'
@@ -226,8 +227,18 @@ export function SymptomDetailScreen() {
               <Text style={styles.detailLabel}>{seeDoctorByWhen}</Text>
             </View>
           ) : null}
+          {detail?.resolvedOn ? (
+            <View
+              style={detail.startedOn || detail.seeDoctorBy ? styles.detailNote : undefined}
+              accessible
+              accessibilityLabel={`Went away ${resolvedLabel}`}
+            >
+              <Text style={styles.detailLabel}>Went away</Text>
+              <Text style={styles.detailValue}>{resolvedLabel}</Text>
+            </View>
+          ) : null}
           {detail?.note ? (
-            <View style={detail.startedOn || detail.seeDoctorBy ? styles.detailNote : undefined} accessible accessibilityLabel={`Note: ${detail.note}`}>
+            <View style={detail.startedOn || detail.seeDoctorBy || detail.resolvedOn ? styles.detailNote : undefined} accessible accessibilityLabel={`Note: ${detail.note}`}>
               <Text style={styles.detailLabel}>Note</Text>
               <Text style={styles.detailValue}>{detail.note}</Text>
             </View>

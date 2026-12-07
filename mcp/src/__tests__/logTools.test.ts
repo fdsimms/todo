@@ -452,6 +452,7 @@ describe('setSymptomDetails', () => {
     const second = setSymptomDetails(replica, { name: 'FOOT PAIN', seeDoctorBy: '2030-01-10' });
     expect(second.details).toMatchObject({ startedOn: '2030-01-01', note: 'Left foot', seeDoctorBy: '2030-01-10' });
     expect(setSymptomDetails(replica, { name: 'Foot pain', seeDoctorBy: null }).details?.seeDoctorBy).toBeUndefined();
+    expect(setSymptomDetails(replica, { name: 'Foot pain', resolvedOn: '2030-01-05' }).details?.resolvedOn).toBe('2030-01-05');
   });
 
   it('refuses a symptom no check-in has, an empty call and a bad date', () => {

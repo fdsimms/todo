@@ -923,6 +923,7 @@ export function withAgentLedger(replica: Replica, record: (entries: AgentLedgerE
       const said = [
         patch.startedOn === undefined ? null : patch.startedOn ? `started ${patch.startedOn}` : 'start date cleared',
         patch.seeDoctorBy === undefined ? null : patch.seeDoctorBy ? `see a doctor by ${patch.seeDoctorBy}` : 'see-a-doctor-by date cleared',
+        patch.resolvedOn === undefined ? null : patch.resolvedOn ? `went away ${patch.resolvedOn}` : 'went-away date cleared',
         patch.note === undefined ? null : patch.note ? 'note changed' : 'note cleared',
       ].filter(Boolean).join(', ');
       log({ action: 'edited', subject: 'mood', title: name, taskId: null, note: `Set the ${name} symptom's details: ${said}` });

@@ -3517,11 +3517,12 @@ function registerWriteTools(
 
   server.tool(
     'set_symptom_details',
-    'Set what the person says about a symptom as a whole, as the sheet on its page does: startedOn (the day it began), seeDoctorBy (the day they mean to have it looked at, which is theirs to choose, never one you work out) and note (where it is, what sets it off, what they tried). All YYYY-MM-DD for the dates. A field left out is kept and null clears it. The symptom has to be one already in the log (list_mood_logs lists them, and returns these details as symptomDetails). Only what they tell you: if they do not know when it started, leave startedOn out rather than guessing, and a check-in\'s own note is separate (log_mood).',
+    'Set what the person says about a symptom as a whole, as the sheet on its page does: startedOn (the day it began), seeDoctorBy (the day they mean to have it looked at, which is theirs to choose, never one you work out) resolvedOn (the day they say it went away, which stops its reminders) and note (where it is, what sets it off, what they tried). All YYYY-MM-DD for the dates. A field left out is kept and null clears it. The symptom has to be one already in the log (list_mood_logs lists them, and returns these details as symptomDetails). Only what they tell you: if they do not know when it started, leave startedOn out rather than guessing, and a check-in\'s own note is separate (log_mood).',
     {
       name: z.string().min(1),
       startedOn: dayKey.nullable().optional(),
       seeDoctorBy: dayKey.nullable().optional(),
+      resolvedOn: dayKey.nullable().optional(),
       note: z.string().max(500).nullable().optional(),
     },
     async input => {

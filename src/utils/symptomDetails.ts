@@ -24,6 +24,12 @@ export interface SymptomDetail {
    * a symptom needs a doctor.
    */
   seeDoctorBy?: string;
+  /**
+   * The day the person says it went away, as a day key. A symptom with one asks
+   * for no tasks (`symptomTasks.ts`); its check-ins and history are untouched,
+   * and logging it again does not clear this, only the person does.
+   */
+  resolvedOn?: string;
 }
 
 /** The part of a detail a caller can change; null clears a field, undefined leaves it. */
@@ -31,6 +37,7 @@ export interface SymptomDetailPatch {
   startedOn?: string | null;
   note?: string | null;
   seeDoctorBy?: string | null;
+  resolvedOn?: string | null;
 }
 
 const DAY_KEY = /^\d{4}-\d{2}-\d{2}$/;
@@ -52,7 +59,8 @@ function cleanNote(value: unknown): string | undefined {
 
 /** A record with nothing to say is not kept. */
 function hasContent(detail: SymptomDetail): boolean {
-  return detail.startedOn !== undefined || detail.note !== undefined || detail.seeDoctorBy !== undefined;
+  return detail.startedOn !== undefined || detail.note !== undefined || detail.seeDoctorBy !== undefined
+    || detail.resolvedOn !== undefined;
 }
 
 /** A list read back from anywhere: one record per symptom, blanks and unreadable rows dropped. */
@@ -69,10 +77,12 @@ export function cleanSymptomDetails(raw: readonly unknown[]): SymptomDetail[] {
     const startedOn = cleanStartedOn(r.startedOn);
     const note = cleanNote(r.note);
     const seeDoctorBy = cleanStartedOn(r.seeDoctorBy);
+    const resolvedOn = cleanStartedOn(r.resolvedOn);
     const detail: SymptomDetail = { name };
     if (startedOn !== undefined) detail.startedOn = startedOn;
     if (note !== undefined) detail.note = note;
     if (seeDoctorBy !== undefined) detail.seeDoctorBy = seeDoctorBy;
+    if (resolvedOn !== undefined) detail.resolvedOn = resolvedOn;
     if (!hasContent(detail)) continue;
     seen.add(key);
     out.push(detail);
@@ -117,14 +127,19 @@ export function withSymptomDetail(
   if (typeof patch.seeDoctorBy === 'string' && cleanStartedOn(patch.seeDoctorBy) === undefined) {
     throw new Error('A see-a-doctor-by date has to be a real day written as YYYY-MM-DD.');
   }
+  if (typeof patch.resolvedOn === 'string' && cleanStartedOn(patch.resolvedOn) === undefined) {
+    throw new Error('A resolved date has to be a real day written as YYYY-MM-DD.');
+  }
   const existing = symptomDetailFor(details, trimmed);
   const next: SymptomDetail = { name: existing?.name ?? trimmed };
   const startedOn = patch.startedOn === undefined ? existing?.startedOn : cleanStartedOn(patch.startedOn);
   const note = patch.note === undefined ? existing?.note : cleanNote(patch.note);
   const seeDoctorBy = patch.seeDoctorBy === undefined ? existing?.seeDoctorBy : cleanStartedOn(patch.seeDoctorBy);
+  const resolvedOn = patch.resolvedOn === undefined ? existing?.resolvedOn : cleanStartedOn(patch.resolvedOn);
   if (startedOn !== undefined) next.startedOn = startedOn;
   if (note !== undefined) next.note = note;
   if (seeDoctorBy !== undefined) next.seeDoctorBy = seeDoctorBy;
+  if (resolvedOn !== undefined) next.resolvedOn = resolvedOn;
   const others = details.filter(d => symptomKey(d.name) !== key);
   return hasContent(next) ? [...others, next] : others;
 }

@@ -41,9 +41,10 @@ export function SymptomDetailsSheet({ visible, name, onClose }: Props) {
 
   const [startedOn, setStartedOn] = useState<string | null>(null);
   const [seeDoctorBy, setSeeDoctorBy] = useState<string | null>(null);
+  const [resolvedOn, setResolvedOn] = useState<string | null>(null);
   const [note, setNote] = useState('');
   // Which date the one picker is choosing, or null while it is closed.
-  const [picking, setPicking] = useState<'startedOn' | 'seeDoctorBy' | null>(null);
+  const [picking, setPicking] = useState<'startedOn' | 'seeDoctorBy' | 'resolvedOn' | null>(null);
 
   // Read the stored record when the sheet opens, not on every settings change,
   // so a sync arriving while it is open can't overwrite what is being typed.
@@ -52,6 +53,7 @@ export function SymptomDetailsSheet({ visible, name, onClose }: Props) {
     const current = symptomDetailFor(useSettingsStore.getState().symptomDetails, name);
     setStartedOn(current?.startedOn ?? null);
     setSeeDoctorBy(current?.seeDoctorBy ?? null);
+    setResolvedOn(current?.resolvedOn ?? null);
     setNote(current?.note ?? '');
     setPicking(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -64,12 +66,15 @@ export function SymptomDetailsSheet({ visible, name, onClose }: Props) {
     // the setting (and its sync stamp) alone.
     const changed = (current?.startedOn ?? null) !== startedOn
       || (current?.seeDoctorBy ?? null) !== seeDoctorBy
+      || (current?.resolvedOn ?? null) !== resolvedOn
       || (current?.note ?? '') !== nextNote;
-    if (changed) setSymptomDetail(name, { startedOn, seeDoctorBy, note: nextNote || null });
+    if (changed) setSymptomDetail(name, { startedOn, seeDoctorBy, resolvedOn, note: nextNote || null });
     onClose();
   };
 
-  const pickingValue = picking === 'seeDoctorBy' ? seeDoctorBy : startedOn;
+  const setters = { startedOn: setStartedOn, seeDoctorBy: setSeeDoctorBy, resolvedOn: setResolvedOn } as const;
+  const pickingValue = picking === 'seeDoctorBy' ? seeDoctorBy : picking === 'resolvedOn' ? resolvedOn : startedOn;
+  const pickingTitle = picking === 'seeDoctorBy' ? 'See a doctor by' : picking === 'resolvedOn' ? 'Went away' : 'Started';
 
   return (
     <EditorSheet
@@ -90,15 +95,15 @@ export function SymptomDetailsSheet({ visible, name, onClose }: Props) {
         <WhenPicker
           visible={picking !== null}
           value={pickingValue ? noonOf(pickingValue) : null}
-          title={picking === 'seeDoctorBy' ? 'See a doctor by' : 'Started'}
+          title={pickingTitle}
           showTimeOfDay={false}
           showSuggest={false}
           onConfirm={picked => {
-            if (picked) (picking === 'seeDoctorBy' ? setSeeDoctorBy : setStartedOn)(dayKeyOf(picked));
+            if (picked && picking) setters[picking](dayKeyOf(picked));
             setPicking(null);
           }}
           onClear={() => {
-            (picking === 'seeDoctorBy' ? setSeeDoctorBy : setStartedOn)(null);
+            if (picking) setters[picking](null);
             setPicking(null);
           }}
           onCancel={() => setPicking(null)}
@@ -120,6 +125,14 @@ export function SymptomDetailsSheet({ visible, name, onClose }: Props) {
         value={seeDoctorBy ? format(dayKeyToDate(seeDoctorBy), 'EEE, MMM d, yyyy') : undefined}
         onPress={() => { haptics.tap(); setPicking('seeDoctorBy'); }}
         onClear={seeDoctorBy ? () => setSeeDoctorBy(null) : undefined}
+      />
+      <EditorRow
+        icon="checkmark-circle-outline"
+        label="Went away"
+        hint="Stops the reminders for this symptom"
+        value={resolvedOn ? format(dayKeyToDate(resolvedOn), 'EEE, MMM d, yyyy') : undefined}
+        onPress={() => { haptics.tap(); setPicking('resolvedOn'); }}
+        onClear={resolvedOn ? () => setResolvedOn(null) : undefined}
       />
       <TextField
         style={styles.textInput}

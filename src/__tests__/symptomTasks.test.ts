@@ -5,6 +5,7 @@ import {
   nameInSentence,
   staleSymptomTasks,
   symptomTaskDrift,
+  symptomLinkUrl,
   symptomWants,
 } from '../utils/symptomTasks';
 import { dayKeyToDate } from '../utils/dateUtils';
@@ -119,5 +120,24 @@ describe('symptomTaskDrift', () => {
   it('never moves a check-in', () => {
     const check = wantsOn('2026-12-07', [{ name: 'Foot pain', startedOn: '2026-12-01' }])[0];
     expect(symptomTaskDrift({ dueDate: day('2026-11-01').toISOString() }, check)).toBeNull();
+  });
+});
+
+describe('a symptom that went away', () => {
+  it('asks for nothing, and its live rows are stale', () => {
+    const details = [{ name: 'Foot pain', seeDoctorBy: '2026-12-14', resolvedOn: '2026-12-08' }];
+    const wants = wantsOn('2026-12-09', details);
+    expect(wants).toEqual([]);
+    const rows = [row(`${symptomKey('Foot pain')}#doctor`), row(`${symptomKey('Foot pain')}#check:1`)];
+    expect(staleSymptomTasks(rows, wants)).toEqual(rows);
+  });
+});
+
+describe('the link', () => {
+  it('opens the symptom page on every part', () => {
+    const wants = wantsOn('2026-12-07', [{ name: 'Foot pain', seeDoctorBy: '2026-12-14', startedOn: '2026-12-01' }]);
+    expect(wants).toHaveLength(3);
+    for (const w of wants) expect(w.linkUrl).toBe(symptomLinkUrl(symptomKey('Foot pain')));
+    expect(symptomLinkUrl('foot pain')).toBe('dundundun://symptom?key=foot%20pain');
   });
 });

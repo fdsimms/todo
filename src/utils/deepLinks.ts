@@ -38,6 +38,7 @@ import {
   resetToWeight,
   resetToProjectPull,
   resetToProject,
+  resetToSymptom,
   resetToProjects,
   resetToTask,
   resetToLocateTask,
@@ -495,6 +496,23 @@ export function projectUrlId(url: string): string | null {
   if (!match) return null;
   const id = (parseQuery(match[1] ?? '').id ?? '').trim();
   return id || null;
+}
+
+// `dundundun://symptom?key=…` — one symptom's own page, keyed the way the
+// page is (`symptomKey`). Carried by the see-a-doctor and check-in tasks
+// (`symptomTasks.ts`), so the row opens the symptom it is about.
+const SYMPTOM_RE = new RegExp(`^${SCHEME}:\\/\\/\\/?symptom\\/?(?:\\?(.*))?$`, 'i');
+
+export function isSymptomUrl(url: string): boolean {
+  return typeof url === 'string' && SYMPTOM_RE.test(url.trim());
+}
+
+/** The symptom key a symptom link names, or null for a malformed one. */
+export function symptomUrlKey(url: string): string | null {
+  if (typeof url !== 'string') return null;
+  const match = SYMPTOM_RE.exec(url.trim());
+  if (!match) return null;
+  return (parseQuery(match[1] ?? '').key ?? '').trim() || null;
 }
 
 /**
@@ -1199,6 +1217,12 @@ export function openInAppUrl(url: string | null | undefined): boolean {
     const id = projectUrlId(url);
     if (id) resetToProject(id);
     else resetToProjects();
+    return true;
+  }
+  if (isSymptomUrl(url)) {
+    const key = symptomUrlKey(url);
+    if (key) resetToSymptom(key);
+    else resetToMood(false);
     return true;
   }
   if (isOpenAppUrl(url)) {

@@ -2269,6 +2269,9 @@ are in `src/utils/symptomTasks.ts`; the pass is `checkSymptomTasks` in
   `SYMPTOM_CHECK_IN_EVERY_DAYS` (3) days counted from a fixed day, from the start
   date up to the day before the doctor day. With no doctor day they run
   `SYMPTOM_CHECK_IN_NO_DOCTOR_DAYS` (28) days past the start date and stop.
+- **Every part links to the symptom's own page** (`dundundun://symptom?key=<symptomKey>`,
+  `resetToSymptom`), not the mood log, so the row opens what it is about.
+- **A symptom with `resolvedOn` asks for nothing**, which makes its live rows stale.
 - **It reads only the synced `symptomDetails` setting, never the mood log.** The
   log stays on the device, so a second phone that could not see an entry would
   otherwise read its absence as a reason to take a row back.
