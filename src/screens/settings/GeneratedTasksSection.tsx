@@ -409,6 +409,7 @@ export function GeneratedTasksSection({ query = '' }: { query?: string }) {
       case 'moodNudge': return s.moodNudgeTaskCategory;
       case 'journalLog': return s.journalLogTaskCategory;
       case 'dreamLog': return s.dreamLogTaskCategory;
+      case 'symptomWatch': return s.symptomTaskCategory;
       case 'wanikani': return s.wanikaniTaskCategory;
       case 'franki': return s.frankiTaskCategory;
       case 'weekendNudge': return s.weekendNudgeTaskCategory;
@@ -458,6 +459,7 @@ export function GeneratedTasksSection({ query = '' }: { query?: string }) {
       case 'moodNudge': s.setMoodNudgeTaskCategory(category); break;
       case 'journalLog': s.setJournalLogTaskCategory(category); break;
       case 'dreamLog': s.setDreamLogTaskCategory(category); break;
+      case 'symptomWatch': s.setSymptomTaskCategory(category); break;
       case 'wanikani': s.setWanikaniTaskCategory(category); break;
       case 'franki': s.setFrankiTaskCategory(category); break;
       case 'weekendNudge': s.setWeekendNudgeTaskCategory(category); break;

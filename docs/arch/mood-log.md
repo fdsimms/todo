@@ -416,6 +416,42 @@ entitled to see both of those days. The one card that is a comparison comes
 straight out of `symptomMoodContrasts` with its own gates intact, rather than
 being recomputed loosely because the page is about one symptom.
 
+## A symptom's start date, note and see-a-doctor-by day
+
+A check-in has a note, but a symptom had nowhere to say when it began, where it
+is or when to stop waiting. Those belong to the symptom, not to one entry.
+
+**They live in a synced setting, `symptomDetails`, not a table.** The symptom
+vocabulary is derived from the log (see "The vocabulary is derived, not a
+registry"), so there is no symptom row to add columns to and no migration to
+write. The setting is a list keyed by `symptomKey`, the same shape and the same
+no-fuzzy-matching rule as `pinnedSymptoms`. `src/utils/symptomDetails.ts` holds
+the rules (`withSymptomDetail`, `cleanSymptomDetails`, `seeDoctorByCountdown`).
+
+- **A date that isn't a real day throws.** Silently clearing it would let a typo
+  erase a date the person set.
+- **A record with every field empty is dropped**, so clearing the last one
+  leaves nothing behind.
+- **`resolvedOn` is the day it went away**, a date the person sets ("Went away"
+  on the sheet). A symptom with one asks for no tasks and the ones written are
+  taken back; the entries and the page stay. Logging the symptom again does not
+  clear it, since the app can't tell a relapse from a late entry. Only the
+  person clears it.
+- **The dates are the person's own.** Nothing computes a "wait this long" from
+  the symptom, and the MCP tool (`set_symptom_details`) says to set one only from
+  a date they gave. `SymptomDetailScreen` shows the card and `SymptomDetailsSheet`
+  edits it.
+- **The details are keyed by name, so a rename of the symptom in the log is not
+  followed.** There is no symptom rename today; adding one has to move the record.
+
+**The doctor export carries them.** `moodExportCsv` takes the details and puts a
+second table (Symptom, Started, See a doctor by, Went away, Note) under the
+entries after one blank line, since it has its own columns. Nothing is added
+when no symptom has details.
+
+The tasks these dates ask for are `symptomWatch`, in
+`docs/arch/generated-tasks.md`.
+
 ## A purged task record is absent, not zero
 
 `completedRetentionDays` deletes completed rows on a schedule. The mood log is

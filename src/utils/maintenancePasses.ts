@@ -284,6 +284,9 @@ export function catchUpPasses(): MaintenanceStep[] {
     // people — off by default, so in practice this rarely does anything
     // until somebody has switched it on.
     ['check birthday gift tasks', () => tasks().checkBirthdayGiftTasks()],
+    // Reads only the synced symptom details and the day, so it does nothing
+    // until the switch is on and a symptom has a date of the person's own.
+    ['check symptom tasks', () => tasks().checkSymptomTasks()],
     // Beside the birthday pass and for the same reason: the trigger is time
     // passing rather than a source changing. Does no work at all until
     // somebody has been opted in.

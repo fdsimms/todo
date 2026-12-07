@@ -918,6 +918,18 @@ export function withAgentLedger(replica: Replica, record: (entries: AgentLedgerE
       return count;
     },
 
+    setSymptomDetail(name, patch) {
+      const saved = replica.setSymptomDetail(name, patch);
+      const said = [
+        patch.startedOn === undefined ? null : patch.startedOn ? `started ${patch.startedOn}` : 'start date cleared',
+        patch.seeDoctorBy === undefined ? null : patch.seeDoctorBy ? `see a doctor by ${patch.seeDoctorBy}` : 'see-a-doctor-by date cleared',
+        patch.resolvedOn === undefined ? null : patch.resolvedOn ? `went away ${patch.resolvedOn}` : 'went-away date cleared',
+        patch.note === undefined ? null : patch.note ? 'note changed' : 'note cleared',
+      ].filter(Boolean).join(', ');
+      log({ action: 'edited', subject: 'mood', title: name, taskId: null, note: `Set the ${name} symptom's details: ${said}` });
+      return saved;
+    },
+
     updateMedicationLog(id, patch) {
       const entry = replica.updateMedicationLog(id, patch);
       log({ action: 'edited', subject: 'medication', title: entry.name, taskId: null, note: `Correct the ${entry.name} dose from ${entry.dayKey}: ${describePatch(patch)}` });

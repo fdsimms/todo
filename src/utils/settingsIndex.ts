@@ -422,6 +422,8 @@ const GENERATED_KEYWORDS: Record<GeneratedKind, string[]> = {
     'generated', 'automatic'],
   journalLog: ['diary', 'write', 'writing', 'reflect', 'entry', 'track', 'generated', 'automatic'],
   dreamLog: ['dream journal', 'dreams', 'nightmare', 'sleep', 'woke', 'write', 'generated', 'automatic'],
+  symptomWatch: ['doctor', 'appointment', 'pain', 'check-in', 'follow up', 'health', 'generated',
+    'automatic'],
   wanikani: ['japanese', 'kanji', 'srs', 'lessons', 'flashcards', 'study', 'language', 'generated',
     'automatic'],
   franki: ['anki deck', 'srs', 'reviews', 'cards due', 'study', 'language', 'vocabulary',

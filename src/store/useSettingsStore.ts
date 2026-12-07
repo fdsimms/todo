@@ -1,5 +1,6 @@
 import { parsePaneWidth } from '../utils/frameWidth';
 import { cleanPinnedSymptoms, parsePinnedSymptoms } from '../utils/pinnedSymptoms';
+import { cleanSymptomDetails, parseSymptomDetails, withSymptomDetail, type SymptomDetail, type SymptomDetailPatch } from '../utils/symptomDetails';
 import { NO_MOOD_CONTEXT_SOURCES, parseMoodContextSources, parseMoodEventTags, type MoodContextSources, type MoodEventTag } from '../utils/moodContextSources';
 import { DEFAULT_WORK_MODE, parseWorkMode, type WorkMode } from '../utils/workMode';
 import { DEFAULT_GLANCE_MODES, parseGlanceModes, type GlanceId, type GlanceMode, type GlanceModes } from '../utils/glanceStrip';
@@ -1489,6 +1490,13 @@ interface SettingsStore {
   pinnedSymptoms: string[];
 
   /**
+   * The start date and note a person gave a symptom as a whole
+   * (`symptomDetails.ts`). Kept out of DEFAULT_SETTINGS for the reason
+   * eventRules is: String() can't round-trip an array.
+   */
+  symptomDetails: SymptomDetail[];
+
+  /**
    * A weight to reach, the rate to reach it at, and the weight it was set
    * from — see src/utils/weightGoal.ts. Null until somebody sets one, which is
    * the shipping state.
@@ -2155,6 +2163,10 @@ interface SettingsStore {
   journalLogTimeSegments: TimeOfDay[];
   dreamLogTasks: boolean;
   dreamLogTaskCategory: string | null;
+  // Tasks a symptom's details ask for (symptomTasks.ts): the day to see a
+  // doctor by, the day before it, and a check-in every few days until then.
+  symptomTasks: boolean;
+  symptomTaskCategory: string | null;
   dreamLogLastDayKey: string | null;
   // The WaniKani reviews and lessons tasks (src/utils/wanikaniTasks.ts). Off by
   // default, and inert without a token in the keychain (useWaniKaniStore), so
@@ -2649,6 +2661,8 @@ interface SettingsStore {
   setMoodContextSource: (key: keyof MoodContextSources, on: boolean) => void;
   setMoodEventTags: (rules: MoodEventTag[]) => void;
   setPinnedSymptoms: (names: string[]) => void;
+  /** Changes one symptom's start date and note; a field left out is kept, null clears it. */
+  setSymptomDetail: (name: string, patch: SymptomDetailPatch) => void;
   /** Sets the weight goal, or clears it with null. */
   setWeightGoal: (goal: WeightGoal | null) => void;
   /** Sets the sleep goal in minutes, or clears it with null. */
@@ -2831,6 +2845,8 @@ interface SettingsStore {
   setJournalLogTimeSegments: (segments: TimeOfDay[]) => void;
   setDreamLogTasks: (on: boolean) => void;
   setDreamLogTaskCategory: (category: string | null) => void;
+  setSymptomTasks: (on: boolean) => void;
+  setSymptomTaskCategory: (category: string | null) => void;
   setDreamLogLastDayKey: (key: string | null) => void;
   setWanikaniTasks: (on: boolean) => void;
   setWanikaniTaskCategory: (category: string | null) => void;
@@ -3673,6 +3689,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
   eventRules: [],
   moodEventTags: [],
   pinnedSymptoms: [],
+  symptomDetails: [],
   generatorEstimates: {},
   eventTaskHandled: {},
   travelTasks: false,
@@ -3725,6 +3742,8 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
   journalLogTimeSegments: [],
   dreamLogTasks: false,
   dreamLogTaskCategory: null,
+  symptomTasks: false,
+  symptomTaskCategory: null,
   dreamLogLastDayKey: null,
   wanikaniTasks: false,
   wanikaniTaskCategory: null,
@@ -4143,6 +4162,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
     const moodContextSources = parseMoodContextSources(dbGetSetting('moodContextSources'));
     const moodEventTags = parseMoodEventTags(dbGetSetting('moodEventTags'));
     const pinnedSymptoms = parsePinnedSymptoms(dbGetSetting('pinnedSymptoms'));
+    const symptomDetails = parseSymptomDetails(dbGetSetting('symptomDetails'));
     // Both parsers salvage rather than throw: an unreadable goal reads back as
     // no goal, and an unreadable profile as an empty one, so a blob written by
     // a future build can never stop the settings loading.
@@ -4349,6 +4369,8 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
     const journalLogTimeSegments = parseMoodLogTimeSegments(dbGetSetting('journalLogTimeSegments'), null);
     const dreamLogTasks = dbGetSetting('dreamLogTasks') === 'true';
     const dreamLogTaskCategory = dbGetSetting('dreamLogTaskCategory') || null;
+    const symptomTasks = dbGetSetting('symptomTasks') === 'true';
+    const symptomTaskCategory = dbGetSetting('symptomTaskCategory') || null;
     const dreamLogLastDayKey = dbGetSetting('dreamLogLastDayKey') || null;
     const wanikaniTasks = dbGetSetting('wanikaniTasks') === 'true';
     const wanikaniTaskCategory = dbGetSetting('wanikaniTaskCategory') || null;
@@ -4894,6 +4916,9 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
       sunLocation,
       supplyReorderTaskCategory,
       supplyReorderTasks,
+      symptomDetails,
+      symptomTaskCategory,
+      symptomTasks,
       tabRoutes,
       textSize,
       themeMode,
@@ -5982,6 +6007,16 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
   setDreamLogTaskCategory(category: string | null) {
     dbSetSetting('dreamLogTaskCategory', category ?? '');
     set({ dreamLogTaskCategory: category });
+  },
+
+  setSymptomTasks(on: boolean) {
+    dbSetSetting('symptomTasks', on ? 'true' : 'false');
+    set({ symptomTasks: on });
+  },
+
+  setSymptomTaskCategory(category: string | null) {
+    dbSetSetting('symptomTaskCategory', category ?? '');
+    set({ symptomTaskCategory: category });
   },
 
   setDreamLogLastDayKey(key: string | null) {
@@ -7080,6 +7115,13 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
     const cleaned = cleanPinnedSymptoms(names);
     dbSetSetting('pinnedSymptoms', JSON.stringify(cleaned));
     set({ pinnedSymptoms: cleaned });
+  },
+
+  // Throws on a start date that isn't a real day (see `withSymptomDetail`).
+  setSymptomDetail(name: string, patch: SymptomDetailPatch) {
+    const next = cleanSymptomDetails(withSymptomDetail(get().symptomDetails, name, patch));
+    dbSetSetting('symptomDetails', JSON.stringify(next));
+    set({ symptomDetails: next });
   },
 
   setMoodContextSource(key: keyof MoodContextSources, on: boolean) {

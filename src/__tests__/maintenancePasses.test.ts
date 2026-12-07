@@ -78,6 +78,7 @@ describe('the three maintenance groups', () => {
       'check birthday tasks',
       'check person date tasks',
       'check birthday gift tasks',
+      'check symptom tasks',
       'check reach-out tasks',
       'check waiting follow-up tasks',
       'reconcile use-up tasks',

@@ -1122,11 +1122,15 @@ export interface SerializedMoodLog {
 export function listMoodLogs(
   replica: Replica,
   input: LogRangeInput = {}
-): { range: DayRange; logs: SerializedMoodLog[] } {
+): { range: DayRange; logs: SerializedMoodLog[]; symptomDetails?: ReturnType<Replica['symptomDetails']> } {
   const range = resolveRange(replica, input);
+  const details = replica.symptomDetails();
 
   return {
     range,
+    // The start date, see-a-doctor-by date and note the person gave a symptom
+    // as a whole, whatever the range: they describe the symptom, not a day.
+    ...(details.length ? { symptomDetails: details } : {}),
     logs: replica.moodLogs(range.from, range.to).map((log: MoodLog) => ({
       id: log.id,
       dayKey: log.dayKey,

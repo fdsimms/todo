@@ -496,6 +496,7 @@ export const SYNCED_SETTING_KEYS: readonly string[] = [
   'moodNudgeTasks',
   'journalLogTasks',
   'dreamLogTasks',
+  'symptomTasks',
   'weekendNudgeTasks',
   'backfillTasks',
   'weighInTasks',
@@ -650,6 +651,7 @@ export const SYNCED_SETTING_KEYS: readonly string[] = [
   'eventDetailsTaskCategory',
   'onCallSwapTaskCategory',
   'dreamLogTaskCategory',
+  'symptomTaskCategory',
   'eventTaskCategory',
   'healthTaskCategory',
   'journalLogTaskCategory',
@@ -759,6 +761,8 @@ export const SYNCED_SETTING_KEYS: readonly string[] = [
   'moodEventTags',
   // Which symptoms the check-in rates on a 0-10 slider, a preference about how the log is kept.
   'pinnedSymptoms',
+  // A symptom's start date and note, kept the same way as which symptoms are pinned.
+  'symptomDetails',
   // The limit tasks deleted for good, and the slips the app logged on them.
   'limitWarningDeclined',
   'limitWarningAutoSlips',

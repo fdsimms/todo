@@ -30,6 +30,7 @@
 
 import { format } from 'date-fns/format';
 import type { MoodLog } from '../types';
+import type { SymptomDetail } from './symptomDetails';
 import { moodChangeLabel, moodLabel, symptomWithSeverity } from './moodLog';
 
 export const MOOD_EXPORT_COLUMNS = [
@@ -70,7 +71,7 @@ function symptomCell(log: MoodLog): string {
  * (see `MoodLog.dayKey`) and the two can differ by one for anybody whose day
  * does not start at midnight, which is exactly why both are here.
  */
-export function moodExportCsv(logs: readonly MoodLog[]): string {
+export function moodExportCsv(logs: readonly MoodLog[], details: readonly SymptomDetail[]): string {
   const ordered = [...logs].sort((a, b) => a.loggedAt.localeCompare(b.loggedAt));
   const rows = ordered.map(log => csvRow([
     log.dayKey,
@@ -85,7 +86,24 @@ export function moodExportCsv(logs: readonly MoodLog[]): string {
   ]));
   // A trailing newline: a text file ends with one, and a spreadsheet importing
   // a file without one is the usual way a last row goes missing.
-  return [csvRow(MOOD_EXPORT_COLUMNS), ...rows].join('\n') + '\n';
+  const entries = [csvRow(MOOD_EXPORT_COLUMNS), ...rows].join('\n') + '\n';
+  return entries + symptomDetailsBlock(details);
+}
+
+export const SYMPTOM_DETAIL_COLUMNS = ['Symptom', 'Started', 'See a doctor by', 'Went away', 'Note'] as const;
+
+/**
+ * What the person said about each symptom as a whole, as a second table under
+ * the entries after one blank line: it has its own columns, so it can't be
+ * rows of the first. Empty when nothing was said, so an export without any
+ * details is byte for byte what it was.
+ */
+function symptomDetailsBlock(details: readonly SymptomDetail[]): string {
+  if (details.length === 0) return '';
+  const rows = [...details]
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .map(d => csvRow([d.name, d.startedOn ?? '', d.seeDoctorBy ?? '', d.resolvedOn ?? '', d.note ?? '']));
+  return ['', csvRow(SYMPTOM_DETAIL_COLUMNS), ...rows].join('\n') + '\n';
 }
 
 /** `mood-log-2026-09-09.csv` — dated, so two exports never collide in Files. */

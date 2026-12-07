@@ -1729,6 +1729,16 @@ export interface Replica {
   setSupplementPanel(name: string, panel: import('../../src/utils/medicationSettings').SupplementPanel | null): string;
   /** Correct a mood context tag's text on every check-in that has it, as the app's rename does. Returns how many changed. */
   renameMoodTag(from: string, to: string): number;
+  /** The start date, see-a-doctor-by date and note the person gave symptoms (`symptomDetails.ts`). */
+  symptomDetails(): import('../../src/utils/symptomDetails').SymptomDetail[];
+  /**
+   * Change one symptom's start date, see-a-doctor-by date and note, as the
+   * symptom page's sheet does: a field left out is kept, null clears it. The
+   * symptom has to be one the log already holds, so a misspelling can't leave a
+   * record on a page that will never exist. Returns the record as saved, or null
+   * once both fields are cleared.
+   */
+  setSymptomDetail(name: string, patch: import('../../src/utils/symptomDetails').SymptomDetailPatch): import('../../src/utils/symptomDetails').SymptomDetail | null;
   /**
    * Rename a medicine on every dose, and in its limit, supply, archive state and
    * the tasks, chain steps and templates that record it, as the app's Rename
@@ -6515,6 +6525,26 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
       const count = store.logs.filter(l => l.contextTags.some(match)).length;
       store.renameContextTag(hit, target);
       return count;
+    },
+
+    symptomDetails() {
+      useSettingsStore.getState().initialize();
+      return useSettingsStore.getState().symptomDetails;
+    },
+
+    setSymptomDetail(name, patch) {
+      const { useMoodStore } = require('../../src/store/useMoodStore') as typeof import('../../src/store/useMoodStore'); // eslint-disable-line @typescript-eslint/no-require-imports
+      const { symptomDetailFor } = require('../../src/utils/symptomDetails') as typeof import('../../src/utils/symptomDetails'); // eslint-disable-line @typescript-eslint/no-require-imports
+      const moodStore = useMoodStore.getState();
+      moodStore.initialize();
+      const wanted = name.trim().toLowerCase();
+      const logged = moodStore.logs.flatMap(l => l.symptoms).find(sym => sym.name.trim().toLowerCase() === wanted);
+      if (!logged) throw new Error(`No check-in has the symptom "${name}". Log it first, or use the name as it is in the log (list_mood_logs).`);
+      const settings = useSettingsStore.getState();
+      settings.initialize();
+      // Throws on a date that isn't a real day, before anything is written.
+      settings.setSymptomDetail(logged.name, patch);
+      return symptomDetailFor(useSettingsStore.getState().symptomDetails, logged.name);
     },
 
     updateMedicationLog(id: string, patch: DosePatch): MedicationLog {

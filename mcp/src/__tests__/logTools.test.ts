@@ -8,7 +8,7 @@ import { openShimDatabase, type ShimDatabase } from '../expoSqliteShim';
 import { openReplica } from '../replica';
 import { listFoodLog, listFoodLogByMeal } from '../tools';
 import { useMedicationStore } from '../../../src/store/useMedicationStore';
-import { atFrom, pastAtFrom, deleteMedicationLog, deleteSavedMeal, setSupplementNutrients, duplicateFoodEntry, listSavedMeals, logFood, logRecipe, logMedication, logMood, logSavedMeal, logWater, moveFoodEntry, renameMedication, renameMoodTag, saveMeal, saveMealFromEntries, saveRecipe, patchRecipe, updateRecipe, setMedicationArchived, addMedication, removeMedication, setMedicationProfile, setMedicationLimit, setMedicationSupply, setNutritionTargets, updateFoodEntry, updateMoodLog } from '../logTools';
+import { atFrom, pastAtFrom, deleteMedicationLog, deleteSavedMeal, setSupplementNutrients, duplicateFoodEntry, listSavedMeals, logFood, logRecipe, logMedication, logMood, logSavedMeal, logWater, moveFoodEntry, renameMedication, renameMoodTag, saveMeal, saveMealFromEntries, saveRecipe, patchRecipe, updateRecipe, setMedicationArchived, addMedication, removeMedication, setMedicationProfile, setMedicationLimit, setMedicationSupply, setNutritionTargets, updateFoodEntry, updateMoodLog, setSymptomDetails } from '../logTools';
 
 let mockRaw: ShimDatabase;
 
@@ -441,6 +441,24 @@ describe('archive_medication and rename_mood_tag', () => {
     logMood(replica, { mood: 4, contextTags: ['wrok', 'Gym'] });
     expect(renameMoodTag(replica, 'wrok', 'Work').checkIns).toBe(2);
     expect(() => renameMoodTag(replica, 'wrok', 'Work')).toThrow(/No check-in has the tag/);
+  });
+});
+
+describe('setSymptomDetails', () => {
+  it('stores a start date, note and doctor day under the log\'s spelling, and keeps what is not passed', () => {
+    logMood(replica, { mood: 3, symptoms: [{ name: 'Foot pain', severity: 1 }] });
+    const first = setSymptomDetails(replica, { name: 'foot pain', startedOn: '2030-01-01', note: 'Left foot' });
+    expect(first.details).toMatchObject({ name: 'Foot pain', startedOn: '2030-01-01', note: 'Left foot' });
+    const second = setSymptomDetails(replica, { name: 'FOOT PAIN', seeDoctorBy: '2030-01-10' });
+    expect(second.details).toMatchObject({ startedOn: '2030-01-01', note: 'Left foot', seeDoctorBy: '2030-01-10' });
+    expect(setSymptomDetails(replica, { name: 'Foot pain', seeDoctorBy: null }).details?.seeDoctorBy).toBeUndefined();
+    expect(setSymptomDetails(replica, { name: 'Foot pain', resolvedOn: '2030-01-05' }).details?.resolvedOn).toBe('2030-01-05');
+  });
+
+  it('refuses a symptom no check-in has, an empty call and a bad date', () => {
+    expect(() => setSymptomDetails(replica, { name: 'Nope', note: 'x' })).toThrow(/No check-in has the symptom/);
+    expect(() => setSymptomDetails(replica, { name: 'Foot pain' })).toThrow();
+    expect(() => setSymptomDetails(replica, { name: 'Foot pain', startedOn: '01/02/2030' })).toThrow(/YYYY-MM-DD/);
   });
 });
 

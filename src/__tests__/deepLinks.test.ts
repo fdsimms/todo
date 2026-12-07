@@ -25,6 +25,7 @@ const mockResetToBackfill = jest.fn();
 const mockResetToTask = jest.fn();
 const mockResetToLocateTask = jest.fn();
 const mockResetToProject = jest.fn();
+const mockResetToSymptom = jest.fn();
 const mockResetToProjects = jest.fn();
 const mockOpenQuickAdd = jest.fn();
 const mockOpenQuickAddEvent = jest.fn();
@@ -128,6 +129,7 @@ jest.mock('../navigation/navigationRef', () => ({
   resetToTask: (...args: unknown[]) => mockResetToTask(...args),
   resetToLocateTask: (...args: unknown[]) => mockResetToLocateTask(...args),
   resetToProject: (...args: unknown[]) => mockResetToProject(...args),
+  resetToSymptom: (...args: unknown[]) => mockResetToSymptom(...args),
   resetToProjects: (...args: unknown[]) => mockResetToProjects(...args),
   openQuickAddFromShortcut: (...args: unknown[]) => mockOpenQuickAdd(...args),
   openQuickAddEventFromShortcut: (...args: unknown[]) => mockOpenQuickAddEvent(...args),
@@ -204,6 +206,8 @@ import {
   taskUrlId,
   taskUrlWantsLocate,
   isProjectUrl,
+  isSymptomUrl,
+  symptomUrlKey,
   projectUrlId,
   isBackfillUrl,
   backfillUrlArea,
@@ -1193,6 +1197,20 @@ describe('task and project links', () => {
     expect(openInAppUrl('dundundun://task?id=t2&locate=1')).toBe(true);
     expect(mockResetToLocateTask).toHaveBeenCalledWith('t2', false);
     expect(mockResetToTask).not.toHaveBeenCalled();
+  });
+});
+
+describe('the symptom link', () => {
+  it('names the symptom by its key, decoded', () => {
+    expect(isSymptomUrl('dundundun://symptom?key=foot%20pain')).toBe(true);
+    expect(symptomUrlKey('dundundun://symptom?key=foot%20pain')).toBe('foot pain');
+    expect(symptomUrlKey('dundundun://symptom')).toBeNull();
+    expect(isSymptomUrl('dundundun://symptoms')).toBe(false);
+  });
+
+  it('opens that symptom\'s page', () => {
+    expect(openInAppUrl('dundundun://symptom?key=foot%20pain')).toBe(true);
+    expect(mockResetToSymptom).toHaveBeenCalledWith('foot pain');
   });
 });
 

@@ -223,6 +223,10 @@ export const GENERATED_KINDS: readonly GeneratedKind[] = [
   // Appended: the person's own Franki flashcards (cards due, and a Read &
   // Listen text waiting). See src/utils/frankiTasks.ts.
   'franki',
+  // Appended: nothing else here reads what the person said about a symptom,
+  // so there is no existing generator it belongs beside. See
+  // src/utils/symptomTasks.ts.
+  'symptomWatch',
 ];
 
 /**
@@ -300,7 +304,8 @@ export type GeneratedEnabledKey =
   | 'journalLogTasks'
   | 'dreamLogTasks'
   | 'wanikaniTasks'
-  | 'frankiTasks';
+  | 'frankiTasks'
+  | 'symptomTasks';
 
 export interface GeneratedKindSpec {
   kind: GeneratedKind;
@@ -1358,6 +1363,28 @@ export const GENERATED_KIND_SPECS: Record<GeneratedKind, GeneratedKindSpec> = {
     kitchen: false,
     categorized: true,
     defaultCategory: 'Study',
+  },
+  // Ships off, like every generator that adds work for a want nobody has
+  // stated yet. Turning it on is one tap, and it still does nothing for a
+  // symptom until the person gives that symptom a see-a-doctor-by date or a
+  // start date: every date it uses is theirs.
+  symptomWatch: {
+    kind: 'symptomWatch',
+    // A doctor's visit is not work to be put off for a trip, and the day the
+    // person set for it does not move because vacation mode is on.
+    pausedOnVacation: false,
+    enabledKey: 'symptomTasks',
+    label: 'Symptom reminders',
+    onHint: 'A symptom with a see-a-doctor-by date gets a task that day and the day before, and a check-in every 3 days until then',
+    offHint: 'Symptoms add no tasks',
+    icon: 'medkit-outline',
+    // Its source id names a symptom and a part, not a row anything could be
+    // written back to.
+    sourced: false,
+    notice: false,
+    kitchen: false,
+    categorized: true,
+    defaultCategory: 'Health',
   },
 };
 

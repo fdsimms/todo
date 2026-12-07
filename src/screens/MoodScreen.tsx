@@ -452,7 +452,7 @@ export function MoodScreen() {
             + 'their severity, context tags and notes.'}
           dialogTitle="Share your mood log"
           select={from => (from === null ? logs : logsInDayRange(logs, from, null))}
-          toCsv={moodExportCsv}
+          toCsv={logs => moodExportCsv(logs, useSettingsStore.getState().symptomDetails)}
           fileName={moodExportFileName}
           summary={moodExportSummary}
         />

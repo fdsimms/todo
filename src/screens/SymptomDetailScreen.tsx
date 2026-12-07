@@ -32,6 +32,9 @@ import { useListScrollToTop } from '../hooks/useListScrollToTop';
 import { ChartGuides, BAR_GUIDE_GAP, useGuideGutter } from '../components/ChartGuides';
 import { ScrollToTopButton } from '../components/ScrollToTopButton';
 import { HelpText } from '../components/HelpText';
+import { InlineAction } from '../components/InlineAction';
+import { SymptomDetailsSheet } from '../components/SymptomDetailsSheet';
+import { seeDoctorByCountdown, symptomDetailFor } from '../utils/symptomDetails';
 
 type RootStackParamList = {
   SymptomDetail: {
@@ -91,6 +94,8 @@ export function SymptomDetailScreen() {
 
   const [editing, setEditing] = useState<MoodLog | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const symptomDetails = useSettingsStore(s => s.symptomDetails);
 
   const stat = useMemo(() => symptomStatFor(logs, key), [logs, key]);
   const entries = useMemo(() => logsWithSymptom(logs, key), [logs, key]);
@@ -183,7 +188,12 @@ export function SymptomDetailScreen() {
     );
   }
 
+  const detail = symptomDetailFor(symptomDetails, stat.name);
+  const startedLabel = detail?.startedOn ? format(dayKeyToDate(detail.startedOn), 'MMM d, yyyy') : '';
   const todayKey = dayKeyOf(getCurrentDayStart());
+  const seeDoctorByLabel = detail?.seeDoctorBy ? format(dayKeyToDate(detail.seeDoctorBy), 'MMM d, yyyy') : '';
+  const resolvedLabel = detail?.resolvedOn ? format(dayKeyToDate(detail.resolvedOn), 'MMM d, yyyy') : '';
+  const seeDoctorByWhen = detail?.seeDoctorBy ? seeDoctorByCountdown(todayKey, detail.seeDoctorBy) : '';
   const lastLabel = stat.lastDayKey === todayKey
     ? 'Today'
     : format(dayKeyToDate(stat.lastDayKey), 'MMM d');
@@ -198,6 +208,56 @@ export function SymptomDetailScreen() {
         style={styles.scroll}
         contentContainerStyle={[styles.scrollContent, { paddingBottom: Math.max(insets.bottom + spacing.xl, scrollTop.clearance) }]}
       >
+        <Text style={styles.sectionTitle}>ABOUT THIS SYMPTOM</Text>
+        <View style={styles.card}>
+          {detail?.startedOn ? (
+            <View accessible accessibilityLabel={`Started ${startedLabel}`}>
+              <Text style={styles.detailLabel}>Started</Text>
+              <Text style={styles.detailValue}>{startedLabel}</Text>
+            </View>
+          ) : null}
+          {detail?.seeDoctorBy ? (
+            <View
+              style={detail.startedOn ? styles.detailNote : undefined}
+              accessible
+              accessibilityLabel={`See a doctor by ${seeDoctorByLabel}, ${seeDoctorByWhen.toLowerCase()}`}
+            >
+              <Text style={styles.detailLabel}>See a doctor by</Text>
+              <Text style={styles.detailValue}>{seeDoctorByLabel}</Text>
+              <Text style={styles.detailLabel}>{seeDoctorByWhen}</Text>
+            </View>
+          ) : null}
+          {detail?.resolvedOn ? (
+            <View
+              style={detail.startedOn || detail.seeDoctorBy ? styles.detailNote : undefined}
+              accessible
+              accessibilityLabel={`Went away ${resolvedLabel}`}
+            >
+              <Text style={styles.detailLabel}>Went away</Text>
+              <Text style={styles.detailValue}>{resolvedLabel}</Text>
+            </View>
+          ) : null}
+          {detail?.note ? (
+            <View style={detail.startedOn || detail.seeDoctorBy || detail.resolvedOn ? styles.detailNote : undefined} accessible accessibilityLabel={`Note: ${detail.note}`}>
+              <Text style={styles.detailLabel}>Note</Text>
+              <Text style={styles.detailValue}>{detail.note}</Text>
+            </View>
+          ) : null}
+          {!detail && (
+            <HelpText style={styles.detailEmpty}>
+              Add the day it started and a note, like where it is or what sets it off.
+            </HelpText>
+          )}
+          <InlineAction
+            label={detail ? 'Edit details' : 'Add details'}
+            icon={detail ? 'create-outline' : 'add'}
+            surface="card"
+            variant="neutral"
+            onPress={() => setDetailsOpen(true)}
+            style={styles.detailAction}
+          />
+        </View>
+
         <View style={styles.statRow}>
           <View
             style={styles.statCell}
@@ -408,6 +468,11 @@ export function SymptomDetailScreen() {
         editing={editing}
         onClose={() => { setSheetOpen(false); setEditing(null); }}
       />
+      <SymptomDetailsSheet
+        visible={detailsOpen}
+        name={stat.name}
+        onClose={() => setDetailsOpen(false)}
+      />
       <ScrollToTopButton {...scrollTop.buttonProps} />
     </View>
   );
@@ -435,6 +500,11 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
   scroll: { flex: 1 },
   scrollContent: { paddingHorizontal: spacing.md, paddingTop: spacing.md },
+  detailLabel: { fontSize: font.xs, color: colors.textSecondary },
+  detailValue: { fontSize: font.md, color: colors.text, marginTop: spacing.xxs },
+  detailNote: { marginTop: spacing.md },
+  detailEmpty: { color: colors.textTertiary, fontSize: font.sm },
+  detailAction: { alignSelf: 'flex-start', marginTop: spacing.md },
   statRow: { flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.lg },
   statCell: {
     flex: 1,

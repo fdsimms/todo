@@ -737,6 +737,12 @@ export type GeneratedKind =
   // Sourced by the wave (`reviews:<hour>`) or the day (`lessons:<day>`), with
   // no source row; deleting one closes that wave and writes nothing.
   | 'wanikani'
+  // Tasks a symptom's own details ask for (the day to see a doctor by, the day
+  // before it, and a check-in every few days until then) — see
+  // src/utils/symptomTasks.ts. Its source id is the symptom's match key plus
+  // the part, so there is no row a decline could be stamped on; a deleted one
+  // stays deleted through the shared deletion record (blocksOnDeleted).
+  | 'symptomWatch'
   // "Franki: 30 reviews" when the person's flashcards have that many cards due,
   // and "Read & Listen: Thai" a day at a time, for each language chosen, while a text is waiting — see
   // src/utils/frankiTasks.ts. Fed by a fetch of their own Franki server

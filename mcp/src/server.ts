@@ -106,7 +106,7 @@ import { deleteRule, listAutomations, saveRule, setAutomation, RULE_TYPES } from
 import { createCategory, deleteCategory, updateCategory } from './categoryTools';
 import { REORDER_KINDS, reorder } from './reorderTools';
 import { cancelCalendarRequest, changeCalendarEvent, listCalendarRequests, proposeAlarm, proposeTaskDeviceAction, requestCalendarEvent, WEEKDAYS } from './calendarTools';
-import { ESTIMATE_KEY_LIST, NUTRIENT_KEY_LIST, atFrom, pastAtFrom, deleteSavedMeal, duplicateFoodEntry, listSavedMeals, logRecipe, logSavedMeal, moveFoodEntry, saveMeal, saveMealFromEntries, setNutritionTargets, renameMedication, renameMoodTag, setMedicationArchived, addMedication, removeMedication, setMedicationProfile, setMedicationLimit, setMedicationSupply, logFood, logMedication, setSupplementNutrients, logMood, logWater, updateRecipe, patchRecipe, deleteRecipe, updateFoodEntry, refreshDishEntry, deleteFoodEntry, updateMoodLog, deleteMoodLog, updateMedicationLog, deleteMedicationLog, saveRecipe } from './logTools';
+import { ESTIMATE_KEY_LIST, NUTRIENT_KEY_LIST, atFrom, pastAtFrom, deleteSavedMeal, duplicateFoodEntry, listSavedMeals, logRecipe, logSavedMeal, moveFoodEntry, saveMeal, saveMealFromEntries, setNutritionTargets, renameMedication, renameMoodTag, setMedicationArchived, addMedication, removeMedication, setMedicationProfile, setMedicationLimit, setMedicationSupply, logFood, logMedication, setSupplementNutrients, logMood, setSymptomDetails, logWater, updateRecipe, patchRecipe, deleteRecipe, updateFoodEntry, refreshDishEntry, deleteFoodEntry, updateMoodLog, deleteMoodLog, updateMedicationLog, deleteMedicationLog, saveRecipe } from './logTools';
 import { listErrors, MAX_ERRORS } from './errorTools';
 import { storageReport } from './storageTools';
 import { DEFAULT_PATTERN_DAYS, focusHistory, habitPatterns, moodInsights } from './patternTools';
@@ -3511,6 +3511,25 @@ function registerWriteTools(
         return json(await withWrite(() => renameMedication(replica, from, to, { amount: fillAmount, unit: fillUnit })));
       } catch (e) {
         return json({ error: e instanceof Error ? e.message : 'Could not rename it.' });
+      }
+    }
+  );
+
+  server.tool(
+    'set_symptom_details',
+    'Set what the person says about a symptom as a whole, as the sheet on its page does: startedOn (the day it began), seeDoctorBy (the day they mean to have it looked at, which is theirs to choose, never one you work out) resolvedOn (the day they say it went away, which stops its reminders) and note (where it is, what sets it off, what they tried). All YYYY-MM-DD for the dates. A field left out is kept and null clears it. The symptom has to be one already in the log (list_mood_logs lists them, and returns these details as symptomDetails). Only what they tell you: if they do not know when it started, leave startedOn out rather than guessing, and a check-in\'s own note is separate (log_mood).',
+    {
+      name: z.string().min(1),
+      startedOn: dayKey.nullable().optional(),
+      seeDoctorBy: dayKey.nullable().optional(),
+      resolvedOn: dayKey.nullable().optional(),
+      note: z.string().max(500).nullable().optional(),
+    },
+    async input => {
+      try {
+        return json(await withWrite(() => setSymptomDetails(replica, input)));
+      } catch (e) {
+        return json({ error: e instanceof Error ? e.message : 'Could not save the symptom details.' });
       }
     }
   );
