@@ -808,6 +808,19 @@ export function renameMedication(
 }
 
 /** Correct a mood context tag everywhere it was logged. */
+export function setSymptomDetails(
+  replica: Replica,
+  input: { name: string; startedOn?: string | null; seeDoctorBy?: string | null; note?: string | null }
+): { name: string; details: ReturnType<Replica['setSymptomDetail']> } {
+  const { name, ...patch } = input;
+  if (patch.startedOn === undefined && patch.seeDoctorBy === undefined && patch.note === undefined) {
+    throw new Error('Give at least one of startedOn, seeDoctorBy or note (null clears one).');
+  }
+  const details = replica.setSymptomDetail(name, patch);
+  // The log's own spelling when there is a record, the typed name once every field is cleared.
+  return { name: details?.name ?? name, details };
+}
+
 export function renameMoodTag(replica: Replica, from: string, to: string): { from: string; to: string; checkIns: number } {
   return { from, to: to.trim(), checkIns: replica.renameMoodTag(from, to) };
 }

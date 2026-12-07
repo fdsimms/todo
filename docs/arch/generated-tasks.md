@@ -2256,6 +2256,35 @@ limit one.
 - Refuses in demo mode, ships off, pauses on vacation, files under its own
   category setting (default Health).
 
+## `symptomWatch`: a doctor day, the day before, and check-ins for a symptom
+
+A symptom's "See a doctor by" day (`docs/arch/mood-log.md`, "A symptom's start
+date, note and see-a-doctor-by day") asks for up to three kinds of task. Rules
+are in `src/utils/symptomTasks.ts`; the pass is `checkSymptomTasks` in
+`useTaskStore`.
+
+- **`<symptomKey>#doctor`** on the day itself ("See a doctor about foot pain"),
+  **`#eve`** the day before ("Get ready to see a doctor about foot pain"), and
+  **`#check:<period>`**, "How is your foot pain?", one per block of
+  `SYMPTOM_CHECK_IN_EVERY_DAYS` (3) days counted from a fixed day, from the start
+  date up to the day before the doctor day. With no doctor day they run
+  `SYMPTOM_CHECK_IN_NO_DOCTOR_DAYS` (28) days past the start date and stop.
+- **It reads only the synced `symptomDetails` setting, never the mood log.** The
+  log stays on the device, so a second phone that could not see an entry would
+  otherwise read its absence as a reason to take a row back.
+- **A part whose day has passed is not started late, and not deleted.** `create`
+  is false for it, but an existing row stays wanted. A row goes only when its
+  reason is gone: the date was cleared, the record removed, or a check-in's block
+  ended. Those go through `dropGeneratedTask`, which writes no opt-out.
+- **`blocksOnFinished` and `blocksOnDeleted`:** a finished or deleted row is not
+  written again, since the ids are derived and every device would otherwise
+  recreate it.
+- **Drift:** a moved doctor day rewrites the due day of a live doctor or eve row.
+  A check-in is dated by its block and never moves.
+- The switch (`symptomTasks`) ships off. Files under its own category setting
+  (default Health). Doesn't pause on vacation, since a doctor day doesn't move
+  because the person is away.
+
 ## `bookEvent`: booking a saved event again
 
 A saved event (`src/utils/savedEvents.ts`, an event kept for re-adding from the

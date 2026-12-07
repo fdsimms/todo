@@ -3519,6 +3519,14 @@ function seedMoodLog(today: Date): void {
   // with a "Rated 0 to 10" card and the rating shows on the entries below.
   useSettingsStore.getState().setPinnedSymptoms(['Brain fog']);
 
+  // Headache gets a start date, a note and a see-a-doctor-by day, so its page
+  // shows the "About this symptom" card filled in rather than empty.
+  useSettingsStore.getState().setSymptomDetail('Headache', {
+    startedOn: dayKeyOf(subDays(today, 11)),
+    seeDoctorBy: dayKeyOf(addDays(today, 5)),
+    note: 'Behind the eyes, worse on long screen days',
+  });
+
   for (const day of history) {
     const at = subDays(today, day.back);
     // Mid-evening, so every entry lands in one time-of-day bucket and the

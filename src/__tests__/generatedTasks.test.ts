@@ -452,7 +452,7 @@ describe('the registry', () => {
     // one task written entirely on the app's own schedule landed loose at the
     // top of Today however the other three were filed.
     expect(GENERATED_KIND_LIST.filter(s => s.categorized).map(s => s.kind))
-      .toEqual(['groceryUseUp', 'pantryCheck', 'pantryReview', 'leftoverUseUp', 'mealSlot', 'mealPlanNudge', 'mealShortfall', 'mealThaw', 'mealLogNudge', 'projectReview', 'supplyReorder', 'calendarReview', 'eventDetails', 'onCallSwap', 'birthday', 'birthdayGift', 'reachOut', 'waitingFollowUp', 'weather', 'screenTime', 'blockOffer', 'health', 'eventTask', 'travel', 'wakeUp', 'moodLog', 'moodNudge', 'weekendNudge', 'backfill', 'weighIn', 'bloodPressureLog', 'waterShortfall', 'snackNudge', 'produceNudge', 'produceFloor', 'limitWarning', 'goalTarget', 'bookEvent', 'journalLog', 'dreamLog', 'wanikani', 'franki']);
+      .toEqual(['groceryUseUp', 'pantryCheck', 'pantryReview', 'leftoverUseUp', 'mealSlot', 'mealPlanNudge', 'mealShortfall', 'mealThaw', 'mealLogNudge', 'projectReview', 'supplyReorder', 'calendarReview', 'eventDetails', 'onCallSwap', 'birthday', 'birthdayGift', 'reachOut', 'waitingFollowUp', 'weather', 'screenTime', 'blockOffer', 'health', 'eventTask', 'travel', 'wakeUp', 'moodLog', 'moodNudge', 'weekendNudge', 'backfill', 'weighIn', 'bloodPressureLog', 'waterShortfall', 'snackNudge', 'produceNudge', 'produceFloor', 'limitWarning', 'goalTarget', 'bookEvent', 'journalLog', 'dreamLog', 'wanikani', 'franki', 'symptomWatch']);
   });
 
   it('marks exactly the day-shaped questions, the event details offer, the leave reminder and the wake-up task as notices', () => {

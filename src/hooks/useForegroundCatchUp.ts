@@ -108,6 +108,8 @@ function runPasses(): void {
   // Beside it, same trigger, same idempotency (the source id carries
   // the year) — off by default, so ordinarily a no-op check.
   useTaskStore.getState().checkBirthdayGiftTasks();
+  // Same trigger: a check-in's block rolls over and a doctor day arrives by time passing.
+  useTaskStore.getState().checkSymptomTasks();
   // Same trigger again: a cadence runs out by time passing, and stops
   // needing a row the moment anything lands in that person's history —
   // including from this very row, which nothing else would then clear.

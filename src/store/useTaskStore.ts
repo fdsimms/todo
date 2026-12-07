@@ -427,6 +427,7 @@ import { lockedUnlockNeeding } from '../utils/rewardUnlocks';
 import { normalizeTitle } from '../utils/taskInstances';
 import { resolveTitleRules, titleRuleBacklog } from '../utils/titleRules';
 import { registerTaskSource, resolveBlocker } from '../utils/blockerRegistry';
+import { staleSymptomTasks, symptomTaskDrift, symptomWants } from '../utils/symptomTasks';
 import { registerPersonTaskSource } from '../utils/peopleRegistry';
 import {
   birthdayDrift,
@@ -2602,6 +2603,13 @@ interface TaskStore extends UndoHistoryActions {
    * ones whose reason has gone. See src/utils/birthdayTasks.ts.
    */
   checkBirthdayGiftTasks: () => void;
+  /**
+   * Write the tasks a symptom's details ask for (the see-a-doctor-by day, the
+   * day before it, and a check-in every few days until then), and clear the
+   * ones whose reason has gone. Reads only the synced `symptomDetails`
+   * setting, never the mood log. See src/utils/symptomTasks.ts.
+   */
+  checkSymptomTasks: () => void;
   /**
    * Give everybody whose cadence has run out a "Catch up with X" task, and
    * clear the ones whose reason has gone. See src/utils/reachOutTasks.ts.
@@ -7086,6 +7094,53 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
       });
     });
     // No setLastAction, same reasoning as checkProjectReviewTasks above.
+  },
+
+  checkSymptomTasks() {
+    const settings = useSettingsStore.getState();
+    if (!settings.symptomTasks) return;
+
+    const tasks = get().tasks;
+    // A day-placing decision, so the logical day start rather than the clock.
+    const today = getCurrentDayStart();
+    const wants = symptomWants(settings.symptomDetails, today);
+
+    // Clear first, create second, and through dropGeneratedTask: the app's own
+    // tidying (a date cleared, a check-in block over) is never the person's "no".
+    staleSymptomTasks(tasks, wants).forEach(task => {
+      dropGeneratedTask('symptomWatch', task.generatedSourceId);
+    });
+
+    const creatable = wants.filter(want => want.create);
+    if (creatable.length === 0 && wants.length === 0) return;
+
+    ensureGeneratedTaskCategory('symptomWatch');
+    const category = useSettingsStore.getState().symptomTaskCategory;
+
+    wants.forEach(want => {
+      reconcileGeneratedTask({
+        kind: 'symptomWatch',
+        sourceId: want.sourceId,
+        // A finished row blocks a second one, and a deleted one stays deleted:
+        // the ids are derived from the details, so both devices land on the
+        // same one, and the marks that would say "no" are not on either.
+        blocksOnFinished: true,
+        blocksOnDeleted: true,
+        // A part whose day has gone is not started late, but one already
+        // written keeps its row (staleSymptomTasks is what removes a row).
+        wanted: want.create || Boolean(liveGeneratedTask(tasks, 'symptomWatch', want.sourceId)),
+        drift: existing => symptomTaskDrift(existing, want),
+        draft: () => ({
+          title: want.title,
+          dueDate: want.dueDate.toISOString(),
+          linkUrl: want.linkUrl ?? undefined,
+          notes: want.notes ?? undefined,
+          category,
+          ...generatedBy('symptomWatch', want.sourceId),
+        }),
+      });
+    });
+    // No setLastAction, same reasoning as checkBirthdayTasks above.
   },
 
   checkBirthdayGiftTasks() {

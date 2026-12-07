@@ -344,6 +344,8 @@ function generatedCategorySetting(kind: GeneratedKind): {
       return { key: 'journalLogTaskCategory', current: s.journalLogTaskCategory, assign: s.setJournalLogTaskCategory };
     case 'dreamLog':
       return { key: 'dreamLogTaskCategory', current: s.dreamLogTaskCategory, assign: s.setDreamLogTaskCategory };
+    case 'symptomWatch':
+      return { key: 'symptomTaskCategory', current: s.symptomTaskCategory, assign: s.setSymptomTaskCategory };
     case 'wanikani':
       return { key: 'wanikaniTaskCategory', current: s.wanikaniTaskCategory, assign: s.setWanikaniTaskCategory };
     case 'franki':

@@ -604,6 +604,16 @@ export const TASK_SETTINGS_SPECS: Partial<Record<GeneratedKind, TaskSettingsSpec
       { key: 'link', label: 'Link', summary: 'Opens the journal' },
     ],
   },
+  symptomWatch: {
+    example: 'See a doctor about foot pain',
+    noun: 'Symptom task',
+    owned: () => [
+      { key: 'title', label: 'Title', summary: 'See a doctor about (symptom), or How is your (symptom)?', hint: 'The doctor and day-before tasks name the visit; the check-in asks how it is.' },
+      { key: 'date', label: 'Date', summary: 'The see-a-doctor-by day, the day before it, and every 3 days until then', hint: 'The days come from the symptom’s own page. Change them there.' },
+      { key: 'notes', label: 'Notes', summary: 'The start date and note from the symptom', hint: 'Copied when the task is added. Changes after that are made on the task.' },
+      { key: 'link', label: 'Link', summary: 'Opens the check-in, on a check-in task' },
+    ],
+  },
   dreamLog: {
     example: 'Write down a dream',
     noun: 'Dream reminder',

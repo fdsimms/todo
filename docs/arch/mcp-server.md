@@ -1635,6 +1635,8 @@ synced with the health record), and `rename_mood_tag` renames a context tag acro
 entry that carries it, through the mood store's own `renameContextTag`, as the Mood screen does. `rename_medication` is the medication page's Rename (`useMedicationStore.renameMedication`, rules in `docs/arch/mood-log.md`), with the tasks and templates that record the medicine rewritten through `db` as the rest of the replica writes; naming an existing medicine combines the two. Gates and penalties stay read-only: they decide what the phone blocks, and that is the
 person's to set on the phone.
 
+`set_symptom_details` sets a symptom's start date, see-a-doctor-by day and note (`useSettingsStore.setSymptomDetail`, rules in `docs/arch/mood-log.md`). The symptom has to be in a check-in already, and the log's spelling is used; each field left out is kept and `null` clears one. `list_mood_logs` returns the stored `symptomDetails` next to the entries.
+
 ### Copy flags: temporary dev tooling
 
 A way to mark on-screen copy as needing a manual pass and have Claude fix it. In the app, Settings › About › Flag copy turns on a session-only mode in which a long-press on any text opens a card (`FlagCopyHost`) that files a `CopyFlag`: the rendered string, the route it was on and a note. The long-press is attached by the global `Text` patch in `src/theme/AppFont.tsx`, only while the mode is on, so taps behave as usual otherwise. Flagged text is underlined while the mode is on.

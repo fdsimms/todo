@@ -673,7 +673,9 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/supply.ts` — MAX_SUPPLY_COUNT, DEFAULT_SUPPLY_REORDER_AT, MAX_SUPPLY_REORDER_TASKS, clampSupplyCount, clampSupplyReorderAt, clampSupplyLeadDays, clampSupplyRefillCount, SupplySource, isSupplyTask, canHoldSupply, +20 more
 - `src/utils/swipeArm.ts` — SwipeArmSides, swipeArmDistance, nextSwipeArm
 - `src/utils/swipeDismiss.ts` — SWIPE_DISMISS_DISTANCE, SWIPE_DISMISS_VELOCITY, OVERSCROLL_DISMISS_DISTANCE, isDownwardDrag, shouldDismissOnSwipe, swipeFollowOffset, overscrollDismisses, quickSearchMaxHeight
+- `src/utils/symptomDetails.ts` — SymptomDetail, SymptomDetailPatch, cleanStartedOn, cleanSymptomDetails, parseSymptomDetails, symptomDetailFor, withSymptomDetail, daysUntilDay, seeDoctorByCountdown
 - `src/utils/symptomQuickLog.ts` — SymptomPhrase, resolveClockTime, parseSymptomPhrase, matchSymptoms
+- `src/utils/symptomTasks.ts` — SYMPTOM_CHECK_IN_EVERY_DAYS, SYMPTOM_CHECK_IN_NO_DOCTOR_DAYS, SymptomTaskPart, SymptomWant, nameInSentence, checkInPeriod, symptomWants, staleSymptomTasks, symptomTaskDrift
 - `src/utils/syncEngine.ts` — SyncTransport, SyncImageStore, SyncWithholding, withholdChanges, pushCursorKey, PullResult, SyncLocal, IMAGE_PAYLOAD_BUDGET_CHARS, ROW_PAYLOAD_BUDGET_CHARS, imagesSentKey, +14 more
 - `src/utils/syncIds.ts` — derivedId, isDerivedId, spawnSeed
 - `src/utils/syncLocal.ts` — databaseSyncLocal

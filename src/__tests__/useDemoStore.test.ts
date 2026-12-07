@@ -143,6 +143,7 @@ import { taskYearRange, timeTogetherInRange } from '../utils/peopleStats';
 import { PERSON_NOTE_KINDS } from '../types';
 import { useLeftoverStore } from '../store/useLeftoverStore';
 import { useSettingsStore } from '../store/useSettingsStore';
+import { symptomDetailFor } from '../utils/symptomDetails';
 import { useTransitStore } from '../store/useTransitStore';
 import { shouldNudgePostpone, DEFAULT_POSTPONE_THRESHOLD, driftingTasks } from '../utils/postpone';
 import { dbGetScreenTimeDays, dbRuleMarkSpent, initDatabase, isUsingDemoDatabase } from '../db/database';
@@ -2323,6 +2324,13 @@ describe('demo seed — people', () => {
     const days = buildMoodDays(logs, useTaskStore.getState().tasks, '00:00');
     const insight = moodCompletionInsight(days);
     expect(insight.dayCount).toBeGreaterThanOrEqual(MIN_PAIRED_DAYS);
+  });
+
+  it('seeds a symptom with a start date, a note and a see-a-doctor-by day', () => {
+    const detail = symptomDetailFor(useSettingsStore.getState().symptomDetails, 'Headache');
+    expect(detail?.startedOn).toBeTruthy();
+    expect(detail?.seeDoctorBy).toBeTruthy();
+    expect(detail?.note).toBeTruthy();
   });
 
   it('seeds some answers to "since your last entry", in more than one direction', () => {
