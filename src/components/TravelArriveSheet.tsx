@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { useSettingsStore } from '../store/useSettingsStore';
-import { travelArrivePickerOptions, travelSourceStart } from '../utils/travelTasks';
+import { travelArrivePickerOptions, travelArriveNote, travelSourceStart } from '../utils/travelTasks';
 import { setArriveEarlyForEvent } from '../utils/travelModeWrite';
 import { formatTimeOfDay } from '../utils/dateUtils';
 import { EventOptionSheet } from './EventOptionSheet';
@@ -25,6 +25,7 @@ export function TravelArriveSheet({ visible, eventId, sourceId, onClose }: Props
   // owner of this sheet must not unmount it in between, or the wheel never opens.
   const goingToAt = useRef(false);
   const use24Hour = useSettingsStore(s => s.use24HourTime);
+  const estimatesOn = useSettingsStore(s => s.travelEstimates);
   const startMs = sourceId ? travelSourceStart(sourceId) : null;
   const start = startMs === null ? null : new Date(startMs);
   return (
@@ -32,7 +33,7 @@ export function TravelArriveSheet({ visible, eventId, sourceId, onClose }: Props
       <EventOptionSheet
         visible={visible && !atVisible}
         title="Arrive"
-        note={start ? `Event starts at ${formatTimeOfDay(start, use24Hour)}` : undefined}
+        note={travelArriveNote(start, d => formatTimeOfDay(d, use24Hour), estimatesOn)}
         options={travelArrivePickerOptions(defaultMinutes, picked, start, d => formatTimeOfDay(d, use24Hour))}
         selectedKey={picked === null ? 'default' : String(picked)}
         onSelect={key => { if (eventId) setArriveEarlyForEvent(eventId, key); }}

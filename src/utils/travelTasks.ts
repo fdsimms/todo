@@ -486,6 +486,19 @@ export function travelArrivePickerOptions(
   ];
 }
 
+/**
+ * The "Arrive" card's note: the event's start, then (with Apple Maps estimates
+ * on) the buffer the leave time carries. `estimatedLeadMinutes` pads the trip
+ * and rounds it up, but a row's Arrive time counts the unpadded estimate, so
+ * "On time" reads as early without this line. Each fact is its own line.
+ */
+export function travelArriveNote(start: Date | null, formatTime: (date: Date) => string, estimatesOn: boolean): string | undefined {
+  const lines: string[] = [];
+  if (start) lines.push(`Event starts at ${formatTime(start)}`);
+  if (estimatesOn) lines.push(`Leave time includes a ${TRAVEL_ESTIMATE_MARGIN_MINUTES} minute buffer.`);
+  return lines.length ? lines.join('\n') : undefined;
+}
+
 /** One way of getting there, as a row of them shows it. */
 export interface TravelChoice {
   mode: TravelMode;
