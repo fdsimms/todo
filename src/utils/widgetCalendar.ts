@@ -80,6 +80,12 @@ export interface WidgetCalendar {
   /** Each calendar's color as the app shows it, by id. */
   colors: Record<string, string>;
   hidden: WidgetHiddenEvent[];
+  /**
+   * `Settings.mergeDuplicateEvents`. The widget reads EventKit itself, so it
+   * merges one event carried by several calendars itself (`mergeDuplicateEvents`
+   * in mergeCalendarEvents.ts, ported in TodoCalendarWidget.swift) when this is on.
+   */
+  mergeDuplicates: boolean;
   /** Today, then tomorrow. */
   days: WidgetCalendarDay[];
 }
@@ -104,6 +110,7 @@ export interface WidgetCalendarInput {
   calendarIds: readonly string[];
   calendarsById: Readonly<Record<string, { color: string }>>;
   hidden: readonly WidgetHiddenEvent[];
+  mergeDuplicates: boolean;
 }
 
 /**
@@ -173,6 +180,7 @@ export function buildWidgetCalendar(input: WidgetCalendarInput): WidgetCalendar 
     calendarIds: [...input.calendarIds],
     colors,
     hidden: [...input.hidden],
+    mergeDuplicates: input.mergeDuplicates,
     days,
   };
 }

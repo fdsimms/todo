@@ -322,7 +322,7 @@ describe('buildKitchen', () => {
 
 describe('buildWidgetSnapshot', () => {
   it('carries the calendar section through, and null when there is none', () => {
-    const calendar = { calendarIds: ['work'], colors: {}, hidden: [], days: [] };
+    const calendar = { calendarIds: ['work'], colors: {}, hidden: [], mergeDuplicates: true, days: [] };
     expect(buildWidgetSnapshot(snapshotInput()).calendar).toBeNull();
     expect(buildWidgetSnapshot(snapshotInput({ calendar })).calendar).toBe(calendar);
   });
