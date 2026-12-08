@@ -33,7 +33,7 @@ export type RecordmendationsRead =
 function groupFrom(item: unknown): RecordmendationsGroup | null {
   const g = item as { id?: unknown; name?: unknown; today?: unknown; pick?: unknown } | null;
   if (!g || typeof g.id !== 'string' || !g.id || typeof g.name !== 'string') return null;
-  const t = g.today as { kind?: unknown; title?: unknown; artist?: unknown; from?: unknown; done?: unknown } | null;
+  const t = g.today as { kind?: unknown; title?: unknown; artist?: unknown; from?: unknown; done?: unknown; url?: unknown } | null;
   const p = g.pick as { forName?: unknown; club?: unknown } | null;
   return {
     id: g.id,
@@ -45,6 +45,7 @@ function groupFrom(item: unknown): RecordmendationsGroup | null {
           artist: t.artist,
           from: typeof t.from === 'string' ? t.from : '',
           done: t.done === true,
+          url: typeof t.url === 'string' && /^https?:\/\//i.test(t.url) ? t.url : '',
         }
       : null,
     pick: p && typeof p === 'object'

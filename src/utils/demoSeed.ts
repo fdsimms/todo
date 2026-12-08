@@ -2214,7 +2214,7 @@ export function seedDemoData(): void {
     title: recordmendationsListenTitle({ title: 'In Rainbows', artist: 'Radiohead' }),
     dueDate: today.toISOString(),
     category: 'Personal',
-    linkUrl: RECORDMENDATIONS_LINK,
+    linkUrl: 'https://open.spotify.com/search/Radiohead%20In%20Rainbows',
     ...generatedBy('recordmendations', recordmendationsListenSourceId(dayKeyOf(today), 'demo-friends')),
   });
   addTask({

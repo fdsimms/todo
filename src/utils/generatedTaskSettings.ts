@@ -666,7 +666,7 @@ export const TASK_SETTINGS_SPECS: Partial<Record<GeneratedKind, TaskSettingsSpec
     owned: () => [
       { key: 'title', label: 'Title', summary: 'Recordmendations: (album) by (artist), or Line up an album for (name)', hint: 'The album is the one that arrived today in that group.' },
       { key: 'date', label: 'Date', summary: 'Today', hint: 'One task a day for each group, written once the album has arrived or a pick is yours.' },
-      { key: 'link', label: 'Link', summary: 'Opens Recordmendations', hint: 'Opens the app, where today’s album and your queue are.' },
+      { key: 'link', label: 'Link', summary: 'Opens Recordmendations', hint: 'The listen task opens today’s album in your music or podcast app. The pick task opens Recordmendations.' },
     ],
   },
 };

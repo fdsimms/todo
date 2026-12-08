@@ -2482,6 +2482,10 @@ foreground and every ten minutes, `runBackgroundRecordmendations` reads before t
   that uses ratings) or written a note. **Pick** (`pick:<day>:<group>`): "Line up an album for <name>" or
   "Your turn to pick in <club>", written while a pick is theirs, ready once something is lined up. The tap
   stays the person's (`isRecordmendationsTaskReady`, read by `TaskItem`).
+- **Where each row opens.** The listen row's link is the status's `today.url` (the album in the person's
+  own music or podcast app, a search there when the server has no exact match), kept following the read
+  by `drift`. The pick row opens Recordmendations (`RECORDMENDATIONS_LINK`), as does a listen row from a
+  server that sends no `url`.
 - **The day is Recordmendations' own album day** (`dayKey`, which follows the person's drop hour there),
   never one worked out here, so a 6 AM album belongs to the day the server says. A row of another day is
   taken away at the first pass of the new one, and so is one for a group the server stops listing.

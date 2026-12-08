@@ -540,7 +540,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/recipeUrl.ts` — normalizeRecipeUrl, recipeImportedFrom, decodeEntities, htmlToText, metaContent, PageRecipe, parseIsoDuration, parseRecipeJsonLd, parseRecipeMicrodata, focusRecipeText, +3 more
 - `src/utils/recipeUtils.ts` — parseRecipeIngredients, normalizeIngredient, makeIngredient, AndSplitPart, splitIngredientAnd, ingredientDedupeKey, duplicateIngredientIn, blockedIngredientNote, alreadyInRecipeNote, blockedReviewRows, +67 more
 - `src/utils/recordTasks.ts` — isAnsweredByRecord, recordLogUrl, recordMicUrl, RecordContext, isRecordAnswered
-- `src/utils/recordmendationsTasks.ts` — RecordmendationsToday, RecordmendationsPick, RecordmendationsGroup, RecordmendationsSnapshot, RecordmendationsTaskKind, RECORDMENDATIONS_LINK, recordmendationsStatusUrl, recordmendationsListenSourceId, recordmendationsPickSourceId, recordmendationsTaskKind, +7 more
+- `src/utils/recordmendationsTasks.ts` — RecordmendationsToday, RecordmendationsPick, RecordmendationsGroup, RecordmendationsSnapshot, RecordmendationsTaskKind, RECORDMENDATIONS_LINK, recordmendationsListenLink, recordmendationsStatusUrl, recordmendationsListenSourceId, recordmendationsPickSourceId, +8 more
 - `src/utils/recurrenceLabels.ts` — recurrenceUnitLabel, ORDINAL_OPTIONS, MONTH_NAMES, MONTH_ABBREVIATIONS, RecurrenceRule, describeTaskRecurrence, recurrenceRuleOf, describeRecurrence
 - `src/utils/refreshGuard.ts` — RefreshGuard, createRefreshGuard
 - `src/utils/releaseBlocks.ts` — releaseAllBlocks, applyKeyScan

@@ -24185,7 +24185,7 @@ describe('checkRecordmendationsTasks', () => {
   const DAY = '2026-12-08';
   const friends = (overrides: Record<string, unknown> = {}) => ({
     id: 'g1', name: 'Friends',
-    today: { kind: 'album', title: 'In Rainbows', artist: 'Radiohead', from: 'Ana', done: false },
+    today: { kind: 'album', title: 'In Rainbows', artist: 'Radiohead', from: 'Ana', done: false, url: 'https://open.spotify.com/search/Radiohead%20In%20Rainbows' },
     pick: null,
     ...overrides,
   });
@@ -24229,11 +24229,27 @@ describe('checkRecordmendationsTasks', () => {
     expect(tasks.map(t => t.title).sort()).toEqual(['Line up an album for Brittany', 'Recordmendations: In Rainbows by Radiohead']);
     expect(tasks.map(t => t.generatedSourceId).sort()).toEqual([`listen:${DAY}:g1`, `pick:${DAY}:g2`]);
     for (const t of tasks) {
-      expect(t.linkUrl).toBe('recordmendations://');
       expect(t.category).toBe('Personal');
       expect(t.vacationPause).toBe(true);
       expect(new Date(t.dueDate!)).toEqual(new Date(2026, 11, 8, 12, 0));
     }
+  });
+
+  it('opens the album in their own app from the listen task and Recordmendations from the pick task', () => {
+    check();
+    const byId = (id: string) => live().find(t => t.generatedSourceId === id)!;
+    expect(byId(`listen:${DAY}:g1`).linkUrl).toBe('https://open.spotify.com/search/Radiohead%20In%20Rainbows');
+    expect(byId(`pick:${DAY}:g2`).linkUrl).toBe('recordmendations://');
+  });
+
+  it('keeps the listen link following the read, and falls back to the app for a server that sends none', () => {
+    check();
+    setSnapshot([friends({ today: { ...friends().today, url: 'https://music.apple.com/us/album/x/1000' } }), us()]);
+    check();
+    expect(live().find(t => t.generatedSourceId === `listen:${DAY}:g1`)!.linkUrl).toBe('https://music.apple.com/us/album/x/1000');
+    setSnapshot([friends({ today: { ...friends().today, url: '' } }), us()]);
+    check();
+    expect(live().find(t => t.generatedSourceId === `listen:${DAY}:g1`)!.linkUrl).toBe('recordmendations://');
   });
 
   it('writes nothing before a read, while switched off, on vacation or without a category', () => {
