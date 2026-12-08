@@ -45,6 +45,7 @@ import {
   arriveClockFor,
   describeArrivalWithClock,
   travelArrivePickerOptions,
+  travelArriveNote,
   originCandidates,
   travelOriginPickerOptions,
   travelOriginPickKey,
@@ -1849,7 +1850,7 @@ export function QuickEventSheet({ visible, onClose, seed, editing, onSaved, onDe
       <EventOptionSheet
         visible={arrivePickerVisible}
         title="Arrive"
-        note={effectiveStart ? `Event starts at ${formatTimeOfDay(effectiveStart, use24Hour)}` : undefined}
+        note={travelArriveNote(effectiveStart, d => formatTimeOfDay(d, use24Hour), travelEstimatesOn)}
         options={arriveOptions}
         selectedKey={effectiveArriveEarly === null ? 'default' : String(effectiveArriveEarly)}
         onSelect={key => {
