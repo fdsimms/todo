@@ -1,5 +1,6 @@
 import type { Alarm, AlarmOverride, AlarmSoundFile } from '../types';
-import { alarmMissionLine, atTime, calendarKey, describeRepeat, describeRingDay, describeTimeUntil, isRepeating, repeatingRingOn, skippedRing } from './alarms';
+import { alarmMissionLine, atTime, calendarKey, describeRingDay, describeTimeUntil, isRepeating, missionGaveUpRecently, repeatingRingOn, shortRepeatLabel, skippedRing } from './alarms';
+import { describeMission } from './missions';
 import { describeSoundChoice } from './alarmSounds';
 import { logicalDayStart } from './clockTime';
 
@@ -163,31 +164,47 @@ export function morningChipLabel(morning: MorningAlarm, clock: (at: Date) => str
   return morning.ring ? `${day} ${clock(morning.ring.at)}` : `No alarm ${day}`;
 }
 
+/** One fact per field, each drawn as its own chip on the row. */
+export interface MorningFacts {
+  /** "Daily", "Weekdays", "Once", or "Just tomorrow" for a morning with its own time. */
+  repeat: string;
+  /** The alarm's usual time ("7:00 AM") when this morning has its own, else null. */
+  usualTime: string | null;
+  /** "20 pushups", or null for no mission. */
+  mission: string | null;
+  /** The last mission ended with Give up within the day. */
+  gaveUp: boolean;
+  /** The sound chosen, or null for the system's. */
+  sound: string | null;
+  /** "in 7 hr 13 min". */
+  countdown: string;
+}
+
 /**
- * The line under the chip on a task that asks you to confirm tomorrow's alarm:
- * how it repeats (or that this morning has its own time), the mission, a sound
- * you picked, and how long until it rings. Null when nothing rings that
- * morning, since the card is what answers that. Each part is the one the
- * alarm's own screen shows, so the row and the alarm can't disagree.
+ * What the row says about tomorrow's alarm besides its time, a field at a
+ * time so each can be its own chip and none is squeezed into a dotted line
+ * that wraps mid-phrase: how it repeats (or that this morning has its own
+ * time), the mission, a sound you picked, and how long until it rings. Null
+ * when nothing rings that morning, since the card is what answers that. Each
+ * part is the one the alarm's own screen shows, so the row and the alarm can't
+ * disagree.
  */
-export function morningConfirmLine(
+export function morningFacts(
   morning: MorningAlarm,
   now: Date,
   clock: (at: Date) => string,
   imported: readonly AlarmSoundFile[],
   weekStartsOn: 0 | 1 = 0,
-): string | null {
+): MorningFacts | null {
   if (!morning.ring) return null;
   const { alarm, at } = morning.ring;
-  const parts: string[] = [];
-  if (alarm.override && isRepeating(alarm) && alarm.override.date === calendarKey(morning.date)) {
-    parts.push(`Just tomorrow, usually ${clock(atTime(morning.date, alarm.hour, alarm.minute))}`);
-  } else {
-    parts.push(isRepeating(alarm) ? describeRepeat(alarm.repeatDays, weekStartsOn) : 'Once');
-  }
-  const mission = alarmMissionLine(alarm, now);
-  if (mission) parts.push(mission);
-  if (alarm.sound !== null || alarm.soundPool.length >= 2) parts.push(describeSoundChoice(alarm.sound, alarm.soundPool, imported));
-  parts.push(describeTimeUntil(at, now));
-  return parts.join(' · ');
+  const ownTime = !!alarm.override && isRepeating(alarm) && alarm.override.date === calendarKey(morning.date);
+  return {
+    repeat: ownTime ? 'Just tomorrow' : isRepeating(alarm) ? shortRepeatLabel(alarm.repeatDays, weekStartsOn) : 'Once',
+    usualTime: ownTime ? clock(atTime(morning.date, alarm.hour, alarm.minute)) : null,
+    mission: alarm.mission ? describeMission(alarm.mission) : null,
+    gaveUp: !!alarm.mission && missionGaveUpRecently(alarm, now),
+    sound: alarm.sound !== null || alarm.soundPool.length >= 2 ? describeSoundChoice(alarm.sound, alarm.soundPool, imported) : null,
+    countdown: describeTimeUntil(at, now),
+  };
 }
