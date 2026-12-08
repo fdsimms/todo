@@ -7,10 +7,27 @@
  * What a set of an exercise records, which decides the fields a set row uses:
  * weight and reps, reps alone (a pull-up), reps with assistance taken off
  * (`weightKg` is the assistance), a hold or a run measured in time, a distance,
- * or a load carried over a distance (a farmer's carry).
+ * or a load carried over a distance (a farmer's carry). A `complex` is a
+ * trainer's combination done in order as one round (12 squats, a carry, 12
+ * more squats): it records nothing itself, and each of its sets holds one
+ * `ComplexPart` per part (`src/utils/workoutComplex.ts`).
  */
 export type ExerciseKind =
-  'weight_reps' | 'bodyweight_reps' | 'assisted_reps' | 'duration' | 'distance' | 'weight_distance';
+  'weight_reps' | 'bodyweight_reps' | 'assisted_reps' | 'duration' | 'distance' | 'weight_distance' | 'complex';
+
+/**
+ * One part of a complex. On the exercise it is the plan (an exercise and a
+ * rep, time or distance target, no weight); on a set it is what was done that
+ * round, with the weight. Which of the fields it uses follows the part
+ * exercise's own kind, the way a set's do. Never itself a complex.
+ */
+export interface ComplexPart {
+  exerciseId: string;
+  weightKg: number | null;
+  reps: number | null;
+  durationSeconds: number | null;
+  distanceM: number | null;
+}
 
 /**
  * What an exercise is done with. A closed set so a filter can offer every value.
@@ -89,6 +106,11 @@ export interface Exercise {
    */
   bodyweightFraction?: number | null;
   notes: string;
+  /**
+   * The parts of a complex, in the order they are done. Set only on a custom
+   * exercise of kind `complex`, where it is never empty; absent on every other.
+   */
+  parts?: ComplexPart[];
   /** Hidden from the library and pickers; its history stays. */
   archived: boolean;
   isCustom: boolean;
@@ -398,6 +420,12 @@ export interface WorkoutSet {
   completedAt: string | null;
   supersetKey: string | null;
   note: string | null;
+  /**
+   * What each part of a complex came to this round, one entry per part of the
+   * exercise, in order. One round is one set row, so it is ticked, rested and
+   * counted as one set. Null or absent on every set of any other kind of exercise.
+   */
+  parts?: ComplexPart[] | null;
 }
 
 /**

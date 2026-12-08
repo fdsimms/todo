@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import type {
   Exercise,
   ExerciseEquipment,
+  ComplexPart,
   ExerciseKind,
   MuscleGroup,
   ProgressionScheme,
@@ -110,6 +111,7 @@ import { watchCopyStale, type WatchWorkoutSpan } from '../utils/watchHealthWorko
 import { getCurrentDayStart, getLogicalDayKey } from '../utils/dateUtils';
 import { useWatchClashStore } from './useWatchClashStore';
 import { buildCatalog, catalogExercise, namesOf } from '../utils/exerciseCatalog';
+import { partsProblem } from '../utils/workoutComplex';
 import { bodyweightSetVolume, bodyweightVolumeKg, liftVolumeKg } from '../utils/workoutRecords';
 import { bodyweightFractionFor, readBodyweightFraction } from '../utils/bodyweightLoad';
 import { latestWeight } from '../utils/weightLog';
@@ -163,6 +165,12 @@ export interface ExerciseInput {
   notes?: string;
   /** Other names it is known by. Cleaned (`cleanOtherNames`), and refused if another exercise already goes by one. */
   otherNames?: string[];
+  /**
+   * The parts of a complex (kind `complex`), in order: two to eight exercises that aren't complexes
+   * themselves (`partsProblem`). The complex's muscles are its parts' and its equipment is `other`,
+   * so `primaryMuscles` and `equipment` are ignored for one. Ignored for any other kind.
+   */
+  parts?: ComplexPart[];
 }
 
 /** What an edit may change. On a built-in exercise only `name`, `otherNames`, `notes`, `barKg`, `dumbbells`, `loadEntry`, `bodyweightFraction` and `archived` take effect. */
@@ -350,6 +358,8 @@ export interface SetInput {
   rpe?: number | null;
   supersetKey?: string | null;
   note?: string | null;
+  /** A complex's round: what each part came to. Ignored for any other exercise. */
+  parts?: ComplexPart[] | null;
   /** When it was done. Defaults to now; null lays the set out as planned, not done. */
   completedAt?: string | null;
   /**
@@ -368,6 +378,8 @@ export type WorkoutRefusal =
   | 'blank' | 'taken' | 'notFound' | 'hasHistory' | 'live' | 'finished' | 'empty' | 'order'
   /** An other name an exercise on offer already goes by, as its name or as one of its own other names. */
   | 'otherNameTaken'
+  /** A complex's parts are too few or too many, or one of them is gone or is itself a complex (`partsProblem`). */
+  | 'badParts'
   /** A routine item asks for a warm-up ramp on an exercise that doesn't record weight and reps. */
   | 'rampKind'
   /** A routine asked to merge into itself. */
@@ -810,6 +822,21 @@ const amount = (v: number | null | undefined): number | null =>
 /** A whole number at or above zero, or null. */
 const whole = (v: number | null | undefined): number | null => (amount(v) === null ? null : Math.round(v!));
 
+/** A round's parts written clean, like the figures of any other set; null for no parts. */
+const cleanParts = (parts: readonly ComplexPart[] | null | undefined): ComplexPart[] | null =>
+  parts && parts.length > 0
+    ? parts.map(p => ({
+        exerciseId: p.exerciseId, weightKg: amount(p.weightKg), reps: whole(p.reps),
+        durationSeconds: whole(p.durationSeconds), distanceM: amount(p.distanceM),
+      }))
+    : null;
+
+/** `{ parts }` for a set that has some, else nothing, so a set of any other exercise is written as before. */
+const withParts = (parts: readonly ComplexPart[] | null | undefined): { parts: ComplexPart[] } | Record<string, never> => {
+  const clean = cleanParts(parts);
+  return clean ? { parts: clean } : {};
+};
+
 /** RPE is 1 to 10, in half steps at most; anything else reads as unrated. */
 const rpeOf = (v: number | null | undefined): number | null =>
   typeof v === 'number' && Number.isFinite(v) && v >= 1 && v <= 10 ? Math.round(v * 2) / 2 : null;
@@ -1039,6 +1066,29 @@ export const useWorkoutStore = create<WorkoutStore>((set, get) => {
     }
   };
 
+  /**
+   * What a complex's row takes from its parts: the parts cleaned, the muscles they train (each
+   * part's primaries first, then secondaries nobody has as a primary) and `other` equipment.
+   * Null with the parts refused (`partsProblem`).
+   */
+  const complexFields = (parts: readonly ComplexPart[]) => {
+    if (partsProblem(parts, id => (exerciseKnown(id) ? kindOfExercise(id) : null)) !== null) return null;
+    const clean = cleanParts(parts)!;
+    const primary: MuscleGroup[] = [];
+    const secondary: MuscleGroup[] = [];
+    for (const p of clean) {
+      const ex = catalogExercise(get().exercises, p.exerciseId);
+      for (const m of ex?.primaryMuscles ?? []) if (!primary.includes(m)) primary.push(m);
+      for (const m of ex?.secondaryMuscles ?? []) if (!secondary.includes(m)) secondary.push(m);
+    }
+    return {
+      parts: clean,
+      primaryMuscles: primary,
+      secondaryMuscles: secondary.filter(m => !primary.includes(m)),
+      equipment: 'other' as ExerciseEquipment,
+    };
+  };
+
   const exerciseKnown = (id: string) => !!libraryExercise(id) || get().exercises.some(e => e.id === id);
 
   /** Writes a row's Health fields back as it stands now, on disk and in memory. */
@@ -1215,6 +1265,7 @@ export const useWorkoutStore = create<WorkoutStore>((set, get) => {
     completedAt: null,
     supersetKey: v.supersetKey,
     note: null,
+    ...withParts(v.parts),
   });
 
   /** One set row from an input, at a place the caller has worked out. */
@@ -1233,6 +1284,7 @@ export const useWorkoutStore = create<WorkoutStore>((set, get) => {
     completedAt: input.completedAt === undefined ? nowIso() : input.completedAt,
     supersetKey: input.supersetKey ?? null,
     note: input.note?.trim() || null,
+    ...withParts(input.parts),
   });
 
   /**
@@ -1411,14 +1463,17 @@ export const useWorkoutStore = create<WorkoutStore>((set, get) => {
       if (nameTaken(name, null)) return 'taken';
       const otherNames = cleanOtherNames(input.otherNames ?? [], name);
       if (otherNameTaken(otherNames, null)) return 'otherNameTaken';
+      const complex = input.kind === 'complex' ? complexFields(input.parts ?? []) : null;
+      if (input.kind === 'complex' && !complex) return 'badParts';
       const row: Exercise = {
         id: generateId(),
         name,
         otherNames,
         kind: input.kind,
-        primaryMuscles: readMuscles(input.primaryMuscles),
-        secondaryMuscles: readMuscles(input.secondaryMuscles ?? []),
-        equipment: input.equipment,
+        primaryMuscles: complex?.primaryMuscles ?? readMuscles(input.primaryMuscles),
+        secondaryMuscles: complex?.secondaryMuscles ?? readMuscles(input.secondaryMuscles ?? []),
+        equipment: complex?.equipment ?? input.equipment,
+        ...(complex ? { parts: complex.parts } : {}),
         barKg: amount(input.barKg) || null,
         ...dumbbellFields(input.equipment, input.dumbbells, input.loadEntry),
         bodyweightFraction: readBodyweightFraction(input.bodyweightFraction),
@@ -1471,6 +1526,12 @@ export const useWorkoutStore = create<WorkoutStore>((set, get) => {
       if (custom && patch.kind !== undefined && patch.kind !== base.kind && dbGetWorkoutSetsForExercise(id).length > 0) {
         return 'hasHistory';
       }
+      // A complex's parts can be edited at any time (a round already logged keeps the figures it has),
+      // but a complex can't be turned into another kind or back, which `hasHistory` already guards
+      // once a set exists and this guards before one does.
+      if (custom && patch.kind !== undefined && (patch.kind === 'complex') !== (base.kind === 'complex')) return 'badParts';
+      const complex = custom && base.kind === 'complex' && patch.parts !== undefined ? complexFields(patch.parts) : null;
+      if (custom && base.kind === 'complex' && patch.parts !== undefined && !complex) return 'badParts';
       const row: Exercise = {
         ...base,
         name,
@@ -1486,6 +1547,7 @@ export const useWorkoutStore = create<WorkoutStore>((set, get) => {
           primaryMuscles: patch.primaryMuscles ? readMuscles(patch.primaryMuscles) : base.primaryMuscles,
           secondaryMuscles: patch.secondaryMuscles ? readMuscles(patch.secondaryMuscles) : base.secondaryMuscles,
         } : {}),
+        ...(complex ?? {}),
       };
       Object.assign(row, dumbbellFields(
         row.equipment,
@@ -2012,7 +2074,7 @@ export const useWorkoutStore = create<WorkoutStore>((set, get) => {
         const position = planned.length === 0 ? 0 : planned[planned.length - 1].position + 1;
         const last = previousSets(dbGetWorkoutSetsForExercise(item.exerciseId), get().sessions, exceptSessionId);
         const ramp = item.warmupRamp ? rampFor(item.exerciseId, item) : undefined;
-        plannedSetsFor(item, last, ramp).forEach((values, setIndex) =>
+        plannedSetsFor(item, last, ramp, catalogExercise(get().exercises, item.exerciseId)?.parts).forEach((values, setIndex) =>
           planned.push({ exerciseId: item.exerciseId, position, setIndex, values }));
       }
       return planned;
@@ -2535,6 +2597,7 @@ export const useWorkoutStore = create<WorkoutStore>((set, get) => {
         completedAt: input.completedAt === undefined ? nowIso() : input.completedAt,
         supersetKey: input.supersetKey ?? null,
         note: input.note?.trim() || null,
+        ...withParts(input.parts),
       };
       dbSaveWorkoutSet(row);
       putSets(sessionId, [...sets, row].sort(bySetOrder));
@@ -2556,6 +2619,7 @@ export const useWorkoutStore = create<WorkoutStore>((set, get) => {
         supersetKey: patch.supersetKey !== undefined ? patch.supersetKey : existing.supersetKey,
         note: patch.note !== undefined ? patch.note?.trim() || null : existing.note,
         completedAt: patch.completedAt !== undefined ? patch.completedAt : existing.completedAt,
+        ...(patch.parts !== undefined ? { parts: cleanParts(patch.parts) } : {}),
       };
       dbSaveWorkoutSet(row);
       putSets(sessionId, sets.map(s => (s.id === setId ? row : s)));
@@ -2639,7 +2703,7 @@ export const useWorkoutStore = create<WorkoutStore>((set, get) => {
         taken.add(item.exerciseId);
         const last = previousSets(dbGetWorkoutSetsForExercise(item.exerciseId), get().sessions, sessionId);
         const ramp = item.warmupRamp ? rampFor(item.exerciseId, item) : undefined;
-        plannedSetsFor(item, last, ramp).forEach((v, i) => {
+        plannedSetsFor(item, last, ramp, catalogExercise(get().exercises, item.exerciseId)?.parts).forEach((v, i) => {
           rows.push(plannedRow(sessionId, item.exerciseId, position, i, v));
         });
         added.push(item.exerciseId);
@@ -2706,6 +2770,7 @@ export const useWorkoutStore = create<WorkoutStore>((set, get) => {
         durationSeconds: v.durationSeconds,
         distanceM: v.distanceM,
         supersetKey: v.supersetKey,
+        parts: v.parts ?? null,
         completedAt: null,
       });
     },

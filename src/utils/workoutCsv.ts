@@ -1104,21 +1104,28 @@ export function workoutExportCsv(
       let mark = SET_MARK[set.kind];
       if (!mark) { order++; mark = String(order); }
       const first = set === done[0];
-      const cells = [
-        date,
-        session.title,
-        exportDuration(seconds),
-        catalogExercise(exercises, set.exerciseId)?.name ?? 'Unknown exercise',
-        mark,
-        set.weightKg === null ? '' : String(weightToDisplay(set.weightKg, unit)),
-        set.reps === null ? '' : String(set.reps),
-        set.distanceM === null ? '' : String(set.distanceM),
-        set.durationSeconds === null ? '' : String(set.durationSeconds),
-        set.note ?? '',
-        first ? session.notes : '',
-        set.rpe === null ? '' : String(set.rpe),
-      ];
-      lines.push(cells.map(csvCell).join(','));
+      // A complex round is written as one row per part, under the part's own exercise, all with the
+      // round's number, so the file reads back as plain sets of those exercises.
+      const rowsOf = set.parts && set.parts.length > 0
+        ? set.parts.map(p => ({ exerciseId: p.exerciseId, weightKg: p.weightKg, reps: p.reps, distanceM: p.distanceM, durationSeconds: p.durationSeconds }))
+        : [{ exerciseId: set.exerciseId, weightKg: set.weightKg, reps: set.reps, distanceM: set.distanceM, durationSeconds: set.durationSeconds }];
+      rowsOf.forEach((row, i) => {
+        const cells = [
+          date,
+          session.title,
+          exportDuration(seconds),
+          catalogExercise(exercises, row.exerciseId)?.name ?? 'Unknown exercise',
+          mark,
+          row.weightKg === null ? '' : String(weightToDisplay(row.weightKg, unit)),
+          row.reps === null ? '' : String(row.reps),
+          row.distanceM === null ? '' : String(row.distanceM),
+          row.durationSeconds === null ? '' : String(row.durationSeconds),
+          i === 0 ? set.note ?? '' : '',
+          first && i === 0 ? session.notes : '',
+          i === 0 && set.rpe !== null ? String(set.rpe) : '',
+        ];
+        lines.push(cells.map(csvCell).join(','));
+      });
     }
   }
   return lines.join('\r\n') + '\r\n';

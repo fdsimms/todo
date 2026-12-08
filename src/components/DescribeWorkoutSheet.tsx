@@ -402,6 +402,7 @@ export function DescribeWorkoutSheet({ visible, mode, onClose, onRoutine, onWork
             if (picking) setChoices(prev => ({ ...prev, [picking]: { kind: 'exercise', exerciseId: id } }));
             setPicking(null);
           }}
+          hideComplexes
         />
       </View>
     </SheetModal>

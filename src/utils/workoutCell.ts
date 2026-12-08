@@ -1,3 +1,4 @@
+import { distanceFromDisplay, distanceMax, type DistanceUnit } from './distanceUnit';
 import type { WorkoutSet } from '../types';
 import type { WeightUnit } from './weightLog';
 import { weightFromDisplay } from './workoutData';
@@ -5,11 +6,11 @@ import { storedKgFromTyped } from './dumbbellLoad';
 import type { SetField } from './workoutSession';
 
 /** The most a field takes, a typo check like `MAX_SET_WEIGHT_KG`: the ceilings the steppers had. */
-export function setFieldMax(field: SetField, unit: WeightUnit): number {
+export function setFieldMax(field: SetField, unit: WeightUnit, distanceUnit: DistanceUnit): number {
   if (field === 'weight') return unit === 'kg' ? 500 : 1100;
   if (field === 'reps') return 200;
   if (field === 'duration') return 3600;
-  return 100000;
+  return distanceMax(distanceUnit);
 }
 
 /**
@@ -24,7 +25,7 @@ export function parseRepsTarget(text: string): { min: number | null; max: number
   if (t === '') return { min: null, max: null };
   const m = /^(\d+)\s*(?:[-–—]\s*(\d+)|\+)?$/.exec(t);
   if (!m) return undefined;
-  const cap = (n: number) => Math.min(Math.max(1, n), setFieldMax('reps', 'kg'));
+  const cap = (n: number) => Math.min(Math.max(1, n), setFieldMax('reps', 'kg', 'm'));
   const lo = cap(Number(m[1]));
   const hi = m[2] !== undefined ? cap(Number(m[2])) : lo;
   return { min: lo, max: hi };
@@ -36,7 +37,7 @@ export function parseRepsTarget(text: string): { min: number | null; max: number
  * ("1:30"). Undefined means text that isn't a number, so the cell snaps back to
  * what it held rather than writing a guess.
  */
-export function parseSetCell(field: SetField, text: string, unit: WeightUnit, scale = 1): Partial<WorkoutSet> | undefined {
+export function parseSetCell(field: SetField, text: string, unit: WeightUnit, distanceUnit: DistanceUnit, scale = 1): Partial<WorkoutSet> | undefined {
   const t = text.trim().replace(',', '.');
   const key = field === 'weight' ? 'weightKg' : field === 'reps' ? 'reps' : field === 'duration' ? 'durationSeconds' : 'distanceM';
   if (t === '') return { [key]: null };
@@ -48,9 +49,11 @@ export function parseSetCell(field: SetField, text: string, unit: WeightUnit, sc
     n = Number(t);
   }
   if (!Number.isFinite(n) || n < 0) return undefined;
-  n = Math.min(n, setFieldMax(field, unit));
+  n = Math.min(n, setFieldMax(field, unit, distanceUnit));
   // A pair total typed for two dumbbells is stored as one dumbbell's weight (`dumbbellLoad.ts`).
   if (field === 'weight') return { weightKg: scale === 1 ? weightFromDisplay(n, unit) : storedKgFromTyped(n, unit, scale) };
+  // A distance is typed in the unit shown and stored in meters.
+  if (field === 'distance') return { distanceM: distanceFromDisplay(n, distanceUnit) };
   return { [key]: Math.round(n) };
 }
 
@@ -68,13 +71,14 @@ export function typedTickValues(
   ghost: CellValues,
   typed: Partial<Record<SetField, string>>,
   unit: WeightUnit,
+  distanceUnit: DistanceUnit,
   scale = 1,
 ): CellValues {
   const out: CellValues = { ...ghost };
   for (const field of Object.keys(typed) as SetField[]) {
     const text = typed[field];
     if (text === undefined || text.trim() === '') continue;
-    const patch = parseSetCell(field, text, unit, scale);
+    const patch = parseSetCell(field, text, unit, distanceUnit, scale);
     if (patch) Object.assign(out, patch);
   }
   return out;

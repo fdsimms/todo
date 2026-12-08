@@ -70,6 +70,7 @@ export function RoutineProgressView({ routineId, exerciseIds, onOpenExercise, on
   const sessions = useWorkoutStore(s => s.sessions);
   const exercises = useWorkoutStore(s => s.exercises);
   const unit = useSettingsStore(s => s.workoutUnit);
+  const distanceUnit = useSettingsStore(s => s.workoutDistanceUnit);
   const dayResetTime = useSettingsStore(s => s.dayResetTime);
   const dumbbellEntry = useSettingsStore(s => s.dumbbellEntry);
   // A pair total reads each stored one-dumbbell weight doubled (`dumbbellLoad.ts`).
@@ -85,11 +86,12 @@ export function RoutineProgressView({ routineId, exerciseIds, onOpenExercise, on
       setsBySession,
       kindOf: id => catalogExercise(exercises, id)?.kind ?? 'weight_reps',
       unit,
+      distanceUnit,
       dayResetTime,
       scaleOf: id => weightScale(catalogExercise(exercises, id), dumbbellEntry),
       fractionOf: id => bodyweightFractionFor(catalogExercise(exercises, id), id),
     });
-  }, [routineId, exerciseIds, sessions, exercises, unit, dayResetTime, dumbbellEntry]);
+  }, [routineId, exerciseIds, sessions, exercises, unit, distanceUnit, dayResetTime, dumbbellEntry]);
 
   if (progress.workouts === 0) {
     return (
@@ -102,26 +104,26 @@ export function RoutineProgressView({ routineId, exerciseIds, onOpenExercise, on
   const chartPoints: ExerciseChartPoint[] = volume.map(v => ({
     dayKey: v.dayKey,
     value: volumeForChart(v.volumeKg, unit),
-    text: formatVolume(v.volumeKg, 'weight_reps', unit),
+    text: formatVolume(v.volumeKg, 'weight_reps', unit, distanceUnit),
   }));
   const bodyweightVolume = progress.bodyweightVolume;
   const latestBodyweightVolume = bodyweightVolume.length > 0 ? bodyweightVolume[bodyweightVolume.length - 1] : null;
   const bodyweightChartPoints: ExerciseChartPoint[] = bodyweightVolume.map(v => ({
     dayKey: v.dayKey,
     value: volumeForChart(v.volumeKg, unit),
-    text: `${formatVolume(v.volumeKg, 'weight_reps', unit)} est.`,
+    text: `${formatVolume(v.volumeKg, 'weight_reps', unit, distanceUnit)} est.`,
   }));
   const percent = progress.volumeChangePercent;
   const tiles: { value: string; label: string }[] = [
     { value: String(progress.workouts), label: progress.workouts === 1 ? 'Workout' : 'Workouts' },
   ];
-  if (latestVolume) tiles.push({ value: formatVolume(latestVolume.volumeKg, 'weight_reps', unit), label: 'Last volume' });
+  if (latestVolume) tiles.push({ value: formatVolume(latestVolume.volumeKg, 'weight_reps', unit, distanceUnit), label: 'Last volume' });
   if (percent !== null) tiles.push({ value: `${percent > 0 ? '+' : ''}${percent}%`, label: 'Volume since first' });
-  if (latestBodyweightVolume) tiles.push({ value: formatVolume(latestBodyweightVolume.volumeKg, 'weight_reps', unit), label: 'Last bodyweight, est.' });
+  if (latestBodyweightVolume) tiles.push({ value: formatVolume(latestBodyweightVolume.volumeKg, 'weight_reps', unit, distanceUnit), label: 'Last bodyweight, est.' });
 
   const rowSummary = (e: RoutineExerciseProgress, name: string) => {
     if (!e.first || !e.latest) return `${name}, no workouts yet`;
-    return `${name}, ${formatTopSetLine(e.first, e.latest, e.workouts, e.kind, unit, scaleOf(e.exerciseId))}${e.change !== null ? `, ${formatProgressChange(e.change, e.kind, unit)}` : ''}`;
+    return `${name}, ${formatTopSetLine(e.first, e.latest, e.workouts, e.kind, unit, distanceUnit, scaleOf(e.exerciseId))}${e.change !== null ? `, ${formatProgressChange(e.change, e.kind, unit, distanceUnit)}` : ''}`;
   };
 
   return (
@@ -185,11 +187,11 @@ export function RoutineProgressView({ routineId, exerciseIds, onOpenExercise, on
               <Text style={styles.exName}>{name}</Text>
               {e.first && e.latest ? (
                 <View style={styles.exFigures}>
-                  <Text style={styles.exTop}>{formatTopSetLine(e.first, e.latest, e.workouts, e.kind, unit, scaleOf(e.exerciseId))}</Text>
+                  <Text style={styles.exTop}>{formatTopSetLine(e.first, e.latest, e.workouts, e.kind, unit, distanceUnit, scaleOf(e.exerciseId))}</Text>
                   {e.plot.length >= 2 && <Sparkline values={e.plot.map(p => p.value)} latestIsRecord={e.latestIsRecord} colors={colors} />}
                   {e.change !== null && (
                     <View style={styles.exChangeWrap}>
-                      <Text style={[styles.exChange, e.change > 0 && styles.exChangeUp]}>{formatProgressChange(e.change, e.kind, unit)}</Text>
+                      <Text style={[styles.exChange, e.change > 0 && styles.exChangeUp]}>{formatProgressChange(e.change, e.kind, unit, distanceUnit)}</Text>
                       {e.firstDayKey && <Text style={styles.exSince}>since {dayLabel(e.firstDayKey)}</Text>}
                     </View>
                   )}

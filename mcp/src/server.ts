@@ -717,18 +717,28 @@ export function buildMcpServer(replica: Replica, scope: AuthScope = 'read'): Mcp
     async input => json(await withFresh(() => listExercises(replica, input as Parameters<typeof listExercises>[1])))
   );
 
+  // A complex's part, on the exercise (a target) or on a logged round (what it came to).
+  const partInput = z.object({
+    exerciseId: z.string().min(1).describe('From list_exercises. Never a complex.'),
+    weightKg: z.number().min(0).max(1000).nullable().optional().describe('In kg. On a logged round only.'),
+    reps: z.number().int().min(0).max(1000).nullable().optional(),
+    durationSeconds: z.number().int().min(0).max(36000).nullable().optional(),
+    distanceM: z.number().min(0).max(1000000).nullable().optional().describe('Meters.'),
+  });
+
   server.tool(
     'create_exercise',
     'Make a custom exercise for one the library does not have, so a workout or routine that uses it can be logged or saved. Search list_exercises first, including by the person\'s own wording (a query matches other names too), and ask before making one: a duplicate of a built-in splits its history. kind is what a set records. A name or other name another exercise already goes by is refused.',
     {
       name: z.string().min(1).max(80),
-      kind: z.enum(EXERCISE_KINDS as [ExerciseKind, ...ExerciseKind[]]).describe('What a set records: weight_reps, bodyweight_reps, assisted_reps, duration, distance or weight_distance.'),
+      kind: z.enum(EXERCISE_KINDS as [ExerciseKind, ...ExerciseKind[]]).describe('What a set records: weight_reps, bodyweight_reps, assisted_reps, duration, distance or weight_distance. complex is a trainer\'s combination done in order as one round (12 squats, a carry, 12 more squats): give parts, and its muscles and equipment come from them.'),
       equipment: z.enum(EXERCISE_EQUIPMENT as [ExerciseEquipment, ...ExerciseEquipment[]]),
       primaryMuscles: z.array(z.enum(MUSCLE_GROUPS as [MuscleGroup, ...MuscleGroup[]])).max(MUSCLE_GROUPS.length).describe('The muscles it mainly trains. May be empty when unsure.'),
       secondaryMuscles: z.array(z.enum(MUSCLE_GROUPS as [MuscleGroup, ...MuscleGroup[]])).max(MUSCLE_GROUPS.length).optional(),
       otherNames: z.array(z.string().min(1).max(80)).max(10).optional().describe('Other names the person calls it.'),
       notes: z.string().max(2000).optional(),
       bodyweightFraction: z.number().min(0).max(1).nullable().optional().describe('Bodyweight or assisted exercises only: the share of the person\'s body weight it moves, 0 to 1 (a push-up is about 0.64, a pull-up 1). Only if they said; absent counts the whole body. 0 counts nothing.'),
+      parts: z.array(partInput).min(2).max(8).optional().describe('A complex only: its parts in the order they are done, each an exercise id (never a complex) and the reps, durationSeconds or distanceM one round asks of it. No weights: a weight is written on each logged round.'),
     },
     async input => {
       try {
@@ -752,6 +762,7 @@ export function buildMcpServer(replica: Replica, scope: AuthScope = 'read'): Mcp
       otherNames: z.array(z.string().min(1).max(80)).max(10).optional().describe('Replaces the list.'),
       notes: z.string().max(2000).optional(),
       archived: z.boolean().optional(),
+      parts: z.array(partInput).min(2).max(8).optional().describe('A complex only. Replaces its parts; rounds already logged keep what they recorded.'),
       bodyweightFraction: z.number().min(0).max(1).nullable().optional().describe('The share of the person\'s body weight a bodyweight or assisted exercise moves, 0 to 1, for the phone\'s estimated bodyweight volume; null goes back to the usual one. Allowed on a built-in. Only if they said.'),
     },
     async ({ id, ...input }) => {
@@ -824,6 +835,7 @@ export function buildMcpServer(replica: Replica, scope: AuthScope = 'read'): Mcp
     distanceM: z.number().min(0).max(1000000).nullable().optional(),
     rpe: z.number().min(1).max(10).nullable().optional(),
     note: z.string().max(500).nullable().optional(),
+    parts: z.array(partInput).min(2).max(8).nullable().optional().describe('A complex only: what each part came to this round, one entry per part of the exercise (its parts from list_exercises), in the same order. The set\'s own weightKg and reps stay empty. weightKg is in kg.'),
   });
   const loggedExercises = z.array(z.object({
     exerciseId: z.string().min(1).describe('From list_exercises.'),

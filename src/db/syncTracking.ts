@@ -788,6 +788,7 @@ export const SYNCED_SETTING_KEYS: readonly string[] = [
   // bars and plates owned, and the rest a set gets when its routine doesn't
   // say. Preferences about the person's training, not the phone.
   'workoutUnit',
+  'workoutDistanceUnit',
   'plateInventory',
   'defaultGymId',
   'currentProgramId',

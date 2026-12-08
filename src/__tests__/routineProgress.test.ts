@@ -32,6 +32,7 @@ const run = (sessions: WorkoutSession[], sets: WorkoutSet[], exerciseIds = [SQUA
     setsBySession: new Map(sessions.map(s => [s.id, sets.filter(x => x.sessionId === s.id)])),
     kindOf,
     unit: 'kg',
+    distanceUnit: 'm',
     dayResetTime: '00:00',
   });
 
@@ -131,6 +132,7 @@ describe('routineProgress, bodyweight volume', () => {
       kindOf: id => kinds[id],
       fractionOf: () => 1,
       unit: 'kg',
+    distanceUnit: 'm',
       dayResetTime: '00:00',
     });
 
@@ -156,16 +158,16 @@ describe('progress wording', () => {
   const best = (value: number) => ({ value, set: set('a', SQUAT, value, 10) });
 
   it('signs a change and says when there is none', () => {
-    expect(formatProgressChange(15, 'weight_reps', 'lb')).toBe('+15 lb');
-    expect(formatProgressChange(-5, 'weight_reps', 'lb')).toBe('-5 lb');
-    expect(formatProgressChange(0, 'weight_reps', 'lb')).toBe('No change');
-    expect(formatProgressChange(2, 'bodyweight_reps', 'lb')).toBe('+2 reps');
-    expect(formatProgressChange(1, 'bodyweight_reps', 'lb')).toBe('+1 rep');
+    expect(formatProgressChange(15, 'weight_reps', 'lb', 'm')).toBe('+15 lb');
+    expect(formatProgressChange(-5, 'weight_reps', 'lb', 'm')).toBe('-5 lb');
+    expect(formatProgressChange(0, 'weight_reps', 'lb', 'm')).toBe('No change');
+    expect(formatProgressChange(2, 'bodyweight_reps', 'lb', 'm')).toBe('+2 reps');
+    expect(formatProgressChange(1, 'bodyweight_reps', 'lb', 'm')).toBe('+1 rep');
   });
 
   it('names the first and latest top set, or just the one when there is one workout', () => {
-    expect(formatTopSetLine(best(20), best(40), 3, 'weight_reps', 'kg')).toBe('Top set 20 → 40 kg');
-    expect(formatTopSetLine(best(40), best(40), 1, 'weight_reps', 'kg')).toBe('Top set 40 kg × 10');
+    expect(formatTopSetLine(best(20), best(40), 3, 'weight_reps', 'kg', 'm')).toBe('Top set 20 → 40 kg');
+    expect(formatTopSetLine(best(40), best(40), 1, 'weight_reps', 'kg', 'm')).toBe('Top set 40 kg × 10');
   });
 });
 
@@ -182,13 +184,14 @@ describe('routineProgress for a pair total', () => {
       setsBySession: new Map(sessions.map(s => [s.id, sets.filter(x => x.sessionId === s.id)])),
       kindOf,
       unit: 'kg',
+    distanceUnit: 'm',
       dayResetTime: '00:00',
       scaleOf: id => (id === CURL ? 2 : 1),
     });
     const curl = progress.exercises.find(e => e.exerciseId === CURL)!;
     expect(curl.plot.map(p => p.value)).toEqual([20, 25]);
     expect(curl.change).toBe(5);
-    expect(formatTopSetLine(curl.first!, curl.latest!, curl.workouts, 'weight_reps', 'kg', 2)).toBe('Top set 20 → 25 kg');
+    expect(formatTopSetLine(curl.first!, curl.latest!, curl.workouts, 'weight_reps', 'kg','m',  2)).toBe('Top set 20 → 25 kg');
     expect(progress.exercises.find(e => e.exerciseId === SQUAT)!.plot.map(p => p.value)).toEqual([100, 100]);
     // 10 × 10 doubled is 200, plus 100 × 5; the second workout is 12.5 × 10 doubled plus the same.
     expect(progress.volume.map(v => v.volumeKg)).toEqual([700, 750]);

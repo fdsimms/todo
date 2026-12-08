@@ -103,6 +103,7 @@ export function ExerciseDetailSheet({ visible, exerciseId, onClose }: Props) {
   const gyms = useGymStore(s => s.gyms);
   const gymSettings = useGymStore(s => s.settings);
   const unit = useSettingsStore(s => s.workoutUnit);
+  const distanceUnit = useSettingsStore(s => s.workoutDistanceUnit);
   const dayResetTime = useSettingsStore(s => s.dayResetTime);
   const dumbbellEntry = useSettingsStore(s => s.dumbbellEntry);
 
@@ -212,12 +213,12 @@ export function ExerciseDetailSheet({ visible, exerciseId, onClose }: Props) {
         out.push({ dayKey: p.dayKey, value, text: `${withThousands(value)} ${unit}` });
         continue;
       }
-      const value = metricNumber(p, metric, kind, unit, scale);
-      const text = formatMetricPoint(p, metric, kind, unit, scale);
+      const value = metricNumber(p, metric, kind, unit, distanceUnit, scale);
+      const text = formatMetricPoint(p, metric, kind, unit, distanceUnit, scale);
       if (value !== null && text !== null) out.push({ dayKey: p.dayKey, value, text });
     }
     return out;
-  }, [analysis, metric, kind, unit, scale, bodyweightBySession]);
+  }, [analysis, metric, kind, unit, distanceUnit, scale, bodyweightBySession]);
 
   // The page scroll is off while a finger is scrubbing the chart.
   const [scrubbing, setScrubbing] = useState(false);
@@ -352,7 +353,7 @@ export function ExerciseDetailSheet({ visible, exerciseId, onClose }: Props) {
                   <View style={styles.chart}>
                     <ExerciseProgressChart
                       points={plotted}
-                      formatAxis={v => (metric === 'bodyweight' ? withThousands(v) : formatAxisValue(v, metric, kind))}
+                      formatAxis={v => (metric === 'bodyweight' ? withThousands(v) : formatAxisValue(v, metric, kind, distanceUnit))}
                       onScrubChange={setScrubbing}
                       summary={`${metric === 'bodyweight' ? BODYWEIGHT_LABEL : metricLabel(metric)} chart, ${plotted.length} ${plotted.length === 1 ? 'session' : 'sessions'}, latest ${latest.text}${metric === 'e1rm' || metric === 'bodyweight' ? ', estimated' : ''}`}
                     />
@@ -381,7 +382,7 @@ export function ExerciseDetailSheet({ visible, exerciseId, onClose }: Props) {
                         <Text style={styles.recordLabel}>{recordLabel(r.type, kind, r.reps)}</Text>
                       </View>
                       <View style={styles.recordValueWrap}>
-                        <Text style={styles.recordValue}>{formatRecordValue(r, kind, unit, scale)}</Text>
+                        <Text style={styles.recordValue}>{formatRecordValue(r, kind, unit, distanceUnit, scale)}</Text>
                         <Text style={styles.recordDate}>{shortDate(r.dayKey, todayKey)}</Text>
                       </View>
                     </View>
@@ -394,7 +395,7 @@ export function ExerciseDetailSheet({ visible, exerciseId, onClose }: Props) {
             <View style={styles.card}>
               {history.slice(0, shown).map((p, i) => {
                 const list = setsBySession.get(p.sessionId) ?? [];
-                const line = list.map(s => formatSetLine(s, kind, unit, false, scale)).filter(Boolean).join(', ');
+                const line = list.map(s => formatSetLine(s, kind, unit, distanceUnit, false, scale)).filter(Boolean).join(', ');
                 // A set's note, filed under the set it was written on, so
                 // "left shoulder twinged" outlives the workout it was said in.
                 const done = doneBySession.get(p.sessionId) ?? [];

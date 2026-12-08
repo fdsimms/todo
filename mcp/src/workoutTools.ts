@@ -18,7 +18,7 @@ import { dumbbellsUsed } from '../../src/utils/dumbbellLoad';
 import { cleanRack } from '../../src/utils/dumbbellRack';
 import { generateId } from '../../src/utils/id';
 import type {
-  Exercise, ExerciseEquipment, ExerciseKind, Gym, GymExerciseSetting, MuscleGroup, ProgressionScheme, RoutineSetTarget, TrainingMax, WorkoutProgram, WorkoutRoutine,
+  ComplexPart, Exercise, ExerciseEquipment, ExerciseKind, Gym, GymExerciseSetting, MuscleGroup, ProgressionScheme, RoutineSetTarget, TrainingMax, WorkoutProgram, WorkoutRoutine,
   WorkoutRoutineItem, WorkoutSession, WorkoutSet, WorkoutSetKind,
 } from '../../src/types';
 import type { Replica } from './replica';
@@ -63,6 +63,8 @@ export interface ExerciseRow {
   barKg?: number;
   /** For a bodyweight or assisted exercise, the share of body weight (0 to 1) the person set where the library's isn't right. */
   bodyweightFraction?: number;
+  /** For a complex, its parts in order: an exercise id and the reps, time or distance one round asks of it. */
+  parts?: { exerciseId: string; reps?: number; durationSeconds?: number; distanceM?: number }[];
   /** For a dumbbell exercise, how many dumbbells it is held in (1 or 2). A set's weightKg is one dumbbell's either way. */
   dumbbells?: 1 | 2;
 }
@@ -84,7 +86,49 @@ function exerciseRow(e: CatalogExercise): ExerciseRow {
     ...(e.barKg !== null ? { barKg: e.barKg } : {}),
     ...(e.bodyweightFraction != null ? { bodyweightFraction: e.bodyweightFraction } : {}),
     ...(dumbbellsUsed(e) ? { dumbbells: dumbbellsUsed(e)! } : {}),
+    ...(e.parts ? { parts: e.parts.map(p => ({ exerciseId: p.exerciseId, ...(p.reps !== null ? { reps: p.reps } : {}), ...(p.durationSeconds !== null ? { durationSeconds: p.durationSeconds } : {}), ...(p.distanceM !== null ? { distanceM: p.distanceM } : {}) })) } : {}),
   };
+}
+
+/**
+ * One part of a complex as an agent writes it: on an exercise, the target (an exercise and
+ * reps, a time or a distance, no weight); on a logged round, what that part came to.
+ */
+export interface PartInput {
+  exerciseId: string;
+  weightKg?: number | null;
+  reps?: number | null;
+  durationSeconds?: number | null;
+  distanceM?: number | null;
+}
+
+const toPart = (p: PartInput): ComplexPart => ({
+  exerciseId: p.exerciseId,
+  weightKg: p.weightKg ?? null,
+  reps: p.reps ?? null,
+  durationSeconds: p.durationSeconds ?? null,
+  distanceM: p.distanceM ?? null,
+});
+
+/** A part as the agent reads it, with the figures it has and its exercise's name. */
+function partRow(p: ComplexPart, rows: readonly Exercise[]): PartRow {
+  return {
+    exerciseId: p.exerciseId,
+    name: catalogExercise(rows, p.exerciseId)?.name ?? 'Unknown exercise',
+    ...(p.weightKg !== null ? { weightKg: p.weightKg } : {}),
+    ...(p.reps !== null ? { reps: p.reps } : {}),
+    ...(p.durationSeconds !== null ? { durationSeconds: p.durationSeconds } : {}),
+    ...(p.distanceM !== null ? { distanceM: p.distanceM } : {}),
+  };
+}
+
+export interface PartRow {
+  exerciseId: string;
+  name: string;
+  weightKg?: number;
+  reps?: number;
+  durationSeconds?: number;
+  distanceM?: number;
 }
 
 export interface CreateExerciseInput {
@@ -97,6 +141,8 @@ export interface CreateExerciseInput {
   notes?: string;
   /** For a bodyweight or assisted exercise, the share of body weight it moves, 0 to 1. Absent uses 1 for a custom exercise. */
   bodyweightFraction?: number | null;
+  /** A complex's parts, in the order they are done (kind complex only). */
+  parts?: PartInput[];
 }
 
 /**
@@ -105,7 +151,8 @@ export interface CreateExerciseInput {
  * exercise already goes by is refused, and the refusal says to search first.
  */
 export function createExercise(replica: Replica, input: CreateExerciseInput): { exercise: ExerciseRow; note: string } {
-  const made = replica.addExercise(input);
+  const { parts, ...rest } = input;
+  const made = replica.addExercise({ ...rest, ...(parts ? { parts: parts.map(toPart) } : {}) });
   const row = catalogExercise(replica.exercises(), made.id);
   return {
     exercise: exerciseRow(row!),
@@ -124,6 +171,8 @@ export interface UpdateExerciseInput {
   archived?: boolean;
   /** For a bodyweight or assisted exercise, the share of body weight it moves, 0 to 1; null goes back to the usual one. Allowed on a built-in. */
   bodyweightFraction?: number | null;
+  /** Replaces a complex's parts (a complex only). */
+  parts?: PartInput[];
 }
 
 /**
@@ -138,7 +187,8 @@ export function updateExercise(replica: Replica, id: string, input: UpdateExerci
   if (isBuiltIn && movement) {
     throw new Error('A built-in exercise keeps the library\'s kind, equipment and muscles; only its name, otherNames, notes, bodyweightFraction and archived change. Make a custom one with create_exercise for a different movement.');
   }
-  const made = replica.updateExercise(id, input);
+  const { parts, ...rest } = input;
+  const made = replica.updateExercise(id, { ...rest, ...(parts ? { parts: parts.map(toPart) } : {}) });
   const row = catalogExercise(replica.exercises(), made.id);
   return {
     exercise: exerciseRow(row!),
@@ -180,6 +230,8 @@ export interface WorkoutSetRow {
   /** False for a set laid out but not done yet. */
   done: boolean;
   note?: string;
+  /** A complex's round: what each part came to, in order. The set's own weight and reps are empty. */
+  parts?: PartRow[];
 }
 
 export interface WorkoutRow {
@@ -242,7 +294,7 @@ function workoutRow(replica: Replica, s: WorkoutSession, sets: readonly WorkoutS
     exercises: [...byExercise.entries()].map(([exerciseId, list]) => ({
       exerciseId,
       name: exerciseName(names.rows, exerciseId),
-      sets: list.map(setRow),
+      sets: list.map(st => setRow(st, names.rows)),
     })),
   };
 }
@@ -256,7 +308,7 @@ function namesOf(replica: Replica): RowNames {
   };
 }
 
-function setRow(s: WorkoutSet): WorkoutSetRow {
+function setRow(s: WorkoutSet, rows: readonly Exercise[] = []): WorkoutSetRow {
   return {
     kind: s.kind,
     ...(s.weightKg !== null ? { weightKg: s.weightKg } : {}),
@@ -266,6 +318,7 @@ function setRow(s: WorkoutSet): WorkoutSetRow {
     ...(s.rpe !== null ? { rpe: s.rpe } : {}),
     done: s.completedAt !== null,
     ...(s.note ? { note: s.note } : {}),
+    ...(s.parts && s.parts.length > 0 ? { parts: s.parts.map(p => partRow(p, rows)) } : {}),
   };
 }
 
@@ -723,7 +776,7 @@ export function exerciseHistory(
   const lastSets = sets
     .filter(st => st.sessionId === lastPoint.sessionId && st.completedAt !== null && (countsForRecords(st) || st.kind === 'warmup'))
     .sort((a, b) => a.setIndex - b.setIndex)
-    .map(setRow);
+    .map(st => setRow(st, replica.exercises()));
   const title = replica.workoutSession(lastPoint.sessionId)?.title ?? 'Workout';
 
   return {
@@ -919,6 +972,8 @@ export interface LoggedSetInput {
   distanceM?: number | null;
   rpe?: number | null;
   note?: string | null;
+  /** A complex's round: what each part came to, one entry per part of the exercise, in order. */
+  parts?: PartInput[] | null;
 }
 
 export interface LogWorkoutInput {
@@ -966,6 +1021,7 @@ function setsFrom(exercises: LogWorkoutInput['exercises']): SetInput[] {
     distanceM: st.distanceM ?? null,
     rpe: st.rpe ?? null,
     note: st.note ?? null,
+    ...(st.parts ? { parts: st.parts.map(toPart) } : {}),
     supersetKey: keys[i],
   })));
 }
@@ -1060,7 +1116,7 @@ export function updateWorkout(replica: Replica, id: string, input: UpdateWorkout
     ? replica.workoutSets(id).map(st => ({
       exerciseId: st.exerciseId, kind: st.kind, weightKg: st.weightKg, reps: st.reps,
       durationSeconds: st.durationSeconds, distanceM: st.distanceM, rpe: st.rpe,
-      supersetKey: st.supersetKey, note: st.note,
+      supersetKey: st.supersetKey, note: st.note, ...(st.parts ? { parts: st.parts } : {}),
       completedAt: st.completedAt ? new Date(new Date(st.completedAt).getTime() + delta).toISOString() : null,
     }))
     : undefined;
@@ -1128,6 +1184,7 @@ function setsKeepingWhatTheInputCannotSay(
         distanceM: keep('distanceM', next.distanceM),
         rpe: keep('rpe', next.rpe),
         note: keep('note', next.note),
+        ...(input.parts === undefined ? (prev.parts ? { parts: prev.parts } : {}) : next.parts ? { parts: next.parts } : {}),
         supersetKey: superset,
         ...(prev.completedAt ? { completedAt: new Date(new Date(prev.completedAt).getTime() + shiftMs).toISOString() } : {}),
       };
@@ -1183,17 +1240,24 @@ export function scaleWorkoutWeights(replica: Replica, input: ScaleWorkoutWeights
 
   for (const session of replica.workoutSessions(range.from, range.to)) {
     const sets = replica.workoutSets(session.id);
-    const hit = sets.filter(st => wanted.has(st.exerciseId) && st.weightKg !== null && st.weightKg > 0);
+    // A complex's rounds hold their weights per part, so a round is touched when a wanted exercise is one of its parts.
+    const heavyPart = (st: typeof sets[number]) => (st.parts ?? []).some(p => wanted.has(p.exerciseId) && p.weightKg !== null && p.weightKg > 0);
+    const hit = sets.filter(st => (wanted.has(st.exerciseId) && st.weightKg !== null && st.weightKg > 0) || heavyPart(st));
     if (hit.length === 0) continue;
     if (session.endedAt === null) { skippedInProgress++; continue; }
     const scaled = (kg: number) => Math.round(kg * input.factor * 1000) / 1000;
     const first = hit[0];
+    const exampleOf = (st: typeof sets[number]): string => {
+      const part = (st.parts ?? []).find(p => wanted.has(p.exerciseId) && p.weightKg !== null && p.weightKg > 0);
+      const [id, kg] = part ? [part.exerciseId, part.weightKg!] : [st.exerciseId, st.weightKg!];
+      return `${catalogExercise(rows, id)?.name ?? 'Exercise'}: ${kg} kg to ${scaled(kg)} kg`;
+    };
     workouts.push({
       id: session.id,
       date: replica.logicalDayKeyOf(session.startedAt),
       title: session.title,
       sets: hit.length,
-      example: `${catalogExercise(rows, first.exerciseId)?.name ?? 'Exercise'}: ${first.weightKg} kg to ${scaled(first.weightKg!)} kg`,
+      example: exampleOf(first),
     });
     total += hit.length;
     if (!apply) continue;
@@ -1203,6 +1267,7 @@ export function scaleWorkoutWeights(replica: Replica, input: ScaleWorkoutWeights
         weightKg: wanted.has(st.exerciseId) && st.weightKg !== null && st.weightKg > 0 ? scaled(st.weightKg) : st.weightKg,
         reps: st.reps, durationSeconds: st.durationSeconds, distanceM: st.distanceM, rpe: st.rpe,
         supersetKey: st.supersetKey, note: st.note, completedAt: st.completedAt,
+        ...(st.parts ? { parts: st.parts.map(p => (wanted.has(p.exerciseId) && p.weightKg !== null && p.weightKg > 0 ? { ...p, weightKg: scaled(p.weightKg) } : p)) } : {}),
       })),
     });
   }

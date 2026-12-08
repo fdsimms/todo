@@ -80,7 +80,7 @@ const set = (over: Partial<WorkoutSet>): WorkoutSet => ({
   weightKg: 43.091, reps: 10, durationSeconds: null, distanceM: null, rpe: null,
   completedAt: '2026-12-02T21:00:00.000Z', supersetKey: null, note: null, ...over,
 });
-const payload = (sets: WorkoutSet[], s = session) => ({ token: 'secret', ...workoutSheetPayload(s, sets, [], 'lb')! });
+const payload = (sets: WorkoutSet[], s = session) => ({ token: 'secret', ...workoutSheetPayload(s, sets, [], 'lb', 'm')! });
 
 describe('Code.gs', () => {
   it('creates the tab with a header and hides the key column', () => {

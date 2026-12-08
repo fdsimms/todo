@@ -175,6 +175,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/dictation.ts` — DICTATION_BARS, joinDictation, transcriptRestarted, dictationJoiner, pushLevel, barHeight, DictationRefusal, dictationRefusal
 - `src/utils/digitRoll.ts` — RollColumn, rollColumns, rollDirection
 - `src/utils/discussWithClaude.ts` — discussWithClaude, discussProjectHint
+- `src/utils/distanceUnit.ts` — DistanceUnit, distanceToDisplay, distanceFromDisplay, distanceMax, formatDistance, distanceSuffix, distanceStep
 - `src/utils/doseRecording.ts` — allowOkAgainNotification, confirmWithinLimit, recordDose, unrecordDose, deleteDose, restoreDose
 - `src/utils/dreamQueue.ts` — QueuedDream, QUEUED_DREAM_MAX_LENGTH, parseQueuedDreams
 - `src/utils/dumbbellLoad.ts` — DumbbellEntry, dumbbellsUsed, entryFor, weightScale, shownKg, storedKgFromTyped, storedKgFromShown, formatScaledWeight, weightHeadingSuffix, DUMBBELL_ENTRY_LABELS, +1 more
@@ -792,6 +793,8 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/workMode.ts` — WorkMode, DEFAULT_WORK_MODE, workModeHasPicks, workModeActive, matchesWorkMode, filterByWorkMode, parseWorkMode, togglePick, workModeCategory, categoryInWorkMode, +2 more
 - `src/utils/workoutBodyweight.ts` — WORKOUT_BODYWEIGHT_RANGE_KG, parseWorkoutBodyweightKg
 - `src/utils/workoutCell.ts` — setFieldMax, parseRepsTarget, parseSetCell, typedTickValues
+- `src/utils/workoutComplex.ts` — COMPLEX_PARTS_MAX, isComplexKind, readParts, blankPart, partsProblem, roundPartsFor, withPart, matchesPlan
+- `src/utils/workoutComplexText.ts` — formatComplexRound, formatPartTarget, roundIsFilled
 - `src/utils/workoutCsv.ts` — ImportSource, ImportedSet, ImportedSession, CsvParseResult, SkippedRows, describeSkipped, ParseOptions, parseCsv, readCsv, parseImportDate, +35 more
 - `src/utils/workoutData.ts` — EXERCISE_KINDS, FREE_EQUIPMENT, ACCESSORY_EQUIPMENT, BENCH_EQUIPMENT, STRENGTH_MACHINES, CARDIO_MACHINES, EXERCISE_EQUIPMENT, machineParent, EquipmentGroup, equipmentGroup, +44 more
 - `src/utils/workoutDraft.ts` — DescribeMode, DESCRIBE_MAX_LENGTH, MAX_DRAFT_EXERCISES, DraftSet, DraftExercise, WorkoutDraft, readWorkoutDraft, draftNames, newExerciseFor, RoutineDraft, +10 more
@@ -808,7 +811,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/workoutRecordText.ts` — withThousands, recordLabel, formatVolume, formatRecordFigure, formatRecordValue, formatRecordChange, recordLines, metricLabel, metricNote, metricCaption, +6 more
 - `src/utils/workoutRecords.ts` — E1RM_MAX_REPS, REP_RECORD_MAX, SECONDARY_MUSCLE_WEIGHT, NEW_RECORD_DAYS, RECENT_RECORD_DAYS, countsForRecords, estimatedOneRepMax, setVolume, liftVolumeKg, bodyweightVolumeKg, +35 more
 - `src/utils/workoutRoutine.ts` — RoutineItemShape, itemShape, MAX_ROUTINE_SETS, MAX_WARMUP_SETS, defaultTargets, newRoutineItem, withWarmups, WarmupMode, warmupMode, DEFAULT_WARMUP_SETS, +36 more
-- `src/utils/workoutSession.ts` — SessionExercise, sessionExercises, supersetGroup, roundRobin, walkOrder, supersetColorIndexes, supersetColor, movedExerciseOrder, reorderedSets, movedWithinSuperset, +40 more
+- `src/utils/workoutSession.ts` — SessionExercise, sessionExercises, supersetGroup, roundRobin, walkOrder, supersetColorIndexes, supersetColor, movedExerciseOrder, reorderedSets, movedWithinSuperset, +39 more
 - `src/utils/workoutSheet.ts` — WorkoutSheetRow, WorkoutSheetPayload, setsShorthand, workoutSheetRows, workoutSheetPayload
 - `src/utils/workoutSheetQueue.ts` — WORKOUT_SHEET_PENDING_SETTING, parsePending, withPending, withoutPending, workoutSheetUrlProblem
 - `src/utils/workoutSiri.ts` — WorkoutRoutineIndexEntry, MAX_ROUTINE_INDEX_ENTRIES, buildRoutineIndex, QueuedWorkoutStart, parseQueuedWorkoutStarts, newestWorkoutStart, WorkoutStartPlan, QUEUED_START_MAX_AGE_MS, resolveQueuedWorkoutStart, myWorkoutStart

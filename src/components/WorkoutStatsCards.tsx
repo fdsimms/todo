@@ -113,12 +113,13 @@ export function WorkoutRecordsCard({ records, unit }: { records: readonly Workou
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const exercises = useWorkoutStore(s => s.exercises);
   const dumbbellEntry = useSettingsStore(s => s.dumbbellEntry);
+  const distanceUnit = useSettingsStore(s => s.workoutDistanceUnit);
   return (
     <View style={styles.card}>
       {records.map(({ event, name, kind }, i) => {
         const date = format(new Date(`${event.dayKey}T12:00:00`), 'MMM d');
         // A pair total reads each stored one-dumbbell weight doubled (`dumbbellLoad.ts`).
-        const value = formatRecordValue(event, kind, unit, weightScale(catalogExercise(exercises, event.exerciseId), dumbbellEntry));
+        const value = formatRecordValue(event, kind, unit, distanceUnit, weightScale(catalogExercise(exercises, event.exerciseId), dumbbellEntry));
         return (
           <View
             key={`${event.exerciseId}-${event.sessionId}`}

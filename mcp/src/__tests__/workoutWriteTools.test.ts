@@ -55,6 +55,20 @@ describe('the workout write tools', () => {
       expect(workout.exercises[0].name).toBe('Tib bar raise');
     });
 
+    it('makes a complex from its parts and logs a round of figures per part', () => {
+      const { exercise } = createExercise(replica, {
+        name: 'Eagles', kind: 'complex', equipment: 'other', primaryMuscles: [],
+        parts: [{ exerciseId: BENCH, reps: 12 }, { exerciseId: FLY, reps: 8 }],
+      });
+      expect(exercise.parts).toHaveLength(2);
+      const { workout } = logWorkout(replica, {
+        startedAt: new Date(2026, 9, 7, 18).toISOString(),
+        exercises: [{ exerciseId: exercise.id, sets: [{ parts: [{ exerciseId: BENCH, weightKg: 40, reps: 12 }, { exerciseId: FLY, reps: 8 }] }] }],
+      }, new Date(2026, 9, 8));
+      expect(workout.exercises[0].sets[0].parts).toHaveLength(2);
+      expect(() => createExercise(replica, { name: 'Empty', kind: 'complex', equipment: 'other', primaryMuscles: [], parts: [] })).toThrow();
+    });
+
     it('corrects and archives one it made, and records each change', () => {
       const { exercise } = createExercise(replica, { name: 'Tib bar raise', kind: 'weight_reps', equipment: 'other', primaryMuscles: [] });
       const changed = updateExercise(ledgered, exercise.id, { name: 'Tibialis raise', equipment: 'machine', notes: 'Toes up' }).exercise;
@@ -800,6 +814,20 @@ describe('the workout write tools', () => {
       const sets = replica.workoutSets(a.id);
       expect(sets[1]).toMatchObject({ reps: 5, kind: 'amrap', note: 'grindy' });
       expect(sets[0].completedAt).not.toBeNull();
+    });
+
+    it('scales the weights inside a complex\'s rounds too', () => {
+      const { exercise } = createExercise(replica, {
+        name: 'Press and squat', kind: 'complex', equipment: 'other', primaryMuscles: [],
+        parts: [{ exerciseId: BENCH, reps: 5 }, { exerciseId: SQUAT, reps: 5 }],
+      });
+      const w = logWorkout(replica, {
+        startedAt: new Date(2026, 9, 7, 18).toISOString(),
+        exercises: [{ exerciseId: exercise.id, sets: [{ parts: [{ exerciseId: BENCH, weightKg: 60, reps: 5 }, { exerciseId: SQUAT, weightKg: 100, reps: 5 }] }] }],
+      }, new Date(2026, 9, 20)).workout;
+      const result = scaleWorkoutWeights(ledgered, { exerciseIds: [BENCH], factor: 0.5, apply: true });
+      expect(result.sets).toBe(1);
+      expect(replica.workoutSets(w.id)[0].parts?.map(p => p.weightKg)).toEqual([30, 100]);
     });
 
     it('leaves a workout with nothing to change alone, honors the range, and refuses nonsense', () => {

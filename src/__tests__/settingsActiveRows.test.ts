@@ -96,9 +96,9 @@ describe('searchableSettingsEntries', () => {
       searchableSettingsEntries(os, settings(o), noSync, false).filter(e => e.groupId === 'workouts').map(e => e.id);
     expect(ids('ios', {})).toEqual([]);
     expect(ids('ios', { workoutsEnabled: true })).toEqual(
-      ['workoutUnit', 'dumbbellEntry', 'defaultRestSeconds', 'workoutBodyweightKg', 'exerciseImagesEnabled', 'workoutLiveActivity', 'workoutSheetEnabled', 'workoutSheetUrl', 'workoutSheetToken', 'maxHeartRate']);
+      ['workoutUnit', 'workoutDistanceUnit', 'dumbbellEntry', 'defaultRestSeconds', 'workoutBodyweightKg', 'exerciseImagesEnabled', 'workoutLiveActivity', 'workoutSheetEnabled', 'workoutSheetUrl', 'workoutSheetToken', 'maxHeartRate']);
     // Apple Health is iOS-only; this group isn't, and its iOS-only rows say so themselves.
-    expect(ids('android', { workoutsEnabled: true })).toEqual(['workoutUnit', 'dumbbellEntry', 'defaultRestSeconds', 'workoutBodyweightKg', 'exerciseImagesEnabled', 'workoutSheetEnabled', 'workoutSheetUrl', 'workoutSheetToken']);
+    expect(ids('android', { workoutsEnabled: true })).toEqual(['workoutUnit', 'workoutDistanceUnit', 'dumbbellEntry', 'defaultRestSeconds', 'workoutBodyweightKg', 'exerciseImagesEnabled', 'workoutSheetEnabled', 'workoutSheetUrl', 'workoutSheetToken']);
   });
 
   it('takes the kitchen rows away with the kitchen', () => {

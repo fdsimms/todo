@@ -2678,6 +2678,7 @@ const WORKOUT_REFUSALS: Record<string, string> = {
   otherNameTaken: 'Another exercise already goes by that name.',
   notFound: 'An exercise id is not one list_exercises knows, or the row is gone.',
   hasHistory: 'It has sets logged against it, so it is archived rather than deleted, and what a set records cannot change.',
+  badParts: 'A complex needs two to eight parts, each an exercise that exists and is not itself a complex.',
   rampKind: 'A warm-up ramp is only for exercises that record weight and reps.',
   live: 'A workout is already in progress on the phone.',
   finished: 'That workout is already finished.',

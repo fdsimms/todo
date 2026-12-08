@@ -16,13 +16,16 @@ import { TextField } from './TextField';
 import { EmptyNote } from './EmptyNote';
 import { EditorRow } from './EditorRow';
 import { ExerciseFilterBar, useExerciseFilters } from './ExerciseFilterBar';
-import type { ExerciseEquipment, ExerciseKind, MuscleGroup } from '../types';
+import type { ComplexPart, ExerciseEquipment, ExerciseKind, MuscleGroup } from '../types';
+import { ComplexPartsEditor } from './ComplexPartsEditor';
 import { useWorkoutStore } from '../store/useWorkoutStore';
 import { useFilterField } from '../hooks/useFilterField';
 import { useKeyboardInsetScroll } from '../hooks/useKeyboardInsetScroll';
 import { useColors } from '../theme/ThemeContext';
 import { font, fontWeight, interaction, radius, spacing, type Colors } from '../theme';
 import { haptics } from '../utils/haptics';
+import { blankPart } from '../utils/workoutComplex';
+import { setFieldsFor } from '../utils/workoutSession';
 import { mostUsedExerciseIds } from '../utils/exerciseUsage';
 import type { GapSuggestion } from '../utils/workoutGaps';
 import { confirmDiscard } from '../utils/confirmDiscard';
@@ -57,6 +60,8 @@ interface Props {
    * a superset passes only `onPick`.
    */
   onPickMany?: (exerciseIds: string[], superset: boolean) => void;
+  /** Leaves complexes out of the list: a part can't be one (`partsProblem`), and a swap or a past workout has no way to carry a round's parts. */
+  hideComplexes?: boolean;
 }
 
 /** What a set records, as the create form and the exercise editor offer it. */
@@ -69,10 +74,14 @@ export const KIND_OPTIONS: SegmentOption<ExerciseKind>[] = [
   { value: 'weight_distance', label: 'Weight, distance' },
 ];
 
+/** The create form's choices: what a set records, or a complex, which is a list of other exercises. */
+const CREATE_KIND_OPTIONS: SegmentOption<ExerciseKind>[] = [...KIND_OPTIONS, { value: 'complex', label: 'Complex' }];
+
 /** What a refused name means, in the sheet's own words. */
 const NAME_REFUSED: Record<string, string> = {
   blank: 'Give the exercise a name.',
   taken: 'That name is taken. Go back and search for the exercise instead.',
+  badParts: 'A complex needs at least two parts, and a part can’t be another complex.',
 };
 
 /**
@@ -89,7 +98,7 @@ const NAME_REFUSED: Record<string, string> = {
  * the chest. The field's own text is offered as the new exercise's name, the
  * way a `PillGroup`'s filter offers to create what it can't find.
  */
-export function ExercisePickerSheet({ visible, onClose, onPick, addedIds = [], addedLabel = 'Added', suggestedIds, gaps, onPickMany }: Props) {
+export function ExercisePickerSheet({ visible, onClose, onPick, addedIds = [], addedLabel = 'Added', suggestedIds, gaps, onPickMany, hideComplexes = false }: Props) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const exercises = useWorkoutStore(s => s.exercises);
@@ -100,6 +109,8 @@ export function ExercisePickerSheet({ visible, onClose, onPick, addedIds = [], a
   const narrowed = filter.narrowed;
   // Whether the list is open to pick an exercise to copy, in place of picking one to add.
   const [choosingLike, setChoosingLike] = useState(false);
+  // Whether that list is picking a complex's part (see `openPart`), which hides the complexes.
+  const [choosingPart, setChoosingPart] = useState(false);
   const sessions = useWorkoutStore(s => s.sessions);
   const allSets = useWorkoutStore(s => s.allSets);
   // What the person does most, read only while the sheet is up. Keyed on `sessions`, which changes whenever a workout's sets can.
@@ -111,7 +122,9 @@ export function ExercisePickerSheet({ visible, onClose, onPick, addedIds = [], a
   const hasSuggestions = !!suggestedIds && suggestedIds.length > 0;
   const results = useMemo(() => {
     if (!visible) return [];
-    const found = searchExercises(exercises, search.query, filter.filters);
+    const all = searchExercises(exercises, search.query, filter.filters);
+    // A part can't be a complex, so the list picking one doesn't offer them (`partsProblem`).
+    const found = choosingPart || hideComplexes ? all.filter(r => r.exercise.kind !== 'complex') : all;
     if (!suggestedIds || suggestedIds.length === 0 || search.query.trim() !== '' || narrowed) return found;
     const rank = new Map(suggestedIds.map((id, i) => [id, i]));
     // Suggested first, in the order given; the rest keep the catalog's.
@@ -119,7 +132,7 @@ export function ExercisePickerSheet({ visible, onClose, onPick, addedIds = [], a
       ...found.filter(r => rank.has(r.exercise.id)).sort((a, b) => rank.get(a.exercise.id)! - rank.get(b.exercise.id)!),
       ...found.filter(r => !rank.has(r.exercise.id)),
     ];
-  }, [visible, exercises, search.query, suggestedIds, filter.filters, narrowed]);
+  }, [visible, exercises, search.query, suggestedIds, filter.filters, narrowed, choosingPart, hideComplexes]);
 
   // "Fills a gap" tops the plain list only, like "Most used": nothing typed and no filter. A row it lists is taken out of the sections below.
   const gapRows = useMemo(() => {
@@ -154,6 +167,8 @@ export function ExercisePickerSheet({ visible, onClose, onPick, addedIds = [], a
   const [equipment, setEquipment] = useState<ExerciseEquipment>('barbell');
   const [muscles, setMuscles] = useState<MuscleGroup[]>([]);
   const [helpingMuscles, setHelpingMuscles] = useState<MuscleGroup[]>([]);
+  // A complex's parts, and whether the list is open to pick one in place of an exercise to copy.
+  const [parts, setParts] = useState<ComplexPart[]>([]);
   // The exercise the new one was copied from, and whether the list is open to pick one.
   // A third view of this sheet rather than a sheet over it (two can't present at once),
   // and the form's staged state stays put underneath it.
@@ -172,6 +187,8 @@ export function ExercisePickerSheet({ visible, onClose, onPick, addedIds = [], a
     setEquipment('barbell');
     setMuscles([]);
     setHelpingMuscles([]);
+    setParts([]);
+    setChoosingPart(false);
     setLikeId(null);
     setChoosingLike(false);
     setRefusal(null);
@@ -186,7 +203,7 @@ export function ExercisePickerSheet({ visible, onClose, onPick, addedIds = [], a
     onClose();
   };
 
-  const formDirty = creating && (cleanWorkoutName(name) !== '' || muscles.length > 0 || helpingMuscles.length > 0 || likeId !== null);
+  const formDirty = creating && (cleanWorkoutName(name) !== '' || muscles.length > 0 || helpingMuscles.length > 0 || likeId !== null || parts.length > 0);
   const handleCancel = () => {
     if (choosingLike) { closeLike(); return; }
     if (formDirty) {
@@ -221,6 +238,16 @@ export function ExercisePickerSheet({ visible, onClose, onPick, addedIds = [], a
     haptics.tap();
     search.clear();
     filter.clear();
+    setChoosingPart(false);
+    setChoosingLike(true);
+  };
+
+  /** The same list as "Copy from", picking a part for the complex instead. */
+  const openPart = () => {
+    haptics.tap();
+    search.clear();
+    filter.clear();
+    setChoosingPart(true);
     setChoosingLike(true);
   };
 
@@ -228,14 +255,29 @@ export function ExercisePickerSheet({ visible, onClose, onPick, addedIds = [], a
     search.clear();
     filter.clear();
     setChoosingLike(false);
+    setChoosingPart(false);
   };
 
   /** Copies what the exercise is: what a set records, the equipment and both muscle lists. Each stays editable. */
   const pickLike = (id: string) => {
     const like = catalogExercise(exercises, id);
     if (!like) return;
+    if (choosingPart) {
+      // A part can't be a complex: a round would then have no flat list of figures (`partsProblem`).
+      if (like.kind === 'complex') return;
+      haptics.tap();
+      const field = setFieldsFor(like.kind).find(f => f !== 'weight') ?? 'reps';
+      setParts(prev => [...prev, {
+        ...blankPart(id),
+        ...(field === 'reps' ? { reps: 10 } : field === 'duration' ? { durationSeconds: 30 } : { distanceM: 20 }),
+      }]);
+      setRefusal(null);
+      closeLike();
+      return;
+    }
     haptics.tap();
     setKind(like.kind);
+    setParts(like.parts ? [...like.parts] : []);
     setEquipment(like.equipment);
     setMuscles([...like.primaryMuscles]);
     setHelpingMuscles(like.secondaryMuscles.filter(m => !like.primaryMuscles.includes(m)));
@@ -251,7 +293,10 @@ export function ExercisePickerSheet({ visible, onClose, onPick, addedIds = [], a
   };
 
   const save = () => {
-    const result = addExercise({ name, kind, equipment, primaryMuscles: muscles, secondaryMuscles: helpingMuscles.filter(m => !muscles.includes(m)) });
+    const result = addExercise({
+      name, kind, equipment, primaryMuscles: muscles, secondaryMuscles: helpingMuscles.filter(m => !muscles.includes(m)),
+      ...(kind === 'complex' ? { parts } : {}),
+    });
     if (typeof result === 'string') {
       haptics.warning();
       setRefusal(NAME_REFUSED[result] ?? 'This exercise could not be saved.');
@@ -328,8 +373,8 @@ export function ExercisePickerSheet({ visible, onClose, onPick, addedIds = [], a
                 accessibilityLabel="Exercise name"
               />
               {refusal && <Text style={styles.refusal}>{refusal}</Text>}
-              <Text style={styles.label}>Most like</Text>
-              <View style={styles.card}>
+              {kind !== 'complex' && <Text style={styles.label}>Most like</Text>}
+              {kind !== 'complex' && <View style={styles.card}>
                 <EditorRow
                   icon="copy-outline"
                   label={likeId ? 'Copied from' : 'Copy from an exercise'}
@@ -338,9 +383,16 @@ export function ExercisePickerSheet({ visible, onClose, onPick, addedIds = [], a
                   caption="You can still change any of it below."
                   onPress={openLike}
                 />
-              </View>
+              </View>}
               <Text style={styles.label}>What a set records</Text>
-              <SegmentedControl options={KIND_OPTIONS} value={kind} onChange={setKind} columns={3} label="What a set records" surface="page" />
+              <SegmentedControl options={CREATE_KIND_OPTIONS} value={kind} onChange={setKind} columns={3} label="What a set records" surface="page" />
+              {kind === 'complex' ? (
+                <>
+                  <Text style={styles.label}>Parts</Text>
+                  <ComplexPartsEditor parts={parts} onChange={setParts} onAddPart={openPart} />
+                </>
+              ) : (
+              <>
               <Text style={styles.label}>Equipment</Text>
               <PillGroup
                 noun="piece of equipment"
@@ -383,12 +435,14 @@ export function ExercisePickerSheet({ visible, onClose, onPick, addedIds = [], a
                 }))}
               />
               <HelpText style={styles.hint}>A main muscle counts a whole set toward its weekly sets on Stats, a helping one half.</HelpText>
+              </>
+              )}
             </ScrollView>
           </>
         ) : (
           <>
             <SheetHeader
-              title={choosingLike ? 'Most like' : 'Add exercise'}
+              title={choosingLike ? (choosingPart ? 'Add a part' : 'Most like') : 'Add exercise'}
               left={<SheetHeaderButton label={choosingLike ? 'Back' : BUTTON_LABEL.cancel} role="cancel" onPress={handleCancel} minWidth={64} />}
               right={multi && !choosingLike && staged.length > 0
                 ? <SheetHeaderButton label={`Add ${staged.length}`} onPress={addStaged} minWidth={64} accessibilityLabel={`Add ${staged.length} ${staged.length === 1 ? 'exercise' : 'exercises'}`} />

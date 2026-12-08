@@ -74,14 +74,14 @@ function build(
   restTimer: RestTimer | null = null,
   extra: Partial<Parameters<typeof buildWorkoutRun>[0]> = {},
 ): WorkoutRun {
-  const run = buildWorkoutRun({ session: session(), sets, exercises: [], unit: 'kg', rest: restTimer, ...extra }, ON);
+  const run = buildWorkoutRun({ session: session(), sets, exercises: [], unit: 'kg', distanceUnit: 'm', rest: restTimer, ...extra }, ON);
   if (!run) throw new Error('expected a run');
   return run;
 }
 
 describe('buildWorkoutRun', () => {
   it('is null with no workout going, the setting off, or the Workouts area off', () => {
-    const input = { session: session(), sets: benchSets(), exercises: [], unit: 'kg' as const, rest: null };
+    const input = { session: session(), sets: benchSets(), exercises: [], unit: 'kg' as const, distanceUnit: 'm' as const, rest: null };
     expect(buildWorkoutRun({ ...input, session: null }, ON)).toBeNull();
     expect(buildWorkoutRun({ ...input, session: session({ endedAt: DONE }) }, ON)).toBeNull();
     expect(buildWorkoutRun(input, { enabled: false, workoutsEnabled: true })).toBeNull();

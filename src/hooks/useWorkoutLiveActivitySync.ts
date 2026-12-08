@@ -42,6 +42,7 @@ function currentRun(): WorkoutRun | null {
       sets: session ? workouts.setsBySession[session.id] ?? [] : [],
       exercises: workouts.exercises,
       unit: settings.workoutUnit,
+      distanceUnit: settings.workoutDistanceUnit,
       rest,
     },
     { enabled: settings.workoutLiveActivity, workoutsEnabled: settings.workoutsEnabled },
@@ -92,7 +93,8 @@ export function useWorkoutLiveActivitySync(): void {
       if (
         state.workoutLiveActivity !== prev.workoutLiveActivity ||
         state.workoutsEnabled !== prev.workoutsEnabled ||
-        state.workoutUnit !== prev.workoutUnit
+        state.workoutUnit !== prev.workoutUnit ||
+        state.workoutDistanceUnit !== prev.workoutDistanceUnit
       ) {
         sync();
       }
