@@ -37,6 +37,7 @@ import { authorize, bearerToken, scopeFor, type AuthScope } from './auth';
 import { oauthConfigProblem, openOAuthStore, OAuthRefusal, SCOPE_READ, SCOPE_WRITE, type OAuthClient, type OAuthStore } from './oauth';
 import { installExpoSqliteShim, openReplica, type Replica } from './replica';
 import { openSyncStore, DEFAULT_RETENTION_DAYS, type SyncStore } from './syncStore';
+import { pcStatus, PcStatusRefusal } from './pcStatus';
 import { createSyncGate, READ_WAIT_MS, WRITE_WAIT_MS, type SyncGate } from './syncGate';
 import { createTimingLog, noteWait, MAX_TIMINGS } from './timings';
 import {
@@ -5362,6 +5363,32 @@ async function main(): Promise<void> {
   if (process.env.SYNC_STORE_PATH) {
     mountSyncStore(app, openSyncStore(process.env.SYNC_STORE_PATH));
   }
+
+  // The PC lock's one question (pcStatus.ts): is this unlock open? Its own token,
+  // a third secret, because the Windows script that holds it buys one yes or no
+  // and must not be able to read tasks or sync. Unset means the route refuses.
+  // Answers from a fresh sync, throttled like every read.
+  app.get('/pc/status', async (req: Request, res: Response) => {
+    const verdict = authorize(req.header('authorization'), process.env.PC_STATUS_TOKEN);
+    if (!verdict.ok) {
+      if (verdict.challenge) res.set('WWW-Authenticate', verdict.challenge);
+      res.status(401).json({ error: verdict.reason });
+      return;
+    }
+    res.setHeader('Cache-Control', 'no-store');
+    try {
+      await syncGateFor(replica).fresh();
+      replica.refresh();
+      res.json(pcStatus(replica, typeof req.query.unlock === 'string' ? req.query.unlock : ''));
+    } catch (e) {
+      if (e instanceof PcStatusRefusal) {
+        res.status(e.status).json({ error: e.message });
+        return;
+      }
+      console.error('pc status failed', e);
+      res.status(500).json({ error: 'Could not work out the unlock.' });
+    }
+  });
 
   // The two routes universal links need (see appLinks.ts). Apple fetches the
   // association file itself, through its CDN, and wants it as plain JSON with

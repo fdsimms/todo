@@ -173,3 +173,21 @@ the repo. Decline it there: the `todo` server from step 6 already covers the lap
   update whichever device or Claude Code config uses it.
 - **Starting over:** `fly apps destroy dundundun-mcp` deletes the app, the volume and the copy
   of your data on it.
+
+## 10. Lock a Windows PC game behind an unlock (optional)
+
+A script on the PC asks the server whether an unlock is open and closes the game while it isn't.
+It gets its own token, a fourth secret, which can answer that one question and nothing else (it
+cannot read tasks, sync or write):
+
+```bash
+fly secrets set --config mcp/fly.toml PC_STATUS_TOKEN="$(openssl rand -hex 32)"
+```
+
+Save the token in your password manager (Fly never shows it again), deploy, then follow
+[`pc/README.md`](../pc/README.md) on the PC. Check the route from anywhere:
+
+```bash
+curl -s -H "Authorization: Bearer <PC token>" "https://dundundun-mcp.fly.dev/pc/status?unlock=Fortnite"
+# {"open":false,"unlock":"Fortnite","reason":"locked","validUntil":"...","checkedAt":"..."}
+```

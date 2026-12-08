@@ -407,6 +407,13 @@ for the name, subtitle and progress, so a new line about a locked unlock goes th
 - **A linked habit** (`guardsTaskId`) is an "Avoid this" habit for doing it while locked. A slip on
   it while the unlock is open asks first (`openUnlockLinkedTo` in `slipConfirm`). A habit has one
   link: a reward that guards it or one unlock, and each picker leaves out the others'.
+- **A PC game can wait on an unlock too, through the server** (`GET /pc/status`, `mcp/src/pcStatus.ts`,
+  the script in `pc/`). The phone can't reach a Windows PC, but the MCP server is already a sync peer,
+  so it answers "is this unlock open?" with `statusOfUnlock` and a script on the PC closes the game
+  while it isn't. It has its own token (`PC_STATUS_TOKEN`) that buys one yes or no, never the code, the
+  share or a task, and the phone makes no new network call. Anything other than a clear "open" is
+  locked (a wrong name, a bad token), except an unreachable server, where the last "open" holds until
+  `validUntil`, the start of the next logical day. Don't add a second copy of the open rule to the script.
 
 ## The grid and a tile's glyph
 
