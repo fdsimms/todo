@@ -928,14 +928,15 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     paddingVertical: 2,
     overflow: 'hidden',
   },
-  // A block that starts on top of another outlines itself in the page colour,
-  // so two of the same tint still read as two blocks. The top and bottom take
-  // a point of padding back so a one-line title keeps its room.
+  // A block that starts on top of another outlines itself all the way round,
+  // in the control-border grey. The page colour used to do this on the top and
+  // bottom only, which read as a black strip across a tinted block beneath, and
+  // left the sides with no edge at all. The outline takes a point of padding back
+  // from each side so a one-line title keeps its room.
   blockOverlay: {
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderTopColor: colors.bg,
-    borderBottomColor: colors.bg,
+    borderWidth: 1,
+    borderColor: colors.controlBorder,
+    paddingHorizontal: 2,
     paddingVertical: 1,
   },
   // Opaque, not the translucent tint: a block stacked on another must hide it.
