@@ -216,7 +216,7 @@ import { experimentLinkState, experimentStartedMessage, startExperimentLabel, VI
 import { startPlannedExperiment } from '../utils/experimentStart';
 import { resetToExperiment, navigateToTabWithBack } from '../navigation/navigationRef';
 import { useAlarmStore } from '../store/useAlarmStore';
-import { morningAlarmFor, morningChipLabel, morningConfirmLine } from '../utils/morningAlarm';
+import { morningAlarmFor, morningChipLabel, morningFacts } from '../utils/morningAlarm';
 import { useSheetSubject } from '../hooks/useSheetSubject';
 import { hasMission } from '../utils/missions';
 import { RecipePickerSheet } from './RecipePickerSheet';
@@ -971,8 +971,8 @@ const TaskItemRow = React.memo(function TaskItem({
     [alarmLink, linkedAlarms, alarmDayReset, task.completed],
   );
   // What the alarm is, under its chip, so the tick can confirm it as it reads.
-  const morningLine = useMemo(
-    () => (morning ? morningConfirmLine(morning, new Date(), at => formatTimeOfDay(at, use24HourTime), linkedSounds, weekStartsOn) : null),
+  const morningDetails = useMemo(
+    () => (morning ? morningFacts(morning, new Date(), at => formatTimeOfDay(at, use24HourTime), linkedSounds, weekStartsOn) : null),
     [morning, linkedSounds, use24HourTime, weekStartsOn],
   );
   const [showMealPicker, setShowMealPicker] = useState(false);
@@ -3819,16 +3819,49 @@ const TaskItemRow = React.memo(function TaskItem({
           onPress={() => { haptics.tap(); setShowAlarmCard(true); }}
           disabled={selectionMode}
           accessibilityLabel={morning.ring
-            ? `Tomorrow’s alarm, ${morningChipLabel(morning, at => formatTimeOfDay(at, use24HourTime))}`
+            ? `Tomorrow’s alarm, ${morningChipLabel(morning, at => formatTimeOfDay(at, use24HourTime))}, ${morningDetails?.countdown ?? ''}`
             : `${morningChipLabel(morning, at => formatTimeOfDay(at, use24HourTime))}. Set one`}
         >
           <Ionicons name="alarm-outline" size={iconSize.xs} color={morning.ring ? colors.accentText : colors.warningText} />
           <Text style={[styles.alarmChipText, !morning.ring && styles.alarmChipTextNone]} numberOfLines={1}>
             {morningChipLabel(morning, at => formatTimeOfDay(at, use24HourTime))}
           </Text>
+          {morningDetails && (
+            <Text style={styles.alarmChipCountdown} numberOfLines={1}>{morningDetails.countdown}</Text>
+          )}
         </PressableScale>
       )}
-      {morningLine && <Text style={styles.alarmLine}>{morningLine}</Text>}
+      {/* One chip per fact, so each wraps as a whole unit instead of the
+          row breaking mid-phrase (CLAUDE.md, "One fact per line"). */}
+      {morningDetails && (
+        <View style={styles.metaChip} accessibilityLabel={`Repeats: ${morningDetails.repeat}`}>
+          <Ionicons name="repeat" size={9} color={colors.textSecondary} />
+          <Text style={styles.subtaskBadgeText} numberOfLines={1}>{morningDetails.repeat}</Text>
+        </View>
+      )}
+      {morningDetails?.usualTime && (
+        <View style={styles.metaChip} accessibilityLabel={`Usually ${morningDetails.usualTime}`}>
+          <Ionicons name="time-outline" size={9} color={colors.textSecondary} />
+          <Text style={styles.subtaskBadgeText} numberOfLines={1}>Usually {morningDetails.usualTime}</Text>
+        </View>
+      )}
+      {morningDetails?.mission && (
+        <View style={styles.metaChip} accessibilityLabel={`Mission: ${morningDetails.mission}`}>
+          <Ionicons name="barbell-outline" size={9} color={colors.textSecondary} />
+          <Text style={styles.subtaskBadgeText} numberOfLines={1}>{morningDetails.mission}</Text>
+        </View>
+      )}
+      {morningDetails?.gaveUp && (
+        <View style={styles.metaChip}>
+          <Text style={styles.subtaskBadgeText} numberOfLines={1}>Gave up</Text>
+        </View>
+      )}
+      {morningDetails?.sound && (
+        <View style={styles.metaChip} accessibilityLabel={`Sound: ${morningDetails.sound}`}>
+          <Ionicons name="volume-high-outline" size={9} color={colors.textSecondary} />
+          <Text style={styles.subtaskBadgeText} numberOfLines={1}>{morningDetails.sound}</Text>
+        </View>
+      )}
       {markersOnMeta && hasNotes && !notesStayInTitle && (
         <View style={styles.metaChip} accessibilityLabel="Has notes">
           <Ionicons name="document-text-outline" size={iconSize.xs} color={colors.textSecondary} />
@@ -5141,19 +5174,6 @@ const TaskItemRow = React.memo(function TaskItem({
           accessibilityLabel={`Open people page for ${task.title}`}
         >
           <Ionicons name={linkIconFor(peopleLink) as never} size={iconSize.sm} color={colors.accent} />
-        </HoverTouchable>
-      )}
-
-      {!selectionMode && showActions && morning && (
-        <HoverTouchable
-          activeOpacity={interaction.activeOpacity}
-          onPress={() => { haptics.tap(); setShowAlarmCard(true); }}
-          hitSlop={8}
-          style={styles.linkBtn}
-          accessibilityRole="button"
-          accessibilityLabel={`Tomorrow’s alarm for ${task.title}`}
-        >
-          <Ionicons name="alarm-outline" size={iconSize.sm} color={morning.ring ? colors.accent : colors.warningText} />
         </HoverTouchable>
       )}
 
@@ -6970,8 +6990,8 @@ const makeStyles = (colors: Colors, trayRaised: boolean) => {
     backgroundColor: colors.accentSubtle,
   },
   alarmChipNone: { backgroundColor: colors.warningBg },
-  // On a line of its own under the chip, the way the travel lines are.
-  alarmLine: { flexBasis: '100%', color: colors.textSecondary, fontSize: font.xs },
+  // The countdown inside the chip: the same size as the time, quieter.
+  alarmChipCountdown: { color: colors.textSecondary, fontSize: font.xxs, fontWeight: fontWeight.medium, fontVariant: ['tabular-nums'] },
   alarmChipText: { color: colors.accentText, fontSize: font.xxs, fontWeight: fontWeight.semibold, fontVariant: ['tabular-nums'] },
   alarmChipTextNone: { color: colors.warningText },
   metaChip: {

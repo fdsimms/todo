@@ -5,6 +5,8 @@ import {
   alarmNativeUuid,
   alarmSubtitle,
   describeRepeat,
+  shortRepeatLabel,
+  missionGaveUpRecently,
   alarmToggleMessage,
   describeLongTimeUntil,
   describeTimeUntil,
@@ -158,6 +160,28 @@ describe('missedMissionRing', () => {
   it('owes the mission for a quick alarm that has rung', () => {
     const nap = alarm({ mission: pushups, repeatDays: [], quick: true, fireAt: new Date(2026, 9, 14, 9, 30).toISOString() });
     expect(missedMissionRing(nap, NOW)).toEqual(new Date(2026, 9, 14, 9, 30));
+  });
+});
+
+describe('shortRepeatLabel', () => {
+  it('says Daily for every day and otherwise matches describeRepeat', () => {
+    expect(shortRepeatLabel([0, 1, 2, 3, 4, 5, 6])).toBe('Daily');
+    expect(shortRepeatLabel([1, 2, 3, 4, 5])).toBe('Weekdays');
+    expect(shortRepeatLabel([0, 6])).toBe('Weekends');
+    expect(shortRepeatLabel([])).toBe('Once');
+    expect(shortRepeatLabel([1, 3, 5])).toBe('Mon, Wed, Fri');
+  });
+});
+
+describe('missionGaveUpRecently', () => {
+  const now = new Date(2026, 9, 26, 9, 0);
+  it('is true only for a give up inside the last day', () => {
+    const hourAgo = new Date(now.getTime() - 3600 * 1000).toISOString();
+    const twoDays = new Date(now.getTime() - 48 * 3600 * 1000).toISOString();
+    expect(missionGaveUpRecently({ missionGaveUp: true, missionDoneAt: hourAgo }, now)).toBe(true);
+    expect(missionGaveUpRecently({ missionGaveUp: true, missionDoneAt: twoDays }, now)).toBe(false);
+    expect(missionGaveUpRecently({ missionGaveUp: false, missionDoneAt: hourAgo }, now)).toBe(false);
+    expect(missionGaveUpRecently({ missionGaveUp: true, missionDoneAt: null }, now)).toBe(false);
   });
 });
 

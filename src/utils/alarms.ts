@@ -230,6 +230,14 @@ export function describeRepeat(days: readonly number[], weekStartsOn: 0 | 1 = 0)
   return order.filter(d => set.has(d)).map(d => DAY_SHORT[d]).join(', ');
 }
 
+/**
+ * `describeRepeat` for a chip: "Daily" where the row says "Every day", the
+ * rest the same words ("Weekdays", "Weekends", "Mon, Wed, Fri", "Once").
+ */
+export function shortRepeatLabel(days: readonly number[], weekStartsOn: 0 | 1 = 0): string {
+  return new Set(days).size === 7 ? 'Daily' : describeRepeat(days, weekStartsOn);
+}
+
 /** "in 28 min", "in 2 hr 5 min", for a ring under a day away. */
 export function describeTimeUntil(at: Date, now: Date): string {
   const minutes = Math.max(1, Math.ceil((at.getTime() - now.getTime()) / 60_000));
@@ -296,9 +304,14 @@ export function alarmAlertTitle(alarm: Pick<Alarm, 'label'>): string {
 export function alarmMissionLine(alarm: Pick<Alarm, 'mission' | 'missionGaveUp' | 'missionDoneAt'>, now: Date): string | null {
   if (!alarm.mission) return null;
   const what = describeMission(alarm.mission);
-  if (!alarm.missionGaveUp || !alarm.missionDoneAt) return what;
+  return missionGaveUpRecently(alarm, now) ? `${what} · gave up` : what;
+}
+
+/** Whether the last mission ended with Give up within the day before `now`. */
+export function missionGaveUpRecently(alarm: Pick<Alarm, 'missionGaveUp' | 'missionDoneAt'>, now: Date): boolean {
+  if (!alarm.missionGaveUp || !alarm.missionDoneAt) return false;
   const ago = now.getTime() - new Date(alarm.missionDoneAt).getTime();
-  return ago >= 0 && ago < DAY_MS ? `${what} · gave up` : what;
+  return ago >= 0 && ago < DAY_MS;
 }
 
 /**

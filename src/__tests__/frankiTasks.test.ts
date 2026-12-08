@@ -14,6 +14,9 @@ import {
   clampFrankiGoalMinutes,
   clampFrankiReviewThreshold,
   frankiCardsLeft,
+  frankiDailyEstimateMinutes,
+  frankiSecondsPerCard,
+  FRANKI_SECONDS_PER_CARD_DEFAULT,
   frankiDailySourceId,
   frankiDailyTitle,
   frankiGoalSourceId,
@@ -206,6 +209,27 @@ describe('the once-a-day cards task', () => {
     const snap = snapshot({ reviewsNow: 12, upcoming: [{ at: new Date(2026, 9, 18, 11).toISOString(), count: 3 }], frankiNew: 8 });
     expect(frankiCardsLeft(snap)).toEqual({ count: 23, newKnown: true });
     expect(frankiCardsLeft(snapshot({ reviewsNow: 5 }))).toEqual({ count: 5, newKnown: false });
+  });
+
+  it('averages seconds per card over the study days, and uses the default with too little to go on', () => {
+    const day = (cards: number, answerSeconds: number) => ({
+      startsAt: NOW.toISOString(), cards, answerSeconds, readingSeconds: 600, readingSecondsByLanguage: null,
+    });
+    expect(frankiSecondsPerCard([day(100, 600), day(100, 1000)])).toBe(8);
+    expect(frankiSecondsPerCard([day(10, 400)])).toBe(FRANKI_SECONDS_PER_CARD_DEFAULT);
+    expect(frankiSecondsPerCard([])).toBe(FRANKI_SECONDS_PER_CARD_DEFAULT);
+    // Cards answered with no time logged is no average either.
+    expect(frankiSecondsPerCard([day(200, 0)])).toBe(FRANKI_SECONDS_PER_CARD_DEFAULT);
+  });
+
+  it('estimates the cards left at the average pace, a whole minute at least', () => {
+    const days = [{ startsAt: NOW.toISOString(), cards: 100, answerSeconds: 800, readingSeconds: 0, readingSecondsByLanguage: null }];
+    // 218 left at 8 s each is 1,744 s, 29.07 min.
+    expect(frankiDailyEstimateMinutes(snapshot({ reviewsNow: 200, frankiNew: 18, studyDays: days }))).toBe(30);
+    expect(frankiDailyEstimateMinutes(snapshot({ reviewsNow: 1, studyDays: days }))).toBe(1);
+    // With no study days read, the default pace: 12 cards at 10 s is 2 min.
+    expect(frankiDailyEstimateMinutes(snapshot({ reviewsNow: 12 }))).toBe(2);
+    expect(frankiDailyEstimateMinutes(snapshot({ frankiNew: 0 }))).toBeNull();
   });
 
   it('is wanted once a day while cards are left', () => {
