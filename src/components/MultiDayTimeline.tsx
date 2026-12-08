@@ -417,7 +417,7 @@ export function MultiDayTimeline({
                         styles.block,
                         isTask ? [styles.blockTask, entry.done && styles.blockTaskDone, roomyLines > 1 && styles.blockTaskRoomy, showBox && styles.blockTaskBoxed] : styles.blockEvent,
                         tint !== null && { backgroundColor: tint },
-                        isRail && [styles.railHeader, { borderLeftColor: tintFor(railBase, RAIL_ALPHA) ?? railBase }],
+                        isRail && [styles.railHeader, !isTask && { borderLeftColor: tintFor(railBase, RAIL_ALPHA) ?? railBase }],
                         {
                           top: at(entry.labelMinutes),
                           height: blockHeight,
