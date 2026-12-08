@@ -247,8 +247,8 @@ import { TravelTripRow } from './TravelTripRow';
  * use, so the event is looked up in the calendar window first.
  */
 function localTravelEventId(sourceId: string): string | null {
-  const { travelEventPrefs, mergeDuplicateEvents } = useSettingsStore.getState();
-  return travelPrefEventOf(sourceId, useCalendarStore.getState().events, new Date(), travelEventPrefs, mergeDuplicateEvents)?.id
+  const { travelEventPrefs, mergeDuplicateEvents, travelOffCalendars } = useSettingsStore.getState();
+  return travelPrefEventOf(sourceId, useCalendarStore.getState().events, new Date(), travelEventPrefs, mergeDuplicateEvents, travelOffCalendars)?.id
     ?? travelSourceEventId(sourceId);
 }
 

@@ -40,6 +40,7 @@ export function useWakeUpTaskSync(): void {
         || state.travelLeadMinutes !== prev.travelLeadMinutes
         || state.travelArriveEarlyMinutes !== prev.travelArriveEarlyMinutes
         || state.travelLeadByCalendar !== prev.travelLeadByCalendar
+        || state.travelOffCalendars !== prev.travelOffCalendars
         || state.calendarReadEnabled !== prev.calendarReadEnabled
       ) {
         check();
