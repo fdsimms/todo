@@ -132,8 +132,8 @@ interface Props {
  *   about the dish, so the section is gone the next time it is cooked.
  * - **Every section is gated on its own subject**, so this is only ever as long
  *   as the cooking earned. A repeat cook of a rated dish with a full pantry is
- *   one row: the fridge question. `CookRecap` declines to open it at all when
- *   every section is empty.
+ *   nothing: the fridge question never opens the sheet alone, since the food isn't
+ *   put away yet. `CookRecap` declines to open it when every other section is empty.
  * - **Nothing in either checklist is ticked when it opens**, the rule
  *   `CookedUseUpSheet` set: a pre-ticked sheet makes silence mean "out of
  *   everything". The restock rows (`restockRows`) were once pre-ticked on the
