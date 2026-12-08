@@ -13,6 +13,8 @@ const PANEL_WIDTH = 80;
 interface Props {
   /** Runs on a tap of the panel. The caller asks first (`confirmDelete`). */
   onDelete: () => void;
+  /** The panel's word. Defaults to Delete; a row that offers a choice says Remove. */
+  label?: string;
   /** Spoken label of the panel, e.g. `Delete the 8:00 AM alarm`. */
   accessibilityLabel: string;
   /** Turns the gesture off without unmounting the row (an alarm whose mission is owed). */
@@ -33,7 +35,7 @@ interface Props {
  * `SwipeableRow`'s "nothing destructive on a swipe" rule is there to prevent.
  * That is also why this is not a `SwipeableRow`, whose panels run on release.
  */
-export function DeleteSwipeRow({ onDelete, accessibilityLabel, enabled = true, style, faceColor, children }: Props) {
+export function DeleteSwipeRow({ onDelete, label = BUTTON_LABEL.delete, accessibilityLabel, enabled = true, style, faceColor, children }: Props) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const ref = useRef<Swipeable>(null);
@@ -51,7 +53,7 @@ export function DeleteSwipeRow({ onDelete, accessibilityLabel, enabled = true, s
       accessibilityLabel={accessibilityLabel}
     >
       <Ionicons name="trash-outline" size={iconSize.md} color={colors.onFill} />
-      <Text style={styles.label}>{BUTTON_LABEL.delete}</Text>
+      <Text style={styles.label}>{label}</Text>
     </TouchableOpacity>
   );
 

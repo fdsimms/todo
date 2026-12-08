@@ -1,7 +1,7 @@
 import React, { useMemo, useState, useCallback } from 'react';
 import { useWithoutLockedTasks } from '../hooks/useWithoutLockedTasks';
 import { useWorkModeTasks } from '../hooks/useWorkModeTasks';
-import { View, Text, FlatList, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Text, FlatList, TouchableOpacity, StyleSheet, Alert } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -29,6 +29,8 @@ import type { Alarm } from '../types';
 import { RemindersOffNote } from '../components/RemindersOffNote';
 import { DeleteSwipeRow } from '../components/DeleteSwipeRow';
 import { confirmDeleteTask } from '../utils/confirmDeleteTask';
+import { BUTTON_LABEL } from '../copy/shared';
+import { haptics } from '../utils/haptics';
 import { useTheme } from '../theme/ThemeContext';
 import { spacing, font, lineHeight, fontWeight, iconSize, radius, interaction, type Colors } from '../theme';
 import { displayTitleFor } from '../utils/visibilityUtils';
@@ -202,6 +204,26 @@ function labelForCategory(
   return emoji ? `${emoji} ${category}` : category;
 }
 
+/** A reminder's swipe: stop just the reminder, or delete the task it belongs to. */
+function offerRemoveReminder(task: Task, title: string): void {
+  Alert.alert(`Remove the reminder for “${title}”?`, 'You can turn off just the reminder and keep the task, or delete the task.', [
+    { text: BUTTON_LABEL.cancel, style: 'cancel' },
+    {
+      text: 'Turn off reminder',
+      onPress: () => {
+        haptics.success();
+        useTaskStore.getState().updateTask(task.id, {
+          reminderTime: null,
+          reminderUtcOffsetMinutes: null,
+          reminderOffsetDays: null,
+          reminderTracksVisibility: false,
+        });
+      },
+    },
+    { text: 'Delete task', style: 'destructive', onPress: () => confirmDeleteTask(task) },
+  ]);
+}
+
 interface RowProps {
   task: Task;
   categoryLabel: string | null;
@@ -224,8 +246,9 @@ const ReminderRow = React.memo(function ReminderRow({ task, categoryLabel, proje
     <DeleteSwipeRow
       style={[styles.swipeCard, cardShadow]}
       faceColor={colors.bgSecondary}
-      onDelete={() => confirmDeleteTask(task)}
-      accessibilityLabel={`Delete ${title}`}
+      label="Remove"
+      onDelete={() => offerRemoveReminder(task, title)}
+      accessibilityLabel={`Remove the reminder for ${title}`}
     >
     <TouchableOpacity
       style={styles.card}
