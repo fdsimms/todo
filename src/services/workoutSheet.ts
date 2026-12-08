@@ -137,7 +137,7 @@ export async function flushWorkoutSheet(): Promise<void> {
       if (!workoutSheetConfigured()) return;
       const session = dbGetWorkoutSession(id);
       const payload = session
-        ? workoutSheetPayload(session, dbGetWorkoutSets(id), useWorkoutStore.getState().exercises, unit)
+        ? workoutSheetPayload(session, dbGetWorkoutSets(id), useWorkoutStore.getState().exercises, unit, useSettingsStore.getState().workoutDistanceUnit)
         : null;
       if (!payload) {
         writePending(withoutPending(readPending(), id));

@@ -2,6 +2,8 @@ import { format } from 'date-fns/format';
 import type { Exercise, ExerciseKind, WorkoutSession, WorkoutSet } from '../types';
 import { catalogExercise } from './exerciseCatalog';
 import { formatWeightNumber } from './workoutData';
+import { formatDistance, type DistanceUnit } from './distanceUnit';
+import { formatComplexRound } from './workoutComplexText';
 import type { WeightUnit } from './weightLog';
 
 /**
@@ -74,16 +76,23 @@ function secondsText(seconds: number): string {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 }
 
-function distanceText(meters: number): string {
-  return meters >= 1000 ? `${Math.round(meters / 10) / 100} km` : `${Math.round(meters)} m`;
-}
-
 /**
  * One exercise's sets in shorthand, in the order they were done. A warm-up is
  * kept but marked, since a trainer reading "45 × 10, 95 × 10, 9, 9" would
  * otherwise count five working sets.
  */
-export function setsShorthand(sets: readonly WorkoutSet[], kind: ExerciseKind, unit: WeightUnit): string {
+export function setsShorthand(sets: readonly WorkoutSet[], kind: ExerciseKind, unit: WeightUnit, distanceUnit: DistanceUnit, exercises: readonly Exercise[]): string {
+  // A complex's round reads as its parts in order ("goblet squat 12 + farmer's carry 12 m + goblet squat 12"), rounds apart.
+  if (kind === 'complex') {
+    const kindOf = (id: string): ExerciseKind => catalogExercise(exercises, id)?.kind ?? 'weight_reps';
+    return sets
+      .map(set => {
+        const lines = formatComplexRound(set.parts ?? [], kindOf, unit, distanceUnit);
+        return (set.parts ?? []).map((p, i) => `${catalogExercise(exercises, p.exerciseId)?.name ?? 'Unknown exercise'} ${lines[i]}`.trim()).join(' + ');
+      })
+      .filter(Boolean)
+      .join(GROUP_SEP);
+  }
   const timed = kind === 'duration';
   const distance = kind === 'distance';
   const groups: { label: string; values: string[] }[] = [];
@@ -93,10 +102,10 @@ export function setsShorthand(sets: readonly WorkoutSet[], kind: ExerciseKind, u
     if (timed) {
       value = set.durationSeconds === null ? '?' : secondsText(set.durationSeconds);
     } else if (distance) {
-      value = set.distanceM === null ? '?' : distanceText(set.distanceM);
+      value = set.distanceM === null ? '?' : formatDistance(set.distanceM, distanceUnit);
     } else if (kind === 'weight_distance') {
       label = loadText(set, kind, unit);
-      value = set.distanceM === null ? '?' : distanceText(set.distanceM);
+      value = set.distanceM === null ? '?' : formatDistance(set.distanceM, distanceUnit);
     } else {
       label = loadText(set, kind, unit);
       value = repsText(set);
@@ -134,6 +143,7 @@ export function workoutSheetRows(
   sets: readonly WorkoutSet[],
   exercises: readonly Exercise[],
   unit: WeightUnit,
+  distanceUnit: DistanceUnit,
 ): WorkoutSheetRow[] {
   if (session.endedAt === null) return [];
   const done = sets
@@ -160,7 +170,7 @@ export function workoutSheetRows(
       date,
       workout: session.title,
       exercise: exercise?.name ?? 'Unknown exercise',
-      sets: setsShorthand(own, exercise?.kind ?? 'weight_reps', unit),
+      sets: setsShorthand(own, exercise?.kind ?? 'weight_reps', unit, distanceUnit, exercises),
       notes,
     };
   });
@@ -172,7 +182,8 @@ export function workoutSheetPayload(
   sets: readonly WorkoutSet[],
   exercises: readonly Exercise[],
   unit: WeightUnit,
+  distanceUnit: DistanceUnit,
 ): WorkoutSheetPayload | null {
-  const rows = workoutSheetRows(session, sets, exercises, unit);
+  const rows = workoutSheetRows(session, sets, exercises, unit, distanceUnit);
   return rows.length === 0 ? null : { version: 1, unit, rows };
 }

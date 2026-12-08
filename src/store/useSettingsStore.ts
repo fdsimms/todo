@@ -1,3 +1,4 @@
+import type { DistanceUnit } from '../utils/distanceUnit';
 import { parsePaneWidth } from '../utils/frameWidth';
 import { cleanPinnedSymptoms, parsePinnedSymptoms } from '../utils/pinnedSymptoms';
 import { cleanSymptomDetails, parseSymptomDetails, withSymptomDetail, type SymptomDetail, type SymptomDetailPatch } from '../utils/symptomDetails';
@@ -1428,6 +1429,11 @@ interface SettingsStore {
    */
   workoutUnit: WeightUnit;
   /**
+   * Meters or feet, for every distance the Workouts area shows and steps (a carry,
+   * a sled push). **Stored in meters either way**, the split `workoutUnit` keeps.
+   */
+  workoutDistanceUnit: DistanceUnit;
+  /**
    * The body weight, in kilograms, a workout is stamped with when Apple Health
    * has no recent weigh-in (or reading it is off), typed by the person; null for
    * none. It feeds only the estimated bodyweight volume
@@ -2660,6 +2666,7 @@ interface SettingsStore {
   setWorkoutsEnabled: (on: boolean) => void;
   setWritingEnabled: (on: boolean) => void;
   setWorkoutUnit: (unit: WeightUnit) => void;
+  setWorkoutDistanceUnit: (unit: DistanceUnit) => void;
   setWorkoutBodyweightKg: (kg: number | null) => void;
   setDumbbellEntry: (entry: DumbbellEntry) => void;
   setDefaultGymId: (id: string | null) => void;
@@ -3114,6 +3121,7 @@ const DEFAULT_SETTINGS = {
   waterUnit: 'ml' as WaterUnit,
   standardDrinkGrams: 14,
   workoutUnit: 'kg' as WeightUnit,
+  workoutDistanceUnit: 'm' as DistanceUnit,
   workoutBodyweightKg: null as number | null,
   dumbbellEntry: 'each' as DumbbellEntry,
   defaultRestSeconds: DEFAULT_REST_SECONDS,
@@ -3639,6 +3647,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
   workoutsEnabled: false,
   writingEnabled: true,
   workoutUnit: 'kg',
+  workoutDistanceUnit: 'm',
   workoutBodyweightKg: null,
   dumbbellEntry: 'each',
   defaultGymId: null,
@@ -4171,6 +4180,8 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
     const writingEnabled = dbGetSetting('writingEnabled') !== 'false';
     // As weightUnit: anything that isn't 'lb' reads as kilograms.
     const workoutUnit: WeightUnit = dbGetSetting('workoutUnit') === 'lb' ? 'lb' : 'kg';
+    // Anything that isn't 'ft' reads as meters.
+    const workoutDistanceUnit: DistanceUnit = dbGetSetting('workoutDistanceUnit') === 'ft' ? 'ft' : 'm';
     const workoutBodyweightKg = parseWorkoutBodyweightKg(dbGetSetting('workoutBodyweightKg'));
     const dumbbellEntry: DumbbellEntry = dbGetSetting('dumbbellEntry') === 'pair' ? 'pair' : 'each';
     const plateInventory = parsePlateInventory(dbGetSetting('plateInventory'));
@@ -5024,6 +5035,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
       weightUnit,
       workMode,
       workoutBodyweightKg,
+      workoutDistanceUnit,
       workoutHealthWrite,
       workoutLiveActivity,
       workoutsEnabled,
@@ -7108,6 +7120,11 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
   setWorkoutUnit(unit: WeightUnit) {
     dbSetSetting('workoutUnit', unit);
     set({ workoutUnit: unit });
+  },
+
+  setWorkoutDistanceUnit(unit: DistanceUnit) {
+    dbSetSetting('workoutDistanceUnit', unit);
+    set({ workoutDistanceUnit: unit });
   },
 
   setWorkoutBodyweightKg(kg: number | null) {

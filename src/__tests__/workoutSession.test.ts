@@ -7,7 +7,6 @@ import {
   leftSuperset,
   currentSetOf,
   finishPlan,
-  formatDistance,
   formatSetLine,
   collapsedSetSummary,
   matchPrevious,
@@ -519,20 +518,20 @@ describe('what a set records, and how it reads', () => {
   });
 
   it('writes a set as one short line, in the unit shown', () => {
-    expect(formatSetLine({ weightKg: 80, reps: 8, durationSeconds: null, distanceM: null }, 'weight_reps', 'kg')).toBe('80 × 8');
-    expect(formatSetLine({ weightKg: 61.235, reps: 5, durationSeconds: null, distanceM: null }, 'weight_reps', 'lb')).toBe('135 × 5');
-    expect(formatSetLine({ weightKg: null, reps: 12, durationSeconds: null, distanceM: null }, 'bodyweight_reps', 'kg')).toBe('12 reps');
-    expect(formatSetLine({ weightKg: null, reps: null, durationSeconds: 45, distanceM: null }, 'duration', 'kg')).toBe('0:45');
-    expect(formatSetLine({ weightKg: 24, reps: null, durationSeconds: null, distanceM: 40 }, 'weight_distance', 'kg')).toBe('24 × 40 m');
-    expect(formatSetLine({ weightKg: null, reps: null, durationSeconds: null, distanceM: null }, 'weight_reps', 'kg')).toBeNull();
-    expect(formatDistance(1500)).toBe('1.5 km');
+    expect(formatSetLine({ weightKg: 80, reps: 8, durationSeconds: null, distanceM: null }, 'weight_reps', 'kg', 'm')).toBe('80 × 8');
+    expect(formatSetLine({ weightKg: 61.235, reps: 5, durationSeconds: null, distanceM: null }, 'weight_reps', 'lb', 'm')).toBe('135 × 5');
+    expect(formatSetLine({ weightKg: null, reps: 12, durationSeconds: null, distanceM: null }, 'bodyweight_reps', 'kg', 'm')).toBe('12 reps');
+    expect(formatSetLine({ weightKg: null, reps: null, durationSeconds: 45, distanceM: null }, 'duration', 'kg', 'm')).toBe('0:45');
+    expect(formatSetLine({ weightKg: 24, reps: null, durationSeconds: null, distanceM: 40 }, 'weight_distance', 'kg', 'm')).toBe('24 × 40 m');
+    expect(formatSetLine({ weightKg: null, reps: null, durationSeconds: null, distanceM: null }, 'weight_reps', 'kg', 'm')).toBeNull();
+    expect(formatSetLine({ weightKg: null, reps: null, durationSeconds: null, distanceM: 1500 }, 'distance', 'kg', 'm')).toBe('1.5 km');
   });
 
   it('names the unit on the weight when asked, and an assisted weight as the assistance', () => {
     const line = (weightKg: number | null, reps: number | null, kind: Parameters<typeof formatSetLine>[1], distanceM: number | null = null) =>
-      formatSetLine({ weightKg, reps, durationSeconds: null, distanceM }, kind, 'kg', true);
+      formatSetLine({ weightKg, reps, durationSeconds: null, distanceM }, kind, 'kg','m',  true);
     expect(line(82.5, 8, 'weight_reps')).toBe('82.5 kg × 8');
-    expect(formatSetLine({ weightKg: 61.235, reps: 5, durationSeconds: null, distanceM: null }, 'weight_reps', 'lb', true)).toBe('135 lb × 5');
+    expect(formatSetLine({ weightKg: 61.235, reps: 5, durationSeconds: null, distanceM: null }, 'weight_reps', 'lb', 'm', true)).toBe('135 lb × 5');
     expect(line(20, 8, 'assisted_reps')).toBe('−20 kg × 8');
     expect(line(0, 8, 'assisted_reps')).toBe('0 kg × 8');
     expect(line(24, null, 'weight_distance', 40)).toBe('24 kg × 40 m');

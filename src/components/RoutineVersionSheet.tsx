@@ -53,6 +53,7 @@ export function RoutineVersionSheet({ visible, routineId, versionId, onClose, on
   const exercises = useWorkoutStore(s => s.exercises);
   const volumes = useWorkoutStore(s => s.volumeKgBySession);
   const unit = useSettingsStore(s => s.workoutUnit);
+  const distanceUnit = useSettingsStore(s => s.workoutDistanceUnit);
   const defaultRest = useSettingsStore(s => s.defaultRestSeconds);
   const dumbbellEntry = useSettingsStore(s => s.dumbbellEntry);
   const [compare, setCompare] = useState<Compare>('current');
@@ -102,7 +103,7 @@ export function RoutineVersionSheet({ visible, routineId, versionId, onClose, on
         <Text style={styles.colLabel}>{label}</Text>
         <Text style={styles.colValue}>{workoutCountText(st.workouts)}</Text>
         {st.avgVolumeKg !== null && (
-          <Text style={styles.colSub}>{`${formatVolume(st.avgVolumeKg, 'weight_reps', unit)} avg volume`}</Text>
+          <Text style={styles.colSub}>{`${formatVolume(st.avgVolumeKg, 'weight_reps', unit, distanceUnit)} avg volume`}</Text>
         )}
         <Text style={styles.colSub}>{versionSpanText(e.from, e.until)}</Text>
       </View>

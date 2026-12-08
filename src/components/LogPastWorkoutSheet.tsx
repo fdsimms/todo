@@ -90,6 +90,7 @@ export function LogPastWorkoutSheet({ visible, onClose, onDescribed }: Props) {
   const styles = useMemo(() => makeStyles(colors, textScale), [colors, textScale]);
   const keyboardScroll = useKeyboardInsetScroll<ScrollView>({ ownsSheet: true });
   const unit = useSettingsStore(s => s.workoutUnit);
+  const distanceUnit = useSettingsStore(s => s.workoutDistanceUnit);
   const exerciseRows = useWorkoutStore(s => s.exercises);
 
   // ==== staged state, reset each time the sheet opens ====
@@ -207,7 +208,7 @@ export function LogPastWorkoutSheet({ visible, onClose, onDescribed }: Props) {
     const now = new Date();
     const end = new Date(start.getTime() + minutes * 60_000);
     const built = buildPastWorkout({
-      title, start, minutes, exercises, unit, now,
+      title, start, minutes, exercises, unit, distanceUnit, now,
       healthWritePending: workoutHealthWriteOn() && workoutSpanWritable({ startedAt: start.toISOString(), endedAt: end.toISOString() }, now),
     });
     if ('problem' in built) {
@@ -366,7 +367,7 @@ export function LogPastWorkoutSheet({ visible, onClose, onDescribed }: Props) {
                 </View>
                 {ex.sets.map((text, index) => {
                   const prev = previousBySet.get(String(index));
-                  const prevLine = prev ? formatSetLine(prev, ex.kind, unit) : null;
+                  const prevLine = prev ? formatSetLine(prev, ex.kind, unit, distanceUnit) : null;
                   const prevMark = prev ? previousBadge(prev) : null;
                   return (
                   <View key={index} style={styles.setRow}>

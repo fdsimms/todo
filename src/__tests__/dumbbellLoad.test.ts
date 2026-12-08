@@ -71,16 +71,16 @@ describe('typing and reading a pair total', () => {
   });
 
   it('is what a set cell writes', () => {
-    expect(parseSetCell('weight', '25', 'kg', 2)).toEqual({ weightKg: 12.5 });
-    expect(parseSetCell('weight', '25', 'kg')).toEqual({ weightKg: 25 });
-    expect(parseSetCell('weight', '', 'kg', 2)).toEqual({ weightKg: null });
-    expect(parseSetCell('reps', '10', 'kg', 2)).toEqual({ reps: 10 });
+    expect(parseSetCell('weight', '25', 'kg','m',  2)).toEqual({ weightKg: 12.5 });
+    expect(parseSetCell('weight', '25', 'kg', 'm')).toEqual({ weightKg: 25 });
+    expect(parseSetCell('weight', '', 'kg','m',  2)).toEqual({ weightKg: null });
+    expect(parseSetCell('reps', '10', 'kg','m',  2)).toEqual({ reps: 10 });
   });
 
   it('reads a set line and a proposal headline as the pair', () => {
     const set = { weightKg: 12.5, reps: 10, durationSeconds: null, distanceM: null };
-    expect(formatSetLine(set, 'weight_reps', 'kg')).toBe('12.5 × 10');
-    expect(formatSetLine(set, 'weight_reps', 'kg', false, 2)).toBe('25 × 10');
+    expect(formatSetLine(set, 'weight_reps', 'kg', 'm')).toBe('12.5 × 10');
+    expect(formatSetLine(set, 'weight_reps', 'kg','m',  false, 2)).toBe('25 × 10');
     const proposal = { sets: [{ kind: 'working', weightKg: 12.5, reps: 10 }], repsMin: 10, repsMax: 10 } as never;
     expect(proposalHeadline(proposal, 'kg')).toBe('Today 1 × 10 at 12.5 kg.');
     expect(proposalHeadline(proposal, 'kg', 2)).toBe('Today 1 × 10 at 25 kg.');

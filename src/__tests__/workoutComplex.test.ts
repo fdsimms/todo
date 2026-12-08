@@ -1,3 +1,4 @@
+import { routineItemsFromSets } from '../utils/workoutRoutine';
 import type { ComplexPart, ExerciseKind } from '../types';
 import {
   COMPLEX_PARTS_MAX, blankPart, matchesPlan, partsProblem, readParts, roundPartsFor, withPart,
@@ -82,7 +83,7 @@ describe('a complex as a set', () => {
 
   it('has no cells of its own and no line of its own', () => {
     expect(setFieldsFor('complex')).toEqual([]);
-    expect(formatSetLine({ weightKg: null, reps: null, durationSeconds: null, distanceM: null }, 'complex', 'kg')).toBeNull();
+    expect(formatSetLine({ weightKg: null, reps: null, durationSeconds: null, distanceM: null }, 'complex', 'kg', 'm')).toBeNull();
   });
 });
 
@@ -90,7 +91,7 @@ describe('formatComplexRound', () => {
   it('is one line per part, in the part\'s own exercise\'s terms', () => {
     const lines = formatComplexRound(
       [part('squat', { weightKg: 20, reps: 12 }), part('carry', { weightKg: 32, distanceM: 12 }), part('squat', { reps: 12 })],
-      id => kinds[id], 'kg',
+      id => kinds[id], 'kg', 'm',
     );
     expect(lines).toEqual(['20 kg × 12', '32 kg × 12 m', '12 reps']);
   });
@@ -110,3 +111,17 @@ describe('matchesPlan and withPart', () => {
     expect(withPart(parts, 5, { distanceM: 20 })).toEqual(parts);
   });
 });
+
+describe('a routine saved from a finished complex', () => {
+  it('plans one reps-free working round per round done', () => {
+    const round = (i: number) => ({
+      id: `r${i}`, sessionId: 's', exerciseId: 'c1', position: 0, setIndex: i, kind: 'working' as const, weightKg: null, reps: null,
+      durationSeconds: null, distanceM: null, rpe: null, completedAt: '2026-12-02T10:00:00.000Z', supersetKey: null, note: null,
+      parts: [{ exerciseId: 'squat', weightKg: 20, reps: 12, durationSeconds: null, distanceM: null }],
+    });
+    const items = routineItemsFromSets([round(0), round(1)]);
+    expect(items).toHaveLength(1);
+    expect(items[0].targets.map(t => [t.kind, t.repsMin, t.weightKg])).toEqual([['working', null, undefined], ['working', null, undefined]]);
+  });
+});
+

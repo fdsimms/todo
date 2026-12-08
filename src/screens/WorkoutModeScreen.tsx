@@ -13,6 +13,7 @@
 // src/utils/workoutSession.ts, the suggested next load in
 // src/utils/workoutProgression.ts; the design in docs/arch/workouts.md, the mocks
 // in docs/arch/workouts-mocks/workout-mode.png.
+import { distanceToDisplay, formatDistance, type DistanceUnit } from '../utils/distanceUnit';
 import { format } from 'date-fns/format';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Animated, Keyboard, ScrollView, StyleProp, StyleSheet, Text, TextStyle, TouchableOpacity, View } from 'react-native';
@@ -104,7 +105,7 @@ import {
   stepTimerRemaining,
 } from '../utils/stepTimers';
 import {
-  finishPlan, formatDistance, formatSetLine, collapsedSetSummary, exerciseBlocks, matchPreviousByPosition, movedExerciseOrder, movedUpNextOrder, movedWithinSuperset, nextSet, previousBadge,
+  finishPlan, formatSetLine, collapsedSetSummary, exerciseBlocks, matchPreviousByPosition, movedExerciseOrder, movedUpNextOrder, movedWithinSuperset, nextSet, previousBadge,
   columnLabel, fieldLabel, sessionExercises, sessionSummary, setBadge, setFieldsFor, setLabels, setName, valuesFromLastDone,
   type SetField,
   ALL_RESTS_OFF_KEY, restSecondsFor, restsAreOff, supersetColor, supersetColorIndexes, supersetGroup,
@@ -231,6 +232,7 @@ export function WorkoutModeScreen() {
   const gyms = useGymStore(s => s.gyms);
   const gymSettings = useGymStore(s => s.settings);
   const unit = useSettingsStore(s => s.workoutUnit);
+  const distanceUnit = useSettingsStore(s => s.workoutDistanceUnit);
   const defaultRestSeconds = useSettingsStore(s => s.defaultRestSeconds);
   const dumbbellEntry = useSettingsStore(s => s.dumbbellEntry);
   const plateInventory = useSettingsStore(s => s.plateInventory);
@@ -437,7 +439,7 @@ export function WorkoutModeScreen() {
     // A field left empty is done at the dimmed number the row showed in it,
     // and one still being typed in at what was typed.
     const scale = weightScale(catalogExercise(exerciseRows, exercise.exerciseId), dumbbellEntry);
-    const values = typedTickValues(ghostFill(set, exercise), typedRef.current.get(set.id) ?? {}, unit, scale);
+    const values = typedTickValues(ghostFill(set, exercise), typedRef.current.get(set.id) ?? {}, unit, distanceUnit, scale);
     typedRef.current.delete(set.id);
     const next = tickSet(session.id, set.id, new Date(), values);
     if (!next) return;
@@ -1064,14 +1066,14 @@ export function WorkoutModeScreen() {
                 {sessionRecords.length > 0 && (
                   <>
                     <Text style={styles.groupLabel}>Personal records</Text>
-                    <WorkoutRecordsCard records={sessionRecords} exercises={exerciseRows} unit={unit} />
+                    <WorkoutRecordsCard records={sessionRecords} exercises={exerciseRows} unit={unit} distanceUnit={distanceUnit} />
                   </>
                 )}
                 <Text style={styles.groupLabel}>Exercises</Text>
                 <View style={styles.card}>
                   {summary.exercises.map((e, i) => {
                     const info = catalogExercise(exerciseRows, e.exerciseId);
-                    const heaviest = e.heaviest && info ? heaviestLine(e.heaviest, info.kind, unit, weightScale(info, dumbbellEntry)) : null;
+                    const heaviest = e.heaviest && info ? heaviestLine(e.heaviest, info.kind, unit, distanceUnit, weightScale(info, dumbbellEntry)) : null;
                     return (
                       <View key={e.exerciseId} style={[styles.summaryRow, i > 0 && styles.rowSep]}>
                         <Text style={styles.summaryName}>{info?.name ?? 'Unknown exercise'}</Text>
@@ -1288,7 +1290,7 @@ export function WorkoutModeScreen() {
               const todayNote = exerciseDayNote(viewed.sets);
               const collapsed = collapsedIds.has(viewed.exerciseId);
               const doneSets = viewed.sets.filter(s => s.completedAt !== null);
-              const collapsedSummary = collapsedSetSummary(doneSets.map(s => formatSetLine(s, kind, unit, false, scale)), viewed.sets.length);
+              const collapsedSummary = collapsedSetSummary(doneSets.map(s => formatSetLine(s, kind, unit, distanceUnit, false, scale)), viewed.sets.length);
 
               // The first set not yet checked off shows its plates under its row without a tap, so
               // the line is found by use rather than by knowing the set button opens a popover.
@@ -1591,7 +1593,7 @@ export function WorkoutModeScreen() {
                   <Text style={[styles.headCell, styles.colSet]}>{isComplexKind(kind) ? 'Round' : 'Set'}</Text>
                   <Text style={[styles.headCell, styles.colPrev]}>{isComplexKind(kind) ? 'Parts' : 'Previous'}</Text>
                   {fields.map(f => (
-                    <Text key={f} style={[styles.headCell, styles.colValue]}>{f === 'distance' ? 'Dist (m)' : columnLabel(f, kind, unit, weightHeadingSuffix(viewedInfo, dumbbellEntry))}</Text>
+                    <Text key={f} style={[styles.headCell, styles.colValue]}>{f === 'distance' ? `Dist (${distanceUnit})` : columnLabel(f, kind, unit, weightHeadingSuffix(viewedInfo, dumbbellEntry))}</Text>
                   ))}
                   <View style={styles.colCheck} />
                 </View>
@@ -1604,11 +1606,11 @@ export function WorkoutModeScreen() {
                   const isOpen = openSet?.id === set.id;
                   const done = set.completedAt !== null;
                   const prev = previousBySet.get(set.id);
-                  const prevLine = prev ? formatSetLine(prev, kind, unit, false, scale) : null;
+                  const prevLine = prev ? formatSetLine(prev, kind, unit, distanceUnit, false, scale) : null;
                   const prevMark = prev ? previousBadge(prev) : null;
                   const label = labels.get(set.id) ?? '';
                   const setRecords = done ? liveRecords?.get(set.id) ?? [] : [];
-                  const lines = recordLines(setRecords, kind, unit, scale);
+                  const lines = recordLines(setRecords, kind, unit, distanceUnit, scale);
                   if (isComplexKind(kind)) {
                     return (
                       <DeletableSet label={`Round ${label}`} onDelete={() => removeSet(set, viewed)} styles={styles}>
@@ -1618,6 +1620,7 @@ export function WorkoutModeScreen() {
                           plan={viewedInfo?.parts ?? []}
                           previous={prev ?? undefined}
                           unit={unit}
+                          distanceUnit={distanceUnit}
                           dumbbellEntry={dumbbellEntry}
                           exerciseRows={exerciseRows}
                           onEdit={parts => edit(set.id, { parts })}
@@ -1691,9 +1694,10 @@ export function WorkoutModeScreen() {
                             set={set}
                             field={f}
                             unit={unit}
+                            distanceUnit={distanceUnit}
                             scale={scale}
                             done={done}
-                            ghost={ghostText(set, viewed, f, unit, scale)}
+                            ghost={ghostText(set, viewed, f, unit, distanceUnit, scale)}
                             onEdit={patch => edit(set.id, patch)}
                             onTyping={text => noteTyping(set.id, f, text)}
                             styles={styles}
@@ -1992,11 +1996,11 @@ export function WorkoutModeScreen() {
 /** The finish summary's row that makes an old version current again; not a `RoutineChange`, so it has its own id. */
 const RESTORE_CHANGE = 'restore-version';
 
-function valueText(set: WorkoutSet, field: SetField, unit: WeightUnit, scale = 1): string | null {
+function valueText(set: WorkoutSet, field: SetField, unit: WeightUnit, distanceUnit: DistanceUnit, scale = 1): string | null {
   if (field === 'weight') return set.weightKg !== null ? formatWeightNumber(set.weightKg * scale, unit) : null;
   if (field === 'reps') return set.reps !== null ? String(set.reps) : null;
   if (field === 'duration') return set.durationSeconds !== null ? formatRestSeconds(set.durationSeconds) : null;
-  return set.distanceM !== null ? formatDistance(set.distanceM) : null;
+  return set.distanceM !== null ? formatDistance(set.distanceM, distanceUnit) : null;
 }
 
 /**
@@ -2004,10 +2008,10 @@ function valueText(set: WorkoutSet, field: SetField, unit: WeightUnit, scale = 1
  * done set nearest above (`valuesFromLastDone`). Null for a done set, a cell
  * that has its own value, or when nothing above is done.
  */
-function ghostText(set: WorkoutSet, exercise: SessionExercise, field: SetField, unit: WeightUnit, scale = 1): string | null {
+function ghostText(set: WorkoutSet, exercise: SessionExercise, field: SetField, unit: WeightUnit, distanceUnit: DistanceUnit, scale = 1): string | null {
   if (set.completedAt !== null) return null;
   const values = valuesFromLastDone(exercise.sets, set.id);
-  return values ? valueText({ ...set, ...values }, field, unit, scale) : null;
+  return values ? valueText({ ...set, ...values }, field, unit, distanceUnit, scale) : null;
 }
 
 /** The numbers ticking `set` writes for its empty cells: the ones `ghostText` showed. */
@@ -2023,10 +2027,10 @@ function ghostFill(set: WorkoutSet, exercise: SessionExercise): TickValues {
 }
 
 /** "82.5 kg × 8": the heaviest set, with its unit, for the summary. */
-function heaviestLine(set: WorkoutSet, kind: ExerciseKind, unit: WeightUnit, scale = 1): string | null {
+function heaviestLine(set: WorkoutSet, kind: ExerciseKind, unit: WeightUnit, distanceUnit: DistanceUnit, scale = 1): string | null {
   if (set.weightKg === null) return null;
   const w = `${formatWeightNumber(set.weightKg * scale, unit)} ${unit}`;
-  if (kind === 'weight_distance' && set.distanceM !== null) return `${w} × ${formatDistance(set.distanceM)}`;
+  if (kind === 'weight_distance' && set.distanceM !== null) return `${w} × ${formatDistance(set.distanceM, distanceUnit)}`;
   return set.reps !== null ? `${w} × ${set.reps}` : w;
 }
 
@@ -2038,10 +2042,11 @@ function heaviestLine(set: WorkoutSet, kind: ExerciseKind, unit: WeightUnit, sca
  * value reads dim and a done one reads full, as the cells did before they
  * became fields.
  */
-function SetInput({ set, field, unit, scale, done, ghost, onEdit, onTyping, styles, placeholderColor, accessibilityLabel }: {
+function SetInput({ set, field, unit, distanceUnit, scale, done, ghost, onEdit, onTyping, styles, placeholderColor, accessibilityLabel }: {
   set: WorkoutSet;
   field: SetField;
   unit: WeightUnit;
+  distanceUnit: DistanceUnit;
   scale: number;
   done: boolean;
   /** The last done set's number, shown dimmed in an empty cell. */
@@ -2058,9 +2063,9 @@ function SetInput({ set, field, unit, scale, done, ghost, onEdit, onTyping, styl
   // ticking the set wrote the dimmed number, and the blur after it wrote the
   // untouched empty draft over it.
   const typed = useRef(false);
-  const shown = valueText(set, field, unit, scale) ?? '';
-  // Distance is typed in meters; the row's own read-back says "1.2 km".
-  const stored = field === 'distance' && set.distanceM !== null ? String(Math.round(set.distanceM)) : shown;
+  const shown = valueText(set, field, unit, distanceUnit, scale) ?? '';
+  // Distance is typed in the unit shown; the row's own read-back says "1.2 km".
+  const stored = field === 'distance' && set.distanceM !== null ? String(distanceToDisplay(set.distanceM, distanceUnit)) : shown;
   // A tick takes what the cell held (`typedTickValues`), so the draft is spent.
   useEffect(() => {
     typed.current = false;
@@ -2073,7 +2078,7 @@ function SetInput({ set, field, unit, scale, done, ghost, onEdit, onTyping, styl
     setDraft(null);
     onTyping(null);
     if (!wasTyped) return;
-    const patch = parseSetCell(field, draft, unit, scale);
+    const patch = parseSetCell(field, draft, unit, distanceUnit, scale);
     if (patch) onEdit(patch);
   };
   return (

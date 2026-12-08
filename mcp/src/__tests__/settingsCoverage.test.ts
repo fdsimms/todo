@@ -36,6 +36,8 @@ const NOT_EXPOSED: Record<string, string[]> = {
     'sortOption', 'hideGroceryRecipeNames', 'projectSortOption', 'recipeSortOption', 'recipeLovedOnly',
     'collapsedRecipeSections', 'limitsTodayHidden', 'goalsTodayHidden', 'healthTodayHidden',
     'keepOpenAfterFoodLog', 'pinnedSymptoms',
+    // The unit a workout's distances are shown in; the MCP always reads and writes meters.
+    'workoutDistanceUnit',
   ],
 
   // What the app remembers about prompts it has shown and answers it has had,

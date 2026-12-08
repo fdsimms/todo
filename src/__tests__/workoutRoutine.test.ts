@@ -240,7 +240,7 @@ describe('supersets', () => {
 });
 
 describe('describing an item', () => {
-  const opts = { kind: 'weight_reps' as const, unit: 'kg' as const, defaultRestSeconds: 90, role: 'none' as const };
+  const opts = { kind: 'weight_reps' as const, unit: 'kg' as const, distanceUnit: 'm' as const, defaultRestSeconds: 90, role: 'none' as const };
 
   it('reads warm-ups, sets, weight, the scheme and the rest', () => {
     expect(describeRoutineItem(bench, opts)).toBe('1 warm-up · 2 × 6–8 · 1 to failure · 80 kg · rep range · rest 2:30');
@@ -258,12 +258,12 @@ describe('describing an item', () => {
   });
 
   it('reads a hold as a time and an item with nothing set as a count', () => {
-    expect(describeSets(newRoutineItem('plank', 'duration'), 'duration')).toBe('3 × 0:30');
-    expect(describeSets(newRoutineItem('run', 'distance'), 'distance')).toBe('3 sets');
-    expect(describeSets({ targets: [{ kind: 'working', repsMin: 5, repsMax: 5 }] }, 'weight_reps')).toBe('1 × 5');
+    expect(describeSets(newRoutineItem('plank', 'duration'), 'duration', 'm')).toBe('3 × 0:30');
+    expect(describeSets(newRoutineItem('run', 'distance'), 'distance', 'm')).toBe('3 sets');
+    expect(describeSets({ targets: [{ kind: 'working', repsMin: 5, repsMax: 5 }] }, 'weight_reps', 'm')).toBe('1 × 5');
     expect(describeSets({ targets: [
       { kind: 'working', repsMin: 8, repsMax: 8 }, { kind: 'drop', repsMin: 12, repsMax: 12 }, { kind: 'drop', repsMin: 12, repsMax: 12 },
-    ] }, 'weight_reps')).toBe('1 × 8 · 2 drop sets');
+    ] }, 'weight_reps', 'm')).toBe('1 × 8 · 2 drop sets');
   });
 });
 

@@ -1,3 +1,4 @@
+import { formatDistance, type DistanceUnit } from './distanceUnit';
 import type {
   ComplexPart,
   ExerciseKind,
@@ -513,11 +514,6 @@ export function fieldLabel(field: SetField, kind: ExerciseKind): string {
   return 'Distance';
 }
 
-/** A distance in metres as a set shows it: "400 m", "1.2 km". */
-export function formatDistance(m: number): string {
-  return m >= 1000 ? `${Number((m / 1000).toFixed(2))} km` : `${Math.round(m)} m`;
-}
-
 /**
  * A set as one short line, the way PREVIOUS and the finish summary read it:
  * "80 × 8", "0:45", "400 m", "24 × 400 m". Null when it records nothing the
@@ -533,6 +529,7 @@ export function formatSetLine(
   set: Pick<WorkoutSet, 'weightKg' | 'reps' | 'durationSeconds' | 'distanceM'>,
   kind: ExerciseKind,
   unit: WeightUnit,
+  distanceUnit: DistanceUnit,
   withUnit = false,
   /** 2 reads a stored one-dumbbell weight as a pair total (`dumbbellLoad.ts`). */
   scale = 1,
@@ -553,10 +550,10 @@ export function formatSetLine(
     case 'duration':
       return set.durationSeconds !== null ? formatRestSeconds(set.durationSeconds) : null;
     case 'distance':
-      return set.distanceM !== null ? formatDistance(set.distanceM) : null;
+      return set.distanceM !== null ? formatDistance(set.distanceM, distanceUnit) : null;
     case 'weight_distance':
-      if (w !== null && set.distanceM !== null) return `${w} × ${formatDistance(set.distanceM)}`;
-      return set.distanceM !== null ? formatDistance(set.distanceM) : w;
+      if (w !== null && set.distanceM !== null) return `${w} × ${formatDistance(set.distanceM, distanceUnit)}`;
+      return set.distanceM !== null ? formatDistance(set.distanceM, distanceUnit) : w;
     // Read a round with `formatComplexRound`, which has the part exercises' kinds.
     case 'complex':
       return null;

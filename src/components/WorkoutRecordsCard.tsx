@@ -1,3 +1,4 @@
+import type { DistanceUnit } from '../utils/distanceUnit';
 import React, { useMemo } from 'react';
 import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import type { Exercise } from '../types';
@@ -17,6 +18,7 @@ interface Props {
   /** The exercise rows, to name each exercise and read what kind it is. */
   exercises: readonly Exercise[];
   unit: WeightUnit;
+  distanceUnit: DistanceUnit;
   style?: StyleProp<ViewStyle>;
 }
 
@@ -27,7 +29,7 @@ interface Props {
  * caller draws the section label above it and hides the section when there
  * are none.
  */
-export function WorkoutRecordsCard({ records, exercises, unit, style }: Props) {
+export function WorkoutRecordsCard({ records, exercises, unit, distanceUnit, style }: Props) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const dumbbellEntry = useSettingsStore(st => st.dumbbellEntry);
@@ -44,7 +46,7 @@ export function WorkoutRecordsCard({ records, exercises, unit, style }: Props) {
             style={[styles.row, i > 0 && styles.rowSep]}
             accessible
             accessibilityLabel={`${name}. ${r.records.map(e => {
-              const change = formatRecordChange(e, kind, unit, scale);
+              const change = formatRecordChange(e, kind, unit, distanceUnit, scale);
               return `${recordLabel(e.type, kind, e.reps)}, up from ${change.before} to ${change.after}`;
             }).join('. ')}`}
           >
@@ -53,7 +55,7 @@ export function WorkoutRecordsCard({ records, exercises, unit, style }: Props) {
               <Text style={styles.name}>{name}</Text>
             </View>
             {r.records.map(e => {
-              const change = formatRecordChange(e, kind, unit, scale);
+              const change = formatRecordChange(e, kind, unit, distanceUnit, scale);
               return (
                 <View key={`${e.type}-${e.reps ?? 0}`} style={styles.line}>
                   <Text style={styles.label}>{recordLabel(e.type, kind, e.reps)}</Text>

@@ -1,3 +1,4 @@
+import type { DistanceUnit } from '../../utils/distanceUnit';
 import React, { useMemo, useState } from 'react';
 import { View, Platform } from 'react-native';
 import { useSettingsStore } from '../../store/useSettingsStore';
@@ -37,6 +38,8 @@ export function WorkoutsSettings() {
   const workoutBodyweightKg = useSettingsStore(s => s.workoutBodyweightKg);
   const setWorkoutBodyweightKg = useSettingsStore(s => s.setWorkoutBodyweightKg);
   const setWorkoutUnit = useSettingsStore(s => s.setWorkoutUnit);
+  const workoutDistanceUnit = useSettingsStore(s => s.workoutDistanceUnit);
+  const setWorkoutDistanceUnit = useSettingsStore(s => s.setWorkoutDistanceUnit);
   const dumbbellEntry = useSettingsStore(s => s.dumbbellEntry);
   const setDumbbellEntry = useSettingsStore(s => s.setDumbbellEntry);
   const defaultRestSeconds = useSettingsStore(s => s.defaultRestSeconds);
@@ -57,8 +60,8 @@ export function WorkoutsSettings() {
       <SettingsSection
         label="Workouts"
         footer={Platform.OS === 'ios'
-          ? 'Weights are stored in kilograms either way, so switching units changes only what workouts show and step by. Saving workouts to Apple Health is under Apple Health › Log to Health, with everything else the app writes there.'
-          : 'Weights are stored in kilograms either way, so switching units changes only what workouts show and step by.'}
+          ? 'Weights are stored in kilograms and distances in meters either way, so switching units changes only what workouts show and step by. Saving workouts to Apple Health is under Apple Health › Log to Health, with everything else the app writes there.'
+          : 'Weights are stored in kilograms and distances in meters either way, so switching units changes only what workouts show and step by.'}
       >
         <SettingsRow
           entryId="workoutUnit"
@@ -77,6 +80,25 @@ export function WorkoutsSettings() {
           selected={workoutUnit}
           onSelect={unit => setWorkoutUnit(unit)}
           accessibilityLabelFor={o => (o.value === 'kg' ? 'Kilograms' : 'Pounds')}
+        />
+        <View style={styles.sep} />
+        <SettingsRow
+          entryId="workoutDistanceUnit"
+          icon="walk-outline"
+          label="Workout distances"
+          value={workoutDistanceUnit === 'm' ? 'Meters' : 'Feet'}
+          tight
+        />
+        <SettingsSegments
+          attached
+          label="Workout distances"
+          options={[
+            { value: 'm' as DistanceUnit, label: 'm' },
+            { value: 'ft' as DistanceUnit, label: 'ft' },
+          ]}
+          selected={workoutDistanceUnit}
+          onSelect={unit => setWorkoutDistanceUnit(unit)}
+          accessibilityLabelFor={o => (o.value === 'm' ? 'Meters' : 'Feet')}
         />
         <View style={styles.sep} />
         <SettingsRow

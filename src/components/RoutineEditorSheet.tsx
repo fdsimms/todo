@@ -13,6 +13,7 @@
 // routine-sets.png for the set table and the spacing. The Progress and History
 // tabs are their own components; History's version page and merge picker
 // render in this sheet's footer, inside its Modal.
+import type { DistanceUnit } from '../utils/distanceUnit';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -144,6 +145,7 @@ export function RoutineEditorSheet({ visible, routineId, newInGroup = null, onSa
   const routines = useWorkoutStore(s => s.routines);
   const exercises = useWorkoutStore(s => s.exercises);
   const unit = useSettingsStore(s => s.workoutUnit);
+  const distanceUnit = useSettingsStore(s => s.workoutDistanceUnit);
   const defaultRest = useSettingsStore(s => s.defaultRestSeconds);
   const plateInventory = useSettingsStore(s => s.plateInventory);
   const dumbbellEntry = useSettingsStore(s => s.dumbbellEntry);
@@ -687,7 +689,7 @@ export function RoutineEditorSheet({ visible, routineId, newInGroup = null, onSa
                         <Text style={styles.itemName}>{exName}</Text>
                         <Text style={styles.itemSummary}>
                           {describeRoutineItem(row.item, {
-                            kind, unit, defaultRestSeconds: defaultRest, role: itemRole,
+                            kind, unit, distanceUnit, defaultRestSeconds: defaultRest, role: itemRole,
                             scale: weightScale(catalogExercise(exercises, row.item.exerciseId), dumbbellEntry),
                             weightSuffix: weightHeadingSuffix(catalogExercise(exercises, row.item.exerciseId), dumbbellEntry),
                           })}
@@ -703,6 +705,7 @@ export function RoutineEditorSheet({ visible, routineId, newInGroup = null, onSa
                         kind={kind}
                         role={itemRole}
                         unit={unit}
+                        distanceUnit={distanceUnit}
                         scale={weightScale(catalogExercise(exercises, row.item.exerciseId), dumbbellEntry)}
                         weightSuffix={weightHeadingSuffix(catalogExercise(exercises, row.item.exerciseId), dumbbellEntry)}
                         defaultRest={defaultRest}
@@ -794,6 +797,7 @@ interface ItemControlsProps {
   kind: ExerciseKind;
   role: SupersetRole;
   unit: WeightUnit;
+  distanceUnit: DistanceUnit;
   /** Reads a stored one-dumbbell weight as a pair total where it is 2 (`dumbbellLoad.ts`). */
   scale: number;
   /** " each" or " pair" after the unit in the weight heading, or nothing. */
@@ -821,7 +825,7 @@ interface ItemControlsProps {
  * each label beside or above its one control so no row has to hold two.
  */
 function ItemControls({
-  item, kind, role, unit, scale, weightSuffix, defaultRest, canJoin, alternateName, onPickAlternate, onClearAlternate, rampLoads, colors, styles, onChange, onPendingChange, onJoin, onLeave, onRemove,
+  item, kind, role, unit, distanceUnit, scale, weightSuffix, defaultRest, canJoin, alternateName, onPickAlternate, onClearAlternate, rampLoads, colors, styles, onChange, onPendingChange, onJoin, onLeave, onRemove,
 }: ItemControlsProps) {
   const scheme = item.progression?.scheme ?? null;
   const [explainOpen, setExplainOpen] = useState(false);
@@ -833,6 +837,7 @@ function ItemControls({
         item={item}
         kind={kind}
         unit={unit}
+        distanceUnit={distanceUnit}
         scale={scale}
         weightSuffix={weightSuffix}
         rampLoads={rampLoads}

@@ -632,5 +632,5 @@ A complex is one exercise made of ordered parts done back to back, such as a tra
 - **A complex is not a part of a complex, and it is not swappable.** The pickers that choose a part or a swap pass `hideComplexes`. Changing an exercise's kind to or from complex is refused (`badParts`).
 - **A complex has no PR, volume or progression.** `setVolume`, `bestFigure` and the routine's Progression section skip it, since a figure per part doesn't add up to one number.
 - **Layout and text** are split so neither imports a cycle: `workoutComplex.ts` (layout, validation, `roundPartsFor`) and `workoutComplexText.ts` (formatting).
-- **Not reached yet:** the watch, widget and Siri paths, the trainer sheet export, and `scale_workout_weights` leave a round's part weights alone.
-
+- **Every place that writes a workout out reads a round part by part.** The trainer sheet writes "Goblet squat 50 lb × 12 + Farmer’s carry 40 ft + Goblet squat 50 lb × 12" per round, the CSV export writes one row per part under the part's own exercise (so it reads back as plain sets), and `scale_workout_weights` scales part weights. The watch skips a complex's rounds (its entry screen takes two figures per set), so they are done on the phone.
+- **Distance is shown in meters or feet** (`workoutDistanceUnit`, Settings, Workouts), stored in meters either way, the split `workoutUnit` keeps for weights. `src/utils/distanceUnit.ts` owns the conversion and `formatDistance`; a typed or stepped figure goes through `distanceFromDisplay`. The MCP always reads and writes meters.

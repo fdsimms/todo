@@ -8,7 +8,7 @@ const start = new Date(2026, 9, 20, 18, 15);
 const bench: PastExerciseDraft = { exerciseId: 'bench', kind: 'weight_reps', sets: [{ weight: '60', reps: '8' }, { weight: '60', reps: '6' }] };
 
 const build = (exercises: PastExerciseDraft[], over: Partial<Parameters<typeof buildPastWorkout>[0]> = {}) =>
-  buildPastWorkout({ title: 'Push day', start, minutes: 45, exercises, unit: 'kg', now, ...over });
+  buildPastWorkout({ title: 'Push day', start, minutes: 45, exercises, unit: 'kg', distanceUnit: 'm', now, ...over });
 
 describe('buildPastWorkout', () => {
   it('ends the workout its length after the start and keeps the sets in order', () => {

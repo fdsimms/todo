@@ -6,6 +6,7 @@
 //
 // The rules (what each edit changes, warm-ups first, the last set that isn't a
 // warm-up never going) live in src/utils/workoutRoutine.ts; this file draws them.
+import type { DistanceUnit } from '../utils/distanceUnit';
 import React, { useId, useMemo, useState } from 'react';
 import { Platform, StyleSheet, Text, TouchableOpacity, View, type GestureResponderEvent } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -39,6 +40,7 @@ interface Props {
   item: WorkoutRoutineItem;
   kind: ExerciseKind;
   unit: WeightUnit;
+  distanceUnit: DistanceUnit;
   /** 2 reads a stored one-dumbbell weight as a pair total (`dumbbellLoad.ts`). */
   scale: number;
   /** " each" or " pair" after the unit in the weight heading, or nothing. */
@@ -66,7 +68,7 @@ const EDITABLE: readonly SetField[] = ['weight', 'reps', 'duration'];
 
 const anchorOf = (e: GestureResponderEvent): CardAnchor => ({ x: e.nativeEvent.pageX, y: e.nativeEvent.pageY });
 
-export function RoutineSetTable({ item, kind, unit, scale, weightSuffix, rampLoads, onChange, onPendingChange }: Props) {
+export function RoutineSetTable({ item, kind, unit, distanceUnit, scale, weightSuffix, rampLoads, onChange, onPendingChange }: Props) {
   const colors = useColors();
   const textScale = useTextScale();
   const styles = useMemo(() => makeStyles(colors, textScale), [colors, textScale]);
@@ -110,7 +112,7 @@ export function RoutineSetTable({ item, kind, unit, scale, weightSuffix, rampLoa
       const reps = parseRepsTarget(text);
       return reps ? (i, index) => withSetReps(i, index, reps.min, reps.max) : null;
     }
-    const patch = parseSetCell(field, text, unit, scale);
+    const patch = parseSetCell(field, text, unit, distanceUnit, scale);
     if (!patch) return null;
     if (field === 'weight') return (i, index) => withSetWeight(i, index, patch.weightKg ?? null);
     if (field === 'duration') return (i, index) => withSetDuration(i, index, patch.durationSeconds ?? null);

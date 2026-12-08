@@ -2,32 +2,32 @@ import { parseRepsTarget, parseSetCell, typedTickValues } from '../utils/workout
 
 describe('parseSetCell', () => {
   it('clears a value when the text is blank', () => {
-    expect(parseSetCell('reps', '  ', 'lb')).toEqual({ reps: null });
-    expect(parseSetCell('weight', '', 'kg')).toEqual({ weightKg: null });
+    expect(parseSetCell('reps', '  ', 'lb', 'm')).toEqual({ reps: null });
+    expect(parseSetCell('weight', '', 'kg', 'm')).toEqual({ weightKg: null });
   });
 
   it('stores a weight in kilograms from the unit shown, accepting a comma', () => {
-    expect(parseSetCell('weight', '82,5', 'kg')).toEqual({ weightKg: 82.5 });
-    expect(parseSetCell('weight', '135', 'lb')).toEqual({ weightKg: 61.235 });
+    expect(parseSetCell('weight', '82,5', 'kg', 'm')).toEqual({ weightKg: 82.5 });
+    expect(parseSetCell('weight', '135', 'lb', 'm')).toEqual({ weightKg: 61.235 });
   });
 
   it('rounds reps and clamps to the ceiling', () => {
-    expect(parseSetCell('reps', '8.6', 'kg')).toEqual({ reps: 9 });
-    expect(parseSetCell('reps', '5000', 'kg')).toEqual({ reps: 200 });
+    expect(parseSetCell('reps', '8.6', 'kg', 'm')).toEqual({ reps: 9 });
+    expect(parseSetCell('reps', '5000', 'kg', 'm')).toEqual({ reps: 200 });
   });
 
   it('reads a duration as seconds or m:ss', () => {
-    expect(parseSetCell('duration', '90', 'kg')).toEqual({ durationSeconds: 90 });
-    expect(parseSetCell('duration', '1:30', 'kg')).toEqual({ durationSeconds: 90 });
+    expect(parseSetCell('duration', '90', 'kg', 'm')).toEqual({ durationSeconds: 90 });
+    expect(parseSetCell('duration', '1:30', 'kg', 'm')).toEqual({ durationSeconds: 90 });
   });
 
   it('reads a distance in meters', () => {
-    expect(parseSetCell('distance', '400', 'kg')).toEqual({ distanceM: 400 });
+    expect(parseSetCell('distance', '400', 'kg', 'm')).toEqual({ distanceM: 400 });
   });
 
   it('refuses text that is not a number, and a negative one', () => {
-    expect(parseSetCell('reps', 'abc', 'kg')).toBeUndefined();
-    expect(parseSetCell('weight', '-5', 'kg')).toBeUndefined();
+    expect(parseSetCell('reps', 'abc', 'kg', 'm')).toBeUndefined();
+    expect(parseSetCell('weight', '-5', 'kg', 'm')).toBeUndefined();
   });
 });
 
@@ -54,16 +54,16 @@ describe('parseRepsTarget', () => {
 
 describe('typedTickValues', () => {
   it('lets a number still being typed win over the ghost and the plan', () => {
-    expect(typedTickValues({ reps: 8 }, { reps: '10' }, 'kg')).toEqual({ reps: 10 });
-    expect(typedTickValues({}, { weight: '82.5' }, 'kg')).toEqual({ weightKg: 82.5 });
+    expect(typedTickValues({ reps: 8 }, { reps: '10' }, 'kg', 'm')).toEqual({ reps: 10 });
+    expect(typedTickValues({}, { weight: '82.5' }, 'kg', 'm')).toEqual({ weightKg: 82.5 });
   });
 
   it('keeps the ghost for a cell typed empty or with text that is not a number', () => {
-    expect(typedTickValues({ reps: 8 }, { reps: '' }, 'kg')).toEqual({ reps: 8 });
-    expect(typedTickValues({ reps: 8 }, { reps: 'x' }, 'kg')).toEqual({ reps: 8 });
+    expect(typedTickValues({ reps: 8 }, { reps: '' }, 'kg', 'm')).toEqual({ reps: 8 });
+    expect(typedTickValues({ reps: 8 }, { reps: 'x' }, 'kg', 'm')).toEqual({ reps: 8 });
   });
 
   it('halves a typed pair total like the cell does', () => {
-    expect(typedTickValues({}, { weight: '40' }, 'kg', 2)).toEqual(parseSetCell('weight', '40', 'kg', 2));
+    expect(typedTickValues({}, { weight: '40' }, 'kg','m',  2)).toEqual(parseSetCell('weight', '40', 'kg','m',  2));
   });
 });

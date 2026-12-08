@@ -9,7 +9,8 @@ import type {
 } from '../types';
 import type { WeightUnit } from './weightLog';
 import { MUSCLE_LABELS, formatRestSeconds, formatWeightWithUnit } from './workoutData';
-import { formatDistance, sessionExercises, setBadge } from './workoutSession';
+import { formatDistance, type DistanceUnit } from './distanceUnit';
+import { sessionExercises, setBadge } from './workoutSession';
 
 /**
  * The routine editor's rules: what an item's targets add up to, and the edits
@@ -531,6 +532,7 @@ export function leaveSuperset<T extends Pick<WorkoutRoutineItem, 'supersetKey'>>
 export interface DescribeItemOptions {
   kind: ExerciseKind;
   unit: WeightUnit;
+  distanceUnit: DistanceUnit;
   /** The rest the setting gives an item that doesn't name its own. */
   defaultRestSeconds: number;
   role: SupersetRole;
@@ -549,7 +551,7 @@ export interface DescribeItemOptions {
  * the item has them: the sets an item asks for, without warm-ups. Working
  * sets with different reps (a pyramid) read as the span they cover.
  */
-export function describeSets(item: Pick<WorkoutRoutineItem, 'targets'>, kind: ExerciseKind): string {
+export function describeSets(item: Pick<WorkoutRoutineItem, 'targets'>, kind: ExerciseKind, distanceUnit: DistanceUnit): string {
   const shape = itemShape(item);
   const n = shape.workingSets;
   const parts: string[] = [];
@@ -563,7 +565,7 @@ export function describeSets(item: Pick<WorkoutRoutineItem, 'targets'>, kind: Ex
       parts.push(`${n} × ${reps}`);
     } else {
       const distance = item.targets.find(t => t.kind === 'working')?.distanceM;
-      parts.push(distance != null ? `${n} × ${formatDistance(distance)}` : `${n} ${n === 1 ? 'set' : 'sets'}`);
+      parts.push(distance != null ? `${n} × ${formatDistance(distance, distanceUnit)}` : `${n} ${n === 1 ? 'set' : 'sets'}`);
     }
   }
   if (shape.dropSets > 0) parts.push(`${shape.dropSets} ${shape.dropSets === 1 ? 'drop set' : 'drop sets'}`);
@@ -582,7 +584,7 @@ export function describeRoutineItem(item: WorkoutRoutineItem, opts: DescribeItem
   const parts: string[] = [];
   if (item.warmupRamp) parts.push('ramp warm-up');
   else if (shape.warmups > 0) parts.push(`${shape.warmups} warm-up`);
-  parts.push(describeSets(item, opts.kind));
+  parts.push(describeSets(item, opts.kind, opts.distanceUnit));
   if (shape.weightKg !== null) parts.push(`${formatWeightWithUnit(shape.weightKg * (opts.scale ?? 1), opts.unit)}${opts.weightSuffix ?? ''}`);
   if (item.progression) parts.push(PROGRESSION_LABELS[item.progression.scheme].toLowerCase());
   const rest = item.restSeconds ?? opts.defaultRestSeconds;

@@ -816,6 +816,20 @@ describe('the workout write tools', () => {
       expect(sets[0].completedAt).not.toBeNull();
     });
 
+    it('scales the weights inside a complex\'s rounds too', () => {
+      const { exercise } = createExercise(replica, {
+        name: 'Press and squat', kind: 'complex', equipment: 'other', primaryMuscles: [],
+        parts: [{ exerciseId: BENCH, reps: 5 }, { exerciseId: SQUAT, reps: 5 }],
+      });
+      const w = logWorkout(replica, {
+        startedAt: new Date(2026, 9, 7, 18).toISOString(),
+        exercises: [{ exerciseId: exercise.id, sets: [{ parts: [{ exerciseId: BENCH, weightKg: 60, reps: 5 }, { exerciseId: SQUAT, weightKg: 100, reps: 5 }] }] }],
+      }, new Date(2026, 9, 20)).workout;
+      const result = scaleWorkoutWeights(ledgered, { exerciseIds: [BENCH], factor: 0.5, apply: true });
+      expect(result.sets).toBe(1);
+      expect(replica.workoutSets(w.id)[0].parts?.map(p => p.weightKg)).toEqual([30, 100]);
+    });
+
     it('leaves a workout with nothing to change alone, honors the range, and refuses nonsense', () => {
       const old = log(2);
       const recent = log(9);

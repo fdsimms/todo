@@ -4,6 +4,7 @@
 // sheet only draws them: a set with nothing in it is dropped rather than logged
 // as zeros, text that isn't a number is refused by name rather than dropped, and
 // a workout can't end in the future or run longer than Health takes.
+import type { DistanceUnit } from './distanceUnit';
 import type { ExerciseKind, WorkoutSet } from '../types';
 import type { FinishedSessionInput } from '../store/useWorkoutStore';
 import { parseSetCell } from './workoutCell';
@@ -153,10 +154,11 @@ export function buildPastWorkout(args: {
   minutes: number;
   exercises: readonly PastExerciseDraft[];
   unit: WeightUnit;
+  distanceUnit: DistanceUnit;
   now: Date;
   healthWritePending?: boolean;
 }): { input: FinishedSessionInput } | PastWorkoutProblem {
-  const { title, start, minutes, exercises, unit, now } = args;
+  const { title, start, minutes, exercises, unit, distanceUnit, now } = args;
   const end = new Date(start.getTime() + minutes * 60_000);
   if (end.getTime() > now.getTime()) return { problem: 'future' };
 
@@ -166,7 +168,7 @@ export function buildPastWorkout(args: {
     for (let index = 0; index < ex.sets.length; index++) {
       const values: Partial<WorkoutSet> = {};
       for (const field of fields) {
-        const parsed = parseSetCell(field, ex.sets[index][field] ?? '', unit);
+        const parsed = parseSetCell(field, ex.sets[index][field] ?? '', unit, distanceUnit);
         if (parsed === undefined) return { problem: 'invalid', exerciseId: ex.exerciseId, setNumber: index + 1 };
         Object.assign(values, parsed);
       }

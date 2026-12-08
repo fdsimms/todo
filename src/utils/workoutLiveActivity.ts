@@ -1,3 +1,4 @@
+import type { DistanceUnit } from './distanceUnit';
 import type { Exercise, RestTimer, WorkoutSession, WorkoutSet } from '../types';
 import type { WeightUnit } from './weightLog';
 import { catalogExercise, exerciseName } from './exerciseCatalog';
@@ -97,7 +98,7 @@ interface NextSetWords {
   line: string | null;
 }
 
-function nextSetWords(sets: readonly WorkoutSet[], exercises: readonly Exercise[], unit: WeightUnit): NextSetWords | null {
+function nextSetWords(sets: readonly WorkoutSet[], exercises: readonly Exercise[], unit: WeightUnit, distanceUnit: DistanceUnit): NextSetWords | null {
   const next = nextSet(sets);
   if (!next) return null;
   const exercise = sessionExercises(sets).find(e => e.exerciseId === next.exerciseId);
@@ -111,7 +112,7 @@ function nextSetWords(sets: readonly WorkoutSet[], exercises: readonly Exercise[
     exerciseName: exerciseName(exercises, next.exerciseId),
     which: isWorking ? `Set ${label} of ${working}` : setName(next.kind, label),
     compact: isWorking ? `${label} / ${working}` : setName(next.kind, label),
-    line: formatSetLine(next, kind, unit, true),
+    line: formatSetLine(next, kind, unit, distanceUnit, true),
   };
 }
 
@@ -127,15 +128,16 @@ export function buildWorkoutRun(
     sets: readonly WorkoutSet[];
     exercises: readonly Exercise[];
     unit: WeightUnit;
+    distanceUnit: DistanceUnit;
     rest: RestTimer | null;
   },
   opts: { enabled: boolean; workoutsEnabled: boolean },
 ): WorkoutRun | null {
-  const { session, sets, exercises, unit, rest } = input;
+  const { session, sets, exercises, unit, distanceUnit, rest } = input;
   if (!opts.enabled || !opts.workoutsEnabled || !session || session.endedAt !== null) return null;
 
   const startedAtMs = Date.parse(session.startedAt);
-  const next = nextSetWords(sets, exercises, unit);
+  const next = nextSetWords(sets, exercises, unit, distanceUnit);
   const setDoneUrl = next ? workoutLinkUrl('set-done', session.id, { set: next.setId }) : '';
   const resting = rest !== null && rest.sessionId === session.id && isStepTimerRunning(rest);
 

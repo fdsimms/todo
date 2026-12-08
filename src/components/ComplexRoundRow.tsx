@@ -1,3 +1,4 @@
+import { distanceToDisplay, type DistanceUnit } from '../utils/distanceUnit';
 import React, { useMemo, useRef, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View, type GestureResponderEvent } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -26,6 +27,7 @@ interface Props {
   /** The same round of the last workout, or undefined. */
   previous: WorkoutSet | undefined;
   unit: WeightUnit;
+  distanceUnit: DistanceUnit;
   dumbbellEntry: 'each' | 'pair';
   exerciseRows: readonly Exercise[];
   /** Writes the parts the person changed. */
@@ -39,13 +41,13 @@ interface Props {
 
 const FIELD_KEY = { weight: 'weightKg', reps: 'reps', duration: 'durationSeconds', distance: 'distanceM' } as const;
 
-function cellText(part: ComplexPart, field: SetField, unit: WeightUnit, scale: number): string {
+function cellText(part: ComplexPart, field: SetField, unit: WeightUnit, distanceUnit: DistanceUnit, scale: number): string {
   const v = part[FIELD_KEY[field]];
   if (v === null) return '';
   if (field === 'weight') return formatWeightNumber(v * scale, unit);
   if (field === 'reps') return String(v);
   if (field === 'duration') return formatRestSeconds(v);
-  return String(Math.round(v));
+  return String(distanceToDisplay(v, distanceUnit));
 }
 
 /**
@@ -56,7 +58,7 @@ function cellText(part: ComplexPart, field: SetField, unit: WeightUnit, scale: n
  * Rules: docs/arch/workouts.md, "Complexes".
  */
 export function ComplexRoundRow({
-  set, label, plan, previous, unit, dumbbellEntry, exerciseRows, onEdit, onToggle, onMenu, onDrag, menuOpen,
+  set, label, plan, previous, unit, distanceUnit, dumbbellEntry, exerciseRows, onEdit, onToggle, onMenu, onDrag, menuOpen,
 }: Props) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -78,7 +80,7 @@ export function ComplexRoundRow({
       const index = Number(i);
       const part = next[index];
       if (!part) return;
-      const patch = parseSetCell(field as SetField, text, unit, scaleOf(part.exerciseId));
+      const patch = parseSetCell(field as SetField, text, unit, distanceUnit, scaleOf(part.exerciseId));
       if (patch) next = withPart(next, index, patch as Partial<Omit<ComplexPart, 'exerciseId'>>);
     });
     return next;
@@ -90,7 +92,7 @@ export function ComplexRoundRow({
     if (text === undefined) return;
     drafts.current.delete(key);
     const part = parts[index];
-    const patch = part ? parseSetCell(field, text, unit, scaleOf(part.exerciseId)) : undefined;
+    const patch = part ? parseSetCell(field, text, unit, distanceUnit, scaleOf(part.exerciseId)) : undefined;
     if (patch) onEdit(withPart(parts, index, patch as Partial<Omit<ComplexPart, 'exerciseId'>>));
     bump(n => n + 1);
   };
@@ -120,7 +122,7 @@ export function ComplexRoundRow({
           const kind = kindOf(part.exerciseId);
           const fields = setFieldsFor(kind);
           const scale = scaleOf(part.exerciseId);
-          const prevLine = prevParts ? formatSetLine(prevParts[i], kind, unit, false, scale) : null;
+          const prevLine = prevParts ? formatSetLine(prevParts[i], kind, unit, distanceUnit, false, scale) : null;
           return (
             <View key={`${i}-${part.exerciseId}`} style={styles.part}>
               <View style={styles.partTop}>
@@ -130,7 +132,7 @@ export function ComplexRoundRow({
               <View style={styles.cells}>
                 {fields.map(f => {
                   const key = `${i}:${f}`;
-                  const stored = cellText(part, f, unit, scale);
+                  const stored = cellText(part, f, unit, distanceUnit, scale);
                   const draft = drafts.current.get(key);
                   return (
                     <View key={f} style={styles.cellWrap}>
@@ -149,7 +151,7 @@ export function ComplexRoundRow({
                         textAlign="center"
                         accessibilityLabel={`${roundName}, ${nameOf(part.exerciseId)} ${f === 'weight' ? 'weight' : f === 'reps' ? 'reps' : f === 'duration' ? 'time' : 'distance'}`}
                       />
-                      <Text style={styles.unit}>{f === 'weight' ? unit : f === 'reps' ? 'reps' : f === 'duration' ? 'time' : 'm'}</Text>
+                      <Text style={styles.unit}>{f === 'weight' ? unit : f === 'reps' ? 'reps' : f === 'duration' ? 'time' : distanceUnit}</Text>
                     </View>
                   );
                 })}

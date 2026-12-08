@@ -476,3 +476,12 @@ describe('todaysWatchWorkout', () => {
     expect(todaysWatchWorkout({ routines, programs: [], sessions: [], todayTasks: [] })).toBeNull();
   });
 });
+
+describe('watchSetRows with a complex', () => {
+  it('leaves a complex\'s rounds on the phone, since the watch takes two figures a set', () => {
+    const exercises = [{ id: 'c1', name: 'Eagles', kind: 'complex' }] as never;
+    const sets = [set('c1', 0, 0), set(BENCH, 1, 0)];
+    const rows = watchSetRows(sets, { exercises, unit: 'kg', routine: null, defaultRestSeconds: 90 });
+    expect(rows.map(r => r.exerciseId)).toEqual([BENCH]);
+  });
+});

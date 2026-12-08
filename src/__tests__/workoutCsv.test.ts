@@ -999,3 +999,28 @@ describe('export', () => {
     expect(workoutExportSummary([])).toBe('No finished workouts in this range.');
   });
 });
+
+describe('exporting a complex', () => {
+  it('writes each round as one row per part, under the part\'s own exercise', () => {
+    const sessionRow = { id: 's1', title: 'Eagles day', startedAt: new Date(2026, 11, 2, 10).toISOString(), endedAt: new Date(2026, 11, 2, 11).toISOString(), notes: '' } as never;
+    const round = {
+      id: 'r1', sessionId: 's1', exerciseId: 'c1', position: 0, setIndex: 0, kind: 'working', weightKg: null, reps: null, durationSeconds: null, distanceM: null,
+      rpe: null, completedAt: new Date(2026, 11, 2, 10, 20).toISOString(), supersetKey: null, note: null,
+      parts: [
+        { exerciseId: 'lib:goblet-squat', weightKg: 20, reps: 12, durationSeconds: null, distanceM: null },
+        { exerciseId: 'lib:farmers-carry', weightKg: null, reps: null, durationSeconds: null, distanceM: 12 },
+      ],
+    } as never;
+    const catalog = [
+      { id: 'lib:goblet-squat', name: 'Goblet squat', kind: 'weight_reps' },
+      { id: 'lib:farmers-carry', name: 'Farmer\'s carry', kind: 'distance' },
+      { id: 'c1', name: 'Eagles', kind: 'complex' },
+    ] as never;
+    const lines = workoutExportCsv([{ session: sessionRow, sets: [round] }], catalog, 'kg').trim().split('\r\n');
+    expect(lines).toHaveLength(3);
+    expect(lines[1]).toContain('Goblet squat');
+    expect(lines[1]).toContain(',1,20,12,');
+    expect(lines[2]).toContain("Farmer's carry");
+    expect(lines[2]).toContain(',1,,,12,');
+  });
+});

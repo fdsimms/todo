@@ -1240,17 +1240,24 @@ export function scaleWorkoutWeights(replica: Replica, input: ScaleWorkoutWeights
 
   for (const session of replica.workoutSessions(range.from, range.to)) {
     const sets = replica.workoutSets(session.id);
-    const hit = sets.filter(st => wanted.has(st.exerciseId) && st.weightKg !== null && st.weightKg > 0);
+    // A complex's rounds hold their weights per part, so a round is touched when a wanted exercise is one of its parts.
+    const heavyPart = (st: typeof sets[number]) => (st.parts ?? []).some(p => wanted.has(p.exerciseId) && p.weightKg !== null && p.weightKg > 0);
+    const hit = sets.filter(st => (wanted.has(st.exerciseId) && st.weightKg !== null && st.weightKg > 0) || heavyPart(st));
     if (hit.length === 0) continue;
     if (session.endedAt === null) { skippedInProgress++; continue; }
     const scaled = (kg: number) => Math.round(kg * input.factor * 1000) / 1000;
     const first = hit[0];
+    const exampleOf = (st: typeof sets[number]): string => {
+      const part = (st.parts ?? []).find(p => wanted.has(p.exerciseId) && p.weightKg !== null && p.weightKg > 0);
+      const [id, kg] = part ? [part.exerciseId, part.weightKg!] : [st.exerciseId, st.weightKg!];
+      return `${catalogExercise(rows, id)?.name ?? 'Exercise'}: ${kg} kg to ${scaled(kg)} kg`;
+    };
     workouts.push({
       id: session.id,
       date: replica.logicalDayKeyOf(session.startedAt),
       title: session.title,
       sets: hit.length,
-      example: `${catalogExercise(rows, first.exerciseId)?.name ?? 'Exercise'}: ${first.weightKg} kg to ${scaled(first.weightKg!)} kg`,
+      example: exampleOf(first),
     });
     total += hit.length;
     if (!apply) continue;
@@ -1259,7 +1266,8 @@ export function scaleWorkoutWeights(replica: Replica, input: ScaleWorkoutWeights
         exerciseId: st.exerciseId, kind: st.kind,
         weightKg: wanted.has(st.exerciseId) && st.weightKg !== null && st.weightKg > 0 ? scaled(st.weightKg) : st.weightKg,
         reps: st.reps, durationSeconds: st.durationSeconds, distanceM: st.distanceM, rpe: st.rpe,
-        supersetKey: st.supersetKey, note: st.note, completedAt: st.completedAt, ...(st.parts ? { parts: st.parts } : {}),
+        supersetKey: st.supersetKey, note: st.note, completedAt: st.completedAt,
+        ...(st.parts ? { parts: st.parts.map(p => (wanted.has(p.exerciseId) && p.weightKg !== null && p.weightKg > 0 ? { ...p, weightKg: scaled(p.weightKg) } : p)) } : {}),
       })),
     });
   }

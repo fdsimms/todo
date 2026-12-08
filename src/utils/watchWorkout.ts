@@ -282,7 +282,9 @@ export function watchSetRows(
     dumbbellEntry?: DumbbellEntry;
   },
 ): WatchWorkoutSet[] {
-  const walk = walkOrder(sets);
+  // The watch has no way to enter a round's figures per part (its entry screen takes two fields), so a
+  // complex's rounds stay on the phone. Every rest and "next" is still worked out over all the sets.
+  const walk = walkOrder(sets).filter(s => catalogExercise(ctx.exercises, s.exerciseId)?.kind !== 'complex');
   const order = new Map(walk.map((s, i) => [s.id, i]));
   const labels = new Map<string, string>();
   const workingCount = new Map<string, number>();
@@ -436,6 +438,7 @@ export function watchRecentExercises(
   ctx: { exercises: readonly Exercise[]; unit: WeightUnit; defaultRestSeconds: number; dumbbellEntry?: DumbbellEntry },
 ): WatchRecentExercise[] {
   return recent
+    .filter(({ exerciseId }) => catalogExercise(ctx.exercises, exerciseId)?.kind !== 'complex')
     .map(({ exerciseId, lastTime }): WatchRecentExercise => ({
       id: exerciseId,
       name: exerciseName(ctx.exercises, exerciseId),

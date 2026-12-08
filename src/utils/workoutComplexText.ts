@@ -1,5 +1,6 @@
 import type { ComplexPart, ExerciseKind, WorkoutSet } from '../types/workouts';
 import type { WeightUnit } from './weightLog';
+import type { DistanceUnit } from './distanceUnit';
 import { formatSetLine, setFieldsFor } from './workoutSession';
 
 // What a complex's rounds read as. Apart from `workoutComplex.ts` so that file can be
@@ -14,15 +15,16 @@ export function formatComplexRound(
   parts: readonly ComplexPart[],
   kindOf: (exerciseId: string) => ExerciseKind,
   unit: WeightUnit,
+  distanceUnit: DistanceUnit,
   scaleOf: (exerciseId: string) => number = () => 1,
 ): string[] {
-  return parts.map(p => formatSetLine(p, kindOf(p.exerciseId), unit, true, scaleOf(p.exerciseId)) ?? '');
+  return parts.map(p => formatSetLine(p, kindOf(p.exerciseId), unit, distanceUnit, true, scaleOf(p.exerciseId)) ?? '');
 }
 
 /** A target as the editor words it: "12 reps", "0:45", "40 m". Weight is never part of a plan. */
-export function formatPartTarget(part: ComplexPart, kind: ExerciseKind, unit: WeightUnit): string {
+export function formatPartTarget(part: ComplexPart, kind: ExerciseKind, unit: WeightUnit, distanceUnit: DistanceUnit): string {
   const planned = { ...part, weightKg: null };
-  return formatSetLine(planned, kind, unit) ?? '';
+  return formatSetLine(planned, kind, unit, distanceUnit) ?? '';
 }
 
 /** Whether a done round has every part's figure the part's exercise records. */

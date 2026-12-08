@@ -114,6 +114,7 @@ export function WorkoutDetailSheet({ visible, sessionId, onClose, onOpenRoutine 
   const exerciseRows = useWorkoutStore(s => s.exercises);
   const sessions = useWorkoutStore(s => s.sessions);
   const unit = useSettingsStore(s => s.workoutUnit);
+  const distanceUnit = useSettingsStore(s => s.workoutDistanceUnit);
   const dayResetTime = useSettingsStore(s => s.dayResetTime);
   // `workoutHealthWriteOn`, read reactively, and never in demo mode: the
   // condition `updateSession` rewrites a moved workout under.
@@ -477,7 +478,7 @@ export function WorkoutDetailSheet({ visible, sessionId, onClose, onOpenRoutine 
             {records.length > 0 && (
               <>
                 <Text style={styles.groupLabel}>Personal records</Text>
-                <WorkoutRecordsCard records={records} exercises={exerciseRows} unit={unit} />
+                <WorkoutRecordsCard records={records} exercises={exerciseRows} unit={unit} distanceUnit={distanceUnit} />
               </>
             )}
 
@@ -511,10 +512,10 @@ export function WorkoutDetailSheet({ visible, sessionId, onClose, onOpenRoutine 
                             const label = labels.get(set.id) ?? '';
                             // A complex's round is one line per part, "Goblet squat 50 lb × 12".
                             const partLines = kind === 'complex' && set.parts
-                              ? formatComplexRound(set.parts, id => catalogExercise(exerciseRows, id)?.kind ?? 'weight_reps', unit)
+                              ? formatComplexRound(set.parts, id => catalogExercise(exerciseRows, id)?.kind ?? 'weight_reps', unit, distanceUnit)
                                 .map((text, pi) => `${catalogExercise(exerciseRows, set.parts![pi].exerciseId)?.name ?? 'Unknown exercise'}${text ? ` ${text}` : ''}`)
                               : null;
-                            const line = partLines ? partLines.join(', ') : formatSetLine(set, kind, unit, true) ?? '–';
+                            const line = partLines ? partLines.join(', ') : formatSetLine(set, kind, unit, distanceUnit, true) ?? '–';
                             const lettered = setBadge(set.kind) !== null;
                             return (
                               <View

@@ -1,3 +1,4 @@
+import type { DistanceUnit } from './distanceUnit';
 import type { ExerciseKind, WorkoutSession, WorkoutSet } from '../types';
 import type { WeightUnit } from './weightLog';
 import { kgToUnit } from './weightLog';
@@ -79,6 +80,7 @@ export interface RoutineProgressInput {
   setsBySession: ReadonlyMap<string, readonly WorkoutSet[]>;
   kindOf: (exerciseId: string) => ExerciseKind;
   unit: WeightUnit;
+  distanceUnit: DistanceUnit;
   dayResetTime: string;
   /**
    * What an exercise's stored one-dumbbell weights are multiplied by to be read, 2 for a pair
@@ -90,7 +92,7 @@ export interface RoutineProgressInput {
   fractionOf?: (exerciseId: string) => number;
 }
 
-export function routineProgress({ exerciseIds, sessions, setsBySession, kindOf, unit, dayResetTime, scaleOf = () => 1, fractionOf = () => 1 }: RoutineProgressInput): RoutineProgress {
+export function routineProgress({ exerciseIds, sessions, setsBySession, kindOf, unit, distanceUnit, dayResetTime, scaleOf = () => 1, fractionOf = () => 1 }: RoutineProgressInput): RoutineProgress {
   const recSessions = recordSessions(sessions, dayResetTime);
   const dayOf = new Map(recSessions.map(s => [s.id, s.dayKey]));
 
@@ -122,7 +124,7 @@ export function routineProgress({ exerciseIds, sessions, setsBySession, kindOf, 
     const points = analysis.points.filter(p => p.best !== null && dayOf.has(p.sessionId));
     const plot: RoutineExerciseProgress['plot'] = [];
     for (const p of points) {
-      const value = metricNumber(p, 'best', kind, unit, scaleOf(exerciseId));
+      const value = metricNumber(p, 'best', kind, unit, distanceUnit, scaleOf(exerciseId));
       if (value !== null) plot.push({ dayKey: p.dayKey, value });
     }
     const first = points.length > 0 ? points[0].best : null;

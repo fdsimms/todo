@@ -6,12 +6,14 @@ import { HelpText } from './HelpText';
 import { InlineAction } from './InlineAction';
 import type { ComplexPart } from '../types';
 import { useWorkoutStore } from '../store/useWorkoutStore';
+import { useSettingsStore } from '../store/useSettingsStore';
 import { useColors } from '../theme/ThemeContext';
 import { font, fontWeight, iconSize, interaction, radius, spacing, type Colors } from '../theme';
 import { haptics } from '../utils/haptics';
 import { catalogExercise, exerciseName } from '../utils/exerciseCatalog';
 import { COMPLEX_PARTS_MAX, withPart } from '../utils/workoutComplex';
-import { setFieldsFor, formatDistance } from '../utils/workoutSession';
+import { setFieldsFor } from '../utils/workoutSession';
+import { distanceFromDisplay, distanceMax, distanceStep, distanceToDisplay, formatDistance } from '../utils/distanceUnit';
 import { formatRestSeconds } from '../utils/workoutData';
 
 interface Props {
@@ -33,6 +35,7 @@ export function ComplexPartsEditor({ parts, onChange, onAddPart }: Props) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const exercises = useWorkoutStore(s => s.exercises);
+  const distanceUnit = useSettingsStore(s => s.workoutDistanceUnit);
 
   const move = (from: number, to: number) => {
     if (to < 0 || to >= parts.length) return;
@@ -74,9 +77,12 @@ export function ComplexPartsEditor({ parts, onChange, onAddPart }: Props) {
                 )}
                 {field === 'distance' && (
                   <CountStepper
-                    value={part.distanceM} min={5} max={10000} step={5} start={20}
-                    onChange={n => onChange(withPart(parts, i, { distanceM: n }))}
-                    label={`${name} distance`} format={n => formatDistance(n)}
+                    // Stepped in the unit shown and stored in meters (`distanceUnit.ts`).
+                    value={part.distanceM === null ? null : distanceToDisplay(part.distanceM, distanceUnit)}
+                    min={distanceStep(distanceUnit)} max={Math.min(distanceMax(distanceUnit), distanceToDisplay(10000, distanceUnit))}
+                    step={distanceStep(distanceUnit)} start={distanceToDisplay(20, distanceUnit)}
+                    onChange={n => onChange(withPart(parts, i, { distanceM: n === null ? null : distanceFromDisplay(n, distanceUnit) }))}
+                    label={`${name} distance`} format={n => formatDistance(distanceFromDisplay(n, distanceUnit), distanceUnit)}
                   />
                 )}
                 <View style={styles.actions}>
