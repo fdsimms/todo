@@ -227,6 +227,9 @@ export const GENERATED_KINDS: readonly GeneratedKind[] = [
   // so there is no existing generator it belongs beside. See
   // src/utils/symptomTasks.ts.
   'symptomWatch',
+  // Appended: the person's own Recordmendations (today's album, and a pick
+  // that is theirs). See src/utils/recordmendationsTasks.ts.
+  'recordmendations',
 ];
 
 /**
@@ -305,7 +308,8 @@ export type GeneratedEnabledKey =
   | 'dreamLogTasks'
   | 'wanikaniTasks'
   | 'frankiTasks'
-  | 'symptomTasks';
+  | 'symptomTasks'
+  | 'recordmendationsTasks';
 
 export interface GeneratedKindSpec {
   kind: GeneratedKind;
@@ -1385,6 +1389,23 @@ export const GENERATED_KIND_SPECS: Record<GeneratedKind, GeneratedKindSpec> = {
     kitchen: false,
     categorized: true,
     defaultCategory: 'Health',
+  },
+  recordmendations: {
+    kind: 'recordmendations',
+    // Listening is a want, not work, but an album waiting on a trip is not
+    // owed: it stands down, and the first read after the trip picks up.
+    pausedOnVacation: true,
+    enabledKey: 'recordmendationsTasks',
+    label: 'Recordmendations',
+    onHint: 'Adds a task to listen to the album that arrives each day, and one when a pick is yours to line up',
+    offHint: 'Recordmendations adds no tasks',
+    icon: 'disc-outline',
+    // Its source id names a day and a group, not a row.
+    sourced: false,
+    notice: false,
+    kitchen: false,
+    categorized: true,
+    defaultCategory: 'Personal',
   },
 };
 

@@ -141,6 +141,7 @@ import { reconcileAppShield } from './appShieldReconcile';
 import { STANDALONE_STORE_LOADS } from './standaloneStores';
 import { useWaniKaniStore } from '../store/useWaniKaniStore';
 import { useFrankiStore } from '../store/useFrankiStore';
+import { useRecordmendationsStore } from '../store/useRecordmendationsStore';
 
 /**
  * Namespaced to this app rather than reusing expo's own permitted identifier
@@ -283,6 +284,20 @@ export async function runBackgroundFranki(): Promise<void> {
   writeWidgetSnapshotNow();
 }
 
+/**
+ * Reads the Recordmendations server and runs its task check, while the app is
+ * closed: `runBackgroundFranki`'s shape, for its reasons.
+ */
+export async function runBackgroundRecordmendations(): Promise<void> {
+  if (isDemoModeActive()) return;
+  if (!useSettingsStore.getState().recordmendationsTasks) return;
+  const before = useRecordmendationsStore.getState().snapshot;
+  await useRecordmendationsStore.getState().refresh();
+  if (useRecordmendationsStore.getState().snapshot === before) return;
+  useTaskStore.getState().checkRecordmendationsTasks();
+  writeWidgetSnapshotNow();
+}
+
 // Registered at module scope, which is what makes a *cold* background launch
 // work at all: iOS starts the app with no UI, the bundle evaluates, and this is
 // what has to already exist by the time the native task looks for its handler.
@@ -368,6 +383,7 @@ TaskManager.defineTask(BACKGROUND_REFRESH_TASK, async () => {
       // Isolated, so a failed read can't cost the sync after it.
       await runBackgroundWaniKani().catch(error => console.error('Background WaniKani read failed', error));
       await runBackgroundFranki().catch(error => console.error('Background Franki read failed', error));
+      await runBackgroundRecordmendations().catch(error => console.error('Background Recordmendations read failed', error));
       await runBackgroundSync();
     }
     return BackgroundTask.BackgroundTaskResult.Success;

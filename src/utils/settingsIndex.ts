@@ -428,6 +428,8 @@ const GENERATED_KEYWORDS: Record<GeneratedKind, string[]> = {
     'automatic'],
   franki: ['anki deck', 'srs', 'reviews', 'cards due', 'study', 'language', 'vocabulary',
     'read and listen', 'reading', 'generated', 'automatic'],
+  recordmendations: ['album', 'music', 'listen', 'recommendation', 'daily album', 'generated',
+    'automatic'],
 };
 
 /**
@@ -1067,6 +1069,10 @@ export const SETTINGS_ENTRIES: SettingsEntry[] = [
     keywords: ['reading', 'listening', 'study time', 'minutes', 'goal'] },
   { id: 'frankiReadTasks', requires: 'gen:franki', groupId: 'generated', label: 'Read & Listen', section: 'Franki flashcards',
     keywords: ['reading', 'listening', 'text', 'story', 'language', 'daily'] },
+  { id: 'recordmendationsServer', requires: 'gen:recordmendations', groupId: 'generated', label: 'Server', section: 'Recordmendations',
+    keywords: ['address', 'url', 'api', 'domain', 'host', 'album', 'music'] },
+  { id: 'recordmendationsKey', requires: 'gen:recordmendations', groupId: 'generated', label: 'Status key', section: 'Recordmendations',
+    keywords: ['token', 'secret', 'password', 'connect', 'album', 'music'] },
   { id: 'frankiCramTasks', requires: 'gen:franki', groupId: 'generated', label: 'Crams', section: 'Franki flashcards',
     keywords: ['lesson', 'tutor', 'trip', 'practice', 'words'] },
   // Spans both use-up generators, so it sits below the loop rather than inside
