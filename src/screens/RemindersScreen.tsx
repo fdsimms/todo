@@ -27,6 +27,8 @@ import { isSpent } from '../utils/alarms';
 import { useSheetMount } from '../hooks/useSheetMount';
 import type { Alarm } from '../types';
 import { RemindersOffNote } from '../components/RemindersOffNote';
+import { DeleteSwipeRow } from '../components/DeleteSwipeRow';
+import { confirmDeleteTask } from '../utils/confirmDeleteTask';
 import { useTheme } from '../theme/ThemeContext';
 import { spacing, font, lineHeight, fontWeight, iconSize, radius, interaction, type Colors } from '../theme';
 import { displayTitleFor } from '../utils/visibilityUtils';
@@ -219,8 +221,14 @@ const ReminderRow = React.memo(function ReminderRow({ task, categoryLabel, proje
   const when = format(new Date(task.reminderTime!), `EEE, MMM d · ${timeToken}`);
 
   return (
+    <DeleteSwipeRow
+      style={[styles.swipeCard, cardShadow]}
+      faceColor={colors.bgSecondary}
+      onDelete={() => confirmDeleteTask(task)}
+      accessibilityLabel={`Delete ${title}`}
+    >
     <TouchableOpacity
-      style={[styles.card, cardShadow]}
+      style={styles.card}
       onPress={() => onPress(task)}
       activeOpacity={interaction.activeOpacity}
       accessible
@@ -249,6 +257,7 @@ const ReminderRow = React.memo(function ReminderRow({ task, categoryLabel, proje
         </View>
       </View>
     </TouchableOpacity>
+    </DeleteSwipeRow>
   );
 });
 
@@ -258,15 +267,18 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   offNote: { marginHorizontal: spacing.md, marginBottom: spacing.sm },
   emptyNote: { marginHorizontal: spacing.md },
   // The same inset-grouped card footprint as TaskItem rows / ArchivedScreen's.
+  // The margins and radius are on the swipe row; the card inside is flush.
+  swipeCard: {
+    marginHorizontal: spacing.md,
+    marginVertical: spacing.xxs,
+    borderRadius: radius.md,
+  },
   card: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    marginHorizontal: spacing.md,
-    marginVertical: spacing.xxs,
     paddingVertical: spacing.sm + 3,
     paddingHorizontal: spacing.md,
-    borderRadius: radius.md,
     backgroundColor: colors.bgSecondary,
   },
   cardBody: { flex: 1, minWidth: 0 },

@@ -5,6 +5,7 @@ import { useShallow } from 'zustand/react/shallow';
 import type { Alarm } from '../types';
 import { Toggle } from './Toggle';
 import { InlineAction } from './InlineAction';
+import { DeleteSwipeRow } from './DeleteSwipeRow';
 import { useColors } from '../theme/ThemeContext';
 import { spacing, radius, font, fontWeight, iconSize, interaction, type Colors } from '../theme';
 import { useAlarmStore } from '../store/useAlarmStore';
@@ -27,6 +28,7 @@ import {
 import { describeMission, missionKeyForAlarm } from '../utils/missions';
 import { alarmDetails } from '../utils/morningAlarm';
 import { haptics } from '../utils/haptics';
+import { confirmDelete } from '../utils/confirmDelete';
 
 interface Props {
   /** Opens the alarm editor on an alarm, or on a new one. */
@@ -163,7 +165,21 @@ function AlarmRow({ alarm, now, owed, use24Hour, weekStartsOn, onPress, styles, 
     useAlarmStore.getState().undoSkip(alarm.id);
   };
 
+  // The same question the editor's Delete asks (AlarmEditorSheet).
+  const remove = () => confirmDelete({
+    title: 'Delete this alarm?',
+    message: 'It won’t ring again.',
+    onConfirm: () => useAlarmStore.getState().deleteAlarm(alarm.id),
+  });
+
   return (
+    <DeleteSwipeRow
+      style={styles.swipeCard}
+      faceColor={colors.bgSecondary}
+      enabled={!owed}
+      onDelete={remove}
+      accessibilityLabel={`Delete the ${clock} alarm`}
+    >
     <View style={styles.row}>
       <View style={styles.rowMain}>
         <TouchableOpacity
@@ -216,6 +232,7 @@ function AlarmRow({ alarm, now, owed, use24Hour, weekStartsOn, onPress, styles, 
         </TouchableOpacity>
       )}
     </View>
+    </DeleteSwipeRow>
   );
 }
 
@@ -241,16 +258,19 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     gap: spacing.sm,
     padding: spacing.smd,
   },
-  // One card per alarm, the way the reference draws them.
+  // One card per alarm, the way the reference draws them. The card's margins
+  // and radius are on its swipe row, and the row inside is flush.
+  swipeCard: {
+    marginHorizontal: spacing.md,
+    marginBottom: spacing.smd,
+    borderRadius: radius.md,
+  },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.smd,
-    marginHorizontal: spacing.md,
-    marginBottom: spacing.smd,
     paddingVertical: spacing.md,
     paddingHorizontal: spacing.md,
-    borderRadius: radius.md,
     backgroundColor: colors.bgSecondary,
   },
   rowMain: { flex: 1, minWidth: 0 },
