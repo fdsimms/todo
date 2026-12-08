@@ -1233,7 +1233,13 @@ export const useMealPlanStore = create<MealPlanStore>((set, get, api) => withBat
     // The task's own completion raises the log offer when there was a task to
     // complete; this covers the meal that had none. Raising it twice for one
     // that did writes the same pending offer twice, which is a no-op.
-    if (cooked) offerMealLog(next);
+    //
+    // Not for a recipe: marking it cooked says the pan is off the heat, not
+    // that anyone has eaten, and the offer arrived with nothing to log yet.
+    // The Eat step and the meal's own "Log" button ask when the plate is
+    // there. A meal with no recipe (a snack, takeout) is cooked and eaten in
+    // one tap, so it still asks.
+    if (cooked && !next.recipeId) offerMealLog(next);
   },
 
   setCookTask(id, value) {

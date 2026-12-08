@@ -5262,7 +5262,10 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
     // Never on a miss, matching the cook pairing above: a missed deadline did
     // not feed anybody.
     if (!missed && !options?.swept) {
-      const loggableEntryId = cookedEntryId ?? logNudgeEntryId;
+      // A cook task's tick says the food is made, not eaten, so it asks
+      // nothing: the Eat step or the meal's own Log button does, later.
+      const eatenEntryId = generatedSourceOf(task, 'mealCook') ? null : cookedEntryId;
+      const loggableEntryId = eatenEntryId ?? logNudgeEntryId;
       const loggable = loggableEntryId ? dbGetMealPlanEntry(loggableEntryId) : null;
       const loggedSavedMeal = !loggable && task.logSavedMealId
         ? useSavedMealsStore.getState().meals.find(m => m.id === task.logSavedMealId) ?? null
@@ -5277,7 +5280,7 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
         // no figures goes on to the search sheet rather than completing with
         // nothing opened (see PendingMealLog.asked). The Eat step is the app
         // volunteering, and stays quiet for one.
-        offerMealLog(loggable, !cookedEntryId);
+        offerMealLog(loggable, !eatenEntryId);
       } else if (loggedSavedMeal) {
         // A task that names its food ("Metamucil") has nothing left to ask: the
         // saved meal is the food and the amount, so the tick writes it. Stamped

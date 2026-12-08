@@ -41,8 +41,8 @@ import { LeftoverSheet } from './LeftoverSheet';
  * there restating what was already said.
  *
  * **It declines to open when there is nothing to ask.** A cooking with no
- * pantry lines to name, nothing to buy, a dish already weighed and a meal that
- * can't leave leftovers (it *is* leftovers) has no sheet — the recap is cleared
+ * pantry lines to name, nothing to buy and a dish already weighed has no sheet
+ * (the leftovers question alone never opens it) — the recap is cleared
  * instead, which is the "hidden rather than hedged" call the banners made by
  * rendering null at 0.
  */
@@ -149,8 +149,10 @@ export function CookRecap() {
     () => (shownRecap ? allLeftovers.filter(l => l.sourceEntryId === shownRecap.entryId).map(l => l.title) : []),
     [allLeftovers, shownRecap]
   );
-  const hasSomethingToAsk =
-    askLeftovers || askCookedWeight || rows.length > 0 || restockList.length > 0;
+  // The fridge question rides along when the sheet opens for something else,
+  // but never opens it alone: nobody has put the food away yet when they tick
+  // the meal. Leftovers are logged from the meal's own sheet or the fridge.
+  const hasSomethingToAsk = askCookedWeight || rows.length > 0 || restockList.length > 0;
 
   /**
    * Held back while the one other thing a tick can raise is up.

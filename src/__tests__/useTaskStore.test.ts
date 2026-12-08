@@ -20042,6 +20042,18 @@ describe('completing a meal task offers to log it', () => {
     expect(useFoodLogStore.getState().pendingManualMealLog).toBeNull();
   });
 
+  it('does not offer when the cook task is ticked, since nothing has been eaten yet', () => {
+    seedEntry(recipeEntry);
+    const task = useTaskStore.getState().addTask({
+      title: 'Cook Chicken stir-fry', generatedKind: 'mealCook', generatedSourceId: 'm-1',
+    });
+
+    useTaskStore.getState().completeTask(task.id);
+
+    expect(useFoodLogStore.getState().pendingMealLog).toBeNull();
+    expect(useFoodLogStore.getState().pendingManualMealLog).toBeNull();
+  });
+
   it('offers the manual search sheet for a meal with nothing to measure automatically', () => {
     seedEntry(noRecipeEntry);
     const task = addEatTask();
