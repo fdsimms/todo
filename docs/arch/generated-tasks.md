@@ -1738,6 +1738,8 @@ so ("Wake up at 6:15", dated the evening before) and this phone's alarm is set f
 `src/utils/wakeUpTasks.ts` holds the rules, `checkWakeUpTasks` the sweep, and
 `src/utils/wakeUpAlarm.ts` (`syncWakeUpAlarm`) the alarm.
 
+A calendar turned off in Settings, Leave-by reminders (`travelOffCalendars`) is left out here too: `matchedWakeUp` filters through `travelCalendarEvents`, so a subscribed sports calendar sets no early alarm either.
+
 - **The task and the alarm are two writes on purpose.** Alarms are device-only and never synced,
   and a task syncs, so the task can't carry the alarm. It is a notice with `alarmLink: 'next'`
   (`morningAlarm.ts`), which makes its row show whichever alarm rings tomorrow and open the card

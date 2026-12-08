@@ -18,7 +18,7 @@ import {
 const SUNDAY_NIGHT = new Date(2026, 9, 25, 21, 0);
 const MORNING = morningDate(SUNDAY_NIGHT);
 const LEADS = { defaultMinutes: 25, byCalendar: {}, arriveEarlyMinutes: 5 };
-const PREFS = { usualMinutes: 8 * 60, getReadyMinutes: 45 };
+const PREFS = { usualMinutes: 8 * 60, getReadyMinutes: 45, offCalendars: [] as string[] };
 
 function at(h: number, m = 0, dayOffset = 1): string {
   return new Date(2026, 9, 25 + dayOffset, h, m).toISOString();
@@ -81,6 +81,12 @@ describe('matchedWakeUp', () => {
     expect(match).not.toBeNull();
     expect(clock(match!.wakeAt)).toBe('6:15');
     expect(match!.handled).toBe(false);
+  });
+
+  it('ignores events on a calendar turned off in Leave-by reminders', () => {
+    const off = { ...PREFS, offCalendars: ['cal-1'] };
+    expect(matchedWakeUp(LEADS, off, [event()], SUNDAY_NIGHT, MORNING, {})).toBeNull();
+    expect(matchedWakeUp(LEADS, off, [event({ calendarId: 'cal-2' })], SUNDAY_NIGHT, MORNING, {})).not.toBeNull();
   });
 
   it('writes nothing for an ordinary morning', () => {
