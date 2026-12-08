@@ -25,7 +25,7 @@ import { formatStopwatch } from './effort';
  */
 
 export const EXERCISE_KINDS: readonly ExerciseKind[] = [
-  'weight_reps', 'bodyweight_reps', 'assisted_reps', 'duration', 'distance', 'weight_distance',
+  'weight_reps', 'bodyweight_reps', 'assisted_reps', 'duration', 'distance', 'weight_distance', 'complex',
 ];
 
 /** Free weights, bars and the rest that are neither a strength machine nor a cardio one. */

@@ -46,7 +46,7 @@ import { SortableList } from '../components/SortableList';
 import { WorkoutRecordsCard } from '../components/WorkoutRecordsCard';
 import { WorkoutStatTiles } from '../components/WorkoutStatTiles';
 import { WorkoutCompleteHero } from '../components/WorkoutCompleteHero';
-import type { ExerciseKind, ProgressionScheme, WorkoutSet, WorkoutSetKind } from '../types';
+import type { ComplexPart, ExerciseKind, ProgressionScheme, WorkoutSet, WorkoutSetKind } from '../types';
 import { useWorkoutStore } from '../store/useWorkoutStore';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { useDemoStore } from '../store/useDemoStore';
@@ -179,6 +179,8 @@ import { workoutSpanWritable } from '../utils/healthWorkoutSync';
 import { sameMinute } from '../utils/workoutTimes';
 import { BUTTON_LABEL } from '../copy/shared';
 import { HoverTouchable } from '../components/HoverTouchable';
+import { ComplexRoundRow } from '../components/ComplexRoundRow';
+import { isComplexKind } from '../utils/workoutComplex';
 import { taskById } from '../utils/taskRows';
 
 /** "today" is this workout's note on the exercise, "always" the exercise's own. */
@@ -455,6 +457,12 @@ export function WorkoutModeScreen() {
     if (next.showExerciseId !== viewedId) animateLayout();
     setViewedId(next.showExerciseId);
     setOpenSetId(null);
+  };
+
+  /** A complex's round is ticked after its parts, as typed, are written: one check for the whole round. */
+  const toggleRound = (set: WorkoutSet, exercise: SessionExercise, parts: ComplexPart[]) => {
+    if (set.completedAt === null) edit(set.id, { parts });
+    toggleSet(set, exercise);
   };
 
   const openSetMenu = (set: WorkoutSet, anchor: CardAnchor) => {
@@ -1580,8 +1588,8 @@ export function WorkoutModeScreen() {
                   </View>
                 )}
                 <View style={styles.setHead} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-                  <Text style={[styles.headCell, styles.colSet]}>Set</Text>
-                  <Text style={[styles.headCell, styles.colPrev]}>Previous</Text>
+                  <Text style={[styles.headCell, styles.colSet]}>{isComplexKind(kind) ? 'Round' : 'Set'}</Text>
+                  <Text style={[styles.headCell, styles.colPrev]}>{isComplexKind(kind) ? 'Parts' : 'Previous'}</Text>
                   {fields.map(f => (
                     <Text key={f} style={[styles.headCell, styles.colValue]}>{f === 'distance' ? 'Dist (m)' : columnLabel(f, kind, unit, weightHeadingSuffix(viewedInfo, dumbbellEntry))}</Text>
                   ))}
@@ -1601,6 +1609,26 @@ export function WorkoutModeScreen() {
                   const label = labels.get(set.id) ?? '';
                   const setRecords = done ? liveRecords?.get(set.id) ?? [] : [];
                   const lines = recordLines(setRecords, kind, unit, scale);
+                  if (isComplexKind(kind)) {
+                    return (
+                      <DeletableSet label={`Round ${label}`} onDelete={() => removeSet(set, viewed)} styles={styles}>
+                        <ComplexRoundRow
+                          set={set}
+                          label={label}
+                          plan={viewedInfo?.parts ?? []}
+                          previous={prev ?? undefined}
+                          unit={unit}
+                          dumbbellEntry={dumbbellEntry}
+                          exerciseRows={exerciseRows}
+                          onEdit={parts => edit(set.id, { parts })}
+                          onToggle={parts => toggleRound(set, viewed, parts)}
+                          onMenu={e => openSetMenu(set, { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY })}
+                          onDrag={drag}
+                          menuOpen={isOpen}
+                        />
+                      </DeletableSet>
+                    );
+                  }
                   return (
                     <DeletableSet
                       label={setName(set.kind, labels.get(set.id) ?? '')}
@@ -1698,7 +1726,7 @@ export function WorkoutModeScreen() {
                 />
 
                 <View style={styles.adds}>
-                  <InlineAction icon="add" label="Add set" onPress={() => addSet(viewed)} />
+                  <InlineAction icon="add" label={isComplexKind(kind) ? 'Add round' : 'Add set'} onPress={() => addSet(viewed)} />
                 </View>
                 </>)}
               </View>
@@ -1857,7 +1885,8 @@ export function WorkoutModeScreen() {
                 icon: 'unlink-outline' as const,
                 onPress: () => leaveSuperset(menuId),
               }] : []),
-              ...(swappableSets(menuExercise.sets, menuId).length > 0 ? [{
+              // A round's parts belong to the complex, so there is nothing to swap it for.
+              ...(swappableSets(menuExercise.sets, menuId).length > 0 && catalogExercise(exerciseRows, menuId)?.kind !== 'complex' ? [{
                 key: 'swap',
                 label: 'Swap',
                 icon: 'swap-horizontal' as const,
@@ -1937,6 +1966,7 @@ export function WorkoutModeScreen() {
         onPickMany={picking === 'swap' ? undefined : addExercises}
         addedIds={exercises.map(e => e.exerciseId)}
         addedLabel="In workout"
+        hideComplexes={picking === 'swap'}
         gaps={pickerGaps}
         suggestedIds={picking === 'swap' && viewed ? (gym ? candidatesFor(viewed.exerciseId) : swapCandidates(exerciseRows, viewed.exerciseId, exercises.map(e => e.exerciseId), alternateOf(viewed.exerciseId))) : undefined}
       />

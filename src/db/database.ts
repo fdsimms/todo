@@ -33,6 +33,7 @@ import type {
   ProgressionScheme,
   WorkoutSession,
   WorkoutSet,
+  ComplexPart,
   JournalEntry,
   EventPeopleLink,
   CalendarRequest,
@@ -133,6 +134,7 @@ import {
   NO_SCHEME, exerciseNameKey, readEquipment, readEquipmentList, readExerciseKind, readIdList, readMuscles, readOtherNames, readRoutineItems, readProgramScheme,
   readSetKind, readTrainingMaxes, readIdMap, readRoutineVersionSource,
 } from '../utils/workoutData';
+import { readParts } from '../utils/workoutComplex';
 import {
   SYNC_DELETIONS_TABLE,
   SYNC_ALIASES_TABLE,
@@ -2761,6 +2763,10 @@ function runInitDatabase(): void {
     // experiment, which tracks no photos. `photos` is device-local.
     'ALTER TABLE experiments ADD COLUMN photo_angles TEXT',
     'ALTER TABLE experiments ADD COLUMN photos TEXT',
+    // exercises.parts and workout_sets.parts: a complex's plan and one round's figures, JSON (`ComplexPart[]`).
+    // NULL on every existing row, which is every exercise and set that isn't a complex.
+    'ALTER TABLE exercises ADD COLUMN parts TEXT',
+    'ALTER TABLE workout_sets ADD COLUMN parts TEXT',
   ];
   // Asking SQLite for a table's columns once is cheaper than handing it every
   // ALTER for that table and catching the duplicate-column error, and by the
@@ -9366,6 +9372,12 @@ export function dbDeleteFast(id: string): void {
 const numOrNull = (v: unknown): number | null => (v === null || v === undefined ? null : Number(v));
 const strOrNull = (v: unknown): string | null => (v === null || v === undefined ? null : String(v));
 
+/** `{ parts }` for a row that holds a complex's parts, else nothing, so other rows read exactly as before. */
+function partsOf(raw: unknown): { parts: ComplexPart[] } | Record<string, never> {
+  const parts = readParts(raw);
+  return parts ? { parts } : {};
+}
+
 function rowToExercise(row: Record<string, unknown>): Exercise {
   return {
     id: String(row.id),
@@ -9380,6 +9392,7 @@ function rowToExercise(row: Record<string, unknown>): Exercise {
     bodyweightFraction: readBodyweightFraction(row.bodyweight_fraction),
     notes: String(row.notes ?? ''),
     otherNames: readOtherNames(row.other_names),
+    ...partsOf(row.parts),
     archived: Number(row.archived) === 1,
     isCustom: Number(row.is_custom) === 1,
     createdAt: String(row.created_at),
@@ -9406,20 +9419,20 @@ export function dbGetAllExercises(): Exercise[] {
 export function dbSaveExercise(e: Exercise): void {
   db.runSync(
     `INSERT INTO exercises
-      (id, name, name_key, kind, primary_muscles, secondary_muscles, equipment, bar_kg, dumbbells, load_entry, notes, archived, is_custom, created_at, other_names, bodyweight_fraction)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      (id, name, name_key, kind, primary_muscles, secondary_muscles, equipment, bar_kg, dumbbells, load_entry, notes, archived, is_custom, created_at, other_names, bodyweight_fraction, parts)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(id) DO UPDATE SET
         name = excluded.name, name_key = excluded.name_key, kind = excluded.kind,
         primary_muscles = excluded.primary_muscles, secondary_muscles = excluded.secondary_muscles,
         equipment = excluded.equipment, bar_kg = excluded.bar_kg,
         dumbbells = excluded.dumbbells, load_entry = excluded.load_entry, notes = excluded.notes,
         archived = excluded.archived, is_custom = excluded.is_custom, other_names = excluded.other_names,
-        bodyweight_fraction = excluded.bodyweight_fraction`,
+        bodyweight_fraction = excluded.bodyweight_fraction, parts = excluded.parts`,
     [
       e.id, e.name, e.isCustom ? exerciseNameKey(e.name) : null, e.kind,
       JSON.stringify(e.primaryMuscles), JSON.stringify(e.secondaryMuscles), e.equipment, e.barKg, e.dumbbells, e.loadEntry,
       e.notes, e.archived ? 1 : 0, e.isCustom ? 1 : 0, e.createdAt, JSON.stringify(e.otherNames ?? []),
-      e.bodyweightFraction ?? null,
+      e.bodyweightFraction ?? null, e.parts ? JSON.stringify(e.parts) : null,
     ]
   );
 }
@@ -9774,6 +9787,7 @@ function rowToWorkoutSet(row: Record<string, unknown>): WorkoutSet {
     completedAt: strOrNull(row.completed_at),
     supersetKey: strOrNull(row.superset_key),
     note: strOrNull(row.note),
+    ...partsOf(row.parts),
   };
 }
 
@@ -9857,11 +9871,11 @@ export function dbSaveWorkoutSet(s: WorkoutSet): void {
   db.runSync(
     `INSERT OR REPLACE INTO workout_sets
       (id, session_id, exercise_id, position, set_index, kind, weight_kg, reps, duration_seconds, distance_m, rpe,
-       completed_at, superset_key, note)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       completed_at, superset_key, note, parts)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       s.id, s.sessionId, s.exerciseId, s.position, s.setIndex, s.kind, s.weightKg, s.reps, s.durationSeconds,
-      s.distanceM, s.rpe, s.completedAt, s.supersetKey, s.note,
+      s.distanceM, s.rpe, s.completedAt, s.supersetKey, s.note, s.parts ? JSON.stringify(s.parts) : null,
     ]
   );
 }

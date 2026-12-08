@@ -2526,6 +2526,11 @@ describe('demo seed — people', () => {
     const sets = sessions.flatMap(s => useWorkoutStore.getState().loadSets(s.id));
     expect(sets.some(s => s.exerciseId === custom?.id)).toBe(true);
     expect(sets.some(s => s.kind === 'warmup')).toBe(true);
+    // A complex with a routine of its own, so starting it lays out its rounds.
+    const eagles = exercises.find(e => e.name === 'Eagles');
+    expect(eagles).toMatchObject({ kind: 'complex', isCustom: true });
+    expect(eagles?.parts?.map(p => p.exerciseId)).toEqual(['lib:goblet-squat', 'lib:farmers-carry', 'lib:goblet-squat']);
+    expect(routines.some(r => r.name === 'Eagles' && r.items[0].exerciseId === eagles?.id)).toBe(true);
   });
 
   it('seeds two gyms with different equipment and a note each, and files the sessions under them', () => {

@@ -37,6 +37,7 @@ import { liftVolumeKg, sessionRecordSummary } from '../utils/workoutRecords';
 import { sessionBodyweightVolumeKg } from '../utils/bodyweightLoad';
 import { routineItemsFromSets } from '../utils/workoutRoutine';
 import { startWorkout } from '../utils/startWorkout';
+import { formatComplexRound } from '../utils/workoutComplexText';
 import { formatSetLine, sessionExercises, sessionMinutes, setBadge, setLabels, setName } from '../utils/workoutSession';
 import { sameMinute } from '../utils/workoutTimes';
 import { WORKOUT_EFFORT, cleanWorkoutName } from '../utils/workoutData';
@@ -508,7 +509,12 @@ export function WorkoutDetailSheet({ visible, sessionId, onClose, onOpenRoutine 
                         <View style={styles.sets}>
                           {e.sets.map(set => {
                             const label = labels.get(set.id) ?? '';
-                            const line = formatSetLine(set, kind, unit, true) ?? '–';
+                            // A complex's round is one line per part, "Goblet squat 50 lb × 12".
+                            const partLines = kind === 'complex' && set.parts
+                              ? formatComplexRound(set.parts, id => catalogExercise(exerciseRows, id)?.kind ?? 'weight_reps', unit)
+                                .map((text, pi) => `${catalogExercise(exerciseRows, set.parts![pi].exerciseId)?.name ?? 'Unknown exercise'}${text ? ` ${text}` : ''}`)
+                              : null;
+                            const line = partLines ? partLines.join(', ') : formatSetLine(set, kind, unit, true) ?? '–';
                             const lettered = setBadge(set.kind) !== null;
                             return (
                               <View
@@ -519,7 +525,9 @@ export function WorkoutDetailSheet({ visible, sessionId, onClose, onOpenRoutine 
                               >
                                 <Text style={[styles.setLabel, { minWidth: labelWidth }, lettered && styles.setBadge]}>{label}</Text>
                                 <View style={styles.setBody}>
-                                  <Text style={styles.setValue}>{line}</Text>
+                                  {partLines
+                                    ? partLines.map((text, pi) => <Text key={pi} style={styles.setValue}>{text}</Text>)
+                                    : <Text style={styles.setValue}>{line}</Text>}
                                   {!!set.note && <Text style={styles.setNote}>{set.note}</Text>}
                                 </View>
                               </View>

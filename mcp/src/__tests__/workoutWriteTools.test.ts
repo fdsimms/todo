@@ -55,6 +55,20 @@ describe('the workout write tools', () => {
       expect(workout.exercises[0].name).toBe('Tib bar raise');
     });
 
+    it('makes a complex from its parts and logs a round of figures per part', () => {
+      const { exercise } = createExercise(replica, {
+        name: 'Eagles', kind: 'complex', equipment: 'other', primaryMuscles: [],
+        parts: [{ exerciseId: BENCH, reps: 12 }, { exerciseId: FLY, reps: 8 }],
+      });
+      expect(exercise.parts).toHaveLength(2);
+      const { workout } = logWorkout(replica, {
+        startedAt: new Date(2026, 9, 7, 18).toISOString(),
+        exercises: [{ exerciseId: exercise.id, sets: [{ parts: [{ exerciseId: BENCH, weightKg: 40, reps: 12 }, { exerciseId: FLY, reps: 8 }] }] }],
+      }, new Date(2026, 9, 8));
+      expect(workout.exercises[0].sets[0].parts).toHaveLength(2);
+      expect(() => createExercise(replica, { name: 'Empty', kind: 'complex', equipment: 'other', primaryMuscles: [], parts: [] })).toThrow();
+    });
+
     it('corrects and archives one it made, and records each change', () => {
       const { exercise } = createExercise(replica, { name: 'Tib bar raise', kind: 'weight_reps', equipment: 'other', primaryMuscles: [] });
       const changed = updateExercise(ledgered, exercise.id, { name: 'Tibialis raise', equipment: 'machine', notes: 'Toes up' }).exercise;

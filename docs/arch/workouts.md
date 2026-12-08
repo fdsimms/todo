@@ -622,3 +622,15 @@ For a trainer who keeps their client's log in a Google Sheet: each finished work
 - **A send is idempotent.** A row's key is `<session id>:<exercise id>`, and the script replaces a workout's rows by it (and removes rows for an exercise taken out since), so a retry after a lost reply, or Send to sheet on the workout page after an edit, never duplicates.
 - **A workout is held until it is sent.** The ids waiting are a device-local setting (`workoutSheetPending`), retried at launch, on coming to the front, and when the switch, address or token changes. A failure shows in Settings, never as an alert. The sends are triggered by `finishSession`, `addFinishedSession` (a past workout the person logged) and `addWatchSession`. A workout imported from a file, or arriving through sync, is history and is not sent, and neither is one an agent logs over MCP (the replica's switch is off); the workout page's **Send to sheet** covers those.
 - **`Code.gs` and the payload are tested against each other** (`workoutSheetScript.test.ts` runs the script against a fake spreadsheet, fed what `workoutSheetPayload` builds), because nothing else fails when they drift.
+
+## Complexes
+
+A complex is one exercise made of ordered parts done back to back, such as a trainer's "eagles": 12 squats, a walking carry, 12 more squats.
+
+- **The exercise is `kind: 'complex'` with `parts`** (`ComplexPart[]`, at most `COMPLEX_PARTS_MAX`): each names another exercise and its planned weight and reps, time or distance. Its muscles and equipment are derived from the parts (`complexFields` in `useWorkoutStore`), never typed. `partsProblem` (`src/utils/workoutComplex.ts`) is the one validity check, shared by the store and the editors.
+- **One `workout_sets` row per round**, holding that round's figures for every part in its own `parts` column. One check ends the round and starts the rest. This was chosen over one row per part because about twenty functions key sets on `exerciseId`, and a round is one thing the person does and ticks.
+- **A complex is not a part of a complex, and it is not swappable.** The pickers that choose a part or a swap pass `hideComplexes`. Changing an exercise's kind to or from complex is refused (`badParts`).
+- **A complex has no PR, volume or progression.** `setVolume`, `bestFigure` and the routine's Progression section skip it, since a figure per part doesn't add up to one number.
+- **Layout and text** are split so neither imports a cycle: `workoutComplex.ts` (layout, validation, `roundPartsFor`) and `workoutComplexText.ts` (formatting).
+- **Not reached yet:** the watch, widget and Siri paths, the trainer sheet export, and `scale_workout_weights` leave a round's part weights alone.
+

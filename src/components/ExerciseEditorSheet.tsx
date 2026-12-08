@@ -10,7 +10,11 @@ import { CountStepper } from './CountStepper';
 import { HelpText } from './HelpText';
 import { TextField } from './TextField';
 import { KIND_OPTIONS } from './ExercisePickerSheet';
-import type { ExerciseEquipment, ExerciseKind, MuscleGroup } from '../types';
+import type { ComplexPart, ExerciseEquipment, ExerciseKind, MuscleGroup } from '../types';
+import { ComplexPartsEditor } from './ComplexPartsEditor';
+import { ExercisePickerSheet } from './ExercisePickerSheet';
+import { blankPart } from '../utils/workoutComplex';
+import { setFieldsFor } from '../utils/workoutSession';
 import { useWorkoutStore, type ExercisePatch } from '../store/useWorkoutStore';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { useKeyboardInsetScroll } from '../hooks/useKeyboardInsetScroll';
@@ -43,14 +47,15 @@ const REFUSED: Record<string, string> = {
   otherNameTaken: 'Another exercise already goes by one of those names.',
   notFound: 'This exercise is no longer in the library.',
   hasHistory: 'Kind can’t change once sets are logged with this exercise.',
+  badParts: 'A complex needs at least two parts, and a part can’t be another complex.',
 };
 
 /** The bar weight steps by half a kilogram, or a pound: bars come in odd weights. */
 const BAR_STEP = { kg: 0.5, lb: 1 } as const;
 
 /** What each slot of `snapshotOf` holds, in the same order, for the discard alert. */
-const SNAPSHOT_LABELS = ['name', 'other names', 'kind', 'equipment', 'primary muscles', 'secondary muscles', 'bar weight', 'dumbbells', 'load entry', 'bodyweight share', 'notes'] as const;
-const snapshotOf = (v: Staged) => JSON.stringify([v.name.trim(), cleanOtherNames(parseOtherNames(v.otherNames), v.name), v.kind, v.equipment, v.primary, v.secondary, v.barKg, v.dumbbells, v.loadEntry, v.bodyweightPercent, v.notes.trim()]);
+const SNAPSHOT_LABELS = ['name', 'other names', 'kind', 'equipment', 'primary muscles', 'secondary muscles', 'bar weight', 'dumbbells', 'load entry', 'bodyweight share', 'notes', 'parts'] as const;
+const snapshotOf = (v: Staged) => JSON.stringify([v.name.trim(), cleanOtherNames(parseOtherNames(v.otherNames), v.name), v.kind, v.equipment, v.primary, v.secondary, v.barKg, v.dumbbells, v.loadEntry, v.bodyweightPercent, v.notes.trim(), v.parts]);
 
 interface Staged {
   name: string;
@@ -67,6 +72,8 @@ interface Staged {
   /** The share of body weight it moves as a whole percent, or null for the usual one (`bodyweightFractionOf`). */
   bodyweightPercent: number | null;
   notes: string;
+  /** A complex's parts; empty for every other kind. */
+  parts: ComplexPart[];
 }
 
 /**
@@ -92,8 +99,10 @@ export function ExerciseEditorSheet({ visible, exerciseId, onClose }: Props) {
   const keyboardScroll = useKeyboardInsetScroll<ScrollView>({ ownsSheet: true });
 
   const [v, setV] = useState<Staged>({
-    name: '', otherNames: '', kind: 'weight_reps', equipment: 'barbell', primary: [], secondary: [], barKg: null, dumbbells: 2, loadEntry: null, bodyweightPercent: null, notes: '',
+    name: '', otherNames: '', kind: 'weight_reps', equipment: 'barbell', primary: [], secondary: [], barKg: null, dumbbells: 2, loadEntry: null, bodyweightPercent: null, notes: '', parts: [],
   });
+  // Whether the picker is open to add a part to a complex.
+  const [pickingPart, setPickingPart] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
   // Whether a set is logged on this device with the exercise: what a set
   // records is then fixed (`updateExercise` refuses it too).
@@ -114,6 +123,7 @@ export function ExerciseEditorSheet({ visible, exerciseId, onClose }: Props) {
       loadEntry: info.loadEntry,
       bodyweightPercent: info.bodyweightFraction == null ? null : Math.round(info.bodyweightFraction * 100),
       notes: info.notes,
+      parts: info.parts ? info.parts.map(p => ({ ...p })) : [],
     };
     setV(next);
     setRefusal(null);
@@ -148,6 +158,8 @@ export function ExerciseEditorSheet({ visible, exerciseId, onClose }: Props) {
         bodyweightFraction,
         name: v.name, otherNames, notes: v.notes, barKg: isPlateLoaded(v.equipment) ? v.barKg : null,
         kind: v.kind, equipment: v.equipment, primaryMuscles: v.primary, secondaryMuscles: v.secondary.filter(m => !v.primary.includes(m)),
+        // A complex's muscles and equipment are worked out from its parts by the store.
+        ...(v.kind === 'complex' ? { parts: v.parts } : {}),
       };
     const result = useWorkoutStore.getState().updateExercise(exerciseId, change);
     if (typeof result === 'string') {
@@ -223,7 +235,14 @@ export function ExerciseEditorSheet({ visible, exerciseId, onClose }: Props) {
           />
           <HelpText style={styles.hint}>Search and imports find the exercise by these names. Separate them with commas.</HelpText>
 
-          {!builtIn && (
+          {!builtIn && v.kind === 'complex' && (
+            <>
+              <Text style={styles.label}>Parts</Text>
+              <ComplexPartsEditor parts={v.parts} onChange={parts => patch({ parts })} onAddPart={() => setPickingPart(true)} />
+            </>
+          )}
+
+          {!builtIn && v.kind !== 'complex' && (
             <>
               <Text style={styles.label}>What a set records</Text>
               <SegmentedControl
@@ -366,6 +385,17 @@ export function ExerciseEditorSheet({ visible, exerciseId, onClose }: Props) {
           )}
         </ScrollView>
       </View>
+      {/* Inside this sheet's own Modal, since two sheets presented side by side never both appear. */}
+      <ExercisePickerSheet
+        visible={visible && pickingPart}
+        onClose={() => setPickingPart(false)}
+        hideComplexes
+        onPick={id => {
+          const part = blankPart(id);
+          const field = setFieldsFor(catalogExercise(exercises, id)?.kind ?? 'weight_reps').find(f => f !== 'weight') ?? 'reps';
+          setV(prev => ({ ...prev, parts: [...prev.parts, { ...part, ...(field === 'reps' ? { reps: 10 } : field === 'duration' ? { durationSeconds: 30 } : { distanceM: 20 }) }] }));
+        }}
+      />
     </SheetModal>
   );
 }

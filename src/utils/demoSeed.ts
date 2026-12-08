@@ -3855,6 +3855,26 @@ function seedWorkouts(today: Date): void {
     { exerciseId: 'lib:push-up', restSeconds: 60, progression: null, targets: [{ kind: 'working', repsMin: 10, repsMax: 15 }, { kind: 'working', repsMin: 10, repsMax: 15 }] },
   ]);
   if (typeof hotel !== 'string') useWorkoutStore.getState().updateRoutine(hotel.id, { groupName: 'Travel', archived: true });
+  // A complex, the way a trainer hands one over: 12 squats, a carry, 12 more squats as one round, in a
+  // routine so starting it lays out the rounds. No finished workout, which would move the seeded session
+  // counts and training days the Mood and Stats seeds are measured against.
+  const eagles = workouts.addExercise({
+    name: 'Eagles',
+    kind: 'complex',
+    equipment: 'other',
+    primaryMuscles: [],
+    notes: 'Squat, carry, squat, without putting the weight down.',
+    parts: [
+      { exerciseId: 'lib:goblet-squat', weightKg: null, reps: 12, durationSeconds: null, distanceM: null },
+      { exerciseId: 'lib:farmers-carry', weightKg: null, reps: null, durationSeconds: null, distanceM: 12 },
+      { exerciseId: 'lib:goblet-squat', weightKg: null, reps: 12, durationSeconds: null, distanceM: null },
+    ],
+  });
+  if (typeof eagles !== 'string') {
+    workouts.addRoutine('Eagles', [
+      { exerciseId: eagles.id, restSeconds: 120, progression: null, targets: [{ kind: 'working', repsMin: null, repsMax: null }, { kind: 'working', repsMin: null, repsMax: null }, { kind: 'working', repsMin: null, repsMax: null }] },
+    ]);
+  }
   if (programId) {
     // Six weeks at first; made eight three weeks in (below), so the program's
     // History has two versions to compare.

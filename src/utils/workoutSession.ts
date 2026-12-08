@@ -1,4 +1,5 @@
 import type {
+  ComplexPart,
   ExerciseKind,
   RoutineSetTarget,
   WorkoutRoutine,
@@ -8,6 +9,7 @@ import type {
 } from '../types';
 import type { WeightUnit } from './weightLog';
 import { formatRestSeconds, formatWeightNumber, formatWeightWithUnit } from './workoutData';
+import { roundPartsFor } from './workoutComplex';
 
 /**
  * The live workout's rules: which set is next, where the screen goes after a
@@ -485,6 +487,8 @@ export function setFieldsFor(kind: ExerciseKind): SetField[] {
     case 'duration': return ['duration'];
     case 'distance': return ['distance'];
     case 'weight_distance': return ['weight', 'distance'];
+    // A round's values are its parts', each with its own exercise's fields (`workoutComplex.ts`).
+    case 'complex': return [];
   }
 }
 
@@ -553,6 +557,9 @@ export function formatSetLine(
     case 'weight_distance':
       if (w !== null && set.distanceM !== null) return `${w} × ${formatDistance(set.distanceM)}`;
       return set.distanceM !== null ? formatDistance(set.distanceM) : w;
+    // Read a round with `formatComplexRound`, which has the part exercises' kinds.
+    case 'complex':
+      return null;
   }
 }
 
@@ -619,6 +626,8 @@ export interface PlannedSetValues {
   durationSeconds: number | null;
   distanceM: number | null;
   supersetKey: string | null;
+  /** A complex's round: what each part was planned or came to. Absent for every other exercise. */
+  parts?: ComplexPart[] | null;
 }
 
 /**
@@ -635,7 +644,18 @@ export function plannedSetsFor(
   item: { targets: readonly RoutineSetTarget[]; supersetKey?: string | null; warmupRamp?: boolean },
   previous: readonly WorkoutSet[],
   ramp?: (workingKg: number | null) => readonly { kg: number; reps: number }[],
+  /** The parts of a complex exercise: each target then lays out one round of them (`roundPartsFor`). */
+  complexParts?: readonly ComplexPart[] | null,
 ): PlannedSetValues[] {
+  if (complexParts) {
+    const matchedRounds = matchPrevious(item.targets.map((t, i) => ({ id: String(i), kind: t.kind })), previous);
+    return item.targets.map((t, i): PlannedSetValues => ({
+      kind: t.kind === 'warmup' ? 'working' : t.kind,
+      weightKg: null, reps: null, durationSeconds: null, distanceM: null,
+      supersetKey: item.supersetKey ?? null,
+      parts: roundPartsFor(complexParts, matchedRounds.get(String(i))?.parts),
+    }));
+  }
   const matched = matchPrevious(item.targets.map((t, i) => ({ id: String(i), kind: t.kind })), previous);
   const planned = item.targets.map((t, i): PlannedSetValues => {
     const last = matched.get(String(i)) ?? null;
@@ -697,6 +717,7 @@ export function repeatedSets(sets: readonly WorkoutSet[]): PlacedPlannedSet[] {
         durationSeconds: s.durationSeconds,
         distanceM: s.distanceM,
         supersetKey: s.supersetKey,
+        ...(s.parts ? { parts: s.parts } : {}),
       },
     }));
   });
@@ -713,7 +734,7 @@ export function plannedSetsFromHistory(previous: readonly WorkoutSet[]): Planned
   }
   return previous.map(s => ({
     kind: carriedKind(s.kind), weightKg: s.weightKg, reps: s.reps, durationSeconds: s.durationSeconds,
-    distanceM: s.distanceM, supersetKey: null,
+    distanceM: s.distanceM, supersetKey: null, ...(s.parts ? { parts: s.parts } : {}),
   }));
 }
 
@@ -734,6 +755,7 @@ export function copyLastSet(exerciseSets: readonly WorkoutSet[]): PlannedSetValu
     durationSeconds: last.durationSeconds,
     distanceM: last.distanceM,
     supersetKey: last.supersetKey,
+    ...(last.parts ? { parts: last.parts } : {}),
   };
 }
 

@@ -792,6 +792,8 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/workMode.ts` — WorkMode, DEFAULT_WORK_MODE, workModeHasPicks, workModeActive, matchesWorkMode, filterByWorkMode, parseWorkMode, togglePick, workModeCategory, categoryInWorkMode, +2 more
 - `src/utils/workoutBodyweight.ts` — WORKOUT_BODYWEIGHT_RANGE_KG, parseWorkoutBodyweightKg
 - `src/utils/workoutCell.ts` — setFieldMax, parseRepsTarget, parseSetCell, typedTickValues
+- `src/utils/workoutComplex.ts` — COMPLEX_PARTS_MAX, isComplexKind, readParts, blankPart, partsProblem, roundPartsFor, withPart, matchesPlan
+- `src/utils/workoutComplexText.ts` — formatComplexRound, formatPartTarget, roundIsFilled
 - `src/utils/workoutCsv.ts` — ImportSource, ImportedSet, ImportedSession, CsvParseResult, SkippedRows, describeSkipped, ParseOptions, parseCsv, readCsv, parseImportDate, +35 more
 - `src/utils/workoutData.ts` — EXERCISE_KINDS, FREE_EQUIPMENT, ACCESSORY_EQUIPMENT, BENCH_EQUIPMENT, STRENGTH_MACHINES, CARDIO_MACHINES, EXERCISE_EQUIPMENT, machineParent, EquipmentGroup, equipmentGroup, +44 more
 - `src/utils/workoutDraft.ts` — DescribeMode, DESCRIBE_MAX_LENGTH, MAX_DRAFT_EXERCISES, DraftSet, DraftExercise, WorkoutDraft, readWorkoutDraft, draftNames, newExerciseFor, RoutineDraft, +10 more

@@ -496,6 +496,7 @@ export function LogPastWorkoutSheet({ visible, onClose, onDescribed }: Props) {
           onPickMany={addExercises}
           addedIds={exercises.map(e => e.exerciseId)}
           addedLabel="In workout"
+          hideComplexes
         />
         <DescribeWorkoutSheet
           visible={visible && describing}

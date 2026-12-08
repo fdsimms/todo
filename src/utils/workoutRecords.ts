@@ -103,6 +103,9 @@ export function setVolume(set: Pick<WorkoutSet, 'weightKg' | 'reps' | 'durationS
     case 'distance':
     case 'weight_distance':
       return set.distanceM;
+    // A round's figures sit in its parts, which aren't a lift of their own (docs/arch/workouts.md, "Complexes").
+    case 'complex':
+      return null;
   }
 }
 
@@ -177,6 +180,7 @@ export function volumeUnit(kind: ExerciseKind): VolumeUnit {
     case 'duration': return 'seconds';
     case 'distance':
     case 'weight_distance': return 'm';
+    case 'complex': return 'reps';
   }
 }
 
@@ -329,6 +333,7 @@ function bestFigure(set: WorkoutSet, kind: ExerciseKind): number | null {
     case 'assisted_reps': return set.reps !== null && set.reps > 0 ? set.reps : null;
     case 'duration': return set.durationSeconds !== null && set.durationSeconds > 0 ? set.durationSeconds : null;
     case 'distance': return set.distanceM !== null && set.distanceM > 0 ? set.distanceM : null;
+    case 'complex': return null;
   }
 }
 

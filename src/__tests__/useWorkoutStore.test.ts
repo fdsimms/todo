@@ -2502,3 +2502,78 @@ describe('routine and program history', () => {
     expect(Object.keys(state().programVersions[0].routineVersionIds).sort()).toEqual(made.routines.map(r => r.id).sort());
   });
 });
+
+describe('complexes', () => {
+  const SQUAT = 'lib:goblet-squat';
+  const CARRY = 'lib:farmers-carry';
+  const plan = [
+    { exerciseId: SQUAT, weightKg: null, reps: 12, durationSeconds: null, distanceM: null },
+    { exerciseId: CARRY, weightKg: null, reps: null, durationSeconds: null, distanceM: 12 },
+    { exerciseId: SQUAT, weightKg: null, reps: 12, durationSeconds: null, distanceM: null },
+  ];
+  const eagles = () => ok(state().addExercise({
+    name: 'Eagles', kind: 'complex', equipment: 'barbell', primaryMuscles: [], parts: plan,
+  }));
+
+  it('takes its muscles and equipment from its parts and reads back after a reload', () => {
+    const e = eagles();
+    expect(e.equipment).toBe('other');
+    expect(e.primaryMuscles.length).toBeGreaterThan(0);
+    reload();
+    expect(catalogExercise(state().exercises, e.id)?.parts).toEqual(plan);
+  });
+
+  it('refuses too few parts and a part that is itself a complex', () => {
+    expect(state().addExercise({ name: 'One', kind: 'complex', equipment: 'other', primaryMuscles: [], parts: [plan[0]] })).toBe('badParts');
+    expect(state().addExercise({ name: 'None', kind: 'complex', equipment: 'other', primaryMuscles: [] })).toBe('badParts');
+    const e = eagles();
+    const nested = [{ ...plan[0], exerciseId: e.id }, plan[1]];
+    expect(state().addExercise({ name: 'Nested', kind: 'complex', equipment: 'other', primaryMuscles: [], parts: nested })).toBe('badParts');
+  });
+
+  it('can have its parts replaced, but never changes into another kind or back', () => {
+    const e = eagles();
+    const edited = ok(state().updateExercise(e.id, { parts: [plan[0], plan[1]] }));
+    expect(edited.parts).toHaveLength(2);
+    expect(state().updateExercise(e.id, { parts: [plan[0]] })).toBe('badParts');
+    expect(state().updateExercise(e.id, { kind: 'weight_reps' })).toBe('badParts');
+    const plain = ok(state().addExercise({ name: 'Plain', kind: 'weight_reps', equipment: 'barbell', primaryMuscles: ['chest'] }));
+    expect(state().updateExercise(plain.id, { kind: 'complex', parts: plan })).toBe('badParts');
+  });
+
+  it('lays out one row per round from a routine, with last time\'s weights on the same part', () => {
+    const e = eagles();
+    const routine = ok(state().addRoutine('Legs', [
+      { exerciseId: e.id, supersetKey: null, restSeconds: null, progression: null, targets: [
+        { kind: 'working', repsMin: null, repsMax: null }, { kind: 'working', repsMin: null, repsMax: null },
+      ] },
+    ]));
+    const first = ok(state().startSession({ routineId: routine.id }));
+    const rounds = state().loadSets(first.id);
+    expect(rounds).toHaveLength(2);
+    expect(rounds[0].parts?.map(p => [p.exerciseId, p.reps, p.distanceM])).toEqual([[SQUAT, 12, null], [CARRY, null, 12], [SQUAT, 12, null]]);
+    // Ticked at 20 / 32 / 18 kg, one round is one set row.
+    ok(state().editSet(first.id, rounds[0].id, {
+      parts: [{ ...plan[0], weightKg: 20 }, { ...plan[1], weightKg: 32 }, { ...plan[2], weightKg: 18 }],
+      completedAt: new Date().toISOString(),
+    }));
+    ok(finish(first.id));
+    const again = ok(state().startSession({ routineId: routine.id }));
+    const next = state().loadSets(again.id);
+    expect(next[0].parts?.map(p => p.weightKg)).toEqual([20, 32, 18]);
+    // A round with nothing last time starts with no weight.
+    expect(next[1].parts?.map(p => p.weightKg)).toEqual([null, null, null]);
+    // Rows keep their parts through a reload, and a plain set keeps none.
+    reload();
+    expect(dbGetWorkoutSets(first.id)[0].parts).toHaveLength(3);
+    expect(dbGetWorkoutSets(first.id).every(s => s.weightKg === null && s.reps === null)).toBe(true);
+  });
+
+  it('adds a round like the last one', () => {
+    const e = eagles();
+    const s = ok(state().startSession());
+    ok(state().logSet(s.id, { exerciseId: e.id, completedAt: null, parts: plan }));
+    const added = ok(state().addPlannedSet(s.id, e.id));
+    expect(added.parts).toEqual(plan);
+  });
+});

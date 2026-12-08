@@ -61,7 +61,8 @@ describe('the built-in exercise library', () => {
   });
 
   it('covers every kind of thing a set records', () => {
-    expect(new Set(EXERCISE_LIBRARY.map(e => e.kind))).toEqual(new Set(EXERCISE_KINDS));
+    // A complex is always the person's own, so the library has none.
+    expect(new Set(EXERCISE_LIBRARY.map(e => e.kind))).toEqual(new Set(EXERCISE_KINDS.filter(k => k !== 'complex')));
   });
 
   it('tells a built-in id by its prefix, whether or not this build has it', () => {

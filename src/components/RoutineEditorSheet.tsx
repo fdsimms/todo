@@ -877,6 +877,8 @@ function ItemControls({
         )}
       </View>
 
+      {/* A complex has no weight and reps of its own to move on, so there is nothing to propose. */}
+      {kind !== 'complex' && (
       <View style={styles.section}>
         <View>
           <View style={styles.capRow}>
@@ -920,6 +922,7 @@ function ItemControls({
           )}
         </View>
       </View>
+      )}
 
       <View style={styles.section}>
         <View style={styles.kv}>

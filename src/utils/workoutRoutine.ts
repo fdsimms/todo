@@ -88,7 +88,8 @@ const clampCount = (n: number) => Math.max(0, Math.min(MAX_ROUTINE_SETS, Math.ro
 export function defaultTargets(kind: ExerciseKind): RoutineSetTarget[] {
   const one: RoutineSetTarget = kind === 'duration'
     ? { kind: 'working', repsMin: null, repsMax: null, durationSeconds: 30 }
-    : kind === 'distance' || kind === 'weight_distance'
+    // A complex's figures are its parts', so a round has no reps target of its own.
+    : kind === 'distance' || kind === 'weight_distance' || kind === 'complex'
       ? { kind: 'working', repsMin: null, repsMax: null }
       : { kind: 'working', repsMin: 8, repsMax: 12 };
   return [one, { ...one }, { ...one }];
@@ -553,7 +554,8 @@ export function describeSets(item: Pick<WorkoutRoutineItem, 'targets'>, kind: Ex
   const n = shape.workingSets;
   const parts: string[] = [];
   if (n > 0) {
-    if (kind === 'duration' && shape.durationSeconds !== null) parts.push(`${n} × ${formatRestSeconds(shape.durationSeconds)}`);
+    if (kind === 'complex') parts.push(`${n} ${n === 1 ? 'round' : 'rounds'}`);
+    else if (kind === 'duration' && shape.durationSeconds !== null) parts.push(`${n} × ${formatRestSeconds(shape.durationSeconds)}`);
     else if (kind !== 'duration' && kind !== 'distance' && kind !== 'weight_distance' && shape.repsMin !== null) {
       const reps = shape.repsMax !== null && shape.repsMax !== shape.repsMin
         ? `${shape.repsMin}–${shape.repsMax}`

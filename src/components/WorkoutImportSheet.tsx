@@ -512,6 +512,7 @@ export function WorkoutImportSheet({ visible, onClose, fileText = '', described 
             if (picking) setChoices(prev => ({ ...prev, [picking]: { kind: 'exercise', exerciseId: id } }));
             setPicking(null);
           }}
+          hideComplexes
         />
       </View>
     </SheetModal>
