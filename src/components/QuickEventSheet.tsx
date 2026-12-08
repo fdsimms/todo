@@ -135,6 +135,7 @@ import { alertFailedWithSettings } from '../utils/permissionAlert';
 import { RotatingChevron } from './RotatingChevron';
 import { isDemoModeActive } from '../utils/demoState';
 import { TITLE_MAX_LENGTH, type QuickEventSeed } from '../types';
+import { PLACEHOLDER_MINUTES } from '../utils/dayTimeline';
 import { TextField } from './TextField';
 import { BUTTON_LABEL } from '../copy/shared';
 import { confirmDiscard } from '../utils/confirmDiscard';
@@ -454,9 +455,13 @@ export function QuickEventSheet({ visible, onClose, seed, editing, onSaved, onDe
     setStartOverride(
       seed?.start ?? (seed?.day ? defaultNewEventSpan(seed.day, getCurrentDayStart(), new Date()).start : null)
     );
-    if (seed?.start && seed.end && seed.end > seed.start) {
-      setDurationPick(Math.round((seed.end.getTime() - seed.start.getTime()) / 60000));
-    }
+    // A span the size of the timeline's placeholder is what a tap or a bare hold
+    // starts at, not a length chosen, so a saved or remembered event can still
+    // set its own (`seedPlaceholderMinutes` stands in when none does).
+    const seededMinutes = seed?.start && seed.end && seed.end > seed.start
+      ? Math.round((seed.end.getTime() - seed.start.getTime()) / 60000)
+      : null;
+    if (seededMinutes !== null && seededMinutes !== PLACEHOLDER_MINUTES) setDurationPick(seededMinutes);
     setAllDay(seed?.allDay === true);
     setOriginal(null);
     setOriginalNotesField('');
@@ -597,9 +602,13 @@ export function QuickEventSheet({ visible, onClose, seed, editing, onSaved, onDe
   const recalled = !isEditing && memoryKey && memoryKey !== memoryDismissedKey
     ? (savedEventMatch ? savedEventRecall(savedEventMatch, calendars, remembered?.calendarId ?? null) : remembered)
     : null;
-  // Typed length, then one kept from the line, then last time's, then an hour.
+  // Typed length, then one kept from the line, then last time's, then the
+  // placeholder a tapped slot opened with, then an hour.
+  const seedPlaceholderMinutes = seed?.start && seed.end && seed.end.getTime() - seed.start.getTime() === PLACEHOLDER_MINUTES * 60000
+    ? PLACEHOLDER_MINUTES
+    : null;
   const effectiveDuration =
-    draft.durationMinutes ?? durationPick ?? recalled?.durationMinutes ?? DEFAULT_EVENT_MINUTES;
+    draft.durationMinutes ?? durationPick ?? recalled?.durationMinutes ?? seedPlaceholderMinutes ?? DEFAULT_EVENT_MINUTES;
   const calendarEvents = useCalendarStore(s => s.events);
   const calendarWindowStart = useCalendarStore(s => s.windowStart);
   const calendarWindowEnd = useCalendarStore(s => s.windowEnd);
