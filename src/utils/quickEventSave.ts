@@ -82,6 +82,15 @@ export function describeAlert(minutes: number | null, allDay = false): string {
   return `${n} ${unit}${unit !== 'min' && n !== 1 ? 's' : ''} before`;
 }
 
+/**
+ * True when an alert (minutes before the start) fires after the arrival time,
+ * so with "Arrive 30 min early" a 10 min alert rings 20 minutes too late. A late
+ * arrival (negative) and an all-day event have no such conflict.
+ */
+export function alertAfterArrival(alertMinutes: number | null, arriveEarlyMinutes: number, allDay: boolean): boolean {
+  return !allDay && alertMinutes !== null && arriveEarlyMinutes > 0 && alertMinutes < arriveEarlyMinutes;
+}
+
 /** The alert choices the chip's picker offers. A typed "alert 3h" still works; it just isn't listed. */
 export const ALERT_CHOICES: readonly number[] = [0, 5, 10, 15, 30, 60, 120, 1440];
 
