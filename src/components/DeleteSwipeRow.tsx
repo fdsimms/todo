@@ -11,7 +11,10 @@ import { BUTTON_LABEL } from '../copy/shared';
 const PANEL_WIDTH = 80;
 
 interface Props {
-  /** Runs on a tap of the panel. The caller asks first (`confirmDelete`). */
+  /**
+   * Runs when a swipe passes halfway and lets go, and on a tap of the panel.
+   * The caller must ask first (`confirmDelete`): a swipe reaches it directly.
+   */
   onDelete: () => void;
   /** The panel's word. Defaults to Delete; a row that offers a choice says Remove. */
   label?: string;
@@ -30,15 +33,19 @@ interface Props {
  * A row whose only swipe is a red Delete panel behind a left swipe, for a list
  * with no bulk mode and nothing else to offer (the alarms on Alarms & Reminders).
  *
- * Like `RoutineSwipeRow`, **nothing commits on a swipe**: the panel stays open
- * and deletes on a tap, because a full swipe that deletes by accident is what
- * `SwipeableRow`'s "nothing destructive on a swipe" rule is there to prevent.
- * That is also why this is not a `SwipeableRow`, whose panels run on release.
+ * **A swipe past halfway runs `onDelete` on release**, the way a row on Today
+ * enters selection mode, and the row springs straight back (`springBackOnOpen`).
+ * That is safe only because every caller's `onDelete` is a question
+ * (`confirmDelete`), never the deletion itself; it is also why a panel left
+ * open to be tapped is no longer needed. It is not a `SwipeableRow`, whose
+ * panels are fixed actions that don't include a red Delete.
  */
 export function DeleteSwipeRow({ onDelete, label = BUTTON_LABEL.delete, accessibilityLabel, enabled = true, style, faceColor, children }: Props) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const ref = useRef<Swipeable>(null);
+  // One ask per swipe: Swipeable can report the open more than once.
+  const committed = useRef(false);
 
   const renderRight = () => (
     <TouchableOpacity
@@ -65,6 +72,17 @@ export function DeleteSwipeRow({ onDelete, label = BUTTON_LABEL.delete, accessib
         overshootRight={false}
         friction={2}
         enabled={enabled}
+        onSwipeableOpenStartDrag={() => { committed.current = false; }}
+        // `direction` names the panel that would open, so 'right' is a left swipe.
+        // The ask runs a frame after the release so the spring back starts first
+        // (see `commitAfterFrame` in SwipeableRow).
+        onSwipeableWillOpen={() => {
+          if (committed.current) return;
+          committed.current = true;
+          haptics.impactLight();
+          requestAnimationFrame(onDelete);
+        }}
+        springBackOnOpen
         childrenContainerStyle={{ backgroundColor: faceColor }}
       >
         {children}
