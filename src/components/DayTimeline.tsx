@@ -695,7 +695,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     position: 'absolute',
     left: 0,
     right: spacing.xs,
-    borderRadius: radius.sm,
+    borderRadius: radius.event,
     backgroundColor: colors.accentSubtle,
     paddingHorizontal: spacing.xsm,
     paddingVertical: 3,
@@ -710,7 +710,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     color: colors.accentText,
   },
   block: {
-    borderRadius: radius.sm,
+    borderRadius: radius.event,
     paddingHorizontal: spacing.xsm,
     paddingVertical: 3,
     overflow: 'hidden',

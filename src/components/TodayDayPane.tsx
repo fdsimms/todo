@@ -101,7 +101,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   bar: { marginTop: spacing.smd },
   summary: { color: colors.textSecondary, fontSize: font.sm, marginTop: spacing.smd },
   allDay: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xsm, marginBottom: spacing.smd },
-  allDayChip: { backgroundColor: colors.accentSubtle, borderRadius: radius.sm, paddingHorizontal: spacing.sm, paddingVertical: spacing.xxs, maxWidth: '100%' },
+  allDayChip: { backgroundColor: colors.accentSubtle, borderRadius: radius.event, paddingHorizontal: spacing.sm, paddingVertical: spacing.xxs, maxWidth: '100%' },
   allDayText: { color: colors.text, fontSize: font.sm },
   hour: { flexDirection: 'row', alignItems: 'flex-start', minHeight: 36, gap: spacing.smd },
   hourNext: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.separator },

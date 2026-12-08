@@ -815,7 +815,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   },
   allDayChip: {
     marginHorizontal: 2,
-    borderRadius: radius.sm,
+    borderRadius: radius.event,
     paddingHorizontal: spacing.xsm,
     paddingVertical: 3,
   },
@@ -846,7 +846,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     textAlign: 'center',
   },
   untimedChip: {
-    borderRadius: radius.sm,
+    borderRadius: radius.event,
     paddingHorizontal: spacing.xsm,
     paddingVertical: 3,
     backgroundColor: colors.bgSecondary,
@@ -923,7 +923,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   },
   block: {
     position: 'absolute',
-    borderRadius: radius.sm,
+    borderRadius: radius.event,
     paddingHorizontal: 3,
     paddingVertical: 2,
     overflow: 'hidden',
@@ -1025,7 +1025,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     position: 'absolute',
     left: 0,
     right: 0,
-    borderRadius: radius.sm,
+    borderRadius: radius.event,
     zIndex: 1000,
     backgroundColor: colors.accentSubtle,
     paddingHorizontal: 4,
