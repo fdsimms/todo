@@ -598,3 +598,19 @@ describe('parseQuickEvent, trip, calendar and availability clauses', () => {
     });
   });
 });
+
+describe('alertAfterArrival', () => {
+  const { alertAfterArrival } = require('../utils/quickEventSave');
+  it('flags an alert shorter than the arrive buffer', () => {
+    expect(alertAfterArrival(10, 30, false)).toBe(true);
+  });
+  it('allows an alert at or before the arrival time', () => {
+    expect(alertAfterArrival(30, 30, false)).toBe(false);
+    expect(alertAfterArrival(60, 30, false)).toBe(false);
+  });
+  it('ignores no alert, late arrival and all-day events', () => {
+    expect(alertAfterArrival(null, 30, false)).toBe(false);
+    expect(alertAfterArrival(0, -10, false)).toBe(false);
+    expect(alertAfterArrival(0, 30, true)).toBe(false);
+  });
+});

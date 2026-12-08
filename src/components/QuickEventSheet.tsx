@@ -42,6 +42,7 @@ import { useSettingsStore } from '../store/useSettingsStore';
 import {
   TRAVEL_MODE_LABELS,
   TRAVEL_SKIP_KEY,
+  arriveClockFor,
   describeArrivalWithClock,
   travelArrivePickerOptions,
   originCandidates,
@@ -91,7 +92,7 @@ import {
   writeQuickEventDefaults,
   type EventAvailability,
 } from '../utils/quickEventDefaults';
-import { ALERT_CHOICES, alertMinutesFromOffset, describeAlert, quickEventSaveFields } from '../utils/quickEventSave';
+import { ALERT_CHOICES, alertAfterArrival, alertMinutesFromOffset, describeAlert, quickEventSaveFields } from '../utils/quickEventSave';
 import {
   getCalendarPermission,
   listWritableCalendars,
@@ -1696,6 +1697,25 @@ export function QuickEventSheet({ visible, onClose, seed, editing, onSaved, onDe
           )}
 
           {section('Details', detailRows)}
+
+          {travelRowsShown && !travelRowsLocked && !effectiveTravelSkip && effectiveStart
+            && alertAfterArrival(effectiveAlert, shownArriveEarly, allDay) && (
+            <View style={styles.placeOffer}>
+              <InlineAction
+                icon="notifications-outline"
+                label={`Alert at ${formatTimeOfDay(arriveClockFor(effectiveStart, shownArriveEarly), use24Hour)}`}
+                variant="neutral"
+                onPress={() => {
+                  if (draft.alertSpan) cutFromLine(draft.alertSpan);
+                  setAlertPick(shownArriveEarly);
+                }}
+                accessibilityLabel="Move the alert to the arrival time"
+              />
+              <Text style={styles.placeOfferText}>
+                The alert is set for {formatTimeOfDay(addMinutes(effectiveStart, -(effectiveAlert ?? 0)), use24Hour)}, after you should arrive.
+              </Text>
+            </View>
+          )}
 
           {canFavorite && (
             <View style={styles.placeOffer}>
