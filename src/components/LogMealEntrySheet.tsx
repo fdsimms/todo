@@ -139,6 +139,7 @@ export function LogMealEntrySheet() {
   const logSavedMeal = useSavedMealsStore(s => s.logMeal);
   const removeSavedMeal = useSavedMealsStore(s => s.removeMeal);
   const replaceSavedMealItems = useSavedMealsStore(s => s.replaceItems);
+  const renameSavedMeal = useSavedMealsStore(s => s.renameMeal);
   const [savedMealsOpen, setSavedMealsOpen] = useState(false);
   // An id, so the review reads the store's current copy after "Save changes to
   // this meal" rewrites it. `reviewHost` says which sheet it is raised from:
@@ -173,6 +174,7 @@ export function LogMealEntrySheet() {
       at={pending ? mealInstant(pending.dayKey) : new Date()}
       onLog={(items, chosenSlot) => logSaved({ ...shownReviewMeal, items }, chosenSlot)}
       onSaveChanges={items => replaceSavedMealItems(shownReviewMeal.id, items)}
+      onRenameMeal={name => renameSavedMeal(shownReviewMeal.id, name)}
       onClose={() => setReviewMealId(null)}
     />
   );

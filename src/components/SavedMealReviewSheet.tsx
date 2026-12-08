@@ -8,6 +8,7 @@ import { InlineAction } from './InlineAction';
 import { LazySheet } from './LazySheet';
 import { FoodLogEntrySheet } from './FoodLogEntrySheet';
 import { TextField } from './TextField';
+import { NameSheet, type NameRequest } from './NameSheet';
 import { SegmentedControl } from './SegmentedControl';
 import { MealPickerRow } from './MealPickerRow';
 import { UNIT_OPTIONS, amountRefusal, amountText, countFromTyped, countRefusal, factorFromTyped, type AmountUnit } from './EstimateAmountSheet';
@@ -75,6 +76,8 @@ interface Props {
   onLog: (items: SavedMealItem[], slot: MealSlot | null) => void;
   /** Makes the reviewed items the saved meal's items. Returns whether it was saved. */
   onSaveChanges: (items: SavedMealItem[]) => boolean;
+  /** Renames the saved meal at once, as "Rename meal" is confirmed. Nothing is staged for it. */
+  onRenameMeal: (name: string) => void;
   onClose: () => void;
 }
 
@@ -138,7 +141,7 @@ function LinePlateWeighIn({ scaleText, onTareChange }: { scaleText: string; onTa
   return <CookwareWeighIn weighIn={weighIn} scaleText={scaleText} surface="card" noun="plate" />;
 }
 
-export function SavedMealReviewSheet({ visible, meal, slot, at, onLog, onSaveChanges, onClose }: Props) {
+export function SavedMealReviewSheet({ visible, meal, slot, at, onLog, onSaveChanges, onRenameMeal, onClose }: Props) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const keyboardScroll = useKeyboardInsetScroll<ScrollView>({ ownsSheet: true });
@@ -167,6 +170,8 @@ export function SavedMealReviewSheet({ visible, meal, slot, at, onLog, onSaveCha
   const [estimateTyped, setEstimateTyped] = useState<Record<string, string>>({});
   const [estimateUnits, setEstimateUnits] = useState<Record<string, AmountUnit>>({});
   const [pickTarget, setPickTarget] = useState<PickTarget | null>(null);
+  /** The open rename card, for a food or for the meal itself. */
+  const [naming, setNaming] = useState<NameRequest | null>(null);
   const nextKey = useRef(0);
   /** Which meal this log lands in. Starts as the host's slot; picking one here never counts as an edit to the meal. */
   const [chosenSlot, setChosenSlot] = useState<MealSlot | null>(slot);
@@ -182,6 +187,7 @@ export function SavedMealReviewSheet({ visible, meal, slot, at, onLog, onSaveCha
     setEstimateTyped({});
     setEstimateUnits({});
     setPickTarget(null);
+    setNaming(null);
     setChosenSlot(slot);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible, meal.id]);
@@ -314,6 +320,31 @@ export function SavedMealReviewSheet({ visible, meal, slot, at, onLog, onSaveCha
   const addToList = (itemId: string) => {
     haptics.tap();
     addExistingMany([itemId], { listId: null });
+  };
+
+  /**
+   * A food's name, changed for this log. It stages like an amount: Log writes
+   * the entry under the new name and "Save changes to this meal" keeps it.
+   */
+  const renameLine = (line: ReviewLine) => {
+    setNaming({
+      title: 'Rename food',
+      initial: line.item.label,
+      placeholder: 'Food name',
+      refusal: () => null,
+      onSave: typed => setItem(line.key, { ...line.item, label: typed }),
+    });
+  };
+
+  /** The saved meal's name. Written at once, since the sheet has no staged state for it. */
+  const renameMeal = () => {
+    setNaming({
+      title: 'Rename meal',
+      initial: meal.name,
+      placeholder: 'Meal name',
+      refusal: () => null,
+      onSave: onRenameMeal,
+    });
   };
 
   const kept = lines.filter(l => !l.removed);
@@ -615,6 +646,15 @@ export function SavedMealReviewSheet({ visible, meal, slot, at, onLog, onSaveCha
                       onPress={() => { haptics.tap(); setPickTarget({ kind: 'replace', key: line.key }); }}
                     />
                   )}
+                  {!line.removed && (
+                    <InlineAction
+                      label="Rename"
+                      icon="pencil-outline"
+                      variant="neutral"
+                      onPress={() => { haptics.tap(); renameLine(line); }}
+                      accessibilityLabel={`Rename ${line.item.label}`}
+                    />
+                  )}
                   <InlineAction
                     label={line.removed ? 'Put back' : line.fromMeal ? 'Leave out' : 'Remove'}
                     icon={line.removed ? 'arrow-undo-outline' : 'close-outline'}
@@ -671,6 +711,16 @@ export function SavedMealReviewSheet({ visible, meal, slot, at, onLog, onSaveCha
             </Text>
           </View>
 
+          <View style={styles.renameRow}>
+            <InlineAction
+              label="Rename meal"
+              icon="pencil-outline"
+              variant="neutral"
+              surface="page"
+              onPress={() => { haptics.tap(); renameMeal(); }}
+            />
+          </View>
+
           {changed && kept.length > 0 && (
             <View style={styles.saveBack}>
               <InlineAction
@@ -681,7 +731,7 @@ export function SavedMealReviewSheet({ visible, meal, slot, at, onLog, onSaveCha
                 onPress={handleSaveChanges}
               />
               <Text style={styles.saveBackHint}>
-                Replaces the foods and amounts in “{meal.name}” with the ones above.
+                Replaces the foods, names and amounts in “{meal.name}” with the ones above. Nothing is logged.
               </Text>
             </View>
           )}
@@ -697,6 +747,7 @@ export function SavedMealReviewSheet({ visible, meal, slot, at, onLog, onSaveCha
             onClose={() => setPickTarget(null)}
           />
         </LazySheet>
+        <NameSheet request={naming} onClose={() => setNaming(null)} />
         <NumberPadAccessory onOperator={amountOperators.onOperator} />
       </View>
     </SheetModal>
@@ -768,6 +819,7 @@ function makeStyles(colors: Colors) {
       borderTopColor: colors.separator,
     },
     summaryText: { color: colors.textSecondary, fontSize: font.sm },
+    renameRow: { flexDirection: 'row', marginTop: spacing.smd },
     saveBack: { marginTop: spacing.md, alignItems: 'flex-start' },
     saveBackHint: { color: colors.textSecondary, fontSize: font.sm, marginTop: spacing.xs },
   });
