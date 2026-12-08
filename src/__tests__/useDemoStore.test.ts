@@ -5530,9 +5530,10 @@ describe('demo seed — groceries, recipes, meals and the fridge', () => {
     expect(rec.map(t => t.title).sort()).toEqual(['Line up an album for Brittany', 'Recordmendations: In Rainbows by Radiohead']);
     expect(rec.map(t => t.generatedSourceId).sort()).toEqual([`listen:${today}:demo-friends`, `pick:${today}:demo-us`]);
     for (const task of rec) {
-      expect(task.linkUrl).toBe('recordmendations://');
       expect(task.category).toBe('Personal');
     }
+    expect(rec.find(t => t.generatedSourceId?.startsWith('listen:'))!.linkUrl).toBe('https://open.spotify.com/search/Radiohead%20In%20Rainbows');
+    expect(rec.find(t => t.generatedSourceId?.startsWith('pick:'))!.linkUrl).toBe('recordmendations://');
     expect(settings.recordmendationsTaskCategory).toBe('Personal');
     expect(settings.recordmendationsTasks).toBe(false);
   });

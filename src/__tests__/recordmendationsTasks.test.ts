@@ -65,7 +65,7 @@ describe('titles', () => {
 
 describe('isRecordmendationsTaskReady', () => {
   const group = (today: { done: boolean } | null, pick: object | null) => ({
-    id: 'g1', name: 'Friends', today: today && { kind: 'album', title: 'x', artist: 'y', from: 'z', ...today }, pick: pick as never,
+    id: 'g1', name: 'Friends', today: today && { kind: 'album', title: 'x', artist: 'y', from: 'z', url: '', ...today }, pick: pick as never,
   });
 
   it('is ready once the album is answered, and not before', () => {

@@ -223,6 +223,7 @@ import {
 } from '../utils/frankiTasks';
 import {
   RECORDMENDATIONS_LINK,
+  recordmendationsListenLink,
   recordmendationsListenSourceId,
   recordmendationsListenTitle,
   recordmendationsPickSourceId,
@@ -10302,6 +10303,7 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
       sourceId: string;
       wanted: boolean;
       title: string | null;
+      link: string;
     }) => {
       const live = liveGeneratedTask(get().tasks, 'recordmendations', input.sourceId);
       if (!input.wanted) {
@@ -10315,12 +10317,18 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
         // The id names the day and the group, so a row finished or swiped away is that day's answer on every device.
         blocksOnFinished: true,
         blocksOnDeleted: true,
-        drift: existing => (input.title !== null && existing.title !== input.title ? { title: input.title } : null),
+        drift: existing => {
+          const changes: Partial<Task> = {};
+          if (input.title !== null && existing.title !== input.title) changes.title = input.title;
+          // The link follows the read too, since the server's match for the album can arrive after the row does.
+          if (existing.linkUrl !== input.link) changes.linkUrl = input.link;
+          return Object.keys(changes).length ? changes : null;
+        },
         draft: () => ({
           title: input.title ?? '',
           dueDate: todayNoon.toISOString(),
           category,
-          linkUrl: RECORDMENDATIONS_LINK,
+          linkUrl: input.link,
           ...generatedBy('recordmendations', input.sourceId),
         }),
       });
@@ -10339,6 +10347,7 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
         sourceId: listenId,
         wanted: !!group?.today,
         title: group?.today ? recordmendationsListenTitle(group.today) : null,
+        link: group?.today ? recordmendationsListenLink(group.today) : RECORDMENDATIONS_LINK,
       });
       const pickId = recordmendationsPickSourceId(snapshot.dayKey, groupId);
       dayTask({
@@ -10346,6 +10355,7 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
         // Once lined up the row stays, ready, until it is checked off or the day ends.
         wanted: !!group && (group.pick !== null || !!liveGeneratedTask(get().tasks, 'recordmendations', pickId)),
         title: group?.pick ? recordmendationsPickTitle(group, group.pick) : null,
+        link: RECORDMENDATIONS_LINK,
       });
     });
   },

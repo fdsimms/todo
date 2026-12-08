@@ -32,6 +32,8 @@ export interface RecordmendationsToday {
   from: string;
   /** Rated (in a group that uses ratings) or noted. */
   done: boolean;
+  /** Opens the album in the person's own app, as the server worked it out; empty from a server that sends none. */
+  url: string;
 }
 
 export interface RecordmendationsPick {
@@ -59,6 +61,11 @@ export interface RecordmendationsSnapshot {
 export type RecordmendationsTaskKind = 'listen' | 'pick';
 
 export const RECORDMENDATIONS_LINK = 'recordmendations://';
+
+/** The listen task's link: the album in their own service or podcast app, else Recordmendations itself. */
+export function recordmendationsListenLink(today: Pick<RecordmendationsToday, 'url'>): string {
+  return today.url || RECORDMENDATIONS_LINK;
+}
 const LISTEN_PREFIX = 'listen:';
 const PICK_PREFIX = 'pick:';
 
