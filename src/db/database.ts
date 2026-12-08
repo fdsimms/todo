@@ -2356,6 +2356,8 @@ function runInitDatabase(): void {
     // ticked before this existed (which read as "unknown age", never stale).
     // See GroceryListEntry.checkedAt.
     'ALTER TABLE grocery_list_items ADD COLUMN checked_at TEXT',
+    // 0 on every existing row: nothing is pinned. See GroceryListEntry.pinned.
+    'ALTER TABLE grocery_list_items ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0',
     // Null on every existing row: a completion timer with no note falls back
     // to the generic notification body. See Task.completionTimerNote.
     'ALTER TABLE tasks ADD COLUMN completion_timer_note TEXT',
@@ -7407,6 +7409,9 @@ export function dbFinishGroceryShopping(
     `DELETE FROM grocery_list_items WHERE list_id = ? AND checked = 1${onlyIds ? ` AND item_id IN (${placeholders})` : ''}`,
     onlyIds ? [listKey(listId), ...ids] : [listKey(listId)]
   );
+  // A pin is for this trip (GroceryListEntry.pinned), so the rows left behind lose theirs.
+  // Not for a shop recorded after the fact (`onlyIds`), which isn't this list's trip ending.
+  if (!onlyIds) db.runSync('UPDATE grocery_list_items SET pinned = 0 WHERE list_id = ? AND pinned = 1', [listKey(listId)]);
   for (const id of ids) dbSyncGroceryHomeColumns(id);
   if (away) {
     // An away trip is a checklist, not a record. No purchase count, no
@@ -7649,6 +7654,7 @@ function rowToListEntry(row: Record<string, unknown>): GroceryListEntry {
     choiceGroup: (row.choice_group as string) ?? null,
     addedAt: (row.added_at as string) ?? '',
     checkedAt: (row.checked_at as string) ?? null,
+    pinned: Boolean(row.pinned),
   };
 }
 
@@ -7659,17 +7665,18 @@ export function dbGetAllGroceryListEntries(): GroceryListEntry[] {
 
 export function dbSetGroceryListEntry(entry: GroceryListEntry): void {
   db.runSync(
-    `INSERT INTO grocery_list_items (item_id, list_id, checked, sort_order, choice_group, added_at, checked_at)
-     VALUES (?,?,?,?,?,?,?)
+    `INSERT INTO grocery_list_items (item_id, list_id, checked, sort_order, choice_group, added_at, checked_at, pinned)
+     VALUES (?,?,?,?,?,?,?,?)
      ON CONFLICT(item_id, list_id)
      DO UPDATE SET checked = excluded.checked,
                    sort_order = excluded.sort_order,
                    choice_group = excluded.choice_group,
-                   checked_at = excluded.checked_at`,
+                   checked_at = excluded.checked_at,
+                   pinned = excluded.pinned`,
     [
       entry.itemId, listKey(entry.listId), entry.checked ? 1 : 0,
       entry.sortOrder, entry.choiceGroup ?? null, entry.addedAt,
-      entry.checked ? entry.checkedAt : null,
+      entry.checked ? entry.checkedAt : null, entry.pinned ? 1 : 0,
     ]
   );
   dbSyncGroceryHomeColumns(entry.itemId);

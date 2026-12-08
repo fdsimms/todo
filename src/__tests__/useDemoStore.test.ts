@@ -3652,6 +3652,11 @@ describe('demo seed — groceries, recipes, meals and the fridge', () => {
     expect(useGroceryStore.getState().tripShopId).toBeNull();
   });
 
+  it('seeds pins on the home list for the pin filter to show', () => {
+    const { listEntries } = useGroceryStore.getState();
+    expect(listEntries.filter(e => e.listId === null && e.pinned && !e.checked)).toHaveLength(2);
+  });
+
   it('seeds a grocery catalog bigger than the list, with no trip started', () => {
     const { items, itemShops, itemProducts, listEntries } = useGroceryStore.getState();
     // The home list — every count below is about the trolley the demo's own

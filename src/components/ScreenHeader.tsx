@@ -8,11 +8,12 @@ import { spacing, font, fontWeight, lineHeight, iconSize, interaction, radius, t
 import { PressableScale } from './PressableScale';
 import { PointerView } from './PointerView';
 import { TargetIcon, TARGET_ICON } from './TargetIcon';
+import { PinIcon, PIN_ICON } from './PinIcon';
 import { AnimatedNumber } from './AnimatedNumber';
 import { BackChip } from './BackChip';
 
 export interface ScreenHeaderAction {
-  icon: keyof typeof Ionicons.glyphMap | typeof TARGET_ICON;
+  icon: keyof typeof Ionicons.glyphMap | typeof TARGET_ICON | typeof PIN_ICON;
   /**
    * Gets the press event, whose `pageX`/`pageY` is what an overflow menu opens
    * from (see `CardSheet`'s `anchor`).
@@ -184,7 +185,9 @@ export function ScreenHeader({ title, subtitle, overline, actions, right, onTitl
               ) : (
                 action.icon === TARGET_ICON
                   ? <TargetIcon size={18} color={iconColor} />
-                  : <Ionicons name={action.icon} size={18} color={iconColor} />
+                  : action.icon === PIN_ICON
+                    ? <PinIcon filled={!!action.active} size={18} color={iconColor} />
+                    : <Ionicons name={action.icon} size={18} color={iconColor} />
               )}
               {action.badgeDot ? (
                 (action.badge ?? 0) > 0 && <View style={styles.badgeDot} />

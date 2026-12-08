@@ -19,6 +19,7 @@ import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/nativ
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useShallow } from 'zustand/react/shallow';
 import { ScreenHeader, type ScreenHeaderAction } from '../components/ScreenHeader';
+import { PIN_ICON } from '../components/PinIcon';
 import { GroceryGroupMenu } from '../components/GroceryGroupMenu';
 import type { CardAnchor } from '../components/CardSheet';
 import { HubPills } from '../components/HubPills';
@@ -240,6 +241,20 @@ export function GroceryScreen() {
     [items, listEntries, activeListId]
   );
   const activeListName = useMemo(() => listNameFor(activeListId, lists), [activeListId, lists]);
+  // Pins for this trip, and the filter that narrows the list to them. The filter is
+  // screen state only: a pin is what's saved, and finishing a shop clears them.
+  const [pinnedOnly, setPinnedOnly] = useState(false);
+  const pinnedIds = useMemo(
+    () => new Set(listEntries.filter(e => e.listId === activeListId && e.pinned).map(e => e.itemId)),
+    [listEntries, activeListId]
+  );
+  const togglePinned = useGroceryStore(s => s.togglePinned);
+  const filterOn = pinnedOnly && pinnedIds.size > 0;
+  const shownRows = useMemo(
+    () => (filterOn ? listRows.filter(i => pinnedIds.has(i.id)) : listRows),
+    [filterOn, listRows, pinnedIds]
+  );
+  const hiddenByPin = listRows.length - shownRows.length;
   /**
    * Whether this is a list you're away from home for. Everything it changes on
    * this screen is about *not recording* the shop — see `GroceryList`. The
@@ -479,18 +494,18 @@ export function GroceryScreen() {
   );
   const grouped = useMemo(() => {
     if (lens === 'recipe') {
-      const r = buildGroceryRecipeSections(listRows, cartHoldIds);
+      const r = buildGroceryRecipeSections(shownRows, cartHoldIds);
       return { kind: 'recipe' as const, sections: r.sections, inCart: r.inCart };
     }
     if (lens === 'store') {
       // The running trip's store leads, and only a trip resolveActiveTrip
       // still honors: an aged-out one mustn't keep reordering the list.
-      const r = buildGroceryStoreSections(listRows, itemShops, shops, aisleOrder, cartHoldIds, activeTripShopId);
+      const r = buildGroceryStoreSections(shownRows, itemShops, shops, aisleOrder, cartHoldIds, activeTripShopId);
       return { kind: 'store' as const, sections: r.sections, inCart: r.inCart };
     }
-    const r = buildGrocerySections(listRows, walkOrder, cartHoldIds);
+    const r = buildGrocerySections(shownRows, walkOrder, cartHoldIds);
     return { kind: 'aisle' as const, sections: r.sections, inCart: r.inCart };
-  }, [listRows, aisleOrder, walkOrder, cartHoldIds, lens, itemShops, shops, activeTripShopId]);
+  }, [shownRows, aisleOrder, walkOrder, cartHoldIds, lens, itemShops, shops, activeTripShopId]);
   const { inCart } = grouped;
   const remaining = useMemo(() => listRows.filter(i => !i.checked).length, [listRows]);
 
@@ -1535,6 +1550,18 @@ export function GroceryScreen() {
     // without opening the menu.
     if (listCount > 0) {
       list.push({
+        icon: PIN_ICON,
+        onPress: () => setPinnedOnly(v => !v),
+        active: filterOn,
+        tint: 'orange',
+        badge: pinnedIds.size,
+        badgeColor: colors.orangeFill,
+        disabled: selectionMode || (pinnedIds.size === 0 && !pinnedOnly),
+        accessibilityLabel: filterOn
+          ? `Showing ${pinnedIds.size} pinned. Show the whole list`
+          : pinnedIds.size > 0 ? `Show only the ${pinnedIds.size} pinned` : 'Pin items to show only them',
+      });
+      list.push({
         icon: 'layers-outline',
         onPress: (e: GestureResponderEvent) => {
           setGroupMenuAnchor({ x: e.nativeEvent.pageX, y: e.nativeEvent.pageY });
@@ -1570,7 +1597,7 @@ export function GroceryScreen() {
     // `ActiveTripBanner` during a trip, `StartTripPrompt` when rows have been
     // ticked without one. Both put it where the cart count already is.
     return list;
-  }, [selectionMode, handleShare, hasRowsToSend, copied, copy, buildCopyText, listCount, lens]);
+  }, [selectionMode, handleShare, hasRowsToSend, copied, copy, buildCopyText, listCount, lens, filterOn, pinnedOnly, pinnedIds, colors.orangeFill]);
 
   // Bottom-up: "Add an item" ends up closest to the button. The recipe entry
   // no longer needs a key by itself — a saved recipe imports nothing over the
@@ -1724,6 +1751,8 @@ export function GroceryScreen() {
           onToggle={handleToggle}
           onEdit={handleEdit}
           onOpenSubstitutes={handleOpenSubstitutes}
+          pinned={pinnedIds.has(row.item.id)}
+          onTogglePin={togglePinned}
           // Nothing in the cart is draggable: that section is a record of the
           // trolley, not a place to file something (see groceryDragRange). A
           // "Not here" row is the same call for the same reason — its
@@ -1935,6 +1964,14 @@ export function GroceryScreen() {
             <View style={{ height: selectionListPadding }} />
           ) : (
           <View>
+            {filterOn && hiddenByPin > 0 && (
+              <View style={styles.clearWrap}>
+                <InlineAction
+                  label={`Show ${hiddenByPin} not pinned`}
+                  onPress={() => setPinnedOnly(false)}
+                />
+              </View>
+            )}
             {aisleSortRoute !== 'unavailable' && unsortedCount > 0 && (
               <View style={styles.clearWrap}>
                 <InlineAction

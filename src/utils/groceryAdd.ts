@@ -353,6 +353,7 @@ export function planGroceryAdd(
       listId,
       checked: false,
       checkedAt: null,
+      pinned: false,
       sortOrder: nextListSortOrder(listEntries, listId),
       choiceGroup,
       addedAt: now,

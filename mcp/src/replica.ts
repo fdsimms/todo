@@ -8187,7 +8187,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
             const entry = entries.find(e => e.itemId === item.id && e.listId === input.listId);
             db.dbSetGroceryListEntry(entry
               ? { ...entry, checked: true, checkedAt: entry.checked ? entry.checkedAt : nowIso }
-              : { itemId: item.id, listId: input.listId, checked: true, checkedAt: nowIso, choiceGroup: null, addedAt: nowIso, sortOrder: groceryLists.nextListSortOrder(entries, input.listId) });
+              : { itemId: item.id, listId: input.listId, checked: true, checkedAt: nowIso, pinned: false, choiceGroup: null, addedAt: nowIso, sortOrder: groceryLists.nextListSortOrder(entries, input.listId) });
             resolveChoiceOn(item.id, input.listId);
             if (line.priceMinor !== undefined && line.priceMinor !== null) priceById[item.id] = line.priceMinor;
             if (line.frozen) frozen.add(item.id);
@@ -8306,7 +8306,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
           // and clearing it never takes it off.
           if (next && change.runningLow && adds && !onHome) {
             db.dbSetGroceryListEntry({
-              itemId: id, listId: null, checked: false, checkedAt: null, choiceGroup: null, addedAt: nowIso,
+              itemId: id, listId: null, checked: false, checkedAt: null, pinned: false, choiceGroup: null, addedAt: nowIso,
               sortOrder: groceryLists.nextListSortOrder(entries, null),
             });
             changed.push('put on the grocery list');
@@ -8429,7 +8429,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
             db.dbUpdateGroceryItem(next);
             if (adds && !onHome) {
               db.dbSetGroceryListEntry({
-                itemId: id, listId: null, checked: false, checkedAt: null, choiceGroup: null, addedAt: now.toISOString(),
+                itemId: id, listId: null, checked: false, checkedAt: null, pinned: false, choiceGroup: null, addedAt: now.toISOString(),
                 sortOrder: groceryLists.nextListSortOrder(entries, null),
               });
             }

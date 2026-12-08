@@ -229,7 +229,7 @@ describe('lists and aliases', () => {
 describe('planFinishShopping', () => {
   const shops = [newShopRow('Costco', [], 's1', NOW)!];
   const milk = item('milk');
-  const entry = (listId: string | null): GroceryListEntry => ({ itemId: milk.id, listId, checked: true, sortOrder: 1, choiceGroup: null, checkedAt: null, addedAt: NOW });
+  const entry = (listId: string | null): GroceryListEntry => ({ itemId: milk.id, listId, checked: true, sortOrder: 1, choiceGroup: null, pinned: false, checkedAt: null, addedAt: NOW });
   const base = { items: [milk], shops, shopId: 's1', priceById: { [milk.id]: 449 }, purchasedAt: NOW };
 
   it('a home trip keeps the store and the prices and dates the shelf-life items', () => {
@@ -324,7 +324,7 @@ describe('mergedItemRow', () => {
 
 describe('chosenOptionRows', () => {
   const entry = (itemId: string, over: Partial<GroceryListEntry> = {}): GroceryListEntry => ({
-    itemId, listId: null, checked: false, choiceGroup: 'g', checkedAt: null, addedAt: NOW, sortOrder: 1, ...over,
+    itemId, listId: null, checked: false, choiceGroup: 'g', pinned: false, checkedAt: null, addedAt: NOW, sortOrder: 1, ...over,
   });
 
   it('ends the winner\'s option and takes the rest of its group off that list only', () => {
@@ -352,7 +352,7 @@ describe('chosenOptionRows', () => {
 
 describe('parkedOffList', () => {
   const entry = (itemId: string, listId: string | null): GroceryListEntry => ({
-    itemId, listId, checked: false, choiceGroup: null, checkedAt: null, addedAt: NOW, sortOrder: 1,
+    itemId, listId, checked: false, choiceGroup: null, pinned: false, checkedAt: null, addedAt: NOW, sortOrder: 1,
   });
   const rice = item('Rice', { id: 'rice', quantity: '3 cups', quantityFromRecipe: true, sourceRecipeId: 'r1', sourceRecipeTitle: 'Paella' });
 

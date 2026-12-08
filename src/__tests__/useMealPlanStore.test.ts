@@ -1356,7 +1356,7 @@ describe('listRowsLeftBy', () => {
     useGroceryStore.setState({
       items: rows,
       listEntries: rows.map(r => ({
-        itemId: r.id, listId: null, checked: false, sortOrder: 0, choiceGroup: null, checkedAt: null, addedAt: r.createdAt,
+        itemId: r.id, listId: null, checked: false, sortOrder: 0, choiceGroup: null, pinned: false, checkedAt: null, addedAt: r.createdAt,
       })),
     });
   }

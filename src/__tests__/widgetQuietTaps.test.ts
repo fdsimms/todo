@@ -188,7 +188,7 @@ const entry = (overrides: Partial<GroceryListEntry> = {}): GroceryListEntry => (
   checked: false,
   sortOrder: 0,
   choiceGroup: null,
-  checkedAt: null, addedAt: AT,
+  pinned: false, checkedAt: null, addedAt: AT,
   ...overrides,
 });
 

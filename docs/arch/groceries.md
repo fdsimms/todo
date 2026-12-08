@@ -783,6 +783,16 @@ to follow the usual one, which is every store until somebody arranges one.
   fold by `naturalKeyFold`'s default for a plain column: the survivor's walk whole, else the
   other's. A union of two walks would be an order nobody arranged.
 
+## Pins — what this trip is for
+
+`GroceryListEntry.pinned` marks a row as "buying this time". **It lives on the entry, like `checked`,** so a
+row can be pinned on one list and not another, and it syncs (the fold rule is `or`). It never hides
+anything by itself: the header's Pinned button is screen state (`pinnedOnly` in `GroceryScreen`) that
+narrows the sections to pinned rows, and it switches itself off when nothing is pinned. **Finishing a
+shop clears the pins on that list** (`dbFinishGroceryShopping` and the matching in-memory patch in
+`finishShopping`), so a forgotten pin can't quietly hide next week's list. A shop recorded after the
+fact (`onlyIds`) is not that list's trip ending and leaves them alone.
+
 ## The active trip — "I'm at this store"
 
 The store used to be captured only at the *end* of a shop, in the finish sheet, which meant the
