@@ -1292,7 +1292,6 @@ export function QuickEventSheet({ visible, onClose, seed, editing, onSaved, onDe
       );
     }),
   ];
-  const tripSet = effectiveTravelMode !== null || effectiveTravelSkip;
   const lockable = (row: React.ReactNode) => (travelRowsLocked ? <View style={styles.locked} pointerEvents="none">{row}</View> : row);
   const whereRows = [
     locationRow,
@@ -1301,7 +1300,7 @@ export function QuickEventSheet({ visible, onClose, seed, editing, onSaved, onDe
       <EditorRow
         icon="navigate-outline"
         label="Getting there"
-        value={tripSet ? travelChipLabel : undefined}
+        value={travelChipLabel}
         onPress={openPicker(() => setTravelModePickerVisible(true))}
       />
     ),
@@ -1309,7 +1308,7 @@ export function QuickEventSheet({ visible, onClose, seed, editing, onSaved, onDe
       <EditorRow
         icon="walk-outline"
         label="Arrive"
-        value={effectiveArriveEarly !== null ? describeArrivalWithClock(shownArriveEarly, effectiveStart, d => formatTimeOfDay(d, use24Hour)) : undefined}
+        value={describeArrivalWithClock(shownArriveEarly, effectiveStart, d => formatTimeOfDay(d, use24Hour))}
         onPress={openPicker(() => setArrivePickerVisible(true))}
       />
     ),
@@ -1317,7 +1316,7 @@ export function QuickEventSheet({ visible, onClose, seed, editing, onSaved, onDe
       <EditorRow
         icon={originChipLabel === TRAVEL_ORIGIN_PHONE_LABEL ? 'locate-outline' : 'home-outline'}
         label="Start from"
-        value={pickedOriginName !== null ? originChipLabel : undefined}
+        value={originChipLabel}
         onPress={openPicker(() => setOriginPickerVisible(true))}
       />
     ),
