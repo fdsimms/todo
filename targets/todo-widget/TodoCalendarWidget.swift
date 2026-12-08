@@ -190,6 +190,78 @@ private func isOnDay(_ event: RawEvent, day: WidgetCalendarDay, start: Date, end
     return event.start < end && event.end > start
 }
 
+/// A port of `mergeDuplicateEvents` (mergeCalendarEvents.ts): one event
+/// carried by several calendars is drawn once. Keep the two in step.
+private let mergeStartToleranceSeconds: TimeInterval = 10 * 60
+private let mergeMinContainedTitleLength = 3
+
+private func normalizedEventTitle(_ title: String) -> String {
+    let stripped = title.decomposedStringWithCompatibilityMapping.unicodeScalars
+        .filter { $0.properties.generalCategory != .nonspacingMark }
+    var out = ""
+    var gap = false
+    for scalar in String(String.UnicodeScalarView(stripped)).lowercased().unicodeScalars {
+        if CharacterSet.letters.contains(scalar) || CharacterSet.decimalDigits.contains(scalar) {
+            if gap && !out.isEmpty { out.append(" ") }
+            gap = false
+            out.unicodeScalars.append(scalar)
+        } else {
+            gap = true
+        }
+    }
+    return out
+}
+
+private func titlesOverlap(_ a: String, _ b: String) -> Bool {
+    if a.isEmpty || b.isEmpty { return false }
+    if a == b { return true }
+    let (short, long) = a.count <= b.count ? (a, b) : (b, a)
+    if short.count < mergeMinContainedTitleLength { return false }
+    return " \(long) ".contains(" \(short) ")
+}
+
+private func isSameEvent(_ a: RawEvent, _ b: RawEvent, _ titleA: String, _ titleB: String) -> Bool {
+    if a.calendarId == b.calendarId { return false }
+    if abs(a.start.timeIntervalSince(b.start)) > mergeStartToleranceSeconds { return false }
+    if max(a.start, b.start) > min(a.end, b.end) { return false }
+    return titlesOverlap(titleA, titleB)
+}
+
+/// One event per group, the group's longest copy (then the longer title, then
+/// the smaller id), in the order each group's first copy appeared.
+private func mergingDuplicates(_ events: [RawEvent]) -> [RawEvent] {
+    let titles = events.map { normalizedEventTitle($0.title) }
+    var parent = Array(events.indices)
+    func find(_ i: Int) -> Int {
+        var root = i
+        while parent[root] != root { root = parent[root] }
+        var node = i
+        while parent[node] != root { let next = parent[node]; parent[node] = root; node = next }
+        return root
+    }
+    for i in events.indices where !events[i].allDay {
+        for j in events.indices where j > i && !events[j].allDay {
+            if isSameEvent(events[i], events[j], titles[i], titles[j]) { parent[find(j)] = find(i) }
+        }
+    }
+    var groups: [Int: [RawEvent]] = [:]
+    var order: [Int] = []
+    for i in events.indices {
+        let root = find(i)
+        if groups[root] == nil { order.append(root) }
+        groups[root, default: []].append(events[i])
+    }
+    return order.compactMap { root in
+        groups[root]?.min { a, b in
+            let la = a.end.timeIntervalSince(a.start)
+            let lb = b.end.timeIntervalSince(b.start)
+            if la != lb { return la > lb }
+            if a.title.count != b.title.count { return a.title.count > b.title.count }
+            return a.id < b.id
+        }
+    }
+}
+
 /// A snapshot day with its bounds parsed.
 private struct DayBounds {
     let day: WidgetCalendarDay
@@ -223,7 +295,8 @@ func buildCalendarDays(_ calendar: WidgetCalendar) -> [CalendarDayModel] {
         let read: [RawEvent] = live.map { all in all.filter { isOnDay($0, day: day, start: start, end: end) } }
             ?? rawEvents(from: day)
             ?? []
-        let events = read.filter { !isHidden($0) && !blockIds.contains($0.id) }
+        let standing = read.filter { !isHidden($0) && !blockIds.contains($0.id) }
+        let events = calendar.mergeDuplicates ? mergingDuplicates(standing) : standing
         // A timed event running right through the day (a shift from Tuesday 6 PM
         // to Thursday 6 PM, on Wednesday) has no time to show for that day, so it
         // is drawn as an all-day pill, the way Google Calendar draws it.
