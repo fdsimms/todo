@@ -1144,7 +1144,6 @@ export function RecipeCreateSheet({
           checked={applyMealType}
           onToggle={() => setApplyMealType(v => !v)}
           title="Meal type"
-          meta={mealType ? RECIPE_MEAL_TYPE_LABELS[mealType] : null}
           accessibilityLabel={mealType ? `Meal type, ${RECIPE_MEAL_TYPE_LABELS[mealType]}` : 'Meal type'}
         >
           <View style={styles.pillRow}>
@@ -1170,7 +1169,6 @@ export function RecipeCreateSheet({
           checked={applyTags}
           onToggle={() => setApplyTags(v => !v)}
           title="Tags"
-          meta={tags.length > 0 ? tags.join(', ') : null}
           accessibilityLabel={tags.length > 0 ? `Tags, ${tags.join(', ')}` : 'Tags'}
         >
           <View style={styles.tagRow}>

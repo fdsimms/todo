@@ -4,7 +4,7 @@ import { atTime } from './alarms';
 import { eventIsRuleEligible, eventOccurrenceKey, eventOccurrenceKeys } from './eventTasks';
 import { generatedSourceOf } from './generatedTasks';
 import type { MorningAlarm } from './morningAlarm';
-import { eventHasLocation, leadWithArrival, travelLeadFor, type TravelLeads } from './travelTasks';
+import { eventHasLocation, leadWithArrival, travelCalendarEvents, travelLeadFor, type TravelLeads } from './travelTasks';
 
 /**
  * The wake-up task: when tomorrow starts earlier than usual, the time to get
@@ -53,6 +53,7 @@ export interface WakeUpSettings {
   travelLeadMinutes: number;
   travelArriveEarlyMinutes: number;
   travelLeadByCalendar: TravelLeads['byCalendar'];
+  travelOffCalendars: readonly string[];
   wakeUpUsualMinutes: number;
   wakeUpGetReadyMinutes: number;
 }
@@ -60,7 +61,7 @@ export interface WakeUpSettings {
 export function wakeUpInputs(s: WakeUpSettings): { leads: TravelLeads; prefs: WakeUpPrefs } {
   return {
     leads: { defaultMinutes: s.travelLeadMinutes, byCalendar: s.travelLeadByCalendar, arriveEarlyMinutes: s.travelArriveEarlyMinutes },
-    prefs: { usualMinutes: s.wakeUpUsualMinutes, getReadyMinutes: s.wakeUpGetReadyMinutes },
+    prefs: { usualMinutes: s.wakeUpUsualMinutes, getReadyMinutes: s.wakeUpGetReadyMinutes, offCalendars: s.travelOffCalendars },
   };
 }
 
@@ -69,6 +70,8 @@ export interface WakeUpPrefs {
   usualMinutes: number;
   /** How long getting ready takes. */
   getReadyMinutes: number;
+  /** Calendars turned off in Leave-by reminders (`travelOffCalendars`): their events never set a wake-up. */
+  offCalendars: readonly string[];
 }
 
 /** The wake-up task's title. `clock` formats a time the way the person's settings do. */
@@ -134,7 +137,7 @@ export function matchedWakeUp(
   const usual = atTime(morning, Math.floor(prefs.usualMinutes / 60), prefs.usualMinutes % 60).getTime();
 
   let best: WakeUpMatch | null = null;
-  for (const event of events) {
+  for (const event of travelCalendarEvents(events, prefs.offCalendars)) {
     if (!eventIsWakeUpEligible(event, now)) continue;
     const start = Date.parse(event.start);
     if (!(start >= dayStart && start < dayEnd)) continue;

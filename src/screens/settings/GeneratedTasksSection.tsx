@@ -1509,6 +1509,28 @@ export function GeneratedTasksSection({ query = '' }: { query?: string }) {
           {s.calendarIds.length > 1 && (
             <>
               <SettingsRow
+                entryId="travelOffCalendars"
+                label="Calendars"
+                hint="Turn off a calendar to stop adding leave-by tasks for its events."
+                tight
+              />
+              {s.calendarIds.map(calendarId => {
+                const calendar = calendarsById[calendarId];
+                const title = calendar?.title || 'Calendar';
+                const on = !s.travelOffCalendars.includes(calendarId);
+                return (
+                  <SettingsRow
+                    key={calendarId}
+                    icon="ellipse"
+                    iconColor={calendar?.color}
+                    label={title}
+                    tight
+                    toggle={on}
+                    onPress={() => s.setTravelCalendarOff(calendarId, on)}
+                  />
+                );
+              })}
+              <SettingsRow
                 entryId="travelLeadByCalendar"
                 label="Per calendar"
                 hint="A different reminder time for events on one calendar. A calendar left on Default uses the time above."

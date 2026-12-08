@@ -1,16 +1,18 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useShallow } from 'zustand/react/shallow';
 import type { Alarm } from '../types';
 import { Toggle } from './Toggle';
 import { InlineAction } from './InlineAction';
+import { DeleteSwipeRow } from './DeleteSwipeRow';
 import { useColors } from '../theme/ThemeContext';
 import { spacing, radius, font, fontWeight, iconSize, interaction, type Colors } from '../theme';
 import { useAlarmStore } from '../store/useAlarmStore';
 import { useAlarmSwitchToastStore } from '../store/useAlarmSwitchToastStore';
 import { useMissionStore } from '../store/useMissionStore';
 import { useSettingsStore } from '../store/useSettingsStore';
+import { useFreshNow } from '../hooks/useFreshNow';
 import { formatTimeOfDay } from '../utils/dateUtils';
 import {
   QUICK_ALARM_MINUTES,
@@ -27,6 +29,7 @@ import {
 import { describeMission, missionKeyForAlarm } from '../utils/missions';
 import { alarmDetails } from '../utils/morningAlarm';
 import { haptics } from '../utils/haptics';
+import { confirmDelete } from '../utils/confirmDelete';
 
 interface Props {
   /** Opens the alarm editor on an alarm, or on a new one. */
@@ -51,12 +54,7 @@ export function AlarmsSection({ onEditAlarm, onQuickAlarm }: Props) {
   const owed = useMissionStore(useShallow(s => s.owed));
   const use24Hour = useSettingsStore(s => s.use24HourTime);
   const weekStartsOn = useSettingsStore(s => s.weekStartsOn);
-  const [now, setNow] = useState(() => new Date());
-
-  useEffect(() => {
-    const timer = setInterval(() => setNow(new Date()), REFRESH_MS);
-    return () => clearInterval(timer);
-  }, []);
+  const now = useFreshNow(REFRESH_MS);
 
   const sorted = useMemo(() => sortAlarms(alarms, now), [alarms, now]);
   const owedAlarmIds = useMemo(() => new Set(owed.filter(o => o.source === 'alarm').map(o => o.id)), [owed]);
@@ -163,7 +161,21 @@ function AlarmRow({ alarm, now, owed, use24Hour, weekStartsOn, onPress, styles, 
     useAlarmStore.getState().undoSkip(alarm.id);
   };
 
+  // The same question the editor's Delete asks (AlarmEditorSheet).
+  const remove = () => confirmDelete({
+    title: 'Delete this alarm?',
+    message: 'It won’t ring again.',
+    onConfirm: () => useAlarmStore.getState().deleteAlarm(alarm.id),
+  });
+
   return (
+    <DeleteSwipeRow
+      style={styles.swipeCard}
+      faceColor={colors.bgSecondary}
+      enabled={!owed}
+      onDelete={remove}
+      accessibilityLabel={`Delete the ${clock} alarm`}
+    >
     <View style={styles.row}>
       <View style={styles.rowMain}>
         <TouchableOpacity
@@ -216,6 +228,7 @@ function AlarmRow({ alarm, now, owed, use24Hour, weekStartsOn, onPress, styles, 
         </TouchableOpacity>
       )}
     </View>
+    </DeleteSwipeRow>
   );
 }
 
@@ -241,16 +254,19 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     gap: spacing.sm,
     padding: spacing.smd,
   },
-  // One card per alarm, the way the reference draws them.
+  // One card per alarm, the way the reference draws them. The card's margins
+  // and radius are on its swipe row, and the row inside is flush.
+  swipeCard: {
+    marginHorizontal: spacing.md,
+    marginBottom: spacing.smd,
+    borderRadius: radius.md,
+  },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.smd,
-    marginHorizontal: spacing.md,
-    marginBottom: spacing.smd,
     paddingVertical: spacing.md,
     paddingHorizontal: spacing.md,
-    borderRadius: radius.md,
     backgroundColor: colors.bgSecondary,
   },
   rowMain: { flex: 1, minWidth: 0 },

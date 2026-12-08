@@ -201,7 +201,7 @@ export function DayContextRow({ row, onPress, onMarkCooked, cardPosition, onDire
         {row.calendarTag && (
           <View style={styles.metaChip}>
             <View style={[styles.calendarDot, { backgroundColor: row.calendarTag.color }]} />
-            <Text style={styles.caption} numberOfLines={1}>
+            <Text style={[styles.caption, styles.captionShrink]} numberOfLines={1}>
               {row.calendarTag.name}
             </Text>
           </View>
@@ -211,7 +211,7 @@ export function DayContextRow({ row, onPress, onMarkCooked, cardPosition, onDire
         {row.calendarCount ? (
           <View style={styles.metaChip}>
             <Ionicons name="calendar-outline" size={iconSize.xs} color={colors.textTertiary} />
-            <Text style={styles.caption} numberOfLines={1}>
+            <Text style={[styles.caption, styles.captionShrink]} numberOfLines={1}>
               {calendarCountText(row.calendarCount)}
             </Text>
           </View>
@@ -221,7 +221,7 @@ export function DayContextRow({ row, onPress, onMarkCooked, cardPosition, onDire
         {row.movedNote && (
           <View style={styles.metaChip}>
             <Ionicons name="swap-horizontal-outline" size={iconSize.xs} color={colors.accent} />
-            <Text style={[styles.caption, styles.captionNow]} numberOfLines={1}>
+            <Text style={[styles.caption, styles.captionNow, styles.captionShrink]} numberOfLines={1}>
               {row.movedNote}
             </Text>
           </View>
@@ -235,7 +235,7 @@ export function DayContextRow({ row, onPress, onMarkCooked, cardPosition, onDire
         <View style={styles.metaRow}>
           <View style={styles.metaChip}>
             <Ionicons name="location-outline" size={iconSize.xs} color={colors.textTertiary} />
-            <Text style={styles.caption} numberOfLines={1}>{row.location}</Text>
+            <Text style={[styles.caption, styles.captionShrink]} numberOfLines={1}>{row.location}</Text>
           </View>
           {row.travelNote ? (
             <Text style={[styles.caption, styles.travelNote]} numberOfLines={1}>{row.travelNote}</Text>
@@ -509,6 +509,9 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     fontSize: font.xs,
     lineHeight: lineHeight.xs,
   },
+  // A caption inside a shrinking chip must shrink too, or it paints over the
+  // text beside it instead of truncating.
+  captionShrink: { flexShrink: 1 },
   // Not shrinkable: the figure matters more than the end of a long address.
   travelNote: { flexShrink: 0 },
   // The placeholder's parts: bgTertiary, the one surface a step brighter than

@@ -68,6 +68,7 @@ import { useLingering } from '../hooks/useLingering';
 import { BUTTON_LABEL } from '../copy/shared';
 import { LazySheet } from '../components/LazySheet';
 import { useClockTimeToken } from '../hooks/useClockTimeToken';
+import { useFreshNow } from '../hooks/useFreshNow';
 import { HoverTouchable } from '../components/HoverTouchable';
 
 /** How many recent doses the list shows at first, and how many more each tap adds. */
@@ -152,11 +153,7 @@ export function MedicationScreen() {
   const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Re-read the clock each minute, so "OK again at 4:15 PM" goes away when
   // 4:15 comes rather than when something else re-renders the screen.
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const id = setInterval(() => setNow(new Date()), 60_000);
-    return () => clearInterval(id);
-  }, []);
+  const now = useFreshNow(60_000);
   useEffect(() => () => { if (undoTimer.current) clearTimeout(undoTimer.current); }, []);
 
   const allStats = useMemo(() => medicationStats(logs, registered, settings), [logs, registered, settings]);

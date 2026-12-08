@@ -14,6 +14,7 @@ const mockSettings = {
   travelLeadMinutes: 30,
   travelArriveEarlyMinutes: 0,
   travelLeadByCalendar: {} as Record<string, number>,
+  travelOffCalendars: [] as string[],
   travelEventPrefs: {} as Record<string, { mode: 'driving' | 'transit' | 'walking' | null; arriveEarlyMinutes: number | null }>,
 };
 jest.mock('../store/useSettingsStore', () => ({

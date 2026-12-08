@@ -6,6 +6,7 @@ import { getCurrentDayStart } from '../utils/dateUtils';
 import { createRefreshGuard } from '../utils/refreshGuard';
 import {
   eventIsTravelEligible,
+  travelCalendarEvents,
   needsTravelEstimate,
   travelOriginForEvent,
   travelOriginKey,
@@ -93,7 +94,7 @@ export const useTravelTimeStore = create<TravelTimeState>((set, get) => ({
     const now = new Date();
     // checkTravelTasks' horizon: through the end of the logical tomorrow.
     const horizonEnd = addDays(getCurrentDayStart(), 2).getTime();
-    const upcoming = calendar.events
+    const upcoming = travelCalendarEvents(calendar.events, settings.travelOffCalendars)
       .filter(event => eventIsTravelEligible(event, now, settings.travelEventPrefs) && Date.parse(event.start) < horizonEnd)
       .sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
     const places = readSavedPlaces();

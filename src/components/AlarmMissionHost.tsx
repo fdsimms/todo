@@ -150,11 +150,15 @@ export function AlarmMissionHost() {
 
   useEffect(() => {
     useMissionStore.getState().setOwed(owed);
-    // A quick alarm that has rung and owes nothing goes from the list.
-    if (ready) {
-      useAlarmStore.getState().pruneSpent(new Set(owed.filter(o => o.source === 'alarm').map(o => o.id)));
-    }
   }, [owed]);
+
+  // A quick alarm that has rung and owes nothing goes from the list. Also on
+  // each refresh, not only when `owed` changes: one that rings while this
+  // screen is open owes nothing, so `owed` never changes and it would stay.
+  useEffect(() => {
+    if (!ready) return;
+    useAlarmStore.getState().pruneSpent(new Set(owed.filter(o => o.source === 'alarm').map(o => o.id)));
+  }, [owed, tick, ready]);
 
   // Opens the first owed mission that isn't waiting out a cancel.
   useEffect(() => {

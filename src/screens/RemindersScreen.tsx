@@ -1,7 +1,7 @@
 import React, { useMemo, useState, useCallback } from 'react';
 import { useWithoutLockedTasks } from '../hooks/useWithoutLockedTasks';
 import { useWorkModeTasks } from '../hooks/useWorkModeTasks';
-import { View, Text, FlatList, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Text, FlatList, TouchableOpacity, StyleSheet, Alert } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -27,6 +27,10 @@ import { isSpent } from '../utils/alarms';
 import { useSheetMount } from '../hooks/useSheetMount';
 import type { Alarm } from '../types';
 import { RemindersOffNote } from '../components/RemindersOffNote';
+import { DeleteSwipeRow } from '../components/DeleteSwipeRow';
+import { confirmDeleteTask } from '../utils/confirmDeleteTask';
+import { BUTTON_LABEL } from '../copy/shared';
+import { haptics } from '../utils/haptics';
 import { useTheme } from '../theme/ThemeContext';
 import { spacing, font, lineHeight, fontWeight, iconSize, radius, interaction, type Colors } from '../theme';
 import { displayTitleFor } from '../utils/visibilityUtils';
@@ -200,6 +204,26 @@ function labelForCategory(
   return emoji ? `${emoji} ${category}` : category;
 }
 
+/** A reminder's swipe: stop just the reminder, or delete the task it belongs to. */
+function offerRemoveReminder(task: Task, title: string): void {
+  Alert.alert(`Remove the reminder for “${title}”?`, 'You can turn off just the reminder and keep the task, or delete the task.', [
+    { text: BUTTON_LABEL.cancel, style: 'cancel' },
+    {
+      text: 'Turn off reminder',
+      onPress: () => {
+        haptics.success();
+        useTaskStore.getState().updateTask(task.id, {
+          reminderTime: null,
+          reminderUtcOffsetMinutes: null,
+          reminderOffsetDays: null,
+          reminderTracksVisibility: false,
+        });
+      },
+    },
+    { text: 'Delete task', style: 'destructive', onPress: () => confirmDeleteTask(task) },
+  ]);
+}
+
 interface RowProps {
   task: Task;
   categoryLabel: string | null;
@@ -219,8 +243,15 @@ const ReminderRow = React.memo(function ReminderRow({ task, categoryLabel, proje
   const when = format(new Date(task.reminderTime!), `EEE, MMM d · ${timeToken}`);
 
   return (
+    <DeleteSwipeRow
+      style={[styles.swipeCard, cardShadow]}
+      faceColor={colors.bgSecondary}
+      label="Remove"
+      onDelete={() => offerRemoveReminder(task, title)}
+      accessibilityLabel={`Remove the reminder for ${title}`}
+    >
     <TouchableOpacity
-      style={[styles.card, cardShadow]}
+      style={styles.card}
       onPress={() => onPress(task)}
       activeOpacity={interaction.activeOpacity}
       accessible
@@ -249,6 +280,7 @@ const ReminderRow = React.memo(function ReminderRow({ task, categoryLabel, proje
         </View>
       </View>
     </TouchableOpacity>
+    </DeleteSwipeRow>
   );
 });
 
@@ -258,15 +290,18 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   offNote: { marginHorizontal: spacing.md, marginBottom: spacing.sm },
   emptyNote: { marginHorizontal: spacing.md },
   // The same inset-grouped card footprint as TaskItem rows / ArchivedScreen's.
+  // The margins and radius are on the swipe row; the card inside is flush.
+  swipeCard: {
+    marginHorizontal: spacing.md,
+    marginVertical: spacing.xxs,
+    borderRadius: radius.md,
+  },
   card: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    marginHorizontal: spacing.md,
-    marginVertical: spacing.xxs,
     paddingVertical: spacing.sm + 3,
     paddingHorizontal: spacing.md,
-    borderRadius: radius.md,
     backgroundColor: colors.bgSecondary,
   },
   cardBody: { flex: 1, minWidth: 0 },

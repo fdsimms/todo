@@ -1,9 +1,10 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import type { Fast } from '../types';
 import { InlineAction } from './InlineAction';
 import { useColors } from '../theme/ThemeContext';
 import { spacing, radius, font, fontWeight, type Colors } from '../theme';
+import { useFreshNow } from '../hooks/useFreshNow';
 import { formatTimeOfDay } from '../utils/dateUtils';
 import {
   activeFast,
@@ -43,13 +44,7 @@ export function FastingCard({ fasts, onStart, onEdit, onEnd, onHistory }: Props)
 
   // Ticks while a fast runs. Every 30 seconds is enough for a clock that reads
   // in minutes, and nothing ticks once it has ended.
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    if (!running) return;
-    setNow(new Date());
-    const id = setInterval(() => setNow(new Date()), 30_000);
-    return () => clearInterval(id);
-  }, [running]);
+  const now = useFreshNow(30_000, !!running);
 
   const time = (d: Date) => formatTimeOfDay(d);
 

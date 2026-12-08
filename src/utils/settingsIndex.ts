@@ -809,6 +809,8 @@ export const SETTINGS_ENTRIES: SettingsEntry[] = [
     keywords: ['buffer', 'on time', 'late', 'minutes before', 'leave', 'when to leave', 'padding'] },
   { id: 'travelPinBeforeTime', requires: 'gen:travel', groupId: 'generated', label: 'Pin early leave-by tasks', section: 'Leave-by reminders',
     keywords: ['pinned', 'morning', 'before', 'when to leave', 'top of today'] },
+  { id: 'travelOffCalendars', requires: 'gen:travel', groupId: 'generated', label: 'Calendars', section: 'Leave-by reminders',
+    keywords: ['turn off', 'stop', 'sports', 'games', 'nba', 'knicks', 'too many', 'which calendars', 'skip', 'exclude', 'leave', 'travel'] },
   { id: 'travelLeadByCalendar', requires: 'gen:travel', groupId: 'generated', label: 'Per calendar', section: 'Leave-by reminders',
     keywords: ['work calendar', 'different time', 'travel time', 'commute', 'minutes before', 'leave'] },
   { id: 'transitAlerts', requires: 'gen:travel', groupId: 'generated', label: 'Subway alerts', section: 'Leave-by reminders',

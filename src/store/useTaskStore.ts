@@ -9093,7 +9093,7 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
     // One event on several calendars is one trip: the copies that don't stand for
     // their group read as stale below, so rows already written for them are cleared.
     const tripEvents = travelEventsOnePerGroup(
-      calendar.events, now, settings.travelEventPrefs, settings.mergeDuplicateEvents);
+      calendar.events, now, settings.travelEventPrefs, settings.mergeDuplicateEvents, settings.travelOffCalendars);
 
     liveGeneratedTasksOfKind(openTasksOf(get().tasks), 'travel')
       .filter(task => {
