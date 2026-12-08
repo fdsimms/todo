@@ -35,6 +35,9 @@ jest.mock('../db/database', () => ({
   dbUpdateSavedMealItems: jest.fn((id: string, items: unknown[]) => {
     mockSavedMealRows = mockSavedMealRows.map(m => (m.id === id ? { ...m, items: items as SavedMeal['items'] } : m));
   }),
+  dbUpdateSavedMealName: jest.fn((id: string, name: string) => {
+    mockSavedMealRows = mockSavedMealRows.map(m => (m.id === id ? { ...m, name } : m));
+  }),
   dbDeleteSavedMeal: jest.fn((id: string) => {
     mockSavedMealRows = mockSavedMealRows.filter(m => m.id !== id);
   }),
@@ -333,6 +336,25 @@ describe('useSavedMealsStore', () => {
 
     it('refuses a meal that is not there', () => {
       expect(useSavedMealsStore.getState().replaceItems('missing', [])).toBe(false);
+    });
+  });
+
+  describe('renameMeal', () => {
+    it('renames the meal, trimmed, and keeps its id and items', () => {
+      const meal = useSavedMealsStore.getState().addFromEntries('Usual breakfast', [makeEntry()])!;
+      expect(useSavedMealsStore.getState().renameMeal(meal.id, '  Weekday breakfast ')).toBe(true);
+      const stored = useSavedMealsStore.getState().meals[0];
+      expect(stored.id).toBe(meal.id);
+      expect(stored.name).toBe('Weekday breakfast');
+      expect(stored.items).toHaveLength(1);
+      expect(mockSavedMealRows[0].name).toBe('Weekday breakfast');
+    });
+
+    it('refuses a blank name and a meal that is not there', () => {
+      const meal = useSavedMealsStore.getState().addFromEntries('Usual breakfast', [makeEntry()])!;
+      expect(useSavedMealsStore.getState().renameMeal(meal.id, '   ')).toBe(false);
+      expect(useSavedMealsStore.getState().renameMeal('missing', 'Lunch')).toBe(false);
+      expect(useSavedMealsStore.getState().meals[0].name).toBe('Usual breakfast');
     });
   });
 });
