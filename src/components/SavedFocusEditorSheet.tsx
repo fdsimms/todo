@@ -149,7 +149,7 @@ export function SavedFocusEditorSheet({ visible, session, onSaved, onClose }: Pr
         <SheetHeader
           title={session ? 'Edit Focus Session' : 'New Focus Session'}
           left={<SheetHeaderButton label={BUTTON_LABEL.cancel} role="cancel" onPress={handleCancel} minWidth={64} />}
-          right={<SheetHeaderButton label={BUTTON_LABEL.save} onPress={handleSave} minWidth={64} />}
+          right={<SheetHeaderButton label={BUTTON_LABEL.save} onPress={handleSave} disabled={!canSave} minWidth={64} />}
         />
         <ScrollView
           ref={keyboardScroll.ref}
