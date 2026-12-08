@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useShallow } from 'zustand/react/shallow';
@@ -11,6 +11,7 @@ import { useAlarmStore } from '../store/useAlarmStore';
 import { useAlarmSwitchToastStore } from '../store/useAlarmSwitchToastStore';
 import { useMissionStore } from '../store/useMissionStore';
 import { useSettingsStore } from '../store/useSettingsStore';
+import { useFreshNow } from '../hooks/useFreshNow';
 import { formatTimeOfDay } from '../utils/dateUtils';
 import {
   QUICK_ALARM_MINUTES,
@@ -51,12 +52,7 @@ export function AlarmsSection({ onEditAlarm, onQuickAlarm }: Props) {
   const owed = useMissionStore(useShallow(s => s.owed));
   const use24Hour = useSettingsStore(s => s.use24HourTime);
   const weekStartsOn = useSettingsStore(s => s.weekStartsOn);
-  const [now, setNow] = useState(() => new Date());
-
-  useEffect(() => {
-    const timer = setInterval(() => setNow(new Date()), REFRESH_MS);
-    return () => clearInterval(timer);
-  }, []);
+  const now = useFreshNow(REFRESH_MS);
 
   const sorted = useMemo(() => sortAlarms(alarms, now), [alarms, now]);
   const owedAlarmIds = useMemo(() => new Set(owed.filter(o => o.source === 'alarm').map(o => o.id)), [owed]);

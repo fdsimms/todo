@@ -943,6 +943,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/hooks/useForegroundCatchUp.ts` — useForegroundCatchUp
 - `src/hooks/useFrameWidth.ts` — useFrameWidth
 - `src/hooks/useFrankiSync.ts` — useFrankiSync
+- `src/hooks/useFreshNow.ts` — useFreshNow
 - `src/hooks/useGroceryWhileOpen.ts` — useGroceryWhileOpen
 - `src/hooks/useGroupSelectionCounts.ts` — useGroupSelectionCounts
 - `src/hooks/useHealthWorkoutHistory.ts` — useHealthWorkoutHistory

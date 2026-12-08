@@ -680,9 +680,11 @@ struct CalendarWidgetEntryView: View {
             VStack(alignment: .leading, spacing: 5) {
                 ForEach(todayPills) { allDayPill($0, palette: palette) }
                 if todayShown.isEmpty {
-                    Text(today.lines.isEmpty ? "Nothing scheduled today" : "Nothing else today")
-                        .font(.system(size: 13))
-                        .foregroundColor(palette.textTertiary)
+                    if today.lines.isEmpty {
+                        Text("Nothing scheduled today")
+                            .font(.system(size: 13))
+                            .foregroundColor(palette.textTertiary)
+                    }
                 } else {
                     ForEach(todayShown) { line in
                         cardLink(line, day: today, palette: palette)
@@ -763,8 +765,9 @@ struct CalendarWidgetEntryView: View {
     @ViewBuilder
     private func nothingLeft(today: CalendarDayModel, tomorrow: CalendarDayModel?, palette: WidgetPalette, expanded: Bool = false, hasPill: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 3) {
-            // Today's all-day pill above already says what today holds.
-            if !hasPill || !expanded || (tomorrow?.lines.isEmpty ?? true) && (tomorrow?.allDay.isEmpty ?? true) {
+            // On the medium, the TOMORROW list below says there is nothing more today,
+            // so the line only appears when there is no tomorrow list to follow it.
+            if !expanded || (tomorrow?.lines.isEmpty ?? true) && (tomorrow?.allDay.isEmpty ?? true) {
                 Text(today.lines.isEmpty ? "Nothing scheduled today" : "Nothing else today")
                     .font(.system(size: 13, weight: .medium))
                     .foregroundColor(palette.textSecondary)

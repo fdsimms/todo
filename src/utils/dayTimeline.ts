@@ -252,8 +252,9 @@ export const RAIL_MIN_MINUTES = 4 * 60;
 /**
  * A rail's line and its header's left edge: 2pt, at 40% (`'66'`) of the event's
  * color over the page. At full color a week of on-call shifts was the loudest
- * thing in the grid. The line and its header must take the same color so they
- * still read as one stroke.
+ * thing in the grid. An event's header takes the same color as its line so they
+ * still read as one stroke; a task's header keeps its outline's accent on every
+ * side, so its line starts where the header ends.
  */
 export const RAIL_WIDTH = 2;
 export const RAIL_ALPHA = '66';
