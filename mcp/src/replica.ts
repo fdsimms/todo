@@ -2123,6 +2123,8 @@ export interface Replica {
    * the entry cannot disagree.
    */
   setGroceryChecked(id: string, checked: boolean, listId?: string | null): GroceryItem;
+  /** Pins or unpins a row on one list: "buying this trip". Finishing a shop on the list clears the pins. */
+  setGroceryPinned(id: string, pinned: boolean, listId?: string | null): GroceryItem;
 
   /**
    * Take something off the home list, which parks it rather than deleting it.
@@ -7856,6 +7858,16 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
       // Checking one option of an either/or takes the others off this list,
       // as the app's own tick does (resolveChoice).
       if (checked) resolveChoiceOn(id, listId);
+      refresh();
+      return db.dbGetAllGroceryItems().find(i => i.id === id)!;
+    },
+
+    setGroceryPinned(id: string, pinned: boolean, listId: string | null = null): GroceryItem {
+      const item = db.dbGetAllGroceryItems().find(i => i.id === id);
+      if (!item) throw new Error(`No grocery item with id ${id}.`);
+      const entry = db.dbGetAllGroceryListEntries().find(e => e.itemId === id && e.listId === listId);
+      if (!entry) throw new Error(`"${item.name}" is not on ${listId === null ? 'the home list' : 'that list'}, so there is nothing to pin.`);
+      db.dbSetGroceryListEntry({ ...entry, pinned });
       refresh();
       return db.dbGetAllGroceryItems().find(i => i.id === id)!;
     },

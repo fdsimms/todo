@@ -1151,6 +1151,12 @@ export function withAgentLedger(replica: Replica, record: (entries: AgentLedgerE
       return item;
     },
 
+    setGroceryPinned(id, pinned, listId = null) {
+      const item = replica.setGroceryPinned(id, pinned, listId);
+      log({ action: 'edited', subject: listId === null ? 'grocery' : 'catalog', title: item.name, taskId: null, recordId: item.id, note: `${pinned ? 'Pin' : 'Unpin'} "${item.name}" on ${listId === null ? 'the grocery list' : listLabel(listId)}` });
+      return item;
+    },
+
     removeFromGroceryList(id, listId = null) {
       const item = replica.removeFromGroceryList(id, listId);
       if (listId === null) log({ action: 'cleared', subject: 'grocery', title: item.name, taskId: null, recordId: item.id });

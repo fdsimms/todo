@@ -269,6 +269,7 @@ function stubReplica(over: Partial<Replica> = {}): Replica {
     updateAnswer: () => { throw new Error('not stubbed'); },
     addGroceryItem: () => { throw new Error('not stubbed'); },
     setGroceryChecked: () => { throw new Error('not stubbed'); },
+    setGroceryPinned: () => { throw new Error('not stubbed'); },
     removeFromGroceryList: () => { throw new Error('not stubbed'); },
     taskPatch: () => { throw new Error('not stubbed'); },
     updateTask: () => { throw new Error('not stubbed'); },

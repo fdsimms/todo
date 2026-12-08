@@ -758,6 +758,8 @@ export interface SerializedGroceryItem {
   onList: boolean;
   /** Checked off on that list. */
   checked?: boolean;
+  /** Pinned for the trip being planned on that list. The phone's Pinned filter shows only these. */
+  pinned?: boolean;
 }
 
 /**
@@ -780,6 +782,7 @@ export function serializeGroceryItem(i: GroceryItem, home: GroceryListEntry | un
     aisle: i.aisle || undefined,
     onList: home !== undefined,
     checked: home?.checked ? true : undefined,
+    pinned: home?.pinned ? true : undefined,
   };
 }
 
@@ -1518,6 +1521,14 @@ export function setGroceryChecked(replica: Replica, id: string, checked: boolean
   return {
     item: serializeWithHome(replica, item, listId),
     outcome: checked ? `Checked "${item.name}" off.` : `Un-checked "${item.name}".`,
+  };
+}
+
+export function setGroceryPinned(replica: Replica, id: string, pinned: boolean, listId: string | null = null): GroceryWriteResult {
+  const item = replica.setGroceryPinned(id, pinned, listId);
+  return {
+    item: serializeWithHome(replica, item, listId),
+    outcome: pinned ? `Pinned "${item.name}" for this trip.` : `Unpinned "${item.name}".`,
   };
 }
 

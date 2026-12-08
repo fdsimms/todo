@@ -65,6 +65,7 @@ import {
   archiveTask,
   addGroceryItem,
   setGroceryChecked,
+  setGroceryPinned,
   removeFromGroceryList,
   listProjects,
   listCategories,
@@ -3737,6 +3738,19 @@ function registerWriteTools(
         return json(withLink(await withWrite(() => setGroceryChecked(replica, id, checked ?? true, resolveList(replica, list)?.id ?? null)), LINKS?.groceries()));
       } catch (e) {
         return json({ error: e instanceof Error ? e.message : 'Could not check that off.' });
+      }
+    }
+  );
+
+  server.tool(
+    'pin_grocery_item',
+    'Pin something on the home grocery list for the trip being planned, or unpin it with pinned: false. The phone has a Pinned filter that shows only pinned rows, so pinning is how to narrow a list to what one trip is for. A pin changes nothing else, and finishing a shop clears every pin on that list. Takes the item id from list_grocery_items, which reports pinned rows.',
+    { id: z.string().min(1), pinned: z.boolean().optional().describe('Defaults to true.'), list: z.string().optional().describe('A separate list by name or id (see grocery_setup). The list at home when omitted.'), },
+    async ({ id, pinned, list }) => {
+      try {
+        return json(withLink(await withWrite(() => setGroceryPinned(replica, id, pinned ?? true, resolveList(replica, list)?.id ?? null)), LINKS?.groceries()));
+      } catch (e) {
+        return json({ error: e instanceof Error ? e.message : 'Could not pin that.' });
       }
     }
   );
