@@ -1,7 +1,6 @@
 import {
   MOOD_LEVELS,
   MOOD_CHANGES,
-  CHANGE_ANCHOR_WINDOW_MS,
   asksChange,
   LOW_MOOD_AT_OR_BELOW,
   changeAnchorFor,
@@ -322,6 +321,8 @@ describe('an entry summary', () => {
 describe('since your last entry', () => {
   const at = new Date('2026-08-17T15:00:00.000Z');
   const hoursBefore = (h: number) => new Date(at.getTime() - h * 3600 * 1000).toISOString();
+  // The logical day began 12 hours before `at`; passed in, as the sheet passes `getDayStart(at)`.
+  const dayStart = new Date(at.getTime() - 12 * 3600 * 1000);
 
   it('offers worse, same and better, in that order', () => {
     expect(MOOD_CHANGES.map(c => c.value)).toEqual(['worse', 'same', 'better']);
@@ -333,12 +334,24 @@ describe('since your last entry', () => {
       log({ id: 'old', loggedAt: hoursBefore(10), mood: 2 }),
       log({ id: 'recent', loggedAt: hoursBefore(3), mood: 4 }),
     ];
-    expect(changeAnchorFor(logs, at)?.id).toBe('recent');
+    expect(changeAnchorFor(logs, at, dayStart)?.id).toBe('recent');
   });
 
-  it('asks nothing when the last entry is older than the window', () => {
-    const logs = [log({ loggedAt: new Date(at.getTime() - CHANGE_ANCHOR_WINDOW_MS - 1000).toISOString() })];
-    expect(changeAnchorFor(logs, at)).toBeNull();
+  it('asks nothing when the last entry is from before the current logical day', () => {
+    const logs = [log({ loggedAt: new Date(dayStart.getTime() - 1000).toISOString() })];
+    expect(changeAnchorFor(logs, at, dayStart)).toBeNull();
+  });
+
+  it('anchors on an entry made at the very start of the logical day', () => {
+    const logs = [log({ id: 'first', loggedAt: dayStart.toISOString() })];
+    expect(changeAnchorFor(logs, at, dayStart)?.id).toBe('first');
+  });
+
+  it('follows the day start it is given, not midnight', () => {
+    // 2 hours before `at` is yesterday's entry when the day started 1 hour ago.
+    const logs = [log({ loggedAt: hoursBefore(2) })];
+    expect(changeAnchorFor(logs, at, new Date(at.getTime() - 3600 * 1000))).toBeNull();
+    expect(changeAnchorFor(logs, at, new Date(at.getTime() - 3 * 3600 * 1000))).not.toBeNull();
   });
 
   it('skips an entry with no mood, since there is no level to be better or worse than', () => {
@@ -346,7 +359,7 @@ describe('since your last entry', () => {
       log({ id: 'note', loggedAt: hoursBefore(1), mood: null }),
       log({ id: 'rated', loggedAt: hoursBefore(5), mood: 3 }),
     ];
-    expect(changeAnchorFor(logs, at)?.id).toBe('rated');
+    expect(changeAnchorFor(logs, at, dayStart)?.id).toBe('rated');
   });
 
   it('never anchors an entry against itself or a later one', () => {
@@ -354,7 +367,7 @@ describe('since your last entry', () => {
       log({ id: 'self', loggedAt: hoursBefore(0), mood: 3 }),
       log({ id: 'later', loggedAt: new Date(at.getTime() + 3600 * 1000).toISOString(), mood: 3 }),
     ];
-    expect(changeAnchorFor(logs, at, 'self')).toBeNull();
+    expect(changeAnchorFor(logs, at, dayStart, 'self')).toBeNull();
   });
 
   it('asks only when the new mood is the same level as the anchor', () => {

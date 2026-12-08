@@ -1095,8 +1095,9 @@ rules hold it:
   comparability. It is shown on history rows and written to the export (`Since last entry`) as
   the person's own word, the same "what leaves is what was typed" rule the export already has.
 - **It is only asked where it means something.** `changeAnchorFor` picks the most recent
-  earlier entry *with a mood* inside `CHANGE_ANCHOR_WINDOW_MS` (24 hours, wall clock). With none,
-  the sheet does not show the row, because "better than last time" after three days is not a
+  earlier entry *with a mood* inside the current logical day (it takes the day start, `getDayStart`, so
+  it follows `dayResetTime`, never midnight or a 24-hour window). On a new day, or with none,
+  the sheet does not show the row, because "better than last time" from yesterday is not a
   claim about last time. A new entry for a backdated day has no anchor and the row is hidden.
   It is also hidden unless the mood picked is the same level as the anchor's (`asksChange`): a
   different level already says which way it moved, and the row is for the day a 3 is a different

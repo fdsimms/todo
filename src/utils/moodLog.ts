@@ -97,27 +97,30 @@ export function moodChangeLabel(change: MoodChange): string {
 }
 
 /**
- * How far back "since your last entry" reaches. "Better than last time" means
- * something after three hours and nothing after three days, so an older entry
- * is no anchor and the question is not asked.
- */
-export const CHANGE_ANCHOR_WINDOW_MS = 24 * 60 * 60 * 1000;
-
-/**
  * The entry a new answer is measured against: the most recent one *with a mood*
- * before `at`, inside `CHANGE_ANCHOR_WINDOW_MS`, or null (and then the question
- * is not asked at all). An entry with no mood is not an anchor, since there is
- * no level to be better or worse than. `excludeId` is the entry being edited,
- * so it never anchors itself.
+ * before `at` and on or after `dayStart`, or null (and then the question is not
+ * asked at all). "Better than last time" means something within the same day
+ * and nothing on a new one, so an entry from an earlier day is no anchor.
+ * `dayStart` is the start of the logical day `at` falls in
+ * (`getDayStart(at)`, so it follows `dayResetTime`, never midnight); it is
+ * required so no caller can fall back to a wall-clock window. An entry with no
+ * mood is not an anchor, since there is no level to be better or worse than.
+ * `excludeId` is the entry being edited, so it never anchors itself.
  */
-export function changeAnchorFor(logs: readonly MoodLog[], at: Date, excludeId?: string): MoodLog | null {
+export function changeAnchorFor(
+  logs: readonly MoodLog[],
+  at: Date,
+  dayStart: Date,
+  excludeId?: string,
+): MoodLog | null {
   const atMs = at.getTime();
+  const startMs = dayStart.getTime();
   let best: MoodLog | null = null;
   let bestMs = -Infinity;
   for (const log of logs) {
     if (log.id === excludeId || log.mood === null) continue;
     const ms = new Date(log.loggedAt).getTime();
-    if (ms >= atMs || atMs - ms > CHANGE_ANCHOR_WINDOW_MS) continue;
+    if (ms >= atMs || ms < startMs) continue;
     if (ms > bestMs) { best = log; bestMs = ms; }
   }
   return best;

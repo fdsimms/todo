@@ -431,7 +431,7 @@ export function MoodLogSheet({ visible, editing = null, prefill = null, onClose 
     [editing, visible],
   );
   const changeAnchor = useMemo(
-    () => (!editing && !isSameDay(day, getLogicalToday()) ? null : changeAnchorFor(logs, changeAt, editing?.id)),
+    () => (!editing && !isSameDay(day, getLogicalToday()) ? null : changeAnchorFor(logs, changeAt, getDayStart(changeAt), editing?.id)),
     [logs, changeAt, editing, day],
   );
   const showChange = asksChange(changeAnchor, mood) || !!editing?.change;
