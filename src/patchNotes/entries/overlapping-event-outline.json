@@ -1,0 +1,4 @@
+{
+  "message": "Fixed overlapping events in the calendar's week view showing a black strip across the top. They now have a light outline all the way round so they stand out from the event underneath",
+  "date": "2026-12-08"
+}
