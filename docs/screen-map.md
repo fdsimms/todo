@@ -631,6 +631,8 @@ Where each component can appear.
 - `src/screens/settings/OnCallRows.tsx` — on SettingsGroupScreen
 - `src/screens/settings/PermissionsSettings.tsx` — on SettingsGroupScreen
 - `src/screens/settings/PrivacyAiSettings.tsx` — on SettingsGroupScreen
+- `src/screens/settings/RecordmendationsKeyRows.tsx` — on AutomationsScreen
+- `src/screens/settings/RecordmendationsSettingsRows.tsx` — on AutomationsScreen
 - `src/screens/settings/RemindersCaptureSettings.tsx` — on SettingsGroupScreen
 - `src/screens/settings/SavedEventsRows.tsx` — on SettingsGroupScreen
 - `src/screens/settings/SavedPlacesRows.tsx` — on SettingsGroupScreen

@@ -2466,6 +2466,34 @@ lands. The rules are in `src/utils/frankiTasks.ts`.
   Study). A delete writes nothing: the reviews close is the decision, and the reading task's day is
   already spent.
 
+## `recordmendations`: today's album and a pick that is theirs, from the person's own Recordmendations server
+
+The person's daily album app (Recordmendations, fdsimms/recordmendations) read from its own server, the
+way `franki` reads Franki's. `src/services/recordmendations.ts` reads `GET /status` with the server's
+address (`recordmendationsServer`, synced) and a status key made in Recordmendations' Settings,
+dundundun (the keychain, `RECORDMENDATIONS_KEY_SECURE_KEY`, readable while locked, never synced).
+`useRecordmendationsStore` holds the read in memory, `useRecordmendationsSync` reads on mount, on
+foreground and every ten minutes, `runBackgroundRecordmendations` reads before the background sync, and
+`checkRecordmendationsTasks` runs when a read lands and as a maintenance pass. The rules are in
+`src/utils/recordmendationsTasks.ts`. The server side is `server/src/status.ts` there.
+
+- **Two kinds of row, each per group per album day.** **Listen** (`listen:<day>:<group>`): "Recordmendations:
+  <album> by <artist>", written once the album has arrived, ready once the person has rated it (in a group
+  that uses ratings) or written a note. **Pick** (`pick:<day>:<group>`): "Line up an album for <name>" or
+  "Your turn to pick in <club>", written while a pick is theirs, ready once something is lined up. The tap
+  stays the person's (`isRecordmendationsTaskReady`, read by `TaskItem`).
+- **The day is Recordmendations' own album day** (`dayKey`, which follows the person's drop hour there),
+  never one worked out here, so a 6 AM album belongs to the day the server says. A row of another day is
+  taken away at the first pass of the new one, and so is one for a group the server stops listing.
+- **A row finished or swiped away stays gone on every device** because the source id names the day and the
+  group and the reconcile passes `blocksOnFinished` and `blocksOnDeleted`. There is no per-device spent mark.
+- **An album lined up for the person never reaches this app.** The server's status shows only albums that
+  have arrived, the same rule as its Today screen (`canSeeRec`), so a task title can't spoil a surprise.
+- **The pick rule is the evening reminder's** (`pickFor` in `server/src/nudges.ts`), asked without the 7 PM
+  gate: from the morning, "tomorrow is an album day, nothing is lined up, and it is your turn".
+- Off by default, vacation-paused, and refused in demo mode (`demoSeed` writes one of each directly).
+
+
 ## A rule's own category
 
 The four rule kinds (weather, Screen Time, Health, calendar events) each have one

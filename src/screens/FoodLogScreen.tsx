@@ -257,6 +257,7 @@ export function FoodLogScreen() {
   const removeSavedMeal = useSavedMealsStore(s => s.removeMeal);
   const logSavedMeal = useSavedMealsStore(s => s.logMeal);
   const replaceSavedMealItems = useSavedMealsStore(s => s.replaceItems);
+  const renameSavedMeal = useSavedMealsStore(s => s.renameMeal);
   const nutritionTargets = useSettingsStore(useShallow(s => s.nutritionTargets));
   const foodLogPinnedNutrients = useSettingsStore(useShallow(s => s.foodLogPinnedNutrients));
   const nutritionLimits = useSettingsStore(useShallow(s => s.nutritionLimits));
@@ -1515,6 +1516,7 @@ export function FoodLogScreen() {
         onLogged(shownReviewMeal.name);
       }}
       onSaveChanges={items => replaceSavedMealItems(shownReviewMeal.id, items)}
+      onRenameMeal={name => renameSavedMeal(shownReviewMeal.id, name)}
       onClose={() => setReviewMealId(null)}
     />
   );

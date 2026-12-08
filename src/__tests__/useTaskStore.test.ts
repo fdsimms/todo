@@ -481,6 +481,9 @@ jest.mock('../store/useWaniKaniStore', () => ({
 jest.mock('../store/useFrankiStore', () => ({
   useFrankiStore: { getState: jest.fn(() => ({ snapshot: null })) },
 }));
+jest.mock('../store/useRecordmendationsStore', () => ({
+  useRecordmendationsStore: { getState: jest.fn(() => ({ snapshot: null })) },
+}));
 jest.mock('../store/useTravelTimeStore', () => ({
   useTravelTimeStore: { getState: jest.fn(() => ({ estimates: {} })) },
   travelOriginOfEvent: jest.fn(() => null),
@@ -24165,6 +24168,124 @@ describe('list lens cache', () => {
     expect(useTaskStore.getState().visibleTasks()).toHaveLength(0);
     jest.setSystemTime(new Date(2025, 5, 10, 10, 1, 0, 100));
     expect(useTaskStore.getState().visibleTasks().map(t => t.id)).toEqual(['t1']);
+  });
+});
+
+// ─── checkRecordmendationsTasks ─────────────────────────────────────────────
+
+describe('checkRecordmendationsTasks', () => {
+  const { useSettingsStore } = jest.requireMock('../store/useSettingsStore') as {
+    useSettingsStore: { getState: jest.Mock };
+  };
+  const { useRecordmendationsStore } = jest.requireMock('../store/useRecordmendationsStore') as {
+    useRecordmendationsStore: { getState: jest.Mock };
+  };
+
+  const NOW = new Date(2026, 11, 8, 9, 30);
+  const DAY = '2026-12-08';
+  const friends = (overrides: Record<string, unknown> = {}) => ({
+    id: 'g1', name: 'Friends',
+    today: { kind: 'album', title: 'In Rainbows', artist: 'Radiohead', from: 'Ana', done: false },
+    pick: null,
+    ...overrides,
+  });
+  const us = (overrides: Record<string, unknown> = {}) => ({
+    id: 'g2', name: 'Us', today: null, pick: { forName: 'Brittany', club: false }, ...overrides,
+  });
+  const setSnapshot = (groups: unknown[], dayKey = DAY) =>
+    useRecordmendationsStore.getState.mockReturnValue({ snapshot: { fetchedAt: NOW.toISOString(), dayKey, groups } });
+  const setSettings = (overrides: Record<string, unknown> = {}) => {
+    useSettingsStore.getState.mockImplementation(() => ({
+      dayResetTime: '00:00',
+      vacationMode: false,
+      newTaskDefaults: { category: null, priority: null, effort: null, timeSegment: null, destination: 'today', openEditorAfterQuickAdd: false },
+      titleRules: [],
+      collapsedCategories: [],
+      recordmendationsTasks: true,
+      recordmendationsTaskCategory: 'Personal',
+      ...overrides,
+    }));
+  };
+  const check = () => useTaskStore.getState().checkRecordmendationsTasks();
+  const live = () =>
+    useTaskStore.getState().tasks.filter(t => t.generatedKind === 'recordmendations' && !t.completed && !t.archived);
+
+  beforeEach(() => {
+    jest.useFakeTimers();
+    jest.setSystemTime(NOW);
+    setSettings();
+    setSnapshot([friends(), us()]);
+    useTaskStore.setState({ tasks: [] });
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+    useRecordmendationsStore.getState.mockReturnValue({ snapshot: null });
+  });
+
+  it('writes a listen task once the album has arrived and a pick task while a pick is theirs', () => {
+    check();
+    const tasks = live();
+    expect(tasks.map(t => t.title).sort()).toEqual(['Line up an album for Brittany', 'Recordmendations: In Rainbows by Radiohead']);
+    expect(tasks.map(t => t.generatedSourceId).sort()).toEqual([`listen:${DAY}:g1`, `pick:${DAY}:g2`]);
+    for (const t of tasks) {
+      expect(t.linkUrl).toBe('recordmendations://');
+      expect(t.category).toBe('Personal');
+      expect(t.vacationPause).toBe(true);
+      expect(new Date(t.dueDate!)).toEqual(new Date(2026, 11, 8, 12, 0));
+    }
+  });
+
+  it('writes nothing before a read, while switched off, on vacation or without a category', () => {
+    useRecordmendationsStore.getState.mockReturnValue({ snapshot: null });
+    check();
+    setSnapshot([friends()]);
+    setSettings({ recordmendationsTasks: false });
+    check();
+    setSettings({ vacationMode: true });
+    check();
+    setSettings({ recordmendationsTaskCategory: null });
+    check();
+    expect(useTaskStore.getState().tasks).toHaveLength(0);
+  });
+
+  it('writes no listen task for an album that has not arrived, and no pick task once one is lined up', () => {
+    setSnapshot([friends({ today: null }), us({ pick: null })]);
+    check();
+    expect(live()).toHaveLength(0);
+  });
+
+  it('keeps a pick task, now ready to tick, once something is lined up', () => {
+    check();
+    setSnapshot([friends(), us({ pick: null })]);
+    check();
+    expect(live().map(t => t.generatedSourceId).sort()).toEqual([`listen:${DAY}:g1`, `pick:${DAY}:g2`]);
+  });
+
+  it('does not write a task again once it was checked off, on any device', () => {
+    check();
+    const listen = live().find(t => t.generatedSourceId === `listen:${DAY}:g1`)!;
+    useTaskStore.getState().completeTask(listen.id);
+    check();
+    expect(live().map(t => t.generatedSourceId)).toEqual([`pick:${DAY}:g2`]);
+    expect(useTaskStore.getState().tasks.filter(t => t.generatedSourceId === `listen:${DAY}:g1`)).toHaveLength(1);
+  });
+
+  it('takes yesterday\'s tasks away at the first pass of the new album day, and a group it stopped listing', () => {
+    check();
+    setSnapshot([friends()], '2026-12-09');
+    check();
+    expect(live().map(t => t.generatedSourceId)).toEqual(['listen:2026-12-09:g1']);
+    setSnapshot([], '2026-12-09');
+    check();
+    expect(live()).toHaveLength(0);
+  });
+
+  it('follows a changed title', () => {
+    check();
+    setSnapshot([friends({ today: { kind: 'album', title: 'Blue', artist: 'Joni Mitchell', from: 'Ana', done: false } }), us()]);
+    check();
+    expect(live().map(t => t.title)).toContain('Recordmendations: Blue by Joni Mitchell');
   });
 });
 

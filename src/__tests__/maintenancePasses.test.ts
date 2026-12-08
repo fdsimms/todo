@@ -72,6 +72,7 @@ describe('the three maintenance groups', () => {
       'check journal tasks',
       'check WaniKani tasks',
       'check Franki tasks',
+      'check Recordmendations tasks',
       'check weekend nudge tasks',
       'check weigh-in tasks',
       'check blood pressure tasks',

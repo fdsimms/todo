@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import type { FoodLogEntry, MealSlot, SavedMeal, SavedMealItem } from '../types';
-import { dbDeleteSavedMeal, dbGetSavedMeals, dbInsertSavedMeal, dbUpdateSavedMealItems } from '../db/database';
+import { dbDeleteSavedMeal, dbGetSavedMeals, dbInsertSavedMeal, dbUpdateSavedMealItems, dbUpdateSavedMealName } from '../db/database';
 import { generateId } from '../utils/id';
 import { useFoodLogStore } from './useFoodLogStore';
 import { keepUnchanged } from '../utils/structuralSharing';
@@ -42,6 +42,12 @@ interface SavedMealsStore {
    * nothing, and returns whether it wrote.
    */
   replaceItems: (id: string, items: SavedMealItem[]) => boolean;
+  /**
+   * Renames a saved meal. Refuses a blank name (the same refusal `addMeal`
+   * makes) and returns whether it wrote. Entries already logged from the meal
+   * keep the name they were logged under (`FoodLogEntry.savedMealName`).
+   */
+  renameMeal: (id: string, name: string) => boolean;
   /**
    * Logs every item in a saved meal, at the given moment and meal slot.
    *
@@ -121,6 +127,14 @@ export const useSavedMealsStore = create<SavedMealsStore>((set, get) => ({
     if (items.length === 0 || !get().meals.some(m => m.id === id)) return false;
     dbUpdateSavedMealItems(id, items);
     set(s => ({ meals: s.meals.map(m => (m.id === id ? { ...m, items } : m)) }));
+    return true;
+  },
+
+  renameMeal(id, name) {
+    const trimmed = name.trim();
+    if (!trimmed || !get().meals.some(m => m.id === id)) return false;
+    dbUpdateSavedMealName(id, trimmed);
+    set(s => ({ meals: s.meals.map(m => (m.id === id ? { ...m, name: trimmed } : m)) }));
     return true;
   },
 

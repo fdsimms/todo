@@ -142,6 +142,12 @@ export const WANIKANI_TOKEN_SECURE_KEY = 'wanikaniApiToken';
  */
 export const FRANKI_TOKEN_SECURE_KEY = 'frankiStatusToken';
 /**
+ * The status key made in Recordmendations' Settings, which opens that server's
+ * `GET /status` and nothing else. Device-local for the WaniKani token's reason,
+ * and readable while locked so a background run can read it.
+ */
+export const RECORDMENDATIONS_KEY_SECURE_KEY = 'recordmendationsStatusKey';
+/**
  * The token the trainer's sheet script checks (`src/services/workoutSheet.ts`):
  * a long random string the person pastes into the script and into Settings.
  * With the script's address it is what lets a request add rows to the sheet.
