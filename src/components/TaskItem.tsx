@@ -241,6 +241,7 @@ import * as Clipboard from 'expo-clipboard';
 import { explainLockedDelete } from '../utils/lockedDelete';
 import { HoverTouchable } from './HoverTouchable';
 import { TravelTripRow } from './TravelTripRow';
+import { TrainRouteCard } from './TrainRouteCard';
 
 /**
  * This device's id for the event a "Leave for X" row was written for. The row
@@ -5285,6 +5286,9 @@ const TaskItemRow = React.memo(function TaskItem({
                   <Text style={styles.travelTimelineCaption}>Arrive</Text>
                 </View>
               </View>
+              {/* Which train the transit time is for. Only while transit is the way in use: the route is
+                  the subway's, so it would contradict a car or a walk. */}
+              {travelHeld?.mode === 'transit' && travelHeld.train && <TrainRouteCard route={travelHeld.train} />}
               <HoverTouchable
                 style={[styles.travelStartsStrip, travelArrival.late && styles.travelStartsStripLate]}
                 disabled={selectionMode}

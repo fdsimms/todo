@@ -5,6 +5,7 @@ import { generatedSourceOf } from './generatedTasks';
 import { mergeDuplicateEvents } from './mergeCalendarEvents';
 import type { SavedPlace } from './savedPlaces';
 import { describeDisruptions, journeyDisruptions, type LineDisruption, type TransitSnapshot } from './transitAlerts';
+import type { SubwayRoute } from './subwayRoute';
 
 /**
  * Travel tasks — "Leave for Dentist", for a calendar event somewhere else.
@@ -283,6 +284,12 @@ export interface TravelEstimate {
    * for ever.
    */
   others?: Partial<Record<TravelMode, number>>;
+  /**
+   * The subway route to the same place (`planSubwayRoute`), worked out when transit was one of the modes asked.
+   * Absent when it wasn't, or when no route was found; it belongs to the place and the start, not to the mode in
+   * use, so a switch of mode keeps it and the row shows it only while transit is the mode.
+   */
+  train?: SubwayRoute;
 }
 
 /** `travelOriginKey` for a trip that starts from wherever the phone is. */
