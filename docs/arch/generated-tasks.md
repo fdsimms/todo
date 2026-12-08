@@ -2425,6 +2425,14 @@ lands. The rules are in `src/utils/frankiTasks.ts`.
   Unlike WaniKani's, a whole day's reviews arrive at once when Anki's day turns, which no forecast
   covers, so a snapshot older than the server's `day_ends_at` is stale and the next trigger reads.
   No reminder: nothing about a deck's queue is urgent to the minute.
+- **The cards task carries an estimate** (`frankiDailyEstimateMinutes`, `Task.estimatedMinutes`, so the
+  Today screen's Planned chip includes it): the cards left times the average seconds per card over the
+  server's `study_days` (`frankiSecondsPerCard`; the server sends only the last seven, and below 50
+  answers the default of 10 seconds stands), rounded up to a minute. It follows each read like the title.
+  The count is cards still to do, so the minutes already studied today are not taken off again.
+- **Both totals add top-level decks only**: the server's `reviews` and `learning` sum `tree.children`
+  and Franki's `deckListTotals` skips every row below depth 0, since a parent's count already holds its
+  subdecks'. A count that looks doubled is not that.
 - **The counts are Anki's own**, computed on the server with Anki's scheduler (review limits
   included), never a lookalike here. New cards are left out: Franki's progress gate is its own,
   so Anki's new count can differ from what Franki's deck list says. The server works out the study

@@ -396,6 +396,41 @@ export function frankiCardsLeft(snapshot: FrankiSnapshot): { count: number; newK
   };
 }
 
+/** What a card is assumed to take when too few answers are on record to average. */
+export const FRANKI_SECONDS_PER_CARD_DEFAULT = 10;
+
+/** How many answered cards the study days must hold before their average is trusted over the default. */
+export const FRANKI_SECONDS_PER_CARD_MIN_CARDS = 50;
+
+/**
+ * The person's average seconds per card over the study days the server
+ * reports (`study_days`, the last seven, today included): the time Anki logged
+ * for their answers over the cards answered. Below `FRANKI_SECONDS_PER_CARD_MIN_CARDS`
+ * answers there is too little to average, so the default stands. Reading time
+ * is not part of it: it is not spent on cards.
+ */
+export function frankiSecondsPerCard(days: readonly FrankiStudyDay[]): number {
+  let cards = 0;
+  let seconds = 0;
+  for (const day of days) {
+    cards += day.cards;
+    seconds += day.answerSeconds;
+  }
+  return cards >= FRANKI_SECONDS_PER_CARD_MIN_CARDS && seconds > 0 ? seconds / cards : FRANKI_SECONDS_PER_CARD_DEFAULT;
+}
+
+/**
+ * How long the cards task is expected to take: the cards left times the
+ * average seconds per card, rounded up to a whole minute, at least one. Null
+ * with nothing left. The count is cards still to do, so what was studied
+ * today is already out of it and is not taken off again.
+ */
+export function frankiDailyEstimateMinutes(snapshot: FrankiSnapshot): number | null {
+  const { count } = frankiCardsLeft(snapshot);
+  if (count <= 0) return null;
+  return Math.max(1, Math.ceil((count * frankiSecondsPerCard(snapshot.studyDays)) / 60));
+}
+
 /** Whether today's cards task should be written now: once a day, while cards are left. */
 export function wantsFrankiDailyTask(input: {
   snapshot: FrankiSnapshot;

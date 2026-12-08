@@ -203,6 +203,7 @@ import {
   frankiCramTaskId,
   frankiCramUrl,
   frankiDailySourceId,
+  frankiDailyEstimateMinutes,
   frankiDailyTitle,
   frankiGoalSourceId,
   frankiGoalTitle,
@@ -10082,6 +10083,8 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
       /** Null keeps the title a task already has (a cram's day's step done); never null while one is to be written. */
       title: string | null;
       link: string;
+      /** How long it is expected to take, kept following the read; omitted leaves the estimate alone. */
+      estimatedMinutes?: number | null;
       spend: () => void;
     }) => {
       const live = liveGeneratedTask(get().tasks, 'franki', input.sourceId);
@@ -10098,6 +10101,9 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
           const patch: Partial<Task> = {};
           if (input.title !== null && existing.title !== input.title) patch.title = input.title;
           if (existing.linkUrl !== input.link) patch.linkUrl = input.link;
+          if (input.estimatedMinutes !== undefined && existing.estimatedMinutes !== input.estimatedMinutes) {
+            patch.estimatedMinutes = input.estimatedMinutes;
+          }
           return Object.keys(patch).length > 0 ? patch : null;
         },
         draft: () => ({
@@ -10105,6 +10111,7 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
           dueDate: todayNoon.toISOString(),
           category,
           linkUrl: input.link,
+          ...(input.estimatedMinutes !== undefined ? { estimatedMinutes: input.estimatedMinutes } : {}),
           ...generatedBy('franki', input.sourceId),
         }),
       });
@@ -10119,6 +10126,7 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
       wanted: daily,
       wants: wantsFrankiDailyTask({ snapshot, todayKey, lastDayKey: settings.frankiDailyLastDayKey }),
       title: frankiDailyTitle(frankiCardsLeft(snapshot).count),
+      estimatedMinutes: frankiDailyEstimateMinutes(snapshot),
       link: FRANKI_REVIEW_URL,
       spend: () => settings.setFrankiDailyLastDayKey(todayKey),
     });
