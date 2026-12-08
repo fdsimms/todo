@@ -1,14 +1,15 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { format } from 'date-fns/format';
 import { useShallow } from 'zustand/react/shallow';
-import type { Task } from '../types';
+import type { AlarmMission, Task } from '../types';
 import { CardSheet, useCardSheet } from './CardSheet';
 import { SheetHeaderButton } from './SheetHeaderButton';
 import { SegmentedControl, type SegmentOption } from './SegmentedControl';
 import { HelpText } from './HelpText';
+import { MissionPicker } from './MissionPicker';
 import { useTheme } from '../theme/ThemeContext';
 import { spacing, radius, font, fontWeight, iconSize, interaction, type Colors } from '../theme';
 import { useAlarmStore } from '../store/useAlarmStore';
@@ -60,6 +61,8 @@ export function TomorrowAlarmSheet({ visible, task, onSettled, onClose }: Props)
   const [changing, setChanging] = useState(false);
   const [time, setTime] = useState(() => new Date(2000, 0, 1, 7, 0));
   const [scope, setScope] = useState<Scope>('once');
+  // The mission a new one-off alarm is made with, or the one a changed alarm keeps.
+  const [mission, setMission] = useState<AlarmMission | null>(null);
 
   const morning = useMemo(
     () => morningAlarmFor(task.alarmLink ?? NEXT_ALARM_LINK, alarms, now, dayResetTime),
@@ -76,6 +79,9 @@ export function TomorrowAlarmSheet({ visible, task, onSettled, onClose }: Props)
     setTime(new Date(2000, 0, 1, seed?.getHours() ?? 7, seed?.getMinutes() ?? 0));
     setChanging(false);
     setScope('once');
+    // The ringing alarm's own mission, or with none that morning the next
+    // alarm's, so a one-off filled in for it asks the same thing.
+    setMission(m.ring?.alarm.mission ?? m.next?.alarm.mission ?? null);
   }, [visible]);
 
   const clock = (at: Date) => formatTimeOfDay(at, use24);
@@ -95,19 +101,18 @@ export function TomorrowAlarmSheet({ visible, task, onSettled, onClose }: Props)
   const applyChange = () => settle(() => {
     const store = useAlarmStore.getState();
     if (!ring) {
-      // No alarm that morning: a one-off, set up like the alarm that rings
-      // next, so the morning it fills in for asks the same mission.
-      const like = morning.next?.alarm;
-      store.addOneOffAlarm(chosen, { mission: like?.mission ?? null, sound: like?.sound ?? null });
+      // No alarm that morning: a one-off with the mission picked here (it
+      // starts as the next alarm's) and the sound of the alarm that rings next.
+      store.addOneOffAlarm(chosen, { mission, sound: morning.next?.alarm.sound ?? null });
       return;
     }
     const alarm = ring.alarm;
     if (!isRepeating(alarm)) {
-      store.saveAlarm({ ...alarm, hour: chosen.getHours(), minute: chosen.getMinutes() });
+      store.saveAlarm({ ...alarm, hour: chosen.getHours(), minute: chosen.getMinutes(), mission });
     } else if (scope === 'once') {
       store.setOverride(alarm.id, morning.date, chosen.getHours(), chosen.getMinutes());
     } else {
-      store.saveAlarm({ ...alarm, hour: chosen.getHours(), minute: chosen.getMinutes() });
+      store.saveAlarm({ ...alarm, hour: chosen.getHours(), minute: chosen.getMinutes(), mission });
     }
   });
 
@@ -145,7 +150,7 @@ export function TomorrowAlarmSheet({ visible, task, onSettled, onClose }: Props)
       </View>
       <Text style={styles.day}>{dayLabel}</Text>
 
-      <View style={styles.body}>
+      <ScrollView style={styles.scroll} contentContainerStyle={styles.body} bounces={false}>
         {ring && !changing && (
           <>
             <Text style={styles.hero} accessibilityRole="header">{clock(ring.at)}</Text>
@@ -176,6 +181,12 @@ export function TomorrowAlarmSheet({ visible, task, onSettled, onClose }: Props)
               <SegmentedControl options={SCOPE_OPTIONS} value={scope} onChange={setScope} surface="card" />
             )}
             {scopeNote && <Text style={styles.note}>{scopeNote}</Text>}
+            {(!repeating || scope === 'always') && (
+              <>
+                <Text style={styles.missionLabel}>Mission</Text>
+                <MissionPicker value={mission} onChange={setMission} />
+              </>
+            )}
             <Primary label={`Set for ${clock(chosen)}`} onPress={applyChange} styles={styles} />
           </>
         )}
@@ -189,6 +200,8 @@ export function TomorrowAlarmSheet({ visible, task, onSettled, onClose }: Props)
               </Text>
             )}
             {wheel}
+            <Text style={styles.missionLabel}>Mission</Text>
+            <MissionPicker value={mission} onChange={setMission} />
             <Primary label={`Ring at ${clock(chosen)} ${format(morning.date, 'EEE')}`} onPress={applyChange} styles={styles} />
             <Secondary label="Leave it off" onPress={keep} styles={styles} />
             <HelpText style={styles.note}>A new alarm rings once, then deletes itself.</HelpText>
@@ -196,7 +209,7 @@ export function TomorrowAlarmSheet({ visible, task, onSettled, onClose }: Props)
         )}
 
         {footer && <Text style={styles.footer}>{footer}</Text>}
-      </View>
+      </ScrollView>
     </CardSheet>
   );
 }
@@ -225,6 +238,11 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   headerSpacer: { minWidth: 56 },
   title: { flex: 1, textAlign: 'center', color: colors.text, fontSize: font.lg, fontWeight: fontWeight.semibold },
   day: { textAlign: 'center', color: colors.textSecondary, fontSize: font.md, marginTop: spacing.xxs },
+  scroll: { flexGrow: 0, flexShrink: 1 },
+  missionLabel: {
+    color: colors.textSecondary, fontSize: font.xs, fontWeight: fontWeight.semibold,
+    letterSpacing: 0.8, textTransform: 'uppercase', marginTop: spacing.sm, marginBottom: spacing.xs,
+  },
   body: { paddingHorizontal: spacing.md, paddingBottom: spacing.md },
   // A hero number, one of the literal sizes the font scale isn't for.
   hero: {
