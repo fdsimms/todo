@@ -1635,8 +1635,29 @@ argued out before it was built; read them before reopening one.
   ("Southbound G trains are skipping Bedford-Nostrand Avs") in `notes`, which the sweep rewrites with
   the title. The feed names stops in that prose only on a live alert: planned work also lists
   `stop_id`s in `informed_entity`, a live delay lists none. Matching them against the trip's own stops
-  is not built, because nothing in the app knows those stops (MapKit's ETA returns minutes only, and `MKRoute.Step` has no stop, station or line property: only `instructions` text, `polyline`, `notice`, `distance` and `transportType`) and
+  is not built. Nothing from Apple knows those stops (MapKit's ETA returns minutes only, and `MKRoute.Step` has no stop, station or line property: only `instructions` text, `polyline`, `notice`, `distance` and `transportType`), the route in "Which train" below is the app's own plan from the published schedule, and
   the picked lines are global, not the line the trip rides.
+- **Which train: the open transit row names the line, and it is the app's own plan, not Apple's.** MapKit's ETA
+  returns minutes only, and `MKRoute.Step` has no stop, station or line (only `instructions` text), so nothing
+  from Apple can say which train a 45-minute transit estimate means. `planSubwayRoute` (`src/utils/subwayRoute.ts`)
+  works it out from the MTA's static schedule, bundled as `src/utils/subwayGraph.json` (stations, and the stop
+  patterns each route runs by weekday, Saturday and Sunday, with minutes between stops; rebuilt by hand with
+  `scripts/build-subway-graph.js` when the MTA publishes a new schedule). It walks to a station, rides one line,
+  changes at most once, and walks on, and picks the quickest by its own sums.
+  - **The row shows its legs and never claims they add up to the estimate beside it.** The two are different
+    models (Apple's has live traffic and its own walking, this one has a flat walking speed and a flat wait),
+    so the minutes can differ. The card says it is "from the usual schedule": no live train time, delay or reroute
+    is known here, which is also why there is no "next train at 7:12".
+  - **It sends nothing new, so it has no switch of its own.** `lookupSubwayRoute` (`src/services/`) gets the start
+    from the saved place or the phone's position (the one MapKit reads for the estimate) and the end from the
+    event's pin, else Apple Maps' first match for the same address text the estimate already sends. All of it
+    answers to `travelEstimates`. A change that adds a request to another service (a live-arrivals feed, say)
+    needs its own switch, the Data flow rule in CLAUDE.md.
+  - **It is filed on the estimate** (`TravelEstimate.train`), asked once transit is one of the modes answered, so
+    a place Apple Maps couldn't route by transit costs no search, and it is shown only while transit is the mode
+    in use (`TrainRouteCard` in the open card, under the Leave and Arrive line). It belongs to the place and the
+    start, not the mode, so `switchEstimateMode` keeps it. The disruption note still matches the lines picked in
+    Settings, not the lines this route rides.
 - **The note never alerts on its own, and that is a constraint rather than a choice.**
   `backgroundRefresh.ts` is a `BGProcessingTask` iOS mostly runs overnight, so nothing can re-read
   the feed at 10:55 for an 11:30 reminder while the app is closed. The background run still calls

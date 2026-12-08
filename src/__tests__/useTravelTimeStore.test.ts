@@ -1,5 +1,6 @@
 import { useTravelTimeStore, travelEstimatesWanted } from '../store/useTravelTimeStore';
 import { estimateTravelMinutes } from '../services/travelTime';
+import { lookupSubwayRoute } from '../services/subwayRouteLookup';
 import { isDemoModeActive } from '../utils/demoState';
 
 const mockSettings = {
@@ -26,9 +27,18 @@ jest.mock('../store/useCalendarStore', () => ({
   useCalendarStore: { getState: () => mockCalendar },
 }));
 jest.mock('../services/travelTime', () => ({ estimateTravelMinutes: jest.fn() }));
+jest.mock('../services/subwayRouteLookup', () => ({ lookupSubwayRoute: jest.fn() }));
 jest.mock('../utils/demoState', () => ({ isDemoModeActive: jest.fn(() => false) }));
 
 const estimateMock = estimateTravelMinutes as jest.MockedFunction<typeof estimateTravelMinutes>;
+const routeMock = lookupSubwayRoute as jest.MockedFunction<typeof lookupSubwayRoute>;
+const F_ROUTE = {
+  legs: [
+    { kind: 'walk' as const, minutes: 6 },
+    { kind: 'ride' as const, line: 'F', from: '4 Av-9 St', to: 'Jay St-MetroTech', stops: 4, minutes: 8, color: 'eb6800', textColor: 'ffffff' },
+    { kind: 'walk' as const, minutes: 8 },
+  ],
+};
 const demoMock = isDemoModeActive as jest.MockedFunction<typeof isDemoModeActive>;
 
 // Oct 5 2026, 9am local.
@@ -60,6 +70,8 @@ beforeEach(() => {
   mockCalendar = { events: [event('a', 14)], loaded: true };
   estimateMock.mockReset();
   estimateMock.mockResolvedValue(18);
+  routeMock.mockReset();
+  routeMock.mockResolvedValue(F_ROUTE);
   demoMock.mockReturnValue(false);
   useTravelTimeStore.setState({ estimates: {}, refreshing: false, settled: false });
 });
@@ -338,5 +350,43 @@ describe('settled', () => {
     await pending;
     expect(useTravelTimeStore.getState().settled).toBe(false);
     expect(useTravelTimeStore.getState().estimates).toEqual({});
+  });
+});
+
+describe('which train', () => {
+  it('files the subway route with a transit estimate', async () => {
+    mockSettings.travelMode = 'transit';
+    await useTravelTimeStore.getState().refresh();
+    expect(useTravelTimeStore.getState().estimates[key(event('a', 14))].train).toEqual(F_ROUTE);
+    expect(routeMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks for no route when transit was never one of the modes asked', async () => {
+    mockSettings.travelMode = 'driving';
+    await useTravelTimeStore.getState().refresh();
+    expect(routeMock).not.toHaveBeenCalled();
+    expect(useTravelTimeStore.getState().estimates[key(event('a', 14))].train).toBeUndefined();
+  });
+
+  it('asks when transit is only a compared mode, and keeps the route through a switch to it', async () => {
+    mockSettings.travelMode = 'driving';
+    mockSettings.travelCompareModes = true;
+    estimateMock.mockImplementation(async (_event, _at, mode) => (mode === 'transit' ? 45 : 20));
+    await useTravelTimeStore.getState().refresh();
+    const sourceId = key(event('a', 14));
+    expect(useTravelTimeStore.getState().estimates[sourceId].train).toEqual(F_ROUTE);
+    useTravelTimeStore.getState().switchMode(sourceId, 'transit');
+    const held = useTravelTimeStore.getState().estimates[sourceId];
+    expect(held.mode).toBe('transit');
+    expect(held.train).toEqual(F_ROUTE);
+  });
+
+  it('keeps the estimate when no route is found', async () => {
+    mockSettings.travelMode = 'transit';
+    routeMock.mockResolvedValue(null);
+    await useTravelTimeStore.getState().refresh();
+    const held = useTravelTimeStore.getState().estimates[key(event('a', 14))];
+    expect(held.minutes).toBe(18);
+    expect(held.train).toBeUndefined();
   });
 });

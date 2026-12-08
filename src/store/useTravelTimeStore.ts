@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { addDays } from 'date-fns/addDays';
 import { estimateTravelMinutes } from '../services/travelTime';
+import { lookupSubwayRoute } from '../services/subwayRouteLookup';
 import { isDemoModeActive } from '../utils/demoState';
 import { getCurrentDayStart } from '../utils/dateUtils';
 import { createRefreshGuard } from '../utils/refreshGuard';
@@ -163,12 +164,18 @@ export const useTravelTimeStore = create<TravelTimeState>((set, get) => ({
             if (theirs !== null) others[other] = theirs;
           }
         }
+        // Which train the transit time is for, asked once the answer is in so a
+        // place Apple Maps couldn't route by transit costs no search of ours.
+        const transitKnown = answered.transit !== undefined || others?.transit !== undefined;
+        const train = transitKnown ? await lookupSubwayRoute(event, departAt, origin) : null;
+        if (!estimateGuard.isCurrent(token)) return;
         fresh[travelSourceId(event)] = {
           minutes,
           location: (event.location ?? '').trim(),
           mode: filedMode,
           ...(walkUnder > 0 ? { walkUnder } : {}),
           ...(others ? { others } : {}),
+          ...(train ? { train } : {}),
           origin: travelOriginKey(origin),
           at: Date.now(),
         };

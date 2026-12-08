@@ -667,6 +667,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/stripScale.ts` — countStripScale
 - `src/utils/structuralSharing.ts` — reuseUnchanged, keepUnchanged
 - `src/utils/substituteSuggestions.ts` — MAX_SUGGESTED_SUBSTITUTES, SuggestedSubstitute, RawSuggestedSubstitute, dedupeSuggestedSubstitutes
+- `src/utils/subwayRoute.ts` — SubwayLeg, SubwayRoute, Coordinate, subwayDayBit, planSubwayRoute, routeLines
 - `src/utils/sunTimes.ts` — SunEvent, SunAnchor, SunLocation, SUN_OFFSET_LIMIT, SUN_OFFSET_STEP, parseSunAnchor, formatSunAnchor, clampSunOffset, describeSunAnchor, shortSunAnchor, +12 more
 - `src/utils/supplementDose.ts` — DOSE_SOURCE_PREFIX, doseSourceId, supplementDoseIdOf, isSupplementEntry, supplementServings, SupplementHelping, supplementHelping, entryForDose, SupplementForm, IngredientForm, +14 more
 - `src/utils/supplementDoseSync.ts` — installSupplementDoseEffects
@@ -1053,6 +1054,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/services/placeSearch.ts` — searchPlaces
 - `src/services/productLookup.ts` — ProductRecord, ProductLookupError, DEMO_LOOKUP_REFUSAL, describeLookupError, getJson, lookupGtin
 - `src/services/recipePage.ts` — RecipePageErrorCode, RecipePageError, recipePageError, isRecipePageError, describeImportError, isRetryableImportError, FetchedRecipePage, fetchRecipePage
+- `src/services/subwayRouteLookup.ts` — lookupSubwayRoute
 - `src/services/transitLookup.ts` — fetchTransitSnapshot
 - `src/services/travelTime.ts` — estimateTravelMinutes
 - `src/services/wanikani.ts` — WaniKaniProblem, WaniKaniUser, WaniKaniRead, WaniKaniReadOptions, waniKaniSummaryFrom, waniKaniUserFrom, lessonsStartedSince, fetchWaniKani
