@@ -590,6 +590,13 @@ function initialScreenFromSettings(): string {
   return lastVisitedScreen;
 }
 
+/** The recipe a `RecipeDetail` route is open on, for the focused-route store. */
+function recipeIdOfRoute(route: { name: string; params?: object } | undefined): string | null {
+  if (route?.name !== 'RecipeDetail') return null;
+  const id = (route.params as { recipeId?: unknown } | undefined)?.recipeId;
+  return typeof id === 'string' ? id : null;
+}
+
 export default function AppNavigator() {
   const colors = useColors();
   const { isDark } = useTheme();
@@ -692,10 +699,11 @@ export default function AppNavigator() {
   }, []);
 
   const handleStateChange = useCallback(() => {
-    const currentName = navRef.current?.getCurrentRoute()?.name;
+    const currentRoute = navRef.current?.getCurrentRoute();
+    const currentName = currentRoute?.name;
     // Before anything is deferred: the app's column widens for a two-pane screen
     // in the same commit the screen arrives in, not a beat after it.
-    useFocusedRouteStore.getState().setRoute(currentName ?? null);
+    useFocusedRouteStore.getState().setRoute(currentName ?? null, recipeIdOfRoute(currentRoute));
     if (!currentName || currentName === 'More' || PUSHED_ROUTES.has(currentName)) return;
     // Not deferred with the rest: the launch guard has to hear about a screen
     // before anything slow it does can crash, and it only matters at all
@@ -905,7 +913,8 @@ export default function AppNavigator() {
         // raced app startup — instead of leaving it silently dropped. See
         // navigationRef.ts's runWhenReady/flushPendingNavigation.
         onReady={() => {
-          useFocusedRouteStore.getState().setRoute(navRef.current?.getCurrentRoute()?.name ?? null);
+          const route = navRef.current?.getCurrentRoute();
+          useFocusedRouteStore.getState().setRoute(route?.name ?? null, recipeIdOfRoute(route));
           flushPendingNavigation();
           launchSplash.navigatorReady();
         }}

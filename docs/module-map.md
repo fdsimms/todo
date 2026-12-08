@@ -883,6 +883,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/store/useRowCursorStore.ts` — useRowCursorStore
 - `src/store/useSavedFocusStore.ts` — SavedFocusInput, useSavedFocusStore
 - `src/store/useSavedMealsStore.ts` — useSavedMealsStore
+- `src/store/useScreenFooterStore.ts` — useScreenFooterStore
 - `src/store/useScreenTimeStore.ts` — useScreenTimeStore, useScreenTimeSync
 - `src/store/useSettingsStore.ts` — PatchNoteQaStatus, WeekStart, FabHand, TodayWideLayout, MapsApp, MealsOnToday, NewTaskDefaults, DEFAULT_REMINDER_LEAD_OPTIONS, useSettingsStore
 - `src/store/useSharedImageStore.ts` — useSharedImageStore

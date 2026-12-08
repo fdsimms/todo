@@ -10,10 +10,14 @@ import { create } from 'zustand';
  */
 interface FocusedRouteState {
   route: string | null;
-  setRoute: (route: string | null) => void;
+  /** The recipe a `RecipeDetail` route is showing, else null: the cook bar steps aside on its own recipe's page. */
+  recipeId: string | null;
+  setRoute: (route: string | null, recipeId?: string | null) => void;
 }
 
 export const useFocusedRouteStore = create<FocusedRouteState>(set => ({
   route: null,
-  setRoute: route => set(state => (state.route === route ? state : { route })),
+  recipeId: null,
+  setRoute: (route, recipeId = null) =>
+    set(state => (state.route === route && state.recipeId === recipeId ? state : { route, recipeId })),
 }));
