@@ -2,6 +2,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import { Animated, Platform, View, Text, TextInput, TouchableOpacity, StyleSheet } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { ThumbIcon } from './ThumbIcon';
+import { PinIcon } from './PinIcon';
 import { useColors } from '../theme/ThemeContext';
 import {
   spacing,
@@ -82,6 +83,9 @@ interface Props {
    * the field reachable without going through the ellipsis first.
    */
   onOpenSubstitutes?: (id: string) => void;
+  /** Pinned for this trip. Drawn as a thumbtack beside the swap icon; absent `onTogglePin` hides the button. */
+  pinned?: boolean;
+  onTogglePin?: (id: string) => void;
   /**
    * "or pears" — this row's live either/or siblings, computed by the screen
    * (only it has the whole list) and absent for an ordinary row. Its own line
@@ -223,6 +227,8 @@ export const GroceryRow = React.memo(function GroceryRow({
   onSelect,
   onSwipeSelect,
   onOpenSubstitutes,
+  pinned = false,
+  onTogglePin,
   alternatives,
   choicePosition,
   stockedFor,
@@ -851,6 +857,18 @@ export const GroceryRow = React.memo(function GroceryRow({
           question — what can I use instead — in a sheet of its own. It used to
           open that same item sheet at its Substitutes field, which is a long
           editor in answer to a one-line question. */}
+      {!selectionMode && !!onTogglePin && (
+        <HoverTouchable
+          onPress={() => onTogglePin(item.id)}
+          activeOpacity={interaction.activeOpacity}
+          hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}
+          accessibilityRole="button"
+          accessibilityState={{ selected: pinned }}
+          accessibilityLabel={pinned ? `Unpin ${item.name}` : `Pin ${item.name}`}
+        >
+          <PinIcon filled={pinned} size={iconSize.sm} color={pinned ? colors.orangeText : colors.textTertiary} />
+        </HoverTouchable>
+      )}
       {!selectionMode && !!onOpenSubstitutes && (
         <HoverTouchable
           onPress={() => onOpenSubstitutes(item.id)}

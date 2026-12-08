@@ -259,6 +259,7 @@ export const WRITE_TOOLS: Record<string, { title: string; destructive: boolean; 
   delete_person_note: { title: 'Delete a note about someone', destructive: true, idempotent: true },
   add_grocery_item: { title: 'Add to the grocery list', destructive: false, idempotent: false },
   check_off_grocery_item: { title: 'Check off a grocery item', destructive: false, idempotent: true },
+  pin_grocery_item: { title: 'Pin a grocery item for this trip', destructive: false, idempotent: true },
   remove_from_grocery_list: { title: 'Remove from the grocery list', destructive: false, idempotent: true },
   update_pantry_item: { title: 'Change what is in the pantry', destructive: true, idempotent: true },
   update_pantry_box: { title: 'Change one package in the pantry', destructive: true, idempotent: true },

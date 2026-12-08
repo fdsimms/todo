@@ -358,7 +358,7 @@ function seed(
       checked: i.checked,
       sortOrder: i.sortOrder,
       choiceGroup: i.choiceGroup,
-      checkedAt: null, addedAt: i.lastAddedAt ?? i.createdAt,
+      pinned: false, checkedAt: null, addedAt: i.lastAddedAt ?? i.createdAt,
     })),
     activeListId: extra.activeListId ?? null,
     aisleOrder: [...DEFAULT_AISLES],
@@ -972,7 +972,7 @@ describe('addManyFromText', () => {
 describe('resolveChoice on a named list', () => {
   const away: GroceryList = { id: 'away', name: 'Airbnb', sortOrder: 1, createdAt: '2026-01-01T00:00:00.000Z' };
   const row = (itemId: string, listId: string | null): GroceryListEntry => ({
-    itemId, listId, checked: false, sortOrder: 0, choiceGroup: 'fruit', checkedAt: null, addedAt: '2026-01-01T00:00:00.000Z',
+    itemId, listId, checked: false, sortOrder: 0, choiceGroup: 'fruit', pinned: false, checkedAt: null, addedAt: '2026-01-01T00:00:00.000Z',
   });
 
   it('settles the either/or on that list only, whichever list is open (the watch names its own)', () => {
@@ -1226,6 +1226,38 @@ describe('addToCartMany', () => {
 });
 
 // ─── finishShopping / clearList ──────────────────────────────────────────────
+
+describe('togglePinned', () => {
+  it('pins and unpins the row on the list being shown', () => {
+    const milk = makeItem({ name: 'Milk', onList: true });
+    seed([milk]);
+
+    useGroceryStore.getState().togglePinned(milk.id);
+    expect(useGroceryStore.getState().listEntries[0].pinned).toBe(true);
+
+    useGroceryStore.getState().togglePinned(milk.id);
+    expect(useGroceryStore.getState().listEntries[0].pinned).toBe(false);
+  });
+
+  it('does nothing for a row that is not on the list', () => {
+    const milk = makeItem({ name: 'Milk', onList: false });
+    seed([milk]);
+    useGroceryStore.getState().togglePinned(milk.id);
+    expect(useGroceryStore.getState().listEntries).toHaveLength(0);
+  });
+
+  it('finishing a shop clears the pins on rows left behind', () => {
+    const milk = makeItem({ name: 'Milk', onList: true, checked: true });
+    const eggs = makeItem({ name: 'Eggs', onList: true });
+    seed([milk, eggs]);
+    useGroceryStore.getState().togglePinned(eggs.id);
+    (dbFinishGroceryShopping as jest.Mock).mockReturnValue([milk.id]);
+
+    useGroceryStore.getState().finishShopping();
+
+    expect(useGroceryStore.getState().listEntries.every(e => !e.pinned)).toBe(true);
+  });
+});
 
 describe('finishShopping', () => {
   it('records the purchase, empties the list and deletes nothing', () => {
@@ -1638,7 +1670,7 @@ describe('list membership', () => {
   describe('a row that is still on another list', () => {
     const airbnb: GroceryList = { id: 'airbnb', name: 'Airbnb', sortOrder: 1, createdAt: '2026-01-01T00:00:00.000Z' };
     const entry = (itemId: string, listId: string | null): GroceryListEntry => ({
-      itemId, listId, checked: false, sortOrder: 0, choiceGroup: null, checkedAt: null, addedAt: '2026-01-01T00:00:00.000Z',
+      itemId, listId, checked: false, sortOrder: 0, choiceGroup: null, pinned: false, checkedAt: null, addedAt: '2026-01-01T00:00:00.000Z',
     });
     const rice = () => makeItem({
       name: 'Rice', onList: true, quantity: '3 cups', quantityFromRecipe: true, sourceRecipeId: 'r1', sourceRecipeTitle: 'Paella',
@@ -1882,7 +1914,7 @@ describe('list membership', () => {
       const away: GroceryList = { id: 'away', name: 'Airbnb', sortOrder: 1, createdAt: '2026-01-01T00:00:00.000Z' };
       seed([tortillas], {
         lists: [away],
-        listEntries: [{ itemId: tortillas.id, listId: away.id, checked: false, sortOrder: 7, choiceGroup: null, checkedAt: null, addedAt: tortillas.createdAt }],
+        listEntries: [{ itemId: tortillas.id, listId: away.id, checked: false, sortOrder: 7, choiceGroup: null, pinned: false, checkedAt: null, addedAt: tortillas.createdAt }],
       });
       const entriesBefore = useGroceryStore.getState().listEntries;
 
@@ -5589,7 +5621,7 @@ describe('addManyToPantry, acquired', () => {
     const oil = makeItem({ name: 'Olive oil', runningLowAt: FROZEN_AT });
     const salt = makeItem({ name: 'Salt', runningLowAt: FROZEN_AT });
     const entry = (itemId: string, addedAt: string): GroceryListEntry => ({
-      itemId, listId: 'away', checked: false, sortOrder: 1, choiceGroup: null, checkedAt: null, addedAt,
+      itemId, listId: 'away', checked: false, sortOrder: 1, choiceGroup: null, pinned: false, checkedAt: null, addedAt,
     });
     seed([oil, salt], {
       lists: [away],
@@ -8520,8 +8552,8 @@ describe('separate shopping lists', () => {
         lists: [AIRBNB],
         activeListId: AIRBNB.id,
         listEntries: [
-          { itemId: milk.id, listId: null, checked: false, sortOrder: 0, choiceGroup: null, checkedAt: null, addedAt: milk.createdAt },
-          { itemId: milk.id, listId: AIRBNB.id, checked: false, sortOrder: 0, choiceGroup: null, checkedAt: null, addedAt: milk.createdAt },
+          { itemId: milk.id, listId: null, checked: false, sortOrder: 0, choiceGroup: null, pinned: false, checkedAt: null, addedAt: milk.createdAt },
+          { itemId: milk.id, listId: AIRBNB.id, checked: false, sortOrder: 0, choiceGroup: null, pinned: false, checkedAt: null, addedAt: milk.createdAt },
         ],
       });
 
@@ -8537,8 +8569,8 @@ describe('separate shopping lists', () => {
         lists: [AIRBNB],
         activeListId: AIRBNB.id,
         listEntries: [
-          { itemId: milk.id, listId: null, checked: false, sortOrder: 0, choiceGroup: null, checkedAt: null, addedAt: milk.createdAt },
-          { itemId: milk.id, listId: AIRBNB.id, checked: false, sortOrder: 0, choiceGroup: null, checkedAt: null, addedAt: milk.createdAt },
+          { itemId: milk.id, listId: null, checked: false, sortOrder: 0, choiceGroup: null, pinned: false, checkedAt: null, addedAt: milk.createdAt },
+          { itemId: milk.id, listId: AIRBNB.id, checked: false, sortOrder: 0, choiceGroup: null, pinned: false, checkedAt: null, addedAt: milk.createdAt },
         ],
       });
 
@@ -8688,8 +8720,8 @@ describe('separate shopping lists', () => {
         lists: [AIRBNB],
         activeListId: AIRBNB.id,
         listEntries: [
-          { itemId: milk.id, listId: null, checked: false, sortOrder: 1, choiceGroup: null, checkedAt: null, addedAt: 'x' },
-          { itemId: milk.id, listId: AIRBNB.id, checked: false, sortOrder: 1, choiceGroup: null, checkedAt: null, addedAt: 'x' },
+          { itemId: milk.id, listId: null, checked: false, sortOrder: 1, choiceGroup: null, pinned: false, checkedAt: null, addedAt: 'x' },
+          { itemId: milk.id, listId: AIRBNB.id, checked: false, sortOrder: 1, choiceGroup: null, pinned: false, checkedAt: null, addedAt: 'x' },
         ],
       });
 
@@ -8716,8 +8748,8 @@ describe('separate shopping lists', () => {
         lists: [AIRBNB],
         activeListId: AIRBNB.id,
         listEntries: [
-          { itemId: milk.id, listId: null, checked: false, sortOrder: 1, choiceGroup: null, checkedAt: null, addedAt: 'x' },
-          { itemId: milk.id, listId: AIRBNB.id, checked: false, sortOrder: 1, choiceGroup: null, checkedAt: null, addedAt: 'x' },
+          { itemId: milk.id, listId: null, checked: false, sortOrder: 1, choiceGroup: null, pinned: false, checkedAt: null, addedAt: 'x' },
+          { itemId: milk.id, listId: AIRBNB.id, checked: false, sortOrder: 1, choiceGroup: null, pinned: false, checkedAt: null, addedAt: 'x' },
         ],
       });
 
@@ -8781,7 +8813,7 @@ describe('separate shopping lists', () => {
         lists: [AIRBNB],
         activeListId: AIRBNB.id,
         listEntries: [
-          { itemId: coffee.id, listId: AIRBNB.id, checked: false, sortOrder: 1, choiceGroup: null, checkedAt: null, addedAt: 'x' },
+          { itemId: coffee.id, listId: AIRBNB.id, checked: false, sortOrder: 1, choiceGroup: null, pinned: false, checkedAt: null, addedAt: 'x' },
         ],
       });
       (dbDeleteGroceryList as jest.Mock).mockReturnValue([coffee.id]);
@@ -8800,8 +8832,8 @@ describe('separate shopping lists', () => {
         lists: [AIRBNB],
         activeListId: AIRBNB.id,
         listEntries: [
-          { itemId: milk.id, listId: null, checked: false, sortOrder: 1, choiceGroup: null, checkedAt: null, addedAt: 'x' },
-          { itemId: milk.id, listId: AIRBNB.id, checked: false, sortOrder: 1, choiceGroup: null, checkedAt: null, addedAt: 'x' },
+          { itemId: milk.id, listId: null, checked: false, sortOrder: 1, choiceGroup: null, pinned: false, checkedAt: null, addedAt: 'x' },
+          { itemId: milk.id, listId: AIRBNB.id, checked: false, sortOrder: 1, choiceGroup: null, pinned: false, checkedAt: null, addedAt: 'x' },
         ],
       });
       (dbDeleteGroceryList as jest.Mock).mockReturnValue([milk.id]);
@@ -8890,7 +8922,7 @@ describe('separate shopping lists', () => {
         activeListId: AIRBNB.id,
         shops: [makeShop('Costco')],
         listEntries: [
-          { itemId: coffee.id, listId: AIRBNB.id, checked: true, sortOrder: 1, choiceGroup: null, checkedAt: null, addedAt: 'x' },
+          { itemId: coffee.id, listId: AIRBNB.id, checked: true, sortOrder: 1, choiceGroup: null, pinned: false, checkedAt: null, addedAt: 'x' },
         ],
       });
       (dbFinishGroceryShopping as jest.Mock).mockReturnValue([coffee.id]);
@@ -8981,8 +9013,8 @@ describe('separate shopping lists', () => {
         lists: [AIRBNB],
         activeListId: AIRBNB.id,
         listEntries: [
-          { itemId: milk.id, listId: null, checked: false, sortOrder: 1, choiceGroup: null, checkedAt: null, addedAt: 'x' },
-          { itemId: milk.id, listId: AIRBNB.id, checked: true, sortOrder: 1, choiceGroup: null, checkedAt: null, addedAt: 'x' },
+          { itemId: milk.id, listId: null, checked: false, sortOrder: 1, choiceGroup: null, pinned: false, checkedAt: null, addedAt: 'x' },
+          { itemId: milk.id, listId: AIRBNB.id, checked: true, sortOrder: 1, choiceGroup: null, pinned: false, checkedAt: null, addedAt: 'x' },
         ],
       });
       (dbFinishGroceryShopping as jest.Mock).mockReturnValue([milk.id]);
@@ -9434,7 +9466,7 @@ describe('mergeItems: what it moves onto the survivor', () => {
   const entryOf = (itemId: string, listId: string | null) =>
     useGroceryStore.getState().listEntries.find(e => e.itemId === itemId && e.listId === listId) ?? null;
   const entry = (itemId: string, listId: string | null, checked = false): GroceryListEntry => ({
-    itemId, listId, checked, sortOrder: 1, choiceGroup: null, checkedAt: null, addedAt: '2026-01-01T00:00:00.000Z',
+    itemId, listId, checked, sortOrder: 1, choiceGroup: null, pinned: false, checkedAt: null, addedAt: '2026-01-01T00:00:00.000Z',
   });
 
   beforeEach(() => {

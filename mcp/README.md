@@ -258,6 +258,7 @@ only the fallback until the first sync.
 | `defer_task` | **Write.** Moves a task to a date, or clears its date. |
 | `add_grocery_item` | **Write.** Puts something on the home list, re-using the shelf item the user already has where there is one. `inCart: true` is for something already bought and never listed (an incidental): it goes on checked off, so the trip counts it. `catalogOnly: true` creates the catalog item on no list and not in the pantry (a kind of salt), and leaves an existing item alone. With it, `kindOf` files the item as a kind of another in the same call. |
 | `check_off_grocery_item` | **Write.** Checks something off on the home list, or un-checks it. |
+| `pin_grocery_item` | **Write.** Pins something on the home list for the trip being planned, or unpins it. The phone's Pinned filter shows only pinned rows; finishing a shop clears the pins. |
 | `remove_from_grocery_list` | **Write.** Takes something off the home list. Does not delete it. |
 | `update_grocery_items` | **Write.** Up to 50 `update_grocery_item` edits under one preview and one confirmation, applied in order. A refusal names the entry. |
 | `update_grocery_item` | **Write.** Rename, aisle, quantity, note, last price, kind-of, other names, preferred brand, stores and substitutes (including a pair marked either one), and `variants` to add, edit or delete the item's brand and variant pairs in the same call (applied after a rename). Field edits are undoable from Activity. |

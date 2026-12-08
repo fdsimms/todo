@@ -8,6 +8,9 @@ interface Props {
   color: string;
 }
 
+/** `ScreenHeaderAction.icon` value that draws this glyph, since an Ionicons name can't. */
+export const PIN_ICON = 'pin-glyph' as const;
+
 /** The head: sloped shoulders down to a flat plate. Filled when pinned. */
 const HEAD = 'M8 3h8l-1 6 3 3v3H6v-3l3-3z';
 /** The needle below the plate. Always a stroke, in both states. */

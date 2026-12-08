@@ -6531,6 +6531,15 @@ function seedGroceries(recipes: DemoRecipes, today: Date): void {
     sourceId: null,
     recordedAt: subDays(today, 10).toISOString(),
   });
+
+  // Two rows pinned for the trip coming up, so the pin on each row reads as lit
+  // somewhere and the header's Pinned filter has something to show. Last, since
+  // finishing a shop clears the pins on its list.
+  const { listEntries, togglePinned } = useGroceryStore.getState();
+  listEntries
+    .filter(e => e.listId === null && !e.checked)
+    .slice(0, 2)
+    .forEach(e => togglePinned(e.itemId));
 }
 
 // ---------------------------------------------------------------------------

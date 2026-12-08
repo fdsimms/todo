@@ -149,6 +149,14 @@ export interface GroceryListEntry {
    * what lets the list say a cart is left over from an earlier shop.
    */
   checkedAt: string | null;
+  /**
+   * Pinned for the trip being planned: "these are what I'm buying this time". A pin
+   * only narrows what the list shows when the Pinned filter is on, and it ends
+   * with the trip: finishing a shop on this list clears every pin on it.
+   * Per entry, like `checked`, since one row can be pinned on one list and not
+   * another.
+   */
+  pinned: boolean;
 }
 
 /** One recipe's own amount of a grocery row. See `GroceryItem.recipeSources`. */

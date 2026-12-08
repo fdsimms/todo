@@ -269,6 +269,7 @@ function stubReplica(over: Partial<Replica> = {}): Replica {
     updateAnswer: () => { throw new Error('not stubbed'); },
     addGroceryItem: () => { throw new Error('not stubbed'); },
     setGroceryChecked: () => { throw new Error('not stubbed'); },
+    setGroceryPinned: () => { throw new Error('not stubbed'); },
     removeFromGroceryList: () => { throw new Error('not stubbed'); },
     taskPatch: () => { throw new Error('not stubbed'); },
     updateTask: () => { throw new Error('not stubbed'); },
@@ -791,7 +792,7 @@ describe('listGroceryItems', () => {
     { id: 'g2', name: 'Paprika', quantity: null, aisle: '', onList: false, checked: false },
   ] as GroceryItem[];
   const entry = (itemId: string, listId: string | null, checked = false): GroceryListEntry =>
-    ({ itemId, listId, checked, sortOrder: 0, choiceGroup: null, checkedAt: null, addedAt: '' });
+    ({ itemId, listId, checked, sortOrder: 0, choiceGroup: null, pinned: false, checkedAt: null, addedAt: '' });
   const entries = [entry('g1', null)];
 
   it('shows the list by default and the catalog on request', () => {

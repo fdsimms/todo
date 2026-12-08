@@ -700,6 +700,12 @@ interface GroceryStore extends UndoHistoryActions {
 
   toggleChecked: (id: string) => void;
   /**
+   * Pins or unpins a row on the trolley being shown: "this is what I'm buying this trip".
+   * Written on the (item, list) entry, so it syncs, and cleared by finishing a shop
+   * on that list (`finishShopping`).
+   */
+  togglePinned: (id: string) => void;
+  /**
    * toggleChecked's invariant (checked implies onList), applied to a whole
    * selection at once. On the trolley being shown unless `opts.listId` names
    * one — `null` for the list at home, which is what the Reminders mirror
@@ -2059,6 +2065,7 @@ function joinList(itemId: string, listId: string | null, at: string): void {
       listId,
       checked: false,
       checkedAt: null,
+      pinned: false,
       sortOrder: nextListSortOrder(listEntries, listId),
       choiceGroup: null,
       addedAt: at,
@@ -2522,7 +2529,7 @@ export const useGroceryStore = create<GroceryStore>((set, get, api) => (batchNot
       if (entryFor(get().listEntries, item.id, listId)) continue;
       updates.push({ ...item, lastAddedAt: now });
       entries.push({
-        itemId: item.id, listId, checked: false, checkedAt: null, sortOrder: order++,
+        itemId: item.id, listId, checked: false, checkedAt: null, pinned: false, sortOrder: order++,
         choiceGroup: null, addedAt: now,
       });
     }
@@ -2689,6 +2696,12 @@ export const useGroceryStore = create<GroceryStore>((set, get, api) => (batchNot
     // is a sweep over rows the user selected by hand, and silently deleting
     // rows they didn't select out from under it is not what that gesture says.
     if (checked && entry.choiceGroup) get().resolveChoice(id);
+  },
+
+  togglePinned(id) {
+    const entry = entryFor(get().listEntries, id, get().activeListId);
+    if (!entry) return;
+    writeMembership({ upsert: [{ ...entry, pinned: !entry.pinned }] });
   },
 
   setCheckedMany(ids, checked, opts) {
@@ -4629,7 +4642,7 @@ export const useGroceryStore = create<GroceryStore>((set, get, api) => (batchNot
       // on each row are recomputed from what's left — a row still in another
       // list's trolley keeps saying so. Mirrors the DELETE
       // dbFinishGroceryShopping just ran.
-      const listEntries = s.listEntries.filter(e => !finishing(e));
+      const listEntries = s.listEntries.filter(e => !finishing(e)).map(e => (!named && e.listId === listId && e.pinned ? { ...e, pinned: false } : e));
       return {
         listEntries,
         itemProducts: s.itemProducts.map(p =>

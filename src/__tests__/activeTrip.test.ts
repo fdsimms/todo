@@ -683,37 +683,37 @@ describe('staleCart', () => {
   const now = new Date(2026, 11, 1, 14, 0);
   const entry = (over: Partial<GroceryListEntry>): GroceryListEntry => ({
     itemId: 'a', listId: null, checked: true, sortOrder: 0, choiceGroup: null,
-    addedAt: '2026-11-20T09:00', checkedAt: '2026-11-24T10:00', ...over,
+    addedAt: '2026-11-20T09:00', pinned: false, checkedAt: '2026-11-24T10:00', ...over,
   });
 
   it('is null for an empty cart', () => {
-    expect(staleCart([entry({ checked: false, checkedAt: null })], null, now)).toBeNull();
+    expect(staleCart([entry({ checked: false, pinned: false, checkedAt: null })], null, now)).toBeNull();
   });
 
   it('names a cart whose newest check is older than a trip can live', () => {
-    const result = staleCart([entry({ itemId: 'a' }), entry({ itemId: 'b', checkedAt: '2026-11-25T08:00' })], null, now);
+    const result = staleCart([entry({ itemId: 'a' }), entry({ itemId: 'b', pinned: false, checkedAt: '2026-11-25T08:00' })], null, now);
     expect(result?.count).toBe(2);
     expect(result?.since).toBe(new Date(2026, 10, 25, 8).toISOString());
   });
 
   it('is judged on the newest check, so one old row does not hide a shop under way', () => {
     const recent = new Date(2026, 11, 1, 12).toISOString();
-    expect(staleCart([entry({ itemId: 'a' }), entry({ itemId: 'b', checkedAt: recent })], null, now)).toBeNull();
+    expect(staleCart([entry({ itemId: 'a' }), entry({ itemId: 'b', pinned: false, checkedAt: recent })], null, now)).toBeNull();
   });
 
   it('is stale exactly at the trip limit and not a moment before', () => {
     const justInside = new Date(now.getTime() - TRIP_MAX_MS + 1).toISOString();
     const atLimit = new Date(now.getTime() - TRIP_MAX_MS).toISOString();
-    expect(staleCart([entry({ checkedAt: justInside })], null, now)).toBeNull();
-    expect(staleCart([entry({ checkedAt: atLimit })], null, now)).not.toBeNull();
+    expect(staleCart([entry({ pinned: false, checkedAt: justInside })], null, now)).toBeNull();
+    expect(staleCart([entry({ pinned: false, checkedAt: atLimit })], null, now)).not.toBeNull();
   });
 
   it('never calls a cart stale when no checked row knows its age', () => {
-    expect(staleCart([entry({ checkedAt: null })], null, now)).toBeNull();
+    expect(staleCart([entry({ pinned: false, checkedAt: null })], null, now)).toBeNull();
   });
 
   it('counts a row with no age toward the cart but is decided by the rows that have one', () => {
-    const result = staleCart([entry({ itemId: 'a', checkedAt: null }), entry({ itemId: 'b' })], null, now);
+    const result = staleCart([entry({ itemId: 'a', pinned: false, checkedAt: null }), entry({ itemId: 'b' })], null, now);
     expect(result?.count).toBe(2);
   });
 

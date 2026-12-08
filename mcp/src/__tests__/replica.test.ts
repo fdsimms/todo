@@ -1340,6 +1340,17 @@ describe('the replica', () => {
       expect(replica.setGroceryChecked(milk.id, false).checked).toBe(false);
     });
 
+    it('pins and unpins a row on the list, and refuses one that is not on it', () => {
+      const milk = replica.addGroceryItem('milk').item;
+      replica.setGroceryPinned(milk.id, true);
+      expect(replica.groceryListEntries().find(e => e.itemId === milk.id)?.pinned).toBe(true);
+      replica.setGroceryPinned(milk.id, false);
+      expect(replica.groceryListEntries().find(e => e.itemId === milk.id)?.pinned).toBe(false);
+
+      replica.removeFromGroceryList(milk.id);
+      expect(() => replica.setGroceryPinned(milk.id, true)).toThrow(/nothing to pin/);
+    });
+
     it('takes the other options of an either/or off the list when one is checked', () => {
       // eslint-disable-next-line @typescript-eslint/no-require-imports
       const db = require('../../../src/db/database');

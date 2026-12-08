@@ -3306,7 +3306,7 @@ function insertListedGroceryItem(item: GroceryItem): void {
     checked: item.checked,
     sortOrder: item.sortOrder,
     choiceGroup: item.choiceGroup,
-    checkedAt: null, addedAt: item.lastAddedAt ?? item.createdAt,
+    pinned: false, checkedAt: null, addedAt: item.lastAddedAt ?? item.createdAt,
   });
 }
 
@@ -3538,7 +3538,7 @@ describe('grocery items', () => {
     // it directly would leave the trip nothing to find.
     dbSetGroceryListEntry({
       itemId: 'g1', listId: null, checked: true, sortOrder: 1,
-      choiceGroup: null, checkedAt: null, addedAt: '2026-07-01T00:00:00.000Z',
+      choiceGroup: null, pinned: false, checkedAt: null, addedAt: '2026-07-01T00:00:00.000Z',
     });
     dbFinishGroceryShopping('2026-08-01T00:00:00.000Z', null, {}, { g1: 1399 });
 
@@ -3549,7 +3549,7 @@ describe('grocery items', () => {
     insertListedGroceryItem(makeGroceryItem({ id: 'g1', name: 'Olive oil', onList: true }));
     const entry = {
       itemId: 'g1', listId: null, checked: true, sortOrder: 1, choiceGroup: null,
-      checkedAt: '2026-07-01T10:00:00.000Z', addedAt: '2026-07-01T00:00:00.000Z',
+      pinned: false, checkedAt: '2026-07-01T10:00:00.000Z', addedAt: '2026-07-01T00:00:00.000Z',
     };
 
     dbSetGroceryListEntry(entry);
@@ -3558,6 +3558,21 @@ describe('grocery items', () => {
     // Even an entry that still carries a time stores none once it is unchecked.
     dbSetGroceryListEntry({ ...entry, checked: false });
     expect(dbGetAllGroceryListEntries()[0].checkedAt).toBeNull();
+  });
+
+  it('stores a pin on the entry and a finished trip clears the ones left behind', () => {
+    insertListedGroceryItem(makeGroceryItem({ id: 'g1', name: 'Olive oil', onList: true, checked: true }));
+    insertListedGroceryItem(makeGroceryItem({ id: 'g2', name: 'Salt', onList: true }));
+    const base = { listId: null, sortOrder: 1, choiceGroup: null, checkedAt: null, addedAt: '2026-07-01T00:00:00.000Z' };
+    dbSetGroceryListEntry({ ...base, itemId: 'g1', checked: true, pinned: true });
+    dbSetGroceryListEntry({ ...base, itemId: 'g2', checked: false, pinned: true });
+    expect(dbGetAllGroceryListEntries().map(e => e.pinned)).toEqual([true, true]);
+
+    dbFinishGroceryShopping('2026-08-01T00:00:00.000Z');
+
+    const left = dbGetAllGroceryListEntries();
+    expect(left.map(e => e.itemId)).toEqual(['g2']);
+    expect(left[0].pinned).toBe(false);
   });
 
   it('records nothing for a trip that named no price', () => {
@@ -4182,15 +4197,15 @@ describe('grocery items', () => {
       // `list_id` column could not express.
       dbSetGroceryListEntry({
         itemId: 'milk', listId: null, checked: true, sortOrder: 1,
-        choiceGroup: null, checkedAt: null, addedAt: '2026-08-01T00:00:00.000Z',
+        choiceGroup: null, pinned: false, checkedAt: null, addedAt: '2026-08-01T00:00:00.000Z',
       });
       dbSetGroceryListEntry({
         itemId: 'milk', listId: 'l1', checked: false, sortOrder: 1,
-        choiceGroup: null, checkedAt: null, addedAt: '2026-08-01T00:00:00.000Z',
+        choiceGroup: null, pinned: false, checkedAt: null, addedAt: '2026-08-01T00:00:00.000Z',
       });
       dbSetGroceryListEntry({
         itemId: 'coffee', listId: 'l1', checked: true, sortOrder: 2,
-        choiceGroup: null, checkedAt: null, addedAt: '2026-08-01T00:00:00.000Z',
+        choiceGroup: null, pinned: false, checkedAt: null, addedAt: '2026-08-01T00:00:00.000Z',
       });
     }
 
@@ -4245,7 +4260,7 @@ describe('grocery items', () => {
       }));
       dbSetGroceryListEntry({
         itemId: 'coffee', listId: 'l1', checked: true, sortOrder: 1,
-        choiceGroup: null, checkedAt: null, addedAt: '2026-08-01T00:00:00.000Z',
+        choiceGroup: null, pinned: false, checkedAt: null, addedAt: '2026-08-01T00:00:00.000Z',
       });
 
       dbFinishGroceryShopping('2026-08-07T12:00:00.000Z', null, {}, {}, new Set(), 'l1');

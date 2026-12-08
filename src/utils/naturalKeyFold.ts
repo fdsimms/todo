@@ -170,7 +170,7 @@ const FOLD_RULES: Record<string, FoldRule> = {
   grocery_shops: { earliest: ['created_at'] },
   // `checked_at` is the later of the two: a cart is as old as its newest check,
   // and only read while `checked` holds, so a value left on an unchecked fold is inert.
-  grocery_list_items: { and: ['checked'], earliest: ['added_at'], latest: ['checked_at'] },
+  grocery_list_items: { and: ['checked'], or: ['pinned'], earliest: ['added_at'], latest: ['checked_at'] },
   grocery_item_shops: {
     max: ['purchase_count'],
     latest: ['last_purchased_at', 'unavailable_at', 'brand_unavailable_at'],

@@ -2123,6 +2123,8 @@ export interface Replica {
    * the entry cannot disagree.
    */
   setGroceryChecked(id: string, checked: boolean, listId?: string | null): GroceryItem;
+  /** Pins or unpins a row on one list: "buying this trip". Finishing a shop on the list clears the pins. */
+  setGroceryPinned(id: string, pinned: boolean, listId?: string | null): GroceryItem;
 
   /**
    * Take something off the home list, which parks it rather than deleting it.
@@ -7860,6 +7862,16 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
       return db.dbGetAllGroceryItems().find(i => i.id === id)!;
     },
 
+    setGroceryPinned(id: string, pinned: boolean, listId: string | null = null): GroceryItem {
+      const item = db.dbGetAllGroceryItems().find(i => i.id === id);
+      if (!item) throw new Error(`No grocery item with id ${id}.`);
+      const entry = db.dbGetAllGroceryListEntries().find(e => e.itemId === id && e.listId === listId);
+      if (!entry) throw new Error(`"${item.name}" is not on ${listId === null ? 'the home list' : 'that list'}, so there is nothing to pin.`);
+      db.dbSetGroceryListEntry({ ...entry, pinned });
+      refresh();
+      return db.dbGetAllGroceryItems().find(i => i.id === id)!;
+    },
+
     removeFromGroceryList(id: string, listId: string | null = null): GroceryItem {
       const item = db.dbGetAllGroceryItems().find(i => i.id === id);
       if (!item) throw new Error(`No grocery item with id ${id}.`);
@@ -8187,7 +8199,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
             const entry = entries.find(e => e.itemId === item.id && e.listId === input.listId);
             db.dbSetGroceryListEntry(entry
               ? { ...entry, checked: true, checkedAt: entry.checked ? entry.checkedAt : nowIso }
-              : { itemId: item.id, listId: input.listId, checked: true, checkedAt: nowIso, choiceGroup: null, addedAt: nowIso, sortOrder: groceryLists.nextListSortOrder(entries, input.listId) });
+              : { itemId: item.id, listId: input.listId, checked: true, checkedAt: nowIso, pinned: false, choiceGroup: null, addedAt: nowIso, sortOrder: groceryLists.nextListSortOrder(entries, input.listId) });
             resolveChoiceOn(item.id, input.listId);
             if (line.priceMinor !== undefined && line.priceMinor !== null) priceById[item.id] = line.priceMinor;
             if (line.frozen) frozen.add(item.id);
@@ -8306,7 +8318,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
           // and clearing it never takes it off.
           if (next && change.runningLow && adds && !onHome) {
             db.dbSetGroceryListEntry({
-              itemId: id, listId: null, checked: false, checkedAt: null, choiceGroup: null, addedAt: nowIso,
+              itemId: id, listId: null, checked: false, checkedAt: null, pinned: false, choiceGroup: null, addedAt: nowIso,
               sortOrder: groceryLists.nextListSortOrder(entries, null),
             });
             changed.push('put on the grocery list');
@@ -8429,7 +8441,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
             db.dbUpdateGroceryItem(next);
             if (adds && !onHome) {
               db.dbSetGroceryListEntry({
-                itemId: id, listId: null, checked: false, checkedAt: null, choiceGroup: null, addedAt: now.toISOString(),
+                itemId: id, listId: null, checked: false, checkedAt: null, pinned: false, choiceGroup: null, addedAt: now.toISOString(),
                 sortOrder: groceryLists.nextListSortOrder(entries, null),
               });
             }
