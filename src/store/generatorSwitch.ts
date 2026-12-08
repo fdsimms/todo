@@ -47,6 +47,7 @@ export function setGeneratorEnabled(kind: GeneratedKind, next: boolean): void {
     case 'symptomWatch': s.setSymptomTasks(next); break;
     case 'wanikani': s.setWanikaniTasks(next); break;
     case 'franki': s.setFrankiTasks(next); break;
+    case 'recordmendations': s.setRecordmendationsTasks(next); break;
     case 'weekendNudge': s.setWeekendNudgeTasks(next); break;
     case 'backfill': s.setBackfillTasks(next); break;
     case 'weighIn': s.setWeighInTasks(next); break;

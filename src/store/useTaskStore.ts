@@ -221,6 +221,15 @@ import {
   withFrankiCramSpent,
   withFrankiReadSpent,
 } from '../utils/frankiTasks';
+import {
+  RECORDMENDATIONS_LINK,
+  recordmendationsListenSourceId,
+  recordmendationsListenTitle,
+  recordmendationsPickSourceId,
+  recordmendationsPickTitle,
+  recordmendationsTaskDayKey,
+  recordmendationsTaskGroupId,
+} from '../utils/recordmendationsTasks';
 import { minutesStudiedToday } from '../utils/frankiStudy';
 import { decideReviewWave, reviewHeldUntil, reviewHoldFields } from '../utils/reviewQueue';
 import {
@@ -572,6 +581,7 @@ import { duplicateRows } from '../utils/taskDuplicate';
 import { useTransitStore } from './useTransitStore';
 import { useWaniKaniStore } from './useWaniKaniStore';
 import { useFrankiStore } from './useFrankiStore';
+import { useRecordmendationsStore } from './useRecordmendationsStore';
 import { travelOriginOfEvent, useTravelTimeStore } from './useTravelTimeStore';
 import { useScreenTimeStore } from './useScreenTimeStore';
 import { useHealthStore } from './useHealthStore';
@@ -2749,6 +2759,12 @@ interface TaskStore extends UndoHistoryActions {
    * person's Franki server (useFrankiStore). See src/utils/frankiTasks.ts.
    */
   checkFrankiTasks: () => void;
+  /**
+   * The Recordmendations listen and pick tasks, from the last read of the
+   * person's Recordmendations server (useRecordmendationsStore). See
+   * src/utils/recordmendationsTasks.ts.
+   */
+  checkRecordmendationsTasks: () => void;
   /** The bare-weekend offer — see src/utils/weekendTasks.ts. */
   checkWeekendNudgeTasks: () => void;
   /**
@@ -10251,6 +10267,86 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
       title: frankiGoalTitle(minutesStudiedToday(snapshot.studyDays, now, settings.frankiCountReading) ?? 0, goal ?? 0),
       link: FRANKI_REVIEW_URL,
       spend: () => settings.setFrankiGoalLastDayKey(todayKey),
+    });
+  },
+
+  checkRecordmendationsTasks() {
+    const settings = useSettingsStore.getState();
+    // A demo session's tasks are fiction; the real albums don't belong in them.
+    if (isDemoModeActive()) return;
+    if (!settings.recordmendationsTasks) return;
+    if (!settings.recordmendationsTaskCategory) return;
+    // At the top and spending nothing, so the first pass after a trip picks up what is waiting then.
+    if (generatorPausedForVacation('recordmendations', settings.vacationMode)) return;
+    const snapshot = useRecordmendationsStore.getState().snapshot;
+    // An unread server is not an empty one, so without a read nothing moves.
+    if (!snapshot) return;
+
+    const category = settings.recordmendationsTaskCategory;
+    const todayNoon = getCurrentDayStart();
+    todayNoon.setHours(12, 0, 0, 0);
+
+    // A task is its album day's (Recordmendations' own day, which follows the
+    // person's drop hour there): yesterday's unfinished one makes way.
+    liveGeneratedTasksOfKind(openTasksOf(get().tasks), 'recordmendations')
+      .filter(task => recordmendationsTaskDayKey(task) !== snapshot.dayKey)
+      .forEach(task => deleteGeneratedTaskQuietly(task.id));
+
+    /**
+     * Writes one task, once a day, or keeps its title following the read. One
+     * already there is kept until somebody checks it off (it reads ready once
+     * the ask is met); one finished or deleted stays gone (`blocksOnFinished`,
+     * `blocksOnDeleted`). `wanted: false` takes it away quietly: a group left.
+     */
+    const dayTask = (input: {
+      sourceId: string;
+      wanted: boolean;
+      title: string | null;
+    }) => {
+      const live = liveGeneratedTask(get().tasks, 'recordmendations', input.sourceId);
+      if (!input.wanted) {
+        if (live) deleteGeneratedTaskQuietly(live.id);
+        return;
+      }
+      reconcileGeneratedTask({
+        kind: 'recordmendations',
+        sourceId: input.sourceId,
+        wanted: true,
+        // The id names the day and the group, so a row finished or swiped away is that day's answer on every device.
+        blocksOnFinished: true,
+        blocksOnDeleted: true,
+        drift: existing => (input.title !== null && existing.title !== input.title ? { title: input.title } : null),
+        draft: () => ({
+          title: input.title ?? '',
+          dueDate: todayNoon.toISOString(),
+          category,
+          linkUrl: RECORDMENDATIONS_LINK,
+          ...generatedBy('recordmendations', input.sourceId),
+        }),
+      });
+    };
+
+    const groups = new Map(snapshot.groups.map(g => [g.id, g]));
+    // The groups the server lists, and any that still have a task here (one it stopped listing goes).
+    const groupIds = new Set([
+      ...groups.keys(),
+      ...liveGeneratedTasksOfKind(openTasksOf(get().tasks), 'recordmendations').flatMap(task => recordmendationsTaskGroupId(task) ?? []),
+    ]);
+    groupIds.forEach(groupId => {
+      const group = groups.get(groupId);
+      const listenId = recordmendationsListenSourceId(snapshot.dayKey, groupId);
+      dayTask({
+        sourceId: listenId,
+        wanted: !!group?.today,
+        title: group?.today ? recordmendationsListenTitle(group.today) : null,
+      });
+      const pickId = recordmendationsPickSourceId(snapshot.dayKey, groupId);
+      dayTask({
+        sourceId: pickId,
+        // Once lined up the row stays, ready, until it is checked off or the day ends.
+        wanted: !!group && (group.pick !== null || !!liveGeneratedTask(get().tasks, 'recordmendations', pickId)),
+        title: group?.pick ? recordmendationsPickTitle(group, group.pick) : null,
+      });
     });
   },
 

@@ -96,6 +96,7 @@ const mockTaskState = {
   checkJournalTasks: mockRecord('checkJournalTasks'),
   checkWaniKaniTasks: mockRecord('checkWaniKaniTasks'),
   checkFrankiTasks: mockRecord('checkFrankiTasks'),
+  checkRecordmendationsTasks: mockRecord('checkRecordmendationsTasks'),
   checkWeekendNudgeTasks: mockRecord('checkWeekendNudgeTasks'),
   // Sync-shaped like every other mock here even though the real pass is
   // async (`checkWeighInTasks(): Promise<void>`) — the caller wraps it as
@@ -138,6 +139,14 @@ const mockFrankiState: { snapshot: object | null; refresh: () => Promise<void> }
     return Promise.resolve();
   },
 };
+const mockRecordmendationsState: { snapshot: object | null; refresh: () => Promise<void> } = {
+  snapshot: null,
+  refresh: () => {
+    mockCalls.push('recordmendationsRefresh');
+    mockRecordmendationsState.snapshot = {};
+    return Promise.resolve();
+  },
+};
 // Whether this device last synced before today began (catchUpWaitsNow), which
 // is when the executor syncs before the passes as well as after them.
 let mockCatchUpWaits = false;
@@ -159,6 +168,9 @@ jest.mock('../store/useWaniKaniStore', () => ({
 }));
 jest.mock('../store/useFrankiStore', () => ({
   useFrankiStore: { getState: () => mockFrankiState },
+}));
+jest.mock('../store/useRecordmendationsStore', () => ({
+  useRecordmendationsStore: { getState: () => mockRecordmendationsState },
 }));
 jest.mock('../store/useTemplateStore', () => ({
   useTemplateStore: { getState: () => ({ checkScheduledTemplates: mockRecord('checkScheduledTemplates') }) },
@@ -255,7 +267,7 @@ jest.mock('../utils/appShieldReconcile', () => ({
 
 import * as TaskManager from 'expo-task-manager';
 import { emptyApplyReport } from '../utils/syncMerge';
-import { runBackgroundFranki, runBackgroundRefresh, runBackgroundSync, runBackgroundWaniKani, runWatchWork, BACKGROUND_REFRESH_TASK } from '../utils/backgroundRefresh';
+import { runBackgroundFranki, runBackgroundRecordmendations, runBackgroundRefresh, runBackgroundSync, runBackgroundWaniKani, runWatchWork, BACKGROUND_REFRESH_TASK } from '../utils/backgroundRefresh';
 import { catchUpPasses, retentionPasses, expiryPasses } from '../utils/maintenancePasses';
 
 beforeEach(() => {
@@ -266,6 +278,8 @@ beforeEach(() => {
   mockSettingsState.wanikaniTasks = false;
   mockWaniKaniState.snapshot = null;
   mockSettingsState.frankiTasks = false;
+  mockSettingsState.recordmendationsTasks = false;
+  mockRecordmendationsState.snapshot = null;
   mockFrankiState.snapshot = null;
   mockAppState = 'active';
   jest.spyOn(console, 'error').mockImplementation(() => {});
@@ -304,7 +318,7 @@ describe('runBackgroundRefresh', () => {
       'checkMealThawTasks', 'checkMealLogNudgeTasks',
       'checkCalendarReviewTasks', 'checkEventDetailsTasks', 'checkWeatherTasks', 'applyWeatherWaits', 'checkEventTasks',
       'checkTravelTasks', 'checkWakeUpTasks', 'rerollSounds', 'checkScreenTimeTasks', 'checkBlockOfferTasks', 'checkHealthTasks',
-      'checkMoodTasks', 'checkJournalTasks', 'checkWaniKaniTasks', 'checkFrankiTasks', 'checkWeekendNudgeTasks', 'checkWeighInTasks', 'checkBloodPressureTasks',
+      'checkMoodTasks', 'checkJournalTasks', 'checkWaniKaniTasks', 'checkFrankiTasks', 'checkRecordmendationsTasks', 'checkWeekendNudgeTasks', 'checkWeighInTasks', 'checkBloodPressureTasks',
       'checkBirthdayTasks', 'checkPersonDateTasks', 'checkBirthdayGiftTasks', 'checkSymptomTasks', 'checkReachOutTasks',
       'checkWaitingFollowUpTasks',
       'reconcileAllUseUpTasks', 'checkScheduledTemplates',
@@ -492,6 +506,35 @@ describe('runBackgroundFranki', () => {
     mockSettingsState.frankiTasks = true;
     setDemoModeActive(true);
     await runBackgroundFranki();
+    expect(mockCalls).toEqual([]);
+  });
+});
+
+describe('runBackgroundRecordmendations', () => {
+  it('reads the server, runs the check and rewrites the widget when a read lands', async () => {
+    mockSettingsState.recordmendationsTasks = true;
+    await runBackgroundRecordmendations();
+    expect(mockCalls).toEqual(['recordmendationsRefresh', 'checkRecordmendationsTasks', 'writeWidgetSnapshot']);
+  });
+
+  it('stops at the read when nothing new landed', async () => {
+    mockSettingsState.recordmendationsTasks = true;
+    mockRecordmendationsState.snapshot = {};
+    const refresh = mockRecordmendationsState.refresh;
+    mockRecordmendationsState.refresh = () => { mockCalls.push('recordmendationsRefresh'); return Promise.resolve(); };
+    try {
+      await runBackgroundRecordmendations();
+    } finally {
+      mockRecordmendationsState.refresh = refresh;
+    }
+    expect(mockCalls).toEqual(['recordmendationsRefresh']);
+  });
+
+  it('reads nothing switched off or in demo mode', async () => {
+    await runBackgroundRecordmendations();
+    mockSettingsState.recordmendationsTasks = true;
+    setDemoModeActive(true);
+    await runBackgroundRecordmendations();
     expect(mockCalls).toEqual([]);
   });
 });

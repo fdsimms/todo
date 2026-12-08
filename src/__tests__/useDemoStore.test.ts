@@ -5521,6 +5521,22 @@ describe('demo seed — groceries, recipes, meals and the fridge', () => {
     expect(settings.frankiTasks).toBe(false);
   });
 
+  it('seeds a Recordmendations listen task and a pick task, with the switch left off so nothing reads', () => {
+    const { tasks } = useTaskStore.getState();
+    const settings = useSettingsStore.getState();
+    const today = dayKeyOf(getCurrentDayStart());
+
+    const rec = tasks.filter(t => t.generatedKind === 'recordmendations');
+    expect(rec.map(t => t.title).sort()).toEqual(['Line up an album for Brittany', 'Recordmendations: In Rainbows by Radiohead']);
+    expect(rec.map(t => t.generatedSourceId).sort()).toEqual([`listen:${today}:demo-friends`, `pick:${today}:demo-us`]);
+    for (const task of rec) {
+      expect(task.linkUrl).toBe('recordmendations://');
+      expect(task.category).toBe('Personal');
+    }
+    expect(settings.recordmendationsTaskCategory).toBe('Personal');
+    expect(settings.recordmendationsTasks).toBe(false);
+  });
+
   it('seeds a Franki cram practice task, opening the cram', () => {
     const today = dayKeyOf(getCurrentDayStart());
     const cram = useTaskStore.getState().tasks.filter(t => t.generatedKind === 'franki' && t.generatedSourceId?.startsWith('cram:'));

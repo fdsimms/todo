@@ -2204,6 +2204,12 @@ interface SettingsStore {
   frankiTasks: boolean;
   frankiTaskCategory: string | null;
   frankiServer: string;
+  // The Recordmendations tasks (src/utils/recordmendationsTasks.ts): today's
+  // album per group, and a pick that is theirs to line up. The switch, the
+  // category and the server address sync.
+  recordmendationsTasks: boolean;
+  recordmendationsTaskCategory: string | null;
+  recordmendationsServer: string;
   frankiReviewThreshold: number;
   frankiReadTasks: boolean;
   frankiReviewState: ReviewWaveState;
@@ -2865,6 +2871,9 @@ interface SettingsStore {
   setFrankiTasks: (on: boolean) => void;
   setFrankiTaskCategory: (category: string | null) => void;
   setFrankiServer: (address: string) => void;
+  setRecordmendationsTasks: (on: boolean) => void;
+  setRecordmendationsTaskCategory: (category: string | null) => void;
+  setRecordmendationsServer: (address: string) => void;
   setFrankiReviewThreshold: (count: number) => void;
   setFrankiReadTasks: (on: boolean) => void;
   setFrankiReviewState: (state: ReviewWaveState) => void;
@@ -3763,6 +3772,9 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
   frankiTasks: false,
   frankiTaskCategory: null,
   frankiServer: '',
+  recordmendationsTasks: false,
+  recordmendationsTaskCategory: null,
+  recordmendationsServer: '',
   frankiReviewThreshold: FRANKI_REVIEW_THRESHOLD_DEFAULT,
   frankiReadTasks: true,
   frankiReviewState: REVIEW_WAVE_INITIAL_STATE,
@@ -4400,6 +4412,9 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
     const frankiTasks = dbGetSetting('frankiTasks') === 'true';
     const frankiTaskCategory = dbGetSetting('frankiTaskCategory') || null;
     const frankiServer = dbGetSetting('frankiServer') ?? '';
+    const recordmendationsTasks = dbGetSetting('recordmendationsTasks') === 'true';
+    const recordmendationsTaskCategory = dbGetSetting('recordmendationsTaskCategory') || null;
+    const recordmendationsServer = dbGetSetting('recordmendationsServer') ?? '';
     const storedFrankiThreshold = parseInt(dbGetSetting('frankiReviewThreshold') ?? '', 10);
     const frankiReviewThreshold = clampFrankiReviewThreshold(
       Number.isFinite(storedFrankiThreshold) ? storedFrankiThreshold : undefined);
@@ -4878,6 +4893,9 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
       recentSearches,
       recipeLovedOnly,
       recipeSortOption,
+      recordmendationsServer,
+      recordmendationsTaskCategory,
+      recordmendationsTasks,
       reminderCaptures,
       reminderMeetingNudgeEnabled,
       remindersImportConfirmedListId,
@@ -6110,6 +6128,22 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
     const trimmed = address.trim();
     dbSetSetting('frankiServer', trimmed);
     set({ frankiServer: trimmed });
+  },
+
+  setRecordmendationsTasks(on: boolean) {
+    dbSetSetting('recordmendationsTasks', on ? 'true' : 'false');
+    set({ recordmendationsTasks: on });
+  },
+
+  setRecordmendationsTaskCategory(category: string | null) {
+    dbSetSetting('recordmendationsTaskCategory', category ?? '');
+    set({ recordmendationsTaskCategory: category });
+  },
+
+  setRecordmendationsServer(address: string) {
+    const trimmed = address.trim();
+    dbSetSetting('recordmendationsServer', trimmed);
+    set({ recordmendationsServer: trimmed });
   },
 
   setFrankiReviewThreshold(count: number) {

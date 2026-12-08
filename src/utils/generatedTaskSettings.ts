@@ -659,6 +659,16 @@ export const TASK_SETTINGS_SPECS: Partial<Record<GeneratedKind, TaskSettingsSpec
       { key: 'link', label: 'Link', summary: 'Opens Franki', hint: 'The deck list on a cards or goal task, Read & Listen on a reading task.' },
     ],
   },
+  recordmendations: {
+    example: 'Recordmendations: In Rainbows by Radiohead',
+    noun: 'Recordmendations task',
+    locks: [],
+    owned: () => [
+      { key: 'title', label: 'Title', summary: 'Recordmendations: (album) by (artist), or Line up an album for (name)', hint: 'The album is the one that arrived today in that group.' },
+      { key: 'date', label: 'Date', summary: 'Today', hint: 'One task a day for each group, written once the album has arrived or a pick is yours.' },
+      { key: 'link', label: 'Link', summary: 'Opens Recordmendations', hint: 'Opens the app, where today’s album and your queue are.' },
+    ],
+  },
 };
 
 export function hasTaskSettingsSheet(kind: GeneratedKind): boolean {

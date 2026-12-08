@@ -127,6 +127,13 @@ import { healthSourceId, defaultHealthRules } from './healthRules';
 import { WAKE_UP_DEFAULT_GET_READY_MINUTES, wakeUpSourceId, wakeUpTitle } from './wakeUpTasks';
 import { WANIKANI_REVIEW_URL, wanikaniReviewSourceId, wanikaniReviewTitle } from './wanikaniTasks';
 import { frankiCramTaskTitle, frankiCramSourceId, frankiCramUrl, frankiReadSourceId, frankiReadUrl, frankiReadTitle } from './frankiTasks';
+import {
+  RECORDMENDATIONS_LINK,
+  recordmendationsListenSourceId,
+  recordmendationsListenTitle,
+  recordmendationsPickSourceId,
+  recordmendationsPickTitle,
+} from './recordmendationsTasks';
 import { dueMealPlanNudge, mealPlanNudgeLinkUrl } from './mealPlanNudge';
 import { groceryNameKey } from './groceryParse';
 import { OUT_OF_IT_UNTIL, defaultOnHandUntil } from './grocerySuggest';
@@ -2196,6 +2203,26 @@ export function seedDemoData(): void {
     category: 'Study',
     linkUrl: frankiCramUrl(demoCram.id),
     ...generatedBy('franki', frankiCramSourceId(dayKeyOf(today), demoCram.id)),
+  });
+
+  // Recordmendations tasks, seeded directly for Franki's reason: the read
+  // (useRecordmendationsStore) and the pass (checkRecordmendationsTasks) both
+  // refuse in demo mode, and there is no server. The switch stays off. One
+  // listen task and one pick task, in two groups.
+  useSettingsStore.getState().setRecordmendationsTaskCategory('Personal');
+  addTask({
+    title: recordmendationsListenTitle({ title: 'In Rainbows', artist: 'Radiohead' }),
+    dueDate: today.toISOString(),
+    category: 'Personal',
+    linkUrl: RECORDMENDATIONS_LINK,
+    ...generatedBy('recordmendations', recordmendationsListenSourceId(dayKeyOf(today), 'demo-friends')),
+  });
+  addTask({
+    title: recordmendationsPickTitle({ name: 'Us' }, { forName: 'Brittany', club: false }),
+    dueDate: today.toISOString(),
+    category: 'Personal',
+    linkUrl: RECORDMENDATIONS_LINK,
+    ...generatedBy('recordmendations', recordmendationsPickSourceId(dayKeyOf(today), 'demo-us')),
   });
 
   // The weigh-in request, seeded directly for the same reason the health task
