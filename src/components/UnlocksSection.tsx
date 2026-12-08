@@ -39,6 +39,7 @@ import {
 } from '../utils/rewardUnlocks';
 import { BUTTON_LABEL } from '../copy/shared';
 import { useClockTimeToken } from '../hooks/useClockTimeToken';
+import { useFreshNow } from '../hooks/useFreshNow';
 import { useCopyToClipboard } from '../hooks/useCopyToClipboard';
 import { CountStepper } from './CountStepper';
 import { EmptyNote } from './EmptyNote';
@@ -110,13 +111,11 @@ export function UnlocksSection({ tasks, entries, guardedByRewards }: Props) {
 
   // A second's tick while a timer runs, and a minute's otherwise, so the
   // countdown moves and a day boundary is noticed.
-  const [now, setNow] = useState(() => new Date());
+  const [tickMs, setTickMs] = useState(60_000);
+  const now = useFreshNow(tickMs);
   const todayKey = getLogicalDayKey(now, dayResetTime);
   const anyRunning = unlocks.some(u => playState(u, now, todayKey).running);
-  useEffect(() => {
-    const id = setInterval(() => setNow(new Date()), anyRunning ? 1000 : 60_000);
-    return () => clearInterval(id);
-  }, [anyRunning]);
+  useEffect(() => { setTickMs(anyRunning ? 1000 : 60_000); }, [anyRunning]);
 
   const world = useMemo(
     () => ({ entries, tasks, onToday, todayStart: getCurrentDayStart(), todayKey, vacation }),
