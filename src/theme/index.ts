@@ -446,6 +446,8 @@ export const radius = {
   sm: 8,
   md: 12,
   lg: 16,
+  /** Calendar events: timeline blocks and all-day/untimed chips. Squarer than `sm` on purpose. */
+  event: 6,
   full: 9999,
 };
 

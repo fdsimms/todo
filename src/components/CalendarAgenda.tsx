@@ -226,7 +226,7 @@ function makeStyles(colors: Colors, textScale: number) {
       maxWidth: '100%',
       paddingHorizontal: spacing.smd,
       paddingVertical: spacing.xsm,
-      borderRadius: radius.sm,
+      borderRadius: radius.event,
     },
     chipDot: {
       width: 8,
