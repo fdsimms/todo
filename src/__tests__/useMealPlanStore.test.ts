@@ -1294,6 +1294,16 @@ describe('setCooked', () => {
     expect(mockOfferMealLog).not.toHaveBeenCalled();
   });
 
+  // Cooking a recipe says the food is made, not eaten, so it doesn't ask.
+  it('does not offer to log a recipe meal when it is marked cooked', () => {
+    mockOfferMealLog.mockClear();
+    const dinner = entry('2026-08-05', 'dinner', { recipeId: 'r-1' });
+    loadWeek([dinner]);
+
+    useMealPlanStore.getState().setCooked(dinner.id, true);
+    expect(mockOfferMealLog).not.toHaveBeenCalled();
+  });
+
   // The half that used not to exist: a row could be ticked and never un-ticked
   // except through the bulk bar (#1361).
   it('clears cookedAt again', () => {
