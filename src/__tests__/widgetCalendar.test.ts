@@ -67,11 +67,11 @@ describe('buildWidgetCalendar', () => {
     const calendar = buildWidgetCalendar({
       days: days(
         [
-          makeTask({ id: 'call', title: 'Call Mom', windowStart: '17:00', windowEnd: '17:30', category: 'Family' }),
+          makeTask({ id: 'call', title: 'Leave for Mom\'s', windowStart: '17:00', windowEnd: '17:30', category: 'Family', generatedKind: 'travel' }),
           makeTask({ id: 'ink', title: 'Order ink' }),
           makeTask({ id: 'done', title: 'Done already', completed: true }),
         ],
-        [makeTask({ id: 'pack', title: 'Pack car', reminderTime: at(tomorrow, 9).toISOString() })],
+        [makeTask({ id: 'pack', title: 'Pack car', reminderTime: at(tomorrow, 9).toISOString(), generatedKind: 'wakeUp' })],
       ),
       events: [],
       calendarIds: [],
@@ -80,13 +80,30 @@ describe('buildWidgetCalendar', () => {
     });
     const [todayDay, tomorrowDay] = calendar.days;
     expect(todayDay.tasks).toEqual([{
-      id: 'call', title: 'Call Mom', start: at(today, 17).toISOString(), end: at(today, 17, 30).toISOString(),
+      id: 'call', title: 'Leave for Mom\'s', start: at(today, 17).toISOString(), end: at(today, 17, 30).toISOString(),
       completed: false, category: 'Family', blockEventId: null,
     }]);
     expect(todayDay.untimed).toBe(1);
     expect(tomorrowDay.tasks.map(t => [t.id, t.start, t.end])).toEqual([['pack', at(tomorrow, 9).toISOString(), null]]);
     expect(todayDay.start).toBe(today.toISOString());
     expect(todayDay.end).toBe(tomorrow.toISOString());
+  });
+
+  it('leaves a plain task with a time off the lines but still counts it', () => {
+    const calendar = buildWidgetCalendar({
+      days: days([
+        makeTask({ id: 'dishes', title: 'Do dishes', windowStart: '21:00', windowEnd: '21:30' }),
+        makeTask({ id: 'wake', title: 'Wake up at 6', reminderTime: at(today, 6).toISOString(), generatedKind: 'wakeUp' }),
+        makeTask({ id: 'rule', title: 'Bring a gift', reminderTime: at(today, 18).toISOString(), generatedKind: 'eventTask' }),
+        makeTask({ id: 'done', title: 'Done dishes', windowStart: '08:00', windowEnd: '08:30', completed: true }),
+      ]),
+      events: [],
+      calendarIds: [],
+      calendarsById: {},
+      hidden: [],
+    });
+    expect(calendar.days[0].tasks.map(t => t.id)).toEqual(['wake', 'rule']);
+    expect(calendar.days[0].untimed).toBe(1);
   });
 
   it('puts a task blocked out on the calendar at its block', () => {

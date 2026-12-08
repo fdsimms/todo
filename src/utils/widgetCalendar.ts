@@ -15,7 +15,7 @@
  *
  * Pure: the caller hands in each day's rows and the calendar read.
  */
-import type { Task } from '../types';
+import type { GeneratedKind, Task } from '../types';
 import { eventsIn, type BusyEvent } from './calendarBusy';
 import { buildDayAgenda } from './calendarAgenda';
 import type { SunLocation } from './sunTimes';
@@ -106,6 +106,20 @@ export interface WidgetCalendarInput {
   hidden: readonly WidgetHiddenEvent[];
 }
 
+/**
+ * The generated tasks that are about a calendar event, so the widget keeps
+ * their line: "Leave for X", the wake-up before an early event, and a rule's
+ * task for an event. Any other task with a time ("Do dishes" at 9 PM) is a
+ * to-do the task lists own, and on this widget it would read as one more
+ * event; it's counted in `untimed` instead.
+ */
+const EVENT_TASK_KINDS: ReadonlySet<GeneratedKind> = new Set<GeneratedKind>(['travel', 'wakeUp', 'eventTask']);
+
+/** Whether a task earns a line on the widget: tied to an event, or blocked out on the calendar. */
+export function isWidgetCalendarTask(task: Pick<Task, 'generatedKind' | 'timeBlockEventId'>): boolean {
+  return (task.generatedKind != null && EVENT_TASK_KINDS.has(task.generatedKind)) || task.timeBlockEventId != null;
+}
+
 const toWidgetEvent = (e: BusyEvent): WidgetCalendarEvent => ({
   id: e.id,
   title: e.title.trim(),
@@ -130,8 +144,11 @@ export function buildWidgetCalendar(input: WidgetCalendarInput): WidgetCalendar 
     // events passed so a task blocked out on the calendar sits at its block.
     const agenda = buildDayAgenda({ dayStart: day.start, tasks: day.tasks, events: dayEvents, sunLocation: day.sunLocation ?? null, mergeDuplicates: false });
     const at = (minutes: number) => new Date(day.start.getTime() + minutes * 60000).toISOString();
-    const tasks = agenda.items
-      .filter(item => item.kind === 'task' && item.task !== null)
+    const timedTasks = agenda.items.filter(item => item.kind === 'task' && item.task !== null);
+    const lines = timedTasks.filter(item => isWidgetCalendarTask(item.task!));
+    // An open task left off the lines is still one of the day's tasks.
+    const leftOff = timedTasks.filter(item => !isWidgetCalendarTask(item.task!) && !item.task!.completed).length;
+    const tasks = lines
       .slice(0, MAX_WIDGET_CALENDAR_TASKS)
       .map(item => ({
         id: item.task!.id,
@@ -148,7 +165,7 @@ export function buildWidgetCalendar(input: WidgetCalendarInput): WidgetCalendar 
       end: day.end.toISOString(),
       events: input.events ? dayEvents.slice(0, MAX_WIDGET_CALENDAR_EVENTS).map(toWidgetEvent) : null,
       tasks,
-      untimed: agenda.untimed.length,
+      untimed: agenda.untimed.length + leftOff,
     };
   });
 
