@@ -22,7 +22,7 @@ import {
   type GestureResponderEvent,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
+import { useIsFocused, useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import { useKeyboardInsetScroll } from '../hooks/useKeyboardInsetScroll';
 import { useCopyToClipboard } from '../hooks/useCopyToClipboard';
 import { useMeasuredTextWidth } from '../hooks/useMeasuredTextWidth';
@@ -32,6 +32,7 @@ import { useShallow } from 'zustand/react/shallow';
 import type { ComponentPlacement, RecipeBlank, RecipeIngredient, RecipeOverride, RecipePrepTask, RecipeStep, RecipeVote } from '../types';
 import { GROCERY_NAME_MAX_LENGTH, RECIPE_CHOICE_GROUP_MAX_LENGTH, RECIPE_SECTION_MAX_LENGTH, RECIPE_VOTE_LABELS, RECIPE_STEP_NOTE_MAX_LENGTH, TITLE_MAX_LENGTH } from '../types';
 import { useRecipeStore } from '../store/useRecipeStore';
+import { useScreenFooterStore } from '../store/useScreenFooterStore';
 import { useSyncStore } from '../store/useSyncStore';
 import { useGroceryStore } from '../store/useGroceryStore';
 import { useSettingsStore } from '../store/useSettingsStore';
@@ -721,6 +722,15 @@ export function RecipeDetailScreen() {
   } = useRowSelection();
   // The footer is unmounted while selecting, so it contributes nothing then.
   const scrollTop = useListScrollToTop(keyboardScroll, { footerHeight: selectionMode ? 0 : footerHeight });
+  // The floating cook bar reads it to rest above the footer; zero while the footer is hidden, or
+  // while another screen is on top of this one.
+  const reportScreenFooter = useScreenFooterStore(s => s.report);
+  const screenFocused = useIsFocused();
+  useEffect(() => {
+    if (!screenFocused) return;
+    reportScreenFooter(selectionMode ? 0 : footerHeight);
+    return () => reportScreenFooter(0);
+  }, [screenFocused, selectionMode, footerHeight, reportScreenFooter]);
 
   // Both timers, wired up — the clock, the derivation and the store calls all
   // live in the hook now, because cook mode (#1695) keeps the cook timer on
