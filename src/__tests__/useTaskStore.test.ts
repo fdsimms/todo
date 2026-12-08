@@ -6783,6 +6783,7 @@ describe('checkTravelTasks', () => {
     travelLeadMinutes: 30,
     travelArriveEarlyMinutes: 0,
     travelLeadByCalendar: {} as Record<string, number>,
+    travelOffCalendars: [] as string[],
     travelTaskHandled: {} as Record<string, string>,
     travelEventPrefs: {} as Record<string, unknown>,
     setTravelTaskHandled,

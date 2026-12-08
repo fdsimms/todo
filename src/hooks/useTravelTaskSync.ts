@@ -92,6 +92,7 @@ export function useTravelTaskSync(): void {
         state.travelLeadMinutes !== prev.travelLeadMinutes ||
         state.travelArriveEarlyMinutes !== prev.travelArriveEarlyMinutes ||
         state.travelLeadByCalendar !== prev.travelLeadByCalendar ||
+        state.travelOffCalendars !== prev.travelOffCalendars ||
         state.travelEventPrefs !== prev.travelEventPrefs ||
         state.travelTaskCategory !== prev.travelTaskCategory ||
         state.transitAlerts !== prev.transitAlerts ||

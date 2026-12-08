@@ -1574,6 +1574,13 @@ argued out before it was built; read them before reopening one.
   the honest key because it is a choice the user already made about where an event belongs.
   Parsing a neighborhood or a distance out of an address is not. The rows appear only once more
   than one calendar is picked, since with one there is nothing to tell apart.
+- **A calendar can be turned off for leave-by tasks.** `travelOffCalendars` lists the calendars
+  switched off (so one added later is on), and `travelCalendarEvents` drops their events before any
+  eligibility check: `travelEventsOnePerGroup` takes the list (required, so no caller keeps the old
+  behavior) and `useTravelTimeStore.refresh` filters the same way. Rows already written are cleared
+  by the ordinary sweep like a skipped event's, and an invite copy on a calendar still on stands for
+  its group. A subscribed sports calendar was adding one row per game with no way to say no short
+  of skipping each event.
 - **All-day events are refused**, the one place this departs from `eventIsRuleEligible`: there is
   no start time to subtract from.
 - **The reminder is what makes it useful, and it is deterministic.** Start less lead is known the

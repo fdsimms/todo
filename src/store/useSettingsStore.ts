@@ -179,6 +179,7 @@ import {
   LEAVE_WINDOW_MINUTES_DEFAULT,
   clampTravelWalkUnder,
   parseTravelLeadByCalendar,
+  parseTravelOffCalendars,
   parseTravelEventPrefs,
   type TravelEventPref,
   type TravelEventPrefs,
@@ -2005,6 +2006,9 @@ interface SettingsStore {
   // Work get 45 minutes". Holds only the calendars someone set; the rest use
   // travelLeadMinutes. See TravelLeadByCalendar.
   travelLeadByCalendar: TravelLeadByCalendar;
+  // Calendars, by EventKit id, whose events get no "Leave for" task. Holds only
+  // the ones turned off, so a calendar added later is on. See travelCalendarEvents.
+  travelOffCalendars: string[];
   // Per-event mode and arrival overrides set in the event sheet, by calendar
   // event id. See TravelEventPref.
   travelEventPrefs: TravelEventPrefs;
@@ -2809,6 +2813,7 @@ interface SettingsStore {
   setHolidaySet: (set: HolidaySet) => void;
   setCustomHolidays: (dayKeys: string[]) => void;
   setTravelLeadForCalendar: (calendarId: string, minutes: number | null) => void;
+  setTravelCalendarOff: (calendarId: string, off: boolean) => void;
   setTravelEventPref: (eventId: string, pref: TravelEventPref | null) => void;
   setTravelTaskHandled: (handled: HandledEventTasks) => void;
   setWakeUpTasks: (on: boolean) => void;
@@ -3698,6 +3703,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
   travelArriveEarlyMinutes: 0,
   travelPinBeforeTime: null,
   travelLeadByCalendar: {},
+  travelOffCalendars: [],
   travelEventPrefs: {},
   travelEstimates: false,
   travelCompareModes: true,
@@ -4319,6 +4325,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
     const storedPinBefore = dbGetSetting('travelPinBeforeTime');
     const travelPinBeforeTime = storedPinBefore && /^\d{2}:\d{2}$/.test(storedPinBefore) ? storedPinBefore : null;
     const travelLeadByCalendar = parseTravelLeadByCalendar(dbGetSetting('travelLeadByCalendar'));
+    const travelOffCalendars = parseTravelOffCalendars(dbGetSetting('travelOffCalendars'));
     const travelEventPrefs = parseTravelEventPrefs(dbGetSetting('travelEventPrefs'));
     const travelEstimates = dbGetSetting('travelEstimates') === 'true';
     const travelCompareModes = dbGetSetting('travelCompareModes') !== 'false';
@@ -4939,6 +4946,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
       travelLeadByCalendar,
       travelLeadMinutes,
       travelMode,
+      travelOffCalendars,
       travelOriginPlaceId,
       travelPinBeforeTime,
       travelTaskCategory,
@@ -5792,6 +5800,13 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
     else next[calendarId] = clampTravelLeadMinutes(minutes);
     dbSetSetting('travelLeadByCalendar', JSON.stringify(next));
     set({ travelLeadByCalendar: next });
+  },
+
+  setTravelCalendarOff(calendarId: string, off: boolean) {
+    const without = get().travelOffCalendars.filter(id => id !== calendarId);
+    const next = off ? [...without, calendarId] : without;
+    dbSetSetting('travelOffCalendars', JSON.stringify(next));
+    set({ travelOffCalendars: next });
   },
 
   // Null (or a pref that overrides nothing) removes the entry, so an event set
