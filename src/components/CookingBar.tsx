@@ -17,6 +17,7 @@ import { formatStopwatch } from '../utils/effort';
 import { haptics } from '../utils/haptics';
 import { resetToRecipeDetail, isFullPageMode } from '../navigation/navigationRef';
 import { useFocusedRouteStore } from '../store/useFocusedRouteStore';
+import { useScreenFooterStore } from '../store/useScreenFooterStore';
 import { GlassLayer, glassSupported } from './GlassLayer';
 
 /**
@@ -60,7 +61,11 @@ export function CookingBar() {
   const bulkSelecting = useBulkBarPresenceStore(s => s.count > 0);
   // Not over a full-page mode, which the sheets they replaced covered whole.
   const onFullPage = useFocusedRouteStore(s => isFullPageMode(s.route));
-  const shown = kitchenEnabled && !!recipe && !bulkSelecting && !onFullPage;
+  // Nor on the page of the recipe being cooked: the bar leads back to Cook Mode, and that page has its own Cook button.
+  const onOwnRecipe = useFocusedRouteStore(s => !!recipe && s.route === 'RecipeDetail' && s.recipeId === recipe.id);
+  const shown = kitchenEnabled && !!recipe && !bulkSelecting && !onFullPage && !onOwnRecipe;
+  // A screen's own footer (another recipe's page) is in the band the bar rests in, so it lifts clear of it.
+  const footerHeight = useScreenFooterStore(s => s.height);
   const fabShown = useFabPresenceStore(s => s.count > 0);
   const fabHand = useSettingsStore(s => s.fabHand);
 
@@ -80,7 +85,7 @@ export function CookingBar() {
   // Just above the tab bar, stopping short of the add button's corner when the
   // screen has one (it rests in the same band, see `FAB_BOTTOM_OFFSET`). With a button, the bar is
   // centered on it vertically instead: the wrap is the button's own height, at its bottom.
-  const bottom = insets.bottom + barHeight + spacing.smd;
+  const bottom = Math.max(insets.bottom + barHeight, footerHeight) + spacing.smd;
   const clearance = spacing.lg + FAB_SIZE + spacing.sm;
   const sideInset = fabShown ? { [fabHand === 'left' ? 'left' : 'right']: clearance } : null;
 
