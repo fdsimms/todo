@@ -2,6 +2,7 @@ import { asksAboutFood, foodReminderText, hoursSinceLastFood } from '../utils/mo
 
 const now = new Date(2026, 10, 30, 18, 0);
 const at = (daysAgo: number, hour: number, minute = 0) => ({ atISO: new Date(2026, 10, 30 - daysAgo, hour, minute).toISOString() });
+const dayStart = new Date(2026, 10, 30, 4, 0);
 const noWater = () => false;
 
 describe('asksAboutFood', () => {
@@ -20,27 +21,27 @@ describe('asksAboutFood', () => {
 
 describe('hoursSinceLastFood', () => {
   it('counts whole hours since the latest entry once past the threshold', () => {
-    expect(hoursSinceLastFood([at(0, 8), at(0, 12, 30)], now, noWater, false)).toBe(5);
+    expect(hoursSinceLastFood([at(0, 8), at(0, 12, 30)], now, dayStart, noWater, false)).toBe(5);
   });
   it('is null under the threshold', () => {
-    expect(hoursSinceLastFood([at(0, 13, 30)], now, noWater, false)).toBeNull();
+    expect(hoursSinceLastFood([at(0, 13, 30)], now, dayStart, noWater, false)).toBeNull();
   });
   it('is null while a fast runs', () => {
-    expect(hoursSinceLastFood([at(0, 8)], now, noWater, true)).toBeNull();
+    expect(hoursSinceLastFood([at(0, 8)], now, dayStart, noWater, true)).toBeNull();
   });
-  it('is null when nothing was logged in the last week', () => {
-    expect(hoursSinceLastFood([], now, noWater, false)).toBeNull();
-    expect(hoursSinceLastFood([at(8, 12)], now, noWater, false)).toBeNull();
+  it('is null when nothing was logged yet today', () => {
+    expect(hoursSinceLastFood([], now, dayStart, noWater, false)).toBeNull();
   });
-  it('asks when the last food was days ago but the log is in use', () => {
-    expect(hoursSinceLastFood([at(3, 12)], now, noWater, false)).toBe(78);
+  it('ignores food from before the current day started', () => {
+    expect(hoursSinceLastFood([at(1, 22), at(0, 3, 30)], now, dayStart, noWater, false)).toBeNull();
+    expect(hoursSinceLastFood([at(1, 22), at(0, 8)], now, dayStart, noWater, false)).toBe(10);
   });
   it('ignores water', () => {
     const entries = [{ ...at(0, 8), water: false }, { ...at(0, 16), water: true }];
-    expect(hoursSinceLastFood(entries, now, e => e.water, false)).toBe(10);
+    expect(hoursSinceLastFood(entries, now, dayStart, e => e.water, false)).toBe(10);
   });
   it('ignores an entry planned for later', () => {
-    expect(hoursSinceLastFood([at(0, 7), at(0, 19)], now, noWater, false)).toBe(11);
+    expect(hoursSinceLastFood([at(0, 7), at(0, 19)], now, dayStart, noWater, false)).toBe(11);
   });
 });
 

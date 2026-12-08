@@ -360,9 +360,10 @@ the sheet reads the food log once when the question starts to apply, not live.
 - **It asks and never explains.** No "low blood sugar", no link between the
   symptom and food: same reasoning as `moodNudge` rule 1. The app knows when food
   was last logged, nothing more.
-- **It needs a food log in use.** With no entry in the last
-  `FOOD_LOG_IN_USE_DAYS` days the app cannot tell "hasn't eaten" from "doesn't
-  log", so it stays quiet. A running fast silences it, and water never counts as
+- **It needs food logged today.** Only entries on the current logical day count
+  (`dayResetTime` applies). On a new day with nothing logged yet the app cannot
+  tell "hasn't eaten" from "doesn't log", so it stays quiet rather than asking
+  about last night. A running fast silences it, and water never counts as
   food (`isWaterEntry`, the rule `lastMealLoggedAt` uses).
 - **Only a new entry about today.** An edit or a backdated day is about
   something that has already happened.
