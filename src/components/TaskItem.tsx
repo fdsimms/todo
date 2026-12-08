@@ -164,6 +164,8 @@ import { useGroceryStore } from '../store/useGroceryStore';
 import { useWaniKaniStore } from '../store/useWaniKaniStore';
 import { isWaniKaniTaskReady } from '../utils/wanikaniTasks';
 import { useFrankiStore } from '../store/useFrankiStore';
+import { useRecordmendationsStore } from '../store/useRecordmendationsStore';
+import { isRecordmendationsTaskReady } from '../utils/recordmendationsTasks';
 import { frankiRowMinutes, isFrankiTaskReady } from '../utils/frankiTasks';
 import { useRecipeStore } from '../store/useRecipeStore';
 import { recipeMap } from '../utils/recipeComponents';
@@ -248,8 +250,8 @@ import { TrainRouteCard } from './TrainRouteCard';
  * use, so the event is looked up in the calendar window first.
  */
 function localTravelEventId(sourceId: string): string | null {
-  const { travelEventPrefs, mergeDuplicateEvents } = useSettingsStore.getState();
-  return travelPrefEventOf(sourceId, useCalendarStore.getState().events, new Date(), travelEventPrefs, mergeDuplicateEvents)?.id
+  const { travelEventPrefs, mergeDuplicateEvents, travelOffCalendars } = useSettingsStore.getState();
+  return travelPrefEventOf(sourceId, useCalendarStore.getState().events, new Date(), travelEventPrefs, mergeDuplicateEvents, travelOffCalendars)?.id
     ?? travelSourceEventId(sourceId);
 }
 
@@ -1661,6 +1663,12 @@ const TaskItemRow = React.memo(function TaskItem({
     !task.completed &&
     isFrankiTaskReady(task, s.snapshot, new Date(), useSettingsStore.getState().dayResetTime,
       { minutes: frankiGoalMinutes, countReading: frankiCountReading })
+  );
+  // A Recordmendations row, the same way: ready once the album is rated or
+  // noted, or the pick is lined up.
+  const isRecordmendationsTask = task.generatedKind === 'recordmendations';
+  const recordmendationsReady = useRecordmendationsStore(s =>
+    isRecordmendationsTask && !task.completed && isRecordmendationsTaskReady(task, s.snapshot)
   );
   // "18 min studied today" under a Franki row, from the same read. A string
   // out of the selector, so a read that changes nothing re-renders nothing.
@@ -4642,7 +4650,7 @@ const TaskItemRow = React.memo(function TaskItem({
                       ? `${task.title}, health target reached, complete`
                     : mealPlanReady
                       ? `${task.title}, all ${mealPlanNudgeSlotCount} meals planned, complete`
-                    : pantryCheckReady || pantryReviewReady || deloadReady || mealShortfallReady || wanikaniReady || frankiReady
+                    : pantryCheckReady || pantryReviewReady || deloadReady || mealShortfallReady || wanikaniReady || frankiReady || recordmendationsReady
                       ? `${task.title}, ready, complete`
                     : mealSlotChooseSource
                       ? `${task.title}, pick a meal`
@@ -4704,7 +4712,8 @@ const TaskItemRow = React.memo(function TaskItem({
               mealShortfallReady ||
               generatedReady ||
               wanikaniReady ||
-              frankiReady) &&
+              frankiReady ||
+              recordmendationsReady) &&
             styles.circleReady,
           !completing && hoursLoggable && styles.circleReady,
           (quotaMeterVisible || quotaPartial) && styles.circleQuota,

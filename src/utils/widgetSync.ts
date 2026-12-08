@@ -773,6 +773,7 @@ function widgetCalendar(allTasks: readonly Task[], now: Date): WidgetCalendar | 
     calendarsById: calendar.calendarsById,
     hidden: Object.values(useHiddenEventsStore.getState().hiddenByKey)
       .map(h => ({ id: h.eventId, start: h.eventStart })),
+    mergeDuplicates: settings.mergeDuplicateEvents,
   });
 }
 

@@ -603,6 +603,34 @@ export function parseTravelLeadByCalendar(raw: unknown): TravelLeadByCalendar {
   return out;
 }
 
+/**
+ * `travelOffCalendars` off settings, defensively: a JSON array of calendar ids,
+ * with anything else dropped. Holds the calendars turned off, so a calendar the
+ * user has never seen in the list is on, like a new one.
+ */
+export function parseTravelOffCalendars(raw: unknown): string[] {
+  let value = raw;
+  if (typeof value === 'string') {
+    try { value = JSON.parse(value); } catch { return []; }
+  }
+  if (!Array.isArray(value)) return [];
+  return [...new Set(value.filter((id): id is string => typeof id === 'string' && id !== ''))];
+}
+
+/**
+ * The events a calendar switch leaves in: those not on a calendar the user turned
+ * "Leave for" reminders off for. Applied before everything else in a sweep, so an
+ * event on a turned-off calendar is one nobody travels to: no row is written, a
+ * live one is cleared as stale, and an invite copy on another calendar that is
+ * still on stands for its group.
+ */
+export function travelCalendarEvents<T extends Pick<BusyEvent, 'calendarId'>>(
+  events: readonly T[],
+  offCalendars: readonly string[],
+): T[] {
+  return offCalendars.length === 0 ? [...events] : events.filter(event => !offCalendars.includes(event.calendarId));
+}
+
 /** The leads a sweep reads: the default, and the per-calendar overrides on top. */
 export interface TravelLeads {
   defaultMinutes: number;
@@ -684,8 +712,9 @@ export function travelEventsOnePerGroup(
   now: Date,
   prefs: TravelEventPrefs,
   merge: boolean,
+  offCalendars: readonly string[],
 ): BusyEvent[] {
-  const eligible = events.filter(event => eventIsTravelEligible(event, now, prefs));
+  const eligible = travelCalendarEvents(events, offCalendars).filter(event => eventIsTravelEligible(event, now, prefs));
   return merge ? mergeDuplicateEvents(eligible).map(group => group.event) : eligible;
 }
 
@@ -728,8 +757,9 @@ export function travelPrefEventOf(
   now: Date,
   prefs: TravelEventPrefs,
   merge: boolean,
+  offCalendars: readonly string[],
 ): BusyEvent | null {
-  const standing = travelEventsOnePerGroup(events, now, prefs, merge)
+  const standing = travelEventsOnePerGroup(events, now, prefs, merge, offCalendars)
     .find(event => eventOccurrenceKeys(event).includes(sourceId));
   return standing ?? travelEventOf(sourceId, events);
 }

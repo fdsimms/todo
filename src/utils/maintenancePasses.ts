@@ -258,6 +258,7 @@ export function catchUpPasses(): MaintenanceStep[] {
     // The Franki tasks, the same way: fed by useFrankiSync's read, so a launch
     // or background run only lets a held task's moment pass.
     ['check Franki tasks', () => tasks().checkFrankiTasks()],
+    ['check Recordmendations tasks', () => tasks().checkRecordmendationsTasks()],
     // Beside it, same trigger: which weekend is next rolls over purely by time
     // passing. After useSettingsStore.initialize for the reason the meal pass is — which day
     // is Friday is a question about the logical day. It reads the calendar

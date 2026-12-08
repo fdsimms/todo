@@ -438,7 +438,7 @@ export function DayTimeline({
                 styles.block,
                 isTask ? [styles.blockTask, entry.done && styles.blockTaskDone, showBox && styles.blockTaskBoxed] : styles.blockEvent,
                 tint !== null && { backgroundColor: tint },
-                isRail && [styles.railHeader, { borderLeftColor: blockTint(railBase, colors, RAIL_ALPHA) ?? railBase }],
+                isRail && [styles.railHeader, !isTask && { borderLeftColor: blockTint(railBase, colors, RAIL_ALPHA) ?? railBase }],
                 { ...position, height: blockHeight },
                 rawHeight <= MIN_BLOCK_HEIGHT * 1.6 && styles.blockOneLine,
                 beingDragged && styles.blockLifted,

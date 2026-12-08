@@ -28,6 +28,8 @@ import {
   TRAVEL_ESTIMATE_STALE_MS,
   eventHasLocation,
   eventIsTravelEligible,
+  travelCalendarEvents,
+  parseTravelOffCalendars,
   isTravelTaskStale,
   matchedTravelTasks,
   parseTravelLeadByCalendar,
@@ -261,20 +263,20 @@ describe('travelEventsOnePerGroup', () => {
   ];
 
   it('gives one event for the copies of a dinner, the longest standing for them', () => {
-    expect(travelEventsOnePerGroup(dinner, NOW, {}, true).map(e => e.id)).toEqual(['d']);
+    expect(travelEventsOnePerGroup(dinner, NOW, {}, true, []).map(e => e.id)).toEqual(['d']);
   });
 
   it('keeps every copy when merging is off', () => {
-    expect(travelEventsOnePerGroup(dinner, NOW, {}, false)).toHaveLength(4);
+    expect(travelEventsOnePerGroup(dinner, NOW, {}, false, [])).toHaveLength(4);
   });
 
   it('groups only the eligible copies, so one with no location cannot take the row', () => {
     const list = [dinner[0], event({ ...dinner[3], location: '' })];
-    expect(travelEventsOnePerGroup(list, NOW, {}, true).map(e => e.id)).toEqual(['a']);
+    expect(travelEventsOnePerGroup(list, NOW, {}, true, []).map(e => e.id)).toEqual(['a']);
   });
 
   it('reads the row of a copy that does not stand for its group as stale', () => {
-    const kept = travelEventsOnePerGroup(dinner, NOW, {}, true);
+    const kept = travelEventsOnePerGroup(dinner, NOW, {}, true, []);
     expect(isTravelTaskStale(travelSourceId(dinner[0]), kept, NOW)).toBe(true);
     expect(isTravelTaskStale(travelSourceId(dinner[3]), kept, NOW)).toBe(false);
   });
@@ -653,6 +655,30 @@ describe('per-event travel overrides', () => {
     expect(isTravelTaskStale(id, [event()], during, skipped)).toBe(false);
   });
 
+  it('leaves out events on a calendar turned off, so no row is written and a live one is stale', () => {
+    const nba = event({ id: 'nba', calendarId: 'nba' });
+    const dentist = event({ id: 'dentist', calendarId: 'home' });
+    expect(travelCalendarEvents([nba, dentist], ['nba']).map(e => e.id)).toEqual(['dentist']);
+    expect(travelCalendarEvents([nba, dentist], [])).toHaveLength(2);
+    const trips = travelEventsOnePerGroup([nba, dentist], NOW, {}, true, ['nba']);
+    expect(trips.map(e => e.id)).toEqual(['dentist']);
+    expect(isTravelTaskStale(travelSourceId(nba), trips, NOW)).toBe(true);
+    expect(isTravelTaskStale(travelSourceId(dentist), trips, NOW)).toBe(false);
+  });
+
+  it('lets a copy on a calendar that is still on stand for an event the other copy turned off', () => {
+    const invite = event({ id: 'a', calendarId: 'nba' });
+    const own = event({ id: 'b', calendarId: 'home' });
+    expect(travelEventsOnePerGroup([invite, own], NOW, {}, true, ['nba']).map(e => e.id)).toEqual(['b']);
+  });
+
+  it('reads the calendars turned off defensively', () => {
+    expect(parseTravelOffCalendars('["a","b","a"]')).toEqual(['a', 'b']);
+    expect(parseTravelOffCalendars(['a', 3, ''])).toEqual(['a']);
+    expect(parseTravelOffCalendars('nope')).toEqual([]);
+    expect(parseTravelOffCalendars(null)).toEqual([]);
+  });
+
   it('describes arrival in plain words', () => {
     expect(describeArrival(0)).toBe('On time');
     expect(describeArrival(10)).toBe('10 min early');
@@ -746,10 +772,10 @@ describe('travelPrefEventOf', () => {
   const key = `srv|${first.start}`;
 
   it('names the copy that stands for the group, so a pick is read by the sweep', () => {
-    expect(travelPrefEventOf(key, [first, second], NOW, {}, true)?.id).toBe('b');
+    expect(travelPrefEventOf(key, [first, second], NOW, {}, true, [])?.id).toBe('b');
   });
 
   it('names the first holder of the key when copies are not merged', () => {
-    expect(travelPrefEventOf(key, [first, second], NOW, {}, false)?.id).toBe('a');
+    expect(travelPrefEventOf(key, [first, second], NOW, {}, false, [])?.id).toBe('a');
   });
 });

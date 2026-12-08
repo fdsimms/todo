@@ -376,16 +376,19 @@ struct WidgetCalendar: Codable {
     /// Hex colors by calendar id, as the app shows them.
     let colors: [String: String]
     let hidden: [WidgetHiddenEvent]
+    /// Draw one event once when several calendars carry it (the app's "Merge duplicate events").
+    let mergeDuplicates: Bool
     /// Today, then tomorrow.
     let days: [WidgetCalendarDay]
 
-    enum CodingKeys: String, CodingKey { case calendarIds, colors, hidden, days }
+    enum CodingKeys: String, CodingKey { case calendarIds, colors, hidden, mergeDuplicates, days }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         calendarIds = try c.decodeIfPresent([String].self, forKey: .calendarIds) ?? []
         colors = try c.decodeIfPresent([String: String].self, forKey: .colors) ?? [:]
         hidden = try c.decodeIfPresent([WidgetHiddenEvent].self, forKey: .hidden) ?? []
+        mergeDuplicates = try c.decodeIfPresent(Bool.self, forKey: .mergeDuplicates) ?? true
         days = try c.decodeIfPresent([WidgetCalendarDay].self, forKey: .days) ?? []
     }
 }

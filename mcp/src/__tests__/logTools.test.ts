@@ -456,6 +456,7 @@ describe('setSymptomDetails', () => {
   });
 
   it('refuses a symptom no check-in has, an empty call and a bad date', () => {
+    logMood(replica, { mood: 3, symptoms: [{ name: 'Foot pain', severity: 1 }] });
     expect(() => setSymptomDetails(replica, { name: 'Nope', note: 'x' })).toThrow(/No check-in has the symptom/);
     expect(() => setSymptomDetails(replica, { name: 'Foot pain' })).toThrow();
     expect(() => setSymptomDetails(replica, { name: 'Foot pain', startedOn: '01/02/2030' })).toThrow(/YYYY-MM-DD/);

@@ -97,12 +97,12 @@ export function AlarmEditorSheet({ visible, alarm, onClose }: Props) {
     setEditingSaved(undefined);
   }, [visible, alarm]);
 
+  const pickedFocus = savedSessions.find(s => s.id === draft.savedFocusId) ?? null;
   const focusOptions: PillGroupOption[] = [
     { key: 'none', label: 'None', pinned: true, selected: draft.savedFocusId === null, onPress: () => { haptics.tap(); patch({ savedFocusId: null }); } },
     ...savedSessions.map(s => ({
       key: s.id,
       label: s.name,
-      suffix: describeFilter(s.filter),
       selected: draft.savedFocusId === s.id,
       onPress: () => { haptics.tap(); patch({ savedFocusId: s.id }); },
     })),
@@ -222,6 +222,7 @@ export function AlarmEditorSheet({ visible, alarm, onClose }: Props) {
               options={focusOptions}
               onCreate={undefined}
             />
+            {pickedFocus && <Text style={styles.focusPicked}>{describeFilter(pickedFocus.filter)}</Text>}
             <View style={styles.focusActions}>
               <InlineAction label="New focus session" icon="add" onPress={() => setEditingSaved(null)} />
               {draft.savedFocusId !== null && savedSessions.some(s => s.id === draft.savedFocusId) && (
@@ -307,6 +308,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   dayOn: { backgroundColor: colors.accentFill },
   dayText: { color: colors.text, fontSize: font.sm, fontWeight: fontWeight.semibold },
   dayTextOn: { color: colors.onAccent },
+  focusPicked: { color: colors.textSecondary, fontSize: font.sm, marginTop: spacing.smd },
   focusActions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.smd },
   hint: { color: colors.textSecondary, fontSize: font.sm, lineHeight: 18, marginBottom: spacing.smd },
   // Under the buttons rather than above a picker: space above it, none below, so the card's bottom padding matches its top.

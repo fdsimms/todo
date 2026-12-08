@@ -57,6 +57,7 @@ import { useTravelTaskSync } from './src/hooks/useTravelTaskSync';
 import { useWakeUpTaskSync } from './src/hooks/useWakeUpTaskSync';
 import { useWaniKaniSync } from './src/hooks/useWaniKaniSync';
 import { useFrankiSync } from './src/hooks/useFrankiSync';
+import { useRecordmendationsSync } from './src/hooks/useRecordmendationsSync';
 import { useWorkoutSheetSync } from './src/hooks/useWorkoutSheetSync';
 import { useAskClaudeStore } from './src/store/useAskClaudeStore';
 import { removeLegacyYnabToken } from './src/utils/secureApiKey';
@@ -442,6 +443,7 @@ function AppRoot() {
   // Reads the person's Franki server the same way (inert until the Franki task
   // is switched on with an address and a key).
   useFrankiSync();
+  useRecordmendationsSync();
   useWorkoutSheetSync();
   useEffect(() => { void removeLegacyYnabToken(); }, []);
   // Whether Ask Claude has its server's write token, for its entry points.

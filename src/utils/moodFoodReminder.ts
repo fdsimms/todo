@@ -4,13 +4,6 @@ import { LOW_MOOD_AT_OR_BELOW } from './moodLog';
 /** Hours since the last logged food before the mood sheet asks about eating. */
 export const FOOD_REMINDER_AFTER_HOURS = 5;
 
-/**
- * How far back an entry has to be to say the person uses the food log at all.
- * With nothing logged in this long the app cannot tell "hasn't eaten" from
- * "doesn't log", so it stays quiet rather than asking everybody.
- */
-export const FOOD_LOG_IN_USE_DAYS = 7;
-
 const HOUR_MS = 3_600_000;
 
 /**
@@ -26,24 +19,28 @@ export function asksAboutFood(mood: number | null, symptomCount: number): boolea
  * Whole hours since food was last logged, when that is long enough to ask about
  * and the question makes sense; null otherwise.
  *
- * Null while a fast runs (not eating is the plan), when nothing at all was
- * logged in the last `FOOD_LOG_IN_USE_DAYS` days, or when the last food is
- * under `FOOD_REMINDER_AFTER_HOURS` ago. Water doesn't count as food, the same
+ * Null while a fast runs (not eating is the plan), when no food was logged yet
+ * on the current logical day, or when the last food is under
+ * `FOOD_REMINDER_AFTER_HOURS` ago. Food from an earlier day never counts: on a
+ * new day with nothing logged yet the app cannot tell "hasn't eaten" from
+ * "doesn't log", so it stays quiet rather than asking about last night. Water doesn't count as food, the same
  * rule `lastMealLoggedAt` uses for a fast's start. An entry stamped after `now`
  * is a meal planned for later, not one eaten.
  *
- * `entries` is every entry of the window, in any order. Takes `now` rather than
- * reading the clock so a test can pin it.
+ * `entries` is every entry of the window, in any order. `dayStart` is the start
+ * of the current logical day (`getDayStart`, so `dayResetTime` applies). Takes
+ * `now` rather than reading the clock so a test can pin it.
  */
 export function hoursSinceLastFood<E extends Pick<FoodLogEntry, 'atISO'>>(
   entries: readonly E[],
   now: Date,
+  dayStart: Date,
   isWater: (entry: E) => boolean,
   fastRunning: boolean
 ): number | null {
   if (fastRunning) return null;
   const nowMs = now.getTime();
-  const floor = nowMs - FOOD_LOG_IN_USE_DAYS * 24 * HOUR_MS;
+  const floor = dayStart.getTime();
   let latest: number | null = null;
   for (const entry of entries) {
     if (isWater(entry)) continue;

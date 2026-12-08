@@ -42,6 +42,7 @@ import { useSettingsStore } from '../store/useSettingsStore';
 import {
   TRAVEL_MODE_LABELS,
   TRAVEL_SKIP_KEY,
+  arriveClockFor,
   describeArrivalWithClock,
   travelArrivePickerOptions,
   originCandidates,
@@ -91,7 +92,7 @@ import {
   writeQuickEventDefaults,
   type EventAvailability,
 } from '../utils/quickEventDefaults';
-import { ALERT_CHOICES, alertMinutesFromOffset, describeAlert, quickEventSaveFields } from '../utils/quickEventSave';
+import { ALERT_CHOICES, alertAfterArrival, alertMinutesFromOffset, describeAlert, quickEventSaveFields } from '../utils/quickEventSave';
 import {
   getCalendarPermission,
   listWritableCalendars,
@@ -135,6 +136,7 @@ import { alertFailedWithSettings } from '../utils/permissionAlert';
 import { RotatingChevron } from './RotatingChevron';
 import { isDemoModeActive } from '../utils/demoState';
 import { TITLE_MAX_LENGTH, type QuickEventSeed } from '../types';
+import { PLACEHOLDER_MINUTES } from '../utils/dayTimeline';
 import { TextField } from './TextField';
 import { BUTTON_LABEL } from '../copy/shared';
 import { confirmDiscard } from '../utils/confirmDiscard';
@@ -454,9 +456,13 @@ export function QuickEventSheet({ visible, onClose, seed, editing, onSaved, onDe
     setStartOverride(
       seed?.start ?? (seed?.day ? defaultNewEventSpan(seed.day, getCurrentDayStart(), new Date()).start : null)
     );
-    if (seed?.start && seed.end && seed.end > seed.start) {
-      setDurationPick(Math.round((seed.end.getTime() - seed.start.getTime()) / 60000));
-    }
+    // A span the size of the timeline's placeholder is what a tap or a bare hold
+    // starts at, not a length chosen, so a saved or remembered event can still
+    // set its own (`seedPlaceholderMinutes` stands in when none does).
+    const seededMinutes = seed?.start && seed.end && seed.end > seed.start
+      ? Math.round((seed.end.getTime() - seed.start.getTime()) / 60000)
+      : null;
+    if (seededMinutes !== null && seededMinutes !== PLACEHOLDER_MINUTES) setDurationPick(seededMinutes);
     setAllDay(seed?.allDay === true);
     setOriginal(null);
     setOriginalNotesField('');
@@ -597,9 +603,13 @@ export function QuickEventSheet({ visible, onClose, seed, editing, onSaved, onDe
   const recalled = !isEditing && memoryKey && memoryKey !== memoryDismissedKey
     ? (savedEventMatch ? savedEventRecall(savedEventMatch, calendars, remembered?.calendarId ?? null) : remembered)
     : null;
-  // Typed length, then one kept from the line, then last time's, then an hour.
+  // Typed length, then one kept from the line, then last time's, then the
+  // placeholder a tapped slot opened with, then an hour.
+  const seedPlaceholderMinutes = seed?.start && seed.end && seed.end.getTime() - seed.start.getTime() === PLACEHOLDER_MINUTES * 60000
+    ? PLACEHOLDER_MINUTES
+    : null;
   const effectiveDuration =
-    draft.durationMinutes ?? durationPick ?? recalled?.durationMinutes ?? DEFAULT_EVENT_MINUTES;
+    draft.durationMinutes ?? durationPick ?? recalled?.durationMinutes ?? seedPlaceholderMinutes ?? DEFAULT_EVENT_MINUTES;
   const calendarEvents = useCalendarStore(s => s.events);
   const calendarWindowStart = useCalendarStore(s => s.windowStart);
   const calendarWindowEnd = useCalendarStore(s => s.windowEnd);
@@ -1283,7 +1293,6 @@ export function QuickEventSheet({ visible, onClose, seed, editing, onSaved, onDe
       );
     }),
   ];
-  const tripSet = effectiveTravelMode !== null || effectiveTravelSkip;
   const lockable = (row: React.ReactNode) => (travelRowsLocked ? <View style={styles.locked} pointerEvents="none">{row}</View> : row);
   const whereRows = [
     locationRow,
@@ -1292,7 +1301,7 @@ export function QuickEventSheet({ visible, onClose, seed, editing, onSaved, onDe
       <EditorRow
         icon="navigate-outline"
         label="Getting there"
-        value={tripSet ? travelChipLabel : undefined}
+        value={travelChipLabel}
         onPress={openPicker(() => setTravelModePickerVisible(true))}
       />
     ),
@@ -1300,7 +1309,7 @@ export function QuickEventSheet({ visible, onClose, seed, editing, onSaved, onDe
       <EditorRow
         icon="walk-outline"
         label="Arrive"
-        value={effectiveArriveEarly !== null ? describeArrivalWithClock(shownArriveEarly, effectiveStart, d => formatTimeOfDay(d, use24Hour)) : undefined}
+        value={describeArrivalWithClock(shownArriveEarly, effectiveStart, d => formatTimeOfDay(d, use24Hour))}
         onPress={openPicker(() => setArrivePickerVisible(true))}
       />
     ),
@@ -1308,7 +1317,7 @@ export function QuickEventSheet({ visible, onClose, seed, editing, onSaved, onDe
       <EditorRow
         icon={originChipLabel === TRAVEL_ORIGIN_PHONE_LABEL ? 'locate-outline' : 'home-outline'}
         label="Start from"
-        value={pickedOriginName !== null ? originChipLabel : undefined}
+        value={originChipLabel}
         onPress={openPicker(() => setOriginPickerVisible(true))}
       />
     ),
@@ -1696,6 +1705,25 @@ export function QuickEventSheet({ visible, onClose, seed, editing, onSaved, onDe
           )}
 
           {section('Details', detailRows)}
+
+          {travelRowsShown && !travelRowsLocked && !effectiveTravelSkip && effectiveStart
+            && alertAfterArrival(effectiveAlert, shownArriveEarly, allDay) && (
+            <View style={styles.placeOffer}>
+              <InlineAction
+                icon="notifications-outline"
+                label={`Alert at ${formatTimeOfDay(arriveClockFor(effectiveStart, shownArriveEarly), use24Hour)}`}
+                variant="neutral"
+                onPress={() => {
+                  if (draft.alertSpan) cutFromLine(draft.alertSpan);
+                  setAlertPick(shownArriveEarly);
+                }}
+                accessibilityLabel="Move the alert to the arrival time"
+              />
+              <Text style={styles.placeOfferText}>
+                The alert is set for {formatTimeOfDay(addMinutes(effectiveStart, -(effectiveAlert ?? 0)), use24Hour)}, after you should arrive.
+              </Text>
+            </View>
+          )}
 
           {canFavorite && (
             <View style={styles.placeOffer}>

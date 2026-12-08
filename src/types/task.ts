@@ -748,7 +748,11 @@ export type GeneratedKind =
   // src/utils/frankiTasks.ts. Fed by a fetch of their own Franki server
   // (src/services/franki.ts). Sourced by the wave (`reviews:<hour>`) or the day
   // (`read:<day>:<language>`), with no source row; deleting one writes nothing.
-  | 'franki';
+  | 'franki'
+  // "Recordmendations: In Rainbows by Radiohead" when the person's album for
+  // the day has arrived, and "Line up an album for Brittany" when a pick is
+  // theirs. See src/utils/recordmendationsTasks.ts.
+  | 'recordmendations';
 
 /** "Only if <question> is answered one of <answers>" — see `Task.answerGate`. */
 export interface AnswerGate {

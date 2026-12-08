@@ -350,6 +350,8 @@ function generatedCategorySetting(kind: GeneratedKind): {
       return { key: 'wanikaniTaskCategory', current: s.wanikaniTaskCategory, assign: s.setWanikaniTaskCategory };
     case 'franki':
       return { key: 'frankiTaskCategory', current: s.frankiTaskCategory, assign: s.setFrankiTaskCategory };
+    case 'recordmendations':
+      return { key: 'recordmendationsTaskCategory', current: s.recordmendationsTaskCategory, assign: s.setRecordmendationsTaskCategory };
     case 'moodNudge':
       return { key: 'moodNudgeTaskCategory', current: s.moodNudgeTaskCategory, assign: s.setMoodNudgeTaskCategory };
     case 'backfill':

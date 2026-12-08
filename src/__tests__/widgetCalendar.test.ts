@@ -58,6 +58,7 @@ describe('buildWidgetCalendar', () => {
       calendarIds: ['work', 'home', 'blank'],
       calendarsById: { work: { color: '#039BE5' }, home: { color: '#33B679' }, blank: { color: '' }, other: { color: '#000000' } },
       hidden: [],
+      mergeDuplicates: true,
     });
     expect(calendar.calendarIds).toEqual(['work', 'home', 'blank']);
     expect(calendar.colors).toEqual({ work: '#039BE5', home: '#33B679' });
@@ -67,26 +68,45 @@ describe('buildWidgetCalendar', () => {
     const calendar = buildWidgetCalendar({
       days: days(
         [
-          makeTask({ id: 'call', title: 'Call Mom', windowStart: '17:00', windowEnd: '17:30', category: 'Family' }),
+          makeTask({ id: 'call', title: 'Leave for Mom\'s', windowStart: '17:00', windowEnd: '17:30', category: 'Family', generatedKind: 'travel' }),
           makeTask({ id: 'ink', title: 'Order ink' }),
           makeTask({ id: 'done', title: 'Done already', completed: true }),
         ],
-        [makeTask({ id: 'pack', title: 'Pack car', reminderTime: at(tomorrow, 9).toISOString() })],
+        [makeTask({ id: 'pack', title: 'Pack car', reminderTime: at(tomorrow, 9).toISOString(), generatedKind: 'wakeUp' })],
       ),
       events: [],
       calendarIds: [],
       calendarsById: {},
       hidden: [],
+      mergeDuplicates: true,
     });
     const [todayDay, tomorrowDay] = calendar.days;
     expect(todayDay.tasks).toEqual([{
-      id: 'call', title: 'Call Mom', start: at(today, 17).toISOString(), end: at(today, 17, 30).toISOString(),
+      id: 'call', title: 'Leave for Mom\'s', start: at(today, 17).toISOString(), end: at(today, 17, 30).toISOString(),
       completed: false, category: 'Family', blockEventId: null,
     }]);
     expect(todayDay.untimed).toBe(1);
     expect(tomorrowDay.tasks.map(t => [t.id, t.start, t.end])).toEqual([['pack', at(tomorrow, 9).toISOString(), null]]);
     expect(todayDay.start).toBe(today.toISOString());
     expect(todayDay.end).toBe(tomorrow.toISOString());
+  });
+
+  it('leaves a plain task with a time off the lines but still counts it', () => {
+    const calendar = buildWidgetCalendar({
+      days: days([
+        makeTask({ id: 'dishes', title: 'Do dishes', windowStart: '21:00', windowEnd: '21:30' }),
+        makeTask({ id: 'wake', title: 'Wake up at 6', reminderTime: at(today, 6).toISOString(), generatedKind: 'wakeUp' }),
+        makeTask({ id: 'rule', title: 'Bring a gift', reminderTime: at(today, 18).toISOString(), generatedKind: 'eventTask' }),
+        makeTask({ id: 'done', title: 'Done dishes', windowStart: '08:00', windowEnd: '08:30', completed: true }),
+      ]),
+      events: [],
+      calendarIds: [],
+      calendarsById: {},
+      hidden: [],
+      mergeDuplicates: true,
+    });
+    expect(calendar.days[0].tasks.map(t => t.id)).toEqual(['wake', 'rule']);
+    expect(calendar.days[0].untimed).toBe(1);
   });
 
   it('puts a task blocked out on the calendar at its block', () => {
@@ -97,6 +117,7 @@ describe('buildWidgetCalendar', () => {
       calendarIds: ['work'],
       calendarsById: {},
       hidden: [],
+      mergeDuplicates: true,
     });
     expect(calendar.days[0].tasks.map(t => [t.start, t.blockEventId])).toEqual([[at(today, 14).toISOString(), 'block']]);
   });
@@ -113,6 +134,7 @@ describe('buildWidgetCalendar', () => {
       calendarIds: ['work'],
       calendarsById: {},
       hidden: [],
+      mergeDuplicates: true,
     });
     expect(calendar.days.map(d => d.events?.map(e => e.id))).toEqual([['a'], ['b']]);
     expect(calendar.days[0].events?.[0]).toMatchObject({ title: 'Standup', location: null, videoCall: true });
@@ -128,25 +150,32 @@ describe('buildWidgetCalendar', () => {
       calendarIds: ['work'],
       calendarsById: {},
       hidden: [],
+      mergeDuplicates: true,
     });
     expect(calendar.days.map(d => d.events?.map(e => e.id))).toEqual([[], ['bday']]);
   });
 
   it('says the calendar wasn\'t read rather than that it was empty', () => {
-    const calendar = buildWidgetCalendar({ days: days(), events: null, calendarIds: ['work'], calendarsById: {}, hidden: [] });
+    const calendar = buildWidgetCalendar({ days: days(), events: null, calendarIds: ['work'], calendarsById: {}, hidden: [], mergeDuplicates: true });
     expect(calendar.days.map(d => d.events)).toEqual([null, null]);
   });
 
   it('caps how many events cross per day', () => {
     const events = Array.from({ length: MAX_WIDGET_CALENDAR_EVENTS + 5 }, (_, i) =>
       makeEvent(at(today, 0, i * 10), at(today, 0, i * 10 + 5), { id: `e${i}` }));
-    const calendar = buildWidgetCalendar({ days: days(), events, calendarIds: ['work'], calendarsById: {}, hidden: [] });
+    const calendar = buildWidgetCalendar({ days: days(), events, calendarIds: ['work'], calendarsById: {}, hidden: [], mergeDuplicates: true });
     expect(calendar.days[0].events).toHaveLength(MAX_WIDGET_CALENDAR_EVENTS);
+  });
+
+  it('carries the merge-duplicates setting for the widget\'s own EventKit read', () => {
+    const input = { days: days(), events: [], calendarIds: [], calendarsById: {}, hidden: [] };
+    expect(buildWidgetCalendar({ ...input, mergeDuplicates: true }).mergeDuplicates).toBe(true);
+    expect(buildWidgetCalendar({ ...input, mergeDuplicates: false }).mergeDuplicates).toBe(false);
   });
 
   it('passes the hidden occurrences through', () => {
     const hidden = [{ id: 'x', start: at(today, 9).toISOString() }];
-    const calendar = buildWidgetCalendar({ days: days(), events: [], calendarIds: [], calendarsById: {}, hidden });
+    const calendar = buildWidgetCalendar({ days: days(), events: [], calendarIds: [], calendarsById: {}, hidden, mergeDuplicates: false });
     expect(calendar.hidden).toEqual(hidden);
   });
 });

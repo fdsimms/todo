@@ -59,12 +59,11 @@ import { RatingSlider } from './RatingSlider';
 import { ActionMenu, type ActionMenuAction } from './ActionMenu';
 import { BUTTON_LABEL } from '../copy/shared';
 import { CheckInPhotoCard, type StagedPhoto } from './CheckInPhotoCard';
-import { addDays } from 'date-fns/addDays';
 import { useFoodLogStore } from '../store/useFoodLogStore';
 import { useFastStore } from '../store/useFastStore';
 import { activeFast } from '../utils/fasting';
 import { isWaterEntry } from '../utils/waterLog';
-import { FOOD_LOG_IN_USE_DAYS, asksAboutFood, foodReminderText, hoursSinceLastFood } from '../utils/moodFoodReminder';
+import { asksAboutFood, foodReminderText, hoursSinceLastFood } from '../utils/moodFoodReminder';
 import { navigateToTabWithBack } from '../navigation/navigationRef';
 import { useExperimentStore } from '../store/useExperimentStore';
 import { photoTargets } from '../utils/experimentPhotos';
@@ -449,10 +448,10 @@ export function MoodLogSheet({ visible, editing = null, prefill = null, onClose 
   const foodReminderHours = useMemo(() => {
     if (!visible || !asksFood) return null;
     const now = new Date();
-    const startKey = dayKeyOf(getDayStart(addDays(now, -FOOD_LOG_IN_USE_DAYS), dayResetTime));
-    const endKey = dayKeyOf(getDayStart(now, dayResetTime));
-    const entries = useFoodLogStore.getState().recentEntries(startKey, endKey);
-    return hoursSinceLastFood(entries, now, isWaterEntry, !!activeFast(useFastStore.getState().fasts));
+    const dayStart = getDayStart(now, dayResetTime);
+    const dayKey = dayKeyOf(dayStart);
+    const entries = useFoodLogStore.getState().recentEntries(dayKey, dayKey);
+    return hoursSinceLastFood(entries, now, dayStart, isWaterEntry, !!activeFast(useFastStore.getState().fasts));
     // The reading is a snapshot taken when the question starts to apply.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible, asksFood, dayResetTime]);

@@ -168,6 +168,16 @@ describe('review lines', () => {
     expect(reviewChanged(m, lines)).toBe(false);
   });
 
+  it('counts a renamed food as a change, and renaming it back as none', () => {
+    const m = meal([chickenItem(), estimateItem()]);
+    const lines = reviewLinesFor(m);
+    const renamed = lines.map(l => (l.key === 'item-0' ? { ...l, item: { ...l.item, label: 'Grilled chicken' } } : l));
+    expect(reviewedItems(renamed)[0].label).toBe('Grilled chicken');
+    expect(reviewChanged(m, renamed)).toBe(true);
+    const back = renamed.map(l => (l.key === 'item-0' ? { ...l, item: { ...l.item, label: m.items[0].label } } : l));
+    expect(reviewChanged(m, back)).toBe(false);
+  });
+
   it('leaves a food out and brings it back', () => {
     const m = meal([chickenItem(), estimateItem()]);
     const out = toggleRemoved(reviewLinesFor(m), 'item-0');

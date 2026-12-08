@@ -510,6 +510,7 @@ export const SYNCED_SETTING_KEYS: readonly string[] = [
   'bookEventTasks',
   'wanikaniTasks',
   'frankiTasks',
+  'recordmendationsTasks',
 
   // Behaviour.
   'newTaskDefaults',
@@ -719,6 +720,10 @@ export const SYNCED_SETTING_KEYS: readonly string[] = [
   'frankiReviewMode',
   'frankiGoalMinutes',
   'frankiCountReading',
+  // The Recordmendations tasks' category and the server's address. The key is
+  // the keychain's and never syncs, and neither does the spent record.
+  'recordmendationsTaskCategory',
+  'recordmendationsServer',
   'waterShortfallTaskCategory',
   'weatherTaskCategory',
   'weekendNudgeTaskCategory',

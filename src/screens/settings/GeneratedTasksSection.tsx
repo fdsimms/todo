@@ -140,6 +140,9 @@ import { type SegmentOption } from '../../components/SegmentedControl';
 import { makeSettingsStyles } from './settingsStyles';
 import { WaniKaniSettingsRows } from './WaniKaniSettingsRows';
 import { FrankiSettingsRows } from './FrankiSettingsRows';
+import { RecordmendationsSettingsRows } from './RecordmendationsSettingsRows';
+import { useRecordmendationsStore } from '../../store/useRecordmendationsStore';
+import { recordmendationsSetupNeeded } from '../../utils/recordmendationsTasks';
 import { useWaniKaniStore } from '../../store/useWaniKaniStore';
 import { useFrankiStore } from '../../store/useFrankiStore';
 import { useSettingsFocus } from './SettingsFocus';
@@ -231,6 +234,7 @@ export function GeneratedTasksSection({ query = '' }: { query?: string }) {
   const s = useSettingsStore();
   const wanikaniHasToken = useWaniKaniStore(state => state.hasToken);
   const frankiHasToken = useFrankiStore(state => state.hasToken);
+  const recordmendationsHasKey = useRecordmendationsStore(state => state.hasToken);
   const navigation = useNavigation();
   const categories = useCategoryStore(useShallow(state => state.categories));
   // Names for the per-calendar leave-by rows. Filled by the calendar read, so a
@@ -412,6 +416,7 @@ export function GeneratedTasksSection({ query = '' }: { query?: string }) {
       case 'symptomWatch': return s.symptomTaskCategory;
       case 'wanikani': return s.wanikaniTaskCategory;
       case 'franki': return s.frankiTaskCategory;
+      case 'recordmendations': return s.recordmendationsTaskCategory;
       case 'weekendNudge': return s.weekendNudgeTaskCategory;
       case 'backfill': return s.backfillTaskCategory;
       case 'weighIn': return s.weighInTaskCategory;
@@ -462,6 +467,7 @@ export function GeneratedTasksSection({ query = '' }: { query?: string }) {
       case 'symptomWatch': s.setSymptomTaskCategory(category); break;
       case 'wanikani': s.setWanikaniTaskCategory(category); break;
       case 'franki': s.setFrankiTaskCategory(category); break;
+      case 'recordmendations': s.setRecordmendationsTaskCategory(category); break;
       case 'weekendNudge': s.setWeekendNudgeTaskCategory(category); break;
       case 'backfill': s.setBackfillTaskCategory(category); break;
       case 'weighIn': s.setWeighInTaskCategory(category); break;
@@ -521,6 +527,7 @@ export function GeneratedTasksSection({ query = '' }: { query?: string }) {
     // On without a token reads nothing, so say what it is waiting for.
     if (spec.kind === 'wanikani' && !wanikaniHasToken) return 'Add an API token from WaniKani to start';
     if (spec.kind === 'franki' && (!s.frankiServer || !frankiHasToken)) return 'Add your Franki server’s address and status key to start';
+    if (spec.kind === 'recordmendations' && recordmendationsSetupNeeded(s.recordmendationsServer, recordmendationsHasKey)) return 'Add your Recordmendations server’s address and a status key to start';
     if (spec.kind === 'journalLog' && s.journalLogTimeSegments.length > 0) {
       const segmentNames = s.journalLogTimeSegments.map(seg =>
         timeSegmentChoices.find(o => o.value === seg)?.label.toLowerCase() ?? seg
@@ -1186,6 +1193,7 @@ export function GeneratedTasksSection({ query = '' }: { query?: string }) {
     if (kind === 'wanikani') return <WaniKaniSettingsRows />;
 
     if (kind === 'franki') return <FrankiSettingsRows />;
+    if (kind === 'recordmendations') return <RecordmendationsSettingsRows />;
 
     if (kind === 'weather') {
       return (
@@ -1508,6 +1516,28 @@ export function GeneratedTasksSection({ query = '' }: { query?: string }) {
           )}
           {s.calendarIds.length > 1 && (
             <>
+              <SettingsRow
+                entryId="travelOffCalendars"
+                label="Calendars"
+                hint="Turn off a calendar to stop adding leave-by tasks for its events."
+                tight
+              />
+              {s.calendarIds.map(calendarId => {
+                const calendar = calendarsById[calendarId];
+                const title = calendar?.title || 'Calendar';
+                const on = !s.travelOffCalendars.includes(calendarId);
+                return (
+                  <SettingsRow
+                    key={calendarId}
+                    icon="ellipse"
+                    iconColor={calendar?.color}
+                    label={title}
+                    tight
+                    toggle={on}
+                    onPress={() => s.setTravelCalendarOff(calendarId, on)}
+                  />
+                );
+              })}
               <SettingsRow
                 entryId="travelLeadByCalendar"
                 label="Per calendar"
