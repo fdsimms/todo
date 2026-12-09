@@ -3851,11 +3851,6 @@ const TaskItemRow = React.memo(function TaskItem({
           <Text style={styles.subtaskBadgeText} numberOfLines={1}>{morningDetails.mission}</Text>
         </View>
       )}
-      {morningDetails?.gaveUp && (
-        <View style={styles.metaChip}>
-          <Text style={styles.subtaskBadgeText} numberOfLines={1}>Gave up</Text>
-        </View>
-      )}
       {morningDetails?.sound && (
         <View style={styles.metaChip} accessibilityLabel={`Sound: ${morningDetails.sound}`}>
           <Ionicons name="volume-high-outline" size={9} color={colors.textSecondary} />

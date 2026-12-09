@@ -142,7 +142,7 @@ describe('morningFacts', () => {
 
   it('gives how it repeats and how long until it rings, one field each', () => {
     expect(facts(alarm())).toEqual({
-      repeat: 'Weekdays', usualTime: null, mission: null, gaveUp: false, sound: null, countdown: 'in 10 hr',
+      repeat: 'Weekdays', usualTime: null, mission: null, sound: null, countdown: 'in 10 hr',
     });
   });
 
@@ -154,14 +154,6 @@ describe('morningFacts', () => {
     const f = facts(alarm({ mission: { kind: 'pushups', count: 20 }, sound: 'chime' }));
     expect(f?.mission).toBe('20 pushups');
     expect(f?.sound).toBe('Chime');
-  });
-
-  it('says a mission was given up only within the day', () => {
-    const base = { mission: { kind: 'pushups' as const, count: 20 }, missionGaveUp: true };
-    const recent = new Date(SUNDAY_NIGHT.getTime() - 3600 * 1000).toISOString();
-    const old = new Date(SUNDAY_NIGHT.getTime() - 30 * 3600 * 1000).toISOString();
-    expect(facts(alarm({ ...base, missionDoneAt: recent }))?.gaveUp).toBe(true);
-    expect(facts(alarm({ ...base, missionDoneAt: old }))?.gaveUp).toBe(false);
   });
 
   it('names the usual time when this morning has its own', () => {
