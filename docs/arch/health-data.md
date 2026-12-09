@@ -950,15 +950,18 @@ something nobody measured:
   a mistyped count, not for honesty.
 
   **The same exception, part by part** (`estimatePartsPatch`). When the
-  description splits (`splitDescriptionParts`: commas, and "and" before a
-  number) into exactly as many parts as the model's breakdown has lines,
-  "Change amount" offers By part, one field per part: grams where the words
-  state a weight ("113 g steamed basmati rice"), else a percent. Each line is
+  model's breakdown has two or more lines, "Change amount" offers By part, one
+  field per part: grams where the words state a weight ("113 g steamed basmati
+  rice"), else a percent. When the description splits (`splitDescriptionParts`:
+  commas, and "and" before a number) into exactly as many parts as there are
+  lines, part i of the words is line i. When it doesn't (the model answered
+  "1 serving" for a pizza, bites and two sauces), the lines themselves are the
+  parts (`fromLine`): their labels, a weight only if the label states exactly
+  one, and a changed part is worded as a percent of its line. Each line is
   the model's guess at that part, so each is scaled by its own number, and the
   total is the sum of the changed lines per nutrient (a nutrient the lines
-  don't state follows the calories). A count that doesn't match, or a part
-  count of one, gets no By part, since guessing which line a part is would scale
-  the wrong figures. What an entry stands at is read back from its figures
+  don't state follows the calories). A breakdown of one line gets no By
+  part, since that is one thing and "Whole meal" covers it. What an entry stands at is read back from its figures
   (`currentPartFactors`), never stored, like the whole-meal multiple.
 
   **It is asked in the estimate's own unit when its words give one.**
