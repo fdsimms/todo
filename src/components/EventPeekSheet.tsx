@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { CardSheet, useCardSheet } from './CardSheet';
-import { InlineAction } from './InlineAction';
 import { PressableScale } from './PressableScale';
 import { useColors } from '../theme/ThemeContext';
 import { border, font, fontWeight, iconSize, interaction, radius, spacing, type Colors } from '../theme';
@@ -22,7 +21,7 @@ import { alertFailedWithSettings } from '../utils/permissionAlert';
 import { BUTTON_LABEL } from '../copy/shared';
 import { tasksForEvent } from '../utils/eventTaskLinks';
 import { describeEventTiming } from '../utils/calendarAgenda';
-import { readEventJoinLink } from '../utils/calendarSync';
+import { readEventForEdit, readEventJoinLink, type EventDeleteScope } from '../utils/calendarSync';
 import { openEventDirections } from '../utils/eventDirections';
 import { openExternalUrl } from '../utils/openExternalUrl';
 import { formatTimeOfDay } from '../utils/dateUtils';
@@ -111,32 +110,59 @@ export function EventPeekSheet({ visible, onClose, event: liveEvent, calendar, a
   const deleteEvent = useEventPeopleStore(s => s.deleteEvent);
   const calendarInfo = useCalendarStore(s => (event ? s.calendarsById[event.calendarId] ?? s.gridCalendarsById[event.calendarId] : undefined));
 
+  const canDelete = !!event && Platform.OS === 'ios' && !isDemoModeActive() && calendarInfo?.readOnly !== true;
+
+  // Whether the event repeats, read when the card opens (only a delete needs
+  // it), and checked against the occurrence it was asked for like the join link.
+  const [recurring, setRecurring] = useState(false);
+  const recurringFor = useRef<string | null>(null);
+  useEffect(() => {
+    setRecurring(false);
+    recurringFor.current = eventKey;
+    if (!visible || !event || !canDelete) return;
+    const asked = eventKey;
+    void readEventForEdit(event.id, event.start).then(read => {
+      if (recurringFor.current === asked) setRecurring(read?.recurring === true);
+    });
+    // Keyed on the occurrence, as the join link's read is.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible, eventKey, canDelete]);
+
   if (!event) return null;
 
   // A hide is dropped when the occurrence ends, so there is nothing to offer
   // for one that is over (unless it was hidden, so it can be shown again).
   const canHide = hidden || Date.parse(event.end) > Date.now();
-  const canDelete = Platform.OS === 'ios' && !isDemoModeActive() && calendarInfo?.readOnly !== true;
+
+  const runDelete = async (scope: EventDeleteScope) => {
+    const deleted = await deleteEvent(event.id, { start: event.start, end: event.end, title: event.title }, scope);
+    if (!deleted) {
+      alertFailedWithSettings('Couldn’t delete the event', 'Check that calendar access is on in Settings, then try again.');
+      return;
+    }
+    dismiss();
+  };
 
   const confirmDelete = () => {
     haptics.warning();
+    if (recurring) {
+      Alert.alert(
+        'Delete a repeating event?',
+        'Choose whether to delete only this one or every event in the series.',
+        [
+          { text: BUTTON_LABEL.cancel, style: 'cancel' },
+          { text: 'Delete this event only', style: 'destructive', onPress: () => void runDelete('this') },
+          { text: 'Delete all events in the series', style: 'destructive', onPress: () => void runDelete('series') },
+        ],
+      );
+      return;
+    }
     Alert.alert(
       'Delete this event?',
-      'It is removed from your calendar. If it repeats, only this one is deleted.',
+      'It is removed from your calendar.',
       [
         { text: BUTTON_LABEL.cancel, style: 'cancel' },
-        {
-          text: BUTTON_LABEL.delete,
-          style: 'destructive',
-          onPress: async () => {
-            const deleted = await deleteEvent(event.id, { start: event.start, end: event.end, title: event.title });
-            if (!deleted) {
-              alertFailedWithSettings('Couldn’t delete the event', 'Check that calendar access is on in Settings, then try again.');
-              return;
-            }
-            dismiss();
-          },
-        },
+        { text: BUTTON_LABEL.delete, style: 'destructive', onPress: () => void runDelete('this') },
       ],
     );
   };
@@ -203,24 +229,23 @@ export function EventPeekSheet({ visible, onClose, event: liveEvent, calendar, a
         {(canHide || canDelete) && (
           <View style={styles.quickActions}>
             {canHide && (
-              <InlineAction
-                icon={hidden ? 'eye-outline' : 'eye-off-outline'}
-                label={hidden ? 'Show on Today' : 'Hide from Today'}
-                variant="neutral"
+              <PressableScale
+                style={styles.iconButton}
                 haptic
                 onPress={() => (hidden ? unhideEvent(event) : hideEvent(event))}
                 accessibilityLabel={hidden ? `Show ${event.title || 'this event'} on Today again` : `Hide ${event.title || 'this event'} from Today`}
-              />
+              >
+                <Ionicons name={hidden ? 'eye-off' : 'eye-off-outline'} size={iconSize.md} color={hidden ? colors.accent : colors.textSecondary} />
+              </PressableScale>
             )}
             {canDelete && (
-              <InlineAction
-                icon="trash-outline"
-                label="Delete event"
-                variant="neutral"
-                tint={colors.red}
+              <PressableScale
+                style={styles.iconButton}
                 onPress={confirmDelete}
                 accessibilityLabel={`Delete ${event.title || 'this event'}`}
-              />
+              >
+                <Ionicons name="trash-outline" size={iconSize.md} color={colors.redText} />
+              </PressableScale>
             )}
           </View>
         )}
@@ -276,7 +301,8 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   taskRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.xsm },
   taskTitle: { flex: 1, fontSize: font.sm, color: colors.text },
   moreTasks: { fontSize: font.xs, color: colors.textSecondary, paddingVertical: spacing.xsm, borderTopWidth: border.hairline, borderTopColor: colors.separator },
-  quickActions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.md },
+  quickActions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
+  iconButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: radius.md, backgroundColor: colors.bgTertiary },
   actions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
   secondary: { flex: 1, alignItems: 'center', paddingVertical: spacing.smd, borderRadius: radius.md, backgroundColor: colors.bgTertiary },
   secondaryLabel: { fontSize: font.md, fontWeight: fontWeight.semibold, color: colors.text },

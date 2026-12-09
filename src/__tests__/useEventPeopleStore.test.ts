@@ -275,7 +275,7 @@ describe('updateEvent and deleteEvent', () => {
 
     (deleteEventDirect as jest.Mock).mockResolvedValueOnce(true);
     await expect(useEventPeopleStore.getState().deleteEvent('e1', before)).resolves.toBe(true);
-    expect(deleteEventDirect).toHaveBeenLastCalledWith('e1', before.start);
+    expect(deleteEventDirect).toHaveBeenLastCalledWith('e1', before.start, 'this');
     expect(useEventPeopleStore.getState().peopleFor(before)).toEqual([]);
   });
 

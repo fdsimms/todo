@@ -12,7 +12,7 @@ import {
   staleEventPeopleIds,
 } from '../utils/eventPeople';
 import type { EventPeopleLink } from '../types';
-import { deleteEventDirect, rescheduleEventDirect, saveEventDirect, updateEventDirect, type EventSaveFields } from '../utils/calendarSync';
+import { deleteEventDirect, rescheduleEventDirect, saveEventDirect, updateEventDirect, type EventDeleteScope, type EventSaveFields } from '../utils/calendarSync';
 import { isDemoModeActive } from '../utils/demoState';
 import { generateId } from '../utils/id';
 import {
@@ -108,7 +108,7 @@ interface EventPeopleState {
    * Deletes an event (one occurrence of a repeating one) and the people links
    * on it. Only ever called from the edit card's Delete, once confirmed.
    */
-  deleteEvent: (eventId: string, occurrence: Pick<BusyEvent, 'start' | 'end' | 'title'>) => Promise<boolean>;
+  deleteEvent: (eventId: string, occurrence: Pick<BusyEvent, 'start' | 'end' | 'title'>, scope?: EventDeleteScope) => Promise<boolean>;
 }
 
 export const useEventPeopleStore = create<EventPeopleState>((set, get) => ({
@@ -266,9 +266,9 @@ export const useEventPeopleStore = create<EventPeopleState>((set, get) => ({
     return id;
   },
 
-  deleteEvent: async (eventId, occurrence) => {
+  deleteEvent: async (eventId, occurrence, scope = 'this') => {
     if (isDemoModeActive()) return false;
-    const deleted = await deleteEventDirect(eventId, occurrence.start);
+    const deleted = await deleteEventDirect(eventId, occurrence.start, scope);
     if (!deleted) return false;
     get().setPeople({ id: eventId, start: occurrence.start, end: occurrence.end, title: occurrence.title }, []);
     void useCalendarStore.getState().refresh();

@@ -953,16 +953,28 @@ export async function readEventJoinLink(eventId: string, occurrenceStart?: strin
   return videoCallLink(event.url, event.notes, event.location);
 }
 
+/** Whether a delete takes one occurrence of a repeating event or the whole series. */
+export type EventDeleteScope = 'this' | 'series';
+
 /**
- * Deletes an event, or one occurrence of a repeating one. Only ever called
- * from the edit card's Delete, after the user confirms (see the rule at the
- * top of this section). True when it went; false on any failure, in which
- * case the caller keeps whatever pointed at the event.
+ * Deletes an event, or one occurrence of a repeating one (`scope` 'this', the
+ * default), or the whole series ('series': EventKit's `futureEvents` with no
+ * instance named starts from the first one). Only ever called from a Delete
+ * the user confirmed (see the rule at the top of this section). True when it
+ * went; false on any failure, in which case the caller keeps whatever pointed
+ * at the event.
  */
-export async function deleteEventDirect(eventId: string, occurrenceStart?: string | null): Promise<boolean> {
+export async function deleteEventDirect(
+  eventId: string,
+  occurrenceStart?: string | null,
+  scope: EventDeleteScope = 'this',
+): Promise<boolean> {
   if (Platform.OS !== 'ios' || isDemoModeActive()) return false;
   try {
-    await calendar().deleteEventAsync(eventId, occurrenceOptions(occurrenceStart) ?? { futureEvents: false });
+    await calendar().deleteEventAsync(
+      eventId,
+      scope === 'series' ? { futureEvents: true } : occurrenceOptions(occurrenceStart) ?? { futureEvents: false },
+    );
     return true;
   } catch {
     return false;

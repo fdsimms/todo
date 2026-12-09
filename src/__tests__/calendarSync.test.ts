@@ -391,6 +391,11 @@ describe('editing an event from the card', () => {
     expect(mockCalendar.deleteEventAsync).toHaveBeenLastCalledWith('evt-2', { futureEvents: false });
   });
 
+  it('deletes the whole series when asked', async () => {
+    await expect(deleteEventDirect('evt-1', '2026-08-20T00:00:00.000Z', 'series')).resolves.toBe(true);
+    expect(mockCalendar.deleteEventAsync).toHaveBeenCalledWith('evt-1', { futureEvents: true });
+  });
+
   it('reports a delete that failed, so the caller keeps its pointer', async () => {
     mockCalendar.deleteEventAsync.mockRejectedValue(new Error('read-only'));
 
