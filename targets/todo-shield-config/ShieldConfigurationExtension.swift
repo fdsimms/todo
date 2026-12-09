@@ -149,7 +149,7 @@ class ShieldConfigurationExtension: ShieldConfigurationDataSource {
   }
 
   /// The reasons for this app: each live reason whose groups hold it, one per
-  /// line in reading order, else the lead reason the app wrote for the whole shield.
+  /// line in reading order, else, when nothing identifies the app, the lead reason the app wrote for the whole shield.
   private static func subtitle(holding held: Held) -> String {
     guard let state = ScreenTimeShared.readShieldState() else {
       return "dundundun is blocking it. Open dundundun to see why."
@@ -168,6 +168,12 @@ class ShieldConfigurationExtension: ShieldConfigurationDataSource {
         }
       }
       if !lines.isEmpty { return lines.joined(separator: "\n") }
+      // Something identifies this app or site and no live reason holds it. The
+      // lead reason is about other apps, and saying it here named a reason the
+      // person had not set up for this one, so say only what is known.
+      if held.application != nil || held.webDomain != nil || held.category != nil {
+        return "dundundun is blocking it. Open dundundun to see why."
+      }
     }
     return sentence(reason: state.reason, untilIso: state.untilIso, detail: state.detail) ?? fallback(state)
   }

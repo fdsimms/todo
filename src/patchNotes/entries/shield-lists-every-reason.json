@@ -1,1 +1,1 @@
-{ "message": "When an app or site is blocked for more than one reason, the block screen now lists each reason instead of only the first.", "date": "2026-12-09" }
+{ "message": "When an app or site is blocked for more than one reason, the block screen now lists each reason. If none of your blocks name it, it no longer shows an unrelated reason.", "date": "2026-12-09" }
