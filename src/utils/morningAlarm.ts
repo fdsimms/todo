@@ -1,5 +1,5 @@
 import type { Alarm, AlarmOverride, AlarmSoundFile } from '../types';
-import { alarmMissionLine, atTime, calendarKey, describeRingDay, describeTimeUntil, isRepeating, missionGaveUpRecently, repeatingRingOn, shortRepeatLabel, skippedRing } from './alarms';
+import { alarmMissionLine, atTime, calendarKey, describeRingDay, describeTimeUntil, isRepeating, repeatingRingOn, shortRepeatLabel, skippedRing } from './alarms';
 import { describeMission } from './missions';
 import { describeSoundChoice } from './alarmSounds';
 import { logicalDayStart } from './clockTime';
@@ -172,8 +172,6 @@ export interface MorningFacts {
   usualTime: string | null;
   /** "20 pushups", or null for no mission. */
   mission: string | null;
-  /** The last mission ended with Give up within the day. */
-  gaveUp: boolean;
   /** The sound chosen, or null for the system's. */
   sound: string | null;
   /** "in 7 hr 13 min". */
@@ -203,7 +201,6 @@ export function morningFacts(
     repeat: ownTime ? 'Just tomorrow' : isRepeating(alarm) ? shortRepeatLabel(alarm.repeatDays, weekStartsOn) : 'Once',
     usualTime: ownTime ? clock(atTime(morning.date, alarm.hour, alarm.minute)) : null,
     mission: alarm.mission ? describeMission(alarm.mission) : null,
-    gaveUp: !!alarm.mission && missionGaveUpRecently(alarm, now),
     sound: alarm.sound !== null || alarm.soundPool.length >= 2 ? describeSoundChoice(alarm.sound, alarm.soundPool, imported) : null,
     countdown: describeTimeUntil(at, now),
   };
