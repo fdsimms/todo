@@ -338,11 +338,11 @@ public class TodoEventKitBridgeModule: Module {
         let request = MKLocalSearch.Request()
         request.naturalLanguageQuery = trimmed
         request.resultTypes = [.pointOfInterest, .address]
-        // A region biases the ranking toward it; it is not a limit on results.
-        if let latitude = latitude, let longitude = longitude,
-           CLLocationCoordinate2DIsValid(CLLocationCoordinate2D(latitude: latitude, longitude: longitude)) {
+        // A region biases the ranking toward the starting point; it is not a limit on results.
+        if let lat = originLatitude, let lon = originLongitude,
+           CLLocationCoordinate2DIsValid(CLLocationCoordinate2D(latitude: lat, longitude: lon)) {
           request.region = MKCoordinateRegion(
-            center: CLLocationCoordinate2D(latitude: latitude, longitude: longitude),
+            center: CLLocationCoordinate2D(latitude: lat, longitude: lon),
             latitudinalMeters: 40000,
             longitudinalMeters: 40000
           )
