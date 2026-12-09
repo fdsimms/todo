@@ -1,4 +1,5 @@
 import {
+  calendarAppUrl,
   blocksWholeDay,
   busyIntervalsIn,
   busyMinutesIn,
@@ -335,5 +336,12 @@ describe('hasVideoCallLink', () => {
     expect(hasVideoCallLink('Bring the blue folder', null, undefined)).toBe(false);
     expect(hasVideoCallLink('We will zoom in on the numbers')).toBe(false);
     expect(hasVideoCallLink('https://maps.example/x', 'https://example.com/zoom.us')).toBe(false);
+  });
+});
+
+describe('calendarAppUrl', () => {
+  it('counts seconds from 2001-01-01 UTC, which is what calshow: takes', () => {
+    expect(calendarAppUrl('2001-01-01T00:00:00Z')).toBe('calshow:0');
+    expect(calendarAppUrl('2001-01-02T00:00:00Z')).toBe('calshow:86400');
   });
 });
