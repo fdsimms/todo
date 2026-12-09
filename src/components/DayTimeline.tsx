@@ -440,7 +440,6 @@ export function DayTimeline({
                 tint !== null && { backgroundColor: tint },
                 isRail && [styles.railHeader, !isTask && { borderLeftColor: blockTint(railBase, colors, RAIL_ALPHA) ?? railBase }],
                 { ...position, height: blockHeight },
-                rawHeight <= MIN_BLOCK_HEIGHT * 1.6 && styles.blockOneLine,
                 beingDragged && styles.blockLifted,
               ]}
               activeOpacity={interaction.activeOpacity}
@@ -759,10 +758,6 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     fontSize: font.xs,
     lineHeight: lineHeight.xs,
     fontWeight: fontWeight.medium,
-  },
-  // A block with room for one line centres it rather than hanging it from the top.
-  blockOneLine: {
-    justifyContent: 'center',
   },
   blockTitleTask: { color: colors.text },
   blockTitleEvent: { color: colors.textSecondary },
