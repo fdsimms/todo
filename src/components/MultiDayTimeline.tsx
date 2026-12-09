@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { forwardRef, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { PanResponder, Pressable, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { format } from 'date-fns/format';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -27,6 +27,7 @@ import {
 import type { BusyEvent } from '../utils/calendarBusy';
 import { MERGED_BADGE_COMPACT_GUTTER, MERGED_BADGE_ROW_HEIGHT, mergedBadgeLabel } from '../utils/mergeCalendarEvents';
 import { HoverTouchable } from './HoverTouchable';
+import { aimAtGrid, axisTopAfterScroll, type AimViewport } from '../utils/calendarFabAim';
 import { MergedCalendarsBadge } from './MergedCalendarsBadge';
 import { TimelineTaskBox } from './TimelineTaskBox';
 
@@ -100,6 +101,19 @@ export interface MultiDayColumn {
   untimed: number;
 }
 
+/**
+ * What the screen's add button asks of the grid while it is dragged over it.
+ * Minutes count from the start of the returned day.
+ */
+export interface MultiDayTimelineHandle {
+  /** Measure the grid, at the list's current scroll offset. Call when the drag starts. */
+  begin: (scrollOffset: number) => void;
+  /** Aim at a page position: draws the slot there and returns it, or null off the grid. */
+  move: (pageX: number, pageY: number, scrollOffset: number, viewport: AimViewport) => { dayKey: string; minutes: number } | null;
+  /** Stop drawing the aim. */
+  clear: () => void;
+}
+
 interface Props {
   columns: readonly MultiDayColumn[];
   use24Hour: boolean;
@@ -150,12 +164,54 @@ interface Props {
  * position. The drag snaps to whole columns, so a narrow one is still easy to
  * aim at.
  */
-export function MultiDayTimeline({
+export const MultiDayTimeline = forwardRef<MultiDayTimelineHandle, Props>(function MultiDayTimeline({
   columns, use24Hour, eventColor, onPressEvent, onPressTask, onToggleTask, onPressSlot,
   placeholder = null, canMoveEvent, onHoldLockedEvent, onCreateRange, onRescheduleEvent, onDragStateChange, narrow = false,
-}: Props) {
+}: Props, handleRef) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
+
+  // ==== the add button's drag: aiming it at a day and time ====
+  // The screen's add button, pulled onto the grid (`useCalendarFabDrag`), asks
+  // which slot it is over. The answer is drawn here, as the same tinted block
+  // a tap's menu leaves, plus a tint down the column, and kept in this
+  // component's own state so a move re-renders the grid alone.
+  const columnsRef = useRef<View>(null);
+  // Where the columns were in the window when the drag began, and the list's
+  // offset then (see `axisTopAfterScroll`). Null until the measure lands.
+  const aimGridRef = useRef<{ left: number; width: number; top: number; offset: number } | null>(null);
+  const [fabAim, setFabAim] = useState<{ index: number; minutes: number } | null>(null);
+  const showAim = (next: { index: number; minutes: number } | null) => setFabAim(prev => (
+    prev && next && prev.index === next.index && prev.minutes === next.minutes ? prev : next
+  ));
+  useImperativeHandle(handleRef, () => ({
+    begin: scrollOffset => {
+      aimGridRef.current = null;
+      columnsRef.current?.measureInWindow((x, y, width) => {
+        aimGridRef.current = { left: x, width, top: y, offset: scrollOffset };
+      });
+    },
+    move: (pageX, pageY, scrollOffset, viewport) => {
+      const measured = aimGridRef.current;
+      if (!measured) return null;
+      const aim = aimAtGrid(pageX, pageY, {
+        left: measured.left,
+        width: measured.width,
+        axisTop: axisTopAfterScroll(measured.top, measured.offset, scrollOffset),
+        columnCount: columnCountRef.current,
+        firstMinute: firstMinuteRef.current,
+        lastMinute: lastMinuteRef.current,
+        hourHeight: HOUR_HEIGHT,
+      }, viewport);
+      showAim(aim);
+      const dayKey = aim ? columnKeysRef.current[aim.index] : undefined;
+      return aim && dayKey ? { dayKey, minutes: aim.minutes } : null;
+    },
+    clear: () => {
+      aimGridRef.current = null;
+      setFabAim(null);
+    },
+  }), []);
 
   // ==== dragging: making, moving and stretching events ====
   // DayTimeline's shape (lifted by a long-press, then followed by a responder
@@ -171,6 +227,8 @@ export function MultiDayTimeline({
   const [columnWidth, setColumnWidth] = useState(0);
   const columnCountRef = useRef(columns.length);
   columnCountRef.current = columns.length;
+  const firstMinuteRef = useRef(0);
+  const lastMinuteRef = useRef(0);
   const columnKeysRef = useRef(columns.map(c => c.key));
   columnKeysRef.current = columns.map(c => c.key);
   const columnStartsRef = useRef(columns.map(c => c.dayStart));
@@ -256,6 +314,11 @@ export function MultiDayTimeline({
   const spanMinutes = Math.max(60, lastMinute - firstMinute);
   const axisHeight = (spanMinutes / 60) * HOUR_HEIGHT;
   const offsetFor = (minutes: number) => ((minutes - firstMinute) / 60) * HOUR_HEIGHT;
+  // The add button's aim wins over a tap's menu: they can't both be live.
+  const aimedColumn = fabAim ? columns[fabAim.index] : undefined;
+  const shownPlaceholder = fabAim && aimedColumn ? { dayKey: aimedColumn.key, minutes: fabAim.minutes } : placeholder;
+  firstMinuteRef.current = firstMinute;
+  lastMinuteRef.current = lastMinute;
   const origin = columns[0]?.dayStart ?? new Date();
 
   const hourMarks: { minutes: number; label: string }[] = [];
@@ -282,6 +345,7 @@ export function MultiDayTimeline({
           </View>
         ))}
         <View
+          ref={columnsRef}
           style={styles.columns}
           pointerEvents="box-none"
           onLayout={e => {
@@ -297,7 +361,7 @@ export function MultiDayTimeline({
             const cascade = cascadeEntries(column.timeline.entries);
             const cascadeStep = narrow ? NARROW_CASCADE_STEP : CASCADE_STEP;
             return (
-              <View key={column.key} style={[styles.column, index > 0 && styles.columnDivided]}>
+              <View key={column.key} style={[styles.column, index > 0 && styles.columnDivided, fabAim?.index === index && styles.columnAimed]}>
                 {(onPressSlot || onCreateRange) && (
                   <Pressable
                     style={StyleSheet.absoluteFill}
@@ -488,8 +552,8 @@ export function MultiDayTimeline({
                   );
                   return block;
                 })}
-                {placeholder !== null && placeholder.dayKey === column.key
-                  && placeholder.minutes >= firstMinute && placeholder.minutes < lastMinute && (
+                {shownPlaceholder !== null && shownPlaceholder.dayKey === column.key
+                  && shownPlaceholder.minutes >= firstMinute && shownPlaceholder.minutes < lastMinute && (
                   <View
                     pointerEvents="none"
                     accessibilityElementsHidden
@@ -497,17 +561,17 @@ export function MultiDayTimeline({
                     style={[
                       styles.placeholder,
                       {
-                        top: at(placeholder.minutes),
-                        left: railInsetFor(column.timeline.entries, placeholder.minutes, placeholder.minutes + PLACEHOLDER_MINUTES) * RAIL_STEP,
+                        top: at(shownPlaceholder.minutes),
+                        left: railInsetFor(column.timeline.entries, shownPlaceholder.minutes, shownPlaceholder.minutes + PLACEHOLDER_MINUTES) * RAIL_STEP,
                         height: Math.max(
                           MIN_BLOCK_HEIGHT,
-                          (Math.min(PLACEHOLDER_MINUTES, lastMinute - placeholder.minutes) / 60) * HOUR_HEIGHT - BLOCK_GAP,
+                          (Math.min(PLACEHOLDER_MINUTES, lastMinute - shownPlaceholder.minutes) / 60) * HOUR_HEIGHT - BLOCK_GAP,
                         ),
                       },
                     ]}
                   >
                     <Text style={styles.placeholderTime} numberOfLines={1}>
-                      {formatTimeOfDay(new Date(column.dayStart.getTime() + placeholder.minutes * 60000), use24Hour)}
+                      {formatTimeOfDay(new Date(column.dayStart.getTime() + shownPlaceholder.minutes * 60000), use24Hour)}
                     </Text>
                   </View>
                 )}
@@ -557,7 +621,7 @@ export function MultiDayTimeline({
       </View>
     </View>
   );
-}
+});
 
 interface HeaderProps {
   columns: readonly MultiDayColumn[];
@@ -915,6 +979,9 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     borderLeftWidth: RAIL_WIDTH,
     borderTopLeftRadius: 2,
     borderBottomLeftRadius: 0,
+  },
+  columnAimed: {
+    backgroundColor: colors.accentSubtle,
   },
   columnDivided: {
     borderLeftWidth: border.hairline,
