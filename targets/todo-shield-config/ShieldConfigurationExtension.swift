@@ -26,7 +26,7 @@ import UIKit
 ///   every reconcile and leaves the answer in the App Group; this reads it. A
 ///   state it cannot read falls back to naming the app rather than guessing.
 ///   What it does decide is *which* of the live reasons to say: the screen is
-///   drawn per app, so it says the first reason whose groups hold this one
+///   drawn per app, so it says every reason whose groups hold this one
 ///   (`ScreenTimeShared.groupsHold`), and the lead reason only when none can be
 ///   matched. Saying the lead for every app is how an app held by a speed bump
 ///   came to read "Blocked by the Work list".
@@ -148,20 +148,26 @@ class ShieldConfigurationExtension: ShieldConfigurationDataSource {
     return "\(name) is blocked"
   }
 
-  /// The reason for this app: the first live reason whose groups hold it, else
-  /// the lead reason the app wrote for the whole shield.
+  /// The reasons for this app: each live reason whose groups hold it, one per
+  /// line in reading order, else the lead reason the app wrote for the whole shield.
   private static func subtitle(holding held: Held) -> String {
     guard let state = ScreenTimeShared.readShieldState() else {
       return "dundundun is blocking it. Open dundundun to see why."
     }
     if #available(iOS 16.0, *) {
+      // Every reason that holds it, one per line. Two reasons can hold the same
+      // site (a schedule and a locked unlock sharing a category), and saying
+      // only the first named a reason the person had not set up for it.
+      var lines: [String] = []
       for candidate in candidates(state, now: Date()) where ScreenTimeShared.groupsHold(
         candidate.groupIds, application: held.application, webDomain: held.webDomain, category: held.category
       ) {
-        if let line = sentence(reason: candidate.reason, untilIso: candidate.untilIso, detail: candidate.detail, groupIds: candidate.groupIds) {
-          return line
+        if let line = sentence(reason: candidate.reason, untilIso: candidate.untilIso, detail: candidate.detail, groupIds: candidate.groupIds),
+           !lines.contains(line) {
+          lines.append(line)
         }
       }
+      if !lines.isEmpty { return lines.joined(separator: "\n") }
     }
     return sentence(reason: state.reason, untilIso: state.untilIso, detail: state.detail) ?? fallback(state)
   }
