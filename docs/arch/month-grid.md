@@ -100,6 +100,14 @@ completions, which made it read as one more task list. What it does now:
 - **The header is the period**: the title slot holds the range with its arrows (`PeriodNav`'s
   `inline`), the four views are a `SegmentedControl` under it, and adding is the add button
   (`FabMenu`: Event or Task, on the selected day), all so the hour grid starts as high as it can.
+- **The add button can be dragged onto the Day, 3 Day and Week grids** (`useCalendarFabDrag`,
+  `useTimelineFabAim`, `aimAtGrid` in `calendarFabAim.ts`): the way to add on a slot an event covers, where a tap opens
+  the event. The grid reads the slot `FAB_AIM_OFFSET` above the finger, since the button hides the
+  spot under it, and draws it as the tap menu's placeholder plus a tint down the column. The aim
+  lives in the timeline's own state (`useTimelineFabAim`, shared by `DayTimeline` and
+  `MultiDayTimeline`; a move re-renders the grid, not the screen). The list
+  autoscrolls from its end bands, and the grid's measured top is shifted by the scroll since the
+  drag began (`axisTopAfterScroll`). A drop opens the same menu as a tap on an empty slot.
 - **Dragging works in Day and 3 Day** (`DayTimeline`, `MultiDayTimeline`): a long-press on empty time then a drag down
   makes an event that long (the quick-add card opens with the span), a long-press on an event
   moves it, and its foot's grip stretches it. The arithmetic is `draggedRange` (quarter-hour

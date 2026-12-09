@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { forwardRef, useMemo, useRef, useState } from 'react';
 import { PanResponder, Pressable, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useColors } from '../theme/ThemeContext';
@@ -21,6 +21,7 @@ import {
 } from '../utils/dayTimeline';
 import { MergedCalendarsBadge } from './MergedCalendarsBadge';
 import { TimelineTaskBox } from './TimelineTaskBox';
+import { useTimelineFabAim, type TimelineFabHandle } from '../hooks/useTimelineFabAim';
 import { MERGED_BADGE_COMPACT_GUTTER, MERGED_BADGE_ROW_HEIGHT, mergedBadgeLabel } from '../utils/mergeCalendarEvents';
 import { MEAL_SLOT_LABELS, type MealPlanEntry } from '../types';
 
@@ -47,6 +48,8 @@ const TASK_BOX_GAP = spacing.xsm;
 const RAIL_HEADER_HEIGHT = Math.max(MIN_BLOCK_HEIGHT, (RAIL_HEADER_MINUTES / 60) * HOUR_HEIGHT - BLOCK_GAP);
 
 interface Props {
+  /** The day's key, handed back when the add button is dropped on the grid. */
+  dayKey: string;
   /** Start of the logical day, the origin every offset is measured from. */
   dayStart: Date;
   timeline: DayTimelineData;
@@ -142,10 +145,10 @@ function blockTint(color: string | undefined, colors: Colors, alpha = '33'): str
  * is shown *off* the axis rather than given an invented slot, which is the
  * distinction the whole feature rests on.
  */
-export function DayTimeline({
-  dayStart, timeline, meals, busyKnown, tripOnly = false, use24Hour, nowMinutes, onPressTask, onToggleTask, onPressEvent, onPressSlot,
+export const DayTimeline = forwardRef<TimelineFabHandle, Props>(function DayTimeline({
+  dayKey, dayStart, timeline, meals, busyKnown, tripOnly = false, use24Hour, nowMinutes, onPressTask, onToggleTask, onPressEvent, onPressSlot,
   placeholderMinutes = null, eventColor, canMoveEvent, onHoldLockedEvent, onCreateRange, onRescheduleEvent, onDragStateChange,
-}: Props) {
+}: Props, handleRef) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
 
@@ -237,6 +240,13 @@ export function DayTimeline({
   const spanMinutes = Math.max(60, lastMinute - firstMinute);
   const axisHeight = (spanMinutes / 60) * HOUR_HEIGHT;
   const offsetFor = (minutes: number) => ((minutes - firstMinute) / 60) * HOUR_HEIGHT;
+  // The screen's add button dragged onto the grid (`useCalendarFabDrag`): the
+  // slot it is aimed at is drawn as the tap menu's placeholder block.
+  const fabKeys = useMemo(() => [dayKey], [dayKey]);
+  const { gridRef, aim: fabAim } = useTimelineFabAim({
+    handleRef, columnKeys: fabKeys, firstMinute, lastMinute, hourHeight: HOUR_HEIGHT, gutter: GUTTER_WIDTH,
+  });
+  const shownPlaceholder = fabAim ? fabAim.minutes : placeholderMinutes;
 
   const hourMarks = useMemo(() => {
     const marks: { minutes: number; label: string }[] = [];
@@ -277,6 +287,7 @@ export function DayTimeline({
       )}
 
       <View
+        ref={gridRef}
         style={[styles.axis, { height: axisHeight }]}
         {...responder.panHandlers}
         onTouchEnd={onAxisTouchEnd}
@@ -339,7 +350,7 @@ export function DayTimeline({
             />
           );
         })}
-        {placeholderMinutes !== null && placeholderMinutes >= firstMinute && placeholderMinutes < lastMinute && (
+        {shownPlaceholder !== null && shownPlaceholder >= firstMinute && shownPlaceholder < lastMinute && (
           <View
             pointerEvents="none"
             accessibilityElementsHidden
@@ -347,17 +358,17 @@ export function DayTimeline({
             style={[
               styles.placeholder,
               {
-                top: offsetFor(placeholderMinutes),
-                left: railInsetFor(entries, placeholderMinutes, placeholderMinutes + PLACEHOLDER_MINUTES) * RAIL_STEP,
+                top: offsetFor(shownPlaceholder),
+                left: railInsetFor(entries, shownPlaceholder, shownPlaceholder + PLACEHOLDER_MINUTES) * RAIL_STEP,
                 height: Math.max(
                   MIN_BLOCK_HEIGHT,
-                  (Math.min(PLACEHOLDER_MINUTES, lastMinute - placeholderMinutes) / 60) * HOUR_HEIGHT - BLOCK_GAP,
+                  (Math.min(PLACEHOLDER_MINUTES, lastMinute - shownPlaceholder) / 60) * HOUR_HEIGHT - BLOCK_GAP,
                 ),
               },
             ]}
           >
             <Text style={styles.placeholderTime} numberOfLines={1}>
-              {formatTimeOfDay(new Date(dayStart.getTime() + placeholderMinutes * 60000), use24Hour)}
+              {formatTimeOfDay(new Date(dayStart.getTime() + shownPlaceholder * 60000), use24Hour)}
             </Text>
           </View>
         )}
@@ -590,7 +601,7 @@ export function DayTimeline({
       </View>
     </View>
   );
-}
+});
 
 const makeStyles = (colors: Colors) => StyleSheet.create({
   band: {

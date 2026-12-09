@@ -59,7 +59,9 @@ import { sameMealPlanEntries, useMealPlanStore } from '../store/useMealPlanStore
 import { useFocusRefreshedRead } from '../hooks/useFocusRefreshedRead';
 import { usePullToSearch } from '../hooks/usePullToSearch';
 import { DayTimeline } from '../components/DayTimeline';
-import { MultiDayHeader, MultiDayTimeline, type MultiDayColumn } from '../components/MultiDayTimeline';
+import { MultiDayHeader, MultiDayTimeline, type MultiDayColumn, } from '../components/MultiDayTimeline';
+import { useCalendarFabDrag } from '../hooks/useCalendarFabDrag';
+import type { TimelineFabHandle } from '../hooks/useTimelineFabAim';
 import { showsOnCalendar } from '../utils/generatedTasks';
 import { buildDayTimeline, PLACEHOLDER_MINUTES } from '../utils/dayTimeline';
 import { otherCopiesOf } from '../utils/mergeCalendarEvents';
@@ -843,6 +845,16 @@ export function CalendarScreen() {
     (minutes: number, pageX: number, pageY: number) => handlePressSlotOn(selectedKey, minutes, pageX, pageY),
     [handlePressSlotOn, selectedKey],
   );
+  // The add button dragged onto the Week or 3 Day grid: the way to add on a
+  // slot an event covers, where a tap opens the event.
+  const timelineRef = useRef<TimelineFabHandle>(null);
+  const fabDrag = useCalendarFabDrag({
+    scrollRef: detailScrollRef,
+    timelineRef,
+    enabled: viewMode === 'day' || viewMode === 'threeDay' || viewMode === 'week',
+    onDrop: handlePressSlotOn,
+    onDraggingChange: setTimelineDragging,
+  });
   const handlePressTimelineTask = useCallback((taskId: string) => {
     const task = useTaskStore.getState().tasks.find(t => t.id === taskId);
     if (task) openTask(task);
@@ -1251,6 +1263,7 @@ export function CalendarScreen() {
       <ScrollView
         refreshControl={pullSearch.refreshControl}
         ref={detailScrollRef}
+        {...fabDrag.scrollProps}
         scrollEnabled={!timelineDragging}
         style={styles.detail}
         contentContainerStyle={{ paddingBottom: tabBarHeight + FAB_SIZE + spacing.xl }}
@@ -1260,6 +1273,7 @@ export function CalendarScreen() {
           renderAgendaDay(selectedKey, selectedDay, selectedAgenda, true)
         ) : viewMode === 'threeDay' || viewMode === 'week' ? (
           <MultiDayTimeline
+            ref={timelineRef}
             columns={multiDayColumns}
             narrow={viewMode === 'week'}
             use24Hour={use24Hour}
@@ -1293,6 +1307,8 @@ export function CalendarScreen() {
               </View>
             )}
             <DayTimeline
+              ref={timelineRef}
+              dayKey={selectedKey}
               dayStart={selectedDayStart}
               timeline={dayTimeline}
               meals={dayMeals}
@@ -1331,6 +1347,9 @@ export function CalendarScreen() {
       <FabMenu
         items={isDemoModeActive() ? FAB_ITEMS.filter(item => item.key !== 'event') : FAB_ITEMS}
         accessibilityLabel={`Add on ${format(dayKeyToDate(selectedKey), 'MMMM d')}`}
+        drag={fabDrag.drag}
+        dragHint="Drop on a day and time to add there. Drop on the button to cancel."
+        dragLabel={fabDrag.aimDayKey ? format(dayKeyToDate(fabDrag.aimDayKey), 'EEE, MMM d') : null}
         onSelect={key => {
           if (key === 'event') {
             setNewEventSeed(null);

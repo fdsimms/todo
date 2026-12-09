@@ -98,6 +98,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/calendarEventImport.ts` — CalendarEventDraft, draftFromExtractedEvent, EventImportCreateFields, eventImportCreateFields, eventImportQuickSeed, EventTaskFields, eventDayDueDate, taskFieldsFromEvent
 - `src/utils/calendarEventLink.ts` — CalendarEventLink, NO_EVENT_LINK, ExternalEventMatch, readExternalEventId, canReadExternalEventIds, readExternalEventIds, withExternalEventIds, eventsWithExternalId, filledExternalId, uniqueLinks, +7 more
 - `src/utils/calendarExtras.ts` — CalendarTrip, DayExtras, calendarTrips, DayExtrasInput, buildDayExtras, hasDayNotes, TripBandSegment, tripBandLanes
+- `src/utils/calendarFabAim.ts` — FAB_AIM_OFFSET, AimGrid, AimViewport, Aim, axisTopAfterScroll, aimAtGrid
 - `src/utils/calendarGrid.ts` — weekdayHeaders, buildWeekDays, buildCalendarGrid, isDayBefore, clampMonthToEarliest, canPageToPreviousMonth, isDayAfter, clampMonthToLatest, canPageToNextMonth, dayShortcutDays, +1 more
 - `src/utils/calendarHistory.ts` — PAST_CALENDAR_WINDOW_DAYS, MIN_CALENDAR_NAME_LENGTH, PastCalendarGate, shouldReadPastCalendar, PersonName, HistorySuggestion, HandledHistoryEvents, pastWindowStart, historyEventKey, peopleNamedInTitle, +4 more
 - `src/utils/calendarIdBackfill.ts` — CALENDAR_ID_BACKFILL_KEY, backfillCalendarExternalIds
@@ -924,6 +925,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/hooks/useAskClaudeReady.ts` — useAskClaudeReady
 - `src/hooks/useBottomBarHeight.ts` — useBottomBarHeight
 - `src/hooks/useBulkBarEntrance.ts` — useBulkBarEntrance
+- `src/hooks/useCalendarFabDrag.ts` — useCalendarFabDrag
 - `src/hooks/useClipboardImage.ts` — useClipboardImage
 - `src/hooks/useClockTimeToken.ts` — useClockTimeToken
 - `src/hooks/useCommitHandler.ts` — useCommitHandler
@@ -1024,6 +1026,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/hooks/useTaskSelection.ts` — useTaskSelection
 - `src/hooks/useTasksWhileOpen.ts` — useTasksWhileOpen
 - `src/hooks/useTextScale.ts` — useTextScale
+- `src/hooks/useTimelineFabAim.ts` — TimelineFabHandle, useTimelineFabAim
 - `src/hooks/useTipSignals.ts` — useTipSignals
 - `src/hooks/useTitleSelection.ts` — TitleSelection, useTitleSelection
 - `src/hooks/useTransitHeadsUpSync.ts` — useTransitHeadsUpSync

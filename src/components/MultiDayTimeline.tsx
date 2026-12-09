@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { forwardRef, useMemo, useRef, useState } from 'react';
 import { PanResponder, Pressable, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { format } from 'date-fns/format';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -27,6 +27,7 @@ import {
 import type { BusyEvent } from '../utils/calendarBusy';
 import { MERGED_BADGE_COMPACT_GUTTER, MERGED_BADGE_ROW_HEIGHT, mergedBadgeLabel } from '../utils/mergeCalendarEvents';
 import { HoverTouchable } from './HoverTouchable';
+import { useTimelineFabAim, type TimelineFabHandle } from '../hooks/useTimelineFabAim';
 import { MergedCalendarsBadge } from './MergedCalendarsBadge';
 import { TimelineTaskBox } from './TimelineTaskBox';
 
@@ -150,12 +151,13 @@ interface Props {
  * position. The drag snaps to whole columns, so a narrow one is still easy to
  * aim at.
  */
-export function MultiDayTimeline({
+export const MultiDayTimeline = forwardRef<TimelineFabHandle, Props>(function MultiDayTimeline({
   columns, use24Hour, eventColor, onPressEvent, onPressTask, onToggleTask, onPressSlot,
   placeholder = null, canMoveEvent, onHoldLockedEvent, onCreateRange, onRescheduleEvent, onDragStateChange, narrow = false,
-}: Props) {
+}: Props, handleRef) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
+
 
   // ==== dragging: making, moving and stretching events ====
   // DayTimeline's shape (lifted by a long-press, then followed by a responder
@@ -256,6 +258,21 @@ export function MultiDayTimeline({
   const spanMinutes = Math.max(60, lastMinute - firstMinute);
   const axisHeight = (spanMinutes / 60) * HOUR_HEIGHT;
   const offsetFor = (minutes: number) => ((minutes - firstMinute) / 60) * HOUR_HEIGHT;
+  const columnKeys = useMemo(() => columns.map(c => c.key), [columns]);
+  // ==== the add button's drag: aiming it at a day and time ====
+  // The screen's add button, pulled onto the grid (`useCalendarFabDrag`), asks
+  // which slot it is over. The answer is drawn here, as the same tinted block
+  // a tap's menu leaves, plus a tint down the column.
+  const { gridRef: columnsRef, aim: fabAim } = useTimelineFabAim({
+    handleRef,
+    columnKeys,
+    firstMinute,
+    lastMinute,
+    hourHeight: HOUR_HEIGHT,
+  });
+  // The add button's aim wins over a tap's menu: they can't both be live.
+  const aimedColumn = fabAim ? columns[fabAim.index] : undefined;
+  const shownPlaceholder = fabAim && aimedColumn ? { dayKey: aimedColumn.key, minutes: fabAim.minutes } : placeholder;
   const origin = columns[0]?.dayStart ?? new Date();
 
   const hourMarks: { minutes: number; label: string }[] = [];
@@ -282,6 +299,7 @@ export function MultiDayTimeline({
           </View>
         ))}
         <View
+          ref={columnsRef}
           style={styles.columns}
           pointerEvents="box-none"
           onLayout={e => {
@@ -297,7 +315,7 @@ export function MultiDayTimeline({
             const cascade = cascadeEntries(column.timeline.entries);
             const cascadeStep = narrow ? NARROW_CASCADE_STEP : CASCADE_STEP;
             return (
-              <View key={column.key} style={[styles.column, index > 0 && styles.columnDivided]}>
+              <View key={column.key} style={[styles.column, index > 0 && styles.columnDivided, fabAim?.index === index && styles.columnAimed]}>
                 {(onPressSlot || onCreateRange) && (
                   <Pressable
                     style={StyleSheet.absoluteFill}
@@ -488,8 +506,8 @@ export function MultiDayTimeline({
                   );
                   return block;
                 })}
-                {placeholder !== null && placeholder.dayKey === column.key
-                  && placeholder.minutes >= firstMinute && placeholder.minutes < lastMinute && (
+                {shownPlaceholder !== null && shownPlaceholder.dayKey === column.key
+                  && shownPlaceholder.minutes >= firstMinute && shownPlaceholder.minutes < lastMinute && (
                   <View
                     pointerEvents="none"
                     accessibilityElementsHidden
@@ -497,17 +515,17 @@ export function MultiDayTimeline({
                     style={[
                       styles.placeholder,
                       {
-                        top: at(placeholder.minutes),
-                        left: railInsetFor(column.timeline.entries, placeholder.minutes, placeholder.minutes + PLACEHOLDER_MINUTES) * RAIL_STEP,
+                        top: at(shownPlaceholder.minutes),
+                        left: railInsetFor(column.timeline.entries, shownPlaceholder.minutes, shownPlaceholder.minutes + PLACEHOLDER_MINUTES) * RAIL_STEP,
                         height: Math.max(
                           MIN_BLOCK_HEIGHT,
-                          (Math.min(PLACEHOLDER_MINUTES, lastMinute - placeholder.minutes) / 60) * HOUR_HEIGHT - BLOCK_GAP,
+                          (Math.min(PLACEHOLDER_MINUTES, lastMinute - shownPlaceholder.minutes) / 60) * HOUR_HEIGHT - BLOCK_GAP,
                         ),
                       },
                     ]}
                   >
                     <Text style={styles.placeholderTime} numberOfLines={1}>
-                      {formatTimeOfDay(new Date(column.dayStart.getTime() + placeholder.minutes * 60000), use24Hour)}
+                      {formatTimeOfDay(new Date(column.dayStart.getTime() + shownPlaceholder.minutes * 60000), use24Hour)}
                     </Text>
                   </View>
                 )}
@@ -557,7 +575,7 @@ export function MultiDayTimeline({
       </View>
     </View>
   );
-}
+});
 
 interface HeaderProps {
   columns: readonly MultiDayColumn[];
@@ -915,6 +933,9 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     borderLeftWidth: RAIL_WIDTH,
     borderTopLeftRadius: 2,
     borderBottomLeftRadius: 0,
+  },
+  columnAimed: {
+    backgroundColor: colors.accentSubtle,
   },
   columnDivided: {
     borderLeftWidth: border.hairline,
