@@ -54,7 +54,7 @@ import { useCalendarStore } from '../store/useCalendarStore';
 import { useHiddenEventsStore } from '../store/useHiddenEventsStore';
 import { useEventPeopleStore } from '../store/useEventPeopleStore';
 import { alertFailedWithSettings } from '../utils/permissionAlert';
-import { hiddenEventKey } from '../utils/hiddenEvents';
+import { isEventHidden } from '../utils/hiddenEvents';
 import { sameMealPlanEntries, useMealPlanStore } from '../store/useMealPlanStore';
 import { useFocusRefreshedRead } from '../hooks/useFocusRefreshedRead';
 import { usePullToSearch } from '../hooks/usePullToSearch';
@@ -422,7 +422,7 @@ export function CalendarScreen() {
       ? eventsIn(calendarEvents, start, end)
       : inGrid ? eventsIn(gridEvents, start, end)
         : tripOnly ? eventsIn(aheadEvents, start, end) : [];
-    const shown = events.filter(e => !(hiddenEventKey(e) in hiddenByKey));
+    const shown = events.filter(e => !isEventHidden(hiddenByKey, e));
     return { start, known, tripOnly, events, shown };
   }, [dayStartOf, calendarReadEnabled, calendarLoaded, calendarWindowStart, calendarWindowEnd, gridLoaded,
       gridStart, gridEnd, aheadLoaded, aheadWindowEnd, calendarEvents, gridEvents, aheadEvents, hiddenByKey]);
@@ -786,6 +786,14 @@ export function CalendarScreen() {
     setFocusEvent(null);
     setEventsSheetVisible(true);
   }, [mergeDuplicateEvents, eventsForDay, calendarsById, gridCalendarsById]);
+  // Edit from the peek card opens the event's edit card straight away.
+  const [editTarget, setEditTarget] = useState<{ eventId: string; occurrenceStart: string } | null>(null);
+  const [editVisible, setEditVisible] = useState(false);
+  const editEvent = useCallback((event: BusyEvent) => {
+    setEditTarget({ eventId: event.id, occurrenceStart: event.start });
+    setPeekVisible(false);
+    setEditVisible(true);
+  }, []);
   const openEventDetails = useCallback((event: BusyEvent) => {
     setFocusEvent(event);
     setPeekVisible(false);
@@ -1417,6 +1425,15 @@ export function CalendarScreen() {
           calendar={peekEvent ? eventCalendarTags?.[peekEvent.calendarId] ?? null : null}
           alsoOn={peekAlsoOn}
           onOpenDetails={openEventDetails}
+          onEdit={editEvent}
+        />
+      </LazySheet>
+      <LazySheet open={editVisible}>
+        <QuickEventSheet
+          visible={editVisible}
+          onClose={() => setEditVisible(false)}
+          seed={null}
+          editing={editTarget}
         />
       </LazySheet>
       <LazySheet open={eventsSheetVisible}>

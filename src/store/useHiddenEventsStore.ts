@@ -4,6 +4,9 @@ import {
   type HiddenEvent,
   hiddenEventKey,
   hiddenEventFromEvent,
+  hiddenSeriesFromEvent,
+  hiddenSeriesKey,
+  isEventHidden,
   pruneStaleHiddenEvents,
 } from '../utils/hiddenEvents';
 import { dbGetSetting, dbSetSetting } from '../db/database';
@@ -32,7 +35,8 @@ interface HiddenEventsState {
   /** Loads the persisted map and drops anything for an occurrence that's over. */
   initialize: () => void;
   isHidden: (event: Pick<BusyEvent, 'id' | 'start'>) => boolean;
-  hideEvent: (event: BusyEvent) => void;
+  /** `scope` 'series' hides every event of a repeating series, until shown again. */
+  hideEvent: (event: BusyEvent, scope?: 'this' | 'series') => void;
   unhideEvent: (event: Pick<BusyEvent, 'id' | 'start'>) => void;
 }
 
@@ -46,20 +50,21 @@ export const useHiddenEventsStore = create<HiddenEventsState>((set, get) => ({
     set(state => keepUnchanged(state, { hiddenByKey: pruned, loaded: true }));
   },
 
-  isHidden: event => hiddenEventKey(event) in get().hiddenByKey,
+  isHidden: event => isEventHidden(get().hiddenByKey, event),
 
-  hideEvent: event => {
-    const hidden = hiddenEventFromEvent(event);
+  hideEvent: (event, scope = 'this') => {
+    const hidden = scope === 'series' ? hiddenSeriesFromEvent(event) : hiddenEventFromEvent(event);
     const hiddenByKey = { ...get().hiddenByKey, [hidden.key]: hidden };
     persist(hiddenByKey);
     set({ hiddenByKey });
   },
 
+  // Shows the occurrence again, and the whole series when it was hidden as one.
   unhideEvent: event => {
-    const key = hiddenEventKey(event);
-    if (!(key in get().hiddenByKey)) return;
+    if (!isEventHidden(get().hiddenByKey, event)) return;
     const hiddenByKey = { ...get().hiddenByKey };
-    delete hiddenByKey[key];
+    delete hiddenByKey[hiddenEventKey(event)];
+    delete hiddenByKey[hiddenSeriesKey(event.id)];
     persist(hiddenByKey);
     set({ hiddenByKey });
   },

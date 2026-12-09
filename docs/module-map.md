@@ -21,6 +21,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/activityRings.ts` — ActivityRing, RingId, ActivityRings, RING_META, RING_ORDER, parseActivitySummary, ringFraction, isRingClosed, describeRing, ringsAccessibilityLabel, +1 more
 - `src/utils/adaptiveExpenditure.ts` — EXPENDITURE_WINDOW_DAYS, MIN_EXPENDITURE_DAYS, MIN_EXPENDITURE_WEIGH_INS, MIN_EXPENDITURE_SPAN_DAYS, KCAL_PER_KG, MeasuredExpenditure, ExpenditureShortfall, ExpenditureImplausible, ExpenditureResult, measuredExpenditure, +3 more
 - `src/utils/adaptiveExpenditureRead.ts` — readMeasuredExpenditure, measuredMaintenanceKcal
+- `src/utils/addEventAsTask.ts` — addEventAsTask
 - `src/utils/afterPaint.ts` — DeferredHandle, TRANSITION_SETTLE_MS, runAfterPaint, runAfterTransition
 - `src/utils/agendaSpeech.ts` — AGENDA_SPEECH_RATE, speakAgenda, stopSpeakingAgenda
 - `src/utils/agentCatalogRevert.ts` — CATALOG_REVERT_FIELDS, CatalogItemSnapshot, catalogSnapshot, catalogRevertOf, deletedItemRevert, CatalogRecordState, CatalogRecordPlan, catalogRecordPlan
@@ -107,7 +108,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/calendarRequestDrain.ts` — drainCalendarRequests
 - `src/utils/calendarRequests.ts` — CALENDAR_REQUEST_RETENTION_DAYS, CALENDAR_REQUEST_PAST_REASON, CALENDAR_SUGGESTION_STALE_REASON, CALENDAR_REQUEST_REFUSED_REASON, isCalendarRequestWriter, CalendarRequestDrainPlan, planCalendarRequestDrain, requestEventIsOver, suggestionIsStale, eventFieldsForRequest, +3 more
 - `src/utils/calendarReviewTasks.ts` — CALENDAR_REVIEW_TITLE, calendarReviewDayKey, wantsCalendarReview, calendarReviewEventsFor
-- `src/utils/calendarSync.ts` — CalendarPermission, getCalendarPermission, requestCalendarPermission, listEventCalendars, validCalendarIds, CalendarReadStatus, CalendarInfo, FetchEventsResult, fetchEvents, listWritableCalendars, +26 more
+- `src/utils/calendarSync.ts` — CalendarPermission, getCalendarPermission, requestCalendarPermission, listEventCalendars, validCalendarIds, CalendarReadStatus, CalendarInfo, FetchEventsResult, fetchEvents, listWritableCalendars, +27 more
 - `src/utils/capitalize.ts` — capitalize
 - `src/utils/cardAnchor.ts` — CardAnchor, CardPlacement, ANCHOR_GAP, ANCHOR_REACH, ANCHOR_EDGE, cardAnchorPlacement
 - `src/utils/catalogAudit.ts` — AuditKind, AuditRow, AuditFinding, auditTokens, containsRun, auditCatalog, withoutBrand, suggestedName
@@ -288,7 +289,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/healthWorkouts.ts` — HEALTH_WORKOUT_ACTIVITIES, HealthWorkoutActivity, HEALTH_WORKOUT_ACTIVITY_LABEL, HealthWorkout, parseHealthWorkouts, readHealthWorkouts
 - `src/utils/heartRateZones.ts` — HEART_RATE_ZONE_SHARES, AGE_ESTIMATE_BASE, MAX_HEART_RATE_RANGE, MAX_READING_GAP_SECONDS, MaxHeartRate, parseMaxHeartRate, resolveMaxHeartRate, describeMaxHeartRate, describeZoneBasis, HeartRateZone, +11 more
 - `src/utils/heldBack.ts` — HeldBackKind, HeldBackGroup, HeldBackCopy, HELD_BACK_COPY, heldBackGroups, heldBackTotal, heldBackHasHeadings, heldBackToggleText, heldBackIcon
-- `src/utils/hiddenEvents.ts` — HiddenEvent, hiddenEventKey, hiddenEventFromEvent, isHiddenEventStale, pruneStaleHiddenEvents
+- `src/utils/hiddenEvents.ts` — HiddenEvent, hiddenSeriesKey, hiddenSeriesFromEvent, isEventHidden, hiddenOccurrences, hiddenEventKey, hiddenEventFromEvent, isHiddenEventStale, pruneStaleHiddenEvents
 - `src/utils/holidays.ts` — HolidaySet, HOLIDAY_SETS, HOLIDAY_SET_LABELS, Holiday, HolidayConfig, holidaysInYear, holidayOn, hasAnyHolidays, nextHoliday, parseHolidaySet, +1 more
 - `src/utils/httpSyncTransport.ts` — HTTP_SYNC_SOURCE, SYNC_REQUEST_TIMEOUT_MS, SYNC_BODY_TIMEOUT_MS, HttpSyncConfig, isHttpSyncConfigured, SYNC_RETRY_DELAY_MS, httpSyncTransport, readPullBody
 - `src/utils/id.ts` — generateId

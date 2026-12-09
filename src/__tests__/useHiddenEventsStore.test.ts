@@ -110,3 +110,24 @@ describe('isHidden', () => {
     expect(useHiddenEventsStore.getState().isHidden(event({ id: 'evt-2' }))).toBe(false);
   });
 });
+
+describe('hiding a series', () => {
+  it('hides every occurrence, and showing one occurrence shows the series again', () => {
+    const monday = event({ start: '2026-01-05T09:00:00.000Z', end: '2026-01-05T09:15:00.000Z' });
+    const tuesday = event({ start: '2026-01-06T09:00:00.000Z', end: '2026-01-06T09:15:00.000Z' });
+    useHiddenEventsStore.getState().hideEvent(monday, 'series');
+    expect(useHiddenEventsStore.getState().isHidden(tuesday)).toBe(true);
+    expect(dbSetSetting).toHaveBeenCalled();
+
+    useHiddenEventsStore.getState().unhideEvent(tuesday);
+    expect(useHiddenEventsStore.getState().isHidden(monday)).toBe(false);
+    expect(useHiddenEventsStore.getState().hiddenByKey).toEqual({});
+  });
+
+  it('keeps a series hide through the launch prune', () => {
+    useHiddenEventsStore.getState().hideEvent(event(), 'series');
+    (dbGetSetting as jest.Mock).mockReturnValue((dbSetSetting as jest.Mock).mock.calls.at(-1)[1]);
+    useHiddenEventsStore.getState().initialize();
+    expect(useHiddenEventsStore.getState().isHidden(event())).toBe(true);
+  });
+});

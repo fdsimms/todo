@@ -163,7 +163,7 @@ import { NUTRIENT_LABEL } from '../utils/foodNutrition';
 import { activeLimits, displayFigure, targetedNutrients } from '../utils/nutritionTargets';
 import { useCalendarStore } from '../store/useCalendarStore';
 import { useHiddenEventsStore } from '../store/useHiddenEventsStore';
-import { hiddenEventKey } from '../utils/hiddenEvents';
+import { isEventHidden } from '../utils/hiddenEvents';
 import { busyEveningOn, describeBusyEvening } from '../utils/busyEvenings';
 import { isDemoModeActive } from '../utils/demoState';
 import { shareContent } from '../utils/shareContent';
@@ -458,7 +458,7 @@ export function MealPlanScreen() {
     if (!calendarReadEnabled || !calendarLoaded || isDemoModeActive()) return out;
     if (!calendarWindowStart || !calendarWindowEnd) return out;
     const covered = { start: new Date(calendarWindowStart), end: new Date(calendarWindowEnd) };
-    const events = calendarEvents.filter(e => !(hiddenEventKey(e) in hiddenEventsByKey));
+    const events = calendarEvents.filter(e => !isEventHidden(hiddenEventsByKey, e));
     for (const day of days) {
       const key = dayKeyOf(day);
       if (key < todayKey) continue;

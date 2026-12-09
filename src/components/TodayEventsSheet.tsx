@@ -25,12 +25,11 @@ import {
   eventReminderKey,
 } from '../utils/eventReminders';
 import { useHiddenEventsStore } from '../store/useHiddenEventsStore';
-import { hiddenEventKey } from '../utils/hiddenEvents';
+import { isEventHidden } from '../utils/hiddenEvents';
 import { animateLayout } from '../utils/layoutAnimation';
-import { useTaskStore } from '../store/useTaskStore';
 import { useTasksWhileOpen } from '../hooks/useTasksWhileOpen';
 import { useSettingsStore } from '../store/useSettingsStore';
-import { taskFieldsFromEvent } from '../utils/calendarEventImport';
+import { addEventAsTask } from '../utils/addEventAsTask';
 import { useEventPeopleStore } from '../store/useEventPeopleStore';
 import { usePersonStore, displayNameOf } from '../store/usePersonStore';
 import { peopleForEvent } from '../utils/eventPeople';
@@ -202,7 +201,6 @@ export function TodayEventsSheet({ visible, onClose, events, calendarsById, titl
   const people = useMemo(() => allPeople.filter(p => !p.archived), [allPeople]);
   const hasTemplates = useTemplateStore(s => s.templates.length > 0);
   const taskLinks = useEventTaskLinkStore(s => s.links);
-  const addEventTasks = useEventTaskLinkStore(s => s.addTasks);
   const rekeyEventTasks = useEventTaskLinkStore(s => s.rekey);
   const allTasks = useTasksWhileOpen(visible, { shallow: true });
   const liveTaskIds = useMemo(() => new Set(allTasks.map(t => t.id)), [allTasks]);
@@ -381,13 +379,7 @@ export function TodayEventsSheet({ visible, onClose, events, calendarsById, titl
   // out of this list and back.
   const addTaskForEvent = (event: BusyEvent, key: string) => {
     haptics.success();
-    const category = useSettingsStore.getState().calendarEventCategory;
-    const task = useTaskStore.getState().addTask({
-      ...taskFieldsFromEvent(event),
-      category: category ?? undefined,
-      personIds: peopleForEvent(eventPeople, event),
-    });
-    addEventTasks(event, [task.id]);
+    addEventAsTask(event);
     animateLayout();
     setAddedKeys(keys => (keys.includes(key) ? keys : [...keys, key]));
   };
@@ -448,7 +440,7 @@ export function TodayEventsSheet({ visible, onClose, events, calendarsById, titl
             const peopleOpen = openPanel?.key === key && openPanel.panel === 'people';
             const moved = movedByKey[eventTaskKey(event)];
             const movedTasks = moved ? moved.link.taskIds.filter(id => liveTaskIds.has(id)).length : 0;
-            const hidden = hiddenEventKey(event) in hiddenByKey;
+            const hidden = isEventHidden(hiddenByKey, event);
             const linkedIds = peopleForEvent(eventPeople, event);
             const linkedNames = people.filter(p => linkedIds.includes(p.id)).map(displayNameOf);
             // A panel under the row continues its card, so the row's bottom

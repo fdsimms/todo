@@ -18,6 +18,56 @@ export interface HiddenEvent {
   eventStart: string;
   /** ISO — when this occurrence is over, and so when the hide stops mattering. */
   eventEnd: string;
+  /**
+   * True for a hide of every event in a repeating series (`hiddenSeriesKey`),
+   * which has no occurrence: `eventStart` and `eventEnd` are empty and it
+   * lasts until the user shows the series again.
+   */
+  series?: boolean;
+}
+
+/** The key of a hide that covers a whole series, which `hiddenEventKey` can never produce (no start is `*`). */
+export function hiddenSeriesKey(eventId: string): string {
+  return `${eventId}|*`;
+}
+
+export function hiddenSeriesFromEvent(event: Pick<BusyEvent, 'id'>): HiddenEvent {
+  return { key: hiddenSeriesKey(event.id), eventId: event.id, eventStart: '', eventEnd: '', series: true };
+}
+
+/**
+ * Whether an event is hidden, by its own occurrence or by a hide of its
+ * series. Every screen that leaves hidden events out asks this, never
+ * `hiddenEventKey(...) in map` on its own, which misses a series hide.
+ */
+export function isEventHidden(
+  hiddenByKey: Readonly<Record<string, HiddenEvent>>,
+  event: Pick<BusyEvent, 'id' | 'start'>,
+): boolean {
+  return hiddenEventKey(event) in hiddenByKey || hiddenSeriesKey(event.id) in hiddenByKey;
+}
+
+/**
+ * The hidden (id, start) pairs the widget leaves out. It reads the calendar
+ * itself and matches an occurrence at a time, so a series hide is spelled out
+ * as the occurrences of that series among `events` (the ones the app has read).
+ */
+export function hiddenOccurrences(
+  hiddenByKey: Readonly<Record<string, HiddenEvent>>,
+  events: readonly Pick<BusyEvent, 'id' | 'start'>[],
+): { id: string; start: string }[] {
+  const out = Object.values(hiddenByKey)
+    .filter(h => !h.series)
+    .map(h => ({ id: h.eventId, start: h.eventStart }));
+  const seen = new Set(out.map(o => `${o.id}|${o.start}`));
+  for (const e of events) {
+    const k = `${e.id}|${e.start}`;
+    if (!seen.has(k) && hiddenSeriesKey(e.id) in hiddenByKey) {
+      seen.add(k);
+      out.push({ id: e.id, start: e.start });
+    }
+  }
+  return out;
 }
 
 export function hiddenEventKey(event: Pick<BusyEvent, 'id' | 'start'>): string {
@@ -40,6 +90,7 @@ export function hiddenEventFromEvent(event: BusyEvent): HiddenEvent {
  * hide is meant to last the whole event, not just until it begins.
  */
 export function isHiddenEventStale(hidden: HiddenEvent, now: Date): boolean {
+  if (hidden.series) return false;
   return Date.parse(hidden.eventEnd) <= now.getTime();
 }
 
