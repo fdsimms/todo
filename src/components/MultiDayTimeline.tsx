@@ -168,9 +168,15 @@ export const MultiDayTimeline = forwardRef<TimelineFabHandle, Props>(function Mu
   // Where the finger was when the responder took the touch, null until then.
   const grantRef = useRef<{ x: number; y: number } | null>(null);
   const columnWidthRef = useRef(0);
-  // The same width as state, for placing a block past a column's rails in
+  // The columns' whole width, measured. One column's share is worked out from
+  // it each render: onLayout doesn't fire when Week becomes 3 Day (the box is
+  // the same size), so a width divided by the old column count would stay
+  // 3/7 as wide as it should be.
+  const [columnsWidth, setColumnsWidth] = useState(0);
+  // One column's width as a number, for placing a block past a column's rails in
   // points (a lane's percentage can't take a fixed inset off first).
-  const [columnWidth, setColumnWidth] = useState(0);
+  const columnWidth = columns.length > 0 ? columnsWidth / columns.length : 0;
+  columnWidthRef.current = columnWidth;
   const columnCountRef = useRef(columns.length);
   columnCountRef.current = columns.length;
   const columnKeysRef = useRef(columns.map(c => c.key));
@@ -302,10 +308,7 @@ export const MultiDayTimeline = forwardRef<TimelineFabHandle, Props>(function Mu
           ref={columnsRef}
           style={styles.columns}
           pointerEvents="box-none"
-          onLayout={e => {
-            columnWidthRef.current = columns.length > 0 ? e.nativeEvent.layout.width / columns.length : 0;
-            setColumnWidth(columnWidthRef.current);
-          }}
+          onLayout={e => setColumnsWidth(e.nativeEvent.layout.width)}
         >
           {columns.map((column, index) => {
             // Every column's minutes count from its own day's start, which is
