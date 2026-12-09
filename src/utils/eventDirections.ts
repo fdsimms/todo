@@ -1,4 +1,5 @@
 import { eventCoordinate, readEventJoinLink } from './calendarSync';
+import { calendarAppUrl } from './calendarBusy';
 import { directionsUrl } from './maps';
 import { haptics } from './haptics';
 import { openExternalUrl } from './openExternalUrl';
@@ -30,4 +31,10 @@ export async function openEventJoinLink(eventId: string, occurrenceStart: string
   if (!link) return;
   haptics.tap();
   await openExternalUrl(link, 'link');
+}
+
+/** Opens the Calendar app on the day of an event (see `calendarAppUrl`). */
+export async function openEventInCalendarApp(start: string): Promise<void> {
+  haptics.tap();
+  await openExternalUrl(calendarAppUrl(start), 'link');
 }

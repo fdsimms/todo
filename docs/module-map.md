@@ -94,7 +94,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/bulkScopePrompt.ts` — confirmBulkScope, confirmFollowUpScope, confirmGeneratedScope, bulkSetPriorityAsking, bulkSetDifficultyAsking, bulkAddTagsAsking
 - `src/utils/busyEvenings.ts` — BUSY_EVENING_MIN_MINUTES, BusyEvening, busyEveningOn, describeBusyEvening
 - `src/utils/calendarAgenda.ts` — AGENDA_GAP_MINUTES, AgendaItem, DayAgenda, DayAgendaInput, buildDayAgenda, isAgendaItemPast, UntimedTarget, untimedTargetFor, describeUntimed, dayEventColors, +6 more
-- `src/utils/calendarBusy.ts` — BusyEvent, hasVideoCallLink, videoCallLink, BusyInterval, isLiveEvent, occupiesTime, allDayRangeMs, busyIntervalsIn, busyMinutesIn, freeGapsIn, +5 more
+- `src/utils/calendarBusy.ts` — BusyEvent, hasVideoCallLink, videoCallLink, BusyInterval, isLiveEvent, occupiesTime, allDayRangeMs, busyIntervalsIn, busyMinutesIn, freeGapsIn, +6 more
 - `src/utils/calendarEventImport.ts` — CalendarEventDraft, draftFromExtractedEvent, EventImportCreateFields, eventImportCreateFields, eventImportQuickSeed, EventTaskFields, eventDayDueDate, taskFieldsFromEvent
 - `src/utils/calendarEventLink.ts` — CalendarEventLink, NO_EVENT_LINK, ExternalEventMatch, readExternalEventId, canReadExternalEventIds, readExternalEventIds, withExternalEventIds, eventsWithExternalId, filledExternalId, uniqueLinks, +7 more
 - `src/utils/calendarExtras.ts` — CalendarTrip, DayExtras, calendarTrips, DayExtrasInput, buildDayExtras, hasDayNotes, TripBandSegment, tripBandLanes
@@ -195,7 +195,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/estimateQueue.ts` — MAX_PENDING_ESTIMATES, PendingEstimateStatus, PendingEstimate, isQueueableFailure, canQueueAnother, findDuplicate, sortPending, awaitingEstimate, describePending, summarizeEstimate, +1 more
 - `src/utils/eventConflicts.ts` — FREE_SLOT_DAY_START_HOUR, FREE_SLOT_DAY_END_HOUR, overlappingEvents, firstFreeSlot, calendarCovers
 - `src/utils/eventDetailTasks.ts` — EventDetailPerson, EventDetailPlace, EventDetailEntry, eventDetailsTitle, eventDetailsDayKey, placeInTitle, isEventDetailsSkipped, withEventDetailsSkipped, eventDetailEntries
-- `src/utils/eventDirections.ts` — openEventDirections, openEventJoinLink
+- `src/utils/eventDirections.ts` — openEventDirections, openEventJoinLink, openEventInCalendarApp
 - `src/utils/eventLength.ts` — EVENT_LENGTH_PRESETS, describeEventLength, lengthToClock
 - `src/utils/eventMemory.ts` — EVENT_MEMORY_KEY, EVENT_MEMORY_LIMIT, RememberedEvent, EventMemory, eventMemoryKey, parseEventMemory, rememberEvent, recallEvent, readEventMemory, writeEventMemory
 - `src/utils/eventPeople.ts` — EventPeopleIndex, EMPTY_EVENT_PEOPLE, eventPeopleKeys, indexEventPeople, peopleForEvent, EventPeopleWrite, planEventPeopleWrite, MovedPeopleLink, movedPeopleLinks, isEventPeopleLinkStale, +8 more
@@ -463,7 +463,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/pinnedSymptoms.ts` — parsePinnedSymptoms, cleanPinnedSymptoms, isPinnedSymptom, togglePinnedSymptom
 - `src/utils/placeGate.ts` — PLACE_FIX_TTL_MS, PLACE_FIX_KEY, StoredPlaceFix, pinnedPlaces, placeIdAt, isPlaceLimited, placeGateAllows, placeTrustedUntil, readPlaceFix, writePlaceFix, +1 more
 - `src/utils/placeReminders.ts` — PLACE_REMINDER_PREFIX, PLACE_REMINDER_RADIUS_M, MAX_PLACE_REMINDERS, placeReminderId, remindablePlaces, describePlaceReminder, WantedPlaceReminder, wantedPlaceReminders, placeRemindersToCancel
-- `src/utils/places.ts` — PlaceResult, parsePlaceResults, placeLocationText, placeSubtitle, placeRowTitle, PLACE_SUGGESTION_LIMIT, PLACE_QUERY_MIN_LENGTH
+- `src/utils/places.ts` — PlaceResult, parsePlaceResults, placeLocationText, placeSubtitle, placeRowTitle, PLACE_SUGGESTION_LIMIT, PLACE_QUERY_MIN_LENGTH, rankPlaces
 - `src/utils/plannedDayNutrition.ts` — PlannedDayNutrition, plannedDayNutrition
 - `src/utils/plateMath.ts` — PlateSlot, PlateLoad, DEFAULT_PLATE_INVENTORY_LB, effectivePlateInventory, isPlateLoaded, barKgFor, plateLoad, platesOnSide, describePlateLoad, WarmupStep, +2 more
 - `src/utils/plu.ts` — normalizePlu, splitOrganicPlu, pluNameFor
@@ -594,7 +594,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/savedMealItem.ts` — savedMealItemAsEntry, withExtraAmounts
 - `src/utils/savedMealReview.ts` — ReviewLine, reviewLinesFor, ItemAmountEdit, itemAmountEdit, withoutMultipleLead, ESTIMATE_CHOICES, ItemChange, itemAtAmount, itemAtEstimateFactor, replaceLine, +8 more
 - `src/utils/savedMealScale.ts` — SERVINGS_STEP, SERVINGS_RANGE, savedMealServings, describeServings, scaleSavedMealItem, scaleSavedMeal
-- `src/utils/savedPlaces.ts` — SAVED_PLACES_KEY, SAVED_PLACES_LIMIT, SAVED_PLACE_SUGGEST_MIN_LENGTH, SavedPlace, savedPlaceKey, parseSavedPlaces, SavedPlaceInput, addSavedPlace, renameSavedPlace, savedPlaceNameTaken, +8 more
+- `src/utils/savedPlaces.ts` — SAVED_PLACES_KEY, SAVED_PLACES_LIMIT, SAVED_PLACE_SUGGEST_MIN_LENGTH, SavedPlace, savedPlaceKey, parseSavedPlaces, SavedPlaceInput, addSavedPlace, renameSavedPlace, savedPlaceNameTaken, +9 more
 - `src/utils/scanCatalogWrite.ts` — ScanCatalogActions, ScanCatalogDraft, ScanCatalogProduct, saveScanToCatalog
 - `src/utils/scanItemType.ts` — itemTypeFromCategory, cleanModelItemType, catalogSpellingOf, ItemTypeMove, itemTypeMoveFor
 - `src/utils/scanLookup.ts` — describeScanPanel

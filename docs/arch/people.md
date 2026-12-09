@@ -735,7 +735,7 @@ nothing. The trip clauses also need the trip setting on (`travel`), and a bare "
 needs "by". A chip pick takes a typed clause out of the line (`cutFromLine`), as the alert does.
 With "Suggest places" on (`placeSuggestionsEnabled`, off by default because it
 sends what is typed to Apple), the location is looked up in Apple Maps as you
-type (`src/services/placeSearch.ts`, MapKit through `todo-eventkit-bridge`). A
+type (`src/services/placeSearch.ts`, MapKit through `todo-eventkit-bridge`), biased to a region around the saved Home place (else the first saved place with a pin) and ordered by how many typed words each result contains (`rankPlaces`). A
 picked place is written as its name and address, and its coordinate becomes
 the event's structured location, so Calendar draws a map and can estimate
 travel time. The events list's directions button (and a "Leave for X" row's) routes to that pin

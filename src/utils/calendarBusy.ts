@@ -377,3 +377,14 @@ export function nextEventAfter(
   }
   return best;
 }
+
+/**
+ * The link that opens Apple's Calendar app on the day of an event. iOS has no
+ * link to one event, and none to the Google or Outlook app an account's events
+ * came from, so this is as close as a link gets. `calshow:` takes seconds since
+ * 2001-01-01 UTC.
+ */
+export function calendarAppUrl(start: string): string {
+  const seconds = Math.floor((Date.parse(start) - Date.UTC(2001, 0, 1)) / 1000);
+  return `calshow:${seconds}`;
+}

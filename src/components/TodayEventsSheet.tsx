@@ -5,7 +5,7 @@ import { SheetModal } from './SheetModal';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { BusyEvent } from '../utils/calendarBusy';
 import { formatTimeOfDay } from '../utils/dateUtils';
-import { openEventDirections } from '../utils/eventDirections';
+import { openEventDirections, openEventInCalendarApp } from '../utils/eventDirections';
 import { readEventJoinLink } from '../utils/calendarSync';
 import { describeEventTiming } from '../utils/calendarAgenda';
 import { describeTravelEstimate, estimateFor, travelModeFor, travelOriginForEvent, travelOriginKey, travelWalkUnderFor } from '../utils/travelTasks';
@@ -208,6 +208,11 @@ export function TodayEventsSheet({ visible, onClose, events, calendarsById, titl
   const liveTaskIds = useMemo(() => new Set(allTasks.map(t => t.id)), [allTasks]);
   // Moves are read against the whole window rather than this sheet's day,
   // since an event that moved to another day has left it.
+  // Read from the store rather than `calendarsById`, which is left out with a
+  // single calendar chosen, so a read-only one is still known.
+  const storeCalendars = useCalendarStore(s => s.calendarsById);
+  const gridCalendars = useCalendarStore(s => s.gridCalendarsById);
+  const isReadOnlyEvent = (event: BusyEvent) => (storeCalendars[event.calendarId] ?? gridCalendars[event.calendarId])?.readOnly === true;
   const windowEvents = useCalendarStore(useShallow(s => s.events));
   const windowStart = useCalendarStore(s => s.windowStart);
   const windowEnd = useCalendarStore(s => s.windowEnd);
@@ -587,15 +592,23 @@ export function TodayEventsSheet({ visible, onClose, events, calendarsById, titl
                 {detailsOpen && (
                   <View style={styles.reminderPanel}>
                     <View style={[styles.pillRow, people.length > 0 && styles.pillRowAboveDivider]}>
-                      <InlineAction
-                        icon="create-outline"
-                        label="Edit event"
-                        onPress={() => {
-                          haptics.tap();
-                          setEditingEvent({ eventId: event.id, occurrenceStart: event.start });
-                          setEditOpen(true);
-                        }}
-                      />
+                      {isReadOnlyEvent(event) ? (
+                        <InlineAction
+                          icon="calendar-outline"
+                          label="Open in Calendar"
+                          onPress={() => openEventInCalendarApp(event.start)}
+                        />
+                      ) : (
+                        <InlineAction
+                          icon="create-outline"
+                          label="Edit event"
+                          onPress={() => {
+                            haptics.tap();
+                            setEditingEvent({ eventId: event.id, occurrenceStart: event.start });
+                            setEditOpen(true);
+                          }}
+                        />
+                      )}
                       {hasTemplates && (
                         <InlineAction icon="copy-outline" label="Plan from a template" onPress={() => planFromTemplate(event)} />
                       )}
