@@ -432,7 +432,6 @@ export function MultiDayTimeline({
                         },
                         // A task's outline already sets it apart from what it covers.
                         placement.overlays && !placement.split && !isTask && styles.blockOverlay,
-                        roomyLines === 1 && titleTop === 0 && styles.blockOneLine,
                         beingDragged && styles.blockLifted,
                       ]}
                       activeOpacity={interaction.activeOpacity}
@@ -998,11 +997,6 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     fontSize: font.xxs,
     lineHeight: TITLE_LINE_HEIGHT,
     color: colors.textSecondary,
-  },
-  // A block with room for one line centres it: hung from the top, the line
-  // sat low and clipped in a block barely taller than it.
-  blockOneLine: {
-    justifyContent: 'center',
   },
   // The block a drag has lifted, left in place faded so it's clear what moved.
   blockLifted: {
