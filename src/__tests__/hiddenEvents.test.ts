@@ -1,6 +1,9 @@
 import {
   hiddenEventFromEvent,
   hiddenEventKey,
+  hiddenOccurrences,
+  hiddenSeriesFromEvent,
+  isEventHidden,
   isHiddenEventStale,
   pruneStaleHiddenEvents,
   type HiddenEvent,
@@ -67,5 +70,39 @@ describe('isHiddenEventStale / pruneStaleHiddenEvents', () => {
   it('drops only the stale entries, keeping the rest', () => {
     const pruned = pruneStaleHiddenEvents({ past, running, future }, now);
     expect(pruned).toEqual({ running, future });
+  });
+});
+
+describe('a hide of a whole series', () => {
+  const monday = makeEvent({ start: '2026-01-05T09:00:00.000Z', end: '2026-01-05T09:15:00.000Z' });
+  const tuesday = makeEvent({ start: '2026-01-06T09:00:00.000Z', end: '2026-01-06T09:15:00.000Z' });
+  const series = hiddenSeriesFromEvent(monday);
+
+  it('hides every occurrence of that event id and no other event', () => {
+    const map = { [series.key]: series };
+    expect(isEventHidden(map, monday)).toBe(true);
+    expect(isEventHidden(map, tuesday)).toBe(true);
+    expect(isEventHidden(map, makeEvent({ id: 'evt-2' }))).toBe(false);
+  });
+
+  it('hides one occurrence on its own key without touching the series', () => {
+    const one = hiddenEventFromEvent(monday);
+    const map = { [one.key]: one };
+    expect(isEventHidden(map, monday)).toBe(true);
+    expect(isEventHidden(map, tuesday)).toBe(false);
+  });
+
+  it('is never pruned as stale', () => {
+    expect(isHiddenEventStale(series, new Date(2099, 0, 1))).toBe(false);
+  });
+
+  it('is spelled out as occurrences for the widget, next to single hides', () => {
+    const other = hiddenEventFromEvent(makeEvent({ id: 'evt-9', start: '2026-01-07T09:00:00.000Z' }));
+    const out = hiddenOccurrences({ [series.key]: series, [other.key]: other }, [monday, tuesday, makeEvent({ id: 'evt-2' })]);
+    expect(out).toEqual([
+      { id: 'evt-9', start: '2026-01-07T09:00:00.000Z' },
+      { id: 'evt-1', start: monday.start },
+      { id: 'evt-1', start: tuesday.start },
+    ]);
   });
 });

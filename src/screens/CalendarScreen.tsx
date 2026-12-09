@@ -54,7 +54,7 @@ import { useCalendarStore } from '../store/useCalendarStore';
 import { useHiddenEventsStore } from '../store/useHiddenEventsStore';
 import { useEventPeopleStore } from '../store/useEventPeopleStore';
 import { alertFailedWithSettings } from '../utils/permissionAlert';
-import { hiddenEventKey } from '../utils/hiddenEvents';
+import { isEventHidden } from '../utils/hiddenEvents';
 import { sameMealPlanEntries, useMealPlanStore } from '../store/useMealPlanStore';
 import { useFocusRefreshedRead } from '../hooks/useFocusRefreshedRead';
 import { usePullToSearch } from '../hooks/usePullToSearch';
@@ -422,7 +422,7 @@ export function CalendarScreen() {
       ? eventsIn(calendarEvents, start, end)
       : inGrid ? eventsIn(gridEvents, start, end)
         : tripOnly ? eventsIn(aheadEvents, start, end) : [];
-    const shown = events.filter(e => !(hiddenEventKey(e) in hiddenByKey));
+    const shown = events.filter(e => !isEventHidden(hiddenByKey, e));
     return { start, known, tripOnly, events, shown };
   }, [dayStartOf, calendarReadEnabled, calendarLoaded, calendarWindowStart, calendarWindowEnd, gridLoaded,
       gridStart, gridEnd, aheadLoaded, aheadWindowEnd, calendarEvents, gridEvents, aheadEvents, hiddenByKey]);

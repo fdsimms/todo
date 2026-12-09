@@ -243,7 +243,7 @@ import { weatherConditionAdjective, weatherIconFor } from '../utils/weatherCondi
 import { capitalize } from '../utils/capitalize';
 import { busyMinutesIn, eventsIn, type BusyEvent } from '../utils/calendarBusy';
 import { useHiddenEventsStore } from '../store/useHiddenEventsStore';
-import { hiddenEventKey } from '../utils/hiddenEvents';
+import { isEventHidden as isEventHiddenIn } from '../utils/hiddenEvents';
 import { mergedForList } from '../utils/mergeCalendarEvents';
 import { TodayEventsSheet } from '../components/TodayEventsSheet';
 import {
@@ -2992,7 +2992,7 @@ export function TodayScreen() {
   const hiddenEventsByKey = useHiddenEventsStore(s => s.hiddenByKey);
   const todayMerged = useMemo(
     () => mergedForList(
-      todayCalendarEvents.filter(e => !(hiddenEventKey(e) in hiddenEventsByKey)),
+      todayCalendarEvents.filter(e => !isEventHiddenIn(hiddenEventsByKey, e)),
       mergeDuplicateEventsOn,
     ),
     [todayCalendarEvents, hiddenEventsByKey, mergeDuplicateEventsOn]
@@ -3018,7 +3018,7 @@ export function TodayScreen() {
   // wouldn't re-render this on a change) same as TodayEventsSheet reads
   // `remindersByKey` directly rather than through `reminderFor`.
   const isEventHidden = useCallback(
-    (event: Pick<BusyEvent, 'id' | 'start'>) => hiddenEventKey(event) in hiddenEventsByKey,
+    (event: Pick<BusyEvent, 'id' | 'start'>) => isEventHiddenIn(hiddenEventsByKey, event),
     [hiddenEventsByKey]
   );
 

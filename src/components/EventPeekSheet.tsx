@@ -15,7 +15,7 @@ import { useHiddenEventsStore } from '../store/useHiddenEventsStore';
 import { displayNameOf, usePersonStore } from '../store/usePersonStore';
 import { peopleForEvent } from '../utils/eventPeople';
 import { eventReminderKey } from '../utils/eventReminders';
-import { hiddenEventKey } from '../utils/hiddenEvents';
+import { isEventHidden } from '../utils/hiddenEvents';
 import { isDemoModeActive } from '../utils/demoState';
 import { alertFailedWithSettings } from '../utils/permissionAlert';
 import { BUTTON_LABEL } from '../copy/shared';
@@ -52,7 +52,8 @@ interface Props {
  *
  * Two quick actions sit above those buttons: hide the event from Today (the
  * same switch as the eye in the details, so it only shows while the event
- * isn't over) and delete it. Delete is the one write to the calendar, so it
+ * isn't over) and delete it. For a repeating event each asks whether it
+ * applies to this one or the whole series (`hideEvent`'s `scope`, `deleteEvent`'s). Delete is the one write to the calendar, so it
  * is offered only where the details sheet would offer it (an editable
  * calendar, not demo mode) and confirms first, like the sheet's own Delete
  * (`QuickEventSheet`'s `confirmDelete`). Nothing else is changed from here,
@@ -104,7 +105,7 @@ export function EventPeekSheet({ visible, onClose, event: liveEvent, calendar, a
     return allTasks.filter(t => ids.has(t.id) && !t.completed && !t.archived);
   }, [event, taskLinks, allTasks]);
 
-  const hidden = useHiddenEventsStore(s => (event ? hiddenEventKey(event) in s.hiddenByKey : false));
+  const hidden = useHiddenEventsStore(s => (event ? isEventHidden(s.hiddenByKey, event) : false));
   const hideEvent = useHiddenEventsStore(s => s.hideEvent);
   const unhideEvent = useHiddenEventsStore(s => s.unhideEvent);
   const deleteEvent = useEventPeopleStore(s => s.deleteEvent);
@@ -112,27 +113,47 @@ export function EventPeekSheet({ visible, onClose, event: liveEvent, calendar, a
 
   const canDelete = !!event && Platform.OS === 'ios' && !isDemoModeActive() && calendarInfo?.readOnly !== true;
 
-  // Whether the event repeats, read when the card opens (only a delete needs
-  // it), and checked against the occurrence it was asked for like the join link.
+  // Whether the event repeats, read when the card opens (a delete and a hide
+  // each ask which of the series), and checked against the occurrence it was asked for like the join link.
   const [recurring, setRecurring] = useState(false);
   const recurringFor = useRef<string | null>(null);
   useEffect(() => {
     setRecurring(false);
     recurringFor.current = eventKey;
-    if (!visible || !event || !canDelete) return;
+    if (!visible || !event || Platform.OS !== 'ios' || isDemoModeActive()) return;
     const asked = eventKey;
     void readEventForEdit(event.id, event.start).then(read => {
       if (recurringFor.current === asked) setRecurring(read?.recurring === true);
     });
     // Keyed on the occurrence, as the join link's read is.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visible, eventKey, canDelete]);
+  }, [visible, eventKey]);
 
   if (!event) return null;
 
   // A hide is dropped when the occurrence ends, so there is nothing to offer
   // for one that is over (unless it was hidden, so it can be shown again).
   const canHide = hidden || Date.parse(event.end) > Date.now();
+
+  const toggleHidden = () => {
+    if (hidden) {
+      unhideEvent(event);
+      return;
+    }
+    if (!recurring) {
+      hideEvent(event);
+      return;
+    }
+    Alert.alert(
+      'Hide a repeating event?',
+      'Choose whether to hide only this one or every event in the series from Today.',
+      [
+        { text: BUTTON_LABEL.cancel, style: 'cancel' },
+        { text: 'Hide this event only', onPress: () => hideEvent(event) },
+        { text: 'Hide all events in the series', onPress: () => hideEvent(event, 'series') },
+      ],
+    );
+  };
 
   const runDelete = async (scope: EventDeleteScope) => {
     const deleted = await deleteEvent(event.id, { start: event.start, end: event.end, title: event.title }, scope);
@@ -232,7 +253,7 @@ export function EventPeekSheet({ visible, onClose, event: liveEvent, calendar, a
               <PressableScale
                 style={styles.iconButton}
                 haptic
-                onPress={() => (hidden ? unhideEvent(event) : hideEvent(event))}
+                onPress={toggleHidden}
                 accessibilityLabel={hidden ? `Show ${event.title || 'this event'} on Today again` : `Hide ${event.title || 'this event'} from Today`}
               >
                 <Ionicons name={hidden ? 'eye-off' : 'eye-off-outline'} size={iconSize.md} color={hidden ? colors.accent : colors.textSecondary} />

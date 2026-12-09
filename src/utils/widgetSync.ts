@@ -22,7 +22,7 @@ import type { Task } from '../types';
 import { addDays } from 'date-fns/addDays';
 import { useCalendarStore } from '../store/useCalendarStore';
 import { useHiddenEventsStore } from '../store/useHiddenEventsStore';
-import { hiddenEventKey } from './hiddenEvents';
+import { hiddenOccurrences, isEventHidden } from './hiddenEvents';
 import type { BusyEvent } from './calendarBusy';
 import { kitchenInventory } from './kitchenInventory';
 import { listedAnywhere } from './groceryLists';
@@ -712,7 +712,7 @@ function widgetEvents(calendarReadEnabled: boolean): readonly BusyEvent[] | null
   const { events, loaded } = useCalendarStore.getState();
   if (!loaded) return null;
   const hidden = useHiddenEventsStore.getState().hiddenByKey;
-  return events.filter(e => !(hiddenEventKey(e) in hidden));
+  return events.filter(e => !isEventHidden(hidden, e));
 }
 
 /**
@@ -771,8 +771,11 @@ function widgetCalendar(allTasks: readonly Task[], now: Date): WidgetCalendar | 
     events: widgetEvents(true),
     calendarIds: vacationMode ? calendarIds.filter(id => !vacationHiddenCalendarIds.includes(id)) : calendarIds,
     calendarsById: calendar.calendarsById,
-    hidden: Object.values(useHiddenEventsStore.getState().hiddenByKey)
-      .map(h => ({ id: h.eventId, start: h.eventStart })),
+    hidden: hiddenOccurrences(useHiddenEventsStore.getState().hiddenByKey, [
+      ...calendar.events,
+      ...calendar.gridEvents,
+      ...calendar.aheadEvents,
+    ]),
     mergeDuplicates: settings.mergeDuplicateEvents,
   });
 }
