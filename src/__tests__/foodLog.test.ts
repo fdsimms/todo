@@ -1227,11 +1227,44 @@ describe('changing an estimate\'s amount (#2914)', () => {
       expect(estimatePartsPatch(curry(), [1])).toBeNull();
     });
 
+    it('uses the breakdown lines as the parts when the words are one thing ("1 serving")', () => {
+      const meal = entry({
+        label: "Domino's pizza (300 g), cinnamon bites (100 g), garlic dipping sauce, icing cup",
+        quantity: '1 serving',
+        grams: null,
+        nutrition: {
+          basis: 'perServing',
+          servingGrams: null,
+          servingText: '1 serving',
+          amounts: { calorieKcal: 1290, proteinG: 38 },
+          source: 'estimated',
+          sourceId: null,
+          portions: [],
+          recordedAt: '2026-04-02T19:00:00.000Z',
+          breakdown: [
+            { label: "Domino's pizza, 300 g (assumed cheese)", amounts: { calorieKcal: 780, proteinG: 30 } },
+            { label: "Domino's cinnamon bites, 100 g", amounts: { calorieKcal: 330, proteinG: 5 } },
+            { label: 'Garlic dipping sauce, half cup', amounts: { calorieKcal: 90, proteinG: 1 } },
+            { label: 'Icing dipping cup, half', amounts: { calorieKcal: 90, proteinG: 2 } },
+          ],
+        },
+      });
+      const parts = estimateParts(meal)!;
+      expect(parts.map(p => p.grams)).toEqual([300, 100, null, null]);
+      // Ate 150 g of the pizza, none of the cinnamon bites' worth beyond a quarter, and all the sauces.
+      const patch = estimatePartsPatch(meal, [0.5, 0.25, 1, 1])!;
+      expect(patch.nutrition.amounts.calorieKcal).toBe(390 + 82.5 + 90 + 90);
+      expect(patch.quantity).toBe("50% of Domino's pizza, 300 g (assumed cheese) and 25% of Domino's cinnamon bites, 100 g and Garlic dipping sauce, half cup and Icing dipping cup, half");
+      // Every part at 1 puts the estimate back exactly.
+      expect(estimatePartsPatch(meal, [1, 1, 1, 1])!.quantity).toBe('1 serving');
+    });
+
     it('says a part with no weight as a percent of it', () => {
       const row = curry();
       row.nutrition.servingText = '113 g rice and a side salad';
-      // "and a" has no number after it, so the words are one part against two lines.
-      expect(estimateParts({ ...row })).toBeNull();
+      // "and a" has no number after it, so the words are one part against two lines
+      // and the breakdown's own lines are the parts.
+      expect(estimateParts({ ...row })!.map(p => p.label)).toEqual(['steamed basmati rice', 'paneer tikka masala']);
       row.nutrition.servingText = '113 g rice and 2 pieces of naan';
       const patch = estimatePartsPatch(row, [1, 0.5])!;
       expect(patch.quantity).toBe('113 g rice and 50% of 2 pieces of naan');

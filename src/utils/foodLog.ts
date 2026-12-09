@@ -1866,6 +1866,20 @@ export interface EstimatePart {
   grams: number | null;
   /** The words after the weight, or the whole part when it states none. */
   words: string;
+  /**
+   * Set when the description gave no usable split and the part is the model's
+   * own breakdown line instead. Its label is the whole line ("Domino's pizza,
+   * 300 g (assumed cheese)"), so a changed amount is worded as a percent of it.
+   */
+  fromLine?: true;
+}
+
+/** The one weight a breakdown line states ("Domino's pizza, 300 g (assumed cheese)"), or null with none, several or a percent. */
+const LINE_WEIGHT = /(\d+(?:[.,]\d+)?)\s*(?:g|grams?)\b/gi;
+function lineWeight(label: string): number | null {
+  if (label.includes('%')) return null;
+  const found = [...label.matchAll(LINE_WEIGHT)];
+  return found.length === 1 ? parseFloat(found[0][1].replace(',', '.')) : null;
 }
 
 const PART_WEIGHT = /^\s*(\d+(?:[.,]\d+)?)\s*(?:g|grams?)\b\s*(.*)$/i;
@@ -1874,18 +1888,22 @@ const PART_WEIGHT = /^\s*(\d+(?:[.,]\d+)?)\s*(?:g|grams?)\b\s*(.*)$/i;
  * The parts of an estimated meal that can each be changed on their own, or
  * null when it can't be done honestly.
  *
- * **Only a meal whose description splits into exactly as many parts as the
- * model's breakdown has lines** (`splitDescriptionParts`). Part i of the
- * words is then line i of the figures. Anything else (a breakdown that split
- * the meal differently from the words, a description of one thing) has no
- * mapping to check, and guessing one would scale the wrong figures.
+ * **The parts are the model's breakdown lines** (two or more). When the words
+ * split into exactly as many parts (`splitDescriptionParts`), part i of the
+ * words is line i, and it supplies the weight and wording. When they don't (the
+ * model answered "1 serving" for four things, so the words are one part against
+ * four lines), the lines are used as they are: each line's own label is the
+ * part and its figures are what the part scales, so there is no mapping to
+ * guess. A one-line breakdown is one thing, which "Whole meal" already covers.
  */
 export function estimateParts(entry: EstimatedHelping): EstimatePart[] | null {
   const whole = wholeEstimate(entry);
   const lines = whole?.breakdown;
   if (!whole || !lines || lines.length < 2) return null;
   const words = splitDescriptionParts(whole.servingText?.trim() ?? '').map(w => w.trim());
-  if (words.length !== lines.length) return null;
+  if (words.length !== lines.length) {
+    return lines.map(line => ({ label: line.label, grams: lineWeight(line.label), words: line.label, fromLine: true as const }));
+  }
   return words.map((part, i) => {
     const match = PART_WEIGHT.exec(part);
     return match
@@ -1944,9 +1962,9 @@ export function estimatePartsPatch(entry: EstimatedHelping, factors: readonly nu
   }
 
   const words = parts.map((part, i) => {
-    const original = splitDescriptionParts(base)[i].trim();
+    const original = part.fromLine ? part.label : splitDescriptionParts(base)[i].trim();
     if (sameFactor(factors[i], 1)) return original;
-    if (part.grams !== null) {
+    if (part.grams !== null && !part.fromLine) {
       const grams = Math.round(part.grams * factors[i] * 10) / 10;
       return `${formatQuantityAmount(grams)} g ${part.words}`.trim();
     }
