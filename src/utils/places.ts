@@ -64,3 +64,38 @@ export const PLACE_SUGGESTION_LIMIT = 5;
 
 /** Fewer characters than this isn't worth a request: "jo" matches half a city. */
 export const PLACE_QUERY_MIN_LENGTH = 3;
+
+function placeWords(text: string): string[] {
+  return text.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+}
+
+function distanceSquared(a: { latitude: number; longitude: number }, b: { latitude: number; longitude: number }): number {
+  const dLat = a.latitude - b.latitude;
+  // A degree of longitude is shorter away from the equator.
+  const dLon = (a.longitude - b.longitude) * Math.cos((a.latitude * Math.PI) / 180);
+  return dLat * dLat + dLon * dLon;
+}
+
+/**
+ * Apple's results put in the order a person typing would expect: places that
+ * contain more of the typed words first ("Tend park slope" lists Tend Park Slope
+ * ahead of a street that only sounds like "Tend"), then the ones nearest
+ * `near` when there is one. Nothing is dropped, since a category search
+ * ("dentist") legitimately returns names that share no word with the query,
+ * and ties keep Apple's own order.
+ */
+export function rankPlaces(
+  query: string,
+  places: readonly PlaceResult[],
+  near: { latitude: number; longitude: number } | null = null,
+): PlaceResult[] {
+  const typed = placeWords(query);
+  if (typed.length === 0) return [...places];
+  const scored = places.map((place, index) => {
+    const words = placeWords(`${place.name ?? ''} ${place.address ?? ''}`);
+    const matched = typed.filter(t => words.some(w => w.startsWith(t))).length;
+    return { place, index, matched, distance: near ? distanceSquared(place, near) : 0 };
+  });
+  scored.sort((a, b) => b.matched - a.matched || a.distance - b.distance || a.index - b.index);
+  return scored.map(s => s.place);
+}

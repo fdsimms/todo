@@ -1,4 +1,4 @@
-import { parsePlaceResults, placeLocationText, placeRowTitle, placeSubtitle } from '../utils/places';
+import { parsePlaceResults, placeLocationText, placeRowTitle, placeSubtitle, rankPlaces } from '../utils/places';
 
 const joes = { name: "Joe's Pizza", address: '7 Carmine St, New York, NY 10014', latitude: 40.73, longitude: -74.0 };
 
@@ -68,5 +68,29 @@ describe('placeRowTitle', () => {
   it('falls back to whichever half there is', () => {
     expect(placeRowTitle({ ...joes, address: null })).toBe("Joe's Pizza");
     expect(placeRowTitle({ ...joes, name: null })).toBe('7 Carmine St, New York, NY 10014');
+  });
+});
+
+describe('rankPlaces', () => {
+  const tend = { name: 'Tend Park Slope', address: '215 Flatbush Ave, Brooklyn, NY', latitude: 40.68, longitude: -73.97 };
+  const eyck = { name: null, address: 'Ten Eyck St, Brooklyn, NY', latitude: 40.71, longitude: -73.94 };
+
+  it('puts the place containing more of the typed words first', () => {
+    expect(rankPlaces('tend park slope', [eyck, tend])).toEqual([tend, eyck]);
+  });
+
+  it('matches a typed word as the start of a word, so a half-typed word counts', () => {
+    expect(rankPlaces('tend park sl', [eyck, tend])[0]).toBe(tend);
+  });
+
+  it('keeps every place, since a category search matches no word', () => {
+    expect(rankPlaces('dentist', [eyck, tend])).toEqual([eyck, tend]);
+  });
+
+  it('breaks a tie by distance from the anchor, then by Apple\'s order', () => {
+    const near = { ...tend, latitude: 40.0 };
+    const far = { ...tend, latitude: 45.0 };
+    expect(rankPlaces('tend', [far, near], { latitude: 40, longitude: -73.97 })).toEqual([near, far]);
+    expect(rankPlaces('tend', [far, near])).toEqual([far, near]);
   });
 });

@@ -226,7 +226,7 @@ public class TodoEventKitBridgeModule: Module {
     /// MapKit gives none), `latitude` and `longitude`. Empty for an empty
     /// query, a failed or cancelled search, and no network. Sends the query to
     /// Apple, which is why the JS side only calls it behind its own setting.
-    AsyncFunction("searchPlaces") { (query: String, promise: Promise) in
+    AsyncFunction("searchPlaces") { (query: String, latitude: Double?, longitude: Double?, promise: Promise) in
       let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
       if trimmed.isEmpty {
         promise.resolve([[String: Any]]())
@@ -237,6 +237,15 @@ public class TodoEventKitBridgeModule: Module {
         let request = MKLocalSearch.Request()
         request.naturalLanguageQuery = trimmed
         request.resultTypes = [.pointOfInterest, .address]
+        // A region biases the ranking toward it; it is not a limit on results.
+        if let latitude = latitude, let longitude = longitude,
+           CLLocationCoordinate2DIsValid(CLLocationCoordinate2D(latitude: latitude, longitude: longitude)) {
+          request.region = MKCoordinateRegion(
+            center: CLLocationCoordinate2D(latitude: latitude, longitude: longitude),
+            latitudinalMeters: 40000,
+            longitudinalMeters: 40000
+          )
+        }
         let search = MKLocalSearch(request: request)
         self.currentSearch = search
         search.start { response, _ in
@@ -329,6 +338,15 @@ public class TodoEventKitBridgeModule: Module {
         let request = MKLocalSearch.Request()
         request.naturalLanguageQuery = trimmed
         request.resultTypes = [.pointOfInterest, .address]
+        // A region biases the ranking toward it; it is not a limit on results.
+        if let latitude = latitude, let longitude = longitude,
+           CLLocationCoordinate2DIsValid(CLLocationCoordinate2D(latitude: latitude, longitude: longitude)) {
+          request.region = MKCoordinateRegion(
+            center: CLLocationCoordinate2D(latitude: latitude, longitude: longitude),
+            latitudinalMeters: 40000,
+            longitudinalMeters: 40000
+          )
+        }
         let search = MKLocalSearch(request: request)
         search.start { response, _ in
           _ = search

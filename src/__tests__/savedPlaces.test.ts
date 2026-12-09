@@ -1,4 +1,6 @@
+import type { SavedPlace } from '../utils/savedPlaces';
 import {
+  searchAnchor,
   SAVED_PLACES_LIMIT,
   addSavedPlace,
   editSavedPlace,
@@ -191,5 +193,21 @@ describe('moodTag', () => {
   it('goes off when an edit loses the pin', () => {
     const [on] = addSavedPlace([], { name: 'Home', text: '12 Main St', place: pin, moodTag: true });
     expect(editSavedPlace([on], on.id, { name: 'Home', text: 'Somewhere new', place: null })[0].moodTag).toBe(false);
+  });
+});
+
+describe('searchAnchor', () => {
+  const place = (name: string, lat: number | null): SavedPlace => ({
+    id: name, name, text: name, latitude: lat, longitude: lat === null ? null : -70, moodTag: false,
+  });
+
+  it('prefers Home, then the first place with a pin', () => {
+    expect(searchAnchor([place('Gym', 41), place('home', 40)])).toEqual({ latitude: 40, longitude: -70 });
+    expect(searchAnchor([place('Mom', null), place('Gym', 41)])).toEqual({ latitude: 41, longitude: -70 });
+  });
+
+  it('is null with no pinned place', () => {
+    expect(searchAnchor([place('Mom', null)])).toBeNull();
+    expect(searchAnchor([])).toBeNull();
   });
 });
