@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import type { LayoutChangeEvent, NativeScrollEvent, NativeSyntheticEvent, ScrollView } from 'react-native';
 import type { FabDragHandlers } from '../components/Fab';
-import type { MultiDayTimelineHandle } from '../components/MultiDayTimeline';
+import type { TimelineFabHandle } from './useTimelineFabAim';
 import { FAB_AIM_OFFSET, type AimViewport } from '../utils/calendarFabAim';
 import { AUTOSCROLL_INTERVAL_MS, autoscrollStep, type FabHomeState } from '../utils/fabDrop';
 
 interface Options {
   scrollRef: RefObject<ScrollView | null>;
-  timelineRef: RefObject<MultiDayTimelineHandle | null>;
+  timelineRef: RefObject<TimelineFabHandle | null>;
   /** False on the views with no grid to drop on: the button stays tap-only. */
   enabled: boolean;
   /** Dropped on a slot: the day, the minute from its start, and where to anchor the menu. */
@@ -21,7 +21,7 @@ interface Options {
  * a day and time: the way to add during an event that covers the slot, where a
  * tap would open the event instead.
  *
- * The grid does the aiming (`MultiDayTimelineHandle`); this owns what a grid
+ * The grid does the aiming (`TimelineFabHandle`); this owns what a grid
  * can't see: the scroll view's offset and window rect, and the autoscroll that
  * brings the hours off screen within reach, as Today's add-button drag does for
  * its list (`FabDropZones`). It keeps no state that changes per move, so a drag

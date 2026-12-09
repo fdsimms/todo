@@ -59,8 +59,9 @@ import { sameMealPlanEntries, useMealPlanStore } from '../store/useMealPlanStore
 import { useFocusRefreshedRead } from '../hooks/useFocusRefreshedRead';
 import { usePullToSearch } from '../hooks/usePullToSearch';
 import { DayTimeline } from '../components/DayTimeline';
-import { MultiDayHeader, MultiDayTimeline, type MultiDayColumn, type MultiDayTimelineHandle } from '../components/MultiDayTimeline';
+import { MultiDayHeader, MultiDayTimeline, type MultiDayColumn, } from '../components/MultiDayTimeline';
 import { useCalendarFabDrag } from '../hooks/useCalendarFabDrag';
+import type { TimelineFabHandle } from '../hooks/useTimelineFabAim';
 import { showsOnCalendar } from '../utils/generatedTasks';
 import { buildDayTimeline, PLACEHOLDER_MINUTES } from '../utils/dayTimeline';
 import { otherCopiesOf } from '../utils/mergeCalendarEvents';
@@ -846,11 +847,11 @@ export function CalendarScreen() {
   );
   // The add button dragged onto the Week or 3 Day grid: the way to add on a
   // slot an event covers, where a tap opens the event.
-  const timelineRef = useRef<MultiDayTimelineHandle>(null);
+  const timelineRef = useRef<TimelineFabHandle>(null);
   const fabDrag = useCalendarFabDrag({
     scrollRef: detailScrollRef,
     timelineRef,
-    enabled: viewMode === 'threeDay' || viewMode === 'week',
+    enabled: viewMode === 'day' || viewMode === 'threeDay' || viewMode === 'week',
     onDrop: handlePressSlotOn,
     onDraggingChange: setTimelineDragging,
   });
@@ -1306,6 +1307,8 @@ export function CalendarScreen() {
               </View>
             )}
             <DayTimeline
+              ref={timelineRef}
+              dayKey={selectedKey}
               dayStart={selectedDayStart}
               timeline={dayTimeline}
               meals={dayMeals}
