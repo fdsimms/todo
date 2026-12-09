@@ -119,7 +119,7 @@ import { taskChatPrompt } from '../utils/askClaude';
 import { discussWithClaude } from '../utils/discussWithClaude';
 import { eventCoordinate } from '../utils/calendarSync';
 import { SegmentedControl } from './SegmentedControl';
-import { travelDisruptionNote, travelEventOf, travelPrefEventOf, travelModeFor, travelArrivalNote, travelLeaveAsap, travelChoices, describeTravelEstimate, travelRowEstimate, travelSourceEventId, TRAVEL_MODES, TRAVEL_MODE_LABELS, travelSourceStart, travelWalkUnderFor, travelOriginForEvent, travelOriginLabel, type TravelChoice } from '../utils/travelTasks';
+import { travelDisruptionNote, travelEventOf, travelPrefEventOf, travelModeFor, travelArrivalNote, travelLeaveAsap, travelChoices, describeTravelEstimate, travelRowEstimate, travelSourceEventId, travelSourceStart, travelWalkUnderFor, travelOriginForEvent, travelOriginLabel, type TravelChoice } from '../utils/travelTasks';
 import { setTravelModeForEvent } from '../utils/travelModeWrite';
 import { TravelModeSheet } from './TravelModeSheet';
 import { TravelOriginSheet } from './TravelOriginSheet';
@@ -3634,7 +3634,7 @@ const TaskItemRow = React.memo(function TaskItem({
   const showAutoTab = task.generatedKind != null && !nutrientRow;
   // The comparison strip runs the full width of the card under the row's
   // content, not inside the narrow content column beside the action buttons.
-  const showTravelStrip = (travelPending && travelCompareModes) || (travelFold && travelOpen);
+  const showTravelStrip = travelFold && travelOpen;
   // The open card draws leave and arrive as a timeline, so the two chips above it step aside.
   const travelTimeline = travelFold && travelOpen && travelArrival !== null && reminderTimeLabel !== null;
   const notesStayInTitle = markersOnMeta && (hasNotes || hasAttachments) && !hasOtherMeta && !deadlineOnMeta;
@@ -4212,7 +4212,7 @@ const TaskItemRow = React.memo(function TaskItem({
           <Text style={styles.scheduledLabel} numberOfLines={1}>{placeReminderLabel}</Text>
         </View>
       )}
-      {travelPending && !travelCompareModes && (
+      {travelPending && (
         <View style={styles.metaChip} accessibilityLabel="Checking travel time">
           <Ionicons name="navigate-outline" size={iconSize.xs} color={colors.textTertiary} />
           <Text style={[styles.scheduledLabel, { color: colors.textTertiary }]} numberOfLines={1}>
@@ -5233,6 +5233,18 @@ const TaskItemRow = React.memo(function TaskItem({
             <RotatingChevron open={travelOpen} size={iconSize.sm} color={colors.textSecondary} />
           </HoverTouchable>
         )
+      ) : travelPending && travelCompareModes ? (
+        // Holds the chevron's place while the estimates load, so the row
+        // doesn't swap its action buttons for it when they arrive.
+        !selectionMode && showActions && (
+          <View
+            style={[styles.travelFoldBtn, showAutoTab && styles.travelFoldBtnUnderTab, { opacity: 0.4 }]}
+            pointerEvents="none"
+            accessibilityLabel="Checking travel time"
+          >
+            <RotatingChevron open={false} size={iconSize.sm} color={colors.textSecondary} />
+          </View>
+        )
       ) : trailingActions}
 
       {showActions && (
@@ -5252,22 +5264,6 @@ const TaskItemRow = React.memo(function TaskItem({
         <SelectionDot selected={shownSelected} onPress={selectFromRow} />
       )}
 
-      {travelPending && travelCompareModes && (
-        <View style={styles.travelStrip} pointerEvents="none" accessibilityLabel="Checking travel time">
-          <SegmentedControl
-            label="Way of getting there"
-            value={null}
-            options={TRAVEL_MODES.map(mode => ({
-              value: mode,
-              label: '…',
-              icon: TRAVEL_CHOICE_ICONS[mode],
-              accessibilityLabel: TRAVEL_MODE_LABELS[mode],
-              disabled: true,
-            }))}
-            onChange={() => {}}
-          />
-        </View>
-      )}
       {/* Every way of getting there as one track, so the shortest is
           visible before leaving. The chosen one is raised; the others
           switch the event to them, and a tap on the chosen one opens the
