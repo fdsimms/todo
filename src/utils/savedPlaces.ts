@@ -186,6 +186,17 @@ export function suggestSavedPlaces(places: readonly SavedPlace[], query: string,
     .slice(0, limit);
 }
 
+/**
+ * Where to bias a place search: the place named "Home", else the first saved
+ * place with a pin, else null. A coordinate the person already saved, so a
+ * search needs no location permission.
+ */
+export function searchAnchor(places: readonly SavedPlace[]): { latitude: number; longitude: number } | null {
+  const pinned = places.filter(p => p.latitude !== null && p.longitude !== null);
+  const home = pinned.find(p => savedPlaceKey(p.name) === 'home') ?? pinned[0];
+  return home ? { latitude: home.latitude as number, longitude: home.longitude as number } : null;
+}
+
 export function readSavedPlaces(): SavedPlace[] {
   return parseSavedPlaces(dbGetSetting(SAVED_PLACES_KEY));
 }

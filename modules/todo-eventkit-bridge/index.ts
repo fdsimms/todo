@@ -21,7 +21,7 @@ interface TodoEventKitBridgeNativeModule {
   addListener?(event: 'onEventStoreChanged', listener: () => void): Subscription;
   externalIdentifiers(localIds: string[]): Promise<Record<string, string>>;
   eventsWithExternalIdentifier(externalId: string): Promise<unknown>;
-  searchPlaces?(query: string): Promise<unknown>;
+  searchPlaces?(query: string, latitude: number | null, longitude: number | null): Promise<unknown>;
   setStructuredLocation?(eventId: string, title: string, latitude: number, longitude: number): Promise<boolean>;
   estimateTravelTime?(
     eventId: string,
@@ -139,11 +139,22 @@ export async function eventsWithExternalIdentifier(externalId: string): Promise<
  * tested. Empty when the module is missing, the build predates this function,
  * or the call fails. It sends the query to Apple, so it is only ever called
  * through `searchPlaces` in src/services/placeSearch.ts, behind its setting.
+ * `near` biases the search to a region around that coordinate.
  */
-export async function searchPlacesRaw(query: string): Promise<unknown[]> {
+export async function searchPlacesRaw(
+  query: string,
+  near: { latitude: number; longitude: number } | null = null,
+): Promise<unknown[]> {
   if (!nativeModule || typeof nativeModule.searchPlaces !== 'function') return [];
   try {
-    const result = await nativeModule.searchPlaces(query);
+    let result: unknown;
+    try {
+      result = await nativeModule.searchPlaces(query, near?.latitude ?? null, near?.longitude ?? null);
+    } catch (error) {
+      // A build that predates the region argument takes the query alone.
+      if (!near) throw error;
+      result = await (nativeModule.searchPlaces as unknown as (q: string) => Promise<unknown>)(query);
+    }
     return Array.isArray(result) ? result : [];
   } catch (error) {
     console.warn('[todo-eventkit-bridge] place search failed', error);

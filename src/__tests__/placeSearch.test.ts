@@ -12,7 +12,12 @@ jest.mock('../store/useSettingsStore', () => ({
 }));
 jest.mock('../utils/demoState', () => ({ isDemoModeActive: jest.fn(() => false) }));
 const mockSearch = jest.fn();
-jest.mock('todo-eventkit-bridge', () => ({ searchPlacesRaw: (q: string) => mockSearch(q) }));
+jest.mock('todo-eventkit-bridge', () => ({ searchPlacesRaw: (q: string, near: unknown) => mockSearch(q, near) }));
+const mockSaved = jest.fn(() => [] as unknown[]);
+jest.mock('../db/database', () => ({
+  dbGetSetting: () => JSON.stringify(mockSaved()),
+  dbSetSetting: jest.fn(),
+}));
 
 const demoMock = isDemoModeActive as jest.MockedFunction<typeof isDemoModeActive>;
 
@@ -20,6 +25,7 @@ beforeEach(() => {
   settings.placeSuggestionsEnabled = true;
   demoMock.mockReturnValue(false);
   mockSearch.mockReset();
+  mockSaved.mockReturnValue([]);
   mockSearch.mockResolvedValue([{ name: "Joe's Pizza", address: '7 Carmine St', latitude: 40.7, longitude: -74 }]);
 });
 
@@ -27,7 +33,7 @@ it('asks Apple Maps and returns the parsed places', async () => {
   await expect(searchPlaces("  joe's pizza ")).resolves.toEqual([
     { name: "Joe's Pizza", address: '7 Carmine St', latitude: 40.7, longitude: -74 },
   ]);
-  expect(mockSearch).toHaveBeenCalledWith("joe's pizza");
+  expect(mockSearch).toHaveBeenCalledWith("joe's pizza", null);
 });
 
 it('sends nothing while the setting is off', async () => {
@@ -50,4 +56,15 @@ it('sends nothing for a query under three characters', async () => {
 it('returns nothing when the search fails', async () => {
   mockSearch.mockRejectedValue(new Error('offline'));
   await expect(searchPlaces("joe's pizza")).resolves.toEqual([]);
+});
+
+it('biases the search to a saved Home pin and lists the closest match first', async () => {
+  mockSaved.mockReturnValue([{ id: 'a', name: 'Home', text: '1 Main St', latitude: 40.67, longitude: -73.98, moodTag: false }]);
+  mockSearch.mockResolvedValue([
+    { name: 'Tend', address: 'Far Rd', latitude: 41.5, longitude: -73 },
+    { name: 'Tend', address: '215 Flatbush Ave', latitude: 40.68, longitude: -73.97 },
+  ]);
+  const found = await searchPlaces('tend');
+  expect(mockSearch).toHaveBeenCalledWith('tend', { latitude: 40.67, longitude: -73.98 });
+  expect(found[0].address).toBe('215 Flatbush Ave');
 });
