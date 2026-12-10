@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { BannerBar } from './BannerBar';
-import { useAboveFabBottom } from './Fab';
+import { useBesideFab } from './Fab';
 import { InlineAction } from './InlineAction';
 import { useAlarmStore } from '../store/useAlarmStore';
 import { useAlarmSwitchToastStore } from '../store/useAlarmSwitchToastStore';
@@ -16,7 +16,8 @@ const VISIBLE_MS = 5000;
  * the Alarms screen.
  */
 export function AlarmSwitchToast() {
-  const bottom = useAboveFabBottom();
+  // Beside the add button rather than above it, so the button stays in view while it's up.
+  const { bottom, edges } = useBesideFab();
   const live = useAlarmSwitchToastStore(s => s.current);
   const clear = useAlarmSwitchToastStore(s => s.clear);
   const { value: shown, leaving, onLeft } = useLingering(live);
@@ -42,6 +43,7 @@ export function AlarmSwitchToast() {
   return (
     <BannerBar
       bottom={bottom}
+      edges={edges}
       label={shown.message}
       liveRegion
       onDismiss={clear}
