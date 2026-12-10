@@ -713,7 +713,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/taskMoves.ts` — dropsTimeOfDayOnMove, DeloadBlocker, SOFT_DELOAD_BLOCKERS, isDateAnchored, deloadBlockerFor, wouldMissDeadline, dailyRepeatBlocker, deloadUpdates, scheduleMoveUpdates, PullForwardChoice, +1 more
 - `src/utils/taskReopen.ts` — reopenedTask, reopenBlockedByLater
 - `src/utils/taskRows.ts` — taskIndexById, taskById, withTaskReplaced, idsPresent, withRowsUpserted
-- `src/utils/taskSkip.ts` — reminderOnto, deadlineOnto, skipPatch
+- `src/utils/taskSkip.ts` — reminderOnto, deadlineOnto, skipPatch, skipLandsOn
 - `src/utils/taskSummary.ts` — SummaryPart, TaskSummaryInput, inSentence, buildTaskSummary
 - `src/utils/taskTypeFilter.ts` — TaskTypeFilter, TASK_TYPE_FILTERS, taskTypeFilterLabel, taskTypesOf, matchesTaskTypes, filterByTaskTypes, parseTaskTypeFilters
 - `src/utils/taskUpdate.ts` — CONTENT_FIELDS, hasLaterRows, SCHEDULE_FIELDS, QUOTA_SPAN_FIELDS, ROTATION_TARGET_FIELDS, derivedTargetCount, nextPinnedOrder, comparePinned, captureField, TaskUpdateContext, +2 more
