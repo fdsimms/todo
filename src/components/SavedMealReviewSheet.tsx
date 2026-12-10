@@ -5,6 +5,7 @@ import { SheetModal } from './SheetModal';
 import { SheetHeader } from './SheetHeader';
 import { SheetHeaderButton } from './SheetHeaderButton';
 import { InlineAction } from './InlineAction';
+import { HelpText } from './HelpText';
 import { LazySheet } from './LazySheet';
 import { FoodLogEntrySheet } from './FoodLogEntrySheet';
 import { TextField } from './TextField';
@@ -17,7 +18,7 @@ import { NumberPadAccessory, NUMBER_PAD_ACCESSORY_ID } from './NumberPadAccessor
 import { useAmountOperators } from '../hooks/useAmountOperators';
 import { useKeyboardInsetScroll } from '../hooks/useKeyboardInsetScroll';
 import { useColors } from '../theme/ThemeContext';
-import { border, font, fontWeight, iconSize, interaction, radius, spacing, type Colors } from '../theme';
+import { font, fontWeight, iconSize, interaction, radius, spacing, type Colors } from '../theme';
 import { useGroceryStore } from '../store/useGroceryStore';
 import { nutritionFor } from '../utils/foodNutrition';
 import { haptics } from '../utils/haptics';
@@ -175,11 +176,25 @@ export function SavedMealReviewSheet({ visible, meal, slot, at, onLog, onSaveCha
   const nextKey = useRef(0);
   /** Which meal this log lands in. Starts as the host's slot; picking one here never counts as an edit to the meal. */
   const [chosenSlot, setChosenSlot] = useState<MealSlot | null>(slot);
+  /**
+   * The foods the saved meal holds as far as this sheet knows: what it opened
+   * with, then what "Save changes" wrote. Changes are measured against this,
+   * not against the `meal` prop, because the prop is the live copy
+   * (`useCurrentSavedMeals` re-measures each food against the catalog), so right
+   * after a save it can still differ from the items just written. Compared
+   * against that, the sheet kept offering to save and warned about discarding
+   * changes that were already saved.
+   */
+  const [baseline, setBaseline] = useState<SavedMealItem[]>(meal.items);
+  /** Whether the last "Save changes" has not been followed by another edit, so the sheet can say it worked. */
+  const [justSaved, setJustSaved] = useState(false);
 
   // Seeded each time the sheet opens, or when it is opened on another meal.
   useEffect(() => {
     if (!visible) return;
     setLines(reviewLinesFor(meal));
+    setBaseline(meal.items);
+    setJustSaved(false);
     setDrafts({});
     setErrors({});
     setUnits({});
@@ -350,7 +365,7 @@ export function SavedMealReviewSheet({ visible, meal, slot, at, onLog, onSaveCha
   const kept = lines.filter(l => !l.removed);
   const calories = reviewedCalories(lines);
   const hasPending = Object.keys(drafts).length > 0;
-  const changed = reviewChanged(meal, lines) || hasPending;
+  const changed = reviewChanged({ ...meal, items: baseline }, lines) || hasPending;
 
   /**
    * The first amount the person changed in this sheet that reads like a weight
@@ -360,7 +375,7 @@ export function SavedMealReviewSheet({ visible, meal, slot, at, onLog, onSaveCha
   const firstLargeAmount = (settled: ReviewLine[]) => {
     for (const line of settled) {
       if (line.removed) continue;
-      const original = line.fromMeal ? meal.items[Number(line.key.slice('item-'.length))] : undefined;
+      const original = line.fromMeal ? baseline[Number(line.key.slice('item-'.length))] : undefined;
       if (original && original.quantity === line.item.quantity) continue;
       const panel = panelFor(line.item);
       const warning = panel ? largeAmountWarning(panel, line.item.quantity, line.item.label) : null;
@@ -387,7 +402,9 @@ export function SavedMealReviewSheet({ visible, meal, slot, at, onLog, onSaveCha
     const save = () => {
       if (onSaveChanges(items)) {
         haptics.success();
+        setBaseline(items);
         setLines(reviewLinesFor({ ...meal, items }));
+        setJustSaved(true);
       }
     };
     const large = firstLargeAmount(settled);
@@ -703,38 +720,54 @@ export function SavedMealReviewSheet({ visible, meal, slot, at, onLog, onSaveCha
             />
           </View>
 
-          <View style={styles.summary}>
-            <Ionicons name="flame-outline" size={iconSize.sm} color={colors.textSecondary} />
-            <Text style={styles.summaryText}>
-              {kept.length} {kept.length === 1 ? 'food' : 'foods'}
-              {calories !== null ? ` · ${calories} cal` : ''}
-            </Text>
-          </View>
-
-          <View style={styles.renameRow}>
-            <InlineAction
-              label="Rename meal"
-              icon="pencil-outline"
-              variant="neutral"
-              surface="page"
-              onPress={() => { haptics.tap(); renameMeal(); }}
-            />
-          </View>
-
-          {changed && kept.length > 0 && (
-            <View style={styles.saveBack}>
-              <InlineAction
-                label="Save changes to this meal"
-                icon="bookmark-outline"
-                variant="neutral"
-                surface="page"
-                onPress={handleSaveChanges}
-              />
-              <Text style={styles.saveBackHint}>
-                Replaces the foods, names and amounts in “{meal.name}” with the ones above. Nothing is logged.
-              </Text>
+          <Text style={styles.sectionLabel}>THIS LOG</Text>
+          <View style={styles.factsCard}>
+            <View style={styles.factRow}>
+              <Text style={styles.factLabel}>Foods</Text>
+              <Text style={styles.factValue}>{kept.length}</Text>
             </View>
-          )}
+            {calories !== null && (
+              <View style={styles.factRow}>
+                <Text style={styles.factLabel}>Calories</Text>
+                <Text style={styles.factValue}>{calories} cal</Text>
+              </View>
+            )}
+          </View>
+
+          <Text style={styles.sectionLabel}>SAVED MEAL</Text>
+          <View style={styles.mealCard}>
+            <Text style={styles.mealName}>{meal.name}</Text>
+            <View style={styles.mealActions}>
+              <InlineAction
+                label="Rename"
+                icon="pencil-outline"
+                variant="neutral"
+                onPress={() => { haptics.tap(); renameMeal(); }}
+                accessibilityLabel={`Rename ${meal.name}`}
+              />
+              {changed && kept.length > 0 && (
+                <InlineAction
+                  label="Update saved meal"
+                  onPress={handleSaveChanges}
+                  accessibilityLabel={`Update ${meal.name} with the foods and amounts above`}
+                />
+              )}
+            </View>
+            {changed && kept.length > 0 && (
+              <HelpText style={styles.mealHint}>
+                Replaces the foods and amounts in this saved meal with the ones above. Nothing is logged.
+              </HelpText>
+            )}
+            {!changed && justSaved && (
+              <View accessible accessibilityLiveRegion="polite">
+                <View style={styles.savedRow}>
+                  <Ionicons name="checkmark" size={iconSize.sm} color={colors.greenText} />
+                  <Text style={styles.savedText}>Saved to this meal</Text>
+                </View>
+                <HelpText style={styles.mealHint}>Next time you log it, these foods and amounts are used.</HelpText>
+              </View>
+            )}
+          </View>
         </ScrollView>
 
         {/* Inside this sheet's Modal, not beside it: see the note on `overlays` in FoodLogEntrySheet. */}
@@ -810,17 +843,33 @@ function makeStyles(colors: Colors) {
     choiceText: { color: colors.text, fontSize: font.sm, fontWeight: fontWeight.medium },
     actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.smd },
     addRow: { flexDirection: 'row', marginTop: spacing.smd, marginBottom: spacing.lg },
-    summary: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: spacing.xsm,
-      paddingTop: spacing.smd,
-      borderTopWidth: border.hairline,
-      borderTopColor: colors.separator,
+    sectionLabel: {
+      color: colors.textSecondary,
+      fontSize: font.xs,
+      fontWeight: fontWeight.semibold,
+      letterSpacing: 0.8,
+      marginBottom: spacing.sm,
     },
-    summaryText: { color: colors.textSecondary, fontSize: font.sm },
-    renameRow: { flexDirection: 'row', marginTop: spacing.smd },
-    saveBack: { marginTop: spacing.md, alignItems: 'flex-start' },
-    saveBackHint: { color: colors.textSecondary, fontSize: font.sm, marginTop: spacing.xs },
+    factsCard: {
+      backgroundColor: colors.bgSecondary,
+      borderRadius: radius.md,
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.sm,
+      marginBottom: spacing.lg,
+    },
+    factRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: spacing.xs },
+    factLabel: { color: colors.textSecondary, fontSize: font.md },
+    factValue: { color: colors.text, fontSize: font.md },
+    mealCard: {
+      backgroundColor: colors.bgSecondary,
+      borderRadius: radius.md,
+      padding: spacing.md,
+      marginBottom: spacing.md,
+    },
+    mealName: { color: colors.text, fontSize: font.md, fontWeight: fontWeight.medium },
+    mealActions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.smd },
+    mealHint: { color: colors.textSecondary, fontSize: font.sm, marginTop: spacing.sm },
+    savedRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xsm, marginTop: spacing.smd },
+    savedText: { color: colors.greenText, fontSize: font.md, fontWeight: fontWeight.semibold },
   });
 }
