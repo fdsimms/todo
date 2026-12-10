@@ -693,6 +693,16 @@ export interface SavedMealItem {
    * backups carry it with no migration. Set by the MCP's `save_meal`.
    */
   extra?: Partial<Record<NutrientKey, number>> | null;
+  /**
+   * The name of the either/or this food is one option of ("Broth"). Foods
+   * sharing a name are alternatives: logging the meal asks which one was had
+   * and writes only that one (`savedMealChoice.ts`). Absent for an ordinary
+   * food, and ignored when it is the only one under its name.
+   *
+   * Optional and inside the `items` JSON blob, like `extra`, so sync and
+   * backups carry it with no migration.
+   */
+  choice?: string | null;
 }
 
 /**

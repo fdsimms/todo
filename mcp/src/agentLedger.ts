@@ -837,8 +837,8 @@ export function withAgentLedger(replica: Replica, record: (entries: AgentLedgerE
       return entry;
     },
 
-    logSavedMeal(id, slot, at) {
-      const entries = replica.logSavedMeal(id, slot, at);
+    logSavedMeal(id, slot, at, picks) {
+      const entries = replica.logSavedMeal(id, slot, at, picks);
       for (const entry of entries) log({ action: 'created', subject: 'food', title: entry.label, taskId: null, recordId: entry.id, note: `Log "${entry.label}"${entry.quantity ? ` (${entry.quantity})` : ''} from a saved meal${entry.slot ? ` for ${entry.slot}` : ''} on ${entry.dayKey}` });
       return entries;
     },

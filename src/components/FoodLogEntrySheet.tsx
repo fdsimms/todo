@@ -101,6 +101,7 @@ import {
   usualSavedMeals,
 } from '../utils/foodLogRecents';
 import { haptics } from '../utils/haptics';
+import { hasChoices } from '../utils/savedMealChoice';
 import type { PantryReviewAnswer } from '../utils/pantryReview';
 import { PantryAnswerField } from './PantryAnswerField';
 import { unfixableQuantityReason, weighableLine, type LineWeighing } from '../utils/ingredientGrams';
@@ -2311,7 +2312,11 @@ export function FoodLogEntrySheet({
             <HoverTouchable
               style={styles.helpingAdd}
               activeOpacity={interaction.activeOpacity}
-              onPress={() => { haptics.success(); Keyboard.dismiss(); onLogSavedMeal?.(meal, chosenSlot); }}
+              onPress={() => {
+                // A meal with an either/or has a question in it, which the review sheet asks.
+                if (hasChoices(meal)) { haptics.tap(); Keyboard.dismiss(); onPickSavedMeal?.(meal); return; }
+                haptics.success(); Keyboard.dismiss(); onLogSavedMeal?.(meal, chosenSlot);
+              }}
               accessibilityRole="button"
               accessibilityLabel={`Log ${meal.name} as saved, ${meta}`}
             >

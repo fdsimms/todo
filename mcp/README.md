@@ -172,8 +172,8 @@ only the fallback until the first sync.
 | `list_saved_meals` | Foods the person logs together under one name, each with the figures it logs now and the meal's total. |
 | `move_food_entry` / `duplicate_food_entry` | **Write.** Moves an entry to another day (not once it is in Apple Health), or logs it again; the copy can take `grams` or `quantity` and is re-measured from the food's record. |
 | `log_recipe` | **Write.** Logs a helping of a saved recipe by `grams` on the plate (against the dish's cooked weight) or by `servings`, with the recipe's own figures rather than an estimate; keeps the link to the recipe, so `refresh_dish_entry` can recalculate it. Refused, with the reason, for a recipe with no cooked weight (grams), an unanswered either/or pair, or too few ingredients with known nutrition. |
-| `save_meal_from_entries` / `log_saved_meal` / `delete_saved_meal` | **Write.** Saves entries as a meal, logs a saved meal in one go, or deletes one. |
-| `save_meal` | **Write.** Saves foods as a meal without logging them first (a catalog item at an amount, a recipe, or a described food), or replaces a saved meal's foods. Catalog items and recipes follow their panels; `extra` adds what a food is made up with (the water a broth base goes into). |
+| `save_meal_from_entries` / `log_saved_meal` / `delete_saved_meal` | **Write.** Saves entries as a meal, logs a saved meal in one go (with `picks` for a meal that has either/or foods), or deletes one. |
+| `save_meal` | **Write.** Saves foods as a meal without logging them first (a catalog item at an amount, a recipe, or a described food), or replaces a saved meal's foods. Catalog items and recipes follow their panels; `extra` adds what a food is made up with (the water a broth base goes into); `choice` makes foods options of one either/or. |
 | `set_nutrition_targets` | **Write.** The daily figures the food log reads totals against, only as the person gives them. |
 | `list_mood_logs` | Mood check-ins: rating, symptoms, context tags, notes. |
 | `list_medication_logs` | Doses recorded, scheduled and as-needed, plus the limit and supply set for each medication (`limitsAndSupply`). |

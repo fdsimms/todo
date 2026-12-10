@@ -160,11 +160,17 @@ export function LogMealEntrySheet() {
    */
   const logSaved = (meal: SavedMeal, slot: MealSlot | null) => {
     if (!pending) return;
-    logSavedMeal(meal, slot ?? pending.slot, mealInstant(pending.dayKey), { mealPlanEntryId });
+    logSavedMeal(meal, slot ?? pending.slot, mealInstant(pending.dayKey), { mealPlanEntryId, taskId: pending.taskId, servings: pending.servings });
     setSavedMealsOpen(false);
     setReviewMealId(null);
     setPending(null);
   };
+
+  // A task that logs a meal with an either/or nobody answered asks on that
+  // meal's own log sheet, in place of the search sheet. The meal is read from
+  // the store each time, so a deleted one falls back to the search.
+  const taskMeal = pending?.savedMealId ? savedMeals.find(m => m.id === pending.savedMealId) ?? null : null;
+  const shownTaskMeal = useSheetSubject(taskMeal);
 
   const savedMealReview = (host: 'list' | 'search') => shownReviewMeal && (
     <SavedMealReviewSheet
@@ -180,8 +186,22 @@ export function LogMealEntrySheet() {
   );
 
   return (
+    <>
+    {shownTaskMeal && (
+      <SavedMealReviewSheet
+        visible={taskMeal !== null && !pendingFinishLeftoverId}
+        meal={shownTaskMeal}
+        slot={pending?.slot ?? null}
+        at={pending ? mealInstant(pending.dayKey) : new Date()}
+        servings={pending?.servings}
+        onLog={(items, chosenSlot) => logSaved({ ...shownTaskMeal, items }, chosenSlot)}
+        onSaveChanges={items => replaceSavedMealItems(shownTaskMeal.id, items)}
+        onRenameMeal={name => renameSavedMeal(shownTaskMeal.id, name)}
+        onClose={() => setPending(null)}
+      />
+    )}
     <FoodLogEntrySheet
-        visible={!!pending && !pendingFinishLeftoverId}
+        visible={!!pending && !pendingFinishLeftoverId && taskMeal === null}
         slot={pending?.slot ?? null}
         at={pending ? mealInstant(pending.dayKey) : new Date()}
         initialQuery={pending?.label ?? ''}
@@ -230,5 +250,6 @@ export function LogMealEntrySheet() {
           </>
         }
     />
+    </>
   );
 }

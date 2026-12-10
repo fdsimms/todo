@@ -213,6 +213,17 @@ export interface PendingManualMealLog {
   dayKey: string;
   /** The planned meal this came from, so the entry it logs can point back at it. */
   mealPlanEntryId: string | null;
+  /**
+   * A saved meal to open for review instead of the search sheet: a task that
+   * logs a meal with an either/or nobody answered (a tick on the checkbox, a
+   * widget tap, a meal with several choices) asks the choices on the meal's own
+   * log sheet. Falls back to the search sheet when the meal has been deleted.
+   */
+  savedMealId?: string;
+  /** The task whose tick raised this, stamped on what a saved-meal review logs so un-completing the task takes it back. */
+  taskId?: string;
+  /** With `savedMealId`: how many times the meal is logged (`Task.logSavedMealServings`). Absent logs it once. */
+  servings?: number;
 }
 
 /**

@@ -10607,6 +10607,9 @@ function rowToSavedMeal(row: Record<string, unknown>): SavedMeal | null {
             // nutrient keys with a finite figure are kept, and none reads as
             // absent, which is every meal saved before it existed.
             ...savedMealExtraOf(r.extra),
+            // The either/or the food is one option of (`SavedMealItem.choice`).
+            // Absent on every meal saved before it existed.
+            ...(typeof r.choice === 'string' && r.choice.trim() ? { choice: r.choice } : {}),
           };
         })
         .filter((i): i is SavedMealItem => i !== null);

@@ -32,6 +32,7 @@
  * Suggestions, not verdicts: the result never says the person is doing it
  * wrong, and the server instructions tell the agent the same.
  */
+import { hasChoices } from '../../src/utils/savedMealChoice';
 import { likelyRoutineCopies } from '../../src/utils/routineVersions';
 import { slotInInUse } from '../../src/utils/slotIn';
 import type { Task } from '../../src/types';
@@ -513,6 +514,19 @@ export const ADOPTION_CHECKS: readonly AdoptionCheck[] = [
       const pushed = open.filter(t => (t.postponeCount ?? 0) >= 2);
       return pushed.length >= 3
         ? `${pushed.length} open tasks have been moved to a later day by hand twice or more, and nothing is set to wait for a lighter day.`
+        : null;
+    },
+  },
+  {
+    id: 'meal_choices',
+    title: 'Either/or foods in a saved meal',
+    benefit: 'A saved meal can hold several foods as options of one choice (which broth, which milk). Logging it, or ticking a task that logs it, asks which one you had and logs only that food.',
+    kitchen: true,
+    since: '2026-12-10',
+    evidence: ({ replica }) => {
+      const meals = replica.savedMeals();
+      return meals.length >= 3 && meals.every(m => !hasChoices(m))
+        ? `${meals.length} saved meals exist and none has an either/or food in it.`
         : null;
     },
   },

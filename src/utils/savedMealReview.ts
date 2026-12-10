@@ -4,11 +4,11 @@ import {
   estimateAmountPatch,
   foodLogEntryEdit,
   remeasureEntry,
-  savedMealCalories,
   wholeEstimate,
 } from './foodLog';
 import { OUT_OF_IT_UNTIL } from './grocerySuggest';
 import { savedMealItemAsEntry, withExtraAmounts } from './savedMealItem';
+import { choiceKey, choiceLabel, withoutChoice } from './savedMealChoice';
 
 /**
  * Looking over a saved meal before it is logged: change an amount, drop a food,
@@ -140,9 +140,36 @@ function withMeasurement(
   };
 }
 
-/** A line with its food swapped for another, which comes in as its own new row. */
+/**
+ * A line with its food swapped for another, which comes in as its own new row.
+ * The swapped food keeps the either/or the old one was an option of: replacing
+ * one broth with another is still one of the broths.
+ */
 export function replaceLine(lines: ReviewLine[], key: string, item: SavedMealItem, newKey: string): ReviewLine[] {
-  return lines.map(l => (l.key === key ? { key: newKey, item, removed: false, fromMeal: false } : l));
+  return lines.map(l => {
+    if (l.key !== key) return l;
+    const choice = l.item.choice;
+    return { key: newKey, item: choice ? { ...item, choice } : item, removed: false, fromMeal: false };
+  });
+}
+
+/**
+ * A food added as another option beside a line's, under an either/or name
+ * (`savedMealChoice.ts`). The line it sits beside joins the group too, which is
+ * how a group starts, and the new food comes in straight after it.
+ */
+export function addOptionLine(lines: ReviewLine[], key: string, item: SavedMealItem, newKey: string, label: string): ReviewLine[] {
+  const at = lines.findIndex(l => l.key === key);
+  if (at < 0) return lines;
+  const name = choiceLabel(label);
+  const next = lines.map((l, i) => (i === at ? { ...l, item: { ...l.item, choice: name } } : l));
+  next.splice(at + 1, 0, { key: newKey, item: { ...item, choice: name }, removed: false, fromMeal: false });
+  return next;
+}
+
+/** A line taken out of its either/or ("Not a choice"), its food left as it is. */
+export function clearLineChoice(lines: ReviewLine[], key: string): ReviewLine[] {
+  return lines.map(l => (l.key === key ? { ...l, item: withoutChoice(l.item) } : l));
 }
 
 /** A food added to the end. */
@@ -166,11 +193,6 @@ export function reviewedItems(lines: readonly ReviewLine[]): SavedMealItem[] {
   return lines.filter(l => !l.removed).map(l => l.item);
 }
 
-/** The calories of what will be logged, or null when no kept item states any. */
-export function reviewedCalories(lines: readonly ReviewLine[]): number | null {
-  return savedMealCalories(reviewedItems(lines));
-}
-
 /**
  * Whether the items are the same helpings in the same order. Compared on what
  * a log would write (label, links, amount, weight, figures), so it answers
@@ -186,6 +208,7 @@ function sameItem(a: SavedMealItem, b: SavedMealItem): boolean {
     && a.recipeId === b.recipeId
     && a.itemId === b.itemId
     && a.productId === b.productId
+    && choiceKey(a.choice ?? '') === choiceKey(b.choice ?? '')
     && a.quantity === b.quantity
     && a.grams === b.grams
     && JSON.stringify(a.nutrition) === JSON.stringify(b.nutrition)

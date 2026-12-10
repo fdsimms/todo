@@ -116,6 +116,7 @@ import { parseTaskFieldDefaults } from '../../src/utils/taskFieldDefaults';
 import { listItemFinder, sectionListPatch } from '../../src/utils/listMode';
 import { rotationItemFromInput, rotationMemberTitle, rotationMembers } from '../../src/utils/rotation';
 import { programVersionsOf, routineVersionsOf } from '../../src/utils/routineVersions';
+import { picksFromLabels, resolveChoices } from '../../src/utils/savedMealChoice';
 import { sunAnchorHHMM } from '../../src/utils/sunTimes';
 import { SERVER_SHARING_KEY_PREFIX, type ServerSharing } from '../../src/db/syncTracking';
 import type { AwaySpan } from '../../src/utils/awayDates';
@@ -1655,7 +1656,7 @@ export interface Replica {
    */
   saveMeal(input: { id?: string; name?: string; items: SavedMeal['items'] }): { meal: SavedMeal; created: boolean };
   /** Log every food in a saved meal at one moment and meal, as tapping it in the food log does. */
-  logSavedMeal(id: string, slot: MealSlot | null, at: Date): FoodLogEntry[];
+  logSavedMeal(id: string, slot: MealSlot | null, at: Date, picks?: Record<string, string>): FoodLogEntry[];
   deleteSavedMeal(id: string): SavedMeal;
   /** The daily figures the food log's totals are read against, as the person set them. */
   nutritionTargets(): Partial<Record<NutrientKey, number>>;
@@ -6063,11 +6064,17 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
       return { meal, created: true };
     },
 
-    logSavedMeal(id: string, slot: MealSlot | null, at: Date): FoodLogEntry[] {
+    logSavedMeal(id: string, slot: MealSlot | null, at: Date, named: Record<string, string> = {}): FoodLogEntry[] {
       const saved = db.dbGetSavedMeals().find(m => m.id === id);
       if (!saved) throw new Error(`No saved meal with id ${id}.`);
+      // Which food of each either/or was had, refused rather than defaulted
+      // (`savedMealChoice.ts`), as the app's `logMeal` does.
+      const chosen = picksFromLabels(saved.items, named);
+      if (!chosen.ok) throw new Error(chosen.reason);
+      const answered = resolveChoices(saved.items, chosen.picks);
+      if (!answered.ok) throw new Error('Pick one option for each choice in this meal.');
       // Each food as it stands now, as the app's `logMeal` measures it.
-      const meal = savedMealFigures().currentSavedMeal(saved, savedMealSourcesNow(), at);
+      const meal = savedMealFigures().currentSavedMeal({ ...saved, items: answered.items }, savedMealSourcesNow(), at);
       const written: FoodLogEntry[] = [];
       db.dbTransaction(() => {
         for (const item of meal.items) {

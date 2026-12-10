@@ -1201,6 +1201,30 @@ has lost its servings count or asks an either/or) logs the figures it was saved 
 read the same function (`useCurrentSavedMeals`), so the calories a row shows are the ones it logs,
 and a task's servings multiply the measured meal rather than the stored one.
 
+### A saved meal can hold either/or foods, and an unanswered one is never defaulted
+
+`SavedMealItem.choice` names an either/or ("Broth"): the foods sharing a name are alternatives, and
+a log writes only the one that was had (`savedMealChoice.ts`, `resolveChoices`). It rides inside the
+`items` JSON blob like `extra`, so it needs no migration, and `rowToSavedMeal` has to name it or it
+is dropped on read. The name is the group, the way a recipe's `choiceGroup` is a label, and one food
+left under a name is an ordinary food.
+
+**A choice nobody answered logs nothing**, the rule `itemEither.ts` holds for an either-one pair.
+`logMeal` returns no entries without a pick for every group, so a caller that can't ask goes to the
+review sheet: the saved meals list and the add sheet's plus button check `hasChoices`, and the
+review sheet keeps Log off until each group has a pick. A group is also answered with "None of these"
+(`NO_OPTION`: no broth today), which is an answer and logs nothing from it. A task's tick with no
+chip tapped (the checkbox, a widget tap, a meal with several choices) opens that meal's own log
+sheet in place of the search (`PendingManualMealLog.savedMealId`, hosted in `LogMealEntrySheet`),
+carrying the task's servings and stamping the task on what it logs, so un-completing the task takes
+it back. A deleted meal still falls back to the search. The picks are per log and never saved to the
+meal.
+
+The task row shows the options as chips only when the meal has exactly one choice
+(`singleChoiceGroup`); a tap carries the pick on the ordinary completion (`savedMealPicks`). A meal
+with two or more choices is answered in the review sheet. The MCP names its picks by label
+(`picksFromLabels`) and refuses with the options listed.
+
 ### A photo of the plate is a description in another form
 
 The Meal mode of the add sheet's camera ("Scan or photograph", `FoodCameraSheet`) sends a photo to the same

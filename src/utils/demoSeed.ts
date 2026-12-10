@@ -3212,6 +3212,24 @@ function seedFoodLog(today: Date): void {
         });
       }
     }
+    // SavedMealItem.choice: the same two foods as options of one either/or, so
+    // logging the meal asks which one was had. The task shows each option as a
+    // chip, and is left live and never completed like the breakfast task above.
+    if (savedMealItems.length > 1) {
+      const dairy = useSavedMealsStore.getState().addMeal(
+        'Breakfast dairy',
+        savedMealItems.map(item => ({ ...item, choice: 'Dairy' })),
+      );
+      if (dairy) {
+        useTaskStore.getState().addTask({
+          title: 'Have my breakfast dairy',
+          category: 'Health',
+          dueDate: today.toISOString(),
+          logMealSlot: 'breakfast',
+          logSavedMealId: dairy.id,
+        });
+      }
+    }
     // A measured dose (grams), which the row steps in place like a count of
     // tablets does. Live and never completed, like the breakfast task.
     useTaskStore.getState().addTask({

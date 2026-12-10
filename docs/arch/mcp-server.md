@@ -1385,7 +1385,9 @@ recipe as it measures now (`currentSavedMeal`, `savedMealFigures.ts`), the same 
 the ones it was saved with (`figures: "as saved"`). `save_meal` builds a meal from foods rather than
 entries (or replaces a meal's foods): it measures each catalog item or recipe through that same
 function, so a food it saves is one the meal can log, and refuses an amount that can't be measured.
-`extra` on a catalog food is added on top every time it is measured (`SavedMealItem.extra`), for what
+`choice` on a food makes it one option of an either/or (`SavedMealItem.choice`), and `log_saved_meal`
+takes `picks` (a choice's name to the option's label) and refuses without one, never defaulting
+(`picksFromLabels`, `docs/arch/health-data.md`). `extra` on a catalog food is added on top every time it is measured (`SavedMealItem.extra`), for what
 it is made up with, since a water-only line would log as a second water entry for the day. Every new food row is flagged `healthWritePending`, as `log_food`'s is.
 `set_nutrition_targets` goes through the settings store's own setters and checks each figure against
 the Settings stepper's range (`NUTRITION_TARGET_RANGES`); `list_food_log` returns the targets. The

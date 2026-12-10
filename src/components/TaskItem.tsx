@@ -89,6 +89,8 @@ import { completionLogChips } from '../utils/completionLogChip';
 import { TaskDoseSheet } from './TaskDoseSheet';
 import { DoseStepper } from './DoseStepper';
 import { ServingsStepper } from './ServingsStepper';
+import { SavedMealChoiceChips } from './SavedMealChoiceChips';
+import { singleChoiceGroup, type ChoicePicks } from '../utils/savedMealChoice';
 import { useSavedMealsStore } from '../store/useSavedMealsStore';
 import { describeTaskRecurrence } from '../utils/recurrenceLabels';
 import { activeChainStep, chainPreview, isChainFinish, chainStepAdvancesInPlace, nextChainStep } from '../utils/chain';
@@ -1483,10 +1485,13 @@ const TaskItemRow = React.memo(function TaskItem({
     pendingReasoningRef.current = undefined;
     const outcome = pendingOutcomeRef.current;
     pendingOutcomeRef.current = undefined;
+    const savedMealPicks = savedMealPicksRef.current;
+    savedMealPicksRef.current = undefined;
     completeTask(task.id, {
       ...(deliverableValue !== undefined ? { deliverableValue, deliverableReasoning } : {}),
       ...(autoCompletedRef.current ? { autoCompleted: true } : {}),
       ...(missionDoneRef.current ? { missionDone: true } : {}),
+      ...(savedMealPicks ? { savedMealPicks } : {}),
       ...outcome,
     });
   }, []);
@@ -2143,8 +2148,17 @@ const TaskItemRow = React.memo(function TaskItem({
   const mountedCompleted = useRef(task.completed);
   const holdLogChips = completing && task.completed && !mountedCompleted.current;
   const logChips = completionLogChips(holdLogChips ? { ...task, completed: false } : task, mealLogPromptEnabled);
-  const savedMealName = useSavedMealsStore(st =>
-    task.logSavedMealId ? st.meals.find(m => m.id === task.logSavedMealId)?.name ?? 'saved meal' : 'saved meal');
+  const savedMeal = useSavedMealsStore(st =>
+    task.logSavedMealId ? st.meals.find(m => m.id === task.logSavedMealId) ?? null : null);
+  const savedMealName = savedMeal?.name ?? 'saved meal';
+  // A saved meal with one either/or asks which food was had on the row itself:
+  // each option is a chip, and tapping one completes the task with that pick.
+  // Two or more questions go to the manual offer the tick falls back to.
+  const mealChoice = useMemo(
+    () => (savedMeal && !task.completed ? singleChoiceGroup(savedMeal) : null),
+    [savedMeal, task.completed],
+  );
+  const savedMealPicksRef = useRef<ChoicePicks | undefined>(undefined);
 
   const slipped = isNegative && isFailedToday(task, getCurrentDayStart());
   const slipsLoggedToday = isNegative ? slipsToday(task, getCurrentDayStart()) : 0;
@@ -2798,11 +2812,14 @@ const TaskItemRow = React.memo(function TaskItem({
         // since the store masks a held completion as incomplete (see
         // withHeldCompletions) and the row would render as ordinary work again.
         setAwaitingCollapse(true);
+        const savedMealPicks = savedMealPicksRef.current;
+        savedMealPicksRef.current = undefined;
         completeTask(task.id, {
           ...(deliverableValue !== undefined ? { deliverableValue, deliverableReasoning } : {}),
           ...(logEarly ? { logEarly: true } : {}),
           ...(autoCompletedRef.current ? { autoCompleted: true } : {}),
           ...(missionDoneRef.current ? { missionDone: true } : {}),
+          ...(savedMealPicks ? { savedMealPicks } : {}),
           ...outcome,
         });
         endQuotaHold();
@@ -3626,7 +3643,7 @@ const TaskItemRow = React.memo(function TaskItem({
   // markers. The notes icon alone is a bare glyph, so it never takes a line
   // of its own (see `notesStayInTitle`).
   const penaltyLabel = penaltyChipLabel(task, penaltyShieldEnabled);
-  const hasOtherMeta = logChips.length > 0 || penaltyLabel !== null || morning !== null || isQuota || supplyLabel !== null || timed || healthLabel !== null || mealSlot !== null || plannedMeals !== undefined || quietDays !== null || missingCount !== null || eventTaskContext !== null || onCallSwap !== null || windowActive || windowExpired || (showStreakChip && !nutrientRow) || isDrifting || bountyCoins > 0 || guardTitle !== null || waitingCount > 0 || !!blockerTitle || notNeeded || !!waitingPersonName || autoScheduled || scheduledIso !== null || weatherWaitText !== null || slotInText !== null || reminderTimeLabel !== null || (travelNote !== null && travelOptions.length === 0) || frankiMinutes !== null || travelDisruption !== null || leavePrep !== null || hoursUnlockTime !== null || !!task.followUpTaskSourceTitle || (showGroup && groupTitle) || !!chainName || (showProject && projectTitle) || (showCategory && task.category) || subtaskCount > 0 || task.generatedKind === 'calendarReview' || task.generatedKind === 'eventDetails' || placeReminderLabel !== null;
+  const hasOtherMeta = logChips.length > 0 || mealChoice !== null || penaltyLabel !== null || morning !== null || isQuota || supplyLabel !== null || timed || healthLabel !== null || mealSlot !== null || plannedMeals !== undefined || quietDays !== null || missingCount !== null || eventTaskContext !== null || onCallSwap !== null || windowActive || windowExpired || (showStreakChip && !nutrientRow) || isDrifting || bountyCoins > 0 || guardTitle !== null || waitingCount > 0 || !!blockerTitle || notNeeded || !!waitingPersonName || autoScheduled || scheduledIso !== null || weatherWaitText !== null || slotInText !== null || reminderTimeLabel !== null || (travelNote !== null && travelOptions.length === 0) || frankiMinutes !== null || travelDisruption !== null || leavePrep !== null || hoursUnlockTime !== null || !!task.followUpTaskSourceTitle || (showGroup && groupTitle) || !!chainName || (showProject && projectTitle) || (showCategory && task.category) || subtaskCount > 0 || task.generatedKind === 'calendarReview' || task.generatedKind === 'eventDetails' || placeReminderLabel !== null;
   const deadlineOnMeta = markersOnMeta && deadlineDays !== null;
   // A task the app wrote by itself says so on its row, in a tab on the card's
   // top-left corner (see `autoTab` in the styles). Only a small sparkle inside
@@ -4318,6 +4335,24 @@ const TaskItemRow = React.memo(function TaskItem({
           {chip.editable && <Ionicons name="chevron-down" size={iconSize.xs} color={colors.accentText} />}
         </HoverTouchable>
       ))}
+      {mealChoice && savedMeal && (
+        <SavedMealChoiceChips
+          meal={savedMeal}
+          group={mealChoice}
+          disabled={holdLogChips || completing}
+          onPick={index => {
+            // The pick rides on the same completion a tick runs, so the row
+            // leaves the way any other does. Set before it starts, since the
+            // completion reads it when the send-off finishes.
+            savedMealPicksRef.current = { [mealChoice.key]: index };
+            // A tap that didn't start a completion (the task has to be answered
+            // or unlocked first) must not leave its pick for a later checkbox tap.
+            void handleComplete().finally(() => {
+              if (!completingRef.current) savedMealPicksRef.current = undefined;
+            });
+          }}
+        />
+      )}
       {mealSlot !== null && (
         <View style={styles.metaChip}>
           <Ionicons

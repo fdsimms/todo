@@ -274,6 +274,7 @@ import { hasLogOnDay, hasLoggedSince, ratedLogs } from '../utils/moodLog';
 import { useFoodLogStore } from './useFoodLogStore';
 import { useSavedMealsStore } from './useSavedMealsStore';
 import { savedMealServings } from '../utils/savedMealScale';
+import { resolveChoices, type ChoicePicks } from '../utils/savedMealChoice';
 import { usePendingEstimateStore } from './usePendingEstimateStore';
 import { usePendingRecipeEstimateStore } from './usePendingRecipeEstimateStore';
 import { useMoodStore } from './useMoodStore';
@@ -2364,6 +2365,13 @@ interface TaskStore extends UndoHistoryActions {
      * fresh id, so a medication read as taken twice after sync.
      */
     swept?: boolean;
+    /**
+     * Which food of each either/or in the task's saved meal was had
+     * (`savedMealChoice.ts`), from a chip tapped on the row. Without an answer
+     * for every choice the tick logs nothing by itself and falls through to
+     * the manual "what did you eat" offer, never a default pick.
+     */
+    savedMealPicks?: ChoicePicks;
   }) => void;
   uncompleteTask: (id: string) => void;
   /**
@@ -5268,8 +5276,13 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
       const eatenEntryId = generatedSourceOf(task, 'mealCook') ? null : cookedEntryId;
       const loggableEntryId = eatenEntryId ?? logNudgeEntryId;
       const loggable = loggableEntryId ? dbGetMealPlanEntry(loggableEntryId) : null;
-      const loggedSavedMeal = !loggable && task.logSavedMealId
+      const namedSavedMeal = !loggable && task.logSavedMealId
         ? useSavedMealsStore.getState().meals.find(m => m.id === task.logSavedMealId) ?? null
+        : null;
+      // A meal with an either/or nobody has answered can't be written by the
+      // tick, so it takes the manual offer below like a deleted one does.
+      const loggedSavedMeal = namedSavedMeal && resolveChoices(namedSavedMeal.items, options?.savedMealPicks ?? {}).ok
+        ? namedSavedMeal
         : null;
       // "By time of day" files the entry under the meal the clock says at the
       // moment of completion; the fixed slot is the fallback and the default.
@@ -5293,16 +5306,19 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
           loggedSavedMeal,
           loggedSlot,
           completedAt,
-          { taskId: id, undoable: false, servings: savedMealServings(task) },
+          { taskId: id, undoable: false, servings: savedMealServings(task), picks: options?.savedMealPicks },
         );
         loggedLabel = `Logged ${loggedSavedMeal.name} in the food log`;
-      } else if (task.logMealSlot) {
+      } else if (task.logMealSlot || namedSavedMeal) {
         // An arbitrary task ("Log breakfast", "Pack lunch") opted into the
         // same offer, but names no recipe and no meal-plan entry — so it
         // always gets the manual search sheet, never the auto-computed
         // prompt offerMealLog uses for a recipe-backed meal above.
         useFoodLogStore.getState().setPendingManualMealLog({
           label: displayTitleFor(task),
+          // A saved meal whose choices the tick didn't answer opens on its own
+          // log sheet, where they are asked; the entries it writes carry this task.
+          ...(namedSavedMeal ? { savedMealId: namedSavedMeal.id, taskId: id, servings: savedMealServings(task) } : {}),
           slot: task.logMealSlot ? loggedSlot : null,
           // The day this task was scheduled for, same call offerMealLog makes
           // from a meal plan entry's own date — a task with no due date (an
@@ -5689,6 +5705,10 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
       uncookedOfferEntryId &&
       useFoodLogStore.getState().pendingManualMealLog?.mealPlanEntryId === uncookedOfferEntryId
     ) {
+      useFoodLogStore.getState().setPendingManualMealLog(null);
+    }
+    // And the saved-meal review a tick raised for an unanswered choice.
+    if (useFoodLogStore.getState().pendingManualMealLog?.taskId === id) {
       useFoodLogStore.getState().setPendingManualMealLog(null);
     }
 

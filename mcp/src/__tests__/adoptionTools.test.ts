@@ -42,6 +42,7 @@ function fakeReplica(opts: {
   stacks?: unknown[];
   unlocks?: unknown[];
   goal?: { id: string; planFor?: string };
+  savedMeals?: unknown[];
 } = {}): Replica {
   return {
     tasks: () => opts.tasks ?? [],
@@ -58,6 +59,7 @@ function fakeReplica(opts: {
     todayKey: () => '2026-10-05',
     shiftDayKey: (k: string) => k,
     people: () => opts.people ?? [],
+    savedMeals: () => opts.savedMeals ?? [],
     allMoodLogs: () => [
       ...Array.from({ length: opts.moodLogs ?? 0 }, (_, i) => ({ dayKey: `m${i}`, symptoms: [] })),
       ...Array.from({ length: opts.symptomDays ?? 0 }, (_, i) => ({ dayKey: `s${i}`, symptoms: [{ name: 'Headache', severity: 1 }] })),
@@ -248,6 +250,16 @@ describe('since: features that are new to the person', () => {
     expect(ids([...manyOpen(2, { postponeCount: 2 }), ...manyOpen(20)])).not.toContain('slot_in');
     expect(ids(pushed, [{ name: 'Chores', slotIn: true }])).not.toContain('slot_in');
     expect(ids([...pushed, ...manyOpen(1, { slotIn: true })])).not.toContain('slot_in');
+  });
+
+  it('suggests an either/or food once several meals are saved and none has one', () => {
+    const ids = (savedMeals: unknown[]) =>
+      unusedFeatures(fakeReplica({ savedMeals }), { since: '2026-12-01', limit: 20 }).suggestions.map(s => s.id);
+    const plain = { items: [{ label: 'Oats' }] };
+    const withChoice = { items: [{ label: 'A', choice: 'Broth' }, { label: 'B', choice: 'Broth' }] };
+    expect(ids([plain, plain, plain])).toContain('meal_choices');
+    expect(ids([plain, plain])).not.toContain('meal_choices');
+    expect(ids([plain, plain, withChoice])).not.toContain('meal_choices');
   });
 
   it('suggests savings only for a goal with nothing set aside, and unlocks only while there are none', () => {

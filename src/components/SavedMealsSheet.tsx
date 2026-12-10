@@ -7,6 +7,7 @@ import { border, font, fontWeight, iconSize, interaction, radius, spacing, type 
 import type { SavedMeal } from '../types';
 import { savedMealCalories } from '../utils/foodLog';
 import { haptics } from '../utils/haptics';
+import { hasChoices } from '../utils/savedMealChoice';
 import { confirmDelete } from '../utils/confirmDelete';
 import { EmptyState } from './EmptyState';
 import { InlineAction } from './InlineAction';
@@ -56,6 +57,8 @@ export function SavedMealsSheet({ visible, meals, onLog, onDelete, onReview, ove
   const styles = useMemo(() => makeStyles(colors), [colors]);
 
   const handleLog = (meal: SavedMeal) => {
+    // A meal with an either/or has a question in it, which the review sheet asks.
+    if (onReview && hasChoices(meal)) { haptics.tap(); onReview(meal); return; }
     haptics.success();
     onLog(meal);
   };
