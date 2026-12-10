@@ -1410,21 +1410,25 @@ export function WorkoutModeScreen() {
                   {collapsed && (
                     <Text style={styles.exMuscles} numberOfLines={1}>{collapsedSummary}</Text>
                   )}
-                  {!collapsed && !!viewedInfo && viewedInfo.primaryMuscles.length > 0 && (
+                  {!collapsed && (!!viewedInfo?.cue || (!!viewedInfo && viewedInfo.primaryMuscles.length > 0)) && (
                     <View style={styles.exMusclesRow}>
-                      <Text style={[styles.exMuscles, styles.exMusclesText]}>
-                        {viewedInfo.primaryMuscles.map(m => MUSCLE_LABELS[m]).join(', ')}
-                      </Text>
-                      <MuscleDiagram
-                        primary={viewedInfo.primaryMuscles}
-                        secondary={viewedInfo.secondaryMuscles}
-                        height={EX_MUSCLE_DIAGRAM_HEIGHT}
-                        edge={colors.bg}
-                      />
+                      <View style={styles.exMusclesText}>
+                        {!!viewedInfo && viewedInfo.primaryMuscles.length > 0 && (
+                          <Text style={styles.exMuscles}>
+                            {viewedInfo.primaryMuscles.map(m => MUSCLE_LABELS[m]).join(', ')}
+                          </Text>
+                        )}
+                        {!!viewedInfo?.cue && <Text style={styles.exMuscles}>{viewedInfo.cue}</Text>}
+                      </View>
+                      {!!viewedInfo && viewedInfo.primaryMuscles.length > 0 && (
+                        <MuscleDiagram
+                          primary={viewedInfo.primaryMuscles}
+                          secondary={viewedInfo.secondaryMuscles}
+                          height={EX_MUSCLE_DIAGRAM_HEIGHT}
+                          edge={colors.bg}
+                        />
+                      )}
                     </View>
-                  )}
-                  {!collapsed && !!viewedInfo?.cue && (
-                    <Text style={styles.exMuscles}>{viewedInfo.cue}</Text>
                   )}
                   {!collapsed && (<>
                   {gym && unavailableIds.includes(viewed.exerciseId) && !keptIds.has(viewed.exerciseId) && (() => {
@@ -2401,7 +2405,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   changeDetail: { color: colors.textSecondary, fontSize: font.sm, marginTop: spacing.xxs },
   changeFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
   changeCount: { color: colors.textSecondary, fontSize: font.sm },
-  exMusclesRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
+  exMusclesRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: spacing.md },
   exMusclesText: { flex: 1 },
   exMuscles: { color: colors.textSecondary, fontSize: font.sm, marginTop: spacing.xs },
   suggest: { backgroundColor: colors.bgTertiary, borderRadius: radius.md, padding: spacing.smd, marginTop: spacing.smd, gap: spacing.sm },
