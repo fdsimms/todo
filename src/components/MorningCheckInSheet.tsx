@@ -32,18 +32,15 @@ interface SheetGroup {
   tasks: Task[];
 }
 
-type AnswerKind = 'yes' | 'someoneElse' | 'skip' | 'missed';
+type AnswerKind = 'yes' | 'someoneElse' | 'skip' | 'missed' | 'leave';
 
 /**
  * What was said about one task, kept here because answering it removes it from
- * `tasks`. The group is captured with it for the same reason: by the time the
- * review draws, the task row is no longer there to read it from.
+ * `tasks`: by the time the Answered card draws, the task row is no longer there.
  */
 interface Answer {
   taskId: string;
   title: string;
-  groupKey: string;
-  groupLabel: string;
   kind: AnswerKind;
   /** Coins this answer earned (positive) or cost (negative); 0 when none, or rewards are off. */
   coins: number;
@@ -66,6 +63,7 @@ const ANSWER_DISPLAY: Record<AnswerKind, { label: string; icon: React.ComponentP
   someoneElse: { label: 'Someone else did it', icon: 'people-outline' },
   skip: { label: 'Skipped', icon: 'play-skip-forward-outline' },
   missed: { label: 'Missed', icon: 'close' },
+  leave: { label: 'Left it', icon: 'remove-outline' },
 };
 
 /**
@@ -81,11 +79,14 @@ const ANSWER_DISPLAY: Record<AnswerKind, { label: string; icon: React.ComponentP
  * and closes the occurrence with no coins and the streak untouched. Skip moves
  * to the next date with nothing recorded, and Missed hands it to markMissed.
  * These are the same four ways the row's checkbox hold menu closes a repeating
- * task (CompletionOptionsMenu), so a task is never offered fewer here.
+ * task (CompletionOptionsMenu), so a task is never offered fewer here. Leave it
+ * is the fifth and touches nothing: the task stays as it is and moves to the
+ * Answered card until the sheet closes. The sheet opens once a day, so a task
+ * left here is asked about again at the next check-in.
  *
- * Once the last one is answered the list gives way to a review of the answers
- * given in this opening. Each row has an Undo that reopens the task, which
- * brings it back into the list above the rest.
+ * An answered task moves to an Answered card under the open ones, showing what
+ * was said (and the coins it earned or cost) with an Undo that reopens the task
+ * and puts it back in the list above.
  *
  * Every tap commits straight through to the store, the same reasoning
  * RuleListSheet gives for skipping an unsaved-changes guard: there's nothing
@@ -116,10 +117,9 @@ export function MorningCheckInSheet({ visible, onClose, tasks }: Props) {
   };
 
   const record = (task: Task, kind: AnswerKind, coins = 0, before: Task | null = null) => {
-    const { key, label } = groupOfTask(task, groups);
     setAnswers(prev => [
       ...prev.filter(a => a.taskId !== task.id),
-      { taskId: task.id, title: task.title, groupKey: key, groupLabel: label, kind, coins, before },
+      { taskId: task.id, title: task.title, kind, coins, before },
     ]);
   };
 
@@ -130,7 +130,9 @@ export function MorningCheckInSheet({ visible, onClose, tasks }: Props) {
   // The task is back in `tasks` afterward, so the list reappears under it.
   const undoAnswer = (answer: Answer) => {
     haptics.tap();
-    if (answer.kind === 'skip') {
+    if (answer.kind === 'leave') {
+      animateLayout();
+    } else if (answer.kind === 'skip') {
       if (!answer.before) return;
       animateLayout();
       updateTask(answer.taskId, answer.before);
@@ -143,29 +145,24 @@ export function MorningCheckInSheet({ visible, onClose, tasks }: Props) {
     setAnswers(prev => prev.filter(a => a.taskId !== answer.taskId));
   };
 
+  const leftIds = useMemo(() => new Set(answers.filter(a => a.kind === 'leave').map(a => a.taskId)), [answers]);
+  // A left task is still in `tasks` (nothing was written), so it is filtered out
+  // here rather than by the store dropping it.
+  const openTasks = useMemo(() => tasks.filter(t => !leftIds.has(t.id)), [tasks, leftIds]);
+  const total = openTasks.length;
+
   const sheetGroups = useMemo(() => {
     const byKey = new Map<string, SheetGroup>();
-    for (const task of tasks) {
+    for (const task of openTasks) {
       const { key, label } = groupOfTask(task, groups);
       const existing = byKey.get(key);
       if (existing) existing.tasks.push(task);
       else byKey.set(key, { key, label, tasks: [task] });
     }
     return Array.from(byKey.values());
-  }, [tasks, groups]);
+  }, [openTasks, groups]);
 
-  const total = tasks.length;
-
-  const answeredGroups = useMemo(() => {
-    const byKey = new Map<string, { key: string; label: string; answers: Answer[] }>();
-    for (const a of answers) {
-      const existing = byKey.get(a.groupKey);
-      if (existing) existing.answers.push(a);
-      else byKey.set(a.groupKey, { key: a.groupKey, label: a.groupLabel, answers: [a] });
-    }
-    return Array.from(byKey.values());
-  }, [answers]);
-  const showReview = total === 0 && answers.length > 0;
+  const showAnswered = answers.length > 0;
 
   const answerTint = (kind: AnswerKind) =>
     kind === 'yes' ? colors.done : kind === 'missed' ? colors.red : colors.accent;
@@ -199,6 +196,12 @@ export function MorningCheckInSheet({ visible, onClose, tasks }: Props) {
     record(task, 'missed', coins);
   };
 
+  const answerLeave = (task: Task) => {
+    haptics.tap();
+    animateLayout();
+    record(task, 'leave');
+  };
+
   const renderChoice = (
     label: string,
     icon: React.ComponentProps<typeof Ionicons>['name'],
@@ -228,85 +231,94 @@ export function MorningCheckInSheet({ visible, onClose, tasks }: Props) {
         <View style={styles.titleBlock}>
           <Text style={styles.title}>Morning check-in</Text>
           <Text style={styles.subtitle}>
-            {showReview
-              ? "You’re all caught up. Here’s what you answered."
-              : total === 0
-              ? "You’re all caught up."
+            {total === 0
+              ? showAnswered
+                ? "You’re all caught up. Here’s what you answered."
+                : "You’re all caught up."
               : "Repeating tasks from yesterday are still unanswered. Did you get to them?"}
           </Text>
         </View>
 
-        <ScrollView contentContainerStyle={total === 0 && !showReview ? styles.listEmpty : styles.list}>
-          {showReview ? (
-            answeredGroups.map(group => (
-              <View key={group.key} style={styles.groupBlock}>
-                <Text style={styles.groupLabel}>{group.label}</Text>
-                <View style={styles.card}>
-                  {group.answers.map((a, i) => (
-                    <View key={a.taskId}>
-                      <View style={styles.answeredRow}>
-                        <View style={styles.answeredBody}>
-                          <Text style={styles.rowTitle}>{a.title}</Text>
-                          <View style={styles.answerLine}>
-                            <Ionicons name={ANSWER_DISPLAY[a.kind].icon} size={iconSize.sm} color={answerTint(a.kind)} />
-                            <Text style={styles.answerText}>{ANSWER_DISPLAY[a.kind].label}</Text>
-                            {a.coins !== 0 && (
-                              <Text style={[styles.answerText, { color: a.coins > 0 ? colors.done : colors.red }]}>
-                                {formatCoinChange(a.coins)}
-                              </Text>
-                            )}
-                          </View>
-                        </View>
-                        <TouchableOpacity
-                          activeOpacity={interaction.activeOpacity}
-                          onPress={() => undoAnswer(a)}
-                          hitSlop={8}
-                          accessibilityRole="button"
-                          accessibilityLabel={`Undo “${ANSWER_DISPLAY[a.kind].label}” for ${a.title}`}
-                        >
-                          <Text style={styles.undoText}>Undo</Text>
-                        </TouchableOpacity>
-                      </View>
-                      {i < group.answers.length - 1 && <View style={styles.sep} />}
-                    </View>
-                  ))}
-                </View>
-              </View>
-            ))
-          ) : total === 0 ? (
+        <ScrollView contentContainerStyle={total === 0 && !showAnswered ? styles.listEmpty : styles.list}>
+          {total === 0 && !showAnswered && (
             <EmptyState
               icon="checkmark-circle-outline"
               title="Nothing to review"
               subtitle="Everything from yesterday is accounted for."
             />
-          ) : (
-            sheetGroups.map(group => (
-              <View key={group.key} style={styles.groupBlock}>
-                <Text style={styles.groupLabel}>{group.label}</Text>
-                <View style={styles.card}>
-                  {group.tasks.map((task, i) => (
-                    <View key={task.id}>
-                      <View style={styles.row}>
-                        <Text style={styles.rowTitle}>{task.title}</Text>
-                        <View style={styles.choice}>
-                          {/* Yesterday's mission can't be done now, and
-                              completeTask refuses a tick the mission didn't
-                              make, so a task with one has no Did it. Someone
-                              else and a miss are the exceptions it allows. */}
-                          {!hasMission(task) && renderChoice('Did it', 'checkmark', colors.done, () => answerYes(task), `Did ${task.title}`)}
-                          {/* A task only its own record can complete has no
-                              someone-else answer, as in the hold menu. */}
-                          {!isAnsweredByRecord(task) && renderChoice('Someone else', 'people-outline', colors.accent, () => answerSomeoneElse(task), `Someone else did ${task.title}. No coins, and your streak is unchanged.`)}
-                          {renderChoice('Skip', 'play-skip-forward-outline', colors.accent, () => answerSkip(task), `Skip ${task.title}. Moves to the next date and nothing is recorded.`)}
-                          {renderChoice('Missed', 'close', colors.red, () => answerMissed(task), `Didn’t do ${task.title}`)}
+          )}
+          {sheetGroups.map(group => (
+            <View key={group.key} style={styles.groupBlock}>
+              <Text style={styles.groupLabel}>{group.label}</Text>
+              <View style={styles.card}>
+                {group.tasks.map((task, i) => (
+                  <View key={task.id}>
+                    <View style={styles.row}>
+                      <View style={styles.rowHead}>
+                        <Text style={[styles.rowTitle, styles.rowHeadTitle]}>{task.title}</Text>
+                        <TouchableOpacity
+                          activeOpacity={interaction.activeOpacity}
+                          onPress={() => answerLeave(task)}
+                          hitSlop={8}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Leave ${task.title} as it is. Nothing changes, and it comes up again at the next check-in.`}
+                        >
+                          <Text style={styles.undoText}>Leave it</Text>
+                        </TouchableOpacity>
+                      </View>
+                      <View style={styles.choice}>
+                        {/* Yesterday's mission can't be done now, and
+                            completeTask refuses a tick the mission didn't
+                            make, so a task with one has no Did it. Someone
+                            else and a miss are the exceptions it allows. */}
+                        {!hasMission(task) && renderChoice('Did it', 'checkmark', colors.done, () => answerYes(task), `Did ${task.title}`)}
+                        {/* A task only its own record can complete has no
+                            someone-else answer, as in the hold menu. */}
+                        {!isAnsweredByRecord(task) && renderChoice('Someone else', 'people-outline', colors.accent, () => answerSomeoneElse(task), `Someone else did ${task.title}. No coins, and your streak is unchanged.`)}
+                        {renderChoice('Skip', 'play-skip-forward-outline', colors.accent, () => answerSkip(task), `Skip ${task.title}. Moves to the next date and nothing is recorded.`)}
+                        {renderChoice('Missed', 'close', colors.red, () => answerMissed(task), `Didn’t do ${task.title}`)}
+                      </View>
+                    </View>
+                    {i < group.tasks.length - 1 && <View style={styles.sep} />}
+                  </View>
+                ))}
+              </View>
+            </View>
+          ))}
+          {showAnswered && (
+            <View style={styles.groupBlock}>
+              <Text style={styles.groupLabel}>Answered</Text>
+              <View style={styles.card}>
+                {answers.map((a, i) => (
+                  <View key={a.taskId}>
+                    <View style={styles.answeredRow}>
+                      <View style={styles.answeredBody}>
+                        <Text style={styles.rowTitle}>{a.title}</Text>
+                        <View style={styles.answerLine}>
+                          <Ionicons name={ANSWER_DISPLAY[a.kind].icon} size={iconSize.sm} color={answerTint(a.kind)} />
+                          <Text style={styles.answerText}>{ANSWER_DISPLAY[a.kind].label}</Text>
+                          {a.coins !== 0 && (
+                            <Text style={[styles.answerText, { color: a.coins > 0 ? colors.done : colors.red }]}>
+                              {formatCoinChange(a.coins)}
+                            </Text>
+                          )}
                         </View>
                       </View>
-                      {i < group.tasks.length - 1 && <View style={styles.sep} />}
+                      <TouchableOpacity
+                        activeOpacity={interaction.activeOpacity}
+                        onPress={() => undoAnswer(a)}
+                        hitSlop={8}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Undo “${ANSWER_DISPLAY[a.kind].label}” for ${a.title}`}
+                      >
+                        <Text style={styles.undoText}>Undo</Text>
+                      </TouchableOpacity>
                     </View>
-                  ))}
-                </View>
+                    {i < answers.length - 1 && <View style={styles.sep} />}
+                  </View>
+                ))}
               </View>
-            ))
+            </View>
           )}
         </ScrollView>
       </View>
@@ -350,6 +362,9 @@ function makeStyles(colors: Colors) {
       paddingVertical: spacing.md,
     },
     rowTitle: { color: colors.text, fontSize: font.md },
+    // The title takes the row and the short fixed action sits beside it.
+    rowHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.smd },
+    rowHeadTitle: { flex: 1, minWidth: 0 },
     choice: { flexDirection: 'row', gap: spacing.sm },
     answeredRow: {
       flexDirection: 'row',

@@ -433,7 +433,7 @@ export function ScanPortionSheet({ visible, foods, slot, at, mealPlanEntryId, on
           keyboardShouldPersistTaps="handled"
           {...keyboardScroll.props}
         >
-          <MealPickerRow value={chosenSlot} onChange={setChosenSlot} noneLabel="None" />
+          <MealPickerRow value={chosenSlot} onChange={setChosenSlot} />
 
           {foods.map((food, foodIndex) => {
             const panel = panelFor(food);

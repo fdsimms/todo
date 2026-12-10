@@ -326,7 +326,8 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/lastTimeNotes.ts` — LastTimeNote, LastTimeNotes, lastTimeNotes
 - `src/utils/launchGuard.ts` — UNPROVEN_SCREEN_KEY, HEALTHY_AFTER_MS, screenToRestore, markScreenUnproven, readUnprovenScreen, clearUnprovenScreen
 - `src/utils/layoutAnimation.ts` — animateLayout
-- `src/utils/leaveLiveActivity.ts` — LEAVE_WINDOW_MS, ALREADY_THERE_MINUTES, LeaveRun, AlreadyThereCheck, isAlreadyThere, buildLeaveRun, useLeaveLiveActivitySync
+- `src/utils/leaveBanner.ts` — LEAVE_BANNER_WINDOW_MINUTES, LeaveBanner, leaveBannerKey, describeLeaveCountdown, buildLeaveBanner
+- `src/utils/leaveLiveActivity.ts` — LEAVE_WINDOW_MS, ALREADY_THERE_MINUTES, LeaveRun, AlreadyThereCheck, isAlreadyThere, buildLeaveRun, alreadyThereCheckFor, useLeaveLiveActivitySync
 - `src/utils/leavePrep.ts` — beforeLeavingRuleIds, openLeavePrep, leavePrepLine, leavePrepSignature, leavePrepAlert
 - `src/utils/leavePrepConfirm.ts` — confirmLeaveWithOpenPrep
 - `src/utils/leftoverFigures.ts` — ContainerFiguresSource, ContainerFigures, ContainerFiguresInput, containerFigures, containerPanelFromAmounts, fridgeMatches
@@ -558,6 +559,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/reopenTask.ts` — reopenWithExplanation
 - `src/utils/reorder.ts` — moveItem, dropIndexFromTranslation, cumulativeOffsets, rowDragOffset, rowIndexAtContentY, dragRange, dragTranslation, clampCardToSlots, reorderSubset
 - `src/utils/rescheduleLabel.ts` — movedDayLabel, describeReschedule
+- `src/utils/restBannerLayout.ts` — REST_BANNER_CLEARANCE
 - `src/utils/restChime.ts` — playRestChime
 - `src/utils/resumeDate.ts` — ResumeDate, hasStaleDate, resumeDueDateFor
 - `src/utils/resumePrompt.ts` — confirmResume, resumeTasks
@@ -797,7 +799,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/workoutCell.ts` — setFieldMax, parseRepsTarget, parseSetCell, typedTickValues
 - `src/utils/workoutComplex.ts` — COMPLEX_PARTS_MAX, isComplexKind, readParts, blankPart, partsProblem, roundPartsFor, withPart, matchesPlan
 - `src/utils/workoutComplexText.ts` — formatComplexRound, formatPartTarget, roundIsFilled
-- `src/utils/workoutCsv.ts` — ImportSource, ImportedSet, ImportedSession, CsvParseResult, SkippedRows, describeSkipped, ParseOptions, parseCsv, readCsv, parseImportDate, +35 more
+- `src/utils/workoutCsv.ts` — ImportSource, ImportedSet, ImportedSession, CsvParseResult, SkippedRows, describeSkipped, ParseOptions, parseCsv, readCsv, parseImportDate, +36 more
 - `src/utils/workoutData.ts` — EXERCISE_KINDS, FREE_EQUIPMENT, ACCESSORY_EQUIPMENT, BENCH_EQUIPMENT, STRENGTH_MACHINES, CARDIO_MACHINES, EXERCISE_EQUIPMENT, machineParent, EquipmentGroup, equipmentGroup, +44 more
 - `src/utils/workoutDraft.ts` — DescribeMode, DESCRIBE_MAX_LENGTH, MAX_DRAFT_EXERCISES, DraftSet, DraftExercise, WorkoutDraft, readWorkoutDraft, draftNames, newExerciseFor, RoutineDraft, +10 more
 - `src/utils/workoutGaps.ts` — GAP_ROUTINE_SESSIONS, GAP_WEEKS, GAP_MIN_USUAL, GAP_SHARE, GAP_MAX_MUSCLES, GapSource, MuscleGap, GapContext, muscleCredit, findGaps, +6 more
@@ -813,7 +815,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/workoutRecordText.ts` — withThousands, recordLabel, formatVolume, formatRecordFigure, formatRecordValue, formatRecordChange, recordLines, metricLabel, metricNote, metricCaption, +6 more
 - `src/utils/workoutRecords.ts` — E1RM_MAX_REPS, REP_RECORD_MAX, SECONDARY_MUSCLE_WEIGHT, NEW_RECORD_DAYS, RECENT_RECORD_DAYS, countsForRecords, estimatedOneRepMax, setVolume, liftVolumeKg, bodyweightVolumeKg, +35 more
 - `src/utils/workoutRoutine.ts` — RoutineItemShape, itemShape, MAX_ROUTINE_SETS, MAX_WARMUP_SETS, defaultTargets, newRoutineItem, withWarmups, WarmupMode, warmupMode, DEFAULT_WARMUP_SETS, +36 more
-- `src/utils/workoutSession.ts` — SessionExercise, sessionExercises, supersetGroup, roundRobin, walkOrder, supersetColorIndexes, supersetColor, movedExerciseOrder, reorderedSets, movedWithinSuperset, +39 more
+- `src/utils/workoutSession.ts` — SessionExercise, sessionExercises, supersetGroup, isMarkedDone, partitionDone, withGroupDone, roundRobin, walkOrder, supersetColorIndexes, supersetColor, +42 more
 - `src/utils/workoutSheet.ts` — WorkoutSheetRow, WorkoutSheetPayload, setsShorthand, workoutSheetRows, workoutSheetPayload
 - `src/utils/workoutSheetQueue.ts` — WORKOUT_SHEET_PENDING_SETTING, parsePending, withPending, withoutPending, workoutSheetUrlProblem
 - `src/utils/workoutSiri.ts` — WorkoutRoutineIndexEntry, MAX_ROUTINE_INDEX_ENTRIES, buildRoutineIndex, QueuedWorkoutStart, parseQueuedWorkoutStarts, newestWorkoutStart, WorkoutStartPlan, QUEUED_START_MAX_AGE_MS, resolveQueuedWorkoutStart, myWorkoutStart
@@ -862,6 +864,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/store/useHiddenEventsStore.ts` — useHiddenEventsStore
 - `src/store/useJournalLockStore.ts` — useJournalLockStore, isJournalLocked
 - `src/store/useJournalStore.ts` — JournalEntryMeta, useJournalStore
+- `src/store/useLeaveBannerStore.ts` — useLeaveBannerStore
 - `src/store/useLeftoverStore.ts` — useLeftoverStore
 - `src/store/useLookAwayStore.ts` — useLookAwayStore
 - `src/store/useManualBlockStore.ts` — useManualBlockStore

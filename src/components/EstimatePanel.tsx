@@ -834,10 +834,11 @@ export function EstimatePanel({ description: rawDescription, onDescriptionChange
       for (let i = 0; i < ask.parts.length; i++) {
         const typed = amount.partTyped[i];
         const unit: AmountUnit = ask.parts[i].grams ? 'grams' : 'percent';
-        const factor = typed == null ? amount.partBase[i] : factorFromTyped(typed, unit, ask.parts[i].grams);
-        if (factor === null) return { error: `${ask.parts[i].label}: ${amountRefusal(unit, ask.parts[i].grams)}` };
+        const factor = typed == null ? amount.partBase[i] : factorFromTyped(typed, unit, ask.parts[i].grams, true);
+        if (factor === null) return { error: `${ask.parts[i].label}: ${amountRefusal(unit, ask.parts[i].grams, true)}` };
         factors.push(factor);
       }
+      if (factors.every(f => f === 0)) return { error: 'At least one part needs an amount above 0.' };
       if (factors.some((f, i) => f !== amount.partBase[i])) change = { factors };
     } else if (ask.kind === 'weight') {
       const text = amount.weight.trim();
@@ -1160,7 +1161,7 @@ export function EstimatePanel({ description: rawDescription, onDescriptionChange
               const unit: AmountUnit = part.grams ? 'grams' : 'percent';
               const typed = amount.partTyped[i];
               const text = typed ?? amountText(amount.partBase[i] ?? 1, unit, part.grams);
-              const bad = typed != null && typed.trim() !== '' && factorFromTyped(typed, unit, part.grams) === null;
+              const bad = typed != null && typed.trim() !== '' && factorFromTyped(typed, unit, part.grams, true) === null;
               const line = lines?.[i]?.amounts.calorieKcal;
               return (
                 <View key={`${i}-${part.label}`} style={i > 0 ? styles.confirmPartGap : undefined}>
@@ -1183,7 +1184,7 @@ export function EstimatePanel({ description: rawDescription, onDescriptionChange
                     />
                     <Text style={styles.confirmSuffix}>{unit === 'grams' ? 'g' : '%'}</Text>
                   </View>
-                  {bad && <Text style={[styles.error, styles.confirmErrorGap]}>{amountRefusal(unit, part.grams)}</Text>}
+                  {bad && <Text style={[styles.error, styles.confirmErrorGap]}>{amountRefusal(unit, part.grams, true)}</Text>}
                 </View>
               );
             })}
@@ -1514,7 +1515,7 @@ export function EstimatePanel({ description: rawDescription, onDescriptionChange
             </View>
           )}
 
-          {estimate && <MealPickerRow value={chosenSlot} onChange={setChosenSlot} noneLabel="None" />}
+          {estimate && <MealPickerRow value={chosenSlot} onChange={setChosenSlot} />}
 
           {estimate && (
             <View style={[styles.card, loading && styles.cardBusy]}>

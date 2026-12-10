@@ -13,6 +13,7 @@
 // src/utils/workoutSession.ts, the suggested next load in
 // src/utils/workoutProgression.ts; the design in docs/arch/workouts.md, the mocks
 // in docs/arch/workouts-mocks/workout-mode.png.
+import { REST_BANNER_CLEARANCE } from '../utils/restBannerLayout';
 import { distanceToDisplay, formatDistance, type DistanceUnit } from '../utils/distanceUnit';
 import { format } from 'date-fns/format';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -32,6 +33,7 @@ import { CountStepper } from '../components/CountStepper';
 import { CheckPop } from '../components/CheckPop';
 import { RecordPop } from '../components/RecordPop';
 import { InlineAction } from '../components/InlineAction';
+import { MarkDoneButton, WorkoutDoneRow } from '../components/WorkoutDoneRow';
 import { ProgressBar } from '../components/ProgressBar';
 import { EmptyNote } from '../components/EmptyNote';
 import { TextField } from '../components/TextField';
@@ -75,7 +77,7 @@ import { useWorkoutGaps } from '../hooks/useWorkoutGaps';
 import { withCreatedExercises } from '../utils/describedExercises';
 import type { RoutineDraft } from '../utils/workoutDraft';
 import { swapCandidates, swappableSets } from '../utils/exerciseSwap';
-import { GymLine, GymNoteBox, GymUnavailableBanner } from '../components/GymWorkoutParts';
+import { GymChip, GymNoteBox, GymUnavailableBanner } from '../components/GymWorkoutParts';
 import { LastTimeElsewhere } from '../components/LastTimeElsewhere';
 import { GymsSheet } from '../components/GymsSheet';
 import { useGymStore } from '../store/useGymStore';
@@ -109,7 +111,7 @@ import {
   finishPlan, formatSetLine, collapsedSetSummary, exerciseBlocks, matchPreviousByPosition, movedExerciseOrder, movedUpNextOrder, movedWithinSuperset, nextSet, previousBadge,
   columnLabel, fieldLabel, sessionExercises, sessionSummary, setBadge, setFieldsFor, setLabels, setName, valuesFromLastDone,
   type SetField,
-  ALL_RESTS_OFF_KEY, restSecondsFor, restsAreOff, supersetColor, supersetColorIndexes, supersetGroup,
+  ALL_RESTS_OFF_KEY, partitionDone, withGroupDone, restSecondsFor, restsAreOff, supersetColor, supersetColorIndexes, supersetGroup,
 } from '../utils/workoutSession';
 import { tickSet, type TickValues } from '../utils/workoutTick';
 import type { SessionExercise } from '../utils/workoutSession';
@@ -345,6 +347,11 @@ export function WorkoutModeScreen() {
   // set leaves it open.
   const collapsed = useWorkoutModeStore(s => s.collapsed);
   const collapsedIds = session && collapsed?.sessionId === session.id ? collapsed.ids : NO_COLLAPSED;
+  // Exercises marked done by hand, listed apart from the ones still being worked. Kept like the
+  // folded cards: for the whole session, in the store, and never saved with the workout.
+  const doneMarks = useWorkoutModeStore(s => s.done);
+  const doneIds = session && doneMarks?.sessionId === session.id ? doneMarks.ids : NO_COLLAPSED;
+  const { active: activeExercises, done: doneExercises } = useMemo(() => partitionDone(exercises, doneIds), [exercises, doneIds]);
   const keyboardScroll = useKeyboardInsetScroll<ScrollView>();
   // Whether this workout has a rest on screen, so the list leaves room under the floating banner.
   const restRunning = useStepTimerStore(s => s.timers.some(t => t.kind === 'rest' && t.sessionId === session?.id));
@@ -424,6 +431,15 @@ export function WorkoutModeScreen() {
     const next = new Set(collapsedIds);
     if (!next.delete(exerciseId)) next.add(exerciseId);
     useWorkoutModeStore.getState().setCollapsed(session.id, next);
+  };
+
+  // Marking a superset's last card moves the whole pair, and Reopen moves it back to its planned place.
+  const setMarkedDone = (exerciseId: string, done: boolean) => {
+    if (!session) return;
+    haptics.tap();
+    animateLayout();
+    useWorkoutModeStore.getState().setDone(session.id, withGroupDone(exercises, exerciseId, doneIds, done));
+    setOpenSetId(null);
   };
 
   const toggleSet = (set: WorkoutSet, exercise: SessionExercise) => {
@@ -974,6 +990,9 @@ export function WorkoutModeScreen() {
           >
             <Ionicons name="chevron-back" size={iconSize.md} color={colors.accentText} />
           </PressableScale>
+          {/* One line between the buttons. A long routine name shrinks a step
+              (`adjustsFontSizeToFit`) before it truncates. */}
+          <Text style={styles.title} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>{headerTitle}</Text>
           {!finishing && session && (
             <View style={styles.headerRight}>
               <PressableScale
@@ -997,13 +1016,8 @@ export function WorkoutModeScreen() {
             </View>
           )}
         </View>
-        {/* The name gets its own full-width block under the buttons, so a long
-            routine name isn't squeezed between the minimize button and Finish.
-            It wraps to two lines rather than truncating: it is the one thing
-            here that says which workout this is. */}
-        <View style={styles.titleBlock}>
-          <Text style={styles.title} numberOfLines={2}>{headerTitle}</Text>
-          {session && (
+        {session && (
+          <View style={styles.titleBlock}>
             <View style={styles.metaRow}>
               {finishing ? (
                 <View style={styles.clockChip}>
@@ -1025,11 +1039,13 @@ export function WorkoutModeScreen() {
                   <SessionClock startedAt={session.startedAt} elapsedStyle={styles.elapsed} />
                 </PressableScale>
               )}
-              <View style={styles.metaDot} />
+              {!finishing && (gym || gyms.length > 0) && (
+                <GymChip name={gym?.name ?? null} onChoose={() => setGymPickerOpen(true)} />
+              )}
               <Text style={styles.subtitle} numberOfLines={1}>{`Started ${formatTimeOfDay(new Date(session.startedAt))}`}</Text>
             </View>
-          )}
-        </View>
+          </View>
+        )}
 
         {session && !finishing && restsOff && (
           <View style={styles.restsOffBanner}>
@@ -1228,13 +1244,10 @@ export function WorkoutModeScreen() {
             {...keyboardScroll.props}
             ref={keyboardScroll.ref}
           >
-            {(gym || gyms.length > 0) && (
-              <GymLine
-                name={gym?.name ?? null}
-                unavailableCount={unavailableIds.length}
-                onChoose={() => setGymPickerOpen(true)}
-                onSwapAll={swapAllUnavailable}
-              />
+            {unavailableIds.length >= 2 && (
+              <View style={styles.swapAllRow}>
+                <InlineAction label={`Swap all unavailable (${unavailableIds.length})`} surface="page" onPress={swapAllUnavailable} />
+              </View>
             )}
             {exercises.length > 0 && (
               <View style={styles.position}>
@@ -1245,6 +1258,7 @@ export function WorkoutModeScreen() {
                     icon={reordering ? undefined : 'reorder-three-outline'}
                     label="Reorder"
                     variant={reordering ? 'accent' : 'neutral'}
+                    surface="page"
                     onPress={toggleReordering}
                     accessibilityLabel={reordering ? 'Done reordering exercises' : 'Reorder exercises'}
                   />
@@ -1290,7 +1304,7 @@ export function WorkoutModeScreen() {
                 </View>
               </>
             )}
-            {(reordering ? [] : exercises).map((viewed, cardIndex) => {
+            {(reordering ? [] : activeExercises).map((viewed, cardIndex) => {
               const viewedInfo = catalogExercise(exerciseRows, viewed.exerciseId);
               const kind: ExerciseKind = viewedInfo?.kind ?? 'weight_reps';
               const fields = setFieldsFor(kind);
@@ -1428,21 +1442,25 @@ export function WorkoutModeScreen() {
                   {collapsed && (
                     <Text style={styles.exMuscles} numberOfLines={1}>{collapsedSummary}</Text>
                   )}
-                  {!collapsed && !!viewedInfo && viewedInfo.primaryMuscles.length > 0 && (
+                  {!collapsed && (!!viewedInfo?.cue || (!!viewedInfo && viewedInfo.primaryMuscles.length > 0)) && (
                     <View style={styles.exMusclesRow}>
-                      <Text style={[styles.exMuscles, styles.exMusclesText]}>
-                        {viewedInfo.primaryMuscles.map(m => MUSCLE_LABELS[m]).join(', ')}
-                      </Text>
-                      <MuscleDiagram
-                        primary={viewedInfo.primaryMuscles}
-                        secondary={viewedInfo.secondaryMuscles}
-                        height={EX_MUSCLE_DIAGRAM_HEIGHT}
-                        edge={colors.bg}
-                      />
+                      <View style={styles.exMusclesText}>
+                        {!!viewedInfo && viewedInfo.primaryMuscles.length > 0 && (
+                          <Text style={styles.exMuscles}>
+                            {viewedInfo.primaryMuscles.map(m => MUSCLE_LABELS[m]).join(', ')}
+                          </Text>
+                        )}
+                        {!!viewedInfo?.cue && <Text style={styles.exMuscles}>{viewedInfo.cue}</Text>}
+                      </View>
+                      {!!viewedInfo && viewedInfo.primaryMuscles.length > 0 && (
+                        <MuscleDiagram
+                          primary={viewedInfo.primaryMuscles}
+                          secondary={viewedInfo.secondaryMuscles}
+                          height={EX_MUSCLE_DIAGRAM_HEIGHT}
+                          edge={colors.bg}
+                        />
+                      )}
                     </View>
-                  )}
-                  {!collapsed && !!viewedInfo?.cue && (
-                    <Text style={styles.exMuscles}>{viewedInfo.cue}</Text>
                   )}
                   {!collapsed && (<>
                   {gym && unavailableIds.includes(viewed.exerciseId) && !keptIds.has(viewed.exerciseId) && (() => {
@@ -1757,10 +1775,35 @@ export function WorkoutModeScreen() {
                 <View style={styles.adds}>
                   <InlineAction icon="add" label={isComplexKind(kind) ? 'Add round' : 'Add set'} onPress={() => addSet(viewed)} />
                 </View>
+                {viewedGroup[viewedGroup.length - 1]?.exerciseId === viewed.exerciseId && (
+                  <MarkDoneButton
+                    label={viewedGroup.length > 1 ? 'Mark superset done' : 'Mark done'}
+                    onPress={() => setMarkedDone(viewed.exerciseId, true)}
+                  />
+                )}
                 </>)}
               </View>
               );
             })}
+            {!reordering && doneExercises.length > 0 && (
+              <View>
+                <Text style={styles.groupLabel}>{`Done · ${doneExercises.length} of ${exercises.length}`}</Text>
+                {doneExercises.map(e => {
+                  const info = catalogExercise(exerciseRows, e.exerciseId);
+                  const doneKind: ExerciseKind = info?.kind ?? 'weight_reps';
+                  const doneScale = weightScale(info, dumbbellEntry);
+                  const logged = e.sets.filter(x => x.completedAt !== null);
+                  return (
+                    <WorkoutDoneRow
+                      key={e.exerciseId}
+                      name={info?.name ?? 'Unknown exercise'}
+                      summary={collapsedSetSummary(logged.map(x => formatSetLine(x, doneKind, unit, distanceUnit, false, doneScale)), e.sets.length)}
+                      onReopen={() => setMarkedDone(e.exerciseId, false)}
+                    />
+                  );
+                })}
+              </View>
+            )}
             {exercises.length === 0 && (
               <View style={styles.emptyWrap}>
                 <EmptyNote icon="barbell-outline">No exercises yet. Add the first one to start logging sets.</EmptyNote>
@@ -2345,25 +2388,23 @@ function ScreenAwake() {
   return null;
 }
 
-/** Room the list keeps under a running rest's floating banner: its height plus the gap above the edge. */
-const REST_BANNER_CLEARANCE = 96;
 
 const makeStyles = (colors: Colors) => StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   flex: { flex: 1 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.md, paddingTop: spacing.sm, paddingBottom: spacing.xsm, gap: spacing.sm },
   headerRight: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  headerCircle: { width: 36, height: 36, borderRadius: radius.full, backgroundColor: colors.bgTertiary, alignItems: 'center', justifyContent: 'center' },
+  headerCircle: { width: 36, height: 36, borderRadius: radius.full, backgroundColor: colors.bgSecondary, alignItems: 'center', justifyContent: 'center' },
   // The slash across the timer icon while rest timers are off.
   headerIconSlash: { position: 'absolute', width: 22, height: 2, borderRadius: 1, backgroundColor: colors.orangeText, transform: [{ rotate: '-45deg' }] },
   restsOffBanner: { marginHorizontal: spacing.md, marginBottom: spacing.smd, backgroundColor: colors.bgSecondary, borderRadius: radius.md, paddingLeft: spacing.md, paddingRight: spacing.sm, paddingVertical: spacing.sm, flexDirection: 'row', alignItems: 'center', gap: spacing.smd },
   restsOffText: { flex: 1, minWidth: 0, color: colors.textSecondary, fontSize: font.sm },
   restsOffBold: { color: colors.orangeText, fontWeight: fontWeight.semibold },
-  titleBlock: { paddingHorizontal: spacing.md + spacing.xs, paddingTop: spacing.sm, paddingBottom: spacing.smd },
-  title: { color: colors.text, fontSize: font.xl, lineHeight: lineHeight.xl, fontWeight: fontWeight.bold },
-  metaRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.sm },
-  clockChip: { backgroundColor: colors.bgTertiary, borderRadius: radius.full, paddingHorizontal: spacing.smd, paddingVertical: spacing.xs },
-  metaDot: { width: 3, height: 3, borderRadius: 1.5, backgroundColor: colors.textTertiary },
+  titleBlock: { paddingHorizontal: spacing.md + spacing.xs, paddingTop: spacing.xs, paddingBottom: spacing.smd },
+  title: { flex: 1, minWidth: 0, paddingLeft: spacing.xs, color: colors.text, fontSize: font.xl, lineHeight: lineHeight.xl, fontWeight: fontWeight.bold },
+  metaRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
+  clockChip: { backgroundColor: colors.bgSecondary, borderRadius: radius.full, paddingHorizontal: spacing.smd, paddingVertical: spacing.xs },
+  swapAllRow: { alignSelf: 'flex-start', marginBottom: spacing.sm },
   elapsed: { color: colors.accentText, fontSize: font.md, fontWeight: fontWeight.bold, fontVariant: ['tabular-nums'] },
   subtitle: { color: colors.textSecondary, fontSize: font.sm, fontVariant: ['tabular-nums'] },
   scroll: { paddingHorizontal: spacing.md, paddingBottom: spacing.lg },
@@ -2426,7 +2467,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   changeDetail: { color: colors.textSecondary, fontSize: font.sm, marginTop: spacing.xxs },
   changeFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
   changeCount: { color: colors.textSecondary, fontSize: font.sm },
-  exMusclesRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
+  exMusclesRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: spacing.md },
   exMusclesText: { flex: 1 },
   exMuscles: { color: colors.textSecondary, fontSize: font.sm, marginTop: spacing.xs },
   suggest: { backgroundColor: colors.bgTertiary, borderRadius: radius.md, padding: spacing.smd, marginTop: spacing.smd, gap: spacing.sm },

@@ -544,7 +544,8 @@ describe('logging a recalled food again (#2914)', () => {
     });
 
     it('refuses a part amount that is no amount', () => {
-      expect(recalledHelping(meal(), { factors: [0, 1] }, now)).toBeNull();
+      expect(recalledHelping(meal(), { factors: [-1, 1] }, now)).toBeNull();
+      expect(recalledHelping(meal(), { factors: [0, 0] }, now)).toBeNull();
     });
   });
 

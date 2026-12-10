@@ -176,6 +176,12 @@ describe('searchExercises', () => {
     expect(names(searchExercises([], 't bar').map(r => r.exercise))).toContain('T-bar row');
   });
 
+  it('ranks the exact name first when punctuation is ignored', () => {
+    const results = searchExercises([], 'pushup').map(r => r.exercise.name);
+    expect(results[0]).toBe('Push-up');
+    expect(results).toContain('Decline push-up');
+  });
+
   it('does not match letters scattered through a name', () => {
     // "curl" in order across "Cable crunch" and the like would be most of the library.
     expect(searchExercises([], 'curl').every(r => /curl/i.test(r.exercise.name))).toBe(true);

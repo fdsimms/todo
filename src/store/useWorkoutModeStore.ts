@@ -24,6 +24,12 @@ interface WorkoutModeState {
    */
   collapsed: { sessionId: string; ids: ReadonlySet<string> } | null;
   /**
+   * The exercises marked done by hand, which the page lists apart from the ones still being
+   * worked. Kept here for the same reason as `collapsed`, and tied to a session so a new
+   * workout starts with none. Never saved with the workout.
+   */
+  done: { sessionId: string; ids: ReadonlySet<string> } | null;
+  /**
    * The linked task whose question saving left for the host to ask. `ready`
    * flips once the page has finished leaving: a sheet presented while the pop
    * is still animating is dropped by UIKit, so the host waits for it.
@@ -36,6 +42,7 @@ interface WorkoutModeState {
   /** Leaves the page. The session stays live unless it was finished or thrown away. */
   hide: () => void;
   setCollapsed: (sessionId: string, ids: ReadonlySet<string>) => void;
+  setDone: (sessionId: string, ids: ReadonlySet<string>) => void;
   askAfterClose: (taskId: string) => void;
   markAskReady: () => void;
   clearAsk: () => void;
@@ -54,6 +61,7 @@ function openPage(): void {
 export const useWorkoutModeStore = create<WorkoutModeState>(set => ({
   viewRequest: null,
   collapsed: null,
+  done: null,
   ask: null,
   show: () => {
     // Cleared so a request left over from an earlier visit can't turn the
@@ -69,6 +77,7 @@ export const useWorkoutModeStore = create<WorkoutModeState>(set => ({
     if (onWorkoutPage() && navigationRef.canGoBack()) navigationRef.goBack();
   },
   setCollapsed: (sessionId, ids) => set({ collapsed: { sessionId, ids } }),
+  setDone: (sessionId, ids) => set({ done: { sessionId, ids } }),
   askAfterClose: taskId => set({ ask: { taskId, ready: false } }),
   markAskReady: () => set(s => (s.ask && !s.ask.ready ? { ask: { ...s.ask, ready: true } } : s)),
   clearAsk: () => set({ ask: null }),

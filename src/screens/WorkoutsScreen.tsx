@@ -786,7 +786,7 @@ export function WorkoutsScreen() {
 
       {gyms.some(g => !g.archived) && (
         <View style={styles.gymLine}>
-          <GymLine name={fitGym?.name ?? null} unavailableCount={0} onChoose={() => setGymPickerOpen(true)} />
+          <GymLine name={fitGym?.name ?? null} onChoose={() => setGymPickerOpen(true)} />
         </View>
       )}
 

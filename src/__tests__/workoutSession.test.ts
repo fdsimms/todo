@@ -34,6 +34,9 @@ import {
   columnLabel,
   fieldLabel,
   supersetGroup,
+  isMarkedDone,
+  partitionDone,
+  withGroupDone,
   valuesFromLastDone,
   walkOrder,
 } from '../utils/workoutSession';
@@ -85,6 +88,29 @@ describe('sessionExercises', () => {
     expect(exercises.map(e => e.exerciseId)).toEqual(['bench', 'incline', 'fly', 'triceps']);
     expect(exercises[0].sets.map(s => s.setIndex)).toEqual([0, 1, 2]);
     expect(exercises[1].supersetKey).toBe('ss');
+  });
+});
+
+describe('exercises marked done by hand', () => {
+  const exercises = sessionExercises(session());
+  const names = (list: { exerciseId: string }[]) => list.map(e => e.exerciseId);
+
+  it('marks a whole superset together and takes it back together', () => {
+    const marked = withGroupDone(exercises, 'fly', new Set(), true);
+    expect([...marked].sort()).toEqual(['fly', 'incline']);
+    expect([...withGroupDone(exercises, 'incline', marked, false)]).toEqual([]);
+  });
+
+  it('keeps the workout order within each side', () => {
+    const { active, done } = partitionDone(exercises, new Set(['incline', 'fly', 'bench']));
+    expect(names(done)).toEqual(['bench', 'incline', 'fly']);
+    expect(names(active)).toEqual(['triceps']);
+  });
+
+  it('counts a superset as done only when every member is marked', () => {
+    expect(isMarkedDone(exercises, 'fly', new Set(['fly']))).toBe(false);
+    expect(isMarkedDone(exercises, 'fly', new Set(['fly', 'incline']))).toBe(true);
+    expect(isMarkedDone(exercises, 'nope', new Set(['nope']))).toBe(false);
   });
 });
 

@@ -868,6 +868,10 @@ interface SettingsStore {
   // see src/utils/leaveLiveActivity.ts. Rides on travelTasks: nothing starts
   // while that is off. iOS 17+ only, defaults on.
   leaveLiveActivity: boolean;
+  // The in-app counterpart: a dismissible banner in the last 30 minutes before
+  // leaving, since the Live Activity doesn't show while the app is open — see
+  // src/utils/leaveBanner.ts. Rides on travelTasks. Device-local, defaults on.
+  leaveBanner: boolean;
   // How long before leaving that activity may start. Device-local, like the
   // switch above. Clamped by clampLeaveWindowMinutes.
   leaveWindowMinutes: number;
@@ -2633,6 +2637,7 @@ interface SettingsStore {
   setTimerLiveActivity: (on: boolean) => void;
   setTripLiveActivity: (on: boolean) => void;
   setLeaveLiveActivity: (on: boolean) => void;
+  setLeaveBanner: (on: boolean) => void;
   setLeaveWindowMinutes: (minutes: number) => void;
   setAlarmLiveActivity: (on: boolean) => void;
   setFocusLiveActivity: (on: boolean) => void;
@@ -3061,6 +3066,7 @@ const DEFAULT_SETTINGS = {
   timerLiveActivity: true,
   tripLiveActivity: true,
   leaveLiveActivity: true,
+  leaveBanner: true,
   leaveWindowMinutes: LEAVE_WINDOW_MINUTES_DEFAULT,
   alarmLiveActivity: true,
   focusLiveActivity: true,
@@ -3547,6 +3553,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
   timerLiveActivity: true,
   tripLiveActivity: true,
   leaveLiveActivity: true,
+  leaveBanner: true,
   leaveWindowMinutes: LEAVE_WINDOW_MINUTES_DEFAULT,
   alarmLiveActivity: true,
   focusLiveActivity: true,
@@ -4010,6 +4017,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
     const tripLiveActivity = dbGetSetting('tripLiveActivity') !== 'false';
     // And for the leave-by one.
     const leaveLiveActivity = dbGetSetting('leaveLiveActivity') !== 'false';
+    const leaveBanner = dbGetSetting('leaveBanner') !== 'false';
     const alarmLiveActivity = dbGetSetting('alarmLiveActivity') !== 'false';
     const storedLeaveWindow = parseInt(dbGetSetting('leaveWindowMinutes') ?? '', 10);
     const leaveWindowMinutes = clampLeaveWindowMinutes(Number.isFinite(storedLeaveWindow) ? storedLeaveWindow : undefined);
@@ -4803,6 +4811,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
       lastDeloadAppliedDayKey,
       lastTipShown,
       lastVisitedScreen,
+      leaveBanner,
       leaveLiveActivity,
       leaveWindowMinutes,
       leftoverPromptOptOuts,
@@ -6758,6 +6767,11 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
   setTripLiveActivity(on: boolean) {
     dbSetSetting('tripLiveActivity', on ? 'true' : 'false');
     set({ tripLiveActivity: on });
+  },
+
+  setLeaveBanner(on: boolean) {
+    dbSetSetting('leaveBanner', on ? 'true' : 'false');
+    set({ leaveBanner: on });
   },
 
   setLeaveLiveActivity(on: boolean) {
