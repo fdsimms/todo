@@ -247,6 +247,7 @@ export function QuickEventSheet({ visible, onClose, seed, editing, onSaved, onDe
   const deleteEvent = useEventPeopleStore(s => s.deleteEvent);
   const peopleForEvent = useEventPeopleStore(s => s.peopleFor);
   const placeSuggestionsEnabled = useSettingsStore(s => s.placeSuggestionsEnabled);
+  const calendarColors = useSettingsStore(s => s.calendarColors);
   const setPlaceSuggestionsEnabled = useSettingsStore(s => s.setPlaceSuggestionsEnabled);
 
   // ==== sheet-level state ====
@@ -1139,7 +1140,7 @@ export function QuickEventSheet({ visible, onClose, seed, editing, onSaved, onDe
     setCalendarPickerVisible(true);
   };
 
-  const calendarOptions: EventOption[] = calendars.map(c => ({ key: c.id, label: c.title, color: c.color }));
+  const calendarOptions: EventOption[] = calendars.map(c => ({ key: c.id, label: c.title, color: calendarColors[c.id] ?? c.color }));
   // A typed alert ("alert 45m", or one from Other…) isn't in the preset list, so it gets its own row to show as picked.
   const alertChoices = effectiveAlert !== null && !ALERT_CHOICES.includes(effectiveAlert)
     ? [...ALERT_CHOICES, effectiveAlert]

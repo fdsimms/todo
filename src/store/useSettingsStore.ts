@@ -1,5 +1,6 @@
 import type { DistanceUnit } from '../utils/distanceUnit';
 import { parsePaneWidth } from '../utils/frameWidth';
+import { parseCalendarColors, withCalendarColor } from '../utils/calendarColors';
 import { cleanPinnedSymptoms, parsePinnedSymptoms } from '../utils/pinnedSymptoms';
 import { cleanSymptomDetails, parseSymptomDetails, withSymptomDetail, type SymptomDetail, type SymptomDetailPatch } from '../utils/symptomDetails';
 import { NO_MOOD_CONTEXT_SOURCES, parseMoodContextSources, parseMoodEventTags, type MoodContextSources, type MoodEventTag } from '../utils/moodContextSources';
@@ -1163,6 +1164,10 @@ interface SettingsStore {
   // for good. Ignored entirely while vacation mode is off, so turning
   // vacation off hands every calendar straight back with nothing to redo.
   vacationHiddenCalendarIds: string[];
+  // A color the person picked for a calendar, keyed by EventKit calendar id,
+  // used in place of the color the device gives it (src/utils/calendarColors.ts).
+  // Device-only like `calendarIds`, since the ids name calendars on one phone.
+  calendarColors: Record<string, string>;
   // On call (src/utils/onCall.ts): an event is on call when its calendar is in
   // `onCallCalendarIds` or its title holds one of `onCallWords`, and either alone
   // is enough. Both stay empty until the user sets one, which is what leaves the
@@ -2727,6 +2732,7 @@ interface SettingsStore {
   setReminderCaptures: (captures: ReminderCapture[]) => void;
   setCalendarIds: (ids: string[]) => void;
   setVacationHiddenCalendarIds: (ids: string[]) => void;
+  setCalendarColor: (calendarId: string, color: string | null) => void;
   setOnCallCalendarIds: (ids: string[]) => void;
   setOnCallWords: (words: string[]) => void;
   setCalendarEventCategory: (category: string | null) => void;
@@ -3628,6 +3634,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
   calendarReadEnabled: false,
   calendarIds: [],
   vacationHiddenCalendarIds: [],
+  calendarColors: {},
   onCallCalendarIds: [],
   onCallWords: [],
   calendarEventCategory: null,
@@ -4151,6 +4158,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
     const calendarReadEnabled = dbGetSetting('calendarReadEnabled') === 'true';
     const calendarIds = parseCalendarIds(dbGetSetting('calendarIds'));
     const vacationHiddenCalendarIds = parseCalendarIds(dbGetSetting('vacationHiddenCalendarIds'));
+    const calendarColors = parseCalendarColors(dbGetSetting('calendarColors'));
     const onCallCalendarIds = parseCalendarIds(dbGetSetting('onCallCalendarIds'));
     const onCallWords = parseOnCallWords(dbGetSetting('onCallWords'));
     // '' persists as "not chosen", matching mealCookTaskCategory. Nothing
@@ -4686,6 +4694,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
       bookEventTaskCategory,
       bookEventTasks,
       bountyLimit,
+      calendarColors,
       calendarEventCategory,
       calendarIds,
       calendarPeopleHistory,
@@ -7349,6 +7358,12 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
   setVacationHiddenCalendarIds(ids: string[]) {
     dbSetSetting('vacationHiddenCalendarIds', JSON.stringify(ids));
     set({ vacationHiddenCalendarIds: ids });
+  },
+
+  setCalendarColor(calendarId: string, color: string | null) {
+    const next = withCalendarColor(get().calendarColors, calendarId, color);
+    dbSetSetting('calendarColors', JSON.stringify(next));
+    set({ calendarColors: next });
   },
 
   setOnCallCalendarIds(ids: string[]) {

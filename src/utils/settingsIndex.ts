@@ -624,6 +624,8 @@ export const SETTINGS_ENTRIES: SettingsEntry[] = [
     keywords: ['permission', 'allow', 'google'] },
   { id: 'calendarList', groupId: 'calendar', label: 'Calendars', section: 'Calendar',
     keywords: ['which calendar', 'google', 'work', 'shared', 'subscribed'] },
+  { id: 'calendarColors', requires: 'calendarRead', groupId: 'calendar', label: 'Calendar colors', section: 'Calendar',
+    keywords: ['colour', 'palette', 'paint', 'week view', 'month', 'dots', 'theme'] },
   { id: 'calendarToday', requires: 'calendarRead', groupId: 'calendar', label: 'Today', section: 'Calendar',
     keywords: ['events', 'booked', 'busy', 'free', 'google'] },
   { id: 'calendarSyncNow', requires: 'calendarRead', groupId: 'calendar', label: 'Sync now', section: 'Calendar',

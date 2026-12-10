@@ -619,6 +619,7 @@ Where each component can appear.
 - `src/screens/settings/AgentNotesRows.tsx` — on SettingsGroupScreen
 - `src/screens/settings/AppearanceSettings.tsx` — on SettingsGroupScreen
 - `src/screens/settings/AskClaudeTokenRows.tsx` — on SettingsGroupScreen
+- `src/screens/settings/CalendarColorsTray.tsx` — on SettingsGroupScreen
 - `src/screens/settings/CalendarSettings.tsx` — on SettingsGroupScreen
 - `src/screens/settings/ClaudeCalendarSettings.tsx` — on SettingsGroupScreen
 - `src/screens/settings/CompletionCalendarSettings.tsx` — on SettingsGroupScreen

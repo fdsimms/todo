@@ -31,7 +31,9 @@ completions, which made it read as one more task list. What it does now:
   (`resetToLocateTask`) rather than restating `completionTapFor`'s whole switch here. Tapping the
   line opens the editor.
 - **A cell's marks are its events**, a dot per event in its calendar's color, up to three
-  (`dayEventColors`). It replaced the task-load shade and the deadline dot: those measured tasks,
+  (`dayEventColors`). A calendar's color is the one the person picked in Settings, Calendar colors
+  (`calendarColors`, applied by `applyCalendarColors` where the calendar store takes a read), else the
+  device's. It replaced the task-load shade and the deadline dot: those measured tasks,
   and the grid is now read for which days have things on them. `WhenPicker` keeps the shade, since
   picking a day for a task is exactly when task load is the question.
 - **The month grid collapses to the selected week** (the chevron handle under it), so the day's
