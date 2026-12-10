@@ -3278,6 +3278,8 @@ export interface DraftWorkoutOptions {
   today: string;
   /** The person's routines and newest workouts (`describeContext`), for a description that leans on them ("my usual workout"). */
   context: DescribeContext;
+  /** Names already in the workout or routine being added to, so "another leg exercise" isn't answered with one it has (the store skips repeats). */
+  alreadyIn?: readonly string[];
 }
 
 const MAX_DRAFT_EXERCISE_NAMES = 1500;
@@ -3339,6 +3341,9 @@ export async function draftWorkoutFromText(
         `Today is ${options.today}. Give date as YYYY-MM-DD only when the description says when ("yesterday", "last Tuesday", "March 3"). Leave it out for today. Give time as HH:MM in 24-hour time only when stated. durationMinutes only when stated.`,
         'This is a record of what happened, so leave out progression, warmupRamp and restSeconds, and use reps for the reps done.',
       ]),
+      ...(options.alreadyIn && options.alreadyIn.length > 0 ? [
+        'The description is being added to a workout that already has some exercises, listed after it. Never return one of those: "another leg exercise" means one that is not in that list. Return no exercises rather than repeat one.',
+      ] : []),
       'Always finish by calling draft_workout.',
     ].join('\n'),
     tools: [{
@@ -3378,6 +3383,7 @@ export async function draftWorkoutFromText(
       content: [
         `Description:\n${asked}`,
         names.length > 0 ? `The person's exercise library:\n${names.join('; ')}` : '',
+        options.alreadyIn && options.alreadyIn.length > 0 ? `Already in it:\n${options.alreadyIn.join('; ')}` : '',
         options.context.routines.length > 0 ? `Their routines:\n${options.context.routines.join('\n')}` : '',
         options.context.workouts.length > 0 ? `Their recent workouts, newest first:\n${options.context.workouts.join('\n')}` : '',
       ].filter(Boolean).join('\n\n'),
