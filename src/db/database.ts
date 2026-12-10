@@ -2768,6 +2768,8 @@ function runInitDatabase(): void {
     // NULL on every existing row, which is every exercise and set that isn't a complex.
     'ALTER TABLE exercises ADD COLUMN parts TEXT',
     'ALTER TABLE workout_sets ADD COLUMN parts TEXT',
+    // WorkoutSession.repTargetOverrides: the rep range a Rep range or Linear progression reads for an exercise whose routine item has none, JSON. NULL on a workout that set none.
+    'ALTER TABLE workout_sessions ADD COLUMN rep_target_overrides TEXT',
   ];
   // Asking SQLite for a table's columns once is cheaper than handing it every
   // ALTER for that table and catching the duplicate-column error, and by the
@@ -9678,6 +9680,7 @@ function rowToWorkoutSession(row: Record<string, unknown>): WorkoutSession {
     bodyweightKg: numOrNull(row.bodyweight_kg),
     ...restOverridesField(row.rest_overrides),
     ...progressionOverridesField(row.progression_overrides),
+    ...repTargetOverridesField(row.rep_target_overrides),
   };
 }
 
@@ -9692,6 +9695,26 @@ function progressionOverridesField(raw: unknown): { progressionOverrides?: Recor
       if (v === 'double' || v === 'linear' || v === 'percent' || v === 'rpe') out[k] = v;
     }
     return Object.keys(out).length > 0 ? { progressionOverrides: out } : {};
+  } catch {
+    return {};
+  }
+}
+
+/** `rep_target_overrides` as the spread the row mapper adds: nothing for NULL or JSON that isn't a map of whole-number ranges. */
+function repTargetOverridesField(raw: unknown): { repTargetOverrides?: Record<string, { repsMin: number; repsMax: number }> } {
+  if (typeof raw !== 'string') return {};
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    const out: Record<string, { repsMin: number; repsMax: number }> = {};
+    for (const [k, v] of Object.entries(parsed)) {
+      const lo = (v as { repsMin?: unknown } | null)?.repsMin;
+      const hi = (v as { repsMax?: unknown } | null)?.repsMax;
+      if (typeof lo === 'number' && typeof hi === 'number' && Number.isInteger(lo) && Number.isInteger(hi) && lo >= 1 && hi >= lo) {
+        out[k] = { repsMin: lo, repsMax: hi };
+      }
+    }
+    return Object.keys(out).length > 0 ? { repTargetOverrides: out } : {};
   } catch {
     return {};
   }
@@ -9750,8 +9773,8 @@ export function dbSaveWorkoutSession(s: WorkoutSession): void {
   db.runSync(
     `INSERT OR REPLACE INTO workout_sessions
       (id, routine_id, program_id, task_id, title, started_at, ended_at, notes, effort, health_workout_id, health_write_pending,
-       measured_on_watch, times_edited, gym_id, routine_version_id, rest_overrides, progression_overrides, bodyweight_kg)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       measured_on_watch, times_edited, gym_id, routine_version_id, rest_overrides, progression_overrides, bodyweight_kg, rep_target_overrides)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       s.id, s.routineId, s.programId, s.taskId, s.title, s.startedAt, s.endedAt, s.notes, s.effort,
       s.healthWorkoutId, s.healthWritePending ? 1 : 0, s.measuredOnWatch ? 1 : 0, s.timesEdited ? 1 : 0, s.gymId ?? null,
@@ -9759,6 +9782,7 @@ export function dbSaveWorkoutSession(s: WorkoutSession): void {
       s.restOverrides && Object.keys(s.restOverrides).length > 0 ? JSON.stringify(s.restOverrides) : null,
       s.progressionOverrides && Object.keys(s.progressionOverrides).length > 0 ? JSON.stringify(s.progressionOverrides) : null,
       s.bodyweightKg ?? null,
+      s.repTargetOverrides && Object.keys(s.repTargetOverrides).length > 0 ? JSON.stringify(s.repTargetOverrides) : null,
     ]
   );
 }

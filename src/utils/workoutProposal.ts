@@ -67,6 +67,8 @@ export interface ExerciseProposalInput {
   dumbbellEntry?: DumbbellEntry;
   /** The workout's own scheme per exercise (`WorkoutSession.progressionOverrides`), which outranks the item's and the program's. */
   progressionOverrides?: Readonly<Record<string, ProgressionScheme>> | null;
+  /** The rep range the workout gave an exercise whose item has none (`WorkoutSession.repTargetOverrides`). */
+  repTargetOverrides?: Readonly<Record<string, { repsMin: number; repsMax: number }>> | null;
 }
 
 /** A proposal with what it was worked out against, which "Use" needs again. */
@@ -109,6 +111,7 @@ export function exerciseProposal(input: ExerciseProposalInput): ExerciseProposal
     load,
     trainingMaxKg: input.program?.trainingMaxes.find(t => t.exerciseId === input.exerciseId)?.kg ?? null,
     week: progress ? { week: progress.week, weeks: progress.weeks } : null,
+    repRange: input.repTargetOverrides?.[input.exerciseId] ?? null,
   });
   return proposal ? { proposal, load, item, kind: info.kind } : null;
 }

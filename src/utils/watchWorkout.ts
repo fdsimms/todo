@@ -350,6 +350,8 @@ interface ExerciseContext {
   restOverrides?: Readonly<Record<string, number>> | null;
   /** The workout's own scheme per exercise (`WorkoutSession.progressionOverrides`). */
   progressionOverrides?: Readonly<Record<string, ProgressionScheme>> | null;
+  /** The workout's own rep range per exercise (`WorkoutSession.repTargetOverrides`). */
+  repTargetOverrides?: Readonly<Record<string, { repsMin: number; repsMax: number }>> | null;
   /**
    * The plan rests and suggestions are read from when it isn't `routine`: the
    * version of it a live workout was started on (`sessionPlan`).
@@ -380,6 +382,7 @@ export function watchSuggestion(exerciseId: string, ctx: ExerciseContext, exerci
     unit: ctx.unit,
     dumbbellEntry: ctx.dumbbellEntry,
     progressionOverrides: ctx.progressionOverrides,
+    repTargetOverrides: ctx.repTargetOverrides,
   });
   if (!p || p.proposal.sets.length === 0) return undefined;
   const scale = scaleOf(ctx.exercises, exerciseId, ctx.dumbbellEntry);
@@ -566,7 +569,7 @@ export function buildWatchWorkout(input: WatchWorkoutInput): WatchWorkoutSnapsho
     retractWorkouts: requests.retract.map(r => r.id),
     dropSessions: requests.drop.map(d => d.id),
   };
-  const contextFor = (routine: WorkoutRoutine | null, programId: string | null, exceptSessionId: string | null, restOverrides: Readonly<Record<string, number>> | null = null, progressionOverrides: Readonly<Record<string, ProgressionScheme>> | null = null): ExerciseContext => ({
+  const contextFor = (routine: WorkoutRoutine | null, programId: string | null, exceptSessionId: string | null, restOverrides: Readonly<Record<string, number>> | null = null, progressionOverrides: Readonly<Record<string, ProgressionScheme>> | null = null, repTargetOverrides: Readonly<Record<string, { repsMin: number; repsMax: number }>> | null = null): ExerciseContext => ({
     exercises: input.exercises,
     unit: input.unit,
     dumbbellEntry: input.dumbbellEntry,
@@ -578,6 +581,7 @@ export function buildWatchWorkout(input: WatchWorkoutInput): WatchWorkoutSnapsho
     defaultRestSeconds: input.defaultRestSeconds,
     restOverrides,
     progressionOverrides,
+    repTargetOverrides,
     historyFor: input.historyFor,
     exceptSessionId,
   });
@@ -593,7 +597,7 @@ export function buildWatchWorkout(input: WatchWorkoutInput): WatchWorkoutSnapsho
         sessionId: session.id,
         title: session.title,
         startedAt: session.startedAt,
-        exercises: exercisesOf(shown, sets, { ...contextFor(routine, session.programId, session.id, session.restOverrides, session.progressionOverrides), plan }),
+        exercises: exercisesOf(shown, sets, { ...contextFor(routine, session.programId, session.id, session.restOverrides, session.progressionOverrides, session.repTargetOverrides), plan }),
         sets: shown,
         moreSets: rows.length - shown.length,
         rest: liveRest(rest, session.id),

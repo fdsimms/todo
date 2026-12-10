@@ -387,6 +387,14 @@ export interface WorkoutSession {
    */
   progressionOverrides?: Record<string, ProgressionScheme>;
   /**
+   * The rep range an exercise's Rep range or Linear progression reads in this
+   * workout, keyed by `Exercise.id`, for an exercise whose routine item has no
+   * rep target (no routine, or an exercise added mid-workout). The item's own
+   * target outranks it (`exerciseProposal`). Never written to the routine.
+   * Absent when there are none.
+   */
+  repTargetOverrides?: Record<string, { repsMin: number; repsMax: number }>;
+  /**
    * The person's body weight in kilograms when the workout started, read from
    * Health and kept here so a later weigh-in doesn't rewrite an old workout's
    * bodyweight volume (`bodyweightVolumeKg`). Null or absent when Health had no

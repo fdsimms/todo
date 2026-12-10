@@ -7300,6 +7300,17 @@ describe('workouts', () => {
     expect(dbGetAllWorkoutSessions()[0]).not.toHaveProperty('progressionOverrides');
   });
 
+  it('round-trips the rep range given mid-workout, and reads junk as none', () => {
+    dbSaveWorkoutSession({ ...session, repTargetOverrides: { 'lib:push-up': { repsMin: 8, repsMax: 12 } } });
+    expect(dbGetAllWorkoutSessions()[0].repTargetOverrides).toEqual({ 'lib:push-up': { repsMin: 8, repsMax: 12 } });
+    dbSaveWorkoutSession({ ...session, repTargetOverrides: {} });
+    expect(dbGetAllWorkoutSessions()[0]).not.toHaveProperty('repTargetOverrides');
+    mockRawDb.prepare('UPDATE workout_sessions SET rep_target_overrides = ?').run('{"a":{"repsMin":5,"repsMax":5},"b":{"repsMin":9,"repsMax":3},"c":4,"d":{"repsMin":1.5,"repsMax":2}}');
+    expect(dbGetAllWorkoutSessions()[0].repTargetOverrides).toEqual({ a: { repsMin: 5, repsMax: 5 } });
+    mockRawDb.prepare('UPDATE workout_sessions SET rep_target_overrides = ?').run('not json');
+    expect(dbGetAllWorkoutSessions()[0]).not.toHaveProperty('repTargetOverrides');
+  });
+
   it('round-trips sessions and sets, in the order they are done', () => {
     dbSaveWorkoutSession(session);
     dbSaveWorkoutSets([set('b', { setIndex: 1 }), set('a'), set('c', { exerciseId: 'c1', position: 1, completedAt: null })]);

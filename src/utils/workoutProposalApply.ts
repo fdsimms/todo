@@ -38,6 +38,7 @@ export function liveProposal(sessionId: string, exerciseId: string): ExercisePro
     gymIncrementKg: gymIncrementKg(gymSetting),
     gymDumbbells: gym?.dumbbells ?? null,
     progressionOverrides: session.progressionOverrides,
+    repTargetOverrides: session.repTargetOverrides,
   });
 }
 
