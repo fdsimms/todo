@@ -32,7 +32,7 @@ interface SheetGroup {
   tasks: Task[];
 }
 
-type AnswerKind = 'yes' | 'someoneElse' | 'skip' | 'missed';
+type AnswerKind = 'yes' | 'someoneElse' | 'skip' | 'missed' | 'leave';
 
 /**
  * What was said about one task, kept here because answering it removes it from
@@ -63,6 +63,7 @@ const ANSWER_DISPLAY: Record<AnswerKind, { label: string; icon: React.ComponentP
   someoneElse: { label: 'Someone else did it', icon: 'people-outline' },
   skip: { label: 'Skipped', icon: 'play-skip-forward-outline' },
   missed: { label: 'Missed', icon: 'close' },
+  leave: { label: 'Left it', icon: 'remove-outline' },
 };
 
 /**
@@ -78,7 +79,10 @@ const ANSWER_DISPLAY: Record<AnswerKind, { label: string; icon: React.ComponentP
  * and closes the occurrence with no coins and the streak untouched. Skip moves
  * to the next date with nothing recorded, and Missed hands it to markMissed.
  * These are the same four ways the row's checkbox hold menu closes a repeating
- * task (CompletionOptionsMenu), so a task is never offered fewer here.
+ * task (CompletionOptionsMenu), so a task is never offered fewer here. Leave it
+ * is the fifth and touches nothing: the task stays as it is and moves to the
+ * Answered card until the sheet closes. The sheet opens once a day, so a task
+ * left here is asked about again at the next check-in.
  *
  * An answered task moves to an Answered card under the open ones, showing what
  * was said (and the coins it earned or cost) with an Undo that reopens the task
@@ -126,7 +130,9 @@ export function MorningCheckInSheet({ visible, onClose, tasks }: Props) {
   // The task is back in `tasks` afterward, so the list reappears under it.
   const undoAnswer = (answer: Answer) => {
     haptics.tap();
-    if (answer.kind === 'skip') {
+    if (answer.kind === 'leave') {
+      animateLayout();
+    } else if (answer.kind === 'skip') {
       if (!answer.before) return;
       animateLayout();
       updateTask(answer.taskId, answer.before);
@@ -139,18 +145,22 @@ export function MorningCheckInSheet({ visible, onClose, tasks }: Props) {
     setAnswers(prev => prev.filter(a => a.taskId !== answer.taskId));
   };
 
+  const leftIds = useMemo(() => new Set(answers.filter(a => a.kind === 'leave').map(a => a.taskId)), [answers]);
+  // A left task is still in `tasks` (nothing was written), so it is filtered out
+  // here rather than by the store dropping it.
+  const openTasks = useMemo(() => tasks.filter(t => !leftIds.has(t.id)), [tasks, leftIds]);
+  const total = openTasks.length;
+
   const sheetGroups = useMemo(() => {
     const byKey = new Map<string, SheetGroup>();
-    for (const task of tasks) {
+    for (const task of openTasks) {
       const { key, label } = groupOfTask(task, groups);
       const existing = byKey.get(key);
       if (existing) existing.tasks.push(task);
       else byKey.set(key, { key, label, tasks: [task] });
     }
     return Array.from(byKey.values());
-  }, [tasks, groups]);
-
-  const total = tasks.length;
+  }, [openTasks, groups]);
 
   const showAnswered = answers.length > 0;
 
@@ -184,6 +194,12 @@ export function MorningCheckInSheet({ visible, onClose, tasks }: Props) {
     animateLayout();
     const coins = withCoins(task, () => markMissed(task.id));
     record(task, 'missed', coins);
+  };
+
+  const answerLeave = (task: Task) => {
+    haptics.tap();
+    animateLayout();
+    record(task, 'leave');
   };
 
   const renderChoice = (
@@ -238,7 +254,18 @@ export function MorningCheckInSheet({ visible, onClose, tasks }: Props) {
                 {group.tasks.map((task, i) => (
                   <View key={task.id}>
                     <View style={styles.row}>
-                      <Text style={styles.rowTitle}>{task.title}</Text>
+                      <View style={styles.rowHead}>
+                        <Text style={[styles.rowTitle, styles.rowHeadTitle]}>{task.title}</Text>
+                        <TouchableOpacity
+                          activeOpacity={interaction.activeOpacity}
+                          onPress={() => answerLeave(task)}
+                          hitSlop={8}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Leave ${task.title} as it is. Nothing changes, and it comes up again at the next check-in.`}
+                        >
+                          <Text style={styles.undoText}>Leave it</Text>
+                        </TouchableOpacity>
+                      </View>
                       <View style={styles.choice}>
                         {/* Yesterday's mission can't be done now, and
                             completeTask refuses a tick the mission didn't
@@ -335,6 +362,9 @@ function makeStyles(colors: Colors) {
       paddingVertical: spacing.md,
     },
     rowTitle: { color: colors.text, fontSize: font.md },
+    // The title takes the row and the short fixed action sits beside it.
+    rowHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.smd },
+    rowHeadTitle: { flex: 1, minWidth: 0 },
     choice: { flexDirection: 'row', gap: spacing.sm },
     answeredRow: {
       flexDirection: 'row',
