@@ -16,6 +16,7 @@ import {
   isAutoMatch,
   matchAll,
   matchExerciseName,
+  suggestedExercises,
   nameWords,
   parseCsv,
   parseImportDate,
@@ -583,6 +584,26 @@ describe('names', () => {
   it('counts different spacing and case as one name', () => {
     const csv = 'Date,Workout Name,Exercise Name,Reps\n2024-01-01 10:00:00,A,Pull  Up,5\n2024-01-01 10:00:00,A,pull up,6\n';
     expect(distinctExerciseNames(ok(parseWorkoutCsv(csv)).sessions)).toHaveLength(1);
+  });
+});
+
+describe('suggestedExercises', () => {
+  const catalog = buildCatalog([]);
+  it('offers both the cable and the dumbbell lateral raise for "Lateral raise"', () => {
+    const ids = suggestedExercises('Lateral raise', catalog).map(x => x.exerciseId);
+    expect(ids).toEqual(expect.arrayContaining(['lib:cable-lateral-raise', 'lib:dumbbell-lateral-raise']));
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+  it('starts with the same exercise matchExerciseName suggests', () => {
+    const m = matchExerciseName('Lateral raise', catalog);
+    expect(suggestedExercises('Lateral raise', catalog)[0].exerciseId).toBe(m.kind === 'suggest' ? m.exerciseId : null);
+  });
+  it('offers nothing for a name that is decided or matches nothing', () => {
+    expect(suggestedExercises('Barbell back squat', catalog)).toEqual([]);
+    expect(suggestedExercises('zzzz qqqq', catalog)).toEqual([]);
+  });
+  it('holds to the limit', () => {
+    expect(suggestedExercises('Lateral raise', catalog, 1)).toHaveLength(1);
   });
 });
 
