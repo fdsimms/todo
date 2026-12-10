@@ -1208,6 +1208,14 @@ describe('changing an estimate\'s amount (#2914)', () => {
       expect(patch.sourcePanel.amounts.calorieKcal).toBe(419);
     });
 
+    it('logs a part at 0 as nothing eaten and leaves it out of the words', () => {
+      const patch = estimatePartsPatch(curry(), [0, 1])!;
+      expect(patch.quantity).toBe('136 g paneer tikka masala');
+      expect(patch.nutrition.breakdown![0].amounts.calorieKcal).toBe(0);
+      expect(patch.nutrition.amounts.calorieKcal).toBe(272);
+      expect(currentPartFactors({ ...curry(), ...patch })).toEqual([0, 1]);
+    });
+
     it('puts the entry back exactly when every part is back at its own weight', () => {
       const changed = { ...curry(), ...estimatePartsPatch(curry(), [0.5, 2])! };
       const back = estimatePartsPatch(changed, [1, 1])!;
@@ -1222,7 +1230,8 @@ describe('changing an estimate\'s amount (#2914)', () => {
     });
 
     it('refuses a factor the whole-meal change would', () => {
-      expect(estimatePartsPatch(curry(), [0, 1])).toBeNull();
+      expect(estimatePartsPatch(curry(), [-1, 1])).toBeNull();
+      expect(estimatePartsPatch(curry(), [0, 0])).toBeNull();
       expect(estimatePartsPatch(curry(), [1, 11])).toBeNull();
       expect(estimatePartsPatch(curry(), [1])).toBeNull();
     });
