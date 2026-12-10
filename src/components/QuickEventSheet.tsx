@@ -73,6 +73,7 @@ import {
   findSavedEvent,
   readSavedEvents,
   recordSavedEventUse,
+  savedEventDiffers,
   removeSavedEvent,
   saveEventAs,
   savedEventRecall,
@@ -749,21 +750,29 @@ export function QuickEventSheet({ visible, onClose, seed, editing, onSaved, onDe
   const favoriteTitle = draft.title.trim();
   const canFavorite = !isEditing && favoriteTitle !== '';
   const isFavorite = savedEventMatch !== null;
-  const addFavorite = () => {
-    if (!canFavorite || isFavorite) return;
-    const fields: SavedEventFields = {
-      location: effectiveLocation,
-      place: effectivePlace ? { latitude: effectivePlace.latitude, longitude: effectivePlace.longitude } : null,
-      durationMinutes: allDay ? null : effectiveDuration,
-      alertMinutes: effectiveAlert,
-      availability: effectiveAvailability,
-      calendarTitle: effectiveCalendar?.title ?? null,
-    };
-    const next = saveEventAs(readSavedEvents(), favoriteTitle, fields, null, Date.now());
+  const cardFields: SavedEventFields = {
+    location: effectiveLocation,
+    place: effectivePlace ? { latitude: effectivePlace.latitude, longitude: effectivePlace.longitude } : null,
+    durationMinutes: allDay ? null : effectiveDuration,
+    alertMinutes: effectiveAlert,
+    availability: effectiveAvailability,
+    calendarTitle: effectiveCalendar?.title ?? null,
+  };
+  // The card, as filled in now, differs from the favorite it matches.
+  const favoriteChanged = savedEventMatch !== null && savedEventDiffers(savedEventMatch, cardFields);
+  // Writes the card over the favorite without adding an event. `saveEventAs`
+  // keeps the favorite's booking interval and last start (start is null).
+  const saveFavorite = () => {
+    if (!canFavorite) return;
+    const next = saveEventAs(readSavedEvents(), favoriteTitle, cardFields, null, Date.now());
     writeSavedEvents(next);
     haptics.success();
     animateLayout();
     setSavedEventList(next);
+  };
+  const addFavorite = () => {
+    if (!canFavorite || isFavorite) return;
+    saveFavorite();
   };
 
   const confirmUnsave = (event: SavedEvent) => {
@@ -1728,20 +1737,31 @@ export function QuickEventSheet({ visible, onClose, seed, editing, onSaved, onDe
 
           {canFavorite && (
             <View style={styles.placeOffer}>
-              <InlineAction
-                icon={isFavorite ? 'star' : 'star-outline'}
-                label={isFavorite ? 'Favorite' : 'Add to favorites'}
-                variant="neutral"
-                disabled={isFavorite}
-                onPress={addFavorite}
-                accessibilityLabel={isFavorite
-                  ? `${favoriteTitle} is a favorite event`
-                  : `Add ${favoriteTitle} to favorite events so you can add it again quickly`}
-              />
+              {favoriteChanged ? (
+                <InlineAction
+                  icon="star"
+                  label="Update favorite"
+                  onPress={saveFavorite}
+                  accessibilityLabel={`Save these changes to the favorite event ${favoriteTitle}`}
+                />
+              ) : (
+                <InlineAction
+                  icon={isFavorite ? 'star' : 'star-outline'}
+                  label={isFavorite ? 'Favorite' : 'Add to favorites'}
+                  variant="neutral"
+                  disabled={isFavorite}
+                  onPress={addFavorite}
+                  accessibilityLabel={isFavorite
+                    ? `${favoriteTitle} is a favorite event`
+                    : `Add ${favoriteTitle} to favorite events so you can add it again quickly`}
+                />
+              )}
               <HelpText style={styles.placeOfferText}>
-                {isFavorite
-                  ? 'Listed under Favorite events. Adding it keeps it up to date.'
-                  : 'Re-add it with one tap from Favorite events.'}
+                {favoriteChanged
+                  ? 'Saves these changes to your favorite. No event is added.'
+                  : isFavorite
+                    ? 'Listed under Favorite events. Adding it keeps it up to date.'
+                    : 'Re-add it with one tap from Favorite events.'}
               </HelpText>
             </View>
           )}

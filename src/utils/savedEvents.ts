@@ -145,6 +145,23 @@ export function saveEventAs(
 }
 
 /**
+ * Whether the card, as filled in now, would change the saved event if saved
+ * over it. A saved event with no calendar (one made in Settings) has no
+ * preference to differ from, so the card's usual calendar is not a change.
+ */
+export function savedEventDiffers(saved: SavedEvent, fields: SavedEventFields): boolean {
+  const samePlace = saved.place === null || fields.place === null
+    ? saved.place === fields.place
+    : saved.place.latitude === fields.place.latitude && saved.place.longitude === fields.place.longitude;
+  return (saved.location ?? null) !== (fields.location ?? null)
+    || !samePlace
+    || saved.durationMinutes !== fields.durationMinutes
+    || saved.alertMinutes !== fields.alertMinutes
+    || saved.availability !== fields.availability
+    || (saved.calendarTitle !== null && saved.calendarTitle !== fields.calendarTitle);
+}
+
+/**
  * After an event is added: refreshes the saved one with its title, if there
  * is one, and leaves the list untouched otherwise. Returns the same array when
  * nothing changed, so a caller can skip the write.
