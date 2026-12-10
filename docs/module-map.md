@@ -559,6 +559,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/reopenTask.ts` — reopenWithExplanation
 - `src/utils/reorder.ts` — moveItem, dropIndexFromTranslation, cumulativeOffsets, rowDragOffset, rowIndexAtContentY, dragRange, dragTranslation, clampCardToSlots, reorderSubset
 - `src/utils/rescheduleLabel.ts` — movedDayLabel, describeReschedule
+- `src/utils/restBannerLayout.ts` — REST_BANNER_CLEARANCE
 - `src/utils/restChime.ts` — playRestChime
 - `src/utils/resumeDate.ts` — ResumeDate, hasStaleDate, resumeDueDateFor
 - `src/utils/resumePrompt.ts` — confirmResume, resumeTasks
