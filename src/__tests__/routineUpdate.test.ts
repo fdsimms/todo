@@ -235,6 +235,14 @@ describe('a progression set for this workout alone', () => {
       .filter(c => c.kind === 'progression')).toEqual([]);
   });
 
+  it('does not offer a scheme that came with a rep range of the workout, since the routine would take it without the target', () => {
+    expect(routineChanges({
+      items: routine, sets: asPlanned, kindOf, defaultRestSeconds: 90,
+      progressionOverrides: { bench: 'double' },
+      repTargetOverrides: { bench: { repsMin: 8, repsMax: 12 } },
+    })).toEqual([]);
+  });
+
   it('writes the scheme onto the item when accepted, keeping its increment', () => {
     const change: RoutineChange = { kind: 'progression', id: 'progression:bench', exerciseId: 'bench', from: 'linear', to: 'rpe' };
     const next = applyRoutineChanges(withScheme, [change]);

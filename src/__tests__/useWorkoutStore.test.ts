@@ -487,6 +487,29 @@ describe('setting a progression from inside the workout', () => {
     expect(schemeOf(s.id)).toBeNull();
   });
 
+  it('keeps a rep range and its scheme on the workout, even for an exercise the routine has', () => {
+    const r = ok(state().addRoutine('Push A', [press]));
+    const s = ok(state().startSession({ routineId: r.id }));
+    expect(state().setExerciseProgression(s.id, 'lib:push-up', 'double', { repsMin: 8, repsMax: 12 })).toBe(true);
+    const live = state().sessions.find(x => x.id === s.id)!;
+    expect(live.progressionOverrides).toEqual({ 'lib:push-up': 'double' });
+    expect(live.repTargetOverrides).toEqual({ 'lib:push-up': { repsMin: 8, repsMax: 12 } });
+    expect(state().routines.find(x => x.id === r.id)?.items[0].progression).toBeNull();
+    reload();
+    expect(state().sessions.find(x => x.id === s.id)?.repTargetOverrides).toEqual({ 'lib:push-up': { repsMin: 8, repsMax: 12 } });
+  });
+
+  it('drops the rep range when another scheme, or none, is chosen', () => {
+    const r = ok(state().addRoutine('Push A', [press]));
+    const s = ok(state().startSession({ routineId: r.id }));
+    state().setExerciseProgression(s.id, 'lib:push-up', 'linear', { repsMin: 5, repsMax: 5 });
+    expect(state().setExerciseProgression(s.id, 'lib:push-up', 'rpe')).toBe(true);
+    expect(state().sessions.find(x => x.id === s.id)).not.toHaveProperty('repTargetOverrides');
+    state().setExerciseProgression(s.id, 'lib:push-up', 'double', { repsMin: 8, repsMax: 12 });
+    expect(state().setExerciseProgression(s.id, 'lib:push-up', null)).toBe(true);
+    expect(state().sessions.find(x => x.id === s.id)).not.toHaveProperty('repTargetOverrides');
+  });
+
   it('leaves the other exercises of the routine alone', () => {
     const squat: WorkoutRoutineItem = { ...press, exerciseId: 'lib:back-squat', progression: { scheme: 'linear', incrementKg: null } };
     const r = ok(state().addRoutine('Mixed', [press, squat]));

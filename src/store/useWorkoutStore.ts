@@ -731,11 +731,19 @@ interface WorkoutStore {
    * Nothing else about the plan changes, and no weight is written (a
    * suggestion still waits for a tap of Use).
    *
+   * `repRange` is the rep target a Rep range or Linear choice reads for an
+   * exercise whose routine item has none. It is kept on the workout alone
+   * (`WorkoutSession.repTargetOverrides`), and so is the choice that goes
+   * with it, whatever `progressionHome` says: a routine given the scheme
+   * without the target would suggest nothing next time. Any other choice, or
+   * none, drops a range kept before.
+   *
    * Refuses with `finished` for a workout already ended, and `notFound` for
    * one that is unknown.
    */
   setExerciseProgression: (
     sessionId: string, exerciseId: string, scheme: ProgressionScheme | null,
+    repRange?: { repsMin: number; repsMax: number },
   ) => true | WorkoutRefusal;
   /**
    * Lays warm-up steps out as planned sets ahead of the exercise's other sets,
@@ -2837,13 +2845,16 @@ export const useWorkoutStore = create<WorkoutStore>((set, get) => {
       return true;
     },
 
-    setExerciseProgression(sessionId, exerciseId, scheme) {
+    setExerciseProgression(sessionId, exerciseId, scheme, repRange) {
       const session = get().sessions.find(s => s.id === sessionId);
       if (!session) return 'notFound';
       if (session.endedAt !== null) return 'finished';
       const { [exerciseId]: _was, ...others } = session.progressionOverrides ?? {};
-      const { progressionOverrides: _old, ...rest } = session;
-      if (progressionHome(session, get().routines, get().routineVersions, exerciseId) === 'workout') {
+      const { [exerciseId]: _wasRange, ...otherRanges } = session.repTargetOverrides ?? {};
+      const ranges = scheme !== null && repRange ? { ...otherRanges, [exerciseId]: repRange } : otherRanges;
+      const { progressionOverrides: _old, repTargetOverrides: _oldRanges, ...bare } = session;
+      const rest = Object.keys(ranges).length > 0 ? { ...bare, repTargetOverrides: ranges } : bare;
+      if (repRange || progressionHome(session, get().routines, get().routineVersions, exerciseId) === 'workout') {
         const next = scheme === null ? others : { ...others, [exerciseId]: scheme };
         putSession(Object.keys(next).length > 0 ? { ...rest, progressionOverrides: next } : rest);
         return true;

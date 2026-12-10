@@ -68,6 +68,8 @@ export interface RoutineDiffInput {
   defaultRestSeconds?: number;
   /** Schemes the person set on exercises in this workout alone (`WorkoutSession.progressionOverrides`). */
   progressionOverrides?: Readonly<Record<string, ProgressionScheme>> | null;
+  /** Rep ranges the workout gave exercises (`WorkoutSession.repTargetOverrides`). A scheme that reads one is left out: the routine would take the scheme without its target. */
+  repTargetOverrides?: Readonly<Record<string, unknown>> | null;
 }
 
 const isWork = (kind: string) => kind !== 'warmup';
@@ -197,7 +199,7 @@ export function routineChanges(input: RoutineDiffInput): RoutineChange[] {
   // workout did and the routine has an item for. One the routine already has says nothing.
   for (const item of items) {
     const to = input.progressionOverrides?.[item.exerciseId];
-    if (to === undefined || !inSession.has(item.exerciseId)) continue;
+    if (to === undefined || !inSession.has(item.exerciseId) || input.repTargetOverrides?.[item.exerciseId] !== undefined) continue;
     const from = item.progression?.scheme ?? null;
     if (to !== from) out.push({ kind: 'progression', id: `progression:${item.exerciseId}`, exerciseId: item.exerciseId, from, to });
   }

@@ -20,6 +20,7 @@ import {
   sameLoad,
   schemeFor,
   schemesOffered,
+  hasRepTarget,
   suggestedTrainingMaxKg,
   trainingMaxRaises,
   waveOffset,
@@ -547,21 +548,50 @@ describe('a gym’s dumbbell rack', () => {
 });
 
 describe('schemesOffered', () => {
-  const ranged = { targets: [{ kind: 'working' as const, repsMin: 8, repsMax: 12 }] };
-  const bare = { targets: [{ kind: 'warmup' as const, repsMin: null, repsMax: null }, { kind: 'working' as const, repsMin: null, repsMax: null }] };
-
-  it('offers every scheme but a percentage outside a program when the item has a rep target', () => {
-    expect(schemesOffered(ranged, false, null)).toEqual(['double', 'linear', 'rpe']);
-    expect(schemesOffered(ranged, true, null)).toEqual(['double', 'linear', 'percent', 'rpe']);
+  it('offers every scheme but a percentage outside a program', () => {
+    expect(schemesOffered(false, null)).toEqual(['double', 'linear', 'rpe']);
+    expect(schemesOffered(true, null)).toEqual(['double', 'linear', 'percent', 'rpe']);
   });
 
-  it('offers only RPE where there is no rep target to measure against', () => {
-    expect(schemesOffered(null, false, null)).toEqual(['rpe']);
-    expect(schemesOffered(bare, false, null)).toEqual(['rpe']);
+  it('keeps a percentage already chosen outside a program, so it can be seen and changed', () => {
+    expect(schemesOffered(false, 'percent')).toEqual(['double', 'linear', 'percent', 'rpe']);
+  });
+});
+
+describe('hasRepTarget', () => {
+  it('is true when a working target names reps', () => {
+    expect(hasRepTarget({ targets: [{ kind: 'working', repsMin: 8, repsMax: 12 }] })).toBe(true);
   });
 
-  it('keeps a scheme already chosen, so it can be seen and changed', () => {
-    expect(schemesOffered(null, false, 'percent')).toEqual(['percent', 'rpe']);
-    expect(schemesOffered(null, false, 'double')).toEqual(['double', 'rpe']);
+  it('is false for no item, no targets, or warm-ups and weights only', () => {
+    expect(hasRepTarget(null)).toBe(false);
+    expect(hasRepTarget({ targets: [] })).toBe(false);
+    expect(hasRepTarget({ targets: [{ kind: 'warmup', repsMin: 5, repsMax: 5 }, { kind: 'working', repsMin: null, repsMax: null, weightKg: 50 }] })).toBe(false);
+  });
+});
+
+describe('a rep range the workout gave an exercise with no rep target', () => {
+  const lastTime = [done('s1', 0, 50, 12), done('s1', 1, 50, 12), done('s1', 2, 50, 12)];
+
+  it('lets Rep range suggest more weight once every set reaches the top', () => {
+    const p = proposeNext(input({ scheme: 'double', item: null, history: lastTime, repRange: { repsMin: 8, repsMax: 12 } }))!;
+    expect(p.move).toBe('up');
+    expect(p.sets).toHaveLength(3);
+    expect(p.repsMin).toBe(8);
+  });
+
+  it('holds the weight while a set falls short of the top', () => {
+    const short = [done('s1', 0, 50, 12), done('s1', 1, 50, 10), done('s1', 2, 50, 9)];
+    expect(proposeNext(input({ scheme: 'double', item: null, history: short, repRange: { repsMin: 8, repsMax: 12 } }))!.move).toBe('same');
+  });
+
+  it('suggests nothing without the range, as before', () => {
+    expect(proposeNext(input({ scheme: 'double', item: null, history: lastTime }))).toBeNull();
+  });
+
+  it('never replaces reps the item already names', () => {
+    const own = item('double', range(6, 8, 3));
+    const p = proposeNext(input({ scheme: 'double', item: own, history: lastTime, repRange: { repsMin: 8, repsMax: 12 } }))!;
+    expect(p.repsMax).toBe(8);
   });
 });

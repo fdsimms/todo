@@ -59,6 +59,7 @@ import { useWorkoutModeStore } from '../store/useWorkoutModeStore';
 import { useRestTimer } from '../hooks/useRestTimer';
 import { ExerciseRestSheet } from '../components/ExerciseRestSheet';
 import { ManualRestSheet } from '../components/ManualRestSheet';
+import { RepRangeSheet, REP_RANGE_DEFAULT } from '../components/RepRangeSheet';
 import { useAiRoute } from '../hooks/useOnDeviceAi';
 import { useKeyboardInsetScroll } from '../hooks/useKeyboardInsetScroll';
 import { useKeyboardLift } from '../hooks/useKeyboardLift';
@@ -95,7 +96,7 @@ import { barKgFor, effectivePlateInventory, isPlateLoaded, plateLoad } from '../
 import { liftVolumeKg, liveSetRecords, sessionRecordSummary } from '../utils/workoutRecords';
 import { sessionBodyweightVolumeKg } from '../utils/bodyweightLoad';
 import { recordLines } from '../utils/workoutRecordText';
-import { proposalActionLabel, proposalApplied, proposalHeadline, schemeFor, schemesOffered, workingSetLogged, type Proposal } from '../utils/workoutProgression';
+import { proposalActionLabel, proposalApplied, proposalHeadline, hasRepTarget, schemeFor, schemesOffered, workingSetLogged, type Proposal } from '../utils/workoutProgression';
 import { PROGRESSION_EXPLAINERS, PROGRESSION_LABELS } from '../utils/workoutRoutine';
 import { exerciseProposal, type ExerciseProposal } from '../utils/workoutProposal';
 import { applyProposal, liveProposal } from '../utils/workoutProposalApply';
@@ -643,9 +644,12 @@ export function WorkoutModeScreen() {
   // The scheme moving the exercise on in this workout, whoever set it.
   const schemeOfExercise = (exerciseId: string) =>
     session?.progressionOverrides?.[exerciseId] ?? schemeFor(itemOf(exerciseId), program);
-  const chooseProgression = (exerciseId: string, scheme: ProgressionScheme | null) => {
+  // The exercise and scheme the Rep range card is open for: Rep range and
+  // Linear need a rep target, and an exercise with none is asked for one.
+  const [repRangeFor, setRepRangeFor] = useState<{ exerciseId: string; scheme: 'double' | 'linear' } | null>(null);
+  const chooseProgression = (exerciseId: string, scheme: ProgressionScheme | null, repRange?: { repsMin: number; repsMax: number }) => {
     if (!session) return;
-    const done = useWorkoutStore.getState().setExerciseProgression(session.id, exerciseId, scheme);
+    const done = useWorkoutStore.getState().setExerciseProgression(session.id, exerciseId, scheme, repRange);
     if (done === true) { haptics.success(); return; }
     Alert.alert(
       'Couldn’t set the progression',
@@ -664,13 +668,18 @@ export function WorkoutModeScreen() {
     const own = override ?? item?.progression?.scheme ?? null;
     // What applies once this workout's own choice is taken back.
     const without = schemeFor(item, program);
-    const choices = schemesOffered(item, program !== null, own)
+    const needsRange = !hasRepTarget(item);
+    const choices = schemesOffered(program !== null, own)
       .map(s => ({
         key: s,
         label: PROGRESSION_LABELS[s],
         detail: PROGRESSION_EXPLAINERS[s],
         checked: own === s,
-        onPress: () => { if (own !== s) chooseProgression(exerciseId, s); },
+        onPress: () => {
+          // Asked again for a scheme already chosen, so its range can be changed.
+          if ((s === 'double' || s === 'linear') && needsRange) setRepRangeFor({ exerciseId, scheme: s });
+          else if (own !== s) chooseProgression(exerciseId, s);
+        },
       }));
     const clearable = onRoutine ? item?.progression != null : override !== null;
     if (!clearable) return choices;
@@ -883,6 +892,7 @@ export function WorkoutModeScreen() {
         suggestedKg: id => liveProposal(session.id, id)?.proposal.sets.find(x => x.kind !== 'warmup')?.weightKg ?? null,
         restOverrides: session.restOverrides,
         progressionOverrides: session.progressionOverrides,
+        repTargetOverrides: session.repTargetOverrides,
         defaultRestSeconds,
       });
     },
@@ -1380,6 +1390,7 @@ export function WorkoutModeScreen() {
                 gymDumbbells: gym?.dumbbells ?? null,
                 dumbbellEntry,
                 progressionOverrides: session.progressionOverrides,
+                repTargetOverrides: session.repTargetOverrides,
               }) : null;
               const proposal = shownProposal?.proposal ?? null;
 
@@ -2030,6 +2041,13 @@ export function WorkoutModeScreen() {
         overridden={!!session && !!restFor && session.restOverrides?.[restFor] !== undefined}
         onChange={seconds => { if (session && restFor) useWorkoutStore.getState().setSessionRest(session.id, restFor, seconds); }}
         onClose={() => setRestFor(null)}
+      />
+      <RepRangeSheet
+        visible={repRangeFor !== null && session !== null}
+        scheme={repRangeFor?.scheme ?? 'double'}
+        initial={(repRangeFor && session?.repTargetOverrides?.[repRangeFor.exerciseId]) || REP_RANGE_DEFAULT}
+        onUse={(scheme, range) => { if (repRangeFor) chooseProgression(repRangeFor.exerciseId, scheme, range); }}
+        onClose={() => setRepRangeFor(null)}
       />
       <ExercisePickerSheet
         visible={picking !== null}

@@ -117,23 +117,22 @@ export function schemeFor(
 
 /**
  * The schemes worth offering for an exercise: ones that can propose anything.
- * Rep range and linear read the item's rep target, so with none (a workout
- * with no routine, or an exercise added mid-workout) only RPE can; a
- * percentage needs a program's training max. `chosen`, a scheme already set,
- * is always kept so it can be seen and changed.
+ * Rep range and linear read a rep target, which the routine item or the workout
+ * itself (`WorkoutSession.repTargetOverrides`, asked for when the choice is
+ * made) supplies, so they are always offered; a percentage needs a program's
+ * training max. `chosen`, a scheme already set, is always kept so it can be
+ * seen and changed.
  */
 export function schemesOffered(
-  item: Pick<WorkoutRoutineItem, 'targets'> | null,
   inProgram: boolean,
   chosen: ProgressionScheme | null,
 ): ProgressionScheme[] {
-  const hasReps = workingTargets(item).some(t => t.repsMin !== null || t.repsMax !== null);
-  return (['double', 'linear', 'percent', 'rpe'] as const).filter(s => {
-    if (s === chosen) return true;
-    if (s === 'percent') return inProgram;
-    if (s === 'double' || s === 'linear') return hasReps;
-    return true;
-  });
+  return (['double', 'linear', 'percent', 'rpe'] as const).filter(s => s === chosen || s !== 'percent' || inProgram);
+}
+
+/** Whether an item's working targets name any reps, which Rep range and Linear read. */
+export function hasRepTarget(item: Pick<WorkoutRoutineItem, 'targets'> | null): boolean {
+  return workingTargets(item).some(t => t.repsMin !== null || t.repsMax !== null);
 }
 
 // ==== loads the person can make ====
@@ -383,6 +382,8 @@ export interface ProposalInput {
   trainingMaxKg?: number | null;
   /** Where the program is, for a percentage wave. */
   week?: { week: number; weeks: number | null } | null;
+  /** The rep range the workout gave the exercise, read only where the item's own working targets name no reps (`WorkoutSession.repTargetOverrides`). */
+  repRange?: { repsMin: number; repsMax: number } | null;
 }
 
 const isWorkingKind = (k: WorkoutSetKind) => k === 'working' || k === 'amrap';
@@ -465,6 +466,17 @@ function deltaText(from: number, to: number, unit: WeightUnit, scale = 1): strin
   return `${Number(d.toFixed(2))} ${unit}`;
 }
 
+/**
+ * The first working target, with the workout's own rep range filled in where
+ * the item names no reps (none, or targets that hold only a weight). The item's
+ * own reps are never replaced.
+ */
+function firstTarget(targets: readonly RoutineSetTarget[], range: { repsMin: number; repsMax: number } | null): RoutineSetTarget | null {
+  const first = targets[0] ?? null;
+  if (!range || targets.some(t => t.repsMin !== null || t.repsMax !== null)) return first;
+  return { ...(first ?? { kind: 'working' as const }), repsMin: range.repsMin, repsMax: range.repsMax };
+}
+
 /** The kinds the proposal's sets take: the item's working targets in order, else as many working sets as last time. */
 function setKinds(item: ProposalInput['item'], fallbackCount: number): WorkoutSetKind[] {
   const targets = workingTargets(item);
@@ -482,7 +494,7 @@ export function proposeNext(input: ProposalInput): Proposal | null {
   if (!scheme || kind !== 'weight_reps') return null;
   const unit = load.unit;
   const targets = workingTargets(input.item);
-  const first = targets[0] ?? null;
+  const first = firstTarget(targets, input.repRange ?? null);
   const base = { exerciseId: input.exerciseId, scheme };
 
   if (scheme === 'percent') return proposePercent(input, targets);
