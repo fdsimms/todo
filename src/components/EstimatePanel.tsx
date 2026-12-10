@@ -1515,7 +1515,7 @@ export function EstimatePanel({ description: rawDescription, onDescriptionChange
             </View>
           )}
 
-          {estimate && <MealPickerRow value={chosenSlot} onChange={setChosenSlot} noneLabel="None" />}
+          {estimate && <MealPickerRow value={chosenSlot} onChange={setChosenSlot} />}
 
           {estimate && (
             <View style={[styles.card, loading && styles.cardBusy]}>
