@@ -903,6 +903,8 @@ export const SYNCED_SETTING_KEYS: readonly string[] = [
  *   `transitHeadsUp`, `transitHeadsUpTime`, `transitHeadsUpMorningOnly` —
  *   notification schedules. Shared, both devices would fire the same
  *   notification and every reminder would arrive twice.
+ * - `calendarColors` — a color picked per calendar, keyed by EventKit calendar id,
+ *   so device-only for the same reason as `calendarIds`.
  * - `calendarIds`, `calendarReadEnabled`, `calendarPeopleHistory`, `mergeDuplicateEvents`,
  *   `deadlineCalendarId`, `completionCalendarId`, `mealCalendarId`, `calendarRequestCalendarId`,
  *   `remindersImport*`,

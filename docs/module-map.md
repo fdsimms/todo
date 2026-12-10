@@ -96,6 +96,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/busyEvenings.ts` — BUSY_EVENING_MIN_MINUTES, BusyEvening, busyEveningOn, describeBusyEvening
 - `src/utils/calendarAgenda.ts` — AGENDA_GAP_MINUTES, AgendaItem, DayAgenda, DayAgendaInput, buildDayAgenda, isAgendaItemPast, UntimedTarget, untimedTargetFor, describeUntimed, dayEventColors, +6 more
 - `src/utils/calendarBusy.ts` — BusyEvent, hasVideoCallLink, videoCallLink, BusyInterval, isLiveEvent, occupiesTime, allDayRangeMs, busyIntervalsIn, busyMinutesIn, freeGapsIn, +6 more
+- `src/utils/calendarColors.ts` — CALENDAR_COLOR_CHOICES, parseCalendarColors, withCalendarColor, applyCalendarColors
 - `src/utils/calendarEventImport.ts` — CalendarEventDraft, draftFromExtractedEvent, EventImportCreateFields, eventImportCreateFields, eventImportQuickSeed, EventTaskFields, eventDayDueDate, taskFieldsFromEvent
 - `src/utils/calendarEventLink.ts` — CalendarEventLink, NO_EVENT_LINK, ExternalEventMatch, readExternalEventId, canReadExternalEventIds, readExternalEventIds, withExternalEventIds, eventsWithExternalId, filledExternalId, uniqueLinks, +7 more
 - `src/utils/calendarExtras.ts` — CalendarTrip, DayExtras, calendarTrips, DayExtrasInput, buildDayExtras, hasDayNotes, TripBandSegment, tripBandLanes

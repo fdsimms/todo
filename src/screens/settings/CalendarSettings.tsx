@@ -28,6 +28,7 @@ import { PillGroup } from '../../components/PillGroup';
 import { useCategoryStore, ensureCalendarEventCategory } from '../../store/useCategoryStore';
 import { categoryLabel } from '../../utils/categoryLabel';
 import { haptics } from '../../utils/haptics';
+import { CalendarColorsTray } from './CalendarColorsTray';
 import { SavedPlacesRows } from './SavedPlacesRows';
 import { SavedEventsRows } from './SavedEventsRows';
 import { OnCallRows } from './OnCallRows';
@@ -65,6 +66,8 @@ export function CalendarSettings() {
   const vacationMode = useSettingsStore(s => s.vacationMode);
   const vacationHiddenCalendarIds = useSettingsStore(s => s.vacationHiddenCalendarIds);
   const setVacationHiddenCalendarIds = useSettingsStore(s => s.setVacationHiddenCalendarIds);
+  const calendarColors = useSettingsStore(s => s.calendarColors);
+  const setCalendarColor = useSettingsStore(s => s.setCalendarColor);
   const reminderMeetingNudgeEnabled = useSettingsStore(s => s.reminderMeetingNudgeEnabled);
   const setReminderMeetingNudgeEnabled = useSettingsStore(s => s.setReminderMeetingNudgeEnabled);
   const dayResetTime = useSettingsStore(s => s.dayResetTime);
@@ -127,6 +130,12 @@ export function CalendarSettings() {
     setPickerOpen(!pickerOpen);
   };
 
+  const [colorsOpen, setColorsOpen] = useState(false);
+  const toggleColors = () => {
+    animateLayout();
+    setColorsOpen(!colorsOpen);
+  };
+
   const [vacationPickerOpen, setVacationPickerOpen] = useState(false);
   const toggleVacationPicker = () => {
     animateLayout();
@@ -146,6 +155,9 @@ export function CalendarSettings() {
   };
 
   const selected = (calendars ?? []).filter(c => calendarIds.includes(c.id));
+  // Counted over the calendars still read, so a color left for a calendar
+  // that was unpicked or removed doesn't inflate it.
+  const colorsEdited = selected.filter(c => calendarColors[c.id] !== undefined).length;
   const missingCount = calendarIds.length - selected.length;
   const summary =
     selected.length === 0 ? undefined
@@ -372,6 +384,30 @@ export function CalendarSettings() {
                 const subtitle = calendarStatusSubtitle(option.id);
                 return `Read ${option.title}${subtitle ? `, ${subtitle}` : ''}`;
               }}
+            />
+          )}
+        </>
+      )}
+
+      {calendarReadEnabled && permission === 'granted' && selected.length > 0 && (
+        <>
+          <View style={styles.sep} />
+          <SettingsRow
+            entryId="calendarColors"
+            icon="color-palette-outline"
+            iconColor={colorsEdited > 0 ? colors.accent : undefined}
+            label="Calendar colors"
+            hint="The color events use in the app"
+            value={colorsEdited > 0 ? `${colorsEdited} changed` : undefined}
+            expanded={colorsOpen}
+            onPress={toggleColors}
+            accessibilityLabel="Choose a color for each calendar"
+          />
+          {colorsOpen && (
+            <CalendarColorsTray
+              calendars={selected.map(c => ({ id: c.id, title: c.title, deviceColor: c.color ?? '' }))}
+              overrides={calendarColors}
+              onPick={setCalendarColor}
             />
           )}
         </>

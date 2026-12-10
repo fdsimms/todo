@@ -22,6 +22,7 @@ import { spansDays } from '../utils/tripEvents';
 import { createRefreshGuard } from '../utils/refreshGuard';
 import { createCoalescedTrigger, onEventStoreChanged } from '../utils/eventStoreChanges';
 import { withExternalEventIds } from '../utils/calendarEventLink';
+import { applyCalendarColors } from '../utils/calendarColors';
 
 /**
  * A rolling window of the device calendar, held in memory.
@@ -372,12 +373,15 @@ export const useCalendarStore = create<CalendarState>((set, get) => ({
     // and re-ran every sync that follows the events (event tasks, travel,
     // wake-up, the Leave activity, the widget) to reach the same answer.
     const before = get();
+    // The person's own colors go on here, where a read lands, so every reader
+    // of `calendarsById` (screens, month dots, the widget) shows them.
+    const shownCalendars = applyCalendarColors(result.calendarsById, useSettingsStore.getState().calendarColors);
     set({
       events: sameRead(before.events, events) ? before.events : events,
       vacationReturnEvents,
       vacationReturnLoaded: false,
       perCalendar: sameRead(before.perCalendar, result.perCalendar) ? before.perCalendar : result.perCalendar,
-      calendarsById: sameRead(before.calendarsById, result.calendarsById) ? before.calendarsById : result.calendarsById,
+      calendarsById: sameRead(before.calendarsById, shownCalendars) ? before.calendarsById : shownCalendars,
       windowStart: start.toISOString(),
       windowEnd: end.toISOString(),
       loaded: true,
@@ -477,13 +481,16 @@ export const useCalendarStore = create<CalendarState>((set, get) => ({
     const gridStart = start.toISOString();
     const gridEnd = end.toISOString();
     const held = get();
+    const shownCalendars = applyCalendarColors(result.calendarsById, useSettingsStore.getState().calendarColors);
     // Called on every return to the screen and every change to the main
-    // window; a fresh array of the same events would rebuild every cell.
+    // window; a fresh array of the same events would rebuild every cell. A
+    // calendar whose color changed is not the same read, though.
     if (held.gridLoaded && held.gridStart === gridStart && held.gridEnd === gridEnd
-      && sameBusyEvents(held.gridEvents, result.events)) return;
+      && sameBusyEvents(held.gridEvents, result.events)
+      && sameRead(held.gridCalendarsById, shownCalendars)) return;
     set({
       gridEvents: result.events,
-      gridCalendarsById: result.calendarsById,
+      gridCalendarsById: shownCalendars,
       gridLoaded: true,
       gridStart,
       gridEnd,
@@ -657,6 +664,11 @@ export function useCalendarSync(): void {
       ) {
         if (state.calendarReadEnabled) refreshWindows();
         else useCalendarStore.getState().clear();
+      } else if (state.calendarColors !== prev.calendarColors) {
+        // The stored colors have already replaced the device's, so a reset
+        // can't be undone in place: read again, which is cheap and only runs
+        // when someone taps a swatch.
+        if (state.calendarReadEnabled) refreshWindows();
       } else if (
         // Turning follow-up rules on or off, or editing one, changes whether
         // the wider window is wanted at all.
