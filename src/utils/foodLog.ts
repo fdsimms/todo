@@ -1774,6 +1774,25 @@ function sameFactor(a: number, b: number): boolean {
 }
 
 /**
+ * A single weighed food ("32 g brownie") at a multiple of it, said as the new
+ * weight ("52 g brownie"), or null when the words are not exactly that.
+ *
+ * A weight is the amount the person gave, so "1 5/8 times 32 g brownie" for a
+ * typed 52 g is true and unreadable. Only words that open with one weight and
+ * have no other number after it qualify: a list of weighed parts, a percent
+ * ("50% of 200 g soup") or a parenthetical breakdown ("56 g (15g pepitas)")
+ * would have some of their numbers scaled and not others.
+ */
+function scaledLeadingWeight(words: string, factor: number): string | null {
+  const match = LEADING_GRAMS.exec(words);
+  if (!match || sameFactor(factor, 1)) return null;
+  const rest = words.slice(match[0].length);
+  if (/[\d,;&+()]|\band\b/i.test(rest)) return null;
+  const grams = Math.round(parseFloat(match[1].replace(',', '.')) * factor * 10) / 10;
+  return `${grams} g${rest}`;
+}
+
+/**
  * How a multiple of an estimate is said: in its own count when its words give
  * one ("3 slices"), or in words in front of them ("half of 1 burger and a
  * regular fries", "twice a bowl of pho").
@@ -1785,6 +1804,8 @@ export function estimateAmountWords(
 ): string {
   const base = wholeWords.trim();
   if (count) return describeEstimateCount(count, count.count * factor);
+  const weighed = scaledLeadingWeight(base, factor);
+  if (weighed) return weighed;
   const preset = ESTIMATE_AMOUNTS.find(a => sameFactor(a.value, factor));
   const lead = preset
     ? preset.words

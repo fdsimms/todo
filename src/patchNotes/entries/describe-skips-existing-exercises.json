@@ -1,0 +1,1 @@
+{ "message": "Describing exercises to add to a workout or routine now tells Claude what is already in it, so \"another leg exercise\" no longer comes back with ones you have. When a described name could be two exercises (\"leg curl\"), the one you do most is suggested first.", "date": "2026-12-10" }

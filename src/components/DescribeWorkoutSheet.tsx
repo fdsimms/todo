@@ -43,6 +43,7 @@ import { font, fontWeight, iconSize, interaction, radius, spacing, type Colors }
 import { haptics } from '../utils/haptics';
 import { confirmDiscard } from '../utils/confirmDiscard';
 import { buildCatalog, catalogExercise } from '../utils/exerciseCatalog';
+import { mostUsedExerciseIds } from '../utils/exerciseUsage';
 import { getLogicalToday, dayKeyOf } from '../utils/dateUtils';
 import { isAutoMatch, matchExerciseName, suggestedExercises, type ImportedSession, type NameResolution } from '../utils/workoutCsv';
 import {
@@ -74,7 +75,7 @@ interface Props {
    * `RoutineDraft` for the caller to add (to the session as sets to do, or to
    * the end of the editor's list) and to close this sheet.
    */
-  into?: { target: 'workout' | 'routine'; onAdd: (draft: RoutineDraft) => void };
+  into?: { target: 'workout' | 'routine'; onAdd: (draft: RoutineDraft) => void; /** Exercise ids already there, told to the model so it doesn't repeat them. */ have: readonly string[] };
 }
 
 const INTO_COPY = {
@@ -192,14 +193,16 @@ export function DescribeWorkoutSheet({ visible, mode, onClose, onRoutine, onWork
       return;
     }
     const catalog = buildCatalog(exercises);
+    // Of two equally close names ("Leg curl": lying or seated), the one they do most is offered first.
+    const used = mostUsedExerciseIds(useWorkoutStore.getState().allSets(), new Date(), Infinity, 1);
     const resolved: Record<string, NameResolution> = {};
     const unsure: Pending[] = [];
     const defaults: Record<string, Choice> = {};
     for (const n of draftNames(d)) {
-      const m = matchExerciseName(n.name, catalog);
+      const m = matchExerciseName(n.name, catalog, used);
       if (isAutoMatch(m)) { resolved[n.key] = { kind: 'exercise', exerciseId: m.exerciseId }; continue; }
       const suggestedId = m.kind === 'suggest' ? m.exerciseId : null;
-      const others = suggestedExercises(n.name, catalog).map(x => x.exerciseId).filter(id => id !== suggestedId);
+      const others = suggestedExercises(n.name, catalog, 3, used).map(x => x.exerciseId).filter(id => id !== suggestedId);
       unsure.push({ key: n.key, name: n.name, suggestedId, others });
       defaults[n.key] = suggestedId ? { kind: 'exercise', exerciseId: suggestedId } : { kind: 'create' };
     }
@@ -224,6 +227,7 @@ export function DescribeWorkoutSheet({ visible, mode, onClose, onRoutine, onWork
         exerciseNames: exercises.filter(e => !e.archived).map(e => e.name),
         unit,
         today: dayKeyOf(getLogicalToday()),
+        alreadyIn: into?.have.map(exerciseLabel),
         context: describeContext({
           routines: useWorkoutStore.getState().routines,
           sessions: useWorkoutStore.getState().sessions,
