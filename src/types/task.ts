@@ -1436,6 +1436,13 @@ export interface Task {
   // would outlive the thing it was about. See the note there for why it keys
   // on the value rising rather than on the field being written.
   supplyDeclinedAtCount: number | null;
+  // Units ordered and not yet arrived, on the task that holds the supply, or
+  // null/absent for none. Written when the reorder task is completed with how
+  // many were ordered, and spent by "Arrived" (`receiveSupplyOrder`), which is
+  // the only thing that adds them to `supplyCount`: ordering is not having.
+  // While it is above zero the supply asks for no more (`supplyReorderReason`).
+  // Optional so a fixture or draft that doesn't know about it still compiles.
+  supplyOnOrder?: number | null;
   // The grocery catalog row this supply is stocked from, or null for a supply
   // bought anywhere else.
   //

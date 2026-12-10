@@ -98,11 +98,19 @@ user buys more, never says so, the count is wrong for ever, and the feature
 becomes noise. Three things keep that from happening, and none of them is a
 screen anybody has to visit.
 
-- **The reorder task asks on completion.** `deliverableKind: 'number'`, seeded
-  from `supplyRefillCount` (`supplyReorderPackSeed`), so topping up is the tap
-  you were making anyway. This is the **second reader of a deliverable's
-  answer** — see the terms it was added on in `src/utils/deliverables.ts`, which
-  are what stop that field becoming a scripting mechanism.
+- **The reorder task asks on completion, and the answer is an order, not a
+  delivery.** `deliverableKind: 'number'`, seeded from `supplyRefillCount`
+  (`supplyReorderPackSeed`) and labelled "How many did you order?". The answer
+  is written to `Task.supplyOnOrder`, and the count does not move: ticking
+  "Order more" is not having the doses. `receiveSupplyOrder` (the tap on the
+  row's "N on order" chip) moves the units onto the count and clears the order,
+  and that is the only thing that raises a count from an order. While
+  `supplyOnOrder` is above zero `supplyReorderReason` returns null, so the
+  supply asks for nothing more; an order never marked as arrived keeps it quiet
+  by design, which is why the chip stays on the row. This is the **second
+  reader of a deliverable's answer** — see the terms it was added on in
+  `src/utils/deliverables.ts`, which are what stop that field becoming a
+  scripting mechanism.
 - **A linked supply tops itself up when the item is bought.**
   `restockLinkedSupplies` in `finishShopping`, which is the *only* event that can
   put units back on a linked supply — it has no reorder task to answer.

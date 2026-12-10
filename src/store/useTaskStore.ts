@@ -353,6 +353,7 @@ import {
   clampSupplyRefillCount,
   clampSupplyReorderAt,
   DEFAULT_SUPPLY_REORDER_AT,
+  receivedSupplyUpdates,
   restockedSupplyCount,
   staleSupplyReorderTasks,
   suppliesWantingList,
@@ -2374,6 +2375,8 @@ interface TaskStore extends UndoHistoryActions {
     savedMealPicks?: ChoicePicks;
   }) => void;
   uncompleteTask: (id: string) => void;
+  /** An order of a supply arrived: its units join the count (`receivedSupplyUpdates`). */
+  receiveSupplyOrder: (id: string) => void;
   /**
    * Writes (or clears) the answer on an already-completed task — the Logbook's
    * "Edit answer". Separate from updateTask only in that it's the one write
@@ -5376,7 +5379,9 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
     // What the restock below overwrote on its source, for this completion's
     // undo: unticking the reorder reopened it but left the supply topped up,
     // so completing it again added the same order a second time.
-    let restockBefore: { id: string; supplyCount: number | null; supplyDeclinedAtCount: number | null } | null = null;
+    let restockBefore: {
+      id: string; supplyCount: number | null; supplyDeclinedAtCount: number | null; supplyOnOrder: number | null;
+    } | null = null;
     if (!missed) {
       const restockTaskId = supplyReorderSourceId(task);
       if (restockTaskId) {
@@ -5386,14 +5391,17 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
             id: restockTaskId,
             supplyCount: source.supplyCount,
             supplyDeclinedAtCount: source.supplyDeclinedAtCount,
+            supplyOnOrder: source.supplyOnOrder ?? null,
           };
           const answered = completed.deliverableValue;
           const bought = answered === null ? null : Number(answered);
-          const restocked = restockedSupplyCount(source.supplyCount, bought);
+          // Ordering is not having: the answer is what is on its way, and the
+          // count only rises when `receiveSupplyOrder` is told it arrived.
+          const ordered = restockedSupplyCount(0, bought);
           get().updateTask(
             restockTaskId,
-            restocked !== null && restocked > source.supplyCount
-              ? { supplyCount: restocked }
+            ordered !== null && ordered > 0
+              ? { supplyOnOrder: ordered }
               : { supplyDeclinedAtCount: source.supplyCount },
             // The reorder task's date is the app's, not a schedule the user
             // picked, and this write moves no date at all — same reasoning
@@ -5580,6 +5588,13 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
         }
       },
     });
+  },
+
+  receiveSupplyOrder(id) {
+    const task = taskById(get().tasks, id);
+    const patch = task ? receivedSupplyUpdates(task) : null;
+    if (!patch) return;
+    get().updateTask(id, patch, { skipPostponeCount: true });
   },
 
   uncompleteTask(id) {

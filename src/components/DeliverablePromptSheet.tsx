@@ -16,7 +16,7 @@ import { useTaskStore } from '../store/useTaskStore';
 import { useCategoryStore } from '../store/useCategoryStore';
 import { usePersonStore } from '../store/usePersonStore';
 import { useProjectStore } from '../store/useProjectStore';
-import { supplyReorderPackSeed } from '../utils/supply';
+import { supplyReorderPackSeed, supplyReorderSourceId } from '../utils/supply';
 import { getLogicalToday, getLogicalTomorrow, formatTaskDate } from '../utils/dateUtils';
 import { isDayBefore } from '../utils/calendarGrid';
 import { displayTitleFor } from '../utils/visibilityUtils';
@@ -351,7 +351,7 @@ export function DeliverablePromptSheet({ visible, task, mode = 'complete', onCon
         {/* Scrolls once Why is open: the card is capped above the keyboard
             (see CardSheet), and three fields can outgrow that. */}
         <ScrollView style={styles.body} keyboardShouldPersistTaps="handled" bounces={false}>
-        <Text style={styles.label}>{catchUp ? CATCH_UP_PROMPT.label : 'Answer'}</Text>
+        <Text style={styles.label}>{catchUp ? CATCH_UP_PROMPT.label : supplyReorderSourceId(task) ? 'How many did you order?' : 'Answer'}</Text>
 
         {options.length > 0 ? (
           <View style={styles.options}>

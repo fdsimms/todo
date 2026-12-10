@@ -528,6 +528,7 @@ export function mergeTaskUpdate(t: Task, patch: Partial<Task>, ctx: TaskUpdateCo
           supplyReorderAt: DEFAULT_SUPPLY_REORDER_AT,
           supplyLeadDays: null,
           supplyDeclinedAtCount: null,
+          supplyOnOrder: null,
           supplyGroceryItemId: null,
         }
       : {}),

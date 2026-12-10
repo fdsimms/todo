@@ -142,6 +142,7 @@ export type SupplySource = Pick<
   | 'supplyLeadDays'
   | 'supplyDeclinedAtCount'
   | 'supplyGroceryItemId'
+  | 'supplyOnOrder'
 >;
 
 /**
@@ -237,11 +238,46 @@ export function supplyReorderReason(task: Task, dayResetTime?: string): SupplyRe
   const declined = task.supplyDeclinedAtCount;
   if (declined !== null && count <= declined) return null;
 
+  // An order is on its way: asking for more would be asking twice. Spent by
+  // `receiveSupplyOrder`, so a delivery that never gets marked arrived keeps the
+  // supply quiet, which is why the row says so and offers the tap.
+  if (supplyUnitsOnOrder(task) > 0) return null;
+
   if (count <= clampSupplyReorderAt(task.supplyReorderAt)) return 'count';
 
   const orderBy = supplyOrderByDate(task, dayResetTime);
   if (orderBy === null) return null;
   return dayKeyOf(orderBy) <= dayKeyOf(getLogicalToday(dayResetTime)) ? 'leadTime' : null;
+}
+
+/** Units ordered and not yet arrived, 0 when none. */
+export function supplyUnitsOnOrder(task: Pick<Task, 'supplyOnOrder'>): number {
+  const n = task.supplyOnOrder;
+  return n === null || n === undefined || Number.isNaN(n) || n <= 0 ? 0 : Math.floor(n);
+}
+
+/** "30 doses on order", or "30 on order" when no unit has been named. */
+export function describeSupplyOnOrder(task: Pick<Task, 'supplyOnOrder' | 'supplyUnit'>): string | null {
+  const n = supplyUnitsOnOrder(task);
+  if (n === 0) return null;
+  const u = normalizeTargetUnit(task.supplyUnit);
+  return u ? `${n} ${u} on order` : `${n} on order`;
+}
+
+/**
+ * The patch that records an order arriving: the units move from on order onto
+ * the count, and the order is cleared. Null when nothing is on order, so a
+ * stale tap (the other device already marked it) writes nothing.
+ */
+export function receivedSupplyUpdates(
+  task: Pick<Task, 'supplyCount' | 'supplyOnOrder'>
+): { supplyCount: number; supplyOnOrder: null } | null {
+  const ordered = supplyUnitsOnOrder(task);
+  if (ordered === 0 || task.supplyCount === null) return null;
+  return {
+    supplyCount: restockedSupplyCount(task.supplyCount, ordered) ?? task.supplyCount,
+    supplyOnOrder: null,
+  };
 }
 
 /** "3 filters left", or "3 left" when no unit has been named. */

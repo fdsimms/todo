@@ -26,6 +26,9 @@ import {
   supplyRestockReleasesItem,
   supplyRunOutDate,
   wantedSupplyReorders,
+  describeSupplyOnOrder,
+  receivedSupplyUpdates,
+  supplyUnitsOnOrder,
 } from '../utils/supply';
 import { dayKeyOf } from '../utils/dateUtils';
 import { LIMITS, taskFieldsPatch } from '../../mcp/src/taskFields';
@@ -715,5 +718,34 @@ describe('the MCP\'s copy of the supply limits', () => {
     expect(clampSupplyReorderAt(0)).toBe(LIMITS.supplyReorderAt[0]);
     const cleared = taskFieldsPatch({ supply: null }, null, { newId: () => 'x', emptyFollowUpDraft: () => ({}) as never }).patch;
     expect(cleared.supplyReorderAt).toBe(DEFAULT_SUPPLY_REORDER_AT);
+  });
+});
+
+// ─── on order ───────────────────────────────────────────────────────────────
+
+describe('a supply with an order on its way', () => {
+  it('names the order with the unit when there is one', () => {
+    expect(describeSupplyOnOrder({ supplyOnOrder: 30, supplyUnit: 'doses' })).toBe('30 doses on order');
+    expect(describeSupplyOnOrder({ supplyOnOrder: 30, supplyUnit: null })).toBe('30 on order');
+    expect(describeSupplyOnOrder({ supplyOnOrder: null, supplyUnit: 'doses' })).toBeNull();
+    expect(describeSupplyOnOrder({ supplyOnOrder: 0, supplyUnit: 'doses' })).toBeNull();
+  });
+
+  it('reads a missing or nonsense order as none', () => {
+    expect(supplyUnitsOnOrder({})).toBe(0);
+    expect(supplyUnitsOnOrder({ supplyOnOrder: -4 })).toBe(0);
+    expect(supplyUnitsOnOrder({ supplyOnOrder: 2.9 })).toBe(2);
+  });
+
+  it('moves the order onto the count when it arrives, and does nothing when none is on order', () => {
+    expect(receivedSupplyUpdates({ supplyCount: 2, supplyOnOrder: 30 })).toEqual({ supplyCount: 32, supplyOnOrder: null });
+    expect(receivedSupplyUpdates({ supplyCount: 2, supplyOnOrder: null })).toBeNull();
+    expect(receivedSupplyUpdates({ supplyCount: null, supplyOnOrder: 30 })).toBeNull();
+  });
+
+  it('stops asking for more while the order is on its way', () => {
+    const task = supplyTask({ supplyCount: 1 });
+    expect(supplyReorderReason(task)).toBe('count');
+    expect(supplyReorderReason({ ...task, supplyOnOrder: 6 })).toBeNull();
   });
 });

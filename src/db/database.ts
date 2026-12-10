@@ -1948,6 +1948,7 @@ function runInitDatabase(): void {
     'ALTER TABLE tasks ADD COLUMN supply_lead_days INTEGER',
     'ALTER TABLE tasks ADD COLUMN supply_declined_at_count INTEGER',
     'ALTER TABLE tasks ADD COLUMN supply_grocery_item_id TEXT',
+    'ALTER TABLE tasks ADD COLUMN supply_on_order INTEGER',
     // Same mechanism as tasks.backfill_dismissed_fields above, for the
     // category-level fields (see src/utils/categoryBackfill.ts).
     "ALTER TABLE categories ADD COLUMN backfill_dismissed_fields TEXT NOT NULL DEFAULT '[]'",
@@ -5398,6 +5399,7 @@ function rowToTask(row: Record<string, unknown>): Task {
     supplyLeadDays: (row.supply_lead_days as number | null) ?? null,
     supplyDeclinedAtCount: (row.supply_declined_at_count as number | null) ?? null,
     supplyGroceryItemId: (row.supply_grocery_item_id as string | null) ?? null,
+    supplyOnOrder: (row.supply_on_order as number | null) ?? null,
     tags: jsonArray(row.tags) as string[],
     personIds: jsonArray(row.person_ids) as string[],
     category: (row.category as string) ?? null,
@@ -5603,7 +5605,7 @@ function insertTaskRow(task: Task): void {
       calendar_event_external_id, time_block_external_id, completion_calendar_event_external_id,
       streak_requires_window, backfill_dismissed_fields,
       supply_count, supply_unit, supply_refill_count, supply_reorder_at,
-      supply_lead_days, supply_declined_at_count, supply_grocery_item_id,
+      supply_lead_days, supply_declined_at_count, supply_grocery_item_id, supply_on_order,
       person_ids, waiting_on_person_id, reminder_offset_days, exclude_from_suggestions,
       quota_interval_minutes, quota_reminders, quota_started_at, quota_always_visible, follow_water_target, quota_period,
       rotation_enabled, rotation_items, rotation_log, rotation_period_start, rotation_last_done, location,
@@ -5618,7 +5620,7 @@ function insertTaskRow(task: Task): void {
       quota_ramp_step, quota_ramp_every, quota_ramp_goal, quota_ramp_hits, streak_counts_units, log_saved_meal_id, coins_per_tap, log_meal_slot_by_time, quota_place_ids, gate_group_id, workout_routine_id, workout_program_id, generated_ready_at,
       slot_in, slot_decided_on, slot_waiting_since, quota_rest_after_log, quota_logged_day_key, quota_tap_times, medication_extras, attachments, reminder_place_id, reminder_place_on,
       mission, alarm_sound, alarm_link, alarm_link_leaves_open, alarm_sound_pool, template_id, experiment_id, quota_countdown_seconds, log_saved_meal_servings
-    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
     [
       task.id, task.title, task.notes, task.completed ? 1 : 0,
       task.completedAt, task.createdAt, task.seenAt, task.dueDate, task.deadline, task.deadlineOffsetDays ?? null, task.deadlineMonthDay ?? null, task.deadlineTime ?? null, task.deferUntil,
@@ -5684,6 +5686,7 @@ function insertTaskRow(task: Task): void {
       task.supplyLeadDays ?? null,
       task.supplyDeclinedAtCount ?? null,
       task.supplyGroceryItemId ?? null,
+      task.supplyOnOrder ?? null,
       JSON.stringify(task.personIds), task.waitingOnPersonId ?? null,
       task.reminderOffsetDays ?? null,
       task.excludeFromSuggestions ? 1 : 0,
@@ -5803,7 +5806,7 @@ const TASK_UPDATE_SET = `
       calendar_event_external_id=?, time_block_external_id=?, completion_calendar_event_external_id=?,
       streak_requires_window=?, backfill_dismissed_fields=?,
       supply_count=?, supply_unit=?, supply_refill_count=?, supply_reorder_at=?,
-      supply_lead_days=?, supply_declined_at_count=?, supply_grocery_item_id=?,
+      supply_lead_days=?, supply_declined_at_count=?, supply_grocery_item_id=?, supply_on_order=?,
       person_ids=?, waiting_on_person_id=?, reminder_offset_days=?, exclude_from_suggestions=?,
       quota_interval_minutes=?, quota_reminders=?, quota_started_at=?, quota_always_visible=?, follow_water_target=?, quota_period=?,
       rotation_enabled=?, rotation_items=?, rotation_log=?, rotation_period_start=?, rotation_last_done=?, location=?,
@@ -5887,6 +5890,7 @@ function taskUpdateValues(task: Task) {
     task.supplyLeadDays ?? null,
     task.supplyDeclinedAtCount ?? null,
     task.supplyGroceryItemId ?? null,
+      task.supplyOnOrder ?? null,
     JSON.stringify(task.personIds), task.waitingOnPersonId ?? null,
     task.reminderOffsetDays ?? null,
     task.excludeFromSuggestions ? 1 : 0,

@@ -2578,6 +2578,19 @@ export function seedDemoData(): void {
     supplyRefillCount: 12,
     supplyReorderAt: 2,
   });
+  // The in-between state: low, and the order is already placed. The row says
+  // what is on its way and asks nothing more until it is marked as arrived.
+  const allergyPills = addTask({
+    title: 'Take allergy pill',
+    category: 'Health',
+    dueDate: today.toISOString(),
+    recurrenceType: 'daily',
+    supplyCount: 3,
+    supplyUnit: 'pills',
+    supplyRefillCount: 30,
+    supplyReorderAt: 5,
+  });
+  updateTask(allergyPills.id, { supplyOnOrder: 30 });
 
   // --- A template, and the blanks it fills in at apply time ----------------
   seedTemplates();
