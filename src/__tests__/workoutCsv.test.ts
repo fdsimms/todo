@@ -594,6 +594,15 @@ describe('suggestedExercises', () => {
     expect(ids).toEqual(expect.arrayContaining(['lib:cable-lateral-raise', 'lib:dumbbell-lateral-raise']));
     expect(new Set(ids).size).toBe(ids.length);
   });
+  it('offers the one the person uses most first among equally close names', () => {
+    const plain = suggestedExercises('Leg curl', catalog).map(x => x.exerciseId);
+    expect(plain.length).toBeGreaterThan(1);
+    const last = plain[plain.length - 1];
+    const preferred = suggestedExercises('Leg curl', catalog, 3, [last]);
+    expect(preferred[0].exerciseId).toBe(last);
+    const m = matchExerciseName('Leg curl', catalog, [last]);
+    expect(m.kind === 'suggest' && m.exerciseId).toBe(last);
+  });
   it('starts with the same exercise matchExerciseName suggests', () => {
     const m = matchExerciseName('Lateral raise', catalog);
     expect(suggestedExercises('Lateral raise', catalog)[0].exerciseId).toBe(m.kind === 'suggest' ? m.exerciseId : null);

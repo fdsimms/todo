@@ -734,7 +734,7 @@ const SUGGEST_MIN_OVERLAP = 0.8;
  * archived ones included (an archived custom exercise still owns its name),
  * the other two only at ones on offer.
  */
-export function matchExerciseName(name: string, catalog: readonly CatalogExercise[]): NameMatch {
+export function matchExerciseName(name: string, catalog: readonly CatalogExercise[], preferred: readonly string[] = []): NameMatch {
   const key = exerciseNameKey(name);
   const exact = catalog.find(e => exerciseNameKey(e.name) === key);
   if (exact) return { kind: 'exact', exerciseId: exact.id, exerciseName: exact.name };
@@ -754,7 +754,10 @@ export function matchExerciseName(name: string, catalog: readonly CatalogExercis
   }));
   if (sameWords.length === 1) return { kind: 'words', exerciseId: sameWords[0].id, exerciseName: sameWords[0].name };
   // Two exercises with the same words are two variants to choose between.
-  if (sameWords.length > 1) return { kind: 'suggest', exerciseId: sameWords[0].id, exerciseName: sameWords[0].name };
+  if (sameWords.length > 1) {
+    const pick = [...sameWords].sort((a, b) => preferenceRank(preferred, a.id) - preferenceRank(preferred, b.id))[0];
+    return { kind: 'suggest', exerciseId: pick.id, exerciseName: pick.name };
+  }
 
   // Hevy and Strong write the equipment in brackets and the library often leaves
   // it out of the name when it is the usual one ("Hammer curl" is a dumbbell
@@ -783,7 +786,7 @@ export function matchExerciseName(name: string, catalog: readonly CatalogExercis
   // fewest extra words first: the file's name is usually the library's with the
   // equipment left off, and a typo match is the one most likely to be a
   // different lift ("Hack squat").
-  const best = rankedCandidates(name, live)[0];
+  const best = rankedCandidates(name, live, preferred)[0];
   if (!best) {
     return onOtherEquipment
       ? { kind: 'suggest', exerciseId: onOtherEquipment.id, exerciseName: onOtherEquipment.name }
@@ -797,7 +800,7 @@ export function matchExerciseName(name: string, catalog: readonly CatalogExercis
  * ranking described above `matchExerciseName`'s last step). `live` is the
  * exercises on offer.
  */
-function rankedCandidates(name: string, live: readonly CatalogExercise[]): { e: CatalogExercise; extra: number | null; score: number }[] {
+function rankedCandidates(name: string, live: readonly CatalogExercise[], preferred: readonly string[] = []): { e: CatalogExercise; extra: number | null; score: number }[] {
   const words = sortedWords(name);
   const compact = words.join('');
   return live
@@ -815,7 +818,14 @@ function rankedCandidates(name: string, live: readonly CatalogExercise[]): { e: 
       (a.extra === null ? 1 : 0) - (b.extra === null ? 1 : 0)
       || (a.extra ?? 0) - (b.extra ?? 0)
       || b.score - a.score
+      || preferenceRank(preferred, a.e.id) - preferenceRank(preferred, b.e.id)
       || a.e.name.localeCompare(b.e.name));
+}
+
+/** Where an exercise stands in the person's own ordering (most used first); one not in it comes after every one that is. */
+function preferenceRank(preferred: readonly string[], id: string): number {
+  const i = preferred.indexOf(id);
+  return i === -1 ? preferred.length : i;
 }
 
 /**
@@ -825,12 +835,12 @@ function rankedCandidates(name: string, live: readonly CatalogExercise[]): { e: 
  * meant isn't something to pick for them). Empty when `matchExerciseName`
  * suggests nothing.
  */
-export function suggestedExercises(name: string, catalog: readonly CatalogExercise[], limit = 3): { exerciseId: string; exerciseName: string }[] {
-  const first = matchExerciseName(name, catalog);
+export function suggestedExercises(name: string, catalog: readonly CatalogExercise[], limit = 3, preferred: readonly string[] = []): { exerciseId: string; exerciseName: string }[] {
+  const first = matchExerciseName(name, catalog, preferred);
   if (first.kind !== 'suggest') return [];
   const live = catalog.filter(e => !e.archived);
   const out = [{ exerciseId: first.exerciseId, exerciseName: first.exerciseName }];
-  for (const x of rankedCandidates(name, live)) {
+  for (const x of rankedCandidates(name, live, preferred)) {
     if (out.length >= limit) break;
     // Only a name holding every word of the one given is a variant of it; a looser overlap is a different lift.
     if (x.extra === null || out.some(o => o.exerciseId === x.e.id)) continue;

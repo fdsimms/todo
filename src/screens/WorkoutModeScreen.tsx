@@ -2064,7 +2064,7 @@ export function WorkoutModeScreen() {
         visible={describing}
         onClose={() => setDescribing(false)}
         mode="routine"
-        into={{ target: 'workout', onAdd: addDescribed }}
+        into={{ target: 'workout', onAdd: addDescribed, have: [...new Set(sets.map(s => s.exerciseId))] }}
       />
       <GymsSheet
         visible={gymPickerOpen}
