@@ -1105,6 +1105,16 @@ describe('changing an estimate\'s amount (#2914)', () => {
       expect(estimateAmountWords('1 piece (9 g)', 0.5)).toBe('1/2 serving of 1 piece (9 g)');
     });
 
+    it('says a changed amount of one weighed food as the new weight, not as a multiple', () => {
+      // null is what estimatePatch passes once a weight is known (wholeEstimateCount).
+      expect(estimateAmountWords('32 g brownie', 52 / 32, null)).toBe('52 g brownie');
+      expect(estimateAmountWords('32 g brownie', 0.5, null)).toBe('16 g brownie');
+      expect(estimateAmountWords('32 g brownie', 1, null)).toBe('32 g brownie');
+      // Several numbers in the words: scaling only some of them would lie.
+      expect(estimateAmountWords('56 g (15g pepitas, 27g walnuts)', 1.5, null)).toBe('one and a half times 56 g (15g pepitas, 27g walnuts)');
+      expect(estimateAmountWords('91 g rice and 220 g curry', 1.5, null)).toBe('one and a half times 91 g rice and 220 g curry');
+    });
+
     it('asks in the plural of the noun, or in the unit for a measure', () => {
       expect(estimateCountQuestion(estimateCount('2 slices')!)).toBe('How many slices');
       expect(estimateCountQuestion(estimateCount('1 slice')!)).toBe('How many slices');
