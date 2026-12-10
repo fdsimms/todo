@@ -10,6 +10,8 @@ interface Props {
   visible: boolean;
   /** Where the checkbox was held, so the card opens from it (above it when the row is low on screen). */
   anchor?: CardAnchor | null;
+  /** Where the next date is ("Tomorrow", "Friday", "Dec 14"), when the row knows it. Named in the Skip and Mark missed rows. */
+  nextDateLabel?: string;
   /** Moves to the next date with no record and no streak change. Omitted for a task that doesn't repeat, which has no next date. */
   onSkip?: () => void;
   /** Records a miss. Moves to the next date when `onSkip` is also given (the task repeats), otherwise closes the task. */
@@ -58,11 +60,13 @@ const SEP = border.sm;
  * that doesn't repeat has no next date to skip to, so it gets Mark missed
  * (which closes it) and the third.
  */
-export function CompletionOptionsMenu({ visible, anchor, onSkip, onMiss, onSomeoneElse, takeOffCount, onTakeOff, onNextStep, onPrevStep, onEndChain, onDuplicate, onDiscuss, onClose }: Props) {
+export function CompletionOptionsMenu({ visible, anchor, nextDateLabel, onSkip, onMiss, onSomeoneElse, takeOffCount, onTakeOff, onNextStep, onPrevStep, onEndChain, onDuplicate, onDiscuss, onClose }: Props) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const card = useCardSheet();
-  const missDetail = onSkip ? 'Records a miss and moves to the next date.' : 'Records a miss and closes the task.';
+  // "Moves to tomorrow", "Moves to Friday": the day words read mid-sentence in lowercase.
+  const moveTarget = nextDateLabel ? nextDateLabel.replace(/^(Today|Tomorrow)$/, w => w.toLowerCase()) : 'the next date';
+  const missDetail = onSkip ? `Records a miss and moves to ${moveTarget}.` : 'Records a miss and closes the task.';
 
   // The two miss rows sit together, so "Mark missed" and "Mark missed and end the chain" read as the pair they are.
   const rows: MenuRow[] = [];
@@ -70,7 +74,7 @@ export function CompletionOptionsMenu({ visible, anchor, onSkip, onMiss, onSomeo
     rows.push({ key: 'takeOff', icon: 'remove-circle-outline', label: 'Take one off', detail: `Goes from ${takeOffCount} to ${takeOffCount - 1}.`, feedback: haptics.impactMedium, onPress: onTakeOff });
   }
   if (onSkip) {
-    rows.push({ key: 'skip', icon: 'play-skip-forward-outline', label: 'Skip this time', detail: 'Moves to the next date. Nothing is recorded.', feedback: haptics.tap, onPress: onSkip });
+    rows.push({ key: 'skip', icon: 'play-skip-forward-outline', label: 'Skip this time', detail: `Moves to ${moveTarget}. Nothing is recorded.`, feedback: haptics.tap, onPress: onSkip });
   }
   if (onMiss) {
     rows.push({ key: 'miss', icon: 'close-circle-outline', label: 'Mark missed', detail: missDetail, feedback: haptics.impactMedium, onPress: onMiss, miss: true });

@@ -175,6 +175,7 @@ import { usePlanMeal } from '../hooks/usePlanMeal';
 import { useSheetMount } from '../hooks/useSheetMount';
 import { useAfterSheetDismiss } from '../hooks/useAfterSheetDismiss';
 import { CompletionOptionsMenu } from './CompletionOptionsMenu';
+import { skipLandsOn } from '../utils/taskSkip';
 import { NegativeHoldMenu } from './NegativeHoldMenu';
 import { PantryCheckSheet } from './PantryCheckSheet';
 import { SwipeActionButtons } from './SwipeActionButtons';
@@ -6167,7 +6168,12 @@ const TaskItemRow = React.memo(function TaskItem({
   // working out what a task is offered, and a Mac has no hold to open the first, so the second
   // listed none of it: a repeating task offered Skip, Mark missed and the rest to a finger and
   // nothing to a pointer. Which of these exist, and what each does, is decided here only.
+  // Worked out only once the menu has been opened, since it runs the whole skip computation.
+  const skipLandsOnIso = mountCompletionMenu && completionMenuRepeats
+    ? skipLandsOn(task, useSettingsStore.getState().dayResetTime)
+    : null;
   const completionActions = {
+    nextDateLabel: skipLandsOnIso ? formatScheduledDate(skipLandsOnIso) : undefined,
     onSkip: completionMenuRepeats ? () => { skipNextRecurrence(task.id); afterCompletionMenuChoice(); } : undefined,
     onMiss: canMiss ? () => handleMiss() : undefined,
     onSomeoneElse: isAnsweredByRecord(task) ? undefined : handleSomeoneElse,

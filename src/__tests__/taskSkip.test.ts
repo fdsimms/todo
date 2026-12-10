@@ -2,7 +2,7 @@
  * The skip rule on its own, since the MCP server calls it with no store around
  * it. useTaskStore.test.ts still covers skipNextRecurrence through the store.
  */
-import { deadlineOnto, skipPatch } from '../utils/taskSkip';
+import { deadlineOnto, skipLandsOn, skipPatch } from '../utils/taskSkip';
 import { newTaskFromDraft } from '../utils/taskDraft';
 import type { Task, TaskDraft } from '../types';
 
@@ -93,5 +93,14 @@ describe('deadlineOnto', () => {
     expect(new Date(deadlineOnto(make({ deadlineOffsetDays: 2 }), due)!).getDate()).toBe(18);
     const fixed = new Date(2030, 1, 1).toISOString();
     expect(deadlineOnto(make({ deadline: fixed }), due)).toBe(fixed);
+  });
+});
+
+describe('skipLandsOn', () => {
+  it('names the date the skip writes, and nothing for a one-off', () => {
+    const weekly = make({ dueDate: new Date(2030, 2, 10, 9).toISOString(), recurrenceType: 'weekly', recurrenceDays: [] });
+    expect(skipLandsOn(weekly, '00:00')).toBe(skipPatch(weekly, '00:00')!.dueDate);
+    expect(new Date(skipLandsOn(weekly, '00:00')!).getDate()).toBe(17);
+    expect(skipLandsOn(make({ dueDate: new Date(2030, 2, 10).toISOString() }), '00:00')).toBeNull();
   });
 });

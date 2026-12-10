@@ -18,6 +18,9 @@ import { isAnsweredByRecord } from '../utils/recordTasks';
 import { BUTTON_LABEL } from '../copy/shared';
 import { HoverTouchable } from './HoverTouchable';
 import { taskById } from '../utils/taskRows';
+import { skipLandsOn } from '../utils/taskSkip';
+import { formatScheduledDate } from '../utils/dateUtils';
+import { useSettingsStore } from '../store/useSettingsStore';
 
 interface Props {
   visible: boolean;
@@ -181,6 +184,12 @@ export function MorningCheckInSheet({ visible, onClose, tasks }: Props) {
     record(task, 'someoneElse');
   };
 
+  // The date the skip writes, in words a screen reader can say after "Moves to".
+  const skipTarget = (task: Task) => {
+    const iso = skipLandsOn(task, useSettingsStore.getState().dayResetTime);
+    return iso ? formatScheduledDate(iso).replace(/^(Today|Tomorrow)$/, w => w.toLowerCase()) : 'the next date';
+  };
+
   const answerSkip = (task: Task) => {
     haptics.tap();
     animateLayout();
@@ -275,7 +284,7 @@ export function MorningCheckInSheet({ visible, onClose, tasks }: Props) {
                         {/* A task only its own record can complete has no
                             someone-else answer, as in the hold menu. */}
                         {!isAnsweredByRecord(task) && renderChoice('Someone else', 'people-outline', colors.accent, () => answerSomeoneElse(task), `Someone else did ${task.title}. No coins, and your streak is unchanged.`)}
-                        {renderChoice('Skip', 'play-skip-forward-outline', colors.accent, () => answerSkip(task), `Skip ${task.title}. Moves to the next date and nothing is recorded.`)}
+                        {renderChoice('Skip', 'play-skip-forward-outline', colors.accent, () => answerSkip(task), `Skip ${task.title}. Moves to ${skipTarget(task)} and nothing is recorded.`)}
                         {renderChoice('Missed', 'close', colors.red, () => answerMissed(task), `Didn’t do ${task.title}`)}
                       </View>
                     </View>
