@@ -1358,6 +1358,13 @@ export function GeneratedTasksSection({ query = '' }: { query?: string }) {
               describeValue={n => describeArrival(n ?? 0)}
             />
           </View>
+          <SettingsRow
+            entryId="leaveBanner"
+            label="Banner before leaving"
+            hint="Shows a banner in the app during the last 30 minutes before you need to leave. Tap the X to hide it for that event."
+            toggle={s.leaveBanner}
+            onPress={() => s.setLeaveBanner(!s.leaveBanner)}
+          />
           {Platform.OS === 'ios' && (
             <>
               <SettingsRow

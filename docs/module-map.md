@@ -326,7 +326,8 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/lastTimeNotes.ts` — LastTimeNote, LastTimeNotes, lastTimeNotes
 - `src/utils/launchGuard.ts` — UNPROVEN_SCREEN_KEY, HEALTHY_AFTER_MS, screenToRestore, markScreenUnproven, readUnprovenScreen, clearUnprovenScreen
 - `src/utils/layoutAnimation.ts` — animateLayout
-- `src/utils/leaveLiveActivity.ts` — LEAVE_WINDOW_MS, ALREADY_THERE_MINUTES, LeaveRun, AlreadyThereCheck, isAlreadyThere, buildLeaveRun, useLeaveLiveActivitySync
+- `src/utils/leaveBanner.ts` — LEAVE_BANNER_WINDOW_MINUTES, LeaveBanner, leaveBannerKey, describeLeaveCountdown, buildLeaveBanner
+- `src/utils/leaveLiveActivity.ts` — LEAVE_WINDOW_MS, ALREADY_THERE_MINUTES, LeaveRun, AlreadyThereCheck, isAlreadyThere, buildLeaveRun, alreadyThereCheckFor, useLeaveLiveActivitySync
 - `src/utils/leavePrep.ts` — beforeLeavingRuleIds, openLeavePrep, leavePrepLine, leavePrepSignature, leavePrepAlert
 - `src/utils/leavePrepConfirm.ts` — confirmLeaveWithOpenPrep
 - `src/utils/leftoverFigures.ts` — ContainerFiguresSource, ContainerFigures, ContainerFiguresInput, containerFigures, containerPanelFromAmounts, fridgeMatches
@@ -558,6 +559,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/reopenTask.ts` — reopenWithExplanation
 - `src/utils/reorder.ts` — moveItem, dropIndexFromTranslation, cumulativeOffsets, rowDragOffset, rowIndexAtContentY, dragRange, dragTranslation, clampCardToSlots, reorderSubset
 - `src/utils/rescheduleLabel.ts` — movedDayLabel, describeReschedule
+- `src/utils/restBannerLayout.ts` — REST_BANNER_CLEARANCE
 - `src/utils/restChime.ts` — playRestChime
 - `src/utils/resumeDate.ts` — ResumeDate, hasStaleDate, resumeDueDateFor
 - `src/utils/resumePrompt.ts` — confirmResume, resumeTasks
@@ -862,6 +864,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/store/useHiddenEventsStore.ts` — useHiddenEventsStore
 - `src/store/useJournalLockStore.ts` — useJournalLockStore, isJournalLocked
 - `src/store/useJournalStore.ts` — JournalEntryMeta, useJournalStore
+- `src/store/useLeaveBannerStore.ts` — useLeaveBannerStore
 - `src/store/useLeftoverStore.ts` — useLeftoverStore
 - `src/store/useLookAwayStore.ts` — useLookAwayStore
 - `src/store/useManualBlockStore.ts` — useManualBlockStore

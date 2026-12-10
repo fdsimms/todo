@@ -169,19 +169,30 @@ function syncNativeLeaveActivity(run: LeaveRun | null): void {
   bridge.syncLeaveLiveActivity(run ? JSON.stringify(run) : '').catch(() => {});
 }
 
+/**
+ * The "already there" check for the current settings, or undefined while
+ * estimates are off. Shared with the in-app banner (`useLeaveBanner`), which
+ * must refuse in the same cases the Live Activity does.
+ */
+export function alreadyThereCheckFor(
+  settings: Pick<ReturnType<typeof useSettingsStore.getState>, 'travelEstimates' | 'travelMode' | 'travelEventPrefs' | 'travelWalkUnderMinutes'>,
+  estimates: TravelEstimates,
+): AlreadyThereCheck | undefined {
+  if (!settings.travelEstimates) return undefined;
+  return {
+    estimates,
+    mode: settings.travelMode,
+    originKeyFor: event => travelOriginKey(travelOriginOfEvent(event.id)),
+    modeFor: event => travelModeFor(event.id, settings.travelEventPrefs, settings.travelMode),
+    walkUnderFor: event => travelWalkUnderFor(event.id, settings.travelEventPrefs, settings.travelMode, settings.travelWalkUnderMinutes),
+  };
+}
+
 function currentRun(): LeaveRun | null {
   const settings = useSettingsStore.getState();
   if (isDemoModeActive()) return null;
   const enabled = settings.leaveLiveActivity && settings.travelTasks && settings.calendarReadEnabled;
-  const check: AlreadyThereCheck | undefined = settings.travelEstimates
-    ? {
-        estimates: useTravelTimeStore.getState().estimates,
-        mode: settings.travelMode,
-        originKeyFor: event => travelOriginKey(travelOriginOfEvent(event.id)),
-        modeFor: event => travelModeFor(event.id, settings.travelEventPrefs, settings.travelMode),
-        walkUnderFor: event => travelWalkUnderFor(event.id, settings.travelEventPrefs, settings.travelMode, settings.travelWalkUnderMinutes),
-      }
-    : undefined;
+  const check = alreadyThereCheckFor(settings, useTravelTimeStore.getState().estimates);
   return buildLeaveRun(
     // Open rows only, which is all a Leave row can be.
     openTasksOf(useTaskStore.getState().tasks),
