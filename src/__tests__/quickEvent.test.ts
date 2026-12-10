@@ -210,6 +210,12 @@ describe('parseQuickEvent, location and alert clauses', () => {
     expect(draft.title).toBe('dentist');
   });
 
+  it('does not read "at some point" as a place', () => {
+    const draft = parseQuickEvent('Hang out with Cian at some point', opts);
+    expect(draft.location).toBeNull();
+    expect(draft.locationSpan).toBeNull();
+  });
+
   it('leaves a place followed by a time in the title', () => {
     const draft = parseQuickEvent("lunch at Joe's fri 12p", opts);
     expect(draft.location).toBeNull();

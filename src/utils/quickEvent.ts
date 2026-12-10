@@ -268,6 +268,9 @@ export function parseClockRange(input: string): { start: number; from: ClockTime
 // " at Joe's", where the clause runs to the end of what is left.
 const LOCATION_CLAUSE = /\s+at\s+(\S.*)$/i;
 
+// "at some point", "at any time": a vague time, never a place.
+const VAGUE_TIME_PLACE = /^(?:some|any)\s?(?:point|time|day)(?:\s+(?:soon|later|this\s+week))?$|^sometime(?:\s+soon)?$/i;
+
 // "with Gideon", "w/ Gideon", "w/Gideon". The word has to stand alone, so
 // "without" and "forthwith" don't count, and what follows it is read for names.
 const WITH_MARKER = /(?<![a-z0-9])(?:with(?![a-z0-9])|w\/)\s*/i;
@@ -560,7 +563,7 @@ export function parseQuickEvent(
       // are the time, not the place. Put the place last: "lunch fri 12p at Joe's".
       const endsInTime =
         !opts.ignoreSchedule && parseTaskInput(`x ${place}`, opts.now, opts.wallClock, opts.dayResetTime) !== null;
-      if (place && !endsInTime) {
+      if (place && !endsInTime && !VAGUE_TIME_PLACE.test(place)) {
         location = place;
         locationSpan = spanOf(locationMatch.index, to);
         body = body.slice(0, locationMatch.index);
