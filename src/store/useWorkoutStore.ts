@@ -1,3 +1,4 @@
+import { previousAtGym } from '../utils/lastTimeGym';
 import { create } from 'zustand';
 import type {
   Exercise,
@@ -66,7 +67,6 @@ import {
   reorderedSets,
   plannedSetsFor,
   plannedSetsFromHistory,
-  previousSets,
   sessionExercises,
   type PlannedSetValues,
   type PlacedPlannedSet,
@@ -550,7 +550,7 @@ interface WorkoutStore {
    * The Apple Watch's start list carries it, so a workout started there with
    * no phone in reach lays out exactly what the phone would have.
    */
-  plannedSetsForRoutine: (routineId: string, exceptSessionId?: string | null, versionId?: string | null) => PlannedRoutineSet[];
+  plannedSetsForRoutine: (routineId: string, exceptSessionId: string | null, versionId: string | null, gymId: string | null) => PlannedRoutineSet[];
   /**
    * Edits a session. Refuses a blank title, and an end before the start
    * (`order`). Moving a finished session that is in Health retracts the
@@ -660,7 +660,7 @@ interface WorkoutStore {
    * The sets of an exercise from the newest session that did it, other than
    * `exceptSessionId`: what PREVIOUS shows. Read from the database each time.
    */
-  lastTimeFor: (exerciseId: string, exceptSessionId: string | null) => WorkoutSet[];
+  lastTimeFor: (exerciseId: string, exceptSessionId: string | null, gymId: string | null) => WorkoutSet[];
   /**
    * Adds an exercise to a session, laid out like last time (or as one empty
    * set). Refuses one already in it (`taken`) or nobody knows (`notFound`).
@@ -898,6 +898,10 @@ function bodyweightVolumeBySession(exercises: Exercise[], sessions: readonly Wor
   }
   return out;
 }
+/** The gym a session was at, for last time at that gym. Null when none was chosen or the session is unknown. */
+const gymOfSession = (sessions: readonly WorkoutSession[], sessionId: string): string | null =>
+  sessions.find(s => s.id === sessionId)?.gymId ?? null;
+
 const bySetOrder = (a: WorkoutSet, b: WorkoutSet) => a.position - b.position || a.setIndex - b.setIndex;
 
 /**
@@ -2054,7 +2058,7 @@ export const useWorkoutStore = create<WorkoutStore>((set, get) => {
       putSession(row);
       dbSetSetting(STARTED_HERE_KEY, row.id);
       const planned = (routine
-        ? get().plannedSetsForRoutine(routine.id, row.id, routineVersionId)
+        ? get().plannedSetsForRoutine(routine.id, row.id, routineVersionId, row.gymId ?? null)
         : (input.planned ?? []).filter(p => exerciseKnown(p.exerciseId))
       ).map(p => plannedRow(row.id, p.exerciseId, p.position, p.setIndex, p.values));
       if (planned.length > 0) dbSaveWorkoutSets(planned);
@@ -2063,7 +2067,7 @@ export const useWorkoutStore = create<WorkoutStore>((set, get) => {
       return row;
     },
 
-    plannedSetsForRoutine(routineId, exceptSessionId = null, versionId = null) {
+    plannedSetsForRoutine(routineId, exceptSessionId, versionId, gymId) {
       const routine = get().routines.find(r => r.id === routineId);
       const version = routine && versionId
         ? routineVersionsOf(routine, get().routineVersions).find(v => v.id === versionId)
@@ -2072,7 +2076,7 @@ export const useWorkoutStore = create<WorkoutStore>((set, get) => {
       for (const item of (version ?? routine)?.items ?? []) {
         if (!exerciseKnown(item.exerciseId) || planned.some(p => p.exerciseId === item.exerciseId)) continue;
         const position = planned.length === 0 ? 0 : planned[planned.length - 1].position + 1;
-        const last = previousSets(dbGetWorkoutSetsForExercise(item.exerciseId), get().sessions, exceptSessionId);
+        const last = previousAtGym(dbGetWorkoutSetsForExercise(item.exerciseId), get().sessions, exceptSessionId, gymId);
         const ramp = item.warmupRamp ? rampFor(item.exerciseId, item) : undefined;
         plannedSetsFor(item, last, ramp, catalogExercise(get().exercises, item.exerciseId)?.parts).forEach((values, setIndex) =>
           planned.push({ exerciseId: item.exerciseId, position, setIndex, values }));
@@ -2671,8 +2675,8 @@ export const useWorkoutStore = create<WorkoutStore>((set, get) => {
       return true;
     },
 
-    lastTimeFor(exerciseId, exceptSessionId) {
-      return previousSets(get().exerciseHistory(exerciseId), get().sessions, exceptSessionId);
+    lastTimeFor(exerciseId, exceptSessionId, gymId) {
+      return previousAtGym(get().exerciseHistory(exerciseId), get().sessions, exceptSessionId, gymId);
     },
 
     addSessionExercise(sessionId, exerciseId, options = {}) {
@@ -2683,7 +2687,7 @@ export const useWorkoutStore = create<WorkoutStore>((set, get) => {
       const ids = (options.ids ?? []).filter(id => typeof id === 'string' && id.trim() !== '');
       if (ids.some(id => sets.some(s => s.id === id)) || new Set(ids).size !== ids.length) return 'taken';
       const position = sets.reduce((max, s) => Math.max(max, s.position), -1) + 1;
-      const added = plannedSetsFromHistory(get().lastTimeFor(exerciseId, sessionId))
+      const added = plannedSetsFromHistory(get().lastTimeFor(exerciseId, sessionId, gymOfSession(get().sessions, sessionId)))
         .map((v, i) => plannedRow(sessionId, exerciseId, position, i, v, ids[i]));
       dbSaveWorkoutSets(added);
       putSets(sessionId, [...sets, ...added].sort(bySetOrder));
@@ -2701,7 +2705,7 @@ export const useWorkoutStore = create<WorkoutStore>((set, get) => {
       for (const item of items) {
         if (!exerciseKnown(item.exerciseId) || taken.has(item.exerciseId)) { skipped.push(item.exerciseId); continue; }
         taken.add(item.exerciseId);
-        const last = previousSets(dbGetWorkoutSetsForExercise(item.exerciseId), get().sessions, sessionId);
+        const last = previousAtGym(dbGetWorkoutSetsForExercise(item.exerciseId), get().sessions, sessionId, gymOfSession(get().sessions, sessionId));
         const ramp = item.warmupRamp ? rampFor(item.exerciseId, item) : undefined;
         plannedSetsFor(item, last, ramp, catalogExercise(get().exercises, item.exerciseId)?.parts).forEach((v, i) => {
           rows.push(plannedRow(sessionId, item.exerciseId, position, i, v));
@@ -2731,7 +2735,7 @@ export const useWorkoutStore = create<WorkoutStore>((set, get) => {
       const order = sessionExercises(sets).flatMap(e =>
         e.exerciseId === fromExerciseId ? (fromHasDone ? [fromExerciseId, toExerciseId] : [toExerciseId]) : [e.exerciseId]);
       const positionOf = new Map<string, number>(order.map((id, i) => [id, i]));
-      const last = matchPrevious(moving, get().lastTimeFor(toExerciseId, sessionId));
+      const last = matchPrevious(moving, get().lastTimeFor(toExerciseId, sessionId, gymOfSession(get().sessions, sessionId)));
       const movedAt = new Map(moving.map((s, i) => [s.id, i]));
       const before = new Map(sets.map(s => [s.id, s]));
       const next = sets.map(s => {

@@ -157,3 +157,14 @@ export function skipPatch(task: Task, dayResetTime: string): Partial<Task> | nul
     bountyPushes: null,
   };
 }
+
+/**
+ * The date a skip (or a miss, which rolls forward the same way) puts a repeating task on, as an ISO
+ * string, or null when it keeps its date: a one-off, a chain step that only moves the position, or
+ * a rule with no next occurrence. Asks `skipPatch` rather than the recurrence engine, so what a
+ * menu says and what the skip then writes can't disagree.
+ */
+export function skipLandsOn(task: Task, dayResetTime: string): string | null {
+  const due = skipPatch(task, dayResetTime)?.dueDate;
+  return due && due !== task.dueDate ? due : null;
+}

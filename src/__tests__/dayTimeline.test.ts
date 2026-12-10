@@ -2,6 +2,7 @@ import type { Task } from '../types';
 import type { BusyEvent } from '../utils/calendarBusy';
 import {
   buildDayTimeline,
+  openingMinute,
   cascadeEntries,
   MAX_CASCADE_DEPTH,
   MIN_CASCADE_VISIBLE_MINUTES,
@@ -422,21 +423,41 @@ describe('buildDayTimeline lanes', () => {
 });
 
 describe('buildDayTimeline span', () => {
-  it('draws a sensible default span for an empty day', () => {
+  it('draws the whole day, so any slot can be tapped', () => {
     const { firstMinute, lastMinute } = buildDayTimeline({ mergeDuplicates: false, dayStart: MIDNIGHT, tasks: [], events: [] });
-    expect(firstMinute).toBe(8 * 60);
-    expect(lastMinute).toBe(22 * 60);
+    expect(firstMinute).toBe(0);
+    expect(lastMinute).toBe(MINUTES_IN_DAY);
   });
 
-  it('widens to the hour around anything outside the default span', () => {
+  it('draws the whole day however early or late the entries run', () => {
     const { firstMinute, lastMinute } = buildDayTimeline({
       mergeDuplicates: false,
       dayStart: MIDNIGHT,
       tasks: [],
       events: [makeEvent(at(6, 30), at(7)), makeEvent(at(23), at(23, 30))],
     });
-    expect(firstMinute).toBe(6 * 60);
+    expect(firstMinute).toBe(0);
     expect(lastMinute).toBe(MINUTES_IN_DAY);
+  });
+});
+
+describe('openingMinute', () => {
+  it('opens an hour before now on today', () => {
+    expect(openingMinute({ dayStart: MIDNIGHT, nowMinutes: 11 * 60 + 2, entryStarts: [9 * 60] })).toBe(10 * 60 + 2);
+  });
+
+  it('never opens before the start of the day', () => {
+    expect(openingMinute({ dayStart: MIDNIGHT, nowMinutes: 20, entryStarts: [] })).toBe(0);
+  });
+
+  it('opens half an hour before the earliest entry on another day', () => {
+    expect(openingMinute({ dayStart: MIDNIGHT, nowMinutes: null, entryStarts: [14 * 60, 6 * 60] })).toBe(5 * 60 + 30);
+  });
+
+  it('opens at 8 AM on the clock for an empty day, counted from the day start', () => {
+    expect(openingMinute({ dayStart: MIDNIGHT, nowMinutes: null, entryStarts: [] })).toBe(8 * 60);
+    const fourAm = new Date(2026, 8, 14, 4);
+    expect(openingMinute({ dayStart: fourAm, nowMinutes: null, entryStarts: [] })).toBe(4 * 60);
   });
 });
 

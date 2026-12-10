@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { BannerBar } from './BannerBar';
-import { useAboveFabBottom } from './Fab';
+import { useBesideFab } from './Fab';
 import { InlineAction } from './InlineAction';
 import { useEventCreatedToastStore } from '../store/useEventCreatedToastStore';
 import { openEventInSystemCalendar } from '../utils/calendarSync';
@@ -20,8 +20,8 @@ const VISIBLE_MS = 5000;
  * once at the navigator root so it survives the card that raised it closing.
  */
 export function EventCreatedToast() {
-  // Above the add button's band, like UndoBar: the cooking bar rests just above the tab bar.
-  const bottom = useAboveFabBottom();
+  // Beside the add button rather than above it, so the button stays in view while it's up.
+  const { bottom, edges } = useBesideFab();
   const liveCreated = useEventCreatedToastStore(s => s.created);
   const clear = useEventCreatedToastStore(s => s.clear);
   // Still drawn while it drops away after the store clears (useLingering).
@@ -68,6 +68,7 @@ export function EventCreatedToast() {
   return (
     <BannerBar
       bottom={bottom}
+      edges={edges}
       label={justSaved ? 'Added to favorite events' : 'Added to Calendar'}
       layout="stacked"
       liveRegion

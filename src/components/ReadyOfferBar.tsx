@@ -6,7 +6,7 @@ import { useSettingsStore } from '../store/useSettingsStore';
 import { InlineAction } from './InlineAction';
 import { BannerBar } from './BannerBar';
 import { WhenPicker } from './WhenPicker';
-import { useAboveFabBottom } from './Fab';
+import { useBesideFab } from './Fab';
 import { spacing } from '../theme';
 import { haptics } from '../utils/haptics';
 import { getLogicalToday } from '../utils/dateUtils';
@@ -32,8 +32,8 @@ const VISIBLE_MS = 8000;
  * it's a few seconds the app is in after a tap, not a place.
  */
 export function ReadyOfferBar() {
-  // Clear of the add button wherever it rests, which depends on the sidebar as well as the tab bar.
-  const bottom = useAboveFabBottom();
+  // Beside the add button rather than above it, so the button stays in view while it's up.
+  const { bottom, edges } = useBesideFab();
   const dayResetTime = useSettingsStore(s => s.dayResetTime);
   const offer = useTaskStore(s => s.readyOffer);
   const titles = useTaskStore(useShallow(s =>
@@ -74,6 +74,7 @@ export function ReadyOfferBar() {
       {bar.value !== null && (
         <BannerBar
           bottom={bottom}
+          edges={edges}
           label={bar.value}
           layout="stacked"
           leaving={bar.leaving}

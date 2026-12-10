@@ -1,6 +1,6 @@
 import {
   describeSavedEvent, editSavedEvent, findSavedEvent, parseSavedEvents, recordSavedEventUse, removeSavedEvent, saveEventAs,
-  savedEventRecall, savedEventTitleTaken, SAVED_EVENTS_KEY, sortedSavedEvents, suggestSavedEvents, updateSavedEvent,
+  savedEventDiffers, savedEventRecall, savedEventTitleTaken, SAVED_EVENTS_KEY, sortedSavedEvents, suggestSavedEvents, updateSavedEvent,
   type SavedEventFields,
 } from '../utils/savedEvents';
 import { isSyncedSettingKey } from '../db/syncTracking';
@@ -45,6 +45,29 @@ describe('saveEventAs', () => {
 
   it('saves nothing for an empty title', () => {
     expect(saveEventAs([], '  ', fields, start, 1)).toEqual([]);
+  });
+});
+
+describe('savedEventDiffers', () => {
+  const saved = saveEventAs([], 'Optometrist', fields, start, 1)[0];
+
+  it('is false for the fields it was saved with', () => {
+    expect(savedEventDiffers(saved, { ...fields, place: { latitude: 40.7, longitude: -74 } })).toBe(false);
+  });
+
+  it('is true when any saved field changed', () => {
+    expect(savedEventDiffers(saved, { ...fields, location: 'Westside' })).toBe(true);
+    expect(savedEventDiffers(saved, { ...fields, place: null })).toBe(true);
+    expect(savedEventDiffers(saved, { ...fields, place: { latitude: 41, longitude: -74 } })).toBe(true);
+    expect(savedEventDiffers(saved, { ...fields, durationMinutes: null })).toBe(true);
+    expect(savedEventDiffers(saved, { ...fields, alertMinutes: null })).toBe(true);
+    expect(savedEventDiffers(saved, { ...fields, availability: 'free' })).toBe(true);
+    expect(savedEventDiffers(saved, { ...fields, calendarTitle: 'Home' })).toBe(true);
+  });
+
+  it('does not count the card’s usual calendar against a saved event that names none', () => {
+    const fromSettings = { ...saved, calendarTitle: null };
+    expect(savedEventDiffers(fromSettings, { ...fields, calendarTitle: 'Home' })).toBe(false);
   });
 });
 

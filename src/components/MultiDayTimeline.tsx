@@ -32,7 +32,8 @@ import { MergedCalendarsBadge } from './MergedCalendarsBadge';
 import { TimelineTaskBox } from './TimelineTaskBox';
 
 /** One hour of the axis: a little shorter than the Day view's, so more of the day fits three across. */
-const HOUR_HEIGHT = 48;
+export const MULTI_DAY_HOUR_HEIGHT = 48;
+const HOUR_HEIGHT = MULTI_DAY_HOUR_HEIGHT;
 const MIN_BLOCK_HEIGHT = 18;
 const BLOCK_GAP = 2;
 /** Wide enough for "12 PM" on one line, which is what lets the hour labels be one line. */

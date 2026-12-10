@@ -3948,8 +3948,10 @@ function seedWorkouts(today: Date): void {
   if (programId) useWorkoutStore.getState().updateProgram(programId, { weeks: 8 }, { version: 'new', at: subDays(today, 22) });
   session(20, upper, upperDay(55, 37.5, 22.5), 6);
   session(17, lower, lowerDay(77.5, [5, 5, 5], 65), 8);
-  session(13, upper, upperDay(57.5, 40, 25), 7);
-  session(10, lower, lowerDay(80, [5, 5, 5], 67.5), 8);
+  // The same pulldown at both gyms, a lighter stack at home after the heavier one at Planet Fitness,
+  // so the next upper day there shows last time at the other gym beside its own.
+  session(13, upper, [...upperDay(57.5, 40, 25), ['lib:lat-pulldown', 59, 10], ['lib:lat-pulldown', 59, 10]], 7);
+  session(10, lower, [...lowerDay(80, [5, 5, 5], 67.5), ['lib:lat-pulldown', 54, 10], ['lib:lat-pulldown', 54, 10]], 8);
   session(6, upper, [
     ['lib:barbell-bench-press', 60, 8], ['lib:barbell-bench-press', 60, 7], ['lib:barbell-bench-press', 60, 6],
     [rowId, 40, 10], [rowId, 40, 10], [rowId, 40, 9],

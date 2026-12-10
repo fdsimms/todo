@@ -11,7 +11,7 @@ import { useMoodStore } from '../store/useMoodStore';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { InlineAction } from './InlineAction';
 import { BannerBar } from './BannerBar';
-import { useAboveFabBottom } from './Fab';
+import { useBesideFab } from './Fab';
 import { spacing } from '../theme';
 import { haptics } from '../utils/haptics';
 import { animateLayout } from '../utils/layoutAnimation';
@@ -79,8 +79,8 @@ const VISIBLE_MS = 6000;
  * action.
  */
 export function UndoBar() {
-  // Clear of the add button wherever it rests, which depends on the sidebar as well as the tab bar.
-  const bottom = useAboveFabBottom();
+  // Beside the add button rather than above it, so the button stays in view while it's up.
+  const { bottom, edges } = useBesideFab();
   const everyAction = useSettingsStore(s => s.mirroringMode);
 
   const taskAction = useTaskStore(s => topOf(s.undoStack));
@@ -223,6 +223,7 @@ export function UndoBar() {
   return (
     <BannerBar
       bottom={bottom}
+      edges={edges}
       label={shown.mode === 'redo' ? `Undone: ${shown.label}` : shown.label}
       labelLines={3}
       onDismiss={handleDismiss}
