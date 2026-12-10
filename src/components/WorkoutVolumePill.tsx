@@ -103,7 +103,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   pill: {
     alignItems: 'center', justifyContent: 'center',
     marginHorizontal: spacing.md, marginBottom: spacing.smd, paddingVertical: spacing.sm, paddingHorizontal: spacing.smd,
-    borderRadius: radius.full, backgroundColor: colors.accentSubtle,
+    borderRadius: radius.full, backgroundColor: colors.bgSecondary,
   },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.smd },
   line: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, flexShrink: 1 },
