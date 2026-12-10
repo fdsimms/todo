@@ -975,7 +975,7 @@ function cachedRead<T>(map: Map<string, T>, key: string, read: () => T): T {
 }
 
 function plannedFor(routineId: string): PlannedRoutineSet[] {
-  return cachedRead(currentWorkoutReads().plans, routineId, () => useWorkoutStore.getState().plannedSetsForRoutine(routineId, null));
+  return cachedRead(currentWorkoutReads().plans, routineId, () => useWorkoutStore.getState().plannedSetsForRoutine(routineId, null, null, null));
 }
 
 function historyFor(exerciseId: string): WorkoutSet[] {
@@ -999,7 +999,7 @@ function recentFor(liveId: string | null): { exerciseId: string; lastTime: Worko
   }
   return reads.recentIds.map(exerciseId => ({
     exerciseId,
-    lastTime: cachedRead(reads.lastTime, `${liveId ?? ''}\u0000${exerciseId}`, () => useWorkoutStore.getState().lastTimeFor(exerciseId, liveId)),
+    lastTime: cachedRead(reads.lastTime, `${liveId ?? ''}\u0000${exerciseId}`, () => useWorkoutStore.getState().lastTimeFor(exerciseId, liveId, useWorkoutStore.getState().sessions.find(s => s.id === liveId)?.gymId ?? null)),
   }));
 }
 

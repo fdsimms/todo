@@ -1015,19 +1015,41 @@ describe('a session from a routine', () => {
     ]);
     expect(sets[3].supersetKey).toBe('ss');
     expect(state().setsBySession[s.id]).toHaveLength(4);
-    expect(state().lastTimeFor(bench, s.id).map(x => x.weightKg)).toEqual([40, 80, 80]);
+    expect(state().lastTimeFor(bench, s.id, null).map(x => x.weightKg)).toEqual([40, 80, 80]);
   });
 
   // The Apple Watch's start list carries this plan, so a workout started
   // there lays out what starting it here would.
   it('plans exactly what starting the routine lays out, and writes nothing to plan', () => {
     const r = ok(state().addRoutine('Push A', items));
-    const plan = state().plannedSetsForRoutine(r.id);
+    const plan = state().plannedSetsForRoutine(r.id, null, null, null);
     expect(state().sessions).toHaveLength(0);
     const s = ok(state().startSession({ routineId: r.id }));
     expect(dbGetWorkoutSets(s.id).map(x => [x.exerciseId, x.position, x.setIndex, x.kind, x.weightKg, x.reps, x.supersetKey]))
       .toEqual(plan.map(p => [p.exerciseId, p.position, p.setIndex, p.values.kind, p.values.weightKg, p.values.reps, p.values.supersetKey]));
-    expect(state().plannedSetsForRoutine('nobody')).toEqual([]);
+    expect(state().plannedSetsForRoutine('nobody', null, null, null)).toEqual([]);
+  });
+
+  // PREVIOUS prefers this gym, so what a workout starts from has to agree with it.
+  it('starts from last time at the workout\'s gym, falling back to the last session anywhere', () => {
+    const r = ok(state().addRoutine('Push A', items));
+    const at = (gymId: string | null, weightKg: number, day: number) => {
+      const s = ok(state().startSession({ routineId: r.id, gymId, at: new Date(2026, 10, day, 18) }));
+      for (const set of dbGetWorkoutSets(s.id).filter(x => x.exerciseId === bench && x.kind === 'working')) {
+        state().editSet(s.id, set.id, { weightKg, reps: 8, completedAt: new Date(2026, 10, day, 19).toISOString() });
+      }
+      ok(finish(s.id));
+    };
+    at('eq', 59, 3);
+    at('home', 54, 8);
+    const working = (gymId: string | null) =>
+      state().plannedSetsForRoutine(r.id, null, null, gymId).filter(p => p.exerciseId === bench && p.values.kind === 'working').map(p => p.values.weightKg);
+    // The routine's own weight wins over last time's on its second working set, as above.
+    expect(working('eq')[0]).toBe(59);
+    expect(working('home')[0]).toBe(54);
+    expect(working(null)[0]).toBe(54);
+    expect(working('somewhere new')[0]).toBe(54);
+    expect(state().lastTimeFor(bench, null, 'eq').map(x => x.weightKg)).toEqual([59, 59]);
   });
 
   // What the Apple Watch adds to the phone's workout keeps the ids the watch
