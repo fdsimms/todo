@@ -74,7 +74,7 @@ interface Props {
    * `RoutineDraft` for the caller to add (to the session as sets to do, or to
    * the end of the editor's list) and to close this sheet.
    */
-  into?: { target: 'workout' | 'routine'; onAdd: (draft: RoutineDraft) => void };
+  into?: { target: 'workout' | 'routine'; onAdd: (draft: RoutineDraft) => void; /** Exercise ids already there, told to the model so it doesn't repeat them. */ have: readonly string[] };
 }
 
 const INTO_COPY = {
@@ -224,6 +224,7 @@ export function DescribeWorkoutSheet({ visible, mode, onClose, onRoutine, onWork
         exerciseNames: exercises.filter(e => !e.archived).map(e => e.name),
         unit,
         today: dayKeyOf(getLogicalToday()),
+        alreadyIn: into?.have.map(exerciseLabel),
         context: describeContext({
           routines: useWorkoutStore.getState().routines,
           sessions: useWorkoutStore.getState().sessions,

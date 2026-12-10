@@ -545,7 +545,7 @@ export function RoutineEditorSheet({ visible, routineId, newInGroup = null, onSa
             onClose={() => setDescribing(false)}
             {...(canOfferDescribe
               ? { onRoutine: applyDescribed }
-              : { into: { target: 'routine' as const, onAdd: appendDescribed } })}
+              : { into: { target: 'routine' as const, onAdd: appendDescribed, have: rows.filter(r => !r.open).map(r => r.item.exerciseId) } })}
           />
         </>
       }
