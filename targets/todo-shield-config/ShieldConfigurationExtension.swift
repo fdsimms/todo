@@ -185,7 +185,9 @@ class ShieldConfigurationExtension: ShieldConfigurationDataSource {
   /// the app wrote at its last reconcile that haven't run out, and the ones the
   /// monitor extension raised since with the app closed (a speed bump, a gate
   /// whose moment came, a schedule that opened). A reason in both lists is
-  /// listed twice, which is harmless: whichever comes first says the same thing.
+  /// listed twice, which is harmless only while both word it the same: the
+  /// sentence is deduplicated, so a schedule is skipped below when the app's
+  /// entry already names it.
   private static func candidates(_ state: ShieldStateShared, now: Date) -> [ShieldReasonShared] {
     var list = (state.groups?.reasons ?? []).filter { entry in
       guard let end = entry.untilIso.flatMap(ScreenTimeShared.parseIso) else { return true }
@@ -201,6 +203,10 @@ class ShieldConfigurationExtension: ShieldConfigurationDataSource {
       list.append(ShieldReasonShared(reason: "gate", untilIso: nil, detail: detail, groupIds: groups))
     }
     for window in ScreenTimeShared.activeSchedules(now: now) {
+      // The app's own entry for this list already says it, with an end time the
+      // monitor's copy lacks. Adding this one too printed the list twice, once
+      // "until 5:00 PM" and once without.
+      if list.contains(where: { $0.reason == "schedule" && $0.detail == window.name }) { continue }
       list.append(ShieldReasonShared(reason: "schedule", untilIso: nil, detail: window.name, groupIds: window.heldGroupIds))
     }
     // Stable, so the app's own entries keep their order within a kind.

@@ -1250,7 +1250,10 @@ export function QuickEventSheet({ visible, onClose, seed, editing, onSaved, onDe
       <TextField
         style={[styles.fieldInput, draft.location !== null && styles.fieldInputRead]}
         placeholder="Location"
-        placeholderTextColor={colors.textTertiary}
+        // textSecondary, not the usual textTertiary: the travel rows under this
+        // one are dimmed until a place is chosen, and a tertiary placeholder
+        // read as part of that disabled group instead of the field that unlocks it.
+        placeholderTextColor={colors.textSecondary}
         // Read from the line ("at Joe's") the field shows it and the line
         // is where it is edited, so the two can't hold different places.
         // Last time's place shows here, as an ordinary value to keep or edit.
@@ -1358,7 +1361,7 @@ export function QuickEventSheet({ visible, onClose, seed, editing, onSaved, onDe
       <TextField
         style={[styles.fieldInput, styles.notesInput]}
         placeholder="Notes or link"
-        placeholderTextColor={colors.textTertiary}
+        placeholderTextColor={colors.textSecondary}
         value={effectiveNotes}
         onChangeText={value => {
           if (draft.notesSpan) cutFromLine(draft.notesSpan);
