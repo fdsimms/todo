@@ -46,6 +46,10 @@ completions, which made it read as one more task list. What it does now:
   The pager claims a drag only once it is clearly sideways, in the bubble phase, so the timelines'
   long-press drags (which claim in the capture phase) and the vertical scroll keep theirs, and it
   is off while a timeline drag is live.
+- **The events read reaches six weeks past the days shown, each side** (`GRID_READ_MARGIN_DAYS`). The
+  read is async and the store keeps the old window until the new one lands, so a swipe to the
+  next or previous page lands on days that are already read instead of unknown (blank). Task
+  buckets and meals are synchronous and need no margin.
 - **Hidden events are left off the grid and the agenda** (`useHiddenEventsStore`), as on Today,
   but stay in the event sheet a tap opens, which is where they are unhidden.
 - **There is no bulk selection, no task drag onto a day, and no projected repeats** on this screen

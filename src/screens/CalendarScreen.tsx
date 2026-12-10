@@ -145,6 +145,14 @@ interface DayEvents {
 
 /** How long after the focus read the mount effect counts as the same arrival. */
 const GRID_READ_COVERS_MS = 250;
+/**
+ * How far past the days on screen the events read reaches, each side. The read
+ * is async, so a page turned to just outside it showed empty days until the
+ * new read came back. Six weeks covers the next or previous page of every view
+ * (a month's grid is at most six weeks), so the days a swipe lands on are
+ * already read, and the read that follows slides the window along.
+ */
+const GRID_READ_MARGIN_DAYS = 42;
 
 /**
  * The person's calendar: a day, three days, a month, or the two weeks ahead.
@@ -381,7 +389,10 @@ export function CalendarScreen() {
   const readGrid = useCallback(() => {
     if (!useSettingsStore.getState().calendarReadEnabled) return;
     const [firstKey, lastKey] = gridRangeKey.split(':');
-    void useCalendarStore.getState().refreshGrid(dayStartOf(firstKey), addDays(dayStartOf(lastKey), 1));
+    void useCalendarStore.getState().refreshGrid(
+      addDays(dayStartOf(firstKey), -GRID_READ_MARGIN_DAYS),
+      addDays(dayStartOf(lastKey), 1 + GRID_READ_MARGIN_DAYS),
+    );
   }, [gridRangeKey, dayStartOf]);
   // Arriving on the screen runs both of these (and so does every return to
   // the tab, since a tab coming back from frozen runs its effects again), which
