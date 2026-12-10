@@ -92,9 +92,9 @@ export const UNIT_OPTIONS: SegmentOption<AmountUnit>[] = [
  * number or is outside what `estimateAmountPatch` accepts. Grams are divided by
  * the meal's own stated weight, so the unit is offered only when there is one.
  */
-export function factorFromTyped(text: string, unit: AmountUnit, wholeGrams: number | null): number | null {
+export function factorFromTyped(text: string, unit: AmountUnit, wholeGrams: number | null, allowZero = false): number | null {
   const n = parseFloat(text.replace(',', '.'));
-  if (!Number.isFinite(n) || n <= 0) return null;
+  if (!Number.isFinite(n) || n < 0 || (n === 0 && !allowZero)) return null;
   const factor = unit === 'grams' ? (wholeGrams ? n / wholeGrams : null) : n / 100;
   if (factor === null || factor > MAX_ESTIMATE_MULTIPLE + 1e-9) return null;
   return factor;
@@ -118,11 +118,12 @@ export function countRefusal(counted: EstimateCount): string {
   return `Enter an amount above 0, up to ${max.toLocaleString()} ${estimateCountNoun(counted, max)}.`;
 }
 
-export function amountRefusal(unit: AmountUnit, wholeGrams: number | null): string {
+export function amountRefusal(unit: AmountUnit, wholeGrams: number | null, allowZero = false): string {
   const max = MAX_ESTIMATE_MULTIPLE;
+  const from = allowZero ? 'from 0' : 'above 0';
   return unit === 'grams' && wholeGrams
-    ? `Enter an amount above 0 g, up to ${Math.round(wholeGrams * max).toLocaleString()} g.`
-    : `Enter a percent above 0, up to ${(max * 100).toLocaleString()}.`;
+    ? `Enter an amount ${from} g, up to ${Math.round(wholeGrams * max).toLocaleString()} g.`
+    : `Enter a percent ${from}, up to ${(max * 100).toLocaleString()}.`;
 }
 
 /**
@@ -235,16 +236,17 @@ export function EstimateAmountSheet({ visible, entry, onSave, onClose, saveLabel
   /** What part i's field shows, and the multiple it means (null when what was typed is no amount). */
   const partText = (i: number) => partTyped[i] ?? amountText(partFactors[i] ?? 1, partUnit(i), parts?.[i].grams ?? null);
   const partFactor = (i: number): number | null => partTyped[i] != null
-    ? factorFromTyped(partTyped[i]!, partUnit(i), parts?.[i].grams ?? null)
+    ? factorFromTyped(partTyped[i]!, partUnit(i), parts?.[i].grams ?? null, true)
     : partFactors[i] ?? 1;
   const partChoices = partsMode ? parts!.map((_, i) => partFactor(i)) : [];
+  const allPartsZero = partChoices.length > 0 && partChoices.every(f => f === 0);
   const pickMode = (next: AmountMode) => {
     if (next === mode) return;
     if (next === 'parts' && parts) {
       // Start every part at the multiple the whole meal is at now.
       setPartFactors(parts.map(() => chosen ?? 1));
       setPartTyped(parts.map(() => null));
-    } else if (partChoices.length > 0 && partChoices.every(f => f !== null && Math.abs(f - partChoices[0]!) < 1e-9)) {
+    } else if (partChoices.length > 0 && partChoices.every(f => f !== null && f > 0 && Math.abs(f - partChoices[0]!) < 1e-9)) {
       // Parts all at one multiple are that multiple of the whole.
       setFactor(partChoices[0]);
       setTyped(null);
@@ -325,10 +327,11 @@ export function EstimateAmountSheet({ visible, entry, onSave, onClose, saveLabel
                       />
                       <Text style={[styles.unitText, styles.partUnit]}>{unit === 'grams' ? 'g' : '%'}</Text>
                     </View>
-                    {bad && <Text style={styles.error}>{amountRefusal(unit, part.grams)}</Text>}
+                    {bad && <Text style={styles.error}>{amountRefusal(unit, part.grams, true)}</Text>}
                   </View>
                 );
               })}
+              {allPartsZero && <Text style={styles.error}>At least one part needs an amount above 0.</Text>}
             </View>
           ) : counted && stepped ? (
             <View style={styles.countRow}>

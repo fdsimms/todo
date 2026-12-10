@@ -961,6 +961,9 @@ export function WorkoutModeScreen() {
           >
             <Ionicons name="chevron-back" size={iconSize.md} color={colors.accentText} />
           </PressableScale>
+          {/* One line between the buttons. A long routine name shrinks a step
+              (`adjustsFontSizeToFit`) before it truncates. */}
+          <Text style={styles.title} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>{headerTitle}</Text>
           {!finishing && session && (
             <View style={styles.headerRight}>
               <PressableScale
@@ -984,13 +987,8 @@ export function WorkoutModeScreen() {
             </View>
           )}
         </View>
-        {/* The name gets its own full-width block under the buttons, so a long
-            routine name isn't squeezed between the minimize button and Finish.
-            It wraps to two lines rather than truncating: it is the one thing
-            here that says which workout this is. */}
-        <View style={styles.titleBlock}>
-          <Text style={styles.title} numberOfLines={2}>{headerTitle}</Text>
-          {session && (
+        {session && (
+          <View style={styles.titleBlock}>
             <View style={styles.metaRow}>
               {finishing ? (
                 <View style={styles.clockChip}>
@@ -1015,8 +1013,8 @@ export function WorkoutModeScreen() {
               <View style={styles.metaDot} />
               <Text style={styles.subtitle} numberOfLines={1}>{`Started ${formatTimeOfDay(new Date(session.startedAt))}`}</Text>
             </View>
-          )}
-        </View>
+          </View>
+        )}
 
         {session && !finishing && restsOff && (
           <View style={styles.restsOffBanner}>
@@ -1232,6 +1230,7 @@ export function WorkoutModeScreen() {
                     icon={reordering ? undefined : 'reorder-three-outline'}
                     label="Reorder"
                     variant={reordering ? 'accent' : 'neutral'}
+                    surface="page"
                     onPress={toggleReordering}
                     accessibilityLabel={reordering ? 'Done reordering exercises' : 'Reorder exercises'}
                   />
@@ -1410,21 +1409,25 @@ export function WorkoutModeScreen() {
                   {collapsed && (
                     <Text style={styles.exMuscles} numberOfLines={1}>{collapsedSummary}</Text>
                   )}
-                  {!collapsed && !!viewedInfo && viewedInfo.primaryMuscles.length > 0 && (
+                  {!collapsed && (!!viewedInfo?.cue || (!!viewedInfo && viewedInfo.primaryMuscles.length > 0)) && (
                     <View style={styles.exMusclesRow}>
-                      <Text style={[styles.exMuscles, styles.exMusclesText]}>
-                        {viewedInfo.primaryMuscles.map(m => MUSCLE_LABELS[m]).join(', ')}
-                      </Text>
-                      <MuscleDiagram
-                        primary={viewedInfo.primaryMuscles}
-                        secondary={viewedInfo.secondaryMuscles}
-                        height={EX_MUSCLE_DIAGRAM_HEIGHT}
-                        edge={colors.bg}
-                      />
+                      <View style={styles.exMusclesText}>
+                        {!!viewedInfo && viewedInfo.primaryMuscles.length > 0 && (
+                          <Text style={styles.exMuscles}>
+                            {viewedInfo.primaryMuscles.map(m => MUSCLE_LABELS[m]).join(', ')}
+                          </Text>
+                        )}
+                        {!!viewedInfo?.cue && <Text style={styles.exMuscles}>{viewedInfo.cue}</Text>}
+                      </View>
+                      {!!viewedInfo && viewedInfo.primaryMuscles.length > 0 && (
+                        <MuscleDiagram
+                          primary={viewedInfo.primaryMuscles}
+                          secondary={viewedInfo.secondaryMuscles}
+                          height={EX_MUSCLE_DIAGRAM_HEIGHT}
+                          edge={colors.bg}
+                        />
+                      )}
                     </View>
-                  )}
-                  {!collapsed && !!viewedInfo?.cue && (
-                    <Text style={styles.exMuscles}>{viewedInfo.cue}</Text>
                   )}
                   {!collapsed && (<>
                   {gym && unavailableIds.includes(viewed.exerciseId) && !keptIds.has(viewed.exerciseId) && (() => {
@@ -2328,16 +2331,16 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   flex: { flex: 1 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.md, paddingTop: spacing.sm, paddingBottom: spacing.xsm, gap: spacing.sm },
   headerRight: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  headerCircle: { width: 36, height: 36, borderRadius: radius.full, backgroundColor: colors.bgTertiary, alignItems: 'center', justifyContent: 'center' },
+  headerCircle: { width: 36, height: 36, borderRadius: radius.full, backgroundColor: colors.bgSecondary, alignItems: 'center', justifyContent: 'center' },
   // The slash across the timer icon while rest timers are off.
   headerIconSlash: { position: 'absolute', width: 22, height: 2, borderRadius: 1, backgroundColor: colors.orangeText, transform: [{ rotate: '-45deg' }] },
   restsOffBanner: { marginHorizontal: spacing.md, marginBottom: spacing.smd, backgroundColor: colors.bgSecondary, borderRadius: radius.md, paddingLeft: spacing.md, paddingRight: spacing.sm, paddingVertical: spacing.sm, flexDirection: 'row', alignItems: 'center', gap: spacing.smd },
   restsOffText: { flex: 1, minWidth: 0, color: colors.textSecondary, fontSize: font.sm },
   restsOffBold: { color: colors.orangeText, fontWeight: fontWeight.semibold },
-  titleBlock: { paddingHorizontal: spacing.md + spacing.xs, paddingTop: spacing.sm, paddingBottom: spacing.smd },
-  title: { color: colors.text, fontSize: font.xl, lineHeight: lineHeight.xl, fontWeight: fontWeight.bold },
-  metaRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.sm },
-  clockChip: { backgroundColor: colors.bgTertiary, borderRadius: radius.full, paddingHorizontal: spacing.smd, paddingVertical: spacing.xs },
+  titleBlock: { paddingHorizontal: spacing.md + spacing.xs, paddingTop: spacing.xs, paddingBottom: spacing.smd },
+  title: { flex: 1, minWidth: 0, paddingLeft: spacing.xs, color: colors.text, fontSize: font.xl, lineHeight: lineHeight.xl, fontWeight: fontWeight.bold },
+  metaRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  clockChip: { backgroundColor: colors.bgSecondary, borderRadius: radius.full, paddingHorizontal: spacing.smd, paddingVertical: spacing.xs },
   metaDot: { width: 3, height: 3, borderRadius: 1.5, backgroundColor: colors.textTertiary },
   elapsed: { color: colors.accentText, fontSize: font.md, fontWeight: fontWeight.bold, fontVariant: ['tabular-nums'] },
   subtitle: { color: colors.textSecondary, fontSize: font.sm, fontVariant: ['tabular-nums'] },
@@ -2401,7 +2404,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   changeDetail: { color: colors.textSecondary, fontSize: font.sm, marginTop: spacing.xxs },
   changeFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
   changeCount: { color: colors.textSecondary, fontSize: font.sm },
-  exMusclesRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
+  exMusclesRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: spacing.md },
   exMusclesText: { flex: 1 },
   exMuscles: { color: colors.textSecondary, fontSize: font.sm, marginTop: spacing.xs },
   suggest: { backgroundColor: colors.bgTertiary, borderRadius: radius.md, padding: spacing.smd, marginTop: spacing.smd, gap: spacing.sm },

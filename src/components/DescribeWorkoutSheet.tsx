@@ -44,7 +44,7 @@ import { haptics } from '../utils/haptics';
 import { confirmDiscard } from '../utils/confirmDiscard';
 import { buildCatalog, catalogExercise } from '../utils/exerciseCatalog';
 import { getLogicalToday, dayKeyOf } from '../utils/dateUtils';
-import { isAutoMatch, matchExerciseName, type ImportedSession, type NameResolution } from '../utils/workoutCsv';
+import { isAutoMatch, matchExerciseName, suggestedExercises, type ImportedSession, type NameResolution } from '../utils/workoutCsv';
 import {
   DESCRIBE_MAX_LENGTH,
   describeContext,
@@ -110,6 +110,8 @@ interface Pending {
   key: string;
   name: string;
   suggestedId: string | null;
+  /** The other close candidates, offered beside the suggestion. */
+  others: string[];
 }
 
 type Choice = { kind: 'exercise'; exerciseId: string } | { kind: 'create' };
@@ -197,7 +199,8 @@ export function DescribeWorkoutSheet({ visible, mode, onClose, onRoutine, onWork
       const m = matchExerciseName(n.name, catalog);
       if (isAutoMatch(m)) { resolved[n.key] = { kind: 'exercise', exerciseId: m.exerciseId }; continue; }
       const suggestedId = m.kind === 'suggest' ? m.exerciseId : null;
-      unsure.push({ key: n.key, name: n.name, suggestedId });
+      const others = suggestedExercises(n.name, catalog).map(x => x.exerciseId).filter(id => id !== suggestedId);
+      unsure.push({ key: n.key, name: n.name, suggestedId, others });
       defaults[n.key] = suggestedId ? { kind: 'exercise', exerciseId: suggestedId } : { kind: 'create' };
     }
     // Nothing to ask: go straight on.
@@ -256,8 +259,9 @@ export function DescribeWorkoutSheet({ visible, mode, onClose, onRoutine, onWork
   const optionsFor = (p: Pending): { choice: Choice; label: string; tag?: string }[] => {
     const out: { choice: Choice; label: string; tag?: string }[] = [];
     if (p.suggestedId) out.push({ choice: { kind: 'exercise', exerciseId: p.suggestedId }, label: exerciseLabel(p.suggestedId), tag: 'Suggested' });
+    for (const id of p.others) out.push({ choice: { kind: 'exercise', exerciseId: id }, label: exerciseLabel(id) });
     const chosen = choices[p.key];
-    if (chosen?.kind === 'exercise' && chosen.exerciseId !== p.suggestedId) {
+    if (chosen?.kind === 'exercise' && chosen.exerciseId !== p.suggestedId && !p.others.includes(chosen.exerciseId)) {
       out.push({ choice: chosen, label: exerciseLabel(chosen.exerciseId) });
     }
     out.push({ choice: { kind: 'create' }, label: `New exercise: ${p.name}` });

@@ -294,14 +294,26 @@ export function supplyReorderSourceId(
 }
 
 /**
+ * Units that count a supply without saying what it is. "filters" names the
+ * thing, so "Order more filters" is a whole instruction; "doses" or "pills"
+ * does not, and the row read as a task with its subject missing.
+ */
+const GENERIC_SUPPLY_UNITS = new Set([
+  'dose', 'doses', 'unit', 'units', 'pill', 'pills', 'tablet', 'tablets',
+  'capsule', 'capsules', 'piece', 'pieces', 'item', 'items', 'pack', 'packs',
+  'box', 'boxes', 'refill', 'refills', 'supply', 'supplies',
+]);
+
+/**
  * The reorder task's title.
  *
- * Names the unit when there is one, because "Order more filters" is a complete
- * instruction and the unit is already the noun for the thing being counted.
- * Without one it falls back to naming the task, which is long but never
- * ambiguous — a bare "Order more" on Today, in Search or on the widget is a row
- * whose entire content is missing, the failure `projectReviewTitle` avoids by
- * refusing to render a project's name on its own.
+ * Names the unit when it names the thing ("Order more filters"). A generic unit
+ * ("doses", "pills") is followed by the task, "Order more doses for Take
+ * insulin", because the unit alone doesn't say what to order. With no unit it
+ * falls back to naming the task, which is long but never ambiguous: a bare
+ * "Order more" on Today, in Search or on the widget is a row whose entire content
+ * is missing, the failure `projectReviewTitle` avoids by refusing to render a
+ * project's name on its own.
  *
  * The editor's hint on the unit field says it names this task, which is the
  * nudge towards the good case; there's no rule that can invent a noun from
@@ -309,7 +321,8 @@ export function supplyReorderSourceId(
  */
 export function supplyReorderTitle(task: Pick<Task, 'title'> & Pick<Task, 'supplyUnit'>): string {
   const u = normalizeTargetUnit(task.supplyUnit);
-  return u ? `Order more ${u}` : `Order more for ${task.title}`;
+  if (!u) return `Order more for ${task.title}`;
+  return GENERIC_SUPPLY_UNITS.has(u.toLowerCase()) ? `Order more ${u} for ${task.title}` : `Order more ${u}`;
 }
 
 /** One supply that should have a reorder task sitting on today's list. */

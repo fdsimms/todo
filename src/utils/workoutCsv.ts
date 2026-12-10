@@ -783,8 +783,24 @@ export function matchExerciseName(name: string, catalog: readonly CatalogExercis
   // fewest extra words first: the file's name is usually the library's with the
   // equipment left off, and a typo match is the one most likely to be a
   // different lift ("Hack squat").
+  const best = rankedCandidates(name, live)[0];
+  if (!best) {
+    return onOtherEquipment
+      ? { kind: 'suggest', exerciseId: onOtherEquipment.id, exerciseName: onOtherEquipment.name }
+      : { kind: 'none' };
+  }
+  return { kind: 'suggest', exerciseId: best.e.id, exerciseName: best.e.name };
+}
+
+/**
+ * The library's exercises close enough to a name to offer, best first (the
+ * ranking described above `matchExerciseName`'s last step). `live` is the
+ * exercises on offer.
+ */
+function rankedCandidates(name: string, live: readonly CatalogExercise[]): { e: CatalogExercise; extra: number | null; score: number }[] {
+  const words = sortedWords(name);
   const compact = words.join('');
-  const best = live
+  return live
     .map(e => {
       const w = sortedWords(e.name);
       const shared = w.filter(x => words.includes(x)).length;
@@ -799,13 +815,28 @@ export function matchExerciseName(name: string, catalog: readonly CatalogExercis
       (a.extra === null ? 1 : 0) - (b.extra === null ? 1 : 0)
       || (a.extra ?? 0) - (b.extra ?? 0)
       || b.score - a.score
-      || a.e.name.localeCompare(b.e.name))[0];
-  if (!best) {
-    return onOtherEquipment
-      ? { kind: 'suggest', exerciseId: onOtherEquipment.id, exerciseName: onOtherEquipment.name }
-      : { kind: 'none' };
+      || a.e.name.localeCompare(b.e.name));
+}
+
+/**
+ * Every exercise worth offering for a name the app didn't decide, best first and
+ * at most `limit`: the match itself, then the others that hold the name's words
+ * ("Lateral raise" is the cable and the dumbbell one, and which the person
+ * meant isn't something to pick for them). Empty when `matchExerciseName`
+ * suggests nothing.
+ */
+export function suggestedExercises(name: string, catalog: readonly CatalogExercise[], limit = 3): { exerciseId: string; exerciseName: string }[] {
+  const first = matchExerciseName(name, catalog);
+  if (first.kind !== 'suggest') return [];
+  const live = catalog.filter(e => !e.archived);
+  const out = [{ exerciseId: first.exerciseId, exerciseName: first.exerciseName }];
+  for (const x of rankedCandidates(name, live)) {
+    if (out.length >= limit) break;
+    // Only a name holding every word of the one given is a variant of it; a looser overlap is a different lift.
+    if (x.extra === null || out.some(o => o.exerciseId === x.e.id)) continue;
+    out.push({ exerciseId: x.e.id, exerciseName: x.e.name });
   }
-  return { kind: 'suggest', exerciseId: best.e.id, exerciseName: best.e.name };
+  return out;
 }
 
 /** The matches for every name in a file, by name key. Pure over the catalog, so the sheet can call it per render. */

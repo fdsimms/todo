@@ -24,6 +24,7 @@ import {
 } from 'react-native';
 import type { RecipePhoto } from '../utils/recipePhoto';
 import { captureModes, type CaptureMode } from '../utils/foodCapture';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SheetModal } from './SheetModal';
 import { LimitImpactLines } from './LimitImpactLines';
 import { useLimitImpact } from '../hooks/useLimitImpact';
@@ -688,6 +689,9 @@ export function FoodLogEntrySheet({
   // The Log button is pinned to the foot of the sheet, which the keyboard covers
   // while the description is still being typed, so it rides above it.
   const keyboardHeight = useKeyboardHeight(estimateOpen && !!estimateLog);
+  // With the keyboard down the bar's bottom edge is the screen's, so it clears
+  // the home indicator; the keyboard already does that while it is up.
+  const bottomInset = useSafeAreaInsets().bottom;
   // The earlier estimated helping whose amount is being changed before it is
   // logged again (`openHelping`).
   const [amountHelping, setAmountHelping] = useState<FoodLogEntry | null>(null);
@@ -3312,7 +3316,7 @@ export function FoodLogEntrySheet({
                 rather than among the ways to find a food, because it isn't
                 one: it says what happens after a save. */}
             {estimateOpen && !!estimateLog && (
-              <View style={[styles.estimateLogBar, glassSupported() && styles.estimateLogBarGlass, { marginBottom: keyboardHeight }]}>
+              <View style={[styles.estimateLogBar, glassSupported() && styles.estimateLogBarGlass, { marginBottom: keyboardHeight, paddingBottom: spacing.smd + (keyboardHeight > 0 ? 0 : bottomInset) }]}>
                 <HoverTouchable
                   style={[styles.estimateLogButton, glassSupported() && styles.estimateLogButtonGlass, estimateLog.loading && styles.estimateLogOff]}
                   activeOpacity={interaction.activeOpacity}
