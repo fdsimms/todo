@@ -119,6 +119,7 @@ import { useRewardStore } from '../store/useRewardStore';
 import { useUnlockStore } from '../store/useUnlockStore';
 import { useWorkoutStore } from '../store/useWorkoutStore';
 import { useGymStore } from '../store/useGymStore';
+import { lastTimeSplit } from '../utils/lastTimeGym';
 import { catalogExercise } from '../utils/exerciseCatalog';
 import { linkFor } from '../constants/linkApps';
 import { buildMoodDays, contextTagMoodContrasts, describeNutrientInsight, lowMoodRun, foodMoodContrasts, foodPairedDays, symptomFoodContrasts, milestoneMoodContrast, moodCompletionInsight, nutrientInsight, screenTimeMoodContrasts, symptomMoodContrasts, taskContrastTitles, taskMoodContrasts, trainingDayMoodContrast, MIN_PAIRED_DAYS } from '../utils/moodInsights';
@@ -2547,6 +2548,16 @@ describe('demo seed — people', () => {
     expect(settings.map(s => s.notes)).toEqual(expect.arrayContaining(['Rope attachment on the top pulley.', 'Safety bars at hole 4.']));
     const { sessions } = useWorkoutStore.getState();
     expect(new Set(sessions.map(s => s.gymId))).toEqual(new Set(gyms.map(g => g.id)));
+  });
+
+  it('seeds a pulldown at both gyms so the other gym\'s last time shows beside this gym\'s', () => {
+    const { sessions } = useWorkoutStore.getState();
+    const { gyms } = useGymStore.getState();
+    const planet = gyms.find(g => g.name === 'Planet Fitness')!;
+    const split = lastTimeSplit(useWorkoutStore.getState().exerciseHistory('lib:lat-pulldown'), sessions, gyms, null, planet.id);
+    expect(split.previous.map(s => s.weightKg)).toEqual([59, 59]);
+    expect(split.elsewhere?.sets.map(s => s.weightKg)).toEqual([54, 54]);
+    expect(split.elsewhere?.gymName).toBe('Home gym');
   });
 
   it('seeds weeks of bench history that climb, with the latest session setting a record', () => {

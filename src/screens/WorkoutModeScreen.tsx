@@ -76,12 +76,13 @@ import { withCreatedExercises } from '../utils/describedExercises';
 import type { RoutineDraft } from '../utils/workoutDraft';
 import { swapCandidates, swappableSets } from '../utils/exerciseSwap';
 import { GymLine, GymNoteBox, GymUnavailableBanner } from '../components/GymWorkoutParts';
+import { LastTimeElsewhere } from '../components/LastTimeElsewhere';
 import { GymsSheet } from '../components/GymsSheet';
 import { useGymStore } from '../store/useGymStore';
 import {
   describeLastLoad, exerciseIdsDoneAt, gymIncrementKg, gymSettingFor, gymSwapCandidates, unavailableExerciseIds, withGymBar,
 } from '../utils/gyms';
-import { lastTimeGym } from '../utils/lastTimeGym';
+import { lastTimeGym, lastTimeSplit } from '../utils/lastTimeGym';
 import { lastTimeNotes } from '../utils/lastTimeNotes';
 import { parseSetCell, typedTickValues } from '../utils/workoutCell';
 import { weightHeadingSuffix, weightScale } from '../utils/dumbbellLoad';
@@ -502,6 +503,18 @@ export function WorkoutModeScreen() {
     if (!prev) return;
     haptics.tap();
     edit(set.id, { weightKg: prev.weightKg, reps: prev.reps, durationSeconds: prev.durationSeconds, distanceM: prev.distanceM });
+  };
+
+  // A whole session's sets from last time written into the sets not checked off yet, by position:
+  // a row of `LastTimeElsewhere`, tapped. Logged sets are left as they are.
+  const fillFromSets = (exercise: SessionExercise, from: readonly WorkoutSet[]) => {
+    const open = exercise.sets.filter(s => s.completedAt === null);
+    const matched = matchPreviousByPosition(open, from);
+    haptics.tap();
+    for (const s of open) {
+      const prev = matched.get(s.id);
+      if (prev) edit(s.id, { weightKg: prev.weightKg, reps: prev.reps, durationSeconds: prev.durationSeconds, distanceM: prev.distanceM });
+    }
   };
 
   // The plates for a set's weight, for a barbell, EZ bar or trap bar: a dumbbell or a machine
@@ -1298,8 +1311,13 @@ export function WorkoutModeScreen() {
               const nextSet = viewed.sets.find(s => s.completedAt === null) ?? null;
               const nextPlate = nextSet && nextSet.id !== openSet?.id ? plateOf(viewed, nextSet) : null;
 
-              // Last time, for this exercise: one read per exercise shown, not per row.
-              const previous = session ? useWorkoutStore.getState().lastTimeFor(viewed.exerciseId, session.id) : [];
+              // Last time, for this exercise: one read per exercise shown, not per row. PREVIOUS
+              // prefers this gym's last session; a newer one at another gym that did something
+              // different is offered beside it (`LastTimeElsewhere`).
+              const lastSplit = session
+                ? lastTimeSplit(useWorkoutStore.getState().exerciseHistory(viewed.exerciseId), sessionsList, gyms, session.id, session.gymId ?? null)
+                : null;
+              const previous = lastSplit?.previous ?? [];
               const previousBySet = matchPreviousByPosition(viewed.sets, previous);
               // What was written on this exercise's sets last time, read before the first set.
               const lastNotes = lastTimeNotes(previous);
@@ -1588,6 +1606,13 @@ export function WorkoutModeScreen() {
                       <Text style={styles.lastGymName}>{lastGym.name}</Text>
                     </Text>
                   </View>
+                )}
+                {lastSplit?.elsewhere && lastSplit.hereAt && !isComplexKind(kind) && (
+                  <LastTimeElsewhere
+                    here={{ gymName: gym?.name ?? null, at: lastSplit.hereAt, lines: previous.map(p => formatSetLine(p, kind, unit, distanceUnit, false, scale) ?? '').filter(Boolean) }}
+                    elsewhere={{ gymName: lastSplit.elsewhere.gymName, at: lastSplit.elsewhere.at, lines: lastSplit.elsewhere.sets.map(p => formatSetLine(p, kind, unit, distanceUnit, false, scale) ?? '').filter(Boolean) }}
+                    onFill={which => fillFromSets(viewed, which === 'here' ? previous : lastSplit.elsewhere?.sets ?? [])}
+                  />
                 )}
                 <View style={styles.setHead} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
                   <Text style={[styles.headCell, styles.colSet]}>{isComplexKind(kind) ? 'Round' : 'Set'}</Text>
