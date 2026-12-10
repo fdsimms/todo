@@ -75,7 +75,7 @@ import { useWorkoutGaps } from '../hooks/useWorkoutGaps';
 import { withCreatedExercises } from '../utils/describedExercises';
 import type { RoutineDraft } from '../utils/workoutDraft';
 import { swapCandidates, swappableSets } from '../utils/exerciseSwap';
-import { GymLine, GymNoteBox, GymUnavailableBanner } from '../components/GymWorkoutParts';
+import { GymChip, GymNoteBox, GymUnavailableBanner } from '../components/GymWorkoutParts';
 import { GymsSheet } from '../components/GymsSheet';
 import { useGymStore } from '../store/useGymStore';
 import {
@@ -989,7 +989,12 @@ export function WorkoutModeScreen() {
             It wraps to two lines rather than truncating: it is the one thing
             here that says which workout this is. */}
         <View style={styles.titleBlock}>
-          <Text style={styles.title} numberOfLines={2}>{headerTitle}</Text>
+          <View style={styles.titleRow}>
+            <Text style={[styles.title, styles.flex]} numberOfLines={2}>{headerTitle}</Text>
+            {session && (
+              <Text style={styles.subtitle} numberOfLines={1}>{`Started ${formatTimeOfDay(new Date(session.startedAt))}`}</Text>
+            )}
+          </View>
           {session && (
             <View style={styles.metaRow}>
               {finishing ? (
@@ -1012,8 +1017,9 @@ export function WorkoutModeScreen() {
                   <SessionClock startedAt={session.startedAt} elapsedStyle={styles.elapsed} />
                 </PressableScale>
               )}
-              <View style={styles.metaDot} />
-              <Text style={styles.subtitle} numberOfLines={1}>{`Started ${formatTimeOfDay(new Date(session.startedAt))}`}</Text>
+              {!finishing && (gym || gyms.length > 0) && (
+                <GymChip name={gym?.name ?? null} onChoose={() => setGymPickerOpen(true)} />
+              )}
             </View>
           )}
         </View>
@@ -1215,13 +1221,10 @@ export function WorkoutModeScreen() {
             {...keyboardScroll.props}
             ref={keyboardScroll.ref}
           >
-            {(gym || gyms.length > 0) && (
-              <GymLine
-                name={gym?.name ?? null}
-                unavailableCount={unavailableIds.length}
-                onChoose={() => setGymPickerOpen(true)}
-                onSwapAll={swapAllUnavailable}
-              />
+            {unavailableIds.length >= 2 && (
+              <View style={styles.swapAllRow}>
+                <InlineAction label={`Swap all unavailable (${unavailableIds.length})`} surface="page" onPress={swapAllUnavailable} />
+              </View>
             )}
             {exercises.length > 0 && (
               <View style={styles.position}>
@@ -2336,9 +2339,10 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   restsOffBold: { color: colors.orangeText, fontWeight: fontWeight.semibold },
   titleBlock: { paddingHorizontal: spacing.md + spacing.xs, paddingTop: spacing.sm, paddingBottom: spacing.smd },
   title: { color: colors.text, fontSize: font.xl, lineHeight: lineHeight.xl, fontWeight: fontWeight.bold },
-  metaRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.sm },
+  metaRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm, marginTop: spacing.sm },
   clockChip: { backgroundColor: colors.bgTertiary, borderRadius: radius.full, paddingHorizontal: spacing.smd, paddingVertical: spacing.xs },
-  metaDot: { width: 3, height: 3, borderRadius: 1.5, backgroundColor: colors.textTertiary },
+  titleRow: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm },
+  swapAllRow: { alignSelf: 'flex-start', marginBottom: spacing.sm },
   elapsed: { color: colors.accentText, fontSize: font.md, fontWeight: fontWeight.bold, fontVariant: ['tabular-nums'] },
   subtitle: { color: colors.textSecondary, fontSize: font.sm, fontVariant: ['tabular-nums'] },
   scroll: { paddingHorizontal: spacing.md, paddingBottom: spacing.lg },
