@@ -1255,12 +1255,16 @@ export function QuickEventSheet({ visible, onClose, seed, editing, onSaved, onDe
         // one are dimmed until a place is chosen, and a tertiary placeholder
         // read as part of that disabled group instead of the field that unlocks it.
         placeholderTextColor={colors.textSecondary}
-        // Read from the line ("at Joe's") the field shows it and the line
-        // is where it is edited, so the two can't hold different places.
+        // Read from the line ("at Joe's") the field shows it. Typing here
+        // takes that clause out of the line and keeps the typed text as the
+        // location, so the two can't hold different places.
         // Last time's place shows here, as an ordinary value to keep or edit.
         value={draft.location ?? (location || memoryLocation || '')}
-        editable={draft.location === null}
-        onChangeText={text => { setLocation(text); setSavedConfirmedKey(null); }}
+        onChangeText={text => {
+          if (draft.location !== null && draft.locationSpan) cutFromLine(draft.locationSpan);
+          setLocation(text);
+          setSavedConfirmedKey(null);
+        }}
         onSubmitEditing={() => Keyboard.dismiss()}
         returnKeyType="done"
         blurOnSubmit
