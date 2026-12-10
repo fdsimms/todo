@@ -66,6 +66,25 @@ export function useAboveFabBottom(): number {
   return useFabBottom() + FAB_SIZE + FAB_BAR_GAP;
 }
 
+/**
+ * Where a bar that sits beside the FAB rests: level with the button's bottom edge,
+ * on the side of it that faces into the screen (left of it for the right-hand
+ * button, right of it for the left-hand one). `left` and `right` are the bar's
+ * insets from each screen edge, so the bar ends `FAB_BAR_GAP` short of the button
+ * and never covers it. Pass them to `BannerBar`'s `edges`.
+ */
+export function useBesideFab(): { bottom: number; edges: { left: number; right: number; alignItems: 'flex-start' | 'flex-end' } } {
+  const bottom = useFabBottom();
+  const hand = useSettingsStore(s => s.fabHand);
+  const clear = spacing.lg + FAB_SIZE + FAB_BAR_GAP;
+  return {
+    bottom,
+    edges: hand === 'left'
+      ? { left: clear, right: spacing.md, alignItems: 'flex-start' }
+      : { left: spacing.md, right: clear, alignItems: 'flex-end' },
+  };
+}
+
 
 /**
  * Turns the button into a thing you can also pull into the list behind it,

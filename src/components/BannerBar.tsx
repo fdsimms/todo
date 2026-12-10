@@ -51,6 +51,12 @@ interface Props {
    * banner whose content is replaced while it's up.
    */
   lifetime?: { ms: number; key: unknown };
+  /**
+   * Overrides the banner's side insets and which side it hugs, for one that sits
+   * beside the FAB instead of above it (`useBesideFab`). Omit it to span the
+   * screen's width, centered, as every other banner does.
+   */
+  edges?: { left: number; right: number; alignItems: 'flex-start' | 'flex-end' };
 }
 
 /**
@@ -71,6 +77,7 @@ export function BannerBar({
   leaving = false,
   onLeft,
   lifetime,
+  edges,
 }: Props) {
   const { colors, shadows } = useTheme();
   const styles = makeStyles(colors);
@@ -157,7 +164,7 @@ export function BannerBar({
     // box-none so whatever is behind stays tappable either side of the bar.
     // Nothing on a banner on its way out can be pressed.
     <Animated.View
-      style={[styles.wrap, { bottom, opacity: fade, transform: [{ translateY: rise }] }]}
+      style={[styles.wrap, edges, { bottom, opacity: fade, transform: [{ translateY: rise }] }]}
       pointerEvents={leaving ? 'none' : 'box-none'}
     >
       {/* The bar is a phone-width strip. In a wider box (an uncapped column, a
