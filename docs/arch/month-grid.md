@@ -64,6 +64,7 @@ completions, which made it read as one more task list. What it does now:
   Schedule the two weeks from today. Switching to Schedule moves the month to today's, which keeps
   that range short. Week was once dropped for Schedule and came back as a time grid, which shows
   something no other view does (the whole week's busy stretches at once) rather than a second list.
+- **The Day, 3 Day and Week axes always span the whole logical day** (`buildDayTimeline`: `firstMinute` 0, `lastMinute` `MINUTES_IN_DAY`), so any slot can be tapped for a quick add. A shorter default span once hid everything before 8 AM. Where the page opens is a scroll, `openingMinute` through `useTimelineOpenScroll`: an hour before now on today, else half an hour before the earliest entry, else 8 AM on the clock.
 - **3 Day** (`MultiDayTimeline`, with its header `MultiDayHeader` drawn above the scroll so it stays in view) is `buildDayTimeline` for each day on one shared axis; a
   column's header opens that day in the Day view. Its columns are a third of the width, so it
   spends the width on titles: 4pt side margins, a one-line hour gutter, and overlaps that

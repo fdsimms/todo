@@ -58,12 +58,13 @@ import { isEventHidden } from '../utils/hiddenEvents';
 import { sameMealPlanEntries, useMealPlanStore } from '../store/useMealPlanStore';
 import { useFocusRefreshedRead } from '../hooks/useFocusRefreshedRead';
 import { usePullToSearch } from '../hooks/usePullToSearch';
-import { DayTimeline } from '../components/DayTimeline';
-import { MultiDayHeader, MultiDayTimeline, type MultiDayColumn, } from '../components/MultiDayTimeline';
+import { DayTimeline, DAY_HOUR_HEIGHT } from '../components/DayTimeline';
+import { MultiDayHeader, MultiDayTimeline, MULTI_DAY_HOUR_HEIGHT, type MultiDayColumn, } from '../components/MultiDayTimeline';
 import { useCalendarFabDrag } from '../hooks/useCalendarFabDrag';
 import type { TimelineFabHandle } from '../hooks/useTimelineFabAim';
 import { showsOnCalendar } from '../utils/generatedTasks';
-import { buildDayTimeline, PLACEHOLDER_MINUTES } from '../utils/dayTimeline';
+import { buildDayTimeline, openingMinute, PLACEHOLDER_MINUTES } from '../utils/dayTimeline';
+import { useTimelineOpenScroll } from '../hooks/useTimelineOpenScroll';
 import { otherCopiesOf } from '../utils/mergeCalendarEvents';
 import { sunLocationOn } from '../utils/visibilityUtils';
 import { eventsIn, type BusyEvent } from '../utils/calendarBusy';
@@ -669,6 +670,20 @@ export function CalendarScreen() {
     [scheduleItems, todayKey],
   );
   const detailScrollRef = useRef<ScrollView>(null);
+
+  // The timelines draw the whole day, so the page opens scrolled to the hour
+  // that matters (`openingMinute`) rather than at the day's start.
+  const onTimelineLayout = useTimelineOpenScroll(
+    detailScrollRef,
+    viewMode === 'day' ? DAY_HOUR_HEIGHT : MULTI_DAY_HOUR_HEIGHT,
+    () => (viewMode === 'day'
+      ? openingMinute({ dayStart: selectedDayStart, nowMinutes, entryStarts: dayTimeline.entries.map(e => e.startMinutes) })
+      : openingMinute({
+        dayStart: multiDayColumns[0]?.dayStart ?? selectedDayStart,
+        nowMinutes: multiDayColumns.find(c => c.nowMinutes !== null)?.nowMinutes ?? null,
+        entryStarts: multiDayColumns.flatMap(c => c.timeline.entries.map(e => e.startMinutes)),
+      })),
+  );
 
   const selectedDate = dayKeyToDate(selectedKey);
 
@@ -1291,6 +1306,7 @@ export function CalendarScreen() {
         {viewMode === 'schedule' ? renderSchedule() : viewMode === 'month' ? (
           renderAgendaDay(selectedKey, selectedDay, selectedAgenda, true)
         ) : viewMode === 'threeDay' || viewMode === 'week' ? (
+          <View key={viewMode} onLayout={onTimelineLayout}>
           <MultiDayTimeline
             ref={timelineRef}
             columns={multiDayColumns}
@@ -1313,6 +1329,7 @@ export function CalendarScreen() {
             onRescheduleEvent={handleRescheduleEventOn}
             onDragStateChange={setTimelineDragging}
           />
+          </View>
         ) : (
           <>
             {renderNotes(selectedExtras, false)}
@@ -1325,6 +1342,7 @@ export function CalendarScreen() {
                 <CalendarSettingsLink styles={styles} style={styles.settingsLinkInBody} />
               </View>
             )}
+            <View onLayout={onTimelineLayout}>
             <DayTimeline
               ref={timelineRef}
               dayKey={selectedKey}
@@ -1349,6 +1367,7 @@ export function CalendarScreen() {
               onRescheduleEvent={handleRescheduleEvent}
               onDragStateChange={setTimelineDragging}
             />
+            </View>
             {selectedUntimed && (
               <View style={styles.dayBody}>
                 <UntimedRow link={selectedUntimed} />
