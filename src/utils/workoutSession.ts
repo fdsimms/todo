@@ -75,6 +75,44 @@ export function supersetGroup<T extends { exerciseId: string; supersetKey?: stri
 }
 
 /**
+ * Whether an exercise has been marked done by hand. A superset is done as one: it counts only when
+ * every member is marked, so a partner added later reopens the pair rather than leaving it split.
+ */
+export function isMarkedDone<T extends { exerciseId: string; supersetKey?: string | null }>(
+  exercises: readonly T[],
+  exerciseId: string,
+  doneIds: ReadonlySet<string>,
+): boolean {
+  const group = supersetGroup(exercises, exerciseId);
+  return group.length > 0 && group.every(e => doneIds.has(e.exerciseId));
+}
+
+/** The exercises still being worked and the ones marked done, each in the workout's own order. */
+export function partitionDone<T extends { exerciseId: string; supersetKey?: string | null }>(
+  exercises: readonly T[],
+  doneIds: ReadonlySet<string>,
+): { active: T[]; done: T[] } {
+  const active: T[] = [];
+  const done: T[] = [];
+  for (const e of exercises) (isMarkedDone(exercises, e.exerciseId, doneIds) ? done : active).push(e);
+  return { active, done };
+}
+
+/** The marked set after marking an exercise's whole superset done (or taking it back). */
+export function withGroupDone<T extends { exerciseId: string; supersetKey?: string | null }>(
+  exercises: readonly T[],
+  exerciseId: string,
+  doneIds: ReadonlySet<string>,
+  done: boolean,
+): Set<string> {
+  const next = new Set(doneIds);
+  for (const e of supersetGroup(exercises, exerciseId)) {
+    if (done) next.add(e.exerciseId); else next.delete(e.exerciseId);
+  }
+  return next;
+}
+
+/**
  * A group's sets in the order they are done: round by round, each exercise's
  * first set, then each one's second (A1, B1, A2, B2). An exercise with more
  * sets than its partner finishes its extra rounds alone. For a group of one

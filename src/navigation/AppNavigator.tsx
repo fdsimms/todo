@@ -95,6 +95,7 @@ import { AlarmMissionHost } from '../components/AlarmMissionHost';
 import { WorkoutModeHost } from '../components/WorkoutModeHost';
 import { WorkoutBar } from '../components/WorkoutBar';
 import { CookingBar } from '../components/CookingBar';
+import { LeaveBanner } from '../components/LeaveBanner';
 import { FloatingLayer } from '../components/FloatingLayer';
 import { FocusFloatingBar } from '../components/FocusBar';
 import { useColors } from '../theme/ThemeContext';
@@ -519,6 +520,9 @@ const FLOATING_OVERLAYS = (
     {/* A minimized focus session's way back from every screen but Today,
         which has its own inline strip. See FocusFloatingBar. */}
     <FocusFloatingBar />
+    {/* The last 30 minutes before leaving for an event, from every screen,
+        since the Live Activity isn't drawn while the app is open. See LeaveBanner. */}
+    <LeaveBanner />
     </FloatingLayer>
     {/* "Pick dates" asking for Coming back, or offering to move Leaving:
         raised by an answer given anywhere. See TripDatePrompt. */}

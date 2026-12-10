@@ -150,7 +150,13 @@ function wordScore(text: string, word: string): { score: number; ranges: [number
   const hit = scoreSubstring(text, word);
   if (hit.score >= 100) return hit;
   const w = compact(word);
-  if (w && compact(text).includes(w)) return { score: 90, ranges: [] };
+  const c = compact(text);
+  if (w && c.includes(w)) {
+    // Graded like a literal hit, or every match ties and the tie-break (A to Z)
+    // puts "Push-up" below "Decline push-up" for "pushup". Stays under 100 so a
+    // literal substring hit always outranks one that needed the punctuation ignored.
+    return { score: c === w ? 99 : c.startsWith(w) ? 95 : 90, ranges: [] };
+  }
   // Names are singular ("Hammer curl"), so a plural search ("curls", "crunches")
   // retries without its ending. Only after the word as typed has missed, so
   // "press" still matches as itself first.

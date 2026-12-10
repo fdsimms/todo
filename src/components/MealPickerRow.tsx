@@ -8,8 +8,6 @@ import { SegmentedControl } from './SegmentedControl';
 interface Props {
   value: MealSlot | null;
   onChange: (next: MealSlot | null) => void;
-  /** What no meal is called here: "Other" in most sheets, "None" where nothing is filed. */
-  noneLabel?: string;
 }
 
 /**
@@ -22,11 +20,11 @@ interface Props {
  * files a log under a meal uses this, so they read the same and sit in the
  * same place, at the top.
  */
-export function MealPickerRow({ value, onChange, noneLabel = 'Other' }: Props) {
+export function MealPickerRow({ value, onChange }: Props) {
   const options = useMemo(() => [
     ...MEAL_SLOTS.map(s => ({ value: s as MealSlot | null, label: MEAL_SLOT_LABELS[s] })),
-    { value: null as MealSlot | null, label: noneLabel },
-  ], [noneLabel]);
+    { value: null as MealSlot | null, label: 'Other' },
+  ], []);
 
   return (
     <View style={styles.wrap}>

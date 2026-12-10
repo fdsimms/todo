@@ -1940,7 +1940,9 @@ export function estimatePartsPatch(entry: EstimatedHelping, factors: readonly nu
   const whole = wholeEstimate(entry);
   const lines = whole?.breakdown;
   if (!parts || !whole || !lines || factors.length !== parts.length) return null;
-  if (factors.some(f => !Number.isFinite(f) || f <= 0 || f > MAX_ESTIMATE_MULTIPLE + 1e-9)) return null;
+  // A part can be 0 (none of it was eaten), but not every part: that logs nothing.
+  if (factors.some(f => !Number.isFinite(f) || f < 0 || f > MAX_ESTIMATE_MULTIPLE + 1e-9)) return null;
+  if (factors.every(f => f === 0)) return null;
   const base = whole.servingText?.trim() ?? '';
   if (factors.every(f => sameFactor(f, 1))) {
     return { quantity: base, grams: whole.servingGrams, nutrition: whole, sourcePanel: whole };
@@ -1961,14 +1963,16 @@ export function estimatePartsPatch(entry: EstimatedHelping, factors: readonly nu
     amounts[key] = round(total * (before > 0 ? after / before : overall));
   }
 
-  const words = parts.map((part, i) => {
+  // A part eaten at 0 is left out of the words, so the entry doesn't read "0% of ...".
+  const words = parts.flatMap((part, i) => {
+    if (factors[i] === 0) return [];
     const original = part.fromLine ? part.label : splitDescriptionParts(base)[i].trim();
-    if (sameFactor(factors[i], 1)) return original;
+    if (sameFactor(factors[i], 1)) return [original];
     if (part.grams !== null && !part.fromLine) {
       const grams = Math.round(part.grams * factors[i] * 10) / 10;
-      return `${formatQuantityAmount(grams)} g ${part.words}`.trim();
+      return [`${formatQuantityAmount(grams)} g ${part.words}`.trim()];
     }
-    return `${Math.round(factors[i] * 100)}% of ${part.words}`;
+    return [`${Math.round(factors[i] * 100)}% of ${part.words}`];
   });
   const quantity = words.join(' and ');
   const grams = whole.servingGrams !== null ? Math.round(whole.servingGrams * overall) : null;
