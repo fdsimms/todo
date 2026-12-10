@@ -426,6 +426,9 @@ describe('the wording', () => {
     // Never a bare "Order more", which is a row with its content missing.
     expect(supplyReorderTitle({ title: 'Replace CPAP filter', supplyUnit: null }))
       .toBe('Order more for Replace CPAP filter');
+    // A unit that doesn't name the thing is followed by the task that uses it.
+    expect(supplyReorderTitle({ title: 'Take insulin', supplyUnit: 'Doses' }))
+      .toBe('Order more Doses for Take insulin');
   });
 });
 
