@@ -1,12 +1,13 @@
 import {
+  addOptionLine,
   appendLine,
+  clearLineChoice,
   itemAmountEdit,
   itemAtAmount,
   itemAtEstimateFactor,
   itemFromPick,
   replaceLine,
   reviewChanged,
-  reviewedCalories,
   reviewedItems,
   reviewStockState,
   withoutMultipleLead,
@@ -203,12 +204,6 @@ describe('review lines', () => {
     expect(reviewChanged(m, gone)).toBe(false);
   });
 
-  it('totals calories over what is kept only', () => {
-    const m = meal([chickenItem(), estimateItem()]);
-    expect(reviewedCalories(reviewLinesFor(m))).toBe(800);
-    expect(reviewedCalories(toggleRemoved(reviewLinesFor(m), 'item-1'))).toBe(200);
-  });
-
   it('sees a changed amount as a change', () => {
     const m = meal([chickenItem()]);
     const changed = itemAtAmount(chickenItem(), '100 g', () => null);
@@ -264,5 +259,46 @@ describe('withoutMultipleLead', () => {
   });
   it('leaves an unscaled amount alone', () => {
     expect(withoutMultipleLead('10 g (about 1 tablespoon)')).toBe('10 g (about 1 tablespoon)');
+  });
+});
+
+describe('either/or options in a review', () => {
+  it('adds an option beside a line, starting the group on both', () => {
+    const m = meal([chickenItem(), describedItem()]);
+    const lines = addOptionLine(reviewLinesFor(m), 'item-0', estimateItem(), 'new-0', 'Protein');
+    expect(lines.map(l => l.key)).toEqual(['item-0', 'new-0', 'item-1']);
+    expect(lines.map(l => l.item.choice)).toEqual(['Protein', 'Protein', undefined]);
+    expect(lines[1].fromMeal).toBe(false);
+  });
+
+  it('keeps the either/or a swapped food was an option of', () => {
+    const grouped = addOptionLine(reviewLinesFor(meal([chickenItem()])), 'item-0', estimateItem(), 'new-0', 'Protein');
+    const swapped = replaceLine(grouped, 'new-0', describedItem(), 'new-1');
+    expect(swapped[1].key).toBe('new-1');
+    expect(swapped[1].item.choice).toBe('Protein');
+    expect(swapped[1].item.label).toBe('Toast');
+  });
+
+  it('does not make a swapped ordinary food an option', () => {
+    const swapped = replaceLine(reviewLinesFor(meal([chickenItem()])), 'item-0', describedItem(), 'new-0');
+    expect('choice' in swapped[0].item).toBe(false);
+  });
+
+  it('takes a line out of its group without touching the food', () => {
+    const grouped = addOptionLine(reviewLinesFor(meal([chickenItem()])), 'item-0', estimateItem(), 'new-0', 'Protein');
+    const cleared = clearLineChoice(grouped, 'new-0');
+    expect('choice' in cleared[1].item).toBe(false);
+    expect(cleared[1].item.label).toBe('Burrito bowl');
+    expect(cleared[0].item.choice).toBe('Protein');
+  });
+
+  it('counts a changed group name as a change to the meal', () => {
+    const m = meal([chickenItem(), describedItem()]);
+    const grouped = addOptionLine(reviewLinesFor(m), 'item-0', estimateItem(), 'new-0', 'Protein');
+    expect(reviewChanged(m, grouped)).toBe(true);
+    const renamed = grouped.map(l => (l.item.choice ? { ...l, item: { ...l.item, choice: 'Mains' } } : l));
+    const saved = meal(reviewedItems(grouped));
+    expect(reviewChanged(saved, grouped)).toBe(false);
+    expect(reviewChanged(saved, renamed)).toBe(true);
   });
 });

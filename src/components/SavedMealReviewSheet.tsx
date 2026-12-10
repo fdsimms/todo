@@ -1,3 +1,13 @@
+// The sheet a saved meal opens in before it is logged. One component of ~1,000
+// lines, so `grep -n '// ===='` is its table of contents:
+//   state            what is staged: lines, drafts, picks, the open pickers
+//   staging amounts  typing an amount or an estimate into a line, and settling it
+//   pantry, names    "Out of it", "Add to list" and renames
+//   what is logged   the either/or groups among the kept foods, picks and calories
+//   actions          Log, Update saved meal, Cancel, picking a food, adding an option
+// The render follows: one card per food (an either/or's options fold to their
+// names until picked), then "This log" and "Saved meal". The rules are in
+// `savedMealReview.ts` and `savedMealChoice.ts`.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -25,14 +35,15 @@ import { haptics } from '../utils/haptics';
 import { entryFor } from '../utils/groceryLists';
 import {
   ESTIMATE_CHOICES,
+  addOptionLine,
   appendLine,
+  clearLineChoice,
   itemAmountEdit,
   itemAtAmount,
   itemAtEstimateFactor,
   withoutMultipleLead,
   replaceLine,
   reviewChanged,
-  reviewedCalories,
   reviewedItems,
   reviewLinesFor,
   reviewStockState,
@@ -40,6 +51,9 @@ import {
   type ReviewLine,
 } from '../utils/savedMealReview';
 import { confirmDiscard } from '../utils/confirmDiscard';
+import { NO_OPTION, choiceGroups, choiceKey, renameChoice, resolveChoices, type ChoiceGroup, type ChoicePicks } from '../utils/savedMealChoice';
+import { savedMealCalories } from '../utils/foodLog';
+import { describeServings, scaleSavedMeal } from '../utils/savedMealScale';
 import {
   amountExample,
   composeFoodAmount,
@@ -72,6 +86,12 @@ interface Props {
   /** The meal slot and logical day the log lands on, for the picker's own defaults. */
   slot: MealSlot | null;
   at: Date;
+  /**
+   * How many times the meal is logged, when a task with a servings count raised
+   * this sheet. The host applies it at the log; the sheet only says so and
+   * counts the calories that way, so the number is never dropped silently.
+   */
+  servings?: number;
   /** Logs the reviewed items. The caller writes them and closes what it opened. */
   /** The foods as reviewed, and the meal slot picked in this sheet (starts as `slot`). */
   onLog: (items: SavedMealItem[], slot: MealSlot | null) => void;
@@ -82,7 +102,14 @@ interface Props {
   onClose: () => void;
 }
 
-type PickTarget = { kind: 'replace'; key: string } | { kind: 'add' };
+/** What `picks` holds for a group answered with none of its options (`NO_OPTION`). */
+const NO_PICK = '__none';
+
+type PickTarget =
+  | { kind: 'replace'; key: string }
+  | { kind: 'add' }
+  /** A food added beside a line's as another option of the same either/or. */
+  | { kind: 'option'; key: string; label: string };
 
 /**
  * What an estimated item's amount field asks in: the count its own words give
@@ -142,7 +169,8 @@ function LinePlateWeighIn({ scaleText, onTareChange }: { scaleText: string; onTa
   return <CookwareWeighIn weighIn={weighIn} scaleText={scaleText} surface="card" noun="plate" />;
 }
 
-export function SavedMealReviewSheet({ visible, meal, slot, at, onLog, onSaveChanges, onRenameMeal, onClose }: Props) {
+export function SavedMealReviewSheet({ visible, meal, slot, at, servings = 1, onLog, onSaveChanges, onRenameMeal, onClose }: Props) {
+  // ==== state ====
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const keyboardScroll = useKeyboardInsetScroll<ScrollView>({ ownsSheet: true });
@@ -171,6 +199,12 @@ export function SavedMealReviewSheet({ visible, meal, slot, at, onLog, onSaveCha
   const [estimateTyped, setEstimateTyped] = useState<Record<string, string>>({});
   const [estimateUnits, setEstimateUnits] = useState<Record<string, AmountUnit>>({});
   const [pickTarget, setPickTarget] = useState<PickTarget | null>(null);
+  /**
+   * The option chosen in each either/or, by group name to line key. Per log:
+   * never saved to the meal, and never defaulted, so a meal with a question in
+   * it opens with Log off until each one is answered.
+   */
+  const [picks, setPicks] = useState<Record<string, string>>({});
   /** The open rename card, for a food or for the meal itself. */
   const [naming, setNaming] = useState<NameRequest | null>(null);
   const nextKey = useRef(0);
@@ -202,11 +236,13 @@ export function SavedMealReviewSheet({ visible, meal, slot, at, onLog, onSaveCha
     setEstimateTyped({});
     setEstimateUnits({});
     setPickTarget(null);
+    setPicks({});
     setNaming(null);
     setChosenSlot(slot);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible, meal.id]);
 
+  // ==== staging amounts ====
   const panelFor = (item: SavedMealItem): FoodNutrition | null => {
     const product = item.productId ? itemProducts.find(p => p.id === item.productId) : null;
     const row = item.itemId ? groceryItems.find(i => i.id === item.itemId) : null;
@@ -319,6 +355,7 @@ export function SavedMealReviewSheet({ visible, meal, slot, at, onLog, onSaveCha
     return current;
   };
 
+  // ==== pantry, names ====
   /**
    * "Out of it" and "Add to list" write at once, not on Log: they are a fact
    * about the pantry, not an edit to what is eaten, so Cancel doesn't take them
@@ -362,8 +399,23 @@ export function SavedMealReviewSheet({ visible, meal, slot, at, onLog, onSaveCha
     });
   };
 
+  // ==== what is logged ====
   const kept = lines.filter(l => !l.removed);
-  const calories = reviewedCalories(lines);
+  // The either/or groups among the foods that stay, and which option of each
+  // is picked, as indexes into `kept` (what `resolveChoices` reads).
+  const groups = choiceGroups(kept.map(l => l.item));
+  const groupOfLine: Record<string, { group: ChoiceGroup; first: boolean; last: boolean }> = {};
+  const pickIndexes: ChoicePicks = {};
+  for (const group of groups) {
+    if (picks[group.key] === NO_PICK) pickIndexes[group.key] = NO_OPTION;
+    group.indexes.forEach((i, n) => {
+      groupOfLine[kept[i].key] = { group, first: n === 0, last: n === group.indexes.length - 1 };
+      if (picks[group.key] === kept[i].key) pickIndexes[group.key] = i;
+    });
+  }
+  const resolved = resolveChoices(kept.map(l => l.item), pickIndexes);
+  const unanswered = resolved.ok ? [] : resolved.unanswered;
+  const calories = resolved.ok ? savedMealCalories(scaleSavedMeal({ ...meal, items: resolved.items }, servings).items) : null;
   const hasPending = Object.keys(drafts).length > 0;
   const changed = reviewChanged({ ...meal, items: baseline }, lines) || hasPending;
 
@@ -384,12 +436,17 @@ export function SavedMealReviewSheet({ visible, meal, slot, at, onLog, onSaveCha
     return null;
   };
 
+  // ==== actions ====
   const handleLog = () => {
     const settled = settleDrafts();
     if (!settled) return;
     const items = reviewedItems(settled);
     if (items.length === 0) return;
-    const log = () => { haptics.success(); onLog(items, chosenSlot); };
+    // Only the picked option of each either/or is logged. Settling an amount
+    // doesn't move or drop a line, so the picks still line up.
+    const answered = resolveChoices(items, pickIndexes);
+    if (!answered.ok || answered.items.length === 0) { haptics.error(); return; }
+    const log = () => { haptics.success(); onLog(answered.items, chosenSlot); };
     const large = firstLargeAmount(settled);
     if (large) confirmLargeAmount(large, log); else log();
   };
@@ -404,6 +461,13 @@ export function SavedMealReviewSheet({ visible, meal, slot, at, onLog, onSaveCha
         haptics.success();
         setBaseline(items);
         setLines(reviewLinesFor({ ...meal, items }));
+        // The saved lines are renumbered by position, so a pick follows its line.
+        const savedKeys = settled.filter(l => !l.removed).map(l => l.key);
+        setPicks(prev => Object.fromEntries(
+          Object.entries(prev).flatMap(([g, k]) => (
+            k === NO_PICK ? [[g, k]] : savedKeys.includes(k) ? [[g, `item-${savedKeys.indexOf(k)}`]] : []
+          )),
+        ));
         setJustSaved(true);
       }
     };
@@ -422,10 +486,54 @@ export function SavedMealReviewSheet({ visible, meal, slot, at, onLog, onSaveCha
       const replacing = pickTarget.key;
       clearDraft(replacing);
       setLines(prev => replaceLine(prev, replacing, item, key));
+      // A swapped option keeps its place as the pick.
+      setPicks(prev => Object.fromEntries(Object.entries(prev).map(([g, k]) => [g, k === replacing ? key : k])));
+    } else if (pickTarget?.kind === 'option') {
+      const beside = pickTarget.key;
+      const name = pickTarget.label;
+      setLines(prev => addOptionLine(prev, beside, item, key, name));
+      // The food the group started from is the pick until another is chosen,
+      // so adding an option never leaves the log blocked on a question the
+      // person has just answered by having it.
+      setPicks(prev => (prev[choiceKey(name)] ? prev : { ...prev, [choiceKey(name)]: beside }));
     } else {
       setLines(prev => appendLine(prev, item, key));
     }
     setPickTarget(null);
+  };
+
+  /** A choice's name, changed on every option under it. The pick moves with it. */
+  const renameGroup = (group: ChoiceGroup) => {
+    setNaming({
+      title: 'Rename choice',
+      initial: group.label,
+      placeholder: 'e.g. Broth',
+      refusal: typed => (
+        groups.some(g => g.key !== group.key && g.key === choiceKey(typed))
+          ? 'Another choice in this meal has that name.'
+          : null
+      ),
+      onSave: typed => {
+        setLines(prev => prev.map(l => ({ ...l, item: renameChoice([l.item], group.key, typed)[0] })));
+        setPicks(prev => {
+          const { [group.key]: moved, ...rest } = prev;
+          return moved === undefined ? prev : { ...rest, [choiceKey(typed)]: moved };
+        });
+      },
+    });
+  };
+
+  /** "Add an option" on a food: asks for the either/or's name once, then the food. */
+  const addOption = (line: ReviewLine) => {
+    const existing = line.item.choice?.trim();
+    if (existing) { setPickTarget({ kind: 'option', key: line.key, label: existing }); return; }
+    setNaming({
+      title: 'Name this choice',
+      initial: '',
+      placeholder: 'e.g. Broth',
+      refusal: () => null,
+      onSave: typed => setPickTarget({ kind: 'option', key: line.key, label: typed }),
+    });
   };
 
   const removeLine = (key: string) => {
@@ -446,7 +554,7 @@ export function SavedMealReviewSheet({ visible, meal, slot, at, onLog, onSaveCha
         <SheetHeader
           title={meal.name}
           left={<SheetHeaderButton label={BUTTON_LABEL.cancel} role="cancel" onPress={handleCancel} minWidth={64} />}
-          right={<SheetHeaderButton label="Log" onPress={handleLog} disabled={kept.length === 0} minWidth={64} />}
+          right={<SheetHeaderButton label="Log" onPress={handleLog} disabled={kept.length === 0 || unanswered.length > 0 || (resolved.ok && resolved.items.length === 0)} minWidth={64} />}
         />
 
         <ScrollView
@@ -461,14 +569,94 @@ export function SavedMealReviewSheet({ visible, meal, slot, at, onLog, onSaveCha
           <Text style={styles.hint}>
             Changes here apply to this log only, unless you save them to the meal.
           </Text>
+          {servings !== 1 && (
+            <Text style={styles.hint}>{`This logs ${describeServings(servings)} of the meal.`}</Text>
+          )}
 
           {lines.map(line => {
             const edit = itemAmountEdit(line.item);
             const draft = drafts[line.key];
             const error = errors[line.key];
+            const grouping = groupOfLine[line.key];
+            const picked = !!grouping && picks[grouping.group.key] === line.key;
+            const choose = () => {
+              if (!grouping) return;
+              haptics.tap();
+              setPicks(prev => ({ ...prev, [grouping.group.key]: line.key }));
+            };
+            const groupHeader = grouping?.first ? (
+              <View style={styles.groupHeader}>
+                <View style={styles.groupTitleRow}>
+                  <Text style={styles.groupLabel}>{grouping.group.label.toUpperCase()}</Text>
+                  <InlineAction
+                    label="Rename"
+                    icon="pencil-outline"
+                    variant="neutral"
+                    onPress={() => { haptics.tap(); renameGroup(grouping.group); }}
+                    accessibilityLabel={`Rename the choice ${grouping.group.label}`}
+                  />
+                </View>
+                <Text style={styles.groupHint}>Pick one</Text>
+              </View>
+            ) : null;
+            // The way to answer a choice with nothing: no broth today.
+            const noneRow = grouping?.last ? (
+              <TouchableOpacity
+                style={styles.card}
+                activeOpacity={interaction.activeOpacity}
+                onPress={() => { haptics.tap(); setPicks(prev => ({ ...prev, [grouping.group.key]: NO_PICK })); }}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: picks[grouping.group.key] === NO_PICK }}
+                accessibilityLabel={`None of these for ${grouping.group.label}`}
+              >
+                <View style={styles.optionRow}>
+                  <Ionicons
+                    name={picks[grouping.group.key] === NO_PICK ? 'radio-button-on' : 'radio-button-off'}
+                    size={iconSize.lg}
+                    color={picks[grouping.group.key] === NO_PICK ? colors.accent : colors.controlBorder}
+                  />
+                  <Text style={[styles.name, styles.optionText]}>None of these</Text>
+                </View>
+              </TouchableOpacity>
+            ) : null;
+            // An option not picked folds to its name, so the one that is
+            // picked is the only card with an amount to edit.
+            if (grouping && !picked) {
+              return (
+                <React.Fragment key={line.key}>
+                  {groupHeader}
+                  <TouchableOpacity
+                    style={styles.card}
+                    activeOpacity={interaction.activeOpacity}
+                    onPress={choose}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: false }}
+                    accessibilityLabel={`${line.item.label}, option of ${grouping.group.label}`}
+                  >
+                    <View style={styles.optionRow}>
+                      <Ionicons name="radio-button-off" size={iconSize.lg} color={colors.controlBorder} />
+                      <View style={styles.optionText}>
+                        <Text style={styles.name}>{line.item.label}</Text>
+                        <Text style={styles.meta}>{line.item.quantity}</Text>
+                      </View>
+                    </View>
+                  </TouchableOpacity>
+                  {noneRow}
+                </React.Fragment>
+              );
+            }
             return (
-              <View key={line.key} style={[styles.card, line.removed && styles.cardRemoved]}>
-                <Text style={[styles.name, line.removed && styles.nameRemoved]}>{line.item.label}</Text>
+              <React.Fragment key={line.key}>
+              {groupHeader}
+              <View style={[styles.card, line.removed && styles.cardRemoved]}>
+                {grouping ? (
+                  <View style={styles.optionRow} accessibilityRole="radio" accessibilityState={{ checked: true }}>
+                    <Ionicons name="radio-button-on" size={iconSize.lg} color={colors.accent} />
+                    <Text style={[styles.name, styles.optionText]}>{line.item.label}</Text>
+                  </View>
+                ) : (
+                  <Text style={[styles.name, line.removed && styles.nameRemoved]}>{line.item.label}</Text>
+                )}
 
                 {line.removed ? (
                   <Text style={styles.meta}>Left out of this log</Text>
@@ -672,12 +860,47 @@ export function SavedMealReviewSheet({ visible, meal, slot, at, onLog, onSaveCha
                       accessibilityLabel={`Rename ${line.item.label}`}
                     />
                   )}
-                  <InlineAction
-                    label={line.removed ? 'Put back' : line.fromMeal ? 'Leave out' : 'Remove'}
-                    icon={line.removed ? 'arrow-undo-outline' : 'close-outline'}
-                    variant="neutral"
-                    onPress={() => removeLine(line.key)}
-                  />
+                  {/* An option of an either/or can't be left out of one log: that is
+                      what picking another option is. It is taken out of the meal. */}
+                  {!grouping && (
+                    <InlineAction
+                      label={line.removed ? 'Put back' : line.fromMeal ? 'Leave out' : 'Remove'}
+                      icon={line.removed ? 'arrow-undo-outline' : 'close-outline'}
+                      variant="neutral"
+                      onPress={() => removeLine(line.key)}
+                    />
+                  )}
+                  {!line.removed && (
+                    <InlineAction
+                      label="Add an option"
+                      icon="git-branch-outline"
+                      variant="neutral"
+                      onPress={() => { haptics.tap(); addOption(line); }}
+                      accessibilityLabel={`Add another option beside ${line.item.label}`}
+                    />
+                  )}
+                  {grouping && (
+                    <>
+                      <InlineAction
+                        label="Not a choice"
+                        icon="remove-outline"
+                        variant="neutral"
+                        onPress={() => { haptics.tap(); setLines(prev => clearLineChoice(prev, line.key)); }}
+                        accessibilityLabel={`${line.item.label} is not an option of ${grouping.group.label}`}
+                      />
+                      <InlineAction
+                        label="Remove"
+                        icon="close-outline"
+                        variant="neutral"
+                        onPress={() => {
+                          haptics.tap();
+                          clearDraft(line.key);
+                          setLines(prev => prev.filter(l => l.key !== line.key));
+                        }}
+                        accessibilityLabel={`Remove ${line.item.label} from ${grouping.group.label}`}
+                      />
+                    </>
+                  )}
                   {(() => {
                     const itemId = line.item.itemId;
                     const stock = reviewStockState(
@@ -709,6 +932,8 @@ export function SavedMealReviewSheet({ visible, meal, slot, at, onLog, onSaveCha
                   })()}
                 </View>
               </View>
+              {noneRow}
+              </React.Fragment>
             );
           })}
 
@@ -722,10 +947,18 @@ export function SavedMealReviewSheet({ visible, meal, slot, at, onLog, onSaveCha
 
           <Text style={styles.sectionLabel}>THIS LOG</Text>
           <View style={styles.factsCard}>
-            <View style={styles.factRow}>
-              <Text style={styles.factLabel}>Foods</Text>
-              <Text style={styles.factValue}>{kept.length}</Text>
-            </View>
+            {resolved.ok && (
+              <View style={styles.factRow}>
+                <Text style={styles.factLabel}>Foods</Text>
+                <Text style={styles.factValue}>{resolved.items.length}</Text>
+              </View>
+            )}
+            {unanswered.map(g => (
+              <View key={g.key} style={styles.factRow}>
+                <Text style={styles.factLabel}>Still to pick</Text>
+                <Text style={styles.factValue}>{g.label}</Text>
+              </View>
+            ))}
             {calories !== null && (
               <View style={styles.factRow}>
                 <Text style={styles.factLabel}>Calories</Text>
@@ -799,6 +1032,18 @@ function makeStyles(colors: Colors) {
       marginBottom: spacing.smd,
     },
     cardRemoved: { opacity: 0.6 },
+    groupHeader: { marginTop: spacing.xs, marginBottom: spacing.sm },
+    groupTitleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+    groupLabel: {
+      flex: 1,
+      color: colors.textSecondary,
+      fontSize: font.xs,
+      fontWeight: fontWeight.semibold,
+      letterSpacing: 0.8,
+    },
+    groupHint: { color: colors.textSecondary, fontSize: font.sm, marginTop: spacing.xxs },
+    optionRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.smd },
+    optionText: { flex: 1 },
     name: { color: colors.text, fontSize: font.md, fontWeight: fontWeight.medium },
     nameRemoved: { textDecorationLine: 'line-through' },
     meta: { color: colors.textSecondary, fontSize: font.sm, marginTop: spacing.xs },

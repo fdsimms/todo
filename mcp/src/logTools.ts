@@ -337,15 +337,18 @@ export function listSavedMeals(replica: Replica) {
       foods: foods.map(({ item, current }) => ({
         label: item.label,
         ...(item.quantity ? { quantity: item.quantity } : {}),
+        ...(item.choice ? { choice: item.choice } : {}),
         amounts: item.nutrition.amounts,
         // A food with nothing to measure against (a described estimate, a
         // deleted row, an amount its panel can no longer read) logs the
         // figures it was saved with; say which those are.
         ...(current ? {} : { figures: 'as saved' }),
       })),
+      // The total counts every option of an either/or, so a meal with choices
+      // is not a figure to read as what one log writes.
       total: savedMealAmounts(foods.map(f => f.item)),
     })),
-    note: 'Each food that points at a catalog item, product or recipe is measured again at its saved amount whenever the meal is logged, so these are the figures log_saved_meal writes. One marked figures: "as saved" has nothing current to measure against and logs the figures it was saved with.',
+    note: 'A food with a choice is one option of an either/or: log_saved_meal needs which one was had, and logs only that food. Each food that points at a catalog item, product or recipe is measured again at its saved amount whenever the meal is logged, so these are the figures log_saved_meal writes. One marked figures: "as saved" has nothing current to measure against and logs the figures it was saved with.',
   };
 }
 
@@ -358,6 +361,8 @@ export interface SaveMealFood {
   label?: string;
   amounts?: Record<string, number>;
   extra?: Record<string, number>;
+  /** The either/or this food is one option of ("Broth"). Foods sharing a name are alternatives. */
+  choice?: string;
 }
 
 /** Nutrient figures keyed as the food log keys them, refusing a key it does not know or a negative. */
@@ -419,7 +424,7 @@ function buildSavedMealItem(replica: Replica, food: SaveMealFood, n: number): Sa
         ? `${where}: the recipe can't give figures for ${quantity} (too few known ingredients, no servings count, or an either/or it would have to guess).`
         : `${where}: "${quantity}" can't be measured against this food's panel, or it has none. Try grams, or a portion the panel lists (get_grocery_item shows it).`);
     }
-    return measured.item;
+    return withChoice(measured.item, food.choice);
   }
 
   // A described food: its own label, amount and figures, marked as estimated.
@@ -436,7 +441,13 @@ function buildSavedMealItem(replica: Replica, food: SaveMealFood, n: number): Sa
   const read = estimate.readNutritionEstimate({ label, quantity, amounts, basis: 'typical', confidence: 'medium' });
   const nutrition = read ? estimate.estimateToPanel(read) : null;
   if (!read || !nutrition) throw new Error(`${where}: those figures could not be read.`);
-  return { label: read.label, recipeId: null, itemId: null, productId: null, quantity: read.quantity || quantity, grams: null, nutrition };
+  return withChoice({ label: read.label, recipeId: null, itemId: null, productId: null, quantity: read.quantity || quantity, grams: null, nutrition }, food.choice);
+}
+
+/** The item as one option of an either/or, when it is given a name for one. */
+function withChoice(item: SavedMealItem, choice: string | undefined): SavedMealItem {
+  const name = choice?.trim();
+  return name ? { ...item, choice: name } : item;
 }
 
 /**
@@ -455,7 +466,7 @@ export function saveMeal(replica: Replica, input: { id?: string; name?: string; 
       id: meal.id,
       name: meal.name,
       created,
-      foods: meal.items.map(i => ({ label: i.label, quantity: i.quantity, amounts: i.nutrition.amounts })),
+      foods: meal.items.map(i => ({ label: i.label, quantity: i.quantity, ...(i.choice ? { choice: i.choice } : {}), amounts: i.nutrition.amounts })),
       total: savedMealAmounts(meal.items),
     },
   };
@@ -477,8 +488,14 @@ export function logRecipe(
   };
 }
 
-export function logSavedMeal(replica: Replica, id: string, slot: MealSlot | null | undefined, at: string | undefined) {
-  const entries = replica.logSavedMeal(id, slot ?? null, atFrom(at) ?? new Date());
+export function logSavedMeal(
+  replica: Replica,
+  id: string,
+  slot: MealSlot | null | undefined,
+  at: string | undefined,
+  picks?: Record<string, string>,
+) {
+  const entries = replica.logSavedMeal(id, slot ?? null, atFrom(at) ?? new Date(), picks);
   return { logged: entries.map(foodRow), note: NOT_IN_HEALTH_YET };
 }
 

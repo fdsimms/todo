@@ -6873,6 +6873,14 @@ describe('a saved meal item\'s kept panel', () => {
     expect(dbGetSavedMeals()[0].items[0].sourcePanel).toEqual(chicken);
   });
 
+  it('round-trips the either/or a food is an option of, and reads none for an ordinary food', () => {
+    const base = makeMeal(chicken).items[0];
+    dbInsertSavedMeal({ ...makeMeal(chicken), items: [{ ...base, choice: 'Broth' }, { ...base, label: 'Rice' }] });
+    const [broth, rice] = dbGetSavedMeals()[0].items;
+    expect(broth.choice).toBe('Broth');
+    expect(rice).not.toHaveProperty('choice');
+  });
+
   it('rewrites a meal’s items in place', () => {
     dbInsertSavedMeal(makeMeal(chicken));
     dbUpdateSavedMealItems('m1', [{ ...makeMeal(chicken).items[0], quantity: '100 g', grams: 100 }]);

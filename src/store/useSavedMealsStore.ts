@@ -6,6 +6,7 @@ import { useFoodLogStore } from './useFoodLogStore';
 import { keepUnchanged } from '../utils/structuralSharing';
 import { currentSavedMeal, type SavedMealSources } from '../utils/savedMealFigures';
 import { scaleSavedMeal } from '../utils/savedMealScale';
+import { resolveChoices, type ChoicePicks } from '../utils/savedMealChoice';
 
 /**
  * Saved meals — several food log entries bundled under a name so the whole
@@ -70,9 +71,13 @@ interface SavedMealsStore {
      * each entry to the planned meal it answers, for a caller that already
      * knows which one (`LogMealEntrySheet`). `servings` logs the meal that many
      * times over (a task's `logSavedMealServings`), multiplied after each
-     * food's figures are brought up to date.
+     * food's figures are brought up to date. `picks` answers the meal's
+     * either/or foods (`savedMealChoice.ts`); a meal with one left unanswered
+     * logs nothing and returns an empty list, never a default, so a caller
+     * that can't ask checks `hasChoices` first and sends the person to the
+     * review sheet.
      */
-    opts?: { taskId?: string; undoable?: boolean; mealPlanEntryId?: string | null; servings?: number },
+    opts?: { taskId?: string; undoable?: boolean; mealPlanEntryId?: string | null; servings?: number; picks?: ChoicePicks },
   ) => FoodLogEntry[];
 }
 
@@ -140,7 +145,9 @@ export const useSavedMealsStore = create<SavedMealsStore>((set, get) => ({
 
   logMeal(saved, slot, at, opts) {
     const addEntry = useFoodLogStore.getState().addEntry;
-    const meal = scaleSavedMeal(currentSavedMeal(saved, savedMealSources(), at), opts?.servings ?? 1);
+    const resolved = resolveChoices(saved.items, opts?.picks ?? {});
+    if (!resolved.ok) return [];
+    const meal = scaleSavedMeal(currentSavedMeal({ ...saved, items: resolved.items }, savedMealSources(), at), opts?.servings ?? 1);
     const written: FoodLogEntry[] = [];
     for (const item of meal.items) {
       const entry = addEntry({

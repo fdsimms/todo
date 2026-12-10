@@ -2412,6 +2412,7 @@ function registerWriteTools(
         label: z.string().optional().describe('The name it logs under. Defaults to the item (and brand) or recipe name; required for a described food.'),
         amounts: z.record(z.number()).optional().describe(`A described food\'s figures for the whole amount, keyed ${ESTIMATE_KEY_LIST.join(', ')}.`),
         extra: z.record(z.number()).optional().describe('Figures added to a catalog item\'s own, for what it is made up with (waterMl for the water it is stirred into).'),
+        choice: z.string().optional().describe('Makes this food one option of an either/or: foods sharing a choice name ("Broth") are alternatives, and logging the meal logs only the one that was had. At least two foods need the name for it to be a choice.'),
       })).min(1),
     },
     async input => {
@@ -2425,15 +2426,16 @@ function registerWriteTools(
 
   server.tool(
     'log_saved_meal',
-    'Log every food in a saved meal at once, at one moment and meal. Each food becomes its own food log entry.',
+    'Log every food in a saved meal at once, at one moment and meal. Each food becomes its own food log entry. A meal with a choice in it (a food marked choice in list_saved_meals) needs picks naming which option was had; it is refused without them, never defaulted, so ask the person which one.',
     {
       id: z.string().min(1),
+      picks: z.record(z.string()).optional().describe('For a meal with choices: each choice\'s name to the label of the option that was had, e.g. { "Broth": "Chicken stock" }. Only the picked food is logged.'),
       slot: z.enum(KITCHEN_MEAL_SLOTS as unknown as [MealSlot, ...MealSlot[]]).nullable().optional(),
       at: happenedAt('An ISO date-time, or YYYY-MM-DD for noon that day. Default now.'),
     },
-    async ({ id, slot, at }) => {
+    async ({ id, slot, at, picks }) => {
       try {
-        return json(await withWrite(() => logSavedMeal(replica, id, slot, at)));
+        return json(await withWrite(() => logSavedMeal(replica, id, slot, at, picks)));
       } catch (e) {
         return json({ error: e instanceof Error ? e.message : 'Could not log that meal.' });
       }

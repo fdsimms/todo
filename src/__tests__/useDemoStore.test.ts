@@ -2727,6 +2727,14 @@ describe('demo seed — people', () => {
     expect(task!.logSavedMealServings).toBe(2);
   });
 
+  it('seeds a saved meal with an either/or, and a task that logs it', () => {
+    const meal = useSavedMealsStore.getState().meals.find(m => m.name === 'Breakfast dairy');
+    expect(meal).toBeDefined();
+    expect(meal?.items.map(i => i.choice)).toEqual(['Dairy', 'Dairy']);
+    const task = useTaskStore.getState().tasks.find(t => t.title === 'Have my breakfast dairy');
+    expect(task?.logSavedMealId).toBe(meal?.id);
+  });
+
   it('seeds a measured dose the row can step', () => {
     const task = useTaskStore.getState().tasks.find(t => t.title === '1 scoop psyllium husk');
     expect(task).toBeDefined();

@@ -497,6 +497,26 @@ describe('moving, copying and saving food', () => {
     expect(listSavedMeals(replica).meals.find(m => m.id === saved.id)).toBeUndefined();
   });
 
+  it('saves foods as options of an either/or, and logs only the one that was had', () => {
+    const { saved } = saveMeal(replica, {
+      name: 'Bouillon broth',
+      foods: [
+        { label: 'Better Than Bouillon', quantity: '1 serving', amounts: { calorieKcal: 5 }, choice: 'Broth' },
+        { label: 'Chicken stock', quantity: '1 cup', amounts: { calorieKcal: 10 }, choice: 'Broth' },
+        { label: 'Oats', quantity: '1 serving', amounts: { calorieKcal: 150 } },
+      ],
+    });
+    expect(saved.foods.map(f => [f.label, f.choice])).toEqual([['Better Than Bouillon', 'Broth'], ['Chicken stock', 'Broth'], ['Oats', undefined]]);
+    expect(listSavedMeals(replica).meals.find(m => m.id === saved.id)?.foods.map(f => f.choice)).toEqual(['Broth', 'Broth', undefined]);
+
+    // Never defaulted: the refusal names the choice and its options.
+    expect(() => logSavedMeal(replica, saved.id, 'breakfast', '2030-03-12')).toThrow(/Broth: say which one was had \(Better Than Bouillon, Chicken stock\)/);
+    expect(() => logSavedMeal(replica, saved.id, 'breakfast', '2030-03-12', { Broth: 'water' })).toThrow(/no option called "water"/);
+
+    const { logged } = logSavedMeal(replica, saved.id, 'breakfast', '2030-03-12', { broth: 'Chicken stock' });
+    expect(logged.map(e => e.label)).toEqual(['Chicken stock', 'Oats']);
+  });
+
   it('saves foods as a meal without logging them, and logs each catalog food at its panel as it is now', () => {
     const [base] = replica.addToPantry(['Broth base']).map(x => x.item);
     const perTsp = (sodiumMg: number) => ({

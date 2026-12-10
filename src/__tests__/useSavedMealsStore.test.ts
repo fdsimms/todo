@@ -195,6 +195,35 @@ describe('useSavedMealsStore', () => {
   describe('logMeal', () => {
     afterEach(() => { mockCatalog = []; });
 
+    describe('either/or foods', () => {
+      const food = (label: string, choice?: string) => {
+        const { recipeId, productId, quantity, grams, nutrition } = makeEntry({ label });
+        return { label, recipeId, itemId: null, productId, quantity, grams, nutrition, ...(choice ? { choice } : {}) };
+      };
+      const brothMeal = () => useSavedMealsStore.getState().addMeal('Bouillon broth', [
+        food('Better Than Bouillon', 'Broth'),
+        food('Chicken stock', 'Broth'),
+        food('Oats'),
+      ])!;
+
+      it('logs only the picked option, with the foods outside the choice', () => {
+        const written = useSavedMealsStore.getState().logMeal(brothMeal(), 'breakfast', new Date(2026, 3, 5, 8), { picks: { broth: 1 } });
+        expect(written.map(e => e.label)).toEqual(['Chicken stock', 'Oats']);
+      });
+
+      it('logs nothing while a choice is unanswered, never a default option', () => {
+        const written = useSavedMealsStore.getState().logMeal(brothMeal(), 'breakfast', new Date(2026, 3, 5, 8));
+        expect(written).toEqual([]);
+        expect(mockFoodLogRows).toHaveLength(0);
+      });
+
+      it('keeps every option in the saved meal after a log', () => {
+        const meal = brothMeal();
+        useSavedMealsStore.getState().logMeal(meal, 'breakfast', new Date(2026, 3, 5, 8), { picks: { broth: 0 } });
+        expect(useSavedMealsStore.getState().meals[0].items.map(i => i.label)).toEqual(['Better Than Bouillon', 'Chicken stock', 'Oats']);
+      });
+    });
+
     it('logs a catalog food at its panel as it is now, then multiplies by servings', () => {
       const meal = useSavedMealsStore.getState().addFromEntries('Milk', [makeEntry({
         label: 'Milk',

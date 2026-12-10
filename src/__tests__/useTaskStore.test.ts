@@ -20201,6 +20201,56 @@ describe('Task.logSavedMealId logs a named food when the task is completed', () 
     expect(useFoodLogStore.getState().pendingManualMealLog?.label).toBe('Metamucil');
   });
 
+  describe('a saved meal with an either/or', () => {
+    const broth = {
+      id: 'sm-2', name: 'Bouillon broth', createdAt: '2026-04-01T08:00:00.000Z',
+      items: ['Better Than Bouillon', 'Chicken stock', 'Miso'].map(label => ({
+        label, recipeId: null, itemId: null, productId: null, quantity: '1 serving', grams: null, nutrition, choice: 'Broth',
+      })),
+    };
+
+    beforeEach(() => { useSavedMealsStore.setState({ meals: [broth] }); });
+
+    it('logs the food that was picked, and only that one', () => {
+      const task = useTaskStore.getState().addTask({ title: 'Bouillon broth', logMealSlot: 'breakfast', logSavedMealId: 'sm-2' });
+
+      useTaskStore.getState().completeTask(task.id, { savedMealPicks: { broth: 1 } });
+
+      expect(addEntry).toHaveBeenCalledTimes(1);
+      expect(addEntry.mock.calls[0][0]).toMatchObject({ label: 'Chicken stock', taskId: task.id, slot: 'breakfast' });
+      expect(useFoodLogStore.getState().pendingManualMealLog).toBeNull();
+    });
+
+    it('opens the meal\'s own log sheet instead of defaulting when no pick comes with the tick', () => {
+      const task = useTaskStore.getState().addTask({
+        title: 'Bouillon broth', logMealSlot: 'breakfast', logSavedMealId: 'sm-2', logSavedMealServings: 2,
+      });
+
+      useTaskStore.getState().completeTask(task.id);
+
+      expect(addEntry).not.toHaveBeenCalled();
+      expect(useFoodLogStore.getState().pendingManualMealLog).toMatchObject({
+        label: 'Bouillon broth', savedMealId: 'sm-2', taskId: task.id, servings: 2,
+      });
+    });
+
+    it('takes that sheet back when the tick is taken back', () => {
+      const task = useTaskStore.getState().addTask({ title: 'Bouillon broth', logMealSlot: 'breakfast', logSavedMealId: 'sm-2' });
+      useTaskStore.getState().completeTask(task.id);
+
+      useTaskStore.getState().uncompleteTask(task.id);
+
+      expect(useFoodLogStore.getState().pendingManualMealLog).toBeNull();
+    });
+
+    it('does not ask a plain saved meal anything, so it carries no saved-meal fields', () => {
+      useSavedMealsStore.setState({ meals: [] });
+      const task = useTaskStore.getState().addTask({ title: 'Bouillon broth', logMealSlot: 'breakfast', logSavedMealId: 'sm-2' });
+      useTaskStore.getState().completeTask(task.id);
+      expect(useFoodLogStore.getState().pendingManualMealLog).not.toHaveProperty('savedMealId');
+    });
+  });
+
   it('logs nothing on a missed completion', () => {
     const task = useTaskStore.getState().addTask({ title: 'Metamucil', logMealSlot: 'breakfast', logSavedMealId: 'sm-1' });
 
