@@ -323,7 +323,7 @@ export const TASK_SETTINGS_SPECS: Partial<Record<GeneratedKind, TaskSettingsSpec
     noun: 'Reorder task',
     locks: ['ask'],
     owned: () => [
-      { key: 'title', label: 'Title', summary: 'Order more (supply)', hint: 'Named after the supply’s unit, or the task that uses it.' },
+      { key: 'title', label: 'Title', summary: 'Order more (supply)', hint: 'Named after the supply’s unit. A unit like doses or pills also names the task that uses it.' },
       { key: 'date', label: 'Date', summary: 'Today', hint: 'Added when the supply is running low, as set on its task.' },
       { key: 'deadline', label: 'Deadline', summary: 'When it should run out', hint: 'Projected from how fast it’s used.' },
       { key: 'ask', label: 'Ask on completion', summary: 'How many you bought', hint: 'So the supply’s count goes back up.' },

@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import Reanimated, { useAnimatedStyle, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useColors } from '../theme/ThemeContext';
-import { animation, font, fontWeight, radius, spacing, type Colors } from '../theme';
+import { animation, font, fontWeight, iconSize, radius, spacing, type Colors } from '../theme';
 import { useReduceMotion } from '../utils/useReduceMotion';
 
 interface Props {
@@ -56,6 +56,7 @@ export function WorkoutCompleteHero({ subtitle, records }: Props) {
         <Text style={styles.subtitle}>{subtitle}</Text>
         {records > 0 && (
           <View style={styles.pill}>
+            <Ionicons name="trophy" size={iconSize.sm} color={colors.accentText} />
             <Text style={styles.pillText}>{`${records} personal ${records === 1 ? 'record' : 'records'}`}</Text>
           </View>
         )}
@@ -72,6 +73,6 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   textBlock: { alignItems: 'center', marginTop: spacing.smd },
   title: { color: colors.text, fontSize: font.xxl, fontWeight: fontWeight.bold },
   subtitle: { color: colors.textSecondary, fontSize: font.md, marginTop: spacing.xs },
-  pill: { marginTop: spacing.smd, paddingHorizontal: spacing.smd, paddingVertical: spacing.xsm, borderRadius: radius.full, backgroundColor: colors.accentSubtle },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: spacing.xsm, marginTop: spacing.smd, paddingHorizontal: spacing.smd, paddingVertical: spacing.xsm, borderRadius: radius.full, backgroundColor: colors.accentSubtle },
   pillText: { color: colors.accentText, fontSize: font.sm, fontWeight: fontWeight.semibold },
 });

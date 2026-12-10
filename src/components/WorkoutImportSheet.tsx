@@ -16,7 +16,7 @@ import { font, fontWeight, interaction, radius, spacing, type Colors } from '../
 import { haptics } from '../utils/haptics';
 import { PENDING_WORKOUT_WRITE_MAX_AGE_DAYS, describedWorkoutHealthOffer } from '../utils/healthWorkoutSync';
 import { confirmDiscard } from '../utils/confirmDiscard';
-import { catalogExercise } from '../utils/exerciseCatalog';
+import { buildCatalog, catalogExercise } from '../utils/exerciseCatalog';
 import { cleanWorkoutName, exerciseNameKey } from '../utils/workoutData';
 import type { WeightUnit } from '../utils/weightLog';
 import { DUMBBELL_ENTRY_LABELS, type DumbbellEntry } from '../utils/dumbbellLoad';
@@ -30,6 +30,7 @@ import {
   inferExerciseKind,
   isAutoMatch,
   matchAll,
+  suggestedExercises,
   parseWorkoutCsv,
   splitDuplicates,
   type ImportedSession,
@@ -147,6 +148,13 @@ export function WorkoutImportSheet({ visible, onClose, fileText = '', described 
     const m = auto[n.key];
     return m && isAutoMatch(m) ? { kind: 'exercise', exerciseId: m.exerciseId } : undefined;
   };
+  // Every candidate for a name, the closest first: "Lateral raise" is the cable and the dumbbell one.
+  const candidates = useMemo(() => {
+    const catalog = buildCatalog(exercises);
+    const out: Record<string, { exerciseId: string; exerciseName: string }[]> = {};
+    for (const n of names) if (auto[n.key]?.kind === 'suggest') out[n.key] = suggestedExercises(n.name, catalog);
+    return out;
+  }, [names, auto, exercises]);
   const suggestionFor = (n: ExerciseNameUse) => {
     const m = auto[n.key];
     return m && m.kind === 'suggest' ? m : null;
@@ -441,16 +449,20 @@ export function WorkoutImportSheet({ visible, onClose, fileText = '', described 
                       ) : resolution?.kind === 'skip' ? (
                         <Text style={styles.quiet}>Its sets are left out of the import.</Text>
                       ) : suggestion ? (
-                        <View style={styles.suggestion}>
-                          <View style={styles.flex}>
-                            <Text style={styles.detail}>Closest match</Text>
-                            <Text style={styles.chosen}>{suggestion.exerciseName}</Text>
-                          </View>
-                          <InlineAction
-                            label="Use this"
-                            surface="card"
-                            onPress={() => acceptSuggestion(n.key, suggestion.exerciseId)}
-                          />
+                        <View>
+                          {(candidates[n.key] ?? [suggestion]).map((c, ci) => (
+                            <View key={c.exerciseId} style={styles.suggestion}>
+                              <View style={styles.flex}>
+                                <Text style={styles.detail}>{ci === 0 ? 'Closest match' : 'Another match'}</Text>
+                                <Text style={styles.chosen}>{c.exerciseName}</Text>
+                              </View>
+                              <InlineAction
+                                label="Use this"
+                                surface="card"
+                                onPress={() => acceptSuggestion(n.key, c.exerciseId)}
+                              />
+                            </View>
+                          ))}
                         </View>
                       ) : (
                         <Text style={styles.warn}>Choose one to continue.</Text>
