@@ -17,6 +17,7 @@ export function mostUsedExerciseIds(
   sets: readonly WorkoutSet[],
   now: Date,
   limit: number = MOST_USED_LIMIT,
+  minSessions: number = MOST_USED_MIN_SESSIONS,
 ): string[] {
   const since = now.getTime() - MOST_USED_DAYS * 86_400_000;
   const stats = new Map<string, { sessions: Set<string>; last: number }>();
@@ -30,7 +31,7 @@ export function mostUsedExerciseIds(
     stats.set(s.exerciseId, stat);
   }
   return [...stats.entries()]
-    .filter(([, v]) => v.sessions.size >= MOST_USED_MIN_SESSIONS)
+    .filter(([, v]) => v.sessions.size >= minSessions)
     .sort((a, b) => b[1].sessions.size - a[1].sessions.size || b[1].last - a[1].last || a[0].localeCompare(b[0]))
     .slice(0, limit)
     .map(([id]) => id);
