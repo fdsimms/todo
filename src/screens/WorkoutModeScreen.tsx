@@ -1470,7 +1470,7 @@ export function WorkoutModeScreen() {
                         gymName={gym.name}
                         candidateName={best ? catalogExercise(exerciseRows, best)?.name ?? null : null}
                         candidateIsAlternate={!!best && best === alternateOf(viewed.exerciseId)}
-                        candidateDetail={best && session ? describeLastLoad(useWorkoutStore.getState().lastTimeFor(best, session.id), unit) : null}
+                        candidateDetail={best && session ? describeLastLoad(useWorkoutStore.getState().lastTimeFor(best, session.id, session.gymId ?? null), unit) : null}
                         onSwap={() => { if (best) swapExercise(best, viewed.exerciseId); }}
                         onOther={() => { haptics.tap(); setViewedId(viewed.exerciseId); setPicking('swap'); }}
                         onKeep={() => { haptics.tap(); setKeptIds(prev => new Set(prev).add(viewed.exerciseId)); }}

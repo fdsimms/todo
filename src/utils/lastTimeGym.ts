@@ -64,6 +64,20 @@ export interface LastTimeSplit {
 }
 
 /**
+ * The sets a new workout at `gymId` starts from, and PREVIOUS shows: this gym's
+ * last session, else the last one anywhere. `null` is a workout with no gym
+ * chosen, which gets the last one anywhere.
+ */
+export function previousAtGym(
+  history: readonly WorkoutSet[],
+  sessions: readonly Pick<WorkoutSession, 'id' | 'startedAt' | 'gymId'>[],
+  exceptSessionId: string | null,
+  gymId: string | null,
+): WorkoutSet[] {
+  return lastTimeSplit(history, sessions, [], exceptSessionId, gymId).previous;
+}
+
+/**
  * Last time for an exercise, split by gym: a machine or dumbbell at one gym
  * says little about another, so PREVIOUS prefers this gym's last session
  * (`previousSets` over this gym's sessions only). A workout with no gym chosen

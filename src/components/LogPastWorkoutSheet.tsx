@@ -164,7 +164,7 @@ export function LogPastWorkoutSheet({ visible, onClose, onDescribed }: Props) {
   const lastTime = useMemo(() => {
     const out = new Map<string, WorkoutSet[]>();
     for (const id of exerciseIdsKey ? exerciseIdsKey.split(',') : []) {
-      out.set(id, useWorkoutStore.getState().lastTimeFor(id, null));
+      out.set(id, useWorkoutStore.getState().lastTimeFor(id, null, null));
     }
     return out;
   }, [exerciseIdsKey]);
