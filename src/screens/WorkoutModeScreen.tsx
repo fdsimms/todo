@@ -32,6 +32,7 @@ import { CountStepper } from '../components/CountStepper';
 import { CheckPop } from '../components/CheckPop';
 import { RecordPop } from '../components/RecordPop';
 import { InlineAction } from '../components/InlineAction';
+import { MarkDoneButton, WorkoutDoneRow } from '../components/WorkoutDoneRow';
 import { ProgressBar } from '../components/ProgressBar';
 import { EmptyNote } from '../components/EmptyNote';
 import { TextField } from '../components/TextField';
@@ -108,7 +109,7 @@ import {
   finishPlan, formatSetLine, collapsedSetSummary, exerciseBlocks, matchPreviousByPosition, movedExerciseOrder, movedUpNextOrder, movedWithinSuperset, nextSet, previousBadge,
   columnLabel, fieldLabel, sessionExercises, sessionSummary, setBadge, setFieldsFor, setLabels, setName, valuesFromLastDone,
   type SetField,
-  ALL_RESTS_OFF_KEY, restSecondsFor, restsAreOff, supersetColor, supersetColorIndexes, supersetGroup,
+  ALL_RESTS_OFF_KEY, partitionDone, withGroupDone, restSecondsFor, restsAreOff, supersetColor, supersetColorIndexes, supersetGroup,
 } from '../utils/workoutSession';
 import { tickSet, type TickValues } from '../utils/workoutTick';
 import type { SessionExercise } from '../utils/workoutSession';
@@ -344,6 +345,11 @@ export function WorkoutModeScreen() {
   // set leaves it open.
   const collapsed = useWorkoutModeStore(s => s.collapsed);
   const collapsedIds = session && collapsed?.sessionId === session.id ? collapsed.ids : NO_COLLAPSED;
+  // Exercises marked done by hand, listed apart from the ones still being worked. Kept like the
+  // folded cards: for the whole session, in the store, and never saved with the workout.
+  const doneMarks = useWorkoutModeStore(s => s.done);
+  const doneIds = session && doneMarks?.sessionId === session.id ? doneMarks.ids : NO_COLLAPSED;
+  const { active: activeExercises, done: doneExercises } = useMemo(() => partitionDone(exercises, doneIds), [exercises, doneIds]);
   const keyboardScroll = useKeyboardInsetScroll<ScrollView>();
   // Whether this workout has a rest on screen, so the list leaves room under the floating banner.
   const restRunning = useStepTimerStore(s => s.timers.some(t => t.kind === 'rest' && t.sessionId === session?.id));
@@ -423,6 +429,15 @@ export function WorkoutModeScreen() {
     const next = new Set(collapsedIds);
     if (!next.delete(exerciseId)) next.add(exerciseId);
     useWorkoutModeStore.getState().setCollapsed(session.id, next);
+  };
+
+  // Marking a superset's last card moves the whole pair, and Reopen moves it back to its planned place.
+  const setMarkedDone = (exerciseId: string, done: boolean) => {
+    if (!session) return;
+    haptics.tap();
+    animateLayout();
+    useWorkoutModeStore.getState().setDone(session.id, withGroupDone(exercises, exerciseId, doneIds, done));
+    setOpenSetId(null);
   };
 
   const toggleSet = (set: WorkoutSet, exercise: SessionExercise) => {
@@ -1277,7 +1292,7 @@ export function WorkoutModeScreen() {
                 </View>
               </>
             )}
-            {(reordering ? [] : exercises).map((viewed, cardIndex) => {
+            {(reordering ? [] : activeExercises).map((viewed, cardIndex) => {
               const viewedInfo = catalogExercise(exerciseRows, viewed.exerciseId);
               const kind: ExerciseKind = viewedInfo?.kind ?? 'weight_reps';
               const fields = setFieldsFor(kind);
@@ -1732,10 +1747,35 @@ export function WorkoutModeScreen() {
                 <View style={styles.adds}>
                   <InlineAction icon="add" label={isComplexKind(kind) ? 'Add round' : 'Add set'} onPress={() => addSet(viewed)} />
                 </View>
+                {viewedGroup[viewedGroup.length - 1]?.exerciseId === viewed.exerciseId && (
+                  <MarkDoneButton
+                    label={viewedGroup.length > 1 ? 'Mark superset done' : 'Mark done'}
+                    onPress={() => setMarkedDone(viewed.exerciseId, true)}
+                  />
+                )}
                 </>)}
               </View>
               );
             })}
+            {!reordering && doneExercises.length > 0 && (
+              <View>
+                <Text style={styles.groupLabel}>{`Done · ${doneExercises.length} of ${exercises.length}`}</Text>
+                {doneExercises.map(e => {
+                  const info = catalogExercise(exerciseRows, e.exerciseId);
+                  const doneKind: ExerciseKind = info?.kind ?? 'weight_reps';
+                  const doneScale = weightScale(info, dumbbellEntry);
+                  const logged = e.sets.filter(x => x.completedAt !== null);
+                  return (
+                    <WorkoutDoneRow
+                      key={e.exerciseId}
+                      name={info?.name ?? 'Unknown exercise'}
+                      summary={collapsedSetSummary(logged.map(x => formatSetLine(x, doneKind, unit, distanceUnit, false, doneScale)), e.sets.length)}
+                      onReopen={() => setMarkedDone(e.exerciseId, false)}
+                    />
+                  );
+                })}
+              </View>
+            )}
             {exercises.length === 0 && (
               <View style={styles.emptyWrap}>
                 <EmptyNote icon="barbell-outline">No exercises yet. Add the first one to start logging sets.</EmptyNote>
