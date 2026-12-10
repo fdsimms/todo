@@ -842,6 +842,7 @@ export function taskFieldsPatch(
         supplyReorderAt: DEFAULT_SUPPLY_REORDER_AT,
         supplyLeadDays: null,
         supplyDeclinedAtCount: null,
+        supplyOnOrder: null,
       } satisfies Partial<Task>);
     } else {
       const sp = input.supply;
@@ -1189,10 +1190,13 @@ export function describeRotation(t: Task, doneIds: ReadonlySet<string>): { targe
 }
 
 /** A supply as `get_task` shows it. Null when the task tracks none. */
-export function describeSupplyFields(t: Task): SupplyInput | null {
+export function describeSupplyFields(t: Task): (SupplyInput & { onOrder?: number }) | null {
   if (t.supplyCount === null || t.supplyCount === undefined) return null;
   return {
     count: t.supplyCount,
+    // Read only: it is set by ticking the reorder task with how many were
+    // ordered and spent by "Arrived" in the app, never written from here.
+    ...(t.supplyOnOrder ? { onOrder: t.supplyOnOrder } : {}),
     ...(t.supplyUnit ? { unit: t.supplyUnit } : {}),
     ...(t.supplyRefillCount != null ? { refillCount: t.supplyRefillCount } : {}),
     reorderAt: t.supplyReorderAt,

@@ -100,7 +100,7 @@ import { offerBlockStart } from '../utils/blockOfferAccept';
 import { offersBlockStart } from '../utils/blockOfferTasks';
 import { useRecordTaskReady } from '../hooks/useRecordTaskReady';
 import { formatQuotaProgress } from '../utils/quotaUnit';
-import { clampSupplyReorderAt, describeSupply } from '../utils/supply';
+import { clampSupplyReorderAt, describeSupply, describeSupplyOnOrder, supplyUnitsOnOrder } from '../utils/supply';
 import { followUpTaskRule, completionsUntilFollowUpTask } from '../utils/followUpTask';
 import { haptics } from '../utils/haptics';
 import { openInAppUrl, linkIconFor, isDeloadUrl } from '../utils/deepLinks';
@@ -2227,6 +2227,20 @@ const TaskItemRow = React.memo(function TaskItem({
   const supplyLow = task.supplyCount !== null
     && task.supplyCount <= clampSupplyReorderAt(task.supplyReorderAt);
   const supplyOut = task.supplyCount === 0;
+  // What has been ordered and not yet arrived. A tap asks whether it came, since
+  // the count only rises once someone says so (receiveSupplyOrder).
+  const onOrderLabel = isNegative ? null : describeSupplyOnOrder(task);
+  const confirmArrived = () => {
+    const ordered = supplyUnitsOnOrder(task);
+    Alert.alert(
+      'Did your order arrive?',
+      `${describeSupplyOnOrder(task)}. If it did, ${ordered} will be added to what you have.`,
+      [
+        { text: 'Not yet', style: 'cancel' },
+        { text: 'It arrived', onPress: () => useTaskStore.getState().receiveSupplyOrder(task.id) },
+      ],
+    );
+  };
   // When the next unit falls due. Shown for as long as the row is on borrowed
   // time on Today (quotaSettled), and *always* once the task has actually
   // dropped into on-pace/hidden territory (isOnPaceQuota) — that's the same
@@ -4037,6 +4051,18 @@ const TaskItemRow = React.memo(function TaskItem({
             {supplyLabel}
           </Text>
         </View>
+      )}
+      {onOrderLabel !== null && (
+        <TouchableOpacity
+          style={styles.metaChip}
+          activeOpacity={interaction.activeOpacity}
+          onPress={confirmArrived}
+          accessibilityRole="button"
+          accessibilityLabel={`${onOrderLabel}. Tap to mark as arrived`}
+        >
+          <Ionicons name="cube-outline" size={iconSize.xs} color={colors.textSecondary} />
+          <Text style={styles.subtaskBadgeText} numberOfLines={1}>{onOrderLabel}</Text>
+        </TouchableOpacity>
       )}
       {penaltyLabel !== null && (
         <View style={styles.metaChip} accessibilityLabel={penaltyLabel}>

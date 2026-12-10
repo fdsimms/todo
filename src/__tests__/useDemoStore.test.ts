@@ -195,6 +195,7 @@ import {
   describeSupplyStock,
   suppliesStockedFrom,
   supplyReorderReason,
+  describeSupplyOnOrder,
   wantedSupplyReorders,
 } from '../utils/supply';
 import { findProjectStalls } from '../utils/projectPull';
@@ -5770,6 +5771,14 @@ describe('demo seed — groceries, recipes, meals and the fridge', () => {
     expect(describeSupply(lenses)).toBe('9 pairs left');
     // Nowhere near asking for anything — this row is the at-rest state.
     expect(supplyReorderReason(lenses)).toBeNull();
+  });
+
+  it('seeds a supply with an order on its way, which asks for nothing more', () => {
+    const { tasks } = useTaskStore.getState();
+    const pills = tasks.find(t => t.title === 'Take allergy pill')!;
+    expect(describeSupply(pills)).toBe('3 pills left');
+    expect(describeSupplyOnOrder(pills)).toBe('30 pills on order');
+    expect(supplyReorderReason(pills)).toBeNull();
   });
 
   it('seeds the weekly meal-plan nudge as a stack of seven day tasks', () => {

@@ -28,6 +28,10 @@ const NOT_NAMED: Record<string, string[]> = {
   // Per-occurrence state a new row starts without: the day a unit was last
   // logged is stamped by logQuotaUnit, and a draft has logged nothing.
   'stamped by logging, never by a draft': ['quotaLoggedDayKey', 'quotaTapTimes'],
+
+  // Written by ticking the reorder task and spent by marking the order arrived;
+  // a new row has ordered nothing.
+  'stamped by the reorder task, never by a draft': ['supplyOnOrder'],
 };
 
 const ALL_NOT_NAMED = Object.values(NOT_NAMED).flat();

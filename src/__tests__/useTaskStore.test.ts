@@ -5294,15 +5294,55 @@ describe('supplies', () => {
   });
 
   describe('restocking', () => {
-    it('adds the answered number to whatever was left', () => {
+    const sourceOf = (id: string) => useTaskStore.getState().tasks.find(t => t.id === id)!;
+
+    it('records the answered number as on order and leaves the count alone', () => {
       const task = addSupplyTask({ supplyCount: 1 });
       useTaskStore.getState().checkSupplyReorderTasks();
 
       useTaskStore.getState().completeTask(liveOrders()[0].id, { deliverableValue: '6' });
 
-      // Added, not replaced — the point of ordering early is that you still
+      // Ordering is not having: nothing has arrived yet.
+      expect(sourceOf(task.id).supplyCount).toBe(1);
+      expect(sourceOf(task.id).supplyOnOrder).toBe(6);
+    });
+
+    it('adds the order to whatever was left once it is marked as arrived', () => {
+      const task = addSupplyTask({ supplyCount: 1 });
+      useTaskStore.getState().checkSupplyReorderTasks();
+      useTaskStore.getState().completeTask(liveOrders()[0].id, { deliverableValue: '6' });
+
+      useTaskStore.getState().receiveSupplyOrder(task.id);
+
+      // Added, not replaced: the point of ordering early is that you still
       // have some when the delivery lands.
-      expect(useTaskStore.getState().tasks.find(t => t.id === task.id)!.supplyCount).toBe(7);
+      expect(sourceOf(task.id).supplyCount).toBe(7);
+      expect(sourceOf(task.id).supplyOnOrder).toBeNull();
+      // Marking it twice (another device got there first) adds nothing.
+      useTaskStore.getState().receiveSupplyOrder(task.id);
+      expect(sourceOf(task.id).supplyCount).toBe(7);
+    });
+
+    it('asks for nothing more while an order is on its way', () => {
+      addSupplyTask({ supplyCount: 1 });
+      useTaskStore.getState().checkSupplyReorderTasks();
+      useTaskStore.getState().completeTask(liveOrders()[0].id, { deliverableValue: '6' });
+
+      useTaskStore.getState().checkSupplyReorderTasks();
+
+      expect(liveOrders()).toHaveLength(0);
+    });
+
+    it('asks again when the next time it runs low comes after the order arrived', () => {
+      const task = addSupplyTask({ supplyCount: 1 });
+      useTaskStore.getState().checkSupplyReorderTasks();
+      useTaskStore.getState().completeTask(liveOrders()[0].id, { deliverableValue: '6' });
+      useTaskStore.getState().receiveSupplyOrder(task.id);
+
+      useTaskStore.getState().updateTask(task.id, { supplyCount: 1 });
+      useTaskStore.getState().checkSupplyReorderTasks();
+
+      expect(liveOrders()).toHaveLength(1);
     });
 
     it('clears the order it was answered from', () => {
@@ -23406,17 +23446,18 @@ describe('completion-path fixes', () => {
     expect(get('b').completed).toBe(false);
   });
 
-  it('undoing an order-more completion takes the restock back off the supply', () => {
+  it('undoing an order-more completion takes the order back off the supply', () => {
     useTaskStore.setState({
       tasks: [
-        makeTask({ id: 'pills', supplyCount: 1 }),
+        makeTask({ id: 'pills', supplyCount: 1, recurrenceType: 'daily' }),
         makeTask({ id: 'order', generatedKind: 'supplyReorder', generatedSourceId: 'pills', deliverableKind: 'number' }),
       ],
       undoStack: [], redoStack: [], lastAction: null,
     });
     useTaskStore.getState().completeTask('order', { deliverableValue: '10' });
-    expect(get('pills').supplyCount).toBe(11);
+    expect(get('pills').supplyOnOrder).toBe(10);
     useTaskStore.getState().undoLastAction();
+    expect(get('pills').supplyOnOrder ?? null).toBeNull();
     expect(get('pills').supplyCount).toBe(1);
   });
 });

@@ -561,7 +561,7 @@ type RecurrenceFields = Pick<
   | 'recurrenceEndDate' | 'recurrenceCount'
   | 'recurrenceFromCompletion' | 'showStreak' | 'streakRequiresWindow' | 'streakCountsUnits' | 'coinsPerTap'
   | 'supplyCount' | 'supplyUnit' | 'supplyRefillCount' | 'supplyReorderAt'
-  | 'supplyLeadDays' | 'supplyDeclinedAtCount' | 'supplyGroceryItemId'
+  | 'supplyLeadDays' | 'supplyDeclinedAtCount' | 'supplyGroceryItemId' | 'supplyOnOrder'
 >;
 
 /**
@@ -599,6 +599,7 @@ export const NO_RECURRENCE: RecurrenceFields = {
   supplyReorderAt: DEFAULT_SUPPLY_REORDER_AT,
   supplyLeadDays: null,
   supplyDeclinedAtCount: null,
+  supplyOnOrder: null,
   supplyGroceryItemId: null,
   // Only a recurring task has a streak to show, and the editor only offers the
   // toggle there — same reasoning as the showStreak reset in TaskEditor.
