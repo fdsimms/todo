@@ -593,7 +593,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/savedFocus.ts` — SAVED_FOCUS_SETTING, MAX_SAVED_FOCUS, normalizeWindow, normalizeSavedFocus, parseSavedFocusSessions, savedFocusNameKey, savedFocusNameTaken, describeFilter, matchesFilter, focusOfferFor, +1 more
 - `src/utils/savedFocusQueue.ts` — savedFocusQueue
 - `src/utils/savedLinks.ts` — SAVED_LINKS_KEY, SAVED_LINKS_LIMIT, SavedLink, savedLinkKey, parseSavedLinks, isChipUrl, canSaveLink, suggestLinkName, addSavedLink, renameSavedLink, +7 more
-- `src/utils/savedMealChoice.ts` — ChoicePicks, ChoiceGroup, choiceKey, choiceLabel, choiceGroups, hasChoices, unansweredChoices, ChoiceResolution, resolveChoices, singleChoiceGroup, +4 more
+- `src/utils/savedMealChoice.ts` — NO_OPTION, ChoicePicks, ChoiceGroup, choiceKey, choiceLabel, choiceGroups, hasChoices, unansweredChoices, ChoiceResolution, resolveChoices, +6 more
 - `src/utils/savedMealFigures.ts` — SavedMealSources, CurrentSavedMealItem, currentSavedMealItems, currentSavedMeal, currentSavedMeals
 - `src/utils/savedMealItem.ts` — savedMealItemAsEntry, withExtraAmounts
 - `src/utils/savedMealReview.ts` — ReviewLine, reviewLinesFor, ItemAmountEdit, itemAmountEdit, withoutMultipleLead, ESTIMATE_CHOICES, ItemChange, itemAtAmount, itemAtEstimateFactor, replaceLine, +9 more
