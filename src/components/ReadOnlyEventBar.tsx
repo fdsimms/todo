@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 import { BannerBar } from './BannerBar';
-import { useAboveFabBottom } from './Fab';
+import { useBesideFab } from './Fab';
 import { useLingering } from '../hooks/useLingering';
 
 // Long enough to read one sentence, short enough to stay out of the way.
@@ -13,7 +13,8 @@ const VISIBLE_MS = 4000;
  * The Calendar screen owns the state, so a new hold replaces the text.
  */
 export function ReadOnlyEventBar({ notice, onClear }: { notice: { text: string } | null; onClear: () => void }) {
-  const bottom = useAboveFabBottom();
+  // Beside the add button rather than above it, so the button stays in view while it's up.
+  const { bottom, edges } = useBesideFab();
   const { value, leaving, onLeft } = useLingering(notice);
 
   useEffect(() => {
@@ -26,6 +27,7 @@ export function ReadOnlyEventBar({ notice, onClear }: { notice: { text: string }
   return (
     <BannerBar
       bottom={bottom}
+      edges={edges}
       label={value.text}
       liveRegion
       onDismiss={onClear}
