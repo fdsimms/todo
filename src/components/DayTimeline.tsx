@@ -26,7 +26,8 @@ import { MERGED_BADGE_COMPACT_GUTTER, MERGED_BADGE_ROW_HEIGHT, mergedBadgeLabel 
 import { MEAL_SLOT_LABELS, type MealPlanEntry } from '../types';
 
 /** How tall one hour of the axis is. */
-const HOUR_HEIGHT = 56;
+export const DAY_HOUR_HEIGHT = 56;
+const HOUR_HEIGHT = DAY_HOUR_HEIGHT;
 /** A block never draws shorter than this, however few minutes it covers. */
 const MIN_BLOCK_HEIGHT = 22;
 /** Trimmed off the bottom of every block so two that abut (one ends as the

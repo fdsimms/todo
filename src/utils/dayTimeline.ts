@@ -40,9 +40,13 @@ import { windowBounds, type SunLocation } from './sunTimes';
 
 export const MINUTES_IN_DAY = 24 * 60;
 
-/** How much of the day to draw when there is nothing on it at all. */
-export const DEFAULT_FIRST_HOUR = 8;
-export const DEFAULT_LAST_HOUR = 22;
+/**
+ * The clock hour the timeline opens at when nothing on the day says
+ * otherwise. Only where the view first scrolls to (`openingMinute`): the axis
+ * itself always spans the whole logical day, so a slot before this hour can
+ * still be tapped.
+ */
+export const DEFAULT_OPEN_HOUR = 8;
 
 export interface TimelineEntry {
   key: string;
@@ -689,17 +693,11 @@ export function buildDayTimeline({ dayStart, tasks, events, sunLocation = null, 
   assignLanes(entries);
   entries.sort(byStart);
 
-  const defaultFirst = clockToDayMinutes(`${String(DEFAULT_FIRST_HOUR).padStart(2, '0')}:00`, dayStart);
-  const defaultLast = clockToDayMinutes(`${String(DEFAULT_LAST_HOUR).padStart(2, '0')}:00`, dayStart);
-
-  let firstMinute = defaultFirst;
-  let lastMinute = defaultLast;
-  if (entries.length > 0) {
-    const earliest = Math.min(...entries.map(e => e.startMinutes));
-    const latest = Math.max(...entries.map(e => Math.max(e.endMinutes, e.startMinutes + 30)));
-    firstMinute = Math.min(defaultFirst, Math.floor(earliest / 60) * 60);
-    lastMinute = Math.max(defaultLast, Math.min(MINUTES_IN_DAY, Math.ceil(latest / 60) * 60));
-  }
+  // The axis is the whole logical day, from its start to its end, so any
+  // slot in it can be tapped for a quick add. Where the view opens is
+  // `openingMinute`'s call, not a smaller axis.
+  const firstMinute = 0;
+  const lastMinute = MINUTES_IN_DAY;
 
   return { entries, allDay, unplaced, firstMinute, lastMinute };
 }
@@ -791,4 +789,23 @@ export function draggedColumn(
   if (columnWidth <= 0 || columnCount <= 0) return originIndex;
   const moved = originIndex + Math.round(deltaX / columnWidth);
   return Math.max(0, Math.min(columnCount - 1, moved));
+}
+
+/**
+ * Where a timeline opens, in minutes from the logical day's start. The axis
+ * runs the whole day, so this is the scroll position, not a limit: an hour
+ * before now on today, otherwise a half hour before the earliest entry on
+ * any of the days shown, otherwise `DEFAULT_OPEN_HOUR`.
+ */
+export function openingMinute(opts: {
+  dayStart: Date;
+  /** Minutes from `dayStart` of the real now, or null when none of the days shown is today. */
+  nowMinutes: number | null;
+  /** Start of every entry on the days shown, in minutes from that day's own start. */
+  entryStarts: readonly number[];
+}): number {
+  const { dayStart, nowMinutes, entryStarts } = opts;
+  if (nowMinutes !== null) return Math.max(0, nowMinutes - 60);
+  if (entryStarts.length > 0) return Math.max(0, Math.min(...entryStarts) - 30);
+  return clockToDayMinutes(`${String(DEFAULT_OPEN_HOUR).padStart(2, '0')}:00`, dayStart);
 }
