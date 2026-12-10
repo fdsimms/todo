@@ -1704,6 +1704,12 @@ argued out before it was built; read them before reopening one.
   calendar, transit and settings stores and re-runs the check on change. It lives in `src/hooks/`
   because `useTaskStore` already imports the calendar and transit stores, so a subscription in
   either reaching back would be an import cycle.
+- **The in-app banner is the Live Activity's counterpart, and reads the same run.** The Live Activity isn't
+  drawn while the app is open, so `LeaveBanner` (`src/components/LeaveBanner.tsx`, rules in
+  `src/utils/leaveBanner.ts`) floats a card for the last 30 minutes before leaving, on every screen. It calls
+  `buildLeaveRun` with its own 30-minute window and `alreadyThereCheckFor`, so it refuses in the same cases.
+  A dismissal is keyed by task and leave-by time (`useLeaveBannerStore`, session-only), so a moved time shows
+  it again. Setting `leaveBanner`, device-local, on by default.
 - **A Live Activity counts down to leaving, and its source is the task.** `src/utils/leaveLiveActivity.ts`
   (+ `LeaveLiveActivity.swift`) reads the live "Leave for" rows, not the calendar: the task's
   `reminderTime` already folds in the typed lead, the Apple Maps estimate, the per-event arrival

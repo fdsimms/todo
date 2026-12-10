@@ -2536,3 +2536,20 @@ describe('calendarRequestAsksFirst', () => {
     expect(useSettingsStore.getState().calendarRequestAsksFirst).toBe(true);
   });
 });
+
+describe('leaveBanner', () => {
+  it('defaults to on, and only turns off for an explicit "false"', () => {
+    (dbGetSetting as jest.Mock).mockImplementation(() => null);
+    useSettingsStore.getState().initialize();
+    expect(useSettingsStore.getState().leaveBanner).toBe(true);
+    (dbGetSetting as jest.Mock).mockImplementation((key: string) => (key === 'leaveBanner' ? 'false' : null));
+    useSettingsStore.getState().initialize();
+    expect(useSettingsStore.getState().leaveBanner).toBe(false);
+  });
+
+  it('round-trips through setLeaveBanner', () => {
+    useSettingsStore.getState().setLeaveBanner(false);
+    expect(dbSetSetting).toHaveBeenCalledWith('leaveBanner', 'false');
+    expect(useSettingsStore.getState().leaveBanner).toBe(false);
+  });
+});

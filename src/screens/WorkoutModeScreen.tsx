@@ -13,6 +13,7 @@
 // src/utils/workoutSession.ts, the suggested next load in
 // src/utils/workoutProgression.ts; the design in docs/arch/workouts.md, the mocks
 // in docs/arch/workouts-mocks/workout-mode.png.
+import { REST_BANNER_CLEARANCE } from '../utils/restBannerLayout';
 import { distanceToDisplay, formatDistance, type DistanceUnit } from '../utils/distanceUnit';
 import { format } from 'date-fns/format';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -2324,8 +2325,6 @@ function ScreenAwake() {
   return null;
 }
 
-/** Room the list keeps under a running rest's floating banner: its height plus the gap above the edge. */
-const REST_BANNER_CLEARANCE = 96;
 
 const makeStyles = (colors: Colors) => StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
