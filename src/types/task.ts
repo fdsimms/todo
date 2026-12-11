@@ -2447,8 +2447,8 @@ export interface Task {
   // pushups): ticking it opens the mission instead, and `completeTask` refuses
   // a completion the mission didn't make (a missed mark and "someone else did
   // it" claim nothing about the mission, so they still go through). Null or
-  // absent = none. With an alarm reminder, the alarm rings back every 15
-  // seconds after Stop until it's done. See src/utils/missions.ts.
+  // absent = none. With an alarm reminder, the alarm keeps ringing until
+  // it's done. See src/utils/missions.ts.
   mission?: AlarmMission | null;
   // What an alarm reminder (reminderKind 'alarm' or 'persistent') rings
   // with: null for the system sound, a built-in tone, or `custom:<id>` for a

@@ -38,7 +38,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/alarmChain.ts` — ALARM_RING_INTERVAL_MINUTES, ALARM_MAX_RINGS, alarmChainTimes, taskAlarmUuid, alarmChainIds, stepTimerAlarmUuid
 - `src/utils/alarmLiveActivity.ts` — ALARM_LIVE_ACTIVITY_LEAD_MINUTES, ALARM_LIVE_ACTIVITY_SCHEDULE_AHEAD_MS, AlarmCountdownRun, buildAlarmCountdownRun, useAlarmLiveActivitySync
 - `src/utils/alarmOverride.ts` — parseAlarmSkip, parseAlarmOverride
-- `src/utils/alarmSchedule.ts` — syncAlarmToDevice, removeAlarmFromDevice
+- `src/utils/alarmSchedule.ts` — syncAlarmToDevice, armAlarmMissionBackups, removeAlarmFromDevice
 - `src/utils/alarmSkipPrompt.ts` — promptSkipAlarm
 - `src/utils/alarmSoundDevice.ts` — soundFileForAlarm, PickedSound, pickSoundFile, installImportedSound, removeImportedSound, subscribeSoundPreview, playSoundPreview, stopSoundPreview
 - `src/utils/alarmSounds.ts` — BUILT_IN_SOUNDS, BuiltInSoundId, CUSTOM_SOUND_PREFIX, ALARM_SOUND_MAX_SECONDS, ALARM_SOUNDS_SETTING, DEFAULT_SOUND_LABEL, isBuiltInSound, customSoundId, customSoundRef, parseAlarmSound, +9 more
@@ -381,7 +381,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/metricKit.ts` — DeviceMetricSummary, DEVICE_METRIC_LIMIT, Bucket, histogramBuckets, bucketTotal, bucketMedianMs, parseMetricPayload, parseSummaries, mergeSummaries, collectSummaries, +1 more
 - `src/utils/mirroringDefault.ts` — shouldDefaultMirroringOn
 - `src/utils/missed.ts` — isMissed, isRealCompletion, isDoneByOther, isResolvedAsDone, MostMissedGroup, mostMissed
-- `src/utils/missions.ts` — MISSION_REARM_SECONDS, MISSION_IDLE_SECONDS, MISSION_FINAL_REP_BEAT_MS, MISSION_DONE_HOLD_MS, MISSION_GIVE_UP_HOLD_MS, MISSION_KINDS, DEFAULT_MISSION, PRACTICE_MISSION, normalizeMission, parseMission, +14 more
+- `src/utils/missions.ts` — MISSION_RING_SPACING_SECONDS, MISSION_REARM_SECONDS, MISSION_IDLE_SECONDS, MISSION_FINAL_REP_BEAT_MS, MISSION_DONE_HOLD_MS, MISSION_GIVE_UP_HOLD_MS, MISSION_KINDS, DEFAULT_MISSION, PRACTICE_MISSION, normalizeMission, +15 more
 - `src/utils/moodContextSources.ts` — MoodContextSources, NO_MOOD_CONTEXT_SOURCES, MOOD_CONTEXT_SOURCE_KEYS, EXERCISED_MINUTES, OUTSIDE_MINUTES, RAIN_TAG_MM, parseMoodContextSources, MoodEventTag, MOOD_EVENT_TAG_MAX_LENGTH, parseMoodEventTags
 - `src/utils/moodDayContext.ts` — MoodDayInputs, DayRain, rainForDay, moodDayOffers
 - `src/utils/moodDayOffers.ts` — moodDayOffersFor
