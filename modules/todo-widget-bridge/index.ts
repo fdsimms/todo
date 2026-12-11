@@ -21,6 +21,9 @@ interface TodoWidgetBridgeNativeModule {
   listSharedImages(): Promise<string[]>;
   readSharedImage(name: string): Promise<string | null>;
   deleteSharedImage(name: string): Promise<boolean>;
+  // The text of each calendar (.ics) file the share extension saved, read and
+  // cleared — see src/utils/sharedCalendarFiles.ts.
+  drainSharedCalendarFiles(): Promise<string[]>;
   // The catalog rows MarkDisposedIntent's entity query matches a spoken item
   // name against — see src/utils/pantryIndex.ts. Written for an extension to
   // read rather than to hand it work, which is why it's separate from the
@@ -132,6 +135,10 @@ export function readSharedImage(name: string): Promise<string | null> {
 
 export function deleteSharedImage(name: string): Promise<boolean> {
   return TodoWidgetBridge.deleteSharedImage(name);
+}
+
+export function drainSharedCalendarFiles(): Promise<string[]> {
+  return TodoWidgetBridge.drainSharedCalendarFiles();
 }
 
 export function writePantryIndex(jsonString: string): Promise<boolean> {

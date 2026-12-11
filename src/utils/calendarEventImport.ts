@@ -114,7 +114,8 @@ export function eventImportCreateFields(event: ExtractedCalendarEvent): EventImp
   const start = timeParts
     ? new Date(dateParts.y, dateParts.m - 1, dateParts.d, timeParts.hh, timeParts.mm, 0, 0)
     : new Date(dateParts.y, dateParts.m - 1, dateParts.d, 0, 0, 0, 0);
-  const end = allDay ? addDays(start, 1) : addHours(start, EVENT_IMPORT_DEFAULT_DURATION_HOURS);
+  const end = statedEnd(event, dateParts, allDay, start)
+    ?? (allDay ? addDays(start, 1) : addHours(start, EVENT_IMPORT_DEFAULT_DURATION_HOURS));
   return {
     title: event.title,
     start,
@@ -124,6 +125,30 @@ export function eventImportCreateFields(event: ExtractedCalendarEvent): EventImp
     notes: event.notes || undefined,
     alarms: timeParts ? [{ relativeOffset: 0 }] : undefined,
   };
+}
+
+/**
+ * The end a calendar file stated, or null to use the default span. Ignored when
+ * it isn't after the start, so a file with its end before its start can't make
+ * an event that runs backwards.
+ */
+function statedEnd(
+  event: ExtractedCalendarEvent,
+  startParts: { y: number; m: number; d: number },
+  allDay: boolean,
+  start: Date,
+): Date | null {
+  const endDay = event.endDate ? parseDateParts(event.endDate) ?? startParts : startParts;
+  let end: Date;
+  if (allDay) {
+    if (!event.endDate) return null;
+    end = addDays(new Date(endDay.y, endDay.m - 1, endDay.d, 0, 0, 0, 0), 1);
+  } else {
+    const endTime = event.endTime ? parseTimeParts(event.endTime) : null;
+    if (!endTime) return null;
+    end = new Date(endDay.y, endDay.m - 1, endDay.d, endTime.hh, endTime.mm, 0, 0);
+  }
+  return end.getTime() > start.getTime() ? end : null;
 }
 
 /**

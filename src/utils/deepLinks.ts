@@ -991,6 +991,16 @@ export function linkIconFor(url: string | null | undefined): string {
 export function openInAppUrl(url: string | null | undefined): boolean {
   if (!url) return false;
   url = appUrlFromUniversalLink(url) ?? url;
+  // A calendar file opened in the app ("Open in…" from a download or Files). Required
+  // here because this file is also loaded by the MCP server, which has no file system
+  // or stores; see sharedCalendarFiles.ts.
+  if (url.toLowerCase().startsWith('file://')) {
+    const calendarFiles = require('./sharedCalendarFiles') as typeof import('./sharedCalendarFiles');
+    if (calendarFiles.isCalendarFileUrl(url)) {
+      void calendarFiles.openCalendarFileUrl(url, resetToToday);
+      return true;
+    }
+  }
   if (isQuickAddUrl(url)) {
     openQuickAddFromShortcut();
     return true;

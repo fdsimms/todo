@@ -91,6 +91,11 @@ export interface WidgetBridge {
   listSharedImages?: () => Promise<string[]>;
   readSharedImage?: (name: string) => Promise<string | null>;
   deleteSharedImage?: (name: string) => Promise<boolean>;
+  /**
+   * The text of each calendar (`.ics`) file the share extension saved, read and
+   * cleared — see sharedCalendarFiles.ts. Optional for the reason the dose drain is.
+   */
+  drainSharedCalendarFiles?: () => Promise<string[]>;
   syncTimerLiveActivities: (jsonString: string) => Promise<boolean>;
   syncTripLiveActivity: (jsonString: string) => Promise<boolean>;
   syncLeaveLiveActivity: (jsonString: string) => Promise<boolean>;

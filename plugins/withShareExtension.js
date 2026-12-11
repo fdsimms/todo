@@ -20,7 +20,7 @@ const BUNDLE_ID_SUFFIX = 'ShareExtension';
 // would be a much quieter failure than the widget's.
 const DEPLOYMENT_TARGET = '15.1';
 const SOURCE_DIR = path.join(__dirname, '..', 'targets', 'todo-share');
-const SWIFT_FILES = ['ShareViewController.swift', 'SharedRecipeQueue.swift', 'SharedTaskImageQueue.swift'].map(name => ({
+const SWIFT_FILES = ['ShareViewController.swift', 'SharedRecipeQueue.swift', 'SharedTaskImageQueue.swift', 'SharedCalendarQueue.swift'].map(name => ({
   dir: SOURCE_DIR,
   name,
 }));
@@ -40,7 +40,10 @@ const SWIFT_FILES = ['ShareViewController.swift', 'SharedRecipeQueue.swift', 'Sh
 //    keys are wanted: an app sharing a page properly attaches a web URL, and
 //    plenty of others share a plain string with the link inside it, which
 //    ShareViewController runs a link detector over. Up to five images are the
-//    third: screenshots or photos shared to be read for tasks, as one source. The keys are
+//    third: screenshots or photos shared to be read for tasks, as one source. One file
+//    is the fourth, for a calendar (.ics) file; iOS can't narrow that key to one file type
+//    without replacing this whole dictionary with a predicate, so the row also shows for
+//    other single files, and ShareViewController says so plainly when it isn't a calendar. The keys are
 //    alternatives, so any one of them shows the row. MaxCount keeps the row
 //    out of share sheets for a multi-select of ten things, where "import a
 //    recipe" isn't the offer being made.
@@ -83,6 +86,8 @@ function shareInfoPlist() {
 				<integer>1</integer>
 				<key>NSExtensionActivationSupportsImageWithMaxCount</key>
 				<integer>5</integer>
+				<key>NSExtensionActivationSupportsFileWithMaxCount</key>
+				<integer>1</integer>
 			</dict>
 		</dict>
 	</dict>

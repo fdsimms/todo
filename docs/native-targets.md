@@ -123,6 +123,11 @@ the two runs compare exactly, which is how to prove a refactor left a target unc
   `NSExtensionActivationSupportsWebURLWithMaxCount` misses every app that shares a page as a
   *string* with the link inside it, which is common; matching text as well means the extension
   has to run a link detector over what it's handed and be prepared to find nothing.
+- **A file share needs `NSExtensionActivationSupportsFileWithMaxCount`, which cannot be limited
+  to one file type** without replacing the whole dictionary with a predicate string. A calendar
+  (`.ics`) file is the reason it is there, so the row also appears when a PDF is shared, and
+  `ShareViewController` answers that with a plain "didn't include" card. `SharedCalendarQueue`
+  refuses anything that isn't text containing `BEGIN:VCALENDAR`.
 - **A share extension cannot open its containing app.** `NSExtensionContext.open(_:)` is not
   available to this extension point, so anything the app has to do — here, fetching the page and
   running the extraction — has to wait for the app to be opened some other way. The extension

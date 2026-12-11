@@ -30,6 +30,25 @@ class ShareViewController: UIViewController {
     // recipe page and read as part of it. `colors.backdrop`'s job, at its value.
     view.backgroundColor = UIColor.black.withAlphaComponent(0.4)
 
+    // A calendar file is tried first: a file attachment also reads as a `public.url`
+    // (a file:// one, which `isWebURL` refuses), and it must not fall through to
+    // the image check as "neither".
+    saveSharedCalendarFile { [weak self] sawCalendar, savedCalendar in
+      guard let self else { return }
+      if sawCalendar {
+        self.finish(
+          title: savedCalendar ? "Saved to dundundun" : "Couldn’t save that",
+          detail: savedCalendar
+            ? "Open dundundun to add the event to your calendar."
+            : "That file isn’t a calendar event."
+        )
+        return
+      }
+      self.handleLinkOrImage()
+    }
+  }
+
+  private func handleLinkOrImage() {
     extractSharedURL { [weak self] url in
       guard let self else { return }
       if let url {
@@ -54,7 +73,7 @@ class ShareViewController: UIViewController {
         } else {
           self.finish(
             title: "Couldn’t save that",
-            detail: "That share didn’t include a web address or an image."
+            detail: "That share didn’t include a web address, an image or a calendar event."
           )
         }
       }
@@ -196,6 +215,32 @@ class ShareViewController: UIViewController {
     }
 
     saveImage(at: 0)
+  }
+
+  private static let calendarType = "public.calendar-event"
+
+  /// Saves the first calendar (.ics) file in the share. `completion(sawCalendar,
+  /// saved)` is always called, on the main queue, exactly once. A file arrives as a
+  /// file URL or as raw data, depending on the app, so both are read.
+  private func saveSharedCalendarFile(completion: @escaping (Bool, Bool) -> Void) {
+    let provider = (extensionContext?.inputItems as? [NSExtensionItem] ?? [])
+      .flatMap { $0.attachments ?? [] }
+      .first { $0.hasItemConformingToTypeIdentifier(Self.calendarType) }
+
+    func finish(_ sawCalendar: Bool, _ saved: Bool) {
+      DispatchQueue.main.async { completion(sawCalendar, saved) }
+    }
+
+    guard let provider else { return finish(false, false) }
+    provider.loadItem(forTypeIdentifier: Self.calendarType, options: nil) { item, _ in
+      if let url = item as? URL, let data = try? Data(contentsOf: url) {
+        finish(true, SharedCalendarQueue.save(data))
+      } else if let data = item as? Data {
+        finish(true, SharedCalendarQueue.save(data))
+      } else {
+        finish(true, false)
+      }
+    }
   }
 
   // MARK: - Confirmation card
