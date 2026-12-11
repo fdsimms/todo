@@ -57,8 +57,13 @@ import { stripZeroAlcohol } from './alcohol';
 
 /** What somebody can type as a description of what they ate. */
 export const ESTIMATE_DESCRIPTION_MAX_LENGTH = 200;
-/** Longest label, quantity or answer this will carry out of a reply. */
-const FIELD_MAX_LENGTH = 80;
+/**
+ * Longest label, quantity or answer this will carry out of a reply; past it,
+ * `readNutritionEstimate` and `readBreakdown` keep the start and drop the rest.
+ * Exported so the MCP can refuse a longer one rather than save it cut short.
+ */
+export const ESTIMATE_FIELD_MAX_LENGTH = 80;
+const FIELD_MAX_LENGTH = ESTIMATE_FIELD_MAX_LENGTH;
 /** Longest amount a person can type to say how much they had. */
 export const ESTIMATE_AMOUNT_MAX_LENGTH = FIELD_MAX_LENGTH;
 /** The label `refineDescription` puts in front of a typed amount. */
