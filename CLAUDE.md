@@ -625,8 +625,9 @@ behind each rule below, is `.claude/rules/dates-and-visibility.md`, which loads 
   accepts can't disagree.
 - **Patch notes**: when a change in this PR is user-facing, add a new fragment file to `src/patchNotes/entries/` before opening the PR — one JSON file per entry, `{ "message": "...", "date": "YYYY-MM-DD" }`, named after the change (e.g. `icon-action-buttons.json`). Keep the message short and written for someone who isn't reading the diff. Don't edit `src/utils/patchNotesData.ts` (generated from the fragments, gitignored). Skip it for internal-only changes (refactors, tests, CI, tooling).
 - **Try-it-out task**: patch notes cover every user-facing change; this covers only an actual new feature (a capability the owner hasn't used before, not a fix, tweak or polish to one that exists). When a PR adds one, also create a task for it with the `dundundun` MCP's `create_task` (then `confirm_change`) in the project named "Try out new features" (`list_projects` finds it; if it doesn't exist yet, create it with `create_project` as an ongoing list). Title it as the action ("Try the weekly review"), put in `notes` what changed and where to find it, and set `linkUrl` to the feature's `dundundun://` link when one exists (the routes are in `src/navigation/navigationRef.ts`; don't invent a scheme the app doesn't handle, and leave `linkUrl` empty when there isn't one). Say in the PR description that you added it. If the MCP isn't available in the session, ask the owner rather than skipping it.
-- **A step left for the owner gets a task**: a PR that leaves the owner something to do by hand (an EAS build, a server
-  setting, a tool to run once over existing data) creates a task for it in their Inbox, with the `dundundun` MCP's
+- **A step left for the owner gets a task**: a PR that leaves the owner something to do by hand (a server setting, a
+  tool to run once over existing data) creates a task for it in their Inbox, with the `dundundun` MCP's
   `create_task` with `inbox: true` (then `confirm_change`), so they choose when. Title it as the action, put in `notes`
   what to run, why, and what it waits for (the merge, a deploy), and say in the PR that you made it. A step that is only
-  a line in a PR or a chat is forgotten.
+  a line in a PR or a chat is forgotten. **A new build is not such a step**: the owner builds on their own, and a task
+  for each one crowds the list (the owner's choice, 11 December 2026). Say in the PR that it needs one, and nothing more.
