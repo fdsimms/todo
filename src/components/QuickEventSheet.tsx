@@ -33,6 +33,8 @@ import { ArriveAtSheet } from './ArriveAtSheet';
 import { InlineAction } from './InlineAction';
 import { HelpText } from './HelpText';
 import { NameSheet, type NameRequest } from './NameSheet';
+import { TravelAddressSheet } from './TravelAddressSheet';
+import { saveOriginAsPlace } from '../utils/travelAddress';
 import { useKeyboardInsetScroll } from '../hooks/useKeyboardInsetScroll';
 import { useColors, useTheme } from '../theme/ThemeContext';
 import { spacing, radius, font, fontWeight, iconSize, interaction, animation, type Colors } from '../theme';
@@ -47,11 +49,13 @@ import {
   travelArrivePickerOptions,
   travelArriveNote,
   originCandidates,
+  TRAVEL_ORIGIN_CUSTOM,
   travelOriginPickerOptions,
   travelOriginPickKey,
   TRAVEL_ORIGIN_PHONE_LABEL,
   travelModePickerOptions,
   travelOriginFor,
+  type TravelCustomOrigin,
   type TravelMode,
 } from '../utils/travelTasks';
 import { useEventPeopleStore } from '../store/useEventPeopleStore';
@@ -337,6 +341,9 @@ export function QuickEventSheet({ visible, onClose, seed, editing, onSaved, onDe
   const [travelModePick, setTravelModePick] = useState<TravelMode | null>(null);
   const [arriveEarlyPick, setArriveEarlyPick] = useState<number | null>(null);
   const [travelOriginPick, setTravelOriginPick] = useState<string | null>(null);
+  // The address picked under "Other address" for this event alone, held while travelOriginPick is TRAVEL_ORIGIN_CUSTOM.
+  const [travelOriginCustom, setTravelOriginCustom] = useState<TravelCustomOrigin | null>(null);
+  const [addressPickerVisible, setAddressPickerVisible] = useState(false);
   const [travelSkipPick, setTravelSkipPick] = useState(false);
   const [originPickerVisible, setOriginPickerVisible] = useState(false);
   const [travelModePickerVisible, setTravelModePickerVisible] = useState(false);
@@ -411,6 +418,7 @@ export function QuickEventSheet({ visible, onClose, seed, editing, onSaved, onDe
     setTravelModePick(travelPref?.mode ?? null);
     setArriveEarlyPick(travelPref?.arriveEarlyMinutes ?? null);
     setTravelOriginPick(travelPref?.originPlaceId ?? null);
+    setTravelOriginCustom(travelPref?.originCustom ?? null);
     setTravelSkipPick(travelPref?.skip ?? false);
     setAvailabilityPick(event.availability);
     const people = peopleForEvent({ id: target.eventId, start: event.start.toISOString() });
@@ -447,8 +455,10 @@ export function QuickEventSheet({ visible, onClose, seed, editing, onSaved, onDe
     setTravelModePick(null);
     setArriveEarlyPick(null);
     setTravelOriginPick(null);
+    setTravelOriginCustom(null);
     setTravelSkipPick(false);
     setOriginPickerVisible(false);
+    setAddressPickerVisible(false);
     setTravelModePickerVisible(false);
     setArrivePickerVisible(false);
     void loadCalendars(defaults.calendarId, false);
@@ -1046,7 +1056,7 @@ export function QuickEventSheet({ visible, onClose, seed, editing, onSaved, onDe
       // A new appointment starts a new booking cycle, so the old "Book …" goes now.
       useTaskStore.getState().checkBookEventTasks();
     }
-    setTravelEventPref(saved.id, { mode: effectiveTravelMode, arriveEarlyMinutes: effectiveArriveEarly, originPlaceId: effectiveTravelOrigin, skip: effectiveTravelSkip });
+    setTravelEventPref(saved.id, { mode: effectiveTravelMode, arriveEarlyMinutes: effectiveArriveEarly, originPlaceId: effectiveTravelOrigin, ...(effectiveTravelOrigin === TRAVEL_ORIGIN_CUSTOM && travelOriginCustom ? { originCustom: travelOriginCustom } : {}), skip: effectiveTravelSkip });
     useEventCreatedToastStore.getState().announce(
       saved.id,
       effectiveStart,
@@ -1096,7 +1106,7 @@ export function QuickEventSheet({ visible, onClose, seed, editing, onSaved, onDe
       );
       return;
     }
-    setTravelEventPref(id, { mode: effectiveTravelMode, arriveEarlyMinutes: effectiveArriveEarly, originPlaceId: effectiveTravelOrigin, skip: effectiveTravelSkip });
+    setTravelEventPref(id, { mode: effectiveTravelMode, arriveEarlyMinutes: effectiveArriveEarly, originPlaceId: effectiveTravelOrigin, ...(effectiveTravelOrigin === TRAVEL_ORIGIN_CUSTOM && travelOriginCustom ? { originCustom: travelOriginCustom } : {}), skip: effectiveTravelSkip });
     onSaved?.(id);
     dismiss();
   };
@@ -1164,8 +1174,8 @@ export function QuickEventSheet({ visible, onClose, seed, editing, onSaved, onDe
   // Where the trip starts only matters to an Apple Maps estimate, so the chip
   // appears with that switch. A pick of a place since removed reads as the
   // Settings default, the same fallback `travelOriginForEvent` applies.
-  const originOptions: EventOption[] = travelOriginPickerOptions(defaultOriginPlaceId, savedPlaces);
-  const originPickKey = travelOriginPickKey(effectiveTravelOrigin, savedPlaces);
+  const originOptions: EventOption[] = travelOriginPickerOptions(defaultOriginPlaceId, savedPlaces, travelOriginCustom);
+  const originPickKey = travelOriginPickKey(effectiveTravelOrigin, savedPlaces, travelOriginCustom);
   const pickedOriginName = originPickKey === 'default' ? null : originOptions.find(o => o.key === originPickKey)?.label ?? null;
   const originChipLabel = pickedOriginName ?? travelOriginFor(defaultOriginPlaceId, savedPlaces)?.name ?? TRAVEL_ORIGIN_PHONE_LABEL;
   const showOriginChip = showTravelChips && travelEstimatesOn && !effectiveTravelSkip;
@@ -1907,7 +1917,29 @@ export function QuickEventSheet({ visible, onClose, seed, editing, onSaved, onDe
           if (draft.originSpan) cutFromLine(draft.originSpan);
           setTravelOriginPick(key === 'default' ? null : key);
         }}
+        onOther={() => setAddressPickerVisible(true)}
+        otherLabel="Other address…"
+        footer={travelOriginPick === TRAVEL_ORIGIN_CUSTOM && travelOriginCustom ? 'The address you picked is used for this event only.' : undefined}
         onClose={() => setOriginPickerVisible(false)}
+      />
+      <TravelAddressSheet
+        visible={addressPickerVisible}
+        places={savedPlaces}
+        onUse={(address, saveAs) => {
+          if (draft.originSpan) cutFromLine(draft.originSpan);
+          const saved = saveAs ? saveOriginAsPlace(savedPlaces, address, saveAs) : null;
+          if (saved) {
+            // Kept as a place, so the pick is that place and not a one-off.
+            writeSavedPlaces(saved.places);
+            setSavedPlaces(saved.places);
+            setTravelOriginPick(saved.id);
+            setTravelOriginCustom(null);
+          } else {
+            setTravelOriginPick(TRAVEL_ORIGIN_CUSTOM);
+            setTravelOriginCustom(address);
+          }
+        }}
+        onClose={() => setAddressPickerVisible(false)}
       />
       <NameSheet request={namingPlace} onClose={() => setNamingPlace(null)} />
     </SheetModal>

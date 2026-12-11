@@ -1,6 +1,6 @@
 import { useSettingsStore } from '../store/useSettingsStore';
 import { useTravelTimeStore } from '../store/useTravelTimeStore';
-import { TRAVEL_SKIP_KEY, type TravelEventPref, type TravelMode } from './travelTasks';
+import { TRAVEL_ORIGIN_CUSTOM, TRAVEL_SKIP_KEY, type TravelCustomOrigin, type TravelEventPref, type TravelMode } from './travelTasks';
 
 const NO_PREF: TravelEventPref = { mode: null, arriveEarlyMinutes: null, originPlaceId: null, skip: false };
 
@@ -40,11 +40,21 @@ export function setArriveEarlyForEvent(eventId: string, key: string): void {
  * Writes where one event's trip starts from a "Leave for X" row: the same
  * `originPlaceId` the quick event sheet's "Start from" chip writes. `key` is the
  * picker's (`'default'` for null, which follows Settings, `TRAVEL_ORIGIN_PHONE`,
- * or a saved place's id). The rest of the preference stays as it was, and the
- * write wakes the sweep, which asks Apple Maps again for the new starting point.
+ * a saved place's id, or `TRAVEL_ORIGIN_CUSTOM`). The rest of the preference
+ * stays as it was, and the write wakes the sweep, which asks Apple Maps again
+ * for the new starting point.
+ *
+ * `custom` is the address picked for this event alone. It is stored only while
+ * the pick is `TRAVEL_ORIGIN_CUSTOM`, so choosing anything else drops it, and
+ * choosing the custom row again without a new address keeps the one it had.
  */
-export function setTravelOriginForEvent(eventId: string, key: string): void {
+export function setTravelOriginForEvent(eventId: string, key: string, custom: TravelCustomOrigin | null = null): void {
   const settings = useSettingsStore.getState();
-  const pref = settings.travelEventPrefs[eventId] ?? NO_PREF;
-  settings.setTravelEventPref(eventId, { ...pref, originPlaceId: key === 'default' ? null : key });
+  const { originCustom: held, ...pref } = settings.travelEventPrefs[eventId] ?? NO_PREF;
+  const address = key === TRAVEL_ORIGIN_CUSTOM ? custom ?? held : undefined;
+  settings.setTravelEventPref(eventId, {
+    ...pref,
+    originPlaceId: key === 'default' ? null : key,
+    ...(address ? { originCustom: address } : {}),
+  });
 }
