@@ -4086,6 +4086,7 @@ function TaskEditorSheet({ visible, task: taskProp, initialDraft, onClose, inlin
           <LazySheet open={showWhenPicker}>
             <WhenPicker
               visible={showWhenPicker}
+              allowPast={false}
               value={dueDate}
               timeSegments={timeSegments}
               // Only the Date row opts in — the deadline and recurrence-end
