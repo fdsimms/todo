@@ -1,6 +1,8 @@
 import {
+  armNativeMissionBackups,
   cancelNativeAlarm,
   completeNativeMission,
+  disarmNativeMissionBackups,
   isAlarmKitAvailable,
   requestAlarmAuthorization,
   scheduleNativeAlarm,
@@ -9,7 +11,7 @@ import {
 import type { Alarm } from '../types';
 import { alarmAlertTitle, alarmNativeUuid, atTime, isRepeating, isSkipSpent, nextFireAt } from './alarms';
 import { isOverrideSpent, overrideAt, overrideDay } from './morningAlarm';
-import { missionKeyForAlarm, nativeAlarmHold } from './missions';
+import { missionKeyForAlarm, nativeAlarmHold, nativeMission } from './missions';
 import { isDemoModeActive } from './demoState';
 import { soundFileForAlarm } from './alarmSoundDevice';
 
@@ -26,10 +28,19 @@ import { soundFileForAlarm } from './alarmSoundDevice';
  * Its sound is installed first if it is a built-in tone not yet used, and
  * rings as the default if its file can't be had (alarmSoundDevice.ts).
  *
+ * An alarm with a mission also gets the rings that follow its next ring
+ * (`armAlarmMissionBackups`).
+ *
  * Returns whether the alarm is now scheduled.
  */
 export async function syncAlarmToDevice(alarm: Alarm, now: Date = new Date()): Promise<boolean> {
   if (isDemoModeActive() || !isAlarmKitAvailable()) return false;
+  const scheduled = await placeOnDevice(alarm, now);
+  await armAlarmMissionBackups(alarm, now);
+  return scheduled;
+}
+
+async function placeOnDevice(alarm: Alarm, now: Date): Promise<boolean> {
   const id = alarmNativeUuid(alarm.id);
   await cancelNativeAlarm(id);
   await cancelNativeAlarm(overrideUuid(alarm.id));
@@ -65,7 +76,7 @@ export async function syncAlarmToDevice(alarm: Alarm, now: Date = new Date()): P
   const once = override && !skipsOverrideDay && overrideAt(override).getTime() > now.getTime()
     ? await scheduleNativeAlarm(overrideUuid(alarm.id), overrideAt(override), title, mission, sound)
     : true;
-  const weekLater = (day: Date) => atTime(new Date(day.getFullYear(), day.getMonth(), day.getDate() + 7), alarm.hour, alarm.minute);
+  const weekLater = (day: Date) => weekLaterRing(alarm, day);
   let fallbacks = true;
   if (overrideDate) {
     fallbacks = await scheduleNativeAlarm(fallbackUuid(alarm.id), weekLater(overrideDate), title, mission, sound);
@@ -76,9 +87,55 @@ export async function syncAlarmToDevice(alarm: Alarm, now: Date = new Date()): P
   return weekly && once && fallbacks;
 }
 
+/**
+ * Lays the rings that follow an alarm's next ring when it has a mission, so
+ * it keeps coming back until the mission is done with nothing pressed
+ * (missions.ts, "How a mission alarm keeps ringing"). Takes them away when it
+ * is off, has no ring ahead or has no mission. Safe to call every time the
+ * app comes forward: the same ring and mission again changes nothing.
+ *
+ * Only a mission's alarm gets them, not one that only offers a focus session:
+ * that one is answered by opening the app, and rings once like any alarm.
+ */
+export async function armAlarmMissionBackups(alarm: Alarm, now: Date = new Date()): Promise<void> {
+  if (isDemoModeActive() || !isAlarmKitAvailable()) return;
+  const key = missionKeyForAlarm(alarm.id);
+  const next = alarm.enabled ? nextFireAt(alarm, now) : null;
+  const mission = nativeMission(key, alarm.mission, alarmAlertTitle(alarm));
+  if (!next || !mission) {
+    await disarmNativeMissionBackups(key);
+    return;
+  }
+  const sound = await soundFileForAlarm(alarm.sound);
+  await armNativeMissionBackups(mission, next, nativeIdRingingAt(alarm, next, now), sound);
+}
+
+/**
+ * The native id of the alarm that rings at `at`, one of the ids
+ * `syncAlarmToDevice` schedules: an override's one-off, a stand-in a week
+ * after a moved or skipped day, or the alarm's own.
+ */
+function nativeIdRingingAt(alarm: Alarm, at: Date, now: Date): string {
+  if (isRepeating(alarm)) {
+    const same = (d: Date) => d.getTime() === at.getTime();
+    const override = alarm.override && !isOverrideSpent(alarm.override, now) ? alarm.override : null;
+    if (override && same(overrideAt(override))) return overrideUuid(alarm.id);
+    if (override && same(weekLaterRing(alarm, overrideDay(override)))) return fallbackUuid(alarm.id);
+    const skipped = alarm.skippedOn && !isSkipSpent(alarm.skippedOn, now) ? alarm.skippedOn : null;
+    if (skipped && same(weekLaterRing(alarm, dayOfKey(skipped)))) return skipFallbackUuid(alarm.id);
+  }
+  return alarmNativeUuid(alarm.id);
+}
+
+/** The usual ring a week after `day`. */
+function weekLaterRing(alarm: Alarm, day: Date): Date {
+  return atTime(new Date(day.getFullYear(), day.getMonth(), day.getDate() + 7), alarm.hour, alarm.minute);
+}
+
 /** Takes an alarm off the device, and ends any mission its ring left owed. */
 export async function removeAlarmFromDevice(alarmId: string): Promise<void> {
   if (isDemoModeActive() || !isAlarmKitAvailable()) return;
+  await disarmNativeMissionBackups(missionKeyForAlarm(alarmId));
   await cancelNativeAlarm(alarmNativeUuid(alarmId));
   await cancelNativeAlarm(overrideUuid(alarmId));
   await cancelNativeAlarm(fallbackUuid(alarmId));

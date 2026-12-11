@@ -3,6 +3,8 @@ import type { Alarm } from '../types';
 let mockDemo = false;
 jest.mock('../utils/demoState', () => ({ isDemoModeActive: () => mockDemo }));
 jest.mock('todo-alarmkit-bridge', () => ({
+  armNativeMissionBackups: jest.fn().mockResolvedValue(true),
+  disarmNativeMissionBackups: jest.fn().mockResolvedValue(true),
   isAlarmKitAvailable: jest.fn(() => true),
   requestAlarmAuthorization: jest.fn().mockResolvedValue('authorized'),
   cancelNativeAlarm: jest.fn().mockResolvedValue(true),
@@ -16,12 +18,14 @@ jest.mock('../utils/alarmSoundDevice', () => ({
 }));
 
 import {
+  armNativeMissionBackups,
   cancelNativeAlarm,
   completeNativeMission,
+  disarmNativeMissionBackups,
   scheduleNativeAlarm,
   scheduleWeeklyNativeAlarm,
 } from 'todo-alarmkit-bridge';
-import { removeAlarmFromDevice, syncAlarmToDevice } from '../utils/alarmSchedule';
+import { armAlarmMissionBackups, removeAlarmFromDevice, syncAlarmToDevice } from '../utils/alarmSchedule';
 import { alarmNativeUuid } from '../utils/alarms';
 
 const NOW = new Date(2026, 9, 14, 10, 0);
@@ -144,6 +148,54 @@ describe('syncAlarmToDevice', () => {
     await removeAlarmFromDevice('a1');
     expect(cancelNativeAlarm).not.toHaveBeenCalled();
     expect(completeNativeMission).not.toHaveBeenCalled();
+    expect(armNativeMissionBackups).not.toHaveBeenCalled();
+    expect(disarmNativeMissionBackups).not.toHaveBeenCalled();
+  });
+});
+
+describe('armAlarmMissionBackups', () => {
+  const PUSHUPS = { key: 'alarm:a1', kind: 'pushups', count: 20, title: 'Wake up', buttonLabel: 'Pushups' };
+
+  it('lays the backup rings after the next ring when the alarm is synced', async () => {
+    // Wednesday 10:00: the next weekday ring is Thursday at 7:00.
+    await syncAlarmToDevice(alarm({ sound: 'chime' }), NOW);
+    expect(armNativeMissionBackups).toHaveBeenCalledWith(
+      PUSHUPS, new Date(2026, 9, 15, 7, 0), alarmNativeUuid('a1'), 'dundundun-chime.caf');
+    expect(disarmNativeMissionBackups).not.toHaveBeenCalled();
+  });
+
+  it('follows a one-off ring', async () => {
+    const at = new Date(2026, 9, 14, 10, 30);
+    await armAlarmMissionBackups(alarm({ repeatDays: [], fireAt: at.toISOString() }), NOW);
+    expect(armNativeMissionBackups).toHaveBeenCalledWith(PUSHUPS, at, alarmNativeUuid('a1'), null);
+  });
+
+  it('names the override’s own ring when that is the next one', async () => {
+    await armAlarmMissionBackups(alarm({ override: { date: '2026-10-15', hour: 6, minute: 30 } }), NOW);
+    expect(armNativeMissionBackups).toHaveBeenCalledWith(
+      PUSHUPS, new Date(2026, 9, 15, 6, 30), alarmNativeUuid('a1:override'), null);
+  });
+
+  it('names the stand-in a week after a skipped day when that is the next ring', async () => {
+    // Wednesdays only, today's skipped: next is Wed 21 Oct, rung by the stand-in.
+    await armAlarmMissionBackups(alarm({ hour: 18, repeatDays: [3], skippedOn: '2026-10-14' }), NOW);
+    expect(armNativeMissionBackups).toHaveBeenCalledWith(
+      PUSHUPS, new Date(2026, 9, 21, 18, 0), alarmNativeUuid('a1:skip-fallback'), null);
+  });
+
+  it('takes them away from an alarm that is off, spent or has no mission', async () => {
+    await armAlarmMissionBackups(alarm({ enabled: false }), NOW);
+    await armAlarmMissionBackups(alarm({ repeatDays: [], fireAt: new Date(2026, 9, 14, 9).toISOString() }), NOW);
+    await armAlarmMissionBackups(alarm({ mission: null }), NOW);
+    expect(armNativeMissionBackups).not.toHaveBeenCalled();
+    expect(disarmNativeMissionBackups).toHaveBeenCalledTimes(3);
+    expect(disarmNativeMissionBackups).toHaveBeenCalledWith('alarm:a1');
+  });
+
+  it('lays none for an alarm that only offers a focus session', async () => {
+    await armAlarmMissionBackups(alarm({ mission: null, savedFocusId: 'f1' }), NOW);
+    expect(armNativeMissionBackups).not.toHaveBeenCalled();
+    expect(disarmNativeMissionBackups).toHaveBeenCalledWith('alarm:a1');
   });
 });
 
@@ -152,5 +204,6 @@ describe('removeAlarmFromDevice', () => {
     await removeAlarmFromDevice('a1');
     expect(cancelNativeAlarm).toHaveBeenCalledWith(alarmNativeUuid('a1'));
     expect(completeNativeMission).toHaveBeenCalledWith('alarm:a1');
+    expect(disarmNativeMissionBackups).toHaveBeenCalledWith('alarm:a1');
   });
 });

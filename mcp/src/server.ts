@@ -1823,7 +1823,7 @@ const taskFieldsShape = {
   pinned: z.boolean().optional().describe('Pin it to the top of Today.'),
   pinEachOccurrence: z.boolean().optional().describe('Repeating tasks: each occurrence it spawns starts pinned.'),
   mission: z.object({ kind: z.literal('pushups'), count: z.number().int().min(1).max(200) }).nullable().optional()
-    .describe('Something to do on the phone before checking it off: { kind: "pushups", count }, counted by the Face ID camera (or the proximity sensor). With an alarm reminder the alarm rings again every 15 seconds until it is done. A task with one cannot be completed over MCP. null removes it.'),
+    .describe('Something to do on the phone before checking it off: { kind: "pushups", count }, counted by the Face ID camera (or the proximity sensor). With an alarm reminder the alarm keeps ringing every 30 seconds until it is done. A task with one cannot be completed over MCP. null removes it.'),
   alarmLink: z.literal('next').nullable().optional()
     .describe('"next" points the task at the phone\'s alarms, like the editor\'s Alarm row set to Tomorrow\'s alarm ("Set alarm for morning"): its row shows whichever alarm rings first tomorrow. Alarms live only on the phone, so one can\'t be named. null removes the link. propose_alarm suggests a new alarm.'),
   alarmLinkLeavesOpen: z.boolean().optional()

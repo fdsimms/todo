@@ -222,7 +222,7 @@ import { ProgressBar } from './ProgressBar';
 import { Toggle } from './Toggle';
 import { BUTTON_LABEL } from '../copy/shared';
 import { FieldLabel } from './FieldLabel';
-import { describeMission, normalizeMission } from '../utils/missions';
+import { describeMission, MISSION_RING_SPACING_SECONDS, normalizeMission } from '../utils/missions';
 import { MissionPicker } from './MissionPicker';
 import { RotatingChevron } from './RotatingChevron';
 import { runningOnMac } from '../utils/runningOnMac';
@@ -8579,8 +8579,8 @@ function TaskEditorSheet({ visible, task: taskProp, initialDraft, onClose, inlin
           },
           // Gates the tick itself: checking the task off opens the mission,
           // and completeTask refuses any other way of completing it. Mostly
-          // wanted with an alarm reminder, which then rings back every 15
-          // seconds after Stop until it's done (see utils/missions.ts).
+          // wanted with an alarm reminder, which then keeps ringing until it's
+          // done (see utils/missions.ts).
           {
             key: 'mission', label: 'Mission', set: mission !== null,
             keywords: ['mission', 'pushup', 'push-up', 'exercise', 'alarm', 'wake', 'dismiss', 'challenge', 'workout', 'proximity'],
@@ -8589,7 +8589,7 @@ function TaskEditorSheet({ visible, task: taskProp, initialDraft, onClose, inlin
                 label="Mission"
                 icon="barbell-outline"
                 summary={mission ? describeMission(mission) : undefined}
-                hint="Checking this off opens the mission, and it’s done once the mission is. An alarm on this task rings again every 15 seconds after you stop it, until then."
+                hint={`Checking this off opens the mission, and it’s done once the mission is. An alarm on this task keeps ringing every ${MISSION_RING_SPACING_SECONDS} seconds until then, even if you stop it.`}
                 expanded={fieldOpen('mission')}
                 onToggle={() => toggleField('mission')}
               >

@@ -22,7 +22,7 @@ import { describeFilter } from '../utils/savedFocus';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { describeRepeat } from '../utils/alarms';
 import { soundChoiceFrom } from '../utils/alarmSounds';
-import { MISSION_GIVE_UP_HOLD_MS, MISSION_REARM_SECONDS } from '../utils/missions';
+import { MISSION_GIVE_UP_HOLD_MS, MISSION_RING_SPACING_SECONDS } from '../utils/missions';
 import { confirmDiscard } from '../utils/confirmDiscard';
 import { changedList } from '../utils/editorChangeSummary';
 import { confirmDelete } from '../utils/confirmDelete';
@@ -210,7 +210,7 @@ export function AlarmEditorSheet({ visible, alarm, onClose }: Props) {
           <Text style={styles.label}>Mission</Text>
           <View style={styles.card}>
             <Text style={styles.hint}>
-              With a mission, the alarm rings again every {MISSION_REARM_SECONDS} seconds after you stop it, until the mission is done. If you can’t do it, holding Give up for {Math.round(MISSION_GIVE_UP_HOLD_MS / 1000)} seconds stops it, and Activity records that you gave up.
+              With a mission, the alarm keeps ringing every {MISSION_RING_SPACING_SECONDS} seconds until the mission is done, even if you stop it. If you can’t do it, holding Give up for {Math.round(MISSION_GIVE_UP_HOLD_MS / 1000)} seconds stops it, and Activity records that you gave up.
             </Text>
             <MissionPicker value={draft.mission} onChange={mission => patch({ mission })} />
           </View>
