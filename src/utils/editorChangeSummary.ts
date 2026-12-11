@@ -26,7 +26,7 @@ const LABELS: Record<string, string> = {
   recurrenceHolidays: 'repeat', recurrenceEndDate: 'repeat', recurrenceCount: 'repeat',
   priority: 'priority', effort: 'effort', estimatedMinutes: 'effort', actualMinutes: 'effort', difficulty: 'difficulty',
   slotIn: 'slot in',
-  timedMinutes: 'timer', completionTimerMinutes: 'timer', completionTimerNote: 'timer',
+  timedMinutes: 'timer', completionTimerMinutes: 'timer', completionTimerNote: 'timer', completionTimerEndNote: 'timer',
   targetCount: 'target', prorateFirstWeek: 'target', targetUnit: 'target', allowOvershoot: 'target',
   coinsPerTap: 'target', quotaIntervalMinutes: 'target', quotaReminders: 'target', quotaCountdownSeconds: 'target', quotaPlaceIds: 'target',
   quotaAlwaysVisible: 'target', quotaRestAfterLog: 'target', followWaterTarget: 'target', quotaPeriod: 'target',

@@ -339,6 +339,7 @@ export interface TaskDraft {
   linkUrl?: string | null;
   completionTimerMinutes?: number | null;
   completionTimerNote?: string | null;
+  completionTimerEndNote?: string | null;
   logHealthMetric?: NutrientKey | null;
   logHealthAmount?: number | null;
   medicationName?: string | null;
@@ -898,6 +899,7 @@ function TaskEditorSheet({ visible, task: taskProp, initialDraft, onClose, inlin
   const [showAlarmLinkPicker, setShowAlarmLinkPicker] = useState(false);
   const [completionTimerMinutes, setCompletionTimerMinutes] = useState<number | null>(null);
   const [completionTimerNote, setCompletionTimerNote] = useState<string | null>(null);
+  const [completionTimerEndNote, setCompletionTimerEndNote] = useState<string | null>(null);
   const [mission, setMission] = useState<AlarmMission | null>(null);
   const [logHealthMetric, setLogHealthMetric] = useState<NutrientKey | null>(null);
   const [logHealthAmount, setLogHealthAmount] = useState<number | null>(null);
@@ -1435,6 +1437,7 @@ function TaskEditorSheet({ visible, task: taskProp, initialDraft, onClose, inlin
       setShowAlarmLinkPicker(false);
       setCompletionTimerMinutes(task.completionTimerMinutes ?? null);
       setCompletionTimerNote(task.completionTimerNote ?? null);
+      setCompletionTimerEndNote(task.completionTimerEndNote ?? null);
       setMission(normalizeMission(task.mission));
       setLogHealthMetric(task.logHealthMetric ?? null);
       setLogHealthAmount(task.logHealthAmount ?? null);
@@ -1513,6 +1516,7 @@ function TaskEditorSheet({ visible, task: taskProp, initialDraft, onClose, inlin
       setShowAlarmLinkPicker(false);
       setCompletionTimerMinutes(initialDraft?.completionTimerMinutes ?? null);
       setCompletionTimerNote(initialDraft?.completionTimerNote ?? null);
+      setCompletionTimerEndNote(initialDraft?.completionTimerEndNote ?? null);
       setMission(null);
       setLogHealthMetric(initialDraft?.logHealthMetric ?? null);
       setLogHealthAmount(initialDraft?.logHealthAmount ?? null);
@@ -2378,6 +2382,7 @@ function TaskEditorSheet({ visible, task: taskProp, initialDraft, onClose, inlin
       alarmLinkLeavesOpen: alarmLink !== null && alarmLinkLeavesOpen,
       completionTimerMinutes,
       completionTimerNote,
+      completionTimerEndNote,
       mission,
       logHealthMetric,
       logHealthAmount,
@@ -3306,6 +3311,7 @@ function TaskEditorSheet({ visible, task: taskProp, initialDraft, onClose, inlin
       alarmLinkLeavesOpen: alarmLink !== null && alarmLinkLeavesOpen,
       completionTimerMinutes,
       completionTimerNote,
+      completionTimerEndNote,
       mission,
       logHealthMetric,
       logHealthAmount,
@@ -8522,7 +8528,7 @@ function TaskEditorSheet({ visible, task: taskProp, initialDraft, onClose, inlin
               label="Completion timer"
               icon="alarm-outline"
               summary={completionTimerMinutes !== null
-                ? [`${formatDuration(completionTimerMinutes)} after completing`, completionTimerNote || null].filter(Boolean).join(': ')
+                ? [`${formatDuration(completionTimerMinutes)} after completing`, completionTimerEndNote || completionTimerNote || null].filter(Boolean).join(': ')
                 : undefined}
               hint="Offers to set a reminder this long after you complete the task, such as a two-hour wait before eating."
               expanded={fieldOpen('completionTimer')}
@@ -8542,7 +8548,7 @@ function TaskEditorSheet({ visible, task: taskProp, initialDraft, onClose, inlin
               />
               {completionTimerMinutes !== null && (
                 <>
-                  <FieldLabel inCard>Reminder note</FieldLabel>
+                  <FieldLabel inCard>While it counts down</FieldLabel>
                   <TextField
                     style={[styles.fieldBox, styles.completionTimerNoteInput]}
                     value={completionTimerNote ?? ''}
@@ -8551,7 +8557,18 @@ function TaskEditorSheet({ visible, task: taskProp, initialDraft, onClose, inlin
                     placeholderTextColor={colors.textTertiary}
                     maxLength={COMPLETION_TIMER_NOTE_MAX_LENGTH}
                     returnKeyType="done"
-                    accessibilityLabel="What this reminder is for"
+                    accessibilityLabel="Note shown while the timer counts down"
+                  />
+                  <FieldLabel inCard>When it ends</FieldLabel>
+                  <TextField
+                    style={[styles.fieldBox, styles.completionTimerNoteInput]}
+                    value={completionTimerEndNote ?? ''}
+                    onChangeText={text => setCompletionTimerEndNote(text || null)}
+                    placeholder="e.g. You can eat now"
+                    placeholderTextColor={colors.textTertiary}
+                    maxLength={COMPLETION_TIMER_NOTE_MAX_LENGTH}
+                    returnKeyType="done"
+                    accessibilityLabel="Note shown in the reminder when the timer ends"
                   />
                 </>
               )}

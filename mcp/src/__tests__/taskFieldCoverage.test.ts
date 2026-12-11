@@ -39,7 +39,7 @@ const NOT_EXPOSED: Record<string, string[]> = {
   'device side effects and the ids that name them': [
     'deadlineOnCalendar', 'logCompletionToCalendar', 'calendarEventId', 'calendarEventExternalId',
     'completionCalendarEventId', 'completionCalendarEventExternalId', 'timeBlockEventId', 'timeBlockExternalId',
-    'reminderKind', 'alarmSound', 'alarmSoundPool', 'completionTimerMinutes', 'completionTimerNote', 'completionTimerStartedAt',
+    'reminderKind', 'alarmSound', 'alarmSoundPool', 'completionTimerMinutes', 'completionTimerNote', 'completionTimerEndNote', 'completionTimerStartedAt',
     // A group of apps is a selection of tokens that exists only on the phone.
     'gateGroupId',
   ],

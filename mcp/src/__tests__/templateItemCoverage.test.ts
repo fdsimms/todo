@@ -32,7 +32,7 @@ const NOT_EXPOSED: Record<string, string[]> = {
   // meal slot are device-side behavior with no MCP use yet.
   'withheld on purpose, as they are on a task': [
     'gatesApps', 'penaltyMinutes', 'penaltyCutoffTime',
-    'completionTimerMinutes', 'completionTimerNote', 'logMealSlot', 'logMealSlotByTime',
+    'completionTimerMinutes', 'completionTimerNote', 'completionTimerEndNote', 'logMealSlot', 'logMealSlotByTime',
   ],
 
   // A dose is writable on a task (same section: it only makes a completion record
