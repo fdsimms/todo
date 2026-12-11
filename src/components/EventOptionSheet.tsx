@@ -8,6 +8,7 @@ import { SheetHeader } from './SheetHeader';
 import { SheetHeaderButton } from './SheetHeaderButton';
 import { CardSheet, useCardSheet } from './CardSheet';
 import { BUTTON_LABEL } from '../copy/shared';
+import { HelpText } from './HelpText';
 
 export interface EventOption {
   key: string;
@@ -32,6 +33,10 @@ interface Props {
    * own prompt (`CustomMinutesPrompt`) once the card is gone.
    */
   onOther?: () => void;
+  /** The "Other…" row's words, for a choice that isn't a number ("Other address…"). */
+  otherLabel?: string;
+  /** A line under the list, e.g. what a row that isn't a saved choice applies to. */
+  footer?: string;
   onClose: () => void;
 }
 
@@ -43,7 +48,7 @@ interface Props {
  * `CalendarChoiceSheet`, is written around a task's mirror setting (an "Off"
  * row, copy about every task), so it isn't reused here.
  */
-export function EventOptionSheet({ visible, title, note, options, selectedKey, emptyText, onSelect, onOther, onClose }: Props) {
+export function EventOptionSheet({ visible, title, note, options, selectedKey, emptyText, onSelect, onOther, otherLabel, footer, onClose }: Props) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const card = useCardSheet();
@@ -86,13 +91,14 @@ export function EventOptionSheet({ visible, title, note, options, selectedKey, e
                   activeOpacity={interaction.activeOpacity}
                   onPress={() => { haptics.tap(); card.close(() => { onClose(); onOther(); }); }}
                   accessibilityRole="button"
-                  accessibilityLabel={`Other ${title.toLowerCase()}`}
+                  accessibilityLabel={otherLabel ?? `Other ${title.toLowerCase()}`}
                 >
-                  <Text style={styles.rowOther}>Other…</Text>
+                  <Text style={styles.rowOther}>{otherLabel ?? 'Other…'}</Text>
                 </TouchableOpacity>
               )}
             </View>
           )}
+          {footer ? <HelpText style={styles.footer}>{footer}</HelpText> : null}
         </ScrollView>
       </View>
     </CardSheet>
@@ -118,6 +124,7 @@ function makeStyles(colors: Colors) {
     rowTitle: { flex: 1, color: colors.text, fontSize: font.md },
     rowOther: { flex: 1, color: colors.accentText, fontSize: font.md },
     note: { color: colors.textSecondary, fontSize: font.sm, marginBottom: spacing.sm, paddingHorizontal: spacing.xs },
+    footer: { color: colors.textSecondary, fontSize: font.sm, marginTop: spacing.sm, paddingHorizontal: spacing.xs },
     empty: { color: colors.textSecondary, fontSize: font.sm, lineHeight: 18 },
   });
 }

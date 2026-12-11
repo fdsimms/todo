@@ -104,6 +104,12 @@ export interface TravelEventPref {
    */
   originPlaceId: string | null;
   /**
+   * The address a trip starts from when `originPlaceId` is `TRAVEL_ORIGIN_CUSTOM`:
+   * one picked for this event alone, so it is not a saved place. Absent for every
+   * other pick, and dropped by the parser unless the pick names it.
+   */
+  originCustom?: TravelCustomOrigin;
+  /**
    * True when this event gets no "Leave for" task at all ("Don't add a leave-by
    * task" in the Getting there picker). The other three fields are kept as they
    * were, so picking a mode again picks up where the event left off.
@@ -113,6 +119,29 @@ export interface TravelEventPref {
 
 /** `TravelEventPref.originPlaceId` for an event whose trip starts from the phone's position. */
 export const TRAVEL_ORIGIN_PHONE = 'phone';
+
+/** `TravelEventPref.originPlaceId` for an event whose trip starts at an address picked for it alone (`originCustom`). */
+export const TRAVEL_ORIGIN_CUSTOM = 'custom';
+
+/** An address picked as one event's starting point, with the pin Apple Maps gave it. */
+export interface TravelCustomOrigin {
+  /** What the picker and the "From ..." line call it. */
+  name: string;
+  /** The full address, for the row's subtitle. */
+  text: string;
+  latitude: number;
+  longitude: number;
+}
+
+/** A stored custom origin, or null when it is missing or has no usable name or pin. */
+export function parseCustomOrigin(raw: unknown): TravelCustomOrigin | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const { name, text, latitude, longitude } = raw as Record<string, unknown>;
+  if (typeof name !== 'string' || !name.trim()) return null;
+  if (typeof latitude !== 'number' || !Number.isFinite(latitude) || Math.abs(latitude) > 90) return null;
+  if (typeof longitude !== 'number' || !Number.isFinite(longitude) || Math.abs(longitude) > 180) return null;
+  return { name: name.trim(), text: typeof text === 'string' ? text.trim() : '', latitude, longitude };
+}
 
 /** Overrides by calendar event id, so a repeating event keeps its choice every week. */
 export type TravelEventPrefs = Readonly<Record<string, TravelEventPref>>;
@@ -172,11 +201,16 @@ export function parseTravelEventPrefs(raw: unknown): TravelEventPrefs {
   const out: Record<string, TravelEventPref> = {};
   for (const [eventId, entry] of Object.entries(value as Record<string, unknown>)) {
     if (!eventId || !entry || typeof entry !== 'object') continue;
-    const { mode, arriveEarlyMinutes, originPlaceId, skip } = entry as Record<string, unknown>;
+    const { mode, arriveEarlyMinutes, originPlaceId, originCustom, skip } = entry as Record<string, unknown>;
+    // A custom pick without a readable address has nothing to start from, so it follows Settings.
+    const custom = originPlaceId === TRAVEL_ORIGIN_CUSTOM ? parseCustomOrigin(originCustom) : null;
     const pref: TravelEventPref = {
       mode: TRAVEL_MODES.find(m => m === mode) ?? null,
       arriveEarlyMinutes: parseArriveEarlyOverride(arriveEarlyMinutes),
-      originPlaceId: typeof originPlaceId === 'string' && originPlaceId ? originPlaceId : null,
+      originPlaceId: originPlaceId === TRAVEL_ORIGIN_CUSTOM
+        ? (custom ? TRAVEL_ORIGIN_CUSTOM : null)
+        : typeof originPlaceId === 'string' && originPlaceId ? originPlaceId : null,
+      ...(custom ? { originCustom: custom } : {}),
       skip: skip === true,
     };
     if (pref.mode !== null || pref.arriveEarlyMinutes !== null || pref.originPlaceId !== null || pref.skip) out[eventId] = pref;
@@ -334,6 +368,8 @@ export function travelOriginForEvent(
 ): TravelOrigin | null {
   const pick = prefs[eventId]?.originPlaceId ?? null;
   if (pick === TRAVEL_ORIGIN_PHONE) return null;
+  const custom = pick === TRAVEL_ORIGIN_CUSTOM ? prefs[eventId]?.originCustom : undefined;
+  if (custom) return { name: custom.name, latitude: custom.latitude, longitude: custom.longitude };
   return travelOriginFor(pick, places) ?? travelOriginFor(defaultPlaceId, places);
 }
 
@@ -352,12 +388,14 @@ export const TRAVEL_ORIGIN_PHONE_LABEL = 'Where I am';
 export function travelOriginPickerOptions(
   defaultPlaceId: string | null,
   places: readonly SavedPlace[],
+  custom: TravelCustomOrigin | null,
 ): { key: string; label: string }[] {
   const settingsName = travelOriginFor(defaultPlaceId, places)?.name ?? TRAVEL_ORIGIN_PHONE_LABEL;
   return [
     { key: 'default', label: `Settings default (${settingsName})` },
     { key: TRAVEL_ORIGIN_PHONE, label: TRAVEL_ORIGIN_PHONE_LABEL },
     ...originCandidates(places).map(p => ({ key: p.id, label: p.name })),
+    ...(custom ? [{ key: TRAVEL_ORIGIN_CUSTOM, label: custom.name }] : []),
   ];
 }
 
@@ -366,8 +404,13 @@ export function travelOriginPickerOptions(
  * with no pin, reads as the Settings default, the same fallback
  * `travelOriginForEvent` applies.
  */
-export function travelOriginPickKey(pick: string | null, places: readonly SavedPlace[]): string {
+export function travelOriginPickKey(
+  pick: string | null,
+  places: readonly SavedPlace[],
+  custom: TravelCustomOrigin | null,
+): string {
   if (pick === TRAVEL_ORIGIN_PHONE) return TRAVEL_ORIGIN_PHONE;
+  if (pick === TRAVEL_ORIGIN_CUSTOM) return custom ? TRAVEL_ORIGIN_CUSTOM : 'default';
   return pick && originCandidates(places).some(p => p.id === pick) ? pick : 'default';
 }
 
