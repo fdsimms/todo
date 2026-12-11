@@ -17,6 +17,15 @@
       "bundleIdentifier": "com.fdsimms.dundundun",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
+        "CFBundleDocumentTypes": [
+          {
+            "CFBundleTypeName": "Audio",
+            "CFBundleTypeRole": "Viewer",
+            "LSHandlerRank": "Alternate",
+            "LSItemContentTypes": ["public.audio"]
+          }
+        ],
+        "LSSupportsOpeningDocumentsInPlace": false,
         "UISupportedInterfaceOrientations~ipad": [
           "UIInterfaceOrientationPortrait",
           "UIInterfaceOrientationPortraitUpsideDown",

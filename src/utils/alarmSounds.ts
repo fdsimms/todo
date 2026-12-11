@@ -35,6 +35,12 @@ export const ALARM_SOUND_MAX_SECONDS = 29;
 /** The device-local setting the imported sounds are listed in. */
 export const ALARM_SOUNDS_SETTING = 'alarmSounds';
 
+/** The alert for a file that can't become an alarm sound, picked from Files or opened from another app. */
+export const SOUND_IMPORT_FAILED = {
+  title: 'Couldn’t import that sound',
+  body: 'It may be protected, like a song bought from iTunes, or not a sound file. Try another one.',
+} as const;
+
 /** What the picker calls the system's own sound. */
 export const DEFAULT_SOUND_LABEL = 'Default';
 
@@ -156,6 +162,27 @@ export function soundNameFromFile(fileName: string | null | undefined): string {
   const name = (dot > 0 ? base.slice(0, dot) : base).replace(/[_]+/g, ' ').trim();
   if (name === '') return 'Imported sound';
   return name.length > NAME_MAX ? `${name.slice(0, NAME_MAX - 1).trimEnd()}…` : name;
+}
+
+/**
+ * A file another app handed dundundun to open: an audio file shared from its
+ * share sheet (a song from Tinpan, a voice memo). The app declares audio as
+ * the only kind of document it opens (`CFBundleDocumentTypes` in app.json),
+ * so every `file://` link it is sent is one, whatever its extension; a file
+ * that turns out not to be readable audio fails at the install and says so.
+ */
+export function isOpenedFileUrl(url: string | null | undefined): url is string {
+  return typeof url === 'string' && /^file:\/\//i.test(url.trim());
+}
+
+/** The file name in an opened file's link: "file:///…/Inbox/My%20Song.m4a" is "My Song.m4a". */
+export function openedFileName(url: string): string {
+  const last = url.trim().replace(/[?#].*$/, '').split('/').pop() ?? '';
+  try {
+    return decodeURIComponent(last);
+  } catch {
+    return last;
+  }
 }
 
 /** The imported sounds setting read back, dropping anything malformed. */
