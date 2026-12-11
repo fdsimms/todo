@@ -457,6 +457,7 @@ export const TaskGroupHeader = React.memo(function TaskGroupHeader({
           visible={showDefer}
           value={null}
           title="Reschedule"
+          allowPast={false}
           showTimeOfDay={false}
           showSuggest={false}
           // Held until the picker has dismissed: deferring the stack's members
