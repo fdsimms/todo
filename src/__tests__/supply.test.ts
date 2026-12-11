@@ -432,6 +432,11 @@ describe('the wording', () => {
     // A unit that doesn't name the thing is followed by the task that uses it.
     expect(supplyReorderTitle({ title: 'Take insulin', supplyUnit: 'Doses' }))
       .toBe('Order more Doses for Take insulin');
+    // A task that logs a medicine names it, instead of quoting its own title.
+    expect(supplyReorderTitle({ title: 'Take naltrexone', supplyUnit: 'doses', medicationName: 'naltrexone' }))
+      .toBe('Order more naltrexone');
+    expect(supplyReorderTitle({ title: 'Take naltrexone', supplyUnit: null, medicationName: ' ' }))
+      .toBe('Order more for Take naltrexone');
   });
 });
 

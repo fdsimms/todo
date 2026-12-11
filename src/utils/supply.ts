@@ -343,7 +343,8 @@ const GENERIC_SUPPLY_UNITS = new Set([
 /**
  * The reorder task's title.
  *
- * Names the unit when it names the thing ("Order more filters"). A generic unit
+ * Names the medicine when the task logs one ("Order more naltrexone"). Otherwise
+ * names the unit when it names the thing ("Order more filters"). A generic unit
  * ("doses", "pills") is followed by the task, "Order more doses for Take
  * insulin", because the unit alone doesn't say what to order. With no unit it
  * falls back to naming the task, which is long but never ambiguous: a bare
@@ -355,7 +356,13 @@ const GENERIC_SUPPLY_UNITS = new Set([
  * nudge towards the good case; there's no rule that can invent a noun from
  * "Replace CPAP filter" on the user's behalf.
  */
-export function supplyReorderTitle(task: Pick<Task, 'title'> & Pick<Task, 'supplyUnit'>): string {
+export function supplyReorderTitle(
+  task: Pick<Task, 'title' | 'supplyUnit'> & { medicationName?: string | null },
+): string {
+  // A task that logs a medicine knows the noun itself, so "Take naltrexone"
+  // reorders "naltrexone" rather than quoting its own verb back.
+  const med = task.medicationName?.trim();
+  if (med) return `Order more ${med}`;
   const u = normalizeTargetUnit(task.supplyUnit);
   if (!u) return `Order more for ${task.title}`;
   return GENERIC_SUPPLY_UNITS.has(u.toLowerCase()) ? `Order more ${u} for ${task.title}` : `Order more ${u}`;
