@@ -63,7 +63,9 @@ export function useFrankiSync(): void {
 
     const subscription = AppState.addEventListener('change', state => {
       if (state === 'active') {
-        refresh();
+        // Forced: coming back is usually from doing the reviews, so a read under
+        // the stale window would still show the count from before the session.
+        refresh(true);
         startInterval();
       } else {
         stopInterval();
