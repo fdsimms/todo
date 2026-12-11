@@ -110,6 +110,7 @@ export function normalizeTemplateItem(raw: Partial<TemplateItem>): TemplateItem 
     estimatedMinutes: raw.estimatedMinutes ?? null,
     completionTimerMinutes: raw.completionTimerMinutes ?? null,
     completionTimerNote: raw.completionTimerNote ?? null,
+    completionTimerEndNote: raw.completionTimerEndNote ?? null,
     deliverableKind: raw.deliverableKind ?? null,
     deliverableOptions: Array.isArray(raw.deliverableOptions) ? raw.deliverableOptions : [],
     deliverableSetsAway: raw.deliverableSetsAway ?? false,
@@ -360,6 +361,7 @@ export function buildDraftsFromTemplate(
       estimatedMinutes: item.estimatedMinutes,
       completionTimerMinutes: item.completionTimerMinutes,
       completionTimerNote: item.completionTimerNote,
+      completionTimerEndNote: item.completionTimerEndNote ?? null,
       // The cost only, for the reason the question below carries without its
       // answer: an applied item starts owing nothing, whatever the item it
       // came from has been charged in the past.

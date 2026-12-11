@@ -275,6 +275,8 @@ export interface TemplateItem {
   completionTimerMinutes: number | null;
   // Seeds Task.completionTimerNote.
   completionTimerNote: string | null;
+  // Seeds Task.completionTimerEndNote.
+  completionTimerEndNote?: string | null;
 
   // Seed Task.penaltyMinutes / Task.penaltyCutoffTime. A morning routine whose
   // whole point is that the walk costs something would otherwise hand out

@@ -1163,6 +1163,7 @@ export function seedDemoData(): void {
     dueDate: today.toISOString(),
     completionTimerMinutes: 120,
     completionTimerNote: "Don’t eat for 2 hours",
+    completionTimerEndNote: "You can eat now",
     // Taken together with vitamin C, so one tick records both doses (see
     // Task.medicationExtras).
     medicationName: 'Iron',
