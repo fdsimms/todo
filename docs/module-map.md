@@ -293,6 +293,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/hiddenEvents.ts` — HiddenEvent, hiddenSeriesKey, hiddenSeriesFromEvent, isEventHidden, hiddenOccurrences, hiddenEventKey, hiddenEventFromEvent, isHiddenEventStale, pruneStaleHiddenEvents
 - `src/utils/holidays.ts` — HolidaySet, HOLIDAY_SETS, HOLIDAY_SET_LABELS, Holiday, HolidayConfig, holidaysInYear, holidayOn, hasAnyHolidays, nextHoliday, parseHolidaySet, +1 more
 - `src/utils/httpSyncTransport.ts` — HTTP_SYNC_SOURCE, SYNC_REQUEST_TIMEOUT_MS, SYNC_BODY_TIMEOUT_MS, HttpSyncConfig, isHttpSyncConfigured, SYNC_RETRY_DELAY_MS, httpSyncTransport, readPullBody
+- `src/utils/icsParse.ts` — parseIcs, looksLikeIcs
 - `src/utils/id.ts` — generateId
 - `src/utils/inboxSort.ts` — InboxSortWhen, inboxSortDay, inboxSortQueue
 - `src/utils/incidentalPurchases.ts` — incidentalIds, SubstituteReason, SubstituteCandidate, substituteCandidates, INCIDENTAL_PICK_LIMIT, incidentalPicks
@@ -634,6 +635,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/shakeDetect.ts` — ShakeSample, SHAKE_UPDATE_INTERVAL_MS, SHAKE_THRESHOLD_G, SHAKE_JOLTS_REQUIRED, SHAKE_WINDOW_MS, SHAKE_COOLDOWN_MS, SHAKE_ARM_DELAY_MS, ShakeState, createShakeState, armShakeState, +3 more
 - `src/utils/shareContent.ts` — shareContent
 - `src/utils/shareText.ts` — buildRecipeShareText, unscaledNoteFor, servingsLineFor, IngredientPrintSection, buildIngredientSections, buildIngredientsText, buildGroceryListShareText, buildGroceryListText, buildWeekPlanShareText
+- `src/utils/sharedCalendarFiles.ts` — isCalendarFileUrl, eventsFromCalendarText, queueCalendarFileUrl, drainSharedCalendarFiles, openCalendarFileUrl
 - `src/utils/sharedRecipeLinks.ts` — SHARED_LINK_QUEUE_CAP, mergeSharedLinks, parseSharedLinkQueue, serializeSharedLinkQueue, sharedLinkLabel
 - `src/utils/sharedTaskImages.ts` — MAX_SHARED_IMAGES_PER_READ, listSharedTaskImages, readSharedTaskImage, discardSharedTaskImage
 - `src/utils/sheetModal.ts` — SheetVisibilityStep, nextSheetVisibility, PresentationLevel, createPresentationLevel, PresentationLevelContext, subscribePresentation, canHideSheet, beginDismissal, endDismissal, canShowSheet, +15 more
@@ -896,6 +898,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/store/useScreenFooterStore.ts` — useScreenFooterStore
 - `src/store/useScreenTimeStore.ts` — useScreenTimeStore, useScreenTimeSync
 - `src/store/useSettingsStore.ts` — PatchNoteQaStatus, WeekStart, FabHand, TodayWideLayout, MapsApp, MealsOnToday, NewTaskDefaults, DEFAULT_REMINDER_LEAD_OPTIONS, useSettingsStore
+- `src/store/useSharedEventStore.ts` — useSharedEventStore
 - `src/store/useSharedImageStore.ts` — useSharedImageStore
 - `src/store/useSharedLinkStore.ts` — useSharedLinkStore
 - `src/store/useShieldReleaseStore.ts` — useShieldReleaseStore
@@ -1016,6 +1019,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/hooks/useScrollToTopVisibility.ts` — useScrollToTopVisibility
 - `src/hooks/useSearchActions.ts` — SearchActionsView, useSearchActions, useSearchActionReceipts
 - `src/hooks/useSecondTick.ts` — useSecondTick
+- `src/hooks/useSharedCalendarFiles.ts` — useSharedCalendarFiles
 - `src/hooks/useSharedRecipeLinks.ts` — useSharedRecipeLinks
 - `src/hooks/useSharedTaskImages.ts` — useSharedTaskImages
 - `src/hooks/useSheetHiddenOffset.ts` — useSheetHiddenOffset
