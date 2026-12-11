@@ -20,6 +20,7 @@ import { requestDismissAllSheets } from '../utils/sheetModal';
 import { animateLayout } from '../utils/layoutAnimation';
 import { asksOnCompletion } from '../utils/deliverables';
 import { missedMissionRing } from '../utils/alarms';
+import { armAlarmMissionBackups } from '../utils/alarmSchedule';
 import { taskById as findTaskById } from '../utils/taskRows';
 import {
   MISSION_IDLE_SECONDS,
@@ -37,10 +38,10 @@ const POLL_MS = 5_000;
  * once beside the navigator, the way `WorkoutModeHost` is.
  *
  * - **Finds what is owed** (`owedMissions`): the native pending list, which a
- *   mission joins when its alarm's Stop runs, plus an alarm whose ring the
- *   app can see went by unfinished. Read on launch, on every return to the
- *   front, and every few seconds while in front, since a Stop pressed with
- *   the app already open changes nothing React can hear.
+ *   mission joins when its alarm is answered or its next ring comes, plus an
+ *   alarm whose ring the app can see went by unfinished. Read on launch, on
+ *   every return to the front, and every few seconds while in front, since a
+ *   Stop pressed with the app already open changes nothing React can hear.
  * - **Lets go of the stale**: a pending mission for a task finished elsewhere
  *   (another device, the bulk bar, a miss) is completed natively, so it stops
  *   ringing.
@@ -50,6 +51,9 @@ const POLL_MS = 5_000;
  *   back that long after the last rep (missions.ts). Cancel puts the next
  *   ring `MISSION_REARM_SECONDS` out and opens it again then, without pushing
  *   it further; only done or the held Give up ends it.
+ * - **Lays the next ring's backup rings** when a mission is done and each time
+ *   the app comes forward (`armAlarmMissionBackups`), so the alarm comes back
+ *   with nothing pressed (missions.ts).
  * - **Sends every native call through one queue**, so a rep push
  *   can't land after the `completeNativeMission` for the same mission and
  *   write it back as pending, which reopened the counter and rang the alarm
@@ -111,14 +115,29 @@ export function AlarmMissionHost() {
     setTick(t => t + 1);
   }, [ready]);
 
+  // Lays the rings that follow each mission alarm's next ring (alarmSchedule.ts).
+  // Launch already did, but an app left in memory across days never
+  // relaunches, and the rings for tomorrow are laid only once today's are
+  // over. The same ring again changes nothing, so this costs a native call
+  // per mission alarm.
+  const armBackups = useCallback(() => {
+    if (!ready) return;
+    for (const alarm of useAlarmStore.getState().alarms) {
+      if (alarm.mission) void native(() => armAlarmMissionBackups(alarm));
+    }
+  }, [ready, native]);
+
   useEffect(() => {
     void refresh();
     const sub = AppState.addEventListener('change', state => {
       setInFront(state === 'active');
-      if (state === 'active') void refresh();
+      if (state === 'active') {
+        void refresh();
+        armBackups();
+      }
     });
     return () => sub.remove();
-  }, [refresh]);
+  }, [refresh, armBackups]);
 
   useEffect(() => {
     if (!inFront || !ready) return;
@@ -222,6 +241,10 @@ export function AlarmMissionHost() {
       // giving up skips it, and a focus-only alarm's answer is the offer itself.
       if (!gaveUp && o.savedFocusId) setOfferSessionId(o.savedFocusId);
       if (o.mission) useAlarmStore.getState().markMissionDone(o.id, gaveUp);
+      // The backup rings for this ring are over, so the next ring gets its
+      // own (queued behind the complete). A spent quick alarm is gone by now.
+      const alarm = useAlarmStore.getState().alarms.find(a => a.id === o.id);
+      if (alarm) void native(() => armAlarmMissionBackups(alarm));
       return;
     }
     // Giving up stops the alarm and leaves the task as it was.

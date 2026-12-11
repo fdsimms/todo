@@ -10,7 +10,7 @@ import { useColors } from '../theme/ThemeContext';
 import { spacing, radius, font, fontWeight, iconSize, interaction, type Colors } from '../theme';
 import { useAlarmStore } from '../store/useAlarmStore';
 import { useDemoStore } from '../store/useDemoStore';
-import { BUILT_IN_SOUNDS, DEFAULT_SOUND_LABEL, customSoundRef } from '../utils/alarmSounds';
+import { BUILT_IN_SOUNDS, DEFAULT_SOUND_LABEL, SOUND_IMPORT_FAILED, customSoundRef } from '../utils/alarmSounds';
 import { playSoundPreview, stopSoundPreview, subscribeSoundPreview } from '../utils/alarmSoundDevice';
 import { confirmDelete } from '../utils/confirmDelete';
 import { haptics } from '../utils/haptics';
@@ -85,7 +85,7 @@ export function RingtonePickerSheet(props: Props) {
     if (result.status === 'ok') {
       pick(customSoundRef(result.sound.id));
     } else if (result.status === 'failed') {
-      Alert.alert('Couldn’t import that sound', 'It may be protected, like a song bought from iTunes, or not a sound file. Try another one.');
+      Alert.alert(SOUND_IMPORT_FAILED.title, SOUND_IMPORT_FAILED.body);
     }
   };
 
@@ -178,7 +178,7 @@ export function RingtonePickerSheet(props: Props) {
               ? <ActivityIndicator color={colors.accent} />
               : <InlineAction label="Import a sound…" icon="add" onPress={() => void importSound()} />}
             <HelpText style={styles.hint}>
-              Any sound file from Files. Only the first 30 seconds are used.
+              Any sound file from Files. An audio file shared to dundundun from another app is added here too. Only the first 30 seconds are used.
             </HelpText>
           </View>
         )}

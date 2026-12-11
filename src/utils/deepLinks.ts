@@ -16,6 +16,7 @@ import { applyWorkoutLink, skipRestFromLink } from './workoutLinkActions';
 import { applyKeyScan } from './releaseBlocks';
 import { useWidgetCompletionStore } from '../store/useWidgetCompletionStore';
 import { haptics } from './haptics';
+import { isOpenedFileUrl } from './alarmSounds';
 import { normalizeLinkToken } from './nfcKey';
 import { requestDismissAllSheets } from './sheetModal';
 import { landInstantly, launchSplash } from './linkLanding';
@@ -1258,7 +1259,12 @@ export function useTaskDeepLinks(): void {
       // first (see linkLanding.ts).
       // Landing starts first: the hand-animated sheets read it as they close.
       landInstantly(() => {
-        openInAppUrl(url);
+        // An audio file shared from another app (openedAlarmSound.ts). Only
+        // here, not in openInAppUrl, which a task's own link also goes through.
+        // Required, like alarmSkipPrompt: it reaches the alarm store, which the
+        // MCP server (it loads this file for its links) can't.
+        if (isOpenedFileUrl(url)) (require('./openedAlarmSound') as typeof import('./openedAlarmSound')).addOpenedAlarmSound(url);
+        else openInAppUrl(url);
         landed?.();
       });
       if (!added) requestDismissAllSheets({ instant: true });

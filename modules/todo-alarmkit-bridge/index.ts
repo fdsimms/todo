@@ -13,6 +13,8 @@ interface TodoAlarmKitNativeModule {
   pendingMissions?(): Promise<string>;
   deferMission?(missionJson: string, seconds: number, silenceRing: boolean): Promise<boolean>;
   completeMission?(key: string): Promise<boolean>;
+  armMissionBackups?(missionJson: string, ringAtEpochSeconds: number, sourceId: string | null, soundName: string | null): Promise<boolean>;
+  disarmMissionBackups?(key: string): Promise<boolean>;
   installSound?(sourceUri: string, fileName: string, maxSeconds: number): Promise<boolean>;
   hasSound?(fileName: string): boolean;
   soundUri?(fileName: string): string | null;
@@ -74,7 +76,10 @@ export interface NativeMission {
   buttonLabel: string;
 }
 
-/** A mission whose alarm has been stopped and that is still owed. `since` is ms since the epoch. */
+/**
+ * A mission still owed: its alarm was answered, or its rings started with
+ * nothing answered. `since` is ms since the epoch.
+ */
 export interface PendingNativeMission extends NativeMission {
   since: number;
 }
@@ -115,7 +120,7 @@ export function scheduleWeeklyNativeAlarm(
   );
 }
 
-/** The missions whose alarm has been stopped and that are still owed. Reading clears nothing. */
+/** The missions still owed (see `PendingNativeMission`). Reading clears nothing. */
 export async function pendingNativeMissions(): Promise<PendingNativeMission[]> {
   const read = nativeModule?.pendingMissions;
   if (!nativeModule || typeof read !== 'function') return [];
@@ -153,6 +158,39 @@ export async function completeNativeMission(key: string): Promise<boolean> {
   if (!nativeModule || typeof complete !== 'function') return false;
   try {
     return (await complete.call(nativeModule, key)) === true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Lays the rings that follow a mission alarm's next ring at `ringAt`, so it
+ * keeps coming back with nothing pressed until `completeNativeMission`.
+ * Replaces any laid for a ring still ahead; the same ring and mission again
+ * changes nothing. `sourceId` is the native id of the alarm ringing at
+ * `ringAt`. False on a build without it.
+ */
+export async function armNativeMissionBackups(
+  mission: NativeMission,
+  ringAt: Date,
+  sourceId: string | null,
+  soundName: string | null,
+): Promise<boolean> {
+  const arm = nativeModule?.armMissionBackups;
+  if (!nativeModule || typeof arm !== 'function') return false;
+  try {
+    return (await arm.call(nativeModule, JSON.stringify(mission), ringAt.getTime() / 1000, sourceId, soundName)) === true;
+  } catch {
+    return false;
+  }
+}
+
+/** Takes away the rings laid ahead of a mission alarm's next ring. One already ringing stays owed. */
+export async function disarmNativeMissionBackups(key: string): Promise<boolean> {
+  const disarm = nativeModule?.disarmMissionBackups;
+  if (!nativeModule || typeof disarm !== 'function') return false;
+  try {
+    return (await disarm.call(nativeModule, key)) === true;
   } catch {
     return false;
   }

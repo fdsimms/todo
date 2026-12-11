@@ -6490,6 +6490,8 @@ const TaskItemRow = React.memo(function TaskItem({
       {mountWhenPicker && (
         <WhenPicker
           visible={whenPickerOpen}
+          // Rescheduling moves a task forward; a past day isn't a place to move it.
+          allowPast={false}
           // The effective date, not the stored one: a pushed recurring task
           // keeps its dueDate as the grid's anchor (see onConfirm), so opening
           // the picker on that would highlight the day it repeats on rather

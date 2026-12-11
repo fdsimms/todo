@@ -581,6 +581,7 @@ export function ProjectPullSheet({ visible, scopeProjectIds, landOnDayKey, onOpe
 
       <WhenPicker
         visible={pickerTarget !== null}
+        allowPast={false}
         value={pickerTarget ? destinationFor(pickerTarget.task, pickerTarget.proposal).date : null}
         title="Schedule for"
         showTimeOfDay={false}

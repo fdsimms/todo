@@ -47,6 +47,7 @@ import {
   originCandidates,
   travelOriginFor,
   travelOriginForEvent,
+  TRAVEL_ORIGIN_CUSTOM,
   travelOriginPickerOptions,
   travelOriginPickKey,
   TRAVEL_ORIGIN_PHONE,
@@ -777,5 +778,52 @@ describe('travelPrefEventOf', () => {
 
   it('names the first holder of the key when copies are not merged', () => {
     expect(travelPrefEventOf(key, [first, second], NOW, {}, false, [])?.id).toBe('a');
+  });
+});
+
+describe('an address picked for one event', () => {
+  const home: SavedPlace = { id: 'home', name: 'Home', text: '1 Home St', latitude: 40.7128, longitude: -74.006, moodTag: false };
+  const address = { name: '156 William St', text: '156 William St, New York, NY', latitude: 40.709, longitude: -74.006 };
+  const prefs = (originPlaceId: string | null, originCustom?: unknown) =>
+    parseTravelEventPrefs({ 'evt-1': { mode: null, arriveEarlyMinutes: 5, originPlaceId, originCustom } });
+
+  it('starts the trip from the address, over the Settings starting point', () => {
+    const origin = travelOriginForEvent('evt-1', prefs(TRAVEL_ORIGIN_CUSTOM, address), 'home', [home]);
+    expect(origin).toEqual({ name: '156 William St', latitude: 40.709, longitude: -74.006 });
+  });
+
+  it('is dropped when the pick is not the custom one, so a stale address is never used', () => {
+    const parsed = prefs('home', address);
+    expect(parsed['evt-1'].originCustom).toBeUndefined();
+    expect(travelOriginForEvent('evt-1', parsed, null, [home])?.name).toBe('Home');
+  });
+
+  it('follows Settings when the custom pick has no readable address', () => {
+    expect(prefs(TRAVEL_ORIGIN_CUSTOM)['evt-1'].originPlaceId).toBeNull();
+    expect(prefs(TRAVEL_ORIGIN_CUSTOM, { ...address, latitude: 'x' })['evt-1'].originPlaceId).toBeNull();
+    expect(prefs(TRAVEL_ORIGIN_CUSTOM, { ...address, longitude: 400 })['evt-1'].originCustom).toBeUndefined();
+    expect(travelOriginForEvent('evt-1', prefs(TRAVEL_ORIGIN_CUSTOM), 'home', [home])?.name).toBe('Home');
+  });
+
+  it('survives a round trip through the stored JSON', () => {
+    const once = prefs(TRAVEL_ORIGIN_CUSTOM, address);
+    expect(parseTravelEventPrefs(JSON.stringify(once))).toEqual(once);
+  });
+
+  it('lists the address as its own row and selects it', () => {
+    const rows = travelOriginPickerOptions(null, [home], address);
+    expect(rows[rows.length - 1]).toEqual({ key: TRAVEL_ORIGIN_CUSTOM, label: '156 William St' });
+    expect(travelOriginPickKey(TRAVEL_ORIGIN_CUSTOM, [home], address)).toBe(TRAVEL_ORIGIN_CUSTOM);
+    expect(travelOriginPickerOptions(null, [home], null).some(r => r.key === TRAVEL_ORIGIN_CUSTOM)).toBe(false);
+  });
+
+  it('reads a custom pick with no address held as the Settings default', () => {
+    expect(travelOriginPickKey(TRAVEL_ORIGIN_CUSTOM, [home], null)).toBe('default');
+  });
+
+  it('estimates under the address pin, so a new address asks Apple Maps again', () => {
+    const a = travelOriginForEvent('evt-1', prefs(TRAVEL_ORIGIN_CUSTOM, address), null, []);
+    const b = travelOriginForEvent('evt-1', prefs(TRAVEL_ORIGIN_CUSTOM, { ...address, latitude: 40.8 }), null, []);
+    expect(travelOriginKey(a)).not.toBe(travelOriginKey(b));
   });
 });

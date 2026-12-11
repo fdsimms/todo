@@ -26,6 +26,8 @@ jest.mock('react-native', () => ({
 // behavior that reads it, and reset it in afterEach.
 let mockAlarmKitAvailable = false;
 jest.mock('todo-alarmkit-bridge', () => ({
+  armNativeMissionBackups: jest.fn().mockResolvedValue(true),
+  disarmNativeMissionBackups: jest.fn().mockResolvedValue(true),
   isAlarmKitAvailable: jest.fn(() => mockAlarmKitAvailable),
   requestAlarmAuthorization: jest.fn().mockResolvedValue('authorized'),
   scheduleNativeAlarm: jest.fn().mockResolvedValue(true),
@@ -149,7 +151,7 @@ import {
   syncExperimentNotices,
 } from '../utils/notifications';
 import { registerLockedProjectSource } from '../utils/projectLock';
-import { scheduleNativeAlarm, cancelNativeAlarm } from 'todo-alarmkit-bridge';
+import { scheduleNativeAlarm, cancelNativeAlarm, armNativeMissionBackups, disarmNativeMissionBackups } from 'todo-alarmkit-bridge';
 import { setDemoModeActive } from '../utils/demoState';
 import type { EventReminder } from '../utils/eventReminders';
 import type { RecipeStepTimer, RestTimer, Shop } from '../types';
@@ -450,6 +452,26 @@ describe('scheduleTaskReminder', () => {
     expect(Notifications.cancelScheduledNotificationAsync).toHaveBeenCalledWith('task-alarm');
   });
 
+  it('lays the backup rings after the first ring of a task alarm with a mission', async () => {
+    mockAlarmKitAvailable = true;
+    await scheduleTaskReminder(makeTask({
+      id: 'pushy', title: 'Get up', reminderTime: FUTURE, reminderKind: 'alarm', alarmSound: 'chime',
+      mission: { kind: 'pushups', count: 10 },
+    }));
+    expect(armNativeMissionBackups).toHaveBeenCalledWith(
+      { key: 'task:pushy', kind: 'pushups', count: 10, title: 'Get up', buttonLabel: 'Pushups' },
+      new Date(FUTURE), taskAlarmUuid('pushy', 0), 'dundundun-chime.caf');
+  });
+
+  it('takes the backup rings away from a task alarm without a mission, and from a cancelled reminder', async () => {
+    mockAlarmKitAvailable = true;
+    await scheduleTaskReminder(makeTask({ id: 'calm', reminderTime: FUTURE, reminderKind: 'alarm' }));
+    await cancelTaskReminder('pushy');
+    expect(armNativeMissionBackups).not.toHaveBeenCalled();
+    expect(disarmNativeMissionBackups).toHaveBeenCalledWith('task:calm');
+    expect(disarmNativeMissionBackups).toHaveBeenCalledWith('task:pushy');
+  });
+
   it('schedules an alarm id AlarmKit can actually parse as a UUID', async () => {
     mockAlarmKitAvailable = true;
     await scheduleTaskReminder(makeTask({ id: 'm1a2b3c4d5e6f', reminderTime: FUTURE, reminderKind: 'alarm' }));
@@ -532,12 +554,20 @@ describe('scheduleCompletionTimer', () => {
     expect(Notifications.scheduleNotificationAsync).not.toHaveBeenCalled();
   });
 
-  it('uses completionTimerNote as the body when set', async () => {
+  it('uses completionTimerEndNote as the body when set', async () => {
     await scheduleCompletionTimer(
-      makeTask({ completionTimerMinutes: 120, completionTimerNote: "Don't eat for 2 hours" })
+      makeTask({ completionTimerMinutes: 120, completionTimerNote: "Don't eat for 2 hours", completionTimerEndNote: 'You can eat now' })
     );
     const arg = (Notifications.scheduleNotificationAsync as jest.Mock).mock.calls[0][0];
-    expect(arg.content.body).toBe("Don't eat for 2 hours");
+    expect(arg.content.body).toBe('You can eat now');
+  });
+
+  it('does not use the countdown note as the end body', async () => {
+    await scheduleCompletionTimer(
+      makeTask({ title: 'Iron', completionTimerMinutes: 120, completionTimerNote: "Don't eat for 2 hours", completionTimerEndNote: null })
+    );
+    const arg = (Notifications.scheduleNotificationAsync as jest.Mock).mock.calls[0][0];
+    expect(arg.content.body).not.toContain("Don't eat");
   });
 
   it('falls back to the generic body when no note is set', async () => {

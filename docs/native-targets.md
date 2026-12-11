@@ -128,6 +128,12 @@ the two runs compare exactly, which is how to prove a refactor left a target unc
   (`.ics`) file is the reason it is there, so the row also appears when a PDF is shared, and
   `ShareViewController` answers that with a plain "didn't include" card. `SharedCalendarQueue`
   refuses anything that isn't text containing `BEGIN:VCALENDAR`.
+- **A file shared to open in dundundun is a document type, not the share extension.** app.json
+  declares audio (`public.audio`) in `CFBundleDocumentTypes`, so dundundun appears in the app row of
+  another app's share sheet for an audio file and opens with it: iOS copies the file into
+  Documents/Inbox (`LSSupportsOpeningDocumentsInPlace` is false) and hands over a `file://` link, which
+  `useTaskDeepLinks` sends to `openedAlarmSound.ts`. Unlike the extension, the app is opened, so
+  nothing waits in the App Group. Calendar events (`public.calendar-event`) are a second document type: `isOpenedFileUrl` leaves a `.ics` link alone, and `openInAppUrl` sends it to `sharedCalendarFiles.ts`.
 - **A share extension cannot open its containing app.** `NSExtensionContext.open(_:)` is not
   available to this extension point, so anything the app has to do — here, fetching the page and
   running the extraction — has to wait for the app to be opened some other way. The extension

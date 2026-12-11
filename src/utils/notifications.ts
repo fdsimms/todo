@@ -33,7 +33,10 @@ import { useTransitStore } from '../store/useTransitStore';
 import { travelDisruptionNote } from './travelTasks';
 import { headsUpNotice } from './transitHeadsUpNotice';
 import { nudgeReminderPastMeeting } from './reminderNudge';
-import { isAlarmKitAvailable, requestAlarmAuthorization, scheduleNativeAlarm, cancelNativeAlarm } from 'todo-alarmkit-bridge';
+import {
+  isAlarmKitAvailable, requestAlarmAuthorization, scheduleNativeAlarm, cancelNativeAlarm,
+  armNativeMissionBackups, disarmNativeMissionBackups,
+} from 'todo-alarmkit-bridge';
 import { ALARM_MAX_RINGS, alarmChainIds, alarmChainTimes, stepTimerAlarmUuid, taskAlarmUuid } from './alarmChain';
 import { isDemoModeActive } from './demoState';
 import { experimentNoticeContent, experimentNoticeDayKey } from './experiments';
@@ -46,7 +49,7 @@ import { resolveActiveTrip } from './activeTrip';
 import type { Shop } from '../types';
 import type { EventReminder } from './eventReminders';
 import { reminderTriggerDate } from './eventReminders';
-import { hasMission, nativeMissionForTask } from './missions';
+import { hasMission, missionKeyForTask, nativeMissionForTask } from './missions';
 import { soundFileForAlarm } from './alarmSoundDevice';
 import { parseSoundPool, pickFromPool, seededRandom } from './alarmSounds';
 
@@ -70,9 +73,9 @@ function usesAlarmKit(task: Task): boolean {
  * alert, and where that isn't available the honest degrade is one reminder.
  */
 function ringCountFor(task: Task): number {
-  // A task with a mission rings once: its Stop brings it back every 15
-  // seconds until the mission is done (missions.ts), which makes the
-  // pre-laid chain a second loop on top of the first.
+  // A task with a mission rings once: the rings laid after it bring it back
+  // until the mission is done (missions.ts), which makes the pre-laid chain a
+  // second loop on top of that one.
   if (hasMission(task)) return 1;
   return task.reminderKind === 'persistent' && usesAlarmKit(task) ? ALARM_MAX_RINGS : 1;
 }
@@ -371,10 +374,21 @@ export async function scheduleTaskReminder(task: Task): Promise<void> {
       // it back until the mission is done (see missions.ts).
       await scheduleNativeAlarm(taskAlarmUuid(task.id, i), times[i], title, nativeMissionForTask(task), sound);
     }
+    // And the rings that follow the first, every 30 seconds until the
+    // mission is done, so it comes back with nothing pressed (missions.ts).
+    // They ignore quiet hours the way a re-armed ring always has: a mission
+    // ring that has started ends with the mission.
+    const mission = nativeMissionForTask(task);
+    if (mission && times.length > 0 && !isWithinQuietHours(times[0], qStart, qEnd)) {
+      await armNativeMissionBackups(mission, times[0], taskAlarmUuid(task.id, 0), sound);
+    } else {
+      await disarmNativeMissionBackups(missionKeyForTask(task.id));
+    }
     return;
   }
 
   await cancelAlarmChain(task.id);
+  await disarmNativeMissionBackups(missionKeyForTask(task.id));
   await Notifications.cancelScheduledNotificationAsync(task.id).catch(() => {});
   await Notifications.scheduleNotificationAsync({
     identifier: task.id,
@@ -418,6 +432,7 @@ async function cancelAlarmChain(taskId: string): Promise<void> {
 export async function cancelTaskReminder(taskId: string): Promise<void> {
   await Notifications.cancelScheduledNotificationAsync(taskId).catch(() => {});
   await cancelAlarmChain(taskId);
+  await disarmNativeMissionBackups(missionKeyForTask(taskId));
 }
 
 // Its own identifier namespace, distinct from the bare task id
@@ -446,7 +461,7 @@ export async function scheduleCompletionTimer(task: Task, completedAt: Date = ne
       title: maskedOutsideApp(task.projectId, displayTitleFor(task) || 'Task timer', 'Task timer'),
       body: maskedOutsideApp(
         task.projectId,
-        task.completionTimerNote || `“${displayTitleFor(task) || task.title}” timer is up.`,
+        task.completionTimerEndNote || `“${displayTitleFor(task) || task.title}” timer is up.`,
         'Your timer is up.',
       ),
       data: { taskId: task.id, completionTimer: true },
