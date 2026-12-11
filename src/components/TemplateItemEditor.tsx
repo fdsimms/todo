@@ -299,6 +299,7 @@ export function TemplateItemEditor({ visible, templateId, templateName, item, in
   const [estimatedMinutes, setEstimatedMinutes] = useState<number | null>(null);
   const [completionTimerMinutes, setCompletionTimerMinutes] = useState<number | null>(null);
   const [completionTimerNote, setCompletionTimerNote] = useState<string | null>(null);
+  const [completionTimerEndNote, setCompletionTimerEndNote] = useState<string | null>(null);
   const [medicationName, setMedicationName] = useState<string | null>(null);
   // The typed string, parsed once on save — same call TaskEditor makes, so a
   // half-typed "2." isn't thrown away mid-keystroke.
@@ -414,6 +415,7 @@ export function TemplateItemEditor({ visible, templateId, templateName, item, in
     setEstimatedMinutes(item?.estimatedMinutes ?? draft?.estimatedMinutes ?? null);
     setCompletionTimerMinutes(item?.completionTimerMinutes ?? draft?.completionTimerMinutes ?? null);
     setCompletionTimerNote(item?.completionTimerNote ?? draft?.completionTimerNote ?? null);
+    setCompletionTimerEndNote(item?.completionTimerEndNote ?? draft?.completionTimerEndNote ?? null);
     setMedicationName(item?.medicationName ?? draft?.medicationName ?? null);
     {
       const seeded = item?.medicationAmount ?? draft?.medicationAmount ?? null;
@@ -733,6 +735,7 @@ export function TemplateItemEditor({ visible, templateId, templateName, item, in
       estimatedMinutes,
       completionTimerMinutes,
       completionTimerNote,
+      completionTimerEndNote,
       medicationName: resolveMedicationName(),
       // Both halves dropped unless there is a name to attach them to and a
       // unit to read the number in — the same pairing TaskEditor saves.
@@ -2950,7 +2953,7 @@ export function TemplateItemEditor({ visible, templateId, templateName, item, in
           <CollapsibleField
             label="Completion timer"
             summary={completionTimerMinutes !== null
-              ? [`${formatDuration(completionTimerMinutes)} after completing`, completionTimerNote || null].filter(Boolean).join(': ')
+              ? [`${formatDuration(completionTimerMinutes)} after completing`, completionTimerEndNote || completionTimerNote || null].filter(Boolean).join(': ')
               : undefined}
             hint="Offers to set a reminder this long after a task made from this item is completed, such as a two-hour wait before eating."
             expanded={fieldOpen('completionTimer')}
@@ -2970,7 +2973,7 @@ export function TemplateItemEditor({ visible, templateId, templateName, item, in
             />
             {completionTimerMinutes !== null && (
               <>
-                <FieldLabel inCard>Reminder note</FieldLabel>
+                <FieldLabel inCard>While it counts down</FieldLabel>
                 <TextField
                   style={[styles.fieldBox, styles.medicationAmountInput]}
                   value={completionTimerNote ?? ''}
@@ -2979,7 +2982,18 @@ export function TemplateItemEditor({ visible, templateId, templateName, item, in
                   placeholderTextColor={colors.textTertiary}
                   maxLength={COMPLETION_TIMER_NOTE_MAX_LENGTH}
                   returnKeyType="done"
-                  accessibilityLabel="What this reminder is for"
+                  accessibilityLabel="Note shown while the timer counts down"
+                />
+                <FieldLabel inCard>When it ends</FieldLabel>
+                <TextField
+                  style={[styles.fieldBox, styles.medicationAmountInput]}
+                  value={completionTimerEndNote ?? ''}
+                  onChangeText={text => setCompletionTimerEndNote(text || null)}
+                  placeholder="e.g. You can eat now"
+                  placeholderTextColor={colors.textTertiary}
+                  maxLength={COMPLETION_TIMER_NOTE_MAX_LENGTH}
+                  returnKeyType="done"
+                  accessibilityLabel="Note shown in the reminder when the timer ends"
                 />
               </>
             )}

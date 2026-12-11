@@ -3941,6 +3941,7 @@ parsed
       </View>
       <WhenPicker
         visible={whenPickerVisible}
+        allowPast={false}
         value={dueDate}
         timeSegments={timeSegments}
         projectAnchor={projectDateAnchor(projects.find(p => p.id === (intoProjectId ?? projectId)), getLogicalToday())}

@@ -461,7 +461,7 @@ export async function scheduleCompletionTimer(task: Task, completedAt: Date = ne
       title: maskedOutsideApp(task.projectId, displayTitleFor(task) || 'Task timer', 'Task timer'),
       body: maskedOutsideApp(
         task.projectId,
-        task.completionTimerNote || `“${displayTitleFor(task) || task.title}” timer is up.`,
+        task.completionTimerEndNote || `“${displayTitleFor(task) || task.title}” timer is up.`,
         'Your timer is up.',
       ),
       data: { taskId: task.id, completionTimer: true },

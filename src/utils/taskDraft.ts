@@ -429,6 +429,7 @@ export function newTaskFromDraft(
     healthFollowGoal: draft.healthFollowGoal ?? false,
     completionTimerMinutes: draft.completionTimerMinutes ?? null,
     completionTimerNote: draft.completionTimerNote ?? null,
+    completionTimerEndNote: draft.completionTimerEndNote ?? null,
     completionTimerStartedAt: null,
     mission: normalizeMission(draft.mission),
     alarmSound: parseAlarmSound(draft.alarmSound ?? null),

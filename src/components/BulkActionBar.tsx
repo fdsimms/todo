@@ -613,6 +613,7 @@ export function BulkActionBar({
 
       <WhenPicker
         visible={whenVisible}
+        allowPast={false}
         value={null}
         onConfirm={handleConfirmWhen}
         onClear={() => { setWhenVisible(false); holdUntilSheetGone(() => onSetWhen(null, [])); }}

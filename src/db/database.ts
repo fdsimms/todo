@@ -2364,6 +2364,9 @@ function runInitDatabase(): void {
     // Null on every existing row: a completion timer with no note falls back
     // to the generic notification body. See Task.completionTimerNote.
     'ALTER TABLE tasks ADD COLUMN completion_timer_note TEXT',
+    // Null on every existing row: the notification when a completion timer
+    // ends falls back to the generic body. See Task.completionTimerEndNote.
+    'ALTER TABLE tasks ADD COLUMN completion_timer_end_note TEXT',
     // Null on every existing row: no completion timer is running until one is
     // started. See Task.completionTimerStartedAt.
     'ALTER TABLE tasks ADD COLUMN completion_timer_started_at TEXT',
@@ -5470,6 +5473,7 @@ function rowToTask(row: Record<string, unknown>): Task {
     templateId: typeof row.template_id === 'string' && row.template_id !== '' ? row.template_id : null,
     experimentId: typeof row.experiment_id === 'string' && row.experiment_id !== '' ? row.experiment_id : null,
     completionTimerNote: (row.completion_timer_note as string | null) ?? null,
+    completionTimerEndNote: (row.completion_timer_end_note as string | null) ?? null,
     completionTimerStartedAt: (row.completion_timer_started_at as string | null) ?? null,
     // Narrowed the same way healthMetric above is: an unrecognized column value
     // reads as "not logging", the safe answer for a row this build can't place.
@@ -5612,7 +5616,7 @@ function insertTaskRow(task: Task): void {
       quota_interval_minutes, quota_reminders, quota_started_at, quota_always_visible, follow_water_target, quota_period,
       rotation_enabled, rotation_items, rotation_log, rotation_period_start, rotation_last_done, location,
       prior_best_streak, reminder_time_anchor, reminder_utc_offset_minutes, polarity, slip_count, slip_date,
-      health_metric, health_target, health_follow_goal, completion_timer_minutes, completion_timer_note, completion_timer_started_at, log_health_metric, log_health_amount,
+      health_metric, health_target, health_follow_goal, completion_timer_minutes, completion_timer_note, completion_timer_end_note, completion_timer_started_at, log_health_metric, log_health_amount,
       penalty_minutes, penalty_cutoff_time, penalty_fired_at, penalty_credited_at, gates_apps,
       medication_name, medication_amount, medication_unit, log_meal_slot,
       estimate_before_timing, waiting_on_person_since, waiting_follow_up_declined_at,
@@ -5622,7 +5626,7 @@ function insertTaskRow(task: Task): void {
       quota_ramp_step, quota_ramp_every, quota_ramp_goal, quota_ramp_hits, streak_counts_units, log_saved_meal_id, coins_per_tap, log_meal_slot_by_time, quota_place_ids, gate_group_id, workout_routine_id, workout_program_id, generated_ready_at,
       slot_in, slot_decided_on, slot_waiting_since, quota_rest_after_log, quota_logged_day_key, quota_tap_times, medication_extras, attachments, reminder_place_id, reminder_place_on,
       mission, alarm_sound, alarm_link, alarm_link_leaves_open, alarm_sound_pool, template_id, experiment_id, quota_countdown_seconds, log_saved_meal_servings
-    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
     [
       task.id, task.title, task.notes, task.completed ? 1 : 0,
       task.completedAt, task.createdAt, task.seenAt, task.dueDate, task.deadline, task.deadlineOffsetDays ?? null, task.deadlineMonthDay ?? null, task.deadlineTime ?? null, task.deferUntil,
@@ -5715,6 +5719,7 @@ function insertTaskRow(task: Task): void {
       task.healthFollowGoal ? 1 : 0,
       task.completionTimerMinutes ?? null,
       task.completionTimerNote ?? null,
+      task.completionTimerEndNote ?? null,
       task.completionTimerStartedAt ?? null,
       task.logHealthMetric ?? null,
       task.logHealthAmount ?? null,
@@ -5813,7 +5818,7 @@ const TASK_UPDATE_SET = `
       quota_interval_minutes=?, quota_reminders=?, quota_started_at=?, quota_always_visible=?, follow_water_target=?, quota_period=?,
       rotation_enabled=?, rotation_items=?, rotation_log=?, rotation_period_start=?, rotation_last_done=?, location=?,
       prior_best_streak=?, reminder_time_anchor=?, reminder_utc_offset_minutes=?, polarity=?, slip_count=?, slip_date=?,
-      health_metric=?, health_target=?, health_follow_goal=?, completion_timer_minutes=?, completion_timer_note=?, completion_timer_started_at=?, log_health_metric=?, log_health_amount=?,
+      health_metric=?, health_target=?, health_follow_goal=?, completion_timer_minutes=?, completion_timer_note=?, completion_timer_end_note=?, completion_timer_started_at=?, log_health_metric=?, log_health_amount=?,
       penalty_minutes=?, penalty_cutoff_time=?, penalty_fired_at=?, penalty_credited_at=?, gates_apps=?,
       medication_name=?, medication_amount=?, medication_unit=?, log_meal_slot=?,
       estimate_before_timing=?, waiting_on_person_since=?, waiting_follow_up_declined_at=?,
@@ -5919,6 +5924,7 @@ function taskUpdateValues(task: Task) {
     task.healthFollowGoal ? 1 : 0,
     task.completionTimerMinutes ?? null,
     task.completionTimerNote ?? null,
+    task.completionTimerEndNote ?? null,
     task.completionTimerStartedAt ?? null,
     task.logHealthMetric ?? null,
     task.logHealthAmount ?? null,

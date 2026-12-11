@@ -554,12 +554,20 @@ describe('scheduleCompletionTimer', () => {
     expect(Notifications.scheduleNotificationAsync).not.toHaveBeenCalled();
   });
 
-  it('uses completionTimerNote as the body when set', async () => {
+  it('uses completionTimerEndNote as the body when set', async () => {
     await scheduleCompletionTimer(
-      makeTask({ completionTimerMinutes: 120, completionTimerNote: "Don't eat for 2 hours" })
+      makeTask({ completionTimerMinutes: 120, completionTimerNote: "Don't eat for 2 hours", completionTimerEndNote: 'You can eat now' })
     );
     const arg = (Notifications.scheduleNotificationAsync as jest.Mock).mock.calls[0][0];
-    expect(arg.content.body).toBe("Don't eat for 2 hours");
+    expect(arg.content.body).toBe('You can eat now');
+  });
+
+  it('does not use the countdown note as the end body', async () => {
+    await scheduleCompletionTimer(
+      makeTask({ title: 'Iron', completionTimerMinutes: 120, completionTimerNote: "Don't eat for 2 hours", completionTimerEndNote: null })
+    );
+    const arg = (Notifications.scheduleNotificationAsync as jest.Mock).mock.calls[0][0];
+    expect(arg.content.body).not.toContain("Don't eat");
   });
 
   it('falls back to the generic body when no note is set', async () => {

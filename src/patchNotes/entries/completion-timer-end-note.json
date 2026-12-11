@@ -1,0 +1,4 @@
+{
+  "message": "A completion timer can now have its own message for when it ends (for example \"You can eat now\"), separate from the note shown while it counts down",
+  "date": "2026-12-11"
+}
