@@ -106,6 +106,52 @@ describe('useAlarmStore', () => {
     expect(mockInstall).not.toHaveBeenCalled();
   });
 
+  it('adds a sound from a file another app opened, named after the file', async () => {
+    const result = await useAlarmStore.getState().addOpenedSound('file:///Inbox/Rise%20(Chorus).m4a', 'Rise (Chorus).m4a', NOW);
+    expect(result).toMatchObject({ status: 'ok', sound: { name: 'Rise (Chorus)' } });
+    expect(result.status === 'ok' && result.replaced).toBeFalsy();
+    const sound = useAlarmStore.getState().sounds[0];
+    expect(mockInstall).toHaveBeenCalledWith('file:///Inbox/Rise%20(Chorus).m4a', `custom:${sound.id}`);
+    expect(JSON.parse(mockSettings.alarmSounds)).toEqual([sound]);
+  });
+
+  it('replaces the file of a sound with the same name, keeping its id', async () => {
+    const first = await useAlarmStore.getState().addOpenedSound('file:///Inbox/a.m4a', 'Rise (Chorus).m4a', NOW);
+    if (first.status !== 'ok') throw new Error('add failed');
+    const again = await useAlarmStore.getState().addOpenedSound('file:///Inbox/b.m4a', 'Rise (Chorus).m4a', NOW);
+    expect(again).toEqual({ status: 'ok', sound: first.sound, replaced: true });
+    expect(useAlarmStore.getState().sounds).toEqual([first.sound]);
+    expect(mockInstall).toHaveBeenLastCalledWith('file:///Inbox/b.m4a', `custom:${first.sound.id}`);
+  });
+
+  it('adds it back as new when the sound it replaced was deleted during the install', async () => {
+    const first = await useAlarmStore.getState().addOpenedSound('file:///Inbox/a.m4a', 'Rise.m4a', NOW);
+    if (first.status !== 'ok') throw new Error('add failed');
+    mockInstall.mockImplementationOnce(async () => {
+      useAlarmStore.getState().deleteSound(first.sound.id);
+      return true;
+    });
+    const again = await useAlarmStore.getState().addOpenedSound('file:///Inbox/b.m4a', 'Rise.m4a', NOW);
+    expect(again).toEqual({ status: 'ok', sound: first.sound });
+    expect(useAlarmStore.getState().sounds).toEqual([first.sound]);
+  });
+
+  it('keeps nothing when an opened file can’t be converted, and leaves the sound it would replace', async () => {
+    const first = await useAlarmStore.getState().addOpenedSound('file:///Inbox/a.m4a', 'Rise.m4a', NOW);
+    mockInstall.mockResolvedValueOnce(false);
+    expect(await useAlarmStore.getState().addOpenedSound('file:///Inbox/b.pdf', 'Rise.pdf', NOW)).toEqual({ status: 'failed' });
+    expect(useAlarmStore.getState().sounds).toEqual([first.status === 'ok' && first.sound]);
+    mockInstall.mockResolvedValueOnce(false);
+    expect(await useAlarmStore.getState().addOpenedSound('file:///Inbox/c.pdf', 'Other.pdf', NOW)).toEqual({ status: 'failed' });
+    expect(useAlarmStore.getState().sounds).toHaveLength(1);
+  });
+
+  it('adds no opened sound in demo mode', async () => {
+    mockDemo = true;
+    expect(await useAlarmStore.getState().addOpenedSound('file:///Inbox/a.m4a', 'a.m4a', NOW)).toEqual({ status: 'canceled' });
+    expect(mockInstall).not.toHaveBeenCalled();
+  });
+
   it('deleting a sound puts the alarms that used it back on the default', async () => {
     mockPick = { status: 'ok', uri: 'file:///cache/a.mp3', fileName: 'a.mp3' };
     const result = await useAlarmStore.getState().importSound(NOW);

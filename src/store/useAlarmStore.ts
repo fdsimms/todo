@@ -48,7 +48,8 @@ export interface AlarmInput extends Partial<AlarmSetup> {
 }
 
 export type ImportSoundResult =
-  | { status: 'ok'; sound: AlarmSoundFile }
+  /** `replaced`: an opened file took the place of an imported sound with its name (`addOpenedSound`). */
+  | { status: 'ok'; sound: AlarmSoundFile; replaced?: boolean }
   | { status: 'canceled' }
   | { status: 'failed' };
 
@@ -115,6 +116,13 @@ interface AlarmStore {
   lastQuickSetup: () => AlarmSetup & { soundPool: string[] };
   /** Picks an audio file from Files and installs it as a sound alarms can ring with. */
   importSound: (now?: Date) => Promise<ImportSoundResult>;
+  /**
+   * Installs an audio file another app opened dundundun with (a song shared
+   * from Tinpan) as a sound alarms can ring with. One with the same name as an
+   * imported sound replaces that sound's file and keeps its id, so sharing a
+   * song again after changing it updates every alarm that rings with it.
+   */
+  addOpenedSound: (uri: string, fileName: string, now?: Date) => Promise<ImportSoundResult>;
   /** Deletes an imported sound; alarms that rang with it go back to the default. */
   deleteSound: (id: string) => void;
   /**
@@ -250,6 +258,25 @@ export const useAlarmStore = create<AlarmStore>((set, get) => ({
     if (picked.status !== 'ok') return picked;
     const sound: AlarmSoundFile = { id: generateId(), name: soundNameFromFile(picked.fileName), addedAt: now.toISOString() };
     if (!(await installImportedSound(picked.uri, customSoundRef(sound.id)))) return { status: 'failed' };
+    const sounds = [...get().sounds, sound];
+    dbSetSetting(ALARM_SOUNDS_SETTING, JSON.stringify(sounds));
+    set({ sounds });
+    return { status: 'ok', sound };
+  },
+
+  async addOpenedSound(uri, fileName, now = new Date()) {
+    // Same reason as importSound. The link that brings one is held for the
+    // demo's length (demoHold.ts), so this only guards a direct call.
+    if (isDemoModeActive()) return { status: 'canceled' };
+    const name = soundNameFromFile(fileName);
+    const existing = get().sounds.find(s => s.name === name);
+    const sound: AlarmSoundFile = existing ?? { id: generateId(), name, addedAt: now.toISOString() };
+    // The native install converts into a temporary file and only then
+    // replaces, so a file that fails leaves the sound it would have replaced.
+    if (!(await installImportedSound(uri, customSoundRef(sound.id)))) return { status: 'failed' };
+    // Read again after the await: the sound it replaced may have been deleted
+    // meanwhile, and then this one is added back as new.
+    if (get().sounds.some(s => s.id === sound.id)) return { status: 'ok', sound, replaced: true };
     const sounds = [...get().sounds, sound];
     dbSetSetting(ALARM_SOUNDS_SETTING, JSON.stringify(sounds));
     set({ sounds });

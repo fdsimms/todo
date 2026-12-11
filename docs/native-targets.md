@@ -123,6 +123,12 @@ the two runs compare exactly, which is how to prove a refactor left a target unc
   `NSExtensionActivationSupportsWebURLWithMaxCount` misses every app that shares a page as a
   *string* with the link inside it, which is common; matching text as well means the extension
   has to run a link detector over what it's handed and be prepared to find nothing.
+- **A file shared to open in dundundun is a document type, not the share extension.** app.json
+  declares audio (`public.audio`) in `CFBundleDocumentTypes`, so dundundun appears in the app row of
+  another app's share sheet for an audio file and opens with it: iOS copies the file into
+  Documents/Inbox (`LSSupportsOpeningDocumentsInPlace` is false) and hands over a `file://` link, which
+  `useTaskDeepLinks` sends to `openedAlarmSound.ts`. Unlike the extension, the app is opened, so
+  nothing waits in the App Group. A second document type would need `isOpenedFileUrl` to tell them apart.
 - **A share extension cannot open its containing app.** `NSExtensionContext.open(_:)` is not
   available to this extension point, so anything the app has to do — here, fetching the page and
   running the extraction — has to wait for the app to be opened some other way. The extension
