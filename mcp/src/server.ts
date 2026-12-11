@@ -133,6 +133,7 @@ import { MAX_DELETE, deleteTag, deleteTasks, duplicateTask, renameTag, setComple
 import { MAX_BATCH, MAX_QUICK_ADD, batchUpdateTasks, planDay, quickAdd, rebalanceWeek, type BatchChange } from './agentTools';
 import { SERVER_ICONS } from './serverIcon';
 import { HELD_RELEASE_WORDS } from '../../src/utils/foodHold';
+import { ESTIMATE_FIELD_MAX_LENGTH } from '../../src/utils/nutritionEstimate';
 import { generateId } from '../../src/utils/id';
 
 const COOKWARE_TYPE = z.enum(['Pots', 'Pans', 'Baking', 'Bowls', 'Mixing bowls', 'Plates', 'Glasses', 'Other']);
@@ -2306,7 +2307,7 @@ function registerWriteTools(
 
   /** The parts of an estimated meal. The app reads each one as it reads the total, and drops what it cannot. */
   const breakdownSchema = z
-    .array(z.object({ label: z.string().min(1), amounts: z.record(z.number().nonnegative()) }))
+    .array(z.object({ label: z.string().min(1).describe(`At most ${ESTIMATE_FIELD_MAX_LENGTH} characters.`), amounts: z.record(z.number().nonnegative()) }))
     .max(12)
     .describe('The total split across what the description named, one line per thing, each with its own amounts. For every nutrient the lines must add up to the total. Skip for a single item.');
 
@@ -2314,7 +2315,7 @@ function registerWriteTools(
     'log_food',
     `Log something the person ate, with your estimate of its nutrition for the whole amount eaten. Amounts are keyed ${ESTIMATE_KEY_LIST.join(', ')}; leave out any you cannot estimate (absent is not zero). Vitamins and minerals are not estimated: a supplement's come from its label (set_supplement_nutrients). Without apply: true it only shows the figures as the app read them: show the person, and log it once they agree, since the app never stores an estimate nobody looked at. When the description names more than one thing (a drink, a pretzel and a dessert), also give a breakdown: one line per thing, each with its own amounts, adding up to the total for every nutrient (a breakdown that does not add up is refused). It is kept on the entry so the person can see what each part contributed; skip it for a single item. The entry is marked as estimated. It is not in Apple Health when this returns: the phone writes it there the next time the app is opened, if Health writing is on there, so never say it is already in Health. It is held by default: it counts in their day but is not written to Health until they confirm it on the phone, or ${HELD_RELEASE_WORDS} passes. Pass hold: false only when the person says it is already eaten and the amount is final.`,
     {
-      label: z.string().min(1),
+      label: z.string().min(1).describe(`The entry's name, at most ${ESTIMATE_FIELD_MAX_LENGTH} characters; a longer one is refused. Put the detail of a meal with parts in breakdown.`),
       quantity: z.string().optional().describe('How much, as a number and one unit word, optionally "of" and one food: "1 piece", "2 slices", "1 bowl of pho". The phone asks "how many" from this when the person changes the amount, so keep sizes, weights and brand words out of it (they go in label). Default "1 serving".'),
       amounts: z.record(z.number().nonnegative()),
       breakdown: breakdownSchema.optional(),
@@ -2408,8 +2409,8 @@ function registerWriteTools(
         item: z.string().optional().describe('A catalog item id or name.'),
         boxId: z.string().optional().describe('One of the item\'s brands (get_grocery_item lists them as boxes).'),
         recipeId: z.string().optional().describe('A saved recipe, instead of item.'),
-        quantity: z.string().optional().describe('The amount, e.g. "2 tsp", "57 g", "2 cup", "1 serving".'),
-        label: z.string().optional().describe('The name it logs under. Defaults to the item (and brand) or recipe name; required for a described food.'),
+        quantity: z.string().optional().describe(`The amount, e.g. "2 tsp", "57 g", "2 cup", "1 serving". For a described food, at most ${ESTIMATE_FIELD_MAX_LENGTH} characters.`),
+        label: z.string().optional().describe(`The name it logs under. Defaults to the item (and brand) or recipe name; required for a described food, and at most ${ESTIMATE_FIELD_MAX_LENGTH} characters there.`),
         amounts: z.record(z.number()).optional().describe(`A described food\'s figures for the whole amount, keyed ${ESTIMATE_KEY_LIST.join(', ')}.`),
         extra: z.record(z.number()).optional().describe('Figures added to a catalog item\'s own, for what it is made up with (waterMl for the water it is stirred into).'),
         choice: z.string().optional().describe('Makes this food one option of an either/or: foods sharing a choice name ("Broth") are alternatives, and logging the meal logs only the one that was had. At least two foods need the name for it to be a choice.'),

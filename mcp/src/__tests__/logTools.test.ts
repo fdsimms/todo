@@ -218,6 +218,26 @@ describe('logFood', () => {
     expect(() => logFood(replica, { label: 'Tea', amounts: {} })).toThrow(/at least one amount/);
   });
 
+  it('refuses a name longer than the reader keeps, rather than saving it cut short', () => {
+    const long = 'Panera You Pick Two: half Caesar salad, half Toasted Caprese Focaccia, Asiago twists';
+    expect(long.length).toBeGreaterThan(80);
+    expect(() => logFood(replica, { label: long, amounts: { calorieKcal: 880 } })).toThrow(/80 characters at most, and the label is 84/);
+    expect(() => logFood(replica, {
+      label: 'Lunch', amounts: { calorieKcal: 880 },
+      breakdown: [{ label: 'Twists', amounts: { calorieKcal: 210 } }, { label: long, amounts: { calorieKcal: 670 } }],
+    })).toThrow(/breakdown line 2/);
+    // Exactly at the limit is kept whole.
+    const atLimit = 'x'.repeat(80);
+    expect(logFood(replica, { label: atLimit, amounts: { calorieKcal: 1 } }).label).toBe(atLimit);
+
+    const logged = logFood(replica, { label: 'Lunch', amounts: { calorieKcal: 600 }, apply: true });
+    expect(() => updateFoodEntry(replica, logged.id!, { amounts: { calorieKcal: 600 }, breakdown: [{ label: long, amounts: { calorieKcal: 600 } }] }))
+      .toThrow(/breakdown line 1/);
+    expect(() => saveMeal(replica, { name: 'Panera', foods: [{ label: long, amounts: { calorieKcal: 880 } }] }))
+      .toThrow(/Food 1: A food log name keeps 80/);
+    expect(replica.foodLogEntries('2000-01-01', '2100-01-01').find(e => e.id === logged.id)!.nutrition.breakdown).toBeUndefined();
+  });
+
   it('sends water to log_water rather than adding a row beside the day\'s water entry', () => {
     expect(() => logFood(replica, { label: 'Water', amounts: { waterMl: 250 }, apply: true })).toThrow(/log_water/);
     // A drink stating anything else is a food, not the day's water.

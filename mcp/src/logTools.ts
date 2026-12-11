@@ -24,6 +24,7 @@ import { getRecipe, type RecipeDetail } from './kitchenTools';
 // write.
 import { HELD_RELEASE_WORDS } from '../../src/utils/foodHold';
 import { savedMealAmounts } from '../../src/utils/foodLog';
+import { ESTIMATE_FIELD_MAX_LENGTH } from '../../src/utils/nutritionEstimate';
 import { describeProduct } from '../../src/utils/groceryProduct';
 import { itemByIdOrName } from './groceryTools';
 import { describeWater, waterToMl, type WaterUnit } from '../../src/utils/waterLog';
@@ -130,7 +131,28 @@ export interface LogFoodResult {
 const QUANTITY_ADVICE =
   'The app can ask "how many" when the person changes this amount only if quantity is a number and one unit word, optionally "of" and one food: "1 piece", "3 slices", "1 bowl of pho", "2 cups". Yours reads as a description, so the phone asks about servings (or a percent for several foods). Put sizes, weights and brand words in label or in a breakdown, not in quantity, and write it that way before logging with apply: true.';
 
+/**
+ * The app's estimate reader keeps only the first `ESTIMATE_FIELD_MAX_LENGTH`
+ * characters of a name, a quantity and a breakdown line, which is right for a
+ * model's reply on the phone and wrong here: an agent saw its preview come back
+ * cut and had no way to know why. Refused instead, with the limit, so the name
+ * the person agreed to is the name that is saved. Only the fields the reader
+ * actually cuts on each path are passed in.
+ */
+export function refuseLongEstimateText(fields: { label?: string; quantity?: string; breakdown?: { label: string }[] }): void {
+  const tooLong = (text: string | undefined) => (text?.trim().length ?? 0) > ESTIMATE_FIELD_MAX_LENGTH;
+  const problems: string[] = [];
+  if (tooLong(fields.label)) problems.push(`the label is ${fields.label!.trim().length} characters`);
+  if (tooLong(fields.quantity)) problems.push(`the quantity is ${fields.quantity!.trim().length} characters`);
+  fields.breakdown?.forEach((line, n) => {
+    if (tooLong(line.label)) problems.push(`breakdown line ${n + 1} ("${line.label.trim().slice(0, 30)}...") is ${line.label.trim().length} characters`);
+  });
+  if (problems.length === 0) return;
+  throw new Error(`A food log name keeps ${ESTIMATE_FIELD_MAX_LENGTH} characters at most, and ${problems.join(', ')}. Shorten ${problems.length === 1 ? 'it' : 'them'} and try again: put the detail in a breakdown line, or leave it out.`);
+}
+
 export function logFood(replica: Replica, input: LogFoodInput): LogFoodResult {
+  refuseLongEstimateText({ label: input.label, breakdown: input.breakdown });
   const at = atFrom(input.at);
   const read = replica.lib().nutritionEstimate.readNutritionEstimate({
     label: input.label, quantity: input.quantity ?? '', amounts: input.amounts, breakdown: input.breakdown, basis: 'typical', confidence: 'medium',
@@ -282,6 +304,8 @@ export function updateFoodEntry(
   id: string,
   patch: { label?: string; quantity?: string; amounts?: Record<string, number>; breakdown?: { label: string; amounts: Record<string, number> }[]; slot?: MealSlot | null; grams?: number },
 ) {
+  // The entry's own label and quantity are stored as given here; only the breakdown goes through the reader.
+  refuseLongEstimateText({ breakdown: patch.breakdown });
   const entry = replica.updateFoodEntry(id, patch);
   // A re-measured entry says what it came to, so the preview and the person
   // can check the figure the new amount produced.
@@ -433,6 +457,11 @@ function buildSavedMealItem(replica: Replica, food: SaveMealFood, n: number): Sa
   const label = food.label?.trim();
   const quantity = food.quantity?.trim() || '1 serving';
   if (!label || !amounts) throw new Error(`${where}: name a catalog item (item), a recipe (recipeId), or describe the food with a label and amounts.`);
+  try {
+    refuseLongEstimateText({ label, quantity });
+  } catch (e) {
+    throw new Error(`${where}: ${(e as Error).message}`);
+  }
   const stated = Object.keys(amounts);
   if (stated.length === 1 && stated[0] === 'waterMl') {
     throw new Error(`${where}: a food stating only water logs as the day's water entry. Put the water on the food it is mixed into as extra (extra: { waterMl: 240 }), or log it with log_water.`);
