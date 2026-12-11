@@ -10,12 +10,28 @@ import { normalizePushupCount, PUSHUP_DEFAULT_COUNT } from './pushupCounter';
  *
  * ## How a mission alarm keeps ringing
  *
- * iOS gives no app a way to hide an alarm's Stop button, so the loop is built
- * around it rather than against it. Pressing Stop on an alarm with a mission
- * runs the alarm's stop intent, which marks the mission pending and schedules
- * the next ring `MISSION_REARM_SECONDS` out (native, in
- * `todo-alarmkit-bridge`). That repeats with no limit until the app says the
- * mission is done (`completeMission`).
+ * Nothing tells the app an alarm went off, and the code an alarm can run
+ * (its Stop's intent, its mission button's) can't be relied on to run: a
+ * custom sound plays once and leaves the alert up and silent, so nobody
+ * presses anything, and a tap or swipe that dismisses the alert on an
+ * unlocked phone ends it without Stop's intent running. Both ended the loop
+ * when it was built on Stop alone. So the rings that bring a mission alarm
+ * back are scheduled ahead: a ladder of one-off rings
+ * `MISSION_RING_SPACING_SECONDS` apart for half an hour (`rungCount` in
+ * MissionAlarm.swift).
+ *
+ * - **Before it rings**, the alarm's next ring gets a ladder after it
+ *   (`armAlarmMissionBackups` in alarmSchedule.ts; a task's alarm in
+ *   notifications.ts). Once that ring has come, the mission is owed, and the
+ *   native pending list says so whether or not anything was pressed.
+ * - **Stop and the mission button** replace the ladder with one starting
+ *   `MISSION_REARM_SECONDS` (or a minute) out, end every ring of it still up,
+ *   and then bring the app forward if they can. The rings are scheduled
+ *   before the app is asked for, so a locked phone nobody unlocks still
+ *   rings again.
+ * - **Only the app ends it** (`completeMission`), once the mission is done or
+ *   given up. The ladder for the next ring is laid then, and again each time
+ *   the app comes forward.
  *
  * The counter keeps the ring away only while the person is doing the
  * mission. Opening it puts the next ring `MISSION_IDLE_SECONDS` out (time to
@@ -34,6 +50,13 @@ import { normalizePushupCount, PUSHUP_DEFAULT_COUNT } from './pushupCounter';
  * `MISSION_GIVE_UP_HOLD_MS` and shown on the alarm's row, so a sensor that
  * misbehaves can't leave someone with an alarm they can never stop.
  */
+
+/**
+ * Seconds between the rings laid ahead for an unfinished mission
+ * (`rungSpacingSeconds` in MissionAlarm.swift, which must match). An alarm
+ * sound plays once and is at most 30 seconds, so this keeps it sounding.
+ */
+export const MISSION_RING_SPACING_SECONDS = 30;
 
 /** Seconds from Stop to the next ring of an unfinished mission. */
 export const MISSION_REARM_SECONDS = 15;
@@ -199,16 +222,17 @@ interface PendingInput {
 /**
  * The missions owed right now, and the native ones to let go of.
  *
- * Two sources. The native pending list is the main one: a mission becomes
- * pending when its alarm's Stop (or its mission button) runs. The other is
- * an alarm whose ring the app can see passed with its mission undone
- * (`missedRing`, `missedMissionRing` in alarms.ts), for a ring whose Stop
- * never ran the re-arm.
+ * Two sources. The native pending list is the main one: a mission is on it
+ * once its alarm's Stop (or its mission button) runs, or once the ring its
+ * backup rings were laid after has come. The other is an alarm whose ring
+ * the app can see passed with its mission undone (`missedRing`,
+ * `missedMissionRing` in alarms.ts), for a ring that had no backup rings
+ * laid (an alarm set by an older build) and whose Stop never ran.
  *
  * A native entry is stale, and returned to be completed, when what it was for
  * is gone or no longer asks it: a task completed, archived or deleted (on this
  * device or another), its mission removed, an alarm deleted. Without that a
- * task finished on the iPad would keep its phone ringing every 15 seconds.
+ * task finished on the iPad would keep its phone ringing every 30 seconds.
  *
  * `ending` names missions just done or given up whose native entry is still
  * being cleared. They are neither owed nor stale: the pending list read before

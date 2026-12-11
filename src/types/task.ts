@@ -2447,8 +2447,8 @@ export interface Task {
   // pushups): ticking it opens the mission instead, and `completeTask` refuses
   // a completion the mission didn't make (a missed mark and "someone else did
   // it" claim nothing about the mission, so they still go through). Null or
-  // absent = none. With an alarm reminder, the alarm rings back every 15
-  // seconds after Stop until it's done. See src/utils/missions.ts.
+  // absent = none. With an alarm reminder, the alarm keeps ringing until
+  // it's done. See src/utils/missions.ts.
   mission?: AlarmMission | null;
   // What an alarm reminder (reminderKind 'alarm' or 'persistent') rings
   // with: null for the system sound, a built-in tone, or `custom:<id>` for a
@@ -2487,6 +2487,13 @@ export interface Task {
   // for — "Don't eat for 2 hours" — shown as the notification body instead of
   // the generic default. Null/empty falls back to that default.
   completionTimerNote: string | null;
+
+  // What the notification says when the completion timer ends: "You can eat
+  // now". The note above describes the wait and shows during the countdown
+  // (the Live Activity), so reusing it for the end read backwards ("Don't eat
+  // for 2 hours" at the moment the two hours were up). Null/empty falls back to
+  // the generic "timer is up" body.
+  completionTimerEndNote?: string | null;
 
   // Set the moment a completion timer starts (see completionTimerMinutes),
   // cleared once it's dismissed or the completion it followed is undone. Runtime

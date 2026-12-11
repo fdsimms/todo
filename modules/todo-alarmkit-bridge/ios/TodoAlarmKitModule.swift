@@ -111,20 +111,42 @@ public class TodoAlarmKitModule: Module {
       return await scheduleCatching(id: uuid, configuration: configuration, label: "scheduleWeeklyAlarm")
     }
 
-    // The missions whose alarm has been stopped and that are still owed, as a
-    // JSON array (MissionStore.pendingJSON). Reading clears nothing.
+    // The missions owed, as a JSON array (MissionStore.pendingJSON): those
+    // whose alarm has been answered, and those whose armed rings have started
+    // with nothing answered. Reading clears nothing.
     AsyncFunction("pendingMissions") { () -> String in
       return MissionStore.pendingJSON()
     }
 
-    // Marks a mission pending and puts its next ring `seconds` out: 15 when
-    // the counter closes unfinished, 30 when it opens and after each rep. A
-    // ring already sounding is left alone (`sparingRing`), unless the person
-    // is doing the mission right now (`silenceRing`): then it is stopped.
+    // Marks a mission pending and starts its rings `seconds` out: 15 when the
+    // counter closes unfinished, 30 when it opens and after each rep. A ring
+    // already up is left alone (`sparingRing`), unless the person is doing
+    // the mission right now (`silenceRing`): then it is stopped.
     AsyncFunction("deferMission") { (missionJson: String, seconds: Double, silenceRing: Bool) -> Bool in
       guard #available(iOS 26, *) else { return false }
       guard let mission = MissionPayload.decode(missionJson) else { return false }
-      await MissionLoop.rearm(mission, after: seconds, sparingRing: !silenceRing)
+      await MissionLoop.rearm(mission, after: seconds, sparingRing: !silenceRing, fromApp: true)
+      return true
+    }
+
+    // Lays the rings that follow a mission alarm's next ring at
+    // `ringAtEpochSeconds`, so it comes back with nothing pressed
+    // (MissionLoop.armBackups). `sourceId` is that ring's own alarm id.
+    AsyncFunction("armMissionBackups") { (missionJson: String, ringAtEpochSeconds: Double, sourceId: String?, soundName: String?) -> Bool in
+      guard #available(iOS 26, *) else { return false }
+      guard let mission = MissionPayload.decode(missionJson) else { return false }
+      await MissionLoop.armBackups(
+        mission.withSound(soundName),
+        ringAt: Date(timeIntervalSince1970: ringAtEpochSeconds),
+        sourceId: sourceId
+      )
+      return true
+    }
+
+    // The alarm no longer rings with a mission ahead: its armed rings go.
+    AsyncFunction("disarmMissionBackups") { (key: String) -> Bool in
+      guard #available(iOS 26, *) else { return false }
+      MissionLoop.disarmBackups(key: key)
       return true
     }
 
