@@ -228,6 +228,7 @@ import { useEventTaskLinkStore } from '../store/useEventTaskLinkStore';
 import { eventTaskKey, movedEventContextRows, movedEventNote, movedLinkedEvents } from '../utils/eventTaskLinks';
 import { morningCheckInTasks } from '../utils/morningCheckIn';
 import { reportMorningCheckIn } from '../components/FreezeWhenBlurred';
+import { useMissionStore } from '../store/useMissionStore';
 import { subscribeDismissAllSheets } from '../utils/sheetModal';
 import { addDays } from 'date-fns/addDays';
 import { useCalendarStore } from '../store/useCalendarStore';
@@ -2020,6 +2021,11 @@ export function TodayScreen() {
   const judgeMorningCheckInRef = useRef<() => void>(() => {});
   judgeMorningCheckInRef.current = () => {
     if (!useTaskStore.getState().initialized) return;
+    // An alarm's mission (pushups) comes first: the host opens it over
+    // whatever is up, so a check-in shown now would flash and be dismissed, or
+    // sit in front of the counter. Not judged yet, so the effect below asks
+    // again once the host reports nothing owed.
+    if (!useMissionStore.getState().clear) return;
     const reset = useSettingsStore.getState().dayResetTime;
     const todayKey = getLogicalDayKey(new Date(), reset);
     if (morningCheckInJudgedDay.current === todayKey) return;
@@ -2059,6 +2065,14 @@ export function TodayScreen() {
   useEffect(() => {
     if (checkInTasksLoaded) judgeMorningCheckInRef.current();
   }, [checkInTasksLoaded]);
+  // Once the mission is done (or there never was one), ask again. A beat after,
+  // so the mission sheet has finished sliding away before another presents.
+  const missionsClear = useMissionStore(s => s.clear);
+  useEffect(() => {
+    if (!checkInTasksLoaded || !missionsClear) return;
+    const timer = setTimeout(() => judgeMorningCheckInRef.current(), 600);
+    return () => clearTimeout(timer);
+  }, [checkInTasksLoaded, missionsClear]);
 
   // The one place the mood log reaches back into Today — one line under
   // "Lighten today", and only while a run of low days is actually going. See
