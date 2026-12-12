@@ -72,6 +72,9 @@ export function AlarmMissionHost() {
   const [pending, setPending] = useState<PendingNativeMission[]>([]);
   const [inFront, setInFront] = useState(AppState.currentState === 'active');
   const [tick, setTick] = useState(0);
+  // Whether the native pending list has been read at least once, so "nothing
+  // owed" means nothing rather than "not looked yet".
+  const [firstRead, setFirstRead] = useState(false);
   // A mission cancelled a moment ago waits for its next ring before opening
   // again, and reopening then leaves that ring where Cancel put it.
   const quietUntil = useRef(new Map<string, number>());
@@ -112,6 +115,7 @@ export function AlarmMissionHost() {
     // read that no longer names it, and would owe it again.
     if (seq !== refreshSeq.current) return;
     setPending(read);
+    setFirstRead(true);
     setTick(t => t + 1);
   }, [ready]);
 
@@ -194,6 +198,13 @@ export function AlarmMissionHost() {
     requestDismissAllSheets();
     useMissionStore.getState().show(next.key);
   }, [owed, inFront, activeKey, promptTaskId, tick]);
+
+  // Tells the rest of the app when it may open something of its own over the
+  // screen (useMissionStore.clear). Demo mode has no host work, so it is clear.
+  const busy = owed.length > 0 || activeKey !== null || promptTaskId !== null || offerSessionId !== null;
+  useEffect(() => {
+    useMissionStore.getState().setClear(demo || (ready && firstRead && !busy));
+  }, [demo, ready, firstRead, busy]);
 
   const current = owed.find(o => o.key === activeKey) ?? null;
   // A mission finished elsewhere while its sheet is up closes it.
