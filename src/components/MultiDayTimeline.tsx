@@ -14,6 +14,7 @@ import {
   draggedRange,
   dayLengthMinutes,
   laneBox,
+  railHeaderRoomMinutes,
   railInsetFor,
   RAIL_ALPHA,
   RAIL_HEADER_MINUTES,
@@ -165,6 +166,10 @@ export const MultiDayTimeline = forwardRef<TimelineFabHandle, Props>(function Mu
   // on the axis that claims the touch on its first move), with the finger's
   // sideways travel read as whole columns for a move.
   const [drag, setDrag] = useState<DragState | null>(null);
+  // How tall each rail's header came out, so its line starts at the header's foot when the title took more than one line.
+  const [railHeaders, setRailHeaders] = useState<Record<string, number>>({});
+  const noteRailHeader = (key: string, height: number) =>
+    setRailHeaders(prev => (Math.abs((prev[key] ?? 0) - height) < 0.5 ? prev : { ...prev, [key]: height }));
   const dragRef = useRef<DragState | null>(null);
   // Where the finger was when the responder took the touch, null until then.
   const grantRef = useRef<{ x: number; y: number } | null>(null);
@@ -347,7 +352,7 @@ export const MultiDayTimeline = forwardRef<TimelineFabHandle, Props>(function Mu
                 {column.timeline.entries.map((entry, entryIndex) => {
                   if (entry.rail === null) return null;
                   // From the header's foot, with no gap, so header and line are one shape.
-                  const lineTop = at(entry.labelMinutes) + RAIL_HEADER_HEIGHT;
+                  const lineTop = at(entry.labelMinutes) + Math.max(RAIL_HEADER_HEIGHT, railHeaders[`${column.key}|${entry.key}`] ?? 0);
                   if (at(entry.endMinutes) <= lineTop) return null;
                   const color = entry.kind === 'event' && entry.eventId ? eventColor(entry.eventId) : undefined;
                   const base = color ?? (entry.kind === 'task' ? colors.accent : colors.textSecondary);
@@ -395,7 +400,14 @@ export const MultiDayTimeline = forwardRef<TimelineFabHandle, Props>(function Mu
                       cap,
                       Math.floor(((placement.visibleMinutes / 60) * HOUR_HEIGHT - TITLE_PADDING) / TITLE_LINE_HEIGHT),
                     ));
-                  const titleLines = fitLines(roomyLines);
+                  // A rail's header grows to the lines its title needs, as far as the next entry
+                  // in the column (`railHeaderRoomMinutes`), so it never lands on another event.
+                  const railRoom = isRail
+                    ? (railHeaderRoomMinutes(column.timeline.entries, entry) / 60) * HOUR_HEIGHT - BLOCK_GAP
+                    : 0;
+                  const railLines = Math.max(1, Math.floor((railRoom - TITLE_PADDING) / TITLE_LINE_HEIGHT));
+                  const multiLine = isRail ? railLines > 1 : roomyLines > 1;
+                  const titleLines = isRail ? railLines : fitLines(roomyLines);
                   // The address takes the lines below the title, as many as the block has to spare.
                   // The title keeps two lines for itself so a long one isn't cut to make room.
                   // The full "N calendars" pill takes a row of its own at the foot, so the address can't run under it.
@@ -442,7 +454,9 @@ export const MultiDayTimeline = forwardRef<TimelineFabHandle, Props>(function Mu
                         isRail && [styles.railHeader, !isTask && { borderLeftColor: tintFor(railBase, RAIL_ALPHA) ?? railBase }],
                         {
                           top: at(entry.labelMinutes),
-                          height: blockHeight,
+                          ...(isRail
+                            ? { minHeight: blockHeight, maxHeight: Math.max(blockHeight, railRoom) }
+                            : { height: blockHeight }),
                           ...(placement.split
                             ? columnWidth > 0
                               ? (() => {
@@ -466,6 +480,7 @@ export const MultiDayTimeline = forwardRef<TimelineFabHandle, Props>(function Mu
                         : !isTask && !entry.instant && entry.eventId && onHoldLockedEvent
                           ? () => onHoldLockedEvent(column.key, entry.eventId!)
                           : undefined}
+                      onLayout={isRail ? e => noteRailHeader(`${column.key}|${entry.key}`, e.nativeEvent.layout.height) : undefined}
                       delayLongPress={interaction.delayLongPress}
                       accessibilityRole="button"
                       accessibilityLabel={`${entry.title}, ${timeLabel}${isRail
@@ -478,13 +493,13 @@ export const MultiDayTimeline = forwardRef<TimelineFabHandle, Props>(function Mu
                         // The box sits on the title's first line: centred on the
                         // one line of a short block, and level with the first of
                         // several in a tall one.
-                        <View style={[styles.blockRow, roomyLines === 1 && styles.blockRowCentered]}>
+                        <View style={[styles.blockRow, !multiLine && styles.blockRowCentered]}>
                           <TimelineTaskBox
                             done={entry.done}
                             size={TASK_BOX}
                             title={entry.title}
                             onToggle={() => onToggleTask(entry.taskId!)}
-                            style={roomyLines > 1 ? styles.blockBoxFirstLine : undefined}
+                            style={multiLine ? styles.blockBoxFirstLine : undefined}
                           />
                           <View style={styles.blockRowText}>{titleBlock}</View>
                         </View>
