@@ -9,6 +9,7 @@ import {
   draggedRange,
   dayLengthMinutes,
   laneBox,
+  railHeaderRoomMinutes,
   railInsetFor,
   RAIL_ALPHA,
   RAIL_HEADER_MINUTES,
@@ -33,6 +34,8 @@ const MIN_BLOCK_HEIGHT = 22;
 /** Trimmed off the bottom of every block so two that abut (one ends as the
  *  next starts) read as two cards instead of one merged shape. */
 const BLOCK_GAP = 2;
+/** A block's padding above and below its title, which a rail header's lines have to leave room for. */
+const BLOCK_PADDING_Y = 3;
 /** Room for a one-line title, the time and one line of address, with the block's padding. */
 const LOCATION_MIN_HEIGHT = 66;
 /** An address never takes more lines than this, however tall the block. */
@@ -160,6 +163,10 @@ export const DayTimeline = forwardRef<TimelineFabHandle, Props>(function DayTime
   // switched off for the drag's length (onDragStateChange). The drag's state
   // re-renders this component only, never the screen.
   const [drag, setDrag] = useState<DragState | null>(null);
+  // How tall each rail's header came out, so its line starts at the header's foot when the title took more than one line.
+  const [railHeaders, setRailHeaders] = useState<Record<string, number>>({});
+  const noteRailHeader = (key: string, height: number) =>
+    setRailHeaders(prev => (Math.abs((prev[key] ?? 0) - height) < 0.5 ? prev : { ...prev, [key]: height }));
   // The track's width, for placing a block past the rails in points; a lane's
   // percentage can't take a fixed inset off first. 0 until it has laid out.
   const [trackWidth, setTrackWidth] = useState(0);
@@ -329,7 +336,7 @@ export const DayTimeline = forwardRef<TimelineFabHandle, Props>(function DayTime
         {entries.map(entry => {
           if (entry.rail === null) return null;
           // From the header's foot, with no gap, so header and line are one shape.
-          const lineTop = offsetFor(entry.labelMinutes) + RAIL_HEADER_HEIGHT;
+          const lineTop = offsetFor(entry.labelMinutes) + Math.max(RAIL_HEADER_HEIGHT, railHeaders[entry.key] ?? 0);
           if (offsetFor(entry.endMinutes) <= lineTop) return null;
           const color = entry.kind === 'event' && entry.eventId ? eventColor?.(entry.eventId) : undefined;
           const base = color ?? (entry.kind === 'task' ? colors.accent : colors.textSecondary);
@@ -436,6 +443,12 @@ export const DayTimeline = forwardRef<TimelineFabHandle, Props>(function DayTime
           }
 
           const blockHeight = Math.max(MIN_BLOCK_HEIGHT, rawHeight - BLOCK_GAP);
+          // A rail's header grows to the lines its title needs, as far as the next entry
+          // (`railHeaderRoomMinutes`), so it never lands on another event.
+          const railRoom = isRail ? (railHeaderRoomMinutes(entries, entry) / 60) * HOUR_HEIGHT - BLOCK_GAP : 0;
+          const railLines = Math.max(1, Math.floor((railRoom - 2 * BLOCK_PADDING_Y) / lineHeight.xs));
+          const shortBlock = isRail ? railLines <= 1 : rawHeight <= MIN_BLOCK_HEIGHT * 1.6;
+          const titleLines = isRail ? railLines : shortBlock ? 1 : 2;
           // The full pill has a row of its own at the foot, which the address can't use.
           const blockWidth = trackWidth > 0 ? laneBox(entry, trackWidth, RAIL_STEP).width : Infinity;
           const badgeLayout = entry.calendarCount > 1 && !isRail
@@ -451,12 +464,13 @@ export const DayTimeline = forwardRef<TimelineFabHandle, Props>(function DayTime
                 isTask ? [styles.blockTask, entry.done && styles.blockTaskDone, showBox && styles.blockTaskBoxed] : styles.blockEvent,
                 tint !== null && { backgroundColor: tint },
                 isRail && [styles.railHeader, !isTask && { borderLeftColor: blockTint(railBase, colors, RAIL_ALPHA) ?? railBase }],
-                { ...position, height: blockHeight },
+                { ...position, ...(isRail ? { minHeight: blockHeight, maxHeight: Math.max(blockHeight, railRoom) } : { height: blockHeight }) },
                 beingDragged && styles.blockLifted,
               ]}
               activeOpacity={interaction.activeOpacity}
               disabled={!pressable && !movable}
               onPress={press}
+              onLayout={isRail ? e => noteRailHeader(entry.key, e.nativeEvent.layout.height) : undefined}
               onLongPress={movable
                 ? () => beginDrag('move', entry.eventId, { start: entry.startMinutes, end: entry.endMinutes })
                 : !isTask && !entry.instant && entry.eventId && onHoldLockedEvent
@@ -473,13 +487,13 @@ export const DayTimeline = forwardRef<TimelineFabHandle, Props>(function DayTime
                 // The box sits on the title's first line: centred on the one
                 // line of a short block, and level with the first of several
                 // in a tall one.
-                <View style={[styles.blockRow, rawHeight <= MIN_BLOCK_HEIGHT * 1.6 && styles.blockRowCentered]}>
+                <View style={[styles.blockRow, shortBlock && styles.blockRowCentered]}>
                   <TimelineTaskBox
                     done={entry.done}
                     size={TASK_BOX}
                     title={entry.title}
                     onToggle={() => onToggleTask(entry.taskId!)}
-                    style={!(rawHeight <= MIN_BLOCK_HEIGHT * 1.6) ? styles.blockBoxFirstLine : undefined}
+                    style={!shortBlock ? styles.blockBoxFirstLine : undefined}
                   />
                   <View style={styles.blockRowText}>
               <Text
@@ -490,7 +504,7 @@ export const DayTimeline = forwardRef<TimelineFabHandle, Props>(function DayTime
                   isTask && entry.done && styles.blockTitleDone,
                   badgeLayout === 'corner' && { paddingRight: MERGED_BADGE_COMPACT_GUTTER },
                 ]}
-                numberOfLines={rawHeight > MIN_BLOCK_HEIGHT * 1.6 ? 2 : 1}
+                numberOfLines={titleLines}
               >
                 {entry.title}
               </Text>
@@ -518,7 +532,7 @@ export const DayTimeline = forwardRef<TimelineFabHandle, Props>(function DayTime
                   isTask && entry.done && styles.blockTitleDone,
                   badgeLayout === 'corner' && { paddingRight: MERGED_BADGE_COMPACT_GUTTER },
                 ]}
-                numberOfLines={rawHeight > MIN_BLOCK_HEIGHT * 1.6 ? 2 : 1}
+                numberOfLines={titleLines}
               >
                 {entry.title}
               </Text>
