@@ -31,6 +31,8 @@ import { HoverTouchable } from './HoverTouchable';
 import { useTimelineFabAim, type TimelineFabHandle } from '../hooks/useTimelineFabAim';
 import { MergedCalendarsBadge } from './MergedCalendarsBadge';
 import { TimelineTaskBox } from './TimelineTaskBox';
+import { EventTail } from './EventTail';
+import { MIN_TAIL_HEIGHT, tailHeightFor, tailLimitMinutes } from '../utils/eventTail';
 
 /** One hour of the axis: a little shorter than the Day view's, so more of the day fits three across. */
 export const MULTI_DAY_HOUR_HEIGHT = 48;
@@ -179,6 +181,8 @@ export const MultiDayTimeline = forwardRef<TimelineFabHandle, Props>(function Mu
   // the same size), so a width divided by the old column count would stay
   // 3/7 as wide as it should be.
   const [columnsWidth, setColumnsWidth] = useState(0);
+  // How many lines each short event's title wraps to at its block's width, measured off screen (see `EventTail`). Keyed by column, entry, width and title so an edit or a rotation measures again.
+  const [titleLineCounts, setTitleLineCounts] = useState<Record<string, number>>({});
   // One column's width as a number, for placing a block past a column's rails in
   // points (a lane's percentage can't take a fixed inset off first).
   const columnWidth = columns.length > 0 ? columnsWidth / columns.length : 0;
@@ -407,13 +411,29 @@ export const MultiDayTimeline = forwardRef<TimelineFabHandle, Props>(function Mu
                     : 0;
                   const railLines = Math.max(1, Math.floor((railRoom - TITLE_PADDING) / TITLE_LINE_HEIGHT));
                   const multiLine = isRail ? railLines > 1 : roomyLines > 1;
-                  const titleLines = isRail ? railLines : fitLines(roomyLines);
+                  const baseTitleLines = isRail ? railLines : fitLines(roomyLines);
                   // The address takes the lines below the title, as many as the block has to spare.
                   // The title keeps two lines for itself so a long one isn't cut to make room.
                   // The full "N calendars" pill takes a row of its own at the foot, so the address can't run under it.
                   const blockWidth = placement.split && columnWidth > 0
                     ? laneBox(entry, columnWidth - gapLeft - COLUMN_GAP, RAIL_STEP).width
                     : columnWidth > 0 ? columnWidth - inset - gapLeft - COLUMN_GAP - placement.depth * cascadeStep : Infinity;
+                  // A short event with free time under it lets a long title run on into a striped
+                  // tail below the block. Only when nothing else shares its column.
+                  const tailLimit = !isTask && !isRail && !entry.instant && entry.calendarCount === 1 && !beingDragged
+                    && roomyLines === 1 && titleTop === 0 && Number.isFinite(blockWidth)
+                    ? tailLimitMinutes(column.timeline.entries, entryIndex, dayLengthMinutes(column.dayStart))
+                    : null;
+                  const blockFoot = at(entry.labelMinutes) + blockHeight;
+                  const tailRoom = tailLimit === null ? 0 : at(tailLimit) - BLOCK_GAP - blockFoot;
+                  const measureKey = `${column.key}|${entry.key}|${Math.round(blockWidth)}|${entry.title}`;
+                  const measuredLines = tailRoom >= MIN_TAIL_HEIGHT ? titleLineCounts[measureKey] : undefined;
+                  const tail = measuredLines === undefined ? 0 : tailHeightFor({
+                    lines: measuredLines, blockHeight, room: tailRoom, lineHeight: TITLE_LINE_HEIGHT, padding: TITLE_PADDING,
+                  });
+                  const titleLines = tail > 0
+                    ? Math.max(1, Math.min(measuredLines ?? 1, Math.floor((blockHeight + tail - TITLE_PADDING) / TITLE_LINE_HEIGHT)))
+                    : baseTitleLines;
                   const badgeLayout = entry.calendarCount > 1 && !isRail
                     ? mergedBadgeLabel(entry.calendarCount, blockHeight, blockWidth).layout
                     : 'none';
@@ -444,11 +464,17 @@ export const MultiDayTimeline = forwardRef<TimelineFabHandle, Props>(function Mu
                       )}
                     </>
                   );
+                  const onPressBlock = () => {
+                    if (isTask && entry.taskId) onPressTask(entry.taskId);
+                    else if (entry.eventId) onPressEvent(column.key, entry.eventId);
+                  };
                   const block = (
                     <TouchableOpacity
                       key={entry.key}
                       style={[
                         styles.block,
+                        // The title runs past the foot of the block into the tail under it.
+                        tail > 0 && styles.blockSpill,
                         isTask ? [styles.blockTask, entry.done && styles.blockTaskDone, roomyLines > 1 && styles.blockTaskRoomy, showBox && styles.blockTaskBoxed] : styles.blockEvent,
                         tint !== null && { backgroundColor: tint },
                         isRail && [styles.railHeader, !isTask && { borderLeftColor: tintFor(railBase, RAIL_ALPHA) ?? railBase }],
@@ -471,10 +497,7 @@ export const MultiDayTimeline = forwardRef<TimelineFabHandle, Props>(function Mu
                         beingDragged && styles.blockLifted,
                       ]}
                       activeOpacity={interaction.activeOpacity}
-                      onPress={() => {
-                        if (isTask && entry.taskId) onPressTask(entry.taskId);
-                        else if (entry.eventId) onPressEvent(column.key, entry.eventId);
-                      }}
+                      onPress={onPressBlock}
                       onLongPress={movable
                         ? () => beginDrag('move', entry.eventId, index, span)
                         : !isTask && !entry.instant && entry.eventId && onHoldLockedEvent
@@ -488,6 +511,21 @@ export const MultiDayTimeline = forwardRef<TimelineFabHandle, Props>(function Mu
                         : ''}${isTask ? (entry.done ? ', task, done' : ', task') : ''}${entry.calendarCount > 1 ? `, on ${entry.calendarCount} calendars` : ''}`}
                       accessibilityHint={movable ? 'Touch and hold, then drag, to move it to another time or day.' : undefined}
                     >
+                      {tailRoom >= MIN_TAIL_HEIGHT && measuredLines === undefined && (
+                        // Off screen and at the block's width, so its line count is the title's without a tail.
+                        <Text
+                          pointerEvents="none"
+                          accessibilityElementsHidden
+                          importantForAccessibility="no"
+                          style={[styles.blockTitle, styles.titleMeasure]}
+                          onTextLayout={e => {
+                            const lines = e.nativeEvent.lines.length;
+                            setTitleLineCounts(prev => (prev[measureKey] === lines ? prev : { ...prev, [measureKey]: lines }));
+                          }}
+                        >
+                          {entry.title}
+                        </Text>
+                      )}
                       <View style={titleTop > 0 ? { marginTop: titleTop } : undefined}>
                       {showBox ? (
                         // The box sits on the title's first line: centred on the
@@ -523,7 +561,19 @@ export const MultiDayTimeline = forwardRef<TimelineFabHandle, Props>(function Mu
                       )}
                     </TouchableOpacity>
                   );
-                  return block;
+                  return tail > 0 ? (
+                    <React.Fragment key={entry.key}>
+                      <EventTail
+                        color={color ?? colors.textSecondary}
+                        top={blockFoot}
+                        left={inset + gapLeft}
+                        right={COLUMN_GAP}
+                        height={tail}
+                        onPress={onPressBlock}
+                      />
+                      {block}
+                    </React.Fragment>
+                  ) : block;
                 })}
                 {shownPlaceholder !== null && shownPlaceholder.dayKey === column.key
                   && shownPlaceholder.minutes >= firstMinute && shownPlaceholder.minutes < lastMinute && (
@@ -1024,6 +1074,18 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   },
   blockEvent: {
     backgroundColor: colors.bgTertiary,
+  },
+  // A block whose title runs on into its tail: nothing clips the lines below its foot.
+  blockSpill: {
+    overflow: 'visible',
+  },
+  // The off-screen copy of a title that is measured for its line count, laid out at the block's text width.
+  titleMeasure: {
+    position: 'absolute',
+    left: 3,
+    right: 3,
+    top: 2,
+    opacity: 0,
   },
   // A fixed line height, so a title is the TITLE_LINE_HEIGHT the line count
   // above is worked out from, whatever glyphs it holds.
