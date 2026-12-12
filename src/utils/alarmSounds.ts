@@ -166,13 +166,15 @@ export function soundNameFromFile(fileName: string | null | undefined): string {
 
 /**
  * A file another app handed dundundun to open: an audio file shared from its
- * share sheet (a song from Tinpan, a voice memo). The app declares audio as
- * the only kind of document it opens (`CFBundleDocumentTypes` in app.json),
- * so every `file://` link it is sent is one, whatever its extension; a file
- * that turns out not to be readable audio fails at the install and says so.
+ * share sheet (a song from Tinpan, a voice memo). The app declares audio and
+ * calendar events as the kinds of document it opens (`CFBundleDocumentTypes` in
+ * app.json), so a `file://` link that isn't a calendar file (`.ics`, which
+ * `openInAppUrl` sends to `sharedCalendarFiles.ts`) is audio, whatever its
+ * extension; a file that turns out not to be readable audio fails at the
+ * install and says so.
  */
 export function isOpenedFileUrl(url: string | null | undefined): url is string {
-  return typeof url === 'string' && /^file:\/\//i.test(url.trim());
+  return typeof url === 'string' && /^file:\/\//i.test(url.trim()) && !/\.ics(?:[?#].*)?$/i.test(url.trim());
 }
 
 /** The file name in an opened file's link: "file:///…/Inbox/My%20Song.m4a" is "My Song.m4a". */

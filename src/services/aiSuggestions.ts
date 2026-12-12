@@ -2485,6 +2485,14 @@ export interface ExtractedCalendarEvent {
   location: string;
   /** A phone number, confirmation number, or prep note. Empty string when there's nothing to add. */
   notes: string;
+  /**
+   * Where the event ends, when the source says (a calendar file does; the model's
+   * reading never does). YYYY-MM-DD, or absent for the start's own day. An
+   * all-day event's end here is the last day it covers, not the day after.
+   */
+  endDate?: string | null;
+  /** 24-hour HH:MM the event ends at, or absent when the source gives no end. */
+  endTime?: string | null;
 }
 
 /**

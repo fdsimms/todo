@@ -35,6 +35,7 @@ import { useNavMenuOptions } from './src/hooks/useNavMenuOptions';
 import { useWidgetSync } from './src/utils/widgetSync';
 import { useSharedRecipeLinks } from './src/hooks/useSharedRecipeLinks';
 import { useSharedTaskImages } from './src/hooks/useSharedTaskImages';
+import { useSharedCalendarFiles } from './src/hooks/useSharedCalendarFiles';
 import { useReachOutPrompt } from './src/hooks/useReachOutPrompt';
 import { useFocusPlanReconcile, useFocusStepDoneHaptic } from './src/hooks/useFocusSession';
 import { useStepTimerStore } from './src/store/useStepTimerStore';
@@ -499,6 +500,8 @@ function AppRoot() {
   // has to exist before the first drain writes to it.
   useSharedRecipeLinks();
   useSharedTaskImages();
+  // Calendar files saved from a share sheet; one opened in the app arrives as a link instead (deepLinks.ts).
+  useSharedCalendarFiles();
 
   // Keeps a running task/recipe timer's Lock Screen Live Activity in sync.
   useTimerLiveActivitySync();

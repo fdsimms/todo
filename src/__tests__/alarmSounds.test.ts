@@ -107,6 +107,8 @@ describe('a file opened from another app', () => {
   it('is any file link, whatever its extension', () => {
     expect(isOpenedFileUrl('file:///var/mobile/Documents/Inbox/Rise%20(Chorus).m4a')).toBe(true);
     expect(isOpenedFileUrl('file:///Inbox/memo.opus')).toBe(true);
+    // A calendar file is the other document type: the calendar import takes it.
+    expect(isOpenedFileUrl('file:///var/mobile/Documents/Inbox/Wedding.ics')).toBe(false);
     expect(isOpenedFileUrl('dundundun://open?screen=Reminders')).toBe(false);
     expect(isOpenedFileUrl('https://example.com/a.mp3')).toBe(false);
     expect(isOpenedFileUrl(null)).toBe(false);

@@ -23,6 +23,12 @@
             "CFBundleTypeRole": "Viewer",
             "LSHandlerRank": "Alternate",
             "LSItemContentTypes": ["public.audio"]
+          },
+          {
+            "CFBundleTypeName": "Calendar event",
+            "CFBundleTypeRole": "Viewer",
+            "LSHandlerRank": "Alternate",
+            "LSItemContentTypes": ["public.calendar-event", "com.apple.ical.ics"]
           }
         ],
         "LSSupportsOpeningDocumentsInPlace": false,

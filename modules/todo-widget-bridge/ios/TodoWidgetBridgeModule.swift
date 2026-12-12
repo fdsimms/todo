@@ -26,6 +26,10 @@ private let sharedLinksFileName = "shared_recipe_links.json"
 // screenshots into. Files here are listed, read and deleted one at a time rather
 // than drained, since the file is the only copy until a person has acted on it.
 private let sharedTaskImagesDirectoryName = "shared_task_images"
+// The folder SharedCalendarQueue.swift saves shared calendar (.ics) files into.
+// Drained (read, then deleted), like the link queue: the app queues the events in
+// memory and opens the first at once, so the file isn't the only copy for long.
+private let sharedCalendarDirectoryName = "shared_calendar_files"
 // Both matching MarkDisposedIntent.swift — same target, file-scoped `private`,
 // same split-copy convention as the two above.
 //
@@ -841,6 +845,34 @@ public class TodoWidgetBridgeModule: Module {
         encoded = data.base64EncodedString()
       }
       return encoded
+    }
+
+    // The text of each calendar file the share extension saved, oldest first,
+    // deleted as it is read. See src/utils/sharedCalendarFiles.ts.
+    AsyncFunction("drainSharedCalendarFiles") { () -> [String] in
+      var texts: [String] = []
+      TodoWidgetExceptionCatcher.runCatchingExceptions {
+        guard let directoryURL = FileManager.default
+          .containerURL(forSecurityApplicationGroupIdentifier: appGroupID)?
+          .appendingPathComponent("Library/Application Support", isDirectory: true)
+          .appendingPathComponent(sharedCalendarDirectoryName, isDirectory: true),
+          let files = try? FileManager.default.contentsOfDirectory(
+            at: directoryURL, includingPropertiesForKeys: [.creationDateKey]
+          )
+        else { return }
+        let ordered = files
+          .filter { $0.pathExtension.lowercased() == "ics" }
+          .sorted { a, b in
+            let da = (try? a.resourceValues(forKeys: [.creationDateKey]).creationDate) ?? .distantPast
+            let db = (try? b.resourceValues(forKeys: [.creationDateKey]).creationDate) ?? .distantPast
+            return da < db
+          }
+        for fileURL in ordered {
+          if let text = try? String(contentsOf: fileURL, encoding: .utf8) { texts.append(text) }
+          try? FileManager.default.removeItem(at: fileURL)
+        }
+      }
+      return texts
     }
 
     AsyncFunction("deleteSharedImage") { (name: String) -> Bool in

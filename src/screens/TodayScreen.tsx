@@ -176,6 +176,7 @@ import { QuickSearchModal } from '../components/QuickSearchModal';
 import { EventImportSheet } from '../components/EventImportSheet';
 import { TaskImportSheet } from '../components/TaskImportSheet';
 import { SharedImageBanner } from '../components/SharedImageBanner';
+import { useSharedEventStore } from '../store/useSharedEventStore';
 import { SyncProblemBanner } from '../components/SyncProblemBanner';
 import { catchUpWaitsNow, syncBeforeCatchUp, useSyncStore, selectSyncBannerProblem } from '../store/useSyncStore';
 import { isDemoModeActive } from '../utils/demoState';
@@ -2538,6 +2539,18 @@ export function TodayScreen() {
   }, []);
 
   const handleEventsImported = (events: ExtractedCalendarEvent[]) => advanceEventImportQueue(events);
+
+  // Events from a calendar file opened or shared in from another app (see
+  // `useSharedEventStore`) go the same way an itinerary import's do: each opens
+  // in the event card, and saving or cancelling it advances to the next. Not in
+  // demo mode, where saving would write to the real calendar.
+  const sharedEventCount = useSharedEventStore(s => s.events.length);
+  useEffect(() => {
+    if (sharedEventCount === 0 || isDemoModeActive()) return;
+    // Queued rather than opened directly, so a file arriving while the card is
+    // already open waits for it to close instead of replacing what is on screen.
+    setPendingEventImports(prev => [...prev, ...useSharedEventStore.getState().take()]);
+  }, [sharedEventCount]);
 
   // Drains the queue an itinerary import left behind: as soon as the editor
   // or the event card closes — saved or cancelled, either is "done with this
