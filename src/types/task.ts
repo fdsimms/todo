@@ -501,6 +501,14 @@ export interface TaskGroup {
   // Leaves the "Next: ..." part off this stack's collapsed header.
   // Presentation only. Optional for rows built before it existed.
   hideNextStep?: boolean;
+  // Marked done on its project's page: the stack and its rows leave the page
+  // and wait in the "done stacks" footer until reopened. Presentation only, in
+  // the way hideNextStep is: it completes nothing, moves no date and leaves
+  // every member's place in Today, Later and the project's progress as it was.
+  // Not a stack completion state for Today (see "A stack has no completion
+  // state of its own" in .claude/rules/task-model.md): Today never reads it.
+  // Optional for rows built before it existed.
+  done?: boolean;
 }
 
 /**

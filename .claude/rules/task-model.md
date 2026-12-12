@@ -180,6 +180,8 @@ filter hid hasn't left, and it counts Later Today as being on Today, so crossing
 other isn't an arrival. The write waits for both stores to report `initialized`: mid-load every
 stack looks absent, and recording that would re-collapse the lot on every cold launch.
 
+**`TaskGroup.done` hides a section on its project's page and nothing else.** `buildProjectListItems` drops a done stack and its members from the page (they are never rendered loose), and `doneProjectStacks` feeds the "Show N done sections" footer, where Reopen clears it. Today, Later, the roster and project progress never read it, so it is not the stack completion state the paragraph above rules out.
+
 Cascades (`completeGroup`, `deferGroup`, `pinGroup`, `deleteGroup`) are roster-scoped so they can't mutate completed history. `deleteGroup({cascade:true})` deletes the live members and merely unfiles the past occurrences — deleting a stack must not erase its Logbook and Stats history.
 
 ## Projects
