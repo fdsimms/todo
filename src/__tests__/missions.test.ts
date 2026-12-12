@@ -8,6 +8,7 @@ import {
   owedMissions,
   parseMission,
   parseMissionKey,
+  secondsUntilRing,
 } from '../utils/missions';
 import { PUSHUP_MAX_COUNT } from '../utils/pushupCounter';
 
@@ -159,5 +160,19 @@ describe('nativeAlarmHold', () => {
   it('holds nothing for an alarm with neither', () => {
     expect(nativeAlarmHold({ id: 'a1', mission: null, savedFocusId: null }, 'Wake up')).toBeNull();
     expect(nativeAlarmHold({ id: 'a1', mission: null }, 'Wake up')).toBeNull();
+  });
+});
+
+describe('secondsUntilRing', () => {
+  it('counts down to the pushed ring, rounding up', () => {
+    expect(secondsUntilRing(30_000, 0)).toBe(30);
+    expect(secondsUntilRing(30_000, 500)).toBe(30);
+    expect(secondsUntilRing(30_000, 29_001)).toBe(1);
+  });
+
+  it('restarts from the ladder spacing once the ring has come', () => {
+    expect(secondsUntilRing(30_000, 30_000)).toBe(30);
+    expect(secondsUntilRing(30_000, 40_000)).toBe(20);
+    expect(secondsUntilRing(30_000, 60_500)).toBe(30);
   });
 });

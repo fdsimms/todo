@@ -1193,9 +1193,13 @@ interface GroceryStore extends UndoHistoryActions {
       /**
        * The box the answer is about, from a logged food that named one. "Still
        * have it" and "Bought more" then also mark that box on hand, so the
-       * Pantry row can name the product. Other answers ignore it.
+       * Pantry row can name the product. "Running low" and "Out of it" that put
+       * the item on the list make it the box the list names, unless
+       * `anyProduct` is set.
        */
       productId?: string | null;
+      /** The list entry asks for any box of the item, not the logged one. */
+      anyProduct?: boolean;
     }
   ) => ItemProduct[];
   /**
@@ -3766,6 +3770,25 @@ export const useGroceryStore = create<GroceryStore>((set, get, api) => (batchNot
   },
 
   answerPantryReview(itemId, answer, opts = {}) {
+    // A logged box that is about to go on the list becomes the one the list
+    // names, unless the caller said any box will do. First, because the rows
+    // written below start from the item as it is now. Only when the answer
+    // really adds: "already on the list" leaves the row, and its box, alone.
+    if (opts.productId && !opts.anyProduct) {
+      const adds = answer === 'low'
+        ? (opts.addToList ?? useSettingsStore.getState().runningLowAddsToList)
+        : answer === 'out' && opts.addToList === true;
+      const live = get().items.find(i => i.id === itemId);
+      if (adds && live && !entryFor(get().listEntries, itemId, null)) {
+        const row = preferredProductRow(live, get().itemProducts, opts.productId);
+        // `preferredProductRow` reads an id that isn't this item's box as "clear
+        // it", so only a row that names the box we were given is written.
+        if (row && row.preferredProductId === opts.productId) {
+          dbUpdateGroceryItem(row);
+          set(s => ({ items: s.items.map(i => (i.id === itemId ? row : i)) }));
+        }
+      }
+    }
     // 'low' is setRunningLow outright, including its one-directional reach into
     // onList — that reach is the whole reason this answer is in the deck (see
     // PantryReviewAnswer), so routing round it would leave the middle answer

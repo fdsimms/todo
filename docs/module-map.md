@@ -163,7 +163,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/dayContextRows.ts` — HealthRowKey, HEALTH_ROW_KEYS, HEALTH_ROW_LABELS, parseHealthRowKeys, serializeHealthRowKeys, ALL_DAY_CAPTION, startsInLabel, eventPlaceholderRows, eventContextRows, mealContextRows, +5 more
 - `src/utils/dayLoad.ts` — BUSY_DAY_MINUTES, FULL_DAY_MINUTES, ASSUMED_TASK_MINUTES, assumedMinutesFor, DayWeight, DayLoad, BuildDayLoadsOptions, buildDayLoads, weightFor, DayShade, +4 more
 - `src/utils/daySegments.ts` — DAY_SEGMENT_KEYS, DaySegmentKey, DaySegmentTimes, applyDaySegmentTime, daySegmentsInOrder
-- `src/utils/dayTimeline.ts` — MINUTES_IN_DAY, DEFAULT_OPEN_HOUR, TimelineEntry, DayTimeline, DayTimelineInput, clockToDayMinutes, instantToDayMinutes, RAIL_MIN_MINUTES, RAIL_WIDTH, RAIL_ALPHA, +20 more
+- `src/utils/dayTimeline.ts` — MINUTES_IN_DAY, DEFAULT_OPEN_HOUR, TimelineEntry, DayTimeline, DayTimelineInput, clockToDayMinutes, instantToDayMinutes, RAIL_MIN_MINUTES, RAIL_WIDTH, RAIL_ALPHA, +21 more
 - `src/utils/deadlineCalendarSync.ts` — syncDeadlineEvent, deadlineEventLink, deleteDeadlineEvent, TaskEventSyncPlan, taskEventsAfterSync
 - `src/utils/deepLinks.ts` — AddTaskLink, parseAddTaskUrl, handleIncomingUrl, isQuickAddUrl, isAddEventUrl, isOpenAppUrl, isGroceriesUrl, groceriesUrlFinish, groceriesLinkUrl, groceriesUrlShop, +65 more
 - `src/utils/deliverables.ts` — DELIVERABLE_TEXT_MAX_LENGTH, DeliverableReasoning, DELIVERABLE_REASONING_MAX_LENGTH, cleanDeliverableReasoning, reasoningOf, DELIVERABLE_META, YES_NO_OPTIONS, DELIVERABLE_OPTIONS_MAX, isTentativeAnswer, RSVP_OPTIONS, +19 more
@@ -371,6 +371,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/mealStrip.ts` — mealStripOn, mealStripSlots, mealStripCoversMeal, MealStripState, MealStripCell, mealStripCells, isMealStripDone, mealStripDoneSlots, mealStripCoins
 - `src/utils/mealThawTasks.ts` — MEAL_THAW_LEAD_DAYS, MAX_MEAL_THAW_TASKS, mealThawTitle, mealThawEntryId, isWithinThawWindow, FrozenForMeal, ThawTarget, frozenForMeal, mealThawLinkUrl, MealThawWant, +4 more
 - `src/utils/measuredHeight.ts` — HEIGHT_EPSILON, nextMeasuredHeight
+- `src/utils/medicationChecklistSync.ts` — ChecklistLine, MedicationChecklistPlan, medicationChecklistPlan
 - `src/utils/medicationExport.ts` — MEDICATION_EXPORT_COLUMNS, medicationExportCsv, medicationExportFileName, medicationExportSummary
 - `src/utils/medicationIndex.ts` — MedicationIndexEntry, MAX_MEDICATION_INDEX_ENTRIES, buildMedicationIndex, QueuedDose, parseQueuedDoses, resolveQueuedDoseName
 - `src/utils/medicationLog.ts` — DOSE_UNITS, DOSE_UNIT_WORDS, normalizeDoseUnit, MIN_TREND_DOSES, MedicationDose, MedicationSource, medicationFor, MAX_MEDICATION_EXTRAS, parseMedicationExtras, medicationsFor, +30 more
@@ -383,7 +384,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/metricKit.ts` — DeviceMetricSummary, DEVICE_METRIC_LIMIT, Bucket, histogramBuckets, bucketTotal, bucketMedianMs, parseMetricPayload, parseSummaries, mergeSummaries, collectSummaries, +1 more
 - `src/utils/mirroringDefault.ts` — shouldDefaultMirroringOn
 - `src/utils/missed.ts` — isMissed, isRealCompletion, isDoneByOther, isResolvedAsDone, MostMissedGroup, mostMissed
-- `src/utils/missions.ts` — MISSION_RING_SPACING_SECONDS, MISSION_REARM_SECONDS, MISSION_IDLE_SECONDS, MISSION_FINAL_REP_BEAT_MS, MISSION_DONE_HOLD_MS, MISSION_GIVE_UP_HOLD_MS, MISSION_KINDS, DEFAULT_MISSION, PRACTICE_MISSION, normalizeMission, +15 more
+- `src/utils/missions.ts` — MISSION_RING_SPACING_SECONDS, secondsUntilRing, MISSION_REARM_SECONDS, MISSION_IDLE_SECONDS, MISSION_FINAL_REP_BEAT_MS, MISSION_DONE_HOLD_MS, MISSION_GIVE_UP_HOLD_MS, MISSION_KINDS, DEFAULT_MISSION, PRACTICE_MISSION, +16 more
 - `src/utils/moodContextSources.ts` — MoodContextSources, NO_MOOD_CONTEXT_SOURCES, MOOD_CONTEXT_SOURCE_KEYS, EXERCISED_MINUTES, OUTSIDE_MINUTES, RAIN_TAG_MM, parseMoodContextSources, MoodEventTag, MOOD_EVENT_TAG_MAX_LENGTH, parseMoodEventTags
 - `src/utils/moodDayContext.ts` — MoodDayInputs, DayRain, rainForDay, moodDayOffers
 - `src/utils/moodDayOffers.ts` — moodDayOffersFor
@@ -493,7 +494,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/projectPause.ts` — DRAFT_PAUSE_KEY, isDraft, isPausedOn, registerPausedProjectSource, isProjectPaused, projectPausedUntil, pauseEndsOn, pauseEndedByChange, registerPauseEndListener, notifyPauseEnded, +1 more
 - `src/utils/projectPull.ts` — MAX_PULLED_PROJECTS, MAX_CANDIDATES_PER_PROJECT, NEAR_SCHEDULE_DAYS, StallMode, ProjectStall, PullDate, ProjectPullProposal, PullEmptyReason, PullEmptyState, ProjectPullPlan, +12 more
 - `src/utils/projectReviewTasks.ts` — MAX_PROJECT_REVIEW_TASKS, PROJECT_REVIEW_LINK_URL, projectReviewLinkUrl, projectReviewProjectId, projectReviewTitle, projectQuietDays, describeProjectQuiet, declinedToday, projectsReviewedToday, ProjectReviewWant, +2 more
-- `src/utils/projectStacks.ts` — ProjectListItem, buildProjectListItems, orderWithInserted, filterProjectListItems, filterTasksByTitle, projectPageOrder, projectCopyText
+- `src/utils/projectStacks.ts` — ProjectListItem, doneProjectStacks, buildProjectListItems, orderWithInserted, filterProjectListItems, filterTasksByTitle, projectPageOrder, projectCopyText
 - `src/utils/projectStats.ts` — RECENT_FINISHED_LIMIT, FinishedProject, ProjectStatsSummary, projectStats
 - `src/utils/projectTasks.ts` — projectTasksOf, seriesTasksOf, subtaskRowsOf
 - `src/utils/projectTemplate.ts` — BlueprintEntry, ProjectBlueprint, projectBlueprint, ProjectTemplateDraft, freshCopyDraft, templateFromProject
@@ -982,6 +983,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/hooks/useMealPlanNudgeProgress.ts` — useMealPlanNudgeProgress
 - `src/hooks/useMealStripCells.ts` — useMealStripCells
 - `src/hooks/useMeasuredTextWidth.ts` — useMeasuredTextWidth
+- `src/hooks/useMedicationChecklistSync.ts` — syncMedicationChecklists, useMedicationChecklistSync
 - `src/hooks/useMenuBar.ts` — useMenuBar
 - `src/hooks/useNavMenuOptions.ts` — useNavMenuOptions, navMenuOptionsNow
 - `src/hooks/useNotificationPermission.ts` — useNotificationPermission

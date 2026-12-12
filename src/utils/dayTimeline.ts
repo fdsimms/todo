@@ -320,6 +320,26 @@ function assignRails(entries: TimelineEntry[]): void {
 }
 
 /**
+ * How many minutes a rail's header may run before it would reach another entry:
+ * from where the header is drawn to the next entry that starts after it (a
+ * block or another rail's header), or to the foot of the rail itself. The least
+ * is the header's one line. A header whose title needs more lines grows into
+ * this room and no further, so it never lands on another event.
+ */
+export function railHeaderRoomMinutes(
+  entries: readonly TimelineEntry[],
+  rail: Pick<TimelineEntry, 'key' | 'labelMinutes' | 'endMinutes'>,
+): number {
+  let end = rail.endMinutes;
+  for (const other of entries) {
+    if (other.key === rail.key) continue;
+    const start = laneStart(other);
+    if (start > rail.labelMinutes && start < end) end = start;
+  }
+  return Math.max(RAIL_HEADER_MINUTES, end - rail.labelMinutes);
+}
+
+/**
  * How many rail slots lie beside a span of minutes: one past the rightmost
  * rail whose line (below its header) runs anywhere within it. Anything drawn
  * in the column that isn't an entry (a placeholder for a slot being chosen)

@@ -58,6 +58,20 @@ import { normalizePushupCount, PUSHUP_DEFAULT_COUNT } from './pushupCounter';
  */
 export const MISSION_RING_SPACING_SECONDS = 30;
 
+/**
+ * Whole seconds until the alarm sounds again, given when the next ring was
+ * last pushed to (`nextRingAt`, epoch ms). Once that time has passed the ring
+ * has come, and the ladder behind it (`MISSION_RING_SPACING_SECONDS` apart)
+ * is what comes next, so the count restarts from the spacing instead of
+ * sticking at zero.
+ */
+export function secondsUntilRing(nextRingAt: number, now: number): number {
+  const ahead = (nextRingAt - now) / 1000;
+  if (ahead > 0) return Math.ceil(ahead);
+  const into = (-ahead) % MISSION_RING_SPACING_SECONDS;
+  return Math.ceil(MISSION_RING_SPACING_SECONDS - into);
+}
+
 /** Seconds from Stop to the next ring of an unfinished mission. */
 export const MISSION_REARM_SECONDS = 15;
 

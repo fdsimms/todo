@@ -252,7 +252,7 @@ import { TrainRouteCard } from './TrainRouteCard';
  * the map pin and the per-event travel mode (both keyed by the local id) can't
  * use, so the event is looked up in the calendar window first.
  */
-function localTravelEventId(sourceId: string): string | null {
+export function localTravelEventId(sourceId: string): string | null {
   const { travelEventPrefs, mergeDuplicateEvents, travelOffCalendars } = useSettingsStore.getState();
   return travelPrefEventOf(sourceId, useCalendarStore.getState().events, new Date(), travelEventPrefs, mergeDuplicateEvents, travelOffCalendars)?.id
     ?? travelSourceEventId(sourceId);

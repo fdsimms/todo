@@ -6332,6 +6332,60 @@ describe('answerPantryReview', () => {
     expect(useGroceryStore.getState().itemProducts[0].onHandUntil).toBe(fizz.onHandUntil);
   });
 
+  describe('which box goes on the list', () => {
+    function setup() {
+      const granola = makeItem({ name: 'Granola', onHandUntil: null });
+      const other = makeItem({ name: 'Soda', onHandUntil: null });
+      seed([granola, other]);
+      useGroceryStore.getState().addProduct(granola.id, { brand: 'Purely Elizabeth', variant: 'Almond' }, { promote: false });
+      useGroceryStore.getState().addProduct(other.id, { brand: 'Fizz', variant: null }, { promote: false });
+      const products = useGroceryStore.getState().itemProducts;
+      return { granola, other, box: products.find(p => p.itemId === granola.id)!, fizz: products.find(p => p.itemId === other.id)! };
+    }
+    const preferred = (id: string) => useGroceryStore.getState().items.find(i => i.id === id)!.preferredProductId;
+
+    it('names the logged box when "low" or "out" puts the item on the list', () => {
+      const { granola, other, box, fizz } = setup();
+
+      useGroceryStore.getState().answerPantryReview(granola.id, 'low', { addToList: true, productId: box.id });
+      useGroceryStore.getState().answerPantryReview(other.id, 'out', { addToList: true, productId: fizz.id });
+
+      expect(preferred(granola.id)).toBe(box.id);
+      expect(preferred(other.id)).toBe(fizz.id);
+    });
+
+    it('leaves the item without a named box when any box was asked for', () => {
+      const { granola, box } = setup();
+
+      useGroceryStore.getState().answerPantryReview(granola.id, 'low', { addToList: true, productId: box.id, anyProduct: true });
+
+      expect(preferred(granola.id)).toBeNull();
+    });
+
+    it('names nothing when the answer does not add, or the item is already on the list', () => {
+      const { granola, other, box, fizz } = setup();
+
+      useGroceryStore.getState().answerPantryReview(granola.id, 'low', { addToList: false, productId: box.id });
+      useGroceryStore.getState().answerPantryReview(other.id, 'out', { productId: fizz.id });
+      expect(preferred(granola.id)).toBeNull();
+      expect(preferred(other.id)).toBeNull();
+
+      useGroceryStore.getState().setPreferredProduct(granola.id, null);
+      useGroceryStore.getState().answerPantryReview(granola.id, 'low', { addToList: true });
+      useGroceryStore.getState().answerPantryReview(granola.id, 'low', { addToList: true, productId: box.id });
+      expect(preferred(granola.id)).toBeNull();
+    });
+
+    it("never clears a preference over a box that is not the item's", () => {
+      const { granola, box, fizz } = setup();
+      useGroceryStore.getState().setPreferredProduct(granola.id, box.id);
+
+      useGroceryStore.getState().answerPantryReview(granola.id, 'out', { addToList: true, productId: fizz.id });
+
+      expect(preferred(granola.id)).toBe(box.id);
+    });
+  });
+
   it('writes the "Out of it" sentinel for "out"', () => {
     const flour = makeItem({ name: 'Flour', onHandUntil: null });
     seed([flour]);

@@ -449,6 +449,7 @@ export function newTaskFromDraft(
     logMealSlot: draft.logMealSlot ?? null,
     logSavedMealId: draft.logSavedMealId ?? null,
     logSavedMealServings: draft.logSavedMealServings ?? null,
+    ...(draft.medicationChecklistSeen ? { medicationChecklistSeen: draft.medicationChecklistSeen } : {}),
     logMealSlotByTime: draft.logMealSlotByTime ?? false,
     workoutRoutineId: draft.workoutRoutineId ?? null,
     workoutProgramId: draft.workoutProgramId ?? null,

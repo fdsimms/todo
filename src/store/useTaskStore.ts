@@ -268,7 +268,7 @@ import {
   weekendSourceProjects,
 } from '../utils/weekendTasks';
 import { buildDayBuckets } from '../utils/calendarMonth';
-import { scheduleMoveUpdates } from '../utils/taskMoves';
+import { dropsTimeOfDayOnMove, scheduleMoveUpdates } from '../utils/taskMoves';
 import { BUSY_DAY_MINUTES, assumedMinutesFor, buildDayLoads, weightFor } from '../utils/dayLoad';
 import { hasLogOnDay, hasLoggedSince, ratedLogs } from '../utils/moodLog';
 import { useFoodLogStore } from './useFoodLogStore';
@@ -2999,7 +2999,7 @@ interface TaskStore extends UndoHistoryActions {
   bulkSetDifficulty: (ids: string[], difficulty: Difficulty | null, options?: { scope?: 'occurrence' | 'series' }) => void;
   bulkTogglePin: (ids: string[]) => void;
   bulkDefer: (ids: string[], until: Date) => void;
-  bulkSetWhen: (ids: string[], date: Date | null | undefined, timeSegments: TimeOfDay[], options?: { restartSchedules?: boolean; scope?: 'occurrence' | 'series' }) => void;
+  bulkSetWhen: (ids: string[], date: Date | null | undefined, timeSegments: TimeOfDay[] | null, options?: { restartSchedules?: boolean; scope?: 'occurrence' | 'series' }) => void;
   bulkSetCategory: (ids: string[], category: string | null, options?: { scope?: 'occurrence' | 'series' }) => void;
   bulkAddTags: (ids: string[], tags: string[], options?: { scope?: 'occurrence' | 'series' }) => void;
   addTag: (tag: string) => void;
@@ -12872,7 +12872,13 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
           snapshot.id,
           {
             ...(date === undefined ? {} : scheduleMoveUpdates(snapshot, date, dayResetTime, { restartSchedule: options?.restartSchedules })),
-            timeSegments,
+            // `null` is a day-only pick: a one-off task moved to another day
+            // drops its time of day (what the row's picker does,
+            // `dropsTimeOfDayOnMove`), anything else keeps the one it has, so a
+            // repeating task's future isn't cleared by choosing a date.
+            ...(timeSegments !== null
+              ? { timeSegments }
+              : date && dropsTimeOfDayOnMove(snapshot) && prevDay !== newDay ? { timeSegments: [] } : {}),
             ...(moved ? { pinned: false } : {}),
           },
           // The user picked this date a moment ago, so a task pulled onto today
@@ -12886,7 +12892,7 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
     });
     if (snapshots.length > 0) {
       get().setLastAction({
-        label: describeReschedule(snapshots, date, timeSegments, dayResetTime),
+        label: describeReschedule(snapshots, date, timeSegments ?? [], dayResetTime),
         announce: true,
         redo: () => get().bulkSetWhen(ids, date, timeSegments, options),
         undo: () => snapshots.forEach(snapshot => get().updateTask(snapshot.id, snapshot)),

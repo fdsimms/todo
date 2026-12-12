@@ -24,6 +24,8 @@ export interface SerializedStack {
   list?: true;
   /** Its collapsed header shows no "Next:" task. */
   hideNextStep?: true;
+  /** Marked done in the app: hidden from its project's page until reopened. Its tasks are unchanged. Read-only here. */
+  done?: true;
   /**
    * Its open top-level tasks, in the stack's own order. A repeating task is one
    * entry however many finished occurrences sit behind it, and a dated series is
@@ -66,6 +68,7 @@ function serializeStack(replica: Replica, stack: ReturnType<Replica['stacks']>[n
     ...(stack.tags.length > 0 ? { tags: stack.tags } : {}),
     ...(stack.projectId && replica.lib().listMode.sectionIsList(stack, replica.projects().find(p => p.id === stack.projectId)) ? { list: true as const } : {}),
     ...(stack.hideNextStep ? { hideNextStep: true as const } : {}),
+    ...(stack.done ? { done: true as const } : {}),
     members,
   };
 }

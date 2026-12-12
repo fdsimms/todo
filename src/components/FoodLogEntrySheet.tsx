@@ -661,6 +661,7 @@ export function FoodLogEntrySheet({
   const [pantryAnswer, setPantryAnswer] = useState<PantryReviewAnswer | null>(null);
   // Whether "Running low" also lists it; undefined follows the setting.
   const [pantryAddToList, setPantryAddToList] = useState<boolean | undefined>(undefined);
+  const [pantryAnyProduct, setPantryAnyProduct] = useState(false);
   const [weighGrams, setWeighGrams] = useState('');
   // The food database section under the search field: open once its button
   // is tapped, and ranked against what was searched rather than the live
@@ -736,6 +737,7 @@ export function FoodLogEntrySheet({
     setChosenSlot(slot);
     setPantryAnswer(null);
     setPantryAddToList(undefined);
+    setPantryAnyProduct(false);
     closeDatabase();
     setEstimateOpen(false);
     setReviewId(null);
@@ -784,6 +786,7 @@ export function FoodLogEntrySheet({
     setCatalogPickOpen(false);
     setPantryAnswer(null);
     setPantryAddToList(undefined);
+    setPantryAnyProduct(false);
   }, [picked]);
 
   // A fresh dish starts with none of its varying lines answered, same as a
@@ -896,6 +899,7 @@ export function FoodLogEntrySheet({
     setVaryingEntries({});
     setPantryAnswer(null);
     setPantryAddToList(undefined);
+    setPantryAnyProduct(false);
     setCatalogPickOpen(false);
   };
 
@@ -1919,7 +1923,7 @@ export function FoodLogEntrySheet({
     }
     // Written only once the entry is, so a refused log leaves the pantry as it
     // was. The same write the pantry review's three answers make.
-    if (pantryAnswer && picked.itemId && !editing && !onPickFood) answerPantryReview(picked.itemId, pantryAnswer, { addToList: pantryAddToList, productId: picked.productId });
+    if (pantryAnswer && picked.itemId && !editing && !onPickFood) answerPantryReview(picked.itemId, pantryAnswer, { addToList: pantryAddToList, productId: picked.productId, anyProduct: pantryAnyProduct });
     afterSave(picked.label);
   };
 
@@ -3064,6 +3068,9 @@ export function FoodLogEntrySheet({
                 onChange={setPantryAnswer}
                 addToList={pantryAddToList}
                 onAddToListChange={setPantryAddToList}
+                productId={picked.productId}
+                anyProduct={pantryAnyProduct}
+                onAnyProductChange={setPantryAnyProduct}
                 surface="page"
                 style={styles.pantryField}
               />

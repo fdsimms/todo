@@ -62,6 +62,7 @@ import { useRecordmendationsSync } from './src/hooks/useRecordmendationsSync';
 import { useWorkoutSheetSync } from './src/hooks/useWorkoutSheetSync';
 import { useAskClaudeStore } from './src/store/useAskClaudeStore';
 import { removeLegacyYnabToken } from './src/utils/secureApiKey';
+import { useMedicationChecklistSync } from './src/hooks/useMedicationChecklistSync';
 import { useEventTaskSync } from './src/hooks/useEventTaskSync';
 import { useReminderMeetingResync } from './src/hooks/useReminderMeetingResync';
 import { usePlaceGateRefresh } from './src/hooks/usePlaceGateRefresh';
@@ -452,6 +453,8 @@ function AppRoot() {
   // Re-runs the event rule sweep when the calendar windows land (including the
   // wider one the "after the event" rules read) or the rules change.
   useEventTaskSync();
+  // Keeps a packing list's medicines in step with the medicine list.
+  useMedicationChecklistSync();
   // Reads the on-call stretches (Today's strip, and the warnings when something
   // is scheduled over one). Inert until an on-call calendar or word is set.
   useOnCallSync();

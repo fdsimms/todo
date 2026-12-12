@@ -9,6 +9,54 @@ export type ProjectListItem =
   | { type: 'group'; group: TaskGroup; children: Task[] };
 
 /**
+ * The stacks this project's page holds and the loose rows between them,
+ * before `TaskGroup.done` is applied: `buildProjectListItems` keeps the ones
+ * not done, `doneProjectStacks` the ones that are.
+ */
+function projectStackRows(
+  incompleteProjectTasks: Task[],
+  groups: TaskGroup[],
+  projectId: string,
+) {
+  const groupById = new Map(groups.map(g => [g.id, g]));
+  const looseRows: Array<{ anchor: number; task: Task }> = [];
+  const childrenByGroup = new Map<string, Task[]>();
+
+  for (const task of incompleteProjectTasks) {
+    // A groupId pointing at nothing: render the task loose rather than dropping
+    // it. The stack row is what's missing, not the task.
+    if (!task.groupId || !groupById.has(task.groupId)) {
+      looseRows.push({ anchor: task.sortOrder, task });
+      continue;
+    }
+    const list = childrenByGroup.get(task.groupId);
+    if (list) list.push(task);
+    else childrenByGroup.set(task.groupId, [task]);
+  }
+
+  // Every stack this project shows: the ones holding tasks here, and the ones
+  // homed here with none. A stack homed here that also holds tasks here is in
+  // the first set already, so `childrenByGroup` is what keeps it out of the
+  // second rather than appearing twice.
+  const groupRows = [
+    ...[...childrenByGroup].map(([id, children]) => ({ group: groupById.get(id)!, children })),
+    ...groups
+      .filter(g => g.projectId === projectId && !childrenByGroup.has(g.id))
+      .map(g => ({ group: g, children: [] as Task[] })),
+  ].sort((a, b) => a.group.sortOrder - b.group.sortOrder);
+  return { looseRows, groupRows };
+}
+
+/** The stacks marked done on this project's page, in page order, for its footer. */
+export function doneProjectStacks(
+  incompleteProjectTasks: Task[],
+  groups: TaskGroup[],
+  projectId: string,
+): Array<{ group: TaskGroup; children: Task[] }> {
+  return projectStackRows(incompleteProjectTasks, groups, projectId).groupRows.filter(r => r.group.done);
+}
+
+/**
  * A project's task list, with stacked tasks collapsed into a single row.
  *
  * A stack reaches the list one of two ways, and the difference is the whole
@@ -55,32 +103,10 @@ export function buildProjectListItems(
   groups: TaskGroup[],
   projectId: string,
 ): ProjectListItem[] {
-  const groupById = new Map(groups.map(g => [g.id, g]));
-  const looseRows: Array<{ anchor: number; task: Task }> = [];
-  const childrenByGroup = new Map<string, Task[]>();
-
-  for (const task of incompleteProjectTasks) {
-    // A groupId pointing at nothing: render the task loose rather than dropping
-    // it. The stack row is what's missing, not the task.
-    if (!task.groupId || !groupById.has(task.groupId)) {
-      looseRows.push({ anchor: task.sortOrder, task });
-      continue;
-    }
-    const list = childrenByGroup.get(task.groupId);
-    if (list) list.push(task);
-    else childrenByGroup.set(task.groupId, [task]);
-  }
-
-  // Every stack this project shows: the ones holding tasks here, and the ones
-  // homed here with none. A stack homed here that also holds tasks here is in
-  // the first set already, so `childrenByGroup` is what keeps it out of the
-  // second rather than appearing twice.
-  const groupRows = [
-    ...[...childrenByGroup].map(([id, children]) => ({ group: groupById.get(id)!, children })),
-    ...groups
-      .filter(g => g.projectId === projectId && !childrenByGroup.has(g.id))
-      .map(g => ({ group: g, children: [] as Task[] })),
-  ].sort((a, b) => a.group.sortOrder - b.group.sortOrder);
+  const { looseRows, groupRows: allGroupRows } = projectStackRows(incompleteProjectTasks, groups, projectId);
+  // A stack marked done leaves the page with its rows (`TaskGroup.done`); its
+  // rows are not loose, so they are not in `looseRows` either.
+  const groupRows = allGroupRows.filter(r => !r.group.done);
 
   const items: ProjectListItem[] = [];
   let next = 0;

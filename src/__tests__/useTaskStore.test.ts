@@ -13829,6 +13829,33 @@ describe('bulkSetWhen', () => {
     expect(dbUpdateTask).toHaveBeenCalledWith(expect.objectContaining({ id: 'a', pinned: false }), expect.anything());
   });
 
+  // A day-only pick passes null: the picker opens with no time of day, which is
+  // not the person choosing none, so a repeating task keeps the one it has.
+  describe('a day-only pick (timeSegments null)', () => {
+    const store = (jest.requireMock('../store/useSettingsStore') as { useSettingsStore: { getState: jest.Mock } }).useSettingsStore;
+    const base = store.getState();
+    beforeEach(() => {
+      store.getState.mockReturnValue({ ...base, morningStart: '06:00', afternoonStart: '12:00', eveningStart: '18:00', nightStart: '21:00' });
+    });
+    afterEach(() => store.getState.mockReturnValue(base));
+
+  it('keeps a repeating task\'s time of day on a day-only pick', () => {
+    useTaskStore.setState({
+      tasks: [makeTask({ id: 'a', recurrenceType: 'daily', timeSegments: ['morning'], dueDate: new Date(2025, 5, 10, 12).toISOString() })],
+    });
+    useTaskStore.getState().bulkSetWhen(['a'], new Date(2025, 5, 20, 12), null);
+    expect(useTaskStore.getState().tasks[0].timeSegments).toEqual(['morning']);
+  });
+
+  it('drops a one-off task\'s time of day when a day-only pick moves it to another day', () => {
+    useTaskStore.setState({
+      tasks: [makeTask({ id: 'a', timeSegments: ['evening'], dueDate: new Date(2025, 5, 10, 12).toISOString() })],
+    });
+    useTaskStore.getState().bulkSetWhen(['a'], new Date(2025, 5, 20, 12), null);
+    expect(useTaskStore.getState().tasks[0].timeSegments).toEqual([]);
+  });
+  });
+
   it('unpins a pinned task whose date is cleared', () => {
     useTaskStore.setState({
       tasks: [makeTask({ id: 'a', pinned: true, dueDate: new Date(2025, 5, 10).toISOString() })],

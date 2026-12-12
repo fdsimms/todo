@@ -61,7 +61,7 @@ import { GroupDropTarget } from '../components/GroupDropTarget';
 import { useDropTargetAimed, useDropTargetChannel, type DropTargetChannel } from '../components/DropTargetChannel';
 import { useTaskGroupStore } from '../store/useTaskGroupStore';
 import { confirmBulkSetWhen } from '../utils/scheduleMovePrompt';
-import { buildProjectListItems, filterProjectListItems, filterTasksByTitle, orderWithInserted, projectCopyText, type ProjectListItem } from '../utils/projectStacks';
+import { buildProjectListItems, doneProjectStacks, filterProjectListItems, filterTasksByTitle, orderWithInserted, projectCopyText, type ProjectListItem } from '../utils/projectStacks';
 import { ProjectEditor } from '../components/ProjectEditor';
 import { ProjectPageMenu } from '../components/ProjectPageMenu';
 import { ProjectBoard } from '../components/ProjectBoard';
@@ -778,6 +778,12 @@ function ProjectDetailContent() {
     () => buildProjectListItems(incompleteProjectTasks, taskGroups, projectId),
     [incompleteProjectTasks, taskGroups, projectId],
   );
+  // Stacks marked done wait in the footer (`TaskGroup.done`), not in the list.
+  const doneStacks = useMemo(
+    () => doneProjectStacks(incompleteProjectTasks, taskGroups, projectId),
+    [incompleteProjectTasks, taskGroups, projectId],
+  );
+  const [showDoneStacks, setShowDoneStacks] = useState(false);
   // A long run of checklist lines gets a field that narrows the page to the
   // lines holding what's typed. Drag is off while it's narrowed, since a drop
   // among the lines left showing can't say where it lands among the hidden
@@ -1144,6 +1150,21 @@ function ProjectDetailContent() {
   };
 
   /**
+   * Hide a section from the page, or bring it back from the footer. Moves no
+   * task and completes nothing (`TaskGroup.done`); one undo step reverses it.
+   */
+  const setSectionDone = (group: TaskGroup, done: boolean) => {
+    animateLayout();
+    haptics.tap();
+    updateTaskGroup(group.id, { done });
+    useTaskStore.getState().setLastAction({
+      label: done ? `Marked ${group.title.trim() || 'section'} done` : `Reopened ${group.title.trim() || 'section'}`,
+      destructive: false,
+      undo: () => updateTaskGroup(group.id, { done: !done }),
+    });
+  };
+
+  /**
    * A section's "...": a checklist with enough lines to sort offers Sort A to
    * Z beside Edit, and anything else opens the editor straight away, since a
    * menu of one choice is a tap spent for nothing. Withheld while the find
@@ -1158,15 +1179,13 @@ function ProjectDetailContent() {
     };
     const item = projectListItems.find(i => i.type === 'group' && i.group.id === groupId);
     const lines = item && item.type === 'group' ? item.children : [];
-    if (!sectionIsList(group, project) || filteringLines || lines.length < 3) {
-      edit();
-      return;
-    }
+    const canSort = sectionIsList(group, project) && !filteringLines && lines.length >= 3;
     sectionMenu.open({
       title: group.title.trim() || 'Section',
       actions: [
-        { key: 'sort', label: 'Sort A to Z', icon: 'swap-vertical-outline', onPress: () => sortSectionAToZ(group, lines) },
-        { key: 'edit', label: 'Edit section', icon: 'create-outline', onPress: edit },
+        ...(canSort ? [{ key: 'sort', label: 'Sort A to Z', icon: 'swap-vertical-outline' as const, onPress: () => sortSectionAToZ(group, lines) }] : []),
+        { key: 'done', label: 'Mark done', icon: 'checkmark-circle-outline' as const, onPress: () => setSectionDone(group, true) },
+        { key: 'edit', label: 'Edit section', icon: 'create-outline' as const, onPress: edit },
       ],
     });
   };
@@ -1695,6 +1714,46 @@ function ProjectDetailContent() {
       );
     }
   };
+  // The footer line for sections marked done: under the list, above a board's columns.
+  const doneStacksSection = (
+    doneStacks.length > 0 ? (
+      <View style={styles.completedSection}>
+        <TouchableOpacity
+          style={styles.completedToggle}
+          onPress={() => { animateLayout(); setShowDoneStacks(v => !v); }}
+          activeOpacity={interaction.activeOpacity}
+          accessibilityRole="button"
+          accessibilityLabel={`${showDoneStacks ? 'Hide' : 'Show'} ${doneStacks.length} done ${doneStacks.length === 1 ? 'section' : 'sections'}`}
+        >
+          <Ionicons name="checkmark-circle-outline" size={13} color={colors.textTertiary} />
+          <Text style={styles.completedToggleText}>
+            {showDoneStacks ? 'Hide' : 'Show'} {doneStacks.length} done {doneStacks.length === 1 ? 'section' : 'sections'}
+          </Text>
+          <RotatingChevron open={showDoneStacks} size={13} color={colors.textTertiary} />
+        </TouchableOpacity>
+        {showDoneStacks && doneStacks.map(({ group, children }) => (
+          <View key={group.id} style={styles.doneStackRow}>
+            <View style={styles.doneStackText}>
+              <Text style={styles.doneStackTitle} numberOfLines={2}>{group.title.trim() || 'Section'}</Text>
+              <Text style={styles.completedToggleText}>
+                {children.length === 1 ? '1 open item' : `${children.length} open items`}
+              </Text>
+            </View>
+            <TouchableOpacity
+              onPress={() => setSectionDone(group, false)}
+              activeOpacity={interaction.activeOpacity}
+              accessibilityRole="button"
+              accessibilityLabel={`Reopen ${group.title.trim() || 'section'}`}
+              hitSlop={8}
+            >
+              <Text style={styles.doneStackReopen}>Reopen</Text>
+            </TouchableOpacity>
+          </View>
+        ))}
+      </View>
+    ) : null
+  );
+
   // Above the rows in the list, and above the columns on a board (see ProjectBoard).
   const pageHeader = (
     <>
@@ -1984,6 +2043,8 @@ function ProjectDetailContent() {
           <>
             {/* Capped, so a long header can't squeeze the columns off the screen. */}
             <ScrollView style={styles.boardHeader} showsVerticalScrollIndicator={false}>{pageHeader}</ScrollView>
+            {/* Above the columns, since a board has no footer to hold it. */}
+            {doneStacksSection}
             <ProjectBoard
               items={projectListItems}
               completed={boardCompleted}
@@ -1991,7 +2052,7 @@ function ProjectDetailContent() {
               columnIsList={group => (group ? sectionIsList(group, project) : pageIsList)}
               onOpenTask={openEditor}
               onCheck={checkBoardCard}
-              onOpenSection={group => { setEditingGroup(group); setGroupEditorVisible(true); }}
+              onOpenSection={group => openSectionMenu(group.id)}
               onMove={moveBoardCard}
               renderNewLine={(group, close, next) => (
                 <NewLineField
@@ -2320,7 +2381,7 @@ function ProjectDetailContent() {
             // completed the footer is bare padding — and that padding comes off
             // the box the empty state centres in.
             ListFooterComponent={
-              completedProjectTasks.length === 0 && !namingSection && taskLineOpen === null ? null : (
+              completedProjectTasks.length === 0 && doneStacks.length === 0 && !namingSection && taskLineOpen === null ? null : (
               <View style={[styles.detailFooter, { paddingBottom: fabBottom + FAB_SIZE + spacing.lg }]}>
                 {/* Where the new section will land: after everything else. */}
                 {namingSection && (
@@ -2345,6 +2406,7 @@ function ProjectDetailContent() {
                     plain={pageIsList}
                   />
                 ) : null}
+                {doneStacksSection}
                 {completedProjectTasks.length > 0 && (
                   <View style={styles.completedSection}>
                     <TouchableOpacity
@@ -2858,6 +2920,30 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     gap: spacing.xs,
     paddingVertical: spacing.md,
     paddingHorizontal: spacing.md,
+  },
+  doneStackRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    marginHorizontal: spacing.md,
+    marginBottom: spacing.sm,
+    paddingVertical: spacing.smd,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.md,
+    backgroundColor: colors.bgSecondary,
+  },
+  doneStackText: {
+    flex: 1,
+  },
+  doneStackTitle: {
+    color: colors.text,
+    fontSize: font.md,
+    fontWeight: fontWeight.medium,
+  },
+  doneStackReopen: {
+    color: colors.accentText,
+    fontSize: font.sm,
+    fontWeight: fontWeight.semibold,
   },
   completedToggleText: {
     color: colors.textTertiary,
