@@ -370,6 +370,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/mealStrip.ts` — mealStripOn, mealStripSlots, mealStripCoversMeal, MealStripState, MealStripCell, mealStripCells, isMealStripDone, mealStripDoneSlots, mealStripCoins
 - `src/utils/mealThawTasks.ts` — MEAL_THAW_LEAD_DAYS, MAX_MEAL_THAW_TASKS, mealThawTitle, mealThawEntryId, isWithinThawWindow, FrozenForMeal, ThawTarget, frozenForMeal, mealThawLinkUrl, MealThawWant, +4 more
 - `src/utils/measuredHeight.ts` — HEIGHT_EPSILON, nextMeasuredHeight
+- `src/utils/medicationChecklistSync.ts` — ChecklistLine, MedicationChecklistPlan, medicationChecklistPlan
 - `src/utils/medicationExport.ts` — MEDICATION_EXPORT_COLUMNS, medicationExportCsv, medicationExportFileName, medicationExportSummary
 - `src/utils/medicationIndex.ts` — MedicationIndexEntry, MAX_MEDICATION_INDEX_ENTRIES, buildMedicationIndex, QueuedDose, parseQueuedDoses, resolveQueuedDoseName
 - `src/utils/medicationLog.ts` — DOSE_UNITS, DOSE_UNIT_WORDS, normalizeDoseUnit, MIN_TREND_DOSES, MedicationDose, MedicationSource, medicationFor, MAX_MEDICATION_EXTRAS, parseMedicationExtras, medicationsFor, +30 more
@@ -981,6 +982,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/hooks/useMealPlanNudgeProgress.ts` — useMealPlanNudgeProgress
 - `src/hooks/useMealStripCells.ts` — useMealStripCells
 - `src/hooks/useMeasuredTextWidth.ts` — useMeasuredTextWidth
+- `src/hooks/useMedicationChecklistSync.ts` — syncMedicationChecklists, useMedicationChecklistSync
 - `src/hooks/useMenuBar.ts` — useMenuBar
 - `src/hooks/useNavMenuOptions.ts` — useNavMenuOptions, navMenuOptionsNow
 - `src/hooks/useNotificationPermission.ts` — useNotificationPermission

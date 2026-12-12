@@ -940,6 +940,16 @@ export interface Task {
    */
   logSavedMealServings?: number | null;
   /**
+   * Marks a task made from a template item with `medicationChecklist`, whose
+   * subtasks are one line per medicine you take, and remembers which medicines
+   * it has already offered (`medicationKey`s). Null or absent is any other task.
+   * The list is kept in step with the medication list by
+   * `src/utils/medicationChecklistSync.ts`: a medicine not in here yet is added,
+   * and one in here that you no longer take loses its line if unchecked. Keeping
+   * the offered names is what lets a line you delete by hand stay deleted.
+   */
+  medicationChecklistSeen?: string[] | null;
+  /**
    * The workout routine (`WorkoutRoutine.id`) this task is for: the row offers
    * "Start workout", which opens workout mode laid out from the routine, and
    * finishing that session completes this occurrence through `completeTask`

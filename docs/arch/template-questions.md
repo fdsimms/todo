@@ -217,13 +217,21 @@ the item, so they cannot disagree.
 the item's own subtasks (`applyTemplateRun`). Built for a packing list's "Medications" line, and
 narrow on purpose.
 
-- **The list is read when the template runs and never stored on the item.** What "your medicines" is
+- **The list is read when the template runs and never stored on the item** (the task it makes is kept current, below). What "your medicines" is
   changes whenever you start or stop one, and a copy typed into the template would go stale the
   first time that happened. The source is `medicationVocabulary` over the medication log with the
   archived list passed in, the same set the app already means by "what you take". The caller supplies
   it as `TemplateRunOptions.medications` (`useTemplateStore.applyTemplate` and the MCP replica's
   `runTemplateIn` both read it themselves), so the apply sheet, a scheduled run and an agent's run
   agree and the pure run function stays store-free.
+- **The task keeps the lines current afterwards.** A run stamps the task with `Task.medicationChecklistSeen`,
+  the `medicationKey`s it listed, and `useMedicationChecklistSync` (`syncMedicationChecklists`, run at launch
+  and whenever the medicine list changes) applies `medicationChecklistPlan`: a medicine not in `seen` gets a
+  line, and a medicine in `seen` that is no longer current loses its line if the line is unchecked. A checked
+  line stays, a line nobody's checklist offered (a hand-typed stub) is never touched, and `seen` is what keeps a
+  line you deleted by hand deleted. Added lines take a derived id (`spawnSeed.medicationLine`) so two devices
+  write one row. Under a `'task'` container the item's lines are siblings of every other item's under one
+  parent, so that run isn't stamped and stays a snapshot.
 - **It adds lines and never reads anything back.** The subtasks are plain checklist stubs: ticking
   one is not a dose, and nothing here records, schedules or counts a medicine. That keeps it out of
   the medication log's rules (`docs/arch/mood-log.md`), which only a person's own dose entry or a

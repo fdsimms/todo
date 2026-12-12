@@ -126,6 +126,12 @@ export const spawnSeed = {
   templateRun: (templateId: string, periodKey: string, kind: string, n: number) =>
     `tmpl:${templateId}:${periodKey}:${kind}:${n}`,
   /**
+   * One line of a medicines checklist (`medicationChecklistSeen`): keyed by the
+   * checklist task and the medicine's `medicationKey`, so two devices adding the
+   * same new medicine apart write one row.
+   */
+  medicationLine: (taskId: string, medicineKey: string) => `medline:${taskId}:${medicineKey}`,
+  /**
    * The coins one completion earned. Keyed by the completed row, so two
    * devices completing the same occurrence apart converge on one entry, and a
    * redo after an undo rewrites the same row rather than adding a second.
