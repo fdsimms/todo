@@ -27,6 +27,15 @@ interface Props {
    */
   addToList?: boolean;
   onAddToListChange?: (on: boolean) => void;
+  /**
+   * The box the logged food named, when it did. With it, a switch that puts the
+   * item on the list also asks whether the list should name that box or any
+   * box of the item. Without one there is nothing to choose between.
+   */
+  productId?: string | null;
+  /** True for "Any <item>", false or undefined for "This one". */
+  anyProduct?: boolean;
+  onAnyProductChange?: (any: boolean) => void;
   /** Names the group for screen readers. */
   label?: string;
   surface?: 'page' | 'card';
@@ -53,7 +62,7 @@ const OPTIONS: { value: PantryReviewAnswer | null; label: string }[] = [
  * sheet's write (`answerPantryReview`) happens only for something the person
  * changed, never for a standing the row already held.
  */
-export function PantryAnswerField({ itemId, value, onChange, addToList, onAddToListChange, label = 'Pantry', surface, style }: Props) {
+export function PantryAnswerField({ itemId, value, onChange, addToList, onAddToListChange, productId, anyProduct, onAnyProductChange, label = 'Pantry', surface, style }: Props) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const item = useGroceryStore(s => s.items.find(i => i.id === itemId));
@@ -120,6 +129,18 @@ export function PantryAnswerField({ itemId, value, onChange, addToList, onAddToL
           <Toggle value={addsToList} />
         </TouchableOpacity>
       ))}
+      {!!productId && !!item && !onHomeList && addsToList && onAnyProductChange && (
+        <SegmentedControl<'this' | 'any'>
+          options={[
+            { value: 'this', label: 'This one' },
+            { value: 'any', label: `Any ${item.name}` },
+          ]}
+          value={anyProduct ? 'any' : 'this'}
+          onChange={v => onAnyProductChange(v === 'any')}
+          label={`Which ${item.name} to add`}
+          surface={surface}
+        />
+      )}
     </View>
   );
 }

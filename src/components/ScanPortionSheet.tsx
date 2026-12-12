@@ -171,6 +171,7 @@ export function ScanPortionSheet({ visible, foods, slot, at, mealPlanEntryId, on
   const [pantryAnswers, setPantryAnswers] = useState<Record<string, PantryReviewAnswer | null>>({});
   // Per card, whether "Running low" also lists it; missing follows the setting.
   const [pantryAddToList, setPantryAddToList] = useState<Record<string, boolean>>({});
+  const [pantryAnyProduct, setPantryAnyProduct] = useState<Record<string, boolean>>({});
   // A verdict picked per card, written to its product on Log. Missing is "no
   // change", same as the pantry answer.
   const [ratings, setRatings] = useState<Record<string, ProductRating | null>>({});
@@ -203,6 +204,7 @@ export function ScanPortionSheet({ visible, foods, slot, at, mealPlanEntryId, on
     setWeighGrams({});
     setPantryAnswers({});
     setPantryAddToList({});
+    setPantryAnyProduct({});
     setRatings({});
     setRatingNotes({});
     setChosenSlot(slot);
@@ -397,7 +399,7 @@ export function ScanPortionSheet({ visible, foods, slot, at, mealPlanEntryId, on
         at,
       });
       const pantry = pantryAnswers[food.key];
-      if (pantry && food.itemId) answerPantryReview(food.itemId, pantry, { addToList: pantryAddToList[food.key], productId: food.productId });
+      if (pantry && food.itemId) answerPantryReview(food.itemId, pantry, { addToList: pantryAddToList[food.key], productId: food.productId, anyProduct: pantryAnyProduct[food.key] });
       const rating = ratings[food.key];
       if (rating && food.productId) {
         const note = ratingNotes[food.key];
@@ -590,6 +592,9 @@ export function ScanPortionSheet({ visible, foods, slot, at, mealPlanEntryId, on
                     onChange={v => setPantryAnswers(a => ({ ...a, [food.key]: v }))}
                     addToList={pantryAddToList[food.key]}
                     onAddToListChange={on => setPantryAddToList(a => ({ ...a, [food.key]: on }))}
+                    productId={food.productId}
+                    anyProduct={pantryAnyProduct[food.key]}
+                    onAnyProductChange={any => setPantryAnyProduct(a => ({ ...a, [food.key]: any }))}
                     label={`Pantry stock of ${food.label}`}
                     style={styles.pantryField}
                   />
