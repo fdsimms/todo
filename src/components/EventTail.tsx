@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pressable, StyleSheet } from 'react-native';
+import { Pressable, StyleSheet, type DimensionValue } from 'react-native';
 import Svg, { Defs, Line, Pattern, Rect } from 'react-native-svg';
 import { radius } from '../theme';
 
@@ -8,8 +8,10 @@ interface Props {
   color: string;
   /** Where it sits in the column: `top` is the foot of the block it hangs from. */
   top: number;
-  left: number;
-  right: number;
+  /** Across the column, as the block it hangs from has it: `left` with either `right` or `width`. */
+  left: DimensionValue;
+  right?: DimensionValue;
+  width?: DimensionValue;
   height: number;
   /** Same as the block's own tap, since the strip sits where a tap would otherwise add something. */
   onPress: () => void;
@@ -31,13 +33,13 @@ const STRIPE = 2;
  * where the strip meets the block: a stripe there read as a rounded corner and
  * made the block look taller than the event is.
  */
-export function EventTail({ color, top, left, right, height, onPress }: Props) {
+export function EventTail({ color, top, left, right, width, height, onPress }: Props) {
   return (
     <Pressable
       onPress={onPress}
       accessibilityElementsHidden
       importantForAccessibility="no"
-      style={[styles.tail, { top, left, right, height }]}
+      style={[styles.tail, { top, left, right, width, height }]}
     >
       <Svg width="100%" height="100%">
         <Defs>
