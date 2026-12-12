@@ -16,6 +16,7 @@ import type {
   TemplateContainer,
   TemplateItem,
   TemplateItemCondition,
+  TemplateItemGroup,
   TemplateItemVariant,
   TemplateQuestion,
   TemplateQuestionKind,
@@ -664,6 +665,29 @@ export interface ApplyTreeNode {
   sourceTemplateId: string;
   children: ApplyTreeNode[];
   broken: boolean;
+}
+
+/** One run of the apply checklist under a section's name. `group` is null for items in no section. */
+export interface ApplyTreeSection {
+  group: TemplateItemGroup | null;
+  nodes: ApplyTreeNode[];
+}
+
+/**
+ * Split the checklist's top-level rows by the template's sections, so a long
+ * list can be scanned by section. Items in no section come first with no
+ * heading, then each section in its own order; a section with no rows is left
+ * out. Each section keeps the incoming order of its rows (checked first).
+ */
+export function sectionApplyTree(nodes: ApplyTreeNode[], groups: readonly TemplateItemGroup[]): ApplyTreeSection[] {
+  const known = new Set(groups.map(g => g.id));
+  const loose = nodes.filter(n => n.item.groupId === null || !known.has(n.item.groupId));
+  const sections: ApplyTreeSection[] = loose.length > 0 ? [{ group: null, nodes: loose }] : [];
+  for (const group of [...groups].sort((a, b) => a.sortOrder - b.sortOrder)) {
+    const inGroup = nodes.filter(n => n.item.groupId === group.id);
+    if (inGroup.length > 0) sections.push({ group, nodes: inGroup });
+  }
+  return sections;
 }
 
 /**

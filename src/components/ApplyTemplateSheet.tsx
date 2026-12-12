@@ -62,6 +62,7 @@ import {
   placeholderKey,
   type TemplateAnchors,
   type ApplyTreeNode,
+  sectionApplyTree,
 } from '../utils/templateUtils';
 import { formatScheduledDate, dayKeyOf, getCurrentDayStart } from '../utils/dateUtils';
 import { TITLE_MAX_LENGTH } from '../types';
@@ -959,7 +960,14 @@ export function ApplyTemplateSheet({ visible, template: liveTemplate, onClose, p
           {/* Item checklist, including any nested templates' items indented beneath their ref row */}
           {onItems && (
             <View>
-              {renderApplyTreeNodes(displayTree, 0)}
+              {sectionApplyTree(displayTree, template?.itemGroups ?? []).map(section => (
+                <View key={section.group?.id ?? 'no-section'}>
+                  {section.group && (
+                    <Text style={styles.sectionLabel} accessibilityRole="header">{section.group.title}</Text>
+                  )}
+                  {renderApplyTreeNodes(section.nodes, 0)}
+                </View>
+              ))}
             </View>
           )}
 
@@ -1190,6 +1198,15 @@ const makeStyles = (colors: Colors, textScaleFactor = 1) => StyleSheet.create({
   selectCount: {
     color: colors.textSecondary,
     fontSize: font.md,
+  },
+  sectionLabel: {
+    color: colors.textSecondary,
+    fontSize: font.xs,
+    fontWeight: '600',
+    textTransform: 'uppercase',
+    letterSpacing: 0.8,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.xsm,
   },
   titleRow: {
     flexDirection: 'row',
