@@ -53,7 +53,7 @@ const NOT_EXPOSED: Record<string, string[]> = {
     'generatedSourceId', 'generatedReadyAt', 'waitingFollowUpDeclinedAt', 'timerStartedAt',
     'timerElapsedSeconds', 'estimateBeforeTiming', 'seriesDefaults', 'pendingImport', 'reminderTimeAnchor',
     'reminderUtcOffsetMinutes', 'archivedAt', 'previousOccurrenceId', 'slotDecidedOn',
-    'quotaLoggedDayKey',
+    'quotaLoggedDayKey', 'medicationChecklistSeen',
   ],
 
   // Settings Claude has no reason to read or set per task, or that are only

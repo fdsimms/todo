@@ -419,6 +419,21 @@ describe('a medicines checklist', () => {
     expect(run(makeTemplate({ items: [item('m', 'Medications', { medicationChecklist: true })] })).addSubtask).toEqual([]);
   });
 
+  it('marks the task with the medicines the run listed, so they can be kept current', () => {
+    const tpl = makeTemplate({ items: [item('m', 'Medications', { medicationChecklist: true }), item('o', 'Other')] });
+    const { sink, calls } = makeSink();
+    applyTemplateRun(tpl, byId(tpl), select('m', 'o'), NO_ANCHORS, { medications: ['Metformin', 'Vitamin D'] }, sink);
+    expect(calls.addTask[0].medicationChecklistSeen).toEqual(['metformin', 'vitamin d']);
+    expect(calls.addTask[1].medicationChecklistSeen).toBeUndefined();
+  });
+
+  it('does not mark a task under a task container, where the lines are not told apart', () => {
+    const tpl = makeTemplate({ applyContainer: 'task', items: [item('m', 'Medications', { medicationChecklist: true })] });
+    const { sink, calls } = makeSink();
+    applyTemplateRun(tpl, byId(tpl), select('m'), NO_ANCHORS, { runName: 'Lisbon', medications: ['Metformin'] }, sink);
+    expect(calls.addTask.every(d => d.medicationChecklistSeen === undefined)).toBe(true);
+  });
+
   it('flattens onto the run task under a task container, like any other stub', () => {
     const tpl = makeTemplate({ applyContainer: 'task', items: [item('m', 'Medications', { medicationChecklist: true })] });
     const { sink, calls } = makeSink();

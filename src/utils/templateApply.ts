@@ -91,7 +91,7 @@ export type RunDraft = ReturnType<typeof buildDraftsFromTemplateTree>[number];
  * same row without them.
  */
 export interface TemplateRunSink {
-  addTask(draft: RunDraft & Partial<Pick<Task, 'groupId' | 'category' | 'parentId' | 'projectId' | 'personIds'>>): Task;
+  addTask(draft: RunDraft & Partial<Pick<Task, 'groupId' | 'category' | 'parentId' | 'projectId' | 'personIds' | 'medicationChecklistSeen'>>): Task;
   addSubtask(parentId: string, title: string): void;
   createStack(title: string, category: string | null): { id: string };
   /** A section of a run: its members are filed under it with the category they carry. */
@@ -209,8 +209,15 @@ export function applyTemplateRun(
     ? sink.addTask({ title: containerName, category: runCategory, ...(projectId ? { projectId } : {}) } as RunDraft)
     : null;
 
-  const createdTasks = drafts.map(d => sink.addTask({
+  const createdTasks = drafts.map((d, index) => sink.addTask({
     ...d,
+    // Marks a task whose subtasks are your medicines so `medicationChecklistSync`
+    // keeps them current, and records the ones this run is about to list. Not
+    // under a 'task' container: there every item's stubs are siblings under one
+    // parent, so a medicine line can't be told from the rest.
+    ...(expanded[index]?.item.medicationChecklist && !runTask
+      ? { medicationChecklistSeen: (options?.medications ?? []).map(medicationKey) }
+      : {}),
     ...(runGroup ? { groupId: runGroup.id, category: runCategory } : {}),
     ...(runTask ? { parentId: runTask.id } : {}),
     // A subtask doesn't carry its own project membership; only the run task

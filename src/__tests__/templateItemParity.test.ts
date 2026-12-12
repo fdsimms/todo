@@ -80,6 +80,11 @@ const NOT_SEEDED: Record<string, string[]> = {
   // to another person (or run on another device before sync) can't resolve.
   'names a saved meal outside the template': ['logSavedMealId', 'logSavedMealServings'],
 
+  // Stamped by the run from the item's own `medicationChecklist`, with the
+  // medicines that run listed. The list is read when the template runs, so the
+  // item can't hold it.
+  'derived by the run from medicationChecklist': ['medicationChecklistSeen'],
+
   // Points at one of this person's workout routines, for the same reason: a
   // template shared with somebody else, or run before the routine has synced,
   // would carry an id that names nothing. The link is one row in the task

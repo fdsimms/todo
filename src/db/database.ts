@@ -2760,6 +2760,8 @@ function runInitDatabase(): void {
     'ALTER TABLE tasks ADD COLUMN quota_countdown_seconds INTEGER',
     // Task.logSavedMealServings: NULL on every existing row, which logs the saved meal once.
     'ALTER TABLE tasks ADD COLUMN log_saved_meal_servings REAL',
+    // Task.medicationChecklistSeen: a JSON array of medicine keys; NULL on every existing row, which is not a medicines checklist.
+    'ALTER TABLE tasks ADD COLUMN medication_checklist_seen TEXT',
     // Experiment.days: NULL on every existing experiment, which already has its
     // last day, so the planned length is never read.
     'ALTER TABLE experiments ADD COLUMN days INTEGER',
@@ -5303,6 +5305,17 @@ function parseTaskAttachments(raw: unknown): TaskAttachment[] {
   }
 }
 
+/** A JSON array of strings from a TEXT column; anything else reads as null. */
+function parseKeyList(raw: unknown): string[] | null {
+  if (typeof raw !== 'string') return null;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((k): k is string => typeof k === 'string') : null;
+  } catch {
+    return null;
+  }
+}
+
 function rowToTask(row: Record<string, unknown>): Task {
   return {
     id: row.id as string,
@@ -5382,6 +5395,7 @@ function rowToTask(row: Record<string, unknown>): Task {
     quotaReminders: Boolean(row.quota_reminders),
     quotaCountdownSeconds: (row.quota_countdown_seconds as number | null) ?? null,
     logSavedMealServings: (row.log_saved_meal_servings as number | null) ?? null,
+    medicationChecklistSeen: parseKeyList(row.medication_checklist_seen),
     quotaStartedAt: (row.quota_started_at as string | null) ?? null,
     quotaAlwaysVisible: Boolean(row.quota_always_visible),
     followWaterTarget: Boolean(row.follow_water_target),
@@ -5627,8 +5641,8 @@ function insertTaskRow(task: Task): void {
       pin_each_occurrence, bounty_pushes, difficulty, answer_gate, deliverable_why, deliverable_revisit_if, extra_task_at_end, weather_wait, wait_for_series_end, rotation_plan, slip_allowance, done_by_other_at, window_start_sun, window_end_sun, recurrence_holidays,
       quota_ramp_step, quota_ramp_every, quota_ramp_goal, quota_ramp_hits, streak_counts_units, log_saved_meal_id, coins_per_tap, log_meal_slot_by_time, quota_place_ids, gate_group_id, workout_routine_id, workout_program_id, generated_ready_at,
       slot_in, slot_decided_on, slot_waiting_since, quota_rest_after_log, quota_logged_day_key, quota_tap_times, medication_extras, attachments, reminder_place_id, reminder_place_on,
-      mission, alarm_sound, alarm_link, alarm_link_leaves_open, alarm_sound_pool, template_id, experiment_id, quota_countdown_seconds, log_saved_meal_servings
-    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      mission, alarm_sound, alarm_link, alarm_link_leaves_open, alarm_sound_pool, template_id, experiment_id, quota_countdown_seconds, log_saved_meal_servings, medication_checklist_seen
+    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
     [
       task.id, task.title, task.notes, task.completed ? 1 : 0,
       task.completedAt, task.createdAt, task.seenAt, task.dueDate, task.deadline, task.deadlineOffsetDays ?? null, task.deadlineMonthDay ?? null, task.deadlineTime ?? null, task.deferUntil,
@@ -5790,6 +5804,7 @@ function insertTaskRow(task: Task): void {
       task.experimentId ?? null,
       task.quotaCountdownSeconds ?? null,
       task.logSavedMealServings ?? null,
+      task.medicationChecklistSeen ? JSON.stringify(task.medicationChecklistSeen) : null,
     ]
   );
 }
@@ -5829,7 +5844,7 @@ const TASK_UPDATE_SET = `
       pin_each_occurrence=?, bounty_pushes=?, difficulty=?, answer_gate=?, deliverable_why=?, deliverable_revisit_if=?, extra_task_at_end=?, weather_wait=?, wait_for_series_end=?, rotation_plan=?, slip_allowance=?, done_by_other_at=?, window_start_sun=?, window_end_sun=?, recurrence_holidays=?,
       quota_ramp_step=?, quota_ramp_every=?, quota_ramp_goal=?, quota_ramp_hits=?, streak_counts_units=?, log_saved_meal_id=?, coins_per_tap=?, log_meal_slot_by_time=?, quota_place_ids=?, gate_group_id=?, workout_routine_id=?, workout_program_id=?, generated_ready_at=?,
       slot_in=?, slot_decided_on=?, slot_waiting_since=?, quota_rest_after_log=?, quota_logged_day_key=?, quota_tap_times=?, medication_extras=?, attachments=?, reminder_place_id=?, reminder_place_on=?,
-      mission=?, alarm_sound=?, alarm_link=?, alarm_link_leaves_open=?, alarm_sound_pool=?, template_id=?, experiment_id=?, quota_countdown_seconds=?, log_saved_meal_servings=?`;
+      mission=?, alarm_sound=?, alarm_link=?, alarm_link_leaves_open=?, alarm_sound_pool=?, template_id=?, experiment_id=?, quota_countdown_seconds=?, log_saved_meal_servings=?, medication_checklist_seen=?`;
 
 const TASK_UPDATE_COLUMNS = TASK_UPDATE_SET.split(',').map(part => part.trim().replace(/=\?$/, ''));
 
@@ -5995,6 +6010,7 @@ function taskUpdateValues(task: Task) {
     task.experimentId ?? null,
     task.quotaCountdownSeconds ?? null,
     task.logSavedMealServings ?? null,
+    task.medicationChecklistSeen ? JSON.stringify(task.medicationChecklistSeen) : null,
   ];
 }
 
