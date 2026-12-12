@@ -72,6 +72,8 @@ export function AlarmMissionHost() {
   const [pending, setPending] = useState<PendingNativeMission[]>([]);
   const [inFront, setInFront] = useState(AppState.currentState === 'active');
   const [tick, setTick] = useState(0);
+  // When the open mission's next ring was last pushed to, for the counter's countdown.
+  const [nextRingAt, setNextRingAt] = useState<number | null>(null);
   // A mission cancelled a moment ago waits for its next ring before opening
   // again, and reopening then leaves that ring where Cancel put it.
   const quietUntil = useRef(new Map<string, number>());
@@ -97,9 +99,11 @@ export function AlarmMissionHost() {
 
   // Pushes a mission's next ring back. Nothing is sent for one that has just
   // been done or given up.
-  const defer = useCallback((hold: NativeMission, seconds: number, silenceRing: boolean) => (
-    native(() => (ending.current.has(hold.key) ? Promise.resolve(false) : deferNativeMission(hold, seconds, silenceRing)))
-  ), [native]);
+  const defer = useCallback((hold: NativeMission, seconds: number, silenceRing: boolean) => {
+    // What the counter's "sounds again in" line counts down to.
+    if (!ending.current.has(hold.key)) setNextRingAt(Date.now() + seconds * 1000);
+    return native(() => (ending.current.has(hold.key) ? Promise.resolve(false) : deferNativeMission(hold, seconds, silenceRing)));
+  }, [native]);
 
   const refresh = useCallback(async () => {
     if (!ready) return;
@@ -287,6 +291,7 @@ export function AlarmMissionHost() {
           doneNote={shown.source === 'task' ? `${shown.title} is checked off.` : 'The alarm is off.'}
           onDone={() => finish(shown, false)}
           onProgress={() => progress(shown)}
+          nextRingAt={nextRingAt}
           onClose={() => cancel(shown)}
           onGiveUp={() => finish(shown, true)}
         />
