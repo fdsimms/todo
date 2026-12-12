@@ -21,6 +21,8 @@ import {
   PLACEHOLDER_MINUTES,
 } from '../utils/dayTimeline';
 import { MergedCalendarsBadge } from './MergedCalendarsBadge';
+import { EventTail } from './EventTail';
+import { MIN_TAIL_HEIGHT, tailHeightFor, tailLimitMinutes } from '../utils/eventTail';
 import { TimelineTaskBox } from './TimelineTaskBox';
 import { useTimelineFabAim, type TimelineFabHandle } from '../hooks/useTimelineFabAim';
 import { MERGED_BADGE_COMPACT_GUTTER, MERGED_BADGE_ROW_HEIGHT, mergedBadgeLabel } from '../utils/mergeCalendarEvents';
@@ -170,6 +172,8 @@ export const DayTimeline = forwardRef<TimelineFabHandle, Props>(function DayTime
   // The track's width, for placing a block past the rails in points; a lane's
   // percentage can't take a fixed inset off first. 0 until it has laid out.
   const [trackWidth, setTrackWidth] = useState(0);
+  // How many lines each short event's title wraps to at its block's width, measured off screen (see `EventTail`). Keyed by entry, width and title so an edit or a rotation measures again.
+  const [titleLineCounts, setTitleLineCounts] = useState<Record<string, number>>({});
   const dragRef = useRef<DragState | null>(null);
   // Where the finger was when the responder took the touch, null until then.
   const grantYRef = useRef<number | null>(null);
@@ -380,7 +384,7 @@ export const DayTimeline = forwardRef<TimelineFabHandle, Props>(function DayTime
             </Text>
           </View>
         )}
-        {entries.map(entry => {
+        {entries.map((entry, entryIndex) => {
           const top = offsetFor(entry.labelMinutes);
           const isRail = entry.rail !== null;
           // A rail draws only its one-line header here; its line is above.
@@ -448,19 +452,48 @@ export const DayTimeline = forwardRef<TimelineFabHandle, Props>(function DayTime
           const railRoom = isRail ? (railHeaderRoomMinutes(entries, entry) / 60) * HOUR_HEIGHT - BLOCK_GAP : 0;
           const railLines = Math.max(1, Math.floor((railRoom - 2 * BLOCK_PADDING_Y) / lineHeight.xs));
           const shortBlock = isRail ? railLines <= 1 : rawHeight <= MIN_BLOCK_HEIGHT * 1.6;
-          const titleLines = isRail ? railLines : shortBlock ? 1 : 2;
+          const baseTitleLines = isRail ? railLines : shortBlock ? 1 : 2;
           // The full pill has a row of its own at the foot, which the address can't use.
           const blockWidth = trackWidth > 0 ? laneBox(entry, trackWidth, RAIL_STEP).width : Infinity;
           const badgeLayout = entry.calendarCount > 1 && !isRail
             ? mergedBadgeLabel(entry.calendarCount, blockHeight, blockWidth).layout
             : 'none';
           const badgeRow = badgeLayout === 'row' ? MERGED_BADGE_ROW_HEIGHT : 0;
+          // A short event with free time under it lets a long title run on into a striped
+          // tail below the block. Only when nothing else shares its lane's stretch of the day.
+          const tailLimit = !isTask && !isRail && shortBlock && entry.calendarCount === 1 && !beingDragged
+            && Number.isFinite(blockWidth)
+            ? tailLimitMinutes(entries, entryIndex, dayLengthMinutes(dayStart))
+            : null;
+          const blockFoot = top + blockHeight;
+          const tailRoom = tailLimit === null ? 0 : offsetFor(tailLimit) - BLOCK_GAP - blockFoot;
+          const measureKey = `${entry.key}|${Math.round(blockWidth)}|${entry.title}`;
+          const measuredLines = tailRoom >= MIN_TAIL_HEIGHT ? titleLineCounts[measureKey] : undefined;
+          const tail = measuredLines === undefined ? 0 : tailHeightFor({
+            lines: measuredLines, blockHeight, room: tailRoom, lineHeight: lineHeight.xs, padding: 2 * BLOCK_PADDING_Y,
+          });
+          const titleLines = tail > 0
+            ? Math.max(1, Math.min(measuredLines ?? 1, Math.floor((blockHeight + tail - 2 * BLOCK_PADDING_Y) / lineHeight.xs)))
+            : baseTitleLines;
           return (
+            <React.Fragment key={entry.key}>
+            {tail > 0 && (
+              <EventTail
+                color={color ?? colors.textSecondary}
+                top={blockFoot}
+                left={position.left}
+                width={position.width}
+                height={tail}
+                onPress={press}
+              />
+            )}
             <TouchableOpacity
               key={entry.key}
               style={[
                 styles.entry,
                 styles.block,
+                // The title runs past the foot of the block into the tail under it.
+                tail > 0 && styles.blockSpill,
                 isTask ? [styles.blockTask, entry.done && styles.blockTaskDone, showBox && styles.blockTaskBoxed] : styles.blockEvent,
                 tint !== null && { backgroundColor: tint },
                 isRail && [styles.railHeader, !isTask && { borderLeftColor: blockTint(railBase, colors, RAIL_ALPHA) ?? railBase }],
@@ -483,6 +516,21 @@ export const DayTimeline = forwardRef<TimelineFabHandle, Props>(function DayTime
                 : `${entry.title}, ${timeLabel}${isTask ? (entry.done ? ', task, done' : ', task') : ''}${entry.calendarCount > 1 ? `, on ${entry.calendarCount} calendars` : ''}`}
               accessibilityHint={movable ? 'Touch and hold, then drag, to move it.' : undefined}
             >
+              {tailRoom >= MIN_TAIL_HEIGHT && measuredLines === undefined && (
+                // Off screen and at the block's width, so its line count is the title's without a tail.
+                <Text
+                  pointerEvents="none"
+                  accessibilityElementsHidden
+                  importantForAccessibility="no"
+                  style={[styles.blockTitle, styles.titleMeasure]}
+                  onTextLayout={e => {
+                    const lines = e.nativeEvent.lines.length;
+                    setTitleLineCounts(prev => (prev[measureKey] === lines ? prev : { ...prev, [measureKey]: lines }));
+                  }}
+                >
+                  {entry.title}
+                </Text>
+              )}
               {showBox ? (
                 // The box sits on the title's first line: centred on the one
                 // line of a short block, and level with the first of several
@@ -568,6 +616,7 @@ export const DayTimeline = forwardRef<TimelineFabHandle, Props>(function DayTime
                 />
               )}
             </TouchableOpacity>
+            </React.Fragment>
           );
         })}
 
@@ -779,6 +828,18 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   },
   blockEvent: {
     backgroundColor: colors.bgTertiary,
+  },
+  // A block whose title runs on into its tail: nothing clips the lines below its foot.
+  blockSpill: {
+    overflow: 'visible',
+  },
+  // The off-screen copy of a title that is measured for its line count, laid out at the block's text width.
+  titleMeasure: {
+    position: 'absolute',
+    left: spacing.xsm,
+    right: spacing.xs,
+    top: BLOCK_PADDING_Y,
+    opacity: 0,
   },
   blockTitle: {
     fontSize: font.xs,
