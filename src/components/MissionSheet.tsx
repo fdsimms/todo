@@ -19,6 +19,8 @@ interface Props {
   onClose: () => void;
   /** A rep was counted (see `PushupCounterProps.onProgress`). */
   onProgress?: () => void;
+  /** When the alarm next sounds (epoch ms), shown as a countdown (see `PushupCounterProps.nextRingAt`). */
+  nextRingAt?: number | null;
   /** Only while an alarm is ringing for it: the held Give up (see missions.ts). */
   onGiveUp?: () => void;
 }

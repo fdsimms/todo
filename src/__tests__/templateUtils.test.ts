@@ -32,6 +32,8 @@ import {
   templateHasMissingRefs,
   describeMissingRefs,
   placeItemAtDrop,
+  sectionApplyTree,
+  type ApplyTreeNode,
 } from '../utils/templateUtils';
 import type { TaskTemplate, TemplateAnchor, TemplateItem, TemplateQuestion } from '../types';
 
@@ -1399,5 +1401,33 @@ describe('placeItemAtDrop', () => {
     expect(placeItemAtDrop([a, b, fresh], 'new', 'gone', true)).toBeNull();
     expect(placeItemAtDrop([a, b], 'new', 'a', true)).toBeNull();
     expect(placeItemAtDrop([a, fresh], 'new', 'new', true)).toBeNull();
+  });
+});
+
+describe('sectionApplyTree', () => {
+  const node = (id: string, groupId: string | null) =>
+    ({ item: { id, groupId }, sourceTemplateId: 't', children: [], broken: false }) as unknown as ApplyTreeNode;
+  const groups = [
+    { id: 'g2', title: 'Tech', sortOrder: 1 },
+    { id: 'g1', title: 'Clothes', sortOrder: 0 },
+    { id: 'g3', title: 'Empty', sortOrder: 2 },
+  ];
+
+  it('puts loose items first, then sections in order, keeping row order and dropping empty sections', () => {
+    const result = sectionApplyTree(
+      [node('a', 'g2'), node('b', null), node('c', 'g1'), node('d', 'g2'), node('e', 'gone')],
+      groups,
+    );
+    expect(result.map(s => [s.group?.title ?? null, s.nodes.map(n => n.item.id)])).toEqual([
+      [null, ['b', 'e']],
+      ['Clothes', ['c']],
+      ['Tech', ['a', 'd']],
+    ]);
+  });
+
+  it('is one unheaded section for a template with no sections', () => {
+    const result = sectionApplyTree([node('a', null), node('b', null)], []);
+    expect(result).toHaveLength(1);
+    expect(result[0].group).toBeNull();
   });
 });

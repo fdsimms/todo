@@ -127,7 +127,7 @@ interface Props {
    * through `confirmScheduleMove`) calls it then, or the open picker stays
    * locked with its tapped day still showing as pending.
    */
-  onConfirm: (date: Date | null, timeSegments: TimeOfDay[], release: () => void) => void;
+  onConfirm: (date: Date | null, timeSegments: TimeOfDay[], release: () => void, segmentsTouched: boolean) => void;
   onClear?: () => void;
   onCancel: () => void;
   /** Runs once the picker is fully gone, for a host that unmounts itself on confirm (the bulk bar). */
@@ -476,7 +476,8 @@ export function WhenPicker({
     }).start();
     const movedDay = !!date && (!value || getTaskDayStart(date).getTime() !== getTaskDayStart(value).getTime());
     const committed = resetTimeOfDayOnMove && movedDay && !segmentsTouchedRef.current ? [] : segments;
-    confirmTimer.current = setTimeout(() => onConfirm(date, committed, release), CONFIRM_DELAY_MS);
+    const touched = segmentsTouchedRef.current;
+    confirmTimer.current = setTimeout(() => onConfirm(date, committed, release, touched), CONFIRM_DELAY_MS);
   };
 
   const handleDayPress = (day: Date) => {
@@ -536,7 +537,7 @@ export function WhenPicker({
     if (pendingRef.current) return;
     Keyboard.dismiss();
     haptics.tap();
-    onConfirm(value ?? null, segments, release);
+    onConfirm(value ?? null, segments, release, segmentsTouchedRef.current);
   };
 
   const handleSuggest = () => {
