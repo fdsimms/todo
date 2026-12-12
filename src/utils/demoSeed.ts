@@ -1658,6 +1658,11 @@ export function seedDemoData(): void {
         if (i === 0) completeTask(t.id);
       });
     });
+  // A section marked done (TaskGroup.done): off the board and waiting in the
+  // page's footer, so "Show 1 done section" is something demo mode has.
+  const cooking = createGroup('Cooking gear', null, camping.id);
+  useTaskGroupStore.getState().updateGroup(cooking.id, { sortOrder: 1002, done: true });
+  addTask({ title: 'Pots and pans', projectId: camping.id, groupId: cooking.id }, undefined, { skipTitleRules: true, skipCategoryDefault: true });
 
   // A trip, so the away span is visible as a thing the app has rather than as
   // two empty rows in the project editor (see Project.awayStart). Everything

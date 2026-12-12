@@ -2431,6 +2431,8 @@ function runInitDatabase(): void {
     // always has. See Project.hideNextStep / TaskGroup.hideNextStep.
     'ALTER TABLE projects ADD COLUMN hide_next_step INTEGER NOT NULL DEFAULT 0',
     'ALTER TABLE task_groups ADD COLUMN hide_next_step INTEGER NOT NULL DEFAULT 0',
+    // Off on every existing section: none is hidden. See TaskGroup.done.
+    'ALTER TABLE task_groups ADD COLUMN done INTEGER NOT NULL DEFAULT 0',
     // NULL on every existing project: no event. See Project.eventDate.
     'ALTER TABLE projects ADD COLUMN event_date TEXT',
     // Where the destination geocoded to; null until the trip page looks it up.
@@ -6708,6 +6710,7 @@ function rowToTaskGroup(row: Record<string, unknown>): TaskGroup {
     checklist: row.checklist === 1,
     keepsTasks: row.keeps_tasks === 1,
     hideNextStep: row.hide_next_step === 1,
+    done: row.done === 1,
   };
 }
 
@@ -6721,24 +6724,24 @@ export function dbInsertTaskGroup(group: TaskGroup): void {
     // completed_at is deliberately absent: it held the old "stack dismissed
     // for today" stamp, which no longer exists (see TaskGroup). The column
     // stays on the table for installs that already have it, and stays null.
-    'INSERT INTO task_groups (id, title, notes, tags, category, sort_order, collapsed, on_today, project_id, checklist, hide_next_step, keeps_tasks) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
+    'INSERT INTO task_groups (id, title, notes, tags, category, sort_order, collapsed, on_today, project_id, checklist, hide_next_step, keeps_tasks, done) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',
     [
       group.id, group.title, group.notes, JSON.stringify(group.tags),
       group.category ?? null, group.sortOrder, group.collapsed ? 1 : 0,
       group.onToday ? 1 : 0, group.projectId ?? null, group.checklist ? 1 : 0, group.hideNextStep ? 1 : 0,
-      group.keepsTasks ? 1 : 0,
+      group.keepsTasks ? 1 : 0, group.done ? 1 : 0,
     ]
   );
 }
 
 export function dbUpdateTaskGroup(group: TaskGroup): void {
   db.runSync(
-    'UPDATE task_groups SET title=?, notes=?, tags=?, category=?, sort_order=?, collapsed=?, on_today=?, project_id=?, checklist=?, hide_next_step=?, keeps_tasks=? WHERE id=?',
+    'UPDATE task_groups SET title=?, notes=?, tags=?, category=?, sort_order=?, collapsed=?, on_today=?, project_id=?, checklist=?, hide_next_step=?, keeps_tasks=?, done=? WHERE id=?',
     [
       group.title, group.notes, JSON.stringify(group.tags),
       group.category ?? null, group.sortOrder, group.collapsed ? 1 : 0,
       group.onToday ? 1 : 0, group.projectId ?? null, group.checklist ? 1 : 0, group.hideNextStep ? 1 : 0,
-      group.keepsTasks ? 1 : 0, group.id,
+      group.keepsTasks ? 1 : 0, group.done ? 1 : 0, group.id,
     ]
   );
 }
