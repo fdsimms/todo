@@ -25,6 +25,7 @@ import { SwipePager } from '../components/SwipePager';
 import { QuickAddModal } from '../components/QuickAddModal';
 import { TodayEventsSheet } from '../components/TodayEventsSheet';
 import { EventPeekSheet } from '../components/EventPeekSheet';
+import { TaskPeekSheet } from '../components/TaskPeekSheet';
 import { CalendarAgenda, UntimedRow, type UntimedLink } from '../components/CalendarAgenda';
 import { EmptyNote } from '../components/EmptyNote';
 import { useColors } from '../theme/ThemeContext';
@@ -757,11 +758,19 @@ export function CalendarScreen() {
   };
 
   // ==== tasks: the timed ones' taps, the untimed link, the editor and quick add ====
-  const openTask = useCallback((task: Task) => {
+  const editTask = useCallback((task: Task) => {
     haptics.tap();
     setEditorInitialDraft(null);
     setEditingTask(task);
     setEditorVisible(true);
+  }, []);
+  // A tap on a task opens its peek card (`TaskPeekSheet`), whose Edit opens the editor.
+  const [peekTask, setPeekTask] = useState<Task | null>(null);
+  const [peekTaskVisible, setPeekTaskVisible] = useState(false);
+  const openTask = useCallback((task: Task) => {
+    haptics.tap();
+    setPeekTask(task);
+    setPeekTaskVisible(true);
   }, []);
 
   /**
@@ -1445,6 +1454,15 @@ export function CalendarScreen() {
             setNewEventSeed({ start: at, end: new Date(at.getTime() + PLACEHOLDER_MINUTES * 60000) });
             setNewEventVisible(true);
           }}
+        />
+      </LazySheet>
+      <LazySheet open={peekTaskVisible}>
+        <TaskPeekSheet
+          visible={peekTaskVisible}
+          onClose={() => setPeekTaskVisible(false)}
+          task={peekTask}
+          onEdit={editTask}
+          onToggle={toggleTask}
         />
       </LazySheet>
       <LazySheet open={peekVisible}>

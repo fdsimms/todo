@@ -29,7 +29,7 @@ completions, which made it read as one more task list. What it does now:
 - **A timed task's box ticks, unticks or asks its question**, and anything else a row's box can
   mean (a target's unit, a slip, a meal pick) goes to the task's row on Today
   (`resetToLocateTask`) rather than restating `completionTapFor`'s whole switch here. Tapping the
-  line opens the editor.
+  line (or a task block on a timeline) opens a peek card (`TaskPeekSheet`), whose Edit button opens the editor.
 - **A cell's marks are its events**, a dot per event in its calendar's color, up to three
   (`dayEventColors`). A calendar's color is the one the person picked in Settings, Calendar colors
   (`calendarColors`, applied by `applyCalendarColors` where the calendar store takes a read), else the
