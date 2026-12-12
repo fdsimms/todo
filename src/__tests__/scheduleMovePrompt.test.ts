@@ -132,6 +132,15 @@ describe('confirmBulkSetWhen', () => {
     expect(mockTap).toHaveBeenCalledTimes(1);
   });
 
+  it('does not ask about the time of day when only a day was picked', () => {
+    mockStoreTasks = [task({ id: 'a', timeSegments: ['morning'] }), task({ id: 'b', timeSegments: ['evening'] })];
+    const done = jest.fn();
+    confirmBulkSetWhen(['a', 'b'], at(12), null, done);
+    expect(Alert.alert).not.toHaveBeenCalled();
+    expect(mockBulkSetWhen).toHaveBeenCalledWith(['a', 'b'], at(12), null, { restartSchedules: false });
+    expect(done).toHaveBeenCalled();
+  });
+
   it('leaves the selection alone on Cancel', () => {
     mockStoreTasks = [task({ id: 'a' })];
     const done = jest.fn();

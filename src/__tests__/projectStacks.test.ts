@@ -1,4 +1,4 @@
-import { buildProjectListItems, projectCopyText, projectPageOrder, orderWithInserted, filterProjectListItems, filterTasksByTitle } from '../utils/projectStacks';
+import { buildProjectListItems, doneProjectStacks, projectCopyText, projectPageOrder, orderWithInserted, filterProjectListItems, filterTasksByTitle } from '../utils/projectStacks';
 import type { Task, TaskGroup } from '../types';
 
 const group = (id: string, overrides: Partial<TaskGroup> = {}): TaskGroup => ({
@@ -250,5 +250,26 @@ describe('filterTasksByTitle', () => {
 
   it('keeps everything for a blank query', () => {
     expect(filterTasksByTitle(tasks, '  ').map(t => t.id)).toEqual(['a', 'b']);
+  });
+});
+
+describe('a stack marked done', () => {
+  const tasks = [task('a', null, 10), task('m1', 'g1', 1), task('m2', 'g1', 2)];
+  const groups = [group('g1', { sortOrder: 15, done: true }), group('g2', { projectId: 'p1', sortOrder: 20, done: true })];
+
+  it('leaves the page along with its members, and never leaves them loose', () => {
+    expect(titles(buildProjectListItems(tasks, groups, 'p1'))).toEqual(['a']);
+  });
+
+  it('is listed for the footer with its open members, an empty homed one included', () => {
+    const done = doneProjectStacks(tasks, groups, 'p1');
+    expect(done.map(r => r.group.id)).toEqual(['g1', 'g2']);
+    expect(done[0].children.map(t => t.id)).toEqual(['m1', 'm2']);
+  });
+
+  it('returns when reopened', () => {
+    const reopened = groups.map(g => ({ ...g, done: false }));
+    expect(titles(buildProjectListItems(tasks, reopened, 'p1'))).toEqual(['a', '[g1]', '[g2]']);
+    expect(doneProjectStacks(tasks, reopened, 'p1')).toEqual([]);
   });
 });

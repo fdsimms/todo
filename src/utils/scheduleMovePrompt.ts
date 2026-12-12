@@ -108,17 +108,25 @@ export function confirmSegmentScope(
 /**
  * The bulk bar's When: asks as above, then re-dates the selection and calls
  * `onDone`. `date` of `null` clears every date; `undefined` leaves each task on
- * its own day and changes only the time of day.
+ * its own day and changes only the time of day. `timeSegments` of `null` means
+ * the person only picked a day, so the time of day is not asked about and each
+ * task keeps its own (see `bulkSetWhen`).
  */
 export function confirmBulkSetWhen(
   ids: string[],
   date: Date | null | undefined,
-  timeSegments: TimeOfDay[],
+  timeSegments: TimeOfDay[] | null,
   onDone: () => void,
 ): void {
   const { tasks, bulkSetWhen } = useTaskStore.getState();
   const selected = tasks.filter(t => ids.includes(t.id));
   confirmScheduleMove(selected, date ?? null, restart => {
+    if (timeSegments === null) {
+      bulkSetWhen(ids, date, null, { restartSchedules: restart });
+      haptics.tap();
+      onDone();
+      return;
+    }
     confirmSegmentScope(selected, timeSegments, scope => {
       bulkSetWhen(ids, date, timeSegments, { restartSchedules: restart, scope });
       haptics.tap();

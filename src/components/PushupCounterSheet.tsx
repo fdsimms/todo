@@ -22,7 +22,7 @@ import { InlineAction } from './InlineAction';
 import { HoldToConfirmButton } from './HoldToConfirmButton';
 import { BUTTON_LABEL } from '../copy/shared';
 import { haptics } from '../utils/haptics';
-import { MISSION_DONE_HOLD_MS, MISSION_FINAL_REP_BEAT_MS, MISSION_GIVE_UP_HOLD_MS } from '../utils/missions';
+import { MISSION_DONE_HOLD_MS, MISSION_FINAL_REP_BEAT_MS, MISSION_GIVE_UP_HOLD_MS, secondsUntilRing } from '../utils/missions';
 import { useReduceMotion } from '../utils/useReduceMotion';
 import {
   DEPTH_SILENCE_MS,
@@ -60,6 +60,12 @@ export interface PushupCounterProps {
    * the next ring back while reps keep coming (`MISSION_IDLE_SECONDS`).
    */
   onProgress?: () => void;
+  /**
+   * When the alarm next sounds (epoch ms), from the host that pushes it back.
+   * Shown as a countdown under the ring while the mission is owed; null or
+   * omitted (a practice run, a task with no ringing alarm) shows nothing.
+   */
+  nextRingAt?: number | null;
   /** Cancel: closes the sheet with nothing done. */
   onClose: () => void;
   /**
@@ -136,7 +142,7 @@ const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
  * never be checked off there at all.
  */
 export function PushupCounterSheet({
-  visible, title, count, subjectKey, doneNote, onCounted, onProgress, onClose, onGiveUp,
+  visible, title, count, subjectKey, doneNote, onCounted, onProgress, nextRingAt, onClose, onGiveUp,
 }: PushupCounterProps) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -321,6 +327,7 @@ export function PushupCounterSheet({
     };
   }, [visible, counted, reportCounted]);
 
+  const ringCountdown = useRingCountdown(visible && !counted && onGiveUp ? nextRingAt ?? null : null);
   const progress = Math.min(1, reps / target);
   const status = mode === 'depth' ? depthSensorStatus(depth) : pushupSensorStatus(counter);
   const statusDot = status.tone === 'miss' ? colors.orange : status.tone === 'counting' ? colors.green : colors.textTertiary;
@@ -412,6 +419,15 @@ export function PushupCounterSheet({
             </TouchableOpacity>
           ) : ring}
 
+          {ringCountdown !== null && !counted && (
+            <Text
+              style={styles.ringCountdown}
+              accessibilityLabel={`The alarm sounds again in ${ringCountdown} seconds`}
+            >
+              Alarm sounds again in {Math.floor(ringCountdown / 60)}:{String(ringCountdown % 60).padStart(2, '0')}
+            </Text>
+          )}
+
           {counted ? (
             finished ? <Text style={styles.doneNote}>{doneNote}</Text> : null
           ) : mode === null ? null : (
@@ -462,6 +478,18 @@ export function PushupCounterSheet({
       </View>
     </SheetModal>
   );
+}
+
+/** Whole seconds until the alarm sounds again, ticking each second; null with nothing to count to. */
+function useRingCountdown(nextRingAt: number | null): number | null {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (nextRingAt === null) return;
+    setNow(Date.now());
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [nextRingAt]);
+  return nextRingAt === null ? null : secondsUntilRing(nextRingAt, now);
 }
 
 /** The card under the status: where the phone goes, or how to count without a sensor. */
@@ -542,6 +570,14 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     ...StyleSheet.absoluteFill,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  ringCountdown: {
+    color: colors.textSecondary,
+    fontSize: font.md,
+    lineHeight: lineHeight.md,
+    fontVariant: ['tabular-nums'],
+    textAlign: 'center',
+    marginTop: spacing.md,
   },
   // A hero number: one of the literal font sizes the scale isn't for.
   hero: {

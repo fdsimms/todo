@@ -1752,6 +1752,12 @@ describe('demo mode', () => {
     expect(members.every(t => t.projectId === kitchen!.id)).toBe(true);
   });
 
+  it('seeds a section marked done on a project page', () => {
+    useDemoStore.getState().enterDemoMode();
+    const cooking = useTaskGroupStore.getState().groups.find(g => g.title === 'Cooking gear');
+    expect(cooking?.done).toBe(true);
+  });
+
   // The only stack in the seed with no members at all. Every other screen
   // finds a stack through its children, so without one homed on a project
   // there's nothing in demo mode that shows a stack can be empty.

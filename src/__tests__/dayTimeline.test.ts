@@ -14,6 +14,7 @@ import {
   isRailEntry,
   LANE_GAP,
   laneBox,
+  railHeaderRoomMinutes,
   railInsetFor,
   RAIL_HEADER_MINUTES,
   RAIL_MIN_MINUTES,
@@ -606,6 +607,25 @@ describe('buildDayTimeline rails', () => {
     expect(first.laneWidth).toBe(1);
     expect(second.inset).toBe(first.rail! + 1);
     expect(byId(entries, 'a').inset).toBe(2);
+  });
+
+  it('lets a rail header grow only until the next entry starts', () => {
+    const entries = build([
+      makeEvent(at(9), at(17), { id: 'shift' }),
+      makeEvent(at(10), at(11), { id: 'meeting' }),
+      makeEvent(at(13), at(14), { id: 'later' }),
+    ]);
+    expect(railHeaderRoomMinutes(entries, byId(entries, 'shift'))).toBe(60);
+  });
+
+  it('gives a rail header the whole rail when nothing starts under it, and a line at the least', () => {
+    const alone = build([makeEvent(at(9), at(17), { id: 'shift' })]);
+    expect(railHeaderRoomMinutes(alone, byId(alone, 'shift'))).toBe(8 * 60);
+    const crowded = build([
+      makeEvent(at(9), at(17), { id: 'shift' }),
+      makeEvent(at(9, 10), at(9, 40), { id: 'soon' }),
+    ]);
+    expect(railHeaderRoomMinutes(crowded, byId(crowded, 'shift'))).toBe(RAIL_HEADER_MINUTES);
   });
 
   it('keeps the entries in start order for the agenda, whatever a stacked header did', () => {

@@ -42,7 +42,12 @@ interface Props {
   completableCount?: number;
   onDelete: () => void;
   /** `null` clears the dates; `undefined` keeps each task's own date and sets only the time of day. */
-  onSetWhen: (date: Date | null | undefined, timeSegments: TimeOfDay[]) => void;
+  /**
+   * `timeSegments` of `null` means the time-of-day pills weren't touched, so
+   * each task keeps its own (the picker opens with none, which is not the same
+   * as the person choosing none).
+   */
+  onSetWhen: (date: Date | null | undefined, timeSegments: TimeOfDay[] | null) => void;
   /** Where to move the selection. `null` clears the category. Creating a new one happens in the picker. */
   onSetCategory: (category: string | null) => void;
   onAddTags: (tags: string[]) => void;
@@ -163,9 +168,9 @@ export function BulkActionBar({
   // screen. So a choice made in a sheet is held until that sheet has dismissed
   // (`useAfterSheetDismiss`) rather than run in the same tick.
   const { hold: holdUntilSheetGone, onDismiss: runAfterSheet } = useAfterSheetDismiss();
-  const handleConfirmWhen = (date: Date | null, segs: TimeOfDay[]) => {
+  const handleConfirmWhen = (date: Date | null, segs: TimeOfDay[], _release: () => void, touched: boolean) => {
     setWhenVisible(false);
-    if (date) holdUntilSheetGone(() => onSetWhen(date, segs));
+    if (date) holdUntilSheetGone(() => onSetWhen(date, touched ? segs : null));
     else if (segs.length > 0) holdUntilSheetGone(() => onSetWhen(undefined, segs));
   };
 
