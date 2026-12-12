@@ -94,6 +94,17 @@ completions, which made it read as one more task list. What it does now:
   uncovered 20 minutes, or deeper than three) falls back to side-by-side lanes, so every event
   stays on screen and tappable, with no hidden "+N" count. Blocks carry no times or location (the grid is the time), the weekday
   sits over the date, and the captions above the axis are bare counts.
+- **A short event's title runs on into a striped tail, in 3 Day and Week** (`EventTail`,
+  `tailLimitMinutes` and `tailHeightFor` in `eventTail.ts`). A block under about 36pt shows one line of
+  title, so most of a half-hour event's title was an ellipsis. When the title wraps to more lines (read off
+  screen by `onTextLayout`, since React Native can't say without drawing it) and nothing else shares the
+  event's column, the rest of the title continues into diagonal stripes under the block, up to three lines.
+  The strip is not part of the event: it takes no time, a tap on it opens the event, and it stops
+  at the next entry's start, so it never overlaps one (with no room, the block looks as it always did, and
+  with some it is a shorter strip ending in an ellipsis). Any overlap, a task, a rail, an instant, a merged
+  event or a block being dragged gets none. The stripe sits at the far end of its tile so none starts
+  in the corner under the block, where it read as a rounded corner and made the event look taller.
+  Day view doesn't have it yet.
 - **A long entry is a rail, in Day and 3 Day** (`TimelineEntry.rail`, `assignRails`): one of four
   hours or more (`RAIL_MIN_MINUTES`; an on-call shift, a workday) is a one-line header at its start and
   a thin line down the column's left edge, and only the header takes part in the lane packing. Drawn as
