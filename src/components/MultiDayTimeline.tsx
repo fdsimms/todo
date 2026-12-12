@@ -386,6 +386,8 @@ export const MultiDayTimeline = forwardRef<TimelineFabHandle, Props>(function Mu
                   const timeLabel = formatTimeOfDay(new Date(column.dayStart.getTime() + entry.startMinutes * 60000), use24Hour);
                   const inset = entry.inset * RAIL_STEP;
                   const gapLeft = inset === 0 && !isRail ? COLUMN_GAP : 0;
+                  // A rail's header stays flush with its line: stacked over another event it would step right and leave the line behind.
+                  const stackShift = isRail ? 0 : placement.depth * cascadeStep;
                   const blockHeight = Math.max(MIN_BLOCK_HEIGHT, rawHeight - BLOCK_GAP);
                   // A block standing for several copies can't be moved: the others would stay behind.
                   const movable = !isTask && !entry.instant && !!entry.eventId && !!onRescheduleEvent
@@ -417,7 +419,7 @@ export const MultiDayTimeline = forwardRef<TimelineFabHandle, Props>(function Mu
                   // The full "N calendars" pill takes a row of its own at the foot, so the address can't run under it.
                   const blockWidth = placement.split && columnWidth > 0
                     ? laneBox(entry, columnWidth - gapLeft - COLUMN_GAP, RAIL_STEP).width
-                    : columnWidth > 0 ? columnWidth - inset - gapLeft - COLUMN_GAP - placement.depth * cascadeStep : Infinity;
+                    : columnWidth > 0 ? columnWidth - inset - gapLeft - COLUMN_GAP - stackShift : Infinity;
                   // A short event with free time under it lets a long title run on into a striped
                   // tail below the block. Only when nothing else shares its column.
                   const tailLimit = !isTask && !isRail && !entry.instant && entry.calendarCount === 1 && !beingDragged
@@ -490,7 +492,7 @@ export const MultiDayTimeline = forwardRef<TimelineFabHandle, Props>(function Mu
                                 return { left: box.left + gapLeft, width: box.width };
                               })()
                               : { left: `${100 * entry.laneLeft}%` as const, width: `${100 * entry.laneWidth}%` as const }
-                            : { left: inset + gapLeft + placement.depth * cascadeStep, right: COLUMN_GAP, zIndex: placement.order }),
+                            : { left: inset + gapLeft + stackShift, right: COLUMN_GAP, zIndex: placement.order }),
                         },
                         // A task's outline already sets it apart from what it covers.
                         placement.overlays && !placement.split && !isTask && styles.blockOverlay,
