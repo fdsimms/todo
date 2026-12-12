@@ -1714,6 +1714,46 @@ function ProjectDetailContent() {
       );
     }
   };
+  // The footer line for sections marked done: under the list, above a board's columns.
+  const doneStacksSection = (
+    doneStacks.length > 0 ? (
+      <View style={styles.completedSection}>
+        <TouchableOpacity
+          style={styles.completedToggle}
+          onPress={() => { animateLayout(); setShowDoneStacks(v => !v); }}
+          activeOpacity={interaction.activeOpacity}
+          accessibilityRole="button"
+          accessibilityLabel={`${showDoneStacks ? 'Hide' : 'Show'} ${doneStacks.length} done ${doneStacks.length === 1 ? 'section' : 'sections'}`}
+        >
+          <Ionicons name="checkmark-circle-outline" size={13} color={colors.textTertiary} />
+          <Text style={styles.completedToggleText}>
+            {showDoneStacks ? 'Hide' : 'Show'} {doneStacks.length} done {doneStacks.length === 1 ? 'section' : 'sections'}
+          </Text>
+          <RotatingChevron open={showDoneStacks} size={13} color={colors.textTertiary} />
+        </TouchableOpacity>
+        {showDoneStacks && doneStacks.map(({ group, children }) => (
+          <View key={group.id} style={styles.doneStackRow}>
+            <View style={styles.doneStackText}>
+              <Text style={styles.doneStackTitle} numberOfLines={2}>{group.title.trim() || 'Section'}</Text>
+              <Text style={styles.completedToggleText}>
+                {children.length === 1 ? '1 open item' : `${children.length} open items`}
+              </Text>
+            </View>
+            <TouchableOpacity
+              onPress={() => setSectionDone(group, false)}
+              activeOpacity={interaction.activeOpacity}
+              accessibilityRole="button"
+              accessibilityLabel={`Reopen ${group.title.trim() || 'section'}`}
+              hitSlop={8}
+            >
+              <Text style={styles.doneStackReopen}>Reopen</Text>
+            </TouchableOpacity>
+          </View>
+        ))}
+      </View>
+    ) : null
+  );
+
   // Above the rows in the list, and above the columns on a board (see ProjectBoard).
   const pageHeader = (
     <>
@@ -2003,6 +2043,8 @@ function ProjectDetailContent() {
           <>
             {/* Capped, so a long header can't squeeze the columns off the screen. */}
             <ScrollView style={styles.boardHeader} showsVerticalScrollIndicator={false}>{pageHeader}</ScrollView>
+            {/* Above the columns, since a board has no footer to hold it. */}
+            {doneStacksSection}
             <ProjectBoard
               items={projectListItems}
               completed={boardCompleted}
@@ -2010,7 +2052,7 @@ function ProjectDetailContent() {
               columnIsList={group => (group ? sectionIsList(group, project) : pageIsList)}
               onOpenTask={openEditor}
               onCheck={checkBoardCard}
-              onOpenSection={group => { setEditingGroup(group); setGroupEditorVisible(true); }}
+              onOpenSection={group => openSectionMenu(group.id)}
               onMove={moveBoardCard}
               renderNewLine={(group, close, next) => (
                 <NewLineField
@@ -2364,42 +2406,7 @@ function ProjectDetailContent() {
                     plain={pageIsList}
                   />
                 ) : null}
-                {doneStacks.length > 0 && (
-                  <View style={styles.completedSection}>
-                    <TouchableOpacity
-                      style={styles.completedToggle}
-                      onPress={() => { animateLayout(); setShowDoneStacks(v => !v); }}
-                      activeOpacity={interaction.activeOpacity}
-                      accessibilityRole="button"
-                      accessibilityLabel={`${showDoneStacks ? 'Hide' : 'Show'} ${doneStacks.length} done ${doneStacks.length === 1 ? 'section' : 'sections'}`}
-                    >
-                      <Ionicons name="checkmark-circle-outline" size={13} color={colors.textTertiary} />
-                      <Text style={styles.completedToggleText}>
-                        {showDoneStacks ? 'Hide' : 'Show'} {doneStacks.length} done {doneStacks.length === 1 ? 'section' : 'sections'}
-                      </Text>
-                      <RotatingChevron open={showDoneStacks} size={13} color={colors.textTertiary} />
-                    </TouchableOpacity>
-                    {showDoneStacks && doneStacks.map(({ group, children }) => (
-                      <View key={group.id} style={styles.doneStackRow}>
-                        <View style={styles.doneStackText}>
-                          <Text style={styles.doneStackTitle} numberOfLines={2}>{group.title.trim() || 'Section'}</Text>
-                          <Text style={styles.completedToggleText}>
-                            {children.length === 1 ? '1 open item' : `${children.length} open items`}
-                          </Text>
-                        </View>
-                        <TouchableOpacity
-                          onPress={() => setSectionDone(group, false)}
-                          activeOpacity={interaction.activeOpacity}
-                          accessibilityRole="button"
-                          accessibilityLabel={`Reopen ${group.title.trim() || 'section'}`}
-                          hitSlop={8}
-                        >
-                          <Text style={styles.doneStackReopen}>Reopen</Text>
-                        </TouchableOpacity>
-                      </View>
-                    ))}
-                  </View>
-                )}
+                {doneStacksSection}
                 {completedProjectTasks.length > 0 && (
                   <View style={styles.completedSection}>
                     <TouchableOpacity
