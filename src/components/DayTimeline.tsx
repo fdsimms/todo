@@ -579,6 +579,8 @@ export const DayTimeline = forwardRef<TimelineFabHandle, Props>(function DayTime
                   tint !== null && styles.blockTitleTask,
                   isTask && entry.done && styles.blockTitleDone,
                   badgeLayout === 'corner' && { paddingRight: MERGED_BADGE_COMPACT_GUTTER },
+                  // Without a height of its own the title is measured at most as tall as the block's inside, and iOS cuts it to the lines that fit.
+                  tail > 0 && { height: titleLines * lineHeight.xs },
                 ]}
                 numberOfLines={titleLines}
               >

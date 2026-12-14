@@ -934,7 +934,9 @@ describe('running-count change records', () => {
     expect(mockRawDb.prepare("SELECT COUNT(*) AS n FROM tally_changes WHERE row_key = 'gone'").get()).toEqual({ n: 0 });
     expect(changes('postpone_count').map(c => c.kind)).toEqual(['set', 'add']);
 
-    // A set to none supersedes what came before it.
+    // A set to none supersedes what came before it. The records carry the time of their write, and a later set only supersedes
+    // an earlier one with a strictly greater time, so the first is dated back rather than left to a clock that can tick once.
+    mockRawDb.prepare("UPDATE tally_changes SET at = '2000-01-01T00:00:00.000Z' WHERE row_key = 't' AND field = 'supply_count'").run();
     mockRawDb.prepare("UPDATE tasks SET supply_count = NULL WHERE id = 't'").run();
     dbPruneTallyChanges('2999-01-01T00:00:00.000Z');
     expect(changes('supply_count')).toEqual([{ kind: 'set', amount: null, period: '' }]);
