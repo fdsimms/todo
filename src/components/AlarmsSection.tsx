@@ -16,6 +16,7 @@ import { useFreshNow } from '../hooks/useFreshNow';
 import { formatTimeOfDay } from '../utils/dateUtils';
 import {
   QUICK_ALARM_MINUTES,
+  alarmCountdown,
   alarmMissionLine,
   alarmSubtitle,
   alarmToggleMessage,
@@ -126,6 +127,7 @@ function AlarmRow({ alarm, now, owed, use24Hour, weekStartsOn, onPress, styles, 
   const live = alarm.enabled && !isSpent(alarm, now);
   const subtitle = alarmSubtitle(alarm, now, weekStartsOn);
   const missionLine = alarmMissionLine(alarm, now);
+  const countdown = alarmCountdown(alarm, now);
   const details = alarmDetails(alarm, now, at => formatTimeOfDay(at, use24Hour));
 
   // While its mission is owed the row opens the mission rather than the
@@ -223,8 +225,11 @@ function AlarmRow({ alarm, now, owed, use24Hour, weekStartsOn, onPress, styles, 
           accessibilityRole="switch"
           accessibilityState={{ checked: live }}
           accessibilityLabel={`Alarm at ${clock}`}
+          accessibilityValue={countdown ? { text: `Rings ${countdown}` } : undefined}
+          style={styles.switchColumn}
         >
           <Toggle value={live} look="settings" />
+          {countdown !== null && <Text style={styles.countdown}>{countdown}</Text>}
         </TouchableOpacity>
       )}
     </View>
@@ -270,6 +275,8 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     backgroundColor: colors.bgSecondary,
   },
   rowMain: { flex: 1, minWidth: 0 },
+  switchColumn: { alignItems: 'flex-end', gap: spacing.xsm },
+  countdown: { color: colors.textSecondary, fontSize: font.sm },
   skipAction: { alignSelf: 'flex-start', marginTop: spacing.sm },
   // A hero number, one of the literal sizes the font scale isn't for.
   time: { color: colors.text, fontSize: 34, fontWeight: fontWeight.bold, fontVariant: ['tabular-nums'] },

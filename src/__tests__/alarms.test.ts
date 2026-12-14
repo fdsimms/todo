@@ -4,6 +4,7 @@ import {
   alarmMissionLine,
   alarmNativeUuid,
   alarmSubtitle,
+  alarmCountdown,
   describeRepeat,
   shortRepeatLabel,
   missionGaveUpRecently,
@@ -224,7 +225,10 @@ describe('describing time', () => {
   it('builds the row subtitle', () => {
     expect(alarmSubtitle(alarm({ label: 'Wake up' }), NOW)).toBe('Wake up · Weekdays');
     const nap = alarm({ label: 'Nap', repeatDays: [], fireAt: new Date(NOW.getTime() + 28 * 60_000).toISOString() });
-    expect(alarmSubtitle(nap, NOW)).toBe('Nap · in 28 min');
+    expect(alarmSubtitle(nap, NOW)).toBe('Nap · Once');
+    expect(alarmCountdown(nap, NOW)).toBe('in 28 min');
+    expect(alarmCountdown({ ...nap, enabled: false }, NOW)).toBeNull();
+    expect(alarmCountdown(alarm({ repeatDays: [0, 1, 2, 3, 4, 5, 6] }), NOW)).toMatch(/^in /);
     expect(alarmSubtitle({ ...nap, fireAt: new Date(2026, 9, 14, 9).toISOString() }, NOW)).toBe('Nap · Rang');
   });
 });
