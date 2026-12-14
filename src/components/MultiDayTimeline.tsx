@@ -528,7 +528,8 @@ export const MultiDayTimeline = forwardRef<TimelineFabHandle, Props>(function Mu
                           {entry.title}
                         </Text>
                       )}
-                      <View style={titleTop > 0 ? { marginTop: titleTop } : undefined}>
+                      {/* With a tail the title gets a height of its own: measured inside the block's, iOS cuts it to the lines that fit and the tail stays empty. */}
+                      <View style={titleTop > 0 ? { marginTop: titleTop } : tail > 0 ? { height: titleLines * TITLE_LINE_HEIGHT } : undefined}>
                       {showBox ? (
                         // The box sits on the title's first line: centred on the
                         // one line of a short block, and level with the first of

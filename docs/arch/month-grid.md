@@ -105,6 +105,7 @@ completions, which made it read as one more task list. What it does now:
   event or a block being dragged gets none. The stripe sits at the far end of its tile so none starts
   in the corner under the block, where it read as a rounded corner and made the event look taller.
   Day's short block is under about 35pt and it keeps its lane's inset, so it is the same rule.
+  The title needs a height of its own for that: laid out with none inside the block, Yoga measures it at most as tall as the block's inside and iOS cuts it to the lines that fit, so the tail drew but stayed empty.
 - **A long entry is a rail, in Day and 3 Day** (`TimelineEntry.rail`, `assignRails`): one of four
   hours or more (`RAIL_MIN_MINUTES`; an on-call shift, a workday) is a one-line header at its start and
   a thin line down the column's left edge, and only the header takes part in the lane packing. Drawn as
