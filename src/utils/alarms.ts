@@ -273,8 +273,20 @@ export function alarmToggleMessage(alarm: Alarm, now: Date): string {
 }
 
 /**
+ * How long until a switched-on alarm next rings ("in 8 hr 11 min"), shown under
+ * its switch, or null for one that is off, spent or has nothing coming up. It
+ * counts to `nextFireAt`, so a skipped ring is left out.
+ */
+export function alarmCountdown(alarm: Alarm, now: Date): string | null {
+  if (!alarm.enabled || isSpent(alarm, now)) return null;
+  const next = nextFireAt(alarm, now);
+  return next ? describeLongTimeUntil(next, now) : null;
+}
+
+/**
  * The secondary line under an alarm's time: its label, then when it repeats
- * or, for a one-off, how far off it is (or that it has rung).
+ * or, for a one-off, that it is once, tomorrow or has rung (how far off it is
+ * shows under the switch, `alarmCountdown`).
  */
 export function alarmSubtitle(alarm: Alarm, now: Date, weekStartsOn: 0 | 1 = 0): string {
   const parts: string[] = [];
@@ -284,8 +296,7 @@ export function alarmSubtitle(alarm: Alarm, now: Date, weekStartsOn: 0 | 1 = 0):
   } else {
     const next = nextFireAt(alarm, now);
     if (!next) parts.push('Rang');
-    else if (!alarm.enabled) parts.push('Once');
-    else if (next.getTime() - now.getTime() < DAY_MS) parts.push(describeTimeUntil(next, now));
+    else if (!alarm.enabled || next.getTime() - now.getTime() < DAY_MS) parts.push('Once');
     else parts.push('Tomorrow');
   }
   return parts.join(' · ');
