@@ -357,6 +357,7 @@ import {
   restockedSupplyCount,
   staleSupplyReorderTasks,
   suppliesWantingList,
+  supplyReorderRepoints,
   supplyReorderSourceId,
   supplyRestockReleasesItem,
   wantedSupplyReorders,
@@ -8388,18 +8389,30 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
     const actingItemIds = !settings.kitchenEnabled
       ? new Set<string>()
       : grocery.initialized ? new Set(grocery.items.map(i => i.id)) : undefined;
+    // Follow each reorder row to its source's live occurrence before judging
+    // anything: a recurring supply gets a new row at every completion, so the id
+    // a reorder row was written for is a finished dose by the next one. Without
+    // this the create pass below saw no row under the new id and wrote a second
+    // "Order more" per dose. See supplyReorderRepoints.
+    supplyReorderRepoints(tasks).forEach(({ keep, sourceId, drop }) => {
+      drop.forEach(row => deleteGeneratedTaskQuietly(row.id));
+      if (supplyReorderSourceId(keep) !== sourceId) {
+        get().updateTask(keep.id, { generatedSourceId: sourceId }, { skipPostponeCount: true });
+      }
+    });
+    const current = get().tasks;
     // A supply that no longer wants more, whose source task is still there,
     // was topped up: the row stays, ready, for the person to tick. Only a
     // reorder whose source task has gone is cleared.
-    const stale = staleSupplyReorderTasks(tasks, dayResetTime, actingItemIds);
+    const stale = staleSupplyReorderTasks(current, dayResetTime, actingItemIds);
     const answered = stale.filter(task => {
       const sourceId = supplyReorderSourceId(task);
-      return !!sourceId && tasks.some(t => t.id === sourceId && !t.archived);
+      return !!sourceId && current.some(t => t.id === sourceId && !t.archived);
     });
     stale
       .filter(task => !answered.includes(task))
       .forEach(task => dropGeneratedTask('supplyReorder', supplyReorderSourceId(task)));
-    settleReadyMarks(liveGeneratedTasksOfKind(tasks, 'supplyReorder'), answered);
+    settleReadyMarks(liveGeneratedTasksOfKind(current, 'supplyReorder'), answered);
 
     const wanted = wantedSupplyReorders(get().tasks, dayResetTime, undefined, actingItemIds);
     if (wanted.length === 0) return;

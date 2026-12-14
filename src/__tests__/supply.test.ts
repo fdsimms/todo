@@ -21,6 +21,7 @@ import {
   supplyLinkActs,
   supplyOrderByDate,
   supplyReorderReason,
+  supplyReorderRepoints,
   supplyReorderSourceId,
   supplyReorderTitle,
   supplyRestockReleasesItem,
@@ -558,6 +559,85 @@ describe('staleSupplyReorderTasks', () => {
     const source = supplyTask({ id: 'src', supplyCount: 8 });
     const done = reorderTask('src', { completed: true });
     expect(staleSupplyReorderTasks([source, done])).toEqual([]);
+  });
+});
+
+describe('supplyReorderRepoints', () => {
+  // A recurring supply gets a new row at every completion, linked back by
+  // previousOccurrenceId, so a reorder row written for one dose names a
+  // finished row by the next.
+  const dose = (id: string, overrides: Partial<Task> = {}): Task =>
+    supplyTask({ id, ...overrides });
+
+  it('leaves a reorder task alone while its source is still open', () => {
+    expect(supplyReorderRepoints([dose('d1'), reorderTask('d1')])).toEqual([]);
+  });
+
+  it('moves a reorder task onto the successor of its completed source', () => {
+    const d1 = dose('d1', { completed: true });
+    const d2 = dose('d2', { previousOccurrenceId: 'd1' });
+    const plan = supplyReorderRepoints([d1, d2, reorderTask('d1')]);
+    expect(plan.map(p => [p.keep.id, p.sourceId, p.drop.length])).toEqual([['reorder-d1', 'd2', 0]]);
+  });
+
+  it('follows several completed occurrences to the live one', () => {
+    const rows = [
+      dose('d1', { completed: true }),
+      dose('d2', { completed: true, previousOccurrenceId: 'd1' }),
+      dose('d3', { previousOccurrenceId: 'd2' }),
+      reorderTask('d1'),
+    ];
+    expect(supplyReorderRepoints(rows).map(p => p.sourceId)).toEqual(['d3']);
+  });
+
+  it('keeps the earliest of two reorder tasks for one supply and drops the other', () => {
+    // The state the per-dose bug left behind: one row per occurrence.
+    const rows = [
+      dose('d1', { completed: true }),
+      dose('d2', { previousOccurrenceId: 'd1' }),
+      reorderTask('d1', { createdAt: '2026-12-11T04:06:49.271Z' }),
+      reorderTask('d2', { createdAt: '2026-12-14T05:19:32.017Z' }),
+    ];
+    const plan = supplyReorderRepoints(rows);
+    expect(plan).toHaveLength(1);
+    expect(plan[0].keep.id).toBe('reorder-d1');
+    expect(plan[0].sourceId).toBe('d2');
+    expect(plan[0].drop.map(t => t.id)).toEqual(['reorder-d2']);
+  });
+
+  it('drops a duplicate even when the kept row already names the live occurrence', () => {
+    const rows = [
+      dose('d2'),
+      reorderTask('d2', { id: 'older', createdAt: '2026-12-11T00:00:00.000Z' }),
+      reorderTask('d2', { id: 'newer', createdAt: '2026-12-12T00:00:00.000Z' }),
+    ];
+    const plan = supplyReorderRepoints(rows);
+    expect(plan.map(p => [p.keep.id, p.drop.map(t => t.id)])).toEqual([['older', ['newer']]]);
+  });
+
+  it('keeps reorder tasks for different supplies apart', () => {
+    const rows = [
+      dose('a1', { completed: true }),
+      dose('a2', { previousOccurrenceId: 'a1' }),
+      dose('b1'),
+      reorderTask('a1'),
+      reorderTask('b1'),
+    ];
+    expect(supplyReorderRepoints(rows).map(p => p.keep.id)).toEqual(['reorder-a1']);
+  });
+
+  it('leaves a reorder task whose chain ends on a finished row for the stale pass', () => {
+    expect(supplyReorderRepoints([dose('d1', { completed: true }), reorderTask('d1')])).toEqual([]);
+    expect(supplyReorderRepoints([reorderTask('vanished')])).toEqual([]);
+  });
+
+  it('ignores a completed reorder task', () => {
+    const rows = [
+      dose('d1', { completed: true }),
+      dose('d2', { previousOccurrenceId: 'd1' }),
+      reorderTask('d1', { completed: true }),
+    ];
+    expect(supplyReorderRepoints(rows)).toEqual([]);
   });
 });
 

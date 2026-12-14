@@ -4,6 +4,7 @@ import type { GroceryItem, Task } from '../types';
 import { nthOccurrence } from './calendarMonth';
 import { dayKeyOf, getLogicalToday } from './dateUtils';
 import { generatedSourceOf, liveGeneratedTasksOfKind } from './generatedTasks';
+import { taskById } from './taskRows';
 import { normalizeTargetUnit } from './quotaUnit';
 
 /**
@@ -480,6 +481,71 @@ export function staleSupplyReorderTasks<T extends Task>(
     const sourceId = supplyReorderSourceId(task);
     return !sourceId || !stillWanting.has(sourceId);
   });
+}
+
+/** One reorder task to keep, the occurrence it should point at, and its duplicates. */
+export interface SupplyReorderRepoint<T extends Task> {
+  keep: T;
+  /** The live occurrence the kept row should name; equal to its own source when nothing moves. */
+  sourceId: string;
+  drop: T[];
+}
+
+/** The most successors one source is followed through; a longer chain is not a real one. */
+const MAX_OCCURRENCE_HOPS = 64;
+
+/**
+ * The live occurrence a supply's source id has since become: the same row while
+ * it is still open, its successor once it has been completed.
+ *
+ * Completing a recurring task writes a new row with a new id, so a reorder task
+ * naming the row it was written for is naming a finished occurrence by the next
+ * dose. Null when the chain ends on a completed row (the last occurrence) or
+ * the source is gone.
+ */
+function liveOccurrenceOf(tasks: readonly Task[], sourceId: string): string | null {
+  let current = taskById(tasks, sourceId);
+  for (let hops = 0; current && hops < MAX_OCCURRENCE_HOPS; hops++) {
+    if (!current.completed && !current.archived) return current.id;
+    const id: string = current.id;
+    current = tasks.find(t => t.previousOccurrenceId === id);
+  }
+  return null;
+}
+
+/**
+ * The reorder tasks whose source has moved on to a successor, and the duplicates
+ * that grew from it.
+ *
+ * **A reorder task follows its supply from one occurrence to the next.** Its
+ * `generatedSourceId` is a task id, and a recurring task gets a new id at every
+ * completion, so without this each dose made the supply look like a new one:
+ * `liveGeneratedTask` found nothing under the successor's id and the pass wrote
+ * a second "Order more" beside the first, one per dose. The restock block in
+ * `completeTask` read the same stale id, so answering the older row topped up a
+ * finished occurrence. Rows are grouped by the live occurrence they resolve to,
+ * the earliest is kept (it may be the one the person already deferred or
+ * answered), and the rest are listed to drop. A row whose chain ends with no live
+ * occurrence is left alone for `staleSupplyReorderTasks`.
+ */
+export function supplyReorderRepoints<T extends Task>(tasks: readonly T[]): SupplyReorderRepoint<T>[] {
+  const groups = new Map<string, T[]>();
+  for (const row of liveGeneratedTasksOfKind(tasks, 'supplyReorder')) {
+    const sourceId = supplyReorderSourceId(row);
+    if (!sourceId) continue;
+    const resolved = liveOccurrenceOf(tasks, sourceId);
+    if (!resolved) continue;
+    const group = groups.get(resolved);
+    if (group) group.push(row);
+    else groups.set(resolved, [row]);
+  }
+  const out: SupplyReorderRepoint<T>[] = [];
+  for (const [sourceId, rows] of groups) {
+    const [keep, ...drop] = [...rows].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+    if (drop.length === 0 && supplyReorderSourceId(keep) === sourceId) continue;
+    out.push({ keep, sourceId, drop });
+  }
+  return out;
 }
 
 /**
