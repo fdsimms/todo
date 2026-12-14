@@ -91,6 +91,17 @@ Decided by whether the supply names a grocery catalog row
 the caller, and `suppliesWantingList` is its peer. Keep them a pair: a supply
 answered twice is the failure this split exists to prevent.
 
+**A reorder task follows its supply from one occurrence to the next.** Its
+`generatedSourceId` is a task id, and a recurring task gets a new id at every
+completion, so a reorder row names a finished dose by the next one. Judged by
+the id alone, the supply looked new after every dose and the pass wrote another
+"Order more" beside the open one. `supplyReorderRepoints` runs first in
+`checkSupplyReorderTasks`: it walks `previousOccurrenceId` from the row's source
+to the live occurrence, re-points the row, and drops later duplicates of the
+same supply (the earliest is kept, since it may be the one already deferred).
+The restock block in `completeTask` reads the same id, so a stale one also
+topped up a finished row.
+
 ## Restocking is the hard half
 
 Counting down is easy. Every consumable tracker dies on the way back up — the
