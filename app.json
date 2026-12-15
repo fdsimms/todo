@@ -22,13 +22,18 @@
             "CFBundleTypeName": "Audio",
             "CFBundleTypeRole": "Viewer",
             "LSHandlerRank": "Alternate",
-            "LSItemContentTypes": ["public.audio"]
+            "LSItemContentTypes": [
+              "public.audio"
+            ]
           },
           {
             "CFBundleTypeName": "Calendar event",
             "CFBundleTypeRole": "Viewer",
             "LSHandlerRank": "Alternate",
-            "LSItemContentTypes": ["public.calendar-event", "com.apple.ical.ics"]
+            "LSItemContentTypes": [
+              "public.calendar-event",
+              "com.apple.ical.ics"
+            ]
           }
         ],
         "LSSupportsOpeningDocumentsInPlace": false,
@@ -38,7 +43,9 @@
           "UIInterfaceOrientationLandscapeLeft",
           "UIInterfaceOrientationLandscapeRight"
         ],
-        "LSApplicationQueriesSchemes": ["x-apple-health"],
+        "LSApplicationQueriesSchemes": [
+          "x-apple-health"
+        ],
         "NSHealthShareUsageDescription": "dundundun reads data such as your step count, Activity rings, today’s sleep and nutrition, your weight over time, and workouts other apps recorded. It shows them beside your tasks and checks them against rules you set. It also reads your heart rate during a workout your Apple Watch measured in dundundun, to show on that workout’s page. Nothing is sent anywhere, and no copy is kept on this phone.",
         "NSHealthUpdateUsageDescription": "dundundun saves an amount to Health, such as a glass of water or a coffee’s caffeine, when you complete a task you set up to log one. It saves a weight when you record one, a meal’s nutrition when you add the meal to the food log, and a strength workout when you choose to save a finished one. Nothing else is written. Deleting a food log entry or a workout removes what it saved.",
         "NSAlarmKitUsageDescription": "dundundun rings reminders as system alarms that sound even in silent mode.",
@@ -50,9 +57,13 @@
       },
       "entitlements": {
         "com.apple.developer.usernotifications.time-sensitive": true,
-        "com.apple.developer.nfc.readersession.formats": ["TAG"]
+        "com.apple.developer.nfc.readersession.formats": [
+          "TAG"
+        ]
       },
-      "associatedDomains": ["applinks:dundundun-mcp.fly.dev"]
+      "associatedDomains": [
+        "applinks:dundundun-mcp.fly.dev"
+      ]
     },
     "android": {
       "adaptiveIcon": {
@@ -63,6 +74,18 @@
       "blockedPermissions": [
         "android.permission.READ_CALENDAR",
         "android.permission.WRITE_CALENDAR"
+      ],
+      "permissions": [
+        "android.permission.READ_CALENDAR",
+        "android.permission.WRITE_CALENDAR",
+        "android.permission.READ_CONTACTS",
+        "android.permission.WRITE_CONTACTS",
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.USE_BIOMETRIC",
+        "android.permission.USE_FINGERPRINT",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.CAMERA"
       ]
     },
     "plugins": [
@@ -245,6 +268,7 @@
           }
         }
       }
-    }
+    },
+    "owner": "wallminter"
   }
 }
