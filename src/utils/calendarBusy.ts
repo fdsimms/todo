@@ -173,6 +173,31 @@ function allDayWindowMs(rangeStart: Date, rangeEnd: Date): { start: number; end:
   };
 }
 
+/**
+ * A timed event that lasts a day or longer (an on-call week, or 12 AM to 12 AM).
+ * It has no hours to place on a day's axis, so the calendar draws it in the
+ * all-day strip, and it belongs to the dates it names, like an all-day event.
+ */
+export function runsAFullDay(event: BusyEvent): boolean {
+  return new Date(event.end).getTime() - new Date(event.start).getTime() >= 24 * 60 * 60 * 1000;
+}
+
+/**
+ * The local days a day-long timed event is on, as midnight instants. The end
+ * date is exclusive: an event ending exactly at midnight is not on that day,
+ * so 12 AM to 12 AM is one day rather than two.
+ */
+function fullDayRangeMs(event: BusyEvent): { start: number; end: number } | null {
+  const start = new Date(event.start);
+  const end = new Date(event.end);
+  if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime())) return null;
+  const atMidnight = end.getHours() === 0 && end.getMinutes() === 0 && end.getSeconds() === 0 && end.getMilliseconds() === 0;
+  return {
+    start: new Date(start.getFullYear(), start.getMonth(), start.getDate()).getTime(),
+    end: new Date(end.getFullYear(), end.getMonth(), end.getDate() + (atMidnight ? 0 : 1)).getTime(),
+  };
+}
+
 export function allDayRangeMs(event: BusyEvent): { start: number; end: number } | null {
   const start = new Date(event.start);
   const end = new Date(event.end);
@@ -319,6 +344,15 @@ export function eventsIn(
       const start = ms(event.start);
       const end = ms(event.end);
       if (start === null || end === null) return false;
+      // A day-long timed event is on dates, not hours. Against a logical day
+      // (04:00 to 04:00) a 12 AM to 12 AM event overlaps two of them, and the
+      // all-day strip joined the two copies into a two-day bar.
+      if (runsAFullDay(event)) {
+        const range = fullDayRangeMs(event);
+        return range !== null
+          && range.start < allDayWindow.end
+          && range.end > allDayWindow.start;
+      }
       return start < to && end > from;
     })
     .sort((a, b) => new Date(a.start).getTime() - new Date(b.start).getTime());

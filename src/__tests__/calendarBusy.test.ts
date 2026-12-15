@@ -167,6 +167,20 @@ describe('eventsIn', () => {
     expect(busyMinutesIn(events, DAY_START, DAY_END)).toBe(60);
   });
 
+  it('puts a 12 AM to 12 AM event on one day, even against a 04:00 logical day', () => {
+    const e = ev(new Date(2026, 7, 12).toISOString(), new Date(2026, 7, 13).toISOString());
+    const logical = (day: number) => [new Date(2026, 7, day, 4), new Date(2026, 7, day + 1, 4)] as const;
+    expect(eventsIn([e], ...logical(11))).toEqual([]);
+    expect(eventsIn([e], ...logical(12))).toHaveLength(1);
+    expect(eventsIn([e], ...logical(13))).toEqual([]);
+  });
+
+  it('keeps a multi-day timed event on every date it names', () => {
+    const e = ev(new Date(2026, 7, 10, 8).toISOString(), new Date(2026, 7, 14, 8).toISOString());
+    const days = [9, 10, 11, 12, 13, 14, 15].map(d => eventsIn([e], new Date(2026, 7, d), new Date(2026, 7, d + 1)).length);
+    expect(days).toEqual([0, 1, 1, 1, 1, 1, 0]);
+  });
+
   it('excludes cancelled events', () => {
     expect(eventsIn([ev(at(9), at(10), { status: 'canceled' })], DAY_START, DAY_END)).toEqual([]);
   });
