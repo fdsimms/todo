@@ -123,14 +123,15 @@ export type AlarmDetailIcon = 'barbell-outline' | 'volume-high-outline' | 'moon-
 /**
  * What an alarm's row says under its time, as a row of icons (mission, a
  * chosen sound, a skipped ring, a one-night time) and the words for the ones that
- * need them. Null when it has none, so a plain alarm draws nothing. `clock`
- * formats a time the way the person's settings do.
+ * need them, one line per fact so none is joined to another with a dot and
+ * wraps mid-phrase. Null when it has none, so a plain alarm draws nothing.
+ * `clock` formats a time the way the person's settings do.
  */
 export function alarmDetails(
   alarm: Alarm,
   now: Date,
   clock: (at: Date) => string,
-): { icons: AlarmDetailIcon[]; text: string } | null {
+): { icons: AlarmDetailIcon[]; lines: string[] } | null {
   const icons: AlarmDetailIcon[] = [];
   const words: string[] = [];
   const mission = alarmMissionLine(alarm, now);
@@ -152,7 +153,7 @@ export function alarmDetails(
     const when = ahead === 0 ? 'today' : ahead === 1 ? 'tomorrow' : DAY_SHORT[day.getDay()];
     words.push(`${clock(overrideAt(o))} ${when}`);
   }
-  return icons.length === 0 ? null : { icons, text: words.join(' · ') };
+  return icons.length === 0 ? null : { icons, lines: words };
 }
 
 /**

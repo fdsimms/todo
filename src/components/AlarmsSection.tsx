@@ -193,12 +193,15 @@ function AlarmRow({ alarm, now, owed, use24Hour, weekStartsOn, onPress, styles, 
             {split && <Text style={styles.meridiem}> {split[2]}</Text>}
           </Text>
           {details && (
-            <View style={styles.missionRow}>
-              {details.icons.map(name => (
-                <Ionicons key={name} name={name} size={iconSize.xs} color={live ? colors.textSecondary : colors.textTertiary} />
+            <View style={styles.details}>
+              <View style={styles.missionRow}>
+                {details.icons.map(name => (
+                  <Ionicons key={name} name={name} size={iconSize.xs} color={live ? colors.textSecondary : colors.textTertiary} />
+                ))}
+              </View>
+              {details.lines.map(line => (
+                <Text key={line} style={[styles.mission, !live && styles.dimSecondary]}>{line}</Text>
               ))}
-              {details.text !== '' && <View style={styles.divider} />}
-              {details.text !== '' && <Text style={[styles.mission, !live && styles.dimSecondary]}>{details.text}</Text>}
             </View>
           )}
         </TouchableOpacity>
@@ -269,23 +272,23 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.smd,
-    paddingVertical: spacing.md,
+    gap: spacing.md,
+    paddingVertical: spacing.lg,
     paddingHorizontal: spacing.md,
     backgroundColor: colors.bgSecondary,
   },
   rowMain: { flex: 1, minWidth: 0 },
   switchColumn: { alignItems: 'flex-end', gap: spacing.xsm },
   countdown: { color: colors.textSecondary, fontSize: font.sm },
-  skipAction: { alignSelf: 'flex-start', marginTop: spacing.sm },
+  skipAction: { alignSelf: 'flex-start', marginTop: spacing.md },
   // A hero number, one of the literal sizes the font scale isn't for.
   time: { color: colors.text, fontSize: 34, fontWeight: fontWeight.bold, fontVariant: ['tabular-nums'] },
   meridiem: { fontSize: font.lg },
   dim: { color: colors.textTertiary },
   subtitle: { color: colors.accentText, fontSize: font.sm, fontWeight: fontWeight.semibold },
   dimSecondary: { color: colors.textTertiary },
-  missionRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xsm, marginTop: spacing.xs },
-  divider: { width: StyleSheet.hairlineWidth, height: spacing.smd, backgroundColor: colors.textTertiary },
+  details: { marginTop: spacing.sm, gap: spacing.xs },
+  missionRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.smd },
   mission: { color: colors.textSecondary, fontSize: font.sm },
   ringing: {
     borderRadius: radius.full,
