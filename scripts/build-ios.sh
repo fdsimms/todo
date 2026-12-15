@@ -7,5 +7,6 @@ APP="dundundun"
 DIR="${IOS_BUILDS_DIR:-$HOME/Builds}"
 mkdir -p "$DIR"
 OUT="$DIR/$(date +%Y-%m-%d_%H%M)_$APP.ipa"
-npx eas-cli@latest build --platform ios --profile production --local --output "$OUT" "$@"
+# Pinned: eas-cli 28.4.0 needs eas-cli-local-build-plugin@28.4.0, which is not on npm yet. Back to @latest once it is.
+npx eas-cli@28.3.1 build --platform ios --profile production --local --output "$OUT" "$@"
 echo "Build saved to $OUT"
