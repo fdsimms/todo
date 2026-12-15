@@ -120,20 +120,20 @@ describe('alarmDetails', () => {
   it('lists the mission and a chosen sound', () => {
     const d = alarmDetails(alarm({ mission: pushups, sound: 'chime' }), SUNDAY_NIGHT, clock)!;
     expect(d.icons).toEqual(['barbell-outline', 'volume-high-outline']);
-    expect(d.text).toBe('20 pushups');
+    expect(d.lines).toEqual(['20 pushups']);
   });
 
   it('names a one-night time by day until its day is over', () => {
     const moved = alarm({ override: { date: '2026-10-26', hour: 6, minute: 30 } });
-    expect(alarmDetails(moved, SUNDAY_NIGHT, clock)).toEqual({ icons: ['moon-outline'], text: '6:30 tomorrow' });
-    expect(alarmDetails(moved, new Date(2026, 9, 26, 5, 0), clock)!.text).toBe('6:30 today');
+    expect(alarmDetails(moved, SUNDAY_NIGHT, clock)).toEqual({ icons: ['moon-outline'], lines: ['6:30 tomorrow'] });
+    expect(alarmDetails(moved, new Date(2026, 9, 26, 5, 0), clock)!.lines).toEqual(['6:30 today']);
     expect(alarmDetails(moved, new Date(2026, 9, 27, 0, 0), clock)).toBeNull();
   });
 
-  it('joins the mission and a one-night time', () => {
+  it('gives the mission and a one-night time a line each', () => {
     const d = alarmDetails(alarm({ mission: pushups, override: { date: '2026-10-26', hour: 6, minute: 30 } }), SUNDAY_NIGHT, clock)!;
     expect(d.icons).toEqual(['barbell-outline', 'moon-outline']);
-    expect(d.text).toBe('20 pushups · 6:30 tomorrow');
+    expect(d.lines).toEqual(['20 pushups', '6:30 tomorrow']);
   });
 });
 
