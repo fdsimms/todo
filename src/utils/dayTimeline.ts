@@ -1,5 +1,5 @@
 import type { Task } from '../types';
-import type { BusyEvent } from './calendarBusy';
+import { runsAFullDay, type BusyEvent } from './calendarBusy';
 import { effectiveWindowEndTime, hhmmMinutes } from './clockTime';
 import { estimatedMinutesFor } from './effort';
 import { mergeDuplicateEvents } from './mergeCalendarEvents';
@@ -592,10 +592,6 @@ export function cascadeEntries(entries: readonly TimelineEntry[]): CascadePlacem
   });
   if (run.length > 0) closeRun();
   return placements;
-}
-
-function runsAFullDay(event: BusyEvent): boolean {
-  return new Date(event.end).getTime() - new Date(event.start).getTime() >= 24 * 60 * 60 * 1000;
 }
 
 export function buildDayTimeline({ dayStart, tasks, events, sunLocation = null, mergeDuplicates }: DayTimelineInput): DayTimeline {
