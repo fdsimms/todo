@@ -53,6 +53,8 @@ import {
 } from './taskFields';
 import { hasCountedTarget, serializeTasks, type SerializedTask } from './serialize';
 import { localDateInput } from './timeZone';
+import { TOMBSTONE_RETENTION_DAYS } from '../../src/db/syncTracking';
+import { HTTP_SYNC_SOURCE } from '../../src/utils/httpSyncTransport';
 import { updateGroceryItem } from './groceryTools';
 import { pastAtFrom } from './logTools';
 // Pure over the rows it is handed (types only), so safe to import for its
@@ -467,6 +469,48 @@ function taskExtras(replica: Replica, task: Task): Partial<GetTaskResult> {
   if (task.autoScheduledAt) out.autoScheduledAt = task.autoScheduledAt;
 
   return out;
+}
+
+/** What `get_task` answers for an id the replica doesn't hold. */
+export interface TaskNotFound {
+  error: string;
+  /** Present when the id left a tombstone here: why a device's copy may never arrive. */
+  deleted?: {
+    deletedAt: string;
+    /** When a device's deletion reached this server. Absent for one made here. */
+    arrivedAt?: string;
+    by: string;
+    note: string;
+  };
+}
+
+/**
+ * Tells a task that was deleted from one that never arrived. A device still
+ * showing a task the replica lacks is either not sending it or sending a copy
+ * the apply refuses because a deletion here is newer (`remoteDeletionWins`),
+ * and only the tombstone says which.
+ */
+export function taskNotFound(replica: Replica, id: string): TaskNotFound {
+  const tombstone = replica.taskTombstone(id);
+  if (!tombstone) {
+    return {
+      error: `No task with id ${id}, and no deletion of it is recorded here. Either no device has sent it, or it was deleted more than ${TOMBSTONE_RETENTION_DAYS} days ago.`,
+    };
+  }
+  const by = tombstone.source === null
+    ? 'this server (a change made through the MCP)'
+    : tombstone.source === HTTP_SYNC_SOURCE
+      ? 'a device, through the sync server'
+      : `a device, through ${tombstone.source}`;
+  return {
+    error: `No task with id ${id}. It was deleted.`,
+    deleted: {
+      deletedAt: tombstone.deletedAt,
+      ...(tombstone.receivedAt ? { arrivedAt: tombstone.receivedAt } : {}),
+      by,
+      note: 'A copy of this task that a device last changed at or before deletedAt is refused when it arrives, so it stays deleted here even while that device still shows it. A change made on the device after deletedAt brings it back.',
+    },
+  };
 }
 
 export function getTask(replica: Replica, id: string): GetTaskResult | null {

@@ -10,6 +10,7 @@ import { serializeTask } from '../serialize';
 import {
   addGroceryItem,
   getTask,
+  taskNotFound,
   listFoodLog,
   listGroceryItems,
   listMedicationLogs,
@@ -420,6 +421,7 @@ function stubReplica(over: Partial<Replica> = {}): Replica {
     withBatch: (_id, fn) => fn(),
     agentNotes: () => [],
     serverSharingReports: () => [],
+    taskTombstone: () => null,
     writeAgentNotes: () => {},
     deviceId: () => 'stub-device',
     syncable: () => true,
@@ -546,6 +548,33 @@ describe('getTask', () => {
 
   it('returns null for an id that is not there', () => {
     expect(getTask(stubReplica(), 'nope')).toBeNull();
+  });
+
+  describe('taskNotFound', () => {
+    it('says when nothing here records the id at all', () => {
+      const result = taskNotFound(stubReplica(), 'nope');
+      expect(result.deleted).toBeUndefined();
+      expect(result.error).toMatch(/no deletion of it is recorded here/);
+    });
+
+    it('names a deletion made through this server, with no arrival', () => {
+      const replica = stubReplica({ taskTombstone: () => ({ deletedAt: '2026-11-30T12:00:00.000Z', receivedAt: null, source: null }) });
+      expect(taskNotFound(replica, 'x').deleted).toMatchObject({
+        deletedAt: '2026-11-30T12:00:00.000Z',
+        by: 'this server (a change made through the MCP)',
+      });
+      expect(taskNotFound(replica, 'x').deleted).not.toHaveProperty('arrivedAt');
+    });
+
+    it('names a device\'s deletion that came through the sync server, with when it arrived', () => {
+      const replica = stubReplica({
+        taskTombstone: () => ({ deletedAt: '2026-11-30T12:00:00.000Z', receivedAt: '2026-12-01T08:00:00.000Z', source: 'server' }),
+      });
+      expect(taskNotFound(replica, 'x').deleted).toMatchObject({
+        arrivedAt: '2026-12-01T08:00:00.000Z',
+        by: 'a device, through the sync server',
+      });
+    });
   });
 
   it('gathers subtasks, the chain and the project', () => {

@@ -1740,6 +1740,28 @@ describe('the replica', () => {
     expect(replica.serverSharingReports()).toEqual([{ healthLogs: true, journal: false }]);
   });
 
+  it('reads the tombstone a deleted task leaves, and tells one deleted here from one a device sent', () => {
+    expect(replica.taskTombstone('gone-here')).toBeNull();
+
+    insert({ id: 'gone-here', title: 'Deleted through the MCP' });
+    mockRaw.runSync("DELETE FROM tasks WHERE id = 'gone-here'");
+    const here = replica.taskTombstone('gone-here');
+    expect(here).toEqual({ deletedAt: expect.any(String), receivedAt: null, source: null });
+
+    // A device's deletion of a row this server never held: kept under the
+    // device's time, with its arrival and transport beside it.
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { dbApplySyncChanges } = require('../../../src/db/database');
+    dbApplySyncChanges(
+      { format: 1, deviceId: 'phone', since: null, until: '2026-12-01T00:00:00.000Z', tables: {},
+        deletions: [{ table: 'tasks', rowKey: 'gone-there', deletedAt: '2026-11-30T12:00:00.000Z' }] },
+      'server'
+    );
+    expect(replica.taskTombstone('gone-there')).toEqual({
+      deletedAt: '2026-11-30T12:00:00.000Z', receivedAt: expect.any(String), source: 'server',
+    });
+  });
+
   describe('rewards', () => {
     const balance = () => replica.lib().rewards.coinBalance(replica.rewardState().entries);
     const earn = (minutes: number) => {

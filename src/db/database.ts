@@ -4324,10 +4324,29 @@ function absorbAliasedRow(ctx: FoldContext, name: string, row: BackupRow): boole
  * written and deleted.
  */
 export function dbTaskWasDeleted(id: string): boolean {
-  return db.getFirstSync<{ one: number }>(
-    `SELECT 1 AS one FROM ${SYNC_DELETIONS_TABLE} WHERE table_name = 'tasks' AND row_key = ?`,
+  return dbTaskTombstone(id) !== null;
+}
+
+/** A task's tombstone: when it was deleted, and when and how that deletion arrived here. */
+export interface TaskTombstone {
+  deletedAt: string;
+  /** When a peer's deletion was applied here; null for one made on this database. */
+  receivedAt: string | null;
+  /** The transport a peer's deletion came in on; null for one made here. */
+  source: string | null;
+}
+
+/**
+ * The tombstone a task id left within the tombstone window, or null. What the
+ * apply checks before inserting a peer's copy of a row it doesn't hold: a copy
+ * last edited at or before `deletedAt` is refused (`remoteDeletionWins`).
+ */
+export function dbTaskTombstone(id: string): TaskTombstone | null {
+  const row = db.getFirstSync<{ deleted_at: string; received_at: string | null; source: string | null }>(
+    `SELECT deleted_at, received_at, source FROM ${SYNC_DELETIONS_TABLE} WHERE table_name = 'tasks' AND row_key = ?`,
     [id]
-  ) !== null;
+  );
+  return row ? { deletedAt: row.deleted_at, receivedAt: row.received_at ?? null, source: row.source ?? null } : null;
 }
 
 /**

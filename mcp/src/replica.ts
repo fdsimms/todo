@@ -197,6 +197,7 @@ export interface PlannedAddResult {
 
 type DbModule = typeof import('../../src/db/database');
 type ErrorLogRow = import('../../src/db/database').ErrorLogRow;
+type TaskTombstone = import('../../src/db/database').TaskTombstone;
 type VisibilityModule = typeof import('../../src/utils/visibilityUtils');
 type FuzzyModule = typeof import('../../src/utils/fuzzySearch');
 type EffortModule = typeof import('../../src/utils/effort');
@@ -1138,6 +1139,12 @@ export interface Replica {
 
   tasks(): Task[];
   taskById(id: string): Task | null;
+  /**
+   * The deletion a task id left here, within the tombstone window, or null. Says
+   * why a peer's copy of the row may never arrive: one last edited at or before
+   * `deletedAt` is refused on the way in.
+   */
+  taskTombstone(id: string): TaskTombstone | null;
   projects(): Project[];
   /**
    * How far through a project is, by the app's own reckoning.
@@ -4665,6 +4672,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
     projectProgress: (projectId: string) => projectProgress(projectId, tasks()),
     projectDecisions: (projectId: string) => projectDecisions(projectId, tasks()),
     taskById: (id: string) => tasks().find(t => t.id === id) ?? null,
+    taskTombstone: (id: string) => db.dbTaskTombstone(id),
     categories: () => db.dbGetAllCategories(),
     groceryItems: () => db.dbGetAllGroceryItems(),
     groceryListEntries: () => db.dbGetAllGroceryListEntries(),
