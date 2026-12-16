@@ -29,7 +29,7 @@ export function deleteTasks(replica: Replica, ids: string[]): DeleteTasksResult 
   // than leaving it half done.
   for (const id of unique) {
     const task = replica.taskById(id);
-    if (!task) throw new Error(`No task with id ${id}.`);
+    if (!task) throw new Error(replica.missingTask(id));
     if (task.generatedKind) {
       throw new Error(`"${task.title}" was written by the app. Deleting one in the app also tells its source not to make it again, which this server cannot do, so the phone would add it back. Delete it in the app, or archive it with archive_task. Nothing was deleted.`);
     }

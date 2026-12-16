@@ -53,6 +53,7 @@ import {
 } from './taskFields';
 import { hasCountedTarget, serializeTasks, type SerializedTask } from './serialize';
 import { localDateInput } from './timeZone';
+import { deletedBy, missingTaskMessage } from './missingTask';
 import { updateGroceryItem } from './groceryTools';
 import { pastAtFrom } from './logTools';
 // Pure over the rows it is handed (types only), so safe to import for its
@@ -467,6 +468,38 @@ function taskExtras(replica: Replica, task: Task): Partial<GetTaskResult> {
   if (task.autoScheduledAt) out.autoScheduledAt = task.autoScheduledAt;
 
   return out;
+}
+
+/** What `get_task` answers for an id the replica doesn't hold. */
+export interface TaskNotFound {
+  error: string;
+  /** Present when the id left a tombstone here: why a device's copy may never arrive. */
+  deleted?: {
+    deletedAt: string;
+    /** When a device's deletion reached this server. Absent for one made here. */
+    arrivedAt?: string;
+    by: string;
+  };
+}
+
+/**
+ * Tells a task that was deleted from one that never arrived. A device still
+ * showing a task the replica lacks is either not sending it or sending a copy
+ * the apply refuses because a deletion here is newer (`remoteDeletionWins`),
+ * and only the tombstone says which.
+ */
+export function taskNotFound(replica: Replica, id: string): TaskNotFound {
+  const tombstone = replica.taskTombstone(id);
+  const error = missingTaskMessage(id, tombstone);
+  if (!tombstone) return { error };
+  return {
+    error,
+    deleted: {
+      deletedAt: tombstone.deletedAt,
+      ...(tombstone.receivedAt ? { arrivedAt: tombstone.receivedAt } : {}),
+      by: deletedBy(tombstone),
+    },
+  };
 }
 
 export function getTask(replica: Replica, id: string): GetTaskResult | null {
@@ -1287,7 +1320,7 @@ export function createTask(replica: Replica, input: TaskFieldsInput & { parentId
       throw new Error(`inbox puts the task in the Inbox, which holds only tasks nothing has filed yet, so it can't also take ${filing.join(', ')}. Leave ${filing.length === 1 ? 'it' : 'them'} out, or create the task without inbox.`);
     }
   }
-  if (parentId && !replica.taskById(parentId)) throw new Error(`No task with id ${parentId} to add a subtask to.`);
+  if (parentId && !replica.taskById(parentId)) throw new Error(`${replica.missingTask(parentId)} So it can't take a subtask.`);
   const patch = replica.taskPatch(fields, null, !!parentId, { inbox });
   const task = replica.createTask({ ...patch, ...(parentId ? { parentId } : {}) }, { inbox });
   // The app's own default for a weekly target set up midweek: fewer that first
@@ -1332,7 +1365,7 @@ export function updateTask(
   options?: { futureFollowUps?: boolean },
 ): UpdateTaskResult {
   const current = replica.taskById(id);
-  if (!current) throw new Error(`No task with id ${id}.`);
+  if (!current) throw new Error(replica.missingTask(id));
   const patch = replica.taskPatch(input, current, !!current.parentId);
   if (Object.keys(patch).length === 0) throw new Error('Nothing to change: name at least one field.');
   const ruleCleared = hasRelativeDeadline(current) && 'deadline' in patch && patch.deadlineOffsetDays === null && patch.deadlineMonthDay === null;

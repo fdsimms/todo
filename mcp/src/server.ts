@@ -45,6 +45,7 @@ import {
   MAX_LOG_DAYS,
   TASK_VIEWS,
   getTask,
+  taskNotFound,
   listFoodLog,
   listFoodLogByMeal,
   listGroceryItems,
@@ -465,11 +466,13 @@ export function buildMcpServer(replica: Replica, scope: AuthScope = 'read'): Mcp
 
   server.tool(
     'get_task',
-    'One task in full: its subtasks, its chain steps, its project, and why it is not on Today if it is not (hiddenUntil for a moment it will surface at, hiddenReason for one held by vacation mode or a paused project, an expired one, or an undated project step). Also the rules behind a deadline or reminder that is recomputed each occurrence, and whether a water target follows the food log\'s goal.',
+    'One task in full: its subtasks, its chain steps, its project, and why it is not on Today if it is not (hiddenUntil for a moment it will surface at, hiddenReason for one held by vacation mode or a paused project, an expired one, or an undated project step). Also the rules behind a deadline or reminder that is recomputed each occurrence, and whether a water target follows the food log\'s goal. For an id that isn\'t here, says whether it was deleted (when, and whether by a device or through this server), which is why a task a device still shows may never arrive.',
     { id: z.string().min(1) },
     async ({ id }) => {
-      const result = await withFresh(() => getTask(replica, id));
-      return result ? json(withLink(result, LINKS?.task(id))) : json({ error: `No task with id ${id}.` });
+      // The tombstone is read in the same fresh read as the task, so a deletion
+      // that just synced in can't fall between the two.
+      const result = await withFresh(() => getTask(replica, id) ?? taskNotFound(replica, id));
+      return json('error' in result ? result : withLink(result, LINKS?.task(id)));
     }
   );
 
