@@ -26,8 +26,7 @@ components below.
 - `src/screens/AutomationsScreen.tsx` — GeneratedTasksSection, PressableScale, ScreenHeader, SearchField, SettingsFocus
 - `src/screens/BackfillScreen.tsx` — AllFieldsSheet, BirthdayPicker, CategoryPicker, CoinIcon, CountStepper, DeliverablePromptQueue, DetailHeader, EmptyState, FieldLabel, HoverTouchable, InlineAction, LazySheet, +11 more
 - `src/screens/BloodPressureScreen.tsx` — BloodPressureChart, EmptyState, HubPills, LogBloodPressureSheet, ScreenHeader, ScreenSettingsSheet, SegmentedControl
-- `src/screens/CalendarScreen.tsx` — CalendarAgenda, CalendarSearchPanel, DayTimeline, DeliverablePromptQueue, EmptyNote, EventPeekSheet, Fab, LazySheet, MultiDayTimeline, PeriodNav, PressableScale, QuickAddModal, +11 more
-- `src/screens/CalendarScreen.tsx` — CalendarAgenda, DayTimeline, DeliverablePromptQueue, EmptyNote, EventPeekSheet, Fab, LazySheet, MultiDayTimeline, PagePager, PeriodNav, PressableScale, QuickAddModal, +10 more
+- `src/screens/CalendarScreen.tsx` — CalendarAgenda, CalendarSearchPanel, DayTimeline, DeliverablePromptQueue, EmptyNote, EventPeekSheet, Fab, LazySheet, MultiDayTimeline, PagePager, PeriodNav, PressableScale, +11 more
 - `src/screens/CategoriesScreen.tsx` — CategoryEditor, EmptyState, Fab, HoverTouchable, HubPills, QuickAddNameSheet, ReorderableList, ScreenHeader, ScreenSettingsSheet, WhichToUseSheet
 - `src/screens/CategoryDetailScreen.tsx` — BulkActionBar, DeliverablePromptQueue, DetailHeader, EmptyState, Fab, LazySheet, PaintSelection, PinIcon, QuickAddModal, ScrollToTopButton, SpotlightOverlay, TaskEditor, +1 more
 - `src/screens/CookModeScreen.tsx` — BlankPickerSheet, CardSheet, CheckPop, DetailHeader, EmptyState, HoverTouchable, InlineAction, NumberPadAccessory, ProgressBar, RecipeChoiceChips, RecipeScaleChips, RecipeTimerRow, +6 more
