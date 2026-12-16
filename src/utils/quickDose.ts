@@ -78,12 +78,13 @@ export const MAX_DOSE_STEPS = 10;
  *
  * A counted unit (tablets, drops) steps by one, or by a half when the amount
  * itself is fractional. A measured one (mg, ml) has no natural step, so it
- * steps by the amount it started at: 200 mg goes to 400, 600.
+ * steps by half the amount it started at: 30 ml goes to 15, 30, 45, so a
+ * half dose is one press away.
  */
 export function doseSteps(dose: MedicationDose): { step: number; count: number } | null {
   const { amount, unit } = dose;
   if (amount === null || !unit || !(amount > 0)) return null;
-  const step = isCountedUnit(unit) ? (Number.isInteger(amount) ? 1 : 0.5) : amount;
+  const step = isCountedUnit(unit) ? (Number.isInteger(amount) ? 1 : 0.5) : Math.round((amount / 2) * 100) / 100;
   return { step, count: Math.max(1, Math.round(amount / step)) };
 }
 

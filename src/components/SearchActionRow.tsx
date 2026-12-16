@@ -36,7 +36,7 @@ const PANTRY_ANSWERS: { value: PantryAnswer; label: string }[] = [
  *
  * A dose row that states an amount carries the same stepper, moving the amount
  * a step at a time (`doseStepper`): a counted unit by one, a measured one by
- * the amount itself. The number between − and + is the amount (the unit stays
+ * half the amount. The number between − and + is the amount (the unit stays
  * in the line under the title), as the glasses count is for water.
  *
  * A symptom row carries its severity pills on a line of their own under the
