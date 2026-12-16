@@ -2043,7 +2043,13 @@ export function TodayScreen() {
       todayKey,
       titles: candidates.map(t => t.title),
     });
-    if (!opens) return;
+    if (!opens) {
+      // The first visit of the day is the only one that asks. With nothing to
+      // ask about, the day is still used up, or a later visit that finds a
+      // candidate (a sync landing, a task rolling over) opens it "at random".
+      if (settings.morningCheckInLastDayKey !== todayKey) setMorningCheckInLastDayKey(todayKey);
+      return;
+    }
     morningCheckInPrevKey.current = settings.morningCheckInLastDayKey;
     setMorningCheckInVisible(true);
     setMorningCheckInLastDayKey(todayKey);
