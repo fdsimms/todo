@@ -94,7 +94,7 @@ function checkedTasks(replica: Replica, taskIds: string[]) {
   const found = ids.flatMap(id => {
     const task = replica.taskById(id);
     if (!task) {
-      problems.push(`No task with id ${id}.`);
+      problems.push(replica.missingTask(id));
       return [];
     }
     if (task.parentId) problems.push(`"${task.title}" is a subtask. A stack holds top-level tasks.`);

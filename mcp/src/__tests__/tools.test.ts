@@ -7,6 +7,7 @@
  * functions meet a real database.
  */
 import { serializeTask } from '../serialize';
+import { missingTaskMessage } from '../missingTask';
 import {
   addGroceryItem,
   getTask,
@@ -422,6 +423,7 @@ function stubReplica(over: Partial<Replica> = {}): Replica {
     agentNotes: () => [],
     serverSharingReports: () => [],
     taskTombstone: () => null,
+    missingTask: (id: string) => missingTaskMessage(id, null),
     writeAgentNotes: () => {},
     deviceId: () => 'stub-device',
     syncable: () => true,

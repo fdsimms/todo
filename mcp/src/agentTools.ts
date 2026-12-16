@@ -73,7 +73,7 @@ function same(a: unknown, b: unknown): boolean {
 function vet(replica: Replica, change: BatchChange): BatchRow {
   const task = replica.taskById(change.id);
   const row: BatchRow = { id: change.id, action: change.action, ...(task ? { title: replica.displayTitle(task) } : {}) };
-  if (!task) return { ...row, problem: `No task with id ${change.id}.` };
+  if (!task) return { ...row, problem: replica.missingTask(change.id) };
 
   switch (change.action) {
     case 'update': {

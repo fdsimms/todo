@@ -1762,6 +1762,14 @@ describe('the replica', () => {
     });
   });
 
+  it('names a recorded deletion when a write tool is handed a deleted task', () => {
+    insert({ id: 'gone', title: 'Catch up with Kris' });
+    mockRaw.runSync("DELETE FROM tasks WHERE id = 'gone'");
+    replica.refresh();
+    expect(() => replica.completeTask('gone', {})).toThrow(/No task with id gone\. It was deleted at .* by this server/);
+    expect(() => replica.completeTask('never', {})).toThrow(/no deletion of it is recorded here/);
+  });
+
   describe('rewards', () => {
     const balance = () => replica.lib().rewards.coinBalance(replica.rewardState().entries);
     const earn = (minutes: number) => {

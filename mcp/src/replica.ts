@@ -130,6 +130,7 @@ import type { DeletedProjectSnapshot, DeletedStackSnapshot } from '../../src/uti
 import type { MostMissedGroup } from '../../src/utils/missed';
 import type { OnTimeSummary } from '../../src/utils/stats';
 import type { SyncSummary, SyncTransport } from '../../src/utils/syncEngine';
+import { missingTaskMessage } from './missingTask';
 import { CONTAINERS, DEFAULT_SCHEDULE, resolveRef, scheduleErrors as validateScheduleOf, templateToPlan, templateVersion, validateTemplatePlan, type TemplatePatch, type TemplatePlan } from './templatePlan';
 import { deliverableRefusal } from './deliverableAsk';
 import { eventNoonIso, taskFieldsPatch, stepTextFields, type TaskFieldsInput } from './taskFields';
@@ -1145,6 +1146,8 @@ export interface Replica {
    * `deletedAt` is refused on the way in.
    */
   taskTombstone(id: string): TaskTombstone | null;
+  /** The not-found message for a task id, naming its deletion when one is recorded (`missingTask.ts`). */
+  missingTask(id: string): string;
   projects(): Project[];
   /**
    * How far through a project is, by the app's own reckoning.
@@ -2697,6 +2700,8 @@ const WORKOUT_REFUSALS: Record<string, string> = {
 export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Replica {
   /* eslint-disable @typescript-eslint/no-require-imports */
   const db = require('../../src/db/database') as DbModule;
+  // The not-found message every task tool here gives (`missingTask.ts`).
+  const missingTask = (id: string): string => missingTaskMessage(id, db.dbTaskTombstone(id));
   const visibility = require('../../src/utils/visibilityUtils') as VisibilityModule;
   const fuzzy = require('../../src/utils/fuzzySearch') as FuzzyModule;
   const effort = require('../../src/utils/effort') as EffortModule;
@@ -4270,7 +4275,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
   };
   const requireNegativeHabit = (id: string): Task => {
     const task = tasks().find(t => t.id === id);
-    if (!task) throw new Error(`No task with id ${id}.`);
+    if (!task) throw new Error(missingTask(id));
     if (!negativeHabits.isNegativeTask(task) || task.archived) throw new Error('A slip is logged against an active "don\'t do this" habit, and that task is not one.');
     // The app's slip also charges the penalty block on the phone's apps, which
     // is device work this server cannot do. Refused rather than half-logged.
@@ -4673,6 +4678,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
     projectDecisions: (projectId: string) => projectDecisions(projectId, tasks()),
     taskById: (id: string) => tasks().find(t => t.id === id) ?? null,
     taskTombstone: (id: string) => db.dbTaskTombstone(id),
+    missingTask,
     categories: () => db.dbGetAllCategories(),
     groceryItems: () => db.dbGetAllGroceryItems(),
     groceryListEntries: () => db.dbGetAllGroceryListEntries(),
@@ -6295,7 +6301,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
 
     proposeTaskAction(input: TaskActionProposalInput): CalendarRequest {
       const task = tasks().find(t => t.id === input.taskId);
-      if (!task) throw new Error(`No task with id ${input.taskId}.`);
+      if (!task) throw new Error(missingTask(input.taskId));
       if (task.completed || task.archived) throw new Error('That task is already done or archived, so there is nothing to set up on it.');
       if (input.kind === 'task_deadline') {
         if (!task.deadline) throw new Error('That task has no deadline, so there is nothing to put on the calendar. Set one with update_task first.');
@@ -6978,7 +6984,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
 
     completionProblem(id: string, options?: CompletionOptions): string | null {
       const task = tasks().find(t => t.id === id);
-      if (!task) return `No task with id ${id}.`;
+      if (!task) return missingTask(id);
       try {
         vetCompletion(task, options);
         return null;
@@ -6989,13 +6995,13 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
 
     completeTask(id: string, options?: CompletionOptions): CompletedResult {
       const task = tasks().find(t => t.id === id);
-      if (!task) throw new Error(`No task with id ${id}.`);
+      if (!task) throw new Error(missingTask(id));
       return finishCompletion(task, vetCompletion(task, options), 'completed');
     },
 
     markMissed(id: string): CompletedResult {
       const task = tasks().find(t => t.id === id);
-      if (!task) throw new Error(`No task with id ${id}.`);
+      if (!task) throw new Error(missingTask(id));
       if (task.completed) throw new Error('That task is already completed, so it cannot be marked missed.');
       // A repeat that has not come round yet is skipped silently by the app's
       // markMissed. Refused here instead (completionRefusal), because a tool that
@@ -7008,7 +7014,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
 
     markDoneByOther(id: string): CompletedResult {
       const task = tasks().find(t => t.id === id);
-      if (!task) throw new Error(`No task with id ${id}.`);
+      if (!task) throw new Error(missingTask(id));
       const refusal = completion.completionRefusal(task);
       if (refusal) throw new Error(refusal);
       return finishCompletion(task, undefined, 'other');
@@ -7016,7 +7022,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
 
     reopenTask(id: string): { task: Task; removed: Task[] } {
       const task = tasks().find(t => t.id === id);
-      if (!task) throw new Error(`No task with id ${id}.`);
+      if (!task) throw new Error(missingTask(id));
       if (!task.completed) throw new Error('That task is not completed, so there is nothing to reopen.');
       const refusal = reopenRefusal(task) ?? reopenBlockedByLater(task, tasks());
       if (refusal) throw new Error(refusal);
@@ -7026,7 +7032,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
     deferTask(id: string, date: Date | null): Task {
       const before = tasks();
       const task = before.find(t => t.id === id);
-      if (!task) throw new Error(`No task with id ${id}.`);
+      if (!task) throw new Error(missingTask(id));
       if (task.completed) throw new Error('That task is already completed, so there is nothing to reschedule.');
 
       // Through the same merge the app's updateTask runs, so a push here counts
@@ -7046,7 +7052,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
 
     updateAnswer(id: string, edit: AnswerEdit): Task {
       const task = tasks().find(t => t.id === id);
-      if (!task) throw new Error(`No task with id ${id}.`);
+      if (!task) throw new Error(missingTask(id));
       if (deliverables.deliverableKindFor(task) === null) throw new Error('That task doesn\'t ask a question, so it has no answer to change.');
       let answer = edit.answer === undefined ? task.deliverableValue : edit.answer;
       const offered = deliverables.deliverableOptionsFor(task);
@@ -7073,7 +7079,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
 
     setTaskArchived(id: string, archived: boolean): Task {
       const task = tasks().find(t => t.id === id);
-      if (!task) throw new Error(`No task with id ${id}.`);
+      if (!task) throw new Error(missingTask(id));
       if (task.parentId) throw new Error('That is a checklist item. Archive the task it belongs to instead.');
       if (task.archived === archived) return task;
 
@@ -7098,7 +7104,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
 
     deleteTask(id: string): DeletedTask {
       const task = tasks().find(t => t.id === id);
-      if (!task) throw new Error(`No task with id ${id}.`);
+      if (!task) throw new Error(missingTask(id));
       if (task.generatedKind) {
         throw new Error(`"${task.title}" was written by the app (${task.generatedKind}). Deleting one in the app also tells its source not to make it again, which this server cannot do, so the phone would just add it back. Delete it in the app, or archive it with archive_task.`);
       }
@@ -7129,7 +7135,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
 
     skipOccurrence(id: string): Task {
       const task = tasks().find(t => t.id === id);
-      if (!task) throw new Error(`No task with id ${id}.`);
+      if (!task) throw new Error(missingTask(id));
       if (task.completed || task.archived) throw new Error('Only an open task has an occurrence to skip.');
       if (task.recurrenceType === 'none') throw new Error(`"${task.title}" doesn't repeat, so there is no next occurrence to skip to. Use defer_task to move it, or archive_task to put it away.`);
       const patch = taskSkip.skipPatch(task, useSettingsStore.getState().dayResetTime);
@@ -7146,7 +7152,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
 
     unlogTargetUnit(id: string): Task {
       const task = tasks().find(t => t.id === id);
-      if (!task) throw new Error(`No task with id ${id}.`);
+      if (!task) throw new Error(missingTask(id));
       if (!visibility.isQuotaTask(task)) throw new Error(`"${task.title}" has no daily or weekly target to take a unit back from.`);
       if (task.completed || task.archived) throw new Error('Only an open target has logged units to take back. Use reopen_task for a finished one.');
       if (task.progressCount === 0) throw new Error(`"${task.title}" has nothing logged this period.`);
@@ -7194,7 +7200,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
         updates = projectOrder.slotUpdates(members, order);
       } else if ('parentId' in scope) {
         const parent = all.find(t => t.id === scope.parentId);
-        if (!parent) throw new Error(`No task with id ${scope.parentId}.`);
+        if (!parent) throw new Error(missingTask(scope.parentId));
         members = all.filter(t => t.parentId === scope.parentId).sort((a, b) => a.sortOrder - b.sortOrder);
         updates = fullOrder(members).map((id, i) => ({ id, sortOrder: i + 1 }));
       } else if ('stackId' in scope) {
@@ -7230,7 +7236,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
 
     setTaskDates(id: string, wantedDates: Date[], monthly: boolean): { task: Task; added: Task[]; removed: Task[] } {
       const anchor = tasks().find(t => t.id === id);
-      if (!anchor) throw new Error(`No task with id ${id}.`);
+      if (!anchor) throw new Error(missingTask(id));
       if (anchor.completed || anchor.archived) throw new Error('Only an open task can be given dates.');
       if (anchor.parentId) throw new Error('A checklist item has no dates of its own.');
       if (anchor.chainEnabled && anchor.chainItems.length > 1) throw new Error('A chain moves through its steps one at a time, so it cannot sit on several dates. Remove the chain first.');
@@ -7275,7 +7281,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
 
     duplicateTask(id: string): Task {
       const original = tasks().find(t => t.id === id);
-      if (!original) throw new Error(`No task with id ${id}.`);
+      if (!original) throw new Error(missingTask(id));
       if (original.parentId) throw new Error('A checklist item is copied with the task it belongs to. Duplicate that task, or add the item with create_task and parentId.');
       const { copy, subtaskCopies } = taskDuplicate.duplicateRows(original, tasks().filter(t => t.parentId === id), {
         now: new Date().toISOString(),
@@ -7352,7 +7358,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
 
     setCompletedAt(id: string, at: Date): Task {
       const task = tasks().find(t => t.id === id);
-      if (!task) throw new Error(`No task with id ${id}.`);
+      if (!task) throw new Error(missingTask(id));
       if (!task.completed) throw new Error(`"${task.title}" isn't completed, so it has no completion date to change.`);
       if (Number.isNaN(at.getTime())) throw new Error('That is not a date I can read.');
       if (at.getTime() > Date.now()) throw new Error('A completion cannot be in the future.');
@@ -8549,7 +8555,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
 
     updateTask(id: string, patch: Partial<Task>, options?: { futureFollowUps?: boolean }) {
       const task = tasks().find(t => t.id === id);
-      if (!task) throw new Error(`No task with id ${id}.`);
+      if (!task) throw new Error(missingTask(id));
       if (task.completed) throw new Error('That task is completed. Reopen it in the app before editing it.');
       if (task.archived) throw new Error('That task is archived. Restore it in the app before editing it.');
 
@@ -9162,7 +9168,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
 
     setTaskStack(taskId: string, stackId: string | null): Task {
       const task = tasks().find(t => t.id === taskId);
-      if (!task) throw new Error(`No task with id ${taskId}.`);
+      if (!task) throw new Error(missingTask(taskId));
       if (task.parentId) throw new Error(`"${task.title}" is a subtask. A stack holds top-level tasks.`);
       if (task.completed) throw new Error(`"${task.title}" is completed. Reopen it in the app before moving it.`);
       if (task.archived) throw new Error(`"${task.title}" is archived. Restore it in the app before moving it.`);
@@ -9435,7 +9441,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
     postBounty(id): Task {
       requireRewardsOn();
       const task = tasks().find(t => t.id === id);
-      if (!task) throw new Error(`No task with id ${id}.`);
+      if (!task) throw new Error(missingTask(id));
       const isListItem = listItemFinder(useTaskGroupStore.getState().groups, projects())(task);
       if (!rewards.canPostBounty(task, isListItem)) {
         throw new Error(task.bountyPushes != null
@@ -9454,7 +9460,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
     withdrawBounty(id): Task {
       requireRewardsOn();
       const task = tasks().find(t => t.id === id);
-      if (!task) throw new Error(`No task with id ${id}.`);
+      if (!task) throw new Error(missingTask(id));
       if (!rewards.isBountyLive(task)) throw new Error('That task has no live bounty to withdraw.');
       return setBountyPushes(task, rewards.BOUNTY_WITHDRAWN);
     },
