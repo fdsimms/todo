@@ -42,12 +42,19 @@ completions, which made it read as one more task list. What it does now:
   shows next (Week, Month), not a bare chevron. There is no legend explaining the dots: it cost a row
   of the grid's space to say what the cells already show. The buckets are still built over the whole
   month, so nothing about the reads changes.
-- **A sideways swipe turns the page, the same as the header's arrows** (`SwipePager`, `pagePeriod`):
-  on the grid it turns the month (the week, collapsed); on the Day and 3 Day views it moves a day or
-  three; on the month's day list under the grid it moves the selected day. Schedule doesn't page.
-  The pager claims a drag only once it is clearly sideways, in the bubble phase, so the timelines'
-  long-press drags (which claim in the capture phase) and the vertical scroll keep theirs, and it
-  is off while a timeline drag is live.
+- **A sideways swipe turns the page, the same as the header's arrows** (`usePagePager`, `pagePeriod`),
+  and the pages beside the current one move in with the finger, as in Google Calendar: on the grid it
+  turns the month (the week, collapsed); on the Day, 3 Day and Week views it moves a day, three days or a
+  week, header and hours together; on the month's day list under the grid it moves the selected day.
+  Schedule doesn't page. The neighbors (`PagerTrack`, `renderGridNeighbor`, `renderBodyNeighbor`) are
+  drawn only once a touch has moved sideways, from the same data as the page they become, and are never
+  touchable. The offset stays a full page until the screen has drawn the new one (`pageKey` changes),
+  then goes to zero under it, so nothing jumps and a half-turned page is never left parked. What a
+  release does is `pageTurnFor` (`src/utils/pagePager.ts`). The pager claims a drag only once it is
+  clearly sideways, in the bubble phase, so the timelines' long-press drags (which claim in the
+  capture phase) and the vertical scroll keep theirs, and it is off while a timeline drag is live.
+  The tasks are bucketed a page past the days shown (`PAGE_MARGIN_DAYS`, a month for the month grid) so
+  a neighbor has its tasks.
 - **The events read reaches six weeks past the days shown, each side** (`GRID_READ_MARGIN_DAYS`). The
   read is async and the store keeps the old window until the new one lands, so a swipe to the
   next or previous page lands on days that are already read instead of unknown (blank). Task
