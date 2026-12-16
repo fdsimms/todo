@@ -149,6 +149,8 @@ completions, which made it read as one more task list. What it does now:
   starts, and offers Join when its URL or notes hold a call link (`videoCallLink`, read on the
   tap since notes are never kept). Edit, reminder, hide and plan-from-template live only there.
 
+- **Search is a panel over the screen** (`CalendarSearchPanel`, rules in `calendarSearch.ts`): a magnifier in the header, absent when nothing is being read. It reads events itself with `fetchEvents`, a year each way (`CALENDAR_SEARCH_DAYS`), when it opens and drops them when it closes, so the store's windows stay as they are. It matches every typed word against title and location (notes are never kept), skips hidden events, and groups by start day under Upcoming, Past or All. A result moves the month to its day and opens the peek card.
+
 ## Projected occurrences
 
 `calendarMonth.ts` reads a month of `dueDate` / `deadline` / `deferUntil` and owns the rules for

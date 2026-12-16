@@ -21,6 +21,7 @@ import { ScreenSettingsSheet } from '../components/ScreenSettingsSheet';
 import { useScreenSettings, withScreenSettings } from '../hooks/useScreenSettings';
 import { TaskEditor, type TaskDraft } from '../components/TaskEditor';
 import { PeriodNav } from '../components/PeriodNav';
+import { CalendarSearchPanel } from '../components/CalendarSearchPanel';
 import { SwipePager } from '../components/SwipePager';
 import { QuickAddModal } from '../components/QuickAddModal';
 import { TodayEventsSheet } from '../components/TodayEventsSheet';
@@ -716,6 +717,15 @@ export function CalendarScreen() {
     setSelectedKey(dayKeyOf(isSameMonth(next, today) ? today : startOfMonth(next)));
   };
 
+  // Search is its own panel over the screen (CalendarSearchPanel). A result
+  // moves the month and day to the event's, then opens its peek card.
+  const [searchOpen, setSearchOpen] = useState(false);
+  const openSearchResult = (key: string, event: BusyEvent) => {
+    setSearchOpen(false);
+    setDisplayMonth(startOfMonth(dayKeyToDate(key)));
+    openEvent(key, event);
+  };
+
   const goToToday = () => {
     haptics.tap();
     // Lands on the same day the "today" ring is drawn on, above.
@@ -1195,6 +1205,12 @@ export function CalendarScreen() {
             disabled: syncingCalendar,
             accessibilityLabel: 'Sync calendar events',
           }] : []),
+          // Absent when nothing is being read, as the sync button is.
+          ...(reading ? [{
+            icon: 'search' as const,
+            onPress: () => { haptics.tap(); setSearchOpen(true); },
+            accessibilityLabel: 'Search events',
+          }] : []),
           {
             icon: 'today-outline',
             onPress: goToToday,
@@ -1203,6 +1219,7 @@ export function CalendarScreen() {
         ], screenSettings.action)}
       />
       <ScreenSettingsSheet {...screenSettings.sheet} />
+      {searchOpen && <CalendarSearchPanel onClose={() => setSearchOpen(false)} onSelect={openSearchResult} />}
 
       <View style={styles.viewModes}>
         <SegmentedControl
