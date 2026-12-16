@@ -293,6 +293,55 @@ export function staleReachOutTasks<
 }
 
 /**
+ * When the newest of a person's history rows was written, as epoch ms, or null
+ * when they have none.
+ *
+ * Not when it happened (`HistoryEntry.at`, which a backdated "Add to history"
+ * puts in the past) but when the row came to exist: the later of its
+ * `createdAt` and its `completedAt`. A catch-up row ticked with an answer was
+ * created when it was offered and joins the history at its completion; an
+ * entry added by hand today and dated last week was written today.
+ */
+export function latestHistoryWrite(
+  tasks: readonly Pick<Task, 'id' | 'createdAt' | 'completedAt'>[],
+  entries: readonly Pick<HistoryEntry, 'taskId'>[]
+): number | null {
+  const byId = new Map(tasks.map(t => [t.id, t]));
+  let latest: number | null = null;
+  for (const entry of entries) {
+    const task = byId.get(entry.taskId);
+    if (!task) continue;
+    const created = Date.parse(task.createdAt);
+    const completed = task.completedAt ? Date.parse(task.completedAt) : NaN;
+    const written = Math.max(Number.isNaN(created) ? -Infinity : created, Number.isNaN(completed) ? -Infinity : completed);
+    if (Number.isFinite(written) && (latest === null || written > latest)) latest = written;
+  }
+  return latest;
+}
+
+/**
+ * Whether a catch-up row that is no longer due was answered (something landed
+ * in the history after it was offered) rather than written without the history
+ * that makes it unneeded.
+ *
+ * Only the first is satisfaction, and kept ready to tick. The second is a row a
+ * device wrote before it had seen that history: the background run, or a
+ * foreground pass that beat the sync pull, reads Thanksgiving as missing and
+ * offers "Catch up with Mom" two weeks early. When the history then arrives,
+ * keeping the row as "answered" would leave that early copy on the list for
+ * good, so it is withdrawn instead. A cadence lengthened since the row was
+ * offered lands here too: nothing was done, so nothing is ready.
+ */
+export function answeredSinceOffered(
+  row: Pick<Task, 'createdAt'>,
+  latestWrite: number | null
+): boolean {
+  if (latestWrite === null) return false;
+  const offered = Date.parse(row.createdAt);
+  return Number.isNaN(offered) || latestWrite >= offered;
+}
+
+/**
  * A `ReachOutWant` that may speak for more than one person — see
  * `collapseGroupedReachOuts`. `sourceId` is what gets written as the
  * generated task's `generatedSourceId`: a lone want's own `personId`, or the

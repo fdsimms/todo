@@ -474,6 +474,8 @@ import {
   reachOutNamedPeopleIds,
   reachOutPersonId as reachOutSourceId,
   sharedReachOutGroupId,
+  latestHistoryWrite,
+  answeredSinceOffered,
   type ReachOutCandidate,
 } from '../utils/reachOutTasks';
 import { lastTogether, personHistory } from '../utils/personHistory';
@@ -7331,6 +7333,15 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
     // contacted" anywhere, by design.
     // Most rows name nobody, so each person's read starts from the few that do.
     const withPeople = tasks.filter(t => t.personIds.length > 0);
+    // When each source's newest history row was written, keyed by personId and
+    // by shared group id, so a row that stopped being due can tell an answer
+    // from history it was written without (answeredSinceOffered).
+    const latestWrite = new Map<string, number>();
+    const noteWrite = (key: string, at: number | null) => {
+      if (at === null) return;
+      const seen = latestWrite.get(key);
+      if (seen === undefined || at > seen) latestWrite.set(key, at);
+    };
     const candidates: ReachOutCandidate[] = people
       // Opted-in people only, so an install where nobody has been opted in does
       // no work at all rather than building a history for everybody on every
@@ -7339,7 +7350,12 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
       .map(person => {
         const namedIds = namedIdsFor(person);
         const theirs = withPeople.filter(t => t.personIds.some(id => namedIds.includes(id)));
-        return { person, lastTogether: lastTogether(personHistory(theirs)) };
+        const history = personHistory(theirs);
+        const written = latestHistoryWrite(theirs, history);
+        noteWrite(person.id, written);
+        const groupId = sharedReachOutGroupId(person, groups);
+        if (groupId) noteWrite(groupId, written);
+        return { person, lastTogether: lastTogether(history) };
       });
 
     // A generated task's sourceId reads back as either a personId or a
@@ -7378,9 +7394,13 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
     // delete doesn't; see deleteGeneratedTaskQuietly). Here one
     // would record a decline the user never made and silence the person for a
     // week on the strength of the app's own tidying up.
-    // Nobody due and the person still opted in means something landed in their
-    // history: the row stays, ready, for the person to tick. Only a row for
-    // somebody who is gone or no longer opted in is cleared.
+    // Nobody due and the person still opted in usually means something landed
+    // in their history: the row stays, ready, for the person to tick. But only
+    // when that history was written after the row was offered. A row written
+    // before this device had the history that makes it unneeded (a background
+    // run or a foreground pass ahead of the sync pull) was never wanted, and
+    // keeping it as answered left an early copy on the list for good, so it is
+    // cleared like a row for somebody who is gone or no longer opted in.
     const nudged = new Set<string>();
     for (const p of people) {
       if (!p.nudgeOptIn || p.cadenceDays <= 0 || p.archived) continue;
@@ -7390,7 +7410,7 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
     const staleReachOuts = staleReachOutTasks(tasks, stillDue);
     const answeredReachOuts = staleReachOuts.filter(task => {
       const personId = reachOutPersonId(task);
-      return !!personId && nudged.has(personId);
+      return !!personId && nudged.has(personId) && answeredSinceOffered(task, latestWrite.get(personId) ?? null);
     });
     staleReachOuts
       .filter(task => !answeredReachOuts.includes(task))

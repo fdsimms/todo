@@ -20,6 +20,8 @@ import {
   reachOutHistoryIds,
   reachOutNamedPeopleIds,
   sharedReachOutGroupId,
+  latestHistoryWrite,
+  answeredSinceOffered,
   MIN_CADENCE_SAMPLES,
   REACH_OUT_DECLINE_DAYS,
   type ReachOutWant,
@@ -469,5 +471,40 @@ describe('staggering new catch-ups', () => {
   });
   it('never places fewer than one a day', () => {
     expect(staggerReachOutDays(['a', 'b'], [], 0).get('b')).toBe(1);
+  });
+});
+
+describe('latestHistoryWrite', () => {
+  const row = (id: string, createdAt: string, completedAt: string | null) => ({ id, createdAt, completedAt });
+
+  it('is null with no history', () => {
+    expect(latestHistoryWrite([], [])).toBeNull();
+  });
+
+  it('takes the later of created and completed, across the entries given', () => {
+    const tasks = [
+      row('a', '2026-11-11T10:00:00.000Z', '2026-11-28T18:00:00.000Z'),
+      // Added by hand today, dated last week.
+      row('b', '2026-12-15T09:00:00.000Z', '2026-12-08T12:00:00.000Z'),
+      // Not one of the entries: ignored.
+      row('c', '2026-12-20T09:00:00.000Z', '2026-12-20T09:00:00.000Z'),
+    ];
+    expect(latestHistoryWrite(tasks, [{ taskId: 'a' }, { taskId: 'b' }])).toBe(Date.parse('2026-12-15T09:00:00.000Z'));
+  });
+});
+
+describe('answeredSinceOffered', () => {
+  const offered = { createdAt: '2026-12-10T09:00:00.000Z' };
+
+  it('is false with no history', () => {
+    expect(answeredSinceOffered(offered, null)).toBe(false);
+  });
+
+  it('is true for history written after the row was offered', () => {
+    expect(answeredSinceOffered(offered, Date.parse('2026-12-12T09:00:00.000Z'))).toBe(true);
+  });
+
+  it('is false for history the row was written without', () => {
+    expect(answeredSinceOffered(offered, Date.parse('2026-11-28T18:00:00.000Z'))).toBe(false);
   });
 });

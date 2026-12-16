@@ -6082,6 +6082,73 @@ describe('checkReachOutTasks', () => {
     expect(useTaskStore.getState().tasks.find(t => t.id === taskId)).toBeDefined();
   });
 
+  // A row that stops being due is kept, ready, only when the history that
+  // stopped it was written after the row was offered. Otherwise the row was
+  // written without that history (the bug: a pass ahead of the sync pull read
+  // Thanksgiving as missing, offered "Catch up with Mom" early, and the early
+  // copy then stayed as "answered" for good).
+  describe('a row that stops being due', () => {
+    const historyRow = (createdAt: string, completedAt: string) =>
+      makeTask({
+        id: `h-${createdAt}`, title: 'Dinner', personIds: ['p1'],
+        completed: true, createdAt, completedAt,
+      });
+    const offered = () => {
+      useTaskStore.getState().checkReachOutTasks();
+      const [row] = reachOutTasks();
+      // Offered an hour ago, so "after" and "before" are unambiguous.
+      const offeredAt = new Date(Date.now() - 3_600_000).toISOString();
+      useTaskStore.setState({
+        tasks: useTaskStore.getState().tasks.map(t => (t.id === row.id ? { ...t, createdAt: offeredAt } : t)),
+      });
+      return row.id;
+    };
+    const live = (id: string) => useTaskStore.getState().tasks.find(t => t.id === id && !t.completed);
+
+    it('stays, ready, when the catch-up was logged after it was offered', () => {
+      const id = offered();
+      const now = new Date().toISOString();
+      useTaskStore.setState({ tasks: [...useTaskStore.getState().tasks, historyRow(now, now)] });
+
+      useTaskStore.getState().checkReachOutTasks();
+
+      expect(live(id)?.generatedReadyAt).toEqual(expect.any(String));
+    });
+
+    it('stays, ready, for an entry added after it and dated earlier', () => {
+      const id = offered();
+      useTaskStore.setState({
+        tasks: [...useTaskStore.getState().tasks, historyRow(new Date().toISOString(), daysAgo(3))],
+      });
+
+      useTaskStore.getState().checkReachOutTasks();
+
+      expect(live(id)?.generatedReadyAt).toEqual(expect.any(String));
+    });
+
+    it('goes, with no decline, when the history it missed was older than it', () => {
+      const id = offered();
+      // Arrived by sync after the row was written: made and completed ten days ago.
+      useTaskStore.setState({
+        tasks: [...useTaskStore.getState().tasks, historyRow(daysAgo(12), daysAgo(10))],
+      });
+
+      useTaskStore.getState().checkReachOutTasks();
+
+      expect(live(id)).toBeUndefined();
+      expect(usePersonStore.getState().people[0].reachOutDeclinedAt).toBeNull();
+    });
+
+    it('goes when the cadence was lengthened and nothing was done', () => {
+      const id = offered();
+      usePersonStore.getState().updatePerson('p1', { cadenceDays: 60 });
+
+      useTaskStore.getState().checkReachOutTasks();
+
+      expect(live(id)).toBeUndefined();
+    });
+  });
+
   // "What did you do?" is the log. The row names nobody until it is answered,
   // so a bare tick can't reset the clock that wrote it.
   describe('logging what you did', () => {

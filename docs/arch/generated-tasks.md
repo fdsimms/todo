@@ -782,6 +782,12 @@ kinds below are the one gated family).
   paths are unchanged. Each kind's sweep splits the two: `answered*Tasks` beside
   `stale*Tasks` for the ones with a source row, a `satisfied` flag on
   `reconcileGeneratedTask` / `dropGeneratedTask` for the rest.
+- **A catch-up row is answered only by history written after it was offered**
+  (`answeredSinceOffered` in `src/utils/reachOutTasks.ts`). A row a device wrote
+  before it had the history that makes it unneeded (a background run, or a pass
+  ahead of the sync pull) is withdrawn when that history arrives, quietly and with
+  no decline, or the early copy stays on the list as "ready" for good. A cadence
+  lengthened since the offer withdraws it too.
 - **`settleReadyMarks` is the other half**: it marks the answered rows and takes the
   mark off any live row that no longer is, so a deleted food entry or a total back
   under the goal stops the row saying it is done. `reconcileGeneratedTask`'s
