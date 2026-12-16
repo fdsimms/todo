@@ -140,11 +140,11 @@ describe('searchActions: doses', () => {
     expect(doseNames('take aleve', meds(logs, ['aleve']))).toEqual([]);
   });
 
-  it('steps a measured dose by the amount it would record', () => {
+  it('steps a measured dose by half the amount it would record', () => {
     const aleve = only<DoseAction>('take aleve', meds())!;
-    expect(doseStepper(aleve)).toEqual({ step: 440, count: 1 });
-    expect(withDoseCount(aleve, 2).dose.amount).toBe(880);
-    expect(withDoseCount(aleve, 3).dose).toEqual({ name: 'Aleve', amount: 1320, unit: 'mg', asNeeded: true });
+    expect(doseStepper(aleve)).toEqual({ step: 220, count: 2 });
+    expect(withDoseCount(aleve, 1).dose.amount).toBe(220);
+    expect(withDoseCount(aleve, 3).dose).toEqual({ name: 'Aleve', amount: 660, unit: 'mg', asNeeded: true });
   });
 
   it('steps a counted dose by one, starting from the amount typed', () => {
@@ -159,8 +159,8 @@ describe('searchActions: doses', () => {
 
   it('keeps a stepped dose within range, and offers no stepper without an amount', () => {
     const aleve = only<DoseAction>('take aleve', meds())!;
-    expect(withDoseCount(aleve, 0).dose.amount).toBe(440);
-    expect(withDoseCount(aleve, MAX_DOSE_STEPS + 5).dose.amount).toBe(440 * MAX_DOSE_STEPS);
+    expect(withDoseCount(aleve, 0).dose.amount).toBe(220);
+    expect(withDoseCount(aleve, MAX_DOSE_STEPS + 5).dose.amount).toBe(220 * MAX_DOSE_STEPS);
     const bare = { ...aleve, dose: { ...aleve.dose, amount: null, unit: null } };
     expect(doseStepper(bare)).toBeNull();
     expect(withDoseCount(bare, 3)).toBe(bare);

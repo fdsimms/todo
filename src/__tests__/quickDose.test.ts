@@ -56,9 +56,10 @@ describe('doseSteps and steppedDose', () => {
     expect(steppedDose({ name: 'Sumatriptan', amount: 1, unit: 'tablet' }, 2).amount).toBe(2);
   });
 
-  it('steps a measured unit by the amount it started at', () => {
-    expect(doseSteps({ name: 'Ibuprofen', amount: 400, unit: 'mg' })).toEqual({ step: 400, count: 1 });
-    expect(steppedDose({ name: 'Ibuprofen', amount: 400, unit: 'mg' }, 3).amount).toBe(1200);
+  it('steps a measured unit by half the amount it started at, so a half dose is reachable', () => {
+    expect(doseSteps({ name: 'Ibuprofen', amount: 400, unit: 'mg' })).toEqual({ step: 200, count: 2 });
+    expect(steppedDose({ name: 'Ibuprofen', amount: 400, unit: 'mg' }, 3).amount).toBe(600);
+    expect(steppedDose({ name: 'DayQuil', amount: 30, unit: 'ml' }, 1).amount).toBe(15);
   });
 
   it('has nothing to step on a dose with no amount', () => {
