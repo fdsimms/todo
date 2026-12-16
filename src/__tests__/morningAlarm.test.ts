@@ -1,7 +1,7 @@
 import type { Alarm } from '../types';
 import {
   NEXT_ALARM_LINK,
-  alarmDetails,
+  alarmCard,
   isOverrideSpent,
   morningAlarmFor,
   morningChipLabel,
@@ -110,30 +110,57 @@ describe('overrides', () => {
   });
 });
 
-describe('alarmDetails', () => {
+describe('alarmCard', () => {
   const pushups = { kind: 'pushups' as const, count: 20 };
+  const everyDay = [0, 1, 2, 3, 4, 5, 6];
+  const card = (a: Alarm, now = SUNDAY_NIGHT) => alarmCard(a, now, clock, []);
 
-  it('says nothing for a plain alarm', () => {
-    expect(alarmDetails(alarm(), SUNDAY_NIGHT, clock)).toBeNull();
+  it('is just the alarm for a plain one: its own time, its weekdays, no notes', () => {
+    const c = card(alarm());
+    expect(c).toMatchObject({ label: 'Wake up', caption: null, repeatDays: [1, 2, 3, 4, 5], once: null, mission: null, sound: null, notes: [] });
+    expect(c.time).toEqual(new Date(2026, 9, 26, 7, 0));
   });
 
-  it('lists the mission and a chosen sound', () => {
-    const d = alarmDetails(alarm({ mission: pushups, sound: 'chime' }), SUNDAY_NIGHT, clock)!;
-    expect(d.icons).toEqual(['barbell-outline', 'volume-high-outline']);
-    expect(d.lines).toEqual(['20 pushups']);
+  it('lists the mission and a chosen sound as their own fields', () => {
+    const c = card(alarm({ mission: pushups, sound: 'chime' }));
+    expect(c.mission).toBe('20 pushups');
+    expect(c.sound).toBe('Chime');
   });
 
-  it('names a one-night time by day until its day is over', () => {
+  it('names a one-off by when it is, in place of weekday dots', () => {
+    const nap = alarm({ label: '', repeatDays: [], fireAt: new Date(2026, 9, 25, 22, 0).toISOString() });
+    expect(card(nap)).toMatchObject({ repeatDays: null, once: 'Once', label: '' });
+  });
+
+  it('shows a one-night time as the time, and the usual time in a note', () => {
     const moved = alarm({ override: { date: '2026-10-26', hour: 6, minute: 30 } });
-    expect(alarmDetails(moved, SUNDAY_NIGHT, clock)).toEqual({ icons: ['moon-outline'], lines: ['6:30 tomorrow'] });
-    expect(alarmDetails(moved, new Date(2026, 9, 26, 5, 0), clock)!.lines).toEqual(['6:30 today']);
-    expect(alarmDetails(moved, new Date(2026, 9, 27, 0, 0), clock)).toBeNull();
+    const c = card(moved);
+    expect(c.time).toEqual(new Date(2026, 9, 26, 6, 30));
+    expect(c.notes).toEqual([{ kind: 'only', title: 'Tomorrow only', usual: '7:00' }]);
+    expect(card(moved, new Date(2026, 9, 26, 5, 0)).notes).toEqual([{ kind: 'only', title: 'Today only', usual: '7:00' }]);
   });
 
-  it('gives the mission and a one-night time a line each', () => {
-    const d = alarmDetails(alarm({ mission: pushups, override: { date: '2026-10-26', hour: 6, minute: 30 } }), SUNDAY_NIGHT, clock)!;
-    expect(d.icons).toEqual(['barbell-outline', 'moon-outline']);
-    expect(d.lines).toEqual(['20 pushups', '6:30 tomorrow']);
+  it('drops the note once the one-night time has rung', () => {
+    const moved = alarm({ repeatDays: everyDay, override: { date: '2026-10-26', hour: 6, minute: 30 } });
+    const c = card(moved, new Date(2026, 9, 26, 7, 0));
+    expect(c.notes).toEqual([]);
+    expect(c.time).toEqual(new Date(2026, 9, 27, 7, 0));
+  });
+
+  it('shows the ring after a skipped one, and says which ring was skipped and when it would have rung', () => {
+    const skipping = alarm({ repeatDays: everyDay, skippedOn: '2026-10-26' });
+    const c = card(skipping);
+    expect(c.time).toEqual(new Date(2026, 9, 27, 7, 0));
+    expect(c.caption).toBe('Next ring Tue');
+    expect(c.notes).toEqual([{ kind: 'skipped', day: 'Tomorrow', time: '7:00' }]);
+  });
+
+  it('skips the one-night time, not the usual one, when that is what rings today', () => {
+    const now = new Date(2026, 9, 26, 5, 0);
+    const c = card(alarm({ repeatDays: everyDay, override: { date: '2026-10-26', hour: 9, minute: 0 }, skippedOn: '2026-10-26' }), now);
+    expect(c.notes).toEqual([{ kind: 'skipped', day: 'Today', time: '9:00' }]);
+    expect(c.time).toEqual(new Date(2026, 9, 27, 7, 0));
+    expect(c.caption).toBe('Next ring tomorrow');
   });
 });
 

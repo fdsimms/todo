@@ -1,5 +1,5 @@
 import type { Alarm, AlarmOverride, AlarmSoundFile } from '../types';
-import { alarmMissionLine, atTime, calendarKey, describeRingDay, describeTimeUntil, isRepeating, repeatingRingOn, shortRepeatLabel, skippedRing } from './alarms';
+import { alarmMissionLine, alarmSubtitle, atTime, calendarKey, describeRingDay, describeTimeUntil, isRepeating, nextFireAt, repeatingRingOn, shortRepeatLabel, skippedRing } from './alarms';
 import { describeMission } from './missions';
 import { describeSoundChoice } from './alarmSounds';
 import { logicalDayStart } from './clockTime';
@@ -118,42 +118,74 @@ export function isOverrideSpent(override: AlarmOverride, now: Date): boolean {
 
 const DAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
-export type AlarmDetailIcon = 'barbell-outline' | 'volume-high-outline' | 'moon-outline' | 'play-skip-forward-outline';
+/** A block under an alarm's row that says what is different about one ring. */
+export type AlarmCardNote =
+  /** The next ring has a time of its own: "Today only", and the usual time to compare it with. */
+  | { kind: 'only'; title: string; usual: string }
+  /** A ring that is being skipped: its day ("Today") and the time it would have rung. */
+  | { kind: 'skipped'; day: string; time: string };
 
 /**
- * What an alarm's row says under its time, as a row of icons (mission, a
- * chosen sound, a skipped ring, a one-night time) and the words for the ones that
- * need them, one line per fact so none is joined to another with a dot and
- * wraps mid-phrase. Null when it has none, so a plain alarm draws nothing.
- * `clock` formats a time the way the person's settings do.
+ * What an alarm's row shows besides its switch, one field at a time so each
+ * can be drawn as its own piece (a heading, weekday dots, chips, a block) and
+ * none is joined to another with a dot that wraps mid-phrase.
+ *
+ * `time` is the next ring, the one the countdown under the switch counts to,
+ * so a one-night time shows as the big time and the usual one moves into a
+ * note. Without a next ring (switched off with every ring skipped) it is the
+ * alarm's own time.
  */
-export function alarmDetails(
+export interface AlarmCard {
+  /** The alarm's name, or "". */
+  label: string;
+  time: Date;
+  /** "Next ring tomorrow", only while a ring is skipped, to say the big time is the one after it. */
+  caption: string | null;
+  /** The weekdays it repeats on, for the dots; null for a one-off. */
+  repeatDays: readonly number[] | null;
+  /** "Once", "Tomorrow" or "Rang" for a one-off, in the place the dots take for a repeating alarm. */
+  once: string | null;
+  /** "10 pushups", or null for no mission. */
+  mission: string | null;
+  /** The sound chosen, or null for the system's. */
+  sound: string | null;
+  notes: AlarmCardNote[];
+}
+
+const capitalized = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
+
+/** `clock` formats a time the way the person's settings do. */
+export function alarmCard(
   alarm: Alarm,
   now: Date,
   clock: (at: Date) => string,
-): { icons: AlarmDetailIcon[]; lines: string[] } | null {
-  const icons: AlarmDetailIcon[] = [];
-  const words: string[] = [];
-  const mission = alarmMissionLine(alarm, now);
-  if (mission) {
-    icons.push('barbell-outline');
-    words.push(mission);
-  }
-  if (alarm.sound !== null) icons.push('volume-high-outline');
-  const skipped = skippedRing(alarm, now);
-  if (skipped) {
-    icons.push('play-skip-forward-outline');
-    words.push(`Skipping ${describeRingDay(skipped, now)}`);
-  }
+  imported: readonly AlarmSoundFile[],
+): AlarmCard {
+  const next = nextFireAt(alarm, now);
+  const repeating = isRepeating(alarm);
+  const notes: AlarmCardNote[] = [];
+
   const o = alarm.override;
-  if (o && isRepeating(alarm) && !isOverrideSpent(o, now)) {
-    icons.push('moon-outline');
-    const day = overrideDay(o);
-    const ahead = Math.round((day.getTime() - new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) / 86_400_000);
-    const when = ahead === 0 ? 'today' : ahead === 1 ? 'tomorrow' : DAY_SHORT[day.getDay()];
-    words.push(`${clock(overrideAt(o))} ${when}`);
+  if (next && o && repeating && !isOverrideSpent(o, now) && o.date === calendarKey(next)) {
+    notes.push({
+      kind: 'only',
+      title: `${capitalized(describeRingDay(next, now))} only`,
+      usual: clock(atTime(next, alarm.hour, alarm.minute)),
+    });
   }
-  return icons.length === 0 ? null : { icons, lines: words };
+  const skipped = skippedRing(alarm, now);
+  if (skipped) notes.push({ kind: 'skipped', day: capitalized(describeRingDay(skipped, now)), time: clock(skipped) });
+
+  return {
+    label: alarm.label.trim(),
+    time: next ?? atTime(now, alarm.hour, alarm.minute),
+    caption: skipped && next ? `Next ring ${describeRingDay(next, now)}` : null,
+    repeatDays: repeating ? alarm.repeatDays : null,
+    once: repeating ? null : alarmSubtitle({ ...alarm, label: '' }, now),
+    mission: alarmMissionLine(alarm, now),
+    sound: alarm.sound !== null || alarm.soundPool.length >= 2 ? describeSoundChoice(alarm.sound, alarm.soundPool, imported) : null,
+    notes,
+  };
 }
 
 /**

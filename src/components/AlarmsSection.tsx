@@ -24,11 +24,10 @@ import {
   describeRingDay,
   isSpent,
   skippableRing,
-  skippedRing,
   sortAlarms,
 } from '../utils/alarms';
 import { describeMission, missionKeyForAlarm } from '../utils/missions';
-import { alarmDetails } from '../utils/morningAlarm';
+import { alarmCard, type AlarmCardNote } from '../utils/morningAlarm';
 import { haptics } from '../utils/haptics';
 import { confirmDelete } from '../utils/confirmDelete';
 
@@ -120,15 +119,19 @@ interface RowProps {
 }
 
 function AlarmRow({ alarm, now, owed, use24Hour, weekStartsOn, onPress, styles, colors }: RowProps) {
-  const clock = formatTimeOfDay(new Date(2000, 0, 1, alarm.hour, alarm.minute), use24Hour);
-  // "7:00 AM" is drawn as a large time with a small meridiem, the way the
-  // Clock app draws it; a 24-hour time is one piece.
-  const split = clock.match(/^(.*\d)\s*([^\d\s]+)$/);
   const live = alarm.enabled && !isSpent(alarm, now);
   const subtitle = alarmSubtitle(alarm, now, weekStartsOn);
   const missionLine = alarmMissionLine(alarm, now);
   const countdown = alarmCountdown(alarm, now);
-  const details = alarmDetails(alarm, now, at => formatTimeOfDay(at, use24Hour));
+  const noteLabels = (n: AlarmCardNote) => n.kind === 'only' ? `${n.title}, usual time ${n.usual}` : `Skipping ${n.day.toLowerCase()}`;
+  const imported = useAlarmStore(useShallow(s => s.sounds));
+  const card = alarmCard(alarm, now, at => formatTimeOfDay(at, use24Hour), imported);
+  // The big time is the next ring: a one-night time shows here, and the usual
+  // one is in a note under it (alarmCard).
+  const clock = formatTimeOfDay(card.time, use24Hour);
+  // "7:00 AM" is drawn as a large time with a small meridiem, the way the
+  // Clock app draws it; a 24-hour time is one piece.
+  const split = clock.match(/^(.*\d)\s*([^\d\s]+)$/);
 
   // While its mission is owed the row opens the mission rather than the
   // editor, and has no switch: Give up is the way out (missions.ts).
@@ -151,7 +154,6 @@ function AlarmRow({ alarm, now, owed, use24Hour, weekStartsOn, onPress, styles, 
   // "Skip today" (or tomorrow, or the weekday) for the alarm's next ring,
   // "Undo skip" once it is skipped. No alert: the row says "Skipping today" and
   // Undo is right there.
-  const skipping = skippedRing(alarm, now) !== null;
   const nextRing = owed ? null : skippableRing(alarm, now);
   const skipDay = nextRing ? describeRingDay(nextRing, now) : '';
   const skip = () => {
@@ -178,65 +180,137 @@ function AlarmRow({ alarm, now, owed, use24Hour, weekStartsOn, onPress, styles, 
       onDelete={remove}
       accessibilityLabel={`Delete the ${clock} alarm`}
     >
-    <View style={styles.row}>
-      <View style={styles.rowMain}>
-        <TouchableOpacity
-          onPress={press}
-          activeOpacity={interaction.activeOpacity}
-          accessibilityRole="button"
-          accessibilityLabel={[clock, subtitle, missionLine].filter(Boolean).join(', ')}
-          accessibilityHint={owed ? 'Opens its mission' : 'Edits the alarm'}
-        >
-          {subtitle !== '' && <Text style={[styles.subtitle, !live && styles.dimSecondary]}>{subtitle}</Text>}
-          <Text style={[styles.time, !live && styles.dim]}>
-            {split ? split[1] : clock}
-            {split && <Text style={styles.meridiem}> {split[2]}</Text>}
-          </Text>
-          {details && (
-            <View style={styles.details}>
-              <View style={styles.missionRow}>
-                {details.icons.map(name => (
-                  <Ionicons key={name} name={name} size={iconSize.xs} color={live ? colors.textSecondary : colors.textTertiary} />
-                ))}
-              </View>
-              {details.lines.map(line => (
-                <Text key={line} style={[styles.mission, !live && styles.dimSecondary]}>{line}</Text>
-              ))}
+    <View style={styles.alarm}>
+      <View style={styles.body}>
+        <View style={styles.row}>
+          <View style={styles.rowMain}>
+            <TouchableOpacity
+              onPress={press}
+              activeOpacity={interaction.activeOpacity}
+              accessibilityRole="button"
+              accessibilityLabel={[clock, subtitle, missionLine, ...card.notes.map(noteLabels)].filter(Boolean).join(', ')}
+              accessibilityHint={owed ? 'Opens its mission' : 'Edits the alarm'}
+            >
+              {card.label !== '' && <Text style={[styles.name, !live && styles.dimSecondary]}>{card.label}</Text>}
+              {card.caption !== null && <Text style={[styles.caption, !live && styles.dimSecondary]}>{card.caption}</Text>}
+              <Text style={[styles.time, !live && styles.dim]}>
+                {split ? split[1] : clock}
+                {split && <Text style={styles.meridiem}> {split[2]}</Text>}
+              </Text>
+              {card.repeatDays !== null && (
+                <View style={styles.dots} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                  {weekdayOrder(weekStartsOn).map(day => {
+                    const on = card.repeatDays!.includes(day);
+                    return (
+                      <View key={day} style={[styles.dot, on ? (live ? styles.dotOn : styles.dotOnDim) : styles.dotOff]}>
+                        <Text style={[styles.dotText, on && live && styles.dotTextOn]}>{WEEKDAY_LETTERS[day]}</Text>
+                      </View>
+                    );
+                  })}
+                </View>
+              )}
+            </TouchableOpacity>
+          </View>
+          {owed ? (
+            <View style={styles.ringing}>
+              <Text style={styles.ringingText}>Ringing</Text>
             </View>
+          ) : (
+            <TouchableOpacity
+              onPress={toggle}
+              activeOpacity={interaction.activeOpacity}
+              hitSlop={8}
+              accessibilityRole="switch"
+              accessibilityState={{ checked: live }}
+              accessibilityLabel={`Alarm at ${clock}`}
+              accessibilityValue={countdown ? { text: `Rings ${countdown}` } : undefined}
+              style={styles.switchColumn}
+            >
+              <Toggle value={live} look="settings" />
+              {countdown !== null && <Text style={styles.countdown}>{countdown}</Text>}
+            </TouchableOpacity>
           )}
-        </TouchableOpacity>
-        {(nextRing !== null || skipping) && (
-          <InlineAction
-            label={skipping ? 'Undo skip' : `Skip ${skipDay}`}
-            icon={skipping ? 'arrow-undo-outline' : 'play-skip-forward-outline'}
-            variant={skipping ? 'neutral' : 'accent'}
-            onPress={skipping ? undoSkip : skip}
-            accessibilityLabel={skipping ? `Undo skipping the ${clock} alarm` : `Skip the ${clock} alarm ${skipDay}`}
-            style={styles.skipAction}
-          />
+        </View>
+        {(card.once !== null || card.mission !== null || card.sound !== null || nextRing !== null) && (
+          <View style={styles.chips}>
+            {card.once !== null && <FactChip icon="repeat-outline" text={card.once} live={live} styles={styles} colors={colors} />}
+            {card.mission !== null && <FactChip icon="barbell-outline" text={card.mission} live={live} styles={styles} colors={colors} />}
+            {card.sound !== null && <FactChip icon="volume-high-outline" text={card.sound} live={live} styles={styles} colors={colors} />}
+            {nextRing !== null && (
+              <InlineAction
+                label={`Skip ${skipDay}`}
+                icon="play-skip-forward-outline"
+                onPress={skip}
+                accessibilityLabel={`Skip the ${clock} alarm ${skipDay}`}
+              />
+            )}
+          </View>
         )}
       </View>
-      {owed ? (
-        <View style={styles.ringing}>
-          <Text style={styles.ringingText}>Ringing</Text>
-        </View>
-      ) : (
-        <TouchableOpacity
-          onPress={toggle}
-          activeOpacity={interaction.activeOpacity}
-          hitSlop={8}
-          accessibilityRole="switch"
-          accessibilityState={{ checked: live }}
-          accessibilityLabel={`Alarm at ${clock}`}
-          accessibilityValue={countdown ? { text: `Rings ${countdown}` } : undefined}
-          style={styles.switchColumn}
-        >
-          <Toggle value={live} look="settings" />
-          {countdown !== null && <Text style={styles.countdown}>{countdown}</Text>}
-        </TouchableOpacity>
-      )}
+      {card.notes.map(note => (
+        <NoteBand key={note.kind} note={note} live={live} onUndoSkip={undoSkip} undoLabel={`Undo skipping the ${clock} alarm`} styles={styles} />
+      ))}
     </View>
     </DeleteSwipeRow>
+  );
+}
+
+const WEEKDAY_LETTERS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+
+/** Sunday to Saturday, or Monday to Sunday, the way the week starts in Settings. */
+function weekdayOrder(weekStartsOn: 0 | 1): number[] {
+  return [0, 1, 2, 3, 4, 5, 6].map(i => (i + weekStartsOn) % 7);
+}
+
+/** One fact about an alarm (its mission, its sound, that it is a one-off) with its icon. */
+function FactChip({ icon, text, live, styles, colors }: {
+  icon: React.ComponentProps<typeof Ionicons>['name'];
+  text: string;
+  live: boolean;
+  styles: ReturnType<typeof makeStyles>;
+  colors: Colors;
+}) {
+  return (
+    <View style={styles.chip}>
+      <Ionicons name={icon} size={iconSize.xs} color={live ? colors.textSecondary : colors.textTertiary} />
+      <Text style={[styles.chipText, !live && styles.dimSecondary]}>{text}</Text>
+    </View>
+  );
+}
+
+/**
+ * The block along an alarm card's bottom edge for one ring that differs from
+ * the rest: a time of its own ("Today only", and the usual time), or a skipped
+ * ring (its day, the time it would have rung, and the way to take the skip back).
+ */
+function NoteBand({ note, live, onUndoSkip, undoLabel, styles }: {
+  note: AlarmCardNote;
+  live: boolean;
+  onUndoSkip: () => void;
+  undoLabel: string;
+  styles: ReturnType<typeof makeStyles>;
+}) {
+  if (note.kind === 'only') {
+    return (
+      <View style={styles.band}>
+        <View style={styles.bandText}>
+          <Text style={[styles.bandTitle, !live && styles.dimSecondary]}>{note.title}</Text>
+          <Text style={styles.bandBody}>{`Your usual time is ${note.usual}`}</Text>
+        </View>
+      </View>
+    );
+  }
+  return (
+    <View style={styles.band}>
+      <View style={styles.bandText}>
+        <Text style={[styles.bandDay, !live && styles.dimSecondary]}>{note.day}</Text>
+        <View style={styles.skippedLine}>
+          <Text style={styles.skippedTime}>{note.time}</Text>
+          <Text style={[styles.bandTitle, !live && styles.dimSecondary]}>Skipped</Text>
+        </View>
+      </View>
+      <InlineAction label="Undo skip" icon="arrow-undo-outline" variant="neutral" onPress={onUndoSkip} accessibilityLabel={undoLabel} />
+    </View>
   );
 }
 
@@ -273,23 +347,59 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-    paddingVertical: spacing.lg,
-    paddingHorizontal: spacing.md,
-    backgroundColor: colors.bgSecondary,
   },
+  alarm: { backgroundColor: colors.bgSecondary },
+  body: { paddingVertical: spacing.lg, paddingHorizontal: spacing.md, gap: spacing.smd },
   rowMain: { flex: 1, minWidth: 0 },
   switchColumn: { alignItems: 'flex-end', gap: spacing.xsm },
   countdown: { color: colors.textSecondary, fontSize: font.sm },
-  skipAction: { alignSelf: 'flex-start', marginTop: spacing.md },
   // A hero number, one of the literal sizes the font scale isn't for.
   time: { color: colors.text, fontSize: 34, fontWeight: fontWeight.bold, fontVariant: ['tabular-nums'] },
   meridiem: { fontSize: font.lg },
   dim: { color: colors.textTertiary },
-  subtitle: { color: colors.accentText, fontSize: font.sm, fontWeight: fontWeight.semibold },
   dimSecondary: { color: colors.textTertiary },
-  details: { marginTop: spacing.sm, gap: spacing.xs },
-  missionRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.smd },
-  mission: { color: colors.textSecondary, fontSize: font.sm },
+  name: { color: colors.accentText, fontSize: font.md, fontWeight: fontWeight.semibold },
+  caption: {
+    color: colors.textSecondary,
+    fontSize: font.xs,
+    fontWeight: fontWeight.semibold,
+    letterSpacing: 0.8,
+    textTransform: 'uppercase',
+    marginTop: spacing.xxs,
+  },
+  dots: { flexDirection: 'row', gap: spacing.xsm, marginTop: spacing.smd },
+  dot: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
+  dotOn: { backgroundColor: colors.accentFill },
+  dotOnDim: { backgroundColor: colors.bgQuaternary },
+  dotOff: { backgroundColor: colors.bgTertiary },
+  dotText: { color: colors.textTertiary, fontSize: font.xs, fontWeight: fontWeight.semibold },
+  dotTextOn: { color: colors.onAccent },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xsm,
+    borderRadius: radius.full,
+    backgroundColor: colors.bgTertiary,
+    paddingHorizontal: spacing.smd,
+    paddingVertical: spacing.xsm,
+  },
+  chipText: { color: colors.text, fontSize: font.sm },
+  band: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+    paddingVertical: spacing.smd,
+    paddingHorizontal: spacing.md,
+    backgroundColor: colors.accentSubtle,
+  },
+  bandText: { flex: 1, minWidth: 0, gap: spacing.xxs },
+  bandTitle: { color: colors.accentText, fontSize: font.md, fontWeight: fontWeight.semibold },
+  bandBody: { color: colors.text, fontSize: font.sm },
+  bandDay: { color: colors.accentText, fontSize: font.xs, fontWeight: fontWeight.semibold, letterSpacing: 0.8, textTransform: 'uppercase' },
+  skippedLine: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.smd },
+  skippedTime: { color: colors.textSecondary, fontSize: font.lg, fontWeight: fontWeight.bold, textDecorationLine: 'line-through' },
   ringing: {
     borderRadius: radius.full,
     backgroundColor: colors.warningBg,
