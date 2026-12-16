@@ -22,7 +22,7 @@ import { useScreenSettings, withScreenSettings } from '../hooks/useScreenSetting
 import { TaskEditor, type TaskDraft } from '../components/TaskEditor';
 import { PeriodNav } from '../components/PeriodNav';
 import { CalendarSearchPanel } from '../components/CalendarSearchPanel';
-import { SwipePager } from '../components/SwipePager';
+import { PagerTrack, usePagePager } from '../components/PagePager';
 import { QuickAddModal } from '../components/QuickAddModal';
 import { TodayEventsSheet } from '../components/TodayEventsSheet';
 import { EventPeekSheet } from '../components/EventPeekSheet';
@@ -105,6 +105,8 @@ const MAX_EVENT_DOTS = 3;
 
 const NO_MEALS: MealPlanEntry[] = [];
 const NO_DOTS: readonly string[] = [];
+const NOOP = () => {};
+type DotsByDay = Map<string, { colors: readonly string[]; count: number }>;
 // A trip band's height, and the gap above it. One lane per overlapping trip.
 const TRIP_BAND_HEIGHT = 16;
 const TRIP_BAND_GAP = 2;
@@ -156,6 +158,13 @@ const GRID_READ_COVERS_MS = 250;
  * already read, and the read that follows slides the window along.
  */
 const GRID_READ_MARGIN_DAYS = 42;
+/**
+ * How far the tasks are bucketed past the days on screen, each side, for the
+ * pages drawn beside the one showing: a week covers the next Day, 3 Day or
+ * Week page, and six weeks the next month's grid.
+ */
+const PAGE_MARGIN_DAYS = 7;
+const PAGE_MARGIN_MONTH_DAYS = 42;
 
 /**
  * The person's calendar: a day, three days, a month, or the two weeks ahead.
@@ -318,15 +327,19 @@ export function CalendarScreen() {
     [logicalTodayKey],
   );
   const rangeDays = useMemo(() => {
-    let from = days[0];
-    let to = addDays(days[days.length - 1], MULTI_DAY_COLUMNS - 1);
+    // Reaches one page past the days on screen each way, so the pages a swipe
+    // shows beside this one have their tasks (see `usePagePager`): a month's
+    // grid reaches a whole month, anything else a week.
+    const margin = viewMode === 'schedule' ? 0 : viewMode === 'month' && !gridCollapsed ? PAGE_MARGIN_MONTH_DAYS : PAGE_MARGIN_DAYS;
+    let from = addDays(days[0], -margin);
+    let to = addDays(days[days.length - 1], MULTI_DAY_COLUMNS - 1 + margin);
     if (viewMode === 'schedule') {
       if (scheduleDays[0] < from) from = scheduleDays[0];
       const last = scheduleDays[scheduleDays.length - 1];
       if (last > to) to = last;
     }
     return daysBetween(from, to);
-  }, [days, viewMode, scheduleDays]);
+  }, [days, viewMode, gridCollapsed, scheduleDays]);
   // Only to find each day's task rows; the agenda keeps the ones with a time.
   // Never projected: a repeat that has no row yet has no time to place it by.
   const buckets = useMemo(
@@ -450,16 +463,17 @@ export function CalendarScreen() {
 
   // Each cell's dots, built once per change to the events rather than per
   // cell per render, so `DayCell`'s memo holds across a selection tap.
-  const dotsByDay = useMemo(() => {
-    const map = new Map<string, { colors: readonly string[]; count: number }>();
-    for (const day of days) {
+  const dotsFor = useCallback((gridDays: readonly Date[]): DotsByDay => {
+    const map: DotsByDay = new Map();
+    for (const day of gridDays) {
       const key = dayKeyOf(day);
       const { shown } = eventsForDay(key);
       if (shown.length === 0) continue;
       map.set(key, { colors: dayEventColors(shown, colorFor, MAX_EVENT_DOTS), count: shown.length });
     }
     return map;
-  }, [days, eventsForDay, colorFor]);
+  }, [eventsForDay, colorFor]);
+  const dotsByDay = useMemo(() => dotsFor(days), [days, dotsFor]);
 
   // The logical day, so the cell ringed as "today" is the day the rest of the
   // app is showing. Before a 02:00 day reset the calendar has already rolled
@@ -620,40 +634,43 @@ export function CalendarScreen() {
     [viewMode, selectedKey, weekStartsOn],
   );
   const multiDayCount = viewMode === 'week' ? 7 : MULTI_DAY_COLUMNS;
-  const multiDayColumns = useMemo((): MultiDayColumn[] => {
-    if (viewMode !== 'threeDay' && viewMode !== 'week') return [];
-    return Array.from({ length: multiDayCount }, (_, i) => {
-      const date = addDays(multiDayFirst, i);
-      const key = dayKeyOf(date);
-      const dayEvents = eventsForDay(key);
-      const timeline = buildDayTimeline({
-        dayStart: dayEvents.start,
-        tasks: dayRows(dayDetail(buckets.get(key), taskById)),
-        events: withPendingMove(dayEvents.shown, dayEvents.start),
-        sunLocation: sunLocationOn(dayEvents.start),
-        mergeDuplicates: mergeDuplicateEvents,
-      });
-      return {
-        key,
-        date,
-        dayStart: dayEvents.start,
-        timeline,
-        isToday: key === todayKey,
-        nowMinutes: key === todayKey ? Math.round((Date.now() - dayEvents.start.getTime()) / 60000) : null,
-        untimed: timeline.unplaced.filter(t => !t.completed).length,
-      };
+  /** The columns of the page that starts on `first`: this one's, or a neighbor's drawn beside it. */
+  const columnsFor = useCallback((first: Date): MultiDayColumn[] => Array.from({ length: multiDayCount }, (_, i) => {
+    const date = addDays(first, i);
+    const key = dayKeyOf(date);
+    const dayEvents = eventsForDay(key);
+    const timeline = buildDayTimeline({
+      dayStart: dayEvents.start,
+      tasks: dayRows(dayDetail(buckets.get(key), taskById)),
+      events: withPendingMove(dayEvents.shown, dayEvents.start),
+      sunLocation: sunLocationOn(dayEvents.start),
+      mergeDuplicates: mergeDuplicateEvents,
     });
+    return {
+      key,
+      date,
+      dayStart: dayEvents.start,
+      timeline,
+      isToday: key === todayKey,
+      nowMinutes: key === todayKey ? Math.round((Date.now() - dayEvents.start.getTime()) / 60000) : null,
+      untimed: timeline.unplaced.filter(t => !t.completed).length,
+    };
     // `sunLocation` and `projects` are deps because sunLocationOn reads both.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [viewMode, multiDayFirst, multiDayCount, eventsForDay, withPendingMove, buckets, taskById, todayKey, sunLocation, projects, mergeDuplicateEvents]);
-  // A column's event color, by event id, over all the columns' events.
-  const multiDayEventColor = useCallback((eventId: string) => {
-    for (const column of multiDayColumns) {
+  }), [multiDayCount, eventsForDay, withPendingMove, buckets, taskById, todayKey, sunLocation, projects, mergeDuplicateEvents]);
+  const multiDayColumns = useMemo(
+    () => (viewMode === 'threeDay' || viewMode === 'week' ? columnsFor(multiDayFirst) : []),
+    [viewMode, multiDayFirst, columnsFor],
+  );
+  // A column's event color, by event id, over the given columns' events.
+  const eventColorIn = useCallback((columns: readonly MultiDayColumn[]) => (eventId: string) => {
+    for (const column of columns) {
       const event = eventsForDay(column.key).shown.find(e => e.id === eventId);
       if (event) return colorFor(event.calendarId);
     }
     return undefined;
-  }, [multiDayColumns, eventsForDay, colorFor]);
+  }, [eventsForDay, colorFor]);
+  const multiDayEventColor = useMemo(() => eventColorIn(multiDayColumns), [eventColorIn, multiDayColumns]);
 
   // ==== Schedule: two weeks from today, empty runs folded ====
   const scheduleItems = useMemo(() => {
@@ -1144,6 +1161,172 @@ export function CalendarScreen() {
   const selectedSummary = summarizeAgenda(selectedAgenda);
   const selectedUntimed = untimedLinkFor(selectedKey, dayTimeline.unplaced.filter(t => !t.completed).length);
 
+  // ==== paging: the pages drawn beside the one showing ====
+  // A swipe moves the page with the finger and the neighbors come in beside
+  // it (`usePagePager`). The neighbors are drawn with the same data as the
+  // page they become, and are never touchable.
+  const multiDay = viewMode === 'threeDay' || viewMode === 'week';
+  const gridPager = usePagePager({
+    enabled: viewMode === 'month',
+    onPrev: () => pagePeriod(-1),
+    onNext: () => pagePeriod(1),
+    pageKey: `${dayKeyOf(displayMonth)}:${selectedKey}:${gridCollapsed}`,
+  });
+  // Swiping the page under the grid moves the selected day, where the grid's
+  // own swipe turns the month: the list is about one day. Off while a
+  // timeline drag is live, which owns sideways moves in 3 Day and Week.
+  const detailPager = usePagePager({
+    enabled: viewMode !== 'schedule' && !timelineDragging,
+    onPrev: () => (viewMode === 'month' ? stepDay(-1) : pagePeriod(-1)),
+    onNext: () => (viewMode === 'month' ? stepDay(1) : pagePeriod(1)),
+    pageKey: `${viewMode}:${selectedKey}`,
+  });
+
+  /** A month's grid as rows of seven. */
+  const rowsOfGrid = (gridDays: readonly Date[]) =>
+    Array.from({ length: Math.ceil(gridDays.length / 7) }, (_, i) => gridDays.slice(i * 7, i * 7 + 7));
+
+  /**
+   * The grid's weekday names and rows. The page showing is the interactive
+   * one; a neighbor is drawn from what its page will be once it is turned to
+   * (`stepMonth`, `stepDay`: the month it shows and the day it selects).
+   */
+  const renderGridPage = (rows: readonly (readonly Date[])[], month: Date, selected: string, dots: DotsByDay, interactive: boolean) => (
+    <>
+      <View style={styles.dayHeaders}>
+        {dayHeaders.map((d, i) => (
+          <View key={i} style={styles.dayHeaderCell}>
+            <Text maxFontSizeMultiplier={textScale.badge} style={styles.dayHeaderText}>{d}</Text>
+          </View>
+        ))}
+      </View>
+
+      <View>
+        {rows.map(row => (
+          <View key={dayKeyOf(row[0])}>
+            <View style={styles.gridRow}>
+              {row.map(day => {
+                const key = dayKeyOf(day);
+                const cellDots = dots.get(key);
+                return (
+                  <DayCell
+                    key={key}
+                    dayKey={key}
+                    day={day}
+                    dots={cellDots?.colors ?? NO_DOTS}
+                    eventCount={cellDots?.count ?? 0}
+                    inMonth={isSameMonth(day, month)}
+                    isToday={key === todayKey}
+                    isSelected={key === selected}
+                    styles={styles}
+                    onSelect={interactive ? selectDay : NOOP}
+                  />
+                );
+              })}
+            </View>
+            {renderTripBands(row)}
+          </View>
+        ))}
+      </View>
+    </>
+  );
+  const renderGridNeighbor = (offset: -1 | 1) => {
+    if (gridCollapsed) {
+      const target = addDays(selectedDate, 7 * offset);
+      const month = isSameMonth(target, displayMonth) ? displayMonth : startOfMonth(target);
+      const targetKey = dayKeyOf(target);
+      const week = rowsOfGrid(buildCalendarGrid(month, weekStartsOn)).find(row => row.some(d => dayKeyOf(d) === targetKey));
+      if (!week) return null;
+      return renderGridPage([week], month, targetKey, dotsFor(week), false);
+    }
+    const month = addMonths(displayMonth, offset);
+    const today = getLogicalToday();
+    const gridDays = buildCalendarGrid(month, weekStartsOn);
+    return renderGridPage(rowsOfGrid(gridDays), month, dayKeyOf(isSameMonth(month, today) ? today : startOfMonth(month)), dotsFor(gridDays), false);
+  };
+
+  /** The month's day heading, for a day other than the selected one. */
+  const renderDetailHeading = (key: string, summary: string) => (
+    <View style={styles.detailHeading}>
+      <Text style={styles.detailDate}>
+        {format(dayKeyToDate(key), 'EEEE, MMMM d')}{key === todayKey ? ' · Today' : ''}
+      </Text>
+      {summary !== '' && <Text style={styles.detailSummary}>{summary}</Text>}
+    </View>
+  );
+  const renderHeadingNeighbor = (offset: -1 | 1) => {
+    const key = dayKeyOf(addDays(selectedDate, offset));
+    return renderDetailHeading(key, summarizeAgenda(agendaFor(key, eventsForDay(key))));
+  };
+
+  /** The days' header of the 3 Day and Week page that starts `offset` pages away. */
+  const renderMultiDayHeaderNeighbor = (offset: -1 | 1) => {
+    const columns = columnsFor(addDays(multiDayFirst, offset * multiDayCount));
+    return (
+      <MultiDayHeader
+        key={`${viewMode}:${columns[0]?.key}`}
+        columns={columns}
+        narrow={viewMode === 'week'}
+        eventColor={eventColorIn(columns)}
+        onPressDay={NOOP}
+        onPressAllDay={NOOP}
+        onPressUntimed={NOOP}
+      />
+    );
+  };
+
+  /** The hours (or the agenda) of the page `offset` pages away. */
+  const renderBodyNeighbor = (offset: -1 | 1) => {
+    if (multiDay) {
+      const columns = columnsFor(addDays(multiDayFirst, offset * multiDayCount));
+      return (
+        <MultiDayTimeline
+          columns={columns}
+          narrow={viewMode === 'week'}
+          use24Hour={use24Hour}
+          eventColor={eventColorIn(columns)}
+          onPressEvent={NOOP}
+          onPressTask={NOOP}
+          onToggleTask={NOOP}
+        />
+      );
+    }
+    const key = dayKeyOf(addDays(selectedDate, offset));
+    const dayEvents = eventsForDay(key);
+    if (viewMode === 'month') return renderAgendaDay(key, dayEvents, agendaFor(key, dayEvents), true);
+    const timeline = buildDayTimeline({
+      dayStart: dayEvents.start,
+      tasks: dayRows(dayDetail(buckets.get(key), taskById)),
+      events: withPendingMove(dayEvents.shown, dayEvents.start),
+      sunLocation: sunLocationOn(dayEvents.start),
+      mergeDuplicates: mergeDuplicateEvents,
+    });
+    const untimed = untimedLinkFor(key, timeline.unplaced.filter(t => !t.completed).length);
+    return (
+      <>
+        {renderNotes(extras.get(key), false)}
+        <DayTimeline
+          dayKey={key}
+          dayStart={dayEvents.start}
+          timeline={timeline}
+          meals={extras.get(key)?.meals ?? NO_MEALS}
+          busyKnown={dayEvents.known}
+          tripOnly={dayEvents.tripOnly}
+          use24Hour={use24Hour}
+          nowMinutes={nowMinutesOn(key, dayEvents.start)}
+          onPressTask={NOOP}
+          onToggleTask={NOOP}
+          eventColor={timelineEventColor}
+        />
+        {untimed && (
+          <View style={styles.dayBody}>
+            <UntimedRow link={untimed} />
+          </View>
+        )}
+      </>
+    );
+  };
+
   // ==== render. Everything below is JSX ====
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
@@ -1232,42 +1415,13 @@ export function CalendarScreen() {
       </View>
 
       {viewMode === 'month' && (
-      <SwipePager style={styles.calendar} onPrev={() => pagePeriod(-1)} onNext={() => pagePeriod(1)}>
-        <View style={styles.dayHeaders}>
-          {dayHeaders.map((d, i) => (
-            <View key={i} style={styles.dayHeaderCell}>
-              <Text maxFontSizeMultiplier={textScale.badge} style={styles.dayHeaderText}>{d}</Text>
-            </View>
-          ))}
-        </View>
-
-        <View>
-          {visibleGridRows.map(row => (
-            <View key={dayKeyOf(row[0])}>
-              <View style={styles.gridRow}>
-                {row.map(day => {
-                  const key = dayKeyOf(day);
-                  const dots = dotsByDay.get(key);
-                  return (
-                    <DayCell
-                      key={key}
-                      dayKey={key}
-                      day={day}
-                      dots={dots?.colors ?? NO_DOTS}
-                      eventCount={dots?.count ?? 0}
-                      inMonth={isSameMonth(day, displayMonth)}
-                      isToday={key === todayKey}
-                      isSelected={key === selectedKey}
-                      styles={styles}
-                      onSelect={selectDay}
-                    />
-                  );
-                })}
-              </View>
-              {renderTripBands(row)}
-            </View>
-          ))}
-        </View>
+      <View style={styles.calendar} {...gridPager.handlers}>
+        <PagerTrack
+          pager={gridPager}
+          renderPage={offset => (offset === 0
+            ? renderGridPage(visibleGridRows, displayMonth, selectedKey, dotsByDay, true)
+            : renderGridNeighbor(offset))}
+        />
         {/* Says what a tap does rather than being a bare chevron: the grid
             folds to the selected week so the day's list can have the screen. */}
         <View style={styles.gridToggleRow}>
@@ -1280,46 +1434,45 @@ export function CalendarScreen() {
             <Text style={styles.gridToggleText}>{gridCollapsed ? 'Month' : 'Week'}</Text>
           </PressableScale>
         </View>
-      </SwipePager>
+      </View>
       )}
 
+      {/* One frame around the day's heading or the days' header and the hours
+          under it, so a swipe anywhere on them turns the page, and the header
+          and the hours slide together. */}
+      <View style={styles.detail} {...detailPager.handlers}>
       {viewMode === 'month' && (
-      <View style={styles.detailHeader}>
-        <View style={styles.detailHeading}>
-          <Text style={styles.detailDate}>
-            {format(selectedDate, 'EEEE, MMMM d')}{selectedKey === todayKey ? ' · Today' : ''}
-          </Text>
-          {selectedSummary !== '' && <Text style={styles.detailSummary}>{selectedSummary}</Text>}
-        </View>
-      </View>
+        <PagerTrack
+          pager={detailPager}
+          style={styles.detailHeader}
+          renderPage={offset => (offset === 0
+            ? renderDetailHeading(selectedKey, selectedSummary)
+            : renderHeadingNeighbor(offset))}
+        />
       )}
 
       {/* The 3 Day and Week views' days, all-day bars and task counts sit outside
           the scroll, so they stay in view while the hours move, as in Google Calendar. */}
-      {(viewMode === 'threeDay' || viewMode === 'week') && (
-        <MultiDayHeader
-          key={`${viewMode}:${multiDayColumns[0]?.key}`}
-          columns={multiDayColumns}
-          narrow={viewMode === 'week'}
-          eventColor={multiDayEventColor}
-          onPressDay={key => { haptics.tap(); setSelectedKey(key); setViewMode('day'); }}
-          onPressAllDay={(key, event) => openEvent(key, event)}
-          onPressUntimed={key => {
-            const column = multiDayColumns.find(c => c.key === key);
-            untimedLinkFor(key, column?.untimed ?? 0)?.onPress();
-          }}
+      {multiDay && (
+        <PagerTrack
+          pager={detailPager}
+          renderPage={offset => (offset === 0 ? (
+            <MultiDayHeader
+              key={`${viewMode}:${multiDayColumns[0]?.key}`}
+              columns={multiDayColumns}
+              narrow={viewMode === 'week'}
+              eventColor={multiDayEventColor}
+              onPressDay={key => { haptics.tap(); setSelectedKey(key); setViewMode('day'); }}
+              onPressAllDay={(key, event) => openEvent(key, event)}
+              onPressUntimed={key => {
+                const column = multiDayColumns.find(c => c.key === key);
+                untimedLinkFor(key, column?.untimed ?? 0)?.onPress();
+              }}
+            />
+          ) : renderMultiDayHeaderNeighbor(offset))}
         />
       )}
 
-      {/* Swiping the page under the grid moves the selected day, where the
-          grid's own swipe turns the month: the list is about one day. Off
-          while a timeline drag is live, which owns sideways moves in 3 Day and Week. */}
-      <SwipePager
-        style={styles.detail}
-        enabled={viewMode !== 'schedule' && !timelineDragging}
-        onPrev={() => (viewMode === 'month' ? stepDay(-1) : pagePeriod(-1))}
-        onNext={() => (viewMode === 'month' ? stepDay(1) : pagePeriod(1))}
-      >
       <ScrollView
         refreshControl={pullSearch.refreshControl}
         ref={detailScrollRef}
@@ -1329,9 +1482,9 @@ export function CalendarScreen() {
         contentContainerStyle={{ paddingBottom: tabBarHeight + FAB_SIZE + spacing.xl }}
         showsVerticalScrollIndicator={false}
       >
-        {viewMode === 'schedule' ? renderSchedule() : viewMode === 'month' ? (
+        {viewMode === 'schedule' ? renderSchedule() : <PagerTrack pager={detailPager} renderPage={offset => offset !== 0 ? renderBodyNeighbor(offset) : viewMode === 'month' ? (
           renderAgendaDay(selectedKey, selectedDay, selectedAgenda, true)
-        ) : viewMode === 'threeDay' || viewMode === 'week' ? (
+        ) : multiDay ? (
           <View key={viewMode} onLayout={onTimelineLayout}>
           <MultiDayTimeline
             ref={timelineRef}
@@ -1400,10 +1553,10 @@ export function CalendarScreen() {
               </View>
             )}
           </>
-        )}
+        )} />}
         {!reading && !isDemoModeActive() && viewMode !== 'day' && <CalendarSettingsLink styles={styles} />}
       </ScrollView>
-      </SwipePager>
+      </View>
 
       {/* Adds on the selected day. Event is left off in a demo, where it
           would write to the real calendar, and a menu of one is a tap. */}
