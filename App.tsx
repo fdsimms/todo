@@ -61,7 +61,7 @@ import { useFrankiSync } from './src/hooks/useFrankiSync';
 import { useRecordmendationsSync } from './src/hooks/useRecordmendationsSync';
 import { useWorkoutSheetSync } from './src/hooks/useWorkoutSheetSync';
 import { useAskClaudeStore } from './src/store/useAskClaudeStore';
-import { removeLegacyYnabToken } from './src/utils/secureApiKey';
+import { removeLegacyWaniKaniToken, removeLegacyYnabToken } from './src/utils/secureApiKey';
 import { useMedicationChecklistSync } from './src/hooks/useMedicationChecklistSync';
 import { useEventTaskSync } from './src/hooks/useEventTaskSync';
 import { useReminderMeetingResync } from './src/hooks/useReminderMeetingResync';
@@ -447,7 +447,7 @@ function AppRoot() {
   useFrankiSync();
   useRecordmendationsSync();
   useWorkoutSheetSync();
-  useEffect(() => { void removeLegacyYnabToken(); }, []);
+  useEffect(() => { void removeLegacyYnabToken(); void removeLegacyWaniKaniToken(); }, []);
   // Whether Ask Claude has its server's write token, for its entry points.
   useEffect(() => { void useAskClaudeStore.getState().initialize(); }, []);
   // Re-runs the event rule sweep when the calendar windows land (including the

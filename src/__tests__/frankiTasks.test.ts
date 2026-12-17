@@ -61,6 +61,7 @@ const snapshot = (overrides: Partial<FrankiSnapshot> = {}): FrankiSnapshot => {
     frankiNew: null,
     studyDays: [],
     crams: null,
+    waniKani: null,
     ...overrides,
   };
 };

@@ -2188,8 +2188,8 @@ interface SettingsStore {
   symptomTaskCategory: string | null;
   dreamLogLastDayKey: string | null;
   // The WaniKani reviews and lessons tasks (src/utils/wanikaniTasks.ts). Off by
-  // default, and inert without a token in the keychain (useWaniKaniStore), so
-  // nothing reads the person's account until they turn it on and give it one.
+  // default, and inert without Franki's report (useWaniKaniStore): dundundun
+  // has no WaniKani connection, so the counts come from the Franki server.
   // The threshold is how many reviews have to be waiting; lessons per day null
   // means no lessons task; the Apprentice cap null means no cap. The review
   // state and the lessons day mark are this device's own and never sync.

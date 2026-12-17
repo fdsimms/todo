@@ -2168,8 +2168,8 @@ export function seedDemoData(): void {
   });
 
   // A WaniKani reviews task, seeded directly for the health task's reason:
-  // the read (useWaniKaniStore) and the pass (checkWaniKaniTasks) both refuse
-  // in demo mode, and the demo has no token and no account. The switch stays
+  // the report (useWaniKaniStore) and the pass (checkWaniKaniTasks) both refuse
+  // in demo mode, and the demo has no Franki server. The switch stays
   // off, so nothing reads. What it shows is the shape: the review queue as a
   // task, its count in the title, linked to the review page.
   addCategory('Study');

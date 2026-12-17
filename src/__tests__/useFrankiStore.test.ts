@@ -31,6 +31,7 @@ const snapshot = (overrides: Record<string, unknown> = {}) => ({
   frankiNew: null,
   studyDays: [],
   crams: null,
+  waniKani: null,
   ...overrides,
 });
 

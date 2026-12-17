@@ -68,16 +68,17 @@
  * docs/arch/mcp-server.md) reached the phone only when the app was next opened,
  * which is the one thing this file exists to stop being true of anything.
  *
- * ## The WaniKani read is the second, and it runs just before the sync
+ * ## The Franki read is the second, and it runs just before the sync
  *
- * `runBackgroundWaniKani` reads the person's WaniKani queue and runs its task
- * check, so a reviews task can be written while the app is closed. It holds to
- * the rule above: the read writes only memory until it lands, and the check
- * after it is synchronous and idempotent, so a run expired mid-request leaves
- * nothing half-done. Before the sync, so a task it writes is pushed in the
- * same run. Its token is saved readable while the phone is locked
- * (`saveSecureKey`'s `readableWhileLocked`), or this would read "no token" on
- * the charger, which is when most of these runs happen.
+ * `runBackgroundFranki` reads the person's Franki server and runs its task
+ * checks, the WaniKani ones included (WaniKani's counts come from that read),
+ * so a task can be written while the app is closed. It holds to the rule above:
+ * the read writes only memory until it lands, and the check after it is
+ * synchronous and idempotent, so a run expired mid-request leaves nothing
+ * half-done. Before the sync, so a task it writes is pushed in the same run.
+ * Its status key is saved readable while the phone is locked
+ * (`saveSecureKey`'s `readableWhileLocked`), or this would read "no key" on the
+ * charger, which is when most of these runs happen.
  *
  * ## Two ways iOS starts this
  *
@@ -86,7 +87,7 @@
  * refreshes (about thirty seconds, a few times a day, at times iOS picks) that
  * run this same task through the same task service. `useAppRefresh` asks for
  * them only while something in the day is worth reading, which today is
- * WaniKani's queue and Franki's cards. Nothing here can tell the two apart, and nothing needs to: every
+ * Franki's cards and WaniKani's queue, which Franki reports. Nothing here can tell the two apart, and nothing needs to: every
  * step was already safe to run twice.
  *
  * ## A watch tap is the other way in
@@ -141,6 +142,7 @@ import { reconcileAppShield } from './appShieldReconcile';
 import { STANDALONE_STORE_LOADS } from './standaloneStores';
 import { useWaniKaniStore } from '../store/useWaniKaniStore';
 import { useFrankiStore } from '../store/useFrankiStore';
+import { frankiReadWanted } from './frankiTasks';
 import { useRecordmendationsStore } from '../store/useRecordmendationsStore';
 
 /**
@@ -252,35 +254,19 @@ export async function runBackgroundSync(): Promise<SyncSummary | null> {
 }
 
 /**
- * Reads the WaniKani queue and runs its task check, while the app is closed.
- * See "The WaniKani read is the second" above. The store's own guards decide
- * whether anything is read (the switch, a token, a read fresh enough already),
- * so this only skips the check when no new read landed.
- */
-export async function runBackgroundWaniKani(): Promise<void> {
-  if (isDemoModeActive()) return;
-  if (!useSettingsStore.getState().wanikaniTasks) return;
-  const before = useWaniKaniStore.getState().snapshot;
-  await useWaniKaniStore.getState().refresh();
-  if (useWaniKaniStore.getState().snapshot === before) return;
-  useTaskStore.getState().checkWaniKaniTasks();
-  // The snapshot was written before this read landed, so a task it wrote or
-  // recounted reaches the widget now rather than at the next run.
-  writeWidgetSnapshotNow();
-}
-
-/**
- * Reads the Franki server and runs its task check, while the app is closed:
- * `runBackgroundWaniKani`'s shape, for its reasons (see "The WaniKani read is
- * the second" above, which holds for this read too).
+ * Reads the Franki server and runs its task checks, while the app is closed
+ * (see "The Franki read is the second" above). The WaniKani tasks take their
+ * counts from the same read, so they are fed and checked here too.
  */
 export async function runBackgroundFranki(): Promise<void> {
   if (isDemoModeActive()) return;
-  if (!useSettingsStore.getState().frankiTasks) return;
+  if (!frankiReadWanted(useSettingsStore.getState())) return;
   const before = useFrankiStore.getState().snapshot;
   await useFrankiStore.getState().refresh();
   if (useFrankiStore.getState().snapshot === before) return;
+  useWaniKaniStore.getState().useFranki(useFrankiStore.getState().snapshot?.waniKani ?? null);
   useTaskStore.getState().checkFrankiTasks();
+  useTaskStore.getState().checkWaniKaniTasks();
   writeWidgetSnapshotNow();
 }
 
@@ -381,7 +367,6 @@ TaskManager.defineTask(BACKGROUND_REFRESH_TASK, async () => {
     // false` is demo mode, where a sync must never happen at all.
     if (outcome.ran) {
       // Isolated, so a failed read can't cost the sync after it.
-      await runBackgroundWaniKani().catch(error => console.error('Background WaniKani read failed', error));
       await runBackgroundFranki().catch(error => console.error('Background Franki read failed', error));
       await runBackgroundRecordmendations().catch(error => console.error('Background Recordmendations read failed', error));
       await runBackgroundSync();

@@ -3,7 +3,7 @@ import { fetchFranki, type FrankiProblem } from '../services/franki';
 import { isDemoModeActive } from '../utils/demoState';
 import { createRefreshGuard } from '../utils/refreshGuard';
 import { FRANKI_TOKEN_SECURE_KEY, loadSecureKey, saveSecureKey } from '../utils/secureApiKey';
-import type { FrankiSnapshot } from '../utils/frankiTasks';
+import { frankiReadWanted, type FrankiSnapshot } from '../utils/frankiTasks';
 import { useSettingsStore } from './useSettingsStore';
 
 /**
@@ -76,7 +76,7 @@ export const useFrankiStore = create<FrankiState>((set, get) => ({
   async refresh(force = false) {
     if (isDemoModeActive()) return;
     if (get().refreshing) return;
-    if (!useSettingsStore.getState().frankiTasks) return;
+    if (!frankiReadWanted(useSettingsStore.getState())) return;
     if (!force && !isSnapshotStale(get().snapshot)) return;
     set({ refreshing: true });
     const guard = snapshotGuard.begin();

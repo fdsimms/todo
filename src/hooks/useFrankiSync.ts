@@ -3,6 +3,7 @@ import { AppState } from 'react-native';
 import { useFrankiStore } from '../store/useFrankiStore';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { useTaskStore } from '../store/useTaskStore';
+import { frankiReadWanted } from '../utils/frankiTasks';
 
 /** How often an open, foregrounded app reads the server again: WaniKani's figure. */
 const FOREGROUND_REFRESH_INTERVAL_MS = 10 * 60 * 1000;
@@ -20,7 +21,7 @@ export function useFrankiSync(): void {
     const check = () => useTaskStore.getState().checkFrankiTasks();
     const refresh = (force = false) => {
       const s = useSettingsStore.getState();
-      if (s.initialized && s.frankiTasks) void useFrankiStore.getState().refresh(force);
+      if (s.initialized && frankiReadWanted(s)) void useFrankiStore.getState().refresh(force);
     };
 
     void useFrankiStore.getState().initialize();
@@ -42,9 +43,10 @@ export function useFrankiSync(): void {
       if (
         state.initialized !== prev.initialized ||
         state.frankiTasks !== prev.frankiTasks ||
+        state.wanikaniTasks !== prev.wanikaniTasks ||
         state.frankiServer !== prev.frankiServer
       ) {
-        if (state.frankiTasks) refresh(true);
+        if (frankiReadWanted(state)) refresh(true);
         else useFrankiStore.getState().clear();
       }
     });
