@@ -57,6 +57,7 @@ describe('frankiSnapshotFrom', () => {
         { startsAt: new Date(2026, 9, 18, 4).toISOString(), cards: 40, answerSeconds: 600, readingSeconds: 120, readingSecondsByLanguage: { th: 60, pl: 60 } },
       ],
       crams: null,
+      waniKani: null,
     });
   });
 
@@ -92,6 +93,21 @@ describe('frankiSnapshotFrom', () => {
     void _f; void _d;
     expect(frankiSnapshotFrom(older, FETCHED)).toMatchObject({ frankiNew: null, studyDays: [] });
     expect(frankiSnapshotFrom({ ...statusBody, franki: null }, FETCHED)?.frankiNew).toBeNull();
+  });
+
+  it('reads Franki’s WaniKani report, merging the forecast, and no report as unknown', () => {
+    const report = { reviews_now: 12, upcoming: [{ at: later(12), count: 3 }, { at: later(11), count: 1 }, { at: later(11), count: 2 }, { at: 'soon', count: 9 }], lessons_now: 7, lessons_done: 4, apprentice: 30, reported_at: later(9) };
+    expect(frankiSnapshotFrom({ ...statusBody, franki_wanikani: report }, FETCHED)?.waniKani).toEqual({
+      reportedAt: later(9),
+      reviewsNow: 12,
+      upcoming: [{ at: later(11), count: 3 }, { at: later(12), count: 3 }],
+      lessonsNow: 7,
+      lessonsDone: 4,
+      apprentice: 30,
+    });
+    expect(frankiSnapshotFrom({ ...statusBody, franki_wanikani: { ...report, apprentice: null } }, FETCHED)?.waniKani?.apprentice).toBeNull();
+    expect(frankiSnapshotFrom({ ...statusBody, franki_wanikani: null }, FETCHED)?.waniKani).toBeNull();
+    expect(frankiSnapshotFrom({ ...statusBody, franki_wanikani: { reviews_now: 1 } }, FETCHED)?.waniKani).toBeNull();
   });
 
   it('reads a server that does not choose the day’s languages as no list, not an empty one', () => {

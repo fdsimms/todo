@@ -741,7 +741,7 @@ export type GeneratedKind =
   | 'bookEvent'
   // "WaniKani: 42 reviews" when the person's WaniKani review queue reaches a
   // number, and "WaniKani: 5 lessons" once a day — see src/utils/wanikaniTasks.ts.
-  // Fed by a fetch of their own WaniKani account (src/services/wanikani.ts).
+  // Fed by the counts Franki reports (FrankiSnapshot.waniKani), not by WaniKani.
   // Sourced by the wave (`reviews:<hour>`) or the day (`lessons:<day>`), with
   // no source row; deleting one closes that wave and writes nothing.
   | 'wanikani'

@@ -2356,26 +2356,27 @@ start of the last event added from it. Rules are in `src/utils/savedEventTasks.t
 - Pauses on vacation, refuses in demo mode, files under its own category
   setting (default Personal).
 
-## `wanikani`: the review queue and a day's lessons, from the person's WaniKani account
+## `wanikani`: the review queue and a day's lessons, as Franki counts them
 
-The first generator fed by an account on another service (`franki`, below, copies its shape).
-`src/services/wanikani.ts` reads the
-person's WaniKani summary (reviews waiting now, and how many arrive in each of the next 24 hours)
-with a token they paste in (read-only is enough; it lives in the keychain as
-`WANIKANI_TOKEN_SECURE_KEY` and never syncs). `useWaniKaniStore` holds the read in memory,
-`useWaniKaniSync` reads on mount, on foreground and every ten minutes while the app is open, and
-calls `checkWaniKaniTasks` when a read lands. The rules are in `src/utils/wanikaniTasks.ts`; the
-reviews task's (the forecast, the wave, the hold) moved to `src/utils/reviewQueue.ts` when `franki`
-needed them too, and `wanikaniTasks.ts` keeps its names for them.
-Doing reviews in the app itself is a separate, unbuilt piece (#3875).
+dundundun has no connection to WaniKani (its own API token and fetch were removed, 17 December 2026). Franki
+(fdsimms/flashcards) counts the queue, with the words it studies itself already left out, and reports it to its
+server (`PUT /api/franki-wanikani`, under Franki's "Share today's counts and crams" setting). `src/services/franki.ts`
+reads it from the status route as `FrankiSnapshot.waniKani` (`franki_wanikani`: reviews up now and coming, lessons
+available and started today, Apprentice, and when Franki reported it). `useWaniKaniStore.useFranki` turns that into the
+snapshot the tasks read (`snapshotFromFranki`: dated by when Franki reported, so the numbers' age is honest, and keyed to
+the logical day that report falls in), and `useWaniKaniSync` carries it across whenever the Franki read changes and calls
+`checkWaniKaniTasks`. The rules are in `src/utils/wanikaniTasks.ts`; the reviews task's (the forecast, the wave, the hold)
+moved to `src/utils/reviewQueue.ts` when `franki` needed them too, and `wanikaniTasks.ts` keeps its names for them.
 
-**It also reads while the app is closed, when iOS allows.** The background run
-(`runBackgroundWaniKani` in `backgroundRefresh.ts`) reads and checks before its sync. iOS starts
-that run overnight on the charger, and, while this generator and background refresh are both on,
-in short daytime refreshes too (`modules/todo-app-refresh`, `useAppRefresh`). iOS picks those
-times from how often the app is used and never promises one, so the forecast below still does
-the work between reads. The token is saved readable while the phone is locked, or a run on the
-charger would read "no token".
+**The Franki server is read when either generator is on** (`frankiReadWanted`), so the WaniKani tasks work without the
+Franki ones, but need the server's address and status key (Settings says so under the switch). Franki reports only while
+it is open, so a report can be hours old: between reports the forecast places the task as before, and nothing is moved by a
+count that old except what the forecast already says. The legacy WaniKani token is deleted from the keychain once at launch
+(`removeLegacyWaniKaniToken`).
+
+**It also reads while the app is closed, when iOS allows.** The background run (`runBackgroundFranki` in
+`backgroundRefresh.ts`) reads Franki and checks both generators before its sync, in the same places `franki` runs it
+(overnight on the charger, and short daytime refreshes through `modules/todo-app-refresh`, `useAppRefresh`).
 
 - **The forecast places the task; nothing polls.** Between reads, a task wanted at 3 PM is written
   ahead and held until then with `dueDate` + `windowStart`
@@ -2400,13 +2401,12 @@ charger would read "no token".
   interprets). The task asks for that many, fewer if fewer are available, and its count follows the lessons done today (the
   assignments started since the logical day began). It is written only while Apprentice is under
   `wanikaniApprenticeCap`, and the day is spent by writing it, never by declining to, so a level-up
-  or a review session later in the day can still bring it. Apprentice is read for as long as the cap
-  is on, and a written task is deleted once it reaches the cap (the day stays spent). Yesterday's goes at the day's first read.
+  or a review session later in the day can still bring it. Apprentice comes with Franki's report, and a written task is deleted once it reaches the cap (the day stays spent). Yesterday's goes at the day's first report.
 - **A held task gives up its window once its hour has come.** A window gates every day, not just
   the first, so a reviews task left undone overnight would otherwise hide again until that hour
   the next day. That step needs no read, so `checkWaniKaniTasks` is also in `maintenancePasses.ts`
-  and the foreground sweep (`useForegroundCatchUp`), where it does only that. Everything else waits for a read, which
-  `useWaniKaniSync` and the background run make.
+  and the foreground sweep (`useForegroundCatchUp`), where it does only that. Everything else waits for a report, which
+  `useWaniKaniSync` and the background run carry across.
 - Pauses on vacation (it is work), refuses in demo mode, and files under its own category setting
   (default Study). Source ids are `reviews:<local hour>` and `lessons:<day>`; a delete writes
   nothing, since the close is the decision.

@@ -1,6 +1,6 @@
 import { isDemoModeActive } from '../utils/demoState';
 import { useSettingsStore } from '../store/useSettingsStore';
-import { FRANKI_CRAM_STEP_KINDS, frankiStatusUrl, type FrankiCram, type FrankiCramStep, type FrankiCramStepKind, type FrankiReadListen, type FrankiReadToday, type FrankiSnapshot } from '../utils/frankiTasks';
+import { FRANKI_CRAM_STEP_KINDS, frankiReadWanted, frankiStatusUrl, type FrankiCram, type FrankiCramStep, type FrankiCramStepKind, type FrankiReadListen, type FrankiReadToday, type FrankiSnapshot, type FrankiWaniKani } from '../utils/frankiTasks';
 import type { FrankiStudyDay } from '../utils/frankiStudy';
 
 /**
@@ -153,6 +153,29 @@ function frankiNewFrom(body: unknown): number | null {
   return typeof n === 'number' && Number.isFinite(n) && n >= 0 ? Math.round(n) : null;
 }
 
+/** WaniKani as Franki reported it (`franki_wanikani`), or null when it never has or the body isn't one. */
+function waniKaniFrom(body: unknown): FrankiWaniKani | null {
+  const w = body as { reviews_now?: unknown; upcoming?: unknown; lessons_now?: unknown; lessons_done?: unknown; apprentice?: unknown; reported_at?: unknown } | null;
+  const reportedAt = instant(w?.reported_at);
+  if (!w || typeof w !== 'object' || !reportedAt || typeof w.reviews_now !== 'number' || typeof w.lessons_now !== 'number' || typeof w.lessons_done !== 'number') return null;
+  const byInstant = new Map<string, number>();
+  if (Array.isArray(w.upcoming)) {
+    for (const item of w.upcoming) {
+      const at = instant((item as { at?: unknown })?.at);
+      const n = count((item as { count?: unknown })?.count);
+      if (at && n > 0) byInstant.set(at, (byInstant.get(at) ?? 0) + n);
+    }
+  }
+  return {
+    reportedAt,
+    reviewsNow: count(w.reviews_now),
+    upcoming: [...byInstant.entries()].map(([at, n]) => ({ at, count: n })).sort((a, c) => Date.parse(a.at) - Date.parse(c.at)),
+    lessonsNow: count(w.lessons_now),
+    lessonsDone: count(w.lessons_done),
+    apprentice: typeof w.apprentice === 'number' && Number.isFinite(w.apprentice) ? count(w.apprentice) : null,
+  };
+}
+
 /**
  * The status route's answer as a snapshot: reviews and learning cards due now
  * are one count, and the learning cards coming due later are the forecast,
@@ -161,7 +184,7 @@ function frankiNewFrom(body: unknown): number | null {
 export function frankiSnapshotFrom(body: unknown, fetchedAt: string): FrankiSnapshot | null {
   const b = body as {
     reviews?: unknown; learning?: unknown; learning_later?: unknown; day_ends_at?: unknown;
-    read_and_listen?: unknown; read_and_listen_today?: unknown; franki?: unknown; study_days?: unknown; franki_crams?: unknown;
+    read_and_listen?: unknown; read_and_listen_today?: unknown; franki?: unknown; study_days?: unknown; franki_crams?: unknown; franki_wanikani?: unknown;
   } | null;
   if (!b || typeof b !== 'object' || typeof b.reviews !== 'number') return null;
   const byInstant = new Map<string, number>();
@@ -186,6 +209,7 @@ export function frankiSnapshotFrom(body: unknown, fetchedAt: string): FrankiSnap
     frankiNew: frankiNewFrom(b.franki),
     studyDays: studyDaysFrom(b.study_days),
     crams: cramsFrom(b.franki_crams),
+    waniKani: waniKaniFrom(b.franki_wanikani),
   };
 }
 
@@ -203,7 +227,7 @@ function problemForStatus(status: number): FrankiProblem {
 export async function fetchFranki(token: string): Promise<FrankiRead | null> {
   if (isDemoModeActive()) return null;
   const settings = useSettingsStore.getState();
-  if (!settings.frankiTasks) return null;
+  if (!frankiReadWanted(settings)) return null;
   const url = frankiStatusUrl(settings.frankiServer);
   if (!url || !token) return null;
 

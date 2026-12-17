@@ -1,23 +1,18 @@
 import { useEffect } from 'react';
-import { AppState } from 'react-native';
+import { useFrankiStore } from '../store/useFrankiStore';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { useTaskStore } from '../store/useTaskStore';
 import { useWaniKaniStore } from '../store/useWaniKaniStore';
 
-/** How often an open, foregrounded app reads the account again. Reviews arrive on the hour. */
-const FOREGROUND_REFRESH_INTERVAL_MS = 10 * 60 * 1000;
-
 /**
  * Keeps the WaniKani tasks current. Call once from the root component.
- * `useTravelTaskSync`'s two jobs, for its reasons:
  *
- * **It keeps the read fresh**: on mount, when a setting the read depends on
- * changes, on coming to the foreground, and on an interval while the app is
- * open and in front. Nothing is read while the app is closed (see
- * `backgroundRefresh.ts`); the forecast is what covers that, since a task
- * wanted at 3 PM is written ahead and held until then.
+ * **dundundun doesn't read WaniKani.** Franki counts the queue and reports it
+ * (`FrankiSnapshot.waniKani`), and `useFrankiSync` keeps that read fresh, so
+ * this only carries the report across: into `useWaniKaniStore` whenever the
+ * Franki read changes or one of the settings the snapshot depends on does.
  *
- * **It re-runs `checkWaniKaniTasks` when what it reads changes**: a new read,
+ * **It re-runs `checkWaniKaniTasks` when what it reads changes**: a new report,
  * or one of its settings. That check reads the store and never fetches, so it
  * is the only place it runs. It lives here rather than in either store
  * because `useTaskStore` already imports `useWaniKaniStore`, so a subscription
@@ -26,15 +21,15 @@ const FOREGROUND_REFRESH_INTERVAL_MS = 10 * 60 * 1000;
 export function useWaniKaniSync(): void {
   useEffect(() => {
     const check = () => useTaskStore.getState().checkWaniKaniTasks();
-    const refresh = (force = false) => {
-      const s = useSettingsStore.getState();
-      if (s.initialized && s.wanikaniTasks) void useWaniKaniStore.getState().refresh(force);
-    };
+    const carry = () => useWaniKaniStore.getState().useFranki(useFrankiStore.getState().snapshot?.waniKani ?? null);
 
-    void useWaniKaniStore.getState().initialize();
+    carry();
 
     const unsubscribeSnapshot = useWaniKaniStore.subscribe((state, prev) => {
       if (state.snapshot !== prev.snapshot) check();
+    });
+    const unsubscribeFranki = useFrankiStore.subscribe((state, prev) => {
+      if (state.snapshot?.waniKani !== prev.snapshot?.waniKani) carry();
     });
     const unsubscribeSettings = useSettingsStore.subscribe((state, prev) => {
       if (
@@ -46,47 +41,28 @@ export function useWaniKaniSync(): void {
       ) {
         check();
       }
-      // A read asks for lessons and Apprentice only when the lessons task
-      // wants them, so changing that is a new read rather than a re-check.
+      // The snapshot's day and its presence follow these, so it is carried again rather than re-checked.
       if (
         state.initialized !== prev.initialized ||
         state.wanikaniTasks !== prev.wanikaniTasks ||
+        state.dayResetTime !== prev.dayResetTime
+      ) {
+        useWaniKaniStore.getState().clear();
+        carry();
+      }
+      // A different lesson limit or Apprentice cap changes what the tasks decide from the same snapshot.
+      if (
         state.wanikaniLessonsPerDay !== prev.wanikaniLessonsPerDay ||
         state.wanikaniApprenticeCap !== prev.wanikaniApprenticeCap
       ) {
-        if (state.wanikaniTasks) refresh(true);
-        else useWaniKaniStore.getState().clear();
-      }
-    });
-
-    refresh();
-
-    let interval: ReturnType<typeof setInterval> | null = null;
-    const startInterval = () => {
-      if (interval === null) interval = setInterval(() => refresh(), FOREGROUND_REFRESH_INTERVAL_MS);
-    };
-    const stopInterval = () => {
-      if (interval !== null) clearInterval(interval);
-      interval = null;
-    };
-    if (AppState.currentState === 'active') startInterval();
-
-    const subscription = AppState.addEventListener('change', state => {
-      if (state === 'active') {
-        // Forced: coming back is usually from doing the reviews, so a read under
-        // the stale window would still show the count from before the session.
-        refresh(true);
-        startInterval();
-      } else {
-        stopInterval();
+        check();
       }
     });
 
     return () => {
       unsubscribeSnapshot();
+      unsubscribeFranki();
       unsubscribeSettings();
-      subscription.remove();
-      stopInterval();
     };
   }, []);
 }

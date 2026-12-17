@@ -143,7 +143,6 @@ import { FrankiSettingsRows } from './FrankiSettingsRows';
 import { RecordmendationsSettingsRows } from './RecordmendationsSettingsRows';
 import { useRecordmendationsStore } from '../../store/useRecordmendationsStore';
 import { recordmendationsSetupNeeded } from '../../utils/recordmendationsTasks';
-import { useWaniKaniStore } from '../../store/useWaniKaniStore';
 import { useFrankiStore } from '../../store/useFrankiStore';
 import { useSettingsFocus } from './SettingsFocus';
 import { navigateToSettingsEntry } from '../../navigation/openSettings';
@@ -232,7 +231,6 @@ export function GeneratedTasksSection({ query = '' }: { query?: string }) {
   const sectionStyles = useMemo(() => makeStyles(colors), [colors]);
 
   const s = useSettingsStore();
-  const wanikaniHasToken = useWaniKaniStore(state => state.hasToken);
   const frankiHasToken = useFrankiStore(state => state.hasToken);
   const recordmendationsHasKey = useRecordmendationsStore(state => state.hasToken);
   const navigation = useNavigation();
@@ -524,8 +522,8 @@ export function GeneratedTasksSection({ query = '' }: { query?: string }) {
         ? `Adds one task a day, held back until ${segmentNames[0]}, to log how you’re feeling`
         : `Adds a task at each of these times to log how you’re feeling: ${segmentNames.join(', ')}`;
     }
-    // On without a token reads nothing, so say what it is waiting for.
-    if (spec.kind === 'wanikani' && !wanikaniHasToken) return 'Add an API token from WaniKani to start';
+    // On without a server reads nothing, so say what it is waiting for. WaniKani's counts come from Franki.
+    if (spec.kind === 'wanikani' && (!s.frankiServer || !frankiHasToken)) return 'Add your Franki server’s address and status key to start. Franki counts your WaniKani reviews.';
     if (spec.kind === 'franki' && (!s.frankiServer || !frankiHasToken)) return 'Add your Franki server’s address and status key to start';
     if (spec.kind === 'recordmendations' && recordmendationsSetupNeeded(s.recordmendationsServer, recordmendationsHasKey)) return 'Add your Recordmendations server’s address and a status key to start';
     if (spec.kind === 'journalLog' && s.journalLogTimeSegments.length > 0) {

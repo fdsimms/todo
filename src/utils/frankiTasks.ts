@@ -107,6 +107,31 @@ export function withFrankiReadSpent(spent: FrankiReadSpent | null, todayKey: str
  * Anki's study day. New cards aren't counted: Franki's own progress gate can
  * hold them back where Anki's count wouldn't.
  */
+/**
+ * WaniKani as Franki last reported it (`franki_wanikani` on its status route): dundundun has no connection to
+ * WaniKani of its own. Words Franki studies itself are already left out of the counts, and `reportedAt` says how
+ * old they are, since Franki reports only while it is open.
+ */
+export interface FrankiWaniKani {
+  reportedAt: string;
+  /** Reviews up when Franki reported. */
+  reviewsNow: number;
+  /** Reviews coming up after that, by the instant they arrive, in order. */
+  upcoming: { at: string; count: number }[];
+  lessonsNow: number;
+  /** Lessons started since Franki's study day began. */
+  lessonsDone: number;
+  apprentice: number | null;
+}
+
+/**
+ * Whether the Franki server is read at all: the Franki tasks want it, and so do the WaniKani tasks, which take
+ * their counts from it. One function so the read, its refresh, the background run and the sync agree.
+ */
+export function frankiReadWanted(s: { frankiTasks: boolean; wanikaniTasks: boolean }): boolean {
+  return s.frankiTasks || s.wanikaniTasks;
+}
+
 export interface FrankiSnapshot extends ReviewQueue {
   /** When the read landed (ISO). */
   fetchedAt: string;
@@ -133,6 +158,8 @@ export interface FrankiSnapshot extends ReviewQueue {
    * server is older): no cram task is written or taken away then.
    */
   crams: FrankiCram[] | null;
+  /** WaniKani as Franki last reported it, or null when it never has (its sharing setting is off, its WaniKani isn't on, or the server is older). */
+  waniKani: FrankiWaniKani | null;
 }
 
 /** One of Franki's crams, as its server reports it (`franki_crams`). */

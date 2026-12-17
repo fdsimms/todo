@@ -1,4 +1,6 @@
 import type { Task } from '../types';
+import { getLogicalDayKey } from './dateUtils';
+import type { FrankiWaniKani } from './frankiTasks';
 import { generatedSourceOf } from './generatedTasks';
 import {
   REVIEW_WAVE_INITIAL_STATE,
@@ -18,8 +20,8 @@ import {
  * review queue reaches a number, and "WaniKani: 5 lessons" once a day. See the
  * `wanikani` section of `docs/arch/generated-tasks.md`.
  *
- * Everything here is pure. `useWaniKaniStore` holds the last read of the
- * person's account (`src/services/wanikani.ts` makes it) and
+ * Everything here is pure. `useWaniKaniStore` holds the last report of the
+ * person's queue (Franki counts it and sends it, `snapshotFromFranki`) and
  * `checkWaniKaniTasks` in `useTaskStore` is the plumbing. The reviews task's
  * four rules moved to `reviewQueue.ts` when Franki's task needed them too, and
  * the names below are kept for WaniKani's callers. As written for WaniKani:
@@ -46,7 +48,7 @@ import {
  *   away if reviews done elsewhere leave fewer than the number.
  */
 
-/** The hour-by-hour shape of one read. `src/services/wanikani.ts` builds it. */
+/** The hour-by-hour shape of one report from Franki (`snapshotFromFranki` builds it). */
 export interface WaniKaniSnapshot {
   /** When the read landed (ISO). */
   fetchedAt: string;
@@ -58,9 +60,9 @@ export interface WaniKaniSnapshot {
   lessonsNow: number;
   /** The logical day `lessonsDone` counts, as a day key. */
   dayKey: string;
-  /** Lessons finished since that day started, or null when lessons weren't asked about. */
+  /** Lessons finished since that day started, or null when not known. */
   lessonsDone: number | null;
-  /** Items in Apprentice (SRS stages 1 to 4), or null when not asked about. */
+  /** Items in Apprentice (SRS stages 1 to 4), or null when not known. */
   apprentice: number | null;
 }
 
@@ -88,6 +90,23 @@ export const WANIKANI_APPRENTICE_CAP_MIN = 10;
 export const WANIKANI_APPRENTICE_CAP_MAX = 500;
 export const WANIKANI_APPRENTICE_CAP_STEP = 10;
 
+/**
+ * The snapshot the tasks read, from Franki's last WaniKani report. `fetchedAt` is when Franki reported, so the
+ * age of the numbers is honest; `dayKey` is the logical day that report falls in, so a report from an earlier
+ * day counts no lessons toward today (`lessonsDone` is Franki's count since its own study day began).
+ */
+export function snapshotFromFranki(report: FrankiWaniKani, dayResetTime: string): WaniKaniSnapshot {
+  return {
+    fetchedAt: report.reportedAt,
+    reviewsNow: report.reviewsNow,
+    upcoming: report.upcoming,
+    lessonsNow: report.lessonsNow,
+    dayKey: getLogicalDayKey(new Date(report.reportedAt), dayResetTime),
+    lessonsDone: report.lessonsDone,
+    apprentice: report.apprentice,
+  };
+}
+
 /** The pages a task's link opens. The person can point a task elsewhere (another app) and it stays. */
 export const WANIKANI_REVIEW_URL = 'https://www.wanikani.com/subjects/review';
 export const WANIKANI_LESSON_URL = 'https://www.wanikani.com/subjects/lesson';
@@ -105,8 +124,6 @@ export function wanikaniLinkFor(custom: string | null | undefined, fallback: str
   if (!typed) return fallback;
   return /^[a-z][a-z0-9+.-]*:\/\//i.test(typed) ? typed : `https://${typed}`;
 }
-/** Where a token is made, for the Settings row that asks for one. */
-export const WANIKANI_TOKEN_URL = 'https://www.wanikani.com/settings/personal_access_tokens';
 /**
  * A held reviews task's note, written with its reminder: a task's notes are
  * its notification's body, and without one it reads "You have a task coming up".

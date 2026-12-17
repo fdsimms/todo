@@ -25,6 +25,13 @@ import {
   type WaniKaniSnapshot,
 } from '../utils/wanikaniTasks';
 
+// wanikaniTasks.ts reaches dateUtils for the logical day key, and so the settings
+// store, which nothing here needs: dayResetTime is passed in.
+jest.mock('../store/useSettingsStore', () => ({
+  useSettingsStore: { getState: () => ({ dayResetTime: '00:00' }) },
+}));
+
+
 // Oct 18 2026, 10:20 local. Every instant is built locally, never from a `Z`
 // literal, so the suite reads the same in every zone CI runs it in.
 const NOW = new Date(2026, 9, 18, 10, 20);

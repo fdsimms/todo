@@ -20,15 +20,13 @@ import {
 } from '../../utils/wanikaniTasks';
 import { SettingsRow } from './SettingsRow';
 import { SettingsSegments } from './SettingsSegments';
-import { WaniKaniTokenRows } from './WaniKaniTokenRows';
 import { makeSettingsStyles } from './settingsStyles';
 
 /**
- * The WaniKani generator's options, under its row on Automations: the API
- * token, how many reviews make a task, the daily lessons task and its
- * Apprentice cap, and whether a held task notifies. Its own file because the
- * token needs a draft and the account's status, which the other generators'
- * extras don't, and `GeneratedTasksSection` is long enough.
+ * The WaniKani generator's options, under its row on Automations: how many
+ * reviews make a task, the daily lessons task and its
+ * Apprentice cap, and whether a held task notifies. Its own file because
+ * `GeneratedTasksSection` is long enough.
  */
 
 /** What the Lessons switch starts at when turned on. */
@@ -61,9 +59,6 @@ export function WaniKaniSettingsRows(): React.ReactElement {
   })));
   return (
     <>
-      <WaniKaniTokenRows entryId="wanikaniToken" linkToPrivacy nested />
-
-      <View style={styles.sep} />
       <SettingsRow
         entryId="wanikaniReviewThreshold"
         label="Add the task at"

@@ -122,14 +122,10 @@ const mockTaskState = {
 };
 let mockTaskReconciledWith: unknown = null;
 const mockSettingsState: Record<string, unknown> = { initialized: true, initialize: mockRecord('initializeSettings') };
-// A read that lands replaces the snapshot, as the real store's does.
-const mockWaniKaniState: { snapshot: object | null; refresh: () => Promise<void> } = {
+// Carries Franki's WaniKani report into the snapshot, as the real store's does.
+const mockWaniKaniState: { snapshot: object | null; useFranki: () => void } = {
   snapshot: null,
-  refresh: () => {
-    mockCalls.push('wanikaniRefresh');
-    mockWaniKaniState.snapshot = {};
-    return Promise.resolve();
-  },
+  useFranki: mockRecord('wanikaniUseFranki'),
 };
 const mockFrankiState: { snapshot: object | null; refresh: () => Promise<void> } = {
   snapshot: null,
@@ -267,7 +263,7 @@ jest.mock('../utils/appShieldReconcile', () => ({
 
 import * as TaskManager from 'expo-task-manager';
 import { emptyApplyReport } from '../utils/syncMerge';
-import { runBackgroundFranki, runBackgroundRecordmendations, runBackgroundRefresh, runBackgroundSync, runBackgroundWaniKani, runWatchWork, BACKGROUND_REFRESH_TASK } from '../utils/backgroundRefresh';
+import { runBackgroundFranki, runBackgroundRecordmendations, runBackgroundRefresh, runBackgroundSync, runWatchWork, BACKGROUND_REFRESH_TASK } from '../utils/backgroundRefresh';
 import { catchUpPasses, retentionPasses, expiryPasses } from '../utils/maintenancePasses';
 
 beforeEach(() => {
@@ -451,41 +447,19 @@ describe('runBackgroundSync', () => {
   });
 });
 
-describe('runBackgroundWaniKani', () => {
-  it('reads the queue, runs the check and rewrites the widget when a read lands', async () => {
-    mockSettingsState.wanikaniTasks = true;
-    await runBackgroundWaniKani();
-    expect(mockCalls).toEqual(['wanikaniRefresh', 'checkWaniKaniTasks', 'writeWidgetSnapshot']);
-  });
-
-  it('stops at the read when nothing new landed', async () => {
-    mockSettingsState.wanikaniTasks = true;
-    const held = {};
-    mockWaniKaniState.snapshot = held;
-    const refresh = mockWaniKaniState.refresh;
-    mockWaniKaniState.refresh = () => { mockCalls.push('wanikaniRefresh'); return Promise.resolve(); };
-    try {
-      await runBackgroundWaniKani();
-    } finally {
-      mockWaniKaniState.refresh = refresh;
-    }
-    expect(mockCalls).toEqual(['wanikaniRefresh']);
-  });
-
-  it('reads nothing switched off or in demo mode', async () => {
-    await runBackgroundWaniKani();
-    mockSettingsState.wanikaniTasks = true;
-    setDemoModeActive(true);
-    await runBackgroundWaniKani();
-    expect(mockCalls).toEqual([]);
-  });
-});
-
 describe('runBackgroundFranki', () => {
   it('reads the server, runs the check and rewrites the widget when a read lands', async () => {
     mockSettingsState.frankiTasks = true;
     await runBackgroundFranki();
-    expect(mockCalls).toEqual(['frankiRefresh', 'checkFrankiTasks', 'writeWidgetSnapshot']);
+    // WaniKani's counts come from this read, so they are carried across and checked with it.
+    expect(mockCalls).toEqual(['frankiRefresh', 'wanikaniUseFranki', 'checkFrankiTasks', 'checkWaniKaniTasks', 'writeWidgetSnapshot']);
+  });
+
+  it('reads when only the WaniKani tasks are on, since they take their counts from it', async () => {
+    mockSettingsState.wanikaniTasks = true;
+    await runBackgroundFranki();
+    expect(mockCalls).toContain('frankiRefresh');
+    expect(mockCalls).toContain('checkWaniKaniTasks');
   });
 
   it('stops at the read when nothing new landed', async () => {
@@ -566,13 +540,6 @@ describe('the background task executor', () => {
     expect(mockCalls.indexOf('syncNow')).toBeGreaterThan(mockCalls.indexOf('writeWidgetSnapshot'));
   });
 
-  it('reads WaniKani after the passes and before the sync, so its task is pushed in the same run', async () => {
-    mockSettingsState.wanikaniTasks = true;
-    await executor()();
-    expect(mockCalls.indexOf('wanikaniRefresh')).toBeGreaterThan(mockCalls.indexOf('reconcileAppShield'));
-    expect(mockCalls.indexOf('syncNow')).toBeGreaterThan(mockCalls.indexOf('wanikaniRefresh'));
-  });
-
   it('reads Franki before the sync, and still syncs when that read throws', async () => {
     mockSettingsState.frankiTasks = true;
     await executor()();
@@ -584,18 +551,6 @@ describe('the background task executor', () => {
       await executor()();
     } finally {
       mockFrankiState.refresh = refresh;
-    }
-    expect(mockCalls).toContain('syncNow');
-  });
-
-  it('still syncs when the WaniKani read throws', async () => {
-    mockSettingsState.wanikaniTasks = true;
-    const refresh = mockWaniKaniState.refresh;
-    mockWaniKaniState.refresh = () => Promise.reject(new Error('offline'));
-    try {
-      await executor()();
-    } finally {
-      mockWaniKaniState.refresh = refresh;
     }
     expect(mockCalls).toContain('syncNow');
   });
