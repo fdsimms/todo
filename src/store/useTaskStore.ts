@@ -52,6 +52,7 @@ import {
 } from '../db/database';
 // How many logged units' times a target remembers; a week holds far fewer, and a water target's day is the long case.
 import { QUOTA_TAP_HISTORY } from '../utils/quotaLedger';
+import { landsOnToday } from '../utils/overdueLabel';
 import { SYNC_ENABLED_SETTING } from '../db/syncTracking';
 import { useSettingsStore } from './useSettingsStore';
 import { matchesWorkMode } from '../utils/workMode';
@@ -5556,7 +5557,11 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
       // way a skip does. An ordinary completion stays shake-only (see UndoBar).
       announce: loggedLabel !== null || missed,
       label: missed
-        ? 'Task marked missed'
+        // A miss on a day-late occurrence is followed by today's: say so, or the
+        // row that appears reads as the one just missed coming back.
+        ? (built.advancesBySchedule && landsOnToday(nextTask, dayResetTime, now)
+          ? 'Marked missed. Today’s is next.'
+          : 'Task marked missed')
         : finishedRecurrence
           ? 'Last one, so it won’t repeat again'
           : loggedLabel ?? 'Task completed',

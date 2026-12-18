@@ -214,6 +214,7 @@ import { TomorrowAlarmSheet } from './TomorrowAlarmSheet';
 import { ApplyTemplateSheet } from './ApplyTemplateSheet';
 import { useTemplateStore } from '../store/useTemplateStore';
 import { anchorsForRun, runTemplateLabel, templateLinkState } from '../utils/templateLink';
+import { overdueLabel } from '../utils/overdueLabel';
 import { useExperimentStore } from '../store/useExperimentStore';
 import { experimentLinkState, experimentStartedMessage, startExperimentLabel, VIEW_EXPERIMENT_LABEL, MISSING_EXPERIMENT_LABEL } from '../utils/experimentLink';
 import { startPlannedExperiment } from '../utils/experimentStart';
@@ -2582,6 +2583,10 @@ const TaskItemRow = React.memo(function TaskItem({
   const scheduledIso = showDate ? getEffectiveTaskDate(task) : null;
   const scheduledHidden = scheduledIso !== null && scheduledIso === task.deferUntil && scheduledIso !== task.dueDate;
 
+  // A row still open from an earlier day says so. Lists that show the date
+  // (showDate) already name it, so this is for Today's own rows.
+  const lateLabel = showDate ? null : overdueLabel(task, useSettingsStore.getState().dayResetTime, new Date());
+
   // A one-off waiting for a kind of day says so, because the date beside it is
   // only where the forecast currently puts it (see Task.weatherWait).
   const weatherWaitText = weatherWaitChipText(task, getLogicalDayKey(new Date()));
@@ -3657,7 +3662,7 @@ const TaskItemRow = React.memo(function TaskItem({
   // markers. The notes icon alone is a bare glyph, so it never takes a line
   // of its own (see `notesStayInTitle`).
   const penaltyLabel = penaltyChipLabel(task, penaltyShieldEnabled);
-  const hasOtherMeta = logChips.length > 0 || mealChoice !== null || penaltyLabel !== null || morning !== null || isQuota || supplyLabel !== null || timed || healthLabel !== null || mealSlot !== null || plannedMeals !== undefined || quietDays !== null || missingCount !== null || eventTaskContext !== null || onCallSwap !== null || windowActive || windowExpired || (showStreakChip && !nutrientRow) || isDrifting || bountyCoins > 0 || guardTitle !== null || waitingCount > 0 || !!blockerTitle || notNeeded || !!waitingPersonName || autoScheduled || scheduledIso !== null || weatherWaitText !== null || slotInText !== null || reminderTimeLabel !== null || (travelNote !== null && travelOptions.length === 0) || frankiMinutes !== null || travelDisruption !== null || leavePrep !== null || hoursUnlockTime !== null || !!task.followUpTaskSourceTitle || (showGroup && groupTitle) || !!chainName || (showProject && projectTitle) || (showCategory && task.category) || subtaskCount > 0 || task.generatedKind === 'calendarReview' || task.generatedKind === 'eventDetails' || placeReminderLabel !== null;
+  const hasOtherMeta = logChips.length > 0 || mealChoice !== null || penaltyLabel !== null || morning !== null || isQuota || supplyLabel !== null || timed || healthLabel !== null || mealSlot !== null || plannedMeals !== undefined || quietDays !== null || missingCount !== null || eventTaskContext !== null || onCallSwap !== null || windowActive || windowExpired || (showStreakChip && !nutrientRow) || isDrifting || bountyCoins > 0 || guardTitle !== null || waitingCount > 0 || !!blockerTitle || notNeeded || !!waitingPersonName || autoScheduled || scheduledIso !== null || lateLabel !== null || weatherWaitText !== null || slotInText !== null || reminderTimeLabel !== null || (travelNote !== null && travelOptions.length === 0) || frankiMinutes !== null || travelDisruption !== null || leavePrep !== null || hoursUnlockTime !== null || !!task.followUpTaskSourceTitle || (showGroup && groupTitle) || !!chainName || (showProject && projectTitle) || (showCategory && task.category) || subtaskCount > 0 || task.generatedKind === 'calendarReview' || task.generatedKind === 'eventDetails' || placeReminderLabel !== null;
   const deadlineOnMeta = markersOnMeta && deadlineDays !== null;
   // A task the app wrote by itself says so on its row, in a tab on the card's
   // top-left corner (see `autoTab` in the styles). Only a small sparkle inside
@@ -4170,6 +4175,12 @@ const TaskItemRow = React.memo(function TaskItem({
           target, parts) first, then when and what it waits on, then the
           app's own offers, then stats about its history (streak, slips,
           bounty) last. */}
+      {lateLabel !== null && (
+        <View style={styles.metaChip} accessibilityLabel={lateLabel}>
+          <Ionicons name="refresh-outline" size={iconSize.xs} color={colors.orangeText} />
+          <Text style={styles.lateLabel} numberOfLines={1}>{lateLabel}</Text>
+        </View>
+      )}
       {scheduledIso !== null && (
         <View
           style={styles.metaChip}
@@ -7145,6 +7156,11 @@ const makeStyles = (colors: Colors, trayRaised: boolean) => {
   scheduledLabel: {
     color: colors.textSecondary,
     fontSize: font.xs,
+  },
+  lateLabel: {
+    color: colors.orangeText,
+    fontSize: font.xs,
+    fontWeight: fontWeight.semibold,
   },
   leaveTimeLabel: {
     color: colors.text,
