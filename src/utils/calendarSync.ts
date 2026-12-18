@@ -872,6 +872,10 @@ export async function updateEventDirect(
       ...(calendarId ? { calendarId } : {}),
       ...(fields.notes !== undefined ? { notes: fields.notes } : {}),
       ...(fields.url !== undefined ? { url: fields.url } : {}),
+      // Turns a one-time event into a series. Only ever sent for an event with
+      // no repeat of its own (the edit card hides its Repeat row otherwise), so
+      // a rule already there is carried by the save and never overwritten here.
+      ...(fields.recurrence ? { recurrenceRule: fields.recurrence as unknown as RecurrenceRule } : {}),
     };
     const id = (await rewriteEvent(eventId, owned, occurrenceOptions(occurrenceStart))) || eventId;
     if (fields.place && fields.location) {

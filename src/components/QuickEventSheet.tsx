@@ -666,7 +666,9 @@ export function QuickEventSheet({ visible, onClose, seed, editing, onSaved, onDe
   // "12:00–12:30 PM" for a conflicting event, on the card's own clock setting.
   const describeSpan = (event: { start: string; end: string }) =>
     `${formatTimeOfDay(new Date(event.start), use24Hour)}–${formatTimeOfDay(new Date(event.end), use24Hour)}`;
-  const effectiveRepeat = phrase ? draft.repeat : repeatPick;
+  // A phrase typed into an edited title moves its day but never makes the
+  // event repeat: the repeat of an edit is the picker's alone.
+  const effectiveRepeat = phrase && !isEditing ? draft.repeat : repeatPick;
   // The people the line names plus any the opener already knew (a person's page).
   const allPersonIds = [...new Set([...draft.personIds, ...(seed?.personIds ?? []), ...originalPeople])];
   const namedPeople = people.filter(p => allPersonIds.includes(p.id)).map(displayNameOf);
@@ -1082,6 +1084,7 @@ export function QuickEventSheet({ visible, onClose, seed, editing, onSaved, onDe
       alertMinutes: effectiveAlert,
       availability: effectiveAvailability,
       calendarId: effectiveCalendar?.id ?? before.calendarId,
+      repeat: before.recurring ? null : effectiveRepeat,
     });
     if (effectiveNotes.trim() === originalNotesField.trim()) {
       delete fields.notes;
@@ -1244,8 +1247,9 @@ export function QuickEventSheet({ visible, onClose, seed, editing, onSaved, onDe
         onPress={openPicker(() => (startChosen ? setEndPickerVisible(true) : setPickerVisible(true)))}
       />
     ),
-    // An edit changes one occurrence, so there is no repeat to set.
-    !isEditing && (
+    // An edit of a repeating event changes one occurrence, so there is no
+    // repeat to set; a one-time event can be made to repeat.
+    (!isEditing || (original !== null && !original.recurring)) && (
       <EditorRow
         icon="repeat-outline"
         label="Repeat"

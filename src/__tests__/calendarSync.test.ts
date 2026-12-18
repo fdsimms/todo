@@ -357,6 +357,19 @@ describe('editing an event from the card', () => {
     expect(options).toEqual({ futureEvents: false, instanceStartDate: '2026-08-20T00:00:00.000Z' });
   });
 
+  it('turns an event into a series when the edit carries a repeat, and otherwise leaves repeats alone', async () => {
+    const start = new Date('2026-01-15T01:00:00.000Z');
+    const end = new Date('2026-01-15T02:00:00.000Z');
+    const rule = { frequency: 'weekly' as const, interval: 1 };
+
+    await updateEventDirect('evt-1', { title: 'Fiddle', start, end, recurrence: rule });
+    expect(mockCalendar.updateEventAsync.mock.calls[0][1].recurrenceRule).toEqual(rule);
+
+    mockCalendar.updateEventAsync.mockClear();
+    await updateEventDirect('evt-1', { title: 'Fiddle', start, end });
+    expect(mockCalendar.updateEventAsync.mock.calls[0][1]).not.toHaveProperty('recurrenceRule');
+  });
+
   it('never moves an event onto a calendar it cannot write to', async () => {
     await updateEventDirect('evt-1', {
       title: 'Pay taxes', start: new Date(), end: new Date(), calendarId: 'cal-subscribed',
