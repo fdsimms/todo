@@ -11387,6 +11387,29 @@ describe('markMissed', () => {
     expect(next.recurrenceCount).toBe(4);
   });
 
+  it('tells the undo bar today is next when the miss was a day late', () => {
+    jest.useFakeTimers();
+    jest.setSystemTime(new Date(2025, 5, 11, 22, 57, 0));
+    const chain = {
+      chainEnabled: true,
+      chainItems: [
+        { id: 'a', title: 'Step A', estimatedMinutes: null },
+        { id: 'b', title: 'Step B', estimatedMinutes: null },
+      ],
+      chainIndex: 0,
+    };
+    // Due yesterday (June 10): a miss covers nothing, so today's occurrence is next.
+    useTaskStore.setState({ tasks: [recurring(chain)], lastAction: null });
+    useTaskStore.getState().markMissed('t1', { wholeChain: true });
+    expect(useTaskStore.getState().lastAction?.label).toBe('Marked missed. Today’s is next.');
+
+    // Due today (June 11): the next one is tomorrow, so the bar keeps its plain line.
+    useTaskStore.setState({ tasks: [recurring({ ...chain, dueDate: new Date(2025, 5, 11, 9, 0, 0).toISOString() })], lastAction: null });
+    useTaskStore.getState().markMissed('t1', { wholeChain: true });
+    expect(useTaskStore.getState().lastAction?.label).toBe('Task marked missed');
+    jest.useRealTimers();
+  });
+
   it('closes a one-off task as missed with no successor', () => {
     useTaskStore.setState({ tasks: [makeTask({ id: 't1', recurrenceType: 'none' })] });
     useTaskStore.getState().markMissed('t1');
