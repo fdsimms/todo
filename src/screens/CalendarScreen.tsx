@@ -717,7 +717,6 @@ export function CalendarScreen() {
   // Stepping a day carries the month with it: the buckets are built over the
   // displayed month's grid, so a day outside it would resolve to nothing.
   const stepDay = (delta: number) => {
-    haptics.tap();
     const next = addDays(dayKeyToDate(selectedKey), delta);
     setSelectedKey(dayKeyOf(next));
     if (!isSameMonth(next, displayMonth)) setDisplayMonth(startOfMonth(next));
@@ -725,7 +724,6 @@ export function CalendarScreen() {
 
 
   const stepMonth = (delta: number) => {
-    haptics.tap();
     const next = addMonths(displayMonth, delta);
     // The logical today, as goToToday and the initial state use: in the grace
     // window before dayResetTime the calendar date is already tomorrow.
@@ -760,7 +758,9 @@ export function CalendarScreen() {
   }, []);
 
   // The header's arrows, which a sideways swipe on the grid or the Day, 3 Day
-  // and Week views also turns. Schedule doesn't page.
+  // and Week views also turns. Schedule doesn't page. Neither this nor
+  // stepDay/stepMonth buzzes: a swipe is silent, and the arrows tap in
+  // `tapPeriod`.
   const pagePeriod = (direction: 1 | -1) => {
     if (viewMode === 'month') {
       if (gridCollapsed) stepDay(7 * direction); else stepMonth(direction);
@@ -769,6 +769,11 @@ export function CalendarScreen() {
     } else {
       stepDay(direction);
     }
+  };
+
+  const tapPeriod = (direction: 1 | -1) => {
+    haptics.tap();
+    pagePeriod(direction);
   };
 
   // SegmentedControl taps its own haptic.
@@ -1344,8 +1349,8 @@ export function CalendarScreen() {
           <PeriodNav
             inline
             label={format(gridCollapsed ? selectedDate : displayMonth, 'MMMM yyyy')}
-            onPrev={() => pagePeriod(-1)}
-            onNext={() => pagePeriod(1)}
+            onPrev={() => tapPeriod(-1)}
+            onNext={() => tapPeriod(1)}
             prevAccessibilityLabel={gridCollapsed ? 'Previous week' : 'Previous month'}
             nextAccessibilityLabel={gridCollapsed ? 'Next week' : 'Next month'}
           />
@@ -1353,8 +1358,8 @@ export function CalendarScreen() {
           <PeriodNav
             inline
             label={multiDayLabel}
-            onPrev={() => pagePeriod(-1)}
-            onNext={() => pagePeriod(1)}
+            onPrev={() => tapPeriod(-1)}
+            onNext={() => tapPeriod(1)}
             prevAccessibilityLabel={viewMode === 'week' ? 'Previous week' : 'Previous three days'}
             nextAccessibilityLabel={viewMode === 'week' ? 'Next week' : 'Next three days'}
           />
@@ -1362,8 +1367,8 @@ export function CalendarScreen() {
           <PeriodNav
             inline
             label={`${selectedKey === todayKey ? 'Today' : format(selectedDate, 'EEE')}, ${format(selectedDate, 'MMM d')}`}
-            onPrev={() => pagePeriod(-1)}
-            onNext={() => pagePeriod(1)}
+            onPrev={() => tapPeriod(-1)}
+            onNext={() => tapPeriod(1)}
             prevAccessibilityLabel="Previous day"
             nextAccessibilityLabel="Next day"
           />

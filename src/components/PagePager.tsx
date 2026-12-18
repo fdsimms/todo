@@ -12,6 +12,11 @@ const SLOP = 14;
 // The neighbors are drawn from this far sideways, a little before the claim,
 // so they are on screen by the time the page starts to move.
 const ARM_DISTANCE = 6;
+// The slide that finishes a turn never takes longer than the theme's normal
+// duration or less than this, and is timed as if the page kept the finger's
+// speed, but never slower than this (points per ms), so a slow drag isn't a crawl.
+const MIN_SETTLE_MS = 120;
+const MIN_SETTLE_SPEED = 1.2;
 // How long the neighbors stay drawn after a touch that didn't turn the page.
 const DISARM_MS = 250;
 // How long to wait for the screen to show the new page before sliding back anyway.
@@ -113,19 +118,28 @@ export function usePagePager({ onPrev, onNext, enabled = true, pageKey }: {
   }, [pageKey, finishTurn]);
 
   const responder = useMemo(() => {
-    const settle = (turn: -1 | 0 | 1) => {
+    // `position` and `velocity` are where the page is and how fast the finger
+    // was moving (points per ms) on release, so the slide carries on at that
+    // speed instead of starting over: a flick finishes quickly, a slow drag
+    // takes the time its distance needs.
+    const settle = (turn: -1 | 0 | 1, position = 0, velocity = 0) => {
       const width = widthRef.current;
       if (turn === 0) {
-        Animated.spring(x, { toValue: 0, ...animation.spring.snappy, useNativeDriver: true }).start(({ finished }) => {
+        Animated.spring(x, { toValue: 0, velocity, ...animation.spring.snappy, useNativeDriver: true }).start(({ finished }) => {
           if (!finished) return;
           moving.current = false;
           disarmSoon();
         });
         return;
       }
+      const remaining = Math.abs(-turn * width - position);
+      const duration = Math.round(Math.max(
+        MIN_SETTLE_MS,
+        Math.min(animation.duration.normal, remaining / Math.max(Math.abs(velocity), MIN_SETTLE_SPEED)),
+      ));
       Animated.timing(x, {
         toValue: -turn * width,
-        duration: animation.duration.normal,
+        duration,
         easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       }).start(({ finished }) => {
@@ -156,9 +170,9 @@ export function usePagePager({ onPrev, onNext, enabled = true, pageKey }: {
       },
       onPanResponderRelease: (_e, g) => {
         const position = clampPagePosition(base.current + g.dx, widthRef.current);
-        settle(pageTurnFor(position, g.vx, widthRef.current));
+        settle(pageTurnFor(position, g.vx, widthRef.current), position, g.vx);
       },
-      onPanResponderTerminate: () => settle(0),
+      onPanResponderTerminate: () => settle(0, base.current),
     });
   }, [x, finishTurn, disarmSoon]);
 
