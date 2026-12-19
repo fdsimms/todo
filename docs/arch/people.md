@@ -222,6 +222,9 @@ mention, but the text stays, and every surface naming a task renders the
 matched span as a tinted token in place instead — `TaskItem`, `LogbookScreen`,
 Search and Quick Search, and `TaskEditor`'s own title field.
 
+
+**The quick event line is the exception.** `parseQuickEvent` drops an "@name" from the event's title unless the sentence needs it: after "for", "to", "with" or "w/" (and names chained on with "and" or a comma), or before "'s" (`mentionSpansKeptInTitle`). The person is linked either way and listed under "With" on the card. A line that is only the mention keeps the name, so the title is never empty.
+
 - **It resolves live, with no tap to accept.** The other tooltip parsers in
   `QuickAddModal` mutate the title (strip a phrase, replace it with nothing)
   and need a confirm step for that reason (the tooltip's tap, or Add pressed
