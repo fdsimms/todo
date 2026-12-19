@@ -124,6 +124,36 @@ describe('searchExercises filters', () => {
   });
 });
 
+describe('searchExercises typos', () => {
+  const names = (q: string) => searchExercises([], q).map(r => r.exercise.name);
+
+  it('finds an exercise from a misspelled word', () => {
+    expect(names('chesr press')).toEqual(names('chest press'));
+    expect(names('benhc')).toContain('Barbell bench press');
+    expect(names('bech press')).toContain('Barbell bench press');
+  });
+
+  it('tolerates a swapped pair and a half-typed word', () => {
+    expect(names('deadlfit')).toContain('Barbell deadlift');
+    expect(names('romainian')).toEqual(expect.arrayContaining(names('romanian')));
+  });
+
+  it('finds the chest dip from the screenshot typo', () => {
+    expect(names('chesr dip')).toContain('Chest dip');
+  });
+
+  it('ranks a correctly spelled match above a typo match', () => {
+    const results = searchExercises([], 'bench');
+    const typo = searchExercises([], 'benhc');
+    expect(results[0].score).toBeGreaterThan(typo[0].score);
+  });
+
+  it('leaves short words and unrelated words alone', () => {
+    expect(names('xq')).toEqual([]);
+    expect(names('zzzzzz')).toEqual([]);
+  });
+});
+
 describe('searchExercises plurals', () => {
   it('finds the singular names from a plural search', () => {
     const curls = searchExercises([], 'curls').map(r => r.exercise.name);
