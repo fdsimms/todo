@@ -54,6 +54,20 @@ describe('the rewards tools', () => {
       replica.completeTask(t.id, {});
     });
 
+    it('keeps the foods that ask about a reward, and refuses what the app would drop', () => {
+      const dessert = createReward(replica, { title: 'A dessert', cost: 110, foodWords: ['Brownie', ' ice cream '] });
+      expect(dessert.foodWords).toEqual(['brownie', 'ice cream']);
+      expect(getRewards(replica).rewards.find(r => r.id === dessert.id)?.foodWords).toEqual(['brownie', 'ice cream']);
+      // A whole new list on an update; [] clears it, and the field drops out of the report.
+      expect(updateReward(replica, dessert.id, { foodWords: ['cookie'] }).foodWords).toEqual(['cookie']);
+      expect(updateReward(replica, dessert.id, { foodWords: [] }).foodWords).toBeUndefined();
+      updateReward(replica, dessert.id, { foodWords: ['cookie'] });
+      // One reward asks about a word, so a second one is refused by name.
+      expect(() => createReward(replica, { title: 'A treat', cost: 50, foodWords: ['Cookies'] })).toThrow(/already on A dessert/);
+      expect(() => createReward(replica, { title: 'Cake once', cost: 50, oneTime: true, foodWords: ['cake'] })).toThrow(/one-time/);
+      expect(() => updateReward(replica, dessert.id, { foodWords: ['cookies, cream'] })).toThrow(/comma/);
+    });
+
     it('sets money aside for the goal, pays other rewards from the rest, and lists unlocks without their code', () => {
       mockRaw.runSync('DELETE FROM reward_unlocks');
       const coffee = createReward(replica, { title: 'Coffee', cost: 4 });

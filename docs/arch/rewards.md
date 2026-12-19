@@ -459,6 +459,37 @@ confirmation (`slipConfirm.ts`), `useTaskStore.logSlip` and the MCP replica thro
 - **Both ends name the link.** The reward's card says which habit pays for it, and the habit's row
   carries a "Linked to A dessert" chip, so the shield's tap is never a surprise.
 
+## Offering rewards
+
+Coins pile up when the Rewards screen is the only place a reward is seen: nobody opens it to think
+of a treat. So three places bring the rewards to where the person already is. All three only
+offer; a claim is still the person's tap, through `claimRewardFromApp`
+(`src/utils/claimRewardFromApp.ts`), the same claim, savings question and undo the Rewards screen
+gives. The rules are pure, in `src/utils/rewardSurfacing.ts`.
+
+- **Treat yourself, at the top of Today** (`TreatYourselfCard`). Once half of today's work is done
+  (`TREAT_CARD_SHARE`, the share an unlock reads through `workCoinsToday`, so the two can't
+  disagree), up to two repeatable rewards the coins pay for now, each with Claim. Which two rotates
+  by the day (`treatCardRewards`), so the same pair isn't the only one ever seen. Gone for the day
+  once anything is claimed or "Not today" is tapped (`showTreatCard`). "Not today" is a
+  device-local setting (`treatCardHiddenDay`), not a synced one: putting it away on one phone
+  needn't hide it on another. One-time and wish list rewards are left out, since a card that turns
+  up every afternoon is for things had again and again.
+- **The coin pill opens a list, not the screen** (`QuickClaimSheet`). Every reward the coins pay for
+  now, with Claim, then the ones waiting out their claim limit, dimmed with when they're back
+  (`quickClaimRewards`). "Open Rewards" is the old destination, one tap further.
+- **Logging a food a reward names asks about it** (`FoodRewardPrompt`, mounted at the root beside
+  `LogMealPrompt`). A reward's `foodWords` ("brownie", "ice cream") are matched as whole words or
+  phrases in the logged food's name, plural or not (`foodWordMatches`), so "pie" never asks about
+  "Pierogi". Every way of logging goes through `useFoodLogStore.addEntry`, which names the food in
+  `justLogged` for this, and only an entry logged with an undo (a person's own log) and outside
+  demo mode counts. A reward resting under its limit, or one the coins don't cover, is said rather
+  than offered (`foodClaimOffer`). One-time and wish list rewards have no words
+  (`cleanFoodWords`), and a word asks about one reward only: the form and the MCP refuse a word
+  another reward has, plural or not, with the reward's name (`foodWordsListProblem`), since the
+  first reward would always win. The words are set in the reward's form ("Ask when I log food") or
+  through the MCP's `create_reward`/`update_reward`.
+
 ## Where it shows
 
 - **The coin is the feature's icon, not the trophy.** `CoinIcon` (`src/components/CoinIcon.tsx`) is

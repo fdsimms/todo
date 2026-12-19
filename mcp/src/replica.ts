@@ -2347,14 +2347,14 @@ export interface Replica {
    * sit on a screen the person cannot open. Never a wish-list reward: those
    * read their title off a list item and are made in the app.
    */
-  addReward(title: string, cost: number, details: { linkUrl?: string | null; note?: string | null; oneTime?: boolean; priceMinor?: number | null; taxable?: boolean; guardsTaskId?: string | null; claimEveryDays?: number | null; glyph?: string | null }): Reward;
+  addReward(title: string, cost: number, details: { linkUrl?: string | null; note?: string | null; oneTime?: boolean; priceMinor?: number | null; taxable?: boolean; guardsTaskId?: string | null; claimEveryDays?: number | null; glyph?: string | null; foodWords?: string[] }): Reward;
   /**
    * Change a reward's cost, or its title, link, note, one-time flag or the
    * habit it guards. A wish-list reward is refused: its title, note and link
    * live on the list item. A guarded habit must be a live "don't do this"
    * habit no other reward guards, on a reward that isn't one-time.
    */
-  updateReward(id: string, patch: { title?: string; cost?: number; linkUrl?: string | null; note?: string | null; oneTime?: boolean; priceMinor?: number | null; taxable?: boolean; guardsTaskId?: string | null; claimEveryDays?: number | null; glyph?: string | null }): Reward;
+  updateReward(id: string, patch: { title?: string; cost?: number; linkUrl?: string | null; note?: string | null; oneTime?: boolean; priceMinor?: number | null; taxable?: boolean; guardsTaskId?: string | null; claimEveryDays?: number | null; glyph?: string | null; foodWords?: string[] }): Reward;
   /** Delete a reward. Coins already spent on it stay spent, as in the app. */
   deleteReward(id: string): Reward;
   /**
@@ -2735,6 +2735,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
   const rewards = require('../../src/utils/rewards') as RewardsModule;
   const negativeHabits = require('../../src/utils/negativeHabits') as NegativeHabitsModule;
   const rewardGuard = require('../../src/utils/rewardGuard') as RewardGuardModule;
+  const rewardSurfacing = require('../../src/utils/rewardSurfacing') as typeof import('../../src/utils/rewardSurfacing'); // eslint-disable-line @typescript-eslint/no-require-imports
   const syncEngine = require('../../src/utils/syncEngine') as SyncEngineModule;
   const syncLocal = require('../../src/utils/syncLocal') as SyncLocalModule;
   const httpTransport = require('../../src/utils/httpSyncTransport') as HttpTransportModule;
@@ -4272,6 +4273,16 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
     if (oneTime) throw new Error('A one-time reward cannot guard a habit: once claimed it is gone, and the habit would have nothing to claim.');
     const other = useRewardStore.getState().rewards.find(r => r.id !== rewardId && r.guardsTaskId === taskId && rewardGuard.canGuard(r));
     if (other) throw new Error(`"${other.title}" already guards that habit.`);
+  };
+  // Refused with the reason rather than letting the store drop a word (rewardSurfacing.foodWordsListProblem).
+  const requireFoodWords = (words: readonly string[], rewardId: string | null, oneTime: boolean): void => {
+    if (words.length === 0) return;
+    if (oneTime) throw new Error('A one-time reward cannot have foodWords: it is bought once rather than had, so logging a food never asks about it.');
+    const others = useRewardStore.getState().rewards
+      .filter(r => r.id !== rewardId && !r.oneTime && !r.taskId)
+      .map(r => ({ title: r.title, foodWords: r.foodWords }));
+    const problem = rewardSurfacing.foodWordsListProblem(words, others);
+    if (problem) throw new Error(problem);
   };
   const requireNegativeHabit = (id: string): Task => {
     const task = tasks().find(t => t.id === id);
@@ -9218,6 +9229,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
       if (!name) throw new Error('A reward needs a title.');
       requireRewardCost(cost);
       if (details.guardsTaskId) requireGuardable(details.guardsTaskId, null, !!details.oneTime);
+      if (details.foodWords) requireFoodWords(details.foodWords, null, !!details.oneTime);
       const reward = useRewardStore.getState().addReward(name, cost, details);
       if (!reward) throw new Error('Could not add the reward.');
       refresh();
@@ -9231,6 +9243,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
       if (patch.title !== undefined && !patch.title.trim()) throw new Error('A reward needs a title.');
       if (patch.cost !== undefined) requireRewardCost(patch.cost);
       if (patch.guardsTaskId) requireGuardable(patch.guardsTaskId, id, patch.oneTime ?? current.oneTime);
+      if (patch.foodWords) requireFoodWords(patch.foodWords, id, patch.oneTime ?? current.oneTime);
       useRewardStore.getState().updateReward(id, patch);
       refresh();
       return requireReward(id);

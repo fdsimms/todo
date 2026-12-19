@@ -1080,6 +1080,7 @@ helpful: each description says "only when they say so", every write previews fir
 app's own passes (the sweeps, the rollover) still never charge anything. A reward's claim limit
 (`claimEveryDays`) is enforced in the store's `claimReward`, so `claim_reward` is refused inside it and
 `get_rewards` reports `availableInDays`.
+A reward's `foodWords` (the foods that ask about it when logged, `docs/arch/rewards.md`, "Offering rewards") are set by `create_reward`/`update_reward`, which refuse a word another reward has, a word with a comma, or words on a one-time reward, with the same `foodWordsListProblem` the form shows under its field.
 A dollar-priced reward can be `taxable`: `create_reward`/`update_reward` add the person's `rewardSalesTaxPercent` to the price before the exchange rate, and refuse (rather than skip the tax) while no rate is set.
 
 - **The rules are the app's.** Claims go through `useRewardStore.claimReward`, bounties through the

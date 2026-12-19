@@ -450,6 +450,21 @@ export const ADOPTION_CHECKS: readonly AdoptionCheck[] = [
     },
   },
   {
+    id: 'reward_food_words',
+    title: 'Rewards that ask when you log a food',
+    benefit: 'A reward can name foods, such as brownie or ice cream for a dessert. Logging one then asks whether to claim the reward, so the coins get spent on what you were having anyway. The foods are set in the reward\'s form, under Ask when I log food.',
+    since: '2026-12-19',
+    advanced: true,
+    evidence: ({ replica }) => {
+      if (!replica.settings().rewardsEnabled) return null;
+      const repeatable = replica.rewardState().rewards.filter(r => !r.oneTime && !r.taskId);
+      if (repeatable.length === 0 || repeatable.some(r => r.foodWords.length > 0)) return null;
+      const today = replica.todayKey();
+      const logged = replica.foodLogEntries(replica.shiftDayKey(today, -14), replica.shiftDayKey(today, -1)).length;
+      return logged >= 10 ? `${logged} foods were logged in the last two weeks, and no reward names a food.` : null;
+    },
+  },
+  {
     id: 'unlocks',
     title: 'Unlocks',
     benefit: 'An unlock opens a treat (an hour of a game, an episode) once a share of the day\'s work is done, with no coins spent. It can keep a timer and a code such as a console PIN.',

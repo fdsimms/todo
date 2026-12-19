@@ -2607,6 +2607,8 @@ function runInitDatabase(): void {
     // Null on every existing reward: none is limited. See Reward.claimEveryDays.
     'ALTER TABLE rewards ADD COLUMN claim_every_days INTEGER',
     'ALTER TABLE rewards ADD COLUMN glyph TEXT',
+    // Null on every existing reward: logging food asks about none. See Reward.foodWords.
+    'ALTER TABLE rewards ADD COLUMN food_words TEXT',
     // Null on every existing unlock: all of today's work counts. See RewardUnlock.ignoreAfter.
     'ALTER TABLE reward_unlocks ADD COLUMN ignore_after TEXT',
     // Null on every existing unlock: none blocks apps while locked. See RewardUnlock.blockGroupId.
@@ -10273,6 +10275,7 @@ function rowToReward(row: Record<string, unknown>): Reward {
     guardsTaskId: (row.guards_task_id as string | null) || null,
     claimEveryDays: row.claim_every_days == null ? null : Math.max(1, Math.round(Number(row.claim_every_days)) || 1),
     glyph: (row.glyph as string | null) || null,
+    foodWords: parseIdList(row.food_words),
   };
 }
 
@@ -10282,17 +10285,22 @@ export function dbGetAllRewards(): Reward[] {
   ).map(rowToReward);
 }
 
+/** Null for none, so a reward without words keeps the column every older row has. */
+function foodWordsColumn(words: readonly string[] | undefined): string | null {
+  return words && words.length > 0 ? JSON.stringify(words) : null;
+}
+
 export function dbInsertReward(reward: Reward): void {
   db.runSync(
-    'INSERT INTO rewards (id, title, cost, created_at, link_url, note, one_time, task_id, price_minor, taxable, guards_task_id, claim_every_days, glyph) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-    [reward.id, reward.title, reward.cost, reward.createdAt, reward.linkUrl, reward.note, reward.oneTime ? 1 : 0, reward.taskId, reward.priceMinor, reward.taxable ? 1 : 0, reward.guardsTaskId, reward.claimEveryDays, reward.glyph]
+    'INSERT INTO rewards (id, title, cost, created_at, link_url, note, one_time, task_id, price_minor, taxable, guards_task_id, claim_every_days, glyph, food_words) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    [reward.id, reward.title, reward.cost, reward.createdAt, reward.linkUrl, reward.note, reward.oneTime ? 1 : 0, reward.taskId, reward.priceMinor, reward.taxable ? 1 : 0, reward.guardsTaskId, reward.claimEveryDays, reward.glyph, foodWordsColumn(reward.foodWords)]
   );
 }
 
 export function dbUpdateReward(reward: Reward): void {
   db.runSync(
-    'UPDATE rewards SET title=?, cost=?, link_url=?, note=?, one_time=?, task_id=?, price_minor=?, taxable=?, guards_task_id=?, claim_every_days=?, glyph=? WHERE id=?',
-    [reward.title, reward.cost, reward.linkUrl, reward.note, reward.oneTime ? 1 : 0, reward.taskId, reward.priceMinor, reward.taxable ? 1 : 0, reward.guardsTaskId, reward.claimEveryDays, reward.glyph, reward.id]
+    'UPDATE rewards SET title=?, cost=?, link_url=?, note=?, one_time=?, task_id=?, price_minor=?, taxable=?, guards_task_id=?, claim_every_days=?, glyph=?, food_words=? WHERE id=?',
+    [reward.title, reward.cost, reward.linkUrl, reward.note, reward.oneTime ? 1 : 0, reward.taskId, reward.priceMinor, reward.taxable ? 1 : 0, reward.guardsTaskId, reward.claimEveryDays, reward.glyph, foodWordsColumn(reward.foodWords), reward.id]
   );
 }
 

@@ -101,6 +101,8 @@ import { coinBalance, goalBarFill, savingForGoal, formatCoins } from '../utils/r
 import { activeGoalPlan, savingsBalance } from '../utils/rewardSavings';
 import { useRewardStore } from '../store/useRewardStore';
 import { CoinIcon } from '../components/CoinIcon';
+import { QuickClaimSheet } from '../components/QuickClaimSheet';
+import { TreatYourselfCard } from '../components/TreatYourselfCard';
 import { navigateToTab, navigateToTabWithBack, resetToMealPlan } from '../navigation/navigationRef';
 import { BackChip } from '../components/BackChip';
 import { KeyboardInsetFlatList } from '../components/KeyboardInsetFlatList';
@@ -1107,6 +1109,7 @@ export function TodayScreen() {
     open();
   }, [editorStore]);
   const [eventImportVisible, setEventImportVisible] = useState(false);
+  const [quickClaimVisible, setQuickClaimVisible] = useState(false);
   const [taskImportVisible, setTaskImportVisible] = useState(false);
   // A screenshot shared in from another app, handed to the import sheet. The
   // file stays in the App Group folder until the tasks are added or it is
@@ -5588,9 +5591,12 @@ export function TodayScreen() {
       workload={workloadChip}
     />
   ) : null;
-  const todayListHeader = glanceBlock === null && pinnedBlock === null && projectBandsBlock === null ? null : (
+  // Rewards you can claim now, once half the day's work is done (TreatYourselfCard).
+  const treatBlock = viewMode === 'today' ? <TreatYourselfCard dayKey={todayKey} /> : null;
+  const todayListHeader = glanceBlock === null && treatBlock === null && pinnedBlock === null && projectBandsBlock === null ? null : (
     <>
       {glanceBlock}
+      {treatBlock}
       {pinnedBlock}
       {projectBandsBlock}
     </>
@@ -5740,12 +5746,13 @@ export function TodayScreen() {
             viewMode === 'today' && showCoinPill ? (
               <HoverTouchable
                 style={styles.coinPill}
-                onPress={() => navigateToTabWithBack('Rewards')}
+                onPress={() => { haptics.tap(); setQuickClaimVisible(true); }}
                 activeOpacity={interaction.activeOpacity}
                 accessibilityRole="button"
                 accessibilityLabel={savingGoal
-                  ? `${coinTotal} coins. Saving for ${savingGoal.title}: ${Math.max(0, Math.min(goalHave, savingGoal.reward.cost))} of ${formatCoins(savingGoal.reward.cost)}${goalHave >= savingGoal.reward.cost ? ', ready to claim' : ''}. Open Rewards`
-                  : `${coinTotal} coins. Open Rewards`}
+                  ? `${coinTotal} coins. Saving for ${savingGoal.title}: ${Math.max(0, Math.min(goalHave, savingGoal.reward.cost))} of ${formatCoins(savingGoal.reward.cost)}${goalHave >= savingGoal.reward.cost ? ', ready to claim' : ''}`
+                  : `${coinTotal} coins`}
+                accessibilityHint="Shows the rewards you can claim now."
               >
                 <View style={styles.coinPillTop}>
                   <CoinIcon size={iconSize.sm} color={colors.done} filled />
@@ -6472,6 +6479,14 @@ export function TodayScreen() {
           onDismiss={() => { setTemplateAppliedCount(null); setTemplateAppliedDest(null); }}
           />
         )}
+
+        <LazySheet open={quickClaimVisible}>
+          <QuickClaimSheet
+            visible={quickClaimVisible}
+            onClose={() => setQuickClaimVisible(false)}
+            onOpenRewards={() => navigateToTabWithBack('Rewards')}
+          />
+        </LazySheet>
 
         <LazySheet open={eventImportVisible}>
           <EventImportSheet

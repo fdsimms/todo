@@ -538,6 +538,22 @@ describe('syncing water-quota tasks after a food-log write', () => {
   });
 });
 
+describe('addEntry, what a person just logged', () => {
+  beforeEach(() => useFoodLogStore.setState({ justLogged: null }));
+
+  it('names a person’s own log for the reward prompt, until the prompt clears it', () => {
+    state().addEntry(draft({ label: 'Brownie' }));
+    expect(state().justLogged?.label).toBe('Brownie');
+    state().clearJustLogged();
+    expect(state().justLogged).toBeNull();
+  });
+
+  it('names nothing for a log that is one step of a bigger action', () => {
+    state().addEntry(draft({ label: 'Brownie' }), { undoable: false });
+    expect(state().justLogged).toBeNull();
+  });
+});
+
 describe('addEntry', () => {
   it('writes an entry and holds it in the loaded window', () => {
     state().loadRange('2026-04-02', '2026-04-02');

@@ -2458,6 +2458,9 @@ describe('demo seed — people', () => {
     expect(rewards.some(r => r.oneTime && !r.taskId)).toBe(true);
     expect(rewards.some(r => r.claimEveryDays === 7)).toBe(true);
     expect(rewards.some(r => r.glyph)).toBe(true);
+    // A reward that logging a food asks about, and no ask left over from the seed's own meals.
+    expect(rewards.some(r => r.foodWords.includes('croissant'))).toBe(true);
+    expect(useFoodLogStore.getState().justLogged).toBeNull();
     // The finished hallway project paid its bonus on top of its tasks.
     expect(entries.some(e => e.label === 'Project complete: Repaint the hallway' && e.amount > 0)).toBe(true);
     expect(rewards.some(r => r.priceMinor !== null && r.taxable)).toBe(true);
