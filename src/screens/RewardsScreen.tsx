@@ -119,7 +119,7 @@ import { GoalPlanSheet } from '../components/GoalPlanSheet';
 import { UnlocksSection } from '../components/UnlocksSection';
 import { useUnlockStore } from '../store/useUnlockStore';
 import { openExternalUrl } from '../utils/openExternalUrl';
-import { activeGoalPlan, describeGoalPace, savingsBalance, savingsNeededFor, spendingBalance, spendingPerDay } from '../utils/rewardSavings';
+import { activeGoalPlan, describeGoalPace, savingsBalance, spendingBalance, spendingPerDay } from '../utils/rewardSavings';
 import { getLogicalToday } from '../utils/dateUtils';
 import { useClockTimeToken } from '../hooks/useClockTimeToken';
 import { HoverTouchable } from '../components/HoverTouchable';
@@ -1004,14 +1004,12 @@ export function RewardsScreen() {
             </View>
           </View>
           {shown.note && <Text style={styles.note}>{shown.note}</Text>}
+          {reward.priceMinor !== null && (
+            <Text style={[styles.rewardCost, styles.priceLine]}>{formatPrice(priceWithTax(reward.priceMinor, reward.taxable, taxPercent), currencySymbol)}</Text>
+          )}
           <View style={styles.costRow}>
             <CoinIcon size={iconSize.sm} color={colors.done} filled />
-            <Text style={styles.rewardCost}>
-              {[
-                reward.priceMinor !== null ? formatPrice(priceWithTax(reward.priceMinor, reward.taxable, taxPercent), currencySymbol) : null,
-                formatCoins(reward.cost),
-              ].filter(Boolean).join(' · ')}
-            </Text>
+            <Text style={styles.rewardCost}>{formatCoins(reward.cost)}</Text>
           </View>
           {pace && <Text style={styles.hint}>{sentence(pace)}</Text>}
           {reward.claimEveryDays && !reward.oneTime && <Text style={styles.hint}>{describeClaimLimit(reward.claimEveryDays)}</Text>}
@@ -1103,11 +1101,12 @@ export function RewardsScreen() {
           {isGoal && <TargetIcon size={iconSize.sm} color={colors.accent} />}
         </View>
         <Text style={styles.tileTitle} numberOfLines={3}>{shown.title}</Text>
+        {reward.priceMinor !== null && (
+          <Text style={[styles.rewardCost, styles.priceLine]}>{formatPrice(priceWithTax(reward.priceMinor, reward.taxable, taxPercent), currencySymbol)}</Text>
+        )}
         <View style={styles.costRow}>
           <CoinIcon size={iconSize.sm} color={colors.done} filled />
-          <Text style={styles.rewardCost}>
-            {[reward.priceMinor !== null ? formatPrice(priceWithTax(reward.priceMinor, reward.taxable, taxPercent), currencySymbol) : null, formatCoins(reward.cost)].filter(Boolean).join(' · ')}
-          </Text>
+          <Text style={styles.rewardCost}>{formatCoins(reward.cost)}</Text>
         </View>
         {status && <Text style={styles.hint}>{status}</Text>}
         {!resting && !affordable && (
@@ -1357,7 +1356,8 @@ export function RewardsScreen() {
                 <View key={idea.title} style={[styles.historyRow, i > 0 && styles.historyDivider]}>
                   <View style={styles.historyText}>
                     <Text style={styles.historyLabel}>{idea.title}</Text>
-                    <Text style={styles.historyMeta}>{`${idea.frequencyLabel} · ${formatCoins(idea.cost)}`}</Text>
+                    <Text style={styles.historyMeta}>{idea.frequencyLabel}</Text>
+                    <Text style={styles.historyMeta}>{formatCoins(idea.cost)}</Text>
                   </View>
                   <InlineAction
                     label="Add"
@@ -1393,8 +1393,9 @@ export function RewardsScreen() {
                       {taskContext(task) !== null && (
                         <Text style={styles.historyMeta}>{taskContext(task)}</Text>
                       )}
+                      <Text style={styles.historyMeta}>{`Moved ${task.postponeCount} times`}</Text>
                       <Text style={styles.historyMeta}>
-                        {`Moved ${task.postponeCount} times · +${formatCoins(bountyCoinsFor({ ...task, bountyPushes: 0 }))} extra when done`}
+                        {`+${formatCoins(bountyCoinsFor({ ...task, bountyPushes: 0 }))} extra when done`}
                       </Text>
                     </View>
                     <InlineAction
@@ -1440,7 +1441,7 @@ export function RewardsScreen() {
 
         {hasLists && (
           <>
-            <Text style={styles.sectionHeader}>{list ? `From ${list.title}${listItems.length > 0 ? ` · ${listItems.length}` : ''}` : 'From a project'}</Text>
+            <Text style={styles.sectionHeader}>{list ? `From ${list.title}` : 'From a project'}</Text>
             {list === null ? (
               <View style={styles.listPrompt}>
                 <Text style={styles.sectionHint}>
@@ -1483,9 +1484,9 @@ export function RewardsScreen() {
               >
                 <View style={styles.historyText}>
                   <Text style={styles.historyLabel}>{entry.label || kindLabel(entry)}</Text>
-                  <Text style={styles.historyMeta}>
-                    {[kindLabel(entry), format(parseISO(entry.at), `MMM d, ${timeToken}`), savedNote(entry)].filter(Boolean).join(' · ')}
-                  </Text>
+                  {/* Kind and time are a short byline; the savings share is its own fact. */}
+                  <Text style={styles.historyMeta}>{`${kindLabel(entry)} · ${format(parseISO(entry.at), `MMM d, ${timeToken}`)}`}</Text>
+                  {savedNote(entry) !== null && <Text style={styles.historyMeta}>{savedNote(entry)}</Text>}
                 </View>
                 <View style={styles.amountRow}>
                   <CoinIcon size={iconSize.sm} color={colors.done} filled />
@@ -1673,6 +1674,8 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   guardActions: { marginTop: spacing.xs },
   costRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginTop: spacing.xxs },
   rewardCost: { color: colors.textSecondary, fontSize: font.sm },
+  // A dollar price on its own line, above the coins (costRow).
+  priceLine: { marginTop: spacing.xxs },
   amountRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   input: {
     color: colors.text,
