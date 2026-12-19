@@ -289,6 +289,37 @@ export function peopleAfterWith(line: string, people: readonly PersonToken[]): s
   return peopleNamedInTitle(line.slice(marker.index + marker[0].length), people);
 }
 
+// A word that makes a name part of the title's sentence: "dinner for Tessa",
+// "drive to Gideon's", "lunch with @gideon", "lunch w/@gideon".
+const NAME_LEAD_IN = /(?<![a-z0-9])(?:for|to|with|w\/)\s*$/i;
+// What joins a second name to the first in "with @gideon and @tessa".
+const NAME_JOINER = /^\s*(?:,|,?\s*(?:and|&))\s*$/i;
+const POSSESSIVE = /^['\u2019]s(?![a-z0-9])/i;
+
+/**
+ * Which "@name" spans of an event line stay in its title as the person's name.
+ * The person is linked either way (the event card lists them under "With"), so
+ * an "@name" that only says who is there ("Watch TV @bylila") leaves the title,
+ * and one the sentence needs stays: after "for", "to", "with" or "w/" (and the
+ * names chained on with "and" or a comma), or before "'s". Spans are
+ * `[start, end]` of the "@" through the name, in `body`, in line order.
+ */
+export function mentionSpansKeptInTitle(body: string, spans: readonly [number, number][]): Set<string> {
+  const kept = new Set<string>();
+  let previous: [number, number] | null = null;
+  for (const span of [...spans].sort((a, b) => a[0] - b[0])) {
+    const [start, end] = span;
+    const joined = previous !== null
+      && kept.has(previous.join(':'))
+      && NAME_JOINER.test(body.slice(previous[1], start));
+    if (joined || NAME_LEAD_IN.test(body.slice(0, start)) || POSSESSIVE.test(body.slice(end))) {
+      kept.add(span.join(':'));
+    }
+    previous = span;
+  }
+  return kept;
+}
+
 // ---- the card's other chips, typed as trailing clauses ----
 // "walking", "by transit", "10 min early", "from home", "in Work calendar",
 // "show as free". Each is a suffix like the alert, and each has to name
@@ -605,19 +636,26 @@ export function parseQuickEvent(
     if (held) held.push(m.personId);
     else bySpan.set(k, [m.personId]);
   }
+  const mentionEdits: { start: number; end: number; text: string; key: string }[] = [];
   for (const [k, ids] of bySpan) {
     const [start, end] = k.split(':').map(Number);
     const token = body.slice(start + 1, end);
     // One person: their name. A group: the word typed, since it names several.
     const name = ids.length === 1 ? opts.nameOf(ids[0]) ?? token : token;
-    spans.push({ start, end, text: name });
+    mentionEdits.push({ start, end, text: name, key: k });
   }
-  spans.sort((a, b) => b.start - a.start);
-  let title = body;
-  for (const span of spans) {
-    title = title.slice(0, span.start) + span.text + title.slice(span.end);
-  }
-  title = title.replace(/\s+/g, ' ').trim().replace(/[\s,;:.-]+$/, '');
+  // A mention the sentence doesn't need is dropped from the title; the person
+  // is still linked. Unless that would empty the title.
+  const keptInTitle = mentionSpansKeptInTitle(body, mentionEdits.map(m => [m.start, m.end]));
+  const titleFrom = (extra: { start: number; end: number; text: string }[]) => {
+    let out = body;
+    for (const span of [...spans, ...extra].sort((a, b) => b.start - a.start)) {
+      out = out.slice(0, span.start) + span.text + out.slice(span.end);
+    }
+    return out.replace(/\s+/g, ' ').trim().replace(/[\s,;:.-]+$/, '');
+  };
+  let title = titleFrom(mentionEdits.map(m => (keptInTitle.has(m.key) ? m : { ...m, text: '' })));
+  if (!title) title = titleFrom(mentionEdits);
 
   const schedule = parsed?.schedule;
   const day = schedule?.dueDate ?? null;

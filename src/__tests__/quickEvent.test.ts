@@ -1,4 +1,4 @@
-import { alertRelativeOffset, describeEventRepeat, describeEventRepeatShort, eventRepeatPresetKey, EVENT_REPEAT_PRESETS, eventMarkerText, parseClockRange, parseLengthClause, parseAlertClause, parseArriveClause, parseAvailabilityClause, parseCalendarClause, parseNotesClause, parseOriginClause, parseQuickEvent, parseTravelClause } from '../utils/quickEvent';
+import { alertRelativeOffset, describeEventRepeat, describeEventRepeatShort, eventRepeatPresetKey, EVENT_REPEAT_PRESETS, eventMarkerText, parseClockRange, parseLengthClause, parseAlertClause, parseArriveClause, parseAvailabilityClause, parseCalendarClause, parseNotesClause, parseOriginClause, mentionSpansKeptInTitle, parseQuickEvent, parseTravelClause } from '../utils/quickEvent';
 import { findAmbiguousMention } from '../utils/parseTaskInput';
 
 jest.mock('../store/useSettingsStore', () => ({
@@ -130,6 +130,40 @@ describe('parseQuickEvent', () => {
     expect(draft.title).toBe('coffee');
     expect(draft.start).toEqual(new Date(2026, 8, 25, 15, 0));
     expect(draft.scheduled).toBe(false);
+  });
+
+  describe('an @name in the title', () => {
+    it('is dropped from the title when it only says who is there, and still links them', () => {
+      const draft = parseQuickEvent('Watch TV @gideon', opts);
+      expect(draft.title).toBe('Watch TV');
+      expect(draft.personIds).toEqual(['p1']);
+      expect(parseQuickEvent('Watch TV @gideon sat 12pm', opts).title).toBe('Watch TV');
+    });
+
+    it.each([
+      ['dinner for @gideon', 'dinner for Gideon'],
+      ['drive to @gideon', 'drive to Gideon'],
+      ['lunch with @gideon', 'lunch with Gideon'],
+      ['lunch w/@gideon', 'lunch w/Gideon'],
+      ['beach with @gideon, @tessa', 'beach with Gideon, Tessa'],
+    ])('stays in "%s"', (line, title) => {
+      expect(parseQuickEvent(line, opts).title).toBe(title);
+    });
+
+    it("keeps a name followed by 's", () => {
+      const body = "@eye q's birthday";
+      expect(mentionSpansKeptInTitle(body, [[0, 6]]).size).toBe(1);
+      expect(mentionSpansKeptInTitle('Watch TV @eye q', [[9, 15]]).size).toBe(0);
+    });
+
+    it('drops a name that is not joined to a lead-in', () => {
+      expect(parseQuickEvent('Watch TV @gideon and @tessa', opts).title).toBe('Watch TV and');
+      expect(parseQuickEvent('Watch TV @gideon and @tessa', opts).personIds).toEqual(['p1', 'p2']);
+    });
+
+    it('keeps the name when dropping it would leave no title', () => {
+      expect(parseQuickEvent('@gideon', opts).title).toBe('Gideon');
+    });
   });
 
   it('leaves an unknown @token as typed and links nobody', () => {
