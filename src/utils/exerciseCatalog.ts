@@ -2,6 +2,7 @@ import type { Exercise, ExerciseEquipment, MuscleGroup } from '../types';
 import { EXERCISE_LIBRARY, libraryExercise, type LibraryExercise } from './exerciseLibrary';
 import { EQUIPMENT_LABELS, EXERCISE_EQUIPMENT, MUSCLE_GROUPS, MUSCLE_LABELS, equipmentGroup, machineParent, type EquipmentGroup } from './workoutData';
 import { scoreSubstring } from './ranges';
+import { MIN_SIMILAR_LENGTH, isSingleTransposition, withinOneEdit } from './textSimilar';
 
 /**
  * The exercises the person can pick from: the built-in library with their own
@@ -163,6 +164,33 @@ function wordScore(text: string, word: string): { score: number; ranges: [number
   for (const singular of singularForms(word)) {
     const again = wordScore(text, singular);
     if (again.score > 0) return again;
+  }
+  return typoScore(text, word);
+}
+
+/** Under every literal and punctuation-free hit (90 and up), so a typo never outranks what was typed right. */
+const TYPO_SCORE = 60;
+
+/**
+ * A misspelled word ("chesr", "benhc", "squt") matching a word of the text: one
+ * letter wrong, missing, extra or swapped, either the whole word or just the
+ * start of a longer one, since the search runs as the person types. Bounded at
+ * one edit and four letters (`textSimilar.ts` says why a looser bound collides),
+ * and run only after every exact kind of match has missed, so it never changes
+ * what a correct search finds. Not the scattered-letters match this file
+ * refuses above: the letters here have to be nearly the word, in order and
+ * together.
+ */
+function typoScore(text: string, word: string): { score: number; ranges: [number, number][] } {
+  const w = word.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  if (w.length < MIN_SIMILAR_LENGTH || !/^[a-z]+$/.test(w)) return { score: 0, ranges: [] };
+  const close = (a: string) => withinOneEdit(a, w) || isSingleTransposition(a, w);
+  for (const m of text.matchAll(/[\p{L}\p{N}]+/gu)) {
+    const token = m[0].toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const start = m.index ?? 0;
+    if (close(token) || (token.length > w.length && close(token.slice(0, w.length)))) {
+      return { score: TYPO_SCORE, ranges: [[start, start + m[0].length]] };
+    }
   }
   return { score: 0, ranges: [] };
 }
