@@ -16,6 +16,8 @@ interface Props {
   onSkip?: () => void;
   /** Records a miss. Moves to the next date when `onSkip` is also given (the task repeats), otherwise closes the task. */
   onMiss?: () => void;
+  /** Completes the task as usual but writes no dose or meal to the logs. Omitted when ticking it would log nothing. */
+  onCompleteWithoutLogging?: () => void;
   /** Completes the occurrence with no coins and no streak change. Omitted for a task only its own record can complete. */
   onSomeoneElse?: () => void;
   /** A target's current count, when it has one to take a unit off of. Omit it (or pass 0) and the row is hidden. */
@@ -60,7 +62,7 @@ const SEP = border.sm;
  * that doesn't repeat has no next date to skip to, so it gets Mark missed
  * (which closes it) and the third.
  */
-export function CompletionOptionsMenu({ visible, anchor, nextDateLabel, onSkip, onMiss, onSomeoneElse, takeOffCount, onTakeOff, onNextStep, onPrevStep, onEndChain, onDuplicate, onDiscuss, onClose }: Props) {
+export function CompletionOptionsMenu({ visible, anchor, nextDateLabel, onSkip, onMiss, onCompleteWithoutLogging, onSomeoneElse, takeOffCount, onTakeOff, onNextStep, onPrevStep, onEndChain, onDuplicate, onDiscuss, onClose }: Props) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const card = useCardSheet();
@@ -72,6 +74,9 @@ export function CompletionOptionsMenu({ visible, anchor, nextDateLabel, onSkip, 
   const rows: MenuRow[] = [];
   if (onTakeOff && takeOffCount) {
     rows.push({ key: 'takeOff', icon: 'remove-circle-outline', label: 'Take one off', detail: `Goes from ${takeOffCount} to ${takeOffCount - 1}.`, feedback: haptics.impactMedium, onPress: onTakeOff });
+  }
+  if (onCompleteWithoutLogging) {
+    rows.push({ key: 'withoutLogging', icon: 'checkmark-done-outline', label: 'Complete without logging', detail: 'Checks it off. Nothing is added to your logs.', feedback: haptics.impactMedium, onPress: onCompleteWithoutLogging });
   }
   if (onSkip) {
     rows.push({ key: 'skip', icon: 'play-skip-forward-outline', label: 'Skip this time', detail: `Moves to ${moveTarget}. Nothing is recorded.`, feedback: haptics.tap, onPress: onSkip });
