@@ -23126,6 +23126,18 @@ describe('a task that records a dose', () => {
     });
   });
 
+  it('completes without recording the dose when told to skip the logs', () => {
+    useTaskStore.setState({
+      tasks: [makeTask({
+        id: 't1', title: 'Take the tablets',
+        medicationName: 'Sertraline', medicationAmount: 50, medicationUnit: 'mg',
+      })],
+    });
+    useTaskStore.getState().completeTask('t1', { skipLogs: true });
+    expect(useTaskStore.getState().tasks.find(t => t.id === 't1')?.completed).toBe(true);
+    expect(useMedicationStore.getState().logs).toHaveLength(0);
+  });
+
   it('records a dose of each medicine taken together, and takes them all back on uncheck', () => {
     useTaskStore.setState({
       tasks: [makeTask({

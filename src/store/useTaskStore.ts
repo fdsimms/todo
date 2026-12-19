@@ -2371,6 +2371,14 @@ interface TaskStore extends UndoHistoryActions {
      */
     swept?: boolean;
     /**
+     * The person finished the task without logging what it would log: no dose
+     * in the medication log, no saved meal or "what did you eat" sheet. Set by
+     * "Complete without logging" in the checkbox's hold menu, for the dose or
+     * meal that was skipped or already recorded another way. Everything else
+     * about the completion (streak, coins, the next occurrence) is ordinary.
+     */
+    skipLogs?: boolean;
+    /**
      * Which food of each either/or in the task's saved meal was had
      * (`savedMealChoice.ts`), from a chip tapped on the row. Without an answer
      * for every choice the tick logs nothing by itself and falls through to
@@ -5101,7 +5109,7 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
       // A target records one dose per unit logged, so its extras are left out:
       // `uncompleteTask` takes back only the last of those, which would strand the
       // others' doses. Every other task records its main dose and its extras.
-      const completedDoses = options?.missed || options?.swept
+      const completedDoses = options?.missed || options?.swept || options?.skipLogs
         ? []
         : isQuotaTask(task) ? [medicationFor(task)].filter(d => d !== null) : medicationsFor(task);
       if (completedDoses.length > 0) {
@@ -5277,7 +5285,7 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
     // same reason mealSlotDrift withholds the chain once it is under way.
     // Never on a miss, matching the cook pairing above: a missed deadline did
     // not feed anybody.
-    if (!missed && !options?.swept) {
+    if (!missed && !options?.swept && !options?.skipLogs) {
       // A cook task's tick says the food is made, not eaten, so it asks
       // nothing: the Eat step or the meal's own Log button does, later.
       const eatenEntryId = generatedSourceOf(task, 'mealCook') ? null : cookedEntryId;

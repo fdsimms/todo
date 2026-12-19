@@ -334,7 +334,7 @@ const EMPTY_RECIPES: Recipe[] = [];
 const EMPTY_ITEM_PRODUCTS: ItemProduct[] = [];
 
 /** What `completeTask` records instead of an ordinary completion, for a send-off that plays the same animation. */
-type CompletionOutcome = { missed?: boolean; missChain?: boolean; byOther?: boolean };
+type CompletionOutcome = { missed?: boolean; missChain?: boolean; byOther?: boolean; skipLogs?: boolean };
 
 interface Props {
   task: Task;
@@ -2985,6 +2985,11 @@ const TaskItemRow = React.memo(function TaskItem({
 
   const handleSomeoneElse = () => {
     void runCompletion(undefined, undefined, { byOther: true });
+  };
+
+  // An ordinary completion that writes nothing to the medication or food log.
+  const handleCompleteWithoutLogging = () => {
+    void runCompletion(undefined, undefined, { skipLogs: true });
   };
 
   const handleTemplateLink = () => {
@@ -6267,6 +6272,10 @@ const TaskItemRow = React.memo(function TaskItem({
     onSkip: completionMenuRepeats ? () => { skipNextRecurrence(task.id); afterCompletionMenuChoice(); } : undefined,
     onMiss: canMiss ? () => handleMiss() : undefined,
     onSomeoneElse: isAnsweredByRecord(task) ? undefined : handleSomeoneElse,
+    // Offered only where the tick would log something, which the row's chips already say.
+    onCompleteWithoutLogging: logChips.length > 0 && !isQuota && !isAnsweredByRecord(task)
+      ? handleCompleteWithoutLogging
+      : undefined,
     takeOffCount: meterInteractive && task.progressCount > 0 ? task.progressCount : undefined,
     onTakeOff: handleQuotaUndo,
     onNextStep: chainStep && chainStepIndex < task.chainItems.length - 1
@@ -6306,6 +6315,7 @@ const TaskItemRow = React.memo(function TaskItem({
           ...(completionActions.takeOffCount ? [pointerMenuItem('takeOff', 'Take One Off', 'minus.circle')] : []),
           ...(completionActions.onSkip ? [pointerMenuItem('skip', 'Skip This Time', 'forward.end')] : []),
           ...(completionActions.onMiss ? [pointerMenuItem('miss', 'Mark Missed', 'xmark.circle')] : []),
+          ...(completionActions.onCompleteWithoutLogging ? [pointerMenuItem('completeWithoutLogging', 'Complete Without Logging', 'checkmark.circle.badge.xmark')] : []),
           ...(completionActions.onSomeoneElse ? [pointerMenuItem('someoneElse', 'Someone Else Did It', 'person.2')] : []),
           ...(completionActions.onNextStep ? [pointerMenuItem('nextStep', 'Skip to the Next Step', 'forward')] : []),
           ...(completionActions.onPrevStep ? [pointerMenuItem('prevStep', 'Back a Step', 'backward')] : []),
@@ -6337,6 +6347,7 @@ const TaskItemRow = React.memo(function TaskItem({
       case 'takeOff': completionActions.onTakeOff(); return;
       case 'skip': completionActions.onSkip?.(); return;
       case 'miss': completionActions.onMiss?.(); return;
+      case 'completeWithoutLogging': completionActions.onCompleteWithoutLogging?.(); return;
       case 'someoneElse': completionActions.onSomeoneElse?.(); return;
       case 'nextStep': completionActions.onNextStep?.(); return;
       case 'prevStep': completionActions.onPrevStep?.(); return;
@@ -6950,13 +6961,16 @@ const makeStyles = (colors: Colors, trayRaised: boolean) => {
   // site. Fixed to the border's own width rather than animated, and pinned
   // to the true outer edge on every side (unlike quotaFill, which only does
   // that left/right) since it's covering the border ring itself, not racing
-  // the water line.
+  // the water line. It runs 1pt up into the fill rather than butting against
+  // its bottom edge: two abutting views meet on a fractional pixel (the circle
+  // is scaled and the fill's edge is a percentage), and the antialiased seam
+  // let the row's background show as a dark line under the fill.
   quotaFillCap: {
     position: 'absolute',
     left: -border.md,
     right: -border.md,
     bottom: -border.md,
-    height: border.md,
+    height: border.md + 1,
     borderRadius: 0,
   },
   // The pace line: same full-width, edge-to-edge treatment as quotaFill so it
