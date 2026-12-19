@@ -1786,7 +1786,8 @@ export function WorkoutModeScreen() {
                 <View style={styles.adds}>
                   <InlineAction icon="add" label={isComplexKind(kind) ? 'Add round' : 'Add set'} onPress={() => addSet(viewed)} />
                 </View>
-                {viewedGroup[viewedGroup.length - 1]?.exerciseId === viewed.exerciseId && (
+                {viewedGroup[viewedGroup.length - 1]?.exerciseId === viewed.exerciseId
+                  && viewedGroup.every(e => e.sets.every(s => s.completedAt !== null)) && (
                   <MarkDoneButton
                     label={viewedGroup.length > 1 ? 'Mark superset done' : 'Mark done'}
                     onPress={() => setMarkedDone(viewed.exerciseId, true)}
