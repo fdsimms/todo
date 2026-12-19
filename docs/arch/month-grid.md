@@ -47,10 +47,19 @@ completions, which made it read as one more task list. What it does now:
   turns the month (the week, collapsed); on the Day, 3 Day and Week views it moves a day, three days or a
   week, header and hours together; on the month's day list under the grid it moves the selected day.
   Schedule doesn't page. The neighbors (`PagerTrack`, `renderGridNeighbor`, `renderBodyNeighbor`) are
-  drawn only once a touch has moved sideways, from the same data as the page they become, and are never
-  touchable. The offset stays a full page until the screen has drawn the new one (`pageKey` changes),
-  then goes to zero under it, so nothing jumps and a half-turned page is never left parked. What a
-  release does is `pageTurnFor` (`src/utils/pagePager.ts`). The pager claims a drag only once it is
+  drawn from the same data as the page they become, are never touchable, and **stay mounted** a beat
+  after a view opens (`ARM_DELAY_MS`), so a swipe never mounts them mid-drag (that stalled the JS thread
+  as the finger moved, and a neighbor that had just mounted had not measured yet, which showed as a
+  blank or half-laid-out page sliding in). Pages sit on one strip and never move on it: page `n` is drawn
+  at `n` widths and the strip's offset goes to `-n` widths, so a turn is the slide, then the screen's
+  period and the pager's `page` changing in one commit. **The offset is never reset to zero**: resetting
+  it raced the commit that swapped the page in and showed one frame of the wrong page (the header
+  flashing or going missing). Each page is keyed by its place on the strip, so a neighbor becomes the
+  page showing as the same mounted instance, and the neighbor and the page showing must render the same
+  tree shape (`renderBodyNeighbor` mirrors the Day and 3 Day bodies child for child); a different shape
+  remounts it at the turn. The header's arrows slide the page the same way (`PagePager.turn`, falling back to
+  an immediate change when the neighbors aren't drawn yet). What a release does is `pageTurnFor`
+  (`src/utils/pagePager.ts`). The pager claims a drag only once it is
   clearly sideways, in the bubble phase, so the timelines' long-press drags (which claim in the
   capture phase) and the vertical scroll keep theirs, and it is off while a timeline drag is live.
   The tasks are bucketed a page past the days shown (`PAGE_MARGIN_DAYS`, a month for the month grid) so

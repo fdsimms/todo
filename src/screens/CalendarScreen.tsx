@@ -771,9 +771,13 @@ export function CalendarScreen() {
     }
   };
 
+  // The arrows slide the page the way a swipe does when its neighbors are
+  // drawn, and change the period at once when they aren't (just after a view
+  // switch) or Schedule is showing.
   const tapPeriod = (direction: 1 | -1) => {
     haptics.tap();
-    pagePeriod(direction);
+    const pager = viewMode === 'month' ? gridPager : viewMode === 'schedule' ? null : detailPager;
+    if (!pager?.turn(direction)) pagePeriod(direction);
   };
 
   // SegmentedControl taps its own haptic.
@@ -1182,6 +1186,7 @@ export function CalendarScreen() {
   // timeline drag is live, which owns sideways moves in 3 Day and Week.
   const detailPager = usePagePager({
     enabled: viewMode !== 'schedule' && !timelineDragging,
+    pages: viewMode !== 'schedule',
     onPrev: () => (viewMode === 'month' ? stepDay(-1) : pagePeriod(-1)),
     onNext: () => (viewMode === 'month' ? stepDay(1) : pagePeriod(1)),
     pageKey: `${viewMode}:${selectedKey}`,
@@ -1284,16 +1289,20 @@ export function CalendarScreen() {
   const renderBodyNeighbor = (offset: -1 | 1) => {
     if (multiDay) {
       const columns = columnsFor(addDays(multiDayFirst, offset * multiDayCount));
+      // The same tree as the page showing (`View key={viewMode}`, then the
+      // timeline), so the turn that makes this the page showing keeps its instance.
       return (
-        <MultiDayTimeline
-          columns={columns}
-          narrow={viewMode === 'week'}
-          use24Hour={use24Hour}
-          eventColor={eventColorIn(columns)}
-          onPressEvent={NOOP}
-          onPressTask={NOOP}
-          onToggleTask={NOOP}
-        />
+        <View key={viewMode}>
+          <MultiDayTimeline
+            columns={columns}
+            narrow={viewMode === 'week'}
+            use24Hour={use24Hour}
+            eventColor={eventColorIn(columns)}
+            onPressEvent={NOOP}
+            onPressTask={NOOP}
+            onToggleTask={NOOP}
+          />
+        </View>
       );
     }
     const key = dayKeyOf(addDays(selectedDate, offset));
@@ -1307,22 +1316,27 @@ export function CalendarScreen() {
       mergeDuplicates: mergeDuplicateEvents,
     });
     const untimed = untimedLinkFor(key, timeline.unplaced.filter(t => !t.completed).length);
+    // The same four children as the page showing, in the same order, so the
+    // turn that makes this the page showing keeps its instance.
     return (
       <>
         {renderNotes(extras.get(key), false)}
-        <DayTimeline
-          dayKey={key}
-          dayStart={dayEvents.start}
-          timeline={timeline}
-          meals={extras.get(key)?.meals ?? NO_MEALS}
-          busyKnown={dayEvents.known}
-          tripOnly={dayEvents.tripOnly}
-          use24Hour={use24Hour}
-          nowMinutes={nowMinutesOn(key, dayEvents.start)}
-          onPressTask={NOOP}
-          onToggleTask={NOOP}
-          eventColor={timelineEventColor}
-        />
+        {null}
+        <View>
+          <DayTimeline
+            dayKey={key}
+            dayStart={dayEvents.start}
+            timeline={timeline}
+            meals={extras.get(key)?.meals ?? NO_MEALS}
+            busyKnown={dayEvents.known}
+            tripOnly={dayEvents.tripOnly}
+            use24Hour={use24Hour}
+            nowMinutes={nowMinutesOn(key, dayEvents.start)}
+            onPressTask={NOOP}
+            onToggleTask={NOOP}
+            eventColor={timelineEventColor}
+          />
+        </View>
         {untimed && (
           <View style={styles.dayBody}>
             <UntimedRow link={untimed} />
