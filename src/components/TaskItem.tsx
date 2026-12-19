@@ -6932,13 +6932,16 @@ const makeStyles = (colors: Colors, trayRaised: boolean) => {
   // site. Fixed to the border's own width rather than animated, and pinned
   // to the true outer edge on every side (unlike quotaFill, which only does
   // that left/right) since it's covering the border ring itself, not racing
-  // the water line.
+  // the water line. It runs 1pt up into the fill rather than butting against
+  // its bottom edge: two abutting views meet on a fractional pixel (the circle
+  // is scaled and the fill's edge is a percentage), and the antialiased seam
+  // let the row's background show as a dark line under the fill.
   quotaFillCap: {
     position: 'absolute',
     left: -border.md,
     right: -border.md,
     bottom: -border.md,
-    height: border.md,
+    height: border.md + 1,
     borderRadius: 0,
   },
   // The pace line: same full-width, edge-to-edge treatment as quotaFill so it
