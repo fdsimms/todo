@@ -4,6 +4,7 @@ import {
   recordmendationsListenTitle,
   recordmendationsPickSourceId,
   recordmendationsPickTitle,
+  recordmendationsRowPills,
   recordmendationsSetupNeeded,
   recordmendationsStatusUrl,
   recordmendationsTaskDayKey,
@@ -93,5 +94,34 @@ describe('recordmendationsSetupNeeded', () => {
     expect(recordmendationsSetupNeeded('', true)).toBe(true);
     expect(recordmendationsSetupNeeded('api.recordmendations.com', false)).toBe(true);
     expect(recordmendationsSetupNeeded('api.recordmendations.com', true)).toBe(false);
+  });
+});
+
+describe('recordmendationsRowPills', () => {
+  const today = { kind: 'album', title: 'In Rainbows', artist: 'Radiohead', from: 'Brittany', done: false, url: '' };
+  const us = { id: 'us', name: 'Us', today, pick: null };
+  const club = { id: 'club', name: 'Friday Club', today: { ...today, from: 'Sam' }, pick: null };
+
+  it('names the sender and no group when it is the only one', () => {
+    expect(recordmendationsRowPills(task('listen:2026-12-08:us'), snapshot([us]))).toEqual({ from: 'Brittany', group: null });
+  });
+
+  it('adds the group once there is more than one', () => {
+    expect(recordmendationsRowPills(task('listen:2026-12-08:club'), snapshot([us, club]))).toEqual({ from: 'Sam', group: 'Friday Club' });
+  });
+
+  it('leaves a pick row bare, since its title names the person or club', () => {
+    const picking = { ...club, pick: { forName: null, club: true } };
+    expect(recordmendationsRowPills(task('pick:2026-12-08:club'), snapshot([us, picking]))).toEqual({ from: null, group: null });
+  });
+
+  it('shows nothing without a read, for another day, or when the album has not arrived', () => {
+    expect(recordmendationsRowPills(task('listen:2026-12-08:us'), null)).toEqual({ from: null, group: null });
+    expect(recordmendationsRowPills(task('listen:2026-12-07:us'), snapshot([us]))).toEqual({ from: null, group: null });
+    expect(recordmendationsRowPills(task('listen:2026-12-08:us'), snapshot([{ ...us, today: null }]))).toEqual({ from: null, group: null });
+  });
+
+  it('skips a sender the server left blank', () => {
+    expect(recordmendationsRowPills(task('listen:2026-12-08:us'), snapshot([{ ...us, today: { ...today, from: '' } }]))).toEqual({ from: null, group: null });
   });
 });

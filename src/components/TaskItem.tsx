@@ -167,7 +167,7 @@ import { useWaniKaniStore } from '../store/useWaniKaniStore';
 import { isWaniKaniTaskReady } from '../utils/wanikaniTasks';
 import { useFrankiStore } from '../store/useFrankiStore';
 import { useRecordmendationsStore } from '../store/useRecordmendationsStore';
-import { isRecordmendationsTaskReady } from '../utils/recordmendationsTasks';
+import { isRecordmendationsTaskReady, recordmendationsRowPills } from '../utils/recordmendationsTasks';
 import { frankiRowMinutes, isFrankiTaskReady } from '../utils/frankiTasks';
 import { useRecipeStore } from '../store/useRecipeStore';
 import { recipeMap } from '../utils/recipeComponents';
@@ -1676,6 +1676,14 @@ const TaskItemRow = React.memo(function TaskItem({
   const isRecordmendationsTask = task.generatedKind === 'recordmendations';
   const recordmendationsReady = useRecordmendationsStore(s =>
     isRecordmendationsTask && !task.completed && isRecordmendationsTaskReady(task, s.snapshot)
+  );
+  // Who sent the album and which group, under a listen row. Strings out of the
+  // selectors, so a read that changes nothing re-renders nothing.
+  const recordmendationsFrom = useRecordmendationsStore(s =>
+    isRecordmendationsTask && !task.completed ? recordmendationsRowPills(task, s.snapshot).from : null
+  );
+  const recordmendationsGroup = useRecordmendationsStore(s =>
+    isRecordmendationsTask && !task.completed ? recordmendationsRowPills(task, s.snapshot).group : null
   );
   // "18 min studied today" under a Franki row, from the same read. A string
   // out of the selector, so a read that changes nothing re-renders nothing.
@@ -3667,7 +3675,7 @@ const TaskItemRow = React.memo(function TaskItem({
   // markers. The notes icon alone is a bare glyph, so it never takes a line
   // of its own (see `notesStayInTitle`).
   const penaltyLabel = penaltyChipLabel(task, penaltyShieldEnabled);
-  const hasOtherMeta = logChips.length > 0 || mealChoice !== null || penaltyLabel !== null || morning !== null || isQuota || supplyLabel !== null || timed || healthLabel !== null || mealSlot !== null || plannedMeals !== undefined || quietDays !== null || missingCount !== null || eventTaskContext !== null || onCallSwap !== null || windowActive || windowExpired || (showStreakChip && !nutrientRow) || isDrifting || bountyCoins > 0 || guardTitle !== null || waitingCount > 0 || !!blockerTitle || notNeeded || !!waitingPersonName || autoScheduled || scheduledIso !== null || lateLabel !== null || weatherWaitText !== null || slotInText !== null || reminderTimeLabel !== null || (travelNote !== null && travelOptions.length === 0) || frankiMinutes !== null || travelDisruption !== null || leavePrep !== null || hoursUnlockTime !== null || !!task.followUpTaskSourceTitle || (showGroup && groupTitle) || !!chainName || (showProject && projectTitle) || (showCategory && task.category) || subtaskCount > 0 || task.generatedKind === 'calendarReview' || task.generatedKind === 'eventDetails' || placeReminderLabel !== null;
+  const hasOtherMeta = logChips.length > 0 || mealChoice !== null || penaltyLabel !== null || morning !== null || isQuota || supplyLabel !== null || timed || healthLabel !== null || mealSlot !== null || plannedMeals !== undefined || quietDays !== null || missingCount !== null || eventTaskContext !== null || onCallSwap !== null || windowActive || windowExpired || (showStreakChip && !nutrientRow) || isDrifting || bountyCoins > 0 || guardTitle !== null || waitingCount > 0 || !!blockerTitle || notNeeded || !!waitingPersonName || autoScheduled || scheduledIso !== null || lateLabel !== null || weatherWaitText !== null || slotInText !== null || reminderTimeLabel !== null || (travelNote !== null && travelOptions.length === 0) || frankiMinutes !== null || recordmendationsFrom !== null || recordmendationsGroup !== null || travelDisruption !== null || leavePrep !== null || hoursUnlockTime !== null || !!task.followUpTaskSourceTitle || (showGroup && groupTitle) || !!chainName || (showProject && projectTitle) || (showCategory && task.category) || subtaskCount > 0 || task.generatedKind === 'calendarReview' || task.generatedKind === 'eventDetails' || placeReminderLabel !== null;
   const deadlineOnMeta = markersOnMeta && deadlineDays !== null;
   // A task the app wrote by itself says so on its row, in a tab on the card's
   // top-left corner (see `autoTab` in the styles). Only a small sparkle inside
@@ -4286,6 +4294,16 @@ const TaskItemRow = React.memo(function TaskItem({
           <Text style={styles.scheduledLabel} numberOfLines={1}>
             {frankiMinutes}
           </Text>
+        </View>
+      )}
+      {recordmendationsFrom !== null && (
+        <View style={styles.recordmendationsPill} accessibilityLabel={`From ${recordmendationsFrom}`}>
+          <Text style={styles.recordmendationsPillText} numberOfLines={1}>From {recordmendationsFrom}</Text>
+        </View>
+      )}
+      {recordmendationsGroup !== null && (
+        <View style={[styles.recordmendationsPill, styles.recordmendationsPillQuiet]} accessibilityLabel={`Group ${recordmendationsGroup}`}>
+          <Text style={[styles.recordmendationsPillText, styles.recordmendationsPillTextQuiet]} numberOfLines={1}>{recordmendationsGroup}</Text>
         </View>
       )}
       {travelNote !== null && travelOptions.length === 0 && (
@@ -7079,6 +7097,17 @@ const makeStyles = (colors: Colors, trayRaised: boolean) => {
   alarmChipCountdown: { color: colors.textSecondary, fontSize: font.xxs, fontWeight: fontWeight.medium, fontVariant: ['tabular-nums'] },
   alarmChipText: { color: colors.accentText, fontSize: font.xxs, fontWeight: fontWeight.semibold, fontVariant: ['tabular-nums'] },
   alarmChipTextNone: { color: colors.warningText },
+  // Recordmendations' sender and group: tinted like the alarm chip, the group's quieter.
+  recordmendationsPill: {
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xxs,
+    borderRadius: radius.full,
+    backgroundColor: colors.accentSubtle,
+    flexShrink: 1,
+  },
+  recordmendationsPillQuiet: { backgroundColor: colors.bgTertiary },
+  recordmendationsPillText: { color: colors.accentText, fontSize: font.xxs, fontWeight: fontWeight.semibold },
+  recordmendationsPillTextQuiet: { color: colors.textSecondary },
   metaChip: {
     flexDirection: 'row',
     alignItems: 'center',

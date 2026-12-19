@@ -125,6 +125,35 @@ export function recordmendationsKindWord(kind: string): string {
   return KIND_WORD[kind] ?? 'pick';
 }
 
+// ==== pills ====
+
+export interface RecordmendationsPills {
+  /** Who sent today's album, for the listen row. */
+  from: string | null;
+  /** The group's name, when the person is in more than one and so needs it to tell the rows apart. */
+  group: string | null;
+}
+
+const NO_PILLS: RecordmendationsPills = { from: null, group: null };
+
+/**
+ * The pills under a listen row. A pick row gets none: its title already names
+ * the person or the club. The group shows only when the read lists more than
+ * one, since the server doesn't say which are two-person groups and a lone
+ * group's name says nothing the row doesn't. Empty without a read, and for a
+ * row of another day than the one read.
+ */
+export function recordmendationsRowPills(task: Row, snapshot: RecordmendationsSnapshot | null): RecordmendationsPills {
+  const p = parts(task);
+  if (!snapshot || !p || p.kind !== 'listen' || p.dayKey !== snapshot.dayKey) return NO_PILLS;
+  const group = snapshot.groups.find(g => g.id === p.groupId);
+  if (!group?.today) return NO_PILLS;
+  return {
+    from: group.today.from.trim() || null,
+    group: snapshot.groups.length > 1 && group.name.trim() ? group.name.trim() : null,
+  };
+}
+
 // ==== readiness ====
 
 /**
