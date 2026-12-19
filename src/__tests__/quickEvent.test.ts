@@ -145,9 +145,14 @@ describe('parseQuickEvent', () => {
       ['drive to @gideon', 'drive to Gideon'],
       ['lunch with @gideon', 'lunch with Gideon'],
       ['lunch w/@gideon', 'lunch w/Gideon'],
+      ["@gideon's birthday", "Gideon's birthday"],
       ['beach with @gideon, @tessa', 'beach with Gideon, Tessa'],
     ])('stays in "%s"', (line, title) => {
       expect(parseQuickEvent(line, opts).title).toBe(title);
+    });
+
+    it("links the person named in \"@gideon's\"", () => {
+      expect(parseQuickEvent("@gideon's birthday", opts).personIds).toEqual(['p1']);
     });
 
     it("keeps a name followed by 's", () => {

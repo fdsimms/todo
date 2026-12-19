@@ -2127,6 +2127,27 @@ export interface AmbiguousMention {
 // can name several people.
 const PERSON_TOKEN_PATTERN = /(?<!\w)@([a-z][\w'-]*)/gi;
 
+// "@gideon's birthday": the token swallows the apostrophe, so the name is what
+// comes before it. Tried only when the whole token answers to nobody, so a name
+// that really ends in "'s" still wins.
+const POSSESSIVE_TOKEN = /^(.+)'s$/i;
+
+/**
+ * The name an "@token" answers to: the token as typed, or without a trailing "'s"
+ * when only that answers. `end` is where the mention stops, so the "'s" stays
+ * outside it ("@gideon" is the mention in "@gideon's").
+ */
+function mentionTarget(
+  m: RegExpMatchArray,
+  answers: (token: string) => boolean
+): { token: string; end: number } {
+  const full = m[1].toLowerCase();
+  const end = m.index! + m[0].length;
+  const stem = POSSESSIVE_TOKEN.exec(full)?.[1];
+  if (stem && !answers(full) && answers(stem)) return { token: stem, end: end - 2 };
+  return { token: full, end };
+}
+
 /**
  * The three ways a person answers to a token — full name, nickname, and the
  * first word of the name — indexed once per call so `matchPersonMentions` and
@@ -2324,13 +2345,13 @@ export function matchPersonMentions(
       mentions.push({ start: m.index, end: phrase.end, personId: phrase.ids[0] });
       continue;
     }
-    const token = m[1].toLowerCase();
+    const { token, end: tokenEnd } = mentionTarget(m, t => byName.has(t) || !!groupByName?.has(t));
     // Exact name, nickname or first word only. A prefix never resolves on its
     // own: it gets the suggestion row (`getMentionSuggestions`) instead, so a
     // half-typed name is a tap rather than a silent tag.
     const hits = byName.get(token);
     if (hits && hits.length === 1) {
-      mentions.push({ start: m.index, end: m.index + m[0].length, personId: hits[0] });
+      mentions.push({ start: m.index, end: tokenEnd, personId: hits[0] });
       continue;
     }
     // Two people answering to one token is left as literal text rather than
@@ -2348,9 +2369,8 @@ export function matchPersonMentions(
     if (!groupHits || groupHits.length !== 1) continue;
     const group = groupById!.get(groupHits[0]);
     if (!group) continue;
-    const end = m.index + m[0].length;
     for (const memberId of group.memberIds) {
-      mentions.push({ start: m.index, end, personId: memberId });
+      mentions.push({ start: m.index, end: tokenEnd, personId: memberId });
     }
   }
 
@@ -2386,12 +2406,12 @@ export function findAmbiguousMention(
   for (const m of input.matchAll(PERSON_TOKEN_PATTERN)) {
     if (m.index === undefined) continue;
     if (phraseAt(input, m.index, phrases)) continue; // a full name, already resolved
-    const token = m[1].toLowerCase();
+    const { token, end } = mentionTarget(m, t => byName.has(t));
     if (overrides[token]) continue;
     const hits = byName.get(token);
     if (hits) {
       if (hits.length > 1) {
-        return { start: m.index, end: m.index + m[0].length, token, candidates: toCandidates(hits) };
+        return { start: m.index, end, token, candidates: toCandidates(hits) };
       }
       continue;
     }
@@ -2725,11 +2745,10 @@ export function applyMentionOverrides(
   const extra: PersonMention[] = [];
   for (const m of input.matchAll(PERSON_TOKEN_PATTERN)) {
     if (m.index === undefined) continue;
-    const token = m[1].toLowerCase();
+    const { token, end } = mentionTarget(m, t => t in overrides);
     const personId = overrides[token];
     if (!personId) continue;
     const start = m.index;
-    const end = m.index + m[0].length;
     if (covered.has(`${start}-${end}`)) continue;
     extra.push({ start, end, personId });
   }
