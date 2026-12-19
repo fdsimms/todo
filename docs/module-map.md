@@ -128,6 +128,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/checkInRecording.ts` — StartCheckInInput, allowCheckInNotification, startCheckIn, cancelCheckInFor, answerCheckIn, askCheckIn
 - `src/utils/checkIns.ts` — CHECK_IN_ACTIONS, CHECK_IN_ANSWERS, answerLabel, answerForAction, CHECK_IN_WAIT_PRESETS, DEFAULT_FOOD_WAIT_MINUTES, DEFAULT_MEDICATION_WAIT_MINUTES, suggestedWaitMinutes, defaultWaitMinutes, formatWait, +5 more
 - `src/utils/chipUses.ts` — ChipUses, ChipUseKind, chipUseKey, bumpChipUses, rankByUse, parseChipUses, suggestExistingTags
+- `src/utils/claimRewardFromApp.ts` — claimRewardFromApp
 - `src/utils/clockTime.ts` — hhmmToDate, logicalDayStart, taskDayStart, carryClockTime, overdueDayCount, hhmmMinutes, effectiveWindowEndTime, formatHHMM, clockTimeToken, formatUntil, +2 more
 - `src/utils/cloudKitTransport.ts` — CLOUDKIT_SOURCE, isCloudKitSyncAvailable, cloudKitUnavailableReason, subscribeToCloudKitChanges, addCloudKitChangeListener, cloudKitChangeHandled, cloudKitTransport
 - `src/utils/coinBurst.ts` — BurstPiece, BURST_GRAVITY, burstPieces, burstOffset, burstOpacity
@@ -575,6 +576,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/reviewQueue.ts` — ReviewQueue, ReviewWaveState, REVIEW_WAVE_INITIAL_STATE, parseReviewWaveState, hourKeyOf, reviewQueueAt, reviewQueueDueAt, reviewHoldFields, reviewHeldUntil, ReviewWaveAction, +2 more
 - `src/utils/rewardGuard.ts` — GuardedSlip, canGuard, isGuardableHabit, guardingReward, planGuardedSlip, guardChargeSeed, claimedSince, guardedSlipPrompt, describeGuard
 - `src/utils/rewardSavings.ts` — GoalPlan, MIN_SAVINGS_SHARE, MAX_SAVINGS_SHARE, DEFAULT_SAVINGS_SHARE, GOAL_DATE_PRESETS, cleanSavingsShare, parseGoalPlan, serializeGoalPlan, activeGoalPlan, splitsEntry, +11 more
+- `src/utils/rewardSurfacing.ts` — MAX_FOOD_WORDS, MAX_FOOD_WORD_LENGTH, cleanFoodWords, parseFoodWordsInput, foodWordsInputText, foodWordsListProblem, foodWordsProblem, foodWordMatches, rewardForFood, FoodClaimOffer, +8 more
 - `src/utils/rewardUnlocks.ts` — DEFAULT_UNLOCK_SHARE, MIN_UNLOCK_SHARE, MAX_UNLOCK_SHARE, UNLOCK_SHARE_STEP, MAX_PLAY_HOURS, PLAY_EXTRA_MINUTES, cleanUnlockSharePct, cleanPlayMinutes, cleanIgnoreAfter, cleanIgnoreList, +41 more
 - `src/utils/rewardWishList.ts` — WISH_UNFILED, wishItemMatches, WishGroup, groupWishItems, wishListView
 - `src/utils/rewards.ts` — COINS_BY_EFFORT, STREAK_BONUS_EVERY, STREAK_BONUS_CAP, MAX_REWARD_COST, DIFFICULTY_MULTIPLIER, DIFFICULTY_SEGMENTS, DIFFICULTY_PICKER_SEGMENTS, DIFFICULTY_HINT, CoinSource, baseCoinsFor, +78 more
@@ -1016,6 +1018,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/hooks/useRestKey.ts` — useRestKey
 - `src/hooks/useRestTimer.ts` — useRestTimer, useRestChime
 - `src/hooks/useRetrySecrets.ts` — useRetrySecrets
+- `src/hooks/useRewardFunds.ts` — useRewardFunds
 - `src/hooks/useRouteArrival.ts` — useRouteArrival
 - `src/hooks/useRowClock.ts` — useRowClock
 - `src/hooks/useRowSelection.ts` — useRowSelection

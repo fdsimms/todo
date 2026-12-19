@@ -219,4 +219,12 @@ export interface Reward {
    * from a wish list item has none, since the item is what is shown.
    */
   glyph: string | null;
+  /**
+   * Words that, in the name of a food logged in the app, ask whether to claim
+   * this reward ("brownie" for "A dessert"). Lowercase, empty for none. Never
+   * set on a one-time or wish list reward, which are bought once rather than
+   * had. Matching is `rewardForFood` (`src/utils/rewardSurfacing.ts`); the ask
+   * only offers the claim, and nothing is spent unless the person taps it.
+   */
+  foodWords: string[];
 }

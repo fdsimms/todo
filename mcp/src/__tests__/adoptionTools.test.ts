@@ -43,6 +43,8 @@ function fakeReplica(opts: {
   unlocks?: unknown[];
   goal?: { id: string; planFor?: string };
   savedMeals?: unknown[];
+  rewardRows?: unknown[];
+  foodEntries?: number;
 } = {}): Replica {
   return {
     tasks: () => opts.tasks ?? [],
@@ -53,7 +55,8 @@ function fakeReplica(opts: {
       rewardGoalId: opts.goal?.id ?? null,
       rewardGoalPlan: opts.goal?.planFor ? { rewardId: opts.goal.planFor, sharePct: 50, by: null, since: '2026-10-01T00:00:00.000Z', deposit: 0 } : null,
     }),
-    rewardState: () => ({ entries: [], rewards: [], unlocks: opts.unlocks ?? [] }),
+    rewardState: () => ({ entries: [], rewards: opts.rewardRows ?? [], unlocks: opts.unlocks ?? [] }),
+    foodLogEntries: () => Array.from({ length: opts.foodEntries ?? 0 }, () => ({ slot: 'snack', dayKey: '2026-10-04' })),
     recipes: () => opts.recipeRows ?? Array.from({ length: opts.recipes ?? 0 }, () => ({ name: 'Recipe', blanks: [], ingredients: [] })),
     mealPlan: () => Array.from({ length: opts.planned ?? 0 }),
     todayKey: () => '2026-10-05',
@@ -260,6 +263,17 @@ describe('since: features that are new to the person', () => {
     expect(ids([plain, plain, plain])).toContain('meal_choices');
     expect(ids([plain, plain])).not.toContain('meal_choices');
     expect(ids([plain, plain, withChoice])).not.toContain('meal_choices');
+  });
+
+  it('suggests food words while food is logged and no repeatable reward names one', () => {
+    const ids = (opts: Parameters<typeof fakeReplica>[0]) =>
+      unusedFeatures(fakeReplica(opts), { since: '2026-12-19', limit: 20 }).suggestions.map(s => s.id);
+    const dessert = { oneTime: false, taskId: null, foodWords: [] as string[] };
+    expect(ids({ rewards: true, rewardRows: [dessert], foodEntries: 20 })).toContain('reward_food_words');
+    expect(ids({ rewards: true, rewardRows: [{ ...dessert, foodWords: ['brownie'] }], foodEntries: 20 })).not.toContain('reward_food_words');
+    expect(ids({ rewards: true, rewardRows: [dessert], foodEntries: 3 })).not.toContain('reward_food_words');
+    expect(ids({ rewards: true, rewardRows: [{ ...dessert, oneTime: true }], foodEntries: 20 })).not.toContain('reward_food_words');
+    expect(ids({ rewards: false, rewardRows: [dessert], foodEntries: 20 })).not.toContain('reward_food_words');
   });
 
   it('suggests savings only for a goal with nothing set aside, and unlocks only while there are none', () => {

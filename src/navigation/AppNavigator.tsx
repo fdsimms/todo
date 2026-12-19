@@ -87,6 +87,7 @@ import { ReadyOfferBar } from '../components/ReadyOfferBar';
 import { TripDatePrompt } from '../components/TripDatePrompt';
 import { UseUpResolveSheet } from '../components/UseUpResolveSheet';
 import { FinishLeftoverPrompt } from '../components/FinishLeftoverPrompt';
+import { FoodRewardPrompt } from '../components/FoodRewardPrompt';
 import { LogMealPrompt } from '../components/LogMealPrompt';
 import { HealthWriteRefusedNotice } from '../components/HealthWriteRefusedNotice';
 import { LogMealEntrySheet } from '../components/LogMealEntrySheet';
@@ -534,6 +535,10 @@ const FLOATING_OVERLAYS = (
         inside NavigationContainer above, for the reasons noted there.) */}
     <FinishLeftoverPrompt />
     <LogMealPrompt />
+    {/* The ask after logging a food a reward names ("Claim A dessert?").
+        A food is logged from many sheets, so it lives here; it waits for
+        the logging sheet to close. See FoodRewardPrompt. */}
+    <FoodRewardPrompt />
     <HealthWriteRefusedNotice />
   </>
 );

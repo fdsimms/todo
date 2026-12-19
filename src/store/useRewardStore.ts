@@ -29,6 +29,7 @@ import {
   type RewardSourceTask,
 } from '../utils/rewards';
 import { canGuard, claimedSince, planGuardedSlip, type GuardedSlip } from '../utils/rewardGuard';
+import { cleanFoodWords } from '../utils/rewardSurfacing';
 import {
   activeGoalPlan,
   savedForEarn,
@@ -216,7 +217,7 @@ const ANNOUNCE_WINDOW_MS = 60_000;
 export const COIN_BURST_MS = 1500;
 
 /** The optional half of a reward, as the form edits it. */
-export type RewardDetails = Pick<Reward, 'linkUrl' | 'note' | 'oneTime' | 'taskId' | 'priceMinor' | 'taxable' | 'guardsTaskId' | 'claimEveryDays' | 'glyph'>;
+export type RewardDetails = Pick<Reward, 'linkUrl' | 'note' | 'oneTime' | 'taskId' | 'priceMinor' | 'taxable' | 'guardsTaskId' | 'claimEveryDays' | 'glyph' | 'foodWords'>;
 
 /** Blank text is no value, so a cleared field stores null rather than "". */
 function cleanText(text: string | null | undefined): string | null {
@@ -488,6 +489,7 @@ export const useRewardStore = create<RewardStore>((set, get) => {
         guardsTaskId: canGuard({ oneTime, taskId }) ? details?.guardsTaskId ?? null : null,
         claimEveryDays: cleanClaimLimit(details?.claimEveryDays, oneTime),
         glyph: cleanRewardGlyph(details?.glyph),
+        foodWords: cleanFoodWords(details?.foodWords, { oneTime, taskId }),
       };
       dbInsertReward(reward);
       set(s => ({ rewards: sortRewards([...s.rewards, reward]) }));
@@ -520,6 +522,8 @@ export const useRewardStore = create<RewardStore>((set, get) => {
         // Turning a reward one-time drops its limit, which it has no use for.
         claimEveryDays: cleanClaimLimit(patch.claimEveryDays !== undefined ? patch.claimEveryDays : current.claimEveryDays, oneTime),
         glyph: patch.glyph !== undefined ? cleanRewardGlyph(patch.glyph) : current.glyph,
+        // Turning a reward one-time drops its words: a log can't be the claim of a thing bought once.
+        foodWords: cleanFoodWords(patch.foodWords !== undefined ? patch.foodWords : current.foodWords, { oneTime, taskId }),
       };
       dbUpdateReward(next);
       set(s => ({ rewards: sortRewards(s.rewards.map(r => (r.id === id ? next : r))) }));

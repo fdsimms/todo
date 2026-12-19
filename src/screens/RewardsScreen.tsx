@@ -102,6 +102,10 @@ import type { CoinEntry, Reward, Task } from '../types';
 import { useListScrollToTop } from '../hooks/useListScrollToTop';
 import { ScrollToTopButton } from '../components/ScrollToTopButton';
 import { RewardWishList } from '../components/RewardWishList';
+import { FoodWordsField } from '../components/FoodWordsField';
+import { foodWordsInputText, foodWordsProblem, parseFoodWordsInput } from '../utils/rewardSurfacing';
+import { claimRewardFromApp } from '../utils/claimRewardFromApp';
+import { RewardGlyph } from '../components/RewardRow';
 import { ProgressBar } from '../components/ProgressBar';
 import { AnimatedNumber } from '../components/AnimatedNumber';
 import { HelpText } from '../components/HelpText';
@@ -115,7 +119,7 @@ import { GoalPlanSheet } from '../components/GoalPlanSheet';
 import { UnlocksSection } from '../components/UnlocksSection';
 import { useUnlockStore } from '../store/useUnlockStore';
 import { openExternalUrl } from '../utils/openExternalUrl';
-import { activeGoalPlan, describeGoalPace, describeSetback, savingsBalance, savingsNeededFor, spendingBalance, spendingPerDay } from '../utils/rewardSavings';
+import { activeGoalPlan, describeGoalPace, savingsBalance, savingsNeededFor, spendingBalance, spendingPerDay } from '../utils/rewardSavings';
 import { getLogicalToday } from '../utils/dateUtils';
 import { useClockTimeToken } from '../hooks/useClockTimeToken';
 import { HoverTouchable } from '../components/HoverTouchable';
@@ -173,26 +177,6 @@ type Draft =
 
 /** One-tap icons in the reward form. Anything else is typed into the field beside them. */
 const GLYPH_CHOICES = ['☕', '🍰', '🎮', '🍿', '🍕', '🛍️', '📚', '🎬'];
-
-/**
- * The picture on a reward: its emoji, or a gift icon on a tinted tile when it
- * has none. The emoji is sized as an icon, which is what a literal size is for.
- */
-function RewardGlyph({ reward, size, styles, colors }: {
-  reward: Reward;
-  size: number;
-  styles: ReturnType<typeof makeStyles>;
-  colors: Colors;
-}) {
-  if (reward.glyph) {
-    return <Text style={{ fontSize: size, lineHeight: Math.round(size * 1.25) }} accessible={false}>{reward.glyph}</Text>;
-  }
-  return (
-    <View style={[styles.glyphFallback, { width: size + spacing.sm, height: size + spacing.sm }]}>
-      <Ionicons name="gift-outline" size={Math.round(size * 0.6)} color={colors.accent} />
-    </View>
-  );
-}
 
 /** The footer row of a card that shows only part of its list. */
 function ShowMoreRow({ label, onPress, styles }: { label: string; onPress: () => void; styles: ReturnType<typeof makeStyles> }) {
@@ -383,6 +367,8 @@ export function RewardsScreen() {
   const savedLinks = useSavedLinks(kitchenEnabled, draft !== null);
   const [draftOneTime, setDraftOneTime] = useState(false);
   const [draftGlyph, setDraftGlyph] = useState('');
+  // "Ask when I log food" (Reward.foodWords), as typed: comma-separated.
+  const [draftFoodWords, setDraftFoodWords] = useState('');
   // "Limit claims" (Reward.claimEveryDays): a count and a unit, null count = no limit.
   const [limitCount, setLimitCount] = useState<number | null>(null);
   const [limitUnit, setLimitUnit] = useState<CadenceUnit>('weeks');
@@ -438,8 +424,14 @@ export function RewardsScreen() {
         return r?.taskId ? taskById.get(r.taskId) ?? null : null;
       })()
       : null;
+  // Another reward's words, so the field can say a word is taken (foodWordsProblem).
+  const foodWordsError = draftItem === null && !draftOneTime
+    ? foodWordsProblem(draftFoodWords, rewards
+      .filter(r => r.id !== editingId && !r.oneTime && !r.taskId && r.foodWords.length > 0)
+      .map(r => ({ title: r.title, foodWords: r.foodWords })))
+    : null;
   const canSave = (draftItem !== null || draftTitle.trim().length > 0) && parsedCost !== null
-    && (!priceTyped || priceDriven);
+    && (!priceTyped || priceDriven) && foodWordsError === null;
 
   // The fields stay as they are on the way out, so the sheet doesn't empty
   // itself while it slides away; the next `openDraft` seeds every one again.
@@ -456,6 +448,7 @@ export function RewardsScreen() {
     setDraftLink(reward?.linkUrl ?? '');
     setDraftOneTime(reward?.oneTime ?? next.mode === 'item');
     setDraftGlyph(reward?.glyph ?? '');
+    setDraftFoodWords(foodWordsInputText(reward?.foodWords ?? []));
     setDraftGuard(reward?.guardsTaskId ?? null);
     const limit = toCadenceParts(reward?.claimEveryDays ?? 0);
     setLimitCount(limit.count);
@@ -465,7 +458,7 @@ export function RewardsScreen() {
 
   // What the form opened with, so Cancel and the swipe-down only ask when
   // something changed. Stamped once the opening's state has landed.
-  const draftSnapshot = JSON.stringify([draftTitle, draftCost, draftPrice, draftTaxable, draftNote, draftLink, draftOneTime, draftGlyph, limitCount, limitUnit, draftGuard]);
+  const draftSnapshot = JSON.stringify([draftTitle, draftCost, draftPrice, draftTaxable, draftNote, draftLink, draftOneTime, draftGlyph, limitCount, limitUnit, draftGuard, draftFoodWords]);
   const openedSnapshot = useRef('');
   const draftSnapshotRef = useRef(draftSnapshot);
   draftSnapshotRef.current = draftSnapshot;
@@ -486,7 +479,7 @@ export function RewardsScreen() {
     const store = useRewardStore.getState();
     const priceMinor = priceDriven ? parsedPrice : null;
     const taxable = priceMinor !== null && draftTaxable;
-    const details = { glyph: cleanRewardGlyph(draftGlyph), note: draftNote, linkUrl: settledLink(draftLink), oneTime: draftOneTime, priceMinor, taxable, guardsTaskId: draftOneTime ? null : draftGuard, claimEveryDays: draftOneTime ? null : fromCadenceParts({ count: limitCount, unit: limitUnit }) || null };
+    const details = { glyph: cleanRewardGlyph(draftGlyph), note: draftNote, linkUrl: settledLink(draftLink), oneTime: draftOneTime, priceMinor, taxable, guardsTaskId: draftOneTime ? null : draftGuard, claimEveryDays: draftOneTime ? null : fromCadenceParts({ count: limitCount, unit: limitUnit }) || null, foodWords: draftOneTime ? [] : parseFoodWordsInput(draftFoodWords) };
     if (draft.mode === 'new') {
       store.addReward(draftTitle, parsedCost!, details);
     } else if (draft.mode === 'item') {
@@ -499,7 +492,7 @@ export function RewardsScreen() {
         : { title: draftTitle, cost: parsedCost!, ...details });
     }
     closeDraft();
-  }, [canSave, draft, draftItem, draftTitle, draftNote, draftLink, draftOneTime, draftGlyph, draftGuard, limitCount, limitUnit, parsedCost, parsedPrice, priceDriven, draftTaxable, closeDraft, savedLinks.saved]);
+  }, [canSave, draft, draftItem, draftTitle, draftNote, draftLink, draftOneTime, draftGlyph, draftGuard, draftFoodWords, limitCount, limitUnit, parsedCost, parsedPrice, priceDriven, draftTaxable, closeDraft, savedLinks.saved]);
 
   // ==== actions on a reward ====
   const addIdea = useCallback((idea: PricedRewardIdea) => {
@@ -507,45 +500,11 @@ export function RewardsScreen() {
     useRewardStore.getState().addReward(idea.title, idea.cost);
   }, []);
 
-  const claim = useCallback((reward: Reward, title: string, useSavings = false) => {
-    // A reward spending money can't cover asks before it takes savings, and
-    // says what that does to the goal (rewardSavings.ts).
-    const fromSavings = useRewardStore.getState().savingsNeededFor(reward.id) ?? 0;
-    const p = useRewardStore.getState().goalPlan();
-    if (fromSavings > 0 && !useSavings && p) {
-      const setback = describeSetback(fromSavings, rate, p.sharePct);
-      const goalTitle = savingGoal?.title ?? 'your goal';
-      Alert.alert(
-        'Use savings?',
-        `${title} costs ${formatCoins(reward.cost)} and you have ${formatCoins(Math.max(0, reward.cost - fromSavings))} to spend. The other ${fromSavings} would come from your savings for ${goalTitle}${setback ? `, which moves it back ${setback}` : ''}.`,
-        [
-          { text: BUTTON_LABEL.cancel, style: 'cancel' },
-          { text: 'Use Savings', onPress: () => claim(reward, title, true) },
-        ],
-      );
-      return;
-    }
-    const entry = useRewardStore.getState().claimReward(reward.id, undefined, useSavings);
-    if (!entry) return;
-    haptics.success();
-    setBurst(b => ({ key: b.key + 1, big: false }));
-    // A list item claimed as a reward is checked off the list: getting it was
-    // the point. Neutral, so checking it off earns nothing on top of what was
-    // just spent; the undo below takes both back together.
-    const item = reward.taskId ? taskById.get(reward.taskId) : undefined;
-    const completesItem = !!item && !item.completed;
-    if (completesItem) useTaskStore.getState().completeTask(item!.id, { neutral: true });
-    // A claim spends coins somebody earned over days, so a mis-tap gets the
-    // undo bar rather than only a shake.
-    useTaskStore.getState().setLastAction({
-      destructive: true,
-      label: `Claimed ${title}`,
-      undo: () => {
-        useRewardStore.getState().unclaim(entry.id);
-        if (completesItem) useTaskStore.getState().uncompleteTask(item!.id);
-      },
-    });
-  }, [taskById, rate, savingGoal]);
+  // The same claim every other place offers (claimRewardFromApp): it asks
+  // before taking savings, checks off a wish list item and gives the undo bar.
+  const claim = useCallback((reward: Reward, title: string) => {
+    claimRewardFromApp(reward, title, { onClaimed: () => setBurst(b => ({ key: b.key + 1, big: false })) });
+  }, []);
 
   // Same shape as a task row's link button: in-app routes are handled here,
   // anything else goes to the system, and there's deliberately no canOpenURL
@@ -968,6 +927,7 @@ export function RewardsScreen() {
                   />
                 </View>
               </View>
+              <FoodWordsField value={draftFoodWords} onChangeText={setDraftFoodWords} problem={foodWordsError} />
             </>
           )}
           {!draftOneTime && (() => {
@@ -1037,7 +997,7 @@ export function RewardsScreen() {
       <View style={styles.detailBody}>
         <View>
           <View style={styles.detailHeader}>
-            <RewardGlyph reward={reward} size={DETAIL_GLYPH_SIZE} styles={styles} colors={colors} />
+            <RewardGlyph reward={reward} size={DETAIL_GLYPH_SIZE} />
             <View style={styles.detailTitle}>
               <Text style={styles.rewardTitle}>{shown.title}</Text>
               {reward.taskId && <Text style={styles.hint}>{`From ${sourceList?.title ?? 'your project'}`}</Text>}
@@ -1139,7 +1099,7 @@ export function RewardsScreen() {
         accessibilityHint="Opens the reward"
       >
         <View style={styles.tileTop}>
-          <RewardGlyph reward={reward} size={TILE_GLYPH_SIZE} styles={styles} colors={colors} />
+          <RewardGlyph reward={reward} size={TILE_GLYPH_SIZE} />
           {isGoal && <TargetIcon size={iconSize.sm} color={colors.accent} />}
         </View>
         <Text style={styles.tileTitle} numberOfLines={3}>{shown.title}</Text>
@@ -1669,7 +1629,6 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   tileBar: { marginTop: spacing.xsm },
   tileTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 'auto' },
   tileTitle: { color: colors.text, fontSize: font.md, fontWeight: fontWeight.medium, marginTop: spacing.sm },
-  glyphFallback: { borderRadius: radius.md, backgroundColor: colors.accentSubtle, alignItems: 'center', justifyContent: 'center' },
   glyphChipText: { fontSize: font.md },
   glyphInput: { marginTop: spacing.sm, alignSelf: 'flex-start', minWidth: 96 },
   detailBody: { padding: spacing.md, gap: spacing.smd },

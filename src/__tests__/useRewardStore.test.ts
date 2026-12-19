@@ -480,9 +480,30 @@ describe('claim limit', () => {
   });
 });
 
+describe('food words', () => {
+  it('cleans them on add, keeps them across an edit and replaces them when given', () => {
+    const r = state().addReward('A dessert', 110, { foodWords: [' Brownie', 'cake', 'brownie', ''] })!;
+    expect(r.foodWords).toEqual(['brownie', 'cake']);
+    state().updateReward(r.id, { cost: 120 });
+    expect(state().rewards.find(x => x.id === r.id)!.foodWords).toEqual(['brownie', 'cake']);
+    state().updateReward(r.id, { foodWords: ['Pie'] });
+    expect(state().rewards.find(x => x.id === r.id)!.foodWords).toEqual(['pie']);
+    state().updateReward(r.id, { foodWords: [] });
+    expect(state().rewards.find(x => x.id === r.id)!.foodWords).toEqual([]);
+  });
+
+  it('keeps none on a one-time or wish list reward, and drops them when one turns one-time', () => {
+    expect(state().addReward('Boots', 300, { oneTime: true, foodWords: ['boot'] })!.foodWords).toEqual([]);
+    expect(state().addReward('Book', 50, { taskId: 'wish', foodWords: ['book'] })!.foodWords).toEqual([]);
+    const r = state().addReward('A dessert', 110, { foodWords: ['brownie'] })!;
+    state().updateReward(r.id, { oneTime: true });
+    expect(state().rewards.find(x => x.id === r.id)!.foodWords).toEqual([]);
+  });
+});
+
 describe('savings for the goal', () => {
   const SINCE = '2026-10-01T00:00:00.000Z';
-  const goal = { id: 'game', title: 'Game', cost: 600, createdAt: AT, linkUrl: null, note: null, oneTime: true, taskId: null, priceMinor: null, taxable: false, guardsTaskId: null, claimEveryDays: null, glyph: null };
+  const goal = { id: 'game', title: 'Game', cost: 600, createdAt: AT, linkUrl: null, note: null, oneTime: true, taskId: null, priceMinor: null, taxable: false, guardsTaskId: null, claimEveryDays: null, glyph: null, foodWords: [] };
   const coffee = { ...goal, id: 'coffee', title: 'Coffee', cost: 15, oneTime: false };
   const s = settings as typeof settings & { rewardGoalId?: string | null; rewardGoalPlan?: unknown };
 

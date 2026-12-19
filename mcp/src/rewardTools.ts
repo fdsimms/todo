@@ -39,6 +39,8 @@ export interface SerializedReward {
   claimEveryDays?: number;
   /** The emoji on the reward's tile. Absent when it has none. */
   glyph?: string;
+  /** Words that, in the name of a food logged in the app, ask the person whether to claim this reward. Absent when it has none. */
+  foodWords?: string[];
   /** Days until a limited reward can be claimed again. Absent when it can be claimed now. */
   availableInDays?: number;
   /** Whether the balance covers it right now. */
@@ -176,6 +178,7 @@ export function getRewards(replica: Replica, input: { historyLimit?: number } = 
       ...(reward.taskId ? { wishListTaskId: reward.taskId } : {}),
       ...guardOf(replica, reward),
       ...(reward.glyph ? { glyph: reward.glyph } : {}),
+      ...(reward.foodWords.length > 0 ? { foodWords: reward.foodWords } : {}),
       ...(reward.claimEveryDays && !reward.oneTime ? { claimEveryDays: reward.claimEveryDays } : {}),
       ...(wait > 0 ? { availableInDays: wait } : {}),
       affordable: lib.canClaimReward(balance, reward.cost),
@@ -250,6 +253,8 @@ export interface RewardInput {
   claimEveryDays?: number | null;
   /** The emoji on the reward's tile, like "☕". Null on an update clears it. */
   glyph?: string | null;
+  /** Food words that ask about this reward when a food is logged. Replaces the whole list on an update; [] clears it. Not on a oneTime reward. */
+  foodWords?: string[];
 }
 
 /** The habit a reward guards, as the serialized reward names it. */
@@ -317,7 +322,7 @@ export function createReward(replica: Replica, input: RewardInput): SerializedRe
   if (input.taxable && priceMinor === null) throw new Error('taxable goes with a dollar price. Give price, or leave taxable out.');
   const taxable = !!input.taxable;
   const cost = priceMinor !== null ? costForPrice(replica, priceMinor, taxable) : input.cost!;
-  const reward = replica.addReward(input.title, cost, { note: input.note, linkUrl: input.link ? cleanLinkUrl(input.link) : input.link, oneTime: input.oneTime, priceMinor, taxable, guardsTaskId: input.guardsHabitId, claimEveryDays: input.claimEveryDays, glyph: input.glyph });
+  const reward = replica.addReward(input.title, cost, { note: input.note, linkUrl: input.link ? cleanLinkUrl(input.link) : input.link, oneTime: input.oneTime, priceMinor, taxable, guardsTaskId: input.guardsHabitId, claimEveryDays: input.claimEveryDays, glyph: input.glyph, foodWords: input.foodWords });
   return rewardById(replica, reward.id);
 }
 
@@ -353,6 +358,7 @@ export function updateReward(
     ...(patch.guardsHabitId !== undefined ? { guardsTaskId: patch.guardsHabitId } : {}),
     ...(patch.claimEveryDays !== undefined ? { claimEveryDays: patch.claimEveryDays } : {}),
     ...(patch.glyph !== undefined ? { glyph: patch.glyph } : {}),
+    ...(patch.foodWords !== undefined ? { foodWords: patch.foodWords } : {}),
   });
   return rewardById(replica, reward.id);
 }

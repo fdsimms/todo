@@ -2655,6 +2655,9 @@ export function seedDemoData(): void {
     { id: 'demo-note-errands', text: 'Errands happen on Saturdays.', at: today.toISOString() },
     { id: 'demo-note-evenings', text: "Don’t schedule work after 6 PM.", at: today.toISOString() },
   ]);
+  // The seed's own meals are not something the person just logged, so no
+  // reward prompt opens for them (FoodRewardPrompt); one they log next does.
+  useFoodLogStore.getState().clearJustLogged();
 }
 
 /**
@@ -4289,7 +4292,8 @@ function seedRewards(today: Date): void {
   // reprice from the budget and rate below once there is a week of history.
   useSettingsStore.getState().setRewardWeeklyBudgetMinor(2500);
   useSettingsStore.getState().setRewardSalesTaxPercent(8.875);
-  rewards.addReward('Coffee and a pastry', 400, { priceMinor: 650, taxable: true, glyph: '☕' });
+  // Its food words make logging a croissant ask about it (FoodRewardPrompt).
+  rewards.addReward('Coffee and a pastry', 400, { priceMinor: 650, taxable: true, glyph: '☕', foodWords: ['pastry', 'croissant', 'muffin'] });
   // Takeout is saved for with half of every coin set aside, so the balance
   // card shows savings beside spending money and the episode below is paid
   // from spending. Started a week back, before the earnings below, so they split.

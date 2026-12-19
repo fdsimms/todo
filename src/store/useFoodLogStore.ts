@@ -448,6 +448,16 @@ interface FoodLogStore extends UndoHistoryActions {
   setPendingMealLog: (pending: PendingMealLog | null) => void;
 
   /**
+   * The food a person just logged in the app, for `FoodRewardPrompt`, which
+   * asks whether to claim a reward whose words name it (`Reward.foodWords`).
+   * Set by `addEntry` for a person's own log only, not for a step of a bigger
+   * action (`undoable: false`, a moved entry). The prompt clears it once it
+   * has read it, and so does the demo seed once it has logged its week of meals.
+   */
+  justLogged: { label: string; at: number } | null;
+  clearJustLogged: () => void;
+
+  /**
    * The meal a just-finished "Eat" step, or its own missed-log nudge task, is
    * offering to log with nothing the app can measure automatically. Null
    * while there is nothing to ask about.
@@ -803,6 +813,10 @@ export const useFoodLogStore = create<FoodLogStore>((set, get, api) => withBatch
   totalCount: 0,
   initialized: false,
   pendingMealLog: null,
+  justLogged: null,
+  clearJustLogged() {
+    if (get().justLogged !== null) set({ justLogged: null });
+  },
   pendingManualMealLog: null,
   pendingHealthWriteRefusal: false,
   lastAction: null,
@@ -898,6 +912,7 @@ export const useFoodLogStore = create<FoodLogStore>((set, get, api) => withBatch
     syncWaterQuotaTasksIfToday(entry.dayKey, () => waterTotalMl([entry]));
 
     if (opts?.undoable !== false) {
+      set({ justLogged: { label: entry.label, at: Date.now() } });
       get().setLastAction({
         label: `Logged “${entry.label}” in the food log`,
         // removeEntry also retracts what was written to Health.
