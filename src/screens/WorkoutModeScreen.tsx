@@ -1049,10 +1049,10 @@ export function WorkoutModeScreen() {
                   <SessionClock startedAt={session.startedAt} elapsedStyle={styles.elapsed} />
                 </PressableScale>
               )}
+              <Text style={styles.subtitle} numberOfLines={1}>{`Started ${formatTimeOfDay(new Date(session.startedAt))}`}</Text>
               {!finishing && (gym || gyms.length > 0) && (
                 <GymChip name={gym?.name ?? null} onChoose={() => setGymPickerOpen(true)} />
               )}
-              <Text style={styles.subtitle} numberOfLines={1}>{`Started ${formatTimeOfDay(new Date(session.startedAt))}`}</Text>
             </View>
           </View>
         )}
@@ -1786,7 +1786,8 @@ export function WorkoutModeScreen() {
                 <View style={styles.adds}>
                   <InlineAction icon="add" label={isComplexKind(kind) ? 'Add round' : 'Add set'} onPress={() => addSet(viewed)} />
                 </View>
-                {viewedGroup[viewedGroup.length - 1]?.exerciseId === viewed.exerciseId && (
+                {viewedGroup[viewedGroup.length - 1]?.exerciseId === viewed.exerciseId
+                  && viewedGroup.every(e => e.sets.every(s => s.completedAt !== null)) && (
                   <MarkDoneButton
                     label={viewedGroup.length > 1 ? 'Mark superset done' : 'Mark done'}
                     onPress={() => setMarkedDone(viewed.exerciseId, true)}
