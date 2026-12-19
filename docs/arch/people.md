@@ -223,7 +223,7 @@ matched span as a tinted token in place instead — `TaskItem`, `LogbookScreen`,
 Search and Quick Search, and `TaskEditor`'s own title field.
 
 
-**The quick event line is the exception.** `parseQuickEvent` drops an "@name" from the event's title unless the sentence needs it: after "for", "to", "with" or "w/" (and names chained on with "and" or a comma), or before "'s" (`mentionSpansKeptInTitle`). The person is linked either way and listed under "With" on the card. A line that is only the mention keeps the name, so the title is never empty.
+**The quick event line is the exception.** `parseQuickEvent` drops an "@name" from the event's title unless the sentence needs it: after "for", "to", "with" or "w/" (and names chained on with "and" or a comma), or before "'s" (`mentionSpansKeptInTitle`). `matchPersonMentions` reads "@gideon's" as "@gideon" plus "'s" (`mentionTarget`), but only when nobody answers to the whole token, so a name that really ends in "'s" still wins; the ambiguous-pick and override paths read it the same way. The person is linked either way and listed under "With" on the card. A line that is only the mention keeps the name, so the title is never empty.
 
 - **It resolves live, with no tap to accept.** The other tooltip parsers in
   `QuickAddModal` mutate the title (strip a phrase, replace it with nothing)

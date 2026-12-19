@@ -1538,6 +1538,32 @@ describe('parseTargetInput', () => {
   });
 });
 
+describe("matchPersonMentions with a possessive \"'s\"", () => {
+  const gideon = { id: 'p1', name: 'Gideon Park', nickname: '', kind: 'individual' as const };
+  const sam1 = { id: 's1', name: 'Sam Lee', nickname: '', kind: 'individual' as const };
+  const sam2 = { id: 's2', name: 'Sam Ray', nickname: '', kind: 'individual' as const };
+
+  it("resolves the name and leaves the 's outside the mention", () => {
+    expect(matchPersonMentions("@gideon's birthday", [gideon])).toEqual([{ start: 0, end: 7, personId: 'p1' }]);
+  });
+
+  it("still resolves a name with no 's and ignores one nobody answers to", () => {
+    expect(matchPersonMentions('@gideon birthday', [gideon])).toEqual([{ start: 0, end: 7, personId: 'p1' }]);
+    expect(matchPersonMentions("@zed's birthday", [gideon])).toEqual([]);
+  });
+
+  it("prefers a name that really ends in 's", () => {
+    const chris = { id: 'p3', name: "Chris", nickname: "Chris's", kind: 'individual' as const };
+    expect(matchPersonMentions("@chris's", [chris])).toEqual([{ start: 0, end: 8, personId: 'p3' }]);
+  });
+
+  it("offers the pick for an ambiguous \"@sam's\" and honors it", () => {
+    expect(findAmbiguousMention("@sam's turn", [sam1, sam2])?.token).toBe('sam');
+    expect(matchPersonMentions("@sam's turn", [sam1, sam2])).toEqual([]);
+    expect(applyMentionOverrides("@sam's turn", [], { sam: 's2' })).toEqual([{ start: 0, end: 4, personId: 's2' }]);
+  });
+});
+
 describe('matchPersonMentions with several nicknames', () => {
   const kushman = {
     id: 'd1', name: 'Dr. Arielle Kushman, MD', nickname: 'Dr. Kushman, cardiologist', kind: 'business' as const,
