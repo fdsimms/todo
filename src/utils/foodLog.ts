@@ -1678,6 +1678,9 @@ export function wholeEstimate(entry: EstimatedHelping): FoodNutrition | null {
 /** A weight the words open with: "56 g (15g pepitas, 27g walnuts)". */
 const LEADING_GRAMS = /^\s*(\d+(?:[.,]\d+)?)\s*(?:g|grams?)\b/i;
 
+/** What follows a weight when the words only gloss it: " (about 1 large slice or a small pizza portion)". */
+const APPROXIMATE_GLOSS = /^\s*\((?:about|approx\.?|approximately|roughly|around|~)\s[^()]*\)\s*$/i;
+
 /** One part of a described meal that is weighed: "276 g curry (microwaved)" or "82% of 276 g curry". */
 const WEIGHED_PART = /^\s*(?:(\d+(?:[.,]\d+)?)\s*%\s*of\s+)?(\d+(?:[.,]\d+)?)\s*(?:g|grams?)\b/i;
 
@@ -1787,8 +1790,11 @@ function scaledLeadingWeight(words: string, factor: number): string | null {
   const match = LEADING_GRAMS.exec(words);
   if (!match || sameFactor(factor, 1)) return null;
   const rest = words.slice(match[0].length);
-  if (/[\d,;&+()]|\band\b/i.test(rest)) return null;
   const grams = Math.round(parseFloat(match[1].replace(',', '.')) * factor * 10) / 10;
+  // "134 g (about 1 large slice)": the gloss sized the old weight and is wrong
+  // for the new one, so the weight stands alone.
+  if (APPROXIMATE_GLOSS.test(rest)) return `${grams} g`;
+  if (/[\d,;&+()]|\band\b/i.test(rest)) return null;
   return `${grams} g${rest}`;
 }
 
