@@ -2527,6 +2527,9 @@ foreground and every ten minutes, `runBackgroundRecordmendations` reads before t
   own music or podcast app, a search there when the server has no exact match), kept following the read
   by `drift`. The pick row opens Recordmendations (`RECORDMENDATIONS_LINK`), as does a listen row from a
   server that sends no `url`.
+- **A listen row carries two pills** (`recordmendationsRowPills`): "From <name>" and, when the read lists more
+  than one group, the group's name. They come from the read in memory, not the row, so a row with no read
+  (offline since launch) shows none. A pick row has none: its title already names the person or club.
 - **The day is Recordmendations' own album day** (`dayKey`, which follows the person's drop hour there),
   never one worked out here, so a 6 AM album belongs to the day the server says. A row of another day is
   taken away at the first pass of the new one, and so is one for a group the server stops listing.
