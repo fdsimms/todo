@@ -1110,6 +1110,8 @@ describe('changing an estimate\'s amount (#2914)', () => {
       expect(estimateAmountWords('32 g brownie', 52 / 32, null)).toBe('52 g brownie');
       expect(estimateAmountWords('32 g brownie', 0.5, null)).toBe('16 g brownie');
       expect(estimateAmountWords('32 g brownie', 1, null)).toBe('32 g brownie');
+      // A gloss of the old weight is dropped rather than left in front of a "times".
+      expect(estimateAmountWords('134 g (about 1 large slice or a small pizza portion)', 159 / 134, null)).toBe('159 g');
       // Several numbers in the words: scaling only some of them would lie.
       expect(estimateAmountWords('56 g (15g pepitas, 27g walnuts)', 1.5, null)).toBe('one and a half times 56 g (15g pepitas, 27g walnuts)');
       expect(estimateAmountWords('91 g rice and 220 g curry', 1.5, null)).toBe('one and a half times 91 g rice and 220 g curry');
