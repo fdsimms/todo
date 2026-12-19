@@ -1049,10 +1049,10 @@ export function WorkoutModeScreen() {
                   <SessionClock startedAt={session.startedAt} elapsedStyle={styles.elapsed} />
                 </PressableScale>
               )}
+              <Text style={styles.subtitle} numberOfLines={1}>{`Started ${formatTimeOfDay(new Date(session.startedAt))}`}</Text>
               {!finishing && (gym || gyms.length > 0) && (
                 <GymChip name={gym?.name ?? null} onChoose={() => setGymPickerOpen(true)} />
               )}
-              <Text style={styles.subtitle} numberOfLines={1}>{`Started ${formatTimeOfDay(new Date(session.startedAt))}`}</Text>
             </View>
           </View>
         )}
