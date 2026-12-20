@@ -649,7 +649,37 @@ export const MultiDayTimeline = forwardRef<TimelineFabHandle, Props>(function Mu
   );
 });
 
+/** Which of the header's folded rows a set of days needs: all-day bars, the "+N more" row, the task counts. */
+export interface HeaderReserve {
+  allDayRow: boolean;
+  hiddenRow: boolean;
+  captionRow: boolean;
+}
+
+export const NO_HEADER_RESERVE: HeaderReserve = { allDayRow: false, hiddenRow: false, captionRow: false };
+
+/** What the folded header needs for these days, by the same layout the header draws. */
+export function headerNeeds(columns: readonly MultiDayColumn[]): HeaderReserve {
+  const first = layoutAllDay(columns.map(c => c.timeline.allDay), 1);
+  return {
+    allDayRow: first.rows.length > 0,
+    hiddenRow: first.hidden.some(n => n > 0),
+    captionRow: columns.some(c => c.untimed > 0),
+  };
+}
+
+/** The most of each row any of these needs, so pages that differ can still share one height. */
+export function mergeHeaderReserve(a: HeaderReserve, b: HeaderReserve): HeaderReserve {
+  return {
+    allDayRow: a.allDayRow || b.allDayRow,
+    hiddenRow: a.hiddenRow || b.hiddenRow,
+    captionRow: a.captionRow || b.captionRow,
+  };
+}
+
 interface HeaderProps {
+  /** Rows to hold space for when this page has none, so the hours below don't move between pages. */
+  reserve?: HeaderReserve;
   columns: readonly MultiDayColumn[];
   eventColor: (eventId: string) => string | undefined;
   onPressDay: (dayKey: string) => void;
@@ -664,7 +694,7 @@ interface HeaderProps {
  * counts. It is its own component so the screen can draw it above the scrolling
  * timeline and keep it in view, as Google Calendar does.
  */
-export function MultiDayHeader({ columns, eventColor, onPressDay, onPressAllDay, onPressUntimed, narrow = false }: HeaderProps) {
+export function MultiDayHeader({ reserve = NO_HEADER_RESERVE, columns, eventColor, onPressDay, onPressAllDay, onPressUntimed, narrow = false }: HeaderProps) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   // Folded, one row of all-day events and, under each day with more, a
@@ -680,7 +710,21 @@ export function MultiDayHeader({ columns, eventColor, onPressDay, onPressAllDay,
   }, [columns]);
   const toggleExpanded = () => { haptics.tap(); animateLayout(); setExpanded(e => !e); };
   const shownRows = expanded ? allDayRows.all : allDayRows.first;
-  const showCaptions = columns.some(c => c.untimed > 0);
+  const showCaptions = columns.some(c => c.untimed > 0) || reserve.captionRow;
+  const showHiddenRow = !expanded && (more > 0 || reserve.hiddenRow);
+  // An empty slot keeps a row's height without drawing anything.
+  const ghostChip = (withIcon: boolean) => (
+    <View style={[styles.untimedChip, styles.spacer]} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+      {withIcon && narrow ? (
+        <View style={styles.untimedNarrow}>
+          <Ionicons name="checkbox-outline" size={UNTIMED_ICON} color={colors.accentText} />
+          <Text style={styles.untimedText} numberOfLines={1}>0</Text>
+        </View>
+      ) : (
+        <Text style={withIcon ? styles.untimedText : styles.hiddenText} numberOfLines={1}>0</Text>
+      )}
+    </View>
+  );
 
   // A rail's header takes a stronger tint (30%), so it reads as the head of its line.
   const tintFor = (color: string | undefined, alpha = '33'): string | null =>
@@ -717,6 +761,16 @@ export function MultiDayHeader({ columns, eventColor, onPressDay, onPressAllDay,
       {/* What has no time: all-day events, one bar across the days it covers,
           then the count of untimed tasks under each day. */}
       <View style={styles.offAxis}>
+        {shownRows.length === 0 && reserve.allDayRow && (
+          <View style={styles.offAxisRow}>
+            <View style={styles.gutter} />
+            <View style={styles.allDayTrack}>
+              <View style={[styles.allDayChip, styles.spacer, { flex: 1 }]} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+                <Text style={styles.allDayText} numberOfLines={1}>0</Text>
+              </View>
+            </View>
+          </View>
+        )}
         {shownRows.map((row, rowIndex) => {
           const segments: React.ReactNode[] = [];
           let cursor = 0;
@@ -770,12 +824,12 @@ export function MultiDayHeader({ columns, eventColor, onPressDay, onPressAllDay,
         })}
         {/* Folded, each day says how many of its own are hidden, so the day
             they're on shows at a glance. */}
-        {!expanded && more > 0 && (
+        {showHiddenRow && (
           <View style={styles.offAxisRow}>
             <View style={styles.gutter} />
             {columns.map((column, index) => (
               <View key={column.key} style={styles.offAxisCell}>
-                {hidden[index] > 0 && (
+                {hidden[index] > 0 ? (
                   <HoverTouchable
                     style={styles.untimedChip}
                     activeOpacity={interaction.activeOpacity}
@@ -787,7 +841,7 @@ export function MultiDayHeader({ columns, eventColor, onPressDay, onPressAllDay,
                       {narrow ? `+${hidden[index]}` : `+${hidden[index]} more`}
                     </Text>
                   </HoverTouchable>
-                )}
+                ) : ghostChip(false)}
               </View>
             ))}
           </View>
@@ -798,7 +852,7 @@ export function MultiDayHeader({ columns, eventColor, onPressDay, onPressAllDay,
             {columns.map(column => {
               return (
                 <View key={column.key} style={styles.offAxisCell}>
-                  {column.untimed > 0 && (
+                  {column.untimed > 0 ? (
                     <HoverTouchable
                       style={styles.untimedChip}
                       activeOpacity={interaction.activeOpacity}
@@ -817,7 +871,7 @@ export function MultiDayHeader({ columns, eventColor, onPressDay, onPressAllDay,
                         </Text>
                       )}
                     </HoverTouchable>
-                  )}
+                  ) : ghostChip(true)}
                 </View>
               );
             })}
@@ -933,6 +987,10 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     fontWeight: fontWeight.semibold,
     color: colors.textSecondary,
     textAlign: 'center',
+  },
+  // Takes a chip's height and draws nothing.
+  spacer: {
+    opacity: 0,
   },
   untimedChip: {
     borderRadius: radius.event,

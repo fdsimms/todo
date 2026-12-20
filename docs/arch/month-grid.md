@@ -64,6 +64,11 @@ completions, which made it read as one more task list. What it does now:
   capture phase) and the vertical scroll keep theirs, and it is off while a timeline drag is live.
   The tasks are bucketed a page past the days shown (`PAGE_MARGIN_DAYS`, a month for the month grid) so
   a neighbor has its tasks.
+- **The 3 Day and Week header holds one height across pages** (`headerNeeds`, `headerReserve` in
+  `CalendarScreen`). Each page's all-day bars, "+N more" row and task counts differ, and the hours sit
+  under it, so a page with fewer rows pulled them up and one with more pushed them down. Every page,
+  neighbors included, reserves the rows the current page and its neighbors have needed so far in this
+  view (empty slots are invisible, `spacer`), and the reserve only grows until the view changes.
 - **The events read reaches six weeks past the days shown, each side** (`GRID_READ_MARGIN_DAYS`). The
   read is async and the store keeps the old window until the new one lands, so a swipe to the
   next or previous page lands on days that are already read instead of unknown (blank). Task
