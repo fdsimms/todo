@@ -61,7 +61,7 @@ import { sameMealPlanEntries, useMealPlanStore } from '../store/useMealPlanStore
 import { useFocusRefreshedRead } from '../hooks/useFocusRefreshedRead';
 import { usePullToSearch } from '../hooks/usePullToSearch';
 import { DayTimeline, DAY_HOUR_HEIGHT } from '../components/DayTimeline';
-import { MultiDayHeader, MultiDayTimeline, MULTI_DAY_HOUR_HEIGHT, type MultiDayColumn, } from '../components/MultiDayTimeline';
+import { MultiDayHeader, MultiDayTimeline, MULTI_DAY_HOUR_HEIGHT, headerNeeds, mergeHeaderReserve, NO_HEADER_RESERVE, type HeaderReserve, type MultiDayColumn, } from '../components/MultiDayTimeline';
 import { useCalendarFabDrag } from '../hooks/useCalendarFabDrag';
 import type { TimelineFabHandle } from '../hooks/useTimelineFabAim';
 import { showsOnCalendar } from '../utils/generatedTasks';
@@ -662,6 +662,20 @@ export function CalendarScreen() {
     () => (viewMode === 'threeDay' || viewMode === 'week' ? columnsFor(multiDayFirst) : []),
     [viewMode, multiDayFirst, columnsFor],
   );
+  // The header's rows (all-day bars, "+N more", task counts) differ from page to page, and the
+  // hours sit under it, so a page with fewer rows pulled them up and one with more pushed them
+  // down. Every page holds space for the most any page in this view has needed (the pages beside
+  // this one included, so a swipe doesn't resize it), and it only grows until the view changes.
+  const headerReserveRef = useRef<{ view: string; reserve: HeaderReserve }>({ view: '', reserve: NO_HEADER_RESERVE });
+  const headerReserve = useMemo(() => {
+    if (viewMode !== 'threeDay' && viewMode !== 'week') return NO_HEADER_RESERVE;
+    let reserve = headerReserveRef.current.view === viewMode ? headerReserveRef.current.reserve : NO_HEADER_RESERVE;
+    for (const offset of [-1, 0, 1]) {
+      reserve = mergeHeaderReserve(reserve, headerNeeds(offset === 0 ? multiDayColumns : columnsFor(addDays(multiDayFirst, offset * multiDayCount))));
+    }
+    headerReserveRef.current = { view: viewMode, reserve };
+    return reserve;
+  }, [viewMode, multiDayColumns, columnsFor, multiDayFirst, multiDayCount]);
   // A column's event color, by event id, over the given columns' events.
   const eventColorIn = useCallback((columns: readonly MultiDayColumn[]) => (eventId: string) => {
     for (const column of columns) {
@@ -1274,6 +1288,7 @@ export function CalendarScreen() {
     const columns = columnsFor(addDays(multiDayFirst, offset * multiDayCount));
     return (
       <MultiDayHeader
+        reserve={headerReserve}
         key={`${viewMode}:${columns[0]?.key}`}
         columns={columns}
         narrow={viewMode === 'week'}
@@ -1477,6 +1492,7 @@ export function CalendarScreen() {
           pager={detailPager}
           renderPage={offset => (offset === 0 ? (
             <MultiDayHeader
+              reserve={headerReserve}
               key={`${viewMode}:${multiDayColumns[0]?.key}`}
               columns={multiDayColumns}
               narrow={viewMode === 'week'}
