@@ -491,15 +491,19 @@ export function wantsFrankiGoalTask(input: {
 /**
  * The minutes line under a Franki row ("18 min studied today", "6 min read
  * today"), or null for none: nothing studied yet, a read that doesn't cover
- * today, or the goal task, whose title already says it.
+ * today, or the goal task, whose title already says it. Also null while
+ * Franki's study day isn't this app's logical day (`frankiDayMatchesLogicalDay`):
+ * its "today" would start and end at another hour than the row's own.
  */
 export function frankiRowMinutes(
   task: Pick<Task, 'generatedKind' | 'generatedSourceId'>,
   snapshot: FrankiSnapshot | null,
   now: Date,
+  dayResetTime: string,
   countReading: boolean,
 ): string | null {
   if (!snapshot) return null;
+  if (!frankiDayMatchesLogicalDay(snapshot.dayEndsAt, logicalDayStart(now, dayResetTime))) return null;
   const kind = frankiTaskKind(task);
   if (kind === 'reviews' || kind === 'day') {
     const minutes = minutesStudiedToday(snapshot.studyDays, now, countReading);

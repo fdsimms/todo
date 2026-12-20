@@ -304,24 +304,35 @@ describe('the minutes line on a row', () => {
   const snap = snapshot({ studyDays: [{ startsAt: new Date(2026, 9, 18, 4).toISOString(), cards: 30, answerSeconds: 720, readingSeconds: 360, readingSecondsByLanguage: { pl: 240, th: 120 } }] });
 
   it('says the time studied on the cards tasks and the time read on Read & Listen', () => {
-    expect(frankiRowMinutes(row('day:2026-10-18'), snap, NOW, true)).toBe('18 min studied today');
-    expect(frankiRowMinutes(row('reviews:2026-10-18T09'), snap, NOW, false)).toBe('12 min studied today');
-    expect(frankiRowMinutes(row('read:2026-10-18:pl'), snap, NOW, true)).toBe('4 min read today');
+    expect(frankiRowMinutes(row('day:2026-10-18'), snap, NOW, '04:00', true)).toBe('18 min studied today');
+    expect(frankiRowMinutes(row('reviews:2026-10-18T09'), snap, NOW, '04:00', false)).toBe('12 min studied today');
+    expect(frankiRowMinutes(row('read:2026-10-18:pl'), snap, NOW, '04:00', true)).toBe('4 min read today');
+  });
+
+  it('shows nothing while Franki’s study day ends at another hour than this one', () => {
+    // NOW is 10:20, so with a 4 AM reset this logical day ends 4 AM on the 19th.
+    const sameDay = snapshot({ ...snap, dayEndsAt: new Date(2026, 9, 19, 4).toISOString() });
+    const nearDay = snapshot({ ...snap, dayEndsAt: new Date(2026, 9, 19, 5).toISOString() });
+    const otherDay = snapshot({ ...snap, dayEndsAt: new Date(2026, 9, 18, 23).toISOString() });
+    expect(frankiRowMinutes(row('read:2026-10-18:pl'), sameDay, NOW, '04:00', true)).toBe('4 min read today');
+    expect(frankiRowMinutes(row('read:2026-10-18:pl'), nearDay, NOW, '04:00', true)).toBe('4 min read today');
+    expect(frankiRowMinutes(row('read:2026-10-18:pl'), otherDay, NOW, '04:00', true)).toBeNull();
+    expect(frankiRowMinutes(row('day:2026-10-18'), otherDay, NOW, '04:00', true)).toBeNull();
   });
 
   it('counts a Read & Listen task’s own language only', () => {
-    expect(frankiRowMinutes(row('read:2026-10-18:th'), snap, NOW, true)).toBe('2 min read today');
-    expect(frankiRowMinutes(row('read:2026-10-18:fr'), snap, NOW, true)).toBeNull();
+    expect(frankiRowMinutes(row('read:2026-10-18:th'), snap, NOW, '04:00', true)).toBe('2 min read today');
+    expect(frankiRowMinutes(row('read:2026-10-18:fr'), snap, NOW, '04:00', true)).toBeNull();
     // An old task with no language, or a server with no split, has no honest number to show.
-    expect(frankiRowMinutes(row('read:2026-10-18'), snap, NOW, true)).toBeNull();
+    expect(frankiRowMinutes(row('read:2026-10-18'), snap, NOW, '04:00', true)).toBeNull();
     const unsplit = snapshot({ studyDays: [{ ...snap.studyDays[0], readingSecondsByLanguage: null }] });
-    expect(frankiRowMinutes(row('read:2026-10-18:pl'), unsplit, NOW, true)).toBeNull();
+    expect(frankiRowMinutes(row('read:2026-10-18:pl'), unsplit, NOW, '04:00', true)).toBeNull();
   });
 
   it('says nothing on the goal task, before anything is studied, or without a read of today', () => {
-    expect(frankiRowMinutes(row('goal:2026-10-18'), snap, NOW, true)).toBeNull();
-    expect(frankiRowMinutes(row('day:2026-10-18'), snapshot(), NOW, true)).toBeNull();
-    expect(frankiRowMinutes(row('day:2026-10-18'), null, NOW, true)).toBeNull();
+    expect(frankiRowMinutes(row('goal:2026-10-18'), snap, NOW, '04:00', true)).toBeNull();
+    expect(frankiRowMinutes(row('day:2026-10-18'), snapshot(), NOW, '04:00', true)).toBeNull();
+    expect(frankiRowMinutes(row('day:2026-10-18'), null, NOW, '04:00', true)).toBeNull();
   });
 });
 
