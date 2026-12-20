@@ -1688,7 +1688,7 @@ const TaskItemRow = React.memo(function TaskItem({
   // "18 min studied today" under a Franki row, from the same read. A string
   // out of the selector, so a read that changes nothing re-renders nothing.
   const frankiMinutes = useFrankiStore(s =>
-    isFrankiTask && !task.completed ? frankiRowMinutes(task, s.snapshot, new Date(), frankiCountReading) : null
+    isFrankiTask && !task.completed ? frankiRowMinutes(task, s.snapshot, new Date(), useSettingsStore.getState().dayResetTime, frankiCountReading) : null
   );
 
   // Which meal an auto-generated meal task is for (mealSlotOf, off the row's

@@ -2475,7 +2475,9 @@ lands. The rules are in `src/utils/frankiTasks.ts`.
   while `frankiCountReading` is on. A read that doesn't cover today knows nothing about it, so no
   goal task is written from it. The same minutes are the line under a Franki row ("18 min studied
   today", `frankiRowMinutes`) and the FLASHCARDS week on Stats (`FrankiStudyCard`, absent until a
-  read lands).
+  read lands). The goal task, its ready state and the row's line read them through
+  `frankiMinutesStudiedToday`, which knows nothing while Franki's study day ends more than two hours
+  from this app's logical day (`frankiDayMatchesLogicalDay`, the same check the Read & Listen tasks use).
 - **The cram tasks follow Franki's crams** (Practice, Cram: the plan for a day coming up, a lesson
   or a trip), behind their own switch (`frankiCramTasks`, off by default). Crams live in
   Franki's Anki collection, which this app doesn't read; Franki sends them to its server while its "Share today's counts and crams" is on, and
