@@ -120,8 +120,10 @@ export function LeaveBanner() {
           <Ionicons name="walk-outline" size={iconSize.md} color={colors.orangeText} />
           <View style={styles.text}>
             <Text style={styles.title} numberOfLines={1}>Leave for {banner.eventTitle}</Text>
-            <Text style={styles.line}>{banner.leaveByLine}</Text>
-            <Text style={styles.line}>{banner.countdownLine}</Text>
+            <View style={styles.lineRow}>
+              <Text style={styles.line}>{banner.leaveByLine}</Text>
+              <Text style={styles.line}>{banner.countdownLine}</Text>
+            </View>
           </View>
         </TouchableOpacity>
         <TouchableOpacity
@@ -163,5 +165,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   text: { flex: 1 },
   title: { color: colors.text, fontSize: font.md, fontWeight: fontWeight.bold },
   line: { color: colors.textSecondary, fontSize: font.sm },
+  // The two facts share a row to save one; at large text sizes the countdown wraps to its own line.
+  lineRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: spacing.sm },
   close: { padding: spacing.md },
 });
