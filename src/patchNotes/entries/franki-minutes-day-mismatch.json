@@ -1,1 +1,1 @@
-{ "message": "The minutes line under a Franki task (e.g. \"4 min read today\") is no longer shown when Franki's server starts its day at a different time than this app.", "date": "2026-12-20" }
+{ "message": "Franki's minutes line (e.g. \"4 min read today\") and its study-time goal task no longer use Franki's minutes when its server starts its day at a different time than this app.", "date": "2026-12-20" }

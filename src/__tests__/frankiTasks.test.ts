@@ -270,13 +270,23 @@ describe('the study-time goal', () => {
   }];
 
   it('is wanted once a day while a goal is set and today’s minutes are under it', () => {
-    const base = { todayKey: '2026-10-18', lastDayKey: null, goal: 20, countReading: true, now: NOW };
+    const base = { todayKey: '2026-10-18', lastDayKey: null, goal: 20, countReading: true, now: NOW, dayResetTime: '04:00' };
     expect(wantsFrankiGoalTask({ ...base, snapshot: snapshot({ studyDays: today(10, 5) }) })).toBe(true);
     expect(wantsFrankiGoalTask({ ...base, snapshot: snapshot({ studyDays: today(15, 5) }) })).toBe(false);
     expect(wantsFrankiGoalTask({ ...base, goal: null, snapshot: snapshot({ studyDays: today(1) }) })).toBe(false);
     expect(wantsFrankiGoalTask({ ...base, lastDayKey: '2026-10-18', snapshot: snapshot({ studyDays: today(1) }) })).toBe(false);
     // An unread day is not a day with nothing studied.
     expect(wantsFrankiGoalTask({ ...base, snapshot: snapshot() })).toBe(false);
+  });
+
+  it('is neither wanted nor ready on minutes from a Franki day that isn’t this one', () => {
+    const base = { todayKey: '2026-10-18', lastDayKey: null, goal: 20, countReading: true, now: NOW, dayResetTime: '04:00' };
+    const otherDay = new Date(2026, 9, 18, 23).toISOString();
+    expect(wantsFrankiGoalTask({ ...base, snapshot: snapshot({ studyDays: today(10, 5), dayEndsAt: otherDay }) })).toBe(false);
+    const met = snapshot({ studyDays: today(15, 5), dayEndsAt: otherDay });
+    expect(isFrankiTaskReady(row('goal:2026-10-18'), met, NOW, '04:00', { minutes: 20, countReading: true })).toBe(false);
+    const sameDay = new Date(2026, 9, 19, 4).toISOString();
+    expect(wantsFrankiGoalTask({ ...base, snapshot: snapshot({ studyDays: today(10, 5), dayEndsAt: sameDay }) })).toBe(true);
   });
 
   it('is ready once the goal is met, counting reading only when it counts', () => {

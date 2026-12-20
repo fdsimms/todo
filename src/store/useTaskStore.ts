@@ -220,6 +220,7 @@ import {
   frankiDayMatchesLogicalDay,
   wantsFrankiDailyTask,
   wantsFrankiGoalTask,
+  frankiMinutesStudiedToday,
   withFrankiCramSpent,
   withFrankiReadSpent,
 } from '../utils/frankiTasks';
@@ -233,7 +234,6 @@ import {
   recordmendationsTaskDayKey,
   recordmendationsTaskGroupId,
 } from '../utils/recordmendationsTasks';
-import { minutesStudiedToday } from '../utils/frankiStudy';
 import { decideReviewWave, reviewHeldUntil, reviewHoldFields } from '../utils/reviewQueue';
 import {
   WEIGH_IN_LINK_URL,
@@ -10356,8 +10356,9 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
       wanted: goal !== null,
       wants: wantsFrankiGoalTask({
         snapshot, todayKey, lastDayKey: settings.frankiGoalLastDayKey, goal, countReading: settings.frankiCountReading, now,
+        dayResetTime: settings.dayResetTime,
       }),
-      title: frankiGoalTitle(minutesStudiedToday(snapshot.studyDays, now, settings.frankiCountReading) ?? 0, goal ?? 0),
+      title: frankiGoalTitle(frankiMinutesStudiedToday(snapshot, now, settings.dayResetTime, settings.frankiCountReading) ?? 0, goal ?? 0),
       link: FRANKI_REVIEW_URL,
       spend: () => settings.setFrankiGoalLastDayKey(todayKey),
     });

@@ -471,6 +471,23 @@ export function wantsFrankiDailyTask(input: {
 // ==== the study-time goal ====
 
 /**
+ * Whole minutes studied today by Franki's count, or null when the read doesn't
+ * cover today or Franki's study day isn't this app's logical day
+ * (`frankiDayMatchesLogicalDay`): its "today" would start and end at another
+ * hour than this app's, so its minutes aren't this day's. The one way the goal
+ * task and the minutes line read them.
+ */
+export function frankiMinutesStudiedToday(
+  snapshot: FrankiSnapshot,
+  now: Date,
+  dayResetTime: string,
+  countReading: boolean,
+): number | null {
+  if (!frankiDayMatchesLogicalDay(snapshot.dayEndsAt, logicalDayStart(now, dayResetTime))) return null;
+  return minutesStudiedToday(snapshot.studyDays, now, countReading);
+}
+
+/**
  * Whether today's goal task should be written now: once a day, while a goal
  * is set and the minutes studied today are read and under it.
  */
@@ -481,10 +498,11 @@ export function wantsFrankiGoalTask(input: {
   goal: number | null;
   countReading: boolean;
   now: Date;
+  dayResetTime: string;
 }): boolean {
-  const { snapshot, todayKey, lastDayKey, goal, countReading, now } = input;
+  const { snapshot, todayKey, lastDayKey, goal, countReading, now, dayResetTime } = input;
   if (goal === null || lastDayKey === todayKey) return false;
-  const minutes = minutesStudiedToday(snapshot.studyDays, now, countReading);
+  const minutes = frankiMinutesStudiedToday(snapshot, now, dayResetTime, countReading);
   return minutes !== null && minutes < goal;
 }
 
@@ -492,8 +510,7 @@ export function wantsFrankiGoalTask(input: {
  * The minutes line under a Franki row ("18 min studied today", "6 min read
  * today"), or null for none: nothing studied yet, a read that doesn't cover
  * today, or the goal task, whose title already says it. Also null while
- * Franki's study day isn't this app's logical day (`frankiDayMatchesLogicalDay`):
- * its "today" would start and end at another hour than the row's own.
+ * Franki's study day isn't this app's logical day (`frankiDayMatchesLogicalDay`).
  */
 export function frankiRowMinutes(
   task: Pick<Task, 'generatedKind' | 'generatedSourceId'>,
@@ -503,15 +520,15 @@ export function frankiRowMinutes(
   countReading: boolean,
 ): string | null {
   if (!snapshot) return null;
-  if (!frankiDayMatchesLogicalDay(snapshot.dayEndsAt, logicalDayStart(now, dayResetTime))) return null;
   const kind = frankiTaskKind(task);
   if (kind === 'reviews' || kind === 'day') {
-    const minutes = minutesStudiedToday(snapshot.studyDays, now, countReading);
+    const minutes = frankiMinutesStudiedToday(snapshot, now, dayResetTime, countReading);
     return minutes ? `${minutes} min studied today` : null;
   }
   if (kind === 'read') {
     const language = frankiReadTaskLanguage(task);
-    const minutes = language ? minutesReadToday(snapshot.studyDays, now, language) : null;
+    const matches = frankiDayMatchesLogicalDay(snapshot.dayEndsAt, logicalDayStart(now, dayResetTime));
+    const minutes = language && matches ? minutesReadToday(snapshot.studyDays, now, language) : null;
     return minutes ? `${minutes} min read today` : null;
   }
   return null;
@@ -649,7 +666,7 @@ export function isFrankiTaskReady(
   }
   if (kind === 'goal') {
     if (goal.minutes === null) return false;
-    const minutes = minutesStudiedToday(snapshot.studyDays, now, goal.countReading);
+    const minutes = frankiMinutesStudiedToday(snapshot, now, dayResetTime, goal.countReading);
     return minutes !== null && minutes >= goal.minutes;
   }
   if (kind === 'cram') {
