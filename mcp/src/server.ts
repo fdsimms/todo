@@ -104,6 +104,7 @@ import { createConfirmTokens, describeEffects, pinNow, previewAgain, withBatchId
 import { confirmByElicitation } from './elicitConfirm';
 import type { AgentLedgerEntry } from './agentLedger';
 import { PROMPTS } from './prompts';
+import { SKILLS, SKILLS_BY_NAME, skillCatalog, skillDocument, skillUri } from './skills';
 import { forget, remember } from './memoryTools';
 import { deleteRule, listAutomations, saveRule, setAutomation, RULE_TYPES } from './automationTools';
 import { createCategory, deleteCategory, updateCategory } from './categoryTools';
@@ -1638,6 +1639,26 @@ export function buildMcpServer(replica: Replica, scope: AuthScope = 'read'): Mcp
       messages: [{ role: 'user' as const, content: { type: 'text' as const, text: prompt.text(args ?? {}) } }],
     }));
   }
+
+  // Skills (skills.ts): the longer routines, as skill:// resources for a client that lists them and
+  // through get_dundundun_skill for one that doesn't. Like the prompts, registered for every caller.
+  for (const skill of SKILLS) {
+    server.registerResource(skill.name, skillUri(skill.name), { title: skill.name, description: skill.description, mimeType: 'text/markdown' }, async uri => ({
+      contents: [{ uri: uri.href, mimeType: 'text/markdown', text: skillDocument(skill) }],
+    }));
+  }
+
+  server.tool(
+    'get_dundundun_skill',
+    `Step-by-step guides for this app's longer routines. Without a name, lists them. Read the one that fits before you start: meal-plan-to-grocery-list, recipe-import, receipt-to-pantry, food-and-mood-logging. A guide holds the order of the calls and what never to do in that routine; it writes nothing.`,
+    { name: z.string().optional() },
+    async ({ name }) => {
+      if (name === undefined) return { content: [{ type: 'text' as const, text: skillCatalog() }] };
+      const skill = SKILLS_BY_NAME.get(name);
+      if (!skill) return { isError: true, content: [{ type: 'text' as const, text: `There is no guide called "${name}". The guides are:\n${skillCatalog()}` }] };
+      return { content: [{ type: 'text' as const, text: skillDocument(skill) }] };
+    }
+  );
 
   return server;
 }
