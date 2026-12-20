@@ -117,6 +117,7 @@
     "todo-foundation-models": "file:./modules/todo-foundation-models",
     "todo-health-bridge": "file:./modules/todo-health-bridge",
     "todo-key-commands": "file:./modules/todo-key-commands",
+    "todo-link-cover": "file:./modules/todo-link-cover",
     "todo-metrickit-bridge": "file:./modules/todo-metrickit-bridge",
     "todo-nfc-bridge": "file:./modules/todo-nfc-bridge",
     "todo-privacy-shield": "file:./modules/todo-privacy-shield",

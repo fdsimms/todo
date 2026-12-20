@@ -772,6 +772,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/unlockBlockText.ts` — UnlockBlock, unlockBlockSubtitle
 - `src/utils/unlockShield.ts` — lockedUnlockBlocks
 - `src/utils/unlockWorld.ts` — unlockWorldNow, lockedUnlockBlocksNow, LockedUnlockProgress, lockedUnlockProgressNow, openUnlockLinkedTo
+- `src/utils/useLinkCoverColor.ts` — useLinkCoverColor
 - `src/utils/useReduceMotion.ts` — reduceMotionEnabled, useReduceMotion
 - `src/utils/useShakeToUndo.ts` — useShakeToUndo
 - `src/utils/useSyncOnForeground.ts` — FOREGROUND_SYNC_INTERVAL_MS, LOCAL_CHANGE_PROBE_MS, useSyncOnForeground

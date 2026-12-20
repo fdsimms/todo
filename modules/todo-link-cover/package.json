@@ -1,0 +1,7 @@
+{
+  "name": "todo-link-cover",
+  "version": "1.0.0",
+  "description": "Local Expo module that covers the app's window the moment a dundundun:// link opens it while it is already running, so the screen it was left on isn't shown before the link's screen replaces it.",
+  "main": "index.ts",
+  "private": true
+}
