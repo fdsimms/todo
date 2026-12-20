@@ -197,7 +197,7 @@ import { TemplatePickerSheet } from '../components/TemplatePickerSheet';
 import { ApplyTemplateSheet } from '../components/ApplyTemplateSheet';
 import { TemplateAppliedToast } from '../components/TemplateAppliedToast';
 import { templateRunDestination, templateRunDestinationLabel, type TemplateRunDestination } from '../utils/templateRunDestination';
-import { goToTemplateRun } from '../navigation/navigationRef';
+import { goToTemplateRun, currentTabName } from '../navigation/navigationRef';
 import { SortFilterSheet } from '../components/SortFilterSheet';
 import { WorkModeSheet } from '../components/WorkModeSheet';
 import { ActiveFilterPill } from '../components/ActiveFilterPill';
@@ -2029,6 +2029,12 @@ export function TodayScreen() {
     // sit in front of the counter. Not judged yet, so the effect below asks
     // again once the host reports nothing owed.
     if (!useMissionStore.getState().clear) return;
+    // Only while Today is the tab on screen. The sheet presents from the root,
+    // so one opened while another tab is focused (an alarm's pushups button
+    // lands the app on whatever tab it was left on, and the mission clearing
+    // then asks) draws over that tab. Not judged, so coming back to Today
+    // (its effects re-run when it thaws) asks instead.
+    if (currentTabName() !== 'Today') return;
     const reset = useSettingsStore.getState().dayResetTime;
     const todayKey = getLogicalDayKey(new Date(), reset);
     if (morningCheckInJudgedDay.current === todayKey) return;
