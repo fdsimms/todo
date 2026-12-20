@@ -124,6 +124,7 @@ here names a file it is the authority: the two maps are indexes, not write-ups.
 | importing from Apple Reminders (and so voice capture) | `src/utils/remindersImport.ts` (+ `remindersImportSync.ts`) — see `docs/arch/reminders-import.md` |
 | the grocery list and a Reminders list kept in step both ways | `src/utils/groceryReminderMirror.ts` — see `docs/arch/reminders-import.md` |
 | a screen that crashes on open, and the app reopening onto it at every launch | `src/utils/launchGuard.ts` — a screen is marked unproven when entered and trusted after `HEALTHY_AFTER_MS`; a launch that finds the mark on the screen it would restore opens Today instead. It catches only a fast crash and doesn't stop re-entering the screen by hand |
+| the cover over the old screen while a widget, Shortcut or Live Activity link wakes the running app | `modules/todo-link-cover/` (shown from the app delegate's openURL, so before JS runs) + `releaseLinkCover` in `useTaskDeepLinks` (`src/utils/deepLinks.ts`) + `src/utils/useLinkCoverColor.ts`; the in-app half is `src/utils/linkLanding.ts` |
 | the Face ID app lock, and the cover over the app-switcher snapshot | `src/utils/appLock.ts` + `src/store/useAppLockStore.ts` + `src/components/AppLockGate.tsx` + `modules/todo-privacy-shield/` — see `docs/arch/app-lock.md` |
 | where the Anthropic API key is kept | `src/utils/secureApiKey.ts` — see `docs/arch/app-lock.md` |
 | the grocery list / catalog | `src/store/useGroceryStore.ts` + `src/screens/GroceryScreen.tsx` |

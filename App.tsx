@@ -28,6 +28,7 @@ import { useKeyShortcuts } from './src/hooks/useKeyShortcuts';
 import { useMenuBar } from './src/hooks/useMenuBar';
 import { useMacWindow } from './src/hooks/useMacWindow';
 import { useTaskDeepLinks } from './src/utils/deepLinks';
+import { useLinkCoverColor } from './src/utils/useLinkCoverColor';
 import { launchSplash } from './src/utils/linkLanding';
 import { useHomeScreenQuickActions } from './src/utils/quickActions';
 import { quickActionScreenList } from './src/utils/screenLinks';
@@ -138,6 +139,8 @@ function AppContent() {
   // Beside the shake: both are app-wide ways in from outside the screen, and
   // the shortcuts' ⌘Z is the shake's replacement in iPhone Mirroring.
   useKeyShortcuts();
+  // The color the native cover over a link's landing is drawn in (todo-link-cover).
+  useLinkCoverColor();
   return (
     <View style={{ flex: 1 }}>
       <StatusBar style={isDark ? 'light' : 'dark'} />

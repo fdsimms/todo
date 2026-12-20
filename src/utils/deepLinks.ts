@@ -19,6 +19,7 @@ import { haptics } from './haptics';
 import { isOpenedFileUrl } from './alarmSounds';
 import { normalizeLinkToken } from './nfcKey';
 import { requestDismissAllSheets } from './sheetModal';
+import { runAfterPaint } from './afterPaint';
 import { landInstantly, launchSplash } from './linkLanding';
 import { openScreenByName, openSettingsEntryById } from '../navigation/openScreen';
 import {
@@ -1266,6 +1267,10 @@ export function useTaskDeepLinks(): void {
         if (isOpenedFileUrl(url)) (require('./openedAlarmSound') as typeof import('./openedAlarmSound')).addOpenedAlarmSound(url);
         else openInAppUrl(url);
         landed?.();
+        // The native cover that hid the old screen while this link woke JS
+        // (todo-link-cover) comes off once the destination has painted.
+        // Required, like openedAlarmSound: the MCP server loads this file and has no native modules.
+        runAfterPaint(() => (require('todo-link-cover') as typeof import('todo-link-cover')).releaseLinkCover());
       });
       if (!added) requestDismissAllSheets({ instant: true });
     });
