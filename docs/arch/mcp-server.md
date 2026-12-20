@@ -327,6 +327,13 @@ and week, clean up a project, and how do I. They exist because the useful things
 app are sequences, and each puts "show me first" where it cannot be skipped. `prompts.test.ts`
 fails on a script naming a tool the server does not register.
 
+**Skills are the routines too long for the instructions** (`skills.ts`): meal plan to grocery list, recipe
+import, receipt to pantry, and food and mood logging. Each is a `skill://dundundun/<name>/SKILL.md`
+resource and the answer of `get_dundundun_skill`, for a client that doesn't list a server's skills. A
+skill holds the order of the calls and the "never" rules of one routine; the writing rule (preview, the
+person's yes, confirm) stays in `SERVER_INSTRUCTIONS`. `skills.test.ts` fails on a skill naming a tool the
+server does not register.
+
 **Tool names say what a call does.** `create_*` adds and refuses a duplicate, `update_*` changes what
 exists (a rename is an `update_*` with the title, not its own tool), and `save_*` is an upsert (a store,
 an aisle, a rule). `delete_*` removes the row for good; `remove_*` is the gentle kind that leaves the
