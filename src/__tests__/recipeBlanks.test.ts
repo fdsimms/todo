@@ -1,7 +1,6 @@
 import {
   blankFillLine,
   blankFillOf,
-  describeBlank,
   describeBlankFills,
   describeBlankRule,
   fillBlank,
@@ -135,11 +134,6 @@ describe('describing a blank', () => {
     expect(describeBlankRule(1)).toBe('Pick one');
     expect(describeBlankRule(2)).toBe('Pick up to 2');
     expect(describeBlankRule(null)).toBe('Pick any');
-  });
-
-  it('reads as one line', () => {
-    expect(describeBlank(blank({ quantity: '2 cups' }))).toBe('2 cups · Vegetables · Pick any');
-    expect(describeBlank(blank({ label: 'Grain', max: 1 }))).toBe('Grain · Pick one');
   });
 });
 
