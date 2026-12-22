@@ -1,15 +1,15 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef } from 'react';
+import React, { createContext, useCallback, useContext, useMemo, useRef } from 'react';
 import {
-  PanResponder,
   StyleSheet,
-  useWindowDimensions,
   View,
   type StyleProp,
   type ViewProps,
   type ViewStyle,
 } from 'react-native';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import {
-  isInPaintGutter,
+  PAINT_GUTTER_WIDTH,
+  PAINT_HOLD_MS,
   rowIdAtY,
   rowIdsBetween,
   type PaintRowRect,
@@ -17,21 +17,17 @@ import {
 import { haptics } from '../utils/haptics';
 
 /**
- * "Paint" selection: while bulk editing, dragging a finger down the column of
- * selection dots selects every row it passes over, instead of making the user
- * tap each one. Lifting and dragging back the other way is not an undo — the
- * first row the gesture touches decides the direction (select if it was
- * unselected, deselect if it was selected) and every row after it is set to
- * match, which is what makes a sloppy drag predictable.
+ * "Paint" selection: while bulk editing, holding a finger on the column of
+ * selection dots and then dragging selects every row it passes over, instead of
+ * making the user tap each one. Lifting and dragging back the other way is not
+ * an undo — the first row the gesture touches decides the direction (select if
+ * it was unselected, deselect if it was selected) and every row after it is set
+ * to match, which is what makes a sloppy drag predictable.
  *
- * Scrolling is deliberately untouched everywhere except a narrow strip along
- * the trailing edge (PAINT_GUTTER_WIDTH), where the dots are. A touch that
- * lands there is claimed on touch-down, in the capture phase, before anything
- * below sees it. That timing is the whole trick: a gesture can't be taken away
- * from a native UIScrollView once it has started dragging, so waiting to see
- * which way the finger moves would mean the list scrolls out from under the
- * paint. The cost is that you cannot scroll by starting a drag right on the
- * dots — which is the same trade Things 3 makes.
+ * The finger has to rest first (PAINT_HOLD_MS), and only on a narrow strip
+ * along the trailing edge (PAINT_GUTTER_WIDTH), where the dots are. One that
+ * moves sooner scrolls, on the dots as anywhere else: claiming the touch as it
+ * landed made every scroll started near that edge pick rows.
  *
  * Rows register themselves through context (see usePaintSelectionRow, wired up
  * inside TaskItem), so a screen only has to wrap its list in the provider —
@@ -141,25 +137,6 @@ export function PaintSelectionProvider({
   style,
   children,
 }: Props) {
-  const containerRef = useRef<View | null>(null);
-  const containerXRef = useRef(0);
-  const containerWidthRef = useRef(0);
-  // Where the container sits in the window. Read on layout, and again when the
-  // window resizes: the app's column is centered, so resizing a Mac window moves
-  // it without its own size changing, and `onLayout` fires for neither, which left
-  // the gutter up to half the window's change away from the dots it belongs to.
-  const measureContainer = useCallback(() => {
-    containerRef.current?.measureInWindow?.((x, _y, width) => {
-      if (Number.isFinite(x)) containerXRef.current = x;
-      if (Number.isFinite(width)) containerWidthRef.current = width;
-    });
-  }, []);
-  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
-  useEffect(() => {
-    // A frame later, once the column has moved to where it is going.
-    const frame = requestAnimationFrame(measureContainer);
-    return () => cancelAnimationFrame(frame);
-  }, [windowWidth, windowHeight, measureContainer]);
   const rowsRef = useRef<Map<string, MeasurableView>>(new Map());
   // Registration key -> the id that row selects. They differ only for the
   // pinned block's copy of a task, which has a band of its own.
@@ -202,7 +179,7 @@ export function PaintSelectionProvider({
   }, []);
   const ctx = useMemo(() => ({ register }), [register]);
 
-  const panResponder = useMemo(() => {
+  const handlers = useMemo(() => {
     const paintAt = (pageY: number) => {
       const id = rowIdAtY(rectsRef.current, pageY);
       if (id === null) {
@@ -293,29 +270,22 @@ export function PaintSelectionProvider({
       paintingRef.current = false;
       onPaintingChangeRef.current?.(false);
       // Deliberately leaves pendingY/paintValue/painted alone: a measurement
-      // from a quick tap can still be in flight, and it should land. The next
-      // gesture resets them on grant.
+      // from a quick lift can still be in flight, and it should land. The next
+      // gesture resets them as it starts.
     };
 
-    return PanResponder.create({
-      onStartShouldSetPanResponderCapture: e =>
-        enabledRef.current
-        && isInPaintGutter(e.nativeEvent.pageX - containerXRef.current, containerWidthRef.current),
-      onMoveShouldSetPanResponderCapture: () => paintingRef.current,
-      // The list must not be able to reclaim the touch part-way through a paint.
-      onPanResponderTerminationRequest: () => false,
-      onShouldBlockNativeResponder: () => true,
-      onPanResponderGrant: e => {
+    return {
+      start: (pageY: number) => {
         gestureIdRef.current += 1;
         paintingRef.current = true;
         paintValueRef.current = null;
         lastIdRef.current = null;
         paintedRef.current = new Set();
-        pendingYRef.current = e.nativeEvent.pageY;
+        pendingYRef.current = pageY;
         onPaintingChangeRef.current?.(true);
         measureRows();
       },
-      onPanResponderMove: e => {
+      move: (pageY: number) => {
         if (!paintingRef.current) return;
         // Selection mode can end mid-gesture (a bulk action fires and closes
         // it) — stop painting rather than writing into a selection that's on
@@ -324,25 +294,30 @@ export function PaintSelectionProvider({
           endPaint();
           return;
         }
-        paintAt(e.nativeEvent.pageY);
+        paintAt(pageY);
       },
-      onPanResponderRelease: endPaint,
-      onPanResponderTerminate: endPaint,
-    });
+      end: endPaint,
+    };
   }, []);
+
+  // Off while not selecting, so it never takes a touch from a list's own long
+  // press. The hit slop keeps it to the dots' strip at this container's own edge.
+  const gesture = useMemo(() => Gesture.Pan()
+    .enabled(enabled)
+    .activateAfterLongPress(PAINT_HOLD_MS)
+    .hitSlop({ right: 0, width: PAINT_GUTTER_WIDTH })
+    .runOnJS(true)
+    .onStart(e => handlers.start(e.absoluteY))
+    .onUpdate(e => handlers.move(e.absoluteY))
+    .onFinalize(() => handlers.end()), [enabled, handlers]);
 
   return (
     <PaintSelectionContext.Provider value={ctx}>
-      <View
-        ref={containerRef}
-        style={[styles.container, style]}
-        // The gutter is measured against this container's own edges, not the
-        // window's, so a list that is ever inset still lines up with its rows.
-        onLayout={measureContainer}
-        {...panResponder.panHandlers}
-      >
-        {children}
-      </View>
+      <GestureDetector gesture={gesture}>
+        <View collapsable={false} style={[styles.container, style]}>
+          {children}
+        </View>
+      </GestureDetector>
     </PaintSelectionContext.Provider>
   );
 }

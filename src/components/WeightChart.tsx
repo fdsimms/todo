@@ -310,10 +310,9 @@ export function WeightChart({ points, unit, targetKg, pacePoints, onScrubChange 
   const panResponder = useMemo(() => PanResponder.create({
     // Claimed on touch-down rather than after some horizontal movement, so a
     // plain tap (no drag at all) still shows the tooltip for that point. The
-    // cost — the same trade `PaintSelection` documents for its own gutter — is
-    // that a scroll gesture starting with a finger already on the plot begins
-    // a scrub instead: the screen still scrolls from anywhere else on it. The
-    // host's scroll view is switched off for the scrub (`onScrubChange`).
+    // cost is that a scroll gesture starting with a finger already on the plot
+    // begins a scrub instead: the screen still scrolls from anywhere else on
+    // it. The host's scroll view is switched off for the scrub (`onScrubChange`).
     onStartShouldSetPanResponder: () => true,
     onMoveShouldSetPanResponder: () => true,
     onPanResponderGrant: startScrub,
