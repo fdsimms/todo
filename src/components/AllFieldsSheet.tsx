@@ -146,5 +146,5 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   label: { flex: 1, color: colors.text, fontSize: font.md },
   dim: { color: colors.textTertiary },
   count: { color: colors.textSecondary, fontSize: font.sm },
-  actions: { flexDirection: 'row', justifyContent: 'center', paddingHorizontal: spacing.md, paddingTop: spacing.md },
+  actions: { flexDirection: 'row', justifyContent: 'flex-end', paddingHorizontal: spacing.md, paddingTop: spacing.md },
 });

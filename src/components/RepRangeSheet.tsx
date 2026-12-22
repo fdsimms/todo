@@ -126,5 +126,5 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, paddingHorizontal: spacing.md, paddingTop: spacing.md, minHeight: 44 },
   rowLabel: { flexShrink: 1, color: colors.text, fontSize: font.md, fontWeight: fontWeight.semibold },
   note: { color: colors.textSecondary, fontSize: font.sm, paddingHorizontal: spacing.md, paddingTop: spacing.smd, textAlign: 'center' },
-  actions: { flexDirection: 'row', gap: spacing.sm, paddingHorizontal: spacing.md, paddingTop: spacing.md },
+  actions: { flexDirection: 'row', justifyContent: 'flex-end', gap: spacing.sm, paddingHorizontal: spacing.md, paddingTop: spacing.md },
 });
