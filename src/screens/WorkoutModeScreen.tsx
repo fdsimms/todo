@@ -1457,9 +1457,12 @@ export function WorkoutModeScreen() {
                     <View style={styles.exMusclesRow}>
                       <View style={styles.exMusclesText}>
                         {!!viewedInfo && viewedInfo.primaryMuscles.length > 0 && (
-                          <Text style={styles.exMuscles}>
-                            {viewedInfo.primaryMuscles.map(m => MUSCLE_LABELS[m]).join(', ')}
-                          </Text>
+                          <View style={styles.exMuscleLabelRow}>
+                            <View style={styles.exMuscleDot} />
+                            <Text style={styles.exMuscleLabel}>
+                              {viewedInfo.primaryMuscles.map(m => MUSCLE_LABELS[m]).join(', ')}
+                            </Text>
+                          </View>
                         )}
                         {!!viewedInfo?.cue && <Text style={styles.exMuscles}>{viewedInfo.cue}</Text>}
                       </View>
@@ -2489,6 +2492,11 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   exMusclesRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: spacing.md },
   exMusclesText: { flex: 1 },
   exMuscles: { color: colors.textSecondary, fontSize: font.sm, marginTop: spacing.xs },
+  // The dot is the diagram's color, tying the names to it. The words stay `text`:
+  // accent text reads as something to tap.
+  exMuscleLabelRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xsm, marginTop: spacing.xs },
+  exMuscleDot: { width: spacing.sm, height: spacing.sm, borderRadius: radius.full, backgroundColor: colors.accent },
+  exMuscleLabel: { flexShrink: 1, color: colors.text, fontSize: font.sm, fontWeight: fontWeight.semibold },
   suggest: { backgroundColor: colors.bgTertiary, borderRadius: radius.md, padding: spacing.smd, marginTop: spacing.smd, gap: spacing.sm },
   suggestText: { color: colors.text, fontSize: font.sm },
   suggestHead: { fontWeight: fontWeight.semibold },
