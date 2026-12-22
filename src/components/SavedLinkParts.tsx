@@ -63,8 +63,8 @@ export function LinkFieldActions({
 
 /** The one line that says how a saved chip is renamed or removed. Nothing until one exists. */
 export function SavedLinksHint({ links, style }: { links: SavedLinks; style?: StyleProp<TextStyle> }) {
-  if (links.saved.length === 0) return null;
   const colors = useColors();
+  if (links.saved.length === 0) return null;
   // A bare `Text` has no color of its own, so without this every caller that
   // passes only layout (the task editor, quick add, title rules) got black text.
   return (

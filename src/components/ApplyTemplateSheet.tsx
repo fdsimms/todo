@@ -496,6 +496,10 @@ export function ApplyTemplateSheet({ visible, template: liveTemplate, onClose, p
     })
   ).current;
 
+  // Pre-checked items first. Deliberately read only when `sortStamp` moves, so ticking a row doesn't move it.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const displayTree = useMemo(() => sortCheckedFirst(tree, selectedIds), [tree, sortStamp]);
+
   if (!template) return null;
 
   // ==== the checklist: ticking items, and what the selection decides (container, blanks, apply) ====
@@ -530,9 +534,6 @@ export function ApplyTemplateSheet({ visible, template: liveTemplate, onClose, p
     });
   };
 
-  // Pre-checked items first. Deliberately read only when `sortStamp` moves, so ticking a row doesn't move it.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const displayTree = useMemo(() => sortCheckedFirst(tree, selectedIds), [tree, sortStamp]);
   const flatLeaves = flattenApplyTree(tree);
   const selectedCount = flatLeaves.filter(l => selectedIds.has(l.item.id)).length;
   // A selected item that counts days from a date nobody has set would be

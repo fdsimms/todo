@@ -31,6 +31,11 @@ import { leftoverSnapshot, pantryRevertOf, pantrySnapshot, type PantryItemSnapsh
 export interface AgentLedgerEntry {
   action: UnattendedEntry['action'];
   subject: UnattendedSubject;
+  /**
+   * Stored, and it goes to iCloud with the rest of the Activity log. An entry about a health or journal
+   * record is titled by kind ('Medication'), never by its name: the tables it is about are withheld from
+   * iCloud (`HEALTH_SYNC_TABLES`). The name belongs in `note`. `privateLedgerTitles.test.ts` checks it.
+   */
   title: string;
   taskId: string | null;
   /** The row an entry about something other than a task is about. See `UnattendedEntry.recordId`. */
@@ -877,25 +882,25 @@ export function withAgentLedger(replica: Replica, record: (entries: AgentLedgerE
 
     addMedication(name) {
       const out = replica.addMedication(name);
-      if (out.added) log({ action: 'created', subject: 'medication', title: out.name, taskId: null, note: `Add ${out.name} to the medication list, with no doses` });
+      if (out.added) log({ action: 'created', subject: 'medication', title: 'Medication', taskId: null, note: `Add ${out.name} to the medication list, with no doses` });
       return out;
     },
 
     setMedicationLimit(name, limit) {
       const out = replica.setMedicationLimit(name, limit);
-      log({ action: 'edited', subject: 'medication', title: out.medicine, taskId: null, note: out.limit ? `Set the limit for ${out.medicine}: ${out.limit.toLowerCase()}` : `Clear the limit for ${out.medicine}` });
+      log({ action: 'edited', subject: 'medication', title: 'Medication', taskId: null, note: out.limit ? `Set the limit for ${out.medicine}: ${out.limit.toLowerCase()}` : `Clear the limit for ${out.medicine}` });
       return out;
     },
 
     setMedicationSupply(name, supply) {
       const out = replica.setMedicationSupply(name, supply);
-      log({ action: 'edited', subject: 'medication', title: out.medicine, taskId: null, note: out.left ? `Set the supply for ${out.medicine}: ${out.left}` : `Stop tracking the supply for ${out.medicine}` });
+      log({ action: 'edited', subject: 'medication', title: 'Medication', taskId: null, note: out.left ? `Set the supply for ${out.medicine}: ${out.left}` : `Stop tracking the supply for ${out.medicine}` });
       return out;
     },
 
     removeMedication(name) {
       const spelled = replica.removeMedication(name);
-      log({ action: 'cleared', subject: 'medication', title: spelled, taskId: null, note: `Remove ${spelled} from the medication list (it had no doses), with its limit and supply` });
+      log({ action: 'cleared', subject: 'medication', title: 'Medication', taskId: null, note: `Remove ${spelled} from the medication list (it had no doses), with its limit and supply` });
       return spelled;
     },
 
@@ -908,7 +913,7 @@ export function withAgentLedger(replica: Replica, record: (entries: AgentLedgerE
         profile.schedule === undefined ? null : profile.schedule ? `days ${describeSchedule(profile.schedule).toLowerCase()}` : 'days cleared',
         profile.instructions === undefined ? null : profile.instructions ? `instructions "${profile.instructions}"` : 'instructions cleared',
       ].filter(Boolean).join(', ');
-      log({ action: 'edited', subject: 'medication', title: spelled, taskId: null, note: `Set ${spelled}: ${said}` });
+      log({ action: 'edited', subject: 'medication', title: 'Medication', taskId: null, note: `Set ${spelled}: ${said}` });
       return spelled;
     },
 
@@ -926,19 +931,19 @@ export function withAgentLedger(replica: Replica, record: (entries: AgentLedgerE
         patch.resolvedOn === undefined ? null : patch.resolvedOn ? `went away ${patch.resolvedOn}` : 'went-away date cleared',
         patch.note === undefined ? null : patch.note ? 'note changed' : 'note cleared',
       ].filter(Boolean).join(', ');
-      log({ action: 'edited', subject: 'mood', title: name, taskId: null, note: `Set the ${name} symptom's details: ${said}` });
+      log({ action: 'edited', subject: 'mood', title: 'Symptom details', taskId: null, note: `Set the ${name} symptom's details: ${said}` });
       return saved;
     },
 
     updateMedicationLog(id, patch) {
       const entry = replica.updateMedicationLog(id, patch);
-      log({ action: 'edited', subject: 'medication', title: entry.name, taskId: null, note: `Correct the ${entry.name} dose from ${entry.dayKey}: ${describePatch(patch)}` });
+      log({ action: 'edited', subject: 'medication', title: 'Medication dose', taskId: null, note: `Correct the ${entry.name} dose from ${entry.dayKey}: ${describePatch(patch)}` });
       return entry;
     },
 
     deleteMedicationLog(id) {
       const entry = replica.deleteMedicationLog(id);
-      log({ action: 'cleared', subject: 'medication', title: entry.name, taskId: null, note: `Delete the ${entry.name} dose${entry.amount !== null ? ` (${entry.amount}${entry.unit ? ` ${entry.unit}` : ''})` : ''} from ${entry.dayKey} at ${clockOf(entry.takenAt)}` });
+      log({ action: 'cleared', subject: 'medication', title: 'Medication dose', taskId: null, note: `Delete the ${entry.name} dose${entry.amount !== null ? ` (${entry.amount}${entry.unit ? ` ${entry.unit}` : ''})` : ''} from ${entry.dayKey} at ${clockOf(entry.takenAt)}` });
       return entry;
     },
 
