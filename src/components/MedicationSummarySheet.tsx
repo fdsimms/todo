@@ -254,8 +254,9 @@ export function MedicationSummarySheet({ visible, onClose }: Props) {
               <View style={styles.rowText}>
                 <Text style={styles.rowTitle} numberOfLines={1}>{c.name}</Text>
                 <Text style={styles.rowSub}>
-                  {c.doses} {c.doses === 1 ? 'dose' : 'doses'} in this range{c.archived ? ' · archived' : ''}
+                  {c.doses} {c.doses === 1 ? 'dose' : 'doses'} in this range
                 </Text>
+                {c.archived && <Text style={styles.rowSub}>Archived</Text>}
               </View>
               <View style={[styles.check, on ? styles.checkOn : styles.checkOff]}>
                 {on && <Ionicons name="checkmark" size={iconSize.sm} color={colors.onAccent} />}

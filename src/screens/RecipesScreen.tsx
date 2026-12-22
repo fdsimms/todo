@@ -22,6 +22,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { ThumbIcon } from '../components/ThumbIcon';
+import { FactLines } from '../components/FactLines';
 import { useShallow } from 'zustand/react/shallow';
 import type { GroceryItem, Recipe, RecipeMealType } from '../types';
 import { RECIPE_MEAL_TYPES, RECIPE_MEAL_TYPE_LABELS } from '../types';
@@ -80,7 +81,7 @@ import { resetToGroceries } from '../navigation/navigationRef';
 import {
   countLikelyInPantryByRecipe,
   describeCookHistory,
-  describeRecipeRow,
+  recipeRowFacts,
   DRAFT_RECIPE_NAME,
   flattenRecipeMealTypeSections,
   groupRecipesByMealType,
@@ -611,12 +612,12 @@ function RecipesList() {
 
   // Each row's subtitle, worked out once per recipe rather than twice per row
   // render (the spoken label and the meta line both read it), and handed to
-  // the row as a plain string (#2922). A string compares by value, so a
+  // the row as a plain string, its lines split again there (#2922). A string compares by value, so a
   // recount that leaves a recipe's own count where it was gives its row the
   // same prop it had.
   const rowDescriptions = useMemo(() => {
     const map = new Map<string, string>();
-    for (const recipe of recipes) map.set(recipe.id, describeRecipeRow(recipe, pantryCounts.get(recipe.id), { sharedName: sharedNames.has(recipe.nameKey), recipesById: libraryById }));
+    for (const recipe of recipes) map.set(recipe.id, recipeRowFacts(recipe, pantryCounts.get(recipe.id), { sharedName: sharedNames.has(recipe.nameKey), recipesById: libraryById }).join('\n'));
     return map;
   }, [recipes, pantryCounts, sharedNames, libraryById]);
 
@@ -714,7 +715,7 @@ function RecipesList() {
       recipe={recipe}
       // The fallback covers the one commit a just-deleted recipe can still
       // sit in `draggableData` before its effect catches up with the store.
-      description={rowDescriptions.get(recipe.id) ?? describeRecipeRow(recipe, pantryCounts.get(recipe.id), { sharedName: sharedNames.has(recipe.nameKey), recipesById: libraryById })}
+      description={rowDescriptions.get(recipe.id) ?? recipeRowFacts(recipe, pantryCounts.get(recipe.id), { sharedName: sharedNames.has(recipe.nameKey), recipesById: libraryById }).join('\n')}
       colors={colors}
       styles={styles}
       drag={drag}
@@ -1123,7 +1124,7 @@ const RecipeRow = React.memo(function RecipeRow({
   onOpen, onToggleSelect, onSwipeSelect, onPlan, onToggleUpNext,
 }: {
   recipe: Recipe;
-  /** describeRecipe's subtitle, pantry counts included; read by both the spoken label and the meta line. */
+  /** recipeFacts's subtitle, pantry counts included; read by both the spoken label and the meta line. */
   description: string;
   colors: Colors;
   styles: ReturnType<typeof makeStyles>;
@@ -1199,7 +1200,7 @@ const RecipeRow = React.memo(function RecipeRow({
       activeOpacity={interaction.activeOpacity}
       accessibilityRole={selectionMode ? 'checkbox' : 'button'}
       accessibilityState={selectionMode ? { checked: selected } : undefined}
-      accessibilityLabel={`${recipe.name}. ${description}`}
+      accessibilityLabel={`${recipe.name}. ${description.replace(/\n/g, ', ')}`}
     >
       {/* The photo or tile stays put while selecting. Selection is the
           SelectionDot at the other end of the row, the split every other
@@ -1221,9 +1222,10 @@ const RecipeRow = React.memo(function RecipeRow({
       )}
       <View style={styles.info}>
         <Text style={styles.name} numberOfLines={2}>{recipe.name}</Text>
-        <Text style={styles.meta} numberOfLines={1}>
-          {[description, describeCookHistory(recipe)].filter(Boolean).join(' · ')}
-        </Text>
+        <FactLines
+          style={styles.meta}
+          facts={[...description.split('\n'), describeCookHistory(recipe)].filter(Boolean)}
+        />
       </View>
       {recipe.vote === 'loved' && (
         <ThumbIcon size={iconSize.sm} color={colors.orangeText} />

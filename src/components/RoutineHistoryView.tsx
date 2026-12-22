@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { HelpText } from './HelpText';
+import { FactLines } from './FactLines';
 import { InlineAction } from './InlineAction';
 import { useWorkoutStore } from '../store/useWorkoutStore';
 import { useSettingsStore } from '../store/useSettingsStore';
@@ -81,7 +82,7 @@ export function RoutineHistoryView({ routineId, onOpenVersion, onMerge }: Props)
                 {e.current && <Text style={[styles.chip, styles.chipCurrent]}>Current</Text>}
                 {e.version.label && <Text style={[styles.chip, styles.chipLabel]} numberOfLines={1}>{e.version.label}</Text>}
               </View>
-              <Text style={styles.sub}>{`${versionSpanText(e.from, e.until)} · ${workoutCountText(e.sessions.length)}`}</Text>
+              <FactLines style={styles.sub} facts={[versionSpanText(e.from, e.until), workoutCountText(e.sessions.length)]} />
               <Text style={styles.change} numberOfLines={2}>{changeLine(e)}</Text>
             </View>
             <Ionicons name="chevron-forward" size={iconSize.sm} color={colors.textTertiary} />

@@ -187,7 +187,7 @@ function entry(title: string, over: Partial<KitchenEntry> = {}): KitchenEntry {
   seq += 1;
   return {
     id: kitchenEntryId('grocery', `k-${seq}`), sourceId: `k-${seq}`, kind: 'grocery', title, productName: null,
-    itemId: null, section: 'Produce', useBy: '2026-10-25', freshness: 'fresh', daysLeft: 5, reason: '',
+    itemId: null, section: 'Produce', useBy: '2026-10-25', freshness: 'fresh', daysLeft: 5, reasons: [],
     useByCaption: '', caption: '', onList: false, matchKey: title.toLowerCase(), ...over,
   };
 }

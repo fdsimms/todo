@@ -129,7 +129,7 @@ async function runDose(action: DoseAction): Promise<SearchActionReceipt | null> 
   const entry = topOf(useMedicationStore.getState().undoStack);
   return {
     title: `Recorded ${log.name}`,
-    meta: [formatDose(log), format(new Date(log.takenAt), clockTimeToken(useSettingsStore.getState().use24HourTime))].filter(Boolean).join(' · '),
+    meta: [formatDose(log), format(new Date(log.takenAt), clockTimeToken(useSettingsStore.getState().use24HourTime))].filter(Boolean).join(' at '),
     undo: undoThrough(useMedicationStore.getState, entry, () => unrecordDose(log)),
   };
 }
@@ -186,7 +186,7 @@ function runSymptom(action: SymptomAction): SearchActionReceipt | null {
   const entry = topOf(useMoodStore.getState().undoStack);
   return {
     title: `Logged ${action.symptom}`,
-    meta: `${action.rating ? `${action.rating} of 10` : severityLabel(action.severity)} · ${format(new Date(log.loggedAt), clockTimeToken(useSettingsStore.getState().use24HourTime))}`,
+    meta: `${action.rating ? `${action.rating} of 10` : severityLabel(action.severity)} at ${format(new Date(log.loggedAt), clockTimeToken(useSettingsStore.getState().use24HourTime))}`,
     undo: undoThrough(useMoodStore.getState, entry, () => useMoodStore.getState().removeLog(log.id)),
   };
 }

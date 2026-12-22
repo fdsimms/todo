@@ -4,6 +4,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import { format } from 'date-fns/format';
 import type { MedicationLog } from '../types';
+import { factLines } from '../utils/factLines';
+import { FactLines } from '../components/FactLines';
 import { useMedicationStore } from '../store/useMedicationStore';
 import { useCheckInStore } from '../store/useCheckInStore';
 import { describeCheckIn } from '../utils/checkIns';
@@ -14,6 +16,7 @@ import { haptics } from '../utils/haptics';
 import { dayKeyOf, getCurrentDayStart } from '../utils/dateUtils';
 import {
   dosesOnDay,
+  describeDose,
   formatDose,
   isCountedUnit,
   medicationKey,
@@ -558,7 +561,7 @@ export function MedicationDetailScreen() {
                   accessibilityLabel={`${formatDose(dose)}${index === 0 ? ', default' : ''}. Double tap for options`}
                 >
                   <Text style={styles.usualChipText}>
-                    {formatDose({ ...dose, strength: isCountedUnit(dose.unit) ? storedStrength : null })}{index === 0 && storedUsuals.length > 1 ? ' · default' : ''}
+                    {formatDose({ ...dose, strength: isCountedUnit(dose.unit) ? storedStrength : null })}{index === 0 && storedUsuals.length > 1 ? ' (default)' : ''}
                   </Text>
                 </HoverTouchable>
               ))}
@@ -824,16 +827,18 @@ export function MedicationDetailScreen() {
               accessibilityLabel={`Edit the dose on ${format(new Date(log.takenAt), 'MMM d')}`}
             >
               <Text style={styles.doseWhen} numberOfLines={1}>
-                {format(new Date(log.takenAt), `EEE, MMM d · ${timeToken}`)}
+                {format(new Date(log.takenAt), `EEE, MMM d 'at' ${timeToken}`)}
               </Text>
-              <Text style={styles.doseMeta} numberOfLines={1}>
-                {[
-                  formatDose(log),
-                  log.asNeeded ? 'as needed' : 'on schedule',
-                  checkInByDose.get(log.id) ? describeCheckIn(checkInByDose.get(log.id)!) : null,
-                  log.note,
-                ].filter(Boolean).join(' · ')}
-              </Text>
+              <FactLines
+                style={styles.doseMeta}
+                facts={[
+                  ...factLines([
+                    describeDose(log) ?? 'On schedule',
+                    checkInByDose.get(log.id) ? describeCheckIn(checkInByDose.get(log.id)!) : null,
+                  ]),
+                  ...(log.note ? [log.note] : []),
+                ]}
+              />
               {doseIngredients(supplementPanel, log).length > 0 && (
                 <Text style={styles.doseMeta}>{describeIngredients(doseIngredients(supplementPanel, log))}</Text>
               )}

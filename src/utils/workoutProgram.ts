@@ -162,15 +162,15 @@ export function weekLabel(progress: Pick<ProgramProgress, 'week' | 'weeks'>): st
 }
 
 /**
- * The line under a program's name: "Week 2 of 8 · Rep range · Next: Lower A".
+ * The lines under a program's name: "Week 2 of 8", "Rep range", "Next: Lower A".
  * A cycle just finished says so in place of the week, until a workout of the
  * next one is done.
  */
-export function describeProgress(
+export function programFacts(
   program: Pick<WorkoutProgram, 'scheme' | 'weeks'>,
   progress: ProgramProgress,
   routineName: (id: string) => string | null,
-): string {
+): string[] {
   const parts: string[] = [];
   parts.push(progress.cycleDone && progress.nextIndex === 0 && progress.weeks !== null
     ? `${progress.weeks}-week program done`
@@ -178,5 +178,5 @@ export function describeProgress(
   if (program.scheme) parts.push(PROGRESSION_LABELS[program.scheme]);
   const next = progress.nextRoutineId ? routineName(progress.nextRoutineId) : null;
   parts.push(next ? `Next: ${next}` : 'No routines yet');
-  return parts.join(' · ');
+  return parts;
 }

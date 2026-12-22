@@ -155,7 +155,7 @@ import { decidableNights, weekNights } from '../utils/weekPlan';
 import { standingSwapMap } from '../utils/standingSwaps';
 import { eitherPairsInUse, withItemPick } from '../utils/itemEither';
 import { onHandNameKeys } from '../utils/grocerySuggest';
-import { describeWeekCost, estimateWeekCost } from '../utils/recipeCost';
+import { weekCostFacts, estimateWeekCost } from '../utils/recipeCost';
 import { describeWeekNutrition, perServing, recipeNutrition, weekNutrition } from '../utils/recipeNutrition';
 import { plannedDayNutrition } from '../utils/plannedDayNutrition';
 import { normalizeScale } from '../utils/recipeScale';
@@ -2332,7 +2332,7 @@ export function MealPlanScreen() {
     ? undefined
     : [describeWeekPlan(entries), describeDinnerCoverage(entries, days.map(dayKeyOf))].filter(Boolean).join(' · ');
   const overline = [
-    describeWeekCost(weekCost, currencySymbol, new Date()),
+    ...weekCostFacts(weekCost, currencySymbol, new Date()),
     describeWeekNutrition(weekNutritionEstimate),
     addedStamp ? describeAddedToList(addedStamp, new Date(), weekStartsOn) : null,
   ].filter(Boolean).join(' · ') || undefined;

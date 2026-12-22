@@ -24,6 +24,8 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useIsFocused, useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import { useKeyboardInsetScroll } from '../hooks/useKeyboardInsetScroll';
+import { factLines } from '../utils/factLines';
+import { FactLines } from '../components/FactLines';
 import { useCopyToClipboard } from '../hooks/useCopyToClipboard';
 import { useMeasuredTextWidth } from '../hooks/useMeasuredTextWidth';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -97,7 +99,7 @@ import { afterSheetsDismissed } from '../utils/sheetModal';
 import { pickRecipeImage, recipeImageOnDevice, resolveRecipeImagePath, type RecipePhotoSource } from '../utils/recipePhoto';
 import {
   blockedIngredientNote,
-  describeRecipe,
+  recipeFacts, recipeRowFacts,
   duplicateIngredientIn,
   ingredientsFromText,
   makeIngredient,
@@ -136,7 +138,7 @@ import {
 } from '../utils/recipeComponents';
 import { applyStandingSwap, describeStandingSwap, standingSwapMap } from '../utils/standingSwaps';
 import { annotateSteps, stepIngredientLines, type StepSegment } from '../utils/stepIngredients';
-import { describeRecipeCost, estimateRecipeCost } from '../utils/recipeCost';
+import { recipeCostFacts, estimateRecipeCost } from '../utils/recipeCost';
 import { clampCookedWeight, describeCookedWeight } from '../utils/mealLog';
 import { CookwareWeighIn } from '../components/CookwareWeighIn';
 import { useWeighIn } from '../hooks/useWeighIn';
@@ -453,8 +455,8 @@ export function RecipeDetailScreen() {
       : null),
     [recipe, groceryItems, recipesById, choiceResolution, scale, standingSwaps]
   );
-  const costLine = useMemo(
-    () => describeRecipeCost(costEstimate, currencySymbol, new Date()),
+  const costLines = useMemo(
+    () => recipeCostFacts(costEstimate, currencySymbol, new Date()),
     [costEstimate, currencySymbol]
   );
 
@@ -1694,10 +1696,11 @@ export function RecipeDetailScreen() {
               <Text style={styles.alternativeNote} numberOfLines={1}>{standInNote}</Text>
             )}
             {(!!ingredient.prep || !!ingredient.purpose || !!ingredient.optional || !!panNote) && (
-              <Text style={styles.ingredientPrep}>
-                {[ingredient.prep, ingredient.purpose && `for ${ingredient.purpose}`, ingredient.optional && 'optional', panNote]
-                  .filter(Boolean).join(' · ')}
-              </Text>
+              <FactLines
+                style={styles.ingredientPrep}
+                numberOfLines={3}
+                facts={factLines([ingredient.prep, ingredient.purpose && `for ${ingredient.purpose}`, ingredient.optional && 'optional', panNote])}
+              />
             )}
             {!!alternativeNote && (
               <Text style={styles.alternativeNote} numberOfLines={1}>{alternativeNote}</Text>
@@ -1935,6 +1938,11 @@ export function RecipeDetailScreen() {
     const group = resolved.component.choiceGroup;
     const isDefault = componentGroups.defaults.has(resolved.component.id);
     const alternativeNote = alternativeNotesById.get(resolved.component.id);
+    const amountUsed = resolved.component.amountUsed;
+    const componentFacts = [
+      ...(target ? recipeRowFacts(target, null, { recipesById }) : ['No longer in your recipes']),
+      ...(amountUsed ? [`Uses ${amountUsed}${amountUsedCounts(amountUsed, target) ? '' : ' (whole batch counted)'}`] : []),
+    ];
     return (
       <View
         key={resolved.component.id}
@@ -1989,7 +1997,7 @@ export function RecipeDetailScreen() {
               marker ? 'Component' : null,
               label,
               group ? (isDefault ? `usual choice for ${group}` : `alternative for ${group}`) : null,
-              target ? describeRecipe(target, null, { recipesById }) : 'no longer in your recipes',
+              ...componentFacts,
             ].filter(Boolean).join(', ')
           }
           accessibilityHint={
@@ -2009,12 +2017,7 @@ export function RecipeDetailScreen() {
             <Text style={[styles.ingredientName, !target && styles.componentBrokenName]} numberOfLines={1}>
               {label}
             </Text>
-            <Text style={styles.componentMeta} numberOfLines={1}>
-              {target ? describeRecipe(target, null, { recipesById }) : 'No longer in your recipes'}
-              {!!resolved.component.amountUsed && ` · uses ${resolved.component.amountUsed}`}
-              {!!resolved.component.amountUsed && !amountUsedCounts(resolved.component.amountUsed, target)
-                && ' (whole batch counted)'}
-            </Text>
+            <FactLines style={styles.componentMeta} facts={componentFacts} />
             {!!alternativeNote && (
               <Text style={styles.alternativeNote} numberOfLines={1}>{alternativeNote}</Text>
             )}
@@ -2174,7 +2177,7 @@ export function RecipeDetailScreen() {
             step the parse gets nothing out of is obvious while it's still
             being written. */}
         {stepTimerLabel(step) !== null && (
-          <Text style={styles.stepTimerNote}>Timer · {stepTimerLabel(step)}</Text>
+          <Text style={styles.stepTimerNote}>Timer: {stepTimerLabel(step)}</Text>
         )}
         {onlyWith.length > 0 && (
           <Text style={styles.stepTimerNote}>Only with {onlyWith.join(' or ')}</Text>
@@ -2442,7 +2445,9 @@ export function RecipeDetailScreen() {
           />
         )}
 
-        <Text style={styles.summary}>{describeRecipe(recipe, null, { recipesById })}</Text>
+        <View>
+          <FactLines style={styles.summary} numberOfLines={2} facts={recipeFacts(recipe, null, { recipesById })} />
+        </View>
         {/* The book's own page, a tap away: its index, and the other recipes
             filed under it. */}
         {cookbook && (
@@ -2644,7 +2649,11 @@ export function RecipeDetailScreen() {
         {/* Live off the same scale chips above — a doubled dinner reads as a
             doubled cost. Renders nothing rather than a guess while too few
             lines are priced to say (see recipeCost.ts's coverage floor). */}
-        {!!costLine && <Text style={styles.summary}>{costLine}</Text>}
+        {costLines.length > 0 && (
+          <View>
+            <FactLines style={styles.summary} numberOfLines={2} facts={costLines} />
+          </View>
+        )}
         {/* What the finished dish weighs (see Recipe.cookedWeightG). It sits
             with the cost and nutrition captions because it is the third thing
             measured about the dish rather than written in it, and it carries
@@ -3090,7 +3099,7 @@ export function RecipeDetailScreen() {
                       return {
                         key: row.id,
                         label: row.name,
-                        suffix: `· ${row.choiceGroup}`,
+                        suffix: `(${row.choiceGroup})`,
                         selected: picked,
                         onPress: () => {
                           haptics.tap();

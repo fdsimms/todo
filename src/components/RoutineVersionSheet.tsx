@@ -117,16 +117,16 @@ export function RoutineVersionSheet({ visible, routineId, versionId, onClose, on
       return (
         <View key={`${d.exerciseId}-${i}`} style={[styles.item, sep]}>
           <Text style={styles.itemName}>{nameOf(d.exerciseId)}</Text>
-          <Text style={styles.itemDetail}>
-            {d.changes.map((c, j) => {
+          <>
+            {d.changes.map(c => {
               const p = changeParts(c, unit, scaleOf(d.exerciseId));
               return (
-                <Text key={c.field}>
-                  {j > 0 ? ' · ' : ''}{`${p.label} `}<Text style={styles.old}>{p.from}</Text>{' → '}<Text style={styles.new}>{p.to}</Text>
+                <Text key={c.field} style={styles.itemDetail}>
+                  {`${p.label} `}<Text style={styles.old}>{p.from}</Text>{' → '}<Text style={styles.new}>{p.to}</Text>
                 </Text>
               );
             })}
-          </Text>
+          </>
         </View>
       );
     }
@@ -143,8 +143,8 @@ export function RoutineVersionSheet({ visible, routineId, versionId, onClose, on
         <Text style={styles.itemName}>{nameOf(d.exerciseId)}</Text>
         <Text style={styles.itemDetail}>
           {d.status === 'added'
-            ? <><Text style={styles.tagAdded}>ADDED</Text>{` · ${d.sets === 1 ? '1 set' : `${d.sets} sets`}`}</>
-            : <><Text style={styles.tagAdded}>SWAPPED</Text>{` · in place of ${nameOf(d.fromExerciseId)}`}</>}
+            ? <><Text style={styles.tagAdded}>ADDED</Text>{` ${d.sets === 1 ? '1 set' : `${d.sets} sets`}`}</>
+            : <><Text style={styles.tagAdded}>SWAPPED</Text>{` in place of ${nameOf(d.fromExerciseId)}`}</>}
         </Text>
       </View>
     );

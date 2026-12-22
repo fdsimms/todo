@@ -1,7 +1,8 @@
 import {
   buildKitchenSections,
   compareKitchenEntries,
-  describeKitchen,
+  kitchenFacts,
+  kitchenRowFacts,
   FREEZER_SECTION,
   FRIDGE_SECTION,
   kitchenEntryId,
@@ -132,7 +133,7 @@ describe('kitchenInventory', () => {
     const entries = kitchenInventory([marked, out, unknown], [], NOW);
     expect(entries.map(e => e.title)).toEqual(['Rice']);
     // The row's "Have it" pill says this already, so the caption doesn't.
-    expect(entries[0].reason).toBe('');
+    expect(entries[0].reasons).toEqual([]);
   });
 
   it('keeps a purchase guess, which says something the pill does not', () => {
@@ -140,7 +141,7 @@ describe('kitchenInventory', () => {
       name: 'Bread', onHandUntil: null, purchaseCount: 3, createdAt: daysAgo(90), lastPurchasedAt: daysAgo(2),
     });
     const [entry] = kitchenInventory([item], [], NOW);
-    expect(entry.reason).not.toBe('');
+    expect(entry.reasons).not.toEqual([]);
   });
 
   it('leaves a use-by day on a row the pantry no longer vouches for out of it', () => {
@@ -283,21 +284,32 @@ describe('useUpEntries', () => {
   });
 });
 
-describe('describeKitchen', () => {
+describe('kitchenRowFacts', () => {
+  it('gives each reason a line, and says when it is on the list', () => {
+    expect(kitchenRowFacts({ reasons: ['last bought Aug 9', 'opened Aug 12'], onList: true }))
+      .toEqual(['Last bought Aug 9', 'Opened Aug 12', 'On the list']);
+  });
+
+  it('leaves the freezer to the heading and the Frozen line', () => {
+    expect(kitchenRowFacts({ reasons: ['in the freezer'], onList: false })).toEqual([]);
+  });
+});
+
+describe('kitchenFacts', () => {
   it('says nothing at all about an empty kitchen', () => {
-    expect(describeKitchen([])).toBe('');
+    expect(kitchenFacts([])).toEqual([]);
   });
 
   it('counts, and adds the use-up clause only when there is one', () => {
     const quiet = kitchenInventory([makeItem({ name: 'Rice' })], [], NOW);
-    expect(describeKitchen(quiet)).toBe('1 thing in the pantry');
+    expect(kitchenFacts(quiet)).toEqual(['1 thing in the pantry']);
 
     const urgent = kitchenInventory(
       [makeItem({ name: 'Rice' }), makeItem({ name: 'Spinach', expiresAt: '2026-08-13' })],
       [makeLeftover({ title: 'Chilli', keepUntil: '2026-08-12' })],
       NOW
     );
-    expect(describeKitchen(urgent)).toBe('3 things in the pantry · 2 to use up');
+    expect(kitchenFacts(urgent)).toEqual(['3 things in the pantry', '2 to use up']);
   });
 });
 
@@ -460,9 +472,9 @@ describe('the freezer', () => {
   it('says where it is and when it went in, in the two caption halves', () => {
     const spinach = makeItem({ name: 'Spinach', expiresAt: '2026-08-14', frozenAt: FROZEN_ON });
     const [entry] = kitchenInventory([spinach], [], NOW);
-    expect(entry.reason).toBe('in the freezer');
+    expect(entry.reasons).toEqual(['in the freezer']);
     expect(entry.useByCaption).toBe('Frozen Jul 12');
-    expect(entry.caption).toBe('in the freezer · Frozen Jul 12');
+    expect(entry.caption).toBe('in the freezer, Frozen Jul 12');
   });
 
   // The reason the freezer had to reach probablyHaveReason: the purchase window
@@ -538,7 +550,7 @@ describe('the two other pantry states', () => {
     });
     const [entry] = kitchenInventory([salsa], [], NOW);
 
-    expect(entry.reason).toContain('opened Aug 12');
+    expect(entry.reasons).toContain('opened Aug 12');
     // The clock half is untouched: opening is evidence about the jar, not a
     // state of the countdown.
     expect(entry.useByCaption).toBe('Use by tomorrow');
@@ -554,7 +566,7 @@ describe('the two other pantry states', () => {
     });
     const [entry] = kitchenInventory([salsa], [], NOW);
 
-    expect(entry.reason).toBe('in the freezer');
+    expect(entry.reasons).toEqual(['in the freezer']);
   });
 
   // The distinction from "Out of it": there's some left, so it's still in the
@@ -567,7 +579,7 @@ describe('the two other pantry states', () => {
     });
     const [entry] = kitchenInventory([flour], [], NOW);
 
-    expect(entry.reason).toBe('running low');
+    expect(entry.reasons).toEqual(['running low']);
   });
 
   it('still lets "Out of it" outrank running low', () => {
@@ -641,7 +653,7 @@ describe('a box of its own', () => {
     const frozen = makeProduct({ itemId: item.id, brand: "Arnold's", frozenAt: daysAgo(9) });
     const [entry] = kitchenInventory([item], [], NOW, [frozen]);
     expect(entry.productName).toBe("Arnold's");
-    expect(entry.reason).toContain('in the freezer');
+    expect(entry.reasons).toContain('in the freezer');
   });
 
   it('folds two boxes with no item row of their own into one item row', () => {
@@ -673,7 +685,7 @@ describe('a box of its own', () => {
     const box = makeProduct({ itemId: item.id, brand: "Arnold's", onHandUntil: daysAgo(-5) });
     const entry = kitchenInventory([item], [], NOW, [box]).find(e => e.productName)!;
     expect(entry.productName).toBe("Arnold's");
-    expect(entry.reason).toBe('');
+    expect(entry.reasons).toEqual([]);
     expect(entry.caption).toBe("Arnold's");
   });
 
@@ -684,7 +696,7 @@ describe('a box of its own', () => {
       openedAt: daysAgo(2), expiresAt: '2026-08-14',
     });
     const entry = kitchenInventory([item], [], NOW, [box]).find(e => e.productName)!;
-    expect(entry.caption).toBe('Herdez · opened Aug 11 · Use by tomorrow');
+    expect(entry.caption).toBe('Herdez, opened Aug 11, Use by tomorrow');
   });
 
   it('counts down a box off its own use-by day, ahead of the item\'s', () => {
@@ -796,7 +808,7 @@ describe('a frozen portion', () => {
     const { item, portion } = split();
     const frozen = kitchenInventory([item], [], NOW, [portion]).find(e => e.kind === 'product')!;
     expect(frozen.productName).toBe(PORTION_LABEL);
-    expect(frozen.caption).toBe('Portion · in the freezer · Frozen Aug 12');
+    expect(frozen.caption).toBe('Portion, in the freezer, Frozen Aug 12');
   });
 
   it('keeps the frozen half in the pantry once the rest is marked out of it', () => {

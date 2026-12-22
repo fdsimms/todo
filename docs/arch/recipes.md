@@ -112,11 +112,12 @@ meal that uses it. The graph walk — flatten, cycle check, reverse lookup — l
   tapped: that's where they'd go to change it, and it's what makes a row wanted by two parts say
   so in `ClassifiedIngredient.sources`. `RecipeToListSheet` falls back to the tapped recipe for a
   row `classifyPlanned` merged across several.
-- **`describeRecipe` counts the recipe's own ingredients, plus a "· 1 component" clause.** The
-  count has to agree with the list rendered directly beneath it on the detail screen; the clause
+- **`recipeFacts` counts the recipe's own ingredients, plus a "1 component" line.** The
+  count has to agree with the list rendered directly beneath it on the detail screen; the component line
   is what stops "3 ingredients" reading as the whole shop. The Recipes list row uses
-  `describeRecipeRow` instead, a shorter line that leads with "6/13 likely in pantry" (the
-  components-inclusive total, so never "7/5") and drops meal type, servings and yield.
+  `recipeRowFacts` instead, as the pickers do: "Serves 4 in 45 min", then "6 of 13 likely in pantry"
+  (the components-inclusive total, so never "7 of 5"). It leaves meal type, yield, substitutes and the
+  source to the recipe page, except the source of a recipe that shares its name with another.
 - **Deleting a component recipe leaves the links dangling**, resolve-or-shrug like every other
   cross-row pointer here (`MealPlanEntry.recipeId`, `TemplateItem.refTemplateId`). Unfiling them
   would edit recipes the user didn't ask to touch, and a restored backup couldn't put them back.
@@ -310,7 +311,7 @@ already allows two things on one dinner, so ad-hoc pairing needs nothing.
   and an id says which kind it is by which list holds it. Flat rather than a `{group: id}` map
   because a group can sit on a component several levels down, so a group name alone wouldn't say
   whose group it is. Dangling ids resolve-or-shrug back to the default.
-- **`countChoiceAware` is what any "how many" reads**, so `describeRecipe`'s ingredient count and
+- **`countChoiceAware` is what any "how many" reads**, so `recipeFacts`'s ingredient count and
   `describeComponents` both say one per group rather than one per option.
 - **`allOptions` is search-only.** `rankRecipes`' ingredient match passes it so a recipe stays
   findable by an ingredient on the road not taken; nothing that shops or spawns tasks may, and the

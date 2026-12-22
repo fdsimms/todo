@@ -5,7 +5,7 @@ import type { HealthWorkout } from '../utils/healthWorkouts';
 import {
   HEALTH_HISTORY_MAX_DAYS,
   healthHistoryWindow,
-  healthWorkoutLine,
+  healthWorkoutFacts,
   healthWorkoutSource,
   healthWorkoutTitle,
   interleaveHistory,
@@ -125,7 +125,7 @@ describe('overlapsSession', () => {
 
 describe('the words on a Health row', () => {
   it('names the source, and says only "From Health" when it gave none', () => {
-    expect(healthWorkoutSource(workout(NOW))).toBe('From Health · Strava');
+    expect(healthWorkoutSource(workout(NOW))).toBe('From Health (Strava)');
     expect(healthWorkoutSource(workout(NOW, { sourceName: '' }))).toBe('From Health');
   });
 
@@ -135,7 +135,7 @@ describe('the words on a Health row', () => {
   });
 
   it('gives the day and the source\'s own duration, and the day alone when it sent none', () => {
-    expect(healthWorkoutLine(workout(at(2026, 9, 16, 7)))).toBe('Fri, Oct 16 · 31 min');
-    expect(healthWorkoutLine(workout(at(2026, 9, 16, 7), { durationSeconds: null }))).toBe('Fri, Oct 16');
+    expect(healthWorkoutFacts(workout(at(2026, 9, 16, 7)))).toEqual(['Fri, Oct 16', '31 min']);
+    expect(healthWorkoutFacts(workout(at(2026, 9, 16, 7), { durationSeconds: null }))).toEqual(['Fri, Oct 16']);
   });
 });

@@ -40,7 +40,7 @@ describe('pantryStanding', () => {
 
   it('gives a purchase guess its own words and no answer', () => {
     const item = makeItem({ name: 'Tahini', purchaseCount: 1, createdAt: daysAgo(3), lastPurchasedAt: daysAgo(3) });
-    expect(pantryStanding(item, NOW)).toEqual({ text: 'Bought once · last on Aug 4', tone: 'good', answer: null, boughtCaption: null });
+    expect(pantryStanding(item, NOW)).toEqual({ text: 'Last bought Aug 4', tone: 'good', answer: null, boughtCaption: null });
   });
 
   it('adds the last purchase when an answer hides it from the status', () => {

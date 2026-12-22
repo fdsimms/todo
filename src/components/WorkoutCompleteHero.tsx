@@ -3,12 +3,13 @@ import { StyleSheet, Text, View } from 'react-native';
 import Reanimated, { useAnimatedStyle, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useColors } from '../theme/ThemeContext';
+import { FactLines } from './FactLines';
 import { animation, font, fontWeight, iconSize, radius, spacing, type Colors } from '../theme';
 import { useReduceMotion } from '../utils/useReduceMotion';
 
 interface Props {
-  /** The line under the title, e.g. "Started 9:28 AM". */
-  subtitle: string;
+  /** The lines under the title, e.g. "Started at 9:28 AM". */
+  facts: string[];
   /** Records this workout set; 0 draws no pill. */
   records: number;
 }
@@ -22,7 +23,7 @@ const CHECK = 52;
  * `colors.done`, the colour of finishing, so this reads as the same thing the
  * task checkbox does. With Reduce Motion on it appears settled.
  */
-export function WorkoutCompleteHero({ subtitle, records }: Props) {
+export function WorkoutCompleteHero({ facts, records }: Props) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const reduceMotion = useReduceMotion();
@@ -44,7 +45,7 @@ export function WorkoutCompleteHero({ subtitle, records }: Props) {
   const textStyle = useAnimatedStyle(() => ({ opacity: text.value, transform: [{ translateY: (1 - text.value) * 8 }] }));
 
   return (
-    <View style={styles.wrap} accessible accessibilityRole="header" accessibilityLabel={`Workout complete. ${subtitle}${records > 0 ? `. ${records} personal ${records === 1 ? 'record' : 'records'}` : ''}`}>
+    <View style={styles.wrap} accessible accessibilityRole="header" accessibilityLabel={`Workout complete. ${facts.join(', ')}${records > 0 ? `. ${records} personal ${records === 1 ? 'record' : 'records'}` : ''}`}>
       <View style={styles.badgeBox}>
         <Reanimated.View style={[styles.halo, haloStyle]} />
         <Reanimated.View style={[styles.badge, badgeStyle]}>
@@ -53,7 +54,7 @@ export function WorkoutCompleteHero({ subtitle, records }: Props) {
       </View>
       <Reanimated.View style={[styles.textBlock, textStyle]}>
         <Text style={styles.title}>Workout complete</Text>
-        <Text style={styles.subtitle}>{subtitle}</Text>
+        <FactLines style={styles.subtitle} facts={facts} />
         {records > 0 && (
           <View style={styles.pill}>
             <Ionicons name="trophy" size={iconSize.sm} color={colors.accentText} />

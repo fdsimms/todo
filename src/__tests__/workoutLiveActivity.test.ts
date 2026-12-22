@@ -96,7 +96,7 @@ describe('buildWorkoutRun', () => {
       startedAtMs: Date.parse(STARTED),
       phase: 'set',
       title: 'Barbell bench press',
-      subtitle: 'Set 3 of 4 · 82.5 kg × 8',
+      subtitle: 'Set 3 of 4: 82.5 kg × 8',
       compact: '3 / 4',
       restStartedAtMs: null,
       restEndsAtMs: null,
@@ -109,20 +109,20 @@ describe('buildWorkoutRun', () => {
   });
 
   it('shows the set in the workout unit', () => {
-    expect(build(benchSets(), null, { unit: 'lb' }).subtitle).toBe('Set 3 of 4 · 181.9 lb × 8');
+    expect(build(benchSets(), null, { unit: 'lb' }).subtitle).toBe('Set 3 of 4: 181.9 lb × 8');
   });
 
   it('names a warm-up and a drop set rather than numbering them', () => {
     const warm = build([set(BENCH, 0, 0, { kind: 'warmup', weightKg: 40, reps: 10 }), set(BENCH, 0, 1)]);
-    expect(warm.subtitle).toBe('Warm-up · 40 kg × 10');
+    expect(warm.subtitle).toBe('Warm-up: 40 kg × 10');
     expect(warm.compact).toBe('Warm-up');
     const drop = build([set(BENCH, 0, 0, { completedAt: DONE }), set(BENCH, 0, 1, { kind: 'drop', weightKg: 60, reps: 12 })]);
-    expect(drop.subtitle).toBe('Drop set · 60 kg × 12');
+    expect(drop.subtitle).toBe('Drop set: 60 kg × 12');
   });
 
   it('says only which set when the set records nothing yet, and reads a bodyweight set as reps', () => {
     expect(build([set(BENCH, 0, 0, { weightKg: null, reps: null })]).subtitle).toBe('Set 1 of 1');
-    expect(build([set(PUSH_UP, 0, 0, { weightKg: null, reps: 12 })]).subtitle).toBe('Set 1 of 1 · 12 reps');
+    expect(build([set(PUSH_UP, 0, 0, { weightKg: null, reps: 12 })]).subtitle).toBe('Set 1 of 1: 12 reps');
   });
 
   it('follows the walking order, so a superset’s next set is the partner’s', () => {

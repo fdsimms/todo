@@ -83,17 +83,18 @@ export function ProgramVersionSheet({ visible, programId, versionId, onClose, on
       <Text style={styles.colLabel}>{label}</Text>
       <Text style={styles.colValue}>{workoutCountText(e.workouts)}</Text>
       <Text style={styles.colSub}>{versionSpanText(e.from, e.until)}</Text>
-      <Text style={styles.colSub}>{`${programWeeksText(e.version.weeks)} · ${programSchemeText(e.version.scheme)}`}</Text>
+      <Text style={styles.colSub}>{programWeeksText(e.version.weeks)}</Text>
+      <Text style={styles.colSub}>{programSchemeText(e.version.scheme)}</Text>
     </View>
   );
 
   const rows: { key: string; title: string; detail: React.ReactNode; struck?: boolean }[] = [];
   if (diff) {
     for (const id of diff.added) {
-      rows.push({ key: `add-${id}-${rows.length}`, title: routineName(id), detail: <><Text style={styles.tagAdded}>ADDED</Text>{' · to the rotation'}</> });
+      rows.push({ key: `add-${id}-${rows.length}`, title: routineName(id), detail: <><Text style={styles.tagAdded}>ADDED</Text>{' to the rotation'}</> });
     }
     for (const id of diff.removed) {
-      rows.push({ key: `rem-${id}-${rows.length}`, title: routineName(id), struck: true, detail: <><Text style={styles.tagRemoved}>REMOVED</Text>{' · from the rotation'}</> });
+      rows.push({ key: `rem-${id}-${rows.length}`, title: routineName(id), struck: true, detail: <><Text style={styles.tagRemoved}>REMOVED</Text>{' from the rotation'}</> });
     }
     if (diff.orderChanged) rows.push({ key: 'order', title: 'Order', detail: 'The routines come round in a different order.' });
     const change = (from: string, to: string) => (

@@ -36,9 +36,9 @@ function entry(kind: KitchenKind, title: string, section: string): KitchenEntry 
     useBy: null,
     freshness: null,
     daysLeft: null,
-    reason: 'bought 2×',
+    reasons: ['last bought Aug 2'],
     useByCaption: '',
-    caption: 'bought 2×',
+    caption: 'last bought Aug 2',
     onList: false,
     matchKey: title.toLowerCase(),
   };

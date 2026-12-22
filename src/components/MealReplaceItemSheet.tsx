@@ -11,6 +11,7 @@ import {
   Platform,
 } from 'react-native';
 import { SheetModal } from './SheetModal';
+import { FactLines } from './FactLines';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { ThumbIcon } from './ThumbIcon';
 import { useShallow } from 'zustand/react/shallow';
@@ -21,7 +22,7 @@ import { useColors, useTheme } from '../theme/ThemeContext';
 import { spacing, radius, font, fontWeight, border, animation, interaction, sheetBottomInset, type Colors } from '../theme';
 import { haptics } from '../utils/haptics';
 import { useRecipeStore } from '../store/useRecipeStore';
-import { rankRecipes, describeRecipe, cleanRecipeName, sharedRecipeNameKeys, sortRecipesForDisplay } from '../utils/recipeUtils';
+import { rankRecipes, recipeRowFacts, cleanRecipeName, sharedRecipeNameKeys, sortRecipesForDisplay } from '../utils/recipeUtils';
 import { recipeMap } from '../utils/recipeComponents';
 import { RECIPE_NAME_MAX_LENGTH } from '../types';
 import { useSheetMotion } from '../hooks/useSheetMotion';
@@ -235,14 +236,14 @@ export function MealReplaceItemSheet({ visible, count, title, hint, onReplace, o
                     onPress={() => pick(recipe.id, recipe.name)}
                     activeOpacity={interaction.activeOpacity}
                     accessibilityRole="button"
-                    accessibilityLabel={`Replace with ${recipe.name}. ${describeRecipe(recipe, null, { sharedName: sharedNames.has(recipe.nameKey), recipesById: libraryById })}`}
+                    accessibilityLabel={`Replace with ${recipe.name}. ${recipeRowFacts(recipe, null, { sharedName: sharedNames.has(recipe.nameKey), recipesById: libraryById }).join(', ')}`}
                   >
                     <View style={[styles.rowIcon, { backgroundColor: colors.accentSubtle }]}>
                       <Ionicons name="restaurant-outline" size={16} color={colors.accent} />
                     </View>
                     <View style={styles.rowInfo}>
                       <Text style={styles.rowName} numberOfLines={1}>{recipe.name}</Text>
-                      <Text style={styles.rowHint} numberOfLines={1}>{describeRecipe(recipe, null, { sharedName: sharedNames.has(recipe.nameKey), recipesById: libraryById })}</Text>
+                      <FactLines style={styles.rowHint} facts={recipeRowFacts(recipe, null, { sharedName: sharedNames.has(recipe.nameKey), recipesById: libraryById })} />
                     </View>
                     {recipe.vote === 'loved' && <ThumbIcon size={13} color={colors.orangeText} />}
                   </TouchableOpacity>

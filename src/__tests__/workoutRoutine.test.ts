@@ -8,9 +8,9 @@ import {
   canDuplicateSet,
   canRemoveSet,
   defaultTargets,
-  describeRoutine,
-  describeRoutineItem,
-  describeSets,
+  routineFacts,
+  routineItemFacts,
+  setFacts,
   describeTargetReps,
   droppedIntoSuperset,
   duplicateSet,
@@ -243,31 +243,31 @@ describe('describing an item', () => {
   const opts = { kind: 'weight_reps' as const, unit: 'kg' as const, distanceUnit: 'm' as const, defaultRestSeconds: 90, role: 'none' as const };
 
   it('reads warm-ups, sets, weight, the scheme and the rest', () => {
-    expect(describeRoutineItem(bench, opts)).toBe('1 warm-up · 2 × 6–8 · 1 to failure · 80 kg · rep range · rest 2:30');
-    expect(describeRoutineItem(withWarmupMode(bench, 'ramp'), opts)).toBe('ramp warm-up · 2 × 6–8 · 1 to failure · 80 kg · rep range · rest 2:30');
+    expect(routineItemFacts(bench, opts)).toEqual(['1 warm-up set', '2 × 6–8 at 80 kg', '1 to failure', 'Rep range', 'Rest 2:30']);
+    expect(routineItemFacts(withWarmupMode(bench, 'ramp'), opts)).toEqual(['Ramp warm-up', '2 × 6–8 at 80 kg', '1 to failure', 'Rep range', 'Rest 2:30']);
     // A pair total, said as the set table says it.
-    expect(describeRoutineItem(bench, { ...opts, scale: 2, weightSuffix: ' pair' })).toContain('160 kg pair');
-    expect(describeRoutineItem(newRoutineItem('a', 'weight_reps'), opts)).toBe('3 × 8–12 · rest 1:30');
-    expect(describeRoutineItem({ ...newRoutineItem('a', 'weight_reps'), restSeconds: 0 }, opts)).toBe('3 × 8–12 · no rest');
-    expect(describeRoutineItem(withSetWeight(bench, 1, 61.235), { ...opts, unit: 'lb' })).toContain('135 lb');
+    expect(routineItemFacts(bench, { ...opts, scale: 2, weightSuffix: ' pair' }).join(' ')).toContain('160 kg pair');
+    expect(routineItemFacts(newRoutineItem('a', 'weight_reps'), opts)).toEqual(['3 × 8–12', 'Rest 1:30']);
+    expect(routineItemFacts({ ...newRoutineItem('a', 'weight_reps'), restSeconds: 0 }, opts)).toEqual(['3 × 8–12', 'No rest']);
+    expect(routineItemFacts(withSetWeight(bench, 1, 61.235), { ...opts, unit: 'lb' }).join(' ')).toContain('135 lb');
   });
 
   it('says the rest only on the last of a superset, as coming after it', () => {
-    expect(describeRoutineItem(newRoutineItem('a', 'weight_reps'), { ...opts, role: 'first' })).toBe('3 × 8–12');
-    expect(describeRoutineItem(newRoutineItem('a', 'weight_reps'), { ...opts, role: 'last' })).toBe('3 × 8–12 · rest 1:30 after the superset');
+    expect(routineItemFacts(newRoutineItem('a', 'weight_reps'), { ...opts, role: 'first' })).toEqual(['3 × 8–12']);
+    expect(routineItemFacts(newRoutineItem('a', 'weight_reps'), { ...opts, role: 'last' })).toEqual(['3 × 8–12', 'Rest 1:30 after the superset']);
   });
 
   it('reads a hold as a time and an item with nothing set as a count', () => {
-    expect(describeSets(newRoutineItem('plank', 'duration'), 'duration', 'm')).toBe('3 × 0:30');
-    expect(describeSets(newRoutineItem('run', 'distance'), 'distance', 'm')).toBe('3 sets');
-    expect(describeSets({ targets: [{ kind: 'working', repsMin: 5, repsMax: 5 }] }, 'weight_reps', 'm')).toBe('1 × 5');
-    expect(describeSets({ targets: [
+    expect(setFacts(newRoutineItem('plank', 'duration'), 'duration', 'm')).toEqual(['3 × 0:30']);
+    expect(setFacts(newRoutineItem('run', 'distance'), 'distance', 'm')).toEqual(['3 sets']);
+    expect(setFacts({ targets: [{ kind: 'working', repsMin: 5, repsMax: 5 }] }, 'weight_reps', 'm')).toEqual(['1 × 5']);
+    expect(setFacts({ targets: [
       { kind: 'working', repsMin: 8, repsMax: 8 }, { kind: 'drop', repsMin: 12, repsMax: 12 }, { kind: 'drop', repsMin: 12, repsMax: 12 },
-    ] }, 'weight_reps', 'm')).toBe('1 × 8 · 2 drop sets');
+    ] }, 'weight_reps', 'm')).toEqual(['1 × 8', '2 drop sets']);
   });
 });
 
-describe('describeRoutine', () => {
+describe('routineFacts', () => {
   const muscles: Record<string, ('chest' | 'triceps' | 'front_delts' | 'side_delts')[]> = {
     bench: ['chest', 'triceps'],
     press: ['front_delts', 'triceps'],
@@ -276,10 +276,10 @@ describe('describeRoutine', () => {
   const of = (id: string) => muscles[id] ?? [];
 
   it('counts the exercises and names the first three muscles they work', () => {
-    expect(describeRoutine([{ exerciseId: 'bench' }, { exerciseId: 'press' }, { exerciseId: 'raise' }], of))
-      .toBe('3 exercises · Chest, Triceps, Front delts');
-    expect(describeRoutine([{ exerciseId: 'unknown' }], of)).toBe('1 exercise');
-    expect(describeRoutine([], of)).toBe('No exercises yet');
+    expect(routineFacts([{ exerciseId: 'bench' }, { exerciseId: 'press' }, { exerciseId: 'raise' }], of))
+      .toEqual(['3 exercises', 'Chest, Triceps, Front delts']);
+    expect(routineFacts([{ exerciseId: 'unknown' }], of)).toEqual(['1 exercise']);
+    expect(routineFacts([], of)).toEqual(['No exercises yet']);
   });
 });
 

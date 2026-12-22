@@ -10,6 +10,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { SheetModal } from './SheetModal';
+import { FactLines } from './FactLines';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { Leftover } from '../types';
 import { LEFTOVER_RETENTION_DAYS } from '../types';
@@ -23,7 +24,7 @@ import { ScrollEdgeFade } from './ScrollEdgeFade';
 import { SheetScrim } from './SheetScrim';
 import {
   describeFinishedWhen,
-  describeFridgeHistory,
+  fridgeHistoryFacts,
   describeOutcome,
   finishedLeftovers,
 } from '../utils/leftovers';
@@ -84,7 +85,7 @@ export function FridgeHistorySheet({ visible, leftovers, weekStartsOn, onOpen, o
   const { translateY, backdropOpacity } = sheet;
 
   const history = useMemo(() => finishedLeftovers(leftovers), [leftovers]);
-  const summary = useMemo(() => describeFridgeHistory(leftovers), [leftovers]);
+  const summary = useMemo(() => fridgeHistoryFacts(leftovers), [leftovers]);
 
   useEffect(() => {
     if (!visible) return;
@@ -137,7 +138,7 @@ export function FridgeHistorySheet({ visible, leftovers, weekStartsOn, onOpen, o
           <View style={styles.headerRow}>
             <View style={styles.headerText}>
               <Text style={styles.heading}>Fridge history</Text>
-              {!!summary && <Text style={styles.summary}>{summary}</Text>}
+              <FactLines style={styles.summary} facts={summary} />
             </View>
             <SheetHeaderButton label={BUTTON_LABEL.done} onPress={() => dismiss()} accessibilityLabel={BUTTON_LABEL.done} />
           </View>
@@ -187,9 +188,7 @@ export function FridgeHistorySheet({ visible, leftovers, weekStartsOn, onOpen, o
                       <View style={styles.rowText}>
                         <Text style={styles.rowTitle} numberOfLines={1}>{leftover.title}</Text>
                         {/* Outcome and when, and deliberately not how long it
-                            sat: "Thrown out on Monday · 6 days in the fridge"
-                            is past a phone-width line, and the half that gets
-                            truncated is the half the row exists to say. */}
+                            sat: the row exists to say what became of it. */}
                         <Text style={styles.rowCaption} numberOfLines={1}>
                           {`${describeOutcome(leftover)} ${describeFinishedWhen(leftover, new Date(), weekStartsOn)}`}
                         </Text>

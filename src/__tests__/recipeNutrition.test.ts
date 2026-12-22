@@ -725,7 +725,7 @@ describe('describeWeekNutrition', () => {
     expect(describeWeekNutrition(null)).toBeNull();
   });
 
-  it('counts items rather than ingredients, matching describeWeekCost', () => {
+  it('counts items rather than ingredients, matching weekCostFacts', () => {
     const roast = recipe('Roast', [
       ing('Chicken', { quantity: '400 g' }),
       ing('Stock', { quantity: '2 cups' }),

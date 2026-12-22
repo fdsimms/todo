@@ -1,6 +1,6 @@
 import type { Exercise } from '../types';
 import {
-  activeExercises, buildCatalog, catalogExercise, describeExercise, equipmentFilterOptions, exerciseName,
+  activeExercises, buildCatalog, catalogExercise, exerciseFacts, equipmentFilterOptions, exerciseName,
   muscleFilterOptions, namesOf, searchExercises,
 } from '../utils/exerciseCatalog';
 import { EXERCISE_LIBRARY } from '../utils/exerciseLibrary';
@@ -243,7 +243,7 @@ describe('searchExercises', () => {
     expect(found.map(r => r.exercise.id)).toEqual(['lib:barbell-row']);
     expect(found[0].viaOtherName).toBe('Hinged barbell pull');
     expect(found[0].nameMatches).toEqual([]);
-    expect(describeExercise(found[0].exercise, found[0].viaOtherName)).toMatch(/^Also called Hinged barbell pull · /);
+    expect(exerciseFacts(found[0].exercise, found[0].viaOtherName)[0]).toBe('Also called Hinged barbell pull');
   });
 
   it('finds a built-in by the library\'s own alias, with no override row', () => {
@@ -300,7 +300,7 @@ describe('filter options and descriptions', () => {
   });
 
   it('says what an exercise trains and with what', () => {
-    expect(describeExercise({ primaryMuscles: ['chest', 'triceps'], equipment: 'barbell' })).toBe('Chest, Triceps · Barbell');
-    expect(describeExercise({ primaryMuscles: [], equipment: 'band' })).toBe('Band');
+    expect(exerciseFacts({ primaryMuscles: ['chest', 'triceps'], equipment: 'barbell' })).toEqual(['Chest, Triceps', 'Barbell']);
+    expect(exerciseFacts({ primaryMuscles: [], equipment: 'band' })).toEqual(['Band']);
   });
 });

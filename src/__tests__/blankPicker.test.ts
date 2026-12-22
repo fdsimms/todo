@@ -61,7 +61,7 @@ function makeItem(overrides: Partial<GroceryItem> & { name: string }): GroceryIt
 function entry(item: GroceryItem, freshness: LeftoverFreshness | null = 'fresh', caption = ''): KitchenEntry {
   return {
     id: `grocery-${item.id}`, sourceId: item.id, kind: 'grocery', title: item.name, productName: null,
-    itemId: null, section: item.aisle, useBy: null, freshness, daysLeft: null, reason: 'marked as on hand',
+    itemId: null, section: item.aisle, useBy: null, freshness, daysLeft: null, reasons: ['marked as on hand'],
     useByCaption: caption, caption: '', onList: false, matchKey: item.nameKey,
   };
 }

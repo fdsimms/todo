@@ -2,6 +2,7 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { PressableScale } from './PressableScale';
+import { FactLines } from './FactLines';
 import { useColors } from '../theme/ThemeContext';
 import { font, fontWeight, iconSize, radius, spacing, type Colors } from '../theme';
 
@@ -34,22 +35,22 @@ export function MarkDoneButton({ label, onPress }: ButtonProps) {
 
 interface RowProps {
   name: string;
-  /** What was logged, e.g. "2 of 2 sets · 25 × 10 each". */
-  summary: string;
+  /** What was logged, e.g. "2 of 2 sets done" and "25 × 10 each". */
+  facts: string[];
   onReopen: () => void;
 }
 
-export function WorkoutDoneRow({ name, summary, onReopen }: RowProps) {
+export function WorkoutDoneRow({ name, facts, onReopen }: RowProps) {
   const colors = useColors();
   const styles = makeStyles(colors);
   return (
-    <View style={styles.row} accessible accessibilityLabel={`${name}, done. ${summary}`}>
+    <View style={styles.row} accessible accessibilityLabel={`${name}, done. ${facts.join(', ')}`}>
       <View style={styles.badge}>
         <Ionicons name="checkmark" size={iconSize.xs} color={colors.onDone} />
       </View>
       <View style={styles.text}>
         <Text style={styles.name}>{name}</Text>
-        <Text style={styles.summary}>{summary}</Text>
+        <FactLines style={styles.summary} numberOfLines={3} facts={facts} />
       </View>
       <PressableScale
         style={styles.reopen}

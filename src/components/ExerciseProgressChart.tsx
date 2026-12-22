@@ -212,7 +212,7 @@ export function ExerciseProgressChart({ points, formatAxis, summary, onScrubChan
         ))}
         {scrubbed && (
           <View style={[styles.tooltip, { left: tooltipLeft, top: tooltipTop }]} pointerEvents="none">
-            <Text style={styles.tooltipText}>{`${dayLabel(scrubbed.dayKey)} · ${textByDay.get(`${scrubbed.dayKey}|${scrubbed.value}`) ?? ''}`}</Text>
+            <Text style={styles.tooltipText}>{`${dayLabel(scrubbed.dayKey)}\n${textByDay.get(`${scrubbed.dayKey}|${scrubbed.value}`) ?? ''}`}</Text>
           </View>
         )}
       </View>

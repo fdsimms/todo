@@ -277,16 +277,16 @@ export function gymsUsedBy(
   return gyms.filter(g => used.has(g.id));
 }
 
-/** "Seat 4 · bar 15 kg · step 2 kg": what is kept for an exercise at a gym, or null when nothing is. */
-export function describeGymSetting(
+/** "Seat 4", "Bar 15 kg", "Step 2 kg": what is kept for an exercise at a gym, empty when nothing is. */
+export function gymSettingFacts(
   setting: Pick<GymExerciseSetting, 'notes' | 'barKg' | 'incrementKg'> | null,
   unit: WeightUnit,
-): string | null {
-  if (!setting) return null;
+): string[] {
+  if (!setting) return [];
   const parts: string[] = [];
   const note = setting.notes.trim().split('\n')[0];
   if (note) parts.push(note);
-  if (setting.barKg) parts.push(`bar ${formatWeightWithUnit(setting.barKg, unit)}`);
-  if (setting.incrementKg) parts.push(`step ${formatWeightWithUnit(setting.incrementKg, unit)}`);
-  return parts.length ? parts.join(' · ') : null;
+  if (setting.barKg) parts.push(`Bar ${formatWeightWithUnit(setting.barKg, unit)}`);
+  if (setting.incrementKg) parts.push(`Step ${formatWeightWithUnit(setting.incrementKg, unit)}`);
+  return parts;
 }

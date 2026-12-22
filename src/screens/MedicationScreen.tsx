@@ -7,6 +7,8 @@ import { useNavigation } from '@react-navigation/native';
 import { useShallow } from 'zustand/react/shallow';
 import { format } from 'date-fns/format';
 import type { MedicationLog, Task } from '../types';
+import { factLines } from '../utils/factLines';
+import { FactLines } from '../components/FactLines';
 import { useMedicationStore } from '../store/useMedicationStore';
 import { useMilestoneStore } from '../store/useMilestoneStore';
 import { useTaskStore } from '../store/useTaskStore';
@@ -15,6 +17,7 @@ import { spacing, radius, font, fontWeight, iconSize, interaction, type Colors }
 import { haptics } from '../utils/haptics';
 import { dayKeyOf, getCurrentDayStart } from '../utils/dateUtils';
 import {
+  describeDose,
   formatDose,
   frequencyTrend,
   medicationFor,
@@ -468,9 +471,10 @@ export function MedicationScreen() {
                         )}
                         <View style={styles.doseText}>
                           <Text style={styles.doseName} numberOfLines={1}>{log.name}</Text>
-                          <Text style={styles.doseMeta} numberOfLines={1}>
-                            {[`Taken ${format(new Date(log.takenAt), timeToken)}`, formatDose(log), log.asNeeded ? 'as needed' : null].filter(Boolean).join(' · ')}
-                          </Text>
+                          <FactLines
+                            style={styles.doseMeta}
+                            facts={factLines([describeDose(log), `Taken at ${format(new Date(log.takenAt), timeToken)}`])}
+                          />
                         </View>
                         <SwipeActionButtons enabled={undoable} undoAction={undoAction} />
                       </TouchableOpacity>
@@ -495,9 +499,10 @@ export function MedicationScreen() {
                     <View style={styles.emptyCheck} />
                     <View style={styles.doseText}>
                       <Text style={styles.doseName} numberOfLines={1}>{dose.name}</Text>
-                      <Text style={styles.doseMeta} numberOfLines={1}>
-                        {['Not yet', amount, task.title !== dose.name ? task.title : null].filter(Boolean).join(' · ')}
-                      </Text>
+                      <FactLines
+                        style={styles.doseMeta}
+                        facts={[...factLines([amount, 'Not yet']), ...(task.title !== dose.name ? [task.title] : [])]}
+                      />
                     </View>
                   </TouchableOpacity>
                   </React.Fragment>
@@ -600,13 +605,10 @@ export function MedicationScreen() {
                 >
                   <View style={styles.doseText}>
                     <Text style={styles.doseName} numberOfLines={1}>{log.name}</Text>
-                    <Text style={styles.doseMeta} numberOfLines={1}>
-                      {[
-                        format(new Date(log.takenAt), `EEE, MMM d · ${timeToken}`),
-                        formatDose(log),
-                        log.asNeeded ? 'as needed' : null,
-                      ].filter(Boolean).join(' · ')}
-                    </Text>
+                    <FactLines
+                      style={styles.doseMeta}
+                      facts={factLines([describeDose(log), format(new Date(log.takenAt), `EEE, MMM d 'at' ${timeToken}`)])}
+                    />
                   </View>
                 </TouchableOpacity>
               ))}
@@ -749,14 +751,13 @@ function MedicationRow({
             ? 'No doses recorded yet'
             : `${stat.doses} ${stat.doses === 1 ? 'dose' : 'doses'} over ${stat.days} ${stat.days === 1 ? 'day' : 'days'}`}
         </Text>
-        {(stat.typicalDose || stat.lastTakenAt) && (
-          <Text style={styles.medLine}>
-            {[
-              stat.typicalDose ? `Usually ${stat.typicalDose}` : null,
-              stat.lastTakenAt ? `last on ${format(new Date(stat.lastTakenAt), 'MMM d')}` : null,
-            ].filter(Boolean).join(' · ').replace(/^l/, 'L')}
-          </Text>
-        )}
+        <FactLines
+          style={styles.medLine}
+          facts={factLines([
+            stat.typicalDose ? `Usually ${stat.typicalDose}` : null,
+            stat.lastTakenAt ? `Last taken ${format(new Date(stat.lastTakenAt), 'MMM d')}` : null,
+          ])}
+        />
         {status.map((part) => (
           <Text key={part.text} style={[styles.medLine, part.warn && { color: colors.warningText }]}>
             {part.text}

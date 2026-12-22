@@ -899,7 +899,7 @@ describe('classifyPlanned', () => {
     const planned = [{ name: 'Milk', nameKey: 'milk', quantity: '', aisle: null, source: 'Thu Cereal' }];
     const row = classifyPlanned(planned, items, now, [], null, [])[0];
     expect(row.category).toBe('probablyHave');
-    expect(row.reason).toBe('bought 3× · last on Aug 2');
+    expect(row.reason).toBe('last bought Aug 2');
   });
 
   // #1566 — the substitute caption. The category deliberately does not move:
@@ -1387,7 +1387,7 @@ describe('consumedRows', () => {
 
   it('carries probablyHaveReason so the sheet can say why it asked', () => {
     const rows = consumedRows(classifyPlanned([planned('Butter')], [stocked('Butter')], now, [], null, []));
-    expect(rows[0].reason).toMatch(/bought 3×/);
+    expect(rows[0].reason).toMatch(/^last bought /);
   });
 
   it('takes an explicit "Got it" as readily as the cadence guess', () => {

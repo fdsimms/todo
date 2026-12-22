@@ -429,18 +429,19 @@ export function amountInUnit(
 }
 
 /**
- * A one-line summary of a dose, for a list row.
- *
- * The name leads because it is the thing being identified; the dose follows it
- * where one was stated. An as-needed dose says so, since that is the
- * difference between a dose that was due and a dose somebody decided to take.
+ * "400 mg as needed", "400 mg", "as needed", or null for a scheduled dose with
+ * no amount. An as-needed dose says so, since that is the difference between a
+ * dose that was due and a dose somebody decided to take.
  */
+export function describeDose(
+  log: Pick<MedicationLog, 'amount' | 'unit' | 'strength' | 'asNeeded'>,
+): string | null {
+  return [formatDose(log), log.asNeeded ? 'as needed' : null].filter(Boolean).join(' ') || null;
+}
+
+/** A dose in one line: its medication, then `describeDose`. */
 export function medicationLogSummary(log: MedicationLog): string {
-  const parts: string[] = [log.name.trim()];
-  const dose = formatDose(log);
-  if (dose) parts.push(dose);
-  if (log.asNeeded) parts.push('as needed');
-  return parts.join(' · ');
+  return [log.name.trim(), describeDose(log)].filter(Boolean).join(' ');
 }
 
 /**

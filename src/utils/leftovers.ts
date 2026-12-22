@@ -314,7 +314,7 @@ export function liveFreshnessOf(
  * up the evening someone could have planned around it.
  *
  * **The one choke point for the freezer on this side.** `attentionLeftovers`,
- * `leftoverTasks.wantsUseUpTask`, `describeFridge`'s urgent count and the hub
+ * `leftoverTasks.wantsUseUpTask`, `fridgeFacts`'s urgent count and the hub
  * pill's dot all ask their question through here, so a frozen container goes
  * quiet everywhere at once rather than in four places that have to agree.
  * `freshnessOf` deliberately stays as it was — it answers "where does this
@@ -432,11 +432,11 @@ export function describeKeepUntil(leftover: Leftover, now: Date = new Date()): s
 }
 
 /**
- * The full caption under a leftover's title — "2 days in the fridge · Use by
- * today", or "Frozen Jul 12" for a frozen one.
+ * What a leftover's row says under its title, a line each — "2 days in the
+ * fridge" and "Use by today", or just "Frozen Jul 12" for a frozen one.
  *
- * A frozen container drops the age half rather than reading "9 days in the
- * fridge · Frozen Jul 12", which names two places for one container and counts
+ * A frozen container drops the age half rather than pairing "9 days in the
+ * fridge" with "Frozen Jul 12", which names two places for one container and counts
  * the days in the wrong one: `describeAge` measures from `storedAt`, and a
  * portion frozen on day two spent one of those nine days in the fridge. The
  * freeze date is the fact worth the line.
@@ -447,9 +447,9 @@ export function describeKeepUntil(leftover: Leftover, now: Date = new Date()): s
  * container this is. The kitchen list, which mixes frozen rows in among aisles,
  * needs both halves and pairs them itself.
  */
-export function describeLeftover(leftover: Leftover, now: Date = new Date()): string {
-  if (leftover.frozenAt) return describeFrozenSince(leftover.frozenAt, now);
-  return `${describeAge(leftover, now)} · ${describeKeepUntil(leftover, now)}`;
+export function leftoverFacts(leftover: Leftover, now: Date = new Date()): string[] {
+  if (leftover.frozenAt) return [describeFrozenSince(leftover.frozenAt, now)];
+  return [describeAge(leftover, now), describeKeepUntil(leftover, now)];
 }
 
 /**
@@ -486,8 +486,8 @@ export function outcomeCounts(
 }
 
 /**
- * The history's summary — "8 eaten · 1 thrown out", or just "8 eaten" when
- * nothing was binned.
+ * The history's summary, a line each — "8 eaten" and "1 thrown out", or just
+ * "8 eaten" when nothing was binned.
  *
  * **Counts, never a score.** No percentage, no "you wasted 11%", no
  * encouragement — the same call describeOutcome makes in choosing "Thrown out"
@@ -498,13 +498,12 @@ export function outcomeCounts(
  * Empty for a fridge with no history at all, so the caller renders no line
  * rather than "0 eaten".
  */
-export function describeFridgeHistory(leftovers: readonly Leftover[]): string {
+export function fridgeHistoryFacts(leftovers: readonly Leftover[]): string[] {
   const { eaten, tossed } = outcomeCounts(leftovers);
-  if (eaten === 0 && tossed === 0) return '';
   const parts: string[] = [];
   if (eaten > 0) parts.push(`${eaten} eaten`);
   if (tossed > 0) parts.push(`${tossed} thrown out`);
-  return parts.join(' · ');
+  return parts;
 }
 
 /**
@@ -532,25 +531,24 @@ export function describeFinishedWhen(
 }
 
 /**
- * The one-line summary for the fridge card's header — "3 in the fridge · 1 to
- * use up", or just "3 in the fridge" when nothing is close.
+ * The counts in the fridge card's header, a line each — "3 in the fridge" and
+ * "1 to use up", or just the first when nothing is close.
  */
-export function describeFridge(
+export function fridgeFacts(
   leftovers: readonly Leftover[],
   now: Date = new Date()
-): string {
+): string[] {
   const live = leftovers.filter(isLiveLeftover);
-  if (live.length === 0) return 'Nothing in the fridge';
+  if (live.length === 0) return ['Nothing in the fridge'];
   const urgent = live.filter(l => needsAttention(l, now)).length;
   // A frozen container is in the freezer, not the fridge, and says so.
   const frozen = live.filter(l => l.frozenAt).length;
   const chilled = live.length - frozen;
-  const parts = [
+  return [
     ...(chilled > 0 ? [`${chilled} in the fridge`] : []),
     ...(frozen > 0 ? [`${frozen} in the freezer`] : []),
+    ...(urgent > 0 ? [`${urgent} to use up`] : []),
   ];
-  const base = parts.join(' · ');
-  return urgent > 0 ? `${base} · ${urgent} to use up` : base;
 }
 
 /**
@@ -559,7 +557,7 @@ export function describeFridge(
  *
  * Used to read "Leftover chilli (2 days old)" — dropped (#1731): a meal you're
  * looking forward to eating doesn't need to be told how old it is on the plan
- * itself, and the fridge card (describeLeftover) is already where that's
+ * itself, and the fridge card (leftoverFacts) is already where that's
  * answered. Kept as its own named function rather than inlined at each call
  * site: a leftover entry's title is a snapshot captured at plan time, not
  * resolved live off the leftover row the way a recipe-based entry's name is

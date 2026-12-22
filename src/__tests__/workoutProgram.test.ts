@@ -1,5 +1,5 @@
 import type { WorkoutProgram, WorkoutSession } from '../types';
-import { currentProgram, describeProgress, isRunnableProgram, liveRotation, programProgress, programSessions, weekLabel } from '../utils/workoutProgram';
+import { currentProgram, programFacts, isRunnableProgram, liveRotation, programProgress, programSessions, weekLabel } from '../utils/workoutProgram';
 
 const program = (over: Partial<WorkoutProgram> = {}): WorkoutProgram => ({
   id: 'p1', name: 'Upper / Lower', weeks: null, rotation: ['A', 'B'], scheme: 'double',
@@ -138,11 +138,11 @@ describe('the words', () => {
   it('describes where a program is', () => {
     const name = (id: string) => ({ A: 'Upper A', B: 'Lower A' } as Record<string, string>)[id] ?? null;
     const p = program({ weeks: 8 });
-    expect(describeProgress(p, programProgress(p, [session('A')]), name)).toBe('Week 1 of 8 · Rep range · Next: Lower A');
+    expect(programFacts(p, programProgress(p, [session('A')]), name)).toEqual(['Week 1 of 8', 'Rep range', 'Next: Lower A']);
     const short = program({ weeks: 1, scheme: 'percent' });
-    expect(describeProgress(program({ scheme: null }), programProgress(program({ scheme: null }), [session('A')]), name)).not.toContain('Rep range');
-    expect(describeProgress(short, programProgress(short, [session('A'), session('B')]), name)).toBe('1-week program done · % of max · Next: Upper A');
-    expect(describeProgress(program({ rotation: [] }), programProgress(program({ rotation: [] }), []), name)).toBe('Week 1 · Rep range · No routines yet');
+    expect(programFacts(program({ scheme: null }), programProgress(program({ scheme: null }), [session('A')]), name)).not.toContain('Rep range');
+    expect(programFacts(short, programProgress(short, [session('A'), session('B')]), name)).toEqual(['1-week program done', '% of max', 'Next: Upper A']);
+    expect(programFacts(program({ rotation: [] }), programProgress(program({ rotation: [] }), []), name)).toEqual(['Week 1', 'Rep range', 'No routines yet']);
   });
 });
 

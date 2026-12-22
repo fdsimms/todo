@@ -3,6 +3,7 @@ import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-nati
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { format } from 'date-fns/format';
 import { SheetModal } from './SheetModal';
+import { FactLines } from './FactLines';
 import { SheetHeader } from './SheetHeader';
 import { SheetHeaderButton } from './SheetHeaderButton';
 import { SegmentedControl, type SegmentOption } from './SegmentedControl';
@@ -14,7 +15,7 @@ import { ExerciseEditorSheet } from './ExerciseEditorSheet';
 import { GymExerciseSheet, type GymExerciseSubject } from './GymExerciseSheet';
 import { PillGroup } from './PillGroup';
 import { useGymStore } from '../store/useGymStore';
-import { describeGymSetting, gymSettingFor, gymsUsedBy, setsAtGym } from '../utils/gyms';
+import { gymSettingFacts, gymSettingFor, gymsUsedBy, setsAtGym } from '../utils/gyms';
 import { ExercisePhotos } from './ExercisePhotos';
 import { MuscleDiagram } from './MuscleDiagram';
 import { RecordBadge } from './RecordBadge';
@@ -26,7 +27,7 @@ import { useColors } from '../theme/ThemeContext';
 import { font, fontWeight, interaction, radius, spacing, type Colors } from '../theme';
 import { BUTTON_LABEL } from '../copy/shared';
 import { getLogicalDayKey } from '../utils/dateUtils';
-import { catalogExercise, describeExercise } from '../utils/exerciseCatalog';
+import { catalogExercise, exerciseFacts } from '../utils/exerciseCatalog';
 import {
   analyzeExercise, bodyweightVolumeKg, countsForRecords, isNewRecordRow, metricsFor, recordSessions, type RecordMetric,
 } from '../utils/workoutRecords';
@@ -228,7 +229,7 @@ export function ExerciseDetailSheet({ visible, exerciseId, onClose }: Props) {
   const hasGap = useMemo(() => chartSegments(toChartPoints(plotted)).length > 1, [plotted]);
 
   const name = info?.name ?? 'Exercise';
-  const subtitle = info ? describeExercise(info) : '';
+  const subtitle = info ? exerciseFacts(info) : [];
   const about = info ? info.notes || info.cue : null;
   // A muscle listed as both main and helping is drawn, and counted, as main.
   const helpingMuscles = info ? info.secondaryMuscles.filter(m => !info.primaryMuscles.includes(m)) : [];
@@ -238,7 +239,7 @@ export function ExerciseDetailSheet({ visible, exerciseId, onClose }: Props) {
   const nameBlock = (
     <View style={styles.nameBlock}>
       <Text style={styles.name}>{name}</Text>
-      {!!subtitle && <Text style={styles.subtitle}>{subtitle}</Text>}
+      <FactLines style={styles.subtitle} numberOfLines={2} facts={subtitle} />
       {!!about && <Text style={styles.about}>{about}</Text>}
       {!!info && !!exerciseId && <ExercisePhotos exerciseId={exerciseId} name={name} />}
       {!!info && (info.primaryMuscles.length > 0 || info.secondaryMuscles.length > 0) && (
@@ -268,7 +269,7 @@ export function ExerciseDetailSheet({ visible, exerciseId, onClose }: Props) {
           <Text style={styles.groupLabel}>At your gyms</Text>
           <View style={styles.gymCard}>
             {gyms.filter(g => !g.archived).map((g, i) => {
-              const kept = describeGymSetting(gymSettingFor(gymSettings, g.id, exerciseId), unit);
+              const kept = gymSettingFacts(gymSettingFor(gymSettings, g.id, exerciseId), unit);
               return (
                 <TouchableOpacity
                   key={g.id}
@@ -276,10 +277,15 @@ export function ExerciseDetailSheet({ visible, exerciseId, onClose }: Props) {
                   onPress={() => { haptics.tap(); setGymEdit({ gymId: g.id, exerciseId }); setGymEditOpen(true); }}
                   activeOpacity={interaction.activeOpacity}
                   accessibilityRole="button"
-                  accessibilityLabel={`${kept ? 'Edit' : 'Add'} what is kept for ${name} at ${g.name}`}
+                  accessibilityLabel={`${kept.length > 0 ? 'Edit' : 'Add'} what is kept for ${name} at ${g.name}`}
                 >
                   <Text style={styles.gymName}>{g.name}</Text>
-                  <Text style={[styles.gymValue, !kept && styles.gymValueEmpty]} numberOfLines={1}>{kept ?? 'Add a note'}</Text>
+                  <View style={styles.gymValues}>
+                    <FactLines
+                      style={[styles.gymValue, kept.length === 0 && styles.gymValueEmpty]}
+                      facts={kept.length > 0 ? kept : ['Add a note']}
+                    />
+                  </View>
                 </TouchableOpacity>
               );
             })}
@@ -404,7 +410,7 @@ export function ExerciseDetailSheet({ visible, exerciseId, onClose }: Props) {
                 return (
                   <View key={p.sessionId} style={[styles.historyRow, i > 0 && styles.rowSep]}>
                     <Text style={styles.historyTitle}>
-                      {`${format(new Date(`${p.dayKey}T12:00:00`), 'EEE, MMM d')} · ${titleOf.get(p.sessionId) ?? 'Workout'}`}
+                      {`${titleOf.get(p.sessionId) ?? 'Workout'} on ${format(new Date(`${p.dayKey}T12:00:00`), 'EEE, MMM d')}`}
                     </Text>
                     {!!line && <Text style={styles.historySets}>{line}</Text>}
                     {notes.map(s => (
@@ -459,7 +465,8 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     paddingHorizontal: spacing.md, minHeight: 52,
   },
   gymName: { color: colors.text, fontSize: font.md, flexShrink: 0 },
-  gymValue: { color: colors.textSecondary, fontSize: font.sm, flex: 1, textAlign: 'right' },
+  gymValues: { flex: 1, paddingVertical: spacing.xs },
+  gymValue: { color: colors.textSecondary, fontSize: font.sm, textAlign: 'right' },
   gymValueEmpty: { color: colors.textTertiary },
   card: { backgroundColor: colors.bgSecondary, borderRadius: radius.md, overflow: 'hidden', marginTop: spacing.md },
   headline: { flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.md, marginHorizontal: spacing.md },

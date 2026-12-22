@@ -3,7 +3,7 @@ import type { Recipe } from '../types';
 import { useRecipeStore } from '../store/useRecipeStore';
 import { haptics } from '../utils/haptics';
 import { formatDuration } from '../utils/effort';
-import { describeCookTime, describePrepTime } from '../utils/recipeUtils';
+import { cookTimeFacts, prepTimeFacts } from '../utils/recipeUtils';
 import {
   cookTimerElapsed,
   isCookTimerRunning,
@@ -44,7 +44,7 @@ export interface RecipeTimerBinding {
   inProgress: boolean;
   /** Seconds on the clock as of `nowMs`. The row that shows it asks each second; nothing here ticks. */
   elapsedAt: (nowMs: number) => number;
-  summary: string;
+  summary: string[];
   onToggle: () => void;
   onLog: () => void;
   onReset: () => void;
@@ -99,7 +99,7 @@ export function useRecipeTimer(recipe: Recipe | undefined, verb: 'Cook' | 'Prep'
       paused: false,
       inProgress: false,
       elapsedAt: () => 0,
-      summary: '',
+      summary: [],
       onToggle: () => {},
       onLog: () => {},
       onReset: () => {},
@@ -113,7 +113,7 @@ export function useRecipeTimer(recipe: Recipe | undefined, verb: 'Cook' | 'Prep'
     paused: !running && banked > 0,
     inProgress: running || banked > 0,
     elapsedAt: nowMs => (isCook ? cookTimerElapsed(recipe, nowMs) : prepTimerElapsed(recipe, nowMs)),
-    summary: isCook ? describeCookTime(recipe) : describePrepTime(recipe),
+    summary: isCook ? cookTimeFacts(recipe) : prepTimeFacts(recipe),
     onToggle: () => {
       // Pausing is a tap, not success: nothing has finished. Not awaited, so
       // the timer moves on the same frame as the haptic.

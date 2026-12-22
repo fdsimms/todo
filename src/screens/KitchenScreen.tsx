@@ -20,6 +20,7 @@ import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useShallow } from 'zustand/react/shallow';
 import { useColors } from '../theme/ThemeContext';
+import { FactLines } from '../components/FactLines';
 import {
   spacing,
   radius,
@@ -38,7 +39,8 @@ import { useSettingsStore } from '../store/useSettingsStore';
 import { useAiRoute } from '../hooks/useOnDeviceAi';
 import {
   buildKitchenSections,
-  describeKitchen,
+  kitchenFacts,
+  kitchenRowFacts,
   kitchenInventory,
   parseKitchenEntryId,
   useUpEntries,
@@ -928,11 +930,6 @@ export function KitchenScreen() {
     // thing going off is the one thing coloured.
     const tint = entry.freshness ? freshnessColor(entry.freshness, colors) : colors.textTertiary;
     const isPortion = entry.kind === 'product' && portionIds.has(entry.sourceId);
-    // What follows the product name on the caption line. The reason can be
-    // empty (a row the person marked on hand says nothing here, the pill does),
-    // and a line with nothing on it isn't drawn at all.
-    const metaRest = [entry.reason, entry.onList ? 'on the list' : ''].filter(Boolean);
-    const metaParts = [entry.productName, ...metaRest, entry.useByCaption].filter(Boolean);
     const facts = rowFacts(entry);
     const chipKind = facts ? pantryRowChip(facts) : 'have';
     const marks = facts ? pantryRowMarks(facts) : [];
@@ -980,21 +977,17 @@ export function KitchenScreen() {
       >
         <View style={styles.body}>
           <Text style={styles.name} numberOfLines={1}>{entry.title}</Text>
-          {metaParts.length > 0 && (
-            <Text style={styles.meta} numberOfLines={1}>
-              {/* Which product, in its own weight and the brighter grey, so it
-                  reads as what the row is about rather than more caption.
-                  Leading, so it survives the truncation that eats the end of
-                  a long line at 390pt. */}
-              {!!entry.productName && (
-                <Text style={styles.metaBox}>{entry.productName}</Text>
-              )}
-              {metaRest.length > 0 && `${entry.productName ? ' · ' : ''}${metaRest.join(' · ')}`}
-              {!!entry.useByCaption && (
-                <Text style={{ color: tint }}>{`${entry.productName || metaRest.length > 0 ? ' · ' : ''}${entry.useByCaption}`}</Text>
-              )}
-            </Text>
-          )}
+          {/* A line each. Which product comes first, in its own weight and the
+              brighter grey, so it reads as what the row is about rather than
+              more caption. */}
+          <FactLines
+            style={styles.meta}
+            facts={[
+              ...(entry.productName ? [{ text: entry.productName, style: styles.metaBox }] : []),
+              ...kitchenRowFacts(entry),
+              ...(entry.useByCaption ? [{ text: entry.useByCaption, style: { color: tint } }] : []),
+            ]}
+          />
           {/* What was done to the packet, as tags rather than more caption: the
               caption keeps the dates and these keep it scannable. */}
           {marks.length > 0 && (
@@ -1086,13 +1079,13 @@ export function KitchenScreen() {
     <View style={[styles.container, { paddingTop: insets.top }]}>
       <ScreenHeader
         title="Pantry"
-        // "40 things in the pantry · 2 to use up" wraps mid-phrase beside the
-        // action buttons, so each part gets its own line. The second part goes
+        // The two counts don't fit one line beside the action buttons, so each
+        // gets its own. The second part goes
         // in the overline rather than a second subtitle line: a two-line
         // subtitle made this header a line taller than every other hub page's
         // and shunted the pills down when moving between them.
-        overline={entries.length > 0 ? describeKitchen(entries).split(' · ')[1] : undefined}
-        subtitle={entries.length > 0 ? describeKitchen(entries).split(' · ')[0] : undefined}
+        overline={kitchenFacts(entries)[1]}
+        subtitle={kitchenFacts(entries)[0]}
         actions={withScreenSettings([
           // Gated on a key for the reason the shopping list's own receipt
           // button is: the reading is the whole feature, and without one this

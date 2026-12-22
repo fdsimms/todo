@@ -8,6 +8,7 @@ import {
   StyleSheet,
 } from 'react-native';
 import { SheetModal } from './SheetModal';
+import { FactLines } from './FactLines';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useShallow } from 'zustand/react/shallow';
 import type { Recipe } from '../types';
@@ -15,7 +16,7 @@ import { useColors } from '../theme/ThemeContext';
 import { spacing, radius, font, fontWeight, iconSize, interaction, type Colors } from '../theme';
 import { haptics } from '../utils/haptics';
 import { useRecipeStore } from '../store/useRecipeStore';
-import { describeRecipe, rankRecipes, sharedRecipeNameKeys, sortRecipesForDisplay } from '../utils/recipeUtils';
+import { recipeRowFacts, rankRecipes, sharedRecipeNameKeys, sortRecipesForDisplay } from '../utils/recipeUtils';
 import { recipeMap, wouldCreateRecipeCycle } from '../utils/recipeComponents';
 import { EmptyState } from './EmptyState';
 import { SheetHeader } from './SheetHeader';
@@ -149,7 +150,7 @@ export function RecipeComponentPicker({ visible, recipe, onClose, onSelect }: Pr
                     disabled={!!reason}
                     activeOpacity={interaction.activeOpacity}
                     accessibilityRole="button"
-                    accessibilityLabel={`${candidate.name}. ${reason ?? describeRecipe(candidate, null, { sharedName: sharedNames.has(candidate.nameKey), recipesById: libraryById })}`}
+                    accessibilityLabel={`${candidate.name}. ${reason ?? recipeRowFacts(candidate, null, { sharedName: sharedNames.has(candidate.nameKey), recipesById: libraryById }).join(', ')}`}
                     accessibilityState={{ disabled: !!reason }}
                   >
                     <View style={[styles.icon, { backgroundColor: colors.accentSubtle }]}>
@@ -163,7 +164,7 @@ export function RecipeComponentPicker({ visible, recipe, onClose, onSelect }: Pr
                       <Text style={[styles.name, !!reason && styles.nameDisabled]} numberOfLines={1}>
                         {candidate.name}
                       </Text>
-                      <Text style={styles.hint} numberOfLines={1}>{reason ?? describeRecipe(candidate, null, { sharedName: sharedNames.has(candidate.nameKey), recipesById: libraryById })}</Text>
+                      <FactLines style={styles.hint} facts={reason ? [reason] : recipeRowFacts(candidate, null, { sharedName: sharedNames.has(candidate.nameKey), recipesById: libraryById })} />
                     </View>
                     {!reason && <Ionicons name="chevron-forward" size={14} color={colors.textTertiary} />}
                   </TouchableOpacity>

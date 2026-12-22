@@ -6,11 +6,11 @@ import {
   daysLeft,
   describeAge,
   describeFinishedWhen,
-  describeFridge,
-  describeFridgeHistory,
+  fridgeFacts,
+  fridgeHistoryFacts,
   describeKeepDays,
   describeKeepUntil,
-  describeLeftover,
+  leftoverFacts,
   describeOutcome,
   finishedLeftovers,
   freshnessOf,
@@ -394,7 +394,7 @@ describe('suggestableLeftovers', () => {
   });
 });
 
-describe('describeAge / describeKeepUntil / describeLeftover', () => {
+describe('describeAge / describeKeepUntil / leftoverFacts', () => {
   it('names the day it went in', () => {
     expect(describeAge(aged(0, 3), NOW)).toBe('In the fridge today');
   });
@@ -413,7 +413,7 @@ describe('describeAge / describeKeepUntil / describeLeftover', () => {
   });
 
   it('joins the two halves for a row caption', () => {
-    expect(describeLeftover(aged(3, 3), NOW)).toBe('3 days in the fridge · Use by today');
+    expect(leftoverFacts(aged(3, 3), NOW)).toEqual(['3 days in the fridge', 'Use by today']);
   });
 });
 
@@ -457,23 +457,23 @@ describe('outcomeCounts', () => {
   });
 });
 
-describe('describeFridgeHistory', () => {
+describe('fridgeHistoryFacts', () => {
   const done = (outcome: 'eaten' | 'tossed') =>
     aged(4, 2, { finishedAt: NOW.toISOString(), outcome });
 
   it('names both endings when both happened', () => {
-    expect(describeFridgeHistory([done('eaten'), done('eaten'), done('tossed')]))
-      .toBe('2 eaten · 1 thrown out');
+    expect(fridgeHistoryFacts([done('eaten'), done('eaten'), done('tossed')]))
+      .toEqual(['2 eaten', '1 thrown out']);
   });
 
   it('drops the half that did not happen rather than saying "0 thrown out"', () => {
-    expect(describeFridgeHistory([done('eaten')])).toBe('1 eaten');
-    expect(describeFridgeHistory([done('tossed')])).toBe('1 thrown out');
+    expect(fridgeHistoryFacts([done('eaten')])).toEqual(['1 eaten']);
+    expect(fridgeHistoryFacts([done('tossed')])).toEqual(['1 thrown out']);
   });
 
   it('is empty with no history, so the caller renders no line', () => {
-    expect(describeFridgeHistory([])).toBe('');
-    expect(describeFridgeHistory([aged(1, 3)])).toBe('');
+    expect(fridgeHistoryFacts([])).toEqual([]);
+    expect(fridgeHistoryFacts([aged(1, 3)])).toEqual([]);
   });
 });
 
@@ -512,27 +512,27 @@ describe('describeFinishedWhen', () => {
   });
 });
 
-describe('describeFridge', () => {
+describe('fridgeFacts', () => {
   it('says so when there is nothing', () => {
-    expect(describeFridge([], NOW)).toBe('Nothing in the fridge');
+    expect(fridgeFacts([], NOW)).toEqual(['Nothing in the fridge']);
     const done = aged(4, 2, { finishedAt: NOW.toISOString(), outcome: 'eaten' });
-    expect(describeFridge([done], NOW)).toBe('Nothing in the fridge');
+    expect(fridgeFacts([done], NOW)).toEqual(['Nothing in the fridge']);
   });
 
   it('counts only what is live', () => {
     const done = aged(4, 2, { finishedAt: NOW.toISOString(), outcome: 'eaten' });
-    expect(describeFridge([aged(0, 5), aged(1, 6), done], NOW)).toBe('2 in the fridge');
+    expect(fridgeFacts([aged(0, 5), aged(1, 6), done], NOW)).toEqual(['2 in the fridge']);
   });
 
   it('calls out how many need using up', () => {
-    expect(describeFridge([aged(0, 5), aged(3, 3), aged(7, 2)], NOW))
-      .toBe('3 in the fridge · 2 to use up');
+    expect(fridgeFacts([aged(0, 5), aged(3, 3), aged(7, 2)], NOW))
+      .toEqual(['3 in the fridge', '2 to use up']);
   });
 
   it('counts a frozen container as in the freezer', () => {
     const frozen = aged(1, 90, { frozenAt: NOW.toISOString() });
-    expect(describeFridge([aged(0, 5), frozen], NOW)).toBe('1 in the fridge · 1 in the freezer');
-    expect(describeFridge([frozen], NOW)).toBe('1 in the freezer');
+    expect(fridgeFacts([aged(0, 5), frozen], NOW)).toEqual(['1 in the fridge', '1 in the freezer']);
+    expect(fridgeFacts([frozen], NOW)).toEqual(['1 in the freezer']);
   });
 });
 
@@ -705,7 +705,7 @@ describe('a frozen container', () => {
   });
 
   it('names the freezer instead of counting days in the fridge', () => {
-    expect(describeLeftover(frozen, NOW)).toBe('Frozen Jul 12');
+    expect(leftoverFacts(frozen, NOW)).toEqual(['Frozen Jul 12']);
   });
 
   it('can be planned for any day, because it is not past anything', () => {

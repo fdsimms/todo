@@ -218,8 +218,8 @@ function joinSpoken(parts: string[]): string {
  *
  * Beside `agendaBody` rather than in a module of its own, so that anything
  * changing what the agenda counts has both phrasings in front of it. Two
- * registers of one sentence, the split `describeRecipeCost` and
- * `describeWeekCost` already make by noun.
+ * registers of one sentence, the split `recipeCostFacts` and
+ * `weekCostFacts` already make by noun.
  *
  * It is a rewrite rather than the same string spoken, and that was the thing
  * worth checking before assuming otherwise. The written body is

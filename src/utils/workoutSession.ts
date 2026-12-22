@@ -599,18 +599,18 @@ export function formatSetLine(
 }
 
 /**
- * The line under a collapsed exercise card: how many sets are done, then what they were. Sets that
+ * The lines under a collapsed exercise card: how many sets are done, then what they were. Sets that
  * all read the same are said once ("95 × 8 each") instead of repeating the line per set.
  */
-export function collapsedSetSummary(
+export function collapsedSetFacts(
   doneLines: (string | null)[],
   totalSets: number,
-): string {
-  const head = `${doneLines.length} of ${totalSets} sets`;
+): string[] {
+  const head = `${doneLines.length} of ${totalSets} sets done`;
   const lines = doneLines.filter((l): l is string => l !== null);
-  if (lines.length === 0) return head;
+  if (lines.length === 0) return [head];
   const allSame = lines.length > 1 && lines.every(l => l === lines[0]);
-  return `${head} · ${allSame ? `${lines[0]} each` : lines.join(', ')}`;
+  return [head, allSame ? `${lines[0]} each` : lines.join(', ')];
 }
 
 /** The letter a set's row leads with in place of its number: W for a warm-up, D for a drop set. */

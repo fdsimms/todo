@@ -17,6 +17,7 @@ import {
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useNavigation } from '@react-navigation/native';
 import { EmbeddedPaneContext } from './EmbeddedRoute';
+import { FactLines } from './FactLines';
 import { AmountUnitField } from './AmountUnitField';
 import { ingredientAmountGroups } from '../utils/amountUnit';
 import { useShallow } from 'zustand/react/shallow';
@@ -651,7 +652,7 @@ export function RecipeIngredientSheet({ visible, recipeId, ingredient: liveIngre
                   has to check, since the split can't distribute a trailing
                   noun ("chicken or vegetable stock") — see
                   splitAlternativeNames. */}
-              <Text style={styles.suggestionDetail}>{alternatives.join('  ·  ')}</Text>
+              <FactLines style={styles.suggestionDetail} numberOfLines={2} facts={alternatives} />
               <Text style={styles.suggestionDetail}>
                 Each becomes its own line. You pick one when you add this to your list.
               </Text>
@@ -672,7 +673,7 @@ export function RecipeIngredientSheet({ visible, recipeId, ingredient: liveIngre
               {/* Verbatim and up front, like the either/or offer: the amounts
                   are the half to check, since only an amount a part wrote
                   itself goes with it. */}
-              <Text style={styles.suggestionDetail}>{andOffer.map(andPartLabel).join('  ·  ')}</Text>
+              <FactLines style={styles.suggestionDetail} numberOfLines={2} facts={andOffer.map(andPartLabel)} />
               <Text style={styles.suggestionDetail}>Each becomes its own line, and you buy both.</Text>
             </View>
           </TouchableOpacity>

@@ -1,4 +1,5 @@
 import type { GroceryItem, ItemProduct, Leftover, LeftoverFreshness } from '../types';
+import { factLines } from './factLines';
 import { FROZEN_REASON, isPortionBox } from '../types';
 import { OTHER_AISLE } from './groceryAisles';
 import { groceryNameKey } from './groceryParse';
@@ -208,15 +209,17 @@ export interface KitchenEntry {
   /** Calendar days until `useBy`; negative is past. Null when there's no clock. */
   daysLeft: number | null;
   /**
-   * Why it's in the kitchen at all — `probablyHaveReason`'s own words for a
-   * catalog row ("bought 6× · last on Jul 12"), the container's age for a
-   * leftover ("2 days in the fridge"). Those functions own the wording; a
-   * second phrasing here would be a second thing to keep true.
+   * Why it's in the kitchen at all, one fact each — `probablyHaveReason`'s own
+   * words for a catalog row ("last bought Jul 12") and when it was opened, the
+   * container's age for a leftover ("2 days in the fridge"). Those functions
+   * own the wording; a second phrasing here would be a second thing to keep
+   * true. Empty when the row has nothing to say. `kitchenRowFacts` is what a
+   * row draws.
    */
-  reason: string;
+  reasons: string[];
   /** "Use by today", "2 days past" — empty when nothing is counting down. */
   useByCaption: string;
-  /** The whole caption a row draws: the reason, then the use-by clause. */
+  /** Everything the row says in one spoken line: the product, the reasons, then the use-by clause. */
   caption: string;
   /**
    * Also on this week's shopping list. Always false for a leftover, which has
@@ -311,7 +314,7 @@ export function kitchenInventory(
   for (const leftover of leftovers) {
     if (!isLiveLeftover(leftover)) continue;
     // Through liveKeepUntil, so a frozen container reads exactly like an
-    // undated catalog row: no day, no ladder, no rank. `describeLeftover` owns
+    // undated catalog row: no day, no ladder, no rank. `leftoverFacts` owns
     // the caption either way, which is what keeps this row and the fridge
     // card's row saying the same thing.
     const useBy = liveKeepUntil(leftover);
@@ -334,9 +337,9 @@ export function kitchenInventory(
       useBy,
       freshness: useBy ? freshnessFor(useBy, now) : null,
       daysLeft: useBy ? daysUntilDay(useBy, now) : null,
-      reason,
+      reasons: [reason],
       useByCaption,
-      caption: `${reason} · ${useByCaption}`,
+      caption: `${reason}, ${useByCaption}`,
       onList: false,
       matchKey: groceryNameKey(leftover.title),
     });
@@ -381,20 +384,17 @@ export function kitchenInventory(
       ? isPortionBox(product) ? PORTION_LABEL : describeProduct(product)
       : null;
     // Opening joins the reason half rather than the clock half — it's evidence
-    // about the jar, not a state of the countdown — so it reads
-    // "bought 4× · last on Aug 19 · opened Aug 12 · Use by tomorrow". Dropped
-    // for a frozen row, which has already replaced the reason with the freezer.
+    // about the jar, not a state of the countdown — so it follows "last bought
+    // Aug 19" and comes before "Use by tomorrow". Dropped for a frozen row, which has already replaced the reason with the freezer.
     //
     // "marked as on hand" is left off: the row's "Have it" pill says the same
     // thing, so a caption repeating it only crowded out the product's name.
     // Every other reason (a purchase guess, the freezer, a thawed portion)
     // says something the pill can't and stays.
-    const shownReason = reason === MARKED_ON_HAND_REASON ? '' : reason;
-    const fullReason = openedAt && !frozenAt
-      ? [shownReason, describeOpenedOn(openedAt, now)].filter(Boolean).join(' · ')
-      : shownReason;
-    const captionParts = [productName, fullReason, useByCaption || null]
-      .filter((part): part is string => !!part);
+    const reasons = [
+      reason === MARKED_ON_HAND_REASON ? '' : reason,
+      openedAt && !frozenAt ? describeOpenedOn(openedAt, now) : '',
+    ].filter(Boolean);
     entries.push({
       id: product ? kitchenEntryId('product', product.id) : kitchenEntryId('grocery', item.id),
       sourceId: product ? product.id : item.id,
@@ -409,9 +409,9 @@ export function kitchenInventory(
       useBy,
       freshness: useBy ? freshnessFor(useBy, now) : null,
       daysLeft: useBy ? daysUntilDay(useBy, now) : null,
-      reason: fullReason,
+      reasons,
       useByCaption,
-      caption: captionParts.join(' · '),
+      caption: [productName, ...reasons, useByCaption].filter(Boolean).join(', '),
       onList: listed ? listed.has(item.id) : item.onList,
       matchKey: item.nameKey,
     });
@@ -466,7 +466,7 @@ function mergeItemRows(entries: KitchenEntry[]): KitchenEntry[] {
     const productName = names.length > 0 ? names.join(', ') : null;
     // Every distinct thing the folded rows said, base first: a frozen or opened
     // box still reads as such on the one row, even though its own row is gone.
-    const reason = [...new Set([base.reason, ...group.map(e => e.reason)].filter(Boolean))].join(' · ');
+    const reasons = [...new Set([base, ...group].flatMap(e => e.reasons))];
     const useByCaption = soonest.useByCaption;
     out.push({
       ...base,
@@ -478,9 +478,9 @@ function mergeItemRows(entries: KitchenEntry[]): KitchenEntry[] {
       useBy: soonest.useBy,
       freshness: soonest.freshness,
       daysLeft: soonest.daysLeft,
-      reason,
+      reasons,
       useByCaption,
-      caption: [productName, reason, useByCaption || null].filter((part): part is string => !!part).join(' · '),
+      caption: [productName, ...reasons, useByCaption].filter(Boolean).join(', '),
       onList: group.some(e => e.onList),
     });
   }
@@ -500,7 +500,7 @@ function mergeItemRows(entries: KitchenEntry[]): KitchenEntry[] {
  *
  * **Empty is a first-class answer.** A screen can render an empty section, but
  * a single row on Today has to render nothing at all rather than an empty row,
- * so this returns `[]` and `describeKitchen` returns `''` — the same
+ * so this returns `[]` and so does `kitchenFacts` — the same
  * silence-by-default discipline `tripMarkerFor` runs on.
  */
 export function useUpEntries(entries: readonly KitchenEntry[]): KitchenEntry[] {
@@ -508,21 +508,33 @@ export function useUpEntries(entries: readonly KitchenEntry[]): KitchenEntry[] {
 }
 
 /**
- * The kitchen in one line — "6 things in the pantry · 2 to use up", or just
- * "6 things in the pantry". "Pantry" because that's the screen's display
+ * What a row draws under its name, before the use-by day in its own tint: the
+ * reasons, then whether it's on the list. The freezer is left out: the row is
+ * under the Freezer heading and its use-by line reads "Frozen Jul 12".
+ */
+export function kitchenRowFacts(entry: Pick<KitchenEntry, 'reasons' | 'onList'>): string[] {
+  return factLines([
+    ...entry.reasons.filter(reason => reason !== FROZEN_REASON),
+    entry.onList && 'on the list',
+  ]);
+}
+
+/**
+ * The kitchen's counts, a line each: "6 things in the pantry" and "2 to use
+ * up", or just the first. "Pantry" because that's the screen's display
  * name (see `HubPills`' doc comment); the function itself keeps the
  * `Kitchen` name this whole module uses for the merged pantry-plus-fridge
  * concept.
  *
- * Shaped like `describeFridge`, which says the same thing about half of it.
+ * Shaped like `fridgeFacts`, which says the same thing about half of it.
  * Empty for an empty kitchen, so a caller renders no line rather than "0
  * things".
  */
-export function describeKitchen(entries: readonly KitchenEntry[]): string {
-  if (entries.length === 0) return '';
+export function kitchenFacts(entries: readonly KitchenEntry[]): string[] {
+  if (entries.length === 0) return [];
   const base = `${entries.length} ${entries.length === 1 ? 'thing' : 'things'} in the pantry`;
   const urgent = useUpEntries(entries).length;
-  return urgent > 0 ? `${base} · ${urgent} to use up` : base;
+  return urgent > 0 ? [base, `${urgent} to use up`] : [base];
 }
 
 /**
