@@ -19,8 +19,8 @@ export interface PaintRowRect {
 }
 
 /**
- * Width of the strip along the list's *trailing* edge where a touch starts
- * painting rather than scrolling. Sized to cover the card's outer margin plus
+ * Width of the strip along the list's *trailing* edge where a held press starts
+ * painting. Sized to cover the card's outer margin plus
  * the whole selection dot (16 card margin + 16 row padding + 22 dot = 54) with
  * a little slack, and to stop short of the title text so a scroll started
  * anywhere over a row's content behaves exactly as it always has.
@@ -36,6 +36,13 @@ export interface PaintRowRect {
 export const PAINT_GUTTER_WIDTH = 64;
 
 /**
+ * How long a finger rests on the dots before it paints. One that moves sooner is
+ * a scroll, so scrolling never picks anything. Shorter than
+ * `interaction.delayLongPress`, so it wins over a row's own long press.
+ */
+export const PAINT_HOLD_MS = 200;
+
+/**
  * Vertical slack when resolving a touch to a row. Cards are separated by a
  * 4px gutter (marginVertical: 2 on each), and without slack a finger crossing
  * that gap reports "no row" — enough of them in a row and a fast drag looks
@@ -43,24 +50,6 @@ export const PAINT_GUTTER_WIDTH = 64;
  * closer.
  */
 export const ROW_HIT_SLOP = 6;
-
-/**
- * Whether a touch should start painting, given its distance from the list's
- * leading edge and the list's own width.
- *
- * A width of 0 means the container hasn't been measured yet, and answers false:
- * without a width there's no trailing edge to be near, and claiming the touch
- * on a guess would take a scroll away from a list that may not even be under
- * the finger.
- */
-export function isInPaintGutter(
-  x: number,
-  containerWidth: number,
-  gutterWidth: number = PAINT_GUTTER_WIDTH,
-): boolean {
-  if (!(containerWidth > 0)) return false;
-  return x <= containerWidth && x >= containerWidth - gutterWidth;
-}
 
 /**
  * The row `y` falls in, or the nearest one within `slop` when it lands in the
