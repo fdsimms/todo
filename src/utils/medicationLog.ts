@@ -397,7 +397,7 @@ export const STRENGTH_UNITS: readonly string[] = DOSE_UNITS
   .map(u => u.value);
 
 /** Two decimals is finer than any strength a label prints and hides float noise. */
-function roundTotal(value: number): number {
+export function roundTotal(value: number): number {
   return Math.round(value * 100) / 100;
 }
 

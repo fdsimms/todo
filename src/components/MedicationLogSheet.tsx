@@ -21,7 +21,7 @@ import { confirmDelete } from '../utils/confirmDelete';
 import { defaultUsualDose, prefsFor } from '../utils/medicationSettings';
 import { getLogicalToday } from '../utils/dateUtils';
 import { DOSE_UNITS, formatDose, medicationKey, medicationVocabulary } from '../utils/medicationLog';
-import { confirmWithinLimit, recordDose, deleteDose, syncOkAgainNotification } from '../utils/doseRecording';
+import { confirmWithinLimit, recordDose, deleteDose, editDose } from '../utils/doseRecording';
 import { TextField } from './TextField';
 import { defaultWaitMinutes } from '../utils/checkIns';
 import { CheckInFields } from './CheckInFields';
@@ -77,6 +77,13 @@ const AGO_OPTIONS: { value: number; label: string }[] = [
 /** A typed answer runs from a minute to a day; further back is the Day row above. */
 const AGO_RANGE = { min: 1, max: 24 * 60 };
 
+/** The amount in the field, or null when it is blank or not a number. Some keyboards type a comma for the decimal point. */
+function typedAmount(text: string): number | null {
+  const value = text.trim().replace(',', '.');
+  const parsed = Number(value);
+  return value !== '' && Number.isFinite(parsed) ? parsed : null;
+}
+
 /**
  * Recording a dose by hand — see `src/utils/medicationLog.ts`.
  *
@@ -98,7 +105,6 @@ export function MedicationLogSheet({ visible, log, initialName, onClose, onDelet
   const archived = useMedicationStore(s => s.archived);
   const registered = useMedicationStore(s => s.registered);
   const settings = useMedicationStore(s => s.settings);
-  const updateLog = useMedicationStore(s => s.updateLog);
   const addMedication = useMedicationStore(s => s.addMedication);
 
   const [name, setName] = useState('');
@@ -208,18 +214,15 @@ export function MedicationLogSheet({ visible, log, initialName, onClose, onDelet
   const handleSave = async () => {
     const trimmed = name.trim();
     if (!trimmed) return;
-    const parsed = Number(amount.trim());
-    const usableAmount = amount.trim() !== '' && Number.isFinite(parsed) ? parsed : null;
+    const usableAmount = typedAmount(amount);
     if (log) {
-      updateLog(log.id, {
+      editDose(log, {
         name: trimmed,
         amount: usableAmount,
         unit,
         asNeeded,
         note,
       });
-      syncOkAgainNotification(log.name);
-      if (medicationKey(trimmed) !== medicationKey(log.name)) syncOkAgainNotification(trimmed);
     } else {
       // A backdated day records noon on it; today records the real moment,
       // less however long ago it was taken. Only a dose recorded for now-ish
@@ -260,8 +263,8 @@ export function MedicationLogSheet({ visible, log, initialName, onClose, onDelet
   // What a task made or picked from here would record: the name, and the amount
   // only when it parses and has a unit, the pair the task editor itself keeps.
   const taskMedication = () => {
-    const parsed = Number(amount.trim());
-    const usable = amount.trim() !== '' && Number.isFinite(parsed) && unit !== null;
+    const parsed = typedAmount(amount);
+    const usable = parsed !== null && unit !== null;
     return {
       medicationName: name.trim(),
       medicationAmount: usable ? parsed : null,
@@ -370,7 +373,7 @@ export function MedicationLogSheet({ visible, log, initialName, onClose, onDelet
             options={usualDoses.map(d => ({
               key: `${d.amount}-${d.unit}`,
               label: formatDose(d) ?? '',
-              selected: unit === d.unit && Number(amount.trim()) === d.amount,
+              selected: unit === d.unit && typedAmount(amount) === d.amount,
               onPress: () => { haptics.tap(); setAmount(String(d.amount)); setUnit(d.unit); },
             }))}
           />

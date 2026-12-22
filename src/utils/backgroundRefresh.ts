@@ -135,7 +135,8 @@ import { timed } from './perfLog';
 import { savePerfRun } from './perfReport';
 import { catchUpPasses, rebuildNotificationQueue } from './maintenancePasses';
 import { drainWatchQueues, scheduleWidgetSnapshotWrite, writeWidgetSnapshotNow } from './widgetSync';
-import { reloadReachesSettings, syncReloadScope } from './syncReloadScope';
+import { reloadReaches, reloadReachesSettings, syncReloadScope } from './syncReloadScope';
+import { syncAllOkAgainNotifications } from './okAgainNotification';
 import { syncWorkoutLiveActivityNow } from '../hooks/useWorkoutLiveActivitySync';
 import { widgetBridge } from './widgetBridge';
 import { reconcileAppShield } from './appShieldReconcile';
@@ -320,6 +321,9 @@ registerSyncReload(applied => {
   }
   if (reloadReachesSettings(syncReloadScope(applied))) {
     timed('sync reload: settings', () => useSettingsStore.getState().initialize());
+  }
+  if (reloadReaches(syncReloadScope(applied), 'Medication')) {
+    timed('sync reload: medication notices', () => syncAllOkAgainNotifications());
   }
   timed('sync reload: task events', () => useTaskStore.getState().reconcileSyncedEvents(applied));
   timed('sync reload: meal events', () => useMealPlanStore.getState().reconcileSyncedEvents(applied));

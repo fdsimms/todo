@@ -1,7 +1,7 @@
 import { Alert } from 'react-native';
 import { format } from 'date-fns/format';
 import type { MedicationLog } from '../types';
-import { useMedicationStore, type DoseInput } from '../store/useMedicationStore';
+import { useMedicationStore, type DoseInput, type MedicationLogPatch } from '../store/useMedicationStore';
 import { useTaskStore } from '../store/useTaskStore';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { clockTimeToken } from './clockTime';
@@ -91,13 +91,16 @@ export function confirmWithinLimit(
   const over = measured && measured.amount !== null && measured.unit
     ? doseOverMax(limit, { amount: measured.amount, unit: measured.unit, strength: measured.strength })
     : null;
-  if (!status.nextOkAt && !over) return Promise.resolve(true);
+  const overDay = status.plannedOverAmount24h;
+  const tooMuch = over !== null || overDay !== null;
+  if (!status.nextOkAt && !tooMuch) return Promise.resolve(true);
   const lines: string[] = [];
   if (over) lines.push(`That is ${formatCapAmount({ amount: over.amount, unit: over.max.unit })} in one dose.`);
+  else if (overDay !== null) lines.push(`That is ${formatCapAmount({ amount: overDay, unit: limit!.maxAmount24h!.unit })} at once.`);
   if (status.nextOkAt) lines.push(`The next dose is within it at ${format(status.nextOkAt, clockTimeToken(useSettingsStore.getState().use24HourTime))}.`);
   const message = `The limit you set is ${describeLimit(limit)!.toLowerCase()}. ${lines.join(' ')}`;
   return new Promise(resolve => {
-    Alert.alert(`${name.trim()}: ${over && status.nextOkAt ? 'past your limit' : over ? 'more than your limit' : 'too soon'}`, message, [
+    Alert.alert(`${name.trim()}: ${tooMuch && status.nextOkAt ? 'past your limit' : tooMuch ? 'more than your limit' : 'too soon'}`, message, [
       { text: BUTTON_LABEL.cancel, style: 'cancel', onPress: () => resolve(false) },
       { text: 'Record anyway', onPress: () => resolve(true) },
     ]);
@@ -198,6 +201,36 @@ export function deleteDose(log: MedicationLog): void {
     label: `Deleted ${log.name} dose`,
     undo: () => restoreDose(log),
     redo: () => unrecordDose(log),
+  });
+}
+
+/**
+ * A person editing a dose: the change, its "OK again" notification under both
+ * names, and a shake-to-undo that does the same in reverse.
+ */
+export function editDose(log: MedicationLog, patch: MedicationLogPatch): void {
+  const stored = () => useMedicationStore.getState().logs.find(l => l.id === log.id);
+  // Only the fields a patch may touch are put back.
+  const fields = (l: MedicationLog): MedicationLogPatch => ({
+    name: l.name, amount: l.amount, unit: l.unit, asNeeded: l.asNeeded, note: l.note, strength: l.strength ?? null,
+  });
+  const apply = (p: MedicationLogPatch) => {
+    const from = stored();
+    useMedicationStore.getState().updateLog(log.id, p);
+    const to = stored();
+    if (from) syncOkAgainNotification(from.name);
+    if (to && from && medicationKey(to.name) !== medicationKey(from.name)) syncOkAgainNotification(to.name);
+  };
+  const existing = stored();
+  if (!existing) return;
+  const before = fields(existing);
+  apply(patch);
+  const after = fields(stored()!);
+  if (JSON.stringify(before) === JSON.stringify(after)) return;
+  useMedicationStore.getState().setLastAction({
+    label: `Edited ${existing.name} dose`,
+    undo: () => apply(before),
+    redo: () => apply(after),
   });
 }
 

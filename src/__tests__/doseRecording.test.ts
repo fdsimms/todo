@@ -1,5 +1,7 @@
 import { useMedicationStore } from '../store/useMedicationStore';
-import { deleteDose, recordDose, restoreDose, unrecordDose } from '../utils/doseRecording';
+import { Alert } from 'react-native';
+import { syncOkAgainNotification } from '../utils/okAgainNotification';
+import { confirmWithinLimit, deleteDose, editDose, recordDose, restoreDose, unrecordDose } from '../utils/doseRecording';
 
 jest.mock('react-native', () => ({ Alert: { alert: jest.fn() }, Platform: { OS: 'ios' } }));
 jest.mock('../utils/notifications', () => ({ requestNotificationPermissions: jest.fn() }));
@@ -80,9 +82,42 @@ describe('deleting and editing a dose and shake-to-undo', () => {
 
   it('an edit files an undo that puts the old fields back', () => {
     const log = recordDose({ name: 'Ibuprofen', amount: 200, unit: 'mg', asNeeded: true }, { undoable: false })!;
-    state().updateLog(log.id, { amount: 400 });
+    editDose(log, { amount: 400 });
     expect(state().undoStack).toHaveLength(1);
     state().undoLastAction();
     expect(state().logs[0].amount).toBe(200);
+  });
+
+  it('an edit and its undo each move the notification, under both names', () => {
+    state().setStrength('Zinc', { amount: 50, unit: 'mg' });
+    const log = recordDose({ name: 'Zinc', amount: 1, unit: 'capsule' }, { undoable: false })!;
+    const sync = syncOkAgainNotification as jest.Mock;
+    sync.mockClear();
+    editDose(log, { name: 'Iron' });
+    expect(sync.mock.calls.map(c => c[0])).toEqual(['Zinc', 'Iron']);
+    sync.mockClear();
+    state().undoLastAction();
+    expect(sync.mock.calls.map(c => c[0])).toEqual(['Iron', 'Zinc']);
+    expect(state().logs[0]).toMatchObject({ name: 'Zinc', strength: { amount: 50, unit: 'mg' } });
+  });
+
+  it('an edit that changes nothing files no undo', () => {
+    const log = recordDose({ name: 'Zinc' }, { undoable: false })!;
+    editDose(log, { name: 'Zinc' });
+    expect(state().undoStack).toHaveLength(0);
+  });
+});
+
+describe('confirmWithinLimit', () => {
+  it('asks about a first dose that is over the whole 24-hour amount', async () => {
+    useMedicationStore.setState({
+      settings: { ibuprofen: { supply: null, limit: { minHours: null, maxPer24h: null, maxAmount24h: { amount: 1200, unit: 'mg' }, notify: false, since: '2026-01-01T00:00:00.000Z' } } },
+    });
+    (Alert.alert as jest.Mock).mockImplementationOnce((_t, _m, buttons) => buttons[0].onPress());
+    await expect(confirmWithinLimit('Ibuprofen', new Date(), { amount: 1500, unit: 'mg' })).resolves.toBe(false);
+    const [title, message] = (Alert.alert as jest.Mock).mock.calls[0];
+    expect(title).toBe('Ibuprofen: more than your limit');
+    expect(message).toContain('at once.');
+    expect(message).not.toContain('next dose');
   });
 });

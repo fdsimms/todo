@@ -1,7 +1,7 @@
 import { useMedicationStore } from '../store/useMedicationStore';
 import { medicationKey } from './medicationLog';
 import { limitStatus, prefsFor } from './medicationSettings';
-import { cancelMedicationOkAgain, scheduleMedicationOkAgain } from './notifications';
+import { cancelMedicationOkAgain, cancelMedicationOkAgainExcept, scheduleMedicationOkAgain } from './notifications';
 
 /**
  * Move a medication's "OK again" notification to match its doses now.
@@ -27,4 +27,23 @@ export function syncOkAgainNotification(name: string, now: Date = new Date()): v
   const status = limitStatus(logs, name, limit, now);
   if (status.nextOkAt) scheduleMedicationOkAgain(key, name, status.nextOkAt).catch(() => {});
   else cancelMedicationOkAgain(key).catch(() => {});
+}
+
+/**
+ * The same for every medication, after a sync: a dose recorded, changed or
+ * deleted on another device (or by an agent) moves the time too, and this
+ * device's notification would otherwise fire for the old one.
+ */
+export function syncAllOkAgainNotifications(now: Date = new Date()): void {
+  const { initialized, logs, registered, settings } = useMedicationStore.getState();
+  // Nothing loaded reads as nothing to notify about, which would cancel them all.
+  if (!initialized) return;
+  const keys = Object.keys(settings).filter(key => settings[key].limit?.notify);
+  for (const key of keys) {
+    const name = logs.find(l => medicationKey(l.name) === key)?.name
+      ?? registered.find(r => medicationKey(r) === key)
+      ?? key;
+    syncOkAgainNotification(name, now);
+  }
+  cancelMedicationOkAgainExcept(new Set(keys)).catch(() => {});
 }

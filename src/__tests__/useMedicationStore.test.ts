@@ -3,6 +3,7 @@ import { supplyRemaining } from '../utils/medicationSettings';
 import {
   dbGetAllMedicationLogs,
   dbInsertMedicationLog,
+  dbRenameMedicationRefills,
   dbUpdateMedicationLog,
   dbDeleteMedicationLog,
   dbDeleteMedicationLogsForTask,
@@ -14,6 +15,7 @@ jest.mock('../db/database', () => ({
   dbGetAllMedicationLogs: jest.fn(() => []),
   dbGetMedicationRefills: jest.fn(() => []),
   dbInsertMedicationRefill: jest.fn(),
+  dbRenameMedicationRefills: jest.fn(),
   dbInsertMedicationLog: jest.fn(),
   dbUpdateMedicationLog: jest.fn(),
   dbDeleteMedicationLog: jest.fn(),
@@ -212,6 +214,21 @@ describe('updateLog', () => {
     expect(dbUpdateMedicationLog).not.toHaveBeenCalled();
   });
 
+  it('stamps the strength again when the medicine or the kind of unit changes, and only then', () => {
+    state().setStrength('Zinc', { amount: 50, unit: 'mg' });
+    state().setStrength('Iron', { amount: 18, unit: 'mg' });
+    const log = state().addLog({ name: 'Zinc', amount: 1, unit: 'capsule' })!;
+    state().setStrength('Zinc', { amount: 25, unit: 'mg' });
+    state().updateLog(log.id, { amount: 2 });
+    expect(state().logs[0].strength).toEqual({ amount: 50, unit: 'mg' });
+    state().updateLog(log.id, { name: 'Iron' });
+    expect(state().logs[0].strength).toEqual({ amount: 18, unit: 'mg' });
+    state().updateLog(log.id, { amount: 18, unit: 'mg' });
+    expect(state().logs[0].strength).toBeNull();
+    state().updateLog(log.id, { amount: 1, unit: 'capsule' });
+    expect(state().logs[0].strength).toEqual({ amount: 18, unit: 'mg' });
+  });
+
   it('cannot move the day an entry counts toward', () => {
     // Not expressible through MedicationLogPatch by design — correcting what a
     // dose says must not rewrite which day every window counts it in.
@@ -366,6 +383,26 @@ describe('renameMedication', () => {
     useMedicationStore.setState({ logs: [dose('a', 'Old')], settings: { old: { limit, supply: null } } });
     state().renameMedication('Old', 'New');
     expect(state().settings).toEqual({ new: { limit, supply: null } });
+  });
+
+  const refill = { id: 'r', medicationKey: 'old', amount: 30, at: '2026-02-01T00:00:00.000Z' };
+  const box = { count: 10, unit: 'tablet', refillCount: 30, reorderAt: 3, declinedAt: null, since: '2026-01-01T00:00:00.000Z' };
+
+  it('moves the refills with the supply', () => {
+    useMedicationStore.setState({ logs: [dose('a', 'Old')], refills: [refill], settings: { old: { limit: null, supply: box } } });
+    state().renameMedication('Old', 'New');
+    expect(dbRenameMedicationRefills).toHaveBeenCalledWith('old', 'new');
+    expect(state().refills[0].medicationKey).toBe('new');
+  });
+
+  it('leaves the refills behind when the target keeps its own supply', () => {
+    useMedicationStore.setState({
+      logs: [dose('a', 'Old')], refills: [refill],
+      settings: { old: { limit: null, supply: box }, new: { limit: null, supply: { ...box, count: 4 } } },
+    });
+    state().renameMedication('Old', 'New');
+    expect(dbRenameMedicationRefills).not.toHaveBeenCalled();
+    expect(state().refills[0].medicationKey).toBe('old');
   });
 
   it('tells the dose effects about each renamed dose', () => {

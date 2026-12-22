@@ -225,6 +225,7 @@ jest.mock('../store/useSyncStore', () => {
 });
 jest.mock('../utils/wakeUpAlarm', () => ({ syncWakeUpAlarm: () => false }));
 jest.mock('../store/useAlarmStore', () => ({ useAlarmStore: { getState: () => ({ rerollSounds: () => { mockCalls.push('rerollSounds'); } }) } }));
+jest.mock('../utils/okAgainNotification', () => ({ syncAllOkAgainNotifications: () => { mockCalls.push('syncAllOkAgain'); } }));
 jest.mock('../utils/calendarRequestDrain', () => ({ drainCalendarRequests: () => Promise.resolve() }));
 jest.mock('../utils/pendingHealthFoodWrites', () => ({ runPendingHealthFoodWrites: () => {} }));
 jest.mock('../utils/pendingHealthWorkoutWrites', () => ({ runPendingHealthWorkoutWrites: () => {} }));
@@ -586,6 +587,15 @@ describe('the reload after a sync', () => {
 
   // #4267: the settings load re-parses every setting, so it runs only when a
   // setting arrived.
+  it('re-aims the medication notices when a dose, refill or limit arrived, and not otherwise', () => {
+    const { mockRegistered } = jest.requireMock<{ mockRegistered: { reload: SyncReload } }>('../store/useSyncStore');
+    mockCalls.length = 0;
+    mockRegistered.reload({ ...emptyApplyReport(), changedTables: ['tasks'] });
+    expect(mockCalls).not.toContain('syncAllOkAgain');
+    mockRegistered.reload({ ...emptyApplyReport(), changedTables: ['medication_logs'] });
+    expect(mockCalls).toContain('syncAllOkAgain');
+  });
+
   it('leaves the settings alone when the sync wrote none', () => {
     const applied = { ...emptyApplyReport(), taskIds: ['t1'], changedTables: ['tasks'] };
 

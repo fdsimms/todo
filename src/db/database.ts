@@ -2972,6 +2972,23 @@ function runInitDatabase(): void {
     dbSetSetting('dish_ratings_table_dropped_done', '1');
   }
 
+  // One-time cleanup: Activity entries an agent wrote about a medicine or a
+  // symptom used its name as the title. That log syncs through iCloud, which
+  // the records themselves are withheld from, so the old rows get the titles
+  // `agentLedger.ts` gives them now. A normal restamping write, so it travels.
+  if (dbGetSetting('private_activity_titles_done') !== '1') {
+    db.runSync(
+      `UPDATE unattended_log SET title = 'Medication'
+        WHERE actor = 'agent' AND subject = 'medication' AND title NOT IN ('Medication', 'Medication dose')`
+    );
+    db.runSync(
+      `UPDATE unattended_log SET title = 'Symptom details'
+        WHERE actor = 'agent' AND subject = 'mood' AND title NOT IN ('Mood log', 'Mood check-in', 'Symptom details')
+          AND title NOT GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'`
+    );
+    dbSetSetting('private_activity_titles_done', '1');
+  }
+
   // One-time cleanup: the YNAB integration was removed. Its open generated
   // tasks are deleted (nothing would ever update or close them), a finished one
   // stays as plain history with the generator link cleared, and its settings
@@ -10142,6 +10159,11 @@ export function dbInsertMedicationRefill(refill: MedicationRefill): void {
     'INSERT INTO medication_refills (id, medication_key, amount, at) VALUES (?, ?, ?, ?)',
     [refill.id, refill.medicationKey, refill.amount, refill.at]
   );
+}
+
+/** Moves a renamed medication's refills to its new key. */
+export function dbRenameMedicationRefills(fromKey: string, toKey: string): void {
+  db.runSync('UPDATE medication_refills SET medication_key = ? WHERE medication_key = ?', [toKey, fromKey]);
 }
 
 export function dbGetAllMedicationLogs(): MedicationLog[] {

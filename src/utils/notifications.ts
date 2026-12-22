@@ -479,8 +479,10 @@ export async function cancelCompletionTimer(taskId: string): Promise<void> {
   await Notifications.cancelScheduledNotificationAsync(completionTimerNotificationId(taskId)).catch(() => {});
 }
 
+const MEDICATION_OK_AGAIN_PREFIX = 'medication-ok-';
+
 function medicationOkAgainId(key: string): string {
-  return `medication-ok-${key}`;
+  return `${MEDICATION_OK_AGAIN_PREFIX}${key}`;
 }
 
 /**
@@ -618,6 +620,15 @@ export async function syncExperimentNotices(experiments: readonly Experiment[]):
 export async function cancelMedicationOkAgain(key: string): Promise<void> {
   if (isDemoModeActive()) return;
   await Notifications.cancelScheduledNotificationAsync(medicationOkAgainId(key)).catch(() => {});
+}
+
+/** Drops the "OK again" notification of every medication not in `keep`: one renamed, or whose limit went, on another device. */
+export async function cancelMedicationOkAgainExcept(keep: ReadonlySet<string>): Promise<void> {
+  if (isDemoModeActive()) return;
+  const wanted = new Set([...keep].map(medicationOkAgainId));
+  const pending = await Notifications.getAllScheduledNotificationsAsync().catch(() => []);
+  const stale = pending.map(n => n.identifier).filter(id => id.startsWith(MEDICATION_OK_AGAIN_PREFIX) && !wanted.has(id));
+  await Promise.all(stale.map(id => Notifications.cancelScheduledNotificationAsync(id).catch(() => {})));
 }
 
 // One fixed id: only one fast runs at a time, and scheduling replaces it.

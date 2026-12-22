@@ -40,10 +40,10 @@ split, branch each piece from `main`, never from a sibling's branch (see below),
 description that the others exist. If you're unsure whether two pieces will collide, assume they
 will and combine them.
 
-**Batch pushes instead of pushing after every individual fix.** This repo is private, on a
-plan with a fixed monthly GitHub Actions minutes allowance, and each push re-runs the whole
-`test.yml` pipeline. When several review comments or CI failures land close together (a batch
-of nit comments, a CI run failing on more than one check at once), make all the fixes locally
+**Batch pushes instead of pushing after every individual fix.** This repo is public, because
+a private one would run past the plan's monthly GitHub Actions minutes (so nothing personal goes in
+a commit, a PR, an issue or a fixture), and each push re-runs the whole `test.yml` pipeline. When
+several review comments or CI failures land close together (a batch of nit comments, a CI run failing on more than one check at once), make all the fixes locally
 first — running the verification loop yourself in between — and push once, rather than pushing
 after each one. This doesn't apply to the drive-to-green loop's own round-trip cadence: a fix
 that needs a fresh CI run to confirm (a flaky-vs-real judgment, a build-only failure you can't

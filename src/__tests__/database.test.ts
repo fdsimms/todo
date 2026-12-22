@@ -189,6 +189,10 @@ import {
   dbGetSyncCursor,
   dbSetSyncCursor,
   dbGetAllPersonNotes,
+  dbGetUnattendedLog,
+  dbInsertMedicationRefill,
+  dbRenameMedicationRefills,
+  dbGetMedicationRefills,
 } from '../db/database';
 import { SYNC_FORMAT, type SyncPayload } from '../utils/syncMerge';
 import {
@@ -629,6 +633,41 @@ describe('initDatabase', () => {
       initDatabase();
       expect(dbGetAllJournalEntries().map(e => e.id)).toEqual(['dream-only-dream']);
     });
+  });
+
+  describe('taking medicine and symptom names out of Activity', () => {
+    it('retitles only the named entries an agent wrote, once', () => {
+      const add = (id: string, actor: string | null, subject: string, title: string) => mockRawDb
+        .prepare("INSERT INTO unattended_log (id, at, action, kind, title, row_count, actor, subject) VALUES (?, '2026-12-01T00:00:00.000Z', 'edited', NULL, ?, 1, ?, ?)")
+        .run(id, title, actor, subject);
+      add('med', 'agent', 'medication', 'Zinc');
+      add('dose', 'agent', 'medication', 'Medication dose');
+      add('symptom', 'agent', 'mood', 'Headache');
+      add('day', 'agent', 'mood', '2026-12-01');
+      add('checkin', 'agent', 'mood', 'Mood check-in');
+      add('food', 'agent', 'food', 'Soup');
+      add('app', null, 'medication', 'Kept');
+      dbSetSetting('private_activity_titles_done', '');
+
+      initDatabase();
+
+      const titles = () => Object.fromEntries(dbGetUnattendedLog().map(e => [e.id, e.title]));
+      expect(titles()).toEqual({
+        med: 'Medication', dose: 'Medication dose', symptom: 'Symptom details',
+        day: '2026-12-01', checkin: 'Mood check-in', food: 'Soup', app: 'Kept',
+      });
+
+      add('later', 'agent', 'medication', 'Zinc');
+      initDatabase();
+      expect(titles().later).toBe('Zinc');
+    });
+  });
+
+  it('moves only the renamed medication\'s refills', () => {
+    dbInsertMedicationRefill({ id: 'a', medicationKey: 'old', amount: 30, at: '2026-01-01T00:00:00.000Z' });
+    dbInsertMedicationRefill({ id: 'b', medicationKey: 'other', amount: 10, at: '2026-01-02T00:00:00.000Z' });
+    dbRenameMedicationRefills('old', 'new');
+    expect(dbGetMedicationRefills().map(r => r.medicationKey)).toEqual(['new', 'other']);
   });
 
   // 'opaque' is retired from ReceiptStyle. Without this pass a store marked it
