@@ -1,8 +1,9 @@
 import type { Task } from '../types';
 import { carryClockTime } from './clockTime';
-import { getDeadlineFromMonthDay, getDeadlineFromOffset, getNextOccurrence, getReminderOffsetDate, getTaskDayStart } from './dateUtils';
+import { getDeadlineFromMonthDay, getDeadlineFromOffset, getNextOccurrence, getReminderOffsetDate, getTaskDayStart, type NextOccurrence } from './dateUtils';
 import { CONTENT_FIELDS, captureField, derivedTargetCount } from './taskUpdate';
 import { freshOccurrenceFields } from './occurrenceReset';
+import { inheritedOccurrence } from './rotation';
 import { getVisibleAt } from './visibilityUtils';
 
 /**
@@ -52,11 +53,6 @@ export function deadlineOnto(effective: Task, due: Date): string | null {
   return effective.deadline;
 }
 
-/**
- * The patch that rolls `task` onto its next occurrence, or null when it has
- * none (no repeat, or a schedule that has ended). Written with the store's
- * SKIP_POSTPONE: a skip is not the person ducking the task.
- */
 /** An every-N-minutes target counts its own day's run, so the new day recounts it. */
 function targetCountOnto(effective: Task, due: Date, dayResetTime: string): Partial<Task> {
   return effective.quotaIntervalMinutes != null
@@ -64,6 +60,53 @@ function targetCountOnto(effective: Task, due: Date, dayResetTime: string): Part
     : {};
 }
 
+/**
+ * Where a skip puts the row: its date, reminder and deadline on the next
+ * occurrence. An every-N-hours task has no date of its own. It unlocks N hours
+ * from now, as completing it does (`nextDeferUntil` in taskCompletion.ts), and
+ * the date `getNextOccurrence` gives it is only an approximation.
+ */
+function placementOnto(effective: Task, next: NextOccurrence, dayResetTime: string, contentReset: Partial<Task>): Partial<Task> {
+  if (effective.recurrenceType === 'hours') {
+    const unlocks = new Date(Date.now() + effective.recurrenceInterval * 60 * 60 * 1000);
+    const relativeDeadline = effective.deadlineOffsetDays !== null || effective.deadlineMonthDay !== null;
+    return {
+      dueDate: null,
+      deferUntil: unlocks.toISOString(),
+      recurrenceAnchorDate: null,
+      ...(effective.reminderTime
+        ? { reminderTime: unlocks.toISOString(), reminderUtcOffsetMinutes: unlocks.getTimezoneOffset() }
+        : {}),
+      deadline: relativeDeadline ? null : effective.deadline,
+    };
+  }
+  return {
+    dueDate: next.date.toISOString(),
+    deferUntil: null,
+    // The rule's own day when a holiday moved this one off it, so the next
+    // step is measured from the rule (Task.recurrenceHolidays).
+    recurrenceAnchorDate: next.gridDate?.toISOString() ?? null,
+    // Same shape as completeTask's successor: see reminderOnto.
+    ...reminderOnto(effective, next.date, dayResetTime, contentReset),
+    deadline: deadlineOnto(effective, next.date),
+  };
+}
+
+/**
+ * A skipped task's checked-off subtasks, unchecked: the row carries on as its
+ * next occurrence, and one spawned by a completion starts with none done.
+ */
+export function uncheckedForSkip(subtasks: readonly Task[]): Task[] {
+  return subtasks
+    .filter(sub => sub.completed)
+    .map(sub => ({ ...sub, completed: false, completedAt: null, missedAt: null, doneByOtherAt: null }));
+}
+
+/**
+ * The patch that rolls `task` onto its next occurrence, or null when it has
+ * none (no repeat, or a schedule that has ended). Written with the store's
+ * SKIP_POSTPONE: a skip is not the person ducking the task.
+ */
 export function skipPatch(task: Task, dayResetTime: string): Partial<Task> | null {
   if (task.recurrenceType === 'none') return null;
   // This rolls the row onto its next occurrence *in place* rather than
@@ -74,8 +117,9 @@ export function skipPatch(task: Task, dayResetTime: string): Partial<Task> | nul
   // before a task expired (or was marked missed ahead of its day) never
   // gets undone: the row that was supposed to carry it for one occurrence
   // only just keeps rolling forward with it forever.
-  const effective: Task = { ...task, ...(task.seriesDefaults ?? {}) };
-  const contentReset: Partial<Task> = {};
+  const effective: Task = inheritedOccurrence(task);
+  // Cleared whole: updateTask drops only the content fields named here.
+  const contentReset: Partial<Task> = { seriesDefaults: null };
   for (const key of CONTENT_FIELDS) captureField(contentReset, effective, key);
   // Same as completeTask's successor: the row stays pinned into its next
   // occurrence only when the task asked for every occurrence to be, so a
@@ -103,14 +147,7 @@ export function skipPatch(task: Task, dayResetTime: string): Partial<Task> | nul
       ...freshOccurrenceFields(),
       ...targetCountOnto(effective, stepDue, dayResetTime),
       chainIndex: task.chainIndex + 1,
-      dueDate: stepDue.toISOString(),
-      // The rule's own day when a holiday moved this one off it, so the next
-      // step is measured from the rule (Task.recurrenceHolidays).
-      recurrenceAnchorDate: stepOccurrence.gridDate?.toISOString() ?? null,
-      deferUntil: null,
-      // Same shape as completeTask's successor: see reminderOnto.
-      ...reminderOnto(effective, stepDue, dayResetTime, contentReset),
-      deadline: deadlineOnto(effective, stepDue),
+      ...placementOnto(effective, stepOccurrence, dayResetTime, contentReset),
       // Named so updateTask doesn't re-derive it from the date this skip
       // lands on: the app moving a row must never re-anchor the grid, or a
       // task on the 31st skipped through February stays on the 28th.
@@ -137,14 +174,9 @@ export function skipPatch(task: Task, dayResetTime: string): Partial<Task> | nul
     ...pinReset,
     ...freshOccurrenceFields(),
     ...targetCountOnto(effective, nextDue, dayResetTime),
-    dueDate: nextDue.toISOString(),
+    // A relative deadline follows the date, as it does on completion.
+    ...placementOnto(effective, next, dayResetTime, contentReset),
     // See the chain-step branch above.
-    recurrenceAnchorDate: next.gridDate?.toISOString() ?? null,
-    deferUntil: null,
-    ...reminderOnto(effective, nextDue, dayResetTime, contentReset),
-    // A relative deadline follows the date, as it does on completion; see
-    // the chain-step branch above for the anchor day.
-    deadline: deadlineOnto(effective, nextDue),
     recurrenceAnchorDay: task.recurrenceAnchorDay,
     chainIndex: chainAdvances ? 0 : task.chainIndex,
     recurrenceCount: task.recurrenceCount !== null ? task.recurrenceCount - 1 : null,
@@ -165,6 +197,7 @@ export function skipPatch(task: Task, dayResetTime: string): Partial<Task> | nul
  * menu says and what the skip then writes can't disagree.
  */
 export function skipLandsOn(task: Task, dayResetTime: string): string | null {
-  const due = skipPatch(task, dayResetTime)?.dueDate;
+  const patch = skipPatch(task, dayResetTime);
+  const due = patch?.dueDate ?? patch?.deferUntil;
   return due && due !== task.dueDate ? due : null;
 }

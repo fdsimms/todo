@@ -372,8 +372,11 @@ export function withAgentLedger(replica: Replica, record: (entries: AgentLedgerE
 
     skipOccurrence(id) {
       const before = snapshot(id);
+      const checked = replica.tasks().filter(t => t.parentId === id && t.completed).length;
       const task = replica.skipOccurrence(id);
-      const when = task.dueDate ? `; the next is on ${replica.dayKeyOf(task.dueDate)}` : '';
+      // Undoing this entry puts the task back but not its subtasks, so the preview names them.
+      const when = (task.dueDate ? `; the next is on ${replica.dayKeyOf(task.dueDate)}` : '')
+        + (checked > 0 ? `; ${checked} checked subtask${checked === 1 ? '' : 's'} unchecked` : '');
       log({ action: 'moved', subject: 'task', title: task.title, taskId: id, note: `Skip this occurrence of "${task.title}"${when}`, revert: before ? taskRevert(before, task) : null });
       return task;
     },

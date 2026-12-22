@@ -1483,6 +1483,23 @@ describe('getStreakOutcome', () => {
     expect(getStreakOutcome(task)).toBe('continued');
   });
 
+  it('continues a monthly streak done late one month and on time the same month', () => {
+    const task: Task = { ...baseTask, recurrenceType: 'monthly', recurrenceInterval: 1, recurrenceAnchorDay: 28, streakDate: new Date(2026, 2, 5).toISOString() };
+    jest.setSystemTime(new Date(2026, 2, 28, 10, 0, 0));
+    expect(getStreakOutcome(task)).toBe('continued');
+  });
+
+  it('does not count a holiday the task sits out as a gap', () => {
+    // July 4, 2025 is a Friday.
+    const task: Task = { ...baseTask, recurrenceType: 'daily', recurrenceInterval: 1, recurrenceHolidays: 'skip', streakDate: new Date(2025, 6, 3).toISOString() };
+    settings.holidaySet = 'us';
+    jest.setSystemTime(new Date(2025, 6, 5, 10, 0, 0));
+    expect(getStreakOutcome(task)).toBe('continued');
+    expect(getStreakOutcome({ ...task, recurrenceHolidays: null })).toBe('reset');
+    jest.setSystemTime(new Date(2025, 6, 6, 10, 0, 0));
+    expect(getStreakOutcome(task)).toBe('reset');
+  });
+
   it('continues a yearly streak completed a calendar year later', () => {
     const task: Task = { ...baseTask, recurrenceType: 'yearly', recurrenceInterval: 1, streakDate: new Date(2024, 5, 10).toISOString() };
     expect(getStreakOutcome(task)).toBe('continued');

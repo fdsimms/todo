@@ -238,7 +238,7 @@ export function deloadUpdates(
  * prevent.
  */
 export function scheduleMoveUpdates(
-  task: Pick<Task, 'dueDate' | 'recurrenceType' | 'recurrenceAnchorDate' | 'seriesId' | 'polarity'>,
+  task: Pick<Task, 'dueDate' | 'recurrenceType' | 'recurrenceAnchorDate' | 'recurrenceAnchorDay' | 'seriesId' | 'polarity'>,
   date: Date | null,
   dayResetTime?: string,
   options?: { restartSchedule?: boolean },
@@ -263,6 +263,10 @@ export function scheduleMoveUpdates(
     return {
       dueDate: date.toISOString(),
       recurrenceAnchorDate: task.recurrenceAnchorDate ?? task.dueDate,
+      // With the date, or updateTask reads the day of the month off a date a
+      // short month had clamped: a task on the 31st pulled forward from Feb 28
+      // was on the 28th from then on.
+      recurrenceAnchorDay: task.recurrenceAnchorDay,
       deferUntil: null,
     };
   }
@@ -278,6 +282,7 @@ export function scheduleMoveUpdates(
   return {
     dueDate: date.toISOString(),
     deferUntil: null,
+    recurrenceAnchorDay: task.recurrenceAnchorDay,
     ...(task.recurrenceAnchorDate ? { recurrenceAnchorDate: task.recurrenceAnchorDate } : {}),
   };
 }

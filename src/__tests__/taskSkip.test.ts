@@ -36,6 +36,25 @@ describe('skipPatch', () => {
   });
 
   // Thursdays from Nov 21, 2030; the 28th is Thanksgiving.
+  it('puts an every-N-hours task N hours from now, as completing it does', () => {
+    jest.useFakeTimers();
+    jest.setSystemTime(new Date(2026, 2, 10, 10, 30));
+    const task: Task = { ...make({ title: 'Eye drops' }), recurrenceType: 'hours', recurrenceInterval: 4, reminderTime: new Date(2026, 2, 10, 9).toISOString(), reminderTracksVisibility: false };
+    const patch = skipPatch(task, '00:00')!;
+    const unlocks = new Date(2026, 2, 10, 14, 30).toISOString();
+    expect(patch).toMatchObject({ dueDate: null, deferUntil: unlocks, reminderTime: unlocks });
+    expect(skipLandsOn(task, '00:00')).toBe(unlocks);
+    jest.useRealTimers();
+  });
+
+  it('drops a this-time-only edit once its occurrence is skipped', () => {
+    const task: Task = {
+      ...make({ title: 'Run 10k', dueDate: new Date(2030, 2, 10, 9).toISOString(), recurrenceType: 'weekly' }),
+      seriesDefaults: { title: 'Run' },
+    };
+    expect(skipPatch(task, '00:00')).toMatchObject({ title: 'Run', seriesDefaults: null });
+  });
+
   it('starts the next occurrence with none of the skipped one\'s progress, answer or stamps', () => {
     const task: Task = {
       ...make({ title: 'Drink water', dueDate: new Date(2026, 2, 10).toISOString(), recurrence: { type: 'daily', interval: 1 } } as Partial<TaskDraft>),

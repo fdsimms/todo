@@ -57,7 +57,9 @@ export function skipOccurrence(replica: Replica, id: string): { task: Serialized
     task: serializeTasks(replica, [task])[0],
     next: task.dueDate
       ? `Skipped. Nothing was completed or marked missed; the next occurrence is on ${replica.dayKeyOf(task.dueDate)}.`
-      : 'Skipped to the next step. Nothing was completed or marked missed.',
+      : task.recurrenceType === 'hours' && task.deferUntil
+        ? `Skipped. Nothing was completed or marked missed; it comes back in ${task.recurrenceInterval} hour${task.recurrenceInterval === 1 ? '' : 's'}.`
+        : 'Skipped to the next step. Nothing was completed or marked missed.',
   };
 }
 

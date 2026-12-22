@@ -996,6 +996,12 @@ function getExpectedStreakGapDays(task: Task, from: Date): number {
  * two calendar months after the last one, while a task on the 1st can be 27
  * days late and still read one. So the same one day of slack applies there
  * too, measured by stepping today back a day.
+ *
+ * Nothing counts as too soon: a monthly task done on March 5 for February and
+ * again on March 28 has done both months, though both fall in one.
+ *
+ * A task that skips or moves holidays is given until its rule's own next day,
+ * so a holiday it sat out is not a gap.
  */
 export function getStreakOutcome(
   task: Task,
@@ -1017,13 +1023,26 @@ export function getStreakOutcome(
   const daysBetween = differenceInCalendarDays(todayDay, lastDay);
   if (daysBetween <= 0) return 'same-day';
 
+  if (task.recurrenceHolidays && task.recurrenceType !== 'hours') {
+    const next = getNextOccurrence({
+      ...task,
+      dueDate: lastDay.toISOString(),
+      recurrenceAnchorDate: null,
+      recurrenceFromCompletion: false,
+      recurrenceEndDate: null,
+      recurrenceCount: null,
+    }, dayResetTime);
+    const slack = task.recurrenceType === 'daily' ? 0 : STREAK_LATE_TOLERANCE_DAYS;
+    if (next && differenceInCalendarDays(todayDay, getTaskDayStart(next.date, dayResetTime)) <= slack) return 'continued';
+  }
+
   if (task.recurrenceType === 'monthly' || task.recurrenceType === 'yearly') {
     const inRange = (day: Date) => {
       const unitsBetween =
         task.recurrenceType === 'monthly'
           ? differenceInCalendarMonths(day, lastDay)
           : differenceInCalendarYears(day, lastDay);
-      return unitsBetween >= 1 && unitsBetween <= task.recurrenceInterval;
+      return unitsBetween <= task.recurrenceInterval;
     };
     return inRange(todayDay) || inRange(subDays(todayDay, STREAK_LATE_TOLERANCE_DAYS)) ? 'continued' : 'reset';
   }

@@ -178,6 +178,15 @@ describe('skip_occurrence', () => {
     expect(agentRevertPlan(entry, row).kind).toBe('restore');
   });
 
+  it('unchecks the subtasks for the next date', () => {
+    const made = createTask(replica, { title: 'Pack', category: 'Home', dueDate: '2026-11-10', repeat: { every: 'week' } });
+    const sub = replica.createTask({ title: 'Socks', parentId: made.task.id });
+    mockRaw.runSync('UPDATE tasks SET completed = 1 WHERE id = ?', [sub.id]);
+    replica.refresh();
+    skipOccurrence(replica, made.task.id);
+    expect(replica.tasks().find(t => t.id === sub.id)!.completed).toBe(false);
+  });
+
   it('refuses a task that does not repeat', () => {
     expect(() => skipOccurrence(replica, make('Once').id)).toThrow(/doesn't repeat/);
   });
