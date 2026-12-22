@@ -88,7 +88,7 @@ import { LazySheet } from '../components/LazySheet';
 import { useAnswerFirstCompletion } from '../hooks/useAnswerFirstCompletion';
 import { DeliverablePromptQueue } from '../components/DeliverablePromptQueue';
 import { ReadOnlyEventBar } from '../components/ReadOnlyEventBar';
-import { FabMenu, FAB_SIZE, type FabMenuItem } from '../components/Fab';
+import { Fab, FAB_SIZE } from '../components/Fab';
 import { PressableScale } from '../components/PressableScale';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { useWidePrefs } from '../hooks/useWidePrefs';
@@ -118,11 +118,6 @@ const VIEW_MODES: { value: CalendarViewMode; label: string }[] = [
   { value: 'week', label: 'Week' },
   { value: 'month', label: 'Month' },
   { value: 'schedule', label: 'Schedule' },
-];
-/** What the add button offers. Both land on the selected day. */
-const FAB_ITEMS: FabMenuItem[] = [
-  { key: 'event', label: 'Event', icon: 'calendar-outline' },
-  { key: 'task', label: 'Task', icon: 'checkbox-outline' },
 ];
 /** How many days the 3 Day view draws side by side, from the selected one. */
 const MULTI_DAY_COLUMNS = 3;
@@ -197,8 +192,8 @@ const PAGE_MARGIN_MONTH_DAYS = 42;
  * stores and screen state, the month (grid, buckets, events, the selected
  * day's agenda), the Day view's drags, 3 Day and Week, Schedule, moving between days
  * and months, tasks and the
- * editor, then the JSX. The add button (a FabMenu) opens the quick-add event
- * card (`QuickEventSheet`) or quick add for a task, on the selected day.
+ * editor, then the JSX. The add button opens the quick-add event card
+ * (`QuickEventSheet`) on the selected day.
  */
 export function CalendarScreen() {
   const pullSearch = usePullToSearch();
@@ -1593,23 +1588,22 @@ export function CalendarScreen() {
       </ScrollView>
       </View>
 
-      {/* Adds on the selected day. Event is left off in a demo, where it
-          would write to the real calendar, and a menu of one is a tap. */}
+      {/* A new event on the selected day. A demo can't write to the real
+          calendar, so there it makes a task instead. */}
       <ReadOnlyEventBar notice={readOnlyNotice} onClear={clearReadOnlyNotice} />
-      <FabMenu
-        items={isDemoModeActive() ? FAB_ITEMS.filter(item => item.key !== 'event') : FAB_ITEMS}
-        accessibilityLabel={`Add on ${format(dayKeyToDate(selectedKey), 'MMMM d')}`}
+      <Fab
+        accessibilityLabel={`New ${isDemoModeActive() ? 'task' : 'event'} on ${format(dayKeyToDate(selectedKey), 'MMMM d')}`}
         drag={fabDrag.drag}
         dragHint="Drop on a day and time to add there. Drop on the button to cancel."
         dragLabel={fabDrag.aimDayKey ? format(dayKeyToDate(fabDrag.aimDayKey), 'EEE, MMM d') : null}
-        onSelect={key => {
-          if (key === 'event') {
-            setNewEventSeed(null);
-            setNewEventVisible(true);
-          } else {
+        onPress={() => {
+          if (isDemoModeActive()) {
             setQuickAddTime(null);
             setSlotDayKey(null);
             setQuickAddVisible(true);
+          } else {
+            setNewEventSeed(null);
+            setNewEventVisible(true);
           }
         }}
       />
