@@ -154,5 +154,5 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   presetOn: { backgroundColor: colors.accent },
   presetText: { color: colors.textSecondary, fontSize: font.sm, fontWeight: fontWeight.medium },
   presetTextOn: { color: colors.onAccent, fontWeight: fontWeight.semibold },
-  actions: { flexDirection: 'row', gap: spacing.sm, paddingHorizontal: spacing.md, paddingTop: spacing.md },
+  actions: { flexDirection: 'row', justifyContent: 'flex-end', gap: spacing.sm, paddingHorizontal: spacing.md, paddingTop: spacing.md },
 });
