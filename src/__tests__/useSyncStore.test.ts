@@ -24,6 +24,7 @@ import { databaseSyncLocal } from '../utils/syncLocal';
 import { deleteUnreferencedImages, recipeImagePaths } from '../utils/recipeImageSync';
 import { joinAfterErasing, runSyncAll } from '../utils/syncEngine';
 import { loadSecureKey, makeSecureKeyReadableWhileLocked, saveSecureKey } from '../utils/secureApiKey';
+import { logError } from '../utils/errorLog';
 import { emptyApplyReport } from '../utils/syncMerge';
 
 jest.mock('../db/database', () => ({
@@ -36,6 +37,7 @@ jest.mock('../db/database', () => ({
   dbHasOwnSyncData: jest.fn().mockReturnValue(true),
 }));
 
+jest.mock('../utils/errorLog', () => ({ logError: jest.fn() }));
 jest.mock('../utils/cloudKitTransport', () => ({
   CLOUDKIT_SOURCE: 'cloudkit',
   cloudKitTransport: jest.fn().mockReturnValue({}),
@@ -599,6 +601,23 @@ describe('syncNow', () => {
     // A different problem shows again after an earlier one was dismissed.
     useSyncStore.setState({ problem: 'Couldn’t check your iCloud account.' });
     expect(selectSyncBannerProblem(useSyncStore.getState())).toBe('Couldn’t check your iCloud account.');
+  });
+
+  it('logs a photo problem once, not on every sync, and again after photos have sent', async () => {
+    useSyncStore.setState({ enabled: true });
+    const logged = () => (logError as jest.Mock).mock.calls.length;
+    const sync = async (imageProblem?: string) => {
+      (runSyncAll as jest.Mock).mockResolvedValue(runs({ ...okResult(), ...(imageProblem ? { imageProblem } : {}) }));
+      await useSyncStore.getState().syncNow();
+    };
+    await sync();
+    const before = logged();
+    await sync('Payload too large <CKRecordID: 0x1>');
+    await sync('Payload too large <CKRecordID: 0x2>');
+    expect(logged()).toBe(before + 1);
+    await sync();
+    await sync('Payload too large <CKRecordID: 0x3>');
+    expect(logged()).toBe(before + 2);
   });
 
   it('names photos that did not send, without calling a sync whose rows went a failure', async () => {

@@ -4678,6 +4678,74 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
     return { finished: ids.map(i => names.get(i) ?? i), away: plan.away, shopId: plan.shopId };
   };
 
+  /**
+   * Everything past the tasks, stacks and project defaults that files something
+   * into a category by name, moved from one to another: what the app's
+   * renameCategory follows, used by a rename and by a delete that moves.
+   */
+  function repointCategoryNames(from: string, to: string): void {
+    const rename = require('../../src/utils/categoryRename') as typeof import('../../src/utils/categoryRename'); // eslint-disable-line @typescript-eslint/no-require-imports
+    const { renameInRuleCategories } = require('../../src/utils/ruleCategory') as typeof import('../../src/utils/ruleCategory'); // eslint-disable-line @typescript-eslint/no-require-imports
+    for (const t of db.dbGetAllTasks()) {
+      const seriesDefaults = rename.renameInSeriesDefaults(t.seriesDefaults, from, to);
+      const followUpTaskDraft = rename.renameInFollowUpDraft(t.followUpTaskDraft, from, to);
+      if (seriesDefaults !== t.seriesDefaults || followUpTaskDraft !== t.followUpTaskDraft) db.dbUpdateTask({ ...t, seriesDefaults, followUpTaskDraft });
+    }
+    for (const template of db.dbGetAllTemplates()) {
+      if (!template.items.some(i => i.category === from)) continue;
+      db.dbUpdateTemplate({ ...template, items: template.items.map(i => (i.category === from ? { ...i, category: to } : i)) });
+    }
+    // An unlock's leave-out list names categories too.
+    const { renameCategoryInUnlock } = require('../../src/utils/rewardUnlocks') as typeof import('../../src/utils/rewardUnlocks'); // eslint-disable-line @typescript-eslint/no-require-imports
+    for (const unlock of db.dbGetAllRewardUnlocks()) {
+      const renamed = renameCategoryInUnlock(unlock, from, to);
+      if (renamed !== unlock) db.dbUpsertRewardUnlock(renamed);
+    }
+    categoryStore.renameGeneratedCategorySettings(from, to);
+    const settings = useSettingsStore.getState();
+    if (settings.calendarEventCategory === from) settings.setCalendarEventCategory(to);
+    if (settings.newTaskDefaults.category === from) settings.setNewTaskDefaults({ category: to });
+    const titleRules = rename.renameInTitleRules(settings.titleRules, from, to);
+    if (titleRules !== settings.titleRules) settings.setTitleRules(titleRules);
+    const weatherRules = renameInRuleCategories(settings.weatherRules, from, to);
+    if (weatherRules !== settings.weatherRules) settings.setWeatherRules(weatherRules);
+    const screenTimeRules = renameInRuleCategories(settings.screenTimeRules, from, to);
+    if (screenTimeRules !== settings.screenTimeRules) settings.setScreenTimeRules(screenTimeRules);
+    const blockOfferRules = renameInRuleCategories(settings.blockOfferRules, from, to);
+    if (blockOfferRules !== settings.blockOfferRules) settings.setBlockOfferRules(blockOfferRules);
+    const healthRules = renameInRuleCategories(settings.healthRules, from, to);
+    if (healthRules !== settings.healthRules) settings.setHealthRules(healthRules);
+    const eventRules = renameInRuleCategories(settings.eventRules, from, to);
+    if (eventRules !== settings.eventRules) settings.setEventRules(eventRules);
+    const captures = rename.renameInReminderCaptures(settings.reminderCaptures, from, to);
+    if (captures !== settings.reminderCaptures) settings.setReminderCaptures(captures);
+  }
+
+  /**
+   * The same places letting go of a category deleted with nowhere to move to,
+   * as the app's deleteCategory clears them. Templates keep the name on
+   * purpose: findMissingRefs reports it.
+   */
+  function clearCategoryNames(name: string): void {
+    const names = require('../../src/utils/categoryRename') as typeof import('../../src/utils/categoryRename'); // eslint-disable-line @typescript-eslint/no-require-imports
+    const { clearInRuleCategories } = require('../../src/utils/ruleCategory') as typeof import('../../src/utils/ruleCategory'); // eslint-disable-line @typescript-eslint/no-require-imports
+    for (const t of db.dbGetAllTasks()) {
+      const seriesDefaults = names.clearInSeriesDefaults(t.seriesDefaults, name);
+      const followUpTaskDraft = names.clearInFollowUpDraft(t.followUpTaskDraft, name);
+      if (seriesDefaults !== t.seriesDefaults || followUpTaskDraft !== t.followUpTaskDraft) db.dbUpdateTask({ ...t, seriesDefaults, followUpTaskDraft });
+    }
+    const settings = useSettingsStore.getState();
+    if (settings.calendarEventCategory === name) settings.setCalendarEventCategory(null);
+    if (settings.newTaskDefaults.category === name) settings.setNewTaskDefaults({ category: null });
+    const write = <R,>(current: R[], next: R[], set: (rules: R[]) => void) => { if (next !== current) set(next); };
+    write(settings.titleRules, names.clearInTitleRules(settings.titleRules, name), settings.setTitleRules);
+    write(settings.weatherRules, clearInRuleCategories(settings.weatherRules, name), settings.setWeatherRules);
+    write(settings.screenTimeRules, clearInRuleCategories(settings.screenTimeRules, name), settings.setScreenTimeRules);
+    write(settings.blockOfferRules, clearInRuleCategories(settings.blockOfferRules, name), settings.setBlockOfferRules);
+    write(settings.healthRules, clearInRuleCategories(settings.healthRules, name), settings.setHealthRules);
+    write(settings.eventRules, clearInRuleCategories(settings.eventRules, name), settings.setEventRules);
+  }
+
   const replica: Replica = {
     path,
 
@@ -6673,18 +6741,31 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
       if (moveTo !== null && moveTo === name) throw new Error('A category cannot be moved into itself.');
       const taskIds = tasks().filter(t => t.category === name).map(t => t.id);
       const groups = useTaskGroupStore.getState().groups.filter(g => g.category === name);
-      db.dbBulkSetCategory(taskIds, moveTo);
-      groups.forEach(g => useTaskGroupStore.getState().updateGroup(g.id, { category: moveTo }));
-
       const settings = useSettingsStore.getState();
       const calendarEventsRepointed = settings.calendarEventCategory === name;
-      if (calendarEventsRepointed) settings.setCalendarEventCategory(moveTo);
-      if (settings.collapsedCategories.includes(name)) {
-        settings.setCollapsedCategories(settings.collapsedCategories.filter(c => c !== name));
-      }
-      const kinds = categoryStore.clearGeneratedCategorySettings(name, moveTo);
-      useCategoryStore.getState().deleteCategory(name);
+      // Losing a category that kept its tasks out of the new-tasks banner must
+      // not send them all there: the app's deleteCategory marks them seen too.
+      const wasNew = new Map(tasks().filter(t => t.category === name).map(t => [t.id, visibility.isTaskNew(t)]));
+      let kinds: GeneratedKind[] = [];
+      db.dbTransaction(() => {
+        db.dbBulkSetCategory(taskIds, moveTo);
+        groups.forEach(g => useTaskGroupStore.getState().updateGroup(g.id, { category: moveTo }));
+        const projectStore = useProjectStore.getState();
+        projectStore.projects.filter(p => p.defaultTaskCategory === name)
+          .forEach(p => projectStore.updateProject(p.id, { defaultTaskCategory: moveTo }));
+        if (settings.collapsedCategories.includes(name)) {
+          settings.setCollapsedCategories(settings.collapsedCategories.filter(c => c !== name));
+        }
+        kinds = categoryStore.clearGeneratedCategorySettings(name, moveTo);
+        if (moveTo === null) clearCategoryNames(name);
+        else repointCategoryNames(name, moveTo);
+        useCategoryStore.getState().deleteCategory(name);
+      });
       refresh();
+      const seenAt = new Date().toISOString();
+      const staleNew = tasks().filter(t => wasNew.get(t.id) === false && visibility.isTaskNew(t));
+      staleNew.forEach(t => db.dbMarkTaskSeen(t.id, seenAt));
+      if (staleNew.length > 0) refresh();
 
       const labelOf = new Map(generatedKinds.GENERATED_KIND_LIST.map(spec => [spec.kind, spec.label]));
       return {
@@ -7309,6 +7390,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
     },
 
     deleteTag(tag: string): { before: Task; after: Task }[] {
+      const names = require('../../src/utils/tagRename') as typeof import('../../src/utils/tagRename'); // eslint-disable-line @typescript-eslint/no-require-imports
       const name = tag.trim().toLowerCase();
       const known = replica.tagList();
       const match = known.find(t => t.toLowerCase() === name);
@@ -7317,6 +7399,22 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
       db.dbTransaction(() => {
         db.dbRemoveTagFromAllTasks(match);
         db.dbRemoveFromTagRegistry(match);
+        // Then everywhere else the app's deleteTag takes it from, or the next
+        // occurrence or generated task would put it straight back.
+        for (const t of db.dbGetAllTasks()) {
+          const seriesDefaults = names.removeTagFromSeriesDefaults(t.seriesDefaults, match);
+          const followUpTaskDraft = names.removeTagFromFollowUpDraft(t.followUpTaskDraft, match);
+          if (seriesDefaults !== t.seriesDefaults || followUpTaskDraft !== t.followUpTaskDraft) db.dbUpdateTask({ ...t, seriesDefaults, followUpTaskDraft });
+        }
+        const groups = useTaskGroupStore.getState();
+        groups.groups.filter(g => g.tags.includes(match))
+          .forEach(g => groups.updateGroup(g.id, { tags: g.tags.filter(t => t !== match) }));
+        const settings = useSettingsStore.getState();
+        const titleRules = names.removeTagFromTitleRules(settings.titleRules, match);
+        if (titleRules !== settings.titleRules) settings.setTitleRules(titleRules);
+        for (const [kind, extras] of Object.entries(names.removeTagFromGeneratedExtras(settings.generatedTaskExtras, match))) {
+          settings.setGeneratedTaskExtras(kind as GeneratedKind, extras);
+        }
       });
       refresh();
       return affected.map(before => ({ before, after: tasks().find(t => t.id === before.id)! }));
@@ -8877,45 +8975,12 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
       if (cats.categories.some(c => c.id !== category.id && c.name.toLowerCase() === to.toLowerCase())) {
         throw new Error(`There is already a category called "${to}". To merge the two, use delete_category with moveTo.`);
       }
-      const rename = require('../../src/utils/categoryRename') as typeof import('../../src/utils/categoryRename'); // eslint-disable-line @typescript-eslint/no-require-imports
-      const { renameInRuleCategories } = require('../../src/utils/ruleCategory') as typeof import('../../src/utils/ruleCategory'); // eslint-disable-line @typescript-eslint/no-require-imports
       db.dbTransaction(() => {
         // The category row, every task, stack and project default naming it
         // (dbRenameCategory), then everything else the app's rename reaches.
         if (!cats.renameCategory(from, to)) throw new Error(`Could not rename "${from}".`);
-        for (const t of db.dbGetAllTasks()) {
-          const seriesDefaults = rename.renameInSeriesDefaults(t.seriesDefaults, from, to);
-          const followUpTaskDraft = rename.renameInFollowUpDraft(t.followUpTaskDraft, from, to);
-          if (seriesDefaults !== t.seriesDefaults || followUpTaskDraft !== t.followUpTaskDraft) db.dbUpdateTask({ ...t, seriesDefaults, followUpTaskDraft });
-        }
-        for (const template of db.dbGetAllTemplates()) {
-          if (!template.items.some(i => i.category === from)) continue;
-          db.dbUpdateTemplate({ ...template, items: template.items.map(i => (i.category === from ? { ...i, category: to } : i)) });
-        }
-        // An unlock's leave-out list names categories too.
-        const { renameCategoryInUnlock } = require('../../src/utils/rewardUnlocks') as typeof import('../../src/utils/rewardUnlocks'); // eslint-disable-line @typescript-eslint/no-require-imports
-        for (const unlock of db.dbGetAllRewardUnlocks()) {
-          const renamed = renameCategoryInUnlock(unlock, from, to);
-          if (renamed !== unlock) db.dbUpsertRewardUnlock(renamed);
-        }
-        categoryStore.renameGeneratedCategorySettings(from, to);
+        repointCategoryNames(from, to);
         const settings = useSettingsStore.getState();
-        if (settings.calendarEventCategory === from) settings.setCalendarEventCategory(to);
-        if (settings.newTaskDefaults.category === from) settings.setNewTaskDefaults({ category: to });
-        const titleRules = rename.renameInTitleRules(settings.titleRules, from, to);
-        if (titleRules !== settings.titleRules) settings.setTitleRules(titleRules);
-        const weatherRules = renameInRuleCategories(settings.weatherRules, from, to);
-        if (weatherRules !== settings.weatherRules) settings.setWeatherRules(weatherRules);
-        const screenTimeRules = renameInRuleCategories(settings.screenTimeRules, from, to);
-        if (screenTimeRules !== settings.screenTimeRules) settings.setScreenTimeRules(screenTimeRules);
-        const blockOfferRules = renameInRuleCategories(settings.blockOfferRules, from, to);
-        if (blockOfferRules !== settings.blockOfferRules) settings.setBlockOfferRules(blockOfferRules);
-        const healthRules = renameInRuleCategories(settings.healthRules, from, to);
-        if (healthRules !== settings.healthRules) settings.setHealthRules(healthRules);
-        const eventRules = renameInRuleCategories(settings.eventRules, from, to);
-        if (eventRules !== settings.eventRules) settings.setEventRules(eventRules);
-        const captures = rename.renameInReminderCaptures(settings.reminderCaptures, from, to);
-        if (captures !== settings.reminderCaptures) settings.setReminderCaptures(captures);
         if (settings.collapsedCategories.includes(from)) settings.setCollapsedCategories(settings.collapsedCategories.map(c => (c === from ? to : c)));
       });
       refresh();
@@ -9497,6 +9562,8 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
       const free = negativeHabits.nextSlipIsFree(task, dayStart);
       const updated = { ...task, ...negativeHabits.slipPatch(task, dayStart) };
       db.dbUpdateTask(updated);
+      // A day already collected as clean, then slipped on, wasn't clean: as the app's logSlip.
+      if (!free) useRewardStore.getState().takeBackCleanDay(id, dates.dayKeyOf(dayStart));
       if (!free && guard?.kind === 'charge') {
         useRewardStore.getState().recordGuardCharge(id, guard.amount, visibility.displayTitleFor(updated),
           rewardGuard.guardChargeSeed(id, dayStart, negativeHabits.slipsToday(task, dayStart)));
@@ -9522,6 +9589,11 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
       if (!free) {
         // As the app's undoSlip: a guarded slip's charge is named by its slip.
         const store = useRewardStore.getState();
+        // Undoing the slip that broke a collected clean day pays that day again.
+        if (negativeHabits.isClosedToday(updated, dayStart)) {
+          store.recordCleanDay(id, dates.dayKeyOf(dayStart), rewards.coinsForCompletion(updated, updated.streakCount),
+            visibility.displayTitleFor(updated), new Date().toISOString(), rewards.streakCoinsFor(updated, updated.streakCount));
+        }
         const seed = rewardGuard.guardChargeSeed(id, dayStart, negativeHabits.slipsToday(task, dayStart) - 1);
         if (!store.takeBackGuardCharge(seed) && !rewardGuard.guardingReward(store.rewards, id)) store.takeBackSlip(id);
       }

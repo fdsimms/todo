@@ -41,6 +41,24 @@ export function removeTagFromFollowUpDraft(draft: FollowUpTaskDraft | null, tag:
   return { ...draft, tags: draft.tags.filter(t => t !== tag) };
 }
 
+/** Rules a new task's title or a generator adds tags by, which would otherwise put a deleted tag on the next task. */
+export function removeTagFromTitleRules(rules: TitleRule[], tag: string): TitleRule[] {
+  if (!rules.some(r => r.tags.includes(tag))) return rules;
+  return rules.map(r => (r.tags.includes(tag) ? { ...r, tags: r.tags.filter(t => t !== tag) } : r));
+}
+
+/** The generators whose extra tags held `tag`, without it, keyed by kind. */
+export function removeTagFromGeneratedExtras(
+  extras: Record<string, GeneratedTaskExtras>,
+  tag: string,
+): Record<string, GeneratedTaskExtras> {
+  const changed: Record<string, GeneratedTaskExtras> = {};
+  for (const [kind, e] of Object.entries(extras)) {
+    if (e.tags.includes(tag)) changed[kind] = { ...e, tags: e.tags.filter(t => t !== tag) };
+  }
+  return changed;
+}
+
 export function renameTagInSeriesDefaults(
   defaults: Partial<Task> | null,
   from: string,

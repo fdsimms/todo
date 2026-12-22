@@ -78,6 +78,7 @@ import {
   dbExportTables,
   dbReplaceAllData,
   dbGetAllExercises,
+  dbGetAllGymExercises,
   dbSaveExercise,
   dbDeleteExercise,
   dbGetAllWorkoutRoutines,
@@ -5383,6 +5384,21 @@ describe('dbApplySyncChanges', () => {
     }
   });
 
+  it('deletes a gym\'s note when the peer names the exercise this device folded away', () => {
+    mockRawDb.exec("INSERT INTO gym_exercises (id, gym_id, exercise_id, notes) VALUES ('g1|ex-win', 'g1', 'ex-win', 'Left rack')");
+    mockRawDb.exec("INSERT OR REPLACE INTO sync_aliases (table_name, loser_id, winner_id, created_at) VALUES ('exercises', 'ex-lose', 'ex-win', '2026-10-01T00:00:00.000Z')");
+    try {
+      const report = dbApplySyncChanges(payload({
+        deletions: [{ table: 'gym_exercises', rowKey: 'g1|ex-lose', deletedAt: '2099-01-01T00:00:00.000Z' }],
+      }));
+      expect(report.deleted).toBe(1);
+      expect(dbGetAllGymExercises().some(g => g.id === 'g1|ex-win')).toBe(false);
+    } finally {
+      mockRawDb.exec("DELETE FROM sync_aliases WHERE loser_id = 'ex-lose'");
+      mockRawDb.exec("DELETE FROM gym_exercises WHERE gym_id = 'g1'");
+    }
+  });
+
   it('leaves an entry alone when its own edit is newer than the peer\'s deletion of the folded id', () => {
     insertListedGroceryItem(makeGroceryItem({ id: 'fold-win', name: 'Milk', nameKey: 'milk', onList: true }));
     mockRawDb.prepare(
@@ -7477,7 +7493,15 @@ describe('workouts', () => {
       ],
       workout_sessions: [{ id: 's1', title: 'Upper', started_at: '2026-10-10T22:00:00.000Z' }],
       workout_sets: [{ id: 'x', session_id: 's1', exercise_id: 'b2' }],
+      gym_exercises: [
+        { id: 'g1|a1', gym_id: 'g1', exercise_id: 'a1', notes: '', bar_kg: 15 },
+        { id: 'g1|b2', gym_id: 'g1', exercise_id: 'b2', notes: 'Left rack' },
+        { id: 'g2|b2', gym_id: 'g2', exercise_id: 'b2', notes: 'No clips' },
+      ],
     });
+    expect(dbGetAllGymExercises().map(g => [g.id, g.exerciseId, g.notes, g.barKg]).sort()).toEqual([
+      ['g1|a1', 'a1', 'Left rack', 15], ['g2|a1', 'a1', 'No clips', null],
+    ]);
     expect(dbGetAllExercises().map(e => [e.id, e.createdAt])).toEqual([['a1', '2026-09-01T10:00:00.000Z']]);
     expect(dbGetWorkoutSets('s1').map(x => x.exerciseId)).toEqual(['a1']);
   });

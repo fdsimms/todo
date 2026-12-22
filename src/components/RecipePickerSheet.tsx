@@ -505,6 +505,7 @@ export function RecipePickerSheet({ visible, dayKey, dayLabel, defaultSlot, forc
                         onPress={() => (pickedId ? unpick(pickedId) : pickLeftover(leftover))}
                         activeOpacity={interaction.activeOpacity}
                         accessibilityRole="button"
+                        accessibilityState={{ selected: !!pickedId }}
                         accessibilityLabel={pickedId
                           ? `Remove ${leftover.title} from ${slotLabel(slot)}`
                           : `Plan ${leftover.title}. ${describeLeftover(leftover)}`}
@@ -547,6 +548,7 @@ export function RecipePickerSheet({ visible, dayKey, dayLabel, defaultSlot, forc
                         onPress={() => (pickedId ? unpick(pickedId) : pick(null, meal.name))}
                         activeOpacity={interaction.activeOpacity}
                         accessibilityRole="button"
+                        accessibilityState={{ selected: !!pickedId }}
                         accessibilityLabel={pickedId
                           ? `Remove ${meal.name} from ${slotLabel(slot)}`
                           : `Plan ${meal.name}. Saved meal, ${meta}`}
@@ -597,6 +599,7 @@ export function RecipePickerSheet({ visible, dayKey, dayLabel, defaultSlot, forc
                       onPress={() => (pickedId ? unpick(pickedId) : pick(recipe.id, recipe.name))}
                       activeOpacity={interaction.activeOpacity}
                       accessibilityRole="button"
+                      accessibilityState={{ selected: !!pickedId }}
                       accessibilityLabel={pickedId
                         ? `Remove ${recipe.name} from ${slotLabel(slot)}`
                         : `Plan ${recipe.name}. ${describeRecipe(recipe, null, { sharedName: sharedNames.has(recipe.nameKey), recipesById: libraryById })}`}

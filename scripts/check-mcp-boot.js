@@ -10,7 +10,8 @@
  * counts as up (there is no health route, so it is a 404); the server's own
  * log is printed when it isn't.
  *
- * It also checks that no route reads a request body before the token.
+ * It also checks that no route reads a request body before the token, and that
+ * a tool refuses an argument it doesn't take (that hook is inside the SDK).
  *
  * Needs `npm ci` and `npm ci --prefix mcp` first. Writes only to a temp dir.
  */
@@ -21,6 +22,7 @@ const { join } = require('path');
 
 const PORT = Number(process.env.MCP_BOOT_PORT ?? 18787);
 const TIMEOUT_MS = 60_000;
+const TOKEN = 'boot-check';
 const mcpDir = join(__dirname, '..', 'mcp');
 const dataDir = mkdtempSync(join(tmpdir(), 'mcp-boot-'));
 
@@ -30,6 +32,7 @@ const server = spawn(join(mcpDir, 'node_modules', '.bin', 'tsx'), ['src/server.t
   env: {
     ...process.env,
     NODE_ENV: 'production',
+    MCP_AUTH_TOKEN: TOKEN,
     PORT: String(PORT),
     TODO_DB_PATH: join(dataDir, 'todo.db'),
     SYNC_STORE_PATH: join(dataDir, 'payloads.db'),
@@ -72,6 +75,20 @@ async function bodiesReadBeforeAuth() {
   return early;
 }
 
+/** A tool called with an argument it doesn't take must say so (unknownArgs.ts), not drop it and answer. */
+async function callOverview(args) {
+  const res = await fetch(`http://127.0.0.1:${PORT}/mcp`, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      accept: 'application/json, text/event-stream',
+      authorization: `Bearer ${TOKEN}`,
+    },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'get_overview', arguments: args } }),
+  });
+  return res.text();
+}
+
 (async () => {
   const started = Date.now();
   while (Date.now() - started < TIMEOUT_MS) {
@@ -81,6 +98,10 @@ async function bodiesReadBeforeAuth() {
       const up = `the server answered HTTP ${res.status} after ${Date.now() - started}ms`;
       const early = await bodiesReadBeforeAuth();
       if (early.length > 0) return finish(false, `${early.join(', ')} read the body before checking the token`);
+      const refused = await callOverview({ notAnArgument: 1 });
+      if (!refused.includes("doesn't take notAnArgument")) return finish(false, `an unknown argument was not refused: ${refused.slice(0, 300)}`);
+      const allowed = await callOverview({});
+      if (allowed.includes("doesn't take") || !allowed.includes('"result"')) return finish(false, `get_overview failed: ${allowed.slice(0, 300)}`);
       return finish(true, up);
     } catch {
       await new Promise(r => setTimeout(r, 250));

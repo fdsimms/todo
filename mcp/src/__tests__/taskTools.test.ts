@@ -292,6 +292,22 @@ describe('duplicate_task, delete_tag and set_completion_date', () => {
     expect(() => deleteTag(replica, 'nope')).toThrow(/No tag "nope"/);
   });
 
+  it('takes a deleted tag out of a series, a stack and a title rule too', () => {
+    const { useSettingsStore } = require('../../../src/store/useSettingsStore'); // eslint-disable-line @typescript-eslint/no-require-imports
+    const { useTaskGroupStore } = require('../../../src/store/useTaskGroupStore'); // eslint-disable-line @typescript-eslint/no-require-imports
+    const db = require('../../../src/db/database'); // eslint-disable-line @typescript-eslint/no-require-imports
+    const t = make('Weekly', { tags: ['gone'] });
+    db.dbUpdateTask({ ...replica.taskById(t.id)!, seriesDefaults: { tags: ['gone', 'stays'] } });
+    const group = useTaskGroupStore.getState().createGroup('Stack', null);
+    useTaskGroupStore.getState().updateGroup(group.id, { tags: ['gone'] });
+    useSettingsStore.getState().setTitleRules([{ id: 'r', keywords: ['pay'], match: 'startsWith', priority: 3, effort: 0, timeSegments: [], category: null, tags: ['gone'] }]);
+    replica.refresh();
+    deleteTag(replica, 'gone');
+    expect(db.dbGetAllTasks().find((x: { id: string }) => x.id === t.id).seriesDefaults).toEqual({ tags: ['stays'] });
+    expect(useTaskGroupStore.getState().groups.find((g: { id: string }) => g.id === group.id).tags).toEqual([]);
+    expect(useSettingsStore.getState().titleRules[0].tags).toEqual([]);
+  });
+
   it('renames a tag on every task, finished ones too, with an undo per task', () => {
     const a = make('A', { tags: ['errand', 'home'] });
     const b = make('B', { tags: ['errand'] });

@@ -240,7 +240,7 @@ export function TaskImportSheet({ visible, onClose, onAdd, initialPhotos = NO_PH
             {rows.length === 1 ? '1 task found' : `${rows.length} tasks found`}
           </Text>
           <HelpText style={styles.summaryHint}>
-            Tap a title to edit it. Untick any you don’t want.
+            Tap a title to edit it. Uncheck any you don’t want.
           </HelpText>
         </View>
       </View>

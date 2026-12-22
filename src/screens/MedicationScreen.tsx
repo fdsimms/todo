@@ -446,11 +446,26 @@ export function MedicationScreen() {
                         activeOpacity={detached ? interaction.activeOpacity : 1}
                         disabled={!detached}
                         onPress={() => openEdit(log)}
-                        accessible
+                        // Off when the check below is its own control, or VoiceOver couldn't reach it.
+                        accessible={!undoable}
                         accessibilityRole={detached ? 'button' : undefined}
                         accessibilityLabel={`${log.name} taken`}
                       >
-                        <Ionicons name="checkmark-circle" size={iconSize.lg} color={colors.done} />
+                        {undoable ? (
+                          <HoverTouchable
+                            onPress={() => { haptics.tap(); undoTaken(log); }}
+                            hitSlop={8}
+                            activeOpacity={interaction.activeOpacity}
+                            accessibilityRole="checkbox"
+                            accessibilityState={{ checked: true }}
+                            accessibilityLabel={`${log.name} taken`}
+                            accessibilityHint="Double tap to mark it not taken"
+                          >
+                            <Ionicons name="checkmark-circle" size={iconSize.lg} color={colors.done} />
+                          </HoverTouchable>
+                        ) : (
+                          <Ionicons name="checkmark-circle" size={iconSize.lg} color={colors.done} />
+                        )}
                         <View style={styles.doseText}>
                           <Text style={styles.doseName} numberOfLines={1}>{log.name}</Text>
                           <Text style={styles.doseMeta} numberOfLines={1}>

@@ -1,4 +1,6 @@
 import {
+  removeTagFromTitleRules,
+  removeTagFromGeneratedExtras,
   normalizeTagName,
   renameInTagList,
   renameTagInGeneratedExtras,
@@ -36,5 +38,15 @@ describe('the shapes that name a tag', () => {
       weather: { tags: ['outside'], timeSegments: [], deliverableKind: null, deliverableOptions: [] },
     };
     expect(Object.keys(renameTagInGeneratedExtras(extras, 'people', 'friends'))).toEqual(['birthday']);
+  });
+});
+
+describe('a deleted tag', () => {
+  it('leaves title rules and generator extras, and nothing else is rewritten', () => {
+    const rules = [{ id: 'a', tags: ['x', 'keep'] }, { id: 'b', tags: [] }] as never[];
+    expect(removeTagFromTitleRules(rules, 'x')).toEqual([{ id: 'a', tags: ['keep'] }, { id: 'b', tags: [] }]);
+    expect(removeTagFromTitleRules(rules, 'other')).toBe(rules);
+    const extras = { birthday: { tags: ['x'] }, weather: { tags: ['keep'] } } as never;
+    expect(removeTagFromGeneratedExtras(extras, 'x')).toEqual({ birthday: { tags: [] } });
   });
 });

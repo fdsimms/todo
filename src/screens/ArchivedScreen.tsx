@@ -357,7 +357,8 @@ const ArchivedRow = React.memo(function ArchivedRow({
         delayLongPress={interaction.delayLongPress}
         activeOpacity={interaction.activeOpacity}
         accessible
-        accessibilityRole="button"
+        accessibilityRole={selectionMode ? 'checkbox' : 'button'}
+        accessibilityState={selectionMode ? { checked: selected } : undefined}
         accessibilityLabel={[
           title,
           repeat,

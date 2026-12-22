@@ -145,6 +145,28 @@ describe('automations', () => {
       expect(replica.tasks().find(t => t.title === 'Old one')!.category).toBe('Meals');
     });
 
+    it('leaves no project, stack, rule, default or follow-up naming it, moved or not', () => {
+      const { useSettingsStore } = require('../../../src/store/useSettingsStore'); // eslint-disable-line @typescript-eslint/no-require-imports
+      const { useProjectStore } = require('../../../src/store/useProjectStore'); // eslint-disable-line @typescript-eslint/no-require-imports
+      const db = require('../../../src/db/database'); // eslint-disable-line @typescript-eslint/no-require-imports
+      replica.createTask({ title: 'Seed', category: 'Kept', newCategory: true } as never);
+      for (const moveTo of ['Kept', null]) {
+        const task = replica.createTask({ title: 'Filed', category: 'Going', newCategory: true } as never);
+        db.dbUpdateTask({ ...db.dbGetAllTasks().find((t: { id: string }) => t.id === task.id), seriesDefaults: { category: 'Going' } });
+        const project = useProjectStore.getState().createProject('Trip');
+        useProjectStore.getState().updateProject(project.id, { defaultTaskCategory: 'Going' });
+        useSettingsStore.getState().setNewTaskDefaults({ category: 'Going' });
+        useSettingsStore.getState().setTitleRules([{ id: 'r', keywords: ['pay'], match: 'startsWith', priority: 3, effort: 0, timeSegments: [], category: 'Going', tags: [] }]);
+        replica.refresh();
+        deleteCategory(replica, moveTo ? { name: 'Going', moveTo } : { name: 'Going', uncategorize: true });
+        replica.refresh();
+        expect(db.dbGetAllTasks().find((t: { id: string }) => t.id === task.id).seriesDefaults.category).toBe(moveTo);
+        expect(db.dbGetAllProjects().find((p: { id: string }) => p.id === project.id).defaultTaskCategory).toBe(moveTo);
+        expect(useSettingsStore.getState().newTaskDefaults.category).toBe(moveTo);
+        expect(useSettingsStore.getState().titleRules[0].category).toBe(moveTo);
+      }
+    });
+
     it('refuses a category with open tasks unless told where they go', () => {
       replica.createTask({ title: 'Still open', category: 'Scratch', newCategory: true } as never);
       expect(() => deleteCategory(replica, { name: 'Scratch' })).toThrow(/still holds 1 open task/);

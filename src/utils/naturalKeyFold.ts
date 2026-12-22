@@ -1,4 +1,5 @@
 import type { BackupRow } from './backup';
+import { gymExerciseId } from './gyms';
 import { PRICE_HISTORY_LIMIT } from './priceHistory';
 
 /**
@@ -360,6 +361,13 @@ export const REFERENCES: Reference[] = [
   // A custom exercise: the sets logged against it, the routines that plan it,
   // and the training max a program keeps for it.
   idColumn('exercises', 'workout_sets', 'exercise_id'),
+  // What a gym notes about it, whose own id is `gymId|exerciseId`, so the row
+  // moves to the survivor's id and meets the note already there.
+  {
+    target: 'exercises', table: 'gym_exercises', column: 'exercise_id', match: 'equals',
+    rewrite: (row, from, to) =>
+      row.exercise_id === from ? { ...row, exercise_id: to, id: gymExerciseId(String(row.gym_id), to) } : null,
+  },
   jsonArrayField('exercises', 'workout_routines', 'items', 'exerciseId'),
   jsonArrayField('exercises', 'workout_routine_versions', 'items', 'exerciseId'),
   jsonArrayField('exercises', 'workout_programs', 'training_maxes', 'exerciseId'),

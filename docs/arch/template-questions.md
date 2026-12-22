@@ -201,7 +201,7 @@ the item, so they cannot disagree.
   (`initialLeafSelection`). A caller with no forecast to consult (a scheduled run, the MCP) passes no
   ticks and gets it ticked.
 - **The row says why, and only while the row is still on that default.** Once someone ticks or unticks
-  it by hand, or a condition holds it off, "Ticked because rain is forecast" would describe a row that
+  it by hand, or a condition holds it off, "Checked because rain is forecast" would describe a row that
   isn't, so the line is dropped. Every way it can't check has its own wording, so a field that is
   shown never silently does nothing.
 - **A forecast that settles later re-decides it** (`reselectForAnswers`, keyed on the ticks), the way
