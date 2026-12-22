@@ -781,7 +781,9 @@ hours, optionally a notification when the next dose is within it) and a
   re-count themselves. A refill is a row of its own (`medication_refills`,
   `MedicationRefill`) that `supplyRemaining` adds in from `since` on, for the
   same reason: re-anchoring the count in the settings row lost one of two
-  refills recorded on two devices while apart.
+  refills recorded on two devices while apart. The count is walked in time order
+  and stops at zero, so doses past the last one don't come out of the next refill,
+  and a rename moves the refills with the supply they belong to.
 - **Only doses with no `taskId` spend it.** A scheduled medicine already has a
   task supply (`supply.ts`) spent by the completion; counting the same dose here
   too would spend it twice. The detail page shows the task's count instead of
@@ -800,7 +802,9 @@ hours, optionally a notification when the next dose is within it) and a
 
 Every dose a person records goes through `recordDose` (`doseRecording.ts`),
 which is what makes the notification move and the refill offer fire whichever
-way the dose came in.
+way the dose came in. Editing one goes through `editDose` and deleting one through
+`deleteDose`, for the same reason. A dose that arrives by sync moves the
+notification through `syncAllOkAgainNotifications`.
 
 ### Recording without the sheet
 

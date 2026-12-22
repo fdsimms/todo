@@ -4,6 +4,7 @@ import {
   dbGetAllMedicationLogs,
   dbGetMedicationRefills,
   dbInsertMedicationRefill,
+  dbRenameMedicationRefills,
   dbInsertMedicationLog,
   dbUpdateMedicationLog,
   dbDeleteMedicationLog,
@@ -154,7 +155,7 @@ function runEffect(run: (fx: DoseEffects) => void): void {
  * let unticking one task delete another task's dose.
  */
 export type MedicationLogPatch =
-  Partial<Pick<MedicationLog, 'name' | 'amount' | 'unit' | 'asNeeded' | 'note'>>;
+  Partial<Pick<MedicationLog, 'name' | 'amount' | 'unit' | 'asNeeded' | 'note' | 'strength'>>;
 
 interface MedicationStore extends UndoHistoryActions {
   /** The top of `undoStack`, mirrored. See useTaskStore's own note. */
@@ -514,6 +515,11 @@ export const useMedicationStore = create<MedicationStore>((set, get) => ({
     const targetHadDoses = logs.some(l => medicationKey(l.name) === toKey);
     const carryArchived = archived.includes(toKey) || !targetHadDoses;
     const nextSettings = renamedSettings(settings, fromKey, toKey);
+    // The supply's refills go with it, unless the target keeps a supply of its own.
+    if (settings[fromKey]?.supply && !settings[toKey]?.supply) {
+      dbRenameMedicationRefills(fromKey, toKey);
+      set(s => ({ refills: s.refills.map(r => (r.medicationKey === fromKey ? { ...r, medicationKey: toKey } : r)) }));
+    }
     if (nextSettings !== settings) writeSettings(set, nextSettings);
     if (archived.includes(fromKey)) writeArchived(set, renamedKeys(archived, fromKey, toKey, carryArchived));
     // Doses of a live medication landing on an archived one is recording it
@@ -588,23 +594,18 @@ export const useMedicationStore = create<MedicationStore>((set, get) => ({
       next.amount = amount;
       next.unit = unit;
     }
+    // What one capsule holds belongs to the medicine and to a counted unit, so
+    // an edit of either stamps it again, as `addLog` would. An undo passes the
+    // strength the dose had.
+    if (patch.strength === undefined) {
+      const sameMedicine = medicationKey(next.name) === medicationKey(existing.name);
+      const now = prefsFor(get().settings, next.name).strength;
+      if (!isCountedUnit(next.unit)) next.strength = null;
+      else if (!sameMedicine || !isCountedUnit(existing.unit)) next.strength = now ? { ...now } : null;
+    }
     if (patch.note !== undefined) next.note = patch.note?.trim() || null;
     dbUpdateMedicationLog(next);
     set({ logs: get().logs.map(l => (l.id === id ? next : l)) });
-    // The dose sheet is the only caller, so every edit is a person's: file the
-    // undo here. Only the fields a patch may touch are put back.
-    const fields = (l: MedicationLog): MedicationLogPatch => ({
-      name: l.name, amount: l.amount, unit: l.unit, asNeeded: l.asNeeded, note: l.note,
-    });
-    const before = fields(existing);
-    const after = fields(next);
-    if (JSON.stringify(before) !== JSON.stringify(after)) {
-      get().setLastAction({
-        label: `Edited ${existing.name} dose`,
-        undo: () => get().updateLog(id, before),
-        redo: () => get().updateLog(id, after),
-      });
-    }
     runEffect(fx => fx.updated(existing, next));
   },
 

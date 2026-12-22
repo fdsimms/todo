@@ -252,9 +252,10 @@ export async function fetchWeatherSnapshot(location: DeviceLocation): Promise<We
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   try {
+    // Two decimals (about a kilometer) is all a forecast needs of where somebody is.
     // precipitation_sum and one past day feed the mood day's rain tag
     // (moodDayContext.ts): the same request, two more fields.
-    const url = `${FORECAST_URL}?latitude=${location.latitude}&longitude=${location.longitude}` +
+    const url = `${FORECAST_URL}?latitude=${location.latitude.toFixed(2)}&longitude=${location.longitude.toFixed(2)}` +
       '&current=temperature_2m,weather_code,is_day' +
       '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum' +
       '&hourly=weather_code,temperature_2m,is_day' +
@@ -316,7 +317,7 @@ export async function fetchDestinationForecast(
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   try {
-    const url = `${FORECAST_URL}?latitude=${location.latitude}&longitude=${location.longitude}` +
+    const url = `${FORECAST_URL}?latitude=${location.latitude.toFixed(2)}&longitude=${location.longitude.toFixed(2)}` +
       '&daily=weather_code,temperature_2m_min,temperature_2m_max' +
       '&temperature_unit=fahrenheit&timezone=auto' +
       `&start_date=${startDayKey}&end_date=${endDayKey}`;

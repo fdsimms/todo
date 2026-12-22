@@ -546,3 +546,35 @@ describe('strength', () => {
     expect(limitBreaches(logs, 'Vitamin D', cap).map(b => b.reason)).toEqual(['amount']);
   });
 });
+
+describe('a planned dose bigger than the whole daily amount', () => {
+  const now = new Date('2026-03-10T12:00');
+  const cap = limit({ minHours: null, maxPer24h: null, maxAmount24h: { amount: 1200, unit: 'mg' } });
+
+  it('is reported with nothing else taken, and names no time it would fit', () => {
+    const status = limitStatus([], 'Ibuprofen', cap, now, { amount: 1500, unit: 'mg' });
+    expect(status.plannedOverAmount24h).toBe(1500);
+    expect(status.nextOkAt).toBeNull();
+  });
+
+  it('is not reported at exactly the cap', () => {
+    expect(limitStatus([], 'Ibuprofen', cap, now, { amount: 1200, unit: 'mg' }).plannedOverAmount24h).toBeNull();
+  });
+
+  it('adds decimals without float noise', () => {
+    const small = limit({ minHours: null, maxPer24h: null, maxAmount24h: { amount: 0.3, unit: 'mg' } });
+    const logs = [dose('2026-03-10T10:00', { amount: 0.1 })];
+    expect(limitStatus(logs, 'Ibuprofen', small, now, { amount: 0.2, unit: 'mg' }).nextOkAt).toBeNull();
+    expect(limitBreaches([...logs, dose('2026-03-10T11:00', { amount: 0.2 })], 'Ibuprofen', small)).toEqual([]);
+  });
+});
+
+describe('a supply that ran past zero', () => {
+  it('does not take the extra doses out of the next refill', () => {
+    const logs = ['2026-03-01T08:00', '2026-03-02T08:00', '2026-03-03T08:00', '2026-03-05T08:00']
+      .map(at => dose(at, { amount: 1, unit: 'tablet' }));
+    const refills = [{ id: 'r', medicationKey: 'ibuprofen', amount: 30, at: new Date('2026-03-04T08:00').toISOString() }];
+    const left = supplyRemaining(logs, refills, 'Ibuprofen', supply({ count: 2, unit: 'tablet', since: new Date('2026-02-28T08:00').toISOString() }));
+    expect(left).toBe(29);
+  });
+});

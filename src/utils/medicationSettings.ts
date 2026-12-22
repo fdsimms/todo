@@ -1,6 +1,6 @@
 import type { MedicationLog, NutrientKey } from '../types';
 import { NUTRIENT_KEYS } from '../types';
-import { DOSE_UNITS, STRENGTH_UNITS, amountInUnit, medicationKey } from './medicationLog';
+import { DOSE_UNITS, STRENGTH_UNITS, amountInUnit, medicationKey, roundTotal } from './medicationLog';
 import { parseSchedule, type MedicationSchedule } from './medicationSchedule';
 
 /**
@@ -466,6 +466,12 @@ export interface LimitStatus {
   amountInLast24h: number | null;
   /** Doses in the last 24 hours that state no amount in that unit, so are not in the sum. Zero without an amount cap. */
   unmeasuredInLast24h: number;
+  /**
+   * The planned dose in the amount cap's unit, when it is more than the whole
+   * cap by itself; null otherwise. No wait makes it fit, so it doesn't move
+   * `nextOkAt` and has to be asked about separately.
+   */
+  plannedOverAmount24h: number | null;
 }
 
 function dosesOf(logs: readonly MedicationLog[], key: string): number[] {
@@ -494,10 +500,11 @@ function amountsOf(logs: readonly MedicationLog[], key: string, unit: string): T
  * The earliest moment a cap on a total has room again. `need` is the dose being
  * considered (0 asks only whether there is any room). Walks the window oldest
  * first, dropping each dose as it ages out, so the answer is the time of the
- * dose whose leaving makes `sum + need` fit. 0 when it already fits.
+ * dose whose leaving makes `sum + need` fit. 0 when it already fits. A `need`
+ * over the cap never fits, so the caller handles that first.
  */
 function amountOkAt(window: readonly TimedAmount[], cap: number, need: number): number {
-  const fits = (sum: number) => (need > 0 ? sum + need <= cap : sum < cap);
+  const fits = (sum: number) => (need > 0 ? roundTotal(sum + need) <= cap : roundTotal(sum) < cap);
   let sum = window.reduce((s, d) => s + (d.amount ?? 0), 0);
   if (fits(sum)) return 0;
   let okAt = 0;
@@ -546,8 +553,9 @@ export function limitStatus(
     nextOkAt: null,
     reason: null,
     maxAmount24h: cap,
-    amountInLast24h: cap ? Math.round(measured.reduce((s, d) => s + (d.amount ?? 0), 0) * 100) / 100 : null,
+    amountInLast24h: cap ? roundTotal(measured.reduce((s, d) => s + (d.amount ?? 0), 0)) : null,
     unmeasuredInLast24h: cap ? measured.filter(d => d.amount === null).length : 0,
+    plannedOverAmount24h: null,
   };
   if (!limit) return status;
 
@@ -562,7 +570,8 @@ export function limitStatus(
   let amountOk = 0;
   if (cap) {
     const need = planned ? amountInUnit(planned, cap.unit) ?? 0 : 0;
-    amountOk = amountOkAt(measured, cap.amount, need);
+    if (need > cap.amount) status.plannedOverAmount24h = need;
+    else amountOk = amountOkAt(measured, cap.amount, need);
   }
   const okAt = Math.max(spacingOk, maxOk, amountOk);
   if (okAt > now.getTime()) {
@@ -635,7 +644,7 @@ export function limitBreaches(
       for (let j = i; j >= 0 && t - Date.parse(ordered[j].takenAt) < DAY_MS; j--) {
         total += amountInUnit(ordered[j], unit) ?? 0;
       }
-      if (total > capAmount) breaches.push({ log: ordered[i], reason: 'amount' });
+      if (roundTotal(total) > capAmount) breaches.push({ log: ordered[i], reason: 'amount' });
     }
   }
   return breaches;
@@ -661,6 +670,10 @@ export function supplyUseOf(log: MedicationLog, supply: MedicationSupply): numbe
 /**
  * What's left: the count you typed, plus the refills recorded since, less what
  * doses recorded since have used.
+ *
+ * Walked in time order and never below zero on the way, so doses taken after
+ * the count reached nothing (there were more in the box than you typed) aren't
+ * taken out of the next refill.
  */
 export function supplyRemaining(
   logs: readonly MedicationLog[],
@@ -671,17 +684,18 @@ export function supplyRemaining(
   if (!supply) return null;
   const key = medicationKey(name);
   const since = Date.parse(supply.since);
-  let used = 0;
+  const changes: { t: number; by: number }[] = [];
   for (const refill of refills) {
-    if (refill.medicationKey !== key || Date.parse(refill.at) < since) continue;
-    used -= Math.max(0, refill.amount);
+    const t = Date.parse(refill.at);
+    if (refill.medicationKey === key && t >= since) changes.push({ t, by: Math.max(0, refill.amount) });
   }
   for (const log of logs) {
     if (log.taskId !== null || medicationKey(log.name) !== key) continue;
-    if (Date.parse(log.takenAt) < since) continue;
-    used += supplyUseOf(log, supply);
+    const t = Date.parse(log.takenAt);
+    if (t >= since) changes.push({ t, by: -supplyUseOf(log, supply) });
   }
-  return Math.max(0, Math.round((supply.count - used) * 100) / 100);
+  changes.sort((a, b) => a.t - b.t || b.by - a.by);
+  return roundTotal(changes.reduce((left, c) => Math.max(0, left + c.by), supply.count));
 }
 
 /** "12 tablets left", "1 dose left", "None left". */
