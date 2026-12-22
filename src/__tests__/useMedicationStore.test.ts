@@ -35,7 +35,7 @@ jest.mock('../utils/dateUtils', () => ({
 
 beforeEach(() => {
   jest.clearAllMocks();
-  useMedicationStore.setState({ logs: [], archived: [], registered: [], settings: {}, milestoneDismissed: [], initialized: false });
+  useMedicationStore.setState({ logs: [], archived: [], registered: [], settings: {}, refills: [], milestoneDismissed: [], initialized: false });
 });
 
 const state = () => useMedicationStore.getState();
