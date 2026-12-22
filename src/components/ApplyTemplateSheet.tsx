@@ -5,6 +5,7 @@
 //   QuestionRow, AnchorRow  the two row components after it
 //   makeStyles              styles, at the bottom
 import React, { useRef, useEffect, useMemo, useState } from 'react';
+import { useSubmitOnce } from '../hooks/useSubmitOnce';
 import {
   Keyboard,
   View,
@@ -419,6 +420,7 @@ export function ApplyTemplateSheet({ visible, template: liveTemplate, onClose, p
   }, [anchorsKey]);
 
   // ==== exits and gestures: dismiss, open the template, the calendar, swipe-down ====
+  const once = useSubmitOnce(visible);
   const dismiss = (onDismissed?: () => void) => {
     Keyboard.dismiss();
     sheet.hide(() => {
@@ -604,7 +606,7 @@ export function ApplyTemplateSheet({ visible, template: liveTemplate, onClose, p
     // A date an item needs is set on the details screen, so the button
     // goes back there rather than sitting dead.
     if (anchorless && hasDetails) { haptics.tap(); setStep('details'); return; }
-    if (!canApply) return;
+    if (!canApply || !once.claim()) return;
     haptics.success();
     const flatSelection = expandSelectionWithAncestors(tree, selectedIds);
     const created = applyTemplate(template.id, flatSelection, anchors, {

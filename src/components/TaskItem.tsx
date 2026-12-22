@@ -2325,7 +2325,7 @@ const TaskItemRow = React.memo(function TaskItem({
   // Deliberately not gated on showStreakChip: the expanded panel's own streak
   // badge shows whether or not the collapsed row opted into the chip, and it
   // takes the same colour.
-  const shownStreak = liveStreakCount(task);
+  const shownStreak = liveStreakCount(task, useTaskStore.getState().tasks);
   const chipStreak = streakPreview ?? shownStreak;
   // Pops whenever the number on the chip goes up: the completion preview
   // above, or a negative habit's day ticking over while it's on screen.

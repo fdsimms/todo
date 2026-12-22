@@ -338,7 +338,7 @@ export function buildCompletion(
     // streak the way an on-time one does. isCompletionOnTime is vacuously
     // true for a task with no window, so the setting is inert there.
     const onTime = !task.streakRequiresWindow || isCompletionOnTime(task);
-    const outcome = onTime ? getStreakOutcome(task, dayResetTime, backdated ? completedAt : undefined) : 'reset';
+    const outcome = onTime ? getStreakOutcome(task, allTasks, dayResetTime, backdated ? completedAt : undefined) : 'reset';
     if (outcome === 'same-day') {
       newStreakCount = task.streakCount;
     } else if (outcome === 'continued') {

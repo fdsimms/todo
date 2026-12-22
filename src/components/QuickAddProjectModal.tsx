@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { useSubmitOnce } from '../hooks/useSubmitOnce';
 import {
   Alert,
   View,
@@ -128,10 +129,8 @@ export function QuickAddProjectModal({
   // not reset the fields under the person typing.
   const seedRef = useRef(seed);
   seedRef.current = seed;
-  // Set once the sheet has created or restored something. The add button and
-  // the title's return key both stay live through the dismiss animation, so a
-  // second tap inside it created a second project with the same name.
-  const submittedRef = useRef(false);
+  // Created or restored: one project per opening.
+  const once = useSubmitOnce(visible);
 
   useEffect(() => {
     const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
@@ -163,7 +162,6 @@ export function QuickAddProjectModal({
 
   useEffect(() => {
     if (!visible) return;
-    submittedRef.current = false;
     const kept = keptTitle.current;
     keptTitle.current = null;
     setTitle(kept && !seedRef.current && Date.now() - kept.at <= QUICK_PROJECT_KEEP_TITLE_MS ? kept.title : '');
@@ -217,8 +215,7 @@ export function QuickAddProjectModal({
   const resolveCategory = () => category;
 
   const create = (finalTitle: string) => {
-    if (submittedRef.current) return;
-    submittedRef.current = true;
+    if (!once.claim()) return;
     haptics.success();
     animateLayout();
     const resolvedCategory = resolveCategory();
@@ -245,8 +242,7 @@ export function QuickAddProjectModal({
   // the sheet chose that the run has no field for is filled in after.
   const handleTemplateApplied = (tasks: { projectId: string | null }[]) => {
     const projectId = tasks.find(t => t.projectId)?.projectId ?? null;
-    if (!projectId || submittedRef.current) return;
-    submittedRef.current = true;
+    if (!projectId || !once.claim()) return;
     if (category) useProjectStore.getState().updateProject(projectId, { category });
     const project = useProjectStore.getState().getProjectById(projectId);
     if (project) onCreated?.(project, seedActive);
@@ -255,7 +251,7 @@ export function QuickAddProjectModal({
 
   const handleAdd = () => {
     const finalTitle = title.trim();
-    if (!finalTitle || submittedRef.current) return;
+    if (!finalTitle) return;
 
     const archivedMatch = findArchivedMatch(pastProjects, finalTitle);
     if (archivedMatch) {
@@ -275,8 +271,7 @@ export function QuickAddProjectModal({
           {
             text: 'Start fresh from it',
             onPress: () => {
-              if (submittedRef.current) return;
-              submittedRef.current = true;
+              if (!once.claim()) return;
               haptics.success();
               animateLayout();
               const copy = startFreshFromProject(archivedMatch.id);
@@ -288,8 +283,7 @@ export function QuickAddProjectModal({
             text: wasArchived ? 'Restore' : 'Reopen',
             style: 'default',
             onPress: () => {
-              if (submittedRef.current) return;
-              submittedRef.current = true;
+              if (!once.claim()) return;
               haptics.success();
               animateLayout();
               if (wasArchived) unarchiveProject(archivedMatch.id);

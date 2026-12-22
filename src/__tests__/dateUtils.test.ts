@@ -1389,57 +1389,57 @@ describe('getStreakOutcome', () => {
 
   it('returns reset for non-recurring tasks', () => {
     const task: Task = { ...baseTask, recurrenceType: 'none', streakDate: new Date(2025, 5, 9).toISOString() };
-    expect(getStreakOutcome(task)).toBe('reset');
+    expect(getStreakOutcome(task, [])).toBe('reset');
   });
 
   it('returns reset when streakDate is null', () => {
-    expect(getStreakOutcome({ ...baseTask, recurrenceType: 'daily', streakDate: null })).toBe('reset');
+    expect(getStreakOutcome({ ...baseTask, recurrenceType: 'daily', streakDate: null }, [])).toBe('reset');
   });
 
   it('returns same-day when already completed today', () => {
     const task: Task = { ...baseTask, recurrenceType: 'daily', streakDate: new Date(2025, 5, 10, 0, 0, 0).toISOString() };
-    expect(getStreakOutcome(task)).toBe('same-day');
+    expect(getStreakOutcome(task, [])).toBe('same-day');
   });
 
   it('continues a daily streak completed the very next day', () => {
     const task: Task = { ...baseTask, recurrenceType: 'daily', recurrenceInterval: 1, streakDate: new Date(2025, 5, 9).toISOString() };
-    expect(getStreakOutcome(task)).toBe('continued');
+    expect(getStreakOutcome(task, [])).toBe('continued');
   });
 
   it('resets a daily streak after missing several days', () => {
     const task: Task = { ...baseTask, recurrenceType: 'daily', recurrenceInterval: 1, streakDate: new Date(2025, 5, 7).toISOString() };
-    expect(getStreakOutcome(task)).toBe('reset');
+    expect(getStreakOutcome(task, [])).toBe('reset');
   });
 
   it('respects recurrenceInterval for a "every 2 days" habit', () => {
     const task: Task = { ...baseTask, recurrenceType: 'daily', recurrenceInterval: 2, streakDate: new Date(2025, 5, 8).toISOString() };
-    expect(getStreakOutcome(task)).toBe('continued');
+    expect(getStreakOutcome(task, [])).toBe('continued');
   });
 
   it('continues a weekly streak (no fixed days) completed a week later — the #691 regression', () => {
     const task: Task = { ...baseTask, recurrenceType: 'weekly', recurrenceInterval: 1, streakDate: new Date(2025, 5, 3).toISOString() };
-    expect(getStreakOutcome(task)).toBe('continued');
+    expect(getStreakOutcome(task, [])).toBe('continued');
   });
 
   it('tolerates a weekly streak completed a day late', () => {
     const task: Task = { ...baseTask, recurrenceType: 'weekly', recurrenceInterval: 1, streakDate: new Date(2025, 5, 2).toISOString() };
-    expect(getStreakOutcome(task)).toBe('continued');
+    expect(getStreakOutcome(task, [])).toBe('continued');
   });
 
   it('resets a weekly streak once it is more than a day late', () => {
     const task: Task = { ...baseTask, recurrenceType: 'weekly', recurrenceInterval: 1, streakDate: new Date(2025, 5, 1).toISOString() };
-    expect(getStreakOutcome(task)).toBe('reset');
+    expect(getStreakOutcome(task, [])).toBe('reset');
   });
 
   it('measures an "every N hours" streak in days, not weeks', () => {
     // Every 8 hours, last done Saturday June 7 and now Tuesday June 10: three
     // days with nothing, which resets a daily habit and has to reset this one.
     const task: Task = { ...baseTask, recurrenceType: 'hours', recurrenceInterval: 8, streakDate: new Date(2025, 5, 7).toISOString() };
-    expect(getStreakOutcome(task)).toBe('reset');
+    expect(getStreakOutcome(task, [])).toBe('reset');
     // Done yesterday still continues it, and so does a day-and-a-half interval
     // (36 hours) done two days ago.
-    expect(getStreakOutcome({ ...task, streakDate: new Date(2025, 5, 9).toISOString() })).toBe('continued');
-    expect(getStreakOutcome({ ...task, recurrenceInterval: 36, streakDate: new Date(2025, 5, 8).toISOString() })).toBe('continued');
+    expect(getStreakOutcome({ ...task, streakDate: new Date(2025, 5, 9).toISOString() }, [])).toBe('continued');
+    expect(getStreakOutcome({ ...task, recurrenceInterval: 36, streakDate: new Date(2025, 5, 8).toISOString() }, [])).toBe('continued');
   });
 
   it('derives the gap from selected weekdays, not a flat 7', () => {
@@ -1451,15 +1451,54 @@ describe('getStreakOutcome', () => {
       streakDate: new Date(2025, 5, 2).toISOString(),
     };
     jest.setSystemTime(new Date(2025, 5, 4, 10, 0, 0)); // Wed June 4
-    expect(getStreakOutcome(task)).toBe('continued');
+    expect(getStreakOutcome(task, [])).toBe('continued');
 
     jest.setSystemTime(new Date(2025, 5, 6, 10, 0, 0)); // Fri June 6 — two slots missed
-    expect(getStreakOutcome(task)).toBe('reset');
+    expect(getStreakOutcome(task, [])).toBe('reset');
+  });
+
+  describe('on set weekdays', () => {
+    // June 2025: Mon 2, Tue 3, Wed 4, Fri 6, Mon 9.
+    const mwf = (doneOn: number): Task => ({
+      ...baseTask, recurrenceType: 'weekly', recurrenceDays: [1, 3, 5],
+      previousOccurrenceId: 'prev', streakDate: new Date(2025, 5, doneOn).toISOString(),
+    });
+    const previous = (dueOn: number, over: Partial<Task> = {}): Task =>
+      ({ ...baseTask, id: 'prev', completed: true, dueDate: new Date(2025, 5, dueOn, 12).toISOString(), ...over });
+    const on = (day: number) => jest.setSystemTime(new Date(2025, 5, day, 10, 0, 0));
+
+    it('tells an occurrence done early from one skipped', () => {
+      on(6); // Friday, last done on Tuesday
+      expect(getStreakOutcome(mwf(3), [previous(4)])).toBe('continued'); // Wednesday's, a day early
+      expect(getStreakOutcome(mwf(3), [previous(2)])).toBe('reset'); // Monday's, a day late: Wednesday was skipped
+      expect(getStreakOutcome(mwf(3), [])).toBe('reset');
+    });
+
+    it('reads the rule\'s own day off an occurrence that was pulled forward', () => {
+      on(6);
+      const pulled = previous(3, { recurrenceAnchorDate: new Date(2025, 5, 4, 12).toISOString() });
+      expect(getStreakOutcome(mwf(3), [pulled])).toBe('continued');
+    });
+
+    it('keeps a weekly streak done late, until the next one comes round', () => {
+      const monday: Task = { ...mwf(2), recurrenceDays: [1] };
+      on(12); // Thursday, for Monday the 9th
+      expect(getStreakOutcome(monday, [previous(2)])).toBe('continued');
+      on(16);
+      expect(getStreakOutcome(monday, [previous(2)])).toBe('reset');
+    });
+
+    it('keeps an every-other-week streak done late into the next week', () => {
+      // Saturday the 7th, done Sunday the 8th; the next is Saturday the 21st.
+      const saturday: Task = { ...mwf(8), recurrenceDays: [6], recurrenceInterval: 2 };
+      on(21);
+      expect(getStreakOutcome(saturday, [previous(7)])).toBe('continued');
+    });
   });
 
   it('continues a monthly streak completed a calendar month later', () => {
     const task: Task = { ...baseTask, recurrenceType: 'monthly', recurrenceInterval: 1, streakDate: new Date(2025, 4, 10).toISOString() };
-    expect(getStreakOutcome(task)).toBe('continued');
+    expect(getStreakOutcome(task, [])).toBe('continued');
   });
 
   it('gives a month-end habit the same day of slack as a weekly one', () => {
@@ -1468,25 +1507,25 @@ describe('getStreakOutcome', () => {
     // late and still read as one month.
     const task: Task = { ...baseTask, recurrenceType: 'monthly', recurrenceInterval: 1, recurrenceAnchorDay: 31, streakDate: new Date(2026, 0, 31).toISOString() };
     jest.setSystemTime(new Date(2026, 2, 1, 10, 0, 0));
-    expect(getStreakOutcome(task)).toBe('continued');
+    expect(getStreakOutcome(task, [])).toBe('continued');
     jest.setSystemTime(new Date(2026, 2, 2, 10, 0, 0));
-    expect(getStreakOutcome(task)).toBe('reset');
+    expect(getStreakOutcome(task, [])).toBe('reset');
   });
 
   it('resets a monthly streak after skipping a month', () => {
     const task: Task = { ...baseTask, recurrenceType: 'monthly', recurrenceInterval: 1, streakDate: new Date(2025, 3, 10).toISOString() };
-    expect(getStreakOutcome(task)).toBe('reset');
+    expect(getStreakOutcome(task, [])).toBe('reset');
   });
 
   it('respects recurrenceInterval for a bimonthly habit', () => {
     const task: Task = { ...baseTask, recurrenceType: 'monthly', recurrenceInterval: 2, streakDate: new Date(2025, 3, 10).toISOString() };
-    expect(getStreakOutcome(task)).toBe('continued');
+    expect(getStreakOutcome(task, [])).toBe('continued');
   });
 
   it('continues a monthly streak done late one month and on time the same month', () => {
     const task: Task = { ...baseTask, recurrenceType: 'monthly', recurrenceInterval: 1, recurrenceAnchorDay: 28, streakDate: new Date(2026, 2, 5).toISOString() };
     jest.setSystemTime(new Date(2026, 2, 28, 10, 0, 0));
-    expect(getStreakOutcome(task)).toBe('continued');
+    expect(getStreakOutcome(task, [])).toBe('continued');
   });
 
   it('does not count a holiday the task sits out as a gap', () => {
@@ -1494,20 +1533,20 @@ describe('getStreakOutcome', () => {
     const task: Task = { ...baseTask, recurrenceType: 'daily', recurrenceInterval: 1, recurrenceHolidays: 'skip', streakDate: new Date(2025, 6, 3).toISOString() };
     settings.holidaySet = 'us';
     jest.setSystemTime(new Date(2025, 6, 5, 10, 0, 0));
-    expect(getStreakOutcome(task)).toBe('continued');
-    expect(getStreakOutcome({ ...task, recurrenceHolidays: null })).toBe('reset');
+    expect(getStreakOutcome(task, [])).toBe('continued');
+    expect(getStreakOutcome({ ...task, recurrenceHolidays: null }, [])).toBe('reset');
     jest.setSystemTime(new Date(2025, 6, 6, 10, 0, 0));
-    expect(getStreakOutcome(task)).toBe('reset');
+    expect(getStreakOutcome(task, [])).toBe('reset');
   });
 
   it('continues a yearly streak completed a calendar year later', () => {
     const task: Task = { ...baseTask, recurrenceType: 'yearly', recurrenceInterval: 1, streakDate: new Date(2024, 5, 10).toISOString() };
-    expect(getStreakOutcome(task)).toBe('continued');
+    expect(getStreakOutcome(task, [])).toBe('continued');
   });
 
   it('resets a yearly streak after skipping a year', () => {
     const task: Task = { ...baseTask, recurrenceType: 'yearly', recurrenceInterval: 1, streakDate: new Date(2023, 5, 10).toISOString() };
-    expect(getStreakOutcome(task)).toBe('reset');
+    expect(getStreakOutcome(task, [])).toBe('reset');
   });
 });
 
@@ -1862,18 +1901,18 @@ describe('liveStreakCount', () => {
   });
 
   it('keeps the count while the streak is still alive', () => {
-    expect(liveStreakCount(daily(new Date(2025, 5, 9)))).toBe(3);
-    expect(liveStreakCount(daily(new Date(2025, 5, 10)))).toBe(3);
+    expect(liveStreakCount(daily(new Date(2025, 5, 9)), [])).toBe(3);
+    expect(liveStreakCount(daily(new Date(2025, 5, 10)), [])).toBe(3);
   });
 
   it('reads 0 once a day has been missed, without waiting for the next completion', () => {
-    expect(liveStreakCount(daily(new Date(2025, 5, 8)))).toBe(0);
+    expect(liveStreakCount(daily(new Date(2025, 5, 8)), [])).toBe(0);
   });
 
   it('leaves negative habits and immediate-step chains to their own bookkeeping', () => {
     const old = new Date(2025, 5, 1);
-    expect(liveStreakCount({ ...daily(old), polarity: 'negative' })).toBe(3);
-    expect(liveStreakCount({ ...daily(old), chainItems: [{ title: 'a' }, { title: 'b' }] as Task['chainItems'], chainStepOnSchedule: false })).toBe(3);
+    expect(liveStreakCount({ ...daily(old), polarity: 'negative' }, [])).toBe(3);
+    expect(liveStreakCount({ ...daily(old), chainItems: [{ title: 'a' }, { title: 'b' }] as Task['chainItems'], chainStepOnSchedule: false }, [])).toBe(3);
   });
 });
 

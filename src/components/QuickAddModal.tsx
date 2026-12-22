@@ -7,6 +7,7 @@
 // The parsing itself lives in src/utils/parseTaskInput.ts and parseNaturalDate.ts;
 // this file only decides what to do with what they return.
 import React, { useState, useEffect, useRef, useMemo, useCallback, useDeferredValue } from 'react';
+import { useSubmitOnce } from '../hooks/useSubmitOnce';
 import {
   Alert,
   View,
@@ -348,6 +349,10 @@ export const QuickAddModal = React.memo(function QuickAddModal({
   // sheet's own record of a burst, since nothing behind it is announcing them
   // (see createTask). Cleared with the rest of the draft when it reopens.
   const [burstAdded, setBurstAdded] = useState<string[]>([]);
+  // One task, dose or event per opening. "Add another" stays open, so there the
+  // next one is allowed once the fields have rendered empty.
+  const once = useSubmitOnce(visible);
+  useEffect(() => once.release(), [burstAdded, once]);
   const titleRules = useSettingsStore(useShallow(s => s.titleRules));
   const kitchenEnabled = useSettingsStore(s => s.kitchenEnabled);
   const simpleTaskForm = useSettingsStore(s => s.simpleTaskForm);
@@ -1975,6 +1980,7 @@ export const QuickAddModal = React.memo(function QuickAddModal({
     : null;
 
   const createTask = (finalTitle: string) => {
+    if (!once.claim()) return;
     haptics.success();
     animateLayout();
     const baked = bakedFields(type, typeValues);
@@ -2128,14 +2134,15 @@ export const QuickAddModal = React.memo(function QuickAddModal({
   useEffect(() => setDoseCount(baseSteps?.count ?? 1), [doseBase]); // eslint-disable-line react-hooks/exhaustive-deps
   const shownDose = baseDose ? steppedDose(baseDose, doseCount) : null;
   const maxDoseCount = Math.max(MAX_DOSE_STEPS, baseSteps?.count ?? 1);
-  const addAsDose = async (dose: MedicationDose) => {
+  const addAsDose = async (dose: MedicationDose): Promise<boolean> => {
     haptics.tap();
-    if (!(await confirmWithinLimit(dose.name, new Date(), dose))) return;
-    if (!recordDose({ ...dose, asNeeded: true })) return;
+    if (!(await confirmWithinLimit(dose.name, new Date(), dose))) return false;
+    if (!recordDose({ ...dose, asNeeded: true })) return false;
     haptics.success();
     dismiss();
+    return true;
   };
-  const addAsEvent = async (text: string) => {
+  const addAsEvent = async (text: string): Promise<boolean> => {
     haptics.tap();
     const byId = new Map(people.map(p => [p.id, p]));
     // The same trailing clauses the event card reads. The calendar list is
@@ -2180,7 +2187,7 @@ export const QuickAddModal = React.memo(function QuickAddModal({
         "Couldn’t add the event",
         'Check that calendar access is on in Settings, then try again. The event is still here.'
       );
-      return;
+      return false;
     }
     if (draft.travelMode !== undefined || draft.arriveEarlyMinutes !== undefined || draft.travelOriginId !== undefined) {
       useSettingsStore.getState().setTravelEventPref(saved.id, {
@@ -2217,6 +2224,7 @@ export const QuickAddModal = React.memo(function QuickAddModal({
       useTaskStore.getState().checkBookEventTasks();
     }
     dismiss();
+    return true;
   };
 
   // Return on the title field. In iPhone Mirroring (`mirroringMode`) a
@@ -2254,8 +2262,8 @@ export const QuickAddModal = React.memo(function QuickAddModal({
 
   const handleAdd = () => {
     if (activePanel === 'link' && deferForLinkAnswer(savedLinks.saved, customLinkText, linkUrl, handleAdd)) return;
-    if (eventText !== null) { void addAsEvent(eventText); return; }
-    if (shownDose !== null) { void addAsDose(shownDose); return; }
+    if (eventText !== null) { void once.during(() => addAsEvent(eventText)); return; }
+    if (shownDose !== null) { void once.during(() => addAsDose(shownDose)); return; }
     const applySignature = confirmVisible ? `${rawMatchSignature}|${soleMentionCandidate?.id ?? ''}` : null;
     if (applySignature !== null && applySignature !== lastAppliedOnAdd.current) {
       lastAppliedOnAdd.current = applySignature;
@@ -2282,6 +2290,7 @@ export const QuickAddModal = React.memo(function QuickAddModal({
             text: 'Resume',
             style: 'default',
             onPress: () => {
+              if (!once.claim()) return;
               haptics.success();
               // The day typed here (or none) is the answer, so it replaces the
               // old one outright rather than keeping a stale past date.

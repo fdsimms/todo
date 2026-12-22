@@ -124,34 +124,34 @@ describe('isWidgetWorthy', () => {
 
 describe('toWidgetTask', () => {
   it('carries a daily target as its parts rather than as a rendered fraction', () => {
-    const row = toWidgetTask(makeTask({ targetCount: 8, progressCount: 3, targetUnit: 'glasses' }));
+    const row = toWidgetTask(makeTask({ targetCount: 8, progressCount: 3, targetUnit: 'glasses' }), []);
     expect(row.targetCount).toBe(8);
     expect(row.progressCount).toBe(3);
     expect(row.targetUnit).toBe('glasses');
   });
 
   it('leaves targetCount null on an ordinary task', () => {
-    expect(toWidgetTask(makeTask()).targetCount).toBeNull();
+    expect(toWidgetTask(makeTask(), []).targetCount).toBeNull();
   });
 
   it('carries the reminder as a stamp for the widget to format', () => {
     const reminderTime = new Date(2026, 7, 6, 17).toISOString();
-    expect(toWidgetTask(makeTask({ reminderTime })).reminderTime).toBe(reminderTime);
+    expect(toWidgetTask(makeTask({ reminderTime }), []).reminderTime).toBe(reminderTime);
   });
 
   it('marks the rows whose checkbox has to open the app', () => {
-    expect(toWidgetTask(makeTask()).needsApp).toBe(false);
-    expect(toWidgetTask(makeTask({ deliverableKind: 'text' })).needsApp).toBe(true);
+    expect(toWidgetTask(makeTask(), []).needsApp).toBe(false);
+    expect(toWidgetTask(makeTask({ deliverableKind: 'text' }), []).needsApp).toBe(true);
   });
 
   it('says why a row has to open the app', () => {
-    expect(toWidgetTask(makeTask()).needsAppReason).toBeNull();
-    expect(toWidgetTask(makeTask({ deliverableKind: 'text' })).needsAppReason).toBe('ask');
+    expect(toWidgetTask(makeTask(), []).needsAppReason).toBeNull();
+    expect(toWidgetTask(makeTask({ deliverableKind: 'text' }), []).needsAppReason).toBe('ask');
   });
 
   it('carries the question the watch can ask itself', () => {
-    expect(toWidgetTask(makeTask()).question).toBeNull();
-    expect(toWidgetTask(makeTask({ deliverableKind: 'yesno' })).question).toEqual({ kind: 'yesno', options: ['Yes', 'No'] });
+    expect(toWidgetTask(makeTask(), []).question).toBeNull();
+    expect(toWidgetTask(makeTask({ deliverableKind: 'yesno' }), []).question).toEqual({ kind: 'yesno', options: ['Yes', 'No'] });
   });
 
   describe('eventTitle', () => {
@@ -166,16 +166,16 @@ describe('toWidgetTask', () => {
     });
 
     it('carries the event a rule wrote the task for, title only', () => {
-      expect(toWidgetTask(eventTask, [evt]).eventTitle).toBe('Interview with Acme');
+      expect(toWidgetTask(eventTask, [], [evt]).eventTitle).toBe('Interview with Acme');
     });
 
     it('is null when the calendar was not read or the event has left it', () => {
-      expect(toWidgetTask(eventTask, null).eventTitle).toBeNull();
-      expect(toWidgetTask(eventTask, []).eventTitle).toBeNull();
+      expect(toWidgetTask(eventTask, [], null).eventTitle).toBeNull();
+      expect(toWidgetTask(eventTask, [], []).eventTitle).toBeNull();
     });
 
     it('is null on an ordinary task', () => {
-      expect(toWidgetTask(makeTask(), [evt]).eventTitle).toBeNull();
+      expect(toWidgetTask(makeTask(), [], [evt]).eventTitle).toBeNull();
     });
   });
 });
@@ -434,14 +434,14 @@ describe('buildUpcomingTasks', () => {
         { task: makeTask({ id: 'next-week' }), visibleAt: at(13, 0) },
       ],
       NOW,
-      staleAfter,
-    );
+      staleAfter, []
+    , []);
     expect(result.map(t => t.id)).toEqual(['afternoon', 'tomorrow']);
     expect(result[0].visibleAt).toBe(at(6, 15).toISOString());
   });
 
   it("drops a task getVisibleAt had no moment for, which it answers as now", () => {
-    const result = buildUpcomingTasks([{ task: makeTask(), visibleAt: new Date(NOW) }], NOW, staleAfter);
+    const result = buildUpcomingTasks([{ task: makeTask(), visibleAt: new Date(NOW) }], NOW, staleAfter, []);
     expect(result).toEqual([]);
   });
 
@@ -449,8 +449,8 @@ describe('buildUpcomingTasks', () => {
     const result = buildUpcomingTasks(
       [{ task: makeTask({ polarity: 'negative' }), visibleAt: at(6, 15) }],
       NOW,
-      staleAfter,
-    );
+      staleAfter, []
+    , []);
     expect(result).toEqual([]);
   });
 

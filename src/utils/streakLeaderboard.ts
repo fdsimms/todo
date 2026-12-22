@@ -20,8 +20,8 @@ import { baseCoinsFor } from './rewards';
 export const LEADERBOARD_SIZE = 10;
 
 /** Length of the live run times the task's worth, or 0 when it isn't ranked. */
-export function streakScore(task: Task, dayResetTime?: string): number {
-  return liveStreakCount(task, dayResetTime) * baseCoinsFor(task);
+export function streakScore(task: Task, tasks: readonly Task[], dayResetTime?: string): number {
+  return liveStreakCount(task, tasks, dayResetTime) * baseCoinsFor(task);
 }
 
 /**
@@ -36,7 +36,7 @@ export function rankStreaks(
 ): Task[] {
   return tasks
     .filter(t => !t.parentId && !t.completed && t.recurrenceType !== 'none')
-    .map(t => ({ t, score: streakScore(t, dayResetTime), run: liveStreakCount(t, dayResetTime) }))
+    .map(t => ({ t, score: streakScore(t, tasks, dayResetTime), run: liveStreakCount(t, tasks, dayResetTime) }))
     .filter(r => r.score > 0)
     .sort((a, b) =>
       b.score - a.score ||

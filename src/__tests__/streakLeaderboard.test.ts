@@ -51,7 +51,7 @@ describe('streakLeaderboard', () => {
   });
 
   it('scores an unrated task as an ordinary one', () => {
-    expect(streakScore(task({ difficulty: null }))).toBe(streakScore(task({ difficulty: 'normal' })));
+    expect(streakScore(task({ difficulty: null }), [])).toBe(streakScore(task({ difficulty: 'normal' }), []));
   });
 
   it('breaks score ties by run, then priority, then title', () => {
