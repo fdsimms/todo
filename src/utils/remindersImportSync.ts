@@ -42,7 +42,9 @@ import {
   taskTitleKeys,
   type HandledReminderIndex,
 } from './remindersImport';
-import { captureDraftFields, drainableReminderCaptures } from './reminderCaptures';
+import { useCategoryStore } from '../store/useCategoryStore';
+import { useProjectStore } from '../store/useProjectStore';
+import { captureDraftFields, drainableReminderCaptures, liveFiling } from './reminderCaptures';
 import type { ReminderCaptureFiling } from '../types';
 
 /**
@@ -374,12 +376,21 @@ function drainTargets(): DrainTarget[] {
   // already uses would be a coin toss between the two — the picker refuses it
   // (`captureListIds`), which is where that has to be enforced, since by the
   // time a drain reads the list it cannot tell which destination was meant.
+  const projects = useProjectStore.getState();
+  const categories = useCategoryStore.getState();
+  const tasks = useTaskStore.getState();
+  // A drain can run off the settings load, before these stores have loaded.
+  const targetsLeft = {
+    projectIds: projects.initialized ? projects.projects.map(p => p.id) : null,
+    categoryNames: categories.initialized ? categories.categories.map(c => c.name) : null,
+    tags: tasks.initialized ? tasks.allTags() : null,
+  };
   for (const capture of drainableReminderCaptures(reminderCaptures, { kitchenEnabled })) {
     targets.push({
       listId: capture.listId!,
       sink: 'task',
       deleteAfterImport: capture.deleteAfterImport,
-      filing: capture.filing,
+      filing: liveFiling(capture.filing, targetsLeft) ?? undefined,
     });
   }
   // Two-way replaces this leg rather than running beside it — see mirrorOnce.

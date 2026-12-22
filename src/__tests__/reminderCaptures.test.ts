@@ -244,16 +244,17 @@ describe('describeReminderCaptureFiling', () => {
       { kind: 'project', projectId: 'p1' }, { projectName: 'Wish List' }
     )).toBe('Project: Wish List');
     expect(describeReminderCaptureFiling({ kind: 'project', projectId: 'p1' }))
-      .toBe('Project (deleted)');
+      .toBe('Inbox (its project was deleted)');
     expect(describeReminderCaptureFiling(
       { kind: 'category', category: 'Home' }, { categoryName: 'Home' }
     )).toBe('Category: Home');
     expect(describeReminderCaptureFiling({ kind: 'category', category: 'Home' }))
-      .toBe('Category (deleted)');
+      .toBe('Inbox (its category was deleted)');
   });
 
   it('names a tag', () => {
-    expect(describeReminderCaptureFiling({ kind: 'tag', tag: 'errand' })).toBe('Tagged #errand');
+    expect(describeReminderCaptureFiling({ kind: 'tag', tag: 'errand' }, { tagName: 'errand' })).toBe('Tagged #errand');
+    expect(describeReminderCaptureFiling({ kind: 'tag', tag: 'errand' })).toBe('Inbox (its tag was deleted)');
   });
 });
 

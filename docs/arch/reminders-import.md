@@ -213,6 +213,9 @@ Five rules hold the rest of it in place:
   (`reminderCreatedAt` → `slotForHour`). That field is genuinely optional in EventKit, and the
   drain's own clock stands in when it is absent — named rather than hidden, because it is the best
   available answer rather than a good one. A capture can also be pinned to one meal.
+- **A capture whose category, project or tag was deleted files into the Inbox** (`liveFiling`, asked at
+  each drain). The capture itself isn't rewritten, so undoing the delete restores it, and Settings says
+  what went. A store that hasn't loaded yet counts as "still there".
 - **A filing never carries a date.** Filing is not scheduling: a capture into a running
   project is exactly the undated collection it is for, and dating it would put a sentence nobody
   has read onto Today. The schedule a reminder *does* imply still rides `pendingImport` as before,
