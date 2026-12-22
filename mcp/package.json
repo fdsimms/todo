@@ -9,7 +9,7 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.30.0",
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "better-sqlite3": "^13.0.3",
     "express": "^5.1.0",
     "express-rate-limit": "^8.7.0",

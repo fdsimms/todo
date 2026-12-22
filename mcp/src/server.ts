@@ -17,7 +17,7 @@
  * launched as a subprocess by a desktop client and can never be reached from a
  * phone. docs/arch/mcp-server.md has the reasoning.
  */
-import express, { type Request, type Response } from 'express';
+import express, { type NextFunction, type Request, type Response } from 'express';
 import { McpServer, type RegisteredTool } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { mcpAuthRouter, getOAuthProtectedResourceMetadataUrl } from '@modelcontextprotocol/sdk/server/auth/router.js';
@@ -5210,6 +5210,15 @@ function registerWriteTools(
 }
 
 /**
+ * Reads a JSON body. Goes on a route after the middleware that checks its token,
+ * never on the app, so a stranger's body is refused unread.
+ *
+ * Payloads are whole change sets, so the default 100kb limit is too small for a
+ * device catching up after a long offline stretch.
+ */
+const parseBody = express.json({ limit: '32mb' });
+
+/**
  * The two routes `httpSyncTransport` speaks to.
  *
  * Deliberately dumb, and deliberately not versioned: the payload is opaque and
@@ -5217,17 +5226,14 @@ function registerWriteTools(
  * to break. See syncStore.ts.
  */
 function mountSyncStore(app: express.Express, store: SyncStore): void {
-  const guard = (req: Request, res: Response): boolean => {
+  const guard = (req: Request, res: Response, next: NextFunction): void => {
     const verdict = authorize(req.header('authorization'), process.env.SYNC_AUTH_TOKEN);
-    if (verdict.ok) return true;
+    if (verdict.ok) return next();
     if (verdict.challenge) res.set('WWW-Authenticate', verdict.challenge);
     res.status(401).json({ error: verdict.reason });
-    return false;
   };
 
-  app.post('/sync/push', (req: Request, res: Response) => {
-    if (!guard(req, res)) return;
-
+  app.post('/sync/push', guard, parseBody, (req: Request, res: Response) => {
     const payload = (req.body as { payload?: unknown } | undefined)?.payload;
     if (typeof payload !== 'string' || payload === '') {
       res.status(400).json({ error: 'Expected a non-empty string payload.' });
@@ -5238,9 +5244,7 @@ function mountSyncStore(app: express.Express, store: SyncStore): void {
     res.status(204).end();
   });
 
-  app.get('/sync/pull', (req: Request, res: Response) => {
-    if (!guard(req, res)) return;
-
+  app.get('/sync/pull', guard, (req: Request, res: Response) => {
     const since = typeof req.query.since === 'string' ? req.query.since : null;
     res.json(store.pull(since));
   });
@@ -5380,9 +5384,9 @@ async function main(): Promise<void> {
   // OAuth rate limits key on the caller's address and would otherwise see
   // every request as coming from the proxy.
   app.set('trust proxy', 1);
-  // Payloads are whole change sets, so the default 100kb body limit is too
-  // small for a device catching up after a long offline stretch.
-  app.use(express.json({ limit: '32mb' }));
+  // No body parser here. A body is parsed per route, after its token is checked
+  // (see `parseBody`): parsed first, one 30 MB request from anybody took more
+  // memory than the machine has. `check-mcp-boot.js` checks the order.
 
   // Two services, one process, two tokens. They deploy together and share the
   // auth seam, which is why they are one package; they are addressed to
@@ -5462,7 +5466,7 @@ async function main(): Promise<void> {
     }
   };
 
-  app.post('/mcp', async (req: Request, res: Response) => {
+  const mcpGuard = (req: Request, res: Response, next: NextFunction): void => {
     const scope = scopeOf(req.header('authorization'));
     if (scope === null) {
       if (oauth) {
@@ -5475,7 +5479,11 @@ async function main(): Promise<void> {
       res.status(401).json({ error: verdict.reason });
       return;
     }
+    res.locals.scope = scope;
+    next();
+  };
 
+  app.post('/mcp', mcpGuard, parseBody, async (req: Request, res: Response) => {
     // Stateless: a transport per request, so there is no session table to
     // outlive a restart and nothing to clean up when a client goes away. No
     // tool, read or write, depends on anything from an earlier request, so
@@ -5483,7 +5491,7 @@ async function main(): Promise<void> {
     const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
     res.on('close', () => void transport.close());
 
-    await buildMcpServer(replica, scope).connect(transport);
+    await buildMcpServer(replica, res.locals.scope as AuthScope).connect(transport);
     await transport.handleRequest(req, res, req.body);
   });
 

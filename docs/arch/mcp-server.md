@@ -22,6 +22,7 @@ file is reference to read narrowly: `grep -n '^## ' docs/arch/mcp-server.md` is 
 - **No write tool that touches the person's data is registered outside the confirm guard.** A call without `apply` runs the write in a rolled-back transaction and returns `willDo`; only a second call carrying the single-use token for those exact arguments writes. `mcp/src/confirmWrites.ts`. The one exception is the server's own bookkeeping, kept apart from the replica: `record_audit` and `close_audit_findings` (still write-scoped). (§ Every write is previewed, and confirmed by the person, before it happens; § Content audits)
 - **Every write goes through the ledger and lands in Activity as `actor: 'agent'`**, and an undo is offered only while the record still matches the agent's "after". `withAgentLedger` (`mcp/src/agentLedger.ts`), `agentRevertPlan` (`src/utils/agentRevert.ts`). (§ Every agent write is in Activity, and a task write can be undone there)
 - **Every tool is classified in `mcp/src/toolAnnotations.ts`**; `toolAnnotations.test.ts` fails on one that isn't, because an unclassified tool reads as "may write". (§ Working as an agent's surface, not only a data API)
+- **No request body is read before its token is checked.** `parseBody` goes on a route after its guard, never on the app: parsed first, one 30 MB request from a stranger took more memory than the machine has. `scripts/check-mcp-boot.js` fails when a route answers broken JSON before it answers 401. (§ Phase 1: the payload store)
 - **The read credential never buys writing.** With `MCP_WRITE_TOKEN` unset the server is read-only, and a read-scoped request doesn't see write tools in `tools/list`. `scopeFor` (`mcp/src/auth.ts`). (§ Writes have their own token)
 - **Sync transports run one after another, each with its own cursors**, and relaying between them goes by arrival, never by stamp. `runSyncAll` (`src/utils/syncEngine.ts`). (§ Phase 1: the payload store)
 - **The payload store never parses a payload, its cursor never skips, and it prunes no sooner than 90 days.** Its token lives in the keychain and `syncServerUrl` stays off `SYNCED_SETTING_KEYS`. `mcp/src/syncStore.ts`. (§ Phase 1: the payload store)
@@ -503,8 +504,9 @@ samples, so `update_food_entry`, `delete_food_entry` and the rest still work on 
 
 Health rows written here reach the phone whatever its "Include health logs" switch says: the switch
 governs what the phone sends (`HEALTH_SYNC_TABLES` withholds pushes only), not what it accepts.
-The Activity entry for a mood check-in or a dose names the kind of record and not its content,
-since the Activity list is about the app and should not show somebody's health.
+The Activity entry for a mood check-in, a symptom, a dose or a medicine names the kind of record and
+not its content, since the Activity list is about the app and should not show somebody's health, and
+the list syncs through iCloud, which those records are withheld from (`privateLedgerTitles.test.ts`).
 
 **Journal entries and dreams have their own tools** (`mcp/src/journalTools.ts`:
 `list_journal_entries`, `log_journal_entry`, `update_journal_entry`, `delete_journal_entry`), through

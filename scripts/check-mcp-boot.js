@@ -10,6 +10,8 @@
  * counts as up (there is no health route, so it is a 404); the server's own
  * log is printed when it isn't.
  *
+ * It also checks that no route reads a request body before the token.
+ *
  * Needs `npm ci` and `npm ci --prefix mcp` first. Writes only to a temp dir.
  */
 const { spawn } = require('child_process');
@@ -51,13 +53,35 @@ function finish(ok, message) {
   process.exit(1);
 }
 
+/**
+ * The routes that parse a body from a caller with no token. Broken JSON tells
+ * the two apart: a route that checks the token first answers 401 without reading
+ * it, and one that parses first answers 400. Parsing first let anybody run the
+ * server out of memory with one large request.
+ */
+async function bodiesReadBeforeAuth() {
+  const early = [];
+  for (const path of ['/mcp', '/sync/push', '/no-such-route']) {
+    const res = await fetch(`http://127.0.0.1:${PORT}${path}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: '{',
+    });
+    if (res.status !== (path === '/no-such-route' ? 404 : 401)) early.push(`${path} (HTTP ${res.status})`);
+  }
+  return early;
+}
+
 (async () => {
   const started = Date.now();
   while (Date.now() - started < TIMEOUT_MS) {
     if (exited !== null) return finish(false, `the server exited (${exited}) before answering`);
     try {
       const res = await fetch(`http://127.0.0.1:${PORT}/`);
-      return finish(true, `the server answered HTTP ${res.status} after ${Date.now() - started}ms`);
+      const up = `the server answered HTTP ${res.status} after ${Date.now() - started}ms`;
+      const early = await bodiesReadBeforeAuth();
+      if (early.length > 0) return finish(false, `${early.join(', ')} read the body before checking the token`);
+      return finish(true, up);
     } catch {
       await new Promise(r => setTimeout(r, 250));
     }
