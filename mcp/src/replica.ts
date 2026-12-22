@@ -5516,7 +5516,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
           });
           taskCache = null;
         }
-        scaledTargets = plan.scaled.length + plan.spawned.filter(t => t.seriesDefaults !== null).length;
+        scaledTargets = plan.scaled.length + plan.spawned.filter(t => !t.parentId && t.seriesDefaults !== null).length;
       }
       settings.setVacationMode(false);
       return { on: false, hiddenTasks: wasHiding, hiddenCategories: categories, forgivenStreaks: forgiven.length, scaledTargets, endOnly: false };
@@ -7156,7 +7156,8 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
         freshPinnedOrder: 0,
         dayResetTime: useSettingsStore.getState().dayResetTime,
       });
-      db.dbUpdateTask(updated);
+      const unchecked = taskSkip.uncheckedForSkip(tasks().filter(t => t.parentId === id));
+      db.dbTransaction(() => [updated, ...unchecked].forEach(row => db.dbUpdateTask(row)));
       refresh();
       return updated;
     },

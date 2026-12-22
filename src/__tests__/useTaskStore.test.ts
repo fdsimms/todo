@@ -78,6 +78,7 @@ import {
   rescheduleAllReminders,
   cancelCompletionTimer,
   cancelQuotaNudges,
+  scheduleQuotaNudges,
   scheduleMedicationOkAgain,
   cancelMedicationOkAgain,
 } from '../utils/notifications';
@@ -127,6 +128,7 @@ jest.mock('../db/database', () => ({
   dbHasFoodLogEntries: jest.fn().mockReturnValue(false),
   dbTaskWasDeleted: jest.fn().mockReturnValue(false),
   dbSetSetting: jest.fn(),
+  ensureDatabaseReady: jest.fn(),
   dbGetAllTasks: jest.fn().mockReturnValue([]),
   dbGetTagRegistry: jest.fn().mockReturnValue([]),
   dbGetCategoryRegistry: jest.fn().mockReturnValue([]),
@@ -3936,6 +3938,33 @@ describe('uncompleteTask removing the successor', () => {
   });
 });
 
+describe('initialize after a sync', () => {
+  const reminderTime = new Date(2099, 0, 1, 9).toISOString();
+  const open = (id: string) => makeTask({ id, reminderTime });
+  const reload = (after: Task[], opts: Parameters<ReturnType<typeof useTaskStore.getState>['initialize']>[0]) => {
+    (dbGetAllTasks as jest.Mock).mockReturnValueOnce(after);
+    (cancelTaskReminder as jest.Mock).mockClear();
+    useTaskStore.getState().initialize(opts);
+    return (cancelTaskReminder as jest.Mock).mock.calls.map(c => c[0]).sort();
+  };
+  const applied = { taskIds: ['done', 'cleared'], changedTables: ['tasks'], changedSettingKeys: [], folded: true };
+
+  it('cancels the reminder of a task finished, deleted or cleared of it on another device', () => {
+    useTaskStore.setState({ initialized: true, tasks: ['done', 'deleted', 'cleared', 'kept'].map(open) });
+    const after = [
+      { ...open('done'), completed: true, completedAt: '2025-06-10T10:00:00.000Z' },
+      { ...open('cleared'), reminderTime: null },
+      open('kept'),
+    ];
+    expect(reload(after, { reload: true, applied })).toEqual(['cleared', 'deleted', 'done']);
+  });
+
+  it('cancels nothing when the database itself was swapped', () => {
+    useTaskStore.setState({ initialized: true, tasks: [open('real')] });
+    expect(reload([], { reload: true })).toEqual([]);
+  });
+});
+
 describe('uncompleteTask', () => {
   it('clears completed flag and completedAt', () => {
     useTaskStore.setState({
@@ -3945,6 +3974,21 @@ describe('uncompleteTask', () => {
     const task = useTaskStore.getState().tasks[0];
     expect(task.completed).toBe(false);
     expect(task.completedAt).toBeNull();
+  });
+
+  it('sets its reminder and nudges again, and undoing the reopen cancels them', () => {
+    const reminderTime = new Date(2099, 0, 1, 9).toISOString();
+    useTaskStore.setState({ tasks: [makeTask({ id: 't1', completed: true, completedAt: '2025-06-10T10:00:00.000Z', reminderTime, quotaReminders: true })] });
+    (scheduleTaskReminder as jest.Mock).mockClear();
+    (scheduleQuotaNudges as jest.Mock).mockClear();
+    useTaskStore.getState().uncompleteTask('t1');
+    expect(scheduleTaskReminder).toHaveBeenCalledWith(expect.objectContaining({ id: 't1', completed: false }));
+    expect(scheduleQuotaNudges).toHaveBeenCalledWith(expect.objectContaining({ id: 't1', completed: false }));
+    (cancelTaskReminder as jest.Mock).mockClear();
+    (cancelQuotaNudges as jest.Mock).mockClear();
+    useTaskStore.getState().undoLastAction();
+    expect(cancelTaskReminder).toHaveBeenCalledWith('t1');
+    expect(cancelQuotaNudges).toHaveBeenCalledWith('t1');
   });
 
   it('persists the change to the db', () => {
@@ -10923,6 +10967,23 @@ describe('skipNextRecurrence', () => {
     expect(new Date(updated.dueDate!).getTime()).toBeGreaterThan(new Date(task.dueDate!).getTime());
   });
 
+  it('unchecks the subtasks for the next occurrence, and undo checks them again', () => {
+    const task = makeTask({ id: 't1', recurrenceType: 'daily', recurrenceInterval: 1, dueDate: new Date(2025, 5, 10).toISOString() });
+    const sub = (id: string, completed: boolean) => makeTask({ id, parentId: 't1', completed, completedAt: completed ? new Date(2025, 5, 10, 9).toISOString() : null });
+    const done = () => useTaskStore.getState().tasks.filter(t => t.completed).map(t => t.id);
+    useTaskStore.setState({ tasks: [task, sub('s1', true), sub('s2', false)] });
+    useTaskStore.getState().skipNextRecurrence('t1');
+    expect(done()).toEqual([]);
+    useTaskStore.getState().undoLastAction();
+    expect(done()).toEqual(['s1']);
+
+    useTaskStore.getState().bulkSkipRecurrence(['t1']);
+    expect(done()).toEqual([]);
+    expect(useTaskStore.getState().lastAction?.label).toBe('1 task skipped');
+    useTaskStore.getState().undoLastAction();
+    expect(done()).toEqual(['s1']);
+  });
+
   it('offers an undo that puts the occurrence back', () => {
     const task = makeTask({
       id: 't1',
@@ -12702,8 +12763,9 @@ describe('bulkAddToGroup', () => {
       ],
       undoStack: [],
     });
-    useTaskStore.getState().bulkAddToGroup(['b', 'a', 'in'], 'g1');
     const byId = (id: string) => useTaskStore.getState().tasks.find(t => t.id === id)!;
+    const orderOfA = byId('a').sortOrder;
+    useTaskStore.getState().bulkAddToGroup(['b', 'a', 'in'], 'g1');
     expect(byId('b').groupId).toBe('g1');
     expect(byId('a').groupId).toBe('g1');
     expect(byId('b').sortOrder).toBeLessThan(byId('a').sortOrder);
@@ -12717,6 +12779,8 @@ describe('bulkAddToGroup', () => {
     expect(byId('a').category).toBe('Work');
     expect(byId('b').groupId).toBe('g2');
     expect(byId('in').groupId).toBe('g1');
+    // And where it was in its own list, not at the number it had in the stack.
+    expect(byId('a').sortOrder).toBe(orderOfA);
   });
 });
 
@@ -13512,6 +13576,12 @@ describe('bulkMarkMissed', () => {
     const tasks = useTaskStore.getState().tasks;
     expect(tasks.find(t => t.id === 'a')?.missedAt).not.toBeNull();
     expect(tasks.find(t => t.id === 'b')?.missedAt).not.toBeNull();
+  });
+
+  it('leaves one undo for the batch', () => {
+    useTaskStore.setState({ tasks: [recurring('a'), recurring('b')], undoStack: [] });
+    useTaskStore.getState().bulkMarkMissed(['a', 'b']);
+    expect(useTaskStore.getState().undoStack).toHaveLength(1);
   });
 
   it('runs its writes inside a single db transaction', () => {
@@ -17634,6 +17704,33 @@ describe('quota tasks', () => {
     });
   });
 
+  describe('rolloverQuotas: a target with subtasks', () => {
+    const stale = () => quota({ targetCount: 2, progressCount: 1, dueDate: new Date(2025, 5, 9, 12, 0, 0).toISOString() });
+    const sub = (parentId: string, over: Partial<Task> = {}) =>
+      makeTask({ id: 'fill', title: 'Fill the bottle', parentId, completed: true, completedAt: new Date(2025, 5, 9, 9).toISOString(), ...over });
+    const nextId = derivedId(spawnSeed.occurrence('water'));
+
+    it('carries them onto the next day unchecked', () => {
+      jest.setSystemTime(new Date(2025, 5, 10, 9, 0, 0));
+      useTaskStore.setState({ tasks: [stale(), sub('water')] });
+      useTaskStore.getState().rolloverQuotas();
+
+      const { tasks } = useTaskStore.getState();
+      expect(tasks.filter(t => t.parentId === nextId)).toEqual([
+        expect.objectContaining({ id: derivedId(spawnSeed.subtask(nextId, 'fill')), title: 'Fill the bottle', completed: false, completedAt: null }),
+      ]);
+      expect(tasks.find(t => t.id === 'fill')).toMatchObject({ parentId: 'water', completed: true });
+    });
+
+    it('adds none to a next day that synced in from another device', () => {
+      jest.setSystemTime(new Date(2025, 5, 10, 9, 0, 0));
+      const synced = quota({ id: nextId, previousOccurrenceId: 'water', dueDate: new Date(2025, 5, 10, 12, 0, 0).toISOString() });
+      useTaskStore.setState({ tasks: [stale(), sub('water'), synced] });
+      useTaskStore.getState().rolloverQuotas();
+      expect(useTaskStore.getState().tasks.filter(t => t.parentId === nextId)).toEqual([]);
+    });
+  });
+
   // A device back from days offline rolls over a row another device already
   // carried further. The successor it would spawn is a row that synced in
   // already completed, and writing it back open forks the habit.
@@ -18663,6 +18760,23 @@ describe('quota tasks', () => {
         const closed = useTaskStore.getState().tasks.find(t => t.id === 'eyes')!;
         expect(closed.completed).toBe(true);
         expect(closed.progressCount).toBe(5);
+      });
+
+      it('files a run from an earlier day under that day, so today still gets one', () => {
+        jest.setSystemTime(new Date(2025, 5, 11, 9, 30, 0));
+        useTaskStore.setState({ tasks: [run({ dueDate: new Date(2025, 5, 10, 12, 0, 0).toISOString(), progressCount: 5 })] });
+        useTaskStore.getState().sweepFinishedQuotaRuns();
+
+        const { tasks } = useTaskStore.getState();
+        expect(dayKeyOf(new Date(tasks.find(t => t.id === 'eyes')!.completedAt!))).toBe('2025-06-10');
+        expect(dayKeyOf(new Date(tasks.find(t => !t.completed)!.dueDate!))).toBe('2025-06-11');
+      });
+
+      it('leaves a run pushed to a later day alone', () => {
+        jest.setSystemTime(new Date(2025, 5, 10, 17, 0, 0));
+        useTaskStore.setState({ tasks: [run({ deferUntil: new Date(2025, 5, 12, 0, 0, 0).toISOString() })] });
+        useTaskStore.getState().sweepFinishedQuotaRuns();
+        expect(useTaskStore.getState().tasks.map(t => t.completed)).toEqual([false]);
       });
 
       it('leaves a plain quota to rolloverQuotas', () => {

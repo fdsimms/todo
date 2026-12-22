@@ -30,7 +30,10 @@ import {
 export interface QuotaRolloverPlan {
   /** Rows closed out, to be updated. */
   closed: Task[];
-  /** Rows that replace them, to be inserted (or updated where a row with the id exists). */
+  /**
+   * Rows that replace them, to be inserted (or updated where a row with the id
+   * exists), and those rows' subtasks, which follow their parent.
+   */
   spawned: Task[];
 }
 
@@ -253,6 +256,24 @@ export function planQuotaRollover(tasks: readonly Task[], endingVacation?: { sta
         : isRotationTask(row) ? rotationPartWeekPatch(row, 7 - away, todayStart)
         : partWeekPatch(row, 7 - away, todayStart);
       if (patch) spawned[spawned.length - 1] = { ...row, ...patch };
+    }
+    // The checklist belongs to the task, so it carries on unchecked, under the
+    // same derived ids buildCompletion gives a successor's.
+    const successorId = derivedId(spawnSeed.occurrence(task.id));
+    for (const sub of tasks) {
+      if (sub.parentId !== task.id) continue;
+      spawned.push({
+        ...sub,
+        id: derivedId(spawnSeed.subtask(successorId, sub.id)),
+        parentId: successorId,
+        completed: false,
+        completedAt: null,
+        missedAt: null,
+        doneByOtherAt: null,
+        autoScheduledAt: null,
+        createdAt: now,
+        seenAt: now,
+      });
     }
   }
 

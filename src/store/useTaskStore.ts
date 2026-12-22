@@ -583,7 +583,7 @@ import {
 import { leavePrepLine, openLeavePrep } from '../utils/leavePrep';
 import { describeDisruptions, disruptionHeadlines, journeyDisruptions } from '../utils/transitAlerts';
 import { carryClockTime, dateToHHMM, onLogicalDay } from '../utils/clockTime';
-import { reminderOnto as reminderOntoDay, skipPatch } from '../utils/taskSkip';
+import { reminderOnto as reminderOntoDay, skipPatch, uncheckedForSkip } from '../utils/taskSkip';
 import { datesAnchorStep, datesReconcile } from '../utils/taskDates';
 import { duplicateRows } from '../utils/taskDuplicate';
 import { useTransitStore } from './useTransitStore';
@@ -722,6 +722,23 @@ function resyncOkAgain(names: readonly string[]): void {
   }
 }
 
+/**
+ * Lets go of the reminders of tasks a sync closed, deleted or took the reminder
+ * off. Completing here cancels them, but a task finished on another device kept
+ * this one's until it fired: a rebuild schedules what is wanted and never
+ * blanket-cancels.
+ */
+function releaseRemindersSettledBySync(before: readonly Task[], after: Task[]): void {
+  for (const was of openTasksOf(before as Task[])) {
+    if (!was.reminderTime && !was.quotaReminders) continue;
+    const now = taskById(after, was.id);
+    if (now === was) continue;
+    const settled = !now || now.completed || now.archived;
+    if (was.reminderTime && (settled || !now.reminderTime)) cancelTaskReminder(was.id);
+    if (was.quotaReminders && (settled || !now.quotaReminders)) cancelQuotaNudges(was.id);
+  }
+}
+
 function writeSpawnedTask(row: Task, held: ReadonlySet<string>): void {
   if (held.has(row.id)) dbUpdateTask(row);
   else dbInsertTask(row);
@@ -748,7 +765,8 @@ function applyQuotaPlan({ closed, spawned: planned, scaled = [] }: QuotaRollover
   // device's rollover and synced in, and units may already be logged on it.
   // Writing the fresh row at a count of 0 over it, stamped later, took those
   // taps away on every device. The row as it stands is the one to keep.
-  const spawned = planned.filter(row => !held.has(row.id));
+  // A held successor's subtasks came with it, so none are added to it here.
+  const spawned = planned.filter(row => !held.has(row.id) && !(row.parentId && held.has(row.parentId)));
   const kept = new Set(planned.filter(row => held.has(row.id)).map(row => row.id));
   dbTransaction(() => {
     closed.forEach(row => dbUpdateTask(row));
@@ -4097,6 +4115,7 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
     part('Focus', () => useFocusStore.getState().initialize(tasks));
 
     if (read) {
+      const before = get().tasks;
       const loaded = { tasks, tagRegistry: dbGetTagRegistry(), initialized: true };
       // A delta is the rows already in memory with a few re-read, so the rows
       // the sync didn't write are passed over by identity and only the ones it
@@ -4106,6 +4125,9 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
       // and is not worth it for the reloads that get here (a database swap, a
       // restore, a fold).
       set(s => (read.delta ? keepUnchanged(s, loaded) : loaded));
+      // Only after a sync: any other reload may have swapped the database, and
+      // the rows it no longer has are still another database's.
+      if (opts?.reload && opts.applied) releaseRemindersSettledBySync(before, get().tasks);
     }
     // The device's timezone can have changed while the app was shut — a cold
     // start is the only chance to notice, since nothing runs while it's
@@ -5661,8 +5683,11 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
     // they were written and touches nothing the person logged by hand.
     const removedFood = task.logSavedMealId ? useFoodLogStore.getState().removeEntriesForTask(id) : [];
     dbUpdateTask(updated, task);
-    // Reopened, so a deadline it still carries is live again.
+    // Reopened, so a deadline it still carries is live again, and so is a
+    // reminder or nudge still ahead: completing it cancelled both.
     reconcileDeadlineEvent(updated);
+    if (updated.reminderTime) scheduleTaskReminder(updated);
+    if (updated.quotaReminders) scheduleQuotaNudges(updated);
     // The completion timer this task's own completion may have scheduled no
     // longer means anything once that completion is undone.
     cancelCompletionTimer(id);
@@ -5760,6 +5785,8 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
       redo: () => get().uncompleteTask(id),
       undo: () => {
         dbUpdateTask(original);
+        if (original.reminderTime) cancelTaskReminder(id);
+        if (original.quotaReminders) cancelQuotaNudges(id);
         removedDoses.forEach(log => useMedicationStore.getState().restoreLog(log));
         resyncOkAgain(removedDoses.map(l => l.name));
         if (takenBackCoins.length > 0) useRewardStore.getState().restoreEntries(takenBackCoins);
@@ -6565,6 +6592,9 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
     const { dayResetTime, activeHoursStart, activeHoursEnd } = useSettingsStore.getState();
     const todayStart = getCurrentDayStart();
     const now = new Date();
+    // The day the run is on: a run pushed to a later day hasn't happened yet,
+    // whatever its stored date says.
+    const runDayOf = (t: Task) => getTaskDayStart(new Date(getEffectiveTaskDate(t, dayResetTime)!), dayResetTime);
     const finished = get().tasks.filter(t => {
       if (t.quotaIntervalMinutes === null || !isQuotaTask(t)) return false;
       if (t.completed || t.archived) return false;
@@ -6573,7 +6603,7 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
       // supposed to happen.
       if (isWithheld(t)) return false;
       if (t.dueDate === null) return false;
-      const taskDay = getTaskDayStart(new Date(t.dueDate), dayResetTime);
+      const taskDay = runDayOf(t);
       // A run from an earlier day is over by definition, whatever the clock
       // says now — the app may simply have been closed since. Today's run is
       // over once its own span has closed.
@@ -6604,10 +6634,18 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
     //
     // neutral on a day the task's own category schedule didn't cover — see
     // #2201, isCategoryScheduledDay, and rolloverQuotas' own note above.
-    finished.forEach(t => get().completeTask(t.id, {
-      swept: true,
-      neutral: !isCategoryScheduledDay(t.category, getTaskDayStart(new Date(t.dueDate!), dayResetTime)),
-    }));
+    //
+    // A run from an earlier day is stamped at the end of that day, as
+    // sweepOvershootQuotas stamps its rows. Stamped now, it was filed under
+    // today and its successor landed on tomorrow, so today had no run.
+    finished.forEach(t => {
+      const day = runDayOf(t);
+      get().completeTask(t.id, {
+        swept: true,
+        neutral: !isCategoryScheduledDay(t.category, day),
+        ...(day < todayStart ? { completedAt: new Date(+addDays(day, 1) - 1).toISOString() } : {}),
+      });
+    });
   },
 
   deferTask(id, until) {
@@ -10835,7 +10873,10 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
     const patch = skipPatch(task, useSettingsStore.getState().dayResetTime);
     if (!patch) return;
     const snapshot = { ...task };
+    const unchecked = uncheckedForSkip(get().subtasksOf(id));
+    const checked = unchecked.map(sub => ({ ...taskById(get().tasks, sub.id)! }));
     get().updateTask(id, patch, SKIP_POSTPONE);
+    unchecked.forEach(sub => get().updateTask(sub.id, sub, SKIP_POSTPONE));
     // A skip rewrites the date, count, reminder and chain position in one go,
     // so the undo puts the whole row back rather than inverting each field.
     if (opts?.registerUndo === false) return;
@@ -10844,8 +10885,8 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
       // left on screen to put it back from: the bar is the way (see UndoBar).
       announce: true,
       label: 'Task skipped',
-      undo: () => get().updateTask(id, snapshot),
-      redo: redoRestoringRows([id]),
+      undo: () => [snapshot, ...checked].forEach(row => get().updateTask(row.id, row)),
+      redo: redoRestoringRows([id, ...checked.map(sub => sub.id)]),
     });
   },
 
@@ -11607,6 +11648,7 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
     const maxOrder = siblings.reduce((m, t) => Math.max(m, t.sortOrder), 0);
     const prevCategory = task.category;
     const prevGroupId = task.groupId;
+    const prevOrder = task.sortOrder;
     // No group row to read a category off (a stale id) means leave the task's
     // own alone — inheriting `null` from a stack that isn't there would just
     // be erasing the field.
@@ -11617,7 +11659,7 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
     });
     get().setLastAction({
       label: group ? `Added to ${group.title}` : 'Added to stack',
-      undo: () => get().updateTask(taskId, { groupId: prevGroupId, category: prevCategory }),
+      undo: () => get().updateTask(taskId, { groupId: prevGroupId, category: prevCategory, sortOrder: prevOrder }),
     });
   },
 
@@ -11628,14 +11670,14 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
     if (joining.length === 0) return;
     const historyBefore = get().undoStack;
     const group = useTaskGroupStore.getState().getGroupById(groupId);
-    const before = joining.map(t => ({ id: t.id, groupId: t.groupId, category: t.category }));
+    const before = joining.map(t => ({ id: t.id, groupId: t.groupId, category: t.category, sortOrder: t.sortOrder }));
     // One at a time so each lands after the last, in the order picked.
     for (const t of joining) get().addExistingToGroup(t.id, groupId);
     get().setLastAction({
       label: group
         ? `Added ${joining.length} to ${group.title}`
         : `Added ${joining.length} to a stack`,
-      undo: () => { for (const b of before) get().updateTask(b.id, { groupId: b.groupId, category: b.category }); },
+      undo: () => { for (const b of before) get().updateTask(b.id, { groupId: b.groupId, category: b.category, sortOrder: b.sortOrder }); },
     }, { replacing: historyBefore });
   },
 
@@ -11895,7 +11937,8 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
         useTaskGroupStore.getState().restoreGroup(group);
         undos.forEach(fn => fn());
         children.forEach(child => {
-          if (kept.has(child.id)) get().addExistingToGroup(child.id, groupId);
+          // Back where it was in the stack, not appended to its end.
+          if (kept.has(child.id)) get().updateTask(child.id, { groupId, category: child.category, sortOrder: child.sortOrder });
         });
       },
     }, { replacing: historyBefore });
@@ -12617,6 +12660,8 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
   // filtering here.
   bulkMarkMissed(ids) {
     if (ids.length === 0) return;
+    // As bulkCompleteTasks: the batch's one entry replaces each row's own.
+    const historyBefore = get().undoStack;
     const missedIds: string[] = [];
     dbTransaction(() => {
       ids.forEach(id => {
@@ -12630,7 +12675,7 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
       label: `${missedIds.length} task${missedIds.length === 1 ? '' : 's'} marked missed`,
       redo: () => get().bulkMarkMissed(ids),
       undo: () => missedIds.forEach(id => get().uncompleteTask(id)),
-    });
+    }, { replacing: historyBefore });
   },
 
   // Bulk equivalent of skipNextRecurrence. skipPatch refuses anything that
@@ -12642,10 +12687,12 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
       if (t && !t.completed && t.recurrenceType !== 'none') before.set(t.id, { ...t });
     });
     if (before.size === 0) return;
-    dbTransaction(() => {
-      before.forEach((_, id) => get().skipNextRecurrence(id, { registerUndo: false }));
-    });
     const n = before.size;
+    const skipping = [...before.keys()];
+    skipping.forEach(id => get().subtasksOf(id).filter(s => s.completed).forEach(s => before.set(s.id, { ...s })));
+    dbTransaction(() => {
+      skipping.forEach(id => get().skipNextRecurrence(id, { registerUndo: false }));
+    });
     get().setLastAction({
       announce: true,
       label: `${n} task${n === 1 ? '' : 's'} skipped`,

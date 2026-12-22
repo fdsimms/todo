@@ -291,6 +291,12 @@ describe('scheduleMoveUpdates', () => {
     expect(updates.deferUntil).toBeNull();
   });
 
+  it('keeps the day of the month a short month was clamped from', () => {
+    const clamped = anchored({ dueDate: at(2026, 2, 28).toISOString(), recurrenceType: 'monthly', recurrenceAnchorDay: 31 });
+    expect(scheduleMoveUpdates(clamped, at(2026, 2, 25)).recurrenceAnchorDay).toBe(31);
+    expect(scheduleMoveUpdates(clamped, at(2026, 2, 28)).recurrenceAnchorDay).toBe(31);
+  });
+
   it('only ever sets the anchor once', () => {
     // Pulling a second time must not re-anchor the grid onto the first pull's
     // day, which would rotate the schedule by the back door.
