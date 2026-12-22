@@ -12,6 +12,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { SheetModal } from './SheetModal';
+import { FactLines } from './FactLines';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { ThumbIcon } from './ThumbIcon';
 import { useShallow } from 'zustand/react/shallow';
@@ -27,10 +28,10 @@ import { useLeftoverStore } from '../store/useLeftoverStore';
 import { useSavedMealsStore } from '../store/useSavedMealsStore';
 import { useCurrentSavedMeals } from '../hooks/useCurrentSavedMeals';
 import { savedMealCalories } from '../utils/foodLog';
-import { rankRecipes, describeRecipe, cleanRecipeName, sharedRecipeNameKeys } from '../utils/recipeUtils';
+import { rankRecipes, recipeRowFacts, cleanRecipeName, sharedRecipeNameKeys } from '../utils/recipeUtils';
 import { recipeMap } from '../utils/recipeComponents';
 import { slotLabel } from '../utils/mealPlan';
-import { describeLeftover, liveFreshnessOf, liveLeftovers, mealTitleForLeftover } from '../utils/leftovers';
+import { leftoverFacts, liveFreshnessOf, liveLeftovers, mealTitleForLeftover } from '../utils/leftovers';
 // The colour ladder lives with the card that established it rather than in
 // utils/leftovers, which is deliberately store- and theme-free so jest's node
 // env can reach it without loading a renderer.
@@ -505,18 +506,17 @@ export function RecipePickerSheet({ visible, dayKey, dayLabel, defaultSlot, forc
                         onPress={() => (pickedId ? unpick(pickedId) : pickLeftover(leftover))}
                         activeOpacity={interaction.activeOpacity}
                         accessibilityRole="button"
+                        accessibilityState={{ selected: !!pickedId }}
                         accessibilityLabel={pickedId
                           ? `Remove ${leftover.title} from ${slotLabel(slot)}`
-                          : `Plan ${leftover.title}. ${describeLeftover(leftover)}`}
+                          : `Plan ${leftover.title}. ${leftoverFacts(leftover).join(', ')}`}
                       >
                         <View style={[styles.rowIcon, { backgroundColor: colors.bgTertiary }]}>
                           <Ionicons name="snow-outline" size={16} color={tint} />
                         </View>
                         <View style={styles.rowInfo}>
                           <Text style={styles.rowName} numberOfLines={1}>{leftover.title}</Text>
-                          <Text style={[styles.rowHint, { color: tint }]} numberOfLines={1}>
-                            {describeLeftover(leftover)}
-                          </Text>
+                          <FactLines style={[styles.rowHint, { color: tint }]} facts={leftoverFacts(leftover)} />
                         </View>
                         {pickedId
                           ? <Ionicons name="checkmark-circle" size={16} color={colors.accent} />
@@ -538,7 +538,10 @@ export function RecipePickerSheet({ visible, dayKey, dayLabel, defaultSlot, forc
                 {savedShown.map((meal, idx) => {
                   const pickedId = pickedThisSlot.get(`t:${meal.name.toLowerCase()}`);
                   const calories = savedMealCalories(meal.items);
-                  const meta = `${meal.items.length} ${meal.items.length === 1 ? 'item' : 'items'}${calories !== null ? ` · ${calories} cal` : ''}`;
+                  const facts = [
+                    `${meal.items.length} ${meal.items.length === 1 ? 'item' : 'items'}`,
+                    ...(calories !== null ? [`${calories} cal`] : []),
+                  ];
                   return (
                     <React.Fragment key={meal.id}>
                       {idx > 0 && <View style={styles.inlineSep} />}
@@ -547,16 +550,17 @@ export function RecipePickerSheet({ visible, dayKey, dayLabel, defaultSlot, forc
                         onPress={() => (pickedId ? unpick(pickedId) : pick(null, meal.name))}
                         activeOpacity={interaction.activeOpacity}
                         accessibilityRole="button"
+                        accessibilityState={{ selected: !!pickedId }}
                         accessibilityLabel={pickedId
                           ? `Remove ${meal.name} from ${slotLabel(slot)}`
-                          : `Plan ${meal.name}. Saved meal, ${meta}`}
+                          : `Plan ${meal.name}. Saved meal, ${facts.join(', ')}`}
                       >
                         <View style={[styles.rowIcon, { backgroundColor: colors.bgTertiary }]}>
                           <Ionicons name="nutrition-outline" size={16} color={colors.textSecondary} />
                         </View>
                         <View style={styles.rowInfo}>
                           <Text style={styles.rowName} numberOfLines={1}>{meal.name}</Text>
-                          <Text style={styles.rowHint} numberOfLines={1}>{meta}</Text>
+                          <FactLines style={styles.rowHint} facts={facts} />
                         </View>
                         {pickedId
                           ? <Ionicons name="checkmark-circle" size={16} color={colors.accent} />
@@ -597,16 +601,17 @@ export function RecipePickerSheet({ visible, dayKey, dayLabel, defaultSlot, forc
                       onPress={() => (pickedId ? unpick(pickedId) : pick(recipe.id, recipe.name))}
                       activeOpacity={interaction.activeOpacity}
                       accessibilityRole="button"
+                      accessibilityState={{ selected: !!pickedId }}
                       accessibilityLabel={pickedId
                         ? `Remove ${recipe.name} from ${slotLabel(slot)}`
-                        : `Plan ${recipe.name}. ${describeRecipe(recipe, null, { sharedName: sharedNames.has(recipe.nameKey), recipesById: libraryById })}`}
+                        : `Plan ${recipe.name}. ${recipeRowFacts(recipe, null, { sharedName: sharedNames.has(recipe.nameKey), recipesById: libraryById }).join(', ')}`}
                     >
                       <View style={[styles.rowIcon, { backgroundColor: colors.accentSubtle }]}>
                         <Ionicons name="restaurant-outline" size={16} color={colors.accent} />
                       </View>
                       <View style={styles.rowInfo}>
                         <Text style={styles.rowName} numberOfLines={1}>{recipe.name}</Text>
-                        <Text style={styles.rowHint} numberOfLines={1}>{describeRecipe(recipe, null, { sharedName: sharedNames.has(recipe.nameKey), recipesById: libraryById })}</Text>
+                        <FactLines style={styles.rowHint} facts={recipeRowFacts(recipe, null, { sharedName: sharedNames.has(recipe.nameKey), recipesById: libraryById })} />
                       </View>
                       {pickedId
                         ? <Ionicons name="checkmark-circle" size={16} color={colors.accent} />
@@ -620,7 +625,7 @@ export function RecipePickerSheet({ visible, dayKey, dayLabel, defaultSlot, forc
                 the whole box. */}
             {!!shelves && shelves.total > matches.length && (
               <Text style={styles.moreNote}>
-                {matches.length} of {shelves.total} recipes · search for more
+                Showing {matches.length} of {shelves.total} recipes. Search for more.
               </Text>
             )}
           </ScrollView>

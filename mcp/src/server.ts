@@ -100,6 +100,7 @@ import { DEFAULT_HELP_LIMIT, appHelp } from './helpTools';
 import { DEFAULT_SUGGESTION_LIMIT, unusedFeatures } from './adoptionTools';
 import { SERVER_INSTRUCTIONS } from './instructions';
 import { annotationsFor } from './toolAnnotations';
+import { unknownArgsProblem } from './unknownArgs';
 import { createConfirmTokens, describeEffects, pinNow, previewAgain, withBatchId, type ConfirmTokens } from './confirmWrites';
 import { confirmByElicitation } from './elicitConfirm';
 import type { AgentLedgerEntry } from './agentLedger';
@@ -357,6 +358,20 @@ export function buildMcpServer(replica: Replica, scope: AuthScope = 'read'): Mcp
     const annotations = annotationsFor(String(args[0]));
     if (Object.keys(annotations).length > 0) tool.update({ annotations, title: annotations.title });
     return tool;
+  };
+
+  // Refuse an argument the tool doesn't take instead of dropping it. The SDK
+  // parses arguments in this one (private) method, so it is the only place that
+  // sees both what was sent and what survived. check-mcp-boot.js calls a
+  // tool with one, so an SDK upgrade that renames the method fails CI.
+  type Validate = (tool: { inputSchema?: { shape?: object } }, args: unknown, name: string) => Promise<unknown>;
+  const sdk = server as unknown as { validateToolInput: Validate };
+  const validate = sdk.validateToolInput.bind(server);
+  sdk.validateToolInput = async (tool, args, name) => {
+    const parsed = await validate(tool, args, name);
+    const problem = unknownArgsProblem(name, args, parsed, Object.keys(tool.inputSchema?.shape ?? {}));
+    if (problem) throw new Error(problem);
+    return parsed;
   };
 
   // Every handler refreshes first. The replica caches reads for the length of a
@@ -1586,6 +1601,8 @@ export function buildMcpServer(replica: Replica, scope: AuthScope = 'read'): Mcp
         const { apply: _a, confirmToken: _c, willDo: _w, ...given } = (raw ?? {}) as Record<string, unknown>;
         const parsed = z.object(target.shape).safeParse(given);
         if (!parsed.success) return json({ error: `Those are not valid arguments for ${tool}: ${parsed.error.issues.map(i => `${i.path.join('.') || 'arguments'}: ${i.message}`).join('; ')}` });
+        const unknown = unknownArgsProblem(tool, given, parsed.data, Object.keys(target.shape));
+        if (unknown) return json({ error: unknown });
         return preview(tool, pinNow(parsed.data as Record<string, unknown>, target.pinned, new Date().toISOString()), target.cb, extra);
       },
     );
@@ -3059,7 +3076,7 @@ function registerWriteTools(
 
   server.tool(
     'delete_category',
-    'Delete a task category. Its tasks and stacks move to moveTo (a category from list_categories), or with uncategorize: true they are left with none, which puts them in the loose block at the top of Today. A category holding open tasks is refused until you choose one. Every automation that filed under it, and the calendar-events section if it was filed there, is re-pointed to moveTo (or to none) so nothing keeps naming a deleted category. This cannot be undone from here, and Activity lists it as a record. Prefer moveTo, and preview first: the preview names every automation affected.',
+    'Delete a task category. Its tasks and stacks move to moveTo (a category from list_categories), or with uncategorize: true they are left with none, which puts them in the loose block at the top of Today. A category holding open tasks is refused until you choose one. Every automation, rule, project default and follow-up that filed under it, and the calendar-events section if it was filed there, is re-pointed to moveTo (or to none) so nothing keeps naming a deleted category. This cannot be undone from here, and Activity lists it as a record. Prefer moveTo, and preview first: the preview names every automation affected.',
     {
       name: z.string().min(1).describe('The category to delete, by name from list_categories.'),
       moveTo: z.string().nullable().optional().describe('The category its tasks and stacks go to.'),
@@ -3720,7 +3737,7 @@ function registerWriteTools(
 
   server.tool(
     'delete_tag',
-    'Delete a tag: take it off every task that has it and out of the tag list, as the Tags screen does. The tasks themselves stay. To take a tag off some tasks only, use batch_update_tasks with their tags.',
+    'Delete a tag: take it off every task that has it and out of the tag list, as the Tags screen does. The tasks themselves stay, and stacks, follow-ups, title rules and automations stop adding it. To take a tag off some tasks only, use batch_update_tasks with their tags.',
     { tag: z.string().min(1) },
     async ({ tag }) => {
       try {

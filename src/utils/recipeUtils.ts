@@ -1,4 +1,5 @@
 import type { GroceryItem, ItemProduct, ItemSubLink, Recipe, RecipeIngredient, RecipeMealType, RecipePrepTask, RecipeSortOption, RecipeStep, RecipeVote } from '../types';
+import { factLines } from './factLines';
 import { MAX_STEP_TIMER_SECONDS, MIN_STEP_TIMER_SECONDS } from './stepTimers';
 import {
   RECIPE_CHOICE_GROUP_MAX_LENGTH,
@@ -29,7 +30,7 @@ import { blankChoices } from './blankPicker';
 import { recipeBlanksIn } from './recipeBlanks';
 import { resolvePluralKey } from './groceryPlural';
 import { standingSwapMap, type StandingSwapMap } from './standingSwaps';
-import { formatDuration } from './effort';
+import { formatDuration, formatSpelledDuration } from './effort';
 import {
   countChoiceAware,
   describeComponents,
@@ -668,8 +669,8 @@ export function formatServings(recipe: Recipe): string | null {
  * substitute link — which is user-authored, not a guess — from reading like
  * one anyway: a coverage number that can't be taken apart is indistinguishable
  * from the deleted `likelyItemIds` bucket's kind of invention, however honest
- * its inputs are. See `describeRecipe` and `describePantryCoverage`, which
- * both render the two as separate clauses rather than summing them.
+ * its inputs are. See `recipeFacts` and `pantryCoverageFacts`, which
+ * both give the two a line each rather than summing them.
  */
 export interface LikelyInPantryCount {
   probablyHave: number;
@@ -677,118 +678,93 @@ export interface LikelyInPantryCount {
   /**
    * The ingredient lines these were counted against, components included
    * (`PantryCoverage.total`). Set by the counters below; optional so a caller
-   * that builds the shape by hand needn't know it. Only `describeRecipeRow`
-   * reads it, for "6/13": the recipe's own line count would be the wrong
+   * that builds the shape by hand needn't know it. Only `recipeRowFacts`
+   * reads it, for "6 of 13": the recipe's own line count would be the wrong
    * denominator, since `probablyHave` counts what its components bring too.
    */
   total?: number;
 }
 
-/**
- * "Breakfast · 8 ingredients · 1 component · 6 likely in pantry · 1 with a
- * substitute · serves 4-6 · NYT Cooking" — the recipe row's subtitle.
- * `likelyInPantry` is optional and each clause is omitted independently on a
- * falsy count, rather than ever rendering "0 likely in pantry" — see
- * `countLikelyInPantry`. The meal type leads, ahead of the ingredient count,
- * since it's the fact someone scanning the list is most likely browsing by
- * (see RecipeMealType).
- *
- * The ingredient count is the recipe's *own* lines, never the flattened total,
- * because it has to agree with the list the detail screen puts on screen right
- * under it. What the component clause is for is saying there's more: "3
- * ingredients" alone would read as the whole shop for a dish that's mostly its
- * parts. A caller with the library passes `recipesById`, and
- * the clause then says how many ingredients the components bring.
- *
- * `sharedName` moves the attribution to the front, for a recipe whose name
- * another recipe also has (`sharedRecipeNameKeys`). Two cookbooks can each hold
- * a "Lentil Soup", and in a one-line row the attribution at the end is the
- * clause a long subtitle truncates, so the one thing telling the two rows apart
- * was the part cut off. Every other recipe keeps the usual order.
- */
-export function describeRecipe(
-  recipe: Recipe,
-  likelyInPantry?: LikelyInPantryCount | null,
-  options: { sharedName?: boolean; recipesById?: ReadonlyMap<string, Recipe> } = {},
-): string {
-  // Choice-aware, so "serrano or jalapeño" reads as the one pepper a meal of
-  // this actually buys — see countChoiceAware.
-  const count = countChoiceAware(recipe.ingredients);
-  const parts: string[] = [];
-  if (recipe.mealType) parts.push(RECIPE_MEAL_TYPE_LABELS[recipe.mealType]);
-  parts.push(count === 1 ? '1 ingredient' : `${count} ingredients`);
-  const components = describeComponents(recipe, options.recipesById);
-  if (components) parts.push(components);
-  if (likelyInPantry?.probablyHave) {
-    parts.push(likelyInPantry.probablyHave === 1 ? '1 likely in pantry' : `${likelyInPantry.probablyHave} likely in pantry`);
-  }
-  if (likelyInPantry?.viaSubstitute) {
-    parts.push(likelyInPantry.viaSubstitute === 1 ? '1 with a substitute' : `${likelyInPantry.viaSubstitute} with a substitute`);
-  }
+/** "Serves 4 in 45 min", or whichever half is known. */
+function servesLine(recipe: Recipe): string | null {
   const servings = formatServings(recipe);
-  if (servings) parts.push(`serves ${servings}`);
-  if (recipe.recipeYield) parts.push(`makes ${recipe.recipeYield}`);
-  const total = totalMinutes(recipe);
-  if (total) parts.push(formatDuration(total));
-  const attribution = describeAttribution(recipe);
-  if (attribution) {
-    if (options.sharedName) parts.unshift(attribution);
-    else parts.push(attribution);
-  }
-  return parts.join(' · ');
+  const minutes = totalMinutes(recipe);
+  if (servings) return minutes ? `serves ${servings} in ${formatSpelledDuration(minutes)}` : `serves ${servings}`;
+  return minutes ? `takes ${formatSpelledDuration(minutes)}` : null;
 }
 
 /**
- * The Recipes list row's subtitle: "6/13 likely in pantry · 25m · NYT Cooking".
- * `describeRecipe` is the fuller line the detail screen and the pickers keep;
- * this one is cut to what survives a single line beside four icon buttons.
+ * What the recipe page says under the name, a line each: "Breakfast",
+ * "8 ingredients", "1 component", "6 likely in pantry", "1 with a substitute",
+ * "Serves 4-6 in 45 min", "NYT Cooking". `likelyInPantry` is optional and each
+ * line is omitted independently on a falsy count, rather than ever rendering
+ * "0 likely in pantry" — see `countLikelyInPantry`. A list row uses the shorter
+ * `recipeRowFacts`.
  *
- * - **No meal type.** The list is already sectioned by it, and a flat or
- *   searched list is one the person chose to look at as a whole.
- * - **No servings or yield.** A recipe scales, so neither is a fact about the
- *   dish.
+ * The ingredient count is the recipe's *own* lines, never the flattened total,
+ * because it has to agree with the list the page puts right under it. What the
+ * component line is for is saying there's more: "3 ingredients" alone would
+ * read as the whole shop for a dish that's mostly its parts. A caller with the
+ * library passes `recipesById`, and the line then says how many ingredients the
+ * components bring.
+ */
+export function recipeFacts(
+  recipe: Recipe,
+  likelyInPantry?: LikelyInPantryCount | null,
+  options: { recipesById?: ReadonlyMap<string, Recipe> } = {},
+): string[] {
+  // Choice-aware, so "serrano or jalapeño" reads as the one pepper a meal of
+  // this actually buys — see countChoiceAware.
+  const count = countChoiceAware(recipe.ingredients);
+  return factLines([
+    recipe.mealType && RECIPE_MEAL_TYPE_LABELS[recipe.mealType],
+    count === 1 ? '1 ingredient' : `${count} ingredients`,
+    describeComponents(recipe, options.recipesById),
+    !!likelyInPantry?.probablyHave && `${likelyInPantry.probablyHave} likely in pantry`,
+    !!likelyInPantry?.viaSubstitute && `${likelyInPantry.viaSubstitute} with a substitute`,
+    servesLine(recipe),
+    recipe.recipeYield && `makes ${recipe.recipeYield}`,
+    describeAttribution(recipe),
+  ]);
+}
+
+/**
+ * A recipe's lines in any list or picker: "Serves 4 in 45 min" then "6 of 13
+ * likely in pantry". `recipeFacts` is the fuller set the recipe page keeps; a
+ * row is two or three lines, so it says less.
+ *
+ * - **No meal type, yield, substitutes or source.** The recipe page has them.
+ *   The exception is a recipe whose name another one has (`sharedName`, from
+ *   `sharedRecipeNameKeys`): two cookbooks can each hold a "Lentil Soup", and
+ *   the source is then what tells the rows apart, so it leads.
  * - **The pantry fraction replaces the ingredient count** when the pantry guess
  *   has anything to say, and the count stays as the fallback so a recipe with no
- *   pantry match never reads "0/11". The denominator is the count's own
+ *   pantry match never reads "0 of 11". The total is the count's own
  *   (`LikelyInPantryCount.total`, components included), so a composed recipe can
- *   never read "7/5". "likely" stays: the pantry is a guess, and "6/13 in
- *   pantry" claims more than it knows.
- * - **A substitute is still its own trailing clause**, never added into the
+ *   never read "7 of 5". "likely" stays: the pantry is a guess, and "6 of 13 in
+ *   pantry" claims more than it knows. A substitute is never added into the
  *   fraction (#1568, see `LikelyInPantryCount`).
- *
- * `sharedName` moves the attribution to the front, as in `describeRecipe`.
  */
-export function describeRecipeRow(
+export function recipeRowFacts(
   recipe: Recipe,
   likelyInPantry?: LikelyInPantryCount | null,
   options: { sharedName?: boolean; recipesById?: ReadonlyMap<string, Recipe> } = {},
-): string {
+): string[] {
   const count = countChoiceAware(recipe.ingredients);
-  const parts: string[] = [];
   const total = likelyInPantry?.total;
-  if (likelyInPantry?.probablyHave && total) {
-    parts.push(`${likelyInPantry.probablyHave}/${total} likely in pantry`);
-  } else {
-    parts.push(count === 1 ? '1 ingredient' : `${count} ingredients`);
-  }
-  if (likelyInPantry?.viaSubstitute) {
-    parts.push(likelyInPantry.viaSubstitute === 1 ? '1 with a substitute' : `${likelyInPantry.viaSubstitute} with a substitute`);
-  }
-  const minutes = totalMinutes(recipe);
-  if (minutes) parts.push(formatDuration(minutes));
-  const components = describeComponents(recipe, options.recipesById);
-  if (components) parts.push(components);
-  const attribution = describeAttribution(recipe);
-  if (attribution) {
-    if (options.sharedName) parts.unshift(attribution);
-    else parts.push(attribution);
-  }
-  return parts.join(' · ');
+  return factLines([
+    options.sharedName && describeAttribution(recipe),
+    servesLine(recipe),
+    likelyInPantry?.probablyHave && total
+      ? `${likelyInPantry.probablyHave} of ${total} likely in pantry`
+      : count === 1 ? '1 ingredient' : `${count} ingredients`,
+    describeComponents(recipe, options.recipesById),
+  ]);
 }
 
 /**
  * The name keys more than one recipe has: two cookbooks' "Lentil Soup", or a
- * bookless one beside a book's. What `describeRecipe`'s `sharedName` is asked
+ * bookless one beside a book's. What `recipeFacts`'s `sharedName` is asked
  * of, computed once over the whole box rather than per row, and over the whole
  * box rather than a filtered list, since the other recipe of that name being
  * filtered out of view doesn't make this row's name any less ambiguous.
@@ -952,7 +928,7 @@ export interface PantryCoverage {
  * this already" — built on the same `plannedIngredientsForRecipe` +
  * `classifyPlanned` pass `countLikelyInPantry` already reduces to a count,
  * kept here as a shape a suggestion row can render directly (see
- * `describePantryCoverage` and `SuggestMealsSheet`).
+ * `pantryCoverageFacts` and `SuggestMealsSheet`).
  *
  * `recipesById` folds a composed recipe's components in, same as
  * `countLikelyInPantry` — a dish that's mostly its parts must not read as
@@ -1062,14 +1038,12 @@ function coverageWithLookups(
  * front of it — same shape `describeShops` uses for a trailing
  * negative-evidence clause.
  */
-export function describePantryCoverage(coverage: PantryCoverage): string | null {
-  if (coverage.total === 0) return null;
+export function pantryCoverageFacts(coverage: PantryCoverage): string[] {
+  if (coverage.total === 0) return [];
   const base = coverage.catalogMatches === 0
     ? 'None of these have been on your list yet'
-    : `${coverage.probablyHave}/${coverage.total} likely on hand`;
-  if (coverage.viaSubstitute === 0) return base;
-  const clause = coverage.viaSubstitute === 1 ? '1 with a substitute' : `${coverage.viaSubstitute} with a substitute`;
-  return `${base} · ${clause}`;
+    : `${coverage.probablyHave} of ${coverage.total} likely on hand`;
+  return coverage.viaSubstitute === 0 ? [base] : [base, `${coverage.viaSubstitute} with a substitute`];
 }
 
 /**
@@ -1484,10 +1458,10 @@ export function rankRecipes(query: string, recipes: readonly Recipe[]): Recipe[]
  * cooks it, and one slow evening shouldn't rewrite it.
  */
 /**
- * Prep + cook, whenever either is set — the number `describeRecipe` shows
+ * Prep + cook, whenever either is set — the number `recipeFacts` shows
  * next to the ingredient count. Null only when neither field has ever been
  * given a value; once one has, the other's absence reads as 0 rather than
- * making the total unknowable, the same rule `describeRecipe`'s `servings`
+ * making the total unknowable, the same rule `recipeFacts`'s `servings`
  * clause already applies to a servings-less yield.
  */
 export function totalMinutes(recipe: Pick<Recipe, 'prepMinutes' | 'estimatedMinutes'>): number | null {
@@ -1553,12 +1527,12 @@ export function avgPrepMinutes(recipe: Pick<Recipe, 'prepTimeCount' | 'totalPrep
 }
 
 /**
- * "Est. 25m · took 32m last time" / "Est. 25m · avg 30m over 4 cooks" — the
- * line that puts a recipe's static estimate next to what cooking it has
+ * "Est. 25m", "Took 32m last time", "Average 30m over 4 cooks" — the
+ * lines that put a recipe's static estimate next to what cooking it has
  * actually taken, so the two can be compared rather than the estimate just
  * being trusted forever. Empty when there's nothing to say yet.
  */
-export function describeCookTime(recipe: Recipe): string {
+export function cookTimeFacts(recipe: Recipe): string[] {
   const parts: string[] = [];
   if (recipe.estimatedMinutes) parts.push(`Est. ${formatDuration(recipe.estimatedMinutes)}`);
   if (recipe.lastCookMinutes != null) {
@@ -1568,13 +1542,13 @@ export function describeCookTime(recipe: Recipe): string {
   }
   const avg = avgCookMinutes(recipe);
   if (avg != null && recipe.cookTimeCount > 1) {
-    parts.push(`avg ${formatDuration(avg)} over ${recipe.cookTimeCount} cooks`);
+    parts.push(`average ${formatDuration(avg)} over ${recipe.cookTimeCount} cooks`);
   }
-  return parts.join(' · ');
+  return factLines(parts);
 }
 
-/** The prep-timer counterpart of `describeCookTime`. */
-export function describePrepTime(recipe: Recipe): string {
+/** The prep-timer counterpart of `cookTimeFacts`. */
+export function prepTimeFacts(recipe: Recipe): string[] {
   const parts: string[] = [];
   if (recipe.prepMinutes) parts.push(`Est. ${formatDuration(recipe.prepMinutes)}`);
   if (recipe.lastPrepMinutes != null) {
@@ -1584,9 +1558,9 @@ export function describePrepTime(recipe: Recipe): string {
   }
   const avg = avgPrepMinutes(recipe);
   if (avg != null && recipe.prepTimeCount > 1) {
-    parts.push(`avg ${formatDuration(avg)} over ${recipe.prepTimeCount} preps`);
+    parts.push(`average ${formatDuration(avg)} over ${recipe.prepTimeCount} preps`);
   }
-  return parts.join(' · ');
+  return factLines(parts);
 }
 
 /**
@@ -1799,12 +1773,20 @@ export function resolveRecipeMealTypeDrop(
   return { mealTypeUpdates, settled: flattenRecipeMealTypeSections(groupRecipesByMealType(updatedRecipes)) };
 }
 
-/** "Cooked once" / "Cooked 4× · last on Jul 12" — empty when never cooked. */
+/** "Cooked once" / "Cooked 4 times" — empty when never cooked. */
 export function describeCookHistory(recipe: Recipe): string {
   if (recipe.cookCount === 0) return '';
-  const times = recipe.cookCount === 1 ? 'once' : `${recipe.cookCount}×`;
-  if (!recipe.lastCookedAt) return `Cooked ${times}`;
-  return `Cooked ${times} · last on ${format(new Date(recipe.lastCookedAt), 'MMM d')}`;
+  return recipe.cookCount === 1 ? 'Cooked once' : `Cooked ${recipe.cookCount} times`;
+}
+
+/**
+ * "Last cooked Jul 12", for a list that is choosing what to cook next, where
+ * how long ago matters more than how often. Falls back to the count when no day
+ * was kept.
+ */
+export function describeLastCooked(recipe: Recipe): string {
+  if (recipe.cookCount === 0 || !recipe.lastCookedAt) return describeCookHistory(recipe);
+  return `Last cooked ${format(new Date(recipe.lastCookedAt), 'MMM d')}`;
 }
 
 const DAY_MS = 86_400_000;
@@ -2163,7 +2145,7 @@ export function recipeHasPrepTasks(recipe: Recipe | null | undefined): boolean {
  * no publication, or a URL and neither), so this asks whether *any* of them is
  * set — an import filling in the blanks is only uncontroversial when they are
  * all blank. `sourceName` is the legacy field nothing writes any more and is
- * read here for the same reason `describeRecipe` still falls back to it: an old
+ * read here for the same reason `recipeFacts` still falls back to it: an old
  * recipe carrying only that one is still a recipe that says where it came from.
  */
 export function recipeHasAttribution(recipe: Recipe | null | undefined): boolean {

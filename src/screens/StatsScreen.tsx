@@ -7,6 +7,7 @@
 //   makeStyles              styles, at the bottom
 import React, { useCallback, useMemo, useRef, useState, useEffect, useLayoutEffect } from 'react';
 import { useWithoutLockedTasks } from '../hooks/useWithoutLockedTasks';
+import { FactLines } from '../components/FactLines';
 import {
   View,
   Text,
@@ -77,7 +78,7 @@ import { useMealPlanStore } from '../store/useMealPlanStore';
 import { useRecipeStore } from '../store/useRecipeStore';
 import { useGroceryStore } from '../store/useGroceryStore';
 import { useLeftoverStore } from '../store/useLeftoverStore';
-import { describeFridgeHistory, outcomeCounts } from '../utils/leftovers';
+import { fridgeHistoryFacts, outcomeCounts } from '../utils/leftovers';
 import { dayKeyOf, getDayStart, getLogicalDayKey, getLogicalToday, getTaskDayStart, liveStreakCount } from '../utils/dateUtils';
 import {
   describeTimeTogether,
@@ -548,7 +549,7 @@ export function StatsScreen() {
     () => (kitchenEnabled && cookWindow ? leftoversFinishedIn(leftovers, cookWindow) : []),
     [kitchenEnabled, leftovers, cookWindow],
   );
-  const fridgeText = useMemo(() => describeFridgeHistory(fridge), [fridge]);
+  const fridgeLines = useMemo(() => fridgeHistoryFacts(fridge), [fridge]);
   const mostCooked = useMemo(
     () => (kitchenEnabled ? mostCookedRecipes(recipes, MOST_COOKED_LIMIT) : []),
     [kitchenEnabled, recipes],
@@ -624,7 +625,7 @@ export function StatsScreen() {
   const hasTaskData = done.length > 0;
   const showCookingCard =
     cookingCounts !== null &&
-    (cookingCounts.planned > 0 || cookingCounts.daysCooked > 0 || fridgeText !== '');
+    (cookingCounts.planned > 0 || cookingCounts.daysCooked > 0 || fridgeLines.length > 0);
   // The cascade counts from wherever the screen actually starts: for someone
   // whose history is all kitchen, every task section above is gone, and a fixed
   // index 9 would hold the whole screen blank for half a second.
@@ -1115,7 +1116,7 @@ export function StatsScreen() {
             red/green verdict, unlike ON TIME above. A planned meal that went
             uncooked is very often the app working rather than failing (the
             leftovers got eaten, or you went out), so grading it would be
-            grading someone for a good week. Same rule describeFridgeHistory
+            grading someone for a good week. Same rule fridgeHistoryFacts
             states for the fridge, whose wording this reuses verbatim.
           */}
           {showCookingCard && cookingCounts !== null && (
@@ -1124,7 +1125,7 @@ export function StatsScreen() {
               <Text style={styles.sectionTitle}>COOKING (LAST {COOKING_DAYS} DAYS)</Text>
               <View style={styles.card}>
                 {cookingCounts.planned > 0 && (
-                  <View style={[styles.row, (cookingCounts.daysCooked > 0 || fridgeText !== '') && styles.rowBorder]}>
+                  <View style={[styles.row, (cookingCounts.daysCooked > 0 || fridgeLines.length > 0) && styles.rowBorder]}>
                     <Text style={styles.rowText}>Planned meals cooked</Text>
                     <Text style={styles.cookValue}>
                       {cookingCounts.plannedCooked} of {cookingCounts.planned}
@@ -1132,17 +1133,19 @@ export function StatsScreen() {
                   </View>
                 )}
                 {cookingCounts.daysCooked > 0 && (
-                  <View style={[styles.row, fridgeText !== '' && styles.rowBorder]}>
+                  <View style={[styles.row, fridgeLines.length > 0 && styles.rowBorder]}>
                     <Text style={styles.rowText}>Days you cooked</Text>
                     <Text style={styles.cookValue}>
                       {cookingCounts.daysCooked} of {cookingCounts.days}
                     </Text>
                   </View>
                 )}
-                {fridgeText !== '' && (
+                {fridgeLines.length > 0 && (
                   <View style={styles.row}>
                     <Text style={styles.rowText}>Leftovers</Text>
-                    <Text style={styles.cookValue}>{fridgeText}</Text>
+                    <View style={styles.cookValues}>
+                      <FactLines style={styles.cookValue} facts={fridgeLines} />
+                    </View>
                   </View>
                 )}
               </View>
@@ -1708,6 +1711,7 @@ const makeStyles = (colors: Colors, textScaleFactor = 1) =>
     // A value, not a verdict — textSecondary rather than the green/orange/red
     // the rate rows above use, for the reason the cooking section's own comment
     // gives.
+    cookValues: { alignItems: 'flex-end', flexShrink: 0 },
     cookValue: {
       color: colors.textSecondary,
       fontSize: font.md,

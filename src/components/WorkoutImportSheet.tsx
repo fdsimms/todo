@@ -406,7 +406,7 @@ export function WorkoutImportSheet({ visible, onClose, fileText = '', described 
 
           {needing.length > 0 ? (
             <>
-              <Text style={styles.groupLabel}>{`Needs a choice · ${needing.length}`}</Text>
+              <Text style={styles.groupLabel}>{`Needs a choice: ${needing.length}`}</Text>
               {undecided.length > 1 ? (
                 <View style={styles.bulk}>
                   {undecidedSuggested.length > 1 ? (
@@ -476,7 +476,7 @@ export function WorkoutImportSheet({ visible, onClose, fileText = '', described 
 
           {matched.length > 0 ? (
             <>
-              <Text style={styles.groupLabel}>{`Matched · ${matched.length}`}</Text>
+              <Text style={styles.groupLabel}>{`Matched: ${matched.length}`}</Text>
               <View style={styles.cardFlush}>
                 {matched.map((n, i) => {
                   const r = effective(n);

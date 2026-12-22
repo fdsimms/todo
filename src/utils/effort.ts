@@ -308,6 +308,16 @@ export function formatClockDuration(min: number): string {
   return `${hours}h ${minutes}m`;
 }
 
+/** A duration with its units spelled, for a line read as a sentence: "45 min", "2 hr", "1 hr 30 min". */
+export function formatSpelledDuration(minutes: number): string {
+  const total = Math.max(0, Math.round(minutes));
+  const hours = Math.floor(total / 60);
+  const rest = total % 60;
+  if (hours === 0) return `${rest} min`;
+  if (rest === 0) return `${hours} hr`;
+  return `${hours} hr ${rest} min`;
+}
+
 /** Compact human label for a duration in minutes, e.g. 15m, 45m, 1h, 1.5h, 8h. */
 /**
  * What a picker calls an effort bucket: its time (`15m`, `1.5h`) rather than its

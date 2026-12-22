@@ -100,10 +100,8 @@ export function GymUnavailableBanner({ gymName, candidateName, candidateIsAltern
           <Text style={styles.bannerHint}>
             {candidateIsAlternate ? 'Your alternate for this exercise:' : 'Closest match here, working the same muscles:'}
           </Text>
-          <Text style={styles.candidate}>
-            {candidateName}
-            {candidateDetail ? <Text style={styles.candidateDetail}>{` · ${candidateDetail}`}</Text> : null}
-          </Text>
+          <Text style={styles.candidate}>{candidateName}</Text>
+          {candidateDetail ? <Text style={styles.candidateDetail}>{candidateDetail}</Text> : null}
         </>
       ) : (
         <Text style={styles.bannerHint}>Nothing here works the same muscles. You can pick another or keep it.</Text>

@@ -82,8 +82,8 @@ import { mealSlotSourceId, parseMealSlotSource } from '../utils/mealSlotTasks';
 import type { MealSlot } from '../types';
 import {
   countLikelyInPantry,
-  describePantryCoverage,
-  describeRecipe,
+  pantryCoverageFacts,
+  recipeFacts,
   pantryCoverageForRecipe,
   scoreRecipeAgainstCatalog,
 } from '../utils/recipeUtils';
@@ -165,7 +165,7 @@ import {
   mostCookedRecipes,
 } from '../utils/cookingStats';
 import { buildTodayProjectBands } from '../utils/todayProjectBands';
-import { buildKitchenSections, describeKitchen, FREEZER_SECTION, kitchenInventory, useUpEntries } from '../utils/kitchenInventory';
+import { buildKitchenSections, kitchenFacts, FREEZER_SECTION, kitchenInventory, useUpEntries } from '../utils/kitchenInventory';
 import { useUpRecipes } from '../utils/useUpRecipes';
 import { recipeIndex } from '../utils/mealPlan';
 import { journalEntryLink, sealedEntries } from '../utils/journal';
@@ -208,7 +208,7 @@ import {
   priceStandingFor,
   shopPricesFor,
 } from '../utils/groceryPrice';
-import { describeRecipeCost, estimateRecipeCost } from '../utils/recipeCost';
+import { recipeCostFacts, estimateRecipeCost } from '../utils/recipeCost';
 import {
   describeRecipeNutrition,
   perServing,
@@ -3820,7 +3820,7 @@ describe('demo seed — groceries, recipes, meals and the fridge', () => {
     const pantry = pantryEntries(items, new Date(), []);
     expect(pantry.length).toBeGreaterThan(5);
     expect(pantry.some(e => e.asserted)).toBe(true);
-    expect(pantry.some(e => !e.asserted && e.reason.startsWith('bought '))).toBe(true);
+    expect(pantry.some(e => !e.asserted && e.reason.startsWith('last bought '))).toBe(true);
     // Added straight to the pantry: never on a list and never bought — what
     // the pantry sheet's add field makes.
     expect(
@@ -4272,8 +4272,8 @@ describe('demo seed — groceries, recipes, meals and the fridge', () => {
 
     const coverage = pantryCoverageForRecipe(usesButter, items, new Date(), [], recipesById, itemSubs);
     expect(coverage.viaSubstitute).toBeGreaterThanOrEqual(1);
-    expect(describeRecipe(usesButter, count)).toContain('with a substitute');
-    expect(describePantryCoverage(coverage)).toContain('with a substitute');
+    expect(recipeFacts(usesButter, count).join(' ')).toContain('with a substitute');
+    expect(pantryCoverageFacts(coverage).join(' ')).toContain('with a substitute');
 
     // Never a free ride to a higher score than the same recipe would earn if
     // butter itself were genuinely fresh — the fully-stocked read still wins.
@@ -4421,7 +4421,7 @@ describe('demo seed — groceries, recipes, meals and the fridge', () => {
     const estimate = estimateRecipeCost(mash, items);
     expect(estimate).not.toBeNull();
     expect(estimate!.totalMinor).toBeGreaterThan(0);
-    expect(describeRecipeCost(estimate, '$', new Date())).toMatch(/^≈ \$\d+\.\d{2}/);
+    expect(recipeCostFacts(estimate, '$', new Date())[0]).toMatch(/^≈ \$\d+\.\d{2}/);
   });
 
   it('seeds a recipe whose nutrition estimate actually answers', () => {
@@ -5976,7 +5976,7 @@ describe('demo seed — groceries, recipes, meals and the fridge', () => {
     const dated = entries.filter(e => e.useBy !== null);
     expect(entries.slice(0, dated.length)).toEqual(dated);
     expect([...dated].sort((a, b) => a.useBy!.localeCompare(b.useBy!))).toEqual(dated);
-    expect(describeKitchen(entries)).toContain('to use up');
+    expect(kitchenFacts(entries).join(' ')).toContain('to use up');
   });
 
   it('seeds a fridge covering every freshness state and both endings', () => {

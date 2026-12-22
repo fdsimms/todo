@@ -14,6 +14,7 @@
 // tabs are their own components; History's version page and merge picker
 // render in this sheet's footer, inside its Modal.
 import type { DistanceUnit } from '../utils/distanceUnit';
+import { FactLines } from './FactLines';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -60,7 +61,7 @@ import { REST_SECONDS_MAX, WORKOUT_NAME_MAX_LENGTH, exerciseNameKey, formatRestS
 import { NEW_EXERCISE_PREFIX } from '../utils/workoutCsv';
 import type { RoutineDraft } from '../utils/workoutDraft';
 import {
-  PROGRESSION_EXPLAINERS, PROGRESSION_HINTS, PROGRESSION_LABELS, describeRoutineItem, itemShape, joinPrevious,
+  PROGRESSION_EXPLAINERS, PROGRESSION_HINTS, PROGRESSION_LABELS, routineItemFacts, itemShape, joinPrevious,
   droppedIntoSuperset, leaveSuperset, newRoutineItem, normalizeSupersets, settleOpenSlots, supersetRoles,
   withAlternate, withProgression, withWarmupMode,
   type SupersetRole, type SupersetRowView,
@@ -687,13 +688,14 @@ export function RoutineEditorSheet({ visible, routineId, newInGroup = null, onSa
                         accessibilityLabel={exName}
                       >
                         <Text style={styles.itemName}>{exName}</Text>
-                        <Text style={styles.itemSummary}>
-                          {describeRoutineItem(row.item, {
+                        <FactLines
+                          style={styles.itemSummary}
+                          facts={routineItemFacts(row.item, {
                             kind, unit, distanceUnit, defaultRestSeconds: defaultRest, role: itemRole,
                             scale: weightScale(catalogExercise(exercises, row.item.exerciseId), dumbbellEntry),
                             weightSuffix: weightHeadingSuffix(catalogExercise(exercises, row.item.exerciseId), dumbbellEntry),
                           })}
-                        </Text>
+                        />
                       </TouchableOpacity>
                       <TouchableOpacity activeOpacity={interaction.activeOpacity} onPress={() => toggleOpen(row.id)} hitSlop={8} accessibilityElementsHidden importantForAccessibility="no">
                         <RotatingChevron open={open} size={iconSize.sm} color={colors.textTertiary} />

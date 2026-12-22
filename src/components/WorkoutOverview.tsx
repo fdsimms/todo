@@ -4,6 +4,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { addDays } from 'date-fns/addDays';
 import { format } from 'date-fns/format';
 import { useColors } from '../theme/ThemeContext';
+import { FactLines } from './FactLines';
 import { font, fontWeight, iconSize, interaction, radius, spacing, type Colors } from '../theme';
 import { useWorkoutStore } from '../store/useWorkoutStore';
 import { useSettingsStore } from '../store/useSettingsStore';
@@ -15,7 +16,7 @@ import { WorkoutStatTiles } from './WorkoutStatTiles';
 import { catalogExercise } from '../utils/exerciseCatalog';
 import { dayKeyOf, getLogicalDayKey } from '../utils/dateUtils';
 import { currentProgram, isRunnableProgram, programProgress, weekLabel } from '../utils/workoutProgram';
-import { describeRoutine } from '../utils/workoutRoutine';
+import { routineFacts } from '../utils/workoutRoutine';
 import { sessionDayKey, trainingDays, weekKeyOf } from '../utils/workoutRecords';
 import { haptics } from '../utils/haptics';
 
@@ -66,7 +67,7 @@ export function WorkoutOverview({ recent, live, onSeeAll, onOpenRoutine, refresh
     if (program && isRunnableProgram(program)) {
       const progress = programProgress(program, sessions, routines);
       const routine = routines.find(r => r.id === progress.nextRoutineId);
-      if (routine) return { routine, tag: `Up next · ${weekLabel(progress)}`, programId: program.id };
+      if (routine) return { routine, tag: `Up next: ${weekLabel(progress)}`, programId: program.id };
     }
     const last = finished.find(s => s.routineId !== null && routines.some(r => r.id === s.routineId && !r.archived));
     const routine = last ? routines.find(r => r.id === last.routineId) : undefined;
@@ -123,11 +124,13 @@ export function WorkoutOverview({ recent, live, onSeeAll, onOpenRoutine, refresh
         >
           <Text style={styles.tag}>{next ? next.tag : 'Ready when you are'}</Text>
           <Text style={styles.heroTitle}>{next ? next.routine.name : 'Empty workout'}</Text>
-          <Text style={styles.detail}>
-            {next
-              ? describeRoutine(next.routine.items, id => catalogExercise(exercises, id)?.primaryMuscles ?? [])
-              : 'Add exercises as you go.'}
-          </Text>
+          <FactLines
+            style={styles.detail}
+            numberOfLines={2}
+            facts={next
+              ? routineFacts(next.routine.items, id => catalogExercise(exercises, id)?.primaryMuscles ?? [])
+              : ['Add exercises as you go.']}
+          />
           <View style={styles.actions}>
             <InlineAction
               icon="play"

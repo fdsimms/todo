@@ -72,8 +72,8 @@ export function CookwarePicker({ weighIn, scaleText, surface = 'card', noun = 'p
 
   const rowLabel =
     weighIn.picked.length === 0 ? 'Subtract cookware weight'
-    : weighIn.picked.length === 1 ? `${weighIn.picked[0].name} · ${grams(weighIn.picked[0].weightG)}`
-    : `${weighIn.picked.length} pieces · ${grams(tare)}`;
+    : weighIn.picked.length === 1 ? `${weighIn.picked[0].name} (${grams(weighIn.picked[0].weightG)})`
+    : `${weighIn.picked.length} pieces (${grams(tare)})`;
 
   const renderPiece = (c: Cookware, keyPrefix: string, close: (after?: () => void) => void) => {
     const on = weighIn.selected.includes(c.id);

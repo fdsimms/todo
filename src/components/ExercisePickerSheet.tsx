@@ -1,6 +1,7 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { FlatList, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SheetModal } from './SheetModal';
+import { FactLines } from './FactLines';
 import { SheetHeader } from './SheetHeader';
 import { SheetHeaderButton } from './SheetHeaderButton';
 import { SearchField } from './SearchField';
@@ -29,7 +30,7 @@ import { setFieldsFor } from '../utils/workoutSession';
 import { mostUsedExerciseIds } from '../utils/exerciseUsage';
 import type { GapSuggestion } from '../utils/workoutGaps';
 import { confirmDiscard } from '../utils/confirmDiscard';
-import { catalogExercise, describeExercise, exerciseName, searchExercises, type ExerciseSearchResult } from '../utils/exerciseCatalog';
+import { catalogExercise, exerciseFacts, exerciseName, searchExercises, type ExerciseSearchResult } from '../utils/exerciseCatalog';
 import {
   EQUIPMENT_LABELS, EXERCISE_EQUIPMENT, MUSCLE_GROUPS, MUSCLE_LABELS, WORKOUT_NAME_MAX_LENGTH, cleanWorkoutName
 } from '../utils/workoutData';
@@ -327,11 +328,11 @@ export function ExercisePickerSheet({ visible, onClose, onPick, addedIds = [], a
         activeOpacity={interaction.activeOpacity}
         accessibilityRole="button"
         accessibilityState={{ disabled: isAdded, ...(multi && !choosingLike ? { selected: isStaged } : {}) }}
-        accessibilityLabel={`${e.name}, ${describeExercise(e)}${reason ? `, ${reason}` : ''}${isAdded ? `, ${addedLabel.toLowerCase()}` : ''}`}
+        accessibilityLabel={`${e.name}, ${exerciseFacts(e).join(', ')}${reason ? `, ${reason}` : ''}${isAdded ? `, ${addedLabel.toLowerCase()}` : ''}`}
       >
         <View style={styles.rowText}>
           <HighlightedText text={e.name} ranges={item.nameMatches} style={styles.rowName} highlightStyle={styles.rowNameHit} numberOfLines={2} />
-          <Text style={styles.rowMeta} numberOfLines={1}>{describeExercise(e, item.viaOtherName)}</Text>
+          <FactLines style={styles.rowMeta} facts={exerciseFacts(e, item.viaOtherName)} />
           {reason !== undefined && <Text style={styles.rowReason} numberOfLines={2}>{reason}</Text>}
         </View>
         {isAdded && <Text style={styles.addedTag}>{addedLabel}</Text>}

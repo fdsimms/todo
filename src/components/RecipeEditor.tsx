@@ -256,7 +256,7 @@ export function RecipeEditor({ visible, recipe, onClose, onDeleted, draft = fals
   const sourceDetail = [
     source.trim() ? sourceTypeLabel : '',
     sourceType === 'cookbook' && sourcePage.trim() ? `p. ${sourcePage.trim()}` : '',
-  ].filter(Boolean).join(' · ');
+  ].filter(Boolean).join(' ');
 
   // ==== filling the drafts from the recipe ====
   // Keyed on the recipe's id and the open, not on `recipe`: every store reload

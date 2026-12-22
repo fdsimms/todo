@@ -27,6 +27,7 @@ import { differenceInCalendarDays } from 'date-fns/differenceInCalendarDays';
 import { addDays } from 'date-fns/addDays';
 import { format } from 'date-fns/format';
 import { formatHHMM, logicalDayStart } from './clockTime';
+import { formatSpelledDuration } from './effort';
 import type { HealthDayInput } from './moodInsights';
 
 /** One unbroken stretch of sleep, as one app recorded it. */
@@ -432,12 +433,7 @@ export function formatClockMinutes(minutes: number, use24Hour: boolean): string 
 
 /** "7 hr 23 min", "8 hr", "45 min". */
 export function formatSleepDuration(minutes: number): string {
-  const total = Math.max(0, Math.round(minutes));
-  const hours = Math.floor(total / 60);
-  const rest = total % 60;
-  if (hours === 0) return `${rest} min`;
-  if (rest === 0) return `${hours} hr`;
-  return `${hours} hr ${rest} min`;
+  return formatSpelledDuration(minutes);
 }
 
 /**

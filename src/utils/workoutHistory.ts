@@ -120,9 +120,9 @@ export function interleaveHistory(
     .map(r => r.row);
 }
 
-/** "From Health · Strava", or "From Health" when the source gave no name. */
+/** "From Health (Strava)", or "From Health" when the source gave no name. */
 export function healthWorkoutSource(workout: HealthWorkout): string {
-  return workout.sourceName ? `From Health · ${workout.sourceName}` : 'From Health';
+  return workout.sourceName ? `From Health (${workout.sourceName})` : 'From Health';
 }
 
 /** What the row is called: the activity, never a claim about the person. */
@@ -131,15 +131,15 @@ export function healthWorkoutTitle(workout: HealthWorkout): string {
 }
 
 /**
- * "Fri, Oct 16 · 31 min", the day and the source's own duration, in the words
+ * "Fri, Oct 16" and "31 min", the day and the source's own duration, in the words
  * a session's line uses. A workout that sent no duration shows the day alone:
  * its span would count pauses the source left out.
  */
-export function healthWorkoutLine(workout: HealthWorkout): string {
+export function healthWorkoutFacts(workout: HealthWorkout): string[] {
   const parts = [format(workout.start, 'EEE, MMM d')];
   if (workout.durationSeconds !== null) {
     const minutes = Math.round(workout.durationSeconds / 60);
     if (minutes > 0) parts.push(`${minutes} min`);
   }
-  return parts.join(' · ');
+  return parts;
 }

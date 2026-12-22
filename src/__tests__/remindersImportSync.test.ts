@@ -40,8 +40,16 @@ const mockAddTask = jest.fn();
 // What the store already holds. Only read with deletion off, where the names
 // on these rows are what stands in for the delete.
 let mockTasks: { id?: string; title: string }[] = [];
+/** What a capture's filing can still point at. */
+const mockTargets = { loaded: true, categories: ['Home'], projects: ['proj-wish'], tags: ['errand'] };
+jest.mock('../store/useCategoryStore', () => ({
+  useCategoryStore: { getState: () => ({ initialized: mockTargets.loaded, categories: mockTargets.categories.map(name => ({ name })) }) },
+}));
+jest.mock('../store/useProjectStore', () => ({
+  useProjectStore: { getState: () => ({ initialized: mockTargets.loaded, projects: mockTargets.projects.map(id => ({ id })) }) },
+}));
 jest.mock('../store/useTaskStore', () => ({
-  useTaskStore: { getState: () => ({ addTask: mockAddTask, tasks: mockTasks }) },
+  useTaskStore: { getState: () => ({ addTask: mockAddTask, tasks: mockTasks, initialized: mockTargets.loaded, allTags: () => mockTargets.tags }) },
 }));
 
 // The second drain destination. Mocked out rather than imported for the same
@@ -1604,6 +1612,26 @@ describe('importReminders — capture lists', () => {
     mockCalendar.getRemindersAsync.mockResolvedValue([reminder('b', { title: 'Post the parcel' })]);
     await freshSync().importReminders();
     expect(mockAddTask.mock.calls[0][0].tags).toEqual(['errand']);
+  });
+
+  it('sends a reminder to the Inbox when its category, project or tag was deleted, but not before those have loaded', async () => {
+    mockSettings.remindersImportEnabled = false;
+    const drain = async (id: string, filing: object) => {
+      mockAddTask.mockClear();
+      mockSettings.reminderCaptures = [foodCapture({ filing })];
+      mockCalendar.getRemindersAsync.mockResolvedValue([reminder(id, { title: 'Change the filter' })]);
+      await freshSync().importReminders();
+      return mockAddTask.mock.calls[0][0];
+    };
+    expect((await drain('a', { kind: 'category', category: 'Gone' })).category).toBeUndefined();
+    expect((await drain('b', { kind: 'project', projectId: 'gone' })).projectId).toBeUndefined();
+    expect((await drain('c', { kind: 'tag', tag: 'gone' })).tags ?? []).toEqual([]);
+    mockTargets.loaded = false;
+    try {
+      expect((await drain('d', { kind: 'category', category: 'Gone' })).category).toBe('Gone');
+    } finally {
+      mockTargets.loaded = true;
+    }
   });
 
   /**

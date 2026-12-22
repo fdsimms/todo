@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { format } from 'date-fns/format';
 import { SheetModal } from './SheetModal';
+import { FactLines } from './FactLines';
 import { SheetHeader } from './SheetHeader';
 import { SheetHeaderButton } from './SheetHeaderButton';
 import { HelpText } from './HelpText';
@@ -99,13 +100,14 @@ export function MergeRoutineSheet({ visible, intoId, onClose }: Props) {
                   accessibilityLabel={`Merge ${row.routine.name}`}
                 >
                   <Text style={styles.name}>{row.routine.name}</Text>
-                  <Text style={styles.sub}>
-                    {[
+                  <FactLines
+                    style={styles.sub}
+                    facts={[
                       row.versions === 1 ? '1 version' : `${row.versions} versions`,
                       workoutCountText(row.workouts),
-                      ...(row.last ? [`last ${format(new Date(row.last), 'MMM d')}`] : []),
-                    ].join(' · ')}
-                  </Text>
+                      ...(row.last ? [`Last done ${format(new Date(row.last), 'MMM d')}`] : []),
+                    ]}
+                  />
                 </TouchableOpacity>
               ))}
             </View>

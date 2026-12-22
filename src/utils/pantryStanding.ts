@@ -13,7 +13,7 @@ import type { PantryReviewAnswer } from './pantryReview';
  * answers, if any, the row already holds. Nothing here decides anything new.
  */
 export interface PantryStanding {
-  /** One short line: "Running low", "Bought 3× · last on Sep 28", "Nothing recorded". */
+  /** One short line: "Running low", "Last bought Sep 28", "Nothing recorded". */
   text: string;
   tone: 'good' | 'warn' | 'bad' | 'none';
   /**
@@ -57,7 +57,7 @@ export function pantryStanding(
   products: readonly ItemProduct[] = []
 ): PantryStanding {
   const base = standingOf(item, now, products);
-  const caption = base.text.includes('last on ') ? null : pantryBoughtCaption(item, now);
+  const caption = base.text.startsWith('Last bought ') ? null : pantryBoughtCaption(item, now);
   return { ...base, boughtCaption: caption };
 }
 

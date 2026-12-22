@@ -9,6 +9,7 @@ import {
   StyleSheet,
 } from 'react-native';
 import { SheetModal } from './SheetModal';
+import { FactLines } from './FactLines';
 import { SafeBlurView } from './SafeBlurView';
 import { SheetScrim } from './SheetScrim';
 import { EmptyState } from './EmptyState';
@@ -129,9 +130,10 @@ export function CookbookMergeSheet({ visible, survivorId, onClose, onSelect }: P
                     </View>
                     <View style={styles.rowInfo}>
                       <Text style={styles.rowName} numberOfLines={1}>{cookbook.title}</Text>
-                      <Text style={styles.rowHint} numberOfLines={1}>
-                        {cookbook.author ? `${cookbook.author} · ` : ''}{countLabel}
-                      </Text>
+                      <FactLines
+                        style={styles.rowHint}
+                        facts={[...(cookbook.author ? [cookbook.author] : []), countLabel]}
+                      />
                     </View>
                     <Ionicons name="chevron-forward" size={14} color={colors.textTertiary} />
                   </TouchableOpacity>

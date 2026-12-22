@@ -1370,7 +1370,7 @@ describe('finishShopping', () => {
     const updated = useGroceryStore.getState().items[0];
     expect(updated.onHandUntil).toBeNull();
     expect(updated.purchaseCount).toBe(3);
-    expect(probablyHaveReason(updated, new Date(), [])).toMatch(/^bought 3× · last on /);
+    expect(probablyHaveReason(updated, new Date(), [])).toMatch(/^last bought /);
   });
 
   it('takes back an "Out of it" on something the trip bought', () => {
@@ -1383,7 +1383,7 @@ describe('finishShopping', () => {
 
     const byId = new Map(useGroceryStore.getState().items.map(i => [i.id, i]));
     expect(byId.get(milk.id)!.onHandUntil).toBeNull();
-    expect(probablyHaveReason(byId.get(milk.id)!, new Date(), [])).toMatch(/^bought once · /);
+    expect(probablyHaveReason(byId.get(milk.id)!, new Date(), [])).toMatch(/^last bought /);
     // The one left in the trolley keeps its claim — nothing refuted it.
     expect(byId.get(eggs.id)!.onHandUntil).toBe(OUT_OF_IT_UNTIL);
     expect(probablyHaveReason(byId.get(eggs.id)!, new Date(), [])).toBeNull();

@@ -21,6 +21,8 @@ import {
   StyleSheet,
 } from 'react-native';
 import { CheckPop } from '../components/CheckPop';
+import { factLines } from '../utils/factLines';
+import { FactLines } from '../components/FactLines';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useKeepAwake } from 'expo-keep-awake';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -723,7 +725,7 @@ function CookModeBody({
                 <View style={styles.miseCard}>
                   {blanks.map(({ blank }, position) => {
                     const fill = blankFillOf(overrides, blank.id).map(l => l.name).join(', ');
-                    const detail = fill || [blank.quantity, blank.options.join(', ')].filter(Boolean).join(' · ');
+                    const details = fill ? [fill] : [blank.quantity, blank.options.join(', ')].filter(Boolean);
                     return (
                       <TouchableOpacity
                         key={blank.id}
@@ -731,12 +733,12 @@ function CookModeBody({
                         activeOpacity={interaction.activeOpacity}
                         onPress={() => { haptics.tap(); setFillingBlanks(true); }}
                         accessibilityRole="button"
-                        accessibilityLabel={[blank.label, describeBlankRule(blank.max), detail].filter(Boolean).join(', ')}
+                        accessibilityLabel={[blank.label, describeBlankRule(blank.max), ...details].join(', ')}
                         accessibilityHint="Picks the wild cards"
                       >
                         <View style={styles.miseRowText}>
                           <Text style={styles.miseName}>{blank.label}</Text>
-                          {!!detail && <Text style={fill ? styles.miseSwap : styles.misePrep}>{detail}</Text>}
+                          <FactLines style={fill ? styles.miseSwap : styles.misePrep} numberOfLines={3} facts={details} />
                         </View>
                         <View style={styles.miseQtyPill}>
                           <Text style={styles.miseQtyText} numberOfLines={1}>
@@ -765,11 +767,11 @@ function CookModeBody({
                   const lineOut = gatheredLines.has(lineKey);
                   // A component's temperature is named for its dish, and a
                   // converted one says what the recipe wrote.
-                  const detail = [
+                  const details = factLines([
                     oven.whole ? null : oven.recipeName,
                     oven.stepNumber !== null ? `At step ${oven.stepNumber}` : null,
                     oven.converted ? `Written as ${oven.written}` : null,
-                  ].filter(Boolean).join(' · ');
+                  ]);
                   // An oven that comes on partway through is information here,
                   // not something to do while gathering: a clock in place of the
                   // checkbox, and the step itself carries the reminder.
@@ -786,7 +788,7 @@ function CookModeBody({
                         </View>
                         <View style={styles.miseRowText}>
                           <Text style={styles.miseName}>Preheat oven</Text>
-                          {!!detail && <Text style={styles.misePrep}>{detail}</Text>}
+                          <FactLines style={styles.misePrep} numberOfLines={2} facts={details} />
                         </View>
                         <View style={styles.miseQtyPill}>
                           <Text style={styles.miseQtyText} numberOfLines={1}>{oven.text}</Text>
@@ -813,7 +815,7 @@ function CookModeBody({
                       </CheckPop>
                       <View style={styles.miseRowText}>
                         <Text style={styles.miseName}>Preheat oven</Text>
-                        {!!detail && <Text style={styles.misePrep}>{detail}</Text>}
+                        <FactLines style={styles.misePrep} numberOfLines={2} facts={details} />
                       </View>
                       <View style={styles.miseQtyPill}>
                         <Text style={styles.miseQtyText} numberOfLines={1}>{oven.text}</Text>
@@ -1125,7 +1127,7 @@ function CookModeBody({
               >
                 <Ionicons name="basket-outline" size={16} color={colors.accent} />
                 <Text style={styles.panelHeaderText}>
-                  Ingredients · {checkedCount > 0 ? `${ingredients.length - checkedCount} left` : ingredients.length}
+                  Ingredients: {checkedCount > 0 ? `${ingredients.length - checkedCount} left` : ingredients.length}
                 </Text>
                 <RotatingChevron open={ingredientsOpen} size={12} color={colors.textTertiary} />
               </TouchableOpacity>
@@ -1248,8 +1250,8 @@ function CookModeBody({
               >
                 <Ionicons name="document-text-outline" size={16} color={colors.accent} />
                 <Text style={styles.panelHeaderText} numberOfLines={1}>
-                  Notes
-                  {!notesOpen && <Text style={styles.notesPreview}>{` · ${notesPanel.preview}`}</Text>}
+                  {notesOpen ? 'Notes' : 'Notes: '}
+                  {!notesOpen && <Text style={styles.notesPreview}>{notesPanel.preview}</Text>}
                 </Text>
                 <RotatingChevron open={notesOpen} size={12} color={colors.textTertiary} />
               </TouchableOpacity>

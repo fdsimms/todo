@@ -131,6 +131,8 @@ describe('custom exercises', () => {
 
   it('move the sets, routine items and training maxes that named the loser', () => {
     const refs = REFERENCES.filter(r => r.target === 'exercises');
+    expect(refs.find(r => r.table === 'gym_exercises')!.rewrite({ id: 'g1|b2', gym_id: 'g1', exercise_id: 'b2', notes: 'Rack 3' }, 'b2', 'a1'))
+      .toEqual({ id: 'g1|a1', gym_id: 'g1', exercise_id: 'a1', notes: 'Rack 3' });
     const byTable = (table: string) => refs.find(r => r.table === table)!;
     expect(byTable('workout_sets').rewrite({ id: 's', exercise_id: 'b2' }, 'b2', 'a1')).toEqual({ id: 's', exercise_id: 'a1' });
     const routine = byTable('workout_routines').rewrite(

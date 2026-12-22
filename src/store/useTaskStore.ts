@@ -70,7 +70,7 @@ import {
   renameTagInSeriesDefaults,
   renameTagInTitleRules,
   removeTagFromFollowUpDraft,
-  removeTagFromSeriesDefaults,
+  removeTagFromTitleRules, removeTagFromGeneratedExtras, removeTagFromSeriesDefaults,
 } from '../utils/tagRename';
 import { useTemplateStore } from './useTemplateStore';
 import { useTaskGroupStore } from './useTaskGroupStore';
@@ -13226,12 +13226,20 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
     const groupStore = useTaskGroupStore.getState();
     const groupsWithTag = groupStore.groups.filter(g => g.tags.includes(tag));
     groupsWithTag.forEach(g => groupStore.updateGroup(g.id, { tags: g.tags.filter(tg => tg !== tag) }));
+    const settings = useSettingsStore.getState();
+    const { titleRules, generatedTaskExtras } = settings;
+    const titleRulesLeft = removeTagFromTitleRules(titleRules, tag);
+    if (titleRulesLeft !== titleRules) settings.setTitleRules(titleRulesLeft);
+    const extrasLeft = Object.entries(removeTagFromGeneratedExtras(generatedTaskExtras, tag));
+    extrasLeft.forEach(([kind, extras]) => settings.setGeneratedTaskExtras(kind as GeneratedKind, extras));
 
     get().setLastAction({
       label: `Deleted tag “${tag}”`,
       destructive: true,
       undo: () => {
         groupsWithTag.forEach(g => useTaskGroupStore.getState().updateGroup(g.id, { tags: g.tags }));
+        if (titleRulesLeft !== titleRules) useSettingsStore.getState().setTitleRules(titleRules);
+        extrasLeft.forEach(([kind]) => useSettingsStore.getState().setGeneratedTaskExtras(kind as GeneratedKind, generatedTaskExtras[kind]));
         if (clearedRows.length > 0) {
           const before = new Map(clearedRows.map(c => [c.before.id, c.before]));
           const restored: Task[] = [];
@@ -13356,14 +13364,12 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
     }));
     cleared.forEach(c => dbUpdateTask(c.after));
     const projectIds = useProjectStore.getState().projects.filter(p => p.defaultTaskCategory === name).map(p => p.id);
-    if (projectIds.length > 0) {
-      useProjectStore.setState(s => ({
-        projects: s.projects.map(p => (p.defaultTaskCategory === name ? { ...p, defaultTaskCategory: null } : p)),
-      }));
-      releases.push(() => useProjectStore.setState(s => ({
-        projects: s.projects.map(p => (projectIds.includes(p.id) ? { ...p, defaultTaskCategory: name } : p)),
-      })));
-    }
+    // Through the store action, which writes the row: setting the state alone
+    // brought the deleted category back as the default on the next launch.
+    const setProjectDefaults = (category: string | null) =>
+      projectIds.forEach(id => useProjectStore.getState().updateProject(id, { defaultTaskCategory: category }));
+    setProjectDefaults(null);
+    releases.push(() => setProjectDefaults(name));
     const clearSetting = (isSet: boolean, clear: () => void, restore: () => void) => {
       if (!isSet) return;
       clear();

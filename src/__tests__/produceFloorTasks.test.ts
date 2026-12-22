@@ -31,7 +31,7 @@ function entry(title: string, overrides: Partial<KitchenEntry> = {}): KitchenEnt
     useBy: '2026-10-20',
     freshness: 'fresh',
     daysLeft: 5,
-    reason: '',
+    reasons: [],
     useByCaption: '',
     caption: '',
     onList: false,

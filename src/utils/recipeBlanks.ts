@@ -90,11 +90,6 @@ export function describeBlankRule(max: number | null): string {
   return 'Pick any';
 }
 
-/** One line for the recipe page: "2 cups · Vegetables · Pick any". */
-export function describeBlank(blank: RecipeBlank): string {
-  return [blank.quantity, blank.label, describeBlankRule(blank.max)].filter(Boolean).join(' · ');
-}
-
 /**
  * Each pick's share of the blank's amount, when `count` things fill it.
  *

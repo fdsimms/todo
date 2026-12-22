@@ -4,8 +4,8 @@ import { NO_STANDING_SWAPS, type StandingSwap, type StandingSwapMap } from '../u
 import {
   estimateRecipeCost,
   estimateWeekCost,
-  describeRecipeCost,
-  describeWeekCost,
+  recipeCostFacts,
+  weekCostFacts,
   type CostEstimate,
 } from '../utils/recipeCost';
 
@@ -440,32 +440,32 @@ describe('estimateWeekCost', () => {
   });
 });
 
-describe('describeRecipeCost / describeWeekCost', () => {
+describe('recipeCostFacts / weekCostFacts', () => {
   it('is null for a null estimate', () => {
-    expect(describeRecipeCost(null, '$', NOW)).toBeNull();
-    expect(describeWeekCost(null, '$', NOW)).toBeNull();
+    expect(recipeCostFacts(null, '$', NOW)).toEqual([]);
+    expect(weekCostFacts(null, '$', NOW)).toEqual([]);
   });
 
   it('renders full coverage with no fraction clause', () => {
     const estimate: CostEstimate = { totalMinor: 1400, priced: 3, total: 3, oldestPricedAt: null };
-    expect(describeRecipeCost(estimate, '$', NOW)).toBe('≈ $14.00');
+    expect(recipeCostFacts(estimate, '$', NOW)).toEqual(['≈ $14.00']);
   });
 
   it('renders partial coverage with the ingredients fraction, recipe wording', () => {
     const estimate: CostEstimate = { totalMinor: 1400, priced: 6, total: 9, oldestPricedAt: null };
-    expect(describeRecipeCost(estimate, '$', NOW)).toBe('≈ $14.00, from 6 of 9 ingredients');
+    expect(recipeCostFacts(estimate, '$', NOW)).toEqual(['≈ $14.00, from 6 of 9 ingredients']);
   });
 
   it('renders partial coverage with the items fraction, week wording', () => {
     const estimate: CostEstimate = { totalMinor: 5800, priced: 13, total: 22, oldestPricedAt: null };
-    expect(describeWeekCost(estimate, '$', NOW)).toBe('≈ $58.00, from 13 of 22 items');
+    expect(weekCostFacts(estimate, '$', NOW)).toEqual(['≈ $58.00, from 13 of 22 items']);
   });
 
   it('appends the oldest price\'s age', () => {
     const estimate: CostEstimate = {
       totalMinor: 1400, priced: 3, total: 3, oldestPricedAt: localIso('2026-03-01T00:00'),
     };
-    expect(describeRecipeCost(estimate, '$', NOW)).toBe('≈ $14.00 · prices as of Mar');
+    expect(recipeCostFacts(estimate, '$', NOW)).toEqual(['≈ $14.00', 'Prices as of Mar']);
   });
 });
 

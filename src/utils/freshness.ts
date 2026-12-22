@@ -148,7 +148,7 @@ export function liveUseBy(useBy: string | null, frozenAt: string | null): string
  * "opened Aug 12" — the clause a pantry row adds once a jar has been opened.
  *
  * Lower case and dateful, because it lands beside `probablyHaveReason`'s own
- * lower-case clauses ("bought 4× · last on Aug 19 · opened Aug 12") rather than
+ * lower-case clauses ("last bought Aug 19", "opened Aug 12") rather than
  * in the tinted clock slot `describeFrozenSince` fills. Opening doesn't stop
  * the clock, so it doesn't take that slot; it's one more piece of evidence
  * about the thing in the fridge.
@@ -167,7 +167,7 @@ export function describeOpenedOn(openedAt: string, now: Date = new Date()): stri
  *
  * The clock half only. The *reason* half ("in the freezer") is
  * `types.FROZEN_REASON`, and the two are paired by whatever draws the row, the
- * same way "bought 6× · last on Jul 12" is paired with "Use by today". Split
+ * same way "last bought Jul 12" is paired with "Use by today". Split
  * because a kitchen row renders them in different colours: the reason is grey
  * and the clock clause carries the freshness tint.
  *

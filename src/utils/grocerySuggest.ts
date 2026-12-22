@@ -734,10 +734,9 @@ function purchaseReason(item: GroceryItem, now: Date): string | null {
   if (item.purchaseCount < 1 || !item.lastPurchasedAt) return null;
   if (daysBetween(now, item.lastPurchasedAt) >= onHandWindowDays(item, now)) return null;
 
-  // "once" rather than "1×", mirroring describeCookHistory — the two lines sit
-  // in the same kind of caption and already share their halving.
-  const times = item.purchaseCount === 1 ? 'once' : `${item.purchaseCount}×`;
-  return `bought ${times} · last on ${format(new Date(item.lastPurchasedAt), 'MMM d')}`;
+  // The day alone: it is what makes "you have this" believable, and how many
+  // times it was bought was a second fact on the same line.
+  return `last bought ${format(new Date(item.lastPurchasedAt), 'MMM d')}`;
 }
 
 /**

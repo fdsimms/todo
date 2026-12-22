@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, View, Text, TouchableOpacity, ScrollView, StyleSheet } from 'react-native';
 import { SheetModal } from './SheetModal';
+import { FactLines } from './FactLines';
+import { factLines } from '../utils/factLines';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useShallow } from 'zustand/react/shallow';
@@ -644,7 +646,7 @@ export function RecipeToListSheet({
                     accessibilityRole={collapsible ? 'button' : undefined}
                     accessibilityState={collapsible ? { expanded: isOpen } : undefined}
                   >
-                    <Text style={styles.sectionLabel}>{label} · {rows.length}</Text>
+                    <Text style={styles.sectionLabel}>{label}: {rows.length}</Text>
                     {collapsible && (
                       <RotatingChevron open={isOpen} size={12} color={colors.textTertiary} />
                     )}
@@ -668,16 +670,12 @@ export function RecipeToListSheet({
                             {!!label && <Text style={styles.recipeGroupLabel}>{label}</Text>}
                             {group.rows.map((row, i) => {
                               const on = interactive && ticked.has(row.nameKey);
-                              // "Optional" rides along on the same line rather
-                              // than a separate one — it's rare for both to
-                              // apply and the row has no room to spare.
-                              const subtitle = [
-                                row.reason ?? (row.sources.length > 1 ? row.sources.join(' · ') : null),
+                              const facts = factLines([
+                                ...(row.reason ? [row.reason] : row.sources.length > 1 ? row.sources : []),
                                 row.optional ? 'optional' : null,
-                              ].filter(Boolean).join(' · ') || null;
-                              // Its own line rather than folded into the
-                              // subtitle: the subtitle says why the row is
-                              // here, this says the row is one of a set, and a
+                              ]);
+                              // Its own line rather than folded into
+                              // the facts: those say why the row is here, this says the row is one of a set, and a
                               // row you read as ordinary is a row you buy all
                               // of.
                               const alternativeNote = alternativeNotes.get(row.nameKey);
@@ -717,7 +715,7 @@ export function RecipeToListSheet({
                                       accessibilityRole="checkbox"
                                       accessibilityState={{ checked: on, disabled: !interactive }}
                                       accessibilityLabel={
-                                        [row.name, swapNote, shownQuantity, subtitle, alternativeNote,
+                                        [row.name, swapNote, shownQuantity, ...facts, alternativeNote,
                                          !interactive ? 'already in your cart' : null]
                                           .filter(Boolean)
                                           .join(', ')
@@ -784,9 +782,7 @@ export function RecipeToListSheet({
                                         {!!swapNote && (
                                           <Text style={styles.swapNote} numberOfLines={1}>{swapNote}</Text>
                                         )}
-                                        {!!subtitle && (
-                                          <Text style={styles.sources} numberOfLines={1}>{subtitle}</Text>
-                                        )}
+                                        <FactLines style={styles.sources} facts={facts} />
                                         {!!alternativeNote && (
                                           <Text style={styles.alternativeNote} numberOfLines={1}>
                                             {alternativeNote}

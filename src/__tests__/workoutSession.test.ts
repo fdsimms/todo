@@ -8,7 +8,7 @@ import {
   currentSetOf,
   finishPlan,
   formatSetLine,
-  collapsedSetSummary,
+  collapsedSetFacts,
   matchPrevious,
   matchPreviousByPosition,
   previousBadge,
@@ -537,10 +537,10 @@ describe('what a set records, and how it reads', () => {
   });
 
   it('says identical done sets once and lists differing ones', () => {
-    expect(collapsedSetSummary(['95 × 8', '95 × 8', '95 × 8'], 3)).toBe('3 of 3 sets · 95 × 8 each');
-    expect(collapsedSetSummary(['95 × 8', '95 × 6'], 3)).toBe('2 of 3 sets · 95 × 8, 95 × 6');
-    expect(collapsedSetSummary(['95 × 8'], 3)).toBe('1 of 3 sets · 95 × 8');
-    expect(collapsedSetSummary([], 3)).toBe('0 of 3 sets');
+    expect(collapsedSetFacts(['95 × 8', '95 × 8', '95 × 8'], 3)).toEqual(['3 of 3 sets done', '95 × 8 each']);
+    expect(collapsedSetFacts(['95 × 8', '95 × 6'], 3)).toEqual(['2 of 3 sets done', '95 × 8, 95 × 6']);
+    expect(collapsedSetFacts(['95 × 8'], 3)).toEqual(['1 of 3 sets done', '95 × 8']);
+    expect(collapsedSetFacts([], 3)).toEqual(['0 of 3 sets done']);
   });
 
   it('writes a set as one short line, in the unit shown', () => {

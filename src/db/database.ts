@@ -4131,11 +4131,14 @@ function remapReferences(ctx: FoldContext, table: string, row: BackupRow): Backu
  * same references as a row's.
  */
 function redirectedDeletion(ctx: FoldContext, table: SyncTable, deletion: SyncDeletion): SyncDeletion | null {
-  if (table.key.length < 2) return null;
+  // `gym_exercises` keeps its pair in one id column, joined the same way.
+  const inId = table.name === 'gym_exercises';
+  const columns = inId ? ['gym_id', 'exercise_id'] : table.key;
+  if (columns.length < 2) return null;
   const parts = deletion.rowKey.split(KEY_SEPARATOR);
-  if (parts.length !== table.key.length) return null;
-  const keyRow: BackupRow = {};
-  table.key.forEach((col, i) => { keyRow[col] = parts[i]; });
+  if (parts.length !== columns.length) return null;
+  const keyRow: BackupRow = inId ? { id: deletion.rowKey } : {};
+  columns.forEach((col, i) => { keyRow[col] = parts[i]; });
   const remapped = remapReferences(ctx, table.name, keyRow);
   if (remapped === keyRow) return null;
   const key = rowKeyOf(table, remapped);

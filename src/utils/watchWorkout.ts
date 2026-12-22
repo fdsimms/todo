@@ -1,4 +1,5 @@
 import { weightScale, type DumbbellEntry } from './dumbbellLoad';
+import { lowerFirst } from './capitalize';
 import type {
   Exercise,
   ExerciseKind,
@@ -255,10 +256,6 @@ export function todaysWatchWorkout(ctx: {
   if (!start.routineId || !ctx.routines.some(r => r.id === start.routineId)) return null;
   const routine = ctx.routines.find(r => r.id === start.routineId)!;
   return { routineId: routine.id, taskId: start.taskId ?? null, programId: routine.programId ?? null };
-}
-
-function lowerFirst(text: string): string {
-  return text ? `${text.charAt(0).toLowerCase()}${text.slice(1)}` : text;
 }
 
 const SIMULATED_DONE = '1970-01-01T00:00:00.000Z';

@@ -204,6 +204,8 @@ export function TemplateSuggestionsSheet({ visible, templateId, templateName, ex
                   style={[styles.row, !isAccepted && styles.rowRejected]}
                   onPress={() => toggle(i)}
                   activeOpacity={interaction.activeOpacity}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: isAccepted }}
                 >
                   <Ionicons
                     name={isAccepted ? 'checkmark-circle' : 'ellipse-outline'}

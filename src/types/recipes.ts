@@ -440,7 +440,7 @@ export interface Recipe {
   // more. Kept read-only rather than backfilled: an old value like "Alison
   // Roman, Nothing Fancy" can't be reliably split into a person vs. a
   // publication, so guessing would just move the ambiguity into two fields.
-  // describeRecipe() falls back to it only when neither new field is set.
+  // recipeFacts() falls back to it only when neither new field is set.
   sourceName: string | null;
   // The person it's from — "Alison Roman". Independent of `source`, same as
   // sourceUrl was independent of sourceName: plenty of recipes name one but
@@ -654,7 +654,7 @@ export interface Recipe {
 
   /**
    * How long this recipe is expected to take, in minutes. Shown next to
-   * ingredient count/servings (see describeRecipe) and doubles as the cook
+   * ingredient count/servings (see recipeFacts) and doubles as the cook
    * timer's countdown target below — a recipe's duration and "how long to
    * time it for" are the same number, unlike a Task where estimatedMinutes
    * (workload) and timedMinutes (an explicit countdown target) are allowed to

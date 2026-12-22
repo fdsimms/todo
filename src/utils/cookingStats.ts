@@ -12,7 +12,7 @@ import { avgCookMinutes } from './recipeUtils';
  * is a read over three sets that each already exist.
  *
  * **Counts, never a score.** No percentage, no "you wasted 11%", no
- * encouragement — the rule `describeFridgeHistory` states for the fridge,
+ * encouragement — the rule `fridgeHistoryFacts` states for the fridge,
  * applied to the whole surface, and it earns its keep twice over here: a meal
  * planned and not cooked is very often the app working rather than failing
  * (you ate the leftovers, or you went out), so a red 64% would be grading
@@ -180,7 +180,7 @@ export function mealCookCounts(
  * quietly under-report.
  *
  * Handed back as rows rather than as a tally so the caller can put them through
- * `describeFridgeHistory` for the wording *and* `outcomeCounts` for the number
+ * `fridgeHistoryFacts` for the wording *and* `outcomeCounts` for the number
  * without either being restated here.
  *
  * `finishedAt` is an instant, so it is keyed by the logical day it fell in:

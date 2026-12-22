@@ -1,7 +1,7 @@
 import type { Exercise, Gym, GymExerciseSetting, WorkoutRoutine } from '../types';
 import {
   describeRoutineFit, equipmentAvailable, exerciseIdsDoneAt, gymAt, gymExerciseId, gymSettingFor, gymSwapCandidates,
-  describeGymSetting, describeLastLoad, gymIncrementKg, gymsUsedBy, isEmptyGymSetting, setsAtGym, lastUsedGymId, startingGymId, routineFit, unavailableExerciseIds, withGymBar,
+  gymSettingFacts, describeLastLoad, gymIncrementKg, gymsUsedBy, isEmptyGymSetting, setsAtGym, lastUsedGymId, startingGymId, routineFit, unavailableExerciseIds, withGymBar,
 } from '../utils/gyms';
 import { EXERCISE_LIBRARY } from '../utils/exerciseLibrary';
 
@@ -254,13 +254,13 @@ describe('load step and history by gym', () => {
   });
 });
 
-describe('describeGymSetting', () => {
+describe('gymSettingFacts', () => {
   it('joins the first line of the note, the bar and the step', () => {
-    expect(describeGymSetting({ notes: 'Seat 4\nsecond line', barKg: 15, incrementKg: 2 }, 'kg')).toBe('Seat 4 · bar 15 kg · step 2 kg');
-    expect(describeGymSetting({ notes: '', barKg: null, incrementKg: 5 }, 'kg')).toBe('step 5 kg');
+    expect(gymSettingFacts({ notes: 'Seat 4\nsecond line', barKg: 15, incrementKg: 2 }, 'kg')).toEqual(['Seat 4', 'Bar 15 kg', 'Step 2 kg']);
+    expect(gymSettingFacts({ notes: '', barKg: null, incrementKg: 5 }, 'kg')).toEqual(['Step 5 kg']);
   });
   it('is null for nothing', () => {
-    expect(describeGymSetting(null, 'kg')).toBeNull();
-    expect(describeGymSetting({ notes: ' ', barKg: null, incrementKg: null }, 'kg')).toBeNull();
+    expect(gymSettingFacts(null, 'kg')).toEqual([]);
+    expect(gymSettingFacts({ notes: ' ', barKg: null, incrementKg: null }, 'kg')).toEqual([]);
   });
 });

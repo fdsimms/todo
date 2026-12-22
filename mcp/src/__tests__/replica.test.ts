@@ -1959,6 +1959,25 @@ describe('the replica', () => {
       expect(() => replica.logSlip(guarded.id)).toThrow(/penalty/);
     });
 
+    it('takes back a clean day already collected when a slip spoils it, and pays it again on undo', () => {
+      const { useRewardStore } = require('../../../src/store/useRewardStore'); // eslint-disable-line @typescript-eslint/no-require-imports
+      const { closeDayPatch } = require('../../../src/utils/negativeHabits'); // eslint-disable-line @typescript-eslint/no-require-imports
+      const dates = require('../../../src/utils/dateUtils'); // eslint-disable-line @typescript-eslint/no-require-imports
+      const db = require('../../../src/db/database'); // eslint-disable-line @typescript-eslint/no-require-imports
+      const dayStart = dates.getCurrentDayStart();
+      const habit = replica.createTask({ title: 'No soda', polarity: 'negative' });
+      const closed = { ...habit, streakCount: 0, ...closeDayPatch({ ...habit, streakDate: null }, dayStart) };
+      db.dbUpdateTask(closed);
+      replica.refresh();
+      useRewardStore.getState().recordCleanDay(habit.id, dates.dayKeyOf(dayStart), 3, 'No soda', new Date().toISOString());
+      const collected = () => useRewardStore.getState().entries.filter((e: { taskId: string | null; kind: string }) => e.taskId === habit.id && e.kind === 'earn').length;
+      expect(collected()).toBeGreaterThan(0);
+      replica.logSlip(habit.id);
+      expect(collected()).toBe(0);
+      replica.undoSlip(habit.id);
+      expect(collected()).toBeGreaterThan(0);
+    });
+
     it('claims a guarding reward for a slip it can pay for, and charges what is left when it can\'t', () => {
       earn(90);
       const have = balance();

@@ -8,12 +8,13 @@ import React, { useMemo } from 'react';
 import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { WorkoutRoutine } from '../types';
+import { FactLines } from './FactLines';
 import { useColors } from '../theme/ThemeContext';
 import { font, fontWeight, iconSize, interaction, radius, spacing, type Colors } from '../theme';
 import { useFilterField } from '../hooks/useFilterField';
 import { useWorkoutStore } from '../store/useWorkoutStore';
 import { catalogExercise } from '../utils/exerciseCatalog';
-import { describeRoutine } from '../utils/workoutRoutine';
+import { routineFacts } from '../utils/workoutRoutine';
 import { filterRoutines, resolveRoutineSubmit } from '../utils/routinePicker';
 import { TextField } from './TextField';
 import { HoverTouchable } from './HoverTouchable';
@@ -100,7 +101,7 @@ export function RoutinePickerList({ routines, selectedId, onSelect, none }: Prop
           >
             <View style={styles.rowText}>
               <Text style={[styles.name, selected && styles.nameSelected]}>{routine.name}</Text>
-              <Text style={styles.meta}>{describeRoutine(routine.items, musclesOf)}</Text>
+              <FactLines style={styles.meta} numberOfLines={2} facts={routineFacts(routine.items, musclesOf)} />
             </View>
             {selectedId === undefined
               ? <Ionicons name="add" size={iconSize.md} color={colors.accent} />

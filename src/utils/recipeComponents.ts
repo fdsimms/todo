@@ -1229,7 +1229,7 @@ export function recipesUsing(recipes: readonly Recipe[], targetId: string): Reci
 }
 
 /**
- * "2 components" / "1 component" — the clause describeRecipe appends, kept
+ * "2 components" / "1 component" — the clause recipeFacts appends, kept
  * here so the wording of a composed recipe lives with the rest of the feature.
  * Empty for a recipe that isn't composed.
  *
@@ -1363,7 +1363,7 @@ export function choiceOptionsShownTogether(
  * How many things a list actually amounts to for one meal: every ungrouped row,
  * plus one per choice group however many options it holds.
  *
- * Shared by describeComponents and describeRecipe's ingredient count, because
+ * Shared by describeComponents and recipeFacts's ingredient count, because
  * both are answering the same question — "how much is this dish" — and
  * "serrano or jalapeño" is one pepper, not two. Counting raw rows there would
  * inflate exactly the number the user reads to decide whether they have time to

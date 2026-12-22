@@ -191,7 +191,7 @@ export function weatherGearVerdict(condition: WeatherCondition, input: WeatherGe
 
   const f = input.forecast;
   if (!f) {
-    const inCase = `Ticked in case ${describeConditionBare(condition)}.`;
+    const inCase = `Checked in case ${describeConditionBare(condition)}.`;
     if (!input.enabled) return { tick: true, note: `${inCase} Turn on Destination forecast in Settings to check.` };
     if (!input.hasPlace) return { tick: true, note: `${inCase} Add a destination to check the forecast.` };
     if (!input.hasDates) return { tick: true, note: `${inCase} Pick dates to check the forecast.` };
@@ -208,12 +208,12 @@ export function weatherGearVerdict(condition: WeatherCondition, input: WeatherGe
     const spoken = reachedAll && matching >= f.dayCount
       ? `${words.subject} forecast every day.`
       : `${words.subject} forecast on ${matching} of ${days} day${f.dayCount === 1 ? '' : 's'}.`;
-    return { tick: true, note: `Ticked because ${spoken}` };
+    return { tick: true, note: `Checked because ${spoken}` };
   }
 
-  if (reachedAll) return { tick: false, note: `Not ticked because ${words.none} forecast for these dates.` };
+  if (reachedAll) return { tick: false, note: `Not checked because ${words.none} forecast for these dates.` };
   const of = input.spanDays === null ? '' : ` of ${input.spanDays}`;
-  return { tick: true, note: `Ticked in case ${describeConditionBare(condition)}. The forecast covers only the first ${f.dayCount}${of} days.` };
+  return { tick: true, note: `Checked in case ${describeConditionBare(condition)}. The forecast covers only the first ${f.dayCount}${of} days.` };
 }
 
 /** "it rains", for a sentence that has no forecast to read the weather from. */

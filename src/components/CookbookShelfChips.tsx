@@ -41,7 +41,7 @@ export function CookbookShelfChips({ cookbooks, title, author, onPick }: Props) 
             accessibilityLabel={book.author ? `Use cookbook ${book.title} by ${book.author}` : `Use cookbook ${book.title}`}
           >
             <Text style={styles.chipText} numberOfLines={1}>
-              {book.author ? `${book.title} · ${book.author}` : book.title}
+              {book.author ? `${book.title} by ${book.author}` : book.title}
             </Text>
           </HoverTouchable>
         ))}

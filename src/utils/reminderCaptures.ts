@@ -219,6 +219,36 @@ export function captureDraftFields(
   }
 }
 
+/** What a filing can still point at. `null` for a list that hasn't loaded yet, which is not the same as an empty one. */
+export interface FilingTargets {
+  projectIds: readonly string[] | null;
+  categoryNames: readonly string[] | null;
+  tags: readonly string[] | null;
+}
+
+/**
+ * A capture's filing, or null when the project, category or tag it names has
+ * been deleted, which leaves the reminder in the Inbox. Filing it anyway put it
+ * in a project nobody could open, or brought the deleted category or tag back.
+ *
+ * Asked at each drain rather than written over the capture on delete: undoing
+ * the delete is then enough to restore it, and the settings row can still say
+ * what went.
+ */
+export function liveFiling(filing: ReminderCaptureFiling, targets: FilingTargets): ReminderCaptureFiling | null {
+  const has = (list: readonly string[] | null, value: string) => list === null || list.includes(value);
+  switch (filing.kind) {
+    case 'meal':
+      return filing;
+    case 'project':
+      return has(targets.projectIds, filing.projectId) ? filing : null;
+    case 'category':
+      return has(targets.categoryNames, filing.category) ? filing : null;
+    case 'tag':
+      return has(targets.tags, filing.tag) ? filing : null;
+  }
+}
+
 /**
  * The secondary line under a capture in settings — what it does, in the same
  * words the pickers offered.
@@ -230,7 +260,7 @@ export function captureDraftFields(
  */
 export function describeReminderCaptureFiling(
   filing: ReminderCaptureFiling,
-  names: { projectName?: string | null; categoryName?: string | null } = {}
+  names: { projectName?: string | null; categoryName?: string | null; tagName?: string | null } = {}
 ): string {
   switch (filing.kind) {
     case 'meal':
@@ -240,12 +270,14 @@ export function describeReminderCaptureFiling(
     case 'project':
       return names.projectName
         ? `Project: ${names.projectName}`
-        : 'Project (deleted)';
+        : 'Inbox (its project was deleted)';
     case 'category':
       return names.categoryName
         ? `Category: ${names.categoryName}`
-        : 'Category (deleted)';
+        : 'Inbox (its category was deleted)';
     case 'tag':
-      return `Tagged #${filing.tag}`;
+      return names.tagName
+        ? `Tagged #${names.tagName}`
+        : 'Inbox (its tag was deleted)';
   }
 }

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SheetModal } from './SheetModal';
+import { FactLines } from './FactLines';
 import { SheetHeader } from './SheetHeader';
 import { SheetHeaderButton } from './SheetHeaderButton';
 import { InlineAction } from './InlineAction';
@@ -20,14 +21,14 @@ interface Props {
   onAdded: (programId: string) => void;
 }
 
-/** "4 routines · % of max · 4 weeks". */
-function metaLine(p: LibraryProgram): string {
+/** "4 routines", "% of max", "4 weeks". */
+function libraryFacts(p: LibraryProgram): string[] {
   const n = p.routines.length;
   return [
     `${n} ${n === 1 ? 'routine' : 'routines'}`,
     PROGRESSION_LABELS[p.scheme],
-    p.weeks !== null ? `${p.weeks} ${p.weeks === 1 ? 'week' : 'weeks'}` : null,
-  ].filter(Boolean).join(' · ');
+    ...(p.weeks !== null ? [`${p.weeks} ${p.weeks === 1 ? 'week' : 'weeks'}`] : []),
+  ];
 }
 
 /**
@@ -78,7 +79,7 @@ export function ProgramLibrarySheet({ visible, onClose, onAdded }: Props) {
             <View key={p.key} style={styles.card}>
               <Text style={styles.name}>{p.name}</Text>
               <Text style={styles.summary}>{p.summary}</Text>
-              <Text style={styles.meta}>{metaLine(p)}</Text>
+              <FactLines style={styles.meta} facts={libraryFacts(p)} />
               <View style={styles.actions}>
                 <InlineAction icon="add" label="Add" disabled={busy} onPress={() => add(p.key)} accessibilityLabel={`Add ${p.name}`} />
               </View>

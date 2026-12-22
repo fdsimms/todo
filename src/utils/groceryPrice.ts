@@ -444,7 +444,7 @@ export interface ListEstimate {
  * that number actually covers.
  *
  * The two travel together because a total built from 9 of 14 rows, rendered
- * bare, reads as the price of the shop. Same failure describeRecipe's
+ * bare, reads as the price of the shop. Same failure recipeFacts's
  * "· 1 component" clause exists to prevent, and the reason estimateListTotal
  * hands back a count rather than a formatted string.
  *
@@ -493,7 +493,7 @@ export function describeListEstimate(estimate: ListEstimate, symbol: string): st
  *
  * The sibling of `estimateListTotal` and deliberately a second function rather
  * than a flag on that one: they answer two different questions with the same
- * shape, the way `describeRecipeCost` and `describeWeekCost` split one body by
+ * shape, the way `recipeCostFacts` and `weekCostFacts` split one body by
  * noun. That one is about a list you are looking at before you leave; this is
  * about a trolley you are pushing.
  *
@@ -789,7 +789,7 @@ export function typicalPriceFor(
  *
  * Null whenever there's nothing priced yet, or `priceStanding` itself
  * refuses — silence, never a guess, the same discipline `tripMarkerFor` and
- * `describeKitchen` already run on.
+ * `kitchenFacts` already run on.
  */
 export function priceStandingFor(
   item: GroceryItem,

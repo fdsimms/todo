@@ -23,7 +23,7 @@ import { font, fontWeight, radius, spacing, type Colors } from '../theme';
 import { haptics } from '../utils/haptics';
 import { confirmDiscard } from '../utils/confirmDiscard';
 import { changedSlots } from '../utils/editorChangeSummary';
-import { catalogExercise, describeExercise } from '../utils/exerciseCatalog';
+import { catalogExercise, exerciseFacts } from '../utils/exerciseCatalog';
 import { libraryExercise } from '../utils/exerciseLibrary';
 import { DUMBBELL_ENTRY_LABELS, dumbbellsUsed } from '../utils/dumbbellLoad';
 import { barKgFor, effectivePlateInventory, isPlateLoaded } from '../utils/plateMath';
@@ -379,7 +379,7 @@ export function ExerciseEditorSheet({ visible, exerciseId, onClose }: Props) {
           {builtIn && info && (
             <View style={[styles.card, styles.libraryCard]}>
               <Text style={styles.libraryText}>
-                {`${describeExercise(info)}. What it is and the muscles it works come with the app.`}
+                {`${exerciseFacts(info).join('\n')}\nWhat it is and the muscles it works come with the app.`}
               </Text>
             </View>
           )}

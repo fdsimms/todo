@@ -280,10 +280,10 @@ export function equipmentFilterOptions(rows: readonly Exercise[]): ExerciseEquip
   return EXERCISE_EQUIPMENT.filter(q => used.has(q)).sort((a, b) => EQUIPMENT_LABELS[a].localeCompare(EQUIPMENT_LABELS[b]));
 }
 
-/** "Chest, Triceps · Barbell": what an exercise trains and what with, for a row's second line. */
-export function describeExercise(e: Pick<Exercise, 'primaryMuscles' | 'equipment'>, viaOtherName?: string): string {
+/** "Chest, Triceps", then "Barbell": what an exercise trains and what with, for the lines under its name. */
+export function exerciseFacts(e: Pick<Exercise, 'primaryMuscles' | 'equipment'>, viaOtherName?: string): string[] {
   const muscles = e.primaryMuscles.map(m => MUSCLE_LABELS[m]).join(', ');
-  const base = muscles ? `${muscles} · ${EQUIPMENT_LABELS[e.equipment]}` : EQUIPMENT_LABELS[e.equipment];
+  const base = muscles ? [muscles, EQUIPMENT_LABELS[e.equipment]] : [EQUIPMENT_LABELS[e.equipment]];
   // A result found by another name says so, or it reads as a match with nothing in common.
-  return viaOtherName ? `Also called ${viaOtherName} · ${base}` : base;
+  return viaOtherName ? [`Also called ${viaOtherName}`, ...base] : base;
 }

@@ -14,6 +14,8 @@
 // src/utils/workoutProgression.ts; the design in docs/arch/workouts.md, the mocks
 // in docs/arch/workouts-mocks/workout-mode.png.
 import { REST_BANNER_CLEARANCE } from '../utils/restBannerLayout';
+import { lowerFirst } from '../utils/capitalize';
+import { FactLines } from '../components/FactLines';
 import { distanceToDisplay, formatDistance, type DistanceUnit } from '../utils/distanceUnit';
 import { format } from 'date-fns/format';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -109,7 +111,7 @@ import {
   stepTimerRemaining,
 } from '../utils/stepTimers';
 import {
-  finishPlan, formatSetLine, collapsedSetSummary, exerciseBlocks, matchPreviousByPosition, movedExerciseOrder, movedUpNextOrder, movedWithinSuperset, nextSet, previousBadge,
+  finishPlan, formatSetLine, collapsedSetFacts, exerciseBlocks, matchPreviousByPosition, movedExerciseOrder, movedUpNextOrder, movedWithinSuperset, nextSet, previousBadge,
   columnLabel, fieldLabel, sessionExercises, sessionSummary, setBadge, setFieldsFor, setLabels, setName, valuesFromLastDone,
   type SetField,
   ALL_RESTS_OFF_KEY, partitionDone, withGroupDone, restSecondsFor, restsAreOff, supersetColor, supersetColorIndexes, supersetGroup,
@@ -1086,7 +1088,7 @@ export function WorkoutModeScreen() {
             ref={keyboardScroll.ref}
           >
             {plan.loggedCount > 0 && session ? (
-              <WorkoutCompleteHero subtitle={`Started ${formatTimeOfDay(new Date(session.startedAt))} · ${summary.minutes} min`} records={sessionRecords.length} />
+              <WorkoutCompleteHero facts={[`Started at ${formatTimeOfDay(new Date(session.startedAt))}`, `${summary.minutes} min`]} records={sessionRecords.length} />
             ) : (
               <Text style={styles.summaryTitle}>Workout summary</Text>
             )}
@@ -1116,9 +1118,10 @@ export function WorkoutModeScreen() {
                     return (
                       <View key={e.exerciseId} style={[styles.summaryRow, i > 0 && styles.rowSep]}>
                         <Text style={styles.summaryName}>{info?.name ?? 'Unknown exercise'}</Text>
-                        <Text style={styles.summaryMeta}>
-                          {`${e.sets} ${e.sets === 1 ? 'set' : 'sets'}${heaviest ? ` · heaviest ${heaviest}` : ''}`}
-                        </Text>
+                        <FactLines
+                          style={styles.summaryMeta}
+                          facts={[`${e.sets} ${e.sets === 1 ? 'set' : 'sets'}`, ...(heaviest ? [`Heaviest ${heaviest}`] : [])]}
+                        />
                       </View>
                     );
                   })}
@@ -1290,7 +1293,7 @@ export function WorkoutModeScreen() {
                       const all = row.block.flatMap(e => e.sets);
                       const done = all.filter(s => s.completedAt !== null).length;
                       const reorderColor = row.block.length > 1 ? supersetColor(colors.tagPalette, supersetColorIdx[exercises.findIndex(e => e.exerciseId === row.block[0].exerciseId)]) : null;
-                      const detail = `${row.block.length > 1 ? 'Superset · ' : ''}${all.length} ${all.length === 1 ? 'set' : 'sets'} · ${done} done`;
+                      const detail = [`${done} of ${all.length} sets done`, ...(row.block.length > 1 ? ['Superset'] : [])];
                       return (
                         <TouchableOpacity
                           style={[styles.reorderRow, index > 0 && styles.reorderRowSep, row.block.length > 1 && styles.reorderSuperset, row.block.length > 1 && reorderColor !== null && { borderLeftColor: reorderColor }, isActive && styles.reorderActive]}
@@ -1304,7 +1307,7 @@ export function WorkoutModeScreen() {
                           <Ionicons name="reorder-two-outline" size={iconSize.md} color={colors.textTertiary} />
                           <View style={styles.flex}>
                             <Text style={styles.reorderName}>{names.join(' + ')}</Text>
-                            <Text style={styles.reorderDetail}>{detail}</Text>
+                            <FactLines style={styles.reorderDetail} facts={detail} />
                           </View>
                           <View style={[styles.reorderDot, done === all.length && styles.reorderDotDone]} />
                         </TouchableOpacity>
@@ -1327,7 +1330,7 @@ export function WorkoutModeScreen() {
               const todayNote = exerciseDayNote(viewed.sets);
               const collapsed = collapsedIds.has(viewed.exerciseId);
               const doneSets = viewed.sets.filter(s => s.completedAt !== null);
-              const collapsedSummary = collapsedSetSummary(doneSets.map(s => formatSetLine(s, kind, unit, distanceUnit, false, scale)), viewed.sets.length);
+              const collapsedFacts = collapsedSetFacts(doneSets.map(s => formatSetLine(s, kind, unit, distanceUnit, false, scale)), viewed.sets.length);
 
               // The first set not yet checked off shows its plates under its row without a tap, so
               // the line is found by use rather than by knowing the set button opens a popover.
@@ -1410,7 +1413,7 @@ export function WorkoutModeScreen() {
                   {pairPos >= 0 && (
                     <View style={styles.supersetTag} accessible accessibilityLabel={`Superset, exercise ${pairPos + 1} of ${viewedGroup.length}`}>
                       <Ionicons name="repeat" size={iconSize.sm} color={pairColor ?? colors.accent} />
-                      <Text style={[styles.supersetTagText, pairColor !== null && { color: pairColor }]}>{`Superset · ${pairPos + 1} of ${viewedGroup.length}`}</Text>
+                      <Text style={[styles.supersetTagText, pairColor !== null && { color: pairColor }]}>{`Superset: ${pairPos + 1} of ${viewedGroup.length}`}</Text>
                     </View>
                   )}
                   <View style={styles.exTitleRow}>
@@ -1451,7 +1454,7 @@ export function WorkoutModeScreen() {
                   </HoverTouchable>
                   </View>
                   {collapsed && (
-                    <Text style={styles.exMuscles} numberOfLines={1}>{collapsedSummary}</Text>
+                    <FactLines style={styles.exMuscles} facts={collapsedFacts} />
                   )}
                   {!collapsed && (!!viewedInfo?.cue || (!!viewedInfo && viewedInfo.primaryMuscles.length > 0)) && (
                     <View style={styles.exMusclesRow}>
@@ -1604,7 +1607,7 @@ export function WorkoutModeScreen() {
                       )}
                       {lastNotes && (
                         <View style={styles.noteRow}>
-                          <Text style={[styles.noteLabel, styles.noteLabelLast]}>{`Last time · ${format(new Date(lastNotes.at), 'MMM d')}`}</Text>
+                          <Text style={[styles.noteLabel, styles.noteLabelLast]}>{`Last time on ${format(new Date(lastNotes.at), 'MMM d')}`}</Text>
                           {lastNotes.notes.map((n, i) => (
                             <Text key={i} style={styles.noteText}>{lastNotes.notes.length > 1 ? `${n.where}: ${n.text}` : n.text}</Text>
                           ))}
@@ -1634,7 +1637,7 @@ export function WorkoutModeScreen() {
                   <View style={styles.lastGymLine} accessible accessibilityLabel={`Last time was at ${lastGym.name}, ${format(new Date(lastGym.at), 'MMM d')}`}>
                     <Ionicons name="location-outline" size={iconSize.xs} color={colors.textSecondary} />
                     <Text style={styles.lastGymText} numberOfLines={1}>
-                      {`Last time · ${format(new Date(lastGym.at), 'MMM d')} · `}
+                      {`Last time on ${format(new Date(lastGym.at), 'MMM d')} at `}
                       <Text style={styles.lastGymName}>{lastGym.name}</Text>
                     </Text>
                   </View>
@@ -1802,7 +1805,7 @@ export function WorkoutModeScreen() {
             })}
             {!reordering && doneExercises.length > 0 && (
               <View>
-                <Text style={styles.groupLabel}>{`Done · ${doneExercises.length} of ${exercises.length}`}</Text>
+                <Text style={styles.groupLabel}>{`Done: ${doneExercises.length} of ${exercises.length}`}</Text>
                 {doneExercises.map(e => {
                   const info = catalogExercise(exerciseRows, e.exerciseId);
                   const doneKind: ExerciseKind = info?.kind ?? 'weight_reps';
@@ -1812,7 +1815,7 @@ export function WorkoutModeScreen() {
                     <WorkoutDoneRow
                       key={e.exerciseId}
                       name={info?.name ?? 'Unknown exercise'}
-                      summary={collapsedSetSummary(logged.map(x => formatSetLine(x, doneKind, unit, distanceUnit, false, doneScale)), e.sets.length)}
+                      facts={collapsedSetFacts(logged.map(x => formatSetLine(x, doneKind, unit, distanceUnit, false, doneScale)), e.sets.length)}
                       onReopen={() => setMarkedDone(e.exerciseId, false)}
                     />
                   );
@@ -2342,7 +2345,6 @@ function RestStrip({ sessionId, bottomInset, styles }: {
   if (rest === null) return null;
   const store = useStepTimerStore.getState();
   const over = isStepTimerReady(rest, now);
-  const label = rest.label ? `Rest ${rest.label.charAt(0).toLowerCase()}${rest.label.slice(1)}` : 'Rest';
   const overText = over ? `+${formatStopwatch(stepTimerOverSeconds(rest, now))}` : '';
   return (
     <Animated.View style={[styles.restFloat, { bottom: bottomInset + spacing.sm, transform: [{ translateY: lift }] }]} pointerEvents="box-none">
@@ -2355,7 +2357,7 @@ function RestStrip({ sessionId, bottomInset, styles }: {
                 Rest over
               </Text>
               <Text style={[styles.restLabel, styles.restOnDone]} numberOfLines={1}>
-                {rest.label ? `${overText} · ${rest.label}` : overText}
+                {rest.label ? `${overText} ${lowerFirst(rest.label)}` : overText}
               </Text>
             </>
           ) : (
@@ -2364,7 +2366,7 @@ function RestStrip({ sessionId, bottomInset, styles }: {
                 {formatStopwatch(Math.ceil(stepTimerRemaining(rest, now)))}
               </Text>
               <Text style={styles.restLabel} numberOfLines={1}>
-                {`${label} · of ${formatRestSeconds(rest.durationSeconds)}`}
+                {`${formatRestSeconds(rest.durationSeconds)} rest${rest.label ? ` ${lowerFirst(rest.label)}` : ''}`}
               </Text>
             </>
           )}

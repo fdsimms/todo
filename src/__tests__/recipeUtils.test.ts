@@ -11,8 +11,8 @@ import {
   alreadyInRecipeNote,
   blockedReviewRows,
   remapIngredientKeyIn,
-  describeRecipe,
-  describeRecipeRow,
+  recipeFacts,
+  recipeRowFacts,
   cleanRecipeName,
   recipeByName,
   sharedRecipeNameKeys,
@@ -27,12 +27,13 @@ import {
   prepTaskDraftsForMeal,
   prepOfferMessage,
   describeCookHistory,
+  describeLastCooked,
   applyMeasuredCookTime,
   applyMeasuredPrepTime,
   avgCookMinutes,
   avgPrepMinutes,
-  describeCookTime,
-  describePrepTime,
+  cookTimeFacts,
+  prepTimeFacts,
   describeAttribution,
   totalMinutes,
   distinctRecipeValues,
@@ -51,7 +52,7 @@ import {
   countLikelyInPantryByRecipe,
   samePantryCatalog,
   pantryCoverageForRecipe,
-  describePantryCoverage,
+  pantryCoverageFacts,
   formatServingsRange,
   parseServingsRange,
   looksLikeBareUrl,
@@ -1013,7 +1014,7 @@ describe('prepTaskDraftsForMeal', () => {
   });
 });
 
-describe('describeRecipe with a shared name', () => {
+describe('a name two recipes share', () => {
   const soup = recipe('Lentil soup', {
     mealType: 'dinner',
     source: 'Plenty',
@@ -1021,15 +1022,15 @@ describe('describeRecipe with a shared name', () => {
     sourcePage: '112',
   });
 
-  it('leads with the book, where a one-line row can\'t cut it off', () => {
-    expect(describeRecipe(soup, null, { sharedName: true }).startsWith('Plenty, p. 112 · Dinner')).toBe(true);
+  it('leads a row with the book, which an ordinary row leaves out', () => {
+    expect(recipeRowFacts(soup, null, { sharedName: true })[0]).toBe('Plenty, p. 112');
+    expect(recipeRowFacts(soup)).not.toContain('Plenty, p. 112');
   });
 
-  it('keeps it last otherwise, and says it only once either way', () => {
-    const usual = describeRecipe(soup);
-    expect(usual.startsWith('Dinner')).toBe(true);
-    expect(usual.endsWith('Plenty, p. 112')).toBe(true);
-    expect(describeRecipe(soup, null, { sharedName: true }).split('Plenty').length).toBe(2);
+  it('is last on the recipe page', () => {
+    const page = recipeFacts(soup);
+    expect(page[0]).toBe('Dinner');
+    expect(page[page.length - 1]).toBe('Plenty, p. 112');
   });
 
   it('finds the names more than one recipe has', () => {
@@ -1040,108 +1041,108 @@ describe('describeRecipe with a shared name', () => {
   });
 });
 
-describe('describeRecipe', () => {
+describe('recipeFacts', () => {
   it('counts ingredients and singularises one', () => {
-    expect(describeRecipe(recipe('A', { ingredients: [ing('Salt')] }))).toBe('1 ingredient');
-    expect(describeRecipe(recipe('B', { ingredients: [ing('Salt'), ing('Pepper')] }))).toBe('2 ingredients');
-    expect(describeRecipe(recipe('C'))).toBe('0 ingredients');
+    expect(recipeFacts(recipe('A', { ingredients: [ing('Salt')] }))).toEqual(['1 ingredient']);
+    expect(recipeFacts(recipe('B', { ingredients: [ing('Salt'), ing('Pepper')] }))).toEqual(['2 ingredients']);
+    expect(recipeFacts(recipe('C'))).toEqual(['0 ingredients']);
   });
 
   it('adds servings only when set', () => {
-    expect(describeRecipe(recipe('D', { ingredients: [ing('Salt')], servings: 4 })))
-      .toBe('1 ingredient · serves 4');
+    expect(recipeFacts(recipe('D', { ingredients: [ing('Salt')], servings: 4 })))
+      .toEqual(['1 ingredient', 'Serves 4']);
   });
 
   it('renders a servings range when servingsMax exceeds servings', () => {
-    expect(describeRecipe(recipe('D2', { ingredients: [ing('Salt')], servings: 4, servingsMax: 6 })))
-      .toBe('1 ingredient · serves 4-6');
+    expect(recipeFacts(recipe('D2', { ingredients: [ing('Salt')], servings: 4, servingsMax: 6 })))
+      .toEqual(['1 ingredient', 'Serves 4-6']);
   });
 
   it('falls back to a plain count when servingsMax does not exceed servings', () => {
-    expect(describeRecipe(recipe('D3', { ingredients: [ing('Salt')], servings: 4, servingsMax: 4 })))
-      .toBe('1 ingredient · serves 4');
-    expect(describeRecipe(recipe('D4', { ingredients: [ing('Salt')], servings: 4, servingsMax: 2 })))
-      .toBe('1 ingredient · serves 4');
+    expect(recipeFacts(recipe('D3', { ingredients: [ing('Salt')], servings: 4, servingsMax: 4 })))
+      .toEqual(['1 ingredient', 'Serves 4']);
+    expect(recipeFacts(recipe('D4', { ingredients: [ing('Salt')], servings: 4, servingsMax: 2 })))
+      .toEqual(['1 ingredient', 'Serves 4']);
   });
 
   it('adds yield only when set, after servings', () => {
-    expect(describeRecipe(recipe('D5', { ingredients: [ing('Flour')], recipeYield: '3 cups' })))
-      .toBe('1 ingredient · makes 3 cups');
-    expect(describeRecipe(recipe('D6', {
+    expect(recipeFacts(recipe('D5', { ingredients: [ing('Flour')], recipeYield: '3 cups' })))
+      .toEqual(['1 ingredient', 'Makes 3 cups']);
+    expect(recipeFacts(recipe('D6', {
       ingredients: [ing('Flour')],
       servings: 8,
       recipeYield: '2 loaves',
-    }))).toBe('1 ingredient · serves 8 · makes 2 loaves');
+    }))).toEqual(['1 ingredient', 'Serves 8', 'Makes 2 loaves']);
   });
 
   it('adds the source name only when set, after servings', () => {
-    expect(describeRecipe(recipe('E', { ingredients: [ing('Salt')], sourceName: 'NYT Cooking' })))
-      .toBe('1 ingredient · NYT Cooking');
-    expect(describeRecipe(recipe('F', {
+    expect(recipeFacts(recipe('E', { ingredients: [ing('Salt')], sourceName: 'NYT Cooking' })))
+      .toEqual(['1 ingredient', 'NYT Cooking']);
+    expect(recipeFacts(recipe('F', {
       ingredients: [ing('Salt')],
       servings: 4,
       sourceName: 'Bon Appétit',
-    }))).toBe('1 ingredient · serves 4 · Bon Appétit');
+    }))).toEqual(['1 ingredient', 'Serves 4', 'Bon Appétit']);
   });
 
   it('inserts the pantry count between the ingredient count and servings, singularising one', () => {
     const withServings = recipe('G', { ingredients: [ing('Salt'), ing('Pepper')], servings: 2 });
-    expect(describeRecipe(withServings, { probablyHave: 1, viaSubstitute: 0 }))
-      .toBe('2 ingredients · 1 likely in pantry · serves 2');
-    expect(describeRecipe(withServings, { probablyHave: 6, viaSubstitute: 0 }))
-      .toBe('2 ingredients · 6 likely in pantry · serves 2');
+    expect(recipeFacts(withServings, { probablyHave: 1, viaSubstitute: 0 }))
+      .toEqual(['2 ingredients', '1 likely in pantry', 'Serves 2']);
+    expect(recipeFacts(withServings, { probablyHave: 6, viaSubstitute: 0 }))
+      .toEqual(['2 ingredients', '6 likely in pantry', 'Serves 2']);
   });
 
   it('omits the pantry phrase for a null, undefined or all-zero count', () => {
     const r = recipe('H', { ingredients: [ing('Salt')] });
-    expect(describeRecipe(r)).toBe('1 ingredient');
-    expect(describeRecipe(r, null)).toBe('1 ingredient');
-    expect(describeRecipe(r, { probablyHave: 0, viaSubstitute: 0 })).toBe('1 ingredient');
+    expect(recipeFacts(r)).toEqual(['1 ingredient']);
+    expect(recipeFacts(r, null)).toEqual(['1 ingredient']);
+    expect(recipeFacts(r, { probablyHave: 0, viaSubstitute: 0 })).toEqual(['1 ingredient']);
   });
 
   // #1568 — reported as its own clause, never folded into "likely in pantry".
   it('adds the substitute clause independently of the direct pantry count', () => {
     const r = recipe('I', { ingredients: [ing('Salt'), ing('Pepper')] });
-    expect(describeRecipe(r, { probablyHave: 6, viaSubstitute: 1 }))
-      .toBe('2 ingredients · 6 likely in pantry · 1 with a substitute');
-    expect(describeRecipe(r, { probablyHave: 6, viaSubstitute: 2 }))
-      .toBe('2 ingredients · 6 likely in pantry · 2 with a substitute');
+    expect(recipeFacts(r, { probablyHave: 6, viaSubstitute: 1 }))
+      .toEqual(['2 ingredients', '6 likely in pantry', '1 with a substitute']);
+    expect(recipeFacts(r, { probablyHave: 6, viaSubstitute: 2 }))
+      .toEqual(['2 ingredients', '6 likely in pantry', '2 with a substitute']);
     // Even with nothing directly on hand, a substitute-only recipe still says so.
-    expect(describeRecipe(r, { probablyHave: 0, viaSubstitute: 1 }))
-      .toBe('2 ingredients · 1 with a substitute');
+    expect(recipeFacts(r, { probablyHave: 0, viaSubstitute: 1 }))
+      .toEqual(['2 ingredients', '1 with a substitute']);
   });
 
   it('adds the duration only when set, after servings and before attribution', () => {
-    expect(describeRecipe(recipe('I', { ingredients: [ing('Salt')], estimatedMinutes: 25 })))
-      .toBe('1 ingredient · 25m');
-    expect(describeRecipe(recipe('J', {
+    expect(recipeFacts(recipe('I', { ingredients: [ing('Salt')], estimatedMinutes: 25 })))
+      .toEqual(['1 ingredient', 'Takes 25 min']);
+    expect(recipeFacts(recipe('J', {
       ingredients: [ing('Salt')],
       servings: 4,
       estimatedMinutes: 90,
       sourceName: 'NYT Cooking',
-    }))).toBe('1 ingredient · serves 4 · 1.5h · NYT Cooking');
+    }))).toEqual(['1 ingredient', 'Serves 4 in 1 hr 30 min', 'NYT Cooking']);
   });
 
   it('adds prep + cook as one combined duration', () => {
-    expect(describeRecipe(recipe('I2', { ingredients: [ing('Salt')], prepMinutes: 10, estimatedMinutes: 25 })))
-      .toBe('1 ingredient · 35m');
-    expect(describeRecipe(recipe('I3', { ingredients: [ing('Salt')], prepMinutes: 10 })))
-      .toBe('1 ingredient · 10m');
+    expect(recipeFacts(recipe('I2', { ingredients: [ing('Salt')], prepMinutes: 10, estimatedMinutes: 25 })))
+      .toEqual(['1 ingredient', 'Takes 35 min']);
+    expect(recipeFacts(recipe('I3', { ingredients: [ing('Salt')], prepMinutes: 10 })))
+      .toEqual(['1 ingredient', 'Takes 10 min']);
   });
 
   it('leads with the meal type when set, ahead of the ingredient count', () => {
-    expect(describeRecipe(recipe('I', { ingredients: [ing('Salt')], mealType: 'breakfast' })))
-      .toBe('Breakfast · 1 ingredient');
-    expect(describeRecipe(recipe('J', {
+    expect(recipeFacts(recipe('I', { ingredients: [ing('Salt')], mealType: 'breakfast' })))
+      .toEqual(['Breakfast', '1 ingredient']);
+    expect(recipeFacts(recipe('J', {
       ingredients: [ing('Salt')],
       mealType: 'dessert',
       servings: 4,
-    }))).toBe('Dessert · 1 ingredient · serves 4');
+    }))).toEqual(['Dessert', '1 ingredient', 'Serves 4']);
   });
 
   it('omits the meal type phrase when unset', () => {
-    expect(describeRecipe(recipe('K', { ingredients: [ing('Salt')], mealType: null })))
-      .toBe('1 ingredient');
+    expect(recipeFacts(recipe('K', { ingredients: [ing('Salt')], mealType: null })))
+      .toEqual(['1 ingredient']);
   });
 
   it('says a composed recipe has parts, right after its own ingredient count', () => {
@@ -1150,10 +1151,10 @@ describe('describeRecipe', () => {
       components: [component('r-mash', 'Mash')],
       servings: 2,
     });
-    expect(describeRecipe(composed)).toBe('1 ingredient · 1 component · serves 2');
-    expect(describeRecipe(recipe('J', {
+    expect(recipeFacts(composed)).toEqual(['1 ingredient', '1 component', 'Serves 2']);
+    expect(recipeFacts(recipe('J', {
       components: [component('r-mash', 'Mash'), component('r-gravy', 'Gravy')],
-    }))).toBe('0 ingredients · 2 components');
+    }))).toEqual(['0 ingredients', '2 components']);
   });
 
   it('says how many ingredients the components bring when given the library', () => {
@@ -1163,54 +1164,54 @@ describe('describeRecipe', () => {
       components: [component('r-mash', 'Mash')],
     });
     const byId = new Map([[mash.id, mash], [composed.id, composed]]);
-    expect(describeRecipe(composed, null, { recipesById: byId }))
-      .toBe('1 ingredient · 1 component with 3 ingredients');
+    expect(recipeFacts(composed, null, { recipesById: byId }))
+      .toEqual(['1 ingredient', '1 component with 3 ingredients']);
     // No library, no tail: a list row can't resolve the component.
-    expect(describeRecipe(composed)).toBe('1 ingredient · 1 component');
+    expect(recipeFacts(composed)).toEqual(['1 ingredient', '1 component']);
   });
 });
 
-describe('describeRecipeRow', () => {
+describe('recipeRowFacts', () => {
   const salt2 = () => recipe('R', { ingredients: [ing('Salt'), ing('Pepper')] });
 
   it('shows the pantry fraction in place of the ingredient count', () => {
-    expect(describeRecipeRow(salt2(), { probablyHave: 1, viaSubstitute: 0, total: 2 }))
-      .toBe('1/2 likely in pantry');
+    expect(recipeRowFacts(salt2(), { probablyHave: 1, viaSubstitute: 0, total: 2 }))
+      .toEqual(['1 of 2 likely in pantry']);
   });
 
   it('falls back to the plain count with no pantry match, never "0/n"', () => {
-    expect(describeRecipeRow(salt2())).toBe('2 ingredients');
-    expect(describeRecipeRow(salt2(), null)).toBe('2 ingredients');
-    expect(describeRecipeRow(salt2(), { probablyHave: 0, viaSubstitute: 0, total: 2 })).toBe('2 ingredients');
-    expect(describeRecipeRow(recipe('One', { ingredients: [ing('Salt')] }))).toBe('1 ingredient');
+    expect(recipeRowFacts(salt2())).toEqual(['2 ingredients']);
+    expect(recipeRowFacts(salt2(), null)).toEqual(['2 ingredients']);
+    expect(recipeRowFacts(salt2(), { probablyHave: 0, viaSubstitute: 0, total: 2 })).toEqual(['2 ingredients']);
+    expect(recipeRowFacts(recipe('One', { ingredients: [ing('Salt')] }))).toEqual(['1 ingredient']);
   });
 
   it('falls back to the plain count when the pantry count has no total', () => {
-    expect(describeRecipeRow(salt2(), { probablyHave: 1, viaSubstitute: 0 })).toBe('2 ingredients');
+    expect(recipeRowFacts(salt2(), { probablyHave: 1, viaSubstitute: 0 })).toEqual(['2 ingredients']);
   });
 
-  it('leaves out meal type, servings and yield', () => {
-    expect(describeRecipeRow(recipe('M', {
+  it('leaves out meal type and yield', () => {
+    expect(recipeRowFacts(recipe('M', {
       ingredients: [ing('Salt')],
       mealType: 'breakfast',
       servings: 4,
       recipeYield: '3 cups',
-    }))).toBe('1 ingredient');
+    }))).toEqual(['Serves 4', '1 ingredient']);
   });
 
-  it('puts the time before the source', () => {
-    expect(describeRecipeRow(recipe('T', {
+  it('says the time and leaves out the source', () => {
+    expect(recipeRowFacts(recipe('T', {
       ingredients: [ing('Salt')],
       estimatedMinutes: 25,
       sourceName: 'NYT Cooking',
-    }), { probablyHave: 1, viaSubstitute: 0, total: 1 })).toBe('1/1 likely in pantry · 25m · NYT Cooking');
+    }), { probablyHave: 1, viaSubstitute: 0, total: 1 })).toEqual(['Takes 25 min', '1 of 1 likely in pantry']);
   });
 
-  it('keeps a substitute as its own clause, not part of the fraction', () => {
-    expect(describeRecipeRow(salt2(), { probablyHave: 1, viaSubstitute: 1, total: 2 }))
-      .toBe('1/2 likely in pantry · 1 with a substitute');
-    expect(describeRecipeRow(salt2(), { probablyHave: 0, viaSubstitute: 2, total: 2 }))
-      .toBe('2 ingredients · 2 with a substitute');
+  it('never adds a substitute into the fraction', () => {
+    expect(recipeRowFacts(salt2(), { probablyHave: 1, viaSubstitute: 1, total: 2 }))
+      .toEqual(['1 of 2 likely in pantry']);
+    expect(recipeRowFacts(salt2(), { probablyHave: 0, viaSubstitute: 2, total: 2 }))
+      .toEqual(['2 ingredients']);
   });
 
   it('uses the components-inclusive total so a composed recipe cannot read 7/5', () => {
@@ -1220,13 +1221,13 @@ describe('describeRecipeRow', () => {
       components: [component('r-mash', 'Mash')],
     });
     const byId = new Map([[mash.id, mash], [composed.id, composed]]);
-    expect(describeRecipeRow(composed, { probablyHave: 3, viaSubstitute: 0, total: 4 }, { recipesById: byId }))
-      .toBe('3/4 likely in pantry · 1 component with 3 ingredients');
+    expect(recipeRowFacts(composed, { probablyHave: 3, viaSubstitute: 0, total: 4 }, { recipesById: byId }))
+      .toEqual(['3 of 4 likely in pantry', '1 component with 3 ingredients']);
   });
 
   it('leads with the source for a shared name', () => {
     const soup = recipe('Soup', { ingredients: [ing('Salt')], sourceName: 'Plenty' });
-    expect(describeRecipeRow(soup, null, { sharedName: true })).toBe('Plenty · 1 ingredient');
+    expect(recipeRowFacts(soup, null, { sharedName: true })).toEqual(['Plenty', '1 ingredient']);
   });
 });
 
@@ -1621,17 +1622,21 @@ describe('describeCookHistory', () => {
 
   it('says "once" for a single cooking', () => {
     const r = recipe('Ragù', { cookCount: 1, lastCookedAt: localIso('2026-07-12T00:00') });
-    expect(describeCookHistory(r)).toBe('Cooked once · last on Jul 12');
+    expect(describeCookHistory(r)).toBe('Cooked once');
   });
 
-  it('counts multiple cookings with a ×', () => {
+  it('counts multiple cookings', () => {
     const r = recipe('Ragù', { cookCount: 4, lastCookedAt: localIso('2026-07-12T00:00') });
-    expect(describeCookHistory(r)).toBe('Cooked 4× · last on Jul 12');
+    expect(describeCookHistory(r)).toBe('Cooked 4 times');
   });
 
-  it('drops the date clause when there is a count but no stamp', () => {
-    const r = recipe('Ragù', { cookCount: 2, lastCookedAt: null });
-    expect(describeCookHistory(r)).toBe('Cooked 2×');
+});
+
+describe('describeLastCooked', () => {
+  it('gives the day, or the count when no day was kept', () => {
+    expect(describeLastCooked(recipe('Ragù', { cookCount: 4, lastCookedAt: localIso('2026-07-12T00:00') }))).toBe('Last cooked Jul 12');
+    expect(describeLastCooked(recipe('Ragù', { cookCount: 2, lastCookedAt: null }))).toBe('Cooked 2 times');
+    expect(describeLastCooked(recipe('Ragù', { cookCount: 0, lastCookedAt: null }))).toBe('');
   });
 });
 
@@ -1672,13 +1677,13 @@ describe('avgCookMinutes', () => {
   });
 });
 
-describe('describeCookTime', () => {
+describe('cookTimeFacts', () => {
   it('is empty for a recipe with no estimate and no history', () => {
-    expect(describeCookTime(recipe('Ragù'))).toBe('');
+    expect(cookTimeFacts(recipe('Ragù'))).toEqual([]);
   });
 
   it('shows only the estimate before anything has been logged', () => {
-    expect(describeCookTime(recipe('Ragù', { estimatedMinutes: 25 }))).toBe('Est. 25m');
+    expect(cookTimeFacts(recipe('Ragù', { estimatedMinutes: 25 }))).toEqual(['Est. 25m']);
   });
 
   it('adds the single logged time without an average for one session', () => {
@@ -1688,7 +1693,7 @@ describe('describeCookTime', () => {
       cookTimeCount: 1,
       totalCookMinutes: 32,
     });
-    expect(describeCookTime(r)).toBe('Est. 25m · took 32m');
+    expect(cookTimeFacts(r)).toEqual(['Est. 25m', 'Took 32m']);
   });
 
   it('adds "last time" and an average once more than one session has been logged', () => {
@@ -1698,7 +1703,7 @@ describe('describeCookTime', () => {
       cookTimeCount: 4,
       totalCookMinutes: 132,
     });
-    expect(describeCookTime(r)).toBe('Est. 25m · took 30m last time · avg 33m over 4 cooks');
+    expect(cookTimeFacts(r)).toEqual(['Est. 25m', 'Took 30m last time', 'Average 33m over 4 cooks']);
   });
 });
 
@@ -1736,22 +1741,22 @@ describe('avgPrepMinutes', () => {
   });
 });
 
-describe('describePrepTime', () => {
-  it('mirrors describeCookTime\'s phrasing, targeting the prep fields', () => {
-    expect(describePrepTime(recipe('Ragù'))).toBe('');
-    expect(describePrepTime(recipe('Ragù', { prepMinutes: 10 }))).toBe('Est. 10m');
-    expect(describePrepTime(recipe('Ragù', {
+describe('prepTimeFacts', () => {
+  it('mirrors cookTimeFacts\'s phrasing, targeting the prep fields', () => {
+    expect(prepTimeFacts(recipe('Ragù'))).toEqual([]);
+    expect(prepTimeFacts(recipe('Ragù', { prepMinutes: 10 }))).toEqual(['Est. 10m']);
+    expect(prepTimeFacts(recipe('Ragù', {
       prepMinutes: 10,
       lastPrepMinutes: 12,
       prepTimeCount: 1,
       totalPrepMinutes: 12,
-    }))).toBe('Est. 10m · took 12m');
-    expect(describePrepTime(recipe('Ragù', {
+    }))).toEqual(['Est. 10m', 'Took 12m']);
+    expect(prepTimeFacts(recipe('Ragù', {
       prepMinutes: 10,
       lastPrepMinutes: 8,
       prepTimeCount: 4,
       totalPrepMinutes: 44,
-    }))).toBe('Est. 10m · took 8m last time · avg 11m over 4 preps');
+    }))).toEqual(['Est. 10m', 'Took 8m last time', 'Average 11m over 4 preps']);
   });
 });
 
@@ -2460,14 +2465,14 @@ describe('pantryCoverageForRecipe', () => {
   });
 });
 
-describe('describePantryCoverage', () => {
+describe('pantryCoverageFacts', () => {
   it('is null for a recipe with no ingredients', () => {
-    expect(describePantryCoverage({ total: 0, catalogMatches: 0, probablyHave: 0, viaSubstitute: 0, percent: null })).toBeNull();
+    expect(pantryCoverageFacts({ total: 0, catalogMatches: 0, probablyHave: 0, viaSubstitute: 0, percent: null })).toEqual([]);
   });
 
   it('names the degraded state rather than showing 0% when nothing is in the catalog at all', () => {
-    expect(describePantryCoverage({ total: 3, catalogMatches: 0, probablyHave: 0, viaSubstitute: 0, percent: null }))
-      .toBe('None of these have been on your list yet');
+    expect(pantryCoverageFacts({ total: 3, catalogMatches: 0, probablyHave: 0, viaSubstitute: 0, percent: null }))
+      .toEqual(['None of these have been on your list yet']);
   });
 
   // The wording names catalog membership rather than purchase history, because
@@ -2475,21 +2480,21 @@ describe('describePantryCoverage', () => {
   // takes the *other* branch and renders a real 0, so "no purchase history"
   // described both states while only gating one.
   it('still renders a fraction for a catalogued line nobody has bought', () => {
-    expect(describePantryCoverage({ total: 3, catalogMatches: 3, probablyHave: 0, viaSubstitute: 0, percent: 0 }))
-      .toBe('0/3 likely on hand');
+    expect(pantryCoverageFacts({ total: 3, catalogMatches: 3, probablyHave: 0, viaSubstitute: 0, percent: 0 }))
+      .toEqual(['0 of 3 likely on hand']);
   });
 
   it('renders the fraction, including a real 0, once there is history to judge from', () => {
-    expect(describePantryCoverage({ total: 4, catalogMatches: 1, probablyHave: 1, viaSubstitute: 0, percent: 25 })).toBe('1/4 likely on hand');
-    expect(describePantryCoverage({ total: 1, catalogMatches: 1, probablyHave: 0, viaSubstitute: 0, percent: 0 })).toBe('0/1 likely on hand');
+    expect(pantryCoverageFacts({ total: 4, catalogMatches: 1, probablyHave: 1, viaSubstitute: 0, percent: 25 })).toEqual(['1 of 4 likely on hand']);
+    expect(pantryCoverageFacts({ total: 1, catalogMatches: 1, probablyHave: 0, viaSubstitute: 0, percent: 0 })).toEqual(['0 of 1 likely on hand']);
   });
 
   // #1568 — the trailing clause, never folded into the fraction.
   it('appends the substitute clause on its own, whatever the base state is', () => {
-    expect(describePantryCoverage({ total: 4, catalogMatches: 1, probablyHave: 1, viaSubstitute: 1, percent: 25 }))
-      .toBe('1/4 likely on hand · 1 with a substitute');
-    expect(describePantryCoverage({ total: 4, catalogMatches: 1, probablyHave: 1, viaSubstitute: 2, percent: 25 }))
-      .toBe('1/4 likely on hand · 2 with a substitute');
+    expect(pantryCoverageFacts({ total: 4, catalogMatches: 1, probablyHave: 1, viaSubstitute: 1, percent: 25 }))
+      .toEqual(['1 of 4 likely on hand', '1 with a substitute']);
+    expect(pantryCoverageFacts({ total: 4, catalogMatches: 1, probablyHave: 1, viaSubstitute: 2, percent: 25 }))
+      .toEqual(['1 of 4 likely on hand', '2 with a substitute']);
   });
 });
 

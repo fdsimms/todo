@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, View, Text, TouchableOpacity, ScrollView, StyleSheet } from 'react-native';
 import { SheetModal } from './SheetModal';
+import { FactLines } from './FactLines';
+import { factLines } from '../utils/factLines';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useShallow } from 'zustand/react/shallow';
@@ -378,7 +380,7 @@ export function AddMealsToListSheet({
                     accessibilityRole={collapsible ? 'button' : undefined}
                     accessibilityState={collapsible ? { expanded: isOpen } : undefined}
                   >
-                    <Text style={styles.sectionLabel}>{label} · {rows.length}</Text>
+                    <Text style={styles.sectionLabel}>{label}: {rows.length}</Text>
                     {collapsible && (
                       <RotatingChevron open={isOpen} size={12} color={colors.textTertiary} />
                     )}
@@ -404,13 +406,10 @@ export function AddMealsToListSheet({
                               // source breakdown — it's the more useful "why is
                               // this here" for a probablyHave row, and a
                               // single-source row has no breakdown to show anyway.
-                              // "Optional" rides along on the same line rather
-                              // than a separate one, since it's rare for both
-                              // to apply and the row has no room to spare.
-                              const subtitle = [
-                                row.reason ?? (row.sources.length > 1 ? row.sources.join(' · ') : null),
+                              const facts = factLines([
+                                ...(row.reason ? [row.reason] : row.sources.length > 1 ? row.sources : []),
                                 row.optional ? 'optional' : null,
-                              ].filter(Boolean).join(' · ') || null;
+                              ]);
                               // Shown in the reader's units; what gets written to
                               // the list is still row.quantity, as the recipes
                               // wrote it.
@@ -435,7 +434,7 @@ export function AddMealsToListSheet({
                                       accessibilityRole="checkbox"
                                       accessibilityState={{ checked: on, disabled: !interactive }}
                                       accessibilityLabel={
-                                        [row.name, swapNote, shownQuantity, subtitle, !interactive ? 'already in your cart' : null]
+                                        [row.name, swapNote, shownQuantity, ...facts, !interactive ? 'already in your cart' : null]
                                           .filter(Boolean)
                                           .join(', ')
                                       }
@@ -476,9 +475,7 @@ export function AddMealsToListSheet({
                                         {!!swapNote && (
                                           <Text style={styles.swapNote} numberOfLines={1}>{swapNote}</Text>
                                         )}
-                                        {!!subtitle && (
-                                          <Text style={styles.sources} numberOfLines={1}>{subtitle}</Text>
-                                        )}
+                                        <FactLines style={styles.sources} facts={facts} />
                                       </View>
                                     </TouchableOpacity>
                                     {!!subs && (

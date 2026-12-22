@@ -71,6 +71,7 @@ import {
   dbGetMealSkipsSince,
   dbGetMealPlanEntry,
   dbGetFoodLogEntries,
+  dbUpdateProject,
 } from '../db/database';
 import {
   scheduleTaskReminder,
@@ -378,7 +379,7 @@ jest.mock('../store/useSettingsStore', () => ({
       // The settings that name a category — renaming or deleting one has to
       // carry them with it (see renameCategory/deleteCategory).
       mealCookTaskCategory: null, groceryUseUpTaskCategory: null, leftoverUseUpTaskCategory: null,
-      calendarEventCategory: null, collapsedCategories: [], titleRules: [], reminderCaptures: [], weatherRules: [], screenTimeRules: [], blockOfferRules: [], healthRules: [], eventRules: [],
+      calendarEventCategory: null, collapsedCategories: [], titleRules: [], generatedTaskExtras: {}, reminderCaptures: [], weatherRules: [], screenTimeRules: [], blockOfferRules: [], healthRules: [], eventRules: [],
       penaltyShieldEnabled: false, penaltyShieldUntil: null, setPenaltyShieldUntil: jest.fn(),
       // Read by offerMealLog, whose whole point is the meal-slot/log-nudge
       // completion tests further down this file — defaulting it off here
@@ -735,7 +736,7 @@ beforeEach(() => {
     newTaskDefaults: { category: null, priority: null, effort: null, timeSegment: null, destination: 'today', openEditorAfterQuickAdd: false },
     mealCookTaskCategory: null, groceryUseUpTaskCategory: null, leftoverUseUpTaskCategory: null,
     calendarEventCategory: null,
-    collapsedCategories: [], titleRules: [], weatherRules: [], screenTimeRules: [], blockOfferRules: [], healthRules: [], eventRules: [],
+    collapsedCategories: [], titleRules: [], generatedTaskExtras: {}, weatherRules: [], screenTimeRules: [], blockOfferRules: [], healthRules: [], eventRules: [],
     nutritionTargets: {}, waterExerciseBoost: null,
     setMealCookTaskCategory: jest.fn(), setGroceryUseUpTaskCategory: jest.fn(),
     setLeftoverUseUpTaskCategory: jest.fn(), setCalendarEventCategory: jest.fn(),
@@ -4605,7 +4606,7 @@ describe('checkProjectReviewTasks', () => {
     projectReviewTasks: true,
     projectReviewTaskCategory: 'Projects',
     newTaskDefaults: { category: null, priority: null, effort: null, timeSegment: null, destination: 'today', openEditorAfterQuickAdd: false },
-    titleRules: [],
+    titleRules: [], generatedTaskExtras: {},
     collapsedCategories: [],
     ...overrides,
   });
@@ -4897,7 +4898,7 @@ describe('checkWeekendNudgeTasks', () => {
     weekendNudgeLastWeekendKey: null,
     setWeekendNudgeLastWeekendKey: jest.fn(),
     newTaskDefaults: { category: null, priority: null, effort: null, timeSegment: null, destination: 'today', openEditorAfterQuickAdd: false },
-    titleRules: [],
+    titleRules: [], generatedTaskExtras: {},
     collapsedCategories: [],
   });
 
@@ -4962,7 +4963,7 @@ describe('supplies', () => {
     kitchenEnabled: false,
     supplyReorderTasks: true,
     newTaskDefaults: { category: null, priority: null, effort: null, timeSegment: null, destination: 'today', openEditorAfterQuickAdd: false },
-    titleRules: [],
+    titleRules: [], generatedTaskExtras: {},
     collapsedCategories: [],
     ...overrides,
   });
@@ -5439,7 +5440,7 @@ describe('checkPantryCheckTasks', () => {
     pantryCheckTasks: true,
     pantryCheckTaskCategory: 'Groceries',
     newTaskDefaults: { category: null, priority: null, effort: null, timeSegment: null, destination: 'today', openEditorAfterQuickAdd: false },
-    titleRules: [],
+    titleRules: [], generatedTaskExtras: {},
     collapsedCategories: [],
     ...overrides,
   });
@@ -5729,7 +5730,7 @@ describe('checkBackfillTasks', () => {
     backfillLastDayKeys: {},
     setBackfillLastDayKey,
     newTaskDefaults: { category: null, priority: null, effort: null, timeSegment: null, destination: 'today', openEditorAfterQuickAdd: false },
-    titleRules: [],
+    titleRules: [], generatedTaskExtras: {},
     collapsedCategories: [],
     ...overrides,
   });
@@ -5818,7 +5819,7 @@ describe('checkPantryReviewTasks', () => {
     pantryCheckTasks: true,
     pantryCheckTaskCategory: 'Groceries',
     newTaskDefaults: { category: null, priority: null, effort: null, timeSegment: null, destination: 'today', openEditorAfterQuickAdd: false },
-    titleRules: [],
+    titleRules: [], generatedTaskExtras: {},
     collapsedCategories: [],
     ...overrides,
   });
@@ -6015,7 +6016,7 @@ describe('checkReachOutTasks', () => {
     reachOutTasks: true,
     reachOutTaskCategory: 'People',
     newTaskDefaults: { category: null, priority: null, effort: null, timeSegment: null, destination: 'today', openEditorAfterQuickAdd: false },
-    titleRules: [],
+    titleRules: [], generatedTaskExtras: {},
     collapsedCategories: [],
     ...overrides,
   });
@@ -6294,7 +6295,7 @@ describe('deleting a birthday task', () => {
     birthdayGiftLeadDays: 14,
     birthdayGiftTaskCategory: null,
     newTaskDefaults: { category: null, priority: null, effort: null, timeSegment: null, destination: 'today', openEditorAfterQuickAdd: false },
-    titleRules: [],
+    titleRules: [], generatedTaskExtras: {},
     collapsedCategories: [],
     ...overrides,
   });
@@ -6390,7 +6391,7 @@ describe('checkWaitingFollowUpTasks', () => {
     waitingFollowUpTasks: true,
     waitingFollowUpTaskCategory: 'People',
     newTaskDefaults: { category: null, priority: null, effort: null, timeSegment: null, destination: 'today', openEditorAfterQuickAdd: false },
-    titleRules: [],
+    titleRules: [], generatedTaskExtras: {},
     collapsedCategories: [],
     ...overrides,
   });
@@ -6524,7 +6525,7 @@ describe('checkCalendarReviewTasks', () => {
     calendarReviewLastDayKey: null as string | null,
     setCalendarReviewLastDayKey: jest.fn(),
     newTaskDefaults: { category: null, priority: null, effort: null, timeSegment: null, destination: 'today', openEditorAfterQuickAdd: false },
-    titleRules: [],
+    titleRules: [], generatedTaskExtras: {},
     collapsedCategories: [],
     ...overrides,
   });
@@ -6748,7 +6749,7 @@ describe('checkEventDetailsTasks', () => {
     eventDetailsSkipped: {},
     setEventDetailsLastDayKey: setLastDayKey,
     newTaskDefaults: { category: null, priority: null, effort: null, timeSegment: null, destination: 'today', openEditorAfterQuickAdd: false },
-    titleRules: [],
+    titleRules: [], generatedTaskExtras: {},
     collapsedCategories: [],
     ...overrides,
   });
@@ -6945,7 +6946,7 @@ describe('checkTravelTasks', () => {
     transitLines: [] as string[],
     vacationMode: false,
     newTaskDefaults: { category: null, priority: null, effort: null, timeSegment: null, destination: 'today', openEditorAfterQuickAdd: false },
-    titleRules: [],
+    titleRules: [], generatedTaskExtras: {},
     collapsedCategories: [],
     ...overrides,
   });
@@ -7276,7 +7277,7 @@ describe('checkWaniKaniTasks', () => {
       dayResetTime: '00:00',
       vacationMode: false,
       newTaskDefaults: { category: null, priority: null, effort: null, timeSegment: null, destination: 'today', openEditorAfterQuickAdd: false },
-      titleRules: [],
+      titleRules: [], generatedTaskExtras: {},
       collapsedCategories: [],
       wanikaniTasks: true,
       wanikaniTaskCategory: 'Study',
@@ -7512,7 +7513,7 @@ describe('checkWeatherTasks', () => {
     weatherRules: [rainyRule],
     setWeatherRules: jest.fn(),
     newTaskDefaults: { category: null, priority: null, effort: null, timeSegment: null, destination: 'today', openEditorAfterQuickAdd: false },
-    titleRules: [],
+    titleRules: [], generatedTaskExtras: {},
     collapsedCategories: [],
     ...overrides,
   });
@@ -7772,7 +7773,7 @@ describe('applyWeatherWaits', () => {
     useSettingsStore.getState.mockReturnValue({
       dayResetTime: '00:00',
       newTaskDefaults: { category: null, priority: null, effort: null, timeSegment: null, destination: 'today', openEditorAfterQuickAdd: false },
-      titleRules: [],
+      titleRules: [], generatedTaskExtras: {},
       collapsedCategories: [],
     });
     useTaskStore.setState({ tasks: [] });
@@ -7871,7 +7872,7 @@ describe('a task that waits for a lighter day', () => {
     useSettingsStore.getState.mockReturnValue({
       dayResetTime: '00:00',
       newTaskDefaults: { category: null, priority: null, effort: null, timeSegment: null, destination: 'today', openEditorAfterQuickAdd: false },
-      titleRules: [],
+      titleRules: [], generatedTaskExtras: {},
       collapsedCategories: [],
       calendarReadEnabled: false,
       slotInMaxWaitDays: 3,
@@ -8006,7 +8007,7 @@ describe('checkWeatherTasks (day ahead)', () => {
     weatherTaskCategory: 'Weather',
     weatherRules: [snowyRule],
     newTaskDefaults: { category: null, priority: null, effort: null, timeSegment: null, destination: 'today', openEditorAfterQuickAdd: false },
-    titleRules: [],
+    titleRules: [], generatedTaskExtras: {},
     collapsedCategories: [],
     ...overrides,
   });
@@ -8220,7 +8221,7 @@ describe('checkMoodTasks', () => {
     moodNudgeLastDayKey: null as string | null,
     setMoodNudgeLastDayKey: jest.fn(),
     newTaskDefaults: { category: null, priority: null, effort: null, timeSegment: null, destination: 'today', openEditorAfterQuickAdd: false },
-    titleRules: [],
+    titleRules: [], generatedTaskExtras: {},
     collapsedCategories: [],
     ...overrides,
   });
@@ -8687,7 +8688,7 @@ describe('checkJournalTasks', () => {
     dreamLogLastDayKey: null as string | null,
     setDreamLogLastDayKey: jest.fn(),
     newTaskDefaults: { category: null, priority: null, effort: null, timeSegment: null, destination: 'today', openEditorAfterQuickAdd: false },
-    titleRules: [],
+    titleRules: [], generatedTaskExtras: {},
     collapsedCategories: [],
     ...overrides,
   });
@@ -8893,7 +8894,7 @@ describe('checkWeighInTasks', () => {
     get weighInDeclinedDayKey() { return declinedDayKey; },
     setWeighInDeclinedDayKey: (key: string | null) => { declinedDayKey = key; },
     newTaskDefaults: { category: null, priority: null, effort: null, timeSegment: null, destination: 'today', openEditorAfterQuickAdd: false },
-    titleRules: [],
+    titleRules: [], generatedTaskExtras: {},
     collapsedCategories: [],
   });
 
@@ -9053,7 +9054,7 @@ describe('checkBloodPressureTasks', () => {
     get bloodPressureDeclinedDayKey() { return declinedDayKey; },
     setBloodPressureDeclinedDayKey: (key: string | null) => { declinedDayKey = key; },
     newTaskDefaults: { category: null, priority: null, effort: null, timeSegment: null, destination: 'today', openEditorAfterQuickAdd: false },
-    titleRules: [],
+    titleRules: [], generatedTaskExtras: {},
     collapsedCategories: [],
     ...overrides,
   });
@@ -10336,7 +10337,7 @@ describe('checkMealShortfallTasks', () => {
     mealShortfallLeadDays: 2,
     mealShortfallTaskCategory: 'Meal Plan',
     newTaskDefaults: { category: null, priority: null, effort: null, timeSegment: null, destination: 'today', openEditorAfterQuickAdd: false },
-    titleRules: [],
+    titleRules: [], generatedTaskExtras: {},
     collapsedCategories: [],
     ...overrides,
   });
@@ -10613,7 +10614,7 @@ describe('checkMealThawTasks', () => {
     mealThawTasks: true,
     mealThawTaskCategory: 'Meal Plan',
     newTaskDefaults: { category: null, priority: null, effort: null, timeSegment: null, destination: 'today', openEditorAfterQuickAdd: false },
-    titleRules: [],
+    titleRules: [], generatedTaskExtras: {},
     collapsedCategories: [],
     ...overrides,
   });
@@ -10747,7 +10748,7 @@ describe('checkMealLogNudgeTasks', () => {
     mealLogNudgeTasks: true,
     mealLogNudgeTaskCategory: 'Meal Plan',
     newTaskDefaults: { category: null, priority: null, effort: null, timeSegment: null, destination: 'today', openEditorAfterQuickAdd: false },
-    titleRules: [],
+    titleRules: [], generatedTaskExtras: {},
     collapsedCategories: [],
     ...overrides,
   });
@@ -12182,7 +12183,7 @@ describe('renameCategory', () => {
     dayResetTime: '00:00',
     newTaskDefaults: { category: null as string | null },
     calendarEventCategory: null as string | null,
-    collapsedCategories: [] as string[], titleRules: [], reminderCaptures: [], weatherRules: [], screenTimeRules: [], blockOfferRules: [], healthRules: [], eventRules: [],
+    collapsedCategories: [] as string[], titleRules: [], generatedTaskExtras: {}, reminderCaptures: [], weatherRules: [], screenTimeRules: [], blockOfferRules: [], healthRules: [], eventRules: [],
     setCalendarEventCategory: jest.fn(), setNewTaskDefaults: jest.fn(),
     setTitleRules: jest.fn(), setReminderCaptures: jest.fn(), setWeatherRules: jest.fn(), setScreenTimeRules: jest.fn(), setHealthRules: jest.fn(), setEventRules: jest.fn(), setCollapsedCategories: jest.fn(),
   });
@@ -15540,7 +15541,7 @@ describe('deleteCategory', () => {
       workMode: { enabled: false, categories: [], projectIds: [] },
       newTaskDefaults: { category: 'Work', priority: null, effort: null, timeSegment: null, destination: 'today', openEditorAfterQuickAdd: false },
       calendarEventCategory: null,
-      collapsedCategories: [], titleRules: [], weatherRules, screenTimeRules: [], blockOfferRules: [], healthRules: [], eventRules: [],
+      collapsedCategories: [], titleRules: [], generatedTaskExtras: {}, weatherRules, screenTimeRules: [], blockOfferRules: [], healthRules: [], eventRules: [],
       ...fns,
     });
     useProjectStore.setState({ projects: [makeProject({ id: 'p1', defaultTaskCategory: 'Work' }), makeProject({ id: 'p2', defaultTaskCategory: 'Home' })] });
@@ -15555,6 +15556,8 @@ describe('deleteCategory', () => {
     expect(row().seriesDefaults).toEqual({ category: null, tags: ['x'] });
     expect(row().followUpTaskDraft?.category).toBeNull();
     expect(useProjectStore.getState().projects.map(p => p.defaultTaskCategory)).toEqual([null, 'Home']);
+    // Written to the row too, or it is back after a restart.
+    expect(dbUpdateProject).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'p1', defaultTaskCategory: null }));
     expect(fns.setNewTaskDefaults).toHaveBeenCalledWith({ category: null });
     expect(fns.setWeatherRules).toHaveBeenCalledWith([{ id: 'w1' }, { id: 'w2', category: 'Home' }]);
 
@@ -15639,7 +15642,7 @@ describe('deleteCategory', () => {
       dayResetTime: '00:00', autoCompleteProjectsOnDone: false, activeHoursStart: '08:00', activeHoursEnd: '22:00', weekStartsOn: 0,
       workMode: { enabled: false, categories: [], projectIds: [] },
       newTaskDefaults: { category: null, priority: null, effort: null, timeSegment: null, destination: 'today', openEditorAfterQuickAdd: false },
-      calendarEventCategory: 'Kitchen', collapsedCategories: [], titleRules: [],
+      calendarEventCategory: 'Kitchen', collapsedCategories: [], titleRules: [], generatedTaskExtras: {},
       weatherRules: [], screenTimeRules: [], blockOfferRules: [], healthRules: [], eventRules: [],
       setCalendarEventCategory,
       setCollapsedCategories: jest.fn(),
@@ -15687,6 +15690,27 @@ describe('deleteTag', () => {
     expect(row().followUpTaskDraft?.tags).toEqual(['x']);
     expect(useTaskGroupStore.getState().groups[0].tags).toEqual(['x', 'keep']);
   });
+
+  it('takes the tag out of title rules and what generators add, and back on undo', () => {
+    const { useSettingsStore } = jest.requireMock('../store/useSettingsStore') as { useSettingsStore: { getState: jest.Mock } };
+    const titleRules = [{ id: 'r', tags: ['x', 'keep'] }];
+    const birthday = { tags: ['x'] };
+    const setTitleRules = jest.fn();
+    const setGeneratedTaskExtras = jest.fn();
+    useSettingsStore.getState.mockReturnValue({
+      ...useSettingsStore.getState(), titleRules, generatedTaskExtras: { birthday }, setTitleRules, setGeneratedTaskExtras,
+    });
+    useTaskStore.setState({ tasks: [makeTask({ id: 'a', tags: ['x'] })] });
+
+    useTaskStore.getState().deleteTag('x');
+    expect(setTitleRules).toHaveBeenLastCalledWith([{ id: 'r', tags: ['keep'] }]);
+    expect(setGeneratedTaskExtras).toHaveBeenLastCalledWith('birthday', { tags: [] });
+
+    useTaskStore.getState().lastAction?.undo();
+    expect(setTitleRules).toHaveBeenLastCalledWith(titleRules);
+    expect(setGeneratedTaskExtras).toHaveBeenLastCalledWith('birthday', birthday);
+  });
+
   it('strips the tag from every task and the registry', () => {
     useTaskStore.setState({
       tasks: [makeTask({ id: 'a', tags: ['urgent', 'home'] }), makeTask({ id: 'b', tags: ['urgent'] })],
@@ -24211,7 +24235,7 @@ describe('updateTask: what a rule-written task logs is kept on its rule', () => 
   const withRules = (rules: unknown[]) => {
     const setHealthRules = jest.fn();
     settingsMock.getState.mockReturnValue({
-      dayResetTime: '00:00', weekStartsOn: 0, titleRules: [], weatherRules: [], screenTimeRules: [],
+      dayResetTime: '00:00', weekStartsOn: 0, titleRules: [], generatedTaskExtras: {}, weatherRules: [], screenTimeRules: [],
       healthRules: rules, eventRules: [], setHealthRules,
     });
     return setHealthRules;
@@ -24545,7 +24569,7 @@ describe('checkRecordmendationsTasks', () => {
       dayResetTime: '00:00',
       vacationMode: false,
       newTaskDefaults: { category: null, priority: null, effort: null, timeSegment: null, destination: 'today', openEditorAfterQuickAdd: false },
-      titleRules: [],
+      titleRules: [], generatedTaskExtras: {},
       collapsedCategories: [],
       recordmendationsTasks: true,
       recordmendationsTaskCategory: 'Personal',
@@ -24690,7 +24714,7 @@ describe('checkFrankiTasks', () => {
       dayResetTime: '00:00',
       vacationMode: false,
       newTaskDefaults: { category: null, priority: null, effort: null, timeSegment: null, destination: 'today', openEditorAfterQuickAdd: false },
-      titleRules: [],
+      titleRules: [], generatedTaskExtras: {},
       collapsedCategories: [],
       frankiTasks: true,
       frankiTaskCategory: 'Study',

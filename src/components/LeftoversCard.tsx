@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { Leftover, LeftoverFreshness } from '../types';
+import { FactLines } from './FactLines';
 import { useColors, useTheme } from '../theme/ThemeContext';
 import { spacing, radius, font, fontWeight, interaction, iconSize, type Colors } from '../theme';
 import { haptics } from '../utils/haptics';
@@ -11,8 +12,8 @@ import { useDragToDay, type DayDragHandlers } from '../hooks/useDragToDay';
 import { useFabIntentSelector, type FabIntentChannel } from './FabDropZones';
 import { slotLabel } from '../utils/mealPlan';
 import {
-  describeFridge,
-  describeLeftover,
+  fridgeFacts,
+  leftoverFacts,
   liveFreshnessOf,
   isPlannedPastKeepUntil,
   liveLeftovers,
@@ -117,7 +118,7 @@ export function LeftoversCard({ leftovers, onPress, onPlan, onAdd, onHistory, dr
   const styles = useMemo(() => makeStyles(colors), [colors]);
 
   // Every row's age/use-by caption and freshness dot are derived from `now`
-  // at render time (describeLeftover, freshnessOf) — this card sits inside
+  // at render time (leftoverFacts, freshnessOf) — this card sits inside
   // MealPlanScreen, which never unmounts, so with nothing else to trigger a
   // re-render those go stale exactly like a memoized TaskItem's clock-derived
   // fields would without this same subscription (#1732; see nowTick.ts).
@@ -150,9 +151,9 @@ export function LeftoversCard({ leftovers, onPress, onPlan, onAdd, onHistory, dr
               styled as one. Uppercase for a zero state put "NOTHING IN THE
               FRIDGE" at the same rank as the day headers below it, which is
               the loudest thing on the screen saying the least. */}
-          <Text style={live.length > 0 ? styles.headerText : styles.headerStatus}>
-            {describeFridge(leftovers)}
-          </Text>
+          <View style={styles.headerCounts}>
+            <FactLines style={live.length > 0 ? styles.headerText : styles.headerStatus} facts={fridgeFacts(leftovers)} />
+          </View>
         </View>
         <View style={styles.headerActions}>
           {hasHistory && (
@@ -209,7 +210,7 @@ export function LeftoversCard({ leftovers, onPress, onPlan, onAdd, onHistory, dr
                 delayLongPress={interaction.delayLongPress}
                 activeOpacity={interaction.activeOpacity}
                 accessibilityRole="button"
-                accessibilityLabel={`${leftover.title}, ${describeLeftover(leftover)}`}
+                accessibilityLabel={`${leftover.title}, ${leftoverFacts(leftover).join(', ')}`}
                 accessibilityHint={drag ? 'Hold and drag onto a day to plan it there. Left to right across the day picks breakfast, lunch, dinner or a snack.' : undefined}
               >
                 {/* The dot carries the whole freshness signal, so the caption is
@@ -219,9 +220,7 @@ export function LeftoversCard({ leftovers, onPress, onPlan, onAdd, onHistory, dr
                 <View style={[styles.dot, { backgroundColor: tint }]} />
                 <View style={styles.rowText}>
                   <Text style={styles.rowTitle} numberOfLines={1}>{leftover.title}</Text>
-                  <Text style={[styles.rowCaption, { color: tint }]}>
-                    {describeLeftover(leftover)}
-                  </Text>
+                  <FactLines style={[styles.rowCaption, { color: tint }]} facts={leftoverFacts(leftover)} />
                 </View>
                 {/* A bare glyph, not a tinted tile — the row's other controls
                     (the dot, the chevron) are bare too, and a filled tile here
@@ -298,18 +297,18 @@ export function LeftoverDragCard({
   // slot name can carry its own emphasis — it's the half that changes as a
   // finger crosses meal columns, the day label doesn't.
   const captionPrefix = useFabIntentSelector(channel, intent => {
-    if (intent?.kind !== 'day') return describeLeftover(leftover);
+    if (intent?.kind !== 'day') return null;
     // The use-by warning replaces the meal rather than sitting after it: the
-    // row is one line at font.xs, and "Thursday · Dinner · past its use-by"
-    // truncates to the half that matters least. Which day it's late for is the
-    // point; which meal of that day is not.
+    // row is one line at font.xs, and all three would truncate to the part
+    // that matters least. Which day it's late for is the point; which meal of
+    // that day is not.
     return isPlannedPastKeepUntil(leftover, intent.dayKey)
-      ? `${intent.dayLabel} · past its use-by`
-      : `${intent.dayLabel} · `;
+      ? `Past its use-by on ${intent.dayLabel}`
+      : `${intent.dayLabel} `;
   });
   const captionSlot = useFabIntentSelector(channel, intent => {
     if (intent?.kind !== 'day' || isPlannedPastKeepUntil(leftover, intent.dayKey)) return null;
-    return slotLabel(intent.slot);
+    return slotLabel(intent.slot).toLowerCase();
   });
   const late = useFabIntentSelector(
     channel,
@@ -327,10 +326,14 @@ export function LeftoverDragCard({
         <View style={[styles.dot, { backgroundColor: tint }]} />
         <View style={styles.rowText}>
           <Text style={styles.rowTitle} numberOfLines={1}>{leftover.title}</Text>
-          <Text style={[styles.rowCaption, { color: tint }]} numberOfLines={1}>
-            {captionPrefix}
-            {captionSlot != null && <Text style={styles.rowCaptionSlot}>{captionSlot}</Text>}
-          </Text>
+          {captionPrefix === null ? (
+            <FactLines style={[styles.rowCaption, { color: tint }]} facts={leftoverFacts(leftover)} />
+          ) : (
+            <Text style={[styles.rowCaption, { color: tint }]} numberOfLines={1}>
+              {captionPrefix}
+              {captionSlot != null && <Text style={styles.rowCaptionSlot}>{captionSlot}</Text>}
+            </Text>
+          )}
         </View>
       </View>
     </View>
@@ -410,6 +413,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     alignItems: 'center',
     gap: spacing.xs,
   },
+  headerCounts: { flexShrink: 1 },
   // Both of the card's own actions, in its header rather than on a row of
   // their own below it: History used to be a lone pill under the card, which
   // on an empty fridge left a caption, a button and a pill on three separate

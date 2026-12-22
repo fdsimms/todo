@@ -66,7 +66,7 @@ function serializeEntry(e: import('../../src/utils/kitchenInventory').KitchenEnt
     ...(e.kind === 'product' ? { boxId: e.sourceId } : {}),
     ...(e.kind === 'leftover' ? { leftoverId: e.sourceId } : {}),
     section: e.section,
-    reason: e.reason,
+    reason: e.reasons.join(', '),
     ...(e.useBy ? { useBy: e.useBy } : {}),
     ...(e.freshness ? { freshness: e.freshness } : {}),
     ...(e.daysLeft !== null ? { daysLeft: e.daysLeft } : {}),
@@ -113,7 +113,7 @@ export function listPantry(replica: Replica, input: ListPantryInput = {}, now: D
   if (q) rows = rows.filter(e => `${e.title} ${e.productName ?? ''} ${e.section}`.toLowerCase().includes(q));
   const limit = Math.min(Math.max(input.limit ?? PANTRY_LIMIT, 1), PANTRY_LIMIT);
   return {
-    summary: k.describeKitchen(entries),
+    summary: k.kitchenFacts(entries).join(', '),
     matched: rows.length,
     entries: rows.slice(0, limit).map(serializeEntry),
     note: 'These are only the things the app has a reason to think you have. Something missing here is not necessarily out: the app does not know.',

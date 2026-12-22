@@ -727,7 +727,7 @@ const SUMMARY_LABEL: Record<string, (amount: number) => string> = {
  * "≈ 520 cal, 31g protein per serving, from 6 of 9 ingredients", or null while
  * there is nothing worth saying.
  *
- * Three moves, the same three `describeRecipeCost` makes and for the same
+ * Three moves, the same three `recipeCostFacts` makes and for the same
  * reasons: the approximation marker, the coverage clause, and no claim beyond
  * what the data supports.
  *
@@ -858,7 +858,7 @@ export function describeNutritionCoverage(gaps: NutritionGaps): string | null {
  * "≈ 8,400 cal, 380g protein, from 13 of 22 items", or null while there is
  * nothing worth saying.
  *
- * The same split `describeRecipeCost` and `describeWeekCost` already make over
+ * The same split `recipeCostFacts` and `weekCostFacts` already make over
  * one body: a recipe is read as a list of ingredients and a week as a list of
  * items to buy, and the two nouns are what the reader is actually looking at.
  *

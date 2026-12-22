@@ -9,6 +9,8 @@ import {
   StyleSheet,
 } from 'react-native';
 import { SheetModal } from './SheetModal';
+import { factLines } from '../utils/factLines';
+import { FactLines } from './FactLines';
 import { EmptyNote } from './EmptyNote';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { SafeBlurView } from './SafeBlurView';
@@ -265,10 +267,10 @@ export function DeloadSheet({ visible, todaysTasks, notes, onClose }: Props) {
           <Text style={[styles.rowTitle, !checked && styles.rowTitleUnchecked]} numberOfLines={1}>
             {p.task.title}
           </Text>
-          <Text style={styles.rowSub} numberOfLines={1}>
-            <Text style={styles.rowDest}>{dayLabel}</Text>
-            {detail ? ` · ${detail}` : ''}
-          </Text>
+          <FactLines
+            style={styles.rowSub}
+            facts={[{ text: dayLabel, style: styles.rowDest }, ...factLines([detail])]}
+          />
         </View>
         <Text style={styles.rowMinutes}>{formatDuration(p.minutes)}</Text>
         {/* Inside the row's own tap target, so a near miss would toggle the row. */}

@@ -7,6 +7,7 @@
 //   makeStyles              styles, at the bottom
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSheetOpening } from '../hooks/useSheetOpening';
+import { factLines } from '../utils/factLines';
 import {
   View,
   Text,
@@ -582,12 +583,14 @@ export function RecipeExtractSheet({ visible, recipe, onClose }: Props) {
   // without qualification when this import came from a link or a typed URL.
   const typedUrl = sourceUrlText.trim();
   const keepsExistingLink = !input.page && !typedUrl && !!recipe?.sourceUrl;
-  const sourceMeta = [
-    input.page?.url ?? (typedUrl || null),
+  const sourceMeta = factLines([
     recipeHasAttribution(recipe)
       ? (keepsExistingLink ? 'replaces the source and author, keeps the link' : 'replaces what’s there')
       : null,
-  ].filter(Boolean).join(' · ');
+  ]);
+  // An address keeps its own case, so it isn't one of the lines above.
+  const sourceAddress = input.page?.url ?? typedUrl;
+  if (sourceAddress) sourceMeta.unshift(sourceAddress);
 
   // ==== render helpers (references, body) ====
   /**
@@ -841,8 +844,8 @@ export function RecipeExtractSheet({ visible, recipe, onClose }: Props) {
           checked={applySource}
           onToggle={() => setApplySource(v => !v)}
           title="Where it’s from"
-          meta={sourceMeta}
-          accessibilityLabel={sourceMeta ? `Where it’s from, ${sourceMeta}` : 'Where it’s from'}
+          meta={sourceMeta.join('\n')}
+          accessibilityLabel={sourceMeta.length > 0 ? `Where it’s from, ${sourceMeta.join(', ')}` : 'Where it’s from'}
         >
           <RecipeSourceFields
             edits={edits}

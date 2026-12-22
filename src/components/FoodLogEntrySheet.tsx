@@ -23,6 +23,7 @@ import {
   View,
 } from 'react-native';
 import type { RecipePhoto } from '../utils/recipePhoto';
+import { FactLines } from './FactLines';
 import { captureModes, type CaptureMode } from '../utils/foodCapture';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SheetModal } from './SheetModal';
@@ -86,7 +87,7 @@ import { dayKeyOf, getCurrentDayStart, getLogicalDayKey } from '../utils/dateUti
 import { useMealPlanStore } from '../store/useMealPlanStore';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { useLeftoverStore } from '../store/useLeftoverStore';
-import { describeLeftover, liveLeftovers } from '../utils/leftovers';
+import { leftoverFacts, liveLeftovers } from '../utils/leftovers';
 import { containerFigures, fridgeMatches, type ContainerFigures } from '../utils/leftoverFigures';
 import { featureShown } from '../utils/simpleMode';
 import {
@@ -2347,10 +2348,13 @@ export function FoodLogEntrySheet({
       {fridge.map((l, index) => {
         const figures = fridgeFigures.get(l.id) ?? null;
         const calories = figures?.nutrition.amounts.calorieKcal;
-        const age = describeLeftover(l);
-        const meta = figures
-          ? `${age}${calories !== undefined ? ` · ${Math.round(calories)} cal${figures.nutrition.source === 'estimated' ? ' (estimate)' : ''}` : ''}`
-          : age;
+        const facts = [
+          ...leftoverFacts(l),
+          ...(calories !== undefined
+            ? [`${Math.round(calories)} cal${figures?.nutrition.source === 'estimated' ? ' (estimate)' : ''}`]
+            : []),
+        ];
+        const meta = facts.join(', ');
         return (
           <View key={l.id} style={[styles.row, styles.helpingRow, ...grouped(index, fridge.length)]}>
             {divider(index)}
@@ -2363,7 +2367,7 @@ export function FoodLogEntrySheet({
             >
               <View style={styles.rowText}>
                 <Text style={styles.rowTitle}>{l.title}</Text>
-                <Text style={styles.rowMeta}>{figures ? meta : `${meta} · no nutrition yet`}</Text>
+                <FactLines style={styles.rowMeta} facts={figures ? facts : [...facts, 'No nutrition yet']} />
               </View>
             </TouchableOpacity>
             <HoverTouchable

@@ -7,6 +7,7 @@ import type {
   WorkoutSet,
   WorkoutSetKind,
 } from '../types';
+import { factLines } from './factLines';
 import type { WeightUnit } from './weightLog';
 import { MUSCLE_LABELS, formatRestSeconds, formatWeightWithUnit } from './workoutData';
 import { formatDistance, type DistanceUnit } from './distanceUnit';
@@ -551,7 +552,7 @@ export interface DescribeItemOptions {
  * the item has them: the sets an item asks for, without warm-ups. Working
  * sets with different reps (a pyramid) read as the span they cover.
  */
-export function describeSets(item: Pick<WorkoutRoutineItem, 'targets'>, kind: ExerciseKind, distanceUnit: DistanceUnit): string {
+export function setFacts(item: Pick<WorkoutRoutineItem, 'targets'>, kind: ExerciseKind, distanceUnit: DistanceUnit): string[] {
   const shape = itemShape(item);
   const n = shape.workingSets;
   const parts: string[] = [];
@@ -570,47 +571,52 @@ export function describeSets(item: Pick<WorkoutRoutineItem, 'targets'>, kind: Ex
   }
   if (shape.dropSets > 0) parts.push(`${shape.dropSets} ${shape.dropSets === 1 ? 'drop set' : 'drop sets'}`);
   if (shape.failureSets > 0) parts.push(`${shape.failureSets} to failure`);
-  return parts.join(' · ');
+  return parts;
 }
 
 /**
- * The line under an exercise in the routine editor: "2 warm-up · 3 × 6–8 ·
- * 82.5 kg · rep range · rest 2:30". In a superset, only the last of the run
+ * The lines under an exercise in the routine editor: "2 warm-up sets",
+ * "3 × 6–8 at 82.5 kg", "Rep range", "Rest 2:30". In a superset, only the last of the run
  * says how long the rest is, and that it comes after the whole superset; the
  * others have no rest of their own and say nothing about it.
  */
-export function describeRoutineItem(item: WorkoutRoutineItem, opts: DescribeItemOptions): string {
+export function routineItemFacts(item: WorkoutRoutineItem, opts: DescribeItemOptions): string[] {
   const shape = itemShape(item);
   const parts: string[] = [];
   if (item.warmupRamp) parts.push('ramp warm-up');
-  else if (shape.warmups > 0) parts.push(`${shape.warmups} warm-up`);
-  parts.push(describeSets(item, opts.kind, opts.distanceUnit));
-  if (shape.weightKg !== null) parts.push(`${formatWeightWithUnit(shape.weightKg * (opts.scale ?? 1), opts.unit)}${opts.weightSuffix ?? ''}`);
+  else if (shape.warmups > 0) parts.push(`${shape.warmups} ${shape.warmups === 1 ? 'warm-up set' : 'warm-up sets'}`);
+  const weight = shape.weightKg !== null
+    ? `${formatWeightWithUnit(shape.weightKg * (opts.scale ?? 1), opts.unit)}${opts.weightSuffix ?? ''}`
+    : null;
+  const [first, ...others] = setFacts(item, opts.kind, opts.distanceUnit);
+  // The weight is the working sets', so it reads with them.
+  if (first !== undefined) parts.push(weight ? `${first} at ${weight}` : first, ...others);
+  else if (weight) parts.push(weight);
   if (item.progression) parts.push(PROGRESSION_LABELS[item.progression.scheme].toLowerCase());
   const rest = item.restSeconds ?? opts.defaultRestSeconds;
   if (opts.role === 'last') parts.push(rest > 0 ? `rest ${formatRestSeconds(rest)} after the superset` : 'no rest');
   else if (opts.role === 'none') parts.push(rest > 0 ? `rest ${formatRestSeconds(rest)}` : 'no rest');
-  return parts.join(' · ');
+  return factLines(parts);
 }
 
 /**
- * "5 exercises · Chest, Triceps, Front delts": a routine as its row on the
- * Workouts screen reads. The muscles are the primary ones of its exercises in
- * the order they first come up, at most three, so the line says what the day
+ * "5 exercises", then "Chest, Triceps, Front delts": a routine as its row on
+ * the Workouts screen reads. The muscles are the primary ones of its exercises in
+ * the order they first come up, at most three, so the row says what the day
  * is for without becoming a list.
  */
-export function describeRoutine(
+export function routineFacts(
   items: readonly Pick<WorkoutRoutineItem, 'exerciseId'>[],
   musclesOf: (exerciseId: string) => readonly MuscleGroup[],
-): string {
+): string[] {
   const n = items.length;
-  if (n === 0) return 'No exercises yet';
+  if (n === 0) return ['No exercises yet'];
   const muscles: MuscleGroup[] = [];
   for (const item of items) {
     for (const m of musclesOf(item.exerciseId)) if (!muscles.includes(m)) muscles.push(m);
   }
   const count = `${n} ${n === 1 ? 'exercise' : 'exercises'}`;
-  return muscles.length ? `${count} · ${muscles.slice(0, 3).map(m => MUSCLE_LABELS[m]).join(', ')}` : count;
+  return muscles.length ? [count, muscles.slice(0, 3).map(m => MUSCLE_LABELS[m]).join(', ')] : [count];
 }
 
 /**

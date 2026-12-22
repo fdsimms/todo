@@ -143,7 +143,7 @@ export function CookbookDetailScreen() {
     <View style={[styles.container, { paddingTop: insets.top }]}>
       <DetailHeader title={cookbook.title} onBack={() => navigation.goBack()} />
       <Text style={styles.subtitle}>
-        {cookbook.author ? `${cookbook.author} · ` : ''}
+        {cookbook.author ? `${cookbook.author}\n` : ''}
         {recipes.length === 0 ? 'No recipes' : recipes.length === 1 ? '1 recipe' : `${recipes.length} recipes`}
       </Text>
 

@@ -13,6 +13,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { EditorSheet } from './EditorSheet';
+import { FactLines } from './FactLines';
 import { SheetHeader } from './SheetHeader';
 import { SheetHeaderButton } from './SheetHeaderButton';
 import { SortableList } from './SortableList';
@@ -43,7 +44,7 @@ import { confirmDelete } from '../utils/confirmDelete';
 import { generateId } from '../utils/id';
 import { catalogExercise } from '../utils/exerciseCatalog';
 import { WEIGHT_PLACES, WEIGHT_STEP, WORKOUT_NAME_MAX_LENGTH, formatWeightWithUnit, weightFromDisplay, weightToDisplay } from '../utils/workoutData';
-import { PROGRESSION_HINTS, PROGRESSION_NONE_HINT, PROGRESSION_LABELS, describeRoutine } from '../utils/workoutRoutine';
+import { PROGRESSION_HINTS, PROGRESSION_NONE_HINT, PROGRESSION_LABELS, routineFacts } from '../utils/workoutRoutine';
 import { programProgress, weekLabel } from '../utils/workoutProgram';
 import { percentExercises } from '../utils/workoutProgramLibrary';
 import { suggestedTrainingMaxKg } from '../utils/workoutProgression';
@@ -135,12 +136,12 @@ export function ProgramEditorSheet({ visible, programId, onClose }: Props) {
   const musclesOf = (id: string) => catalogExercise(exercises, id)?.primaryMuscles ?? [];
 
   // ==== where the program is, read-only ====
-  const progressLine = useMemo(() => {
-    if (!program) return null;
+  const progressFacts = useMemo(() => {
+    if (!program) return [];
     const p = programProgress(program, sessions, routines);
     const next = p.nextRoutineId ? routineOf(p.nextRoutineId)?.name : null;
     const done = `${p.sessionsDone} ${p.sessionsDone === 1 ? 'workout' : 'workouts'} done`;
-    return [weekLabel(p), done, next ? `Next: ${next}` : null].filter(Boolean).join(' · ');
+    return [weekLabel(p), done, ...(next ? [`Next: ${next}`] : [])];
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [program, sessions, routines]);
 
@@ -330,7 +331,7 @@ export function ProgramEditorSheet({ visible, programId, onClose }: Props) {
         />
       </View>
       {refusal && <Text style={styles.refusal}>{refusal}</Text>}
-      {!!progressLine && <Text style={styles.progress}>{progressLine}</Text>}
+      <FactLines style={styles.progress} facts={progressFacts} />
 
       <Text style={styles.groupLabel}>Rotation</Text>
       <View style={styles.card}>
@@ -370,7 +371,7 @@ export function ProgramEditorSheet({ visible, programId, onClose }: Props) {
                     accessibilityLabel={label}
                   >
                     <Text style={styles.slotName}>{label}</Text>
-                    {routine && <Text style={styles.slotMeta}>{describeRoutine(routine.items, musclesOf)}</Text>}
+                    {routine && <FactLines style={styles.slotMeta} numberOfLines={2} facts={routineFacts(routine.items, musclesOf)} />}
                   </TouchableOpacity>
                   <HoverTouchable
                     activeOpacity={interaction.activeOpacity}
@@ -519,7 +520,7 @@ export function ProgramEditorSheet({ visible, programId, onClose }: Props) {
                       {e.current && <Text style={styles.currentChip}>Current</Text>}
                       {e.version.label && <Text style={styles.labelChip} numberOfLines={1}>{e.version.label}</Text>}
                     </View>
-                    <Text style={styles.slotMeta}>{`${versionSpanText(e.from, e.until)} · ${workoutCountText(e.workouts)}`}</Text>
+                    <FactLines style={styles.slotMeta} facts={[versionSpanText(e.from, e.until), workoutCountText(e.workouts)]} />
                     <Text style={styles.slotMeta} numberOfLines={2}>{change}</Text>
                   </View>
                   <Ionicons name="chevron-forward" size={iconSize.sm} color={colors.textTertiary} />

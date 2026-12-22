@@ -583,7 +583,8 @@ const PersonRow = React.memo(function PersonRow({
           onLongPress={onLongPress}
           delayLongPress={interaction.delayLongPress}
           activeOpacity={interaction.activeOpacity}
-          accessibilityRole="button"
+          accessibilityRole={selectionMode ? 'checkbox' : 'button'}
+          accessibilityState={selectionMode ? { checked: selected } : undefined}
           accessibilityLabel={spokenMeta ? `${name}. ${spokenMeta}` : name}
           accessibilityHint={selectionMode || !canDrag ? undefined : 'Long press to reorder'}
         >

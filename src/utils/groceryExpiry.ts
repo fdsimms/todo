@@ -196,7 +196,7 @@ export function useUpRecipeNotes(
     useBy: item.expiresAt,
     freshness: 'soon',
     daysLeft: null,
-    reason: '',
+    reasons: [],
     useByCaption: '',
     caption: '',
     onList: false,

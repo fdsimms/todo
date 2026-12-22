@@ -25,6 +25,8 @@ import { PRIORITY_LABELS, TITLE_MAX_LENGTH, LOG_MEAL_SLOTS, LOG_MEAL_SLOT_LABELS
 import { useColors, useTheme } from '../theme/ThemeContext';
 import { spacing, radius, font, interaction, type Colors } from '../theme';
 import { slotForHour } from '../utils/mealLog';
+import { confirmDiscard } from '../utils/confirmDiscard';
+import { changedEditorFields, listChanges } from '../utils/editorChangeSummary';
 import { haptics } from '../utils/haptics';
 import { CoinIcon } from './CoinIcon';
 import { medicationVocabulary, medicationKey } from '../utils/medicationLog';
@@ -381,6 +383,8 @@ export function TemplateItemEditor({ visible, templateId, templateName, item, in
   const [openFields, setOpenFields] = useState<Partial<Record<FieldKey, boolean>>>({});
   const [showTimeOfDay, setShowTimeOfDay] = useState(false);
   const [showTimeWindow, setShowTimeWindow] = useState(false);
+  /** A new object each time the effect below fills the draft, which is when the unsaved-changes baseline is taken. */
+  const [loadedDraft, setLoadedDraft] = useState<object | null>(null);
 
   // ==== effects: loading the item into the draft ====
   useEffect(() => {
@@ -478,6 +482,7 @@ export function TemplateItemEditor({ visible, templateId, templateName, item, in
     setOpenFields({});
     setShowTimeOfDay(false);
     setShowTimeWindow(false);
+    setLoadedDraft({});
   }, [visible, item, initialDraft]);
 
   const conditionSummary = describeConditions(conditions, conditionQuestions, conditionsMatch);
@@ -698,13 +703,11 @@ export function TemplateItemEditor({ visible, templateId, templateName, item, in
   };
 
   // ==== save ====
-  const handleSave = () => {
-    if (!title.trim()) return;
-    const typedLink = parseLabelledLink(linkText)?.url;
-    if (typedLink && deferForLinkAnswer([], typedLink, item?.linkUrl ?? initialDraft?.linkUrl, handleSave)) return;
+  /** What Save writes, from the draft as it stands. The unsaved-changes check compares this too, so the two can't disagree. */
+  const buildUpdates = () => {
     const effectiveChainItems = resolvePendingChainItems();
     const effectiveSubtasks = resolvePendingSubtasks();
-    const updates = {
+    return {
       title: resolvePendingTitle(title.trim()),
       notes,
       optional,
@@ -811,6 +814,28 @@ export function TemplateItemEditor({ visible, templateId, templateName, item, in
       // Only items still in the template, so a deleted one isn't carried.
       blockedByItemIds: blockedByItemIds.filter(id => templateItems.some(i => i.id === id && i.id !== item?.id)),
     };
+  };
+
+  const currentSnapshot = () => JSON.stringify(buildUpdates());
+  const baselineRef = useRef('');
+  // Taken on the first render that holds a freshly loaded item, as TaskEditor's is.
+  const baselineForRef = useRef<object | null>(null);
+  if (visible && loadedDraft !== null && baselineForRef.current !== loadedDraft) {
+    baselineForRef.current = loadedDraft;
+    baselineRef.current = currentSnapshot();
+  }
+
+  const handleCancel = () => {
+    const now = currentSnapshot();
+    if (now === baselineRef.current) { onClose(); return; }
+    confirmDiscard(onClose, item ? { changed: listChanges(changedEditorFields(baselineRef.current, now)) } : undefined);
+  };
+
+  const handleSave = () => {
+    if (!title.trim()) return;
+    const typedLink = parseLabelledLink(linkText)?.url;
+    if (typedLink && deferForLinkAnswer([], typedLink, item?.linkUrl ?? initialDraft?.linkUrl, handleSave)) return;
+    const updates = buildUpdates();
     if (item) {
       updateItem(templateId, item.id, updates);
     } else {
@@ -965,7 +990,7 @@ export function TemplateItemEditor({ visible, templateId, templateName, item, in
   return (
     <EditorSheet
       visible={visible}
-      onRequestClose={onClose}
+      onRequestClose={handleCancel}
       rootStyle={styles.root}
       headerStyle={styles.header}
       scrollStyle={styles.scroll}
@@ -976,7 +1001,7 @@ export function TemplateItemEditor({ visible, templateId, templateName, item, in
       scrollToRef={scrollToRef}
       header={
         <>
-          <SheetHeaderButton label={BUTTON_LABEL.cancel} role="cancel" onPress={onClose} />
+          <SheetHeaderButton label={BUTTON_LABEL.cancel} role="cancel" onPress={handleCancel} />
           <View style={styles.headerTitleWrap}>
             <Text style={styles.headerTitle}>{item ? 'Edit item' : 'New item'}</Text>
             {!!templateName && (

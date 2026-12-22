@@ -399,10 +399,10 @@ export function BlankPickerSheet({ visible, entry: liveEntry, recipe: liveRecipe
 
                 {stale.map(c => (
                   <View key={c.nameKey} style={styles.staleRow}>
-                    <Text style={styles.staleText}>
-                      {c.name}
-                      {!!c.caption && <Text style={styles.staleCaption}>{` · ${c.caption}`}</Text>}
-                    </Text>
+                    <View>
+                      <Text style={styles.staleText}>{c.name}</Text>
+                      {!!c.caption && <Text style={styles.staleCaption}>{c.caption}</Text>}
+                    </View>
                     <View style={styles.staleActions}>
                       <InlineAction
                         label="Still have it"

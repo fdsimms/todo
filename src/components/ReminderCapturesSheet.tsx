@@ -101,6 +101,8 @@ export function ReminderCapturesSheet({ visible, onClose, reminderLists, reserve
   const projects = useProjectStore(useShallow(s => s.projects));
   const createProject = useProjectStore(s => s.createProject);
   const tagRegistry = useTaskStore(useShallow(s => s.tagRegistry));
+  // Whether a filing's tag still exists, asked the way the drain asks it (liveFiling).
+  const allTags = useTaskStore(useShallow(s => s.allTags()));
   const addTag = useTaskStore(s => s.addTag);
 
   /**
@@ -149,7 +151,7 @@ export function ReminderCapturesSheet({ visible, onClose, reminderLists, reserve
       Alert.alert('Couldn’t read that list', 'Try again in a moment, or pick a different list.');
       return;
     }
-    const where = destinationPhrase(capture.filing, { projects: projectOptions, categories });
+    const where = destinationPhrase(capture.filing, { projects: projectOptions, categories, tags: allTags });
     // Nothing is destroyed with deletion off, so the alert stops being a
     // warning and its button stops being destructive — dressing a copy up as a
     // deletion is how a real one stops being read.
@@ -285,6 +287,7 @@ export function ReminderCapturesSheet({ visible, onClose, reminderLists, reserve
         const filing = describeReminderCaptureFiling(capture.filing, {
           projectName: name,
           categoryName: name,
+          tagName: capture.filing.kind === 'tag' && allTags.includes(capture.filing.tag) ? capture.filing.tag : null,
         });
         const list = listNameFor(capture);
         if (!list) return `${filing} · No list picked`;
@@ -492,21 +495,21 @@ export function ReminderCapturesSheet({ visible, onClose, reminderLists, reserve
  */
 function destinationPhrase(
   filing: ReminderCaptureFiling,
-  lookup: { projects: readonly { id: string; title: string }[]; categories: readonly { name: string }[] }
+  lookup: { projects: readonly { id: string; title: string }[]; categories: readonly { name: string }[]; tags: readonly string[] }
 ): string {
   switch (filing.kind) {
     case 'meal':
       return 'your Inbox, each offering to log a meal when you check it off';
     case 'project': {
       const name = lookup.projects.find(p => p.id === filing.projectId)?.title;
-      return name ? `the “${name}” project` : 'a project that no longer exists';
+      return name ? `the “${name}” project` : 'your Inbox, because its project was deleted';
     }
     case 'category': {
       const name = lookup.categories.find(c => c.name === filing.category)?.name;
-      return name ? `your tasks under “${name}”` : 'a category that no longer exists';
+      return name ? `your tasks under “${name}”` : 'your Inbox, because its category was deleted';
     }
     case 'tag':
-      return `your tasks, tagged #${filing.tag}`;
+      return lookup.tags.includes(filing.tag) ? `your tasks, tagged #${filing.tag}` : 'your Inbox, because its tag was deleted';
   }
 }
 

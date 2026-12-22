@@ -239,21 +239,22 @@ export function estimateWeekCost(
   return finish(acc);
 }
 
-/** The clause every cost estimate renders through — the shared half of describeRecipeCost/describeWeekCost. */
-function describeCostEstimate(estimate: CostEstimate, symbol: string, now: Date, noun: string): string {
+/** The lines every cost estimate renders through — the shared half of recipeCostFacts/weekCostFacts. */
+function costFacts(estimate: CostEstimate | null, symbol: string, now: Date, noun: string): string[] {
+  if (!estimate) return [];
   const total = formatPrice(estimate.totalMinor, symbol);
   const coverage =
     estimate.priced === estimate.total ? `≈ ${total}` : `≈ ${total}, from ${estimate.priced} of ${estimate.total} ${noun}`;
   const age = estimate.oldestPricedAt ? describePriceAge(estimate.oldestPricedAt, now) : null;
-  return age ? `${coverage} · prices as of ${age}` : coverage;
+  return age ? [coverage, `Prices as of ${age}`] : [coverage];
 }
 
-/** "≈ $14, from 6 of 9 ingredients", or null while there's nothing worth saying. */
-export function describeRecipeCost(estimate: CostEstimate | null, symbol: string, now: Date): string | null {
-  return estimate ? describeCostEstimate(estimate, symbol, now, 'ingredients') : null;
+/** "≈ $14, from 6 of 9 ingredients", then how old the prices are. Empty while there's nothing worth saying. */
+export function recipeCostFacts(estimate: CostEstimate | null, symbol: string, now: Date): string[] {
+  return costFacts(estimate, symbol, now, 'ingredients');
 }
 
-/** "≈ $58, from 13 of 22 items", or null while there's nothing worth saying. */
-export function describeWeekCost(estimate: CostEstimate | null, symbol: string, now: Date): string | null {
-  return estimate ? describeCostEstimate(estimate, symbol, now, 'items') : null;
+/** "≈ $58, from 13 of 22 items", the same for a week. Empty while there's nothing worth saying. */
+export function weekCostFacts(estimate: CostEstimate | null, symbol: string, now: Date): string[] {
+  return costFacts(estimate, symbol, now, 'items');
 }

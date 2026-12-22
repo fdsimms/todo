@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSheetOpening } from '../hooks/useSheetOpening';
+import { FactLines } from './FactLines';
 import {
   Keyboard,
   View,
@@ -19,12 +20,12 @@ import { RECIPE_MEAL_TYPES, RECIPE_MEAL_TYPE_LABELS } from '../types';
 import { useColors } from '../theme/ThemeContext';
 import { spacing, radius, font, fontWeight, lineHeight, border, iconSize, interaction, type Colors } from '../theme';
 import { dayKeyOf } from '../utils/dateUtils';
-import { describeCookHistory, describePantryCoverage, describeRecipe, recipeInBook, sharedRecipeNameKeys, recipeNameKey, type PantryCoverage } from '../utils/recipeUtils';
+import { describeLastCooked, pantryCoverageFacts, recipeFacts, recipeRowFacts, recipeInBook, sharedRecipeNameKeys, recipeNameKey, type PantryCoverage } from '../utils/recipeUtils';
 import { flattenRecipeIngredients, recipeMap, type FlatIngredient } from '../utils/recipeComponents';
 import { ingredientHeadings } from '../utils/recipeSections';
 import { describeStandingSwap, standingSwapMap } from '../utils/standingSwaps';
 import { onHandNameKeys } from '../utils/grocerySuggest';
-import { describeLeftover, isPlannedPastKeepUntil, liveFreshnessOf } from '../utils/leftovers';
+import { leftoverFacts, isPlannedPastKeepUntil, liveFreshnessOf } from '../utils/leftovers';
 import { convertQuantity, showContainerCount, STACKED_QTY_LENGTH } from '../utils/unitConvert';
 import {
   assignPickDays, mergeMealSuggestions, mealIdeaRecipeDraft,
@@ -392,7 +393,7 @@ export function SuggestMealsSheet({
    * "Selected for Tuesday", tappable to choose another night. Rendered in
    * place of the plain caption only while a pick is selected and unsaved.
    */
-  const renderPickedDay = (key: string, name: string, day: Date, suffix = '') => (
+  const renderPickedDay = (key: string, name: string, day: Date) => (
     <TouchableOpacity
       style={styles.pickedDay}
       onPress={() => chooseDay(key, name)}
@@ -402,7 +403,7 @@ export function SuggestMealsSheet({
       accessibilityLabel={`${name} is selected for ${format(day, 'EEEE')}. Choose another night`}
     >
       <Text style={[styles.meta, styles.pickedDayText]} numberOfLines={1}>
-        {`Selected for ${format(day, 'EEEE')}${suffix}`}
+        {`Selected for ${format(day, 'EEEE')}`}
       </Text>
       <Ionicons name="chevron-down" size={iconSize.xs} color={colors.accentText} />
     </TouchableOpacity>
@@ -673,11 +674,9 @@ export function SuggestMealsSheet({
     // one there reads as a warning about a day that's perfectly fine. Late is
     // the exception, because then the day is exactly what's wrong with it.
     const captionTint = late ? colors.redText : day ? colors.textTertiary : tint;
-    const caption = landedDay
-      ? `Planned for ${format(landedDay, 'EEEE')}${late ? ' · past its use-by' : ''}`
-      : isSelected && previewDay
-        ? `Selected for ${format(previewDay, 'EEEE')}${late ? ' · past its use-by' : ''}`
-        : describeLeftover(leftover);
+    const facts = landedDay
+      ? [`Planned for ${format(landedDay, 'EEEE')}`, ...(late ? ['Past its use-by'] : [])]
+      : leftoverFacts(leftover);
     const disabled = saving || !!landedDay || (!isSelected && capacityFull);
     return (
       <TouchableOpacity
@@ -689,7 +688,7 @@ export function SuggestMealsSheet({
         accessibilityState={{ disabled, selected: isSelected }}
         accessibilityLabel={landedDay
           ? `${leftover.title}, planned for ${format(landedDay, 'EEEE')}`
-          : `${isSelected ? 'Deselect' : 'Select'} ${leftover.title}, from the fridge. ${describeLeftover(leftover)}`}
+          : `${isSelected ? 'Deselect' : 'Select'} ${leftover.title}, from the fridge. ${leftoverFacts(leftover).join(', ')}`}
       >
         {/* The dot carries the freshness on its own, so the caption is never
             the only thing saying it — same pairing the fridge card makes. */}
@@ -697,8 +696,13 @@ export function SuggestMealsSheet({
         <View style={styles.body}>
           <Text style={styles.name} numberOfLines={1}>{leftover.title}</Text>
           {isSelected && !landedDay && previewDay
-            ? renderPickedDay(key, leftover.title, previewDay, late ? ' · past its use-by' : '')
-            : <Text style={[styles.meta, { color: captionTint }]} numberOfLines={1}>{caption}</Text>}
+            ? (
+              <>
+                {renderPickedDay(key, leftover.title, previewDay)}
+                {late && <Text style={[styles.meta, { color: captionTint }]}>Past its use-by</Text>}
+              </>
+            )
+            : <FactLines style={[styles.meta, { color: captionTint }]} facts={facts} />}
         </View>
         <Ionicons
           name={landedDay || isSelected ? 'checkmark-circle' : 'add-circle-outline'}
@@ -715,10 +719,10 @@ export function SuggestMealsSheet({
     const isSelected = selected.has(key);
     const previewDay = dayByKey.get(key);
     const coverage = pantryByRecipeId?.get(recipe.id);
-    const pantryLabel = coverage ? describePantryCoverage(coverage) : null;
+    const pantryLabels = coverage ? pantryCoverageFacts(coverage) : [];
     const pantryKnown = !!coverage && coverage.catalogMatches > 0;
-    const cookHistory = describeCookHistory(recipe);
-    const signalsLabel = [cookHistory, pantryLabel].filter(Boolean).join('. ');
+    const cookHistory = describeLastCooked(recipe);
+    const signalsLabel = [cookHistory, ...pantryLabels].filter(Boolean).join('. ');
     // Unpickable once every night has a pick, rather than a tap that quietly
     // does nothing — the caption above the list says why.
     const disabled = saving || !!landedDay || (!isSelected && capacityFull);
@@ -732,21 +736,22 @@ export function SuggestMealsSheet({
         accessibilityState={{ disabled, selected: isSelected }}
         accessibilityLabel={landedDay
           ? `${recipe.name}, planned for ${format(landedDay, 'EEEE')}`
-          : `${isSelected ? 'Deselect' : 'Select'} ${recipe.name}. ${describeRecipe(recipe, null, { sharedName: sharedNames.has(recipe.nameKey), recipesById })}${signalsLabel ? `. ${signalsLabel}` : ''}`}
+          : `${isSelected ? 'Deselect' : 'Select'} ${recipe.name}. ${recipeRowFacts(recipe, null, { sharedName: sharedNames.has(recipe.nameKey), recipesById }).join(', ')}${signalsLabel ? `. ${signalsLabel}` : ''}`}
       >
         <View style={styles.body}>
           <Text style={styles.name} numberOfLines={1}>{recipe.name}</Text>
           {isSelected && !landedDay && previewDay ? renderPickedDay(key, recipe.name, previewDay) : (
-            <Text style={styles.meta} numberOfLines={1}>
-              {landedDay
-                ? `Planned for ${format(landedDay, 'EEEE')}`
-                : describeRecipe(recipe, null, { sharedName: sharedNames.has(recipe.nameKey), recipesById })}
-            </Text>
+            <FactLines
+              style={styles.meta}
+              facts={landedDay
+                ? [`Planned for ${format(landedDay, 'EEEE')}`]
+                : recipeRowFacts(recipe, null, { sharedName: sharedNames.has(recipe.nameKey), recipesById })}
+            />
           )}
-          {!landedDay && (pantryLabel || cookHistory) && (
+          {!landedDay && (pantryLabels.length > 0 || cookHistory) && (
             <View style={styles.signalRow}>
-              {pantryLabel && (
-                <View style={[styles.pantryBadge, pantryKnown ? styles.pantryBadgeKnown : styles.pantryBadgeUnknown]}>
+              {pantryLabels.map(pantryLabel => (
+                <View key={pantryLabel} style={[styles.pantryBadge, pantryKnown ? styles.pantryBadgeKnown : styles.pantryBadgeUnknown]}>
                   <Text
                     style={[styles.pantryBadgeText, pantryKnown ? styles.pantryBadgeTextKnown : styles.pantryBadgeTextUnknown]}
                     numberOfLines={1}
@@ -754,7 +759,7 @@ export function SuggestMealsSheet({
                     {pantryLabel}
                   </Text>
                 </View>
-              )}
+              ))}
               {cookHistory ? (
                 <Text style={styles.cookHistory} numberOfLines={1}>{cookHistory}</Text>
               ) : null}
@@ -807,18 +812,23 @@ export function SuggestMealsSheet({
             <Text style={styles.name} numberOfLines={1}>{idea.title}</Text>
           </View>
           {isSelected && !landedDay && previewDay
-            ? renderPickedDay(key, idea.title, previewDay, ' · saves to your recipe box')
+            ? (
+              <>
+                {renderPickedDay(key, idea.title, previewDay)}
+                <Text style={styles.meta}>Saves to your recipe box</Text>
+              </>
+            )
             : (
               <Text style={styles.meta} numberOfLines={2}>
                 {landedDay
-                  ? `Planned for ${format(landedDay, 'EEEE')} · saved to your recipe box`
+                  ? `Planned for ${format(landedDay, 'EEEE')}\nSaved to your recipe box`
                   : (idea.blurb || 'A new idea. Saving adds it to your recipe box.')}
               </Text>
             )}
           {!landedDay && (
             <View style={styles.signalRow}>
               <View style={styles.ideaTag}>
-                <Text style={styles.ideaTagText}>AI idea · no recipe yet</Text>
+                <Text style={styles.ideaTagText}>AI idea with no recipe yet</Text>
               </View>
             </View>
           )}
@@ -1097,7 +1107,7 @@ export function SuggestMealsSheet({
                 }
               />
               <ScrollView contentContainerStyle={styles.previewList}>
-                <Text style={styles.previewMeta}>{describeRecipe(previewRecipe, null, { recipesById })}</Text>
+                <FactLines style={styles.previewMeta} numberOfLines={2} facts={recipeFacts(previewRecipe, null, { recipesById })} />
                 <View style={styles.previewLinkRow}>
                   <InlineAction
                     label="View full recipe"
@@ -1133,7 +1143,7 @@ export function SuggestMealsSheet({
                                   these rows are a compact preview, and the name
                                   is already carrying its prep clause. */}
                               {!!swappedFrom && (
-                                <Text style={styles.previewSwap}> · {describeStandingSwap(swappedFrom)}</Text>
+                                <Text style={styles.previewSwap}>{` (${describeStandingSwap(swappedFrom)})`}</Text>
                               )}
                             </Text>
                             {/* A long amount would claim the row's width ahead of
@@ -1211,7 +1221,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   // Accent, because it's a control: the night a pick lands on, tap to change.
   pickedDay: { flexDirection: 'row', alignItems: 'center', gap: spacing.xxs, alignSelf: 'flex-start' },
   pickedDayText: { color: colors.accentText, flexShrink: 1 },
-  signalRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginTop: spacing.xxs },
+  signalRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs, marginTop: spacing.xxs },
   pantryBadge: {
     borderRadius: radius.full,
     paddingHorizontal: spacing.sm,

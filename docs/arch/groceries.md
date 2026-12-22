@@ -991,7 +991,7 @@ Thursday are the same fact to the cook.
   because a cooked portion spoils harder, then by name. Anything with no day sorts last: an
   undated rice isn't fresher than a dated spinach, it's not in the conversation.
 - **"Nothing to report" is a first-class answer.** `useUpEntries` returns `[]` and
-  `describeKitchen` returns `''`, so a one-line consumer renders nothing at all rather than an
+  so does `kitchenFacts`, so a one-line consumer renders nothing at all rather than an
   empty row — the silence-by-default discipline `tripMarkerFor` runs on. The wording for such a
   row isn't here: copy is easiest to get right with the row in front of you, so it belongs to
   whatever builds one.
@@ -1017,7 +1017,7 @@ gesture onto it — that's the inventory again.
   `focusKitchenEntry`/`focusStamp` pair (`MealPlanScreen`'s `focusDay`/`focusStamp` shape) when a
   link names one row.
 - **Displayed as "Pantry", not "Kitchen"** — the pill's label, the screen's own header title, and
-  every string a user actually reads (`describeKitchen`'s "N things in the pantry", the empty
+  every string a user actually reads (`kitchenFacts`'s "N things in the pantry", the empty
   state, the Settings copy about what turning "Show what needs using up" on does). The route name,
   this screen's own filename, and every symbol in `kitchenInventory.ts` still say `Kitchen`/
   `kitchen*`, the same split `TaskGroup` keeps under the user-facing "Stack": the internal name
@@ -1138,7 +1138,7 @@ chicken too.
 - **Both halves or neither.** A bag of spinach and a container of chilli going in the freezer are
   one fact to the cook, the same argument #1670 made for merging the freshness ladder. The rule
   therefore lives in `freshness.ts` beside that ladder, and `needsAttention` is the single choke
-  point on the fridge side — `attentionLeftovers`, `leftoverTasks.wantsUseUpTask`, `describeFridge`
+  point on the fridge side — `attentionLeftovers`, `leftoverTasks.wantsUseUpTask`, `fridgeFacts`
   and the hub pill all ask through it, so a frozen container goes quiet everywhere at once.
 - **`freshnessOf` still answers for a frozen container; `liveFreshnessOf` is what a row's colour
   uses.** A history row wants to know what state it was in, and making every colour lookup
@@ -1472,7 +1472,7 @@ write. "Computed first, corrected second" is the rule; this is the second half, 
 ### How a thing left the pantry (`itemDisposal.ts`)
 
 The fridge has recorded this since leftovers shipped: closing a container out is "Finished it" /
-"Threw it out" (`LeftoverOutcome`), read back by `describeFridgeHistory`. Marking a catalog row
+"Threw it out" (`LeftoverOutcome`), read back by `fridgeHistoryFacts`. Marking a catalog row
 out of it was one bit, so the same fact about a bag of spinach was thrown away. The asymmetry was
 at its most visible in `UseUpResolveSheet`, where completing "Use up spinach" and completing "Use
 up leftover chili" open two sheets through one mechanism and only one of them asked what happened.
@@ -1713,7 +1713,7 @@ plumbing through the recipes JSON blob.
   converts to a further clove.
 - **A substitute-covered ingredient counts toward "what can I make", as its own clause,
   never folded into the direct-match number** (`recipeUtils.LikelyInPantryCount.viaSubstitute`,
-  `PantryCoverage.viaSubstitute`, #1568). "6 likely in pantry · 1 with a substitute", never
+  `PantryCoverage.viaSubstitute`, #1568). "6 likely in pantry" and "1 with a substitute" on lines of their own, never
   silently "7 likely in pantry" — the same discipline `describeShops` uses for a trailing
   clause it can't sum into the number in front of it, and what keeps a user-authored (hence
   real) link from reading like a guess anyway once it's inside a coverage number nobody can

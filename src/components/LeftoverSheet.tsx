@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useSubmitOnce } from '../hooks/useSubmitOnce';
+import { FactLines } from './FactLines';
 import { clampCookedWeight } from '../utils/mealLog';
 import {
   Platform,
@@ -44,7 +45,7 @@ import { ScrollEdgeFade } from './ScrollEdgeFade';
 import { SheetScrim } from './SheetScrim';
 import {
   cleanLeftoverTitle,
-  describeLeftover,
+  leftoverFacts,
   describeOutcome,
   isLiveLeftover,
   keepDaysBetween,
@@ -617,9 +618,7 @@ export function LeftoverSheet({
           )}
 
           {editing && leftover && (
-            <Text style={styles.caption}>
-              {live ? describeLeftover(leftover) : describeOutcome(leftover)}
-            </Text>
+            <FactLines style={styles.caption} facts={live ? leftoverFacts(leftover) : [describeOutcome(leftover)]} />
           )}
 
           {/* The three field rows (put away, keep for, weighs) describe how a

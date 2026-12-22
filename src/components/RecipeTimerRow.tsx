@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Alert, Platform, View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useColors } from '../theme/ThemeContext';
+import { FactLines } from './FactLines';
 import { spacing, font, fontWeight, radius, iconSize, interaction, type Colors } from '../theme';
 import { recipeTimerClock, recipeTimerResetPrompt } from '../utils/recipeTimer';
 import { animateLayout } from '../utils/layoutAnimation';
@@ -20,8 +21,8 @@ interface Props {
   inProgress: boolean;
   /** Seconds on the clock as of a moment; this row asks once a second while it runs. */
   elapsedAt: (nowMs: number) => number;
-  /** describePrepTime/describeCookTime's output — "Est. 15m · took 18m last time". Empty renders nothing. */
-  summary: string;
+  /** `prepTimeFacts`/`cookTimeFacts`' lines: "Est. 15m", "Took 18m last time". Empty renders nothing. */
+  summary: string[];
   onToggle: () => void;
   onLog: () => void;
   onReset: () => void;
@@ -177,7 +178,11 @@ export function RecipeTimerRow({
       </View>
       {showDetails && (
         <View style={styles.details}>
-          {!!summary && <Text style={styles.timerSummary}>{summary}</Text>}
+          {summary.length > 0 && (
+            <View>
+              <FactLines style={styles.timerSummary} facts={summary} />
+            </View>
+          )}
           {!inProgress && (
             <View style={styles.manualRow}>
               <Text style={styles.manualLabel}>or log a time</Text>

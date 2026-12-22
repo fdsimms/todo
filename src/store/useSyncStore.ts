@@ -692,10 +692,22 @@ export const useSyncStore = create<SyncState>((set, get) => ({
 export const selectSyncBannerProblem = (s: Pick<SyncState, 'problem' | 'dismissedProblem'>): string | null =>
   s.problem !== null && s.problem !== s.dismissedProblem ? s.problem : null;
 
-/** The photo problem's sentence, with CloudKit's own error kept in the error log, which the MCP's list_errors reads. */
+/** The photo problem last put in the error log, until a sync sends its photos. */
+let loggedImageProblem: string | null = null;
+
+/**
+ * The photo problem's sentence, with CloudKit's own error kept in the error log,
+ * which the MCP's list_errors reads.
+ *
+ * Logged once per problem, not once per sync. The log syncs, so a row per run
+ * was a new change to send, which woke the other device, whose own failing run
+ * logged another: two devices kept each other syncing.
+ */
 function imageProblemShown(detail: string): string {
-  logError('sync: recipe photos', detail);
-  return describeImageProblem(detail);
+  const shown = describeImageProblem(detail);
+  if (shown !== loggedImageProblem) logError('sync: recipe photos', detail);
+  loggedImageProblem = shown;
+  return shown;
 }
 
 /**
@@ -773,6 +785,7 @@ async function syncOnce(state: SyncConfig, claimId: number): Promise<SyncSummary
     if (summary.imagesReceived > 0) set(s => ({ recipeImagesVersion: s.recipeImagesVersion + 1 }));
 
     if (summary.ok) {
+      if (!summary.imageProblem) loggedImageProblem = null;
       const now = new Date().toISOString();
       dbSetSetting(LAST_SYNCED_KEY, now);
       set({

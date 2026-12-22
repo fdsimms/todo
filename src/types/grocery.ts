@@ -669,7 +669,7 @@ export interface GroceryItem {
    *
    * **The fridge already kept this and the pantry threw it away.** Closing a
    * container out is "Finished it" / "Threw it out" (`LeftoverOutcome`), read
-   * back by `describeFridgeHistory`; marking a catalog row out of it was one
+   * back by `fridgeHistoryFacts`; marking a catalog row out of it was one
    * bit, so the same fact about a bag of spinach was discarded. Completing
    * "Use up spinach" and completing "Use up leftover chili" both land in
    * `UseUpResolveSheet`, and until this only one of them remembered what

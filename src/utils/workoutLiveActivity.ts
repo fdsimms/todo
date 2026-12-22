@@ -1,4 +1,5 @@
 import type { DistanceUnit } from './distanceUnit';
+import { lowerFirst } from './capitalize';
 import type { Exercise, RestTimer, WorkoutSession, WorkoutSet } from '../types';
 import type { WeightUnit } from './weightLog';
 import { catalogExercise, exerciseName } from './exerciseCatalog';
@@ -27,7 +28,7 @@ import { workoutLinkUrl } from './workoutLink';
  *
  * Three states, two of them from here:
  *
- * - `set`: the exercise, "Set 3 of 4 · 82.5 kg × 8", the time since the
+ * - `set`: the exercise, "Set 3 of 4: 82.5 kg × 8", the time since the
  *   workout started, and "Done set".
  * - `rest`: "Rest", what is next, the countdown, "+30 s" and "Skip rest".
  * - **Rest is over** is not sent from here. The rest's end is the activity's
@@ -80,10 +81,6 @@ export interface WorkoutRun {
 
 function truncate(text: string, max: number): string {
   return text.length > max ? `${text.slice(0, max - 1)}…` : text;
-}
-
-function lowerFirst(text: string): string {
-  return text ? `${text.charAt(0).toLowerCase()}${text.slice(1)}` : text;
 }
 
 /** The set the Lock Screen is about, in its own words. */
@@ -175,7 +172,7 @@ export function buildWorkoutRun(
       title: truncate(next ? next.exerciseName : session.title || 'Workout', TITLE_MAX),
       subtitle: truncate(
         next
-          ? (next.line ? `${next.which} · ${next.line}` : next.which)
+          ? (next.line ? `${next.which}: ${next.line}` : next.which)
           : sets.length === 0 ? 'No sets yet' : 'All sets done',
         SUBTITLE_MAX,
       ),

@@ -5,6 +5,7 @@ import { format } from 'date-fns/format';
 import { isSameDay } from 'date-fns/isSameDay';
 import { isSameYear } from 'date-fns/isSameYear';
 import { SheetModal } from './SheetModal';
+import { FactLines } from './FactLines';
 import { SheetHeaderButton } from './SheetHeaderButton';
 import { CountStepper } from './CountStepper';
 import { TextField } from './TextField';
@@ -418,7 +419,9 @@ export function WorkoutDetailSheet({ visible, sessionId, onClose, onOpenRoutine 
                   <Ionicons name="create-outline" size={15} color={colors.textSecondary} />
                 </Text>
               </TouchableOpacity>
-              {!!startedAt && <Text style={styles.subtitle}>{[dayLabel(startedAt), `${minutes} min`, gymName].filter(Boolean).join(' · ')}</Text>}
+              {!!startedAt && (
+                <FactLines style={styles.subtitle} facts={[dayLabel(startedAt), `${minutes} min`, ...(gymName ? [gymName] : [])]} />
+              )}
             </View>
             <SheetHeaderButton label={BUTTON_LABEL.done} onPress={close} minWidth={64} />
           </View>

@@ -177,12 +177,12 @@ describe('formatDose', () => {
 describe('medicationLogSummary', () => {
   it('leads with the name and adds the dose where there is one', () => {
     expect(medicationLogSummary(dose({ name: 'Ibuprofen', amount: 400, unit: 'mg' })))
-      .toBe('Ibuprofen · 400 mg');
+      .toBe('Ibuprofen 400 mg');
   });
 
   it('says when a dose was taken as needed', () => {
     expect(medicationLogSummary(dose({ name: 'Ibuprofen', asNeeded: true })))
-      .toBe('Ibuprofen · as needed');
+      .toBe('Ibuprofen as needed');
   });
 
   it('is just the name when nothing else was recorded', () => {

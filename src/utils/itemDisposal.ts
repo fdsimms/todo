@@ -6,7 +6,7 @@ import type { GroceryItem } from '../types';
  *
  * **The fact the pantry half was throwing away.** The fridge has recorded this
  * since leftovers shipped — `LeftoverOutcome` is 'eaten' | 'tossed', captured
- * by `LeftoverSheet`'s two buttons and read back by `describeFridgeHistory` —
+ * by `LeftoverSheet`'s two buttons and read back by `fridgeHistoryFacts` —
  * while a catalog row's "Out of it" was one bit. The asymmetry used to be at
  * its most visible in `UseUpResolveSheet`: completing "Use up spinach" opened
  * the item's whole editor with nothing on screen actually asking the
@@ -59,7 +59,7 @@ export function disposalAnswerCount(item: Pick<GroceryItem, 'usedUpCount' | 'spo
  * evidence about how long something keeps, and a line congratulating the user
  * on eating their food is exactly the editorialising `describeOutcome` refuses
  * when it picks "Thrown out" over "Wasted". Silence is the answer for a clean
- * record, the same way `describeFridgeHistory` returns '' for an empty one.
+ * record, the same way `fridgeHistoryFacts` returns nothing for an empty one.
  *
  * **Dated, because a bare count ages badly.** `lastPricedAt`'s argument: "$3.19"
  * from eighteen months back is the UI lying, and so is "went bad 3 times" about

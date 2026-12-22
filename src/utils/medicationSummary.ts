@@ -510,11 +510,11 @@ export function summaryHtml(summary: MedicationSummary): string {
 
   const milestones = summary.milestones && summary.milestones.length > 0
     ? `<hr><h2>MILESTONES</h2>${summary.milestones.map(m =>
-      `<div class="note"><span>${e(shortDay(m.dayKey, range.endKey))} ·</span> ${e(m.label)}</div>`).join('')}`
+      `<div class="note"><span>${e(shortDay(m.dayKey, range.endKey))}:</span> ${e(m.label)}</div>`).join('')}`
     : '';
   const notes = summary.notes && summary.notes.length > 0
     ? `<hr><h2>NOTES YOU ADDED</h2>${summary.notes.map(n =>
-      `<div class="note"><span>${e(shortDay(n.dayKey, range.endKey))} · ${e(n.name)} ·</span> ${e(n.note)}</div>`).join('')}`
+      `<div class="note"><span>${e(n.name)} on ${e(shortDay(n.dayKey, range.endKey))}:</span> ${e(n.note)}</div>`).join('')}`
     : '';
   const empty = summary.sections.length === 0
     ? '<p class="line">No doses recorded for the medications chosen in this range.</p>'

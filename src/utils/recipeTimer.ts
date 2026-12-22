@@ -15,7 +15,7 @@ import { formatStopwatch } from './effort';
  * `prepMinutes`, which put a "Cook for 20m" countdown on every recipe that had
  * a stated time, before anything had started. Anything that needs an alarm is
  * a step, and steps have their own timers (`stepTimers.ts`). The estimate is
- * still shown beside the timer (`describeCookTime`) and compared against the
+ * still shown beside the timer (`cookTimeFacts`) and compared against the
  * logged time afterwards, but nothing here reads it.
  *
  * Cook and prep are two independent timers (mise en place while something

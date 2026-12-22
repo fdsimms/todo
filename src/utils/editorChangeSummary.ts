@@ -52,6 +52,12 @@ const LABELS: Record<string, string> = {
   logMealSlotByTime: 'logging', workoutRoutineId: 'logging', workoutProgramId: 'logging',
   templateId: 'template',
   experimentId: 'experiment',
+  // The template item editor's own fields (what `TemplateItem` stores under other names).
+  optional: 'checked by default', conditions: 'checked by default', conditionsMatch: 'checked by default',
+  weatherGear: 'weather gear', variants: 'different text', subtasks: 'subtasks',
+  anchor: 'date', dueOffsetDays: 'date', deferOffsetDays: 'hide until', reminderOffsetMinutes: 'reminder',
+  rotationEnabled: 'rotation', deliverableOptions: 'question on completion', medicationChecklist: 'logging',
+  blockedByItemIds: 'waits on',
 };
 
 const OTHER = 'other settings';

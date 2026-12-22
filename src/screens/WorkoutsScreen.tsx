@@ -11,6 +11,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { format } from 'date-fns/format';
 import type { WorkoutProgram, WorkoutRoutine, WorkoutSession } from '../types';
+import { FactLines } from '../components/FactLines';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { EmptyState } from '../components/EmptyState';
 import { SearchField } from '../components/SearchField';
@@ -62,15 +63,15 @@ import { font, fontWeight, iconSize, interaction, radius, spacing, type Colors }
 import { haptics } from '../utils/haptics';
 import { openHealthApp } from '../utils/healthBridge';
 import { BUTTON_LABEL } from '../copy/shared';
-import { catalogExercise, describeExercise, searchExercises, type CatalogExercise } from '../utils/exerciseCatalog';
-import { describeRoutine } from '../utils/workoutRoutine';
+import { catalogExercise, exerciseFacts, searchExercises, type CatalogExercise } from '../utils/exerciseCatalog';
+import { routineFacts } from '../utils/workoutRoutine';
 import { placementsFromList, routineSections, type FlatRoutineRow } from '../utils/routineGroups';
 import { confirmDelete } from '../utils/confirmDelete';
 import { animateLayout } from '../utils/layoutAnimation';
 import { useGymStore } from '../store/useGymStore';
 import { describeRoutineFit, routineFit, startingGymId } from '../utils/gyms';
 import { GymLine } from '../components/GymWorkoutParts';
-import { currentProgram, describeProgress, isRunnableProgram, nextCycleStart, programProgress } from '../utils/workoutProgram';
+import { currentProgram, programFacts, isRunnableProgram, nextCycleStart, programProgress } from '../utils/workoutProgram';
 import { trainingMaxRaises } from '../utils/workoutProgression';
 import { formatWeightNumber } from '../utils/workoutData';
 import { withThousands } from '../utils/workoutRecordText';
@@ -79,7 +80,7 @@ import { formatTimeOfDay } from '../utils/dateUtils';
 import { sessionMinutes } from '../utils/workoutSession';
 import { useHealthWorkoutHistory } from '../hooks/useHealthWorkoutHistory';
 import {
-  healthWorkoutLine,
+  healthWorkoutFacts,
   healthWorkoutSource,
   healthWorkoutTitle,
   interleaveHistory,
@@ -331,14 +332,14 @@ export function WorkoutsScreen() {
     // no link to a single workout, so that is as close as a row can get.
     const source = healthWorkoutSource(item.workout);
     const title = healthWorkoutTitle(item.workout);
-    const line = healthWorkoutLine(item.workout);
+    const facts = healthWorkoutFacts(item.workout);
     return (
       <TouchableOpacity
         style={[styles.row, styles.exerciseRow]}
         activeOpacity={interaction.activeOpacity}
         onPress={() => { haptics.tap(); void openHealthApp(); }}
         accessibilityRole="button"
-        accessibilityLabel={`${title}, ${line}. ${source}`}
+        accessibilityLabel={`${title}, ${facts.join(', ')}. ${source}`}
         accessibilityHint="Opens the Health app"
       >
         <View style={styles.flex}>
@@ -347,7 +348,7 @@ export function WorkoutsScreen() {
             <Text style={styles.healthTag} numberOfLines={1}>{source}</Text>
           </View>
           <Text style={styles.title}>{title}</Text>
-          <Text style={styles.detail}>{line}</Text>
+          <FactLines style={styles.detail} facts={facts} />
         </View>
         <Ionicons name="open-outline" size={iconSize.sm} color={colors.textTertiary} />
       </TouchableOpacity>
@@ -361,12 +362,12 @@ export function WorkoutsScreen() {
       activeOpacity={interaction.activeOpacity}
       onPress={() => openExercise(item.id)}
       accessibilityRole="button"
-      accessibilityLabel={`${item.name}. ${describeExercise(item)}`}
+      accessibilityLabel={`${item.name}. ${exerciseFacts(item).join(', ')}`}
       accessibilityHint="Opens its history and records"
     >
       <View style={styles.flex}>
         <Text style={styles.title}>{item.name}</Text>
-        <Text style={styles.detail}>{describeExercise(item, viaOtherName.get(item.id))}</Text>
+        <FactLines style={styles.detail} numberOfLines={2} facts={exerciseFacts(item, viaOtherName.get(item.id))} />
       </View>
       <Ionicons name="chevron-forward" size={iconSize.sm} color={colors.textTertiary} />
     </TouchableOpacity>
@@ -542,9 +543,11 @@ export function WorkoutsScreen() {
         >
           <View style={styles.flex}>
             <Text style={styles.title}>{item.name}</Text>
-            <Text style={styles.detail}>
-              {describeRoutine(item.items, id => catalogExercise(exercises, id)?.primaryMuscles ?? [])}
-            </Text>
+            <FactLines
+              style={styles.detail}
+              numberOfLines={2}
+              facts={routineFacts(item.items, id => catalogExercise(exercises, id)?.primaryMuscles ?? [])}
+            />
             {!item.archived && !!fitLine(item) && <Text style={styles.fitDetail}>{fitLine(item)}</Text>}
           </View>
           {item.archived ? (
@@ -635,7 +638,7 @@ export function WorkoutsScreen() {
       >
         {choosesProgram && current?.id === item.id && <Text style={styles.currentTag}>Current</Text>}
         <Text style={styles.title}>{item.name}</Text>
-        <Text style={styles.detail}>{describeProgress(item, progress, routineName)}</Text>
+        <FactLines style={styles.detail} numberOfLines={2} facts={programFacts(item, progress, routineName)} />
         {raises.length > 0 && (
           <View style={styles.notice}>
             <Text style={styles.noticeText}>Raise the training maxes for the next cycle:</Text>
@@ -733,9 +736,13 @@ export function WorkoutsScreen() {
       <View>
         <Text style={styles.liveTag}>In progress</Text>
         <Text style={styles.title} numberOfLines={2}>{live.title}</Text>
-        <Text style={styles.detail}>
-          {`Started ${formatTimeOfDay(new Date(live.startedAt))} · ${liveDone} of ${(liveSets ?? []).length} sets`}
-        </Text>
+        <FactLines
+          style={styles.detail}
+          facts={[
+            `${liveDone} of ${(liveSets ?? []).length} sets done`,
+            `Started at ${formatTimeOfDay(new Date(live.startedAt))}`,
+          ]}
+        />
       </View>
       <View style={styles.actions}>
         <InlineAction
