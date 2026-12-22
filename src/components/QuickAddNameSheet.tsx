@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useSubmitOnce } from '../hooks/useSubmitOnce';
 import {
   Animated,
   Keyboard,
@@ -68,6 +69,7 @@ export function QuickAddNameSheet({
   const keyboardOffsetAnim = useRef(new Animated.Value(0)).current;
 
   const [name, setName] = useState('');
+  const once = useSubmitOnce(visible);
   const [emoji, setEmoji] = useState('');
   const [emojiPickerOpen, setEmojiPickerOpen] = useState(false);
 
@@ -130,13 +132,14 @@ export function QuickAddNameSheet({
   const handleAdd = () => {
     // Return on an empty name used to do nothing at all.
     if (!trimmedName) { haptics.error(); return; }
+    if (!once.claim()) return;
     haptics.success();
     onSubmit(trimmedName, trimmedEmoji);
     dismiss();
   };
 
   const handleOpenFull = () => {
-    if (!onOpenFull) return;
+    if (!onOpenFull || !once.claim()) return;
     haptics.tap();
     const captured = { name: trimmedName, emoji: trimmedEmoji };
     dismiss(() => onOpenFull(captured.name, captured.emoji));

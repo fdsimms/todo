@@ -684,6 +684,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/streakUnits.ts` — countsUnits
 - `src/utils/stripScale.ts` — countStripScale
 - `src/utils/structuralSharing.ts` — reuseUnchanged, keepUnchanged
+- `src/utils/submitOnce.ts` — SubmitOnce, createSubmitOnce
 - `src/utils/substituteSuggestions.ts` — MAX_SUGGESTED_SUBSTITUTES, SuggestedSubstitute, RawSuggestedSubstitute, dedupeSuggestedSubstitutes
 - `src/utils/subwayRoute.ts` — SubwayLeg, SubwayRoute, Coordinate, subwayDayBit, planSubwayRoute, routeLines
 - `src/utils/sunTimes.ts` — SunEvent, SunAnchor, SunLocation, SUN_OFFSET_LIMIT, SUN_OFFSET_STEP, parseSunAnchor, formatSunAnchor, clampSunOffset, describeSunAnchor, shortSunAnchor, +12 more
@@ -1045,6 +1046,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/hooks/useStartWorkout.ts` — useStartWorkout
 - `src/hooks/useStepTimers.ts` — StepTimersBinding, useStepTimers
 - `src/hooks/useStoreWhileOpen.ts` — useStoreWhileOpen
+- `src/hooks/useSubmitOnce.ts` — useSubmitOnce
 - `src/hooks/useTaskSelection.ts` — useTaskSelection
 - `src/hooks/useTasksWhileOpen.ts` — useTasksWhileOpen
 - `src/hooks/useTextScale.ts` — useTextScale

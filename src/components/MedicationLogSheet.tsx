@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useSubmitOnce } from '../hooks/useSubmitOnce';
 import { View, Text, StyleSheet, Platform, TouchableOpacity } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { format } from 'date-fns/format';
@@ -211,9 +212,10 @@ export function MedicationLogSheet({ visible, log, initialName, onClose, onDelet
 
   const backdated = day.toDateString() !== noonOfToday().toDateString();
 
-  const handleSave = async () => {
+  const once = useSubmitOnce(visible);
+  const handleSave = async (): Promise<boolean> => {
     const trimmed = name.trim();
-    if (!trimmed) return;
+    if (!trimmed) return false;
     const usableAmount = typedAmount(amount);
     if (log) {
       editDose(log, {
@@ -231,7 +233,7 @@ export function MedicationLogSheet({ visible, log, initialName, onClose, onDelet
       const at = backdated
         ? day
         : agoMinutes > 0 ? new Date(Date.now() - agoMinutes * 60_000) : undefined;
-      if (!backdated && !(await confirmWithinLimit(trimmed, at ?? new Date(), { amount: usableAmount, unit }))) return;
+      if (!backdated && !(await confirmWithinLimit(trimmed, at ?? new Date(), { amount: usableAmount, unit }))) return false;
       const recorded = recordDose({
         name: trimmed,
         amount: usableAmount,
@@ -258,6 +260,7 @@ export function MedicationLogSheet({ visible, log, initialName, onClose, onDelet
     }
     haptics.success();
     onClose();
+    return true;
   };
 
   // What a task made or picked from here would record: the name, and the amount
@@ -308,7 +311,7 @@ export function MedicationLogSheet({ visible, log, initialName, onClose, onDelet
           bare
           title={log ? 'Edit dose' : 'Record a dose'}
           left={<SheetHeaderButton label={BUTTON_LABEL.cancel} role="cancel" onPress={onClose} />}
-          right={<SheetHeaderButton label={BUTTON_LABEL.save} onPress={() => { void handleSave(); }} disabled={!canSave} />}
+          right={<SheetHeaderButton label={BUTTON_LABEL.save} onPress={() => { void once.during(handleSave); }} disabled={!canSave} />}
         />
       }
       footer={

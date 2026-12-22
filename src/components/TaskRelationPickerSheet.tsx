@@ -1,4 +1,5 @@
 import React, { useRef, useEffect, useMemo, useState } from 'react';
+import { useSubmitOnce } from '../hooks/useSubmitOnce';
 import {
   View,
   Text,
@@ -283,6 +284,7 @@ export function TaskRelationPickerSheet({ visible, onClose, relation, taskId, co
    */
   const canCreate = relation === 'waitingOn' || relation === 'blocks';
   const newTitle = query.trim();
+  const once = useSubmitOnce(visible);
   const titleExists = useMemo(
     () => candidates.some(t => displayTitleFor(t).trim().toLowerCase() === newTitle.toLowerCase()),
     [candidates, newTitle],
@@ -290,7 +292,7 @@ export function TaskRelationPickerSheet({ visible, onClose, relation, taskId, co
   const showCreate = canCreate && newTitle.length > 0 && !titleExists;
 
   const handleCreate = () => {
-    if (!newTitle) return;
+    if (!newTitle || !once.claim()) return;
     haptics.success();
     const created = useTaskStore.getState().addTask({
       title: newTitle,
@@ -301,6 +303,7 @@ export function TaskRelationPickerSheet({ visible, onClose, relation, taskId, co
   };
 
   const handleSelect = (task: Task) => {
+    if (!once.claim()) return;
     haptics.tap();
     dismiss(() => onSelect(task.id));
   };

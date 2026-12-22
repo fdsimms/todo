@@ -882,7 +882,7 @@ export function StatsScreen() {
                     activeOpacity={interaction.activeOpacity}
                     onPress={() => { haptics.tap(); setOpenTask(t); }}
                     accessibilityRole="button"
-                    accessibilityLabel={`${t.title}, streak ${liveStreakCount(t)}. Open task`}
+                    accessibilityLabel={`${t.title}, streak ${liveStreakCount(t, tasks)}. Open task`}
                   >
                     <Text style={styles.rank}>#{i + 1}</Text>
                     <Text style={styles.rowText} numberOfLines={1}>{t.title}</Text>
@@ -890,17 +890,17 @@ export function StatsScreen() {
                         A task whose current streak is its best says nothing
                         extra, since "best 12" beside "12" is the same fact
                         twice — the flame's own state already carries that. */}
-                    {bestStreakOf(t) > liveStreakCount(t) && (
+                    {bestStreakOf(t) > liveStreakCount(t, tasks) && (
                       <Text style={styles.streakBest}>best {bestStreakOf(t)}</Text>
                     )}
                     <View style={styles.badge}>
                       <Ionicons
                         name="flame"
                         size={13}
-                        color={isStreakAtRecord({ ...t, streakCount: liveStreakCount(t) }) ? colors.red : colors.orangeText}
+                        color={isStreakAtRecord({ ...t, streakCount: liveStreakCount(t, tasks) }) ? colors.red : colors.orangeText}
                       />
-                      <Text style={[styles.badgeText, { color: isStreakAtRecord({ ...t, streakCount: liveStreakCount(t) }) ? colors.redText : colors.orangeText }]}>
-                        {liveStreakCount(t)}
+                      <Text style={[styles.badgeText, { color: isStreakAtRecord({ ...t, streakCount: liveStreakCount(t, tasks) }) ? colors.redText : colors.orangeText }]}>
+                        {liveStreakCount(t, tasks)}
                       </Text>
                     </View>
                     <Ionicons name="chevron-forward" size={14} color={colors.textTertiary} />

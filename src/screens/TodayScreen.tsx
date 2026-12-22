@@ -2614,7 +2614,11 @@ export function TodayScreen() {
         if (!b.dueDate) return -1;
         return new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime();
       });
-      case 'streak': return [...result].sort((a, b) => liveStreakCount(b) - liveStreakCount(a));
+      case 'streak': {
+        const all = useTaskStore.getState().tasks;
+        const run = new Map(result.map(t => [t.id, liveStreakCount(t, all)]));
+        return [...result].sort((a, b) => run.get(b.id)! - run.get(a.id)!);
+      }
       default: return result;
     }
   }, [visibleTasks, sort, filterPriorities, filterEfforts, filterTypes]);

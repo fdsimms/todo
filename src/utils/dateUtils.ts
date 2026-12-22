@@ -18,6 +18,7 @@ import { setMonth } from 'date-fns/setMonth';
 import { lastDayOfMonth } from 'date-fns/lastDayOfMonth';
 import type { Task } from '../types';
 import { quotaWeekStart } from './quotaSchedule';
+import { taskById } from './taskRows';
 import { hhmmToDate, formatHHMM as formatClockTime, clockTimeToken, logicalDayStart, taskDayStart, onLogicalDay } from './clockTime';
 import { useSettingsStore, type WeekStart } from '../store/useSettingsStore';
 import { hasAnyHolidays, holidayOn } from './holidays';
@@ -972,16 +973,60 @@ const STREAK_LATE_TOLERANCE_DAYS = 1;
  * the next selected weekday (so e.g. Mon/Wed/Fri expects a 2-or-3-day gap,
  * not a flat 7).
  */
-function getExpectedStreakGapDays(task: Task, from: Date): number {
+function getExpectedStreakGapDays(task: Task): number {
   if (task.recurrenceType === 'daily') return task.recurrenceInterval;
   // An hours interval is hours, not weeks: the streak is keyed by day, so an
   // "every 8 hours" task expects a completion on each day, and "every 36 hours"
   // one every two. It fell through to 7 * interval and survived 56 days of gaps.
   if (task.recurrenceType === 'hours') return Math.max(1, Math.ceil(task.recurrenceInterval / 24));
-  if (task.recurrenceDays.length > 0) {
-    return Math.max(1, differenceInCalendarDays(getNextWeekdayOccurrence(task.recurrenceDays, from, task.recurrenceInterval), from));
-  }
   return 7 * task.recurrenceInterval;
+}
+
+/** The rule's next day after `from`, holidays included, whatever date the row itself carries. */
+function nextRuleDay(task: Task, from: Date, dayResetTime?: string): Date | null {
+  const next = getNextDueDate({
+    ...task,
+    dueDate: from.toISOString(),
+    recurrenceAnchorDate: null,
+    recurrenceFromCompletion: false,
+    recurrenceEndDate: null,
+    recurrenceCount: null,
+  }, dayResetTime);
+  return next && getTaskDayStart(next, dayResetTime);
+}
+
+/**
+ * Whether a task on set weekdays has kept its streak: the first occurrence
+ * after the last one done must be finished before the one after it comes round
+ * (or a day late, whichever is later).
+ *
+ * Counted in occurrences because the days between two completions can't say
+ * which were done. On Mon/Wed/Fri, "done Tuesday, then Friday" is Wednesday's
+ * done early, or Monday's done late and Wednesday skipped. So when the days
+ * alone read as a gap, the previous row is asked which occurrence it was. Once
+ * that row is purged or deleted, the days are all there is.
+ */
+function keptWeekdayStreak(task: Task, tasks: readonly Task[], lastDay: Date, todayDay: Date, dayResetTime?: string): boolean {
+  const keptFrom = (occurrence: Date): boolean => {
+    let next = nextRuleDay(task, occurrence, dayResetTime);
+    // A completion covers every occurrence up to the day it was made.
+    while (next && next <= lastDay) next = nextRuleDay(task, next, dayResetTime);
+    if (!next) return false;
+    if (differenceInCalendarDays(todayDay, next) <= STREAK_LATE_TOLERANCE_DAYS) return true;
+    const after = nextRuleDay(task, next, dayResetTime);
+    return after !== null && todayDay < after;
+  };
+
+  let scheduled = lastDay;
+  for (let i = 0; i < 6 && !task.recurrenceDays.includes(scheduled.getDay()); i++) scheduled = subDays(scheduled, 1);
+  if (keptFrom(scheduled)) return true;
+
+  // A chain that moves on at once has steps, not occurrences, before it.
+  if (task.recurrenceFromCompletion || !task.previousOccurrenceId) return false;
+  if (task.chainItems.length > 0 && !task.chainStepOnSchedule) return false;
+  const previous = taskById(tasks, task.previousOccurrenceId);
+  const day = previous?.completed ? previous.recurrenceAnchorDate ?? previous.dueDate : null;
+  return !!day && keptFrom(getTaskDayStart(new Date(day), dayResetTime));
 }
 
 /**
@@ -1002,9 +1047,13 @@ function getExpectedStreakGapDays(task: Task, from: Date): number {
  *
  * A task that skips or moves holidays is given until its rule's own next day,
  * so a holiday it sat out is not a gap.
+ *
+ * A task on set weekdays counts occurrences instead of days
+ * (`keptWeekdayStreak`), which is what `tasks` is for.
  */
 export function getStreakOutcome(
   task: Task,
+  tasks: readonly Task[],
   dayResetTime?: string,
   // The moment the completion belongs to, when that is not now: a morning
   // check-in answering for last night, a widget tap queued overnight. Measured
@@ -1023,17 +1072,14 @@ export function getStreakOutcome(
   const daysBetween = differenceInCalendarDays(todayDay, lastDay);
   if (daysBetween <= 0) return 'same-day';
 
+  if (task.recurrenceType === 'weekly' && task.recurrenceDays.length > 0) {
+    return keptWeekdayStreak(task, tasks, lastDay, todayDay, dayResetTime) ? 'continued' : 'reset';
+  }
+
   if (task.recurrenceHolidays && task.recurrenceType !== 'hours') {
-    const next = getNextOccurrence({
-      ...task,
-      dueDate: lastDay.toISOString(),
-      recurrenceAnchorDate: null,
-      recurrenceFromCompletion: false,
-      recurrenceEndDate: null,
-      recurrenceCount: null,
-    }, dayResetTime);
+    const next = nextRuleDay(task, lastDay, dayResetTime);
     const slack = task.recurrenceType === 'daily' ? 0 : STREAK_LATE_TOLERANCE_DAYS;
-    if (next && differenceInCalendarDays(todayDay, getTaskDayStart(next.date, dayResetTime)) <= slack) return 'continued';
+    if (next && differenceInCalendarDays(todayDay, next) <= slack) return 'continued';
   }
 
   if (task.recurrenceType === 'monthly' || task.recurrenceType === 'yearly') {
@@ -1047,7 +1093,7 @@ export function getStreakOutcome(
     return inRange(todayDay) || inRange(subDays(todayDay, STREAK_LATE_TOLERANCE_DAYS)) ? 'continued' : 'reset';
   }
 
-  const expectedGapDays = getExpectedStreakGapDays(task, lastDay);
+  const expectedGapDays = getExpectedStreakGapDays(task);
   const tolerance = task.recurrenceType === 'weekly' ? STREAK_LATE_TOLERANCE_DAYS : 0;
   return daysBetween <= expectedGapDays + tolerance ? 'continued' : 'reset';
 }
@@ -1065,10 +1111,10 @@ export function getStreakOutcome(
  * the rollover pass, and a chain whose steps spawn immediately only moves its
  * streak at the end of a cycle, so a mid-cycle row's `streakDate` is not a gap.
  */
-export function liveStreakCount(task: Task, dayResetTime?: string): number {
+export function liveStreakCount(task: Task, tasks: readonly Task[], dayResetTime?: string): number {
   if (task.streakCount <= 0 || task.polarity === 'negative') return task.streakCount;
   if (countsUnits(task)) return task.streakCount;
   if (task.chainItems.length > 0 && !task.chainStepOnSchedule) return task.streakCount;
   if (task.recurrenceType === 'none' || !task.streakDate) return task.streakCount;
-  return getStreakOutcome(task, dayResetTime) === 'reset' ? 0 : task.streakCount;
+  return getStreakOutcome(task, tasks, dayResetTime) === 'reset' ? 0 : task.streakCount;
 }

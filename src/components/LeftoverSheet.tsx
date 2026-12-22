@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useSubmitOnce } from '../hooks/useSubmitOnce';
 import { clampCookedWeight } from '../utils/mealLog';
 import {
   Platform,
@@ -373,6 +374,7 @@ export function LeftoverSheet({
   // lighter than the cookware comes to nothing here and says why under the
   // pots (CookwareWeighIn).
   const weighIn = useWeighIn();
+  const once = useSubmitOnce(visible);
   const weighed = weightText.trim() ? weighIn.convert(weightText) : null;
   const typedWeight = weighed?.ok ? weighed.grams : null;
 
@@ -399,7 +401,7 @@ export function LeftoverSheet({
   // behind the modal), and writing first keeps the caller's handler free of any
   // dependence on state `onClose` has already cleared.
   const commit = () => {
-    if (picks.length === 0) return;
+    if (picks.length === 0 || !once.claim()) return;
     haptics.success();
     onLog(
       picks,

@@ -402,6 +402,8 @@ export function isWidgetWorthy(task: Task): boolean {
 
 export function toWidgetTask(
   task: Task,
+  // Every row, for the streak (`liveStreakCount`).
+  allTasks: readonly Task[],
   events: readonly BusyEvent[] | null = null,
   // True by default, the answer that can't go wrong: an extra trip into the
   // app rather than a question skipped.
@@ -415,7 +417,7 @@ export function toWidgetTask(
     pinned: task.pinned,
     dueDate: task.dueDate,
     category: task.category,
-    streakCount: liveStreakCount(task),
+    streakCount: liveStreakCount(task, allTasks),
     recurrenceType: task.recurrenceType,
     targetCount: task.targetCount,
     progressCount: task.progressCount,
@@ -581,6 +583,7 @@ export function buildUpcomingTasks(
   upcoming: readonly { task: Task; visibleAt: Date }[],
   now: Date,
   staleAfter: Date,
+  allTasks: readonly Task[],
   events: readonly BusyEvent[] | null = null,
   mealLogPrompt = true,
   maxTasks = WIDGET_CAPS.upcomingTasks,
@@ -595,7 +598,7 @@ export function buildUpcomingTasks(
     .sort((a, b) => a.visibleAt.getTime() - b.visibleAt.getTime())
     .slice(0, maxTasks)
     .map(({ task, visibleAt }) => ({
-      ...toWidgetTask(task, events, mealLogPrompt),
+      ...toWidgetTask(task, allTasks, events, mealLogPrompt),
       visibleAt: visibleAt.toISOString(),
     }));
 }
@@ -628,15 +631,16 @@ export function buildWidgetSnapshot(input: SnapshotInput): WidgetSnapshot {
     visibleTasks: input.visibleTasks
       .filter(isWidgetWorthy)
       .slice(0, caps.visibleTasks)
-      .map(t => toWidgetTask(t, input.events, input.mealLogPrompt)),
+      .map(t => toWidgetTask(t, input.allTasks, input.events, input.mealLogPrompt)),
     pinnedTasks: input.pinnedTasks
       .filter(isWidgetWorthy)
       .slice(0, caps.pinnedTasks)
-      .map(t => toWidgetTask(t, input.events, input.mealLogPrompt)),
+      .map(t => toWidgetTask(t, input.allTasks, input.events, input.mealLogPrompt)),
     upcomingTasks: buildUpcomingTasks(
       input.upcoming,
       input.now,
       staleAfter,
+      input.allTasks,
       input.events,
       input.mealLogPrompt,
       caps.upcomingTasks,
