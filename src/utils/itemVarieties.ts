@@ -1,5 +1,5 @@
 import type { GroceryItem, ItemProduct } from '../types';
-import { probablyHaveReason } from './grocerySuggest';
+import { isStapleOnHand, probablyHaveReason } from './grocerySuggest';
 import { pluralKeyVariants, resolvePluralKey } from './groceryPlural';
 
 /**
@@ -168,7 +168,7 @@ export function coveringVariety(
       inCart = inCart ?? item;
       continue;
     }
-    if (item.isStaple) { staple = staple ?? item; continue; }
+    if (isStapleOnHand(item, now)) { staple = staple ?? item; continue; }
     if (!onHand && probablyHaveReason(item, now, products)) onHand = item;
   }
   return inCart ?? staple ?? onHand;

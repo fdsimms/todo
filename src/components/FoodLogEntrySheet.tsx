@@ -64,7 +64,6 @@ import {
   panelToKeep,
   wholeEstimate,
   type EstimateAmountPatch,
-  matchMealPlanEntry,
   parseFoodAmount,
   convertAmountNumber,
   foodSearchKeys,
@@ -85,7 +84,7 @@ import { describeProduct, describeProductOfItem } from '../utils/groceryProduct'
 import { isNonFoodAisle } from '../utils/groceryAisles';
 import { groceryNameKey } from '../utils/groceryParse';
 import { dayKeyOf, getCurrentDayStart, getLogicalDayKey } from '../utils/dateUtils';
-import { useMealPlanStore } from '../store/useMealPlanStore';
+import { plannedMealForLog } from '../utils/plannedMealForLog';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { useLeftoverStore } from '../store/useLeftoverStore';
 import { leftoverFacts, liveLeftovers } from '../utils/leftovers';
@@ -106,6 +105,8 @@ import { haptics } from '../utils/haptics';
 import { hasChoices } from '../utils/savedMealChoice';
 import type { PantryReviewAnswer } from '../utils/pantryReview';
 import { PantryAnswerField } from './PantryAnswerField';
+import { PanelCheckNote } from './PanelCheckNote';
+import { HoldFromHealthRow } from './HoldFromHealthRow';
 import { unfixableQuantityReason, weighableLine, type LineWeighing } from '../utils/ingredientGrams';
 import { useAmountOperators } from '../hooks/useAmountOperators';
 import { useKeyboardInsetScroll } from '../hooks/useKeyboardInsetScroll';
@@ -154,7 +155,7 @@ import { TextField } from './TextField';
 import { OTHER_UNIT_KEY, UnitMenuChip } from './UnitMenuChip';
 import { ChoiceMenuChip } from './ChoiceMenuChip';
 import { HelpText } from './HelpText';
-import { HELD_RELEASE_WORDS } from '../utils/foodHold';
+import { holdOnLog } from '../utils/foodHold';
 import { CheckInFields } from './CheckInFields';
 import { allowCheckInNotification, startCheckIn } from '../utils/checkInRecording';
 import { defaultWaitMinutes } from '../utils/checkIns';
@@ -388,9 +389,10 @@ interface Props {
    * search field would come back empty from a cancelled scan.
    *
    * The caller still owns the sheets and their state and passes them through;
-   * only where they render is fixed here.
+   * only where they render is fixed here. It is given the meal chosen on this
+   * sheet, which is what a scan or a saved meal raised from it is filed under.
    */
-  overlays?: React.ReactNode;
+  overlays?: (slot: MealSlot | null) => React.ReactNode;
   /**
    * Turns the sheet into a picker: the food chosen and measured here is handed
    * back as a `SavedMealItem` instead of being written to the log. The saved
@@ -1694,29 +1696,19 @@ export function FoodLogEntrySheet({
     }
     // A caller that already knows the planned meal (`LogMealEntrySheet`)
     // says so via the prop; a plain manual log
-    // has none, so it gets one last chance at `matchMealPlanEntry` before
-    // settling for null — see that function's doc comment for why this
+    // has none, so it gets one last chance at `plannedMealForLog` before
+    // settling for null — see `matchMealPlanEntry`'s doc comment for why this
     // stays a guess rather than something the store attempts on every save.
-    const resolvedMealPlanEntryId = mealPlanEntryId ?? (() => {
-      const dayKey = getLogicalDayKey(at);
-      const dayPlan = useMealPlanStore.getState().entriesForDayLive(dayKey);
-      if (dayPlan.length === 0) return null;
-      const alreadyLinked = new Set(
-        recentEntries(dayKey, dayKey)
-          .map(e => e.mealPlanEntryId)
-          .filter((id): id is string => id != null),
-      );
-      const match = matchMealPlanEntry(dayPlan, alreadyLinked, {
-        slot: measurement.slot ?? null,
-        recipeId: measurement.recipeId ?? null,
-      });
-      return match?.id ?? null;
-    })();
+    const resolvedMealPlanEntryId = mealPlanEntryId ?? plannedMealForLog(at, {
+      slot: measurement.slot ?? null,
+      recipeId: measurement.recipeId ?? null,
+      names: [measurement.label, query],
+    });
     const draft: FoodLogDraft = {
       ...measurement,
       mealPlanEntryId: resolvedMealPlanEntryId,
       at,
-      ...(holdFromHealth && healthWriteEnabled ? { holdFromHealth: true } : {}),
+      ...holdOnLog(holdFromHealth, healthWriteEnabled),
     };
     const added = addEntry(draft);
     if (!added) {
@@ -2519,7 +2511,9 @@ export function FoodLogEntrySheet({
           onDescriptionChange={text => searchFilter.seed(text)}
           slot={chosenSlot}
           at={at}
-          mealPlanEntryId={mealPlanEntryId}
+          mealPlanEntryId={mealPlanEntryId ?? plannedMealForLog(at, { slot: chosenSlot, recipeId: null, names: [query] })}
+          holdFromHealth={holdFromHealth}
+          onHoldChange={setHoldFromHealth}
           onPickRecipe={recipeId => {
             // A recipe is logged in servings, which the panel doesn't ask, so
             // it hands the dish to this sheet's own amount step, already picked.
@@ -2810,6 +2804,10 @@ export function FoodLogEntrySheet({
               />
             )}
             </View>
+            {/* No button of its own: "Edit nutrition facts" is the next row. */}
+            {picked.kind === 'food' && (
+              <PanelCheckNote panel={picked.panel} foodName={picked.label} style={styles.panelCheck} />
+            )}
             {/* With the unit chip beside the number, how to type it needs no
                 saying; what a serving is still does. The other hints say what
                 the free-text field can take. */}
@@ -3177,23 +3175,8 @@ export function FoodLogEntrySheet({
                       />
                     </View>
                   )}
-                  {!editing && healthWriteEnabled && (
-                    <TouchableOpacity
-                      style={[styles.moreRow, styles.moreRowDivided]}
-                      activeOpacity={interaction.activeOpacity}
-                      onPress={() => { haptics.tap(); setHoldFromHealth(h => !h); }}
-                      accessibilityRole="switch"
-                      accessibilityState={{ checked: holdFromHealth }}
-                      accessibilityLabel="Hold from Apple Health. Sent to Health after you confirm, or later"
-                    >
-                      <View style={styles.moreRowText}>
-                        <Text style={styles.moreRowTitle}>Hold from Apple Health</Text>
-                        <HelpText style={styles.moreRowHint}>
-                          {`Confirm it once you’ve eaten, or it’s sent ${HELD_RELEASE_WORDS} after you log it.`}
-                        </HelpText>
-                      </View>
-                      <Toggle value={holdFromHealth} />
-                    </TouchableOpacity>
+                  {!editing && (
+                    <HoldFromHealthRow value={holdFromHealth} onChange={setHoldFromHealth} style={styles.moreRowDivided} />
                   )}
                 </View>
               </>
@@ -3413,7 +3396,7 @@ export function FoodLogEntrySheet({
         }}
         onClose={() => setShareAsk(null)}
       />
-      {overlays}
+      {overlays?.(chosenSlot)}
       <NameSheet request={namingItem} onClose={() => setNamingItem(null)} />
       <FoodCameraSheet
         visible={visible && cameraOpen}
@@ -3538,6 +3521,7 @@ function makeStyles(colors: Colors) {
       borderTopColor: colors.separator,
     },
     // The hint under the card, with "Edit nutrition facts" beside it or under it.
+    panelCheck: { marginTop: spacing.sm },
     hintRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.xs },
     hintRowStacked: { flexDirection: 'column', alignItems: 'flex-start' },
     hintRowText: { flexShrink: 1, marginTop: 0 },

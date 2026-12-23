@@ -724,7 +724,7 @@ export function RecipeEditor({ visible, recipe, onClose, onDeleted, draft = fals
         <CollapsibleField
           label="Rating"
           summary={vote ? RECIPE_VOTE_LABELS[vote] : undefined}
-          hint="Whether you’d cook this again. Offered the first time you mark it cooked. Also used to sort the recipe box."
+          hint="Whether you’d cook this again. The app asks when you log it as eaten, if you haven’t rated it. Also used to sort the recipe box."
           expanded={voteOpen}
           onToggle={() => setVoteOpen(v => !v)}
         >

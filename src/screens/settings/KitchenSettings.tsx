@@ -189,7 +189,7 @@ export function KitchenSettings() {
           icon="nutrition-outline"
           iconColor={mealLogPrompt ? colors.accent : undefined}
           label="Ask what you ate"
-          hint="When you finish a planned meal or a leftover, offer to add it to the food log."
+          hint="When you finish a planned meal or a leftover, offer to add it to the food log. If you haven’t rated the recipe, it asks how it was."
           toggle={mealLogPrompt}
           onPress={() => setMealLogPrompt(!mealLogPrompt)}
           accessibilityLabel="Ask what you ate"
@@ -209,7 +209,7 @@ export function KitchenSettings() {
           icon="restaurant-outline"
           iconColor={cookRecapEnabled ? colors.accent : undefined}
           label="Ask after cooking"
-          hint="When you mark a meal cooked, ask how it was, whether there are leftovers, and what it used up."
+          hint="When you mark a meal cooked, ask whether there are leftovers and what it used up."
           toggle={cookRecapEnabled}
           onPress={() => setCookRecapEnabled(!cookRecapEnabled)}
           accessibilityLabel="Ask after cooking"

@@ -77,9 +77,9 @@ interface Props {
    */
   recipesById?: ReadonlyMap<string, Recipe>;
   /**
-   * Which alternatives to start on — a meal's own picks, when the shop is a
-   * follow-up to cooking one. Omitted (the recipe screen's own add) starts every
-   * choice group on its default. Only ever a starting point: the chips below the
+   * Which alternatives to start on: a meal's own picks, when the shop is a
+   * follow-up to cooking one, or the ones picked on the recipe screen. Omitted
+   * starts every choice group on its default. Only ever a starting point: the chips below the
    * header are the sheet's, and nothing here is written back.
    */
   initialChoices?: readonly string[];
@@ -99,7 +99,7 @@ interface Props {
   initialScale?: number;
   /**
    * Fires once the sheet's own "On the list" alert is dismissed, with the
-   * scale the shop was made at. Only meaningful when something was actually
+   * scale the shop was made at and the alternatives it bought. Only meaningful when something was actually
    * added — a nothing-to-add close never calls it — and only wired up by the
    * recipe screen's ad-hoc add, which is the one caller with no lasting place
    * for that scale to live (see the `scale` state above). It's what lets that
@@ -110,7 +110,7 @@ interface Props {
    * still-open alert — see usePlanMeal's `offerPrepTasks` doc comment for the
    * same "already presenting" reason.
    */
-  onAdded?: (scale: number) => void;
+  onAdded?: (scale: number, choices: string[]) => void;
   onClose: () => void;
 }
 
@@ -195,7 +195,7 @@ export function RecipeToListSheet({
   // open. Deliberately not written anywhere: an add-to-list off the recipe
   // screen isn't attached to a meal, so there is nothing for a pick to be a
   // fact about — MealPlanEntry.recipeChoices is where a lasting one lives.
-  // It starts empty, which is every group on its default.
+  // Seeded from `initialChoices` on open; empty is every group on its default.
   const [choices, setChoices] = useState<string[]>([]);
 
   // Groups this shop is deliberately not answering — "I'll pick whichever
@@ -517,7 +517,7 @@ export function RecipeToListSheet({
     Alert.alert(
       summary.title,
       summary.message,
-      summary.changed && onAdded ? [{ text: 'OK', onPress: () => onAdded(scale) }] : undefined
+      summary.changed && onAdded ? [{ text: 'OK', onPress: () => onAdded(scale, choices) }] : undefined
     );
     onClose();
   };

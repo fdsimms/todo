@@ -978,6 +978,10 @@ Thursday are the same fact to the cook.
   membership could keep a bag of spinach in the kitchen long after it's gone. (`markOutOfMany`
   clears `expiresAt` when the user says "Out of it", but that is one path, not the definition.) `probablyHaveReason` stays the single owner of "do
   I have this", and a use-by day is only read off a row it has already vouched for.
+- **"Out of it" beats "Always have it", until the next purchase** (`isStapleOnHand`). "Always have it"
+  is a standing habit and "Out of it" is what happened today, so a staple used up mid-week has to read
+  as gone everywhere: the pantry, a recipe's lines and the list a planned meal builds. Buying it clears
+  the mark, and turning "Always have it" on clears one left over from before (`stapleRow`).
 - **One freshness ladder, in `src/utils/freshness.ts`.** `describeKeepUntil` and `describeExpiry`
   were word-for-word the same four lines; both are `describeUseBy` now, and `freshnessFor` is the
   one producer of `LeftoverFreshness` (which keeps its name — renaming it is a rename across the
@@ -1287,7 +1291,7 @@ froze, the jar you opened and the tub you were nearly out of are all the old one
 
 **A receipt or a barcode read into the Pantry clears them too** (`addManyToPantry`'s `acquired`,
 passed by `KitchenScreen`'s two scan paths and nothing else). It isn't a trip, so it still writes
-no purchase count and no use-by day of its own, but it is a new packet, and before this it carried
+no purchase count and no use-by day for a row that had none, but it is a new packet, and before this it carried
 the old one's "in the freezer", "opened" and "running low" straight onto it. Five details:
 
 - **A running-low row comes off the list it was added to.** `setRunningLow` adds to the active
@@ -1296,9 +1300,11 @@ the old one's "in the freezer", "opened" and "running low" straight onto it. Fiv
   thing it was on there to buy has just been bought. An entry on another list with any other
   `addedAt` was put there by hand and stays. The one-direction rule above is about
   un-marking, which says nothing about a purchase.
-- **A frozen or opened row's `expiresAt` goes with the state.** A frozen day was suspended and an
+- **`expiresAt` restarts with the packet.** A frozen day was suspended and an
   opened jar's was set by the opening, so clearing the state and keeping the day would wake a stale
-  date on the new packet (a month-old chicken day, overdue on arrival). A plain row keeps its day.
+  date on the new packet (a month-old chicken day, overdue on arrival). A plain row's day is the old
+  packet's too, so every row that had one gets a fresh day by the rule a finished trip uses
+  (`expiresAtForPurchase`), or none when that has nothing to say. A row with no day still gets none.
 - **The use-up task is dropped, not reconciled, when no live day is left.** The reason reverses on
   the next trip by itself, and a reconcile's delete would write the item's permanent "never".
   Both sheets' freezer toggles are applied after the clear, so they land on the new packet.
@@ -1432,7 +1438,7 @@ write. "Computed first, corrected second" is the rule; this is the second half, 
 - **"Restocked" is the one answer about a different packet.** Everything else asks about the packet the
   card was already holding; this says it has been replaced. So it is "still have it" over the row
   `acquiredRow` leaves (the same clear a receipt or scan does): frozen, opened and running low go,
-  and the window is measured on what is left. A running-low row also comes off the **home** list,
+  the use-by day restarts, and the window is measured on what is left. A running-low row also comes off the **home** list,
   the same scope "running low" joins it at, and the use-up task follows the row. It bumps no
   purchase count and mints no store link, for the reason `addManyToPantry`'s `acquired` doesn't.
   The Describe and scan sheets' pantry control stays three-way: a restock is said at the cupboard.

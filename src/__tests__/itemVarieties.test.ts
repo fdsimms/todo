@@ -8,6 +8,7 @@ import {
   varietyIndex,
   varietyOfferFor,
 } from '../utils/itemVarieties';
+import { OUT_OF_IT_UNTIL } from '../utils/grocerySuggest';
 
 const NOW = new Date('2026-08-25T12:00:00.000Z');
 
@@ -161,6 +162,7 @@ describe('coveringVariety', () => {
 
     expect(coveringVariety([onHand, staple, listed], NOW)).toBe(listed);
     expect(coveringVariety([onHand, staple], NOW)).toBe(staple);
+    expect(coveringVariety([onHand, { ...staple, onHandUntil: OUT_OF_IT_UNTIL }], NOW)).toBe(onHand);
     expect(coveringVariety([onHand], NOW)).toBe(onHand);
   });
 

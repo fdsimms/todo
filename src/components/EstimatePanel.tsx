@@ -67,7 +67,6 @@ import { useGroceryStore } from '../store/useGroceryStore';
 import { NUTRIENT_LABEL } from '../utils/foodNutrition';
 import { dayKeyOf, getCurrentDayStart } from '../utils/dateUtils';
 import { groceryNameKey } from '../utils/groceryParse';
-import { recipeInBook } from '../utils/recipeUtils';
 import { haptics } from '../utils/haptics';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { CountStepper } from './CountStepper';
@@ -75,6 +74,9 @@ import { LimitImpactLines } from './LimitImpactLines';
 import { useLimitImpact } from '../hooks/useLimitImpact';
 import { ESTIMATE_AMOUNT_OPTIONS, UNIT_OPTIONS, amountRefusal, amountText, factorFromTyped, type AmountUnit } from './EstimateAmountSheet';
 import { InlineAction } from './InlineAction';
+import { HoldFromHealthRow } from './HoldFromHealthRow';
+import { useSettingsStore } from '../store/useSettingsStore';
+import { holdOnLog } from '../utils/foodHold';
 import { PressableScale } from './PressableScale';
 import { SegmentedControl } from './SegmentedControl';
 import { MealPickerRow } from './MealPickerRow';
@@ -152,7 +154,7 @@ import { HoverTouchable } from './HoverTouchable';
 //   estimate       asking the model, refining with answers, the Log button
 //   staged rows    a past entry's amount step (a weight, or an estimate's
 //                  count or multiple), what it would log, and its one-tap +
-//   save           filing the estimate as a recipe
+//   save           keeping the estimate as a saved meal
 //   render         the offer list (a staged row's amount step is
 //                  `renderAmountStep`), the estimate row, the result card
 // Below the component: PendingRecallCard, KcalFigure, NutrientLine, styles.
@@ -219,6 +221,13 @@ interface Props {
    * (or null) for every other caller.
    */
   mealPlanEntryId?: string | null;
+  /**
+   * The host's "Hold from Apple Health" switch, drawn here once there is an
+   * estimate to log. It is the host's so one setting covers whichever way this
+   * food ends up logged, and the host turns it back on for the next one.
+   */
+  holdFromHealth: boolean;
+  onHoldChange: (hold: boolean) => void;
   /** Offered instead of estimating, when the description names one. See the note above. */
   onPickRecipe: (recipeId: string) => void;
   /**
@@ -270,11 +279,13 @@ export interface EstimateLogAction {
   run: () => void;
 }
 
-export function EstimatePanel({ description: rawDescription, onDescriptionChange, slot, at, mealPlanEntryId, onPickRecipe, onLogged, onQueued, reviewing = null, onDismiss, onLogAction, photo = null }: Props) {
+export function EstimatePanel({ description: rawDescription, onDescriptionChange, slot, at, mealPlanEntryId, holdFromHealth, onHoldChange, onPickRecipe, onLogged, onQueued, reviewing = null, onDismiss, onLogAction, photo = null }: Props) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
 
   const addEntry = useFoodLogStore(s => s.addEntry);
+  const healthWriteEnabled = useSettingsStore(s => s.healthWriteEnabled);
+  const hold = holdOnLog(holdFromHealth, healthWriteEnabled);
   const recentEntries = useFoodLogStore(s => s.recentEntries);
   const recipes = useRecipeStore(s => s.recipes);
   const savedMeals = useCurrentSavedMeals(useSavedMealsStore(s => s.meals));
@@ -287,8 +298,7 @@ export function EstimatePanel({ description: rawDescription, onDescriptionChange
   // are the ones its page shows and the ones it logs with. See standingSwaps.ts.
   const itemSubs = useGroceryStore(s => s.itemSubs);
   const swaps = useMemo(() => standingSwapMap(itemSubs, items), [itemSubs, items]);
-  const addRecipe = useRecipeStore(s => s.addRecipe);
-  const addIngredientsFromText = useRecipeStore(s => s.addIngredientsFromText);
+  const addSavedMeal = useSavedMealsStore(s => s.addMeal);
 
   // ==== state ====
   // Capped where the old field capped it, since that is what the request accepts.
@@ -309,11 +319,11 @@ export function EstimatePanel({ description: rawDescription, onDescriptionChange
    */
   const [queueableText, setQueueableText] = useState<string | null>(null);
   const [chosenSlot, setChosenSlot] = useState<MealSlot | null>(slot);
-  // Which recipe this estimate was just filed as, so the button can turn into
-  // a confirmation instead of offering to file the same thing twice. Reset
+  // Whether this estimate was just saved as a meal, so the button can turn into
+  // a confirmation instead of offering to save the same thing twice. Reset
   // whenever the estimate itself changes, since a re-estimate or a fresh
-  // description is a different candidate recipe.
-  const [savedRecipeId, setSavedRecipeId] = useState<string | null>(null);
+  // description holds other figures.
+  const [savedAsMeal, setSavedAsMeal] = useState(false);
   /**
    * The "you already have figures for this" row a person tapped, staged for
    * confirmation rather than logged on the tap itself — see the note above
@@ -523,7 +533,7 @@ export function EstimatePanel({ description: rawDescription, onDescriptionChange
     setLoading(true);
     setError(null);
     setQueueableText(null);
-    setSavedRecipeId(null);
+    setSavedAsMeal(false);
     try {
       const result = await estimateMealNutrition(text, context, photo ?? undefined);
       if (token !== runTokenRef.current) return null;
@@ -676,6 +686,7 @@ export function EstimatePanel({ description: rawDescription, onDescriptionChange
       slot: chosenSlot,
       at,
       mealPlanEntryId: mealPlanEntryId ?? null,
+      ...hold,
     });
     if (!written) { haptics.error(); return; }
     // The queued row this was refined from is answered by the entry just
@@ -948,6 +959,7 @@ export function EstimatePanel({ description: rawDescription, onDescriptionChange
         productId: staged.food.productId,
         mealPlanEntryId: mealPlanEntryId ?? null,
         at,
+        ...hold,
       })
       : addEntry({
         label: food.label,
@@ -959,6 +971,7 @@ export function EstimatePanel({ description: rawDescription, onDescriptionChange
         productId: staged.food.productId,
         mealPlanEntryId: mealPlanEntryId ?? null,
         at,
+        ...hold,
       });
     if (!written) { haptics.error(); return 'Couldn’t log this. Try again.'; }
 
@@ -990,7 +1003,7 @@ export function EstimatePanel({ description: rawDescription, onDescriptionChange
       setQuestions([]);
       setAnswers({});
       setError(null);
-      setSavedRecipeId(null);
+      setSavedAsMeal(false);
       return null;
     }
 
@@ -1016,31 +1029,25 @@ export function EstimatePanel({ description: rawDescription, onDescriptionChange
     }
   };
 
-  // ==== save as recipe ====
-  // Files the description as a recipe made of the lines it names, so it can be
-  // logged again later without re-describing it. Deliberately not the
-  // estimate's own total figures: those are a claim about *this* telling
-  // ("typical for this dish", "a rough guess") and refining an existing
-  // recipe's own nutrition every time it's re-logged is exactly what
-  // recipeNutrition.ts already does from its ingredients — same pipeline
-  // every other recipe goes through, not a second one for this sheet.
-  // "Recipe" here means "a filed batch of ingredients", not "cookable": no
-  // steps are written, same as any recipe nobody's added a method to yet.
-  const handleSaveRecipe = () => {
-    if (!estimate || !description.trim()) return;
-    haptics.tap();
-    // The box refuses a name it already has under no book, which is where
-    // this is filed — land on that recipe rather than failing, the same call
-    // InventRecipeSheet makes. A cookbook's recipe of the same name is some
-    // other dish and doesn't count.
-    const existing = recipeInBook(recipes, estimate.label, null);
-    const recipe = existing ?? addRecipe(estimate.label);
-    if (!recipe) { haptics.error(); return; }
-    if (!existing) {
-      const lines = descriptionClauses(description).join('\n');
-      if (lines) addIngredientsFromText(recipe.id, lines);
-    }
-    setSavedRecipeId(recipe.id);
+  // ==== save as meal ====
+  // Keeps the estimate as a saved meal of one food, with its figures, so the
+  // same thing can be logged again without describing it or asking again. It
+  // used to be filed as a recipe made of the words it was described with, which
+  // dropped every figure: logging it again came back with no calories.
+  const handleSaveMeal = () => {
+    if (!estimate) return;
+    const nutrition = estimateToPanel(estimate, at);
+    const meal = nutrition && addSavedMeal(estimate.label, [{
+      label: estimate.label,
+      quantity: estimate.quantity,
+      grams: null,
+      nutrition,
+      recipeId: null,
+      itemId: null,
+      productId: null,
+    }]);
+    if (!meal) { haptics.error(); return; }
+    setSavedAsMeal(true);
     haptics.success();
   };
 
@@ -1637,14 +1644,14 @@ export function EstimatePanel({ description: rawDescription, onDescriptionChange
                 </View>
               )}
 
-              {savedRecipeId ? (
-                <Text style={styles.hint}>Saved to your recipe box. You can log it again.</Text>
+              {savedAsMeal ? (
+                <Text style={styles.hint}>Saved. Next time, find it under Log a saved meal.</Text>
               ) : (
                 <InlineAction
-                  label="Save as a recipe"
-                  onPress={handleSaveRecipe}
+                  label="Save as meal"
+                  onPress={handleSaveMeal}
                   variant="neutral"
-                  accessibilityLabel="Save this meal as a recipe you can log again"
+                  accessibilityLabel="Save this as a meal you can log again"
                 />
               )}
             </View>
@@ -1695,6 +1702,8 @@ export function EstimatePanel({ description: rawDescription, onDescriptionChange
               </Text>
             </View>
           )}
+
+        {estimate && <HoldFromHealthRow card value={holdFromHealth} onChange={onHoldChange} />}
 
         {estimate && !onLogAction && (
           <View>

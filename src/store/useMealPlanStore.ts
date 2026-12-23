@@ -116,6 +116,16 @@ export interface MealPlanDraft {
    * MealPlanEntry.logMeal. Omitted (or null) leaves it to the setting.
    */
   logMeal?: boolean | null;
+  /**
+   * What the recipe's own page was set to when the meal was planned or cooked
+   * from it. Omitted starts the meal where planning does: the household's
+   * scale, every choice on its default, no replacements. On the draft rather
+   * than set afterwards, because the setters below can only be aimed at an
+   * entry once there is one, and the first write is what syncs.
+   */
+  recipeScale?: number;
+  recipeChoices?: string[];
+  recipeOverrides?: RecipeOverride[];
 }
 
 /**
@@ -138,10 +148,10 @@ export interface MealPlanDraft {
  */
 /**
  * The meal just marked cooked, and everything the post-cook sheet needs to ask
- * its three questions about it: how it was, what it left in the fridge, and
- * what it used up.
+ * its questions about it: what it left in the fridge, and what it used up. How it
+ * was is asked when the meal is logged as eaten (`LogMealPrompt`).
  *
- * **One subject for all three, because they are one moment.** Cooking used to
+ * **One subject for them all, because they are one moment.** Cooking used to
  * raise up to three separate asks — a native "How was it?" alert, the used-up
  * banner, and the restock banner ranked behind it — each with its own state and
  * its own dismissal, arriving one after another off a single tap. They are the
@@ -546,7 +556,7 @@ interface MealPlanStore extends UndoHistoryActions {
    *
    * **Today's plan is preferred, and the recipe's own counters are the
    * fallback.** A dish that was on the plan should tick its row off and raise
-   * the post-cook sheet — the rating, the fridge and the used-up ingredients
+   * the post-cook sheet — the fridge and the used-up ingredients
    * are questions about the cooking, not about the tap's origin. A dish cooked
    * off-plan has no row and so no sheet (`CookRecap` is built around an entry
    * id), but the cooking still happened, so the counters still move.
@@ -1151,8 +1161,10 @@ export const useMealPlanStore = create<MealPlanStore>((set, get, api) => withBat
     });
   },
 
+  // These three resolve through SQLite, since the recipe page can set up a meal
+  // on a day the plan screen never loaded.
   setRecipeChoices(id, recipeChoices) {
-    const entry = get().entries.find(e => e.id === id);
+    const entry = resolveEntry(get, id);
     if (!entry) return;
     const chosen: MealPlanEntry = { ...entry, recipeChoices };
     dbUpdateMealPlanEntry(chosen);
@@ -1160,7 +1172,7 @@ export const useMealPlanStore = create<MealPlanStore>((set, get, api) => withBat
   },
 
   setRecipeOverrides(id, recipeOverrides) {
-    const entry = get().entries.find(e => e.id === id);
+    const entry = resolveEntry(get, id);
     if (!entry) return;
     const next: MealPlanEntry = { ...entry, recipeOverrides };
     dbUpdateMealPlanEntry(next);
@@ -1176,7 +1188,7 @@ export const useMealPlanStore = create<MealPlanStore>((set, get, api) => withBat
   },
 
   setRecipeScale(id, scale) {
-    const entry = get().entries.find(e => e.id === id);
+    const entry = resolveEntry(get, id);
     if (!entry) return;
     const next = normalizeScale(scale);
     if (next === normalizeScale(entry.recipeScale)) return;

@@ -54,7 +54,7 @@ import { DEFAULT_AISLES, OTHER_AISLE } from '../utils/groceryAisles';
 import { OUT_OF_IT_UNTIL, probablyHaveReason } from '../utils/grocerySuggest';
 import { runPantry } from '../utils/searchPantryRun';
 import type { PantryAction } from '../utils/searchActions';
-import { expiryDaysFromNow, expiryKeyFor, openShelfLifeDaysFor } from '../utils/groceryShelfLife';
+import { expiresAtForPurchase, expiryDaysFromNow, expiryKeyFor, openShelfLifeDaysFor } from '../utils/groceryShelfLife';
 import { FROZEN_REASON, PORTION_PRODUCT_KEY } from '../types';
 import type { GroceryItem, GroceryList, GroceryListEntry, ItemProduct, ItemShopLink, ItemSubLink, Shop, StoreAlias, Task } from '../types';
 
@@ -5589,18 +5589,23 @@ describe('addManyToPantry, acquired', () => {
     expect(byName.Pesto.openedAt).toBeNull();
     expect(byName['Olive oil'].runningLowAt).toBeNull();
     // The day a freeze suspended, or an opening set, was the old packet's: kept,
-    // clearing the freeze would wake a stale June day on the new chicken.
-    expect(byName['Chicken breast'].expiresAt).toBeNull();
+    // clearing the freeze would wake a stale June day on the new chicken. It
+    // restarts by a purchase's rule, which has nothing to say about pesto.
+    expect(byName['Chicken breast'].expiresAt).toBe(expiresAtForPurchase(chicken, new Date()));
     expect(byName.Pesto.expiresAt).toBeNull();
   });
 
-  it('keeps a plain row’s use-by day, since nothing it was derived from went', () => {
-    const spinach = makeItem({ name: 'Spinach', runningLowAt: FROZEN_AT, expiresAt: '2026-06-10' });
-    seed([spinach]);
+  // "Bought more" on overdue spinach used to leave the new bag overdue.
+  it('restarts a plain row’s use-by day, and gives none to a row that had none', () => {
+    const spinach = makeItem({ name: 'Spinach', expiresAt: '2026-06-10' });
+    const kale = makeItem({ name: 'Kale', expiresAt: null });
+    seed([spinach, kale]);
 
-    useGroceryStore.getState().addManyToPantry(['Spinach'], undefined, undefined, undefined, { acquired: true });
+    useGroceryStore.getState().addManyToPantry(['Spinach', 'Kale'], undefined, undefined, undefined, { acquired: true });
 
-    expect(useGroceryStore.getState().items[0].expiresAt).toBe('2026-06-10');
+    const byName = Object.fromEntries(useGroceryStore.getState().items.map(i => [i.name, i]));
+    expect(byName.Spinach.expiresAt).toBe(expiresAtForPurchase(spinach, new Date()));
+    expect(byName.Kale.expiresAt).toBeNull();
   });
 
   it('takes a running-low row off the home list', () => {
@@ -5746,6 +5751,18 @@ describe('setStaple', () => {
     expect(dbUpdateGroceryItem).toHaveBeenCalledWith(
       expect.objectContaining({ id: salt.id, isStaple: true })
     );
+  });
+
+  it('takes back an "Out of it" from before, and leaves one alone when turned off', () => {
+    const salt = makeItem({ name: 'Salt', onHandUntil: OUT_OF_IT_UNTIL });
+    const oil = makeItem({ name: 'Olive oil', isStaple: true, onHandUntil: OUT_OF_IT_UNTIL });
+    seed([salt, oil]);
+
+    useGroceryStore.getState().setStaple(salt.id, true);
+    useGroceryStore.getState().setStaple(oil.id, false);
+
+    expect(useGroceryStore.getState().itemById(salt.id)!.onHandUntil).toBeNull();
+    expect(useGroceryStore.getState().itemById(oil.id)!.onHandUntil).toBe(OUT_OF_IT_UNTIL);
   });
 
   it('clears back to false', () => {

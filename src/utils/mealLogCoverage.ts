@@ -1,6 +1,7 @@
 import type { FoodLogEntry, MealPlanEntry, MealSlot } from '../types';
 import { MEAL_SLOTS } from '../types';
 import { foodLogTotals, type FoodLogTotals } from './foodLog';
+import { namesDish } from './looseNameMatch';
 import { mealSlotKey, slotLabel } from './mealPlan';
 import { isNutrientOnlyEntry } from './nutrientLog';
 
@@ -126,6 +127,24 @@ export function mealDayCoverage(
     });
   }
   return coverage;
+}
+
+/**
+ * Whether this particular planned dish is among what was logged, rather than
+ * whether anything was: the question the meal strip asks before it stops showing
+ * the dish. `logged` is the dish's own slot of its own day (`SlotCoverage.logged`).
+ *
+ * A log that was started from the dish, one of the same recipe, or one that goes by
+ * its name. Everything else that asks "was this meal logged" (the log offer, the
+ * nudge task, the day's count) asks the slot and should keep doing so: a wrong
+ * "no" there is a question asked twice, and here it is only the plan still
+ * being on screen.
+ */
+export function isDishLogged(entry: MealPlanEntry, logged: readonly FoodLogEntry[]): boolean {
+  return logged.some(e =>
+    e.mealPlanEntryId === entry.id
+    || (entry.recipeId !== null && e.recipeId === entry.recipeId)
+    || namesDish(entry.title, e.label));
 }
 
 /**

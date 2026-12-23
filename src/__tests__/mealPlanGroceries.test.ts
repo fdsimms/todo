@@ -21,6 +21,7 @@ import {
   describeLeftBehind,
   type ClassifiedIngredient,
 } from '../utils/mealPlanGroceries';
+import { OUT_OF_IT_UNTIL } from '../utils/grocerySuggest';
 
 // mealPlanGroceries reaches mealPlan.ts for isKeyInRange, which reaches
 // dateUtils for dayKeyOf, which reaches the settings store for dayResetTime —
@@ -1006,6 +1007,12 @@ describe('classifyPlanned', () => {
     const items = [item({ name: 'Salt', onList: false, isStaple: true, purchaseCount: 0 })];
     const planned = [{ name: 'Salt', nameKey: 'salt', quantity: '', aisle: null, source: 'Tue Ragù' }];
     expect(classifyPlanned(planned, items, now, [], null, [])[0].category).toBe('staple');
+  });
+
+  it('a staple marked out of it is something to buy, until it is bought again', () => {
+    const items = [item({ name: 'Salt', onList: false, isStaple: true, onHandUntil: OUT_OF_IT_UNTIL })];
+    const planned = [{ name: 'Salt', nameKey: 'salt', quantity: '', aisle: null, source: 'Tue Ragù' }];
+    expect(classifyPlanned(planned, items, now, [], null, [])[0].category).toBe('needToBuy');
   });
 
   it('a staple still wins over the pantry guess', () => {

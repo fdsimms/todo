@@ -526,8 +526,9 @@ describe('demo mode', () => {
     expect(usePersonGroupStore.getState().undoStack).toHaveLength(0);
   });
 
-  it('drops the mood and medication logs\' undo history too', () => {
+  it('drops the mood and medication logs\' and the recipes\' undo history too', () => {
     useDemoStore.getState().enterDemoMode();
+    useRecipeStore.setState({ undoStack: [{ label: 'x', undo: () => {}, redo: () => {} } as never] });
     useMoodStore.setState({ undoStack: [{ label: 'x', undo: () => {}, redo: () => {} } as never] });
     useMedicationStore.setState({ undoStack: [{ label: 'x', undo: () => {}, redo: () => {} } as never] });
 
@@ -535,6 +536,7 @@ describe('demo mode', () => {
 
     expect(useMoodStore.getState().undoStack).toHaveLength(0);
     expect(useMedicationStore.getState().undoStack).toHaveLength(0);
+    expect(useRecipeStore.getState().undoStack).toHaveLength(0);
   });
 
   it('hides real categories, tags, projects and stacks too, not just tasks', () => {

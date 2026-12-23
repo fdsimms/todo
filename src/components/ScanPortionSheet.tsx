@@ -15,9 +15,10 @@ import { font, fontWeight, radius, spacing, type Colors } from '../theme';
 import { type FoodNutrition, type MealSlot, type NutrientKey, type ProductRating } from '../types';
 import { useFoodLogStore } from '../store/useFoodLogStore';
 import { useGroceryStore } from '../store/useGroceryStore';
+import { useSettingsStore } from '../store/useSettingsStore';
 import { useAmountOperators } from '../hooks/useAmountOperators';
 import { useKeyboardInsetScroll } from '../hooks/useKeyboardInsetScroll';
-import { packageChoices, servingDescription } from '../utils/scanPortion';
+import { amountGiven, packageChoices, servingDescription } from '../utils/scanPortion';
 import {
   amountExample,
   amountHint,
@@ -32,6 +33,7 @@ import { addCustomPortion } from '../utils/foodNutrition';
 import { weighableLine, type LineWeighing } from '../utils/ingredientGrams';
 import { netWeight, parseWeightText } from '../utils/cookware';
 import { useWeighIn } from '../hooks/useWeighIn';
+import { useSheetSubject } from '../hooks/useSheetSubject';
 import { CookwareWeighIn } from './CookwareWeighIn';
 import { haptics } from '../utils/haptics';
 import type { PantryReviewAnswer } from '../utils/pantryReview';
@@ -39,6 +41,10 @@ import { confirmDiscard } from '../utils/confirmDiscard';
 import { confirmLargeAmount } from '../utils/confirmLargeAmount';
 import { PantryAnswerField } from './PantryAnswerField';
 import { ProductRatingField } from './ProductRatingField';
+import { PanelCheckNote } from './PanelCheckNote';
+import { HoldFromHealthRow } from './HoldFromHealthRow';
+import { holdOnLog } from '../utils/foodHold';
+import { NutritionPanelSheet } from './NutritionPanelSheet';
 import { InlineAction } from './InlineAction';
 import { NumberPadAccessory, NUMBER_PAD_ACCESSORY_ID } from './NumberPadAccessory';
 import { MealPickerRow } from './MealPickerRow';
@@ -166,6 +172,9 @@ export function ScanPortionSheet({ visible, foods, slot, at, mealPlanEntryId, on
   // is the untouched state.
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [chosenSlot, setChosenSlot] = useState<MealSlot | null>(slot);
+  // "Hold from Apple Health", for everything this Log writes. On for every scan.
+  const [holdFromHealth, setHoldFromHealth] = useState(true);
+  const healthWriteEnabled = useSettingsStore(s => s.healthWriteEnabled);
   // What was said about each card's pantry stock. Missing is "No change". Only
   // applied to a card that is actually logged, the same as its amount.
   const [pantryAnswers, setPantryAnswers] = useState<Record<string, PantryReviewAnswer | null>>({});
@@ -184,9 +193,13 @@ export function ScanPortionSheet({ visible, foods, slot, at, mealPlanEntryId, on
   // meaning as there.
   const [amountUnits, setAmountUnits] = useState<Record<string, string>>({});
   const [amountNumbers, setAmountNumbers] = useState<Record<string, string>>({});
-  // A card's panel once a "weigh it" answer has been saved against it — see
-  // `panelFor` below. Starts empty; `food.panel` is what's shown until then.
-  const [weighedPanels, setWeighedPanels] = useState<Record<string, FoodNutrition>>({});
+  // A card's panel once this sheet has saved a new one: a "weigh it" answer, or
+  // corrected nutrition facts. See `panelFor` below. Starts empty; `food.panel`
+  // is what's shown until then.
+  const [savedPanels, setSavedPanels] = useState<Record<string, FoodNutrition>>({});
+  // The card whose nutrition facts are open to correct. The name outlives the
+  // close, for the commit the sheet spends going away.
+  const [factsKey, setFactsKey] = useState<string | null>(null);
   const [weighGrams, setWeighGrams] = useState<Record<string, string>>({});
   // Per card, the weight of the plate a grams amount was weighed on. The typed
   // number is what the scale read; `answers` always holds the food alone.
@@ -200,21 +213,23 @@ export function ScanPortionSheet({ visible, foods, slot, at, mealPlanEntryId, on
     setAnswers({});
     setAmountUnits({});
     setAmountNumbers({});
-    setWeighedPanels({});
+    setSavedPanels({});
+    setFactsKey(null);
     setWeighGrams({});
     setPantryAnswers({});
     setPantryAddToList({});
     setPantryAnyProduct({});
     setRatings({});
     setRatingNotes({});
+    setHoldFromHealth(true);
     setChosenSlot(slot);
     const today = getCurrentDayStart();
     setLastAmounts(foodLastAmounts(recentEntries(dayKeyOf(subDays(today, 90)), dayKeyOf(today))));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible, slot]);
 
-  /** The panel a card actually reads from — its own weighing, if it's saved one. */
-  const panelFor = (food: ScannedFood): FoodNutrition => weighedPanels[food.key] ?? food.panel;
+  /** The panel a card actually reads from — the one saved here, if there is one. */
+  const panelFor = (food: ScannedFood): FoodNutrition => savedPanels[food.key] ?? food.panel;
 
   /**
    * What an untouched card reads as: one serving, for a panel that has one.
@@ -304,7 +319,7 @@ export function ScanPortionSheet({ visible, foods, slot, at, mealPlanEntryId, on
       out.set(food.key, scaled ? { ...scaled, quantity: answer.trim() } : null);
     }
     return out;
-  }, [foods, answers, at, weighedPanels]);
+  }, [foods, answers, at, savedPanels]);
 
   const loggable = foods.filter(f => resolved.get(f.key));
 
@@ -326,29 +341,51 @@ export function ScanPortionSheet({ visible, foods, slot, at, mealPlanEntryId, on
   const limitImpacts = useLimitImpact(batchAmounts, at);
 
   /**
+   * Writes a card's panel to the row it came from: the box's own product if this
+   * scan resolved one, otherwise the catalog item. False when it has neither.
+   */
+  const savePanel = (food: ScannedFood, panel: FoodNutrition): boolean => {
+    if (food.productId) setProductNutrition(food.productId, panel);
+    else if (food.itemId) setItemNutrition(food.itemId, panel);
+    else return false;
+    setSavedPanels(p => ({ ...p, [food.key]: panel }));
+    return true;
+  };
+
+  const factsFood = foods.find(f => f.key === factsKey) ?? null;
+  const shownFactsFood = useSheetSubject(factsFood);
+
+  const handleSaveFacts = (panel: FoodNutrition | null) => {
+    // Clearing every figure would leave nothing to measure an amount against.
+    if (!factsFood || !panel) return;
+    savePanel(factsFood, panel);
+  };
+
+  /**
    * Records a self-weighed portion for one card, the same move
    * `FoodLogEntrySheet`'s own weigh-it offer makes — see `weighableLine` for
-   * when this is even offered. Written against the box's own product if this
-   * scan resolved one, otherwise the catalog item, so it's there the next
-   * time this food is scanned or logged.
+   * when this is even offered. Written to the food's own row (`savePanel`), so
+   * it's there the next time this food is scanned or logged.
    */
   const handleSaveWeighedPortion = (food: ScannedFood, weighing: LineWeighing) => {
     const grams = Number((weighGrams[food.key] ?? '').trim().replace(',', '.'));
     if (!Number.isFinite(grams) || grams <= 0) { haptics.error(); return; }
     const updated = addCustomPortion(panelFor(food), weighing.label, weighing.amount, grams);
     if (!updated) { haptics.error(); return; }
-    if (food.productId) setProductNutrition(food.productId, updated);
-    else if (food.itemId) setItemNutrition(food.itemId, updated);
-    else { haptics.error(); return; }
-    setWeighedPanels(p => ({ ...p, [food.key]: updated }));
+    if (!savePanel(food, updated)) { haptics.error(); return; }
     setWeighGrams(g => ({ ...g, [food.key]: '' }));
     haptics.success();
   };
 
   const handleCancel = () => {
-    // Measured against what actually resolved, so a field typed into and then
-    // cleared is not something a swipe-down would lose.
-    if (resolved.size === 0) { Keyboard.dismiss(); onClose(); return; }
+    // Only what the person gave. Every card opens with an amount filled in, so
+    // measuring what resolved asked about a scan nobody had touched.
+    const dirty = chosenSlot !== slot || foods.some(food =>
+      amountGiven(answers[food.key], defaultAmountFor(food)?.answer)
+      || !!pantryAnswers[food.key]
+      || !!ratings[food.key]
+      || !!weighGrams[food.key]?.trim());
+    if (!dirty) { Keyboard.dismiss(); onClose(); return; }
     confirmDiscard(() => { Keyboard.dismiss(); onClose(); });
   };
 
@@ -397,6 +434,7 @@ export function ScanPortionSheet({ visible, foods, slot, at, mealPlanEntryId, on
         productId: food.productId,
         mealPlanEntryId: mealPlanEntryId ?? null,
         at,
+        ...holdOnLog(holdFromHealth, healthWriteEnabled),
       });
       const pantry = pantryAnswers[food.key];
       if (pantry && food.itemId) answerPantryReview(food.itemId, pantry, { addToList: pantryAddToList[food.key], productId: food.productId, anyProduct: pantryAnyProduct[food.key] });
@@ -481,6 +519,11 @@ export function ScanPortionSheet({ visible, foods, slot, at, mealPlanEntryId, on
                   <Text style={styles.cardTitle}>{food.label}</Text>
                   {servingSize && <Text style={styles.servingSize}>{servingSize}</Text>}
                 </View>
+                <PanelCheckNote
+                  panel={panel}
+                  foodName={food.label}
+                  onEdit={food.productId || food.itemId ? () => { Keyboard.dismiss(); setFactsKey(food.key); } : undefined}
+                />
                 <View style={styles.inputRow}>
                   <TextField
                     style={styles.inputInRow}
@@ -673,6 +716,7 @@ export function ScanPortionSheet({ visible, foods, slot, at, mealPlanEntryId, on
             );
           })}
 
+          <HoldFromHealthRow card value={holdFromHealth} onChange={setHoldFromHealth} />
           <Text style={styles.footnote}>
             Anything left blank isn’t logged.
           </Text>
@@ -680,6 +724,14 @@ export function ScanPortionSheet({ visible, foods, slot, at, mealPlanEntryId, on
         </ScrollView>
       </View>
       <NumberPadAccessory onOperator={amountOperators.onOperator} />
+      {/* Inside this Modal: the amounts typed here are held by this sheet. */}
+      <NutritionPanelSheet
+        visible={factsFood !== null}
+        foodName={shownFactsFood?.label ?? ''}
+        nutrition={shownFactsFood ? panelFor(shownFactsFood) : null}
+        onClose={() => setFactsKey(null)}
+        onSave={handleSaveFacts}
+      />
     </SheetModal>
   );
 }

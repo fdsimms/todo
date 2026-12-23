@@ -333,7 +333,7 @@ already allows two things on one dinner, so ad-hoc pairing needs nothing.
 - **An ad-hoc "Add ingredients to list" holds its picks in sheet state and writes nothing** —
   there's no meal for them to be a fact about, and picking the pepper for tonight's shop shouldn't
   edit the recipe. `RecipeToListSheet.initialChoices` seeds them from the entry when the shop is a
-  follow-up to cooking one. The week-level `AddMealsToListSheet` deliberately has no chips of its
+  follow-up to cooking one, and from the recipe page's own picks when it is raised there. The week-level `AddMealsToListSheet` deliberately has no chips of its
   own: it aggregates many recipes, and each entry already carries its own answers.
 
 ## Blanks (`Recipe.blanks`, `recipeBlanks.ts`) — a recipe filled from the kitchen
@@ -955,6 +955,13 @@ through, so what's left in `recipeScale` is the multiplication and the shapes it
   recipe starts where planning it fresh would: the household size below when one is set, as written
   otherwise. (Before the household size existed this read "the factor is kept" for that case too,
   which is still what happens with it unset.)
+- **Planning or cooking from the recipe's page takes the page's setup with it** (`recipeSetupDraft`,
+  `cookRecipeNow.ts`): Plan, Made it › Log as cooked, cook mode's Log as cooked and the plan offered
+  after a scaled shop all write the scale, picks and replacements on screen to the meal. Without the
+  scale a double batch was logged as a single one, and the weight entered in the recap was divided by
+  the wrong number. **Only what the person changed is passed**: 1× with nothing picked is how every
+  recipe opens, so it is not an answer and leaves the household's scale, or whatever a meal already
+  planned for today holds, alone.
 - **A household size is where a planned recipe starts, never what it is** (`householdServings`,
   "Usually cooking for", #2910). `planMeal` turns it into the new meal's factor through the recipe's
   own servings (`householdScale`), so a household of four planning a recipe for two gets 2× without
@@ -1193,7 +1200,7 @@ ingredient panel's fold die with the modal.
   through the same pipeline — see Ingredient references below.
 - **Nothing is ticked off by itself, but finishing offers.** Done on the last step logs nothing —
   logging a cook time is the timer's own ✓, the same call `timer.ts` makes about a countdown. It
-  used to close the sheet as well, which left the cook back on the recipe screen with the rating,
+  used to close the sheet as well, which left the cook back on the recipe screen with the
   leftovers and pantry questions behind an unlabelled flame in the header. So it now opens an end
   screen (Back returns to the last step) whose primary button is **Log as cooked**, the same
   `cookRecipeNow` the recipe screen runs, with Add to food log beside it where the recipe's

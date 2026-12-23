@@ -10,7 +10,7 @@ import { format } from 'date-fns/format';
 import { useColors } from '../theme/ThemeContext';
 import { flattenOverlay, font, fontWeight, iconSize, interaction, lineHeight, radius, spacing, type Colors } from '../theme';
 import { fieldLabel, rowMeta, rowTitle } from '../theme/textStyles';
-import { MEAL_SLOTS, MEAL_SLOT_LABELS, type FoodLogEntry, type MealSlot } from '../types';
+import { MEAL_SLOTS, MEAL_SLOT_LABELS, type FoodLogEntry, type MealSlot, type SavedMeal } from '../types';
 import { useFoodLogStore } from '../store/useFoodLogStore';
 import { sameMealPlanEntries, useMealPlanStore } from '../store/useMealPlanStore';
 import { useFocusRefreshedRead } from '../hooks/useFocusRefreshedRead';
@@ -25,6 +25,7 @@ import {
 import { useSavedMealsStore } from '../store/useSavedMealsStore';
 import { useCurrentSavedMeals } from '../hooks/useCurrentSavedMeals';
 import { dayKeyOf, dayKeyToDate, formatTimeOfDay, getCurrentDayStart, getLogicalDayKey, getLogicalToday } from '../utils/dateUtils';
+import { plannedMealForLog } from '../utils/plannedMealForLog';
 import { slotForHour } from '../utils/mealLog';
 import {
   describeFoodLogEntry,
@@ -75,6 +76,7 @@ import {
 import { effectiveWaterTargetMl, waterExerciseBoostApplies } from '../utils/waterExerciseBoost';
 import { activeEnergyBoostKcal } from '../utils/activeEnergyBoost';
 import { useSettingsStore } from '../store/useSettingsStore';
+import { holdOnLog } from '../utils/foodHold';
 import { describeAlcoholGrams, describeDrinks } from '../utils/alcohol';
 import { useHealthStore } from '../store/useHealthStore';
 import { NUTRIENT_KEYS, type NutrientKey } from '../types';
@@ -1507,12 +1509,23 @@ export function FoodLogScreen() {
       </TouchableOpacity>
       <Text style={styles.boostNote}>
         {produce.unmeasured > 0
-          ? `Servings of 80 g. ${produce.unmeasured === 1 ? '1 entry' : `${produce.unmeasured} entries`} could not be measured and ${produce.unmeasured === 1 ? 'is' : 'are'} not counted.`
+          ? `Servings of 80 g. ${produce.unmeasured === 1 ? '1 entry' : `${produce.unmeasured} entries`} could not be fully measured, so the count may be low.`
           : 'Servings of 80 g, estimated from food names and weights.'}
       </Text>
       </View>
     </View>
   ) : null;
+
+  /**
+   * Logs a saved meal on the day in view, linked to the planned dish it is named
+   * for, if any. `hold` is the review sheet's switch, and true for a one-tap log.
+   */
+  const logMealHere = (meal: SavedMeal, slot: MealSlot | null, hold: boolean) => {
+    logSavedMeal(meal, slot, loggingAt, {
+      mealPlanEntryId: plannedMealForLog(loggingAt, { slot, recipeId: null, names: [meal.name] }),
+      ...holdOnLog(hold, useSettingsStore.getState().healthWriteEnabled),
+    });
+  };
 
   /**
    * The review of the saved meal in `reviewMealId`, for one host. Only the host
@@ -1529,8 +1542,8 @@ export function FoodLogScreen() {
       meal={shownReviewMeal}
       slot={slot}
       at={loggingAt}
-      onLog={(items, chosenSlot) => {
-        logSavedMeal({ ...shownReviewMeal, items }, chosenSlot, loggingAt);
+      onLog={(items, chosenSlot, hold) => {
+        logMealHere({ ...shownReviewMeal, items }, chosenSlot, hold);
         setReviewMealId(null);
         onLogged(shownReviewMeal.name);
       }}
@@ -1552,7 +1565,7 @@ export function FoodLogScreen() {
       visible={visible}
       meals={savedMeals}
       onLog={meal => {
-        logSavedMeal(meal, slot, loggingAt);
+        logMealHere(meal, slot, true);
         onLogged(meal.name);
       }}
       onDelete={meal => removeSavedMeal(meal.id)}
@@ -1836,7 +1849,7 @@ export function FoodLogScreen() {
           onPickSavedMeal={meal => openReview(meal.id, 'search')}
           onLogSavedMeal={(meal, slot) => {
             // The meal the sheet has chosen, which can differ from the one it opened on.
-            logSavedMeal(meal, slot ?? addingSlot, loggingAt);
+            logMealHere(meal, slot, true);
             keepAddSheetOrClose([meal.name]);
           }}
           // Inside that sheet's own Modal, not beside it: as siblings these
@@ -1845,11 +1858,12 @@ export function FoodLogScreen() {
           // silently did nothing and wedged the screen. See `overlays`' own note
           // on `FoodLogEntrySheet`. The sheet stays visible underneath, so
           // cancelling any of them returns to it with the query still typed.
-          overlays={
+          // Each files under the meal chosen on the sheet, not the one it opened on.
+          overlays={chosenSlot => (
             <>
               <ScanToLogFlow
                 visible={scanOpen}
-                slot={addingSlot}
+                slot={chosenSlot}
                 at={loggingAt}
                 label={label}
                 initialCode={scanCode}
@@ -1863,17 +1877,17 @@ export function FoodLogScreen() {
               {renderSavedMealsList({
                 visible: savedMealsOpen,
                 host: 'addList',
-                slot: addingSlot,
+                slot: chosenSlot,
                 onClose: () => { setSavedMealsOpen(false); setReviewMealId(null); },
                 onLogged: label => { setSavedMealsOpen(false); keepAddSheetOrClose([label]); },
               })}
               {renderSavedMealReview({
                 host: 'search',
-                slot: addingSlot,
+                slot: chosenSlot,
                 onLogged: label => keepAddSheetOrClose([label]),
               })}
             </>
-          }
+          )}
         />
       </LazySheet>
       {/* The saved meals list opened from the header, with no add sheet under it. */}

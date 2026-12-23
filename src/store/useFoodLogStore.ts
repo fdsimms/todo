@@ -29,7 +29,7 @@ import { useHealthStore } from './useHealthStore';
 import { useTaskStore } from './useTaskStore';
 import { buildFoodLogEntry } from '../utils/foodLogEntry';
 import { waterTotalMl } from '../utils/waterLog';
-import { heldEntryDue } from '../utils/foodHold';
+import { heldEntryDue, holdOnLog } from '../utils/foodHold';
 import { cancelCheckInFor } from '../utils/checkInRecording';
 import {
   type UndoableAction,
@@ -1330,6 +1330,7 @@ export const useFoodLogStore = create<FoodLogStore>((set, get, api) => withBatch
       productId: current.productId,
       mealPlanEntryId: null,
       at,
+      ...holdOnLog(true, useSettingsStore.getState().healthWriteEnabled),
     });
   },
 }));

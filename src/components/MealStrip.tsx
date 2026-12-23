@@ -9,6 +9,7 @@ import { fieldLabel } from '../theme/textStyles';
 import { useMealPlanStore } from '../store/useMealPlanStore';
 import { useFoodLogStore } from '../store/useFoodLogStore';
 import { useMealSkipStore } from '../store/useMealSkipStore';
+import { offerEatenDishLog } from '../store/useTaskStore';
 import { MEAL_SLOT_ICONS, MEAL_SLOT_LABELS, type MealPlanEntry, type MealSlot } from '../types';
 import { titleForEntry } from '../utils/mealPlan';
 import { isMealStripDone, type MealStripCell } from '../utils/mealStrip';
@@ -135,7 +136,7 @@ function cellAccessibilityLabel(cell: MealStripCell): string {
     case 'logged': return `${label}, logged: ${cell.text ?? ''}`;
     case 'eaten': return `${label}, eaten: ${cell.text ?? ''}`;
     case 'skipped': return `${label}, skipped`;
-    case 'planned': return `${label}, planned: ${cell.text ?? ''}`;
+    case 'planned': return `${label}, planned: ${cell.text ?? ''}${cell.logged.length > 0 ? ', something else logged' : ''}`;
     case 'empty': return `${label}, not chosen yet`;
   }
 }
@@ -157,26 +158,32 @@ function menuItems(
   const slot: MealSlot = cell.slot;
   const lower = MEAL_SLOT_LABELS[slot].toLowerCase();
   const entry = cell.planned[0] ?? null;
-  // The food log's own sheet for this meal, empty or seeded with what's
-  // planned, so logging something other than the plan is the same tap.
+  const hasLog = cell.logged.length > 0;
+  // The food log's own sheet for this meal, empty or searching for what's
+  // planned. The link to the plan is left for the sheet to make from what is
+  // actually logged (`plannedMealForLog`): the search is easily retyped to
+  // something else, and that isn't the planned dish having been eaten.
   const logManually = (label = ''): MenuItem => ({
     key: 'log',
     icon: 'create-outline',
-    label: cell.state === 'logged' ? `Log more for ${lower}` : 'Log what I ate',
+    label: hasLog ? `Log more for ${lower}` : 'Log what I ate',
     run: () => useFoodLogStore.getState().setPendingManualMealLog({ label, slot, dayKey, mealPlanEntryId: null }),
   });
+  const openFoodLog: MenuItem = { key: 'foodLog', icon: 'nutrition-outline', label: 'Open food log', run: () => resetToFoodLog(false, true) };
   const plan: MenuItem = { key: 'plan', icon: 'calendar-outline', label: 'Plan it', run: () => onPick(slot) };
   const openPlan: MenuItem = { key: 'openPlan', icon: 'calendar-outline', label: 'Open meal plan', run: () => resetToMealPlan(dayKey, null, null, true) };
   // A skip is the strip's own record (`useMealSkipStore`), undone from the
-  // same toast an Ate it is.
+  // same toast an Ate it is. Once something is logged the meal wasn't skipped,
+  // only what was planned for it, so that is what the row says.
+  const skipped = hasLog ? cell.text ?? lower : lower;
   const skip: MenuItem = {
     key: 'skip',
     icon: 'ban-outline',
-    label: `Skip ${lower}`,
+    label: `Skip ${skipped}`,
     run: () => {
       const undo = useMealSkipStore.getState().setSkipped(dayKey, slot, true);
       if (!undo) return;
-      useMealPlanStore.getState().setLastAction({ label: `Skipped ${lower}`, undo });
+      useMealPlanStore.getState().setLastAction({ label: `Skipped ${skipped}`, undo });
     },
   };
   const openRecipe: MenuItem | null = entry?.recipeId && !entry.leftoverId
@@ -206,15 +213,23 @@ function menuItems(
         run: () => {
           // The meal plan's own cooked toggle, so everything a ticked meal
           // task set off follows from setCooked: the recipe's counters, the
-          // cook recap, the log offer, the leftover ask and the coins
-          // (syncMealStripCoins).
+          // cook recap, the leftover ask and the coins (syncMealStripCoins).
           const undo = useMealPlanStore.getState().setCookedPaired(entry.id, true);
           if (!undo) return;
+          // Asked here because setCooked doesn't for a recipe: cooked isn't
+          // eaten, and this row says eaten. It waits behind the recap.
+          offerEatenDishLog(entry);
           animateLayout();
           useMealPlanStore.getState().setLastAction({ label: `Ate “${title}”`, undo });
         },
       };
-      return [ateIt, ...(openRecipe ? [openRecipe] : []), logManually(), skip, openPlan];
+      return [
+        ateIt,
+        ...(openRecipe ? [openRecipe] : []),
+        ...(hasLog ? [logManually(), openFoodLog] : [logManually(title)]),
+        skip,
+        openPlan,
+      ];
     }
     case 'eaten': {
       const items: MenuItem[] = [];
@@ -237,10 +252,7 @@ function menuItems(
       return items;
     }
     case 'logged':
-      return [
-        { key: 'foodLog', icon: 'nutrition-outline', label: 'Open food log', run: () => resetToFoodLog(false, true) },
-        logManually(),
-      ];
+      return [openFoodLog, logManually()];
   }
 }
 

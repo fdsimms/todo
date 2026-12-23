@@ -93,7 +93,7 @@ describe('mealStripCells', () => {
     expect(cells.find(c => c.slot === 'lunch')?.text).toBe('Optimum Nutrition');
   });
 
-  it('reads the log over the plan, since the log is what was eaten', () => {
+  it('keeps a planned dish on the strip while only something else is logged', () => {
     const cells = mealStripCells(
       slots,
       [planned({ slot: 'lunch', title: 'Leftover curry' })],
@@ -102,10 +102,35 @@ describe('mealStripCells', () => {
       title,
     );
     const lunch = cells[1];
-    expect(lunch.state).toBe('logged');
-    expect(lunch.text).toBe('Popcorn chicken, Ketchup');
-    // The plan entry is still there for the menu to act on.
-    expect(lunch.planned.map(e => e.title)).toEqual(['Leftover curry']);
+    expect([lunch.state, lunch.text]).toEqual(['planned', 'Leftover curry']);
+    // What was logged is still there, so the menu can offer the food log.
+    expect(lunch.logged.map(e => e.label)).toEqual(['Popcorn chicken', 'Ketchup']);
+  });
+
+  it('reads the log over the plan once the planned dish is in it', () => {
+    const dish = planned({ slot: 'lunch', title: 'Leftover curry', recipeId: 'r1' });
+    const stateWith = (entry: FoodLogEntry) => mealStripCells(slots, [dish], [logged({ label: 'Chips' }), entry], DAY, title)[1];
+    // Logged from the dish, as the same recipe, or by its name.
+    expect(stateWith(logged({ label: 'Rice', mealPlanEntryId: dish.id })).state).toBe('logged');
+    expect(stateWith(logged({ label: 'Curry', recipeId: 'r1' })).state).toBe('logged');
+    expect(stateWith(logged({ label: 'leftover curry' }))).toMatchObject({ state: 'logged', text: 'Chips, leftover curry' });
+    expect(stateWith(logged({ label: 'Curry', recipeId: 'r2' })).state).toBe('planned');
+  });
+
+  it('reads the log once the planned dish is marked eaten or skipped', () => {
+    const eaten = planned({ slot: 'lunch', title: 'Leftover curry', cookedAt: '2026-11-03T12:00:00.000Z' });
+    expect(mealStripCells(slots, [eaten], [logged()], DAY, title)[1]).toMatchObject({ state: 'logged', text: 'Sandwich' });
+    const skipped = planned({ slot: 'lunch', title: 'Leftover curry' });
+    expect(mealStripCells(slots, [skipped], [logged()], DAY, title, e => e.label, ['lunch'])[1])
+      .toMatchObject({ state: 'logged', text: 'Sandwich' });
+  });
+
+  it('puts the dish still to eat first when the meal has two', () => {
+    const curry = planned({ slot: 'lunch', title: 'Leftover curry', sortOrder: 1 });
+    const salad = planned({ slot: 'lunch', title: 'Side salad', sortOrder: 2 });
+    const lunch = mealStripCells(slots, [curry, salad], [logged({ mealPlanEntryId: curry.id })], DAY, title)[1];
+    expect([lunch.state, lunch.text]).toEqual(['planned', 'Side salad']);
+    expect(lunch.planned.map(e => e.title)).toEqual(['Side salad', 'Leftover curry']);
   });
 
   it('names a repeated food once', () => {
@@ -198,6 +223,12 @@ describe('isMealStripDone / mealStripDoneSlots', () => {
       [logged()],
       DAY,
     )).toEqual(['breakfast', 'lunch']);
+  });
+
+  it('pays for a meal with food logged while its planned dish is still waiting', () => {
+    const dish = planned({ slot: 'lunch', title: 'Leftover curry' });
+    expect(isMealStripDone(mealStripCells(['lunch'], [dish], [logged()], DAY, title)[0])).toBe(false);
+    expect(mealStripDoneSlots(['lunch'], [dish], [logged()], DAY)).toEqual(['lunch']);
   });
 });
 

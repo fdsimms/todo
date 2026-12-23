@@ -494,21 +494,29 @@ export function GroceryScreen() {
     () => shopWalkOrder(activeTripShop?.aisleOrder ?? null, aisleOrder),
     [activeTripShop, aisleOrder]
   );
-  const grouped = useMemo(() => {
+  const groupRows = useCallback((rowsToGroup: readonly GroceryItem[]) => {
     if (lens === 'recipe') {
-      const r = buildGroceryRecipeSections(shownRows, cartHoldIds);
+      const r = buildGroceryRecipeSections(rowsToGroup, cartHoldIds);
       return { kind: 'recipe' as const, sections: r.sections, inCart: r.inCart };
     }
     if (lens === 'store') {
       // The running trip's store leads, and only a trip resolveActiveTrip
       // still honors: an aged-out one mustn't keep reordering the list.
-      const r = buildGroceryStoreSections(shownRows, itemShops, shops, aisleOrder, cartHoldIds, activeTripShopId);
+      const r = buildGroceryStoreSections(rowsToGroup, itemShops, shops, aisleOrder, cartHoldIds, activeTripShopId);
       return { kind: 'store' as const, sections: r.sections, inCart: r.inCart };
     }
-    const r = buildGrocerySections(shownRows, walkOrder, cartHoldIds);
+    const r = buildGrocerySections(rowsToGroup, walkOrder, cartHoldIds);
     return { kind: 'aisle' as const, sections: r.sections, inCart: r.inCart };
-  }, [shownRows, aisleOrder, walkOrder, cartHoldIds, lens, itemShops, shops, activeTripShopId]);
+  }, [aisleOrder, walkOrder, cartHoldIds, lens, itemShops, shops, activeTripShopId]);
+  const grouped = useMemo(() => groupRows(shownRows), [groupRows, shownRows]);
   const { inCart } = grouped;
+  // The same walk over every row, for finishing the trip: the pin filter is a
+  // way of looking at the list, and a trip finished through it still buys what
+  // was checked and leaves behind what wasn't.
+  const groupedWhole = useMemo(
+    () => (filterOn ? groupRows(listRows) : grouped),
+    [filterOn, groupRows, listRows, grouped]
+  );
   const remaining = useMemo(() => listRows.filter(i => !i.checked).length, [listRows]);
 
   // A store flagged "don't suggest" (Amazon: "it has everything") stays out of
@@ -723,10 +731,10 @@ export function GroceryScreen() {
   // sheet has no business holding rows it can't edit.
   const leftover = useMemo(
     () =>
-      grouped.sections.flatMap(section =>
+      groupedWhole.sections.flatMap(section =>
         section.data.filter(i => !i.checked).map(i => ({ id: i.id, name: i.name }))
       ),
-    [grouped]
+    [groupedWhole]
   );
   // The other half of the same read: what the trip is taking home, in the same
   // walk order, for the finish sheet's price fields. Carries quantity because a
@@ -736,10 +744,10 @@ export function GroceryScreen() {
   const purchased = useMemo(
     () =>
       [
-        ...grouped.sections.flatMap(section => section.data.filter(i => i.checked)),
-        ...grouped.inCart,
+        ...groupedWhole.sections.flatMap(section => section.data.filter(i => i.checked)),
+        ...groupedWhole.inCart,
       ].map(i => ({ id: i.id, name: i.name, quantity: i.quantity })),
-    [grouped]
+    [groupedWhole]
   );
   // "≈ $47.30 · 9 of 14 priced", or null while nothing on the list has a price.
   // describeListEstimate owns the wording, including the rule that a partial

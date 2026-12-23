@@ -26,9 +26,10 @@ import { usePersonGroupStore } from './usePersonGroupStore';
 import { useFoodLogStore } from './useFoodLogStore';
 import { useMedicationStore } from './useMedicationStore';
 import { useMoodStore } from './useMoodStore';
+import { useRecipeStore } from './useRecipeStore';
 
 /**
- * Drops every undo and redo entry in all four stores that keep a history.
+ * Drops every undo and redo entry in every store that keeps a history.
  *
  * An undo closure holds row snapshots and writes them back by id, so it is
  * only meaningful against the database it was captured from. Carried across
@@ -52,6 +53,7 @@ export function clearUndoHistories(): void {
   useFoodLogStore.getState().clearUndoHistory();
   useMoodStore.getState().clearUndoHistory();
   useMedicationStore.getState().clearUndoHistory();
+  useRecipeStore.getState().clearUndoHistory();
 }
 
 /**

@@ -10,7 +10,7 @@ import { useTaskStore } from '../store/useTaskStore';
 import { earliestUnplannedSlot, recipeIndex } from '../utils/mealPlan';
 import { dayKeyOf, dayKeyToDate, getLogicalToday } from '../utils/dateUtils';
 import { prepOfferMessage, prepTaskDraftsForMeal } from '../utils/recipeUtils';
-import { cookRecipeNow as cookRecipeNowUtil } from '../utils/cookRecipeNow';
+import { cookRecipeNow as cookRecipeNowUtil, recipeSetupDraft, type RecipeSetup } from '../utils/cookRecipeNow';
 import { onHandNameKeys } from '../utils/grocerySuggest';
 import { haptics } from '../utils/haptics';
 import { entryResolution } from '../utils/recipeComponents';
@@ -31,7 +31,6 @@ import { entryResolution } from '../utils/recipeComponents';
  */
 export function usePlanMeal() {
   const planMeal = useMealPlanStore(s => s.planMeal);
-  const setRecipeScale = useMealPlanStore(s => s.setRecipeScale);
   const entriesForDayLive = useMealPlanStore(s => s.entriesForDayLive);
   const mealSlotsEnabled = useSettingsStore(useShallow(s => s.mealSlotsEnabled));
   const addTask = useTaskStore(s => s.addTask);
@@ -80,10 +79,9 @@ export function usePlanMeal() {
     const { items: groceryItems, itemProducts } = useGroceryStore.getState();
     const recipe = entry.recipeId ? recipesById.get(entry.recipeId) : undefined;
     if (!recipe) { onDone?.(); return; }
-    // A freshly planned entry has never had a choice made against it, so this
-    // resolves to the defaults — an on-hand alternative, if either has one,
-    // else the first — same as leaving `resolution` off but for the pantry
-    // read (see ChoiceResolution.onHand).
+    // The entry's own picks, when it was planned from a recipe page that had
+    // some, and otherwise the defaults: an on-hand alternative, if either has
+    // one, else the first (see ChoiceResolution.onHand).
     const drafts = prepTaskDraftsForMeal(
       recipe, recipesById, dayKeyToDate(entry.date),
       entryResolution(entry, { onHand: onHandNameKeys(groceryItems, new Date(), itemProducts) })
@@ -131,29 +129,20 @@ export function usePlanMeal() {
    * is out of the way, and some callers plan several meals in a row before any
    * of that is appropriate.
    *
-   * `scale`, when given, is applied right after the entry is created — a
-   * second write rather than a `planMeal` draft field, since every other
-   * caller here plans as-written and `MealPlanEntry.recipeScale` already
-   * defaults to 1 on its own. This is the one path that plans *from* a number
-   * already chosen elsewhere (the recipe screen's "plan this shop" offer), so
-   * the entry it returns carries that scale rather than the 1 it was created
-   * with.
+   * `setup` is the recipe page's scale and picks, for a meal planned from it:
+   * see `recipeSetupDraft` for why the parts nobody changed are left out. The
+   * recipe list plans without one.
    */
   const planRecipe = useCallback(
-    (recipe: Recipe, dateKey: string, slot: MealSlot, scale?: number): MealPlanEntry | null => {
-      const entry = planMeal({ date: dateKey, slot, recipeId: recipe.id, title: recipe.name });
-      if (!entry) return null;
-      if (scale == null || scale === 1) return entry;
-      setRecipeScale(entry.id, scale);
-      return { ...entry, recipeScale: scale };
-    },
-    [planMeal, setRecipeScale]
+    (recipe: Recipe, dateKey: string, slot: MealSlot, setup?: RecipeSetup): MealPlanEntry | null =>
+      planMeal({ date: dateKey, slot, recipeId: recipe.id, title: recipe.name, ...recipeSetupDraft(setup) }),
+    [planMeal]
   );
 
   /**
    * Logs a recipe as cooked from a screen with no meal-plan entry to hang the
    * question off — the recipe library, not the plan. `finishCookForRecipe`
-   * already raises the rating/leftovers/pantry/restock questions (`CookRecap`)
+   * already raises the leftovers/pantry/restock questions (`CookRecap`)
    * when there's a same-day entry to pair, and only bumps the recipe's cook
    * counters when there isn't (see that action's own doc comment) — which
    * meant the recipe page, cooking something with no plan entry behind it,
@@ -173,7 +162,10 @@ export function usePlanMeal() {
    * would find and pair on its own, and planning a second one would just be
    * an extra dinner nobody asked for.
    */
-  const cookRecipeNow = useCallback((recipe: Recipe) => cookRecipeNowUtil(recipe.id), []);
+  const cookRecipeNow = useCallback(
+    (recipe: Recipe, setup: RecipeSetup) => cookRecipeNowUtil(recipe.id, setup),
+    []
+  );
 
   return { planRecipe, offerPrepTasks, offerPrepTasksForEach, earliestUnplannedSlotToday, cookRecipeNow };
 }

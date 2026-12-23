@@ -16,6 +16,22 @@ export const HELD_RELEASE_HOURS = 1;
 /** The wait in words for copy: "an hour", "2 hours". */
 export const HELD_RELEASE_WORDS = HELD_RELEASE_HOURS === 1 ? 'an hour' : `${HELD_RELEASE_HOURS} hours`;
 
+/**
+ * What a log adds to its draft to be held, or nothing.
+ *
+ * **Every food logged by a tap in the app goes through here**, so the wait is
+ * the same whichever sheet it came from: `hold` is the sheet's own switch
+ * (`HoldFromHealthRow`), and true where there is no room for one (a one-tap
+ * log, a copied entry), where Confirm on the entry is the way to send it now.
+ * What the app writes by itself is never held, because it is not an amount
+ * somebody may still change: a dose, a glass of water, a task that logs its
+ * meal when it is checked off. With writing to Health off there is nothing to
+ * wait for, so the entry carries no mark that would outlive the switch.
+ */
+export function holdOnLog(hold: boolean, healthWriteEnabled: boolean): { holdFromHealth?: true } {
+  return hold && healthWriteEnabled ? { holdFromHealth: true } : {};
+}
+
 /** When an entry logged at `loggedAt` is let go to Health if nobody confirms it. */
 export function heldUntilFor(loggedAt: Date): string {
   return new Date(loggedAt.getTime() + HELD_RELEASE_HOURS * 3_600_000).toISOString();
