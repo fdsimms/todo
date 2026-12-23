@@ -1271,7 +1271,7 @@ export function RecipeDetailScreen() {
   // free. There's no meal-plan entry behind this, so mealPlanEntryId is
   // null: nothing here is "cooked" or "missed", it's just a dish someone
   // wants logged from the page they're looking at.
-  // "Made it" in the header. Log as cooked is the cooking half: rating,
+  // "Made it" in the header. Log as cooked is the cooking half:
   // leftovers, pantry ticks and restock, the same post-cook sheet a planned
   // meal's "Mark cooked" raises (CookRecap, mounted globally), and it needs no
   // nutrition figures. Add to food log is gated on nutrition actually being
@@ -1285,9 +1285,11 @@ export function RecipeDetailScreen() {
     const canLogFood = !!nutritionReading?.nutrition;
     actionMenu.open({
       title: `Log ${recipe.name}`,
+      // The rating comes with the food log, not with cooking, and only for a
+      // recipe with none yet: see LogMealPrompt.
       message: canLogFood
-        ? 'Log as cooked asks for a rating, any leftovers and the ingredients you used up. Add to food log records what you ate.'
-        : 'Log as cooked asks for a rating, any leftovers and the ingredients you used up.',
+        ? `Log as cooked asks about any leftovers and the ingredients you used up. Add to food log records what you ate${recipe.vote === null ? ' and asks how it was' : ''}.`
+        : 'Log as cooked asks about any leftovers and the ingredients you used up.',
       actions: [
         { key: 'cooked', label: 'Log as cooked', icon: 'restaurant-outline', onPress: () => cookRecipeNow(recipe, { scale, choices, overrides }) },
         ...(canLogFood ? [{ key: 'food', label: 'Add to food log', icon: 'nutrition-outline', onPress: handleLogToFoodLog } as const] : []),
@@ -1296,7 +1298,7 @@ export function RecipeDetailScreen() {
   };
 
   // The header thumb. It used to toggle Loved only, so Liked it and Never again
-  // could be set only from the post-cook sheet and the editor. The menu offers
+  // could be set only from the log prompt and the editor. The menu offers
   // all four, and the icon below shows which one is set.
   const handleRate = () => {
     haptics.tap();

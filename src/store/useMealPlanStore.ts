@@ -148,10 +148,10 @@ export interface MealPlanDraft {
  */
 /**
  * The meal just marked cooked, and everything the post-cook sheet needs to ask
- * its three questions about it: how it was, what it left in the fridge, and
- * what it used up.
+ * its questions about it: what it left in the fridge, and what it used up. How it
+ * was is asked when the meal is logged as eaten (`LogMealPrompt`).
  *
- * **One subject for all three, because they are one moment.** Cooking used to
+ * **One subject for them all, because they are one moment.** Cooking used to
  * raise up to three separate asks — a native "How was it?" alert, the used-up
  * banner, and the restock banner ranked behind it — each with its own state and
  * its own dismissal, arriving one after another off a single tap. They are the
@@ -556,7 +556,7 @@ interface MealPlanStore extends UndoHistoryActions {
    *
    * **Today's plan is preferred, and the recipe's own counters are the
    * fallback.** A dish that was on the plan should tick its row off and raise
-   * the post-cook sheet — the rating, the fridge and the used-up ingredients
+   * the post-cook sheet — the fridge and the used-up ingredients
    * are questions about the cooking, not about the tap's origin. A dish cooked
    * off-plan has no row and so no sheet (`CookRecap` is built around an entry
    * id), but the cooking still happened, so the counters still move.

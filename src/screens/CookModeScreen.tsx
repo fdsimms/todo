@@ -130,7 +130,7 @@ interface Props {
   onClose: () => void;
   /**
    * The end screen's offer: the recipe screen's `cookRecipeNow`, which raises
-   * the post-cook sheet (rating, leftovers, what got used up). Only records the
+   * the post-cook sheet (leftovers, what got used up). Only records the
    * request; the recipe screen acts once this page has finished leaving.
    */
   onLogCooked: () => void;
@@ -182,7 +182,7 @@ const COOK_TEXT_SIZE_OPTIONS: SegmentOption<CookTextSize>[] = [
  *   Log as cooked (the recipe screen's own `cookRecipeNow`, whose sheet asks
  *   rather than writes) and, where nutrition is known, the food log. Closing
  *   there straight away used to leave the cook on the recipe screen with the
- *   rating and leftovers behind an unlabelled header icon. A step timer is the one thing started here that outlives the sheet,
+ *   leftovers question behind an unlabelled header icon. A step timer is the one thing started here that outlives the sheet,
  *   and it is stored beside the recipe rather than on it — a countdown someone
  *   set for tonight's pan is not an edit to the dish, the same call `scale`
  *   makes.
@@ -911,8 +911,9 @@ function CookModeBody({
           <ScrollView style={styles.stepScrollView} contentContainerStyle={styles.stepScroll}>
             <Text style={styles.miseTitle}>All steps done</Text>
             <Text style={styles.miseSubtitle}>
-              Log it as cooked to rate it, note any leftovers and check off the ingredients you used up.
-              Nothing is logged until you choose to.
+              Log it as cooked to note any leftovers and check off the ingredients you used up.
+              {logFood && recipe.vote === null ? ' Once you’ve eaten, add it to your food log to rate it.' : ''}
+              {' '}Nothing is logged until you choose to.
             </Text>
             <View style={styles.endActions}>
               {logFood && (
@@ -1341,7 +1342,7 @@ function CookModeBody({
                 onPress={logCooked}
                 accessibilityRole="button"
                 accessibilityLabel={`Log ${recipe.name} as cooked`}
-                accessibilityHint="Asks for a rating, any leftovers and the ingredients you used up"
+                accessibilityHint="Asks about any leftovers and the ingredients you used up"
               >
                 <Ionicons name="flame-outline" size={iconSize.sm} color={colors.onAccent} />
                 <Text style={styles.controlPrimaryText}>Log as cooked</Text>

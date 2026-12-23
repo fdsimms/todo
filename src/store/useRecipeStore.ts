@@ -245,9 +245,9 @@ interface RecipeStore extends UndoHistoryActions {
   setImage: (id: string, uri: string | null) => void;
   setMealType: (id: string, mealType: RecipeMealType | null) => void;
   /**
-   * Set from the edit page's Vote row, or from the "How was it?" prompt
-   * markRecipeCooked's caller shows the first time a recipe is cooked (see
-   * MealPlanScreen.setCooked) — the same field either way.
+   * Set from the edit page's Vote row, the recipe page's thumb, or the "How was
+   * it?" row `LogMealPrompt` shows when a recipe with no vote yet is logged as
+   * eaten. The same field each way.
    */
   setVote: (id: string, vote: RecipeVote | null) => void;
   /**
