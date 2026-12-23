@@ -4,6 +4,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import type { ContextRow, NutrientKey } from '../types';
 import { useTheme } from '../theme/ThemeContext';
 import { spacing, radius, font, fontWeight, iconSize, interaction, type Colors } from '../theme';
+import { fieldLabel } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { RING_ORDER, describeRing } from '../utils/activityRings';
 import { ActionMenu } from './ActionMenu';
@@ -210,13 +211,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   headerBody: { flex: 1, justifyContent: 'center' },
   openHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   // Section-label treatment: uppercase xs semibold textSecondary.
-  openLabel: {
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
-    color: colors.textSecondary,
-  },
+  openLabel: { ...fieldLabel(colors) },
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',

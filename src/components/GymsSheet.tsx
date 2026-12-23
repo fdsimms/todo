@@ -11,6 +11,7 @@ import { useGymStore } from '../store/useGymStore';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { useColors } from '../theme/ThemeContext';
 import { font, fontWeight, iconSize, interaction, radius, spacing, type Colors } from '../theme';
+import { fieldLabel } from '../theme/textStyles';
 import type { Gym } from '../types';
 import { haptics } from '../utils/haptics';
 import { EQUIPMENT_LABELS } from '../utils/workoutData';
@@ -182,7 +183,9 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   meta: { color: colors.textSecondary, fontSize: font.sm, marginTop: spacing.xxs },
   addRow: { flexDirection: 'row', marginTop: spacing.md },
   label: {
-    color: colors.textSecondary, fontSize: font.xs, fontWeight: fontWeight.semibold, textTransform: 'uppercase',
-    letterSpacing: 0.8, marginTop: spacing.lg, marginBottom: spacing.sm, marginHorizontal: spacing.xs,
+    ...fieldLabel(colors),
+    marginTop: spacing.lg,
+    marginBottom: spacing.sm,
+    marginHorizontal: spacing.xs,
   },
 });

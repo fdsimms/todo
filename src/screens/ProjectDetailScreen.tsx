@@ -23,7 +23,7 @@ import {
 import { SheetModal } from '../components/SheetModal';
 import { ReorderableList, type RowScroller, type DropCapture } from '../components/ReorderableList';
 import { SortableList } from '../components/SortableList';
-import { ProgressBar } from '../components/ProgressBar';
+import { Beats } from '../components/Beats';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import { navigateToTab } from '../navigation/navigationRef';
@@ -56,7 +56,6 @@ import { TaskGroupEditor } from '../components/TaskGroupEditor';
 import { InlineNameField } from '../components/InlineNameField';
 import { TaskGroupHeader } from '../components/TaskGroupHeader';
 import { TaskGroupBody } from '../components/TaskGroupBody';
-import { TaskGroupTray } from '../components/TaskGroupTray';
 import { GroupDropTarget } from '../components/GroupDropTarget';
 import { useDropTargetAimed, useDropTargetChannel, type DropTargetChannel } from '../components/DropTargetChannel';
 import { useTaskGroupStore } from '../store/useTaskGroupStore';
@@ -81,7 +80,7 @@ import { ScreenHeader } from '../components/ScreenHeader';
 import { InlineAction } from '../components/InlineAction';
 import { ProjectDecisions } from '../components/ProjectDecisions';
 import { DeliverablePromptSheet } from '../components/DeliverablePromptSheet';
-import { FabMenu, FAB_SIZE, type FabDragHandlers, type FabMenuItem, useFabBottom } from '../components/Fab';
+import { FabMenu, FAB_SIZE, type FabDragHandlers, type FabMenuItem, useFabBottom, useFloatBottom } from '../components/Fab';
 import {
   FabDropZone,
   FabDropZoneProvider,
@@ -113,8 +112,9 @@ import { awayNights, awaySpanOf, destinationPinUpdate } from '../utils/awayDates
 import { useDestinationForecast } from '../hooks/useDestinationForecast';
 import type { GeocodedPlace } from '../services/geocode';
 import { addMenuItemShown } from '../utils/simpleMode';
-import { useColors } from '../theme/ThemeContext';
-import { spacing, font, fontWeight, radius, interaction, iconSize, type Colors } from '../theme';
+import { useColors, useHeaderColors } from '../theme/ThemeContext';
+import { spacing, font, fontWeight, lineHeight, radius, interaction, iconSize, type Colors } from '../theme';
+import { fieldLabel } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { useActionMenu } from '../hooks/useActionMenu';
 import { animateLayout } from '../utils/layoutAnimation';
@@ -390,6 +390,7 @@ function ProjectDetailContent() {
   const pullSearch = usePullToSearch();
   const insets = useSafeAreaInsets();
   const fabBottom = useFabBottom();
+  const floatBottom = useFloatBottom();
   const navigation = useNavigation();
   // A task row's category chip opens that category's page. Stable, because
   // TaskItem is memoized.
@@ -399,6 +400,7 @@ function ProjectDetailContent() {
   const route = useRoute<RouteProp<RootStackParamList, 'ProjectDetail'>>();
   const { projectId } = route.params;
   const colors = useColors();
+  const onField = useHeaderColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
 
   const simpleMode = useSettingsStore(s => s.simpleMode);
@@ -1613,23 +1615,25 @@ function ProjectDetailContent() {
   );
   const summaryProgress = project && progress.total > 0
     ? (projectProgressNote(project, progress) ?? `${progress.done} of ${progress.total} done`)
-      + (waitingHere > 0 ? ` · ${waitingHere} waiting` : '')
-      + (notNeededHere > 0 ? ` · ${notNeededHere} not needed` : '')
     : null;
+  const heldLine = [
+    waitingHere > 0 ? `${waitingHere} waiting` : null,
+    notNeededHere > 0 ? `${notNeededHere} not needed` : null,
+  ].filter(Boolean).join(', ');
   // The trip's own dates, which the card's "Leaves in 45 days" never names.
   const tripLine = project?.awayStart
     ? `Away ${format(new Date(project.awayStart), 'MMM d')}${project.awayEnd ? ` to ${format(new Date(project.awayEnd), 'MMM d')}` : ''}`
-      + (project.destination ? ` · ${project.destination}` : '')
+      + (project.destination ? ` in ${project.destination}` : '')
     : null;
   const [lookAheadOpen, setLookAheadOpen] = useState(false);
   const tripAhead = !!awaySpan && !project?.completed && !project?.archived
     && awaySpan.start.getTime() > Date.now();
-  // How recently it moved, and a way to its history. The Completed section
-  // lists each member once, so the Logbook is where the rest of it lives.
-  const activityLine = useMemo(
+  // How recently it moved. The Completed section lists each member once, so
+  // the rest of it is behind History in the page's "…" menu.
+  const activityLines = useMemo(
     () => (project
       ? describeProjectActivity(projectActivity(project.id, allTasks, dayResetTime))
-      : null),
+      : []),
     [project, allTasks, dayResetTime],
   );
   const paused = !!project?.pausedUntil && isPausedOn(project, getLogicalDayKey(new Date(), dayResetTime));
@@ -1669,7 +1673,7 @@ function ProjectDetailContent() {
     () => projectAnswerTallies(projectId, allTasks).map(answerTallyParts).filter(parts => parts.length > 0),
     [projectId, allTasks],
   );
-  const showSummary = !!project && (routinesToCatchUp.length > 0 || summaryProgress !== null || summaryCaption !== null || tripLine !== null || paused || activityLine !== null || answerTallies.length > 0);
+  const showSummary = !!project && (routinesToCatchUp.length > 0 || heldLine !== '' || tripLine !== null || paused || project.archived || project.completed || activityLines.length > 0 || answerTallies.length > 0);
 
   /**
    * One task per guest, each asking the given options on completion, under a
@@ -1758,23 +1762,8 @@ function ProjectDetailContent() {
   const pageHeader = (
     <>
       {showSummary && (
-        <View style={styles.summaryCard}>
-          <Text style={styles.summaryText}>
-            {summaryProgress}
-            {summaryProgress && summaryCaption ? ' · ' : ''}
-            {summaryCaption && (
-              <Text
-                style={summaryCaption.overdue && pastWindow
-                  ? styles.summaryOverdue
-                  : summaryCaption.soon ? styles.summarySoon : undefined}
-              >
-                {summaryCaption.text}
-              </Text>
-            )}
-          </Text>
-          {summaryProgress !== null && !projectProgressNote(project!, progress) && (
-            <ProgressBar progress={progress.done / progress.total} accessibilityLabel="Project progress" />
-          )}
+        <View style={styles.summaryBlock}>
+          {heldLine !== '' && <Text style={styles.summaryText}>{heldLine}</Text>}
           {tripLine && <Text style={styles.summaryText}>{tripLine}</Text>}
           {/* Each count is a button naming who it counts: "3 Maybe"
               is a question about which three. Keyed by place, since
@@ -1796,26 +1785,7 @@ function ProjectDetailContent() {
               ))}
             </Text>
           ))}
-          {activityLine && (
-            <Text style={styles.summaryText}>{activityLine}</Text>
-          )}
-          {/* A pill on its own row rather than a tertiary-grey
-              suffix on the line above, which read as part of the
-              sentence and gave the tap a thin, wrapping target. */}
-          {activityLine && !selectionMode && (
-            <View style={styles.summaryActions}>
-              <InlineAction
-                icon="time-outline"
-                label="History"
-                variant="neutral"
-                onPress={() => {
-                  haptics.tap();
-                  navigateToTab('Logbook', { projectId, openProjectHistory: Date.now() });
-                }}
-                accessibilityLabel="Open this project’s history"
-              />
-            </View>
-          )}
+          {activityLines.map(line => <Text key={line} style={styles.summaryText}>{line}</Text>)}
           {!selectionMode && routinesToCatchUp.length > 0 && (
             <>
               <Text style={styles.summaryText}>
@@ -1877,7 +1847,7 @@ function ProjectDetailContent() {
         </View>
       )}
       {(projectPeople.length > 0 || (project?.links.length ?? 0) > 0) && (
-        <View style={styles.infoCard}>
+        <View style={styles.infoBlock}>
           {projectPeople.length > 0 && (
             <View style={styles.peopleRow}>
               {projectPeople.map(person => (
@@ -1942,7 +1912,7 @@ function ProjectDetailContent() {
   );
   return (
     <SpotlightProvider progress={spotlightProgress}>
-      <View style={[styles.detailRoot, { paddingTop: insets.top + spacing.md }]}>
+      <View style={[styles.detailRoot, { paddingTop: insets.top }]}>
         <DetailHeader
           title={project?.title ?? ''}
           onBack={onClose}
@@ -1964,7 +1934,7 @@ function ProjectDetailContent() {
                   accessibilityLabel="Share task names"
                   accessibilityHint="Long press to copy instead"
                 >
-                  <Ionicons name={copied ? 'checkmark' : 'share-outline'} size={20} color={colors.textSecondary} />
+                  <Ionicons name={copied ? 'checkmark' : 'share-outline'} size={20} color={onField.text} />
                 </HoverTouchable>
               )}
               {!!anthropicApiKey && (
@@ -1975,7 +1945,7 @@ function ProjectDetailContent() {
                   accessibilityRole="button"
                   accessibilityLabel="Suggest tasks with AI"
                 >
-                  <Ionicons name="sparkles-outline" size={20} color={colors.purple} />
+                  <Ionicons name="sparkles-outline" size={20} color={onField.text} />
                 </HoverTouchable>
               )}
               <HoverTouchable activeOpacity={interaction.activeOpacity} hitSlop={12}
@@ -1985,7 +1955,7 @@ function ProjectDetailContent() {
               >
                 {/* A pencil, not "…": it opens the editor straight away, and
                     three dots promise a menu of choices first. */}
-                <Ionicons name="create-outline" size={20} color={colors.textSecondary} />
+                <Ionicons name="create-outline" size={20} color={onField.text} />
               </HoverTouchable>
               {!!project && (
                 <HoverTouchable
@@ -1998,12 +1968,22 @@ function ProjectDetailContent() {
                   accessibilityRole="button"
                   accessibilityLabel="Project options"
                 >
-                  <Ionicons name="ellipsis-horizontal" size={20} color={colors.textSecondary} />
+                  <Ionicons name="ellipsis-horizontal" size={20} color={onField.text} />
                 </HoverTouchable>
               )}
             </View>
           }
-        />
+        >
+          {summaryProgress !== null && !projectProgressNote(project!, progress) && (
+            <Beats total={progress.total} done={progress.done} size={22} label={`${progress.done} of ${progress.total} done`} style={styles.beats} />
+          )}
+          {(summaryProgress !== null || summaryCaption !== null) && (
+            <View style={styles.headerFacts}>
+              {summaryProgress !== null && <Text style={[styles.headerFact, { color: onField.text }]}>{summaryProgress}</Text>}
+              {summaryCaption !== null && <Text style={[styles.headerFact, { color: onField.text }]}>{summaryCaption.text}</Text>}
+            </View>
+          )}
+        </DetailHeader>
 
         {allDone && !completeOfferDismissed && (
           <OfferBanner
@@ -2030,7 +2010,6 @@ function ProjectDetailContent() {
             accessibilityRole="button"
             accessibilityLabel={`${notesExpanded ? 'Collapse' : 'Expand'} project notes`}
           >
-            <Ionicons name="document-text-outline" size={13} color={colors.textTertiary} style={styles.notesPreviewIcon} />
             <LinkedText
               style={styles.notesPreviewText}
               numberOfLines={notesExpanded ? undefined : 3}
@@ -2097,7 +2076,7 @@ function ProjectDetailContent() {
             scrollEnabled={!painting && !draggingSubtask && draggingSectionId === null}
             scrollControlRef={scrollControl}
             rowScrollerRef={listScroller}
-            scrollToTop={{ bottom: fabBottom }}
+            scrollToTop={{ bottom: floatBottom }}
             data={shownListItems}
             keyExtractor={projectListItemKey}
             // Two rows need lifting over their neighbours: an expanded row,
@@ -2220,7 +2199,7 @@ function ProjectDetailContent() {
                 return (
                   <FabDropZone zone={zone}>
                   <GroupDropTargetRow channel={fabIntentChannel} groupId={group.id} dragTarget={joinTargetChannel}>
-                  <TaskGroupTray collapsed={!stackExpanded}>
+                  <View>
                     <TaskGroupHeader
                       selectionMode={selectionMode}
                       group={group}
@@ -2339,7 +2318,7 @@ function ProjectDetailContent() {
                         </>
                       )}
                     </TaskGroupBody>
-                  </TaskGroupTray>
+                  </View>
                   </GroupDropTargetRow>
                   {!selectionMode && lineAfterGroupId === group.id && (
                     <NewLineField
@@ -2721,41 +2700,28 @@ function ProjectDetailContent() {
 }
 
 const makeStyles = (colors: Colors) => StyleSheet.create({
-  // Reference material above the list, in the same card treatment and the same
-  // gutters as the add row below it. Both margins set: the list starts right
-  // underneath with no top margin of its own.
+  // Reference material above the list, straight on the page.
+  beats: { marginTop: spacing.sm, marginBottom: spacing.sm },
+  headerFacts: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: spacing.md },
+  headerFact: { fontSize: font.smd, lineHeight: lineHeight.smd, fontWeight: fontWeight.semibold },
   forecastRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: spacing.sm,
-    backgroundColor: colors.bgSecondary,
-    marginHorizontal: spacing.md,
-    marginTop: spacing.md,
-    marginBottom: spacing.sm,
-    borderRadius: radius.md,
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
+    paddingTop: spacing.md,
   },
   forecastContent: { flex: 1 },
-  // Same card and gutters as the forecast row under it.
-  summaryCard: {
-    backgroundColor: colors.bgSecondary,
-    marginHorizontal: spacing.md,
-    marginTop: spacing.md,
-    marginBottom: spacing.sm,
-    borderRadius: radius.md,
+  summaryBlock: {
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.smd,
+    paddingTop: spacing.md,
     gap: spacing.sm,
   },
-  summaryText: { color: colors.textSecondary, fontSize: font.sm },
+  summaryText: { color: colors.textSecondary, fontSize: font.smd, lineHeight: lineHeight.smd },
   // A list's count with no card behind it; the section-label treatment every
   // other caption in the app uses.
   summaryCaptionOnly: { marginHorizontal: spacing.md + spacing.xs, marginTop: spacing.md, marginBottom: spacing.sm },
-  summaryCaptionText: {
-    color: colors.textSecondary, fontSize: font.xs, fontWeight: fontWeight.semibold,
-    textTransform: 'uppercase', letterSpacing: 0.8,
-  },
+  summaryCaptionText: { ...fieldLabel(colors) },
   // A count that opens who it counts. Underlined rather than accent-tinted:
   // it's a word in a sentence, and accent text there reads as a link out.
   tallyCount: { textDecorationLine: 'underline', textDecorationColor: colors.textTertiary },
@@ -2769,10 +2735,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   },
   boardHeader: { flexGrow: 0, maxHeight: '40%' },
   newLineRow: {
-    marginHorizontal: spacing.md,
-    marginVertical: spacing.xxs,
-    borderRadius: radius.md,
-    backgroundColor: colors.bgSecondary,
+    backgroundColor: colors.bg,
     paddingLeft: spacing.md + 22 + spacing.sm,
     paddingRight: spacing.md,
   },
@@ -2790,14 +2753,9 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     paddingBottom: spacing.sm,
   },
   newLinePendingText: { flexShrink: 1, color: colors.accentText, fontSize: font.sm },
-  infoCard: {
-    backgroundColor: colors.bgSecondary,
-    marginHorizontal: spacing.md,
-    marginTop: spacing.sm,
-    marginBottom: spacing.sm,
-    borderRadius: radius.md,
+  infoBlock: {
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.smd,
+    paddingTop: spacing.md,
     gap: spacing.sm,
   },
   peopleRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
@@ -2815,14 +2773,12 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   infoLinkRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 32 },
   infoLinkText: { color: colors.accent, fontSize: font.sm, fontWeight: fontWeight.medium, flexShrink: 1 },
   infoLinkHost: { color: colors.textTertiary, fontSize: font.xs, flexShrink: 1 },
-  summaryOverdue: { color: colors.orangeText },
-  summarySoon: { color: colors.text, fontWeight: fontWeight.medium },
   summaryActions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   // The same drop slot Today leaves in a stack.
   sectionDropSlot: {
     marginVertical: spacing.xxs,
     borderRadius: radius.md,
-    backgroundColor: colors.bgSecondary,
+    backgroundColor: colors.bgTertiary,
     opacity: 0.55,
   },
   sectionAddRow: {
@@ -2874,24 +2830,8 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     // paddingBottom is set inline, from insets.bottom, to clear the floating
     // add button so the last row is never under it.
   },
-  notesPreview: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: spacing.xs,
-    paddingHorizontal: spacing.md,
-    paddingTop: spacing.sm,
-  },
-  notesPreviewIcon: {
-    // Nudged down to sit on the text's cap height instead of its vertical
-    // center.
-    marginTop: spacing.xxs,
-  },
-  notesPreviewText: {
-    flex: 1,
-    color: colors.textSecondary,
-    fontSize: font.xs,
-    fontWeight: fontWeight.medium,
-  },
+  notesPreview: { paddingHorizontal: spacing.md, paddingTop: spacing.md },
+  notesPreviewText: { color: colors.textSecondary, fontSize: font.md, lineHeight: lineHeight.md },
   // No horizontal padding: the tray's own TRAY_PAD is what the child cards and
   // the header's glyph line up against, so anything here would push this block
   // in past the rows it stands in for.
@@ -2925,12 +2865,8 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-    marginHorizontal: spacing.md,
-    marginBottom: spacing.sm,
     paddingVertical: spacing.smd,
     paddingHorizontal: spacing.md,
-    borderRadius: radius.md,
-    backgroundColor: colors.bgSecondary,
   },
   doneStackText: {
     flex: 1,
@@ -2959,10 +2895,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: colors.bgSecondary,
-    marginHorizontal: spacing.md,
-    marginVertical: spacing.xxs,
-    borderRadius: radius.md,
+    backgroundColor: colors.bg,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.smd,
     gap: spacing.sm,

@@ -747,7 +747,7 @@ export function MultiDayHeader({ reserve = NO_HEADER_RESERVE, columns, eventColo
             accessibilityLabel={`${format(column.date, 'EEEE, MMMM d')}. Opens the day.`}
           >
             <Text maxFontSizeMultiplier={textScale.badge} style={[styles.weekday, column.isToday && styles.weekdayToday]}>
-              {format(column.date, 'EEE').toUpperCase()}
+              {format(column.date, 'EEE')}
             </Text>
             <View style={[styles.dateCircle, column.isToday && styles.dateCircleToday]}>
               <Text maxFontSizeMultiplier={textScale.badge} style={[styles.dateText, column.isToday && styles.dateTextToday]}>
@@ -915,7 +915,6 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   weekday: {
     fontSize: font.xxs,
     fontWeight: fontWeight.semibold,
-    letterSpacing: 0.8,
     color: colors.textSecondary,
   },
   weekdayToday: {

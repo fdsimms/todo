@@ -8,6 +8,7 @@ import { useProjectStore } from '../store/useProjectStore';
 import { useTaskGroupStore } from '../store/useTaskGroupStore';
 import { useColors } from '../theme/ThemeContext';
 import { spacing, font, fontWeight, iconSize, interaction, radius, type Colors } from '../theme';
+import { sheetHead } from '../theme/textStyles';
 import { useFilterField } from '../hooks/useFilterField';
 import { haptics } from '../utils/haptics';
 import { PickerSheet, PICKER_SHEET_LIST_MAX_HEIGHT } from './CategoryPicker';
@@ -126,14 +127,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     backgroundColor: colors.bgTertiary,
   },
   section: { marginTop: spacing.md },
-  sectionLabel: {
-    color: colors.textSecondary,
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
-    marginBottom: spacing.xsm,
-  },
+  sectionLabel: { ...sheetHead(colors), marginBottom: spacing.xsm },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xsm },
   chip: {
     flexDirection: 'row',

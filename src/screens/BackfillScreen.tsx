@@ -62,6 +62,7 @@ import { RemindMePicker } from '../components/RemindMePicker';
 import { BirthdayPicker } from '../components/BirthdayPicker';
 import { useTheme } from '../theme/ThemeContext';
 import { spacing, radius, font, lineHeight, fontWeight, iconSize, interaction, type Colors } from '../theme';
+import { fieldLabel } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import {
   resetToTask, resetToProject, resetToPeople, resetToRecipeDetail, resetToGroceryItem, resetToCategories,
@@ -4857,10 +4858,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   reviewFooter: { paddingHorizontal: spacing.md, paddingTop: spacing.sm },
 
   suggestBar: { gap: spacing.sm, alignItems: 'flex-start' },
-  suggestCaption: {
-    color: colors.textSecondary, fontSize: font.xs, fontWeight: fontWeight.semibold,
-    textTransform: 'uppercase', letterSpacing: 0.8,
-  },
+  suggestCaption: { ...fieldLabel(colors) },
   suggestValue: {
     alignSelf: 'stretch',
     flexDirection: 'row', alignItems: 'center', gap: spacing.sm,

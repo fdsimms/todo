@@ -163,9 +163,9 @@ export function unattendedDayLabel(dayKey: string, now: Date = new Date(), dayRe
   const day = new Date(`${dayKey}T12:00:00`);
   const today = getDayStart(now, dayResetTime);
   const diff = differenceInCalendarDays(today, day);
-  if (diff <= 0) return `Today · ${format(day, 'MMM d')}`;
-  if (diff === 1) return `Yesterday · ${format(day, 'MMM d')}`;
-  if (diff < 7) return format(day, 'EEEE · MMM d');
+  if (diff <= 0) return `Today, ${format(day, 'MMM d')}`;
+  if (diff === 1) return `Yesterday, ${format(day, 'MMM d')}`;
+  if (diff < 7) return format(day, 'EEEE, MMM d');
   return day.getFullYear() === today.getFullYear() ? format(day, 'MMM d') : format(day, 'MMM d, yyyy');
 }
 

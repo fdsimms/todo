@@ -3,6 +3,7 @@ import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useColors } from '../../theme/ThemeContext';
 import { spacing, font, fontWeight, iconSize, interaction, type Colors } from '../../theme';
+import { fieldLabel } from '../../theme/textStyles';
 import { HelpText } from '../../components/HelpText';
 
 interface Option {
@@ -105,11 +106,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     paddingHorizontal: spacing.md,
     gap: spacing.xxs,
   },
-  caption: {
-    color: colors.textSecondary, fontSize: font.xs, fontWeight: fontWeight.semibold,
-    textTransform: 'uppercase', letterSpacing: 0.8,
-    marginBottom: spacing.xs,
-  },
+  caption: { ...fieldLabel(colors), marginBottom: spacing.xs },
   empty: { color: colors.textTertiary, fontSize: font.sm, paddingVertical: spacing.xs },
   option: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.sm,

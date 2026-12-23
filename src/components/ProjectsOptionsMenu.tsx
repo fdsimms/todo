@@ -10,6 +10,7 @@ import { CardSheet, useCardSheet, type CardAnchor } from './CardSheet';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useColors } from '../theme/ThemeContext';
 import { spacing, font, fontWeight, border, interaction, type Colors } from '../theme';
+import { fieldLabel } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import type { ProjectSortOption } from '../types';
 import { PROJECT_SORT_LABEL, PROJECT_SORT_OPTIONS, type ProjectListFilter } from '../utils/projectList';
@@ -250,9 +251,10 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   // most of the way up a small phone.
   optionRowCompact: { paddingVertical: spacing.smd, minHeight: 48 },
   cardLabel: {
-    color: colors.textSecondary, fontSize: font.xs, fontWeight: fontWeight.semibold,
-    textTransform: 'uppercase', letterSpacing: 0.8,
-    paddingHorizontal: spacing.md, paddingTop: spacing.sm, paddingBottom: spacing.xs,
+    ...fieldLabel(colors),
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.xs,
   },
   optionSep: {
     height: border.hairline,

@@ -2,7 +2,7 @@ import React, { useMemo } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useColors } from '../theme/ThemeContext';
-import { spacing, font, interaction, type Colors } from '../theme';
+import { spacing, font, fontWeight, interaction, lineHeight, type Colors } from '../theme';
 import { disclosureValue } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { animateLayout } from '../utils/layoutAnimation';
@@ -10,12 +10,11 @@ import { useSettingsStore } from '../store/useSettingsStore';
 import { RotatingChevron } from './RotatingChevron';
 
 interface Props {
-  /** Uppercase section label, e.g. "Category". */
+  /** The field's name, e.g. "Category". */
   label: string;
   /**
-   * Draws the header as an `EditorRow` does (an icon, the label in sentence
-   * case, the value in accent) instead of the uppercase label, so a form can
-   * mix the two without two looks for one kind of row. With it, the hint sits
+   * Draws the header as an `EditorRow` does, with an icon before the label, so
+   * a form can mix the two without two looks for one kind of row. With it, the hint sits
    * under the label whenever nothing is shown on the right, as EditorRow's
    * does, and `emptySummary` shows only when the caller passes one: a bare
    * "None" beside an icon row says nothing a missing value doesn't.
@@ -110,7 +109,7 @@ export function CollapsibleField({
             <Text style={styles.iconLabel}>{label}</Text>
             {showHint && <Text style={styles.iconHint}>{hint}</Text>}
           </View>
-          <View style={styles.iconValueRow}>
+          <View style={[styles.iconValueRow, !!shown && styles.iconValueShown]}>
             {right}
             {!!shown && (
               <Text style={[styles.summary, !summary && styles.summaryEmpty]} numberOfLines={1}>
@@ -190,21 +189,18 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   lockedRow: { gap: spacing.xs },
   lockedValue: { textAlign: 'left' },
   lockedHint: { marginTop: spacing.xxs },
-  label: {
-    color: colors.textSecondary, fontSize: font.xs, fontWeight: '700',
-    textTransform: 'uppercase', letterSpacing: 0.8,
-  },
+  label: { color: colors.text, fontSize: font.lg },
   spacer: { flex: 1 },
   summary: {
-    ...disclosureValue(colors),
+    ...disclosureValue(colors), fontSize: font.lg,
     flexShrink: 1, textAlign: 'right',
   },
-  summaryEmpty: { color: colors.textTertiary, fontWeight: '400' },
+  summaryEmpty: { color: colors.textSecondary, fontWeight: fontWeight.regular },
   // Not accent: accent is what "you can change this" looks like everywhere
   // else in these editors.
   summaryLocked: { color: colors.textSecondary },
   hint: {
-    color: colors.textSecondary, fontSize: font.xs, lineHeight: 16,
+    color: colors.textSecondary, fontSize: font.sm, lineHeight: lineHeight.sm,
   },
   /**
    * Only when something follows it. An expanded field is always hint-then-
@@ -220,7 +216,9 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   iconHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   iconContent: { flexGrow: 1, flexShrink: 0 },
   iconContentShrink: { flexGrow: 1, flexShrink: 1 },
-  iconLabel: { color: colors.text, fontSize: font.md },
-  iconHint: { color: colors.textSecondary, fontSize: font.xs, marginTop: 1 },
-  iconValueRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, flexShrink: 1 },
+  iconLabel: { color: colors.text, fontSize: font.lg },
+  iconHint: { color: colors.textSecondary, fontSize: font.sm, lineHeight: lineHeight.sm, marginTop: 1 },
+  iconValueRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  // Only a value may give way: a bare chevron that shrank was pushed off the edge by a long hint.
+  iconValueShown: { flexShrink: 1 },
 });

@@ -12,6 +12,7 @@ import { HelpText } from './HelpText';
 import { MissionPicker } from './MissionPicker';
 import { useTheme } from '../theme/ThemeContext';
 import { spacing, radius, font, fontWeight, iconSize, interaction, type Colors } from '../theme';
+import { fieldLabel } from '../theme/textStyles';
 import { useAlarmStore } from '../store/useAlarmStore';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { alarmAlertTitle, atTime, describeRepeat, describeTimeUntil, isRepeating } from '../utils/alarms';
@@ -240,8 +241,9 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   day: { textAlign: 'center', color: colors.textSecondary, fontSize: font.md, marginTop: spacing.xxs },
   scroll: { flexGrow: 0, flexShrink: 1 },
   missionLabel: {
-    color: colors.textSecondary, fontSize: font.xs, fontWeight: fontWeight.semibold,
-    letterSpacing: 0.8, textTransform: 'uppercase', marginTop: spacing.sm, marginBottom: spacing.xs,
+    ...fieldLabel(colors),
+    marginTop: spacing.sm,
+    marginBottom: spacing.xs,
   },
   body: { paddingHorizontal: spacing.md, paddingBottom: spacing.md },
   // A hero number, one of the literal sizes the font scale isn't for.

@@ -16,7 +16,8 @@ import { SheetHeader } from './SheetHeader';
 import { SheetHeaderButton } from './SheetHeaderButton';
 import { WhenPicker } from './WhenPicker';
 import { useColors } from '../theme/ThemeContext';
-import { spacing, radius, font, fontWeight, interaction, type Colors } from '../theme';
+import { spacing, radius, font, interaction, type Colors } from '../theme';
+import { sheetHead } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { confirmDelete } from '../utils/confirmDelete';
 import { defaultUsualDose, prefsFor } from '../utils/medicationSettings';
@@ -345,7 +346,7 @@ export function MedicationLogSheet({ visible, log, initialName, onClose, onDelet
       }
     >
       <View style={styles.card}>
-        <Text style={styles.groupLabel}>WHAT YOU TOOK</Text>
+        <Text style={styles.groupLabel}>What you took</Text>
         <PillGroup
           noun="medication"
           surface="card"
@@ -362,7 +363,7 @@ export function MedicationLogSheet({ visible, log, initialName, onClose, onDelet
       </View>
 
       <View style={styles.card}>
-        <Text style={styles.groupLabel}>HOW MUCH</Text>
+        <Text style={styles.groupLabel}>How much</Text>
         <HelpText style={styles.hint}>
           Optional. Leave it blank to record only that you took it.
         </HelpText>
@@ -402,7 +403,7 @@ export function MedicationLogSheet({ visible, log, initialName, onClose, onDelet
       </View>
 
       <View style={styles.card}>
-        <Text style={styles.groupLabel}>WHEN YOU TAKE IT</Text>
+        <Text style={styles.groupLabel}>When you take it</Text>
         <SegmentedControl
           options={[
             { value: true, label: 'As needed' },
@@ -476,7 +477,7 @@ export function MedicationLogSheet({ visible, log, initialName, onClose, onDelet
       )}
 
       <View style={styles.card}>
-        <Text style={styles.groupLabel}>NOTES</Text>
+        <Text style={styles.groupLabel}>Notes</Text>
         <TextField
           style={styles.noteInput}
           value={note}
@@ -521,13 +522,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     padding: spacing.md,
     marginBottom: spacing.md,
   },
-  groupLabel: {
-    color: colors.textSecondary,
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    letterSpacing: 0.8,
-    marginBottom: spacing.sm,
-  },
+  groupLabel: { ...sheetHead(colors), marginBottom: spacing.sm },
   // What the label says, in the sheet's body color: it is the answer to "how much", not a footnote.
   instructions: {
     color: colors.textSecondary,

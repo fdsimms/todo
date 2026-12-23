@@ -284,11 +284,11 @@ describe('projectActivity', () => {
     ];
     const activity = projectActivity('p1', tasks);
     expect(activity).toEqual({ lastDoneDays: 3, doneLast30: 1 });
-    expect(describeProjectActivity(activity)).toBe('Last done 3 days ago · 1 in the last 30 days');
+    expect(describeProjectActivity(activity)).toEqual(['Last done 3 days ago', '1 done in the last 30 days']);
   });
 
   it('says nothing for a project nothing has been done in', () => {
-    expect(describeProjectActivity(projectActivity('p1', []))).toBeNull();
+    expect(describeProjectActivity(projectActivity('p1', []))).toEqual([]);
   });
 });
 

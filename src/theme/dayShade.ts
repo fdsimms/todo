@@ -12,5 +12,5 @@ const SHADE_ALPHA = ['', '2E', '52', '80'] as const;
  */
 export function dayShadeBackground(shade: DayShade, colors: Colors): string | null {
   if (shade === 0) return null;
-  return flattenOverlay(colors.accent + SHADE_ALPHA[shade], colors.bg);
+  return flattenOverlay(colors.accentTint + SHADE_ALPHA[shade], colors.bg);
 }

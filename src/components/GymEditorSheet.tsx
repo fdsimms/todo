@@ -17,6 +17,7 @@ import { useWorkoutStore } from '../store/useWorkoutStore';
 import { useKeyboardInsetScroll } from '../hooks/useKeyboardInsetScroll';
 import { useColors } from '../theme/ThemeContext';
 import { font, fontWeight, iconSize, interaction, radius, spacing, type Colors } from '../theme';
+import { fieldLabel, rowRun } from '../theme/textStyles';
 import type { DumbbellRack, ExerciseEquipment } from '../types';
 import { haptics } from '../utils/haptics';
 import { confirmDiscard } from '../utils/confirmDiscard';
@@ -444,15 +445,17 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   },
   refusal: { color: colors.redText, fontSize: font.sm, marginTop: spacing.sm, marginHorizontal: spacing.xs },
   label: {
-    color: colors.textSecondary, fontSize: font.xs, fontWeight: fontWeight.semibold, textTransform: 'uppercase',
-    letterSpacing: 0.8, marginTop: spacing.lg, marginBottom: spacing.sm, marginHorizontal: spacing.xs,
+    ...fieldLabel(colors),
+    marginTop: spacing.lg,
+    marginBottom: spacing.sm,
+    marginHorizontal: spacing.xs,
   },
   subLabel: {
     color: colors.textSecondary, fontSize: font.sm, fontWeight: fontWeight.semibold,
     marginTop: spacing.md, marginBottom: spacing.sm, marginHorizontal: spacing.xs,
   },
   hint: { color: colors.textTertiary, fontSize: font.xs, marginTop: spacing.sm, marginHorizontal: spacing.xs },
-  card: { backgroundColor: colors.bgSecondary, borderRadius: radius.md, overflow: 'hidden' },
+  card: { ...rowRun(spacing.md) },
   // Every row of the card is the same height, whatever its control, so the
   // lines sit at an even interval.
   row: {

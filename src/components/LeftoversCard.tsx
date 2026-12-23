@@ -5,6 +5,7 @@ import type { Leftover, LeftoverFreshness } from '../types';
 import { FactLines } from './FactLines';
 import { useColors, useTheme } from '../theme/ThemeContext';
 import { spacing, radius, font, fontWeight, interaction, iconSize, type Colors } from '../theme';
+import { rowMeta, sectionHead } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { animateLayout } from '../utils/layoutAnimation';
 import { useNowTick } from '../hooks/useNowTick';
@@ -144,15 +145,12 @@ export function LeftoversCard({ leftovers, onPress, onPlan, onAdd, onHistory, dr
   return (
     <View style={styles.wrap}>
       <View style={[styles.header, live.length === 0 && styles.headerEmpty]}>
+        {/* A heading names the card under it. With the fridge empty there is
+            no card, so the one sentence stands alone as a status line. */}
         <View style={styles.headerLeft}>
-          <Ionicons name="snow-outline" size={iconSize.sm} color={colors.textTertiary} />
-          {/* A section header labels the card under it; with the fridge empty
-              there is no card, so the same sentence is a status line and is
-              styled as one. Uppercase for a zero state put "NOTHING IN THE
-              FRIDGE" at the same rank as the day headers below it, which is
-              the loudest thing on the screen saying the least. */}
-          <View style={styles.headerCounts}>
-            <FactLines style={live.length > 0 ? styles.headerText : styles.headerStatus} facts={fridgeFacts(leftovers)} />
+          {live.length > 0 && <Text style={styles.headerText}>Leftovers</Text>}
+          <View style={styles.headerFacts}>
+            <FactLines style={styles.headerStatus} facts={fridgeFacts(leftovers)} />
           </View>
         </View>
         <View style={styles.headerActions}>
@@ -408,12 +406,8 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     paddingTop: spacing.xs,
     paddingBottom: spacing.xs,
   },
-  headerLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-  },
-  headerCounts: { flexShrink: 1 },
+  headerLeft: { flex: 1, minWidth: 0 },
+  headerFacts: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.smd },
   // Both of the card's own actions, in its header rather than on a row of
   // their own below it: History used to be a lone pill under the card, which
   // on an empty fridge left a caption, a button and a pill on three separate
@@ -423,17 +417,8 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     alignItems: 'center',
     gap: spacing.md,
   },
-  headerText: {
-    color: colors.textSecondary,
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
-  },
-  headerStatus: {
-    color: colors.textTertiary,
-    fontSize: font.sm,
-  },
+  headerText: { ...sectionHead(colors) },
+  headerStatus: { ...rowMeta(colors) },
   card: {
     backgroundColor: colors.bgSecondary,
     // radius.md, matching a day's card rather than the larger corner this had:

@@ -67,6 +67,7 @@ import { useKeyboardInsetScroll } from '../hooks/useKeyboardInsetScroll';
 import { useKeyboardLift } from '../hooks/useKeyboardLift';
 import { useColors } from '../theme/ThemeContext';
 import { font, fontWeight, iconSize, interaction, lineHeight, radius, shadow, spacing, type Colors } from '../theme';
+import { fieldLabel as fieldLabelText, sectionHead } from '../theme/textStyles';
 import { confirmDiscardWorkout } from '../utils/confirmDiscardWorkout';
 import { haptics } from '../utils/haptics';
 import { animateLayout } from '../utils/layoutAnimation';
@@ -1024,7 +1025,7 @@ export function WorkoutModeScreen() {
               >
                 <Ionicons name="ellipsis-horizontal" size={iconSize.md} color={colors.textSecondary} />
               </PressableScale>
-              <SheetHeaderButton filled label="Finish" onPress={() => { if (plan.loggedCount > 0) haptics.chainFinish(); else haptics.tap(); Keyboard.dismiss(); setFinishing(true); }} />
+              <SheetHeaderButton label="Finish" onPress={() => { if (plan.loggedCount > 0) haptics.chainFinish(); else haptics.tap(); Keyboard.dismiss(); setFinishing(true); }} />
             </View>
           )}
         </View>
@@ -2443,11 +2444,14 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   cardSupersetJoinedBottom: { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },
   supersetTag: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginBottom: spacing.xs },
   supersetTagText: {
-    color: colors.accent, fontSize: font.xs, fontWeight: fontWeight.semibold, textTransform: 'uppercase', letterSpacing: 0.8,
+    color: colors.accent,
+    fontSize: font.xs,
+    fontWeight: fontWeight.semibold,
   },
   reorderHint: {
-    color: colors.textSecondary, fontSize: font.xs, fontWeight: fontWeight.semibold, textTransform: 'uppercase',
-    letterSpacing: 0.8, marginHorizontal: spacing.xs, marginBottom: spacing.sm,
+    ...fieldLabelText(colors),
+    marginHorizontal: spacing.xs,
+    marginBottom: spacing.sm,
   },
   reorderCard: { backgroundColor: colors.bgSecondary, borderRadius: radius.md, overflow: 'hidden' },
   reorderRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.smd, paddingHorizontal: spacing.md, paddingVertical: spacing.smd, backgroundColor: colors.bgSecondary },
@@ -2457,7 +2461,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   reorderName: { color: colors.text, fontSize: font.lg, fontWeight: fontWeight.semibold },
   reorderDetail: { color: colors.textSecondary, fontSize: font.sm },
   reorderDot: { width: 14, height: 14, borderRadius: 4, borderWidth: 2, borderColor: colors.controlBorder },
-  reorderDotDone: { backgroundColor: colors.done, borderColor: colors.done },
+  reorderDotDone: { backgroundColor: colors.done, borderColor: colors.doneEdge },
   exHead: { paddingHorizontal: spacing.md, paddingTop: spacing.md, paddingBottom: spacing.xs },
   // Collapsed, the summary line is the last thing in the card, so the bottom padding matches the top.
   exHeadCollapsed: { paddingBottom: spacing.md },
@@ -2469,10 +2473,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   exActions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.smd },
   noteCard: { marginTop: spacing.smd, borderRadius: radius.sm, backgroundColor: colors.bgTertiary, overflow: 'hidden' },
   noteRow: { padding: spacing.smd, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.separator },
-  noteLabel: {
-    color: colors.textSecondary, fontSize: font.xs, fontWeight: fontWeight.semibold, textTransform: 'uppercase',
-    letterSpacing: 0.8, marginBottom: spacing.xxs,
-  },
+  noteLabel: { ...fieldLabelText(colors), marginBottom: spacing.xxs },
   noteLabelLast: { color: colors.warningText },
   lastGymLine: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingHorizontal: spacing.smd, paddingTop: spacing.sm },
   lastGymText: { flex: 1, color: colors.textSecondary, fontSize: font.xs },
@@ -2503,18 +2504,20 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   suggestText: { color: colors.text, fontSize: font.sm },
   suggestHead: { fontWeight: fontWeight.semibold },
   goalRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.smd },
-  goalKey: { width: 76, color: colors.textSecondary, fontSize: font.xxs, fontWeight: fontWeight.semibold, letterSpacing: 0.8, textTransform: 'uppercase' },
+  goalKey: { width: 76, color: colors.textSecondary, fontSize: font.xxs, fontWeight: fontWeight.semibold },
   goalChips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xsm, flex: 1 },
   goalChip: { flexDirection: 'row', alignItems: 'center', gap: spacing.xxs, minWidth: 28, justifyContent: 'center', paddingHorizontal: spacing.sm, paddingVertical: spacing.xs, borderRadius: radius.sm, backgroundColor: colors.bgQuaternary },
-  goalChipShort: { backgroundColor: 'transparent', borderWidth: 1.5, borderColor: colors.done },
+  goalChipShort: { backgroundColor: 'transparent', borderWidth: 1.5, borderColor: colors.doneEdge },
   goalChipMissing: { backgroundColor: 'transparent', borderWidth: 1, borderStyle: 'dashed', borderColor: colors.textSecondary },
   goalChipText: { color: colors.text, fontSize: font.sm, fontWeight: fontWeight.semibold },
   goalChipTextMissing: { color: colors.textSecondary, fontWeight: fontWeight.regular },
-  goalCheck: { color: colors.done },
+  goalCheck: { color: colors.text },
   suggestActions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   setHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.md, paddingTop: spacing.smd, paddingBottom: spacing.xsm },
   headCell: {
-    color: colors.textSecondary, fontSize: font.xxs, fontWeight: fontWeight.semibold, letterSpacing: 0.8, textTransform: 'uppercase',
+    color: colors.textSecondary,
+    fontSize: font.xxs,
+    fontWeight: fontWeight.semibold,
   },
   colSet: { width: SET_COL_WIDTH, textAlign: 'center' },
   colPrev: { flex: 1 },
@@ -2546,11 +2549,12 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     width: 24, height: 24, borderRadius: 8, borderWidth: 1.5, borderColor: colors.controlBorder,
     alignItems: 'center', justifyContent: 'center',
   },
-  checkDone: { backgroundColor: colors.done, borderColor: colors.done },
+  checkDone: { backgroundColor: colors.done, borderColor: colors.doneEdge },
   kindLabel: {
-    color: colors.textSecondary, fontSize: font.xs, fontWeight: fontWeight.semibold,
-    textTransform: 'uppercase', letterSpacing: 0.8,
-    paddingHorizontal: spacing.md, paddingTop: spacing.smd, paddingBottom: spacing.xsm,
+    ...fieldLabelText(colors),
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.smd,
+    paddingBottom: spacing.xsm,
   },
   kindRow: {
     flexDirection: 'row', alignItems: 'flex-start', gap: spacing.smd,
@@ -2571,8 +2575,9 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.separator,
   },
   groupLabel: {
-    color: colors.textSecondary, fontSize: font.xs, fontWeight: fontWeight.semibold, textTransform: 'uppercase',
-    letterSpacing: 0.8, marginTop: spacing.lg, marginBottom: spacing.sm, marginHorizontal: spacing.xs,
+    ...sectionHead(colors),
+    marginTop: spacing.lg,
+    marginBottom: spacing.sm,
   },
   addExercise: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.md },
   footer: {

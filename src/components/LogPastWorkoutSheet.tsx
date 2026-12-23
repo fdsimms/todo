@@ -23,7 +23,7 @@ import { useTextScale } from '../hooks/useTextScale';
 import type { WorkoutSet } from '../types';
 import { useColors } from '../theme/ThemeContext';
 import { font, fontWeight, interaction, radius, spacing, type Colors } from '../theme';
-import { disclosureValue } from '../theme/textStyles';
+import { disclosureValue, sheetHead } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { applyTargets, applyToAllLabel } from '../utils/applyToAll';
 import { clearApplyOffer, setApplyOffer } from '../utils/applyToAllOffer';
@@ -516,8 +516,9 @@ const makeStyles = (colors: Colors, textScale: number) => StyleSheet.create({
   flex: { flex: 1 },
   scroll: { paddingHorizontal: spacing.md, paddingTop: spacing.xs, paddingBottom: spacing.xl },
   groupLabel: {
-    color: colors.textSecondary, fontSize: font.xs, fontWeight: fontWeight.semibold, textTransform: 'uppercase',
-    letterSpacing: 0.8, marginTop: spacing.lg, marginBottom: spacing.sm, marginHorizontal: spacing.xs,
+    ...sheetHead(colors),
+    marginTop: spacing.lg,
+    marginBottom: spacing.sm,
   },
   card: { backgroundColor: colors.bgSecondary, borderRadius: radius.md, overflow: 'hidden' },
   titleInput: { color: colors.text, fontSize: font.md, paddingHorizontal: spacing.md, paddingVertical: spacing.smd, minHeight: 48 },
@@ -543,8 +544,10 @@ const makeStyles = (colors: Colors, textScale: number) => StyleSheet.create({
   exerciseName: { flex: 1, color: colors.text, fontSize: font.md, fontWeight: fontWeight.semibold },
   tableHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.md, paddingBottom: spacing.xsm },
   headCell: {
-    color: colors.textSecondary, fontSize: font.xxs, fontWeight: fontWeight.semibold, letterSpacing: 0.8,
-    textTransform: 'uppercase', textAlign: 'center',
+    color: colors.textSecondary,
+    fontSize: font.xxs,
+    fontWeight: fontWeight.semibold,
+    textAlign: 'center',
   },
   // Alignment columns, so they grow with the text they hold (see textScale in src/theme/index.ts).
   colSet: { width: 28 * textScale, alignItems: 'center' },

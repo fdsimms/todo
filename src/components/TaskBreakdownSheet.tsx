@@ -11,7 +11,8 @@ import {
 import { SheetModal } from './SheetModal';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useColors } from '../theme/ThemeContext';
-import { spacing, radius, font, fontWeight, lineHeight, interaction, type Colors } from '../theme';
+import { spacing, radius, font, lineHeight, interaction, type Colors } from '../theme';
+import { fieldLabel } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { confirmDiscard } from '../utils/confirmDiscard';
 import { useTaskStore } from '../store/useTaskStore';
@@ -315,7 +316,7 @@ export function TaskBreakdownSheet({ visible, taskId, manual = false, onClose }:
           </View>
 
           {manual ? null : (<>
-          <Text style={styles.label}>WHAT THIS TASK MEANS</Text>
+          <Text style={styles.label}>What this task means</Text>
           <TextField
             style={[styles.input, styles.contextInput]}
             value={context}
@@ -362,9 +363,8 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   },
   row: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
-    backgroundColor: colors.bgSecondary,
-    marginHorizontal: spacing.md, marginVertical: spacing.xxs,
-    borderRadius: radius.md, paddingHorizontal: spacing.md, paddingVertical: spacing.md,
+    backgroundColor: colors.bg,
+    paddingHorizontal: spacing.md, paddingVertical: spacing.md,
   },
   rowRejected: { opacity: 0.55 },
   rowIndex: {
@@ -385,8 +385,10 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   addInput: { flex: 1 },
   contextInput: { marginHorizontal: spacing.md, minHeight: 72, textAlignVertical: 'top' },
   label: {
-    color: colors.textSecondary, fontSize: font.xs, fontWeight: fontWeight.semibold, letterSpacing: 0.8,
-    paddingHorizontal: spacing.md, marginTop: spacing.lg, marginBottom: spacing.xs,
+    ...fieldLabel(colors),
+    paddingHorizontal: spacing.md,
+    marginTop: spacing.lg,
+    marginBottom: spacing.xs,
   },
   hint: {
     color: colors.textSecondary, fontSize: font.sm, lineHeight: lineHeight.sm,

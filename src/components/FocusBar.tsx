@@ -4,7 +4,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme/ThemeContext';
 import { useBottomBarHeight } from '../hooks/useBottomBarHeight';
-import { FAB_SIZE } from './Fab';
+import { FAB_SIZE, useFabBesideBars } from './Fab';
 import { border, font, fontWeight, iconSize, interaction, radius, spacing, type Colors } from '../theme';
 import { PressableScale } from './PressableScale';
 import { haptics } from '../utils/haptics';
@@ -24,7 +24,6 @@ import { useTaskStore } from '../store/useTaskStore';
 import { useRecipeStore } from '../store/useRecipeStore';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { useBulkBarPresenceStore } from '../store/useBulkBarPresenceStore';
-import { useFabPresenceStore } from '../store/useFabPresenceStore';
 import { useFloatingBarStore } from '../store/useFloatingBarStore';
 import { useFocusedRouteStore } from '../store/useFocusedRouteStore';
 import { isCookTimerRunning } from '../utils/recipeTimer';
@@ -102,7 +101,7 @@ export function FocusBar({ onOpen, floating = false, lifted = false }: Props) {
 
   // Just above the tab bar like CookingBar, stopping short of the add button's
   // corner when the screen has one, and one bar higher while CookingBar shows.
-  const fabShown = useFabPresenceStore(s => s.count > 0);
+  const fabShown = useFabBesideBars();
   const fabHand = useSettingsStore(s => s.fabHand);
   // CookingBar centers on the add button when there is one, which sits higher.
   const liftStep = FLOATING_BAR_STEP + (fabShown ? FAB_CENTERED_RISE : 0);

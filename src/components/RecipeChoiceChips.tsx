@@ -4,6 +4,7 @@ import type { ChoiceGroup } from '../utils/recipeComponents';
 import { useColors } from '../theme/ThemeContext';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { spacing, radius, font, fontWeight, iconSize, interaction, type Colors } from '../theme';
+import { sheetHead } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { HelpText } from './HelpText';
 
@@ -97,13 +98,7 @@ function makeStyles(colors: Colors) {
       gap: spacing.xsm,
     },
     prompt: { color: colors.text, fontSize: font.md, fontWeight: fontWeight.medium },
-    sectionLabel: {
-      color: colors.textSecondary,
-      fontSize: font.xs,
-      fontWeight: fontWeight.semibold,
-      letterSpacing: 0.8,
-      textTransform: 'uppercase',
-    },
+    sectionLabel: { ...sheetHead(colors) },
     labelRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xsm },
     labelText: { flexShrink: 1 },
     chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },

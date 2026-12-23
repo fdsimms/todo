@@ -5,6 +5,7 @@ import { SheetHeader } from './SheetHeader';
 import { SheetHeaderButton } from './SheetHeaderButton';
 import { useColors } from '../theme/ThemeContext';
 import { spacing, radius, font, fontWeight, type Colors } from '../theme';
+import { sheetHead } from '../theme/textStyles';
 import { QUICK_ADD_PHRASES } from '../utils/quickAddPhrases';
 import { BUTTON_LABEL } from '../copy/shared';
 
@@ -43,7 +44,7 @@ export function QuickAddPhrasesSheet({ visible, onClose, onDismiss }: Props) {
         <ScrollView contentContainerStyle={styles.content}>
           {QUICK_ADD_PHRASES.map(section => (
             <View key={section.title}>
-              <Text style={styles.sectionTitle}>{section.title.toUpperCase()}</Text>
+              <Text style={styles.sectionTitle}>{section.title}</Text>
               <View style={styles.card}>
                 {section.phrases.map((phrase, i) => (
                   <View
@@ -69,13 +70,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   headerSpacer: { minWidth: 56 },
   content: { padding: spacing.md, paddingBottom: spacing.xl },
-  sectionTitle: {
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    color: colors.textSecondary,
-    letterSpacing: 0.8,
-    marginBottom: spacing.sm,
-  },
+  sectionTitle: { ...sheetHead(colors), marginBottom: spacing.sm },
   card: { backgroundColor: colors.bgSecondary, borderRadius: radius.md, marginBottom: spacing.lg },
   row: { paddingHorizontal: spacing.md, paddingVertical: spacing.smd },
   rowDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.separator },

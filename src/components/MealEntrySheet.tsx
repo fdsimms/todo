@@ -27,6 +27,7 @@ import type { MealPlanEntry, MealSlot } from '../types';
 import { MEAL_SLOTS, RECIPE_NAME_MAX_LENGTH } from '../types';
 import { useColors, useTheme } from '../theme/ThemeContext';
 import { spacing, radius, font, fontWeight, border, interaction, iconSize, sheetBottomInset, type Colors } from '../theme';
+import { fieldLabel } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { DayChipRow } from './DayChipRow';
 import { SegmentedControl } from './SegmentedControl';
@@ -960,11 +961,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     minHeight: 28,
   },
   label: {
-    color: colors.textSecondary,
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
+    ...fieldLabel(colors),
     paddingHorizontal: spacing.md,
     paddingTop: spacing.md,
     paddingBottom: spacing.sm,

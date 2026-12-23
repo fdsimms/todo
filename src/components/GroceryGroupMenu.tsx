@@ -4,6 +4,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { CardSheet, useCardSheet, type CardAnchor } from './CardSheet';
 import { useColors } from '../theme/ThemeContext';
 import { spacing, font, fontWeight, border, interaction, type Colors } from '../theme';
+import { fieldLabel } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import type { GroceryGroupBy } from '../types';
 
@@ -83,9 +84,10 @@ export function GroceryGroupMenu({ visible, onClose, value, onChange, storeDisab
 
 const makeStyles = (colors: Colors) => StyleSheet.create({
   label: {
-    color: colors.textSecondary, fontSize: font.xs, fontWeight: fontWeight.semibold,
-    textTransform: 'uppercase', letterSpacing: 0.8,
-    paddingHorizontal: spacing.md, paddingTop: spacing.smd, paddingBottom: spacing.xsm,
+    ...fieldLabel(colors),
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.smd,
+    paddingBottom: spacing.xsm,
   },
   sep: { height: border.hairline, backgroundColor: colors.separator, marginLeft: spacing.md },
   row: {

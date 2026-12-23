@@ -1,7 +1,9 @@
 import React from 'react';
 import { View, StyleSheet } from 'react-native';
-import { spacing } from '../theme';
+import { listRow, spacing } from '../theme';
+import { useColors } from '../theme/ThemeContext';
 import { AnimatedCollapsible } from './AnimatedCollapsible';
+import { SpotlightScrim } from './SpotlightOverlay';
 
 interface Props {
   expanded: boolean;
@@ -9,8 +11,8 @@ interface Props {
   hasChildren: boolean;
   /**
    * Set while a child row is being dragged, so the floating card that stands
-   * in for it can be pulled out of the stack without the tray slicing it in
-   * half at its edge. See AnimatedCollapsible's `clip`.
+   * in for it can be pulled out of the stack without being sliced in half at
+   * its edge. See AnimatedCollapsible's `clip`.
    */
   dragging?: boolean;
   children: React.ReactNode;
@@ -19,14 +21,11 @@ interface Props {
 /**
  * The children of a stack, and the collapse animation over them.
  *
- * **There is no rail.** A hairline used to hang from the centre of the
- * header's glyph and run down the left of these rows, because back when the
- * header was itself a card, nothing but indentation said the rows below it
- * belonged to it — and indentation alone is ambiguous when a stack is the last
- * thing in a category. `TaskGroupTray` answers that question outright now: the
- * rows and their header are inside one region with a visible edge, so a line
- * pointing at the relationship is redundant, and it was drawn against the side
- * of a card the header no longer has.
+ * What says these rows belong to the stack above is the indent (`TaskItem`'s
+ * `indented`, which starts a row's checkbox where the stack's title does) and
+ * the rail down their left, from under the stack's icon. Both, because
+ * indentation alone is ambiguous when a stack is the last thing in a category:
+ * the rail's end is where the stack ends.
  *
  * **Deliberately not memoized, unlike TaskGroupHeader beside it** — not an
  * oversight, and a `React.memo` here would be worse than nothing because it
@@ -50,19 +49,36 @@ export function TaskGroupBody({ expanded, hasChildren, dragging = false, childre
   return (
     // Lazy: a collapsed stack builds none of its rows until it is first opened.
     <AnimatedCollapsible expanded={expanded} clip={!dragging} lazy>
-      <View style={styles.content}>{hasChildren && children}</View>
+      <View>
+        {hasChildren && <StackRail />}
+        {hasChildren && children}
+      </View>
     </AnimatedCollapsible>
   );
 }
 
+/** The line down the left of rows that belong to the one above them. Its parent is the rows' own box. */
+export function StackRail() {
+  const colors = useColors();
+  return (
+    <View style={[styles.rail, { backgroundColor: colors.separator }]} pointerEvents="none">
+      <SpotlightScrim />
+    </View>
+  );
+}
+
+const RAIL_WIDTH = 2;
+
 const styles = StyleSheet.create({
-  // The tray's vertical padding, kept on this side of the collapse so it
-  // folds away with the children — a collapsed stack should be a tray the
-  // height of its header, not one with an empty band under it. The top gap is
-  // the smaller of the two: the header is a caption for these rows, so it
-  // wants to sit nearer them than the tray's floor does.
-  content: {
-    paddingTop: spacing.xs,
-    paddingBottom: spacing.sm,
+  // Under the middle of the stack's icon, and short of the rows' own padding at
+  // each end so it doesn't touch the icon above or the next row below.
+  rail: {
+    position: 'absolute',
+    left: spacing.md + (listRow.checkbox - RAIL_WIDTH) / 2,
+    width: RAIL_WIDTH,
+    top: 0,
+    bottom: listRow.padY,
+    borderRadius: RAIL_WIDTH / 2,
+    overflow: 'hidden',
   },
 });

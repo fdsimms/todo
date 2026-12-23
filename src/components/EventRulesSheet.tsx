@@ -6,7 +6,8 @@ import { useCalendarStore } from '../store/useCalendarStore';
 import { useDemoStore } from '../store/useDemoStore';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { useColors } from '../theme/ThemeContext';
-import { font, fontWeight, spacing, type Colors } from '../theme';
+import { font, spacing, type Colors } from '../theme';
+import { fieldLabel } from '../theme/textStyles';
 import { generateId } from '../utils/id';
 import {
   EVENT_LEAD_DAYS_MAX,
@@ -208,13 +209,7 @@ export function EventRulesSheet({ visible, onClose }: Props) {
 function makeStyles(colors: Colors) {
   return StyleSheet.create({
     hint: { color: colors.textSecondary, fontSize: font.xs, marginTop: spacing.xs },
-    editorLabel: {
-      color: colors.textSecondary,
-      fontSize: font.xs,
-      fontWeight: fontWeight.semibold,
-      textTransform: 'uppercase',
-      letterSpacing: 0.8,
-    },
+    editorLabel: { ...fieldLabel(colors) },
     editorLabelSpaced: { marginTop: spacing.sm },
     stepperRow: { marginTop: spacing.xs, alignSelf: 'flex-start' },
   });

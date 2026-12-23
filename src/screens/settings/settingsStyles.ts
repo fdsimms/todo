@@ -1,6 +1,6 @@
 import { StyleSheet } from 'react-native';
 import { spacing, radius, font, fontWeight, border, type Colors } from '../../theme';
-import { disclosureValue } from '../../theme/textStyles';
+import { disclosureValue, fieldLabel, rowRun, sectionHead } from '../../theme/textStyles';
 
 /**
  * One stylesheet for every settings group, so eight files can't drift apart on
@@ -9,30 +9,24 @@ import { disclosureValue } from '../../theme/textStyles';
 export const makeSettingsStyles = (colors: Colors) => StyleSheet.create({
   section: { paddingHorizontal: spacing.md, marginTop: spacing.xl },
   sectionLabel: {
-    color: colors.textSecondary, fontSize: font.xs, fontWeight: fontWeight.semibold,
-    textTransform: 'uppercase', letterSpacing: 0.8,
-    marginBottom: spacing.sm, paddingHorizontal: spacing.sm,
+    ...sectionHead(colors),
+    marginBottom: spacing.sm,
   },
   // The label with a help button at its end (`SettingsSection`'s `explain`).
   // Same type as `sectionLabel`; the row takes over its bottom margin.
   sectionLabelRow: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    marginBottom: spacing.sm, paddingHorizontal: spacing.sm,
+    marginBottom: spacing.sm,
   },
-  sectionLabelInRow: {
-    color: colors.textSecondary, fontSize: font.xs, fontWeight: fontWeight.semibold,
-    textTransform: 'uppercase', letterSpacing: 0.8,
-  },
+  sectionLabelInRow: { ...sectionHead(colors) },
   explainCard: { padding: spacing.md },
   explainTitle: { color: colors.text, fontSize: font.md, fontWeight: fontWeight.semibold, marginBottom: spacing.sm },
   explainBody: { color: colors.textSecondary, fontSize: font.sm, lineHeight: 19 },
   explainBodyNext: { marginTop: spacing.sm },
-  card: {
-    backgroundColor: colors.bgSecondary, borderRadius: radius.md, overflow: 'hidden',
-  },
+  card: { ...rowRun(spacing.md) },
   sectionFooter: {
     color: colors.textSecondary, fontSize: font.sm,
-    paddingHorizontal: spacing.sm, marginTop: spacing.sm, lineHeight: 19,
+    marginTop: spacing.sm, lineHeight: 19,
     marginBottom: spacing.sm,
   },
 
@@ -66,10 +60,7 @@ export const makeSettingsStyles = (colors: Colors) => StyleSheet.create({
   // not a set of controls.
   simpleList: { paddingHorizontal: spacing.md, paddingBottom: spacing.md },
   simpleArea: { marginTop: spacing.md },
-  simpleAreaLabel: {
-    color: colors.textSecondary, fontSize: font.xs, fontWeight: fontWeight.semibold,
-    textTransform: 'uppercase', letterSpacing: 0.8,
-  },
+  simpleAreaLabel: { ...sectionHead(colors) },
   simpleAreaFeatures: {
     color: colors.textSecondary, fontSize: font.sm, lineHeight: 19, marginTop: spacing.xs,
   },
@@ -83,9 +74,10 @@ export const makeSettingsStyles = (colors: Colors) => StyleSheet.create({
   pillGroupRow: { paddingHorizontal: spacing.sm, paddingBottom: spacing.sm },
   // A small heading over one of several pill groups in the same row.
   pillGroupHeading: {
-    color: colors.textSecondary, fontSize: font.xs, fontWeight: fontWeight.semibold,
-    textTransform: 'uppercase', letterSpacing: 0.8,
-    marginTop: spacing.md, marginBottom: spacing.sm, paddingHorizontal: spacing.md,
+    ...fieldLabel(colors),
+    marginTop: spacing.md,
+    marginBottom: spacing.sm,
+    paddingHorizontal: spacing.md,
   },
   // The pills under one of those headings: inset to the heading's own edge so
   // the two line up, with room below before the next group or row.
@@ -115,7 +107,7 @@ export const makeSettingsStyles = (colors: Colors) => StyleSheet.create({
   },
   // Border is the cue that survives grayscale accessibility mode — the tinted
   // background alone is barely distinguishable from bgTertiary once hue drops out.
-  pillActive: { backgroundColor: colors.accent + '22', borderColor: colors.accent },
+  pillActive: { backgroundColor: colors.accentTint + '22', borderColor: colors.accent },
   pillText: { color: colors.text, fontSize: font.sm, fontWeight: fontWeight.medium },
   pillTextActive: { color: colors.accent, fontWeight: fontWeight.semibold },
 

@@ -57,6 +57,6 @@ const makeStyles = (colors: Colors, size: number) => StyleSheet.create({
   },
   boxDone: {
     backgroundColor: colors.done,
-    borderColor: colors.done,
+    borderColor: colors.doneEdge,
   },
 });

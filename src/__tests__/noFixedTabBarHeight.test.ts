@@ -4,8 +4,9 @@
  * On a wide window the sidebar replaces the tab bar and nothing is drawn at the
  * bottom edge, so anything floated a bar's height above it hangs in the air.
  * `useBottomBarHeight` is the same number that is zero while the sidebar shows;
- * the constant is for it, and for the one place that sizes the bar's own glass
- * capsule (`AppNavigator`). Inside the tab navigator `useBottomTabBarHeight` is
+ * the constant is for it, and for the two places that size the bar itself: its
+ * own background (`AppTabBar`) and the end of it the add button sits in, which
+ * is drawn only while there is a bar (`Fab`). Inside the tab navigator `useBottomTabBarHeight` is
  * already right, since `HiddenTabBar` reports the real footprint.
  *
  * Source text rather than the module graph, as `noRawModal.test.ts` does: there
@@ -21,7 +22,8 @@ const SRC = join(__dirname, '..');
 const ALLOWED = new Set([
   join('utils', 'frameWidth.ts'),
   join('hooks', 'useBottomBarHeight.ts'),
-  join('navigation', 'AppNavigator.tsx'),
+  join('navigation', 'AppTabBar.tsx'),
+  join('components', 'Fab.tsx'),
 ]);
 
 describe('TAB_BAR_HEIGHT', () => {

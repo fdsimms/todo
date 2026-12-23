@@ -52,7 +52,8 @@ import { EditorSheet } from './EditorSheet';
 import { CountStepper } from './CountStepper';
 import { SegmentedControl, type SegmentOption } from './SegmentedControl';
 import { useColors } from '../theme/ThemeContext';
-import { spacing, radius, font, fontWeight, interaction, type Colors } from '../theme';
+import { spacing, font, lineHeight, fontWeight, interaction, type Colors } from '../theme';
+import { editorTitle, rowRun, sectionHead } from '../theme/textStyles';
 import { dayKeyOf, dayKeyToDate, formatDeadlineDate } from '../utils/dateUtils';
 import { addDays } from 'date-fns/addDays';
 import { differenceInCalendarDays } from 'date-fns/differenceInCalendarDays';
@@ -665,7 +666,6 @@ export function ProjectEditor({ visible, project: liveProject, isNew, onClose }:
         // Delete moved down to the actions at the bottom to make room.
         <SheetHeader
           bare
-          title={isNew ? 'New project' : 'Edit project'}
           left={<SheetHeaderButton label={BUTTON_LABEL.cancel} role="cancel" onPress={handleCancel} />}
           right={<SheetHeaderButton label={BUTTON_LABEL.done} onPress={() => saveAndClose()} />}
         />
@@ -771,23 +771,21 @@ export function ProjectEditor({ visible, project: liveProject, isNew, onClose }:
         // naming it is the one thing it can't be saved without.
         autoFocus={isNew && !project.title}
       />
-      <View style={styles.notesCard}>
-        <TextField
-          // An empty field is always the minimum height. The measured height is
-          // reported while the sheet is still opening, before the field has its
-          // final width, and once a large figure lands nothing brings it back
-          // down, so an empty notes box opened at 120 and then grew to ~280.
-          style={[styles.notesInput, { height: notes ? Math.max(styles.notesInput.minHeight, notesHeight) : styles.notesInput.minHeight }]}
-          value={notes}
-          onChangeText={setNotes}
-          onContentSizeChange={e => setNotesHeight(Math.ceil(e.nativeEvent.contentSize.height))}
-          placeholder="Notes"
-          placeholderTextColor={colors.textTertiary}
-          multiline
-          scrollEnabled={false}
-          textAlignVertical="top"
-        />
-      </View>
+      <TextField
+        // An empty field is always the minimum height. The measured height is
+        // reported while the sheet is still opening, before the field has its
+        // final width, and once a large figure lands nothing brings it back
+        // down, so an empty notes box opened at 120 and then grew to ~280.
+        style={[styles.notesInput, { height: notes ? Math.max(styles.notesInput.minHeight, notesHeight) : styles.notesInput.minHeight }]}
+        value={notes}
+        onChangeText={setNotes}
+        onContentSizeChange={e => setNotesHeight(Math.ceil(e.nativeEvent.contentSize.height))}
+        placeholder="Notes"
+        placeholderTextColor={colors.textTertiary}
+        multiline
+        scrollEnabled={false}
+        textAlignVertical="top"
+      />
 
       {/* The same card order every other editor follows (Schedule, Organize,
           then the rarely-changed rows), under the same uppercase labels. This
@@ -804,6 +802,7 @@ export function ProjectEditor({ visible, project: liveProject, isNew, onClose }:
           onPress={() => setShowEventPicker(true)}
           onClear={eventDate ? () => setEventDate(null) : undefined}
         />
+        <View style={styles.sepIcon} />
         <EditorRow
           icon="flag-outline"
           label="Deadline"
@@ -843,6 +842,7 @@ export function ProjectEditor({ visible, project: liveProject, isNew, onClose }:
           onPress={() => setPickingAway('start')}
           onClear={awayStart ? () => { setAwayStart(null); setAwayEnd(null); } : undefined}
         />
+        {awayStart && <View style={styles.sepIcon} />}
         {awayStart && (
           <EditorRow
             icon="home-outline"
@@ -1520,17 +1520,12 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   scroll: { flex: 1 },
   scrollContent: { padding: spacing.md, paddingBottom: 120 },
   titleInput: {
-    color: colors.text, fontSize: font.xl, fontWeight: fontWeight.medium,
-    paddingVertical: spacing.sm, minHeight: 44,
-  },
-  notesCard: {
-    backgroundColor: colors.bgSecondary, borderRadius: radius.md,
-    paddingHorizontal: spacing.md, paddingVertical: spacing.smd,
-    marginBottom: spacing.md,
+    ...editorTitle(colors),
+    paddingVertical: spacing.sm, minHeight: 56,
   },
   notesInput: {
-    color: colors.text, fontSize: font.md,
-    padding: 0, minHeight: 120,
+    color: colors.textSecondary, fontSize: font.md,
+    padding: 0, minHeight: 48,
     // No lineHeight on a TextInput. RN maps it onto the iOS paragraph style's
     // minimum/maximum line height with no compensating baseline offset, so the
     // glyphs are drawn a full line height below the top of the line box rather
@@ -1539,11 +1534,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     // empty field looked wrong too. The minHeight above is what keeps the box
     // the size the lineHeight used to imply.
   },
-  card: {
-    backgroundColor: colors.bgSecondary,
-    borderRadius: radius.md,
-    overflow: 'hidden',
-  },
+  card: { ...rowRun(spacing.md) },
   // A second card under the same group label, like the away rows beneath the
   // deadline.
   stackedCard: { marginTop: spacing.md },
@@ -1553,9 +1544,9 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   // cards carry their own horizontal margin, and these sit on the scroll
   // content's padding instead.
   groupLabel: {
-    color: colors.textSecondary, fontSize: font.xs, fontWeight: fontWeight.bold,
-    textTransform: 'uppercase', letterSpacing: 0.8,
-    marginHorizontal: spacing.xs, marginTop: spacing.lg, marginBottom: spacing.xs,
+    ...sectionHead(colors),
+    marginTop: spacing.lg,
+    marginBottom: spacing.xs,
   },
   modeBlock: { marginTop: spacing.md, gap: spacing.sm },
   modeHint: { color: colors.textTertiary, fontSize: font.xs },
@@ -1578,9 +1569,9 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     marginLeft: spacing.md + 18 + spacing.md,
   },
   sectionFooter: {
-    color: colors.textTertiary,
-    fontSize: font.xs,
-    paddingHorizontal: spacing.sm,
+    color: colors.textSecondary,
+    fontSize: font.sm,
+    lineHeight: lineHeight.sm,
     marginTop: spacing.sm,
   },
   // Inside the card, under the dates it is about, with the card's own side padding.
@@ -1616,6 +1607,6 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   // Inside a CollapsibleField, which already supplies the side padding.
   optionRowInset: { paddingHorizontal: 0, paddingBottom: 0, marginTop: spacing.xs },
   optionContent: { flex: 1 },
-  optionLabel: { color: colors.text, fontSize: font.md },
-  optionHint: { color: colors.textTertiary, fontSize: font.xs, marginTop: spacing.xxs },
+  optionLabel: { color: colors.text, fontSize: font.lg },
+  optionHint: { color: colors.textSecondary, fontSize: font.sm, lineHeight: lineHeight.sm, marginTop: 1 },
 });

@@ -52,7 +52,7 @@ import { StepLink } from './StepLink';
 import { StepNote } from './StepNote';
 import { ChainStepNoteSheet } from './ChainStepNoteSheet';
 import { ChainStepLinkSheet } from './ChainStepLinkSheet';
-import { disclosureValue } from '../theme/textStyles';
+import { editorTitle, disclosureValue, fieldLabel, rowRun, sectionHead } from '../theme/textStyles';
 import { RotationWorkoutSheet } from './RotationWorkoutSheet';
 import { RoutineEditorSheet } from './RoutineEditorSheet';
 import { format } from 'date-fns/format';
@@ -65,7 +65,7 @@ import type { Task, Priority, Effort, FollowUpTaskDraft, RecurrenceType, Holiday
 import { PRIORITY_LABELS, TITLE_MAX_LENGTH, HEALTH_WRITABLE_NUTRIENTS, MINERAL_KEYS, VITAMIN_KEYS, LOG_MEAL_SLOTS, LOG_MEAL_SLOT_LABELS } from '../types';
 import { NUTRIENT_LABEL, mlToFlOz, flOzToMl } from '../utils/foodNutrition';
 import { useColors, useTheme } from '../theme/ThemeContext';
-import { spacing, radius, font, border, interaction, animation, checkboxRadius, iconSize, type Colors, textScale } from '../theme';
+import { spacing, radius, font, lineHeight, border, interaction, animation, checkboxRadius, iconSize, type Colors, textScale } from '../theme';
 import { useTextScale } from '../hooks/useTextScale';
 import { haptics } from '../utils/haptics';
 import { runAfterTransition } from '../utils/afterPaint';
@@ -512,10 +512,10 @@ const LOG_HEALTH_VALUE_STEPS: Record<NutrientKey, { step: number; max: number }>
 // names lands in a trailing unlabelled one, so a nutrient added later is
 // offered here rather than silently missing.
 const LOG_NUTRIENT_SECTIONS: Array<{ heading: string; keys: NutrientKey[] }> = [
-  { heading: 'MACROS', keys: ['calorieKcal', 'proteinG', 'carbsG', 'fatG', 'satFatG', 'fiberG', 'sugarG'] },
-  { heading: 'MINERALS', keys: ['sodiumMg', 'calciumMg', 'ironMg', 'potassiumMg', ...MINERAL_KEYS] },
-  { heading: 'VITAMINS', keys: [...VITAMIN_KEYS] },
-  { heading: 'DRINKS', keys: ['caffeineMg', 'waterMl'] },
+  { heading: 'Macros', keys: ['calorieKcal', 'proteinG', 'carbsG', 'fatG', 'satFatG', 'fiberG', 'sugarG'] },
+  { heading: 'Minerals', keys: ['sodiumMg', 'calciumMg', 'ironMg', 'potassiumMg', ...MINERAL_KEYS] },
+  { heading: 'Vitamins', keys: [...VITAMIN_KEYS] },
+  { heading: 'Drinks', keys: ['caffeineMg', 'waterMl'] },
 ];
 const LOG_NUTRIENT_GROUPS: ChoiceGroup[] = (() => {
   const named = new Set(LOG_NUTRIENT_SECTIONS.flatMap(sec => sec.keys));
@@ -4021,7 +4021,6 @@ function TaskEditorSheet({ visible, task: taskProp, initialDraft, onClose, inlin
       header={
         <SheetHeader
           bare
-          title={opensAsListItem ? (task ? 'Edit item' : 'New item') : (task ? 'Edit task' : 'New task')}
           left={<SheetHeaderButton label={BUTTON_LABEL.cancel} role="cancel" onPress={handleCancel} />}
           right={
             <View style={styles.headerRight}>
@@ -4700,7 +4699,7 @@ function TaskEditorSheet({ visible, task: taskProp, initialDraft, onClose, inlin
               >
                 <View style={[styles.subtaskBox, sub.completed && styles.subtaskBoxDone]}>
                   {sub.completed && (
-                    <Ionicons name="checkmark" size={11} color={colors.done} />
+                    <Ionicons name="checkmark" size={11} color={colors.doneMark} />
                   )}
                 </View>
                 </HoverTouchable>
@@ -4762,7 +4761,7 @@ function TaskEditorSheet({ visible, task: taskProp, initialDraft, onClose, inlin
             {/* A "+" in the row checkbox's slot, so the field lines up with
                 the subtasks above it without reading as one more of them. */}
             <View style={styles.subtaskCheck}>
-              <Ionicons name="add" size={SUBTASK_CHECKBOX_SIZE} color={colors.accentText} />
+              <Ionicons name="add" size={SUBTASK_CHECKBOX_SIZE} color={colors.textSecondary} />
             </View>
             <TextField
               ref={newSubtaskInputRef}
@@ -8813,7 +8812,7 @@ function TaskEditorSheet({ visible, task: taskProp, initialDraft, onClose, inlin
                 expanded={fieldOpen('medication')}
                 onToggle={() => toggleField('medication')}
               >
-                <Text style={styles.medicationLabel}>MEDICATION</Text>
+                <Text style={styles.medicationLabel}>Medication</Text>
                 <TextField
                   style={styles.fieldBox}
                   value={medicationName ?? ''}
@@ -8874,7 +8873,7 @@ function TaskEditorSheet({ visible, task: taskProp, initialDraft, onClose, inlin
                   <>
                     {medicationExtras.map((row, index) => (
                       <View key={index} style={styles.medicationExtra}>
-                        <Text style={styles.medicationLabel}>ALSO LOGS</Text>
+                        <Text style={styles.medicationLabel}>Also logs</Text>
                         <View style={styles.medicationExtraName}>
                           <TextField
                             style={[styles.fieldBox, styles.medicationExtraField]}
@@ -9177,16 +9176,15 @@ const makeStyles = (colors: Colors, textScaleFactor = 1) => StyleSheet.create({
   scrollContentMac: { paddingBottom: spacing.xl },
   titleRow: { flexDirection: 'row', alignItems: 'flex-start', paddingLeft: spacing.md },
   // Level with the title's first line: its paddingTop plus half the gap
-  // between the box and one line of font.xl.
-  titleCheckbox: { marginTop: spacing.lg + 5 },
+  // between the box and one line of the title.
+  titleCheckbox: { marginTop: spacing.sm + 9 },
   titleWrap: {
     position: 'relative',
     flex: 1,
   },
   titleInput: {
-    color: colors.text, fontSize: font.xl, fontWeight: '500',
-    paddingHorizontal: spacing.md, paddingTop: spacing.lg, paddingBottom: spacing.md, minHeight: 68,
-    letterSpacing: -0.3,
+    ...editorTitle(colors),
+    paddingHorizontal: spacing.md, paddingTop: spacing.sm, paddingBottom: spacing.sm, minHeight: 56,
     textAlignVertical: 'top',
   },
   // Positioned exactly over the real input; shows the highlighted phrase
@@ -9264,10 +9262,7 @@ const makeStyles = (colors: Colors, textScaleFactor = 1) => StyleSheet.create({
     // the size the lineHeight used to imply.
   },
   cardSection: { paddingHorizontal: spacing.md, paddingVertical: spacing.md },
-  sectionLabel: {
-    color: colors.textSecondary, fontSize: font.xs, fontWeight: '700',
-    textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: spacing.sm,
-  },
+  sectionLabel: { ...sectionHead(colors), marginBottom: spacing.sm },
   tagRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, alignItems: 'center' },
   tagChip: {
     flexDirection: 'row', alignItems: 'center', gap: 4,
@@ -9435,9 +9430,12 @@ const makeStyles = (colors: Colors, textScaleFactor = 1) => StyleSheet.create({
   targetUnitInput: { flex: 1 },
   /** Sits below the medication's name. */
   medicationLabel: {
-    color: colors.textSecondary, fontSize: font.xxs, fontWeight: '700',
-    textTransform: 'uppercase', letterSpacing: 0.8,
-    marginTop: spacing.sm, marginBottom: spacing.xsm, marginLeft: spacing.xxs,
+    color: colors.textSecondary,
+    fontSize: font.xxs,
+    fontWeight: '700',
+    marginTop: spacing.sm,
+    marginBottom: spacing.xsm,
+    marginLeft: spacing.xxs,
   },
   medicationExtra: { gap: spacing.sm, marginTop: spacing.md },
   medicationExtraName: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
@@ -9479,8 +9477,9 @@ const makeStyles = (colors: Colors, textScaleFactor = 1) => StyleSheet.create({
   },
   workoutPicker: { paddingHorizontal: spacing.md, paddingTop: spacing.sm, paddingBottom: spacing.sm },
   workoutGroupLabel: {
-    color: colors.textSecondary, fontSize: font.xs, fontWeight: '700',
-    textTransform: 'uppercase', letterSpacing: 0.8, marginTop: spacing.xs, marginBottom: spacing.sm,
+    ...sectionHead(colors),
+    marginTop: spacing.xs,
+    marginBottom: spacing.sm,
   },
   workoutNewRow: { flexDirection: 'row', marginTop: spacing.smd },
   workoutPickerHint: { color: colors.textTertiary, fontSize: font.xs, marginTop: spacing.xs, marginBottom: spacing.smd },
@@ -9513,17 +9512,14 @@ const makeStyles = (colors: Colors, textScaleFactor = 1) => StyleSheet.create({
     borderBottomWidth: 1, borderBottomColor: colors.accent,
     paddingVertical: 4,
   },
-  optionsCard: {
-    marginHorizontal: spacing.md, marginBottom: spacing.lg,
-    backgroundColor: colors.bgSecondary, borderRadius: radius.md, overflow: 'hidden',
-  },
+  optionsCard: { ...rowRun(), marginBottom: spacing.lg },
   optionRow: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.md,
     paddingHorizontal: spacing.md, paddingVertical: 13,
   },
   optionContent: { flex: 1 },
-  optionLabel: { color: colors.text, fontSize: font.md },
-  optionHint: { color: colors.textSecondary, fontSize: font.xs, marginTop: 1 },
+  optionLabel: { color: colors.text, fontSize: font.lg },
+  optionHint: { color: colors.textSecondary, fontSize: font.sm, lineHeight: lineHeight.sm, marginTop: 1 },
   addedCaption: {
     color: colors.textSecondary, fontSize: font.xs, textAlign: 'center',
     marginTop: spacing.md,
@@ -9619,24 +9615,23 @@ const makeStyles = (colors: Colors, textScaleFactor = 1) => StyleSheet.create({
   },
   subtaskTitleWrapper: { flex: 1 },
   subtaskTitle: {
-    flex: 1, color: colors.text, fontSize: font.md,
+    flex: 1, color: colors.text, fontSize: font.lg,
   },
   subtaskDone: {
     color: colors.textTertiary, textDecorationLine: 'line-through',
   },
   subtaskTitleInput: {
-    flex: 1, color: colors.text, fontSize: font.md,
+    flex: 1, color: colors.text, fontSize: font.lg,
     padding: 0, margin: 0,
     borderBottomWidth: 1, borderBottomColor: colors.accent,
   },
   subtaskDelete: { padding: 4 },
   subtaskInputRow: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
-    paddingVertical: 7,
+    minHeight: 48,
   },
   subtaskInput: {
-    flex: 1, color: colors.text, fontSize: font.md,
-    borderBottomWidth: 1, borderBottomColor: colors.accent,
+    flex: 1, color: colors.text, fontSize: font.lg,
     paddingVertical: spacing.xxs,
   },
   chainHeader: {
@@ -9717,8 +9712,5 @@ const makeStyles = (colors: Colors, textScaleFactor = 1) => StyleSheet.create({
     fontSize: font.md,
     paddingVertical: spacing.xs,
   },
-  chainModeLabel: {
-    color: colors.textSecondary, fontSize: font.xs, fontWeight: '700',
-    textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: spacing.xs,
-  },
+  chainModeLabel: { ...fieldLabel(colors), marginBottom: spacing.xs },
 });

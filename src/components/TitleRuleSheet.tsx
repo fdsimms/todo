@@ -5,7 +5,8 @@ import type { Effort, Priority, TitleRule, TitleRuleMatch } from '../types';
 import { PRIORITY_LABELS } from '../types';
 import { effortTimeLabel } from '../utils/effort';
 import { useColors } from '../theme/ThemeContext';
-import { spacing, radius, font, interaction, type Colors } from '../theme';
+import { spacing, radius, font, lineHeight, interaction, type Colors } from '../theme';
+import { sheetHead } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { tagColor } from '../utils/tagColor';
 import { categoryLabel } from '../utils/categoryLabel';
@@ -574,9 +575,9 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   scroll: { flex: 1 },
   scrollContent: { paddingTop: spacing.md, paddingBottom: 120 },
   groupLabel: {
-    color: colors.textSecondary, fontSize: font.xs, fontWeight: '700',
-    textTransform: 'uppercase', letterSpacing: 0.8,
-    marginHorizontal: spacing.md + spacing.xs, marginBottom: spacing.xs,
+    ...sheetHead(colors),
+    marginHorizontal: spacing.md,
+    marginBottom: spacing.xs,
   },
   sectionCard: {
     marginHorizontal: spacing.md, marginBottom: spacing.lg,
@@ -588,7 +589,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   keywordChip: {
     flexDirection: 'row', alignItems: 'center', gap: 4,
     paddingHorizontal: 10, paddingVertical: 5,
-    borderRadius: radius.full, backgroundColor: colors.accent + '22',
+    borderRadius: radius.full, backgroundColor: colors.accentTint + '22',
   },
   keywordChipText: { color: colors.accent, fontSize: font.sm, fontWeight: '500' },
   keywordInput: {
@@ -651,8 +652,8 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     paddingHorizontal: spacing.md, paddingVertical: 13,
   },
   optionContent: { flex: 1 },
-  optionLabel: { color: colors.text, fontSize: font.md },
-  optionHint: { color: colors.textSecondary, fontSize: font.xs, marginTop: 1 },
+  optionLabel: { color: colors.text, fontSize: font.lg },
+  optionHint: { color: colors.textSecondary, fontSize: font.sm, lineHeight: lineHeight.sm, marginTop: 1 },
   blockedNote: {
     color: colors.textTertiary, fontSize: font.xs,
     marginHorizontal: spacing.md + spacing.xs, marginBottom: spacing.lg,

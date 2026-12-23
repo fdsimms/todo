@@ -19,7 +19,7 @@ import { format } from 'date-fns/format';
 import { isSameWeek } from 'date-fns/isSameWeek';
 import { isBefore } from 'date-fns/isBefore';
 import { MEAL_SLOTS, type FoodLogEntry, type Leftover, type MealPlanEntry, type MealSlot, type Recipe, type RecipeOverride, type WeekPoolEntry } from '../types';
-import { ScreenHeader, type ScreenHeaderAction } from '../components/ScreenHeader';
+import { HeaderFact, ScreenHeader, type ScreenHeaderAction } from '../components/ScreenHeader';
 import { ScreenSettingsSheet } from '../components/ScreenSettingsSheet';
 import { useScreenSettings, withScreenSettings } from '../hooks/useScreenSettings';
 import { HubPills } from '../components/HubPills';
@@ -91,6 +91,7 @@ import { sameEntries, useFoodLogStore } from '../store/useFoodLogStore';
 import { useFocusRefreshedRead } from '../hooks/useFocusRefreshedRead';
 import { useColors } from '../theme/ThemeContext';
 import { spacing, font, fontWeight, lineHeight, radius, border, animation, interaction, iconSize, flattenOverlay, type Colors } from '../theme';
+import { fieldLabel, rowRun } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { featureShown, screenShown } from '../utils/simpleMode';
 import { confirmDelete } from '../utils/confirmDelete';
@@ -2323,19 +2324,17 @@ export function MealPlanScreen() {
       : null),
     [entriesWithPool, recipesById, groceryItems, range, itemProducts, standingSwaps, onHand, showsWeekNutrition]
   );
-  // The plan summary keeps the subtitle line; cost, nutrition and the added
-  // stamp share the overline. Joined into one subtitle they wrapped beside the
-  // five buttons and made this header taller than the other hub pages'.
+  // The plan reads first, with cost, nutrition and the added stamp after it as
+  // facts of their own, and the dinners at the far end.
   // Left off for an empty week: the hint under the header already says
   // "Nothing planned this week", and the two read as one line said twice.
-  const subtitle = entries.length === 0
-    ? undefined
-    : [describeWeekPlan(entries), describeDinnerCoverage(entries, days.map(dayKeyOf))].filter(Boolean).join(' · ');
-  const overline = [
+  const subtitle = (entries.length > 0 && describeDinnerCoverage(entries, days.map(dayKeyOf))) || undefined;
+  const [overline, ...moreFacts] = [
+    entries.length > 0 ? describeWeekPlan(entries) : null,
     ...weekCostFacts(weekCost, currencySymbol, new Date()),
     describeWeekNutrition(weekNutritionEstimate),
     addedStamp ? describeAddedToList(addedStamp, new Date(), weekStartsOn) : null,
-  ].filter(Boolean).join(' · ') || undefined;
+  ].filter((fact): fact is string => !!fact);
 
   // ==== render. Everything below is JSX ====
   return (
@@ -2348,6 +2347,7 @@ export function MealPlanScreen() {
         title="Meal plan"
         overline={overline}
         subtitle={subtitle}
+        overlineExtra={moreFacts.map(fact => <HeaderFact key={fact} text={fact} />)}
         actions={withScreenSettings(headerActions, screenSettings.action)}
       />
       <ScreenSettingsSheet {...screenSettings.sheet} />
@@ -3085,13 +3085,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   },
   // Uppercase section-header treatment, matching every other list section
   // header in the app.
-  dayName: {
-    color: colors.textSecondary,
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
-  },
+  dayName: { ...fieldLabel(colors) },
   dayNameToday: {
     color: colors.accent,
   },
@@ -3103,11 +3097,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     color: colors.textTertiary,
     fontSize: font.xs,
   },
-  card: {
-    backgroundColor: colors.bgSecondary,
-    borderRadius: radius.md,
-    overflow: 'hidden',
-  },
+  card: { ...rowRun(spacing.md) },
   sep: {
     height: border.hairline,
     backgroundColor: colors.separator,

@@ -184,7 +184,7 @@ export function ActiveTripBanner({ shopName, onChange, onFinish, onClear }: Prop
             accessibilityLabel={`Finish shopping at ${shopName}, ${checkedCount} in cart`}
           >
             <Ionicons name="bag-check-outline" size={iconSize.sm} color={colors.onAccent} />
-            <Text style={styles.finishText}>Finish · {checkedCount} in cart</Text>
+            <Text style={styles.finishText}>Finish with {checkedCount} in cart</Text>
           </PressableScale>
         </View>
       )}
@@ -204,7 +204,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   container: {
     backgroundColor: colors.bgSunken,
     marginHorizontal: spacing.md,
-    marginTop: spacing.sm,
+    marginTop: spacing.smd,
     marginBottom: spacing.xs,
     paddingVertical: spacing.sm,
     paddingLeft: spacing.md,

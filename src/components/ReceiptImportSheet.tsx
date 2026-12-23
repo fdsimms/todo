@@ -15,13 +15,13 @@ import {
   spacing,
   radius,
   font,
-  fontWeight,
   border,
   iconSize,
   interaction,
   checkboxRadius,
   type Colors,
 } from '../theme';
+import { fieldLabel, sheetHead } from '../theme/textStyles';
 import { useGroceryStore } from '../store/useGroceryStore';
 import { itemsOnList } from '../utils/groceryLists';
 import { probablyHaveReason } from '../utils/grocerySuggest';
@@ -1003,7 +1003,7 @@ export function ReceiptImportSheet({ visible, onClose, onApply, context }: Props
         <View style={styles.rowControls}>
           {showNameField && (
             <View>
-              <Text style={styles.fieldLabel}>{pantry ? 'NAME IN YOUR PANTRY' : 'NAME ON YOUR LIST'}</Text>
+              <Text style={styles.fieldLabel}>{pantry ? 'Name in your pantry' : 'Name on your list'}</Text>
               <TextField
                 style={styles.nameInput}
                 value={nameEdits.get(at) ?? match.line.name}
@@ -1097,7 +1097,7 @@ export function ReceiptImportSheet({ visible, onClose, onApply, context }: Props
    */
   const storePicker = () => (
     <>
-      <Text style={styles.label}>WHERE DID YOU SHOP?</Text>
+      <Text style={styles.label}>Where did you shop?</Text>
       <Text style={styles.hint}>
         {receipt?.storeName
           ? `The receipt says “${receipt.storeName}”.`
@@ -1136,7 +1136,7 @@ export function ReceiptImportSheet({ visible, onClose, onApply, context }: Props
           have just photographed the thing and are looking at what came back. */}
       {!!shopId && (
         <View style={styles.styleSection}>
-          <Text style={styles.label}>WHAT THIS STORE’S RECEIPTS SHOW</Text>
+          <Text style={styles.label}>What this store’s receipts show</Text>
           <SegmentedControl
             options={RECEIPT_STYLE_OPTIONS}
             value={receiptStyleOf(shopId)}
@@ -1153,7 +1153,7 @@ export function ReceiptImportSheet({ visible, onClose, onApply, context }: Props
 
   const datePicker = () => (
     <>
-      <Text style={styles.label}>WHEN DID YOU SHOP?</Text>
+      <Text style={styles.label}>When did you shop?</Text>
       <Text style={styles.hint}>
         Checked items get the trip date, and any use-by day
         counts from it.
@@ -1277,7 +1277,7 @@ export function ReceiptImportSheet({ visible, onClose, onApply, context }: Props
 
         {listed.length > 0 && (
           <>
-            <Text style={styles.label}>{pantry ? 'WHAT YOU BOUGHT' : 'ON YOUR LIST'}</Text>
+            <Text style={styles.label}>{pantry ? 'What you bought' : 'On your list'}</Text>
             <Text style={styles.hint}>
               {pantry
                 ? 'Checked rows go in the pantry, with the receipt’s price on each. Tap the snowflake on anything going in the freezer.'
@@ -1300,7 +1300,7 @@ export function ReceiptImportSheet({ visible, onClose, onApply, context }: Props
                 list just doesn't have two of them. What both share is that
                 nothing happens to them unless checked, which is what the
                 heading says. */}
-            <Text style={styles.label}>LEFT ALONE</Text>
+            <Text style={styles.label}>Left alone</Text>
             <Text style={styles.hint}>
               {pantry
                 ? listed.length > 0
@@ -1336,7 +1336,7 @@ export function ReceiptImportSheet({ visible, onClose, onApply, context }: Props
         <View style={styles.outcome} accessible accessibilityLabel={
           outcome.held ?? `When you tap ${pantry ? 'Add' : 'Apply'}. ${outcome.lines.join('. ')}`
         }>
-          <Text style={styles.outcomeHeading}>{`WHEN YOU TAP ${pantry ? 'ADD' : 'APPLY'}`}</Text>
+          <Text style={styles.outcomeHeading}>{`When you tap ${pantry ? 'Add' : 'Apply'}`}</Text>
           {outcome.held ? (
             <Text style={styles.outcomeLine}>{outcome.held}</Text>
           ) : (
@@ -1419,13 +1419,7 @@ function makeStyles(colors: Colors) {
       lineHeight: font.sm * 1.4,
       marginBottom: spacing.lg,
     },
-    label: {
-      color: colors.textSecondary,
-      fontSize: font.xs,
-      fontWeight: fontWeight.semibold,
-      letterSpacing: 0.8,
-      marginBottom: spacing.xs,
-    },
+    label: { ...fieldLabel(colors), marginBottom: spacing.xs },
     checkAllRow: { flexDirection: 'row', marginBottom: spacing.sm },
     hint: {
       color: colors.textTertiary,
@@ -1491,13 +1485,7 @@ function makeStyles(colors: Colors) {
       paddingBottom: spacing.sm,
       gap: spacing.sm,
     },
-    fieldLabel: {
-      color: colors.textSecondary,
-      fontSize: font.xs,
-      fontWeight: fontWeight.semibold,
-      letterSpacing: 0.8,
-      marginBottom: spacing.sm,
-    },
+    fieldLabel: { ...fieldLabel(colors), marginBottom: spacing.sm },
     // No lineHeight on a TextInput (see CLAUDE.md); the padding sets the box.
     nameInput: {
       color: colors.text,
@@ -1518,12 +1506,7 @@ function makeStyles(colors: Colors) {
       gap: spacing.xsm,
       marginBottom: spacing.lg,
     },
-    outcomeHeading: {
-      color: colors.textSecondary,
-      fontSize: font.xs,
-      fontWeight: fontWeight.semibold,
-      letterSpacing: 0.8,
-    },
+    outcomeHeading: { ...sheetHead(colors) },
     outcomeLine: { color: colors.text, fontSize: font.sm },
     // Tighter than InlineAction's default, as the barcode sheet's row pills
     // are, so they read as part of the row rather than a grid of chips.

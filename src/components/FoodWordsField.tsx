@@ -1,7 +1,8 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, Text } from 'react-native';
 import { useColors } from '../theme/ThemeContext';
-import { font, fontWeight, radius, spacing, type Colors } from '../theme';
+import { font, radius, spacing, type Colors } from '../theme';
+import { fieldLabel } from '../theme/textStyles';
 import { FieldError } from './FieldError';
 import { HelpText } from './HelpText';
 import { TextField } from './TextField';
@@ -43,14 +44,7 @@ export function FoodWordsField({ value, onChangeText, problem }: {
 }
 
 const makeStyles = (colors: Colors) => StyleSheet.create({
-  label: {
-    color: colors.textSecondary,
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
-    marginTop: spacing.md,
-  },
+  label: { ...fieldLabel(colors), marginTop: spacing.md },
   hint: { color: colors.textSecondary, fontSize: font.xs, marginTop: spacing.xxs, marginBottom: spacing.xs },
   input: {
     color: colors.text,

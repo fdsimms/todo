@@ -59,7 +59,7 @@ export function RotationChecklist({ task, label = 'This week', asOf }: Props) {
         <View key={member.item.id} style={styles.row}>
           <View style={[styles.box, member.doneAt !== null && styles.boxDone]}>
             {member.doneAt !== null && (
-              <Ionicons name="checkmark" size={10} color={colors.done} />
+              <Ionicons name="checkmark" size={10} color={colors.doneMark} />
             )}
           </View>
           <Text
@@ -106,8 +106,6 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     color: colors.textSecondary,
     fontSize: font.xxs,
     fontWeight: fontWeight.semibold,
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
     marginBottom: spacing.xsm,
   },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: 3 },

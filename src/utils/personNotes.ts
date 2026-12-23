@@ -32,8 +32,8 @@ export const PERSON_NOTE_LABELS: Record<PersonNoteKind, string> = {
 
 /** The uppercase section heading each kind sits under on a person's screen. */
 export const PERSON_NOTE_HEADINGS: Record<PersonNoteKind, string> = {
-  note: 'NOTES',
-  gift: 'GIFT IDEAS',
+  note: 'Notes',
+  gift: 'Gift ideas',
 };
 
 /**

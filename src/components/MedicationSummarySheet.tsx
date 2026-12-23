@@ -15,6 +15,7 @@ import { TextField } from './TextField';
 import { WhenPicker } from './WhenPicker';
 import { useColors } from '../theme/ThemeContext';
 import { spacing, radius, font, fontWeight, iconSize, interaction, type Colors } from '../theme';
+import { sheetHead } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { dayKeyOf, getCurrentDayStart, getLogicalDayKey } from '../utils/dateUtils';
 import {
@@ -234,7 +235,7 @@ export function MedicationSummarySheet({ visible, onClose }: Props) {
         </View>
       )}
 
-      <Text style={styles.groupLabel}>MEDICATIONS</Text>
+      <Text style={styles.groupLabel}>Medications</Text>
       <View style={styles.card}>
         {candidates.length === 0 && (
           <Text style={styles.emptyNote}>Nothing was recorded in this range.</Text>
@@ -266,7 +267,7 @@ export function MedicationSummarySheet({ visible, onClose }: Props) {
         })}
       </View>
 
-      <Text style={styles.groupLabel}>INCLUDE</Text>
+      <Text style={styles.groupLabel}>Include</Text>
       <View style={styles.card}>
         <ToggleRow label="Notes you added" value={includeNotes} onChange={setIncludeNotes} styles={styles} />
         <ToggleRow
@@ -286,7 +287,7 @@ export function MedicationSummarySheet({ visible, onClose }: Props) {
         />
       </View>
 
-      <Text style={styles.groupLabel}>NAME ON THE SUMMARY</Text>
+      <Text style={styles.groupLabel}>Name on the summary</Text>
       <TextField
         style={styles.nameInput}
         value={personName}
@@ -362,13 +363,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   scroll: { flex: 1 },
   scrollContent: { padding: spacing.md, paddingBottom: 120 },
   rangeText: { fontSize: font.sm, color: colors.textSecondary, marginTop: spacing.sm, marginBottom: spacing.md },
-  groupLabel: {
-    color: colors.textSecondary,
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    letterSpacing: 0.8,
-    marginBottom: spacing.sm,
-  },
+  groupLabel: { ...sheetHead(colors), marginBottom: spacing.sm },
   card: {
     backgroundColor: colors.bgSecondary,
     borderRadius: radius.md,

@@ -4,6 +4,7 @@ import { CardSheet, useCardSheet } from './CardSheet';
 import { type FoodLogEntry, type MealSlot } from '../types';
 import { useColors } from '../theme/ThemeContext';
 import { font, fontWeight, interaction, radius, spacing, type Colors } from '../theme';
+import { fieldLabel } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import {
   ESTIMATE_AMOUNTS,
@@ -290,7 +291,6 @@ export function EstimateAmountSheet({ visible, entry, onSave, onClose, saveLabel
             onPress={save}
             disabled={unchanged}
             minWidth={56}
-            style={styles.headerRight}
           />
         </View>
 
@@ -463,13 +463,8 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     fontSize: font.lg,
     fontWeight: fontWeight.semibold,
   },
-  headerRight: { textAlign: 'right' },
   label: {
-    color: colors.textSecondary,
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
+    ...fieldLabel(colors),
     paddingHorizontal: spacing.md,
     paddingTop: spacing.md,
     paddingBottom: spacing.sm,

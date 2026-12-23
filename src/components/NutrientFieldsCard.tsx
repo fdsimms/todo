@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useColors } from '../theme/ThemeContext';
 import { border, font, fontWeight, iconSize, interaction, radius, spacing, type Colors } from '../theme';
+import { fieldLabel } from '../theme/textStyles';
 import { EXTERNAL_NUTRIENT_KEYS, MINERAL_KEYS, VITAMIN_KEYS, type NutrientKey } from '../types';
 import { NUTRIENT_LABEL } from '../utils/foodNutrition';
 import { NUMBER_PAD_ACCESSORY_ID } from './NumberPadAccessory';
@@ -126,9 +127,9 @@ export function NutrientFieldsCard({ amounts, bad, onChange, primary = 'main' }:
 
   const microCard = (
     <View style={styles.card}>
-      <Text style={styles.subheading}>VITAMINS</Text>
+      <Text style={styles.subheading}>Vitamins</Text>
       {VITAMIN_KEYS.map(renderField)}
-      <Text style={[styles.subheading, styles.subheadingLater]}>MINERALS</Text>
+      <Text style={[styles.subheading, styles.subheadingLater]}>Minerals</Text>
       {MINERAL_KEYS.map(renderField)}
     </View>
   );
@@ -168,12 +169,7 @@ function makeStyles(colors: Colors) {
       padding: spacing.md,
       gap: spacing.sm,
     },
-    subheading: {
-      color: colors.textSecondary,
-      fontSize: font.xs,
-      fontWeight: fontWeight.semibold,
-      letterSpacing: 0.8,
-    },
+    subheading: { ...fieldLabel(colors) },
     // The card's gap is spacing.sm; this makes it a block gap before the second group.
     subheadingLater: { marginTop: spacing.sm },
     // One row per nutrient, like the label being copied: name on the left, the

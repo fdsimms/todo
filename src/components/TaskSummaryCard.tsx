@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { useColors } from '../theme/ThemeContext';
-import { spacing, radius, font, fontWeight, lineHeight, type Colors } from '../theme';
+import { spacing, font, fontWeight, lineHeight, type Colors } from '../theme';
 import { HelpText } from './HelpText';
 import type { SummaryPart } from '../utils/taskSummary';
 
@@ -13,16 +13,16 @@ interface Props {
 
 /**
  * The task editor's sentence about the task (`buildTaskSummary`), each value
- * in it a link to the row it came from. Values are accent text, which is what
- * "you can change this" looks like across the editors. Renders nothing when
- * there's nothing to say.
+ * in it a link to the row it came from: bold, with a gold underline. It sits
+ * under the title and is set nearly as large, since it is the whole form read
+ * back. Renders nothing when there's nothing to say.
  */
 export function TaskSummaryCard({ parts, onPressPart }: Props) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   if (parts.length === 0) return null;
   return (
-    <View style={styles.card}>
+    <View style={styles.block}>
       <Text style={styles.sentence}>
         {parts.map((p, i) => (p.key
           ? (
@@ -38,18 +38,19 @@ export function TaskSummaryCard({ parts, onPressPart }: Props) {
           )
           : p.text))}
       </Text>
-      <HelpText style={styles.help}>Tap a highlighted part to change it.</HelpText>
+      <HelpText style={styles.help}>Tap an underlined part to change it.</HelpText>
     </View>
   );
 }
 
 const makeStyles = (colors: Colors) => StyleSheet.create({
-  card: {
-    marginHorizontal: spacing.md, marginBottom: spacing.lg,
-    backgroundColor: colors.bgSecondary, borderRadius: radius.md,
-    padding: spacing.md, gap: spacing.smd,
+  block: { marginHorizontal: spacing.md, marginBottom: spacing.lg, gap: spacing.xs },
+  // Tall lines, so the underlines sit clear of the words below them.
+  sentence: { color: colors.text, fontSize: font.xl, lineHeight: 32, letterSpacing: font.xl * -0.015 },
+  value: {
+    fontWeight: fontWeight.bold,
+    textDecorationLine: 'underline',
+    textDecorationColor: colors.done,
   },
-  sentence: { color: colors.textSecondary, fontSize: font.md, lineHeight: lineHeight.md },
-  value: { color: colors.accentText, fontWeight: fontWeight.semibold },
-  help: { color: colors.textSecondary, fontSize: font.xs },
+  help: { color: colors.textSecondary, fontSize: font.sm, lineHeight: lineHeight.sm },
 });

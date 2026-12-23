@@ -1,9 +1,14 @@
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import type { Fast } from '../types';
+import { Beats } from './Beats';
+import { InkButton } from './InkButton';
 import { InlineAction } from './InlineAction';
+import { SectionHeading } from './SectionHeading';
 import { useColors } from '../theme/ThemeContext';
-import { spacing, radius, font, fontWeight, type Colors } from '../theme';
+import { useBrandFace } from '../theme/AppFont';
+import { spacing, font, fontWeight, textScale, type Colors } from '../theme';
+import { rowMeta, rowTitle } from '../theme/textStyles';
 import { useFreshNow } from '../hooks/useFreshNow';
 import { formatTimeOfDay } from '../utils/dateUtils';
 import {
@@ -12,7 +17,7 @@ import {
   describeFastMoment,
   fastElapsedMs,
   fastGoalAt,
-  fastProgress,
+  fastHoursDone,
   formatFastElapsed,
   lastEndedFast,
 } from '../utils/fasting';
@@ -31,13 +36,14 @@ interface Props {
  * that ended today with a way to start the next. The screen shows it only while
  * either is true (`showsFastingCard`), so somebody who never fasts never sees it.
  *
- * One colour for the bar whether under or past the goal, and the goal reached
- * changes only the line under it: see the header of `src/utils/fasting.ts` for
- * why nothing here grades a fast.
+ * The dots fill an hour at a time in the one gold there is, and the goal reached
+ * changes only the check at their end and the line under it: see the header of
+ * `src/utils/fasting.ts` for why nothing here grades a fast.
  */
 export function FastingCard({ fasts, onStart, onEdit, onEnd, onHistory }: Props) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
+  const face = useBrandFace('heavy');
   const running = activeFast(fasts);
   const last = running ? null : lastEndedFast(fasts);
   const anyEnded = fasts.some(f => f.endedAt !== null);
@@ -52,30 +58,42 @@ export function FastingCard({ fasts, onStart, onEdit, onEnd, onHistory }: Props)
     const elapsed = fastElapsedMs(running, now);
     const goalAt = fastGoalAt(running);
     const reached = goalAt.getTime() <= now.getTime();
+    const hoursDone = fastHoursDone(running, now);
     return (
-      <View style={styles.card}>
-        <Text style={styles.label}>FASTING</Text>
-        <View
-          style={styles.clockRow}
-          accessible
-          accessibilityLabel={`Fasting for ${describeFastLength(elapsed)}, of a ${running.goalHours} hour goal`}
-        >
-          <Text style={styles.clock}>{formatFastElapsed(elapsed)}</Text>
-          <Text style={styles.of}>{`of ${running.goalHours} ${running.goalHours === 1 ? 'hour' : 'hours'}`}</Text>
-        </View>
-        <View style={styles.track}>
-          <View style={[styles.fill, { width: `${Math.round(fastProgress(running, now) * 100)}%` }]} />
-        </View>
-        <Text style={styles.line}>
-          {`Started ${describeFastMoment(new Date(running.startedAt), now, time)} · `}
-          {reached
-            ? `${running.goalHours} hours reached at ${describeFastMoment(goalAt, now, time)}`
-            : `${running.goalHours} hours at ${describeFastMoment(goalAt, now, time)}`}
-        </Text>
-        <View style={styles.actions}>
-          <InlineAction label="End fast" onPress={onEnd} />
-          <InlineAction label="Edit" variant="neutral" onPress={() => onEdit(running)} />
-          {anyEnded && <InlineAction label="Past fasts" variant="neutral" onPress={onHistory} />}
+      <View>
+        <SectionHeading title="Fasting" />
+        <View style={styles.block}>
+          <View
+            style={styles.clockRow}
+            accessible
+            accessibilityLabel={`Fasting for ${describeFastLength(elapsed)}, of a ${running.goalHours} hour goal`}
+          >
+            <Text style={[styles.clock, face]} maxFontSizeMultiplier={textScale.badge} numberOfLines={1} adjustsFontSizeToFit>
+              {formatFastElapsed(elapsed)}
+            </Text>
+            <Text style={styles.of}>{`of ${running.goalHours} ${running.goalHours === 1 ? 'hour' : 'hours'}`}</Text>
+          </View>
+          <Beats
+            total={running.goalHours}
+            done={hoursDone}
+            size={14}
+            label={`${hoursDone} of ${running.goalHours} hours`}
+          />
+          <View style={styles.endRow}>
+            <View style={styles.lines}>
+              <Text style={styles.line}>
+                {reached
+                  ? `Reached ${running.goalHours} hours at ${describeFastMoment(goalAt, now, time)}`
+                  : `Goal: ${describeFastMoment(goalAt, now, time)}`}
+              </Text>
+              <Text style={styles.line}>{`Started ${describeFastMoment(new Date(running.startedAt), now, time)}`}</Text>
+            </View>
+            <InkButton label="End fast" onPress={onEnd} />
+          </View>
+          <View style={styles.actions}>
+            <InlineAction label="Edit" variant="neutral" surface="page" onPress={() => onEdit(running)} />
+            {anyEnded && <InlineAction label="Past fasts" variant="neutral" surface="page" onPress={onHistory} />}
+          </View>
         </View>
       </View>
     );
@@ -83,36 +101,42 @@ export function FastingCard({ fasts, onStart, onEdit, onEnd, onHistory }: Props)
 
   if (!last) return null;
   return (
-    <View style={styles.card}>
-      <Text style={styles.label}>FASTING</Text>
-      <Text style={styles.line}>
-        {`Last fast: ${describeFastLength(fastElapsedMs(last, now))}, ended ${describeFastMoment(new Date(last.endedAt!), now, time)}.`}
-      </Text>
-      <View style={styles.actions}>
-        <InlineAction label="Start a fast" onPress={onStart} />
-        <InlineAction label="Edit" variant="neutral" onPress={() => onEdit(last)} />
-        <InlineAction label="Past fasts" variant="neutral" onPress={onHistory} />
+    <View>
+      <SectionHeading title="Fasting" />
+      <View style={styles.block}>
+        <View style={styles.endRow}>
+          <View style={styles.lines}>
+            <Text style={styles.last}>{`Last fast: ${describeFastLength(fastElapsedMs(last, now))}`}</Text>
+            <Text style={styles.line}>{`Ended ${describeFastMoment(new Date(last.endedAt!), now, time)}`}</Text>
+          </View>
+          <InkButton label="Start a fast" onPress={onStart} />
+        </View>
+        <View style={styles.actions}>
+          <InlineAction label="Edit" variant="neutral" surface="page" onPress={() => onEdit(last)} />
+          <InlineAction label="Past fasts" variant="neutral" surface="page" onPress={onHistory} />
+        </View>
       </View>
     </View>
   );
 }
 
+const CLOCK_SIZE = 68;
+
 const makeStyles = (colors: Colors) => StyleSheet.create({
-  card: {
-    backgroundColor: colors.bgSecondary,
-    borderRadius: radius.md,
-    padding: spacing.md,
-    gap: spacing.sm,
-    marginBottom: spacing.md,
-  },
-  label: {
-    color: colors.textSecondary, fontSize: font.xs, fontWeight: fontWeight.semibold, letterSpacing: 0.8,
-  },
+  block: { paddingHorizontal: spacing.md, gap: spacing.smd },
   clockRow: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm },
-  clock: { color: colors.text, fontSize: 34, fontWeight: fontWeight.bold, fontVariant: ['tabular-nums'] },
-  of: { color: colors.textSecondary, fontSize: font.sm },
-  track: { height: 8, borderRadius: 4, backgroundColor: colors.bgTertiary, overflow: 'hidden' },
-  fill: { height: '100%', borderRadius: 4, backgroundColor: colors.accent },
-  line: { color: colors.textSecondary, fontSize: font.sm },
+  clock: {
+    color: colors.text,
+    fontSize: CLOCK_SIZE,
+    fontWeight: fontWeight.bold,
+    letterSpacing: CLOCK_SIZE * -0.05,
+    fontVariant: ['tabular-nums'],
+    flexShrink: 1,
+  },
+  of: { color: colors.textSecondary, fontSize: font.md, fontWeight: fontWeight.medium },
+  endRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.smd },
+  lines: { flex: 1, minWidth: 0 },
+  last: { ...rowTitle(colors) },
+  line: { ...rowMeta(colors) },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
 });

@@ -106,7 +106,7 @@ export function SymptomsScreen() {
 const makeStyles = (colors: Colors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
   scroll: { flex: 1 },
-  scrollContent: { paddingHorizontal: spacing.md },
+  scrollContent: { paddingHorizontal: spacing.md, paddingTop: spacing.md },
   card: {
     backgroundColor: colors.bgSecondary,
     borderRadius: radius.md,

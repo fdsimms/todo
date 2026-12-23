@@ -25,6 +25,7 @@ import { useSettingsStore } from '../store/useSettingsStore';
 import { useColors } from '../theme/ThemeContext';
 import { ChartGuides, BAR_GUIDE_GAP, useGuideGutter } from '../components/ChartGuides';
 import { spacing, radius, font, fontWeight, iconSize, interaction, type Colors } from '../theme';
+import { sectionHead } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { dayKeyOf, dayKeyToDate, getCurrentDayStart } from '../utils/dateUtils';
 import { diaryEntries, openEntries } from '../utils/journal';
@@ -242,7 +243,7 @@ export function MoodScreen() {
           contentContainerStyle={[styles.scrollContent, { paddingBottom: Math.max(tabBarHeight + spacing.xl, scrollTop.clearance) }]}
         >
           <WideSpan>
-            <Text style={styles.sectionTitle}>TODAY</Text>
+            <Text style={styles.sectionTitle}>Today</Text>
             <View style={[styles.card, styles.todayCard]}>
               <Text style={styles.todayPrompt}>
                 {todayLogs.length === 0 ? 'How are you doing?' : 'Log another'}
@@ -297,7 +298,7 @@ export function MoodScreen() {
 
           {lookedBack.length > 0 && (
             <>
-              <Text style={styles.sectionTitle}>LOOKING BACK</Text>
+              <Text style={styles.sectionTitle}>Looking back</Text>
               <View style={styles.card}>
                 {lookedBack.map((back, i) => (
                   <TouchableOpacity
@@ -308,9 +309,8 @@ export function MoodScreen() {
                     accessibilityRole="button"
                     accessibilityLabel={`${back.label}, ${format(dayKeyToDate(back.dayKey), 'EEEE, MMMM d, yyyy')}. ${[...back.logs.map(l => l.note), ...back.journal.map(e => (e.kind === 'dream' ? `Dream: ${journalPlainText(e.text)}` : journalPlainText(e.text)))].filter(Boolean).join('. ')}`}
                   >
-                    <Text style={styles.lookBackWhen}>
-                      {back.label} · {format(dayKeyToDate(back.dayKey), 'EEE, MMM d, yyyy')}
-                    </Text>
+                    <Text style={styles.lookBackWhen}>{back.label}</Text>
+                    <Text style={styles.lookBackWhen}>{format(dayKeyToDate(back.dayKey), 'EEE, MMM d, yyyy')}</Text>
                     {back.logs.map(l => (
                       !!l.note && <Text key={l.id} style={styles.lookBackNote} numberOfLines={6}>{l.note}</Text>
                     ))}
@@ -326,7 +326,7 @@ export function MoodScreen() {
           )}
 
           <>
-            <Text style={styles.sectionTitle}>THE LAST TWO WEEKS</Text>
+            <Text style={styles.sectionTitle}>The last two weeks</Text>
             <View style={styles.card}>
               <View>
                 {/* A line for each mood, labelled at the ends and the middle so five
@@ -374,7 +374,7 @@ export function MoodScreen() {
 
           {changeCounts && (
             <>
-              <Text style={styles.sectionTitle}>SINCE YOUR LAST ENTRY</Text>
+              <Text style={styles.sectionTitle}>Since your last entry</Text>
               <View style={styles.card}>
                 <View style={styles.tallyRow}>
                   {MOOD_CHANGES.map(c => (
@@ -411,7 +411,7 @@ export function MoodScreen() {
           </View>
 
           <WideSpan>
-            {recent.length > 0 && <Text style={styles.sectionTitle}>RECENT ENTRIES</Text>}
+            {recent.length > 0 && <Text style={styles.sectionTitle}>Recent entries</Text>}
             {recent.map(log => (
               <MoodEntryRow
                 key={log.id}
@@ -490,7 +490,7 @@ function Stat({ styles, value, label, accessibilityLabel }: {
 const makeStyles = (colors: Colors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
   scroll: { flex: 1 },
-  scrollContent: { paddingHorizontal: spacing.md },
+  scrollContent: { paddingHorizontal: spacing.md, paddingTop: spacing.md },
   todayCard: { marginBottom: spacing.md },
   todayPrompt: { fontSize: font.md, fontWeight: fontWeight.semibold, color: colors.text, marginBottom: spacing.smd },
   faceRow: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.sm },
@@ -513,13 +513,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   },
   statValue: { fontSize: font.xl, fontWeight: fontWeight.bold, color: colors.text },
   statLabel: { fontSize: font.xs, color: colors.textSecondary, marginTop: spacing.xxs, textAlign: 'center' },
-  sectionTitle: {
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    color: colors.textSecondary,
-    letterSpacing: 0.8,
-    marginBottom: spacing.sm,
-  },
+  sectionTitle: { ...sectionHead(colors), marginBottom: spacing.sm },
   card: {
     backgroundColor: colors.bgSecondary,
     borderRadius: radius.md,

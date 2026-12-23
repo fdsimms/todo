@@ -3,57 +3,24 @@ import type { TodayListItem } from './taskGrouping';
 import { ALL_DAY_CAPTION } from './dayContextRows';
 
 /**
- * Which of Today's non-task rows are drawn as one joined card, and what a
- * collapsed section says about the card it is holding.
+ * What a collapsed section on Today says about the readouts it is holding.
  *
- * A card row is a pure readout: a calendar event. A meal
- * row (it has a tick) and a moved-off-today event (it carries the "move tasks"
- * offer) are not, and stay ordinary rows. That split is the rule this module
- * exists to hold: **nothing with an action is ever folded into a card**, so
- * collapsing a section can't hide something that needed answering.
- *
- * Pure, because the grouping is the part with edge cases (a meal splitting a
- * run, two kinds meeting at a boundary); the drawing stays in `DayContextRow`.
+ * A readout is a row with nothing to do on it: a calendar event. A meal row (it
+ * has a checkbox) and a moved-off-today event (it carries the "move tasks"
+ * offer) are not, so a section with one of those in it isn't summed up: a line
+ * standing in for it would hide something that needed answering.
  */
-
-export type CardPosition = 'single' | 'first' | 'middle' | 'last';
 
 /** The id prefix `movedEventContextRows` gives its rows. */
 const MOVED_PREFIX = 'moved-';
 
-export function isCardRow(row: ContextRow): boolean {
+export function isReadoutRow(row: ContextRow): boolean {
   return row.kind === 'event' && !row.id.startsWith(MOVED_PREFIX);
 }
 
 /**
- * Each card row's place in its run, keyed by row id. A run is consecutive card
- * rows of the same kind: a health card and an event card that happen to touch
- * stay two cards, and a meal or moved-event row between two events ends the run.
- * (Health rows no longer come through here: they draw in the Biostats widget.)
- */
-export function contextCardPositions(items: readonly TodayListItem[]): Map<string, CardPosition> {
-  const keyAt = (i: number): string | null => {
-    const item = items[i];
-    return item && item.type === 'context' && isCardRow(item.row) ? item.row.kind : null;
-  };
-  const out = new Map<string, CardPosition>();
-  for (let i = 0; i < items.length; i++) {
-    const item = items[i];
-    if (item.type !== 'context' || !isCardRow(item.row)) continue;
-    const kind = item.row.kind;
-    const joinsPrev = keyAt(i - 1) === kind;
-    const joinsNext = keyAt(i + 1) === kind;
-    out.set(
-      item.row.id,
-      joinsPrev ? (joinsNext ? 'middle' : 'last') : (joinsNext ? 'first' : 'single'),
-    );
-  }
-  return out;
-}
-
-/**
  * One line for a collapsed section, keyed by its header label. Only a section
- * holding nothing but card rows of one kind gets one: a category that also has
+ * holding nothing but readouts of one kind gets one: a category that also has
  * tasks in it would be summarised by a line that left them out.
  *
  * Events read as the one that matters now: the running event, else the next
@@ -79,7 +46,7 @@ export function contextSectionSummaries(items: readonly TodayListItem[]): Map<st
       label = item.label;
       rows = [];
       pure = true;
-    } else if (item.type === 'context' && isCardRow(item.row)) {
+    } else if (item.type === 'context' && isReadoutRow(item.row)) {
       rows.push(item.row);
     } else {
       pure = false;

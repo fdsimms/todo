@@ -2,7 +2,8 @@ import React, { useMemo, useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import type { Task } from '../types';
 import { useColors } from '../theme/ThemeContext';
-import { spacing, font, fontWeight, lineHeight, radius, interaction, type Colors } from '../theme';
+import { spacing, font, fontWeight, lineHeight, interaction, type Colors } from '../theme';
+import { sectionHead } from '../theme/textStyles';
 import { decisionLabel, formatTaskDeliverable, reasoningOf } from '../utils/deliverables';
 import { animateLayout } from '../utils/layoutAnimation';
 import { displayTitleFor } from '../utils/visibilityUtils';
@@ -27,11 +28,12 @@ interface Props {
  * the block sits at the top of the screen and why the answer is the loud half
  * of the row while the question that produced it is the quiet half.
  *
- * The answer is rendered through `formatTaskDeliverable` and wears the same
- * tinted pill the Logbook row gives it — one formatter and one treatment, so a
- * decision reads identically wherever it's read. No "?" in the pill (#1735):
- * these rows are already-answered questions, and a question mark on one reads
- * as the decision still being open.
+ * The answer is rendered through `formatTaskDeliverable`, so a decision reads
+ * the same here as on its Logbook row. No "?" (#1735): these are already-answered
+ * questions, and a question mark on one reads as the decision still being open.
+ *
+ * Short ones sit two to a line, the question small over its answer; one with a
+ * long answer, or with a reason written down, takes the whole line.
  */
 /**
  * How many decisions show before the rest fold behind "Show all". The block
@@ -39,7 +41,10 @@ interface Props {
  * otherwise pushed every open task below the fold. The newest come first, so
  * the ones folded away are the oldest.
  */
-export const DECISIONS_SHOWN = 3;
+export const DECISIONS_SHOWN = 4;
+
+/** The longest question or answer that still reads in half the page's width. */
+const HALF_WIDTH_CHARS = 20;
 
 export function ProjectDecisions({ decisions, onPress, label = 'Decisions' }: Props) {
   const colors = useColors();
@@ -54,54 +59,43 @@ export function ProjectDecisions({ decisions, onPress, label = 'Decisions' }: Pr
   return (
     <View style={styles.block}>
       <Text style={styles.label}>{label}</Text>
-      {shown.map(task => {
-        const answer = formatTaskDeliverable(task);
-        const title = decisionLabel(displayTitleFor(task));
-        const { why, revisitIf } = reasoningOf(task);
-        return (
-          <TouchableOpacity
-            key={task.id}
-            style={styles.row}
-            onPress={() => onPress?.(task)}
-            disabled={!onPress}
-            activeOpacity={interaction.activeOpacity}
-            accessibilityRole="button"
-            accessibilityLabel={[
-              `${title}, answered ${answer}`,
-              why ? `because ${why}` : null,
-              revisitIf ? `revisit if ${revisitIf}` : null,
-            ].filter(Boolean).join(', ')}
-            accessibilityHint={onPress ? 'Changes the answer' : undefined}
-          >
-            {/* Three lines, not one (#1737): unlike the Logbook/Search rows
-                these same fields also render in, nothing here pins the row to
-                a fixed height, so there's no reason to clip a decision short
-                — a long question or answer just makes its own row taller.
-                Either one wide enough to want the whole line gets it; see the
-                wrap on `row`. */}
-            <Text style={styles.title} numberOfLines={3}>{title}</Text>
-            <View style={styles.answerPill}>
+      <View style={styles.grid}>
+        {shown.map(task => {
+          const answer = formatTaskDeliverable(task);
+          const title = decisionLabel(displayTitleFor(task));
+          const { why, revisitIf } = reasoningOf(task);
+          const half = !why && !revisitIf && title.length <= HALF_WIDTH_CHARS && (answer?.length ?? 0) <= HALF_WIDTH_CHARS;
+          return (
+            <TouchableOpacity
+              key={task.id}
+              style={[styles.fact, half && styles.factHalf]}
+              onPress={() => onPress?.(task)}
+              disabled={!onPress}
+              activeOpacity={interaction.activeOpacity}
+              accessibilityRole="button"
+              accessibilityLabel={[
+                `${title}, answered ${answer}`,
+                why ? `because ${why}` : null,
+                revisitIf ? `revisit if ${revisitIf}` : null,
+              ].filter(Boolean).join(', ')}
+              accessibilityHint={onPress ? 'Changes the answer' : undefined}
+            >
+              <Text style={styles.title} numberOfLines={3}>{title}</Text>
               <Text style={styles.answer} numberOfLines={3}>{answer}</Text>
-            </View>
-            {/* The reasoning on its own full-width lines under the pair, so
-                it never competes with the question for the row's width. */}
-            {(why || revisitIf) && (
-              <View style={styles.reasoning}>
-                {why && (
-                  <Text style={styles.reasoningText}>
-                    <Text style={styles.reasoningLabel}>Why </Text>{why}
-                  </Text>
-                )}
-                {revisitIf && (
-                  <Text style={styles.reasoningText}>
-                    <Text style={styles.reasoningLabel}>Revisit if </Text>{revisitIf}
-                  </Text>
-                )}
-              </View>
-            )}
-          </TouchableOpacity>
-        );
-      })}
+              {why && (
+                <Text style={styles.reasoningText}>
+                  <Text style={styles.reasoningLabel}>Why </Text>{why}
+                </Text>
+              )}
+              {revisitIf && (
+                <Text style={styles.reasoningText}>
+                  <Text style={styles.reasoningLabel}>Revisit if </Text>{revisitIf}
+                </Text>
+              )}
+            </TouchableOpacity>
+          );
+        })}
+      </View>
       {decisions.length > DECISIONS_SHOWN && (
         <TouchableOpacity
           style={styles.moreRow}
@@ -119,88 +113,15 @@ export function ProjectDecisions({ decisions, onPress, label = 'Decisions' }: Pr
 }
 
 const makeStyles = (colors: Colors) => StyleSheet.create({
-  // Margin on both sides: the list's own rows start immediately below with no
-  // top margin of their own (see CLAUDE.md on stacked blocks).
-  block: {
-    paddingBottom: spacing.md,
-  },
-  label: {
-    color: colors.textSecondary,
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
-    paddingHorizontal: spacing.md,
-    // spacing.xs under the label is what every section header in the app uses;
-    // the top pad brings the gap above it up to the same 12 a Today section
-    // header gets, since the list's own paddingTop is all that sits above.
-    paddingTop: spacing.xs,
-    paddingBottom: spacing.xs,
-  },
-  // The same inset-grouped card every list row on this screen wears, so the
-  // block reads as part of the same list rather than as a foreign panel.
-  //
-  // It wraps (#2214): a pair that doesn't fit across one line puts the pill on
-  // its own line underneath rather than squeezing the question into a column of
-  // one-word lines. Nothing measures anything — Yoga breaks the line when the
-  // pill's own width won't fit beside the question, so a short pair still sits
-  // side by side and only the rows that need the second line take one.
-  row: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    gap: spacing.sm,
-    rowGap: spacing.xs,
-    marginHorizontal: spacing.md,
-    marginVertical: spacing.xxs,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 10,
-    borderRadius: radius.md,
-    backgroundColor: colors.bgSecondary,
-  },
-  // Basis auto rather than 0, and that's the whole fix: with basis 0 the
-  // question had no width of its own to break the line with, so the pill always
-  // fitted beside it and the question shrank to whatever was left — three lines
-  // of "Figure out / who is / coming…" against a full-width answer. Growing
-  // still keeps the pill at the right edge on the rows that share a line.
-  title: {
-    flexGrow: 1,
-    flexShrink: 1,
-    flexBasis: 'auto',
-    color: colors.textSecondary,
-    fontSize: font.sm,
-    lineHeight: lineHeight.sm,
-  },
-  moreRow: {
-    alignSelf: 'flex-start',
-    marginHorizontal: spacing.md,
-    marginTop: spacing.xs,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
-  },
-  moreText: {
-    color: colors.textSecondary,
-    fontSize: font.sm,
-    fontWeight: fontWeight.medium,
-  },
-  answerPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 3,
-    borderRadius: radius.full,
-    backgroundColor: colors.accentSubtle,
-    flexShrink: 1,
-  },
-  reasoning: { flexBasis: '100%', gap: 2 },
-  reasoningText: { color: colors.textSecondary, fontSize: font.sm, lineHeight: lineHeight.sm },
+  block: { paddingHorizontal: spacing.md, paddingTop: spacing.lg - spacing.xs, paddingBottom: spacing.sm },
+  label: { ...sectionHead(colors), marginBottom: spacing.xs },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.md },
+  fact: { width: '100%', paddingVertical: spacing.sm },
+  factHalf: { width: '47%' },
+  title: { color: colors.textSecondary, fontSize: font.smd, lineHeight: lineHeight.smd },
+  answer: { color: colors.text, fontSize: font.lg, lineHeight: lineHeight.lg, fontWeight: fontWeight.bold },
+  reasoningText: { color: colors.textSecondary, fontSize: font.sm, lineHeight: lineHeight.sm, marginTop: spacing.xxs },
   reasoningLabel: { color: colors.text, fontWeight: fontWeight.medium },
-  answer: {
-    color: colors.accent,
-    fontSize: font.sm,
-    lineHeight: lineHeight.sm,
-    fontWeight: fontWeight.medium,
-    flexShrink: 1,
-  },
+  moreRow: { alignSelf: 'flex-start', paddingVertical: spacing.sm },
+  moreText: { color: colors.textSecondary, fontSize: font.smd, fontWeight: fontWeight.medium },
 });

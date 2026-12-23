@@ -10,6 +10,7 @@ import { SheetHeaderButton } from './SheetHeaderButton';
 import type { RotationItem } from '../types';
 import { useColors } from '../theme/ThemeContext';
 import { spacing, font, fontWeight, type Colors } from '../theme';
+import { fieldLabel } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { useWorkoutStore } from '../store/useWorkoutStore';
 import { BUTTON_LABEL } from '../copy/shared';
@@ -137,11 +138,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     fontWeight: fontWeight.semibold,
   },
   label: {
-    color: colors.textSecondary,
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
+    ...fieldLabel(colors),
     paddingHorizontal: spacing.md,
     paddingTop: spacing.md,
     paddingBottom: spacing.sm,

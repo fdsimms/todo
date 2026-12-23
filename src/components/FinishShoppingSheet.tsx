@@ -15,6 +15,7 @@ import {
   checkboxRadius,
   type Colors,
 } from '../theme';
+import { fieldLabel } from '../theme/textStyles';
 import { useGroceryStore } from '../store/useGroceryStore';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { useKeyboardInsetScroll } from '../hooks/useKeyboardInsetScroll';
@@ -804,7 +805,7 @@ export function FinishShoppingSheet({
               fourth question added here can't be forgotten. */}
           {!away && (
           <>
-          <Text style={styles.label}>WHERE DID YOU SHOP?</Text>
+          <Text style={styles.label}>Where did you shop?</Text>
           <HelpText style={styles.hint}>
             Optional. Name the store to see later which store has which items.
           </HelpText>
@@ -880,7 +881,7 @@ export function FinishShoppingSheet({
               could plausibly have, which for an unscoped store is all of them. */}
           {!!selectedShop && askable.length > 0 && (
             <>
-              <Text style={styles.label}>ANYTHING THEY DIDN’T HAVE?</Text>
+              <Text style={styles.label}>Anything they didn’t have?</Text>
               <HelpText style={styles.hint}>
                 Optional. Check off what {selectedShop.name} didn’t stock. Everything here stays on your
                 list either way.
@@ -1032,7 +1033,7 @@ export function FinishShoppingSheet({
           {/* What came home that was never on the list. Asked whether or not
               a store is named, and whether or not anything was missing: it is
               a fact about the trolley, not about a shop. */}
-          <Text style={styles.label}>ANYTHING ELSE YOU BOUGHT?</Text>
+          <Text style={styles.label}>Anything else you bought?</Text>
           <HelpText style={styles.hint}>
             Optional. Things you got that weren’t on your list. They count as bought and get a price
             row below.
@@ -1105,7 +1106,7 @@ export function FinishShoppingSheet({
               rides the same rows, for the reason the component note gives. */}
           {purchased.length > 0 && (
             <>
-              <Text style={styles.label}>WHAT DID THEY COST?</Text>
+              <Text style={styles.label}>What did they cost?</Text>
               <Text style={styles.hint}>
                 Optional. Prices you enter show next time an item is on your list
                 {selectedShop ? `, along with what ${selectedShop.name} charges` : ''}. Items left blank
@@ -1216,13 +1217,7 @@ function makeStyles(colors: Colors) {
     // is the gap a stacked block wants on each side.
     scanWrap: { alignItems: 'flex-start' },
     intro: { color: colors.textSecondary, fontSize: font.md, marginBottom: spacing.md },
-    label: {
-      fontSize: font.xs,
-      fontWeight: fontWeight.semibold,
-      color: colors.textSecondary,
-      letterSpacing: 0.8,
-      marginTop: spacing.md,
-    },
+    label: { ...fieldLabel(colors), marginTop: spacing.md },
     hint: { fontSize: font.sm, color: colors.textTertiary, marginTop: spacing.xs },
     note: { fontSize: font.sm, color: colors.textTertiary, marginTop: spacing.sm, lineHeight: 19 },
     pills: { marginTop: spacing.sm },

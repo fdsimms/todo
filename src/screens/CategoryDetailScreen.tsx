@@ -11,7 +11,6 @@ import {
 } from 'react-native';
 import { useFocusEffect, useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { PinIcon } from '../components/PinIcon';
 import { useAnswerFirstCompletion } from '../hooks/useAnswerFirstCompletion';
 import { DeliverablePromptQueue } from '../components/DeliverablePromptQueue';
@@ -38,7 +37,7 @@ import { DetailHeader } from '../components/DetailHeader';
 import { Fab } from '../components/Fab';
 import { QuickAddModal } from '../components/QuickAddModal';
 import { LazySheet } from '../components/LazySheet';
-import { useColors } from '../theme/ThemeContext';
+import { useColors, useHeaderColors } from '../theme/ThemeContext';
 import { spacing, interaction, type Colors, textScale } from '../theme';
 import { haptics } from '../utils/haptics';
 import { confirmBulkSetWhen } from '../utils/scheduleMovePrompt';
@@ -79,6 +78,7 @@ export function CategoryDetailScreen() {
   const categories = useCategoryStore(useShallow(s => s.categories));
   const pinCategory = useTaskStore(s => s.pinCategory);
   const colors = useColors();
+  const onField = useHeaderColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
 
   const [editorVisible, setEditorVisible] = useState(false);
@@ -238,21 +238,15 @@ export function CategoryDetailScreen() {
 
   return (
     <SpotlightProvider progress={spotlightProgress}>
-      <View style={[styles.detailRoot, { paddingTop: insets.top + spacing.md }]}>
+      <View style={[styles.detailRoot, { paddingTop: insets.top }]}>
         {/* The tile already carries the emoji — repeating it in the title
             just doubles it up. */}
         <DetailHeader
           title={category}
           onBack={onClose}
-          leading={
-            <View style={[styles.catIconSm, { backgroundColor: colors.accentSubtle }]}>
-              {catObj?.emoji ? (
-                <Text maxFontSizeMultiplier={textScale.badge} style={styles.catIconEmojiSm}>{catObj.emoji}</Text>
-              ) : (
-                <Ionicons name="folder" size={14} color={colors.accent} />
-              )}
-            </View>
-          }
+          leading={catObj?.emoji
+            ? <Text maxFontSizeMultiplier={textScale.badge} style={styles.titleEmoji}>{catObj.emoji}</Text>
+            : undefined}
           actions={
             <TouchableOpacity
               activeOpacity={interaction.activeOpacity}
@@ -266,7 +260,7 @@ export function CategoryDetailScreen() {
               <PinIcon
                 filled={categoryAllPinned}
                 size={22}
-                color={categoryTasks.length === 0 ? colors.textTertiary : (categoryAllPinned ? colors.orangeText : colors.textSecondary)}
+                color={categoryTasks.length === 0 ? onField.textTertiary : (categoryAllPinned ? onField.orangeText : onField.text)}
               />
             </TouchableOpacity>
           }
@@ -405,16 +399,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     flex: 1,
     backgroundColor: colors.bg,
   },
-  catIconSm: {
-    width: 28,
-    height: 28,
-    borderRadius: 6,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  catIconEmojiSm: {
-    fontSize: 14,
-  },
+  titleEmoji: { fontSize: 30 },
   // The footer stretches to fill any space left below the last task so a tap
   // anywhere under the list dismisses the expanded-task spotlight.
   listFooterCell: { flexGrow: 1 },

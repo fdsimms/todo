@@ -26,6 +26,7 @@ import {
   spacing,
   type Colors,
 } from '../theme';
+import { fieldLabel } from '../theme/textStyles';
 import type { GroceryItem, GroceryListEntry, ItemProduct } from '../types';
 import { entryFor } from '../utils/groceryLists';
 import { useGroceryStore } from '../store/useGroceryStore';
@@ -595,7 +596,7 @@ export function PantryReviewSheet({ visible, onClose }: Props) {
                 icon="add"
                 label="Restocked"
                 tint={colors.accentText}
-                background={colors.accent + '26'}
+                background={colors.accentTint + '26'}
                 onPress={() => flingOut('new')}
                 styles={styles}
               />
@@ -857,14 +858,7 @@ const makeStyles = (colors: Colors, textScaleFactor = 1) =>
       paddingHorizontal: spacing.md,
       paddingTop: spacing.md,
     },
-    overline: {
-      fontSize: font.xs,
-      fontWeight: fontWeight.semibold,
-      letterSpacing: 0.8,
-      textTransform: 'uppercase',
-      color: colors.textSecondary,
-      marginBottom: spacing.xs,
-    },
+    overline: { ...fieldLabel(colors), marginBottom: spacing.xs },
     title: { fontSize: font.xxl, fontWeight: fontWeight.bold, color: colors.text },
     progress: { paddingHorizontal: spacing.md, marginTop: spacing.md },
     progressText: { fontSize: font.sm, color: colors.textSecondary, marginTop: spacing.sm },
@@ -945,13 +939,7 @@ const makeStyles = (colors: Colors, textScaleFactor = 1) =>
       backgroundColor: colors.bgSecondary,
       padding: spacing.lg,
     },
-    aisle: {
-      fontSize: font.xs,
-      fontWeight: fontWeight.semibold,
-      letterSpacing: 0.8,
-      textTransform: 'uppercase',
-      color: colors.textSecondary,
-    },
+    aisle: { ...fieldLabel(colors) },
     name: { fontSize: font.xxl, fontWeight: fontWeight.bold, color: colors.text, marginTop: spacing.md },
     reason: { fontSize: font.md, color: colors.textSecondary, marginTop: spacing.sm },
     added: { fontSize: font.sm, color: colors.textSecondary, marginTop: spacing.xs },
@@ -981,12 +969,7 @@ const makeStyles = (colors: Colors, textScaleFactor = 1) =>
     stampHave: { left: spacing.lg, transform: [{ rotate: '-11deg' }], borderColor: colors.green },
     stampLow: { alignSelf: 'center', left: 0, right: 0, borderColor: colors.orange, alignItems: 'center' },
     stampNew: { alignSelf: 'center', left: 0, right: 0, borderColor: colors.accent, alignItems: 'center' },
-    stampText: {
-      fontSize: font.md,
-      fontWeight: fontWeight.bold,
-      letterSpacing: 0.8,
-      textTransform: 'uppercase',
-    },
+    stampText: { fontSize: font.md, fontWeight: fontWeight.bold },
 
     // Six columns (Undo, the four answers, Skip) share the row, so the widths
     // are fixed and `space-between` spends what is left on the gaps.

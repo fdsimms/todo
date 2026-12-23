@@ -49,11 +49,10 @@ import { useProjectLockStore } from '../store/useProjectLockStore';
 import { isProjectLockedAway } from '../utils/projectLock';
 import { CoinIcon } from './CoinIcon';
 import type { Alarm, AlarmSoundFile, Task, GroceryItem, ItemSubLink, ItemProduct, Recipe, ChainItem, Experiment } from '../types';
-import { MEAL_SLOT_ICONS, MEAL_SLOT_LABELS, PRIORITY_COLORS, TITLE_MAX_LENGTH } from '../types';
+import { MEAL_SLOT_ICONS, MEAL_SLOT_LABELS, TITLE_MAX_LENGTH } from '../types';
 import { useColors } from '../theme/ThemeContext';
-import { useTrayRaised } from './TaskGroupTray';
 import { useTheme } from '../theme/ThemeContext';
-import { spacing, radius, font, fontWeight, lineHeight, border, iconSize, animation, interaction, checkboxRadius, type Colors, textScale } from '../theme';
+import { spacing, radius, font, fontWeight, lineHeight, border, iconSize, animation, interaction, checkboxRadius, listRow, priorityInk, type Colors, textScale } from '../theme';
 import { AnimatedText } from '../theme/AppFont';
 import { weatherWaitChipText } from '../utils/weatherWait';
 import { slotInChipText } from '../utils/slotIn';
@@ -266,11 +265,14 @@ const TRAVEL_CHOICE_ICONS: Record<TravelChoice['mode'], string> = {
   transit: 'bus-outline',
 };
 
-const CHECKBOX_SIZE = 20;
-const SUBTASK_CHECKBOX_SIZE = 16;
-// Extra top padding a row takes to clear the "Auto" tab (`rowBelowAutoTab`). A control
-// that should sit on the card's own middle rather than the padded content's takes it back.
-const AUTO_TAB_CLEARANCE = 16;
+const CHECKBOX_SIZE = listRow.checkbox;
+const SUBTASK_CHECKBOX_SIZE = 20;
+// The circle's box is a hair larger than the circle on every side.
+const CIRCLE_PAD = spacing.xxs;
+// How far a stack's rows sit in from the page: its own icon and the gap after it.
+export const STACK_INDENT = listRow.text - spacing.md;
+// From the panel's own padding to under the title.
+const PANEL_INSET = listRow.text - spacing.md;
 // Peak scale of the completion circle's pop bounce (see circleScale below).
 const CIRCLE_POP_SCALE = 1.35;
 // The second, smaller pulse a routine's last step gets, carrying the heavy
@@ -853,8 +855,7 @@ const TaskItemRow = React.memo(function TaskItem({
   const { shadows } = useTheme();
   // Inside a raised stack tray the card steps up a shade, or it would sit on
   // a tray of its own colour.
-  const trayRaised = useTrayRaised();
-  const styles = useMemo(() => makeStyles(colors, trayRaised), [colors, trayRaised]);
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const reduceMotion = useReduceMotion();
   // ==== local state (expansion, completion animation, inline editing) ====
   const [showWhenPicker, setShowWhenPicker] = useState(false);
@@ -2067,7 +2068,6 @@ const TaskItemRow = React.memo(function TaskItem({
   });
   useRowClock(rowFollowsClock(task, alarmDayReset, categoryHasHours), alarmDayReset);
 
-  const priorityColor = PRIORITY_COLORS[task.priority];
   const windowActive = isTaskWindowActive(task);
   const windowExpired = isTaskExpired(task);
   // Not task.windowEnd: a window that runs into the small hours has no closing
@@ -2508,23 +2508,25 @@ const TaskItemRow = React.memo(function TaskItem({
     [displayTitle, task.personIds]
   );
 
-  // ==== the notes and deadline markers that trail the title ====
+  // ==== the notes and attachment markers that trail the title ====
   // They sit inside the title's own Text, so they follow its last word
   // wherever that wraps. Two edges that follows from:
   //  - The last word and the first marker are joined by a no-break space, or
   //    a marker could land alone at the start of line two.
   //  - The title clamps at two lines with a tail ellipsis, which would cut the
-  //    markers off first, and the deadline is the one that matters. So a hidden
-  //    copy of the title with its markers is measured (`measuresMarkers`); when
-  //    that needs a third line, the markers move to the meta row instead.
+  //    markers off first. So a hidden copy of the title with its markers is
+  //    measured (`measuresMarkers`); when that needs a third line, the markers
+  //    move to the meta row instead.
+  // The deadline is never one of them: it leads the line under the title, where
+  // it is the one thing on a row said in words and color.
   const hasNotes = shownNotes.length > 0;
   // Photos and files kept with the task (`Task.attachments`).
   const hasAttachments = (task.attachments ?? []).length > 0;
-  const hasTitleMarkers = !nutrientRow && (hasNotes || hasAttachments || deadlineDays !== null);
+  const hasTitleMarkers = !nutrientRow && (hasNotes || hasAttachments);
   // A list line is never clamped, so its markers always fit; an edited title
   // has none.
   const measuresMarkers = hasTitleMarkers && !listRow && !isEditingTitle;
-  const markerKey = `${displayTitle}\u0000${hasNotes ? 1 : 0}\u0000${hasAttachments ? 1 : 0}\u0000${deadlineLabel}`;
+  const markerKey = `${displayTitle}\u0000${hasNotes ? 1 : 0}\u0000${hasAttachments ? 1 : 0}`;
   const markersFit = !measuresMarkers
     ? true
     : markerMeasure?.key === markerKey
@@ -2545,16 +2547,6 @@ const TaskItemRow = React.memo(function TaskItem({
           <Ionicons name="attach" size={14} color={colors.textSecondary} />
         </>
       )}
-      {deadlineDays !== null && (
-        <>
-          {NBSP}
-          <Text style={[styles.deadlineBadgeText, { color: deadlineColor }]}>
-            <Ionicons name="flag" size={9} color={deadlineColor} />
-            {NBSP}
-            {deadlineLabel.replace(/ /g, NBSP)}
-          </Text>
-        </>
-      )}
     </>
   ) : null;
   const handleMarkerLayout = (e: NativeSyntheticEvent<TextLayoutEventData>) => {
@@ -2567,7 +2559,7 @@ const TaskItemRow = React.memo(function TaskItem({
       if (recorded === fits) return m;
       // "They fit" is also what a row with nothing recorded shows, so the
       // first measure saying so has nothing to change. Recording it anyway
-      // rendered every row with a note, an attachment or a deadline a second
+      // rendered every row with a note or an attachment a second
       // time on each mount of the list.
       if (recorded === null && fits && cached !== false) return m;
       return { key: markerKey, fits };
@@ -3702,56 +3694,27 @@ const TaskItemRow = React.memo(function TaskItem({
     addSubtask(task.id, trimmed);
   };
 
-  // Whether the meta row has anything to show besides the notes and deadline
-  // markers. The notes icon alone is a bare glyph, so it never takes a line
+  // Whether the meta row has anything to show besides the deadline and the notes
+  // marker. The notes icon alone is a bare glyph, so it never takes a line
   // of its own (see `notesStayInTitle`).
   const penaltyLabel = penaltyChipLabel(task, penaltyShieldEnabled);
-  const hasOtherMeta = logChips.length > 0 || mealChoice !== null || penaltyLabel !== null || morning !== null || isQuota || supplyLabel !== null || timed || healthLabel !== null || mealSlot !== null || plannedMeals !== undefined || quietDays !== null || missingCount !== null || eventTaskContext !== null || onCallSwap !== null || windowActive || windowExpired || (showStreakChip && !nutrientRow) || isDrifting || bountyCoins > 0 || guardTitle !== null || waitingCount > 0 || !!blockerTitle || notNeeded || !!waitingPersonName || autoScheduled || scheduledIso !== null || lateLabel !== null || weatherWaitText !== null || slotInText !== null || reminderTimeLabel !== null || (travelNote !== null && travelOptions.length === 0) || frankiMinutes !== null || recordmendationsFrom !== null || recordmendationsGroup !== null || travelDisruption !== null || leavePrep !== null || hoursUnlockTime !== null || !!task.followUpTaskSourceTitle || (showGroup && groupTitle) || !!chainName || (showProject && projectTitle) || (showCategory && task.category) || subtaskCount > 0 || task.generatedKind === 'calendarReview' || task.generatedKind === 'eventDetails' || placeReminderLabel !== null;
-  const deadlineOnMeta = markersOnMeta && deadlineDays !== null;
-  // A task the app wrote by itself says so on its row, in a tab on the card's
-  // top-left corner (see `autoTab` in the styles). Only a small sparkle inside
-  // the expanded panel did, so a "Review tomorrow's calendar" looked hand-made.
-  // Not on the nutrient rows, which are a different shape of row.
-  const showAutoTab = task.generatedKind != null && !nutrientRow;
+  const hasOtherMeta = (task.generatedKind != null && !nutrientRow) || logChips.length > 0 || mealChoice !== null || penaltyLabel !== null || morning !== null || isQuota || supplyLabel !== null || timed || healthLabel !== null || mealSlot !== null || plannedMeals !== undefined || quietDays !== null || missingCount !== null || eventTaskContext !== null || onCallSwap !== null || windowActive || windowExpired || (showStreakChip && !nutrientRow) || isDrifting || bountyCoins > 0 || guardTitle !== null || waitingCount > 0 || !!blockerTitle || notNeeded || !!waitingPersonName || autoScheduled || scheduledIso !== null || lateLabel !== null || weatherWaitText !== null || slotInText !== null || reminderTimeLabel !== null || (travelNote !== null && travelOptions.length === 0) || frankiMinutes !== null || recordmendationsFrom !== null || recordmendationsGroup !== null || travelDisruption !== null || leavePrep !== null || hoursUnlockTime !== null || !!task.followUpTaskSourceTitle || (showGroup && groupTitle) || !!chainName || (showProject && projectTitle) || (showCategory && task.category) || subtaskCount > 0 || task.generatedKind === 'calendarReview' || task.generatedKind === 'eventDetails' || placeReminderLabel !== null;
+  // A task the app wrote by itself says so in words on its row. Only a small
+  // sparkle inside the expanded panel did, so a "Review tomorrow's calendar"
+  // looked hand-made. Not on the nutrient rows, which are a different shape.
+  const showAuto = task.generatedKind != null && !nutrientRow;
+  const hasDeadline = deadlineDays !== null && !nutrientRow;
   // The comparison strip runs the full width of the card under the row's
   // content, not inside the narrow content column beside the action buttons.
   const showTravelStrip = travelFold && travelOpen;
   // The open card draws leave and arrive as a timeline, so the two chips above it step aside.
   const travelTimeline = travelFold && travelOpen && travelArrival !== null && reminderTimeLabel !== null;
-  const notesStayInTitle = markersOnMeta && (hasNotes || hasAttachments) && !hasOtherMeta && !deadlineOnMeta;
+  const notesStayInTitle = markersOnMeta && (hasNotes || hasAttachments) && !hasOtherMeta && !hasDeadline;
 
-  // The calendar, directions and pin buttons.
-  const trailingActions = (
-    <>
-    {!selectionMode && showActions && canOpenTravelEvent && (
-      <HoverTouchable
-        activeOpacity={interaction.activeOpacity}
-        onPress={handleOpenTravelEvent}
-        hitSlop={8}
-        style={styles.mapBtn}
-        accessibilityRole="button"
-        accessibilityLabel={`Open the calendar event for ${task.title}`}
-      >
-        <Ionicons name="calendar-outline" size={iconSize.sm} color={colors.accent} />
-      </HoverTouchable>
-    )}
-
-    {!selectionMode && showActions && mapsUrl && (
-      <HoverTouchable
-        activeOpacity={interaction.activeOpacity}
-        onPress={handleDirections}
-        hitSlop={8}
-        style={styles.mapBtn}
-        accessibilityRole="button"
-        accessibilityLabel={`Get directions to ${task.location} for ${task.title}`}
-      >
-        <Ionicons name="navigate-outline" size={iconSize.sm} color={colors.accent} />
-      </HoverTouchable>
-    )}
-
-    {!selectionMode && showActions && showPin && canPinTask(task) && !pinWaiting && (
-      <HoverTouchable
-        activeOpacity={interaction.activeOpacity}
+  // On the open row only. A pinned task already sits in the block at the top of
+  // Today, so a glyph on every closed row said nothing and took title width.
+  const pinButton = showActions && showPin && canPinTask(task) && !pinWaiting ? (
+      <PressableScale
         onPress={() => {
           haptics.tap();
           setPinOverride(!(pinOverride ?? pinLit));
@@ -3768,8 +3731,7 @@ const TaskItemRow = React.memo(function TaskItem({
           });
         }}
         hitSlop={8}
-        style={styles.pinBtn}
-        accessibilityRole="button"
+        style={styles.iconActionBtn}
         accessibilityState={{ selected: pinOverride ?? pinLit }}
         accessibilityLabel={
           (pinOverride ?? pinLit) ? `Unpin ${task.title}` : `Pin ${task.title}`
@@ -3780,8 +3742,38 @@ const TaskItemRow = React.memo(function TaskItem({
           size={iconSize.sm}
           color={(pinOverride ?? pinLit) ? colors.orangeText : colors.textSecondary}
         />
+      </PressableScale>
+  ) : null;
+
+  // The calendar and directions buttons.
+  const trailingActions = (
+    <>
+    {!selectionMode && showActions && canOpenTravelEvent && (
+      <HoverTouchable
+        activeOpacity={interaction.activeOpacity}
+        onPress={handleOpenTravelEvent}
+        hitSlop={8}
+        style={styles.mapBtn}
+        accessibilityRole="button"
+        accessibilityLabel={`Open the calendar event for ${task.title}`}
+      >
+        <Ionicons name="calendar-outline" size={iconSize.md} color={colors.text} />
       </HoverTouchable>
     )}
+
+    {!selectionMode && showActions && mapsUrl && (
+      <HoverTouchable
+        activeOpacity={interaction.activeOpacity}
+        onPress={handleDirections}
+        hitSlop={8}
+        style={styles.mapBtn}
+        accessibilityRole="button"
+        accessibilityLabel={`Get directions to ${task.location} for ${task.title}`}
+      >
+        <Ionicons name="navigate-outline" size={iconSize.md} color={colors.text} />
+      </HoverTouchable>
+    )}
+
     </>
   );
 
@@ -3892,8 +3884,24 @@ const TaskItemRow = React.memo(function TaskItem({
     </View>
   );
 
-  const metaBlock = (markersOnMeta || hasOtherMeta) ? (
+  const metaBlock = (markersOnMeta || hasOtherMeta || hasDeadline) ? (
     <View style={[styles.metaRow, compactLine && styles.metaRowCompact]}>
+      {/* First on the line: it is what the line is read for. */}
+      {hasDeadline && (
+        <Text
+          style={[styles.deadlineLabel, { color: deadlineColor }]}
+          numberOfLines={1}
+          accessibilityLabel={deadlineClosed ? `Deadline was ${deadlineLabel}` : `Deadline ${deadlineLabel}`}
+        >
+          {deadlineClosed ? 'Was due' : 'Due'} {deadlineLabel}
+        </Text>
+      )}
+      {showAuto && (
+        <View style={styles.metaChip} accessible accessibilityLabel="Added automatically">
+          <Ionicons name="sparkles-outline" size={iconSize.xs} color={colors.textSecondary} />
+          <Text style={styles.scheduledLabel} numberOfLines={1}>Auto</Text>
+        </View>
+      )}
       {morning && (
         <PressableScale
           style={[styles.alarmChip, !morning.ring && styles.alarmChipNone]}
@@ -3916,25 +3924,25 @@ const TaskItemRow = React.memo(function TaskItem({
           row breaking mid-phrase (CLAUDE.md, "One fact per line"). */}
       {morningDetails && (
         <View style={styles.metaChip} accessibilityLabel={`Repeats: ${morningDetails.repeat}`}>
-          <Ionicons name="repeat" size={9} color={colors.textSecondary} />
+          <Ionicons name="repeat" size={iconSize.xs} color={colors.textSecondary} />
           <Text style={styles.subtaskBadgeText} numberOfLines={1}>{morningDetails.repeat}</Text>
         </View>
       )}
       {morningDetails?.usualTime && (
         <View style={styles.metaChip} accessibilityLabel={`Usually ${morningDetails.usualTime}`}>
-          <Ionicons name="time-outline" size={9} color={colors.textSecondary} />
+          <Ionicons name="time-outline" size={iconSize.xs} color={colors.textSecondary} />
           <Text style={styles.subtaskBadgeText} numberOfLines={1}>Usually {morningDetails.usualTime}</Text>
         </View>
       )}
       {morningDetails?.mission && (
         <View style={styles.metaChip} accessibilityLabel={`Mission: ${morningDetails.mission}`}>
-          <Ionicons name="barbell-outline" size={9} color={colors.textSecondary} />
+          <Ionicons name="barbell-outline" size={iconSize.xs} color={colors.textSecondary} />
           <Text style={styles.subtaskBadgeText} numberOfLines={1}>{morningDetails.mission}</Text>
         </View>
       )}
       {morningDetails?.sound && (
         <View style={styles.metaChip} accessibilityLabel={`Sound: ${morningDetails.sound}`}>
-          <Ionicons name="volume-high-outline" size={9} color={colors.textSecondary} />
+          <Ionicons name="volume-high-outline" size={iconSize.xs} color={colors.textSecondary} />
           <Text style={styles.subtaskBadgeText} numberOfLines={1}>{morningDetails.sound}</Text>
         </View>
       )}
@@ -3946,17 +3954,6 @@ const TaskItemRow = React.memo(function TaskItem({
       {markersOnMeta && hasAttachments && !notesStayInTitle && (
         <View style={styles.metaChip} accessibilityLabel="Has attachments">
           <Ionicons name="attach" size={iconSize.xs} color={colors.textSecondary} />
-        </View>
-      )}
-      {markersOnMeta && deadlineDays !== null && (
-        <View
-          style={styles.metaChip}
-          accessibilityLabel={deadlineClosed ? `Deadline was ${deadlineLabel}` : `Deadline ${deadlineLabel}`}
-        >
-          <Ionicons name="flag" size={9} color={deadlineColor} />
-          <Text style={[styles.deadlineBadgeText, { color: deadlineColor }]} numberOfLines={1}>
-            {deadlineLabel}
-          </Text>
         </View>
       )}
       {showCategory && task.category && (
@@ -4050,7 +4047,7 @@ const TaskItemRow = React.memo(function TaskItem({
           style={styles.metaChip}
           accessibilityLabel={`${subtaskDoneCount} of ${subtaskCount} subtasks done`}
         >
-          <Ionicons name="list-outline" size={9} color={colors.textSecondary} />
+          <Ionicons name="list-outline" size={iconSize.xs} color={colors.textSecondary} />
           <AnimatedNumber text={`${subtaskDoneCount}/${subtaskCount}`} value={subtaskDoneCount} style={styles.subtaskBadgeText} />
         </View>
       )}
@@ -4062,21 +4059,21 @@ const TaskItemRow = React.memo(function TaskItem({
           style={styles.metaChip}
           accessibilityLabel={`${calendarReviewEvents.length === 0 ? 'No events' : `${calendarReviewEvents.length} ${calendarReviewEvents.length === 1 ? 'event' : 'events'}`}, tap to expand`}
         >
-          <Ionicons name="calendar-outline" size={9} color={colors.textSecondary} />
+          <Ionicons name="calendar-outline" size={iconSize.xs} color={colors.textSecondary} />
           <Text style={styles.subtaskBadgeText} numberOfLines={1}>
             {calendarReviewEvents.length === 0
               ? 'No events'
               : `${calendarReviewEvents.length} ${calendarReviewEvents.length === 1 ? 'event' : 'events'}`}
           </Text>
-          <RotatingChevron open={expanded} size={9} color={colors.textSecondary} />
+          <RotatingChevron open={expanded} size={iconSize.xs} color={colors.textSecondary} />
         </View>
       )}
       {task.generatedKind === 'eventDetails' && (
         // calendarReview's chip, for its reason: the panel is the task.
         <View style={styles.metaChip} accessibilityLabel="Events to add details to, tap to expand">
-          <Ionicons name="calendar-outline" size={9} color={colors.textSecondary} />
+          <Ionicons name="calendar-outline" size={iconSize.xs} color={colors.textSecondary} />
           <EventDetailsCount style={styles.subtaskBadgeText} />
-          <RotatingChevron open={expanded} size={9} color={colors.textSecondary} />
+          <RotatingChevron open={expanded} size={iconSize.xs} color={colors.textSecondary} />
         </View>
       )}
       {supplyLabel !== null && (
@@ -4729,20 +4726,7 @@ const TaskItemRow = React.memo(function TaskItem({
   ) : null;
 
   const rowBody = (
-    <View style={[styles.row, compactLine && styles.rowCompact, showTravelStrip && styles.rowWrap, showAutoTab && styles.rowBelowAutoTab, isActive && styles.rowActive]}>
-      {task.priority > 0 && (
-        <View style={[styles.priorityBar, { backgroundColor: priorityColor }]} />
-      )}
-
-      {/* After the priority bar, so the tab paints over the top of it: the bar
-          starts just under the tab rather than running beside it. */}
-      {showAutoTab && (
-        <View style={styles.autoTab} accessible accessibilityLabel="Added automatically">
-          <Ionicons name="sparkles-outline" size={iconSize.xs} color={colors.accentText} />
-          <Text style={styles.autoTabLabel} maxFontSizeMultiplier={textScale.badge} numberOfLines={1}>Auto</Text>
-        </View>
-      )}
-
+    <View style={[styles.row, compactLine && styles.rowCompact, showTravelStrip && styles.rowWrap, isActive && styles.rowActive]}>
       {!nutrientRow && (
       <HoverTouchable
         activeOpacity={interaction.activeOpacity}
@@ -4841,6 +4825,9 @@ const TaskItemRow = React.memo(function TaskItem({
             complete a task silently selected it instead. */}
         <Animated.View style={[
           styles.circle,
+          // Priority is the outline's own color. Everything below says something
+          // about the box's state, and wins it back.
+          task.priority > 0 && { borderColor: priorityInk(task.priority, colors) },
           completing && !quotaCompleting && !quotaPartial && !sendOffKind && styles.circleCompleting,
           sendOffKind === 'byOther' && styles.circleHandedOff,
           completionLocked && !hoursLoggable && styles.circleLocked,
@@ -4989,13 +4976,13 @@ const TaskItemRow = React.memo(function TaskItem({
               transform: reduceMotion ? [] : [{ scale: checkGlyphScale }],
             }}>
               {/* A missed one gets a grey cross and a done-by-someone-else one a
-                  violet person, neither in the gold ink of the person's own tick.
+                  plain person, neither in the gold ink of the person's own tick.
                   Read off neutralKind rather than sendOffKind so the glyph is still
                   the right one while an undo fades it out. */}
               <Ionicons
-                name={neutralKind === 'missed' ? 'close' : neutralKind === 'byOther' ? 'person-outline' : 'checkmark'}
-                size={12}
-                color={neutralKind === 'missed' ? colors.textSecondary : neutralKind === 'byOther' ? colors.accentText : colors.onDone}
+                name={neutralKind === 'missed' ? 'close' : neutralKind === 'byOther' ? 'person-outline' : 'checkmark-sharp'}
+                size={18}
+                color={neutralKind === 'missed' ? colors.textSecondary : neutralKind === 'byOther' ? colors.text : colors.onDone}
               />
             </Animated.View>
           )}
@@ -5170,7 +5157,6 @@ const TaskItemRow = React.memo(function TaskItem({
             onPick={handleRotationPillTap}
             onStartWorkout={handleRotationWorkout}
             disabled={selectionMode || completing}
-            onRaised={trayRaised}
           />
         )}
         {/* What an Apple Reminders import read off the reminder but hasn't
@@ -5237,7 +5223,7 @@ const TaskItemRow = React.memo(function TaskItem({
           style={styles.chainBadge}
           accessibilityLabel={chainName ? `Step ${chainPosition} of “${chainName}”` : `Chain step ${chainPosition}`}
         >
-          <Ionicons name="git-commit" size={9} color={colors.accent} />
+          <Ionicons name="git-commit" size={iconSize.xs} color={colors.accent} />
           <AnimatedText style={[styles.chainBadgeText, { opacity: chainStepOpacity, transform: [{ scale: chainStepAnim }] }]}>
             {chainPosition}
           </AnimatedText>
@@ -5295,7 +5281,7 @@ const TaskItemRow = React.memo(function TaskItem({
           accessibilityRole="button"
           accessibilityLabel={`Open people page for ${task.title}`}
         >
-          <Ionicons name={linkIconFor(peopleLink) as never} size={iconSize.sm} color={colors.accent} />
+          <Ionicons name={linkIconFor(peopleLink) as never} size={iconSize.md} color={colors.text} />
         </HoverTouchable>
       )}
 
@@ -5308,7 +5294,7 @@ const TaskItemRow = React.memo(function TaskItem({
           accessibilityRole="button"
           accessibilityLabel={`Open link for ${task.title}`}
         >
-          <Ionicons name={linkIconFor(rowLink!) as never} size={iconSize.sm} color={colors.accent} />
+          <Ionicons name={linkIconFor(rowLink!) as never} size={iconSize.md} color={colors.text} />
         </HoverTouchable>
       )}
 
@@ -5329,7 +5315,7 @@ const TaskItemRow = React.memo(function TaskItem({
               means done (the checkbox) or ready (the timer), and the link and
               timer buttons beside it are what "a control on this row" looks
               like here. The handset glyph is what separates it from the link. */}
-          <Ionicons name="call" size={iconSize.sm} color={colors.accent} />
+          <Ionicons name="call" size={iconSize.md} color={colors.text} />
         </HoverTouchable>
       )}
 
@@ -5342,7 +5328,7 @@ const TaskItemRow = React.memo(function TaskItem({
           accessibilityRole="button"
           accessibilityLabel={`Email ${contact.emailAddress} for ${task.title}`}
         >
-          <Ionicons name="mail" size={iconSize.sm} color={colors.accent} />
+          <Ionicons name="mail" size={iconSize.md} color={colors.text} />
         </HoverTouchable>
       )}
 
@@ -5352,7 +5338,7 @@ const TaskItemRow = React.memo(function TaskItem({
             activeOpacity={interaction.activeOpacity}
             onPress={() => { haptics.tap(); animateLayout(); setTravelOpen(open => !open); }}
             hitSlop={8}
-            style={[styles.travelFoldBtn, showAutoTab && !showTravelStrip && styles.travelFoldBtnUnderTab]}
+            style={styles.travelFoldBtn}
             accessibilityRole="button"
             accessibilityState={{ expanded: travelOpen }}
             accessibilityLabel={travelOpen ? `Hide ways to get there for ${task.title}` : `Show ways to get there for ${task.title}`}
@@ -5365,7 +5351,7 @@ const TaskItemRow = React.memo(function TaskItem({
         // doesn't swap its action buttons for it when they arrive.
         !selectionMode && showActions && (
           <View
-            style={[styles.travelFoldBtn, showAutoTab && styles.travelFoldBtnUnderTab, { opacity: 0.4 }]}
+            style={[styles.travelFoldBtn, { opacity: 0.4 }]}
             pointerEvents="none"
             accessibilityLabel="Checking travel time"
           >
@@ -5388,7 +5374,9 @@ const TaskItemRow = React.memo(function TaskItem({
           unmounts in the same commit they do, which is what gives it its fade
           (animateLayout in enterSelectionMode/exitSelection). */}
       {selectionMode && (
-        <SelectionDot selected={shownSelected} onPress={selectFromRow} />
+        <View style={styles.lineBox}>
+          <SelectionDot selected={shownSelected} onPress={selectFromRow} />
+        </View>
       )}
 
       {/* Every way of getting there as one track, so the shortest is
@@ -5615,7 +5603,7 @@ const TaskItemRow = React.memo(function TaskItem({
                         accessibilityLabel={sub.title}
                       >
                         <CheckPop checked={subDone} style={styles.subtaskCheck} checkedStyle={styles.subtaskCheckDone}>
-                          <Ionicons name="checkmark" size={8} color={colors.done} />
+                          <Ionicons name="checkmark" size={8} color={colors.doneMark} />
                         </CheckPop>
                       </HoverTouchable>
                       {editingSubtaskId === sub.id ? (
@@ -5816,7 +5804,7 @@ const TaskItemRow = React.memo(function TaskItem({
                           isCurrent && styles.chainStepListDotActive,
                         ]}>
                           {isDone ? (
-                            <Ionicons name="checkmark" size={9} color={colors.done} />
+                            <Ionicons name="checkmark" size={9} color={colors.doneMark} />
                           ) : (
                             <Text maxFontSizeMultiplier={textScale.fixed} style={[
                               styles.chainStepListDotText,
@@ -6251,9 +6239,10 @@ const TaskItemRow = React.memo(function TaskItem({
                   )}
                   {/* Back to where the app was told to write this: the
                       generator's row on Automations, or its rule list. In the
-                      panel rather than on the collapsed row, which is already
-                      spending its width on the row's own link and the pin. */}
+                      panel rather than on the collapsed row, whose width is the
+                      title's and its own link's. */}
                   {automationLinkButton}
+                  {pinButton}
                   <PressableScale
                     style={[styles.iconActionBtn, styles.iconActionBtnAccent]}
                     onPress={() => onEdit(task.id)}
@@ -6277,14 +6266,6 @@ const TaskItemRow = React.memo(function TaskItem({
         )}
       </View>
       </View>
-      )}
-      {/* Continues the urgency bar from the row down through the expanded
-          panel, so it reads as one strip along the whole card's left edge
-          instead of stopping at the collapsed row's height. Sized against
-          this view's own animated height, so it grows/shrinks in lockstep.
-          Rendered last so it draws on top of the panel's opaque background. */}
-      {task.priority > 0 && (
-        <View style={[styles.priorityBarPanel, { backgroundColor: priorityColor }]} />
       )}
     </Reanimated.View>
   );
@@ -6424,8 +6405,7 @@ const TaskItemRow = React.memo(function TaskItem({
           ref={paintRowRef}
           style={[
             styles.itemWrapper,
-            compact && styles.itemWrapperCompact,
-            shadows.card,
+            isActive && shadows.card,
             { opacity: isActive ? 1 : rowOpacity },
             isActive && styles.itemWrapperActive,
             paneActive && styles.itemWrapperPaneActive,
@@ -6442,7 +6422,7 @@ const TaskItemRow = React.memo(function TaskItem({
               the card silhouette stays rounded at every animation frame.
               (Separate from itemWrapper: overflow hidden there would clip the
               card shadow on iOS.) */}
-          <View style={styles.cardClip}>
+          <View style={styles.rowClip}>
           {/* The row is wrapped bare, with no corner radius of its own. It
               slides sideways over the swipe panels, so its leading and
               trailing edges are *interior seams* against a panel whenever one
@@ -6766,31 +6746,26 @@ const TaskItemRow = React.memo(function TaskItem({
   );
 });
 
-const makeStyles = (colors: Colors, trayRaised: boolean) => {
-  // A control or fill drawn on the card. The card is bgTertiary in a raised
-  // tray, so a bgTertiary control there is invisible and has to step up.
-  const onCard = trayRaised ? colors.bgQuaternary : colors.bgTertiary;
-  return StyleSheet.create({
+const makeStyles = (colors: Colors) => StyleSheet.create({
+  // Straight on the page, edge to edge: no card, no margin and no radius. It is
+  // still painted, in the page's own color, because it slides over the swipe
+  // panels behind it.
   itemWrapper: {
-    marginHorizontal: spacing.md,
-    marginVertical: spacing.xxs,
-    borderRadius: radius.md,
-    backgroundColor: trayRaised ? colors.bgTertiary : colors.bgSecondary,
+    backgroundColor: colors.bg,
   },
-  // A group's children are inside TaskGroupTray, which already insets them by
-  // its own padding — these rows drop their card margins entirely rather than
-  // stacking a second inset on top of it. Nothing here indents them: the tray
-  // is what says they belong to the stack, so they can keep their full width.
+  // A stack's row: its checkbox starts where the stack's title does, so what is
+  // inside a stack reads as under it. The room is on this view, outside the
+  // row, so the swipe panels stop at the stack's rail too.
   itemWrapperIndented: {
-    marginLeft: 0,
-    marginRight: 0,
+    marginLeft: STACK_INDENT,
   },
   // Lifted look while being dragged: elevated background so the floating card
   // reads as clearly distinct from the resting rows.
   itemWrapperActive: {
-    backgroundColor: colors.bgTertiary,
+    backgroundColor: colors.bgSecondary,
+    borderRadius: radius.md,
   },
-  // An outline, drawn inside the card, so the row is no taller than its neighbors.
+  // An outline, drawn inside the row, so the row is no taller than its neighbors.
   itemWrapperPaneActive: {
     outlineWidth: 2,
     outlineColor: colors.accent,
@@ -6804,7 +6779,7 @@ const makeStyles = (colors: Colors, trayRaised: boolean) => {
     outlineOffset: -2,
   },
   rowActive: {
-    backgroundColor: colors.bgTertiary,
+    backgroundColor: colors.bgSecondary,
   },
   // A row with a strip under its content: the strip's full-width basis wraps
   // onto a second line. Only these rows wrap, so every other row keeps
@@ -6812,112 +6787,61 @@ const makeStyles = (colors: Colors, trayRaised: boolean) => {
   rowWrap: {
     flexWrap: 'wrap',
   },
-  // Room for `autoTab` above the content: the tab's 20pt plus a 6pt gap. A bare
-  // one-line row would look hollow with more, and it reads as a gap under the
-  // pill rather than as the row's own padding. At the largest text size the
-  // tab grows to about 25pt and sits a hair into that gap, which is fine.
-  rowBelowAutoTab: {
-    paddingTop: 10 + AUTO_TAB_CLEARANCE,
-  },
-  // The "Auto" marker on a generated task. Flush to the card's top-left corner
-  // (cardClip rounds the outer corner) and over the priority bar, whose top it
-  // covers. A tint of the accent, not a fill: it labels the row, it isn't a
-  // control.
-  autoTab: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    zIndex: 1,
-    minHeight: 20,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-    paddingLeft: spacing.md - 4,
-    paddingRight: spacing.sm + 2,
-    paddingVertical: 3,
-    borderBottomRightRadius: radius.md,
-    backgroundColor: colors.accentSubtle,
-  },
-  autoTabLabel: {
-    color: colors.accentText,
-    fontSize: font.xxs,
-    fontWeight: fontWeight.bold,
-    letterSpacing: 0.6,
-    textTransform: 'uppercase',
-  },
-  cardClip: {
-    borderRadius: radius.md,
+  // Holds the row and its panel together over the swipe panels and the scrim.
+  rowClip: {
     overflow: 'hidden',
   },
   highlightScrim: {
     ...StyleSheet.absoluteFill,
     backgroundColor: colors.accent,
   },
+  // Aligned to the top: the checkbox and every button beside the title center on
+  // its first line (`listRow.line`), and stay there when details wrap under it.
   row: {
     flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: trayRaised ? colors.bgTertiary : colors.bgSecondary,
-    paddingVertical: 10,
+    alignItems: 'flex-start',
+    backgroundColor: colors.bg,
+    paddingVertical: listRow.padY,
     paddingRight: spacing.md,
     gap: spacing.sm,
   },
-  // Flush to the row's full height with no radius of its own: cardClip's
-  // overflow:hidden + borderRadius round it off wherever it meets a true
-  // card corner, so it never needs manual insets to avoid overflowing —
-  // and it matches the full-height defer button revealed behind it on swipe.
-  // Nothing between here and cardClip may round its corners; the bar is 3pt
-  // against a 12pt radius, so any clip it doesn't share with the card slices
-  // it into a taper. See the note by the row wrapper.
-  priorityBar: {
-    position: 'absolute',
-    left: 0,
-    top: 0,
-    bottom: 0,
-    width: 3,
-  },
-  // Same treatment as priorityBar above, and deliberately identical: the two
-  // halves only read as one strip if they end the same way. It used to inset
-  // itself (bottom: 4 + a 2pt corner) to stay clear of the card's rounded
-  // bottom, which left the strip stopping short of the corner the row's half
-  // runs straight into. cardClip rounds this end off exactly like it rounds a
-  // collapsed row's, so the inset was solving a problem the shared clip
-  // already solves.
-  priorityBarPanel: {
-    position: 'absolute',
-    left: 0,
-    top: 0,
-    bottom: 0,
-    width: 3,
+  // The first line's height, for a control that isn't the checkbox.
+  lineBox: {
+    minHeight: listRow.line,
+    justifyContent: 'center',
   },
   circleWrapper: {
-    marginLeft: spacing.md,
-    padding: spacing.xxs,
+    marginLeft: spacing.md - CIRCLE_PAD,
+    marginVertical: -CIRCLE_PAD,
+    // With the row's own gap, the title starts at `listRow.text`.
+    marginRight: listRow.gap - spacing.sm - CIRCLE_PAD,
+    padding: CIRCLE_PAD,
   },
   circle: {
     width: CHECKBOX_SIZE,
     height: CHECKBOX_SIZE,
     borderRadius: checkboxRadius(CHECKBOX_SIZE),
     borderCurve: 'continuous',
-    borderWidth: border.md,
+    borderWidth: border.lg,
     borderColor: colors.controlBorder,
     alignItems: 'center',
     justifyContent: 'center',
   },
   // The ring turns gold at once; the inside fills from the centre (circleFill).
   circleCompleting: {
-    borderColor: colors.done,
+    borderColor: colors.doneEdge,
   },
-  // Done by someone else: the ring takes the accent and never fills. Gold is the
+  // Done by someone else: the ring takes the text color and never fills. Gold is the
   // person's own completion, so a completion they didn't make can't wear it.
   circleHandedOff: {
-    borderColor: colors.accent,
+    borderColor: colors.text,
   },
   circleFill: {
     position: 'absolute',
-    top: -border.md,
-    left: -border.md,
-    right: -border.md,
-    bottom: -border.md,
+    top: -border.lg,
+    left: -border.lg,
+    right: -border.lg,
+    bottom: -border.lg,
     borderRadius: checkboxRadius(CHECKBOX_SIZE),
     borderCurve: 'continuous',
     backgroundColor: colors.done,
@@ -6952,7 +6876,7 @@ const makeStyles = (colors: Colors, trayRaised: boolean) => {
   // that completes it, without filling the circle — it isn't done yet.
   circleReady: {
     borderColor: colors.green,
-    backgroundColor: onCard,
+    backgroundColor: colors.bgTertiary,
   },
   circleQuota: {
     borderColor: colors.accent,
@@ -6962,10 +6886,8 @@ const makeStyles = (colors: Colors, trayRaised: boolean) => {
   // ticked checkbox does, with the fill already that colour underneath it.
   circleQuotaDone: {
     // The same gold the fill ends on (`colors.done`), on both the ring and the
-    // box's own background. A green ring around a gold fill left the row's
-    // background showing through the antialiased seam between them, and the
-    // box's own fill means nothing is left to peek through at the corners.
-    borderColor: colors.done,
+    // box's own background, so nothing of the row shows through at the corners.
+    borderColor: colors.doneEdge,
     backgroundColor: colors.done,
   },
   // A broken day on a negative habit. Filled rather than outlined because it is
@@ -6992,8 +6914,8 @@ const makeStyles = (colors: Colors, trayRaised: boolean) => {
   // it sits on is the fill's own colour anyway.
   quotaFill: {
     position: 'absolute',
-    left: -border.md,
-    right: -border.md,
+    left: -border.lg,
+    right: -border.lg,
     bottom: 0,
     borderRadius: 0,
   },
@@ -7007,10 +6929,10 @@ const makeStyles = (colors: Colors, trayRaised: boolean) => {
   // let the row's background show as a dark line under the fill.
   quotaFillCap: {
     position: 'absolute',
-    left: -border.md,
-    right: -border.md,
-    bottom: -border.md,
-    height: border.md + 1,
+    left: -border.lg,
+    right: -border.lg,
+    bottom: -border.lg,
+    height: border.lg + 1,
     borderRadius: 0,
   },
   // The pace line: same full-width, edge-to-edge treatment as quotaFill so it
@@ -7020,24 +6942,26 @@ const makeStyles = (colors: Colors, trayRaised: boolean) => {
   // read as "how far behind" instead of "how far until the next tick". Grey
   // rather than an alert colour — it's a ruler mark, not a warning, and the
   // gap it sets up to read is the signal, not the line itself. The 1pt edges
-  // are the card's own colour: a bare grey line over the accent fill had almost
+  // are the row's own colour: a bare grey line over the accent fill had almost
   // no contrast with it in any theme (the accent is deep in Light and pale in
   // Dark/Black, and textSecondary lands near it either way), so the edges are
-  // what separate the line from the fill, and melt into the card above it.
+  // what separate the line from the fill, and melt into the row above it.
   quotaPaceMark: {
     position: 'absolute',
-    left: -border.md,
-    right: -border.md,
+    left: -border.lg,
+    right: -border.lg,
     height: 4,
     marginBottom: -2,
     borderTopWidth: 1,
     borderBottomWidth: 1,
-    borderColor: colors.bgSecondary,
+    borderColor: colors.bg,
     backgroundColor: colors.text,
   },
   content: {
     flex: 1,
     gap: spacing.xxs,
+    // Centers the title's first line on the checkbox.
+    paddingTop: (listRow.line - lineHeight.md) / 2,
   },
   // Stands in for the checkbox's own leading margin on a row that has none.
   contentNoLeading: {
@@ -7045,17 +6969,16 @@ const makeStyles = (colors: Colors, trayRaised: boolean) => {
   },
   title: {
     color: colors.text,
-    fontSize: font.md,
+    fontSize: font.lg,
     lineHeight: lineHeight.md,
-    fontWeight: fontWeight.regular,
+    fontWeight: fontWeight.medium,
   },
   titleHeldBack: { color: colors.textSecondary },
-  // The struck copy StrikeReveal draws over a done title. Tertiary, the colour
-  // a checked subtask already takes, and mentions with it.
+  // The struck copy StrikeReveal draws over a done title, and mentions with it.
   titleDone: {
-    color: colors.textTertiary,
+    color: colors.textSecondary,
     textDecorationLine: 'line-through',
-    textDecorationColor: colors.textTertiary,
+    textDecorationColor: colors.textSecondary,
   },
   // The tint an "@name" mention keeps once it's part of a saved title — same
   // language quick add uses for a token still being composed.
@@ -7065,7 +6988,8 @@ const makeStyles = (colors: Colors, trayRaised: boolean) => {
   },
   titleInput: {
     color: colors.text,
-    fontSize: font.md,
+    fontSize: font.lg,
+    fontWeight: fontWeight.medium,
     // Height, not lineHeight — iOS lays a TextInput's glyphs out one full
     // line height below the top of the line box, so any lineHeight here
     // drops the text off-centre. minHeight keeps the row from resizing when
@@ -7082,8 +7006,7 @@ const makeStyles = (colors: Colors, trayRaised: boolean) => {
   },
   // The compact row (`compact`): the title takes what it needs and the line of
   // details sits after it on the same line, giving way first.
-  itemWrapperCompact: { marginVertical: 1 },
-  rowCompact: { paddingVertical: spacing.xsm },
+  rowCompact: { paddingVertical: spacing.xs },
   compactLine: { flexDirection: 'row', alignItems: 'center', gap: spacing.smd, minWidth: 0 },
   compactTitle: { flexShrink: 1, flexGrow: 1, minWidth: 0 },
   compactMeta: { flexShrink: 1, maxWidth: '55%', overflow: 'hidden', alignItems: 'flex-end' },
@@ -7134,8 +7057,8 @@ const makeStyles = (colors: Colors, trayRaised: boolean) => {
   },
   alarmChipNone: { backgroundColor: colors.warningBg },
   // The countdown inside the chip: the same size as the time, quieter.
-  alarmChipCountdown: { color: colors.textSecondary, fontSize: font.xxs, fontWeight: fontWeight.medium, fontVariant: ['tabular-nums'] },
-  alarmChipText: { color: colors.accentText, fontSize: font.xxs, fontWeight: fontWeight.semibold, fontVariant: ['tabular-nums'] },
+  alarmChipCountdown: { color: colors.textSecondary, fontSize: font.xs, fontWeight: fontWeight.medium, fontVariant: ['tabular-nums'] },
+  alarmChipText: { color: colors.accentText, fontSize: font.xs, fontWeight: fontWeight.semibold, fontVariant: ['tabular-nums'] },
   alarmChipTextNone: { color: colors.warningText },
   // Recordmendations' sender and group: tinted like the alarm chip, the group's quieter.
   recordmendationsPill: {
@@ -7146,7 +7069,7 @@ const makeStyles = (colors: Colors, trayRaised: boolean) => {
     flexShrink: 1,
   },
   recordmendationsPillQuiet: { backgroundColor: colors.bgTertiary },
-  recordmendationsPillText: { color: colors.accentText, fontSize: font.xxs, fontWeight: fontWeight.semibold },
+  recordmendationsPillText: { color: colors.accentText, fontSize: font.xs, fontWeight: fontWeight.semibold },
   recordmendationsPillTextQuiet: { color: colors.textSecondary },
   metaChip: {
     flexDirection: 'row',
@@ -7211,12 +7134,13 @@ const makeStyles = (colors: Colors, trayRaised: boolean) => {
   },
   categoryLabel: {
     color: colors.textSecondary,
-    fontSize: font.xs,
-    lineHeight: lineHeight.xs,
+    fontSize: font.smd,
+    lineHeight: lineHeight.smd,
   },
   projectLabel: {
     color: colors.textSecondary,
-    fontSize: font.xs,
+    fontSize: font.smd,
+    lineHeight: lineHeight.smd,
   },
   // The one meta chip that isn't textTertiary. The rest describe the task and
   // sit back accordingly; this one says the row is on the day because the app
@@ -7224,25 +7148,30 @@ const makeStyles = (colors: Colors, trayRaised: boolean) => {
   // to act on — and at tertiary it read as one more attribute and got skipped.
   autoScheduledLabel: {
     color: colors.accent,
-    fontSize: font.xs,
+    fontSize: font.smd,
+    lineHeight: lineHeight.smd,
   },
   groupLabel: {
     color: colors.textSecondary,
-    fontSize: font.xs,
+    fontSize: font.smd,
+    lineHeight: lineHeight.smd,
   },
   // "Dinner" on an auto-generated meal task — plain tertiary like the chips
   // around it, since it describes the row rather than asking anything of it.
   mealSlotLabel: {
     color: colors.textSecondary,
-    fontSize: font.xs,
+    fontSize: font.smd,
+    lineHeight: lineHeight.smd,
   },
   scheduledLabel: {
     color: colors.textSecondary,
-    fontSize: font.xs,
+    fontSize: font.smd,
+    lineHeight: lineHeight.smd,
   },
   lateLabel: {
     color: colors.orangeText,
-    fontSize: font.xs,
+    fontSize: font.smd,
+    lineHeight: lineHeight.smd,
     fontWeight: fontWeight.semibold,
   },
   leaveTimeLabel: {
@@ -7285,13 +7214,9 @@ const makeStyles = (colors: Colors, trayRaised: boolean) => {
   },
   // The chevron that opens the card. Its own width, so the title keeps the rest of the row.
   travelFoldBtn: {
-    padding: 4,
-  },
-  // With the Auto tab the row's content sits below it, so centering in the row puts the
-  // chevron lower than the card's middle. Half the tab's clearance back up centers it on
-  // the card (a negative top margin moves the box by half of it).
-  travelFoldBtnUnderTab: {
-    marginTop: -AUTO_TAB_CLEARANCE,
+    minHeight: listRow.line,
+    justifyContent: 'center',
+    paddingHorizontal: spacing.xs,
   },
   // Open card: leave and arrive as the two ends of a line with the way of
   // getting there between them, then what that does to the event's start.
@@ -7360,12 +7285,14 @@ const makeStyles = (colors: Colors, trayRaised: boolean) => {
   },
   travelDisruptionLabel: {
     color: colors.warningText,
-    fontSize: font.xs,
+    fontSize: font.smd,
+    lineHeight: lineHeight.smd,
     flexShrink: 1,
   },
   blockingLabel: {
     color: colors.textSecondary,
-    fontSize: font.xs,
+    fontSize: font.smd,
+    lineHeight: lineHeight.smd,
   },
   // A row held back by a task or a person. Filled like quietChip, since the
   // plain grey chip was indistinguishable from the category and date beside it.
@@ -7377,7 +7304,7 @@ const makeStyles = (colors: Colors, trayRaised: boolean) => {
   },
   waitingLabel: {
     color: colors.warningText,
-    fontSize: font.xxs,
+    fontSize: font.xs,
     fontWeight: fontWeight.semibold,
     flexShrink: 1,
   },
@@ -7415,12 +7342,14 @@ const makeStyles = (colors: Colors, trayRaised: boolean) => {
   autoNoteText: {
     flexShrink: 1,
     color: colors.textSecondary,
-    fontSize: font.xs,
+    fontSize: font.smd,
+    lineHeight: lineHeight.smd,
     fontWeight: fontWeight.medium,
   },
   quotaLabel: {
     color: colors.accent,
-    fontSize: font.xs,
+    fontSize: font.smd,
+    lineHeight: lineHeight.smd,
     fontWeight: fontWeight.medium,
   },
   quotaReturn: { flexShrink: 1 },
@@ -7432,7 +7361,8 @@ const makeStyles = (colors: Colors, trayRaised: boolean) => {
   // slip look like two separate problems.
   slipLabel: {
     color: colors.textSecondary,
-    fontSize: font.xs,
+    fontSize: font.smd,
+    lineHeight: lineHeight.smd,
     fontWeight: fontWeight.medium,
   },
   /**
@@ -7442,14 +7372,16 @@ const makeStyles = (colors: Colors, trayRaised: boolean) => {
    */
   supplyLabel: {
     color: colors.textSecondary,
-    fontSize: font.xs,
+    fontSize: font.smd,
+    lineHeight: lineHeight.smd,
     fontWeight: fontWeight.medium,
   },
   supplyLabelLow: { color: colors.orangeText },
   supplyLabelOut: { color: colors.redText },
   streakChipText: {
     color: colors.textSecondary,
-    fontSize: font.xs,
+    fontSize: font.smd,
+    lineHeight: lineHeight.smd,
     fontWeight: fontWeight.semibold,
   },
   streakChipTextActive: {
@@ -7457,33 +7389,41 @@ const makeStyles = (colors: Colors, trayRaised: boolean) => {
   },
   windowLabel: {
     color: colors.redText,
-    fontSize: font.xs,
+    fontSize: font.smd,
+    lineHeight: lineHeight.smd,
     fontWeight: fontWeight.semibold,
   },
   windowLabelExpired: {
     color: colors.textSecondary,
-    fontSize: font.xs,
+    fontSize: font.smd,
+    lineHeight: lineHeight.smd,
   },
   linkBtn: {
-    padding: 4,
+    minHeight: listRow.line,
+    justifyContent: 'center',
+    paddingHorizontal: spacing.xs,
   },
   callBtn: {
-    padding: 4,
+    minHeight: listRow.line,
+    justifyContent: 'center',
+    paddingHorizontal: spacing.xs,
   },
   emailBtn: {
-    padding: 4,
+    minHeight: listRow.line,
+    justifyContent: 'center',
+    paddingHorizontal: spacing.xs,
   },
   mapBtn: {
-    padding: 4,
-  },
-  pinBtn: {
-    padding: 4,
+    minHeight: listRow.line,
+    justifyContent: 'center',
+    paddingHorizontal: spacing.xs,
   },
   // Tinted while idle, filled while running — the same accent-fill/onAccent
   // pairing the expanded panel's timer pill uses for "this is going".
   rowTimerBtn: {
     width: 30,
     height: 30,
+    marginVertical: (listRow.line - 30) / 2,
     borderRadius: radius.full,
     backgroundColor: colors.accentSubtle,
     alignItems: 'center',
@@ -7544,24 +7484,19 @@ const makeStyles = (colors: Colors, trayRaised: boolean) => {
   // its rule, and the action row owns the bottom edge, so the air on either
   // side of a divider is always the same and nothing stacks two paddings.
   expandedPanel: {
-    backgroundColor: trayRaised ? colors.bgTertiary : colors.bgSecondary,
-    borderBottomLeftRadius: radius.md,
-    borderBottomRightRadius: radius.md,
+    backgroundColor: colors.bg,
     paddingHorizontal: spacing.md,
     paddingTop: spacing.xs,
   },
-  // paddingLeft matches subtaskSection's own (see its comment): expandedPanel's
-  // paddingHorizontal (spacing.md) plus spacing.xl equals circleWrapper's
-  // marginLeft + width + the row's gap to `content`, which is where the
-  // title starts — so the notes text sits under the title, not the checkbox.
+  // PANEL_INSET puts the notes under the title, not the checkbox.
   expandNotes: {
     color: colors.textSecondary,
     fontSize: font.sm,
     lineHeight: lineHeight.sm,
-    paddingLeft: spacing.xl,
+    paddingLeft: PANEL_INSET,
   },
   // On the notes' own inset, so the thumbnails line up under the text.
-  expandAttachments: { paddingLeft: spacing.xl, paddingTop: spacing.xs },
+  expandAttachments: { paddingLeft: PANEL_INSET, paddingTop: spacing.xs },
   expandSection: {
     gap: spacing.xsm,
   },
@@ -7573,12 +7508,8 @@ const makeStyles = (colors: Colors, trayRaised: boolean) => {
     gap: spacing.sm,
     paddingBottom: spacing.sm,
   },
-  // Indents the subtask list so its checkbox lines up under the task's own
-  // title rather than under the task's checkbox — expandedPanel's own
-  // paddingHorizontal (spacing.md) plus this equals circleWrapper's
-  // marginLeft + width + the row's gap to `content` (spacing.md + 24 +
-  // spacing.sm = 48), which is where the title starts.
-  // The rows pad themselves by spacing.xsm each, so the last one's bottom
+  // The subtasks' checkboxes line up under the task's own title (PANEL_INSET),
+  // not under its checkbox. The rows pad themselves by spacing.xsm each, so the last one's bottom
   // padding plus this is the section's 8pt.
   subtaskSection: {
     paddingBottom: spacing.xxs,
@@ -7598,7 +7529,7 @@ const makeStyles = (colors: Colors, trayRaised: boolean) => {
     alignItems: 'center',
     gap: spacing.sm,
     paddingVertical: spacing.xsm,
-    paddingLeft: spacing.xl,
+    paddingLeft: PANEL_INSET,
   },
   subtaskCheck: {
     width: SUBTASK_CHECKBOX_SIZE,
@@ -7670,7 +7601,7 @@ const makeStyles = (colors: Colors, trayRaised: boolean) => {
   followUpTaskSourceRow: {
     alignItems: 'flex-start',
     paddingBottom: spacing.sm,
-    paddingLeft: spacing.xl,
+    paddingLeft: PANEL_INSET,
   },
   // The icon has to sit at the text's cap-height, not centered against
   // however many lines the title wraps to below it.
@@ -7729,7 +7660,7 @@ const makeStyles = (colors: Colors, trayRaised: boolean) => {
     width: 16,
     height: 16,
     borderRadius: radius.full,
-    backgroundColor: onCard,
+    backgroundColor: colors.bgTertiary,
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
@@ -7764,6 +7695,8 @@ const makeStyles = (colors: Colors, trayRaised: boolean) => {
   chainBadge: {
     flexDirection: 'row',
     alignItems: 'center',
+    alignSelf: 'flex-start',
+    minHeight: listRow.line,
     gap: 3,
     backgroundColor: colors.accentSubtle,
     borderRadius: radius.sm,
@@ -7772,17 +7705,19 @@ const makeStyles = (colors: Colors, trayRaised: boolean) => {
   },
   chainBadgeText: {
     color: colors.accent,
-    fontSize: font.xxs,
+    fontSize: font.xs,
     fontWeight: fontWeight.semibold,
   },
   subtaskBadgeText: {
     color: colors.textSecondary,
-    fontSize: font.xxs,
+    fontSize: font.smd,
+    lineHeight: lineHeight.smd,
     fontWeight: fontWeight.semibold,
   },
   countdownLabel: {
     color: colors.textSecondary,
-    fontSize: font.xxs,
+    fontSize: font.smd,
+    lineHeight: lineHeight.smd,
     fontWeight: fontWeight.semibold,
     // The digits change every second — without tabular figures the chip's
     // width twitches on each tick.
@@ -7801,7 +7736,8 @@ const makeStyles = (colors: Colors, trayRaised: boolean) => {
   // mean ready.
   plannedMealsLabel: {
     color: colors.textSecondary,
-    fontSize: font.xxs,
+    fontSize: font.smd,
+    lineHeight: lineHeight.smd,
     fontWeight: fontWeight.semibold,
   },
   plannedMealsLabelReady: {
@@ -7827,7 +7763,7 @@ const makeStyles = (colors: Colors, trayRaised: boolean) => {
   // threshold a project crosses into being handled, only the task being ticked.
   quietLabel: {
     color: colors.accent,
-    fontSize: font.xxs,
+    fontSize: font.xs,
     fontWeight: fontWeight.semibold,
     // Without this the label keeps its full width inside a chip that has
     // shrunk, so a truncated "…" runs past the pill's right padding.
@@ -7837,13 +7773,16 @@ const makeStyles = (colors: Colors, trayRaised: boolean) => {
   // lands on and a long subtask title truncates instead of pushing it out.
   countdownSegment: {
     color: colors.textSecondary,
-    fontSize: font.xxs,
+    fontSize: font.smd,
+    lineHeight: lineHeight.smd,
     flexShrink: 1,
   },
-  deadlineBadgeText: {
-    fontSize: font.xxs,
+  deadlineLabel: {
+    fontSize: font.smd,
+    lineHeight: lineHeight.smd,
     fontWeight: fontWeight.semibold,
     fontVariant: ['tabular-nums'],
+    flexShrink: 1,
   },
   editSection: {
     flexDirection: 'row',
@@ -7858,7 +7797,7 @@ const makeStyles = (colors: Colors, trayRaised: boolean) => {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: onCard,
+    backgroundColor: colors.bgTertiary,
     paddingHorizontal: 14,
     paddingVertical: 7,
     borderRadius: radius.full,
@@ -7875,7 +7814,7 @@ const makeStyles = (colors: Colors, trayRaised: boolean) => {
     width: 34,
     height: 34,
     borderRadius: radius.full,
-    backgroundColor: onCard,
+    backgroundColor: colors.bgTertiary,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -7898,8 +7837,7 @@ const makeStyles = (colors: Colors, trayRaised: boolean) => {
     fontSize: font.sm,
     fontWeight: fontWeight.semibold,
   },
-  });
-};
+});
 
 /**
  * The row every list renders. A task in a locked project draws as

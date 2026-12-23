@@ -1,9 +1,8 @@
 import type { ContextRow } from '../types';
 import type { TodayListItem } from '../utils/taskGrouping';
 import {
-  contextCardPositions,
   contextSectionSummaries,
-  isCardRow,
+  isReadoutRow,
 } from '../utils/contextCards';
 
 // Same two mocks dayContextRows.test.ts installs, for the same reason: the
@@ -24,36 +23,13 @@ const ctx = (r: ContextRow): TodayListItem => ({ type: 'context', row: r }) as T
 const header = (label: string): TodayListItem => ({ type: 'header', label }) as TodayListItem;
 const task = (id: string): TodayListItem => ({ type: 'task', task: { id } }) as unknown as TodayListItem;
 
-describe('isCardRow', () => {
-  it('draws readouts as cards and leaves anything with an action out', () => {
-    expect(isCardRow(row('event-1', 'event'))).toBe(true);
+describe('isReadoutRow', () => {
+  it('takes a calendar event and leaves anything with an action out', () => {
+    expect(isReadoutRow(row('event-1', 'event'))).toBe(true);
     // Health readings draw in the Biostats widget, not as rows in the list.
-    expect(isCardRow(row('health-steps', 'health'))).toBe(false);
-    expect(isCardRow(row('meal-1', 'meal'))).toBe(false);
-    expect(isCardRow(row('moved-1', 'event'))).toBe(false);
-  });
-});
-
-describe('contextCardPositions', () => {
-  it('marks a run first, middle and last, and a lone row single', () => {
-    const items = [ctx(row('event-a', 'event')), ctx(row('event-b', 'event')), ctx(row('event-c', 'event')), task('t')];
-    const pos = contextCardPositions(items);
-    expect([...pos.entries()]).toEqual([['event-a', 'first'], ['event-b', 'middle'], ['event-c', 'last']]);
-    expect(contextCardPositions([ctx(row('event-a', 'event'))]).get('event-a')).toBe('single');
-  });
-
-  it('ends a run at a meal or a moved event, and gives those no position', () => {
-    const items = [
-      ctx(row('event-a', 'event')),
-      ctx(row('moved-x', 'event')),
-      ctx(row('event-b', 'event')),
-      ctx(row('meal-1', 'meal')),
-    ];
-    const pos = contextCardPositions(items);
-    expect(pos.get('event-a')).toBe('single');
-    expect(pos.get('event-b')).toBe('single');
-    expect(pos.has('moved-x')).toBe(false);
-    expect(pos.has('meal-1')).toBe(false);
+    expect(isReadoutRow(row('health-steps', 'health'))).toBe(false);
+    expect(isReadoutRow(row('meal-1', 'meal'))).toBe(false);
+    expect(isReadoutRow(row('moved-1', 'event'))).toBe(false);
   });
 });
 

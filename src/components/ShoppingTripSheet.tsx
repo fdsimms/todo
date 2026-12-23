@@ -14,6 +14,7 @@ import {
   interaction,
   type Colors,
 } from '../theme';
+import { fieldLabel } from '../theme/textStyles';
 import { itemsOnList } from '../utils/groceryLists';
 import { useGroceryStore } from '../store/useGroceryStore';
 import { EmptyNote } from './EmptyNote';
@@ -513,7 +514,7 @@ export function ShoppingTripSheet({ visible, onClose, onCreate, onStart, intent 
             </View>
           )}
 
-          <Text style={styles.label}>WHICH STORES?</Text>
+          <Text style={styles.label}>Which stores?</Text>
           <Text style={styles.hint}>
             {total === 0
               ? 'In your own order. There’s nothing on the list to rank them by.'
@@ -557,7 +558,7 @@ export function ShoppingTripSheet({ visible, onClose, onCreate, onStart, intent 
               would be a second, redundant way to do the one thing. */}
           {startable && !startNow && (
             <>
-              <Text style={styles.label}>SHOPPING NOW?</Text>
+              <Text style={styles.label}>Shopping now?</Text>
               <HelpText style={styles.hint}>
                 Sets the store you’re at. Your list flags items you don’t usually
                 buy there.
@@ -721,7 +722,7 @@ function makeStyles(colors: Colors) {
       flexDirection: 'row',
       alignItems: 'flex-start',
       gap: spacing.md,
-      backgroundColor: colors.accent + '1A',
+      backgroundColor: colors.accentTint + '1A',
       borderRadius: radius.lg,
       padding: spacing.md,
       marginTop: spacing.lg,
@@ -737,13 +738,7 @@ function makeStyles(colors: Colors) {
     suggestionSub: { color: colors.textSecondary, fontSize: font.sm, marginTop: spacing.xxs, lineHeight: 19 },
     suggestionAction: { marginTop: spacing.md },
     startAction: { alignSelf: 'flex-start', marginTop: spacing.xs },
-    label: {
-      fontSize: font.xs,
-      fontWeight: fontWeight.semibold,
-      color: colors.textSecondary,
-      letterSpacing: 0.8,
-      marginTop: spacing.xl,
-    },
+    label: { ...fieldLabel(colors), marginTop: spacing.xl },
     hint: { fontSize: font.sm, color: colors.textTertiary, marginTop: spacing.xs },
     card: {
       backgroundColor: colors.bgSecondary,

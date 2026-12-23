@@ -65,7 +65,7 @@ export function RepeatTimerSheet({ visible, onClose, name, heading, hint, value,
         <View style={styles.headerRow}>
           <SheetHeaderButton label={BUTTON_LABEL.cancel} role="cancel" onPress={() => dismiss()} minWidth={56} />
           <Text style={styles.heading}>{heading}</Text>
-          <SheetHeaderButton label={confirmLabel} onPress={confirm} minWidth={56} style={styles.headerRight} />
+          <SheetHeaderButton label={confirmLabel} onPress={confirm} minWidth={56} />
         </View>
         <View style={styles.body}>
           <View style={styles.stepperRow}>
@@ -104,7 +104,6 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     fontSize: font.lg,
     fontWeight: fontWeight.semibold,
   },
-  headerRight: { textAlign: 'right' },
   body: { paddingHorizontal: spacing.md, paddingTop: spacing.md, gap: spacing.md },
   hint: { color: colors.textSecondary, fontSize: font.sm },
   stepperRow: { alignItems: 'center' },

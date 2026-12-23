@@ -18,7 +18,7 @@ import { PersonEditor } from '../components/PersonEditor';
 import { QuickAddNameSheet } from '../components/QuickAddNameSheet';
 import { ContactPickerSheet } from '../components/ContactPickerSheet';
 import { TripPlannerSheet } from '../components/TripPlannerSheet';
-import { Fab, FAB_SIZE, useFabBottom, type FabDragHandlers } from '../components/Fab';
+import { Fab, type FabDragHandlers, useFloatBottom, useFabClearance } from '../components/Fab';
 import {
   FabDropZone,
   FabDropZoneProvider,
@@ -36,7 +36,8 @@ import { PaintSelectionProvider, usePaintSelectionRow } from '../components/Pain
 import { useRowSelection } from '../hooks/useRowSelection';
 import { usePullToSearch } from '../hooks/usePullToSearch';
 import { useColors } from '../theme/ThemeContext';
-import { spacing, font, fontWeight, radius, interaction, iconSize, flattenOverlay, type Colors, textScale } from '../theme';
+import { spacing, font, lineHeight, fontWeight, radius, interaction, iconSize, flattenOverlay, type Colors, textScale } from '../theme';
+import { rowMeta, rowTitle, sectionHead } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { animateLayout } from '../utils/layoutAnimation';
 import {
@@ -90,7 +91,8 @@ function AddPersonFabWithDropLabel({
 export function PeopleScreen() {
   const pullSearch = usePullToSearch();
   const insets = useSafeAreaInsets();
-  const fabBottom = useFabBottom();
+  const floatBottom = useFloatBottom();
+  const fabClearance = useFabClearance();
   const navigation = useNavigation<{ navigate: (screen: string, params?: object) => void }>();
   const route = useRoute<{ key: string; name: string; params?: { openPerson?: number; personId?: string } }>();
   const tabBarHeight = useBottomTabBarHeight();
@@ -344,7 +346,7 @@ export function PeopleScreen() {
             refreshControl={pullSearch.refreshControl}
             data={listRows}
             keyExtractor={row => row.key}
-            scrollToTop={{ bottom: fabBottom }}
+            scrollToTop={{ bottom: floatBottom }}
             contentContainerStyle={styles.list}
             // A paint gesture owns the touch for its duration — see the note in
             // PaintSelectionProvider on why the list can't be allowed to scroll
@@ -355,7 +357,7 @@ export function PeopleScreen() {
               <View style={{
                 height: selectionMode
                   ? tabBarHeight + spacing.sm + bulkBarHeight + spacing.sm
-                  : tabBarHeight + FAB_SIZE + spacing.xl,
+                  : tabBarHeight + fabClearance,
               }} />
             }
             placeholderStyle={styles.dropSlot}
@@ -568,7 +570,6 @@ const PersonRow = React.memo(function PersonRow({
   const swipeSelect = { onSelect: () => onSwipeSelect(person.id), accessibilityLabel: `Select ${name}` };
   return (
     <SwipeableRow
-      style={styles.card}
       enabled={!selectionMode}
       selectAction={swipeSelect}
     >
@@ -644,27 +645,19 @@ const PersonRow = React.memo(function PersonRow({
 
 const makeStyles = (colors: Colors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
-  list: { paddingHorizontal: spacing.md, paddingTop: spacing.xs },
+  list: { paddingTop: spacing.xs },
   reorderNote: {
-    marginHorizontal: spacing.md, marginTop: spacing.xs, marginBottom: spacing.xs,
-    color: colors.textSecondary, fontSize: font.sm,
+    marginHorizontal: spacing.md, marginTop: spacing.md,
+    color: colors.textSecondary, fontSize: font.sm, lineHeight: lineHeight.sm,
   },
   dropSlot: {
     marginHorizontal: spacing.md,
     borderRadius: radius.md,
     backgroundColor: colors.bgTertiary,
   },
-  // The card's margin and radius live here, on SwipeableRow's own `style`
-  // prop, rather than on the row below — see the note on SwipeableRow for why
-  // a rounded row leaves its revealed panel square-cornered behind it.
-  card: {
-    borderRadius: radius.md,
-    // Same 4pt between cards as TaskItem's marginVertical: 2; these sat 8 apart.
-    marginBottom: spacing.xs,
-  },
   // Flush, so it slides over the swipe panel rather than beside it.
   row: {
-    backgroundColor: colors.bgSecondary,
+    backgroundColor: colors.bg,
     paddingHorizontal: spacing.md, paddingVertical: 14,
   },
   rowTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
@@ -679,9 +672,10 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     backgroundColor: colors.accentSubtle,
   },
   sectionHeading: {
-    color: colors.textSecondary, fontSize: font.xs, fontWeight: fontWeight.semibold,
-    letterSpacing: 0.8, textTransform: 'uppercase',
-    marginTop: spacing.md, marginBottom: spacing.xs, marginLeft: spacing.xs,
+    ...sectionHead(colors),
+    paddingHorizontal: spacing.md,
+    marginTop: spacing.md,
+    marginBottom: spacing.xs,
   },
   sectionHeadingFirst: { marginTop: spacing.xs },
   rowActive: { backgroundColor: colors.bgTertiary },
@@ -689,7 +683,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   // instant a swipe-select commits, while SwipeableRow's own panel is still
   // open behind this row mid-close-animation — see the note on
   // `flattenOverlay`.
-  rowSelected: { backgroundColor: flattenOverlay(colors.accentSubtle, colors.bgSecondary) },
+  rowSelected: { backgroundColor: flattenOverlay(colors.accentSubtle, colors.bg) },
   rowBody: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.md, minWidth: 0 },
   avatar: {
     width: 36, height: 36, borderRadius: radius.full,
@@ -697,8 +691,8 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   },
   avatarText: { color: colors.accent, fontSize: font.md, fontWeight: fontWeight.semibold },
   info: { flex: 1 },
-  name: { color: colors.text, fontSize: font.md },
+  name: { ...rowTitle(colors) },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: spacing.xxs },
-  metaText: { color: colors.textTertiary, fontSize: font.xs },
+  metaText: { ...rowMeta(colors) },
   metaSoon: { color: colors.accent },
 });

@@ -13,6 +13,7 @@ import { WhenPicker } from './WhenPicker';
 import { PressableScale } from './PressableScale';
 import { useTheme } from '../theme/ThemeContext';
 import { spacing, font, fontWeight, radius, border, interaction, type Colors } from '../theme';
+import { fieldLabel } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { useBulkBarEntrance } from '../hooks/useBulkBarEntrance';
 import { useAfterSheetDismiss } from '../hooks/useAfterSheetDismiss';
@@ -258,7 +259,7 @@ export function BulkActionBar({
                   disabled={none}
                   onPress={() => { haptics.success(); onComplete(); }}
                 >
-                  <Ionicons name="checkmark-circle" size={24} color={colors.done} />
+                  <Ionicons name="checkmark-circle" size={24} color={colors.doneMark} />
                   <Text style={[styles.actionLabel, { color: colors.greenText }]}>Complete</Text>
                 </PressableScale>
               )}
@@ -734,11 +735,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   projectList: { maxHeight: 260 },
   // The section-label treatment every list header in the app uses.
   listLabel: {
-    color: colors.textSecondary,
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
+    ...fieldLabel(colors),
     paddingHorizontal: spacing.sm,
     marginTop: spacing.md,
     marginBottom: spacing.xs,

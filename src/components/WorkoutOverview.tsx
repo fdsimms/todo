@@ -6,6 +6,7 @@ import { format } from 'date-fns/format';
 import { useColors } from '../theme/ThemeContext';
 import { FactLines } from './FactLines';
 import { font, fontWeight, iconSize, interaction, radius, spacing, type Colors } from '../theme';
+import { sheetHead } from '../theme/textStyles';
 import { useWorkoutStore } from '../store/useWorkoutStore';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { useWorkoutStats } from '../hooks/useWorkoutStats';
@@ -219,8 +220,9 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   content: { paddingHorizontal: spacing.md, paddingTop: spacing.xs },
   card: { backgroundColor: colors.bgSecondary, borderRadius: radius.lg, padding: spacing.md },
   tag: {
-    color: colors.textSecondary, fontSize: font.xxs, fontWeight: fontWeight.semibold,
-    letterSpacing: 0.8, textTransform: 'uppercase',
+    color: colors.textSecondary,
+    fontSize: font.xxs,
+    fontWeight: fontWeight.semibold,
   },
   heroTitle: { color: colors.text, fontSize: font.xl, fontWeight: fontWeight.bold, marginTop: spacing.xs },
   detail: { color: colors.textSecondary, fontSize: font.sm, marginTop: spacing.xxs },
@@ -229,10 +231,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between',
     marginTop: spacing.lg, marginBottom: spacing.sm, paddingHorizontal: spacing.xs,
   },
-  heading: {
-    color: colors.textSecondary, fontSize: font.xs, fontWeight: fontWeight.semibold,
-    letterSpacing: 0.8, textTransform: 'uppercase',
-  },
+  heading: { ...sheetHead(colors) },
   seeAll: { color: colors.accentText, fontSize: font.sm, fontWeight: fontWeight.semibold },
   weekRow: { flexDirection: 'row', justifyContent: 'space-between' },
   day: { alignItems: 'center', gap: spacing.xs, flex: 1 },

@@ -45,7 +45,7 @@ import { WHICH_TO_USE_LABEL } from '../utils/organizeGuide';
 import { BulkActionBar } from '../components/BulkActionBar';
 import { QuickAddNameSheet } from '../components/QuickAddNameSheet';
 import { NameSheet, type NameRequest } from '../components/NameSheet';
-import { Fab, FAB_SIZE } from '../components/Fab';
+import { Fab, useFabClearance } from '../components/Fab';
 import { DetailHeader } from '../components/DetailHeader';
 import {
   SpotlightOverlay,
@@ -53,8 +53,9 @@ import {
   SpotlightElevatedView,
   useSpotlightProgress,
 } from '../components/SpotlightOverlay';
-import { useColors } from '../theme/ThemeContext';
-import { spacing, font, fontWeight, radius, interaction, type Colors } from '../theme';
+import { useColors, useHeaderColors } from '../theme/ThemeContext';
+import { spacing, radius, interaction, type Colors } from '../theme';
+import { rowMeta, rowTitle } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { confirmBulkSetWhen } from '../utils/scheduleMovePrompt';
 import { confirmDelete } from '../utils/confirmDelete';
@@ -78,6 +79,7 @@ export function TagsScreen() {
   const whichToUse = useWhichToUse();
   const scrollTop = useListScrollToTop();
   const tabBarHeight = useBottomTabBarHeight();
+  const fabClearance = useFabClearance();
   const [bulkBarHeight, setBulkBarHeight] = useState(0);
   const allTags = useTaskStore(useShallow(s => s.allTags()));
   const applyPendingImport = useTaskStore(s => s.applyPendingImport);
@@ -93,6 +95,7 @@ export function TagsScreen() {
   const moveTargets = useMemo(() => projectMoveTargets(projects), [projects]);
   const rewardsEnabled = useSettingsStore(s => s.rewardsEnabled);
   const colors = useColors();
+  const onField = useHeaderColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
 
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
@@ -335,7 +338,7 @@ export function TagsScreen() {
           ListFooterComponent={
             allTags.length === 0
               ? null
-              : <View style={{ height: tabBarHeight + FAB_SIZE + spacing.xl }} />
+              : <View style={{ height: tabBarHeight + fabClearance }} />
           }
           ListEmptyComponent={
             <EmptyState
@@ -413,14 +416,14 @@ export function TagsScreen() {
           presentationStyle="fullScreen"
           onRequestClose={() => { Keyboard.dismiss(); closeTagDetail(); }}
         >
-          <View style={[styles.detailRoot, { paddingTop: insets.top + spacing.md }]}>
+          <View style={[styles.detailRoot, { paddingTop: insets.top }]}>
             <DetailHeader
               title={selectedTag ?? ''}
               backIcon="close"
               onBack={() => { Keyboard.dismiss(); closeTagDetail(); }}
               leading={selectedTag ? (
-                <View style={[styles.tagIconSm, { backgroundColor: tagColor(selectedTag) + '22' }]}>
-                  <Ionicons name="pricetag" size={14} color={tagColor(selectedTag)} />
+                <View style={[styles.tagIconSm, { backgroundColor: tagColor(selectedTag) }]}>
+                  <Ionicons name="pricetag" size={14} color={colors.onFill} />
                 </View>
               ) : undefined}
               actions={selectedTag && !selectionMode ? (
@@ -432,7 +435,7 @@ export function TagsScreen() {
                     accessibilityRole="button"
                     accessibilityLabel={`Rename ${selectedTag}`}
                   >
-                    <Ionicons name="create-outline" size={22} color={colors.textSecondary} />
+                    <Ionicons name="create-outline" size={22} color={onField.text} />
                   </HoverTouchable>
                   <HoverTouchable
                     activeOpacity={interaction.activeOpacity}
@@ -441,7 +444,7 @@ export function TagsScreen() {
                     accessibilityRole="button"
                     accessibilityLabel={`Add a task tagged ${selectedTag}`}
                   >
-                    <Ionicons name="add" size={24} color={colors.accent} />
+                    <Ionicons name="add" size={24} color={onField.text} />
                   </HoverTouchable>
                 </View>
               ) : undefined}
@@ -602,10 +605,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   tagRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.bgSecondary,
-    marginHorizontal: spacing.md,
-    marginVertical: spacing.xxs,
-    borderRadius: radius.md,
+    backgroundColor: colors.bg,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.smd,
     gap: spacing.md,
@@ -617,16 +617,8 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  tagName: {
-    flex: 1,
-    color: colors.text,
-    fontSize: font.md,
-    fontWeight: fontWeight.medium,
-  },
-  tagCount: {
-    color: colors.textTertiary,
-    fontSize: font.sm,
-  },
+  tagName: { ...rowTitle(colors), flex: 1 },
+  tagCount: { ...rowMeta(colors) },
   deleteButton: {
     padding: 4,
   },

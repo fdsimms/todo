@@ -14,6 +14,7 @@ import { useHealthStore, WEIGHT_HISTORY_DAYS } from '../store/useHealthStore';
 import { useDemoStore } from '../store/useDemoStore';
 import { useColors } from '../theme/ThemeContext';
 import { spacing, radius, font, fontWeight, iconSize, interaction, type Colors } from '../theme';
+import { sectionHead } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { dayKeyOf, dayKeyToDate, getCurrentDayStart, getLogicalToday } from '../utils/dateUtils';
 import { navigateToSettingsEntry } from '../navigation/openSettings';
@@ -74,11 +75,11 @@ const WEIGHT_CHART_RANGES: readonly {
   sectionTitle: string;
   spoken: string;
 }[] = [
-  { id: '1W', days: 7, label: '1W', sectionTitle: 'THE LAST WEEK', spoken: 'Show the last week' },
-  { id: '1M', days: 30, label: '1M', sectionTitle: 'THE LAST MONTH', spoken: 'Show the last month' },
-  { id: '6M', days: 180, label: '6M', sectionTitle: 'THE LAST 6 MONTHS', spoken: 'Show the last 6 months' },
-  { id: 'YTD', days: null, label: 'YTD', sectionTitle: 'THE YEAR SO FAR', spoken: 'Show the year so far' },
-  { id: '1Y', days: 365, label: '1Y', sectionTitle: 'THE LAST YEAR', spoken: 'Show the last year' },
+  { id: '1W', days: 7, label: '1W', sectionTitle: 'The last week', spoken: 'Show the last week' },
+  { id: '1M', days: 30, label: '1M', sectionTitle: 'The last month', spoken: 'Show the last month' },
+  { id: '6M', days: 180, label: '6M', sectionTitle: 'The last 6 months', spoken: 'Show the last 6 months' },
+  { id: 'YTD', days: null, label: 'YTD', sectionTitle: 'The year so far', spoken: 'Show the year so far' },
+  { id: '1Y', days: 365, label: '1Y', sectionTitle: 'The last year', spoken: 'Show the last year' },
 ];
 
 /**
@@ -444,7 +445,7 @@ export function WeightScreen() {
 
         {goal !== null && (
           <>
-            <Text style={styles.sectionTitle}>YOUR GOAL</Text>
+            <Text style={styles.sectionTitle}>Your goal</Text>
             <View style={styles.card}>
               {progress === null ? (
                 <Text style={styles.finding}>
@@ -653,13 +654,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   statValue: { fontSize: font.xl, fontWeight: fontWeight.bold, color: colors.text },
   statLabel: { fontSize: font.xs, color: colors.textSecondary, marginTop: spacing.xxs, textAlign: 'center' },
   rangeRow: { marginBottom: spacing.md },
-  sectionTitle: {
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    color: colors.textSecondary,
-    letterSpacing: 0.8,
-    marginBottom: spacing.sm,
-  },
+  sectionTitle: { ...sectionHead(colors), marginBottom: spacing.sm },
   card: {
     backgroundColor: colors.bgSecondary,
     borderRadius: radius.md,

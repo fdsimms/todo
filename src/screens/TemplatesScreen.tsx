@@ -23,7 +23,7 @@ import { WhichToUseSheet } from '../components/WhichToUseSheet';
 import { useWhichToUse } from '../hooks/useWhichToUse';
 import { WHICH_TO_USE_LABEL } from '../utils/organizeGuide';
 import { QuickAddNameSheet } from '../components/QuickAddNameSheet';
-import { Fab, FAB_SIZE, type FabDragHandlers, useFabBottom } from '../components/Fab';
+import { Fab, type FabDragHandlers, useFloatBottom, useFabClearance } from '../components/Fab';
 import {
   FabDropZone,
   FabDropZoneProvider,
@@ -55,7 +55,8 @@ import { groupTemplatesByCategory, resolveTemplateDrop, templateMatchesQuery, ty
 import { useFilterField } from '../hooks/useFilterField';
 import { SearchField } from '../components/SearchField';
 import { useColors } from '../theme/ThemeContext';
-import { spacing, font, fontWeight, radius, interaction, flattenOverlay, type Colors } from '../theme';
+import { spacing, radius, interaction, flattenOverlay, type Colors } from '../theme';
+import { rowMeta, rowTitle, sectionHead } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { confirmDelete } from '../utils/confirmDelete';
 import { animateLayout } from '../utils/layoutAnimation';
@@ -85,7 +86,8 @@ export function TemplatesScreen() {
   const pullSearch = usePullToSearch();
   const insets = useSafeAreaInsets();
   const whichToUse = useWhichToUse();
-  const fabBottom = useFabBottom();
+  const floatBottom = useFloatBottom();
+  const fabClearance = useFabClearance();
   const tabBarHeight = useBottomTabBarHeight();
   const colors = useColors();
   // This screen's own settings, from a gear in its header. See SCREEN_SETTINGS.
@@ -328,7 +330,7 @@ export function TemplatesScreen() {
         // to be told directly (see PaintSelectionProvider).
         scrollEnabled={!painting}
         scrollControlRef={scrollControl}
-        scrollToTop={{ bottom: fabBottom }}
+        scrollToTop={{ bottom: floatBottom }}
         // Never fires while a query filters the list: no row offers a drag.
         onReorder={data => {
           const { templateIds, categoryUpdates } = resolveTemplateDrop(data, templateCategoryOrder);
@@ -343,7 +345,7 @@ export function TemplatesScreen() {
         ListFooterComponent={
           templateListItems.length === 0
             ? null
-            : <View style={{ height: selectionMode ? selectionListPadding : tabBarHeight + FAB_SIZE + spacing.xl }} />
+            : <View style={{ height: selectionMode ? selectionListPadding : tabBarHeight + fabClearance }} />
         }
         ListEmptyComponent={query ? (
           <EmptyState
@@ -474,7 +476,7 @@ export function TemplatesScreen() {
       {templateAppliedCount !== null && (
         <TemplateAppliedToast
           count={templateAppliedCount}
-          bottom={fabBottom + FAB_SIZE + spacing.md}
+          bottom={floatBottom}
           goTo={templateAppliedDest ? {
             label: templateRunDestinationLabel(templateAppliedDest),
             onPress: () => goToTemplateRun(templateAppliedDest),
@@ -649,21 +651,12 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     paddingBottom: spacing.xs,
     backgroundColor: colors.bg,
   },
-  categorySectionHeaderText: {
-    color: colors.textSecondary,
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    textTransform: 'uppercase',
-    letterSpacing: 0.8,
-  },
+  categorySectionHeaderText: { ...sectionHead(colors) },
   // The card: margin, radius and resting background, split from `tplRow`
   // below so a SwipeableRow's child renders flush — see the matching split
   // in GroceryRow.tsx (#1378).
   tplItemWrapper: {
-    backgroundColor: colors.bgSecondary,
-    marginHorizontal: spacing.md,
-    marginVertical: spacing.xxs,
-    borderRadius: radius.md,
+    backgroundColor: colors.bg,
     overflow: 'hidden',
   },
   // Same inset-grouped card footprint as TaskItem rows.
@@ -678,13 +671,13 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   // a swipe-select commits, while SwipeableRow's own panel is still open
   // behind this row mid-close-animation — see the note on `flattenOverlay`.
   tplRowSelected: {
-    backgroundColor: flattenOverlay(colors.accent + '1A', colors.bgSecondary),
+    backgroundColor: flattenOverlay(colors.accentTint + '1A', colors.bg),
   },
   dropSlot: {
     marginHorizontal: spacing.md,
     marginVertical: spacing.xxs,
     borderRadius: radius.md,
-    backgroundColor: colors.bgSecondary,
+    backgroundColor: colors.bgTertiary,
     opacity: 0.55,
   },
   tplIcon: {
@@ -703,15 +696,8 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     alignItems: 'center',
     gap: spacing.xs,
   },
-  tplName: {
-    color: colors.text,
-    fontSize: font.md,
-    fontWeight: '500',
-  },
-  tplHint: {
-    color: colors.textTertiary,
-    fontSize: font.xs,
-  },
+  tplName: { ...rowTitle(colors) },
+  tplHint: { ...rowMeta(colors) },
   rowButton: {
     padding: 4,
   },

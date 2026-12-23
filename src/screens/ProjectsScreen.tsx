@@ -39,7 +39,7 @@ import { EmbeddedRoute } from '../components/EmbeddedRoute';
 import { TwoPane } from '../components/TwoPane';
 import { useTwoPane } from '../hooks/useTwoPane';
 import { ProjectDetailScreen, type ProjectDetailParams } from './ProjectDetailScreen';
-import { Fab, FAB_SIZE, type FabDragHandlers, useFabBottom } from '../components/Fab';
+import { Fab, type FabDragHandlers, useFloatBottom, useFabClearance } from '../components/Fab';
 import {
   FabDropZone,
   FabDropZoneProvider,
@@ -56,7 +56,7 @@ import {
 } from '../utils/fabDrop';
 import { ReorderableList, type RowScroller } from '../components/ReorderableList';
 import { useScrollToTopOnTabPress } from '../hooks/useScrollToTopOnTabPress';
-import { ProgressBar } from '../components/ProgressBar';
+import { Beats } from '../components/Beats';
 import { ProjectsOptionsMenu, type ProjectFilter } from '../components/ProjectsOptionsMenu';
 import type { CardAnchor } from '../components/CardSheet';
 import { ProjectCategoriesSheet } from '../components/ProjectCategoriesSheet';
@@ -70,6 +70,7 @@ import { PaintSelectionProvider, usePaintSelectionRow } from '../components/Pain
 import { useRowSelection } from '../hooks/useRowSelection';
 import { useColors } from '../theme/ThemeContext';
 import { spacing, font, fontWeight, radius, interaction, flattenOverlay, type Colors } from '../theme';
+import { rowMeta, rowTitle } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { useProjectLockStore, isProjectHidden } from '../store/useProjectLockStore';
 import { unlockProjects } from '../hooks/useProjectAccess';
@@ -97,6 +98,7 @@ import { BUTTON_LABEL } from '../copy/shared';
 import { isOpenEnded } from '../utils/listMode';
 import { explainRefusedDeletes } from '../utils/lockedDelete';
 import { HoverTouchable } from '../components/HoverTouchable';
+import { SectionHeading } from '../components/SectionHeading';
 
 /**
  * How many projects a list holds before it grows a search bar. Below this the
@@ -136,7 +138,8 @@ function ProjectsList() {
   const pullSearch = usePullToSearch();
   const insets = useSafeAreaInsets();
   const whichToUse = useWhichToUse();
-  const fabBottom = useFabBottom();
+  const floatBottom = useFloatBottom();
+  const fabClearance = useFabClearance();
   const tabBarHeight = useBottomTabBarHeight();
   const colors = useColors();
   // The page's own settings, from the last row of its "…" menu. See SCREEN_SETTINGS.
@@ -584,12 +587,7 @@ function ProjectsList() {
   const renderRow = (item: ProjectListItem, drag?: () => void, isActive?: boolean) => {
     if (item.type === 'header') {
       return (
-        <View style={styles.categorySectionHeader}>
-          <Text style={styles.categorySectionHeaderText} numberOfLines={1}>
-            {item.label}
-            <Text style={styles.categorySectionCount}> · {sectionCounts.get(item.label) ?? 0}</Text>
-          </Text>
-        </View>
+        <SectionHeading title={item.label} count={sectionCounts.get(item.label) ?? 0} />
       );
     }
     const project = item.project;
@@ -742,7 +740,7 @@ function ProjectsList() {
           refreshControl={pullSearch.refreshControl}
           data={projectListItems}
           keyExtractor={item => item.key}
-          scrollToTop={{ bottom: fabBottom }}
+          scrollToTop={{ bottom: floatBottom }}
           // The user can't scroll during an add-button drag (the button's
           // responder has the touch); the drag scrolls it instead, through the
           // control below. Same while a paint gesture owns the touch — see
@@ -752,7 +750,7 @@ function ProjectsList() {
           rowScrollerRef={rowScroller}
           contentContainerStyle={styles.list}
           ListFooterComponent={
-            <View style={{ height: selectionMode ? selectionListPadding : tabBarHeight + FAB_SIZE + spacing.xl }} />
+            <View style={{ height: selectionMode ? selectionListPadding : tabBarHeight + fabClearance }} />
           }
           placeholderStyle={styles.dropSlot}
           onReorder={reordered => {
@@ -950,7 +948,6 @@ const ProjectRow = React.memo(function ProjectRow({
 
   return (
     <SwipeableRow
-      style={styles.projectCard}
       enabled={!selectionMode}
       selectAction={swipeSelect}
     >
@@ -1033,7 +1030,7 @@ const ProjectRow = React.memo(function ProjectRow({
                     accessibilityRole="button"
                     accessibilityLabel={`Mark ${project.title} complete: every task is done`}
                   >
-                    <Ionicons name="checkmark-circle" size={16} color={colors.done} />
+                    <Ionicons name="checkmark-circle" size={16} color={colors.doneMark} />
                   </HoverTouchable>
                 )}
                 <HoverTouchable
@@ -1058,17 +1055,19 @@ const ProjectRow = React.memo(function ProjectRow({
             ) : progressNote ? (
               <Text style={styles.rangeText} numberOfLines={1}>{progressNote}</Text>
             ) : (
-              <View style={styles.progressRow}>
-                <View style={styles.progressBarWrap}>
-                  <ProgressBar progress={progress.done / progress.total} accessibilityLabel="Project progress" />
-                </View>
-                <Text style={styles.progressText}>{progress.done}/{progress.total}</Text>
+              <View style={styles.beatsRow}>
+                <Beats
+                  total={progress.total}
+                  done={progress.done}
+                  label={`${progress.done} of ${progress.total} done`}
+                  style={styles.beats}
+                />
+                <Text style={styles.rangeText}>{progress.done} of {progress.total}</Text>
               </View>
             )}
             {nextStep && (
               <Text style={styles.nextText} numberOfLines={1}>
-                <Text style={styles.nextLabel}>Next: </Text>
-                {nextStep}
+                Next: {nextStep}
               </Text>
             )}
             {captionText && (
@@ -1140,37 +1139,11 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   list: {
     paddingTop: spacing.sm,
   },
-  categorySectionHeader: {
-    paddingHorizontal: spacing.md,
-    paddingTop: spacing.md,
-    paddingBottom: spacing.xs,
-    backgroundColor: colors.bg,
-  },
-  categorySectionHeaderText: {
-    color: colors.textSecondary,
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    textTransform: 'uppercase',
-    letterSpacing: 0.8,
-  },
-  // Same grey as the heading, a weight lighter, so it reads as a note on the
-  // heading rather than part of the name.
-  categorySectionCount: {
-    fontWeight: fontWeight.regular,
-  },
-  // The card's margin and radius live here, on SwipeableRow's own `style`
-  // prop, rather than on the row below — see the note on SwipeableRow for why
-  // a rounded row leaves its revealed panel square-cornered behind it.
-  projectCard: {
-    marginHorizontal: spacing.md,
-    marginVertical: spacing.xxs,
-    borderRadius: radius.md,
-  },
   // Flush, so it slides over the swipe panel rather than beside it.
   projectRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.bgSecondary,
+    backgroundColor: colors.bg,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.smd,
     gap: spacing.md,
@@ -1183,12 +1156,10 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   // open behind this row mid-close-animation — see the note on
   // `flattenOverlay`.
   projectRowSelected: {
-    backgroundColor: flattenOverlay(colors.accentSubtle, colors.bgSecondary),
+    backgroundColor: flattenOverlay(colors.accentSubtle, colors.bg),
   },
   // The row whose page is open beside the list: an outline, so it stays opaque
   // inside a SwipeableRow and doesn't make the row taller than its neighbors.
-  // The card around it clips to `radius.md`, so the row itself needs the same
-  // radius or the square outline's corners are cut off by the clip.
   projectRowPaneActive: {
     borderRadius: radius.md,
     outlineWidth: 2,
@@ -1199,53 +1170,28 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     marginHorizontal: spacing.md,
     marginVertical: spacing.xxs,
     borderRadius: radius.md,
-    backgroundColor: colors.bgSecondary,
+    backgroundColor: colors.bgTertiary,
     opacity: 0.55,
   },
   projectInfo: {
     flex: 1,
-    gap: spacing.xsm,
+    gap: spacing.xxs,
   },
+  beatsRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.smd },
+  beats: { flex: 1 },
   projectTitleRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: spacing.sm,
   },
-  projectName: {
-    flex: 1,
-    color: colors.text,
-    fontSize: font.md,
-    fontWeight: fontWeight.medium,
-  },
-  progressRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  progressBarWrap: {
-    flex: 1,
-  },
-  progressText: {
-    color: colors.textTertiary,
-    fontSize: font.xs,
-  },
-  rangeText: {
-    color: colors.textTertiary,
-    fontSize: font.xs,
-  },
+  projectName: { ...rowTitle(colors), flex: 1 },
+  rangeText: { ...rowMeta(colors) },
   rangeTextSoon: {
     color: colors.text,
     fontWeight: fontWeight.medium,
   },
-  nextText: {
-    color: colors.textSecondary,
-    fontSize: font.sm,
-  },
-  nextLabel: {
-    color: colors.textTertiary,
-    fontWeight: fontWeight.medium,
-  },
+  nextText: { ...rowMeta(colors) },
   searchBar: {
     marginHorizontal: spacing.md,
     marginTop: spacing.sm,

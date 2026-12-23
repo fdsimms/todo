@@ -629,7 +629,7 @@ describe('estimateListTotal', () => {
 describe('describeListEstimate', () => {
   it('says how partial a partial total is', () => {
     expect(describeListEstimate({ totalMinor: 4730, priced: 9, total: 14 }, '$')).toBe(
-      '≈ $47.30 · 9 of 14 priced'
+      '≈ $47.30 for 9 of 14'
     );
   });
 

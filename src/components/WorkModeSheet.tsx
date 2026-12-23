@@ -19,6 +19,7 @@ import { useCategoryStore } from '../store/useCategoryStore';
 import { useProjectStore } from '../store/useProjectStore';
 import { useColors } from '../theme/ThemeContext';
 import { spacing, radius, font, fontWeight, iconSize, interaction, type Colors } from '../theme';
+import { sheetHead } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { filterCategories, optionLabel } from '../utils/categoryPicker';
 import { togglePick, workModeHasPicks } from '../utils/workMode';
@@ -181,7 +182,7 @@ export function WorkModeSheet({ visible, onClose }: Props) {
               <Text style={styles.groupLabel}>Selected</Text>
               <View style={styles.chips}>
                 {picked.map(p => (
-                  <ActiveFilterPill key={p.key} label={p.label} color={colors.accent} onRemove={() => toggleKey(p.key)} />
+                  <ActiveFilterPill key={p.key} label={p.label} onRemove={() => toggleKey(p.key)} />
                 ))}
               </View>
             </>
@@ -254,9 +255,9 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   // A height rather than a lineHeight, for the reason `CategoryPicker`'s field gives.
   searchInput: { flex: 1, color: colors.text, fontSize: font.md, minHeight: 40 },
   groupLabel: {
-    color: colors.textSecondary, fontSize: font.xs, fontWeight: fontWeight.semibold,
-    textTransform: 'uppercase', letterSpacing: 0.8,
-    paddingHorizontal: spacing.xs, marginTop: spacing.lg, marginBottom: spacing.sm,
+    ...sheetHead(colors),
+    marginTop: spacing.lg,
+    marginBottom: spacing.sm,
   },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xsm },
   card: {

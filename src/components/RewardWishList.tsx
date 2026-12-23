@@ -6,6 +6,7 @@ import { EmptyNote } from './EmptyNote';
 import { useFilterField } from '../hooks/useFilterField';
 import { useColors } from '../theme/ThemeContext';
 import { font, fontWeight, interaction, radius, spacing, type Colors } from '../theme';
+import { rowRun, sheetHead } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { animateLayout } from '../utils/layoutAnimation';
 import { WISH_UNFILED, wishListView } from '../utils/rewardWishList';
@@ -101,7 +102,7 @@ export function RewardWishList({ items, onPrice }: Props) {
           {sections.map((section, s) => (
             <View key={section.name ?? 'all'}>
               {section.name !== null && (
-                <Text style={[styles.groupHeader, s > 0 && styles.divider]}>{`${section.name} · ${view.groups.find(g => g.name === section.name)?.items.length ?? section.items.length}`}</Text>
+                <Text style={[styles.groupHeader, s > 0 && styles.divider]}>{`${section.name} (${view.groups.find(g => g.name === section.name)?.items.length ?? section.items.length})`}</Text>
               )}
               {section.items.map((item, i) => renderRow(item, i === 0))}
             </View>
@@ -128,18 +129,14 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   chipOn: { backgroundColor: colors.accentSubtle },
   chipText: { color: colors.textSecondary, fontSize: font.sm },
   chipTextOn: { color: colors.accentText, fontWeight: fontWeight.semibold },
-  card: { marginHorizontal: spacing.md, borderRadius: radius.md, backgroundColor: colors.bgSecondary, overflow: 'hidden' },
+  card: { ...rowRun() },
   groupHeader: {
-    color: colors.textSecondary,
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
-    paddingHorizontal: spacing.smd,
+    ...sheetHead(colors),
+    paddingHorizontal: spacing.md,
     paddingTop: spacing.smd,
     paddingBottom: spacing.xs,
   },
-  row: { flexDirection: 'row', alignItems: 'center', paddingVertical: spacing.smd, paddingHorizontal: spacing.smd, gap: spacing.smd },
+  row: { flexDirection: 'row', alignItems: 'center', paddingVertical: spacing.smd, paddingHorizontal: spacing.md, gap: spacing.smd },
   divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.separator },
   text: { flex: 1 },
   title: { color: colors.text, fontSize: font.md },

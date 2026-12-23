@@ -5,6 +5,7 @@ import { InlineAction } from './InlineAction';
 import { TextField } from './TextField';
 import { useColors } from '../theme/ThemeContext';
 import { font, fontWeight, iconSize, interaction, radius, spacing, type Colors } from '../theme';
+import { fieldLabel } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { FieldLabel } from './FieldLabel';
 
@@ -174,10 +175,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   candidateDetail: { color: colors.textSecondary, fontWeight: fontWeight.regular },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.smd },
   noteBox: { backgroundColor: colors.bgTertiary, borderRadius: radius.md, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, marginTop: spacing.sm },
-  noteLabel: {
-    color: colors.textSecondary, fontSize: font.xs, fontWeight: fontWeight.semibold, textTransform: 'uppercase',
-    letterSpacing: 0.8, marginBottom: spacing.xxs,
-  },
+  noteLabel: { ...fieldLabel(colors), marginBottom: spacing.xxs },
   noteText: { color: colors.text, fontSize: font.md },
   // The label clears the chips above it; the field sits directly under its label.
   noteFieldLabel: { marginTop: spacing.md, marginBottom: spacing.xsm },

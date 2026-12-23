@@ -14,6 +14,7 @@ import { useMilestoneStore } from '../store/useMilestoneStore';
 import { useTaskStore } from '../store/useTaskStore';
 import { useColors } from '../theme/ThemeContext';
 import { spacing, radius, font, fontWeight, iconSize, interaction, type Colors } from '../theme';
+import { sectionHead } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { dayKeyOf, getCurrentDayStart } from '../utils/dateUtils';
 import {
@@ -464,10 +465,10 @@ export function MedicationScreen() {
                             accessibilityLabel={`${log.name} taken`}
                             accessibilityHint="Double tap to mark it not taken"
                           >
-                            <Ionicons name="checkmark-circle" size={iconSize.lg} color={colors.done} />
+                            <Ionicons name="checkmark-circle" size={iconSize.lg} color={colors.doneMark} />
                           </HoverTouchable>
                         ) : (
-                          <Ionicons name="checkmark-circle" size={iconSize.lg} color={colors.done} />
+                          <Ionicons name="checkmark-circle" size={iconSize.lg} color={colors.doneMark} />
                         )}
                         <View style={styles.doseText}>
                           <Text style={styles.doseName} numberOfLines={1}>{log.name}</Text>
@@ -514,7 +515,7 @@ export function MedicationScreen() {
 
         {allStats.length > 0 && (regularStats.length > 0 || stats.length === 0) && (
           <>
-            <Text style={styles.sectionTitle}>WHAT YOU TAKE</Text>
+            <Text style={styles.sectionTitle}>What you take</Text>
             <View style={[styles.card, styles.todayCard]}>
               {stats.length === 0 && (
                 <Text style={[styles.emptyNote, styles.cardInset]}>
@@ -543,7 +544,7 @@ export function MedicationScreen() {
 
         {asNeededStats.length > 0 && (
           <>
-            <Text style={styles.sectionTitle}>AS NEEDED</Text>
+            <Text style={styles.sectionTitle}>As needed</Text>
             <View style={[styles.card, styles.todayCard]}>
               {asNeededStats.map((stat, index) => (
                 <MedicationRow
@@ -568,7 +569,7 @@ export function MedicationScreen() {
 
         {archivedStats.length > 0 && (
           <>
-            <Text style={styles.sectionTitle}>ARCHIVED</Text>
+            <Text style={styles.sectionTitle}>Archived</Text>
             <View style={[styles.card, styles.todayCard]}>
               {archivedStats.map((stat, index) => (
                 <MedicationRow
@@ -801,10 +802,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   scroll: { flex: 1 },
   scrollContent: { paddingHorizontal: spacing.md },
   sectionTitle: {
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    color: colors.textSecondary,
-    letterSpacing: 0.8,
+    ...sectionHead(colors),
     marginTop: spacing.md,
     marginBottom: spacing.sm,
   },

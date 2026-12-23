@@ -3,7 +3,8 @@ import { ActivityIndicator, SectionList, StyleSheet, Text, TouchableOpacity, Vie
 import { format } from 'date-fns/format';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColors } from '../theme/ThemeContext';
-import { font, fontWeight, interaction, radius, spacing, type Colors } from '../theme';
+import { font, interaction, radius, spacing, type Colors } from '../theme';
+import { sheetHead } from '../theme/textStyles';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { useHiddenEventsStore } from '../store/useHiddenEventsStore';
 import { useFilterField } from '../hooks/useFilterField';
@@ -159,9 +160,11 @@ function makeStyles(colors: Colors) {
     scopes: { paddingHorizontal: spacing.lg, paddingVertical: spacing.sm },
     loading: { marginTop: spacing.xl * 2 },
     sectionHeader: {
-      color: colors.textSecondary, fontSize: font.xs, fontWeight: fontWeight.semibold, letterSpacing: 0.8,
-      textTransform: 'uppercase', paddingHorizontal: spacing.xl, paddingTop: spacing.lg, paddingBottom: spacing.xs,
-    },
+    ...sheetHead(colors),
+    paddingHorizontal: spacing.xl,
+    paddingTop: spacing.lg,
+    paddingBottom: spacing.xs,
+  },
     row: {
       flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md, marginHorizontal: spacing.lg,
       paddingHorizontal: spacing.md, paddingVertical: spacing.md, backgroundColor: colors.bgSecondary,

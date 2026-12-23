@@ -83,6 +83,9 @@ export function createPresentationLevel(): PresentationLevel {
   return { presented: new Map(), own: new Map(), claims: new Set(), dismissing: new Set(), listeners: new Set() };
 }
 
+/** The level of everything that isn't inside a sheet. */
+export const ROOT_PRESENTATION_LEVEL = createPresentationLevel();
+
 /**
  * One presenting view controller's worth of sheets. The default stands for the
  * root view controller, which is what a Modal rendered in the ordinary screen
@@ -93,7 +96,7 @@ export function createPresentationLevel(): PresentationLevel {
  * read the same level a screen's sheets register against, without importing a
  * component module.
  */
-export const PresentationLevelContext = createContext<PresentationLevel>(createPresentationLevel());
+export const PresentationLevelContext = createContext<PresentationLevel>(ROOT_PRESENTATION_LEVEL);
 
 /**
  * Watches a level, so the sheet that owns it can tell when the sheet presented

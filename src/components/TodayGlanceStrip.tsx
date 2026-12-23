@@ -9,7 +9,7 @@ import { OnCallStrip } from './OnCallStrip';
 import { BiostatsWidget } from './BiostatsWidget';
 import { MealStrip } from './MealStrip';
 import { useColors } from '../theme/ThemeContext';
-import { animation, spacing, font, radius, border, type Colors } from '../theme';
+import { animation, spacing, font, fontWeight, radius, border, type Colors } from '../theme';
 import { useOnCallLines } from '../hooks/useOnCallLines';
 import { useMealStripCells } from '../hooks/useMealStripCells';
 import { biostatsCollapsed } from '../utils/biostatsWidget';
@@ -26,6 +26,7 @@ import {
   type GlanceId,
   type WorkloadParts,
 } from '../utils/glanceStrip';
+import { BUTTON_LABEL } from '../copy/shared';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { haptics } from '../utils/haptics';
 import { useReduceMotion } from '../utils/useReduceMotion';
@@ -43,6 +44,8 @@ interface Props {
   onNutrientPress: (key: NutrientKey) => void;
   /** The workload line and the figures it is built from; null when the line isn't shown. */
   workload: { line: string; parts: WorkloadParts } | null;
+  /** The header's planned hours were tapped: shows the day's card. Only while that is set to show in the header. */
+  dayOpen: boolean;
 }
 
 const ICONS: Record<GlanceId, keyof typeof Ionicons.glyphMap> = {
@@ -73,7 +76,7 @@ const ICONS: Record<GlanceId, keyof typeof Ionicons.glyphMap> = {
  * Sits in the list header and scrolls with the rows. Nothing at all when no card
  * has anything to say.
  */
-export function TodayGlanceStrip({ dayKey, refreshKey, mealsOn, biostatsRows, onNutrientPress, workload }: Props) {
+export function TodayGlanceStrip({ dayKey, refreshKey, mealsOn, biostatsRows, onNutrientPress, workload, dayOpen }: Props) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const onCallLines = useOnCallLines(refreshKey);
@@ -100,7 +103,12 @@ export function TodayGlanceStrip({ dayKey, refreshKey, mealsOn, biostatsRows, on
     mealsOn ? mealsChip(cells) : null,
     workload ? dayChip(workload.parts, workload.line) : null,
   ]), [onCallLines, biostatsRows, chipPin, mealsOn, cells, workload]);
-  const { chips, openIds } = useMemo(() => applyGlanceModes(available, modes), [available, modes]);
+  const { chips, openIds } = useMemo(() => {
+    const split = applyGlanceModes(available, modes);
+    // The day's chip is the header's planned hours, which open its card here.
+    return { chips: split.chips.filter(c => c.id !== 'day'), openIds: split.openIds };
+  }, [available, modes]);
+  const dayFromHeader = !!workload && modes.day === 'chip';
 
   const open = openGlance(opened, chips);
   const openRef = useRef(open);
@@ -214,7 +222,7 @@ export function TodayGlanceStrip({ dayKey, refreshKey, mealsOn, biostatsRows, on
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
-  if (chips.length === 0 && openIds.length === 0) return null;
+  if (chips.length === 0 && openIds.length === 0 && !dayFromHeader) return null;
 
   const press = (id: GlanceId) => {
     haptics.tap();
@@ -235,7 +243,7 @@ export function TodayGlanceStrip({ dayKey, refreshKey, mealsOn, biostatsRows, on
       case 'onCall': return <OnCallStrip refreshKey={refreshKey} active={active} />;
       case 'biostats': return <BiostatsWidget rows={biostatsRows} onClose={onClose} onNutrientPress={onNutrientPress} pinnedId={chipPin} onPin={setChipPin} />;
       case 'meals': return <MealStrip dayKey={dayKey} refreshKey={refreshKey} />;
-      case 'day': return workload ? <View style={styles.dayCard}><Text style={styles.dayText}>{workload.line}</Text></View> : null;
+      case 'day': return workload ? <DayFigures parts={workload.parts} spoken={workload.line} /> : null;
     }
   };
   const pane = (id: GlanceId) => (
@@ -247,7 +255,10 @@ export function TodayGlanceStrip({ dayKey, refreshKey, mealsOn, biostatsRows, on
   );
 
   return (
-    <View style={styles.wrap}>
+    <View style={(chips.length > 0 || openIds.length > 0) && styles.wrap}>
+      {dayFromHeader && (
+        <AnimatedCollapsible expanded={dayOpen} lazy>{card('day')}</AnimatedCollapsible>
+      )}
       {chips.length > 0 && (
         <ScrollView
           horizontal
@@ -285,6 +296,27 @@ export function TodayGlanceStrip({ dayKey, refreshKey, mealsOn, biostatsRows, on
   );
 }
 
+/** The day's hours, a line each: done, planned, and the events still ahead. */
+function DayFigures({ parts, spoken }: { parts: WorkloadParts; spoken: string }) {
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const lines = [
+    [BUTTON_LABEL.done, parts.done],
+    ['Planned', parts.planned],
+    ['Events left', parts.eventsLeft],
+  ].filter((line): line is [string, string] => !!line[1]);
+  return (
+    <View style={styles.dayCard} accessible accessibilityLabel={spoken}>
+      {lines.map(([label, value]) => (
+        <View key={label} style={styles.dayLine}>
+          <Text style={styles.dayLabel}>{label}</Text>
+          <Text style={styles.dayValue}>{value}</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
 const makeStyles = (colors: Colors) => StyleSheet.create({
   wrap: { marginTop: spacing.sm, marginBottom: spacing.xs },
   row: { paddingHorizontal: spacing.md, gap: spacing.sm },
@@ -303,5 +335,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     borderCurve: 'continuous',
     backgroundColor: colors.bgSecondary,
   },
-  dayText: { fontSize: font.sm, color: colors.textSecondary },
+  dayLine: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: spacing.xxs },
+  dayLabel: { fontSize: font.md, color: colors.textSecondary },
+  dayValue: { fontSize: font.md, fontWeight: fontWeight.semibold, color: colors.text, fontVariant: ['tabular-nums'] },
 });

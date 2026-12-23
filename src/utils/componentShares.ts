@@ -99,10 +99,10 @@ export function amountUsedCounts(
 const MAKES_UNITS = {
   volume: [
     { heading: 'US', units: ['tsp', 'tbsp', 'fl oz', 'cup', 'pint', 'quart'] },
-    { heading: 'METRIC', units: ['ml', 'liter'] },
+    { heading: 'Metric', units: ['ml', 'liter'] },
   ],
   mass: [
-    { heading: 'METRIC', units: ['g', 'kg'] },
+    { heading: 'Metric', units: ['g', 'kg'] },
     { heading: 'US', units: ['oz', 'lb'] },
   ],
 } as const;
@@ -156,9 +156,9 @@ export function amountUnitsFor(part: Recipe | null): MakesUnits {
   const countWord = !measured && q?.amount !== null && q?.unitWritten ? q.unitWritten : null;
   const groups = [
     { heading: null, units: [NO_UNIT] },
-    { heading: 'VOLUME', units: [...VOLUME_UNITS] },
-    { heading: 'WEIGHT', units: [...WEIGHT_UNITS] },
-    ...(countWord ? [{ heading: 'COUNT', units: [countWord] }] : []),
+    { heading: 'Volume', units: [...VOLUME_UNITS] },
+    { heading: 'Weight', units: [...WEIGHT_UNITS] },
+    ...(countWord ? [{ heading: 'Count', units: [countWord] }] : []),
     { heading: null, units: [OTHER_UNIT] },
   ];
   const defaultUnit = measured?.dimension === 'volume' ? (measured.system === 'metric' ? 'ml' : 'tbsp')

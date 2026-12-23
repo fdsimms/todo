@@ -307,7 +307,7 @@ function makeStyles(colors: Colors) {
       backgroundColor: colors.bgSecondary,
       borderRadius: radius.md,
       borderWidth: 1,
-      borderColor: colors.accent + '55',
+      borderColor: colors.accentTint + '55',
       padding: spacing.md,
       marginBottom: spacing.md,
     },

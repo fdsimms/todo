@@ -2,7 +2,8 @@ import React, { useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 import { useColors } from '../theme/ThemeContext';
-import { font, fontWeight, radius, spacing, type Colors } from '../theme';
+import { font, radius, spacing, type Colors } from '../theme';
+import { fieldLabel } from '../theme/textStyles';
 import { LOG_MEAL_SLOTS, LOG_MEAL_SLOT_LABELS, type LogMealSlot, type RuleTaskLog } from '../types';
 import { useMedicationStore } from '../store/useMedicationStore';
 import { useSavedMealsStore } from '../store/useSavedMealsStore';
@@ -220,10 +221,7 @@ function makeStyles(colors: Colors) {
   return StyleSheet.create({
     root: { gap: spacing.sm },
     section: { gap: spacing.sm },
-    label: {
-      color: colors.textSecondary, fontSize: font.xs, fontWeight: fontWeight.semibold,
-      textTransform: 'uppercase', letterSpacing: 0.8,
-    },
+    label: { ...fieldLabel(colors) },
     // The section's gap is spacing.sm; this makes it a block gap after the control above.
     labelAfter: { marginTop: spacing.sm },
     fieldBox: {

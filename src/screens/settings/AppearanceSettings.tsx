@@ -34,6 +34,10 @@ const GLANCE_MODE_OPTIONS: SegmentOption<GlanceMode>[] = [
   { value: 'open', label: 'Open' },
   { value: 'hidden', label: 'Hidden' },
 ];
+/** Planned hours sit in the header, beside the date, where the others have a chip. */
+const GLANCE_DAY_OPTIONS: SegmentOption<GlanceMode>[] = GLANCE_MODE_OPTIONS.map(o => (
+  o.value === 'chip' ? { ...o, label: 'Header' } : o
+));
 
 /** The four cards at the top of Today, as Settings names them, with the line under each. */
 const GLANCE_ROWS: Record<GlanceId, { entryId: string; icon: keyof typeof Ionicons.glyphMap; label: string; hint: string }> = {
@@ -233,7 +237,7 @@ export function AppearanceSettings() {
               />
               <SettingsSegments
                 attached
-                options={GLANCE_MODE_OPTIONS}
+                options={id === 'day' ? GLANCE_DAY_OPTIONS : GLANCE_MODE_OPTIONS}
                 selected={todayGlanceModes[id]}
                 onSelect={mode => setTodayGlanceMode(id, mode)}
                 accessibilityLabelFor={o => `${row.label} on Today as ${o.label.toLowerCase()}`}

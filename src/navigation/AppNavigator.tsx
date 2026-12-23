@@ -8,15 +8,14 @@ import { WorkoutModeScreen } from '../screens/WorkoutModeScreen';
 import { CookModeScreen } from '../screens/CookModeScreen';
 import { useCookModeStore } from '../store/useCookModeStore';
 import { navigateToSettingsEntry } from './openSettings';
-import { BottomTabBarHeightCallbackContext, createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { BottomTabBarHeightCallbackContext, createBottomTabNavigator, type BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { CoinIcon } from '../components/CoinIcon';
 import { COIN_ICON } from '../constants/coinIcon';
 import { clearUnprovenScreen, markScreenUnproven, readUnprovenScreen, screenToRestore } from '../utils/launchGuard';
-import { SafeBlurView } from '../components/SafeBlurView';
-import { GlassLayer, glassSupported } from '../components/GlassLayer';
+import { AppTabBar, TabLabel, filledIcon, tabBarFrame } from './AppTabBar';
 import { TodayScreen } from '../screens/TodayScreen';
 import { TagsScreen } from '../screens/TagsScreen';
 import { PeopleScreen } from '../screens/PeopleScreen';
@@ -78,7 +77,6 @@ import { BlankTabDiagnostic, freezeWhenBlurred } from '../components/FreezeWhenB
 import { SettingsScreen } from '../screens/SettingsScreen';
 import { SettingsGroupScreen } from '../screens/SettingsGroupScreen';
 import { DemoBanner } from '../components/DemoBanner';
-import { TAB_BAR_HEIGHT } from '../utils/frameWidth';
 import { UndoBar } from '../components/UndoBar';
 import { CoinToast } from '../components/CoinToast';
 import { EventCreatedToast } from '../components/EventCreatedToast';
@@ -101,7 +99,7 @@ import { FloatingLayer } from '../components/FloatingLayer';
 import { FocusFloatingBar } from '../components/FocusBar';
 import { useColors } from '../theme/ThemeContext';
 import { useTheme } from '../theme/ThemeContext';
-import { border, radius, spacing } from '../theme';
+import { border } from '../theme';
 import { haptics } from '../utils/haptics';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { screenShown } from '../utils/simpleMode';
@@ -216,16 +214,6 @@ const DESTINATION_BY_ROUTE: ReadonlyMap<string, NavDestination> = new Map(
     .map(d => [d.route, d] as const)
 );
 
-/**
- * A menu screen's icon as a tab: the filled glyph where Ionicons has one
- * ("cart" for the menu's "cart-outline"), which is what the tab bar has always
- * drawn. A glyph with no filled twin is used as it is.
- */
-function tabIconFor(icon: string): React.ComponentProps<typeof Ionicons>['name'] {
-  const filled = icon.replace(/-outline$/, '');
-  return (filled in Ionicons.glyphMap ? filled : icon) as React.ComponentProps<typeof Ionicons>['name'];
-}
-
 // The Groceries/Recipes/Meal plan/Kitchen hub (SideMenuDrawer's
 // GROCERIES_HUB_TABS) drops out of the drawer entirely while kitchenEnabled is
 // off, so reopening directly onto one would land somewhere the menu no longer
@@ -279,27 +267,6 @@ function MorePlaceholder() {
 const styles = StyleSheet.create({
   // The sidebar beside the app's column, when the window has room for one.
   shell: { flex: 1, flexDirection: 'row' },
-  // The buttons sit in the top 49pt of the bar (the rest is the home
-  // indicator's inset), so the capsule wraps that band with 4pt around it.
-  glassTabBarSlot: {
-    position: 'absolute',
-    left: spacing.md,
-    right: spacing.md,
-    top: -4,
-    height: TAB_BAR_HEIGHT + 8,
-  },
-  glassTabBar: { borderRadius: radius.full },
-  // The current tab's plate. Drawn here because the library paints
-  // `tabBarActiveBackgroundColor` on the button with its radius fixed at 0,
-  // and `tabBarItemStyle` reaches only the wrapper around it. Every icon gets
-  // the same box (transparent when not current) so the glyphs don't shift.
-  tabIconPlate: {
-    width: 56,
-    height: 34,
-    borderRadius: radius.full,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   edgeZone: {
     position: 'absolute',
     left: 0,
@@ -317,16 +284,7 @@ const MenuOpenContext = React.createContext(false);
 
 function MoreMenuGlyph({ color, accentColor }: { color: string; accentColor: string }) {
   const menuOpen = useContext(MenuOpenContext);
-  return <Ionicons name="menu" size={24} color={menuOpen ? accentColor : color} />;
-}
-
-function TabIconPlate({ focused, children }: { focused: boolean; children: React.ReactNode }) {
-  const colors = useColors();
-  return (
-    <View style={[styles.tabIconPlate, focused && { backgroundColor: colors.accentSubtle }]}>
-      {children}
-    </View>
-  );
+  return <Ionicons name="menu" size={25} color={menuOpen ? accentColor : color} />;
 }
 
 interface MainTabsProps {
@@ -360,6 +318,7 @@ function HiddenTabBar() {
 // Returning an element makes it a real component; module-level keeps the
 // function's identity stable across renders.
 const renderHiddenTabBar = () => <HiddenTabBar />;
+const renderTabBar = (props: BottomTabBarProps) => <AppTabBar {...props} />;
 
 // Memoized so toggling unrelated screen-level state elsewhere in
 // AppNavigator (e.g. opening Settings) doesn't force every tab screen to
@@ -379,7 +338,7 @@ const MainTabs = React.memo(function MainTabs({
     <Tab.Navigator
       initialRouteName={initialRouteName}
       screenOptions={screenOptions}
-      tabBar={hideTabBar ? renderHiddenTabBar : undefined}
+      tabBar={hideTabBar ? renderHiddenTabBar : renderTabBar}
     >
       {/* The chosen tabs, in the chosen order, then More, then every other
           route hidden. The bar draws its buttons in route order, so this
@@ -397,13 +356,20 @@ const MainTabs = React.memo(function MainTabs({
               tabBarAccessibilityLabel: destination?.label ?? route,
               // A tab in a hub opens that hub's other screens on a long press.
               tabBarButton: hubTabButtonFor(route),
-              tabBarIcon: ({ color, size, focused }) => (
-                <TabIconPlate focused={focused}>
-                  {destination?.icon === COIN_ICON
-                    ? <CoinIcon size={size} color={color} />
-                    : <Ionicons name={tabIconFor(destination?.icon ?? 'ellipse-outline')} size={size} color={color} />}
-                </TabIconPlate>
+              tabBarLabel: ({ color, focused }) => (
+                <TabLabel label={destination?.label ?? route} color={color} focused={focused} />
               ),
+              tabBarIcon: ({ color, size, focused }) => {
+                if (destination?.icon === COIN_ICON) return <CoinIcon size={size} color={color} />;
+                const icon = destination?.icon ?? 'ellipse-outline';
+                return (
+                  <Ionicons
+                    name={focused ? filledIcon(icon) : icon as React.ComponentProps<typeof Ionicons>['name']}
+                    size={size}
+                    color={color}
+                  />
+                );
+              },
             }}
           />
         );
@@ -420,11 +386,8 @@ const MainTabs = React.memo(function MainTabs({
         }}
         options={{
           tabBarAccessibilityLabel: 'More, opens menu',
-          tabBarIcon: ({ color, focused }) => (
-            <TabIconPlate focused={focused}>
-              <MoreMenuGlyph color={color} accentColor={accentColor} />
-            </TabIconPlate>
-          ),
+          tabBarLabel: ({ color, focused }) => <TabLabel label="More" color={color} focused={focused} />,
+          tabBarIcon: ({ color }) => <MoreMenuGlyph color={color} accentColor={accentColor} />,
         }}
       />
       {/* Every other route: reachable from the menu, a link or a hub's pill
@@ -747,52 +710,24 @@ export default function AppNavigator() {
     };
   }, [colors, isDark]);
 
+  const insets = useSafeAreaInsets();
+  const fabHand = useSettingsStore(state => state.fabHand);
   const screenOptions = useMemo(() => ({
     headerShown: false,
     tabBarStyle: {
-      position: 'absolute' as const,
-      backgroundColor: 'transparent',
-      borderTopWidth: 0,
+      ...tabBarFrame(insets.bottom, fabHand),
+      backgroundColor: colors.bg,
+      borderTopWidth: border.hairline,
+      borderTopColor: colors.separator,
       elevation: 0,
-      // The capsule sits `spacing.md` in from each screen edge, and the
-      // buttons divide the bar's full width, so the end icons landed almost
-      // on the capsule's rim. This insets them from it (the glass slot is
-      // absolutely positioned, so padding moves only the buttons).
-      paddingHorizontal: spacing.md + spacing.lg,
     },
-    // On iOS 26 the bar floats: a glass capsule inset from both side edges and
-    // lifted off the bottom, around the buttons. The bar itself keeps its
-    // height and flush bottom edge (transparent), because many screens and the
-    // bars above it measure from that footprint, so none of them move. Older
-    // iOS keeps the full-width blur.
-    tabBarBackground: () => (
-      glassSupported() ? (
-        <View style={styles.glassTabBarSlot} pointerEvents="none">
-          <GlassLayer style={styles.glassTabBar} />
-        </View>
-      ) : (
-        <SafeBlurView
-          intensity={isDark ? 60 : 80}
-          tint={isDark ? 'dark' : 'light'}
-          style={[StyleSheet.absoluteFill, {
-            borderTopWidth: border.hairline,
-            borderTopColor: colors.separator,
-          }]}
-        />
-      )
-    ),
     tabBarActiveTintColor: colors.accent,
-    // Over the glass the pale accent and the grey inactive icons read as
-    // near-equal brightness, so the current tab also gets a tinted plate,
-    // drawn by `TabIconPlate` (see its style for why not the library's prop).
-    tabBarInactiveTintColor: colors.textTertiary,
-    tabBarShowLabel: false,
-    // react-navigation's icon-only item is `justifyContent: 'flex-start'`, so
-    // the icon hangs from the top of the band instead of sitting in the
-    // middle of the capsule that wraps it. Centering the button in its slot
-    // puts every glyph on the capsule's midline.
-    tabBarItemStyle: { paddingVertical: 3, justifyContent: 'center' as const },
-  }), [colors, isDark]);
+    tabBarInactiveTintColor: colors.textSecondary,
+    // One arrangement at every width: beside the icon, a label is a different
+    // size of target on each tab.
+    tabBarLabelPosition: 'below-icon' as const,
+    tabBarItemStyle: { justifyContent: 'center' as const },
+  }), [colors, insets.bottom, fabHand]);
 
   // The stack and its screens, made again only when something they are given
   // changes (the theme, the sidebar). Inline it was a new element on every

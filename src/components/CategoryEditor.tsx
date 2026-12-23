@@ -17,7 +17,8 @@ import { EmojiPickerSheet } from './EmojiPickerSheet';
 import { InlineAction } from './InlineAction';
 import { PressableScale } from './PressableScale';
 import { useColors, useTheme } from '../theme/ThemeContext';
-import { spacing, radius, font, fontWeight, border, interaction, type Colors, textScale } from '../theme';
+import { spacing, radius, font, lineHeight, fontWeight, border, interaction, type Colors, textScale } from '../theme';
+import { editorTitle, rowRun, sectionHead } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { confirmDelete } from '../utils/confirmDelete';
 import { animateLayout } from '../utils/layoutAnimation';
@@ -338,7 +339,7 @@ export function CategoryEditor({ visible, category: liveCategory, onClose }: Pro
             {taskCount === 1 ? '1 task' : `${taskCount} tasks`} in this category. Tap the icon to pick an emoji.
           </Text>
 
-          <Text style={styles.groupLabel}>VISIBILITY</Text>
+          <Text style={styles.groupLabel}>Visibility</Text>
           <View style={styles.card}>
             <EditorRow
               icon="time-outline"
@@ -475,7 +476,7 @@ export function CategoryEditor({ visible, category: liveCategory, onClose }: Pro
               tasks and then stops mattering. Sitting under the schedule row it
               would read as one more thing the category does to its tasks
               every day. */}
-          <Text style={[styles.groupLabel, styles.groupLabelSpaced]}>DEFAULT FOR NEW TASKS</Text>
+          <Text style={[styles.groupLabel, styles.groupLabelSpaced]}>Default for new tasks</Text>
           <View style={styles.card}>
             <EditorRow
               icon="partly-sunny-outline"
@@ -561,21 +562,20 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   },
   emojiDisplay: { fontSize: font.xxl, textAlign: 'center' },
   nameInput: {
-    flex: 1, minHeight: 44,
-    color: colors.text, fontSize: font.xl, fontWeight: fontWeight.medium,
+    flex: 1, minHeight: 56,
+    ...editorTitle(colors),
     paddingVertical: spacing.sm,
   },
   identityHint: {
-    color: colors.textTertiary, fontSize: font.xs,
-    paddingHorizontal: spacing.xs, marginTop: spacing.sm, marginBottom: spacing.lg,
+    color: colors.textSecondary, fontSize: font.sm, lineHeight: lineHeight.sm,
+    marginTop: spacing.sm, marginBottom: spacing.sm,
   },
   groupLabel: {
-    color: colors.textSecondary, fontSize: font.xs, fontWeight: fontWeight.semibold,
-    textTransform: 'uppercase', letterSpacing: 0.8,
-    paddingHorizontal: spacing.sm, marginBottom: spacing.sm,
+    ...sectionHead(colors),
+    marginBottom: spacing.sm,
   },
   groupLabelSpaced: { marginTop: spacing.lg },
-  card: { backgroundColor: colors.bgSecondary, borderRadius: radius.md, overflow: 'hidden' },
+  card: { ...rowRun(spacing.md) },
   segmentPillRow: {
     flexDirection: 'row', gap: spacing.xs,
     paddingHorizontal: spacing.md, paddingBottom: spacing.sm,
@@ -617,6 +617,6 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     paddingHorizontal: spacing.md, paddingVertical: 14,
   },
   optionContent: { flex: 1 },
-  optionLabel: { color: colors.text, fontSize: font.md },
-  optionHint: { color: colors.textTertiary, fontSize: font.xs, marginTop: spacing.xxs },
+  optionLabel: { color: colors.text, fontSize: font.lg },
+  optionHint: { color: colors.textSecondary, fontSize: font.sm, lineHeight: lineHeight.sm, marginTop: 1 },
 });

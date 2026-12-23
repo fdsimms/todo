@@ -30,6 +30,7 @@ import { EmptyState } from '../components/EmptyState';
 import { ActivitySourceSheet } from '../components/ActivitySourceSheet';
 import { useTheme } from '../theme/ThemeContext';
 import { spacing, font, lineHeight, fontWeight, iconSize, radius, interaction, type Colors } from '../theme';
+import { sectionHead } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { confirmDelete } from '../utils/confirmDelete';
 import { GENERATED_KIND_SPECS } from '../utils/generatedTasks';
@@ -433,7 +434,7 @@ const ActivityRow = React.memo(function ActivityRow({
 function makeStyles(colors: Colors) {
   return StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.bg },
-    filter: { paddingHorizontal: spacing.md, paddingBottom: spacing.sm, flexDirection: 'row' },
+    filter: { paddingHorizontal: spacing.md, paddingVertical: spacing.sm, flexDirection: 'row' },
     // One trigger in place of a pill per source; the set runs to a dozen or more.
     sourceButton: {
       flexShrink: 1,
@@ -458,18 +459,12 @@ function makeStyles(colors: Colors) {
       paddingBottom: spacing.xs,
       backgroundColor: colors.bg,
     },
-    sectionHeaderText: {
-      fontSize: font.xs,
-      fontWeight: fontWeight.semibold,
-      color: colors.textSecondary,
-      letterSpacing: 0.8,
-      textTransform: 'uppercase',
-    },
+    sectionHeaderText: { ...sectionHead(colors) },
     sectionHeaderCount: { fontSize: font.xs, color: colors.textTertiary },
     row: {
       flexDirection: 'row',
       alignItems: 'center',
-      backgroundColor: colors.bgSecondary,
+      backgroundColor: colors.bg,
       borderRadius: radius.md,
       paddingVertical: spacing.smd,
       paddingHorizontal: spacing.smd,

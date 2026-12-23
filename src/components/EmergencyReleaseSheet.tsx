@@ -6,6 +6,7 @@ import { HoldToConfirmButton } from './HoldToConfirmButton';
 import { SheetHeaderButton } from './SheetHeaderButton';
 import { useColors } from '../theme/ThemeContext';
 import { spacing, radius, font, fontWeight, type Colors } from '../theme';
+import { fieldLabel } from '../theme/textStyles';
 import type { ShieldReasonEntry } from '../utils/appShield';
 import { shieldReasonLines } from '../utils/shieldReasonText';
 import { releaseAllBlocks } from '../utils/releaseBlocks';
@@ -139,9 +140,10 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   },
   headerSpacer: { minWidth: 56 },
   label: {
-    color: colors.textSecondary, fontSize: font.xs, fontWeight: fontWeight.semibold,
-    letterSpacing: 0.8, textTransform: 'uppercase',
-    paddingHorizontal: spacing.md, paddingTop: spacing.md, paddingBottom: spacing.sm,
+    ...fieldLabel(colors),
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.sm,
   },
   body: { paddingHorizontal: spacing.md, gap: spacing.sm },
   line: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },

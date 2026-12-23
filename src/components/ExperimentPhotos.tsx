@@ -13,7 +13,8 @@ import { HelpText } from './HelpText';
 import { useSheetMount } from '../hooks/useSheetMount';
 import type { CardAnchor } from './CardSheet';
 import { useColors } from '../theme/ThemeContext';
-import { spacing, radius, font, fontWeight, iconSize, interaction, type Colors } from '../theme';
+import { spacing, radius, font, iconSize, interaction, type Colors } from '../theme';
+import { sheetHead } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { afterMenuDismissed } from '../utils/sheetModal';
 import { alertPermissionOff } from '../utils/permissionAlert';
@@ -121,7 +122,7 @@ export function ExperimentPhotos({ experiment, todayKey }: Props) {
 
   return (
     <View>
-      <Text style={styles.sectionTitle}>PHOTOS</Text>
+      <Text style={styles.sectionTitle}>Photos</Text>
       {angles.length > 1 && (
         <View style={styles.angles}>
           <PillGroup options={options} noun="angle" />
@@ -224,13 +225,7 @@ export function ExperimentPhotos({ experiment, todayKey }: Props) {
 }
 
 const makeStyles = (colors: Colors) => StyleSheet.create({
-  sectionTitle: {
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    color: colors.textSecondary,
-    letterSpacing: 0.8,
-    marginBottom: spacing.sm,
-  },
+  sectionTitle: { ...sheetHead(colors), marginBottom: spacing.sm },
   angles: { marginBottom: spacing.sm },
   card: {
     backgroundColor: colors.bgSecondary,

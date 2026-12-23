@@ -6,6 +6,7 @@ import { RECIPE_VOTE_LABELS } from '../types';
 import type { GroceryItem, ItemPick, ItemProduct, ItemSubLink, MealPlanEntry, Recipe, RecipeVote } from '../types';
 import { useColors } from '../theme/ThemeContext';
 import { border, font, fontWeight, interaction, radius, spacing, type Colors } from '../theme';
+import { fieldLabel } from '../theme/textStyles';
 import { useFoodLogStore } from '../store/useFoodLogStore';
 import { useGroceryStore } from '../store/useGroceryStore';
 import { useLeftoverStore } from '../store/useLeftoverStore';
@@ -615,13 +616,7 @@ function makeStyles(colors: Colors) {
     weighInWrap: { marginBottom: spacing.xs },
     hint: { color: colors.textSecondary, fontSize: font.xs, lineHeight: 16 },
     vote: { marginTop: spacing.md, gap: spacing.sm },
-    voteLabel: {
-      color: colors.textSecondary,
-      fontSize: font.xs,
-      fontWeight: fontWeight.semibold,
-      letterSpacing: 0.8,
-      textTransform: 'uppercase',
-    },
+    voteLabel: { ...fieldLabel(colors) },
     hintCentered: { textAlign: 'center' },
     hintDim: { color: colors.textTertiary },
     actions: { marginTop: spacing.md, gap: spacing.sm },

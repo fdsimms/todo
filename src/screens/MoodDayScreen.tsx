@@ -10,6 +10,7 @@ import { useJournalStore } from '../store/useJournalStore';
 import { useJournalAccess } from '../hooks/useJournalAccess';
 import { useColors } from '../theme/ThemeContext';
 import { spacing, radius, font, fontWeight, lineHeight, iconSize, interaction, type Colors } from '../theme';
+import { fieldLabel, sectionHead } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { dayKeyOf, dayKeyToDate, getCurrentDayStart } from '../utils/dateUtils';
 import { diaryEntries, openEntries } from '../utils/journal';
@@ -150,7 +151,7 @@ export function MoodDayScreen() {
               accessibilityLabel="Journal entries from this day are locked"
               accessibilityHint="Asks for Face ID to show them"
             >
-              <Text style={styles.section}>JOURNAL</Text>
+              <Text style={styles.section}>Journal</Text>
               <Text style={styles.note}>Locked. Tap to unlock with Face ID.</Text>
             </TouchableOpacity>
           )}
@@ -239,13 +240,7 @@ function PagerButton({ styles, colors, direction, label, onPress }: {
 const makeStyles = (colors: Colors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
   content: { paddingHorizontal: spacing.lg, paddingTop: spacing.md },
-  weekday: {
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    color: colors.textSecondary,
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
-  },
+  weekday: { ...fieldLabel(colors) },
   date: {
     fontSize: font.xxl,
     lineHeight: lineHeight.xxl,
@@ -255,13 +250,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     marginBottom: spacing.lg,
   },
   entry: { marginBottom: spacing.lg },
-  section: {
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    color: colors.textSecondary,
-    letterSpacing: 0.8,
-    marginBottom: spacing.sm,
-  },
+  section: { ...sectionHead(colors), marginBottom: spacing.sm },
   timeRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xsm, marginBottom: spacing.xs },
   time: { fontSize: font.sm, color: colors.textSecondary },
   note: { fontSize: font.lg, lineHeight: lineHeight.lg, color: colors.text },

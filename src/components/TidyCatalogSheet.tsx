@@ -5,6 +5,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { useGroceryStore } from '../store/useGroceryStore';
 import { useColors } from '../theme/ThemeContext';
 import { font, fontWeight, radius, spacing, type Colors } from '../theme';
+import { sheetHead } from '../theme/textStyles';
 import { dbGetSetting, dbSetSetting } from '../db/database';
 import { auditCatalog, suggestedName, type AuditFinding } from '../utils/catalogAudit';
 import {
@@ -264,14 +265,10 @@ function makeStyles(colors: Colors) {
     list: { padding: spacing.md, paddingBottom: spacing.xl },
     count: { color: colors.textSecondary, fontSize: font.sm, marginBottom: spacing.xs },
     groupLabel: {
-      color: colors.textSecondary,
-      fontSize: font.xs,
-      fontWeight: fontWeight.semibold,
-      textTransform: 'uppercase',
-      letterSpacing: 0.8,
-      marginTop: spacing.md,
-      marginBottom: spacing.sm,
-    },
+    ...sheetHead(colors),
+    marginTop: spacing.md,
+    marginBottom: spacing.sm,
+  },
     card: {
       backgroundColor: colors.bgSecondary,
       borderRadius: radius.md,

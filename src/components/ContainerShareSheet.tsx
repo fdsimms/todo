@@ -5,6 +5,7 @@ import { TextField } from './TextField';
 import { NumberPadAccessory, NUMBER_PAD_ACCESSORY_ID } from './NumberPadAccessory';
 import { useColors } from '../theme/ThemeContext';
 import { font, fontWeight, interaction, radius, spacing, type Colors } from '../theme';
+import { fieldLabel } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { CONTAINER_SHARES, shareFromGrams, type ContainerShare } from '../utils/containerShare';
 import { BUTTON_LABEL } from '../copy/shared';
@@ -66,7 +67,7 @@ export function ContainerShareSheet({ visible, title, totalGrams, onPick, onClos
         </View>
         {totalGrams !== null && (
           <>
-            <Text style={styles.label}>OR AN AMOUNT</Text>
+            <Text style={styles.label}>Or an amount</Text>
             <View style={styles.amountRow}>
               <TextField
                 style={styles.amountInput}
@@ -129,10 +130,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   shareText: { color: colors.text, fontSize: font.xl },
   shareWhole: { fontSize: font.lg, fontWeight: fontWeight.semibold },
   label: {
-    color: colors.textSecondary,
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    letterSpacing: 0.8,
+    ...fieldLabel(colors),
     marginTop: spacing.md,
     marginBottom: spacing.sm,
   },

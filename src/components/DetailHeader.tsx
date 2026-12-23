@@ -1,10 +1,14 @@
-import React, { useCallback, useContext, useMemo, useState } from 'react';
-import { View, Text, StyleSheet, type NativeSyntheticEvent, type TextLayoutEventData } from 'react-native';
+import React, { useContext, useMemo } from 'react';
+import { View, Text, StyleSheet } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { PressableScale } from './PressableScale';
 import { EmbeddedPaneContext } from './EmbeddedRoute';
+import { HeaderField } from './HeaderField';
+import { useBrandFace } from '../theme/AppFont';
 import { useColors } from '../theme/ThemeContext';
-import { spacing, font, fontWeight, type Colors } from '../theme';
+import { useFrameWidth } from '../hooks/useFrameWidth';
+import { spacing, font, fontWeight, iconSize, interaction, lineHeight, textScale, type Colors } from '../theme';
+import { TITLE_TRACKING, pageTitleSize } from '../utils/headerTitle';
 
 interface Props {
   title: string;
@@ -15,126 +19,111 @@ interface Props {
    */
   backIcon?: 'back' | 'close';
   backAccessibilityLabel?: string;
-  /**
-   * An icon tile rendered to the left of the title. Supplying one also
-   * left-aligns the title beside it — a tile plus a centered title would leave
-   * the two floating apart.
-   */
+  /** Drawn to the left of the title: a category's emoji, a tag's color. */
   leading?: React.ReactNode;
-  /** Right-side controls. Without any, a spacer balances the back button. */
+  /**
+   * Right-side controls. They are the screen's own elements, so they take their
+   * colors from `useHeaderColors()`, not `useColors()`: this is the header field.
+   */
   actions?: React.ReactNode;
+  /**
+   * One line: the title small, between the chevron and the actions. For a page
+   * whose title is a reminder rather than the subject (cook mode).
+   */
+  compact?: boolean;
+  /** Drawn under the title, still on the field: a project's beats and its dates. */
+  children?: React.ReactNode;
 }
 
+/** The width of the chevron's touch target, which hangs into the page margin so the glyph meets it. */
+const BACK = interaction.minTouchTarget;
+
 /**
- * The small back-chevron bar at the top of a pushed screen — Settings, a
- * project, a category, a template — and of the tag sheet, which closes instead
- * of popping.
- *
- * Deliberately *not* `ScreenHeader`: tab and drawer destinations get the large
- * left-aligned title, and screens you pushed into get this. Both idioms existed
- * already; what didn't exist was one copy of either. This bar had been written
- * out five times, identically, and its back button four.
+ * The header of a pushed screen: Settings, a project, a category, a recipe. The
+ * same color field `ScreenHeader` draws, with the way back and the actions on a
+ * row of their own, so the title under them has the whole width. It is a name
+ * somebody typed as often as not, so it wraps rather than being cut short.
  */
-export function DetailHeader({
-  title,
-  onBack,
-  backIcon = 'back',
-  backAccessibilityLabel,
-  leading,
-  actions,
+export function DetailHeader(props: Props) {
+  return (
+    <HeaderField top>
+      <Bar {...props} />
+    </HeaderField>
+  );
+}
+
+function Bar({
+  title, onBack, backIcon = 'back', backAccessibilityLabel, leading, actions, compact = false, children,
 }: Props) {
+  // The field's colors, not the page's (`HeaderColors`).
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
-  // The title shares its row with the back chevron and (on a screen like
-  // Recipe with several icons) up to half a dozen fixed-width actions, which
-  // squeezes it to whatever's left over — for its whole height, not just its
-  // first line. A short title never notices; a long recipe/project/template
-  // name wrapped to a handful of narrow, cramped lines. Once a title is seen
-  // wrapping in that squeezed row, it's promoted to its own full-width row
-  // below instead. `wrapped` only ever turns on — flipping it back off on a
-  // re-measure at the wider width would just bounce the layout between the
-  // two states.
-  const [wrapped, setWrapped] = useState(false);
-  const handleTitleLayout = useCallback((e: NativeSyntheticEvent<TextLayoutEventData>) => {
-    if (e.nativeEvent.lines.length > 1) setWrapped(true);
-  }, []);
+  const brandFace = useBrandFace('heavy');
+  const { width: frameWidth } = useFrameWidth();
 
   // In a pane there is nowhere to go back to: the list is still beside it.
   const embedded = useContext(EmbeddedPaneContext);
   const backButton = embedded ? null : (
     <PressableScale
+      style={styles.back}
       onPress={onBack}
-      hitSlop={8}
       accessibilityRole="button"
       accessibilityLabel={backAccessibilityLabel ?? (backIcon === 'close' ? 'Close' : 'Back')}
     >
-      <Ionicons
-        name={backIcon === 'close' ? 'chevron-down' : 'chevron-back'}
-        size={24}
-        color={colors.textSecondary}
-      />
+      <Ionicons name={backIcon === 'close' ? 'chevron-down' : 'chevron-back'} size={iconSize.lg} color={colors.text} />
     </PressableScale>
   );
 
-  const titleText = (
-    <Text
-      style={[styles.title, !leading && !wrapped && styles.titleCentered]}
-      onTextLayout={handleTitleLayout}
-    >
-      {title}
-    </Text>
-  );
-  const titleContent = leading ? (
-    <View style={styles.titleBlock}>
-      {leading}
-      {titleText}
-    </View>
-  ) : titleText;
-
-  return (
-    <View style={styles.container}>
-      <View style={[styles.header, wrapped && styles.headerWrapped]}>
+  if (compact) {
+    return (
+      <View style={styles.compactRow}>
         {backButton}
-        {!wrapped && titleContent}
+        <Text style={styles.compactTitle} numberOfLines={2} accessibilityRole="header">{title}</Text>
         {actions ?? <View style={styles.spacer} />}
       </View>
-      {wrapped && <View style={styles.wrappedTitleRow}>{titleContent}</View>}
+    );
+  }
+
+  const size = pageTitleSize(title, frameWidth - spacing.md * 2 - (leading ? LEADING_ROOM : 0));
+  return (
+    <View style={styles.header}>
+      <View style={styles.bar}>
+        {backButton}
+        <View style={styles.actions}>{actions}</View>
+      </View>
+      {title !== '' && (
+        <View style={styles.titleRow}>
+          {leading}
+          <Text
+            style={[styles.title, { fontSize: size, lineHeight: Math.round(size * 1.12), letterSpacing: size * TITLE_TRACKING }, brandFace]}
+            maxFontSizeMultiplier={textScale.badge}
+            accessibilityRole="header"
+          >
+            {title}
+          </Text>
+        </View>
+      )}
+      {children}
     </View>
   );
 }
 
+const LEADING_ROOM = 40;
+
 const makeStyles = (colors: Colors) => StyleSheet.create({
-  container: {
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.separator,
+  header: { paddingHorizontal: spacing.md, paddingBottom: spacing.md },
+  bar: { flexDirection: 'row', alignItems: 'center', minHeight: BACK },
+  // Pulled out by the space around the glyph, so the glyph meets the margin.
+  back: { width: BACK, height: BACK, marginLeft: -(BACK - iconSize.lg) / 2 - 3, alignItems: 'center', justifyContent: 'center' },
+  actions: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end' },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.smd },
+  // The side bearing and the last letter's clipping, as on `ScreenHeader`'s title.
+  title: { color: colors.accent, fontWeight: fontWeight.bold, flexShrink: 1, marginLeft: -2, paddingRight: spacing.xs },
+  compactRow: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: BACK,
+    paddingHorizontal: spacing.md, paddingBottom: spacing.sm,
   },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.sm,
-    paddingHorizontal: spacing.md,
-    paddingBottom: spacing.md,
-  },
-  headerWrapped: { paddingBottom: spacing.sm },
-  wrappedTitleRow: {
-    paddingHorizontal: spacing.md,
-    paddingBottom: spacing.md,
-  },
-  titleBlock: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    flexShrink: 1,
-  },
-  title: {
-    color: colors.text,
-    fontSize: font.lg,
-    fontWeight: fontWeight.semibold,
-  },
-  // Without a leading tile the title takes the slack between the two edge
-  // controls, so it lands optically centered.
-  titleCentered: { flex: 1, textAlign: 'center' },
-  // Matches the back chevron's width so a header with no actions still centers.
-  spacer: { width: 24 },
+  compactTitle: { flex: 1, color: colors.text, fontSize: font.lg, lineHeight: lineHeight.lg, fontWeight: fontWeight.semibold, textAlign: 'center' },
+  // Matches the chevron, so a title with no actions beside it still centers.
+  spacer: { width: iconSize.lg },
 });

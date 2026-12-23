@@ -5,6 +5,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { useColors } from '../theme/ThemeContext';
 import { font, fontWeight, iconSize, interaction, radius, spacing, type Colors } from '../theme';
+import { fieldLabel, sheetHead } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { dayKeyOf, dayKeyToDate, getCurrentDayStart, getLogicalToday } from '../utils/dateUtils';
 import {
@@ -528,7 +529,7 @@ export function WeightGoalSheet({ visible, onClose, currentKg, onLogWeight }: Pr
         </>
       ) : (
         <>
-          <Text style={styles.sectionTitle}>THE GOAL</Text>
+          <Text style={styles.sectionTitle}>The goal</Text>
           <View style={styles.card}>
             <View style={styles.field}>
               <Text style={styles.fieldLabel}>Aim to</Text>
@@ -630,7 +631,7 @@ export function WeightGoalSheet({ visible, onClose, currentKg, onLogWeight }: Pr
             </Text>
           )}
 
-          <Text style={styles.sectionTitle}>FOR THE CALORIE ESTIMATE</Text>
+          <Text style={styles.sectionTitle}>For the calorie estimate</Text>
           <View style={styles.card}>
             <HelpText style={styles.help}>
               Used only to calculate the figure below. They are never sent anywhere or
@@ -715,7 +716,7 @@ export function WeightGoalSheet({ visible, onClose, currentKg, onLogWeight }: Pr
 
           </View>
 
-          <Text style={styles.sectionTitle}>DAILY CALORIES</Text>
+          <Text style={styles.sectionTitle}>Daily calories</Text>
           <View style={styles.card}>
             {budget === null ? (
               <Text style={styles.help}>
@@ -736,7 +737,7 @@ export function WeightGoalSheet({ visible, onClose, currentKg, onLogWeight }: Pr
                     accessible
                     accessibilityLabel={`Your calorie target, ${budget.proposedKcal.toLocaleString()} calories a day. Matches your goal.`}
                   >
-                    <Text style={[styles.tileKey, styles.tileKeyNew]}>YOUR CALORIE TARGET</Text>
+                    <Text style={[styles.tileKey, styles.tileKeyNew]}>Your calorie target</Text>
                     <Text style={styles.tileValue} numberOfLines={1} adjustsFontSizeToFit>
                       {budget.proposedKcal.toLocaleString()}
                       <Text style={styles.tileUnitInline}> cal a day</Text>
@@ -753,7 +754,7 @@ export function WeightGoalSheet({ visible, onClose, currentKg, onLogWeight }: Pr
                           : `Your target now, ${existingCalorieTarget.toLocaleString()} calories a day`
                       }
                     >
-                      <Text style={styles.tileKey}>YOUR TARGET NOW</Text>
+                      <Text style={styles.tileKey}>Your target now</Text>
                       <Text
                         style={[styles.tileValue, styles.tileValueOld]}
                         numberOfLines={1}
@@ -771,7 +772,7 @@ export function WeightGoalSheet({ visible, onClose, currentKg, onLogWeight }: Pr
                       accessible
                       accessibilityLabel={`After saving, ${budget.proposedKcal.toLocaleString()} calories a day`}
                     >
-                      <Text style={[styles.tileKey, styles.tileKeyNew]}>AFTER SAVING</Text>
+                      <Text style={[styles.tileKey, styles.tileKeyNew]}>After saving</Text>
                       <Text style={styles.tileValue} numberOfLines={1} adjustsFontSizeToFit>
                         {budget.proposedKcal.toLocaleString()}
                       </Text>
@@ -813,7 +814,7 @@ export function WeightGoalSheet({ visible, onClose, currentKg, onLogWeight }: Pr
                   </View>
                 ) : null}
 
-                <Text style={[styles.fieldLabel, styles.workedOutLabel]}>BASED ON</Text>
+                <Text style={[styles.fieldLabel, styles.workedOutLabel]}>Based on</Text>
                 {/* Only once there is a real measurement to offer. The two
                     are presented as two ways of arriving at the same figure,
                     in the order that puts the one somebody typed first, and
@@ -982,7 +983,7 @@ export function WeightGoalSheet({ visible, onClose, currentKg, onLogWeight }: Pr
 
           {budget !== null && (
             <>
-              <Text style={styles.sectionTitle}>MACROS</Text>
+              <Text style={styles.sectionTitle}>Macros</Text>
               <View style={styles.card}>
                 <HelpText style={styles.help}>
                   Optional. These are common ways to divide a day’s calories,
@@ -1127,13 +1128,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   },
   scroll: { flex: 1 },
   scrollContent: { padding: spacing.md, paddingBottom: spacing.xl },
-  sectionTitle: {
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    color: colors.textSecondary,
-    letterSpacing: 0.8,
-    marginBottom: spacing.sm,
-  },
+  sectionTitle: { ...sheetHead(colors), marginBottom: spacing.sm },
   card: {
     backgroundColor: colors.bgSecondary,
     borderRadius: radius.lg,
@@ -1142,13 +1137,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     marginBottom: spacing.lg,
   },
   field: { paddingVertical: spacing.sm },
-  fieldLabel: {
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    color: colors.textSecondary,
-    letterSpacing: 0.8,
-    marginBottom: spacing.sm,
-  },
+  fieldLabel: { ...fieldLabel(colors), marginBottom: spacing.sm },
   inputRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   // No lineHeight on an input — see LogWeightSheet's note and CLAUDE.md.
   input: { flex: 1, minHeight: 44, fontSize: font.xl, fontWeight: fontWeight.bold, color: colors.text },
@@ -1192,7 +1181,6 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     fontSize: font.xxs,
     fontWeight: fontWeight.semibold,
     color: colors.textSecondary,
-    letterSpacing: 0.8,
   },
   tileKeyNew: { color: colors.accentText },
   tileValue: {

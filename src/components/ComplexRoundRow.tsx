@@ -224,5 +224,5 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     width: 24, height: 24, borderRadius: 8, borderWidth: 1.5, borderColor: colors.controlBorder,
     alignItems: 'center', justifyContent: 'center',
   },
-  checkDone: { backgroundColor: colors.done, borderColor: colors.done },
+  checkDone: { backgroundColor: colors.done, borderColor: colors.doneEdge },
 });

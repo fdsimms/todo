@@ -10,6 +10,7 @@ import { AlarmSoundRows } from './AlarmSoundRows';
 import { RingtonePickerSheet } from './RingtonePickerSheet';
 import { useColors } from '../theme/ThemeContext';
 import { spacing, radius, font, fontWeight, interaction, type Colors } from '../theme';
+import { fieldLabel } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { formatTimeOfDay } from '../utils/dateUtils';
 import {
@@ -146,10 +147,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   when: { textAlign: 'center', color: colors.textSecondary, fontSize: font.sm, marginTop: spacing.xxs },
   headerSpacer: { minWidth: 56 },
   body: { paddingHorizontal: spacing.md, paddingTop: spacing.md, gap: spacing.smd },
-  label: {
-    color: colors.textSecondary, fontSize: font.xs, fontWeight: fontWeight.semibold,
-    letterSpacing: 0.8, textTransform: 'uppercase', marginTop: spacing.xs,
-  },
+  label: { ...fieldLabel(colors), marginTop: spacing.xs },
   rows: { marginTop: spacing.xs, borderRadius: radius.md, backgroundColor: colors.bgTertiary, overflow: 'hidden' },
   start: {
     marginTop: spacing.md, marginHorizontal: spacing.md, minHeight: 48, borderRadius: radius.md,

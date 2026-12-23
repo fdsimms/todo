@@ -164,7 +164,7 @@ function makeStyles(colors: Colors) {
   return StyleSheet.create({
     card: {
       gap: spacing.sm,
-      backgroundColor: colors.accent + '1A',
+      backgroundColor: colors.accentTint + '1A',
       borderRadius: radius.md,
       marginHorizontal: spacing.md,
       // StartTripPrompt's margins, for its reason: what precedes this already
@@ -196,7 +196,7 @@ function makeStyles(colors: Colors) {
       alignItems: 'center',
       justifyContent: 'center',
     },
-    checkboxChecked: { backgroundColor: colors.done, borderColor: colors.done },
+    checkboxChecked: { backgroundColor: colors.done, borderColor: colors.doneEdge },
     name: { flex: 1, color: colors.text, fontSize: font.md },
     more: { flex: 1, color: colors.textSecondary, fontSize: font.md, fontWeight: fontWeight.semibold },
     bought: {

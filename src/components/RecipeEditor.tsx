@@ -38,6 +38,7 @@ import { tagColor } from '../utils/tagColor';
 import { InlineAction } from './InlineAction';
 import { useColors } from '../theme/ThemeContext';
 import { spacing, radius, font, fontWeight, interaction, type Colors } from '../theme';
+import { editorTitle, sectionHead } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { confirmDelete } from '../utils/confirmDelete';
 import { animateLayout } from '../utils/layoutAnimation';
@@ -448,7 +449,6 @@ export function RecipeEditor({ visible, recipe, onClose, onDeleted, draft = fals
       header={
         <SheetHeader
           bare
-          title="Recipe details"
           left={<SheetHeaderButton label={BUTTON_LABEL.done} onPress={saveAndClose} minWidth={40} disabled={nameTaken} />}
           right={
             <HoverTouchable
@@ -1049,35 +1049,21 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     paddingBottom: spacing.xl * 2,
   },
   titleInput: {
-    color: colors.text,
-    fontSize: font.xl,
-    fontWeight: fontWeight.semibold,
+    ...editorTitle(colors),
     // A box height rather than lineHeight: RN puts lineHeight straight onto the
     // iOS paragraph style with no baseline offset, sitting the glyphs low.
-    minHeight: 44,
+    minHeight: 56,
   },
   // Same treatment as CollapsibleField's own `hint` — this sheet has no field
   // for ingredients/steps/components to attach the explanation to, so it runs
   // as its own line instead of inside a row.
   contentHint: {
-    color: colors.textTertiary,
-    fontSize: font.xs,
-    lineHeight: 16,
-  },
-  sectionCard: {
-    backgroundColor: colors.bgSecondary,
-    borderRadius: radius.md,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
-  },
-  groupLabel: {
     color: colors.textSecondary,
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
-    paddingTop: spacing.sm,
+    fontSize: font.sm,
+    lineHeight: 18,
   },
+  sectionCard: { paddingVertical: spacing.xs },
+  groupLabel: { ...sectionHead(colors), paddingTop: spacing.sm },
   ovenUnitRow: {
     paddingVertical: spacing.sm,
   },

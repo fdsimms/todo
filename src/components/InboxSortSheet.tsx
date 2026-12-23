@@ -19,6 +19,7 @@ import { useSettingsStore } from '../store/useSettingsStore';
 import { useKeyboardInsetScroll } from '../hooks/useKeyboardInsetScroll';
 import { useColors } from '../theme/ThemeContext';
 import { spacing, radius, font, fontWeight, type Colors } from '../theme';
+import { sheetHead } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { animateLayout } from '../utils/layoutAnimation';
 import { getLogicalToday } from '../utils/dateUtils';
@@ -165,7 +166,7 @@ export function InboxSortSheet({ visible, inbox, onClose }: Props) {
                 {!!current.notes.trim() && <Text style={styles.notes} numberOfLines={3}>{current.notes.trim()}</Text>}
               </View>
 
-              <Text style={styles.sectionTitle}>WHEN</Text>
+              <Text style={styles.sectionTitle}>When</Text>
               <SegmentedControl options={WHEN_OPTIONS} value={when} onChange={setWhen} />
 
               <View style={styles.fields}>
@@ -247,13 +248,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   card: { backgroundColor: colors.bgSecondary, borderRadius: radius.lg, padding: spacing.md, marginBottom: spacing.lg },
   title: { fontSize: font.lg, fontWeight: fontWeight.semibold, color: colors.text },
   notes: { fontSize: font.sm, color: colors.textSecondary, marginTop: spacing.xs },
-  sectionTitle: {
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    color: colors.textSecondary,
-    letterSpacing: 0.8,
-    marginBottom: spacing.sm,
-  },
+  sectionTitle: { ...sheetHead(colors), marginBottom: spacing.sm },
   fields: { backgroundColor: colors.bgSecondary, borderRadius: radius.md, marginTop: spacing.lg, overflow: 'hidden' },
   deleteRow: { flexDirection: 'row', marginTop: spacing.lg },
   footer: { paddingHorizontal: spacing.md, paddingTop: spacing.sm, paddingBottom: spacing.lg },

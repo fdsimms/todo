@@ -6,12 +6,11 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRecipeStore } from '../store/useRecipeStore';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { useBulkBarPresenceStore } from '../store/useBulkBarPresenceStore';
-import { useFabPresenceStore } from '../store/useFabPresenceStore';
 import { useFloatingBarStore } from '../store/useFloatingBarStore';
 import { useTheme } from '../theme/ThemeContext';
 import { spacing, radius, font, fontWeight, border, iconSize, interaction, type Colors } from '../theme';
 import { useBottomBarHeight } from '../hooks/useBottomBarHeight';
-import { FAB_SIZE, useFabBottom } from './Fab';
+import { FAB_SIZE, useFabBesideBars, useFabBottom } from './Fab';
 import { activeKitchenTimer, cookTimerElapsed, isCookTimerRunning, isPrepTimerRunning, prepTimerElapsed } from '../utils/recipeTimer';
 import { formatStopwatch } from '../utils/effort';
 import { haptics } from '../utils/haptics';
@@ -66,7 +65,7 @@ export function CookingBar() {
   const shown = kitchenEnabled && !!recipe && !bulkSelecting && !onFullPage && !onOwnRecipe;
   // A screen's own footer (another recipe's page) is in the band the bar rests in, so it lifts clear of it.
   const footerHeight = useScreenFooterStore(s => s.height);
-  const fabShown = useFabPresenceStore(s => s.count > 0);
+  const fabShown = useFabBesideBars();
   const fabHand = useSettingsStore(s => s.fabHand);
 
   // Same once-a-second-while-visible clock useRecipeTimer keeps, kept

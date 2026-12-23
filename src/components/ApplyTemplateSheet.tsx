@@ -25,6 +25,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useColors } from '../theme/ThemeContext';
 import { useTheme } from '../theme/ThemeContext';
 import { spacing, radius, font, fontWeight, lineHeight, border, animation, interaction, sheetBottomInset, type Colors } from '../theme';
+import { fieldLabel, sheetHead } from '../theme/textStyles';
 import { useTextScale } from '../hooks/useTextScale';
 import { haptics } from '../utils/haptics';
 import { useShallow } from 'zustand/react/shallow';
@@ -1203,11 +1204,7 @@ const makeStyles = (colors: Colors, textScaleFactor = 1) => StyleSheet.create({
     fontSize: font.md,
   },
   sectionLabel: {
-    color: colors.textSecondary,
-    fontSize: font.xs,
-    fontWeight: '600',
-    textTransform: 'uppercase',
-    letterSpacing: 0.8,
+    ...sheetHead(colors),
     paddingTop: spacing.md,
     paddingBottom: spacing.xsm,
   },
@@ -1261,13 +1258,7 @@ const makeStyles = (colors: Colors, textScaleFactor = 1) => StyleSheet.create({
     color: colors.text,
     fontSize: font.sm,
   },
-  blanksLabel: {
-    color: colors.textSecondary,
-    fontSize: font.xs,
-    fontWeight: '700',
-    textTransform: 'uppercase',
-    letterSpacing: 0.8,
-  },
+  blanksLabel: { ...fieldLabel(colors) },
   blankRow: {
     flexDirection: 'row',
     alignItems: 'center',

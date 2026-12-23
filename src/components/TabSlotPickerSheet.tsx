@@ -4,6 +4,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { NamedIcon } from './CoinIcon';
 import { useColors } from '../theme/ThemeContext';
 import { spacing, font, fontWeight, iconSize, interaction, radius, type Colors } from '../theme';
+import { sheetHead } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { tabPickerGroups, MIN_TAB_COUNT } from '../utils/navHubs';
 import { useNavMenuOptions } from '../hooks/useNavMenuOptions';
@@ -113,11 +114,7 @@ export function TabSlotPickerSheet({ visible, onClose, slot, tabRoutes, onSelect
 const makeStyles = (colors: Colors) => StyleSheet.create({
   hint: { color: colors.textSecondary, fontSize: font.xs, paddingBottom: spacing.sm },
   groupLabel: {
-    color: colors.textSecondary,
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    textTransform: 'uppercase',
-    letterSpacing: 0.8,
+    ...sheetHead(colors),
     paddingTop: spacing.md,
     paddingBottom: spacing.xs,
   },

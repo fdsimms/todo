@@ -5,7 +5,6 @@ import { ActiveFilterPill } from './ActiveFilterPill';
 import { ChipFilterSheet } from './ChipFilterSheet';
 import { InlineAction } from './InlineAction';
 import { SegmentedControl, type SegmentOption } from './SegmentedControl';
-import { useColors } from '../theme/ThemeContext';
 import { spacing } from '../theme';
 import { haptics } from '../utils/haptics';
 import { animateLayout } from '../utils/layoutAnimation';
@@ -56,7 +55,6 @@ export function ExerciseFilterBar({ state, exercises, leading }: {
   exercises: readonly Exercise[];
   leading?: React.ReactNode;
 }) {
-  const colors = useColors();
   const [open, setOpen] = useState(false);
   const muscleOptions = useMemo(() => muscleFilterOptions(exercises), [exercises]);
   const equipmentOptions = useMemo(() => equipmentFilterOptions(exercises), [exercises]);
@@ -86,11 +84,11 @@ export function ExerciseFilterBar({ state, exercises, leading }: {
       {count > 0 && (
         <View style={styles.row}>
           {state.muscles.map(m => (
-            <ActiveFilterPill key={m} label={MUSCLE_LABELS[m]} color={colors.accent}
+            <ActiveFilterPill key={m} label={MUSCLE_LABELS[m]}
               onRemove={() => { animateLayout(); state.setMuscles(prev => prev.filter(x => x !== m)); }} />
           ))}
           {state.equipments.map(q => (
-            <ActiveFilterPill key={q} label={EQUIPMENT_LABELS[q]} color={colors.accent}
+            <ActiveFilterPill key={q} label={EQUIPMENT_LABELS[q]}
               onRemove={() => { animateLayout(); state.setEquipments(prev => prev.filter(x => x !== q)); }} />
           ))}
         </View>

@@ -1,7 +1,8 @@
 import React, { createContext, useContext, useMemo, useEffect, useRef } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { useColors } from '../theme/ThemeContext';
-import { spacing, radius, font, fontWeight, type Colors } from '../theme';
+import { spacing, type Colors } from '../theme';
+import { rowRun, sectionHead } from '../theme/textStyles';
 import { filterEditorRows } from '../utils/editorSearch';
 import { editorRowShown } from '../utils/simpleMode';
 import { useSettingsStore } from '../store/useSettingsStore';
@@ -39,7 +40,7 @@ export interface EditorGroupRow {
 
 interface Props {
   /**
-   * Uppercase group heading — WHEN, FILED UNDER, … Left out for a card whose
+   * The group's heading: When, Filed under, … Left out for a group whose
    * one row already names it, which then needs a `groupKey`.
    */
   label?: string;
@@ -174,17 +175,14 @@ export function EditorGroup({
 
 const makeStyles = (colors: Colors) => StyleSheet.create({
   groupLabel: {
-    color: colors.textSecondary, fontSize: font.xs, fontWeight: fontWeight.bold,
-    textTransform: 'uppercase', letterSpacing: 0.8,
-    marginHorizontal: spacing.md + spacing.xs, marginBottom: spacing.xs,
+    ...sectionHead(colors),
+    marginHorizontal: spacing.md,
+    marginBottom: spacing.xs,
   },
   // About one EditorRow's resting height, so the card is close to its final
   // size before its rows mount.
   rowPlaceholder: { minHeight: spacing.md * 3 },
-  card: {
-    marginHorizontal: spacing.md, marginBottom: spacing.lg,
-    backgroundColor: colors.bgSecondary, borderRadius: radius.md, overflow: 'hidden',
-  },
+  card: { ...rowRun(), marginBottom: spacing.lg },
   // Matches the separator inset the rows use, so the divider starts at the
   // label rather than under the icon column.
   sep: {

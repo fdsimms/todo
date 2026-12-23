@@ -16,6 +16,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { SafeBlurView } from './SafeBlurView';
 import { useColors, useTheme } from '../theme/ThemeContext';
 import { spacing, radius, font, fontWeight, lineHeight, border, interaction, iconSize, sheetBottomInset, type Colors } from '../theme';
+import { sheetHead } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { animateLayout } from '../utils/layoutAnimation';
 import { formatDuration } from '../utils/effort';
@@ -337,7 +338,7 @@ export function DeloadSheet({ visible, todaysTasks, notes, onClose }: Props) {
 
           <ScrollView style={styles.list} bounces={false}>
             {suggestedRows.length > 0 && optionalRows.length > 0 && (
-              <Text style={[styles.sectionLabel, styles.sectionLabelFirst]}>SUGGESTED</Text>
+              <Text style={[styles.sectionLabel, styles.sectionLabelFirst]}>Suggested</Text>
             )}
             {suggestedRows.map((p, i) => (
               <React.Fragment key={p.task.id}>
@@ -349,7 +350,7 @@ export function DeloadSheet({ visible, todaysTasks, notes, onClose }: Props) {
             {optionalRows.length > 0 && (
               <>
                 <Text style={[styles.sectionLabel, suggestedRows.length === 0 && styles.sectionLabelFirst]}>
-                  NOT SUGGESTED
+                  Not suggested
                 </Text>
                 {optionalRows.map((p, i) => (
                   <React.Fragment key={p.task.id}>
@@ -362,7 +363,7 @@ export function DeloadSheet({ visible, todaysTasks, notes, onClose }: Props) {
 
             {blocked.length > 0 && (
               <>
-                <Text style={styles.sectionLabel}>STAYING PUT</Text>
+                <Text style={styles.sectionLabel}>Staying put</Text>
                 {blocked.map((p, i) => (
                   <React.Fragment key={p.task.id}>
                     {i > 0 && <View style={styles.sep} />}
@@ -499,10 +500,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   },
   rowMinutes: { color: colors.textTertiary, fontSize: font.xs },
   sectionLabel: {
-    color: colors.textSecondary,
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    letterSpacing: 0.8,
+    ...sheetHead(colors),
     paddingHorizontal: spacing.md,
     paddingTop: spacing.md,
     paddingBottom: spacing.xs,

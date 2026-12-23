@@ -17,6 +17,7 @@ import { SafeBlurView } from './SafeBlurView';
 import { SheetScrim } from './SheetScrim';
 import { useColors, useTheme } from '../theme/ThemeContext';
 import { spacing, radius, font, fontWeight, border, animation, interaction, sheetBottomInset, type Colors } from '../theme';
+import { fieldLabel } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { EMOJI_GROUPS, searchEmoji, suggestEmoji } from '../utils/emojiCatalog';
 import { firstEmoji } from '../utils/emojiInput';
@@ -362,9 +363,9 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   // icon-only, so there's no text/weight cue to fall back on.
   tabActive: { backgroundColor: colors.accentSubtle, borderColor: colors.accent },
   groupName: {
-    color: colors.textSecondary, fontSize: font.xs, fontWeight: fontWeight.semibold,
-    textTransform: 'uppercase', letterSpacing: 0.8,
-    paddingHorizontal: spacing.md, paddingBottom: spacing.xs,
+    ...fieldLabel(colors),
+    paddingHorizontal: spacing.md,
+    paddingBottom: spacing.xs,
   },
   suggestRow: {
     flexDirection: 'row', flexWrap: 'wrap',

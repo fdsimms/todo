@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, type StyleProp, type ViewStyle } from 'react-native';
 import { useColors } from '../theme/ThemeContext';
 import { font, fontWeight, interaction, spacing, type Colors } from '../theme';
+import { fieldLabel } from '../theme/textStyles';
 import { useGroceryStore } from '../store/useGroceryStore';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { pantryStanding, type PantryStanding } from '../utils/pantryStanding';
@@ -89,7 +90,7 @@ export function PantryAnswerField({ itemId, value, onChange, addToList, onAddToL
   return (
     <View style={[styles.root, style]}>
       <View style={styles.header}>
-        <Text style={styles.label}>PANTRY</Text>
+        <Text style={styles.label}>Pantry</Text>
         {standing && (
           <View style={styles.status} accessibilityLabel={`Currently: ${standing.text}`}>
             <View style={[styles.dot, { backgroundColor: dot }]} />
@@ -148,7 +149,7 @@ export function PantryAnswerField({ itemId, value, onChange, addToList, onAddToL
 const makeStyles = (colors: Colors) => StyleSheet.create({
   root: { gap: spacing.xsm },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.smd },
-  label: { color: colors.textSecondary, fontSize: font.xs, fontWeight: fontWeight.semibold, letterSpacing: 0.8 },
+  label: { ...fieldLabel(colors) },
   // The status takes what the label leaves and truncates, so a long purchase
   // line can't push the label itself off the row.
   status: { flexDirection: 'row', alignItems: 'center', gap: spacing.xsm, flexShrink: 1 },

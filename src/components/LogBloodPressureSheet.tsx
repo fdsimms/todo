@@ -8,6 +8,7 @@ import { useTaskStore } from '../store/useTaskStore';
 import { useDemoStore } from '../store/useDemoStore';
 import { useColors } from '../theme/ThemeContext';
 import { spacing, radius, font, fontWeight, type Colors } from '../theme';
+import { fieldLabel } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { dayKeyOf, getCurrentDayStart, getLogicalToday } from '../utils/dateUtils';
 import { logBloodPressureToHealth, logPulseToHealth } from '../utils/healthBloodPressureSync';
@@ -401,13 +402,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   notice: { paddingVertical: spacing.md, gap: spacing.sm },
   noticeAction: { alignSelf: 'flex-start' },
   noticeText: { fontSize: font.sm, lineHeight: 18, color: colors.textSecondary },
-  fieldLabel: {
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    color: colors.textSecondary,
-    letterSpacing: 0.8,
-    marginBottom: spacing.sm,
-  },
+  fieldLabel: { ...fieldLabel(colors), marginBottom: spacing.sm },
   inputRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   // No lineHeight here, deliberately: RN maps it onto the iOS paragraph style
   // with no baseline compensation, which drops the glyphs a full line below the

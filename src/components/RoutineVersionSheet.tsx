@@ -12,6 +12,7 @@ import { useWorkoutStore } from '../store/useWorkoutStore';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { useColors } from '../theme/ThemeContext';
 import { font, fontWeight, interaction, radius, spacing, type Colors } from '../theme';
+import { sheetHead } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { catalogExercise } from '../utils/exerciseCatalog';
 import { weightScale } from '../utils/dumbbellLoad';
@@ -134,7 +135,7 @@ export function RoutineVersionSheet({ visible, routineId, versionId, onClose, on
       return (
         <View key={`${d.exerciseId}-${i}`} style={[styles.item, sep]}>
           <Text style={[styles.itemName, styles.struck]}>{nameOf(d.exerciseId)}</Text>
-          <Text style={styles.itemDetail}><Text style={styles.tagRemoved}>REMOVED</Text></Text>
+          <Text style={styles.itemDetail}><Text style={styles.tagRemoved}>Removed</Text></Text>
         </View>
       );
     }
@@ -143,8 +144,8 @@ export function RoutineVersionSheet({ visible, routineId, versionId, onClose, on
         <Text style={styles.itemName}>{nameOf(d.exerciseId)}</Text>
         <Text style={styles.itemDetail}>
           {d.status === 'added'
-            ? <><Text style={styles.tagAdded}>ADDED</Text>{` ${d.sets === 1 ? '1 set' : `${d.sets} sets`}`}</>
-            : <><Text style={styles.tagAdded}>SWAPPED</Text>{` in place of ${nameOf(d.fromExerciseId)}`}</>}
+            ? <><Text style={styles.tagAdded}>Added</Text>{` ${d.sets === 1 ? '1 set' : `${d.sets} sets`}`}</>
+            : <><Text style={styles.tagAdded}>Swapped</Text>{` in place of ${nameOf(d.fromExerciseId)}`}</>}
         </Text>
       </View>
     );
@@ -266,8 +267,9 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   flex: { flex: 1 },
   scroll: { paddingHorizontal: spacing.md, paddingTop: spacing.xs },
   groupLabel: {
-    color: colors.textSecondary, fontSize: font.xs, fontWeight: fontWeight.semibold, textTransform: 'uppercase',
-    letterSpacing: 0.8, marginTop: spacing.lg, marginBottom: spacing.sm, marginHorizontal: spacing.xs,
+    ...sheetHead(colors),
+    marginTop: spacing.lg,
+    marginBottom: spacing.sm,
   },
   card: { backgroundColor: colors.bgSecondary, borderRadius: radius.md, overflow: 'hidden' },
   cols: { flexDirection: 'row' },
@@ -283,8 +285,8 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   old: { color: colors.textTertiary, textDecorationLine: 'line-through' },
   new: { color: colors.text, fontWeight: fontWeight.semibold },
   struck: { color: colors.textTertiary, textDecorationLine: 'line-through' },
-  tagAdded: { color: colors.accentText, fontSize: font.xxs, fontWeight: fontWeight.bold, letterSpacing: 0.6 },
-  tagRemoved: { color: colors.textSecondary, fontSize: font.xxs, fontWeight: fontWeight.bold, letterSpacing: 0.6 },
+  tagAdded: { color: colors.accentText, fontSize: font.xxs, fontWeight: fontWeight.bold },
+  tagRemoved: { color: colors.textSecondary, fontSize: font.xxs, fontWeight: fontWeight.bold },
   foot: { color: colors.textTertiary, fontSize: font.xs, marginHorizontal: spacing.xs, marginTop: spacing.smd },
   actions: { marginTop: spacing.lg, gap: spacing.sm },
   button: { minHeight: 48, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.md },

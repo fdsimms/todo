@@ -375,7 +375,7 @@ export function ProjectPullSheet({ visible, scopeProjectIds, landOnDayKey, onOpe
         />
         <View style={styles.rowContent}>
           <Text style={styles.rowProject} numberOfLines={1}>
-            {p.project.title.toUpperCase()}
+            {p.project.title}
           </Text>
           <Text style={[styles.rowTitle, !checked && styles.rowTitleUnchecked]} numberOfLines={1}>
             {displayTitleFor(task)}
@@ -680,7 +680,6 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     color: colors.textTertiary,
     fontSize: font.xs,
     fontWeight: fontWeight.semibold,
-    letterSpacing: 0.8,
   },
   rowTitle: { color: colors.text, fontSize: font.md, lineHeight: lineHeight.md },
   rowTitleUnchecked: { color: colors.textSecondary },

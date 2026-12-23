@@ -12,6 +12,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { useGroceryStore } from '../store/useGroceryStore';
 import { useColors } from '../theme/ThemeContext';
 import { font, fontWeight, interaction, radius, spacing, type Colors } from '../theme';
+import { fieldLabel } from '../theme/textStyles';
 import {
   GROCERY_BRAND_MAX_LENGTH,
   GROCERY_PRODUCT_NOTE_MAX_LENGTH,
@@ -289,7 +290,7 @@ export function ProductSheet({ visible, itemId, editingProductId = null, onClose
           keyboardShouldPersistTaps="handled"
           {...keyboardScroll.props}
         >
-          <Text style={styles.label}>BRAND</Text>
+          <Text style={styles.label}>Brand</Text>
           <TextField
             style={styles.input}
             value={brand}
@@ -303,7 +304,7 @@ export function ProductSheet({ visible, itemId, editingProductId = null, onClose
           />
           <Chips values={brandChips} onPick={v => { setBrand(v); setClash(false); }} noun="brand" styles={styles} />
 
-          <Text style={[styles.label, styles.labelSpaced]}>VARIANT</Text>
+          <Text style={[styles.label, styles.labelSpaced]}>Variant</Text>
           <TextField
             style={styles.input}
             value={variant}
@@ -335,7 +336,7 @@ export function ProductSheet({ visible, itemId, editingProductId = null, onClose
               scale's smallest text. Answers rather than a 1-to-5 scale: the
               question you ask at the shelf is whether you'd get this again.
               See ProductRating. */}
-          <Text style={[styles.label, styles.labelSpaced]}>RATING</Text>
+          <Text style={[styles.label, styles.labelSpaced]}>Rating</Text>
           <SegmentedControl<ProductRating | null>
             columns={2}
             options={[
@@ -354,7 +355,7 @@ export function ProductSheet({ visible, itemId, editingProductId = null, onClose
             buy something twice to find out you didn’t like it.
           </HelpText>
 
-          <Text style={[styles.label, styles.labelSpaced]}>NOTE</Text>
+          <Text style={[styles.label, styles.labelSpaced]}>Note</Text>
           <TextField
             style={[styles.input, styles.noteInput]}
             value={note}
@@ -374,7 +375,7 @@ export function ProductSheet({ visible, itemId, editingProductId = null, onClose
               right now, not a description of the box being written down. */}
           {editing && item && (
             <>
-              <Text style={[styles.label, styles.labelSpaced]}>PANTRY</Text>
+              <Text style={[styles.label, styles.labelSpaced]}>Pantry</Text>
               <HelpText style={styles.hint}>
                 Tracked separately for this one, so another {item.name.toLowerCase()} can
                 be in a different state.
@@ -393,7 +394,7 @@ export function ProductSheet({ visible, itemId, editingProductId = null, onClose
               counter and the store brand that neither database has. */}
           {editing && (
             <>
-              <Text style={[styles.label, styles.labelSpaced]}>NUTRITION</Text>
+              <Text style={[styles.label, styles.labelSpaced]}>Nutrition</Text>
               <Text style={styles.hint}>
                 {describeFoodPanel(editing.nutrition)
                   ?? `Nothing recorded for this one, so ${item.name.toLowerCase()}’s figures are used.`}
@@ -522,13 +523,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   body: { flex: 1 },
   bodyContent: { padding: spacing.md, paddingBottom: spacing.xl * 2 },
-  label: {
-    color: colors.textSecondary,
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    letterSpacing: 0.8,
-    marginBottom: spacing.xs,
-  },
+  label: { ...fieldLabel(colors), marginBottom: spacing.xs },
   // Both sides, not just the one that happened to matter: the field above
   // has no bottom margin of its own.
   labelSpaced: { marginTop: spacing.lg },

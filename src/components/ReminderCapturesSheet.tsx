@@ -4,6 +4,7 @@ import { useShallow } from 'zustand/react/shallow';
 import type { Calendar as ReminderList } from 'expo-calendar/legacy';
 import { useColors } from '../theme/ThemeContext';
 import { border, font, fontWeight, interaction, spacing, type Colors } from '../theme';
+import { fieldLabel } from '../theme/textStyles';
 import { MEAL_SLOTS, MEAL_SLOT_LABELS, type MealSlot, type ReminderCapture, type ReminderCaptureFiling } from '../types';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { useCategoryStore } from '../store/useCategoryStore';
@@ -360,7 +361,7 @@ export function ReminderCapturesSheet({ visible, onClose, reminderLists, reserve
                 </TouchableOpacity>
                 {capture.filing.slot !== null && (
                   <View style={styles.block}>
-                    <Text style={styles.label}>WHICH MEAL</Text>
+                    <Text style={styles.label}>Which meal</Text>
                     <SegmentedControl<MealSlot>
                       options={SLOT_OPTIONS}
                       value={capture.filing.slot}
@@ -374,7 +375,7 @@ export function ReminderCapturesSheet({ visible, onClose, reminderLists, reserve
 
             {capture.filing.kind === 'project' && (
               <View style={styles.block}>
-                <Text style={styles.label}>WHICH PROJECT</Text>
+                <Text style={styles.label}>Which project</Text>
                 <PillGroup
                   noun="project"
                   onCreate={name => createProjectFiling(capture, name, update)}
@@ -391,7 +392,7 @@ export function ReminderCapturesSheet({ visible, onClose, reminderLists, reserve
 
             {capture.filing.kind === 'category' && (
               <View style={styles.block}>
-                <Text style={styles.label}>WHICH CATEGORY</Text>
+                <Text style={styles.label}>Which category</Text>
                 <PillGroup
                   noun="category"
                   pluralNoun="categories"
@@ -409,7 +410,7 @@ export function ReminderCapturesSheet({ visible, onClose, reminderLists, reserve
 
             {capture.filing.kind === 'tag' && (
               <View style={styles.block}>
-                <Text style={styles.label}>WHICH TAG</Text>
+                <Text style={styles.label}>Which tag</Text>
                 <PillGroup
                   noun="tag"
                   onCreate={name => createTagFiling(capture, name, update)}
@@ -425,7 +426,7 @@ export function ReminderCapturesSheet({ visible, onClose, reminderLists, reserve
             )}
 
             <View style={styles.block}>
-              <Text style={styles.label}>REMINDERS LIST</Text>
+              <Text style={styles.label}>Reminders list</Text>
               {listPills.length === 0 ? (
                 <Text style={styles.hint}>
                   No other Reminders lists are available. A list already used elsewhere, or
@@ -556,13 +557,7 @@ function makeStyles(colors: Colors) {
     block: {
       marginTop: spacing.md,
     },
-    label: {
-      fontSize: font.xs,
-      fontWeight: fontWeight.semibold,
-      color: colors.textSecondary,
-      letterSpacing: 0.8,
-      marginBottom: spacing.xs,
-    },
+    label: { ...fieldLabel(colors), marginBottom: spacing.xs },
     hint: {
       fontSize: font.sm,
       color: colors.textSecondary,

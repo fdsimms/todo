@@ -619,7 +619,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: radius.full,
-    backgroundColor: colors.accent + '1A',
+    backgroundColor: colors.accentTint + '1A',
     maxWidth: '100%',
   },
   seedChipText: {

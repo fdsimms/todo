@@ -1,7 +1,8 @@
 import React from 'react';
 import { Text, type TextProps } from 'react-native';
 import { useColors } from '../theme/ThemeContext';
-import { font, fontWeight, spacing } from '../theme';
+import { spacing } from '../theme';
+import { fieldLabel } from '../theme/textStyles';
 
 /**
  * The name of the text field under it. A placeholder is `textTertiary`, the
@@ -16,7 +17,7 @@ export function FieldLabel({ inCard, style, ...rest }: TextProps & { inCard?: bo
     <Text
       {...rest}
       style={[
-        { color: colors.textSecondary, fontSize: font.sm, fontWeight: fontWeight.medium, marginBottom: spacing.xs },
+        fieldLabel(colors), { marginBottom: spacing.xs },
         inCard && { marginHorizontal: spacing.md, marginTop: spacing.sm },
         style,
       ]}

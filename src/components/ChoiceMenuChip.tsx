@@ -3,6 +3,7 @@ import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-nati
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useColors } from '../theme/ThemeContext';
 import { font, fontWeight, iconSize, interaction, radius, spacing, type Colors } from '../theme';
+import { sheetHead } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { CardSheet, type CardAnchor } from './CardSheet';
 
@@ -176,13 +177,10 @@ function makeStyles(colors: Colors) {
     rowOther: { color: colors.accentText, fontSize: font.md },
     rowTextOn: { color: colors.accentText, fontWeight: fontWeight.semibold },
     header: {
-      color: colors.textSecondary,
-      fontSize: font.xs,
-      fontWeight: fontWeight.semibold,
-      letterSpacing: 0.8,
-      paddingHorizontal: spacing.md,
-      paddingTop: spacing.smd,
-      paddingBottom: spacing.xs,
-    },
+    ...sheetHead(colors),
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.smd,
+    paddingBottom: spacing.xs,
+  },
   });
 }

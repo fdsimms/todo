@@ -6,6 +6,7 @@ import {
   spacing, radius, font, fontWeight, border, iconSize, interaction, checkboxRadius,
   type Colors,
 } from '../theme';
+import { sheetHead } from '../theme/textStyles';
 import { GROCERY_NAME_MAX_LENGTH, RECIPE_INGREDIENT_QUANTITY_MAX_LENGTH, RECIPE_SECTION_MAX_LENGTH } from '../types';
 import type { GroceryItem } from '../types';
 import type { RecipeGroceryItem } from '../services/aiSuggestions';
@@ -275,15 +276,11 @@ export function ExtractedIngredientRow({
 function makeStyles(colors: Colors) {
   return StyleSheet.create({
     sectionHeader: {
-      color: colors.textSecondary,
-      fontSize: font.xs,
-      fontWeight: fontWeight.semibold,
-      letterSpacing: 0.8,
-      textTransform: 'uppercase',
-      paddingHorizontal: spacing.md,
-      paddingTop: spacing.md,
-      paddingBottom: spacing.xs,
-    },
+    ...sheetHead(colors),
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.xs,
+  },
     row: {
       flexDirection: 'row',
       alignItems: 'center',

@@ -4,7 +4,7 @@ import Reanimated, { useAnimatedStyle, useSharedValue, withDelay, withSpring, wi
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useColors } from '../theme/ThemeContext';
 import { FactLines } from './FactLines';
-import { animation, font, fontWeight, iconSize, radius, spacing, type Colors } from '../theme';
+import { animation, border, font, fontWeight, iconSize, radius, spacing, type Colors } from '../theme';
 import { useReduceMotion } from '../utils/useReduceMotion';
 
 interface Props {
@@ -70,7 +70,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   wrap: { alignItems: 'center', paddingTop: spacing.lg, paddingBottom: spacing.md },
   badgeBox: { width: BADGE + 24, height: BADGE + 24, alignItems: 'center', justifyContent: 'center' },
   halo: { position: 'absolute', width: BADGE + 24, height: BADGE + 24, borderRadius: (BADGE + 24) / 2, backgroundColor: colors.done },
-  badge: { width: BADGE, height: BADGE, borderRadius: BADGE / 2, backgroundColor: colors.done, alignItems: 'center', justifyContent: 'center' },
+  badge: { width: BADGE, height: BADGE, borderRadius: BADGE / 2, backgroundColor: colors.done, borderWidth: border.md, borderColor: colors.doneEdge, alignItems: 'center', justifyContent: 'center' },
   textBlock: { alignItems: 'center', marginTop: spacing.smd },
   title: { color: colors.text, fontSize: font.xxl, fontWeight: fontWeight.bold },
   subtitle: { color: colors.textSecondary, fontSize: font.md, marginTop: spacing.xs },

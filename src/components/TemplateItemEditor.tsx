@@ -23,7 +23,8 @@ import DateTimePicker from '@react-native-community/datetimepicker';
 import type { HolidayRule, Priority, Effort, TimeOfDay, TemplateAnchor, TemplateItem, TemplateItemCondition, TemplateItemVariant, TemplateAnswerGate, RecurrenceType, ChainItem, RotationItem, DeliverableKind, Polarity, Difficulty, LogMealSlot, WeatherCondition, QuotaPeriod } from '../types';
 import { PRIORITY_LABELS, TITLE_MAX_LENGTH, LOG_MEAL_SLOTS, LOG_MEAL_SLOT_LABELS } from '../types';
 import { useColors, useTheme } from '../theme/ThemeContext';
-import { spacing, radius, font, interaction, type Colors } from '../theme';
+import { spacing, radius, font, lineHeight, interaction, type Colors } from '../theme';
+import { editorTitle, rowRun, sectionHead } from '../theme/textStyles';
 import { slotForHour } from '../utils/mealLog';
 import { confirmDiscard } from '../utils/confirmDiscard';
 import { changedEditorFields, listChanges } from '../utils/editorChangeSummary';
@@ -3042,7 +3043,7 @@ export function TemplateItemEditor({ visible, templateId, templateName, item, in
             expanded={fieldOpen('medication')}
             onToggle={() => toggleField('medication')}
           >
-            <Text style={styles.medicationLabel}>MEDICATION</Text>
+            <Text style={styles.medicationLabel}>Medication</Text>
             <TextField
               style={styles.fieldBox}
               value={medicationName ?? ''}
@@ -3244,9 +3245,8 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     paddingHorizontal: spacing.md, marginBottom: spacing.md,
   },
   titleInput: {
-    color: colors.text, fontSize: font.xl, fontWeight: '500',
-    paddingHorizontal: spacing.md, paddingTop: spacing.lg, paddingBottom: spacing.md, minHeight: 68,
-    letterSpacing: -0.3,
+    ...editorTitle(colors),
+    paddingHorizontal: spacing.md, paddingTop: spacing.sm, paddingBottom: spacing.sm, minHeight: 56,
     textAlignVertical: 'top',
   },
   notesInput: {
@@ -3260,10 +3260,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     // empty field looked wrong too. The minHeight above is what keeps the box
     // the size the lineHeight used to imply.
   },
-  sectionCard: {
-    marginHorizontal: spacing.md, marginBottom: spacing.lg,
-    backgroundColor: colors.bgSecondary, borderRadius: radius.md, overflow: 'hidden',
-  },
+  sectionCard: { ...rowRun(), marginBottom: spacing.lg },
   cardSep: { height: StyleSheet.hairlineWidth, backgroundColor: colors.separator },
   tagRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, alignItems: 'center' },
   tagChip: {
@@ -3332,21 +3329,18 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   timePillText: { color: colors.textSecondary, fontSize: font.sm, fontWeight: '500' },
   timePillTextActive: { color: colors.onAccent, fontWeight: '600' },
   groupLabel: {
-    color: colors.textSecondary, fontSize: font.xs, fontWeight: '700',
-    textTransform: 'uppercase', letterSpacing: 0.8,
-    marginHorizontal: spacing.md + spacing.xs, marginBottom: spacing.xs,
+    ...sectionHead(colors),
+    marginHorizontal: spacing.md,
+    marginBottom: spacing.xs,
   },
-  optionsCard: {
-    marginHorizontal: spacing.md, marginBottom: spacing.lg,
-    backgroundColor: colors.bgSecondary, borderRadius: radius.md, overflow: 'hidden',
-  },
+  optionsCard: { ...rowRun(), marginBottom: spacing.lg },
   optionRow: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.md,
     paddingHorizontal: spacing.md, paddingVertical: 13,
   },
   optionContent: { flex: 1 },
-  optionLabel: { color: colors.text, fontSize: font.md },
-  optionHint: { color: colors.textTertiary, fontSize: font.xs, marginTop: 1 },
+  optionLabel: { color: colors.text, fontSize: font.lg },
+  optionHint: { color: colors.textSecondary, fontSize: font.sm, lineHeight: lineHeight.sm, marginTop: 1 },
   rotationCountRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -3420,9 +3414,12 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   /** Sits between the medication's name and its unit row. */
   medicationAmountInput: { marginTop: spacing.sm, marginBottom: spacing.sm },
   medicationLabel: {
-    color: colors.textSecondary, fontSize: font.xxs, fontWeight: '700',
-    textTransform: 'uppercase', letterSpacing: 0.8,
-    marginTop: spacing.sm, marginBottom: spacing.xsm, marginLeft: spacing.xxs,
+    color: colors.textSecondary,
+    fontSize: font.xxs,
+    fontWeight: '700',
+    marginTop: spacing.sm,
+    marginBottom: spacing.xsm,
+    marginLeft: spacing.xxs,
   },
   medicationCaption: { color: colors.textSecondary, fontSize: font.sm, marginTop: spacing.smd, marginBottom: spacing.xsm, marginLeft: spacing.xxs },
   choiceOptionsHint: { color: colors.textSecondary, fontSize: font.xs, marginHorizontal: spacing.md, marginTop: spacing.xs, marginBottom: spacing.sm },

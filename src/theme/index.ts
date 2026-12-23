@@ -6,27 +6,16 @@ export type Colors = {
   bgTertiary: string;
   bgQuaternary: string;
   /**
-   * A region *behind* the cards — currently the tray a stack's header and
-   * tasks share (`TaskGroupTray`). It sits below `bgSecondary` in the stack of
-   * surfaces, not above it, which is why it isn't `bgTertiary`: in dark themes
-   * that means a shade nearer the page than the card, and in light themes a
-   * shade darker than the page, since white cards are already the top.
+   * A region *behind* a raised surface: a timeline's lane, a chart's track, an
+   * inset well. One step off the page, on the other side from `bgSecondary` in
+   * the dark themes and a shade past it in Light.
    */
   bgSunken: string;
   /**
-   * The two card edges showing under a collapsed stack (`TaskGroupHeader`),
-   * nearer first. They are what makes a folded stack read as several cards
-   * rather than as a header over the cards below it. In light they stay white
-   * and lean on the card shadow for their outline; in the dark themes they sit
-   * a shade *above* the card, since a darker edge disappears into the page.
-   */
-  stackEdge: string;
-  stackEdgeFar: string;
-  /**
    * The outline of an unchecked control that has no fill of its own: a task's
-   * completion checkbox and the `SelectionDot` ring. 3:1 on the card and on a
-   * pressed row (`bgSecondary`, `bgTertiary`), the WCAG floor for a control's
-   * boundary. It used to be `bgQuaternary`, which is a *surface* and measured
+   * completion checkbox and the `SelectionDot` ring. 3:1 on the page, a card and
+   * a pressed row (`bg`, `bgSecondary`, `bgTertiary`), the WCAG floor for a
+   * control's boundary. It used to be `bgQuaternary`, which is a *surface* and measured
    * 1.5:1 as an outline, so an empty checkbox was close to invisible.
    */
   controlBorder: string;
@@ -34,21 +23,37 @@ export type Colors = {
   textSecondary: string;
   textTertiary: string;
   /**
-   * The interactive colour: violet. Deep in Light, a pale lavender in Dark and
-   * Black. It is the selected state of every chip, pill and segment, the
-   * filled "Add"/"Save" buttons, the tab bar's current tab and every glyph,
-   * border and bar that marks a control. It is the only hue the app owns for
-   * interaction, so the
-   * colours left on screen (`done` gold, red, the time-of-day and tag hues)
-   * each mean something.
+   * The header field every screen opens with (`ScreenHeader`, `HubPills`), full
+   * width and up behind the status bar. Marigold in Light, the app icon's own
+   * ground; a lifted plum in the dark themes, where a gold slab would be the
+   * brightest thing in the room, so there the title carries the gold instead.
+   *
+   * Everything drawn on it takes one of the four below. A component that reads
+   * its colours itself gets them for free: `HeaderColors` hands anything under
+   * it a palette with the ordinary names mapped onto these.
+   */
+  header: string;
+  /** Icons, tab labels and any control on the header field. */
+  onHeader: string;
+  /** The header's second line (the date, a count): 4.5:1 on the field. */
+  onHeaderSecondary: string;
+  /** The title: ink on marigold, marigold on plum. */
+  headerTitle: string;
+  /** The outline of a beat still to come on the field (`Beats`). */
+  headerBeat: string;
+  /**
+   * The interactive colour: ink in Light, marigold in Dark and Black. It is the
+   * selected state of every chip, pill and segment, the filled "Add"/"Save"
+   * buttons and every glyph, border and bar that marks a control. The marigold
+   * header is what keeps an ink accent from reading as black and white.
    */
   accent: string;
   accentSubtle: string;
   /**
    * Accent as *text*, for the three places bare accent text is sanctioned:
    * a sheet header button, a disclosure value, and an `InlineAction`'s accent
-   * label. In Dark and Black this is the same value as `accent`; in Light it is
-   * a touch deeper. It stays a separate token so the text role keeps its own contrast floor in
+   * label. The same value as `accent` in every theme today. It stays a separate
+   * token so the text role keeps its own contrast floor in
    * `themeContrast.test.ts`. Never use it as a background: a fill stays
    * `accent`/`accentFill`, or the two stop matching each other.
    */
@@ -61,6 +66,12 @@ export type Colors = {
    * this; use `accent` everywhere else a fill is called for.
    */
   accentFill: string;
+  /**
+   * What a see-through accent tint is mixed from (`colors.accentTint + '1A'`): a
+   * selected row, a tinted pill, a busy day on a calendar. Marigold in every
+   * theme. Light's `accent` is ink, and thinned ink is only gray.
+   */
+  accentTint: string;
   /**
    * The four status hues, each in three roles — the `accent` / `accentText` /
    * `accentFill` split above, applied to every colour that is used both as
@@ -83,6 +94,8 @@ export type Colors = {
   greenFill: string;
   orange: string;
   orangeText: string;
+  /** Medium priority, between the green of low and the orange of high. */
+  amberText: string;
   orangeFill: string;
   red: string;
   redText: string;
@@ -94,7 +107,7 @@ export type Colors = {
   /**
    * Text/icon colour on an `accent` or `accentFill` surface. It follows the
    * accent, so it is white in Light and ink in Dark and Black, where the
-   * accent fill is near-white. A status fill (`redFill`, a swipe panel, a
+   * accent fill is marigold. A status fill (`redFill`, a swipe panel, a
    * badge), a tag or category colour, a photo or the camera carries `onFill`
    * instead, which is white in every theme.
    */
@@ -102,31 +115,39 @@ export type Colors = {
   /**
    * Text/icon colour on a coloured fill that isn't the accent: the four status
    * `…Fill`s, a tag, category or priority colour, a photo or the camera. Always
-   * white. Before the accent became ink this was `onAccent`'s second job.
+   * white.
    */
   onFill: string;
   /**
-   * The colour of finishing: a checked completion checkbox (task, subtask,
-   * chain step, a met daily target, a checked grocery row), and the coin and
-   * streak marks. Marigold, darker in Light so the filled box still holds the
-   * 3:1 a control needs against a white card. Its glyph is `onDone`.
+   * The colour of finishing, as a *fill*: a checked completion checkbox (task,
+   * subtask, chain step, a met daily target, a checked grocery row) and a beat
+   * that is done. The icon's marigold in every theme. Its glyph is `onDone`, and
+   * its border is always `doneEdge`: marigold is 1.8:1 on a white page, so in
+   * Light the ink edge is what holds the 3:1 a control's boundary needs.
    */
   done: string;
+  /** The border of a `done` fill: ink in Light, `done` itself in the dark themes. */
+  doneEdge: string;
+  /**
+   * Finishing as a *mark* with no edge of its own: a coin, a streak flame, a
+   * bare check, a progress bar toward a goal. Marigold in the dark themes and a
+   * deeper one in Light, which holds 3:1 on the page and a card.
+   */
+  doneMark: string;
   /** The check drawn on a `done` fill: ink in every theme. */
   onDone: string;
   /**
    * A checked box that stays on screen beside open ones (a subtask, a chain
    * step, a rotation member, the editor's subtask list): `done` at 35% over
    * the card, flattened so it is opaque. The full `done` fill is for the
-   * moment of finishing and for coins and streaks; left in a list it pulls
-   * the eye off the boxes still to do. Its check is drawn in `done`.
+   * moment of finishing; left in a list it pulls the eye off the boxes still to
+   * do. Its check is drawn in `doneMark`.
    */
   doneQuiet: string;
   /**
    * The mark's own gold, Marigold 500 in every theme, so the mark drawn in the
-   * app (Today's All clear) matches the app icon. Not a state colour: a
-   * checked box is `done`, which goes darker in Light to hold 3:1 on a card.
-   * The mark on it is `onBrand`.
+   * app (Today's All clear) matches the app icon. The same value as `done`, kept
+   * apart because this one is never a state. The mark on it is `onBrand`.
    */
   brand: string;
   onBrand: string;
@@ -149,11 +170,13 @@ export type Colors = {
   backdrop: string;
   blurFallback: string;
   /**
-   * The ring on a floating accent button (the Fab, scroll-to-top). The button is
-   * `accentFill`, the same violet as a picked pill, so over one it vanishes; a
-   * light edge (paper in the dark themes, white in Light) keeps it a separate object.
+   * The ring round a button that floats over content (the add button on a pushed
+   * page, scroll-to-top): the page's own colour, so the button reads as cut out
+   * of whatever is behind it, a picked pill of the same colour included.
    */
   floatingEdge: string;
+  /** The plus on the add button: marigold on its ink face in Light, ink on marigold in the dark themes. */
+  fabGlyph: string;
   timeMorning: string;
   timeAfternoon: string;
   timeEvening: string;
@@ -171,66 +194,68 @@ export type ThemeMode = 'dark' | 'light' | 'system' | 'darkPurple';
 
 // Ink and paper: the text colours, and what sits on an accent or `done` fill.
 const INK = '#17131C';
-const PAPER = '#F6F3F8';
-// The accent: violet, deep enough for white on it in Light and pale enough for
-// ink on it in Dark and Black.
-const VIOLET_DEEP = '#6A3FDB';
-const VIOLET_TEXT = '#6032D0';
-const VIOLET_PALE = '#B9A0FF';
-// The dark themes' fill and icon accent. More saturated than the pale tint so
-// the current tab and selected controls stand out from the greys; text keeps
-// the pale one for its contrast.
-const VIOLET_MID = '#9B7BFF';
+const PAPER = '#F7F3EE';
+// The icon's ground. The header in Light, the accent in the dark themes, and
+// finishing everywhere.
+const MARIGOLD = '#FFB020';
 
 /**
  * Black: true black for OLED, and where anyone who picked the old Dark theme
- * (stored as `'dark'`) lands, so their page stays black. The neutrals are the
- * iOS greys it always had; the accent, `done` and `warning` are the brand's.
+ * (stored as `'dark'`) lands, so their page stays black. Dark's own palette over
+ * a black page, with its surfaces a shade deeper to match.
  */
 export const darkColors: Colors = {
   bg: '#000000',
-  bgSecondary: '#1C1C1E',
-  bgTertiary: '#2C2C2E',
-  bgQuaternary: '#3A3A3C',
-  bgSunken: '#0E0E10',
-  stackEdge: '#262628',
-  stackEdgeFar: '#212123',
-  controlBorder: '#757579',
+  bgSecondary: '#1A171D',
+  bgTertiary: '#29252D',
+  bgQuaternary: '#3A353F',
+  bgSunken: '#0E0C10',
+  controlBorder: '#7E7587',
   text: '#FFFFFF',
-  textSecondary: '#A6A6AA',
-  textTertiary: '#939396',
-  accent: VIOLET_MID,
-  accentSubtle: 'rgba(155, 123, 255, 0.2)',
-  accentText: VIOLET_PALE,
-  accentFill: VIOLET_MID,
-  green: '#4C9A76',
-  greenText: '#51A47D',
+  textSecondary: '#B0AAB6',
+  textTertiary: '#97909F',
+  header: '#1F1A25',
+  onHeader: PAPER,
+  onHeaderSecondary: '#C3BBC9',
+  headerTitle: MARIGOLD,
+  headerBeat: '#8F8399',
+  accent: MARIGOLD,
+  accentSubtle: 'rgba(255, 176, 32, 0.18)',
+  accentText: MARIGOLD,
+  accentFill: MARIGOLD,
+  accentTint: MARIGOLD,
+  green: '#4FA67F',
+  greenText: '#5DB68D',
   greenFill: '#418365',
-  orange: '#FF9F0A',
-  orangeText: '#FF9F0A',
-  orangeFill: '#AA6700',
-  red: '#FF453A',
-  redText: '#FF594F',
-  redFill: '#ED0D00',
+  orange: '#FF8A47',
+  orangeText: '#FF9559',
+  amberText: '#E6C34A',
+  orangeFill: '#C24E00',
+  red: '#FF5A4D',
+  redText: '#FF7A6E',
+  redFill: '#D9230F',
   purple: '#BF5AF2',
-  purpleText: '#C76DF4',
+  purpleText: '#CB78F6',
   purpleFill: '#B137EF',
-  separator: '#38383A',
+  separator: '#363139',
   onAccent: INK,
   onFill: '#FFFFFF',
-  done: '#FFB020',
+  done: MARIGOLD,
+  doneEdge: MARIGOLD,
+  doneMark: MARIGOLD,
   onDone: INK,
-  doneQuiet: '#6b501f',
-  brand: '#FFB020',
+  doneQuiet: '#6A4C1E',
+  brand: MARIGOLD,
   onBrand: INK,
-  warning: '#FF9F0A',
-  warningText: '#FF9F0A',
-  warningBg: 'rgba(255, 159, 10, 0.16)',
+  warning: '#FF8A47',
+  warningText: '#FF9559',
+  warningBg: 'rgba(255, 138, 71, 0.16)',
   onWarning: '#000000',
   backdrop: 'rgba(0, 0, 0, 0.45)',
-  blurFallback: 'rgba(28, 28, 30, 0.85)',
-  floatingEdge: PAPER,
-  timeMorning: '#FF9F0A',
+  blurFallback: 'rgba(26, 23, 29, 0.85)',
+  floatingEdge: '#000000',
+  fabGlyph: INK,
+  timeMorning: '#FF8A47',
   timeAfternoon: '#0A84FF',
   timeEvening: '#BF5AF2',
   timeNight: '#5E5CE6',
@@ -242,53 +267,62 @@ export const darkColors: Colors = {
 
 /**
  * Dark: the brand's dark theme, and what `'system'` uses after dark. Near-black
- * surfaces with a purple bias (stored as `'darkPurple'`, the theme it
- * replaced), so a grey reads as chosen rather than inherited.
+ * surfaces with a plum bias (stored as `'darkPurple'`, the theme it replaced),
+ * so a grey reads as chosen rather than inherited, and marigold for whatever
+ * can be tapped.
  */
 export const nightColors: Colors = {
-  bg: '#16121F',
-  bgSecondary: '#1F1A2C',
-  bgTertiary: '#2A2338',
-  bgQuaternary: '#3A324A',
-  bgSunken: '#100C18',
-  stackEdge: '#282233',
-  stackEdgeFar: '#221D2F',
-  controlBorder: '#786798',
+  bg: '#141018',
+  bgSecondary: '#221C29',
+  bgTertiary: '#2E2737',
+  bgQuaternary: '#403849',
+  bgSunken: '#0F0C13',
+  controlBorder: '#85798F',
   text: PAPER,
-  textSecondary: '#ACA4BA',
-  textTertiary: '#9289A3',
-  accent: VIOLET_MID,
-  accentSubtle: 'rgba(155, 123, 255, 0.2)',
-  accentText: VIOLET_PALE,
-  accentFill: VIOLET_MID,
-  green: '#4C9A76',
-  greenText: '#53A680',
+  textSecondary: '#B8B0BF',
+  textTertiary: '#998FA6',
+  header: '#241E2B',
+  onHeader: PAPER,
+  onHeaderSecondary: '#C3BBC9',
+  headerTitle: MARIGOLD,
+  headerBeat: '#8F8399',
+  accent: MARIGOLD,
+  accentSubtle: 'rgba(255, 176, 32, 0.18)',
+  accentText: MARIGOLD,
+  accentFill: MARIGOLD,
+  accentTint: MARIGOLD,
+  green: '#4FA67F',
+  greenText: '#5DB68D',
   greenFill: '#418365',
-  orange: '#FF9F0A',
-  orangeText: '#FF9F0A',
-  orangeFill: '#AA6700',
-  red: '#FF453A',
-  redText: '#FF594F',
-  redFill: '#ED0D00',
+  orange: '#FF8A47',
+  orangeText: '#FF9559',
+  amberText: '#E6C34A',
+  orangeFill: '#C24E00',
+  red: '#FF5A4D',
+  redText: '#FF7A6E',
+  redFill: '#D9230F',
   purple: '#BF5AF2',
-  purpleText: '#C76FF4',
+  purpleText: '#CB78F6',
   purpleFill: '#B137EF',
-  separator: '#3D3550',
+  separator: '#3A3243',
   onAccent: INK,
   onFill: '#FFFFFF',
-  done: '#FFB020',
+  done: MARIGOLD,
+  doneEdge: MARIGOLD,
+  doneMark: MARIGOLD,
   onDone: INK,
-  doneQuiet: '#6d4f28',
-  brand: '#FFB020',
+  doneQuiet: '#6F5026',
+  brand: MARIGOLD,
   onBrand: INK,
-  warning: '#FF9F0A',
-  warningText: '#FF9F0A',
-  warningBg: 'rgba(255, 159, 10, 0.16)',
+  warning: '#FF8A47',
+  warningText: '#FF9559',
+  warningBg: 'rgba(255, 138, 71, 0.16)',
   onWarning: '#000000',
-  backdrop: 'rgba(10, 6, 20, 0.5)',
-  blurFallback: 'rgba(31, 26, 44, 0.85)',
-  floatingEdge: PAPER,
-  timeMorning: '#FF9F0A',
+  backdrop: 'rgba(10, 6, 16, 0.5)',
+  blurFallback: 'rgba(34, 28, 41, 0.85)',
+  floatingEdge: '#141018',
+  fabGlyph: INK,
+  timeMorning: '#FF8A47',
   timeAfternoon: '#0A84FF',
   timeEvening: '#BF5AF2',
   timeNight: '#5E5CE6',
@@ -298,51 +332,59 @@ export const nightColors: Colors = {
   ],
 };
 
-/** Light: ink text on a cool, faintly plum page, with a violet accent. */
+/** Light: ink on a white page under a marigold header, with ink for whatever can be tapped. */
 export const lightColors: Colors = {
-  bg: '#F3F2F5',
-  bgSecondary: '#FFFFFF',
-  bgTertiary: '#EFEDF3',
-  bgQuaternary: '#D3D0D9',
-  bgSunken: '#E7E5EB',
-  stackEdge: '#FFFFFF',
-  stackEdgeFar: '#FBFAFC',
-  controlBorder: '#8A8496',
+  bg: '#FFFFFF',
+  bgSecondary: '#F6F4F7',
+  bgTertiary: '#ECE9EF',
+  bgQuaternary: '#D6D2DB',
+  bgSunken: '#F0EDF2',
+  controlBorder: '#857E91',
   text: INK,
-  textSecondary: '#4F4A57',
-  textTertiary: '#6B6574',
-  accent: VIOLET_DEEP,
-  accentSubtle: 'rgba(106, 63, 219, 0.1)',
-  accentText: VIOLET_TEXT,
-  accentFill: VIOLET_DEEP,
+  textSecondary: '#564F5F',
+  textTertiary: '#6B6474',
+  header: MARIGOLD,
+  onHeader: INK,
+  onHeaderSecondary: '#4A3300',
+  headerTitle: INK,
+  headerBeat: INK,
+  accent: INK,
+  accentSubtle: 'rgba(255, 176, 32, 0.28)',
+  accentText: INK,
+  accentFill: INK,
+  accentTint: MARIGOLD,
   green: '#3D8563',
-  greenText: '#377759',
+  greenText: '#2C6D50',
   greenFill: '#3C8362',
-  orange: '#FF9500',
-  orangeText: '#9D5B00',
-  orangeFill: '#AD6500',
-  red: '#FF3B30',
-  redText: '#D10B00',
-  redFill: '#ED0D00',
+  orange: '#F2701D',
+  orangeText: '#A64400',
+  amberText: '#7D6200',
+  orangeFill: '#C24E00',
+  red: '#E8260F',
+  redText: '#BC0900',
+  redFill: '#D9230F',
   purple: '#AF52DE',
-  purpleText: '#9F30D8',
+  purpleText: '#8F2AC4',
   purpleFill: '#AA47DC',
-  separator: '#C9C6CF',
+  separator: '#DEDAE2',
   onAccent: '#FFFFFF',
   onFill: '#FFFFFF',
-  done: '#C98500',
+  done: MARIGOLD,
+  doneEdge: INK,
+  doneMark: '#B87600',
   onDone: INK,
-  doneQuiet: '#ecd4a6',
-  brand: '#FFB020',
+  doneQuiet: '#F9DCA8',
+  brand: MARIGOLD,
   onBrand: INK,
-  warning: '#FF9500',
-  warningText: '#9D5B00',
-  warningBg: 'rgba(255, 149, 0, 0.16)',
+  warning: '#FF8A47',
+  warningText: '#A64400',
+  warningBg: 'rgba(255, 138, 71, 0.16)',
   onWarning: '#000000',
   backdrop: 'rgba(23, 19, 28, 0.35)',
   blurFallback: 'rgba(255, 255, 255, 0.85)',
   floatingEdge: '#FFFFFF',
-  timeMorning: '#FF9500',
+  fabGlyph: MARIGOLD,
+  timeMorning: '#F2701D',
   timeAfternoon: '#007AFF',
   timeEvening: '#AF52DE',
   timeNight: '#5856D6',
@@ -367,7 +409,7 @@ export const colors = darkColors;
 
 /**
  * Flattens a translucent overlay color — `rgba(r, g, b, a)`, or a hex color
- * with a trailing alpha byte such as `colors.accent + '1A'` — against an
+ * with a trailing alpha byte such as `colors.accentTint + '1A'` — against an
  * opaque hex background, returning a solid hex that looks identical to the
  * two simply stacked. Reach for this wherever a translucent token
  * (`accentSubtle`, a tag's `+ '33'` tint, …) would otherwise sit on a surface
@@ -405,6 +447,47 @@ export function flattenOverlay(overlay: string, baseHex: string): string {
   }
 
   return overlay;
+}
+
+/**
+ * The palette for anything drawn on the header field: the ordinary names, mapped
+ * onto the field's own colors. A component under `HeaderColors` reads these from
+ * `useColors()` without knowing where it is, so a chip, a pager or a coin looks
+ * right in a header with no props of its own.
+ */
+export function headerColors(colors: Colors): Colors {
+  // Marigold in Light, where everything on it is ink; plum in the dark themes,
+  // where marigold is still the color of whatever can be tapped.
+  const onGold = colors.headerTitle === colors.onHeader;
+  const mark = colors.headerTitle;
+  const raised = flattenOverlay(onGold ? 'rgba(23, 19, 28, 0.10)' : 'rgba(255, 255, 255, 0.08)', colors.header);
+  const raisedMore = flattenOverlay(onGold ? 'rgba(23, 19, 28, 0.18)' : 'rgba(255, 255, 255, 0.14)', colors.header);
+  return {
+    ...colors,
+    bg: colors.header,
+    bgSecondary: raised,
+    bgTertiary: raised,
+    bgQuaternary: raisedMore,
+    bgSunken: raised,
+    controlBorder: colors.headerBeat,
+    text: colors.onHeader,
+    textSecondary: colors.onHeaderSecondary,
+    textTertiary: colors.onHeaderSecondary,
+    separator: raisedMore,
+    accent: mark,
+    accentText: mark,
+    accentFill: mark,
+    accentSubtle: raised,
+    onAccent: onGold ? colors.header : colors.onAccent,
+    done: mark,
+    doneEdge: mark,
+    doneMark: mark,
+    onDone: onGold ? colors.header : colors.onDone,
+    redText: onGold ? colors.onHeader : colors.redText,
+    orangeText: onGold ? colors.onHeader : colors.orangeText,
+    warningText: onGold ? colors.onHeader : colors.warningText,
+    greenText: onGold ? colors.onHeader : colors.greenText,
+  };
 }
 
 /**
@@ -459,6 +542,22 @@ export const radius = {
  * largest still reads as a square. Pair it with `borderCurve: 'continuous'` so
  * iOS draws the superellipse instead of a plain quarter-circle corner.
  */
+/**
+ * The outline of an unchecked box by priority: none, low, medium, high, urgent.
+ * The outline is the only thing that says a row's priority, so each is a color
+ * that reads on the page (3:1, `themeContrast.test.ts`), which the bright
+ * `PRIORITY_COLORS` dots aren't in Light.
+ */
+export function priorityInk(priority: number, colors: Colors): string {
+  switch (priority) {
+    case 1: return colors.greenText;
+    case 2: return colors.amberText;
+    case 3: return colors.orangeText;
+    case 4: return colors.redText;
+    default: return colors.controlBorder;
+  }
+}
+
 export const checkboxRadius = (size: number) => Math.round(size / 3);
 
 /**
@@ -479,9 +578,13 @@ export const font = {
   xxs: 11,
   xs: 12,
   sm: 13,
+  /** The second line of a list row, and the facts under a screen's title. */
+  smd: 14,
   md: 15,
   lg: 17,
   xl: 20,
+  /** A section's heading in a list, in the display face (`SectionHeading`). */
+  heading: 24,
   xxl: 28,
 };
 
@@ -521,12 +624,29 @@ export const fontWeight = {
   bold: '700' as const,
 };
 
+/**
+ * A row in a list that sits straight on the page: a task, a stack, a calendar
+ * event. The checkbox (or the icon in its place) starts at the page margin and
+ * every title starts at `text`, so a list reads as two columns with no card
+ * around either. `line` is the height of a row's first line, which the checkbox
+ * fills and everything beside the title centers on.
+ */
+export const listRow = {
+  checkbox: 26,
+  gap: 14,
+  line: 26,
+  padY: 10,
+  text: spacing.md + 26 + 14,
+} as const;
+
 export const lineHeight = {
   xs: 16,
   sm: 18,
+  smd: 19,
   md: 22,
   lg: 24,
   xl: 28,
+  heading: 28,
   xxl: 34,
 };
 
@@ -535,15 +655,13 @@ export const border = {
   thin: 0.5,
   sm: 1,
   md: 1.5,
+  /** The outline of a list row's checkbox. */
+  lg: 2,
   /** The ring on a floating accent button, see `Colors.floatingEdge`. */
   floating: 2,
 };
 
-/**
- * The light ring that keeps a flat accent button apart from accent content
- * behind it (a picked pill is the same violet). A glass button draws its own
- * edge, so only the flat fallback takes this.
- */
+/** The ring that cuts a floating button out of whatever is behind it, see `Colors.floatingEdge`. */
 export function floatingEdge(colors: Colors) {
   return { borderWidth: border.floating, borderColor: colors.floatingEdge };
 }

@@ -34,6 +34,7 @@ import { SearchField } from './SearchField';
 import { InlineAction } from './InlineAction';
 import { useColors, useTheme } from '../theme/ThemeContext';
 import { spacing, radius, font, fontWeight, border, iconSize, animation, interaction, type Colors } from '../theme';
+import { fieldLabel } from '../theme/textStyles';
 import { useShallow } from 'zustand/react/shallow';
 import { useTasksWhileOpen } from '../hooks/useTasksWhileOpen';
 import { useEventTaskContext } from '../hooks/useEventTaskContext';
@@ -865,13 +866,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     paddingTop: spacing.xs,
     paddingBottom: spacing.xxs,
   },
-  recentsLabel: {
-    color: colors.textSecondary,
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    textTransform: 'uppercase',
-    letterSpacing: 0.8,
-  },
+  recentsLabel: { ...fieldLabel(colors) },
   recentsClear: {
     color: colors.accent,
     fontSize: font.sm,

@@ -19,6 +19,7 @@ import {
   interaction,
   type Colors,
 } from '../theme';
+import { sheetHead } from '../theme/textStyles';
 import { entryFor, trolleyStateFor } from '../utils/groceryLists';
 import { reAddNotice } from '../utils/groceryAdd';
 import { useGroceryStore } from '../store/useGroceryStore';
@@ -896,7 +897,7 @@ export const GroceryAddField = forwardRef<GroceryAddFieldHandle, Props>(function
 
       {buyAgain.length > 0 && (
         <View style={styles.matches}>
-          <Text style={styles.buyAgainLabel}>BUY AGAIN</Text>
+          <Text style={styles.buyAgainLabel}>Buy again</Text>
           <ScrollView keyboardShouldPersistTaps="handled" bounces={false} style={styles.matchesScroll}>
             {buyAgain.map(item => (
               <TouchableOpacity
@@ -1228,14 +1229,11 @@ function makeStyles(colors: Colors, textScaleFactor = 1) {
       gap: 1,
     },
     buyAgainLabel: {
-      fontSize: font.xs,
-      fontWeight: fontWeight.semibold,
-      color: colors.textSecondary,
-      letterSpacing: 0.8,
-      paddingHorizontal: spacing.md,
-      paddingTop: spacing.sm,
-      paddingBottom: spacing.xs,
-    },
+    ...sheetHead(colors),
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.xs,
+  },
     suggestionName: {
       fontSize: font.md,
       fontWeight: fontWeight.medium,

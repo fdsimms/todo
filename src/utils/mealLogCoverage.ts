@@ -152,7 +152,8 @@ export function describeSlotLog(coverage: SlotCoverage | undefined): string | nu
 }
 
 /**
- * "2 of 3 planned meals logged", or null when the day planned nothing.
+ * How many of the day's planned meals have something logged, or null when the
+ * day planned nothing.
  *
  * Counts **planned slots, not planned entries**, the same call
  * `countPlannedSlots` makes and for the same reason: a dinner holding two
@@ -162,16 +163,15 @@ export function describeSlotLog(coverage: SlotCoverage | undefined): string | nu
  * planned meal going unlogged, it is just eating, and folding it in would make
  * the figure mean two things at once.
  */
-export function describeDayCoverage(
+export function plannedMealProgress(
   planned: readonly MealPlanEntry[],
   logged: readonly FoodLogEntry[],
   dayKey: string
-): string | null {
+): { done: number; total: number } | null {
   const coverage = mealDayCoverage(planned, logged, dayKey);
   const slots = [...coverage.values()].filter(c => c.planned.length > 0);
   if (slots.length === 0) return null;
-  const done = slots.filter(c => c.logged.length > 0).length;
-  return `${done} of ${slots.length} planned ${slots.length === 1 ? 'meal' : 'meals'} logged`;
+  return { done: slots.filter(c => c.logged.length > 0).length, total: slots.length };
 }
 
 /**
@@ -192,17 +192,19 @@ export function unloggedPlannedSlots(
 }
 
 /**
- * "Lunch · Chicken salad", or "Lunch · Chili and 1 more" for a slot holding
- * two dishes — how an unlogged planned meal names itself in the food log.
+ * What an unlogged planned meal is: "Chicken salad", or "Chili and 1 more" for
+ * a slot holding two dishes.
  *
  * Names the extras by count rather than listing them: the row is an offer to
- * open a sheet, and a slot with three things in it would otherwise push the
- * button off the line (see CLAUDE.md on a data-derived string sharing a row
- * with an action).
+ * log it, and a slot with three things in it would otherwise run to three lines.
  */
-export function describePlannedSlot(coverage: SlotCoverage): string {
+export function plannedSlotDish(coverage: SlotCoverage): string {
   const [first, ...rest] = coverage.planned;
   const name = first ? first.title : slotLabel(coverage.slot);
-  const extra = rest.length > 0 ? ` and ${rest.length} more` : '';
-  return `${slotLabel(coverage.slot)} · ${name}${extra}`;
+  return rest.length > 0 ? `${name} and ${rest.length} more` : name;
+}
+
+/** The same with its meal in front, for a menu's title and for VoiceOver: "Lunch: Chicken salad". */
+export function describePlannedSlot(coverage: SlotCoverage): string {
+  return `${slotLabel(coverage.slot)}: ${plannedSlotDish(coverage)}`;
 }

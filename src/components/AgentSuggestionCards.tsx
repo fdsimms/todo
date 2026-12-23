@@ -7,6 +7,7 @@ import { useSettingsStore } from '../store/useSettingsStore';
 import { useTaskStore } from '../store/useTaskStore';
 import { useColors } from '../theme/ThemeContext';
 import { font, fontWeight, iconSize, radius, spacing, type Colors } from '../theme';
+import { fieldLabel } from '../theme/textStyles';
 import { describeSuggestion, liveSuggestions, type SuggestionCardModel } from '../utils/agentSuggestions';
 import {
   applyTaskSuggestion,
@@ -189,10 +190,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', gap: spacing.xsm,
     marginHorizontal: spacing.md + spacing.xs, marginBottom: spacing.sm,
   },
-  label: {
-    fontSize: font.xs, fontWeight: fontWeight.semibold, color: colors.textSecondary,
-    textTransform: 'uppercase', letterSpacing: 0.8,
-  },
+  label: { ...fieldLabel(colors) },
   card: {
     marginHorizontal: spacing.md,
     marginVertical: spacing.xxs,

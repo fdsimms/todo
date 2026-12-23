@@ -350,9 +350,9 @@ export function formatGroupHeader(iso: string, dayResetTime?: string): string {
   const today = getDayStart(new Date(), dayResetTime);
   const diff = differenceInCalendarDays(d, today);
   if (diff < 7) {
-    if (isSameDay(d, today)) return `Today · ${format(d, 'MMM d')}`;
-    if (isSameDay(d, addDays(today, 1))) return `Tomorrow · ${format(d, 'MMM d')}`;
-    return format(d, 'EEEE · MMM d');
+    if (isSameDay(d, today)) return `Today, ${format(d, 'MMM d')}`;
+    if (isSameDay(d, addDays(today, 1))) return `Tomorrow, ${format(d, 'MMM d')}`;
+    return format(d, 'EEEE, MMM d');
   }
   return d.getFullYear() === today.getFullYear() ? format(d, 'MMMM') : format(d, 'MMMM yyyy');
 }

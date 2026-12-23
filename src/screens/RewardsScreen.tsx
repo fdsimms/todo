@@ -43,6 +43,7 @@ import { useProjectStore } from '../store/useProjectStore';
 import { useTaskGroupStore } from '../store/useTaskGroupStore';
 import { useColors } from '../theme/ThemeContext';
 import { animation, font, fontWeight, iconSize, interaction, radius, spacing, type Colors } from '../theme';
+import { fieldLabel, rowRun, sectionHead } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { formatPrice, parsePriceInput, priceToInput } from '../utils/groceryPrice';
 import { useReduceMotion } from '../utils/useReduceMotion';
@@ -1110,7 +1111,7 @@ export function RewardsScreen() {
         </View>
         {status && <Text style={styles.hint}>{status}</Text>}
         {!resting && !affordable && (
-          <ProgressBar progress={goalBarFill(funds, reward.cost)} height={6} color={colors.done} decorative style={styles.tileBar} />
+          <ProgressBar progress={goalBarFill(funds, reward.cost)} height={6} color={colors.doneMark} decorative style={styles.tileBar} />
         )}
         {/* Claimable from the tile itself. One that can't be claimed yet gets
             the same pill, faded (the tile is not), and tapping it opens the
@@ -1186,7 +1187,7 @@ export function RewardsScreen() {
                     <AnimatedNumber text={String(Math.max(0, savings))} value={savings} style={styles.potValue} />
                     <Text style={styles.potOf}>{` / ${goal.cost}`}</Text>
                   </View>
-                  <ProgressBar progress={goalBarFill(savings, goal.cost)} height={6} color={colors.done} decorative style={styles.potBar} />
+                  <ProgressBar progress={goalBarFill(savings, goal.cost)} height={6} color={colors.doneMark} decorative style={styles.potBar} />
                   <Text style={styles.potMeta}>
                     {describeGoalPace(goal.cost, savings, rate, plan, getLogicalToday(dayResetTime)) ?? `${plan.sharePct}% of what you earn`}
                   </Text>
@@ -1201,7 +1202,7 @@ export function RewardsScreen() {
               accessibilityLabel={`Saving for ${goalShown.title}: ${Math.max(0, Math.min(balance, goal.cost))} of ${formatCoins(goal.cost)}`}
             >
               <Text style={styles.goalLabel}>{`Saving for: ${goalShown.title}`}</Text>
-              <ProgressBar progress={goalBarFill(balance, goal.cost)} height={8} color={colors.done} decorative />
+              <ProgressBar progress={goalBarFill(balance, goal.cost)} height={8} color={colors.doneMark} decorative />
               <AnimatedNumber
                 text={balance >= goal.cost
                   ? 'Ready to claim'
@@ -1577,7 +1578,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   // balance card, side by side, so the coffee and the game read as two pots.
   split: { flexDirection: 'row', gap: spacing.sm },
   pot: { flex: 1, padding: spacing.smd, borderRadius: radius.md, backgroundColor: colors.bgSecondary, gap: spacing.xxs },
-  potLabel: { color: colors.textSecondary, fontSize: font.xs, fontWeight: fontWeight.semibold, letterSpacing: 0.8, textTransform: 'uppercase' },
+  potLabel: { ...fieldLabel(colors) },
   potValueRow: { flexDirection: 'row', alignItems: 'baseline' },
   potValue: { color: colors.text, fontSize: font.xl, fontWeight: fontWeight.bold, fontVariant: ['tabular-nums'] },
   potOf: { color: colors.textSecondary, fontSize: font.sm },
@@ -1588,11 +1589,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   rulesBody: { color: colors.textSecondary, fontSize: font.sm },
   // textSecondary, not textTertiary — the app-wide section-header rule.
   sectionHeader: {
-    color: colors.textSecondary,
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
+    ...sectionHead(colors),
     paddingHorizontal: spacing.md,
     paddingTop: spacing.lg,
     paddingBottom: spacing.sm,
@@ -1638,14 +1635,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   rewardActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
   // Delete (edit only) sits under the Linked habit field, which has no bottom margin of its own.
   draftActions: { marginTop: spacing.md },
-  fieldLabel: {
-    color: colors.textSecondary,
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
-    marginTop: spacing.md,
-  },
+  fieldLabel: { ...fieldLabel(colors), marginTop: spacing.md },
   hint: { color: colors.textSecondary, fontSize: font.xs, marginTop: spacing.xxs },
   // Quick add's preset chips: shortcuts that fill the field beside them, not a
   // segmented control, because the field can hold any value (see SegmentedControl).
@@ -1733,12 +1723,12 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   sectionHint: { color: colors.textSecondary, fontSize: font.xs, paddingHorizontal: spacing.md, paddingBottom: spacing.sm },
   // Sits under its card, so the next section header's own top padding is the only gap wanted below it.
   budgetHint: { paddingTop: spacing.xsm, paddingBottom: 0 },
-  historyCard: { marginHorizontal: spacing.md, borderRadius: radius.md, backgroundColor: colors.bgSecondary },
+  historyCard: { ...rowRun() },
   historyRow: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingVertical: spacing.smd,
-    paddingHorizontal: spacing.smd,
+    paddingHorizontal: spacing.md,
     gap: spacing.smd,
   },
   historyDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.separator },

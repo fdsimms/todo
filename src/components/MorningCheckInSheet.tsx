@@ -6,6 +6,7 @@ import { useTaskStore } from '../store/useTaskStore';
 import { useTaskGroupStore } from '../store/useTaskGroupStore';
 import { useColors } from '../theme/ThemeContext';
 import { border, font, fontWeight, iconSize, interaction, radius, spacing, type Colors } from '../theme';
+import { sheetHead } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { animateLayout } from '../utils/layoutAnimation';
 import { EmptyState } from './EmptyState';
@@ -168,7 +169,7 @@ export function MorningCheckInSheet({ visible, onClose, tasks }: Props) {
   const showAnswered = answers.length > 0;
 
   const answerTint = (kind: AnswerKind) =>
-    kind === 'yes' ? colors.done : kind === 'missed' ? colors.red : colors.accent;
+    kind === 'yes' ? colors.doneMark : kind === 'missed' ? colors.red : colors.accent;
 
   const answerYes = (task: Task) => {
     haptics.success();
@@ -280,7 +281,7 @@ export function MorningCheckInSheet({ visible, onClose, tasks }: Props) {
                             completeTask refuses a tick the mission didn't
                             make, so a task with one has no Did it. Someone
                             else and a miss are the exceptions it allows. */}
-                        {!hasMission(task) && renderChoice('Did it', 'checkmark', colors.done, () => answerYes(task), `Did ${task.title}`)}
+                        {!hasMission(task) && renderChoice('Did it', 'checkmark', colors.doneMark, () => answerYes(task), `Did ${task.title}`)}
                         {/* A task only its own record can complete has no
                             someone-else answer, as in the hold menu. */}
                         {!isAnsweredByRecord(task) && renderChoice('Someone else', 'people-outline', colors.accent, () => answerSomeoneElse(task), `Someone else did ${task.title}. No coins, and your streak is unchanged.`)}
@@ -307,7 +308,7 @@ export function MorningCheckInSheet({ visible, onClose, tasks }: Props) {
                           <Ionicons name={ANSWER_DISPLAY[a.kind].icon} size={iconSize.sm} color={answerTint(a.kind)} />
                           <Text style={styles.answerText}>{ANSWER_DISPLAY[a.kind].label}</Text>
                           {a.coins !== 0 && (
-                            <Text style={[styles.answerText, { color: a.coins > 0 ? colors.done : colors.red }]}>
+                            <Text style={[styles.answerText, { color: a.coins > 0 ? colors.text : colors.redText }]}>
                               {formatCoinChange(a.coins)}
                             </Text>
                           )}
@@ -352,15 +353,7 @@ function makeStyles(colors: Colors) {
     list: { padding: spacing.md, paddingBottom: spacing.xl },
     listEmpty: { flexGrow: 1, padding: spacing.md, paddingBottom: spacing.xl },
     groupBlock: { marginBottom: spacing.md },
-    groupLabel: {
-      color: colors.textSecondary,
-      fontSize: font.xs,
-      fontWeight: fontWeight.semibold,
-      textTransform: 'uppercase',
-      letterSpacing: 0.8,
-      marginBottom: spacing.xs,
-      marginLeft: spacing.xs,
-    },
+    groupLabel: { ...sheetHead(colors), marginBottom: spacing.xs },
     card: { backgroundColor: colors.bgSecondary, borderRadius: radius.md },
     sep: { height: border.hairline, backgroundColor: colors.separator, marginLeft: spacing.md },
     // The title takes the whole line and the answers sit under it, so a long

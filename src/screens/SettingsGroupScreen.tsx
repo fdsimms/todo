@@ -84,7 +84,7 @@ export function SettingsGroupScreen() {
   const kitchenEnabled = useSettingsStore(s => s.kitchenEnabled);
 
   return (
-    <View style={[styles.root, { paddingTop: insets.top + spacing.md }]}>
+    <View style={[styles.root, { paddingTop: insets.top }]}>
       <DetailHeader title={group?.title ?? 'Settings'} onBack={() => navigation.goBack()} />
 
       <View style={{ flex: 1 }}>

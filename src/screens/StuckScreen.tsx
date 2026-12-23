@@ -21,7 +21,9 @@ import { ScreenHeader } from '../components/ScreenHeader';
 import { ScreenSettingsSheet } from '../components/ScreenSettingsSheet';
 import { useScreenSettings, withScreenSettings } from '../hooks/useScreenSettings';
 import { EmptyState } from '../components/EmptyState';
-import { TaskGroupTray } from '../components/TaskGroupTray';
+import { StackRail } from '../components/TaskGroupBody';
+import { STACK_INDENT } from '../components/TaskItem';
+import { SectionHeading } from '../components/SectionHeading';
 import { DeliverablePromptSheet } from '../components/DeliverablePromptSheet';
 import { DeliverablePromptQueue } from '../components/DeliverablePromptQueue';
 import { useAnswerFirstCompletion } from '../hooks/useAnswerFirstCompletion';
@@ -30,7 +32,7 @@ import { PostponeCheckActions, type PostponeCheckAction } from '../components/Po
 import { useSheetSubject } from '../hooks/useSheetSubject';
 import { usePullToSearch } from '../hooks/usePullToSearch';
 import { useTheme } from '../theme/ThemeContext';
-import { spacing, font, lineHeight, fontWeight, iconSize, radius, border, checkboxRadius, interaction, type Colors } from '../theme';
+import { spacing, font, lineHeight, listRow, fontWeight, iconSize, radius, border, checkboxRadius, interaction, type Colors } from '../theme';
 import { haptics } from '../utils/haptics';
 import { animateLayout } from '../utils/layoutAnimation';
 import { displayTitleFor, isTaskBlocked } from '../utils/visibilityUtils';
@@ -49,7 +51,7 @@ import { useListScrollToTop } from '../hooks/useListScrollToTop';
 import { ScrollToTopButton } from '../components/ScrollToTopButton';
 import { HoverTouchable } from '../components/HoverTouchable';
 
-const CHECKBOX_SIZE = 22;
+const CHECKBOX_SIZE = listRow.checkbox;
 
 /**
  * Everything that has stopped moving, in one place.
@@ -175,8 +177,8 @@ export function StuckScreen() {
     () => new Map(projects.map(p => [p.id, p.title])),
     [projects],
   );
-  const { colors, shadows, isDark } = useTheme();
-  const styles = useMemo(() => makeStyles(colors, isDark), [colors, isDark]);
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
 
   const [editingTask, setEditingTask] = useState<Task | null>(null);
   const [editorVisible, setEditorVisible] = useState(false);
@@ -382,7 +384,7 @@ export function StuckScreen() {
     if (section.kind === 'person') {
       const name = displayNameOf(section.person);
       return (
-        <TaskGroupTray raised={isDark}>
+        <View>
           <View style={styles.blockerHeader}>
             {/* No checkbox: nobody completes a person, so there is no
                 "finish this and release them" here. The glyph is the
@@ -409,7 +411,8 @@ export function StuckScreen() {
                 against them rather than as a fact about your own list. */}
           </View>
 
-          <View style={styles.trayBody}>
+          <View>
+            <StackRail />
             {section.data.map(task => (
               <WaiterRow
                 key={task.id}
@@ -422,11 +425,10 @@ export function StuckScreen() {
                 onRelease={release}
                 styles={styles}
                 colors={colors}
-                cardShadow={shadows.card}
               />
             ))}
           </View>
-        </TaskGroupTray>
+        </View>
       );
     }
 
@@ -441,7 +443,7 @@ export function StuckScreen() {
     const releasing = section.data.filter(t =>
       liveBlockersOf(t, resolveBlocker).length === 1 && !isWaitingOnPerson(t, resolvePerson)).length;
     return (
-      <TaskGroupTray raised={isDark}>
+      <View>
         <View style={styles.blockerHeader}>
           {blockedItself ? (
             <View style={styles.checkboxSlot}>
@@ -480,7 +482,8 @@ export function StuckScreen() {
           </View>
         </View>
 
-        <View style={styles.trayBody}>
+        <View>
+            <StackRail />
           {section.data.map(task => (
             <WaiterRow
               key={task.id}
@@ -493,11 +496,10 @@ export function StuckScreen() {
               onRelease={release}
               styles={styles}
               colors={colors}
-              cardShadow={shadows.card}
             />
           ))}
         </View>
-      </TaskGroupTray>
+      </View>
     );
   };
 
@@ -515,14 +517,14 @@ export function StuckScreen() {
           accessibilityLabel={[`Open ${title}`, categoryLabel, projectTitle].filter(Boolean).join(', ')}
         >
           <Text style={styles.driftTitle} numberOfLines={2}>{title}</Text>
-          <Text style={styles.driftMeta}>
+          <View style={styles.driftFacts}>
             {/* The count first because it's the fact the user has lost track
                 of; the date is context for it, and absent on a run that
                 started before the stamp shipped. */}
-            Moved {entry.count} times
-            {entry.since ? ` · first put off ${format(new Date(entry.since), 'MMM d')}` : ''}
-            {rewardsEnabled && isBountyLive(entry.task) ? ` · +${bountyCoinsFor(entry.task)} bounty` : ''}
-          </Text>
+            <Text style={styles.driftMeta}>Moved {entry.count} times</Text>
+            {entry.since && <Text style={styles.driftMeta}>First put off {format(new Date(entry.since), 'MMM d')}</Text>}
+            {rewardsEnabled && isBountyLive(entry.task) && <Text style={styles.driftMeta}>+{bountyCoinsFor(entry.task)} bounty</Text>}
+          </View>
           {(categoryLabel || projectTitle) && (
             <View style={styles.metaRow}>
               {categoryLabel && (
@@ -559,7 +561,7 @@ export function StuckScreen() {
         contentContainerStyle={rows.length === 0 ? styles.emptyContainer : [styles.listContent, { paddingBottom: Math.max(tabBarHeight + spacing.md, scrollTop.clearance) }]}
         renderItem={({ item }) => {
           if (item.kind === 'heading') {
-            return <Text style={styles.sectionHeading}>{item.label}</Text>;
+            return <SectionHeading title={item.label} />;
           }
           if (item.kind === 'wait') return renderWaitSection(item.section);
           return renderDriftRow(item.entry);
@@ -633,7 +635,6 @@ interface WaiterRowProps {
   onRelease: (task: Task) => void;
   styles: ReturnType<typeof makeStyles>;
   colors: Colors;
-  cardShadow: object;
 }
 
 function waitingSinceLabel(task: Task): string | null {
@@ -643,10 +644,10 @@ function waitingSinceLabel(task: Task): string | null {
   return `Waiting ${days} ${days === 1 ? 'day' : 'days'}`;
 }
 
-const WaiterRow = React.memo(function WaiterRow({ task, categoryLabel, dateLabel, projectTitle, waitingLabel, onPress, onRelease, styles, colors, cardShadow }: WaiterRowProps) {
+const WaiterRow = React.memo(function WaiterRow({ task, categoryLabel, dateLabel, projectTitle, waitingLabel, onPress, onRelease, styles, colors }: WaiterRowProps) {
   const title = displayTitleFor(task);
   return (
-    <View style={[styles.card, cardShadow]}>
+    <View style={styles.waiter}>
       <TouchableOpacity
         style={styles.cardBody}
         onPress={() => onPress(task)}
@@ -699,30 +700,17 @@ const WaiterRow = React.memo(function WaiterRow({ task, categoryLabel, dateLabel
   );
 });
 
-const makeStyles = (colors: Colors, isDark: boolean) => StyleSheet.create({
+const makeStyles = (colors: Colors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
   listContent: { paddingTop: spacing.xs, paddingBottom: 40 },
   emptyContainer: { flexGrow: 1 },
-  // The app's section header everywhere: uppercase, semibold, textSecondary.
-  // `textTertiary` is the other grey and measures under the contrast bar on
-  // these — see the note in CLAUDE.md on list rows.
-  sectionHeading: {
-    color: colors.textSecondary,
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
-    paddingHorizontal: spacing.md,
-    paddingTop: spacing.md,
-    paddingBottom: spacing.xs,
-  },
   blockerHeader: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    paddingTop: spacing.sm,
-    paddingBottom: spacing.sm,
-    paddingHorizontal: spacing.xs,
+    alignItems: 'flex-start',
+    gap: listRow.gap,
+    paddingTop: spacing.smd,
+    paddingBottom: spacing.xs,
+    paddingHorizontal: spacing.md,
   },
   // The blocker's own completion box, drawn the same way TaskItem draws one —
   // a rounded square in the completion green, empty because a blocker that
@@ -744,56 +732,38 @@ const makeStyles = (colors: Colors, isDark: boolean) => StyleSheet.create({
     flexShrink: 0,
   },
   blockerBody: { flex: 1, minWidth: 0 },
-  blockerOverline: {
-    color: colors.textSecondary,
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    textTransform: 'uppercase',
-    letterSpacing: 0.8,
-  },
+  blockerOverline: { color: colors.textSecondary, fontSize: font.smd, lineHeight: lineHeight.smd },
   blockerTitle: {
     color: colors.text,
-    fontSize: font.md,
+    fontSize: font.lg,
     lineHeight: lineHeight.md,
     fontWeight: fontWeight.semibold,
   },
-  blockerWhen: { color: colors.textSecondary, fontSize: font.xs, marginTop: 1 },
+  blockerWhen: { color: colors.textSecondary, fontSize: font.smd, lineHeight: lineHeight.smd, marginTop: 1 },
   // Orange is reserved for the one date a task can actually be late for — see
   // describeBlockerWait, which only ever sets `late` for a blown deadline.
   blockerWhenLate: { color: colors.orangeText, fontWeight: fontWeight.medium },
-  waitCount: {
-    backgroundColor: colors.bgTertiary,
-    borderRadius: radius.full,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 3,
-    flexShrink: 0,
-  },
-  waitCountText: { color: colors.textSecondary, fontSize: font.xs },
-  // The gap under the last card, matching TaskGroupTray's own convention of
-  // keeping vertical padding on the body rather than on the tray.
-  trayBody: { paddingBottom: spacing.xs },
-  card: {
+  waitCount: { minHeight: listRow.line, justifyContent: 'center', flexShrink: 0 },
+  waitCountText: { color: colors.textSecondary, fontSize: font.smd },
+  // Under its blocker's title, on the rail (StackRail), like a stack's rows.
+  waiter: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    marginBottom: 4,
-    paddingVertical: spacing.sm + 2,
-    paddingHorizontal: spacing.md - 2,
-    borderRadius: radius.md,
-    // In the dark themes the tray is raised to bgSecondary (see the `raised`
-    // prop on TaskGroupTray), so the cards step up one more.
-    backgroundColor: isDark ? colors.bgTertiary : colors.bgSecondary,
+    alignItems: 'flex-start',
+    gap: spacing.smd,
+    marginLeft: STACK_INDENT,
+    paddingVertical: listRow.padY,
+    paddingHorizontal: spacing.md,
   },
   cardBody: { flex: 1, minWidth: 0 },
   taskTitle: {
     color: colors.text,
-    fontSize: font.md,
+    fontSize: font.lg,
     lineHeight: lineHeight.md,
-    fontWeight: fontWeight.regular,
+    fontWeight: fontWeight.medium,
   },
   metaRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm, marginTop: spacing.xxs },
   metaChip: { flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 1 },
-  metaText: { color: colors.textSecondary, fontSize: font.xs },
+  metaText: { color: colors.textSecondary, fontSize: font.smd },
   releaseButton: {
     width: 32,
     height: 32,
@@ -810,6 +780,7 @@ const makeStyles = (colors: Colors, isDark: boolean) => StyleSheet.create({
     borderBottomWidth: border.hairline,
     borderBottomColor: colors.separator,
   },
-  driftTitle: { color: colors.text, fontSize: font.md, fontWeight: fontWeight.medium },
-  driftMeta: { color: colors.textTertiary, fontSize: font.xs, marginTop: spacing.xxs },
+  driftTitle: { color: colors.text, fontSize: font.lg, lineHeight: lineHeight.md, fontWeight: fontWeight.medium },
+  driftFacts: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.smd, marginTop: spacing.xxs },
+  driftMeta: { color: colors.textSecondary, fontSize: font.smd, lineHeight: lineHeight.smd },
 });

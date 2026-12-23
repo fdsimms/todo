@@ -65,7 +65,7 @@ export function MaxHeartRateSheet({ visible, onClose }: Props) {
         <View style={styles.headerRow}>
           <SheetHeaderButton label={BUTTON_LABEL.cancel} role="cancel" onPress={() => dismiss()} minWidth={56} />
           <Text style={styles.heading} numberOfLines={1}>Maximum heart rate</Text>
-          <SheetHeaderButton label={BUTTON_LABEL.save} onPress={save} disabled={!valid} minWidth={56} style={styles.headerRight} />
+          <SheetHeaderButton label={BUTTON_LABEL.save} onPress={save} disabled={!valid} minWidth={56} />
         </View>
         <View style={styles.body}>
           <TextField
@@ -115,7 +115,6 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     fontSize: font.lg,
     fontWeight: fontWeight.semibold,
   },
-  headerRight: { textAlign: 'right' },
   body: { paddingHorizontal: spacing.md, paddingTop: spacing.md, gap: spacing.smd },
   field: {
     color: colors.text, fontSize: font.lg,

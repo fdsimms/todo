@@ -5212,7 +5212,7 @@ describe('demo seed — groceries, recipes, meals and the fridge', () => {
     expect(today.some(e => e.slot === null)).toBe(true);
     const open = unloggedPlannedSlots(entries, today, todayKey);
     expect(open.length).toBeGreaterThan(0);
-    expect(describePlannedSlot(open[0])).toContain('·');
+    expect(describePlannedSlot(open[0])).toContain(': ');
   });
 
   it('seeds the daily task to review tomorrow\'s calendar', () => {

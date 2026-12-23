@@ -11,6 +11,7 @@ import { useSheetSubject } from '../hooks/useSheetSubject';
 import { usePlaceSuggestions } from '../hooks/usePlaceSuggestions';
 import { useColors } from '../theme/ThemeContext';
 import { spacing, radius, font, fontWeight, iconSize, interaction, type Colors } from '../theme';
+import { fieldLabel } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { alertPermissionOff } from '../utils/permissionAlert';
 import { requestLocationPermission } from '../utils/weatherLocation';
@@ -181,7 +182,7 @@ export function SavedPlaceSheet({ visible, subject: liveSubject, places, onSave,
         <SheetHeaderButton label={BUTTON_LABEL.save} onPress={save} disabled={nameTaken} />
       </View>
       <View style={styles.body}>
-        <Text style={styles.fieldLabel}>NAME</Text>
+        <Text style={styles.fieldLabel}>Name</Text>
         <TextField
           style={styles.input}
           value={name}
@@ -193,7 +194,7 @@ export function SavedPlaceSheet({ visible, subject: liveSubject, places, onSave,
           accessibilityLabel="Place name"
         />
         {nameTaken && <FieldError>Another saved place has that name.</FieldError>}
-        <Text style={[styles.fieldLabel, styles.fieldLabelSpaced]}>ADDRESS</Text>
+        <Text style={[styles.fieldLabel, styles.fieldLabelSpaced]}>Address</Text>
         <PlaceAddressField
           text={text}
           onChangeText={setText}
@@ -311,7 +312,7 @@ export function SavedEventSheet({ visible, subject: liveSubject, events, onSave,
         <SheetHeaderButton label={BUTTON_LABEL.save} onPress={save} disabled={titleTaken} />
       </View>
       <View style={styles.body}>
-        <Text style={styles.fieldLabel}>TITLE</Text>
+        <Text style={styles.fieldLabel}>Title</Text>
         <TextField
           style={styles.input}
           value={title}
@@ -323,7 +324,7 @@ export function SavedEventSheet({ visible, subject: liveSubject, events, onSave,
           accessibilityLabel="Event title"
         />
         {titleTaken && <FieldError>Another favorite event has that title.</FieldError>}
-        <Text style={[styles.fieldLabel, styles.fieldLabelSpaced]}>LOCATION</Text>
+        <Text style={[styles.fieldLabel, styles.fieldLabelSpaced]}>Location</Text>
         <PlaceAddressField
           text={location}
           onChangeText={setLocation}
@@ -332,7 +333,7 @@ export function SavedEventSheet({ visible, subject: liveSubject, events, onSave,
           placeholder="Optional"
           accessibilityLabel="Event location"
         />
-        <Text style={[styles.fieldLabel, styles.fieldLabelSpaced]}>LENGTH</Text>
+        <Text style={[styles.fieldLabel, styles.fieldLabelSpaced]}>Length</Text>
         <CountStepper
           value={length}
           onChange={setLength}
@@ -345,7 +346,7 @@ export function SavedEventSheet({ visible, subject: liveSubject, events, onSave,
           format={n => (n < 60 ? `${n} min` : n % 60 === 0 ? `${n / 60} hr` : `${Math.floor(n / 60)} hr ${n % 60} min`)}
           label="Event length"
         />
-        <Text style={[styles.fieldLabel, styles.fieldLabelSpaced]}>ALERT</Text>
+        <Text style={[styles.fieldLabel, styles.fieldLabelSpaced]}>Alert</Text>
         <MinutesSegments
           presets={alertPresets}
           value={alert === NO_ALERT ? null : alert}
@@ -369,9 +370,9 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   headerTitle: { color: colors.text, fontSize: font.md, fontWeight: fontWeight.semibold },
   body: { padding: spacing.md },
   fieldLabel: {
-    color: colors.textSecondary, fontSize: font.xs, fontWeight: fontWeight.semibold,
-    textTransform: 'uppercase', letterSpacing: 0.8,
-    paddingHorizontal: spacing.xs, marginBottom: spacing.sm,
+    ...fieldLabel(colors),
+    paddingHorizontal: spacing.xs,
+    marginBottom: spacing.sm,
   },
   fieldLabelSpaced: { marginTop: spacing.lg },
   input: {

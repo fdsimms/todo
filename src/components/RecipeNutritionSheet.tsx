@@ -7,6 +7,7 @@ import { useGroceryStore } from '../store/useGroceryStore';
 import { useRecipeStore } from '../store/useRecipeStore';
 import { useColors } from '../theme/ThemeContext';
 import { spacing, radius, font, fontWeight, iconSize, interaction, type Colors } from '../theme';
+import { fieldLabel, sheetHead } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { addCustomPortion, NUTRIENT_LABEL } from '../utils/foodNutrition';
 import { unfixableQuantityReason, weighableLine, type LineWeighing } from '../utils/ingredientGrams';
@@ -460,7 +461,7 @@ export function RecipeNutritionSheet({ visible, reading, recipeId, recipeName, s
       {figures ? (
         <>
           <Text style={styles.groupLabel}>
-            {figures.perServing ? 'PER SERVING' : 'WHOLE RECIPE'}
+            {figures.perServing ? 'Per serving' : 'Whole recipe'}
           </Text>
           <View style={styles.card}>
             {NUTRIENT_KEYS.filter(key => figures.amounts[key] !== undefined).map(key => (
@@ -492,7 +493,7 @@ export function RecipeNutritionSheet({ visible, reading, recipeId, recipeName, s
                       per serving whenever the recipe says how many it makes,
                       and the model is asked for the whole dish: unlabeled,
                       a four-serving stew's estimate read as one bowl. */}
-                  <Text style={styles.estimateLabel}>WHOLE RECIPE, ESTIMATED</Text>
+                  <Text style={styles.estimateLabel}>Whole recipe, estimated</Text>
                   {NUTRIENT_KEYS.filter(key => shownEstimate.amounts[key] !== undefined).map(key => (
                     <View key={key} style={styles.nutrientRow}>
                       <Text style={styles.nutrientLabel}>{NUTRIENT_LABEL[key].label}</Text>
@@ -578,7 +579,7 @@ export function RecipeNutritionSheet({ visible, reading, recipeId, recipeName, s
 
       {covered.length > 0 && (
         <>
-          <Text style={styles.groupLabel}>COUNTED</Text>
+          <Text style={styles.groupLabel}>Counted</Text>
           <View style={styles.card}>
             {covered.map(({ line, contribution }, index) => {
               const expanded = expandedId === line.id;
@@ -645,7 +646,7 @@ export function RecipeNutritionSheet({ visible, reading, recipeId, recipeName, s
 
       {fillable.length > 0 && (
         <>
-          <Text style={styles.groupLabel}>NOT COUNTED</Text>
+          <Text style={styles.groupLabel}>Not counted</Text>
           <View style={styles.card}>
             {fillable.map(({ line, weighing, unfixable }, index) => (
               <View key={line.id} style={[styles.gapRow, index > 0 && styles.gapRowRuled]}>
@@ -743,7 +744,7 @@ export function RecipeNutritionSheet({ visible, reading, recipeId, recipeName, s
 
       {gaps.unmatched.length > 0 && (
         <>
-          <Text style={styles.groupLabel}>NOT IN YOUR CATALOG</Text>
+          <Text style={styles.groupLabel}>Not in your catalog</Text>
           <View style={styles.card}>
             {gaps.unmatched.map((line, index) => (
               <View key={line.id} style={[styles.gapRow, index > 0 && styles.gapRowRuled]}>
@@ -778,7 +779,7 @@ export function RecipeNutritionSheet({ visible, reading, recipeId, recipeName, s
 
       {excluded.length > 0 && (
         <>
-          <Text style={styles.groupLabel}>LEFT OUT</Text>
+          <Text style={styles.groupLabel}>Left out</Text>
           <View style={styles.card}>
             {excluded.map((line, index) => (
               <View key={line.id} style={[styles.gapRow, index > 0 && styles.gapRowRuled]}>
@@ -835,14 +836,10 @@ function makeStyles(colors: Colors) {
       marginHorizontal: spacing.xs,
     },
     groupLabel: {
-      fontSize: font.xs,
-      fontWeight: fontWeight.semibold,
-      letterSpacing: 0.8,
-      color: colors.textSecondary,
-      marginTop: spacing.md,
-      marginBottom: spacing.xs,
-      marginHorizontal: spacing.xs,
-    },
+    ...sheetHead(colors),
+    marginTop: spacing.md,
+    marginBottom: spacing.xs,
+  },
     card: {
       backgroundColor: colors.bgSecondary,
       borderRadius: radius.md,
@@ -860,13 +857,7 @@ function makeStyles(colors: Colors) {
     emptyTotal: { fontSize: font.sm, color: colors.textSecondary, lineHeight: 18 },
     estimateBlock: { marginTop: spacing.md },
     // `groupLabel`'s treatment, without the side inset it takes outside a card.
-    estimateLabel: {
-      fontSize: font.xs,
-      fontWeight: fontWeight.semibold,
-      letterSpacing: 0.8,
-      color: colors.textSecondary,
-      marginBottom: spacing.xs,
-    },
+    estimateLabel: { ...fieldLabel(colors), marginBottom: spacing.xs },
     countedRow: { paddingVertical: spacing.xs },
     countedHeader: {
       flexDirection: 'row',

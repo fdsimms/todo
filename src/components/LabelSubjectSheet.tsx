@@ -5,6 +5,7 @@ import { SheetHeaderButton } from './SheetHeaderButton';
 import { TextField } from './TextField';
 import { useColors } from '../theme/ThemeContext';
 import { font, fontWeight, radius, spacing, type Colors } from '../theme';
+import { fieldLabel } from '../theme/textStyles';
 import { describeProduct } from '../utils/groceryProduct';
 import { haptics } from '../utils/haptics';
 import { BUTTON_LABEL } from '../copy/shared';
@@ -117,7 +118,6 @@ export function LabelSubjectSheet({ visible, initialName, onNext, onClose, typed
             onPress={next}
             minWidth={88}
             disabled={!trimmedName}
-            style={styles.headerRight}
           />
         </View>
         <Text style={styles.hint}>
@@ -191,7 +191,6 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     fontSize: font.lg,
     fontWeight: fontWeight.semibold,
   },
-  headerRight: { textAlign: 'right' },
   hint: {
     color: colors.textSecondary,
     fontSize: font.xs,
@@ -201,11 +200,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   },
   body: { paddingHorizontal: spacing.md },
   label: {
-    color: colors.textSecondary,
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
+    ...fieldLabel(colors),
     paddingTop: spacing.md,
     paddingBottom: spacing.xsm,
   },
@@ -229,8 +224,6 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     color: colors.textSecondary,
     fontSize: font.xxs,
     fontWeight: fontWeight.semibold,
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
   },
   previewText: { color: colors.text, fontSize: font.sm },
 });

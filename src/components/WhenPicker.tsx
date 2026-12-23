@@ -27,6 +27,7 @@ import { isSameDay } from 'date-fns/isSameDay';
 import { format } from 'date-fns/format';
 import { useColors, useTheme } from '../theme/ThemeContext';
 import { spacing, radius, font, fontWeight, border, interaction, animation, type Colors, textScale } from '../theme';
+import { sheetHead } from '../theme/textStyles';
 import { AnimatedText } from '../theme/AppFont';
 import { haptics } from '../utils/haptics';
 import {
@@ -687,7 +688,7 @@ export function WhenPicker({
           <View style={styles.header}>
             <SheetHeaderButton label={BUTTON_LABEL.cancel} role="cancel" onPress={cancel} minWidth={28} />
             <Text style={styles.headerTitle}>{title}</Text>
-            <SheetHeaderButton label={BUTTON_LABEL.save} onPress={handleSave} style={styles.headerSaveText} />
+            <SheetHeaderButton label={BUTTON_LABEL.save} onPress={handleSave} />
           </View>
 
           <ScrollView style={styles.body} bounces={false} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
@@ -1116,18 +1117,7 @@ const makeStyles = (colors: Colors, windowWidth: number, windowHeight: number) =
   },
   // Right-aligned inside its own min width so the title stays centered when
   // "Save" is wider than "Cancel".
-  headerSaveText: {
-    minWidth: 28,
-    textAlign: 'right',
-  },
-  sectionLabel: {
-    color: colors.textSecondary,
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    textTransform: 'uppercase',
-    letterSpacing: 0.8,
-    marginBottom: spacing.xs + 2,
-  },
+  sectionLabel: { ...sheetHead(colors), marginBottom: spacing.xs + 2 },
   nlSection: {
     marginHorizontal: spacing.md,
   },

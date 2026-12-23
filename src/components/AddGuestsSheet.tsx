@@ -4,7 +4,8 @@ import { SheetModal } from './SheetModal';
 import { SheetHeader } from './SheetHeader';
 import { SheetHeaderButton } from './SheetHeaderButton';
 import { useColors } from '../theme/ThemeContext';
-import { spacing, radius, font, fontWeight, type Colors } from '../theme';
+import { spacing, radius, font, type Colors } from '../theme';
+import { fieldLabel } from '../theme/textStyles';
 import { parseGuestNames } from '../utils/rsvp';
 import { RSVP_OPTIONS, parseDeliverableOptions } from '../utils/deliverables';
 import { haptics } from '../utils/haptics';
@@ -110,14 +111,7 @@ export function AddGuestsSheet({ visible, onClose, onAdd }: Props) {
 const makeStyles = (colors: Colors) => StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   body: { padding: spacing.md, gap: spacing.sm },
-  label: {
-    color: colors.textSecondary,
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
-    marginTop: spacing.sm,
-  },
+  label: { ...fieldLabel(colors), marginTop: spacing.sm },
   input: {
     backgroundColor: colors.bgSecondary,
     borderRadius: radius.md,

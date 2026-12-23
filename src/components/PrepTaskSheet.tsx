@@ -4,8 +4,8 @@ import type { RecipePrepTask } from '../types';
 import { TITLE_MAX_LENGTH } from '../types';
 import { useRecipeStore } from '../store/useRecipeStore';
 import { useColors } from '../theme/ThemeContext';
-import { spacing, radius, font, fontWeight, type Colors } from '../theme';
-import { fieldWell } from '../theme/textStyles';
+import { spacing, radius, font, type Colors } from '../theme';
+import { fieldWell, sheetHead } from '../theme/textStyles';
 import { formatOffsetLabel, formatMinutesOffset } from '../utils/templateUtils';
 import { PREP_OFFSET_MIN, PREP_OFFSET_MAX } from '../utils/recipeUtils';
 import { CountStepper } from './CountStepper';
@@ -175,13 +175,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     paddingVertical: spacing.md,
     gap: spacing.sm,
   },
-  groupLabel: {
-    color: colors.textSecondary,
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
-  },
+  groupLabel: { ...sheetHead(colors) },
   // The card is bgSecondary, so the field steps up to bgTertiary.
   well: { ...fieldWell(colors), marginTop: spacing.xs },
   input: { flex: 1, color: colors.text, fontSize: font.md, padding: 0, minHeight: 44 },

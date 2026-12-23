@@ -8,6 +8,7 @@ import { InlineAction } from './InlineAction';
 import { HelpText } from './HelpText';
 import { useColors } from '../theme/ThemeContext';
 import { spacing, radius, font, fontWeight, iconSize, interaction, type Colors } from '../theme';
+import { fieldLabel } from '../theme/textStyles';
 import { useAlarmStore } from '../store/useAlarmStore';
 import { useDemoStore } from '../store/useDemoStore';
 import { BUILT_IN_SOUNDS, DEFAULT_SOUND_LABEL, SOUND_IMPORT_FAILED, customSoundRef } from '../utils/alarmSounds';
@@ -198,8 +199,10 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   body: { padding: spacing.md, paddingBottom: spacing.lg },
   group: { borderRadius: radius.md, backgroundColor: colors.bgTertiary },
   label: {
-    color: colors.textSecondary, fontSize: font.xs, fontWeight: fontWeight.semibold,
-    letterSpacing: 0.8, textTransform: 'uppercase', marginTop: spacing.md, marginBottom: spacing.sm, marginLeft: spacing.xs,
+    ...fieldLabel(colors),
+    marginTop: spacing.md,
+    marginBottom: spacing.sm,
+    marginLeft: spacing.xs,
   },
   row: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.smd,

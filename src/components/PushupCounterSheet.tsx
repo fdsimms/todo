@@ -13,7 +13,7 @@ import {
   isProximitySupported,
 } from 'todo-proximity-bridge';
 import { useColors } from '../theme/ThemeContext';
-import { type Colors, animation, font, fontWeight, iconSize, interaction, lineHeight, radius, spacing } from '../theme';
+import { type Colors, animation, border, font, fontWeight, iconSize, interaction, lineHeight, radius, spacing } from '../theme';
 import { SheetModal } from './SheetModal';
 import { SheetHeader } from './SheetHeader';
 import { SheetHeaderButton } from './SheetHeaderButton';
@@ -360,7 +360,7 @@ export function PushupCounterSheet({
           <Svg width={RING_SIZE} height={RING_SIZE}>
             <Circle
               cx={RING_SIZE / 2} cy={RING_SIZE / 2} r={RING_RADIUS}
-              fill="none" stroke={colors.done} strokeWidth={RING_STROKE}
+              fill="none" stroke={colors.doneMark} strokeWidth={RING_STROKE}
             />
           </Svg>
         </Animated.View>
@@ -598,6 +598,8 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     borderRadius: 20,
     borderCurve: 'continuous',
     backgroundColor: colors.done,
+    borderWidth: border.sm,
+    borderColor: colors.doneEdge,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: spacing.sm,

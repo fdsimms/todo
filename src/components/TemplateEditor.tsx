@@ -15,7 +15,8 @@ import { useSettingsStore } from '../store/useSettingsStore';
 import { useTaskStore } from '../store/useTaskStore';
 import { useShallow } from 'zustand/react/shallow';
 import { useColors } from '../theme/ThemeContext';
-import { spacing, radius, font, fontWeight, interaction, type Colors } from '../theme';
+import { spacing, radius, font, lineHeight, fontWeight, interaction, type Colors } from '../theme';
+import { editorTitle, fieldLabel, rowRun, sectionHead } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { animateLayout } from '../utils/layoutAnimation';
 import { confirmDelete } from '../utils/confirmDelete';
@@ -172,7 +173,6 @@ export function TemplateEditor({ visible, template: liveTemplate, onClose }: Pro
       header={
         <SheetHeader
           bare
-          title="Edit template"
           left={<SheetHeaderButton label={BUTTON_LABEL.done} onPress={saveAndClose} minWidth={40} />}
           right={
             <HoverTouchable
@@ -398,7 +398,7 @@ export function TemplateEditor({ visible, template: liveTemplate, onClose }: Pro
 
           {(schedule?.frequency === 'monthly' || schedule?.frequency === 'yearly') && (
             <View style={styles.scheduleControl}>
-              <Text style={styles.scheduleLabel}>DAY OF THE MONTH</Text>
+              <Text style={styles.scheduleLabel}>Day of the month</Text>
               <CountStepper
                 value={schedule.monthDay}
                 onChange={next => setScheduleDraft({ ...schedule, monthDay: next ?? 1 })}
@@ -443,7 +443,7 @@ export function TemplateEditor({ visible, template: liveTemplate, onClose }: Pro
               )}
 
               <View style={styles.scheduleControl}>
-                <Text style={styles.scheduleLabel}>RUN LENGTH</Text>
+                <Text style={styles.scheduleLabel}>Run length</Text>
                 <CountStepper
                   value={schedule.anchorSpanDays}
                   onChange={anchorSpanDays => setScheduleDraft({ ...schedule, anchorSpanDays })}
@@ -475,7 +475,7 @@ export function TemplateEditor({ visible, template: liveTemplate, onClose }: Pro
           same distinction the detail screen's item list makes, and the reason
           these save as you go while the fields above save on Done. */}
       <View style={[styles.sectionCard, styles.questionsCard]}>
-        <Text style={styles.questionsLabel}>QUESTIONS</Text>
+        <Text style={styles.questionsLabel}>Questions</Text>
         <Text style={styles.containerNote}>
           Asked when you apply this template. An answer fills the blank of the same name in item
           titles, and items can be included only for certain answers.
@@ -592,15 +592,10 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     gap: spacing.md,
   },
   titleInput: {
-    color: colors.text,
-    fontSize: font.xl,
-    fontWeight: fontWeight.semibold,
+    ...editorTitle(colors),
     paddingVertical: spacing.sm,
   },
-  sectionCard: {
-    backgroundColor: colors.bgSecondary,
-    borderRadius: radius.md,
-  },
+  sectionCard: { ...rowRun(spacing.md) },
   // The same option-row + toggle shape ProjectEditor and TaskEditor use for a
   // per-row switch. Restated here rather than shared, matching the ten files
   // that already carry it; pulling it into a primitive is its own change.
@@ -609,8 +604,8 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     paddingHorizontal: spacing.md, paddingVertical: 14,
   },
   optionContent: { flex: 1 },
-  optionLabel: { color: colors.text, fontSize: font.md },
-  optionHint: { color: colors.textTertiary, fontSize: font.xs, marginTop: spacing.xxs },
+  optionLabel: { color: colors.text, fontSize: font.lg },
+  optionHint: { color: colors.textSecondary, fontSize: font.sm, lineHeight: lineHeight.sm, marginTop: 1 },
   pillRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -648,13 +643,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     marginTop: spacing.md,
     marginBottom: spacing.md,
   },
-  scheduleLabel: {
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    color: colors.textSecondary,
-    letterSpacing: 0.8,
-    marginBottom: spacing.sm,
-  },
+  scheduleLabel: { ...fieldLabel(colors), marginBottom: spacing.sm },
   containerNote: {
     color: colors.textTertiary,
     fontSize: font.xs,
@@ -668,12 +657,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   newQuestionRow: {
     marginTop: spacing.md,
   },
-  questionsLabel: {
-    color: colors.textSecondary,
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    letterSpacing: 0.8,
-  },
+  questionsLabel: { ...sectionHead(colors) },
   questionRow: {
     flexDirection: 'row',
     alignItems: 'center',

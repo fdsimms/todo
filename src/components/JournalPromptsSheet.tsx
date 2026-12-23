@@ -61,7 +61,7 @@ export function JournalPromptsSheet({ visible, onClose }: Props) {
         <View style={styles.headerRow}>
           <View style={styles.headerSide} />
           <Text style={styles.heading}>Your prompts</Text>
-          <SheetHeaderButton label={BUTTON_LABEL.done} onPress={dismiss} minWidth={56} style={styles.headerRight} />
+          <SheetHeaderButton label={BUTTON_LABEL.done} onPress={dismiss} minWidth={56} />
         </View>
         <View style={styles.body}>
           <HelpText style={styles.hint}>
@@ -125,7 +125,6 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     fontSize: font.lg,
     fontWeight: fontWeight.semibold,
   },
-  headerRight: { textAlign: 'right' },
   body: { paddingHorizontal: spacing.md, paddingTop: spacing.md, gap: spacing.md },
   hint: { color: colors.textSecondary, fontSize: font.sm },
   list: { maxHeight: 220, backgroundColor: colors.bgSecondary, borderRadius: radius.md },

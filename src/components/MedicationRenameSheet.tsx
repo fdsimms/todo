@@ -8,7 +8,8 @@ import { SheetHeader } from './SheetHeader';
 import { SheetHeaderButton } from './SheetHeaderButton';
 import { TextField } from './TextField';
 import { useColors } from '../theme/ThemeContext';
-import { spacing, radius, font, fontWeight, type Colors } from '../theme';
+import { spacing, radius, font, type Colors } from '../theme';
+import { sheetHead } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { DOSE_UNITS, medicationKey } from '../utils/medicationLog';
 import { splitStrength } from '../utils/medicationRename';
@@ -121,7 +122,7 @@ export function MedicationRenameSheet({ visible, name, onClose, onRenamed }: Pro
       }
     >
       <View style={styles.card}>
-        <Text style={styles.groupLabel}>NAME</Text>
+        <Text style={styles.groupLabel}>Name</Text>
         <TextField
           style={styles.input}
           value={draft}
@@ -139,7 +140,7 @@ export function MedicationRenameSheet({ visible, name, onClose, onRenamed }: Pro
 
       {withoutAmount > 0 && (
         <View style={styles.card}>
-          <Text style={styles.groupLabel}>AMOUNT FOR DOSES WITHOUT ONE</Text>
+          <Text style={styles.groupLabel}>Amount for doses without one</Text>
           <Text style={styles.hint}>
             {`Optional. ${withoutAmount} ${withoutAmount === 1 ? 'dose has' : 'doses have'} no amount. `
               + 'Enter one to record it on those. Doses that already have an amount keep it.'}
@@ -186,13 +187,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     padding: spacing.md,
     marginBottom: spacing.md,
   },
-  groupLabel: {
-    color: colors.textSecondary,
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    letterSpacing: 0.8,
-    marginBottom: spacing.sm,
-  },
+  groupLabel: { ...sheetHead(colors), marginBottom: spacing.sm },
   hint: {
     color: colors.textTertiary,
     fontSize: font.xs,

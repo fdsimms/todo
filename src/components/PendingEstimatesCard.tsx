@@ -4,6 +4,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { format } from 'date-fns/format';
 import { useColors } from '../theme/ThemeContext';
 import { font, fontWeight, iconSize, radius, spacing, type Colors } from '../theme';
+import { fieldLabel } from '../theme/textStyles';
 import { MEAL_SLOT_LABELS } from '../types';
 import { usePendingEstimateStore } from '../store/usePendingEstimateStore';
 import { describePending, splitEstimateSummary, type PendingEstimate } from '../utils/estimateQueue';
@@ -100,9 +101,8 @@ export function PendingEstimatesCard({ onRefine }: Props) {
           <Text style={styles.name} numberOfLines={2}>
             {row.status === 'ready' && row.estimate ? row.estimate.label : row.description}
           </Text>
-          <Text style={styles.meta}>
-            {`${row.slot ? `${MEAL_SLOT_LABELS[row.slot]} · ` : ''}${format(new Date(row.atISO), `EEE, MMM d, ${timeToken}`)}`}
-          </Text>
+          {row.slot && <Text style={styles.meta}>{MEAL_SLOT_LABELS[row.slot]}</Text>}
+          <Text style={styles.meta}>{format(new Date(row.atISO), `EEE, MMM d, ${timeToken}`)}</Text>
 
           {row.status === 'waiting' && (
             <View style={styles.chip}>
@@ -196,13 +196,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     justifyContent: 'space-between',
     gap: spacing.sm,
   },
-  title: {
-    color: colors.textSecondary,
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
-  },
+  title: { ...fieldLabel(colors) },
   summary: { color: colors.textSecondary, fontSize: font.xs, marginTop: spacing.sm },
   help: { color: colors.textSecondary, fontSize: font.xs, marginTop: spacing.xs },
   row: {

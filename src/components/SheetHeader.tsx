@@ -5,7 +5,8 @@ import { useColors } from '../theme/ThemeContext';
 import { spacing, font, fontWeight, border, iconSize, type Colors } from '../theme';
 
 interface Props {
-  title: string;
+  /** Left out in an editor, where the name being edited is the title, set large under this row. */
+  title?: string;
   /**
    * A small glyph before the title — the sparkle every AI-generated sheet
    * ("Suggested tasks", "Import a recipe") puts beside its title, so the
@@ -65,7 +66,7 @@ export function SheetHeader({
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
 
-  const titleNode = (
+  const titleNode = title === undefined ? <View style={styles.noTitle} /> : (
     <Text
       style={[icon ? styles.titleWithIconText : styles.title, size === 'lg' && styles.titleLg]}
       numberOfLines={numberOfLines}
@@ -119,6 +120,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     fontWeight: fontWeight.semibold,
   },
   titleLg: { fontSize: font.lg },
+  noTitle: { flex: 1 },
   // The icon+title group centers itself as a whole (flex: 1 on the row, not
   // on the text inside it) — the text takes its natural width next to the
   // icon rather than re-centering within the leftover space on its own,

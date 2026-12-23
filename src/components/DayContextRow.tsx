@@ -2,12 +2,11 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { ContextRow } from '../types';
-import { useTheme } from '../theme/ThemeContext';
-import { spacing, radius, font, lineHeight, fontWeight, border, iconSize, interaction, checkboxRadius, type Colors } from '../theme';
+import { useColors } from '../theme/ThemeContext';
+import { spacing, radius, font, lineHeight, listRow, fontWeight, border, iconSize, interaction, checkboxRadius, type Colors } from '../theme';
 import { haptics } from '../utils/haptics';
 import { calendarCountText } from '../utils/mergeCalendarEvents';
 import { SpotlightScrim } from './SpotlightOverlay';
-import type { CardPosition } from '../utils/contextCards';
 import { CheckPop } from './CheckPop';
 import { PressableScale } from './PressableScale';
 import { HoverTouchable } from './HoverTouchable';
@@ -26,13 +25,6 @@ interface Props {
    */
   onMarkCooked?: () => void;
   /**
-   * Set on a readout (a calendar event) that sits in a run
-   * of them: the run is drawn as one card, with this row's corners and hairline
-   * taken from where it falls in it. Omit for a meal or a moved event, which
-   * stay their own cards (see `contextCards.ts`).
-   */
-  cardPosition?: CardPosition;
-  /**
    * Opens directions to an event's location. Set only for an event row that has
    * one; it is its own button beside the row's press target, not part of it.
    */
@@ -45,68 +37,29 @@ interface Props {
  * A row on Today that isn't a task — a calendar event, or a meal with no meal
  * task behind it (#1571).
  *
- * **It is styled as an ordinary task row, and the glyph is the only tell.**
- * Card surface, card margins, card shadow, `TaskItem`'s own paddings, a
- * full-strength title, and the caption carried as a meta chip under it exactly
- * where a task reports its category or its time. The one substitution is at the
- * leading edge: the checkbox is replaced, in the same 24pt column, by the
- * glyph of whichever source the row came from.
+ * **It is laid out as an ordinary task row, and the glyph is the only tell**:
+ * `TaskItem`'s own metrics (`listRow`), a full-strength title, and the caption
+ * under it where a task reports its time. At the leading edge the checkbox is
+ * replaced, in the same column, by the glyph of whichever source the row came
+ * from, so every title on the screen starts at the same x.
  *
- * This reverses the original treatment, which was deliberately card-less on the
- * grounds that a glance should separate what you can act on from what's merely
- * true about the day. In use that isn't what it did: a run of bare rows between
- * inset cards reads as a *different list* wedged into this one, and the seam is
- * loudest in exactly the section that has most of them (Meals). Blending in
- * costs the at-a-glance distinction and buys back one list.
+ * **A meal's glyph is a button, and it's drawn as one**: the fork and knife
+ * sits inside the checkbox's own box. An event's does not, and that split is
+ * the rule: the leading control says whether the row is yours to finish.
  *
- * **A meal's glyph is a button, and it's drawn as one** — the fork and knife
- * sits inside a rounded box borrowed from the checkbox (`checkboxRadius`,
- * `border.md`, `controlBorder`; see GLYPH_BOX_SIZE for the one number that
- * differs) in the column the checkbox would have used. An event's does not, and
- * that split is the rule: the leading control says whether the row is yours to
- * finish.
- * The row used to state flatly that nothing here was actionable, which was true
- * of an event and never really true of a meal — a leftover or a takeaway
- * planned for tonight is a thing you do, and the only place to tick it off was
- * the Meal plan screen. A bare glyph is not something anyone taps, so the
- * border is what makes the capability findable rather than a secret.
+ * **It carries no `SelectionDot`**, which is what makes it inert during a bulk
+ * edit: every *eligible* row grows an empty ring the moment selection starts,
+ * so a row without one is already saying it isn't part of this.
  *
- * Two things that predate this and still hold:
- *
- * - **The icon sits *in* the checkbox column rather than beside it** (hence the
- *   left margin matching a card's own), so every title on the screen starts at
- *   the same x. Getting that wrong is what made the first mock read as two
- *   lists interleaved — and it matters more now, not less, since the card no
- *   longer signals which kind of row this is.
- * - **It carries no `SelectionDot`**, which is what makes it inert during a
- *   bulk edit: that control's design is that every *eligible* row grows an
- *   empty ring the moment selection starts, so a row without one is already
- *   saying it isn't part of this. Nothing else had to learn about these rows —
- *   `useTaskSelection` is keyed by task id, and `PaintSelection`'s registry
- *   only ever holds rows that registered themselves. A tickable glyph doesn't
- *   change that: ticking one meal is not being selected for a bulk edit, and
- *   Today's bulk bar acts on tasks.
- *
- * **A run of readouts is one card, though** (`cardPosition`): events are drawn
- * as a single card with hairlines between them, the same width as a task card,
- * so a day's calendar reads as one block rather than as N things to do. Only rows with no action join (`contextCards.ts` holds that
- * line); a meal's tick and a moved event's offer stay on their own cards.
- *
- * The card is a plain `View` with **two touchables side by side** rather than
- * one wrapping the other, copied from `TaskItem` for its reason as much as its
- * look: a `TouchableOpacity` is `accessible` by default, so a nested button is
- * swallowed into the parent's label and VoiceOver never offers it. The leading
- * gutter belongs to the glyph (its `hitSlop` reaches the card edge) and the
- * content drops its own left slop so it can't win that back — later sibling,
- * so hit-testing reaches it first.
- *
- * The one alternative still rejected is a **quiet card** — card surface at
- * reduced opacity, or on a dimmer background. That reads as a disabled or
- * already-completed task, which is a worse thing to be mistaken for than a
- * plain one. If these need to recede again, it isn't by half-drawing the card.
+ * The row is a plain `View` with **touchables side by side** rather than one
+ * wrapping the other: a `TouchableOpacity` is `accessible` by default, so a
+ * nested button is swallowed into the parent's label and VoiceOver never offers
+ * it. The leading gutter belongs to the glyph and the content drops its own
+ * left slop so it can't win that back (later sibling, so hit-testing reaches it
+ * first).
  */
-export function DayContextRow({ row, onPress, onMarkCooked, cardPosition, onDirections, onJoinCall }: Props) {
-  const { colors, shadows } = useTheme();
+export function DayContextRow({ row, onPress, onMarkCooked, onDirections, onJoinCall }: Props) {
+  const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
 
   // A cooked meal leaves Today, and it used to leave on the tap itself, so the
@@ -154,7 +107,7 @@ export function DayContextRow({ row, onPress, onMarkCooked, cardPosition, onDire
     >
       <View>
         <CheckPop checked={marked} style={styles.glyphBox} checkedStyle={styles.glyphBoxDone} popScale={1.35}>
-          <Ionicons name="checkmark" size={GLYPH_SIZE} color={colors.onDone} />
+          <Ionicons name="checkmark-sharp" size={18} color={colors.doneMark} />
         </CheckPop>
         {!marked && (
           <View pointerEvents="none" style={styles.glyphOver}>
@@ -165,7 +118,7 @@ export function DayContextRow({ row, onPress, onMarkCooked, cardPosition, onDire
     </HoverTouchable>
   ) : (
     <View style={styles.slot}>
-      <Ionicons name={glyphName} size={iconSize.sm} color={colors.textTertiary} />
+      <Ionicons name={glyphName} size={22} color={colors.textSecondary} />
     </View>
   );
 
@@ -188,7 +141,7 @@ export function DayContextRow({ row, onPress, onMarkCooked, cardPosition, onDire
           <Ionicons
             name="time-outline"
             size={iconSize.xs}
-            color={row.now ? colors.accent : colors.textTertiary}
+            color={row.now ? colors.accent : colors.textSecondary}
           />
           <Text style={[styles.caption, row.now && styles.captionNow]} numberOfLines={1}>
             {row.caption}
@@ -210,7 +163,7 @@ export function DayContextRow({ row, onPress, onMarkCooked, cardPosition, onDire
             how many rather than naming whichever copy stands for them. */}
         {row.calendarCount ? (
           <View style={styles.metaChip}>
-            <Ionicons name="calendar-outline" size={iconSize.xs} color={colors.textTertiary} />
+            <Ionicons name="calendar-outline" size={iconSize.xs} color={colors.textSecondary} />
             <Text style={[styles.caption, styles.captionShrink]} numberOfLines={1}>
               {calendarCountText(row.calendarCount)}
             </Text>
@@ -234,7 +187,7 @@ export function DayContextRow({ row, onPress, onMarkCooked, cardPosition, onDire
       {row.location && (
         <View style={styles.metaRow}>
           <View style={styles.metaChip}>
-            <Ionicons name="location-outline" size={iconSize.xs} color={colors.textTertiary} />
+            <Ionicons name="location-outline" size={iconSize.xs} color={colors.textSecondary} />
             <Text style={[styles.caption, styles.captionShrink]} numberOfLines={1}>{row.location}</Text>
           </View>
           {row.travelNote ? (
@@ -245,27 +198,6 @@ export function DayContextRow({ row, onPress, onMarkCooked, cardPosition, onDire
     </>
   );
 
-  // Corners and margins for a row inside a joined card. The ends keep the
-  // single row's rounding and the half-step margin; everything between is
-  // square and butted against its neighbours.
-  const roundTop = cardPosition === undefined || cardPosition === 'single' || cardPosition === 'first';
-  const roundBottom = cardPosition === undefined || cardPosition === 'single' || cardPosition === 'last';
-  const joinedShape = cardPosition === undefined || cardPosition === 'single' ? null : {
-    marginTop: roundTop ? spacing.xxs : 0,
-    marginBottom: roundBottom ? spacing.xxs : 0,
-    borderTopLeftRadius: roundTop ? radius.md : 0,
-    borderTopRightRadius: roundTop ? radius.md : 0,
-    borderBottomLeftRadius: roundBottom ? radius.md : 0,
-    borderBottomRightRadius: roundBottom ? radius.md : 0,
-  };
-  const clipShape = joinedShape && {
-    borderTopLeftRadius: joinedShape.borderTopLeftRadius,
-    borderTopRightRadius: joinedShape.borderTopRightRadius,
-    borderBottomLeftRadius: joinedShape.borderBottomLeftRadius,
-    borderBottomRightRadius: joinedShape.borderBottomRightRadius,
-  };
-  const separated = cardPosition === 'middle' || cardPosition === 'last';
-
   // A blank event row held while the calendar read is under way on a cold
   // launch (ContextRow.placeholder). Built from the same Text lines a real
   // event row draws, with the text made invisible and a bar laid in each, so
@@ -273,12 +205,10 @@ export function DayContextRow({ row, onPress, onMarkCooked, cardPosition, onDire
   if (row.placeholder) {
     return (
       <View
-        style={[styles.card, joinedShape, shadows.card]}
+        style={styles.row}
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
       >
-        <View style={[styles.clip, clipShape]}>
-          <View style={[styles.row, separated && styles.rowSeparated]}>
             <View style={styles.slot}>
               <View style={styles.placeholderGlyph} />
             </View>
@@ -300,18 +230,12 @@ export function DayContextRow({ row, onPress, onMarkCooked, cardPosition, onDire
                 </View>
               )}
             </View>
-          </View>
-        </View>
       </View>
     );
   }
 
   return (
-    <View style={[styles.card, joinedShape, shadows.card]}>
-      {/* Separate from `card`: overflow hidden there would clip the card
-          shadow on iOS (same split TaskItem's itemWrapper/cardClip make). */}
-      <View style={[styles.clip, clipShape]}>
-        <View style={[styles.row, separated && styles.rowSeparated]}>
+        <View style={styles.row}>
           {leading}
           {onPress ? (
             <TouchableOpacity
@@ -362,97 +286,56 @@ export function DayContextRow({ row, onPress, onMarkCooked, cardPosition, onDire
               )}
             </View>
           )}
-        </View>
         {/* Same scrim TaskItem draws over itself while another row is
             spotlighted (focus session, expanded row). This row never
             expands, so unlike TaskItem it has no isSpotlighted case to
             skip. */}
         <SpotlightScrim />
       </View>
-    </View>
   );
 }
 
-/**
- * The tickable glyph's box, and the glyph inside it.
- *
- * 22 rather than TaskItem's 20, and the glyph well under `iconSize.sm`: a
- * checkbox is empty, and `restaurant-outline` is a detailed glyph that closes
- * up against a border it's within 2pt of — at 20/16 the fork and knife is a
- * smudge. 22 is the largest box the 24pt column takes and still reads as the
- * checkbox's sibling rather than as something louder than the tasks around it;
- * 13 is what leaves even clearance inside it. Both are literals for the reason
- * TaskItem's own in-box glyphs are (12pt checkmark in a 20pt circle) — a size
- * chosen against one specific box isn't a scale step.
- */
-const GLYPH_BOX_SIZE = 22;
-const GLYPH_SIZE = 13;
+// The meal glyph inside the checkbox's box: `restaurant-outline` is detailed and
+// closes up against a border it sits near.
+const GLYPH_SIZE = 15;
 /** How long a cooked meal's check shows before the row leaves: the pop, then a beat. */
 const MARK_COOKED_BEAT_MS = 420;
 
-// Every number below is TaskItem's, and that's the point — they're duplicated
-// rather than exported because this row is *shaped like* a task rather than
-// built from one, and a shared style object would be the first step towards
-// giving it the rest of TaskItem's behaviour.
 const makeStyles = (colors: Colors) => StyleSheet.create({
-  // TaskItem.itemWrapper. No cardClip counterpart: nothing here slides sideways
-  // over a swipe panel, so there is nothing to clip and the radius can sit on
-  // the card itself.
-  card: {
-    marginHorizontal: spacing.md,
-    marginVertical: spacing.xxs,
-    borderRadius: radius.md,
-    backgroundColor: colors.bgSecondary,
-  },
-  // TaskItem.cardClip — rounds the scrim to the card's corners without
-  // clipping the shadow drawn on `card` itself.
-  clip: {
-    borderRadius: radius.md,
-    overflow: 'hidden',
-  },
-  // TaskItem.row.
+  // TaskItem.row, with its checkbox column (`slot`).
   row: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    paddingVertical: 10,
-    paddingRight: spacing.md,
-  },
-  // The hairline between two rows of a joined card.
-  rowSeparated: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.separator,
+    alignItems: 'flex-start',
+    gap: listRow.gap,
+    paddingVertical: listRow.padY,
+    paddingHorizontal: spacing.md,
+    backgroundColor: colors.bg,
   },
   actions: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-    marginLeft: spacing.xs,
+    minHeight: listRow.line,
   },
   startsIn: {
     color: colors.accentText,
-    fontSize: font.xs,
-    lineHeight: lineHeight.xs,
+    fontSize: font.smd,
+    lineHeight: listRow.line,
     fontWeight: fontWeight.semibold,
   },
-  // Matches a task row's checkbox column exactly — spacing.md of card padding
-  // plus the 24pt box — so every title on the list starts at the same x. This
-  // is now the only thing telling these rows apart from their neighbours, so
-  // it's also the only place the difference is allowed to show.
   slot: {
-    width: 24,
-    marginLeft: spacing.md,
+    width: listRow.checkbox,
+    height: listRow.line,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  // TaskItem.circle, minus the states a checkbox has and this doesn't: there is
-  // no half-done meal, and a cooked one leaves the list rather than filling in.
+  // TaskItem.circle, minus the states a checkbox has and this doesn't.
   glyphBox: {
-    width: GLYPH_BOX_SIZE,
-    height: GLYPH_BOX_SIZE,
-    borderRadius: checkboxRadius(GLYPH_BOX_SIZE),
+    width: listRow.checkbox,
+    height: listRow.checkbox,
+    borderRadius: checkboxRadius(listRow.checkbox),
     borderCurve: 'continuous',
-    borderWidth: border.md,
+    borderWidth: border.lg,
     borderColor: colors.controlBorder,
     alignItems: 'center',
     justifyContent: 'center',
@@ -460,7 +343,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   // A tick on the box before a cooked meal leaves (see markCooked).
   glyphBoxDone: {
     backgroundColor: colors.done,
-    borderColor: colors.done,
+    borderColor: colors.doneEdge,
   },
   // The meal glyph, laid over CheckPop's box.
   glyphOver: {
@@ -475,18 +358,18 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   content: {
     flex: 1,
     gap: spacing.xxs,
+    paddingTop: (listRow.line - lineHeight.md) / 2,
   },
   title: {
     color: colors.text,
-    fontSize: font.md,
+    fontSize: font.lg,
     lineHeight: lineHeight.md,
-    fontWeight: fontWeight.regular,
+    fontWeight: fontWeight.medium,
   },
   // The one emphasis in the treatment, and only while an event is actually
-  // running — see ContextRow.now. Weight only: the title is already at full
-  // strength now that the row is a card, so the colour has nowhere left to go.
+  // running (see ContextRow.now).
   titleNow: {
-    fontWeight: fontWeight.medium,
+    fontWeight: fontWeight.bold,
   },
   metaRow: {
     flexDirection: 'row',
@@ -505,17 +388,17 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     borderRadius: radius.full,
   },
   caption: {
-    color: colors.textTertiary,
-    fontSize: font.xs,
-    lineHeight: lineHeight.xs,
+    color: colors.textSecondary,
+    fontSize: font.smd,
+    lineHeight: lineHeight.smd,
   },
   // A caption inside a shrinking chip must shrink too, or it paints over the
   // text beside it instead of truncating.
   captionShrink: { flexShrink: 1 },
   // Not shrinkable: the figure matters more than the end of a long address.
   travelNote: { flexShrink: 0 },
-  // The placeholder's parts: bgTertiary, the one surface a step brighter than
-  // the card, so it reads as space held rather than as content.
+  // The placeholder's parts: bgTertiary, a step off
+  // the page, so it reads as space held rather than as content.
   placeholderText: { color: 'transparent' },
   placeholderGlyph: {
     width: 18,

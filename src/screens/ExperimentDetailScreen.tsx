@@ -8,8 +8,9 @@ import { useExperimentStore } from '../store/useExperimentStore';
 import { useMilestoneStore } from '../store/useMilestoneStore';
 import { useMoodStore } from '../store/useMoodStore';
 import { useTaskStore } from '../store/useTaskStore';
-import { useColors } from '../theme/ThemeContext';
+import { useColors, useHeaderColors } from '../theme/ThemeContext';
 import { spacing, radius, font, fontWeight, iconSize, interaction, type Colors } from '../theme';
+import { sectionHead } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { dayKeyOf, dayKeyToDate, getCurrentDayStart, getLogicalToday } from '../utils/dateUtils';
 import { BUTTON_LABEL } from '../copy/shared';
@@ -76,6 +77,7 @@ export function ExperimentDetailScreen() {
   const insets = useSafeAreaInsets();
   const scrollTop = useListScrollToTop();
   const colors = useColors();
+  const onField = useHeaderColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
 
   const experiments = useExperimentStore(s => s.experiments);
@@ -204,7 +206,7 @@ export function ExperimentDetailScreen() {
             accessibilityRole="button"
             accessibilityLabel="Edit experiment"
           >
-            <Ionicons name="create-outline" size={iconSize.md} color={colors.textSecondary} />
+            <Ionicons name="create-outline" size={iconSize.md} color={onField.text} />
           </HoverTouchable>
         }
       />
@@ -217,7 +219,7 @@ export function ExperimentDetailScreen() {
       >
         {status === 'planned' && (
           <View style={styles.card}>
-            <Text style={styles.noteLabel}>PLANNED</Text>
+            <Text style={styles.noteLabel}>Planned</Text>
             <Text style={styles.pending}>
               Nothing is compared until it starts. Once it does, your mood and symptoms during it are
               compared with {experiment.days ? `the ${days(experiment.days)}` : 'the same number of days'} before the day you start it.
@@ -263,7 +265,7 @@ export function ExperimentDetailScreen() {
 
         {status === 'planned' ? (
           <>
-            <Text style={styles.sectionTitle}>WATCHING</Text>
+            <Text style={styles.sectionTitle}>Watching</Text>
             <View style={styles.card}>
               {experiment.symptoms.length === 0
                 ? <Text style={styles.pending}>No symptoms picked. Your mood is always compared.</Text>
@@ -271,7 +273,7 @@ export function ExperimentDetailScreen() {
             </View>
             {startTasks.length > 0 && (
               <>
-                <Text style={styles.sectionTitle}>STARTED BY</Text>
+                <Text style={styles.sectionTitle}>Started by</Text>
                 <View style={styles.card}>
                   {startTasks.map((t, i) => (
                     <View key={t.id} style={i > 0 ? styles.rowGap : undefined}>
@@ -309,7 +311,7 @@ export function ExperimentDetailScreen() {
               </HelpText>
             </View>
 
-            <Text style={styles.sectionTitle}>MOOD</Text>
+            <Text style={styles.sectionTitle}>Mood</Text>
             <View style={styles.card}>
               {result.mood ? (
                 <>
@@ -337,7 +339,7 @@ export function ExperimentDetailScreen() {
               )}
             </View>
 
-            <Text style={styles.sectionTitle}>SYMPTOMS</Text>
+            <Text style={styles.sectionTitle}>Symptoms</Text>
             <View style={styles.card}>
               {result.picked.length === 0 ? (
                 <Text style={styles.pending}>No symptoms picked to watch. Edit the experiment to pick some.</Text>
@@ -354,7 +356,7 @@ export function ExperimentDetailScreen() {
 
             {result.others.length > 0 && (
               <>
-                <Text style={styles.sectionTitle}>OTHER SYMPTOMS</Text>
+                <Text style={styles.sectionTitle}>Other symptoms</Text>
                 <View style={styles.card}>
                   {result.others.map(symptomBars)}
                   <Text style={styles.caption}>
@@ -369,7 +371,7 @@ export function ExperimentDetailScreen() {
 
         {changes.length > 0 && (
           <>
-            <Text style={styles.sectionTitle}>ALSO CHANGED IN THIS STRETCH</Text>
+            <Text style={styles.sectionTitle}>Also changed in this stretch</Text>
             <View style={styles.card}>
               {changes.map((change, i) => (
                 <View
@@ -429,13 +431,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   },
   statValue: { fontSize: font.lg, fontWeight: fontWeight.bold, color: colors.text },
   statLabel: { fontSize: font.xs, color: colors.textSecondary, marginTop: spacing.xxs, textAlign: 'center' },
-  sectionTitle: {
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    color: colors.textSecondary,
-    letterSpacing: 0.8,
-    marginBottom: spacing.sm,
-  },
+  sectionTitle: { ...sectionHead(colors), marginBottom: spacing.sm },
   card: {
     backgroundColor: colors.bgSecondary,
     borderRadius: radius.md,

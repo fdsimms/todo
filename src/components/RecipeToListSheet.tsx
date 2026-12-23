@@ -19,6 +19,7 @@ import {
   checkboxRadius,
   type Colors,
 } from '../theme';
+import { sheetHead } from '../theme/textStyles';
 import { trolleyStateFor } from '../utils/groceryLists';
 import { describePlanAdd, useGroceryStore, type PlannedRow } from '../store/useGroceryStore';
 import { useSettingsStore } from '../store/useSettingsStore';
@@ -918,13 +919,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     alignItems: 'center',
     gap: spacing.xs,
   },
-  sectionLabel: {
-    color: colors.textSecondary,
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
-  },
+  sectionLabel: { ...sheetHead(colors) },
   sectionHint: {
     color: colors.textTertiary,
     fontSize: font.xs,
@@ -935,11 +930,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   // RecipeDetailScreen.ingredientSectionHeader, the same idea for a
   // recipe's own ingredient sections.
   recipeGroupLabel: {
-    color: colors.textSecondary,
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
+    ...sheetHead(colors),
     paddingHorizontal: spacing.md,
     paddingTop: spacing.sm,
   },

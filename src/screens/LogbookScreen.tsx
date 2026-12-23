@@ -61,6 +61,7 @@ import { useSheetSubject } from '../hooks/useSheetSubject';
 import { useTextScale } from '../hooks/useTextScale';
 import { useColors } from '../theme/ThemeContext';
 import { spacing, font, fontWeight, lineHeight, radius, iconSize, border, checkboxRadius, animation, interaction, flattenOverlay, type Colors } from '../theme';
+import { sectionHead } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { confirmDelete } from '../utils/confirmDelete';
 import { animateLayout } from '../utils/layoutAnimation';
@@ -674,7 +675,6 @@ export function LogbookScreen() {
               {selectedCategory && (
                 <ActiveFilterPill
                   label={categoryChipItems.find(c => c.key === selectedCategory)?.label ?? selectedCategory}
-                  color={colors.accent}
                   onRemove={() => {
                     animateLayout();
                     setSelectedCategory(null);
@@ -697,7 +697,6 @@ export function LogbookScreen() {
               {selectedPerson && (
                 <ActiveFilterPill
                   label={peopleChipItems.find(p => p.key === selectedPerson)?.label ?? 'Person'}
-                  color={colors.accent}
                   onRemove={() => {
                     animateLayout();
                     setSelectedPerson(null);
@@ -707,7 +706,6 @@ export function LogbookScreen() {
               {selectedProject && (
                 <ActiveFilterPill
                   label={projectChipItems.find(p => p.key === selectedProject)?.label ?? 'Project'}
-                  color={colors.accent}
                   onRemove={() => {
                     animateLayout();
                     setSelectedProject(null);
@@ -1368,6 +1366,7 @@ const makeStyles = (colors: Colors, metrics: ReturnType<typeof logbookMetrics>) 
   // — the stacked-block rule in CLAUDE.md's design-system section.
   lensRow: {
     paddingHorizontal: spacing.md,
+    paddingTop: spacing.smd,
     paddingBottom: spacing.sm,
   },
   filterBarScroll: { flexGrow: 0, flexShrink: 0 },
@@ -1388,14 +1387,7 @@ const makeStyles = (colors: Colors, metrics: ReturnType<typeof logbookMetrics>) 
     paddingBottom: spacing.xs,
     backgroundColor: colors.bg,
   },
-  sectionHeaderText: {
-    color: colors.textSecondary,
-    fontSize: font.xs,
-    lineHeight: lineHeight.xs,
-    fontWeight: fontWeight.semibold,
-    textTransform: 'uppercase',
-    letterSpacing: 0.8,
-  },
+  sectionHeaderText: { ...sectionHead(colors) },
   sectionHeaderCount: {
     color: colors.textTertiary,
     fontSize: font.xs,
@@ -1453,7 +1445,7 @@ const makeStyles = (colors: Colors, metrics: ReturnType<typeof logbookMetrics>) 
   // behind this row mid-close-animation — see the note on `flattenOverlay`.
   // Flattened against `colors.bg` (not `bgSecondary`) since this row has no
   // card of its own and rests directly on the screen background.
-  rowSelected: { backgroundColor: flattenOverlay(colors.accent + '1A', colors.bg) },
+  rowSelected: { backgroundColor: flattenOverlay(colors.accentTint + '1A', colors.bg) },
   rowContent: { flex: 1 },
   taskTitle: {
     color: colors.textSecondary,

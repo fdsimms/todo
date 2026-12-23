@@ -84,7 +84,7 @@ export function RotationWeekSheet({ visible, task, onClose }: Props) {
           <View style={styles.headerRow}>
             <View style={styles.headerSide} />
             <Text style={styles.heading} numberOfLines={2}>{displayTitleFor(task)}</Text>
-            <SheetHeaderButton label={BUTTON_LABEL.done} onPress={dismiss} minWidth={56} style={styles.headerRight} />
+            <SheetHeaderButton label={BUTTON_LABEL.done} onPress={dismiss} minWidth={56} />
           </View>
           {/* Said in words as well as ticks, because a week finished short is
               a real and unremarkable outcome — a partial rotation closes out
@@ -131,7 +131,6 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     fontSize: font.lg,
     fontWeight: fontWeight.semibold,
   },
-  headerRight: { textAlign: 'right' },
   summary: {
     color: colors.textSecondary,
     fontSize: font.sm,

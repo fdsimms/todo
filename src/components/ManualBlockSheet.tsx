@@ -8,6 +8,7 @@ import { AppGroupChecklist } from './AppGroupChecklist';
 import { PressableScale } from './PressableScale';
 import { useColors } from '../theme/ThemeContext';
 import { font, fontWeight, radius, spacing, type Colors } from '../theme';
+import { fieldLabel } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import type { AppGroup } from '../utils/appGroups';
 import {
@@ -74,7 +75,7 @@ export function ManualBlockSheet({ visible, groups, initialIds, formatEnd, onClo
           right={<View style={styles.headerSpacer} />}
         />
         <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
-          <Text style={styles.label}>FOR HOW LONG</Text>
+          <Text style={styles.label}>For how long</Text>
           <MinutesSegments
             label="For how long"
             columns={3}
@@ -86,7 +87,7 @@ export function ManualBlockSheet({ visible, groups, initialIds, formatEnd, onClo
           />
           {pickGroups && (
             <>
-              <Text style={[styles.label, styles.labelSpaced]}>WHICH APPS</Text>
+              <Text style={[styles.label, styles.labelSpaced]}>Which apps</Text>
               <AppGroupChecklist groups={groups} selectedIds={selected} onToggle={toggle} />
             </>
           )}
@@ -113,13 +114,10 @@ function makeStyles(colors: Colors) {
     scrollContent: { padding: spacing.md },
     headerSpacer: { minWidth: 56 },
     label: {
-      marginLeft: spacing.xs,
-      marginBottom: spacing.sm,
-      color: colors.textSecondary,
-      fontSize: font.xs,
-      fontWeight: fontWeight.semibold,
-      letterSpacing: 0.8,
-    },
+    ...fieldLabel(colors),
+    marginLeft: spacing.xs,
+    marginBottom: spacing.sm,
+  },
     labelSpaced: { marginTop: spacing.md },
     summary: { marginTop: spacing.md, marginBottom: spacing.md, marginHorizontal: spacing.xs, color: colors.text, fontSize: font.md },
     start: {

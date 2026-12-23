@@ -5,7 +5,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { useColors } from '../theme/ThemeContext';
 import { border, font, fontWeight, iconSize, interaction, radius, spacing, type Colors } from '../theme';
-import { disclosureValue } from '../theme/textStyles';
+import { disclosureValue, fieldLabel } from '../theme/textStyles';
 import { confirmDelete } from '../utils/confirmDelete';
 import { haptics } from '../utils/haptics';
 import { animateLayout } from '../utils/layoutAnimation';
@@ -444,7 +444,7 @@ function makeStyles(colors: Colors) {
     noteWarn: { color: colors.orangeText },
     meta: { color: colors.textTertiary, fontSize: font.xs, marginTop: spacing.xxs },
     editor: { paddingHorizontal: spacing.md, paddingBottom: spacing.md, gap: spacing.xs },
-    editorLabel: { color: colors.textSecondary, fontSize: font.xs, fontWeight: fontWeight.semibold, textTransform: 'uppercase', letterSpacing: 0.8 },
+    editorLabel: { ...fieldLabel(colors) },
     editorLabelSpaced: { marginTop: spacing.sm },
     titleInput: {
       color: colors.text,

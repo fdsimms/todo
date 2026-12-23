@@ -5,6 +5,7 @@ import { format } from 'date-fns/format';
 import type { HolidayRule, RecurrenceType } from '../types';
 import { useColors } from '../theme/ThemeContext';
 import { border, font, fontWeight, iconSize, interaction, radius, spacing, type Colors } from '../theme';
+import { sheetHead } from '../theme/textStyles';
 import { ORDINAL_OPTIONS, MONTH_ABBREVIATIONS, recurrenceUnitLabel } from '../utils/recurrenceLabels';
 import { WeekdaySelector } from './WeekdaySelector';
 import { CountStepper } from './CountStepper';
@@ -476,10 +477,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   // The app-wide section-header treatment (see the note in CLAUDE.md on
   // uppercase headers), so a group inside the card labels itself the same way
   // a group of cards does.
-  groupLabel: {
-    color: colors.textSecondary, fontSize: font.xs, fontWeight: fontWeight.bold,
-    textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: spacing.sm,
-  },
+  groupLabel: { ...sheetHead(colors), marginBottom: spacing.sm },
   groupHint: {
     color: colors.textTertiary, fontSize: font.xs, lineHeight: 16, marginTop: spacing.sm,
   },

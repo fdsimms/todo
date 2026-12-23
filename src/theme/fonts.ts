@@ -24,6 +24,9 @@
 
 export type AppFont = 'system' | 'bricolage' | 'spaceGrotesk' | 'nunito' | 'outfit';
 
+/** The brand's display face, as a family a stylesheet can name (`sectionHead` in `textStyles.ts`). */
+export const BRAND_HEAVY_FAMILY = 'BricolageGrotesque_800ExtraBold';
+
 /** The weights the app actually uses. Every bundled family ships a face for each. */
 export type FontWeightKey = 400 | 500 | 600 | 700;
 

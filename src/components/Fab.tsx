@@ -1,11 +1,11 @@
 import React, { useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { NavigationContext } from '@react-navigation/native';
+import { NavigationContext, NavigationRouteContext } from '@react-navigation/native';
+import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
 import { Animated, PanResponder, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SheetModal } from './SheetModal';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { PressableScale } from './PressableScale';
 import { SheetScrim } from './SheetScrim';
-import { GlassLayer, glassSupported } from './GlassLayer';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColors, useTheme } from '../theme/ThemeContext';
 import { spacing, radius, font, fontWeight, animation, border, interaction, floatingEdge, type Colors } from '../theme';
@@ -13,58 +13,93 @@ import { haptics } from '../utils/haptics';
 import { fabHomeState, type FabHomeState } from '../utils/fabDrop';
 import { useSettingsStore, type FabHand } from '../store/useSettingsStore';
 import { useFabPresenceStore } from '../store/useFabPresenceStore';
+import { useFabDockStore } from '../store/useFabDockStore';
 import { useFrameWidth } from '../hooks/useFrameWidth';
+import { useBottomBarHeight } from '../hooks/useBottomBarHeight';
+import { TAB_BAR_HEIGHT, tabBarInsetFor } from '../utils/frameWidth';
+import { PresentationLevelContext, ROOT_PRESENTATION_LEVEL } from '../utils/sheetModal';
 import { fabMenuAnchorFor, type FabMenuAnchor } from '../utils/fabAnchor';
 
 export type { FabMenuAnchor };
 
-/** Diameter of the standard list-screen FAB — also the room a list must leave below its last row. */
-export const FAB_SIZE = 56;
+/** Side of the standard list-screen add button. */
+export const FAB_SIZE = 54;
 
-/**
- * How far above the safe-area inset every FAB rests: the 49pt tab bar plus a
- * 15pt gap. The same figure on every screen, tab bar or not, so the button is
- * under the thumb in one place app-wide. It is deliberately not derived from
- * `useBottomTabBarHeight()`, which already includes the inset (adding the inset
- * again put the tab screens' button 34pt above Today's) and doesn't exist on the
- * pushed detail pages at all.
- *
- * That is the phone's figure. With the sidebar there is no tab bar on any
- * screen and no thumb, so the button rests `FAB_SIDEBAR_OFFSET` above the edge
- * instead (`useFabBottom`), which is as far in as it already sits from the side.
- */
-export const FAB_BOTTOM_OFFSET = 64;
+/** How far the button hangs below the tab bar's own band, into the home indicator's inset. */
+const FAB_BAR_DROP = 7;
 
-/** Where the FAB rests above the bottom edge while the sidebar replaces the tab bar. */
+/** The end of the tab bar the button sits in: the button, the page margin outside it and a gap before the tabs. */
+export const FAB_DOCK_WIDTH = spacing.md + FAB_SIZE + spacing.sm;
+
+/** Where the button rests above the bottom edge while the sidebar replaces the tab bar. */
 export const FAB_SIDEBAR_OFFSET = spacing.lg;
 
+/** How far above the tab bar's band a floating thing rests. */
+const FLOAT_GAP = 10;
+
 /**
- * Distance from the bottom of the screen to the FAB's resting position.
+ * Distance from the bottom of the screen to the add button.
+ *
+ * On a phone it sits in the end of the tab bar, and in the same place on a
+ * pushed page that has no bar, so it is under the thumb in one place app-wide.
+ * With the sidebar there is no bar and no thumb, and it floats in the corner.
  *
  * `Fab` and `FabMenu` read this themselves and take no `bottom` prop, so a
- * screen can't place its button anywhere else. Anything that floats beside or
- * above the button (a scroll-to-top button on the other corner, a toast beside
- * it, the padding that clears the last row) reads it here too.
+ * screen can't place its button anywhere else. The padding that clears a list's
+ * last row on a page with no bar reads it too. Anything that floats beside or
+ * above the button is `useFloatBottom`.
  */
 export function useFabBottom(): number {
   const inset = useSafeAreaInsets().bottom;
   const { sidebar } = useFrameWidth();
-  return inset + (sidebar > 0 ? FAB_SIDEBAR_OFFSET : FAB_BOTTOM_OFFSET);
+  return sidebar > 0 ? inset + FAB_SIDEBAR_OFFSET : tabBarInsetFor(inset) - FAB_BAR_DROP;
+}
+
+/**
+ * Where something that floats over a list rests (a scroll-to-top button, a
+ * toast, the undo bar): above the tab bar, and so above the add button in it. The
+ * same figure on a pushed page with no bar, where the button is just as tall.
+ * With the sidebar it is level with the button's bottom edge.
+ */
+export function useFloatBottom(): number {
+  const inset = useSafeAreaInsets().bottom;
+  const barHeight = useBottomBarHeight();
+  return inset + (barHeight > 0 ? barHeight + FLOAT_GAP : FAB_SIDEBAR_OFFSET);
+}
+
+/**
+ * What a tab screen's list leaves under its last row, on top of the tab bar's
+ * height: room for the button where it floats over the list, and just a gap
+ * where it is in the bar.
+ */
+export function useFabClearance(): number {
+  const { sidebar } = useFrameWidth();
+  return sidebar > 0 ? FAB_SIZE + spacing.xl : spacing.xl;
+}
+
+/**
+ * Whether the app-wide floating bars share the add button's row, and so have to
+ * stop short of its corner: only where it floats. In the tab bar it is below them.
+ */
+export function useFabBesideBars(): boolean {
+  const { sidebar } = useFrameWidth();
+  const shown = useFabPresenceStore(s => s.count > 0);
+  return sidebar > 0 && shown;
 }
 
 const FAB_BAR_GAP = 9;
 
 /**
- * Where a bar that sits beside the FAB rests: level with the button's bottom edge,
- * on the side of it that faces into the screen (left of it for the right-hand
- * button, right of it for the left-hand one). `left` and `right` are the bar's
- * insets from each screen edge, so the bar ends `FAB_BAR_GAP` short of the button
- * and never covers it. Pass them to `BannerBar`'s `edges`.
+ * Where a short-lived bar (undo, a toast) rests, as `BannerBar`'s `bottom` and
+ * `edges`: above the tab bar and across the screen on a phone. With the sidebar,
+ * level with the floating button and `FAB_BAR_GAP` short of it, on the side of it
+ * that faces into the screen.
  */
 export function useBesideFab(): { bottom: number; edges: { left: number; right: number; alignItems: 'flex-start' | 'flex-end' } } {
-  const bottom = useFabBottom();
+  const bottom = useFloatBottom();
+  const { sidebar } = useFrameWidth();
   const hand = useSettingsStore(s => s.fabHand);
-  const clear = spacing.lg + FAB_SIZE + FAB_BAR_GAP;
+  const clear = sidebar > 0 ? spacing.lg + FAB_SIZE + FAB_BAR_GAP : spacing.md;
   return {
     bottom,
     edges: hand === 'left'
@@ -72,7 +107,6 @@ export function useBesideFab(): { bottom: number; edges: { left: number; right: 
       : { left: spacing.md, right: clear, alignItems: 'flex-end' },
   };
 }
-
 
 /**
  * Turns the button into a thing you can also pull into the list behind it,
@@ -97,38 +131,33 @@ export interface FabDragHandlers {
 /** How far the well behind the dragged button extends past the button itself. */
 export const WELL_PADDING = 8;
 
+/** The button's corner, in proportion at any size: 18 at the standard one. */
+const fabRadius = (size: number) => Math.round(size / 3);
+
 /**
- * The circle itself — fill, glow and geometry — as one definition, so it can't
- * drift from `FabButton`'s two call sites (the accent `shadowColor` most of
- * all: it's what makes the button glow its own colour rather than cast a grey
- * drop shadow, and it's the easiest one to leave out).
+ * The button's face, as one definition, so its two call sites can't drift. It is
+ * a rounded square, like the checkbox it adds one of.
  */
-export function fabCircle(colors: Colors, size: number) {
+export function fabFace(colors: Colors, size: number) {
   return {
     width: size,
     height: size,
-    borderRadius: size / 2,
-    backgroundColor: glassSupported() ? 'transparent' : colors.accentFill,
+    borderRadius: fabRadius(size),
+    borderCurve: 'continuous' as const,
+    backgroundColor: colors.accentFill,
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
-    shadowColor: colors.accent,
-    // The glass draws its own depth; a coloured halo under it would show through.
-    ...(glassSupported() ? { shadowOpacity: 0, elevation: 0 } : floatingEdge(colors)),
   };
 }
 
-/**
- * Recolours the circle for the moment a release would cancel. A style swap and
- * not an animated overlay because `shadowColor` goes with it — a red face over
- * an accent halo reads as the wrong button lit from behind by the right one.
- */
-export function fabCancelCircle(colors: Colors) {
-  return { backgroundColor: glassSupported() ? 'transparent' : colors.redFill, shadowColor: colors.red };
+/** Recolors the button for the moment a release would cancel. */
+export function fabCancelFace(colors: Colors) {
+  return { backgroundColor: colors.redFill };
 }
 
-/** Glyph size for a given button size — 56 and 48 are the screen tiers, 36 the in-card one. */
+/** Glyph size for a given button size: 54 and 48 are the screen tiers, 36 the in-card one. */
 export function fabGlyphSize(size: number): number {
-  if (size >= FAB_SIZE) return 28;
+  if (size >= FAB_SIZE) return 30;
   return size >= 48 ? 24 : 20;
 }
 
@@ -170,6 +199,26 @@ function useReportFabPresence() {
   }, [focused]);
 }
 
+/**
+ * Whether this button is drawn in the tab bar's end slot: it is on a tab screen
+ * (the only place the bar's height is provided), a bar is showing, and it isn't
+ * inside a sheet over that screen. Tells the bar so, which leaves the slot open.
+ */
+function useDocked(): boolean {
+  const barHeight = useContext(BottomTabBarHeightContext);
+  const inSheet = useContext(PresentationLevelContext) !== ROOT_PRESENTATION_LEVEL;
+  const route = useContext(NavigationRouteContext)?.name;
+  const { sidebar } = useFrameWidth();
+  const docked = barHeight !== undefined && sidebar === 0 && !inSheet && route !== undefined;
+  useEffect(() => {
+    if (!docked) return;
+    const { enter, leave } = useFabDockStore.getState();
+    enter(route);
+    return () => leave(route);
+  }, [docked, route]);
+  return docked;
+}
+
 interface FabButtonProps {
   onPress: () => void;
   accessibilityLabel: string;
@@ -206,6 +255,8 @@ function FabButton({
   drag, dragHint, dragLabel, onLongPress, longPressLabel, containerRef,
 }: FabButtonProps) {
   useReportFabPresence();
+  const docked = useDocked();
+  const insetBottom = useSafeAreaInsets().bottom;
   const bottom = useFabBottom();
   const colors = useColors();
   const { shadows } = useTheme();
@@ -333,6 +384,13 @@ function FabButton({
   const iconSize = fabGlyphSize(size);
 
   return (
+    <>
+    {/* The bar's own surface behind the button: the bar leaves this slot open
+        and is drawn over the screen, so the list would show through. Apart from
+        the button, which fades out and is dragged away while this stays. */}
+    {docked && (
+      <View pointerEvents="none" style={[styles.dock, { height: TAB_BAR_HEIGHT + tabBarInsetFor(insetBottom) }]} />
+    )}
     <Animated.View
       ref={containerRef as React.Ref<never>}
       style={[styles.container, { bottom, opacity }]}
@@ -353,7 +411,7 @@ function FabButton({
             {
               width: size + WELL_PADDING * 2,
               height: size + WELL_PADDING * 2,
-              borderRadius: size / 2 + WELL_PADDING,
+              borderRadius: fabRadius(size) + WELL_PADDING,
               bottom: -WELL_PADDING,
               opacity: wellOpacity,
             },
@@ -371,23 +429,20 @@ function FabButton({
         {...(drag ? panResponder.panHandlers : {})}
       >
         {dragLabel ? (
-          <View style={[styles.dragLabel, cancelArmed && styles.dragLabelCancel, glassSupported() ? styles.glassFace : shadows.fab]}>
-            <GlassLayer tintColor={cancelArmed ? colors.redFill : colors.accentFill} style={styles.pillRadius} />
+          <View style={[styles.dragLabel, cancelArmed && styles.dragLabelCancel, shadows.fab]}>
             <Text style={[styles.dragLabelText, cancelArmed && styles.dragLabelTextCancel]} numberOfLines={1}>{dragLabel}</Text>
           </View>
         ) : null}
         <PressableScale
           style={[
-            fabCircle(colors, size),
-            // A greyed-out circle casts no shadow: the style is left out
-            // rather than its colour overridden, since `shadowColor` is the
-            // accent and a literal here would be the one in the app. The
-            // glass surface draws its own depth, so it takes none either.
-            glassSupported() ? null : !(disabled && dimWhenDisabled) && shadows.fab,
+            fabFace(colors, size),
+            // In the bar it is part of the bar. Floating, it needs to be cut out
+            // of the rows it is over, unless it is grayed out.
+            !docked && !(disabled && dimWhenDisabled) && [shadows.fab, floatingEdge(colors)],
             // Over the well the button becomes the cancel button, so what's
             // under the finger says what the release does — the well itself is
             // hidden beneath it at exactly that moment.
-            cancelArmed && fabCancelCircle(colors),
+            cancelArmed && fabCancelFace(colors),
             disabled && dimWhenDisabled && styles.fabDisabled,
           ]}
           pressScale={0.9}
@@ -405,25 +460,19 @@ function FabButton({
           accessibilityActions={onLongPress && longPressLabel ? [{ name: 'longpress', label: longPressLabel }] : undefined}
           onAccessibilityAction={onLongPress ? e => { if (e.nativeEvent.actionName === 'longpress') onLongPress(); } : undefined}
         >
-          {disabled && dimWhenDisabled ? null : (
-            <GlassLayer
-              interactive
-              tintColor={cancelArmed ? colors.redFill : colors.accentFill}
-              style={{ borderRadius: size / 2 }}
-            />
-          )}
           <Ionicons
             name={cancelArmed ? 'close' : icon}
             size={iconSize}
             color={
               cancelArmed ? colors.onFill
                 : disabled && dimWhenDisabled ? colors.textTertiary
-                : colors.onAccent
+                : colors.fabGlyph
             }
           />
         </PressableScale>
       </Animated.View>
     </Animated.View>
+    </>
   );
 }
 
@@ -447,7 +496,7 @@ interface FabProps {
  *
  * Adding lives in the same corner app-wide — Today, Projects, Templates,
  * Categories, Tags — rather than being a header "+" on some screens and a FAB
- * on others. The position, shadow, press scale and impact haptic all live here
+ * on others. The position, face, press scale and impact haptic all live here
  * so the copies can't drift. Screens with more than one thing to add use
  * FabMenu below, which accordions the same button open.
  */
@@ -532,27 +581,25 @@ export function FabMenuOverlay({
               }}
             >
               <PressableScale
-                style={[styles.menuItem, glassSupported() ? styles.glassFace : shadows.fab]}
+                style={[styles.menuItem, shadows.fab]}
                 pressScale={0.95}
                 onPress={() => onSelect(item.key)}
                 accessibilityRole="button"
                 accessibilityLabel={item.label}
               >
-                <GlassLayer interactive tintColor={colors.accentFill} style={styles.pillRadius} />
-                <Ionicons name={item.icon} size={20} color={colors.onAccent} />
+                <Ionicons name={item.icon} size={20} color={colors.fabGlyph} />
                 <Text style={styles.menuItemText}>{item.label}</Text>
               </PressableScale>
             </Animated.View>
           );
         })}
         <PressableScale
-          style={[fabCircle(colors, size), glassSupported() ? null : shadows.fab]}
+          style={fabFace(colors, size)}
           pressScale={0.9}
           onPress={onDismiss}
           accessibilityLabel="Close"
         >
-          <GlassLayer interactive tintColor={colors.accentFill} style={{ borderRadius: size / 2 }} />
-          <Ionicons name="close" size={fabGlyphSize(size)} color={colors.onAccent} />
+          <Ionicons name="close" size={fabGlyphSize(size)} color={colors.fabGlyph} />
         </PressableScale>
       </View>
     </SheetModal>
@@ -712,8 +759,8 @@ export function FabMenu({
           size={size}
           anchor={measured ?? {
             bottom,
-            left: hand === 'left' ? spacing.lg : undefined,
-            right: hand === 'left' ? undefined : spacing.lg,
+            left: hand === 'left' ? EDGE_LEFT : undefined,
+            right: hand === 'left' ? undefined : EDGE_RIGHT,
             alignItems: hand === 'left' ? 'flex-start' : 'flex-end',
           }}
         />
@@ -722,18 +769,32 @@ export function FabMenu({
   );
 }
 
+// The page margin on the right. On the left 24, which is load-bearing:
+// AppNavigator's drawer edge-swipe strip is a 20pt-wide view at left: 0, drawn
+// over the whole navigator, so it wins any touch it receives, and at the page
+// margin the button's left sliver would open the side menu instead of starting
+// a drag.
+const EDGE_RIGHT = spacing.md;
+const EDGE_LEFT = spacing.lg;
+
 const makeStyles = (colors: Colors, hand: FabHand) => StyleSheet.create({
   container: {
     position: 'absolute',
-    // spacing.lg (24) rather than the spacing.md the cards use, and on the left
-    // that inset is load-bearing: AppNavigator's drawer edge-swipe strip is a
-    // 20pt-wide view at left: 0, rendered as a later sibling of the whole
-    // NavigationContainer — so it wins any touch it receives regardless of this
-    // container's zIndex. 24 clears it by 4pt. At spacing.md the button's left
-    // sliver would open the side menu instead of starting a drag.
-    left: hand === 'left' ? spacing.lg : undefined,
-    right: hand === 'left' ? undefined : spacing.lg,
+    left: hand === 'left' ? EDGE_LEFT : undefined,
+    right: hand === 'left' ? undefined : EDGE_RIGHT,
     zIndex: 20,
+  },
+  // Under the button and over the screen's list. The hairline continues the bar's.
+  dock: {
+    position: 'absolute',
+    bottom: 0,
+    left: hand === 'left' ? 0 : undefined,
+    right: hand === 'left' ? undefined : 0,
+    width: FAB_DOCK_WIDTH,
+    zIndex: 19,
+    backgroundColor: colors.bg,
+    borderTopWidth: border.hairline,
+    borderTopColor: colors.separator,
   },
   fabDisabled: {
     backgroundColor: colors.bgQuaternary,
@@ -753,9 +814,8 @@ const makeStyles = (colors: Colors, hand: FabHand) => StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
     paddingHorizontal: spacing.lg, height: 52,
     borderRadius: radius.full,
-    backgroundColor: glassSupported() ? 'transparent' : colors.accentFill,
-    shadowColor: colors.accent,
-    ...(glassSupported() ? null : floatingEdge(colors)),
+    backgroundColor: colors.accentFill,
+    ...floatingEdge(colors),
   },
   menuItemText: {
     color: colors.onAccent, fontSize: font.md, fontWeight: fontWeight.semibold,
@@ -763,7 +823,7 @@ const makeStyles = (colors: Colors, hand: FabHand) => StyleSheet.create({
   dragRow: {
     // Reversed on the left so the drop label still trails *into* the screen
     // rather than off the edge it's parked against — the label is up to 220pt
-    // wide and the button is only 24pt from the frame.
+    // wide and the button is close to the frame.
     flexDirection: hand === 'left' ? 'row-reverse' : 'row',
     alignItems: 'center',
     gap: spacing.sm,
@@ -774,19 +834,14 @@ const makeStyles = (colors: Colors, hand: FabHand) => StyleSheet.create({
     height: 32,
     justifyContent: 'center',
     borderRadius: radius.full,
-    backgroundColor: glassSupported() ? 'transparent' : colors.accentFill,
-    shadowColor: colors.accent,
-    ...(glassSupported() ? null : floatingEdge(colors)),
+    backgroundColor: colors.accentFill,
+    ...floatingEdge(colors),
   },
-  // The glass draws its own depth, so the coloured halo comes off a glass pill.
-  glassFace: { shadowOpacity: 0, elevation: 0 },
-  pillRadius: { borderRadius: radius.full },
   dragLabelText: {
     color: colors.onAccent, fontSize: font.sm, fontWeight: fontWeight.semibold,
   },
   dragLabelCancel: {
-    backgroundColor: glassSupported() ? 'transparent' : colors.redFill,
-    shadowColor: colors.red,
+    backgroundColor: colors.redFill,
   },
   // The cancel label sits on redFill, a status colour, so it is onFill.
   dragLabelTextCancel: { color: colors.onFill },

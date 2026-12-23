@@ -276,10 +276,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   stepValue: { minWidth: 20, textAlign: 'center', color: colors.text, fontSize: font.md, fontWeight: fontWeight.semibold },
   // The Search screen's inset-grouped card (SearchScreen's `resultRow`).
   listRow: {
-    backgroundColor: colors.bgSecondary,
-    marginHorizontal: spacing.md,
-    marginVertical: spacing.xxs,
-    borderRadius: radius.md,
+    backgroundColor: colors.bg,
     paddingVertical: spacing.smd,
     paddingLeft: spacing.md,
     paddingRight: spacing.md,
@@ -287,10 +284,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   // A symptom row is the same card with its pills inside, so the card's
   // background and margins move to a shell and the touchable keeps the padding.
   listShell: {
-    backgroundColor: colors.bgSecondary,
-    marginHorizontal: spacing.md,
-    marginVertical: spacing.xxs,
-    borderRadius: radius.md,
+    backgroundColor: colors.bg,
     paddingBottom: spacing.smd,
   },
   listShellRow: { paddingVertical: spacing.smd, paddingHorizontal: spacing.md, paddingBottom: spacing.sm },

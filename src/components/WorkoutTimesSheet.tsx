@@ -10,6 +10,7 @@ import { CardSheet } from './CardSheet';
 import { SheetHeaderButton } from './SheetHeaderButton';
 import { useColors, useTheme } from '../theme/ThemeContext';
 import { font, fontWeight, interaction, radius, spacing, type Colors } from '../theme';
+import { fieldLabel } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { confirmDiscard } from '../utils/confirmDiscard';
 import { changedList } from '../utils/editorChangeSummary';
@@ -214,10 +215,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     paddingHorizontal: spacing.smd, paddingVertical: spacing.sm,
   },
   tileOn: { borderColor: colors.accent },
-  tileLabel: {
-    color: colors.textSecondary, fontSize: font.xs, fontWeight: fontWeight.semibold,
-    textTransform: 'uppercase', letterSpacing: 0.8,
-  },
+  tileLabel: { ...fieldLabel(colors) },
   tileTime: { color: colors.text, fontSize: font.xl, marginTop: spacing.xxs, fontVariant: ['tabular-nums'] },
   tileDay: { color: colors.textSecondary, fontSize: font.xs, marginTop: spacing.xxs },
   length: { color: colors.textSecondary, fontSize: font.sm, textAlign: 'center', marginTop: spacing.smd },

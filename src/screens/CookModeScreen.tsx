@@ -56,8 +56,9 @@ import { RecipeChoiceChips } from '../components/RecipeChoiceChips';
 import { RecipeScaleChips } from '../components/RecipeScaleChips';
 import { CardSheet } from '../components/CardSheet';
 import { SegmentedControl, type SegmentOption } from '../components/SegmentedControl';
-import { useColors } from '../theme/ThemeContext';
+import { useColors, useHeaderColors } from '../theme/ThemeContext';
 import { spacing, font, fontWeight, lineHeight, radius, checkboxRadius, border, iconSize, interaction, type Colors } from '../theme';
+import { fieldLabel, sectionHead } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { animateLayout } from '../utils/layoutAnimation';
 import { clearCookPosition, restingCookPosition, saveCookPosition } from '../utils/cookPosition';
@@ -203,6 +204,7 @@ function CookModeBody({
 }: Props) {
   // ==== store bindings and derived data: the method, the ingredients ====
   const colors = useColors();
+  const onField = useHeaderColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
   // The step view holds the question field, so it has to lift clear of the
@@ -651,6 +653,7 @@ function CookModeBody({
       <ScreenAwake />
       <View style={[styles.root, { paddingTop: insets.top }]}>
         <DetailHeader
+          compact
           title={recipe.name}
           onBack={close}
           backAccessibilityLabel="Leave cook mode"
@@ -664,7 +667,7 @@ function CookModeBody({
                 accessibilityLabel="Text size"
                 accessibilityHint="Changes how big the step is drawn"
               >
-                <Ionicons name="text-outline" size={iconSize.md} color={colors.textSecondary} />
+                <Ionicons name="text-outline" size={iconSize.md} color={onField.text} />
               </HoverTouchable>
               {/* Only when it says something: at 1× the recipe is being read as
                   written, and a chip repeating that is chrome. When it isn't, this
@@ -674,7 +677,7 @@ function CookModeBody({
                   then always shown, since it is the only way to reach the picker. */}
               {(!isUnscaled(scale) || onScaleChange) && (
                 <HoverTouchable
-                  style={styles.scaleChip}
+                  style={[styles.scaleChip, { backgroundColor: onField.accentSubtle }]}
                   disabled={!onScaleChange}
                   onPress={() => setScaleOpen(true)}
                   activeOpacity={interaction.activeOpacity}
@@ -683,7 +686,7 @@ function CookModeBody({
                   accessibilityLabel={`Recipe scale ${formatScale(scale)}`}
                   accessibilityHint={onScaleChange ? 'Changes how much the recipe makes' : undefined}
                 >
-                  <Text style={styles.scaleChipText}>{formatScale(scale)}</Text>
+                  <Text style={[styles.scaleChipText, { color: onField.text }]}>{formatScale(scale)}</Text>
                 </HoverTouchable>
               )}
               {/* Only once a cook is underway (the timer has time on it). */}
@@ -696,7 +699,7 @@ function CookModeBody({
                   accessibilityLabel="Cancel this cook"
                   accessibilityHint="Stops the timer without logging a cook time and closes cook mode"
                 >
-                  <Ionicons name="trash-outline" size={iconSize.md} color={colors.textSecondary} />
+                  <Ionicons name="trash-outline" size={iconSize.md} color={onField.text} />
                 </HoverTouchable>
               )}
             </View>
@@ -1580,13 +1583,11 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     gap: spacing.smd,
   },
   scaleChip: {
-    backgroundColor: colors.accent + '26',
     borderRadius: radius.sm,
     paddingHorizontal: spacing.sm,
     paddingVertical: spacing.xxs,
   },
   scaleChipText: {
-    color: colors.accent,
     fontSize: font.sm,
     fontWeight: fontWeight.semibold,
   },
@@ -1595,13 +1596,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingTop: spacing.md,
   },
-  position: {
-    color: colors.textSecondary,
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
-  },
+  position: { ...fieldLabel(colors) },
   stepScrollView: {
     flex: 1,
   },
@@ -1635,13 +1630,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   },
   // Same section-header treatment as every other list in the app — see the
   // note on section headers in CLAUDE.md's design system section.
-  sectionCaption: {
-    color: colors.textSecondary,
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
-  },
+  sectionCaption: { ...sectionHead(colors) },
   // Everything below the step, pinned: the panel, the timer and the controls
   // stay put while a long step scrolls above them.
   tray: {
@@ -1690,11 +1679,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     marginTop: spacing.sm,
   },
   panelHeading: {
-    color: colors.textSecondary,
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
+    ...sectionHead(colors),
     marginTop: spacing.sm,
     marginBottom: spacing.xs,
   },
@@ -1728,7 +1713,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     paddingHorizontal: spacing.sm,
     paddingVertical: spacing.xxs,
   },
-  qtyPillMarked: { backgroundColor: colors.accent + '26' },
+  qtyPillMarked: { backgroundColor: colors.accentTint + '26' },
   qtyText: {
     color: colors.textSecondary,
     fontSize: font.sm,
@@ -1749,7 +1734,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  lineBoxChecked: { backgroundColor: colors.done, borderColor: colors.done },
+  lineBoxChecked: { backgroundColor: colors.done, borderColor: colors.doneEdge },
   // Mise en place's check is accent rather than the gold of done, and the line
   // stays at full strength: it is out on the counter, not finished with.
   lineBoxOut: { backgroundColor: colors.accent, borderColor: colors.accent },
@@ -1828,11 +1813,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     fontWeight: fontWeight.semibold,
   },
   miseHeading: {
-    color: colors.textSecondary,
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
+    ...sectionHead(colors),
     marginTop: spacing.md,
     marginBottom: spacing.xs,
   },
@@ -1869,7 +1850,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     paddingHorizontal: spacing.sm,
     paddingVertical: spacing.xs,
   },
-  miseQtyPillMarked: { backgroundColor: colors.accent + '26' },
+  miseQtyPillMarked: { backgroundColor: colors.accentTint + '26' },
   miseQtyText: {
     color: colors.textSecondary,
     fontSize: font.md,

@@ -4,7 +4,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { PressableScale } from './PressableScale';
 import { FactLines } from './FactLines';
 import { useColors } from '../theme/ThemeContext';
-import { font, fontWeight, iconSize, radius, spacing, type Colors } from '../theme';
+import { border, font, fontWeight, iconSize, radius, spacing, type Colors } from '../theme';
 
 /**
  * The two pieces of "mark an exercise done" in workout mode, kept out of the page's own file.
@@ -73,7 +73,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   },
   buttonLabel: { color: colors.text, fontSize: font.lg, fontWeight: fontWeight.semibold },
   badge: {
-    width: 18, height: 18, borderRadius: 9, backgroundColor: colors.done,
+    width: 18, height: 18, borderRadius: 9, backgroundColor: colors.done, borderWidth: border.sm, borderColor: colors.doneEdge,
     alignItems: 'center', justifyContent: 'center',
   },
   row: {

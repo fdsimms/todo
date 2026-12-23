@@ -130,12 +130,12 @@ describe('unattendedDayLabel', () => {
   const now = new Date('2026-09-15T10:00:00');
 
   it('looks backwards, where the Later list’s own header looks forwards', () => {
-    expect(unattendedDayLabel('2026-09-15', now)).toBe('Today · Sep 15');
-    expect(unattendedDayLabel('2026-09-14', now)).toBe('Yesterday · Sep 14');
+    expect(unattendedDayLabel('2026-09-15', now)).toBe('Today, Sep 15');
+    expect(unattendedDayLabel('2026-09-14', now)).toBe('Yesterday, Sep 14');
   });
 
   it('names the weekday inside the last week', () => {
-    expect(unattendedDayLabel('2026-09-11', now)).toBe('Friday · Sep 11');
+    expect(unattendedDayLabel('2026-09-11', now)).toBe('Friday, Sep 11');
   });
 
   it('keeps a date per day past that rather than batching into a month', () => {

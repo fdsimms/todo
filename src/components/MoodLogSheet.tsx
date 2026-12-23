@@ -5,7 +5,8 @@ import { format } from 'date-fns/format';
 import { isSameDay } from 'date-fns/isSameDay';
 import type { LoggedSymptom, MoodChange, MoodLevel, MoodLog } from '../types';
 import { useColors } from '../theme/ThemeContext';
-import { spacing, radius, font, fontWeight, iconSize, interaction, type Colors } from '../theme';
+import { spacing, radius, font, iconSize, interaction, type Colors } from '../theme';
+import { sheetHead } from '../theme/textStyles';
 import { useAfterSheetDismiss } from '../hooks/useAfterSheetDismiss';
 import { haptics } from '../utils/haptics';
 import { confirmDelete } from '../utils/confirmDelete';
@@ -560,7 +561,7 @@ export function MoodLogSheet({ visible, editing = null, prefill = null, onClose 
       {/* Mood first: this sheet is the mood log, and longer writing has its own
           place in the Journal (docs/arch/journal.md). */}
       <View style={styles.card}>
-        <Text style={styles.groupLabel}>MOOD</Text>
+        <Text style={styles.groupLabel}>Mood</Text>
         <SegmentedControl
           options={moodOptions}
           value={mood as MoodLevel}
@@ -574,7 +575,7 @@ export function MoodLogSheet({ visible, editing = null, prefill = null, onClose 
         {showChange && (
           <>
             <View style={styles.divider} />
-            <Text style={styles.groupLabel}>SINCE YOUR LAST ENTRY</Text>
+            <Text style={styles.groupLabel}>Since your last entry</Text>
             <SegmentedControl
               options={MOOD_CHANGES.map(c => ({ value: c.value, label: c.label }))}
               value={change as MoodChange}
@@ -601,7 +602,7 @@ export function MoodLogSheet({ visible, editing = null, prefill = null, onClose 
 
       {pinnedSymptoms.length > 0 && (
         <View style={styles.card}>
-          <Text style={styles.groupLabel}>RATED 0 TO 10</Text>
+          <Text style={styles.groupLabel}>Rated 0 to 10</Text>
           <HelpText style={styles.hint}>
             0 means you don’t have it right now, and leaves it off this entry. Hold a name to rate it as Mild, Moderate or Severe instead.
           </HelpText>
@@ -626,7 +627,7 @@ export function MoodLogSheet({ visible, editing = null, prefill = null, onClose 
       )}
 
       <View style={styles.card}>
-        <Text style={styles.groupLabel}>{pinnedSymptoms.length > 0 ? 'OTHER SYMPTOMS' : 'SYMPTOMS'}</Text>
+        <Text style={styles.groupLabel}>{pinnedSymptoms.length > 0 ? 'Other symptoms' : 'Symptoms'}</Text>
         <HelpText style={styles.hint}>
           Pick any you have today. Tap again to change how bad it was. Hold a symptom to rate it from 0 to 10 instead, or to remove it. To track something that isn’t listed, type its name to add it.
         </HelpText>
@@ -658,7 +659,7 @@ export function MoodLogSheet({ visible, editing = null, prefill = null, onClose 
       </View>
 
       <View style={styles.card}>
-        <Text style={styles.groupLabel}>CONTEXT</Text>
+        <Text style={styles.groupLabel}>Context</Text>
         <HelpText style={styles.hint}>
           Anything else going on today that might explain how you feel.
         </HelpText>
@@ -681,7 +682,7 @@ export function MoodLogSheet({ visible, editing = null, prefill = null, onClose 
       {/* Only while an experiment that tracks photos is running or about to. */}
       {photoChoices.length > 0 && (
         <View style={styles.card}>
-          <Text style={styles.groupLabel}>PHOTO</Text>
+          <Text style={styles.groupLabel}>Photo</Text>
           <CheckInPhotoCard targets={photoChoices} staged={stagedPhotos} onChange={setStagedPhotos} />
         </View>
       )}
@@ -691,7 +692,7 @@ export function MoodLogSheet({ visible, editing = null, prefill = null, onClose 
       <View style={styles.card}>
         {noteOpen ? (
           <>
-            <Text style={styles.groupLabel}>NOTE</Text>
+            <Text style={styles.groupLabel}>Note</Text>
             <TextField
               style={styles.noteInput}
               value={note}
@@ -800,13 +801,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     fontSize: font.md,
     color: colors.text,
   },
-  groupLabel: {
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    color: colors.textSecondary,
-    letterSpacing: 0.8,
-    marginBottom: spacing.sm,
-  },
+  groupLabel: { ...sheetHead(colors), marginBottom: spacing.sm },
   // Between the faces and the change row inside the one Mood card: margin on
   // both sides, so neither neighbor is jammed against the line.
   divider: {

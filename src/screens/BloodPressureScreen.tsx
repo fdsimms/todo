@@ -12,6 +12,7 @@ import { useHealthStore } from '../store/useHealthStore';
 import { useDemoStore } from '../store/useDemoStore';
 import { useColors } from '../theme/ThemeContext';
 import { spacing, radius, font, fontWeight, iconSize, interaction, type Colors } from '../theme';
+import { sectionHead } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { clockTimeToken } from '../utils/clockTime';
 import { dayKeyOf, getCurrentDayStart, getCurrentLogicalDayKey, getLogicalDayKey } from '../utils/dateUtils';
@@ -237,7 +238,7 @@ export function BloodPressureScreen() {
       >
         {latest && (
           <>
-            <Text style={styles.sectionTitle}>MOST RECENT</Text>
+            <Text style={styles.sectionTitle}>Most recent</Text>
             <View
               style={styles.card}
               accessible
@@ -306,7 +307,7 @@ export function BloodPressureScreen() {
           ) : null
         ) : (
           <>
-            <Text style={styles.sectionTitle}>READINGS</Text>
+            <Text style={styles.sectionTitle}>Readings</Text>
             <View style={[styles.card, styles.listCard]}>
               {listed.map((reading: BloodPressureReading, i) => (
                 <View
@@ -334,7 +335,7 @@ export function BloodPressureScreen() {
 
         {listedPulses.length > 0 && (
           <>
-            <Text style={styles.sectionTitle}>PULSE</Text>
+            <Text style={styles.sectionTitle}>Pulse</Text>
             <View style={[styles.card, styles.listCard]}>
               {listedPulses.map((pulse: PulseEntry, i) => (
                 <View
@@ -388,13 +389,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
   scroll: { flex: 1 },
   scrollContent: { paddingHorizontal: spacing.md },
-  sectionTitle: {
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    color: colors.textSecondary,
-    letterSpacing: 0.8,
-    marginBottom: spacing.sm,
-  },
+  sectionTitle: { ...sectionHead(colors), marginBottom: spacing.sm },
   card: {
     backgroundColor: colors.bgSecondary,
     borderRadius: radius.md,

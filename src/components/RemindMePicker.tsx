@@ -22,6 +22,7 @@ import { useScrollEdgeFade } from '../hooks/useScrollEdgeFade';
 import { useKeyboardInsetScroll } from '../hooks/useKeyboardInsetScroll';
 import { useColors, useTheme } from '../theme/ThemeContext';
 import { spacing, radius, font, fontWeight, interaction, type Colors, textScale } from '../theme';
+import { sheetHead } from '../theme/textStyles';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { buildCalendarGrid, weekdayHeaders } from '../utils/calendarGrid';
 import { parseNaturalDate } from '../utils/parseNaturalDate';
@@ -591,14 +592,7 @@ const makeStyles = (colors: Colors, windowWidth: number, windowHeight: number) =
   sectionGapSm: {
     height: spacing.xs,
   },
-  sectionLabel: {
-    color: colors.textSecondary,
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    textTransform: 'uppercase',
-    letterSpacing: 0.8,
-    marginBottom: spacing.xs + 2,
-  },
+  sectionLabel: { ...sheetHead(colors), marginBottom: spacing.xs + 2 },
   modeSection: {
     marginHorizontal: spacing.md,
   },

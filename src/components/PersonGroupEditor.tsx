@@ -10,8 +10,8 @@ import { SheetHeader } from './SheetHeader';
 import { EditorSheet } from './EditorSheet';
 import { PillGroup } from './PillGroup';
 import { useColors } from '../theme/ThemeContext';
-import { spacing, radius, font, fontWeight, interaction, type Colors } from '../theme';
-import { fieldWell } from '../theme/textStyles';
+import { spacing, radius, font, lineHeight, fontWeight, interaction, type Colors } from '../theme';
+import { editorTitle, fieldWell, rowRun, sectionHead } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { TextField } from './TextField';
 import { Toggle } from './Toggle';
@@ -109,7 +109,6 @@ export function PersonGroupEditor({ visible, person, onClose }: Props) {
         header={
           <SheetHeader
             bare
-            title="Group"
             left={<SheetHeaderButton label={BUTTON_LABEL.done} onPress={saveAndClose} />}
             right={
               <HoverTouchable activeOpacity={interaction.activeOpacity} onPress={handleDeleteGroup} hitSlop={8} accessibilityRole="button" accessibilityLabel="Delete group">
@@ -127,7 +126,7 @@ export function PersonGroupEditor({ visible, person, onClose }: Props) {
           placeholderTextColor={colors.textTertiary}
           maxLength={TITLE_MAX_LENGTH}
         />
-        <Text style={styles.groupLabel}>MEMBERS</Text>
+        <Text style={styles.groupLabel}>Members</Text>
         <View style={styles.pillWrap}>
           <PillGroup
             noun="member"
@@ -192,7 +191,7 @@ export function PersonGroupEditor({ visible, person, onClose }: Props) {
         />
       }
     >
-      <Text style={styles.groupLabel}>NEW GROUP</Text>
+      <Text style={styles.groupLabel}>New group</Text>
       <View style={styles.sectionCard}>
         <View style={styles.fieldRow}>
           <View style={styles.newGroupWell}>
@@ -221,7 +220,7 @@ export function PersonGroupEditor({ visible, person, onClose }: Props) {
 
       {groups.length > 0 && (
         <>
-          <Text style={styles.groupLabel}>OR JOIN AN EXISTING GROUP</Text>
+          <Text style={styles.groupLabel}>Or join an existing group</Text>
           <View style={styles.sectionCard}>
             {groups.map((g, i) => (
               <React.Fragment key={g.id}>
@@ -255,20 +254,16 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   scroll: { flex: 1 },
   scrollContent: { padding: spacing.md, paddingBottom: 120 },
   titleInput: {
-    color: colors.text, fontSize: font.xl, fontWeight: fontWeight.medium,
-    paddingVertical: spacing.sm, minHeight: 44,
+    ...editorTitle(colors),
+    paddingVertical: spacing.sm, minHeight: 56,
   },
   groupLabel: {
-    color: colors.textSecondary, fontSize: font.xs, fontWeight: fontWeight.semibold,
-    letterSpacing: 0.8, marginTop: spacing.lg, marginBottom: spacing.sm,
-    paddingHorizontal: spacing.sm,
+    ...sectionHead(colors),
+    marginTop: spacing.lg,
+    marginBottom: spacing.sm,
   },
   pillWrap: { paddingHorizontal: spacing.xs },
-  sectionCard: {
-    backgroundColor: colors.bgSecondary,
-    borderRadius: radius.md,
-    overflow: 'hidden',
-  },
+  sectionCard: { ...rowRun(spacing.md) },
   fieldRow: { padding: spacing.smd },
   // The card is bgSecondary, so the field steps up to bgTertiary.
   newGroupWell: fieldWell(colors),
@@ -297,12 +292,12 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     paddingHorizontal: spacing.md, paddingVertical: 14,
   },
   optionContent: { flex: 1 },
-  optionLabel: { color: colors.text, fontSize: font.md },
-  optionHint: { color: colors.textTertiary, fontSize: font.xs, marginTop: spacing.xxs },
+  optionLabel: { color: colors.text, fontSize: font.lg },
+  optionHint: { color: colors.textSecondary, fontSize: font.sm, lineHeight: lineHeight.sm, marginTop: 1 },
   sectionFooter: {
-    color: colors.textTertiary,
-    fontSize: font.xs,
-    paddingHorizontal: spacing.sm,
+    color: colors.textSecondary,
+    fontSize: font.sm,
+    lineHeight: lineHeight.sm,
     marginTop: spacing.sm,
   },
 });

@@ -8,14 +8,16 @@ import { useShallow } from 'zustand/react/shallow';
 import { addDays } from 'date-fns/addDays';
 import { format } from 'date-fns/format';
 import { useColors } from '../theme/ThemeContext';
-import { flattenOverlay, font, fontWeight, iconSize, interaction, radius, spacing, type Colors } from '../theme';
-import { MEAL_SLOTS, MEAL_SLOT_ICONS, MEAL_SLOT_LABELS, type FoodLogEntry, type MealSlot } from '../types';
+import { flattenOverlay, font, fontWeight, iconSize, interaction, lineHeight, radius, spacing, type Colors } from '../theme';
+import { fieldLabel, rowMeta, rowTitle } from '../theme/textStyles';
+import { MEAL_SLOTS, MEAL_SLOT_LABELS, type FoodLogEntry, type MealSlot } from '../types';
 import { useFoodLogStore } from '../store/useFoodLogStore';
 import { sameMealPlanEntries, useMealPlanStore } from '../store/useMealPlanStore';
 import { useFocusRefreshedRead } from '../hooks/useFocusRefreshedRead';
 import { useRouteArrival } from '../hooks/useRouteArrival';
 import {
-  describeDayCoverage,
+  plannedMealProgress,
+  plannedSlotDish,
   describePlannedSlot,
   unloggedPlannedSlots,
   type SlotCoverage,
@@ -89,6 +91,8 @@ import { ScanLookupSheet } from '../components/ScanLookupSheet';
 import type { LabelSubject } from '../components/LabelSubjectSheet';
 import { useAiRoute } from '../hooks/useOnDeviceAi';
 import { EmptyNote } from '../components/EmptyNote';
+import { InkButton } from '../components/InkButton';
+import { SectionHeading } from '../components/SectionHeading';
 import { HubPills } from '../components/HubPills';
 import { TipHost } from '../components/TipHost';
 import { InlineAction } from '../components/InlineAction';
@@ -125,7 +129,7 @@ import { SelectionDot } from '../components/SelectionDot';
 import { PaintSelectionProvider, usePaintSelectionRow } from '../components/PaintSelection';
 import { ListBulkBar } from '../components/ListBulkBar';
 import { CountStepper } from '../components/CountStepper';
-import { Fab, FAB_SIZE, type FabDragHandlers, useFabBottom } from '../components/Fab';
+import { Fab, type FabDragHandlers, useFloatBottom, useFabClearance } from '../components/Fab';
 import { useRowSelection } from '../hooks/useRowSelection';
 import { usePullToSearch } from '../hooks/usePullToSearch';
 import { LazySheet } from '../components/LazySheet';
@@ -218,7 +222,8 @@ export function FoodLogScreen() {
   const screenSettings = useScreenSettings('FoodLog', 'Food log settings');
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const tabBarHeight = useBottomTabBarHeight();
-  const fabBottom = useFabBottom();
+  const floatBottom = useFloatBottom();
+  const fabClearance = useFabClearance();
   const route = useRoute<{
     key: string;
     name: string;
@@ -362,8 +367,8 @@ export function FoodLogScreen() {
   const [menuEntry, setMenuEntry] = useState<FoodLogEntry | null>(null);
   const [naming, setNaming] = useState<NameRequest | null>(null);
   const [menuAnchor, setMenuAnchor] = useState<CardAnchor | null>(null);
-  // The "…" on a saved meal's tray caption: acts on every food in the tray.
-  const [trayMenu, setTrayMenu] = useState<{ run: SavedMealRun; anchor: CardAnchor | null } | null>(null);
+  // The "…" on a saved meal's caption: acts on every food in it.
+  const [runMenu, setRunMenu] = useState<{ run: SavedMealRun; anchor: CardAnchor | null } | null>(null);
   // The planned-meal row whose menu is open, by slot (the card's own key).
   const [plannedMenu, setPlannedMenu] = useState<{ slot: MealSlot; anchor: CardAnchor } | null>(null);
   /**
@@ -587,8 +592,8 @@ export function FoodLogScreen() {
     () => unloggedPlannedSlots(dayPlan, dayEntries, dayKey),
     [dayPlan, dayEntries, dayKey],
   );
-  const plannedSummary = useMemo(
-    () => describeDayCoverage(dayPlan, dayEntries, dayKey),
+  const plannedProgress = useMemo(
+    () => plannedMealProgress(dayPlan, dayEntries, dayKey),
     [dayPlan, dayEntries, dayKey],
   );
 
@@ -621,9 +626,9 @@ export function FoodLogScreen() {
     return out;
   }, [sections]);
 
-  // The saved-meal trays, read off the list as it stands so a row dragged out
+  // The saved-meal runs, read off the list as it stands so a row dragged out
   // of one ends it. See `savedMealRuns`.
-  const trayByEntryId = useMemo(() => savedMealRuns(listItems), [listItems]);
+  const runByEntryId = useMemo(() => savedMealRuns(listItems), [listItems]);
 
   // Every row doubles as a target for the add button being dragged in: a
   // meal's header or any of its entries means "log into that meal". The key is
@@ -795,12 +800,12 @@ export function FoodLogScreen() {
     setMenuEntry(entry);
   }, []);
 
-  const handleOpenTrayMenu = useCallback((run: SavedMealRun, anchor?: CardAnchor) => {
-    setTrayMenu({ run, anchor: anchor ?? null });
+  const handleOpenRunMenu = useCallback((run: SavedMealRun, anchor?: CardAnchor) => {
+    setRunMenu({ run, anchor: anchor ?? null });
   }, []);
 
-  const trayMenuActions = useMemo<ActionMenuAction[]>(() => {
-    const run = trayMenu?.run;
+  const runMenuActions = useMemo<ActionMenuAction[]>(() => {
+    const run = runMenu?.run;
     if (!run) return [];
     const first = entries.find(e => e.id === run.entryIds[0]);
     const moveChoices: ActionMenuChoice[] = MEAL_SLOTS
@@ -833,7 +838,7 @@ export function FoodLogScreen() {
         }),
       },
     ];
-  }, [trayMenu, entries, moveEntries, removeEntries]);
+  }, [runMenu, entries, moveEntries, removeEntries]);
 
   const menuActions = useMemo<ActionMenuAction[]>(() => {
     const entry = menuEntry;
@@ -1203,32 +1208,37 @@ export function FoodLogScreen() {
    * the list isn't drawn at all.
    */
   const plannedCard = plannedOpen.length === 0 ? null : (
-    <View style={styles.plannedCard}>
-      <View style={styles.plannedHeader}>
-        <Text style={styles.plannedTitle}>{isToday ? 'Planned for today' : 'Planned that day'}</Text>
-        {!!plannedSummary && <Text style={styles.plannedSummary}>{plannedSummary}</Text>}
-      </View>
+    <View>
+      <SectionHeading
+        title={isToday ? 'Planned today' : 'Planned that day'}
+        count={plannedProgress ? `${plannedProgress.done} of ${plannedProgress.total}` : undefined}
+        accessibilityLabel={plannedProgress
+          ? `${isToday ? 'Planned today' : 'Planned that day'}, ${plannedProgress.done} of ${plannedProgress.total} logged`
+          : undefined}
+      />
       {plannedOpen.map(coverage => (
-        <TouchableOpacity
-          key={coverage.slot}
-          style={styles.plannedRow}
-          activeOpacity={interaction.activeOpacity}
-          onPress={e => {
-            haptics.tap();
-            setPlannedMenu({ slot: coverage.slot, anchor: { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY } });
-          }}
-          accessibilityRole="button"
-          accessibilityLabel={describePlannedSlot(coverage)}
-          accessibilityHint="Shows options: log this planned meal or open it in the meal plan."
-        >
-          <Ionicons
-            name={MEAL_SLOT_ICONS[coverage.slot] as keyof typeof Ionicons.glyphMap}
-            size={iconSize.sm}
-            color={colors.textSecondary}
+        <View key={coverage.slot} style={styles.plannedRow}>
+          <TouchableOpacity
+            style={styles.plannedMeal}
+            activeOpacity={interaction.activeOpacity}
+            onPress={e => {
+              haptics.tap();
+              setPlannedMenu({ slot: coverage.slot, anchor: { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY } });
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={describePlannedSlot(coverage)}
+            accessibilityHint="Shows options: log this planned meal or open it in the meal plan."
+          >
+            <Text style={styles.plannedSlot}>{MEAL_SLOT_LABELS[coverage.slot]}</Text>
+            <Text style={styles.plannedDish} numberOfLines={2}>{plannedSlotDish(coverage)}</Text>
+          </TouchableOpacity>
+          <InkButton
+            label="Log"
+            variant="outline"
+            onPress={() => { haptics.tap(); handleLogPlanned(coverage); }}
+            accessibilityLabel={`Log ${plannedSlotDish(coverage)}`}
           />
-          <Text style={styles.plannedRowText} numberOfLines={1}>{describePlannedSlot(coverage)}</Text>
-          <Ionicons name="chevron-forward" size={14} color={colors.textTertiary} />
-        </TouchableOpacity>
+        </View>
       ))}
     </View>
   );
@@ -1259,10 +1269,11 @@ export function FoodLogScreen() {
   ) : null;
 
   const waterCard = (
-    <View style={styles.waterCard}>
+    <View>
+      <SectionHeading title="Water" />
+      <View style={styles.block}>
       <View style={styles.waterRow}>
-        <Ionicons name="water-outline" size={iconSize.sm} color={colors.textSecondary} />
-        <Text style={styles.waterLabel}>Water</Text>
+        <View style={styles.waterUnits}>
         {/* Two pills rather than a `SegmentedControl`: a unit beside
             a stepper is one of the cases that component's own doc
             comment lists as deliberately staying pills. */}
@@ -1281,6 +1292,7 @@ export function FoodLogScreen() {
             </Text>
           </TouchableOpacity>
         ))}
+        </View>
         <CountStepper
           value={waterInUnit(shownWaterMl, waterUnit)}
           onChange={handleWaterChange}
@@ -1316,6 +1328,7 @@ export function FoodLogScreen() {
           decorative
         />
       )}
+      </View>
     </View>
   );
 
@@ -1346,7 +1359,9 @@ export function FoodLogScreen() {
       </View>
     ) : null
   ) : (
-    <View style={styles.totalsCard}>
+    <View>
+      <SectionHeading title="Nutrition" />
+      <View style={styles.block}>
       {shownKeys.map(key => (
         // The whole block is the button (label row, bar and the notes under
         // it), so a tap anywhere on the nutrient opens its contributors.
@@ -1439,6 +1454,7 @@ export function FoodLogScreen() {
           onPress={() => { haptics.tap(); animateLayout(); setAllNutrients(v => !v); }}
         />
       )}
+      </View>
     </View>
   );
 
@@ -1447,7 +1463,9 @@ export function FoodLogScreen() {
   // (`produceServings.ts`). Withheld on a day with nothing to say so an
   // empty day does not carry a row of zeros.
   const produceCard = produce.vegetable > 0 || produce.fruit > 0 || produce.unmeasured > 0 ? (
-    <View style={styles.produceCard}>
+    <View>
+      <SectionHeading title="Vegetables and fruit" />
+      <View style={styles.block}>
       {(['vegetable', 'fruit'] as const).map(kind => {
         const label = kind === 'vegetable' ? 'Vegetables' : 'Fruit';
         return (
@@ -1492,6 +1510,7 @@ export function FoodLogScreen() {
           ? `Servings of 80 g. ${produce.unmeasured === 1 ? '1 entry' : `${produce.unmeasured} entries`} could not be measured and ${produce.unmeasured === 1 ? 'is' : 'are'} not counted.`
           : 'Servings of 80 g, estimated from food names and weights.'}
       </Text>
+      </View>
     </View>
   ) : null;
 
@@ -1659,7 +1678,7 @@ export function FoodLogScreen() {
         // water card with its button under the tab bar. `flexGrow` keeps it
         // centered in what's left whenever there is room.
         <ScrollView refreshControl={pullSearch.refreshControl} style={styles.emptyScroll} contentContainerStyle={styles.emptyScrollContent}>
-          <View style={styles.plannedAlone}>
+          <View>
             {/* An empty day used to show only the cards around the log, so
                 a first visit had nothing saying where food goes. */}
             <View style={styles.totalsEmptyNote}>
@@ -1667,7 +1686,7 @@ export function FoodLogScreen() {
                 {`Nothing logged ${isToday ? 'today' : 'on this day'} yet. Tap + to add what you ate.`}
               </EmptyNote>
             </View>
-            <PendingEstimatesCard onRefine={setReviewing} />
+            <View style={styles.inset}><PendingEstimatesCard onRefine={setReviewing} /></View>
             {fastingCard}
             {plannedCard}
             {totalsCard}
@@ -1686,18 +1705,18 @@ export function FoodLogScreen() {
             refreshControl={pullSearch.refreshControl}
             data={listItems}
             keyExtractor={foodListItemKey}
-            scrollToTop={{ bottom: fabBottom }}
+            scrollToTop={{ bottom: floatBottom }}
             scrollControlRef={foodScrollControl}
             // A paint gesture owns the touch for its duration, same reason
             // every other selectable list turns scrolling off for one, and
             // the add button's drag scrolls the list itself instead.
             scrollEnabled={!painting}
-            contentContainerStyle={[styles.scrollContent, { paddingTop: spacing.sm }]}
+            contentContainerStyle={styles.scrollContent}
             placeholderStyle={styles.dropSlot}
             onReorder={handleReorder}
             ListHeaderComponent={
               <>
-              <PendingEstimatesCard onRefine={setReviewing} />
+              <View style={styles.inset}><PendingEstimatesCard onRefine={setReviewing} /></View>
               {fastingCard}
               {plannedCard}
               {totalsCard}
@@ -1706,7 +1725,7 @@ export function FoodLogScreen() {
               </>
             }
             ListFooterComponent={
-              <View style={{ height: selectionMode ? selectionListPadding : tabBarHeight + FAB_SIZE + spacing.xl }} />
+              <View style={{ height: selectionMode ? selectionListPadding : tabBarHeight + fabClearance }} />
             }
             renderItem={({ item, drag, isActive }) => {
               const zone = isActive ? null : dropTargetsByKey.get(foodListItemKey(item))?.zone ?? null;
@@ -1715,24 +1734,20 @@ export function FoodLogScreen() {
                 const slotLabel = item.slot ? MEAL_SLOT_LABELS[item.slot] : 'Other';
                 return (
                   <FabDropZone zone={zone}>
-                  <View style={styles.sectionHeader}>
-                    <Ionicons
-                      name={(item.slot ? MEAL_SLOT_ICONS[item.slot] : 'ellipsis-horizontal') as keyof typeof Ionicons.glyphMap}
-                      size={iconSize.sm}
-                      color={colors.textSecondary}
-                    />
-                    <Text style={styles.sectionTitle}>{slotLabel}</Text>
-                    {section && section.totals.total.calorieKcal !== undefined && (
-                      <Text style={styles.sectionTotal}>
-                        {Math.round(section.totals.total.calorieKcal)} cal
-                      </Text>
-                    )}
-                    <InlineAction
-                      icon="add"
-                      onPress={() => { haptics.tap(); setAddingSlot(item.slot); setAddOpen(true); }}
-                      accessibilityLabel={`Add to ${slotLabel}`}
-                    />
-                  </View>
+                  <SectionHeading
+                    title={slotLabel}
+                    count={section && section.totals.total.calorieKcal !== undefined
+                      ? `${Math.round(section.totals.total.calorieKcal)} cal`
+                      : undefined}
+                    right={
+                      <InlineAction
+                        icon="add"
+                        surface="page"
+                        onPress={() => { haptics.tap(); setAddingSlot(item.slot); setAddOpen(true); }}
+                        accessibilityLabel={`Add to ${slotLabel}`}
+                      />
+                    }
+                  />
                   </FabDropZone>
                 );
               }
@@ -1740,7 +1755,7 @@ export function FoodLogScreen() {
                 <FabDropZone zone={zone}>
                 <FoodLogRow
                   entry={item.entry}
-                  tray={trayByEntryId.get(item.entry.id)}
+                  run={runByEntryId.get(item.entry.id)}
                   isActive={isActive}
                   selectionMode={selectionMode}
                   selected={selectedIds.has(item.entry.id)}
@@ -1751,7 +1766,7 @@ export function FoodLogScreen() {
                   onToggleSelect={toggleSelection}
                   onSwipeSelect={enterSelectionMode}
                   onOpenMenu={handleOpenMenu}
-                  onOpenTrayMenu={handleOpenTrayMenu}
+                  onOpenRunMenu={handleOpenRunMenu}
                   onEdit={handleEditEntry}
                   onConfirmHeld={confirmHeldEntry}
                 />
@@ -1930,11 +1945,11 @@ export function FoodLogScreen() {
       />
       <NameSheet request={naming} onClose={() => setNaming(null)} />
       <ActionMenu
-        visible={trayMenu !== null}
-        title={trayMenu?.run.name ?? ''}
-        actions={trayMenuActions}
-        anchor={trayMenu?.anchor ?? null}
-        onClose={() => setTrayMenu(null)}
+        visible={runMenu !== null}
+        title={runMenu?.run.name ?? ''}
+        actions={runMenuActions}
+        anchor={runMenu?.anchor ?? null}
+        onClose={() => setRunMenu(null)}
       />
       <LazySheet open={linkingEntry !== null}>
         <CatalogLinkSheet
@@ -2125,79 +2140,33 @@ function makeStyles(colors: Colors) {
       alignItems: 'center',
       justifyContent: 'space-between',
       paddingHorizontal: spacing.md,
-      paddingBottom: spacing.sm,
+      paddingVertical: spacing.sm,
     },
     dayNavButton: { padding: spacing.sm },
     dayNavCenter: { alignItems: 'center', paddingVertical: spacing.xs, paddingHorizontal: spacing.md },
     dayNavDateText: { color: colors.text, fontSize: font.md, fontWeight: fontWeight.semibold },
     dayNavBackText: { color: colors.accent, fontSize: font.xs, marginTop: spacing.xxs },
-    scrollContent: { flexGrow: 1, paddingHorizontal: spacing.md },
-    // Same card shape as the totals and water cards it sits above, since it is
-    // the same kind of thing: a block about the day, ahead of the day's rows.
-    plannedCard: {
-      backgroundColor: colors.bgSecondary,
-      borderRadius: radius.md,
-      padding: spacing.md,
-      gap: spacing.xs,
-      marginBottom: spacing.md,
+    // Rows run edge to edge, so each block insets itself.
+    scrollContent: { flexGrow: 1 },
+    inset: { paddingHorizontal: spacing.md },
+    block: { paddingHorizontal: spacing.md, paddingTop: spacing.xs, gap: spacing.smd },
+    plannedRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.smd,
+      paddingVertical: 9,
+      paddingHorizontal: spacing.md,
     },
+    plannedMeal: { flex: 1, minWidth: 0 },
+    plannedSlot: { ...rowMeta(colors) },
+    plannedDish: { ...rowTitle(colors) },
     // The card is the only one on screen when the day is empty, so it needs the
     // side gutter the list's own contentContainerStyle would otherwise give it.
     emptyScroll: { flex: 1 },
     emptyScrollContent: { flexGrow: 1 },
-    plannedAlone: { paddingHorizontal: spacing.md, paddingTop: spacing.sm },
-    plannedHeader: {
-      flexDirection: 'row',
-      alignItems: 'baseline',
-      justifyContent: 'space-between',
-      gap: spacing.sm,
-      marginBottom: spacing.xxs,
-    },
-    plannedTitle: {
-      color: colors.textSecondary,
-      fontSize: font.xs,
-      fontWeight: fontWeight.semibold,
-      letterSpacing: 0.8,
-      textTransform: 'uppercase',
-    },
-    plannedSummary: { color: colors.textSecondary, fontSize: font.xs },
-    plannedRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: spacing.sm,
-      paddingVertical: spacing.xs,
-    },
-    // `flex: 1` with nothing else in the row claiming width ahead of it — the
-    // icon and the chevron are both fixed and short. See CLAUDE.md on why a
-    // button here would eat the meal's name instead.
-    plannedRowText: { flex: 1, color: colors.text, fontSize: font.sm },
-    totalsCard: {
-      backgroundColor: colors.bgSecondary,
-      borderRadius: radius.md,
-      padding: spacing.md,
-      gap: spacing.sm,
-      // Was spacing.lg, back when the first meal section was what came next.
-      // Two cards in one block sit a step closer than a block sits to the list.
-      marginBottom: spacing.md,
-    },
-    totalsEmptyNote: { marginBottom: spacing.md },
-    produceCard: {
-      backgroundColor: colors.bgSecondary,
-      borderRadius: radius.md,
-      padding: spacing.md,
-      gap: spacing.sm,
-      marginBottom: spacing.md,
-    },
-    waterCard: {
-      backgroundColor: colors.bgSecondary,
-      borderRadius: radius.md,
-      padding: spacing.md,
-      gap: spacing.sm,
-    },
-    waterRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-    // Takes the row, so the stepper sits hard against the trailing edge where
-    // every other control on this screen does.
-    waterLabel: { flex: 1, color: colors.text, fontSize: font.sm },
+    totalsEmptyNote: { marginHorizontal: spacing.md, marginVertical: spacing.sm },
+    waterRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
+    waterUnits: { flexDirection: 'row', gap: spacing.sm },
     waterUnit: {
       paddingHorizontal: spacing.sm,
       paddingVertical: spacing.xs,
@@ -2211,60 +2180,36 @@ function makeStyles(colors: Colors) {
     waterUnitOn: { backgroundColor: colors.bgQuaternary },
     waterUnitText: { color: colors.text, fontSize: font.xs, fontWeight: fontWeight.medium },
     waterUnitTextOn: { fontWeight: fontWeight.semibold },
-    waterTarget: { color: colors.textSecondary, fontSize: font.xs },
-    boostNote: { color: colors.textSecondary, fontSize: font.xs },
-    limitNote: { color: colors.textSecondary, fontSize: font.xs },
-    coverageNote: { color: colors.textSecondary, fontSize: font.xs },
+    waterTarget: { ...rowMeta(colors) },
+    boostNote: { ...rowMeta(colors) },
+    limitNote: { ...rowMeta(colors) },
+    coverageNote: { ...rowMeta(colors) },
     limitNoteOver: { color: colors.redText, fontWeight: fontWeight.semibold },
     totalBlock: { gap: spacing.xs },
     totalRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
     totalLabelCol: { flexShrink: 1 },
-    totalLabel: { color: colors.text, fontSize: font.sm },
+    totalLabel: { color: colors.text, fontSize: font.md, lineHeight: lineHeight.md },
     totalRight: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm },
-    totalValue: { color: colors.text, fontSize: font.md, fontWeight: fontWeight.semibold },
-    sectionHeader: {
+    totalValue: { color: colors.text, fontSize: font.md, fontWeight: fontWeight.bold, fontVariant: ['tabular-nums'] },
+    // A saved meal's foods sit under its name, stepped in from it by a rule down
+    // their side: what is one meal without a card around it. Each row carries
+    // its own piece of the rule, so the list needs no row that spans several.
+    runRule: { marginLeft: spacing.md, borderLeftWidth: 2, borderLeftColor: colors.separator },
+    runCaption: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: spacing.sm,
-      marginTop: spacing.lg,
-      marginBottom: spacing.sm,
-    },
-    sectionTitle: {
-      flex: 1,
-      color: colors.textSecondary,
-      fontSize: font.xs,
-      fontWeight: fontWeight.semibold,
-      letterSpacing: 0.8,
-      textTransform: 'uppercase',
-    },
-    sectionTotal: { color: colors.textSecondary, fontSize: font.xs },
-    entryRowSwipe: { borderRadius: radius.md, marginBottom: spacing.xs },
-    // A saved meal's rows share one recessed region (the TaskGroupTray shape):
-    // each row carries its slice of it, so the slices read as one tray without
-    // the list needing a row that spans several.
-    tray: { backgroundColor: colors.bgSunken, paddingHorizontal: spacing.sm },
-    trayFirst: { borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, paddingTop: spacing.sm },
-    trayLast: {
-      borderBottomLeftRadius: radius.lg,
-      borderBottomRightRadius: radius.lg,
+      paddingHorizontal: spacing.md,
+      paddingTop: spacing.sm,
       paddingBottom: spacing.xs,
-      marginBottom: spacing.xs,
-    },
-    trayCaption: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingHorizontal: spacing.xsm,
-      paddingBottom: spacing.sm,
       gap: spacing.sm,
     },
-    trayName: { flex: 1, color: colors.accentText, fontSize: font.sm, fontWeight: fontWeight.semibold },
-    trayCount: { color: colors.textSecondary, fontSize: font.sm },
+    runName: { flex: 1, color: colors.text, fontSize: font.md, lineHeight: lineHeight.md, fontWeight: fontWeight.bold },
+    runCount: { ...rowMeta(colors) },
     // Holds the row's own background (and the selected/active overrides
     // below) so it spans both the tappable row and the nutrient panel that
     // can expand underneath it — one continuous card, not two.
     entryOuter: {
-      backgroundColor: colors.bgSecondary,
+      backgroundColor: colors.bg,
     },
     entryRow: {
       flexDirection: 'row',
@@ -2278,19 +2223,19 @@ function makeStyles(colors: Colors) {
     // reading as a transparency glitch rather than the row settling into its
     // selected tint. Flattening it against the row's own resting background
     // keeps the same look in the normal (non-swiping) selected state.
-    entryRowSelected: { backgroundColor: flattenOverlay(colors.accentSubtle, colors.bgSecondary) },
+    entryRowSelected: { backgroundColor: flattenOverlay(colors.accentSubtle, colors.bg) },
     entryRowActive: { backgroundColor: colors.bgTertiary },
     entryContent: {
       flex: 1,
       paddingHorizontal: spacing.md,
-      paddingVertical: spacing.md,
+      paddingVertical: spacing.smd,
     },
     entryText: { gap: spacing.xxs },
-    entryTitle: { color: colors.text, fontSize: font.md },
-    entryMeta: { color: colors.textSecondary, fontSize: font.sm },
+    entryTitle: { ...rowTitle(colors) },
+    entryMeta: { ...rowMeta(colors) },
     entryHeldRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.xsm },
     entryHeldText: { color: colors.warningText, fontSize: font.sm },
-    entryTime: { color: colors.textSecondary, fontSize: font.sm },
+    entryTime: { ...rowMeta(colors) },
     entryMenuButton: { paddingHorizontal: spacing.md, paddingVertical: spacing.md },
     entrySelectDot: { paddingHorizontal: spacing.md },
     entryNutrients: {
@@ -2302,13 +2247,7 @@ function makeStyles(colors: Colors) {
     entryNutrientLabel: { color: colors.textSecondary, fontSize: font.sm },
     entryNutrientValue: { color: colors.text, fontSize: font.sm },
     entryBreakdown: { marginTop: spacing.smd, gap: spacing.xxs },
-    entryBreakdownHeader: {
-      color: colors.textSecondary,
-      fontSize: font.xs,
-      fontWeight: fontWeight.semibold,
-      letterSpacing: 0.8,
-      marginBottom: spacing.xs,
-    },
+    entryBreakdownHeader: { ...fieldLabel(colors), marginBottom: spacing.xs },
     // A component's name can be long, so it takes the row and the figure stays short.
     entryBreakdownLabel: { flex: 1, marginRight: spacing.md },
     entryEdit: { alignSelf: 'flex-start', marginTop: spacing.sm },
@@ -2358,11 +2297,11 @@ function LogFoodFabWithDropLabel({
 }
 
 const FoodLogRow = React.memo(function FoodLogRow({
-  entry, tray, isActive, selectionMode, selected, drag, styles, colors, waterUnit, onToggleSelect, onSwipeSelect, onOpenMenu, onOpenTrayMenu, onEdit, onConfirmHeld,
+  entry, run, isActive, selectionMode, selected, drag, styles, colors, waterUnit, onToggleSelect, onSwipeSelect, onOpenMenu, onOpenRunMenu, onEdit, onConfirmHeld,
 }: {
   entry: FoodLogEntry;
-  /** Set when the entry sits in a saved meal's tray. See `savedMealRuns`. */
-  tray?: SavedMealRun;
+  /** Set when the entry was logged as part of a saved meal. See `savedMealRuns`. */
+  run?: SavedMealRun;
   isActive: boolean;
   selectionMode: boolean;
   selected: boolean;
@@ -2379,7 +2318,7 @@ const FoodLogRow = React.memo(function FoodLogRow({
   onToggleSelect: (entryId: string) => void;
   onSwipeSelect: (entryId: string) => void;
   onOpenMenu: (entry: FoodLogEntry, anchor?: CardAnchor) => void;
-  onOpenTrayMenu: (run: SavedMealRun, anchor?: CardAnchor) => void;
+  onOpenRunMenu: (run: SavedMealRun, anchor?: CardAnchor) => void;
   onEdit: (entry: FoodLogEntry) => void;
   /** Takes the hold off an entry logged before it was eaten. See `healthHeldUntil`. */
   onConfirmHeld: (entryId: string) => void;
@@ -2477,7 +2416,7 @@ const FoodLogRow = React.memo(function FoodLogRow({
             ))}
             {breakdown.length > 0 && (
               <View style={styles.entryBreakdown} accessibilityLabel="Made of">
-                <Text style={styles.entryBreakdownHeader}>MADE OF</Text>
+                <Text style={styles.entryBreakdownHeader}>Made of</Text>
                 {breakdown.map((line, index) => {
                   const kcal = line.amounts.calorieKcal;
                   return (
@@ -2507,41 +2446,34 @@ const FoodLogRow = React.memo(function FoodLogRow({
   );
   const swipeable = (
     <SwipeableRow
-      style={styles.entryRowSwipe}
       enabled={!selectionMode}
       selectAction={swipeSelect}
     >
       {rowBody}
     </SwipeableRow>
   );
-  // A dragged row floats as a plain card: the tray is a region it is leaving.
-  if (!tray || isActive) return swipeable;
+  // A dragged row floats on its own: it is leaving the meal it was logged with.
+  if (!run || isActive) return swipeable;
   return (
-    <View
-      style={[
-        styles.tray,
-        tray.position === 'first' && styles.trayFirst,
-        tray.position === 'last' && styles.trayLast,
-      ]}
-    >
-      {tray.position === 'first' && (
-        <View style={styles.trayCaption} accessibilityLabel={`${tray.name}, ${tray.count} foods`}>
-          <Text style={styles.trayName} numberOfLines={1}>{tray.name}</Text>
-          <Text style={styles.trayCount}>{tray.count} foods</Text>
+    <View>
+      {run.position === 'first' && (
+        <View style={styles.runCaption} accessibilityLabel={`${run.name}, ${run.count} foods`}>
+          <Text style={styles.runName} numberOfLines={1}>{run.name}</Text>
+          <Text style={styles.runCount}>{run.count} foods</Text>
           {!selectionMode && (
             <HoverTouchable
               activeOpacity={interaction.activeOpacity}
-              onPress={e => onOpenTrayMenu(tray, { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY })}
+              onPress={e => onOpenRunMenu(run, { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY })}
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
               accessibilityRole="button"
-              accessibilityLabel={`More options for ${tray.name}`}
+              accessibilityLabel={`More options for ${run.name}`}
             >
               <Ionicons name="ellipsis-horizontal" size={iconSize.sm} color={colors.textTertiary} />
             </HoverTouchable>
           )}
         </View>
       )}
-      {swipeable}
+      <View style={styles.runRule}>{swipeable}</View>
     </View>
   );
 });

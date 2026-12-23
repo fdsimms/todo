@@ -25,6 +25,7 @@ import { useWorkoutStore } from '../store/useWorkoutStore';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { useColors } from '../theme/ThemeContext';
 import { font, fontWeight, interaction, radius, spacing, type Colors } from '../theme';
+import { sheetHead } from '../theme/textStyles';
 import { BUTTON_LABEL } from '../copy/shared';
 import { getLogicalDayKey } from '../utils/dateUtils';
 import { catalogExercise, exerciseFacts } from '../utils/exerciseCatalog';
@@ -475,10 +476,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   note: { color: colors.textTertiary, fontSize: font.xs, marginHorizontal: spacing.md, marginTop: spacing.xxs },
   none: { color: colors.textSecondary, fontSize: font.sm, margin: spacing.md },
   chart: { marginHorizontal: spacing.md, marginTop: spacing.smd, marginBottom: spacing.xs },
-  groupLabel: {
-    color: colors.textSecondary, fontSize: font.xs, fontWeight: fontWeight.semibold, textTransform: 'uppercase',
-    letterSpacing: 0.8, marginTop: spacing.lg, marginHorizontal: spacing.xs,
-  },
+  groupLabel: { ...sheetHead(colors), marginTop: spacing.lg },
   rowSep: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.separator },
   recordRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.smd, paddingHorizontal: spacing.md, paddingVertical: spacing.smd, minHeight: 56 },
   recordLabelWrap: { flex: 1, flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.xsm },

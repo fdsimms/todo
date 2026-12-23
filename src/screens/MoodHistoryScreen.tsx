@@ -6,8 +6,9 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { format } from 'date-fns/format';
 import type { MoodLevel, MoodLog } from '../types';
 import { useMoodStore } from '../store/useMoodStore';
-import { useColors } from '../theme/ThemeContext';
+import { useColors, useHeaderColors } from '../theme/ThemeContext';
 import { spacing, radius, font, fontWeight, iconSize, interaction, type Colors } from '../theme';
+import { sectionHead } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { useFilterField } from '../hooks/useFilterField';
 import { dayKeyToDate } from '../utils/dateUtils';
@@ -52,6 +53,7 @@ export function MoodHistoryScreen() {
   const insets = useSafeAreaInsets();
   const scrollTop = useListScrollToTop();
   const colors = useColors();
+  const onField = useHeaderColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
 
   const logs = useMoodStore(s => s.logs);
@@ -180,7 +182,7 @@ export function MoodHistoryScreen() {
             <Ionicons
               name={isMoodFilterActive(filter) ? 'filter' : 'filter-outline'}
               size={iconSize.md}
-              color={isMoodFilterActive(filter) ? colors.accent : colors.textSecondary}
+              color={isMoodFilterActive(filter) ? onField.text : onField.text}
             />
           </HoverTouchable>
         }
@@ -273,13 +275,7 @@ export function MoodHistoryScreen() {
 const makeStyles = (colors: Colors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
   listContent: { paddingHorizontal: spacing.md },
-  dayHeader: {
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    color: colors.textSecondary,
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
-  },
+  dayHeader: { ...sectionHead(colors) },
   dayHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',

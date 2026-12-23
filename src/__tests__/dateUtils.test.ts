@@ -440,22 +440,22 @@ describe('formatGroupHeader', () => {
     jest.useRealTimers();
   });
 
-  it('returns "Today · MMM d" for today', () => {
-    expect(formatGroupHeader(new Date(2025, 5, 10, 20, 0, 0).toISOString())).toBe('Today · Jun 10');
+  it('returns "Today, MMM d" for today', () => {
+    expect(formatGroupHeader(new Date(2025, 5, 10, 20, 0, 0).toISOString())).toBe('Today, Jun 10');
   });
 
-  it('returns "Tomorrow · MMM d" for tomorrow', () => {
-    expect(formatGroupHeader(new Date(2025, 5, 11, 8, 0, 0).toISOString())).toBe('Tomorrow · Jun 11');
+  it('returns "Tomorrow, MMM d" for tomorrow', () => {
+    expect(formatGroupHeader(new Date(2025, 5, 11, 8, 0, 0).toISOString())).toBe('Tomorrow, Jun 11');
   });
 
   it('returns "EEEE · MMM d" for a day within the next week', () => {
     // June 14 is Saturday, 4 days out — within the rolling next-week window
-    expect(formatGroupHeader(new Date(2025, 5, 14, 8, 0, 0).toISOString())).toBe('Saturday · Jun 14');
+    expect(formatGroupHeader(new Date(2025, 5, 14, 8, 0, 0).toISOString())).toBe('Saturday, Jun 14');
   });
 
   it('still gives the 6th day out its own header', () => {
     // June 16 is Monday, 6 days out — last day of the rolling window
-    expect(formatGroupHeader(new Date(2025, 5, 16, 8, 0, 0).toISOString())).toBe('Monday · Jun 16');
+    expect(formatGroupHeader(new Date(2025, 5, 16, 8, 0, 0).toISOString())).toBe('Monday, Jun 16');
   });
 
   it('batches dates 7+ days out by month name', () => {

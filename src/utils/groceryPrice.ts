@@ -473,11 +473,12 @@ export function estimateListTotal(items: readonly GroceryItem[]): ListEstimate {
 }
 
 /**
- * The estimate as the list header says it: "≈ $47.30 · 9 of 14 priced".
+ * The estimate as the list header says it: "≈ $47.30 for 9 of 14", the rest
+ * having no price yet.
  *
  * `≈` for the same reason a converted quantity carries one — it's the app's
  * number rather than a figure anyone was quoted — and null until at least one
- * row has a price, since "≈ $0.00 · 0 of 14 priced" is a header telling you
+ * row has a price, since "≈ $0.00 for 0 of 14" is a header telling you
  * nothing in more words than silence.
  */
 export function describeListEstimate(estimate: ListEstimate, symbol: string): string | null {
@@ -485,7 +486,7 @@ export function describeListEstimate(estimate: ListEstimate, symbol: string): st
   const total = formatPrice(estimate.totalMinor, symbol);
   return estimate.priced === estimate.total
     ? `≈ ${total}`
-    : `≈ ${total} · ${estimate.priced} of ${estimate.total} priced`;
+    : `≈ ${total} for ${estimate.priced} of ${estimate.total}`;
 }
 
 /**

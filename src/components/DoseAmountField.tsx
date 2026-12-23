@@ -22,8 +22,8 @@ function doseUnitGroups(countedOnly: readonly string[] | undefined): ChoiceGroup
     .filter(u => !MEASURED_UNITS.has(u.value) && (!countedOnly || countedOnly.includes(u.value)))
     .map(u => ({ key: u.value, label: u.value }));
   return [
-    { heading: 'MEASURED', options: DOSE_UNITS.filter(u => MEASURED_UNITS.has(u.value)).map(u => ({ key: u.value, label: u.value })) },
-    ...(counted.length > 0 ? [{ heading: 'COUNTED', options: counted }] : []),
+    { heading: 'Measured', options: DOSE_UNITS.filter(u => MEASURED_UNITS.has(u.value)).map(u => ({ key: u.value, label: u.value })) },
+    ...(counted.length > 0 ? [{ heading: 'Counted', options: counted }] : []),
     { options: [{ key: NO_UNIT_KEY, label: 'No unit' }] },
   ];
 }

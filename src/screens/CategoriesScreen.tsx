@@ -27,9 +27,10 @@ import { WHICH_TO_USE_LABEL } from '../utils/organizeGuide';
 import { ReorderableList } from '../components/ReorderableList';
 import { CategoryEditor } from '../components/CategoryEditor';
 import { QuickAddNameSheet } from '../components/QuickAddNameSheet';
-import { Fab, FAB_SIZE, useFabBottom } from '../components/Fab';
+import { Fab, useFloatBottom, useFabClearance } from '../components/Fab';
 import { useColors } from '../theme/ThemeContext';
-import { spacing, font, fontWeight, radius, interaction, type Colors, textScale } from '../theme';
+import { spacing, radius, interaction, type Colors, textScale } from '../theme';
+import { rowMeta, rowTitle } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { animateLayout } from '../utils/layoutAnimation';
 import { formatCategorySchedule } from '../utils/categorySchedule';
@@ -39,7 +40,8 @@ export function CategoriesScreen() {
   const pullSearch = usePullToSearch();
   const insets = useSafeAreaInsets();
   const whichToUse = useWhichToUse();
-  const fabBottom = useFabBottom();
+  const floatBottom = useFloatBottom();
+  const fabClearance = useFabClearance();
   const tabBarHeight = useBottomTabBarHeight();
   const navigation = useNavigation();
   const everyCategory = useTaskStore(useShallow(s => s.allCategories()));
@@ -116,9 +118,9 @@ export function CategoriesScreen() {
           refreshControl={pullSearch.refreshControl}
           data={allCategories}
           keyExtractor={c => c}
-          scrollToTop={{ bottom: fabBottom }}
+          scrollToTop={{ bottom: floatBottom }}
           contentContainerStyle={styles.list}
-          ListFooterComponent={<View style={{ height: tabBarHeight + FAB_SIZE + spacing.xl }} />}
+          ListFooterComponent={<View style={{ height: tabBarHeight + fabClearance }} />}
           placeholderStyle={styles.dropSlot}
           // dragTick, not tap: a fast drag crosses several rows between frames
           // and unthrottled selection ticks run together into one long buzz
@@ -167,7 +169,6 @@ export function CategoriesScreen() {
                     <Text style={styles.metaText}>{countLabel}</Text>
                     {scheduleLabel && (
                       <>
-                        <Text style={styles.metaDot}>·</Text>
                         <Ionicons name="time-outline" size={11} color={colors.textTertiary} />
                         <Text style={[styles.metaText, styles.metaSchedule]} numberOfLines={1}>
                           {scheduleLabel}
@@ -175,22 +176,13 @@ export function CategoriesScreen() {
                       </>
                     )}
                     {hideOnVacation && (
-                      <>
-                        <Text style={styles.metaDot}>·</Text>
-                        <Ionicons name="airplane" size={11} color={colors.textTertiary} />
-                      </>
+                      <Ionicons name="airplane" size={11} color={colors.textTertiary} />
                     )}
                     {excludeFromSuggestions && (
-                      <>
-                        <Text style={styles.metaDot}>·</Text>
-                        <Ionicons name="color-wand-outline" size={11} color={colors.textTertiary} />
-                      </>
+                      <Ionicons name="color-wand-outline" size={11} color={colors.textTertiary} />
                     )}
                     {excludeFromNewBanner && (
-                      <>
-                        <Text style={styles.metaDot}>·</Text>
-                        <Ionicons name="notifications-off-outline" size={11} color={colors.textTertiary} />
-                      </>
+                      <Ionicons name="notifications-off-outline" size={11} color={colors.textTertiary} />
                     )}
                   </View>
                 </View>
@@ -254,10 +246,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   catRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.bgSecondary,
-    marginHorizontal: spacing.md,
-    marginVertical: spacing.xxs,
-    borderRadius: radius.md,
+    backgroundColor: colors.bg,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.smd,
     gap: spacing.md,
@@ -272,7 +261,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     marginHorizontal: spacing.md,
     marginVertical: spacing.xxs,
     borderRadius: radius.md,
-    backgroundColor: colors.bgSecondary,
+    backgroundColor: colors.bgTertiary,
     opacity: 0.55,
   },
   catIcon: {
@@ -289,26 +278,12 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     flex: 1,
     gap: 3,
   },
-  catName: {
-    color: colors.text,
-    fontSize: font.md,
-    fontWeight: fontWeight.medium,
-  },
-  metaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  metaText: {
-    color: colors.textTertiary,
-    fontSize: font.xs,
-  },
+  catName: { ...rowTitle(colors) },
+  // Facts side by side, dropping to a second line whole.
+  metaRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: spacing.smd },
+  metaText: { ...rowMeta(colors) },
   // Only the schedule can get long enough to need truncating.
   metaSchedule: {
     flexShrink: 1,
-  },
-  metaDot: {
-    color: colors.textTertiary,
-    fontSize: font.xs,
   },
 });

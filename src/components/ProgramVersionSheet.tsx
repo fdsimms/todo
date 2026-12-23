@@ -11,6 +11,7 @@ import type { WorkoutProgramVersion } from '../types';
 import { useWorkoutStore } from '../store/useWorkoutStore';
 import { useColors } from '../theme/ThemeContext';
 import { font, fontWeight, interaction, radius, spacing, type Colors } from '../theme';
+import { sheetHead } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import {
   diffPrograms, programDiffIsEmpty, programHistory, programSchemeText, programWeeksText, versionSpanText, workoutCountText,
@@ -91,10 +92,10 @@ export function ProgramVersionSheet({ visible, programId, versionId, onClose, on
   const rows: { key: string; title: string; detail: React.ReactNode; struck?: boolean }[] = [];
   if (diff) {
     for (const id of diff.added) {
-      rows.push({ key: `add-${id}-${rows.length}`, title: routineName(id), detail: <><Text style={styles.tagAdded}>ADDED</Text>{' to the rotation'}</> });
+      rows.push({ key: `add-${id}-${rows.length}`, title: routineName(id), detail: <><Text style={styles.tagAdded}>Added</Text>{' to the rotation'}</> });
     }
     for (const id of diff.removed) {
-      rows.push({ key: `rem-${id}-${rows.length}`, title: routineName(id), struck: true, detail: <><Text style={styles.tagRemoved}>REMOVED</Text>{' from the rotation'}</> });
+      rows.push({ key: `rem-${id}-${rows.length}`, title: routineName(id), struck: true, detail: <><Text style={styles.tagRemoved}>Removed</Text>{' from the rotation'}</> });
     }
     if (diff.orderChanged) rows.push({ key: 'order', title: 'Order', detail: 'The routines come round in a different order.' });
     const change = (from: string, to: string) => (
@@ -199,8 +200,9 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   flex: { flex: 1 },
   scroll: { paddingHorizontal: spacing.md, paddingTop: spacing.xs },
   groupLabel: {
-    color: colors.textSecondary, fontSize: font.xs, fontWeight: fontWeight.semibold, textTransform: 'uppercase',
-    letterSpacing: 0.8, marginTop: spacing.lg, marginBottom: spacing.sm, marginHorizontal: spacing.xs,
+    ...sheetHead(colors),
+    marginTop: spacing.lg,
+    marginBottom: spacing.sm,
   },
   card: { backgroundColor: colors.bgSecondary, borderRadius: radius.md, overflow: 'hidden' },
   cols: { flexDirection: 'row' },
@@ -216,8 +218,8 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   old: { color: colors.textTertiary, textDecorationLine: 'line-through' },
   new: { color: colors.text, fontWeight: fontWeight.semibold },
   struck: { color: colors.textTertiary, textDecorationLine: 'line-through' },
-  tagAdded: { color: colors.accentText, fontSize: font.xxs, fontWeight: fontWeight.bold, letterSpacing: 0.6 },
-  tagRemoved: { color: colors.textSecondary, fontSize: font.xxs, fontWeight: fontWeight.bold, letterSpacing: 0.6 },
+  tagAdded: { color: colors.accentText, fontSize: font.xxs, fontWeight: fontWeight.bold },
+  tagRemoved: { color: colors.textSecondary, fontSize: font.xxs, fontWeight: fontWeight.bold },
   routineRow: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.smd,
     paddingHorizontal: spacing.md, paddingVertical: spacing.smd, minHeight: 48,
