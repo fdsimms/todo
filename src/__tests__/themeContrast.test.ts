@@ -3,7 +3,7 @@
 // plain data, so stubbing that one field is enough to get at them.
 jest.mock('react-native', () => ({ StyleSheet: { hairlineWidth: 1 } }));
 
-import { darkColors, nightColors, lightColors, type Colors } from '../theme';
+import { darkColors, nightColors, lightColors, type Colors, priorityInk } from '../theme';
 
 /**
  * The palettes' own contrast guarantees, so a future colour edit can't quietly
@@ -176,6 +176,11 @@ describe.each(PALETTES)('%s palette', (_name, colors) => {
   // A coin, a streak, a bare check: gold with no edge to lean on.
   it.each(['bg', 'bgSecondary', 'bgTertiary'] as const)('reads a bare mark of finishing (`doneMark`) on %s', surface => {
     expect(contrast(colors.doneMark, colors[surface])).toBeGreaterThanOrEqual(NON_TEXT);
+  });
+
+  // An unchecked box's outline is all that says a row's priority.
+  it.each([0, 1, 2, 3, 4])('outlines an unchecked box at priority %s', priority => {
+    expect(contrast(priorityInk(priority, colors), colors.bg)).toBeGreaterThanOrEqual(NON_TEXT);
   });
 
   // The header field, whose colors aren't the page's.

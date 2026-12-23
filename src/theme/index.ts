@@ -542,6 +542,8 @@ export const radius = {
  * largest still reads as a square. Pair it with `borderCurve: 'continuous'` so
  * iOS draws the superellipse instead of a plain quarter-circle corner.
  */
+export const checkboxRadius = (size: number) => Math.round(size / 3);
+
 /**
  * The outline of an unchecked box by priority: none, low, medium, high, urgent.
  * The outline is the only thing that says a row's priority, so each is a color
@@ -557,8 +559,6 @@ export function priorityInk(priority: number, colors: Colors): string {
     default: return colors.controlBorder;
   }
 }
-
-export const checkboxRadius = (size: number) => Math.round(size / 3);
 
 /**
  * `xxs` is the caption floor — the badge count in a 16pt circle, the weekday

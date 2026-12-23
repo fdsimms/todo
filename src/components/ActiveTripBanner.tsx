@@ -247,8 +247,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     // *card* takes (InlineAction's own `surface` rule). This one sits on
     // `bgSunken`, and tertiary is only three percent off sunken in the light
     // theme — the pill all but disappears there, while a card surface on a
-    // sunken region is the pairing `TaskGroupTray` already reads as raised in
-    // both themes.
+    // sunken region is the pairing that reads as raised in both themes.
     backgroundColor: colors.bgSecondary,
     paddingHorizontal: spacing.md,
     paddingVertical: 7,

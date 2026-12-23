@@ -853,8 +853,6 @@ const TaskItemRow = React.memo(function TaskItem({
   };
   const colors = useColors();
   const { shadows } = useTheme();
-  // Inside a raised stack tray the card steps up a shade, or it would sit on
-  // a tray of its own colour.
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const reduceMotion = useReduceMotion();
   // ==== local state (expansion, completion animation, inline editing) ====

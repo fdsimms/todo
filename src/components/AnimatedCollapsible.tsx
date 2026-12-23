@@ -50,8 +50,8 @@ const UNMEASURED_MAX = 100000;
 
 /**
  * The clock every tap-to-open section runs on: this component, a task row's
- * own panel (TaskItem) and a stack's tray surface (TaskGroupTray), which has
- * to fold in step with the rows under it.
+ * own panel (TaskItem) and a stack's body (TaskGroupBody), which has to fold
+ * in step with its header.
  *
  * Ease-out, not ease-in-out. An in-out cubic spends its first quarter barely
  * moving (about 3% of the way after 50ms, 11% after 75ms), so a tap read as a
@@ -211,7 +211,7 @@ export function AnimatedCollapsible({ expanded, clip = true, lazy = false, child
  * That is most of a frame of the *whole open height* for a section that first
  * rendered open, because settled open releases the clamp to the sentinel. A
  * stack expanded, collapsed, and expanded again is exactly that: the tap that
- * re-opens it is a re-render, so the tray painted at full height for a frame
+ * re-opens it is a re-render, so its rows painted at full height for a frame
  * before the animation's own near-zero clamp landed, and everything below it
  * stepped down to the open position and straight back up. Reported as the
  * list flickering, and the jump is the giveaway that it is a committed value

@@ -6,7 +6,7 @@ import { useNavigation } from '@react-navigation/native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useColors } from '../theme/ThemeContext';
 import { spacing, radius, font, fontWeight, lineHeight, border, iconSize, interaction, type Colors } from '../theme';
-import { fieldLabel } from '../theme/textStyles';
+import { fieldLabel, pageTitle } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import {
   estimatedMinutesFor,
@@ -932,10 +932,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   stage: { alignItems: 'center', paddingTop: spacing.xl, paddingBottom: spacing.lg },
   kicker: { ...fieldLabel(colors) },
   stageTitle: {
-    color: colors.text,
-    fontSize: font.xxl,
-    fontWeight: fontWeight.bold,
-    lineHeight: lineHeight.xxl,
+    ...pageTitle(colors),
     textAlign: 'center',
     marginTop: spacing.sm,
   },

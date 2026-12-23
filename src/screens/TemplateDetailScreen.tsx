@@ -943,8 +943,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   listWithBulkBar: {
     paddingBottom: 200,
   },
-  // The inset-grouped card: margins and the corner radius that clips the
-  // swipe panel. The row inside is flush to it.
+  // Clips the swipe panel. The row inside is flush to it.
   itemCard: {
     overflow: 'hidden',
   },

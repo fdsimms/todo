@@ -6,7 +6,7 @@ import { useTaskStore } from '../store/useTaskStore';
 import { useTaskGroupStore } from '../store/useTaskGroupStore';
 import { useColors } from '../theme/ThemeContext';
 import { border, font, fontWeight, iconSize, interaction, radius, spacing, type Colors } from '../theme';
-import { sheetHead } from '../theme/textStyles';
+import { pageTitle, sheetHead } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { animateLayout } from '../utils/layoutAnimation';
 import { EmptyState } from './EmptyState';
@@ -348,7 +348,7 @@ function makeStyles(colors: Colors) {
       paddingBottom: spacing.sm,
     },
     titleBlock: { paddingHorizontal: spacing.md, paddingBottom: spacing.md },
-    title: { color: colors.text, fontSize: font.xxl, fontWeight: fontWeight.bold },
+    title: { ...pageTitle(colors) },
     subtitle: { color: colors.textSecondary, fontSize: font.sm, marginTop: spacing.sm },
     list: { padding: spacing.md, paddingBottom: spacing.xl },
     listEmpty: { flexGrow: 1, padding: spacing.md, paddingBottom: spacing.xl },

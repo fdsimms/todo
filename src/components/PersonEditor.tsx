@@ -64,7 +64,7 @@ interface Props {
  *
  * Built on the same `EditorSheet` shape as `ProjectEditor` and following the
  * same progressive-disclosure rule the other editors do: name and notes, then
- * cards under uppercase group labels, rarely-changed rows last.
+ * rows under group headings, rarely-changed rows last.
  *
  * **What is deliberately not in here** is as much the point as what is. There
  * is no closeness, no tier, no "how often should I see them" beyond the plain
@@ -340,7 +340,7 @@ export function PersonEditor({ visible, person: livePerson, isNew, onClose }: Pr
         textAlignVertical="top"
       />
 
-      <View style={styles.sectionCard}>
+      <View style={styles.kind}>
         <SegmentedControl
           label="Type"
           value={kind}
@@ -687,7 +687,7 @@ const makeStyles = (colors: Colors, textScaleFactor = 1) => StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   header: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    paddingHorizontal: spacing.lg, paddingVertical: spacing.md,
+    paddingHorizontal: spacing.md, paddingVertical: spacing.md,
     borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.separator,
   },
   scroll: { flex: 1 },
@@ -711,6 +711,7 @@ const makeStyles = (colors: Colors, textScaleFactor = 1) => StyleSheet.create({
     marginBottom: spacing.sm,
   },
   sectionCard: { ...rowRun(spacing.md) },
+  kind: { marginTop: spacing.md },
   fieldRow: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.md,
     paddingHorizontal: spacing.md, paddingVertical: spacing.smd,
@@ -760,7 +761,6 @@ const makeStyles = (colors: Colors, textScaleFactor = 1) => StyleSheet.create({
     backgroundColor: colors.separator,
     marginLeft: spacing.md,
   },
-  // Outside a card, so it lines up with the uppercase group label above it.
   sectionFooter: {
     color: colors.textSecondary,
     fontSize: font.sm,

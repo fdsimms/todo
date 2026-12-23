@@ -58,7 +58,7 @@ import { CardSheet } from '../components/CardSheet';
 import { SegmentedControl, type SegmentOption } from '../components/SegmentedControl';
 import { useColors, useHeaderColors } from '../theme/ThemeContext';
 import { spacing, font, fontWeight, lineHeight, radius, checkboxRadius, border, iconSize, interaction, type Colors } from '../theme';
-import { fieldLabel, sectionHead } from '../theme/textStyles';
+import { fieldLabel, pageTitle, sectionHead } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { animateLayout } from '../utils/layoutAnimation';
 import { clearCookPosition, restingCookPosition, saveCookPosition } from '../utils/cookPosition';
@@ -1750,9 +1750,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   // bigger type, one row per line with a divider, meant to be read from
   // across the counter while gathering rather than glanced at one-handed.
   miseTitle: {
-    color: colors.text,
-    fontSize: font.xxl,
-    fontWeight: fontWeight.semibold,
+    ...pageTitle(colors),
     marginBottom: spacing.xs,
   },
   miseSubtitle: {

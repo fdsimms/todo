@@ -45,8 +45,7 @@ interface Props<T extends Option> {
  * made them indistinguishable from the settings *above* them: the row's accent
  * "Choose" read as a button that would open something, and the options it
  * unfolded read as three more settings that had always been there. So they sit
- * in a `bgSunken` region under their row, the way `TaskGroupTray` encloses a
- * stack's tasks — enclosure is what says "these belong to the row above",
+ * in a `bgSunken` region under their row: enclosure is what says "these belong to the row above",
  * where resemblance said the opposite.
  */
 export function SettingsChoiceTray<T extends Option>({

@@ -25,7 +25,7 @@ import { useWorkoutStore } from '../store/useWorkoutStore';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { useColors } from '../theme/ThemeContext';
 import { font, fontWeight, interaction, radius, spacing, type Colors } from '../theme';
-import { sheetHead } from '../theme/textStyles';
+import { pageTitle, sheetHead } from '../theme/textStyles';
 import { BUTTON_LABEL } from '../copy/shared';
 import { getLogicalDayKey } from '../utils/dateUtils';
 import { catalogExercise, exerciseFacts } from '../utils/exerciseCatalog';
@@ -451,7 +451,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   spacer: { minWidth: 64 },
   scroll: { paddingHorizontal: spacing.md, paddingBottom: spacing.xl },
   nameBlock: { paddingHorizontal: spacing.xs, paddingTop: spacing.xs, paddingBottom: spacing.xs, gap: spacing.xs },
-  name: { color: colors.text, fontSize: font.xxl, fontWeight: fontWeight.bold, letterSpacing: -0.3 },
+  name: { ...pageTitle(colors) },
   subtitle: { color: colors.textSecondary, fontSize: font.sm },
   about: { color: colors.textSecondary, fontSize: font.sm, marginTop: spacing.xs },
   gymBlock: { marginTop: spacing.xs },

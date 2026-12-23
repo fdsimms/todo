@@ -208,7 +208,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   // tint (bgTertiary) is nearly indistinguishable from it.
   sortButton: { backgroundColor: colors.bgSecondary },
   list: { paddingTop: spacing.md, paddingBottom: spacing.xl },
-  // Same inset-grouped card footprint as the Categories screen's rows.
+  // Same flat footprint as the Categories screen's rows.
   row: {
     flexDirection: 'row',
     alignItems: 'center',

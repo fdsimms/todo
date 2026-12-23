@@ -248,7 +248,7 @@ function NewLineField({
   styles: { newLineRow: object; newLineInTray: object; newLineInputRow: object; newLineInput: object; newLineConfirm: object; newLinePending: object; newLinePendingText: object };
   placeholderColor: string;
   placeholder?: string;
-  /** Inside a stack's tray, which already insets its rows: the field drops its own side margins to match them. */
+  /** Inside a stack, whose rows are already inset: the field drops its own side margins to match them. */
   inTray?: boolean;
   /**
    * A list item's field: just the words. No marker bar and no date or
@@ -2773,7 +2773,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   infoLinkRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 32 },
   infoLinkText: { color: colors.accent, fontSize: font.sm, fontWeight: fontWeight.medium, flexShrink: 1 },
   infoLinkHost: { color: colors.textTertiary, fontSize: font.xs, flexShrink: 1 },
-  summaryActions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  summaryActions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginBottom: spacing.sm },
   // The same drop slot Today leaves in a stack.
   sectionDropSlot: {
     marginVertical: spacing.xxs,
@@ -2789,7 +2789,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     paddingBottom: spacing.xxs,
   },
   // The list-level sort sits directly on the screen rather than inside a
-  // section tray, so it needs the same side gutter as the cards around it.
+  // section, so it needs the same side gutter as the rows around it.
   listSortRow: { marginHorizontal: spacing.md },
   newSectionField: { marginTop: spacing.sm },
   uncheckAllRow: {
@@ -2832,9 +2832,8 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   },
   notesPreview: { paddingHorizontal: spacing.md, paddingTop: spacing.md },
   notesPreviewText: { color: colors.textSecondary, fontSize: font.md, lineHeight: lineHeight.md },
-  // No horizontal padding: the tray's own TRAY_PAD is what the child cards and
-  // the header's glyph line up against, so anything here would push this block
-  // in past the rows it stands in for.
+  // No horizontal padding: the stack's own inset is what its rows line up
+  // against, so anything here would push this block in past them.
   emptyStackRow: {
     alignItems: 'flex-start',
     gap: spacing.smd,

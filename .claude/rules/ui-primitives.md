@@ -45,7 +45,13 @@ Reach for one of these before hand-rolling the thing it does. Each component's o
 - `useSubmitOnce(visible)` (`src/hooks/`) — one write per opening for a hand-built sheet with an Add or
   Save: its buttons stay live while it animates out or awaits, so a second tap added a second task.
   `CardSheet` already ignores a second `close`, so a card that writes in the close callback needs nothing.
-- `ScreenHeader` (`src/components/ScreenHeader.tsx`) — every screen's large-title header: title, optional subtitle/overline, 34pt icon actions with badges/active tint/loading, or custom `right` content.
+- `ScreenHeader` (`src/components/ScreenHeader.tsx`) — every tab screen's header: the color field, a title as large as its line allows, icon actions, and one line of facts under it. A fact is a `HeaderFact`, each its own, never several joined with a dot. Past about four actions the title is squeezed, so the less used ones go behind a "…" (`ActionMenu`), as on Groceries and Journal.
+- `HeaderTabs` (`src/components/HeaderTabs.tsx`) — the folder tabs at the bottom of that field: Today's four views, and a hub's screens through `HubPills`. It goes straight after the `ScreenHeader`.
+- `DetailHeader` (`src/components/DetailHeader.tsx`) — the header of a pushed screen (Settings, a project, a person): the same field, with the way back and the actions over the title. A control placed in any of these reads `useHeaderColors()`, not `useColors()`.
+- `SectionHeading` (`src/components/SectionHeading.tsx`) — the heading of a section in a list on the page, with its count, fold and controls. The styles under it are in `src/theme/textStyles.ts`: `sectionHead`, `sheetHead`, `pageTitle`, `editorTitle`, `fieldLabel`, `rowTitle`, `rowMeta` and `rowRun`; spread one of those before writing a size and weight.
+- `Beats` (`src/components/Beats.tsx`) — progress as one dot per thing to do, ending in the app icon's check (a day, a project, a fast). A percentage or an amount is still `ProgressBar`.
+- `InkButton` (`src/components/InkButton.tsx`) — the button for the one thing a section or row is there to do. `InlineAction` is the quieter one beside it.
+- `StackIcon` (`src/components/StackIcon.tsx`) — the mark of a stack, in the slot a task's checkbox takes.
 - `PressableScale` (`src/components/PressableScale.tsx`) — standard press feedback (spring scale + opacity dip) for buttons, chips, FABs, icon buttons. Full-width list rows keep `TouchableOpacity` with `interaction.activeOpacity` — scaling a full row looks wrong. `noBareTouchableOpacity.test.ts` fails the build on a `TouchableOpacity` that sets no `activeOpacity`, since the 0.2 default flashes far deeper than the rest of the app.
 - `HoverTouchable` (`src/components/HoverTouchable.tsx`) — a `TouchableOpacity` that also gets the pointer effect on an iPad or Mac (`Hoverable`). Use it for a small button, chip or icon button that dims instead of scaling; a full-width row stays a plain `TouchableOpacity`, since a row under a pointer gets `SwipeableRow`'s hover tint rather than a lift (`docs/arch/wide-layout.md`, "Hover"). `PressableScale` has the effect built in.
 - `Toggle` (`src/components/Toggle.tsx`) — the on/off switch drawn in a row whose whole surface is
@@ -69,22 +75,21 @@ Reach for one of these before hand-rolling the thing it does. Each component's o
 - `InlineAction` (`src/components/InlineAction.tsx`) — the small tinted pill that adds a thing to the
   list or grid it sits under: "New task", "Add subtask", "Add tag", "New" in a category picker.
   Accent text can't do this job as well as being a link and a selected value, so a card holding two
-  of them reads as a stack of links. **Bare accent text is now only for sheet header buttons (Cancel /
-  Save / Done) and the current-value summaries in `EditorRow` / `CollapsibleField`**; an action gets
-  a shape. Use `variant="neutral"` for the quieter half of a pair ("Add existing" beside "New
+  of them reads as a stack of links. **An action always gets a shape**; the one bare word that
+  is a button is a sheet's Cancel. Use `variant="neutral"` for the quieter half of a pair ("Add existing" beside "New
   task"), and — this is the non-obvious one — for an add button sitting at the end of a row of
   *already tinted* chips. Tag chips tint themselves `tagColor(tag) + '33'`, so a tinted accent pill
   at the end of that row reads as one more chip rather than as a control.
-- `SheetHeaderButton` (`src/components/SheetHeaderButton.tsx`) — the Cancel / Save / Done / Add text
-  button in a sheet header, the second and last home of bare accent text. `role="confirm"` (the
-  default) is semibold, `role="cancel"` is regular — weight ranks them, the way iOS ranks nav-bar
-  buttons, and **both are accent** (never a grey Cancel). `minWidth` reserves matching width on
-  the light side so the title stays optically centered.
+- `SheetHeaderButton` (`src/components/SheetHeaderButton.tsx`) — the button in a sheet's header.
+  `role="confirm"` (the default: Save, Done, Add) is a gold pill, the only filled thing in the row;
+  `role="cancel"` is plain `text`. `minWidth` reserves matching width on the lighter side so the title
+  stays centered.
 - `BUTTON_LABEL` (`src/copy/shared.ts`) — the words Cancel, Delete, Done and Save, for a button
   label, an alert button or an action row. A hand-typed one fails `noHandWrittenButtonLabel.test.ts`.
   Add a word there once it is spelled out in several files and must read the same in all of them.
 - `SheetHeader` (`src/components/SheetHeader.tsx`) — the row that button sits in: Cancel/Back on
-  the left, Save/Done on the right, the title centered between them, written once. The title
+  the left, Save/Done on the right, the title centered between them, written once. An editor
+  leaves `title` out, since the name being edited is the title. Where there is one it
   **always** centers itself (`flex: 1`), so it stays centered when either label changes length.
   `left`/`right` take whatever a sheet needs (a button, a
   spacer `View`, or a row of two controls); `icon` adds the sparkle the AI-generated sheets put
@@ -94,7 +99,7 @@ Reach for one of these before hand-rolling the thing it does. Each component's o
   purpose. The sheets still hand-rolling a header are the ones whose padding, border or title
   shape genuinely differs (a popover card, a left-aligned heading, a title with a subtitle under
   it); forcing those into this shape would be a visual change rather than a deduplication.
-- `disclosureValue(colors)` (`src/theme/textStyles.ts`) — the right-aligned "currently set to" text
+- `disclosureValue(colors)` (`src/theme/textStyles.ts`) — the right-aligned, bold "currently set to" text
   in `EditorRow`, `CollapsibleField` and the Settings rows. Spread it and add layout on top, rather
   than writing a local value style, so a value and a button stay distinguishable.
 - `CountStepper` (`src/components/CountStepper.tsx`) — the `− value +` control for a small integer
@@ -134,15 +139,15 @@ Reach for one of these before hand-rolling the thing it does. Each component's o
   Its text is `textSecondary` for the reason `EmptyState`'s own subtitle is — this says what's
   missing and how to fix it, which is information, not a dim aside.
 - `PinIcon` (`src/components/PinIcon.tsx`) — the pin glyph everywhere pinning is shown or toggled
-  (task row, bulk bar, editor's Pin row, category pin-all, Pinned Tasks header), and one of the
+  (the header's pin filter, bulk bar, editor's Pin row, a row's and a section's menu), and one of the
   two drawn icons in the app (the other is `TargetIcon`, the bullseye for a target the user sets,
   which `ScreenHeader`, `InlineAction` and `SettingsRow` take as `TARGET_ICON`). Ionicons has no
   thumbtack: its `pin`
   is a *map* pin — thin needle, round head — which reads as a location rather than "hold this at
   the top" and goes wispy at `iconSize.sm`. So it's drawn, as two `react-native-svg` paths on the
   same 24-unit grid the Ionicons use, and takes `size` from `iconSize` like they do. Keep the
-  stroke at 1.8 grid units — heavier closes up the outline's counter at the 13pt the Pinned Tasks
-  header uses. `react-native-svg` is in the tree for this and is autolinked (no config plugin, but
+  stroke at 1.8 grid units — heavier closes up the outline's counter at the
+  small sizes. `react-native-svg` is in the tree for this and is autolinked (no config plugin, but
   it *is* a native module, so it needs a fresh build, not just a JS reload). The app's *other*
   `pin-outline` — the "Count days from" anchor row in `TemplateItemEditor` — is a map pin on
   purpose and stays Ionicons.
@@ -190,7 +195,7 @@ Reach for one of these before hand-rolling the thing it does. Each component's o
   single current value to tick (a bulk move across several categories). The Settings rows that
   pick a *default* category are deliberately still `PillGroup` — they sit on a page that scrolls,
   so their "N more" is reachable, and their neighbours are the other Settings pill grids.
-- `CollapsibleField` (`src/components/CollapsibleField.tsx`) — a picker section inside an editor card. Collapsed it is `LABEL … value ⌄`; expanded it shows a one-line `hint` explaining the field, then the pills (Category's own contents are a `CategoryPickerList` instead — same disclosure, a list inside it). **Every editor picker (category, project, tags, priority, effort, …) uses this** — see the progressive disclosure note in `ui-design.md`.
+- `CollapsibleField` (`src/components/CollapsibleField.tsx`) — a picker section inside an editor. Collapsed it is `Label … value ⌄`; expanded it shows a one-line `hint` explaining the field, then the pills (Category's own contents are a `CategoryPickerList` instead — same disclosure, a list inside it). **Every editor picker (category, project, tags, priority, effort, …) uses this** — see the progressive disclosure note in `ui-design.md`.
 - `RuleListSheet` (`src/components/RuleListSheet.tsx`) — the sheet a list of user-authored
   "when X, add this task" rules is edited in: one card, one row per rule (title, a secondary line,
   a toggle, a chevron), tap to expand into a control, a title field and a delete row, plus an

@@ -1,4 +1,4 @@
-// The shopping list itself, grouped by aisle. One component of ~840 lines, so
+// The shopping list itself, grouped by aisle. One big component, so
 // grep a landmark rather than reading it start to finish:
 //
 //   ==== <name> ====        the section banners through the logic half
@@ -1588,14 +1588,14 @@ export function GroceryScreen() {
       disabled: selectionMode,
       accessibilityLabel: 'Browse your grocery catalog',
     });
-    // Finishing the shop is deliberately not here. It was the sixth icon in
+    // Finishing the shop is deliberately not here. It used to be an icon in
     // this row, badged with the cart count, and it's the one action every shop
     // ends in — a small target behind a non-obvious glyph is the wrong home
     // for that. It lives on whichever card is above the list instead:
     // `ActiveTripBanner` during a trip, `StartTripPrompt` when rows have been
     // ticked without one. Both put it where the cart count already is.
     return list;
-  }, [selectionMode, handleShare, hasRowsToSend, copied, copy, buildCopyText, listCount, lens, filterOn, pinnedOnly, pinnedIds, colors.orangeFill]);
+  }, [selectionMode, listCount, lens, filterOn, pinnedOnly, pinnedIds, colors.orangeFill]);
 
   // Bottom-up: "Add an item" ends up closest to the button. The recipe entry
   // no longer needs a key by itself — a saved recipe imports nothing over the

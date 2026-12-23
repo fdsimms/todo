@@ -1619,7 +1619,7 @@ export function RecipeDetailScreen() {
       <View style={choiceRuns.endsRun.has(ingredient.id) ? styles.choiceRunEnd : undefined}>
         {/* Its own treatment, deliberately not the section heading's. The two
             said entirely different things — "these belong to the frosting"
-            versus "buy exactly one of these" — in identical uppercase grey,
+            versus "buy exactly one of these" — in identical grey,
             which is most of why a choice group read as another section that
             had somehow acquired a suffix. A tinted inline label with the same
             branch glyph the split suggestion uses reads as a rule about the
@@ -3599,8 +3599,8 @@ const makeStyles = (colors: Colors, textScaleFactor = 1) => StyleSheet.create({
     height: StyleSheet.hairlineWidth,
     backgroundColor: colors.separator,
   },
-  // A component heading ("For the cake") inside the ingredients card — same
-  // uppercase treatment as sectionLabel, just scoped to sit above a run of
+  // A component heading ("For the cake") inside the ingredients card — the
+  // same treatment as sectionLabel, just scoped to sit above a run of
   // rows rather than the whole list. The wrapper carries the top breathing
   // room so it applies whether or not the divider below it renders.
   ingredientSectionHeaderWrap: {

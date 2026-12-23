@@ -1,5 +1,5 @@
 // One item inside a template. Same progressive-disclosure shape as TaskEditor
-// (cards under uppercase group labels, nothing expanded by default), but the
+// (rows under group headings, nothing expanded by default), but the
 // dates are offsets from the run rather than real dates.
 //
 //   ==== <name> ====        the section banners through the logic half

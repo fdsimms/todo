@@ -1397,9 +1397,8 @@ const makeStyles = (colors: Colors, metrics: ReturnType<typeof logbookMetrics>) 
   listContent: {},
   emptyContainer: { flexGrow: 1 },
   rowSwipe: { borderRadius: 0 },
-  // Deliberately flat, not the inset-grouped card TaskItem rows use — a
-  // completed entry isn't draggable or tappable-to-edit like a live task,
-  // so it shouldn't be styled to invite that interaction.
+  // Denser than a TaskItem row, with a rule between entries: a completed entry
+  // isn't draggable or tappable-to-edit like a live task.
   row: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -601,7 +601,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   // The empty state centres with `flex: 1`, so it needs a full-height content
   // container and none of the list's own padding. See TemplateDetailScreen.
   emptyContainer: { flexGrow: 1 },
-  // Same inset-grouped card footprint as TaskItem rows.
+  // Same flat footprint as TaskItem rows.
   tagRow: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -33,9 +33,8 @@ interface Props {
    * default) is inside a `bgSecondary` card, where `bgTertiary` reads as a step
    * down. `page` is straight onto `colors.bg`, where `bgTertiary` is nearly
    * invisible against it — same distinction `PillGroup`'s `surface` prop makes.
-   * `tray` is inside a stack's `TaskGroupTray` (`bgSunken`), where `bgTertiary`
-   * is nearly the same grey as the tray; the pill takes the `bgSecondary` card
-   * colour the tray's own task rows use, so it reads as a control on the tray.
+   * `tray` is inside a `bgSunken` region, where `bgTertiary` is nearly the same
+   * grey as the region; the pill takes `bgSecondary`, so it reads as a control on it.
    */
   surface?: 'page' | 'card' | 'tray';
   disabled?: boolean;

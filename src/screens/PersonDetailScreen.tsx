@@ -1063,7 +1063,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   sep: { height: StyleSheet.hairlineWidth, backgroundColor: colors.separator, marginLeft: spacing.md },
   addRow: {
     flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm,
-    marginTop: spacing.md, alignItems: 'flex-start', paddingHorizontal: spacing.sm,
+    marginTop: spacing.md, alignItems: 'flex-start',
   },
   moreRow: { alignItems: 'flex-start', paddingHorizontal: spacing.md, paddingVertical: 10 },
 });

@@ -89,7 +89,7 @@ interface Props<T extends EditableRule> {
    */
   rowNote?: (rule: T) => { text: string; tone: 'quiet' | 'warn' } | null;
   /**
-   * Uppercase label above `renderEditor`'s control. A function when the
+   * Label above `renderEditor`'s control. A function when the
    * wording depends on the rule itself — health's ceiling rule reads "more
    * than" where every other rule here reads "less than" — a plain string
    * otherwise.
@@ -527,7 +527,7 @@ export function RuleSheetNoticeCard({
 }
 
 /**
- * The same uppercase field-header style `editorLabel` renders above
+ * The same field-header style `editorLabel` renders above
  * `renderEditor`, exported so a `renderEditor` with several controls — health
  * rules' Reading/Direction/Threshold/Checked from — can label each one the
  * same way rather than inventing its own header style per sheet.

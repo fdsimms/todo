@@ -632,7 +632,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     flex: 1,
     backgroundColor: colors.bg,
   },
-  // Mirrors the inset-grouped card footprint of the template rows below.
+  // Mirrors the flat footprint of the template rows below.
   list: {
     paddingTop: spacing.sm,
     paddingBottom: 120,
@@ -659,7 +659,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     backgroundColor: colors.bg,
     overflow: 'hidden',
   },
-  // Same inset-grouped card footprint as TaskItem rows.
+  // Same flat footprint as TaskItem rows.
   tplRow: {
     flexDirection: 'row',
     alignItems: 'center',

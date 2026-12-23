@@ -1411,8 +1411,8 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  // Same inset-grouped card footprint as TaskItem and the Stacks rows.
-  // The card: margin, radius and resting background, split from `row` below
+  // Same flat footprint as TaskItem and the Stacks rows.
+  // The row's resting background, split from `row` below
   // so a SwipeableRow's child renders flush — see the matching split in
   // GroceryRow.tsx (#1378).
   itemWrapper: {

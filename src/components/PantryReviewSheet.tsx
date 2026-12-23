@@ -26,7 +26,7 @@ import {
   spacing,
   type Colors,
 } from '../theme';
-import { fieldLabel } from '../theme/textStyles';
+import { fieldLabel, pageTitle } from '../theme/textStyles';
 import type { GroceryItem, GroceryListEntry, ItemProduct } from '../types';
 import { entryFor } from '../utils/groceryLists';
 import { useGroceryStore } from '../store/useGroceryStore';
@@ -859,7 +859,7 @@ const makeStyles = (colors: Colors, textScaleFactor = 1) =>
       paddingTop: spacing.md,
     },
     overline: { ...fieldLabel(colors), marginBottom: spacing.xs },
-    title: { fontSize: font.xxl, fontWeight: fontWeight.bold, color: colors.text },
+    title: { ...pageTitle(colors) },
     progress: { paddingHorizontal: spacing.md, marginTop: spacing.md },
     progressText: { fontSize: font.sm, color: colors.textSecondary, marginTop: spacing.sm },
 
@@ -940,7 +940,7 @@ const makeStyles = (colors: Colors, textScaleFactor = 1) =>
       padding: spacing.lg,
     },
     aisle: { ...fieldLabel(colors) },
-    name: { fontSize: font.xxl, fontWeight: fontWeight.bold, color: colors.text, marginTop: spacing.md },
+    name: { ...pageTitle(colors), marginTop: spacing.md },
     reason: { fontSize: font.md, color: colors.textSecondary, marginTop: spacing.sm },
     added: { fontSize: font.sm, color: colors.textSecondary, marginTop: spacing.xs },
     doubt: {

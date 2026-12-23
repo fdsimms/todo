@@ -1038,8 +1038,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     paddingBottom: spacing.sm,
   },
   // A sunken region rather than a second card: these rows sit *inside* the
-  // sheet's card, and the enclosure is what ties them together — the same call
-  // TaskGroupTray makes about a stack's children.
+  // sheet's card, and the enclosure is what ties them together.
   parts: {
     marginHorizontal: spacing.md,
     backgroundColor: colors.bgSunken,

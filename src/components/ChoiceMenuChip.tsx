@@ -13,7 +13,7 @@ export interface ChoiceOption {
 }
 
 export interface ChoiceGroup {
-  /** Uppercase caption over the group. Omit for a group that needs none. */
+  /** Caption over the group. Omit for a group that needs none. */
   heading?: string;
   options: ChoiceOption[];
 }

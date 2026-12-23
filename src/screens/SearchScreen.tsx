@@ -1045,7 +1045,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   sectionHeaderText: { ...sectionHead(colors) },
 
   // The empty-field state: what you searched for last, offered back. Rows keep
-  // the same inset-grouped footprint as a result row so the list reads as the
+  // the same flat footprint as a result row so the list reads as the
   // same kind of thing, one line each because a query is one line.
   recents: {
     paddingTop: spacing.xs,
@@ -1072,7 +1072,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   },
   recentText: { ...rowTitle(colors), flex: 1 },
 
-  // Same inset-grouped card footprint as TaskItem rows.
+  // Same flat footprint as TaskItem rows.
   resultRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',

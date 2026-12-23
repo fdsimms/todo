@@ -417,9 +417,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   searchBar: { marginHorizontal: spacing.md, marginBottom: spacing.sm },
   listContent: { paddingTop: spacing.xxs },
   emptyContainer: { flexGrow: 1 },
-  // The same inset-grouped card footprint as TaskItem rows. These rows open
-  // the editor on tap, which is the interaction that treatment stands for —
-  // the Logbook's flat rows are flat precisely because its entries don't.
+  // The same flat footprint as TaskItem rows.
   card: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -2044,7 +2044,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
 
   scroll: { flex: 1 },
   scrollContent: { paddingHorizontal: spacing.md, paddingTop: spacing.xs },
-  // The section labels and cards every editor sheet uses: uppercase caption over an inset card.
+  // The section headings every editor sheet uses.
   groupLabel: {
     ...sheetHead(colors),
     marginTop: spacing.md,

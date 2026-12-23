@@ -1851,7 +1851,7 @@ function makeStyles(colors: Colors) {
     },
     actionOff: { opacity: interaction.activeOpacity * 0.6 },
     actionText: { color: colors.onAccent, fontSize: font.md, fontWeight: fontWeight.semibold },
-    // Rows of one inset-grouped card, the way every list in the app reads.
+    // One card: a choice inside the panel, not a list of its own.
     offerList: { backgroundColor: colors.bgSecondary, borderRadius: radius.lg, overflow: 'hidden' },
     offerRow: {
       flexDirection: 'row',

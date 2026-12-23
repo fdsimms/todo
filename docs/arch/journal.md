@@ -61,7 +61,7 @@ sheet and screen as the other two (`Notes` is the third route onto
 `JournalLogScreen`), with three differences:
 
 - **It lives in the Organize hub, not Health.** It is not a log of the body, and
-  its pill row is `KIND_UI[kind].hub`.
+  its row of tabs is `KIND_UI[kind].hub`.
 - **It has no reminder and no word goal, and is never sealed.** Nothing asks for
   a note; it is written when it comes to you.
 - **The mood screens never read it.** A note is not about the day it was typed
@@ -319,7 +319,7 @@ pushed down two levels to stay under the day's. Tags and people are a line under
 bullet, a `#` or the `**` round bold is never a word. The entry sheet shows the
 count under the field as it is typed, the screen shows each day's total in its
 heading, and `journalWordGoal` (a setting, journal only) turns both into "312 of
-500 words" with the days that reached it in the subtitle.
+500 words" with the days that reached it in the header's line of facts.
 
 - **The goal is a day's, so the day's other snippets count toward it**, in the
   sheet and on the screen alike. A search filters entries, never the total.

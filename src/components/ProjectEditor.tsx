@@ -788,7 +788,7 @@ export function ProjectEditor({ visible, project: liveProject, isNew, onClose }:
       />
 
       {/* The same card order every other editor follows (Schedule, Organize,
-          then the rarely-changed rows), under the same uppercase labels. This
+          then the rarely-changed rows), under the same headings. This
           sheet was a column of unlabelled cards in the order each field was
           added, with the nudge's own switch floating free of the field it
           belongs to. */}
@@ -1514,7 +1514,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   header: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    paddingHorizontal: spacing.lg, paddingVertical: spacing.md,
+    paddingHorizontal: spacing.md, paddingVertical: spacing.md,
     borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.separator,
   },
   scroll: { flex: 1 },

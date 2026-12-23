@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef } from 'react';
-import { StyleSheet, Text, type StyleProp, type TextStyle } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 import { useColors } from '../theme/ThemeContext';
 import { font, fontWeight, interaction, spacing, type Colors } from '../theme';
 import { haptics } from '../utils/haptics';
@@ -22,7 +22,6 @@ interface Props {
    * stays optically centered when the two buttons have different labels.
    */
   minWidth?: number;
-  style?: StyleProp<TextStyle>;
 }
 
 /**
@@ -38,7 +37,6 @@ export function SheetHeaderButton({
   disabled = false,
   accessibilityLabel,
   minWidth,
-  style,
 }: Props) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -74,7 +72,6 @@ export function SheetHeaderButton({
           styles.label,
           confirm ? styles.confirm : disabled && styles.disabled,
           !confirm && minWidth !== undefined && { minWidth },
-          style,
         ]}
         numberOfLines={1}
       >

@@ -228,5 +228,5 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   warning: { color: colors.warningText, fontSize: font.xs },
   hint: { color: colors.textSecondary, fontSize: font.xs },
   remove: { color: colors.redText, fontSize: font.md },
-  addRow: { paddingHorizontal: spacing.md, paddingVertical: spacing.smd },
+  addRow: { alignItems: 'flex-start', paddingHorizontal: spacing.md, paddingVertical: spacing.smd },
 });

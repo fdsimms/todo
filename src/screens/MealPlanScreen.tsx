@@ -176,9 +176,7 @@ import { HoverTouchable } from '../components/HoverTouchable';
 /**
  * Tints a day section while a drag is aimed at it — the same "arm on the way
  * in, ease out on the way off" treatment `GroupDropTarget` gives a stack, but
- * flush against this screen's own card rather than traced off
- * `TaskGroupTray`'s margins, since a day section carries no tray of its own to
- * match.
+ * flush against this screen's own card.
  *
  * **It also draws the day's four meals as columns across the band**, with the
  * one a release would land in filled. That's the whole of the "which meal"
@@ -1632,7 +1630,7 @@ export function MealPlanScreen() {
               /*
                 A label with a rule running off it, rather than the day header
                 shape used below. This one heads a *run* of days, and given the
-                same uppercase-label-and-chevron treatment as its own children
+                same label-and-chevron treatment as its own children
                 it read as a fourth day between Saturday and Sunday. The rule
                 is the cheapest thing that says "group boundary" without
                 inventing a text size the app doesn't otherwise use, and it
@@ -3083,8 +3081,6 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     backgroundColor: colors.separator,
     marginLeft: spacing.xs,
   },
-  // Uppercase section-header treatment, matching every other list section
-  // header in the app.
   dayName: { ...fieldLabel(colors) },
   dayNameToday: {
     color: colors.accent,

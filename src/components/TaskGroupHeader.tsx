@@ -109,8 +109,8 @@ interface Props {
 /**
  * Memoized, and that is load-bearing rather than an optimisation.
  *
- * This header folds its summary line away on the same clock the tray below it
- * runs (see the AnimatedCollapsible further down), and a React commit landing
+ * This header folds its summary line away on the same clock the rows below it
+ * run on (see the AnimatedCollapsible further down), and a React commit landing
  * inside those 250ms repaints that section at a clamp the animation has
  * already moved off — AnimatedCollapsible's own header is the long version of
  * why. Today re-renders for reasons that have nothing to do with this stack (a

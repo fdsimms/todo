@@ -5,6 +5,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useColors } from '../theme/ThemeContext';
 import { FactLines } from './FactLines';
 import { animation, border, font, fontWeight, iconSize, radius, spacing, type Colors } from '../theme';
+import { pageTitle } from '../theme/textStyles';
 import { useReduceMotion } from '../utils/useReduceMotion';
 
 interface Props {
@@ -72,7 +73,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   halo: { position: 'absolute', width: BADGE + 24, height: BADGE + 24, borderRadius: (BADGE + 24) / 2, backgroundColor: colors.done },
   badge: { width: BADGE, height: BADGE, borderRadius: BADGE / 2, backgroundColor: colors.done, borderWidth: border.md, borderColor: colors.doneEdge, alignItems: 'center', justifyContent: 'center' },
   textBlock: { alignItems: 'center', marginTop: spacing.smd },
-  title: { color: colors.text, fontSize: font.xxl, fontWeight: fontWeight.bold },
+  title: { ...pageTitle(colors) },
   subtitle: { color: colors.textSecondary, fontSize: font.md, marginTop: spacing.xs },
   pill: { flexDirection: 'row', alignItems: 'center', gap: spacing.xsm, marginTop: spacing.smd, paddingHorizontal: spacing.smd, paddingVertical: spacing.xsm, borderRadius: radius.full, backgroundColor: colors.accentSubtle },
   pillText: { color: colors.accentText, fontSize: font.sm, fontWeight: fontWeight.semibold },

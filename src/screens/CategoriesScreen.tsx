@@ -242,7 +242,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   list: {
     paddingTop: spacing.sm,
   },
-  // Same inset-grouped card footprint as TaskItem rows.
+  // Same flat footprint as TaskItem rows.
   catRow: {
     flexDirection: 'row',
     alignItems: 'center',

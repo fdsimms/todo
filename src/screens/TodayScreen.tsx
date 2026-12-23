@@ -6696,8 +6696,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     opacity: 0.55,
   },
   // Same slot for a drag inside a stack, minus the horizontal margin: an
-  // `indented` row drops its own margins so the tray's padding is its only
-  // inset (see TaskGroupTray), and a slot 16pt narrower than the row it
+  // `indented` row is already inset, and a slot 16pt narrower than the row it
   // stands in for reads as a different, smaller thing.
   stackDropSlot: {
     marginVertical: spacing.xxs,

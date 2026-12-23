@@ -220,7 +220,7 @@ export function AppearanceSettings() {
 
       <SettingsSection
         label="Top of Today"
-        footer="A chip shows one figure and opens its card when you tap it. Open keeps the card showing with no chip. This is set on each device."
+        footer="A chip shows one figure and opens its card when you tap it, and the header shows planned hours the same way. Open keeps the card showing instead. This is set on each device."
       >
         {GLANCE_IDS.map((id, i) => {
           const row = GLANCE_ROWS[id];

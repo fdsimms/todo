@@ -76,6 +76,15 @@ export const editorTitle = (colors: Colors): TextStyle => ({
 });
 export const EDITOR_TITLE_SIZE = 32;
 
+/** The title of a sheet that fills the screen, or the one name it is about. */
+export const pageTitle = (colors: Colors): TextStyle => ({
+  color: colors.text,
+  fontSize: font.xxl,
+  lineHeight: lineHeight.xxl,
+  letterSpacing: font.xxl * -0.03,
+  fontFamily: BRAND_HEAVY_FAMILY,
+});
+
 /** The name of one field or figure: over a text box, or beside a value on a card. */
 export const fieldLabel = (colors: Colors): TextStyle => ({
   color: colors.textSecondary,

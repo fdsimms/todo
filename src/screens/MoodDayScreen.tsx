@@ -10,7 +10,7 @@ import { useJournalStore } from '../store/useJournalStore';
 import { useJournalAccess } from '../hooks/useJournalAccess';
 import { useColors } from '../theme/ThemeContext';
 import { spacing, radius, font, fontWeight, lineHeight, iconSize, interaction, type Colors } from '../theme';
-import { fieldLabel, sectionHead } from '../theme/textStyles';
+import { fieldLabel, pageTitle, sectionHead } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { dayKeyOf, dayKeyToDate, getCurrentDayStart } from '../utils/dateUtils';
 import { diaryEntries, openEntries } from '../utils/journal';
@@ -242,10 +242,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   content: { paddingHorizontal: spacing.lg, paddingTop: spacing.md },
   weekday: { ...fieldLabel(colors) },
   date: {
-    fontSize: font.xxl,
-    lineHeight: lineHeight.xxl,
-    fontWeight: fontWeight.semibold,
-    color: colors.text,
+    ...pageTitle(colors),
     marginTop: spacing.xs,
     marginBottom: spacing.lg,
   },

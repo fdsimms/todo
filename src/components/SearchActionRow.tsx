@@ -274,14 +274,14 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   stepButton: { width: 36, height: 32, alignItems: 'center', justifyContent: 'center' },
   stepOff: { opacity: 0.35 },
   stepValue: { minWidth: 20, textAlign: 'center', color: colors.text, fontSize: font.md, fontWeight: fontWeight.semibold },
-  // The Search screen's inset-grouped card (SearchScreen's `resultRow`).
+  // The Search screen's own flat row (SearchScreen's `resultRow`).
   listRow: {
     backgroundColor: colors.bg,
     paddingVertical: spacing.smd,
     paddingLeft: spacing.md,
     paddingRight: spacing.md,
   },
-  // A symptom row is the same card with its pills inside, so the card's
+  // A symptom row is the same row with its pills inside, so the card's
   // background and margins move to a shell and the touchable keeps the padding.
   listShell: {
     backgroundColor: colors.bg,

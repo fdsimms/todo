@@ -784,8 +784,6 @@ const makeStyles = (colors: Colors, sheetMaxHeight: number) => StyleSheet.create
     paddingHorizontal: spacing.md,
     paddingTop: spacing.md,
   },
-  // Uppercase textSecondary with the app's own letter spacing — the same
-  // treatment every section header and editor group label gets.
   groupLabel: {
     ...sheetHead(colors),
     paddingHorizontal: spacing.md,

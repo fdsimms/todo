@@ -210,7 +210,6 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   },
   headerBody: { flex: 1, justifyContent: 'center' },
   openHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  // Section-label treatment: uppercase xs semibold textSecondary.
   openLabel: { ...fieldLabel(colors) },
   grid: {
     flexDirection: 'row',

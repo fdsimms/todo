@@ -67,7 +67,7 @@ import { useKeyboardInsetScroll } from '../hooks/useKeyboardInsetScroll';
 import { useKeyboardLift } from '../hooks/useKeyboardLift';
 import { useColors } from '../theme/ThemeContext';
 import { font, fontWeight, iconSize, interaction, lineHeight, radius, shadow, spacing, type Colors } from '../theme';
-import { fieldLabel as fieldLabelText, sectionHead } from '../theme/textStyles';
+import { fieldLabel as fieldLabelText, pageTitle, sectionHead } from '../theme/textStyles';
 import { confirmDiscardWorkout } from '../utils/confirmDiscardWorkout';
 import { haptics } from '../utils/haptics';
 import { animateLayout } from '../utils/layoutAnimation';
@@ -2600,7 +2600,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   restBar: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   restButtons: { flexDirection: 'row', gap: spacing.xsm },
   restButton: { minWidth: 48, justifyContent: 'center', minHeight: 44 },
-  summaryTitle: { color: colors.text, fontSize: font.xxl, fontWeight: fontWeight.bold, marginTop: spacing.xs, marginHorizontal: spacing.xs },
+  summaryTitle: { ...pageTitle(colors), marginTop: spacing.xs, marginHorizontal: spacing.xs },
   stats: { marginTop: spacing.smd },
   summaryRow: { paddingHorizontal: spacing.md, paddingVertical: spacing.smd },
   rowSep: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.separator },

@@ -12,7 +12,7 @@ import type { Task } from '../types';
 interface Props {
   /** The rotation whose period is being shown. */
   task: Task;
-  /** The uppercase caption above the list. */
+  /** The caption above the list. */
   label?: string;
   /**
    * The day the period is read against. Defaults to now, which is what a live
@@ -93,7 +93,7 @@ function whenText(
 }
 
 const makeStyles = (colors: Colors) => StyleSheet.create({
-  // A sunken region rather than a card, the same move TaskGroupTray makes: the
+  // A sunken region rather than a card: the
   // checklist belongs *to* whatever it sits under, and a card inside a card
   // reads as a second row rather than as this one's contents.
   tray: {

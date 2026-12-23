@@ -1,7 +1,7 @@
 # Redesign directions
 
 In December 2026 the app's look was swept end to end and three directions were drawn: **A, The beat**,
-**B, Color by area** and **C, Quiet**. A was picked and is what the app is being rebuilt to. B and C are
+**B, Color by area** and **C, Quiet**. A was picked and is what the app was rebuilt to. B and C are
 kept here because the owner likes both and may want one later, whole or in part.
 
 Each board is a 390 x 844 phone screen over demo mode's content: `<letter>-<screen>.html` opens in any

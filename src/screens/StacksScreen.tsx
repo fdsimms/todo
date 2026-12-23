@@ -427,7 +427,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   list: {
     paddingTop: spacing.sm,
   },
-  // Same inset-grouped card footprint as TaskItem / the Categories rows,
+  // Same flat footprint as TaskItem / the Categories rows,
   // flush so it slides over the swipe panel rather than beside it.
   row: {
     flexDirection: 'row',
