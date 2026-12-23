@@ -331,6 +331,7 @@ import {
   ruleEstimateDraft, withRuleEstimate, withGeneratorEstimate, holdsKindEstimate,
 } from '../utils/ruleEstimate';
 import { ruleLogDraft, ruleLogOfTask, taskLogChanged, withRuleLog } from '../utils/ruleLog';
+import { chainStepsLeft } from '../utils/chain';
 import { chainStepDatedByAnswer, cleanDeliverableReasoning, deliverableDate, deliverableDateRange, deliverableKindFor, isTentativeAnswer, reasoningOf, type DeliverableReasoning } from '../utils/deliverables';
 import { totalMinutes } from '../utils/recipeUtils';
 import { normalizeTargetUnit } from '../utils/quotaUnit';
@@ -3008,6 +3009,13 @@ interface TaskStore extends UndoHistoryActions {
   checkScheduledVacation: () => void;
   resetAllStreaks: () => void;
   bulkCompleteTasks: (ids: string[]) => void;
+  /**
+   * Completes this chain step and every one after it in the run, each through
+   * completeTask so each gets its own record, coins and logs. Stops at the last
+   * step, so a repeating chain's next cycle is left open. One undo for the lot.
+   * No step's question is asked: a caller with a person present confirms first.
+   */
+  completeChain: (id: string) => void;
   bulkUncompleteTasks: (ids: string[]) => void;
   bulkMarkMissed: (ids: string[]) => void;
   /**
@@ -3833,7 +3841,7 @@ function lockedUnlockBlocking(task: Task): RewardUnlock | null {
 // The taps that write more than once (the change, then the undo bar's entry).
 // Each tells the store's subscribers once: see storeBatch.ts.
 const ONE_NOTIFICATION_ACTIONS = [
-  'completeTask', 'uncompleteTask', 'deferTask', 'deleteTask', 'bulkCompleteTasks', 'bulkUncompleteTasks',
+  'completeTask', 'uncompleteTask', 'deferTask', 'deleteTask', 'bulkCompleteTasks', 'bulkUncompleteTasks', 'completeChain',
 ] as const;
 
 export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActions(api, ONE_NOTIFICATION_ACTIONS, {
@@ -12649,6 +12657,36 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
       announce: true,
       label: `${completedIds.length} task${completedIds.length === 1 ? '' : 's'} completed`,
       redo: () => get().bulkCompleteTasks(ids),
+      undo: () => [...undos].reverse().forEach(fn => fn()),
+    }, { replacing: historyBefore });
+  },
+
+  completeChain(id) {
+    const first = taskById(get().tasks, id);
+    if (!first || first.completed) return;
+    // As bulkCompleteTasks: one entry replaces each step's own, built from them.
+    const historyBefore = get().undoStack;
+    const undos: Array<() => void> = [];
+    let stepsLeft = chainStepsLeft(first);
+    dbTransaction(() => {
+      let current: string | undefined = first.id;
+      while (current) {
+        const stepId: string = current;
+        // Only the step on screen holds its row; the ones after it were never
+        // shown, and a hold would draw each of them on Today as still open.
+        get().completeTask(stepId, stepId === first.id ? undefined : { chainStepInPlace: true });
+        if (!taskById(get().tasks, stepId)?.completed) break;
+        const action = get().lastAction;
+        if (action) undos.push(action.undo);
+        if (stepsLeft-- <= 0) break;
+        current = get().tasks.find(t => t.previousOccurrenceId === stepId && !t.completed)?.id;
+      }
+    });
+    if (undos.length === 0) return;
+    get().setLastAction({
+      announce: true,
+      label: undos.length === 1 ? 'Task completed' : `${undos.length} steps completed`,
+      redo: () => get().completeChain(id),
       undo: () => [...undos].reverse().forEach(fn => fn()),
     }, { replacing: historyBefore });
   },

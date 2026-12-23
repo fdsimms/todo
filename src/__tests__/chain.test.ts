@@ -1,4 +1,4 @@
-import { activeChainStep, nextChainStep, nextChainStepTitle, parseChainItems, chainPreview, isChainFinish, chainStepAdvancesInPlace } from '../utils/chain';
+import { activeChainStep, nextChainStep, nextChainStepTitle, parseChainItems, chainPreview, isChainFinish, chainStepAdvancesInPlace, chainStepsLeft } from '../utils/chain';
 import type { ChainItem } from '../types';
 
 const step = (title: string, estimatedMinutes: number | null = null): ChainItem =>
@@ -293,3 +293,17 @@ describe('parseChainItems', () => {
     expect(parseChainItems('[]')).toEqual([]);
   });
 });
+
+describe('chainStepsLeft', () => {
+  const items = ['a', 'b', 'c'].map(id => ({ id, title: id, estimatedMinutes: null }));
+
+  it('counts the steps after the active one', () => {
+    expect(chainStepsLeft({ chainEnabled: true, chainItems: items, chainIndex: 0 })).toBe(2);
+    expect(chainStepsLeft({ chainEnabled: true, chainItems: items, chainIndex: 2 })).toBe(0);
+  });
+
+  it('is 0 for a chain that takes one step per repeat', () => {
+    expect(chainStepsLeft({ chainEnabled: true, chainItems: items, chainIndex: 0, recurrenceType: 'daily', chainStepOnSchedule: true })).toBe(0);
+  });
+});
+

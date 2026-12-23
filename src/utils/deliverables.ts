@@ -198,6 +198,16 @@ export function asksOnCompletion(task: DeliverableSource): boolean {
   return deliverableKindFor(task) !== null;
 }
 
+/** How many of the active step and those after it ask a question when completed. */
+export function chainQuestionsLeft(task: DeliverableSource): number {
+  const total = task.chainItems?.length ?? 0;
+  let count = 0;
+  for (let i = (task.chainIndex ?? 0) % Math.max(total, 1); i < total; i++) {
+    if (asksOnCompletion({ ...task, chainIndex: i })) count++;
+  }
+  return count;
+}
+
 /**
  * The chain step this task's answer is about to date, or null when the answer
  * is just being recorded.
