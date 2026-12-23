@@ -142,7 +142,7 @@ export function usePlanMeal() {
   /**
    * Logs a recipe as cooked from a screen with no meal-plan entry to hang the
    * question off — the recipe library, not the plan. `finishCookForRecipe`
-   * already raises the rating/leftovers/pantry/restock questions (`CookRecap`)
+   * already raises the leftovers/pantry/restock questions (`CookRecap`)
    * when there's a same-day entry to pair, and only bumps the recipe's cook
    * counters when there isn't (see that action's own doc comment) — which
    * meant the recipe page, cooking something with no plan entry behind it,

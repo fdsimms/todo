@@ -167,7 +167,7 @@ export const SETTINGS_SPEC: Record<string, SettingSpec> = {
   limitsTodayShown: { group: 'kitchen', describe: 'Whether the Biostats widget at the top of Today has a row per limit ("Sat fat 9 of 16g, 7g left").', read: s => s.limitsTodayShown, write: (s, v) => s.setLimitsTodayShown(bool('limitsTodayShown', v)) },
 
   cookTextSize: { group: 'kitchen', describe: 'How big cook mode draws the step being read: small, medium, large (the default) or xlarge.', read: s => s.cookTextSize, write: (s, v) => s.setCookTextSize(oneOf('cookTextSize', v, ['small', 'medium', 'large', 'xlarge'] as const)) },
-  cookRecapEnabled: { group: 'kitchen', describe: 'When a meal is marked cooked, ask how it was, whether there are leftovers, and what it used up.', read: s => s.cookRecapEnabled, write: (s, v) => s.setCookRecapEnabled(bool('cookRecapEnabled', v)) },
+  cookRecapEnabled: { group: 'kitchen', describe: 'When a meal is marked cooked, ask whether there are leftovers and what it used up.', read: s => s.cookRecapEnabled, write: (s, v) => s.setCookRecapEnabled(bool('cookRecapEnabled', v)) },
   restockOfferEnabled: { group: 'kitchen', describe: 'After cooking, list what the meal used that is not on the grocery list, with a button to add it.', read: s => s.restockOfferEnabled, write: (s, v) => s.setRestockOfferEnabled(bool('restockOfferEnabled', v)) },
   runningLowAddsToList: { group: 'kitchen', describe: 'Marking an item as running low adds it to the grocery list. Off keeps it as a note in the pantry.', read: s => s.runningLowAddsToList, write: (s, v) => s.setRunningLowAddsToList(bool('runningLowAddsToList', v)) },
 

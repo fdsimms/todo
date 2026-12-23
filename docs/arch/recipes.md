@@ -1200,7 +1200,7 @@ ingredient panel's fold die with the modal.
   through the same pipeline — see Ingredient references below.
 - **Nothing is ticked off by itself, but finishing offers.** Done on the last step logs nothing —
   logging a cook time is the timer's own ✓, the same call `timer.ts` makes about a countdown. It
-  used to close the sheet as well, which left the cook back on the recipe screen with the rating,
+  used to close the sheet as well, which left the cook back on the recipe screen with the
   leftovers and pantry questions behind an unlabelled flame in the header. So it now opens an end
   screen (Back returns to the last step) whose primary button is **Log as cooked**, the same
   `cookRecipeNow` the recipe screen runs, with Add to food log beside it where the recipe's

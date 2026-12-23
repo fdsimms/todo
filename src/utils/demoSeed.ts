@@ -5238,9 +5238,9 @@ function seedRecipes(): DemoRecipes {
   if (defrost) updatePrepTask(salmon.id, defrost.id, { offsetDays: -1, reminderOffsetMinutes: 120 });
   [0, 1].forEach(() => markCooked(salmon.id));
   // Cooked it twice and decided against a third — the never-again side of the
-  // vote, set the same way the post-cook sheet's "How was it?" section sets
-  // it. The stir-fry below is deliberately left unrated, so cooking tonight's
-  // dinner in the demo is what shows that section being asked.
+  // vote, set the same way the log prompt's "How was it?" row sets it. The
+  // stir-fry below is deliberately left unrated, so logging it as eaten in the
+  // demo is what shows that row being asked.
   setVote(salmon.id, 'never');
   // The shared component — the same mash inside two different dinners, which
   // is the whole point of a reference rather than a copy.
