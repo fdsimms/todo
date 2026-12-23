@@ -42,6 +42,17 @@ describe('recording', () => {
     expect(entry.mark).toBe(true);
   });
 
+  it('measures a mark from when the app started, not from the clock’s own zero', () => {
+    const clock = jest.spyOn(performance, 'now').mockReturnValue(585_000_000);
+    jest.isolateModules(() => {
+      const fresh = require('../utils/perfLog') as typeof import('../utils/perfLog');
+      clock.mockReturnValue(585_000_900);
+      fresh.markMilestone('splash can hide');
+      expect(fresh.currentEntries()[0].ms).toBe(900);
+    });
+    clock.mockRestore();
+  });
+
   it('times a function and hands back its result', () => {
     expect(timed('work', () => 7)).toBe(7);
     expect(currentEntries()).toHaveLength(1);

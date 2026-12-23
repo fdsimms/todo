@@ -1,3 +1,4 @@
+import { markMilestone } from './perfLog';
 import { runAfterPaint, TRANSITION_SETTLE_MS, type DeferredHandle } from './afterPaint';
 
 /**
@@ -108,6 +109,9 @@ export interface LaunchSplashGate {
 export function createLaunchSplashGate(
   defer: (task: () => void, delayMs?: number) => DeferredHandle = runAfterPaint,
   backstopMs = LAUNCH_SPLASH_BACKSTOP_MS,
+  // Each thing the splash waits on goes in the performance log, so a splash
+  // that stayed up can be traced to what was late.
+  mark: (name: string) => void = markMilestone,
 ): LaunchSplashGate {
   let hide: (() => void) | null = null;
   let navigator = false;
@@ -115,27 +119,35 @@ export function createLaunchSplashGate(
   let done = false;
   let backstop: DeferredHandle | null = null;
 
-  const hideNow = () => {
+  const hideNow = (why = '') => {
     if (done || !hide) return;
     done = true;
     backstop?.cancel();
+    mark(`splash: asked to hide${why}`);
     hide();
   };
   const check = () => {
     // A painted frame after the last of them, so the splash fades onto the
     // destination rather than onto the commit that is about to show it.
-    if (!done && hide && navigator && waiting.size === 0) defer(hideNow);
+    if (!done && hide && navigator && waiting.size === 0) defer(() => hideNow());
   };
 
   return {
     storesReady(h) {
       if (hide) return;
       hide = h;
-      backstop = defer(hideNow, backstopMs);
+      backstop = defer(() => hideNow(' by the backstop'), backstopMs);
       check();
     },
-    navigatorReady() { navigator = true; check(); },
-    sourceHandled(source) { waiting.delete(source); check(); },
+    navigatorReady() {
+      if (!navigator) mark('splash: navigator ready');
+      navigator = true;
+      check();
+    },
+    sourceHandled(source) {
+      if (waiting.delete(source)) mark(`splash: ${source} handled`);
+      check();
+    },
   };
 }
 

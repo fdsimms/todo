@@ -76,6 +76,35 @@ describe('landInstantly', () => {
 });
 
 describe('createLaunchSplashGate', () => {
+  it('marks each thing the splash waits on, once, and the request to hide it', () => {
+    const { defer, flush } = manualDefer();
+    const marks: string[] = [];
+    const gate = createLaunchSplashGate(defer, 1500, name => marks.push(name));
+    gate.storesReady(() => {});
+    gate.navigatorReady();
+    gate.navigatorReady();
+    gate.sourceHandled('link');
+    gate.sourceHandled('link');
+    gate.sourceHandled('notification');
+    flush(ms => ms === 0);
+    flush();
+    expect(marks).toEqual([
+      'splash: navigator ready',
+      'splash: link handled',
+      'splash: notification handled',
+      'splash: asked to hide',
+    ]);
+  });
+
+  it('says when it was the backstop that asked', () => {
+    const { defer, flush } = manualDefer();
+    const marks: string[] = [];
+    const gate = createLaunchSplashGate(defer, 1500, name => marks.push(name));
+    gate.storesReady(() => {});
+    flush();
+    expect(marks).toEqual(['splash: asked to hide by the backstop']);
+  });
+
   it('hides a frame after the stores, the navigator and every launch source have reported in', () => {
     const { defer, flush } = manualDefer();
     const gate = createLaunchSplashGate(defer, 1500);

@@ -172,7 +172,6 @@ export function freezeWhenBlurred<P extends object>(Screen: React.ComponentType<
       tabDiagMounts.set(route.name, (tabDiagMounts.get(route.name) ?? 0) + 1);
       return () => {
         tabDiag.delete(route.name);
-        notifyTabDiag();
       };
     }, [route.name]);
 
@@ -232,7 +231,12 @@ export function setTabDiagEnabled(on: boolean) {
   notifyTabDiag();
 }
 
-/** Re-renders the caller whenever the record or the switch changes. */
+/**
+ * Re-renders the caller when the switch changes, and only then. Every tab's
+ * wrapper calls this and reports after each of its own renders, so a report that
+ * re-rendered subscribers would loop without end. The readout picks up new
+ * reports on its own one-second tick.
+ */
 export function useTabDiagEnabled(): boolean {
   const [, tick] = useState(0);
   useEffect(() => {
@@ -261,12 +265,10 @@ export function reportMorningCheckIn(run: { opened: boolean; storedKey: string |
     `${at} ${run.opened ? 'OPENED' : 'skipped'} stored=${run.storedKey ?? 'null'} today=${run.todayKey} ` +
     `cands=${run.titles.length}${run.titles.length ? ` (${run.titles.slice(0, 5).join(', ')})` : ''}`;
   morningCheckInDiag = { lastRun: text, lastOpen: run.opened ? text : morningCheckInDiag.lastOpen };
-  notifyTabDiag();
 }
 
 function reportTabDiag(name: string, entry: TabDiagEntry) {
   tabDiag.set(name, entry);
-  notifyTabDiag();
 }
 
 function sizeOf(e: LayoutChangeEvent): string {

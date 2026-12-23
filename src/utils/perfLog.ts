@@ -11,7 +11,7 @@
 
 export interface PerfEntry {
   name: string;
-  /** Milliseconds the step took, or for a mark, milliseconds since the app started. */
+  /** Milliseconds the step took, or for a mark, milliseconds since the app's code started. */
   ms: number;
   mark?: true;
   /**
@@ -39,6 +39,9 @@ export const PERF_RUN_LIMIT = 5;
 /** Most entries kept per run, so a runaway caller can't grow the saved value. */
 export const PERF_ENTRY_LIMIT = 80;
 
+/** Entries past PERF_ENTRY_LIMIT that only a mark may take. */
+export const PERF_MARK_ROOM = 10;
+
 /** Most parts kept on one step before the rest are summed into one line. */
 export const PERF_PART_LIMIT = 10;
 
@@ -52,7 +55,7 @@ let pendingParts: PerfEntry[] = [];
  */
 let openSteps = 0;
 
-/** Milliseconds from the engine's clock, which starts with the app. Falls back to wall time where there is none. */
+/** Milliseconds from the engine's clock, only good for differences. Falls back to wall time where there is none. */
 export function perfNow(): number {
   const p = (globalThis as { performance?: { now?: () => number } }).performance;
   return typeof p?.now === 'function' ? p.now() : Date.now();
@@ -98,10 +101,21 @@ export function timedPart<T>(name: string, fn: () => T): T {
   }
 }
 
-/** Records a moment rather than a duration: how long after the app started it was reached. */
+/**
+ * When this module loaded, which is early in the app's own startup. The clock
+ * itself doesn't start with the app (on iOS it counts from the phone's last
+ * restart), so a mark is measured from here.
+ */
+const loadedAt = perfNow();
+
+/**
+ * Records a moment rather than a duration: how long after the app's code started
+ * it was reached. Marks have room of their own past PERF_ENTRY_LIMIT, since the
+ * ones about a splash that came down late are recorded after a launch's steps.
+ */
 export function markMilestone(name: string): void {
-  if (current.length >= PERF_ENTRY_LIMIT) return;
-  current.push({ name, ms: Math.round(perfNow()), mark: true });
+  if (current.length >= PERF_ENTRY_LIMIT + PERF_MARK_ROOM) return;
+  current.push({ name, ms: Math.round(perfNow() - loadedAt), mark: true });
 }
 
 /** Runs `fn` and records how long it took, whether or not it throws. */
