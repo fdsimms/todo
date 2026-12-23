@@ -490,6 +490,17 @@ export function onHandAssertion(item: Pick<GroceryItem, 'onHandUntil'>, now: Dat
 }
 
 /**
+ * "Always have it", and not used up since: the standing fact, until the person
+ * says "Out of it". Then it waits for the next purchase, which clears that mark
+ * as it does for any item. Read this rather than the bare `isStaple` wherever
+ * the question is "is there any here"; the bare flag still answers "is this
+ * something they keep in", which is what a cost or a nutrition figure asks.
+ */
+export function isStapleOnHand(item: GroceryItem, now: Date): boolean {
+  return item.isStaple && onHandAssertion(item, now) !== false;
+}
+
+/**
  * How long one purchase of this item is worth believing in — its own cadence
  * once there's enough history to trust one, a flat two weeks before that.
  *
@@ -629,7 +640,11 @@ export function probablyHaveReason(
   // onHandUntil assertion to be true. This is also why KitchenScreen — every
   // name this function answers for — reads a staple as on hand with no
   // purchases ever recorded.
-  if (item.isStaple) return 'always have it';
+  //
+  // All but an explicit "Out of it", which used to lose here: "Used it up" on a
+  // staple recorded the answer and changed nothing anyone could see, so the
+  // salt that had just run out stayed off every shopping list.
+  if (isStapleOnHand(item, now)) return 'always have it';
 
   const asserted = onHandAssertion(item, now);
 
@@ -950,9 +965,8 @@ export function pantryEntries(
     }
     // The gate above let an item marked "Out of it" through only because a
     // frozen portion outlives that — so that portion is the only box it
-    // brings. A staple is let through on its own account and keeps the rows
-    // it always had.
-    const outOfIt = !item.isStaple && onHandAssertion(item, now) === false;
+    // brings, a staple's included.
+    const outOfIt = onHandAssertion(item, now) === false;
     for (const product of boxesOf(item.id, products)) {
       if (outOfIt && !outlivesItemOutOfIt(product, now)) continue;
       const boxReason = productHaveReason(product, now);

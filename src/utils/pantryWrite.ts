@@ -119,11 +119,11 @@ export function openedRow(item: GroceryItem, opened: boolean, now: Date): Grocer
  *
  * `new` is a packet that has just come home, so it is "Still have it" over the
  * row `acquiredRow` leaves: the old packet's frozen, opened and running-low
- * claims go, and the window is measured on what is left (an opened jar's
- * shorter one no longer applies).
+ * claims go, its use-by day restarts, and the window is measured on what is
+ * left (an opened jar's shorter one no longer applies).
  */
 export function reviewedRow(item: GroceryItem, answer: PantryReviewAnswer, now: Date): GroceryItem {
-  const base = answer === 'new' ? acquiredRow(item) ?? item : item;
+  const base = answer === 'new' ? acquiredRow(item, now) ?? item : item;
   const until =
     answer === 'have' || answer === 'new' ? defaultOnHandUntil(base, now)
     : answer === 'out' ? OUT_OF_IT_UNTIL
@@ -148,6 +148,19 @@ export function runningLowRow(item: GroceryItem, low: boolean, wasOnList: boolea
     ...item,
     runningLowAt: low ? nowIso : null,
     lastAddedAt: low && !wasOnList ? nowIso : item.lastAddedAt,
+  };
+}
+
+/**
+ * "Always have it" on or off. Turning it on takes back an "Out of it" from
+ * before, which would otherwise outrank it (see `isStapleOnHand`) and leave the
+ * item reading as out of the thing it was just said to always have.
+ */
+export function stapleRow(item: GroceryItem, isStaple: boolean): GroceryItem {
+  return {
+    ...item,
+    isStaple,
+    onHandUntil: isStaple && item.onHandUntil === OUT_OF_IT_UNTIL ? null : item.onHandUntil,
   };
 }
 
@@ -349,18 +362,20 @@ export function planAddToPantry(raw: string, ctx: PantryAddContext, opts: { name
 /**
  * A new packet of something already in the catalog (a receipt line, a scan), so
  * the old packet's claims go: frozen, opened and running low are about the
- * packet being replaced. A frozen row's day was suspended and an opened jar's
- * was set by the opening, so either way the day is the old packet's too.
+ * packet being replaced. So is its use-by day, which restarts from today by the
+ * rule a finished trip uses (`expiresAtForPurchase`), or goes when that has
+ * nothing to say. Kept, "Bought more" on overdue spinach left the new bag
+ * overdue. A row with no day still gets none: this isn't a trip.
  * Null when there was nothing to clear.
  */
-export function acquiredRow(item: GroceryItem): GroceryItem | null {
-  if (!item.frozenAt && !item.openedAt && !item.runningLowAt) return null;
+export function acquiredRow(item: GroceryItem, now: Date): GroceryItem | null {
+  if (!item.frozenAt && !item.openedAt && !item.runningLowAt && !item.expiresAt) return null;
   return {
     ...item,
     frozenAt: null,
     openedAt: null,
     runningLowAt: null,
-    expiresAt: item.frozenAt || item.openedAt ? null : item.expiresAt,
+    expiresAt: item.expiresAt ? expiresAtForPurchase(item, now) : null,
   };
 }
 

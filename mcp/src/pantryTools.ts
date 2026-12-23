@@ -184,8 +184,8 @@ export function serializePantryItem(replica: Replica, item: GroceryItem, now: Da
   const home = replica.groceryListEntries().find(e => e.itemId === item.id && e.listId === null);
   const out = item.onHandUntil === lib.grocerySuggest.OUT_OF_IT_UNTIL;
   const status: SerializedPantryItem['status'] =
-    item.isStaple ? 'staple'
-    : out ? 'out'
+    out ? 'out'
+    : item.isStaple ? 'staple'
     : lib.grocerySuggest.isRunningLow(item, now) ? 'running_low'
     : item.frozenAt ? 'frozen'
     : reason ? 'on_hand'

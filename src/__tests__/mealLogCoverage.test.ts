@@ -4,6 +4,7 @@ import {
   describeDayCoverage,
   describePlannedSlot,
   describeSlotLog,
+  isDishLogged,
   loggedMealSlotKeys,
   mealDayCoverage,
   unloggedPlannedSlots,
@@ -245,5 +246,22 @@ describe('describePlannedSlot', () => {
     const meals = [planned({ slot: 'dinner', title: 'Chili' }), planned({ slot: 'dinner', title: 'Salad' })];
     const coverage = mealDayCoverage(meals, [], DAY);
     expect(describePlannedSlot(coverage.get('dinner')!)).toBe('Dinner · Chili and 1 more');
+  });
+});
+
+describe('isDishLogged', () => {
+  const dish = planned({ id: 'dish', title: 'Chicken salad', recipeId: 'r-salad' });
+
+  it('is the dish it was planned as, whichever way it was logged', () => {
+    expect(isDishLogged(dish, [logged({ mealPlanEntryId: 'dish', label: 'Anything' })])).toBe(true);
+    expect(isDishLogged(dish, [logged({ mealPlanEntryId: null, recipeId: 'r-salad', label: 'Leftovers' })])).toBe(true);
+    expect(isDishLogged(dish, [logged({ mealPlanEntryId: null, recipeId: null, label: 'chicken salad' })])).toBe(true);
+  });
+
+  it('is not some other food at the same meal', () => {
+    expect(isDishLogged(dish, [logged({ mealPlanEntryId: null, recipeId: null, label: 'Apple' })])).toBe(false);
+    expect(isDishLogged(dish, [])).toBe(false);
+    // No recipe on either side is not a match.
+    expect(isDishLogged(planned({ title: 'Soup', recipeId: null }), [logged({ mealPlanEntryId: null, recipeId: null, label: 'Apple' })])).toBe(false);
   });
 });

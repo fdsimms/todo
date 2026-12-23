@@ -26,7 +26,7 @@ export function onHandStandInsNote(
   now: Date,
   index: ReadonlyMap<string, GroceryItem[]> = varietyIndex(items)
 ): string | null {
-  if (item.isStaple || item.onList) return null;
+  if (item.onList) return null;
   if (probablyHaveReason(item, now, products) !== null) return null;
 
   const named = new Map<string, GroceryItem>();

@@ -11,6 +11,7 @@ import { usePersonGroupStore } from '../store/usePersonGroupStore';
 import { useFoodLogStore } from '../store/useFoodLogStore';
 import { useMedicationStore } from '../store/useMedicationStore';
 import { useMoodStore } from '../store/useMoodStore';
+import { useRecipeStore } from '../store/useRecipeStore';
 import { isAppLocked } from '../store/useAppLockStore';
 import { KEY_SHORTCUTS, describeShortcuts, goRouteFor, shortcutById, type KeyShortcut, type ShortcutAction } from '../utils/keyShortcuts';
 import { buildMenuItems, shortcutsWithMenuBar, sinkShortcuts } from '../utils/macMenu';
@@ -30,7 +31,7 @@ import {
 } from '../navigation/navigationRef';
 import { animateLayout } from '../utils/layoutAnimation';
 
-/** The same nine histories `useShakeToUndo` and the UndoBar choose between. */
+/** The same ten histories `useShakeToUndo` and the UndoBar choose between. */
 function undoHistories() {
   return [
     useTaskStore.getState(),
@@ -42,6 +43,7 @@ function undoHistories() {
     useFoodLogStore.getState(),
     useMoodStore.getState(),
     useMedicationStore.getState(),
+    useRecipeStore.getState(),
   ];
 }
 

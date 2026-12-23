@@ -15,6 +15,7 @@ import { SheetModal } from './SheetModal';
 import { SheetHeader } from './SheetHeader';
 import { SheetHeaderButton } from './SheetHeaderButton';
 import { InlineAction } from './InlineAction';
+import { HoldFromHealthRow } from './HoldFromHealthRow';
 import { HelpText } from './HelpText';
 import { LazySheet } from './LazySheet';
 import { FoodLogEntrySheet } from './FoodLogEntrySheet';
@@ -93,8 +94,11 @@ interface Props {
    */
   servings?: number;
   /** Logs the reviewed items. The caller writes them and closes what it opened. */
-  /** The foods as reviewed, and the meal slot picked in this sheet (starts as `slot`). */
-  onLog: (items: SavedMealItem[], slot: MealSlot | null) => void;
+  /**
+   * The foods as reviewed, the meal slot picked in this sheet (starts as `slot`),
+   * and its "Hold from Apple Health" switch.
+   */
+  onLog: (items: SavedMealItem[], slot: MealSlot | null, hold: boolean) => void;
   /** Makes the reviewed items the saved meal's items. Returns whether it was saved. */
   onSaveChanges: (items: SavedMealItem[]) => boolean;
   /** Renames the saved meal at once, as "Rename meal" is confirmed. Nothing is staged for it. */
@@ -210,6 +214,8 @@ export function SavedMealReviewSheet({ visible, meal, slot, at, servings = 1, on
   const nextKey = useRef(0);
   /** Which meal this log lands in. Starts as the host's slot; picking one here never counts as an edit to the meal. */
   const [chosenSlot, setChosenSlot] = useState<MealSlot | null>(slot);
+  /** "Hold from Apple Health", on for every log. Per log, so never an edit to the meal. */
+  const [holdFromHealth, setHoldFromHealth] = useState(true);
   /**
    * The foods the saved meal holds as far as this sheet knows: what it opened
    * with, then what "Save changes" wrote. Changes are measured against this,
@@ -237,6 +243,7 @@ export function SavedMealReviewSheet({ visible, meal, slot, at, servings = 1, on
     setEstimateUnits({});
     setPickTarget(null);
     setPicks({});
+    setHoldFromHealth(true);
     setNaming(null);
     setChosenSlot(slot);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -446,7 +453,7 @@ export function SavedMealReviewSheet({ visible, meal, slot, at, servings = 1, on
     // doesn't move or drop a line, so the picks still line up.
     const answered = resolveChoices(items, pickIndexes);
     if (!answered.ok || answered.items.length === 0) { haptics.error(); return; }
-    const log = () => { haptics.success(); onLog(answered.items, chosenSlot); };
+    const log = () => { haptics.success(); onLog(answered.items, chosenSlot, holdFromHealth); };
     const large = firstLargeAmount(settled);
     if (large) confirmLargeAmount(large, log); else log();
   };
@@ -966,6 +973,7 @@ export function SavedMealReviewSheet({ visible, meal, slot, at, servings = 1, on
               </View>
             )}
           </View>
+          <HoldFromHealthRow card value={holdFromHealth} onChange={setHoldFromHealth} style={styles.holdRow} />
 
           <Text style={styles.sectionLabel}>SAVED MEAL</Text>
           <View style={styles.mealCard}>
@@ -1102,6 +1110,9 @@ function makeStyles(colors: Colors) {
       paddingVertical: spacing.sm,
       marginBottom: spacing.lg,
     },
+    // Up against the card above, which it belongs with: that one keeps a
+    // section's gap under it for when this isn't there.
+    holdRow: { marginTop: -spacing.smd, marginBottom: spacing.lg },
     factRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: spacing.xs },
     factLabel: { color: colors.textSecondary, fontSize: font.md },
     factValue: { color: colors.text, fontSize: font.md },

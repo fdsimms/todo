@@ -822,11 +822,19 @@ documentation JSON first, then the headers.
 
   **Holding an entry** (`FoodLogEntry.healthHeldUntil`). Logging before eating
   means logging an amount that may not be the amount eaten, and a sample in
-  Health is costly to be wrong about. The food sheet's "Hold from Apple
-  Health" switch starts on for every new log (and again after each one in a
-  burst), so a meal reaches Health `HELD_RELEASE_HOURS` (one hour) after it is
-  logged unless confirmed sooner; a person turns it off to write at once. An
-  agent's `log_food` holds only when it passes `hold`. Either can log an entry as held: it
+  Health is costly to be wrong about. **Every food logged by a tap in the app is
+  held by default, whichever route it took** (`holdOnLog`, `foodHold.ts`): the
+  add sheet, a scan, an estimate, one waiting in the queue, a saved meal, the
+  after-meal prompt and a copied entry. It reaches Health `HELD_RELEASE_HOURS`
+  (one hour) after it is logged unless confirmed sooner. The sheets with an
+  amount to settle carry a "Hold from Apple Health" switch
+  (`HoldFromHealthRow`), which starts on each time and again after each food in
+  a burst; a person turns it off to write at once. The one-tap routes have no
+  switch, and Confirm on the entry does the same job. It was one sheet's switch
+  for a while, so a scanned meal went straight to Health and a typed one waited.
+  What nobody is still deciding the amount of is never held: a dose, the water
+  row, and a saved meal a task logs when it is checked off. An agent's
+  `log_food` holds only when it passes `hold`. Any of these can log an entry as held: it
   counts in the day's totals and has no samples. `logFoodEntryToHealth` returns
   `held` for it, so no route (add, correction, undo of a delete, the pending
   pass) can write it. Confirm (`confirmHeldEntry`) takes the hold off and writes
@@ -1749,9 +1757,9 @@ ordering, dragging or section header, while paying for all of it. The widget
 also carries the Stay under and Aim for rows (`limitContextRows`,
 `goalContextRows`), so the day's figures sit in one place.
 
-The chip is named for the mark most worth a glance: calories as a labeled bar when a
-target has a row, then an over or close limit, then steps ("Steps 33", "Sodium 86%"),
-chosen by `biostatsCollapsed` in `src/utils/biostatsWidget.ts`. It is tinted when that
+The chip is named for the mark most worth a glance: a limit that is over (unless calories
+are over too), then calories as a labeled bar when a target has a row, then a close limit,
+then steps ("Sodium Over", "Steps 33"), chosen by `biostatsCollapsed` in `src/utils/biostatsWidget.ts`. It is tinted when that
 mark is over or close. A long press on a tile with a bar offers "Show on chip", which pins it as the
 chip's mark (`biostatsChipPin`, device-local, passed to `biostatsCollapsed`); the pinned tile
 leads whatever its urgency, and a pin whose tile is gone today falls back to the automatic
@@ -2068,6 +2076,14 @@ that narrow: the target is a constant rather than a typed number, the bar
 stops at full, and nothing (color, copy, a streak) changes when it fills. The
 Stats row draws the average day against the same figure.
 
+**A described meal is counted from its breakdown, not its name.** Its name is one
+line for a whole plate, so "Chicken with rice and broccoli" counted as nothing or
+as the plate's weight in broccoli. `entryProduce` reads each part's label and the
+weight stated for it (`estimatePartWeights`, scaled with the entry). A part that
+could not be weighed leaves the entry `unmeasured` while the weighed parts still
+count, so the card's note says "could not be fully measured". Stats leaves that
+day out of its average either way.
+
 ## Processing group (NOVA), and the share on Stats
 
 `FoodNutrition.novaGroup` (1 to 4) is a classification of the food, kept on its
@@ -2104,15 +2120,19 @@ and they are deliberately different kinds.
   unusual to keep.
 - **`panelWarnings` (`nutritionSanity.ts`) flags the implausible, and a person
   answers.** It runs when `NutritionPanelSheet` saves, offering Edit or Save
-  anyway. It never drops a figure and never edits one, because the packet in
+  anyway, and where a food is being logged (`PanelCheckNote`, in the scan sheet
+  and the log sheet's amount step), as a note with a way to correct the panel.
+  The note stops nothing. It is skipped for a panel with `source: 'manual'`
+  (`unreviewedPanelWarnings`), because a person has already been asked about
+  that one and "Save anyway" is an answer. It never drops a figure and never edits one, because the packet in
   the person's hand is the only authority on whether the label itself is
   wrong. Its rules use the panel's own figures and serving weight and nothing
   else: a bound is set so salt, bouillon and pure oil still pass.
 
 A new check goes in `panelWarnings` if it needs a person to judge it, and in
-`PER_100_CEILING` only if it is arithmetically impossible. Barcode lookups and
-AI estimates are not run through `panelWarnings` on their own; they reach it
-only when a person saves the result in that sheet.
+`PER_100_CEILING` only if it is arithmetically impossible. A barcode lookup, a
+database match and a filed estimate are saved with nobody looking, so the note
+at logging time is the first check those figures get.
 
 ## What is deliberately not built yet
 

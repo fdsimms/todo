@@ -145,7 +145,7 @@ import {
   withoutSkippedMeals,
   type MealLogRecord,
 } from '../utils/mealLogNudgeTasks';
-import { loggedMealSlotKeys } from '../utils/mealLogCoverage';
+import { isDishLogged, loggedMealSlotKeys, mealDayCoverage } from '../utils/mealLogCoverage';
 import { standingSwapMap } from '../utils/standingSwaps';
 import {
   dueMealPlanNudge,
@@ -1387,6 +1387,22 @@ export function offerMealLog(loggable: MealPlanEntry, asked = false): void {
   const logged = dbGetFoodLogEntries(loggable.date, loggable.date);
   if (isMealLogged(loggable, mealLogRecord(logged))) return;
   useFoodLogStore.getState().offerMealLog(loggable, { asked });
+}
+
+/**
+ * The offer behind the meal strip's Ate it, for a dish planned from a recipe or
+ * eaten beside something already logged.
+ *
+ * `setCooked` leaves a recipe out on purpose (cooked is not eaten), and
+ * `offerMealLog` above stays quiet once anything is in the slot. Ate it has
+ * answered both: it was eaten, and it is this dish, which the strip only shows
+ * while it isn't in the log.
+ */
+export function offerEatenDishLog(entry: MealPlanEntry): void {
+  if (!wantsMealLogPrompt(entry, useSettingsStore.getState().mealLogPrompt)) return;
+  const inSlot = mealDayCoverage([entry], dbGetFoodLogEntries(entry.date, entry.date), entry.date).get(entry.slot);
+  if (inSlot && isDishLogged(entry, inSlot.logged)) return;
+  useFoodLogStore.getState().offerMealLog(entry);
 }
 
 /**

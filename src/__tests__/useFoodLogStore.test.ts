@@ -74,6 +74,7 @@ jest.mock('../utils/healthFoodSync', () => ({
 // refusal has already been said, and the setter that records it.
 const mockSettingsState = {
   healthFoodWriteRefusalSeen: false,
+  healthWriteEnabled: false,
   setHealthFoodWriteRefusalSeen: jest.fn((seen: boolean) => {
     mockSettingsState.healthFoodWriteRefusalSeen = seen;
   }),
@@ -1325,6 +1326,18 @@ describe('duplicateEntry', () => {
     const original = state().addEntry(draft({ at: new Date(2026, 3, 2, 9, 0), sourcePanel: kept }))!;
     (dbGetFoodLogEntry as jest.Mock).mockReturnValue(original);
     expect(state().duplicateEntry(original.id, new Date(2026, 3, 3, 9, 0))!.sourcePanel).toEqual(kept);
+  });
+
+  it('holds the copy from Health like any other new log, while writing to it is on', () => {
+    state().loadRange('2026-04-01', '2026-04-03');
+    const original = state().addEntry(draft({ at: new Date(2026, 3, 2, 9, 0) }))!;
+    (dbGetFoodLogEntry as jest.Mock).mockReturnValue(original);
+    expect(state().duplicateEntry(original.id, new Date(2026, 3, 3, 9, 0))!.healthHeldUntil).toBeUndefined();
+    const before = mockSettingsState.healthWriteEnabled;
+    mockSettingsState.healthWriteEnabled = true;
+    const copy = state().duplicateEntry(original.id, new Date(2026, 3, 3, 9, 0))!;
+    mockSettingsState.healthWriteEnabled = before;
+    expect(copy.healthHeldUntil).toEqual(expect.any(String));
   });
 
   it('shrugs at an id that is not stored', () => {

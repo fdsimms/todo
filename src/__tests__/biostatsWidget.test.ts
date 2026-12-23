@@ -87,9 +87,20 @@ describe('biostatsCollapsed', () => {
     expect(bars[2].tone).toBeUndefined();
   });
 
-  it('says Over rather than a percentage past a limit', () => {
+  it('leads with a limit that is over, saying Over rather than a percentage', () => {
     const { bars } = biostatsCollapsed(rows({ sodium: 3000 }));
-    expect(bars[1]).toMatchObject({ id: 'limit-sodiumMg', value: 'Over', tone: 'over', fraction: 1 });
+    expect(bars[0]).toMatchObject({ id: 'limit-sodiumMg', value: 'Over', tone: 'over', fraction: 1 });
+    expect(bars.map(b => b.id)).toEqual(['limit-sodiumMg', 'goal-calorieKcal', 'health-steps']);
+  });
+
+  it('keeps calories first when they are over as well', () => {
+    const over = rows({ sodium: 3000 }).map(r => (r.nutrientKey === 'calorieKcal' ? { ...r, tone: 'over' as const } : r));
+    expect(biostatsCollapsed(over).bars.map(b => b.id)).toEqual(['goal-calorieKcal', 'limit-sodiumMg', 'health-steps']);
+  });
+
+  it('keeps a pinned tile ahead of a limit that is over', () => {
+    expect(biostatsCollapsed(rows({ sodium: 3000 }), 'health-steps').bars.map(b => b.id))
+      .toEqual(['health-steps', 'limit-sodiumMg', 'goal-calorieKcal']);
   });
 
   it('shows calories and at most two more', () => {

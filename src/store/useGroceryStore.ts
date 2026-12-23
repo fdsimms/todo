@@ -124,6 +124,7 @@ import {
   planAddToPantry,
   reviewedRow,
   runningLowRow,
+  stapleRow,
   thawedPortionsOf,
 } from '../utils/pantryWrite';
 import { ensureProductFor, newItemRow, nextSortOrder, planGroceryAdd } from '../utils/groceryAdd';
@@ -1022,10 +1023,10 @@ interface GroceryStore extends UndoHistoryActions {
    * `frozenAt`, the old jar's `openedAt`, and `runningLowAt`. A running-low
    * row also comes off the home list, and off whichever other list
    * `setRunningLow` put it on (it adds to the active list, which can be an
-   * away list): the thing it was on there to buy has just been bought. Still not a trip, so no purchase count and no use-by day of
-   * its own; a frozen or opened row's `expiresAt` goes with the state that set
-   * or suspended it, rather than a stale day coming back to life on the new
-   * packet. The use-up task follows the row, and undo puts back the rows, the
+   * away list): the thing it was on there to buy has just been bought. Still not
+   * a trip, so no purchase count, and no use-by day for a row that had none; a
+   * row that had one gets a fresh day for the new packet (`acquiredRow`), since
+   * the old day was the old packet's. The use-up task follows the row, and undo puts back the rows, the
    * list entries and the tasks together. The scan sheet's own freezer toggle
    * still wins, applied after the clear, the way `finishShopping`'s
    * `frozenIds` does.
@@ -1298,7 +1299,9 @@ interface GroceryStore extends UndoHistoryActions {
 
   /**
    * Staple on/off — "always have it", GroceryItemSheet's third pantry pill.
-   * Unlike setOnHandUntil this never expires; a dumb setter, same shape.
+   * Unlike setOnHandUntil this never expires, though an "Out of it" said after
+   * it stands until the next purchase (`isStapleOnHand`). Turning it on takes
+   * back one said before.
    */
   setStaple: (id: string, isStaple: boolean) => void;
 
@@ -3524,7 +3527,7 @@ export const useGroceryStore = create<GroceryStore>((set, get, api) => (batchNot
       // starts clean. Ahead of the freezer toggle below so a fresh "into the
       // freezer" lands on the new packet rather than being swallowed by the
       // old one's stamp, which `setFrozen` would read as nothing to do.
-      const freshRow = opts?.acquired && before ? acquiredRow(item) : null;
+      const freshRow = opts?.acquired && before ? acquiredRow(item, new Date()) : null;
       if (freshRow) {
         const fresh = freshRow;
         dbUpdateGroceryItem(fresh);
@@ -3654,7 +3657,7 @@ export const useGroceryStore = create<GroceryStore>((set, get, api) => (batchNot
   setStaple(id, isStaple) {
     const item = get().items.find(i => i.id === id);
     if (!item) return;
-    const updated = { ...item, isStaple };
+    const updated = stapleRow(item, isStaple);
     dbUpdateGroceryItem(updated);
     set(s => ({ items: s.items.map(i => (i.id === id ? updated : i)) }));
   },
@@ -3860,8 +3863,8 @@ export const useGroceryStore = create<GroceryStore>((set, get, api) => (batchNot
       set(s => ({ items: s.items.map(i => (i.id === itemId ? stamped : i)) }));
       joinList(itemId, null, stamp);
     }
-    // The new packet may have taken the old one's use-by day with it (frozen or
-    // opened), so the use-up task follows the row, as `acquired` does.
+    // The new packet restarts the old one's use-by day, or drops it, so the
+    // use-up task follows the row, as `acquired` does.
     if (answer === 'new') {
       if (liveExpiresAt(updated) === null) dropUseUpTask(itemId);
       else reconcileUseUpTask(updated);

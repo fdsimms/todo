@@ -46,6 +46,22 @@ function entry(label: string, over: Partial<FoodLogEntry> = {}): FoodLogEntry {
   };
 }
 
+/** A described meal the app estimated, with the split it came back with. */
+function estimate(label: string, words: string, lines: string[], factor = 1): FoodLogEntry {
+  const base = entry(label, { grams: null, quantity: words });
+  return {
+    ...base,
+    nutrition: {
+      ...base.nutrition,
+      source: 'estimated',
+      servingGrams: null,
+      servingText: words,
+      amounts: { calorieKcal: 100 * Math.max(1, lines.length) * factor },
+      ...(lines.length > 0 ? { breakdown: lines.map(l => ({ label: l, amounts: { calorieKcal: 100 * factor } })) } : {}),
+    },
+  };
+}
+
 describe('produceKindOf', () => {
   it.each([
     ['Broccoli', 'vegetable'],
@@ -174,6 +190,38 @@ describe('dayProduce', () => {
   it('reports a produce food with no weight as unmeasured rather than as none', () => {
     const day = dayProduce([entry('Broccoli', { grams: null }), entry('Apple', { grams: 80 })]);
     expect(day).toEqual({ vegetable: 0, fruit: 1, unmeasured: 1 });
+  });
+
+  it('counts an estimated meal by its parts, not by its name', () => {
+    const plate = estimate('Chicken with rice and broccoli', '1 plate', ['grilled chicken (~150 g)', 'rice (~180 g)', 'steamed broccoli (~120 g)']);
+    expect(dayProduce([plate])).toEqual({ vegetable: 1.5, fruit: 0, unmeasured: 0 });
+    // A name with no produce in it no longer hides the parts that are.
+    const breakfast = estimate('Breakfast plate', '2 eggs, 80 g banana, 40 g spinach', ['eggs', 'banana', 'spinach']);
+    expect(dayProduce([breakfast])).toEqual({ vegetable: 0.5, fruit: 1, unmeasured: 0 });
+  });
+
+  it('counts the parts it can weigh and still says one of them could not be', () => {
+    const plate = estimate('Steak dinner', '1 plate', ['steak, 200 g', 'green beans, 160 g', 'side salad']);
+    expect(dayProduce([plate])).toEqual({ vegetable: 2, fruit: 0, unmeasured: 1 });
+    const { counted, unmeasured } = produceContributions([plate]);
+    expect(counted).toEqual([{ entry: plate, vegetable: 2, fruit: 0, partly: true }]);
+    expect(unmeasured).toEqual([]);
+  });
+
+  it('does not read a weight apiece as the weight of the part', () => {
+    const snack = estimate('Clementines and nuts', '1 snack', ['3 clementines, 70 g each', 'almonds, 30 g']);
+    expect(dayProduce([snack])).toEqual({ vegetable: 0, fruit: 0, unmeasured: 1 });
+  });
+
+  it('follows an estimate whose amount was changed', () => {
+    const whole = estimate('Broccoli and rice', '1 bowl', ['broccoli, 160 g', 'rice, 200 g']);
+    const half = { ...estimate('Broccoli and rice', '50% of 1 bowl', ['broccoli, 160 g', 'rice, 200 g'], 0.5), sourcePanel: whole.nutrition };
+    expect(dayProduce([half])).toEqual({ vegetable: 1, fruit: 0, unmeasured: 0 });
+  });
+
+  it('weighs a one-food estimate by the weight its words open with', () => {
+    expect(dayProduce([estimate('Steamed broccoli', '160 g steamed broccoli', [])])).toEqual({ vegetable: 2, fruit: 0, unmeasured: 0 });
+    expect(dayProduce([estimate('Banana', '1 medium', [])])).toEqual({ vegetable: 0, fruit: 0, unmeasured: 1 });
   });
 
   it('reports a mixed dish with no recipe as unmeasured', () => {

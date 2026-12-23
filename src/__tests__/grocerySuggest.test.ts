@@ -13,6 +13,7 @@ import {
   defaultOnHandUntil,
   pantryGuessLapsedDays,
   OUT_OF_IT_UNTIL,
+  isStapleOnHand,
   pantryEntries,
   productHaveReason,
   onHandNameKeys,
@@ -570,6 +571,15 @@ describe('probablyHaveReason', () => {
   it('a staple outranks even a past onHandUntil', () => {
     const item = makeItem({ name: 'Salt', isStaple: true, onHandUntil: daysAgo(1) });
     expect(probablyHaveReason(item, NOW, [])).toBe('always have it');
+    expect(isStapleOnHand(item, NOW)).toBe(true);
+  });
+
+  it('"Out of it" on a staple stands until the next purchase clears it', () => {
+    const item = makeItem({ name: 'Salt', isStaple: true, onHandUntil: OUT_OF_IT_UNTIL });
+    expect(probablyHaveReason(item, NOW, [])).toBeNull();
+    expect(isStapleOnHand(item, NOW)).toBe(false);
+    expect(pantryEntries([item], NOW, [])).toEqual([]);
+    expect(probablyHaveReason({ ...item, onHandUntil: null }, NOW, [])).toBe('always have it');
   });
 });
 

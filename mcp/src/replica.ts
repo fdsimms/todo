@@ -4961,7 +4961,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
         simpleMode: s.simpleMode,
         rewardsEnabled: s.rewardsEnabled,
         holidaysConfigured: hasAnyHolidays({ set: s.holidaySet, custom: s.customHolidays }),
-        kitchenEnabled: s.kitchenEnabled,
+        kitchenEnabled: true, // Device-local: see settings().
       });
     },
 
@@ -4983,13 +4983,14 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
         vacationDrivenBy: s.vacationDrivenBy,
         waterUnit: s.waterUnit,
         standardDrinkGrams: s.standardDrinkGrams,
-        kitchenEnabled: s.kitchenEnabled,
+        // kitchenEnabled and workoutsEnabled are device-local (not in
+        // SYNCED_SETTING_KEYS), so what this replica holds is a default, or a row
+        // left from an old sync that no phone can correct. Report the areas as
+        // shown, so no tool hides data the person has because one phone hides it.
+        kitchenEnabled: true,
         mealsOnToday: s.mealsOnToday,
         simpleMode: s.simpleMode,
         rewardsEnabled: s.rewardsEnabled,
-        // Device-local (not in SYNCED_SETTING_KEYS), so this replica only ever holds
-        // the defaults. Report the areas as shown, so no tool hides data the person
-        // has because one phone hides it.
         workoutsEnabled: true,
         rewardGoalId: s.rewardGoalId,
         rewardGoalPlan: s.rewardGoalPlan,
@@ -5024,11 +5025,11 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
     mostMissed: (list: readonly Task[]) => missed.mostMissed(list),
 
     searchSettings(query: string): SettingsHit[] {
-      const { kitchenEnabled, simpleMode } = useSettingsStore.getState();
+      const { simpleMode } = useSettingsStore.getState();
       // 'ios' because that is the only platform the app ships on. No active-row
       // set: a row behind a switch that is off is still the answer to "where is
       // the setting for X", and the path says which switch to look under.
-      const entries = settingsIndex.visibleSettingsEntries('ios', kitchenEnabled, simpleMode);
+      const entries = settingsIndex.visibleSettingsEntries('ios', true, simpleMode);
       return settingsSearch.searchSettings(entries, query).map(r => {
         const group = settingsIndex.settingsGroup(r.entry.groupId);
         const where = group?.screen ? `Menu › ${group.title}` : `Settings › ${group?.title ?? r.entry.groupId}`;
@@ -8346,7 +8347,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
             // A new packet of something already in the catalog: the old
             // packet's claims go, and so does the running-low entry.
             if (existedBefore) {
-              const fresh = pantryWrite.acquiredRow(item);
+              const fresh = pantryWrite.acquiredRow(item, new Date());
               if (fresh) {
                 for (const e of pantryWrite.runningLowEntries(db.dbGetAllGroceryListEntries(), item)) db.dbDeleteGroceryListEntry(e.itemId, e.listId);
                 db.dbUpdateGroceryItem(fresh);
@@ -8410,6 +8411,11 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
           item = next;
           changed.push(what);
         };
+        // Ahead of the status, so an "out" in the same call is the later word:
+        // turning the staple on takes back an "Out of it" from before.
+        if (change.staple !== undefined && item.isStaple !== change.staple) {
+          save(pantryWrite.stapleRow(item, change.staple), change.staple ? 'marked as always on hand' : 'no longer always on hand');
+        }
         if (change.status === 'out') {
           if (item.onHandUntil !== grocerySuggest.OUT_OF_IT_UNTIL) {
             const thawed = pantryWrite.thawedPortionsOf(new Set([id]), db.dbGetAllItemProducts());
@@ -8424,9 +8430,6 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
           save(pantryWrite.onHandRow(item, grocerySuggest.defaultOnHandUntil(item, now)), 'marked as on hand');
         } else if (change.status === 'clear' && item.onHandUntil !== null) {
           save(pantryWrite.onHandRow(item, null), 'cleared what was said about having it');
-        }
-        if (change.staple !== undefined && item.isStaple !== change.staple) {
-          save({ ...item, isStaple: change.staple }, change.staple ? 'marked as always on hand' : 'no longer always on hand');
         }
         if (change.frozen !== undefined) save(pantryWrite.frozenRow(item, change.frozen, now), change.frozen ? 'put in the freezer' : 'taken out of the freezer');
         if (change.freezeSome) {

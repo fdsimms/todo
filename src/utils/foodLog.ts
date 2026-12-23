@@ -4,8 +4,7 @@ import { MEAL_SLOTS, NUTRIENT_KEYS } from '../types';
 import { resolveAmountMath } from './amountMath';
 import { aisleForName } from './groceryAisles';
 import { groceryNameKey, parseGroceryInput } from './groceryParse';
-import { looseNameWeight } from './looseNameMatch';
-import { isWaterEntry } from './waterLog';
+import { looseNameWeight, namesDish } from './looseNameMatch';
 import { mealHelping, weighedHelping, type DishFigures } from './mealLog';
 import { isNutrientOnlyEntry } from './nutrientLog';
 import { panelGramsFor, stateAmountHint, stateUnitLabel, takesStateAmount } from './cookedState';
@@ -930,11 +929,13 @@ export function combineFoodNutrition(
  * entries" when some food entries never stated it, else null. A total is a sum
  * over the entries that reported the nutrient (`foodLogTotals`' `reported`), so
  * a day with one entry missing its sodium reads as a lower sodium rather than as
- * an unknown one, and nothing on the card said so. Water is not a food entry
- * here: it states no nutrient and would make every day look incomplete.
+ * an unknown one, and nothing on the card said so. Only foods are counted, on both
+ * sides: a glass of water or a vitamin (`isNutrientOnlyEntry`) states what it
+ * states and leaves nothing out, and counting one made a day of fully labeled
+ * food read as incomplete.
  */
 export function describeNutrientCoverage(entries: readonly FoodLogEntry[], key: NutrientKey): string | null {
-  const food = entries.filter(e => !isWaterEntry(e));
+  const food = entries.filter(e => !isNutrientOnlyEntry(e));
   const reported = food.filter(e => e.nutrition.amounts[key] !== undefined).length;
   return reported > 0 && reported < food.length ? `From ${reported} of ${food.length} entries` : null;
 }
@@ -1901,10 +1902,14 @@ export interface EstimatePart {
   fromLine?: true;
 }
 
-/** The one weight a breakdown line states ("Domino's pizza, 300 g (assumed cheese)"), or null with none, several or a percent. */
+/**
+ * The one weight a breakdown line states ("Domino's pizza, 300 g (assumed cheese)"),
+ * or null with none, several, a percent, or a weight apiece ("3 clementines, 70 g
+ * each"), which is not what the line weighs.
+ */
 const LINE_WEIGHT = /(\d+(?:[.,]\d+)?)\s*(?:g|grams?)\b/gi;
 function lineWeight(label: string): number | null {
-  if (label.includes('%')) return null;
+  if (label.includes('%') || /\b(?:each|apiece)\b/i.test(label)) return null;
   const found = [...label.matchAll(LINE_WEIGHT)];
   return found.length === 1 ? parseFloat(found[0][1].replace(',', '.')) : null;
 }
@@ -2018,20 +2023,41 @@ export function estimatePartsPatch(entry: EstimatedHelping, factors: readonly nu
  * second record of the choice to fall out of step with what Health was told.
  */
 export function currentPartFactors(entry: EstimatedHelping): number[] | null {
-  const whole = wholeEstimate(entry);
-  const lines = whole?.breakdown;
-  const now = entry.nutrition.breakdown;
-  if (!whole || !lines || !now || now.length !== lines.length || !estimateParts(entry)) return null;
-  const raw = lines.map((line, i) => {
-    const key = NUTRIENT_KEYS.find(k => (line.amounts[k] ?? 0) > 0);
-    const after = key ? now[i].amounts[key] : undefined;
-    return key && after !== undefined ? after / line.amounts[key]! : 1;
-  });
+  const raw = rawPartFactors(entry);
+  if (!raw) return null;
   for (const factors of [raw, raw.map(f => Math.round(f * 1000) / 1000)]) {
     const patch = estimatePartsPatch(entry, factors);
     if (patch && sameAmounts(patch.nutrition.amounts, entry.nutrition.amounts)) return factors;
   }
   return null;
+}
+
+/** What each part's figures divide out to against the whole's, one per breakdown line. */
+function rawPartFactors(entry: EstimatedHelping): number[] | null {
+  const lines = wholeEstimate(entry)?.breakdown;
+  const now = entry.nutrition.breakdown;
+  if (!lines || !now || now.length !== lines.length || !estimateParts(entry)) return null;
+  return lines.map((line, i) => {
+    const key = NUTRIENT_KEYS.find(k => (line.amounts[k] ?? 0) > 0);
+    const after = key ? now[i].amounts[key] : undefined;
+    return key && after !== undefined ? after / line.amounts[key]! : 1;
+  });
+}
+
+/**
+ * What each part of an estimated meal weighs as it is logged now, or null when
+ * the meal has no parts. The stated weights belong to the meal as it was
+ * estimated, so each is multiplied by what its own figures have been since; a
+ * whole-meal change scales every line alike and comes out the same way.
+ */
+export function estimatePartWeights(entry: EstimatedHelping): { label: string; grams: number | null }[] | null {
+  const parts = estimateParts(entry);
+  const factors = rawPartFactors(entry);
+  if (!parts || !factors) return null;
+  return parts.map((part, i) => ({
+    label: part.label,
+    grams: part.grams === null ? null : part.grams * factors[i],
+  }));
 }
 
 /** Whether two sets of stated figures are the same figures. */
@@ -2114,8 +2140,12 @@ export function estimateAmountUnchanged(entry: EstimatedHelping, patch: Estimate
  * - A `recipeId` in common decides it outright when it points at exactly one
  *   remaining candidate; more than one (a recipe cooked twice today) is
  *   treated as no signal rather than guessed at.
- * - Otherwise the day's `slot` alone has to name exactly one remaining
- *   candidate. A `slot` of `null` (the sheet's "no meal" option) never
+ * - Otherwise it has to be in the same `slot` and go by the dish's name
+ *   (`namesDish`), for exactly one remaining candidate. The slot alone used to be
+ *   enough, which filed a handful of chips eaten before dinner as the dinner:
+ *   the meal's page named the chips as what was logged, and the dish itself
+ *   dropped off Today. `names` is what the food is filed as and what was typed
+ *   to find it. A `slot` of `null` (the sheet's "no meal" option) never
  *   matches anything — there is nothing to be confident about.
  *
  * Takes plain data rather than reaching into a store, same restraint this
@@ -2126,7 +2156,7 @@ export function estimateAmountUnchanged(entry: EstimatedHelping, patch: Estimate
 export function matchMealPlanEntry(
   dayPlan: MealPlanEntry[],
   alreadyLinked: ReadonlySet<string>,
-  logged: { slot: MealSlot | null; recipeId: string | null },
+  logged: { slot: MealSlot | null; recipeId: string | null; names: readonly string[] },
 ): MealPlanEntry | null {
   const unclaimed = dayPlan.filter(entry => !alreadyLinked.has(entry.id));
   if (unclaimed.length === 0) return null;
@@ -2138,7 +2168,9 @@ export function matchMealPlanEntry(
   }
 
   if (!logged.slot) return null;
-  const bySlot = unclaimed.filter(entry => entry.slot === logged.slot);
+  const bySlot = unclaimed.filter(
+    entry => entry.slot === logged.slot && logged.names.some(name => namesDish(entry.title, name)),
+  );
   return bySlot.length === 1 ? bySlot[0] : null;
 }
 
@@ -2162,7 +2194,7 @@ export function plannedEntryForRecipe(
   const alreadyLinked = new Set(
     dayLog.map(e => e.mealPlanEntryId).filter((id): id is string => id != null),
   );
-  return matchMealPlanEntry(dayPlan, alreadyLinked, { slot: null, recipeId });
+  return matchMealPlanEntry(dayPlan, alreadyLinked, { slot: null, recipeId, names: [] });
 }
 
 /**

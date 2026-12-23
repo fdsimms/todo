@@ -75,9 +75,10 @@ interface SavedMealsStore {
      * either/or foods (`savedMealChoice.ts`); a meal with one left unanswered
      * logs nothing and returns an empty list, never a default, so a caller
      * that can't ask checks `hasChoices` first and sends the person to the
-     * review sheet.
+     * review sheet. `holdFromHealth` holds each entry the way a food logged from
+     * the add sheet is held; a task checked off leaves it out (see `holdOnLog`).
      */
-    opts?: { taskId?: string; undoable?: boolean; mealPlanEntryId?: string | null; servings?: number; picks?: ChoicePicks },
+    opts?: { taskId?: string; undoable?: boolean; mealPlanEntryId?: string | null; servings?: number; picks?: ChoicePicks; holdFromHealth?: boolean },
   ) => FoodLogEntry[];
 }
 
@@ -155,6 +156,7 @@ export const useSavedMealsStore = create<SavedMealsStore>((set, get) => ({
         mealPlanEntryId: opts?.mealPlanEntryId ?? null,
         savedMealId: meal.id,
         savedMealName: meal.name,
+        holdFromHealth: opts?.holdFromHealth,
         label: item.label,
         quantity: item.quantity,
         grams: item.grams,

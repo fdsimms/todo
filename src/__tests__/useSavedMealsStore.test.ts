@@ -224,6 +224,15 @@ describe('useSavedMealsStore', () => {
       });
     });
 
+    it('holds each food from Health only when asked to', () => {
+      const meal = useSavedMealsStore.getState().addFromEntries('Toast', [makeEntry({ label: 'Toast' }), makeEntry({ label: 'Jam' })])!;
+      const at = new Date(2026, 3, 5, 8);
+      const held = useSavedMealsStore.getState().logMeal(meal, 'breakfast', at, { holdFromHealth: true });
+      expect(held.map(e => typeof e.healthHeldUntil)).toEqual(['string', 'string']);
+      // A task checked off passes nothing: the meal is eaten.
+      expect(useSavedMealsStore.getState().logMeal(meal, 'breakfast', at)[0].healthHeldUntil).toBeUndefined();
+    });
+
     it('logs a catalog food at its panel as it is now, then multiplies by servings', () => {
       const meal = useSavedMealsStore.getState().addFromEntries('Milk', [makeEntry({
         label: 'Milk',

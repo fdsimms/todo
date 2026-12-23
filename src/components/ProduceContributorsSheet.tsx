@@ -43,6 +43,8 @@ interface Row {
   servings: number | null;
   /** What the servings are of; empty on a row that could not be weighed. */
   kinds: string;
+  /** Some of it could not be weighed, so the servings may be low. */
+  partly: boolean;
 }
 
 interface Section {
@@ -66,6 +68,7 @@ export function ProduceContributorsSheet({ visible, entries, recipeGrams, total,
           entry: c.entry,
           servings: c.vegetable + c.fruit,
           kinds: c.vegetable > 0 && c.fruit > 0 ? 'Vegetable and fruit' : c.vegetable > 0 ? 'Vegetable' : 'Fruit',
+          partly: c.partly,
         })),
       });
     }
@@ -73,7 +76,7 @@ export function ProduceContributorsSheet({ visible, entries, recipeGrams, total,
       out.push({
         key: 'unmeasured',
         title: 'Not counted: could not be measured',
-        data: unmeasured.map(entry => ({ entry, servings: null, kinds: '' })),
+        data: unmeasured.map(entry => ({ entry, servings: null, kinds: '', partly: false })),
       });
     }
     return out;
@@ -85,6 +88,7 @@ export function ProduceContributorsSheet({ visible, entries, recipeGrams, total,
         <View style={styles.rowText}>
           <Text style={styles.rowLabel} numberOfLines={1}>{item.entry.label}</Text>
           {!!item.kinds && <Text style={styles.rowKind}>{item.kinds}</Text>}
+          {item.partly && <Text style={styles.rowKind}>Part of it could not be measured</Text>}
         </View>
         {item.servings === null ? (
           <Text style={styles.rowUnstated}>Not measured</Text>

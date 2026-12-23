@@ -1,5 +1,5 @@
 import type { FoodNutrition } from '../types';
-import { packageChoices, packageFractions, packageHelping, packSizeGrams, servingDescription, servingMillilitres, servingsPerPackage } from '../utils/scanPortion';
+import { amountGiven, packageChoices, packageFractions, packageHelping, packSizeGrams, servingDescription, servingMillilitres, servingsPerPackage } from '../utils/scanPortion';
 
 function panel(over: Partial<FoodNutrition> = {}): FoodNutrition {
   return {
@@ -271,5 +271,23 @@ describe('servingMillilitres', () => {
     expect(servingMillilitres('1 bar')).toBeNull();
     expect(servingMillilitres('')).toBeNull();
     expect(servingMillilitres(null)).toBeNull();
+  });
+});
+
+describe('amountGiven', () => {
+  it('is false for a card nobody touched', () => {
+    expect(amountGiven(undefined, '1 serving')).toBe(false);
+    expect(amountGiven(undefined, undefined)).toBe(false);
+  });
+
+  it('is false for a cleared field, or one typed back to what it opened on', () => {
+    expect(amountGiven('', '1 serving')).toBe(false);
+    expect(amountGiven('  ', '1 serving')).toBe(false);
+    expect(amountGiven('1 serving', '1 serving')).toBe(false);
+  });
+
+  it('is true for an amount of the person\'s own', () => {
+    expect(amountGiven('2 serving', '1 serving')).toBe(true);
+    expect(amountGiven('40 g', undefined)).toBe(true);
   });
 });

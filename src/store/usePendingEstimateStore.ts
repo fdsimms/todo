@@ -17,6 +17,8 @@ import {
 } from '../utils/estimateQueue';
 import { estimateToPanel, type EstimateContextFood } from '../utils/nutritionEstimate';
 import { useFoodLogStore } from './useFoodLogStore';
+import { useSettingsStore } from './useSettingsStore';
+import { holdOnLog } from '../utils/foodHold';
 import { keepUnchanged } from '../utils/structuralSharing';
 
 /**
@@ -205,6 +207,7 @@ export const usePendingEstimateStore = create<PendingEstimateStore>((set, get) =
         // The moment it was eaten, not the moment it was confirmed.
         at: new Date(row.atISO),
         mealPlanEntryId: row.mealPlanEntryId,
+        ...holdOnLog(true, useSettingsStore.getState().healthWriteEnabled),
       });
       if (!written) return null;
       get().discard(id);

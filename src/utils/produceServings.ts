@@ -1,4 +1,5 @@
 import type { FoodLogEntry } from '../types';
+import { estimatePartWeights, estimateWholeGrams } from './foodLog';
 import { isNutrientOnlyEntry } from './nutrientLog';
 
 /**
@@ -33,7 +34,9 @@ import { isNutrientOnlyEntry } from './nutrientLog';
  * produce food with no weight, a mixed dish ("salad", "stir fry") with no recipe
  * behind it, a recipe whose ingredients could not be weighed. A caller shows that
  * count beside the figure so a low number reads as "could not tell" rather than
- * "ate little". The same posture `nutritionStats.ts` takes on a day nobody
+ * "ate little". A described meal is read part by part off its own breakdown, so
+ * one can be both: the broccoli it weighed is counted, and the side salad beside
+ * it still makes the entry unmeasured. The same posture `nutritionStats.ts` takes on a day nobody
  * logged.
  *
  * **Counts, never a score.** `nutritionStats.ts` states why. Nothing here
@@ -68,7 +71,7 @@ export interface ProduceServings {
 
 /** What one day came to, and how much of it the reader could not weigh. */
 export interface DayProduce extends ProduceServings {
-  /** Entries that named produce, or a dish that holds some, but could not be weighed. */
+  /** Entries that named produce, or a dish that holds some, and could not be weighed, or not all of it. */
   unmeasured: number;
 }
 
@@ -223,30 +226,53 @@ export function servingsFromGrams(grams: ProduceGrams): ProduceServings {
  */
 export type RecipeProduceResolver = (entry: FoodLogEntry) => ProduceGrams | null;
 
+/** What one entry puts toward produce, and whether that is all of it. */
+interface EntryProduce {
+  grams: ProduceGrams;
+  /** False when it holds produce (or a dish that might) the reader could not weigh. */
+  complete: boolean;
+}
+
 /**
- * What one entry puts toward produce: its grams of each kind, `'unmeasured'`
- * when it holds produce (or a dish that might) the reader could not weigh, or
- * null when it is not produce at all. The one rule `dayProduce` and
+ * What one entry puts toward produce, or null when it is not produce at all.
+ * The one rule `dayProduce` and
  * `produceContributions` both read, so the list behind a total cannot disagree
  * with the total.
  */
 function entryProduce(
   entry: FoodLogEntry,
   recipeGrams?: RecipeProduceResolver,
-): ProduceGrams | 'unmeasured' | null {
+): EntryProduce | null {
   if (isNutrientOnlyEntry(entry)) return null;
 
   if (entry.recipeId !== null) {
-    return (recipeGrams ? recipeGrams(entry) : null) ?? 'unmeasured';
+    const grams = recipeGrams ? recipeGrams(entry) : null;
+    return { grams: grams ?? emptyProduceGrams(), complete: grams !== null };
   }
 
-  const kind = produceKindOf(entry.label, entry.sourcePanel?.foodCategory);
-  if (kind === null) return null;
-  if (kind === 'mixed') return 'unmeasured';
-  if (entry.grams === null || entry.grams <= 0) return 'unmeasured';
+  // A described meal's name is one line for several foods ("Chicken, rice and
+  // broccoli"), which would count the whole plate as broccoli or nothing. Its
+  // breakdown names each part, so the parts are what is read when there is one.
+  const parts = estimatePartWeights(entry);
+  if (parts) return partsProduce(parts.map(part => ({ kind: produceKindOf(part.label), grams: part.grams })));
+
+  // An estimate keeps its weight in its words ("150 g steamed broccoli").
+  const weight = entry.grams ?? (entry.nutrition.source === 'estimated' ? estimateWholeGrams(entry.nutrition) : null);
+  return partsProduce([{ kind: produceKindOf(entry.label, entry.sourcePanel?.foodCategory), grams: weight }]);
+}
+
+function partsProduce(
+  parts: readonly { kind: ProduceKind | 'mixed' | null; grams: number | null }[],
+): EntryProduce | null {
+  const produce = parts.filter(part => part.kind !== null);
+  if (produce.length === 0) return null;
   const grams = emptyProduceGrams();
-  grams[kind] = entry.grams;
-  return grams;
+  let complete = true;
+  for (const { kind, grams: weight } of produce) {
+    if (kind === null || kind === 'mixed' || weight === null || weight <= 0) complete = false;
+    else grams[kind] += weight;
+  }
+  return { grams, complete };
 }
 
 /**
@@ -266,8 +292,8 @@ export function dayProduce(
   for (const entry of entries) {
     const result = entryProduce(entry, recipeGrams);
     if (result === null) continue;
-    if (result === 'unmeasured') unmeasured += 1;
-    else addProduceGrams(grams, result);
+    if (!result.complete) unmeasured += 1;
+    addProduceGrams(grams, result.grams);
   }
 
   return { ...servingsFromGrams(grams), unmeasured };
@@ -280,12 +306,14 @@ export interface ProduceContribution {
   vegetable: number;
   /** Servings toward the fruit figure. */
   fruit: number;
+  /** Set when some of the entry's produce could not be weighed, so it may hold more than this. */
+  partly: boolean;
 }
 
 export interface ProduceContributions {
   /** Entries that counted toward either figure, largest first. */
   counted: ProduceContribution[];
-  /** Entries left out because they could not be weighed, in log order. */
+  /** Entries left out because nothing in them could be weighed, in log order. */
   unmeasured: FoodLogEntry[];
 }
 
@@ -293,34 +321,34 @@ export interface ProduceContributions {
  * The entries behind both of `dayProduce`'s figures. Beans count toward
  * vegetables once a day in total, so when the day's beans exceed that cap each
  * bean entry is scaled down by the same factor and the rows still add up to the
- * figures. Unmeasured entries are the same ones `dayProduce` counts, listed so a
- * low figure can be traced to what was left out.
+ * figures. The entries `dayProduce` calls unmeasured are the ones listed apart plus
+ * the ones counted `partly`, so a low figure can be traced to what was left out.
  */
 export function produceContributions(
   entries: readonly FoodLogEntry[],
   recipeGrams?: RecipeProduceResolver,
 ): ProduceContributions {
-  const measured: Array<{ entry: FoodLogEntry; grams: ProduceGrams }> = [];
+  const measured: Array<{ entry: FoodLogEntry } & EntryProduce> = [];
   const unmeasured: FoodLogEntry[] = [];
   let legumeServings = 0;
 
   for (const entry of entries) {
     const result = entryProduce(entry, recipeGrams);
     if (result === null) continue;
-    if (result === 'unmeasured') {
+    if (!result.complete && Object.values(result.grams).every(g => g === 0)) {
       unmeasured.push(entry);
       continue;
     }
-    measured.push({ entry, grams: result });
-    legumeServings += result.legume / PORTION_GRAMS;
+    measured.push({ entry, ...result });
+    legumeServings += result.grams.legume / PORTION_GRAMS;
   }
 
   const beanScale = legumeServings > LEGUME_DAILY_CAP ? LEGUME_DAILY_CAP / legumeServings : 1;
   const counted: ProduceContribution[] = [];
-  for (const { entry, grams } of measured) {
+  for (const { entry, grams, complete } of measured) {
     const vegetable = grams.vegetable / PORTION_GRAMS + (grams.legume / PORTION_GRAMS) * beanScale;
     const fruit = grams.fruit / PORTION_GRAMS + grams.dried / DRIED_PORTION_GRAMS;
-    if (vegetable + fruit > 0) counted.push({ entry, vegetable, fruit });
+    if (vegetable + fruit > 0) counted.push({ entry, vegetable, fruit, partly: !complete });
   }
   counted.sort((x, y) => y.vegetable + y.fruit - (x.vegetable + x.fruit));
   return { counted, unmeasured };
@@ -331,7 +359,6 @@ export function roundToHalf(value: number): number {
   return Math.round(value * 2) / 2;
 }
 
-/** "2.5", "1", "0": a half-serving figure without a trailing ".0". */
 /** The "5 a day" figure: vegetable and fruit servings together. */
 export const DAILY_PRODUCE_SERVINGS = 5;
 
@@ -340,6 +367,7 @@ export function dailyProduceProgress(vegetable: number, fruit: number): number {
   return Math.min(1, Math.max(0, (vegetable + fruit) / DAILY_PRODUCE_SERVINGS));
 }
 
+/** "2.5", "1", "0": a half-serving figure without a trailing ".0". */
 export function formatServings(value: number): string {
   const rounded = roundToHalf(value);
   return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
