@@ -461,7 +461,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/peopleLocations.ts` — peopleNearLocation, anyoneHasLocation
 - `src/utils/peopleRegistry.ts` — registerPersonSource, registerPersonGroupSource, registerPersonTaskSource, resolvePerson, peopleOn, contactDetailsFor, peoplePageLinkFor, tasksNaming, resolvePersonGroup, groupMembers, +1 more
 - `src/utils/peopleStats.ts` — timeTogetherInRange, describeTimeTogether, taskYearRange
-- `src/utils/perfLog.ts` — PerfEntry, PerfRunKind, PerfRun, PERF_RUN_LIMIT, PERF_ENTRY_LIMIT, PERF_PART_LIMIT, perfNow, summarizeParts, recordTiming, timedPart, +8 more
+- `src/utils/perfLog.ts` — PerfEntry, PerfRunKind, PerfRun, PERF_RUN_LIMIT, PERF_ENTRY_LIMIT, PERF_MARK_ROOM, PERF_PART_LIMIT, perfNow, summarizeParts, recordTiming, +9 more
 - `src/utils/perfReport.ts` — savePerfRun, collectDeviceMetrics, perfReportText
 - `src/utils/permissionAlert.ts` — alertPermissionOff, alertFailedWithSettings
 - `src/utils/personDateTasks.ts` — PERSON_DATE_PRESETS, MAX_PERSON_DATES, PERSON_DATE_LABEL_MAX_LENGTH, personDateSourceId, parsePersonDateSource, isWholePersonDate, personDateInYear, nextPersonDate, personDateTitle, PersonDateWant, +5 more
