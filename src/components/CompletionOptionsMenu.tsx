@@ -18,6 +18,10 @@ interface Props {
   onMiss?: () => void;
   /** Completes the task as usual but writes no dose or meal to the logs. Omitted when ticking it would log nothing. */
   onCompleteWithoutLogging?: () => void;
+  /** Completes this chain step and every one after it. Omitted on the last step. */
+  onCompleteChain?: () => void;
+  /** How many steps follow this one, named in that row. */
+  chainStepsAfter?: number;
   /** Completes the occurrence with no coins and no streak change. Omitted for a task only its own record can complete. */
   onSomeoneElse?: () => void;
   /** A target's current count, when it has one to take a unit off of. Omit it (or pass 0) and the row is hidden. */
@@ -62,7 +66,7 @@ const SEP = border.sm;
  * that doesn't repeat has no next date to skip to, so it gets Mark missed
  * (which closes it) and the third.
  */
-export function CompletionOptionsMenu({ visible, anchor, nextDateLabel, onSkip, onMiss, onCompleteWithoutLogging, onSomeoneElse, takeOffCount, onTakeOff, onNextStep, onPrevStep, onEndChain, onDuplicate, onDiscuss, onClose }: Props) {
+export function CompletionOptionsMenu({ visible, anchor, nextDateLabel, onSkip, onMiss, onCompleteWithoutLogging, onCompleteChain, chainStepsAfter, onSomeoneElse, takeOffCount, onTakeOff, onNextStep, onPrevStep, onEndChain, onDuplicate, onDiscuss, onClose }: Props) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const card = useCardSheet();
@@ -77,6 +81,10 @@ export function CompletionOptionsMenu({ visible, anchor, nextDateLabel, onSkip, 
   }
   if (onCompleteWithoutLogging) {
     rows.push({ key: 'withoutLogging', icon: 'checkmark-done-outline', label: 'Complete without logging', detail: 'Checks it off. Nothing is added to your logs.', feedback: haptics.impactMedium, onPress: onCompleteWithoutLogging });
+  }
+  if (onCompleteChain && chainStepsAfter) {
+    const after = chainStepsAfter === 1 ? 'the next one' : `the ${chainStepsAfter} after it`;
+    rows.push({ key: 'completeChain', icon: 'checkmark-done-circle-outline', label: 'Complete entire chain', detail: `Checks off this step and ${after}.`, feedback: haptics.impactMedium, onPress: onCompleteChain });
   }
   if (onSkip) {
     rows.push({ key: 'skip', icon: 'play-skip-forward-outline', label: 'Skip this time', detail: `Moves to ${moveTarget}. Nothing is recorded.`, feedback: haptics.tap, onPress: onSkip });

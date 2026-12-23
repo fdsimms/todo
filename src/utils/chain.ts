@@ -179,6 +179,18 @@ export function chainStepAdvancesInPlace(task: ChainCompletionCarrier & { chainS
 }
 
 /**
+ * How many steps follow the active one in this run, when the whole chain can be
+ * completed from here: 0 on the last step, and for a chain that hands out one
+ * step per repeat (chainStepOnSchedule), whose later steps belong to later days.
+ */
+export function chainStepsLeft(task: ChainCompletionCarrier & { chainStepOnSchedule?: boolean }): number {
+  if (!activeChainStep(task)) return 0;
+  if ((task.recurrenceType ?? 'none') !== 'none' && task.chainStepOnSchedule === true) return 0;
+  const total = task.chainItems!.length;
+  return total - 1 - ((task.chainIndex ?? 0) % total);
+}
+
+/**
  * True when completing this task right now would finish a chain for good —
  * the last step, with no Repeat to loop it back to the first. Mirrors
  * completeTask's `atChainEnd && !recurs` (useTaskStore.ts): the one case

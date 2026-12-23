@@ -25119,3 +25119,59 @@ describe('Work mode and the lens selectors', () => {
     expect(ids(useTaskStore.getState().pinnedTasks())).toEqual(['pin-work']);
   });
 });
+
+describe('completeChain', () => {
+  beforeEach(() => {
+    jest.useFakeTimers();
+    jest.setSystemTime(new Date(2025, 5, 10, 10, 0, 0));
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  const chained = (overrides: Partial<Task> = {}) => makeTask({
+    id: 't1',
+    chainEnabled: true,
+    chainItems: [
+      { id: 'a', title: 'Step A', estimatedMinutes: null },
+      { id: 'b', title: 'Step B', estimatedMinutes: null },
+      { id: 'c', title: 'Step C', estimatedMinutes: null },
+    ],
+    chainIndex: 0,
+    ...overrides,
+  });
+  const open = () => useTaskStore.getState().tasks.filter(t => !t.completed);
+
+  it('completes every step left and leaves nothing open', () => {
+    useTaskStore.setState({ tasks: [chained({ chainIndex: 1 })] });
+    useTaskStore.getState().completeChain('t1');
+    expect(open()).toEqual([]);
+    expect(useTaskStore.getState().tasks.map(t => t.chainIndex).sort()).toEqual([1, 2]);
+    expect(useTaskStore.getState().lastAction?.label).toBe('2 steps completed');
+  });
+
+  it('stops at the last step of a repeating chain, leaving the next cycle open', () => {
+    useTaskStore.setState({
+      tasks: [chained({ recurrenceType: 'daily', recurrenceInterval: 1, dueDate: new Date(2025, 5, 10, 12).toISOString() })],
+    });
+    useTaskStore.getState().completeChain('t1');
+    expect(useTaskStore.getState().tasks.filter(t => t.completed)).toHaveLength(3);
+    expect(open()).toHaveLength(1);
+    expect(open()[0].chainIndex).toBe(0);
+  });
+
+  it('takes the whole run back with one undo', () => {
+    useTaskStore.setState({ tasks: [chained()] });
+    useTaskStore.getState().completeChain('t1');
+    useTaskStore.getState().lastAction!.undo();
+    expect(open().map(t => [t.id, t.chainIndex])).toEqual([['t1', 0]]);
+    expect(useTaskStore.getState().tasks).toHaveLength(1);
+  });
+
+  it('holds only the row that was on screen', () => {
+    useTaskStore.setState({ tasks: [chained()], completionHoldIds: [] });
+    useTaskStore.getState().completeChain('t1');
+    expect(useTaskStore.getState().completionHoldIds).toEqual(['t1']);
+  });
+});

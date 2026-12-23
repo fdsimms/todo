@@ -83,7 +83,7 @@ import { isStreakAtRecord } from '../utils/streakRecord';
 import { isTaskWindowActive, isTaskExpired, effectiveWindowEnd, isRecurrenceNotYetDue, isMissableMealPlanTask, isTaskNew, isTaskVisible, isQuotaTask, isQuotaPartial, quotaRidesOutTheDay, isOnPaceQuota, quotaLeavesTodayAfterLog, quotaNextDueAt, formatQuotaNextDue, quotaFraction, quotaPaceFraction, quotaUnitsToPace, activeChainStepTitle, displayTitleFor, isTaskNotNeeded, isPinnedOnToday } from '../utils/visibilityUtils';
 import { openTasksOf } from '../utils/openTasks';
 import { taskById } from '../utils/taskRows';
-import { asksOnCompletion, deliverableKindFor, isTentativeAnswer, type DeliverableReasoning } from '../utils/deliverables';
+import { asksOnCompletion, chainQuestionsLeft, deliverableKindFor, isTentativeAnswer, type DeliverableReasoning } from '../utils/deliverables';
 import { offersMealLogOnCompletion } from '../utils/completionTap';
 import { completionLogChips } from '../utils/completionLogChip';
 import { TaskDoseSheet } from './TaskDoseSheet';
@@ -93,7 +93,7 @@ import { SavedMealChoiceChips } from './SavedMealChoiceChips';
 import { singleChoiceGroup, type ChoicePicks } from '../utils/savedMealChoice';
 import { useSavedMealsStore } from '../store/useSavedMealsStore';
 import { describeTaskRecurrence } from '../utils/recurrenceLabels';
-import { activeChainStep, chainPreview, isChainFinish, chainStepAdvancesInPlace, nextChainStep } from '../utils/chain';
+import { activeChainStep, chainPreview, isChainFinish, chainStepAdvancesInPlace, nextChainStep, chainStepsLeft } from '../utils/chain';
 import { isAnsweredByRecord, recordLogUrl, recordMicUrl } from '../utils/recordTasks';
 import { dictationSupported } from '../utils/speechSupport';
 import { offerBlockStart } from '../utils/blockOfferAccept';
@@ -334,7 +334,7 @@ const EMPTY_RECIPES: Recipe[] = [];
 const EMPTY_ITEM_PRODUCTS: ItemProduct[] = [];
 
 /** What `completeTask` records instead of an ordinary completion, for a send-off that plays the same animation. */
-type CompletionOutcome = { missed?: boolean; missChain?: boolean; byOther?: boolean; skipLogs?: boolean };
+type CompletionOutcome = { missed?: boolean; missChain?: boolean; byOther?: boolean; skipLogs?: boolean; wholeChain?: boolean };
 
 interface Props {
   task: Task;
@@ -690,6 +690,7 @@ const TaskItemRow = React.memo(function TaskItem({
     setLastAction,
     markTaskSeen,
     markMissed,
+    completeChain,
     skipNextRecurrence,
     togglePin,
     startTimer,
@@ -1488,6 +1489,10 @@ const TaskItemRow = React.memo(function TaskItem({
     pendingOutcomeRef.current = undefined;
     const savedMealPicks = savedMealPicksRef.current;
     savedMealPicksRef.current = undefined;
+    if (outcome?.wholeChain) {
+      completeChain(task.id);
+      return;
+    }
     completeTask(task.id, {
       ...(deliverableValue !== undefined ? { deliverableValue, deliverableReasoning } : {}),
       ...(autoCompletedRef.current ? { autoCompleted: true } : {}),
@@ -2841,14 +2846,18 @@ const TaskItemRow = React.memo(function TaskItem({
         setAwaitingCollapse(true);
         const savedMealPicks = savedMealPicksRef.current;
         savedMealPicksRef.current = undefined;
-        completeTask(task.id, {
-          ...(deliverableValue !== undefined ? { deliverableValue, deliverableReasoning } : {}),
-          ...(logEarly ? { logEarly: true } : {}),
-          ...(autoCompletedRef.current ? { autoCompleted: true } : {}),
-          ...(missionDoneRef.current ? { missionDone: true } : {}),
-          ...(savedMealPicks ? { savedMealPicks } : {}),
-          ...outcome,
-        });
+        if (outcome?.wholeChain) {
+          completeChain(task.id);
+        } else {
+          completeTask(task.id, {
+            ...(deliverableValue !== undefined ? { deliverableValue, deliverableReasoning } : {}),
+            ...(logEarly ? { logEarly: true } : {}),
+            ...(autoCompletedRef.current ? { autoCompleted: true } : {}),
+            ...(missionDoneRef.current ? { missionDone: true } : {}),
+            ...(savedMealPicks ? { savedMealPicks } : {}),
+            ...outcome,
+          });
+        }
         endQuotaHold();
         // The row leaves the list via the batched collapse above rather than an
         // onPress, so the parent's expanded-row state is never told to clear —
@@ -2990,6 +2999,28 @@ const TaskItemRow = React.memo(function TaskItem({
   // An ordinary completion that writes nothing to the medication or food log.
   const handleCompleteWithoutLogging = () => {
     void runCompletion(undefined, undefined, { skipLogs: true });
+  };
+
+  // Every step left in the run, through the row's own send-off. The steps'
+  // questions can't be asked for rows that don't exist yet, so completing them
+  // unanswered is chosen here rather than assumed.
+  const handleCompleteChain = () => {
+    const questions = chainQuestionsLeft(task);
+    const run = () => void runCompletion(undefined, undefined, { wholeChain: true });
+    if (questions === 0) {
+      run();
+      return;
+    }
+    Alert.alert(
+      questions === 1 ? '1 step asks a question' : `${questions} steps ask a question`,
+      questions === 1
+        ? 'Completing the whole chain leaves it unanswered.'
+        : 'Completing the whole chain leaves them unanswered.',
+      [
+        { text: 'Complete without answering', onPress: run },
+        { text: BUTTON_LABEL.cancel, style: 'cancel' },
+      ],
+    );
   };
 
   const handleTemplateLink = () => {
@@ -6278,6 +6309,13 @@ const TaskItemRow = React.memo(function TaskItem({
       : undefined,
     takeOffCount: meterInteractive && task.progressCount > 0 ? task.progressCount : undefined,
     onTakeOff: handleQuotaUndo,
+    // Not for a task something else has to answer first: a mission, a record, a
+    // day that hasn't come.
+    onCompleteChain: chainStepsLeft(task) > 0 && canMiss && !recurrenceNotYetDue &&
+      !isQuota && !hasMission(task) && !isAnsweredByRecord(task)
+      ? handleCompleteChain
+      : undefined,
+    chainStepsAfter: chainStepsLeft(task),
     onNextStep: chainStep && chainStepIndex < task.chainItems.length - 1
       ? () => updateTask(task.id, { chainIndex: chainStepIndex + 1 })
       : undefined,
@@ -6316,6 +6354,7 @@ const TaskItemRow = React.memo(function TaskItem({
           ...(completionActions.onSkip ? [pointerMenuItem('skip', 'Skip This Time', 'forward.end')] : []),
           ...(completionActions.onMiss ? [pointerMenuItem('miss', 'Mark Missed', 'xmark.circle')] : []),
           ...(completionActions.onCompleteWithoutLogging ? [pointerMenuItem('completeWithoutLogging', 'Complete Without Logging', 'checkmark.circle.badge.xmark')] : []),
+          ...(completionActions.onCompleteChain ? [pointerMenuItem('completeChain', 'Complete Entire Chain', 'checkmark.circle.fill')] : []),
           ...(completionActions.onSomeoneElse ? [pointerMenuItem('someoneElse', 'Someone Else Did It', 'person.2')] : []),
           ...(completionActions.onNextStep ? [pointerMenuItem('nextStep', 'Skip to the Next Step', 'forward')] : []),
           ...(completionActions.onPrevStep ? [pointerMenuItem('prevStep', 'Back a Step', 'backward')] : []),
@@ -6348,6 +6387,7 @@ const TaskItemRow = React.memo(function TaskItem({
       case 'skip': completionActions.onSkip?.(); return;
       case 'miss': completionActions.onMiss?.(); return;
       case 'completeWithoutLogging': completionActions.onCompleteWithoutLogging?.(); return;
+      case 'completeChain': completionActions.onCompleteChain?.(); return;
       case 'someoneElse': completionActions.onSomeoneElse?.(); return;
       case 'nextStep': completionActions.onNextStep?.(); return;
       case 'prevStep': completionActions.onPrevStep?.(); return;
