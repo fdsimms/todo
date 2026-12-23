@@ -1,6 +1,6 @@
 /**
  * Multi-level undo/redo, shared by every store that keeps a history (tasks,
- * groceries, meal plan, leftovers, people, person groups: the callers of
+ * groceries, meal plan, leftovers, people, person groups, recipes and more: the callers of
  * `undoHistoryActions`).
  *
  * **One stack per store, one history.** Each store owns its own `undoStack` /

@@ -71,3 +71,20 @@ export function looseNameWeight(name: string, description: string): number {
   }
   return LOOSE_NAME_WEIGHT;
 }
+
+/**
+ * Whether food called `name` is the planned dish `dish`: every identifying word
+ * of the dish is in it, so "Domino's pepperoni pizza" is a planned "Pizza" and
+ * "Tortilla chips" is not a planned "Chicken tacos".
+ *
+ * One word is enough here, unlike `looseNameWeight`. That ranks a whole recipe box
+ * against a search; this is asked about the one or two dishes already planned for
+ * the meal being logged. A name that says less than the dish ("White rice" beside
+ * "Chicken with white rice") doesn't match, since part of a dish isn't the dish.
+ */
+export function namesDish(dish: string, name: string): boolean {
+  const words = dishWords(dish);
+  if (words.length === 0) return groceryNameKey(dish) === groceryNameKey(name) && groceryNameKey(dish) !== '';
+  const nameWords = dishWords(name);
+  return words.every(word => wordFound(word, nameWords));
+}

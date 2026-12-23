@@ -12,6 +12,7 @@ import { useLeftoverStore } from '../store/useLeftoverStore';
 import { useMealPlanStore } from '../store/useMealPlanStore';
 import { useRecipeStore } from '../store/useRecipeStore';
 import { useSettingsStore } from '../store/useSettingsStore';
+import { holdOnLog } from '../utils/foodHold';
 import { perServing, recipeNutrition } from '../utils/recipeNutrition';
 import { standingSwapMap } from '../utils/standingSwaps';
 import { flattenRecipeIngredients, type ChoiceResolution } from '../utils/recipeComponents';
@@ -111,6 +112,7 @@ export function LogMealPrompt() {
   const addEntry = useFoodLogStore(s => s.addEntry);
   const setLogMeal = useMealPlanStore(s => s.setLogMeal);
   const setMealLogPrompt = useSettingsStore(s => s.setMealLogPrompt);
+  const healthWriteEnabled = useSettingsStore(s => s.healthWriteEnabled);
   const pendingFinishLeftoverId = useLeftoverStore(s => s.pendingFinishLeftoverId);
   // Read only while there is a meal to ask about: this is mounted for the
   // life of the app, and the maps below were rebuilt on every grocery and
@@ -315,6 +317,7 @@ export function LogMealPrompt() {
       // So a later re-measure of this dish reads the same lines this one did.
       itemPicks: picks,
       at,
+      ...holdOnLog(true, healthWriteEnabled),
     });
     haptics.success();
     close();

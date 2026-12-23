@@ -3,7 +3,7 @@ import type { GroceryItem, GroceryListEntry, GroceryRecipeSource, ItemProduct, I
 import { isKeyInRange } from './mealPlan';
 import { dayKeyToDate } from './dateUtils';
 import { setHours } from 'date-fns/setHours';
-import { onHandNameKeys, probablyHaveReason } from './grocerySuggest';
+import { isStapleOnHand, onHandNameKeys, probablyHaveReason } from './grocerySuggest';
 import { resolvePluralKey } from './groceryPlural';
 import { aliasIndex } from './itemAliases';
 import { describeSubstitutesOnHand, substitutesOnHand } from './itemSubs';
@@ -580,7 +580,7 @@ export function plannedCatalogIndex(items: readonly GroceryItem[]): PlannedCatal
  * | alreadyOnList     | on the list, unchecked                       |
  * | inCart            | on the list *and* checked                    |
  * | staple            | known, off the list, and marked isStaple —   |
- * |                   | always on hand, unconditionally              |
+ * |                   | on hand until it's marked "Out of it"        |
  * | probablyHave      | known, off the list, and grocerySuggest's    |
  * |                   | pantry guess (or an explicit onHandUntil     |
  * |                   | assertion) says it's probably still around   |
@@ -719,7 +719,7 @@ export function classifyPlanned(
     for (const [key, group] of [...groups]) {
       const match = byKey.get(key);
       const matchListed = match ? (inTrolley ? inTrolley.has(match.id) : match.onList) : false;
-      if (match && (matchListed || match.isStaple || probablyHaveReason(match, now, products) !== null)) continue;
+      if (match && (matchListed || probablyHaveReason(match, now, products) !== null)) continue;
       const covering = coveringVariety(varieties.get(key), now, inTrolley, products);
       if (!covering) continue;
       groups.delete(key);
@@ -749,7 +749,7 @@ export function classifyPlanned(
     const listedHere = match ? (inTrolley ? inTrolley.has(match.id) : match.onList) : false;
     if (match && listedHere) {
       category = (inTrolley ? inTrolley.get(match.id) : match.checked) ? 'inCart' : 'alreadyOnList';
-    } else if (match?.isStaple) {
+    } else if (match && isStapleOnHand(match, now)) {
       category = 'staple';
     } else if (match && (reason = probablyHaveReason(match, now, products))) {
       category = 'probablyHave';

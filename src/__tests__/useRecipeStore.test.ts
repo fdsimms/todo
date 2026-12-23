@@ -105,6 +105,7 @@ function makeRecipe(name: string, overrides: Partial<Recipe> = {}): Recipe {
 
 function seed(recipes: Recipe[]) {
   useRecipeStore.setState({ recipes, cookbooks: [], initialized: true });
+  useRecipeStore.getState().clearUndoHistory();
 }
 
 beforeEach(() => {
@@ -1190,6 +1191,87 @@ describe('remapIngredientKey', () => {
     seed([makeRecipe('Ragu')]);
     useRecipeStore.getState().remapIngredientKey('tomatos', 'tomatoes');
     expect(dbUpdateRecipe).not.toHaveBeenCalled();
+  });
+});
+
+describe('undoing a removal', () => {
+  const store = () => useRecipeStore.getState();
+  const now = (id: string) => store().recipeById(id)!;
+
+  it('puts an ingredient back in its place, with what it took with it', () => {
+    const [flour, milk, oat] = ['Flour', 'Milk', 'Oat milk'].map(name => makeIngredient(name)!);
+    const r = makeRecipe('Pancakes', {
+      ingredients: [flour!, { ...milk!, choiceGroup: 'Milk' }, { ...oat!, choiceGroup: 'Milk' }],
+    });
+    seed([r]);
+
+    store().removeIngredient(r.id, milk!.id);
+    expect(now(r.id).ingredients.map(i => i.choiceGroup)).toEqual([null, null]);
+    expect(store().lastAction).toMatchObject({ label: 'Removed “Milk”', destructive: true });
+
+    store().undoLastAction();
+    expect(now(r.id).ingredients).toEqual(r.ingredients);
+    expect(dbUpdateRecipe).toHaveBeenLastCalledWith(expect.objectContaining({ ingredients: r.ingredients }));
+
+    store().redoLastUndone();
+    expect(now(r.id).ingredients.map(i => i.name)).toEqual(['Flour', 'Oat milk']);
+  });
+
+  it('keeps an ingredient added after the removal', () => {
+    const [flour, milk] = ['Flour', 'Milk'].map(name => makeIngredient(name)!);
+    const r = makeRecipe('Pancakes', { ingredients: [flour!, milk!] });
+    seed([r]);
+
+    store().removeIngredient(r.id, flour!.id);
+    store().addIngredient(r.id, 'Eggs');
+    store().undoLastAction();
+
+    expect(now(r.id).ingredients.map(i => i.name)).toEqual(['Flour', 'Milk', 'Eggs']);
+  });
+
+  it('puts several back with one undo', () => {
+    const rows = ['Flour', 'Milk', 'Eggs'].map(name => makeIngredient(name)!);
+    const r = makeRecipe('Pancakes', { ingredients: rows });
+    seed([r]);
+
+    store().bulkRemoveIngredients(r.id, [rows[0]!.id, rows[2]!.id]);
+    expect(store().lastAction!.label).toBe('Removed 2 ingredients');
+    store().undoLastAction();
+
+    expect(now(r.id).ingredients).toEqual(rows);
+  });
+
+  it('puts a step, a prep task and a dish back', () => {
+    const side = makeRecipe('Salad');
+    const r = makeRecipe('Steak');
+    seed([side, r]);
+    store().addStep(r.id, 'Salt it');
+    const second = store().addStep(r.id, 'Sear it')!;
+    const prep = store().addPrepTask(r.id, 'Thaw the steak')!;
+    store().addComponent(r.id, side.id);
+    const before = now(r.id);
+
+    store().removeStep(r.id, second.id);
+    expect(store().lastAction!.label).toBe('Removed step 2');
+    store().removePrepTask(r.id, prep.id);
+    expect(store().lastAction!.label).toBe('Removed “Thaw the steak”');
+    store().removeComponent(r.id, before.components[0]!.id);
+    expect(store().lastAction!.label).toBe('Removed “Salad”');
+
+    store().undoLastAction();
+    store().undoLastAction();
+    store().undoLastAction();
+    expect(now(r.id)).toEqual(before);
+  });
+
+  it('shrugs when the recipe has gone', () => {
+    const milk = makeIngredient('Milk')!;
+    const r = makeRecipe('Pancakes', { ingredients: [milk] });
+    seed([r]);
+    store().removeIngredient(r.id, milk.id);
+    store().deleteRecipe(r.id);
+    store().undoLastAction();
+    expect(store().recipes).toEqual([]);
   });
 });
 

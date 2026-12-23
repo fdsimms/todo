@@ -1,6 +1,7 @@
 import type { GroceryItem, ItemProduct, Leftover } from '../types';
 import { newItemRow } from '../utils/groceryAdd';
 import { OUT_OF_IT_UNTIL } from '../utils/grocerySuggest';
+import { expiresAtForPurchase } from '../utils/groceryShelfLife';
 import {
   disposalRow,
   freezePortionRow,
@@ -116,6 +117,12 @@ describe('reviewedRow', () => {
     const row = reviewedRow(base, 'new', NOW);
     expect(row).toMatchObject({ openedAt: null, frozenAt: null, runningLowAt: null, expiresAt: null, pantryReviewedAt: iso(NOW) });
     expect(new Date(row.onHandUntil!).getTime()).toBeGreaterThan(NOW.getTime());
+  });
+
+  it('restarts a plain row\'s use-by day on a new packet', () => {
+    const base = item({ name: 'Spinach', expiresAt: '2026-01-02' });
+    expect(reviewedRow(base, 'new', NOW).expiresAt).toBe(expiresAtForPurchase(base, NOW));
+    expect(reviewedRow(base, 'have', NOW).expiresAt).toBe('2026-01-02');
   });
 
   it('stamps and renews a new on a row with nothing to clear', () => {

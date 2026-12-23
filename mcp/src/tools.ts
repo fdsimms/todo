@@ -961,7 +961,7 @@ export interface FoodLogResult {
    * Servings of vegetables and fruit per logged day, an estimate from food
    * names and weights: servings are 80 g, and beans count once a day. Rounded to
    * the nearest half. `unmeasured` is how many entries that day could not be
-   * weighed and are not counted, so a low figure with entries unmeasured means
+   * weighed, or only in part, so a low figure with entries unmeasured means
    * "could not tell", not "ate little". A food not named as produce counts as
    * none.
    */

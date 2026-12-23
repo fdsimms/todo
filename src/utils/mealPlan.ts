@@ -9,7 +9,7 @@ import { cleanRecipeName, recipeByName, recipeNameKey } from './recipeUtils';
 import { dayKeyOf, dayKeyToDate } from './dateUtils';
 import type { WeekStart } from '../store/useSettingsStore';
 import type { MealPlanDraft } from '../store/useMealPlanStore';
-import { householdScale, isUnscaled, rescaleForRecipe } from './recipeScale';
+import { householdScale, isUnscaled, normalizeScale, rescaleForRecipe } from './recipeScale';
 
 /**
  * Everything decidable about a week plan, kept store-free and node-testable —
@@ -734,19 +734,22 @@ export function buildMealPlanEntry(draft: MealPlanDraft, ctx: MealPlanEntryConte
     // Nothing picked yet, which resolves to every choice group's default —
     // planning a meal must never be gated on answering "mash or roast?", the
     // same call MealPlanEntry.recipeId makes about naming a recipe at all.
-    recipeChoices: [],
-    recipeOverrides: [],
+    // Unless it was planned from the recipe's page with something picked there.
+    recipeChoices: draft.recipeChoices ?? [],
+    recipeOverrides: draft.recipeOverrides ?? [],
     // As written, for the same reason: how much of it you're making is a
     // question a plan is allowed not to have answered. Unless the person has
     // answered it once for every meal (#2910): "Usually cooking for 4" starts
     // a recipe that serves 2 at 2x, through householdScale, which stays as
     // written whenever the recipe states no servings or already covers them.
     // A leftover or a typed meal has no recipe and no servings to scale.
-    recipeScale: householdScale(
-      ctx.householdServings,
-      ctx.recipe?.servings,
-      ctx.recipe?.servingsMax,
-    ),
+    recipeScale: draft.recipeScale !== undefined
+      ? normalizeScale(draft.recipeScale)
+      : householdScale(
+        ctx.householdServings,
+        ctx.recipe?.servings,
+        ctx.recipe?.servingsMax,
+      ),
     // Unanswered, so the setting decides — see MealPlanEntry.cookTask. The
     // picker can pass an explicit answer, which is how "add a cook task" is
     // said at plan time.

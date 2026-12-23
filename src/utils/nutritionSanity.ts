@@ -140,3 +140,16 @@ export function panelWarnings(panel: FoodNutrition): PanelWarning[] {
 
   return Array.from(found, ([key, message]) => ({ key, message }));
 }
+
+/**
+ * The same flags for a panel about to be logged, which nobody may have looked at.
+ *
+ * A barcode's or a database's figures are filed and logged without
+ * `NutritionPanelSheet` ever opening, so this is where they are first checked. A
+ * panel saved from that sheet (`source: 'manual'`) is left alone: its warnings
+ * were already put to the person, and "Save anyway" would otherwise be asked
+ * again at every meal.
+ */
+export function unreviewedPanelWarnings(panel: FoodNutrition): PanelWarning[] {
+  return panel.source === 'manual' ? [] : panelWarnings(panel);
+}

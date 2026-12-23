@@ -966,6 +966,15 @@ describe('buildMealPlanEntry', () => {
     expect(next.sortOrder).toBe(2);
     expect(next.recipeScale).toBe(2);
   });
+
+  it('takes the setup it was planned with over the household and the defaults', () => {
+    const overrides = [{ targetId: 'i1', replacement: 'Tofu', note: null }] as unknown as MealPlanEntry['recipeOverrides'];
+    const built = buildMealPlanEntry(
+      { date: '2026-10-05', slot: 'dinner', recipeId: 'r1', title: 'Chili', recipeScale: 3, recipeChoices: ['i2'], recipeOverrides: overrides },
+      { ...ctx, householdServings: 4, recipe: { servings: 2, servingsMax: null } },
+    );
+    expect(built).toMatchObject({ recipeScale: 3, recipeChoices: ['i2'], recipeOverrides: overrides });
+  });
 });
 
 describe('replacedMealEntry', () => {

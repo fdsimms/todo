@@ -1511,12 +1511,14 @@ function GroceryItemSheetBody({
                 ? `Nearly out${runningLowAddsToList ? ', and added to this week’s list' : ''}. Still counts as on hand, because there’s some left.`
                 : frozen
                   ? 'In the freezer, so the use-by date is paused and there’s no use-up task. Taking it out restarts the shelf life.'
-                  : item.isStaple
-                    ? 'Always counts as on hand. When a recipe adds ingredients, this goes under Always have instead of the shopping list.'
-                    : onHandPast
-                      ? portionFrozen
-                        ? 'Marked out of it, apart from the portion in the freezer.'
+                  : onHandPast
+                    ? portionFrozen
+                      ? 'Marked out of it, apart from the portion in the freezer.'
+                      : item.isStaple
+                        ? 'Marked out of it. It won’t appear under Always have until you buy it again.'
                         : 'Marked out of it. It won’t appear under Probably have until you buy it again.'
+                    : item.isStaple
+                      ? 'Always counts as on hand. When a recipe adds ingredients, this goes under Always have instead of the shopping list.'
                       : onHandFuture
                         ? `You said you have this, so it counts as on hand until ${format(new Date(item.onHandUntil!), 'MMM d')}, based on how often you buy it (two weeks without enough history). After that, purchase history decides.`
                         : 'Decided automatically from purchase history when this comes up in a week plan.'

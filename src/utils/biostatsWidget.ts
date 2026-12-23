@@ -21,7 +21,8 @@ export interface BiostatsMark {
 export interface BiostatsCollapsed {
   /**
    * The marks the folded card draws, in order: the day's calories first when a
-   * calorie target has a row, then the two most worth a glance.
+   * calorie target has a row, then the two most worth a glance. A limit that is
+   * over goes ahead of calories.
    */
   bars: BiostatsMark[];
   /**
@@ -40,6 +41,12 @@ const toneRank = (tone: ContextRow['tone']): number => (tone === 'over' ? 2 : to
 /**
  * What the collapsed card draws, chosen from the rows it holds: calories as a
  * labeled bar, then the two marks most worth a glance.
+ *
+ * **A limit that is over leads, unless calories are over too.** Today's chip
+ * draws the first mark only (`biostatsChip`), so with calories always first a
+ * limit passed at lunch never showed anywhere until the card was opened. One
+ * that is only close stays behind calories: it is still fine, and the chip would
+ * otherwise change what it is about most afternoons.
  *
  * **Calories were a bare ring once.** A "96%" in a circle never said what it was
  * a percentage of, so calories are a bar with the same label and value shape as
@@ -86,7 +93,10 @@ export function biostatsCollapsed(rows: readonly ContextRow[], pinnedId: string 
   const urgent = limits.filter(m => toneRank(m.tone) > 0);
   const quiet = limits.filter(m => toneRank(m.tone) === 0);
   const others = [...urgent, ...(steps ? [steps] : []), ...quiet].slice(0, MAX_OTHER_BARS);
-  const automatic = calorieMark ? [calorieMark, ...others] : others;
+  const overLeads = others[0]?.tone === 'over' && calorieMark?.tone !== 'over';
+  const automatic = !calorieMark ? others
+    : overLeads ? [others[0], calorieMark, ...others.slice(1)]
+    : [calorieMark, ...others];
 
   // A metric the person pinned leads, whatever its urgency, and the automatic
   // marks follow it without repeating it. A pin that has no bar today (its row

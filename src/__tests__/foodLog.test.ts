@@ -505,6 +505,17 @@ describe('describeNutrientCoverage', () => {
     const water = entry({ recipeId: null, itemId: null, productId: null, nutrition: panel({ amounts: { waterMl: 500 } }) });
     expect(describeNutrientCoverage([stated({ sodiumMg: 400 }), water], 'sodiumMg')).toBeNull();
   });
+
+  it('does not count a supplement as an entry, whether or not it states the nutrient', () => {
+    const vitamin = entry({
+      recipeId: null, itemId: null, productId: null, slot: null,
+      label: 'Multivitamin', nutrition: panel({ amounts: { vitaminDMcg: 20 }, sourceId: 'dose:one' }),
+    });
+    expect(describeNutrientCoverage([stated({ sodiumMg: 400 }), vitamin], 'sodiumMg')).toBeNull();
+    // One food of two states it, and the supplement that also does is not a third entry.
+    const day = [stated({ vitaminDMcg: 2 }), stated({ calorieKcal: 90 }), vitamin];
+    expect(describeNutrientCoverage(day, 'vitaminDMcg')).toBe('From 1 of 2 entries');
+  });
 });
 
 describe('foodLogTotals', () => {
@@ -777,7 +788,7 @@ describe('matchMealPlanEntry', () => {
   it('matches on a shared recipeId when it names exactly one candidate', () => {
     const dinner = planEntry({ slot: 'dinner', recipeId: 'r1' });
     const lunch = planEntry({ slot: 'lunch', recipeId: 'r2' });
-    const match = matchMealPlanEntry([dinner, lunch], new Set(), { slot: null, recipeId: 'r1' });
+    const match = matchMealPlanEntry([dinner, lunch], new Set(), { slot: null, recipeId: 'r1', names: [] });
     expect(match).toBe(dinner);
   });
 
@@ -786,37 +797,44 @@ describe('matchMealPlanEntry', () => {
     // way to tell which one a log with no other signal belongs to.
     const first = planEntry({ slot: 'dinner', recipeId: 'r1' });
     const second = planEntry({ slot: 'lunch', recipeId: 'r1' });
-    expect(matchMealPlanEntry([first, second], new Set(), { slot: null, recipeId: 'r1' })).toBeNull();
+    expect(matchMealPlanEntry([first, second], new Set(), { slot: null, recipeId: 'r1', names: [] })).toBeNull();
   });
 
-  it('falls back to slot when there is no recipeId to go on', () => {
-    const breakfast = planEntry({ slot: 'breakfast' });
-    const dinner = planEntry({ slot: 'dinner' });
-    const match = matchMealPlanEntry([breakfast, dinner], new Set(), { slot: 'dinner', recipeId: null });
+  it('falls back to the slot and the dish\'s own name when there is no recipeId to go on', () => {
+    const breakfast = planEntry({ slot: 'breakfast', title: 'Thai takeout' });
+    const dinner = planEntry({ slot: 'dinner', title: 'Thai takeout' });
+    const match = matchMealPlanEntry([breakfast, dinner], new Set(), {
+      slot: 'dinner', recipeId: null, names: ['Pad see ew', 'thai takeout'],
+    });
     expect(match).toBe(dinner);
   });
 
-  it('refuses a slot with more than one candidate', () => {
-    // Chicken and a salad both planned for dinner (#1461's "two things on
-    // one dinner is real") — slot alone can't say which was logged.
-    const chicken = planEntry({ slot: 'dinner' });
-    const salad = planEntry({ slot: 'dinner' });
-    expect(matchMealPlanEntry([chicken, salad], new Set(), { slot: 'dinner', recipeId: null })).toBeNull();
+  it('leaves something else eaten at that meal unlinked', () => {
+    const dinner = planEntry({ slot: 'dinner', title: 'Chicken tacos' });
+    expect(matchMealPlanEntry([dinner], new Set(), { slot: 'dinner', recipeId: null, names: ['Tortilla chips', 'chips'] })).toBeNull();
+    expect(matchMealPlanEntry([dinner], new Set(), { slot: 'dinner', recipeId: 'other', names: ['Lentil soup'] })).toBeNull();
+  });
+
+  it('tells two dishes at one meal apart by name, and refuses when the name fits both', () => {
+    const chicken = planEntry({ slot: 'dinner', title: 'Roast chicken' });
+    const salad = planEntry({ slot: 'dinner', title: 'Salad' });
+    expect(matchMealPlanEntry([chicken, salad], new Set(), { slot: 'dinner', recipeId: null, names: ['Side salad'] })).toBe(salad);
+    expect(matchMealPlanEntry([chicken, salad], new Set(), { slot: 'dinner', recipeId: null, names: ['Roast chicken salad'] })).toBeNull();
   });
 
   it('never matches a slot of null — the sheet\'s own "no meal" answer', () => {
     const dinner = planEntry({ slot: 'dinner' });
-    expect(matchMealPlanEntry([dinner], new Set(), { slot: null, recipeId: null })).toBeNull();
+    expect(matchMealPlanEntry([dinner], new Set(), { slot: null, recipeId: null, names: ['Pasta'] })).toBeNull();
   });
 
   it('excludes a candidate another food log entry already claims', () => {
     const dinner = planEntry({ slot: 'dinner' });
-    const match = matchMealPlanEntry([dinner], new Set([dinner.id]), { slot: 'dinner', recipeId: null });
+    const match = matchMealPlanEntry([dinner], new Set([dinner.id]), { slot: 'dinner', recipeId: null, names: [dinner.title] });
     expect(match).toBeNull();
   });
 
   it('returns null against an empty plan', () => {
-    expect(matchMealPlanEntry([], new Set(), { slot: 'dinner', recipeId: 'r1' })).toBeNull();
+    expect(matchMealPlanEntry([], new Set(), { slot: 'dinner', recipeId: 'r1', names: [] })).toBeNull();
   });
 });
 

@@ -201,6 +201,21 @@ describe('the replica', () => {
     expect(replica.settings()).toMatchObject({ dayResetTime: '00:00', weekStartsOn: 0, kitchenEnabled: true });
   });
 
+  it('reports the kitchen as shown whatever this copy holds, since the switch is each phone\'s own', () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { useSettingsStore } = require('../../../src/store/useSettingsStore');
+    const shown = replica.searchSettings('grocery').map(h => h.label);
+    expect(shown.length).toBeGreaterThan(0);
+    const before = useSettingsStore.getState().kitchenEnabled;
+    useSettingsStore.setState({ kitchenEnabled: false });
+    try {
+      expect(replica.settings().kitchenEnabled).toBe(true);
+      expect(replica.searchSettings('grocery').map(h => h.label)).toEqual(shown);
+    } finally {
+      useSettingsStore.setState({ kitchenEnabled: before });
+    }
+  });
+
   it('ranks a search with the app\'s own ranking', () => {
     insert({ id: 'a', title: 'Water the plants' });
     insert({ id: 'b', title: 'Call the plumber' });

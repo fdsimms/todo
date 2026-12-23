@@ -8,6 +8,7 @@ import { usePersonGroupStore } from '../store/usePersonGroupStore';
 import { useFoodLogStore } from '../store/useFoodLogStore';
 import { useMedicationStore } from '../store/useMedicationStore';
 import { useMoodStore } from '../store/useMoodStore';
+import { useRecipeStore } from '../store/useRecipeStore';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { InlineAction } from './InlineAction';
 import { BannerBar } from './BannerBar';
@@ -61,8 +62,8 @@ const VISIBLE_MS = 6000;
  * rule above would leave a reschedule or a grocery check with no way back.
  * Only a destructive entry buzzes, in either mode.
  *
- * **One bar for nine independent histories.** Mirrors `useShakeToUndo`:
- * offers whichever of the nine stores' top entry is freshest, so a grocery
+ * **One bar for ten independent histories.** Mirrors `useShakeToUndo`:
+ * offers whichever of the ten stores' top entry is freshest, so a grocery
  * clear and a task delete can't both want the slot at once.
  *
  * **It stays up to offer the redo.** Undoing from the bar replaces it with
@@ -119,6 +120,10 @@ export function UndoBar() {
   const medicationRedo = useMedicationStore(s => topOf(s.redoStack));
   const undoMedication = useMedicationStore(s => s.undoLastAction);
   const redoMedication = useMedicationStore(s => s.redoLastUndone);
+  const recipeAction = useRecipeStore(s => topOf(s.undoStack));
+  const recipeRedo = useRecipeStore(s => topOf(s.redoStack));
+  const undoRecipe = useRecipeStore(s => s.undoLastAction);
+  const redoRecipe = useRecipeStore(s => s.redoLastUndone);
 
   const candidates = [
     { action: taskAction, redoEntry: taskRedo, undo: undoTask, redo: redoTask },
@@ -130,6 +135,7 @@ export function UndoBar() {
     { action: foodLogAction, redoEntry: foodLogRedo, undo: undoFoodLog, redo: redoFoodLog },
     { action: moodAction, redoEntry: moodRedo, undo: undoMood, redo: redoMood },
     { action: medicationAction, redoEntry: medicationRedo, undo: undoMedication, redo: redoMedication },
+    { action: recipeAction, redoEntry: recipeRedo, undo: undoRecipe, redo: redoRecipe },
   ];
   const freshestUndo = freshest(
     candidates.filter(c => offersOnUndoBar(c.action, everyAction)),

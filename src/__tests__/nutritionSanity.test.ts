@@ -1,5 +1,5 @@
 import type { FoodNutrition, NutrientKey } from '../types';
-import { panelWarnings } from '../utils/nutritionSanity';
+import { panelWarnings, unreviewedPanelWarnings } from '../utils/nutritionSanity';
 
 function panel(
   amounts: Partial<Record<NutrientKey, number>>,
@@ -104,5 +104,23 @@ describe('alcohol in the energy check', () => {
     expect(panelWarnings(beer).some(w => w.key === 'calorieKcal')).toBe(false);
     const withoutAlcohol = { ...beer, amounts: { ...beer.amounts, alcoholG: undefined } } as unknown as FoodNutrition;
     expect(panelWarnings(withoutAlcohol).some(w => w.key === 'calorieKcal')).toBe(true);
+  });
+});
+
+describe('unreviewedPanelWarnings', () => {
+  const misprint = { sodiumMg: 16000, calorieKcal: 130 };
+
+  it('flags a barcode or database panel that nobody has saved', () => {
+    for (const source of ['openFoodFacts', 'fdc', 'estimated'] as const) {
+      expect(unreviewedPanelWarnings(panel(misprint, { source })).map(w => w.key)).toEqual(['sodiumMg']);
+    }
+  });
+
+  it('says nothing about a panel a person already saved', () => {
+    expect(unreviewedPanelWarnings(panel(misprint, { source: 'manual' }))).toEqual([]);
+  });
+
+  it('says nothing about an ordinary label', () => {
+    expect(unreviewedPanelWarnings(panel({ sodiumMg: 160, calorieKcal: 130 }, { source: 'openFoodFacts' }))).toEqual([]);
   });
 });

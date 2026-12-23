@@ -280,3 +280,16 @@ function round(amount: number): number {
 function trim(value: number): string {
   return Number.isInteger(value) ? String(value) : String(Math.round(value * 10) / 10);
 }
+
+/**
+ * Whether a scanned card's amount is one the person gave, so leaving the sheet
+ * would lose it.
+ *
+ * `answer` is what was typed or picked, undefined for an untouched card, and
+ * `opensOn` is the amount the card filled in for itself. A field cleared, or
+ * typed back to what it opened on, holds nothing to lose.
+ */
+export function amountGiven(answer: string | undefined, opensOn: string | undefined): boolean {
+  const typed = answer?.trim() ?? '';
+  return typed !== '' && typed !== (opensOn?.trim() ?? '');
+}

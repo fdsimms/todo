@@ -6,10 +6,12 @@ import { useMealPlanStore } from '../store/useMealPlanStore';
 import { useSavedMealsStore } from '../store/useSavedMealsStore';
 import { useCurrentSavedMeals } from '../hooks/useCurrentSavedMeals';
 import { useSettingsStore } from '../store/useSettingsStore';
+import { holdOnLog } from '../utils/foodHold';
 import { useAiRoute } from '../hooks/useOnDeviceAi';
 import { useSheetSubject } from '../hooks/useSheetSubject';
 import { dayKeyOf, getCurrentDayStart, getLogicalToday } from '../utils/dateUtils';
 import { logInstantFor } from '../utils/foodLog';
+import { plannedMealForLog } from '../utils/plannedMealForLog';
 import { featureHidden } from '../utils/simpleMode';
 import { FoodLogEntrySheet } from './FoodLogEntrySheet';
 import { SavedMealReviewSheet } from './SavedMealReviewSheet';
@@ -120,18 +122,18 @@ export function LogMealEntrySheet() {
    * Opening it clears `pending`, rather than hiding the sheet behind the
    * scanner and bringing it back: cancelling a scan leaves nothing half-done
    * either way, and that is the same thing tapping Scan on the food log screen
-   * does to its own picker. The slot, the day and the meal are captured here
+   * does to its own picker. The day and the meal are captured here
    * because they are gone from `pending` a moment later — carrying `dayKey`
    * rather than a stamped `at` keeps it the meal's own day even when that day
    * isn't today, which a stamped `new Date()` never could.
    */
   const [scan, setScan] = useState<
-    { slot: MealSlot | null; dayKey: string; mealPlanEntryId: string | null; code: string | null } | null
+    { dayKey: string; mealPlanEntryId: string | null; code: string | null } | null
   >(null);
   // The food whose nutrition label is being photographed, with what `scan`
   // captures because `pending` is gone once the panel is saved.
   const [label, setLabel] = useState<
-    { subject: LabelSubject; slot: MealSlot | null; dayKey: string; mealPlanEntryId: string | null } | null
+    { subject: LabelSubject; dayKey: string; mealPlanEntryId: string | null } | null
   >(null);
 
   // ==== saved meals ====
@@ -158,9 +160,15 @@ export function LogMealEntrySheet() {
    * the prompt. Everything nested is closed in the same commit, which
    * `SheetModal` sequences innermost first.
    */
-  const logSaved = (meal: SavedMeal, slot: MealSlot | null) => {
+  const logSaved = (meal: SavedMeal, slot: MealSlot | null, hold: boolean) => {
     if (!pending) return;
-    logSavedMeal(meal, slot ?? pending.slot, mealInstant(pending.dayKey), { mealPlanEntryId, taskId: pending.taskId, servings: pending.servings });
+    const at = mealInstant(pending.dayKey);
+    logSavedMeal(meal, slot, at, {
+      mealPlanEntryId: mealPlanEntryId ?? plannedMealForLog(at, { slot, recipeId: null, names: [meal.name] }),
+      taskId: pending.taskId,
+      servings: pending.servings,
+      ...holdOnLog(hold, useSettingsStore.getState().healthWriteEnabled),
+    });
     setSavedMealsOpen(false);
     setReviewMealId(null);
     setPending(null);
@@ -172,13 +180,13 @@ export function LogMealEntrySheet() {
   const taskMeal = pending?.savedMealId ? savedMeals.find(m => m.id === pending.savedMealId) ?? null : null;
   const shownTaskMeal = useSheetSubject(taskMeal);
 
-  const savedMealReview = (host: 'list' | 'search') => shownReviewMeal && (
+  const savedMealReview = (host: 'list' | 'search', slot: MealSlot | null) => shownReviewMeal && (
     <SavedMealReviewSheet
       visible={reviewMeal !== null && reviewHost === host}
       meal={shownReviewMeal}
-      slot={pending?.slot ?? null}
+      slot={slot}
       at={pending ? mealInstant(pending.dayKey) : new Date()}
-      onLog={(items, chosenSlot) => logSaved({ ...shownReviewMeal, items }, chosenSlot)}
+      onLog={(items, chosenSlot, hold) => logSaved({ ...shownReviewMeal, items }, chosenSlot, hold)}
       onSaveChanges={items => replaceSavedMealItems(shownReviewMeal.id, items)}
       onRenameMeal={name => renameSavedMeal(shownReviewMeal.id, name)}
       onClose={() => setReviewMealId(null)}
@@ -194,7 +202,7 @@ export function LogMealEntrySheet() {
         slot={pending?.slot ?? null}
         at={pending ? mealInstant(pending.dayKey) : new Date()}
         servings={pending?.servings}
-        onLog={(items, chosenSlot) => logSaved({ ...shownTaskMeal, items }, chosenSlot)}
+        onLog={(items, chosenSlot, hold) => logSaved({ ...shownTaskMeal, items }, chosenSlot, hold)}
         onSaveChanges={items => replaceSavedMealItems(shownTaskMeal.id, items)}
         onRenameMeal={name => renameSavedMeal(shownTaskMeal.id, name)}
         onClose={() => setPending(null)}
@@ -208,25 +216,27 @@ export function LogMealEntrySheet() {
         mealPlanEntryId={mealPlanEntryId}
         onClose={() => setPending(null)}
         onScan={featureHidden('barcodeScanning', simpleMode) ? undefined : code => {
-          setScan({ slot: pending?.slot ?? null, dayKey: pending?.dayKey ?? dayKeyOf(getLogicalToday()), mealPlanEntryId, code: code ?? null });
+          setScan({ dayKey: pending?.dayKey ?? dayKeyOf(getLogicalToday()), mealPlanEntryId, code: code ?? null });
         }}
         onPhotographLabel={featureHidden('barcodeScanning', simpleMode) ? undefined : subject => {
-          setLabel({ subject, slot: pending?.slot ?? null, dayKey: pending?.dayKey ?? dayKeyOf(getLogicalToday()), mealPlanEntryId });
+          setLabel({ subject, dayKey: pending?.dayKey ?? dayKeyOf(getLogicalToday()), mealPlanEntryId });
         }}
         canEstimate={estimateRoute !== 'unavailable'}
         onSavedMeal={() => setSavedMealsOpen(true)}
         savedMeals={savedMeals}
         onPickSavedMeal={meal => openReview(meal, 'search')}
-        onLogSavedMeal={(meal, slot) => logSaved(meal, slot)}
+        onLogSavedMeal={(meal, slot) => logSaved(meal, slot, true)}
         onDeclineMeal={mealPlanEntryId ? () => {
           setLogMeal(mealPlanEntryId, false);
           setPending(null);
         } : undefined}
-        overlays={
+        // Each takes the meal chosen on the sheet, which can differ from the
+        // one it opened on.
+        overlays={chosenSlot => (
           <>
             <ScanToLogFlow
               visible={!!scan}
-              slot={(scan ?? label)?.slot ?? null}
+              slot={chosenSlot}
               at={(scan ?? label) ? mealInstant((scan ?? label)!.dayKey) : new Date()}
               mealPlanEntryId={(scan ?? label)?.mealPlanEntryId ?? null}
               onClose={() => setScan(null)}
@@ -238,17 +248,17 @@ export function LogMealEntrySheet() {
             <SavedMealsSheet
               visible={savedMealsOpen}
               meals={savedMeals}
-              onLog={meal => logSaved(meal, pending?.slot ?? null)}
+              onLog={meal => logSaved(meal, chosenSlot, true)}
               onDelete={meal => removeSavedMeal(meal.id)}
               onReview={meal => openReview(meal, 'list')}
               onClose={() => { setSavedMealsOpen(false); setReviewMealId(null); }}
               // Inside the list's own Modal, for the same reason the list is
               // inside this sheet's (the sibling Modal rule).
-              overlays={savedMealReview('list')}
+              overlays={savedMealReview('list', chosenSlot)}
             />
-            {savedMealReview('search')}
+            {savedMealReview('search', chosenSlot)}
           </>
-        }
+        )}
     />
     </>
   );

@@ -121,6 +121,16 @@ describe('the pantry tools', () => {
       expect(again.note).toMatch(/already/);
     });
 
+    it('a staple marked out of it reads as out, and saying it is a staple again takes that back', () => {
+      addToPantry(replica, ['salt']);
+      const id = replica.groceryItems()[0].id;
+      const out = updatePantryItem(replica, { id, staple: true, status: 'out' });
+      expect(out.pantry).toMatchObject({ status: 'out', staple: true });
+      expect(out.pantry.haveReason).toBeUndefined();
+      updatePantryItem(replica, { id, staple: false });
+      expect(updatePantryItem(replica, { id, staple: true }).pantry.status).toBe('staple');
+    });
+
     it('freezing pauses the countdown and thawing restarts a shelf life from today', () => {
       addToPantry(replica, ['chicken']);
       const id = replica.groceryItems()[0].id;

@@ -73,6 +73,7 @@ import { RecipeExtractSheet } from '../components/RecipeExtractSheet';
 import { RecipeComponentPicker } from '../components/RecipeComponentPicker';
 import { ComponentChoiceSheet } from '../components/ComponentChoiceSheet';
 import { usePlanMeal } from '../hooks/usePlanMeal';
+import type { RecipeSetup } from '../utils/cookRecipeNow';
 import { useRecipeTimer } from '../hooks/useRecipeTimer';
 import { useStepTimers } from '../hooks/useStepTimers';
 import { useAiRoute } from '../hooks/useOnDeviceAi';
@@ -591,11 +592,11 @@ export function RecipeDetailScreen() {
   const [editingPrepTask, setEditingPrepTask] = useState<RecipePrepTask | null>(null);
   const [addToListVisible, setAddToListVisible] = useState(false);
   const [planVisible, setPlanVisible] = useState(false);
-  // Set only by the post-shop "plan this" offer below, never by the footer's
-  // own Plan button — that one plans as-written, same as it always has.
-  // Cleared on every close, confirmed or cancelled, so a later plain "Plan"
-  // never inherits a scale left over from an earlier scaled shop.
-  const [pendingPlanScale, setPendingPlanScale] = useState<number | null>(null);
+  // Set only by the post-shop "plan this" offer below, whose scale and picks
+  // are the ones shopped for in that sheet. The footer's own Plan button plans
+  // what this page is set to. Cleared on every close, confirmed or cancelled,
+  // so a later Plan never inherits an earlier shop's.
+  const [shoppedSetup, setShoppedSetup] = useState<Pick<RecipeSetup, 'scale' | 'choices'> | null>(null);
   const { planRecipe, offerPrepTasks, earliestUnplannedSlotToday, cookRecipeNow } = usePlanMeal();
   const [extractVisible, setExtractVisible] = useState(false);
   // Cook mode is a page over this screen (`CookModeScreen`). It reads and
@@ -609,7 +610,7 @@ export function RecipeDetailScreen() {
       setChoices(setup.choices);
       setOverrides(setup.overrides);
     },
-    onCooked: () => { if (recipe) cookRecipeNow(recipe); },
+    onCooked: () => { if (recipe) cookRecipeNow(recipe, { scale, choices, overrides }); },
     onFood: () => handleLogToFoodLog(),
   });
   const openCookMode = (setup?: Partial<CookModeSetup>) => useCookModeStore.getState().open({
@@ -1164,16 +1165,17 @@ export function RecipeDetailScreen() {
   // fresh visit has nothing telling Cook Mode it was ever anything but
   // as-written. Planning the meal is the existing, already-round-tripping fix
   // (MealPlanEntry.recipeScale), so this just opens the same day/slot picker
-  // the footer's own "Plan" button does, with the scale just shopped for
-  // riding along into whichever night gets picked. Only worth offering at all
+  // the footer's own "Plan" button does, with the scale and picks just shopped
+  // for riding along into whichever night gets picked. Only worth offering at all
   // when the shop wasn't as-written — 1× already matches Cook Mode's own
   // default, and PlanMealSheet's own "any day" chips are the same picker
   // either way, not a narrower "tonight only" shortcut.
-  const offerPlanForScaledShop = (shoppedScale: number) => {
+  const offerPlanForScaledShop = (shoppedScale: number, shoppedChoices: string[]) => {
     if (shoppedScale === 1) return;
-    setPendingPlanScale(shoppedScale);
+    setShoppedSetup({ scale: shoppedScale, choices: shoppedChoices });
     setPlanVisible(true);
   };
+  const planSetup: RecipeSetup = { scale, choices, overrides, ...shoppedSetup };
 
   const confirmRemoveComponent = (resolved: ResolvedComponent) => {
     animateLayout();
@@ -1187,8 +1189,8 @@ export function RecipeDetailScreen() {
     haptics.tap();
   };
 
-  // No confirm alert, matching confirmRemove above — an ingredient is a typed
-  // line, trivially re-added, not a delete that needs a safety net.
+  // No confirm alert, matching confirmRemove above: the UndoBar offers the rows
+  // back (`offerRemovalUndo` in useRecipeStore).
   const handleBulkRemoveIngredients = () => {
     animateLayout();
     bulkRemoveIngredients(recipe.id, Array.from(selectedIds));
@@ -1287,7 +1289,7 @@ export function RecipeDetailScreen() {
         ? 'Log as cooked asks for a rating, any leftovers and the ingredients you used up. Add to food log records what you ate.'
         : 'Log as cooked asks for a rating, any leftovers and the ingredients you used up.',
       actions: [
-        { key: 'cooked', label: 'Log as cooked', icon: 'restaurant-outline', onPress: () => cookRecipeNow(recipe) },
+        { key: 'cooked', label: 'Log as cooked', icon: 'restaurant-outline', onPress: () => cookRecipeNow(recipe, { scale, choices, overrides }) },
         ...(canLogFood ? [{ key: 'food', label: 'Add to food log', icon: 'nutrition-outline', onPress: handleLogToFoodLog } as const] : []),
       ],
     });
@@ -3341,12 +3343,12 @@ export function RecipeDetailScreen() {
       <LazySheet open={planVisible}>
         <PlanMealSheet
           visible={planVisible}
-          title={pendingPlanScale != null ? `${recipe.name} (${formatScale(pendingPlanScale)})` : recipe.name}
+          title={planSetup.scale !== 1 ? `${recipe.name} (${formatScale(planSetup.scale)})` : recipe.name}
           defaultSlot={earliestUnplannedSlotToday()}
-          onPlan={(dateKey, slot) => planRecipe(recipe, dateKey, slot, pendingPlanScale ?? undefined)}
+          onPlan={(dateKey, slot) => planRecipe(recipe, dateKey, slot, planSetup)}
           // After the dismissal, never before — see PlanMealSheet.onPlanned.
           onPlanned={offerPrepTasks}
-          onClose={() => { setPlanVisible(false); setPendingPlanScale(null); }}
+          onClose={() => { setPlanVisible(false); setShoppedSetup(null); }}
         />
       </LazySheet>
 
@@ -3358,6 +3360,7 @@ export function RecipeDetailScreen() {
           recipe={recipe}
           recipesById={recipesById}
           initialScale={scale}
+          initialChoices={choices}
           initialOverrides={overrides}
           onAdded={offerPlanForScaledShop}
           onClose={() => setAddToListVisible(false)}

@@ -116,6 +116,16 @@ export interface MealPlanDraft {
    * MealPlanEntry.logMeal. Omitted (or null) leaves it to the setting.
    */
   logMeal?: boolean | null;
+  /**
+   * What the recipe's own page was set to when the meal was planned or cooked
+   * from it. Omitted starts the meal where planning does: the household's
+   * scale, every choice on its default, no replacements. On the draft rather
+   * than set afterwards, because the setters below can only be aimed at an
+   * entry once there is one, and the first write is what syncs.
+   */
+  recipeScale?: number;
+  recipeChoices?: string[];
+  recipeOverrides?: RecipeOverride[];
 }
 
 /**
@@ -1151,8 +1161,10 @@ export const useMealPlanStore = create<MealPlanStore>((set, get, api) => withBat
     });
   },
 
+  // These three resolve through SQLite, since the recipe page can set up a meal
+  // on a day the plan screen never loaded.
   setRecipeChoices(id, recipeChoices) {
-    const entry = get().entries.find(e => e.id === id);
+    const entry = resolveEntry(get, id);
     if (!entry) return;
     const chosen: MealPlanEntry = { ...entry, recipeChoices };
     dbUpdateMealPlanEntry(chosen);
@@ -1160,7 +1172,7 @@ export const useMealPlanStore = create<MealPlanStore>((set, get, api) => withBat
   },
 
   setRecipeOverrides(id, recipeOverrides) {
-    const entry = get().entries.find(e => e.id === id);
+    const entry = resolveEntry(get, id);
     if (!entry) return;
     const next: MealPlanEntry = { ...entry, recipeOverrides };
     dbUpdateMealPlanEntry(next);
@@ -1176,7 +1188,7 @@ export const useMealPlanStore = create<MealPlanStore>((set, get, api) => withBat
   },
 
   setRecipeScale(id, scale) {
-    const entry = get().entries.find(e => e.id === id);
+    const entry = resolveEntry(get, id);
     if (!entry) return;
     const next = normalizeScale(scale);
     if (next === normalizeScale(entry.recipeScale)) return;

@@ -46,6 +46,8 @@ import { makeBlank, normalizeBlank } from '../utils/recipeBlanks';
 import { pageAfterCookbookLink } from '../utils/cookbookRecipes';
 import { cleanOvenTemp, type OvenTempUnit } from '../utils/ovenTemp';
 import { keepUnchanged } from '../utils/structuralSharing';
+import { undoRecipeRemoval } from '../utils/recipeRemovalUndo';
+import { UndoableAction, UndoHistoryActions, undoHistoryActions } from '../utils/undoHistory';
 
 /**
  * The recipe library.
@@ -77,7 +79,15 @@ export type CookTimerSnapshot = Pick<Recipe,
   | 'estimatedMinutes' | 'prepTimerStartedAt' | 'prepTimerElapsedSeconds' | 'lastPrepMinutes'
   | 'prepTimeCount' | 'totalPrepMinutes' | 'prepMinutes'>;
 
-interface RecipeStore {
+interface RecipeStore extends UndoHistoryActions {
+  /**
+   * The top of `undoStack`, mirrored. See useTaskStore's own note. Only a row
+   * taken off a recipe registers here (an ingredient, a step, a dish, a prep
+   * task); deleting a recipe or a cookbook asks first and has no undo.
+   */
+  lastAction: UndoableAction | null;
+  undoStack: UndoableAction[];
+  redoStack: UndoableAction[];
   recipes: Recipe[];
   /**
    * The books recipes come out of. They live here rather than in a store of
@@ -611,6 +621,10 @@ export const useRecipeStore = create<RecipeStore>((set, get) => ({
   recipes: [],
   cookbooks: [],
   initialized: false,
+  lastAction: null,
+  undoStack: [],
+  redoStack: [],
+  ...undoHistoryActions(set, get),
 
   initialize() {
     set(state => keepUnchanged(state, {
@@ -1365,7 +1379,10 @@ export const useRecipeStore = create<RecipeStore>((set, get) => ({
     const ingredients = recipe.ingredients.filter(i => i.id !== ingredientId);
     if (ingredients.length === recipe.ingredients.length) return;
     const components = reanchorComponents(recipe.components, recipe.ingredients, new Set([ingredientId]));
-    save(set, dropLoneChoiceGroups({ ...recipe, ingredients, components }));
+    const next = dropLoneChoiceGroups({ ...recipe, ingredients, components });
+    save(set, next);
+    const removed = recipe.ingredients.find(i => i.id === ingredientId)!;
+    offerRemovalUndo(set, get, recipe, next, `Removed “${removed.name}”`, () => get().removeIngredient(recipeId, ingredientId));
   },
 
   bulkRemoveIngredients(recipeId, ingredientIds) {
@@ -1375,7 +1392,14 @@ export const useRecipeStore = create<RecipeStore>((set, get) => ({
     const ingredients = recipe.ingredients.filter(i => !idSet.has(i.id));
     if (ingredients.length === recipe.ingredients.length) return;
     const components = reanchorComponents(recipe.components, recipe.ingredients, idSet);
-    save(set, dropLoneChoiceGroups({ ...recipe, ingredients, components }));
+    const next = dropLoneChoiceGroups({ ...recipe, ingredients, components });
+    save(set, next);
+    const removed = recipe.ingredients.filter(i => idSet.has(i.id));
+    offerRemovalUndo(
+      set, get, recipe, next,
+      removed.length === 1 ? `Removed “${removed[0]!.name}”` : `Removed ${removed.length} ingredients`,
+      () => get().bulkRemoveIngredients(recipeId, ingredientIds)
+    );
   },
 
   bulkSetIngredientAisle(recipeId, ingredientIds, aisle) {
@@ -1452,7 +1476,11 @@ export const useRecipeStore = create<RecipeStore>((set, get) => ({
     if (!recipe) return;
     const components = recipe.components.filter(c => c.id !== componentId);
     if (components.length === recipe.components.length) return;
-    save(set, dropLoneChoiceGroups({ ...recipe, components }));
+    const next = dropLoneChoiceGroups({ ...recipe, components });
+    save(set, next);
+    const removed = recipe.components.find(c => c.id === componentId)!;
+    const name = get().recipes.find(r => r.id === removed.recipeId)?.name ?? removed.name;
+    offerRemovalUndo(set, get, recipe, next, `Removed “${name}”`, () => get().removeComponent(recipeId, componentId));
   },
 
   setComponentChoiceGroup(recipeId, componentId, choiceGroup) {
@@ -1549,7 +1577,10 @@ export const useRecipeStore = create<RecipeStore>((set, get) => ({
     if (!recipe) return;
     const prepTasks = recipe.prepTasks.filter(t => t.id !== prepTaskId);
     if (prepTasks.length === recipe.prepTasks.length) return;
-    save(set, { ...recipe, prepTasks });
+    const next = { ...recipe, prepTasks };
+    save(set, next);
+    const removed = recipe.prepTasks.find(t => t.id === prepTaskId)!;
+    offerRemovalUndo(set, get, recipe, next, `Removed “${removed.title}”`, () => get().removePrepTask(recipeId, prepTaskId));
   },
 
   addStep(recipeId, text, section = null) {
@@ -1651,11 +1682,15 @@ export const useRecipeStore = create<RecipeStore>((set, get) => ({
     if (!recipe) return;
     const steps = recipe.steps.filter(s => s.id !== stepId);
     if (steps.length === recipe.steps.length) return;
-    save(set, {
+    const next = {
       ...recipe,
       steps,
       ...(recipe.ovenTempStepId === stepId ? { ovenTempStepId: null } : {}),
-    });
+    };
+    save(set, next);
+    // By number, since a step is a sentence or two and the bar is one line.
+    const number = recipe.steps.findIndex(s => s.id === stepId) + 1;
+    offerRemovalUndo(set, get, recipe, next, `Removed step ${number}`, () => get().removeStep(recipeId, stepId));
   },
 
   reorderSteps(recipeId, ids, sectionById) {
@@ -1784,6 +1819,31 @@ function placeComponents(
   return sorted.map(c => {
     const placement = placed.placements.get(c.id);
     return placement ? { ...c, placement } : c;
+  });
+}
+
+/**
+ * Files the undo for a row taken off a recipe. `destructive`, so the UndoBar
+ * offers it: the × that removes a row asks nothing first, and sits under the
+ * thumb of anyone scrolling the list. See `undoRecipeRemoval` for why it puts
+ * the row back rather than the recipe.
+ */
+function offerRemovalUndo(
+  set: SetRecipes,
+  get: () => RecipeStore,
+  before: Recipe,
+  after: Recipe,
+  label: string,
+  redo: () => void
+): void {
+  get().setLastAction({
+    label,
+    destructive: true,
+    undo: () => {
+      const now = get().recipes.find(r => r.id === before.id);
+      if (now) save(set, undoRecipeRemoval(before, after, now));
+    },
+    redo,
   });
 }
 

@@ -1,4 +1,4 @@
-import { looseNameWeight, LOOSE_NAME_WEIGHT } from '../utils/looseNameMatch';
+import { looseNameWeight, LOOSE_NAME_WEIGHT, namesDish } from '../utils/looseNameMatch';
 import { recallWeight } from '../utils/foodRecall';
 import { groceryNameKey } from '../utils/groceryParse';
 
@@ -29,5 +29,23 @@ describe('recallWeight with the loose fallback', () => {
 
   it('keeps a direct hit above a loose one', () => {
     expect(recallWeight('overnight oats', 'overnight')).toBe(3);
+  });
+});
+
+describe('namesDish', () => {
+  it('is the dish when every word of it is in the name', () => {
+    expect(namesDish('Pizza', 'Frozen pepperoni pizza')).toBe(true);
+    expect(namesDish('Chicken tacos', 'chicken tacos with rice')).toBe(true);
+    expect(namesDish('Roasted vegetables with za’atar', 'roasted vegetables with zataar')).toBe(true);
+  });
+
+  it('is not the dish when a word of it is missing', () => {
+    expect(namesDish('Chicken tacos', 'Tortilla chips')).toBe(false);
+    expect(namesDish('Chicken with white rice', 'White rice')).toBe(false);
+    expect(namesDish('Pizza', '')).toBe(false);
+  });
+
+  it('does not match everything when the dish has no word that identifies it', () => {
+    expect(namesDish('The', 'Lentil soup')).toBe(false);
   });
 });
