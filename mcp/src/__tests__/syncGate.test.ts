@@ -155,7 +155,7 @@ describe('afterWrite', () => {
 describe('afterWrite bound', () => {
   it('resolves true when the push finishes in time', async () => {
     const sync = jest.fn(async () => {});
-    expect(await createSyncGate(sync, 10_000, () => 0, undefined, 20_000, undefined, 50).afterWrite()).toBe(true);
+    expect(await createSyncGate(sync, 10_000, () => 0, undefined, 20_000, undefined, 50).afterWrite()).toBe('sent');
   });
 
   // The bug: a push that never finished held the write's reply open until the
@@ -164,9 +164,29 @@ describe('afterWrite bound', () => {
     const s = controllableSync();
     const slow = jest.fn();
     const gate = createSyncGate(s.sync, 10_000, () => 0, undefined, 20_000, undefined, 20, slow);
-    expect(await gate.afterWrite()).toBe(false);
+    expect(await gate.afterWrite()).toBe('pending');
     expect(slow).toHaveBeenCalledTimes(1);
     expect(s.sync).toHaveBeenCalledTimes(1);
     await s.finishNext();
+  });
+});
+
+describe('afterWrite failure', () => {
+  const outcome = (sync: () => Promise<unknown>) => createSyncGate(sync, 10_000).afterWrite();
+
+  it('reports a run that resolved without sending', async () => {
+    expect(await outcome(async () => ({ problem: 'server: Couldn’t send changes.', pushed: false }))).toBe('failed');
+  });
+
+  it('reports a run that threw', async () => {
+    expect(await outcome(async () => { throw new Error('store down'); })).toBe('failed');
+  });
+
+  it('counts a push followed by a failed pull as sent', async () => {
+    expect(await outcome(async () => ({ problem: 'server: Couldn’t fetch changes.', pushed: true }))).toBe('sent');
+  });
+
+  it('counts a replica with no store configured as sent', async () => {
+    expect(await outcome(async () => null)).toBe('sent');
   });
 });

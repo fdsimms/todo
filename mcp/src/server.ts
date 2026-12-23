@@ -431,13 +431,15 @@ export function buildMcpServer(replica: Replica, scope: AuthScope = 'read'): Mcp
     confirmedBatches?.push(batchId);
     const result = replica.withBatch(batchId, fn);
     const written = Date.now();
-    const pushed = await gate.afterWrite();
+    const push = await gate.afterWrite();
     noteWait('push', Date.now() - written);
     if (LOG_TIMING) console.error(`[timing] write: handler ${written - start}ms, push wait ${Date.now() - written}ms`);
     // The write is saved in the replica either way; say so rather than let the
-    // caller read a slow push as a failed write and send it again.
-    if (!pushed && result && typeof result === 'object' && !Array.isArray(result)) {
-      return { ...result, pushPending: 'Saved here. Sending it to the phone is taking longer than usual and carries on in the background. Do not repeat the change.' } as T;
+    // caller read a slow or failed push as a failed write and send it again.
+    if (push !== 'sent' && result && typeof result === 'object' && !Array.isArray(result)) {
+      return push === 'pending'
+        ? { ...result, pushPending: 'Saved here. Sending it to the phone is taking longer than usual and carries on in the background. Do not repeat the change.' } as T
+        : { ...result, pushFailed: 'Saved here, but sending it to the phone failed, so the phone does not have it yet. The next sync tries again. Tell the person, and do not repeat the change.' } as T;
     }
     return result;
   };

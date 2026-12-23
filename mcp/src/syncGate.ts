@@ -25,12 +25,24 @@ export interface SyncGate {
   /**
    * After a write: queue a run behind any in flight. Joining that run instead
    * would miss the write, since it read the database before the write existed.
-   * Waits at most `writeWaitMs`. Resolves true when the push finished in time,
-   * false when it is still running: the write is already in the replica either
-   * way, and the push carries on, so the caller answers instead of holding the
-   * request open until a client gives up on it.
+   * Waits at most `writeWaitMs`. Resolves `sent` when the push finished in
+   * time, `failed` when it finished without sending, and `pending` when it is
+   * still running. The write is already in the replica in all three, so the
+   * caller answers instead of holding the request open until a client gives up.
    */
-  afterWrite(): Promise<boolean>;
+  afterWrite(): Promise<PushOutcome>;
+}
+
+export type PushOutcome = 'sent' | 'pending' | 'failed';
+
+/**
+ * Why a run that resolved didn't send, or null when it did. `runSync` reports a
+ * failure in its result instead of throwing, so a run that resolved is not one
+ * that sent. A `problem` with `pushed` set is a pull that failed after the push.
+ */
+function unsentReason(result: unknown): string | null {
+  const { problem, pushed } = (result ?? {}) as { problem?: string | null; pushed?: boolean };
+  return problem && !pushed ? problem : null;
 }
 
 /**
@@ -59,17 +71,22 @@ export function createSyncGate(
   onSlowPush: () => void = () => {}
 ): SyncGate {
   let lastStartedAt: number | null = null;
-  let inFlight: Promise<void> | null = null;
+  let inFlight: Promise<boolean> | null = null;
 
-  const queue = (): Promise<void> => {
+  // Resolves false when the run didn't send what it had.
+  const queue = (): Promise<boolean> => {
     const run = (inFlight ?? Promise.resolve()).then(async () => {
       lastStartedAt = now();
       try {
-        await sync();
+        const problem = unsentReason(await sync());
+        if (problem === null) return true;
+        onError(new Error(problem));
+        return false;
       } catch (e) {
         // Swallowed on purpose: a store that is down should mean slightly
         // stale answers, not no answers.
         onError(e);
+        return false;
       }
     });
     inFlight = run;
@@ -80,7 +97,7 @@ export function createSyncGate(
   };
 
   // The run itself carries on; only this read stops waiting for it.
-  const atMost = (run: Promise<void>): Promise<void> => {
+  const atMost = (run: Promise<unknown>): Promise<void> => {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const gaveUp = new Promise<void>(resolve => {
       timer = setTimeout(() => {
@@ -88,7 +105,7 @@ export function createSyncGate(
         resolve();
       }, readWaitMs);
     });
-    return Promise.race([run, gaveUp]).finally(() => clearTimeout(timer));
+    return Promise.race([run.then(() => {}), gaveUp]).finally(() => clearTimeout(timer));
   };
 
   return {
@@ -100,14 +117,14 @@ export function createSyncGate(
     async afterWrite() {
       const run = queue();
       let timer: ReturnType<typeof setTimeout> | undefined;
-      const gaveUp = new Promise<false>(resolve => {
+      const gaveUp = new Promise<'pending'>(resolve => {
         timer = setTimeout(() => {
           onSlowPush();
-          resolve(false);
+          resolve('pending');
         }, writeWaitMs);
       });
       try {
-        return await Promise.race([run.then(() => true as const), gaveUp]);
+        return await Promise.race([run.then((ok): PushOutcome => (ok ? 'sent' : 'failed')), gaveUp]);
       } finally {
         clearTimeout(timer);
       }
