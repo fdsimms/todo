@@ -430,12 +430,19 @@ export type RecurrenceScheduleInput = Pick<Task,
   | 'recurrenceType' | 'recurrenceInterval' | 'recurrenceDays' | 'recurrenceMonthDay' | 'recurrenceMonth'
   | 'recurrenceWeekOrdinal' | 'recurrenceAnchorDay' | 'recurrenceAnchorDate'
   | 'recurrenceFromCompletion' | 'recurrenceEndDate' | 'recurrenceCount' | 'dueDate'
-> & Partial<Pick<Task, 'recurrenceHolidays' | 'quotaPeriod'>>;
+> & Partial<Pick<Task, 'recurrenceHolidays' | 'quotaPeriod' | 'deferUntil'>>;
 
 export interface RecurrenceStepOptions {
   catchUp?: boolean;
   completedAt?: Date;
   coversCompletionDay?: boolean;
+  /**
+   * A skip or a missed mark: nothing was done, so a from-completion schedule
+   * counts from the day the occurrence was on, when that is earlier than now.
+   * Counted from the moment of the tap, marking yesterday's missed put the next
+   * one on tomorrow and left today with nothing.
+   */
+  coversNothing?: boolean;
 }
 
 /** The date `getNextOccurrence` places, as one Date: what most callers want. */
@@ -495,10 +502,17 @@ export function getNextOccurrence(
   const completionMoment = task.recurrenceType !== 'hours' && options?.completedAt
     ? options.completedAt
     : new Date();
+  const completionDay = getDayStart(completionMoment, dayResetTime);
+  const ownIso = options?.coversNothing
+    ? getEffectiveTaskDate({ dueDate: task.dueDate, deferUntil: task.deferUntil ?? null }, dayResetTime)
+    : null;
+  const ownDay = ownIso ? getTaskDayStart(new Date(ownIso), dayResetTime) : null;
   const base =
     !task.recurrenceFromCompletion && task.recurrenceType !== 'hours' && anchorIso
       ? getTaskDayStart(new Date(anchorIso), dayResetTime)
-      : getDayStart(completionMoment, dayResetTime);
+      : ownDay && ownDay < completionDay && task.recurrenceType !== 'hours'
+        ? ownDay
+        : completionDay;
 
   const step = (from: Date): Date => {
     switch (task.recurrenceType) {

@@ -475,7 +475,7 @@ export function buildCompletion(
     // catchUp: this is placing a real row, and a successor dated before
     // today is one the user has to complete again to get rid of. See
     // getNextDueDate.
-    const nextOccurrence = recurs && datesBySchedule ? getNextOccurrence(task, dayResetTime, { catchUp: true, completedAt, coversCompletionDay: !missed }) : null;
+    const nextOccurrence = recurs && datesBySchedule ? getNextOccurrence(task, dayResetTime, { catchUp: true, completedAt, coversCompletionDay: !missed, coversNothing: missed }) : null;
     const nextDue = nextOccurrence?.date ?? null;
     // Skip the spawn only when we actually consulted the schedule and it
     // says the series has ended — a mid-chain step never consults it, so

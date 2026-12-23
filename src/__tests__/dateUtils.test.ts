@@ -1336,6 +1336,33 @@ describe('getNextDueDate', () => {
     const task = afterCompletion({ recurrenceFromCompletion: false });
     expect(getNextDueDate(task, '00:00', { completedAt })!.toDateString()).toBe('Tue Jun 10 2025');
   });
+
+  // ─── a skip or a miss ─────────────────────────────────────────────────────
+
+  const nothingDone = (task: Task) =>
+    getNextDueDate(task, '00:00', { catchUp: true, coversNothing: true })!.toDateString();
+
+  it('leaves today owed after missing yesterday on a from-completion rule', () => {
+    expect(nothingDone(afterCompletion())).toBe('Tue Jun 10 2025');
+  });
+
+  it('counts a miss of today or of a future day from today', () => {
+    const today = new Date(2025, 5, 10, 12, 0, 0).toISOString();
+    const future = new Date(2025, 5, 13, 12, 0, 0).toISOString();
+    expect(nothingDone(afterCompletion({ dueDate: today }))).toBe('Wed Jun 11 2025');
+    expect(nothingDone(afterCompletion({ dueDate: future }))).toBe('Wed Jun 11 2025');
+  });
+
+  it('counts from the day a missed occurrence was deferred to', () => {
+    const task = afterCompletion({ deferUntil: new Date(2025, 5, 10, 12, 0, 0).toISOString() });
+    expect(nothingDone(task)).toBe('Wed Jun 11 2025');
+  });
+
+  it('keeps the interval from the missed day, caught up to today', () => {
+    expect(nothingDone(afterCompletion({ recurrenceInterval: 3 }))).toBe('Thu Jun 12 2025');
+    const longAgo = new Date(2025, 5, 1, 12, 0, 0).toISOString();
+    expect(nothingDone(afterCompletion({ dueDate: longAgo }))).toBe('Tue Jun 10 2025');
+  });
 });
 
 // ─── recurrenceAnchorDayFor ─────────────────────────────────────────────────

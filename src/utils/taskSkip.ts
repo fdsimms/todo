@@ -138,7 +138,7 @@ export function skipPatch(task: Task, dayResetTime: string): Partial<Task> | nul
     // recurrenceCount is left alone in both modes: skipping a step isn't
     // skipping a cycle (same reasoning as completeTask's two flags).
     if (!task.chainStepOnSchedule) return { ...contentReset, ...pinReset, chainIndex: task.chainIndex + 1 };
-    const stepOccurrence = getNextOccurrence(task, dayResetTime, { catchUp: true });
+    const stepOccurrence = getNextOccurrence(task, dayResetTime, { catchUp: true, coversNothing: true });
     if (!stepOccurrence) return { ...contentReset, ...pinReset, chainIndex: task.chainIndex + 1 };
     const stepDue = stepOccurrence.date;
     return {
@@ -166,7 +166,7 @@ export function skipPatch(task: Task, dayResetTime: string): Partial<Task> | nul
   // you already missed. sweepExpiredTasks rolls expired occurrences forward
   // through here, so an app left shut for a week lands them on today rather
   // than on the day after they expired.
-  const next = getNextOccurrence(task, dayResetTime, { catchUp: true });
+  const next = getNextOccurrence(task, dayResetTime, { catchUp: true, coversNothing: true });
   if (!next) return null;
   const nextDue = next.date;
   return {
