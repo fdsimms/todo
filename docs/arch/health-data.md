@@ -1797,17 +1797,14 @@ part of the database swap, though, so `TodayScreen` also refuses the Health rows
 while demo mode is active (`!demoActive`), or a real reading left in the store by
 the session before would draw on a phone handed over as a demo.
 
-**A run of calendar events draws as one joined card, and only a row with no
-action may join one.** A consecutive run of events is a single card with
-hairlines between rows (`contextCardPositions`, drawn by `DayContextRow`'s
-`cardPosition`), and a folded section says what is in it on its own header
-(`contextSectionSummaries`). The line that keeps this safe is `isCardRow` in
-`src/utils/contextCards.ts`: a meal row has a tick and a moved-off-today event
-carries the "move tasks" offer, so both stay on their own cards. Folding a
-section hides its rows, so anything that asks for an answer must never be inside
-one. A new context kind joins a card only if it is as inert as an event; tapping
-through to a read-only sheet is fine, anything that changes data is not. Health
-rows used to be in this group and are not any more.
+**A folded section of calendar events says what is next on its heading, and only
+a section with nothing to do in it may** (`contextSectionSummaries`). The line
+that keeps this safe is `isReadoutRow` in `src/utils/contextCards.ts`: a meal row
+has a tick and a moved-off-today event carries the "move tasks" offer, so a
+section holding either is never summed up, since folding it hides something that
+asks for an answer. A new context kind is a readout only if it is as inert as an
+event; tapping through to a read-only sheet is fine, anything that changes data
+is not.
 
 ## The Mood screen's health axis
 
