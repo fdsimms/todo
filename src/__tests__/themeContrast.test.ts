@@ -196,6 +196,10 @@ describe.each(PALETTES)('%s palette', (_name, colors) => {
     expect(contrast(colors[role], colors.header)).toBeGreaterThanOrEqual(AA);
   });
 
+  it('reads the title over the line under it', () => {
+    if (colors.headerMark) expect(contrast(colors.headerTitle, colors.headerMark)).toBeGreaterThanOrEqual(AA);
+  });
+
   it('outlines a beat still to come on the header field', () => {
     expect(contrast(colors.headerBeat, colors.header)).toBeGreaterThanOrEqual(NON_TEXT);
   });

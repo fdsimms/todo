@@ -34,9 +34,10 @@ export type Colors = {
   textTertiary: string;
   /**
    * The header field every screen opens with (`ScreenHeader`, `HubPills`), full
-   * width and up behind the status bar. Marigold in Light, the app icon's own
-   * ground; a lifted plum in the dark themes, where a gold slab would be the
-   * brightest thing in the room, so there the title carries the gold instead.
+   * width and up behind the status bar: a gray a step below the page in Light, a
+   * lifted plum in the dark themes. The gold is on the title, a line under it in
+   * Light (`headerMark`) and the title's own color in the dark themes. A whole
+   * field of it was the loudest thing on every screen.
    *
    * Everything drawn on it takes one of the four below. A component that reads
    * its colours itself gets them for free: `HeaderColors` hands anything under
@@ -47,8 +48,10 @@ export type Colors = {
   onHeader: string;
   /** The header's second line (the date, a count): 4.5:1 on the field. */
   onHeaderSecondary: string;
-  /** The title: ink on marigold, marigold on plum. */
+  /** The title: ink on gray, marigold on plum. */
   headerTitle: string;
+  /** The line under a hub screen's title (`ScreenHeader`). Null where the title itself is gold. */
+  headerMark: string | null;
   /** The outline of a beat still to come on the field (`Beats`). */
   headerBeat: string;
   /**
@@ -211,8 +214,8 @@ export type ThemeMode = 'dark' | 'light' | 'system' | 'darkPurple';
 // Ink and paper: the text colours, and what sits on an accent or `done` fill.
 const INK = '#17131C';
 const PAPER = '#F7F3EE';
-// The icon's ground. The header in Light, the accent in the dark themes, and
-// finishing everywhere.
+// The icon's ground. The line under a title in Light, the accent in the dark
+// themes, and finishing everywhere.
 const MARIGOLD = '#FFB020';
 
 /** A section card's strip and the text on it. */
@@ -264,6 +267,7 @@ export const darkColors: Colors = {
   onHeader: PAPER,
   onHeaderSecondary: '#C3BBC9',
   headerTitle: MARIGOLD,
+  headerMark: null,
   headerBeat: '#8F8399',
   accent: MARIGOLD,
   accentSubtle: 'rgba(255, 176, 32, 0.18)',
@@ -335,6 +339,7 @@ export const nightColors: Colors = {
   onHeader: PAPER,
   onHeaderSecondary: '#C3BBC9',
   headerTitle: MARIGOLD,
+  headerMark: null,
   headerBeat: '#8F8399',
   accent: MARIGOLD,
   accentSubtle: 'rgba(255, 176, 32, 0.18)',
@@ -383,7 +388,7 @@ export const nightColors: Colors = {
   ],
 };
 
-/** Light: ink on a white page under a marigold header, with ink for whatever can be tapped. */
+/** Light: ink on a white page under a gray header, with ink for whatever can be tapped. */
 export const lightColors: Colors = {
   bg: '#FFFFFF',
   bgSecondary: '#F6F4F7',
@@ -397,10 +402,11 @@ export const lightColors: Colors = {
   text: INK,
   textSecondary: '#564F5F',
   textTertiary: '#6B6474',
-  header: MARIGOLD,
+  header: '#DDD7E3',
   onHeader: INK,
-  onHeaderSecondary: '#4A3300',
+  onHeaderSecondary: '#4A4353',
   headerTitle: INK,
+  headerMark: MARIGOLD,
   headerBeat: INK,
   accent: INK,
   accentSubtle: 'rgba(255, 176, 32, 0.28)',
@@ -511,12 +517,12 @@ export function flattenOverlay(overlay: string, baseHex: string): string {
  * right in a header with no props of its own.
  */
 export function headerColors(colors: Colors): Colors {
-  // Marigold in Light, where everything on it is ink; plum in the dark themes,
-  // where marigold is still the color of whatever can be tapped.
-  const onGold = colors.headerTitle === colors.onHeader;
+  // Gray in Light, where everything on it is ink; plum in the dark themes, where
+  // marigold is still the color of whatever can be tapped.
+  const inkOnly = colors.headerTitle === colors.onHeader;
   const mark = colors.headerTitle;
-  const raised = flattenOverlay(onGold ? 'rgba(23, 19, 28, 0.10)' : 'rgba(255, 255, 255, 0.08)', colors.header);
-  const raisedMore = flattenOverlay(onGold ? 'rgba(23, 19, 28, 0.18)' : 'rgba(255, 255, 255, 0.14)', colors.header);
+  const raised = flattenOverlay(inkOnly ? 'rgba(23, 19, 28, 0.10)' : 'rgba(255, 255, 255, 0.08)', colors.header);
+  const raisedMore = flattenOverlay(inkOnly ? 'rgba(23, 19, 28, 0.18)' : 'rgba(255, 255, 255, 0.14)', colors.header);
   return {
     ...colors,
     bg: colors.header,
@@ -533,15 +539,15 @@ export function headerColors(colors: Colors): Colors {
     accentText: mark,
     accentFill: mark,
     accentSubtle: raised,
-    onAccent: onGold ? colors.header : colors.onAccent,
+    onAccent: inkOnly ? colors.header : colors.onAccent,
     done: mark,
     doneEdge: mark,
     doneMark: mark,
-    onDone: onGold ? colors.header : colors.onDone,
-    redText: onGold ? colors.onHeader : colors.redText,
-    orangeText: onGold ? colors.onHeader : colors.orangeText,
-    warningText: onGold ? colors.onHeader : colors.warningText,
-    greenText: onGold ? colors.onHeader : colors.greenText,
+    onDone: inkOnly ? colors.header : colors.onDone,
+    redText: inkOnly ? colors.onHeader : colors.redText,
+    orangeText: inkOnly ? colors.onHeader : colors.orangeText,
+    warningText: inkOnly ? colors.onHeader : colors.warningText,
+    greenText: inkOnly ? colors.onHeader : colors.greenText,
   };
 }
 
