@@ -220,7 +220,7 @@ plan stays a flat, stored list of them. A stack is only *shown* (`src/utils/focu
   card is always the bare row. Mid-drag the rows keep the pre-drag run (they are
   displaced by transform), and the grouping redraws on drop. It has a header
   with no collapse: `SortableList` rows can't fold without touching its layout.
-- **The running session shows a chip** ("Morning supplements · 2 of 4" and a bar)
+- **The running session shows a chip** ("Morning supplements (2 of 4)" and a bar)
   from `stackProgress`. It counts the stack's tasks this session holds: what is
   left in the plan, plus what has passed (`completedTaskIds`, `stepLog`, and
   steps behind the cursor, which `pruneFocusPlan` keeps). A member left out of

@@ -112,9 +112,9 @@ export function topAreas(tables: StorageTable[], limit = 4): { label: string; by
     .slice(0, limit);
 }
 
-/** "Tasks 190.2 MB · Food log 12.0 MB" for a row's subtitle. */
+/** "Tasks 190.2 MB", then "Food log 12.0 MB", one area per line, for a row's subtitle. */
 export function describeAreas(tables: StorageTable[], limit = 3): string {
   return topAreas(tables, limit)
     .map(a => `${a.label} ${formatBytes(a.bytes)}`)
-    .join(' · ');
+    .join('\n');
 }

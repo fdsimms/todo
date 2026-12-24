@@ -663,7 +663,7 @@ export function mealPlanPurgeCutoffKey(
  * header's stamp line.
  *
  * **"Added", not "Added to list".** It shares a one-line subtitle with the
- * week's own count ("6 meals planned · Added yesterday"), and the longer
+ * week's own count ("6 meals planned", "Added yesterday"), and the longer
  * wording is what pushed that line to two — on the one screen in the app whose
  * header is already carrying the most controls. What was added, and to what,
  * is not in doubt standing on the meal plan next to a button that says "Add

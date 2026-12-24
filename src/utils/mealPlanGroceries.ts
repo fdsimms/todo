@@ -24,6 +24,7 @@ import {
   parseQuantity,
   rationalToNumber,
   unitKey,
+  MERGE_SEPARATOR,
 } from './quantity';
 import { normalizeScale, scaleQuantity } from './recipeScale';
 import { panOilShare } from './panOil';
@@ -388,7 +389,7 @@ export function parseQuantityAmount(q: string): { amount: number; unit: string }
  * 4. **every** remaining one parses (see parseQuantityAmount) with the
  *    **same** unit (empty unit counts as one) → sum the amounts and
  *    re-render ("1 lb" + "2 lb" → "3 lb");
- * 5. otherwise → `' · '`-joined, verbatim.
+ * 5. otherwise → `MERGE_SEPARATOR`-joined, verbatim.
  *
  * Rule 4 handles the actual common case — two recipes each wanting 2 onions —
  * and cannot be wrong, because it never crosses units. Rule 5 refuses
@@ -431,7 +432,7 @@ export function mergeQuantities(quantities: readonly string[]): string {
       return unit ? `${amountText} ${inflectUnit(unit, total)}` : amountText;
     }
   }
-  return present.join(' · ');
+  return present.join(MERGE_SEPARATOR);
 }
 
 /**
@@ -473,8 +474,8 @@ export interface ClassifiedIngredient {
    * Why this row says what it says. Two producers, and which one wrote it is
    * told by the row's own category:
    *
-   * - `probablyHave` — `grocerySuggest.probablyHaveReason`'s "bought 6× ·
-   *   last on Jul 12", the pantry opinion that put the row in that category.
+   * - `probablyHave` — `grocerySuggest.probablyHaveReason`'s "Bought 6
+   *   times" and "Last on Jul 12", the pantry opinion that put the row in that category.
    * - `needToBuy` — `itemSubs.describeSubstitutesOnHand`'s "you have
    *   margarine": a substitute the user linked to this item is one the app
    *   thinks is in the cupboard. When no substitute has anything to say, the

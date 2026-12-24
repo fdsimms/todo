@@ -334,7 +334,7 @@ export function describeFollowUpTaskDraft(
   if (draft.vacationPause) parts.push('Vacation pause');
   if (draft.notes.trim()) parts.push('Notes');
   if (parts.length === 0) return undefined;
-  if (parts.length <= DRAFT_NAME_LIMIT) return parts.join(' · ');
+  if (parts.length <= DRAFT_NAME_LIMIT) return parts.join('\n');
   return `${parts.length} details`;
 }
 

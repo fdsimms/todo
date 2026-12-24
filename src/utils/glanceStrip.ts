@@ -176,7 +176,7 @@ export interface WorkloadParts {
 
 /**
  * The day's workload, led by what is planned, then what is done, then the events
- * left. The full line ("40m done · 2h planned · 19h of events left") is the card.
+ * left. The full line ("40m done", "2h planned", "19h of events left") is the card.
  */
 export function dayChip(parts: WorkloadParts, fullLine: string | undefined): GlanceChip | null {
   if (!fullLine) return null;

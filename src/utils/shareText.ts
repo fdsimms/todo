@@ -194,7 +194,6 @@ export function buildRecipeShareText(
   const weights = options.weights ?? null;
   const lines: string[] = [recipe.name];
 
-  const subtitle: string[] = [];
   // The servings the screen's stepper shows at this scale, not the recipe's
   // own: "Serves 4" over a doubled ingredient list reads as twice the food
   // for the same table. The yield stays as written, since "24 cookies" is the
@@ -202,11 +201,10 @@ export function buildRecipeShareText(
   // refusal to make.
   const scaled = scaleServings(recipe.servings || null, recipe.servingsMax, scale);
   const servings = formatServingsRange(scaled.servings, scaled.servingsMax);
-  if (servings) subtitle.push(`Serves ${servings}`);
-  if (recipe.recipeYield) subtitle.push(`Makes ${recipe.recipeYield}`);
+  if (servings) lines.push(`Serves ${servings}`);
+  if (recipe.recipeYield) lines.push(`Makes ${recipe.recipeYield}`);
   const minutes = totalMinutes(recipe);
-  if (minutes) subtitle.push(formatDuration(minutes));
-  if (subtitle.length > 0) lines.push(subtitle.join(' · '));
+  if (minutes) lines.push(formatDuration(minutes));
 
   // No standing swaps, deliberately (#1571): a swap is a fact about this
   // kitchen, and the person being sent the recipe has their own. What travels

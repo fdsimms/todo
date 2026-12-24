@@ -781,7 +781,7 @@ describe('describeSchedule', () => {
   });
 
   it('flags a deadline-mirroring one-off date', () => {
-    expect(describeSchedule({ ...base, deadline: base.dueDate }, NOW)).toBe('Today · Deadline');
+    expect(describeSchedule({ ...base, deadline: base.dueDate }, NOW)).toBe('Today (deadline)');
   });
 
   it('labels recurrences', () => {
@@ -809,8 +809,8 @@ describe('describeSchedule', () => {
   });
 
   it('appends the time segment', () => {
-    expect(describeSchedule({ ...base, recurrenceType: 'daily', timeSegments: ['morning'] }, NOW)).toBe('Daily · morning');
-    expect(describeSchedule({ ...base, timeSegments: ['evening'] }, NOW)).toBe('Today · evening');
+    expect(describeSchedule({ ...base, recurrenceType: 'daily', timeSegments: ['morning'] }, NOW)).toBe('Daily in the morning');
+    expect(describeSchedule({ ...base, timeSegments: ['evening'] }, NOW)).toBe('This evening');
   });
 });
 
@@ -2105,9 +2105,9 @@ describe('parseTaskInput time windows', () => {
 
   it('says so in the label', () => {
     const r = parseTaskInput('call the bank after 3pm', NOW)!;
-    expect(describeSchedule(r.schedule, NOW)).toBe('Today · After 3 PM');
+    expect(describeSchedule(r.schedule, NOW)).toBe('Today after 3 PM');
     const b = parseTaskInput('call the bank between 2:30 and 4pm', NOW)!;
-    expect(describeSchedule(b.schedule, NOW)).toBe('Today · Deadline · After 2:30 PM');
+    expect(describeSchedule(b.schedule, NOW)).toBe('Today after 2:30 PM (deadline)');
   });
 });
 
@@ -2599,7 +2599,7 @@ describe('"~" before a date: wait if that day is full', () => {
 
   it('says it on the chip', () => {
     const r = parseTaskInput('call the dentist ~thu', NOW)!;
-    expect(describeSchedule(r.schedule, NOW)).toContain('· Wait if full');
+    expect(describeSchedule(r.schedule, NOW)).toContain('(wait if full)');
   });
 });
 

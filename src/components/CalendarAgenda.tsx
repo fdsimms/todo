@@ -16,6 +16,8 @@ import { useTextScale } from '../hooks/useTextScale';
 import { checkboxRadius, flattenOverlay, font, fontWeight, iconSize, interaction, radius, spacing, type Colors } from '../theme';
 import { CheckPop } from './CheckPop';
 import { HoverTouchable } from './HoverTouchable';
+import { FactLines } from './FactLines';
+import { factLines } from '../utils/factLines';
 
 /** The way into a day's tasks that have no time, under its agenda. */
 export interface UntimedLink {
@@ -78,8 +80,8 @@ export function CalendarAgenda({
     const event = item.event;
     const isTask = item.kind === 'task' && task !== null;
     const meta = isTask
-      ? ['Task', task.category ?? null].filter(Boolean).join(' · ')
-      : [event?.videoCall ? 'Video call' : null, event?.location || null, item.calendarCount > 1 ? calendarCountText(item.calendarCount) : null].filter(Boolean).join(' · ');
+      ? factLines(['Task', task.category])
+      : factLines([event?.videoCall && 'Video call', event?.location, item.calendarCount > 1 && calendarCountText(item.calendarCount)]);
     const barColor = event ? colorFor(event.calendarId) ?? colors.accent : colors.accent;
     const done = isTask && task.completed;
     const onPress = () => {
@@ -98,7 +100,7 @@ export function CalendarAgenda({
           activeOpacity={interaction.activeOpacity}
           onPress={onPress}
           accessibilityRole="button"
-          accessibilityLabel={`${item.title || 'Event'}, ${end ? `${start} to ${end}` : start}${meta ? `, ${meta}` : ''}`}
+          accessibilityLabel={[item.title || 'Event', end ? `${start} to ${end}` : start, ...meta].join(', ')}
         >
           <View style={styles.timeColumn}>
             <Text style={styles.timeStart}>{start}</Text>
@@ -124,7 +126,7 @@ export function CalendarAgenda({
             <Text style={[styles.title, isTask && styles.titleTask, done && styles.titleDone]} numberOfLines={2}>
               {item.title || 'Event'}
             </Text>
-            {meta !== '' && <Text style={styles.meta} numberOfLines={1}>{meta}</Text>}
+            <FactLines style={styles.meta} facts={meta} />
           </View>
         </TouchableOpacity>
       </React.Fragment>

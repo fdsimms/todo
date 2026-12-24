@@ -484,13 +484,13 @@ describe('describeShopCoverage', () => {
 
   it('states the stated absences last, as their own clause', () => {
     expect(describeShopCoverage(entry(9, 20, 3), 12)).toBe(
-      '9 of 12 seen here · 3 they don’t have'
+      '9 of 12 seen here\n3 they don’t have'
     );
   });
 
   it('does not say "nothing on record yet" about a store you have answered for', () => {
     expect(describeShopCoverage(entry(0, 0, 2), 12)).toBe(
-      'Nothing on record here to go on · 2 they don’t have'
+      'Nothing on record here to go on\n2 they don’t have'
     );
   });
 });
@@ -559,7 +559,7 @@ describe('a store that only sells certain aisles', () => {
 
   it('names the range on the coverage line', () => {
     const entry = planTrip(RANGE_LIST, [link(soap.id, cvs.id, 1)], [cvs]).coverage[0];
-    expect(describeShopCoverage(entry, 2)).toBe('1 of 2 seen here · only Personal Care');
+    expect(describeShopCoverage(entry, 2)).toBe('1 of 2 seen here\nOnly Personal Care');
   });
 
   it('leaves an unscoped store\'s coverage line alone', () => {

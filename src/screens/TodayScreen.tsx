@@ -5354,7 +5354,7 @@ export function TodayScreen() {
   }, [visibleTasks]);
 
   // Same estimate machinery as plannedLabel, scoped to what the day finished —
-  // paired with it so the header reads "done · planned" instead of planned
+  // paired with it so the header reads done then planned instead of planned
   // alone. (completedToday itself is computed above, where the empty state
   // needs it too.)
   const completedTodayLabel = useMemo(() => {

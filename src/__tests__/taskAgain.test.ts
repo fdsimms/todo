@@ -18,9 +18,9 @@ describe('againFields', () => {
 });
 
 describe('describeAgainFields', () => {
-  it('reads as one line, and as nothing when there is nothing to bring', () => {
-    expect(describeAgainFields(againFields(task({ linkUrl: 'https://x.test' })))).toBe('Home · 10m · #balcony · Link');
-    expect(describeAgainFields(againFields(task({ category: null, tags: [], estimatedMinutes: null })))).toBeNull();
+  it('names each thing on its own, and nothing when there is nothing to bring', () => {
+    expect(describeAgainFields(againFields(task({ linkUrl: 'https://x.test' })))).toEqual(['Home', '10m', '#balcony', 'Link']);
+    expect(describeAgainFields(againFields(task({ category: null, tags: [], estimatedMinutes: null })))).toEqual([]);
   });
 });
 

@@ -14,6 +14,7 @@ import { SheetHeader } from './SheetHeader';
 import { SheetHeaderButton } from './SheetHeaderButton';
 import { BUTTON_LABEL } from '../copy/shared';
 import { useGroceryWhileOpen } from '../hooks/useGroceryWhileOpen';
+import { FactLines } from './FactLines';
 
 /** What a catalog list reads as before the sheet has ever been opened (see `useGroceryWhileOpen`). */
 const NO_ROWS: never[] = [];
@@ -89,9 +90,7 @@ export function StandingSwapsSheet({ visible, onClose }: Props) {
                     <Text style={styles.name}>
                       {swap.from.name} → {swap.to.name}
                     </Text>
-                    {!!captionFor(swap) && (
-                      <Text style={styles.meta}>{captionFor(swap)}</Text>
-                    )}
+                    <FactLines style={styles.meta} numberOfLines={2} facts={captionFor(swap)} />
                     <View style={styles.actions}>
                       <TouchableOpacity
                         style={styles.off}
@@ -126,12 +125,11 @@ export function StandingSwapsSheet({ visible, onClose }: Props) {
  * against leaves that line alone entirely (see standingSwaps.ts), which is
  * exactly what someone reviewing a rule that "didn't work" needs to see.
  */
-function captionFor(swap: StandingSwap): string | null {
+function captionFor(swap: StandingSwap): string[] {
   const ratio = swap.link.ratioFrom && swap.link.ratioTo
     ? `${swap.link.ratioFrom} → ${swap.link.ratioTo}`
     : null;
-  const parts = [ratio, swap.link.note].filter(Boolean);
-  return parts.length > 0 ? parts.join(' · ') : null;
+  return [ratio, swap.link.note].filter((fact): fact is string => !!fact);
 }
 
 function makeStyles(colors: Colors) {

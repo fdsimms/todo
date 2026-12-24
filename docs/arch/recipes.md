@@ -1094,7 +1094,7 @@ amount, and answering that in the unit they already had answers nothing.
   measuring set has a 1/3 cup, and "3 1/3 lbs" is not a number anyone weighs to. The two tolerances
   differ for the same reason (a cup is loose, a scale isn't), and that asymmetry is deliberate: at
   the volume tolerance, 1.5 kg would render "3 1/2 lbs", nearly 90 g out.
-- **A merged quantity is converted part by part** (`' · '`, what `mergeQuantities` emits when it
+- **A merged quantity is converted part by part** (`MERGE_SEPARATOR`, what `mergeQuantities` emits when it
   won't add two measurements together), with one `≈` on the front. Converting only the leading
   measurement would leave the rest of the string as a stray tail.
 - **The one same-system case: a cup or tablespoon with no measuring-set fraction steps down a

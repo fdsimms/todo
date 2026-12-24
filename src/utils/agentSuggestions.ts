@@ -56,18 +56,18 @@ function dayOf(iso: string): string {
   return format(new Date(iso), DAY_FORMAT);
 }
 
-/** "Thu, Oct 29 · 3:00 to 4:00 PM", "Thu, Oct 29 · all day", or a span of days. */
+/** "Thu, Oct 29 from 3:00 PM to 4:00 PM", "All day Thu, Oct 29", or a span of days. */
 export function eventWhen(r: Pick<CalendarRequest, 'startAt' | 'endAt' | 'allDay'>, use24Hour: boolean): string {
   const start = new Date(r.startAt);
   const end = new Date(r.endAt);
   if (r.allDay) {
     const lastDay = new Date(end.getFullYear(), end.getMonth(), end.getDate() - 1);
     const sameDay = lastDay.getTime() <= new Date(start.getFullYear(), start.getMonth(), start.getDate()).getTime();
-    return sameDay ? `${dayOf(r.startAt)} · all day` : `${dayOf(r.startAt)} to ${format(lastDay, DAY_FORMAT)} · all day`;
+    return sameDay ? `All day ${dayOf(r.startAt)}` : `All day ${dayOf(r.startAt)} to ${format(lastDay, DAY_FORMAT)}`;
   }
   const sameDay = format(start, 'yyyy-MM-dd') === format(end, 'yyyy-MM-dd');
   return sameDay
-    ? `${dayOf(r.startAt)} · ${formatTimeOfDay(start, use24Hour)} to ${formatTimeOfDay(end, use24Hour)}`
+    ? `${dayOf(r.startAt)} from ${formatTimeOfDay(start, use24Hour)} to ${formatTimeOfDay(end, use24Hour)}`
     : `${dayOf(r.startAt)} ${formatTimeOfDay(start, use24Hour)} to ${dayOf(r.endAt)} ${formatTimeOfDay(end, use24Hour)}`;
 }
 
@@ -85,9 +85,8 @@ export function describeSuggestion(r: CalendarRequest, ctx: SuggestionContext): 
     const lines: string[] = [];
     if (task?.deadline) {
       const time = task.deadlineTime;
-      lines.push(time
-        ? `Due ${format(new Date(task.deadline), 'MMM d')} at ${formatClockString(time, ctx.use24Hour)}`
-        : `Due ${format(new Date(task.deadline), 'MMM d')} · all-day event`);
+      if (time) lines.push(`Due ${format(new Date(task.deadline), 'MMM d')} at ${formatClockString(time, ctx.use24Hour)}`);
+      else lines.push(`Due ${format(new Date(task.deadline), 'MMM d')}`, 'All-day event');
     }
     return { id: r.id, icon: 'flag-outline', title: `Add “${name}” deadline to calendar`, lines, primaryLabel: 'Add to calendar' };
   }
@@ -98,7 +97,7 @@ export function describeSuggestion(r: CalendarRequest, ctx: SuggestionContext): 
     const word = alarmWord(r.payload?.ringKind, ctx.alarmKitAvailable);
     const at = r.payload?.alarmAt ? new Date(r.payload.alarmAt) : null;
     const lines: string[] = [];
-    if (at) lines.push(`${format(at, DAY_FORMAT)} · ${formatTimeOfDay(at, ctx.use24Hour)}`);
+    if (at) lines.push(`${format(at, DAY_FORMAT)} at ${formatTimeOfDay(at, ctx.use24Hour)}`);
     if (ctx.alarmKitAvailable && r.payload?.ringKind === 'persistent') lines.push('Repeats until you finish the task');
     return { id: r.id, icon: 'alarm-outline', title: `${word} for “${name}”`, lines, primaryLabel: `Set ${word.toLowerCase()}` };
   }
@@ -108,7 +107,7 @@ export function describeSuggestion(r: CalendarRequest, ctx: SuggestionContext): 
     const lines: string[] = [];
     if (alarm) {
       const at = new Date(2000, 0, 1, alarm.hour, alarm.minute);
-      lines.push(`${alarm.repeatDays.length > 0 ? describeRepeat(alarm.repeatDays) : 'Once'} · ${formatTimeOfDay(at, ctx.use24Hour)}`);
+      lines.push(`${alarm.repeatDays.length > 0 ? describeRepeat(alarm.repeatDays) : 'Once'} at ${formatTimeOfDay(at, ctx.use24Hour)}`);
     }
     const focus = r.payload?.savedFocus;
     if (focus) {

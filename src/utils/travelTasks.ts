@@ -1102,7 +1102,7 @@ export function travelLeaveAsap(
 
 /**
  * The second line of a "Leave for X" row's trip: when leaving at the task's own
- * time gets you there, against when the event starts ("Arrive 2:26 PM · starts
+ * time gets you there, against when the event starts ("Arrive 2:26 PM", "Starts
  * 2:30 PM"). Null with no held estimate or no readable leave time or start.
  * Worked out from the row's leave time at the moment it is drawn, so an edited
  * reminder moves it. While the row is `open` it counts from `nowMs` once the

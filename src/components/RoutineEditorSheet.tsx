@@ -68,7 +68,8 @@ import {
   type SupersetRole, type SupersetRowView,
 } from '../utils/workoutRoutine';
 import { supersetColor, supersetColorIndexes } from '../utils/workoutSession';
-import { joinAnd, loadContextFor, rampSteps } from '../utils/workoutProgression';
+import { joinAnd } from '../utils/joinWords';
+import { loadContextFor, rampSteps } from '../utils/workoutProgression';
 import { formatWeightNumber } from '../utils/workoutData';
 import type { WeightUnit } from '../utils/weightLog';
 import { BUTTON_LABEL } from '../copy/shared';

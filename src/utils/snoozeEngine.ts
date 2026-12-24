@@ -313,7 +313,7 @@ export function computeSnoozeSuggestion(
   const reason =
     cappedByRecurrence && isSameDay(winner.date, windowEnd)
       ? 'when it next repeats'
-      : parts.length > 0 ? parts.slice(0, 2).join(' · ') : 'balanced schedule';
+      : parts.length > 0 ? parts.slice(0, 2).join(' and ') : 'balanced schedule';
 
   return {
     date: winner.date,

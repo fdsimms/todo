@@ -20,6 +20,8 @@ import { BUTTON_LABEL } from '../copy/shared';
 import { overlayDock } from '../utils/frameWidth';
 import { openExternalUrl } from '../utils/openExternalUrl';
 import { HoverTouchable } from './HoverTouchable';
+import { FactRow } from './FactLines';
+import { factLines } from '../utils/factLines';
 
 interface Props {
   visible: boolean;
@@ -126,7 +128,7 @@ export function RotationPickSheet({ visible, task, onPick, onCancel, onPlan }: P
     const progress = member.perWeek > 1
       ? `${Math.min(member.count, member.perWeek)} of ${member.perWeek} this week`
       : null;
-    const sub = [isPlanned ? 'Planned today' : null, progress, ago].filter(Boolean).join(' · ');
+    const sub = factLines([isPlanned && 'Planned today', progress, ago]);
     return (
       <TouchableOpacity
         key={member.item.id}
@@ -149,7 +151,7 @@ export function RotationPickSheet({ visible, task, onPick, onCancel, onPlan }: P
           <Text style={[styles.name, isDone && styles.nameDone]} numberOfLines={1}>
             {member.item.title}
           </Text>
-          {sub !== '' && <Text style={[styles.ago, isPlanned && styles.agoPlanned]}>{sub}</Text>}
+          <FactRow style={[styles.ago, isPlanned && styles.agoPlanned]} facts={sub} />
         </View>
         <HoverTouchable
           activeOpacity={interaction.activeOpacity}

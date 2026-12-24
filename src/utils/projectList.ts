@@ -46,9 +46,9 @@ function shortDate(d: Date, today: Date): string {
  * A project's deadline as the card and the project screen say it.
  *
  * "Due Friday", "Due today", or "3d overdue" once it has passed with work
- * still open. It used to be `By ${formatDeadlineDate(…)}` with an `Overdue · `
+ * still open. It used to be `By ${formatDeadlineDate(…)}` with an `Overdue` 
  * prefix added on top, and formatDeadlineDate already says "overdue" for a
- * past date, so a late project read "Overdue · By 3d overdue". A deadline that
+ * past date, so a late project read "Overdue, By 3d overdue". A deadline that
  * passed after every task was done isn't late for anything, so it keeps its
  * plain date instead of the count.
  */

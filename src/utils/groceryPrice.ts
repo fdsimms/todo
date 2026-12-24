@@ -148,18 +148,18 @@ export function describePriceAge(pricedAt: string, now: Date): string | null {
 export function describePriceContext(item: GroceryItem, now: Date): string | null {
   if (item.lastPriceMinor === null) return null;
   const age = item.lastPricedAt ? describePriceAge(item.lastPricedAt, now) : null;
-  const head = item.lastPriceQuantity ? `Last paid for ${item.lastPriceQuantity}` : 'Last paid';
-  return age ? `${head} · ${age}` : head;
+  const when = age === null ? '' : age === 'this month' ? ' this month' : ` in ${age}`;
+  return `Last paid${when}${item.lastPriceQuantity ? ` for ${item.lastPriceQuantity}` : ''}`;
 }
 
 /**
- * The store-by-store line: "Costco $3.19 (cheapest) · Safeway $4.29", cheapest
- * first.
+ * The store-by-store list, one store per line: "Costco $3.19 (cheapest)", then
+ * "Safeway $4.29", cheapest first.
  *
  * Every priced store is listed rather than only the winner, because the reason
  * cheapestShopFor refuses an answer is usually visible in the list itself — two
- * prices for different quantities sit side by side with their quantities, and
- * the reader can see in one line what no comparison could safely conclude.
+ * prices for different quantities sit together with their quantities, and
+ * the reader can see at a glance what no comparison could safely conclude.
  *
  * **The verdict is a tag inside the list, not a sentence after it.** A separate
  * "Cheapest at Costco." line repeats a name the list already leads with, and
@@ -169,7 +169,7 @@ export function describePriceContext(item: GroceryItem, now: Date): string | nul
  * claims nothing.
  *
  * **Where the ranking is per unit, the line shows its working**: "Safeway $3.19
- * for 1 lb · Costco $4.29 for 2 lb (≈$2.15/lb, cheapest)". Without it a tag on
+ * for 1 lb", then "Costco $4.29 for 2 lb (≈$2.15/lb, cheapest)". Without it a tag on
  * the larger number reads as a bug — the whole point is that $4.29 beats $3.19
  * here, and a reader can't be asked to take that on faith. A quantity that *is*
  * one display unit says nothing extra, since its per-unit price is the price
@@ -179,28 +179,25 @@ export function describeShopPrices(
   prices: readonly ShopPrice[],
   symbol: string,
   cheapestShopId?: string | null
-): string | null {
-  if (prices.length === 0) return null;
+): string[] {
   // Only when they differ: identical quantities are directly comparable, and
   // "$3.19 for 1 lb (≈$3.19/lb)" is the same number twice.
   const quantityKey = (q: string | null) => (q ?? '').trim().toLowerCase();
   const mixed = prices.some(p => quantityKey(p.quantity) !== quantityKey(prices[0].quantity));
   const perUnit = mixed ? unitPricesFor(prices) : null;
 
-  return prices
-    .map(p => {
-      const amount = formatPrice(p.minor, symbol);
-      const head = p.quantity
-        ? `${p.shop.name} ${amount} for ${p.quantity}`
-        : `${p.shop.name} ${amount}`;
-      const rate = perUnit?.find(u => u.shop.id === p.shop.id);
-      const clauses = [
-        rate && !rate.redundant ? unitPriceText(rate.minorPerUnit, rate.unit, symbol) : null,
-        p.shop.id === cheapestShopId ? 'cheapest' : null,
-      ].filter(Boolean);
-      return clauses.length > 0 ? `${head} (${clauses.join(', ')})` : head;
-    })
-    .join(' · ');
+  return prices.map(p => {
+    const amount = formatPrice(p.minor, symbol);
+    const head = p.quantity
+      ? `${p.shop.name} ${amount} for ${p.quantity}`
+      : `${p.shop.name} ${amount}`;
+    const rate = perUnit?.find(u => u.shop.id === p.shop.id);
+    const clauses = [
+      rate && !rate.redundant ? unitPriceText(rate.minorPerUnit, rate.unit, symbol) : null,
+      p.shop.id === cheapestShopId ? 'cheapest' : null,
+    ].filter(Boolean);
+    return clauses.length > 0 ? `${head} (${clauses.join(', ')})` : head;
+  });
 }
 
 export interface ShopPrice {
@@ -445,7 +442,7 @@ export interface ListEstimate {
  *
  * The two travel together because a total built from 9 of 14 rows, rendered
  * bare, reads as the price of the shop. Same failure recipeFacts's
- * "· 1 component" clause exists to prevent, and the reason estimateListTotal
+ * "1 component" fact exists to prevent, and the reason estimateListTotal
  * hands back a count rather than a formatted string.
  *
  * A staple contributes nothing and isn't counted against the total either:
@@ -563,13 +560,13 @@ export function cartBudgetStanding(
 }
 
 /**
- * The banner's line: what is in the cart, against the budget if there is one,
+ * The banner's facts, each on its own: what is in the cart, against the budget if there is one,
  * and always how much of the trolley the number covers.
  *
  * `≈` for `describeListEstimate`'s reason — this is the app's arithmetic over
  * prices typed on earlier trips, not a figure anybody has been quoted — and
- * null until something priced is in the cart, since "≈ $0.00 · 0 of 4 priced"
- * says less than silence does.
+ * null until something priced is in the cart, since "≈ $0.00" and "0 of 4 priced"
+ * say less than silence does.
  *
  * The coverage clause is dropped only when a verdict has replaced it, and only
  * where that is honest: a full-coverage "under" says `$36.60 left`, which
@@ -585,7 +582,7 @@ export function describeCartTotal(
   estimate: ListEstimate,
   budgetMinor: number | null,
   symbol: string,
-): string | null {
+): string[] | null {
   if (estimate.priced === 0) return null;
   const total = formatPrice(estimate.totalMinor, symbol);
   const coverage = estimate.priced === estimate.total
@@ -593,22 +590,20 @@ export function describeCartTotal(
     : `${estimate.priced} of ${estimate.total} priced`;
 
   if (budgetMinor === null) {
-    return coverage ? `≈ ${total} in cart · ${coverage}` : `≈ ${total} in cart`;
+    return [`≈ ${total} in cart`, ...(coverage ? [coverage] : [])];
   }
 
   const budget = formatPrice(budgetMinor, symbol);
   const standing = cartBudgetStanding(estimate, budgetMinor);
   if (standing === 'over') {
     const by = formatPrice(estimate.totalMinor - budgetMinor, symbol);
-    return coverage
-      ? `≈ ${total} of ${budget} · ${by} over · ${coverage}`
-      : `≈ ${total} of ${budget} · ${by} over`;
+    return [`≈ ${total} of ${budget}`, `${by} over`, ...(coverage ? [coverage] : [])];
   }
   if (standing === 'under') {
-    return `≈ ${total} of ${budget} · ${formatPrice(budgetMinor - estimate.totalMinor, symbol)} left`;
+    return [`≈ ${total} of ${budget}`, `${formatPrice(budgetMinor - estimate.totalMinor, symbol)} left`];
   }
   // Budget set, not over, and not everything is priced — the third answer.
-  return `≈ ${total} of ${budget} · ${coverage}`;
+  return [`≈ ${total} of ${budget}`, ...(coverage ? [coverage] : [])];
 }
 
 /**

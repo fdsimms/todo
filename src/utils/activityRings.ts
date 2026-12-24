@@ -1,3 +1,5 @@
+import { joinAnd } from './joinWords';
+
 /**
  * The Apple Fitness rings, as a reading.
  *
@@ -155,8 +157,8 @@ export function ringsAccessibilityLabel(rings: ActivityRings): string | null {
 }
 
 /**
- * Fitness's own one-line summary of the rings, "312/500 cal · 18/30 min ·
- * 7/12 hr", for a row with room for one line of text.
+ * Fitness's own one-line summary of the rings, "312/500 cal, 18/30 min
+ * and 7/12 hr", for a row with room for one line of text.
  *
  * **A ring at zero is left out**, the rule `healthContextRows` already holds
  * for steps: every day starts there and stays until the first sample lands, so
@@ -171,5 +173,5 @@ export function ringsSummaryLine(rings: ActivityRings): string | null {
     const text = describeRing(id, ring);
     if (text !== null) parts.push(text.replace(' / ', '/'));
   }
-  return parts.length > 0 ? parts.join(' \u00B7 ') : null;
+  return parts.length > 0 ? joinAnd(parts) : null;
 }

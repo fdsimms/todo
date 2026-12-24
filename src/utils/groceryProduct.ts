@@ -3,6 +3,7 @@ import { isPortionBox } from '../types';
 import { groceryNameKey } from './groceryParse';
 import { probablyHaveReason } from './grocerySuggest';
 import { describeSubstitutes, substitutesFor } from './itemSubs';
+import { capitalize } from './capitalize';
 
 /**
  * The normalised identity of one box, unique *within its item* — the product's
@@ -86,8 +87,8 @@ export function describeProduct(
 
   // A space, not a separator. Together these name a single product — "Good
   // Culture low fat" is what's written on the tub — and that's exactly what a
-  // "·" would deny: it's the app's own word for "and here is a second,
-  // unrelated fact", used on this very row to hang "not at Safeway" off a
+  // separator would deny: it would say "and here is a second, unrelated fact",
+  // which is how this very row shows "Not at Safeway" beside a
   // purchase count (describeShops) precisely because those must not be read as
   // one statement. Two facts is what these are in the database and what makes
   // them two fields in the sheet; on the shelf they're one box.
@@ -134,8 +135,8 @@ export function describeProductOfItem(
  * ingredient *is* a grocery item that isn't on a list yet (`nameKey` is the
  * bridge) and nothing had ever shown what was on the other side of it.
  *
- * Every clause is a fact the user's own record backs, and each is separated by
- * "·" precisely because they must not be read as one statement — the same call
+ * Every one is a fact the user's own record backs, and each stands on its own
+ * precisely because they must not be read as one statement — the same call
  * `describeShops` makes about a trailing negative. Stores are deliberately not
  * among them: that read needs the shop rows and the links, and the item sheet
  * one tap away says it properly rather than in a fragment.
@@ -149,26 +150,26 @@ export function describeCatalogItem(
   items: readonly GroceryItem[],
   products: readonly ItemProduct[],
   now: Date,
-): string | null {
+): string[] {
   const parts: string[] = [];
 
   const product = describeProduct(preferredProductOf(item, products));
   if (product) parts.push(product);
 
-  if (item.onList) parts.push(item.checked ? 'in your cart' : 'on your list');
+  if (item.onList) parts.push(item.checked ? 'In your cart' : 'On your list');
 
   // The pantry's own words, verbatim — the same line the item sheet and a week
   // plan show. A second phrasing here is a second thing to keep true.
   const pantry = probablyHaveReason(item, now, products);
-  if (pantry) parts.push(pantry);
+  if (pantry) parts.push(capitalize(pantry));
   else if (item.purchaseCount > 0) {
-    parts.push(`bought ${item.purchaseCount} ${item.purchaseCount === 1 ? 'time' : 'times'}`);
+    parts.push(`Bought ${item.purchaseCount} ${item.purchaseCount === 1 ? 'time' : 'times'}`);
   }
 
   const substitutes = describeSubstitutes(substitutesFor(item.id, subs, items));
-  if (substitutes) parts.push(`or ${substitutes}`);
+  if (substitutes) parts.push(`Or ${substitutes}`);
 
-  return parts.length > 0 ? parts.join(' · ') : null;
+  return parts;
 }
 
 /**

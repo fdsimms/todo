@@ -5711,7 +5711,7 @@ function seedGroceries(recipes: DemoRecipes, today: Date): void {
   // caption for a store that hasn't got your one can only offer an
   // alternative if the item has one on record. Trader Joe's is where the
   // seeded trip runs and is marked as not having the Good Culture below, so
-  // this is what makes "No Good Culture low fat here · try Nancy's" appear in
+  // this is what makes "No Good Culture low fat here, try Nancy's" appear in
   // the demo rather than the bare refusal.
   //
   // Unrated on purpose: an `avoid` box is never offered (see
@@ -6141,7 +6141,7 @@ function seedGroceries(recipes: DemoRecipes, today: Date): void {
     // ...and the standing swap (#1571), on the issue's own example. This is
     // the one substitute setting that changes what lands in the trolley, so a
     // demo without one shows only half the feature: with it, Overnight oats
-    // reads "Oat milk · instead of milk" on the recipe and adds oat milk to
+    // reads "Oat milk" over "Instead of milk" on the recipe and adds oat milk to
     // the list, while Mashed potatoes' own milk line (marked "keep as
     // written" above) is left alone. Standing rides on the forward row only —
     // the both-ways reverse row is never standing, or the pair would swap
@@ -6174,7 +6174,7 @@ function seedGroceries(recipes: DemoRecipes, today: Date): void {
 
   // The shelf caption (#1567): Tortillas is already marked unavailable at
   // Trader Joe's and already on the list, so a substitute here is the one
-  // link that makes "Not here · or Corn tortillas" — and its
+  // link that makes "Try Corn tortillas" — and its
   // tap-to-swap — visible in the demo at all, rather than just the plain
   // "Not at Trader Joe's" every other unavailable row still shows.
   const cornTortillas = ensureCatalogItem('Corn tortillas');
@@ -6345,7 +6345,7 @@ function seedGroceries(recipes: DemoRecipes, today: Date): void {
   //
   // The pepper is the row the feature is really for: tonight's dinner is the
   // stir-fry, and the stir-fry calls for a red bell pepper, so its row reads
-  // "Use by tomorrow · Dinner: Weeknight chicken stir-fry" — the warning and
+  // "Use by tomorrow" and "Dinner: Weeknight chicken stir-fry" — the warning and
   // the plan that answers it, on one line. The cilantro is the same row with
   // nothing planned to eat it, which is what most of them look like.
   //
@@ -6390,7 +6390,7 @@ function seedGroceries(recipes: DemoRecipes, today: Date): void {
   // stamped a use-by date on it, and without a freezer the demo would open with
   // "Use up Chicken breast" nagging about meat that's under an inch of ice. Its
   // stored date is deliberately left in place and simply not read, which is what
-  // the Pantry row's "in the freezer · Frozen …" caption is showing.
+  // the Pantry row's "In the freezer" and "Frozen …" caption is showing.
   setFrozen(itemNamed('Chicken breast').id, true);
   // And a bag of peas, which is what most of a freezer actually is: something
   // with no use-by date at all, in the freezer because that's where it lives.

@@ -342,7 +342,7 @@ describe('healthContextRows', () => {
     it('is one more row, in the wording Fitness uses', () => {
       const rows = healthContextRows({ ...reading(null, null), rings: rings(312, 18, 7) }, opts);
       expect(rows.map(r => [r.id, r.title]))
-        .toEqual([['health-rings', '312/500 cal \u00B7 18/30 min \u00B7 7/12 hr']]);
+        .toEqual([['health-rings', '312/500 cal, 18/30 min and 7/12 hr']]);
     });
 
     it('draws nothing while every ring is still at zero, or with no summary', () => {

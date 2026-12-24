@@ -298,15 +298,17 @@ export function describePendingImport(
     );
   }
 
+  // Each part follows on from the one before it: "Weekly after completion
+  // until Nov 3 with a reminder".
   if (pending.recurrenceFromCompletion) parts.push('after completion');
-  if (pending.recurrenceCount != null) parts.push(`${pending.recurrenceCount}×`);
+  if (pending.recurrenceCount != null) parts.push(`${pending.recurrenceCount} ${pending.recurrenceCount === 1 ? 'time' : 'times'}`);
   else if (pending.recurrenceEndDate) {
     const until = toDate(pending.recurrenceEndDate);
     if (until) parts.push(`until ${format(until, 'MMM d')}`);
   }
-  if (pending.reminderTime) parts.push('reminder');
+  if (pending.reminderTime) parts.push(parts.length > 0 ? 'with a reminder' : 'Reminder');
 
-  return parts.length > 0 ? parts.join(' · ') : null;
+  return parts.length > 0 ? parts.join(' ') : null;
 }
 
 /** True for a list we may both read from and delete out of. */

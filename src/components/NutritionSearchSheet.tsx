@@ -24,6 +24,8 @@ import { useKeyboardInsetScroll } from '../hooks/useKeyboardInsetScroll';
 import { FieldClearButton } from './FieldClearButton';
 import { BUTTON_LABEL } from '../copy/shared';
 import { TextField } from './TextField';
+import { FactRow } from './FactLines';
+import { factLines } from '../utils/factLines';
 
 /**
  * Finding what a catalog food is made of, in a food database, by name.
@@ -154,11 +156,7 @@ export function NutritionSearchSheet({ visible, itemName, onClose, onPick, onOpe
       >
         <View style={styles.rowText}>
           <Text style={styles.rowTitle}>{item.candidate.description}</Text>
-          <Text style={styles.rowMeta}>
-            {[item.candidate.category, `${item.candidate.reports.length} nutrients`]
-              .filter(Boolean)
-              .join(' · ')}
-          </Text>
+          <FactRow style={styles.rowMeta} facts={factLines([item.candidate.category, `${item.candidate.reports.length} nutrients`])} />
         </View>
         {busy
           ? <ActivityIndicator color={colors.textSecondary} />

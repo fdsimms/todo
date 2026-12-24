@@ -2777,7 +2777,7 @@ function ordinalLabel(n: number): string {
   }
 }
 
-/** Human label for the parse chip: "Tue, Jun 17", "Every Mon & Wed", "Daily · morning". */
+/** Human label for the parse chip: "Tue, Jun 17", "Every Mon & Wed", "Daily in the morning". */
 /** "15:00" → "3 PM", "09:30" → "9:30 AM". */
 function formatHhmm(value: string): string {
   const [h, m] = value.split(':').map(n => parseInt(n, 10));
@@ -2788,6 +2788,8 @@ function formatHhmm(value: string): string {
 export function describeSchedule(s: ParsedSchedule, now: Date = new Date()): string {
   const n = s.recurrenceInterval;
   let label: string;
+  // What else accepting the chip sets, said in parentheses after the schedule.
+  const notes: string[] = [];
   switch (s.recurrenceType) {
     case 'daily':
       label = n === 1 ? 'Daily' : `Every ${n} days`;
@@ -2839,8 +2841,8 @@ export function describeSchedule(s: ParsedSchedule, now: Date = new Date()): str
       // "by"/"due" phrasing sets a deadline alongside the date — say so, so
       // accepting the chip doesn't silently add a field the label never
       // mentioned.
-      if (s.deadline) label = `${label} · Deadline`;
-      if (s.slotIn) label = `${label} · Wait if full`;
+      if (s.deadline) notes.push('deadline');
+      if (s.slotIn) notes.push('wait if full');
       if (s.windowEnd) {
         label = `Expires ${label === 'Today' || label === 'Tomorrow' ? label.toLowerCase() : label}`;
         if (s.windowEnd !== '23:59') label += ` at ${formatHhmm(s.windowEnd)}`;
@@ -2849,9 +2851,16 @@ export function describeSchedule(s: ParsedSchedule, now: Date = new Date()): str
   }
   // The window start replaces the segment in the label rather than joining
   // it: "after 3 PM" already says which part of the day.
-  if (s.windowStart) label += ` · After ${formatHhmm(s.windowStart)}`;
-  else if (s.timeSegments.length > 0) label += ` · ${s.timeSegments[0]}`;
-  return label;
+  if (s.windowStart) label += ` after ${formatHhmm(s.windowStart)}`;
+  else if (s.timeSegments.length > 0) label = withDayPart(label, s.timeSegments[0]);
+  return notes.length > 0 ? `${label} (${notes.join(', ')})` : label;
+}
+
+/** "This evening", "Tomorrow morning", "Every weekday at night": a day and its part, the way it's said. */
+function withDayPart(label: string, part: TimeOfDay): string {
+  if (label === 'Today') return part === 'night' ? 'Tonight' : `This ${part}`;
+  if (label === 'Tomorrow') return `Tomorrow ${part}`;
+  return `${label} ${part === 'night' ? 'at night' : `in the ${part}`}`;
 }
 
 /**

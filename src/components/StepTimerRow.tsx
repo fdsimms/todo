@@ -22,6 +22,7 @@ import {
   stepTimerRings,
 } from '../utils/stepTimers';
 import { HoverTouchable } from './HoverTouchable';
+import { FactRow } from './FactLines';
 
 interface Props {
   timer: RecipeStepTimer;
@@ -104,9 +105,7 @@ export function StepTimerRow({ timer, hideRecipeName, onToggle, onAddTime, onRes
   const clock = formatStepTimerClock(ready ? -remaining : remaining);
   const state = ready ? 'over' : running ? 'left' : 'paused';
 
-  const context = [hideRecipeName ? '' : timer.recipeName, timer.stepExcerpt, timer.stepLabel]
-    .filter(Boolean)
-    .join(' · ');
+  const context = [hideRecipeName ? '' : timer.recipeName, timer.stepExcerpt, timer.stepLabel].filter((part): part is string => !!part);
   const name = timer.stepLabel || 'step';
 
   // Asks while there's time left to lose; a rung timer is only being dismissed.
@@ -209,12 +208,10 @@ export function StepTimerRow({ timer, hideRecipeName, onToggle, onAddTime, onRes
       {/* Its own full-width line rather than squeezed under the clock beside
           three 44pt controls, where the excerpt came out as "Simmer the r…":
           the words are what say which pan this is, so they get the row. */}
-      {(ready || !!context) && (
-        <Text style={styles.context} numberOfLines={1}>
-          {ready && <Text style={styles.contextReady}>Time’s up{context ? ' · ' : ''}</Text>}
-          {context}
-        </Text>
-      )}
+      <FactRow
+        style={styles.context}
+        facts={[...(ready ? [{ text: 'Time’s up', style: styles.contextReady }] : []), ...context]}
+      />
       <ProgressBar progress={stepTimerProgress(timer, now)} height={4} accessibilityLabel="Timer" />
       {repeating && !!onSetRepeatTarget && (
         <RepeatTimerSheet

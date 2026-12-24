@@ -176,7 +176,7 @@ export function NutrientDayChart({ days, label, unit, onScrubChange }: Props) {
             pointerEvents="none"
           >
             <Text style={styles.tooltipText}>
-              {format(dayKeyToDate(scrubbed.dayKey), 'MMM d')} · {Math.round(scrubbed.amount as number).toLocaleString()}{suffix}
+              {format(dayKeyToDate(scrubbed.dayKey), 'MMM d')}: {Math.round(scrubbed.amount as number).toLocaleString()}{suffix}
             </Text>
           </View>
         )}

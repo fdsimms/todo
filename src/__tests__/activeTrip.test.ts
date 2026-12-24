@@ -515,7 +515,7 @@ describe('describeTripMarker', () => {
     const margarine = item('margarine', { name: 'Margarine' });
     expect(
       describeTripMarker({ kind: 'unavailable', shop: safeway, substitute: margarine })
-    ).toBe('Not here · or Margarine');
+    ).toBe('Not here, try Margarine');
   });
 
   // Names the product and not the store: you're standing in the shop. And not
@@ -536,7 +536,7 @@ describe('describeTripMarker', () => {
       shop: safeway,
       wantedProduct: 'Good Culture low fat',
       alternativeProduct: 'Nancy’s whole milk',
-    })).toBe('Yours isn’t here · try Nancy’s whole milk');
+    })).toBe('Yours isn’t here, try Nancy’s whole milk');
   });
 });
 
@@ -549,14 +549,14 @@ describe('describeGroupedUnavailable', () => {
         { kind: 'unavailable', shop: safeway, substitute: margarine, elsewhere: traderJoes },
         'Dairy'
       )
-    ).toBe(`Dairy \u00b7 Try ${traderJoes.name} \u00b7 or Margarine`);
+    ).toBe(`Dairy: try ${traderJoes.name}, or get Margarine`);
   });
 
   it('leaves out whatever is not on record', () => {
     const margarine = item('margarine', { name: 'Margarine' });
     expect(
       describeGroupedUnavailable({ kind: 'unavailable', shop: safeway, substitute: margarine }, 'Dairy')
-    ).toBe('Dairy \u00b7 or Margarine');
+    ).toBe('Dairy: try Margarine');
     expect(
       describeGroupedUnavailable({ kind: 'unavailable', shop: safeway, elsewhere: traderJoes })
     ).toBe(`Try ${traderJoes.name}`);
@@ -667,14 +667,14 @@ describe('tripMarkerFor and a store\'s aisle range', () => {
   it('drops the store name once there is something to grab instead', () => {
     const jerky = item('jerky', { name: 'Jerky' });
     expect(describeTripMarker({ kind: 'outOfRange', shop: cvs, substitute: jerky })).toBe(
-      'Not here \u00b7 or Jerky'
+      'Not here, try Jerky'
     );
   });
 
   it('says only the substitute once grouped, with no aisle given', () => {
     const jerky = item('jerky', { name: 'Jerky' });
     expect(describeGroupedUnavailable({ kind: 'outOfRange', shop: cvs, substitute: jerky })).toBe(
-      'or Jerky'
+      'Try Jerky'
     );
   });
 });

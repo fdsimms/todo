@@ -499,7 +499,7 @@ export function PersonDetailScreen() {
             <Text style={styles.summaryLabel}>Last in touch</Text>
             <Text style={styles.summaryValue}>{describeLastTogether(last, today)}</Text>
             {/* Only once the phrase has become a plain date. Inside a week it
-                already says it ("Last Tuesday"), and "Last Tuesday · 5 days
+                already says it ("Last Tuesday"), and "Last Tuesday, 5 days
                 ago" is the same fact twice — the count earns its place exactly
                 where "March 1" stops telling you how long it has been. */}
             {daysSince !== null && daysSince >= 7 && (

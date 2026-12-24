@@ -116,12 +116,12 @@ describe('describeSuggestion', () => {
   it('says when and where an event is', () => {
     const card = describeSuggestion(request(), base());
     expect(card).toMatchObject({ icon: 'calendar-outline', title: 'Dentist cleaning', primaryLabel: 'Add to calendar' });
-    expect(card.lines).toEqual(['Thu, Oct 29 · 3:00 PM to 4:00 PM', 'Brightside Dental']);
+    expect(card.lines).toEqual(['Thu, Oct 29 from 3:00 PM to 4:00 PM', 'Brightside Dental']);
   });
 
   it('reads an all-day span with its last day inclusive', () => {
-    expect(eventWhen({ startAt: new Date(2026, 9, 29).toISOString(), endAt: new Date(2026, 9, 30).toISOString(), allDay: true }, false)).toBe('Thu, Oct 29 · all day');
-    expect(eventWhen({ startAt: new Date(2026, 9, 29).toISOString(), endAt: new Date(2026, 10, 2).toISOString(), allDay: true }, false)).toBe('Thu, Oct 29 to Sun, Nov 1 · all day');
+    expect(eventWhen({ startAt: new Date(2026, 9, 29).toISOString(), endAt: new Date(2026, 9, 30).toISOString(), allDay: true }, false)).toBe('All day Thu, Oct 29');
+    expect(eventWhen({ startAt: new Date(2026, 9, 29).toISOString(), endAt: new Date(2026, 10, 2).toISOString(), allDay: true }, false)).toBe('All day Thu, Oct 29 to Sun, Nov 1');
   });
 
   it('names the event a change or removal is about', () => {
@@ -136,7 +136,7 @@ describe('describeSuggestion', () => {
   it('describes a deadline from the task as it is now', () => {
     const card = describeSuggestion(deadline(), base(task()));
     expect(card).toMatchObject({ icon: 'flag-outline', primaryLabel: 'Add to calendar' });
-    expect(card.lines).toEqual(['Due Apr 15 · all-day event']);
+    expect(card.lines).toEqual(['Due Apr 15', 'All-day event']);
     expect(describeSuggestion(deadline(), base(task({ deadlineTime: '17:00' }))).lines).toEqual(['Due Apr 15 at 5:00 PM']);
   });
 
@@ -144,14 +144,14 @@ describe('describeSuggestion', () => {
     const card = describeSuggestion(newAlarm(), base());
     expect(card).toMatchObject({ icon: 'alarm-outline', title: 'New alarm “Start work”', primaryLabel: 'Set alarm' });
     expect(card.lines).toEqual([
-      'Weekdays · 9:00 AM',
+      'Weekdays at 9:00 AM',
       'Offers a focus session when you turn it off: Deep work (project: p1, 1.5 hr)',
     ]);
   });
 
   it('describes a plain one-off new alarm with no focus line', () => {
     const card = describeSuggestion(newAlarm({ payload: { alarm: { label: 'Start work', hour: 9, minute: 0, repeatDays: [] } } }), base());
-    expect(card.lines).toEqual(['Once · 9:00 AM']);
+    expect(card.lines).toEqual(['Once at 9:00 AM']);
   });
 
   it('says no time limit for a session without one', () => {

@@ -26,6 +26,7 @@ import { SheetHeader } from './SheetHeader';
 import { SheetHeaderButton } from './SheetHeaderButton';
 import { TextField } from './TextField';
 import { useGroceryWhileOpen } from '../hooks/useGroceryWhileOpen';
+import { joinAnd } from '../utils/joinWords';
 
 /** What a catalog list reads as before the sheet has ever been opened (see `useGroceryWhileOpen`). */
 const NO_ROWS: never[] = [];
@@ -212,7 +213,7 @@ export function TidyCatalogSheet({ visible, onClose }: Props) {
                   const [first, second] = f.items;
                   return (
                     <View key={key} style={styles.card}>
-                      <Text style={styles.name}>{f.items.map(i => i.name).join('  ·  ')}</Text>
+                      <Text style={styles.name}>{joinAnd(f.items.map(i => i.name))}</Text>
                       <Text style={styles.reason}>{reasonFor(f)}</Text>
                       {open ? (
                         <View style={styles.editRow}>

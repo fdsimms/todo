@@ -349,11 +349,11 @@ export function RemindersCaptureSettings() {
       // The skipped count is worth saying out loud: with deletion off it's the
       // difference between "there was nothing new" and "there were things, and
       // you already have all of them" — which look identical otherwise.
-      const skipped = outcome.skipped > 0 ? ` · ${outcome.skipped} already here` : '';
+      const skipped = outcome.skipped > 0 ? `\n${outcome.skipped} already here` : '';
       // The mirror's own half of the run: rows this app wrote *out*. Worth its
       // own number, since a pass that sent five things and imported none is not
       // the same as one that did nothing.
-      const mirrored = outcome.mirrored > 0 ? ` · ${outcome.mirrored} sent` : '';
+      const mirrored = outcome.mirrored > 0 ? `\n${outcome.mirrored} sent` : '';
       setImportResult(
         outcome.imported > 0
           ? `Imported ${outcome.imported}${skipped}${mirrored}`

@@ -128,7 +128,7 @@ describe('buildRecipeShareText', () => {
     const text = buildRecipeShareText(r, recipeMap([r]));
     const lines = text.split('\n');
     expect(lines[0]).toBe('Chili');
-    expect(lines[1]).toBe('Serves 4-6 · 1h');
+    expect(lines[1]).toBe('Serves 4-6');
   });
 
   it('says the servings the scaled batch makes, the way the stepper does', () => {
@@ -137,7 +137,7 @@ describe('buildRecipeShareText', () => {
       ingredients: [ing('Beans', { quantity: '2 cans' })],
     });
     const lines = buildRecipeShareText(r, recipeMap([r]), { scale: 2 }).split('\n');
-    expect(lines[1]).toBe('Serves 8-12 · Makes 24 cookies');
+    expect(lines[1]).toBe('Serves 8-12');
     expect(lines).toContain('- 4 cans Beans');
   });
 

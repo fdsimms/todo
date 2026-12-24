@@ -124,11 +124,11 @@ export function describeTaskRecurrence(
   // saying which end of the cycle the next date is measured from. 'hours'
   // is always measured from completion (there's no "on schedule" mode for
   // it — see RecurrencePicker), so saying so on every row would be noise.
-  if (type !== 'hours' && task.recurrenceFromCompletion) text = `${text} · from completion`;
+  if (type !== 'hours' && task.recurrenceFromCompletion) text = `${text} from completion`;
   // The same reason: a holiday rule changes where the next date lands, and
   // nothing else on a row says so.
   if (type !== 'hours' && task.recurrenceHolidays) {
-    text = `${text} · ${task.recurrenceHolidays === 'skip' ? 'skips holidays' : 'moves off holidays'}`;
+    text = `${text}, ${task.recurrenceHolidays === 'skip' ? 'skipping holidays' : 'moving off holidays'}`;
   }
   return text;
 }

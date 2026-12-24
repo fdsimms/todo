@@ -267,20 +267,20 @@ describe('descriptions', () => {
 
   it('names up to three targets and then falls back to a count', () => {
     expect(describeTitleRuleTargets(rule({ category: 'Work', tags: ['receipts'] }), 'Work', null, null))
-      .toBe('Work · #receipts');
+      .toEqual(['Work', '#receipts']);
     expect(describeTitleRuleTargets(
       rule({ category: 'Work', projectId: 'p1', priority: 3, effort: 4, tags: ['a'] }), 'Work', 'Q3', null,
-    )).toBe('5 details');
+    )).toEqual(['5 details']);
   });
 
   it('says nothing about a field whose category or project has since been deleted', () => {
     expect(describeTitleRuleTargets(rule({ category: 'Gone', tags: ['receipts'] }), null, null, null))
-      .toBe('#receipts');
+      .toEqual(['#receipts']);
   });
 
   it('names the link a rule opens, same as any other target', () => {
     expect(describeTitleRuleTargets(rule({ linkUrl: 'ynab://' }), null, null, 'YNAB'))
-      .toBe('YNAB');
+      .toEqual(['YNAB']);
   });
 });
 

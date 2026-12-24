@@ -21,6 +21,8 @@ import { useActionMenu } from '../hooks/useActionMenu';
 import { BUTTON_LABEL } from '../copy/shared';
 import type { ExtractedRecipe } from '../services/aiSuggestions';
 import { HoverTouchable } from './HoverTouchable';
+import { FactLines } from './FactLines';
+import { factLines } from '../utils/factLines';
 
 const CHECKBOX_SIZE = 22;
 
@@ -113,8 +115,8 @@ export function ImportedComponentRow({ candidate, imports, parent }: Props) {
     return 'not in your recipe box yet';
   })();
 
-  const meta = `${where} · ${detail}`;
-  const accessibilityLabel = `${title}, ${meta}`;
+  const facts = factLines([where, detail]);
+  const accessibilityLabel = `${title}, ${facts.join(', ')}`;
 
   /**
    * A row that hasn't been read: the camera leads, since the reference points
@@ -194,9 +196,7 @@ export function ImportedComponentRow({ candidate, imports, parent }: Props) {
   const body = (
     <View style={styles.body}>
       <Text style={styles.name} numberOfLines={1}>{title}</Text>
-      <Text style={[styles.meta, state.status === 'failed' && styles.metaError]} numberOfLines={2}>
-        {meta}
-      </Text>
+      <FactLines style={[styles.meta, state.status === 'failed' && styles.metaError]} numberOfLines={2} facts={facts} />
       {state.status === 'idle' && !match && renderPhotoButtons('Take a photo')}
       {state.status === 'failed' && renderPhotoButtons('Try again')}
       {/* Adds a page to the read rather than redoing it — see importFrom's

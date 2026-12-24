@@ -328,7 +328,7 @@ function findNotes(lines: string[]): string {
     .find(Boolean);
   if (confirmation?.[1]) notes.push(`Confirmation ${confirmation[1]}`);
 
-  return notes.join(' · ');
+  return notes.join('\n');
 }
 
 /**

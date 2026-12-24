@@ -213,10 +213,13 @@ struct TaskRowView: View {
                         .strikethrough(done)
                         .lineLimit(3)
                         .foregroundStyle(done ? WidgetPalette.dark.textSecondary : WidgetPalette.dark.text)
-                    if let detailText {
-                        detailText
-                            .font(.footnote)
-                            .foregroundStyle(WidgetPalette.dark.textSecondary)
+                    if reminder != nil || detail != nil {
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            if let reminder { Text(reminder, style: .time) }
+                            if let detail { Text(detail) }
+                        }
+                        .font(.footnote)
+                        .foregroundStyle(WidgetPalette.dark.textSecondary)
                     }
                 }
             }
@@ -232,16 +235,8 @@ struct TaskRowView: View {
     }
 
     /// The reminder's clock time, as the app's row and the iPhone widget show
-    /// it (dropped once the row is done), then the detail below.
-    private var detailText: Text? {
-        let reminder = done ? nil : task.reminderDate
-        switch (reminder, detail) {
-        case let (time?, detail?): return Text("\(Text(time, style: .time)) · \(detail)")
-        case let (time?, nil): return Text(time, style: .time)
-        case let (nil, detail?): return Text(detail)
-        case (nil, nil): return nil
-        }
-    }
+    /// it (dropped once the row is done).
+    private var reminder: Date? { done ? nil : task.reminderDate }
 
     /// A target's count, or the calendar event a task was written for.
     private var detail: String? {

@@ -116,7 +116,7 @@ export function ExperimentPhotos({ experiment, todayKey }: Props) {
       key: photo.name,
       uri: uriOf(photo),
       label: `${i === 0 ? 'Before' : 'Latest'} photo, ${dayLabel(photo)}. Tap to close.`,
-      caption: `${i === 0 ? (comparison.beforeIs === 'baseline' ? 'Before' : 'First') : 'Latest'} · ${dayLabel(photo)}`,
+      caption: `${i === 0 ? (comparison.beforeIs === 'baseline' ? 'Before' : 'First') : 'Latest'}, ${dayLabel(photo)}`,
     }))
     : [];
 
@@ -144,7 +144,7 @@ export function ExperimentPhotos({ experiment, todayKey }: Props) {
                   <FadeInImage source={{ uri: uriOf(photo) }} style={styles.compareImage} resizeMode="cover" />
                   <View style={styles.caption}>
                     <Text style={styles.captionText}>
-                      {i === 0 ? (comparison.beforeIs === 'baseline' ? 'Before' : 'First') : 'Latest'} · {dayLabel(photo)}
+                      {i === 0 ? (comparison.beforeIs === 'baseline' ? 'Before' : 'First') : 'Latest'}, {dayLabel(photo)}
                     </Text>
                   </View>
                 </TouchableOpacity>

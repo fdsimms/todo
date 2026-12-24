@@ -15,7 +15,7 @@ import { previousSets } from './workoutSession';
  */
 export interface LastTimeGym {
   name: string;
-  /** When that workout started, for "Last time · Nov 10". */
+  /** When that workout started, for "Last time (Nov 10)". */
   at: string;
 }
 

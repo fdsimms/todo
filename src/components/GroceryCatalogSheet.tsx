@@ -53,6 +53,8 @@ import { BUTTON_LABEL } from '../copy/shared';
 import { TextField } from './TextField';
 import { HoverTouchable } from './HoverTouchable';
 import { useResetOnOpen } from '../hooks/useResetOnOpen';
+import { FactRow } from './FactLines';
+import { factLines } from '../utils/factLines';
 
 const CHECKBOX_SIZE = 22;
 
@@ -350,13 +352,16 @@ export function GroceryCatalogSheet({ visible, onClose }: Props) {
           </View>
           <View style={styles.body}>
             <Text style={styles.name} numberOfLines={1}>{item.name}</Text>
-            <Text style={styles.meta} numberOfLines={1}>
-              {item.aisle}
-              {!!otherNames && ` · ${otherNames}`}
-              {item.purchaseCount > 0 && ` · bought ${item.purchaseCount}×`}
-              {!!usual && ` · ${usual.name}`}
-              {!!priceContext && ` · ${priceContext}`}
-            </Text>
+            <FactRow
+              style={styles.meta}
+              facts={factLines([
+                item.aisle,
+                otherNames,
+                item.purchaseCount > 0 && `Bought ${item.purchaseCount} ${item.purchaseCount === 1 ? 'time' : 'times'}`,
+                usual && `Usually ${usual.name}`,
+                priceContext,
+              ])}
+            />
           </View>
           {priceMinor !== null && (
             <View style={styles.pricePill}>

@@ -59,28 +59,29 @@ import { haptics } from '../utils/haptics';
 import { confirmDelete } from '../utils/confirmDelete';
 import { animateLayout } from '../utils/layoutAnimation';
 import { formatHHMM } from '../utils/dateUtils';
-import { anchorLabel, formatOffsetLabel, getDirectBrokenRefItemIds, findMissingRefs, describeMissingRefs, describePlaceholderTokens, placeItemAtDrop } from '../utils/templateUtils';
+import { formatOffsetWithAnchor, getDirectBrokenRefItemIds, findMissingRefs, describeMissingRefs, describePlaceholderTokens, placeItemAtDrop } from '../utils/templateUtils';
 import { describeConditionAnswers, liveConditions } from '../utils/templateQuestions';
 import type { TaskTemplate, TemplateItem } from '../types';
 import { BUTTON_LABEL } from '../copy/shared';
 import { LazySheet } from '../components/LazySheet';
 import { RotatingChevron } from '../components/RotatingChevron';
 import { HoverTouchable } from '../components/HoverTouchable';
+import { FactLines } from '../components/FactLines';
+import { factLines } from '../utils/factLines';
 
 type RootStackParamList = {
   TemplateDetail: { templateId: string };
 };
 
-/** "Due same day · shows 1 day before · from start date · morning" hint under an item row. The anchor is named once at the end rather than repeated per offset. */
-function itemHint(item: TemplateItem, away = false): string | null {
-  const lower = (s: string) => s.toLowerCase();
+/** What's under an item row, one per line: "Due on start date", "Shows 1 day before start date", "Morning". */
+function itemHint(item: TemplateItem, away = false): string[] {
+  const offset = (days: number) => formatOffsetWithAnchor(days, item.anchor, away).toLowerCase();
   const parts: string[] = [];
-  if (item.dueOffsetDays !== null) parts.push(`Due ${lower(formatOffsetLabel(item.dueOffsetDays))}`);
-  if (item.deferOffsetDays !== null) parts.push(`shows ${lower(formatOffsetLabel(item.deferOffsetDays))}`);
-  if (item.deadlineOffsetDays !== null) parts.push(`deadline ${lower(formatOffsetLabel(item.deadlineOffsetDays))}${item.deadlineTime ? ` at ${formatHHMM(item.deadlineTime)}` : ''}`);
-  if (parts.length > 0) parts.push(`from ${anchorLabel(item.anchor, away).toLowerCase()}`);
+  if (item.dueOffsetDays !== null) parts.push(`Due ${offset(item.dueOffsetDays)}`);
+  if (item.deferOffsetDays !== null) parts.push(`Shows ${offset(item.deferOffsetDays)}`);
+  if (item.deadlineOffsetDays !== null) parts.push(`Deadline ${offset(item.deadlineOffsetDays)}${item.deadlineTime ? ` at ${formatHHMM(item.deadlineTime)}` : ''}`);
   if (item.timeSegments.length > 0) parts.push(item.timeSegments.join(', '));
-  return parts.length > 0 ? parts.join(' · ') : null;
+  return factLines(parts);
 }
 
 // The add button, naming what a release right now would do.
@@ -669,7 +670,7 @@ const TemplateItemRow = React.memo(function TemplateItemRow({
   onToggleSelect, onOpenRefTemplate, onOpenItem, onDelete, onSwipeSelect, onReplace,
 }: {
   item: TemplateItem;
-  hint: string | null;
+  hint: string[];
   categoryEmoji: string | null;
   /** Sentence naming the categories/tags this item still points at that are gone, or null if it's fine. */
   missingRefsLabel: string | null;
@@ -774,7 +775,7 @@ const TemplateItemRow = React.memo(function TemplateItemRow({
           <>
             {/* Two lines, since a spelled-out switch can't fit one and the title is what this row is for. */}
             <Text style={styles.itemTitle} numberOfLines={2}>{readableTitle}</Text>
-            {hint && <Text style={styles.itemHintText} numberOfLines={1}>{hint}</Text>}
+            <FactLines style={styles.itemHintText} facts={hint} />
             {/* Takes the category line's place rather than sitting beside it:
                 the missing name is already quoted in this sentence, so showing
                 it twice would just be the same string with two verdicts. */}

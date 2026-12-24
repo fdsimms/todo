@@ -362,7 +362,7 @@ function countIn(ids: readonly string[], within: ReadonlySet<string>): number {
 }
 
 /**
- * The coverage line under a store's name. Null when there's nothing on the
+ * The coverage under a store's name, one fact per line. Null when there's nothing on the
  * list to cover — a row reading "0 of 0 items" is noise, not information.
  *
  * Every phrasing here is about the record rather than the shop: "none seen
@@ -370,8 +370,8 @@ function countIn(ids: readonly string[], within: ReadonlySet<string>): number {
  * on your list" would be the app announcing a stock check it never ran.
  *
  * The exception, again, is the user's own claim: "2 they don't have" is the one
- * clause here that states an absence, and it can say so flatly because it's
- * quoting the person reading it. It comes last and stays its own clause —
+ * fact here that states an absence, and it can say so flatly because it's
+ * quoting the person reading it. It comes after the count and stays on its own line —
  * two counts of two different kinds.
  */
 export function describeShopCoverage(entry: ShopCoverage, total: number): string | null {
@@ -392,13 +392,13 @@ export function describeShopCoverage(entry: ShopCoverage, total: number): string
 
   const parts = [head];
   if (absent > 0) parts.push(`${absent} they don’t have`);
-  // The range gets its own clause rather than swelling the count in front of
-  // it, for the reason the absent clause already has one: it is a different
+  // The range gets its own line rather than swelling the count in front of
+  // it, for the reason the absent count already has one: it is a different
   // kind of fact. A count is about your list, and this is about the shop, so
   // it says what the store sells rather than how much of today it misses.
   const range = describeShopAisles(entry.shop);
-  if (range) parts.push(`only ${range}`);
-  return parts.join(' · ');
+  if (range) parts.push(`Only ${range}`);
+  return parts.join('\n');
 }
 
 /**

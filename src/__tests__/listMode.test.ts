@@ -96,9 +96,9 @@ describe('isOpenEnded', () => {
 
 describe('listCountNote', () => {
   it('counts items, adding checked ones only when there are some', () => {
-    expect(listCountNote(7, 1)).toBe('7 items · 1 checked');
+    expect(listCountNote(7, 1)).toBe('7 of 8 items left');
     expect(listCountNote(1, 0)).toBe('1 item');
-    expect(listCountNote(0, 3)).toBe('0 items · 3 checked');
+    expect(listCountNote(0, 3)).toBe('3 items, all checked');
     expect(listCountNote(0, 0)).toBe('No items yet');
   });
 });

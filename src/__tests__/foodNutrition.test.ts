@@ -424,18 +424,18 @@ describe('describePanelFigures', () => {
     expect(describePanelFigures(
       panel({ basis: 'perServing', servingText: '2 cookies', amounts: { satFatG: 2.5, sugarG: 11 } }),
       ['satFatG', 'sugarG'],
-    )).toBe('Per serving (2 cookies): Saturated fat 2.5g · Total sugars 11g');
+    )).toEqual(['Per serving (2 cookies)', 'Saturated fat 2.5g', 'Total sugars 11g']);
   });
 
   it('scales a per-100g panel to its stated serving, and says when one is not stated', () => {
     expect(describePanelFigures(
       panel({ servingGrams: 30, servingText: '1 bar (30g)', amounts: { satFatG: 10 } }),
       ['satFatG', 'addedSugarG'],
-    )).toBe('Per serving (1 bar (30g)): Saturated fat 3g · Added sugars not stated');
+    )).toEqual(['Per serving (1 bar (30g))', 'Saturated fat 3g', 'Added sugars not stated']);
   });
 
   it('stays per 100g with no serving to scale to, and says nothing with nothing asked', () => {
-    expect(describePanelFigures(panel({ amounts: { satFatG: 10 } }), ['satFatG'])).toBe('Per 100g: Saturated fat 10g');
+    expect(describePanelFigures(panel({ amounts: { satFatG: 10 } }), ['satFatG'])).toEqual(['Per 100g', 'Saturated fat 10g']);
     expect(describePanelFigures(panel({}), [])).toBeNull();
     expect(describePanelFigures(null, ['satFatG'])).toBeNull();
   });

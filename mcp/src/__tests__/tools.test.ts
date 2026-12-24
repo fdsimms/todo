@@ -1083,10 +1083,10 @@ describe('listMedicationLogs', () => {
     const result = listMedicationLogs(
       stubReplica({
         medicationLogs: () => [dose({ id: 'd1', name: 'Ibuprofen', amount: 400, unit: 'mg', asNeeded: true })],
-        medicationSummary: () => 'Ibuprofen · 400 mg · as needed',
+        medicationSummary: () => 'Ibuprofen 400 mg as needed',
       })
     );
-    expect(result.logs[0].summary).toBe('Ibuprofen · 400 mg · as needed');
+    expect(result.logs[0].summary).toBe('Ibuprofen 400 mg as needed');
     expect(result.logs[0]).toMatchObject({ amount: 400, unit: 'mg', asNeeded: true });
   });
 

@@ -299,7 +299,7 @@ export function alarmSubtitle(alarm: Alarm, now: Date, weekStartsOn: 0 | 1 = 0):
     else if (!alarm.enabled || next.getTime() - now.getTime() < DAY_MS) parts.push('Once');
     else parts.push('Tomorrow');
   }
-  return parts.join(' · ');
+  return parts.join(', ');
 }
 
 /** What the alarm's own alert says. */
@@ -315,7 +315,7 @@ export function alarmAlertTitle(alarm: Pick<Alarm, 'label'>): string {
 export function alarmMissionLine(alarm: Pick<Alarm, 'mission' | 'missionGaveUp' | 'missionDoneAt'>, now: Date): string | null {
   if (!alarm.mission) return null;
   const what = describeMission(alarm.mission);
-  return missionGaveUpRecently(alarm, now) ? `${what} · gave up` : what;
+  return missionGaveUpRecently(alarm, now) ? `${what} (gave up)` : what;
 }
 
 /** Whether the last mission ended with Give up within the day before `now`. */

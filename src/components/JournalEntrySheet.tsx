@@ -282,7 +282,7 @@ export function JournalEntrySheet({ visible, kind, editing = null, dictateOnOpen
   const goal = kind === 'journal' ? wordGoal : null;
   const wordsLine = goal === null
     ? formatWordCount(entryWords)
-    : `${dayWords.toLocaleString('en-US')} of ${goal.toLocaleString('en-US')} words${dayWords >= goal ? ' · Goal reached' : ''}`;
+    : `${dayWords.toLocaleString('en-US')} of ${goal.toLocaleString('en-US')} words${dayWords >= goal ? ' (goal reached)' : ''}`;
 
   const prompts = useMemo(() => journalPromptList(customPrompts), [customPrompts]);
   const metaChanged = !!editing && (

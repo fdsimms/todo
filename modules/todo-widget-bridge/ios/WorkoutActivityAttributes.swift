@@ -30,7 +30,7 @@ struct WorkoutActivityAttributes: ActivityAttributes {
         var key: String             // the JS payload, JSON-encoded: what "changed" is judged on
         var phase: String           // "set" | "rest"
         var title: String           // the exercise, or "Rest". Pre-truncated JS-side
-        var subtitle: String        // "Set 3 of 4 · 82.5 kg × 8" / "Next: Barbell bench press, set 3 of 4"
+        var subtitle: String        // "Set 3 of 4: 82.5 kg × 8" / "Next: Barbell bench press, set 3 of 4"
         var compact: String         // the compact island's text during a set ("3 / 4"); empty shows a clock
         var restStartedAt: Date?    // while resting
         var restEndsAt: Date?       // while resting; also the activity's stale date

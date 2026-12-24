@@ -154,9 +154,9 @@ export function isDishLogged(entry: MealPlanEntry, logged: readonly FoodLogEntry
  * Null when nothing is logged there, so a caller can spread it into a line and
  * have an unlogged meal read exactly as it did before this existed.
  *
- * No separator inside it: the caption it joins already puts a ` · ` in front,
- * and a second one turned "Dinner · serrano, steamed rice · Logged · 640 cal"
- * into four things to read where there are three.
+ * One phrase rather than two facts: it sits beside the slot and the dish's
+ * choices ("Dinner", "serrano, steamed rice"), and splitting it would make four
+ * things to read where there are three.
  *
  * The figure is the *slot's* total rather than one entry's, and deliberately
  * carries no "≈": it is a sum of what was recorded, not an estimate of what was

@@ -39,7 +39,7 @@ export function WorkoutHeartRateCard({ read, max }: Props) {
   const summary = heartRateSummary(read);
   const rows = zoneRows(read, max);
   const basis = zoneBasisLine(read, max);
-  // Wide enough for "Zone 5 · 168–186" at the size text is drawn at.
+  // Wide enough for "Zone 5 (168–186)" at the size text is drawn at.
   const labelWidth = Math.round(118 * textScale);
   const minutesWidth = Math.round(48 * textScale);
 

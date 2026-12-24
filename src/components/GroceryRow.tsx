@@ -125,13 +125,13 @@ interface Props {
    */
   storeMarker?: string;
   /**
-   * The substitute named in `storeMarker`'s "· or margarine" clause, present
+   * The substitute named in `storeMarker`'s "try margarine" clause, present
    * only when `storeMarker` is an `unavailable` marker carrying one (see
    * TripMarker.substitute). Its presence is what makes the caption itself
    * tappable — every other marker stays inert text.
    */
   swapSubstituteId?: string;
-  /** Tap the "· or margarine" clause: swap this item for that substitute. */
+  /** Tap the "try margarine" clause: swap this item for that substitute. */
   onSwapForSubstitute?: (itemId: string, subItemId: string) => void;
   /**
    * Set only on the row a swap just landed on, and cleared by the screen a

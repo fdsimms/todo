@@ -22,6 +22,7 @@ import { useSheetSubject } from '../hooks/useSheetSubject';
 import { BUTTON_LABEL } from '../copy/shared';
 import { TextField } from './TextField';
 import { useGroceryWhileOpen } from '../hooks/useGroceryWhileOpen';
+import { FactRow } from './FactLines';
 
 /** What a catalog list reads as before the sheet has ever been opened (see `useGroceryWhileOpen`). */
 const NO_ROWS: never[] = [];
@@ -116,14 +117,14 @@ export function MergeItemSheet({ visible, itemId, initialPickedId, onClose, onMe
   // What's at stake for this row, named rather than left implicit — the same
   // "names the parents first" discipline TemplateEditor's delete confirm
   // uses before a merge that can't be undone.
-  const describeRow = (row: GroceryItem): string => {
+  const describeRow = (row: GroceryItem): string[] => {
     const parts: string[] = [];
     if (row.purchaseCount > 0) {
       parts.push(`${row.purchaseCount} ${row.purchaseCount === 1 ? 'purchase' : 'purchases'}`);
     }
     const usedIn = recipesUsingIngredient(row.nameKey, recipes).length;
     if (usedIn > 0) parts.push(`${usedIn} ${usedIn === 1 ? 'recipe' : 'recipes'}`);
-    return parts.length > 0 ? parts.join(' · ') : 'No purchases yet';
+    return parts.length > 0 ? parts : ['No purchases yet'];
   };
 
   const confirmKeep = (survivor: GroceryItem, loser: GroceryItem) => {
@@ -184,7 +185,7 @@ export function MergeItemSheet({ visible, itemId, initialPickedId, onClose, onMe
               >
                 <View style={styles.keepBody}>
                   <Text style={styles.keepName} numberOfLines={1}>{row.name}</Text>
-                  <Text style={styles.keepMeta} numberOfLines={1}>{describeRow(row)}</Text>
+                  <FactRow style={styles.keepMeta} facts={describeRow(row)} />
                 </View>
                 <Text style={styles.keepAction}>Keep</Text>
               </TouchableOpacity>

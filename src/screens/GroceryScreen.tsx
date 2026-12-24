@@ -749,7 +749,7 @@ export function GroceryScreen() {
       ].map(i => ({ id: i.id, name: i.name, quantity: i.quantity })),
     [groupedWhole]
   );
-  // "≈ $47.30 · 9 of 14 priced", or null while nothing on the list has a price.
+  // "≈ $47.30" and "9 of 14 priced", or null while nothing on the list has a price.
   // describeListEstimate owns the wording, including the rule that a partial
   // total may never be rendered without saying how partial it is.
   const estimate = useMemo(
@@ -1163,7 +1163,7 @@ export function GroceryScreen() {
     setSubstitutesForId(id);
   }, []);
 
-  // "Not at Safeway · or margarine", tapped — see storeMarkers above and
+  // "Try margarine", tapped — see storeMarkers above and
   // GroceryRow's tap-to-swap.
   const handleSwapForSubstitute = useCallback(
     (id: string, subId: string) => {

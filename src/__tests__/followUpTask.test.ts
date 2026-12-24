@@ -258,7 +258,7 @@ describe('describeFollowUpTaskDraft', () => {
   it('names one or two things', () => {
     expect(describeFollowUpTaskDraft({ ...empty, category: 'Home' }, '🏠 Home', null)).toBe('🏠 Home');
     expect(describeFollowUpTaskDraft({ ...empty, category: 'Home', priority: 3 }, '🏠 Home', null))
-      .toBe('🏠 Home · High');
+      .toBe('🏠 Home\nHigh');
   });
 
   it('falls back to a count past two — a third name truncates mid-word on one line', () => {

@@ -295,7 +295,7 @@ function spokenMinutes(seconds: number): string {
 /** One row of the card, zone 5 first, as the mock draws them. */
 export interface ZoneRow {
   zone: number;
-  /** "Zone 2 · 112–130", or "Zone 5 · 168+" for the top zone, which is open at the top. */
+  /** "Zone 2 (112–130)", or "Zone 5 (168+)" for the top zone, which is open at the top. */
   label: string;
   minutes: string;
   /** What a screen reader says for the row: "Zone 2, 112 to 130 beats per minute, 15 minutes". */
@@ -321,7 +321,7 @@ export function zoneRows(read: WorkoutHeartRate, max: MaxHeartRate | null): Zone
       const spokenRange = z.high === null ? `${z.low} beats per minute and above` : `${z.low} to ${z.high} beats per minute`;
       return {
         zone: z.zone,
-        label: `Zone ${z.zone} · ${range}`,
+        label: `Zone ${z.zone} (${range})`,
         minutes,
         spoken: `Zone ${z.zone}, ${spokenRange}, ${spokenMinutes(seconds[i])}`,
         fraction: total > 0 ? seconds[i] / total : 0,

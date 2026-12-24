@@ -11,6 +11,7 @@ import {
   unitKey,
   type Quantity,
   type Rational,
+  MERGE_SEPARATOR,
 } from './quantity';
 
 /**
@@ -313,9 +314,6 @@ function stepDownUsVolume(amount: Rational, unit: string): { text: string; unit:
 // ---------------------------------------------------------------------------
 // Converting a quantity string
 // ---------------------------------------------------------------------------
-
-/** How mergeQuantities joins quantities it refused to add together. */
-const MERGE_SEPARATOR = ' · ';
 
 export interface ConvertedQuantity {
   /** What to render. Equal to the input, trimmed, whenever `converted` is false. */

@@ -287,7 +287,7 @@ describe('buildDeloadPlan', () => {
     it('reports a mid-chain step at the step\'s own cost, not the whole chain\'s', () => {
       // The sheet still lists a hard-blocked task so the day's total adds up;
       // charging the chain's full estimate to whichever step is showing made
-      // "Staying put · 1.5h" mean the routine, not the step you're on.
+      // "Staying put" and "1.5h" mean the routine, not the step you're on.
       const task = makeTask({
         id: 'a', estimatedMinutes: 90, chainEnabled: true, chainIndex: 1,
         chainItems: [

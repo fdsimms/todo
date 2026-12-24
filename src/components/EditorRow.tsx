@@ -12,7 +12,7 @@ import { HoverTouchable } from './HoverTouchable';
 interface Props {
   icon: string;
   label: string;
-  /** The current value — replaces the hint once something is set. */
+  /** The current value — replaces the hint once something is set. One of several facts holds one per line. */
   value?: string;
   /** One-liner explaining what the row does, shown while it has no value. */
   hint?: string;
@@ -49,7 +49,7 @@ export function EditorRow({ icon, label, value, hint, caption, expanded, onPress
       onPress={() => { haptics.tap(); onPress(); }}
       activeOpacity={interaction.activeOpacity}
       accessibilityRole="button"
-      accessibilityLabel={`${label}${value ? `: ${value}` : ''}${caption && value ? `. ${caption}` : ''}`}
+      accessibilityLabel={`${label}${value ? `: ${value.replace(/\n/g, ', ')}` : ''}${caption && value ? `. ${caption}` : ''}`}
       accessibilityState={expanded === undefined ? undefined : { expanded }}
     >
       <Ionicons name={icon as never} size={18} color={value ? colors.accent : colors.textSecondary} />
@@ -60,7 +60,7 @@ export function EditorRow({ icon, label, value, hint, caption, expanded, onPress
       </View>
       {value ? (
         <View style={styles.valueRow}>
-          <Text style={styles.value} numberOfLines={2}>{value}</Text>
+          <Text style={styles.value} numberOfLines={Math.max(2, value.split('\n').length)}>{value}</Text>
           {onClear && (
             <HoverTouchable
               activeOpacity={interaction.activeOpacity}

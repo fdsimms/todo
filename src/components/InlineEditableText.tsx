@@ -176,7 +176,7 @@ function makeStyles(colors: Colors) {
     // dashed underline in `separator`, which measured about 1.3:1 against the
     // card it sat on and so read as no cue at all: the import review list's
     // fields were indistinguishable from the static text between them
-    // ("4 · e.g. 45 min" is three of each), and an empty one was
+    // ("Serves 4 Takes e.g. 45 min" is three of each), and an empty one was
     // indistinguishable from prose. Same treatment the ingredient row's
     // quantity had already hand-rolled for itself as `qtyPill`.
     //

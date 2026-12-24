@@ -18,6 +18,8 @@ import { confirmDiscard } from '../utils/confirmDiscard';
 import type { MealSlot, SavedMealItem } from '../types';
 import { BUTTON_LABEL } from '../copy/shared';
 import { HoverTouchable } from './HoverTouchable';
+import { FactRow } from './FactLines';
+import { factLines } from '../utils/factLines';
 
 interface Props {
   visible: boolean;
@@ -145,10 +147,10 @@ export function NewSavedMealSheet({ visible, slot, at, onSave, onClose }: Props)
           {items.length > 0 && (
             <View style={styles.summary}>
               <Ionicons name="flame-outline" size={iconSize.sm} color={colors.textSecondary} />
-              <Text style={styles.summaryText}>
-                {items.length} {items.length === 1 ? 'food' : 'foods'}
-                {calories !== null ? ` · ${calories} cal` : ''}
-              </Text>
+              <FactRow
+                style={styles.summaryText}
+                facts={factLines([`${items.length} ${items.length === 1 ? 'food' : 'foods'}`, calories !== null && `${calories} cal`])}
+              />
             </View>
           )}
         </ScrollView>

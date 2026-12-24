@@ -1015,7 +1015,7 @@ export function RecipeCreateSheet({
                 maxLength={12}
                 numberOfLines={1}
               />
-              <Text style={styles.detailSep}>·</Text>
+              <Text style={[styles.detailSep, styles.detailNext]}>Takes</Text>
               <InlineEditableText
                 edits={edits}
                 editKey="details:minutes"
@@ -1332,11 +1332,12 @@ function makeStyles(colors: Colors) {
     detailFields: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs },
     // `text`, not `textSecondary`: every one of these sits on its own chip
     // now, and the chrome between them (`detailSep`) is what stays grey. It
-    // used to be the other way round — the static "·"/"min"/"Makes" were
+    // used to be the other way round — the static "Serves"/"min"/"Makes" were
     // tertiary and the editable values secondary, so the one run of text was
     // dimmest exactly where it was answerable.
     detailValue: { fontSize: font.sm, color: colors.text },
     detailSep: { fontSize: font.sm, color: colors.textTertiary },
+    detailNext: { marginLeft: spacing.sm },
     groupLabel: {
     ...sheetHead(colors),
     paddingHorizontal: spacing.md,

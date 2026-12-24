@@ -118,7 +118,7 @@ export function postponeOutcome(
   return 'unchanged';
 }
 
-/** pushed → one more · resolved → back to zero · unchanged → left alone. */
+/** pushed → one more, resolved → back to zero, unchanged → left alone. */
 export function nextPostponeCount(current: number, outcome: PostponeOutcome): number {
   if (outcome === 'pushed') return current + 1;
   if (outcome === 'resolved') return 0;

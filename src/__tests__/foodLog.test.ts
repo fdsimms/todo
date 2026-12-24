@@ -711,21 +711,21 @@ describe('describeFoodLogEntry', () => {
     expect(describeFoodLogEntry(entry({
       quantity: '2 slices',
       nutrition: panel({ source: 'fdc', amounts: { calorieKcal: 260 } }),
-    }))).toBe('2 slices · 260 cal · from a database');
+    }))).toEqual(['2 slices', '260 cal', 'From a database']);
   });
 
   it('marks an estimate as one, since that decides what it may be taken for', () => {
     expect(describeFoodLogEntry(entry({
       quantity: '1 serving',
       nutrition: panel({ source: 'estimated', amounts: { calorieKcal: 300 } }),
-    }))).toContain('estimated');
+    }))).toContain('Estimated');
   });
 
   it('does not mark a label as an estimate', () => {
     const described = describeFoodLogEntry(entry({
       nutrition: panel({ source: 'openFoodFacts', amounts: { calorieKcal: 300 } }),
     }));
-    expect(described.includes('estimated')).toBe(false);
+    expect(described).not.toContain('Estimated');
   });
 
   // The row is the only place these four can be told apart, so naming one of
@@ -736,10 +736,10 @@ describe('describeFoodLogEntry', () => {
       quantity: '1 cup',
       nutrition: panel({ source, amounts: { calorieKcal: 300 } }),
     }));
-    expect(described('openFoodFacts')).toContain('from the label');
-    expect(described('fdc')).toContain('from a database');
-    expect(described('manual')).toContain('typed in');
-    expect(described('estimated')).toContain('estimated');
+    expect(described('openFoodFacts')).toContain('From the label');
+    expect(described('fdc')).toContain('From a database');
+    expect(described('manual')).toContain('Typed in');
+    expect(described('estimated')).toContain('Estimated');
   });
 
   it('takes the words a row would rather show in place of the stored ones', () => {
@@ -747,8 +747,8 @@ describe('describeFoodLogEntry', () => {
       quantity: '1.89 L',
       nutrition: panel({ source: 'manual', amounts: { waterMl: 1893 } }),
     });
-    expect(describeFoodLogEntry(water, '64 fl oz')).toBe('64 fl oz');
-    expect(describeFoodLogEntry(water)).toBe('1.89 L');
+    expect(describeFoodLogEntry(water, '64 fl oz')).toEqual(['64 fl oz']);
+    expect(describeFoodLogEntry(water)).toEqual(['1.89 L']);
   });
 
   it('names no provenance for a nutrient logged on its own, such as a task\'s sodium', () => {
@@ -758,7 +758,7 @@ describe('describeFoodLogEntry', () => {
       quantity: '1200 mg',
       nutrition: panel({ source: 'manual', amounts: { sodiumMg: 1200 } }),
     });
-    expect(describeFoodLogEntry(sodium)).toBe('1200 mg');
+    expect(describeFoodLogEntry(sodium)).toEqual(['1200 mg']);
   });
 });
 

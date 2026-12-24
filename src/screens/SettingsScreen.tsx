@@ -31,6 +31,8 @@ import { settingsSummaries } from '../utils/settingsSummary';
 import { searchableSettingsEntries } from '../utils/settingsActiveRows';
 import { useFilterField } from '../hooks/useFilterField';
 import { hiddenResultsNote } from '../utils/simpleMode';
+import { FactRow } from '../components/FactLines';
+import { factLines } from '../utils/factLines';
 
 /**
  * How the Groceries & meals line names the unit setting. Null for `asWritten`,
@@ -155,14 +157,14 @@ export function SettingsScreen() {
         activeOpacity={interaction.activeOpacity}
         accessibilityRole="button"
         accessibilityLabel={group.title}
-        accessibilityHint={summaries[group.id]}
+        accessibilityHint={summaries[group.id].join(', ')}
       >
         <View style={[styles.tile, { backgroundColor: tint + '22' }]}>
           <Ionicons name={group.icon as never} size={18} color={tint} />
         </View>
         <View style={styles.groupText}>
           <Text style={styles.groupTitle}>{group.title}</Text>
-          <Text style={styles.groupSummary} numberOfLines={2}>{summaries[group.id]}</Text>
+          <FactRow style={styles.groupSummary} facts={summaries[group.id]} />
         </View>
         <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} />
       </TouchableOpacity>
@@ -256,12 +258,11 @@ export function SettingsScreen() {
                         style={styles.resultLabel}
                         highlightStyle={styles.highlight}
                       />
-                      <Text style={styles.groupSummary}>
-                        {hit.matchedVia
-                          // Say why a row nobody typed the name of is here.
-                          ? `${hit.entry.section} · matches “${hit.matchedVia}”`
-                          : hit.entry.section}
-                      </Text>
+                      <FactRow
+                        style={styles.groupSummary}
+                        // The second says why a row nobody typed the name of is here.
+                        facts={factLines([hit.entry.section, hit.matchedVia && `Matches “${hit.matchedVia}”`])}
+                      />
                     </View>
                     <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} />
                   </TouchableOpacity>

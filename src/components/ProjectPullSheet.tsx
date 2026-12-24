@@ -39,6 +39,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BUTTON_LABEL } from '../copy/shared';
 import { overlayDock } from '../utils/frameWidth';
 import { HoverTouchable } from './HoverTouchable';
+import { FactLines } from './FactLines';
+import { factLines } from '../utils/factLines';
 
 interface Props {
   visible: boolean;
@@ -380,10 +382,10 @@ export function ProjectPullSheet({ visible, scopeProjectIds, landOnDayKey, onOpe
           <Text style={[styles.rowTitle, !checked && styles.rowTitleUnchecked]} numberOfLines={1}>
             {displayTitleFor(task)}
           </Text>
-          <Text style={styles.rowSub} numberOfLines={1}>
-            <Text style={styles.rowDest}>{dayLabel}</Text>
-            {dest.reason ? ` · ${dest.reason}` : ''}
-          </Text>
+          <FactLines
+            style={styles.rowSub}
+            facts={[{ text: dayLabel, style: styles.rowDest }, ...factLines([dest.reason])]}
+          />
         </View>
         {p.candidates.length > 1 && (
           <HoverTouchable
@@ -436,10 +438,10 @@ export function ProjectPullSheet({ visible, scopeProjectIds, landOnDayKey, onOpe
           <Text style={[styles.rowTitle, !checked && styles.rowTitleUnchecked]} numberOfLines={1}>
             {displayTitleFor(task)}
           </Text>
-          <Text style={styles.rowSub} numberOfLines={1}>
-            <Text style={styles.rowDest}>{dayLabel}</Text>
-            {dest.reason ? ` · ${dest.reason}` : ''}
-          </Text>
+          <FactLines
+            style={styles.rowSub}
+            facts={[{ text: dayLabel, style: styles.rowDest }, ...factLines([dest.reason])]}
+          />
         </View>
         {scheduleButton(p, task, dayLabel)}
       </TouchableOpacity>

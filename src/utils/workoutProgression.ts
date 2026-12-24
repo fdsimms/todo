@@ -16,6 +16,7 @@ import { kgToUnit, unitToKg, type WeightUnit } from './weightLog';
 import { formatWeightNumber, weightFromDisplay, weightToDisplay } from './workoutData';
 import { barKgFor, effectivePlateInventory, isPlateLoaded, plateLoad, warmupRamp } from './plateMath';
 import { rackAbove, rackBelow, snapToRack } from './dumbbellRack';
+import { joinAnd } from './joinWords';
 
 /**
  * The next session's targets for one exercise, proposed from what was lifted
@@ -431,12 +432,6 @@ function workingWeight(sets: readonly WorkoutSet[], target: number | null): numb
   const end = loaded[loaded.length - 1].weightKg!;
   if (end >= top) return top;
   return loaded.some(s => s.weightKg! > end && (s.reps ?? 0) >= target) ? top : end;
-}
-
-/** "8", "8 and 7", "8, 7 and 6". */
-export function joinAnd(parts: readonly string[]): string {
-  if (parts.length <= 1) return parts[0] ?? '';
-  return `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
 }
 
 const repsList = (sets: readonly WorkoutSet[]) => joinAnd(sets.map(s => String(s.reps ?? 0)));

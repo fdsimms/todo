@@ -557,15 +557,15 @@ export function FocusSetupSheet({ visible, tasks, allTasks, pinnedSeed, reachOut
                 <Text style={[styles.rowSub, styles.rowStack]} numberOfLines={1}>{stackCaption}</Text>
               )}
               {count !== null && (
-                <Text style={styles.rowSub} numberOfLines={1}>{stackCaption !== null ? ` · ${count}` : count}</Text>
+                <Text style={styles.rowSub} numberOfLines={1}>{count}</Text>
               )}
               {reason !== null && (
                 <Text style={[styles.rowSub, styles.rowReason]} numberOfLines={1}>
-                  {count !== null || stackCaption !== null ? ` · ${reason}` : reason}
+                  {reason}
                 </Text>
               )}
               <Text style={styles.rowSub} numberOfLines={1}>
-                {count !== null || reason !== null || stackCaption !== null ? ` · ${time}` : time}
+                {time}
               </Text>
             </View>
           </View>
@@ -627,8 +627,8 @@ export function FocusSetupSheet({ visible, tasks, allTasks, pinnedSeed, reachOut
     const counted = members.filter(t => selectedIds.has(t.id));
     const minutes = counted.reduce((sum, t) => sum + plannedTaskMinutes(t, planOptions).minutes, 0);
     const tally = state === 'all'
-      ? `${members.length} tasks · ${formatDuration(minutes)}`
-      : `${counted.length} of ${members.length} · ${formatDuration(minutes)}`;
+      ? `${members.length} tasks (${formatDuration(minutes)})`
+      : `${counted.length} of ${members.length} (${formatDuration(minutes)})`;
 
     return (
       <View style={[styles.tray, first && styles.trayFirst, last && styles.trayLast]}>
@@ -679,8 +679,8 @@ export function FocusSetupSheet({ visible, tasks, allTasks, pinnedSeed, reachOut
         <View style={styles.card}>
           <View style={styles.header}>
             <Text style={styles.sheetTitle}>
-              {seedLabel === 'pinned' ? 'Focus session · Pinned'
-                : seedLabel === 'reachOut' ? 'Focus session · Reach out'
+              {seedLabel === 'pinned' ? 'Focus session: Pinned'
+                : seedLabel === 'reachOut' ? 'Focus session: Reach out'
                 : 'Focus session'}
             </Text>
             <View style={styles.headerRight}>
@@ -967,7 +967,7 @@ export function FocusSetupSheet({ visible, tasks, allTasks, pinnedSeed, reachOut
             <Text style={[styles.confirmBtnText, selected.length === 0 && styles.confirmBtnTextDisabled]}>
               {selected.length === 0
                 ? 'Nothing selected'
-                : `Start ${selected.length} task${selected.length === 1 ? '' : 's'} · ${formatDuration(totals.totalMinutes)}`}
+                : `Start ${selected.length} task${selected.length === 1 ? '' : 's'} (${formatDuration(totals.totalMinutes)})`}
             </Text>
           </HoverTouchable>
         </View>
@@ -1113,7 +1113,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   rowContent: { flex: 1, gap: 1 },
   rowTitle: { color: colors.text, fontSize: font.md, lineHeight: lineHeight.md },
   rowTitleUnchecked: { color: colors.textSecondary },
-  rowSubLine: { flexDirection: 'row', alignItems: 'center' },
+  rowSubLine: { flexDirection: 'row', alignItems: 'center', gap: spacing.smd },
   rowSub: { color: colors.textTertiary, fontSize: font.xs },
   rowReason: { flexShrink: 1 },
   rowStack: { flexShrink: 1, color: colors.textSecondary, fontWeight: fontWeight.semibold },

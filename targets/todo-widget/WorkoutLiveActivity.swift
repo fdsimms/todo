@@ -13,7 +13,7 @@ import SwiftUI
 // restarted; see WorkoutActivityAttributes.swift). The attributes hold only the
 // session and when it started, which the clock during a set counts from.
 //
-// Three states. `set`: the exercise, "Set 3 of 4 · 82.5 kg × 8", the time
+// Three states. `set`: the exercise, "Set 3 of 4: 82.5 kg × 8", the time
 // since the workout started, and Done set. `rest`: "Rest", what is next, a
 // countdown, +30 s and Skip rest. And "Rest is over", which is no phase of its
 // own: it is the rest once `context.isStale` flips at the rest's end (the stale

@@ -149,7 +149,7 @@ describe('describeGeneratedTaskSettings', () => {
       'Groceries',
       { priority: 2, difficulty: null, effort: null, showStreak: null, vacationPause: null, excludeFromSuggestions: null },
       extras({ tags: ['cooking'], timeSegments: ['evening'], deliverableKind: 'yesno' }),
-    )).toBe('Groceries · Medium · #cooking · Evening · Asks on completion');
+    )).toBe('Groceries\nMedium\n#cooking\nEvening\nAsks on completion');
   });
 });
 

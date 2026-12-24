@@ -228,7 +228,7 @@ export function SleepTimesChart({ dayKeys, nights, use24Hour, onScrubChange }: T
               pointerEvents="none"
             >
               <Text style={styles.tooltipText}>
-                {format(dayKeyToDate(scrubbedNight.dayKey), 'MMM d')} · {formatSleepDuration(scrubbedNight.mainMinutes)}
+                {format(dayKeyToDate(scrubbedNight.dayKey), 'MMM d')}: {formatSleepDuration(scrubbedNight.mainMinutes)}
               </Text>
               <Text style={styles.tooltipDetail}>
                 {formatClockMinutes(clockOf(scrubbedNight.asleepAt), use24Hour)} to {formatClockMinutes(clockOf(scrubbedNight.wokeAt), use24Hour)}
@@ -349,7 +349,7 @@ export function SleepHoursChart({ dayKeys, nights, goalMinutes, onScrubChange }:
               pointerEvents="none"
             >
               <Text style={styles.tooltipText}>
-                {format(dayKeyToDate(night.dayKey), 'MMM d')} · {formatSleepDuration(night.minutes)}
+                {format(dayKeyToDate(night.dayKey), 'MMM d')}: {formatSleepDuration(night.minutes)}
               </Text>
             </View>
           );

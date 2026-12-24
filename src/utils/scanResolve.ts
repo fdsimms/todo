@@ -194,9 +194,6 @@ export function nameFromScanFor(
   return name === shopperNameFor(scan.label, scan.brand);
 }
 
-/** Separates the maker from the product in the review row's source line. */
-const BRAND_SEPARATOR = ' · ';
-
 /**
  * The source's own words for the review row: the product name, with the brand
  * in front of it when the name doesn't already say who makes it.
@@ -209,7 +206,7 @@ const BRAND_SEPARATOR = ' · ';
  * **The prefix is conditional, and that is the whole function.** Half of these
  * names lead with the maker already ("Great Value 2% Reduced Fat Milk"), and
  * `shopperNameFor` strips exactly that prefix off the name above — so pasting
- * the brand back on unconditionally would print "Great Value · Great Value 2%
+ * the brand back on unconditionally would print "Great Value Great Value 2%
  * Reduced Fat Milk" under a row whose entire point is checking the words
  * against the box in your hand.
  */
@@ -219,7 +216,7 @@ export function sourceLabelFor(label: string, brand: string | null): string {
   if (!maker) return words;
   if (!words) return maker;
   if (words.toLowerCase().startsWith(maker.toLowerCase())) return words;
-  return `${maker}${BRAND_SEPARATOR}${words}`;
+  return `${maker} ${words}`;
 }
 
 /**

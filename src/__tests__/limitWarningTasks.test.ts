@@ -42,9 +42,9 @@ describe('limitWarningTitle', () => {
 
   it('names the limit, then the day so far once anything states it', () => {
     expect(limitWarningTitle(reading(0))).toBe('Stay under 35g sugar');
-    expect(limitWarningTitle(reading(28.04))).toBe('Stay under 35g sugar · 28g so far');
+    expect(limitWarningTitle(reading(28.04))).toBe('Stay under 35g sugar (28g so far)');
     expect(limitWarningTitle({ key: 'cholesterolMg', total: 1250, target: 300, status: 'over' }))
-      .toBe('Stay under 300mg cholesterol · 1,250mg so far');
+      .toBe('Stay under 300mg cholesterol (1,250mg so far)');
   });
 });
 

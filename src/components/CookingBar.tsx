@@ -20,7 +20,7 @@ import { useScreenFooterStore } from '../store/useScreenFooterStore';
 import { GlassLayer, glassSupported } from './GlassLayer';
 
 /**
- * "Cooking Chili · 4:12" (or "Prepping Chili"), floating just above the tab bar on every screen while a
+ * "Cooking Chili 4:12" (or "Prepping Chili"), floating just above the tab bar on every screen while a
  * recipe's cook or prep timer is running — the one way back into Cook Mode once
  * RecipeDetailScreen is left behind. A shopping trip gets `ActiveTripBanner`
  * on the four kitchen screens because there's always a kitchen screen to

@@ -485,13 +485,13 @@ describe('describePendingImport', () => {
         { recurrenceType: 'daily', recurrenceInterval: 1, recurrenceFromCompletion: true },
         NOW
       )
-    ).toBe('Daily · after completion');
+    ).toBe('Daily after completion');
     expect(
       describePendingImport(
         { recurrenceType: 'daily', recurrenceInterval: 1, recurrenceCount: 5 },
         NOW
       )
-    ).toBe('Daily · 5×');
+    ).toBe('Daily 5 times');
     expect(
       describePendingImport(
         {
@@ -501,7 +501,7 @@ describe('describePendingImport', () => {
         },
         NOW
       )
-    ).toBe('Daily · until Dec 25');
+    ).toBe('Daily until Dec 25');
   });
 
   it('mentions a reminder', () => {
@@ -513,7 +513,7 @@ describe('describePendingImport', () => {
         },
         NOW
       )
-    ).toBe('Tomorrow · reminder');
+    ).toBe('Tomorrow with a reminder');
   });
 });
 

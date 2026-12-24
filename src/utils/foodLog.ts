@@ -11,6 +11,7 @@ import { panelGramsFor, stateAmountHint, stateUnitLabel, takesStateAmount } from
 import { gramsForLine, hasKnownDensity, panelMultiplier, portionsWithServing } from './ingredientGrams';
 import { formatQuantityAmount, inflectUnit, parseQuantity, rationalToNumber } from './quantity';
 import { measureParsedQuantity, unitBase } from './unitConvert';
+import { capitalize } from './capitalize';
 
 /** Opens the Food log. Every generated task about food points here. */
 export const FOOD_LOG_LINK_URL = 'dundundun://foodlog';
@@ -1189,7 +1190,7 @@ export function describeFoodLogEntry(
   entry: FoodLogEntry,
   quantity: string = entry.quantity,
   drinkGrams: number = US_STANDARD_DRINK_G,
-): string {
+): string[] {
   const calories = entry.nutrition.amounts.calorieKcal;
   const parts: string[] = [];
   if (quantity.trim()) parts.push(quantity.trim());
@@ -1201,8 +1202,8 @@ export function describeFoodLogEntry(
   // asked, and "typed in" read as a claim about how this row got here: a glass
   // logged from a task, a stepper press or a bottle all land in the same row,
   // and the row can't tell them apart.
-  if (!isNutrientOnlyEntry(entry)) parts.push(SOURCE_WORDS[entry.nutrition.source]);
-  return parts.join(' · ');
+  if (!isNutrientOnlyEntry(entry)) parts.push(capitalize(SOURCE_WORDS[entry.nutrition.source]));
+  return parts;
 }
 
 /** What reopening an entry puts back in the entry sheet's amount field. */

@@ -302,7 +302,7 @@ describe('logging since an instant', () => {
 describe('an entry summary', () => {
   it('leads with the mood, then names the symptoms', () => {
     expect(moodLogSummary(log({ mood: 4, symptoms: [{ name: 'Headache', severity: 1 }] })))
-      .toBe('Good · Headache');
+      .toBe('Good. Headache');
   });
 
   it('names the context tags after the symptoms', () => {
@@ -310,7 +310,7 @@ describe('an entry summary', () => {
       mood: 4,
       symptoms: [{ name: 'Headache', severity: 1 }],
       contextTags: ['Vacation'],
-    }))).toBe('Good · Headache · Vacation');
+    }))).toBe('Good. Headache. Vacation');
   });
 
   it('falls back to the note for an entry that is only a note', () => {

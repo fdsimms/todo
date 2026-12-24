@@ -89,12 +89,12 @@ describe('describeRing', () => {
 describe('ringsSummaryLine', () => {
   it("mirrors Fitness's line", () => {
     const rings = parseActivitySummary(summary())!;
-    expect(ringsSummaryLine(rings)).toBe('312/500 cal · 18/30 min · 7/12 hr');
+    expect(ringsSummaryLine(rings)).toBe('312/500 cal, 18/30 min and 7/12 hr');
   });
 
   it('leaves a ring at zero out, as a zero step count is left out', () => {
     const rings = parseActivitySummary(summary({ exerciseMinutes: 0 }))!;
-    expect(ringsSummaryLine(rings)).toBe('312/500 cal · 7/12 hr');
+    expect(ringsSummaryLine(rings)).toBe('312/500 cal and 7/12 hr');
   });
 
   it('says nothing when every ring is still at zero', () => {

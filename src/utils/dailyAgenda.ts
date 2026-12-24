@@ -192,8 +192,8 @@ export function agendaBody(counts: AgendaCounts, use24Hour = false): string | nu
   // with no task on it is still a day worth a morning summary.
   if (counts.meetings) parts.push(meetingsPhrase(counts.meetings, use24Hour, false));
   // Dinner and birthdays are names rather than counts, so they get lines of
-  // their own under the counts instead of more fragments between the dots.
-  const lines = parts.length > 0 ? [parts.join(' · ')] : [];
+  // their own under the counts.
+  const lines = parts.length > 0 ? [joinList(parts)] : [];
   lines.push(...extraLines(counts));
   return lines.length > 0 ? lines.join('\n') : null;
 }
@@ -207,7 +207,7 @@ export function agendaBody(counts: AgendaCounts, use24Hour = false): string | nu
  * you see, and a list of two things read out with no "and" between them sounds
  * like the sentence was cut off.
  */
-function joinSpoken(parts: string[]): string {
+function joinList(parts: string[]): string {
   if (parts.length === 1) return parts[0];
   if (parts.length === 2) return `${parts[0]} and ${parts[1]}`;
   return `${parts.slice(0, -1).join(', ')}, and ${parts[parts.length - 1]}`;
@@ -223,11 +223,11 @@ function joinSpoken(parts: string[]): string {
  *
  * It is a rewrite rather than the same string spoken, and that was the thing
  * worth checking before assuming otherwise. The written body is
- * `3 due · 2 carried over · 1 deadline`: three fragments a person scans in a
+ * `3 due, 2 carried over, and 1 deadline`: three fragments a person scans in a
  * notification, separated by a mark that exists only on a screen. Read out,
  * the separator is either silence or the words "middle dot", and "three due"
  * with no noun is not a sentence anybody says. So this one names what is being
- * counted, joins with "and" (see `joinSpoken`), and ends with a full stop so
+ * counted, joins with "and" (see `joinList`), and ends with a full stop so
  * the synthesiser's own intonation falls at the end instead of trailing.
  *
  * "carried over" gains "from earlier" for the same reason: on screen it sits
@@ -251,11 +251,11 @@ export function agendaSpokenBody(counts: AgendaCounts, use24Hour = false): strin
   }
   if (counts.meetings) parts.push(meetingsPhrase(counts.meetings, use24Hour, true));
   const sentences: string[] = [];
-  if (parts.length > 0) sentences.push(`Today: ${joinSpoken(parts)}.`);
-  if (counts.dinners && counts.dinners.length > 0) sentences.push(`Dinner is ${joinSpoken(counts.dinners)}.`);
+  if (parts.length > 0) sentences.push(`Today: ${joinList(parts)}.`);
+  if (counts.dinners && counts.dinners.length > 0) sentences.push(`Dinner is ${joinList(counts.dinners)}.`);
   const names = counts.birthdays ?? [];
   if (names.length === 1) sentences.push(`It’s ${names[0]}’s birthday.`);
-  else if (names.length > 1) sentences.push(`${joinSpoken(names)} have birthdays.`);
+  else if (names.length > 1) sentences.push(`${joinList(names)} have birthdays.`);
   return sentences.length > 0 ? sentences.join(' ') : null;
 }
 

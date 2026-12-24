@@ -124,6 +124,7 @@ import { activeGoalPlan, describeGoalPace, savingsBalance, spendingBalance, spen
 import { getLogicalToday } from '../utils/dateUtils';
 import { useClockTimeToken } from '../hooks/useClockTimeToken';
 import { HoverTouchable } from '../components/HoverTouchable';
+import { FactRow } from '../components/FactLines';
 
 /**
  * Coins and rewards — the screen for `src/utils/rewards.ts`.
@@ -1485,8 +1486,7 @@ export function RewardsScreen() {
               >
                 <View style={styles.historyText}>
                   <Text style={styles.historyLabel}>{entry.label || kindLabel(entry)}</Text>
-                  {/* Kind and time are a short byline; the savings share is its own fact. */}
-                  <Text style={styles.historyMeta}>{`${kindLabel(entry)} · ${format(parseISO(entry.at), `MMM d, ${timeToken}`)}`}</Text>
+                  <FactRow style={styles.historyMeta} facts={[kindLabel(entry), format(parseISO(entry.at), `MMM d, ${timeToken}`)]} />
                   {savedNote(entry) !== null && <Text style={styles.historyMeta}>{savedNote(entry)}</Text>}
                 </View>
                 <View style={styles.amountRow}>

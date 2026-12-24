@@ -797,7 +797,7 @@ struct CalendarWidgetEntryView: View {
                     lineLink(line, day: tomorrow, palette: palette)
                 }
             } else if let next = tomorrow?.lines.first {
-                Text("Tomorrow · \(next.title), \(timeText(next.start))")
+                Text("Tomorrow: \(next.title) at \(timeText(next.start))")
                     .font(.system(size: 11.5))
                     .foregroundColor(palette.textTertiary)
                     .lineLimit(2)
@@ -977,11 +977,13 @@ struct CalendarCardView: View {
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundColor(palette.text)
                     .lineLimit(1)
-                Text(subtitle)
-                    .font(.system(size: 11.5))
-                    .foregroundColor(palette.textSecondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.85)
+                HStack(spacing: 8) {
+                    ForEach(facts, id: \.self) { Text($0) }
+                }
+                .font(.system(size: 11.5))
+                .foregroundColor(palette.textSecondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
             }
             Spacer(minLength: 0)
             if line.videoCall && showsVideo {
@@ -1005,9 +1007,9 @@ struct CalendarCardView: View {
     }
 
     /// "1 – 2 PM", then the location or a task's category. A video call is the glyph, or "Video call" where there is no room for it.
-    private var subtitle: String {
+    private var facts: [String] {
         let detail = line.videoCall && showsVideo ? nil : line.detail
-        return [spanText(line), detail].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
+        return [spanText(line), detail].compactMap { $0 }.filter { !$0.isEmpty }
     }
 }
 

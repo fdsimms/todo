@@ -1159,11 +1159,11 @@ const LogbookRow = React.memo(function LogbookRow({
                 different about this row, but a Logbook is read as a list of
                 things that happened and "missed" is the one entry whose
                 meaning inverts — it has to survive being skimmed. */}
-            {missed && <Text style={styles.missedTag}>· Missed</Text>}
-            {doneByOther && <Text style={styles.missedTag}>· Done by someone else</Text>}
+            {missed && <Text style={styles.missedTag}>Missed</Text>}
+            {doneByOther && <Text style={styles.missedTag}>Done by someone else</Text>}
             {task.targetCount !== null && (
               <Text style={styles.taskTime} numberOfLines={1}>
-                · {formatQuotaProgress(task.progressCount, task.targetCount, task.targetUnit)}
+                {formatQuotaProgress(task.progressCount, task.targetCount, task.targetUnit)}
               </Text>
             )}
             {categoryLabel && (
@@ -1187,11 +1187,11 @@ const LogbookRow = React.memo(function LogbookRow({
               </HoverTouchable>
             )}
             {task.actualMinutes != null && (
-              <Text style={styles.taskTime}>· {formatDuration(task.actualMinutes)}</Text>
+              <Text style={styles.taskTime}>{formatDuration(task.actualMinutes)}</Text>
             )}
             {/* Shrinks and truncates: the row is one fixed-height line. */}
             {eventContext && (
-              <Text style={[styles.taskTime, styles.eventContext]} numberOfLines={1}>· {eventContext}</Text>
+              <Text style={[styles.taskTime, styles.eventContext]} numberOfLines={1}>{eventContext}</Text>
             )}
             {/* What was decided, in the row's own meta line rather than a line
                 of its own — these rows are a fixed height for
@@ -1202,9 +1202,9 @@ const LogbookRow = React.memo(function LogbookRow({
                 the Logbook to read back. It shrinks where the others don't, so
                 a long answer truncates instead of shoving them off the row.
 
-                A tinted pill rather than one more "· value" in the line — the
+                A tinted pill rather than one more plain value in the line — the
                 tint alone is what stops the answer reading as a second
-                timestamp, which "9:14 AM · Sat 12 Sep" plainly did. No "?" in
+                timestamp, which "9:14 AM  Sat 12 Sep" plainly did. No "?" in
                 it (#1735): a question mark on a decision that's already been
                 made reads as the decision still being open, the opposite of
                 what a tinted "here's what you decided" pill is for.
@@ -1322,7 +1322,7 @@ const KitchenRow = React.memo(function KitchenRow({
               that isn't already on the recipe, and the reason recipeScale is a
               fact about the meal rather than about the dish. Silent at 1×,
               which is nearly every row. */}
-          {scale && <Text style={styles.taskTime}>· {scale}</Text>}
+          {scale && <Text style={styles.taskTime}>{scale}</Text>}
         </View>
       </View>
       {event.recipeId && (
@@ -1508,7 +1508,7 @@ const makeStyles = (colors: Colors, metrics: ReturnType<typeof logbookMetrics>) 
   metaRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: spacing.sm,
     marginTop: spacing.xxs,
   },
   categoryChip: {

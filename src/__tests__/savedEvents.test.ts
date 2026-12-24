@@ -153,7 +153,7 @@ describe('parseSavedEvents', () => {
 });
 
 it('describes the length and the place', () => {
-  expect(describeSavedEvent({ durationMinutes: 60, location: 'Eastside Eye Care' })).toBe('1 hr · Eastside Eye Care');
+  expect(describeSavedEvent({ durationMinutes: 60, location: 'Eastside Eye Care' })).toBe('1 hr at Eastside Eye Care');
   expect(describeSavedEvent({ durationMinutes: 90, location: null })).toBe('1 hr 30 min');
   expect(describeSavedEvent({ durationMinutes: null, location: null })).toBe('All day');
 });

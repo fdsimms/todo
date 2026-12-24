@@ -1699,7 +1699,8 @@ export async function scheduleStepAlarm(timer: StepTimer): Promise<void> {
   if (isAlarmKitAvailable()) {
     // AlarmKit's alert carries one line, so it has to say both which dish and
     // which step on its own.
-    const label = [title, isRepeatingTimer(timer) ? what : timer.stepLabel, count].filter(Boolean).join(' · ');
+    const step = isRepeatingTimer(timer) ? what : timer.stepLabel;
+    const label = `${title}${step ? `: ${step}` : ''}${count ? ` (${count})` : ''}`;
     await scheduleNativeAlarm(stepTimerAlarmUuid(timer.id), triggerDate, label);
     return;
   }

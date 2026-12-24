@@ -130,26 +130,26 @@ describe('describePending', () => {
 describe('summarizeEstimate', () => {
   it('lists the headline figures it was given', () => {
     expect(summarizeEstimate(estimate({ calorieKcal: 1180.4, proteinG: 41, carbsG: 120, fatG: 58 })))
-      .toBe('1,180 cal · 41 g protein · 120 g carbs · 58 g fat');
+      .toBe('1,180 cal, 41 g protein, 120 g carbs, 58 g fat');
   });
 
   it('leaves out a figure the model did not state rather than showing zero', () => {
-    expect(summarizeEstimate(estimate({ calorieKcal: 300, fatG: 12 }))).toBe('300 cal · 12 g fat');
+    expect(summarizeEstimate(estimate({ calorieKcal: 300, fatG: 12 }))).toBe('300 cal, 12 g fat');
   });
 
   it('keeps a stated zero', () => {
-    expect(summarizeEstimate(estimate({ calorieKcal: 5, fatG: 0 }))).toBe('5 cal · 0 g fat');
+    expect(summarizeEstimate(estimate({ calorieKcal: 5, fatG: 0 }))).toBe('5 cal, 0 g fat');
   });
 });
 
 describe('splitEstimateSummary', () => {
   it('sets the calories apart from the macros', () => {
     expect(splitEstimateSummary(estimate({ calorieKcal: 320, proteinG: 4, carbsG: 12, fatG: 0 })))
-      .toEqual({ calories: '320 cal', rest: '4 g protein · 12 g carbs · 0 g fat' });
+      .toEqual({ calories: '320 cal', rest: ['4 g protein', '12 g carbs', '0 g fat'] });
   });
 
   it('returns null calories when none were stated, and no rest when only calories were', () => {
-    expect(splitEstimateSummary(estimate({ fatG: 12 }))).toEqual({ calories: null, rest: '12 g fat' });
-    expect(splitEstimateSummary(estimate({ calorieKcal: 90 }))).toEqual({ calories: '90 cal', rest: '' });
+    expect(splitEstimateSummary(estimate({ fatG: 12 }))).toEqual({ calories: null, rest: ['12 g fat'] });
+    expect(splitEstimateSummary(estimate({ calorieKcal: 90 }))).toEqual({ calories: '90 cal', rest: [] });
   });
 });

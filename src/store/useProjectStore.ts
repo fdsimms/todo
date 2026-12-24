@@ -324,7 +324,7 @@ function answeredAt(task: Task): string {
  *
  * This is deliberately the same two lines `formatDeadlineDate` runs, because
  * the two render side by side on the project card: with the old comparison the
- * card read "Past window · Today" from noon onwards, one field giving two
+ * card read "Past window" beside "Today" from noon onwards, one field giving two
  * answers. Matching the formatter is what makes that impossible rather than
  * merely unlikely.
  */

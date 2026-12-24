@@ -353,19 +353,19 @@ describe('eventTaskContextLabel', () => {
 
   it('names the event and when it is', () => {
     const e = event({ title: 'Interview with Acme' });
-    expect(eventTaskContextLabel(taskFor(e), [e], day, time)).toBe('Interview with Acme · D20 T14');
+    expect(eventTaskContextLabel(taskFor(e), [e], day, time)).toBe('D20 T14: Interview with Acme');
   });
 
   it('leaves the time off an all-day event', () => {
     const e = event({ title: 'Conference', allDay: true });
-    expect(eventTaskContextLabel(taskFor(e), [e], day, time)).toBe('Conference · D20');
+    expect(eventTaskContextLabel(taskFor(e), [e], day, time)).toBe('D20: Conference');
   });
 
   // Recurring instances share one id, so the start is what picks the right one.
   it('picks the occurrence, not just the event id', () => {
     const first = event({ title: 'Standup', start: localIso('2026-09-20T09:00') });
     const second = event({ title: 'Standup', start: localIso('2026-09-27T09:00') });
-    expect(eventTaskContextLabel(taskFor(second), [first, second], day, time)).toBe('Standup · D27 T9');
+    expect(eventTaskContextLabel(taskFor(second), [first, second], day, time)).toBe('D27 T9: Standup');
   });
 
   // The event has left the window, so the day is all the key can vouch for.
@@ -472,21 +472,21 @@ describe('defaultEventRules', () => {
 
 describe('describeEventRule', () => {
   it('reads the rule back as a sentence', () => {
-    expect(describeEventRule(rule({ leadDays: 0 }))).toBe('“flight” · same day');
-    expect(describeEventRule(rule({ leadDays: 1 }))).toBe('“flight” · 1 day before');
-    expect(describeEventRule(rule({ leadDays: 3 }))).toBe('“flight” · 3 days before');
+    expect(describeEventRule(rule({ leadDays: 0 }))).toBe('Same day as “flight”');
+    expect(describeEventRule(rule({ leadDays: 1 }))).toBe('1 day before “flight”');
+    expect(describeEventRule(rule({ leadDays: 3 }))).toBe('3 days before “flight”');
   });
 
   it('says so when a rule has no cue yet', () => {
-    expect(describeEventRule(rule({ matches: [] }))).toBe('“anything” · same day');
+    expect(describeEventRule(rule({ matches: [] }))).toBe('Same day as “anything”');
   });
 
   it('joins several keywords with "or"', () => {
-    expect(describeEventRule(rule({ matches: ['flight'], leadDays: 0 }))).toBe('“flight” · same day');
+    expect(describeEventRule(rule({ matches: ['flight'], leadDays: 0 }))).toBe('Same day as “flight”');
     expect(describeEventRule(rule({ matches: ['flight', 'layover'] })))
-      .toBe('“flight” or “layover” · same day');
+      .toBe('Same day as “flight” or “layover”');
     expect(describeEventRule(rule({ matches: ['flight', 'layover', 'airport'] })))
-      .toBe('“flight”, “layover” or “airport” · same day');
+      .toBe('Same day as “flight”, “layover” or “airport”');
   });
 });
 
@@ -701,7 +701,7 @@ describe('rules tied to leaving (beforeLeaving)', () => {
     const r = tied();
     expect(r.beforeLeaving).toBe(true);
     expect(r.leadDays).toBe(0);
-    expect(describeEventRule(r)).toBe('“Optometrist” · before leaving');
+    expect(describeEventRule(r)).toBe('Before leaving for “Optometrist”');
   });
 
   it('writes nothing for a rule that is not tied, and drops it on a follow-up', () => {
@@ -822,9 +822,9 @@ describe('follow-up rule storage and wording', () => {
   });
 
   it('describes the timing', () => {
-    expect(describeEventRule(rule({ afterEvent: true }))).toBe('“flight” · after it ends');
+    expect(describeEventRule(rule({ afterEvent: true }))).toBe('After “flight” ends');
     expect(describeEventRule(rule({ afterEvent: true, skipIfUpcoming: true })))
-      .toBe('“flight” · after it ends, unless another is booked');
+      .toBe('After “flight” ends, unless another is booked');
   });
 
   it('reads the wide window only while an enabled follow-up rule needs it', () => {

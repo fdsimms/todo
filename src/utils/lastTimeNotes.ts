@@ -18,7 +18,7 @@ export interface LastTimeNote {
 }
 
 export interface LastTimeNotes {
-  /** When the newest of the sets was done, for "Last time · Oct 12". */
+  /** When the newest of the sets was done, for "Last time (Oct 12)". */
   at: string;
   notes: LastTimeNote[];
 }

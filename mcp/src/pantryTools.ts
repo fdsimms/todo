@@ -95,7 +95,7 @@ export interface ListPantryInput {
 }
 
 export interface ListPantryResult {
-  /** The app's one-line summary ("6 things in the pantry · 2 to use up"). Empty for an empty kitchen. */
+  /** The app's one-line summary ("6 things in the pantry", "2 to use up"). Empty for an empty kitchen. */
   summary: string;
   matched: number;
   entries: SerializedPantryEntry[];

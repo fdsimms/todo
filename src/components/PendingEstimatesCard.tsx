@@ -14,6 +14,7 @@ import { useClockTimeToken } from '../hooks/useClockTimeToken';
 import { HelpText } from './HelpText';
 import { InlineAction } from './InlineAction';
 import { PendingEstimateEditSheet } from './PendingEstimateEditSheet';
+import { FactLines } from './FactLines';
 
 /**
  * Meals described with no connection, on the Food log screen.
@@ -119,11 +120,10 @@ export function PendingEstimatesCard({ onRefine }: Props) {
             const { calories, rest } = splitEstimateSummary(row.estimate);
             return (
               <>
-                <Text style={styles.figures}>
+                <View style={styles.figures}>
                   {calories !== null && <Text style={styles.calories}>{calories}</Text>}
-                  {calories !== null && rest ? '  ' : ''}
-                  {rest ? <Text style={styles.macros}>{rest}</Text> : null}
-                </Text>
+                  <FactLines style={styles.macros} facts={rest} />
+                </View>
                 <Text style={styles.note}>
                   {`${row.estimate.quantity}. ${describeEstimate(row.estimate)}`}
                 </Text>

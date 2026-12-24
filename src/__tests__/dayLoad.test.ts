@@ -532,43 +532,43 @@ describe('describeDayLoad', () => {
   }
 
   it('says nothing about a day with nothing to report', () => {
-    expect(describeDayLoad(loadFor())).toBe('');
-    expect(describeDayLoad(undefined)).toBe('');
+    expect(describeDayLoad(loadFor())).toEqual([]);
+    expect(describeDayLoad(undefined)).toEqual([]);
   });
 
   it('states a total when every counted row is estimated', () => {
-    expect(describeDayLoad(loadFor({ taskCount: 2, taskMinutes: 150 }))).toBe('~2.5h');
+    expect(describeDayLoad(loadFor({ taskCount: 2, taskMinutes: 150 }))).toEqual(['~2.5h']);
   });
 
   it('states a floor when some counted row is not', () => {
-    expect(describeDayLoad(loadFor({ taskCount: 3, taskMinutes: 150, unestimated: 1 }))).toBe('at least 2.5h');
+    expect(describeDayLoad(loadFor({ taskCount: 3, taskMinutes: 150, unestimated: 1 }))).toEqual(['at least 2.5h']);
   });
 
   it('prices nothing at all when no counted row carries an estimate', () => {
-    expect(describeDayLoad(loadFor({ taskCount: 3, unestimated: 3, rankedMinutes: 90 }))).toBe('');
+    expect(describeDayLoad(loadFor({ taskCount: 3, unestimated: 3, rankedMinutes: 90 }))).toEqual([]);
   });
 
   it('drops a partial floor too small to describe the day', () => {
     // Four things to do, two minutes of them priced: "at least 2m" reads as an
     // empty day, and the count above it has already said more.
-    expect(describeDayLoad(loadFor({ taskCount: 4, taskMinutes: 2, unestimated: 2 }))).toBe('');
-    expect(describeDayLoad(loadFor({ taskCount: 4, taskMinutes: 30, unestimated: 2 }))).toBe('at least 30m');
+    expect(describeDayLoad(loadFor({ taskCount: 4, taskMinutes: 2, unestimated: 2 }))).toEqual([]);
+    expect(describeDayLoad(loadFor({ taskCount: 4, taskMinutes: 30, unestimated: 2 }))).toEqual(['at least 30m']);
   });
 
   it('keeps a small total when it is the whole day', () => {
-    expect(describeDayLoad(loadFor({ taskCount: 2, taskMinutes: 2 }))).toBe('~2m');
+    expect(describeDayLoad(loadFor({ taskCount: 2, taskMinutes: 2 }))).toEqual(['~2m']);
   });
 
   it('says a day is busy all day when an all-day event took it', () => {
-    expect(describeDayLoad(loadFor({ busyKnown: true, busyAllDay: true }))).toBe('busy all day');
+    expect(describeDayLoad(loadFor({ busyKnown: true, busyAllDay: true }))).toEqual(['busy all day']);
   });
 
   it('keeps meeting time in its own clause', () => {
     expect(describeDayLoad(loadFor({ taskCount: 1, taskMinutes: 60, busyKnown: true, busyMinutes: 120 })))
-      .toBe('~1h · 2h of events');
+      .toEqual(['~1h', '2h of events']);
   });
 
   it('never prices an occurrence that has no row', () => {
-    expect(describeDayLoad(loadFor({ projected: 4, rankedMinutes: 240 }))).toBe('');
+    expect(describeDayLoad(loadFor({ projected: 4, rankedMinutes: 240 }))).toEqual([]);
   });
 });

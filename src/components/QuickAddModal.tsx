@@ -149,6 +149,8 @@ import { BUTTON_LABEL } from '../copy/shared';
 import { overlayCard } from '../utils/frameWidth';
 import { HoverTouchable } from './HoverTouchable';
 import { landingDuration } from '../utils/linkLanding';
+import { FactRow } from './FactLines';
+import { joinAnd } from '../utils/joinWords';
 
 /** How long a draft left by tapping outside quick add waits to be picked up. */
 const QUICK_ADD_KEEP_DRAFT_MS = 10 * 60 * 1000;
@@ -235,7 +237,7 @@ interface ToolChipDescriptor {
   dotColor?: string;
   /** Long free text (a URL, an address) that has to give way rather than wrap. */
   truncate?: boolean;
-  /** A value that is meant to be read whole ("Weekly · after done"), so the chip may outgrow the usual half-row cap. */
+  /** A value that is meant to be read whole ("Weekly after done"), so the chip may outgrow the usual half-row cap. */
   wide?: boolean;
   /** Set only by chips that don't just toggle `panel`. */
   onPress?: () => void;
@@ -896,7 +898,7 @@ export const QuickAddModal = React.memo(function QuickAddModal({
   }, [projectId, visible]);
 
   /**
-   * "“expense” → Work · #receipts" — the word that fired, and what it filled
+   * "“expense” → Work and #receipts" — the word that fired, and what it filled
    * in. Only names a field the rule *still* holds: the reconcile effect above
    * leaves a field alone the moment the user overrides it by hand (picking a
    * different category from the chip, say), so a rule's own guess can go
@@ -924,12 +926,10 @@ export const QuickAddModal = React.memo(function QuickAddModal({
       projects.find(p => p.id === stillSet.projectId)?.title ?? null,
       stillSet.linkUrl ? linkLabel(stillSet.linkUrl, savedLinks.saved) : null,
     );
-    if (!targets) return null;
+    if (targets.length === 0) return null;
     const word = ruleFill.matched[0].match.keyword;
-    // An arrow rather than the "·" describeTitleRuleTargets uses between its
-    // own parts: those are a flat list (category · project · tag), but the
-    // word causes the targets, and a dot doesn't say that.
-    return `“${word}” → ${targets}`;
+    // An arrow: the word causes the targets.
+    return `“${word}” → ${joinAnd(targets)}`;
   }, [ruleFill, categories, projects, category, projectId, priority, effort, linkUrl, tags]);
 
   // Natural-language scheduling: detect a trailing date/recurrence phrase in
@@ -1272,10 +1272,10 @@ export const QuickAddModal = React.memo(function QuickAddModal({
   );
   // Each suggestion's line of what it brings, keyed by the task it comes from.
   const suggestionMeta = useMemo(() => {
-    const out = new Map<string, string | null>();
+    const out = new Map<string, string[]>();
     for (const s of suggestions) {
       const source = tasks.find(t => t.id === s.taskId);
-      out.set(s.taskId, source ? describeAgainFields(againFields(source)) : null);
+      out.set(s.taskId, source ? describeAgainFields(againFields(source)) : []);
     }
     return out;
   }, [suggestions, tasks]);
@@ -2542,7 +2542,7 @@ export const QuickAddModal = React.memo(function QuickAddModal({
       // completion; the chip it turns into says the same, or "Weekly" reads as
       // a fixed schedule once applied.
       value: recurrenceType !== 'none'
-        ? [RECURRENCE_LABELS[recurrenceType], scheduleHint({ recurrenceType, recurrenceFromCompletion })].filter(Boolean).join(' · ')
+        ? [RECURRENCE_LABELS[recurrenceType], scheduleHint({ recurrenceType, recurrenceFromCompletion })].filter(Boolean).join(' ')
         : null,
       wide: scheduleHint({ recurrenceType, recurrenceFromCompletion }) !== null,
     },
@@ -2878,7 +2878,7 @@ export const QuickAddModal = React.memo(function QuickAddModal({
                   onPress={() => applySuggestion(s)}
                   activeOpacity={interaction.activeOpacity}
                   accessibilityRole="button"
-                  accessibilityLabel={`Use previous task: ${s.title}${suggestionMeta.get(s.taskId) ? `, with ${suggestionMeta.get(s.taskId)}` : ''}`}
+                  accessibilityLabel={`Use previous task: ${s.title}${suggestionMeta.get(s.taskId)?.length ? `, with ${joinAnd(suggestionMeta.get(s.taskId)!)}` : ''}`}
                 >
                   <Ionicons name="time-outline" size={15} color={colors.textSecondary} />
                   <View style={styles.suggestionBody}>
@@ -2890,9 +2890,7 @@ export const QuickAddModal = React.memo(function QuickAddModal({
                       numberOfLines={1}
                     />
                     {/* What picking it fills in, said before it's picked. */}
-                    {!!suggestionMeta.get(s.taskId) && (
-                      <Text style={styles.suggestionMeta} numberOfLines={1}>{suggestionMeta.get(s.taskId)}</Text>
-                    )}
+                    <FactRow style={styles.suggestionMeta} facts={suggestionMeta.get(s.taskId) ?? []} />
                   </View>
                 </TouchableOpacity>
               ))}
@@ -2971,7 +2969,7 @@ export const QuickAddModal = React.memo(function QuickAddModal({
                     }
                     label={
 parsed
-                          ? `${describeSchedule(parsed.schedule, getLogicalNow(dayResetTime))}${remindsFromTitle(parsed) ? ' · Reminder' : ''}`
+                          ? `${describeSchedule(parsed.schedule, getLogicalNow(dayResetTime))}${remindsFromTitle(parsed) ? ' with a reminder' : ''}`
                           : categoryTagsParsed
                             ? categoryTagsLabel(categoryTagsParsed, categories)
                             : (titleSuggestionDescription?.label ?? '')

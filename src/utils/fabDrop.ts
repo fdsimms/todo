@@ -45,7 +45,7 @@ export interface ScheduleInfo {
   timeSegments: string[];
   windowStart: string | null;
   windowEnd: string | null;
-  /** The section's own display text ("Thursday", "Thursday · Morning") — named on the quick-add sheet's seed chip. */
+  /** The section's own display text ("Thursday", "Thursday, Morning") — named on the quick-add sheet's seed chip. */
   label: string;
 }
 

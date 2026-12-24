@@ -97,7 +97,7 @@ describe('pickTitleSuggestion', () => {
   it('carries an "until 4pm" into the avoid suggestion and its pill', () => {
     const s = pickTitleSuggestion("Don't eat until 4pm", base)!;
     expect(s.kind).toBe('avoid');
-    expect(describeTitleSuggestion(s, h => `@${h}`).label).toBe('Avoid this habit · clean at @16:00');
+    expect(describeTitleSuggestion(s, h => `@${h}`).label).toBe('Avoid this habit (clean at @16:00)');
     expect(describeTitleSuggestion(pickTitleSuggestion("Don't check Twitter", base)!, h => h).label).toBe('Avoid this habit');
   });
 
@@ -138,6 +138,6 @@ describe('suggestionMatch and describeTitleSuggestion', () => {
     const title = 'a -> b';
     const s = pickTitleSuggestion(title, base)!;
     expect(suggestionMatch(title, s).wholeLine).toBe(true);
-    expect(describeTitleSuggestion(s, h => h).label).toBe('Chain · 2 steps');
+    expect(describeTitleSuggestion(s, h => h).label).toBe('Chain of 2 steps');
   });
 });

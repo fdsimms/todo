@@ -833,7 +833,7 @@ export function ReceiptImportSheet({ visible, onClose, onApply, context }: Props
               the reading that put this row here. */}
           <Text style={styles.rowLabel} numberOfLines={1}>
             {match.line.label}
-            {!!match.line.quantity && ` · ${match.line.quantity}`}
+            {!!match.line.quantity && ` (${match.line.quantity})`}
           </Text>
           {/* First, because on an uncertain match it's the reason the row
               arrived ticked at all, and a caveat reads better after the thing
@@ -955,7 +955,7 @@ export function ReceiptImportSheet({ visible, onClose, onApply, context }: Props
                   <Text style={styles.rowTitle} numberOfLines={1}>{picked.name}</Text>
                   <Text style={styles.rowLabel} numberOfLines={1}>
                     {match.line.label}
-                    {!!match.line.quantity && ` · ${match.line.quantity}`}
+                    {!!match.line.quantity && ` (${match.line.quantity})`}
                   </Text>
                   <Text style={styles.rowRemembered}>
                     {shopId

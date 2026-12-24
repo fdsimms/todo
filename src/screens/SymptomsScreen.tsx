@@ -21,6 +21,7 @@ import { EmptyState } from '../components/EmptyState';
 import { usePullToSearch } from '../hooks/usePullToSearch';
 import { useListScrollToTop } from '../hooks/useListScrollToTop';
 import { ScrollToTopButton } from '../components/ScrollToTopButton';
+import { FactRow } from '../components/FactLines';
 
 const openMoodLog = () => { haptics.tap(); navigateToTab('Mood', { openLog: Date.now() }); };
 
@@ -86,10 +87,10 @@ export function SymptomsScreen() {
               >
                 <View style={styles.linkBody}>
                   <Text style={styles.linkLabel} numberOfLines={1}>{stat.name}</Text>
-                  <Text style={styles.linkMeta}>
-                    {stat.dayCount} {stat.dayCount === 1 ? 'day' : 'days'} · last on{' '}
-                    {format(dayKeyToDate(stat.lastDayKey), 'MMM d')}
-                  </Text>
+                  <FactRow
+                    style={styles.linkMeta}
+                    facts={[`${stat.dayCount} ${stat.dayCount === 1 ? 'day' : 'days'}`, `Last on ${format(dayKeyToDate(stat.lastDayKey), 'MMM d')}`]}
+                  />
                 </View>
                 <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} />
               </TouchableOpacity>

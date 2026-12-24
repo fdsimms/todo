@@ -55,6 +55,7 @@ import { UnlockLeaveOutSheet } from './UnlockLeaveOutSheet';
 import { UnlockWorkSheet } from './UnlockWorkSheet';
 import { LockedProgress, UnlockHead, unlockSubtitle } from './UnlockProgress';
 import { HoverTouchable } from './HoverTouchable';
+import { FactLines } from './FactLines';
 
 /**
  * The Rewards screen's Unlocks section: treats opened by the day's work
@@ -489,10 +490,14 @@ export function UnlocksSection({ tasks, entries, guardedByRewards }: Props) {
           />
         )}
         {status.kind === 'open' && !play.running && (
-          <Text style={[styles.status, styles.statusOk]}>
-            {`${Math.floor(status.share * 100)}% of today’s work done`}
-            {required.done.length > 0 ? ` · ${required.done.map(t => displayTitleFor(t)).join(', ')} done` : ''}
-          </Text>
+          <FactLines
+            style={[styles.status, styles.statusOk]}
+            numberOfLines={2}
+            facts={[
+              `${Math.floor(status.share * 100)}% of today’s work done`,
+              ...(required.done.length > 0 ? [`${required.done.map(t => displayTitleFor(t)).join(', ')} done`] : []),
+            ]}
+          />
         )}
 
         {open && unlock.pin && (
@@ -524,7 +529,7 @@ export function UnlocksSection({ tasks, entries, guardedByRewards }: Props) {
               {formatPlayClock(play.remainingMs ?? 0)}
             </Text>
             <Text style={styles.timerMeta}>
-              {`left of ${describePlayMinutes(Math.round((play.allowanceMs ?? 0) / 60_000))}${play.endsAt ? ` · ends ${format(play.endsAt, timeToken)}` : ''}`}
+              {`left of ${describePlayMinutes(Math.round((play.allowanceMs ?? 0) / 60_000))}${play.endsAt ? `, until ${format(play.endsAt, timeToken)}` : ''}`}
             </Text>
             <View style={styles.actionsCentered}>
               <InlineAction label="Stop" variant="neutral" onPress={() => { haptics.tap(); store.stopPlay(unlock.id); }} />

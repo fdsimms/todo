@@ -15,6 +15,7 @@ import { haptics } from '../utils/haptics';
 import { formatTimeOfDay } from '../utils/dateUtils';
 import { describeFastLength, fastElapsedMs, formatFastLengthShort, pastFasts } from '../utils/fasting';
 import { BUTTON_LABEL } from '../copy/shared';
+import { FactRow } from './FactLines';
 
 interface Props {
   visible: boolean;
@@ -64,9 +65,7 @@ export function FastHistorySheet({ visible, onEdit, onClose }: Props) {
                     >
                       <View style={styles.rowText}>
                         <Text style={styles.day} numberOfLines={1}>{format(start, 'EEE, MMM d')}</Text>
-                        <Text style={styles.detail} numberOfLines={1}>
-                          {`Started ${formatTimeOfDay(start)} · ${fast.goalHours}-hour goal`}
-                        </Text>
+                        <FactRow style={styles.detail} facts={[`Started ${formatTimeOfDay(start)}`, `${fast.goalHours}-hour goal`]} />
                       </View>
                       <Text style={styles.length}>{formatFastLengthShort(length)}</Text>
                     </TouchableOpacity>

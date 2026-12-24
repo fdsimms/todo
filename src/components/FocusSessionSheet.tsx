@@ -60,6 +60,8 @@ import { useActionMenu } from '../hooks/useActionMenu';
 import { BUTTON_LABEL } from '../copy/shared';
 import { openExternalUrl } from '../utils/openExternalUrl';
 import { HoverTouchable } from './HoverTouchable';
+import { FactRow } from './FactLines';
+import { factLines } from '../utils/factLines';
 
 /** How much time "+5 min" adds to a step that needs a little longer. */
 const EXTEND_MINUTES = 5;
@@ -551,7 +553,7 @@ export function FocusSessionSheet({ visible, onClose }: Props) {
           <Text style={styles.kicker}>
             {isRest
               ? (step.long ? 'Long break' : 'Break')
-              : `Working${step.partCount > 1 ? ` · part ${step.part} of ${step.partCount}` : ''}`}
+              : `Working${step.partCount > 1 ? ` (part ${step.part} of ${step.partCount})` : ''}`}
           </Text>
 
           <Text style={styles.stageTitle} numberOfLines={3}>
@@ -565,7 +567,7 @@ export function FocusSessionSheet({ visible, onClose }: Props) {
               accessibilityLabel={`${stackName}, task ${stack.position} of ${stack.total}`}
             >
               <Ionicons name="layers" size={iconSize.xs} color={colors.accentText} />
-              <Text style={styles.stackChipText} numberOfLines={1}>{`${stackName} · ${stack.position} of ${stack.total}`}</Text>
+              <Text style={styles.stackChipText} numberOfLines={1}>{`${stackName} (${stack.position} of ${stack.total})`}</Text>
               {stack.total <= STACK_BAR_MAX && (
                 <View style={styles.stackBar}>
                   {Array.from({ length: stack.total }, (_, k) => (
@@ -662,12 +664,12 @@ export function FocusSessionSheet({ visible, onClose }: Props) {
               <Text style={styles.clockCaption}>
                 {taskTimerReady
                   ? 'Time’s up'
-                  : `${quotaTask ? `per ${quotaTask.targetUnit ?? 'unit'}` : `of ${formatDuration(currentTask.timedMinutes!)}`}${taskTimerRunning ? '' : (taskTimerBegun ? ' · paused' : '')}`}
+                  : `${quotaTask ? `per ${quotaTask.targetUnit ?? 'unit'}` : `of ${formatDuration(currentTask.timedMinutes!)}`}${taskTimerRunning ? '' : (taskTimerBegun ? ' (paused)' : '')}`}
               </Text>
               <Text style={styles.clockCaption}>
                 {stepDone
                   ? `Session step: over ${formatDuration(step.minutes)}`
-                  : `Session step: ${formatStopwatch(remaining)} of ${formatDuration(step.minutes)}${running ? '' : ' · paused'}`}
+                  : `Session step: ${formatStopwatch(remaining)} of ${formatDuration(step.minutes)}${running ? '' : ' (paused)'}`}
               </Text>
             </>
           )}
@@ -678,8 +680,8 @@ export function FocusSessionSheet({ visible, onClose }: Props) {
               </Text>
               <Text style={styles.clockCaption}>
                 {stepDone
-                  ? `over ${formatDuration(step.minutes)}${running ? '' : ' · paused'}`
-                  : `of ${formatDuration(step.minutes)}${running ? '' : ' · paused'}`}
+                  ? `over ${formatDuration(step.minutes)}${running ? '' : ' (paused)'}`
+                  : `of ${formatDuration(step.minutes)}${running ? '' : ' (paused)'}`}
               </Text>
             </>
           )}
@@ -870,11 +872,14 @@ export function FocusSessionSheet({ visible, onClose }: Props) {
 
           <View style={styles.headerCenter}>
             <Text style={styles.headerTitle}>Focus</Text>
-            <Text style={styles.headerSub}>
-              {finished
-                ? 'Finished'
-                : `Step ${session.stepIndex + 1} of ${session.steps.length}${endsAt ? ` · ends ${formatTimeOfDay(endsAt)}` : ''}`}
-            </Text>
+            <FactRow
+              style={styles.headerSub}
+              rowStyle={styles.headerSubRow}
+              facts={finished ? ['Finished'] : factLines([
+                `Step ${session.stepIndex + 1} of ${session.steps.length}`,
+                endsAt && `Ends ${formatTimeOfDay(endsAt)}`,
+              ])}
+            />
             {coinsEarned !== null && !finished && (
               <View style={styles.coinRow} accessibilityLabel={`${formatCoins(coinsEarned)} earned this session`}>
                 <CoinIcon size={iconSize.sm} color={colors.warning} filled />
@@ -926,6 +931,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   coinText: { color: colors.textSecondary, fontSize: font.xs, fontVariant: ['tabular-nums'] },
   settingsBtn: { padding: spacing.xs },
   headerTitle: { color: colors.text, fontSize: font.md, fontWeight: fontWeight.semibold },
+  headerSubRow: { justifyContent: 'center' },
   headerSub: { color: colors.textTertiary, fontSize: font.xs, marginTop: 1 },
   scroll: { paddingHorizontal: spacing.md },
 

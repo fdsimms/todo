@@ -2238,7 +2238,7 @@ catch-up sweep. Its source id is the week's first day (the user's own
 
 For each nutrient the person marked Stay under (`nutritionLimits`),
 `reconcileLimitWarnings` keeps one negative task (`Task.polarity`): "Stay under
-35g sugar · 28g so far". Rules are in `src/utils/limitWarningTasks.ts`; the pass
+35g sugar (28g so far)". Rules are in `src/utils/limitWarningTasks.ts`; the pass
 is in `useTaskStore.ts`, run beside the snack one on the same triggers.
 
 - **A negative task, because a limit is a commitment not to do something.** It
@@ -2276,7 +2276,7 @@ is in `useTaskStore.ts`, run beside the snack one on the same triggers.
 
 The mirror of `limitWarning` for the targets that are a figure to reach (every
 target that isn't Stay under, water aside). `reconcileGoalTargets` keeps one task
-per goal for today: "Aim for 120g protein · 80g so far". Rules are in
+per goal for today: "Aim for 120g protein (80g so far)". Rules are in
 `src/utils/goalTargetTasks.ts`; the pass is in `useTaskStore.ts`, run beside the
 limit one.
 

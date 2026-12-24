@@ -126,7 +126,7 @@ export function ActivityRingsCard({ rings }: { rings: ActivityRings }) {
               <View style={[styles.dot, { backgroundColor: ringColor(id, colors) }]} />
               <View style={styles.legendText}>
                 <Text style={styles.ringLabel}>
-                  {RING_META[id].label}{isRingClosed(rings[id]) ? ' · closed' : ''}
+                  {RING_META[id].label}{isRingClosed(rings[id]) ? ' (closed)' : ''}
                 </Text>
                 <Text style={styles.ringFigure}>{describeRing(id, rings[id])}</Text>
               </View>

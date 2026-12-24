@@ -74,7 +74,7 @@ export function BlockOfferRulesSheet({ visible, onClose }: Props) {
         blockOfferTitle(groupName(customGroups, DEFAULT_GROUP_ID, groupsMeta), BLOCK_OFFER_MINUTES_DEFAULT),
         DEFAULT_GROUP_ID,
       )}
-      describeRule={rule => `${describeDuration(rule.minutes)} · ${describeOfferCoins(rule.coins)}`}
+      describeRule={rule => `${describeOfferCoins(rule.coins)} for ${describeDuration(rule.minutes)}`}
       rowNote={rule => (counts[groupIdOf(rule)] ?? 1) === 0
         ? { text: `No apps picked in ${nameOf(rule)}, so this rule can’t start a block. Choose them under Screen Time.`, tone: 'warn' }
         : null}
@@ -95,7 +95,7 @@ export function BlockOfferRulesSheet({ visible, onClose }: Props) {
                 key: g.id,
                 label: g.name,
                 selected: g.id === groupIdOf(rule),
-                suffix: (counts[g.id] ?? 1) === 0 ? ' · no apps' : undefined,
+                suffix: (counts[g.id] ?? 1) === 0 ? ' (no apps)' : undefined,
                 onPress: () => follow({ groupId: g.id }, g.name, rule.minutes),
               }))}
             />

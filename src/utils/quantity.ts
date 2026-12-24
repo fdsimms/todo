@@ -33,6 +33,13 @@
  * evidence, not permission.
  */
 
+/**
+ * How `mergeQuantities` joins quantities it refused to add together ("1 cup ·
+ * 2 Tbsp"). The one dot between two facts the app keeps: it is stored in the
+ * quantity itself, and read back by splitting on it.
+ */
+export const MERGE_SEPARATOR = ' · ';
+
 // ---------------------------------------------------------------------------
 // Exact rationals
 // ---------------------------------------------------------------------------

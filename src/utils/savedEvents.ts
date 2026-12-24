@@ -266,14 +266,14 @@ export function editSavedEvent(
   return [...list.filter(e => eventMemoryKey(e.title) !== originalKey), entry];
 }
 
-/** "1 hr · Eastside Eye Care", or "All day" for an all-day one. */
+/** "1 hr at Eastside Eye Care", or "All day" for an all-day one. */
 export function describeSavedEvent(event: Pick<SavedEvent, 'durationMinutes' | 'location'>): string {
   const m = event.durationMinutes;
   const length = m === null ? 'All day'
     : m < 60 ? `${m} min`
     : m % 60 === 0 ? `${m / 60} hr`
     : `${Math.floor(m / 60)} hr ${m % 60} min`;
-  return event.location ? `${length} · ${event.location}` : length;
+  return event.location ? `${length} at ${event.location}` : length;
 }
 
 /** Fewer typed characters than this suggest nothing: "o" matches half the list. */

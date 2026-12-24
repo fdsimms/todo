@@ -667,7 +667,7 @@ function Row({
       onPress={onPress}
       accessibilityRole="checkbox"
       accessibilityState={{ checked: selected }}
-      accessibilityLabel={subtitle ? `${title}, ${subtitle}` : title}
+      accessibilityLabel={subtitle ? `${title}, ${subtitle.replace(/\n/g, ', ')}` : title}
     >
       <View style={[styles.check, selected && styles.checkOn]}>
         {selected && <Ionicons name="checkmark" size={iconSize.sm} color={colors.onAccent} />}

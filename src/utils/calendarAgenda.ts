@@ -157,7 +157,7 @@ export function describeGap(minutes: number): string {
 }
 
 /**
- * "3 events · 1 task": the line beside a day's date. All-day events count as
+ * "3 events and 1 task": the line beside a day's date. All-day events count as
  * events; the untimed tasks are left to their own link below the agenda.
  */
 export function summarizeAgenda(agenda: DayAgenda): string {
@@ -166,7 +166,7 @@ export function summarizeAgenda(agenda: DayAgenda): string {
   const parts: string[] = [];
   if (events > 0) parts.push(`${events} ${events === 1 ? 'event' : 'events'}`);
   if (tasks > 0) parts.push(`${tasks} ${tasks === 1 ? 'task' : 'tasks'}`);
-  return parts.join(' · ');
+  return parts.join(' and ');
 }
 
 /** "45 min", "1 hr", "2 hr 5 min". */

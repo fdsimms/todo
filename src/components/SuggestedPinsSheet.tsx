@@ -176,7 +176,7 @@ export function SuggestedPinsSheet({ visible, tasks, pinnedTasks, onClose, onCon
     const reason = ctx ? pinReason(task, companyFor(task.id), ctx) : null;
     const minutes = sumEstimatedMinutes([task]);
     const time = minutes > 0 ? formatDuration(minutes) : null;
-    const detail = [reason, time].filter(Boolean).join(' · ');
+    const detail = [reason, time].filter(Boolean).join(', ');
     const currentStep = activeChainStep(task);
     const displayTitle = currentStep ? currentStep.title : task.title;
 
@@ -214,7 +214,7 @@ export function SuggestedPinsSheet({ visible, tasks, pinnedTasks, onClose, onCon
                 )}
                 {time !== null && (
                   <Text style={styles.rowSub} numberOfLines={1}>
-                    {reason !== null ? ` · ${time}` : time}
+                    {time}
                   </Text>
                 )}
               </View>
@@ -363,7 +363,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   rowContent: { flex: 1, gap: 1 },
   rowTitle: { color: colors.text, fontSize: font.md, lineHeight: lineHeight.md },
   rowTitleUnchecked: { color: colors.textSecondary },
-  rowSubLine: { flexDirection: 'row', alignItems: 'center' },
+  rowSubLine: { flexDirection: 'row', alignItems: 'center', gap: spacing.smd },
   rowSub: { color: colors.textTertiary, fontSize: font.xs },
   rowReason: { flexShrink: 1 },
   swapBtn: {

@@ -97,6 +97,7 @@ import { BUTTON_LABEL } from '../copy/shared';
 import { RotatingChevron } from './RotatingChevron';
 import { useGroceryWhileOpen } from '../hooks/useGroceryWhileOpen';
 import { HoverTouchable } from './HoverTouchable';
+import { FactLines, FactRow } from './FactLines';
 
 /** What a catalog list reads as before the sheet has ever been opened (see `useGroceryWhileOpen`). */
 const NO_ROWS: never[] = [];
@@ -1274,16 +1275,17 @@ export function BarcodeScanSheet({ visible, onClose, onApply, context, onPhotogr
                 // never drawn as going in, whatever its flag says.
                 const ready = row.included && !needsNutrition;
                 const title = shownName.trim() || row.label || (row.gtin ? formatGtin(row.gtin) : 'Unnamed scan');
-                const brandFlavor = [shownBrand, shownVariant].filter(Boolean).join(' · ');
+                const brandFlavor = [shownBrand, shownVariant].filter(Boolean).join(' ');
                 const subtitle = row.pending
-                  ? 'Looking it up…'
+                  ? ['Looking it up…']
                   : row.error
-                    ? row.error
+                    ? [row.error]
                     : needsName
-                      ? 'Not found. Tap to type what it is.'
-                      : `${brandFlavor || (row.gtin ? (row.label ? '' : 'Barcode not found') : 'Typed by hand')}${
-                          needsNutrition ? `${brandFlavor ? ' · ' : ''}No nutrition yet` : ''
-                        }`;
+                      ? ['Not found. Tap to type what it is.']
+                      : [
+                          ...(brandFlavor ? [brandFlavor] : row.gtin ? (row.label ? [] : ['Barcode not found']) : ['Typed by hand']),
+                          ...(needsNutrition ? ['No nutrition yet'] : []),
+                        ];
                 // Only a row that needs something says so. "New" and "Known" were
                 // chips on every row and told nobody anything they could act on.
                 const chip: { tone: ChipTone; label: string } | null = row.pending
@@ -1306,9 +1308,9 @@ export function BarcodeScanSheet({ visible, onClose, onApply, context, onPhotogr
                 const lookupBox = rowItem
                   ? productsForItem(rowItem.id, itemProducts).find(b => b.id === gtinProductFor(row.gtin)?.id)
                   : undefined;
-                const nutritionLine = context === 'lookup' && !row.pending && !row.error && !needsName
+                const nutritionFacts = context === 'lookup' && !row.pending && !row.error && !needsName
                   ? describeScanPanel(row.scanPanel ?? (rowItem ? nutritionFor(rowItem, lookupBox) : null))
-                    ?? 'No nutrition facts stated'
+                    ?? ['No nutrition facts stated']
                   : null;
                 const open = openKey === row.key && !row.pending;
                 const toggleOpen = () => setOpenKey(current => (current === row.key ? null : row.key));
@@ -1420,12 +1422,12 @@ export function BarcodeScanSheet({ visible, onClose, onApply, context, onPhotogr
                       disabled={row.pending}
                       accessibilityRole="button"
                       accessibilityState={{ expanded: open }}
-                      accessibilityLabel={`${title}. ${subtitle}. ${open ? 'Close' : 'Edit'}`}
+                      accessibilityLabel={`${[title, ...subtitle].join('. ')}. ${open ? 'Close' : 'Edit'}`}
                     >
                       <View style={styles.rowText}>
                         <Text style={styles.rowTitle} numberOfLines={2}>{title}</Text>
-                        {!!subtitle && <Text style={styles.rowSubtitle} numberOfLines={2}>{subtitle}</Text>}
-                        {!!nutritionLine && <Text style={styles.rowSubtitle} numberOfLines={2}>{nutritionLine}</Text>}
+                        <FactLines style={styles.rowSubtitle} numberOfLines={2} facts={subtitle} />
+                        {nutritionFacts !== null && <FactRow style={styles.rowSubtitle} facts={nutritionFacts} />}
                       </View>
                       {row.pending ? (
                         <ActivityIndicator size="small" color={colors.textTertiary} />

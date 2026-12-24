@@ -217,8 +217,8 @@ export function CalendarSettings() {
     const count = `${today.length} event${today.length === 1 ? '' : 's'}`;
     // Busy can be zero with events on — an all-day birthday, or something
     // marked Free. Saying "0m booked" there would read as a bug.
-    const booked = busy > 0 ? ` · ${formatDuration(busy)} booked` : '';
-    const upcoming = next ? ` · next ${next.title || 'event'} at ${formatTimeOfDay(new Date(next.start), use24HourTime)}` : '';
+    const booked = busy > 0 ? `\n${formatDuration(busy)} booked` : '';
+    const upcoming = next ? `\nNext: ${next.title || 'event'} at ${formatTimeOfDay(new Date(next.start), use24HourTime)}` : '';
     return `${count}${booked}${upcoming}`;
   };
 
@@ -493,7 +493,7 @@ export function CalendarSettings() {
             iconColor={colors.accent}
             label="Today"
             hint={todaySummary()}
-            accessibilityLabel={`Today: ${todaySummary()}`}
+            accessibilityLabel={`Today: ${todaySummary().replace(/\n/g, ', ')}`}
           />
         </>
       )}

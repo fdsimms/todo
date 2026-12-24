@@ -327,7 +327,7 @@ export function describeDayWeight(weight: DayWeight): string {
 }
 
 /**
- * "~2.5h · 1h of events" — how much of a day is spoken for, in the app's own
+ * ["~2.5h", "1h of events"] — how much of a day is spoken for, in the app's own
  * duration vocabulary (`formatDuration`, so this can't drift into a second
  * spelling of the same hour).
  *
@@ -336,7 +336,7 @@ export function describeDayWeight(weight: DayWeight): string {
  * - **Price what it can't.** A day whose rows carry no estimates at all gets no
  *   minutes clause; a day where only some do says "at least", which is exactly
  *   what a partial total is. Neither borrows `ASSUMED_TASK_MINUTES`. And a
- *   *partial* total under half an hour is dropped outright: "4 due · at least
+ *   *partial* total under half an hour is dropped outright: "4 due, at least
  *   2m" is true and reads as an empty day, because the two minutes it can see
  *   describe a corner of one. Below one ordinary task's worth of time, the
  *   count above has already said more than the floor can.
@@ -350,8 +350,8 @@ export function describeDayWeight(weight: DayWeight): string {
  * Returns '' for a day with nothing to report, so a one-line consumer renders
  * nothing at all rather than an empty row.
  */
-export function describeDayLoad(load: DayLoad | undefined): string {
-  if (!load) return '';
+export function describeDayLoad(load: DayLoad | undefined): string[] {
+  if (!load) return [];
   const parts: string[] = [];
 
   const partial = load.unestimated > 0;
@@ -362,5 +362,5 @@ export function describeDayLoad(load: DayLoad | undefined): string {
   if (load.busyAllDay) parts.push('busy all day');
   if (load.busyMinutes > 0) parts.push(`${formatDuration(load.busyMinutes)} of events`);
 
-  return parts.join(' · ');
+  return parts;
 }

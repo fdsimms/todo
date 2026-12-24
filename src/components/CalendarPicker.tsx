@@ -251,10 +251,10 @@ export function CalendarPicker({
           {viewMode === 'end' && startsAt && (
             <View style={styles.endSummary}>
               <Text style={styles.endSummaryTitle} numberOfLines={1}>
-                {`Starts ${format(startsAt, 'EEE, MMM d')} · ${formatTimeOfDay(startsAt, use24Hour)}`}
+                {`Starts ${format(startsAt, 'EEE, MMM d')} at ${formatTimeOfDay(startsAt, use24Hour)}`}
               </Text>
               <Text style={styles.endSummarySub} numberOfLines={1}>
-                {`Ends ${format(endFromWheel(), 'EEE, MMM d')} · ${formatTimeOfDay(endFromWheel(), use24Hour)}`}
+                {`Ends ${format(endFromWheel(), 'EEE, MMM d')} at ${formatTimeOfDay(endFromWheel(), use24Hour)}`}
               </Text>
             </View>
           )}
@@ -366,7 +366,7 @@ export function CalendarPicker({
                 <Text style={styles.multiSummaryText} numberOfLines={2}>
                   {selectedDates.length === 0
                     ? 'Tap each day this task falls on'
-                    : selectedDates.map(d => format(d, 'MMM d')).join('  ·  ')}
+                    : selectedDates.map(d => format(d, 'MMM d')).join(', ')}
                 </Text>
               </View>
             </>

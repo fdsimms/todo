@@ -149,6 +149,7 @@ import { ProgressBar } from '../components/ProgressBar';
 import { BUTTON_LABEL } from '../copy/shared';
 import { AnimatedNumber } from '../components/AnimatedNumber';
 import { HoverTouchable } from '../components/HoverTouchable';
+import { FactRow } from '../components/FactLines';
 
 /**
  * How long the Food log can be away before an arrival lands back on today.
@@ -2376,12 +2377,12 @@ const FoodLogRow = React.memo(function FoodLogRow({
           delayLongPress={interaction.delayLongPress}
           accessibilityRole={selectionMode ? 'checkbox' : undefined}
           accessibilityState={selectionMode ? { checked: selected } : canExpand ? { expanded } : undefined}
-          accessibilityLabel={`${entry.label}. ${meta}${timeText ? `. ${timeText}` : ''}`}
+          accessibilityLabel={`${entry.label}. ${meta.join(', ')}${timeText ? `. ${timeText}` : ''}`}
           accessibilityHint={selectionMode ? undefined : !canExpand ? 'Shows options' : (expanded ? 'Hides nutrients' : 'Shows nutrients')}
         >
           <View style={styles.entryText}>
             <Text style={styles.entryTitle}>{entry.label}</Text>
-            <Text style={styles.entryMeta}>{meta}</Text>
+            <FactRow style={styles.entryMeta} facts={meta} />
             {!!entry.healthHeldUntil && (
               <View style={styles.entryHeldRow}>
                 <Text style={styles.entryHeldText}>Not in Apple Health yet</Text>
