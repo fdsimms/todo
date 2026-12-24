@@ -181,6 +181,9 @@ export function useSettingsFocusScroll(focusKey?: unknown) {
   if (lastKey.current !== focusKey) {
     lastKey.current = focusKey;
     scrolledRef.current = false;
+    // The height is the last list's: folded, or narrowed by a search. The one about to
+    // mount is taller, and a target held inside the old height stops short of the row.
+    contentHeight.current = undefined;
   }
 
   const reportRow = useCallback((_id: string, node: MeasurableRow | null) => {

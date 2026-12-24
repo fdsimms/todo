@@ -37,6 +37,7 @@
 
 import { AI_FEATURES, type AiFeatureId } from './aiFeatures';
 import { GENERATED_KIND_LIST, type GeneratedKind } from './generatedTasks';
+import { SHOWN_ON_TODAY_TITLE, automationGroupOf, groupAutomations } from './automationGroups';
 import { hasTaskSettingsSheet } from './generatedTaskSettings';
 
 export type SettingsGroupId =
@@ -453,10 +454,10 @@ const GENERATED_KEYWORDS: Record<GeneratedKind, string[]> = {
  * read "File them under" and four read "Show the task", so the group title is
  * what a result needs least and the generator is what it needs most: "File them
  * under" over "Birthday reminders" is answerable, nine identical rows are not. The
- * toggle rows take the header instead, since their label already carries the
- * generator's name.
+ * toggle rows take the heading of their card instead (`groupAutomations`), since their
+ * label already carries the generator's name.
  */
-const GENERATED_ENTRIES: SettingsEntry[] = GENERATED_KIND_LIST.flatMap(spec => {
+const GENERATED_ENTRIES: SettingsEntry[] = groupAutomations(GENERATED_KIND_LIST).flatMap(({ group, specs }) => specs.flatMap(spec => {
   const shared = {
     groupId: 'generated' as const,
     // Carried across rather than restated — an entry that outlived its row
@@ -469,7 +470,7 @@ const GENERATED_ENTRIES: SettingsEntry[] = GENERATED_KIND_LIST.flatMap(spec => {
       ...shared,
       id: `gen:${spec.kind}`,
       label: spec.label,
-      section: 'Automations',
+      section: group.title,
       keywords: GENERATED_KEYWORDS[spec.kind],
     },
     // Its category and defaults live in the Task settings sheet.
@@ -482,7 +483,7 @@ const GENERATED_ENTRIES: SettingsEntry[] = GENERATED_KIND_LIST.flatMap(spec => {
       requires: `gen:${spec.kind}`,
     }] : []),
   ];
-});
+}));
 
 export const SETTINGS_ENTRIES: SettingsEntry[] = [
   // Appearance
@@ -1077,14 +1078,14 @@ export const SETTINGS_ENTRIES: SettingsEntry[] = [
     keywords: ['lesson', 'tutor', 'trip', 'practice', 'words'] },
   // Spans both use-up generators, so it sits below the loop rather than inside
   // either one's extras — and so its section can't be one generator's name.
-  { id: 'useUpTaskCap', requires: ['gen:groceryUseUp', 'gen:leftoverUseUp'], groupId: 'generated', label: 'Limit use-up tasks', section: 'Automations',
+  { id: 'useUpTaskCap', requires: ['gen:groceryUseUp', 'gen:leftoverUseUp'], groupId: 'generated', label: 'Limit use-up tasks', section: automationGroupOf('groceryUseUp').title,
     keywords: ['cap', 'how many', 'most', 'too many', 'flood', 'expiry', 'leftovers'], kitchen: true },
 
   // The Today rows for Stay under limits sit below the generator loop and are
   // not generators, so they have no `gen:` entry of their own.
-  { id: 'limitsToday', groupId: 'generated', label: 'Stay under limits on Today', section: 'Automations',
+  { id: 'limitsToday', groupId: 'generated', label: 'Stay under limits on Today', section: SHOWN_ON_TODAY_TITLE,
     keywords: ['sat fat', 'sugar', 'sodium', 'nutrition', 'food log', 'health', 'budget', 'left'], kitchen: true },
-  { id: 'goalsToday', groupId: 'generated', label: 'Nutrient goals on Today', section: 'Automations',
+  { id: 'goalsToday', groupId: 'generated', label: 'Nutrient goals on Today', section: SHOWN_ON_TODAY_TITLE,
     keywords: ['protein', 'fiber', 'calories', 'target', 'food log', 'nutrition', 'reach', 'left'], kitchen: true },
   { id: 'goalsTodayNutrients', groupId: 'generated', label: 'Goals shown', section: 'Nutrient goals on Today',
     keywords: ['choose', 'hide', 'protein', 'fiber', 'calories', 'nutrient'], kitchen: true },

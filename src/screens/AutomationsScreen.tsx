@@ -7,8 +7,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useShallow } from 'zustand/react/shallow';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { ScreenHeader } from '../components/ScreenHeader';
-import { useColors } from '../theme/ThemeContext';
-import { font, spacing, type Colors } from '../theme';
+import { PageColors, useColors } from '../theme/ThemeContext';
+import { font, sectionCard, spacing, type Colors } from '../theme';
 import { PressableScale } from '../components/PressableScale';
 import { navigateToTab } from '../navigation/navigationRef';
 import { menuLabelFor } from '../utils/navHubs';
@@ -42,7 +42,7 @@ type AutomationsParams = {
 
 /**
  * Every task the app writes without being asked: the generator switches, their
- * options and their rules, in one list.
+ * options and their rules, on a card for each subject (`automationGroups.ts`).
  *
  * It used to be a group in Settings ("Automatic tasks"), and was moved out to
  * the menu because it is a feature people come back to (adding a weather rule,
@@ -135,36 +135,38 @@ export function AutomationsScreen() {
           accessibilityLabel: 'Activity',
         }]}
       />
-      <SearchField
-        style={styles.search}
-        placeholder="Search automations"
-        field={searchFilter}
-        accessibilityLabel="Search automations"
-      />
-      <ScrollView
-        refreshControl={pullSearch.refreshControl}
-        ref={setScrollRefs}
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ paddingBottom: tabBarHeight + spacing.xl }}
-        {...keyboardScroll.props}
-        {...scrollProps}
-      >
-        {/* Keyed on the stamp so a repeat search for the same row remounts
-            the list, which is what replays the row's highlight. */}
-        <View ref={contentRef} collapsable={false} key={focusStamp ?? 'list'}>
-          <SettingsFocusProvider focusedEntryId={entryId ?? null} reportRow={reportRow}>
-            <GeneratedTasksSection query={searchFilter.query} />
-          </SettingsFocusProvider>
-        </View>
-      </ScrollView>
+      <PageColors>
+        <SearchField
+          style={styles.search}
+          placeholder="Search automations"
+          field={searchFilter}
+          accessibilityLabel="Search automations"
+        />
+        <ScrollView
+          refreshControl={pullSearch.refreshControl}
+          ref={setScrollRefs}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={{ paddingBottom: tabBarHeight + spacing.xl }}
+          {...keyboardScroll.props}
+          {...scrollProps}
+        >
+          {/* Keyed on the stamp so a repeat search for the same row remounts
+              the list, which is what replays the row's highlight. */}
+          <View ref={contentRef} collapsable={false} key={focusStamp ?? 'list'}>
+            <SettingsFocusProvider focusedEntryId={entryId ?? null} reportRow={reportRow}>
+              <GeneratedTasksSection query={searchFilter.query} />
+            </SettingsFocusProvider>
+          </View>
+        </ScrollView>
+      </PageColors>
       {pullSearch.sheet}
     </View>
   );
 }
 
 const makeStyles = (colors: Colors) => StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.bg },
-  search: { marginHorizontal: spacing.md, marginTop: spacing.sm, marginBottom: spacing.sm },
+  container: { flex: 1, backgroundColor: colors.page },
+  search: { marginHorizontal: sectionCard.inset, marginTop: spacing.sm },
   // The iOS back button's shape: a chevron and the name of where it goes, in
   // the accent, above the large title.
   back: {

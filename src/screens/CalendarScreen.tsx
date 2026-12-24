@@ -94,7 +94,7 @@ import { DeliverablePromptQueue } from '../components/DeliverablePromptQueue';
 import { ReadOnlyEventBar } from '../components/ReadOnlyEventBar';
 import { Fab, useFabClearance } from '../components/Fab';
 import { PressableScale } from '../components/PressableScale';
-import { SegmentedControl } from '../components/SegmentedControl';
+import { HeaderTabs, type HeaderTab } from '../components/HeaderTabs';
 import { useWidePrefs } from '../hooks/useWidePrefs';
 
 // A cell is a seventh of the column, read from the window as it is now: a Mac
@@ -116,12 +116,12 @@ const TRIP_BAND_HEIGHT = 16;
 const TRIP_BAND_GAP = 2;
 
 type CalendarViewMode = 'day' | 'threeDay' | 'week' | 'month' | 'schedule';
-const VIEW_MODES: { value: CalendarViewMode; label: string }[] = [
-  { value: 'day', label: 'Day' },
-  { value: 'threeDay', label: '3 Day' },
-  { value: 'week', label: 'Week' },
-  { value: 'month', label: 'Month' },
-  { value: 'schedule', label: 'Schedule' },
+const VIEW_TABS: HeaderTab<CalendarViewMode>[] = [
+  { key: 'day', label: 'Day' },
+  { key: 'threeDay', label: '3 Day' },
+  { key: 'week', label: 'Week' },
+  { key: 'month', label: 'Month' },
+  { key: 'schedule', label: 'Schedule' },
 ];
 /** How many days the 3 Day view draws side by side, from the selected one. */
 const MULTI_DAY_COLUMNS = 3;
@@ -797,8 +797,8 @@ export function CalendarScreen() {
     if (!pager?.turn(direction)) pagePeriod(direction);
   };
 
-  // SegmentedControl taps its own haptic.
   const switchViewMode = (mode: CalendarViewMode) => {
+    haptics.tap();
     // Schedule always starts at today, so the month and the selection follow
     // it there, which also keeps the days read to today's month.
     if (mode === 'schedule') {
@@ -1422,15 +1422,9 @@ export function CalendarScreen() {
       <ScreenSettingsSheet {...screenSettings.sheet} />
       {searchOpen && <CalendarSearchPanel onClose={() => setSearchOpen(false)} onSelect={openSearchResult} />}
 
-      <View style={styles.viewModes}>
-        <SegmentedControl
-          options={VIEW_MODES}
-          value={viewMode}
-          onChange={switchViewMode}
-          surface="page"
-          label="Calendar view"
-        />
-      </View>
+      <PageColors on={onCardPage}>
+        <HeaderTabs tabs={VIEW_TABS} active={viewMode} onSelect={switchViewMode} />
+      </PageColors>
 
       {viewMode === 'month' && (
       <View style={styles.calendar} {...gridPager.handlers}>
@@ -1474,6 +1468,7 @@ export function CalendarScreen() {
       {multiDay && (
         <PagerTrack
           pager={detailPager}
+          style={styles.multiDayHeader}
           renderPage={offset => (offset === 0 ? (
             <MultiDayHeader
               reserve={headerReserve}
@@ -1774,12 +1769,13 @@ function makeStyles(colors: Colors, textScaleFactor = 1, cellSize = 0) {
       flex: 1,
       backgroundColor: colors.bg,
     },
+    // Clear of the folder tabs above them.
     calendar: {
       paddingHorizontal: spacing.md,
+      paddingTop: spacing.sm,
     },
-    viewModes: {
-      paddingHorizontal: spacing.md,
-      paddingBottom: spacing.sm,
+    multiDayHeader: {
+      paddingTop: spacing.xsm,
     },
     // PeriodNav's inline label, for Schedule's range, which doesn't page.
     headerTitle: {

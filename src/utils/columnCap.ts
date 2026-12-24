@@ -52,7 +52,7 @@ export const CARD_PAGE_ROUTES: ReadonlySet<string> = new Set([
   'Today', 'Groceries', 'Recipes', 'MealPlan', 'Kitchen', 'FoodLog', 'Projects', 'Stuck',
   'Mood', 'MoodHistory', 'Insights', 'Symptoms', 'Medications', 'Experiments', 'Weight', 'BloodPressure', 'Sleep', 'Workouts',
   'Search', 'Logbook', 'Stats', 'UnattendedLog', 'Templates', 'People', 'Journal', 'Dreams', 'Notes', 'Rewards', 'Tips',
-  'Reminders', 'ScreenTime',
+  'Reminders', 'ScreenTime', 'Automations',
 ]);
 
 /** A cap too wide for any window to reach, in place of "no cap" (see `AppFrame`). */

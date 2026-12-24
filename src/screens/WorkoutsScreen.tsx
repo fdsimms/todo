@@ -16,7 +16,7 @@ import { ScreenHeader } from '../components/ScreenHeader';
 import { EmptyState } from '../components/EmptyState';
 import { SearchField } from '../components/SearchField';
 import { ExerciseFilterBar, useExerciseFilters } from '../components/ExerciseFilterBar';
-import { SegmentedControl } from '../components/SegmentedControl';
+import { HeaderTabs, type HeaderTab } from '../components/HeaderTabs';
 import { useFilterField } from '../hooks/useFilterField';
 import { useKeyboardInsetScroll } from '../hooks/useKeyboardInsetScroll';
 import { usePullToSearch } from '../hooks/usePullToSearch';
@@ -134,12 +134,12 @@ type RoutineListItem = RoutineHeaderItem | RoutineArchivedHeaderItem | RoutineEm
 
 type View_ = 'overview' | 'history' | 'routines' | 'programs' | 'exercises';
 
-const VIEW_OPTIONS = [
-  { value: 'overview' as const, label: 'Overview' },
-  { value: 'history' as const, label: 'History' },
-  { value: 'routines' as const, label: 'Routines' },
-  { value: 'programs' as const, label: 'Programs' },
-  { value: 'exercises' as const, label: 'Exercises' },
+const VIEW_TABS: HeaderTab<View_>[] = [
+  { key: 'overview', label: 'Overview' },
+  { key: 'history', label: 'History' },
+  { key: 'routines', label: 'Routines' },
+  { key: 'programs', label: 'Programs' },
+  { key: 'exercises', label: 'Exercises' },
 ];
 
 
@@ -816,15 +816,7 @@ export function WorkoutsScreen() {
         }]}
       />
       <PageColors>
-      <View style={styles.segments}>
-        <SegmentedControl
-          options={VIEW_OPTIONS}
-          value={view}
-          onChange={setView}
-          label="Show"
-          surface="page"
-        />
-      </View>
+      <HeaderTabs tabs={VIEW_TABS} active={view} onSelect={next => { haptics.tap(); setView(next); }} />
 
       {gyms.some(g => !g.archived) && (
         <View style={styles.gymLine}>
@@ -1113,7 +1105,6 @@ export function WorkoutsScreen() {
 
 const makeStyles = (colors: Colors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.page },
-  segments: { paddingHorizontal: sectionCard.inset, marginTop: spacing.sm },
   gymLine: { paddingHorizontal: spacing.md, marginTop: spacing.sm },
   search: { backgroundColor: colors.card, marginHorizontal: sectionCard.inset, marginTop: spacing.sm, marginBottom: spacing.sm },
   // What sits under a list's cards.

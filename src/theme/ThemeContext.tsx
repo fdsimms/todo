@@ -101,9 +101,14 @@ export function useCardColors(): Colors {
   return surfacesOf(useContext(ThemeContext).root).card;
 }
 
-/** For what sits on the page between section cards: a chip, a banner (`pageColors`). */
-export function PageColors({ children }: { children: React.ReactNode }) {
-  return <SurfaceColors colors={surfacesOf(useContext(ThemeContext).root).page}>{children}</SurfaceColors>;
+/**
+ * For what sits on the page between section cards: a chip, a banner (`pageColors`).
+ * `on={false}` is the theme's own colors, for a screen that is a card page in only some
+ * of its views and whose children shouldn't mount again when that changes.
+ */
+export function PageColors({ on = true, children }: { on?: boolean; children: React.ReactNode }) {
+  const { root } = useContext(ThemeContext);
+  return <SurfaceColors colors={on ? surfacesOf(root).page : root}>{children}</SurfaceColors>;
 }
 
 /**
