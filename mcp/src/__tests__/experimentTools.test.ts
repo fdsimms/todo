@@ -90,6 +90,13 @@ describe('the experiment tools', () => {
     expect(experiment.alsoChanged).toEqual([{ kind: 'milestone', label: 'Started magnesium', date: '2026-09-05' }]);
   });
 
+  it('deletes after a preview of the same delete was rolled back', () => {
+    const { experiment } = addExperiment(replica, { label: 'No dairy' });
+    replica.dryRun(() => deleteExperiment(replica, experiment.id));
+    replica.withBatch('confirm', () => deleteExperiment(replica, experiment.id));
+    expect(listExperiments(replica).experiments).toEqual([]);
+  });
+
   it('changes only what it is given, and refuses an empty patch or an unknown id', () => {
     const { experiment } = addExperiment(replica, { label: 'No dairy', startDate: '2026-09-01', endDate: '2026-09-14', expected: 'Less bloating' });
     const changed = updateExperiment(replica, experiment.id, { endDate: '2026-09-20', symptoms: ['Bloating'], expected: null }).experiment;
