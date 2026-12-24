@@ -783,13 +783,13 @@ describe('travelPrefEventOf', () => {
 
 describe('an address picked for one event', () => {
   const home: SavedPlace = { id: 'home', name: 'Home', text: '1 Home St', latitude: 40.7128, longitude: -74.006, moodTag: false };
-  const address = { name: '156 William St', text: '156 William St, New York, NY', latitude: 40.709, longitude: -74.006 };
+  const address = { name: '120 Cedar St', text: '120 Cedar St, Springfield, IL', latitude: 39.801, longitude: -89.644 };
   const prefs = (originPlaceId: string | null, originCustom?: unknown) =>
     parseTravelEventPrefs({ 'evt-1': { mode: null, arriveEarlyMinutes: 5, originPlaceId, originCustom } });
 
   it('starts the trip from the address, over the Settings starting point', () => {
     const origin = travelOriginForEvent('evt-1', prefs(TRAVEL_ORIGIN_CUSTOM, address), 'home', [home]);
-    expect(origin).toEqual({ name: '156 William St', latitude: 40.709, longitude: -74.006 });
+    expect(origin).toEqual({ name: '120 Cedar St', latitude: 39.801, longitude: -89.644 });
   });
 
   it('is dropped when the pick is not the custom one, so a stale address is never used', () => {
@@ -812,7 +812,7 @@ describe('an address picked for one event', () => {
 
   it('lists the address as its own row and selects it', () => {
     const rows = travelOriginPickerOptions(null, [home], address);
-    expect(rows[rows.length - 1]).toEqual({ key: TRAVEL_ORIGIN_CUSTOM, label: '156 William St' });
+    expect(rows[rows.length - 1]).toEqual({ key: TRAVEL_ORIGIN_CUSTOM, label: '120 Cedar St' });
     expect(travelOriginPickKey(TRAVEL_ORIGIN_CUSTOM, [home], address)).toBe(TRAVEL_ORIGIN_CUSTOM);
     expect(travelOriginPickerOptions(null, [home], null).some(r => r.key === TRAVEL_ORIGIN_CUSTOM)).toBe(false);
   });

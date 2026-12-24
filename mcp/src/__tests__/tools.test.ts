@@ -392,6 +392,7 @@ function stubReplica(over: Partial<Replica> = {}): Replica {
     setCurrentProgramId: () => {},
     logWorkout: () => { throw new Error('not stubbed'); },
     updateWorkout: () => { throw new Error('not stubbed'); },
+    replaceWorkoutSets: () => { throw new Error('not stubbed'); },
     deleteWorkout: () => { throw new Error('not stubbed'); },
     journalEntries: () => [],
     addJournalEntry: () => { throw new Error('not stubbed'); },

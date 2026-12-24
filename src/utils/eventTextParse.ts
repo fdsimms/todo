@@ -230,7 +230,7 @@ const PHONE = /\b\(?\d{3}\)?[-.\s]\d{3}[-.\s]\d{4}\b/;
 const URL_LIKE = /\b(?:https?:\/\/|www\.)\S+/i;
 const CONFIRMATION_WORD = /\b(confirmation|reservation\s*(?:#|no\.?|number)|record\s+locator|booking\s*(?:#|ref|reference))\b/i;
 const STREET_SUFFIX = /\b(street|st|avenue|ave|road|rd|boulevard|blvd|drive|dr|lane|ln|way|court|ct|place|pl|parkway|pkwy|highway|hwy|square|sq|terrace|ter|circle|cir|north|south|east|west)\b\.?/i;
-/** "NY 10038", "IL 60611" — a state code next to a ZIP, which a confirmation number never is. */
+/** "NY 10019", "IL 60611" — a state code next to a ZIP, which a confirmation number never is. */
 const CITY_STATE_ZIP = /\b[A-Z]{2}\s+\d{5}(?:-\d{4})?\b/;
 
 /** Page furniture: true of a line that says what the page is rather than what the event is. */
@@ -256,7 +256,7 @@ const BOILERPLATE = new RegExp(
  *
  * Scored rather than matched because a real address line has no single
  * reliable shape: "240 Central Park South" carries no street-type word at
- * all, and "New York NY 10038-2609" carries no street number. What the
+ * all, and "Springfield IL 62701-0000" carries no street number. What the
  * negatives are for is the mistake this replaced — a bare five-digit test
  * called `Confirmation #M-88213` an address, because a confirmation number
  * is also a run of digits.
@@ -279,8 +279,8 @@ const ADDRESS_SCORE = 2;
  * one, plus the line above it when that reads as the name of the place.
  *
  * The venue line is worth reaching for because it's the half a person
- * actually recognises — "Weill Cornell Otolaryngology" tells you where you're
- * going in a way that "156 William Street" doesn't. It's only taken when it's
+ * actually recognises — "Fernly Hill Otolaryngology" tells you where you're
+ * going in a way that "120 Cedar Street" doesn't. It's only taken when it's
  * short, carries no digits, isn't page furniture, and isn't already being
  * used as the title, so a heading or a date sitting above an address can't be
  * mistaken for the name of a building.

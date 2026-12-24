@@ -1050,13 +1050,13 @@ export function parseEmailInput(input: string): ParsedEmail | null {
 
 export type ContactIntent = 'phone' | 'email';
 
-// Only the leading word counts — "Call Kristen" is an instruction, "ask her
+// Only the leading word counts — "Call Marisol" is an instruction, "ask her
 // to call me back" merely mentions one mid-sentence.
 const CONTACT_INTENT_PATTERN = /^(call|text|email|phone|message)\b/i;
 
 /**
  * Whether a title opens with a contact verb the task has no data to back up
- * — "Call Kristen", "Text the plumber", "Email the landlord" — so a nudge
+ * — "Call Marisol", "Text the plumber", "Email the landlord" — so a nudge
  * toward setting Task.phoneNumber/emailAddress (phone.ts/email.ts) is worth
  * showing. This only reads the title; callers decide whether the relevant
  * field is already set before acting on the result.
@@ -2086,7 +2086,7 @@ export interface PersonToken {
   /**
    * Optional so every existing caller (and test fixture) that only ever named
    * people keeps compiling. `'business'` skips the first-word fallback below
-   * — a company name's first word isn't a first name, and "Eye Q" answering to
+   * — a company name's first word isn't a first name, and "Eye J" answering to
    * "@eye" is exactly the bug a business marker exists to avoid.
    */
   kind?: 'individual' | 'business';
@@ -2158,7 +2158,7 @@ function mentionTarget(
 /**
  * What typing a suggestion rewrites the token to: the nickname if there is
  * one, else the whole name. `matchPersonMentions` reads a multi-word name
- * spelled out after the "@" ("@Eye Q"), so nothing is cut down to a first word
+ * spelled out after the "@" ("@Eye J"), so nothing is cut down to a first word
  * the person never chose. Shared by `getMentionSuggestions` and
  * `getEditorMentionSuggestions`.
  */
@@ -2187,7 +2187,7 @@ function buildPersonNameIndex(people: PersonToken[]) {
     // A "@" token can never contain a space (PERSON_TOKEN_PATTERN stops at the
     // first non-word character), so a multi-word name can never be typed as an
     // exact match anyway — indexing it as a key only feeds the *prefix* scan
-    // below, which would otherwise let "@eye" match "Eye Q" by treating its
+    // below, which would otherwise let "@eye" match "Eye J" by treating its
     // first word as though it were a first name. So a business's multi-word
     // name is skipped outright rather than only its explicit first-word entry;
     // a single-word business name (or nickname) still indexes normally.
@@ -2196,7 +2196,7 @@ function buildPersonNameIndex(people: PersonToken[]) {
     // First word only, so "Gideon Reyes" answers to "@gideon". Skipped when the
     // name is one word already, which the map above has covered, and skipped
     // outright for a business — its name's first word isn't a first name, and
-    // matching it would read "Eye Q" as though "Eye" were somebody given name.
+    // matching it would read "Eye J" as though "Eye" were somebody given name.
     if (person.kind === 'business') continue;
     const first = name.split(/\s+/)[0];
     if (first && first.toLowerCase() !== name.toLowerCase()) add(first, person.id);
@@ -2209,7 +2209,7 @@ function buildPersonNameIndex(people: PersonToken[]) {
 }
 
 /**
- * Names and nicknames that contain a space ("Eye Q"), which `PERSON_TOKEN_PATTERN`
+ * Names and nicknames that contain a space ("Eye J"), which `PERSON_TOKEN_PATTERN`
  * alone can never match because it stops at the first space. Kept apart from
  * `buildPersonNameIndex` on purpose: that index also feeds the *prefix* scan,
  * where a multi-word business name must not answer to its first word.
@@ -2232,7 +2232,7 @@ function buildPhraseIndex(people: PersonToken[]): Map<string, string[]> {
 
 /**
  * The longest multi-word name spelled out right after the "@" at `atIndex`
- * ("@Eye Q about..."), ending at a word boundary, or null. Longest wins so a
+ * ("@Eye J about..."), ending at a word boundary, or null. Longest wins so a
  * full name beats the first word it starts with.
  */
 function phraseAt(
@@ -2338,7 +2338,7 @@ export function matchPersonMentions(
 
   for (const m of input.matchAll(PERSON_TOKEN_PATTERN)) {
     if (m.index === undefined) continue;
-    // A full multi-word name ("@Eye Q") is tried first; the single-word
+    // A full multi-word name ("@Eye J") is tried first; the single-word
     // grammar below would only ever see "@Eye".
     const phrase = phraseAt(input, m.index, phrases);
     if (phrase && phrase.ids.length === 1) {
@@ -2437,14 +2437,14 @@ export interface MentionSuggestionCandidate {
   memberIds?: string[];
 }
 
-// What follows the last "@" when it runs on past one word: "eye q", or "eye " with the
+// What follows the last "@" when it runs on past one word: "eye j", or "eye " with the
 // space already typed. Only the end of the line counts, and only one space between words.
 // A period or comma is allowed inside it, since a title ("Dr.") and a credential ("MD,") carry them.
 const MULTI_WORD_TAIL = /^[a-z][\w'.,-]*(?: [\w'.,-]+)*(?: )?$/i;
 
 /**
  * The "@name" being typed at the very end of the title, or null. Usually one word,
- * but it runs on over a space ("@eye q") so a multi-word business name can be
+ * but it runs on over a space ("@eye j") so a multi-word business name can be
  * suggested as it is typed; `typed` is that whole tail, lowercased.
  */
 function trailingMentionToken(
@@ -2469,8 +2469,8 @@ function phraseWords(text: string): string[] {
 
 /**
  * Whether every word typed starts a word of `candidate`, in order, the first one
- * starting its first word. Words in between may be skipped, so "dr kush" finds
- * "Dr. Arielle Kushman, MD" without the first name being typed.
+ * starting its first word. Words in between may be skipped, so "dr harw" finds
+ * "Dr. Renata Harwell, MD" without the first name being typed.
  */
 function typedStartsPhrase(candidate: string[], typed: string[]): boolean {
   if (typed.length === 0 || !candidate[0]?.startsWith(typed[0])) return false;
@@ -2485,7 +2485,7 @@ function typedStartsPhrase(candidate: string[], typed: string[]): boolean {
 
 /**
  * People whose multi-word answer starts with what's typed: a business's full name
- * ("Eye Q") and any nickname with a space in it. `buildPersonNameIndex` leaves
+ * ("Eye J") and any nickname with a space in it. `buildPersonNameIndex` leaves
  * both out of its prefix scan on purpose (a business never answers to its first
  * word), so a suggestion has to look here to offer them at all. An individual's
  * full name isn't scanned: their first word already resolves, and offering the
@@ -2512,7 +2512,7 @@ export interface MentionSuggestion {
   token: string;
   candidates: MentionSuggestionCandidate[];
   /**
-   * A multi-word name typed in full ("@eye q"). Confirming it records the link
+   * A multi-word name typed in full ("@eye j"). Confirming it records the link
    * by `phraseOverrideKey` and leaves the title text as typed, so there is
    * nothing to rewrite (see `getPhraseMentionSuggestion`).
    */
@@ -2529,7 +2529,7 @@ export function phraseOverrideKey(text: string): string {
 }
 
 /**
- * Drops the multi-word "@name" matches (`matchPersonMentions` resolves "@eye q"
+ * Drops the multi-word "@name" matches (`matchPersonMentions` resolves "@eye j"
  * as soon as the full name is typed) that the person hasn't confirmed yet. A
  * single-word match is always kept: the name is short enough that no one
  * mistakes it for a link. The mention stays plain text until the tap that
@@ -2622,7 +2622,7 @@ export function getMentionSuggestions(
     }
   }
   phrasePrefixIds(people, typed).forEach(id => prefixIds.add(id));
-  // "@eye q" typed out in full already tints, but a business is always written
+  // "@eye j" typed out in full already tints, but a business is always written
   // as its full name: stay quiet only once the text is exactly that.
   if (prefixIds.size === 1) {
     const only = people.find(p => prefixIds.has(p.id));

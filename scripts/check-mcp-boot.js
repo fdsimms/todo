@@ -10,8 +10,11 @@
  * counts as up (there is no health route, so it is a 404); the server's own
  * log is printed when it isn't.
  *
- * It also checks that no route reads a request body before the token, and that
- * a tool refuses an argument it doesn't take (that hook is inside the SDK).
+ * It also checks that no route reads a request body before the token, that a
+ * tool refuses an argument it doesn't take (that hook is inside the SDK), that
+ * the read token is offered read-only tools alone, and that each sign-in route
+ * counts attempts per caller. Jest can't check the last two either: it can't
+ * load server.ts, where a tool is registered and a route is limited.
  *
  * Needs `npm ci` and `npm ci --prefix mcp` first. Writes only to a temp dir.
  */
@@ -23,6 +26,8 @@ const { join } = require('path');
 const PORT = Number(process.env.MCP_BOOT_PORT ?? 18787);
 const TIMEOUT_MS = 60_000;
 const TOKEN = 'boot-check';
+const WRITE_TOKEN = 'boot-check-write';
+const PASSWORD = 'boot-check-password';
 const mcpDir = join(__dirname, '..', 'mcp');
 const dataDir = mkdtempSync(join(tmpdir(), 'mcp-boot-'));
 
@@ -33,10 +38,15 @@ const server = spawn(join(mcpDir, 'node_modules', '.bin', 'tsx'), ['src/server.t
     ...process.env,
     NODE_ENV: 'production',
     MCP_AUTH_TOKEN: TOKEN,
+    MCP_WRITE_TOKEN: WRITE_TOKEN,
     PORT: String(PORT),
     TODO_DB_PATH: join(dataDir, 'todo.db'),
     SYNC_STORE_PATH: join(dataDir, 'payloads.db'),
     OAUTH_STORE_PATH: join(dataDir, 'oauth.db'),
+    MCP_OAUTH_PASSWORD: PASSWORD,
+    PUBLIC_URL: `http://localhost:${PORT}`,
+    // Set on every Fly machine, and what makes the server believe Fly-Client-IP.
+    FLY_APP_NAME: 'boot-check',
   },
 });
 server.stdout.on('data', d => { log += d; });
@@ -75,18 +85,99 @@ async function bodiesReadBeforeAuth() {
   return early;
 }
 
-/** A tool called with an argument it doesn't take must say so (unknownArgs.ts), not drop it and answer. */
-async function callOverview(args) {
+/** One JSON-RPC request to /mcp. The answer is an event stream, so its text is returned as it came. */
+async function rpc(token, method, params) {
   const res = await fetch(`http://127.0.0.1:${PORT}/mcp`, {
     method: 'POST',
     headers: {
       'content-type': 'application/json',
       accept: 'application/json, text/event-stream',
-      authorization: `Bearer ${TOKEN}`,
+      authorization: `Bearer ${token}`,
     },
-    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'get_overview', arguments: args } }),
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
   });
   return res.text();
+}
+
+/** A tool called with an argument it doesn't take must say so (unknownArgs.ts), not drop it and answer. */
+const callOverview = args => rpc(TOKEN, 'tools/call', { name: 'get_overview', arguments: args });
+
+/** Every tool a token is offered, following the list's pages if it has any. */
+async function toolsFor(token) {
+  const tools = [];
+  let cursor;
+  do {
+    const text = await rpc(token, 'tools/list', cursor ? { cursor } : {});
+    const data = text.split('\n').find(line => line.startsWith('data: '));
+    const answer = JSON.parse(data ? data.slice('data: '.length) : text);
+    if (!answer.result) throw new Error(`tools/list failed: ${text.slice(0, 300)}`);
+    tools.push(...answer.result.tools);
+    cursor = answer.result.nextCursor;
+  } while (cursor);
+  return tools;
+}
+
+/**
+ * What's wrong with the tools each token is offered, or null. The read token
+ * gets only tools marked read-only, since a write tool it can see skips both
+ * the write token and the preview. The write token gets those and the write
+ * tools, so a list that came back empty can't pass.
+ */
+async function toolListProblem() {
+  const read = await toolsFor(TOKEN);
+  const write = await toolsFor(WRITE_TOKEN);
+  const isRead = t => t.annotations?.readOnlyHint === true;
+  const stray = read.filter(t => !isRead(t)).map(t => t.name);
+  if (stray.length > 0) {
+    return `the read token is offered tools not marked read-only: ${stray.join(', ')}. A tool that writes is registered in registerWriteTools (mcp/src/server.ts); one that only reads goes in READ_TOOLS (mcp/src/toolAnnotations.ts)`;
+  }
+  if (read.length === 0) return 'the read token is offered no tools';
+  const offered = new Set(write.map(t => t.name));
+  const missing = read.filter(t => !offered.has(t.name)).map(t => t.name);
+  if (missing.length > 0) return `the write token is not offered ${missing.join(', ')}`;
+  if (!write.some(t => !isRead(t))) return 'the write token is offered no write tools';
+  return null;
+}
+
+/** A form post as it reaches the app on Fly: the caller in Fly-Client-IP, the app's own address last. */
+function postFrom(ip, path, body, type = 'application/x-www-form-urlencoded') {
+  return fetch(`http://127.0.0.1:${PORT}${path}`, {
+    method: 'POST',
+    redirect: 'manual',
+    headers: { 'content-type': type, 'fly-client-ip': ip, 'x-forwarded-for': `${ip}, 198.51.100.1` },
+    body: type === 'application/json' ? JSON.stringify(body) : new URLSearchParams(body),
+  });
+}
+
+/**
+ * What's wrong with how the sign-in routes count attempts, or null. One caller
+ * running out must not cost another its turn, and every address in one IPv6
+ * block is one caller.
+ */
+async function signInLimitProblem() {
+  for (const path of ['/authorize', '/token', '/register', '/revoke']) {
+    const left = [];
+    for (const ip of ['203.0.113.1', '203.0.113.2']) left.push((await postFrom(ip, path, {})).headers.get('ratelimit-remaining'));
+    if (left[0] === null) return `${path} has no rate limit`;
+    if (left[0] !== left[1]) return `${path} counts two callers as one (${left.join(', then ')} tries left)`;
+  }
+
+  const redirect = 'https://example.com/callback';
+  const registered = await postFrom('203.0.113.3', '/register', { redirect_uris: [redirect], token_endpoint_auth_method: 'none' }, 'application/json');
+  const { client_id } = await registered.json();
+  const signIn = (ip, password) =>
+    postFrom(ip, '/oauth/approve', { client_id, redirect_uri: redirect, code_challenge: 'challenge', password });
+  for (const caller of [() => '203.0.113.5', i => `2001:db8:0:${i}::1`]) {
+    for (let i = 0; i < 10; i++) {
+      const { status } = await signIn(caller(i), 'wrong');
+      if (status !== 401) return `a wrong password answered HTTP ${status} on try ${i + 1}`;
+    }
+    const { status } = await signIn(caller(10), 'wrong');
+    if (status !== 429) return `the eleventh wrong password from ${caller(10)} answered HTTP ${status}, not 429`;
+  }
+  const right = await signIn('203.0.113.4', PASSWORD);
+  if (right.status !== 302) return `the right password from another caller answered HTTP ${right.status}, not a redirect`;
+  return null;
 }
 
 (async () => {
@@ -102,6 +193,10 @@ async function callOverview(args) {
       if (!refused.includes("doesn't take notAnArgument")) return finish(false, `an unknown argument was not refused: ${refused.slice(0, 300)}`);
       const allowed = await callOverview({});
       if (allowed.includes("doesn't take") || !allowed.includes('"result"')) return finish(false, `get_overview failed: ${allowed.slice(0, 300)}`);
+      const tools = await toolListProblem().catch(e => e.message);
+      if (tools !== null) return finish(false, tools);
+      const limits = await signInLimitProblem().catch(e => e.message);
+      if (limits !== null) return finish(false, limits);
       return finish(true, up);
     } catch {
       await new Promise(r => setTimeout(r, 250));

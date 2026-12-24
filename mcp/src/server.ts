@@ -23,6 +23,7 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 import { mcpAuthRouter, getOAuthProtectedResourceMetadataUrl } from '@modelcontextprotocol/sdk/server/auth/router.js';
 import type { OAuthServerProvider } from '@modelcontextprotocol/sdk/server/auth/provider.js';
 import {
+  InvalidClientMetadataError,
   InvalidGrantError,
   InvalidRequestError,
   InvalidTargetError,
@@ -30,10 +31,11 @@ import {
   type OAuthError,
 } from '@modelcontextprotocol/sdk/server/auth/errors.js';
 import type { OAuthClientInformationFull } from '@modelcontextprotocol/sdk/shared/auth.js';
-import { rateLimit } from 'express-rate-limit';
+import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
 import { z } from 'zod';
 
 import { authorize, bearerToken, scopeFor, type AuthScope } from './auth';
+import { clientAddress, onFly } from './clientAddress';
 import { oauthConfigProblem, openOAuthStore, OAuthRefusal, SCOPE_READ, SCOPE_WRITE, type OAuthClient, type OAuthStore } from './oauth';
 import { installExpoSqliteShim, openReplica, type Replica } from './replica';
 import { openSyncStore, DEFAULT_RETENTION_DAYS, type SyncStore } from './syncStore';
@@ -740,63 +742,6 @@ export function buildMcpServer(replica: Replica, scope: AuthScope = 'read'): Mcp
     async input => json(await withFresh(() => listExercises(replica, input as Parameters<typeof listExercises>[1])))
   );
 
-  // A complex's part, on the exercise (a target) or on a logged round (what it came to).
-  const partInput = z.object({
-    exerciseId: z.string().min(1).describe('From list_exercises. Never a complex.'),
-    weightKg: z.number().min(0).max(1000).nullable().optional().describe('In kg. On a logged round only.'),
-    reps: z.number().int().min(0).max(1000).nullable().optional(),
-    durationSeconds: z.number().int().min(0).max(36000).nullable().optional(),
-    distanceM: z.number().min(0).max(1000000).nullable().optional().describe('Meters.'),
-  });
-
-  server.tool(
-    'create_exercise',
-    'Make a custom exercise for one the library does not have, so a workout or routine that uses it can be logged or saved. Search list_exercises first, including by the person\'s own wording (a query matches other names too), and ask before making one: a duplicate of a built-in splits its history. kind is what a set records. A name or other name another exercise already goes by is refused.',
-    {
-      name: z.string().min(1).max(80),
-      kind: z.enum(EXERCISE_KINDS as [ExerciseKind, ...ExerciseKind[]]).describe('What a set records: weight_reps, bodyweight_reps, assisted_reps, duration, distance or weight_distance. complex is a trainer\'s combination done in order as one round (12 squats, a carry, 12 more squats): give parts, and its muscles and equipment come from them.'),
-      equipment: z.enum(EXERCISE_EQUIPMENT as [ExerciseEquipment, ...ExerciseEquipment[]]),
-      primaryMuscles: z.array(z.enum(MUSCLE_GROUPS as [MuscleGroup, ...MuscleGroup[]])).max(MUSCLE_GROUPS.length).describe('The muscles it mainly trains. May be empty when unsure.'),
-      secondaryMuscles: z.array(z.enum(MUSCLE_GROUPS as [MuscleGroup, ...MuscleGroup[]])).max(MUSCLE_GROUPS.length).optional(),
-      otherNames: z.array(z.string().min(1).max(80)).max(10).optional().describe('Other names the person calls it.'),
-      notes: z.string().max(2000).optional(),
-      bodyweightFraction: z.number().min(0).max(1).nullable().optional().describe('Bodyweight or assisted exercises only: the share of the person\'s body weight it moves, 0 to 1 (a push-up is about 0.64, a pull-up 1). Only if they said; absent counts the whole body. 0 counts nothing.'),
-      parts: z.array(partInput).min(2).max(8).optional().describe('A complex only: its parts in the order they are done, each an exercise id (never a complex) and the reps, durationSeconds or distanceM one round asks of it. No weights: a weight is written on each logged round.'),
-    },
-    async input => {
-      try {
-        return json(await withWrite(() => createExercise(replica, input)));
-      } catch (e) {
-        return json({ error: e instanceof Error ? e.message : 'Could not make the exercise.' });
-      }
-    }
-  );
-
-  server.tool(
-    'update_exercise',
-    'Correct an exercise by its id from list_exercises: a custom one (one create_exercise or the person made) in full; a built-in only in the person\'s own words for it (name, otherNames, notes), its bodyweightFraction and whether it is archived, since what the movement is belongs to the library. Fields left out stay. archived: true takes it out of the pickers and the list with its history kept (an exercise is never deleted); false brings it back. A kind can\'t change once sets are logged against it. Only what the person asked for.',
-    {
-      id: z.string().min(1).describe('From list_exercises.'),
-      name: z.string().min(1).max(80).optional(),
-      kind: z.enum(EXERCISE_KINDS as [ExerciseKind, ...ExerciseKind[]]).optional().describe('Custom exercises only, and only before any set is logged.'),
-      equipment: z.enum(EXERCISE_EQUIPMENT as [ExerciseEquipment, ...ExerciseEquipment[]]).optional().describe('Custom exercises only.'),
-      primaryMuscles: z.array(z.enum(MUSCLE_GROUPS as [MuscleGroup, ...MuscleGroup[]])).max(MUSCLE_GROUPS.length).optional().describe('Custom exercises only. Replaces the list.'),
-      secondaryMuscles: z.array(z.enum(MUSCLE_GROUPS as [MuscleGroup, ...MuscleGroup[]])).max(MUSCLE_GROUPS.length).optional().describe('Custom exercises only. Replaces the list.'),
-      otherNames: z.array(z.string().min(1).max(80)).max(10).optional().describe('Replaces the list.'),
-      notes: z.string().max(2000).optional(),
-      archived: z.boolean().optional(),
-      parts: z.array(partInput).min(2).max(8).optional().describe('A complex only. Replaces its parts; rounds already logged keep what they recorded.'),
-      bodyweightFraction: z.number().min(0).max(1).nullable().optional().describe('The share of the person\'s body weight a bodyweight or assisted exercise moves, 0 to 1, for the phone\'s estimated bodyweight volume; null goes back to the usual one. Allowed on a built-in. Only if they said.'),
-    },
-    async ({ id, ...input }) => {
-      try {
-        return json(await withWrite(() => updateExercise(replica, id, input)));
-      } catch (e) {
-        return json({ error: e instanceof Error ? e.message : 'Could not change the exercise.' });
-      }
-    }
-  );
-
   server.tool(
     'list_workouts',
     'Workouts the person logged over a range of days, newest first, each with its exercises and sets (weights in kg, whatever unit the phone shows; done: false is a set laid out but not done), plus their routines (planned sets per exercise), programs and gyms (where they train, the equipment each has and a note for an exercise there). Defaults to the last 7 days. Workout history is part of the health record: it is empty unless the person has turned on Include health logs for the sync server on their phone, so an empty result is not evidence that they did not train. Routines and programs are plans and arrive either way. Report what was logged. Never estimate calories from sets. A workout\'s bodyweightKg is the phone\'s own stamp for its estimated bodyweight volume; never work anything else out from body weight.',
@@ -840,143 +785,6 @@ export function buildMcpServer(replica: Replica, scope: AuthScope = 'read'): Mcp
     }
   );
 
-  const routineSet = z.object({
-    kind: z.enum(['warmup', 'working', 'drop', 'amrap']).optional().describe('Default working. amrap is a set taken to failure, shown in the app as "To failure" with an F.'),
-    repsMin: z.number().int().min(0).max(1000).nullable().optional(),
-    repsMax: z.number().int().min(0).max(1000).nullable().optional().describe('With repsMin, a range ("6 to 8"); alone, a fixed count.'),
-    weightKg: z.number().positive().max(1000).nullable().optional().describe('A target weight in kg. Leave it out and the workout starts from the weight last lifted.'),
-    durationSeconds: z.number().int().positive().max(36000).nullable().optional().describe('For a hold or a timed set.'),
-    distanceM: z.number().positive().max(1000000).nullable().optional(),
-    rpe: z.number().min(1).max(10).nullable().optional(),
-    pctOfTm: z.number().positive().max(200).nullable().optional().describe('Percent of a training max, for a percentage program.'),
-  });
-  const loggedSet = z.object({
-    kind: z.enum(['warmup', 'working', 'drop', 'amrap']).optional().describe('Default working. amrap is a set taken to failure, shown in the app as "To failure" with an F.'),
-    weightKg: z.number().min(0).max(1000).nullable().optional().describe('In kg, whatever unit the person said; convert pounds.'),
-    reps: z.number().int().min(0).max(1000).nullable().optional(),
-    durationSeconds: z.number().int().min(0).max(36000).nullable().optional(),
-    distanceM: z.number().min(0).max(1000000).nullable().optional(),
-    rpe: z.number().min(1).max(10).nullable().optional(),
-    note: z.string().max(500).nullable().optional(),
-    parts: z.array(partInput).min(2).max(8).nullable().optional().describe('A complex only: what each part came to this round, one entry per part of the exercise (its parts from list_exercises), in the same order. The set\'s own weightKg and reps stay empty. weightKg is in kg.'),
-  });
-  const loggedExercises = z.array(z.object({
-    exerciseId: z.string().min(1).describe('From list_exercises.'),
-    sets: z.array(loggedSet).min(1).max(50),
-    supersetWithPrevious: z.boolean().optional().describe('Done with the exercise before it as a superset: set by set, back to back.'),
-  })).min(1).max(40);
-
-  server.tool(
-    'save_routine',
-    'Create a workout routine (no id) or change one (id from list_workouts). A routine is a plan: a name and its exercises in order, each with its planned sets (kind, a rep range, an optional target weight in kg), its rest in seconds, whether it is a superset with the exercise before it, whether it warms up with a ramp, and the progression scheme the person chose. A progression is how workout mode proposes the next load (next_workout reads the proposal); it is a suggestion the person accepts on the phone and nothing applies it unasked. Exercise ids come from list_exercises. exercises replaces the whole list when given; fields left out stay. To put a routine on the schedule, create or update a task with workoutRoutineId.',
-    {
-      id: z.string().min(1).optional().describe('A routine id from list_workouts, to change it. Leave out to create one.'),
-      name: z.string().min(1).max(80).optional().describe('Required to create one.'),
-      notes: z.string().max(2000).optional(),
-      group: z.string().max(80).nullable().optional().describe('The heading the routine is listed under on the Routines tab (routineGroups in list_workouts). A new name makes the group; null takes the routine out of its group. Leave out to keep it where it is.'),
-      archived: z.boolean().optional().describe('true puts the routine away under Archived (still startable, out of the list and the pickers); false restores it. Deleting is delete_routine.'),
-      exercises: z.array(z.object({
-        exerciseId: z.string().min(1).describe('From list_exercises.'),
-        sets: z.array(routineSet).min(1).max(20),
-        restSeconds: z.number().int().min(0).max(600).nullable().optional().describe('Rest after each set. Leave out for the person\'s default; 0 for none.'),
-        supersetWithPrevious: z.boolean().optional().describe('Done with the exercise before it as a superset: set by set, back to back, resting after the last.'),
-        progression: z.enum(['double', 'linear', 'percent', 'rpe']).nullable().optional().describe('double: add weight once every set reaches the top of the range. linear: add weight after each completed workout. percent: sets from a training max. rpe: by how hard the top set felt. Leave out to follow the program\'s scheme.'),
-        alternateId: z.string().nullable().optional().describe('The exercise to do instead when the gym the person is at cannot do this one (a goblet squat for a barbell squat). Workout mode offers it first, ahead of its own suggestions. Null or absent for none.'),
-        warmupRamp: z.boolean().optional().describe('Warm up with sets at about 40, 60 and 80% of the working weight, worked out when the workout starts, in place of warm-up sets of its own. Weight and reps exercises only.'),
-      })).max(30).optional().describe('Replaces every exercise when given.'),
-    },
-    async input => {
-      try {
-        return json(await withWrite(() => saveRoutine(replica, input)));
-      } catch (e) {
-        return json({ error: e instanceof Error ? e.message : 'Could not save the routine.' });
-      }
-    }
-  );
-
-  server.tool(
-    'save_routine_group',
-    'Make an empty group of routines (name), or rename one (name, renameTo; routineGroups in list_workouts lists them). A group is a heading on the person\'s Routines tab. File a routine under it with save_routine and group. Renaming changes it on every routine in it, and a name another group already has joins the two.',
-    { name: z.string().min(1).max(80), renameTo: z.string().min(1).max(80).optional() },
-    async input => {
-      try {
-        return json(await withWrite(() => saveRoutineGroup(replica, input)));
-      } catch (e) {
-        return json({ error: e instanceof Error ? e.message : 'Could not save the group.' });
-      }
-    }
-  );
-
-  server.tool(
-    'delete_routine_group',
-    'Delete a routine group by its name (routineGroups in list_workouts). Its routines stay, in no group; nothing else is removed.',
-    { name: z.string().min(1) },
-    async ({ name }) => {
-      try {
-        return json(await withWrite(() => deleteRoutineGroup(replica, name)));
-      } catch (e) {
-        return json({ error: e instanceof Error ? e.message : 'Could not delete the group.' });
-      }
-    }
-  );
-
-  server.tool(
-    'delete_routine',
-    'Delete a workout routine by its id from list_workouts. Workouts already logged from it keep their history; tasks linked to it stop offering it. It cannot be restored from here.',
-    { id: z.string().min(1) },
-    async ({ id }) => {
-      try {
-        return json(await withWrite(() => deleteRoutine(replica, id)));
-      } catch (e) {
-        return json({ error: e instanceof Error ? e.message : 'Could not delete the routine.' });
-      }
-    }
-  );
-
-  const versionArg = z.number().int().positive().describe('The version number routine_history or program_history gives.');
-
-  server.tool(
-    'restore_routine_version',
-    'Make an older version of a routine current again. Its plan is saved as the newest version, so nothing in History is rewritten and the version that was current stays there. Take the number from routine_history. Refused for the version that is already current. What the phone\'s Restore then Save does; confirm with the person first, since the plan they train next changes.',
-    { routineId: z.string().min(1).describe('A routine from list_workouts.'), version: versionArg },
-    async input => {
-      try {
-        return json(await withWrite(() => restoreRoutineVersionOut(replica, input)));
-      } catch (e) {
-        return json({ error: e instanceof Error ? e.message : 'Could not restore the version.' });
-      }
-    }
-  );
-
-  server.tool(
-    'copy_routine_version',
-    'Make a routine of its own from one version of a routine, named "{routine} (version N)". The routine it came from is unchanged. Take the number from routine_history.',
-    { routineId: z.string().min(1).describe('A routine from list_workouts.'), version: versionArg },
-    async input => {
-      try {
-        return json(await withWrite(() => copyRoutineVersionOut(replica, input)));
-      } catch (e) {
-        return json({ error: e instanceof Error ? e.message : 'Could not copy the version.' });
-      }
-    }
-  );
-
-  server.tool(
-    'merge_routines',
-    'Fold one routine (fromId) into another (intoId) as its earlier history, for a copy the person made by hand to start a new version ("Day One" and "Day One v2"). fromId\'s versions and workouts move to intoId, each workout keeping the version it was done on; its place in any program and its open tasks move too; then fromId is deleted. intoId\'s plan is unchanged. Refused while a workout from fromId is in progress. It cannot be undone from here, so confirm with the person which routine is kept first.',
-    {
-      fromId: z.string().min(1).describe('The routine that becomes earlier history and is deleted.'),
-      intoId: z.string().min(1).describe('The routine that is kept.'),
-    },
-    async input => {
-      try {
-        return json(await withWrite(() => mergeRoutinesOut(replica, input)));
-      } catch (e) {
-        return json({ error: e instanceof Error ? e.message : 'Could not merge the routines.' });
-      }
-    }
-  );
-
   server.tool(
     'program_history',
     'One program\'s versions, newest first: each block\'s rotation (with the version each routine started and ended the block on), length, progression scheme, how many finished workouts were done in it, and what it changed from the one before. A change to the rotation, length or scheme saved after a workout in the current version starts a new one; training maxes are not versioned. Workout counts need Include health logs. Report figures side by side; never call one block better than another.',
@@ -986,175 +794,6 @@ export function buildMcpServer(replica: Replica, scope: AuthScope = 'read'): Mcp
         return json(await withFresh(() => programHistoryOut(replica, input)));
       } catch (e) {
         return json({ error: e instanceof Error ? e.message : 'Could not read the program history.' });
-      }
-    }
-  );
-
-  server.tool(
-    'restore_program_version',
-    'Make an older version of a program current again: its rotation, length and progression are saved as the newest version, so nothing in History is rewritten. A routine deleted since is left out of the rotation, and training maxes are unchanged. Take the number from program_history. Refused for the version that is already current. Confirm with the person first.',
-    { programId: z.string().min(1).describe('A program from list_workouts.'), version: versionArg },
-    async input => {
-      try {
-        return json(await withWrite(() => restoreProgramVersionOut(replica, input)));
-      } catch (e) {
-        return json({ error: e instanceof Error ? e.message : 'Could not restore the version.' });
-      }
-    }
-  );
-
-  server.tool(
-    'save_gym',
-    'Create a gym (no id) or change one (id from list_workouts). A gym is a place the person trains and the equipment it has (any of the equipment values list_exercises shows, such as barbell, dumbbell, cable, smith_machine, leg_press, leg_curl, chest_press_machine, treadmill or rowing_machine; machine and cardio_machine mean any strength or cardio machine, so use them only when the person says so and not as a stand-in for a machine they named; bodyweight and other need nothing). During a workout the phone flags an exercise the gym can\'t do and proposes a replacement from what the gym has; nothing is swapped unasked. exerciseNotes sets, per exercise, the note shown at this gym (seat positions, which rack; an empty string clears it), the bar weight and the load step in kg. Only write equipment the person told you the gym has: an empty list means nothing is known, which the phone treats as everything being available. The same goes for dumbbells (lightest, heaviest and step): write it only from what they said, since a missing range means any weight is allowed. The default gym (isDefault in list_workouts) is where a workout starts when the phone\'s location doesn\'t name a gym; with none, it is the gym last used. Where a gym is can only be set on the phone. Fields left out stay; equipment replaces the whole list when given.',
-    {
-      id: z.string().min(1).optional().describe('A gym id from list_workouts, to change it. Leave out to create one.'),
-      name: z.string().min(1).max(80).optional().describe('Required to create one.'),
-      equipment: z.array(z.enum(EXERCISE_EQUIPMENT.filter(e => e !== 'bodyweight' && e !== 'other') as [ExerciseEquipment, ...ExerciseEquipment[]])).max(EXERCISE_EQUIPMENT.length).optional().describe('Replaces the whole list when given.'),
-      dumbbells: z.object({
-        minKg: z.number().positive().max(150).describe('The lightest dumbbell, in kg.'),
-        maxKg: z.number().positive().max(150).describe('The heaviest dumbbell, in kg.'),
-        stepKg: z.number().positive().max(25).describe('The gap between neighbouring dumbbells, in kg.'),
-      }).nullable().optional().describe('The dumbbells the gym has, in kg of one dumbbell (45 lb is 20.412). Suggested weights at this gym land on them and stop at the heaviest. Only when the person told you the range; null clears it; leave out to keep it.'),
-      placeText: z.string().max(200).optional().describe('An address or place name, shown under the gym. It does not set where the gym is.'),
-      isDefault: z.boolean().optional().describe('true makes this the default gym, which replaces any other; false clears it if this gym is the default. Leave out to keep it.'),
-      exerciseNotes: z.array(z.object({
-        exerciseId: z.string().min(1).describe('From list_exercises.'),
-        notes: z.string().max(500).optional().describe('The note shown under the exercise at this gym. Empty clears it; leave out to keep it.'),
-        barKg: z.number().positive().max(100).nullable().optional().describe('The bar\'s weight in kg at this gym, where it isn\'t the usual one. null clears it.'),
-        incrementKg: z.number().positive().max(50).nullable().optional().describe('How much one step of the load adds at this gym, in kg (a stack\'s pin, a pair of plates). null clears it.'),
-      })).max(50).optional().describe('Per-exercise settings at this gym. Only what is given changes.'),
-    },
-    async input => {
-      try {
-        return json(await withWrite(() => saveGym(replica, input)));
-      } catch (e) {
-        return json({ error: e instanceof Error ? e.message : 'Could not save the gym.' });
-      }
-    }
-  );
-
-  server.tool(
-    'delete_gym',
-    'Delete a gym by its id from list_workouts, with the exercise notes kept for it. Workouts done there keep their history. It cannot be restored from here.',
-    { id: z.string().min(1) },
-    async ({ id }) => {
-      try {
-        return json(await withWrite(() => deleteGym(replica, id)));
-      } catch (e) {
-        return json({ error: e instanceof Error ? e.message : 'Could not delete the gym.' });
-      }
-    }
-  );
-
-  server.tool(
-    'save_program',
-    'Create a workout program (no id) or change one (id from list_workouts). A program is routines done in turn (routineIds, in order; a routine may come round more than once), the scheme its exercises move on by when their routine does not choose one (double: rep range, linear, percent of a training max, rpe; or null for none, so the person sets every weight themselves), how many passes through the rotation make a cycle (weeks; null for open-ended), and training maxes in kg for a percentage scheme. Make the routines first with save_routine. Fields left out stay; routineIds and trainingMaxes replace the whole list when given. Which week it is and which routine is next are worked out from finished workouts, never set. Never raise a training max the person did not agree to. When a cycle has ended and they agree to the raised maxes next_workout lists, send the new trainingMaxes with startNextCycle: true in one call, as the phone\'s "Start next cycle" does. To put it on the schedule, create or update a task with workoutProgramId. With several programs, ask which the person is following and set isCurrent on it; list_workouts marks the current one.',
-    {
-      id: z.string().min(1).optional().describe('A program id from list_workouts, to change it. Leave out to create one.'),
-      name: z.string().min(1).max(80).optional().describe('Required to create one.'),
-      routineIds: z.array(z.string().min(1)).max(30).optional().describe('Routine ids from list_workouts, in the order they come round.'),
-      scheme: z.enum(['double', 'linear', 'percent', 'rpe']).nullable().optional().describe('Default double for a new program. null for none: the phone proposes no loads except for exercises whose routine chooses a progression.'),
-      weeks: z.number().int().min(1).max(52).nullable().optional().describe('Passes through the rotation in a cycle. null for open-ended.'),
-      trainingMaxes: z.array(z.object({
-        exerciseId: z.string().min(1).describe('From list_exercises.'),
-        kg: z.number().positive().max(1000).describe('In kg, whatever unit the person said; convert pounds.'),
-      })).max(30).optional().describe('For a percentage scheme: the weight its sets are percentages of. Replaces them all when given.'),
-      isCurrent: z.boolean().optional().describe('true makes this the current program: the one next_workout, "my workout" and the phone\'s Start default to when several are in use. false clears that if it is the current one. Only worth setting with two or more programs; a single program is current without it.'),
-      startNextCycle: z.literal(true).optional().describe('Needs id. Counts the program\'s weeks again from the new cycle\'s first workout (now, when none is done yet), which is what the phone\'s "Start next cycle" does after a cycle ends. Use it with the raised trainingMaxes once the person agrees; without it the cycle stays finished and the phone offers the raise again.'),
-    },
-    async input => {
-      try {
-        return json(await withWrite(() => saveProgram(replica, input)));
-      } catch (e) {
-        return json({ error: e instanceof Error ? e.message : 'Could not save the program.' });
-      }
-    }
-  );
-
-  server.tool(
-    'delete_program',
-    'Delete a workout program by its id from list_workouts. Its routines stay, as routines on their own, and workouts logged from it keep their history; tasks linked to it stop offering it. It cannot be restored from here.',
-    { id: z.string().min(1) },
-    async ({ id }) => {
-      try {
-        return json(await withWrite(() => deleteProgram(replica, id)));
-      } catch (e) {
-        return json({ error: e instanceof Error ? e.message : 'Could not delete the program.' });
-      }
-    }
-  );
-
-  server.tool(
-    'log_workout',
-    'Record a workout the person did and told you about, after the fact: when it started, how long it took if they said, and each exercise with the sets they did (weights in kg; convert pounds). Log only what they described. Never fill in sets, weights or reps they did not give, never log a workout that has not happened, and never log one to stand for a task being done. It does not complete any task: if the workout was a scheduled one, complete_task does that separately, and only if they ask. A workout in progress on the phone is the phone\'s; this never starts or finishes one. Workout history syncs to the phone only with Include health logs on. If the person\'s phone saves workouts to Apple Health, it writes this one there on its next foreground, as long as it ended in the last week. One logged with no duration waits for one: a duration added later with update_workout, within that week, gets it written. A workout already starting in the same minute is refused with its id, so a retried call never logs it twice.',
-    {
-      title: z.string().min(1).max(80).optional().describe('Default the routine\'s name, or "Workout".'),
-      routineId: z.string().min(1).nullable().optional().describe('The routine it followed, from list_workouts.'),
-      startedAt: z.string().min(1).describe('When it started: an ISO date-time, or YYYY-MM-DD for a day gone by.'),
-      durationMinutes: z.number().positive().max(1440).nullable().optional().describe('How long it took, only if they said.'),
-      notes: z.string().max(2000).optional(),
-      effort: z.number().int().min(1).max(10).nullable().optional().describe('How hard it felt, 1 to 10, only as they rated it.'),
-      bodyweightKg: z.number().min(20).max(300).nullable().optional().describe('Their body weight in kg that day (convert pounds), only if they said. It lets the phone show an estimated bodyweight volume for pull-ups, push-ups and the like; without it the workout has none.'),
-      exercises: loggedExercises,
-    },
-    async input => {
-      try {
-        return json(await withWrite(() => logWorkout(replica, input)));
-      } catch (e) {
-        return json({ error: e instanceof Error ? e.message : 'Could not log the workout.' });
-      }
-    }
-  );
-
-  server.tool(
-    'update_workout',
-    'Correct a finished workout by its id from list_workouts: its title, notes, effort, start or length, or its sets (exercises replaces every set when given; weights in kg). In a set, a field left out keeps that set\'s value (matched by position within its exercise) and null clears it, so resend only what changed: a weight fixed this way keeps the set\'s note, RPE and kind. Only what the person tells you was wrong. A workout still in progress on the phone is refused, and so is a new start or length for one marked inAppleHealth, which only the phone can correct.',
-    {
-      id: z.string().min(1),
-      title: z.string().min(1).max(80).optional(),
-      notes: z.string().max(2000).optional(),
-      effort: z.number().int().min(1).max(10).nullable().optional(),
-      startedAt: z.string().min(1).optional().describe('An ISO date-time, or YYYY-MM-DD to move it to that day at the time it started. Keeps the length it had unless durationMinutes is given.'),
-      durationMinutes: z.number().min(0).max(1440).nullable().optional(),
-      bodyweightKg: z.number().min(20).max(300).nullable().optional().describe('Their body weight in kg (convert pounds), only if they said; null clears it.'),
-      exercises: loggedExercises.optional(),
-    },
-    async ({ id, ...input }) => {
-      try {
-        return json(await withWrite(() => updateWorkout(replica, id, input)));
-      } catch (e) {
-        return json({ error: e instanceof Error ? e.message : 'Could not change the workout.' });
-      }
-    }
-  );
-
-  server.tool(
-    'scale_workout_weights',
-    'Multiply the weights of chosen exercises across many finished workouts in one call: for a fix that would otherwise be one update_workout per workout, such as an import that stored a pair of dumbbells as one weight (factor 0.5 for those exercises) or weights logged in the wrong unit. Without apply: true it only reports how many workouts and sets it would change, with an example of each; show that to the person, then send the same arguments with apply: true. Only the exercises named change; every other set, and everything else about the changed sets (reps, type, note, superset, when it was done), is kept. Defaults to the last 365 days; pass days or from/to to narrow it. A workout still in progress on the phone is skipped. Weights stay in kg and one dumbbell is one dumbbell: check list_exercises for how many an exercise is held in before halving.',
-    {
-      exerciseIds: z.array(z.string().min(1)).min(1).max(60).describe('From list_exercises.'),
-      factor: z.number().positive().max(10).describe('What each weight is multiplied by: 0.5 halves it, 2 doubles it. Not 1.'),
-      ...logRange,
-      apply: z.boolean().optional(),
-    },
-    async input => {
-      try {
-        return json(await withWrite(() => scaleWorkoutWeights(replica, input)));
-      } catch (e) {
-        return json({ error: e instanceof Error ? e.message : 'Could not change the weights.' });
-      }
-    }
-  );
-
-  server.tool(
-    'delete_workout',
-    'Delete a finished workout and its sets by its id from list_workouts, when the person says it should not be there. A task it completed stays completed. A workout still in progress on the phone is refused; only the person can end it there. One marked inAppleHealth is refused too: only the phone can take it back out of Health. It cannot be restored from here.',
-    { id: z.string().min(1) },
-    async ({ id }) => {
-      try {
-        return json(await withWrite(() => deleteWorkout(replica, id)));
-      } catch (e) {
-        return json({ error: e instanceof Error ? e.message : 'Could not delete the workout.' });
       }
     }
   );
@@ -3577,7 +3216,7 @@ function registerWriteTools(
 
   server.tool(
     'set_symptom_details',
-    'Set what the person says about a symptom as a whole, as the sheet on its page does: startedOn (the day it began), seeDoctorBy (the day they mean to have it looked at, which is theirs to choose, never one you work out) resolvedOn (the day they say it went away, which stops its reminders) and note (where it is, what sets it off, what they tried). All YYYY-MM-DD for the dates. A field left out is kept and null clears it. The symptom has to be one already in the log (list_mood_logs lists them, and returns these details as symptomDetails). Only what they tell you: if they do not know when it started, leave startedOn out rather than guessing, and a check-in\'s own note is separate (log_mood).',
+    'Set what the person says about a symptom as a whole, as the sheet on its page does: startedOn (the day it began), seeDoctorBy (the day they mean to have it looked at, which is theirs to choose, never one you work out) resolvedOn (the day they say it went away, which stops its reminders) and note (where it is, what sets it off, what they tried). All YYYY-MM-DD for the dates. A field left out is kept and null clears it. The symptom has to be one already in the log (list_mood_logs lists them, and returns these details as symptomDetails). Refused while Include health logs is off on the phone, since the details here may be out of date. Only what they tell you: if they do not know when it started, leave startedOn out rather than guessing, and a check-in\'s own note is separate (log_mood).',
     {
       name: z.string().min(1),
       startedOn: dayKey.nullable().optional(),
@@ -5226,6 +4865,371 @@ function registerWriteTools(
       }
     }
   );
+
+  // ---- workouts ----
+
+  // A complex's part, on the exercise (a target) or on a logged round (what it came to).
+  const partInput = z.object({
+    exerciseId: z.string().min(1).describe('From list_exercises. Never a complex.'),
+    weightKg: z.number().min(0).max(1000).nullable().optional().describe('In kg. On a logged round only.'),
+    reps: z.number().int().min(0).max(1000).nullable().optional(),
+    durationSeconds: z.number().int().min(0).max(36000).nullable().optional(),
+    distanceM: z.number().min(0).max(1000000).nullable().optional().describe('Meters.'),
+  });
+
+  server.tool(
+    'create_exercise',
+    'Make a custom exercise for one the library does not have, so a workout or routine that uses it can be logged or saved. Search list_exercises first, including by the person\'s own wording (a query matches other names too), and ask before making one: a duplicate of a built-in splits its history. kind is what a set records. A name or other name another exercise already goes by is refused.',
+    {
+      name: z.string().min(1).max(80),
+      kind: z.enum(EXERCISE_KINDS as [ExerciseKind, ...ExerciseKind[]]).describe('What a set records: weight_reps, bodyweight_reps, assisted_reps, duration, distance or weight_distance. complex is a trainer\'s combination done in order as one round (12 squats, a carry, 12 more squats): give parts, and its muscles and equipment come from them.'),
+      equipment: z.enum(EXERCISE_EQUIPMENT as [ExerciseEquipment, ...ExerciseEquipment[]]),
+      primaryMuscles: z.array(z.enum(MUSCLE_GROUPS as [MuscleGroup, ...MuscleGroup[]])).max(MUSCLE_GROUPS.length).describe('The muscles it mainly trains. May be empty when unsure.'),
+      secondaryMuscles: z.array(z.enum(MUSCLE_GROUPS as [MuscleGroup, ...MuscleGroup[]])).max(MUSCLE_GROUPS.length).optional(),
+      otherNames: z.array(z.string().min(1).max(80)).max(10).optional().describe('Other names the person calls it.'),
+      notes: z.string().max(2000).optional(),
+      bodyweightFraction: z.number().min(0).max(1).nullable().optional().describe('Bodyweight or assisted exercises only: the share of the person\'s body weight it moves, 0 to 1 (a push-up is about 0.64, a pull-up 1). Only if they said; absent counts the whole body. 0 counts nothing.'),
+      parts: z.array(partInput).min(2).max(8).optional().describe('A complex only: its parts in the order they are done, each an exercise id (never a complex) and the reps, durationSeconds or distanceM one round asks of it. No weights: a weight is written on each logged round.'),
+    },
+    async input => {
+      try {
+        return json(await withWrite(() => createExercise(replica, input)));
+      } catch (e) {
+        return json({ error: e instanceof Error ? e.message : 'Could not make the exercise.' });
+      }
+    }
+  );
+
+  server.tool(
+    'update_exercise',
+    'Correct an exercise by its id from list_exercises: a custom one (one create_exercise or the person made) in full; a built-in only in the person\'s own words for it (name, otherNames, notes), its bodyweightFraction and whether it is archived, since what the movement is belongs to the library. Fields left out stay. archived: true takes it out of the pickers and the list with its history kept (an exercise is never deleted); false brings it back. A kind can\'t change once sets are logged against it. Only what the person asked for.',
+    {
+      id: z.string().min(1).describe('From list_exercises.'),
+      name: z.string().min(1).max(80).optional(),
+      kind: z.enum(EXERCISE_KINDS as [ExerciseKind, ...ExerciseKind[]]).optional().describe('Custom exercises only, and only before any set is logged.'),
+      equipment: z.enum(EXERCISE_EQUIPMENT as [ExerciseEquipment, ...ExerciseEquipment[]]).optional().describe('Custom exercises only.'),
+      primaryMuscles: z.array(z.enum(MUSCLE_GROUPS as [MuscleGroup, ...MuscleGroup[]])).max(MUSCLE_GROUPS.length).optional().describe('Custom exercises only. Replaces the list.'),
+      secondaryMuscles: z.array(z.enum(MUSCLE_GROUPS as [MuscleGroup, ...MuscleGroup[]])).max(MUSCLE_GROUPS.length).optional().describe('Custom exercises only. Replaces the list.'),
+      otherNames: z.array(z.string().min(1).max(80)).max(10).optional().describe('Replaces the list.'),
+      notes: z.string().max(2000).optional(),
+      archived: z.boolean().optional(),
+      parts: z.array(partInput).min(2).max(8).optional().describe('A complex only. Replaces its parts; rounds already logged keep what they recorded.'),
+      bodyweightFraction: z.number().min(0).max(1).nullable().optional().describe('The share of the person\'s body weight a bodyweight or assisted exercise moves, 0 to 1, for the phone\'s estimated bodyweight volume; null goes back to the usual one. Allowed on a built-in. Only if they said.'),
+    },
+    async ({ id, ...input }) => {
+      try {
+        return json(await withWrite(() => updateExercise(replica, id, input)));
+      } catch (e) {
+        return json({ error: e instanceof Error ? e.message : 'Could not change the exercise.' });
+      }
+    }
+  );
+
+  const routineSet = z.object({
+    kind: z.enum(['warmup', 'working', 'drop', 'amrap']).optional().describe('Default working. amrap is a set taken to failure, shown in the app as "To failure" with an F.'),
+    repsMin: z.number().int().min(0).max(1000).nullable().optional(),
+    repsMax: z.number().int().min(0).max(1000).nullable().optional().describe('With repsMin, a range ("6 to 8"); alone, a fixed count.'),
+    weightKg: z.number().positive().max(1000).nullable().optional().describe('A target weight in kg. Leave it out and the workout starts from the weight last lifted.'),
+    durationSeconds: z.number().int().positive().max(36000).nullable().optional().describe('For a hold or a timed set.'),
+    distanceM: z.number().positive().max(1000000).nullable().optional(),
+    rpe: z.number().min(1).max(10).nullable().optional(),
+    pctOfTm: z.number().positive().max(200).nullable().optional().describe('Percent of a training max, for a percentage program.'),
+  });
+  const loggedSet = z.object({
+    kind: z.enum(['warmup', 'working', 'drop', 'amrap']).optional().describe('Default working. amrap is a set taken to failure, shown in the app as "To failure" with an F.'),
+    weightKg: z.number().min(0).max(1000).nullable().optional().describe('In kg, whatever unit the person said; convert pounds.'),
+    reps: z.number().int().min(0).max(1000).nullable().optional(),
+    durationSeconds: z.number().int().min(0).max(36000).nullable().optional(),
+    distanceM: z.number().min(0).max(1000000).nullable().optional(),
+    rpe: z.number().min(1).max(10).nullable().optional(),
+    note: z.string().max(500).nullable().optional(),
+    parts: z.array(partInput).min(2).max(8).nullable().optional().describe('A complex only: what each part came to this round, one entry per part of the exercise (its parts from list_exercises), in the same order. The set\'s own weightKg and reps stay empty. weightKg is in kg.'),
+  });
+  const loggedExercises = z.array(z.object({
+    exerciseId: z.string().min(1).describe('From list_exercises.'),
+    sets: z.array(loggedSet).min(1).max(50),
+    supersetWithPrevious: z.boolean().optional().describe('Done with the exercise before it as a superset: set by set, back to back.'),
+  })).min(1).max(40);
+
+  server.tool(
+    'save_routine',
+    'Create a workout routine (no id) or change one (id from list_workouts). A routine is a plan: a name and its exercises in order, each with its planned sets (kind, a rep range, an optional target weight in kg), its rest in seconds, whether it is a superset with the exercise before it, whether it warms up with a ramp, and the progression scheme the person chose. A progression is how workout mode proposes the next load (next_workout reads the proposal); it is a suggestion the person accepts on the phone and nothing applies it unasked. Exercise ids come from list_exercises. exercises replaces the whole list when given; fields left out stay. To put a routine on the schedule, create or update a task with workoutRoutineId.',
+    {
+      id: z.string().min(1).optional().describe('A routine id from list_workouts, to change it. Leave out to create one.'),
+      name: z.string().min(1).max(80).optional().describe('Required to create one.'),
+      notes: z.string().max(2000).optional(),
+      group: z.string().max(80).nullable().optional().describe('The heading the routine is listed under on the Routines tab (routineGroups in list_workouts). A new name makes the group; null takes the routine out of its group. Leave out to keep it where it is.'),
+      archived: z.boolean().optional().describe('true puts the routine away under Archived (still startable, out of the list and the pickers); false restores it. Deleting is delete_routine.'),
+      exercises: z.array(z.object({
+        exerciseId: z.string().min(1).describe('From list_exercises.'),
+        sets: z.array(routineSet).min(1).max(20),
+        restSeconds: z.number().int().min(0).max(600).nullable().optional().describe('Rest after each set. Leave out for the person\'s default; 0 for none.'),
+        supersetWithPrevious: z.boolean().optional().describe('Done with the exercise before it as a superset: set by set, back to back, resting after the last.'),
+        progression: z.enum(['double', 'linear', 'percent', 'rpe']).nullable().optional().describe('double: add weight once every set reaches the top of the range. linear: add weight after each completed workout. percent: sets from a training max. rpe: by how hard the top set felt. Leave out to follow the program\'s scheme.'),
+        alternateId: z.string().nullable().optional().describe('The exercise to do instead when the gym the person is at cannot do this one (a goblet squat for a barbell squat). Workout mode offers it first, ahead of its own suggestions. Null or absent for none.'),
+        warmupRamp: z.boolean().optional().describe('Warm up with sets at about 40, 60 and 80% of the working weight, worked out when the workout starts, in place of warm-up sets of its own. Weight and reps exercises only.'),
+      })).max(30).optional().describe('Replaces every exercise when given.'),
+    },
+    async input => {
+      try {
+        return json(await withWrite(() => saveRoutine(replica, input)));
+      } catch (e) {
+        return json({ error: e instanceof Error ? e.message : 'Could not save the routine.' });
+      }
+    }
+  );
+
+  server.tool(
+    'save_routine_group',
+    'Make an empty group of routines (name), or rename one (name, renameTo; routineGroups in list_workouts lists them). A group is a heading on the person\'s Routines tab. File a routine under it with save_routine and group. Renaming changes it on every routine in it, and a name another group already has joins the two.',
+    { name: z.string().min(1).max(80), renameTo: z.string().min(1).max(80).optional() },
+    async input => {
+      try {
+        return json(await withWrite(() => saveRoutineGroup(replica, input)));
+      } catch (e) {
+        return json({ error: e instanceof Error ? e.message : 'Could not save the group.' });
+      }
+    }
+  );
+
+  server.tool(
+    'delete_routine_group',
+    'Delete a routine group by its name (routineGroups in list_workouts). Its routines stay, in no group; nothing else is removed.',
+    { name: z.string().min(1) },
+    async ({ name }) => {
+      try {
+        return json(await withWrite(() => deleteRoutineGroup(replica, name)));
+      } catch (e) {
+        return json({ error: e instanceof Error ? e.message : 'Could not delete the group.' });
+      }
+    }
+  );
+
+  server.tool(
+    'delete_routine',
+    'Delete a workout routine by its id from list_workouts. Workouts already logged from it keep their history; tasks linked to it stop offering it. It cannot be restored from here.',
+    { id: z.string().min(1) },
+    async ({ id }) => {
+      try {
+        return json(await withWrite(() => deleteRoutine(replica, id)));
+      } catch (e) {
+        return json({ error: e instanceof Error ? e.message : 'Could not delete the routine.' });
+      }
+    }
+  );
+
+  const versionArg = z.number().int().positive().describe('The version number routine_history or program_history gives.');
+
+  server.tool(
+    'restore_routine_version',
+    'Make an older version of a routine current again. Its plan is saved as the newest version, so nothing in History is rewritten and the version that was current stays there. Take the number from routine_history. Refused for the version that is already current. What the phone\'s Restore then Save does; confirm with the person first, since the plan they train next changes.',
+    { routineId: z.string().min(1).describe('A routine from list_workouts.'), version: versionArg },
+    async input => {
+      try {
+        return json(await withWrite(() => restoreRoutineVersionOut(replica, input)));
+      } catch (e) {
+        return json({ error: e instanceof Error ? e.message : 'Could not restore the version.' });
+      }
+    }
+  );
+
+  server.tool(
+    'copy_routine_version',
+    'Make a routine of its own from one version of a routine, named "{routine} (version N)". The routine it came from is unchanged. Take the number from routine_history.',
+    { routineId: z.string().min(1).describe('A routine from list_workouts.'), version: versionArg },
+    async input => {
+      try {
+        return json(await withWrite(() => copyRoutineVersionOut(replica, input)));
+      } catch (e) {
+        return json({ error: e instanceof Error ? e.message : 'Could not copy the version.' });
+      }
+    }
+  );
+
+  server.tool(
+    'merge_routines',
+    'Fold one routine (fromId) into another (intoId) as its earlier history, for a copy the person made by hand to start a new version ("Day One" and "Day One v2"). fromId\'s versions and workouts move to intoId, each workout keeping the version it was done on; its place in any program and its open tasks move too; then fromId is deleted. intoId\'s plan is unchanged. Refused while a workout from fromId is in progress. It cannot be undone from here, so confirm with the person which routine is kept first.',
+    {
+      fromId: z.string().min(1).describe('The routine that becomes earlier history and is deleted.'),
+      intoId: z.string().min(1).describe('The routine that is kept.'),
+    },
+    async input => {
+      try {
+        return json(await withWrite(() => mergeRoutinesOut(replica, input)));
+      } catch (e) {
+        return json({ error: e instanceof Error ? e.message : 'Could not merge the routines.' });
+      }
+    }
+  );
+
+  server.tool(
+    'restore_program_version',
+    'Make an older version of a program current again: its rotation, length and progression are saved as the newest version, so nothing in History is rewritten. A routine deleted since is left out of the rotation, and training maxes are unchanged. Take the number from program_history. Refused for the version that is already current. Confirm with the person first.',
+    { programId: z.string().min(1).describe('A program from list_workouts.'), version: versionArg },
+    async input => {
+      try {
+        return json(await withWrite(() => restoreProgramVersionOut(replica, input)));
+      } catch (e) {
+        return json({ error: e instanceof Error ? e.message : 'Could not restore the version.' });
+      }
+    }
+  );
+
+  server.tool(
+    'save_gym',
+    'Create a gym (no id) or change one (id from list_workouts). A gym is a place the person trains and the equipment it has (any of the equipment values list_exercises shows, such as barbell, dumbbell, cable, smith_machine, leg_press, leg_curl, chest_press_machine, treadmill or rowing_machine; machine and cardio_machine mean any strength or cardio machine, so use them only when the person says so and not as a stand-in for a machine they named; bodyweight and other need nothing). During a workout the phone flags an exercise the gym can\'t do and proposes a replacement from what the gym has; nothing is swapped unasked. exerciseNotes sets, per exercise, the note shown at this gym (seat positions, which rack; an empty string clears it), the bar weight and the load step in kg. Only write equipment the person told you the gym has: an empty list means nothing is known, which the phone treats as everything being available. The same goes for dumbbells (lightest, heaviest and step): write it only from what they said, since a missing range means any weight is allowed. The default gym (isDefault in list_workouts) is where a workout starts when the phone\'s location doesn\'t name a gym; with none, it is the gym last used. Where a gym is can only be set on the phone. Fields left out stay; equipment replaces the whole list when given.',
+    {
+      id: z.string().min(1).optional().describe('A gym id from list_workouts, to change it. Leave out to create one.'),
+      name: z.string().min(1).max(80).optional().describe('Required to create one.'),
+      equipment: z.array(z.enum(EXERCISE_EQUIPMENT.filter(e => e !== 'bodyweight' && e !== 'other') as [ExerciseEquipment, ...ExerciseEquipment[]])).max(EXERCISE_EQUIPMENT.length).optional().describe('Replaces the whole list when given.'),
+      dumbbells: z.object({
+        minKg: z.number().positive().max(150).describe('The lightest dumbbell, in kg.'),
+        maxKg: z.number().positive().max(150).describe('The heaviest dumbbell, in kg.'),
+        stepKg: z.number().positive().max(25).describe('The gap between neighbouring dumbbells, in kg.'),
+      }).nullable().optional().describe('The dumbbells the gym has, in kg of one dumbbell (45 lb is 20.412). Suggested weights at this gym land on them and stop at the heaviest. Only when the person told you the range; null clears it; leave out to keep it.'),
+      placeText: z.string().max(200).optional().describe('An address or place name, shown under the gym. It does not set where the gym is.'),
+      isDefault: z.boolean().optional().describe('true makes this the default gym, which replaces any other; false clears it if this gym is the default. Leave out to keep it.'),
+      exerciseNotes: z.array(z.object({
+        exerciseId: z.string().min(1).describe('From list_exercises.'),
+        notes: z.string().max(500).optional().describe('The note shown under the exercise at this gym. Empty clears it; leave out to keep it.'),
+        barKg: z.number().positive().max(100).nullable().optional().describe('The bar\'s weight in kg at this gym, where it isn\'t the usual one. null clears it.'),
+        incrementKg: z.number().positive().max(50).nullable().optional().describe('How much one step of the load adds at this gym, in kg (a stack\'s pin, a pair of plates). null clears it.'),
+      })).max(50).optional().describe('Per-exercise settings at this gym. Only what is given changes.'),
+    },
+    async input => {
+      try {
+        return json(await withWrite(() => saveGym(replica, input)));
+      } catch (e) {
+        return json({ error: e instanceof Error ? e.message : 'Could not save the gym.' });
+      }
+    }
+  );
+
+  server.tool(
+    'delete_gym',
+    'Delete a gym by its id from list_workouts, with the exercise notes kept for it. Workouts done there keep their history. It cannot be restored from here.',
+    { id: z.string().min(1) },
+    async ({ id }) => {
+      try {
+        return json(await withWrite(() => deleteGym(replica, id)));
+      } catch (e) {
+        return json({ error: e instanceof Error ? e.message : 'Could not delete the gym.' });
+      }
+    }
+  );
+
+  server.tool(
+    'save_program',
+    'Create a workout program (no id) or change one (id from list_workouts). A program is routines done in turn (routineIds, in order; a routine may come round more than once), the scheme its exercises move on by when their routine does not choose one (double: rep range, linear, percent of a training max, rpe; or null for none, so the person sets every weight themselves), how many passes through the rotation make a cycle (weeks; null for open-ended), and training maxes in kg for a percentage scheme. Make the routines first with save_routine. Fields left out stay; routineIds and trainingMaxes replace the whole list when given. Which week it is and which routine is next are worked out from finished workouts, never set. Never raise a training max the person did not agree to. When a cycle has ended and they agree to the raised maxes next_workout lists, send the new trainingMaxes with startNextCycle: true in one call, as the phone\'s "Start next cycle" does. To put it on the schedule, create or update a task with workoutProgramId. With several programs, ask which the person is following and set isCurrent on it; list_workouts marks the current one.',
+    {
+      id: z.string().min(1).optional().describe('A program id from list_workouts, to change it. Leave out to create one.'),
+      name: z.string().min(1).max(80).optional().describe('Required to create one.'),
+      routineIds: z.array(z.string().min(1)).max(30).optional().describe('Routine ids from list_workouts, in the order they come round.'),
+      scheme: z.enum(['double', 'linear', 'percent', 'rpe']).nullable().optional().describe('Default double for a new program. null for none: the phone proposes no loads except for exercises whose routine chooses a progression.'),
+      weeks: z.number().int().min(1).max(52).nullable().optional().describe('Passes through the rotation in a cycle. null for open-ended.'),
+      trainingMaxes: z.array(z.object({
+        exerciseId: z.string().min(1).describe('From list_exercises.'),
+        kg: z.number().positive().max(1000).describe('In kg, whatever unit the person said; convert pounds.'),
+      })).max(30).optional().describe('For a percentage scheme: the weight its sets are percentages of. Replaces them all when given.'),
+      isCurrent: z.boolean().optional().describe('true makes this the current program: the one next_workout, "my workout" and the phone\'s Start default to when several are in use. false clears that if it is the current one. Only worth setting with two or more programs; a single program is current without it.'),
+      startNextCycle: z.literal(true).optional().describe('Needs id. Counts the program\'s weeks again from the new cycle\'s first workout (now, when none is done yet), which is what the phone\'s "Start next cycle" does after a cycle ends. Use it with the raised trainingMaxes once the person agrees; without it the cycle stays finished and the phone offers the raise again.'),
+    },
+    async input => {
+      try {
+        return json(await withWrite(() => saveProgram(replica, input)));
+      } catch (e) {
+        return json({ error: e instanceof Error ? e.message : 'Could not save the program.' });
+      }
+    }
+  );
+
+  server.tool(
+    'delete_program',
+    'Delete a workout program by its id from list_workouts. Its routines stay, as routines on their own, and workouts logged from it keep their history; tasks linked to it stop offering it. It cannot be restored from here.',
+    { id: z.string().min(1) },
+    async ({ id }) => {
+      try {
+        return json(await withWrite(() => deleteProgram(replica, id)));
+      } catch (e) {
+        return json({ error: e instanceof Error ? e.message : 'Could not delete the program.' });
+      }
+    }
+  );
+
+  server.tool(
+    'log_workout',
+    'Record a workout the person did and told you about, after the fact: when it started, how long it took if they said, and each exercise with the sets they did (weights in kg; convert pounds). Log only what they described. Never fill in sets, weights or reps they did not give, never log a workout that has not happened, and never log one to stand for a task being done. It does not complete any task: if the workout was a scheduled one, complete_task does that separately, and only if they ask. A workout in progress on the phone is the phone\'s; this never starts or finishes one. Workout history syncs to the phone only with Include health logs on. If the person\'s phone saves workouts to Apple Health, it writes this one there on its next foreground, as long as it ended in the last week. One logged with no duration waits for one: a duration added later with update_workout, within that week, gets it written. A workout already starting in the same minute is refused with its id, so a retried call never logs it twice.',
+    {
+      title: z.string().min(1).max(80).optional().describe('Default the routine\'s name, or "Workout".'),
+      routineId: z.string().min(1).nullable().optional().describe('The routine it followed, from list_workouts.'),
+      startedAt: z.string().min(1).describe('When it started: an ISO date-time, or YYYY-MM-DD for a day gone by.'),
+      durationMinutes: z.number().positive().max(1440).nullable().optional().describe('How long it took, only if they said.'),
+      notes: z.string().max(2000).optional(),
+      effort: z.number().int().min(1).max(10).nullable().optional().describe('How hard it felt, 1 to 10, only as they rated it.'),
+      bodyweightKg: z.number().min(20).max(300).nullable().optional().describe('Their body weight in kg that day (convert pounds), only if they said. It lets the phone show an estimated bodyweight volume for pull-ups, push-ups and the like; without it the workout has none.'),
+      exercises: loggedExercises,
+    },
+    async input => {
+      try {
+        return json(await withWrite(() => logWorkout(replica, input)));
+      } catch (e) {
+        return json({ error: e instanceof Error ? e.message : 'Could not log the workout.' });
+      }
+    }
+  );
+
+  server.tool(
+    'update_workout',
+    'Correct a finished workout by its id from list_workouts: its title, notes, effort, start or length, or its sets (exercises replaces every set when given; weights in kg). In a set, a field left out keeps that set\'s value (matched by position within its exercise) and null clears it, so resend only what changed: a weight fixed this way keeps the set\'s note, RPE and kind. Only what the person tells you was wrong. A workout still in progress on the phone is refused, and so is a new start or length for one marked inAppleHealth, which only the phone can correct.',
+    {
+      id: z.string().min(1),
+      title: z.string().min(1).max(80).optional(),
+      notes: z.string().max(2000).optional(),
+      effort: z.number().int().min(1).max(10).nullable().optional(),
+      startedAt: z.string().min(1).optional().describe('An ISO date-time, or YYYY-MM-DD to move it to that day at the time it started. Keeps the length it had unless durationMinutes is given.'),
+      durationMinutes: z.number().min(0).max(1440).nullable().optional(),
+      bodyweightKg: z.number().min(20).max(300).nullable().optional().describe('Their body weight in kg (convert pounds), only if they said; null clears it.'),
+      exercises: loggedExercises.optional(),
+    },
+    async ({ id, ...input }) => {
+      try {
+        return json(await withWrite(() => updateWorkout(replica, id, input)));
+      } catch (e) {
+        return json({ error: e instanceof Error ? e.message : 'Could not change the workout.' });
+      }
+    }
+  );
+
+  server.tool(
+    'scale_workout_weights',
+    'Multiply the weights of chosen exercises across many finished workouts in one call: for a fix that would otherwise be one update_workout per workout, such as an import that stored a pair of dumbbells as one weight (factor 0.5 for those exercises) or weights logged in the wrong unit. The preview says how many workouts and sets it would change and over which days, with one example, and its details list each workout. Only the exercises named change; every other set, and everything else about the changed sets (reps, type, note, superset, when it was done), is kept. Defaults to the last 365 days; pass days or from/to to narrow it. A workout still in progress on the phone is skipped. Weights stay in kg and one dumbbell is one dumbbell: check list_exercises for how many an exercise is held in before halving.',
+    {
+      exerciseIds: z.array(z.string().min(1)).min(1).max(60).describe('From list_exercises.'),
+      factor: z.number().positive().max(10).describe('What each weight is multiplied by: 0.5 halves it, 2 doubles it. Not 1.'),
+      ...logRange,
+      apply: z.boolean().optional(),
+    },
+    async input => {
+      try {
+        return json(await withWrite(() => scaleWorkoutWeights(replica, input)));
+      } catch (e) {
+        return json({ error: e instanceof Error ? e.message : 'Could not change the weights.' });
+      }
+    }
+  );
+
+  server.tool(
+    'delete_workout',
+    'Delete a finished workout and its sets by its id from list_workouts, when the person says it should not be there. A task it completed stays completed. A workout still in progress on the phone is refused; only the person can end it there. One marked inAppleHealth is refused too: only the phone can take it back out of Health. It cannot be restored from here.',
+    { id: z.string().min(1) },
+    async ({ id }) => {
+      try {
+        return json(await withWrite(() => deleteWorkout(replica, id)));
+      } catch (e) {
+        return json({ error: e instanceof Error ? e.message : 'Could not delete the workout.' });
+      }
+    }
+  );
 }
 
 /**
@@ -5284,6 +5288,7 @@ function sdkError(e: unknown): unknown {
     invalid_token: InvalidTokenError,
     invalid_request: InvalidRequestError,
     invalid_target: InvalidTargetError,
+    invalid_client_metadata: InvalidClientMetadataError,
   };
   return new byCode[e.code](e.message);
 }
@@ -5302,7 +5307,7 @@ function oauthProvider(store: OAuthStore): OAuthServerProvider {
   return {
     clientsStore: {
       getClient: id => store.getClient(id) as OAuthClientInformationFull | undefined,
-      registerClient: client => store.registerClient(client as never) as unknown as OAuthClientInformationFull,
+      registerClient: client => rethrown(() => store.registerClient(client as never) as unknown as OAuthClientInformationFull),
     },
     async authorize(client, params, res) {
       // The page posts to /oauth/approve, which checks the password.
@@ -5347,6 +5352,13 @@ function mountOAuth(app: express.Express): { store: OAuthStore; resourceMetadata
   });
   if (!process.env.OAUTH_STORE_PATH) console.error('OAUTH_STORE_PATH is unset: chat connections will not survive a restart.');
 
+  // Every sign-in limit counts per caller, the SDK's own included: its default
+  // key is `req.ip`, which on Fly is one address for everybody (clientAddress.ts).
+  const isFly = onFly();
+  const perClient = {
+    keyGenerator: (req: Request): string => ipKeyGenerator(clientAddress(req.header('fly-client-ip'), req.ip, isFly)),
+  };
+
   app.use(
     mcpAuthRouter({
       provider: oauthProvider(store),
@@ -5357,15 +5369,19 @@ function mountOAuth(app: express.Express): { store: OAuthStore; resourceMetadata
       // Never expire a registered client's secret: the chat would have to be
       // reconnected by hand every 30 days for no gain, since the password is
       // what actually guards the door.
-      clientRegistrationOptions: { clientSecretExpirySeconds: 0 },
+      clientRegistrationOptions: { clientSecretExpirySeconds: 0, rateLimit: perClient },
+      authorizationOptions: { rateLimit: perClient },
+      tokenOptions: { rateLimit: perClient },
+      revocationOptions: { rateLimit: perClient },
     })
   );
 
   // The password form. Rate limited hard, since it is the one thing a guesser
-  // can aim at.
+  // can aim at. Wrong passwords are also counted across every caller, inside
+  // the store, where the right one is let through whatever the count.
   app.post(
     '/oauth/approve',
-    rateLimit({ windowMs: 15 * 60 * 1000, limit: 10, standardHeaders: true, legacyHeaders: false }),
+    rateLimit({ windowMs: 15 * 60 * 1000, limit: 10, standardHeaders: true, legacyHeaders: false, ...perClient }),
     express.urlencoded({ extended: false }),
     (req: Request, res: Response) => {
       res.setHeader('Cache-Control', 'no-store');
@@ -5399,9 +5415,9 @@ async function main(): Promise<void> {
   const replica = openReplica(dbPath);
 
   const app = express();
-  // Behind Fly's proxy, which is the one hop that sets X-Forwarded-For. The
-  // OAuth rate limits key on the caller's address and would otherwise see
-  // every request as coming from the proxy.
+  // One proxy in front, so `req.ip` is what it says rather than its own address.
+  // On Fly that still isn't the caller (the last X-Forwarded-For entry is the
+  // app's own address), so what limits by caller asks clientAddress.ts instead.
   app.set('trust proxy', 1);
   // No body parser here. A body is parsed per route, after its token is checked
   // (see `parseBody`): parsed first, one 30 MB request from anybody took more

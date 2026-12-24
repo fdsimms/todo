@@ -1235,6 +1235,8 @@ export function scaleWorkoutWeights(replica: Replica, input: ScaleWorkoutWeights
   const rows = replica.exercises();
   const apply = input.apply === true;
   const workouts: ScaleWorkoutWeightsResult['workouts'] = [];
+  const changes: { id: string; sets: SetInput[] }[] = [];
+  const touched = new Set<string>();
   let total = 0;
   let skippedInProgress = 0;
 
@@ -1260,8 +1262,9 @@ export function scaleWorkoutWeights(replica: Replica, input: ScaleWorkoutWeights
       example: exampleOf(first),
     });
     total += hit.length;
-    if (!apply) continue;
-    replica.updateWorkout(session.id, {
+    for (const x of hit.flatMap(st => [st, ...(st.parts ?? [])])) if (wanted.has(x.exerciseId) && x.weightKg !== null && x.weightKg > 0) touched.add(x.exerciseId);
+    changes.push({
+      id: session.id,
       sets: sets.map(st => ({
         exerciseId: st.exerciseId, kind: st.kind,
         weightKg: wanted.has(st.exerciseId) && st.weightKg !== null && st.weightKg > 0 ? scaled(st.weightKg) : st.weightKg,
@@ -1270,6 +1273,14 @@ export function scaleWorkoutWeights(replica: Replica, input: ScaleWorkoutWeights
         ...(st.parts ? { parts: st.parts.map(p => (wanted.has(p.exerciseId) && p.weightKg !== null && p.weightKg > 0 ? { ...p, weightKg: scaled(p.weightKg) } : p)) } : {}),
       })),
     });
+  }
+
+  if (apply && workouts.length > 0) {
+    const names = [...touched].map(id => catalogExercise(rows, id)?.name ?? 'an exercise');
+    const days = workouts.map(w => w.date).sort();
+    const [first, last] = [days[0], days[days.length - 1]];
+    const count = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
+    replica.replaceWorkoutSets(changes, `Multiply the recorded weights of ${names.join(', ')} by ${input.factor} in ${count(workouts.length, 'finished workout')} (${count(total, 'set')}) ${first === last ? `on ${first}` : `from ${first} to ${last}`}. For example, ${workouts[0].example} on ${workouts[0].date}.`);
   }
 
   return {

@@ -3,6 +3,9 @@ import {
   SYMPTOM_CHECK_IN_NO_DOCTOR_DAYS,
   checkInPeriod,
   nameInSentence,
+  parseSettledSymptoms,
+  serializeSettledSymptoms,
+  settleSymptomDetails,
   staleSymptomTasks,
   symptomTaskDrift,
   symptomLinkUrl,
@@ -90,21 +93,102 @@ describe('symptomWants', () => {
   });
 });
 
+describe('settleSymptomDetails', () => {
+  const foot = { name: 'Foot pain', seeDoctorBy: '2026-12-14' };
+  const knee = { name: 'Knee pain', startedOn: '2026-12-01' };
+  const footKey = symptomKey('Foot pain');
+
+  it('acts on everything the first time, then only on what changed', () => {
+    const first = settleSymptomDetails([], [foot, knee], false);
+    expect([...first.changed].sort()).toEqual([footKey, symptomKey('Knee pain')].sort());
+    expect(first.current).toEqual([foot, knee]);
+
+    expect(settleSymptomDetails(first.settled, [foot, knee], false).changed.size).toBe(0);
+
+    const moved = settleSymptomDetails(first.settled, [{ ...foot, seeDoctorBy: '2026-12-20' }, knee], false);
+    expect([...moved.changed]).toEqual([footKey]);
+  });
+
+  it('counts a removed record as a change', () => {
+    const { settled } = settleSymptomDetails([], [foot, knee], false);
+    const after = settleSymptomDetails(settled, [knee], false);
+    expect([...after.changed]).toEqual([footKey]);
+    expect(after.settled).toEqual([{ detail: knee }]);
+  });
+
+  it('writes nothing from a copy that came over iCloud, until the person edits it here', () => {
+    const arrived = settleSymptomDetails([], [foot, knee], true);
+    expect(arrived.current).toEqual([]);
+    expect(arrived.changed.size).toBe(0);
+
+    // Editing one symptom makes the stored list this phone's own; the other is
+    // still the copy that arrived.
+    const edited = { ...knee, note: 'Worse on stairs' };
+    const after = settleSymptomDetails(arrived.settled, [foot, edited], false);
+    expect(after.current).toEqual([edited]);
+    expect([...after.changed]).toEqual([symptomKey('Knee pain')]);
+  });
+
+  it('leaves a removal that came over iCloud to the phone it was made on', () => {
+    const { settled } = settleSymptomDetails([], [foot, knee], false);
+    expect(settleSymptomDetails(settled, [knee], true).changed.size).toBe(0);
+  });
+
+  it('is remembered as it was, and an unreadable value reads as never settled', () => {
+    const { settled } = settleSymptomDetails([{ detail: foot }], [foot, knee], true);
+    expect(parseSettledSymptoms(serializeSettledSymptoms(settled))).toEqual([
+      { detail: foot },
+      { detail: knee, older: true },
+    ]);
+    expect(parseSettledSymptoms(null)).toEqual([]);
+    expect(parseSettledSymptoms('{"not":"a list"}')).toEqual([]);
+    expect(parseSettledSymptoms('[null, {"detail": 3}]')).toEqual([]);
+  });
+});
+
 describe('staleSymptomTasks', () => {
+  const key = symptomKey('Foot pain');
+  const foot = { name: 'Foot pain', seeDoctorBy: '2026-12-14' };
+  const settled = (details: Parameters<typeof symptomWants>[0], changedNames: string[] = []) => ({
+    current: [...details],
+    changed: new Set(changedNames.map(symptomKey)),
+  });
+
   it('keeps rows something still asks for and drops the rest', () => {
-    const wants = wantsOn('2026-12-07', [{ name: 'Foot pain', seeDoctorBy: '2026-12-14' }]);
-    const key = symptomKey('Foot pain');
+    const wants = wantsOn('2026-12-07', [foot]);
     const keep = row(`${key}#doctor`);
     const oldCheck = row(`${key}#check:${checkInPeriod('2026-12-07') - 1}`);
     const gone = row('knee#doctor');
     const finished = row('knee#eve', { completed: true });
-    expect(staleSymptomTasks([keep, oldCheck, gone, finished], wants)).toEqual([oldCheck, gone]);
+    expect(staleSymptomTasks([keep, oldCheck, gone, finished], wants, settled([foot], ['Foot pain', 'knee']), day('2026-12-07')))
+      .toEqual([oldCheck, gone]);
   });
 
   it('does not treat a part whose day passed as stale', () => {
-    const wants = wantsOn('2026-12-14', [{ name: 'Foot pain', seeDoctorBy: '2026-12-14' }]);
-    const eve = row(`${symptomKey('Foot pain')}#eve`);
-    expect(staleSymptomTasks([eve], wants)).toEqual([]);
+    const wants = wantsOn('2026-12-14', [foot]);
+    const eve = row(`${key}#eve`);
+    expect(staleSymptomTasks([eve], wants, settled([foot], ['Foot pain']), day('2026-12-14'))).toEqual([]);
+  });
+
+  it('leaves the rows of a symptom this phone has no details for', () => {
+    const today = '2026-12-07';
+    const rows = [row(`${key}#doctor`), row(`${key}#eve`), row(`${key}#check:${checkInPeriod(today)}`)];
+    expect(staleSymptomTasks(rows, [], settled([]), day(today))).toEqual([]);
+  });
+
+  it('drops a check-in from an earlier block on any phone', () => {
+    const over = row(`${key}#check:${checkInPeriod('2026-12-07') - 1}`);
+    expect(staleSymptomTasks([over], [], settled([]), day('2026-12-07'))).toEqual([over]);
+  });
+
+  it('drops a check-in on the doctor day, on the phone whose details say so', () => {
+    // Dec 6 to 8 are one block, so the doctor day comes before the block is over.
+    expect(checkInPeriod('2026-12-08')).toBe(checkInPeriod('2026-12-06'));
+    const details = [{ name: 'Foot pain', seeDoctorBy: '2026-12-08' }];
+    const check = row(`${key}#check:${checkInPeriod('2026-12-08')}`);
+    const wants = wantsOn('2026-12-08', details);
+    expect(staleSymptomTasks([check], wants, settled(details), day('2026-12-08'))).toEqual([check]);
+    expect(staleSymptomTasks([check], [], settled([]), day('2026-12-08'))).toEqual([]);
   });
 });
 
@@ -129,7 +213,8 @@ describe('a symptom that went away', () => {
     const wants = wantsOn('2026-12-09', details);
     expect(wants).toEqual([]);
     const rows = [row(`${symptomKey('Foot pain')}#doctor`), row(`${symptomKey('Foot pain')}#check:1`)];
-    expect(staleSymptomTasks(rows, wants)).toEqual(rows);
+    const settling = settleSymptomDetails([], details, false);
+    expect(staleSymptomTasks(rows, wants, settling, day('2026-12-09'))).toEqual(rows);
   });
 });
 

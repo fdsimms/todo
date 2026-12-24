@@ -1490,6 +1490,8 @@ export interface Replica {
   logWorkout(input: FinishedSessionInput): { session: WorkoutSession; sets: WorkoutSet[] };
   /** Changes a finished workout: its own fields, and its sets replaced whole when `sets` is given. */
   updateWorkout(id: string, patch: SessionPatch & { sets?: SetInput[] }): { session: WorkoutSession; sets: WorkoutSet[] };
+  /** Replaces the sets of several finished workouts as one change. `note` is what its preview says (agentLedger.ts). */
+  replaceWorkoutSets(changes: readonly { id: string; sets: SetInput[] }[], note: string): void;
   /** Deletes a finished workout and its sets. */
   deleteWorkout(id: string): { session: WorkoutSession; sets: WorkoutSet[] };
   /** The daily word goal for the journal, or null when none is set. */
@@ -5477,6 +5479,9 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
         if (typeof replaced === 'string') throw new Error(WORKOUT_REFUSALS[replaced]);
       }
       return { session: updated, sets: store.loadSets(id) };
+    },
+    replaceWorkoutSets(changes) {
+      for (const { id, sets } of changes) replica.updateWorkout(id, { sets });
     },
     deleteWorkout(id) {
       const store = workoutStore();

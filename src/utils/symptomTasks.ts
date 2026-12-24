@@ -4,7 +4,7 @@ import type { Task } from '../types';
 import { dayKeyOf, dayKeyToDate } from './dateUtils';
 import { generatedSourceOf, liveGeneratedTasksOfKind } from './generatedTasks';
 import { symptomKey } from './moodLog';
-import type { SymptomDetail } from './symptomDetails';
+import { cleanSymptomDetails, type SymptomDetail } from './symptomDetails';
 
 /**
  * The tasks a symptom's details ask for — `symptomWatch`, see
@@ -20,9 +20,14 @@ import type { SymptomDetail } from './symptomDetails';
  *
  * **Every date here is one the person gave.** Nothing in this file decides that
  * a symptom needs a doctor, or how long is too long to wait. That is why the
- * generator reads only the synced `symptomDetails` setting and never the mood
- * log: the log stays on the device, and a pass on a second phone that could not
- * see it would otherwise read a missing entry as a reason to take a row back.
+ * generator reads only the `symptomDetails` setting and never the mood log.
+ *
+ * **The details stay on the phone they were entered on, and the tasks don't.**
+ * `symptomDetails` travels with the health record (`HEALTH_SYNC_SETTING_KEYS`),
+ * so iCloud never carries it, while the rows written from it sync like any
+ * task. A second phone therefore sees rows for symptoms it knows nothing about,
+ * or knows an older version of. `settleSymptomDetails` says which symptoms this
+ * phone has something to say on, and a row for any other is left alone.
  *
  * **The ids are derived from the details, never random**, since two devices
  * run the same pass before they sync (`spawnSeed`, `docs/arch/generated-tasks.md`):
@@ -52,6 +57,8 @@ export type SymptomTaskPart = 'doctor' | 'eve' | 'check';
 
 export interface SymptomWant {
   sourceId: string;
+  /** The symptom's `symptomKey`, which `SymptomSettling.changed` names it by. */
+  key: string;
   part: SymptomTaskPart;
   /** The symptom's name as the person typed it. */
   name: string;
@@ -111,6 +118,7 @@ export function symptomWants(details: readonly SymptomDetail[], today: Date): Sy
       const doctorKey = detail.seeDoctorBy;
       out.push({
         sourceId: `${key}#doctor`,
+        key,
         part: 'doctor',
         name: detail.name,
         title: `See a doctor about ${about}`,
@@ -122,6 +130,7 @@ export function symptomWants(details: readonly SymptomDetail[], today: Date): Sy
       const eveKey = dayKeyOf(addDays(dayKeyToDate(doctorKey), -1));
       out.push({
         sourceId: `${key}#eve`,
+        key,
         part: 'eve',
         name: detail.name,
         title: `Get ready to see a doctor about ${about}`,
@@ -144,6 +153,7 @@ export function symptomWants(details: readonly SymptomDetail[], today: Date): Sy
     if (until && todayKey <= until && (!from || todayKey >= from)) {
       out.push({
         sourceId: `${key}#check:${checkInPeriod(todayKey)}`,
+        key,
         part: 'check',
         name: detail.name,
         title: `How is your ${about}?`,
@@ -158,23 +168,133 @@ export function symptomWants(details: readonly SymptomDetail[], today: Date): Sy
 }
 
 /**
+ * A symptom's details as the pass last acted on them. `older` marks a copy that
+ * came over iCloud, which stopped carrying them: the phone that sent it can have
+ * moved on since, so nothing is written or taken back on its word.
+ */
+export interface SettledSymptom {
+  detail: SymptomDetail;
+  older?: true;
+}
+
+/** What this phone may do about each symptom's tasks, worked out once per pass. */
+export interface SymptomSettling {
+  /** What to remember for the next pass (`serializeSettledSymptoms`). */
+  settled: SettledSymptom[];
+  /** The details tasks may be written from: all of them but an older copy. */
+  current: SymptomDetail[];
+  /**
+   * The keys whose details changed since the last pass, a removed record
+   * included. Only these have their doctor and eve rows taken back or re-dated:
+   * a phone whose details stood still has no news about rows another phone may
+   * have moved.
+   */
+  changed: ReadonlySet<string>;
+}
+
+/** The device-local settings key the settled details are kept under. */
+export const SETTLED_SYMPTOMS_KEY = 'symptomTasksSettled';
+
+function sameDetail(a: SymptomDetail, b: SymptomDetail): boolean {
+  return a.startedOn === b.startedOn && a.note === b.note
+    && a.seeDoctorBy === b.seeDoctorBy && a.resolvedOn === b.resolvedOn;
+}
+
+/**
+ * Compare the details with what the last pass saw. `overICloud` says the stored
+ * list arrived that way rather than being edited here or sent by the sync
+ * server, whose copy is kept up to date by the switch that sent it.
+ *
+ * Before the first pass there is nothing to compare with, so everything reads
+ * as changed and the pass acts on all of it.
+ */
+export function settleSymptomDetails(
+  before: readonly SettledSymptom[],
+  details: readonly SymptomDetail[],
+  overICloud: boolean
+): SymptomSettling {
+  const seen = new Map(before.map(s => [symptomKey(s.detail.name), s]));
+  const changed = new Set<string>();
+  const settled = details.map((detail): SettledSymptom => {
+    const key = symptomKey(detail.name);
+    const last = seen.get(key);
+    seen.delete(key);
+    if (last && sameDetail(last.detail, detail)) return last;
+    if (overICloud) return { detail, older: true };
+    changed.add(key);
+    return { detail };
+  });
+  // Whatever is left was removed: here, or by a phone that takes its own rows back.
+  if (!overICloud) for (const key of seen.keys()) changed.add(key);
+  return { settled, current: settled.filter(s => !s.older).map(s => s.detail), changed };
+}
+
+/** The remembered list; an unreadable one is empty, which reads as "never settled". */
+export function parseSettledSymptoms(raw: string | null | undefined): SettledSymptom[] {
+  if (!raw) return [];
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.flatMap((row: { detail?: unknown; older?: unknown } | null) => {
+      const [detail] = cleanSymptomDetails([row?.detail]);
+      if (!detail) return [];
+      return [row?.older === true ? { detail, older: true as const } : { detail }];
+    });
+  } catch {
+    return [];
+  }
+}
+
+export function serializeSettledSymptoms(settled: readonly SettledSymptom[]): string {
+  return JSON.stringify(settled);
+}
+
+/** The symptom a row is about, and the check-in block it is for (null for the other parts). */
+function sourceParts(sourceId: string): { key: string; period: number | null } {
+  const at = sourceId.lastIndexOf('#');
+  const part = sourceId.slice(at + 1);
+  return {
+    key: sourceId.slice(0, at),
+    period: part.startsWith('check:') ? Number(part.slice('check:'.length)) : null,
+  };
+}
+
+/**
  * Live rows nothing asks for any more: the date was cleared, the symptom's
  * record is gone, or a check-in's block has ended. Only a live row goes, and
  * only when its reason is gone; a part whose day merely passed is not stale.
+ *
+ * A missing want is only a reason on the phone that knows about the symptom. A
+ * doctor or eve row goes when its details changed here, a check-in also when
+ * this phone's details say they have ended, and a check-in from an earlier
+ * block goes on any phone, since its own id says it is over.
  */
 export function staleSymptomTasks<
   T extends Pick<Task, 'generatedKind' | 'generatedSourceId' | 'completed' | 'archived'>
->(tasks: readonly T[], wants: readonly SymptomWant[]): T[] {
+>(
+  tasks: readonly T[],
+  wants: readonly SymptomWant[],
+  settling: Pick<SymptomSettling, 'current' | 'changed'>,
+  today: Date
+): T[] {
   const kept = new Set(wants.map(w => w.sourceId));
+  const known = new Set(settling.current.map(d => symptomKey(d.name)));
+  const period = checkInPeriod(dayKeyOf(today));
   return liveGeneratedTasksOfKind(tasks, 'symptomWatch').filter(task => {
     const source = generatedSourceOf(task, 'symptomWatch');
-    return !source || !kept.has(source);
+    if (!source) return true;
+    if (kept.has(source)) return false;
+    const about = sourceParts(source);
+    if (settling.changed.has(about.key)) return true;
+    return about.period !== null && (about.period < period || known.has(about.key));
   });
 }
 
 /**
  * Whether a live doctor or eve row's day needs rewriting: only when the date
  * the person set moved. A check-in is dated by its block and never drifts.
+ * Asked only about a symptom whose details changed here (`SymptomSettling.changed`),
+ * or two phones holding different dates would each keep rewriting the other's.
  */
 export function symptomTaskDrift(
   task: Pick<Task, 'dueDate'>,

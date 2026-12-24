@@ -3759,6 +3759,24 @@ function relayReceivedRows(
   }
 }
 
+/**
+ * The transport the stored value of a setting came in over, or null when it was
+ * last written on this device. For a pass that has to know whether a value is
+ * this device's own word: a key a transport has since stopped carrying
+ * (HEALTH_SYNC_SETTING_KEYS) leaves behind a copy nothing will bring up to date.
+ *
+ * An edit made here after the arrival stamps the row later than it, which is
+ * what tells the two apart. Null too once the arrival record is pruned, so a
+ * caller that needs the answer for longer has to keep it.
+ */
+export function dbSettingArrivedOver(key: string): string | null {
+  return db.getFirstSync<{ source: string | null }>(
+    `SELECT r.source AS source FROM ${SYNC_RECEIVED_TABLE} r JOIN settings s ON s.key = r.row_key
+      WHERE r.table_name = 'settings' AND r.row_key = ? AND r.received_at >= s.updated_at`,
+    [key]
+  )?.source ?? null;
+}
+
 const DEVICE_ID_KEY = 'syncDeviceId';
 const CURSOR_KEY_PREFIX = 'syncCursor:';
 

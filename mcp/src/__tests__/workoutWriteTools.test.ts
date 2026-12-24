@@ -8,10 +8,11 @@ import { openShimDatabase, type ShimDatabase } from '../expoSqliteShim';
 import { openReplica } from '../replica';
 import { withAgentLedger, type AgentLedgerEntry } from '../agentLedger';
 import {
-  copyRoutineVersionOut, deleteGym, deleteProgram, deleteRoutine, deleteWorkout, listWorkouts, mergeRoutinesOut, programHistoryOut, saveGym,
+  copyRoutineVersionOut, deleteGym, deleteProgram, saveRoutineGroup, deleteRoutine, deleteWorkout, listWorkouts, mergeRoutinesOut, programHistoryOut, saveGym,
   logWorkout, nextWorkout, restoreProgramVersionOut, restoreRoutineVersionOut, routineHistoryOut, routineItemsFrom, saveProgram, saveRoutine,
   updateWorkout, scaleWorkoutWeights, createExercise, updateExercise,
 } from '../workoutTools';
+import { describeEffects } from '../confirmWrites';
 import { createTask, getTask, updateTask } from '../tools';
 
 let mockRaw: ShimDatabase;
@@ -856,6 +857,117 @@ describe('the workout write tools', () => {
       const result = scaleWorkoutWeights(ledgered, { exerciseIds: [BENCH], factor: 0.5, apply: true });
       expect(result).toMatchObject({ sets: 0, skippedInProgress: 1 });
       expect(replica.workoutSets(live.id)[0].weightKg).toBe(60);
+    });
+  });
+
+  // The person agrees to these lines and never sees the arguments, so each one
+  // names everything the call would change, and nothing it wouldn't.
+  describe('what each preview says', () => {
+    const SQUAT = 'lib:back-squat';
+    const day = new Date(2026, 9, 7, 18).toISOString();
+    /** The lines a write tool answers with, from the same dry run the server makes (server.ts, `preview`). */
+    const willDo = (write: (r: typeof replica) => unknown): string[] =>
+      describeEffects(replica.dryRun(() => write(replica)).effects, replica.dayKeyOf);
+    const push = () => saveRoutine(ledgered, { name: 'Push', exercises: [{ exerciseId: BENCH, sets: [{ repsMin: 5, repsMax: 8 }] }] }).routine;
+
+    it('an exercise: what it changes, and when it comes back from the archive', () => {
+      const { exercise } = createExercise(replica, { name: 'Tib bar raise', kind: 'weight_reps', equipment: 'other', primaryMuscles: [] });
+      expect(willDo(r => createExercise(r, { name: 'Preview exercise', kind: 'distance', equipment: 'other', primaryMuscles: [] }))).toEqual(['Add the exercise "Preview exercise"']);
+      expect(willDo(r => updateExercise(r, exercise.id, { name: 'Tibialis raise', equipment: 'other', archived: true })))
+        .toEqual(['Change the exercise "Tib bar raise": name from "Tib bar raise" to "Tibialis raise"; archived']);
+      updateExercise(replica, exercise.id, { archived: true });
+      expect(willDo(r => updateExercise(r, exercise.id, { notes: 'Slow' }))).toEqual(['Change the exercise "Tib bar raise": notes from "" to "Slow"']);
+      expect(willDo(r => updateExercise(r, exercise.id, { archived: false }))).toEqual(['Change the exercise "Tib bar raise": restored from the archive']);
+      expect(willDo(r => updateExercise(r, BENCH, { otherNames: ['Bench'] }))).toEqual(['Change the exercise "Barbell bench press": other names from 0 to 1']);
+    });
+
+    it('a routine: its plan, name, group and archive, and nothing when the save changes nothing', () => {
+      const routine = push();
+      const same = [{ exerciseId: BENCH, sets: [{ repsMin: 5, repsMax: 8 }] }];
+      expect(willDo(r => saveRoutine(r, { name: 'Pull', exercises: same, group: 'Strength' }))).toEqual(['Add the routine "Pull" (1 exercise, in Strength)']);
+      expect(willDo(r => saveRoutine(r, { id: routine.id, name: 'Push A', group: 'Strength', archived: true, exercises: [...same, { exerciseId: FLY, sets: [{}, {}] }] })))
+        .toEqual(['Change the routine "Push": Added Cable fly; renamed to "Push A"; moved to the group "Strength"; archived']);
+      expect(willDo(r => saveRoutine(r, { id: routine.id, exercises: [{ exerciseId: BENCH, sets: [{ repsMin: 5, repsMax: 8 }, { repsMin: 5, repsMax: 8 }] }] })))
+        .toEqual(['Change the routine "Push": Barbell bench press 1 → 2 sets']);
+      // A detail History has no words for is still said to change.
+      expect(willDo(r => saveRoutine(r, { id: routine.id, exercises: [{ ...same[0], alternateId: FLY }] })))
+        .toEqual(['Change the routine "Push": details of its planned sets changed']);
+      expect(willDo(r => saveRoutine(r, { id: routine.id, name: 'Push', exercises: same }))).toEqual([]);
+    });
+
+    it('a routine group: a rename onto another group says the two are joined', () => {
+      saveRoutineGroup(replica, { name: 'Preview one' });
+      saveRoutineGroup(replica, { name: 'Preview two' });
+      expect(willDo(r => saveRoutineGroup(r, { name: 'Preview one', renameTo: 'Preview three' }))).toEqual(['Rename the routine group "Preview one" to "Preview three"']);
+      expect(willDo(r => saveRoutineGroup(r, { name: 'Preview one', renameTo: 'preview one' }))).toEqual(['Rename the routine group "Preview one" to "preview one"']);
+      expect(willDo(r => saveRoutineGroup(r, { name: 'Preview one', renameTo: 'Preview two' })))
+        .toEqual(['Move the routines in the group "Preview one" to "Preview two", and remove "Preview one"']);
+    });
+
+    it('a merge: what moves over, and that the copy is deleted', () => {
+      const from = push();
+      const into = saveRoutine(ledgered, { name: 'Push day', exercises: [{ exerciseId: BENCH, sets: [{}] }] }).routine;
+      expect(willDo(r => mergeRoutinesOut(r, { fromId: from.id, intoId: into.id })))
+        .toEqual(['Merge the routine "Push" into "Push day" as its earlier history. Its workouts, its place in any program and its open tasks move over, and "Push" is deleted. It cannot be undone from here.']);
+    });
+
+    it('a gym: the equipment by name, the dumbbells, an exercise\'s settings and the default', () => {
+      const home = saveGym(ledgered, { name: 'Home', equipment: ['dumbbell'], isDefault: true }).gym;
+      const club = saveGym(ledgered, { name: 'Club', equipment: ['barbell', 'cable'] }).gym;
+      expect(willDo(r => saveGym(r, { id: club.id, equipment: ['barbell', 'leg_press'], dumbbells: { minKg: 2, maxKg: 40, stepKg: 2 }, exerciseNotes: [{ exerciseId: FLY, notes: 'Pin 6' }], isDefault: true })))
+        .toEqual(['Change the gym "Club": equipment added: Leg press; equipment removed: Cable; dumbbells 2 to 40 kg, 2 kg apart; settings for Cable fly; made the default gym in place of "Home"']);
+      expect(willDo(r => saveGym(r, { id: home.id, isDefault: false }))).toEqual(['Change the gym "Home": no longer the default gym']);
+      expect(willDo(r => saveGym(r, { id: club.id, isDefault: false }))).toEqual([]);
+      expect(willDo(r => saveGym(r, { name: 'Hotel', isDefault: true }))).toEqual(['Add the gym "Hotel" (0 kinds of equipment; made the default gym in place of "Home")']);
+      // The dry run put the default back, in memory as well as in the database.
+      expect(replica.defaultGymId()).toBe(home.id);
+      deleteGym(replica, home.id);
+    });
+
+    it('a program: its structure, training maxes, a new cycle, and which one is current', () => {
+      const routine = push();
+      const a = saveProgram(ledgered, { name: 'Block A', routineIds: [routine.id], weeks: 4, isCurrent: true }).program;
+      const b = saveProgram(ledgered, { name: 'Block B', routineIds: [routine.id] }).program;
+      expect(willDo(r => saveProgram(r, { id: a.id, weeks: 6, trainingMaxes: [{ exerciseId: BENCH, kg: 100 }], startNextCycle: true }, new Date(2026, 9, 7, 12))))
+        .toEqual(['Change the program "Block A": 4 weeks → 6 weeks; training maxes set to Barbell bench press 100 kg; its weeks counted again from 2026-10-07']);
+      expect(willDo(r => saveProgram(r, { id: b.id, isCurrent: true }))).toEqual(['Make "Block B" the current program in place of "Block A"']);
+      expect(willDo(r => saveProgram(r, { id: a.id, isCurrent: false }))).toEqual(['Stop "Block A" being the current program']);
+      expect(willDo(r => saveProgram(r, { id: a.id, isCurrent: true }))).toEqual([]);
+      expect(willDo(r => saveProgram(r, { name: 'Block C', routineIds: [routine.id], weeks: 1 }))).toEqual(['Add the program "Block C" (1 routine; 1 week)']);
+      expect(replica.currentProgramId()).toBe(a.id);
+      replica.setCurrentProgramId(null);
+    });
+
+    it('a workout: the day it moves to, its new figures, and only what differs', () => {
+      const now = new Date(2026, 9, 20);
+      const exercises = [{ exerciseId: BENCH, sets: [{ weightKg: 80, reps: 8 }, { weightKg: 80, reps: 8 }] }];
+      expect(willDo(r => logWorkout(r, { title: 'Push', startedAt: day, exercises }, now))).toEqual(['Log the workout "Push" on 2026-10-07 with 2 sets']);
+      const { workout } = logWorkout(ledgered, { title: 'Push', startedAt: day, durationMinutes: 40, exercises }, now);
+      expect(willDo(r => updateWorkout(r, workout.id, { exercises: [{ exerciseId: BENCH, sets: [{ weightKg: 80, reps: 8 }, { weightKg: 75, reps: 8 }] }] }, now)))
+        .toEqual(['Change the workout "Push" on 2026-10-07: 1 of its 2 sets changed (Barbell bench press 80 kg × 8 reps to 75 kg × 8 reps)']);
+      expect(willDo(r => updateWorkout(r, workout.id, { startedAt: '2026-10-08', durationMinutes: 50, title: 'Push A', effort: 7 }, now)))
+        .toEqual(['Change the workout "Push" on 2026-10-07: renamed to "Push A"; moved to 2026-10-08 at 6:00 PM; length from 40 to 50 minutes; effort from none to 7']);
+      expect(willDo(r => updateWorkout(r, workout.id, { exercises: [{ exerciseId: BENCH, sets: [{ weightKg: 80, reps: 8 }] }] }, now)))
+        .toEqual(['Change the workout "Push" on 2026-10-07: sets from 2 to 1']);
+      expect(willDo(r => updateWorkout(r, workout.id, { exercises }, now))).toEqual([]);
+      expect(willDo(r => deleteWorkout(r, workout.id))).toEqual(['Delete the workout "Push" from 2026-10-07 and its 2 sets. It cannot be restored from here.']);
+    });
+
+    it('scaling weights: one line for every workout it touches, with the factor, the days and an example', () => {
+      const now = new Date(2026, 9, 20);
+      for (const d of [7, 9]) {
+        logWorkout(ledgered, {
+          startedAt: new Date(2026, 9, d, 18).toISOString(),
+          exercises: [{ exerciseId: BENCH, sets: [{ weightKg: 80, reps: 8 }, { weightKg: 90, reps: 5 }] }, { exerciseId: SQUAT, sets: [{ weightKg: 100, reps: 5 }] }],
+        }, now);
+      }
+      entries.length = 0;
+      const range = { from: '2026-10-01', to: '2026-10-20' };
+      expect(willDo(r => scaleWorkoutWeights(r, { ...range, exerciseIds: [BENCH], factor: 0.5, apply: true })))
+        .toEqual(['Multiply the recorded weights of Barbell bench press by 0.5 in 2 finished workouts (4 sets) from 2026-10-07 to 2026-10-09. For example, Barbell bench press: 80 kg to 40 kg on 2026-10-09.']);
+      expect(willDo(r => scaleWorkoutWeights(r, { ...range, exerciseIds: [FLY], factor: 0.5, apply: true }))).toEqual([]);
+      scaleWorkoutWeights(ledgered, { ...range, exerciseIds: [BENCH], factor: 0.5, apply: true });
+      expect(entries).toEqual([expect.objectContaining({ action: 'edited', subject: 'workout', title: 'Workout', count: 2 })]);
     });
   });
 });

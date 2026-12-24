@@ -42,6 +42,7 @@ import { useHealthStore } from '../store/useHealthStore';
 import { usePersonStore } from '../store/usePersonStore';
 import { usePersonGroupStore } from '../store/usePersonGroupStore';
 import { personHistory } from '../utils/personHistory';
+import type { SymptomDetail } from '../utils/symptomDetails';
 import { normalizeTemplateItem } from '../utils/templateUtils';
 import {
   initDatabase,
@@ -129,6 +130,7 @@ jest.mock('../db/database', () => ({
   dbHasFoodLogEntries: jest.fn().mockReturnValue(false),
   dbTaskWasDeleted: jest.fn().mockReturnValue(false),
   dbSetSetting: jest.fn(),
+  dbSettingArrivedOver: jest.fn().mockReturnValue(null),
   ensureDatabaseReady: jest.fn(),
   dbGetAllTasks: jest.fn().mockReturnValue([]),
   dbGetTagRegistry: jest.fn().mockReturnValue([]),
@@ -6279,6 +6281,116 @@ describe('checkReachOutTasks', () => {
   });
 });
 
+// ─── symptom tasks on two phones ────────────────────────────────────────────
+
+// The tasks sync and the details behind them don't (HEALTH_SYNC_SETTING_KEYS),
+// so a phone meets rows it can't account for.
+describe('checkSymptomTasks with details that stay on one phone', () => {
+  const { useSettingsStore } = jest.requireMock('../store/useSettingsStore') as {
+    useSettingsStore: { getState: jest.Mock };
+  };
+  const { dbGetSetting, dbSetSetting, dbSettingArrivedOver, dbTaskWasDeleted } = jest.requireMock('../db/database') as Record<string, jest.Mock>;
+
+  /** A phone: its own details and its own settings rows, over the one shared task list. */
+  interface Phone { details: SymptomDetail[]; stored: Map<string, string>; arrivedOver: string | null }
+  const phone = (details: SymptomDetail[] = [], arrivedOver: string | null = null): Phone =>
+    ({ details, stored: new Map(), arrivedOver });
+
+  const deleted = new Set<string>();
+  const runOn = (p: Phone) => {
+    const before = useTaskStore.getState().tasks;
+    useSettingsStore.getState.mockReturnValue({
+      dayResetTime: '00:00',
+      symptomTasks: true,
+      symptomTaskCategory: null,
+      symptomDetails: p.details,
+      newTaskDefaults: { category: null, priority: null, effort: null, timeSegment: null, destination: 'today', openEditorAfterQuickAdd: false },
+      titleRules: [], generatedTaskExtras: {}, collapsedCategories: [],
+    });
+    dbGetSetting.mockImplementation((key: string) => p.stored.get(key) ?? null);
+    dbSetSetting.mockImplementation((key: string, value: string) => { p.stored.set(key, value); });
+    dbSettingArrivedOver.mockReturnValue(p.arrivedOver);
+    useTaskStore.getState().checkSymptomTasks();
+    const left = new Set(useTaskStore.getState().tasks.map(t => t.id));
+    before.filter(t => !left.has(t.id)).forEach(t => deleted.add(t.id));
+  };
+
+  const inDays = (n: number) => {
+    const d = getCurrentDayStart();
+    d.setDate(d.getDate() + n);
+    return dayKeyOf(d);
+  };
+  const rows = () => useTaskStore.getState().tasks
+    .filter(t => t.generatedKind === 'symptomWatch' && !t.completed)
+    .map(t => t.generatedSourceId!.replace(/^.*#/, '').replace(/:.*/, ''))
+    .sort();
+  const doctorDay = () => dayKeyOf(new Date(
+    useTaskStore.getState().tasks.find(t => t.generatedSourceId?.endsWith('#doctor'))!.dueDate!
+  ));
+
+  beforeEach(() => {
+    deleted.clear();
+    dbTaskWasDeleted.mockImplementation((id: string) => deleted.has(id));
+    useTaskStore.setState({ tasks: [] });
+  });
+  afterEach(() => {
+    dbGetSetting.mockReset().mockReturnValue(null);
+    dbSetSetting.mockReset();
+    dbSettingArrivedOver.mockReset().mockReturnValue(null);
+    dbTaskWasDeleted.mockReset().mockReturnValue(false);
+  });
+
+  it('a phone that never had the details leaves the tasks alone', () => {
+    const a = phone([{ name: 'Foot pain', seeDoctorBy: inDays(10) }]);
+    const b = phone();
+    runOn(a);
+    expect(rows()).toEqual(['check', 'doctor', 'eve']);
+
+    runOn(b);
+    expect(rows()).toEqual(['check', 'doctor', 'eve']);
+  });
+
+  it('a phone with an older copy neither moves the day back nor asks again', () => {
+    const foot = { name: 'Foot pain', seeDoctorBy: inDays(10) };
+    const a = phone([foot]);
+    const b = phone([foot], 'cloudkit');
+    runOn(a);
+    runOn(b);
+
+    a.details = [{ ...foot, seeDoctorBy: inDays(12) }];
+    runOn(a);
+    runOn(b);
+    expect(doctorDay()).toBe(inDays(12));
+
+    a.details = [{ ...foot, resolvedOn: inDays(0) }];
+    runOn(a);
+    expect(rows()).toEqual([]);
+    runOn(b);
+    expect(rows()).toEqual([]);
+  });
+
+  it('two phones that each hold a date do not keep rewriting each other', () => {
+    const a = phone([{ name: 'Foot pain', seeDoctorBy: inDays(10) }]);
+    const b = phone([{ name: 'Foot pain', seeDoctorBy: inDays(12) }]);
+    runOn(a);
+    runOn(b);
+    expect(doctorDay()).toBe(inDays(12));
+    runOn(a);
+    expect(doctorDay()).toBe(inDays(12));
+  });
+
+  it('still takes back and moves tasks on the phone the person edits', () => {
+    const a = phone([{ name: 'Foot pain', seeDoctorBy: inDays(10) }]);
+    runOn(a);
+    a.details = [{ name: 'Foot pain', seeDoctorBy: inDays(12) }];
+    runOn(a);
+    expect(doctorDay()).toBe(inDays(12));
+    a.details = [];
+    runOn(a);
+    expect(rows()).toEqual([]);
+  });
+});
+
 // ─── birthday opt-out ───────────────────────────────────────────────────────
 
 describe('deleting a birthday task', () => {
@@ -6755,7 +6867,7 @@ describe('checkEventDetailsTasks', () => {
   });
   const event = (overrides: Record<string, unknown> = {}) => ({
     id: 'e-1',
-    title: 'Dinner with Kristen at Zatar',
+    title: 'Dinner with Marisol at Tamberly',
     start: new Date(2026, 10, 20, 19, 0, 0).toISOString(),
     end: new Date(2026, 10, 20, 21, 0, 0).toISOString(),
     allDay: false,
@@ -6765,8 +6877,8 @@ describe('checkEventDetailsTasks', () => {
     availability: 'busy',
     ...overrides,
   });
-  const kristen = {
-    id: 'kristen', name: 'Kristen Alvarez', kind: 'individual', nickname: '', archived: false,
+  const marisol = {
+    id: 'marisol', name: 'Marisol Alvarez', kind: 'individual', nickname: '', archived: false,
   } as unknown as Person;
 
   const detailTasks = () =>
@@ -6778,7 +6890,7 @@ describe('checkEventDetailsTasks', () => {
     setLastDayKey.mockClear();
     useSettingsStore.getState.mockReturnValue(settings());
     useCalendarStore.getState.mockReturnValue({ events: [event()], vacationReturnEvents: [], loaded: true });
-    usePersonStore.setState({ people: [kristen], initialized: true });
+    usePersonStore.setState({ people: [marisol], initialized: true });
     useTaskStore.setState({ tasks: [] });
   });
 

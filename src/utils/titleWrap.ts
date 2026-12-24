@@ -5,7 +5,7 @@ export const KEEP_TOGETHER_MAX_CHARS = 16;
 
 /**
  * Joins a title's last two words with a non-breaking space, so a name wraps
- * as "Catch up with / Helen Song" rather than leaving "Song" alone on the second
+ * as "Catch up with / Nadia Reed" rather than leaving "Reed" alone on the second
  * line. Left as it is when the pair is too long to fit one line, where a
  * non-breaking space would split it mid-word instead of at the space.
  */

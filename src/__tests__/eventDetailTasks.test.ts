@@ -23,7 +23,7 @@ const NOW = new Date(2026, 10, 17, 12);
 function makeEvent(overrides: Partial<BusyEvent> = {}): BusyEvent {
   return {
     id: 'e-1',
-    title: 'Dinner with Kristen at Zatar',
+    title: 'Dinner with Marisol at Tamberly',
     start: new Date(2026, 10, 20, 19).toISOString(),
     end: new Date(2026, 10, 20, 21).toISOString(),
     allDay: false,
@@ -36,7 +36,7 @@ function makeEvent(overrides: Partial<BusyEvent> = {}): BusyEvent {
 }
 
 const PEOPLE: PersonName[] = [
-  { id: 'kristen', name: 'Kristen Alvarez', nickname: '' },
+  { id: 'marisol', name: 'Marisol Alvarez', nickname: '' },
   { id: 'sam', name: 'Sam Ortiz', nickname: '' },
   { id: 'tessa', name: 'Tessa Lin', nickname: '' },
 ];
@@ -45,13 +45,13 @@ const noLinks = () => [] as string[];
 
 describe('placeInTitle', () => {
   it.each([
-    ['Dinner with Kristen at Zatar', 'Zatar'],
+    ['Dinner with Marisol at Tamberly', 'Tamberly'],
     ['Drinks @ The Ten Bells', 'The Ten Bells'],
-    ['Drinks @Zatar', 'Zatar'],
-    ['Drinks at Zatar with Kristen', 'Zatar'],
-    ['Drinks at Zatar w/ Kristen', 'Zatar'],
+    ['Drinks @Tamberly', 'Tamberly'],
+    ['Drinks at Tamberly with Marisol', 'Tamberly'],
+    ['Drinks at Tamberly w/ Marisol', 'Tamberly'],
     ['Lunch at Jo’s at 1pm', 'Jo’s'],
-    ['Meet at 7 at Zatar', 'Zatar'],
+    ['Meet at 7 at Tamberly', 'Tamberly'],
     ['Book club at Joe’s.', 'Joe’s'],
   ])('reads %s as %s', (title, place) => {
     expect(placeInTitle(title, PEOPLE)).toBe(place);
@@ -63,10 +63,10 @@ describe('placeInTitle', () => {
     'Lunch at noon',
     'Dinner at home',
     'Late at work',
-    'Dinner with Kristen',
+    'Dinner with Marisol',
     'Chat with Sam',
     'Email sam@example.com',
-    'Dinner at Kristen’s',
+    'Dinner at Marisol’s',
   ])('finds no place in %s', title => {
     expect(placeInTitle(title, PEOPLE)).toBeNull();
   });
@@ -75,12 +75,12 @@ describe('placeInTitle', () => {
 describe('eventDetailEntries', () => {
   it('offers the person and the place a title names', () => {
     const [entry] = eventDetailEntries([makeEvent()], PEOPLE, noLinks, {}, NOW);
-    expect(entry.people).toEqual([{ personId: 'kristen', done: false }]);
-    expect(entry.place).toEqual({ text: 'Zatar', done: false });
+    expect(entry.people).toEqual([{ personId: 'marisol', done: false }]);
+    expect(entry.place).toEqual({ text: 'Tamberly', done: false });
   });
 
   it('reads people only after "with", so a name earlier in the title links nobody', () => {
-    const entries = eventDetailEntries([makeEvent({ title: 'Kristen’s birthday dinner' })], PEOPLE, noLinks, {}, NOW);
+    const entries = eventDetailEntries([makeEvent({ title: 'Marisol’s birthday dinner' })], PEOPLE, noLinks, {}, NOW);
     expect(entries).toEqual([]);
   });
 
@@ -99,13 +99,13 @@ describe('eventDetailEntries', () => {
   });
 
   it('drops an event once everything on it is answered', () => {
-    const event = makeEvent({ location: 'Zatar, 2nd Ave' });
-    expect(eventDetailEntries([event], PEOPLE, () => ['kristen'], {}, NOW)).toEqual([]);
+    const event = makeEvent({ location: 'Tamberly, 2nd Ave' });
+    expect(eventDetailEntries([event], PEOPLE, () => ['marisol'], {}, NOW)).toEqual([]);
   });
 
   it('reads a location that already starts with the place as added', () => {
-    const [entry] = eventDetailEntries([makeEvent({ location: 'Zatar\n2nd Ave' })], PEOPLE, noLinks, {}, NOW);
-    expect(entry.place).toEqual({ text: 'Zatar', done: true });
+    const [entry] = eventDetailEntries([makeEvent({ location: 'Tamberly\n2nd Ave' })], PEOPLE, noLinks, {}, NOW);
+    expect(entry.place).toEqual({ text: 'Tamberly', done: true });
   });
 
   it('offers no place when the event already has a different location', () => {
@@ -135,7 +135,7 @@ describe('eventDetailEntries', () => {
   });
 
   it('lists each occurrence once and soonest first', () => {
-    const later = makeEvent({ id: 'e-2', title: 'Drinks @ Zatar', start: new Date(2026, 10, 25, 18).toISOString() });
+    const later = makeEvent({ id: 'e-2', title: 'Drinks @ Tamberly', start: new Date(2026, 10, 25, 18).toISOString() });
     const sooner = makeEvent({ id: 'e-3', title: 'Lunch w/ Sam', start: new Date(2026, 10, 18, 12).toISOString() });
     const entries = eventDetailEntries([later, sooner, later], PEOPLE, noLinks, {}, NOW);
     expect(entries.map(e => e.event.id)).toEqual(['e-3', 'e-2']);

@@ -72,25 +72,25 @@ describe('placeRowTitle', () => {
 });
 
 describe('rankPlaces', () => {
-  const tend = { name: 'Tend Park Slope', address: '215 Flatbush Ave, Brooklyn, NY', latitude: 40.68, longitude: -73.97 };
-  const eyck = { name: null, address: 'Ten Eyck St, Brooklyn, NY', latitude: 40.71, longitude: -73.94 };
+  const fernly = { name: 'Fernly Garden Row', address: '31 Sample Ave, Springfield, IL', latitude: 39.79, longitude: -89.64 };
+  const fernLea = { name: null, address: 'Fern Lea St, Springfield, IL', latitude: 39.82, longitude: -89.61 };
 
   it('puts the place containing more of the typed words first', () => {
-    expect(rankPlaces('tend park slope', [eyck, tend])).toEqual([tend, eyck]);
+    expect(rankPlaces('fernly garden row', [fernLea, fernly])).toEqual([fernly, fernLea]);
   });
 
   it('matches a typed word as the start of a word, so a half-typed word counts', () => {
-    expect(rankPlaces('tend park sl', [eyck, tend])[0]).toBe(tend);
+    expect(rankPlaces('fernly garden r', [fernLea, fernly])[0]).toBe(fernly);
   });
 
   it('keeps every place, since a category search matches no word', () => {
-    expect(rankPlaces('dentist', [eyck, tend])).toEqual([eyck, tend]);
+    expect(rankPlaces('dentist', [fernLea, fernly])).toEqual([fernLea, fernly]);
   });
 
   it('breaks a tie by distance from the anchor, then by Apple\'s order', () => {
-    const near = { ...tend, latitude: 40.0 };
-    const far = { ...tend, latitude: 45.0 };
-    expect(rankPlaces('tend', [far, near], { latitude: 40, longitude: -73.97 })).toEqual([near, far]);
-    expect(rankPlaces('tend', [far, near])).toEqual([far, near]);
+    const near = { ...fernly, latitude: 40.0 };
+    const far = { ...fernly, latitude: 45.0 };
+    expect(rankPlaces('fernly', [far, near], { latitude: 40, longitude: -89.64 })).toEqual([near, far]);
+    expect(rankPlaces('fernly', [far, near])).toEqual([far, near]);
   });
 });

@@ -257,7 +257,7 @@ describe('eventPeopleChoices', () => {
 
   it('searches the whole roster by name or nickname, case-insensitively', () => {
     expect(eventPeopleChoices(roster, 'Walk', [], 'TESS').shown.map(p => p.id)).toEqual(['p2']);
-    const nick = [{ id: 'k', name: 'Kristen Moore', nickname: 'Kiki' }];
+    const nick = [{ id: 'k', name: 'Marisol Moore', nickname: 'Kiki' }];
     expect(eventPeopleChoices(nick, 'Walk', [], 'kik').shown).toHaveLength(1);
   });
 

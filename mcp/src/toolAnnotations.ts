@@ -11,7 +11,9 @@
  *
  * A table here rather than an argument at each `server.tool` call so the whole
  * classification is one screen, and so `toolAnnotations.test.ts` can hold it
- * against the list of write tools without the SDK.
+ * against where `server.ts` registers each tool without the SDK. The running
+ * server is checked too: `scripts/check-mcp-boot.js` fails when the read token
+ * is offered a tool that isn't in `READ_TOOLS`.
  *
  * `openWorldHint` is false throughout: every tool acts on the person's own
  * replica and nothing else.
@@ -52,6 +54,8 @@ export const READ_TOOLS: Record<string, string> = {
   grocery_setup: 'Aisles, stores and lists',
   get_grocery_item: 'Grocery item details',
   match_receipt: 'Match a receipt to the catalog',
+  list_brands: 'List brands',
+  catalog_audit: 'Audit catalog names',
   focus_history: 'Focus session history',
   list_errors: 'Recorded errors',
   recent_timings: 'Recent tool call timings',
@@ -283,10 +287,8 @@ export const WRITE_TOOLS: Record<string, { title: string; destructive: boolean; 
   update_store: { title: 'Change or delete a store', destructive: true, idempotent: false },
   merge_grocery_items: { title: 'Merge two grocery items', destructive: true, idempotent: false },
   create_grocery_list: { title: 'Create a separate list', destructive: false, idempotent: false },
-  catalog_audit: { title: 'Audit catalog names', destructive: false, idempotent: true },
   record_audit: { title: 'Record an audit batch', destructive: false, idempotent: false },
   close_audit_findings: { title: 'Close audit findings', destructive: false, idempotent: true },
-  list_brands: { title: 'List brands', destructive: false, idempotent: true },
   rename_brand: { title: 'Rename a brand', destructive: true, idempotent: true },
   update_grocery_list: { title: 'Rename a separate list', destructive: true, idempotent: true },
   delete_grocery_list: { title: 'Delete a separate list', destructive: true, idempotent: true },
