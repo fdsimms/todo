@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Text, View, StyleSheet, TouchableOpacity } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useColors } from '../theme/ThemeContext';
+import { useBannerInset, useColors } from '../theme/ThemeContext';
 import { font, fontWeight, iconSize, interaction, radius, spacing, type Colors } from '../theme';
 import { PressableScale } from './PressableScale';
 import { itemsOnList, listCheckedCount } from '../utils/groceryLists';
@@ -81,6 +81,7 @@ interface Props {
 export function ActiveTripBanner({ shopName, onChange, onFinish, onClear }: Props) {
   const colors = useColors();
   const styles = makeStyles(colors);
+  const inset = useBannerInset();
 
   // Scoped to the active list, like everything else the trip touches: the
   // Finish button this number gates on finishes that list and no other.
@@ -124,7 +125,7 @@ export function ActiveTripBanner({ shopName, onChange, onFinish, onClear }: Prop
   );
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { marginHorizontal: inset }]}>
       <View style={styles.summaryRow}>
         <TouchableOpacity
           style={styles.summary}
@@ -202,8 +203,7 @@ export function ActiveTripBanner({ shopName, onChange, onFinish, onClear }: Prop
 
 const makeStyles = (colors: Colors) => StyleSheet.create({
   container: {
-    backgroundColor: colors.bgSunken,
-    marginHorizontal: spacing.md,
+    backgroundColor: colors.bgSecondary,
     marginTop: spacing.smd,
     marginBottom: spacing.xs,
     paddingVertical: spacing.sm,
@@ -244,12 +244,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     gap: spacing.sm,
   },
   clearButton: {
-    // `bgSecondary` and not `bgTertiary`, which is what a neutral pill on a
-    // *card* takes (InlineAction's own `surface` rule). This one sits on
-    // `bgSunken`, and tertiary is only three percent off sunken in the light
-    // theme — the pill all but disappears there, while a card surface on a
-    // sunken region is the pairing that reads as raised in both themes.
-    backgroundColor: colors.bgSecondary,
+    backgroundColor: colors.bgTertiary,
     paddingHorizontal: spacing.md,
     paddingVertical: 7,
     minHeight: 32,

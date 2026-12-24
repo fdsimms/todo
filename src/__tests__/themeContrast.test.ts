@@ -196,6 +196,10 @@ describe.each(PALETTES)('%s palette', (_name, colors) => {
     expect(contrast(colors[role], colors.header)).toBeGreaterThanOrEqual(AA);
   });
 
+  it('reads the title over the line under it', () => {
+    if (colors.headerMark) expect(contrast(colors.headerTitle, colors.headerMark)).toBeGreaterThanOrEqual(AA);
+  });
+
   it('outlines a beat still to come on the header field', () => {
     expect(contrast(colors.headerBeat, colors.header)).toBeGreaterThanOrEqual(NON_TEXT);
   });
@@ -232,6 +236,17 @@ describe.each(PALETTES)('%s section cards', (_name, colors) => {
     it.each(['red', 'orange', 'green', 'purple'] as const)('reads %s text', hue => {
       expect(contrast(on[`${hue}Text`], on.bg)).toBeGreaterThanOrEqual(AA);
     });
+  });
+
+  it('reads text on an accent tint over the page', () => {
+    const on = pageColors(colors);
+    expect(contrast(on.accentText, on.accentSubtle)).toBeGreaterThanOrEqual(AA);
+    expect(contrast(on.textSecondary, on.accentSubtle)).toBeGreaterThanOrEqual(AA);
+  });
+
+  // `useBannerInset` tells a page with cards by its palette, so it can't be the theme's own.
+  it('hands the page a palette of its own', () => {
+    expect(pageColors(colors)).not.toBe(colors);
   });
 
   it.each(Object.keys(colors.sections) as (keyof Colors['sections'])[])('reads a %s heading on its strip', tone => {

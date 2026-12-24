@@ -108,9 +108,13 @@ A's lists had no cards, and that cost what it said it would: on a long day the h
 alike, and there was nothing to find your place by. Three fixes were mocked over the real Today (heavier
 headings, colored headings on cards, and a colored bar down each section) and colored headings were picked,
 in December 2026. It is B's idea at a smaller dose: each section is a white card whose top strip is in its
-category's color, on a page a shade darker, and the rows stay white. The header, the type and the layouts are
+category's color, on a page a shade darker, and the rows stay white. The type and the layouts are
 still A's. Seven colors repeat over however many categories there are, so the color narrows down where to
 look and the emoji and the name settle it. Today went first; the rules are in `.claude/rules/ui-design.md`.
+
+The header went next. With color in the sections, a whole field of gold above them competed with all of it,
+so in Light it is now gray (`#DDD7E3`) with a gold line under the title. A paler gold, the dark themes' plum
+header and a shorter gold one were mocked beside it. The dark themes kept theirs.
 
 ## Switching later
 

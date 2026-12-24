@@ -741,11 +741,11 @@ export const GroceryRow = React.memo(function GroceryRow({
               accessibilityRole="button"
               accessibilityLabel={`${storeMarker}. Double tap to put it on the list instead.`}
             >
-              <Text style={styles.storeMarker} numberOfLines={1}>{storeMarker}</Text>
+              <Text style={styles.storeMarker} numberOfLines={2}>{storeMarker}</Text>
             </TouchableOpacity>
           ) : (
             !!storeMarker && (
-              <Text style={styles.storeMarker} numberOfLines={1}>{storeMarker}</Text>
+              <Text style={styles.storeMarker} numberOfLines={2}>{storeMarker}</Text>
             )
           )}
           {!!alternatives && !choicePosition && (
@@ -912,7 +912,6 @@ export const GroceryRow = React.memo(function GroceryRow({
       ref={paintRowRef}
       style={[
         styles.itemWrapper,
-        item.checked && styles.itemWrapperChecked,
         isActive && styles.itemWrapperActive,
         paneActive && !selectionMode && styles.itemWrapperPaneActive,
         choicePosition === 'first' && styles.itemWrapperChoiceFirst,
@@ -969,16 +968,9 @@ function makeStyles(colors: Colors) {
       outlineOffset: -2,
     },
     itemWrapperActive: {
-      // The lifted card, one surface brighter — the same "picked up" treatment
-      // a dragged aisle gets in GroceryAislesSheet.
-      backgroundColor: colors.bgTertiary,
-    },
-    itemWrapperChecked: {
-      // The card keeps its full surface and only its *contents* mute. An
-      // opacity on the whole row reads fine in dark (#1C1C1E over #000) but
-      // dissolves in light, where a white card at 55% just fades into the
-      // #F2F2F7 page and the row stops looking like a row.
-      backgroundColor: colors.bgSunken,
+      // The surface a dragged task takes on Today (TaskItem). Any darker and the
+      // quantity pill on it disappears.
+      backgroundColor: colors.bgSecondary,
     },
     // A stitched either/or run: same background carried across every segment
     // (itemWrapper's own bgSecondary already does that, unchanged), zero gap
@@ -1032,11 +1024,6 @@ function makeStyles(colors: Colors) {
       gap: spacing.md,
       minHeight: 52,
     },
-    // Takes precedence over the checked background — a selected row reads as
-    // selected even inside the cart section. Applied on the inner row (not
-    // itemWrapper) since it has to win over itemWrapperChecked in the same
-    // array position SwipeableRow's child renders at.
-    //
     // Opaque, not a translucent tint directly: this can be applied the
     // instant a swipe-select commits, while SwipeableRow's own panel is
     // still open behind this row mid-close-animation. A translucent

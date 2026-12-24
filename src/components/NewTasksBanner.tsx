@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Text, View, StyleSheet, Animated, TouchableOpacity, ScrollView, useWindowDimensions } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useColors } from '../theme/ThemeContext';
+import { useBannerInset, useColors } from '../theme/ThemeContext';
 import { animation, font, fontWeight, iconSize, interaction, radius, spacing, type Colors } from '../theme';
 import { PressableScale } from './PressableScale';
 import { useReduceMotion } from '../utils/useReduceMotion';
@@ -57,6 +57,7 @@ export function NewTasksBanner({ tasks, onJumpToTask, onDismiss }: Props) {
   const colors = useColors();
   const { height: windowHeight } = useWindowDimensions();
   const styles = useMemo(() => makeStyles(colors, windowHeight), [colors, windowHeight]);
+  const inset = useBannerInset();
   const reduceMotion = useReduceMotion();
   const progress = useRef(new Animated.Value(0)).current;
   const [collapsed, setCollapsed] = useState(false);
@@ -100,6 +101,7 @@ export function NewTasksBanner({ tasks, onJumpToTask, onDismiss }: Props) {
       style={[
         styles.container,
         {
+          marginHorizontal: inset,
           opacity: progress,
           transform: [{ translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [-8, 0] }) }],
         },
@@ -220,7 +222,6 @@ function NewTaskRow({
 const makeStyles = (colors: Colors, windowHeight: number) => StyleSheet.create({
   container: {
     backgroundColor: colors.warningBg,
-    marginHorizontal: spacing.md,
     marginTop: spacing.md,
     marginBottom: spacing.sm,
     paddingVertical: spacing.sm,
