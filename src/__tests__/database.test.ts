@@ -650,6 +650,8 @@ describe('initDatabase', () => {
       add('food', 'agent', 'food', 'Soup');
       add('app', null, 'medication', 'Kept');
       dbSetSetting('private_activity_titles_done', '');
+      // Foods have a pass of their own, below: done already here, so this one is seen leaving them alone.
+      dbSetSetting('private_food_activity_titles_done', '1');
 
       initDatabase();
 
@@ -662,6 +664,27 @@ describe('initDatabase', () => {
       add('later', 'agent', 'medication', 'Zinc');
       initDatabase();
       expect(titles().later).toBe('Zinc');
+    });
+
+    it('does the same for foods, under a mark of their own', () => {
+      const add = (id: string, actor: string | null, title: string) => mockRawDb
+        .prepare("INSERT INTO unattended_log (id, at, action, kind, title, row_count, actor, subject) VALUES (?, '2026-12-01T00:00:00.000Z', 'created', NULL, ?, 1, ?, 'food')")
+        .run(id, title, actor);
+      add('food', 'agent', 'Soup');
+      add('titled', 'agent', 'Food log');
+      add('targets', 'agent', 'Food log targets');
+      add('meal', 'agent', 'Saved meal');
+      add('app', null, 'Kept');
+      dbSetSetting('private_food_activity_titles_done', '');
+
+      initDatabase();
+
+      const titles = () => Object.fromEntries(dbGetUnattendedLog().map(e => [e.id, e.title]));
+      expect(titles()).toEqual({ food: 'Food log', titled: 'Food log', targets: 'Food log targets', meal: 'Saved meal', app: 'Kept' });
+
+      add('later', 'agent', 'Soup');
+      initDatabase();
+      expect(titles().later).toBe('Soup');
     });
   });
 

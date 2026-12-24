@@ -145,6 +145,20 @@ function runEffect(run: (fx: DoseEffects) => void): void {
 }
 
 /**
+ * Whether recording, editing or deleting a dose may also change the lists of
+ * medicine names (`archived`, `registered`).
+ *
+ * Always, in the app. The MCP server answers no while the phone isn't sending
+ * it those lists: each is one setting saved whole, and saving the old copy it
+ * holds would replace the phone's. The dose is a row of its own, saved either way.
+ */
+let dosesChangeLists: () => boolean = () => true;
+
+export function setDosesChangeLists(check: () => boolean): void {
+  dosesChangeLists = check;
+}
+
+/**
  * What can be edited after the fact.
  *
  * `takenAt`, `dayKey` and `taskId` are deliberately absent. The first two are
@@ -567,7 +581,7 @@ export const useMedicationStore = create<MedicationStore>((set, get) => ({
     // A dose of an archived medication means you are taking it again, whether
     // a person recorded it or a scheduled task's completion did. Restoring it
     // here is what keeps "archived" from hiding something still being logged.
-    get().unarchiveMedication(name);
+    if (dosesChangeLists()) get().unarchiveMedication(name);
     // Newest first, matching what dbGetAllMedicationLogs hands back on the
     // next launch — a list that reorders itself on relaunch is the usual way
     // one of these drifts.
@@ -587,7 +601,7 @@ export const useMedicationStore = create<MedicationStore>((set, get) => ({
       if (!name) return;
       next.name = name;
       // Renaming a dose onto an archived medication is recording it again.
-      get().unarchiveMedication(name);
+      if (dosesChangeLists()) get().unarchiveMedication(name);
     }
     if (patch.amount !== undefined || patch.unit !== undefined) {
       const { amount, unit } = cleanDose(next.amount, next.unit);
@@ -665,6 +679,7 @@ function keepListed(
   set: (partial: { registered: string[] }) => void,
   removed: readonly MedicationLog[],
 ): void {
+  if (!dosesChangeLists()) return;
   const { logs, registered } = get();
   const next = [...registered];
   for (const log of removed) {

@@ -707,7 +707,7 @@ const storedSettings = () => {
   return { settings, cursors };
 };
 
-const transportsPassed = (): { withhold?: { tables: readonly string[] } }[] =>
+const transportsPassed = (): { withhold?: { tables: readonly string[]; sendsDeletions?: boolean } }[] =>
   (runSyncAll as jest.Mock).mock.calls[0][0];
 
 describe('health logs', () => {
@@ -736,6 +736,17 @@ describe('health logs', () => {
     const [icloud, server] = transportsPassed();
     expect(icloud.withhold).toBeDefined();
     expect(server.withhold?.tables).toEqual(JOURNAL_SYNC_TABLES);
+  });
+
+  it('and the journal send their deletions to the server while held back from it, and never to iCloud', async () => {
+    (runSyncAll as jest.Mock).mockResolvedValue(runs(okResult()));
+    (loadSecureKey as jest.Mock).mockResolvedValue('a-token');
+    useSyncStore.setState({ enabled: true, serverUrl: 'https://sync.example.com' });
+
+    await useSyncStore.getState().syncNow();
+    const [icloud, server] = transportsPassed();
+    expect(server.withhold).toMatchObject({ tables: [...HEALTH_SYNC_TABLES, ...JOURNAL_SYNC_TABLES], sendsDeletions: true });
+    expect(icloud.withhold?.sendsDeletions).toBeUndefined();
   });
 
   it('switch is stored per device and read back on launch', () => {

@@ -83,6 +83,8 @@ In the app: **Settings → Data & reset → Sync**.
 - **Sync server token:** the phone sync token from step 3
 - **Include health logs:** leave it off unless you want Claude to see your mood, medication and
   food logs, your symptom details, your milestones and your experiments.
+  If you turn it off later, what was already sent stays on the server. Deleting an entry on the
+  phone deletes it there too.
 
 Then tap **Sync now**. The first sync sends your whole database, so it can take a moment.
 
@@ -115,13 +117,19 @@ working while they do, and a long random one like the one above can't be guessed
 
 Then on claude.ai: **Settings → Connectors → Add custom connector**. Name it whatever you like
 and give it `https://dundundun-mcp.fly.dev/mcp`. Leave the advanced settings empty. Press
-**Connect**, enter the password on the page that opens, and tick **Also let it make changes** if
+**Connect**. The page that opens says where it goes back to: that should be `claude.ai` (or
+`claude.com`). Enter the password, and tick **Also let it make changes** if
 you want Claude to add and complete tasks and edit the grocery list. A connector added on
 claude.ai shows up in the phone and desktop apps too.
 
-To cut a connection off, remove the connector in Claude, or change `MCP_OAUTH_PASSWORD` and
-delete `/data/oauth.db` on the machine (`fly ssh console --config mcp/fly.toml`) to sign every
-connection out.
+The server only signs in the Claude chat and apps on your own computer (Claude Code's
+`localhost` address). Any other app is refused when it tries to register.
+
+To cut one connection off, remove the connector in Claude. To sign every connection out, set a new
+password with the same `fly secrets set` command: the server restarts and every connection from
+before stops working, so Claude asks you to connect again. The logs say so. That doesn't touch
+`MCP_AUTH_TOKEN` and `MCP_WRITE_TOKEN`, which Claude Code uses: replace those the same way if one
+of them got out.
 
 ## 8. Links that open the app
 

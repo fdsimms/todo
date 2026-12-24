@@ -137,6 +137,7 @@ import { CONTAINERS, DEFAULT_SCHEDULE, resolveRef, scheduleErrors as validateSch
 import { deliverableRefusal } from './deliverableAsk';
 import { eventNoonIso, taskFieldsPatch, stepTextFields, type TaskFieldsInput } from './taskFields';
 import { adoptTimeZone, DEVICE_TIME_ZONE_KEY } from './timeZone';
+import { healthSettingsHeldBack } from './logSync';
 import { SETTINGS_SPEC } from './settingsSpec';
 import { toLedgerEntries, withAgentLedger, type AgentLedgerEntry } from './agentLedger';
 
@@ -3624,7 +3625,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
     });
     return { items, itemGroups, questions };
   }
-  const { useMedicationStore, setDoseEffects } = require('../../src/store/useMedicationStore') as typeof import('../../src/store/useMedicationStore');
+  const { useMedicationStore, setDoseEffects, setDosesChangeLists } = require('../../src/store/useMedicationStore') as typeof import('../../src/store/useMedicationStore');
 
   // ---- supplement doses ---------------------------------------------------
 
@@ -10249,6 +10250,10 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
       return summary;
     },
   };
+
+  // Recording a dose can also save the lists of medicine names, which are not
+  // this process's to save while the phone holds them back. See the store.
+  setDosesChangeLists(() => !healthSettingsHeldBack(replica));
 
   // Every write recorded in the Activity ledger, where the phone shows it and
   // can take it back. See agentLedger.ts. While a dry run is capturing, the

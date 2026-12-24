@@ -91,10 +91,19 @@ export interface SyncWithholding {
   settingKeys: readonly string[];
   /** Keys of the `settings` table held back by prefix, for a key minted per device. */
   settingKeyPrefixes?: readonly string[];
+  /**
+   * Set when a deletion from a held-back table still goes, for a transport that
+   * may hold rows sent before they were held back: without it, deleting the row
+   * here left that copy for good. A deletion says which table, the row's id and
+   * when, and nothing the row held. Never set for iCloud, which gets nothing
+   * about these tables. A held-back setting's deletion stays held either way.
+   */
+  sendsDeletions?: boolean;
 }
 
 /**
- * `changes` without what `withholding` names, deletions included.
+ * `changes` without what `withholding` names, its deletions included unless
+ * `sendsDeletions` lets a held-back table's through.
  *
  * Applied after the read rather than inside it, so the cursor still covers the
  * whole window: a withheld row is not pending, it is refused. Sending it later
@@ -109,6 +118,8 @@ export function withholdChanges(changes: SyncChangeSet, withholding: SyncWithhol
   const held = (table: string, key: unknown) =>
     tables.has(table)
     || (table === 'settings' && typeof key === 'string' && (keys.has(key) || prefixes.some(p => key.startsWith(p))));
+  const deletionHeld = (table: string, key: string) =>
+    held(table, key) && !(withholding.sendsDeletions && tables.has(table));
 
   const kept: SyncChangeSet['tables'] = {};
   for (const [name, rows] of Object.entries(changes.tables)) {
@@ -118,7 +129,7 @@ export function withholdChanges(changes: SyncChangeSet, withholding: SyncWithhol
   return {
     ...changes,
     tables: kept,
-    deletions: changes.deletions.filter(d => !held(d.table, d.rowKey)),
+    deletions: changes.deletions.filter(d => !deletionHeld(d.table, d.rowKey)),
   };
 }
 

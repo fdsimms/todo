@@ -8,9 +8,10 @@
  * of it first. So these share two rules:
  *
  * - **Preview by default.** `batch_update_tasks` and `quick_add` describe what
- *   they would do and write nothing unless `apply: true`. The person sees the
- *   whole change before any of it happens, which is the only point at which
- *   "no, not that one" is free.
+ *   they would do and write nothing unless `apply` is set, which only the confirm
+ *   guard in server.ts does; no caller is offered it. The person sees the whole
+ *   change before any of it happens, which is the only point at which "no, not
+ *   that one" is free.
  * - **All or nothing at the check.** A batch with any change that would be
  *   refused is refused whole, before a single write, and says which change and
  *   why. Every individual write still goes through the single-task path
@@ -123,7 +124,7 @@ export function batchUpdateTasks(replica: Replica, input: { changes: BatchChange
     return { applied: false, rows, note: 'Nothing was changed. Fix or drop the rows with a problem and send the batch again.' };
   }
   if (!input.apply) {
-    return { applied: false, rows, note: 'This is a preview. Show it to the person, then send the same changes with apply: true.' };
+    return { applied: false, rows, note: 'This is a preview, and nothing has changed. Show it to the person; once they agree, confirm_change makes the changes.' };
   }
 
   for (let i = 0; i < changes.length; i++) {
@@ -312,7 +313,7 @@ export function quickAdd(replica: Replica, input: { lines: string[]; apply?: boo
   const read = lines.map(line => readLine(replica, line));
   const rows = read.map(r => r.row);
   if (rows.some(r => r.problem)) return { applied: false, rows, note: 'Nothing was added. Fix the lines with a problem and send them again.' };
-  if (!input.apply) return { applied: false, rows, note: 'This is how each line reads. Send the same lines with apply: true to add them.' };
+  if (!input.apply) return { applied: false, rows, note: 'This is how each line reads, and nothing has been added. Show it to the person; once they agree, confirm_change adds them.' };
 
   for (let i = 0; i < read.length; i++) {
     const created = replica.createTask(read[i].draft!);

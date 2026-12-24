@@ -8,7 +8,7 @@
  * Without it an agent could only see what had arrived, and a short history
  * read as the whole of one when the switch had simply been turned off.
  */
-import type { ServerSharing } from '../../src/db/syncTracking';
+import { HEALTH_SYNC_SETTING_KEYS, type ServerSharing } from '../../src/db/syncTracking';
 import type { Replica } from './replica';
 
 /**
@@ -55,6 +55,32 @@ export function logSyncNote(state: LogSyncState, kind: LogKind): string | undefi
     return `${where} is off on at least one of the person's devices, so this is missing whatever was written or logged there.`;
   }
   return undefined;
+}
+
+/**
+ * Whether the phone is keeping its health settings to itself
+ * (`HEALTH_SYNC_SETTING_KEYS`), so the copies here may be old ones. Each is one
+ * setting saved whole (every medicine's limits, every target), so changing one
+ * entry here would save the old copy of the rest over the phone's.
+ */
+export function healthSettingsHeldBack(replica: Pick<Replica, 'serverSharingReports'>): boolean {
+  return summarizeLogSync(replica.serverSharingReports()).healthLogs === 'off';
+}
+
+/**
+ * Refuses a change to one of those settings while they are held back. Every tool
+ * that saves one calls this first: `what` is the setting and `where` is how the
+ * person changes it themselves, both as the sentence reads them.
+ */
+export function refuseHeldBackSetting(replica: Replica, what: string, where: string): void {
+  if (!healthSettingsHeldBack(replica)) return;
+  throw new Error(`Include health logs is off on the phone, so ${what} here may be out of date, and saving would replace the ones on the phone. The person can change them ${where}.`);
+}
+
+/** `refuseHeldBackSetting` for a call that names settings by key. */
+export function refuseHeldBackKeys(replica: Replica, keys: readonly string[]): void {
+  const held = keys.filter(k => HEALTH_SYNC_SETTING_KEYS.includes(k));
+  if (held.length > 0) refuseHeldBackSetting(replica, held.join(' and '), 'in the app. Send any other settings without them');
 }
 
 /** A result with the note for its log added as `syncNote`, where there is one. */

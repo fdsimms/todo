@@ -1032,7 +1032,9 @@ export interface ServerSharing {
  * is behavioural health data in that use.
  *
  * Pushes only. A row of these arriving from a transport is still applied, so
- * a peer on an older build that still sends them does no harm.
+ * a peer on an older build that still sends them does no harm. A sync server is
+ * still sent their deletions, id and time only, so deleting an entry reaches a
+ * copy sent while the switch was on (`SyncWithholding.sendsDeletions`).
  */
 export const HEALTH_SYNC_TABLES: readonly string[] = [
   'mood_logs', 'milestones', 'experiments', 'medication_logs', 'medication_refills', 'check_ins', 'food_logs', 'workout_sessions', 'workout_sets',

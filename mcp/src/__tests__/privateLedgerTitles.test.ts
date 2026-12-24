@@ -2,13 +2,13 @@
  * An Activity entry about a health or journal record is titled by kind.
  *
  * The Activity log syncs through iCloud, and the tables these entries are about
- * are withheld from it (`HEALTH_SYNC_TABLES`). A title is stored, so a medicine's
- * or a symptom's name used as one went to iCloud beside the log that didn't.
+ * are withheld from it (`HEALTH_SYNC_TABLES`). A title is stored, so a medicine's,
+ * a symptom's or a food's name used as one went to iCloud beside the log that didn't.
  */
 import { readFileSync } from 'fs';
 import { join } from 'path';
 
-const PRIVATE = ['medication', 'mood', 'milestone', 'experiment', 'journal', 'workout'];
+const PRIVATE = ['medication', 'mood', 'food', 'milestone', 'experiment', 'journal', 'workout'];
 /** What a title may be: fixed text, a choice between fixed texts, or the day. */
 const BY_KIND = /^(?:'[^']*'|entry\.dayKey|entry\.kind === '\w+' \? '[^']*' : entry\.kind === '\w+' \? '[^']*' : '[^']*')$/;
 

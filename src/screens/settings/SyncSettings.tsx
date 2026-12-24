@@ -303,7 +303,7 @@ export function SyncSettings() {
         icon="heart-outline"
         iconColor={serverHealthLogs ? colors.accent : undefined}
         label="Include health logs"
-        hint="Sends your mood, medication and food logs, your symptom details, your workouts, your milestones and your experiments to the sync server. Turning this off stops sending new entries. Entries already sent stay on the server, and the server is told this is off so Claude knows they may be incomplete."
+        hint="Sends your mood, medication and food logs, your symptom details, your workouts, your milestones and your experiments to the sync server. Turning this off stops sending new entries. Entries already sent stay on the server, and deleting one here removes it there too. The server is told this is off so Claude knows the entries may be incomplete."
         toggle={serverHealthLogs}
         value={serverHealthLogs ? 'On' : 'Off'}
         onPress={() => setServerHealthLogs(!serverHealthLogs)}
@@ -320,7 +320,7 @@ export function SyncSettings() {
         icon="book-outline"
         iconColor={serverJournal ? colors.accent : undefined}
         label="Include journal, dreams and notes"
-        hint="Sends your journal entries, dreams and notes to the sync server so Claude can read and write them. Turning this off stops sending new entries. Entries already sent stay on the server, and the server is told this is off so Claude knows they may be incomplete."
+        hint="Sends your journal entries, dreams and notes to the sync server so Claude can read and write them. Turning this off stops sending new entries. Entries already sent stay on the server, and deleting one here removes it there too. The server is told this is off so Claude knows the entries may be incomplete."
         toggle={serverJournal}
         value={serverJournal ? 'On' : 'Off'}
         onPress={() => setServerJournal(!serverJournal)}

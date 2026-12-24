@@ -36,7 +36,7 @@ export interface AgentLedgerEntry {
   subject: UnattendedSubject;
   /**
    * Stored, and it goes to iCloud with the rest of the Activity log. An entry about a health or journal
-   * record is titled by kind ('Medication'), never by its name: the tables it is about are withheld from
+   * record is titled by kind ('Medication', 'Food log'), never by its name: the tables it is about are withheld from
    * iCloud (`HEALTH_SYNC_TABLES`). The name belongs in `note`. `privateLedgerTitles.test.ts` checks it.
    */
   title: string;
@@ -842,22 +842,22 @@ export function withAgentLedger(replica: Replica, record: (entries: AgentLedgerE
         const kcal = (e: { nutrition: { amounts: { calorieKcal?: number } } }) => e.nutrition.amounts.calorieKcal;
         const from = kcal(was), to = kcal(entry);
         const cal = to === undefined ? '' : from === undefined ? ` (${to} kcal)` : ` (${from} to ${to} kcal)`;
-        log({ action: 'edited', subject: 'food', title: entry.label, taskId: null, note: `Change the amount of "${entry.label}" in the food log on ${entry.dayKey} from ${was.quantity || 'its logged amount'} to ${entry.quantity}${cal}${others ? `; ${others}` : ''}` });
+        log({ action: 'edited', subject: 'food', title: 'Food log', taskId: null, note: `Change the amount of "${entry.label}" in the food log on ${entry.dayKey} from ${was.quantity || 'its logged amount'} to ${entry.quantity}${cal}${others ? `; ${others}` : ''}` });
         return entry;
       }
-      log({ action: 'edited', subject: 'food', title: entry.label, taskId: null, note: `Correct the food log entry "${entry.label}" from ${entry.dayKey}: ${describePatch(patch, was)}` });
+      log({ action: 'edited', subject: 'food', title: 'Food log', taskId: null, note: `Correct the food log entry "${entry.label}" from ${entry.dayKey}: ${describePatch(patch, was)}` });
       return entry;
     },
 
     deleteFoodEntry(id) {
       const entry = replica.deleteFoodEntry(id);
-      log({ action: 'cleared', subject: 'food', title: entry.label, taskId: null, note: `Delete "${entry.label}"${entry.quantity ? ` (${entry.quantity})` : ''} from the food log on ${entry.dayKey}` });
+      log({ action: 'cleared', subject: 'food', title: 'Food log', taskId: null, note: `Delete "${entry.label}"${entry.quantity ? ` (${entry.quantity})` : ''} from the food log on ${entry.dayKey}` });
       return entry;
     },
 
     moveFoodEntry(id, at) {
       const result = replica.moveFoodEntry(id, at);
-      log({ action: 'moved', subject: 'food', title: result.to.label, taskId: null, recordId: result.to.id, note: `Move "${result.to.label}" in the food log from ${result.from.dayKey} to ${result.to.dayKey}` });
+      log({ action: 'moved', subject: 'food', title: 'Food log', taskId: null, recordId: result.to.id, note: `Move "${result.to.label}" in the food log from ${result.from.dayKey} to ${result.to.dayKey}` });
       return result;
     },
 
@@ -865,13 +865,13 @@ export function withAgentLedger(replica: Replica, record: (entries: AgentLedgerE
       const entry = replica.duplicateFoodEntry(id, at, amount);
       const kcal = entry.nutrition.amounts.calorieKcal;
       const asAmount = amount ? ` at ${entry.quantity}${kcal !== undefined ? ` (${kcal} kcal)` : ''}` : '';
-      log({ action: 'created', subject: 'food', title: entry.label, taskId: null, recordId: entry.id, note: `Copy "${entry.label}" in the food log to ${entry.dayKey}${entry.slot ? ` for ${entry.slot}` : ''}${asAmount}` });
+      log({ action: 'created', subject: 'food', title: 'Food log', taskId: null, recordId: entry.id, note: `Copy "${entry.label}" in the food log to ${entry.dayKey}${entry.slot ? ` for ${entry.slot}` : ''}${asAmount}` });
       return entry;
     },
 
     saveMealFromEntries(name, entryIds) {
       const meal = replica.saveMealFromEntries(name, entryIds);
-      log({ action: 'created', subject: 'food', title: meal.name, taskId: null, note: `Save "${meal.name}" as a meal of ${meal.items.length} foods, to log again in one tap` });
+      log({ action: 'created', subject: 'food', title: 'Saved meal', taskId: null, note: `Save "${meal.name}" as a meal of ${meal.items.length} foods, to log again in one tap` });
       return meal;
     },
 
@@ -881,9 +881,7 @@ export function withAgentLedger(replica: Replica, record: (entries: AgentLedgerE
       const foods = `${meal.items.length} ${meal.items.length === 1 ? 'food' : 'foods'}`;
       log({
         action: result.created ? 'created' : 'edited',
-        subject: 'food',
-        title: meal.name,
-        taskId: null,
+        subject: 'food', title: 'Saved meal', taskId: null,
         note: result.created
           ? `Save "${meal.name}" as a meal of ${foods}, to log again in one tap`
           : `Replace the foods in the saved meal "${meal.name}" with ${foods}`,
@@ -894,19 +892,19 @@ export function withAgentLedger(replica: Replica, record: (entries: AgentLedgerE
     logRecipe(input) {
       const entry = replica.logRecipe(input);
       const kcal = entry.nutrition.amounts.calorieKcal;
-      log({ action: 'created', subject: 'food', title: entry.label, taskId: null, recordId: entry.id, note: `Log "${entry.label}" (${entry.quantity}${kcal !== undefined ? `, ${kcal} kcal` : ''}) from its recipe${entry.slot ? ` for ${entry.slot}` : ''} on ${entry.dayKey}, marked as estimated` });
+      log({ action: 'created', subject: 'food', title: 'Food log', taskId: null, recordId: entry.id, note: `Log "${entry.label}" (${entry.quantity}${kcal !== undefined ? `, ${kcal} kcal` : ''}) from its recipe${entry.slot ? ` for ${entry.slot}` : ''} on ${entry.dayKey}, marked as estimated` });
       return entry;
     },
 
     logSavedMeal(id, slot, at, picks) {
       const entries = replica.logSavedMeal(id, slot, at, picks);
-      for (const entry of entries) log({ action: 'created', subject: 'food', title: entry.label, taskId: null, recordId: entry.id, note: `Log "${entry.label}"${entry.quantity ? ` (${entry.quantity})` : ''} from a saved meal${entry.slot ? ` for ${entry.slot}` : ''} on ${entry.dayKey}` });
+      for (const entry of entries) log({ action: 'created', subject: 'food', title: 'Food log', taskId: null, recordId: entry.id, note: `Log "${entry.label}"${entry.quantity ? ` (${entry.quantity})` : ''} from a saved meal${entry.slot ? ` for ${entry.slot}` : ''} on ${entry.dayKey}` });
       return entries;
     },
 
     deleteSavedMeal(id) {
       const meal = replica.deleteSavedMeal(id);
-      log({ action: 'cleared', subject: 'food', title: meal.name, taskId: null, note: `Delete the saved meal "${meal.name}". The food it logged before stays in the log.` });
+      log({ action: 'cleared', subject: 'food', title: 'Saved meal', taskId: null, note: `Delete the saved meal "${meal.name}". The food it logged before stays in the log.` });
       return meal;
     },
 
@@ -1519,7 +1517,7 @@ export function withAgentLedger(replica: Replica, record: (entries: AgentLedgerE
 
     logFood(input) {
       const entry = replica.logFood(input);
-      log({ action: 'created', subject: 'food', title: entry.label, taskId: null, recordId: entry.id, note: `Log "${entry.label}"${entry.quantity ? ` (${entry.quantity})` : ''}${entry.slot ? ` for ${entry.slot}` : ''} on ${entry.dayKey}, marked as estimated` });
+      log({ action: 'created', subject: 'food', title: 'Food log', taskId: null, recordId: entry.id, note: `Log "${entry.label}"${entry.quantity ? ` (${entry.quantity})` : ''}${entry.slot ? ` for ${entry.slot}` : ''} on ${entry.dayKey}, marked as estimated` });
       return entry;
     },
 
@@ -1531,7 +1529,7 @@ export function withAgentLedger(replica: Replica, record: (entries: AgentLedgerE
       const note = outcome.how === 'stepped' ? `Add water to ${outcome.entry.dayKey}'s entry; the day's total becomes ${total}`
         : outcome.how === 'added' ? `Log water on ${outcome.entry.dayKey} as a second entry (the first is already in Apple Health); the day's total becomes ${total}`
           : `Log water on ${outcome.entry.dayKey}; the day's total becomes ${total}`;
-      log({ action: outcome.how === 'stepped' ? 'edited' : 'created', subject: 'food', title: outcome.entry.label, taskId: null, recordId: outcome.entry.id, note });
+      log({ action: outcome.how === 'stepped' ? 'edited' : 'created', subject: 'food', title: 'Food log', taskId: null, recordId: outcome.entry.id, note });
       return outcome;
     },
 

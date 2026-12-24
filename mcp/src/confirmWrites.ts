@@ -290,7 +290,7 @@ function describeOne(e: AgentLedgerEntry, dayOf: (iso: string) => string, names?
           : e.action === 'completed' ? `Check off ${t} on the grocery list`
           : e.action === 'cleared' ? `Take ${t} off the grocery list`
           : `Uncheck ${t} on the grocery list`;
-      case 'food': return `Log ${t} in the food log, marked as estimated`;
+      case 'food': return 'Change the food log';
       case 'mood': return 'Record a mood check-in';
       case 'medication': return 'Record a medication dose';
       case 'person': return `Add ${t} to someone's history`;

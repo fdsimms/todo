@@ -198,6 +198,15 @@ describe('withholdChanges', () => {
     expect(out.deletions.map(d => d.rowKey)).toEqual(['t2', 'theme']);
   });
 
+  it('lets a withheld table\'s deletions through where the transport takes them, and still no row or setting', () => {
+    const out = withholdChanges(changes, { ...health, sendsDeletions: true });
+    expect(out.tables.mood_logs).toBeUndefined();
+    expect(out.tables.settings.map(r => r.key)).toEqual(['theme']);
+    expect(out.deletions.map(d => d.rowKey)).toEqual(['t2', 'm2', 'theme']);
+    // The row's id and the time, nothing it held.
+    expect(out.deletions[1]).toEqual({ table: 'mood_logs', rowKey: 'm2', deletedAt: 'x' });
+  });
+
   it('drops only the named settings rows, not the whole settings table', () => {
     expect(withholdChanges(changes, health).tables.settings.map(r => r.key)).toEqual(['theme']);
   });

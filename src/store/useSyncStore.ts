@@ -319,14 +319,16 @@ function iCloudTransport(): SyncTransport {
 
 /**
  * The sync server's transport, holding back what this device hasn't switched
- * on for it. No recipe photos: nothing on the server reads one, and a store
+ * on for it. Deletions from those tables still go: entries sent while a switch
+ * was on stay on the server after it is turned off, and deleting one here has
+ * to delete that copy too. No recipe photos: nothing on the server reads one, and a store
  * full of them is what a replica and every other device then has to page
  * through. iCloud still carries them between Apple devices.
  */
 function serverTransport(config: { url: string; token: string }, state: SyncConfig): SyncTransport {
   const server = { ...httpSyncTransport(config), sendsImages: false };
   const withhold = withholdingFor({ healthLogs: state.serverHealthLogs, journal: state.serverJournal });
-  return withhold ? { ...server, withhold } : server;
+  return withhold ? { ...server, withhold: { ...withhold, sendsDeletions: true } } : server;
 }
 
 async function configuredTransports(state: SyncConfig): Promise<SyncTransport[]> {

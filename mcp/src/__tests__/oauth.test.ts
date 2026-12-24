@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import BetterSqlite3 from 'better-sqlite3';
 import {
   ACCESS_TTL_S,
+  CLAUDE_CALLBACKS,
   CODE_TTL_S,
   MAX_CLIENT_BYTES,
   MAX_UNAPPROVED_CLIENTS,
@@ -16,6 +17,8 @@ import {
   oauthConfigProblem,
   openOAuthStore,
   passwordMatches,
+  redirectAllowed,
+  redirectProblem,
   type OAuthClient,
 } from '../oauth';
 
@@ -126,6 +129,175 @@ describe('approval', () => {
     };
     expect(page(true)).toContain('name="allow_write"');
     expect(page(false)).not.toContain('name="allow_write"');
+  });
+});
+
+describe('where a sign-in may return to', () => {
+  const LOOPBACK = 'http://localhost:51763/callback';
+
+  /** A store on disk, so a client from before the list can be put in it by hand. */
+  function withOldClient() {
+    const path = join(mkdtempSync(join(tmpdir(), 'oauth-')), 'oauth.db');
+    const old = { client_id: 'old', redirect_uris: ['https://example.com/callback'] };
+    const open = () => openOAuthStore(path, { password: PASSWORD, writesEnabled: true, resource: RESOURCE });
+    open().close();
+    const db = new BetterSqlite3(path);
+    db.prepare('INSERT INTO oauth_clients (client_id, info, created_at, approved_at) VALUES (?, ?, 1, 1)').run(old.client_id, JSON.stringify(old));
+    const insert = db.prepare('INSERT INTO oauth_tokens VALUES (?, ?, ?, ?, NULL, 9999999999)');
+    const sha = (token: string) => createHash('sha256').update(token).digest('hex');
+    insert.run(sha('old-access'), 'access', 'old', 'read write');
+    insert.run(sha('old-refresh'), 'refresh', 'old', 'read write');
+    db.close();
+    return { store: open(), old: old as OAuthClient };
+  }
+
+  it('allows the two Claude callbacks, and this computer on any port', () => {
+    const allowed = [
+      ...CLAUDE_CALLBACKS,
+      LOOPBACK,
+      'http://127.0.0.1:8080/oauth/callback',
+      'http://[::1]:9/cb',
+      'http://localhost/callback',
+    ];
+    expect(allowed.filter(uri => !redirectAllowed(uri))).toEqual([]);
+    expect(CLAUDE_CALLBACKS).toContain(REDIRECT);
+  });
+
+  it('allows nothing else, however close it looks', () => {
+    const refused = [
+      'https://example.com/callback',
+      'http://claude.ai/api/mcp/auth_callback',
+      'https://claude.ai/other',
+      'https://claude.ai:8443/api/mcp/auth_callback',
+      'https://claude.ai/api/mcp/auth_callback?next=x',
+      'https://claude.ai.example.com/api/mcp/auth_callback',
+      'https://claude.ai@example.com/api/mcp/auth_callback',
+      'http://localhost.example.com/callback',
+      'http://localhost@example.com/callback',
+      'http://user@localhost:3000/callback',
+      'https://localhost/callback',
+      'someapp://callback',
+      'not a url',
+      '',
+    ];
+    expect(refused.filter(redirectAllowed)).toEqual([]);
+  });
+
+  it('refuses to register any other address, and stores nothing of it', () => {
+    const { store } = setup();
+    for (const redirect_uris of [['https://example.com/callback'], [REDIRECT, 'https://example.com/callback']]) {
+      expect(refusal(() => store.registerClient({ client_id: 'other', redirect_uris }))).toBe('invalid_redirect_uri');
+    }
+    expect(store.getClient('other')).toBeUndefined();
+    expect(store.registerClient({ redirect_uris: [LOOPBACK] }).redirect_uris).toEqual([LOOPBACK]);
+  });
+
+  it('says on the page where it goes back to', () => {
+    const { store, client } = setup();
+    expect(store.approvalPage({ client, redirectUri: REDIRECT, codeChallenge: 'c' })).toContain('you go back to <strong>claude.ai</strong>.');
+    expect(store.approvalPage({ client, redirectUri: LOOPBACK, codeChallenge: 'c' }))
+      .toContain('you go back to an app on this computer (<strong>localhost:51763</strong>).');
+  });
+
+  it('lets an app on this computer come back on another port, and only that', () => {
+    const { store, form } = setup();
+    const client = store.registerClient({ redirect_uris: [LOOPBACK] });
+    const back = (redirect_uri: string) => store.approve(form({ client_id: client.client_id, redirect_uri }));
+    expect(back('http://localhost:40000/callback')).toMatchObject({ ok: true });
+    expect(back('http://localhost:40000/other')).toMatchObject({ ok: false, status: 400 });
+    expect(back('http://127.0.0.1:51763/callback')).toMatchObject({ ok: false, status: 400 });
+    expect(back(REDIRECT)).toMatchObject({ ok: false, status: 400 });
+  });
+
+  it('refuses to approve a client from before the list at an address not on it', () => {
+    const { store, old } = withOldClient();
+    const result = store.approve({ client_id: old.client_id, redirect_uri: old.redirect_uris[0], code_challenge: 'c', password: PASSWORD });
+    expect(result).toEqual({ ok: false, status: 400, error: redirectProblem(old.redirect_uris[0]) });
+    expect(redirectProblem(old.redirect_uris[0])).toMatch(/add it again/);
+    store.close();
+  });
+
+  it('never asks a connection that is already approved: its tokens keep working and refreshing', () => {
+    const { store, old } = withOldClient();
+    expect(store.verifyAccessToken('old-access')).toMatchObject({ clientId: 'old', scopes: ['read', 'write'] });
+    const next = store.exchangeRefreshToken(old, 'old-refresh');
+    expect(store.verifyAccessToken(next.access_token).clientId).toBe('old');
+    expect(store.exchangeRefreshToken(old, next.refresh_token).scope).toBe('read write');
+    store.close();
+  });
+});
+
+describe('changing the password', () => {
+  const NEXT = 'a different long password';
+  let logged: jest.SpyInstance;
+  beforeEach(() => { logged = jest.spyOn(console, 'error').mockImplementation(() => {}); });
+  afterEach(() => logged.mockRestore());
+
+  function onDisk() {
+    const path = join(mkdtempSync(join(tmpdir(), 'oauth-')), 'oauth.db');
+    const open = (password: string) => openOAuthStore(path, { password, writesEnabled: true, resource: RESOURCE });
+    const code = (store: ReturnType<typeof open>, client: OAuthClient, password: string) => {
+      const r = store.approve({ client_id: client.client_id, redirect_uri: REDIRECT, code_challenge: 'c', password });
+      if (!r.ok) throw new Error(r.error);
+      return new URL(r.redirect).searchParams.get('code')!;
+    };
+    const first = open(PASSWORD);
+    const client = first.registerClient({ redirect_uris: [REDIRECT] });
+    const tokens = first.exchangeAuthorizationCode(client, code(first, client, PASSWORD), REDIRECT);
+    const unused = code(first, client, PASSWORD);
+    first.close();
+    return { path, open, code, client, tokens, unused };
+  }
+
+  it('keeps every connection when the password is the same', () => {
+    const { open, client, tokens } = onDisk();
+    open(PASSWORD).close();
+    const store = open(PASSWORD);
+    expect(store.verifyAccessToken(tokens.access_token).clientId).toBe(client.client_id);
+    expect(store.exchangeRefreshToken(client, tokens.refresh_token).scope).toBe('read');
+    expect(logged).not.toHaveBeenCalled();
+    store.close();
+  });
+
+  it('signs every connection out, once, and lets the same client connect again', () => {
+    const { open, code, client, tokens, unused } = onDisk();
+    const store = open(NEXT);
+    expect(refusal(() => store.verifyAccessToken(tokens.access_token))).toBe('invalid_token');
+    expect(refusal(() => store.exchangeRefreshToken(client, tokens.refresh_token))).toBe('invalid_grant');
+    expect(refusal(() => store.exchangeAuthorizationCode(client, unused, REDIRECT))).toBe('invalid_grant');
+    expect(logged).toHaveBeenCalledTimes(1);
+
+    const again = store.exchangeAuthorizationCode(client, code(store, client, NEXT), REDIRECT);
+    store.close();
+    const later = open(NEXT);
+    expect(later.verifyAccessToken(again.access_token).clientId).toBe(client.client_id);
+    expect(logged).toHaveBeenCalledTimes(1);
+    later.close();
+  });
+
+  it('signs nobody out the first time it is recorded, since nothing says it changed', () => {
+    const { path, open, client, tokens } = onDisk();
+    const db = new BetterSqlite3(path);
+    db.exec('DROP TABLE oauth_meta');
+    db.close();
+    const store = open(NEXT);
+    expect(store.verifyAccessToken(tokens.access_token).clientId).toBe(client.client_id);
+    store.close();
+    const changed = open(PASSWORD);
+    expect(refusal(() => changed.verifyAccessToken(tokens.access_token))).toBe('invalid_token');
+    changed.close();
+  });
+
+  it('keeps the password only as a salted hash', () => {
+    const rows = [onDisk(), onDisk()].map(({ path }) => {
+      const db = new BetterSqlite3(path, { readonly: true });
+      const row = db.prepare('SELECT value FROM oauth_meta').get() as { value: string };
+      db.close();
+      return row.value;
+    });
+    expect(rows[0]).not.toContain(PASSWORD);
+    expect(rows[0]).not.toContain(createHash('sha256').update(PASSWORD).digest('hex'));
+    expect(rows[0]).not.toBe(rows[1]);
   });
 });
 

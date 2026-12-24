@@ -2994,6 +2994,15 @@ function runInitDatabase(): void {
     dbSetSetting('private_activity_titles_done', '1');
   }
 
+  // The same cleanup for foods, which kept their names as titles a while longer.
+  if (dbGetSetting('private_food_activity_titles_done') !== '1') {
+    db.runSync(
+      `UPDATE unattended_log SET title = 'Food log'
+        WHERE actor = 'agent' AND subject = 'food' AND title NOT IN ('Food log', 'Food log targets', 'Saved meal')`
+    );
+    dbSetSetting('private_food_activity_titles_done', '1');
+  }
+
   // One-time cleanup: the YNAB integration was removed. Its open generated
   // tasks are deleted (nothing would ever update or close them), a finished one
   // stays as plain history with the generator link cleared, and its settings

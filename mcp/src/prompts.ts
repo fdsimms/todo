@@ -29,7 +29,7 @@ export interface PromptDef {
   text(args: Record<string, string | undefined>): string;
 }
 
-const ASK_FIRST = 'Before changing anything, show me exactly what you would change and wait for me to say yes. Apply what I agree to in one batch_update_tasks call (preview first, then apply: true).';
+const ASK_FIRST = 'Before changing anything, show me exactly what you would change and wait for me to say yes. Make the changes I agree to in one batch: preview_change with batch_update_tasks, then confirm_change once I say yes.';
 
 export const PROMPTS: PromptDef[] = [
   {
@@ -67,7 +67,7 @@ ${ASK_FIRST}`,
 
 1. Call get_overview for my categories, tags and projects, then list_tasks with view "inbox".
 2. Go through them in small groups of about five. For each, suggest one of: a day (or "someday", meaning unscheduled with a category), a category, a project, or deleting it. Base the suggestion on its title and on how I have filed similar tasks; say when you are guessing.
-3. After each group, wait for my answers, then apply them with batch_update_tasks (preview, then apply: true). There is no delete tool: for a task I want gone, tell me to swipe it away in the app, or mark it complete if it is already done.
+3. After each group, wait for my answers, then make the changes in one batch (preview_change with batch_update_tasks, then confirm_change once I say yes). There is no delete tool: for a task I want gone, tell me to swipe it away in the app, or mark it complete if it is already done.
 4. Stop when the Inbox is empty or I say stop, and tell me how many are left.`,
   },
   {

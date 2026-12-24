@@ -1292,7 +1292,7 @@ export function scaleWorkoutWeights(replica: Replica, input: ScaleWorkoutWeights
     skippedInProgress,
     note: apply
       ? 'Done. Each workout keeps its other sets as they were. To undo, send the reciprocal factor (2 after 0.5) for the same exercises and range. That puts each weight back to within a gram, since the app rounds weights to 3 decimals.'
-      : 'Nothing has changed yet. Show the person how many workouts and sets this touches, and send the same arguments with apply: true once they agree.',
+      : 'Nothing has changed yet. Show the person how many workouts and sets this touches; once they agree, confirm_change makes the change.',
   };
 }
 
