@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { Category, TimeOfDay } from '../types';
+import type { Category, SectionColor, TimeOfDay } from '../types';
 import {
   dbGetAllCategories,
   dbInsertCategory,
@@ -14,10 +14,12 @@ import {
   dbSetCategoryBackfillDismissedFields,
   dbSetCategoryEmoji,
   dbSetCategoryDefaultTimeSegments,
-  dbBatchUpdateCategorySortOrders,
+  dbReorderCategories,
+  dbSetCategoryColor,
   dbGetSetting,
 } from '../db/database';
 import { firstEmoji } from '../utils/emojiInput';
+import { categoryColorOf } from '../utils/sectionColor';
 import { useSettingsStore } from './useSettingsStore';
 import { categoryRenameTaken } from '../utils/nameTaken';
 import { GENERATED_KINDS, GENERATED_KIND_LIST, GENERATED_KIND_SPECS, generatorSwitchedOn, type GeneratedKind } from '../utils/generatedTasks';
@@ -47,6 +49,7 @@ interface CategoryStore {
   // dismissBackfillField/updateTask on the task side.
   setCategoryBackfillDismissedFields: (name: string, fields: string[]) => void;
   setCategoryEmoji: (name: string, emoji: string | null) => void;
+  setCategoryColor: (name: string, color: SectionColor) => void;
   // Only what *new* tasks in this category start with. Retroactively moving
   // the tasks that already exist is a separate, explicit act — see
   // useTaskStore.setCategoryTimeSegments.
@@ -185,6 +188,15 @@ export const useCategoryStore = create<CategoryStore>((set, get) => ({
     }));
   },
 
+  setCategoryColor(name, color) {
+    const cat = get().categories.find(c => c.name === name);
+    if (!cat) return;
+    dbSetCategoryColor(cat.id, color);
+    set(s => ({
+      categories: s.categories.map(c => (c.name === name ? { ...c, color } : c)),
+    }));
+  },
+
   setCategoryDefaultTimeSegments(name, segments) {
     const cat = get().categories.find(c => c.name === name);
     if (!cat) return;
@@ -205,12 +217,14 @@ export const useCategoryStore = create<CategoryStore>((set, get) => ({
     // that predates the registry) are registered on the fly so they get a
     // stable id/sortOrder like everything else.
     const ensured = orderedNames.map(name => get().getCategoryByName(name) ?? get().addCategory(name));
-    const updates = ensured.map((c, index) => ({ id: c.id, sortOrder: index + 1 }));
-    dbBatchUpdateCategorySortOrders(updates);
+    // The color goes down with the new place, since an unpicked one comes from the
+    // old place and would otherwise change under the user (`categoryColorOf`).
+    const updates = ensured.map((c, index) => ({ id: c.id, sortOrder: index + 1, color: categoryColorOf(c) }));
+    dbReorderCategories(updates);
     set(s => ({
       categories: s.categories.map(c => {
         const u = updates.find(x => x.id === c.id);
-        return u ? { ...c, sortOrder: u.sortOrder } : c;
+        return u ? { ...c, sortOrder: u.sortOrder, color: u.color } : c;
       }),
     }));
   },

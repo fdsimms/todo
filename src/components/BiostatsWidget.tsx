@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, type GestureResponderEvent } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { ContextRow, NutrientKey } from '../types';
-import { useTheme } from '../theme/ThemeContext';
+import { RootColors, useTheme } from '../theme/ThemeContext';
 import { spacing, radius, font, fontWeight, iconSize, interaction, type Colors } from '../theme';
 import { fieldLabel } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
@@ -15,6 +15,7 @@ import { isPinnableRow } from '../utils/biostatsWidget';
 import type { CardAnchor } from '../utils/cardAnchor';
 import { RotatingChevron } from './RotatingChevron';
 import { ActivityRingsGlyph, ringColor } from './ActivityRingsCard';
+import { SpotlightScrim } from './SpotlightOverlay';
 
 interface Props {
   /** Today's Health readings and nutrition rows, already filtered by their switches. */
@@ -172,6 +173,7 @@ export function BiostatsWidget({ rows, onClose, onNutrientPress, pinnedId, onPin
           })}
       </View>
       {mountMenu && menuRow && (
+        <RootColors>
         <ActionMenu
           visible={menuOpen}
           title={menuRow.row.reading?.label ?? 'Biostats'}
@@ -183,7 +185,9 @@ export function BiostatsWidget({ rows, onClose, onNutrientPress, pinnedId, onPin
           ]}
           onClose={() => setMenuOpen(false)}
         />
+        </RootColors>
       )}
+      <SpotlightScrim radius={radius.md} />
     </View>
   );
 }

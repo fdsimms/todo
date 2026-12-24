@@ -6,7 +6,8 @@ import {
   CALENDAR_EVENTS_CATEGORY,
 } from '../store/useCategoryStore';
 import { useSettingsStore } from '../store/useSettingsStore';
-import { dbGetSetting, dbInsertCategory } from '../db/database';
+import { dbGetSetting, dbInsertCategory, dbReorderCategories, dbSetCategoryColor } from '../db/database';
+import { categoryColorOf } from '../utils/sectionColor';
 import type { Category } from '../types';
 
 /**
@@ -34,7 +35,8 @@ jest.mock('../db/database', () => ({
   dbSetCategoryBackfillDismissedFields: jest.fn(),
   dbSetCategoryEmoji: jest.fn(),
   dbSetCategoryDefaultTimeSegments: jest.fn(),
-  dbBatchUpdateCategorySortOrders: jest.fn(),
+  dbReorderCategories: jest.fn(),
+  dbSetCategoryColor: jest.fn(),
 }));
 
 const category = (name: string): Category => ({
@@ -166,5 +168,37 @@ describe('ensureGeneratedTaskCategory', () => {
     useSettingsStore.setState({ supplyReorderTasks: true });
     ensureGeneratedTaskCategory('supplyReorder', { force: true });
     expect(useSettingsStore.getState().supplyReorderTaskCategory).toBe('Supplies');
+  });
+});
+
+describe('a category\'s color', () => {
+  const colorOf = (name: string) => categoryColorOf(useCategoryStore.getState().categories.find(c => c.name === name)!);
+  const names = ['Home', 'Work', 'Errands'];
+
+  beforeEach(() => {
+    useCategoryStore.setState({ categories: names.map((name, i) => ({ ...category(name), sortOrder: i + 1 })) });
+  });
+
+  it('saves the one that was picked', () => {
+    useCategoryStore.getState().setCategoryColor('Work', 'teal');
+    expect(dbSetCategoryColor).toHaveBeenCalledWith('cat-Work', 'teal');
+    expect(colorOf('Work')).toBe('teal');
+  });
+
+  it('does nothing for a name with no category', () => {
+    useCategoryStore.getState().setCategoryColor('Gone', 'teal');
+    expect(dbSetCategoryColor).not.toHaveBeenCalled();
+  });
+
+  it('stays put when the order changes, picked or not', () => {
+    useCategoryStore.getState().setCategoryColor('Work', 'gold');
+    const before = names.map(colorOf);
+    useCategoryStore.getState().reorderCategories(['Errands', 'Home', 'Work']);
+    expect(names.map(colorOf)).toEqual(before);
+    expect((dbReorderCategories as jest.Mock).mock.calls[0][0]).toEqual([
+      { id: 'cat-Errands', sortOrder: 1, color: before[2] },
+      { id: 'cat-Home', sortOrder: 2, color: before[0] },
+      { id: 'cat-Work', sortOrder: 3, color: 'gold' },
+    ]);
   });
 });

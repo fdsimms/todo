@@ -102,6 +102,16 @@ Lists have a 14 radius and 48pt rows (60 with a second line); checkboxes are 24 
 What it costs: the least work and the least risk, and also the least character. It would pass for a very
 good Apple app rather than for this one.
 
+## What changed after living with A
+
+A's lists had no cards, and that cost what it said it would: on a long day the headings and the tasks looked
+alike, and there was nothing to find your place by. Three fixes were mocked over the real Today (heavier
+headings, colored headings on cards, and a colored bar down each section) and colored headings were picked,
+in December 2026. It is B's idea at a smaller dose: each section is a white card whose top strip is in its
+category's color, on a page a shade darker, and the rows stay white. The header, the type and the layouts are
+still A's. Seven colors repeat over however many categories there are, so the color narrows down where to
+look and the emoji and the name settle it. Today went first; the rules are in `.claude/rules/ui-design.md`.
+
 ## Switching later
 
 A's colors are in `src/theme/index.ts` and its shapes are in the shared components (`ScreenHeader`,
@@ -109,7 +119,7 @@ A's colors are in `src/theme/index.ts` and its shapes are in the shared componen
 
 - **C from A** is the smaller move: the colors above, the header field set to the page color, the folder
   tabs swapped for a segmented control, and a list surface drawn behind each section.
-- **B from A** needs one new thing first: a hue for every category and project. The panels and tinted pages
-  follow from it.
+- **B from A** has the thing it needed first, a hue for every category and project (`src/utils/sectionColor.ts`).
+  The panels and tinted pages follow from it.
 - Pieces can cross over. B's meal tiles and its tile-grid editor, and C's two-icon header, work in A's
   colors.

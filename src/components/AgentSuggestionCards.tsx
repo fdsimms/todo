@@ -5,8 +5,8 @@ import type { CalendarRequest } from '../types';
 import { useAgentSuggestionStore } from '../store/useAgentSuggestionStore';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { useTaskStore } from '../store/useTaskStore';
-import { useColors } from '../theme/ThemeContext';
-import { font, fontWeight, iconSize, radius, spacing, type Colors } from '../theme';
+import { RootColors, useColors } from '../theme/ThemeContext';
+import { font, fontWeight, iconSize, radius, sectionCard, spacing, type Colors } from '../theme';
 import { fieldLabel } from '../theme/textStyles';
 import { describeSuggestion, liveSuggestions, type SuggestionCardModel } from '../utils/agentSuggestions';
 import {
@@ -20,6 +20,7 @@ import { haptics } from '../utils/haptics';
 import { CalendarChoiceSheet } from './CalendarChoiceSheet';
 import { InlineAction } from './InlineAction';
 import { LazySheet } from './LazySheet';
+import { SpotlightScrim } from './SpotlightOverlay';
 
 /**
  * The Inbox's "Suggested by Claude" block: what an agent asked for that waits
@@ -133,6 +134,7 @@ export function AgentSuggestionCards() {
                   <Text style={styles.confirmation}>{confirmation}</Text>
                 </View>
               </View>
+              <SpotlightScrim radius={sectionCard.radius} />
             </View>
           ) : (
             <View key={request.id} style={styles.card}>
@@ -156,10 +158,12 @@ export function AgentSuggestionCards() {
                   accessibilityLabel={`Skip: ${model.title}`}
                 />
               </View>
+              <SpotlightScrim radius={sectionCard.radius} />
             </View>
           ))}
         </View>
       )}
+      <RootColors>
       <LazySheet open={choosingFor !== null}>
         <CalendarChoiceSheet
           visible={choosingFor !== null}
@@ -180,6 +184,7 @@ export function AgentSuggestionCards() {
           onClose={() => setChoosingFor(null)}
         />
       </LazySheet>
+      </RootColors>
     </>
   );
 }
@@ -188,13 +193,14 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   block: { marginBottom: spacing.md },
   labelRow: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.xsm,
-    marginHorizontal: spacing.md + spacing.xs, marginBottom: spacing.sm,
+    marginHorizontal: sectionCard.inset + spacing.md, marginBottom: spacing.sm,
   },
   label: { ...fieldLabel(colors) },
   card: {
-    marginHorizontal: spacing.md,
-    marginVertical: spacing.xxs,
-    borderRadius: radius.md,
+    // The section cards' own edges and corners, since these sit above them.
+    marginHorizontal: sectionCard.inset,
+    marginVertical: spacing.xs,
+    borderRadius: sectionCard.radius,
     backgroundColor: colors.bgSecondary,
     paddingVertical: spacing.smd,
     paddingHorizontal: spacing.md,

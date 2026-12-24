@@ -1,4 +1,5 @@
 import { StyleSheet } from 'react-native';
+import type { SectionColor } from '../types';
 
 export type Colors = {
   bg: string;
@@ -11,6 +12,15 @@ export type Colors = {
    * the dark themes and a shade past it in Light.
    */
   bgSunken: string;
+  /**
+   * A screen drawn as section cards (Today): the page behind them, and the cards.
+   * `cardColors` and `pageColors` turn these into the ordinary names for whatever
+   * is drawn on each, so a row says `bg` wherever it is.
+   */
+  page: string;
+  card: string;
+  /** The strip across the top of a section card, by the section's color. */
+  sections: SectionPalette;
   /**
    * The outline of an unchecked control that has no fill of its own: a task's
    * completion checkbox and the `SelectionDot` ring. 3:1 on the page, a card and
@@ -205,6 +215,33 @@ const PAPER = '#F7F3EE';
 // finishing everywhere.
 const MARIGOLD = '#FFB020';
 
+/** A section card's strip and the text on it. */
+interface SectionTones { tint: string; ink: string }
+/** Gray is for a heading with no color of its own: a day, "No category". */
+type SectionPalette = Record<SectionColor | 'gray', SectionTones>;
+
+const LIGHT_SECTIONS: SectionPalette = {
+  gold: { tint: '#FFEBC4', ink: '#6A4300' },
+  teal: { tint: '#CDEFEA', ink: '#07504B' },
+  blue: { tint: '#DBE5FF', ink: '#1B3C90' },
+  coral: { tint: '#FFE0D5', ink: '#85290F' },
+  green: { tint: '#DCF2D1', ink: '#1F5216' },
+  rose: { tint: '#FFDCE9', ink: '#861B4B' },
+  purple: { tint: '#E9E0FF', ink: '#4A2A8C' },
+  gray: { tint: '#E1DCE6', ink: INK },
+};
+
+const DARK_SECTIONS: SectionPalette = {
+  gold: { tint: '#3A2A08', ink: '#FFD07A' },
+  teal: { tint: '#0B332F', ink: '#8FE3DA' },
+  blue: { tint: '#1A2A5C', ink: '#B6CAFF' },
+  coral: { tint: '#4A2012', ink: '#FFC1AA' },
+  green: { tint: '#1B3A12', ink: '#B2E59C' },
+  rose: { tint: '#42142A', ink: '#FFB4D0' },
+  purple: { tint: '#2E2058', ink: '#CDB8FF' },
+  gray: { tint: '#322C3A', ink: PAPER },
+};
+
 /**
  * Black: true black for OLED, and where anyone who picked the old Dark theme
  * (stored as `'dark'`) lands, so their page stays black. Dark's own palette over
@@ -216,6 +253,9 @@ export const darkColors: Colors = {
   bgTertiary: '#29252D',
   bgQuaternary: '#3A353F',
   bgSunken: '#0E0C10',
+  page: '#000000',
+  card: '#17141B',
+  sections: DARK_SECTIONS,
   controlBorder: '#7E7587',
   text: '#FFFFFF',
   textSecondary: '#B0AAB6',
@@ -284,6 +324,9 @@ export const nightColors: Colors = {
   bgTertiary: '#2E2737',
   bgQuaternary: '#403849',
   bgSunken: '#0F0C13',
+  page: '#141018',
+  card: '#1F1A25',
+  sections: DARK_SECTIONS,
   controlBorder: '#85798F',
   text: PAPER,
   textSecondary: '#B8B0BF',
@@ -347,6 +390,9 @@ export const lightColors: Colors = {
   bgTertiary: '#ECE9EF',
   bgQuaternary: '#D6D2DB',
   bgSunken: '#F0EDF2',
+  page: '#EFECF1',
+  card: '#FFFFFF',
+  sections: LIGHT_SECTIONS,
   controlBorder: '#857E91',
   text: INK,
   textSecondary: '#564F5F',
@@ -500,6 +546,27 @@ export function headerColors(colors: Colors): Colors {
 }
 
 /**
+ * The palette for a section card: `bg` is the card, so a row drawn on it is painted
+ * in it, and in the dark themes every raised surface moves up a step, since the card
+ * is already where the first one was. Light's card is white, as its `bg` is, so
+ * nothing on it moves.
+ */
+export function cardColors(colors: Colors): Colors {
+  if (colors.card === colors.bg) return colors;
+  return { ...colors, bg: colors.card, bgSecondary: colors.bgTertiary, bgTertiary: colors.bgQuaternary };
+}
+
+/**
+ * The palette for what sits on `page` beside the section cards (a chip, a banner):
+ * raised things take the card's color, and a pill or a track is a gray that shows on
+ * both. The dark themes' page is their `bg`, so nothing on it moves.
+ */
+export function pageColors(colors: Colors): Colors {
+  if (colors.page === colors.bg) return colors;
+  return { ...colors, bg: colors.page, bgSecondary: colors.card, bgSunken: colors.card, bgTertiary: colors.sections.gray.tint };
+}
+
+/**
  * The spacing scale. `xs` through `xl` double at each step, which is the
  * backbone; `xxs`, `xsm` and `smd` fill the three gaps that step over the
  * values real layouts kept needing.
@@ -646,6 +713,20 @@ export const listRow = {
   line: 26,
   padY: 10,
   text: spacing.md + 26 + 14,
+} as const;
+
+/**
+ * A section of a list drawn as one card on `Colors.page`: a colored heading
+ * (`SectionHeading`'s `tone`) and its rows under it (`SectionCardRow`).
+ */
+export const sectionCard = {
+  /** From the screen's edge to the card's. */
+  inset: 10,
+  /** Between one card and the next. */
+  gap: 12,
+  radius: 18,
+  /** Below the last row. */
+  foot: 4,
 } as const;
 
 export const lineHeight = {

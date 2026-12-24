@@ -50,7 +50,7 @@ import { isProjectLockedAway } from '../utils/projectLock';
 import { CoinIcon } from './CoinIcon';
 import type { Alarm, AlarmSoundFile, Task, GroceryItem, ItemSubLink, ItemProduct, Recipe, ChainItem, Experiment } from '../types';
 import { MEAL_SLOT_ICONS, MEAL_SLOT_LABELS, TITLE_MAX_LENGTH } from '../types';
-import { useColors } from '../theme/ThemeContext';
+import { RootColors, useColors } from '../theme/ThemeContext';
 import { useTheme } from '../theme/ThemeContext';
 import { spacing, radius, font, fontWeight, lineHeight, border, iconSize, animation, interaction, checkboxRadius, listRow, priorityInk, type Colors, textScale } from '../theme';
 import { AnimatedText } from '../theme/AppFont';
@@ -6478,6 +6478,8 @@ const TaskItemRow = React.memo(function TaskItem({
         </Animated.View>
       </Reanimated.View>
 
+      {/* A sheet isn't on the card its row is on (`SectionCardRow`), so it takes the theme's own colors back. */}
+      <RootColors>
       {/* Mounted on first open rather than always. `Modal` renders nothing
           when it isn't visible, so this costs no extra work on the way in —
           but an unopened WhenPicker still ran its hooks, and one of them
@@ -6737,14 +6739,15 @@ const TaskItemRow = React.memo(function TaskItem({
         />
       )}
       {actionMenu.element}
+      </RootColors>
     </>
   );
 });
 
 const makeStyles = (colors: Colors) => StyleSheet.create({
-  // Straight on the page, edge to edge: no card, no margin and no radius. It is
-  // still painted, in the page's own color, because it slides over the swipe
-  // panels behind it.
+  // Edge to edge in whatever holds it: no margin and no radius of its own. On Today
+  // that is a section card (`SectionCardRow`), whose color `bg` is there; elsewhere it
+  // is the page. Painted either way, because it slides over the swipe panels behind it.
   itemWrapper: {
     backgroundColor: colors.bg,
   },

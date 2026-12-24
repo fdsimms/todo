@@ -2883,6 +2883,7 @@ describe('Categories', () => {
       defaultTimeSegments: ['evening'],
       sortOrder: 3,
       emoji: '🏠',
+      color: 'teal',
       backfillDismissedFields: ['vacation'],
     };
     dbInsertCategoryRow(category);

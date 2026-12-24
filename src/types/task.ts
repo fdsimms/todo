@@ -130,6 +130,9 @@ export type Polarity = 'positive' | 'negative';
  */
 export type QuotaPeriod = 'day' | 'week';
 
+/** A color a section's heading can take. Each has a pair of values per theme (`Colors.sections`). */
+export type SectionColor = 'blue' | 'coral' | 'green' | 'rose' | 'teal' | 'purple' | 'gold';
+
 export interface Category {
   id: string;
   name: string;
@@ -165,6 +168,12 @@ export interface Category {
   slotIn: boolean;
   sortOrder: number;
   emoji: string | null;            // shown in place of the folder icon, and prefixed to the name wherever it appears
+  /**
+   * The color of its heading on Today. Null (or absent) until one is picked or the
+   * categories are reordered, and then it comes from its place in the order: read it
+   * through `categoryColorOf` (`src/utils/sectionColor.ts`), never directly.
+   */
+  color?: SectionColor | null;
   /**
    * Which Backfill fields (see `src/utils/categoryBackfill.ts`) this category
    * has been told to stop asking about — same mechanism and same reasoning as

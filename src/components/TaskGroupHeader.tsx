@@ -2,7 +2,7 @@ import React, { useCallback, useMemo, useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { Task, TaskGroup } from '../types';
-import { useColors } from '../theme/ThemeContext';
+import { RootColors, useColors } from '../theme/ThemeContext';
 import { spacing, radius, font, fontWeight, lineHeight, listRow, iconSize, interaction, type Colors } from '../theme';
 import { groupRoster, isRelevantToGroupToday } from '../utils/visibilityUtils';
 import { tagColor } from '../utils/tagColor';
@@ -413,6 +413,7 @@ export const TaskGroupHeader = React.memo(function TaskGroupHeader({
 
       {/* Mounted on first open — see the same note in TaskItem. */}
       {mountDefer && (
+        <RootColors>
         <WhenPicker
           visible={showDefer}
           value={null}
@@ -427,6 +428,7 @@ export const TaskGroupHeader = React.memo(function TaskGroupHeader({
           onCancel={() => setShowDefer(false)}
           onDismiss={onDeferDismiss}
         />
+        </RootColors>
       )}
     </>
   );
@@ -437,7 +439,7 @@ const GLYPH_SIZE = 28;
 
 const makeStyles = (colors: Colors) => StyleSheet.create({
   /**
-   * A row like the tasks around it, on the page with no card. It used to be a
+   * A row like the tasks around it, with no box of its own. It used to be a
    * card with two card edges under it when folded and a caption in a sunken
    * tray when open, which was the grouping's job while every row was a box of
    * its own. With none, the icon says "several" and the indent and rail under

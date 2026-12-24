@@ -214,6 +214,7 @@ import { useProjectStore } from '../store/useProjectStore';
 import { buildTodayProjectBands } from '../utils/todayProjectBands';
 import type { ProjectListItem } from '../utils/projectStacks';
 import { DayContextRow } from '../components/DayContextRow';
+import { SectionCardRow } from '../components/SectionCard';
 import { SectionHeading } from '../components/SectionHeading';
 import { useActionMenu } from '../hooks/useActionMenu';
 import { contextSectionSummaries } from '../utils/contextCards';
@@ -275,8 +276,10 @@ import { dayChip } from '../utils/glanceStrip';
 import { PressableScale } from '../components/PressableScale';
 import { AddTaskFab, type AddTaskType } from '../components/AddTaskFab';
 import { type FabDragHandlers, useFloatBottom } from '../components/Fab';
-import { useColors, useTheme } from '../theme/ThemeContext';
-import { spacing, font, fontWeight, lineHeight, radius, interaction, iconSize, animation, type Colors } from '../theme';
+import { PageColors, useColors, useTheme } from '../theme/ThemeContext';
+import { spacing, font, fontWeight, lineHeight, radius, interaction, iconSize, animation, sectionCard, type Colors } from '../theme';
+import { PINNED_COLOR, categoryColorByName, projectColorOf } from '../utils/sectionColor';
+import { cardEdgesByKey, rowEdges, MIDDLE_ROW, type CardPart } from '../utils/sectionCards';
 import { AnimatedCollapsible } from '../components/AnimatedCollapsible';
 import { haptics } from '../utils/haptics';
 import { openEventDirections, openEventJoinLink } from '../utils/eventDirections';
@@ -513,6 +516,7 @@ function VacationHiddenSection({
 function LaterTodaySection({
   sections,
   expanded,
+  openTaskId,
   onToggle,
   renderTask,
   renderGroup,
@@ -521,6 +525,8 @@ function LaterTodaySection({
 }: {
   sections: LaterTodaySectionData[];
   expanded: boolean;
+  /** The task opened up, if any. */
+  openTaskId: string | null;
   onToggle: () => void;
   renderTask: (task: Task) => React.ReactNode;
   renderGroup: (group: TaskGroup, children: Task[]) => React.ReactNode;
@@ -548,13 +554,25 @@ function LaterTodaySection({
       {expanded && sections.map(section => (
         <View key={section.key}>
           {section.label && (
-            <SectionHeading title={section.label} />
+            <SectionHeading title={section.label} tone="gray" />
           )}
-          {section.groups.map(g => (
-            <React.Fragment key={g.group.id}>{renderGroup(g.group, g.children)}</React.Fragment>
+          {section.groups.map((g, i) => (
+            <SectionCardRow
+              key={g.group.id}
+              {...rowEdges(i, section.groups.length + section.tasks.length, !!section.label)}
+              spotlit={g.children[g.children.length - 1]?.id === openTaskId}
+            >
+              {renderGroup(g.group, g.children)}
+            </SectionCardRow>
           ))}
-          {section.tasks.map(task => (
-            <React.Fragment key={task.id}>{renderTask(task)}</React.Fragment>
+          {section.tasks.map((task, i) => (
+            <SectionCardRow
+              key={task.id}
+              {...rowEdges(section.groups.length + i, section.groups.length + section.tasks.length, !!section.label)}
+              spotlit={task.id === openTaskId}
+            >
+              {renderTask(task)}
+            </SectionCardRow>
           ))}
         </View>
       ))}
@@ -573,6 +591,7 @@ function LaterTodaySection({
 function HeldBackSection({
   groups,
   expanded,
+  openTaskId,
   onToggle,
   renderTask,
   styles,
@@ -580,6 +599,8 @@ function HeldBackSection({
 }: {
   groups: HeldBackGroup<Task>[];
   expanded: boolean;
+  /** The task opened up, if any. */
+  openTaskId: string | null;
   onToggle: () => void;
   renderTask: (task: Task) => React.ReactNode;
   styles: ReturnType<typeof makeStyles>;
@@ -602,10 +623,12 @@ function HeldBackSection({
       {expanded && groups.map(group => (
         <View key={group.kind}>
           {headings && (
-            <SectionHeading title={HELD_BACK_COPY[group.kind].heading} count={group.tasks.length} />
+            <SectionHeading title={HELD_BACK_COPY[group.kind].heading} count={group.tasks.length} tone="gray" />
           )}
-          {group.tasks.map(task => (
-            <React.Fragment key={task.id}>{renderTask(task)}</React.Fragment>
+          {group.tasks.map((task, i) => (
+            <SectionCardRow key={task.id} {...rowEdges(i, group.tasks.length, headings)} spotlit={task.id === openTaskId}>
+              {renderTask(task)}
+            </SectionCardRow>
           ))}
         </View>
       ))}
@@ -694,6 +717,10 @@ function TodayTabs({
     />
   );
 }
+
+/** What a row of Today's list, or of Later's, is in its section's card. */
+const cardPartOf = (item: { type: string }): CardPart =>
+  item.type === 'header' ? 'heading' : item.type === 'subheader' ? 'label' : 'row';
 
 /** How long a task link waits for its task to arrive by sync before giving up. */
 const OPEN_TASK_WAIT_MS = 20_000;
@@ -3947,6 +3974,8 @@ export function TodayScreen() {
         <CompletionCollapse taskIds={sectionIds}>
           <SectionHeading
             title={isCategory ? categoryLabel(item.label, categories) : item.label}
+            tone={(isCategory ? categoryColorByName(item.label, categories) : null) ?? 'gray'}
+            alone={cardEdgesFor.get(listItemKey(item))?.last}
             collapsed={isCategory ? collapsedCategories.has(item.label) : undefined}
             onPress={isCategory ? () => toggleCategoryCollapse(item.label) : undefined}
             // A section holding only context rows (Calendar Events) has no task
@@ -4063,6 +4092,13 @@ export function TodayScreen() {
     return renderTaskRow(item.task, { drag, isActive });
   };
 
+  // Whether the opened task is the last thing in this row: the row itself, or a stack's last child.
+  const opensAtFoot = (item: ListItem | PinnedListItem | BandListItem, keyPrefix = '') => {
+    if (expandedTaskId === null) return false;
+    const foot = item.type === 'task' ? item.task : item.type === 'group' ? item.children[item.children.length - 1] : undefined;
+    return foot !== undefined && `${keyPrefix}${foot.id}` === expandedTaskId;
+  };
+
   // Every row doubles as a target for the add button being dragged in. The
   // wrapper only measures — it adds no styling and claims no touches — so a row
   // behaves exactly as it did without one.
@@ -4071,8 +4107,23 @@ export function TodayScreen() {
     if (content === null) return null;
     // ReorderableList re-renders the dragged row into its floating overlay;
     // that copy must not claim the real row's slot in the registry.
-    const zone = info.isActive ? null : zoneByKey.get(listItemKey(info.item)) ?? null;
-    return <FabDropZone zone={zone}>{content}</FabDropZone>;
+    const key = listItemKey(info.item);
+    const zone = info.isActive ? null : zoneByKey.get(key) ?? null;
+    if (info.item.type === 'header') return <FabDropZone zone={zone}>{content}</FabDropZone>;
+    return (
+      <FabDropZone zone={zone}>
+        <SectionCardRow
+          {...(cardEdgesFor.get(key) ?? MIDDLE_ROW)}
+          lifted={info.isActive}
+          // A stack's child follows the finger out over the cards around it.
+          clip={info.item.type !== 'group' || info.item.group.id !== draggingStackChildGroupId}
+          spotlit={opensAtFoot(info.item)}
+          foldsWith={foldsWithSection.get(key)}
+        >
+          {content}
+        </SectionCardRow>
+      </FabDropZone>
+    );
   };
 
   // Revealed vacation-hidden tasks are peek-only: no drag, but they can still
@@ -4434,6 +4485,7 @@ export function TodayScreen() {
     <FabDropZone zone={PINNED_DROP_ZONE}>
       <SectionHeading
         title="Pinned"
+        tone={PINNED_COLOR}
         right={
           <View style={styles.pinnedActions}>
             {/* Said in words and only while it is true: with the rest of the list
@@ -4447,7 +4499,7 @@ export function TodayScreen() {
                 accessibilityRole="button"
                 accessibilityLabel="Show everything else"
               >
-                <Text style={styles.headingActionText}>Show the rest</Text>
+                <Text style={[styles.headingActionText, { color: colors.sections[PINNED_COLOR].ink }]}>Show the rest</Text>
               </TouchableOpacity>
             )}
             <HoverTouchable
@@ -4458,7 +4510,7 @@ export function TodayScreen() {
               accessibilityRole="button"
               accessibilityLabel="Pinned options"
             >
-              <Ionicons name="ellipsis-horizontal" size={iconSize.md} color={colors.textSecondary} />
+              <Ionicons name="ellipsis-horizontal" size={iconSize.md} color={colors.sections[PINNED_COLOR].ink} />
             </HoverTouchable>
           </View>
         }
@@ -4467,30 +4519,34 @@ export function TodayScreen() {
         data={shownPinnedItems}
         onReorder={reorderPinnedItems}
         onDragStateChange={setDraggingPin}
-        placeholderStyle={styles.stackDropSlot}
+        placeholderStyle={styles.dropSlot}
         autoscroll={pinnedAndStackAutoscroll}
-        renderItem={(item, _displayIndex, drag, isActive) =>
-          item.type === 'group'
-            ? renderPinnedGroup(item.group, item.children, drag)
-            : renderTaskRow(item.task, {
-                drag,
-                isActive,
-                // The section sits above the category headers, so a row in it
-                // has nothing around it to say where the task actually lives.
-                showCategory: true,
-                rowKey: `pin-${item.task.id}`,
-                duplicateRow: true,
-                // pinnedTasks ignores visibility, so this copy isn't going
-                // anywhere when a quota goes back on pace — only the real row is.
-                hidesWhenOnPace: false,
-              })
-        }
+        renderItem={(item, displayIndex, drag, isActive) => (
+          <SectionCardRow
+            {...rowEdges(displayIndex, shownPinnedItems.length, true)}
+            lifted={isActive}
+            spotlit={opensAtFoot(item, 'pin-')}
+            clip={!draggingPin}
+          >
+            {item.type === 'group'
+              ? renderPinnedGroup(item.group, item.children, drag)
+              : renderTaskRow(item.task, {
+                  drag,
+                  isActive,
+                  // The section sits above the category headers, so a row in it
+                  // has nothing around it to say where the task actually lives.
+                  showCategory: true,
+                  rowKey: `pin-${item.task.id}`,
+                  duplicateRow: true,
+                  // pinnedTasks ignores visibility, so this copy isn't going
+                  // anywhere when a quota goes back on pace — only the real row is.
+                  hidesWhenOnPace: false,
+                })}
+          </SectionCardRow>
+        )}
       />
     </FabDropZone>
     </ChannelDropTarget>
-    <View style={styles.pinnedBlockFooter}>
-      <SpotlightScrim />
-    </View>
     </>
     </AnimatedCollapsible>
   );
@@ -4543,12 +4599,16 @@ export function TodayScreen() {
     <>
       {projectBands.bands.map(band => {
         const collapsed = collapsedBands.has(band.project.id);
+        const tone = projectColorOf(band.project.id);
+        const bandRows = bandListItems.get(band.project.id) ?? [];
         const bandTaskIds = band.items.flatMap(item => (item.type === 'group' ? item.children.map(c => c.id) : [item.task.id]));
         return (
           <React.Fragment key={band.project.id}>
             <CompletionCollapse taskIds={bandTaskIds}>
               <SectionHeading
                 title={band.project.title}
+                tone={tone}
+                alone={collapsed}
                 count={band.taskCount}
                 collapsed={collapsed}
                 onPress={() => toggleBandCollapsed(band.project.id)}
@@ -4564,31 +4624,36 @@ export function TodayScreen() {
                     accessibilityRole="button"
                     accessibilityLabel={`Open ${band.project.title}`}
                   >
-                    <Ionicons name="arrow-forward" size={iconSize.md} color={colors.textSecondary} />
+                    <Ionicons name="arrow-forward" size={iconSize.md} color={colors.sections[tone].ink} />
                   </HoverTouchable>
                 }
               />
             </CompletionCollapse>
             {!collapsed && (
               <SortableList<BandListItem>
-                data={bandListItems.get(band.project.id) ?? []}
+                data={bandRows}
                 onReorder={next => reorderProjectItems(band.project.id, next.map(item => item.id))}
                 onDragStateChange={setDraggingBand}
-                placeholderStyle={styles.stackDropSlot}
+                placeholderStyle={styles.dropSlot}
                 autoscroll={pinnedAndStackAutoscroll}
-                renderItem={(item, _displayIndex, drag, isActive) =>
-                  item.type === 'group'
-                    ? renderListItem({ item: { type: 'group', group: item.group, children: item.children }, drag: selectionMode ? undefined : drag })
-                    : renderTaskRow(item.task, { drag, isActive, showCategory: true })
-                }
+                renderItem={(item, displayIndex, drag, isActive) => (
+                  <SectionCardRow
+                    {...rowEdges(displayIndex, bandRows.length, true)}
+                    lifted={isActive}
+                    spotlit={opensAtFoot(item)}
+                    clip={item.type !== 'group' || item.group.id !== draggingStackChildGroupId}
+                    foldsWith={bandTaskIds}
+                  >
+                    {item.type === 'group'
+                      ? renderListItem({ item: { type: 'group', group: item.group, children: item.children }, drag: selectionMode ? undefined : drag })
+                      : renderTaskRow(item.task, { drag, isActive, showCategory: true })}
+                  </SectionCardRow>
+                )}
               />
             )}
           </React.Fragment>
         );
       })}
-      <View style={styles.pinnedBlockFooter}>
-        <SpotlightScrim />
-      </View>
     </>
   );
 
@@ -4601,6 +4666,7 @@ export function TodayScreen() {
         <LaterTodaySection
           sections={laterTodaySections}
           expanded={showUpcoming}
+          openTaskId={expandedTaskId}
           onToggle={() => {
             haptics.tap();
             animateLayout();
@@ -4617,6 +4683,7 @@ export function TodayScreen() {
         <HeldBackSection
           groups={heldBack}
           expanded={showHeldBack}
+          openTaskId={expandedTaskId}
           onToggle={() => {
             haptics.tap();
             animateLayout();
@@ -5429,14 +5496,35 @@ export function TodayScreen() {
   // header rather than a row, since a row dragged below a heading takes its name
   // as a category.
   const looseTasksFirst = restVisible && !hideCategories && data.length > 0 && data[0].type !== 'header';
+  const looseTasksHeaded = looseTasksFirst && (pinnedBlock !== null || projectBandsBlock !== null);
+  const looseHeading = looseTasksHeaded ? <SectionHeading title="No category" tone="gray" /> : null;
   const todayListHeader = glanceBlock === null && treatBlock === null && pinnedBlock === null && projectBandsBlock === null ? null : (
     <>
       {glanceBlock}
       {treatBlock}
       {pinnedBlock}
       {projectBandsBlock}
-      {looseTasksFirst && (pinnedBlock !== null || projectBandsBlock !== null) && <SectionHeading title="No category" />}
+      {!boardActive && looseHeading}
     </>
+  );
+  // Which piece of its section's card each row is (`SectionCardRow`), and the tasks
+  // the last one's foot folds away with. Read in `renderItem`, which the lists below call.
+  const cardEdgesFor = useMemo(
+    () => cardEdgesByKey(draggableData, listItemKey, cardPartOf, looseTasksHeaded),
+    [draggableData, looseTasksHeaded],
+  );
+  const foldsWithSection = useMemo(() => {
+    const folds = new Map<string, string[]>();
+    let ids: string[] | undefined;
+    for (const item of draggableData) {
+      if (item.type === 'header') ids = sectionTaskIds.get(item.label);
+      else if (ids) folds.set(listItemKey(item), ids);
+    }
+    return folds;
+  }, [draggableData, sectionTaskIds]);
+  const laterCardEdges = useMemo(
+    () => cardEdgesByKey(laterDraggableData, item => item.key, cardPartOf),
+    [laterDraggableData],
   );
 
   // The pane beside Today as a list (`TodayDayPane`): the rest of the day an hour a row, with
@@ -5548,6 +5636,8 @@ export function TodayScreen() {
           <DayBeats visible={showingToday ? visibleTasks : null} completed={completedToday} />
         </ScreenHeader>
 
+        {/* The page behind the section cards. */}
+        <PageColors>
         <TodayTabs
           modes={viewModes}
           viewMode={viewMode}
@@ -5690,7 +5780,7 @@ export function TodayScreen() {
               if (item.type === 'header') {
                 content = (
                   <Pressable onPress={() => setExpandedTaskId(null)}>
-                    <SectionHeading title={item.label} />
+                    <SectionHeading title={item.label} tone="gray" />
                   </Pressable>
                 );
               } else if (item.type === 'subheader') {
@@ -5754,7 +5844,19 @@ export function TodayScreen() {
               // Today's renderItem: the dragged row's floating overlay copy
               // must not steal the real row's registered slot.
               const zone = isActive ? null : laterZoneByKey.get(item.key) ?? null;
-              return <FabDropZone zone={zone}>{content}</FabDropZone>;
+              if (item.type === 'header') return <FabDropZone zone={zone}>{content}</FabDropZone>;
+              return (
+                <FabDropZone zone={zone}>
+                  <SectionCardRow
+                    {...(laterCardEdges.get(item.key) ?? MIDDLE_ROW)}
+                    lifted={isActive}
+                    spotlit={expandedTaskId !== null && (item.type === 'task' ? item.task.id
+                      : item.type === 'stack' ? item.tasks[item.tasks.length - 1]?.id : null) === expandedTaskId}
+                  >
+                    {content}
+                  </SectionCardRow>
+                </FabDropZone>
+              );
             }}
             onDragBegin={() => setExpandedTaskId(null)}
             dragRange={(data, idx) => dragRange(data, idx, isLaterHeader)}
@@ -5818,6 +5920,7 @@ export function TodayScreen() {
             canJoin={canJoinOnBoard}
             canPin={canPinOnBoard}
             header={todayListHeader}
+            looseHeading={looseHeading}
             footer={listFooter(filtered.length === 0 && data.length === 0)}
             empty={emptyComponent}
             scrollEnabled={!painting && !draggingStackChildGroupId && !draggingSubtask && !draggingPin && !draggingBand}
@@ -5990,10 +6093,11 @@ export function TodayScreen() {
             }}
             scrollEventThrottle={16}
             onScroll={unscheduledScrollTop.onScroll}
-            renderItem={({ item }) => {
+            renderItem={({ item, index }) => {
               const subs = subtasksByParent.get(item.id) ?? NO_SUBTASKS;
               return (
                 <FabDropZone zone={unscheduledZoneByKey.get(item.id) ?? null}>
+                  <SectionCardRow {...rowEdges(index, unscheduledTasks.length, false)} spotlit={item.id === expandedTaskId}>
                   <TaskItem
                     task={item}
                     onPress={handleRowPress}
@@ -6017,6 +6121,7 @@ export function TodayScreen() {
                     onApplyImport={handleApplyImport}
                     onDismissImport={handleDismissImport}
                   />
+                  </SectionCardRow>
                 </FabDropZone>
               );
             }}
@@ -6083,7 +6188,7 @@ export function TodayScreen() {
             }}
             scrollEventThrottle={16}
             onScroll={inboxScrollTop.onScroll}
-            renderItem={({ item }) => {
+            renderItem={({ item, index }) => {
               const content =
                 item.type === 'group'
                   ? renderInboxGroup(item.group, item.children)
@@ -6091,7 +6196,11 @@ export function TodayScreen() {
                     ? renderInboxTask(item.task)
                     : null;
               if (content === null) return null;
-              return <FabDropZone zone={inboxZoneByKey.get(listItemKey(item)) ?? null}>{content}</FabDropZone>;
+              return (
+                <FabDropZone zone={inboxZoneByKey.get(listItemKey(item)) ?? null}>
+                  <SectionCardRow {...rowEdges(index, inboxData.length, false)} spotlit={opensAtFoot(item)}>{content}</SectionCardRow>
+                </FabDropZone>
+              );
             }}
             ListHeaderComponent={<AgentSuggestionCards />}
             contentContainerStyle={
@@ -6135,6 +6244,7 @@ export function TodayScreen() {
         </PaintSelectionProvider>
         </ViewSwitchVeil>
         </SpotlightElevatedView>
+        </PageColors>
 
         {/* Today and Later get their own scroll-to-top button from
             ReorderableList's scrollToTop prop; Unscheduled and Inbox are
@@ -6627,7 +6737,7 @@ export function TodayScreen() {
 }
 
 const makeStyles = (colors: Colors) => StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.bg },
+  container: { flex: 1, backgroundColor: colors.page },
   boardGlance: { paddingHorizontal: spacing.md, paddingTop: spacing.sm, paddingBottom: spacing.xs },
   clearBtn: {
     paddingHorizontal: spacing.md, paddingVertical: 7,
@@ -6649,7 +6759,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   laterSubHeader: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.xsm,
     paddingHorizontal: spacing.md, paddingTop: spacing.sm, paddingBottom: spacing.xxs,
-    backgroundColor: colors.bg,
+    backgroundColor: colors.card,
   },
   laterSubHeaderText: {
     color: colors.textSecondary, fontSize: font.smd, lineHeight: lineHeight.smd, fontWeight: fontWeight.semibold,
@@ -6658,11 +6768,6 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   headingAction: { minHeight: lineHeight.heading, justifyContent: 'center' },
   headingActionText: { color: colors.text, fontSize: font.md, fontWeight: fontWeight.semibold },
   pinnedActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  // On top of the padding the heading under it has.
-  pinnedBlockFooter: {
-    height: spacing.sm,
-    backgroundColor: colors.bg,
-  },
   emptyContainer: { flexGrow: 1 },
   listContent: { paddingTop: spacing.sm, paddingBottom: 20, flexGrow: 1 },
   boardRegion: { flex: 0 },
@@ -6686,14 +6791,13 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   laterLoadingMoreText: {
     color: colors.textTertiary, fontSize: font.sm, fontWeight: fontWeight.medium,
   },
-  // Subtle slot marking where a dragged task will land; mirrors the task
-  // card's footprint (margin + radius).
+  // The slot marking where a dragged row will land: a dent in its section's card,
+  // the card's own color around it.
   dropSlot: {
-    marginHorizontal: spacing.md,
-    marginVertical: spacing.xxs,
-    borderRadius: radius.md,
+    marginHorizontal: sectionCard.inset,
+    borderWidth: spacing.xs,
+    borderColor: colors.card,
     backgroundColor: colors.bgTertiary,
-    opacity: 0.55,
   },
   // Same slot for a drag inside a stack, minus the horizontal margin: an
   // `indented` row is already inset, and a slot 16pt narrower than the row it

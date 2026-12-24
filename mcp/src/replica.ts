@@ -106,11 +106,13 @@ import type {
   Task,
   TaskDraft,
   TaskGroup,
+  SectionColor,
   TimeOfDay,
   TaskFieldDefaults,
   GeneratedTaskExtras,
 } from '../../src/types';
 import type { ExerciseInput, ExercisePatch, FinishedSessionInput, ProgramInput, SessionPatch, SetInput } from '../../src/store/useWorkoutStore';
+import { SECTION_COLORS, isSectionColor } from '../../src/utils/sectionColor';
 import { cleanLinkUrl } from '../../src/utils/linkClean';
 import { parseTaskFieldDefaults } from '../../src/utils/taskFieldDefaults';
 import { listItemFinder, sectionListPatch } from '../../src/utils/listMode';
@@ -156,6 +158,8 @@ export interface StackPatch {
 
 export interface CategorySettingsPatch {
   emoji?: string | null;
+  /** The color of its heading on Today. */
+  color?: SectionColor;
   hideOnVacation?: boolean;
   excludeFromSuggestions?: boolean;
   excludeFromNewTasksBanner?: boolean;
@@ -9016,8 +9020,10 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
       if (patch.defaultTimeSegments && patch.defaultTimeSegments.some(seg => !['morning', 'afternoon', 'evening', 'night'].includes(seg))) {
         errors.push('defaultTimeSegments are morning, afternoon, evening or night.');
       }
+      if (patch.color !== undefined && !isSectionColor(patch.color)) errors.push(`color is one of ${SECTION_COLORS.join(', ')}.`);
       if (errors.length > 0) throw new Error(errors.join(' '));
       db.dbTransaction(() => {
+        if (patch.color !== undefined) cats.setCategoryColor(n, patch.color);
         if (patch.emoji !== undefined) cats.setCategoryEmoji(n, patch.emoji?.trim() || null);
         if (patch.hideOnVacation !== undefined) cats.setCategoryHideOnVacation(n, patch.hideOnVacation);
         if (patch.excludeFromSuggestions !== undefined) cats.setCategoryExcludeFromSuggestions(n, patch.excludeFromSuggestions);

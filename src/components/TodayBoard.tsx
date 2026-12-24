@@ -62,6 +62,8 @@ interface Props<T extends { type: string }> {
   canPin: (dragged: T) => boolean;
   /** Above the columns, the whole width: the Pinned Tasks block and the bands. */
   header?: React.ReactNode;
+  /** Over the first section when it has no header row of its own, inside its column: the loose tasks' heading. */
+  looseHeading?: React.ReactNode;
   /** Below the columns, the whole width: Later Today, held back. */
   footer?: React.ReactNode;
   /** In place of the columns when there are no rows. */
@@ -109,7 +111,7 @@ const AUTOSCROLL_TICK_MS = 16;
  * over the header block it pins.
  */
 export function TodayBoard<T extends { type: string }>({
-  data, keyExtractor, renderItem, renderDragCard, canDrag, weightOf, canJoin, canPin, header, footer, empty,
+  data, keyExtractor, renderItem, renderDragCard, canDrag, weightOf, canJoin, canPin, header, looseHeading, footer, empty,
   scrollEnabled, contentContainerStyle, rowScrollerRef, scrollControlRef, wrapRegion, onColumnsChange, onDragBegin, onTargetChange, onDrop,
 }: Props<T>) {
   const colors = useColors();
@@ -455,6 +457,7 @@ export function TodayBoard<T extends { type: string }>({
               >
                 {wrap(column.map(section => (
                   <View key={keyExtractor(sections[section].items[0]!)}>
+                    {section === 0 && sections[0].items[0]?.type !== 'header' && looseHeading}
                     {sections[section].items.map(renderRow)}
                   </View>
                 )), `column-${c}`)}

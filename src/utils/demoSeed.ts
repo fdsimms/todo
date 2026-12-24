@@ -194,6 +194,7 @@ export function seedDemoData(): void {
   const {
     addCategory,
     setCategoryEmoji,
+    setCategoryColor,
     setCategorySchedule,
     setCategoryHideOnVacation,
     setCategoryDefaultTimeSegments,
@@ -219,6 +220,8 @@ export function seedDemoData(): void {
     addCategory(name);
     setCategoryEmoji(name, emoji);
   });
+  // One picked by hand; the rest take the color of their place in the order.
+  setCategoryColor('Errands', 'purple');
   ['bills', 'quick', 'reading', 'admin'].forEach(addTag);
 
   // --- Recent searches -----------------------------------------------------

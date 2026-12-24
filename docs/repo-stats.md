@@ -11,7 +11,7 @@ them source rather than tests. The ten biggest source files:
 `store/useTaskStore.ts` (13.6k), `db/database.ts` (11.8k), `mcp/src/replica.ts` (10.3k),
 `components/TaskEditor.tsx` (9.7k), `components/TaskItem.tsx` (7.9k),
 `store/useSettingsStore.ts` (7.7k), `utils/demoSeed.ts` (7.1k),
-`screens/TodayScreen.tsx` (6.7k), `store/useGroceryStore.ts` (6.0k),
+`screens/TodayScreen.tsx` (6.8k), `store/useGroceryStore.ts` (6.0k),
 `mcp/src/server.ts` (5.5k).
 
 Grep for the symbol and read the surrounding range; reading any of them end to end costs more
@@ -22,8 +22,7 @@ one component holding most of the file is owed a header map and banners (CLAUDE.
 "single-component files"); one with real top-level symbols to grep for is not:
 
 `components/NutritionPanelSheet.tsx`, `components/PantryReviewSheet.tsx`,
-`components/RecipeToListSheet.tsx`, `screens/MedicationDetailScreen.tsx`,
-`screens/PersonDetailScreen.tsx`.
+`components/RecipeToListSheet.tsx`, `screens/PersonDetailScreen.tsx`.
 
 `npm test` runs the whole suite in about a minute.
 `npx tsc --noEmit` is a few seconds once `.tsbuildinfo` exists.

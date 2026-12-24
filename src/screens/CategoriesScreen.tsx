@@ -29,6 +29,7 @@ import { CategoryEditor } from '../components/CategoryEditor';
 import { QuickAddNameSheet } from '../components/QuickAddNameSheet';
 import { Fab, useFloatBottom, useFabClearance } from '../components/Fab';
 import { useColors } from '../theme/ThemeContext';
+import { categoryColorOf } from '../utils/sectionColor';
 import { spacing, radius, interaction, type Colors, textScale } from '../theme';
 import { rowMeta, rowTitle } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
@@ -129,6 +130,7 @@ export function CategoriesScreen() {
           renderItem={({ item: cat, drag, isActive }) => {
             const count = tasksByCategory(cat).length;
             const catObj = getCategoryObj(cat);
+            const tone = colors.sections[catObj ? categoryColorOf(catObj) : 'gray'];
             const scheduleLabel = formatCategorySchedule(catObj);
             const hideOnVacation = !!catObj?.hideOnVacation;
             const excludeFromSuggestions = !!catObj?.excludeFromSuggestions;
@@ -156,11 +158,11 @@ export function CategoriesScreen() {
                 accessibilityLabel={`${cat}. ${spokenMeta}`}
                 accessibilityHint="Shows tasks in this category. Long press to reorder."
               >
-                <View style={[styles.catIcon, { backgroundColor: colors.accentSubtle }]}>
+                <View style={[styles.catIcon, { backgroundColor: tone.tint }]}>
                   {catObj?.emoji ? (
                     <Text maxFontSizeMultiplier={textScale.badge} style={styles.catIconEmoji}>{catObj.emoji}</Text>
                   ) : (
-                    <Ionicons name="folder" size={18} color={colors.accent} />
+                    <Ionicons name="folder" size={18} color={tone.ink} />
                   )}
                 </View>
                 <View style={styles.catInfo}>

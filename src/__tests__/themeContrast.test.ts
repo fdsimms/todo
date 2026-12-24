@@ -3,7 +3,7 @@
 // plain data, so stubbing that one field is enough to get at them.
 jest.mock('react-native', () => ({ StyleSheet: { hairlineWidth: 1 } }));
 
-import { darkColors, nightColors, lightColors, type Colors, priorityInk } from '../theme';
+import { darkColors, nightColors, lightColors, cardColors, pageColors, type Colors, priorityInk } from '../theme';
 
 /**
  * The palettes' own contrast guarantees, so a future colour edit can't quietly
@@ -210,5 +210,32 @@ describe.each(PALETTES)('%s palette', (_name, colors) => {
 
   it('reads onWarning on a warning fill', () => {
     expect(contrast(colors.onWarning, colors.warning)).toBeGreaterThanOrEqual(AA);
+  });
+});
+
+// Today's section cards: every row is drawn in `cardColors`, what sits beside them
+// in `pageColors`, and a section's heading on its own strip.
+describe.each(PALETTES)('%s section cards', (_name, colors) => {
+  describe.each([['a card', cardColors(colors)], ['the page', pageColors(colors)]] as const)('on %s', (_where, on) => {
+    it('reads the text greys, there and on what is raised off it', () => {
+      expect(contrast(on.text, on.bg)).toBeGreaterThanOrEqual(AA);
+      expect(contrast(on.textSecondary, on.bg)).toBeGreaterThanOrEqual(AA);
+      expect(contrast(on.textTertiary, on.bg)).toBeGreaterThanOrEqual(AA);
+      expect(contrast(on.textSecondary, on.bgSecondary)).toBeGreaterThanOrEqual(AA);
+      expect(contrast(on.textSecondary, on.bgTertiary)).toBeGreaterThanOrEqual(AA);
+    });
+
+    it('outlines an empty checkbox', () => {
+      expect(contrast(on.controlBorder, on.bg)).toBeGreaterThanOrEqual(NON_TEXT);
+    });
+
+    it.each(['red', 'orange', 'green', 'purple'] as const)('reads %s text', hue => {
+      expect(contrast(on[`${hue}Text`], on.bg)).toBeGreaterThanOrEqual(AA);
+    });
+  });
+
+  it.each(Object.keys(colors.sections) as (keyof Colors['sections'])[])('reads a %s heading on its strip', tone => {
+    const { ink, tint } = colors.sections[tone];
+    expect(contrast(ink, tint)).toBeGreaterThanOrEqual(AAA);
   });
 });

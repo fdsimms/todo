@@ -36,7 +36,9 @@ import { FieldError } from './FieldError';
 import { categoryRenameTaken } from '../utils/nameTaken';
 import { useKeyboardInsetScroll } from '../hooks/useKeyboardInsetScroll';
 import { InlineTimePicker } from '../screens/settings/InlineTimePicker';
-import type { TimeOfDay } from '../types';
+import type { SectionColor, TimeOfDay } from '../types';
+import { SECTION_COLORS, categoryColorOf } from '../utils/sectionColor';
+import { SectionColorPicker } from './SectionColorPicker';
 import { TextField } from './TextField';
 import { useSheetSubject } from '../hooks/useSheetSubject';
 import { Toggle } from './Toggle';
@@ -59,7 +61,7 @@ interface Props {
 }
 
 /**
- * The one place a category is edited — name, emoji, visibility schedule,
+ * The one place a category is edited — name, emoji, color, visibility schedule,
  * vacation behaviour and deletion.
  *
  * These all used to be icon buttons crammed into the category list row, which
@@ -80,6 +82,8 @@ export function CategoryEditor({ visible, category: liveCategory, onClose }: Pro
 
   const cat = useCategoryStore(s => (category ? s.getCategoryByName(category) : null));
   const categories = useCategoryStore(s => s.categories);
+  // The one Today is drawing now, picked or not.
+  const shownColor = cat ? categoryColorOf(cat) : SECTION_COLORS[0];
   const setCategorySchedule = useCategoryStore(s => s.setCategorySchedule);
   const removeCategorySchedule = useCategoryStore(s => s.removeCategorySchedule);
   const setCategoryHideOnVacation = useCategoryStore(s => s.setCategoryHideOnVacation);
@@ -87,6 +91,7 @@ export function CategoryEditor({ visible, category: liveCategory, onClose }: Pro
   const setCategoryExcludeFromNewTasksBanner = useCategoryStore(s => s.setCategoryExcludeFromNewTasksBanner);
   const setCategorySlotIn = useCategoryStore(s => s.setCategorySlotIn);
   const setCategoryEmoji = useCategoryStore(s => s.setCategoryEmoji);
+  const setCategoryColor = useCategoryStore(s => s.setCategoryColor);
   const setCategoryDefaultTimeSegments = useCategoryStore(s => s.setCategoryDefaultTimeSegments);
   const renameCategory = useTaskStore(s => s.renameCategory);
   const deleteCategory = useTaskStore(s => s.deleteCategory);
@@ -95,6 +100,7 @@ export function CategoryEditor({ visible, category: liveCategory, onClose }: Pro
 
   const [name, setName] = useState('');
   const [emoji, setEmoji] = useState('');
+  const [color, setColor] = useState<SectionColor>(SECTION_COLORS[0]);
   const [scheduleOn, setScheduleOn] = useState(false);
   const [scheduleOpen, setScheduleOpen] = useState(false);
   const [days, setDays] = useState<number[]>(DEFAULT_DAYS);
@@ -118,6 +124,7 @@ export function CategoryEditor({ visible, category: liveCategory, onClose }: Pro
     const hasSchedule = !!(cat?.scheduleDays && cat.scheduleStart && cat.scheduleEnd);
     setName(category);
     setEmoji(cat?.emoji ?? '');
+    setColor(shownColor);
     setScheduleOn(hasSchedule);
     setScheduleOpen(false);
     setDays(hasSchedule ? cat!.scheduleDays! : DEFAULT_DAYS);
@@ -265,6 +272,7 @@ export function CategoryEditor({ visible, category: liveCategory, onClose }: Pro
     if (singleEmoji !== (cat?.emoji ?? '')) {
       setCategoryEmoji(category, singleEmoji || null);
     }
+    if (color !== shownColor) setCategoryColor(category, color);
 
     const trimmedName = name.trim();
     // A refusal here is a name taken since the check above, which the live list
@@ -311,7 +319,7 @@ export function CategoryEditor({ visible, category: liveCategory, onClose }: Pro
         >
           <View style={styles.identityRow}>
             <PressableScale
-              style={styles.emojiWell}
+              style={[styles.emojiWell, { backgroundColor: colors.sections[color].tint }]}
               onPress={() => { Keyboard.dismiss(); setEmojiPickerOpen(true); }}
               haptic
               accessibilityLabel={emoji ? `Category emoji, ${emoji}` : 'Category emoji, none set'}
@@ -320,7 +328,7 @@ export function CategoryEditor({ visible, category: liveCategory, onClose }: Pro
               {emoji ? (
                 <Text maxFontSizeMultiplier={textScale.badge} style={styles.emojiDisplay}>{emoji}</Text>
               ) : (
-                <Ionicons name="happy-outline" size={26} color={colors.textTertiary} />
+                <Ionicons name="happy-outline" size={26} color={colors.sections[color].ink} />
               )}
             </PressableScale>
             <TextField
@@ -339,7 +347,11 @@ export function CategoryEditor({ visible, category: liveCategory, onClose }: Pro
             {taskCount === 1 ? '1 task' : `${taskCount} tasks`} in this category. Tap the icon to pick an emoji.
           </Text>
 
-          <Text style={styles.groupLabel}>Visibility</Text>
+          <Text style={styles.groupLabel}>Color</Text>
+          <HelpText style={styles.colorHint}>The color of its heading on Today.</HelpText>
+          <SectionColorPicker value={color} onChange={setColor} />
+
+          <Text style={[styles.groupLabel, styles.groupLabelSpaced]}>Visibility</Text>
           <View style={styles.card}>
             <EditorRow
               icon="time-outline"
@@ -557,7 +569,6 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   identityRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   emojiWell: {
     width: 56, height: 56, borderRadius: radius.md,
-    backgroundColor: colors.accentSubtle,
     alignItems: 'center', justifyContent: 'center',
   },
   emojiDisplay: { fontSize: font.xxl, textAlign: 'center' },
@@ -575,6 +586,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     marginBottom: spacing.sm,
   },
   groupLabelSpaced: { marginTop: spacing.lg },
+  colorHint: { color: colors.textSecondary, fontSize: font.sm, lineHeight: lineHeight.sm, marginBottom: spacing.sm },
   card: { ...rowRun(spacing.md) },
   segmentPillRow: {
     flexDirection: 'row', gap: spacing.xs,

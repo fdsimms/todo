@@ -14,6 +14,7 @@
  * because one left naming a deleted category files the next generated task
  * under a name nothing has any more.
  */
+import { categoryColorOf } from '../../src/utils/sectionColor';
 import type { CategorySettingsPatch, DeletedCategory, Replica } from './replica';
 
 export function deleteCategory(
@@ -66,6 +67,7 @@ function updateCategoryResult(replica: Replica, name: string) {
   return {
     name: category.name,
     ...(category.emoji ? { emoji: category.emoji } : {}),
+    color: categoryColorOf(category),
     ...(category.scheduleDays ? { schedule: { days: category.scheduleDays, start: category.scheduleStart, end: category.scheduleEnd } } : {}),
     hideOnVacation: category.hideOnVacation,
     excludeFromSuggestions: category.excludeFromSuggestions,

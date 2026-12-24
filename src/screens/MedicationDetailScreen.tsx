@@ -93,6 +93,11 @@ const HISTORY_PAGE = 10;
  * medicine against how you felt. The limit and supply are what you typed; see
  * `src/utils/medicationSettings.ts` for why the supply is counted from your
  * doses rather than stored as a number that goes down.
+ *
+ * The logic half is split by `// ====` banners: the medicine and its doses, the
+ * amounts being typed, how it is taken and its limit, its supply, and removing it.
+ * The JSX runs down the page in order, a `styles.sectionTitle` over each block: the
+ * two charts, How you take it, Instructions, Limit, Supply, Nutrients, History.
  */
 export function MedicationDetailScreen() {
   const timeToken = useClockTimeToken();
@@ -136,6 +141,7 @@ export function MedicationDetailScreen() {
   // Held on screen while the bar drops away after it clears (useLingering).
   const deletedShown = useLingering(deletedDose.deleted);
 
+  // ==== the medicine and its doses ====
   const stat = useMemo(() => medicationStats(logs, registered, settings).find(s => s.key === key) ?? null, [logs, registered, settings, key]);
   const entries = useMemo(() => logs.filter(l => medicationKey(l.name) === key), [logs, key]);
   // The history can run to hundreds of doses, so it opens on the latest and grows a page at a time.
@@ -202,6 +208,8 @@ export function MedicationDetailScreen() {
       ],
     );
   };
+
+  // ==== the amounts being typed (usual, strength, most in a day, most at once) ====
   const storedCap = prefsFor(settings, medName).limit?.maxAmount24h ?? null;
   // An amount and its unit are typed separately, so the half-typed state lives
   // here. The usual amount is added with a button once both make a dose; the
@@ -277,6 +285,7 @@ export function MedicationDetailScreen() {
 
   const name = stat.name;
   const isArchived = archived.includes(key);
+  // ==== how it is taken, and its limit ====
   const { limit, supply, nutrition: supplementPanel = null, schedule = null } = prefsFor(settings, name);
   const dayKeyNow = dayKeyOf(getCurrentDayStart());
   const scheduleLine = schedule && howValue !== 'asNeeded'
@@ -330,6 +339,7 @@ export function MedicationDetailScreen() {
   const changeDoseCapAmount = (next: string) => { setDoseCapAmount(next); saveDoseCap(next, doseCapUnit); };
   const changeDoseCapUnit = (next: string | null) => { setDoseCapUnit(next); saveDoseCap(doseCapAmount, next); };
 
+  // ==== its supply ====
   const updateSupply = (patch: Partial<{ count: number | null; unit: string; refillCount: number | null; reorderAt: number }>) => {
     const next = {
       count: remaining,
@@ -367,6 +377,7 @@ export function MedicationDetailScreen() {
     );
   };
 
+  // ==== archiving, removing, and opening a dose ====
   const toggleArchived = () => {
     haptics.tap();
     if (isArchived) { unarchiveMedication(name); return; }

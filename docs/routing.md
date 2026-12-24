@@ -92,6 +92,7 @@ here names a file it is the authority: the two maps are indexes, not write-ups.
 | a column, migration, or row↔object mapping | `src/db/database.ts` (`initDatabase`, `rowToTask`) |
 | any model's shape | `src/types/` — one file per area, all re-exported from `index.ts`, which lists them |
 | colors, spacing, animation | `src/theme/index.ts`, `src/theme/ThemeContext.tsx` |
+| Today's section cards and their colored headings, and the color a category or project has | `src/components/SectionCard.tsx`, `SectionHeading.tsx` (`tone`), `src/utils/sectionCards.ts` (which edges a row draws), `src/utils/sectionColor.ts` (which color), `SectionColorPicker.tsx` in `CategoryEditor`, `sections` in `src/theme/index.ts`. Rules in `.claude/rules/ui-design.md` |
 | the header every screen opens with (its color, title, facts and tabs), and the text styles for headings and rows | `src/components/ScreenHeader.tsx` (tab screens), `DetailHeader.tsx` (pushed ones), `HeaderTabs.tsx`, `HeaderField.tsx` + `src/theme/textStyles.ts`. What goes on the field takes `useHeaderColors()` |
 | the tab bar, and the add button at the end of it | `src/navigation/AppTabBar.tsx` + `src/components/Fab.tsx` + `src/store/useFabDockStore.ts` |
 | how the app looks as a whole, why it looks that way, and the two other directions kept for later | `docs/redesign/README.md`: the boards for all three (A is what was built, B is color by area, C is quiet), with every color and size in them |

@@ -17,6 +17,7 @@ import { animation, spacing, font, fontWeight, radius, type Colors } from '../th
 import { useOnCallLines, useOnCallProgress } from '../hooks/useOnCallLines';
 import { useReduceMotion } from '../utils/useReduceMotion';
 import { AnimatedBarFill } from './AnimatedBarFill';
+import { SpotlightScrim } from './SpotlightOverlay';
 
 interface Props {
   /**
@@ -118,6 +119,7 @@ export function OnCallStrip({ refreshKey, active = true }: Props) {
           <AnimatedBarFill percent={active ? progress.fraction * 100 : 0} delayMs={240} style={styles.fill} />
         </View>
       )}
+      <SpotlightScrim radius={radius.md} />
     </View>
   );
 }
