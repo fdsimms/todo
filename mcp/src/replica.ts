@@ -2646,6 +2646,17 @@ function loggedTransport(transport: SyncTransport): SyncTransport {
   };
 }
 
+/**
+ * A store's state after reloading it from the database. Take it from here rather
+ * than as `getState()` then `.initialize()`: that object is from before the
+ * reload, so its lists are whatever memory held, and after a preview's rollback
+ * a delete or update said the row did not exist.
+ */
+function reloaded<S extends { initialize(): void }>(store: { getState(): S }): S {
+  store.getState().initialize();
+  return store.getState();
+}
+
 function stripUndefined<T extends object>(o: T): Partial<T> {
   return Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as Partial<T>;
 }
@@ -5122,8 +5133,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
     addMilestone(label: string, date: Date): Milestone {
       // eslint-disable-next-line @typescript-eslint/no-require-imports
       const { useMilestoneStore } = require('../../src/store/useMilestoneStore') as typeof import('../../src/store/useMilestoneStore');
-      const store = useMilestoneStore.getState();
-      store.initialize();
+      const store = reloaded(useMilestoneStore);
       const milestone = store.addMilestone(label, date);
       if (!milestone) throw new Error('A milestone needs a label: what changed, in a few words.');
       return milestone;
@@ -5131,8 +5141,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
     updateMilestone(id: string, patch: { label?: string; date?: Date }): Milestone {
       // eslint-disable-next-line @typescript-eslint/no-require-imports
       const { useMilestoneStore } = require('../../src/store/useMilestoneStore') as typeof import('../../src/store/useMilestoneStore');
-      const store = useMilestoneStore.getState();
-      store.initialize();
+      const store = reloaded(useMilestoneStore);
       if (!store.milestones.some(m => m.id === id)) throw new Error(`No milestone with id ${id}. list_milestones names them.`);
       if (patch.label !== undefined && !patch.label.trim()) throw new Error('A milestone needs a label: what changed, in a few words.');
       store.updateMilestone(id, {
@@ -5144,8 +5153,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
     deleteMilestone(id: string): Milestone {
       // eslint-disable-next-line @typescript-eslint/no-require-imports
       const { useMilestoneStore } = require('../../src/store/useMilestoneStore') as typeof import('../../src/store/useMilestoneStore');
-      const store = useMilestoneStore.getState();
-      store.initialize();
+      const store = reloaded(useMilestoneStore);
       const milestone = store.milestones.find(m => m.id === id);
       if (!milestone) throw new Error(`No milestone with id ${id}. list_milestones names them.`);
       store.removeMilestone(id);
@@ -5158,8 +5166,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
       const { useExperimentStore } = require('../../src/store/useExperimentStore') as typeof import('../../src/store/useExperimentStore');
       // eslint-disable-next-line @typescript-eslint/no-require-imports
       const { experimentRefusal } = require('../../src/utils/experiments') as typeof import('../../src/utils/experiments');
-      const store = useExperimentStore.getState();
-      store.initialize();
+      const store = reloaded(useExperimentStore);
       const refusal = experimentRefusal(draft);
       if (refusal) throw new Error(refusal);
       return store.addExperiment(draft)!;
@@ -5169,8 +5176,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
       const { useExperimentStore } = require('../../src/store/useExperimentStore') as typeof import('../../src/store/useExperimentStore');
       // eslint-disable-next-line @typescript-eslint/no-require-imports
       const { experimentRefusal } = require('../../src/utils/experiments') as typeof import('../../src/utils/experiments');
-      const store = useExperimentStore.getState();
-      store.initialize();
+      const store = reloaded(useExperimentStore);
       const existing = store.experiments.find(e => e.id === id);
       if (!existing) throw new Error(`No experiment with id ${id}. list_experiments names them.`);
       const refusal = experimentRefusal({
@@ -5194,8 +5200,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
     startExperiment(id, start) {
       // eslint-disable-next-line @typescript-eslint/no-require-imports
       const { useExperimentStore } = require('../../src/store/useExperimentStore') as typeof import('../../src/store/useExperimentStore');
-      const store = useExperimentStore.getState();
-      store.initialize();
+      const store = reloaded(useExperimentStore);
       const started = store.startExperiment(id, start);
       if (!started) throw new Error('Could not start that experiment: it is not planned, or its length is out of range (1 to 365 days).');
       return started;
@@ -5203,8 +5208,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
     stopExperiment(id, endDate) {
       // eslint-disable-next-line @typescript-eslint/no-require-imports
       const { useExperimentStore } = require('../../src/store/useExperimentStore') as typeof import('../../src/store/useExperimentStore');
-      const store = useExperimentStore.getState();
-      store.initialize();
+      const store = reloaded(useExperimentStore);
       const stopped = store.stopExperiment(id, endDate);
       if (!stopped) throw new Error('Could not stop that experiment: it has not started, or that day is before its first day.');
       return stopped;
@@ -5212,8 +5216,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
     deleteExperiment(id) {
       // eslint-disable-next-line @typescript-eslint/no-require-imports
       const { useExperimentStore } = require('../../src/store/useExperimentStore') as typeof import('../../src/store/useExperimentStore');
-      const store = useExperimentStore.getState();
-      store.initialize();
+      const store = reloaded(useExperimentStore);
       const experiment = store.experiments.find(e => e.id === id);
       if (!experiment) throw new Error(`No experiment with id ${id}. list_experiments names them.`);
       store.removeExperiment(id);
@@ -5225,8 +5228,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
     addCookware(name: string, weightG: number, kind?: CookwareType | null): Cookware {
       // eslint-disable-next-line @typescript-eslint/no-require-imports
       const { useCookwareStore } = require('../../src/store/useCookwareStore') as typeof import('../../src/store/useCookwareStore');
-      const store = useCookwareStore.getState();
-      store.initialize();
+      const store = reloaded(useCookwareStore);
       const item = store.addCookware(name, weightG, kind ?? null);
       if (!item) throw new Error('Cookware needs a name and an empty weight above zero, in grams.');
       return item;
@@ -5234,8 +5236,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
     updateCookware(id: string, patch: { name?: string; weightG?: number; kind?: CookwareType | null }): Cookware {
       // eslint-disable-next-line @typescript-eslint/no-require-imports
       const { useCookwareStore } = require('../../src/store/useCookwareStore') as typeof import('../../src/store/useCookwareStore');
-      const store = useCookwareStore.getState();
-      store.initialize();
+      const store = reloaded(useCookwareStore);
       if (!store.cookware.some(c => c.id === id)) throw new Error(`No cookware with id ${id}. list_cookware names them.`);
       if (patch.name !== undefined && !patch.name.trim()) throw new Error('Cookware needs a name.');
       if (patch.weightG !== undefined && !(patch.weightG > 0)) throw new Error('weightG must be above zero, in grams.');
@@ -5245,8 +5246,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
     deleteCookware(id: string): Cookware {
       // eslint-disable-next-line @typescript-eslint/no-require-imports
       const { useCookwareStore } = require('../../src/store/useCookwareStore') as typeof import('../../src/store/useCookwareStore');
-      const store = useCookwareStore.getState();
-      store.initialize();
+      const store = reloaded(useCookwareStore);
       const item = store.cookware.find(c => c.id === id);
       if (!item) throw new Error(`No cookware with id ${id}. list_cookware names them.`);
       store.removeCookware(id);
@@ -5510,8 +5510,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
     addJournalEntry(kind: JournalKind, text: string, at?: Date, meta?: { tags?: string[]; personIds?: string[] }): JournalEntry {
       // eslint-disable-next-line @typescript-eslint/no-require-imports
       const { useJournalStore } = require('../../src/store/useJournalStore') as typeof import('../../src/store/useJournalStore');
-      const store = useJournalStore.getState();
-      store.initialize();
+      const store = reloaded(useJournalStore);
       const entry = store.addEntry(kind, text, at, null, meta);
       if (!entry) throw new Error('An entry needs some text.');
       return entry;
@@ -5519,8 +5518,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
     updateJournalEntry(id: string, change: { text?: string; tags?: string[]; personIds?: string[] }): JournalEntry {
       // eslint-disable-next-line @typescript-eslint/no-require-imports
       const { useJournalStore } = require('../../src/store/useJournalStore') as typeof import('../../src/store/useJournalStore');
-      const store = useJournalStore.getState();
-      store.initialize();
+      const store = reloaded(useJournalStore);
       if (!store.entries.some(e => e.id === id)) throw new Error(`No journal or dream entry with id ${id}. list_journal_entries names them.`);
       if (change.text !== undefined) {
         if (!change.text.trim()) throw new Error('An entry needs some text. To remove it, delete it instead.');
@@ -5534,8 +5532,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
     deleteJournalEntry(id: string): JournalEntry {
       // eslint-disable-next-line @typescript-eslint/no-require-imports
       const { useJournalStore } = require('../../src/store/useJournalStore') as typeof import('../../src/store/useJournalStore');
-      const store = useJournalStore.getState();
-      store.initialize();
+      const store = reloaded(useJournalStore);
       const entry = store.entries.find(e => e.id === id);
       if (!entry) throw new Error(`No journal or dream entry with id ${id}. list_journal_entries names them.`);
       store.removeEntry(id);
@@ -6629,8 +6626,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
 
     renameMoodTag(from: string, to: string): number {
       const { useMoodStore } = require('../../src/store/useMoodStore') as typeof import('../../src/store/useMoodStore'); // eslint-disable-line @typescript-eslint/no-require-imports
-      const store = useMoodStore.getState();
-      store.initialize();
+      const store = reloaded(useMoodStore);
       const target = to.trim();
       if (!target) throw new Error('A tag needs a name.');
       const match = (t: string) => t.trim().toLowerCase() === from.trim().toLowerCase();
@@ -6649,13 +6645,11 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
     setSymptomDetail(name, patch) {
       const { useMoodStore } = require('../../src/store/useMoodStore') as typeof import('../../src/store/useMoodStore'); // eslint-disable-line @typescript-eslint/no-require-imports
       const { symptomDetailFor } = require('../../src/utils/symptomDetails') as typeof import('../../src/utils/symptomDetails'); // eslint-disable-line @typescript-eslint/no-require-imports
-      const moodStore = useMoodStore.getState();
-      moodStore.initialize();
+      const moodStore = reloaded(useMoodStore);
       const wanted = name.trim().toLowerCase();
       const logged = moodStore.logs.flatMap(l => l.symptoms).find(sym => sym.name.trim().toLowerCase() === wanted);
       if (!logged) throw new Error(`No check-in has the symptom "${name}". Log it first, or use the name as it is in the log (list_mood_logs).`);
-      const settings = useSettingsStore.getState();
-      settings.initialize();
+      const settings = reloaded(useSettingsStore);
       // Throws on a date that isn't a real day, before anything is written.
       settings.setSymptomDetail(logged.name, patch);
       return symptomDetailFor(useSettingsStore.getState().symptomDetails, logged.name);
@@ -9089,8 +9083,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
 
     saveProjectCategory(name: string, change: { newName?: string; delete?: boolean }): { name: string | null; projectsAffected: number } {
       const { useProjectCategoryStore } = require('../../src/store/useProjectCategoryStore') as typeof import('../../src/store/useProjectCategoryStore'); // eslint-disable-line @typescript-eslint/no-require-imports
-      const store = useProjectCategoryStore.getState();
-      store.initialize();
+      const store = reloaded(useProjectCategoryStore);
       const existing = store.getCategoryByName(name.trim());
       if (change.delete) {
         if (!existing) throw new Error(`No project category called "${name}".`);
@@ -10106,8 +10099,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
       const { usePersonGroupStore } = require('../../src/store/usePersonGroupStore') as typeof import('../../src/store/usePersonGroupStore'); // eslint-disable-line @typescript-eslint/no-require-imports
       const { usePersonStore } = require('../../src/store/usePersonStore') as typeof import('../../src/store/usePersonStore'); // eslint-disable-line @typescript-eslint/no-require-imports
       usePersonStore.getState().initialize();
-      const store = usePersonGroupStore.getState();
-      store.initialize();
+      const store = reloaded(usePersonGroupStore);
       const existing = store.groups.find(g => g.name.trim().toLowerCase() === name.trim().toLowerCase()) ?? null;
       const members = existing ? people().filter(p => p.groupId === existing.id).length : 0;
       if (change.delete) {
@@ -10145,8 +10137,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
 
     updatePersonNote(id: string, patch: { text?: string; kind?: PersonNote['kind']; relevantOn?: string | null; archived?: boolean }): PersonNote {
       const { usePersonNoteStore } = require('../../src/store/usePersonNoteStore') as typeof import('../../src/store/usePersonNoteStore'); // eslint-disable-line @typescript-eslint/no-require-imports
-      const store = usePersonNoteStore.getState();
-      store.initialize();
+      const store = reloaded(usePersonNoteStore);
       const note = store.notes.find(n => n.id === id);
       if (!note) throw new Error(`No note with id ${id}. get_person lists them.`);
       if (patch.text !== undefined && !patch.text.trim()) throw new Error('A note needs some text. To remove it, use delete_person_note.');
@@ -10162,8 +10153,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
 
     deletePersonNote(id: string): PersonNote {
       const { usePersonNoteStore } = require('../../src/store/usePersonNoteStore') as typeof import('../../src/store/usePersonNoteStore'); // eslint-disable-line @typescript-eslint/no-require-imports
-      const store = usePersonNoteStore.getState();
-      store.initialize();
+      const store = reloaded(usePersonNoteStore);
       const note = store.notes.find(n => n.id === id);
       if (!note) throw new Error(`No note with id ${id}. get_person lists them.`);
       store.removeNote(id);
