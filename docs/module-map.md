@@ -644,6 +644,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/sectionRegistry.ts` — registerSectionSource, sectionsNow, isChecklistRow
 - `src/utils/secureApiKey.ts` — API_KEY_SECURE_KEY, API_KEY_LEGACY_SETTING, loadAnthropicApiKey, saveAnthropicApiKey, FDC_KEY_SECURE_KEY, GO_UPC_KEY_SECURE_KEY, SYNC_TOKEN_SECURE_KEY, SYNC_TOKEN_READABLE_LOCKED_SETTING, FRANKI_TOKEN_SECURE_KEY, RECORDMENDATIONS_KEY_SECURE_KEY, +11 more
 - `src/utils/segmentColumns.ts` — segmentRows
+- `src/utils/segmentLayout.ts` — SegmentRow, segmentLayout
 - `src/utils/serverLogs.ts` — HeldRow, StillShared, LogCheck, LogRemoval, SHARING_DEVICE_DAYS, readHeldLogs, readLogCheck, readLogRemoval, removeLogsLabel, confirmRemoval, +5 more
 - `src/utils/settingsActiveRows.ts` — SettingsGateState, SyncGateState, activeSettingsEntryIds, searchableSettingsEntries
 - `src/utils/settingsFocusScroll.ts` — SETTINGS_FOCUS_PADDING, settingsFocusScrollTarget

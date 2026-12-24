@@ -13,7 +13,6 @@ import { LIMIT_ROW_NAME, activeLimits, goalNutrientKeys } from '../../utils/nutr
 import { NUTRIENT_LABEL } from '../../utils/foodNutrition';
 import { haptics } from '../../utils/haptics';
 import {
-  CALENDAR_READ_KINDS,
   GENERATED_KIND_SPECS,
   generatorSwitchedOn,
   generatorBlockedBy,
@@ -25,7 +24,6 @@ import {
 import { SHOWN_ON_TODAY_TITLE, groupAutomations } from '../../utils/automationGroups';
 import {
   MEAL_SLOTS,
-  MEAL_SLOT_ICONS,
   MEAL_SLOT_LABELS,
   GROCERY_USE_UP_LEAD_DAYS_DEFAULT,
   GROCERY_USE_UP_LEAD_DAYS_MAX,
@@ -137,7 +135,7 @@ import { ScreenTimeRulesSheet } from '../../components/ScreenTimeRulesSheet';
 import { BlockOfferRulesSheet } from '../../components/BlockOfferRulesSheet';
 import { HealthRulesSheet } from '../../components/HealthRulesSheet';
 import { EmptyNote } from '../../components/EmptyNote';
-import { PillGroup, type PillGroupOption } from '../../components/PillGroup';
+import { PillGroup } from '../../components/PillGroup';
 import { type SegmentOption } from '../../components/SegmentedControl';
 import { makeSettingsStyles } from './settingsStyles';
 import { WaniKaniSettingsRows } from './WaniKaniSettingsRows';
@@ -245,28 +243,11 @@ export function GeneratedTasksSection({ query = '' }: { query?: string }) {
   const [taskSettingsKind, setTaskSettingsKind] = useState<GeneratedKind | null>(null);
   const shownTaskSettingsKind = useSheetSubject(taskSettingsKind);
 
-  // Built here rather than handed down, now that this is a screen of its own
-  // rather than a section inside Tasks & projects. Not a segmented control: the
-  // categories are the user's own and there can be fifteen, which is
-  // `PillGroup`'s job (it caps and filters) and not a track's. `None` is
-  // `pinned` — the option meaning "no choice" is never buried behind "N more".
+  // Each category's name as the app shows it, for the line under "Category and defaults".
   const categoryOptions: { value: string | null; label: string }[] = useMemo(() => [
     { value: null, label: 'None' },
     ...categories.map(c => ({ value: c.name, label: categoryLabel(c.name, categories) })),
   ], [categories]);
-
-  const categoryPills = (
-    selected: string | null,
-    onSelect: (value: string | null) => void,
-    describe: (label: string) => string,
-  ): PillGroupOption[] => categoryOptions.map(o => ({
-    key: String(o.value),
-    label: o.label,
-    selected: o.value === selected,
-    pinned: o.value === null,
-    accessibilityLabel: describe(o.label),
-    onPress: () => { haptics.tap(); onSelect(o.value); },
-  }));
 
   // ==== listing ====
   // The kitchen's generators go with the area, the way every other kitchen row
@@ -431,8 +412,6 @@ export function GeneratedTasksSection({ query = '' }: { query?: string }) {
     }
   };
 
-  // No haptic here: `categoryPills` fires one in its own onPress, and two for
-  // one tap reads as a stutter.
   const setCategory = (kind: GeneratedKind, category: string | null): void => {
     switch (kind) {
       case 'mealSlot':
