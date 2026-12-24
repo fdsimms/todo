@@ -2334,24 +2334,24 @@ export function RecipeDetailScreen() {
             )}
           </View>
         }
-      />
-
-      {/* Only on a recipe pushed from another one (a component, an overlap
-          pick): the chevron above says Back, this says to whom. */}
-      {!!route.params.fromName && !selectionMode && (
-        <TouchableOpacity
-          style={styles.fromStrip}
-          activeOpacity={interaction.activeOpacity}
-          onPress={handleBack}
-          accessibilityRole="button"
-          accessibilityLabel={`Back to ${route.params.fromName}`}
-        >
-          <Ionicons name="chevron-back" size={iconSize.xs} color={colors.accentText} />
-          <Text style={styles.fromStripText} numberOfLines={1}>
-            Back to {route.params.fromName}
-          </Text>
-        </TouchableOpacity>
-      )}
+      >
+        {/* Only on a recipe pushed from another one (a component, an overlap
+            pick): the chevron above says Back, this says to whom. */}
+        {!!route.params.fromName && !selectionMode && (
+          <TouchableOpacity
+            style={styles.fromStrip}
+            activeOpacity={interaction.activeOpacity}
+            onPress={handleBack}
+            accessibilityRole="button"
+            accessibilityLabel={`Back to ${route.params.fromName}`}
+          >
+            <Ionicons name="chevron-back" size={iconSize.xs} color={onField.accentText} />
+            <Text style={[styles.fromStripText, { color: onField.accentText }]} numberOfLines={1}>
+              Back to {route.params.fromName}
+            </Text>
+          </TouchableOpacity>
+        )}
+      </DetailHeader>
 
       <RecipeTabBar
         value={tab}
@@ -3813,14 +3813,11 @@ const makeStyles = (colors: Colors, textScaleFactor = 1) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.separator,
+    minHeight: interaction.minTouchTarget,
+    marginBottom: -spacing.sm,
   },
   fromStripText: {
     flexShrink: 1,
-    color: colors.accentText,
     fontSize: font.sm,
     fontWeight: fontWeight.semibold,
   },
