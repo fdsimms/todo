@@ -9,7 +9,8 @@
  * about 350pt a card.
  *
  * The same goes for a screen painted in `colors.page` and `CARD_PAGE_ROUTES`, which is
- * how `AppFrame` knows to paint the window's sides to match.
+ * how `AppFrame` knows to paint the window's sides to match. A screen painted in it in
+ * only some of its views says so with `useCardPage` as they change.
  *
  * Source text rather than the module graph, as `noUncappedOverlay.test.ts` does:
  * there are no component tests, so a file is only ever text to this suite.
@@ -52,5 +53,7 @@ it('the dashboard routes are the screens that render a WideScroll', () => {
 });
 
 it('the card page routes are the screens painted in the page color', () => {
-  expect(routesWhoseScreen(/backgroundColor: colors\.page\b/)).toEqual(new Set(CARD_PAGE_ROUTES));
+  const sometimes = routesWhoseScreen(/\buseCardPage\(/);
+  expect([...sometimes].filter(route => CARD_PAGE_ROUTES.has(route))).toEqual([]);
+  expect(routesWhoseScreen(/backgroundColor: colors\.page\b/)).toEqual(new Set([...CARD_PAGE_ROUTES, ...sometimes]));
 });

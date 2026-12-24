@@ -6,6 +6,7 @@ import { CARD_PAGE_ROUTES, columnCapFor } from '../utils/columnCap';
 import { useWidePrefs } from '../hooks/useWidePrefs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { sidebarWidthFor } from '../utils/frameWidth';
+import { useCardPageStore } from '../store/useCardPageStore';
 import { headerBandHeight, useHeaderBandStore } from '../store/useHeaderBandStore';
 
 /**
@@ -34,7 +35,9 @@ export function AppFrame({ children, followRoute = false }: { children: React.Re
   // "unset" in the style diff, and a native view can keep the old cap, which left
   // two panes squeezed into one column's width.
   const maxWidth = columnCapFor(width, route, widePrefs);
-  const backgroundColor = route !== null && CARD_PAGE_ROUTES.has(route) ? colors.page : colors.bg;
+  const cardViewOnShow = useCardPageStore(s => route !== null && s.routes.has(route));
+  const isCardPage = route !== null && (CARD_PAGE_ROUTES.has(route) || cardViewOnShow);
+  const backgroundColor = isCardPage ? colors.page : colors.bg;
   return (
     <View style={[styles.window, { backgroundColor }]}>
       {followRoute && width - sidebarWidthFor(width, widePrefs) > maxWidth && <HeaderBand route={route} />}

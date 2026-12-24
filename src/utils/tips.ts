@@ -1,3 +1,4 @@
+import type { SectionColor } from '../types';
 import { featureHidden, type SimpleFeatureId } from './simpleMode';
 
 /**
@@ -162,19 +163,21 @@ export interface TipAreaInfo {
   id: TipArea;
   title: string;
   icon: string;
+  /** Its heading's color on `TipsScreen`. Null is gray, for the app itself. */
+  color: SectionColor | null;
 }
 
 /** Section order on `TipsScreen`. */
 export const TIP_AREAS: TipAreaInfo[] = [
-  { id: 'today', title: 'The daily list', icon: 'checkbox-outline' },
-  { id: 'organize', title: 'Organizing tasks', icon: 'folder-outline' },
-  { id: 'groceries', title: 'Groceries', icon: 'cart-outline' },
-  { id: 'kitchen', title: 'The kitchen', icon: 'snow-outline' },
-  { id: 'recipes', title: 'Recipes', icon: 'restaurant-outline' },
-  { id: 'mealPlan', title: 'Meal planning', icon: 'calendar-outline' },
-  { id: 'foodLog', title: 'The food log', icon: 'nutrition-outline' },
-  { id: 'health', title: 'Health and habits', icon: 'heart-outline' },
-  { id: 'app', title: 'Around the app', icon: 'settings-outline' },
+  { id: 'today', title: 'The daily list', icon: 'checkbox-outline', color: 'blue' },
+  { id: 'organize', title: 'Organizing tasks', icon: 'folder-outline', color: 'purple' },
+  { id: 'groceries', title: 'Groceries', icon: 'cart-outline', color: 'green' },
+  { id: 'kitchen', title: 'The kitchen', icon: 'snow-outline', color: 'teal' },
+  { id: 'recipes', title: 'Recipes', icon: 'restaurant-outline', color: 'coral' },
+  { id: 'mealPlan', title: 'Meal planning', icon: 'calendar-outline', color: 'blue' },
+  { id: 'foodLog', title: 'The food log', icon: 'nutrition-outline', color: 'rose' },
+  { id: 'health', title: 'Health and habits', icon: 'heart-outline', color: 'teal' },
+  { id: 'app', title: 'Around the app', icon: 'settings-outline', color: null },
 ];
 
 export const TIPS: Tip[] = [

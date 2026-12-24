@@ -176,19 +176,17 @@ export function WorkoutOverview({ recent, live, onSeeAll, onOpenRoutine, refresh
       {stats && (
         <>
           <CardSection title="Workouts per week" tone="blue">
-            <WorkoutWeeksCard weeks={stats.weeks} onCard />
+            <WorkoutWeeksCard weeks={stats.weeks} />
           </CardSection>
           {stats.muscles.length > 0 && (
             <CardSection title="Sets by muscle this week" tone="purple">
-              <WorkoutMusclesCard muscles={stats.muscles} allMuscles={stats.allMuscles} onCard />
+              <WorkoutMusclesCard muscles={stats.muscles} allMuscles={stats.allMuscles} />
             </CardSection>
           )}
           {stats.records.length > 0 && (
             <CardSection title="New records" tone="green">
               {stats.records.map(record => (
-                <View key={recordRowKey(record)} style={styles.inset}>
-                  <RecentRecordRow record={record} unit={unit} first />
-                </View>
+                <RecentRecordRow key={recordRowKey(record)} record={record} unit={unit} />
               ))}
             </CardSection>
           )}
@@ -220,7 +218,6 @@ export function WorkoutOverview({ recent, live, onSeeAll, onOpenRoutine, refresh
 const makeStyles = (colors: Colors) => StyleSheet.create({
   // A card's contents that aren't rows. The card's own foot is under the last of them.
   block: { padding: spacing.md, paddingBottom: spacing.smd },
-  inset: { paddingHorizontal: spacing.md },
   tag: {
     color: colors.textSecondary,
     fontSize: font.xxs,

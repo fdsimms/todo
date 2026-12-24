@@ -5,8 +5,7 @@ export interface CellLayout {
 }
 
 /**
- * Flat cell metrics for a `SectionList` whose cells are all one of two fixed
- * heights — everything `getItemLayout` needs, precomputed once per section set.
+ * Flat cell metrics for a `SectionList` whose cells are all fixed heights — everything `getItemLayout` needs, precomputed once per section set.
  *
  * `VirtualizedSectionList` flattens `sections` into `[header, ...items, footer]`
  * per section and indexes cells by that flat position. The footer cell exists
@@ -23,7 +22,8 @@ export interface CellLayout {
 export function sectionListCellLayout(
   itemCounts: number[],
   headerHeight: number,
-  rowHeight: number
+  /** A row's height by its place in its section, since the last row of a card carries the card's foot. */
+  rowHeight: (index: number, count: number) => number,
 ): CellLayout[] {
   const cells: CellLayout[] = [];
   let offset = 0;
@@ -35,7 +35,7 @@ export function sectionListCellLayout(
 
   itemCounts.forEach(count => {
     push(headerHeight);
-    for (let i = 0; i < count; i++) push(rowHeight);
+    for (let i = 0; i < count; i++) push(rowHeight(i, count));
     push(0); // section footer
   });
 

@@ -1,6 +1,6 @@
 jest.mock('react-native', () => ({ Platform: { OS: 'ios' } }));
 
-import { peopleSections, personContactActions, sortPeopleAlphabetically } from '../utils/peopleList';
+import { peopleSectionColorOf, peopleSections, personContactActions, sortPeopleAlphabetically } from '../utils/peopleList';
 import type { Person } from '../types';
 
 function person(overrides: Partial<Person> = {}): Person {
@@ -92,6 +92,10 @@ describe('peopleSections', () => {
     expect(sections.map(s => s.kind)).toEqual(['business']);
     expect(peopleSections([], nameOf)).toEqual([]);
   });
+});
+
+it('gives each section on People a color of its own', () => {
+  expect(new Set((['pinned', 'individual', 'business'] as const).map(peopleSectionColorOf)).size).toBe(3);
 });
 
 describe('personContactActions', () => {

@@ -54,9 +54,13 @@ import { usePullToSearch } from '../hooks/usePullToSearch';
 import { groupTemplatesByCategory, resolveTemplateDrop, templateMatchesQuery, type TemplateListItem } from '../utils/templateGrouping';
 import { useFilterField } from '../hooks/useFilterField';
 import { SearchField } from '../components/SearchField';
-import { useColors } from '../theme/ThemeContext';
-import { spacing, radius, interaction, flattenOverlay, type Colors } from '../theme';
-import { rowMeta, rowTitle, sectionHead } from '../theme/textStyles';
+import { SectionCardRow } from '../components/SectionCard';
+import { SectionHeading, type SectionTone } from '../components/SectionHeading';
+import { PageColors, useCardColors, useColors } from '../theme/ThemeContext';
+import { spacing, radius, interaction, flattenOverlay, sectionCard, type Colors } from '../theme';
+import { rowMeta, rowTitle } from '../theme/textStyles';
+import { MIDDLE_ROW, cardEdgesByKey } from '../utils/sectionCards';
+import { templateCategoryColorOf } from '../utils/sectionColor';
 import { haptics } from '../utils/haptics';
 import { confirmDelete } from '../utils/confirmDelete';
 import { animateLayout } from '../utils/layoutAnimation';
@@ -92,7 +96,9 @@ export function TemplatesScreen() {
   const colors = useColors();
   // This screen's own settings, from a gear in its header. See SCREEN_SETTINGS.
   const screenSettings = useScreenSettings('Templates', 'Template settings');
+  const cardColors = useCardColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
+  const rowStyles = useMemo(() => makeRowStyles(cardColors), [cardColors]);
   const navigation = useNavigation();
 
   const templates = useTemplateStore(useShallow(s => s.templates));
@@ -160,6 +166,10 @@ export function TemplatesScreen() {
     () => [...templateCategories].sort((a, b) => a.sortOrder - b.sortOrder).map(c => c.name),
     [templateCategories]
   );
+  const categoryColors = useMemo(
+    () => new Map(templateCategories.map(c => [c.name, templateCategoryColorOf(c)])),
+    [templateCategories]
+  );
   // A filter over the list once it is long enough to need one, the way
   // Projects does it: shown at SEARCH_BAR_MIN_TEMPLATES, and kept while a
   // query is typed so clearing it can't strand the field. Reordering is off
@@ -174,6 +184,10 @@ export function TemplatesScreen() {
       templateCategoryOrder,
     ),
     [templates, templateCategoryOrder, query]
+  );
+  const edges = useMemo(
+    () => cardEdgesByKey(templateListItems, item => item.key, item => (item.type === 'header' ? 'heading' : 'row')),
+    [templateListItems]
   );
   // What the bulk bar offers to file into: the registered categories, plus any
   // name a template still carries that was never registered — the list shows a
@@ -301,6 +315,7 @@ export function TemplatesScreen() {
       <ScreenHeader title="Templates" actions={withScreenSettings([whichToUse.action], screenSettings.action)} />
       <ScreenSettingsSheet {...screenSettings.sheet} />
       <WhichToUseSheet {...whichToUse.sheet} />
+      <PageColors>
       <HubPills hub="organize" active="Templates" />
       {showSearch && (
         <SearchField
@@ -336,7 +351,7 @@ export function TemplatesScreen() {
           const { templateIds, categoryUpdates } = resolveTemplateDrop(data, templateCategoryOrder);
           reorderTemplatesWithCategoryUpdates(templateIds, categoryUpdates);
         }}
-        contentContainerStyle={templateListItems.length === 0 ? styles.emptyContainer : styles.list}
+        contentContainerStyle={templateListItems.length === 0 ? styles.emptyContainer : undefined}
         placeholderStyle={styles.dropSlot}
         // No spacer when the list is empty — the empty state centres itself in
         // whatever box the content container gives it, and a fixed-height
@@ -378,21 +393,21 @@ export function TemplatesScreen() {
           if (item.type === 'header') {
             return (
               <FabDropZone zone={isActive ? null : zoneByKey.get(item.key) ?? null}>
-                <View style={styles.categorySectionHeader}>
-                  <Text style={styles.categorySectionHeaderText}>{item.label}</Text>
-                </View>
+                <SectionHeading title={item.label} tone={categoryColors.get(item.label) ?? 'gray'} />
               </FabDropZone>
             );
           }
           const tpl = item.template;
           return (
             <FabDropZone zone={isActive ? null : zoneByKey.get(item.key) ?? null}>
+              <SectionCardRow {...(edges.get(item.key) ?? MIDDLE_ROW)} lifted={isActive} lineInset={ROW_TEXT_INSET}>
               <TemplateRow
                 template={tpl}
+                tone={tpl.category ? categoryColors.get(tpl.category) ?? 'gray' : null}
                 broken={templateHasBrokenRefs(tpl, templatesById)}
                 missingRefs={templateHasMissingRefs(tpl, allCategories, allTags)}
-                colors={colors}
-                styles={styles}
+                colors={cardColors}
+                styles={rowStyles}
                 // Reordering is off while selecting: the long press that would
                 // start a drag is how a mis-tapped row gets picked up instead.
                 drag={selectionMode || query ? undefined : drag}
@@ -404,12 +419,14 @@ export function TemplatesScreen() {
                 onSwipeSelect={enterSelectionMode}
                 onApply={handleRowApply}
               />
+              </SectionCardRow>
             </FabDropZone>
           );
         }}
       />
       </FabDropZoneProvider>
       </PaintSelectionProvider>
+      </PageColors>
 
       {/* The bulk bar sits where the button does, and adding a template isn't
           something you're doing mid-selection anyway. */}
@@ -499,15 +516,17 @@ export function TemplatesScreen() {
  * TemplateEditor behind the ⋯ button, or in the bulk bar.
  */
 const TemplateRow = React.memo(function TemplateRow({
-  template, broken, missingRefs, colors, styles, drag, isActive, selectionMode, selected, onPress, onEdit, onApply, onSwipeSelect,
+  template, tone, broken, missingRefs, colors, styles, drag, isActive, selectionMode, selected, onPress, onEdit, onApply, onSwipeSelect,
 }: {
   template: TaskTemplate;
+  /** Its category's color, for the tile. Null for one with no category, whose tile is the accent's. */
+  tone: SectionTone | null;
   /** True if a template this one nests (at any depth) was deleted or is itself broken. */
   broken: boolean;
   /** True if one of this template's own items names a category or tag that no longer exists. */
   missingRefs: boolean;
   colors: Colors;
-  styles: ReturnType<typeof makeStyles>;
+  styles: ReturnType<typeof makeRowStyles>;
   /** Omitted while selecting, which is what turns reordering off. */
   drag?: () => void;
   /** The drag overlay's floating copy, which stays out of the paint registry. */
@@ -543,8 +562,8 @@ const TemplateRow = React.memo(function TemplateRow({
       {/* The tile stays put while selecting. Selection is the SelectionDot at
           the other end of the row, the split every other selectable list
           makes (#2944). */}
-      <View style={[styles.tplIcon, { backgroundColor: colors.accentSubtle }]}>
-        <Ionicons name="copy" size={18} color={colors.accent} />
+      <View style={[styles.tplIcon, { backgroundColor: tone ? colors.sections[tone].tint : colors.accentSubtle }]}>
+        <Ionicons name="copy" size={18} color={tone ? colors.sections[tone].ink : colors.accent} />
       </View>
       <View style={styles.tplInfo}>
         <View style={styles.tplNameRow}>
@@ -630,29 +649,30 @@ const TemplateRow = React.memo(function TemplateRow({
 const makeStyles = (colors: Colors) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.bg,
-  },
-  // Mirrors the flat footprint of the template rows below.
-  list: {
-    paddingTop: spacing.sm,
-    paddingBottom: 120,
+    backgroundColor: colors.page,
   },
   // See the note on TemplateDetailScreen's: `flex: 1` needs a full-height box
   // to centre in, and the list's padding would move that centre.
   emptyContainer: { flexGrow: 1 },
   searchBar: {
-    marginHorizontal: spacing.md,
+    marginHorizontal: sectionCard.inset,
     marginTop: spacing.sm,
-    marginBottom: spacing.sm,
   },
-  categorySectionHeader: {
-    paddingHorizontal: spacing.md,
-    paddingTop: spacing.md,
-    paddingBottom: spacing.xs,
-    backgroundColor: colors.bg,
+  dropSlot: {
+    marginHorizontal: sectionCard.inset,
+    borderWidth: spacing.xs,
+    borderColor: colors.card,
+    backgroundColor: colors.bgTertiary,
   },
-  categorySectionHeaderText: { ...sectionHead(colors) },
-  // The card: margin, radius and resting background, split from `tplRow`
+});
+
+const TILE = 36;
+/** Where a name starts, which is where the hairline between two rows does. */
+const ROW_TEXT_INSET = spacing.md + TILE + spacing.md;
+
+/** What is inside a section's card, from `useCardColors`. */
+const makeRowStyles = (colors: Colors) => StyleSheet.create({
+  // The row's resting background, split from `tplRow`
   // below so a SwipeableRow's child renders flush — see the matching split
   // in GroceryRow.tsx (#1378).
   tplItemWrapper: {
@@ -673,16 +693,9 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   tplRowSelected: {
     backgroundColor: flattenOverlay(colors.accentTint + '1A', colors.bg),
   },
-  dropSlot: {
-    marginHorizontal: spacing.md,
-    marginVertical: spacing.xxs,
-    borderRadius: radius.md,
-    backgroundColor: colors.bgTertiary,
-    opacity: 0.55,
-  },
   tplIcon: {
-    width: 36,
-    height: 36,
+    width: TILE,
+    height: TILE,
     borderRadius: radius.sm,
     alignItems: 'center',
     justifyContent: 'center',

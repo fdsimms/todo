@@ -21,8 +21,6 @@
  * tests out of Jest's node environment for no answer it needs.
  */
 
-import { differenceInCalendarDays } from 'date-fns/differenceInCalendarDays';
-import { format } from 'date-fns/format';
 import { GENERATED_KIND_SPECS } from './generatedTasks';
 import { dayKeyOf, getDayStart } from './dateUtils';
 import type { GeneratedKind, UnattendedAction, UnattendedEntry } from '../types';
@@ -147,26 +145,6 @@ export function unattendedDays(
       entries: [...group].sort((a, b) => b.at.localeCompare(a.at)),
     }))
     .sort((a, b) => b.dayKey.localeCompare(a.dayKey));
-}
-
-/**
- * A day-group header, looking backwards.
- *
- * `formatGroupHeader` is the Later list's and reads forwards ("Tomorrow"), so
- * this is its mirror rather than a reuse. Past the last week a day gets its own
- * date rather than being batched into a month the way that one does: this list
- * is bounded to 90 days at the outside, so there is no runaway header count to
- * protect against, and a month header over a log of individual moments would
- * hide which day each one fell on.
- */
-export function unattendedDayLabel(dayKey: string, now: Date = new Date(), dayResetTime?: string): string {
-  const day = new Date(`${dayKey}T12:00:00`);
-  const today = getDayStart(now, dayResetTime);
-  const diff = differenceInCalendarDays(today, day);
-  if (diff <= 0) return `Today, ${format(day, 'MMM d')}`;
-  if (diff === 1) return `Yesterday, ${format(day, 'MMM d')}`;
-  if (diff < 7) return format(day, 'EEEE, MMM d');
-  return day.getFullYear() === today.getFullYear() ? format(day, 'MMM d') : format(day, 'MMM d, yyyy');
 }
 
 /**

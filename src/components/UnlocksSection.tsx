@@ -13,9 +13,9 @@ import { useProjectStore } from '../store/useProjectStore';
 import { useTaskGroupStore } from '../store/useTaskGroupStore';
 import { allGroups, resolveGroupId } from '../utils/appGroups';
 import { AppGroupChecklist } from './AppGroupChecklist';
-import { useColors, useTheme } from '../theme/ThemeContext';
+import { CardSection } from './CardSection';
+import { RootColors, useCardColors, useTheme } from '../theme/ThemeContext';
 import { font, fontWeight, iconSize, interaction, radius, spacing, type Colors } from '../theme';
-import { sectionHead } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { animateLayout } from '../utils/layoutAnimation';
 import { confirmDelete } from '../utils/confirmDelete';
@@ -97,7 +97,7 @@ const EMPTY_DRAFT: UnlockDraft = {
 
 export function UnlocksSection({ tasks, entries, guardedByRewards }: Props) {
   const timeToken = useClockTimeToken();
-  const colors = useColors();
+  const colors = useCardColors();
   const { isDark } = useTheme();
   const use24HourTime = useSettingsStore(s => s.use24HourTime);
   const [cutoffPickerOpen, setCutoffPickerOpen] = useState(false);
@@ -190,7 +190,7 @@ export function UnlocksSection({ tasks, entries, guardedByRewards }: Props) {
   const renderForm = () => {
     const habit = fields.guardsTaskId ? taskById.get(fields.guardsTaskId) : undefined;
     return (
-      <View style={styles.card}>
+      <View style={styles.unlock}>
         <View style={styles.draftHeader}>
           <SheetHeaderButton label={BUTTON_LABEL.cancel} role="cancel" onPress={closeDraft} minWidth={56} />
           <Text style={styles.draftHeaderTitle} numberOfLines={1}>{draft?.mode === 'edit' ? 'Edit unlock' : 'New unlock'}</Text>
@@ -473,7 +473,7 @@ export function UnlocksSection({ tasks, entries, guardedByRewards }: Props) {
     const habit = unlock.guardsTaskId ? taskById.get(unlock.guardsTaskId) : undefined;
     const store = useUnlockStore.getState();
     return (
-      <View key={unlock.id} style={styles.card}>
+      <View key={unlock.id} style={styles.unlock}>
         <UnlockHead
           unlock={unlock}
           subtitle={unlockSubtitle(unlock, status, play.running, timeToken)}
@@ -560,50 +560,51 @@ export function UnlocksSection({ tasks, entries, guardedByRewards }: Props) {
 
   return (
     <>
-      <Text style={styles.sectionHeader}>Unlocks today</Text>
-      {unlocks.length === 0 && draft?.mode !== 'new' && (
-        <View style={styles.emptyNote}>
-          <EmptyNote icon="lock-open-outline">
-            Something you get once you’ve done enough of the day’s work, like an hour of a game. It costs no coins.
-          </EmptyNote>
-        </View>
-      )}
-      <View style={styles.list}>
+      <CardSection title="Unlocks today" tone="teal">
+        {unlocks.length === 0 && draft?.mode !== 'new' && (
+          <View style={styles.emptyNote}>
+            <EmptyNote icon="lock-open-outline" style={styles.noteOnCard}>
+              Something you get once you’ve done enough of the day’s work, like an hour of a game. It costs no coins.
+            </EmptyNote>
+          </View>
+        )}
         {unlocks.map(u => (u.id === editingId ? <React.Fragment key={u.id}>{renderForm()}</React.Fragment> : renderCard(u)))}
         {draft?.mode === 'new' && renderForm()}
-      </View>
-      {draft?.mode !== 'new' && (
-        <View style={styles.addRow}>
-          <InlineAction label="New unlock" icon="add" onPress={() => openDraft({ mode: 'new' })} />
-        </View>
-      )}
-      <HabitPickerSheet
-        visible={habitPickerOpen}
-        onClose={() => setHabitPickerOpen(false)}
-        value={fields.guardsTaskId}
-        onSelect={id => set('guardsTaskId', id)}
-        excludeIds={habitExcluded}
-      />
-      <UnlockLeaveOutSheet
-        visible={leaveOutOpen}
-        onClose={() => setLeaveOutOpen(false)}
-        value={fields.ignoreList ?? null}
-        onChange={next => set('ignoreList', next)}
-      />
-      <UnlockWorkSheet
-        visible={whatCountsOpen}
-        onClose={() => setWhatCountsOpen(false)}
-        unlock={unlocks.find(u => u.id === whatCountsId) ?? null}
-        world={world}
-      />
-      <TaskRelationPickerSheet
-        visible={taskPickerOpen}
-        onClose={() => setTaskPickerOpen(false)}
-        relation="unlockNeeds"
-        taskId={null}
-        excludeIds={fields.requiredTaskIds}
-        onSelect={id => set('requiredTaskIds', [...fields.requiredTaskIds, id])}
-      />
+        {draft?.mode !== 'new' && (
+          <View style={styles.addRow}>
+            <InlineAction label="New unlock" icon="add" onPress={() => openDraft({ mode: 'new' })} />
+          </View>
+        )}
+      </CardSection>
+      <RootColors>
+        <HabitPickerSheet
+          visible={habitPickerOpen}
+          onClose={() => setHabitPickerOpen(false)}
+          value={fields.guardsTaskId}
+          onSelect={id => set('guardsTaskId', id)}
+          excludeIds={habitExcluded}
+        />
+        <UnlockLeaveOutSheet
+          visible={leaveOutOpen}
+          onClose={() => setLeaveOutOpen(false)}
+          value={fields.ignoreList ?? null}
+          onChange={next => set('ignoreList', next)}
+        />
+        <UnlockWorkSheet
+          visible={whatCountsOpen}
+          onClose={() => setWhatCountsOpen(false)}
+          unlock={unlocks.find(u => u.id === whatCountsId) ?? null}
+          world={world}
+        />
+        <TaskRelationPickerSheet
+          visible={taskPickerOpen}
+          onClose={() => setTaskPickerOpen(false)}
+          relation="unlockNeeds"
+          taskId={null}
+          excludeIds={fields.requiredTaskIds}
+          onSelect={id => set('requiredTaskIds', [...fields.requiredTaskIds, id])}
+        />
+      </RootColors>
     </>
   );
 }
@@ -623,21 +624,10 @@ function CopyCodeButton({ code, label }: { code: string; label: string }) {
 
 function makeStyles(colors: Colors) {
   return StyleSheet.create({
-    sectionHeader: {
-    ...sectionHead(colors),
-    paddingHorizontal: spacing.md,
-    paddingTop: spacing.lg,
-    paddingBottom: spacing.sm,
-  },
-    emptyNote: { marginHorizontal: spacing.md },
-    list: { gap: spacing.smd },
-    card: {
-      marginHorizontal: spacing.md,
-      padding: spacing.smd,
-      borderRadius: radius.md,
-      backgroundColor: colors.bgSecondary,
-      gap: spacing.sm,
-    },
+    emptyNote: { paddingHorizontal: spacing.md, paddingVertical: spacing.smd },
+    noteOnCard: { marginTop: 0 },
+    // One unlock, a row of the section's card.
+    unlock: { paddingHorizontal: spacing.md, paddingVertical: spacing.smd, gap: spacing.sm },
     status: { color: colors.text, fontSize: font.sm, fontWeight: fontWeight.semibold },
     statusOk: { color: colors.greenText },
     meta: { color: colors.textSecondary, fontSize: font.xs },
@@ -659,7 +649,7 @@ function makeStyles(colors: Colors) {
     timerMeta: { color: colors.textSecondary, fontSize: font.sm },
     actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
     actionsCentered: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.xs },
-    addRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, paddingHorizontal: spacing.md, marginTop: spacing.sm },
+    addRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, paddingHorizontal: spacing.md, paddingVertical: spacing.smd },
     // The form, matching the reward form's fields.
     draftHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.xs, marginBottom: spacing.sm },
     draftHeaderTitle: { flex: 1, textAlign: 'center', color: colors.text, fontSize: font.md, fontWeight: fontWeight.semibold },

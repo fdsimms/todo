@@ -29,7 +29,10 @@ import { EventPeekSheet } from '../components/EventPeekSheet';
 import { TaskPeekSheet } from '../components/TaskPeekSheet';
 import { CalendarAgenda, UntimedRow, type UntimedLink } from '../components/CalendarAgenda';
 import { EmptyNote } from '../components/EmptyNote';
-import { useColors } from '../theme/ThemeContext';
+import { CalendarDayNotes, type DayNote } from '../components/CalendarDayNotes';
+import { CardSection } from '../components/CardSection';
+import { PageColors, useColors } from '../theme/ThemeContext';
+import { useCardPage } from '../hooks/useCardPage';
 import { border, spacing, font, fontWeight, radius, interaction, iconSize, type Colors, textScale } from '../theme';
 import { sectionHead } from '../theme/textStyles';
 import { useTextScale } from '../hooks/useTextScale';
@@ -278,6 +281,9 @@ export function CalendarScreen() {
   // Week, month or one day on a clock (opens on week). Session-only: which way you are reading
   // this month is not a preference about the app.
   const [viewMode, setViewMode] = useState<CalendarViewMode>('week');
+  // Schedule is the one view whose days are cards, on the gray page those sit on.
+  const onCardPage = viewMode === 'schedule';
+  useCardPage(onCardPage);
   // Month view only: the grid shrinks to the selected week so the day's list
   // gets the room. Session-only for the same reason `viewMode` is.
   const [gridCollapsed, setGridCollapsed] = useState(false);
@@ -1029,9 +1035,9 @@ export function CalendarScreen() {
    * The day view passes `includeMeals: false`, since its timeline band already
    * draws them.
    */
-  const renderNotes = (dayExtras: DayExtras | undefined, includeMeals: boolean) => {
+  const renderNotes = (dayExtras: DayExtras | undefined, includeMeals: boolean, onCard = false) => {
     if (!dayExtras || !hasDayNotes(dayExtras, includeMeals)) return null;
-    const lines: { key: string; icon: React.ComponentProps<typeof Ionicons>['name']; text: string; onPress?: () => void; label?: string }[] = [
+    const lines: DayNote[] = [
       ...dayExtras.trips.map(t => ({
         key: `trip-${t.projectId}`,
         icon: 'airplane-outline' as const,
@@ -1065,34 +1071,7 @@ export function CalendarScreen() {
         label: `${d.name} deadline. Opens the project.`,
       })),
     ];
-    return (
-      <View style={styles.notesCard}>
-        {lines.map((line, i) => {
-          const body = (
-            <>
-              <Ionicons name={line.icon} size={16} color={colors.textSecondary} />
-              <Text style={styles.noteText} numberOfLines={1}>{line.text}</Text>
-              {line.onPress && <Ionicons name="chevron-forward" size={14} color={colors.textTertiary} />}
-            </>
-          );
-          const rowStyle = [styles.noteRow, i > 0 && styles.noteRowDivided];
-          return line.onPress ? (
-            <TouchableOpacity
-              key={line.key}
-              style={rowStyle}
-              activeOpacity={interaction.activeOpacity}
-              onPress={() => { haptics.tap(); line.onPress!(); }}
-              accessibilityRole="button"
-              accessibilityLabel={line.label}
-            >
-              {body}
-            </TouchableOpacity>
-          ) : (
-            <View key={line.key} style={rowStyle}>{body}</View>
-          );
-        })}
-      </View>
-    );
+    return <CalendarDayNotes key="notes" lines={lines} onCard={onCard} />;
   };
 
   /**
@@ -1107,28 +1086,36 @@ export function CalendarScreen() {
       : 'Calendar not read for this day yet.';
   };
 
-  /** One day as notes, then its agenda, then the way to its other tasks. */
-  const renderAgendaDay = (key: string, dayEvents: DayEvents, agenda: DayAgenda, includeMeals: boolean) => {
+  /**
+   * One day as notes, then its agenda, then the way to its other tasks. Schedule draws
+   * them as the rows of a day's card (`onCard`), and Month as cards of their own.
+   */
+  const agendaDayParts = (key: string, dayEvents: DayEvents, agenda: DayAgenda, onCard: boolean) => {
     const note = unreadNote(dayEvents);
-    return (
-      <View style={styles.dayBody}>
-        {renderNotes(extras.get(key), includeMeals)}
-        <CalendarAgenda
-          agenda={agenda}
-          dayStart={dayEvents.start}
-          colorFor={colorFor}
-          use24Hour={use24Hour}
-          nowMinutes={nowMinutesOn(key, dayEvents.start)}
-          onPressEvent={event => openEvent(key, event)}
-          onPressTask={openTask}
-          onToggleTask={toggleTask}
-          untimed={untimedLinkFor(key, agenda.untimed.length)}
-          emptyText={note ?? 'Nothing scheduled.'}
-        />
-        {note !== null && agenda.items.length > 0 && <Text style={styles.unreadNote}>{note}</Text>}
-      </View>
-    );
+    return [
+      renderNotes(extras.get(key), true, onCard),
+      <CalendarAgenda
+        key="agenda"
+        agenda={agenda}
+        dayStart={dayEvents.start}
+        colorFor={colorFor}
+        use24Hour={use24Hour}
+        nowMinutes={nowMinutesOn(key, dayEvents.start)}
+        onPressEvent={event => openEvent(key, event)}
+        onPressTask={openTask}
+        onToggleTask={toggleTask}
+        untimed={untimedLinkFor(key, agenda.untimed.length)}
+        emptyText={note ?? 'Nothing scheduled.'}
+        onCard={onCard}
+      />,
+      note !== null && agenda.items.length > 0
+        ? <Text key="unread" style={[styles.unreadNote, onCard && styles.unreadNoteOnCard]}>{note}</Text>
+        : null,
+    ];
   };
+  const renderAgendaDay = (key: string, dayEvents: DayEvents, agenda: DayAgenda) => (
+    <View style={styles.dayBody}>{agendaDayParts(key, dayEvents, agenda, false)}</View>
+  );
 
   /** "Today", "Tomorrow", or the weekday: a Schedule section's heading. */
   const scheduleDayName = (key: string, day: Date) => {
@@ -1139,7 +1126,7 @@ export function CalendarScreen() {
 
   /**
    * Two weeks from today as one list: each day with something on it as its
-   * own section, and every run of days with nothing as a single dim line.
+   * own card, and every run of days with nothing as a single dim line.
    */
   const renderSchedule = () => scheduleList.map(block => {
     if (block.kind === 'quiet') {
@@ -1156,16 +1143,16 @@ export function CalendarScreen() {
     if (!item) return null;
     const summary = summarizeAgenda(item.agenda);
     return (
-      <View key={item.key} style={styles.scheduleDay}>
-        <View style={styles.detailHeading}>
-          <Text style={[styles.scheduleDayName, item.key === todayKey && styles.scheduleDayNameToday]}>
-            {scheduleDayName(item.key, item.day)}
-            <Text style={styles.scheduleDayDate}>  {format(item.day, 'MMM d')}</Text>
-          </Text>
-          {summary !== '' && <Text style={styles.detailSummary}>{summary}</Text>}
-        </View>
-        {renderAgendaDay(item.key, item.dayEvents, item.agenda, true)}
-      </View>
+      <CardSection
+        key={item.key}
+        title={scheduleDayName(item.key, item.day)}
+        aside={format(item.day, 'MMM d')}
+        tone={item.key === todayKey ? 'gold' : 'gray'}
+        count={summary || undefined}
+        lineInset={0}
+      >
+        {agendaDayParts(item.key, item.dayEvents, item.agenda, true)}
+      </CardSection>
     );
   });
 
@@ -1319,7 +1306,7 @@ export function CalendarScreen() {
     }
     const key = dayKeyOf(addDays(selectedDate, offset));
     const dayEvents = eventsForDay(key);
-    if (viewMode === 'month') return renderAgendaDay(key, dayEvents, agendaFor(key, dayEvents), true);
+    if (viewMode === 'month') return renderAgendaDay(key, dayEvents, agendaFor(key, dayEvents));
     const timeline = buildDayTimeline({
       dayStart: dayEvents.start,
       tasks: dayRows(dayDetail(buckets.get(key), taskById)),
@@ -1360,7 +1347,7 @@ export function CalendarScreen() {
 
   // ==== render. Everything below is JSX ====
   return (
-    <View style={[styles.container, { paddingTop: insets.top }]}>
+    <View style={[styles.container, onCardPage && styles.cardPage, { paddingTop: insets.top }]}>
       <ScreenHeader
         title="Calendar"
         compact
@@ -1514,8 +1501,8 @@ export function CalendarScreen() {
         contentContainerStyle={{ paddingBottom: tabBarHeight + fabClearance }}
         showsVerticalScrollIndicator={false}
       >
-        {viewMode === 'schedule' ? renderSchedule() : <PagerTrack pager={detailPager} renderPage={offset => offset !== 0 ? renderBodyNeighbor(offset) : viewMode === 'month' ? (
-          renderAgendaDay(selectedKey, selectedDay, selectedAgenda, true)
+        {viewMode === 'schedule' ? <PageColors>{renderSchedule()}</PageColors> : <PagerTrack pager={detailPager} renderPage={offset => offset !== 0 ? renderBodyNeighbor(offset) : viewMode === 'month' ? (
+          renderAgendaDay(selectedKey, selectedDay, selectedAgenda)
         ) : multiDay ? (
           <View key={viewMode} onLayout={onTimelineLayout}>
           <MultiDayTimeline
@@ -1947,21 +1934,8 @@ function makeStyles(colors: Colors, textScaleFactor = 1, cellSize = 0) {
     detail: {
       flex: 1,
     },
-    scheduleDay: {
-      marginTop: spacing.md,
-      marginBottom: spacing.sm,
-    },
-    scheduleDayName: {
-      color: colors.text,
-      fontSize: font.md,
-      fontWeight: fontWeight.semibold,
-    },
-    scheduleDayNameToday: {
-      color: colors.accentText,
-    },
-    scheduleDayDate: {
-      color: colors.textSecondary,
-      fontWeight: fontWeight.regular,
+    cardPage: {
+      backgroundColor: colors.page,
     },
     // Dim on purpose: a run of empty days is the absence of anything to read.
     quietRun: {
@@ -1975,31 +1949,13 @@ function makeStyles(colors: Colors, textScaleFactor = 1, cellSize = 0) {
       gap: spacing.sm,
       marginTop: spacing.sm,
     },
-    notesCard: {
-      marginHorizontal: spacing.md,
-      backgroundColor: colors.bgSecondary,
-      borderRadius: radius.md,
-      paddingHorizontal: spacing.smd,
-    },
-    noteRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: spacing.sm,
-      paddingVertical: spacing.smd,
-    },
-    noteRowDivided: {
-      borderTopWidth: StyleSheet.hairlineWidth,
-      borderTopColor: colors.separator,
-    },
-    noteText: {
-      flex: 1,
-      color: colors.text,
-      fontSize: font.md,
-    },
     unreadNote: {
       color: colors.textSecondary,
       fontSize: font.sm,
       marginHorizontal: spacing.md,
+    },
+    unreadNoteOnCard: {
+      paddingVertical: spacing.smd,
     },
     settingsLink: {
       alignSelf: 'flex-start',

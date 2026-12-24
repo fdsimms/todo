@@ -35,9 +35,10 @@ import { PillGroup, type PillGroupOption } from '../components/PillGroup';
 import { NutrientDayChart } from '../components/NutrientDayChart';
 import { bestStreakOf, isStreakAtRecord } from '../utils/streakRecord';
 import { rankStreaks } from '../utils/streakLeaderboard';
-import { useColors } from '../theme/ThemeContext';
+import { CardSection } from '../components/CardSection';
+import { PageColors, useCardColors } from '../theme/ThemeContext';
 import { spacing, font, fontWeight, iconSize, radius, animation, interaction, type Colors } from '../theme';
-import { rowMeta, rowTitle, sectionHead } from '../theme/textStyles';
+import { rowMeta, rowTitle } from '../theme/textStyles';
 import { useTextScale } from '../hooks/useTextScale';
 import { ChartGuides, BAR_GUIDE_GAP, useGuideGutter } from '../components/ChartGuides';
 import { countStripScale } from '../utils/stripScale';
@@ -119,7 +120,7 @@ import { useListScrollToTop } from '../hooks/useListScrollToTop';
 import { ScrollToTopButton } from '../components/ScrollToTopButton';
 import { ProgressBar } from '../components/ProgressBar';
 import { AnimatedBarFill } from '../components/AnimatedBarFill';
-import { WorkoutMusclesCard, RecentRecordRows, WorkoutWeeksCard } from '../components/WorkoutStatsCards';
+import { WorkoutMusclesCard, RecentRecordRow, WorkoutWeeksCard, recordRowKey } from '../components/WorkoutStatsCards';
 import { FrankiStudyCard } from '../components/FrankiStudyCard';
 import { useFrankiStore } from '../store/useFrankiStore';
 import { frankiWeek } from '../utils/frankiStudy';
@@ -207,7 +208,8 @@ export function StatsScreen() {
   const scrollTop = useListScrollToTop();
   const tabBarHeight = useBottomTabBarHeight();
   const tasks = useWithoutLockedTasks(useTaskStore(s => s.tasks));
-  const colors = useColors();
+  // Everything this screen draws but the page itself is on a card.
+  const colors = useCardColors();
   const navigation = useNavigation<any>();
   // A row opens what it describes: a task in the editor here, a project or a
   // recipe on its page. Rows that summarize one title's history open its live
@@ -667,6 +669,7 @@ export function StatsScreen() {
     <View style={[styles.container, { paddingTop: insets.top }]}>
       <ScreenHeader title="Stats" subtitle={hasTaskData ? `${done.length} completed` : undefined} actions={withScreenSettings(undefined, screenSettings.action)} />
       <ScreenSettingsSheet {...screenSettings.sheet} />
+      <PageColors>
       <HubPills hub="history" active="Stats" />
 
       {!hasTaskData && !hasCooking && !hasEating && !hasProjectData && !hasFocusData && !hasWorkoutData && !hasFrankiData ? (
@@ -678,18 +681,20 @@ export function StatsScreen() {
         />
       ) : (
         <WideScroll
+          cards
           ref={scrollTop.ref}
           {...scrollTop.listProps}
           refreshControl={pullSearch.refreshControl}
           scrollEnabled={!chartScrubbing}
-          contentContainerStyle={[styles.scroll, { paddingBottom: Math.max(insets.bottom + 100, scrollTop.clearance) }]}
+          contentContainerStyle={{ paddingBottom: Math.max(insets.bottom + 100, scrollTop.clearance) }}
           showsVerticalScrollIndicator={false}
         >
 
-          {/* Summary cards */}
+          {/* The three figures, in one card */}
           {hasTaskData && (
           <WideSpan>
             <StaggerIn index={0}>
+            <CardSection>
             <View style={styles.summaryRow}>
               <View style={styles.summaryCard}>
                 <Text style={[styles.summaryValue, { color: colors.accent }]}>{todayCount}</Text>
@@ -704,6 +709,7 @@ export function StatsScreen() {
                 <Text style={styles.summaryLabel}>Active streaks</Text>
               </View>
             </View>
+            </CardSection>
             </StaggerIn>
           </WideSpan>
           )}
@@ -711,9 +717,8 @@ export function StatsScreen() {
           {/* Completed per day — last 7 days */}
           {hasTaskData && (
           <StaggerIn index={1}>
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Completed per day</Text>
-            <View style={styles.card}>
+          <CardSection title="Completed per day" tone="blue">
+            <View>
               <View style={styles.chartInner}>
                 {chartBars.map(({ key, label, count, today }) => (
                   <View key={key} style={styles.chartCol}>
@@ -739,16 +744,15 @@ export function StatsScreen() {
                 ))}
               </View>
             </View>
-          </View>
+          </CardSection>
           </StaggerIn>
           )}
 
           {/* When completions actually land, by clock hour */}
           {rhythm.sampleCount > 0 && (
             <StaggerIn index={2}>
-            <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Tasks completed by hour</Text>
-              <View style={styles.card}>
+            <CardSection title="Tasks completed by hour" tone="blue">
+              <View>
                 <View style={styles.hourPlot}>
                   <View>
                     {/* One line per count, drawn before the bars so they sit on top. */}
@@ -802,19 +806,18 @@ export function StatsScreen() {
                   </View>
                 )}
               </View>
-            </View>
+            </CardSection>
             </StaggerIn>
           )}
 
           {/* Declared time of day vs. the one the history shows */}
           {mismatches.length > 0 && (
             <StaggerIn index={3}>
-            <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Marked one time, done another</Text>
+            <CardSection title="Marked one time, done another" tone="blue">
               {/* Title over the pill rather than beside it: the pill
                   claimed its width first and the title got what was left. */}
               {mismatches.map((m, i) => (
-                <View key={m.key} style={[styles.mismatchRow, i < mismatches.length - 1 && styles.rowBorder]}>
+                <View key={m.key} style={styles.mismatchRow}>
                   <View style={styles.mismatchMain}>
                     <Text style={styles.instanceTitle} numberOfLines={1}>{m.title}</Text>
                     <Text style={styles.instanceMeta}>{m.reason}</Text>
@@ -833,15 +836,14 @@ export function StatsScreen() {
                   </PressableScale>
                 </View>
               ))}
-            </View>
+            </CardSection>
             </StaggerIn>
           )}
 
           {/* On-time completion, for tasks that had a deadline */}
           {onTime.total > 0 && (
             <StaggerIn index={4}>
-            <View style={styles.section}>
-              <Text style={styles.sectionTitle}>On time</Text>
+            <CardSection title="On time" tone="blue">
               <View style={styles.row}>
                 <Text style={styles.rowText}>
                   {onTime.onTime}/{onTime.total} completed by their deadline
@@ -850,7 +852,7 @@ export function StatsScreen() {
                   {Math.round(onTime.rate * 100)}%
                 </Text>
               </View>
-            </View>
+            </CardSection>
             </StaggerIn>
           )}
 
@@ -859,24 +861,22 @@ export function StatsScreen() {
               number it moves is only the gap where no estimate was given. */}
           {calibrationLine !== null && (
             <StaggerIn index={4}>
-            <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Estimates against the clock</Text>
+            <CardSection title="Estimates against the clock" tone="blue">
               <View style={styles.row}>
                 <Text style={styles.rowText}>{calibrationLine}</Text>
               </View>
-            </View>
+            </CardSection>
             </StaggerIn>
           )}
 
           {/* Streak leaderboard */}
           {streaks.length > 0 && (
             <StaggerIn index={5}>
-            <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Streak leaderboard</Text>
+            <CardSection title="Streak leaderboard" tone="coral">
               {streaks.map((t, i) => (
                 <TouchableOpacity
                   key={t.id}
-                  style={[styles.row, i < streaks.length - 1 && styles.rowBorder]}
+                  style={styles.row}
                   activeOpacity={interaction.activeOpacity}
                   onPress={() => { haptics.tap(); setOpenTask(t); }}
                   accessibilityRole="button"
@@ -904,19 +904,18 @@ export function StatsScreen() {
                   <Ionicons name="chevron-forward" size={iconSize.sm} color={colors.textTertiary} />
                 </TouchableOpacity>
               ))}
-            </View>
+            </CardSection>
             </StaggerIn>
           )}
 
           {/* Habit completion rates */}
           {habits.length > 0 && (
             <StaggerIn index={6}>
-            <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Habit completion (last 30 days)</Text>
+            <CardSection title="Habit completion" aside="last 30 days" tone="coral">
               {habits.map(({ key, title, count, expected, rate }, i) => (
                 <TouchableOpacity
                   key={key}
-                  style={[styles.habitRow, i < habits.length - 1 && styles.rowBorder]}
+                  style={styles.habitRow}
                   activeOpacity={interaction.activeOpacity}
                   onPress={() => openTaskByKey(key)}
                   accessibilityRole="button"
@@ -943,19 +942,18 @@ export function StatsScreen() {
                   <Text style={styles.pct}>{Math.round(rate * 100)}%</Text>
                 </TouchableOpacity>
               ))}
-            </View>
+            </CardSection>
             </StaggerIn>
           )}
 
           {/* Repeated non-recurring tasks — "instances" of the same task */}
           {repeated.length > 0 && (
             <StaggerIn index={7}>
-            <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Repeated tasks</Text>
+            <CardSection title="Repeated tasks" tone="blue">
               {repeated.map((g, i) => (
                 <TouchableOpacity
                   key={g.key}
-                  style={[styles.row, i < repeated.length - 1 && styles.rowBorder]}
+                  style={styles.row}
                   activeOpacity={interaction.activeOpacity}
                   onPress={() => openTaskByKey(g.key)}
                   accessibilityRole="button"
@@ -974,19 +972,18 @@ export function StatsScreen() {
                   <Ionicons name="chevron-forward" size={iconSize.sm} color={colors.textTertiary} />
                 </TouchableOpacity>
               ))}
-            </View>
+            </CardSection>
             </StaggerIn>
           )}
 
           {/* Recurring tasks most often marked missed rather than done */}
           {missed.length > 0 && (
             <StaggerIn index={8}>
-            <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Most missed</Text>
+            <CardSection title="Most missed" tone="coral">
               {missed.map((g, i) => (
                 <TouchableOpacity
                   key={g.key}
-                  style={[styles.row, i < missed.length - 1 && styles.rowBorder]}
+                  style={styles.row}
                   activeOpacity={interaction.activeOpacity}
                   onPress={() => openTaskByKey(g.key)}
                   accessibilityRole="button"
@@ -1005,7 +1002,7 @@ export function StatsScreen() {
                   <Ionicons name="chevron-forward" size={iconSize.sm} color={colors.textTertiary} />
                 </TouchableOpacity>
               ))}
-            </View>
+            </CardSection>
             </StaggerIn>
           )}
 
@@ -1013,9 +1010,8 @@ export function StatsScreen() {
               completions chart above so the two read as one pair. */}
           {hasFocusData && (
             <StaggerIn index={focusStagger}>
-            <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Focus time per day</Text>
-              <View style={styles.card}>
+            <CardSection title="Focus time per day" tone="purple">
+              <View>
                 <View style={styles.chartInner}>
                   {focusDays.map(({ dayKey, minutes }, i) => (
                     <View key={dayKey} style={styles.chartCol}>
@@ -1049,7 +1045,7 @@ export function StatsScreen() {
                   ))}
                 </View>
               </View>
-            </View>
+            </CardSection>
             </StaggerIn>
           )}
 
@@ -1062,9 +1058,8 @@ export function StatsScreen() {
           */}
           {hasFocusData && focusTotals.sessions > 0 && (
             <StaggerIn index={focusStagger + 1}>
-            <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Focus sessions (last 30 days)</Text>
-              <View style={[styles.row, styles.rowBorder]}>
+            <CardSection title="Focus sessions" aside="last 30 days" tone="purple">
+              <View style={styles.row}>
                 <Text style={styles.rowText}>
                   {focusTotals.sessions === 1 ? '1 session' : `${focusTotals.sessions} sessions`}
                 </Text>
@@ -1072,16 +1067,16 @@ export function StatsScreen() {
                   {formatDuration(focusTotals.workedMinutes)}
                 </Text>
               </View>
-              <View style={[styles.row, styles.rowBorder]}>
+              <View style={styles.row}>
                 <Text style={styles.rowText}>Average session</Text>
                 <Text style={styles.badgeText}>{formatDuration(focusTotals.averageSessionMinutes)}</Text>
               </View>
-              <View style={[styles.row, focusRatio !== null && styles.rowBorder]}>
+              <View style={styles.row}>
                 <Text style={styles.rowText}>Longest session</Text>
                 <Text style={styles.badgeText}>{formatDuration(focusTotals.longestSessionMinutes)}</Text>
               </View>
               {focusRatio !== null && (
-                <View style={[styles.row, focusBreaks.total > 0 && styles.rowBorder]}>
+                <View style={styles.row}>
                   <Text style={styles.rowText}>
                     Work stretches run {Math.round(focusRatio.ratio * 100)}% of their planned length
                   </Text>
@@ -1095,7 +1090,7 @@ export function StatsScreen() {
                   </Text>
                 </View>
               )}
-            </View>
+            </CardSection>
             </StaggerIn>
           )}
 
@@ -1109,10 +1104,9 @@ export function StatsScreen() {
           */}
           {showCookingCard && cookingCounts !== null && (
             <StaggerIn index={cookingStagger}>
-            <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Cooking (last {COOKING_DAYS} days)</Text>
+            <CardSection title="Cooking" aside={`last ${COOKING_DAYS} days`} tone="green">
               {cookingCounts.planned > 0 && (
-                <View style={[styles.row, (cookingCounts.daysCooked > 0 || fridgeLines.length > 0) && styles.rowBorder]}>
+                <View style={styles.row}>
                   <Text style={styles.rowText}>Planned meals cooked</Text>
                   <Text style={styles.cookValue}>
                     {cookingCounts.plannedCooked} of {cookingCounts.planned}
@@ -1120,7 +1114,7 @@ export function StatsScreen() {
                 </View>
               )}
               {cookingCounts.daysCooked > 0 && (
-                <View style={[styles.row, fridgeLines.length > 0 && styles.rowBorder]}>
+                <View style={styles.row}>
                   <Text style={styles.rowText}>Days you cooked</Text>
                   <Text style={styles.cookValue}>
                     {cookingCounts.daysCooked} of {cookingCounts.days}
@@ -1135,7 +1129,7 @@ export function StatsScreen() {
                   </View>
                 </View>
               )}
-            </View>
+            </CardSection>
             </StaggerIn>
           )}
 
@@ -1147,8 +1141,7 @@ export function StatsScreen() {
           */}
           {mostCooked.length > 0 && (
             <StaggerIn index={cookingStagger + 1}>
-            <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Most cooked (all time)</Text>
+            <CardSection title="Most cooked" aside="all time" tone="green">
               {mostCooked.map((r, i) => {
                 const meta = factLines([
                   r.lastCookedAt ? `Last cooked ${format(new Date(r.lastCookedAt), 'MMM d')}` : null,
@@ -1157,7 +1150,7 @@ export function StatsScreen() {
                 return (
                   <TouchableOpacity
                     key={r.id}
-                    style={[styles.row, i < mostCooked.length - 1 && styles.rowBorder]}
+                    style={styles.row}
                     activeOpacity={interaction.activeOpacity}
                     onPress={() => openRecipe(r.id)}
                     accessibilityRole="button"
@@ -1176,7 +1169,7 @@ export function StatsScreen() {
                   </TouchableOpacity>
                 );
               })}
-            </View>
+            </CardSection>
             </StaggerIn>
           )}
 
@@ -1194,8 +1187,7 @@ export function StatsScreen() {
           */}
           {hasEating && eating !== null && (
             <StaggerIn index={cookingStagger + 2}>
-            <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Eating (last {eatingDays} days)</Text>
+            <CardSection title="Eating" aside={`last ${eatingDays} days`} tone="green">
               {/* Governs this card and MOST LOGGED below, which read the same
                   entries. See EATING_RANGES. */}
               <View style={styles.rangeRow}>
@@ -1206,13 +1198,7 @@ export function StatsScreen() {
                   label="Eating range"
                 />
               </View>
-              <View
-                style={[
-                  styles.row,
-                  (eating.counts.daysComplete < eating.counts.daysLogged || eating.averages.length > 0)
-                    && styles.rowBorder,
-                ]}
-              >
+              <View style={styles.row}>
                 <Text style={styles.rowText}>Days you logged</Text>
                 <Text style={styles.cookValue}>
                   {eating.counts.daysLogged} of {eating.counts.days}
@@ -1221,7 +1207,7 @@ export function StatsScreen() {
               {/* Named rather than quietly filtered out of the averages: this
                   is how the card says what its figures are built on. */}
               {eating.counts.daysComplete < eating.counts.daysLogged && (
-                <View style={[styles.row, eating.averages.length > 0 && styles.rowBorder]}>
+                <View style={styles.row}>
                   <Text style={styles.rowText}>Logged past one meal</Text>
                   <Text style={styles.cookValue}>
                     {eating.counts.daysComplete} of {eating.counts.daysLogged}
@@ -1231,7 +1217,7 @@ export function StatsScreen() {
               {eating.averages.map((row, i) => (
                 <View
                   key={row.key}
-                  style={[styles.row, (i < eating.averages.length - 1 || eating.processing !== null || eating.produce !== null) && styles.rowBorder]}
+                  style={styles.row}
                 >
                   <View style={styles.instanceMain}>
                     <Text style={styles.rowText}>{NUTRIENT_LABEL[row.key].label} a day</Text>
@@ -1257,7 +1243,7 @@ export function StatsScreen() {
               {/* A share of the classified calories, with what it was built
                   on beside it: a share without its coverage says too much. */}
               {eating.processing !== null && (
-                <View style={[styles.row, eating.produce !== null && styles.rowBorder]}>
+                <View style={styles.row}>
                   <View style={styles.instanceMain}>
                     <Text style={styles.rowText}>Ultra-processed calories</Text>
                     <Text style={styles.instanceMeta}>
@@ -1269,46 +1255,44 @@ export function StatsScreen() {
               )}
               {/* Counts, never a score, and an estimate from food names and
                   weights (`produceServings.ts`), so the rows say so. */}
-              {eating.produce !== null && (
-                <>
-                  <View style={[styles.row, styles.rowBorder]}>
-                    <View style={styles.instanceMain}>
-                      <Text style={styles.rowText}>Vegetables a day</Text>
-                      <Text style={styles.instanceMeta}>
-                        {`Servings of 80 g, across ${eating.produce.days} ${eating.produce.days === 1 ? 'day' : 'days'}`
-                          + (eating.produce.daysLeftOut > 0
-                            ? `. ${eating.produce.daysLeftOut} ${eating.produce.daysLeftOut === 1 ? 'day was' : 'days were'} left out because some entries could not be measured.`
-                            : '')}
-                      </Text>
-                    </View>
-                    <Text style={styles.cookValue}>{`about ${formatServings(eating.produce.vegetable)}`}</Text>
+              {eating.produce !== null && [
+                <View key="vegetables" style={styles.row}>
+                  <View style={styles.instanceMain}>
+                    <Text style={styles.rowText}>Vegetables a day</Text>
+                    <Text style={styles.instanceMeta}>
+                      {`Servings of 80 g, across ${eating.produce.days} ${eating.produce.days === 1 ? 'day' : 'days'}`
+                        + (eating.produce.daysLeftOut > 0
+                          ? `. ${eating.produce.daysLeftOut} ${eating.produce.daysLeftOut === 1 ? 'day was' : 'days were'} left out because some entries could not be measured.`
+                          : '')}
+                    </Text>
                   </View>
-                  <View style={[styles.row, styles.rowBorder]}>
-                    <Text style={styles.rowText}>Fruit a day</Text>
-                    <Text style={styles.cookValue}>{`about ${formatServings(eating.produce.fruit)}`}</Text>
+                  <Text style={styles.cookValue}>{`about ${formatServings(eating.produce.vegetable)}`}</Text>
+                </View>,
+                <View key="fruit" style={styles.row}>
+                  <Text style={styles.rowText}>Fruit a day</Text>
+                  <Text style={styles.cookValue}>{`about ${formatServings(eating.produce.fruit)}`}</Text>
+                </View>,
+                // The same neutral bar as the Food log's: the average
+                // day against the fixed 5 a day, no status colour.
+                <View key="both" style={[styles.row, { flexDirection: 'column', alignItems: 'stretch', gap: spacing.xs }]}>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                    <Text style={styles.rowText}>{`${DAILY_PRODUCE_SERVINGS} a day`}</Text>
+                    <Text style={styles.cookValue}>
+                      {`about ${formatServings(eating.produce.vegetable + eating.produce.fruit)} of ${DAILY_PRODUCE_SERVINGS}`}
+                    </Text>
                   </View>
-                  {/* The same neutral bar as the Food log's: the average
-                      day against the fixed 5 a day, no status colour. */}
-                  <View style={[styles.row, { flexDirection: 'column', alignItems: 'stretch', gap: spacing.xs }]}>
-                    <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                      <Text style={styles.rowText}>{`${DAILY_PRODUCE_SERVINGS} a day`}</Text>
-                      <Text style={styles.cookValue}>
-                        {`about ${formatServings(eating.produce.vegetable + eating.produce.fruit)} of ${DAILY_PRODUCE_SERVINGS}`}
-                      </Text>
-                    </View>
-                    <ProgressBar
-                      progress={dailyProduceProgress(eating.produce.vegetable, eating.produce.fruit)}
-                      height={4}
-                      trackColor={colors.separator}
-                      accessibilityLabel={`Vegetables and fruit on an average day, about ${formatServings(eating.produce.vegetable + eating.produce.fruit)} of ${DAILY_PRODUCE_SERVINGS} servings`}
-                    />
-                  </View>
-                </>
-              )}
+                  <ProgressBar
+                    progress={dailyProduceProgress(eating.produce.vegetable, eating.produce.fruit)}
+                    height={4}
+                    trackColor={colors.separator}
+                    accessibilityLabel={`Vegetables and fruit on an average day, about ${formatServings(eating.produce.vegetable + eating.produce.fruit)} of ${DAILY_PRODUCE_SERVINGS} servings`}
+                  />
+                </View>,
+              ]}
               {/* One nutrient a day, beside the averages above it. Days that
                   can't speak for it are gaps; see NutrientDayChart. */}
               {chartKey !== null && (
-                <View style={[styles.card, { marginTop: spacing.md, padding: spacing.md, gap: spacing.md }]}>
+                <View style={styles.nutrientChart}>
                   <Text style={styles.rowText}>{`${NUTRIENT_LABEL[chartKey].label} by day`}</Text>
                   <PillGroup options={chartOptions} noun="nutrient" surface="card" />
                   <NutrientDayChart
@@ -1319,7 +1303,7 @@ export function StatsScreen() {
                   />
                 </View>
               )}
-            </View>
+            </CardSection>
             </StaggerIn>
           )}
 
@@ -1332,10 +1316,9 @@ export function StatsScreen() {
           */}
           {hasEating && eating !== null && eating.foods.length > 0 && (
             <StaggerIn index={cookingStagger + 3}>
-            <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Most logged (last {eatingDays} days)</Text>
+            <CardSection title="Most logged" aside={`last ${eatingDays} days`} tone="green">
               {eating.foods.map((food, i) => (
-                <View key={food.key} style={[styles.row, styles.rowBorder]}>
+                <View key={food.key} style={styles.row}>
                   <Text style={styles.rank}>#{i + 1}</Text>
                   <View style={styles.instanceMain}>
                     <Text style={styles.instanceTitle} numberOfLines={1}>{food.label}</Text>
@@ -1363,7 +1346,7 @@ export function StatsScreen() {
                   />
                 </View>
               </View>
-            </View>
+            </CardSection>
             </StaggerIn>
           )}
 
@@ -1374,35 +1357,33 @@ export function StatsScreen() {
           */}
           {workoutStats && (
             <StaggerIn index={workoutStagger}>
-            <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Workouts (last {WORKOUT_STATS_WEEKS} weeks)</Text>
+            <CardSection title="Workouts" aside={`last ${WORKOUT_STATS_WEEKS} weeks`} tone="teal">
               <WorkoutWeeksCard weeks={workoutStats.weeks} />
-            </View>
+            </CardSection>
             </StaggerIn>
           )}
           {workoutStats && workoutStats.muscles.length > 0 && (
             <StaggerIn index={workoutStagger + 1}>
-            <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Sets per muscle this week</Text>
+            <CardSection title="Sets per muscle this week" tone="teal">
               <WorkoutMusclesCard muscles={workoutStats.muscles} allMuscles={workoutStats.allMuscles} />
-            </View>
+            </CardSection>
             </StaggerIn>
           )}
           {workoutStats && workoutStats.records.length > 0 && (
             <StaggerIn index={workoutStagger + 2}>
-            <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Recent personal records</Text>
-              <RecentRecordRows records={workoutStats.records} unit={workoutUnit} />
-            </View>
+            <CardSection title="Recent personal records" tone="teal">
+              {workoutStats.records.map(record => (
+                <RecentRecordRow key={recordRowKey(record)} record={record} unit={workoutUnit} />
+              ))}
+            </CardSection>
             </StaggerIn>
           )}
 
           {frankiStudy !== null && (
             <StaggerIn index={frankiStagger}>
-            <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Flashcards, last 7 days</Text>
+            <CardSection title="Flashcards" aside="last 7 days" tone="rose">
               <FrankiStudyCard week={frankiStudy} />
-            </View>
+            </CardSection>
             </StaggerIn>
           )}
 
@@ -1414,12 +1395,11 @@ export function StatsScreen() {
           */}
           {!!timeTogetherText && (
             <StaggerIn index={peopleStagger}>
-            <View style={styles.section}>
-              <Text style={styles.sectionTitle}>People this year</Text>
+            <CardSection title="People this year" tone="rose">
               <View style={styles.row}>
                 <Text style={styles.rowText}>{timeTogetherText}</Text>
               </View>
-            </View>
+            </CardSection>
             </StaggerIn>
           )}
 
@@ -1431,10 +1411,9 @@ export function StatsScreen() {
           */}
           {hasProjectData && (
             <StaggerIn index={peopleStagger + 1}>
-            <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Projects</Text>
+            <CardSection title="Projects">
               {projectSummary.activeTotal > 0 && (
-                <View style={[styles.row, styles.rowBorder]}>
+                <View style={styles.row}>
                   <Text style={styles.rowText}>
                     {projectSummary.activeDone}/{projectSummary.activeTotal} tasks done across{' '}
                     {projectSummary.activeTracked} active {projectSummary.activeTracked === 1 ? 'project' : 'projects'}
@@ -1442,7 +1421,7 @@ export function StatsScreen() {
                 </View>
               )}
               {projectSummary.finished > 0 && (
-                <View style={[styles.row, projectSummary.typicalDays !== null && styles.rowBorder]}>
+                <View style={styles.row}>
                   <Text style={styles.rowText}>
                     {projectSummary.finished} finished{projectSummary.finishedThisYear > 0
                       ? `, ${projectSummary.finishedThisYear} of them this year`
@@ -1458,18 +1437,17 @@ export function StatsScreen() {
                   </Text>
                 </View>
               )}
-            </View>
+            </CardSection>
             </StaggerIn>
           )}
 
           {projectSummary.recentlyFinished.length > 0 && (
             <StaggerIn index={peopleStagger + 2}>
-            <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Recently finished</Text>
+            <CardSection title="Recently finished">
               {projectSummary.recentlyFinished.map((f, i) => (
                 <TouchableOpacity
                   key={f.project.id}
-                  style={[styles.row, i < projectSummary.recentlyFinished.length - 1 && styles.rowBorder]}
+                  style={styles.row}
                   activeOpacity={interaction.activeOpacity}
                   onPress={() => openProject(f.project.id)}
                   accessibilityRole="button"
@@ -1482,12 +1460,13 @@ export function StatsScreen() {
                   <Ionicons name="chevron-forward" size={iconSize.sm} color={colors.textTertiary} />
                 </TouchableOpacity>
               ))}
-            </View>
+            </CardSection>
             </StaggerIn>
           )}
 
         </WideScroll>
       )}
+      </PageColors>
       <ScrollToTopButton {...scrollTop.buttonProps} />
       <LazySheet open={openTask !== null} warm>
         <TaskEditor visible={openTask !== null} task={openTask} onClose={closeTask} />
@@ -1499,18 +1478,12 @@ export function StatsScreen() {
 
 const makeStyles = (colors: Colors, textScaleFactor = 1) =>
   StyleSheet.create({
-    container: { flex: 1, backgroundColor: colors.bg },
-    scroll: { paddingHorizontal: spacing.md, paddingTop: spacing.md, paddingBottom: 40 },
-    summaryRow: {
-      flexDirection: 'row',
-      gap: spacing.sm,
-      marginBottom: spacing.lg,
-    },
+    container: { flex: 1, backgroundColor: colors.page },
+    summaryRow: { flexDirection: 'row' },
     summaryCard: {
       flex: 1,
-      backgroundColor: colors.bgSecondary,
-      borderRadius: radius.md,
-      padding: spacing.md,
+      paddingVertical: spacing.smd,
+      paddingHorizontal: spacing.xs,
       alignItems: 'center',
       gap: 4,
     },
@@ -1521,14 +1494,8 @@ const makeStyles = (colors: Colors, textScaleFactor = 1) =>
       fontWeight: '500',
       textAlign: 'center',
     },
-    section: { marginBottom: spacing.lg },
-    rangeRow: { marginBottom: spacing.sm },
-    sectionTitle: { ...sectionHead(colors), marginBottom: spacing.sm },
-    card: {
-      backgroundColor: colors.bgSecondary,
-      borderRadius: radius.md,
-      overflow: 'hidden',
-    },
+    rangeRow: { padding: spacing.smd },
+    nutrientChart: { padding: spacing.md, gap: spacing.md },
     chartInner: {
       flexDirection: 'row',
       paddingHorizontal: spacing.sm,
@@ -1611,11 +1578,8 @@ const makeStyles = (colors: Colors, textScaleFactor = 1) =>
       alignItems: 'center',
       minHeight: 48,
       paddingVertical: spacing.smd,
+      paddingHorizontal: spacing.md,
       gap: spacing.smd,
-    },
-    rowBorder: {
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      borderBottomColor: colors.separator,
     },
     // What a chart comes to, under it on its card.
     chartNote: {
@@ -1629,6 +1593,7 @@ const makeStyles = (colors: Colors, textScaleFactor = 1) =>
     // way of tinting a pill to a data-driven colour rather than the accent.
     mismatchRow: {
       paddingVertical: spacing.smd,
+      paddingHorizontal: spacing.md,
       gap: spacing.sm,
       alignItems: 'flex-start',
     },
@@ -1697,6 +1662,7 @@ const makeStyles = (colors: Colors, textScaleFactor = 1) =>
     mixLine: { ...rowMeta(colors) },
     habitRow: {
       paddingVertical: spacing.smd,
+      paddingHorizontal: spacing.md,
       gap: spacing.xs,
     },
     habitTop: {

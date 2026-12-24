@@ -35,9 +35,12 @@ import { SwipeActionButtons } from '../components/SwipeActionButtons';
 import { PaintSelectionProvider, usePaintSelectionRow } from '../components/PaintSelection';
 import { useRowSelection } from '../hooks/useRowSelection';
 import { usePullToSearch } from '../hooks/usePullToSearch';
-import { useColors } from '../theme/ThemeContext';
-import { spacing, font, lineHeight, fontWeight, radius, interaction, iconSize, flattenOverlay, type Colors, textScale } from '../theme';
-import { rowMeta, rowTitle, sectionHead } from '../theme/textStyles';
+import { SectionCardRow } from '../components/SectionCard';
+import { SectionHeading } from '../components/SectionHeading';
+import { PageColors, useCardColors, useColors } from '../theme/ThemeContext';
+import { spacing, font, lineHeight, fontWeight, radius, interaction, iconSize, sectionCard, flattenOverlay, type Colors, textScale } from '../theme';
+import { rowMeta, rowTitle } from '../theme/textStyles';
+import { MIDDLE_ROW, cardEdgesByKey } from '../utils/sectionCards';
 import { haptics } from '../utils/haptics';
 import { animateLayout } from '../utils/layoutAnimation';
 import {
@@ -48,9 +51,11 @@ import { getCurrentDayStart } from '../utils/dateUtils';
 import { anyoneHasLocation } from '../utils/peopleLocations';
 import { openExternalUrl } from '../utils/openExternalUrl';
 import {
+  peopleSectionColorOf,
   peopleSections,
   personContactActions,
   type PersonContactKind,
+  type PeopleSection,
 } from '../utils/peopleList';
 import { BUTTON_LABEL } from '../copy/shared';
 import { LazySheet } from '../components/LazySheet';
@@ -99,7 +104,9 @@ export function PeopleScreen() {
   const colors = useColors();
   // This screen's own settings, from a gear in its header. See SCREEN_SETTINGS.
   const screenSettings = useScreenSettings('People', 'People settings');
+  const cardColors = useCardColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
+  const rowStyles = useMemo(() => makeRowStyles(cardColors), [cardColors]);
 
   const people = usePersonStore(useShallow(s => s.people));
   const createPerson = usePersonStore(s => s.createPerson);
@@ -157,14 +164,16 @@ export function PeopleScreen() {
     }
     const sections = peopleSections(filtered, displayNameOf);
     const rows: ListRow[] = [];
-    sections.forEach((section, i) => {
-      if (sections.length > 1) {
-        rows.push({ key: `heading-${section.kind}`, heading: section.title, first: i === 0 });
-      }
+    sections.forEach(section => {
+      if (sections.length > 1) rows.push({ key: `heading-${section.kind}`, section });
       section.people.forEach(person => rows.push({ key: person.id, person }));
     });
     return { visiblePeople: sections.flatMap(s => s.people), listRows: rows };
   }, [people, showArchived, handOrder]);
+  const edges = useMemo(
+    () => cardEdgesByKey(listRows, row => row.key, row => ('section' in row ? 'heading' : 'row')),
+    [listRows],
+  );
 
   // One handler for every row, like openPerson. Call, Text and Email are an
   // attempt to reach somebody, so they stamp a pending reach-out before the
@@ -311,6 +320,7 @@ export function PeopleScreen() {
         ], screenSettings.action)}
       />
       <ScreenSettingsSheet {...screenSettings.sheet} />
+      <PageColors>
       <HubPills hub="organize" active="People" />
 
       {visiblePeople.length === 0 ? (
@@ -347,7 +357,6 @@ export function PeopleScreen() {
             data={listRows}
             keyExtractor={row => row.key}
             scrollToTop={{ bottom: floatBottom }}
-            contentContainerStyle={styles.list}
             // A paint gesture owns the touch for its duration — see the note in
             // PaintSelectionProvider on why the list can't be allowed to scroll
             // out from under it.
@@ -366,15 +375,9 @@ export function PeopleScreen() {
             // lift itself is fired by ReorderableList.
             onReorder={reordered => reorderPeople(reordered.flatMap(row => ('person' in row ? [row.person.id] : [])))}
             renderItem={({ item: row, drag, isActive }) => {
-              if ('heading' in row) {
-                return (
-                  <Text
-                    style={[styles.sectionHeading, row.first && styles.sectionHeadingFirst]}
-                    accessibilityRole="header"
-                  >
-                    {row.heading}
-                  </Text>
-                );
+              if ('section' in row) {
+                const { kind, title, people: filed } = row.section;
+                return <SectionHeading title={title} tone={peopleSectionColorOf(kind)} count={filed.length} />;
               }
               const person = row.person;
               const name = displayNameOf(person);
@@ -400,6 +403,7 @@ export function PeopleScreen() {
                 <FabDropZone
                   zone={isActive || !handOrder ? null : { kind: 'task', key: person.id, category: null }}
                 >
+                <SectionCardRow {...(edges.get(row.key) ?? MIDDLE_ROW)} lifted={isActive} lineInset={ROW_TEXT_INSET}>
                 <PersonRow
                   person={person}
                   name={name}
@@ -414,9 +418,10 @@ export function PeopleScreen() {
                   canDrag={canDrag}
                   onToggleSelect={toggleSelection}
                   onSwipeSelect={enterSelectionMode}
-                  styles={styles}
-                  colors={colors}
+                  styles={rowStyles}
+                  colors={cardColors}
                 />
+                </SectionCardRow>
                 </FabDropZone>
               );
             }}
@@ -424,6 +429,7 @@ export function PeopleScreen() {
           </FabDropZoneProvider>
         </PaintSelectionProvider>
       )}
+      </PageColors>
 
       {!showArchived && !selectionMode && (
         <AddPersonFabWithDropLabel
@@ -520,7 +526,7 @@ export function PeopleScreen() {
 /** One drawn row: a person, or the heading over a kind's section. */
 type ListRow =
   | { key: string; person: Person }
-  | { key: string; heading: string; first: boolean };
+  | { key: string; section: PeopleSection };
 
 interface PersonRowProps {
   person: Person;
@@ -542,7 +548,7 @@ interface PersonRowProps {
   canDrag: boolean;
   onToggleSelect: (personId: string) => void;
   onSwipeSelect: (personId: string) => void;
-  styles: ReturnType<typeof makeStyles>;
+  styles: ReturnType<typeof makeRowStyles>;
   colors: Colors;
 }
 
@@ -556,6 +562,8 @@ const PersonRow = React.memo(function PersonRow({
   onPress, onReach, onLongPress, canDrag, onToggleSelect, onSwipeSelect, styles, colors,
 }: PersonRowProps) {
   const paintRef = usePaintSelectionRow(person.id);
+  // By what they are, so a pinned business still looks like one.
+  const avatar = colors.sections[peopleSectionColorOf(person.kind)];
   const press = () => onPress(person.id);
   const toggleSelect = () => onToggleSelect(person.id);
   // Only the ones this person has details for, and none while selecting, when
@@ -589,8 +597,8 @@ const PersonRow = React.memo(function PersonRow({
           accessibilityLabel={spokenMeta ? `${name}. ${spokenMeta}` : name}
           accessibilityHint={selectionMode || !canDrag ? undefined : 'Long press to reorder'}
         >
-          <View style={[styles.avatar, { backgroundColor: colors.accentSubtle }]}>
-            <Text maxFontSizeMultiplier={textScale.badge} style={styles.avatarText}>{name.slice(0, 1).toUpperCase()}</Text>
+          <View style={[styles.avatar, { backgroundColor: avatar.tint }]}>
+            <Text maxFontSizeMultiplier={textScale.badge} style={[styles.avatarText, { color: avatar.ink }]}>{name.slice(0, 1).toUpperCase()}</Text>
           </View>
           <View style={styles.info}>
             <Text style={styles.name} numberOfLines={1}>{name}</Text>
@@ -644,17 +652,25 @@ const PersonRow = React.memo(function PersonRow({
 });
 
 const makeStyles = (colors: Colors) => StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.bg },
-  list: { paddingTop: spacing.xs },
+  container: { flex: 1, backgroundColor: colors.page },
   reorderNote: {
-    marginHorizontal: spacing.md, marginTop: spacing.md,
+    marginHorizontal: spacing.md, marginTop: spacing.smd,
     color: colors.textSecondary, fontSize: font.sm, lineHeight: lineHeight.sm,
   },
   dropSlot: {
-    marginHorizontal: spacing.md,
-    borderRadius: radius.md,
+    marginHorizontal: sectionCard.inset,
+    borderWidth: spacing.xs,
+    borderColor: colors.card,
     backgroundColor: colors.bgTertiary,
   },
+});
+
+const AVATAR = 36;
+/** Where a name starts, which is where the hairline between two rows does. */
+const ROW_TEXT_INSET = spacing.md + AVATAR + spacing.md;
+
+/** What is inside a section's card, from `useCardColors`. */
+const makeRowStyles = (colors: Colors) => StyleSheet.create({
   // Flush, so it slides over the swipe panel rather than beside it.
   row: {
     backgroundColor: colors.bg,
@@ -664,20 +680,13 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   // Lined up under the name: the avatar's width plus the gap after it.
   contactRow: {
     flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm,
-    marginLeft: 36 + spacing.md, marginTop: spacing.smd,
+    marginLeft: AVATAR + spacing.md, marginTop: spacing.smd,
   },
   contactButton: {
     width: 36, height: 36, borderRadius: radius.full,
     alignItems: 'center', justifyContent: 'center',
     backgroundColor: colors.accentSubtle,
   },
-  sectionHeading: {
-    ...sectionHead(colors),
-    paddingHorizontal: spacing.md,
-    marginTop: spacing.md,
-    marginBottom: spacing.xs,
-  },
-  sectionHeadingFirst: { marginTop: spacing.xs },
   rowActive: { backgroundColor: colors.bgTertiary },
   // Opaque, not `colors.accentSubtle` directly: this can be applied the
   // instant a swipe-select commits, while SwipeableRow's own panel is still
@@ -686,10 +695,10 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   rowSelected: { backgroundColor: flattenOverlay(colors.accentSubtle, colors.bg) },
   rowBody: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.md, minWidth: 0 },
   avatar: {
-    width: 36, height: 36, borderRadius: radius.full,
+    width: AVATAR, height: AVATAR, borderRadius: radius.full,
     alignItems: 'center', justifyContent: 'center',
   },
-  avatarText: { color: colors.accent, fontSize: font.md, fontWeight: fontWeight.semibold },
+  avatarText: { fontSize: font.md, fontWeight: fontWeight.semibold },
   info: { flex: 1 },
   name: { ...rowTitle(colors) },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: spacing.xxs },

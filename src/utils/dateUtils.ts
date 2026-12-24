@@ -321,6 +321,28 @@ export function formatScheduledDate(iso: string, dayResetTime?: string): string 
 }
 
 /**
+ * A day's heading in a list of what has happened: its name, and its date to go beside it.
+ *
+ * `formatGroupHeader` is the Later list's and reads forwards ("Tomorrow"), so this is
+ * its mirror rather than a reuse. Every day keeps its own date however far back it is,
+ * since a month's heading would hide which day each thing happened on.
+ */
+export function pastDayHeading(
+  dayKey: string,
+  now: Date = new Date(),
+  dayResetTime?: string,
+): { title: string; date: string; isToday: boolean } {
+  const day = dayKeyToDate(dayKey);
+  const today = getDayStart(now, dayResetTime);
+  const daysAgo = differenceInCalendarDays(today, day);
+  return {
+    title: daysAgo <= 0 ? 'Today' : daysAgo === 1 ? 'Yesterday' : format(day, 'EEEE'),
+    date: format(day, day.getFullYear() === today.getFullYear() ? 'MMM d' : 'MMM d, yyyy'),
+    isToday: daysAgo <= 0,
+  };
+}
+
+/**
  * A date that can actually be missed — `Task.deadline` and `Project.deadline`,
  * which is why they share a name. This is the only formatter that says
  * "overdue", and it is never correct on a `dueDate`; use formatScheduledDate

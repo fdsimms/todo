@@ -1,4 +1,4 @@
-import { PINNED_COLOR, SECTION_COLORS, aisleColorOf, categoryColorByName, categoryColorOf, colorFromKey, isSectionColor, mealTypeColorOf, projectCategoryColorOf, projectColorOf, routineGroupColorOf } from '../utils/sectionColor';
+import { PINNED_COLOR, SECTION_COLORS, aisleColorOf, categoryColorByName, categoryColorOf, colorFromKey, isSectionColor, mealTypeColorOf, projectCategoryColorOf, projectColorOf, routineGroupColorOf, templateCategoryColorOf } from '../utils/sectionColor';
 import { DEFAULT_AISLES, OTHER_AISLE } from '../utils/groceryAisles';
 import { RECIPE_MEAL_TYPES } from '../types';
 import type { Category } from '../types';
@@ -26,6 +26,10 @@ describe('categoryColorOf', () => {
   it('has a color for a place no reorder has written (0, a negative, a fraction)', () => {
     [0, -3, 1.5].forEach(place => expect(isSectionColor(categoryColorOf(category('c', place)))).toBe(true));
   });
+});
+
+it('gives template categories the colors in the order they were made', () => {
+  expect([1, 2, 3].map(sortOrder => templateCategoryColorOf({ sortOrder }))).toEqual(SECTION_COLORS.slice(0, 3));
 });
 
 describe('projectCategoryColorOf', () => {

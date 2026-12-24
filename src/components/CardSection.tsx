@@ -9,6 +9,8 @@ interface Props {
   /** The heading on the strip. Leave it out for a card with nothing to say above its rows. */
   title?: string;
   tone?: SectionTone;
+  /** A word or two right after the heading, on its line: a day's date beside its name. */
+  aside?: string;
   /** What is under the heading, shown at the far end of its line. */
   count?: string | number;
   /** Controls at the far end of the heading, in `colors.sections[tone].ink`. */
@@ -26,11 +28,11 @@ interface Props {
  * A child's own styles have to come from `useCardColors()`, not the screen's
  * `useColors()`, or it is painted in the page's colors in the dark themes.
  */
-export function CardSection({ title, tone = 'gray', count, right, lineInset = spacing.md, children }: Props) {
+export function CardSection({ title, tone = 'gray', aside, count, right, lineInset = spacing.md, children }: Props) {
   const rows = React.Children.toArray(children);
   return (
     <View>
-      {!!title && <SectionHeading title={title} tone={tone} alone={rows.length === 0} count={count} right={right} />}
+      {!!title && <SectionHeading title={title} tone={tone} alone={rows.length === 0} aside={aside} count={count} right={right} />}
       {rows.map((row, i) => (
         // `toArray` gives every element a key, which follows a row when the one above it goes.
         <SectionCardRow

@@ -25,6 +25,8 @@ interface Props {
   count?: string | number;
   /** A word or two right after the title, on its line: a day's date beside its name. */
   aside?: string;
+  /** Cuts a long title short rather than wrapping it, for a list that has to know how tall it is. */
+  oneLine?: boolean;
   /** One line under the title while the section is folded away, standing in for its rows. */
   summary?: string;
   /** Folded away. Leave it out for a section that doesn't fold. */
@@ -38,6 +40,13 @@ interface Props {
   right?: React.ReactNode;
 }
 
+const STRIP_PADDING = { top: spacing.sm, bottom: 7 };
+
+/** How tall a one-line strip is with the gap above it, at a text size (`useTextScale`). */
+export function sectionStripHeight(textScale: number): number {
+  return sectionCard.gap + STRIP_PADDING.top + Math.ceil(lineHeight.xl * textScale) + STRIP_PADDING.bottom;
+}
+
 /**
  * The heading of a section in a list, in the display face. With a `tone` it is the
  * colored top of a section card, which is how Today's four lists draw a category,
@@ -49,7 +58,7 @@ interface Props {
  * already say so and a mark on every heading is noise.
  */
 export const SectionHeading = React.memo(function SectionHeading({
-  title, tone, alone, count, aside, summary, collapsed, onPress, onLongPress, longPressLabel, accessibilityLabel, right,
+  title, tone, alone, count, aside, oneLine, summary, collapsed, onPress, onLongPress, longPressLabel, accessibilityLabel, right,
 }: Props) {
   const colors = useColors();
   const face = useBrandFace('heavy');
@@ -62,8 +71,14 @@ export const SectionHeading = React.memo(function SectionHeading({
   const body = (
     <>
       <View style={styles.line}>
-        <Text style={[styles.title, strip && styles.titleStrip, ink, !!aside && styles.titleBeside, face]} numberOfLines={2}>{title}</Text>
-        {!!aside && <Text style={[styles.aside, ink]}>{aside}</Text>}
+        {aside ? (
+          <View style={[styles.named, oneLine && styles.namedOneLine]}>
+            <Text style={[styles.title, strip && styles.titleStrip, ink, styles.titleBeside, face]} numberOfLines={oneLine ? 1 : 2}>{title}</Text>
+            <Text style={[styles.aside, ink]} numberOfLines={1}>{aside}</Text>
+          </View>
+        ) : (
+          <Text style={[styles.title, strip && styles.titleStrip, ink, face]} numberOfLines={oneLine ? 1 : 2}>{title}</Text>
+        )}
         {count !== undefined && (
           <AnimatedNumber text={String(count)} value={typeof count === 'number' ? count : 0} style={[styles.count, ink]} />
         )}
@@ -117,8 +132,8 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   strip: {
     marginHorizontal: sectionCard.inset,
     marginTop: sectionCard.gap,
-    paddingTop: spacing.sm,
-    paddingBottom: 7,
+    paddingTop: STRIP_PADDING.top,
+    paddingBottom: STRIP_PADDING.bottom,
     borderTopLeftRadius: sectionCard.radius,
     borderTopRightRadius: sectionCard.radius,
     overflow: 'hidden',
@@ -139,7 +154,10 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   titleStrip: { fontSize: font.xl, lineHeight: lineHeight.xl, letterSpacing: font.xl * -0.02 },
   // As wide as its words, so what is beside it sits against them.
   titleBeside: { flexGrow: 0, flexShrink: 1, flexBasis: 'auto' },
-  aside: { flexGrow: 1, color: colors.textSecondary, fontSize: font.md },
+  // The aside goes under the title when a narrow phone or large text leaves no room beside it.
+  named: { flex: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: spacing.smd },
+  namedOneLine: { flexWrap: 'nowrap' },
+  aside: { color: colors.textSecondary, fontSize: font.md },
   count: {
     color: colors.textSecondary,
     fontSize: font.md,

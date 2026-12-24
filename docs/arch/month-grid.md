@@ -82,7 +82,7 @@ completions, which made it read as one more task list. What it does now:
   buckets don't reach.
 - **Five views: Day, 3 Day, Week, Month and Schedule.** Schedule is the two weeks from today as
   one list (`scheduleBlocks` folds each run of empty days into one line; today is always its own
-  section). All five read the same buckets and events, built over `rangeDays`: the month's grid,
+  section). Each day is a section card, so Schedule alone is on `colors.page` (`useCardPage`). All five read the same buckets and events, built over `rangeDays`: the month's grid,
   two days past it (so 3 Day starting on the grid's last cell has its other columns), and in
   Schedule the two weeks from today. Switching to Schedule moves the month to today's, which keeps
   that range short. Week was once dropped for Schedule and came back as a time grid, which shows

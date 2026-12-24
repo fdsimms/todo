@@ -102,6 +102,11 @@ describe('the tip content itself', () => {
     }
   });
 
+  // The areas are drawn as cards one after another, so two of a color would run together.
+  it('gives no two areas in a row the same heading color', () => {
+    TIP_AREAS.slice(1).forEach((area, i) => expect(area.color).not.toBe(TIP_AREAS[i].color));
+  });
+
   // Both surfaces render `tip.icon` straight into an <Ionicons name>, and a
   // name that isn't in the font renders as nothing at all — an invisible
   // failure that no amount of looking at the other tips would catch.

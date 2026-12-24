@@ -1,4 +1,4 @@
-import type { Category, ProjectCategory, RecipeMealType, SectionColor } from '../types';
+import type { Category, ProjectCategory, RecipeMealType, SectionColor, TemplateCategory } from '../types';
 import { DEFAULT_AISLES, OTHER_AISLE } from './groceryAisles';
 
 /** Pinned's own heading. */
@@ -45,6 +45,11 @@ export function projectCategoryColorOf(category: Pick<ProjectCategory, 'color' |
   if (isSectionColor(category.color)) return category.color;
   const count = SECTION_COLORS.length;
   return SECTION_COLORS[(((Math.round(category.sortOrder) - 1) % count) + count) % count];
+}
+
+/** `categoryColorOf` for a template category. Those are never reordered, so its place, and its color, can't change. */
+export function templateCategoryColorOf(category: Pick<TemplateCategory, 'sortOrder'>): SectionColor {
+  return categoryColorOf({ sortOrder: category.sortOrder });
 }
 
 /** `categoryColorOf` by name; null for a name with no category behind it, which is drawn gray. */

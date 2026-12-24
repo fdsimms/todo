@@ -17,15 +17,14 @@ import {
   TouchableOpacity,
   StyleSheet,
   Platform,
+  type StyleProp,
+  type ViewStyle,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
 import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { ActiveFilterPill } from '../components/ActiveFilterPill';
-import { format } from 'date-fns/format';
-import { isSameDay } from 'date-fns/isSameDay';
-import { addDays } from 'date-fns/addDays';
 import { useTaskStore } from '../store/useTaskStore';
 import { useCategoryStore } from '../store/useCategoryStore';
 import { TaskEditor, type TaskDraft } from '../components/TaskEditor';
@@ -59,16 +58,18 @@ import { useTaskSelection } from '../hooks/useTaskSelection';
 import { useDebouncedValue } from '../hooks/useDebouncedValue';
 import { useSheetSubject } from '../hooks/useSheetSubject';
 import { useTextScale } from '../hooks/useTextScale';
-import { useColors } from '../theme/ThemeContext';
-import { spacing, font, fontWeight, lineHeight, radius, iconSize, border, checkboxRadius, animation, interaction, flattenOverlay, type Colors } from '../theme';
-import { sectionHead } from '../theme/textStyles';
+import { SectionCardRow } from '../components/SectionCard';
+import { SectionHeading, sectionStripHeight } from '../components/SectionHeading';
+import { PageColors, useCardColors, useColors } from '../theme/ThemeContext';
+import { spacing, font, fontWeight, lineHeight, radius, iconSize, border, checkboxRadius, animation, interaction, flattenOverlay, sectionCard, type Colors } from '../theme';
+import { rowEdges } from '../utils/sectionCards';
 import { haptics } from '../utils/haptics';
 import { confirmDelete } from '../utils/confirmDelete';
 import { animateLayout } from '../utils/layoutAnimation';
 import { fuzzySearch } from '../utils/fuzzySearch';
 import { tagColor } from '../utils/tagColor';
 import { formatDuration } from '../utils/effort';
-import { dayKeyToDate, formatTimeOfDay, getDayStart, getLogicalDayKey, getLogicalToday } from '../utils/dateUtils';
+import { formatTimeOfDay, getDayStart, getLogicalDayKey, getLogicalToday, pastDayHeading } from '../utils/dateUtils';
 import { cookingWindow } from '../utils/cookingStats';
 import {
   filterKitchenEvents,
@@ -99,17 +100,16 @@ import { usePullToSearch } from '../hooks/usePullToSearch';
 import { explainLockedDelete } from '../utils/lockedDelete';
 import { HoverTouchable } from '../components/HoverTouchable';
 
-interface LogbookSection {
+/** One day of either lens: its heading (`pastDayHeading`) and what happened on it. */
+interface DaySection<Row = unknown> {
   title: string;
+  date: string;
+  isToday: boolean;
   dateKey: string;
-  data: Task[];
+  data: Row[];
 }
-
-interface KitchenSection {
-  title: string;
-  dateKey: string;
-  data: KitchenEvent[];
-}
+type LogbookSection = DaySection<Task>;
+type KitchenSection = DaySection<KitchenEvent>;
 
 /**
  * The two things the Logbook is a history *of*.
@@ -199,30 +199,35 @@ const SEARCH_DEBOUNCE_MS = 180;
 // (React Native scales a Text's `lineHeight` along with its font, up to the cap
 // in `textScale`), and the padding around them doesn't. So the two heights are
 // worked out from the scale (`useTextScale`), once, and the same numbers go to
-// both the styles and `getItemLayout`, which is what keeps them exact. At the
-// default text size they come out at 56 and 44, as they always were.
+// both the styles and `getItemLayout`, which is what keeps them exact. A row
+// also carries its piece of the day's card, the hairline over it or the card's
+// foot, which `getItemLayout` adds from the same `rowEdges` that draws it.
 function logbookMetrics(scale: number) {
   const metaLine = Math.ceil(lineHeight.xs * scale);
   const titleLine = Math.ceil(lineHeight.md * scale);
   return {
     metaLine,
     rowHeight: spacing.sm * 2 + titleLine + 2 + metaLine,
-    dayHeaderHeight: spacing.lg + metaLine + spacing.xs,
+    dayHeaderHeight: sectionStripHeight(scale),
   };
 }
 
-/**
- * Takes the day *key* rather than the instant it came from, so both lenses can
- * share it. The cooking lens has no instant to hand over for a cooked meal —
- * `MealPlanEntry.date` is already a calendar day (see `kitchenEvents`) — and
- * the task lens has already computed this key to group by.
- */
-function formatDayHeader(dayKey: string, dayResetTime?: string): string {
-  const d = dayKeyToDate(dayKey);
-  const today = getDayStart(new Date(), dayResetTime);
-  if (isSameDay(d, today)) return 'Today';
-  if (isSameDay(d, addDays(today, -1))) return 'Yesterday';
-  return format(d, 'EEEE, MMMM d');
+/** Where a row's title starts, which is where the hairline between two rows does. */
+const ROW_TEXT_INSET = spacing.md + CHECKBOX_SIZE + spacing.sm;
+
+/** A day's strip, in either lens: gold for today, gray for one gone by. */
+function DayHeading({ section, style }: { section: DaySection; style: StyleProp<ViewStyle> }) {
+  return (
+    <View style={style}>
+      <SectionHeading
+        title={section.title}
+        aside={section.date}
+        tone={section.isToday ? 'gold' : 'gray'}
+        count={section.data.length}
+        oneLine
+      />
+    </View>
+  );
 }
 
 function formatTime(iso: string): string {
@@ -250,11 +255,12 @@ export function LogbookScreen() {
   );
   const dayResetTime = useSettingsStore(s => s.dayResetTime);
   const colors = useColors();
+  const cardColors = useCardColors();
   // This screen's own settings, from a gear in its header. See SCREEN_SETTINGS.
   const screenSettings = useScreenSettings('Logbook', 'Logbook settings');
   const textScaleFactor = useTextScale();
   const metrics = useMemo(() => logbookMetrics(textScaleFactor), [textScaleFactor]);
-  const styles = useMemo(() => makeStyles(colors, metrics), [colors, metrics]);
+  const styles = useMemo(() => makeStyles(cardColors, metrics), [cardColors, metrics]);
 
   // Read at the point of use rather than latched, like StatsScreen's cooking
   // section: putting the kitchen away takes this lens with it, and turning it
@@ -514,7 +520,7 @@ export function LogbookScreen() {
     });
 
     return Array.from(grouped.entries()).map(([dateKey, data]) => ({
-      title: formatDayHeader(dateKey, dayResetTime),
+      ...pastDayHeading(dateKey, new Date(), dayResetTime),
       dateKey,
       data,
     }));
@@ -523,7 +529,7 @@ export function LogbookScreen() {
   const kitchenSections = useMemo(
     (): KitchenSection[] =>
       kitchenHistoryDays(filteredEvents).map(day => ({
-        title: formatDayHeader(day.dayKey, dayResetTime),
+        ...pastDayHeading(day.dayKey, new Date(), dayResetTime),
         dateKey: day.dayKey,
         data: day.events,
       })),
@@ -539,7 +545,10 @@ export function LogbookScreen() {
       sectionListCellLayout(
         (activeLens === 'cooking' ? kitchenSections : sections).map(s => s.data.length),
         metrics.dayHeaderHeight,
-        metrics.rowHeight
+        (index, count) => {
+          const { line, last } = rowEdges(index, count, true);
+          return metrics.rowHeight + (line ? border.hairline : 0) + (last ? sectionCard.foot : 0);
+        },
       ),
     [activeLens, sections, kitchenSections, metrics]
   );
@@ -628,6 +637,7 @@ export function LogbookScreen() {
         ], screenSettings.action)}
       />
       <ScreenSettingsSheet {...screenSettings.sheet} />
+      <PageColors>
       <HubPills hub="history" active="Logbook" />
 
       {kitchenEnabled && (
@@ -736,18 +746,17 @@ export function LogbookScreen() {
               : [styles.listContent, { paddingBottom: basePadding }]
           }
           renderSectionHeader={({ section }) => (
-            <View style={styles.sectionHeader}>
-              <Text style={styles.sectionHeaderText}>{section.title}</Text>
-              <Text style={styles.sectionHeaderCount}>{section.data.length}</Text>
-            </View>
+            <DayHeading section={section} style={styles.sectionHeader} />
           )}
-          renderItem={({ item }) => (
-            <KitchenRow
-              event={item}
-              styles={styles}
-              colors={colors}
-              onOpenRecipe={openRecipe}
-            />
+          renderItem={({ item, index, section }) => (
+            <SectionCardRow {...rowEdges(index, section.data.length, true)} lineInset={ROW_TEXT_INSET}>
+              <KitchenRow
+                event={item}
+                styles={styles}
+                colors={cardColors}
+                onOpenRecipe={openRecipe}
+              />
+            </SectionCardRow>
           )}
           // Named where the list stops, because it does stop and nothing else
           // on screen says why. Both horizons, not the longer one: a leftover
@@ -803,14 +812,12 @@ export function LogbookScreen() {
               ]
         }
         renderSectionHeader={({ section }) => (
-          <View style={styles.sectionHeader}>
-            <Text style={styles.sectionHeaderText}>{section.title}</Text>
-            <Text style={styles.sectionHeaderCount}>{section.data.length}</Text>
-          </View>
+          <DayHeading section={section} style={styles.sectionHeader} />
         )}
-        renderItem={({ item }) => {
+        renderItem={({ item, index, section }) => {
           const categoryEmoji = item.category ? getCategoryByName(item.category)?.emoji : null;
           return (
+            <SectionCardRow {...rowEdges(index, section.data.length, true)} lineInset={ROW_TEXT_INSET}>
             <LogbookRow
               task={item}
               categoryLabel={
@@ -829,6 +836,7 @@ export function LogbookScreen() {
               onUncomplete={reopenWithExplanation}
               onOpenMenu={openMenu}
             />
+            </SectionCardRow>
           );
         }}
         ListEmptyComponent={
@@ -850,6 +858,7 @@ export function LogbookScreen() {
       />
       </PaintSelectionProvider>
       )}
+      </PageColors>
 
       {selectionMode && (
         <SimpleBulkBar
@@ -1057,9 +1066,8 @@ const LogbookRow = React.memo(function LogbookRow({
   return (
     // Swipe right to move when it was completed — the same "when" slot tasks
     // use for rescheduling; swipe left to start bulk editing with this row
-    // picked, exactly as it does on Today. Square corners: these rows are
-    // deliberately flat and full-bleed (see styles.row), so the panel
-    // shouldn't be rounded like a card.
+    // picked, exactly as it does on Today. Square corners: the day's card has
+    // the round ones, and the panel fills its row.
     <SwipeableRow
       style={styles.rowSwipe}
       enabled={!selectionMode}
@@ -1356,50 +1364,38 @@ const KitchenRow = React.memo(function KitchenRow({
 // readable without opening the sheet. Tapping anywhere on it clears it.
 
 const makeStyles = (colors: Colors, metrics: ReturnType<typeof logbookMetrics>) => StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.bg },
+  container: { flex: 1, backgroundColor: colors.page },
   searchBar: {
-    marginHorizontal: spacing.md,
+    marginHorizontal: sectionCard.inset,
     marginTop: spacing.sm,
-    marginBottom: spacing.sm,
   },
-  // Just the inset for the track; the control draws itself. `spacing.sm` under
-  // it rather than nothing, so the search field below doesn't butt against it
-  // — the stacked-block rule in CLAUDE.md's design-system section.
+  // Just the inset for the track; the control draws itself. No space under it:
+  // the search field, the filters and a day's card all bring their own above them.
   lensRow: {
-    paddingHorizontal: spacing.md,
+    paddingHorizontal: sectionCard.inset,
     paddingTop: spacing.smd,
-    paddingBottom: spacing.sm,
   },
   filterBarScroll: { flexGrow: 0, flexShrink: 0 },
   filterBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
+    paddingHorizontal: sectionCard.inset,
+    paddingTop: spacing.sm,
     gap: spacing.sm,
   },
+  // The page behind the strip, since iOS keeps the day's heading at the top while
+  // its rows scroll under it. The strip sits at the bottom of the pinned height, so
+  // it always meets the row under it.
   sectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    justifyContent: 'space-between',
     height: metrics.dayHeaderHeight,
-    paddingHorizontal: spacing.md,
-    paddingTop: spacing.lg,
-    paddingBottom: spacing.xs,
-    backgroundColor: colors.bg,
-  },
-  sectionHeaderText: { ...sectionHead(colors) },
-  sectionHeaderCount: {
-    color: colors.textTertiary,
-    fontSize: font.xs,
-    lineHeight: lineHeight.xs,
-    fontWeight: fontWeight.semibold,
+    justifyContent: 'flex-end',
+    backgroundColor: colors.page,
   },
   listContent: {},
   emptyContainer: { flexGrow: 1 },
   rowSwipe: { borderRadius: 0 },
-  // Denser than a TaskItem row, with a rule between entries: a completed entry
-  // isn't draggable or tappable-to-edit like a live task.
+  // Denser than a TaskItem row: a completed entry isn't draggable or
+  // tappable-to-edit like a live task.
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1407,8 +1403,6 @@ const makeStyles = (colors: Colors, metrics: ReturnType<typeof logbookMetrics>) 
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     gap: spacing.sm,
-    borderBottomWidth: border.hairline,
-    borderBottomColor: colors.separator,
   },
   checkCircle: {
     width: CHECKBOX_SIZE,
@@ -1436,15 +1430,12 @@ const makeStyles = (colors: Colors, metrics: ReturnType<typeof logbookMetrics>) 
     backgroundColor: colors.accent,
     borderRadius: 0,
   },
-  // These rows are flat and separator-divided rather than cards, so a selected
-  // one is marked by tinting the whole band instead of the card treatment
-  // TaskItem uses.
+  // A selected row is marked by tinting the whole band of the card it is.
   //
   // Opaque, not a translucent tint directly: this can be applied the instant
   // a swipe-select commits, while SwipeableRow's own panel is still open
   // behind this row mid-close-animation — see the note on `flattenOverlay`.
-  // Flattened against `colors.bg` (not `bgSecondary`) since this row has no
-  // card of its own and rests directly on the screen background.
+  // Flattened against `colors.bg`, which in the card's palette is the card.
   rowSelected: { backgroundColor: flattenOverlay(colors.accentTint + '1A', colors.bg) },
   rowContent: { flex: 1 },
   taskTitle: {
@@ -1531,9 +1522,7 @@ const makeStyles = (colors: Colors, metrics: ReturnType<typeof logbookMetrics>) 
   // The same 20pt box `checkCircle` occupies, so the two lenses' titles start at
   // the same x and the row still lays out to exactly its pinned height — but **bare,
   // with no ring around it**. A bordered circle at that position is this app's
-  // checkbox, and none of these rows can be ticked; drawing one would be the
-  // same affordance lie `styles.row` avoids by staying flat instead of taking
-  // the card treatment. The colour is set per row rather than here, since it's
+  // checkbox, and none of these rows can be ticked. The colour is set per row rather than here, since it's
   // what says which of the three things happened.
   kitchenGlyph: {
     width: CHECKBOX_SIZE,

@@ -14,7 +14,8 @@ fills the window, so the column does not reach it on its own). A page sheet is s
 transparent one is a backdrop with a card on it, so neither is framed.
 
 Only color is drawn past the column. The sides take the page's own (`CARD_PAGE_ROUTES`, for a screen
-whose sections are cards on the darker `colors.page`), or the column reads as a stripe. The header's
+whose sections are cards on the darker `colors.page`, or `useCardPage` for one that is only in some of its
+views, as the Calendar is in Schedule), or the column reads as a stripe. The header's
 would read as a box floating at the top if it stopped at the column's edges. The navigators clip to the column, so `AppFrame` draws the
 rest beside it, down to the height the screen's own header reports (`HeaderField`, `useHeaderBandStore`).
 

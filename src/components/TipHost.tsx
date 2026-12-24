@@ -92,29 +92,23 @@ function ActiveTip({ candidates, todayKey }: { candidates: Tip[]; todayKey: stri
   return <TipCard tip={tip} onDismiss={() => markTipSeen(tip.id)} />;
 }
 
-/**
- * The banner itself. Exported for `TipsScreen`, which draws the same card in
- * its list so a tip looks the same in both places — the whole point of one
- * content module feeding two surfaces is undone if they don't resemble each
- * other.
- *
- * `onDismiss` omitted drops the ✕, which is what the browsable list wants: a
- * tip you went looking for isn't one you're being asked to acknowledge.
- */
-export function TipCard({
-  tip,
-  onDismiss,
-  seen = false,
-}: {
-  tip: Tip;
-  onDismiss?: () => void;
-  /** Draws the card quietly, for a tip already dismissed and merely on file. */
-  seen?: boolean;
-}) {
+/** Opens what a tip is about: a screen, or one entry in Settings. */
+export function useTipLink(tip: Tip): () => void {
+  const navigation = useNavigation<{ navigate: (screen: string) => void }>();
+  return () => {
+    if (!tip.link) return;
+    haptics.tap();
+    if (tip.link.entryId && navigateToSettingsEntry(navigation, tip.link.entryId)) return;
+    navigation.navigate(tip.link.screen);
+  };
+}
+
+/** The banner itself. The Tips screen lists the same tips as rows (`TipRow`). */
+function TipCard({ tip, onDismiss }: { tip: Tip; onDismiss: () => void }) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const inset = useBannerInset();
-  const navigation = useNavigation<{ navigate: (screen: string) => void }>();
+  const openLink = useTipLink(tip);
   const reduceMotion = useReduceMotion();
   const progress = useRef(new Animated.Value(0)).current;
 
@@ -130,23 +124,15 @@ export function TipCard({
     }).start();
   }, [progress, reduceMotion]);
 
-  const handleLink = () => {
-    if (!tip.link) return;
-    haptics.tap();
-    if (tip.link.entryId && navigateToSettingsEntry(navigation, tip.link.entryId)) return;
-    navigation.navigate(tip.link.screen);
-  };
-
   const handleDismiss = () => {
     haptics.tap();
-    onDismiss?.();
+    onDismiss();
   };
 
   return (
     <Animated.View
       style={[
         styles.container,
-        seen && styles.containerSeen,
         {
           marginHorizontal: inset,
           opacity: progress,
@@ -160,25 +146,23 @@ export function TipCard({
         <Ionicons
           name={tip.icon as React.ComponentProps<typeof Ionicons>['name']}
           size={iconSize.sm}
-          color={seen ? colors.textSecondary : colors.accent}
+          color={colors.accent}
           style={styles.icon}
         />
         <Text style={styles.title}>{tip.title}</Text>
-        {onDismiss != null && (
-          <PressableScale
-            style={styles.dismiss}
-            onPress={handleDismiss}
-            accessibilityLabel={`Dismiss tip: ${tip.title}`}
-          >
-            <Ionicons name="close" size={iconSize.sm} color={colors.textSecondary} />
-          </PressableScale>
-        )}
+        <PressableScale
+          style={styles.dismiss}
+          onPress={handleDismiss}
+          accessibilityLabel={`Dismiss tip: ${tip.title}`}
+        >
+          <Ionicons name="close" size={iconSize.sm} color={colors.textSecondary} />
+        </PressableScale>
       </View>
       <Text style={styles.body}>{tip.body}</Text>
       {tip.link != null && (
         <PressableScale
           style={styles.linkButton}
-          onPress={handleLink}
+          onPress={openLink}
           accessibilityLabel={tip.link.label}
         >
           <Text style={styles.linkText}>{tip.link.label}</Text>
@@ -203,10 +187,6 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     paddingRight: spacing.sm,
     borderRadius: radius.lg,
   },
-  // On the Tips screen a dismissed tip is still listed, and sixty accent cards
-  // in a column is a wall. Tinting only the unread ones is what makes "here is
-  // something you haven't read" legible in a list that holds everything.
-  containerSeen: { backgroundColor: colors.bgSecondary },
   headRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   icon: { marginTop: 1 },
   title: { flex: 1, color: colors.text, fontSize: font.md, fontWeight: fontWeight.semibold },

@@ -28,9 +28,12 @@ import { usePullToSearch } from '../hooks/usePullToSearch';
 import { HubPills } from '../components/HubPills';
 import { EmptyState } from '../components/EmptyState';
 import { ActivitySourceSheet } from '../components/ActivitySourceSheet';
-import { useTheme } from '../theme/ThemeContext';
-import { spacing, font, lineHeight, fontWeight, iconSize, radius, interaction, type Colors } from '../theme';
-import { sectionHead } from '../theme/textStyles';
+import { SectionCardRow } from '../components/SectionCard';
+import { SectionHeading } from '../components/SectionHeading';
+import { PageColors, useCardColors, useColors } from '../theme/ThemeContext';
+import { spacing, font, lineHeight, fontWeight, iconSize, radius, interaction, sectionCard, flattenOverlay, type Colors } from '../theme';
+import { rowEdges } from '../utils/sectionCards';
+import { pastDayHeading } from '../utils/dateUtils';
 import { haptics } from '../utils/haptics';
 import { confirmDelete } from '../utils/confirmDelete';
 import { GENERATED_KIND_SPECS } from '../utils/generatedTasks';
@@ -42,7 +45,6 @@ import {
   describeUnattendedEntry,
   filterUnattended,
   hasAgentEntries,
-  unattendedDayLabel,
   unattendedDays,
   unattendedIcon,
   unattendedKinds,
@@ -81,8 +83,10 @@ export function UnattendedLogScreen() {
   const entries = useUnattendedStore(useShallow(s => s.entries));
   const clearAll = useUnattendedStore(s => s.clearAll);
   const dayResetTime = useSettingsStore(s => s.dayResetTime);
-  const { colors } = useTheme();
+  const colors = useColors();
+  const cardColors = useCardColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
+  const rowStyles = useMemo(() => makeRowStyles(cardColors), [cardColors]);
 
   const [kind, setKind] = useState<ActivityFilter>(null);
   const [sourceOpen, setSourceOpen] = useState(false);
@@ -187,7 +191,8 @@ export function UnattendedLogScreen() {
 
   const sections = useMemo(
     () => unattendedDays(filtered, dayResetTime).map(day => ({
-      title: unattendedDayLabel(day.dayKey, new Date(), dayResetTime),
+      key: day.dayKey,
+      ...pastDayHeading(day.dayKey, new Date(), dayResetTime),
       data: day.entries,
     })),
     [filtered, dayResetTime],
@@ -234,6 +239,7 @@ export function UnattendedLogScreen() {
         ], screenSettings.action)}
       />
       <ScreenSettingsSheet {...screenSettings.sheet} />
+      <PageColors>
       <HubPills hub="history" active="UnattendedLog" />
 
       {sourceOptions.length > 1 && (
@@ -270,24 +276,25 @@ export function UnattendedLogScreen() {
         contentContainerStyle={
           sections.length === 0
             ? styles.emptyContainer
-            : [styles.listContent, { paddingBottom: Math.max(tabBarHeight + spacing.xl, scrollTop.clearance) }]
+            : { paddingBottom: Math.max(tabBarHeight + spacing.xl, scrollTop.clearance) }
         }
         renderSectionHeader={({ section }) => (
           <View style={styles.sectionHeader}>
-            <Text style={styles.sectionHeaderText}>{section.title}</Text>
-            <Text style={styles.sectionHeaderCount}>{section.data.length}</Text>
+            <SectionHeading title={section.title} aside={section.date} tone={section.isToday ? 'gold' : 'gray'} count={section.data.length} />
           </View>
         )}
-        renderItem={({ item }) => (
-          <ActivityRow
-            entry={item}
-            readers={item.actor === 'agent' ? readers : null}
-            onRevert={handleRevert}
-            batchCount={batchHeads.get(item.id) ?? 0}
-            onRevertBatch={handleRevertBatch}
-            styles={styles}
-            colors={colors}
-          />
+        renderItem={({ item, index, section }) => (
+          <SectionCardRow {...rowEdges(index, section.data.length, true)} lineInset={ROW_TEXT_INSET}>
+            <ActivityRow
+              entry={item}
+              readers={item.actor === 'agent' ? readers : null}
+              onRevert={handleRevert}
+              batchCount={batchHeads.get(item.id) ?? 0}
+              onRevertBatch={handleRevertBatch}
+              styles={rowStyles}
+              colors={cardColors}
+            />
+          </SectionCardRow>
         )}
         ListFooterComponent={
           sections.length === 0 ? null : (
@@ -314,6 +321,7 @@ export function UnattendedLogScreen() {
           )
         }
       />
+      </PageColors>
       <ScrollToTopButton {...scrollTop.buttonProps} />
       {pullSearch.sheet}
     </View>
@@ -367,7 +375,7 @@ const ActivityRow = React.memo(function ActivityRow({
   /** How many of this request's changes can still be undone, on the request's newest row only; 0 elsewhere. */
   batchCount: number;
   onRevertBatch: (entry: UnattendedEntry, count: number) => void;
-  styles: ReturnType<typeof makeStyles>;
+  styles: ReturnType<typeof makeRowStyles>;
   colors: Colors;
 }) {
   const spec = UNATTENDED_ACTION_SPECS[entry.action];
@@ -431,10 +439,14 @@ const ActivityRow = React.memo(function ActivityRow({
   );
 });
 
+const ROW_ICON = 32;
+/** Where a row's text starts, which is where the hairline between two does. */
+const ROW_TEXT_INSET = spacing.md + ROW_ICON + spacing.smd;
+
 function makeStyles(colors: Colors) {
   return StyleSheet.create({
-    container: { flex: 1, backgroundColor: colors.bg },
-    filter: { paddingHorizontal: spacing.md, paddingVertical: spacing.sm, flexDirection: 'row' },
+    container: { flex: 1, backgroundColor: colors.page },
+    filter: { paddingHorizontal: sectionCard.inset, paddingTop: spacing.smd, flexDirection: 'row' },
     // One trigger in place of a pill per source; the set runs to a dozen or more.
     sourceButton: {
       flexShrink: 1,
@@ -444,37 +456,38 @@ function makeStyles(colors: Colors) {
       minHeight: 36,
       paddingHorizontal: spacing.smd,
       borderRadius: radius.full,
-      backgroundColor: colors.bgSecondary,
+      backgroundColor: colors.card,
     },
-    sourceButtonActive: { backgroundColor: colors.accentSubtle },
+    sourceButtonActive: { backgroundColor: flattenOverlay(colors.accentSubtle, colors.card) },
     sourceText: { flexShrink: 1, color: colors.textSecondary, fontSize: font.sm, fontWeight: fontWeight.medium },
     sourceTextActive: { color: colors.accentText },
-    listContent: { paddingHorizontal: spacing.md },
     emptyContainer: { flexGrow: 1 },
-    sectionHeader: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
+    // The page behind the strip, since iOS keeps the day's heading at the top while
+    // its rows scroll under it, and they would show past the strip's corners.
+    sectionHeader: { backgroundColor: colors.page },
+    footer: {
+      fontSize: font.xs,
+      color: colors.textTertiary,
+      textAlign: 'center',
       paddingTop: spacing.md,
-      paddingBottom: spacing.xs,
-      backgroundColor: colors.bg,
     },
-    sectionHeaderText: { ...sectionHead(colors) },
-    sectionHeaderCount: { fontSize: font.xs, color: colors.textTertiary },
+  });
+}
+
+/** What is inside a day's card, from `useCardColors`. */
+function makeRowStyles(colors: Colors) {
+  return StyleSheet.create({
     row: {
       flexDirection: 'row',
       alignItems: 'center',
-      backgroundColor: colors.bg,
-      borderRadius: radius.md,
       paddingVertical: spacing.smd,
-      paddingHorizontal: spacing.smd,
-      marginBottom: spacing.xs,
+      paddingHorizontal: spacing.md,
       gap: spacing.smd,
     },
     rowIcon: {
-      width: 32,
-      height: 32,
-      borderRadius: 16,
+      width: ROW_ICON,
+      height: ROW_ICON,
+      borderRadius: ROW_ICON / 2,
       alignItems: 'center',
       justifyContent: 'center',
     },
@@ -494,11 +507,5 @@ function makeStyles(colors: Colors) {
       marginTop: spacing.xxs,
     },
     rowTime: { fontSize: font.xs, color: colors.textTertiary },
-    footer: {
-      fontSize: font.xs,
-      color: colors.textTertiary,
-      textAlign: 'center',
-      paddingTop: spacing.md,
-    },
   });
 }
