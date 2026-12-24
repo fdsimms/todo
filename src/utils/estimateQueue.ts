@@ -144,19 +144,11 @@ const SUMMARY_FIGURES: readonly { key: 'calorieKcal' | 'proteinG' | 'carbsG' | '
 ];
 
 /**
- * The headline figures of a ready estimate, in one line, so what a tap would
- * log is on screen before the tap (the rule `EstimatePanel` keeps for its own
- * Log button). A figure the model did not state is left out rather than shown
- * as zero, the rule `FoodNutrition.amounts` states.
- */
-export function summarizeEstimate(estimate: NutritionEstimate): string {
-  const { calories, rest } = splitEstimateSummary(estimate);
-  return [...(calories === null ? [] : [calories]), ...rest].join(', ');
-}
-
-/**
- * `summarizeEstimate` in two pieces, so a card can set the calorie figure apart
- * from the macros. Either is null/empty when the model did not state it.
+ * The headline figures of a ready estimate, so what a tap would log is on screen
+ * before the tap (the rule `EstimatePanel` keeps for its own Log button). The
+ * calories come apart from the macros so a card can set them on their own. A
+ * figure the model did not state is left out rather than shown as zero (null
+ * calories, or missing from `rest`), the rule `FoodNutrition.amounts` states.
  */
 export function splitEstimateSummary(estimate: NutritionEstimate): { calories: string | null; rest: string[] } {
   const figures = SUMMARY_FIGURES.flatMap(({ key, suffix }) => {

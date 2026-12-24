@@ -17,7 +17,6 @@ import {
   hasLoggedSince,
   logsOnDay,
   moodLabel,
-  moodLogSummary,
   ratingOf,
   RATING_MAX,
   renamedContextTags,
@@ -296,25 +295,6 @@ describe('logging since an instant', () => {
   it('counts an entry made exactly at the threshold', () => {
     const entries = [log({ id: 'a', loggedAt: '2026-08-17T18:00:00.000Z' })];
     expect(hasLoggedSince(entries, '2026-08-17T18:00:00.000Z')).toBe(true);
-  });
-});
-
-describe('an entry summary', () => {
-  it('leads with the mood, then names the symptoms', () => {
-    expect(moodLogSummary(log({ mood: 4, symptoms: [{ name: 'Headache', severity: 1 }] })))
-      .toBe('Good. Headache');
-  });
-
-  it('names the context tags after the symptoms', () => {
-    expect(moodLogSummary(log({
-      mood: 4,
-      symptoms: [{ name: 'Headache', severity: 1 }],
-      contextTags: ['Vacation'],
-    }))).toBe('Good. Headache. Vacation');
-  });
-
-  it('falls back to the note for an entry that is only a note', () => {
-    expect(moodLogSummary(log({ mood: null, note: 'Slept badly' }))).toBe('Slept badly');
   });
 });
 
