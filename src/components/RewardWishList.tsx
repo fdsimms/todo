@@ -6,7 +6,7 @@ import { EmptyNote } from './EmptyNote';
 import { useFilterField } from '../hooks/useFilterField';
 import { useColors } from '../theme/ThemeContext';
 import { font, fontWeight, interaction, radius, spacing, type Colors } from '../theme';
-import { rowRun, sheetHead } from '../theme/textStyles';
+import { sheetHead } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { animateLayout } from '../utils/layoutAnimation';
 import { WISH_UNFILED, wishListView } from '../utils/rewardWishList';
@@ -23,7 +23,7 @@ interface Props {
 }
 
 /**
- * The wish list on the Rewards screen: a search field, one chip per category,
+ * The wish list on the Rewards screen, inside its section card: a search field, one chip per category,
  * and the items grouped under their category. A long list stays short by
  * showing a few rows, but searching or choosing a category shows every match,
  * since a capped result list hides the thing you looked for.
@@ -95,10 +95,10 @@ export function RewardWishList({ items, onPrice }: Props) {
       )}
       {view.matches.length === 0 ? (
         <View style={styles.empty}>
-          <EmptyNote icon="search">{searching ? `Nothing in the wish list matches “${filter.query.trim()}”.` : 'Nothing in this category.'}</EmptyNote>
+          <EmptyNote icon="search" style={styles.noteUnderField}>{searching ? `Nothing in the wish list matches “${filter.query.trim()}”.` : 'Nothing in this category.'}</EmptyNote>
         </View>
       ) : (
-        <View style={styles.card}>
+        <View>
           {sections.map((section, s) => (
             <View key={section.name ?? 'all'}>
               {section.name !== null && (
@@ -129,18 +129,19 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   chipOn: { backgroundColor: colors.accentSubtle },
   chipText: { color: colors.textSecondary, fontSize: font.sm },
   chipTextOn: { color: colors.accentText, fontWeight: fontWeight.semibold },
-  card: { ...rowRun() },
   groupHeader: {
     ...sheetHead(colors),
-    paddingHorizontal: spacing.md,
+    marginLeft: spacing.md,
+    paddingRight: spacing.md,
     paddingTop: spacing.smd,
     paddingBottom: spacing.xs,
   },
-  row: { flexDirection: 'row', alignItems: 'center', paddingVertical: spacing.smd, paddingHorizontal: spacing.md, gap: spacing.smd },
+  row: { flexDirection: 'row', alignItems: 'center', paddingVertical: spacing.smd, marginLeft: spacing.md, paddingRight: spacing.md, gap: spacing.smd },
   divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.separator },
   text: { flex: 1 },
   title: { color: colors.text, fontSize: font.md },
   meta: { color: colors.textSecondary, fontSize: font.xs, marginTop: spacing.xxs },
   more: { justifyContent: 'center' },
   empty: { marginHorizontal: spacing.md },
+  noteUnderField: { marginTop: 0 },
 });

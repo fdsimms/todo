@@ -6,6 +6,7 @@ import { ChipFilterSheet } from './ChipFilterSheet';
 import { InlineAction } from './InlineAction';
 import { SegmentedControl, type SegmentOption } from './SegmentedControl';
 import { spacing } from '../theme';
+import { RootColors, useBannerInset } from '../theme/ThemeContext';
 import { haptics } from '../utils/haptics';
 import { animateLayout } from '../utils/layoutAnimation';
 import { equipmentFilterOptions, muscleFilterOptions, type ExerciseFilters } from '../utils/exerciseCatalog';
@@ -56,13 +57,14 @@ export function ExerciseFilterBar({ state, exercises, leading }: {
   leading?: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
+  const paddingHorizontal = useBannerInset();
   const muscleOptions = useMemo(() => muscleFilterOptions(exercises), [exercises]);
   const equipmentOptions = useMemo(() => equipmentFilterOptions(exercises), [exercises]);
   const count = state.muscles.length + state.equipments.length;
 
   return (
     <>
-      <View style={styles.group}>
+      <View style={[styles.group, { paddingHorizontal }]}>
         <SegmentedControl
           options={GROUP_OPTIONS}
           value={state.group}
@@ -71,7 +73,7 @@ export function ExerciseFilterBar({ state, exercises, leading }: {
           surface="page"
         />
       </View>
-      <View style={styles.row}>
+      <View style={[styles.row, { paddingHorizontal }]}>
         {leading}
         <InlineAction
           icon="options-outline"
@@ -82,7 +84,7 @@ export function ExerciseFilterBar({ state, exercises, leading }: {
         />
       </View>
       {count > 0 && (
-        <View style={styles.row}>
+        <View style={[styles.row, { paddingHorizontal }]}>
           {state.muscles.map(m => (
             <ActiveFilterPill key={m} label={MUSCLE_LABELS[m]}
               onRemove={() => { animateLayout(); state.setMuscles(prev => prev.filter(x => x !== m)); }} />
@@ -93,6 +95,7 @@ export function ExerciseFilterBar({ state, exercises, leading }: {
           ))}
         </View>
       )}
+      <RootColors>
       <ChipFilterSheet
         visible={open}
         onClose={() => setOpen(false)}
@@ -115,11 +118,12 @@ export function ExerciseFilterBar({ state, exercises, leading }: {
           },
         ]}
       />
+      </RootColors>
     </>
   );
 }
 
 const styles = StyleSheet.create({
-  group: { paddingHorizontal: spacing.md, marginBottom: spacing.sm },
-  row: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, paddingHorizontal: spacing.md, marginBottom: spacing.sm },
+  group: { marginBottom: spacing.sm },
+  row: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginBottom: spacing.sm },
 });

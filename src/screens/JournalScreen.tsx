@@ -8,12 +8,12 @@ import type { JournalEntry, JournalKind } from '../types';
 import { useJournalStore } from '../store/useJournalStore';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { usePersonStore, displayNameOf } from '../store/usePersonStore';
-import { useColors } from '../theme/ThemeContext';
-import { spacing, radius, font, fontWeight, iconSize, interaction, type Colors } from '../theme';
-import { rowMeta, sectionHead } from '../theme/textStyles';
+import { CardSection } from '../components/CardSection';
+import { PageColors, useCardColors, useColors } from '../theme/ThemeContext';
+import { spacing, radius, font, fontWeight, iconSize, interaction, sectionCard, type Colors } from '../theme';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { haptics } from '../utils/haptics';
-import { dayKeyOf, getCurrentDayStart } from '../utils/dateUtils';
+import { dayKeyOf, getCurrentDayStart, pastDayHeading } from '../utils/dateUtils';
 import {
   JOURNAL_KIND_COPY,
   countWords,
@@ -80,7 +80,7 @@ function EntryMeta({ entry, personName, onTag, styles }: {
   entry: JournalEntry;
   personName: (id: string) => string | null;
   onTag: (tag: string) => void;
-  styles: ReturnType<typeof makeStyles>;
+  styles: ReturnType<typeof makeRowStyles>;
 }) {
   const names = (entry.personIds ?? []).map(personName).filter((n): n is string => n !== null);
   const tags = entry.tags ?? [];
@@ -147,7 +147,9 @@ function JournalLogContent({ kind }: { kind: JournalKind }) {
   const timeToken = useClockTimeToken();
   const pullSearch = usePullToSearch();
   const colors = useColors();
+  const cardColors = useCardColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
+  const rowStyles = useMemo(() => makeRowStyles(cardColors), [cardColors]);
   const insets = useSafeAreaInsets();
   const tabBarHeight = useBottomTabBarHeight();
   const copy = JOURNAL_KIND_COPY[kind];
@@ -330,7 +332,13 @@ function JournalLogContent({ kind }: { kind: JournalKind }) {
     ...(wordGoal === null ? [] : [`${goalDays} reached ${wordGoal.toLocaleString('en-US')} words`]),
   ];
 
-  /** A day's heading: its words, set against the goal when there is one. */
+  /** A day's name with its date beside it, in gold for today. */
+  const dayHeading = (dayKey: string) => {
+    const { title, date, isToday } = pastDayHeading(dayKey);
+    return { title, aside: date, tone: isToday ? 'gold' : 'gray' } as const;
+  };
+
+  /** What else its heading says: its words, set against the goal when there is one. */
   const dayWordsLabel = (dayKey: string): string => {
     const words = wordsByDay.get(dayKey) ?? 0;
     return wordGoal === null
@@ -385,9 +393,9 @@ function JournalLogContent({ kind }: { kind: JournalKind }) {
       <ActionMenu visible={moreOpen} title={copy.title} actions={moreActions} anchor={moreAnchor} onClose={() => setMoreOpen(false)} />
       <ScreenSettingsSheet {...screenSettings.sheet} />
       <JournalWordGoalSheet visible={goalOpen} onClose={() => setGoalOpen(false)} />
-      <HubPills hub={ui.hub} active={route} />
     </>
   );
+  const tabs = <HubPills hub={ui.hub} active={route} />;
 
   const sheet = (
     <>
@@ -423,6 +431,8 @@ function JournalLogContent({ kind }: { kind: JournalKind }) {
     return (
       <View style={[styles.container, { paddingTop: insets.top }]}>
         {header}
+        <PageColors>
+        {tabs}
         <EmptyState
           icon={ui.icon}
           title={copy.emptyTitle}
@@ -431,6 +441,7 @@ function JournalLogContent({ kind }: { kind: JournalKind }) {
           onAction={openNew}
           bottomOffset={tabBarHeight}
         />
+        </PageColors>
         {sheet}
       </View>
     );
@@ -439,6 +450,8 @@ function JournalLogContent({ kind }: { kind: JournalKind }) {
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
       {header}
+      <PageColors>
+      {tabs}
       <SearchField
         field={search}
         placeholder={ui.searchLabel}
@@ -467,71 +480,67 @@ function JournalLogContent({ kind }: { kind: JournalKind }) {
         style={styles.list}
         data={days}
         keyExtractor={day => day.dayKey}
-        contentContainerStyle={[styles.listContent, { paddingBottom: Math.max(tabBarHeight + spacing.xl, scrollTop.clearance) }]}
+        contentContainerStyle={{ paddingBottom: Math.max(tabBarHeight + spacing.xl, scrollTop.clearance) }}
         keyboardShouldPersistTaps="handled"
         ListHeaderComponent={search.query || tagFilter ? null : (
           <>
             {pastYears.length > 0 && (
-              <View>
-                <Text style={styles.dayLabel}>On this day</Text>
-                <View style={styles.card}>
-                  {pastYears.map((past, index) => (
-                    <TouchableOpacity
-                      key={past.dayKey}
-                      style={[styles.entryRow, index === 0 && styles.firstRow]}
-                      activeOpacity={interaction.activeOpacity}
-                      onPress={() => { haptics.tap(); showDay(past.dayKey, false); }}
-                      accessibilityRole="button"
-                      accessibilityLabel={`${past.yearsAgo === 1 ? 'A year ago' : `${past.yearsAgo} years ago`}: ${journalSnippet(past.entries[0].text)}`}
-                    >
-                      <Text style={styles.entryTime}>
-                        {`${past.yearsAgo === 1 ? '1 year ago' : `${past.yearsAgo} years ago`}, ${format(new Date(`${past.dayKey}T12:00:00`), 'MMMM d, yyyy')}`}
-                      </Text>
-                      <Text style={styles.entryText} numberOfLines={3}>{journalSnippet(past.entries[0].text)}</Text>
-                    </TouchableOpacity>
-                  ))}
-                </View>
-              </View>
+              <CardSection title="On this day" tone="purple">
+                {pastYears.map(past => (
+                  <TouchableOpacity
+                    key={past.dayKey}
+                    style={rowStyles.entryRow}
+                    activeOpacity={interaction.activeOpacity}
+                    onPress={() => { haptics.tap(); showDay(past.dayKey, false); }}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${past.yearsAgo === 1 ? 'A year ago' : `${past.yearsAgo} years ago`}: ${journalSnippet(past.entries[0].text)}`}
+                  >
+                    <Text style={rowStyles.entryTime}>
+                      {`${past.yearsAgo === 1 ? '1 year ago' : `${past.yearsAgo} years ago`}, ${format(new Date(`${past.dayKey}T12:00:00`), 'MMMM d, yyyy')}`}
+                    </Text>
+                    <Text style={rowStyles.entryText} numberOfLines={3}>{journalSnippet(past.entries[0].text)}</Text>
+                  </TouchableOpacity>
+                ))}
+              </CardSection>
             )}
             {sealed.length > 0 && (
-              <TouchableOpacity
-                style={[styles.card, styles.sealedCard]}
-                activeOpacity={interaction.activeOpacity}
-                onPress={openSealedEarly}
-                accessibilityRole="button"
-                accessibilityLabel={`${sealedLabel(sealed.length)}. The next opens ${format(new Date(`${sealed[0].openOn}T00:00:00`), 'EEEE, MMMM d, yyyy')}`}
-                accessibilityHint="Offers to open the next one early"
-              >
-                <Ionicons name="lock-closed-outline" size={iconSize.md} color={colors.textSecondary} />
-                <View style={styles.sealedText}>
-                  <Text style={styles.sealedTitle}>{sealedLabel(sealed.length)}</Text>
-                  <Text style={styles.sealedSub}>
-                    {`The next opens ${format(new Date(`${sealed[0].openOn}T00:00:00`), 'EEEE, MMMM d, yyyy')}.`}
-                  </Text>
-                </View>
-              </TouchableOpacity>
+              <CardSection>
+                <TouchableOpacity
+                  style={rowStyles.sealedRow}
+                  activeOpacity={interaction.activeOpacity}
+                  onPress={openSealedEarly}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${sealedLabel(sealed.length)}. The next opens ${format(new Date(`${sealed[0].openOn}T00:00:00`), 'EEEE, MMMM d, yyyy')}`}
+                  accessibilityHint="Offers to open the next one early"
+                >
+                  <Ionicons name="lock-closed-outline" size={iconSize.md} color={colors.textSecondary} />
+                  <View style={rowStyles.sealedText}>
+                    <Text style={rowStyles.sealedTitle}>{sealedLabel(sealed.length)}</Text>
+                    <Text style={rowStyles.sealedSub}>
+                      {`The next opens ${format(new Date(`${sealed[0].openOn}T00:00:00`), 'EEEE, MMMM d, yyyy')}.`}
+                    </Text>
+                  </View>
+                </TouchableOpacity>
+              </CardSection>
             )}
             {opened.length > 0 && (
-              <View>
-                <Text style={styles.dayLabel}>Just opened</Text>
-                <View style={styles.card}>
-                  {opened.map((entry, index) => (
-                    <TouchableOpacity
-                      key={entry.id}
-                      style={[styles.entryRow, index === 0 && styles.firstRow]}
-                      activeOpacity={interaction.activeOpacity}
-                      onPress={() => openEdit(entry)}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Note written on ${format(new Date(`${entry.dayKey}T00:00:00`), 'MMMM d, yyyy')}: ${journalPlainText(entry.text)}`}
-                    >
-                      <Text style={styles.entryTime}>
-                        {`Written ${format(new Date(`${entry.dayKey}T00:00:00`), 'MMMM d, yyyy')}`}
-                      </Text>
-                      <JournalText text={entry.text} textStyle={styles.entryText} />
-                    </TouchableOpacity>
-                  ))}
-                </View>
-              </View>
+              <CardSection title="Just opened" tone="purple">
+                {opened.map(entry => (
+                  <TouchableOpacity
+                    key={entry.id}
+                    style={rowStyles.entryRow}
+                    activeOpacity={interaction.activeOpacity}
+                    onPress={() => openEdit(entry)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Note written on ${format(new Date(`${entry.dayKey}T00:00:00`), 'MMMM d, yyyy')}: ${journalPlainText(entry.text)}`}
+                  >
+                    <Text style={rowStyles.entryTime}>
+                      {`Written ${format(new Date(`${entry.dayKey}T00:00:00`), 'MMMM d, yyyy')}`}
+                    </Text>
+                    <JournalText text={entry.text} textStyle={rowStyles.entryText} />
+                  </TouchableOpacity>
+                ))}
+              </CardSection>
             )}
           </>
         )}
@@ -541,33 +550,32 @@ function JournalLogContent({ kind }: { kind: JournalKind }) {
             : null
         }
         renderItem={({ item: day }) => (
-          <View>
-            <Text style={[styles.dayLabel, styles.dayDate]}>{format(new Date(`${day.dayKey}T00:00:00`), day.dayKey.slice(0, 4) === todayKey.slice(0, 4) ? 'EEEE, MMMM d' : 'EEEE, MMMM d, yyyy')}</Text>
-            <Text style={styles.dayWords}>{dayWordsLabel(day.dayKey)}</Text>
-            <View style={styles.card}>
-              {day.entries.map((entry, index) => (
+          <CardSection {...dayHeading(day.dayKey)} count={dayWordsLabel(day.dayKey)}>
+            <View style={rowStyles.page}>
+              {day.entries.map(entry => (
                 <TouchableOpacity
                   key={entry.id}
-                  style={[styles.entryRow, index === 0 && styles.firstRow]}
+                  style={rowStyles.pageEntry}
                   activeOpacity={interaction.activeOpacity}
                   onPress={() => openEdit(entry)}
                   accessibilityRole="button"
                   accessibilityLabel={`Edit ${copy.one} from ${format(new Date(entry.loggedAt), timeToken)}: ${journalPlainText(entry.text)}`}
                 >
-                  <Text style={styles.entryTime}>{format(new Date(entry.loggedAt), timeToken)}</Text>
-                  <JournalText text={entry.text} textStyle={styles.entryText} />
+                  <Text style={rowStyles.entryTime}>{format(new Date(entry.loggedAt), timeToken)}</Text>
+                  <JournalText text={entry.text} textStyle={rowStyles.entryText} />
                   {(entry.photos ?? []).length > 0 && (
-                    <View style={styles.entryPhotos}>
+                    <View style={rowStyles.entryPhotos}>
                       <JournalPhotoStrip photos={entry.photos ?? []} title={format(new Date(entry.loggedAt), `MMMM d, ${timeToken}`)} size={72} />
                     </View>
                   )}
-                  <EntryMeta entry={entry} personName={personName} onTag={filterByTag} styles={styles} />
+                  <EntryMeta entry={entry} personName={personName} onTag={filterByTag} styles={rowStyles} />
                 </TouchableOpacity>
               ))}
             </View>
-          </View>
+          </CardSection>
         )}
       />
+      </PageColors>
       {sheet}
       <ScrollToTopButton {...scrollTop.buttonProps} />
       {pullSearch.sheet}
@@ -604,6 +612,7 @@ function JournalLogScreen({ kind }: { kind: JournalKind }) {
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
       <ScreenHeader title={copy.title} />
+      <PageColors>
       <HubPills hub={KIND_UI[kind].hub} active={route} />
       <EmptyState
         icon="lock-closed-outline"
@@ -613,6 +622,7 @@ function JournalLogScreen({ kind }: { kind: JournalKind }) {
         onAction={() => { unlock(); }}
         bottomOffset={tabBarHeight}
       />
+      </PageColors>
     </View>
   );
 }
@@ -630,17 +640,9 @@ export function NotesScreen() {
 }
 
 const makeStyles = (colors: Colors) => StyleSheet.create({
-  entryPhotos: { marginTop: spacing.sm },
-  metaRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm, marginTop: spacing.sm },
-  metaText: { color: colors.textSecondary, fontSize: font.xs },
-  tagChip: {
-    backgroundColor: colors.bgTertiary,
-    borderRadius: radius.full,
-    paddingHorizontal: spacing.smd,
-    paddingVertical: spacing.xxs,
-  },
-  tagChipText: { color: colors.text, fontSize: font.xs },
-  activeFilterRow: { paddingHorizontal: spacing.md, paddingBottom: spacing.sm, flexDirection: 'row' },
+  container: { flex: 1, backgroundColor: colors.page },
+  search: { marginHorizontal: sectionCard.inset, marginTop: spacing.sm },
+  activeFilterRow: { paddingHorizontal: sectionCard.inset, paddingTop: spacing.sm, flexDirection: 'row' },
   activeFilter: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -651,29 +653,32 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     paddingVertical: spacing.xsm,
   },
   activeFilterText: { color: colors.onAccent, fontSize: font.sm, fontWeight: fontWeight.semibold },
-  container: { flex: 1, backgroundColor: colors.bg },
-  search: { marginHorizontal: spacing.md, marginTop: spacing.sm, marginBottom: spacing.sm },
   list: { flex: 1 },
-  listContent: { paddingHorizontal: spacing.md },
-  dayLabel: {
-    ...sectionHead(colors),
-    marginTop: spacing.md,
-    marginBottom: spacing.sm,
+  noMatch: {
+    fontSize: font.sm,
+    color: colors.textSecondary,
+    textAlign: 'center',
+    marginTop: spacing.lg,
   },
-  dayDate: { marginBottom: 0 },
-  dayWords: { ...rowMeta(colors), marginBottom: spacing.sm },
+});
+
+/** What is inside a section's card, from `useCardColors`. */
+const makeRowStyles = (colors: Colors) => StyleSheet.create({
+  entryPhotos: { marginTop: spacing.sm },
+  metaRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm, marginTop: spacing.sm },
+  metaText: { color: colors.textSecondary, fontSize: font.xs },
+  tagChip: {
+    backgroundColor: colors.bgTertiary,
+    borderRadius: radius.full,
+    paddingHorizontal: spacing.smd,
+    paddingVertical: spacing.xxs,
+  },
+  tagChipText: { color: colors.text, fontSize: font.xs },
   // One page per day: no rule between snippets, just their times, so a day
   // written in three sittings reads as one entry.
-  card: {
-    backgroundColor: colors.bgSecondary,
-    borderRadius: radius.md,
-    paddingHorizontal: spacing.md,
-    paddingBottom: spacing.md,
-  },
-  firstRow: { paddingTop: spacing.md },
-  entryRow: {
-    paddingTop: spacing.smd,
-  },
+  page: { paddingBottom: spacing.sm },
+  pageEntry: { paddingTop: spacing.smd, paddingHorizontal: spacing.md },
+  entryRow: { paddingVertical: spacing.smd, paddingHorizontal: spacing.md },
   entryTime: {
     fontSize: font.xs,
     color: colors.textSecondary,
@@ -683,20 +688,14 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     fontSize: font.md,
     color: colors.text,
   },
-  sealedCard: {
+  sealedRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.smd,
-    paddingTop: spacing.md,
-    marginTop: spacing.sm,
+    paddingVertical: spacing.smd,
+    paddingHorizontal: spacing.md,
   },
   sealedText: { flex: 1, gap: spacing.xxs },
   sealedTitle: { fontSize: font.md, fontWeight: fontWeight.medium, color: colors.text },
   sealedSub: { fontSize: font.sm, color: colors.textSecondary },
-  noMatch: {
-    fontSize: font.sm,
-    color: colors.textSecondary,
-    textAlign: 'center',
-    marginTop: spacing.lg,
-  },
 });

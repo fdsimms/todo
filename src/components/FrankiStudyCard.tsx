@@ -1,11 +1,11 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useColors } from '../theme/ThemeContext';
-import { font, fontWeight, radius, spacing, type Colors } from '../theme';
+import { font, fontWeight, spacing, type Colors } from '../theme';
 import { describeFrankiWeek, formatStudyMinutes, type FrankiWeek } from '../utils/frankiStudy';
 
 /**
- * The card under Stats' FLASHCARDS heading (the screen draws the heading and
+ * What is inside Stats' Flashcards card (the screen draws the card and
  * the cascade, as it does for every section): minutes studied in Franki on
  * each of the last study days, today in the accent, and the week in a line.
  * The bars are the screen's own completions chart. The figures come from the
@@ -22,7 +22,7 @@ export function FrankiStudyCard({ week }: { week: FrankiWeek }) {
   const max = Math.max(1, ...week.bars.map(b => b.minutes));
   const line = describeFrankiWeek(week);
   return (
-    <View style={styles.card}>
+    <View>
       <View
         style={styles.chartInner}
         accessible
@@ -54,7 +54,6 @@ export function FrankiStudyCard({ week }: { week: FrankiWeek }) {
 }
 
 const makeStyles = (colors: Colors) => StyleSheet.create({
-  card: { backgroundColor: colors.bgSecondary, borderRadius: radius.md, overflow: 'hidden' },
   chartInner: { flexDirection: 'row', paddingHorizontal: spacing.sm, paddingVertical: spacing.sm },
   chartCol: { flex: 1, alignItems: 'center' },
   barCount: { minHeight: 16, color: colors.textTertiary, fontSize: font.xs, textAlign: 'center' },

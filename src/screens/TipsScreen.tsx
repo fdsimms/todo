@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { FlatList, StyleSheet, Text, View, Alert } from 'react-native';
+import { FlatList, StyleSheet, View, Alert } from 'react-native';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useShallow } from 'zustand/react/shallow';
@@ -8,13 +8,15 @@ import { ScreenSettingsSheet } from '../components/ScreenSettingsSheet';
 import { useScreenSettings, withScreenSettings } from '../hooks/useScreenSettings';
 import { SearchField } from '../components/SearchField';
 import { EmptyState } from '../components/EmptyState';
-import { TipCard } from '../components/TipHost';
+import { SectionCardRow } from '../components/SectionCard';
+import { SectionHeading, type SectionTone } from '../components/SectionHeading';
+import { TIP_ROW_TEXT_INSET, TipRow } from '../components/TipRow';
 import { useKeyboardInsetScroll } from '../hooks/useKeyboardInsetScroll';
 import { useSettingsStore } from '../store/useSettingsStore';
-import { useColors } from '../theme/ThemeContext';
-import { font, fontWeight, spacing, type Colors } from '../theme';
-import { sectionHead } from '../theme/textStyles';
+import { PageColors, useColors } from '../theme/ThemeContext';
+import { sectionCard, spacing, type Colors } from '../theme';
 import { haptics } from '../utils/haptics';
+import { MIDDLE_ROW, cardEdgesByKey } from '../utils/sectionCards';
 import { TIPS, TIP_AREAS, filterTips, suggestedTips, tipsFor, type Tip } from '../utils/tips';
 import { useTipSignals } from '../hooks/useTipSignals';
 import { useFilterField } from '../hooks/useFilterField';
@@ -33,14 +35,14 @@ import { BUTTON_LABEL } from '../copy/shared';
  * been true — which also makes this the app's answer to "what can this thing
  * even do", a question nothing in here could previously answer.
  *
- * Unread tips are tinted and sort to nothing in particular: the order is the
+ * Unread tips are marked with a dot and sort to nothing in particular: the order is the
  * one in `TIPS`, grouped by area, because a list that reorders itself as you
  * read it is one you can't come back to. Same call `filterEditorRows` makes
  * about not ranking a form.
  */
 
 type Row =
-  | { type: 'header'; key: string; title: string; unread: number }
+  | { type: 'header'; key: string; title: string; tone: SectionTone; unread: number }
   | { type: 'tip'; key: string; tip: Tip; seen: boolean };
 
 export function TipsScreen() {
@@ -84,7 +86,7 @@ export function TipsScreen() {
   const rows = useMemo<Row[]>(() => {
     const out: Row[] = [];
     if (suggested.length > 0) {
-      out.push({ type: 'header', key: 'header-suggested', title: 'Suggested for you', unread: 0 });
+      out.push({ type: 'header', key: 'header-suggested', title: 'Suggested for you', tone: 'gold', unread: 0 });
       for (const tip of suggested) out.push({ type: 'tip', key: `suggested-${tip.id}`, tip, seen: false });
     }
     for (const area of TIP_AREAS) {
@@ -97,6 +99,7 @@ export function TipsScreen() {
         type: 'header',
         key: `header-${area.id}`,
         title: area.title,
+        tone: area.color ?? 'gray',
         unread: tips.filter(tip => !seenSet.has(tip.id)).length,
       });
       for (const tip of tips) {
@@ -105,6 +108,11 @@ export function TipsScreen() {
     }
     return out;
   }, [matches, seenSet, suggested]);
+
+  const edges = useMemo(
+    () => cardEdgesByKey(rows, row => row.key, row => (row.type === 'header' ? 'heading' : 'row')),
+    [rows],
+  );
 
   // Marks what's on screen, not what exists. A tip hidden by simplified mode
   // hasn't been read, so it stays unread and comes back with its feature.
@@ -147,17 +155,15 @@ export function TipsScreen() {
   const renderRow = useCallback(({ item }: { item: Row }) => {
     if (item.type === 'header') {
       return (
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionHeaderText}>{item.title}</Text>
-          {item.unread > 0 && <Text style={styles.sectionHeaderCount}>{item.unread} new</Text>}
-        </View>
+        <SectionHeading title={item.title} tone={item.tone} count={item.unread > 0 ? `${item.unread} new` : undefined} />
       );
     }
-    // No `onDismiss`: a tip you came here to read isn't one you're being asked
-    // to acknowledge, and sixty ✕s is a chore rather than a list. The header's
-    // "mark all read" is the way to silence them.
-    return <TipCard tip={item.tip} seen={item.seen} />;
-  }, [styles]);
+    return (
+      <SectionCardRow {...(edges.get(item.key) ?? MIDDLE_ROW)} lineInset={TIP_ROW_TEXT_INSET}>
+        <TipRow tip={item.tip} seen={item.seen} />
+      </SectionCardRow>
+    );
+  }, [edges]);
 
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
@@ -172,6 +178,7 @@ export function TipsScreen() {
       />
       <ScreenSettingsSheet {...screenSettings.sheet} />
 
+      <PageColors>
       <SearchField
         field={searchFilter}
         placeholder="Search tips"
@@ -199,6 +206,7 @@ export function TipsScreen() {
           {...scrollTop.listProps}
         />
       )}
+      </PageColors>
       <ScrollToTopButton {...scrollTop.buttonProps} />
       {pullSearch.sheet}
     </View>
@@ -206,17 +214,6 @@ export function TipsScreen() {
 }
 
 const makeStyles = (colors: Colors) => StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.bg },
-  search: { marginHorizontal: spacing.md, marginTop: spacing.sm, marginBottom: spacing.xs },
-  sectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    paddingHorizontal: spacing.md,
-    paddingTop: spacing.lg,
-    paddingBottom: spacing.xs,
-  },
-  // textSecondary, not textTertiary — the app-wide section-header rule.
-  sectionHeaderText: { ...sectionHead(colors), flex: 1 },
-  sectionHeaderCount: { color: colors.accent, fontSize: font.xs, fontWeight: fontWeight.semibold },
+  container: { flex: 1, backgroundColor: colors.page },
+  search: { marginHorizontal: sectionCard.inset, marginTop: spacing.sm },
 });

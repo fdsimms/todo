@@ -1,4 +1,4 @@
-import type { Category, RecipeMealType, SectionColor } from '../types';
+import type { Category, ProjectCategory, RecipeMealType, SectionColor, TemplateCategory } from '../types';
 import { DEFAULT_AISLES, OTHER_AISLE } from './groceryAisles';
 
 /** Pinned's own heading. */
@@ -11,7 +11,8 @@ export const PINNED_COLOR: SectionColor = 'gold';
  */
 export const SECTION_COLORS: readonly SectionColor[] = ['blue', 'coral', 'green', 'rose', 'teal', 'purple', 'gold'];
 
-const PROJECT_COLORS = SECTION_COLORS.filter(color => color !== PINNED_COLOR);
+/** For what sits near a section that is gold. */
+const NOT_GOLD = SECTION_COLORS.filter(color => color !== PINNED_COLOR);
 
 export const SECTION_COLOR_LABELS: Record<SectionColor, string> = {
   blue: 'Blue', coral: 'Coral', green: 'Green', rose: 'Rose', teal: 'Teal', purple: 'Purple', gold: 'Gold',
@@ -35,6 +36,22 @@ export function categoryColorOf(category: Pick<Category, 'color' | 'sortOrder'>)
   return SECTION_COLORS[place % SECTION_COLORS.length];
 }
 
+/**
+ * `categoryColorOf` for a project category, by the same two rules. Apart because an
+ * older reorder numbered these from 0, so the first two would share a color if 0 and
+ * 1 were both the first place.
+ */
+export function projectCategoryColorOf(category: Pick<ProjectCategory, 'color' | 'sortOrder'>): SectionColor {
+  if (isSectionColor(category.color)) return category.color;
+  const count = SECTION_COLORS.length;
+  return SECTION_COLORS[(((Math.round(category.sortOrder) - 1) % count) + count) % count];
+}
+
+/** `categoryColorOf` for a template category. Those are never reordered, so its place, and its color, can't change. */
+export function templateCategoryColorOf(category: Pick<TemplateCategory, 'sortOrder'>): SectionColor {
+  return categoryColorOf({ sortOrder: category.sortOrder });
+}
+
 /** `categoryColorOf` by name; null for a name with no category behind it, which is drawn gray. */
 export function categoryColorByName(name: string, categories: readonly Category[]): SectionColor | null {
   const category = categories.find(c => c.name === name);
@@ -47,7 +64,16 @@ export function categoryColorByName(name: string, categories: readonly Category[
  * straight after Pinned, which is.
  */
 export function projectColorOf(projectId: string): SectionColor {
-  return colorFromKey(projectId, PROJECT_COLORS);
+  return colorFromKey(projectId, NOT_GOLD);
+}
+
+/**
+ * A routine group's color on Workouts, worked out from its name, which is all a group
+ * is (`routineGroups.ts`). By the name's own matching rule, so "Push" and "push " are one.
+ * Never gold, which is this week's.
+ */
+export function routineGroupColorOf(name: string): SectionColor {
+  return colorFromKey(name.trim().toLowerCase(), NOT_GOLD);
 }
 
 /**
@@ -105,7 +131,7 @@ const MEAL_TYPE_COLORS: Record<RecipeMealType, SectionColor> = {
   beverage: 'coral',
 };
 
-/** A kind of meal's color on Recipes. Null for a recipe with no meal type, which is drawn gray. */
+/** A kind of meal's color on Recipes and Food log. Null for one with no meal type, which is drawn gray. */
 export function mealTypeColorOf(mealType: RecipeMealType | null | undefined): SectionColor | null {
   return mealType ? MEAL_TYPE_COLORS[mealType] : null;
 }

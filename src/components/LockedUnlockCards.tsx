@@ -1,9 +1,8 @@
 import React, { useMemo, useState } from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, TouchableOpacity } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useColors } from '../theme/ThemeContext';
-import { iconSize, interaction, radius, spacing, type Colors } from '../theme';
-import { sheetHead } from '../theme/textStyles';
+import { RootColors, useCardColors } from '../theme/ThemeContext';
+import { iconSize, interaction, spacing, type Colors } from '../theme';
 import { useLockedUnlockProgress } from '../hooks/useLockedUnlockProgress';
 import { useClockTimeToken } from '../hooks/useClockTimeToken';
 import { navigateToTabWithBack } from '../navigation/navigationRef';
@@ -11,20 +10,21 @@ import { haptics } from '../utils/haptics';
 import { lockedProgressFacts } from '../utils/rewardUnlocks';
 import { unlockWorldNow } from '../utils/unlockWorld';
 import type { RewardUnlock } from '../types';
+import { CardSection } from './CardSection';
 import { UnlockWorkSheet } from './UnlockWorkSheet';
 import { LockedProgress, UnlockHead, unlockSubtitle } from './UnlockProgress';
 
 const EMPTY_WORLD: ReturnType<typeof unlockWorldNow> = { entries: [], tasks: [], onToday: [], todayStart: new Date(0), todayKey: '', vacation: false };
 
 /**
- * The Screen Time page's "Unlocks today": one card for each locked unlock that
- * is holding apps shut, under the status card that says it is. It is the
+ * The Screen Time page's "Unlocks today": a card with a row for each locked unlock
+ * that is holding apps shut, under the status card that says it is. It is the
  * Rewards screen's progress, read only, since an unlock is edited there: a tap
  * opens Rewards. Renders nothing when no unlock is blocking, so an open unlock
  * (whose code and timer stay on Rewards) leaves with its block.
  */
 export function LockedUnlockCards() {
-  const colors = useColors();
+  const colors = useCardColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const timeToken = useClockTimeToken();
   const progress = useLockedUnlockProgress();
@@ -35,12 +35,11 @@ export function LockedUnlockCards() {
   if (progress.length === 0) return null;
   return (
     <>
-      <Text style={styles.sectionHeader}>Unlocks today</Text>
-      <View style={styles.list}>
+      <CardSection title="Unlocks today" tone="teal">
         {progress.map(({ unlock, share, coinsShort, pendingTitles }) => (
           <TouchableOpacity
             key={unlock.id}
-            style={styles.card}
+            style={styles.unlock}
             activeOpacity={interaction.activeOpacity}
             onPress={() => { haptics.tap(); navigateToTabWithBack('Rewards'); }}
             accessibilityRole="button"
@@ -61,31 +60,25 @@ export function LockedUnlockCards() {
             <LockedProgress sharePct={unlock.sharePct} share={share} coinsShort={coinsShort} pendingTitles={pendingTitles} onSeeWhatCounts={() => openWhatCounts(unlock)} />
           </TouchableOpacity>
         ))}
-      </View>
-      <UnlockWorkSheet
-        visible={lookingOpen}
-        onClose={() => setLookingOpen(false)}
-        unlock={looking?.unlock ?? null}
-        world={looking?.world ?? EMPTY_WORLD}
-      />
+      </CardSection>
+      <RootColors>
+        <UnlockWorkSheet
+          visible={lookingOpen}
+          onClose={() => setLookingOpen(false)}
+          unlock={looking?.unlock ?? null}
+          world={looking?.world ?? EMPTY_WORLD}
+        />
+      </RootColors>
     </>
   );
 }
 
 function makeStyles(colors: Colors) {
   return StyleSheet.create({
-    sectionHeader: {
-    ...sheetHead(colors),
-    paddingHorizontal: spacing.md,
-    paddingTop: spacing.lg,
-    paddingBottom: spacing.sm,
-  },
-    list: { gap: spacing.smd },
-    card: {
-      marginHorizontal: spacing.md,
-      padding: spacing.smd,
-      borderRadius: radius.md,
-      backgroundColor: colors.bgSecondary,
+    unlock: {
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.smd,
+      backgroundColor: colors.bg,
       gap: spacing.sm,
     },
   });

@@ -19,8 +19,8 @@ import { useWorkoutStore } from '../store/useWorkoutStore';
 import type { WorkoutStatsRecord } from '../hooks/useWorkoutStats';
 
 /**
- * The three cards of Stats' WORKOUTS section (the screen draws each one's
- * heading and cascade, as it does for every other section). Built to
+ * What is inside Stats' three workout cards, which the Workouts overview shows too
+ * (each screen draws the cards around them, with `CardSection`). Built to
  * docs/arch/workouts-mocks (the Stats mock in the phase 3 work): the bars are
  * the screen's own completions chart, the muscle rows are `ContrastBars`' track
  * and fill, and the records are a plain list.
@@ -40,7 +40,6 @@ export function WorkoutWeeksCard({ weeks }: { weeks: readonly WeekBar[] }) {
   const max = Math.max(1, ...weeks.map(w => w.count));
   return (
     <View
-      style={styles.card}
       accessible
       accessibilityLabel={`Workouts per week, ${weeks.map(w => `week of ${format(new Date(`${w.weekKey}T12:00:00`), 'MMMM d')}: ${w.count}`).join(', ')}`}
     >
@@ -76,12 +75,12 @@ export function WorkoutMusclesCard({ muscles, allMuscles }: { muscles: readonly 
   const heat = useMemo(() => muscleHeat(allMuscles), [allMuscles]);
   const max = Math.max(1, ...muscles.map(m => m.sets));
   return (
-    <View style={styles.card}>
+    <View>
       <View style={styles.diagram}>
         <MuscleDiagram
           heat={heat}
           height={DIAGRAM_HEIGHT}
-          edge={colors.bgSecondary}
+          edge={colors.bg}
           label={`Muscles trained this week, shaded by sets: ${allMuscles.map(m => `${MUSCLE_LABELS[m.muscle]} ${Number(m.sets.toFixed(1))}`).join(', ')}`}
         />
       </View>
@@ -108,44 +107,39 @@ export function WorkoutMusclesCard({ muscles, allMuscles }: { muscles: readonly 
   );
 }
 
-/** The newest personal records, one row per exercise and workout. */
-export function RecentRecordRows({ records, unit }: { records: readonly WorkoutStatsRecord[]; unit: WeightUnit }) {
+/** A personal record's identity in a list of them. */
+export const recordRowKey = ({ event }: WorkoutStatsRecord) => `${event.exerciseId}-${event.sessionId}`;
+
+/** One personal record, a row of a section card. */
+export function RecentRecordRow({ record: { event, name, kind }, unit }: { record: WorkoutStatsRecord; unit: WeightUnit }) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const exercises = useWorkoutStore(s => s.exercises);
   const dumbbellEntry = useSettingsStore(s => s.dumbbellEntry);
   const distanceUnit = useSettingsStore(s => s.workoutDistanceUnit);
+  const date = format(new Date(`${event.dayKey}T12:00:00`), 'MMM d');
+  // A pair total reads each stored one-dumbbell weight doubled (`dumbbellLoad.ts`).
+  const value = formatRecordValue(event, kind, unit, distanceUnit, weightScale(catalogExercise(exercises, event.exerciseId), dumbbellEntry));
   return (
-    <View>
-      {records.map(({ event, name, kind }, i) => {
-        const date = format(new Date(`${event.dayKey}T12:00:00`), 'MMM d');
-        // A pair total reads each stored one-dumbbell weight doubled (`dumbbellLoad.ts`).
-        const value = formatRecordValue(event, kind, unit, distanceUnit, weightScale(catalogExercise(exercises, event.exerciseId), dumbbellEntry));
-        return (
-          <View
-            key={`${event.exerciseId}-${event.sessionId}`}
-            style={[styles.recordRow, i > 0 && styles.recordSep]}
-            accessible
-            accessibilityLabel={`${name}, ${recordLabel(event.type, kind, event.reps)} ${value}, ${date}`}
-          >
-            <RecordBadge />
-            <View style={styles.recordMain}>
-              <Text style={styles.recordName}>{name}</Text>
-              <Text style={styles.recordLabel}>{recordLabel(event.type, kind, event.reps)}</Text>
-            </View>
-            <View style={styles.recordEnd}>
-              <Text style={styles.recordValue}>{value}</Text>
-              <Text style={styles.recordLabel}>{date}</Text>
-            </View>
-          </View>
-        );
-      })}
+    <View
+      style={styles.recordRow}
+      accessible
+      accessibilityLabel={`${name}, ${recordLabel(event.type, kind, event.reps)} ${value}, ${date}`}
+    >
+      <RecordBadge />
+      <View style={styles.recordMain}>
+        <Text style={styles.recordName}>{name}</Text>
+        <Text style={styles.recordLabel}>{recordLabel(event.type, kind, event.reps)}</Text>
+      </View>
+      <View style={styles.recordEnd}>
+        <Text style={styles.recordValue}>{value}</Text>
+        <Text style={styles.recordLabel}>{date}</Text>
+      </View>
     </View>
   );
 }
 
 const makeStyles = (colors: Colors) => StyleSheet.create({
-  card: { backgroundColor: colors.bgSecondary, borderRadius: radius.md, overflow: 'hidden' },
   chartInner: { flexDirection: 'row', paddingHorizontal: spacing.sm, paddingVertical: spacing.sm },
   chartCol: { flex: 1, alignItems: 'center' },
   barCount: { minHeight: 16, color: colors.textTertiary, fontSize: font.xs, textAlign: 'center' },
@@ -160,8 +154,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   track: { flex: 1, height: 7, borderRadius: radius.full, backgroundColor: colors.separator, overflow: 'hidden' },
   fill: { height: 7, borderRadius: radius.full, backgroundColor: colors.accent },
   caption: { color: colors.textTertiary, fontSize: font.xs, paddingHorizontal: spacing.md, paddingTop: spacing.xs, paddingBottom: spacing.smd },
-  recordRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.smd, paddingVertical: spacing.smd },
-  recordSep: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.separator },
+  recordRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.smd, paddingVertical: spacing.smd, paddingHorizontal: spacing.md },
   recordMain: { flex: 1, minWidth: 0 },
   recordEnd: { alignItems: 'flex-end', flexShrink: 0 },
   recordName: { ...rowTitle(colors) },

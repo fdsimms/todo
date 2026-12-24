@@ -7,8 +7,8 @@ import { useFocusEffect, useRoute } from '@react-navigation/native';
 import { useShallow } from 'zustand/react/shallow';
 import { addDays } from 'date-fns/addDays';
 import { format } from 'date-fns/format';
-import { useColors } from '../theme/ThemeContext';
-import { flattenOverlay, font, fontWeight, iconSize, interaction, lineHeight, radius, spacing, type Colors } from '../theme';
+import { PageColors, useCardColors, useColors } from '../theme/ThemeContext';
+import { flattenOverlay, font, fontWeight, iconSize, interaction, lineHeight, radius, sectionCard, spacing, type Colors } from '../theme';
 import { fieldLabel, rowMeta, rowTitle } from '../theme/textStyles';
 import { MEAL_SLOTS, MEAL_SLOT_LABELS, type FoodLogEntry, type MealSlot, type SavedMeal } from '../types';
 import { useFoodLogStore } from '../store/useFoodLogStore';
@@ -95,6 +95,9 @@ import { useAiRoute } from '../hooks/useOnDeviceAi';
 import { EmptyNote } from '../components/EmptyNote';
 import { InkButton } from '../components/InkButton';
 import { SectionHeading } from '../components/SectionHeading';
+import { SectionCardRow } from '../components/SectionCard';
+import { MIDDLE_ROW, cardEdgesByKey, rowEdges } from '../utils/sectionCards';
+import { mealTypeColorOf } from '../utils/sectionColor';
 import { HubPills } from '../components/HubPills';
 import { TipHost } from '../components/TipHost';
 import { InlineAction } from '../components/InlineAction';
@@ -224,6 +227,8 @@ export function FoodLogScreen() {
   // This screen's own settings, from a gear in its header. See SCREEN_SETTINGS.
   const screenSettings = useScreenSettings('FoodLog', 'Food log settings');
   const styles = useMemo(() => makeStyles(colors), [colors]);
+  const cardColors = useCardColors();
+  const cardStyles = useMemo(() => makeCardStyles(cardColors), [cardColors]);
   const tabBarHeight = useBottomTabBarHeight();
   const floatBottom = useFloatBottom();
   const fabClearance = useFabClearance();
@@ -650,6 +655,11 @@ export function FoodLogScreen() {
     }
     return map;
   }, [listItems]);
+
+  const edges = useMemo(
+    () => cardEdgesByKey(listItems, foodListItemKey, item => (item.type === 'header' ? 'heading' : 'row')),
+    [listItems],
+  );
 
   const dropZonesRef = useRef<FabDropZonesHandle>(null);
   const fabIntentChannel = useFabIntentChannel();
@@ -1214,15 +1224,17 @@ export function FoodLogScreen() {
     <View>
       <SectionHeading
         title={isToday ? 'Planned today' : 'Planned that day'}
+        tone={isToday ? 'gold' : 'gray'}
         count={plannedProgress ? `${plannedProgress.done} of ${plannedProgress.total}` : undefined}
         accessibilityLabel={plannedProgress
           ? `${isToday ? 'Planned today' : 'Planned that day'}, ${plannedProgress.done} of ${plannedProgress.total} logged`
           : undefined}
       />
-      {plannedOpen.map(coverage => (
-        <View key={coverage.slot} style={styles.plannedRow}>
+      {plannedOpen.map((coverage, index) => (
+        <SectionCardRow key={coverage.slot} {...rowEdges(index, plannedOpen.length, true)} lineInset={spacing.md}>
+        <View style={cardStyles.plannedRow}>
           <TouchableOpacity
-            style={styles.plannedMeal}
+            style={cardStyles.plannedMeal}
             activeOpacity={interaction.activeOpacity}
             onPress={e => {
               haptics.tap();
@@ -1232,8 +1244,8 @@ export function FoodLogScreen() {
             accessibilityLabel={describePlannedSlot(coverage)}
             accessibilityHint="Shows options: log this planned meal or open it in the meal plan."
           >
-            <Text style={styles.plannedSlot}>{MEAL_SLOT_LABELS[coverage.slot]}</Text>
-            <Text style={styles.plannedDish} numberOfLines={2}>{plannedSlotDish(coverage)}</Text>
+            <Text style={cardStyles.plannedSlot}>{MEAL_SLOT_LABELS[coverage.slot]}</Text>
+            <Text style={cardStyles.plannedDish} numberOfLines={2}>{plannedSlotDish(coverage)}</Text>
           </TouchableOpacity>
           <InkButton
             label="Log"
@@ -1242,6 +1254,7 @@ export function FoodLogScreen() {
             accessibilityLabel={`Log ${plannedSlotDish(coverage)}`}
           />
         </View>
+        </SectionCardRow>
       ))}
     </View>
   );
@@ -1273,24 +1286,25 @@ export function FoodLogScreen() {
 
   const waterCard = (
     <View>
-      <SectionHeading title="Water" />
-      <View style={styles.block}>
-      <View style={styles.waterRow}>
-        <View style={styles.waterUnits}>
+      <SectionHeading title="Water" tone="teal" />
+      <SectionCardRow first={false} last line={false}>
+      <View style={cardStyles.block}>
+      <View style={cardStyles.waterRow}>
+        <View style={cardStyles.waterUnits}>
         {/* Two pills rather than a `SegmentedControl`: a unit beside
             a stepper is one of the cases that component's own doc
             comment lists as deliberately staying pills. */}
         {(['ml', 'flOz'] as const).map(u => (
           <TouchableOpacity
             key={u}
-            style={[styles.waterUnit, waterUnit === u && styles.waterUnitOn]}
+            style={[cardStyles.waterUnit, waterUnit === u && cardStyles.waterUnitOn]}
             activeOpacity={interaction.activeOpacity}
             onPress={() => { haptics.tap(); commitWater(); setWaterUnit(u); }}
             accessibilityRole="button"
             accessibilityState={{ selected: waterUnit === u }}
             accessibilityLabel={u === 'ml' ? 'Show water in milliliters' : 'Show water in fluid ounces'}
           >
-            <Text style={[styles.waterUnitText, waterUnit === u && styles.waterUnitTextOn]}>
+            <Text style={[cardStyles.waterUnitText, waterUnit === u && cardStyles.waterUnitTextOn]}>
               {u === 'ml' ? 'ml' : 'fl oz'}
             </Text>
           </TouchableOpacity>
@@ -1316,9 +1330,9 @@ export function FoodLogScreen() {
           shape the stepper above uses — see its note. It withholds on
           a day with no water, and when the stepper has already said
           the figure. */}
-      {waterLine !== null && <Text style={styles.waterTarget}>{waterLine}</Text>}
+      {waterLine !== null && <Text style={cardStyles.waterTarget}>{waterLine}</Text>}
       {appliedWaterBoostMl !== null && (
-        <Text style={styles.waterTarget}>
+        <Text style={cardStyles.waterTarget}>
           +{describeWater(appliedWaterBoostMl, waterUnit)} for {exerciseMinutesToday} min of exercise today
         </Text>
       )}
@@ -1326,12 +1340,13 @@ export function FoodLogScreen() {
         <ProgressBar
           progress={targetProgress('waterMl', shownDayWaterMl, waterTargets)}
           height={4}
-          trackColor={colors.separator}
-          color={targetStatusColor(targetStatus('waterMl', shownDayWaterMl, waterTargets), colors)}
+          trackColor={cardColors.separator}
+          color={targetStatusColor(targetStatus('waterMl', shownDayWaterMl, waterTargets), cardColors)}
           decorative
         />
       )}
       </View>
+      </SectionCardRow>
     </View>
   );
 
@@ -1363,24 +1378,25 @@ export function FoodLogScreen() {
     ) : null
   ) : (
     <View>
-      <SectionHeading title="Nutrition" />
-      <View style={styles.block}>
+      <SectionHeading title="Nutrition" tone="rose" />
+      <SectionCardRow first={false} last line={false}>
+      <View style={cardStyles.block}>
       {shownKeys.map(key => (
         // The whole block is the button (label row, bar and the notes under
         // it), so a tap anywhere on the nutrient opens its contributors.
         <TouchableOpacity
           key={key}
-          style={styles.totalBlock}
+          style={cardStyles.totalBlock}
           activeOpacity={interaction.activeOpacity}
           onPress={() => { haptics.tap(); setContributorsKey(key); }}
           accessibilityRole="button"
           accessibilityLabel={`See which entries contributed to ${NUTRIENT_LABEL[key].label.toLowerCase()}`}
         >
-        <View style={styles.totalRow}>
-          <View style={styles.totalLabelCol}>
-            <Text style={styles.totalLabel}>{NUTRIENT_LABEL[key].label}</Text>
+        <View style={cardStyles.totalRow}>
+          <View style={cardStyles.totalLabelCol}>
+            <Text style={cardStyles.totalLabel}>{NUTRIENT_LABEL[key].label}</Text>
           </View>
-          <View style={styles.totalRight}>
+          <View style={cardStyles.totalRight}>
             {/* The target, when there is one, and nothing suggested
                 when there isn't — see nutritionTargets.ts. Reported
                 flat beside the figure rather than as a percentage or
@@ -1392,7 +1408,7 @@ export function FoodLogScreen() {
                 `Math.round` and the target with `toLocaleString`, so
                 a heavy day read "1840 of 2,000 cal" — two number
                 formats on one line. */}
-            <AnimatedNumber text={totalText(key)} style={styles.totalValue} />
+            <AnimatedNumber text={totalText(key)} style={cardStyles.totalValue} />
           </View>
         </View>
         {/* Colored by distance from the target, never by direction:
@@ -1408,22 +1424,22 @@ export function FoodLogScreen() {
           <ProgressBar
             progress={targetProgress(key, totals.total[key], effectiveTargets)}
             height={4}
-            trackColor={colors.separator}
+            trackColor={cardColors.separator}
             color={isActiveLimit(key, effectiveTargets, nutritionLimits)
-              ? limitStatusColor(limitStatus(key, totals.total[key], effectiveTargets, limitWarnPercent), colors)
-              : targetStatusColor(targetStatus(key, totals.total[key], effectiveTargets), colors)}
+              ? limitStatusColor(limitStatus(key, totals.total[key], effectiveTargets, limitWarnPercent), cardColors)
+              : targetStatusColor(targetStatus(key, totals.total[key], effectiveTargets), cardColors)}
             decorative
           />
         )}
         {describeNutrientCoverage(dayEntries, key) !== null && (
-          <Text style={styles.coverageNote}>{describeNutrientCoverage(dayEntries, key)}</Text>
+          <Text style={cardStyles.coverageNote}>{describeNutrientCoverage(dayEntries, key)}</Text>
         )}
         {/* Only the overage is said: "288mg left" repeated what the
             figure and bar above already show, but "5.6g over" is the
             warning, so it stays. */}
         {isActiveLimit(key, effectiveTargets, nutritionLimits)
           && limitStatus(key, totals.total[key], effectiveTargets, limitWarnPercent) === 'over' && (
-          <Text style={[styles.limitNote, styles.limitNoteOver]}>
+          <Text style={[cardStyles.limitNote, cardStyles.limitNoteOver]}>
             {describeLimit(key, totals.total[key], effectiveTargets)}
           </Text>
         )}
@@ -1435,10 +1451,10 @@ export function FoodLogScreen() {
             can be traced to the number it came from rather than to
             this app. */}
         {key === 'alcoholG' && (totals.total[key] ?? 0) > 0 && (
-          <Text style={styles.boostNote}>{describeAlcoholGrams(totals.total[key] as number)}</Text>
+          <Text style={cardStyles.boostNote}>{describeAlcoholGrams(totals.total[key] as number)}</Text>
         )}
         {key === 'calorieKcal' && appliedActiveEnergyKcal > 0 && (
-          <Text style={styles.boostNote}>
+          <Text style={cardStyles.boostNote}>
             +{appliedActiveEnergyKcal.toLocaleString()} cal from{' '}
             {Math.round(activeEnergyToday as number).toLocaleString()} active calories in
             Apple Health
@@ -1458,6 +1474,7 @@ export function FoodLogScreen() {
         />
       )}
       </View>
+      </SectionCardRow>
     </View>
   );
 
@@ -1467,21 +1484,22 @@ export function FoodLogScreen() {
   // empty day does not carry a row of zeros.
   const produceCard = produce.vegetable > 0 || produce.fruit > 0 || produce.unmeasured > 0 ? (
     <View>
-      <SectionHeading title="Vegetables and fruit" />
-      <View style={styles.block}>
+      <SectionHeading title="Vegetables and fruit" tone="green" />
+      <SectionCardRow first={false} last line={false}>
+      <View style={cardStyles.block}>
       {(['vegetable', 'fruit'] as const).map(kind => {
         const label = kind === 'vegetable' ? 'Vegetables' : 'Fruit';
         return (
           <TouchableOpacity
             key={kind}
-            style={styles.totalRow}
+            style={cardStyles.totalRow}
             activeOpacity={interaction.activeOpacity}
             onPress={() => { haptics.tap(); setProduceOpen(true); }}
             accessibilityRole="button"
             accessibilityLabel="See which entries counted as vegetables and fruit"
           >
-            <Text style={styles.totalLabel}>{label}</Text>
-            <Text style={styles.totalValue}>{`about ${formatServings(produce[kind])}`}</Text>
+            <Text style={cardStyles.totalLabel}>{label}</Text>
+            <Text style={cardStyles.totalValue}>{`about ${formatServings(produce[kind])}`}</Text>
           </TouchableOpacity>
         );
       })}
@@ -1489,31 +1507,32 @@ export function FoodLogScreen() {
           bars and no status colour: it shows how far along the day is, and
           nothing changes when it fills. */}
       <TouchableOpacity
-        style={styles.totalBlock}
+        style={cardStyles.totalBlock}
         activeOpacity={interaction.activeOpacity}
         onPress={() => { haptics.tap(); setProduceOpen(true); }}
         accessibilityRole="button"
         accessibilityLabel="See which entries counted as vegetables and fruit"
       >
-        <View style={styles.totalRow}>
-          <Text style={styles.totalLabel}>{`${DAILY_PRODUCE_SERVINGS} a day`}</Text>
-          <Text style={styles.waterTarget}>
+        <View style={cardStyles.totalRow}>
+          <Text style={cardStyles.totalLabel}>{`${DAILY_PRODUCE_SERVINGS} a day`}</Text>
+          <Text style={cardStyles.waterTarget}>
             {`about ${formatServings(produce.vegetable + produce.fruit)} of ${DAILY_PRODUCE_SERVINGS}`}
           </Text>
         </View>
         <ProgressBar
           progress={dailyProduceProgress(produce.vegetable, produce.fruit)}
           height={4}
-          trackColor={colors.separator}
+          trackColor={cardColors.separator}
           accessibilityLabel={`Vegetables and fruit, about ${formatServings(produce.vegetable + produce.fruit)} of ${DAILY_PRODUCE_SERVINGS} servings`}
         />
       </TouchableOpacity>
-      <Text style={styles.boostNote}>
+      <Text style={cardStyles.boostNote}>
         {produce.unmeasured > 0
           ? `Servings of 80 g. ${produce.unmeasured === 1 ? '1 entry' : `${produce.unmeasured} entries`} could not be fully measured, so the count may be low.`
           : 'Servings of 80 g, estimated from food names and weights.'}
       </Text>
       </View>
+      </SectionCardRow>
     </View>
   ) : null;
 
@@ -1631,6 +1650,7 @@ export function FoodLogScreen() {
         ], screenSettings.action)}
       />
       <ScreenSettingsSheet {...screenSettings.sheet} />
+      <PageColors>
       <HubPills hub="kitchen" active="FoodLog" />
       <TipHost screen="foodLog" />
 
@@ -1700,7 +1720,7 @@ export function FoodLogScreen() {
                 {`Nothing logged ${isToday ? 'today' : 'on this day'} yet. Tap + to add what you ate.`}
               </EmptyNote>
             </View>
-            <View style={styles.inset}><PendingEstimatesCard onRefine={setReviewing} /></View>
+            <PendingEstimatesCard onRefine={setReviewing} />
             {fastingCard}
             {plannedCard}
             {totalsCard}
@@ -1730,7 +1750,7 @@ export function FoodLogScreen() {
             onReorder={handleReorder}
             ListHeaderComponent={
               <>
-              <View style={styles.inset}><PendingEstimatesCard onRefine={setReviewing} /></View>
+              <PendingEstimatesCard onRefine={setReviewing} />
               {fastingCard}
               {plannedCard}
               {totalsCard}
@@ -1746,20 +1766,26 @@ export function FoodLogScreen() {
               if (item.type === 'header') {
                 const section = sectionBySlot.get(item.slot);
                 const slotLabel = item.slot ? MEAL_SLOT_LABELS[item.slot] : 'Other';
+                const tone = mealTypeColorOf(item.slot) ?? 'gray';
                 return (
                   <FabDropZone zone={zone}>
                   <SectionHeading
                     title={slotLabel}
+                    tone={tone}
                     count={section && section.totals.total.calorieKcal !== undefined
                       ? `${Math.round(section.totals.total.calorieKcal)} cal`
                       : undefined}
                     right={
-                      <InlineAction
-                        icon="add"
-                        surface="page"
+                      <HoverTouchable
+                        style={styles.sectionAdd}
                         onPress={() => { haptics.tap(); setAddingSlot(item.slot); setAddOpen(true); }}
+                        activeOpacity={interaction.activeOpacity}
+                        hitSlop={{ top: 6, bottom: 6 }}
+                        accessibilityRole="button"
                         accessibilityLabel={`Add to ${slotLabel}`}
-                      />
+                      >
+                        <Ionicons name="add-circle" size={iconSize.lg} color={colors.sections[tone].ink} />
+                      </HoverTouchable>
                     }
                   />
                   </FabDropZone>
@@ -1767,6 +1793,7 @@ export function FoodLogScreen() {
               }
               return (
                 <FabDropZone zone={zone}>
+                <SectionCardRow {...(edges.get(foodListItemKey(item)) ?? MIDDLE_ROW)} lifted={isActive} lineInset={spacing.md}>
                 <FoodLogRow
                   entry={item.entry}
                   run={runByEntryId.get(item.entry.id)}
@@ -1774,8 +1801,8 @@ export function FoodLogScreen() {
                   selectionMode={selectionMode}
                   selected={selectedIds.has(item.entry.id)}
                   drag={selectionMode ? undefined : drag}
-                  styles={styles}
-                  colors={colors}
+                  styles={cardStyles}
+                  colors={cardColors}
                   waterUnit={waterUnit}
                   onToggleSelect={toggleSelection}
                   onSwipeSelect={enterSelectionMode}
@@ -1784,6 +1811,7 @@ export function FoodLogScreen() {
                   onEdit={handleEditEntry}
                   onConfirmHeld={confirmHeldEntry}
                 />
+                </SectionCardRow>
                 </FabDropZone>
               );
             }}
@@ -1791,6 +1819,8 @@ export function FoodLogScreen() {
           </FabDropZoneProvider>
         </PaintSelectionProvider>
       )}
+
+      </PageColors>
 
       {/* The bulk bar sits where the FAB does, and logging a new entry isn't
           something you're doing mid-selection anyway. */}
@@ -2149,7 +2179,7 @@ function limitStatusColor(status: LimitStatus, colors: Colors): string {
 
 function makeStyles(colors: Colors) {
   return StyleSheet.create({
-    root: { flex: 1, backgroundColor: colors.bg },
+    root: { flex: 1, backgroundColor: colors.page },
     dayNav: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -2161,10 +2191,26 @@ function makeStyles(colors: Colors) {
     dayNavCenter: { alignItems: 'center', paddingVertical: spacing.xs, paddingHorizontal: spacing.md },
     dayNavDateText: { color: colors.text, fontSize: font.md, fontWeight: fontWeight.semibold },
     dayNavBackText: { color: colors.accent, fontSize: font.xs, marginTop: spacing.xxs },
-    // Rows run edge to edge, so each block insets itself.
     scrollContent: { flexGrow: 1 },
-    inset: { paddingHorizontal: spacing.md },
-    block: { paddingHorizontal: spacing.md, paddingTop: spacing.xs, gap: spacing.smd },
+    // The card is the only one on screen when the day is empty, so it needs the
+    // side gutter the list's own contentContainerStyle would otherwise give it.
+    emptyScroll: { flex: 1 },
+    emptyScrollContent: { flexGrow: 1 },
+    totalsEmptyNote: { marginHorizontal: sectionCard.inset, marginTop: sectionCard.gap },
+    sectionAdd: { alignSelf: 'center' },
+    dropSlot: {
+      marginHorizontal: sectionCard.inset,
+      borderWidth: spacing.xs,
+      borderColor: colors.card,
+      backgroundColor: colors.bgTertiary,
+    },
+  });
+}
+
+/** What is inside a section's card, from `useCardColors`. */
+function makeCardStyles(colors: Colors) {
+  return StyleSheet.create({
+    block: { paddingHorizontal: spacing.md, paddingTop: spacing.smd, paddingBottom: spacing.sm, gap: spacing.smd },
     plannedRow: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -2175,11 +2221,6 @@ function makeStyles(colors: Colors) {
     plannedMeal: { flex: 1, minWidth: 0 },
     plannedSlot: { ...rowMeta(colors) },
     plannedDish: { ...rowTitle(colors) },
-    // The card is the only one on screen when the day is empty, so it needs the
-    // side gutter the list's own contentContainerStyle would otherwise give it.
-    emptyScroll: { flex: 1 },
-    emptyScrollContent: { flexGrow: 1 },
-    totalsEmptyNote: { marginHorizontal: spacing.md, marginVertical: spacing.sm },
     waterRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
     waterUnits: { flexDirection: 'row', gap: spacing.sm },
     waterUnit: {
@@ -2266,7 +2307,6 @@ function makeStyles(colors: Colors) {
     // A component's name can be long, so it takes the row and the figure stays short.
     entryBreakdownLabel: { flex: 1, marginRight: spacing.md },
     entryEdit: { alignSelf: 'flex-start', marginTop: spacing.sm },
-    dropSlot: { borderRadius: radius.md, backgroundColor: colors.bgTertiary, marginBottom: spacing.sm },
   });
 }
 
@@ -2321,7 +2361,7 @@ const FoodLogRow = React.memo(function FoodLogRow({
   selectionMode: boolean;
   selected: boolean;
   drag?: () => void;
-  styles: ReturnType<typeof makeStyles>;
+  styles: ReturnType<typeof makeCardStyles>;
   colors: Colors;
   // A string from settings, so it keeps the memo stable: the day's water entry
   // reads in the unit its card above is stepped in (`waterEntryQuantity`).

@@ -3,6 +3,7 @@ import {
   getDayStart,
   formatDeadlineDate,
   formatScheduledDate,
+  pastDayHeading,
   formatGroupHeader,
   getNextDueDate,
   getStreakOutcome,
@@ -326,6 +327,28 @@ describe('formatScheduledDate', () => {
 });
 
 // ─── getEffectiveTaskDate / formatTaskDate ───────────────────────────────────
+
+describe('pastDayHeading', () => {
+  const now = new Date('2026-09-15T10:00:00');
+
+  it('looks backwards, where the Later list’s own header looks forwards', () => {
+    expect(pastDayHeading('2026-09-15', now)).toEqual({ title: 'Today', date: 'Sep 15', isToday: true });
+    expect(pastDayHeading('2026-09-14', now)).toEqual({ title: 'Yesterday', date: 'Sep 14', isToday: false });
+  });
+
+  it('names every other day by its weekday, with its own date rather than a month for the lot', () => {
+    expect(pastDayHeading('2026-09-11', now)).toMatchObject({ title: 'Friday', date: 'Sep 11' });
+    expect(pastDayHeading('2026-08-02', now)).toMatchObject({ title: 'Sunday', date: 'Aug 2' });
+  });
+
+  it('adds the year when it differs', () => {
+    expect(pastDayHeading('2025-12-30', now).date).toBe('Dec 30, 2025');
+  });
+
+  it('is still today before the day resets', () => {
+    expect(pastDayHeading('2026-09-14', new Date('2026-09-15T01:00:00'), '04:00').isToday).toBe(true);
+  });
+});
 
 describe('getEffectiveTaskDate', () => {
   beforeEach(() => {

@@ -110,7 +110,8 @@ headings, colored headings on cards, and a colored bar down each section) and co
 in December 2026. It is B's idea at a smaller dose: each section is a white card whose top strip is in its
 category's color, on a page a shade darker, and the rows stay white. The type and the layouts are
 still A's. Seven colors repeat over however many categories there are, so the color narrows down where to
-look and the emoji and the name settle it. Today went first; the rules are in `.claude/rules/ui-design.md`.
+look and the emoji and the name settle it. Today went first and every hub screen with
+sections has it now; the rules are in `.claude/rules/ui-design.md`.
 
 The header went next. With color in the sections, a whole field of gold above them competed with all of it,
 so in Light it is now gray (`#DDD7E3`) with a gold line under the title. A paler gold, the dark themes' plum

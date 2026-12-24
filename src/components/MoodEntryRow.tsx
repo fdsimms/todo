@@ -17,6 +17,14 @@ function changeText(change: NonNullable<MoodLog['change']>): string {
   return change === 'same' ? 'Same as your last entry' : `${moodChangeLabel(change)} than your last entry`;
 }
 
+/** The column the face stands in, which every row's text starts after. */
+const FACE_WIDTH = 28;
+
+/** Where a row's text starts, for the hairline between two of them in a section card (`SectionCardRow`). */
+export function useMoodRowTextInset(): number {
+  return Math.round(FACE_WIDTH * useTextScale()) + spacing.smd;
+}
+
 /** Enough for a few sentences; the sheet still holds the whole note. */
 const NOTE_LINES = 6;
 
@@ -46,7 +54,7 @@ export function MoodEntryRow({ log, onPress, highlightSymptomKey, showDate = tru
    * header above the row and repeating it on every row is noise.
    */
   showDate?: boolean;
-  /** Skips the hairline over the row. Set on the first of a run. */
+  /** Skips the hairline over the row. Set on the first of a run, and on every row in a section card, which draws its own. */
   first?: boolean;
 }) {
   const timeToken = useClockTimeToken();
@@ -125,9 +133,9 @@ const makeStyles = (colors: Colors, textScaleFactor = 1) => StyleSheet.create({
     gap: spacing.smd,
   },
   rule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.separator },
-  face: { width: Math.round(28 * textScaleFactor), alignItems: 'center', justifyContent: 'center' },
+  face: { width: Math.round(FACE_WIDTH * textScaleFactor), alignItems: 'center', justifyContent: 'center' },
   // Same column as the face, so a rated and an unrated entry line up.
-  noMood: { width: Math.round(28 * textScaleFactor), alignItems: 'center', justifyContent: 'center' },
+  noMood: { width: Math.round(FACE_WIDTH * textScaleFactor), alignItems: 'center', justifyContent: 'center' },
   body: { flex: 1, minWidth: 0 },
   title: { ...rowTitle(colors) },
   meta: { ...rowMeta(colors) },

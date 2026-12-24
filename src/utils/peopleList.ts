@@ -1,4 +1,4 @@
-import type { Person } from '../types';
+import type { Person, SectionColor } from '../types';
 import { telUrl, smsUrl } from './phone';
 import type { ReachOutKind } from './reachOutIntent';
 import { directionsUrl, type DirectionsApp } from './maps';
@@ -25,6 +25,17 @@ const SECTION_TITLES: Record<PeopleSectionKind, string> = {
   individual: 'People',
   business: 'Businesses',
 };
+
+const SECTION_COLOR_OF: Record<PeopleSectionKind, SectionColor> = {
+  pinned: 'gold',
+  individual: 'blue',
+  business: 'teal',
+};
+
+/** A section's heading color, and behind the first letter of a name in it. */
+export function peopleSectionColorOf(kind: PeopleSectionKind): SectionColor {
+  return SECTION_COLOR_OF[kind];
+}
 
 /** A–Z by the name shown on the row (the nickname when there is one), ignoring case and accents. */
 export function sortPeopleAlphabetically(

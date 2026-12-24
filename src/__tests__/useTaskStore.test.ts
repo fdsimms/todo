@@ -252,7 +252,7 @@ jest.mock('../db/database', () => ({
   dbInsertProjectCategoryRow: jest.fn(),
   dbDeleteProjectCategory: jest.fn(),
   dbRenameProjectCategory: jest.fn(),
-  dbBatchUpdateProjectCategorySortOrders: jest.fn(),
+  dbReorderProjectCategories: jest.fn(),
   dbGetAllTemplateCategories: jest.fn().mockReturnValue([]),
   dbInsertTemplateCategory: jest.fn(),
   dbInsertTask: jest.fn(),

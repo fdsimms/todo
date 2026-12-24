@@ -92,6 +92,15 @@ export function CardColors({ children }: { children: React.ReactNode }) {
   return <SurfaceColors colors={surfacesOf(useContext(ThemeContext).root).card}>{children}</SurfaceColors>;
 }
 
+/**
+ * `cardColors` for a screen or component that styles what it puts inside a
+ * `SectionCardRow` itself. Its own `useColors()` is read outside the card, so styles
+ * made from it are the page's in the dark themes.
+ */
+export function useCardColors(): Colors {
+  return surfacesOf(useContext(ThemeContext).root).card;
+}
+
 /** For what sits on the page between section cards: a chip, a banner (`pageColors`). */
 export function PageColors({ children }: { children: React.ReactNode }) {
   return <SurfaceColors colors={surfacesOf(useContext(ThemeContext).root).page}>{children}</SurfaceColors>;

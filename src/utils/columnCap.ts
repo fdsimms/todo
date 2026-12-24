@@ -45,9 +45,15 @@ export const DASHBOARD_ROUTES: ReadonlySet<string> = new Set(['Stats', 'Mood', '
 /**
  * Screens whose sections are cards on `colors.page`. `AppFrame` carries that color to
  * the window's sides when the column doesn't fill it, or the column reads as a gray
- * stripe. A test holds this to the screens that are painted in it.
+ * stripe. A test holds this to the screens that are painted in it. One that is a card
+ * page in only some of its views calls `useCardPage` instead (the Calendar's Schedule).
  */
-export const CARD_PAGE_ROUTES: ReadonlySet<string> = new Set(['Today', 'Groceries', 'Recipes', 'MealPlan']);
+export const CARD_PAGE_ROUTES: ReadonlySet<string> = new Set([
+  'Today', 'Groceries', 'Recipes', 'MealPlan', 'Kitchen', 'FoodLog', 'Projects', 'Stuck',
+  'Mood', 'MoodHistory', 'Insights', 'Symptoms', 'Medications', 'Experiments', 'Weight', 'BloodPressure', 'Sleep', 'Workouts',
+  'Search', 'Logbook', 'Stats', 'UnattendedLog', 'Templates', 'People', 'Journal', 'Dreams', 'Notes', 'Rewards', 'Tips',
+  'Reminders', 'ScreenTime',
+]);
 
 /** A cap too wide for any window to reach, in place of "no cap" (see `AppFrame`). */
 export const UNCAPPED_WIDTH = 100000;

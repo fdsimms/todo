@@ -48,9 +48,13 @@ import { formatQuotaProgress } from '../utils/quotaUnit';
 import { hoursUnlockLabel } from '../utils/dateUtils';
 import { tagColor } from '../utils/tagColor';
 import { categoryLabel } from '../utils/categoryLabel';
-import { useColors } from '../theme/ThemeContext';
-import { spacing, font, fontWeight, radius, iconSize, interaction, type Colors } from '../theme';
-import { rowMeta, rowTitle, sectionHead } from '../theme/textStyles';
+import { CardSection } from '../components/CardSection';
+import { SectionCardRow } from '../components/SectionCard';
+import { SectionHeading, type SectionTone } from '../components/SectionHeading';
+import { PageColors, useCardColors } from '../theme/ThemeContext';
+import { spacing, font, fontWeight, radius, iconSize, interaction, sectionCard, type Colors } from '../theme';
+import { rowMeta, rowTitle } from '../theme/textStyles';
+import { MIDDLE_ROW, cardEdgesByKey } from '../utils/sectionCards';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { TaskCheckbox, TASK_CHECKBOX_SIZE } from '../components/TaskCheckbox';
 import { SearchField } from '../components/SearchField';
@@ -485,7 +489,8 @@ export function SearchScreen() {
   const projects = useProjectStore(s => s.projects);
   const groups = useTaskGroupStore(s => s.groups);
   const categories = useCategoryStore(s => s.categories);
-  const colors = useColors();
+  // Everything this screen draws but the page itself is on a card.
+  const colors = useCardColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
 
   // ==== the query field, and the sheets it opens ====
@@ -685,15 +690,6 @@ export function SearchScreen() {
   const notNeededResults = results.filter(r => !isActive(r) && !r.task.completed);
   const completedResults = results.filter(r => !isActive(r) && r.task.completed);
 
-  type ListItem =
-    | { type: 'sectionHeader'; label: string }
-    | { type: 'result'; result: CollapsedOccurrence<SearchResult> }
-    | { type: 'groupResult'; result: GroupSearchResult }
-    | { type: 'projectResult'; result: ProjectSearchResult }
-    | { type: 'elsewhere'; result: ElsewhereResult }
-    | { type: 'showMore'; section: keyof ElsewhereSections; hidden: number }
-    | { type: 'action'; action: SearchAction };
-
   const listData: ListItem[] = useMemo(() => {
     if (results.length === 0 && groupResults.length === 0 && projectResults.length === 0
       && elsewhereCount === 0 && actions.length === 0) {
@@ -703,56 +699,61 @@ export function SearchScreen() {
     // Ahead of everything: a query that reads as something to do ("buy milk")
     // was typed to do it, and there are never more than a few.
     if (actions.length > 0) {
-      items.push({ type: 'sectionHeader', label: 'Actions' });
+      items.push({ type: 'sectionHeader', label: 'Actions', tone: 'gold' });
       actions.forEach(action => items.push({ type: 'action', action }));
     }
-    const pushSection = (section: keyof ElsewhereSections, label: string) => {
+    const pushSection = (section: keyof ElsewhereSections, label: string, tone: SectionTone) => {
       const all = elsewhere[section];
       if (all.length === 0) return;
       const { shown, hidden } = sectionPreview(all, expandedSections.has(section));
-      items.push({ type: 'sectionHeader', label });
+      items.push({ type: 'sectionHeader', label, tone });
       shown.forEach(r => items.push({ type: 'elsewhere', result: r }));
       if (hidden > 0) items.push({ type: 'showMore', section, hidden });
     };
     // Screens and settings first: a query that names a place is asking to go
     // there, and there are rarely more than one or two.
-    pushSection('goTo', 'Go to');
+    pushSection('goTo', 'Go to', 'gray');
     // Stacks lead: a title match on a stack is almost always a navigational
     // lookup ("where's my packing list"), so it surfaces before the task
     // results rather than being buried under Active/Completed.
     if (groupResults.length > 0) {
-      items.push({ type: 'sectionHeader', label: 'Stacks' });
+      items.push({ type: 'sectionHeader', label: 'Stacks', tone: 'teal' });
       groupResults.forEach(r => items.push({ type: 'groupResult', result: r }));
     }
     // Same argument as the stacks above, one container out: a title match on a
     // project is a navigational lookup ("where did I put the kitchen stuff"),
     // and its own tasks are almost certainly in the Active section below.
     if (projectResults.length > 0) {
-      items.push({ type: 'sectionHeader', label: 'Projects' });
+      items.push({ type: 'sectionHeader', label: 'Projects', tone: 'purple' });
       projectResults.forEach(r => items.push({ type: 'projectResult', result: r }));
     }
     if (activeResults.length > 0) {
-      items.push({ type: 'sectionHeader', label: 'Active' });
+      items.push({ type: 'sectionHeader', label: 'Active', tone: 'blue' });
       activeResults.forEach(r => items.push({ type: 'result', result: r }));
     }
     // After live tasks and before finished ones: the app is a task list
     // first, so these never push active work down the screen, but they're
     // more likely to be what was meant than a task done months ago.
-    pushSection('people', 'People');
-    pushSection('recipes', 'Recipes');
-    pushSection('groceries', 'Groceries');
-    pushSection('diary', 'Journal and mood notes');
+    pushSection('people', 'People', 'rose');
+    pushSection('recipes', 'Recipes', 'coral');
+    pushSection('groceries', 'Groceries', 'green');
+    pushSection('diary', 'Journal and mood notes', 'teal');
     if (notNeededResults.length > 0) {
-      items.push({ type: 'sectionHeader', label: 'Not needed' });
+      items.push({ type: 'sectionHeader', label: 'Not needed', tone: 'gray' });
       notNeededResults.forEach(r => items.push({ type: 'result', result: r }));
     }
     if (completedResults.length > 0) {
-      items.push({ type: 'sectionHeader', label: 'Completed' });
+      items.push({ type: 'sectionHeader', label: 'Completed', tone: 'gray' });
       completedResults.forEach(r => items.push({ type: 'result', result: r }));
     }
     return items;
     // heldIds too: it's what decides which section a completed row sits in.
   }, [results, groupResults, projectResults, heldIds, elsewhere, elsewhereCount, expandedSections, actions]);
+
+  const edges = useMemo(
+    () => cardEdgesByKey(listData, listItemKey, item => (item.type === 'sectionHeader' ? 'heading' : 'row')),
+    [listData],
+  );
 
   // ==== remembering a query ====
   // A query is worth keeping once it has actually found something: recorded
@@ -815,14 +816,14 @@ export function SearchScreen() {
   const onQuickAddOpenFull = useStableCallback(handleQuickAddOpenFull);
 
   // ==== rows and the empty state ====
-  const renderItem = ({ item }: { item: ListItem }) => {
-    if (item.type === 'sectionHeader') {
-      return (
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionHeaderText}>{item.label}</Text>
-        </View>
-      );
-    }
+  const renderItem = ({ item }: { item: ListItem }) => (item.type === 'sectionHeader' ? (
+    <SectionHeading title={item.label} tone={item.tone} />
+  ) : (
+    <SectionCardRow {...(edges.get(listItemKey(item)) ?? MIDDLE_ROW)} lineInset={RESULT_TEXT_INSET}>
+      {renderRow(item)}
+    </SectionCardRow>
+  ));
+  const renderRow = (item: Exclude<ListItem, { type: 'sectionHeader' }>) => {
     if (item.type === 'action') {
       return (
         <SearchActionRow
@@ -853,7 +854,6 @@ export function SearchScreen() {
           <InlineAction
             label={`Show ${item.hidden} more`}
             variant="neutral"
-            surface="page"
             onPress={() => expandSection(item.section)}
           />
         </View>
@@ -901,6 +901,7 @@ export function SearchScreen() {
     <View style={[styles.container, { paddingTop: insets.top }]}>
       <ScreenHeader title="Search" />
 
+      <PageColors>
       <SearchField
         style={styles.searchBar}
         placeholder="Search everything"
@@ -932,9 +933,11 @@ export function SearchScreen() {
           />
         ) : query.trim().length === 0 ? (
           recentSearches.length > 0 ? (
-            <View key="recents" style={styles.recents}>
-              <View style={styles.recentsHeader}>
-                <Text style={styles.sectionHeaderText}>Recent</Text>
+            <CardSection
+              key="recents"
+              title="Recent"
+              lineInset={RECENT_TEXT_INSET}
+              right={(
                 <TouchableOpacity
                   onPress={clearRecentSearches}
                   activeOpacity={interaction.activeOpacity}
@@ -943,7 +946,8 @@ export function SearchScreen() {
                 >
                   <Text style={styles.recentsClear}>Clear</Text>
                 </TouchableOpacity>
-              </View>
+              )}
+            >
               {recentSearches.map(q => (
                 <TouchableOpacity
                   key={q}
@@ -953,11 +957,11 @@ export function SearchScreen() {
                   accessibilityRole="button"
                   accessibilityLabel={`Search again for ${q}`}
                 >
-                  <Ionicons name="time-outline" size={16} color={colors.textSecondary} />
+                  <Ionicons name="time-outline" size={iconSize.sm} color={colors.textSecondary} />
                   <Text style={styles.recentText} numberOfLines={1}>{q}</Text>
                 </TouchableOpacity>
               ))}
-            </View>
+            </CardSection>
           ) : (
             <EmptyState
               key="prompt"
@@ -974,15 +978,7 @@ export function SearchScreen() {
             ref={scrollTop.ref}
             {...scrollTop.listProps}
             data={listData}
-            keyExtractor={(item, i) => {
-              if (item.type === 'sectionHeader') return `h-${item.label}`;
-              if (item.type === 'groupResult') return `g-${item.result.group.id}`;
-              if (item.type === 'projectResult') return `p-${item.result.project.id}`;
-              if (item.type === 'elsewhere') return `e-${item.result.key}`;
-              if (item.type === 'showMore') return `m-${item.section}`;
-              if (item.type === 'action') return `a-${item.action.key}`;
-              return item.result.task.id;
-            }}
+            keyExtractor={listItemKey}
             renderItem={renderItem}
             contentContainerStyle={{ paddingBottom: scrollTop.clearance }}
             // The action rows' receipts live outside `listData`, and a row that
@@ -993,6 +989,7 @@ export function SearchScreen() {
           />
         )}
       </KeyboardAvoidingView>
+      </PageColors>
 
       <LazySheet open={editorVisible} warm>
         <TaskEditor
@@ -1024,45 +1021,53 @@ export function SearchScreen() {
   );
 }
 
+type ListItem =
+  | { type: 'sectionHeader'; label: string; tone: SectionTone }
+  | { type: 'result'; result: CollapsedOccurrence<SearchResult> }
+  | { type: 'groupResult'; result: GroupSearchResult }
+  | { type: 'projectResult'; result: ProjectSearchResult }
+  | { type: 'elsewhere'; result: ElsewhereResult }
+  | { type: 'showMore'; section: keyof ElsewhereSections; hidden: number }
+  | { type: 'action'; action: SearchAction };
+
+function listItemKey(item: ListItem): string {
+  switch (item.type) {
+    case 'sectionHeader': return `h-${item.label}`;
+    case 'groupResult': return `g-${item.result.group.id}`;
+    case 'projectResult': return `p-${item.result.project.id}`;
+    case 'elsewhere': return `e-${item.result.key}`;
+    case 'showMore': return `m-${item.section}`;
+    case 'action': return `a-${item.action.key}`;
+    default: return item.result.task.id;
+  }
+}
+
+/** Where a row's words start, which is where the hairline between two rows does. */
+const RESULT_TEXT_INSET = spacing.md + TASK_CHECKBOX_SIZE + spacing.sm;
+const RECENT_TEXT_INSET = spacing.md + iconSize.sm + spacing.sm;
+
 const makeStyles = (colors: Colors) => StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.bg },
+  container: { flex: 1, backgroundColor: colors.page },
   keyboardAvoiding: { flex: 1 },
 
   searchBar: {
-    marginHorizontal: spacing.md,
+    marginHorizontal: sectionCard.inset,
     marginTop: spacing.sm,
-    marginBottom: spacing.sm,
   },
 
   showMoreRow: {
     flexDirection: 'row',
     paddingHorizontal: spacing.md,
-    paddingTop: spacing.xs,
+    paddingVertical: spacing.sm,
   },
-  sectionHeader: {
-    paddingHorizontal: spacing.md,
-    paddingTop: spacing.md,
-    paddingBottom: spacing.xs,
-  },
-  sectionHeaderText: { ...sectionHead(colors) },
 
-  // The empty-field state: what you searched for last, offered back. Rows keep
-  // the same flat footprint as a result row so the list reads as the
-  // same kind of thing, one line each because a query is one line.
-  recents: {
-    paddingTop: spacing.xs,
-  },
-  recentsHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing.md,
-    paddingTop: spacing.md,
-    paddingBottom: spacing.xs,
-  },
+  // The empty-field state: what you searched for last, offered back in a card
+  // like the results', one line each because a query is one line.
   recentsClear: {
-    color: colors.accent,
-    fontSize: font.sm,
+    color: colors.sections.gray.ink,
+    fontSize: font.md,
+    fontWeight: fontWeight.semibold,
+    paddingTop: 3,
   },
   recentRow: {
     flexDirection: 'row',

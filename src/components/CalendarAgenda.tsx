@@ -43,6 +43,8 @@ interface Props {
   untimed: UntimedLink | null;
   /** Said in place of the card when nothing on the day has a time. */
   emptyText: string;
+  /** Drawn inside a day's section card (Schedule) rather than as cards of its own. */
+  onCard?: boolean;
 }
 
 const CHECKBOX = 20;
@@ -58,7 +60,7 @@ const BAR_WIDTH = 4;
  * glance without a legend.
  */
 export function CalendarAgenda({
-  agenda, dayStart, colorFor, use24Hour, nowMinutes, onPressEvent, onPressTask, onToggleTask, untimed, emptyText,
+  agenda, dayStart, colorFor, use24Hour, nowMinutes, onPressEvent, onPressTask, onToggleTask, untimed, emptyText, onCard = false,
 }: Props) {
   const colors = useColors();
   const textScale = useTextScale();
@@ -143,9 +145,9 @@ export function CalendarAgenda({
   }
 
   return (
-    <View style={styles.container}>
+    <View style={!onCard && styles.container}>
       {agenda.allDay.length > 0 && (
-        <View style={styles.chips}>
+        <View style={[styles.chips, onCard && styles.chipsOnCard]}>
           {agenda.allDay.map(event => {
             const color = colorFor(event.calendarId) ?? colors.accent;
             return (
@@ -165,11 +167,11 @@ export function CalendarAgenda({
         </View>
       )}
       {agenda.items.length > 0 ? (
-        <View style={styles.card}>{lines}</View>
+        <View style={!onCard && styles.card}>{lines}</View>
       ) : (
-        agenda.allDay.length === 0 && <Text style={styles.empty}>{emptyText}</Text>
+        agenda.allDay.length === 0 && <Text style={[styles.empty, onCard && styles.emptyOnCard]}>{emptyText}</Text>
       )}
-      {untimed && <UntimedRow link={untimed} />}
+      {untimed && <UntimedRow link={untimed} onCard={onCard} />}
     </View>
   );
 }
@@ -179,13 +181,13 @@ export function CalendarAgenda({
  * many, and the list that owns them. Exported for the Day view, which draws
  * the timed half on its clock instead of as a list.
  */
-export function UntimedRow({ link }: { link: UntimedLink }) {
+export function UntimedRow({ link, onCard = false }: { link: UntimedLink; onCard?: boolean }) {
   const colors = useColors();
   const textScale = useTextScale();
   const styles = useMemo(() => makeStyles(colors, textScale), [colors, textScale]);
   return (
     <TouchableOpacity
-      style={styles.untimed}
+      style={[styles.untimed, onCard ? styles.divided : styles.untimedCard]}
       activeOpacity={interaction.activeOpacity}
       onPress={link.onPress}
       accessibilityRole="button"
@@ -240,6 +242,10 @@ function makeStyles(colors: Colors, textScale: number) {
       color: colors.text,
       fontSize: font.sm,
       fontWeight: fontWeight.semibold,
+    },
+    chipsOnCard: {
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.smd,
     },
     card: {
       backgroundColor: colors.bgSecondary,
@@ -353,11 +359,18 @@ function makeStyles(colors: Colors, textScale: number) {
       fontSize: font.sm,
       paddingVertical: spacing.xs,
     },
+    emptyOnCard: {
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.smd,
+    },
     untimed: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: spacing.sm,
       minHeight: 44,
+      paddingHorizontal: spacing.md,
+    },
+    untimedCard: {
       paddingHorizontal: spacing.smd,
       backgroundColor: colors.bgSecondary,
       borderRadius: radius.md,

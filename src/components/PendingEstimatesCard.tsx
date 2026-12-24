@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { format } from 'date-fns/format';
-import { useColors } from '../theme/ThemeContext';
+import { RootColors, useCardColors } from '../theme/ThemeContext';
 import { font, fontWeight, iconSize, radius, spacing, type Colors } from '../theme';
 import { fieldLabel } from '../theme/textStyles';
 import { MEAL_SLOT_LABELS } from '../types';
@@ -12,6 +12,7 @@ import { describeEstimate } from '../utils/nutritionEstimate';
 import { haptics } from '../utils/haptics';
 import { useClockTimeToken } from '../hooks/useClockTimeToken';
 import { HelpText } from './HelpText';
+import { SectionCardRow } from './SectionCard';
 import { InlineAction } from './InlineAction';
 import { PendingEstimateEditSheet } from './PendingEstimateEditSheet';
 import { FactLines } from './FactLines';
@@ -41,7 +42,7 @@ interface Props {
 
 export function PendingEstimatesCard({ onRefine }: Props) {
   const timeToken = useClockTimeToken();
-  const colors = useColors();
+  const colors = useCardColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
 
   const pending = usePendingEstimateStore(s => s.pending);
@@ -76,6 +77,8 @@ export function PendingEstimatesCard({ onRefine }: Props) {
   };
 
   return (
+    <>
+    <SectionCardRow first last line={false}>
     <View style={styles.card}>
       <View style={styles.header}>
         <Text style={styles.title}>Waiting to be logged</Text>
@@ -178,18 +181,17 @@ export function PendingEstimatesCard({ onRefine }: Props) {
           </View>
         </View>
       ))}
-      <PendingEstimateEditSheet row={editing} onClose={() => setEditing(null)} />
     </View>
+    </SectionCardRow>
+    <RootColors>
+      <PendingEstimateEditSheet row={editing} onClose={() => setEditing(null)} />
+    </RootColors>
+    </>
   );
 }
 
 const makeStyles = (colors: Colors) => StyleSheet.create({
-  card: {
-    backgroundColor: colors.bgSecondary,
-    borderRadius: radius.md,
-    padding: spacing.md,
-    marginBottom: spacing.md,
-  },
+  card: { padding: spacing.md, paddingBottom: spacing.smd },
   header: {
     flexDirection: 'row',
     alignItems: 'center',

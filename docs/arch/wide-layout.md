@@ -14,7 +14,8 @@ fills the window, so the column does not reach it on its own). A page sheet is s
 transparent one is a backdrop with a card on it, so neither is framed.
 
 Only color is drawn past the column. The sides take the page's own (`CARD_PAGE_ROUTES`, for a screen
-whose sections are cards on the darker `colors.page`), or the column reads as a stripe. The header's
+whose sections are cards on the darker `colors.page`, or `useCardPage` for one that is only in some of its
+views, as the Calendar is in Schedule), or the column reads as a stripe. The header's
 would read as a box floating at the top if it stopped at the column's edges. The navigators clip to the column, so `AppFrame` draws the
 rest beside it, down to the height the screen's own header reports (`HeaderField`, `useHeaderBandStore`).
 
@@ -241,7 +242,8 @@ upright iPad keep 720. Three answers:
 Four rules for `WideScroll`, because each is a place it would break quietly:
 
 - **Each child element is a section**, dealt whole. A title `Text` beside a card `View` is two children and
-  would land in different columns, so a screen wraps the pair (`<>` is enough). `null` and `false` take no
+  would land in different columns, so a screen wraps the pair (`<>` is enough, and a `CardSection` is
+  one already). `null` and `false` take no
   place, so a hidden section leaves no hole. A `WideSpan` takes the full width: the summary row, a range
   control, a long list of entries.
 - **Sections go left, right, left, right**, not into the shorter column. Which is shorter isn't known until

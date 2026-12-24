@@ -1,4 +1,4 @@
-import type { GroceryItem, ItemProduct, Leftover, LeftoverFreshness } from '../types';
+import type { GroceryItem, ItemProduct, Leftover, LeftoverFreshness, SectionColor } from '../types';
 import { factLines } from './factLines';
 import { FROZEN_REASON, isPortionBox } from '../types';
 import { OTHER_AISLE } from './groceryAisles';
@@ -8,6 +8,7 @@ import { describeProduct } from './groceryProduct';
 import { daysUntilDay, describeFrozenSince, describeOpenedOn, describeUseBy, freshnessFor, isUseUpSoon, liveUseBy } from './freshness';
 import { liveExpiresAt } from './groceryShelfLife';
 import { describeAge, isLiveLeftover, liveKeepUntil } from './leftovers';
+import { aisleColorOf } from './sectionColor';
 
 /**
  * What's in the kitchen, and what's about to be wasted — one read over the
@@ -143,6 +144,17 @@ export const FRIDGE_SECTION = 'In the fridge';
  * leaves its aisle: nothing in the freezer is filed by which aisle it came from.
  */
 export const FREEZER_SECTION = 'In the freezer';
+
+/**
+ * A section of Pantry: the aisle's own color, so an aisle looks the same there and on
+ * Groceries, with teal for the fridge (as Leftovers is on Meal plan) and blue for the
+ * freezer. Null for Other, which is drawn gray.
+ */
+export function pantrySectionColorOf(section: string): SectionColor | null {
+  if (section === FRIDGE_SECTION) return 'teal';
+  if (section === FREEZER_SECTION) return 'blue';
+  return aisleColorOf(section);
+}
 
 /**
  * What a frozen-portion row is called where a box's row would name its brand

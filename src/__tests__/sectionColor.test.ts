@@ -1,4 +1,4 @@
-import { PINNED_COLOR, SECTION_COLORS, aisleColorOf, categoryColorByName, categoryColorOf, colorFromKey, isSectionColor, mealTypeColorOf, projectColorOf } from '../utils/sectionColor';
+import { PINNED_COLOR, SECTION_COLORS, aisleColorOf, categoryColorByName, categoryColorOf, colorFromKey, isSectionColor, mealTypeColorOf, projectCategoryColorOf, projectColorOf, routineGroupColorOf, templateCategoryColorOf } from '../utils/sectionColor';
 import { DEFAULT_AISLES, OTHER_AISLE } from '../utils/groceryAisles';
 import { RECIPE_MEAL_TYPES } from '../types';
 import type { Category } from '../types';
@@ -28,6 +28,24 @@ describe('categoryColorOf', () => {
   });
 });
 
+it('gives template categories the colors in the order they were made', () => {
+  expect([1, 2, 3].map(sortOrder => templateCategoryColorOf({ sortOrder }))).toEqual(SECTION_COLORS.slice(0, 3));
+});
+
+describe('projectCategoryColorOf', () => {
+  it('gives no two categories in a row the same color, numbered from 0 or from 1', () => {
+    for (let place = 0; place < 40; place++) {
+      expect(projectCategoryColorOf({ sortOrder: place })).not.toBe(projectCategoryColorOf({ sortOrder: place + 1 }));
+    }
+    expect(projectCategoryColorOf({ sortOrder: 1 })).toBe(SECTION_COLORS[0]);
+  });
+
+  it('keeps a saved color whatever its place, and has one for a place nothing has written', () => {
+    expect(projectCategoryColorOf({ sortOrder: 5, color: 'rose' })).toBe('rose');
+    [-9, 1.5].forEach(sortOrder => expect(isSectionColor(projectCategoryColorOf({ sortOrder }))).toBe(true));
+  });
+});
+
 describe('categoryColorByName', () => {
   it('reads the category by name, and says null for a name with none', () => {
     const all = [category('Home', 1), category('Work', 2, 'teal')];
@@ -43,6 +61,17 @@ describe('projectColorOf', () => {
     expect(ids.map(projectColorOf)).toEqual(colors);
     expect(colors).not.toContain(PINNED_COLOR);
     expect(new Set(colors).size).toBe(SECTION_COLORS.length - 1);
+  });
+});
+
+describe('routineGroupColorOf', () => {
+  it('goes by the name, whatever its case or the spaces around it', () => {
+    expect(routineGroupColorOf(' push ')).toBe(routineGroupColorOf('Push'));
+  });
+
+  it('is never the color this week has on Workouts', () => {
+    const names = Array.from({ length: 200 }, (_, i) => `Group ${i}`);
+    expect(names.map(routineGroupColorOf)).not.toContain(PINNED_COLOR);
   });
 });
 

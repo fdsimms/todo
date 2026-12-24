@@ -10,9 +10,8 @@ import { addDays } from 'date-fns/addDays';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { useHealthStore } from '../store/useHealthStore';
 import { useDemoStore } from '../store/useDemoStore';
-import { useColors } from '../theme/ThemeContext';
-import { spacing, radius, font, fontWeight, iconSize, interaction, type Colors } from '../theme';
-import { sectionHead } from '../theme/textStyles';
+import { PageColors, useCardColors } from '../theme/ThemeContext';
+import { spacing, font, fontWeight, iconSize, interaction, sectionCard, type Colors } from '../theme';
 import { haptics } from '../utils/haptics';
 import { clockTimeToken } from '../utils/clockTime';
 import { dayKeyOf, getCurrentDayStart, getCurrentLogicalDayKey, getLogicalDayKey } from '../utils/dateUtils';
@@ -31,12 +30,14 @@ import { useScreenSettings, withScreenSettings } from '../hooks/useScreenSetting
 import { useRouteArrival } from '../hooks/useRouteArrival';
 import { usePullToSearch } from '../hooks/usePullToSearch';
 import { HubPills } from '../components/HubPills';
+import { CardSection } from '../components/CardSection';
 import { EmptyState } from '../components/EmptyState';
 import { pulsesSince, standalonePulses, type PulseEntry } from '../utils/pulseLog';
 import { BloodPressureChart } from '../components/BloodPressureChart';
 import { LogBloodPressureSheet } from '../components/LogBloodPressureSheet';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { useListScrollToTop } from '../hooks/useListScrollToTop';
+import { ScrollToTopButton } from '../components/ScrollToTopButton';
 import { BLOOD_PRESSURE_HISTORY_DAYS } from '../store/useHealthStore';
 
 /**
@@ -72,7 +73,8 @@ export function BloodPressureScreen() {
   const insets = useSafeAreaInsets();
   const scrollTop = useListScrollToTop();
   const tabBarHeight = useBottomTabBarHeight();
-  const colors = useColors();
+  // Everything this screen styles itself is on a card.
+  const colors = useCardColors();
   const screenSettings = useScreenSettings('BloodPressure', 'Blood pressure settings');
   const styles = useMemo(() => makeStyles(colors), [colors]);
 
@@ -164,7 +166,7 @@ export function BloodPressureScreen() {
         ], screenSettings.action)}
       />
       <ScreenSettingsSheet {...screenSettings.sheet} />
-      <HubPills hub="health" active="BloodPressure" />
+      <PageColors><HubPills hub="health" active="BloodPressure" /></PageColors>
     </>
   );
 
@@ -174,12 +176,14 @@ export function BloodPressureScreen() {
     return (
       <View style={[styles.container, { paddingTop: insets.top }]}>
         {header}
+        <PageColors>
         <EmptyState
           icon="pulse-outline"
           title="Not available in demo mode"
           subtitle="Demo mode doesn’t read Apple Health. Leave demo mode to see your own readings."
           bottomOffset={tabBarHeight}
         />
+        </PageColors>
       </View>
     );
   }
@@ -188,6 +192,7 @@ export function BloodPressureScreen() {
     return (
       <View style={[styles.container, { paddingTop: insets.top }]}>
         {header}
+        <PageColors>
         <EmptyState
           icon="pulse-outline"
           title="Apple Health is off"
@@ -196,6 +201,7 @@ export function BloodPressureScreen() {
           onAction={() => { haptics.tap(); navigateToSettingsEntry(navigationRef, 'healthRead'); }}
           bottomOffset={tabBarHeight}
         />
+        </PageColors>
       </View>
     );
   }
@@ -207,6 +213,7 @@ export function BloodPressureScreen() {
     return (
       <View style={[styles.container, { paddingTop: insets.top }]}>
         {header}
+        <PageColors>
         <EmptyState
           icon="pulse-outline"
           title={waiting ? 'Reading Health…' : 'No readings yet'}
@@ -221,6 +228,7 @@ export function BloodPressureScreen() {
           onAction={waiting ? undefined : openLog}
           bottomOffset={tabBarHeight}
         />
+        </PageColors>
         <LogBloodPressureSheet visible={logOpen} onClose={closeLog} />
       </View>
     );
@@ -229,18 +237,18 @@ export function BloodPressureScreen() {
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
       {header}
+      <PageColors>
       <ScrollView
         ref={scrollTop.ref}
         {...scrollTop.listProps}
         refreshControl={pullSearch.refreshControl}
         style={styles.scroll}
-        contentContainerStyle={[styles.scrollContent, { paddingBottom: Math.max(tabBarHeight + spacing.xl, scrollTop.clearance) }]}
+        contentContainerStyle={{ paddingBottom: Math.max(tabBarHeight + spacing.xl, scrollTop.clearance) }}
       >
         {latest && (
-          <>
-            <Text style={styles.sectionTitle}>Most recent</Text>
+          <CardSection title="Most recent" tone="gold">
             <View
-              style={styles.card}
+              style={styles.block}
               accessible
               accessibilityLabel={`Most recent reading, ${latest.systolic} over ${latest.diastolic} millimeters of mercury, ${dayLabel(latest.at)} at ${timeLabel(latest.at)}`}
             >
@@ -253,7 +261,7 @@ export function BloodPressureScreen() {
                 {latest.pulse !== null ? `, pulse ${latest.pulse}` : ''}
               </Text>
             </View>
-          </>
+          </CardSection>
         )}
 
         <View style={styles.rangeRow}>
@@ -266,10 +274,12 @@ export function BloodPressureScreen() {
             value={rangeDays}
             onChange={next => setRangeDays(next)}
             label="Range"
+            surface="page"
           />
         </View>
 
         {readings.length > 0 && (
+        <CardSection>
         <View style={styles.statRow}>
           <View
             style={styles.statCell}
@@ -286,10 +296,8 @@ export function BloodPressureScreen() {
             <Text style={styles.statLabel}>Readings</Text>
           </View>
         </View>
-        )}
-
-        {inRange.length > 0 && (
-          <View style={styles.card}>
+        {inRange.length > 0 ? (
+          <View style={styles.block}>
             <BloodPressureChart
               readings={inRange}
               startMs={rangeStart.getTime()}
@@ -297,22 +305,20 @@ export function BloodPressureScreen() {
               summary={`Chart of ${inRange.length} blood pressure readings over the last ${activeRange.spoken}, top and bottom numbers. The readings are listed below the chart.`}
             />
           </View>
+        ) : (
+          <View style={styles.block}>
+            <Text style={styles.empty}>Nothing recorded in this range.</Text>
+          </View>
+        )}
+        </CardSection>
         )}
 
-        {listed.length === 0 ? (
-          readings.length > 0 ? (
-            <View style={styles.card}>
-              <Text style={styles.empty}>Nothing recorded in this range.</Text>
-            </View>
-          ) : null
-        ) : (
-          <>
-            <Text style={styles.sectionTitle}>Readings</Text>
-            <View style={[styles.card, styles.listCard]}>
+        {listed.length > 0 && (
+          <CardSection title="Readings" tone="blue">
               {listed.map((reading: BloodPressureReading, i) => (
                 <View
                   key={`${reading.at.toISOString()}-${i}`}
-                  style={[styles.row, i > 0 && styles.rowDivider]}
+                  style={styles.row}
                   accessible
                   accessibilityLabel={`${reading.systolic} over ${reading.diastolic}, ${dayLabel(reading.at)} at ${timeLabel(reading.at)}${reading.pulse !== null ? `, pulse ${reading.pulse}` : ''}`}
                 >
@@ -329,18 +335,15 @@ export function BloodPressureScreen() {
                   </Text>
                 </View>
               ))}
-            </View>
-          </>
+          </CardSection>
         )}
 
         {listedPulses.length > 0 && (
-          <>
-            <Text style={styles.sectionTitle}>Pulse</Text>
-            <View style={[styles.card, styles.listCard]}>
+          <CardSection title="Pulse" tone="rose">
               {listedPulses.map((pulse: PulseEntry, i) => (
                 <View
                   key={`${pulse.at.toISOString()}-${pulse.kind}-${i}`}
-                  style={[styles.row, i > 0 && styles.rowDivider]}
+                  style={styles.row}
                   accessible
                   accessibilityLabel={`${pulse.kind === 'resting' ? 'Resting heart rate from Health' : 'Pulse'} ${pulse.bpm} beats per minute, ${dayLabel(pulse.at)}${pulse.kind === 'logged' ? ` at ${timeLabel(pulse.at)}` : ''}`}
                 >
@@ -359,13 +362,13 @@ export function BloodPressureScreen() {
                   </Text>
                 </View>
               ))}
-            </View>
-          </>
+          </CardSection>
         )}
 
         {/* This screen keeps no copy of a reading, so there is nothing here to
             edit or delete (docs/arch/health-data.md). Correcting one happens in
             the Health app, so this opens the door to it. */}
+        <CardSection>
         <TouchableOpacity
           style={styles.healthLinkRow}
           activeOpacity={interaction.activeOpacity}
@@ -378,35 +381,30 @@ export function BloodPressureScreen() {
           <Text style={styles.healthLinkText}>View or edit past readings in Health</Text>
           <Ionicons name="chevron-forward" size={iconSize.sm} color={colors.textTertiary} />
         </TouchableOpacity>
+        </CardSection>
       </ScrollView>
+      </PageColors>
       <LogBloodPressureSheet visible={logOpen} onClose={closeLog} />
+      <ScrollToTopButton {...scrollTop.buttonProps} />
       {pullSearch.sheet}
     </View>
   );
 }
 
 const makeStyles = (colors: Colors) => StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.bg },
+  container: { flex: 1, backgroundColor: colors.page },
   scroll: { flex: 1 },
-  scrollContent: { paddingHorizontal: spacing.md, paddingTop: spacing.md },
-  sectionTitle: { ...sectionHead(colors), marginBottom: spacing.sm },
-  card: {
-    backgroundColor: colors.bgSecondary,
-    borderRadius: radius.md,
-    padding: spacing.md,
-    marginBottom: spacing.lg,
-  },
-  listCard: { paddingVertical: spacing.xs },
+  // A section's contents, where they aren't rows.
+  block: { paddingHorizontal: spacing.md, paddingVertical: spacing.smd },
   latestValue: { fontSize: font.xxl, fontWeight: fontWeight.bold, color: colors.text },
   unit: { fontSize: font.lg, fontWeight: fontWeight.medium, color: colors.textSecondary },
   latestWhen: { fontSize: font.sm, color: colors.textSecondary, marginTop: spacing.xxs },
-  rangeRow: { marginBottom: spacing.md },
-  statRow: { flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.lg },
+  // On the page, between two cards.
+  rangeRow: { marginHorizontal: sectionCard.inset, marginTop: sectionCard.gap },
+  statRow: { flexDirection: 'row' },
   statCell: {
     flex: 1,
-    backgroundColor: colors.bgSecondary,
-    borderRadius: radius.md,
-    paddingVertical: spacing.md,
+    paddingVertical: spacing.smd,
     paddingHorizontal: spacing.xs,
     alignItems: 'center',
   },
@@ -417,9 +415,9 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    paddingHorizontal: spacing.md,
     paddingVertical: spacing.smd,
   },
-  rowDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.separator },
   rowWhen: { flexShrink: 1 },
   rowDay: { fontSize: font.md, color: colors.text },
   rowTime: { fontSize: font.xs, color: colors.textSecondary, marginTop: spacing.xxs },
@@ -429,10 +427,9 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    backgroundColor: colors.bgSecondary,
-    borderRadius: radius.md,
-    padding: spacing.md,
-    marginBottom: spacing.lg,
+    minHeight: 48,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.smd,
   },
   healthLinkText: { flex: 1, fontSize: font.sm, color: colors.textSecondary },
 });

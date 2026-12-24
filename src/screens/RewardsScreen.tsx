@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Platform, type GestureResponderEvent, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, Platform, type GestureResponderEvent, ScrollView, StyleSheet, Text, TouchableOpacity, View, type ViewStyle } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import Reanimated, { useAnimatedStyle, useSharedValue, withSequence, withSpring } from 'react-native-reanimated';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
@@ -41,9 +41,10 @@ import { useSettingsStore } from '../store/useSettingsStore';
 import { useTaskStore } from '../store/useTaskStore';
 import { useProjectStore } from '../store/useProjectStore';
 import { useTaskGroupStore } from '../store/useTaskGroupStore';
-import { useColors } from '../theme/ThemeContext';
-import { animation, font, fontWeight, iconSize, interaction, radius, spacing, type Colors } from '../theme';
-import { fieldLabel, rowRun, sectionHead } from '../theme/textStyles';
+import { CardSection } from '../components/CardSection';
+import { PageColors, useCardColors, useColors } from '../theme/ThemeContext';
+import { animation, font, fontWeight, iconSize, interaction, radius, sectionCard, spacing, type Colors } from '../theme';
+import { fieldLabel } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { formatPrice, parsePriceInput, priceToInput } from '../utils/groceryPrice';
 import { useReduceMotion } from '../utils/useReduceMotion';
@@ -180,10 +181,12 @@ type Draft =
 /** One-tap icons in the reward form. Anything else is typed into the field beside them. */
 const GLYPH_CHOICES = ['☕', '🍰', '🎮', '🍿', '🍕', '🛍️', '📚', '🎬'];
 
+const showMoreRow: ViewStyle = { alignItems: 'center', paddingVertical: spacing.smd, paddingHorizontal: spacing.md };
+
 /** The footer row of a card that shows only part of its list. */
-function ShowMoreRow({ label, onPress, styles }: { label: string; onPress: () => void; styles: ReturnType<typeof makeStyles> }) {
+function ShowMoreRow({ label, onPress }: { label: string; onPress: () => void }) {
   return (
-    <View style={[styles.historyRow, styles.historyDivider, styles.showMore]}>
+    <View style={showMoreRow}>
       <InlineAction label={label} variant="neutral" onPress={() => { haptics.tap(); onPress(); }} />
     </View>
   );
@@ -192,8 +195,11 @@ function ShowMoreRow({ label, onPress, styles }: { label: string; onPress: () =>
 export function RewardsScreen() {
   const timeToken = useClockTimeToken();
   const pullSearch = usePullToSearch();
+  // The page is section cards; the reward form and a tile's sheet are not on one.
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
+  const onCard = useCardColors();
+  const cardStyles = useMemo(() => makeStyles(onCard), [onCard]);
   const tabBarHeight = useBottomTabBarHeight();
   const insets = useSafeAreaInsets();
   const keyboardScroll = useKeyboardInsetScroll<ScrollView>({ refreshing: pullSearch.pulling });
@@ -1088,7 +1094,7 @@ export function RewardsScreen() {
     return (
       <PressableScale
         key={reward.id}
-        style={[styles.tile, isGoal && styles.tileGoal]}
+        style={[cardStyles.tile, isGoal && cardStyles.tileGoal]}
         onPress={() => setDetailId(reward.id)}
         accessibilityLabel={[
           shown.title,
@@ -1098,21 +1104,21 @@ export function RewardsScreen() {
         ].filter(Boolean).join('. ')}
         accessibilityHint="Opens the reward"
       >
-        <View style={styles.tileTop}>
+        <View style={cardStyles.tileTop}>
           <RewardGlyph reward={reward} size={TILE_GLYPH_SIZE} />
-          {isGoal && <TargetIcon size={iconSize.sm} color={colors.accent} />}
+          {isGoal && <TargetIcon size={iconSize.sm} color={onCard.accent} />}
         </View>
-        <Text style={styles.tileTitle} numberOfLines={3}>{shown.title}</Text>
+        <Text style={cardStyles.tileTitle} numberOfLines={3}>{shown.title}</Text>
         {reward.priceMinor !== null && (
-          <Text style={[styles.rewardCost, styles.priceLine]}>{formatPrice(priceWithTax(reward.priceMinor, reward.taxable, taxPercent), currencySymbol)}</Text>
+          <Text style={[cardStyles.rewardCost, cardStyles.priceLine]}>{formatPrice(priceWithTax(reward.priceMinor, reward.taxable, taxPercent), currencySymbol)}</Text>
         )}
-        <View style={styles.costRow}>
-          <CoinIcon size={iconSize.sm} color={colors.done} filled />
-          <Text style={styles.rewardCost}>{formatCoins(reward.cost)}</Text>
+        <View style={cardStyles.costRow}>
+          <CoinIcon size={iconSize.sm} color={onCard.done} filled />
+          <Text style={cardStyles.rewardCost}>{formatCoins(reward.cost)}</Text>
         </View>
-        {status && <Text style={styles.hint}>{status}</Text>}
+        {status && <Text style={cardStyles.hint}>{status}</Text>}
         {!resting && !affordable && (
-          <ProgressBar progress={goalBarFill(funds, reward.cost)} height={6} color={colors.doneMark} decorative style={styles.tileBar} />
+          <ProgressBar progress={goalBarFill(funds, reward.cost)} height={6} color={onCard.doneMark} decorative style={cardStyles.tileBar} />
         )}
         {/* Claimable from the tile itself. One that can't be claimed yet gets
             the same pill, faded (the tile is not), and tapping it opens the
@@ -1121,7 +1127,7 @@ export function RewardsScreen() {
           label="Claim"
           icon="gift-outline"
           onPress={() => (resting || !affordable ? setDetailId(reward.id) : claim(reward, shown.title))}
-          style={resting || !affordable ? [styles.tileClaim, styles.tileClaimOff] : styles.tileClaim}
+          style={resting || !affordable ? [cardStyles.tileClaim, cardStyles.tileClaimOff] : cardStyles.tileClaim}
           accessibilityLabel={resting
             ? `${shown.title}. ${status}`
             : affordable
@@ -1135,8 +1141,9 @@ export function RewardsScreen() {
   const goalShown = savingGoal;
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top }]}>
+    <View style={[cardStyles.container, { paddingTop: insets.top }]}>
       <ScreenHeader title="Rewards" subtitle={formatCoins(balance)} actions={actions} />
+      <PageColors>
       <ScrollView
         ref={scrollTop.ref}
         refreshControl={pullSearch.refreshControl}
@@ -1146,50 +1153,51 @@ export function RewardsScreen() {
         {...keyboardScroll.props}
         {...scrollTop.listProps}
       >
-        <View style={styles.balanceCard}>
+        <View style={cardStyles.balanceBase}>
+        <View style={cardStyles.balanceCard}>
           <View
-            style={styles.balanceRow}
+            style={cardStyles.balanceRow}
             accessible
             accessibilityLabel={`Balance: ${formatCoins(balance)}`}
           >
             <Reanimated.View style={coinStyle}>
-              <CoinIcon size={BALANCE_COIN_SIZE} color={colors.done} filled />
+              <CoinIcon size={BALANCE_COIN_SIZE} color={onCard.done} filled />
             </Reanimated.View>
             <AnimatedNumber
               text={String(balance)}
               value={balance}
-              style={[styles.balance, balance < 0 && { color: colors.redText }]}
+              style={[cardStyles.balance, balance < 0 && { color: onCard.redText }]}
             />
           </View>
           {goal && goalShown && plan && (
-            <View style={styles.goal}>
-              <Text style={styles.goalLabel}>{`Saving for: ${goalShown.title}`}</Text>
-              <View style={styles.split}>
+            <View style={cardStyles.goal}>
+              <Text style={cardStyles.goalLabel}>{`Saving for: ${goalShown.title}`}</Text>
+              <View style={cardStyles.split}>
                 <View
-                  style={styles.pot}
+                  style={cardStyles.pot}
                   accessible
                   accessibilityLabel={`Spending money: ${formatCoins(spending)}`}
                 >
-                  <Text style={styles.potLabel}>Spending</Text>
-                  <AnimatedNumber text={String(spending)} value={spending} style={[styles.potValue, spending < 0 && { color: colors.redText }]} />
+                  <Text style={cardStyles.potLabel}>Spending</Text>
+                  <AnimatedNumber text={String(spending)} value={spending} style={[cardStyles.potValue, spending < 0 && { color: onCard.redText }]} />
                   {(() => {
                     const perDay = spendingPerDay(rate, plan.sharePct);
-                    return perDay !== null ? <Text style={styles.potMeta}>{`About ${perDay} a day`}</Text> : null;
+                    return perDay !== null ? <Text style={cardStyles.potMeta}>{`About ${perDay} a day`}</Text> : null;
                   })()}
                 </View>
                 <PressableScale
-                  style={styles.pot}
+                  style={cardStyles.pot}
                   onPress={() => setPlanFor({ id: goal.id, title: goalShown.title, cost: goal.cost })}
                   accessibilityLabel={`Savings for ${goalShown.title}: ${Math.max(0, savings)} of ${formatCoins(goal.cost)}. ${plan.sharePct}% of what you earn goes to it`}
                   accessibilityHint="Changes how much goes to it"
                 >
-                  <Text style={styles.potLabel}>Savings</Text>
-                  <View style={styles.potValueRow}>
-                    <AnimatedNumber text={String(Math.max(0, savings))} value={savings} style={styles.potValue} />
-                    <Text style={styles.potOf}>{` / ${goal.cost}`}</Text>
+                  <Text style={cardStyles.potLabel}>Savings</Text>
+                  <View style={cardStyles.potValueRow}>
+                    <AnimatedNumber text={String(Math.max(0, savings))} value={savings} style={cardStyles.potValue} />
+                    <Text style={cardStyles.potOf}>{` / ${goal.cost}`}</Text>
                   </View>
-                  <ProgressBar progress={goalBarFill(savings, goal.cost)} height={6} color={colors.doneMark} decorative style={styles.potBar} />
-                  <Text style={styles.potMeta}>
+                  <ProgressBar progress={goalBarFill(savings, goal.cost)} height={6} color={onCard.doneMark} decorative style={cardStyles.potBar} />
+                  <Text style={cardStyles.potMeta}>
                     {describeGoalPace(goal.cost, savings, rate, plan, getLogicalToday(dayResetTime)) ?? `${plan.sharePct}% of what you earn`}
                   </Text>
                 </PressableScale>
@@ -1198,168 +1206,132 @@ export function RewardsScreen() {
           )}
           {goal && goalShown && !plan && (
             <View
-              style={styles.goal}
+              style={cardStyles.goal}
               accessible
               accessibilityLabel={`Saving for ${goalShown.title}: ${Math.max(0, Math.min(balance, goal.cost))} of ${formatCoins(goal.cost)}`}
             >
-              <Text style={styles.goalLabel}>{`Saving for: ${goalShown.title}`}</Text>
-              <ProgressBar progress={goalBarFill(balance, goal.cost)} height={8} color={colors.doneMark} decorative />
+              <Text style={cardStyles.goalLabel}>{`Saving for: ${goalShown.title}`}</Text>
+              <ProgressBar progress={goalBarFill(balance, goal.cost)} height={8} color={onCard.doneMark} decorative />
               <AnimatedNumber
                 text={balance >= goal.cost
                   ? 'Ready to claim'
                   : `${Math.max(0, balance)} of ${formatCoins(goal.cost)}`}
                 value={balance}
-                style={styles.goalMeta}
+                style={cardStyles.goalMeta}
               />
             </View>
           )}
         </View>
+        </View>
 
-        {shownPlanFor && (
-          <GoalPlanSheet
-            visible={planFor !== null}
-            onClose={() => setPlanFor(null)}
-            goal={shownPlanFor}
-            current={plan && plan.rewardId === shownPlanFor.id ? plan : null}
-            saved={savings}
-            balance={balance}
-            rate={rate}
-          />
-        )}
+        <UnlocksSection tasks={tasks} entries={entries} guardedByRewards={guardedByRewards} />
 
-        {enabled && (
-          <UnlocksSection
-            tasks={tasks}
-            entries={entries}
-            guardedByRewards={guardedByRewards}
-          />
-        )}
+        <CardSection title="Rewards" tone="purple">
+          <View style={cardStyles.block}>
+            {openRewards.length === 0 && (
+              <View style={cardStyles.emptyNote}>
+                <EmptyNote icon="gift-outline" style={cardStyles.noteUnderHint}>No rewards yet. Add your own, or start from an idea below.</EmptyNote>
+              </View>
+            )}
+            <View style={cardStyles.grid}>
+              {(() => {
+                const { ready, resting } = splitRewardsByWait(openRewards, entries, getCurrentDayStart());
+                return [...ready.map(r => ({ r, resting: false })), ...resting.map(r => ({ r, resting: true }))]
+                  .map(({ r, resting: isResting }) => renderTile(r, isResting));
+              })()}
+            </View>
+            <View style={cardStyles.addRow}>
+              <InlineAction label="New reward" icon="add" onPress={() => openDraft({ mode: 'new' })} />
+              {openRewards.length > 0 && ideas.length > 0 && (
+                <InlineAction
+                  label={ideasOpen ? 'Hide ideas' : 'Ideas'}
+                  icon="bulb-outline"
+                  variant="neutral"
+                  onPress={() => { haptics.tap(); animateLayout(); setIdeasOpen(open => !open); }}
+                />
+              )}
+            </View>
+          </View>
+        </CardSection>
 
-        {shownDetail && (
-          <CardSheet visible={detailReward !== null} onClose={() => setDetailId(null)} name="RewardDetail">
-            {close => renderRewardDetail(shownDetail, close)}
-          </CardSheet>
-        )}
-
-        <CardSheet
-          visible={rulesOpen}
-          onClose={() => setRulesOpen(false)}
-          anchor={rulesAnchor}
-          popoverWidth={320}
-          name="CoinRules"
-        >
-          <View style={styles.rulesCard}>
-            <Text style={styles.rulesTitle}>How coins work</Text>
-            <Text style={styles.rulesBody}>
-              {`A task earns 1 to 12 coins depending on how long it takes. Hard tasks earn double and easy ones half. It also earns 1 for every ${STREAK_BONUS_EVERY} in a row on its streak (up to ${STREAK_BONUS_CAP} extra). Marking a task missed or logging a slip costs what it would earn, capped at the time amount, so a hard task costs no more to miss. Completing a project earns a bonus of a quarter of what its tasks earned. Unchecking a task or reopening a project takes its coins back.`}
+        <CardSection title="Exchange rate">
+          <View style={cardStyles.block}>
+            <Text style={cardStyles.sectionHint}>
+              Set what you would spend on rewards in a week. Dollar prices convert at your weekly earning divided by that amount and update as it changes.
             </Text>
-          </View>
-        </CardSheet>
-
-        <Text style={styles.sectionHeader}>Rewards</Text>
-        {openRewards.length === 0 && (
-          <View style={styles.emptyNote}>
-            <EmptyNote icon="gift-outline" style={styles.noteUnderHint}>No rewards yet. Add your own, or start from an idea below.</EmptyNote>
-          </View>
-        )}
-        <View style={styles.grid}>
-          {(() => {
-            const { ready, resting } = splitRewardsByWait(openRewards, entries, getCurrentDayStart());
-            return [...ready.map(r => ({ r, resting: false })), ...resting.map(r => ({ r, resting: true }))]
-              .map(({ r, resting: isResting }) => renderTile(r, isResting));
-          })()}
-        </View>
-        <View style={styles.addRow}>
-          <InlineAction label="New reward" icon="add" onPress={() => openDraft({ mode: 'new' })} />
-          {openRewards.length > 0 && ideas.length > 0 && (
-            <InlineAction
-              label={ideasOpen ? 'Hide ideas' : 'Ideas'}
-              icon="bulb-outline"
-              variant="neutral"
-              surface="page"
-              onPress={() => { haptics.tap(); animateLayout(); setIdeasOpen(open => !open); }}
-            />
-          )}
-        </View>
-
-        <Text style={styles.sectionHeader}>Exchange rate</Text>
-        <Text style={styles.sectionHint}>
-          Set what you would spend on rewards in a week. Dollar prices convert at your weekly earning divided by that amount and update as it changes.
-        </Text>
-        <View style={styles.historyCard}>
-          <View style={styles.budgetRow}>
-            <Text style={styles.historyLabel}>Weekly reward budget</Text>
-            <View style={[styles.priceField, styles.budgetInput]}>
-              <Text style={styles.priceSymbol}>{currencySymbol}</Text>
-              <TextField
-                style={styles.priceInput}
-                value={budgetText}
-                onChangeText={setBudgetText}
-                onEndEditing={() => {
-                  const minor = parsePriceInput(budgetText);
-                  setBudgetMinor(minor);
-                  setBudgetText(minor === null ? '' : priceToInput(minor));
-                }}
-                placeholder="e.g. 20"
-                placeholderTextColor={colors.textTertiary}
-                keyboardType="decimal-pad"
-                inputAccessoryViewID={Platform.OS === 'ios' ? NUMBER_PAD_ACCESSORY_ID : undefined}
-                returnKeyType="done"
-                accessibilityLabel="Weekly reward budget"
-                selectTextOnFocus
-              />
+            <View style={cardStyles.budgetRow}>
+              <Text style={cardStyles.historyLabel}>Weekly reward budget</Text>
+              <View style={[cardStyles.priceField, cardStyles.budgetInput]}>
+                <Text style={cardStyles.priceSymbol}>{currencySymbol}</Text>
+                <TextField
+                  style={cardStyles.priceInput}
+                  value={budgetText}
+                  onChangeText={setBudgetText}
+                  onEndEditing={() => {
+                    const minor = parsePriceInput(budgetText);
+                    setBudgetMinor(minor);
+                    setBudgetText(minor === null ? '' : priceToInput(minor));
+                  }}
+                  placeholder="e.g. 20"
+                  placeholderTextColor={onCard.textTertiary}
+                  keyboardType="decimal-pad"
+                  inputAccessoryViewID={Platform.OS === 'ios' ? NUMBER_PAD_ACCESSORY_ID : undefined}
+                  returnKeyType="done"
+                  accessibilityLabel="Weekly reward budget"
+                  selectTextOnFocus
+                />
+              </View>
             </View>
-          </View>
-          <View style={[styles.budgetRow, styles.historyDivider]}>
-            <Text style={styles.historyLabel}>Sales tax</Text>
-            <View style={[styles.priceField, styles.budgetInput]}>
-              <TextField
-                style={styles.priceInput}
-                value={taxText}
-                onChangeText={setTaxText}
-                onEndEditing={() => {
-                  const percent = parseSalesTaxPercent(taxText.replace('%', '').trim());
-                  setTaxPercent(percent);
-                  setTaxText(percent === null ? '' : String(percent));
-                }}
-                placeholder="e.g. 8.875"
-                placeholderTextColor={colors.textTertiary}
-                keyboardType="decimal-pad"
-                inputAccessoryViewID={Platform.OS === 'ios' ? NUMBER_PAD_ACCESSORY_ID : undefined}
-                returnKeyType="done"
-                accessibilityLabel="Sales tax percent"
-                selectTextOnFocus
-              />
-              <Text style={styles.priceSymbol}>%</Text>
+            <View style={[cardStyles.budgetRow, cardStyles.historyDivider]}>
+              <Text style={cardStyles.historyLabel}>Sales tax</Text>
+              <View style={[cardStyles.priceField, cardStyles.budgetInput]}>
+                <TextField
+                  style={cardStyles.priceInput}
+                  value={taxText}
+                  onChangeText={setTaxText}
+                  onEndEditing={() => {
+                    const percent = parseSalesTaxPercent(taxText.replace('%', '').trim());
+                    setTaxPercent(percent);
+                    setTaxText(percent === null ? '' : String(percent));
+                  }}
+                  placeholder="e.g. 8.875"
+                  placeholderTextColor={onCard.textTertiary}
+                  keyboardType="decimal-pad"
+                  inputAccessoryViewID={Platform.OS === 'ios' ? NUMBER_PAD_ACCESSORY_ID : undefined}
+                  returnKeyType="done"
+                  accessibilityLabel="Sales tax percent"
+                  selectTextOnFocus
+                />
+                <Text style={cardStyles.priceSymbol}>%</Text>
+              </View>
             </View>
-          </View>
-        </View>
-        <HelpText style={[styles.sectionHint, styles.budgetHint]}>
-          Rewards marked as taxable have this added to their price.
-        </HelpText>
-        {budgetMinor !== null && (
-          <Text style={[styles.sectionHint, styles.budgetHint]}>
-            {exchange !== null
-              ? describeExchangeRate(exchange, currencySymbol)
-              : 'The rate is set after a week of completed tasks.'}
-          </Text>
-        )}
-
-        {showIdeas && (
-          <>
-            <Text style={styles.sectionHeader}>Ideas</Text>
-            {rate === null && (
-              <Text style={styles.sectionHint}>
-                {`Prices assume about ${DEFAULT_EARN_RATE_PER_DAY} coins a day until you have a week of completed tasks.`}
+            <HelpText style={[cardStyles.sectionHint, cardStyles.budgetHint]}>
+              Rewards marked as taxable have this added to their price.
+            </HelpText>
+            {budgetMinor !== null && (
+              <Text style={[cardStyles.sectionHint, cardStyles.budgetHint]}>
+                {exchange !== null
+                  ? describeExchangeRate(exchange, currencySymbol)
+                  : 'The rate is set after a week of completed tasks.'}
               </Text>
             )}
-            <View style={styles.historyCard}>
+          </View>
+        </CardSection>
+
+        {showIdeas && (
+          <CardSection title="Ideas" tone="blue">
+            <View style={rate === null && cardStyles.block}>
+              {rate === null && (
+                <Text style={cardStyles.sectionHint}>
+                  {`Prices assume about ${DEFAULT_EARN_RATE_PER_DAY} coins a day until you have a week of completed tasks.`}
+                </Text>
+              )}
               {ideas.map((idea, i) => (
-                <View key={idea.title} style={[styles.historyRow, i > 0 && styles.historyDivider]}>
-                  <View style={styles.historyText}>
-                    <Text style={styles.historyLabel}>{idea.title}</Text>
-                    <Text style={styles.historyMeta}>{idea.frequencyLabel}</Text>
-                    <Text style={styles.historyMeta}>{formatCoins(idea.cost)}</Text>
+                <View key={idea.title} style={[cardStyles.historyRow, i > 0 && cardStyles.historyDivider]}>
+                  <View style={cardStyles.historyText}>
+                    <Text style={cardStyles.historyLabel}>{idea.title}</Text>
+                    <Text style={cardStyles.historyMeta}>{idea.frequencyLabel}</Text>
+                    <Text style={cardStyles.historyMeta}>{formatCoins(idea.cost)}</Text>
                   </View>
                   <InlineAction
                     label="Add"
@@ -1370,33 +1342,32 @@ export function RewardsScreen() {
                 </View>
               ))}
             </View>
-          </>
+          </CardSection>
         )}
 
-        <Text style={styles.sectionHeader}>Bounties</Text>
-        <Text style={styles.sectionHint}>
-          Extra coins for a task you keep putting off. Turn on Bounty in the task’s editor. It pays the most if you never move the task to a later day, and less each time you do.
-        </Text>
-        {bounties.length === 0 ? (
-          <>
-            <View style={[styles.emptyNote, suggestedBounties.length > 0 && styles.emptyNoteAboveList]}>
-              <EmptyNote icon={COIN_ICON} style={styles.noteUnderHint}>
-                {suggestedBounties.length > 0
-                  ? 'No bounties posted. These tasks have been moved the most.'
-                  : 'No bounties posted.'}
-              </EmptyNote>
-            </View>
-            {suggestedBounties.length > 0 && (
-              <View style={styles.historyCard}>
+        <CardSection title="Bounties" tone="coral">
+          <View style={cardStyles.block}>
+            <Text style={cardStyles.sectionHint}>
+              Extra coins for a task you keep putting off. Turn on Bounty in the task’s editor. It pays the most if you never move the task to a later day, and less each time you do.
+            </Text>
+            {bounties.length === 0 ? (
+              <>
+                <View style={[cardStyles.emptyNote, suggestedBounties.length > 0 && cardStyles.emptyNoteAboveList]}>
+                  <EmptyNote icon={COIN_ICON} style={cardStyles.noteUnderHint}>
+                    {suggestedBounties.length > 0
+                      ? 'No bounties posted. These tasks have been moved the most.'
+                      : 'No bounties posted.'}
+                  </EmptyNote>
+                </View>
                 {suggestedBounties.map((task, i) => (
-                  <View key={task.id} style={[styles.historyRow, i > 0 && styles.historyDivider]}>
-                    <View style={styles.historyText}>
-                      <Text style={styles.historyLabel}>{task.title}</Text>
+                  <View key={task.id} style={[cardStyles.historyRow, i > 0 && cardStyles.historyDivider]}>
+                    <View style={cardStyles.historyText}>
+                      <Text style={cardStyles.historyLabel}>{task.title}</Text>
                       {taskContext(task) !== null && (
-                        <Text style={styles.historyMeta}>{taskContext(task)}</Text>
+                        <Text style={cardStyles.historyMeta}>{taskContext(task)}</Text>
                       )}
-                      <Text style={styles.historyMeta}>{`Moved ${task.postponeCount} times`}</Text>
-                      <Text style={styles.historyMeta}>
+                      <Text style={cardStyles.historyMeta}>{`Moved ${task.postponeCount} times`}</Text>
+                      <Text style={cardStyles.historyMeta}>
                         {`+${formatCoins(bountyCoinsFor({ ...task, bountyPushes: 0 }))} extra when done`}
                       </Text>
                     </View>
@@ -1408,16 +1379,12 @@ export function RewardsScreen() {
                     />
                   </View>
                 ))}
-              </View>
-            )}
-          </>
-        ) : (
-          <View style={styles.historyCard}>
-            {bounties.map((task, i) => (
-              <View key={task.id} style={[styles.historyRow, i > 0 && styles.historyDivider]}>
-                <View style={styles.historyText}>
-                  <Text style={styles.historyLabel}>{task.title}</Text>
-                  <Text style={styles.historyMeta}>{describeBounty(task)}</Text>
+              </>
+            ) : bounties.map((task, i) => (
+              <View key={task.id} style={[cardStyles.historyRow, i > 0 && cardStyles.historyDivider]}>
+                <View style={cardStyles.historyText}>
+                  <Text style={cardStyles.historyLabel}>{task.title}</Text>
+                  <Text style={cardStyles.historyMeta}>{describeBounty(task)}</Text>
                 </View>
                 <InlineAction
                   label="Withdraw"
@@ -1428,85 +1395,116 @@ export function RewardsScreen() {
                 />
               </View>
             ))}
+            <View style={cardStyles.bountyLimit}>
+              <Text style={cardStyles.historyLabel}>Bounties at a time</Text>
+              <CountStepper
+                value={bountyLimit}
+                onChange={next => { if (next !== null) setBountyLimit(next); }}
+                min={MIN_BOUNTY_LIMIT}
+                max={MAX_BOUNTY_LIMIT}
+                label="Bounties at a time"
+              />
+            </View>
           </View>
-        )}
-        <View style={styles.bountyLimit}>
-          <Text style={styles.historyLabel}>Bounties at a time</Text>
-          <CountStepper
-            value={bountyLimit}
-            onChange={next => { if (next !== null) setBountyLimit(next); }}
-            min={MIN_BOUNTY_LIMIT}
-            max={MAX_BOUNTY_LIMIT}
-            label="Bounties at a time"
-          />
-        </View>
+        </CardSection>
 
         {hasLists && (
-          <>
-            <Text style={styles.sectionHeader}>{list ? `From ${list.title}` : 'From a project'}</Text>
-            {list === null ? (
-              <View style={styles.listPrompt}>
-                <Text style={styles.sectionHint}>
-                  Choose a project, like a wish list, and its tasks can be priced as one-time rewards.
-                </Text>
-                <View style={[styles.addRow, styles.addRowUnderHint]}>
-                  <InlineAction label="Choose a project" icon="briefcase-outline" variant="neutral" surface="page" onPress={() => setListPickerOpen(true)} />
-                </View>
-              </View>
-            ) : (
-              <>
-                {listItems.length === 0 ? (
-                  <View style={styles.emptyNote}>
-                    <EmptyNote icon="briefcase-outline" style={styles.noteUnderHint}>{`Every task in ${list.title} is already a reward.`}</EmptyNote>
+          <CardSection title={list ? `From ${list.title}` : 'From a project'} tone="rose">
+            <View style={cardStyles.block}>
+              {list === null ? (
+                <View style={cardStyles.listPrompt}>
+                  <Text style={cardStyles.sectionHint}>
+                    Choose a project, like a wish list, and its tasks can be priced as one-time rewards.
+                  </Text>
+                  <View style={[cardStyles.addRow, cardStyles.addRowUnderHint]}>
+                    <InlineAction label="Choose a project" icon="briefcase-outline" variant="neutral" onPress={() => setListPickerOpen(true)} />
                   </View>
-                ) : (
-                  <RewardWishList key={list.id} items={listItems} onPrice={taskId => openDraft({ mode: 'item', taskId })} />
-                )}
-                <View style={styles.addRow}>
-                  <InlineAction label="Change project" icon="swap-horizontal" variant="neutral" surface="page" onPress={() => setListPickerOpen(true)} />
                 </View>
-              </>
-            )}
-          </>
+              ) : (
+                <>
+                  {listItems.length === 0 ? (
+                    <View style={cardStyles.emptyNote}>
+                      <EmptyNote icon="briefcase-outline" style={cardStyles.noteUnderHint}>{`Every task in ${list.title} is already a reward.`}</EmptyNote>
+                    </View>
+                  ) : (
+                    <RewardWishList key={list.id} items={listItems} onPrice={taskId => openDraft({ mode: 'item', taskId })} />
+                  )}
+                  <View style={cardStyles.addRow}>
+                    <InlineAction label="Change project" icon="swap-horizontal" variant="neutral" onPress={() => setListPickerOpen(true)} />
+                  </View>
+                </>
+              )}
+            </View>
+          </CardSection>
         )}
 
-        <Text style={styles.sectionHeader}>History</Text>
-        {history.length === 0 ? (
-          <View style={styles.emptyNote}>
-            <EmptyNote icon="time-outline" style={styles.noteUnderHint}>No coins yet. Complete a task to earn some.</EmptyNote>
-          </View>
-        ) : (
-          <View style={styles.historyCard}>
-            {history.map((entry, i) => (
-              <View
-                key={entry.id}
-                style={[styles.historyRow, i > 0 && styles.historyDivider]}
-                accessible
-                accessibilityLabel={`${kindLabel(entry)} ${entry.label}, ${signedAmount(entry)} coins`}
-              >
-                <View style={styles.historyText}>
-                  <Text style={styles.historyLabel}>{entry.label || kindLabel(entry)}</Text>
-                  <FactRow style={styles.historyMeta} facts={[kindLabel(entry), format(parseISO(entry.at), `MMM d, ${timeToken}`)]} />
-                  {savedNote(entry) !== null && <Text style={styles.historyMeta}>{savedNote(entry)}</Text>}
-                </View>
-                <View style={styles.amountRow}>
-                  <CoinIcon size={iconSize.sm} color={colors.done} filled />
-                  <Text style={[styles.historyAmount, { color: entry.kind === 'earn' ? colors.greenText : colors.redText }]}>
-                    {signedAmount(entry)}
-                  </Text>
-                </View>
+        <CardSection title="History">
+          {history.length === 0 && (
+            <View style={[cardStyles.emptyNote, cardStyles.block]}>
+              <EmptyNote icon="time-outline" style={cardStyles.noteUnderHint}>No coins yet. Complete a task to earn some.</EmptyNote>
+            </View>
+          )}
+          {history.map(entry => (
+            <View
+              key={entry.id}
+              style={cardStyles.historyRow}
+              accessible
+              accessibilityLabel={`${kindLabel(entry)} ${entry.label}, ${signedAmount(entry)} coins`}
+            >
+              <View style={cardStyles.historyText}>
+                <Text style={cardStyles.historyLabel}>{entry.label || kindLabel(entry)}</Text>
+                <FactRow style={cardStyles.historyMeta} facts={[kindLabel(entry), format(parseISO(entry.at), `MMM d, ${timeToken}`)]} />
+                {savedNote(entry) !== null && <Text style={cardStyles.historyMeta}>{savedNote(entry)}</Text>}
               </View>
-            ))}
-            {(historyHidden > 0 || historyShown > HISTORY_PREVIEW) && (
-              <ShowMoreRow
-                label={historyHidden > 0 ? `Show ${Math.min(historyHidden, HISTORY_STEP)} more` : 'Show less'}
-                onPress={() => setHistoryShown(n => (historyHidden > 0 ? n + HISTORY_STEP : HISTORY_PREVIEW))}
-                styles={styles}
-              />
-            )}
-          </View>
-        )}
+              <View style={cardStyles.amountRow}>
+                <CoinIcon size={iconSize.sm} color={onCard.done} filled />
+                <Text style={[cardStyles.historyAmount, { color: entry.kind === 'earn' ? onCard.greenText : onCard.redText }]}>
+                  {signedAmount(entry)}
+                </Text>
+              </View>
+            </View>
+          ))}
+          {(historyHidden > 0 || historyShown > HISTORY_PREVIEW) && (
+            <ShowMoreRow
+              label={historyHidden > 0 ? `Show ${Math.min(historyHidden, HISTORY_STEP)} more` : 'Show less'}
+              onPress={() => setHistoryShown(n => (historyHidden > 0 ? n + HISTORY_STEP : HISTORY_PREVIEW))}
+            />
+          )}
+        </CardSection>
       </ScrollView>
+      </PageColors>
+      {shownPlanFor && (
+        <GoalPlanSheet
+          visible={planFor !== null}
+          onClose={() => setPlanFor(null)}
+          goal={shownPlanFor}
+          current={plan && plan.rewardId === shownPlanFor.id ? plan : null}
+          saved={savings}
+          balance={balance}
+          rate={rate}
+        />
+      )}
+
+      {shownDetail && (
+        <CardSheet visible={detailReward !== null} onClose={() => setDetailId(null)} name="RewardDetail">
+          {close => renderRewardDetail(shownDetail, close)}
+        </CardSheet>
+      )}
+
+      <CardSheet
+        visible={rulesOpen}
+        onClose={() => setRulesOpen(false)}
+        anchor={rulesAnchor}
+        popoverWidth={320}
+        name="CoinRules"
+      >
+        <View style={styles.rulesCard}>
+          <Text style={styles.rulesTitle}>How coins work</Text>
+          <Text style={styles.rulesBody}>
+            {`A task earns 1 to 12 coins depending on how long it takes. Hard tasks earn double and easy ones half. It also earns 1 for every ${STREAK_BONUS_EVERY} in a row on its streak (up to ${STREAK_BONUS_CAP} extra). Marking a task missed or logging a slip costs what it would earn, capped at the time amount, so a hard task costs no more to miss. Completing a project earns a bonus of a quarter of what its tasks earned. Unchecking a task or reopening a project takes its coins back.`}
+          </Text>
+        </View>
+      </CardSheet>
       <View style={[styles.burstAnchor, { top: insets.top + BURST_ORIGIN_OFFSET }]} pointerEvents="none">
         <CoinBurst burstKey={burst.key} big={burst.big} />
       </View>
@@ -1549,17 +1547,20 @@ function sentence(text: string): string {
 }
 
 const makeStyles = (colors: Colors) => StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.bg },
+  container: { flex: 1, backgroundColor: colors.page },
+  // The balance's own card, with no strip: the tint is see-through, so the card's color is under it.
+  balanceBase: {
+    marginHorizontal: sectionCard.inset,
+    marginTop: sectionCard.gap,
+    borderRadius: sectionCard.radius,
+    overflow: 'hidden',
+    backgroundColor: colors.card,
+  },
   balanceCard: {
-    marginHorizontal: spacing.md,
-    marginTop: spacing.sm,
-    marginBottom: spacing.xs,
-    paddingVertical: spacing.lg,
-    paddingHorizontal: spacing.md,
+    padding: spacing.md,
     // The card spaces its own blocks, so neither carries a trailing margin that
     // would stack on the padding and leave the bottom heavier than the top.
     gap: spacing.md,
-    borderRadius: radius.md,
     // Warm, where every other card on the page is grey: this one is the point
     // of the screen, and the gold is the coin's own colour. `brand` rather than
     // `done`, which Light darkens only so a checkbox holds 3:1 on a card; a tint
@@ -1587,13 +1588,8 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   rulesCard: { padding: spacing.md },
   rulesTitle: { color: colors.text, fontSize: font.md, fontWeight: fontWeight.semibold, marginBottom: spacing.sm },
   rulesBody: { color: colors.textSecondary, fontSize: font.sm },
-  // textSecondary, not textTertiary — the app-wide section-header rule.
-  sectionHeader: {
-    ...sectionHead(colors),
-    paddingHorizontal: spacing.md,
-    paddingTop: spacing.lg,
-    paddingBottom: spacing.sm,
-  },
+  // A section's contents, where they aren't only rows. The card's own foot is under the last of them.
+  block: { paddingTop: spacing.smd, paddingBottom: spacing.sm },
   draftRoot: { flex: 1, backgroundColor: colors.bg },
   draftScroll: { flex: 1 },
   draftBody: { padding: spacing.md, gap: spacing.sm },
@@ -1699,41 +1695,40 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   budgetInput: {
     minWidth: 120,
   },
-  // One row inside the historyCard that holds the exchange-rate fields, so the pair shares one set of rounded corners.
+  // One of the exchange rate's two fields.
   budgetRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.smd,
+    marginLeft: spacing.md,
+    paddingRight: spacing.md,
   },
-  // Follows the bounty or suggestion card, so it carries its own gap; two cards touching pinch their corners together.
   bountyLimit: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginHorizontal: spacing.md,
-    marginTop: spacing.sm,
+    marginLeft: spacing.md,
+    paddingRight: spacing.md,
     paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.smd,
-    borderRadius: radius.md,
-    backgroundColor: colors.bgSecondary,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.separator,
   },
-  // A hint owns the gap between it and whatever it introduces; the card or row underneath adds no top margin of its own.
+  // A hint owns the gap between it and whatever it introduces; the row underneath adds no top margin of its own.
   sectionHint: { color: colors.textSecondary, fontSize: font.xs, paddingHorizontal: spacing.md, paddingBottom: spacing.sm },
-  // Sits under its card, so the next section header's own top padding is the only gap wanted below it.
+  // Sits under the fields, at the foot of the card.
   budgetHint: { paddingTop: spacing.xsm, paddingBottom: 0 },
-  historyCard: { ...rowRun() },
   historyRow: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingVertical: spacing.smd,
-    paddingHorizontal: spacing.md,
+    // A margin and not padding on the left, so the line over a row starts at its text.
+    marginLeft: spacing.md,
+    paddingRight: spacing.md,
     gap: spacing.smd,
   },
   historyDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.separator },
   historyText: { flex: 1 },
-  showMore: { justifyContent: 'center' },
   historyLabel: { color: colors.text, fontSize: font.md },
   historyMeta: { color: colors.textSecondary, fontSize: font.xs, marginTop: spacing.xxs },
   historyAmount: { fontSize: font.md, fontWeight: fontWeight.semibold, fontVariant: ['tabular-nums'] },

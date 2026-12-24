@@ -7,7 +7,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { format } from 'date-fns/format';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { EmergencyReleaseSheet } from '../components/EmergencyReleaseSheet';
-import { useColors } from '../theme/ThemeContext';
+import { CardSection } from '../components/CardSection';
+import { PageColors, useCardColors } from '../theme/ThemeContext';
 import { font, fontWeight, interaction, radius, spacing, type Colors } from '../theme';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { useShieldReasons } from '../hooks/useShieldReasons';
@@ -99,7 +100,8 @@ export function ScreenTimeScreen() {
   const route = useRoute<RouteProp<ScreenTimeParams, 'ScreenTime'>>();
   const entryId = route.params?.entryId;
   const focusStamp = route.params?.focusStamp;
-  const colors = useColors();
+  // Everything this screen styles itself is on the status card.
+  const colors = useCardColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const use24HourTime = useSettingsStore(s => s.use24HourTime);
   const reasons = useShieldReasons();
@@ -240,114 +242,116 @@ export function ScreenTimeScreen() {
         title="Screen Time"
         subtitle={total === 0 ? 'No apps chosen' : label}
       />
-      <ScrollView
-        refreshControl={pullSearch.refreshControl}
-        ref={scrollRef}
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
-        contentContainerStyle={{ paddingBottom: tabBarHeight + spacing.xl }}
-        {...scrollProps}
-      >
-        <View style={styles.statusWrap}>
-          <View style={styles.statusCard}>
-            <View
-              style={styles.statusRow}
-              accessible
-              accessibilityRole="summary"
-              accessibilityLabel={[headline, ...lines].join('. ')}
-            >
-              <View style={[styles.badge, blocked ? styles.badgeOn : styles.badgeOff]}>
-                <Ionicons
-                  name={blocked ? 'lock-closed' : 'lock-open-outline'}
-                  size={22}
-                  color={blocked ? colors.onAccent : colors.textSecondary}
-                />
+      <PageColors>
+        <ScrollView
+          refreshControl={pullSearch.refreshControl}
+          ref={scrollRef}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          contentContainerStyle={{ paddingBottom: tabBarHeight + spacing.xl }}
+          {...scrollProps}
+        >
+          <CardSection>
+            <View style={styles.statusCard}>
+              <View
+                style={styles.statusRow}
+                accessible
+                accessibilityRole="summary"
+                accessibilityLabel={[headline, ...lines].join('. ')}
+              >
+                <View style={[styles.badge, blocked ? styles.badgeOn : styles.badgeOff]}>
+                  <Ionicons
+                    name={blocked ? 'lock-closed' : 'lock-open-outline'}
+                    size={22}
+                    color={blocked ? colors.onAccent : colors.textSecondary}
+                  />
+                </View>
+                <View style={styles.statusText}>
+                  <Text style={styles.headline}>{headline}</Text>
+                  {blocked && <BlockedFor textStyle={styles.timer} />}
+                  {lines.map((line, index) => (
+                    <View key={`${index}:${line}`} style={styles.reasonLine}>
+                      <View style={styles.dot} />
+                      <Text style={styles.reasonText}>{line}</Text>
+                    </View>
+                  ))}
+                  {note && <Text style={styles.note}>{note}</Text>}
+                </View>
               </View>
-              <View style={styles.statusText}>
-                <Text style={styles.headline}>{headline}</Text>
-                {blocked && <BlockedFor textStyle={styles.timer} />}
-                {lines.map((line, index) => (
-                  <View key={`${index}:${line}`} style={styles.reasonLine}>
-                    <View style={styles.dot} />
-                    <Text style={styles.reasonText}>{line}</Text>
+              {notEnforced && repairTried && (
+                <View style={styles.warning} accessible accessibilityRole="alert">
+                  <Ionicons name="warning-outline" size={20} color={colors.warningText} />
+                  <View style={styles.warningBody}>
+                    <Text style={styles.warningText}>
+                      iOS isn’t blocking these apps right now, even though the block is on.
+                    </Text>
+                    <TouchableOpacity
+                      onPress={applyAgain}
+                      activeOpacity={interaction.activeOpacity}
+                      accessibilityRole="button"
+                      accessibilityLabel="Apply the block again"
+                    >
+                      <Text style={styles.warningAction}>Apply the block again</Text>
+                    </TouchableOpacity>
                   </View>
-                ))}
-                {note && <Text style={styles.note}>{note}</Text>}
-              </View>
-            </View>
-            {notEnforced && repairTried && (
-              <View style={styles.warning} accessible accessibilityRole="alert">
-                <Ionicons name="warning-outline" size={20} color={colors.warningText} />
-                <View style={styles.warningBody}>
-                  <Text style={styles.warningText}>
-                    iOS isn’t blocking these apps right now, even though the block is on.
-                  </Text>
-                  <TouchableOpacity
-                    onPress={applyAgain}
+                </View>
+              )}
+              {skippedLine && !notEnforced && (
+                <View style={styles.warning} accessible accessibilityRole="alert">
+                  <Ionicons name="warning-outline" size={20} color={colors.warningText} />
+                  <View style={styles.warningBody}>
+                    <Text style={styles.warningText}>{skippedLine}</Text>
+                  </View>
+                </View>
+              )}
+              {showTagCta && (
+                canScanInApp ? (
+                  <HoverTouchable
+                    style={styles.cta}
+                    onPress={() => { void scanToEnd(); }}
                     activeOpacity={interaction.activeOpacity}
                     accessibilityRole="button"
-                    accessibilityLabel="Apply the block again"
+                    accessibilityLabel="Scan your key tag to end the block"
                   >
-                    <Text style={styles.warningAction}>Apply the block again</Text>
-                  </TouchableOpacity>
-                </View>
-              </View>
-            )}
-            {skippedLine && !notEnforced && (
-              <View style={styles.warning} accessible accessibilityRole="alert">
-                <Ionicons name="warning-outline" size={20} color={colors.warningText} />
-                <View style={styles.warningBody}>
-                  <Text style={styles.warningText}>{skippedLine}</Text>
-                </View>
-              </View>
-            )}
-            {showTagCta && (
-              canScanInApp ? (
+                    <Ionicons name="radio-outline" size={20} color={colors.onAccent} />
+                    <Text style={styles.ctaText}>Scan key tag to end the block</Text>
+                  </HoverTouchable>
+                ) : (
+                  <View style={styles.ctaHint} accessible accessibilityLabel="Hold your key tag to the top of your phone to end the block">
+                    <Ionicons name="radio-outline" size={20} color={colors.accent} />
+                    <Text style={styles.ctaHintText}>Hold your key tag to the top of your phone to end the block.</Text>
+                  </View>
+                )
+              )}
+              {blocked && (
                 <HoverTouchable
-                  style={styles.cta}
-                  onPress={() => { void scanToEnd(); }}
+                  style={[styles.endAll, showTagCta && styles.endAllBelowCta]}
+                  onPress={openEmergency}
                   activeOpacity={interaction.activeOpacity}
                   accessibilityRole="button"
-                  accessibilityLabel="Scan your key tag to end the block"
+                  accessibilityLabel="End all blocks"
                 >
-                  <Ionicons name="radio-outline" size={20} color={colors.onAccent} />
-                  <Text style={styles.ctaText}>Scan key tag to end the block</Text>
+                  <Text style={styles.endAllText}>End all blocks…</Text>
                 </HoverTouchable>
-              ) : (
-                <View style={styles.ctaHint} accessible accessibilityLabel="Hold your key tag to the top of your phone to end the block">
-                  <Ionicons name="radio-outline" size={20} color={colors.accent} />
-                  <Text style={styles.ctaHintText}>Hold your key tag to the top of your phone to end the block.</Text>
-                </View>
-              )
-            )}
-            {blocked && (
-              <HoverTouchable
-                style={[styles.endAll, showTagCta && styles.endAllBelowCta]}
-                onPress={openEmergency}
-                activeOpacity={interaction.activeOpacity}
-                accessibilityRole="button"
-                accessibilityLabel="End all blocks"
-              >
-                <Text style={styles.endAllText}>End all blocks…</Text>
-              </HoverTouchable>
-            )}
+              )}
+            </View>
+          </CardSection>
+
+          <LockedUnlockCards />
+
+          <View ref={contentRef} collapsable={false} key={focusStamp ?? 'list'}>
+            <SettingsFocusProvider focusedEntryId={entryId ?? null} reportRow={reportRow}>
+              <ScreenTimeSettings
+                reasons={reasons}
+                counts={counts}
+                pending={pending}
+                onChooseApps={chooseApps}
+                onEndAllBlocks={openEmergency}
+              />
+            </SettingsFocusProvider>
           </View>
-        </View>
-
-        <LockedUnlockCards />
-
-        <View ref={contentRef} collapsable={false} key={focusStamp ?? 'list'}>
-          <SettingsFocusProvider focusedEntryId={entryId ?? null} reportRow={reportRow}>
-            <ScreenTimeSettings
-              reasons={reasons}
-              counts={counts}
-              pending={pending}
-              onChooseApps={chooseApps}
-              onEndAllBlocks={openEmergency}
-            />
-          </SettingsFocusProvider>
-        </View>
-      </ScrollView>
+        </ScrollView>
+      </PageColors>
       <EmergencyReleaseSheet
         visible={emergencyOpen}
         reasons={reasons}
@@ -360,11 +364,8 @@ export function ScreenTimeScreen() {
 }
 
 const makeStyles = (colors: Colors) => StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.bg },
-  statusWrap: { paddingHorizontal: spacing.md, marginTop: spacing.sm },
-  statusCard: {
-    backgroundColor: colors.bgSecondary, borderRadius: radius.md, padding: spacing.md,
-  },
+  container: { flex: 1, backgroundColor: colors.page },
+  statusCard: { padding: spacing.md, paddingBottom: spacing.smd },
   statusRow: { flexDirection: 'row', gap: spacing.smd, alignItems: 'flex-start' },
   cta: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm,

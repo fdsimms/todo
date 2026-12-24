@@ -10,7 +10,7 @@ import { format } from 'date-fns/format';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { navigateToTab } from '../navigation/navigationRef';
 import { useMoodStore } from '../store/useMoodStore';
-import { useColors } from '../theme/ThemeContext';
+import { PageColors, useCardColors } from '../theme/ThemeContext';
 import { spacing, iconSize, interaction, type Colors } from '../theme';
 import { rowMeta, rowTitle } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
@@ -18,6 +18,7 @@ import { dayKeyToDate } from '../utils/dateUtils';
 import { symptomStats } from '../utils/moodHistory';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { HubPills } from '../components/HubPills';
+import { CardSection } from '../components/CardSection';
 import { EmptyState } from '../components/EmptyState';
 import { usePullToSearch } from '../hooks/usePullToSearch';
 import { useListScrollToTop } from '../hooks/useListScrollToTop';
@@ -37,7 +38,8 @@ const openMoodLog = () => { haptics.tap(); navigateToTab('Mood', { openLog: Date
 export function SymptomsScreen() {
   const pullSearch = usePullToSearch();
   const navigation = useNavigation<{ navigate: (screen: string, params?: object) => void }>();
-  const colors = useColors();
+  // Everything this screen styles itself is on a card.
+  const colors = useCardColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
   const scrollTop = useListScrollToTop();
@@ -55,6 +57,7 @@ export function SymptomsScreen() {
           accessibilityLabel: 'Log how you’re feeling',
         }]}
       />
+      <PageColors>
       <HubPills hub="health" active="Symptoms" />
 
       {symptomList.length === 0 ? (
@@ -71,12 +74,13 @@ export function SymptomsScreen() {
           {...scrollTop.listProps}
           refreshControl={pullSearch.refreshControl}
           style={styles.scroll}
-          contentContainerStyle={[styles.scrollContent, { paddingBottom: Math.max(tabBarHeight + spacing.xl, scrollTop.clearance) }]}
+          contentContainerStyle={{ paddingBottom: Math.max(tabBarHeight + spacing.xl, scrollTop.clearance) }}
         >
-          {symptomList.map((stat, i) => (
+          <CardSection>
+          {symptomList.map(stat => (
             <TouchableOpacity
               key={stat.key}
-              style={[styles.row, i > 0 && styles.rule]}
+              style={styles.row}
               activeOpacity={interaction.activeOpacity}
               onPress={() => {
                 haptics.tap();
@@ -95,8 +99,10 @@ export function SymptomsScreen() {
               <Ionicons name="chevron-forward" size={iconSize.sm} color={colors.textTertiary} />
             </TouchableOpacity>
           ))}
+          </CardSection>
         </ScrollView>
       )}
+      </PageColors>
       <ScrollToTopButton {...scrollTop.buttonProps} />
       {pullSearch.sheet}
     </View>
@@ -104,9 +110,8 @@ export function SymptomsScreen() {
 }
 
 const makeStyles = (colors: Colors) => StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.bg },
+  container: { flex: 1, backgroundColor: colors.page },
   scroll: { flex: 1 },
-  scrollContent: { paddingTop: spacing.sm },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -115,7 +120,6 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.smd,
   },
-  rule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.separator },
   rowText: { flex: 1, minWidth: 0 },
   name: { ...rowTitle(colors) },
   meta: { ...rowMeta(colors) },

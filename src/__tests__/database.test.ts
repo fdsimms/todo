@@ -70,6 +70,11 @@ import {
   dbGetAllCategories,
   dbInsertCategory,
   dbInsertCategoryRow,
+  dbInsertProjectCategory,
+  dbInsertProjectCategoryRow,
+  dbGetAllProjectCategories,
+  dbDeleteProjectCategory,
+  dbReorderProjectCategories,
   dbDeleteCategory,
   dbGetAllTaskGroups,
   dbInsertTaskGroup,
@@ -2913,6 +2918,18 @@ describe('Categories', () => {
     };
     dbInsertCategoryRow(category);
     expect(dbGetAllCategories()).toEqual([category]);
+  });
+
+  it('keeps a project category\'s color through a reorder and an undone delete', () => {
+    const travel = dbInsertProjectCategory('Travel');
+    const home = dbInsertProjectCategory('Home');
+    expect(dbGetAllProjectCategories().map(c => c.color)).toEqual([null, null]);
+    dbReorderProjectCategories([{ id: home.id, sortOrder: 1, color: 'coral' }, { id: travel.id, sortOrder: 2, color: 'blue' }]);
+    const saved = dbGetAllProjectCategories();
+    expect(saved.map(c => [c.name, c.color])).toEqual([['Home', 'coral'], ['Travel', 'blue']]);
+    dbDeleteProjectCategory('Travel');
+    dbInsertProjectCategoryRow(saved[1]);
+    expect(dbGetAllProjectCategories()).toEqual(saved);
   });
 });
 

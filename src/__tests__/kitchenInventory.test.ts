@@ -8,12 +8,15 @@ import {
   kitchenEntryId,
   kitchenInventory,
   kitchenLinkUrl,
+  pantrySectionColorOf,
   parseKitchenEntryId,
   PORTION_LABEL,
   useUpEntries,
 } from '../utils/kitchenInventory';
+import { DEFAULT_AISLES } from '../utils/groceryAisles';
 import { groceryNameKey } from '../utils/groceryParse';
 import { OUT_OF_IT_UNTIL } from '../utils/grocerySuggest';
+import { aisleColorOf } from '../utils/sectionColor';
 import { PORTION_PRODUCT_KEY, type GroceryItem, type ItemProduct, type Leftover } from '../types';
 
 /** A local wall-clock time as the ISO instant the app stores, so the suite reads the same in any zone. */
@@ -314,6 +317,17 @@ describe('kitchenFacts', () => {
 });
 
 // ─── buildKitchenSections ───────────────────────────────────────────────────
+
+describe('pantrySectionColorOf', () => {
+  it('gives an aisle the color it has on Groceries', () => {
+    DEFAULT_AISLES.forEach(aisle => expect(pantrySectionColorOf(aisle)).toBe(aisleColorOf(aisle)));
+  });
+
+  it('sets the fridge, the freezer and the first aisle after them apart', () => {
+    const colors = [FRIDGE_SECTION, FREEZER_SECTION, DEFAULT_AISLES[0]].map(pantrySectionColorOf);
+    expect(new Set(colors).size).toBe(3);
+  });
+});
 
 describe('buildKitchenSections', () => {
   const marked = (name: string, aisle: string, expiresAt: string | null = null) =>

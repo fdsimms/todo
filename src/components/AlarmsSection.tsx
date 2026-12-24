@@ -6,9 +6,12 @@ import type { Alarm } from '../types';
 import { Toggle } from './Toggle';
 import { InlineAction } from './InlineAction';
 import { DeleteSwipeRow } from './DeleteSwipeRow';
-import { useColors } from '../theme/ThemeContext';
-import { spacing, radius, font, fontWeight, iconSize, interaction, type Colors } from '../theme';
-import { fieldLabel, sectionHead } from '../theme/textStyles';
+import { CardSection } from './CardSection';
+import { SectionHeading } from './SectionHeading';
+import { EmptyNote } from './EmptyNote';
+import { useBannerInset, useCardColors } from '../theme/ThemeContext';
+import { spacing, radius, font, fontWeight, iconSize, interaction, sectionCard, type Colors } from '../theme';
+import { fieldLabel } from '../theme/textStyles';
 import { useAlarmStore } from '../store/useAlarmStore';
 import { useAlarmSwitchToastStore } from '../store/useAlarmSwitchToastStore';
 import { useMissionStore } from '../store/useMissionStore';
@@ -37,6 +40,8 @@ interface Props {
   onEditAlarm: (alarm: Alarm | null) => void;
   /** Opens the quick alarm card on a length, in minutes. */
   onQuickAlarm: (minutes: number) => void;
+  /** How many reminders are in the list under it, for their heading. */
+  reminderCount: number;
 }
 
 /** How often the "in 28 min" lines are brought up to date while on screen. */
@@ -44,13 +49,14 @@ const REFRESH_MS = 30_000;
 
 /**
  * The alarms half of the Alarms & Reminders screen, drawn as the reminder
- * list's header: a banner for each mission owed now, the quick alarm buttons,
- * and every alarm with its switch. The task reminders follow it, under their
- * own label.
+ * list's header: a banner for each mission owed now, a card with the quick alarm
+ * buttons, and one with every alarm and its switch. It ends with the heading of
+ * the reminders' own card, whose rows are the list's.
  */
-export function AlarmsSection({ onEditAlarm, onQuickAlarm }: Props) {
-  const colors = useColors();
+export function AlarmsSection({ onEditAlarm, onQuickAlarm, reminderCount }: Props) {
+  const colors = useCardColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
+  const bannerInset = useBannerInset();
   const alarms = useAlarmStore(useShallow(s => s.alarms));
   const owed = useMissionStore(useShallow(s => s.owed));
   const use24Hour = useSettingsStore(s => s.use24HourTime);
@@ -63,7 +69,7 @@ export function AlarmsSection({ onEditAlarm, onQuickAlarm }: Props) {
   return (
     <View>
       {owed.map(o => (
-        <View key={o.key} style={styles.banner}>
+        <View key={o.key} style={[styles.banner, { marginHorizontal: bannerInset }]}>
           <View style={styles.bannerText}>
             <Text style={styles.bannerTitle} numberOfLines={2}>{o.title}</Text>
             <Text style={styles.bannerBody}>{o.mission ? `Rings until you do ${describeMission(o.mission)}` : 'Rings until you answer its focus session'}</Text>
@@ -80,29 +86,37 @@ export function AlarmsSection({ onEditAlarm, onQuickAlarm }: Props) {
         </View>
       ))}
 
-      <Text style={styles.label}>Quick alarm</Text>
-      <View style={[styles.card, styles.quick]}>
-        <InlineAction label="Custom…" onPress={() => onQuickAlarm(30)} />
-        {QUICK_ALARM_MINUTES.map(m => (
-          <InlineAction key={m} label={describeQuickLength(m)} variant="neutral" onPress={() => onQuickAlarm(m)} />
-        ))}
-      </View>
+      <CardSection title="Quick alarm" tone="blue">
+        <View style={styles.quick}>
+          <InlineAction label="Custom…" onPress={() => onQuickAlarm(30)} />
+          {QUICK_ALARM_MINUTES.map(m => (
+            <InlineAction key={m} label={describeQuickLength(m)} variant="neutral" onPress={() => onQuickAlarm(m)} />
+          ))}
+        </View>
+      </CardSection>
 
-      <Text style={styles.label}>Alarms</Text>
-      {sorted.map(alarm => (
-        <AlarmRow
-          key={alarm.id}
-          alarm={alarm}
-          now={now}
-          owed={owedAlarmIds.has(alarm.id)}
-          use24Hour={use24Hour}
-          weekStartsOn={weekStartsOn}
-          onPress={onEditAlarm}
-          styles={styles}
-          colors={colors}
-        />
-      ))}
-      <Text style={styles.label}>Upcoming reminders</Text>
+      <CardSection title="Alarms" tone="coral" count={sorted.length || undefined}>
+        {sorted.length === 0 && (
+          <View style={styles.empty}>
+            <EmptyNote icon="alarm-outline" style={styles.emptyNote}>No alarms yet. Tap + to add one.</EmptyNote>
+          </View>
+        )}
+        {sorted.map(alarm => (
+          <AlarmRow
+            key={alarm.id}
+            alarm={alarm}
+            now={now}
+            owed={owedAlarmIds.has(alarm.id)}
+            use24Hour={use24Hour}
+            weekStartsOn={weekStartsOn}
+            onPress={onEditAlarm}
+            styles={styles}
+            colors={colors}
+          />
+        ))}
+      </CardSection>
+
+      <SectionHeading title="Upcoming reminders" tone="purple" count={reminderCount || undefined} />
     </View>
   );
 }
@@ -175,8 +189,7 @@ function AlarmRow({ alarm, now, owed, use24Hour, weekStartsOn, onPress, styles, 
 
   return (
     <DeleteSwipeRow
-      style={styles.swipeCard}
-      faceColor={colors.bgSecondary}
+      faceColor={colors.bg}
       enabled={!owed}
       onDelete={remove}
       accessibilityLabel={`Delete the ${clock} alarm`}
@@ -280,7 +293,7 @@ function FactChip({ icon, text, live, styles, colors }: {
 }
 
 /**
- * The block along an alarm card's bottom edge for one ring that differs from
+ * The block under an alarm for one ring that differs from
  * the rest: a time of its own ("Today only", and the usual time), or a skipped
  * ring (its day, the time it would have rung, and the way to take the skip back).
  */
@@ -316,37 +329,23 @@ function NoteBand({ note, live, onUndoSkip, undoLabel, styles }: {
 }
 
 const makeStyles = (colors: Colors) => StyleSheet.create({
-  label: {
-    ...sectionHead(colors),
-    marginTop: spacing.lg,
-    marginBottom: spacing.sm,
-    marginHorizontal: spacing.md,
-  },
-  card: {
-    marginHorizontal: spacing.md,
-    borderRadius: radius.md,
-    backgroundColor: colors.bgSecondary,
-  },
   quick: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: spacing.sm,
-    padding: spacing.smd,
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.smd,
+    paddingBottom: spacing.sm,
   },
-  // One card per alarm, the way the reference draws them. The card's margins
-  // and radius are on its swipe row, and the row inside is flush.
-  swipeCard: {
-    marginHorizontal: spacing.md,
-    marginBottom: spacing.smd,
-    borderRadius: radius.md,
-  },
+  empty: { padding: spacing.md, paddingBottom: spacing.smd },
+  emptyNote: { marginTop: 0 },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
   },
-  alarm: { backgroundColor: colors.bgSecondary },
-  body: { paddingVertical: spacing.lg, paddingHorizontal: spacing.md, gap: spacing.smd },
+  alarm: { backgroundColor: colors.bg },
+  body: { paddingVertical: spacing.md, paddingHorizontal: spacing.md, gap: spacing.smd },
   rowMain: { flex: 1, minWidth: 0 },
   switchColumn: { alignItems: 'flex-end', gap: spacing.xsm },
   countdown: { color: colors.textSecondary, fontSize: font.sm },
@@ -380,8 +379,12 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: spacing.md,
+    marginHorizontal: spacing.sm,
+    marginBottom: spacing.smd,
     paddingVertical: spacing.smd,
-    paddingHorizontal: spacing.md,
+    // With the margin, its text lines up with the time above it.
+    paddingHorizontal: spacing.sm,
+    borderRadius: radius.md,
     backgroundColor: colors.accentSubtle,
   },
   bandText: { flex: 1, minWidth: 0, gap: spacing.xxs },
@@ -401,8 +404,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.smd,
-    marginHorizontal: spacing.md,
-    marginTop: spacing.sm,
+    marginTop: sectionCard.gap,
     padding: spacing.smd,
     borderRadius: radius.md,
     backgroundColor: colors.warningBg,

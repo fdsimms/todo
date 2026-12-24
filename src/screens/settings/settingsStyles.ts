@@ -2,6 +2,9 @@ import { StyleSheet } from 'react-native';
 import { spacing, radius, font, fontWeight, border, type Colors } from '../../theme';
 import { disclosureValue, fieldLabel, rowRun, sectionHead } from '../../theme/textStyles';
 
+/** Where a `SettingsRow`'s label starts: its side padding, its 18pt icon and the gap after it. */
+export const SETTINGS_ROW_TEXT = spacing.md + 18 + spacing.md;
+
 /**
  * One stylesheet for every settings group, so eight files can't drift apart on
  * row padding or pill tint the way eighteen inline sections were starting to.
@@ -28,6 +31,11 @@ export const makeSettingsStyles = (colors: Colors) => StyleSheet.create({
     color: colors.textSecondary, fontSize: font.sm,
     marginTop: spacing.sm, lineHeight: 19,
     marginBottom: spacing.sm,
+  },
+  /** The same paragraph inside a `SettingsCard`, under its last row. */
+  cardFooter: {
+    color: colors.textSecondary, fontSize: font.sm, lineHeight: 19,
+    paddingHorizontal: spacing.md, paddingBottom: spacing.sm,
   },
 
   row: {

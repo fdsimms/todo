@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { View, Alert, TouchableOpacity } from 'react-native';
+import { Alert, TouchableOpacity } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useSettingsStore } from '../../store/useSettingsStore';
 import { useNfcKeyStore } from '../../store/useNfcKeyStore';
@@ -24,13 +24,12 @@ import {
   reasonSwitchLocked, scheduleEditLocked, supergroupEditLocked,
 } from '../../utils/blockEditLock';
 import { confirmLivePicker } from '../../utils/livePickerConfirm';
-import { useColors } from '../../theme/ThemeContext';
+import { RootColors, useColors } from '../../theme/ThemeContext';
 import { interaction } from '../../theme';
 import { Toggle } from '../../components/Toggle';
-import { SettingsSection } from './SettingsSection';
+import { SettingsCard } from './SettingsCard';
 import { SettingsRow } from './SettingsRow';
 import { ScreenTimeUsageSection } from './ScreenTimeUsageSection';
-import { makeSettingsStyles } from './settingsStyles';
 import { haptics } from '../../utils/haptics';
 import { isDemoModeActive } from '../../utils/demoState';
 import { screenTimeBridge } from '../../utils/screenTimeBridge';
@@ -81,7 +80,6 @@ const BLOCKING_BADGE = 'Blocking now';
 
 export function ScreenTimeSettings({ reasons, counts, pending, onChooseApps, onEndAllBlocks }: Props) {
   const colors = useColors();
-  const styles = useMemo(() => makeSettingsStyles(colors), [colors]);
   const navigation = useNavigation();
 
   const focusShieldEnabled = useSettingsStore(s => s.focusShieldEnabled);
@@ -691,8 +689,9 @@ export function ScreenTimeSettings({ reasons, counts, pending, onChooseApps, onE
 
   return (
     <>
-      <SettingsSection
+      <SettingsCard
         label="Block now"
+        tone="coral"
         footer="Blocks a group of apps for a length of time you choose, or until you end it, even when dundundun is closed."
       >
         {manualLive && manualBlock ? (
@@ -712,10 +711,11 @@ export function ScreenTimeSettings({ reasons, counts, pending, onChooseApps, onE
             onPress={() => { void handleBlockNow(); }}
           />
         )}
-      </SettingsSection>
+      </SettingsCard>
 
-      <SettingsSection
+      <SettingsCard
         label="Speed bumps"
+        tone="coral"
         footer="Blocks a group of apps for a short while once your total time on a group reaches the time you set, even when dundundun is closed. The shortest block is 15 minutes."
       >
         <SettingsRow
@@ -726,11 +726,12 @@ export function ScreenTimeSettings({ reasons, counts, pending, onChooseApps, onE
           value={activeSpeedBumpCount === 0 ? 'None' : activeSpeedBumpCount === 1 ? '1 speed bump' : `${activeSpeedBumpCount} speed bumps`}
           onPress={() => { haptics.tap(); setSpeedBumpsOpen(true); }}
         />
-      </SettingsSection>
+      </SettingsCard>
 
       {releaseLog.length > 0 && (
-        <SettingsSection
+        <SettingsCard
           label="Ended early"
+          tone="gray"
           footer="Each time a key tag or the emergency button ended blocks. The latest five are listed."
         >
           <SettingsRow
@@ -738,21 +739,20 @@ export function ScreenTimeSettings({ reasons, counts, pending, onChooseApps, onE
             label={`Ended early ${timesWord(monthReleases)} this month`}
           />
           {recentReleases.map(record => (
-            <React.Fragment key={record.id}>
-              <View style={styles.sep} />
-              <SettingsRow
-                icon={record.source === 'tag' ? 'radio-outline' : 'warning-outline'}
-                label={`${format(new Date(record.at), 'MMM d')} at ${formatReasonTime(record.at) ?? ''}, ${record.source === 'tag' ? 'key tag' : 'emergency button'}`}
-                hint={`Ended: ${describeEnded(record.ended)}.${record.reason ? ` Reason: ${record.reason}` : ''}`}
-                alwaysShowHint
-              />
-            </React.Fragment>
+            <SettingsRow
+              key={record.id}
+              icon={record.source === 'tag' ? 'radio-outline' : 'warning-outline'}
+              label={`${format(new Date(record.at), 'MMM d')} at ${formatReasonTime(record.at) ?? ''}, ${record.source === 'tag' ? 'key tag' : 'emergency button'}`}
+              hint={`Ended: ${describeEnded(record.ended)}.${record.reason ? ` Reason: ${record.reason}` : ''}`}
+              alwaysShowHint
+            />
           ))}
-        </SettingsSection>
+        </SettingsCard>
       )}
 
-      <SettingsSection
+      <SettingsCard
         label="App groups"
+        tone="blue"
         footer="iOS doesn’t share which apps you picked, so only the count shows here. The default group is used when a group is deleted. A group can also allow only its apps, which blocks everything else."
       >
         <SettingsRow
@@ -767,37 +767,33 @@ export function ScreenTimeSettings({ reasons, counts, pending, onChooseApps, onE
           stackValue
           onPress={() => handleGroupRow(DEFAULT_GROUP_ID, groupsMeta.baseName)}
         />
-        {customGroups.map(group => (
-          <React.Fragment key={group.id}>
-            <View style={styles.sep} />
-            {isSupergroup(group) ? (
-              <SettingsRow
-                icon="layers-outline"
-                iconColor={totalOf(group.id) > 0 ? colors.accent : undefined}
-                badge={groupLocked(group.id) ? BLOCKING_BADGE : undefined}
-                label={group.name}
-                hint={supergroupHint(group)}
-                alwaysShowHint
-                value={supergroupCount(group.id)}
-                stackValue
-                onPress={() => handleSupergroupRow(group.id, group.name)}
-              />
-            ) : (
-              <SettingsRow
-                icon={allowGroup(group.id) ? 'shield-checkmark-outline' : 'apps-outline'}
-                iconColor={totalOf(group.id) > 0 ? colors.accent : undefined}
-                badge={groupLocked(group.id) ? BLOCKING_BADGE : undefined}
-                label={group.name}
-                hint={groupHint(group.id)}
-                alwaysShowHint={groupLocked(group.id)}
-                value={countLabel(group.id)}
-                stackValue
-                onPress={() => handleGroupRow(group.id, group.name)}
-              />
-            )}
-          </React.Fragment>
+        {customGroups.map(group => isSupergroup(group) ? (
+          <SettingsRow
+            key={group.id}
+            icon="layers-outline"
+            iconColor={totalOf(group.id) > 0 ? colors.accent : undefined}
+            badge={groupLocked(group.id) ? BLOCKING_BADGE : undefined}
+            label={group.name}
+            hint={supergroupHint(group)}
+            alwaysShowHint
+            value={supergroupCount(group.id)}
+            stackValue
+            onPress={() => handleSupergroupRow(group.id, group.name)}
+          />
+        ) : (
+          <SettingsRow
+            key={group.id}
+            icon={allowGroup(group.id) ? 'shield-checkmark-outline' : 'apps-outline'}
+            iconColor={totalOf(group.id) > 0 ? colors.accent : undefined}
+            badge={groupLocked(group.id) ? BLOCKING_BADGE : undefined}
+            label={group.name}
+            hint={groupHint(group.id)}
+            alwaysShowHint={groupLocked(group.id)}
+            value={countLabel(group.id)}
+            stackValue
+            onPress={() => handleGroupRow(group.id, group.name)}
+          />
         ))}
-        <View style={styles.sep} />
         <SettingsRow
           icon="add-circle-outline"
           iconColor={colors.accent}
@@ -805,7 +801,6 @@ export function ScreenTimeSettings({ reasons, counts, pending, onChooseApps, onE
           hint="Make another list of apps, for example Social or Games."
           onPress={handleNewGroup}
         />
-        <View style={styles.sep} />
         <SettingsRow
           icon="add-circle-outline"
           iconColor={colors.accent}
@@ -813,9 +808,9 @@ export function ScreenTimeSettings({ reasons, counts, pending, onChooseApps, onE
           hint="Combine groups you already made into one, for example Social and News."
           onPress={handleNewSupergroup}
         />
-      </SettingsSection>
+      </SettingsCard>
 
-      <SettingsSection label="Reasons to block">
+      <SettingsCard label="Reasons to block" tone="purple">
         <SettingsRow
           entryId="focusShield"
           icon="timer-outline"
@@ -829,7 +824,6 @@ export function ScreenTimeSettings({ reasons, counts, pending, onChooseApps, onE
             'Blocking apps during a focus session needs Screen Time access. Grant it in Settings, under Screen Time.',
           )}
         />
-        <View style={styles.sep} />
         <SettingsRow
           entryId="gateShield"
           icon="checkbox-outline"
@@ -843,7 +837,6 @@ export function ScreenTimeSettings({ reasons, counts, pending, onChooseApps, onE
             'Blocking apps until a task is done needs Screen Time access. Grant it in Settings, under Screen Time.',
           )}
         />
-        <View style={styles.sep} />
         <SettingsRow
           entryId="penaltyShield"
           icon="alert-circle-outline"
@@ -862,10 +855,11 @@ export function ScreenTimeSettings({ reasons, counts, pending, onChooseApps, onE
             () => setPenaltyShieldUntil(null),
           )}
         />
-      </SettingsSection>
+      </SettingsCard>
 
-      <SettingsSection
+      <SettingsCard
         label="While blocked"
+        tone="purple"
         footer="Applies to every app on the phone, not only the blocked ones. It lifts when the last block ends, including when you scan a key tag or use the emergency button."
       >
         <SettingsRow
@@ -879,10 +873,11 @@ export function ScreenTimeSettings({ reasons, counts, pending, onChooseApps, onE
             setBlockAppRemoval(!blockAppRemoval);
           }}
         />
-      </SettingsSection>
+      </SettingsCard>
 
-      <SettingsSection
+      <SettingsCard
         label="Apps by reason"
+        tone="blue"
         footer="Choose which group of apps each reason blocks. When two reasons are on at once, both groups are blocked."
       >
         <SettingsRow
@@ -891,64 +886,60 @@ export function ScreenTimeSettings({ reasons, counts, pending, onChooseApps, onE
           value={groupName(customGroups, resolved.focus, groupsMeta)}
           onPress={() => chooseReasonGroup('focus', 'While focusing')}
         />
-        <View style={styles.sep} />
         <SettingsRow
           icon="checkbox-outline"
           label="Until a task is done"
           value={groupName(customGroups, resolved.gate, groupsMeta)}
           onPress={() => chooseReasonGroup('gate', 'Until a task is done')}
         />
-        <View style={styles.sep} />
         <SettingsRow
           icon="alert-circle-outline"
           label="When you fail a task"
           value={groupName(customGroups, resolved.penalty, groupsMeta)}
           onPress={() => chooseReasonGroup('penalty', 'When you fail a task')}
         />
-        <View style={styles.sep} />
         <SettingsRow
           icon="lock-closed-outline"
           label="Key tag lock"
           value={groupName(customGroups, resolved.key, groupsMeta)}
           onPress={() => chooseReasonGroup('key', 'Key tag lock')}
         />
-      </SettingsSection>
+      </SettingsCard>
 
-      <SettingsSection
+      <SettingsCard
         label="Schedules"
+        tone="coral"
         footer="A schedule blocks a group of apps during set hours, even when dundundun is closed. When schedules overlap, every app in each group is blocked until the last one ends. A key tag or the emergency button can end a block early."
       >
         {schedules.map(schedule => (
-          <React.Fragment key={schedule.id}>
-            <SettingsRow
-              icon="calendar-outline"
-              iconColor={isScheduleActive(schedule, new Date()) ? colors.accent : undefined}
-              label={schedule.name}
-              hint={scheduleHint(schedule)}
-              alwaysShowHint
-              onPress={() => handleScheduleRow(schedule)}
-              trailing={(
-                // Its own touch target, because the rest of the row opens the
-                // schedule: the hit slop brings the 26pt switch up to 44.
-                <TouchableOpacity
-                  activeOpacity={interaction.activeOpacity}
-                  hitSlop={{ top: 9, bottom: 9, left: 8, right: 8 }}
-                  onPress={() => {
-                    haptics.tap();
-                    const next = !schedule.enabled;
-                    if (!next && refuseWhileBlocked(scheduleEditLocked(schedule, new Date()))) return;
-                    useAppGroupStore.getState().setScheduleEnabled(schedule.id, next);
-                  }}
-                  accessibilityRole="switch"
-                  accessibilityState={{ checked: schedule.enabled }}
-                  accessibilityLabel={`${schedule.name} on`}
-                >
-                  <Toggle value={schedule.enabled} look="settings" />
-                </TouchableOpacity>
-              )}
-            />
-            <View style={styles.sep} />
-          </React.Fragment>
+          <SettingsRow
+            key={schedule.id}
+            icon="calendar-outline"
+            iconColor={isScheduleActive(schedule, new Date()) ? colors.accent : undefined}
+            label={schedule.name}
+            hint={scheduleHint(schedule)}
+            alwaysShowHint
+            onPress={() => handleScheduleRow(schedule)}
+            trailing={(
+              // Its own touch target, because the rest of the row opens the
+              // schedule: the hit slop brings the 26pt switch up to 44.
+              <TouchableOpacity
+                activeOpacity={interaction.activeOpacity}
+                hitSlop={{ top: 9, bottom: 9, left: 8, right: 8 }}
+                onPress={() => {
+                  haptics.tap();
+                  const next = !schedule.enabled;
+                  if (!next && refuseWhileBlocked(scheduleEditLocked(schedule, new Date()))) return;
+                  useAppGroupStore.getState().setScheduleEnabled(schedule.id, next);
+                }}
+                accessibilityRole="switch"
+                accessibilityState={{ checked: schedule.enabled }}
+                accessibilityLabel={`${schedule.name} on`}
+              >
+                <Toggle value={schedule.enabled} look="settings" />
+              </TouchableOpacity>
+            )}
+          />
         ))}
         <SettingsRow
           entryId="blockSchedules"
@@ -957,11 +948,12 @@ export function ScreenTimeSettings({ reasons, counts, pending, onChooseApps, onE
           label="Add a schedule"
           onPress={() => { void handleAddSchedule(); }}
         />
-      </SettingsSection>
+      </SettingsCard>
 
-      <SettingsSection
+      <SettingsCard
         label="Key tags"
-        footer="A key tag also ends any other block that is on. Each time it does, it is saved in the record below."
+        tone="rose"
+        footer="A key tag also ends any other block that is on. Each time it does, it is saved under Ended early."
       >
         <SettingsRow
           entryId="nfcKeyLock"
@@ -979,18 +971,15 @@ export function ScreenTimeSettings({ reasons, counts, pending, onChooseApps, onE
           onPress={handleKeyLock}
         />
         {nfcKeys.map(key => (
-          <React.Fragment key={key.id}>
-            <View style={styles.sep} />
-            <SettingsRow
-              icon={key.kind === 'link' ? 'link-outline' : 'radio-outline'}
-              label={key.name}
-              value={key.kind === 'link' ? 'Link tag' : 'Scanned tag'}
-              hint={isKeyProven(key) ? undefined : 'Not tapped yet. Write its link to a tag, then tap it once.'}
-              onPress={() => handleKeyRow(key)}
-            />
-          </React.Fragment>
+          <SettingsRow
+            key={key.id}
+            icon={key.kind === 'link' ? 'link-outline' : 'radio-outline'}
+            label={key.name}
+            value={key.kind === 'link' ? 'Link tag' : 'Scanned tag'}
+            hint={isKeyProven(key) ? undefined : 'Not tapped yet. Write its link to a tag, then tap it once.'}
+            onPress={() => handleKeyRow(key)}
+          />
         ))}
-        <View style={styles.sep} />
         <SettingsRow
           entryId="nfcKey"
           icon="add-circle-outline"
@@ -1001,9 +990,9 @@ export function ScreenTimeSettings({ reasons, counts, pending, onChooseApps, onE
             : 'This phone can’t scan tags in the app. Write a link to a tag so a tap works with the app closed.'}
           onPress={handleAddKey}
         />
-      </SettingsSection>
+      </SettingsCard>
 
-      <SettingsSection label="Usage rules">
+      <SettingsCard label="Usage rules" tone="green">
         <SettingsRow
           icon="list-outline"
           label="Tasks from app usage"
@@ -1011,14 +1000,15 @@ export function ScreenTimeSettings({ reasons, counts, pending, onChooseApps, onE
           value={activeRuleCount === 0 ? 'No rules' : activeRuleCount === 1 ? '1 rule' : `${activeRuleCount} rules`}
           onPress={() => { haptics.tap(); navigateToSettingsEntry(navigation, 'gen:screenTime'); }}
         />
-      </SettingsSection>
+      </SettingsCard>
 
       <ScreenTimeUsageSection />
 
       {reasons.length > 0 && (
-        <SettingsSection
+        <SettingsCard
           label="Emergency"
-          footer="Ends every block that is on right now. You write why, and it is saved in the record below. A key tag does the same without the reason."
+          tone="coral"
+          footer="Ends every block that is on right now. You write why, and it is saved under Ended early. A key tag does the same without the reason."
         >
           <SettingsRow
             entryId="emergencyRelease"
@@ -1028,34 +1018,36 @@ export function ScreenTimeSettings({ reasons, counts, pending, onChooseApps, onE
             hint="Ends every block that is on, and is saved in the record."
             onPress={() => { haptics.tap(); onEndAllBlocks(); }}
           />
-        </SettingsSection>
+        </SettingsCard>
       )}
 
-      <ManualBlockSheet
-        visible={manualSheetOpen}
-        groups={allGroups(customGroups, groupsMeta)}
-        initialIds={[groupsMeta.fallbackId]}
-        formatEnd={formatReasonTime}
-        onClose={() => setManualSheetOpen(false)}
-        onConfirm={(minutes, ids) => { void startManual(minutes, ids); }}
-      />
-      {/* Beside the members sheet rather than inside it: the name sheet closes
-          before that one opens, and the two are never up together. */}
-      <NameSheet request={naming} onClose={closeNaming} />
-      <SupergroupMembersSheet
-        visible={memberSheet.open}
-        title={memberSheet.id ? groupName(customGroups, memberSheet.id, groupsMeta) : cleanGroupName(memberSheet.name, 'New supergroup')}
-        groups={plainGroups(customGroups, groupsMeta)}
-        initialIds={memberSheet.id ? supergroupMembers(customGroups, memberSheet.id, groupsMeta).map(g => g.id) : []}
-        onClose={() => setMemberSheet(prev => ({ ...prev, open: false }))}
-        onConfirm={confirmMembers}
-      />
-      <SpeedBumpRulesSheet visible={speedBumpsOpen} onClose={() => setSpeedBumpsOpen(false)} />
-      <BlockScheduleSheet
-        visible={scheduleSheet.open}
-        scheduleId={scheduleSheet.id}
-        onClose={() => setScheduleSheet(prev => ({ ...prev, open: false }))}
-      />
+      <RootColors>
+        <ManualBlockSheet
+          visible={manualSheetOpen}
+          groups={allGroups(customGroups, groupsMeta)}
+          initialIds={[groupsMeta.fallbackId]}
+          formatEnd={formatReasonTime}
+          onClose={() => setManualSheetOpen(false)}
+          onConfirm={(minutes, ids) => { void startManual(minutes, ids); }}
+        />
+        {/* Beside the members sheet rather than inside it: the name sheet closes
+            before that one opens, and the two are never up together. */}
+        <NameSheet request={naming} onClose={closeNaming} />
+        <SupergroupMembersSheet
+          visible={memberSheet.open}
+          title={memberSheet.id ? groupName(customGroups, memberSheet.id, groupsMeta) : cleanGroupName(memberSheet.name, 'New supergroup')}
+          groups={plainGroups(customGroups, groupsMeta)}
+          initialIds={memberSheet.id ? supergroupMembers(customGroups, memberSheet.id, groupsMeta).map(g => g.id) : []}
+          onClose={() => setMemberSheet(prev => ({ ...prev, open: false }))}
+          onConfirm={confirmMembers}
+        />
+        <SpeedBumpRulesSheet visible={speedBumpsOpen} onClose={() => setSpeedBumpsOpen(false)} />
+        <BlockScheduleSheet
+          visible={scheduleSheet.open}
+          scheduleId={scheduleSheet.id}
+          onClose={() => setScheduleSheet(prev => ({ ...prev, open: false }))}
+        />
+      </RootColors>
     </>
   );
 }

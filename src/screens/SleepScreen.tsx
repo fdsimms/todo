@@ -14,9 +14,8 @@ import { useMoodStore } from '../store/useMoodStore';
 import { useTaskStore } from '../store/useTaskStore';
 import { retentionCutoff } from '../utils/retention';
 import { MIN_PAIRED_DAYS, buildMoodDays, healthFindings } from '../utils/moodInsights';
-import { useColors } from '../theme/ThemeContext';
-import { spacing, radius, font, fontWeight, iconSize, interaction, type Colors } from '../theme';
-import { sectionHead } from '../theme/textStyles';
+import { PageColors, useCardColors } from '../theme/ThemeContext';
+import { spacing, font, fontWeight, iconSize, interaction, sectionCard, type Colors } from '../theme';
 import { haptics } from '../utils/haptics';
 import { dayKeyOf, dayKeyToDate, getLogicalDayKey } from '../utils/dateUtils';
 import { navigateToSettingsEntry } from '../navigation/openSettings';
@@ -36,6 +35,7 @@ import { ScreenSettingsSheet } from '../components/ScreenSettingsSheet';
 import { useScreenSettings, withScreenSettings } from '../hooks/useScreenSettings';
 import { usePullToSearch } from '../hooks/usePullToSearch';
 import { HubPills } from '../components/HubPills';
+import { CardSection } from '../components/CardSection';
 import { EmptyState } from '../components/EmptyState';
 import { WideScroll, WideSpan } from '../components/WideScroll';
 import { SegmentedControl } from '../components/SegmentedControl';
@@ -75,7 +75,8 @@ export function SleepScreen() {
   const insets = useSafeAreaInsets();
   const scrollTop = useListScrollToTop();
   const tabBarHeight = useBottomTabBarHeight();
-  const colors = useColors();
+  // Everything this screen styles itself is on a card.
+  const colors = useCardColors();
   const screenSettings = useScreenSettings('Sleep', 'Sleep settings');
   const styles = useMemo(() => makeStyles(colors), [colors]);
 
@@ -166,7 +167,7 @@ export function SleepScreen() {
         ], screenSettings.action)}
       />
       <ScreenSettingsSheet {...screenSettings.sheet} />
-      <HubPills hub="health" active="Sleep" />
+      <PageColors><HubPills hub="health" active="Sleep" /></PageColors>
     </>
   );
 
@@ -176,12 +177,14 @@ export function SleepScreen() {
     return (
       <View style={[styles.container, { paddingTop: insets.top }]}>
         {header}
+        <PageColors>
         <EmptyState
           icon="moon-outline"
           title="Not available in demo mode"
           subtitle="Demo mode doesn’t read Apple Health. Leave demo mode to see your own sleep."
           bottomOffset={tabBarHeight}
         />
+        </PageColors>
       </View>
     );
   }
@@ -190,6 +193,7 @@ export function SleepScreen() {
     return (
       <View style={[styles.container, { paddingTop: insets.top }]}>
         {header}
+        <PageColors>
         <EmptyState
           icon="moon-outline"
           title="Apple Health is off"
@@ -198,6 +202,7 @@ export function SleepScreen() {
           onAction={() => { haptics.tap(); navigateToSettingsEntry(navigationRef, 'healthRead'); }}
           bottomOffset={tabBarHeight}
         />
+        </PageColors>
       </View>
     );
   }
@@ -206,6 +211,7 @@ export function SleepScreen() {
     return (
       <View style={[styles.container, { paddingTop: insets.top }]}>
         {header}
+        <PageColors>
         <EmptyState
           icon="moon-outline"
           title={loadingSleep || allNights === null ? 'Reading Health…' : 'No sleep recorded'}
@@ -222,6 +228,7 @@ export function SleepScreen() {
             : () => { haptics.tap(); navigateToSettingsEntry(navigationRef, 'healthAccess'); }}
           bottomOffset={tabBarHeight}
         />
+        </PageColors>
         <SleepGoalSheet visible={goalOpen} onClose={() => setGoalOpen(false)} />
       </View>
     );
@@ -233,45 +240,48 @@ export function SleepScreen() {
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
       {header}
+      <PageColors>
       <WideScroll
+        cards
         ref={scrollTop.ref}
         {...scrollTop.listProps}
         refreshControl={pullSearch.refreshControl}
         style={styles.scroll}
         scrollEnabled={!scrubbing}
-        contentContainerStyle={[styles.scrollContent, { paddingBottom: Math.max(tabBarHeight + spacing.xl, scrollTop.clearance) }]}
+        contentContainerStyle={{ paddingBottom: Math.max(tabBarHeight + spacing.xl, scrollTop.clearance) }}
       >
         {latest && (
           <WideSpan>
-            <Text style={styles.sectionTitle}>Most recent</Text>
-            <View
-              style={styles.card}
-              accessible
-              accessibilityLabel={`Most recent sleep, ended ${relativeDay(latest.dayKey, todayKey)}: ${
-                formatClockMinutes(clock(latest.asleepAt), use24Hour)} to ${
-                formatClockMinutes(clock(latest.wokeAt), use24Hour)}, ${formatSleepDuration(latest.mainMinutes)} asleep.`}
-            >
-              <Text style={styles.latestDay}>Ended {relativeDay(latest.dayKey, todayKey)}</Text>
-              <Text style={styles.latestRange}>
-                {formatClockMinutes(clock(latest.asleepAt), use24Hour)} to {formatClockMinutes(clock(latest.wokeAt), use24Hour)}
-              </Text>
-              <Text style={styles.finding}>{formatSleepDuration(latest.mainMinutes)} asleep</Text>
-              {/* Rounded to whole minutes before comparing, so two figures
-                  that print the same never claim a difference. */}
-              {Math.round(extraMinutes) >= 1 && (
-                <Text style={styles.chartCaption}>
-                  Plus {formatSleepDuration(extraMinutes)} at other times that day, {formatSleepDuration(latest.minutes)} in all.
+            <CardSection title="Most recent" tone="gold">
+              <View
+                style={styles.block}
+                accessible
+                accessibilityLabel={`Most recent sleep, ended ${relativeDay(latest.dayKey, todayKey)}: ${
+                  formatClockMinutes(clock(latest.asleepAt), use24Hour)} to ${
+                  formatClockMinutes(clock(latest.wokeAt), use24Hour)}, ${formatSleepDuration(latest.mainMinutes)} asleep.`}
+              >
+                <Text style={styles.latestDay}>Ended {relativeDay(latest.dayKey, todayKey)}</Text>
+                <Text style={styles.latestRange}>
+                  {formatClockMinutes(clock(latest.asleepAt), use24Hour)} to {formatClockMinutes(clock(latest.wokeAt), use24Hour)}
                 </Text>
-              )}
-              {goal !== null && (
-                <Text style={styles.chartCaption}>{describeAgainstGoal(latest.minutes, goal)}</Text>
-              )}
-              {latest.stages !== null && (
-                <View style={styles.stages}>
-                  <SleepStagesBar stages={latest.stages} label="Most recent sleep" />
-                </View>
-              )}
-            </View>
+                <Text style={styles.finding}>{formatSleepDuration(latest.mainMinutes)} asleep</Text>
+                {/* Rounded to whole minutes before comparing, so two figures
+                    that print the same never claim a difference. */}
+                {Math.round(extraMinutes) >= 1 && (
+                  <Text style={styles.chartCaption}>
+                    Plus {formatSleepDuration(extraMinutes)} at other times that day, {formatSleepDuration(latest.minutes)} in all.
+                  </Text>
+                )}
+                {goal !== null && (
+                  <Text style={styles.chartCaption}>{describeAgainstGoal(latest.minutes, goal)}</Text>
+                )}
+                {latest.stages !== null && (
+                  <View style={styles.stages}>
+                    <SleepStagesBar stages={latest.stages} label="Most recent sleep" />
+                  </View>
+                )}
+              </View>
+            </CardSection>
           </WideSpan>
         )}
 
@@ -286,9 +296,11 @@ export function SleepScreen() {
               value={rangeDays}
               onChange={next => setRangeDays(next)}
               label="Chart range"
+              surface="page"
             />
           </View>
 
+          <CardSection>
           <View style={styles.statRow}>
             <Stat
               styles={styles}
@@ -315,31 +327,32 @@ export function SleepScreen() {
                 : `Average time you woke up, ${formatClockMinutes(summary.averageWokeAt, use24Hour)}`}
             />
           </View>
+          </CardSection>
         </WideSpan>
 
         {visible.length === 0 && (
-          <View style={styles.card}>
-            <Text style={styles.finding}>Nothing recorded in this range.</Text>
-          </View>
+          <CardSection>
+            <View style={styles.block}>
+              <Text style={styles.finding}>Nothing recorded in this range.</Text>
+            </View>
+          </CardSection>
         )}
 
         {visible.length > 0 && (
-          <>
-            <Text style={styles.sectionTitle}>Sleep times by day</Text>
-            <View style={styles.card}>
+          <CardSection title="Sleep times by day" tone="blue">
+            <View style={styles.block}>
               <SleepTimesChart dayKeys={dayKeys} nights={visible} use24Hour={use24Hour} onScrubChange={setScrubbing} />
               <Text style={styles.chartCaption}>
                 Each bar is a day’s main stretch of sleep, from falling asleep (top) to waking (bottom).
                 Blank days have nothing recorded. Touch and drag over the chart to see a day’s times.
               </Text>
             </View>
-          </>
+          </CardSection>
         )}
 
         {visible.length > 0 && stageAverage !== null && (
-          <>
-            <Text style={styles.sectionTitle}>Average stages</Text>
-            <View style={styles.card}>
+          <CardSection title="Average stages" tone="purple">
+            <View style={styles.block}>
               <SleepStagesBar stages={stageAverage.stages} label="Average" />
               <Text style={styles.chartCaption}>
                 Average of the main stretch, over the {stageAverage.nights}{' '}
@@ -347,13 +360,12 @@ export function SleepScreen() {
                 Stages come from Apple Watch; sleep tracked by the iPhone alone has none.
               </Text>
             </View>
-          </>
+          </CardSection>
         )}
 
         {visible.length > 0 && timelineNight !== null && timelineNight.stages !== null && (
-          <>
-            <Text style={styles.sectionTitle}>Stages by night</Text>
-            <View style={styles.card}>
+          <CardSection title="Stages by night" tone="teal">
+            <View style={styles.block}>
               <View style={styles.stepper}>
                 <PressableScale
                   style={[styles.stepButton, timelineIndex === 0 && styles.stepButtonOff]}
@@ -392,13 +404,12 @@ export function SleepScreen() {
                 Each block is one stretch in a stage. Nights tracked by the iPhone alone have no stages, so they are skipped.
               </Text>
             </View>
-          </>
+          </CardSection>
         )}
 
         {visible.length > 0 && (
-          <>
-            <Text style={styles.sectionTitle}>Hours asleep by day</Text>
-            <View style={styles.card}>
+          <CardSection title="Hours asleep by day" tone="green">
+            <View style={styles.block}>
               <SleepHoursChart dayKeys={dayKeys} nights={visible} goalMinutes={goal} onScrubChange={setScrubbing} />
               <Text style={styles.chartCaption}>
                 Time asleep recorded against each day, naps included.
@@ -415,12 +426,11 @@ export function SleepScreen() {
                 </View>
               )}
             </View>
-          </>
+          </CardSection>
         )}
 
-        <>
-          <Text style={styles.sectionTitle}>Sleep, mood and tasks</Text>
-          <View style={styles.card}>
+        <CardSection title="Sleep, mood and tasks" tone="coral">
+          <View style={styles.block}>
             {findings.length > 0 ? (
               findings.map(f => <Text key={f.key} style={styles.finding}>{f.text}</Text>)
             ) : (
@@ -433,12 +443,13 @@ export function SleepScreen() {
               A pattern here doesn’t mean one caused the other.
             </Text>
           </View>
-        </>
+        </CardSection>
 
         <WideSpan>
           {/* Nothing here is kept, so there is nothing to edit or delete on this
               screen; correcting a night happens in Health, beside whatever
               recorded it. Same door the Weight screen opens. */}
+          <CardSection>
           <TouchableOpacity
             style={styles.healthLinkRow}
             activeOpacity={interaction.activeOpacity}
@@ -451,8 +462,10 @@ export function SleepScreen() {
             <Text style={styles.healthLinkText}>View or edit sleep in Health</Text>
             <Ionicons name="chevron-forward" size={iconSize.sm} color={colors.textTertiary} />
           </TouchableOpacity>
+          </CardSection>
         </WideSpan>
       </WideScroll>
+      </PageColors>
       <SleepGoalSheet visible={goalOpen} onClose={() => setGoalOpen(false)} />
       <ScrollToTopButton {...scrollTop.buttonProps} />
       {pullSearch.sheet}
@@ -506,28 +519,21 @@ function Stat({ styles, value, label, accessibilityLabel }: StatProps) {
 }
 
 const makeStyles = (colors: Colors) => StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.bg },
+  container: { flex: 1, backgroundColor: colors.page },
   scroll: { flex: 1 },
-  scrollContent: { paddingHorizontal: spacing.md, paddingTop: spacing.md },
-  statRow: { flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.lg },
+  statRow: { flexDirection: 'row' },
   statCell: {
     flex: 1,
-    backgroundColor: colors.bgSecondary,
-    borderRadius: radius.md,
-    paddingVertical: spacing.md,
+    paddingVertical: spacing.smd,
     paddingHorizontal: spacing.xs,
     alignItems: 'center',
   },
   statValue: { fontSize: font.lg, fontWeight: fontWeight.bold, color: colors.text },
   statLabel: { fontSize: font.xs, color: colors.textSecondary, marginTop: spacing.xxs, textAlign: 'center' },
-  rangeRow: { marginBottom: spacing.md },
-  sectionTitle: { ...sectionHead(colors), marginBottom: spacing.sm },
-  card: {
-    backgroundColor: colors.bgSecondary,
-    borderRadius: radius.md,
-    padding: spacing.md,
-    marginBottom: spacing.lg,
-  },
+  // On the page, between two cards.
+  rangeRow: { marginHorizontal: sectionCard.inset, marginTop: sectionCard.gap },
+  // A section's contents, where they aren't rows.
+  block: { paddingHorizontal: spacing.md, paddingVertical: spacing.smd },
   latestDay: { fontSize: font.sm, color: colors.textSecondary },
   latestRange: { fontSize: font.xl, fontWeight: fontWeight.bold, color: colors.text, marginTop: spacing.xxs },
   finding: { fontSize: font.md, color: colors.text, lineHeight: 22, marginTop: spacing.xxs },
@@ -552,10 +558,9 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    backgroundColor: colors.bgSecondary,
-    borderRadius: radius.md,
-    padding: spacing.md,
-    marginBottom: spacing.lg,
+    minHeight: 48,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.smd,
   },
   healthLinkText: { flex: 1, fontSize: font.sm, color: colors.textSecondary },
 });

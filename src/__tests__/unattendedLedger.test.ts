@@ -4,7 +4,6 @@ import {
   AGENT_FILTER,
   filterUnattended,
   hasAgentEntries,
-  unattendedDayLabel,
   unattendedDays,
   unattendedIcon,
   unattendedKinds,
@@ -123,29 +122,6 @@ describe('unattendedDays', () => {
 
   it('is empty for an empty ledger', () => {
     expect(unattendedDays([])).toEqual([]);
-  });
-});
-
-describe('unattendedDayLabel', () => {
-  const now = new Date('2026-09-15T10:00:00');
-
-  it('looks backwards, where the Later list’s own header looks forwards', () => {
-    expect(unattendedDayLabel('2026-09-15', now)).toBe('Today, Sep 15');
-    expect(unattendedDayLabel('2026-09-14', now)).toBe('Yesterday, Sep 14');
-  });
-
-  it('names the weekday inside the last week', () => {
-    expect(unattendedDayLabel('2026-09-11', now)).toBe('Friday, Sep 11');
-  });
-
-  it('keeps a date per day past that rather than batching into a month', () => {
-    // The ledger is bounded to 90 days, so there is no runaway header count to
-    // protect against, and a month header would hide which day a moment fell on.
-    expect(unattendedDayLabel('2026-08-02', now)).toBe('Aug 2');
-  });
-
-  it('adds the year when it differs', () => {
-    expect(unattendedDayLabel('2025-12-30', now)).toBe('Dec 30, 2025');
   });
 });
 

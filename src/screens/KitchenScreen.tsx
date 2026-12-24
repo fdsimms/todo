@@ -19,7 +19,7 @@ import { useNavigation, useRoute } from '@react-navigation/native';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useShallow } from 'zustand/react/shallow';
-import { useColors } from '../theme/ThemeContext';
+import { PageColors, useCardColors, useColors } from '../theme/ThemeContext';
 import { FactLines } from '../components/FactLines';
 import {
   spacing,
@@ -29,6 +29,7 @@ import {
   border,
   iconSize,
   interaction,
+  sectionCard,
   type Colors,
 } from '../theme';
 import { rowMeta, rowTitle } from '../theme/textStyles';
@@ -43,6 +44,7 @@ import {
   kitchenFacts,
   kitchenRowFacts,
   kitchenInventory,
+  pantrySectionColorOf,
   parseKitchenEntryId,
   useUpEntries,
   FREEZER_SECTION,
@@ -114,6 +116,8 @@ import { SelectionDot } from '../components/SelectionDot';
 import { applyPantryBulk, type PantryBulkAction } from '../utils/pantryBulk';
 import { TextField } from '../components/TextField';
 import { SectionHeading } from '../components/SectionHeading';
+import { SectionCardRow } from '../components/SectionCard';
+import { MIDDLE_ROW, cardEdgesByKey, rowEdges } from '../utils/sectionCards';
 
 /**
  * Everything the app currently thinks is in your kitchen, in one place — the
@@ -216,6 +220,8 @@ export function KitchenScreen() {
   // This screen's own settings, from a gear in its header. See SCREEN_SETTINGS.
   const screenSettings = useScreenSettings('Kitchen', 'Pantry settings');
   const styles = useMemo(() => makeStyles(colors), [colors]);
+  const cardColors = useCardColors();
+  const cardStyles = useMemo(() => makeCardStyles(cardColors), [cardColors]);
   const route = useRoute<any>();
   const navigation = useNavigation<any>();
 
@@ -417,31 +423,35 @@ export function KitchenScreen() {
   );
   const reviewCount = !query && wantsPantryReview(reviewDeck) ? reviewDeck.cards.length : 0;
   const reviewRow = reviewCount === 0 ? null : (
-    <View>
+    <SectionCardRow first last line={false}>
       <TouchableOpacity
-        style={styles.suggestRow}
+        style={cardStyles.suggestRow}
         activeOpacity={interaction.activeOpacity}
         onPress={() => { haptics.tap(); setReviewOpen(true); }}
         accessibilityRole="button"
         accessibilityLabel={`${PANTRY_REVIEW_TITLE}. ${reviewCount} things to check, one at a time`}
       >
         <Ionicons name="albums-outline" size={iconSize.md} color={colors.accent} />
-        <View style={styles.suggestBody}>
-          <Text style={styles.suggestName} numberOfLines={1}>{PANTRY_REVIEW_TITLE}</Text>
-          <Text style={styles.suggestMeta} numberOfLines={1}>{reviewCount} things to check, one at a time</Text>
+        <View style={cardStyles.suggestBody}>
+          <Text style={cardStyles.suggestName} numberOfLines={1}>{PANTRY_REVIEW_TITLE}</Text>
+          <Text style={cardStyles.suggestMeta} numberOfLines={1}>{reviewCount} things to check, one at a time</Text>
         </View>
         <Ionicons name="chevron-forward" size={iconSize.sm} color={colors.textTertiary} />
       </TouchableOpacity>
-    </View>
+    </SectionCardRow>
   );
 
   const suggestionHeader = shownSuggestions.length === 0 ? null : (
     <View>
-      <SectionHeading title="Recipes for what’s expiring" />
-      {shownSuggestions.map(suggestion => (
-        <TouchableOpacity
+      <SectionHeading title="Recipes for what’s expiring" tone="gold" />
+      {shownSuggestions.map((suggestion, index) => (
+        <SectionCardRow
           key={suggestion.recipe.id}
-          style={styles.suggestRow}
+          {...rowEdges(index, shownSuggestions.length, true)}
+          lineInset={SUGGEST_TEXT}
+        >
+        <TouchableOpacity
+          style={cardStyles.suggestRow}
           activeOpacity={interaction.activeOpacity}
           onPress={() => {
             haptics.tap();
@@ -451,13 +461,14 @@ export function KitchenScreen() {
           accessibilityLabel={`${suggestion.recipe.name}. ${describeUseUpRecipe(suggestion)}`}
         >
           <Ionicons name="restaurant-outline" size={iconSize.md} color={colors.accent} />
-          <View style={styles.suggestBody}>
-            <Text style={styles.suggestName} numberOfLines={1}>{suggestion.recipe.name}</Text>
-            <Text style={styles.suggestMeta} numberOfLines={1}>
+          <View style={cardStyles.suggestBody}>
+            <Text style={cardStyles.suggestName} numberOfLines={1}>{suggestion.recipe.name}</Text>
+            <Text style={cardStyles.suggestMeta} numberOfLines={1}>
               {describeUseUpRecipe(suggestion)}
             </Text>
           </View>
         </TouchableOpacity>
+        </SectionCardRow>
       ))}
     </View>
   );
@@ -930,7 +941,7 @@ export function KitchenScreen() {
     // Three levels for four states, the fridge card's own rule: `fresh` reads
     // as ordinary tertiary text, so most of a kitchen stays quiet and the one
     // thing going off is the one thing coloured.
-    const tint = entry.freshness ? freshnessColor(entry.freshness, colors) : colors.textTertiary;
+    const tint = entry.freshness ? freshnessColor(entry.freshness, cardColors) : cardColors.textTertiary;
     const isPortion = entry.kind === 'product' && portionIds.has(entry.sourceId);
     const facts = rowFacts(entry);
     const chipKind = facts ? pantryRowChip(facts) : 'have';
@@ -942,7 +953,7 @@ export function KitchenScreen() {
     };
     const rowBody = (
       <TouchableOpacity
-        style={[styles.row, isActive && styles.rowActive]}
+        style={[cardStyles.row, isActive && cardStyles.rowActive]}
         activeOpacity={interaction.activeOpacity}
         onPress={() => {
           if (selectionMode) { toggleSelection(entry.id); return; }
@@ -977,15 +988,15 @@ export function KitchenScreen() {
                 : 'Opens the item to correct it further. Long press to move it to another aisle or the freezer'
         }
       >
-        <View style={styles.body}>
-          <Text style={styles.name} numberOfLines={1}>{entry.title}</Text>
+        <View style={cardStyles.body}>
+          <Text style={cardStyles.name} numberOfLines={1}>{entry.title}</Text>
           {/* A line each. Which product comes first, in its own weight and the
               brighter grey, so it reads as what the row is about rather than
               more caption. */}
           <FactLines
-            style={styles.meta}
+            style={cardStyles.meta}
             facts={[
-              ...(entry.productName ? [{ text: entry.productName, style: styles.metaBox }] : []),
+              ...(entry.productName ? [{ text: entry.productName, style: cardStyles.metaBox }] : []),
               ...kitchenRowFacts(entry),
               ...(entry.useByCaption ? [{ text: entry.useByCaption, style: { color: tint } }] : []),
             ]}
@@ -993,15 +1004,15 @@ export function KitchenScreen() {
           {/* What was done to the packet, as tags rather than more caption: the
               caption keeps the dates and these keep it scannable. */}
           {marks.length > 0 && (
-            <View style={styles.marks}>
+            <View style={cardStyles.marks}>
               {marks.map(mark => (
-                <View key={mark} style={styles.mark}>
+                <View key={mark} style={cardStyles.mark}>
                   <Ionicons
                     name={mark === 'frozen' ? 'snow-outline' : 'open-outline'}
                     size={iconSize.xs}
-                    color={colors.textSecondary}
+                    color={cardColors.textSecondary}
                   />
-                  <Text style={styles.markText}>{mark === 'frozen' ? 'Frozen' : 'Opened'}</Text>
+                  <Text style={cardStyles.markText}>{mark === 'frozen' ? 'Frozen' : 'Opened'}</Text>
                 </View>
               ))}
             </View>
@@ -1013,19 +1024,19 @@ export function KitchenScreen() {
             out" as two entries of its menu so neither is guessed. */}
         {facts && !selectionMode && (
           <PressableScale
-            style={[styles.chip, chipKind === 'low' && styles.chipLow]}
+            style={[cardStyles.chip, chipKind === 'low' && cardStyles.chipLow]}
             onPress={e => openRowMenu(entry, { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY })}
             hitSlop={8}
             accessibilityLabel={`${entry.productName ? `${entry.productName} ` : ''}${entry.title}, ${PANTRY_CHIP_LABEL[chipKind]}`}
             accessibilityHint="Opens the ways to mark it, such as finished, running low or bought more"
           >
-            <Text style={[styles.chipText, chipKind === 'low' && styles.chipTextLow]}>
+            <Text style={[cardStyles.chipText, chipKind === 'low' && cardStyles.chipTextLow]}>
               {PANTRY_CHIP_LABEL[chipKind]}
             </Text>
             <Ionicons
               name="chevron-down"
               size={iconSize.xs}
-              color={chipKind === 'low' ? colors.warningText : colors.textTertiary}
+              color={chipKind === 'low' ? cardColors.warningText : cardColors.textTertiary}
             />
           </PressableScale>
         )}
@@ -1037,15 +1048,26 @@ export function KitchenScreen() {
       </TouchableOpacity>
     );
     return (
-      // The card is the wrapper, so the swipe panel reveals inside its rounded
-      // edge. SwipeableRow stays mounted through selection mode (see its note).
-      <PaintSelectionRow rowId={isActive ? null : entry.id} style={styles.rowWrapper}>
+      // SwipeableRow stays mounted through selection mode (see its note).
+      <PaintSelectionRow rowId={isActive ? null : entry.id} style={cardStyles.rowWrapper}>
         <SwipeableRow enabled={!isActive && !selectionMode} selectAction={swipeSelect}>
           {rowBody}
         </SwipeableRow>
       </PaintSelectionRow>
     );
   };
+
+  const edges = useMemo(
+    () => cardEdgesByKey(rows, kitchenRowKey, row => (row.type === 'header' ? 'heading' : 'row')),
+    [rows],
+  );
+  const sectionCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const row of rows) {
+      if (row.type === 'entry') counts.set(row.entry.section, (counts.get(row.entry.section) ?? 0) + 1);
+    }
+    return counts;
+  }, [rows]);
 
   const renderRow = ({
     item: row,
@@ -1058,21 +1080,26 @@ export function KitchenScreen() {
   }) => {
     if (row.type === 'header') {
       return (
-        <SectionHeading title={row.section} />
+        <SectionHeading
+          title={row.section}
+          tone={pantrySectionColorOf(row.section) ?? 'gray'}
+          count={sectionCounts.get(row.section)}
+        />
       );
     }
-    if (row.type === 'dropHint') {
-      return (
-        <View style={styles.dropHint}>
-          <Text style={styles.dropHintText}>
-            {row.section === FREEZER_SECTION
-              ? 'Drag something here to put it in the freezer'
-              : 'Drag a container here to take it out of the freezer'}
-          </Text>
-        </View>
-      );
-    }
-    return renderEntry(row.entry, drag, isActive);
+    return (
+      <SectionCardRow {...(edges.get(kitchenRowKey(row)) ?? MIDDLE_ROW)} lifted={isActive} lineInset={spacing.md}>
+        {row.type === 'dropHint' ? (
+          <View style={cardStyles.dropHint}>
+            <Text style={cardStyles.dropHintText}>
+              {row.section === FREEZER_SECTION
+                ? 'Drag something here to put it in the freezer'
+                : 'Drag a container here to take it out of the freezer'}
+            </Text>
+          </View>
+        ) : renderEntry(row.entry, drag, isActive)}
+      </SectionCardRow>
+    );
   };
 
   return (
@@ -1130,6 +1157,7 @@ export function KitchenScreen() {
         ], screenSettings.action)}
       />
       <ScreenSettingsSheet {...screenSettings.sheet} />
+      <PageColors>
       <HubPills hub="kitchen" active="Kitchen" />
       <TipHost screen="kitchen" />
       {!!activeTripShop && (
@@ -1225,6 +1253,7 @@ export function KitchenScreen() {
         }
       />
       </PaintSelectionProvider>
+      </PageColors>
 
       {selectionMode && (
         <ListBulkBar
@@ -1338,17 +1367,17 @@ export function KitchenScreen() {
 
 function makeStyles(colors: Colors) {
   return StyleSheet.create({
-    container: { flex: 1, backgroundColor: colors.bg },
+    container: { flex: 1, backgroundColor: colors.page },
     searchWrap: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: spacing.sm,
-      backgroundColor: colors.bgSecondary,
+      backgroundColor: colors.card,
       borderRadius: radius.md,
       paddingHorizontal: spacing.md,
-      marginHorizontal: spacing.md,
-      marginTop: spacing.md,
-      marginBottom: spacing.md,
+      marginHorizontal: sectionCard.inset,
+      marginTop: spacing.smd,
+      marginBottom: spacing.sm,
     },
     search: {
       flex: 1,
@@ -1363,10 +1392,27 @@ function makeStyles(colors: Colors) {
     // label — the pill is one option, not a submit button spanning the sheet.
     addWrap: {
       flexDirection: 'row',
-      paddingHorizontal: spacing.md,
+      paddingHorizontal: sectionCard.inset,
     },
-    list: { paddingTop: spacing.sm, paddingBottom: spacing.xl },
+    list: { paddingBottom: spacing.xl },
     emptyContainer: { flexGrow: 1 },
+    // Matches the row geometry, so the gap that opens is exactly the shape of the
+    // row about to land in it.
+    dropSlot: {
+      marginHorizontal: sectionCard.inset,
+      borderWidth: spacing.xs,
+      borderColor: colors.card,
+      backgroundColor: colors.bgTertiary,
+    },
+  });
+}
+
+/** Where a suggested recipe's name starts, for the hairline above it. */
+const SUGGEST_TEXT = spacing.md + iconSize.md + spacing.md;
+
+/** What is inside a section's card, from `useCardColors`. */
+function makeCardStyles(colors: Colors) {
+  return StyleSheet.create({
     suggestRow: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -1377,7 +1423,7 @@ function makeStyles(colors: Colors) {
     suggestBody: { flex: 1, minWidth: 0 },
     suggestName: { ...rowTitle(colors) },
     suggestMeta: { ...rowMeta(colors), marginTop: spacing.xxs },
-    // The card: margins, corners and the clip the swipe panel reveals inside.
+    // The clip the swipe panel reveals inside.
     rowWrapper: {
       backgroundColor: colors.bg,
       overflow: 'hidden',
@@ -1396,15 +1442,6 @@ function makeStyles(colors: Colors) {
       // The lifted card, one surface brighter — the same "picked up" treatment
       // a dragged grocery row and a dragged aisle get.
       backgroundColor: colors.bgTertiary,
-    },
-    dropSlot: {
-      // Matches the row geometry above, so the gap that opens is exactly the
-      // shape of the row about to land in it.
-      marginHorizontal: spacing.md,
-      marginVertical: spacing.xxs,
-      borderRadius: radius.md,
-      backgroundColor: colors.bgTertiary,
-      opacity: 0.55,
     },
     // The empty target under a place with nothing in it. Dashed and unfilled
     // so it reads as a space waiting for something rather than as a row that
