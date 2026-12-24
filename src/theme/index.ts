@@ -559,11 +559,13 @@ export function cardColors(colors: Colors): Colors {
 /**
  * The palette for what sits on `page` beside the section cards (a chip, a banner):
  * raised things take the card's color, and a pill or a track is a gray that shows on
- * both. The dark themes' page is their `bg`, so nothing on it moves.
+ * both. An accent tint is mixed over the card's color, since over Light's gray it
+ * comes out muddy. The dark themes' page is their `bg`, so nothing else on it moves.
  */
 export function pageColors(colors: Colors): Colors {
-  if (colors.page === colors.bg) return colors;
-  return { ...colors, bg: colors.page, bgSecondary: colors.card, bgSunken: colors.card, bgTertiary: colors.sections.gray.tint };
+  const accentSubtle = flattenOverlay(colors.accentSubtle, colors.card);
+  if (colors.page === colors.bg) return { ...colors, accentSubtle };
+  return { ...colors, accentSubtle, bg: colors.page, bgSecondary: colors.card, bgSunken: colors.card, bgTertiary: colors.sections.gray.tint };
 }
 
 /**

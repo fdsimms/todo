@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useDeferredValue, useEffect, useMemo } from 'react';
 import { Appearance, useColorScheme } from 'react-native';
-import { darkColors, nightColors, lightColors, getShadows, cardColors, headerColors, pageColors, type Colors, type ThemeMode } from './index';
+import { darkColors, nightColors, lightColors, getShadows, cardColors, headerColors, pageColors, sectionCard, spacing, type Colors, type ThemeMode } from './index';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { AppFontProvider } from './AppFont';
 
@@ -95,6 +95,16 @@ export function CardColors({ children }: { children: React.ReactNode }) {
 /** For what sits on the page between section cards: a chip, a banner (`pageColors`). */
 export function PageColors({ children }: { children: React.ReactNode }) {
   return <SurfaceColors colors={surfacesOf(useContext(ThemeContext).root).page}>{children}</SurfaceColors>;
+}
+
+/**
+ * The side margin of a banner between a screen's header and its list: the section
+ * cards' own on a page that has them (`PageColors`), so the edges line up, and the
+ * rows' on one that doesn't.
+ */
+export function useBannerInset(): number {
+  const { colors, root } = useContext(ThemeContext);
+  return colors === surfacesOf(root).page ? sectionCard.inset : spacing.md;
 }
 
 /** Back to the theme's own colors, for a sheet a row on a card raises: it isn't on the card. */

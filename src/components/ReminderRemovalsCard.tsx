@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Text, View, TouchableOpacity, StyleSheet } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useColors } from '../theme/ThemeContext';
-import { spacing, radius, font, fontWeight, iconSize, interaction, border, checkboxRadius, type Colors } from '../theme';
+import { spacing, radius, sectionCard, font, fontWeight, iconSize, interaction, border, checkboxRadius, type Colors } from '../theme';
 import { PressableScale } from './PressableScale';
 import { AnimatedNumber } from './AnimatedNumber';
 import { CheckPop } from './CheckPop';
@@ -114,7 +114,7 @@ export function ReminderRemovalsCard() {
         </HoverTouchable>
       </View>
       <HelpText style={styles.help}>Check what you bought to add it to the pantry.</HelpText>
-      <View style={styles.list}>
+      <View>
         {shown.map((r, index) => {
           const picked = isPicked(r.itemId, r.inCart);
           const name = nameById.get(r.itemId) ?? '';
@@ -164,9 +164,9 @@ function makeStyles(colors: Colors) {
   return StyleSheet.create({
     card: {
       gap: spacing.sm,
-      backgroundColor: colors.accentTint + '1A',
-      borderRadius: radius.md,
-      marginHorizontal: spacing.md,
+      backgroundColor: colors.bgSecondary,
+      borderRadius: sectionCard.radius,
+      marginHorizontal: sectionCard.inset,
       // StartTripPrompt's margins, for its reason: what precedes this already
       // carries a bottom margin of its own.
       marginTop: spacing.xs,
@@ -178,13 +178,11 @@ function makeStyles(colors: Colors) {
     titleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.smd },
     title: { flex: 1, color: colors.text, fontSize: font.md, fontWeight: fontWeight.semibold },
     help: { color: colors.textSecondary, fontSize: font.sm },
-    list: { backgroundColor: colors.bgSecondary, borderRadius: radius.sm, overflow: 'hidden' },
     row: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: spacing.smd,
       minHeight: 44,
-      paddingHorizontal: spacing.smd,
     },
     rowDivider: { borderBottomWidth: border.hairline, borderBottomColor: colors.separator },
     checkbox: {

@@ -2,7 +2,7 @@ import React, { useMemo } from 'react';
 import { Text, View, TouchableOpacity, StyleSheet } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useColors } from '../theme/ThemeContext';
-import { spacing, radius, font, fontWeight, iconSize, interaction, type Colors } from '../theme';
+import { spacing, radius, sectionCard, font, fontWeight, iconSize, interaction, type Colors } from '../theme';
 import { PressableScale } from './PressableScale';
 import { haptics } from '../utils/haptics';
 import type { Shop } from '../types';
@@ -153,18 +153,13 @@ export function StartTripPrompt({ suggestable, onOpenSheet, checkedCount, onFini
 
 function makeStyles(colors: Colors) {
   return StyleSheet.create({
-    // Tinted rather than the list's own card surface: this is a starting
-    // action sitting above the list, not the first row of it. The tint stays
-    // when the Finish button appears, rather than switching to
-    // `ActiveTripBanner`'s `bgSunken` — sunken is two or three percent off the
-    // screen background in both themes, which is legible for a banner carrying
-    // a neutral pill and not for one whose whole content is a filled accent
-    // button floating in an invisible box. Checked in mock, both themes.
+    // The same card the sections under it are, not an accent tint: over the gray
+    // page the tint came out muddy.
     card: {
       gap: spacing.sm,
-      backgroundColor: colors.accentTint + '1A',
-      borderRadius: radius.md,
-      marginHorizontal: spacing.md,
+      backgroundColor: colors.bgSecondary,
+      borderRadius: sectionCard.radius,
+      marginHorizontal: sectionCard.inset,
       marginTop: spacing.smd,
       marginBottom: spacing.sm,
       paddingHorizontal: spacing.md,

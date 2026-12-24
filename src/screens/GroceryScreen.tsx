@@ -97,8 +97,8 @@ import { alternativeCaptions } from '../utils/recipeComponents';
 import { buildGrocerySections, buildGroceryRecipeSections } from '../utils/grocerySuggest';
 import { buildGroceryStoreSections, linksForItem, shopWalkOrder } from '../utils/groceryShops';
 import { resolveGroceryDrop, groceryDragRange, placeNewGroceryItems } from '../utils/groceryReorder';
-import { useColors } from '../theme/ThemeContext';
-import { spacing, radius, type Colors } from '../theme';
+import { PageColors, useColors } from '../theme/ThemeContext';
+import { sectionCard, spacing, type Colors } from '../theme';
 import { haptics } from '../utils/haptics';
 import { generateId } from '../utils/id';
 import { confirmDelete } from '../utils/confirmDelete';
@@ -113,7 +113,10 @@ import { SheetFlow } from '../components/SheetFlow';
 import { TwoPane } from '../components/TwoPane';
 import { useTwoPane } from '../hooks/useTwoPane';
 import { BUTTON_LABEL } from '../copy/shared';
-import { SectionHeading } from '../components/SectionHeading';
+import { SectionHeading, type SectionTone } from '../components/SectionHeading';
+import { SectionCardRow } from '../components/SectionCard';
+import { cardEdgesByKey, MIDDLE_ROW } from '../utils/sectionCards';
+import { aisleColorOf, colorFromKey } from '../utils/sectionColor';
 
 /** The collapse and scroll key of one store's section in the store lens. */
 const storeSectionKey = (shopId: string | null) => `store:${shopId ?? 'none'}`;
@@ -160,8 +163,8 @@ const SKIPPED_KEY = 'skipped';
  */
 type ListRow =
   | { type: 'aisle'; key: string; aisle: string; count: number }
-  | { type: 'recipeHeader'; key: string; label: string; count: number }
-  | { type: 'storeHeader'; key: string; label: string; count: number }
+  | { type: 'recipeHeader'; key: string; label: string; tone: SectionTone; count: number }
+  | { type: 'storeHeader'; key: string; label: string; tone: SectionTone; count: number }
   | { type: 'unavailableHeader'; key: string; count: number; shopName: string }
   | { type: 'skippedHeader'; key: string; count: number }
   | { type: 'cartHeader'; key: string; count: number }
@@ -795,7 +798,7 @@ export function GroceryScreen() {
       for (const section of grouped.sections) {
         const key = `recipe:${section.recipeId ?? 'none'}`;
         pushSection(
-          { type: 'recipeHeader', key, label: section.recipeTitle, count: countOf(section.data) },
+          { type: 'recipeHeader', key, label: section.recipeTitle, tone: section.recipeId ? colorFromKey(section.recipeId) : 'gray', count: countOf(section.data) },
           key,
           section.data
         );
@@ -804,7 +807,7 @@ export function GroceryScreen() {
       for (const section of grouped.sections) {
         const key = storeSectionKey(section.shopId);
         pushSection(
-          { type: 'storeHeader', key, label: section.shopName, count: countOf(section.data) },
+          { type: 'storeHeader', key, label: section.shopName, tone: section.shopId ? colorFromKey(section.shopId) : 'gray', count: countOf(section.data) },
           key,
           section.data
         );
@@ -1644,6 +1647,11 @@ export function GroceryScreen() {
     }
   }, [recipes, canImportRecipe]);
 
+  const cardEdgesFor = useMemo(
+    () => cardEdgesByKey(rows, row => row.key, row => (row.type === 'item' ? 'row' : 'heading')),
+    [rows],
+  );
+
   const renderRow = useCallback(
     ({ item: row, drag, isActive }: { item: ListRow; drag?: () => void; isActive?: boolean }) => {
       // Every row doubles as a target for the add button being dragged in. The
@@ -1654,6 +1662,7 @@ export function GroceryScreen() {
       const withZone = (content: React.ReactNode) => (
         <FabDropZone zone={isActive ? null : zoneByKey.get(row.key) ?? null}>{content}</FabDropZone>
       );
+      const edges = cardEdgesFor.get(row.key) ?? MIDDLE_ROW;
       // The three lenses' headers read the same way, as every section header
       // in this app does; which lens is on is the user's own setting, and a
       // store's name says what kind of section it is by itself.
@@ -1663,7 +1672,9 @@ export function GroceryScreen() {
         return withZone(
           <SectionHeading
             title={label}
-            count={collapsed ? row.count : undefined}
+            tone={row.type === 'aisle' ? aisleColorOf(row.aisle) ?? 'gray' : row.tone}
+            alone={edges.last}
+            count={row.count}
             collapsed={collapsed}
             onPress={() => toggleGroupCollapsed(row.key)}
           />
@@ -1678,7 +1689,7 @@ export function GroceryScreen() {
         const collapsed = collapsedGroups.has(row.key);
         const label = `Not at ${row.shopName}`;
         return withZone(
-          <SectionHeading title={label} count={row.count} collapsed={collapsed} onPress={() => toggleGroupCollapsed(row.key)} />
+          <SectionHeading title={label} tone="gray" alone={edges.last} count={row.count} collapsed={collapsed} onPress={() => toggleGroupCollapsed(row.key)} />
         );
       }
       if (row.type === 'skippedHeader') {
@@ -1687,6 +1698,8 @@ export function GroceryScreen() {
         return withZone(
           <SectionHeading
             title="Skipped"
+            tone="gray"
+            alone={edges.last}
             count={row.count}
             collapsed={!skippedOpen}
             onPress={() => {
@@ -1702,6 +1715,8 @@ export function GroceryScreen() {
         return withZone(
           <SectionHeading
             title="In cart"
+            tone="gray"
+            alone={edges.last}
             count={row.count}
             collapsed={!cartOpen}
             onPress={() => {
@@ -1713,55 +1728,59 @@ export function GroceryScreen() {
           />
         );
       }
+      // Stitched either/or rows are parted by their own "OR", so they take no hairline.
+      const stitched = row.choicePosition === 'middle' || row.choicePosition === 'last';
       return withZone(
-        <GroceryRow
-          item={row.item}
-          onToggle={handleToggle}
-          onEdit={handleEdit}
-          onOpenSubstitutes={handleOpenSubstitutes}
-          pinned={pinnedIds.has(row.item.id)}
-          onTogglePin={togglePinned}
-          // Nothing in the cart is draggable: that section is a record of the
-          // trolley, not a place to file something (see groceryDragRange). A
-          // "Not here" row is the same call for the same reason — its
-          // position is a fact about this trip, not something to manually
-          // rearrange. Reordering is off while selecting too — the long
-          // press that would start a drag is how a mis-tapped row gets
-          // selected instead. And off while grouped by recipe or store: a
-          // drag reorders within an aisle or moves a row to another one (see
-          // resolveGroceryDrop), neither of which those groupings have a
-          // section to receive.
-          drag={
-            selectionMode ||
-            row.inCart ||
-            row.unavailableHere ||
-            grouped.kind !== 'aisle'
-              ? undefined
-              : drag
-          }
-          isActive={isActive}
-          selectionMode={selectionMode}
-          selected={selectedIds.has(row.item.id)}
-          paneActive={twoPane && editingId === row.item.id}
-          onSelect={toggleSelection}
-          onSwipeSelect={enterSelectionMode}
-          alternatives={alternativeCaptionById.get(row.item.id)}
-          choicePosition={row.choicePosition}
-          stockedFor={stockedForById.get(row.item.id)}
-          product={preferredProductById.get(row.item.id)}
-          storeMarker={storeMarkers.get(row.item.id)?.text}
-          swapSubstituteId={storeMarkers.get(row.item.id)?.substituteId}
-          onSwapForSubstitute={handleSwapForSubstitute}
-          flashStamp={swapFlash && swapFlash.id === row.item.id ? swapFlash.stamp : undefined}
-          tripActionLabel={row.unavailableHere ? (row.skipped ? 'Put back' : 'Skip') : undefined}
-          onTripAction={row.skipped ? unskipForTrip : skipForTrip}
-          tripPriceMinor={tripPriceById.get(row.item.id)?.minor}
-          tripPriceRecorded={tripPriceById.get(row.item.id)?.recorded}
-          onSetTripPrice={tripPriceById.has(row.item.id) ? handleSetTripPrice : undefined}
-        />
+        <SectionCardRow {...edges} line={edges.line && !stitched} lifted={isActive}>
+          <GroceryRow
+            item={row.item}
+            onToggle={handleToggle}
+            onEdit={handleEdit}
+            onOpenSubstitutes={handleOpenSubstitutes}
+            pinned={pinnedIds.has(row.item.id)}
+            onTogglePin={togglePinned}
+            // Nothing in the cart is draggable: that section is a record of the
+            // trolley, not a place to file something (see groceryDragRange). A
+            // "Not here" row is the same call for the same reason — its
+            // position is a fact about this trip, not something to manually
+            // rearrange. Reordering is off while selecting too — the long
+            // press that would start a drag is how a mis-tapped row gets
+            // selected instead. And off while grouped by recipe or store: a
+            // drag reorders within an aisle or moves a row to another one (see
+            // resolveGroceryDrop), neither of which those groupings have a
+            // section to receive.
+            drag={
+              selectionMode ||
+              row.inCart ||
+              row.unavailableHere ||
+              grouped.kind !== 'aisle'
+                ? undefined
+                : drag
+            }
+            isActive={isActive}
+            selectionMode={selectionMode}
+            selected={selectedIds.has(row.item.id)}
+            paneActive={twoPane && editingId === row.item.id}
+            onSelect={toggleSelection}
+            onSwipeSelect={enterSelectionMode}
+            alternatives={alternativeCaptionById.get(row.item.id)}
+            choicePosition={row.choicePosition}
+            stockedFor={stockedForById.get(row.item.id)}
+            product={preferredProductById.get(row.item.id)}
+            storeMarker={storeMarkers.get(row.item.id)?.text}
+            swapSubstituteId={storeMarkers.get(row.item.id)?.substituteId}
+            onSwapForSubstitute={handleSwapForSubstitute}
+            flashStamp={swapFlash && swapFlash.id === row.item.id ? swapFlash.stamp : undefined}
+            tripActionLabel={row.unavailableHere ? (row.skipped ? 'Put back' : 'Skip') : undefined}
+            onTripAction={row.skipped ? unskipForTrip : skipForTrip}
+            tripPriceMinor={tripPriceById.get(row.item.id)?.minor}
+            tripPriceRecorded={tripPriceById.get(row.item.id)?.recorded}
+            onSetTripPrice={tripPriceById.has(row.item.id) ? handleSetTripPrice : undefined}
+          />
+        </SectionCardRow>
       );
     },
-    [styles, colors, cartOpen, skippedOpen, skipForTrip, unskipForTrip, collapsedGroups, toggleGroupCollapsed, handleToggle, handleEdit, handleOpenSubstitutes, handleSwapForSubstitute, swapFlash, zoneByKey, grouped.kind, selectionMode, selectedIds, toggleSelection, enterSelectionMode, alternativeCaptionById, stockedForById, storeMarkers, tripPriceById, handleSetTripPrice]
+    [cardEdgesFor, cartOpen, skippedOpen, skipForTrip, unskipForTrip, collapsedGroups, toggleGroupCollapsed, handleToggle, handleEdit, handleOpenSubstitutes, handleSwapForSubstitute, swapFlash, zoneByKey, grouped.kind, selectionMode, selectedIds, toggleSelection, enterSelectionMode, alternativeCaptionById, stockedForById, storeMarkers, tripPriceById, handleSetTripPrice, pinnedIds, togglePinned, preferredProductById, twoPane, editingId]
   );
 
   // The "Start shopping" card, a sibling above the grouping control. Hidden
@@ -1851,6 +1870,7 @@ export function GroceryScreen() {
           accessibilityLabel: 'More options',
         }]}
       />
+      <PageColors>
       <HubPills hub="kitchen" active="Groceries" />
       <TipHost screen="groceries" />
       {/* Starting a shop is the first decision on the screen. The card stays
@@ -1959,7 +1979,6 @@ export function GroceryScreen() {
                   icon="trash-outline"
                   variant="neutral"
                   onPress={confirmClear}
-                  style={styles.clearButton}
                 />
               </View>
             )}
@@ -1984,6 +2003,7 @@ export function GroceryScreen() {
       />
       </FabDropZoneProvider>
       </PaintSelectionProvider>
+      </PageColors>
 
       {/* The bulk bar sits where the button does, and adding an item isn't
           something you're doing mid-selection anyway. */}
@@ -2223,7 +2243,7 @@ function makeStyles(colors: Colors) {
   return StyleSheet.create({
     container: {
       flex: 1,
-      backgroundColor: colors.bg,
+      backgroundColor: colors.page,
     },
     list: {
       flexGrow: 1,
@@ -2232,22 +2252,16 @@ function makeStyles(colors: Colors) {
     // Full height, and none of the list's padding, so the empty state's
     // `flex: 1` centres on the same line it does everywhere else.
     emptyContainer: { flexGrow: 1 },
+    // A dent in the section's card, the card's own color around it, as on Today.
     dropSlot: {
-      // Matches GroceryRow's own card geometry, so the gap that opens is
-      // exactly the shape of the row about to land in it.
-      marginHorizontal: spacing.md,
-      marginVertical: spacing.xxs,
-      borderRadius: radius.md,
+      marginHorizontal: sectionCard.inset,
+      borderWidth: spacing.xs,
+      borderColor: colors.card,
       backgroundColor: colors.bgTertiary,
-      opacity: 0.55,
     },
     clearWrap: {
       alignItems: 'center',
       marginTop: spacing.lg,
     },
-    // Same fix as FinishShoppingSheet's "New store" pill: this sits directly
-    // on the screen's root colors.bg rather than a card, where the default
-    // neutral tint (bgTertiary) is nearly indistinguishable from it.
-    clearButton: { backgroundColor: colors.bgSecondary },
   });
 }
