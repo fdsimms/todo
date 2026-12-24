@@ -1,6 +1,6 @@
 import { isBackfillArea, type BackfillArea } from './backfillAreas';
 import { useEffect } from 'react';
-import { Linking } from 'react-native';
+import { Alert, Linking } from 'react-native';
 import { alertKeyScanResult } from './keyScanAlert';
 import type { JournalKind } from '../types';
 import { runOrHoldForDemo } from './demoHold';
@@ -48,6 +48,7 @@ import {
   resetToDeload,
   openQuickAddFromShortcut,
   openQuickAddEventFromShortcut,
+  runWhenReady,
 } from '../navigation/navigationRef';
 import { MEAL_SLOTS, type MealPlanEntry, type MealSlot, type RecipeOverride } from '../types';
 import { KNOWN_LINK_APPS, RETIRED_LINK_APPS } from '../constants/linkApps';
@@ -108,23 +109,43 @@ export function parseAddTaskUrl(url: string): AddTaskLink | null {
   return notes ? { title, notes } : { title };
 }
 
-// Turns an incoming URL into a task. Safe to call for any URL — non-add links
-// are ignored. Returns true when a task was created.
+// Asks before adding the task a link carries. Safe to call for any URL: non-add
+// links are ignored. Returns true when the URL was an add link with a title.
+//
+// Asked rather than added at once, because anything can open a link: a web page
+// or a message that somebody else wrote gets here the same way the person's own
+// Shortcut does, and nothing in the URL says which. The question shows
+// everything the link would write, the notes included. Capture without a
+// question is the Add Task action (AddTaskIntent.swift), which only the person's
+// own Siri, Shortcuts and Action Button can run.
 export function handleIncomingUrl(url: string | null): boolean {
   if (!url) return false;
   const parsed = parseAddTaskUrl(url);
   if (!parsed) return false;
-  useTaskStore.getState().addTask({ title: parsed.title, notes: parsed.notes });
-  haptics.success();
+  runWhenReady(() => {
+    Alert.alert(
+      'Add this task from a link?',
+      parsed.notes ? `${parsed.title}\n\nNotes: ${parsed.notes}` : parsed.title,
+      [
+        { text: 'Don’t add', style: 'cancel' },
+        {
+          text: 'Add task',
+          onPress: () => {
+            useTaskStore.getState().addTask({ title: parsed.title, notes: parsed.notes });
+            haptics.success();
+          },
+        },
+      ],
+    );
+  });
   return true;
 }
 
 // `dundundun://add` carrying no usable title — what the Today widget's "+"
-// button opens. An add link *with* a title is a silent capture (a Shortcut
-// dictated it, nobody is looking at the screen); with nothing to capture, the
-// only sensible reading is "I want to type one", so it pops quick add instead
-// of being dropped on the floor, which is what a title-less add link used to
-// do. Defined in terms of parseAddTaskUrl rather than a second title check, so
+// button opens. An add link *with* a title asks to add that task; with nothing
+// to capture, the only sensible reading is "I want to type one", so it pops
+// quick add instead of being dropped on the floor, which is what a title-less
+// add link used to do. Defined in terms of parseAddTaskUrl rather than a second title check, so
 // the two can't disagree about what counts as a title.
 const ADD_PATH_RE = new RegExp(`^${SCHEME}:\\/\\/\\/?add\\/?(?:\\?(.*))?$`, 'i');
 
@@ -1252,10 +1273,10 @@ export function useTaskDeepLinks(): void {
   useEffect(() => {
     // Held during a demo: see demoHold.ts.
     const handle = (url: string | null, landed?: () => void) => runOrHoldForDemo(() => {
-      const added = handleIncomingUrl(url);
+      const asking = handleIncomingUrl(url);
       if (!url) { landed?.(); return; }
       // A link from outside lands on its destination, not under whatever sheet
-      // was open when the app was left. A silent add leaves the screen alone.
+      // was open when the app was left. An add only asks, so it leaves the screen alone.
       // Both without animating, so the old screen doesn't slide away in view
       // first (see linkLanding.ts).
       // Landing starts first: the hand-animated sheets read it as they close.
@@ -1272,7 +1293,7 @@ export function useTaskDeepLinks(): void {
         // Required, like openedAlarmSound: the MCP server loads this file and has no native modules.
         runAfterPaint(() => (require('todo-link-cover') as typeof import('todo-link-cover')).releaseLinkCover());
       });
-      if (!added) requestDismissAllSheets({ instant: true });
+      if (!asking) requestDismissAllSheets({ instant: true });
     });
     // The launch link holds the splash until it has landed (linkLanding.ts),
     // and so does its absence. A link held for a demo doesn't: the splash
