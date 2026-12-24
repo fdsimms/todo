@@ -99,6 +99,8 @@ Three decisions worth not re-deriving:
 
 **The header is quiet, and gold means finished or the title.** Every screen opens with a color field (`ScreenHeader`, `HeaderTabs`, `DetailHeader`): gray in Light, with a gold line under a hub screen's title (`headerMark`), and plum with a gold title in Dark and Black. It was a whole field of gold in Light until the owner found it too loud, and it competed with the sections' own colors, so don't fill a large area with gold. A page named by the person (`DetailHeader`) and a compact header have no line. Under it, ink is what can be tapped in Light and gold is in the dark themes (`accent*`), and `done` is the gold of a finished thing. Anything drawn on the field takes its colors from `useHeaderColors()`, never the page's. Progress is a row of dots ending in the icon's check (`Beats`), not a bar, wherever each dot is a thing to do.
 
+**Don't put `flex: 1` on text stacked in a column.** Outside a scroll view it can take no height and vanish, and so can a `flex: 1` column in a row with `alignItems: 'center'`. A style that needs it in a row gets a second style without it for the column.
+
 ## Mock a visual change
 
 **Mock a visual change instead of describing it.** There are no component tests and no way to
