@@ -859,6 +859,25 @@ export function formatDeadlineLabel(
 }
 
 /**
+ * A deadline as a row says it in words: "Due today 5:00 PM", "Was due today
+ * 5:00 PM" once that time has gone by, and "3d overdue" on its own once the day
+ * has, since the label already says it is late and "Due 3d overdue" says it
+ * twice.
+ */
+export function describeDeadline(
+  deadline: string,
+  deadlineTime: string | null | undefined,
+  dayResetTime?: string,
+): string {
+  const label = formatDeadlineLabel(deadline, deadlineTime, dayResetTime);
+  if (getDeadlineCountdown(deadline, dayResetTime) < 0) return label;
+  // Relative words read lowercase after "Due"; a weekday or a month is a name.
+  const when = label.replace(/^To(day|morrow)/, word => word.toLowerCase());
+  const passed = isDeadlineTimePassed(deadline, deadlineTime, new Date(), dayResetTime);
+  return `${passed ? 'Was due' : 'Due'} ${when}`;
+}
+
+/**
  * Deadline expressed as a day count either side of a due date, e.g. the
  * Wednesday before a Thursday recurrence. Positive counts back from the due
  * date, negative counts forward from it — a deadline *after* the due date is

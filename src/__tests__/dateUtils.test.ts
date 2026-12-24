@@ -33,6 +33,7 @@ import {
   deadlineMoment,
   isDeadlineTimePassed,
   formatDeadlineLabel,
+  describeDeadline,
   formatHHMM,
   formatWindowRemaining,
   getNextOccurrence,
@@ -1982,6 +1983,32 @@ describe('deadline time of day', () => {
   it('leaves the label alone without a time or once the day is past', () => {
     expect(formatDeadlineLabel(noon(10), null, '00:00')).toBe('Today');
     expect(formatDeadlineLabel(noon(8), '17:00', '00:00')).toBe('2d overdue');
+  });
+});
+
+describe('describeDeadline', () => {
+  beforeEach(() => {
+    jest.useFakeTimers();
+    jest.setSystemTime(new Date(2025, 5, 10, 12));
+  });
+  afterEach(() => jest.useRealTimers());
+
+  const day = (d: number) => new Date(2025, 5, d, 12).toISOString();
+
+  it('puts "Due" before the day, with a relative word in lowercase', () => {
+    expect(describeDeadline(day(10), null, '00:00')).toBe('Due today');
+    expect(describeDeadline(day(11), '09:00', '00:00')).toBe(`Due tomorrow ${formatHHMM('09:00')}`);
+    expect(describeDeadline(day(12), null, '00:00')).toBe('Due Thursday');
+  });
+
+  it('says "Was due" once the time has gone by on the day itself', () => {
+    expect(describeDeadline(day(10), '11:00', '00:00')).toBe(`Was due today ${formatHHMM('11:00')}`);
+    expect(describeDeadline(day(10), '13:00', '00:00')).toBe(`Due today ${formatHHMM('13:00')}`);
+  });
+
+  it('says a past day once, never "due 2d overdue"', () => {
+    expect(describeDeadline(day(8), null, '00:00')).toBe('2d overdue');
+    expect(describeDeadline(day(8), '17:00', '00:00')).toBe('2d overdue');
   });
 });
 

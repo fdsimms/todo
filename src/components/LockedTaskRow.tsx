@@ -4,7 +4,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import type { Task } from '../types';
 import { useColors } from '../theme/ThemeContext';
 import { spacing, font, fontWeight, lineHeight, listRow, type Colors } from '../theme';
-import { formatDeadlineLabel, formatTaskDate } from '../utils/dateUtils';
+import { describeDeadline, formatTaskDate } from '../utils/dateUtils';
 import { unlockProjects } from '../hooks/useProjectAccess';
 import { InlineAction } from './InlineAction';
 
@@ -21,8 +21,8 @@ export function LockedTaskRow({ task, indented = false }: { task: Task; indented
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const date = formatTaskDate(task);
-  const deadline = task.deadline ? formatDeadlineLabel(task.deadline, task.deadlineTime) : null;
-  const facts = [deadline ? `Due ${deadline}` : null, date].filter((f): f is string => !!f);
+  const deadline = task.deadline ? describeDeadline(task.deadline, task.deadlineTime) : null;
+  const facts = [deadline, date].filter((f): f is string => !!f);
 
   return (
     <View

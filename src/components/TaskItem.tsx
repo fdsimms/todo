@@ -59,7 +59,8 @@ import { slotInChipText } from '../utils/slotIn';
 import { splitWeatherTitle } from '../utils/weatherTasks';
 import { buildCompletion, completionSettings } from '../utils/taskCompletion';
 import { NutrientTaskBar } from './NutrientTaskBar';
-import { formatDeadlineLabel, isDeadlineTimePassed, formatScheduledDate, formatTaskDate, formatHHMM, formatWindowRemaining, getDeadlineCountdown, getEffectiveTaskDate, getTaskDayStart, getCurrentDayStart, liveStreakCount, getLogicalDayKey, dayKeyToDate, formatTimeOfDay, hoursUnlockLabel, getLogicalNow } from '../utils/dateUtils';
+import { capitalize } from '../utils/capitalize';
+import { describeDeadline, formatDeadlineLabel, isDeadlineTimePassed, formatScheduledDate, formatTaskDate, formatHHMM, formatWindowRemaining, getDeadlineCountdown, getEffectiveTaskDate, getTaskDayStart, getCurrentDayStart, liveStreakCount, getLogicalDayKey, dayKeyToDate, formatTimeOfDay, hoursUnlockLabel, getLogicalNow } from '../utils/dateUtils';
 import { isNegativeTask, isFailedToday, slipsToday, slipAllowanceOf } from '../utils/negativeHabits';
 import { negativeHoldNow, negativeHoldOffered } from '../utils/negativeHold';
 import type { NegativeHold } from '../utils/negativeHabits';
@@ -2092,6 +2093,8 @@ const TaskItemRow = React.memo(function TaskItem({
     deadlineDays < 0 || isDeadlineTimePassed(task.deadline!, task.deadlineTime)
   );
   const deadlineLabel = task.deadline ? formatDeadlineLabel(task.deadline, task.deadlineTime) : '';
+  // Past its day the label is "3d overdue", which "was" doesn't fit.
+  const spokenDeadline = `deadline ${deadlineClosed && deadlineDays! >= 0 ? 'was ' : ''}${deadlineLabel}`;
   const deadlineColor =
     deadlineDays === null ? colors.textSecondary
     : deadlineClosed ? colors.redText
@@ -2568,7 +2571,7 @@ const TaskItemRow = React.memo(function TaskItem({
   const markerA11y = [
     hasNotes ? 'has notes' : null,
     hasAttachments ? 'has attachments' : null,
-    deadlineDays !== null ? (deadlineClosed ? `deadline was ${deadlineLabel}` : `deadline ${deadlineLabel}`) : null,
+    deadlineDays !== null ? spokenDeadline : null,
   ].filter(Boolean).join(', ');
 
   // The stamp outlives the date it explains — that's what lets the drip read a
@@ -3889,9 +3892,9 @@ const TaskItemRow = React.memo(function TaskItem({
         <Text
           style={[styles.deadlineLabel, { color: deadlineColor }]}
           numberOfLines={1}
-          accessibilityLabel={deadlineClosed ? `Deadline was ${deadlineLabel}` : `Deadline ${deadlineLabel}`}
+          accessibilityLabel={capitalize(spokenDeadline)}
         >
-          {deadlineClosed ? 'Was due' : 'Due'} {deadlineLabel}
+          {describeDeadline(task.deadline!, task.deadlineTime)}
         </Text>
       )}
       {showAuto && (
