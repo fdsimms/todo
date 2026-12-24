@@ -10,7 +10,7 @@ import { useMoodStore } from '../store/useMoodStore';
 import { useTaskStore } from '../store/useTaskStore';
 import { useColors, useHeaderColors } from '../theme/ThemeContext';
 import { spacing, radius, font, fontWeight, iconSize, interaction, type Colors } from '../theme';
-import { sectionHead } from '../theme/textStyles';
+import { rowMeta, rowTitle, sectionHead } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { dayKeyOf, dayKeyToDate, getCurrentDayStart, getLogicalToday } from '../utils/dateUtils';
 import { BUTTON_LABEL } from '../copy/shared';
@@ -372,16 +372,16 @@ export function ExperimentDetailScreen() {
         {changes.length > 0 && (
           <>
             <Text style={styles.sectionTitle}>Also changed in this stretch</Text>
-            <View style={styles.card}>
+            <View style={styles.changes}>
               {changes.map((change, i) => (
                 <View
                   key={`${change.kind}:${change.id}`}
-                  style={i > 0 ? styles.rowGap : undefined}
+                  style={[styles.changeRow, i > 0 && styles.changeRule]}
                   accessible
                   accessibilityLabel={`${change.kind === 'milestone' ? 'Milestone' : 'Experiment'}: ${change.label}, ${format(dayKeyToDate(change.dayKey), 'MMMM d')}`}
                 >
-                  <Text style={styles.rowLabel}>{change.label}</Text>
-                  <Text style={styles.rowDetail}>
+                  <Text style={styles.changeName}>{change.label}</Text>
+                  <Text style={styles.changeMeta}>
                     {change.kind === 'milestone' ? 'Milestone' : 'Experiment starting'} {shortDay(change.dayKey)}
                   </Text>
                 </View>
@@ -452,6 +452,11 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   pending: { fontSize: font.sm, color: colors.textSecondary, lineHeight: 20 },
   caption: { fontSize: font.xs, color: colors.textTertiary, marginTop: spacing.sm },
   rowGap: { marginTop: spacing.md },
+  changes: { marginBottom: spacing.lg },
+  changeRow: { paddingVertical: spacing.smd },
+  changeRule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.separator },
+  changeName: { ...rowTitle(colors) },
+  changeMeta: { ...rowMeta(colors) },
   readFrom: { marginBottom: spacing.md },
   rowLabel: { fontSize: font.sm, color: colors.text },
   rowDetail: { fontSize: font.xs, color: colors.textSecondary, marginTop: spacing.xxs },

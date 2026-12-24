@@ -830,17 +830,20 @@ notification through `syncAllOkAgainNotifications`.
 
 ### Today, and the milestone offer
 
-The screen's Today card lists open medication tasks on Today and doses tasks
-recorded today. It reads `visibleTasks()`, so it is exactly what Today shows
-rather than a second list, and its checkbox completes the task through the
-store like any other.
+The screen opens on today's doses, before anything else: open medication tasks
+on Today and doses tasks recorded today, a dot for each in the header
+(`scheduledDosesToday`). It reads `visibleTasks()`, so it is exactly what Today
+shows rather than a second list, and its checkbox completes the task through the
+store like any other. How many doses and how often are on each medication's own
+page, not in the list: the list is for what to take.
 
 A medication first recorded in the last `MILESTONE_OFFER_DAYS` with no milestone
 naming it gets an offer to mark that day (`milestoneOffers`). This is the
 honest form of "is it helping": `milestoneMoodContrast` compares two stretches
 of time, not days taken against days not, so it is not the backwards
-comparison above. "Not now" is remembered per medicine
-(`medication_milestone_dismissed`).
+comparison above. The offers are one short list under the day's doses, with one
+"Not now" that clears all of them; it is still remembered per medicine
+(`medication_milestone_dismissed`), so a medicine started later is offered.
 
 ### The summary for a visit
 

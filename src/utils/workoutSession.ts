@@ -347,6 +347,30 @@ export function nextSet(sets: readonly WorkoutSet[]): WorkoutSet | null {
   return walkOrder(sets).find(s => !isDone(s)) ?? null;
 }
 
+/**
+ * The exercise workout mode has open. It is the one asked for (a tapped row, the last set
+ * ticked), as long as it is in the workout and not marked done. Otherwise it is the first
+ * one with a set still to do, then the first one not marked done. Null once every exercise
+ * is marked done. A superset opens whole, so this names one member of it.
+ */
+export function openExerciseId(
+  exercises: readonly SessionExercise[],
+  doneIds: ReadonlySet<string>,
+  wanted: string | null,
+): string | null {
+  const { active } = partitionDone(exercises, doneIds);
+  if (wanted !== null && active.some(e => e.exerciseId === wanted)) return wanted;
+  return nextSet(active.flatMap(e => e.sets))?.exerciseId ?? active[0]?.exerciseId ?? null;
+}
+
+/** The set a folded exercise reads back from last time: the heaviest that wasn't a warm-up, or the first when nothing was weighed. */
+export function headlineSet<T extends Pick<WorkoutSet, 'kind' | 'weightKg'>>(sets: readonly T[]): T | null {
+  const worked = sets.filter(s => s.kind !== 'warmup');
+  let best: T | null = null;
+  for (const s of worked) if (s.weightKg && (!best?.weightKg || s.weightKg > best.weightKg)) best = s;
+  return best ?? worked[0] ?? sets[0] ?? null;
+}
+
 /** The set an exercise's card opens on: its first not done, or null when they all are. */
 export function currentSetOf(exercise: SessionExercise): WorkoutSet | null {
   return exercise.sets.find(s => !isDone(s)) ?? null;
@@ -596,21 +620,6 @@ export function formatSetLine(
     case 'complex':
       return null;
   }
-}
-
-/**
- * The lines under a collapsed exercise card: how many sets are done, then what they were. Sets that
- * all read the same are said once ("95 × 8 each") instead of repeating the line per set.
- */
-export function collapsedSetFacts(
-  doneLines: (string | null)[],
-  totalSets: number,
-): string[] {
-  const head = `${doneLines.length} of ${totalSets} sets done`;
-  const lines = doneLines.filter((l): l is string => l !== null);
-  if (lines.length === 0) return [head];
-  const allSame = lines.length > 1 && lines.every(l => l === lines[0]);
-  return [head, allSame ? `${lines[0]} each` : lines.join(', ')];
 }
 
 /** The letter a set's row leads with in place of its number: W for a warm-up, D for a drop set. */

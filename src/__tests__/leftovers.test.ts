@@ -11,6 +11,8 @@ import {
   describeKeepDays,
   describeKeepUntil,
   leftoverFacts,
+  leftoverStatus,
+  leftoversCount,
   describeOutcome,
   finishedLeftovers,
   freshnessOf,
@@ -414,6 +416,7 @@ describe('describeAge / describeKeepUntil / leftoverFacts', () => {
 
   it('joins the two halves for a row caption', () => {
     expect(leftoverFacts(aged(3, 3), NOW)).toEqual(['3 days in the fridge', 'Use by today']);
+    expect(leftoverStatus(aged(3, 3), NOW)).toBe('Use by today');
   });
 });
 
@@ -514,25 +517,36 @@ describe('describeFinishedWhen', () => {
 
 describe('fridgeFacts', () => {
   it('says so when there is nothing', () => {
-    expect(fridgeFacts([], NOW)).toEqual(['Nothing in the fridge']);
+    expect(fridgeFacts([])).toEqual(['Nothing in the fridge']);
     const done = aged(4, 2, { finishedAt: NOW.toISOString(), outcome: 'eaten' });
-    expect(fridgeFacts([done], NOW)).toEqual(['Nothing in the fridge']);
+    expect(fridgeFacts([done])).toEqual(['Nothing in the fridge']);
   });
 
   it('counts only what is live', () => {
     const done = aged(4, 2, { finishedAt: NOW.toISOString(), outcome: 'eaten' });
-    expect(fridgeFacts([aged(0, 5), aged(1, 6), done], NOW)).toEqual(['2 in the fridge']);
-  });
-
-  it('calls out how many need using up', () => {
-    expect(fridgeFacts([aged(0, 5), aged(3, 3), aged(7, 2)], NOW))
-      .toEqual(['3 in the fridge', '2 to use up']);
+    expect(fridgeFacts([aged(0, 5), aged(1, 6), done])).toEqual(['2 in the fridge']);
   });
 
   it('counts a frozen container as in the freezer', () => {
     const frozen = aged(1, 90, { frozenAt: NOW.toISOString() });
-    expect(fridgeFacts([aged(0, 5), frozen], NOW)).toEqual(['1 in the fridge', '1 in the freezer']);
-    expect(fridgeFacts([frozen], NOW)).toEqual(['1 in the freezer']);
+    expect(fridgeFacts([aged(0, 5), frozen])).toEqual(['1 in the fridge', '1 in the freezer']);
+    expect(fridgeFacts([frozen])).toEqual(['1 in the freezer']);
+  });
+});
+
+describe('leftoversCount', () => {
+  it('counts what needs using up', () => {
+    expect(leftoversCount([aged(0, 5), aged(3, 3), aged(7, 2)], NOW)).toBe('2 to use up');
+  });
+
+  it('is how many there are while none needs using up', () => {
+    const done = aged(4, 2, { finishedAt: NOW.toISOString(), outcome: 'eaten' });
+    expect(leftoversCount([aged(0, 5), aged(1, 6), done], NOW)).toBe('2');
+  });
+
+  it('leaves a frozen container out of what to use up', () => {
+    const frozen = aged(7, 2, { frozenAt: NOW.toISOString() });
+    expect(leftoversCount([frozen], NOW)).toBe('1');
   });
 });
 
@@ -706,6 +720,7 @@ describe('a frozen container', () => {
 
   it('names the freezer instead of counting days in the fridge', () => {
     expect(leftoverFacts(frozen, NOW)).toEqual(['Frozen Jul 12']);
+    expect(leftoverStatus(frozen, NOW)).toBe('Frozen Jul 12');
   });
 
   it('can be planned for any day, because it is not past anything', () => {

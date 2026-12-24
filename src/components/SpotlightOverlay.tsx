@@ -60,14 +60,16 @@ export function SpotlightProvider({
  * element that *is* spotlighted is the one that must not render it, and has to
  * keep not rendering it until the mask has faded back out (see
  * `useSpotlightLinger`), or it flashes dark on the way down.
+ *
+ * `radius` is the corner radius of what it covers, where that doesn't clip it already.
  */
-export function SpotlightScrim() {
+export function SpotlightScrim({ radius }: { radius?: number }) {
   const colors = useColors();
   const progress = useContext(SpotlightProgressContext);
 
   return (
     <Animated.View
-      style={[styles.scrim, { opacity: progress, backgroundColor: colors.backdrop }]}
+      style={[styles.scrim, { opacity: progress, backgroundColor: colors.backdrop, borderRadius: radius }]}
       pointerEvents="none"
     />
   );

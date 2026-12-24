@@ -3,7 +3,7 @@ import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Swipeable } from 'react-native-gesture-handler';
 import { useColors } from '../theme/ThemeContext';
-import { font, fontWeight, iconSize, spacing, radius, interaction, type Colors } from '../theme';
+import { font, fontWeight, iconSize, spacing, interaction, type Colors } from '../theme';
 import { haptics } from '../utils/haptics';
 import { BUTTON_LABEL } from '../copy/shared';
 
@@ -86,8 +86,8 @@ export function RoutineSwipeRow({ onArchive, archived, onDelete, name, children 
 }
 
 const makeStyles = (colors: Colors) => StyleSheet.create({
-  clip: { overflow: 'hidden', borderRadius: radius.lg },
-  face: { backgroundColor: colors.bgSecondary },
+  clip: { overflow: 'hidden' },
+  face: { backgroundColor: colors.bg },
   rightPanels: { flexDirection: 'row' },
   panel: { width: PANEL_WIDTH, alignItems: 'center', justifyContent: 'center', gap: spacing.xxs },
   archive: { backgroundColor: colors.orangeFill },

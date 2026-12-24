@@ -156,7 +156,7 @@ export function MoodDayScreen() {
             </TouchableOpacity>
           )}
 
-          {([['JOURNAL', journalPages], ['DREAMS', dreamPages]] as const).map(([heading, list]) => list.length > 0 && (
+          {([['Journal', journalPages], ['Dreams', dreamPages]] as const).map(([heading, list]) => list.length > 0 && (
             <View key={heading}>
               <Text style={styles.section}>{heading}</Text>
               {list.map(entry => (

@@ -8,6 +8,7 @@ import { GlancePane } from './GlancePane';
 import { OnCallStrip } from './OnCallStrip';
 import { BiostatsWidget } from './BiostatsWidget';
 import { MealStrip } from './MealStrip';
+import { SpotlightScrim } from './SpotlightOverlay';
 import { useColors } from '../theme/ThemeContext';
 import { animation, spacing, font, fontWeight, radius, border, type Colors } from '../theme';
 import { useOnCallLines } from '../hooks/useOnCallLines';
@@ -313,6 +314,7 @@ function DayFigures({ parts, spoken }: { parts: WorkloadParts; spoken: string })
           <Text style={styles.dayValue}>{value}</Text>
         </View>
       ))}
+      <SpotlightScrim radius={radius.md} />
     </View>
   );
 }

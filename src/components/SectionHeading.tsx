@@ -2,15 +2,26 @@ import React, { useMemo } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View, type AccessibilityActionEvent } from 'react-native';
 import { useColors } from '../theme/ThemeContext';
 import { useBrandFace } from '../theme/AppFont';
-import { font, fontWeight, interaction, lineHeight, spacing, type Colors } from '../theme';
+import { font, fontWeight, interaction, lineHeight, sectionCard, spacing, type Colors } from '../theme';
+import type { SectionColor } from '../types';
 import { AnimatedNumber } from './AnimatedNumber';
 import { RotatingChevron } from './RotatingChevron';
 import { SpotlightScrim } from './SpotlightOverlay';
 
 interface Props {
   title: string;
+  /**
+   * Draws it as the colored strip across the top of a section card, with its rows
+   * under it in `SectionCardRow`. Gray for a section with no color of its own.
+   * `colors.sections[tone].ink` is the color for anything passed as `right`.
+   */
+  tone?: SectionColor | 'gray';
+  /** With `tone`: no rows are showing under it, so the strip is the whole card. */
+  alone?: boolean;
   /** What is under it: a number, or "3 of 7". Said after the title, and shown at the far end of its line. */
   count?: string | number;
+  /** A word or two right after the title, on its line: a day's date beside its name. */
+  aside?: string;
   /** One line under the title while the section is folded away, standing in for its rows. */
   summary?: string;
   /** Folded away. Leave it out for a section that doesn't fold. */
@@ -25,42 +36,46 @@ interface Props {
 }
 
 /**
- * The heading of a section in a list that sits on the page: a category on
- * Today, Pinned, a day on Later. Set large and in the display face, because
- * with no card around the rows under it this is the only thing that says where
- * one section stops and the next starts.
+ * The heading of a section in a list, in the display face. With a `tone` it is the
+ * colored top of a section card, which is how Today's four lists draw a category,
+ * Pinned or a day. Without one it sits on the page, set larger, because with no card
+ * around the rows under it this is the only thing that says where one section stops
+ * and the next starts.
  *
  * A folded section shows a chevron; an open one doesn't, since its rows
  * already say so and a mark on every heading is noise.
  */
 export const SectionHeading = React.memo(function SectionHeading({
-  title, count, summary, collapsed, onPress, onLongPress, longPressLabel, accessibilityLabel, right,
+  title, tone, alone, count, aside, summary, collapsed, onPress, onLongPress, longPressLabel, accessibilityLabel, right,
 }: Props) {
   const colors = useColors();
   const face = useBrandFace('heavy');
   const styles = useMemo(() => makeStyles(colors), [colors]);
+  const strip = tone && colors.sections[tone];
+  const ink = strip && { color: strip.ink };
   const label = accessibilityLabel
-    ?? `${collapsed === undefined ? '' : collapsed ? 'Expand ' : 'Collapse '}${title}${count !== undefined ? `, ${count}` : ''}`;
+    ?? `${collapsed === undefined ? '' : collapsed ? 'Expand ' : 'Collapse '}${title}${aside ? `, ${aside}` : ''}${count !== undefined ? `, ${count}` : ''}`;
 
   const body = (
     <>
       <View style={styles.line}>
-        <Text style={[styles.title, face]} numberOfLines={2}>{title}</Text>
+        <Text style={[styles.title, strip && styles.titleStrip, ink, !!aside && styles.titleBeside, face]} numberOfLines={2}>{title}</Text>
+        {!!aside && <Text style={[styles.aside, ink]}>{aside}</Text>}
         {count !== undefined && (
-          <AnimatedNumber text={String(count)} value={typeof count === 'number' ? count : 0} style={styles.count} />
+          <AnimatedNumber text={String(count)} value={typeof count === 'number' ? count : 0} style={[styles.count, ink]} />
         )}
         {collapsed && (
           <View style={styles.chevron}>
-            <RotatingChevron open={false} closed="forward" size={18} color={colors.textSecondary} />
+            <RotatingChevron open={false} closed="forward" size={18} color={strip ? strip.ink : colors.textSecondary} />
           </View>
         )}
       </View>
-      {collapsed && summary ? <Text style={styles.summary} numberOfLines={1}>{summary}</Text> : null}
+      {collapsed && summary ? <Text style={[styles.summary, ink]} numberOfLines={1}>{summary}</Text> : null}
     </>
   );
 
   return (
-    <View style={styles.wrap}>
+    <View style={[styles.wrap, strip && [styles.strip, alone && styles.stripAlone, { backgroundColor: strip.tint }]]}>
       {onPress ? (
         <TouchableOpacity
           style={styles.press}
@@ -96,6 +111,16 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     paddingBottom: spacing.xs,
     backgroundColor: colors.bg,
   },
+  strip: {
+    marginHorizontal: sectionCard.inset,
+    marginTop: sectionCard.gap,
+    paddingTop: spacing.sm,
+    paddingBottom: 7,
+    borderTopLeftRadius: sectionCard.radius,
+    borderTopRightRadius: sectionCard.radius,
+    overflow: 'hidden',
+  },
+  stripAlone: { borderBottomLeftRadius: sectionCard.radius, borderBottomRightRadius: sectionCard.radius },
   press: { flex: 1, minWidth: 0 },
   line: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.smd },
   title: {
@@ -107,6 +132,11 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     fontWeight: fontWeight.bold,
     letterSpacing: font.heading * -0.025,
   },
+  // The strip already sets it apart, so it needn't be as large as one on the page.
+  titleStrip: { fontSize: font.xl, lineHeight: lineHeight.xl, letterSpacing: font.xl * -0.02 },
+  // As wide as its words, so what is beside it sits against them.
+  titleBeside: { flexGrow: 0, flexShrink: 1, flexBasis: 'auto' },
+  aside: { flexGrow: 1, color: colors.textSecondary, fontSize: font.md },
   count: {
     color: colors.textSecondary,
     fontSize: font.md,

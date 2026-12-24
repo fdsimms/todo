@@ -57,8 +57,8 @@ import { RecipeScaleChips } from '../components/RecipeScaleChips';
 import { CardSheet } from '../components/CardSheet';
 import { SegmentedControl, type SegmentOption } from '../components/SegmentedControl';
 import { useColors, useHeaderColors } from '../theme/ThemeContext';
-import { spacing, font, fontWeight, lineHeight, radius, checkboxRadius, border, iconSize, interaction, type Colors } from '../theme';
-import { fieldLabel, pageTitle, sectionHead } from '../theme/textStyles';
+import { spacing, font, fontWeight, lineHeight, listRow, radius, checkboxRadius, border, iconSize, interaction, type Colors } from '../theme';
+import { fieldLabel, pageTitle, rowMeta, rowTitle, sectionHead } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { animateLayout } from '../utils/layoutAnimation';
 import { clearCookPosition, restingCookPosition, saveCookPosition } from '../utils/cookPosition';
@@ -725,7 +725,7 @@ function CookModeBody({
             )}
             {blanks.length > 0 && onOverridesChange && (
               <View style={styles.choices}>
-                <View style={styles.miseCard}>
+                <View>
                   {blanks.map(({ blank }, position) => {
                     const fill = blankFillOf(overrides, blank.id).map(l => l.name).join(', ');
                     const details = fill ? [fill] : [blank.quantity, blank.options.join(', ')].filter(Boolean);
@@ -764,8 +764,8 @@ function CookModeBody({
               {gatheredCount > 0 ? ` ${gatheredCount} of ${ingredients.length} out.` : ''}
             </Text>
             {ovenSetups.length > 0 && (
-              <View style={[styles.miseCard, styles.miseOven]}>
-                {ovenSetups.map((oven, position) => {
+              <View>
+                {ovenSetups.map(oven => {
                   const lineKey = `oven:${oven.recipeId}`;
                   const lineOut = gatheredLines.has(lineKey);
                   // A component's temperature is named for its dish, and a
@@ -782,7 +782,7 @@ function CookModeBody({
                     return (
                       <View
                         key={lineKey}
-                        style={[styles.miseRow, position === ovenSetups.length - 1 && styles.miseRowLast]}
+                        style={styles.miseRow}
                         accessible
                         accessibilityLabel={`Preheat oven to ${oven.text} at step ${oven.stepNumber}`}
                       >
@@ -802,7 +802,7 @@ function CookModeBody({
                   return (
                     <TouchableOpacity
                       key={lineKey}
-                      style={[styles.miseRow, position === ovenSetups.length - 1 && styles.miseRowLast]}
+                      style={styles.miseRow}
                       activeOpacity={interaction.activeOpacity}
                       onPress={() => toggleGathered(lineKey)}
                       accessibilityRole="checkbox"
@@ -828,7 +828,7 @@ function CookModeBody({
                 })}
               </View>
             )}
-            <View style={styles.miseCard}>
+            <View>
               {ingredients.map((flat, position) => {
                 // Same scale-then-convert pipeline the panel below runs, and
                 // the same component grouping — this is that same list, just
@@ -1727,10 +1727,11 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   // The check beside each ingredient line, on mise en place and in the panel.
   // Same box and gold as a checked grocery row; the line it belongs to dims.
   lineBox: {
-    width: 24,
-    height: 24,
-    borderRadius: checkboxRadius(24),
-    borderWidth: border.md,
+    width: listRow.checkbox,
+    height: listRow.checkbox,
+    borderRadius: checkboxRadius(listRow.checkbox),
+    borderCurve: 'continuous',
+    borderWidth: border.lg,
     borderColor: colors.controlBorder,
     alignItems: 'center',
     justifyContent: 'center',
@@ -1776,19 +1777,9 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   panelChoices: {
     marginBottom: spacing.sm,
   },
-  miseCard: {
-    backgroundColor: colors.bgSecondary,
-    borderRadius: radius.md,
-    paddingHorizontal: spacing.md,
-  },
-  // Its own card above the ingredient list, so it clears the same gap a choice
-  // block does.
-  miseOven: {
-    marginBottom: spacing.md,
-  },
   ovenLaterIcon: {
-    width: 24,
-    height: 24,
+    width: listRow.checkbox,
+    height: listRow.checkbox,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1819,30 +1810,16 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   miseRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.md,
+    gap: listRow.gap,
     paddingVertical: spacing.md,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.separator,
   },
   miseRowLast: { borderBottomWidth: 0 },
-  miseRowText: {
-    flex: 1,
-  },
-  miseName: {
-    color: colors.text,
-    fontSize: font.lg,
-  },
-  miseSwap: {
-    color: colors.accent,
-    fontSize: font.sm,
-    fontWeight: fontWeight.medium,
-    marginTop: spacing.xxs,
-  },
-  misePrep: {
-    color: colors.textTertiary,
-    fontSize: font.sm,
-    marginTop: spacing.xxs,
-  },
+  miseRowText: { flex: 1, minWidth: 0 },
+  miseName: { ...rowTitle(colors) },
+  miseSwap: { ...rowMeta(colors), color: colors.accentText, fontWeight: fontWeight.medium },
+  misePrep: { ...rowMeta(colors) },
   miseQtyPill: {
     backgroundColor: colors.bgTertiary,
     borderRadius: radius.sm,

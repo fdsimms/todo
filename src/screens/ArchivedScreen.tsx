@@ -414,7 +414,7 @@ const ArchivedRow = React.memo(function ArchivedRow({
 
 const makeStyles = (colors: Colors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
-  searchBar: { marginHorizontal: spacing.md, marginBottom: spacing.sm },
+  searchBar: { marginHorizontal: spacing.md, marginTop: spacing.sm, marginBottom: spacing.sm },
   listContent: { paddingTop: spacing.xxs },
   emptyContainer: { flexGrow: 1 },
   // The same flat footprint as TaskItem rows.

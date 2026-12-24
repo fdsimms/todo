@@ -17,8 +17,9 @@
  * deferred task, a time-of-day segment that has not opened, a task held by a
  * blocker, a `dayResetTime` that is not midnight.
  */
+import { categoryColorOf } from '../../src/utils/sectionColor';
 import { format } from 'date-fns/format';
-import type { FoodLogEntry, GroceryItem, GroceryListEntry, MedicationLog, MoodLog, Project, Task, TaskTemplate } from '../../src/types';
+import type { FoodLogEntry, GroceryItem, GroceryListEntry, MedicationLog, MoodLog, Project, SectionColor, Task, TaskTemplate } from '../../src/types';
 import type { AnswerEdit, MedicationSettingsView, Replica } from './replica';
 import { describeTemplateChanges, resolveRef, templateToPlan, templateVersion, templateWarnings, type TemplatePatch, type TemplatePlan } from './templatePlan';
 import { linkAppLabel } from '../../src/constants/linkApps';
@@ -711,6 +712,8 @@ export interface SerializedCategory {
   /** A few of them, so what belongs here can be judged from more than the name. */
   examples?: string[];
   emoji?: string;
+  /** The color of its heading on Today. */
+  color: SectionColor;
   /** The days (0 = Sunday) and hours its tasks show, where it has a schedule. */
   schedule?: { days: number[]; start: string | null; end: string | null };
   hideOnVacation?: true;
@@ -734,6 +737,7 @@ export function listCategories(replica: Replica): SerializedCategory[] {
       openTasks: mine.length,
       ...(examples.length > 0 ? { examples } : {}),
       ...(c.emoji ? { emoji: c.emoji } : {}),
+      color: categoryColorOf(c),
       ...(c.scheduleDays ? { schedule: { days: c.scheduleDays, start: c.scheduleStart, end: c.scheduleEnd } } : {}),
       ...(c.hideOnVacation ? { hideOnVacation: true as const } : {}),
       ...(c.excludeFromSuggestions ? { excludeFromSuggestions: true as const } : {}),

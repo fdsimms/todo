@@ -78,8 +78,3 @@ export function poolAsEntries(
     ),
   );
 }
-
-/** "3 meals" / "1 meal" for the pool card's count. */
-export function describePool(count: number): string {
-  return count === 1 ? '1 meal' : `${count} meals`;
-}

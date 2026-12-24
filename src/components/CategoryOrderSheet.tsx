@@ -9,6 +9,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useShallow } from 'zustand/react/shallow';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColors } from '../theme/ThemeContext';
+import { categoryColorByName } from '../utils/sectionColor';
 import { spacing, radius, font, fontWeight, interaction, type Colors, textScale } from '../theme';
 import { useTaskStore } from '../store/useTaskStore';
 import { useCategoryStore } from '../store/useCategoryStore';
@@ -161,13 +162,14 @@ export function CategoryOrderSheet({ visible, onClose }: Props) {
                 const name = row.id;
                 const count = tasksByCategory(name).length;
                 const emoji = emojiFor(name);
+                const tone = colors.sections[categoryColorByName(name, categories) ?? 'gray'];
                 return (
                   <View style={styles.row}>
-                    <View style={[styles.rowIcon, { backgroundColor: colors.accentSubtle }]}>
+                    <View style={[styles.rowIcon, { backgroundColor: tone.tint }]}>
                       {emoji ? (
                         <Text maxFontSizeMultiplier={textScale.badge} style={styles.rowIconEmoji}>{emoji}</Text>
                       ) : (
-                        <Ionicons name="folder" size={16} color={colors.accent} />
+                        <Ionicons name="folder" size={16} color={tone.ink} />
                       )}
                     </View>
                     <View style={styles.rowInfo}>

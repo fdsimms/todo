@@ -314,7 +314,7 @@ export function liveFreshnessOf(
  * up the evening someone could have planned around it.
  *
  * **The one choke point for the freezer on this side.** `attentionLeftovers`,
- * `leftoverTasks.wantsUseUpTask`, `fridgeFacts`'s urgent count and the hub
+ * `leftoverTasks.wantsUseUpTask`, `leftoversCount` and the hub
  * pill's dot all ask their question through here, so a frozen container goes
  * quiet everywhere at once rather than in four places that have to agree.
  * `freshnessOf` deliberately stays as it was — it answers "where does this
@@ -442,14 +442,23 @@ export function describeKeepUntil(leftover: Leftover, now: Date = new Date()): s
  * freeze date is the fact worth the line.
  *
  * It also drops the "in the freezer" half a kitchen row carries
- * (`FROZEN_REASON`), because this caption's readers are the fridge card and the
+ * (`FROZEN_REASON`), because this caption's readers are the leftover's sheet and the
  * meal-plan picker, where the surrounding context has already said which
  * container this is. The kitchen list, which mixes frozen rows in among aisles,
  * needs both halves and pairs them itself.
  */
 export function leftoverFacts(leftover: Leftover, now: Date = new Date()): string[] {
-  if (leftover.frozenAt) return [describeFrozenSince(leftover.frozenAt, now)];
-  return [describeAge(leftover, now), describeKeepUntil(leftover, now)];
+  if (leftover.frozenAt) return [leftoverStatus(leftover, now)];
+  return [describeAge(leftover, now), leftoverStatus(leftover, now)];
+}
+
+/**
+ * The one line a leftover's row on the meal plan has: what is left of its
+ * time, or since when it has been frozen. How long it has been in there is on
+ * its own sheet, where there is room for it.
+ */
+export function leftoverStatus(leftover: Leftover, now: Date = new Date()): string {
+  return leftover.frozenAt ? describeFrozenSince(leftover.frozenAt, now) : describeKeepUntil(leftover, now);
 }
 
 /**
@@ -531,24 +540,28 @@ export function describeFinishedWhen(
 }
 
 /**
- * The counts in the fridge card's header, a line each — "3 in the fridge" and
- * "1 to use up", or just the first when nothing is close.
+ * Where the leftovers are, a count each: "3 in the fridge" and "1 in the
+ * freezer", or just the one that has any.
  */
-export function fridgeFacts(
-  leftovers: readonly Leftover[],
-  now: Date = new Date()
-): string[] {
+export function fridgeFacts(leftovers: readonly Leftover[]): string[] {
   const live = leftovers.filter(isLiveLeftover);
   if (live.length === 0) return ['Nothing in the fridge'];
-  const urgent = live.filter(l => needsAttention(l, now)).length;
   // A frozen container is in the freezer, not the fridge, and says so.
   const frozen = live.filter(l => l.frozenAt).length;
   const chilled = live.length - frozen;
   return [
     ...(chilled > 0 ? [`${chilled} in the fridge`] : []),
     ...(frozen > 0 ? [`${frozen} in the freezer`] : []),
-    ...(urgent > 0 ? [`${urgent} to use up`] : []),
   ];
+}
+
+/**
+ * What the Leftovers heading counts, so it says the same folded and open: how
+ * many are close to their day or past it, or how many there are when none is.
+ */
+export function leftoversCount(leftovers: readonly Leftover[], now: Date = new Date()): string {
+  const urgent = leftovers.filter(l => needsAttention(l, now)).length;
+  return urgent > 0 ? `${urgent} to use up` : String(leftovers.filter(isLiveLeftover).length);
 }
 
 /**

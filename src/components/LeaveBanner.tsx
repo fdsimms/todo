@@ -34,7 +34,7 @@ import { haptics } from '../utils/haptics';
  * Placement is `CookingBar`'s: above the tab bar, stopping short of the add
  * button's corner, and stacked above any other floating bar that is up
  * (`useFloatingBarStore`). On a full-page mode there is no tab bar and the
- * workout's rest banner rests at the bottom, so it sits above that
+ * workout's rest bar runs along the bottom, so it sits above that
  * (`REST_BANNER_CLEARANCE`). It stays up there, unlike the cook timer's bar,
  * because leaving on time matters most when you are deep in one.
  */

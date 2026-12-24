@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { View, Text, SectionList, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Text, SectionList, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -8,7 +8,6 @@ import type { MoodLevel, MoodLog } from '../types';
 import { useMoodStore } from '../store/useMoodStore';
 import { useColors, useHeaderColors } from '../theme/ThemeContext';
 import { spacing, radius, font, fontWeight, iconSize, interaction, type Colors } from '../theme';
-import { sectionHead } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { useFilterField } from '../hooks/useFilterField';
 import { dayKeyToDate } from '../utils/dateUtils';
@@ -22,6 +21,7 @@ import {
 import { DetailHeader } from '../components/DetailHeader';
 import { EmptyState } from '../components/EmptyState';
 import { MoodEntryRow } from '../components/MoodEntryRow';
+import { SectionHeading } from '../components/SectionHeading';
 import { MoodLogSheet } from '../components/MoodLogSheet';
 import { SearchField } from '../components/SearchField';
 import { ChipFilterSheet, type ChipFilterGroup } from '../components/ChipFilterSheet';
@@ -88,7 +88,7 @@ export function MoodHistoryScreen() {
   const sections = useMemo(
     () => groupLogsByDay(searchMoodLogs(filterMoodLogs(logs, filter), search.query)).map(day => ({
       key: day.dayKey,
-      title: format(dayKeyToDate(day.dayKey), 'EEEE, MMMM d, yyyy'),
+      date: dayKeyToDate(day.dayKey),
       data: day.logs,
     })),
     [logs, filter, search.query],
@@ -182,7 +182,7 @@ export function MoodHistoryScreen() {
             <Ionicons
               name={isMoodFilterActive(filter) ? 'filter' : 'filter-outline'}
               size={iconSize.md}
-              color={isMoodFilterActive(filter) ? onField.text : onField.text}
+              color={onField.text}
             />
           </HoverTouchable>
         }
@@ -229,28 +229,27 @@ export function MoodHistoryScreen() {
           {...scrollTop.listProps}
           sections={sections}
           keyExtractor={log => log.id}
-          contentContainerStyle={[styles.listContent, { paddingBottom: Math.max(insets.bottom + spacing.xl, scrollTop.clearance) }]}
+          contentContainerStyle={{ paddingBottom: Math.max(insets.bottom + spacing.xl, scrollTop.clearance) }}
           stickySectionHeadersEnabled={false}
           renderSectionHeader={({ section }) => (
             // The day opens as a page: its entries read in order, and a way to
             // page to the next written day.
-            <TouchableOpacity
-              style={styles.dayHeaderRow}
-              activeOpacity={interaction.activeOpacity}
+            <SectionHeading
+              title={format(section.date, 'EEEE')}
+              aside={format(section.date, 'MMM d, yyyy')}
               onPress={() => { haptics.tap(); navigation.navigate('MoodDay', { dayKey: section.key }); }}
-              accessibilityRole="button"
-              accessibilityLabel={`Read ${section.title} as a page`}
-            >
-              <Text style={styles.dayHeader}>{section.title}</Text>
-              <Ionicons name="chevron-forward" size={14} color={colors.textSecondary} />
-            </TouchableOpacity>
-          )}
-          renderItem={({ item }) => (
-            <MoodEntryRow
-              log={item}
-              showDate={false}
-              onPress={() => { haptics.tap(); setEditing(item); setSheetOpen(true); }}
+              accessibilityLabel={`Read ${format(section.date, 'EEEE, MMMM d, yyyy')} as a page`}
             />
+          )}
+          renderItem={({ item, index }) => (
+            <View style={styles.entry}>
+              <MoodEntryRow
+                log={item}
+                first={index === 0}
+                showDate={false}
+                onPress={() => { haptics.tap(); setEditing(item); setSheetOpen(true); }}
+              />
+            </View>
           )}
         />
       )}
@@ -274,15 +273,7 @@ export function MoodHistoryScreen() {
 
 const makeStyles = (colors: Colors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
-  listContent: { paddingHorizontal: spacing.md },
-  dayHeader: { ...sectionHead(colors) },
-  dayHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: spacing.md,
-    marginBottom: spacing.sm,
-  },
+  entry: { paddingHorizontal: spacing.md },
   search: { marginHorizontal: spacing.md, marginTop: spacing.sm, marginBottom: spacing.sm },
   pillRow: {
     flexDirection: 'row',

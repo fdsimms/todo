@@ -3,7 +3,7 @@ import { View, Text, TouchableOpacity, StyleSheet, type GestureResponderEvent } 
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { CardSheet, useCardSheet, type CardAnchor } from './CardSheet';
 import { SpotlightScrim } from './SpotlightOverlay';
-import { useColors } from '../theme/ThemeContext';
+import { RootColors, useColors } from '../theme/ThemeContext';
 import { spacing, font, fontWeight, radius, border, interaction, type Colors } from '../theme';
 import { fieldLabel } from '../theme/textStyles';
 import { useMealPlanStore } from '../store/useMealPlanStore';
@@ -101,6 +101,7 @@ export function MealStrip({ dayKey, refreshKey }: Props) {
           </React.Fragment>
         );
       })}
+      <RootColors>
       <MealStripMenu
         dayKey={dayKey}
         cell={menu?.cell ?? null}
@@ -120,12 +121,10 @@ export function MealStrip({ dayKey, refreshKey }: Props) {
         onUnplan={removeMealPlanEntry}
         onClose={() => setPickSlot(null)}
       />
+      </RootColors>
       {/* The strip sits in the list header, which is elevated above the spotlight
-          overlay, so it has to dim itself like the task rows and headers do. The
-          wrapper rounds the scrim to the card's corners. */}
-      <View style={styles.scrimClip} pointerEvents="none">
-        <SpotlightScrim />
-      </View>
+          overlay, so it has to dim itself like the task rows and headers do. */}
+      <SpotlightScrim radius={radius.md} />
     </View>
   );
 }
@@ -308,12 +307,6 @@ function MealStripMenu({ dayKey, cell, anchor, titleOf, onPick, onClose }: {
 }
 
 const makeStyles = (colors: Colors) => StyleSheet.create({
-  scrimClip: {
-    ...StyleSheet.absoluteFill,
-    borderRadius: radius.md,
-    borderCurve: 'continuous',
-    overflow: 'hidden',
-  },
   card: {
     flexDirection: 'row',
     marginHorizontal: spacing.md,

@@ -6,7 +6,8 @@ import { RecordBadge } from './RecordBadge';
 import { MuscleDiagram } from './MuscleDiagram';
 import { muscleHeat } from '../utils/muscleDiagram';
 import { useColors } from '../theme/ThemeContext';
-import { font, fontWeight, radius, spacing, type Colors } from '../theme';
+import { font, fontWeight, lineHeight, radius, spacing, type Colors } from '../theme';
+import { rowMeta, rowTitle } from '../theme/textStyles';
 import type { WeightUnit } from '../utils/weightLog';
 import { MUSCLE_LABELS } from '../utils/workoutData';
 import type { MuscleRow, WeekBar } from '../utils/workoutRecords';
@@ -108,14 +109,14 @@ export function WorkoutMusclesCard({ muscles, allMuscles }: { muscles: readonly 
 }
 
 /** The newest personal records, one row per exercise and workout. */
-export function WorkoutRecordsCard({ records, unit }: { records: readonly WorkoutStatsRecord[]; unit: WeightUnit }) {
+export function RecentRecordRows({ records, unit }: { records: readonly WorkoutStatsRecord[]; unit: WeightUnit }) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const exercises = useWorkoutStore(s => s.exercises);
   const dumbbellEntry = useSettingsStore(s => s.dumbbellEntry);
   const distanceUnit = useSettingsStore(s => s.workoutDistanceUnit);
   return (
-    <View style={styles.card}>
+    <View>
       {records.map(({ event, name, kind }, i) => {
         const date = format(new Date(`${event.dayKey}T12:00:00`), 'MMM d');
         // A pair total reads each stored one-dumbbell weight doubled (`dumbbellLoad.ts`).
@@ -159,11 +160,11 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   track: { flex: 1, height: 7, borderRadius: radius.full, backgroundColor: colors.separator, overflow: 'hidden' },
   fill: { height: 7, borderRadius: radius.full, backgroundColor: colors.accent },
   caption: { color: colors.textTertiary, fontSize: font.xs, paddingHorizontal: spacing.md, paddingTop: spacing.xs, paddingBottom: spacing.smd },
-  recordRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.smd, paddingHorizontal: spacing.md, paddingVertical: spacing.smd },
+  recordRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.smd, paddingVertical: spacing.smd },
   recordSep: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.separator },
-  recordMain: { flex: 1 },
+  recordMain: { flex: 1, minWidth: 0 },
   recordEnd: { alignItems: 'flex-end', flexShrink: 0 },
-  recordName: { color: colors.text, fontSize: font.md },
-  recordLabel: { color: colors.textSecondary, fontSize: font.xs },
-  recordValue: { color: colors.text, fontSize: font.sm, fontWeight: fontWeight.bold, fontVariant: ['tabular-nums'] },
+  recordName: { ...rowTitle(colors) },
+  recordLabel: { ...rowMeta(colors) },
+  recordValue: { color: colors.text, fontSize: font.md, lineHeight: lineHeight.lg, fontWeight: fontWeight.bold, fontVariant: ['tabular-nums'] },
 });

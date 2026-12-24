@@ -1359,6 +1359,7 @@ const makeStyles = (colors: Colors, metrics: ReturnType<typeof logbookMetrics>) 
   container: { flex: 1, backgroundColor: colors.bg },
   searchBar: {
     marginHorizontal: spacing.md,
+    marginTop: spacing.sm,
     marginBottom: spacing.sm,
   },
   // Just the inset for the track; the control draws itself. `spacing.sm` under

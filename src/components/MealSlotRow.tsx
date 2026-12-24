@@ -1,10 +1,10 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import React, { useMemo, useRef, useState } from 'react';
+import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { MealPlanEntry } from '../types';
 import { useColors, useTheme } from '../theme/ThemeContext';
-import { spacing, font, fontWeight, radius, animation, interaction, iconSize, flattenOverlay, type Colors } from '../theme';
-import { fieldLabel } from '../theme/textStyles';
+import { spacing, fontWeight, radius, border, checkboxRadius, interaction, iconSize, listRow, flattenOverlay, type Colors } from '../theme';
+import { rowMeta, rowTitle } from '../theme/textStyles';
 import { slotLabel } from '../utils/mealPlan';
 import { formatScale, isUnscaled } from '../utils/recipeScale';
 import { SwipeableRow } from './SwipeableRow';
@@ -13,14 +13,13 @@ import { SwipeActionButtons } from './SwipeActionButtons';
 import { usePaintSelectionRow } from './PaintSelection';
 import { useFabIntentSelector, type FabIntentChannel } from './FabDropZones';
 import { HoverTouchable } from './HoverTouchable';
-import { FactRow } from './FactLines';
+import { FactLines } from './FactLines';
+import { CheckPop } from './CheckPop';
 
 interface Props {
   entry: MealPlanEntry;
   /** From titleForEntry — the live recipe's name while it resolves, else the captured one. */
   title: string;
-  /** Whether `entry.recipeId` still points at a recipe that exists. */
-  hasRecipe: boolean;
   /**
    * Which side this meal is having — describeChoices' answer, or empty for the
    * many meals that pose no either/or.
@@ -58,12 +57,10 @@ interface Props {
   onToggleCooked?: () => void;
   /**
    * Bulk-selection mode (#1110). While on, `onPress` is expected to toggle
-   * selection rather than open MealEntrySheet, and the cooked toggle and
-   * chevron both give way to a SelectionDot in the same trailing slot: a
-   * finger reaching for the toggle mid-selection is reaching to select the
-   * row, not to cook one meal out from under a bulk action. The leading tile
-   * stays put, since a check in its place read as a meal marked done rather
-   * than one picked (#2944 made the same split on the grocery list).
+   * selection rather than open MealEntrySheet, and the chevron gives way to a
+   * SelectionDot. The checkbox stays where it is but dims and stops taking
+   * taps: a finger reaching for it mid-selection is reaching to select the
+   * row, not to cook one meal out from under a bulk action.
    */
   selectionMode?: boolean;
   selected?: boolean;
@@ -98,38 +95,19 @@ interface Props {
    * wrapper anyway), the same split LeftoversCard makes.
    */
   dragging?: boolean;
-  /**
-   * The background of the container this row sits in — the meal plan's card
-   * (`bgSecondary`), Today's tray (`bgSunken`).
-   *
-   * It has to be painted on the row itself, and that's what makes the swipe
-   * animate. `Swipeable` renders its action panel as an absolutely-filled
-   * sibling *behind* the row and parks it at `translateX: -10000` while closed,
-   * so the panel snaps to its full 80pt the moment a drag starts and is
-   * revealed only by the opaque row sliding off it. A transparent row reveals
-   * nothing: the whole blue panel appears at once on the first pixel of the
-   * gesture, with the row's own toggle and chevron drawn on top of it, which
-   * reads as the swipe having no animation at all. Every other swipeable row
-   * that feels right paints its own background for this reason (`TaskItem.row`,
-   * `TaskGroupHeader.row` — see the note on its `band`).
-   *
-   * A prop rather than a token because the two callers sit on different
-   * surfaces, and the row has to match whichever it's on.
-   */
-  surface?: string;
 }
 
 /**
- * One planned meal.
+ * One planned meal: a checkbox for having cooked it, its name, and which meal
+ * of the day it is.
  *
  * A free-text meal, a recipe-backed one and one eating a tracked leftover all
- * get the same row, the same weight and the same actions — only the leading
- * icon differs, and it's telling the user something true (this one came from
- * your recipe box and tapping through will open it; this one is already cooked
- * and in the fridge). Thursday is allowed to just say "leftovers"; every
- * planner that treats that as an unfinished row is abandoned on a Wednesday.
+ * get the same row, the same weight and the same actions; the last says
+ * "Leftover" beside the meal, since it is already cooked. Thursday is allowed
+ * to just say "leftovers"; every planner that treats that as an unfinished row
+ * is abandoned on a Wednesday.
  *
- * The slot caption renders on every row, including a second dish sharing the
+ * The slot is named on every row, including a second dish sharing the
  * slot above it. It used to be suppressed on a run — "two things on one
  * dinner is normal here, captioning both DINNER reads as noise" — but the
  * adjacency alone (two stacked rows, no divider change) didn't read as
@@ -137,10 +115,14 @@ interface Props {
  * saying so, and losing it read as wrong rather than as decluttering (#1221).
  * Grouping has to be communicated by something present on the row, not by an
  * absence a reader is expected to infer.
+ *
+ * The row is opaque, which is what makes the swipe animate: `Swipeable` parks
+ * its action panel behind the row at full width and the row sliding off is all
+ * that reveals it, so a transparent row shows the whole panel at once.
  */
 export function MealSlotRow({
-  entry, title, hasRecipe, choices, loggedText, busyText, skipped, onPress, onToggleCooked, selectionMode, selected, onSwipeSelect,
-  onDragStart, dragging, surface,
+  entry, title, choices, loggedText, busyText, skipped, onPress, onToggleCooked, selectionMode, selected, onSwipeSelect,
+  onDragStart, dragging,
 }: Props) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -165,25 +147,6 @@ export function MealSlotRow({
   // A no-op on a screen with no provider; see `onSwipeSelect` for the gate.
   const paintRowRef = usePaintSelectionRow(onSwipeSelect ? entry.id : null);
 
-  /**
-   * The tick pops when it lands.
-   *
-   * This is the one moment in the whole feature where the user has actually
-   * done the thing it exists for — planned a meal and then cooked it — and it
-   * used to be a silent glyph swap while planning and removing both animated
-   * (#1379). Only on the way *in*: un-ticking is a correction, and a
-   * correction that celebrates is a correction that reads as a mistake being
-   * congratulated.
-   */
-  const pop = useRef(new Animated.Value(1)).current;
-  const wasCooked = useRef(cooked);
-  useEffect(() => {
-    if (cooked && !wasCooked.current) {
-      pop.setValue(0.7);
-      Animated.spring(pop, { toValue: 1, ...animation.spring.bouncy, useNativeDriver: true }).start();
-    }
-    wasCooked.current = cooked;
-  }, [cooked, pop]);
   const fromFridge = !!entry.leftoverId;
   // "2× batch" on a meal being cooked at some multiple of its recipe, so the week
   // shows it without having to open each night's sheet.
@@ -199,14 +162,7 @@ export function MealSlotRow({
     <TouchableOpacity
       style={[
         styles.row,
-        { backgroundColor: surface ?? colors.bgSecondary },
-        // Flattened against `surface` rather than a static translucent tint
-        // in `styles` — `surface` is a runtime prop, and a translucent
-        // background here would otherwise let SwipeableRow's still-open
-        // panel show through for the instant between a swipe-select commit
-        // and `enabled` turning the gesture off below. See the note on
-        // `flattenOverlay`.
-        selectionMode && selected && { backgroundColor: flattenOverlay(colors.accentTint + '1A', surface ?? colors.bgSecondary) },
+        selectionMode && selected && styles.rowSelected,
       ]}
       onPress={onPress}
       // Selection mode takes the row's gestures over wholesale, drag included:
@@ -217,7 +173,7 @@ export function MealSlotRow({
       accessibilityRole={selectionMode ? 'checkbox' : 'button'}
       accessibilityState={selectionMode ? { checked: !!selected } : undefined}
       accessibilityLabel={
-        [slotLabel(entry.slot), title, scaleLabel, choices, loggedText, skipped ? 'skipped' : null, busyText, cooked ? 'cooked' : null]
+        [slotLabel(entry.slot), title, fromFridge ? 'leftover' : null, scaleLabel, choices, loggedText, skipped ? 'skipped' : null, busyText, cooked ? 'cooked' : null]
           .filter(Boolean).join(', ')
       }
       accessibilityHint={
@@ -227,72 +183,51 @@ export function MealSlotRow({
             : 'Moves or removes this meal.'
       }
     >
-      <View
-        style={[
-          styles.icon,
-          { backgroundColor: hasRecipe ? colors.accentSubtle : colors.bgTertiary },
-        ]}
+      <HoverTouchable
+        // The caller's setCooked picks the haptic (success to cook, tap to
+        // undo), so a tap here doubled it.
+        onPress={toggleCookedFromRow}
+        disabled={!onToggleCooked}
+        hitSlop={{ top: 12, bottom: 12, left: spacing.md, right: listRow.gap }}
+        activeOpacity={interaction.activeOpacity}
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked: cooked, disabled: !onToggleCooked }}
+        accessibilityLabel={cooked ? `Mark ${title} not cooked` : `Mark ${title} cooked`}
+        style={selectionMode && styles.checkSelecting}
       >
-        <Ionicons
-          name={fromFridge ? 'snow-outline' : hasRecipe ? 'restaurant-outline' : 'create-outline'}
-          size={16}
-          color={hasRecipe ? colors.accent : colors.textSecondary}
-        />
-      </View>
+        <CheckPop checked={cooked} style={styles.check} checkedStyle={styles.checkDone}>
+          <Ionicons name="checkmark" size={iconSize.sm + 2} color={colors.onDone} />
+        </CheckPop>
+      </HoverTouchable>
       <View style={styles.info}>
         <Text style={styles.title} numberOfLines={2}>{title}</Text>
-        {/* The batch size is in the caption rather than a pill of its own: the
-            row is already dense, and how big a batch it is ranks with the slot
-            it sits in, not with the dish's name. */}
-        <FactRow
-          style={styles.slot}
-          numberOfLines={2}
-          facts={[
-            slotLabel(entry.slot),
-            ...(scaleLabel ? [scaleLabel] : []),
-            ...(choices ? [{ text: choices, style: styles.choices }] : []),
-            ...(loggedText ? [{ text: loggedText, style: styles.logged }] : []),
-            ...(skipped ? [{ text: 'Skipped', style: styles.choices }] : []),
-            ...(busyText ? [{ text: busyText, style: styles.busy }] : []),
-          ]}
-        />
+        <View style={styles.facts}>
+          <FactLines
+            style={styles.meta}
+            numberOfLines={2}
+            facts={[
+              slotLabel(entry.slot),
+              ...(scaleLabel ? [scaleLabel] : []),
+              ...(choices ? [choices] : []),
+              ...(loggedText ? [{ text: loggedText, style: styles.logged }] : []),
+              ...(skipped ? ['Skipped'] : []),
+              ...(busyText ? [{ text: busyText, style: styles.busy }] : []),
+            ]}
+          />
+          {fromFridge && (
+            <View style={styles.leftover}>
+              <Ionicons name="snow-outline" size={13} color={colors.textSecondary} />
+              <Text style={styles.meta}>Leftover</Text>
+            </View>
+          )}
+        </View>
       </View>
-      {/*
-        The cooked control, moved out of the icon tile's corner and into the
-        trailing cluster where the row's other controls live (#1362). It was a
-        14pt circle filled with `colors.bg` and bordered `colors.separator` —
-        in dark theme a near-black ring on near-black, carrying the row's main
-        action at a size the row's *decoration* would be embarrassed by. The
-        app's equivalent gesture, TaskItem's checkbox, is a full-size
-        high-contrast control, and so is this now. Same trailing-button shape
-        the recipe and fridge rows use.
-      */}
-      {!selectionMode && onToggleCooked && (
-        <HoverTouchable
-          // The caller's setCooked picks the haptic (success to cook, tap to
-          // undo), so a tap here doubled it.
-          onPress={toggleCookedFromRow}
-          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-          activeOpacity={interaction.activeOpacity}
-          accessibilityRole="checkbox"
-          accessibilityState={{ checked: cooked }}
-          accessibilityLabel={cooked ? `Mark ${title} not cooked` : `Mark ${title} cooked`}
-        >
-          <Animated.View style={{ transform: [{ scale: pop }] }}>
-            <Ionicons
-              name={cooked ? 'checkmark-circle' : 'ellipse-outline'}
-              size={iconSize.lg}
-              color={cooked ? colors.green : colors.textTertiary}
-            />
-          </Animated.View>
-        </HoverTouchable>
-      )}
       <SwipeActionButtons enabled={!dragging && !selectionMode} selectAction={swipeSelect} />
       {!selectionMode && (
-        <Ionicons name="chevron-forward" size={14} color={colors.textTertiary} />
+        <Ionicons name="chevron-forward" size={iconSize.sm} color={colors.textTertiary} />
       )}
-      {/* In the slot the cooked toggle and chevron give up while selecting,
-          so nothing moves aside for it. On every row, picked or not: the
+      {/* In the slot the chevron gives up while selecting, so nothing moves
+          aside for it. On every row, picked or not: the
           empty rings are what say selection is on. */}
       {selectionMode && <SelectionDot selected={!!selected} onPress={onPress} />}
     </TouchableOpacity>
@@ -321,7 +256,7 @@ export function MealSlotRow({
  * the finger for the length of a drag.
  *
  * It lives here rather than in the screen so it can't drift from the row it is
- * a copy of: same icon tile, same title, same shape, off the same stylesheet.
+ * a copy of: same box, same title, same shape, off the same stylesheet.
  * What differs is the caption, which is the whole reason a floating card beats a
  * bare label — it stops describing where the meal *is* and starts describing
  * where a release right now would put it, naming the day and the meal. Exactly
@@ -338,12 +273,10 @@ export function MealSlotRow({
 export function MealDragCard({
   entry,
   title,
-  hasRecipe,
   channel,
 }: {
   entry: MealPlanEntry;
   title: string;
-  hasRecipe: boolean;
   channel: FabIntentChannel;
 }) {
   const colors = useColors();
@@ -368,26 +301,15 @@ export function MealDragCard({
 
   return (
     <View style={[styles.dragCard, shadows.fab]}>
-      <View style={[styles.row, { backgroundColor: 'transparent' }]}>
-        <View
-          style={[
-            styles.icon,
-            { backgroundColor: hasRecipe ? colors.accentSubtle : colors.bgTertiary },
-          ]}
-        >
-          <Ionicons
-            name={entry.leftoverId ? 'snow-outline' : hasRecipe ? 'restaurant-outline' : 'create-outline'}
-            size={16}
-            color={hasRecipe ? colors.accent : colors.textSecondary}
-          />
-        </View>
-        <View style={styles.info}>
-          <Text style={styles.title} numberOfLines={1}>{title}</Text>
-          <Text style={styles.slot} numberOfLines={1}>
-            {captionPrefix}
-            {captionSlot != null && <Text style={styles.slotTarget}>{captionSlot}</Text>}
-          </Text>
-        </View>
+      <View style={[styles.check, !!entry.cookedAt && styles.checkDone]}>
+        {!!entry.cookedAt && <Ionicons name="checkmark" size={iconSize.sm + 2} color={colors.onDone} />}
+      </View>
+      <View style={styles.info}>
+        <Text style={styles.title} numberOfLines={1}>{title}</Text>
+        <Text style={styles.meta} numberOfLines={1}>
+          {captionPrefix}
+          {captionSlot != null && <Text style={styles.slotTarget}>{captionSlot}</Text>}
+        </Text>
       </View>
     </View>
   );
@@ -397,49 +319,51 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
+    gap: listRow.gap,
     paddingHorizontal: spacing.md,
-    paddingVertical: 10,
+    paddingVertical: listRow.padY,
+    backgroundColor: colors.bg,
   },
-  // The floating copy. Deliberately not the day's `card` style plus a shadow,
-  // for the reason LeftoverDragCard's own note gives: that style clips to its
-  // bounds and an iOS shadow is drawn outside the layer it belongs to, so one
-  // view can't both clip and cast one. It sits on the same surface the row does
-  // and is lifted off the page by the shadow rather than by a different fill.
+  // Flattened rather than translucent, or SwipeableRow's still-open panel
+  // shows through for the instant between a swipe-select commit and `enabled`
+  // turning the gesture off. See the note on `flattenOverlay`.
+  rowSelected: { backgroundColor: flattenOverlay(colors.accentTint + '1A', colors.bg) },
+  // The floating copy: a raised card, since it is the one thing here that is off
+  // the page. The screen insets it by `xs`, which this padding makes up, so its
+  // box and its words start over the row's own.
   dragCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: listRow.gap,
+    paddingHorizontal: spacing.smd,
+    paddingVertical: listRow.padY,
     backgroundColor: colors.bgSecondary,
     borderRadius: radius.md,
   },
   // The half of the caption naming the meal a release would land in — the part
   // that changes as the finger crosses columns, so it carries the emphasis.
-  slotTarget: {
-    color: colors.accent,
-    fontWeight: fontWeight.semibold,
-  },
-  icon: {
-    width: 32,
-    height: 32,
-    borderRadius: radius.sm,
+  slotTarget: { color: colors.accentText, fontWeight: fontWeight.semibold },
+  check: {
+    width: listRow.checkbox,
+    height: listRow.checkbox,
+    borderRadius: checkboxRadius(listRow.checkbox),
+    borderCurve: 'continuous',
+    borderWidth: border.lg,
+    borderColor: colors.controlBorder,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  info: { flex: 1, gap: spacing.xxs },
-  title: {
-    color: colors.text,
-    fontSize: font.md,
-    fontWeight: fontWeight.medium,
-  },
-  slot: { ...fieldLabel(colors) },
-  // Beside the slot caption rather than on a third line: the row is already
-  // two lines and this is a qualifier on the meal, not a fact of its own.
-  choices: { color: colors.textTertiary, fontWeight: fontWeight.regular },
-  // The same place as `choices`, in the green the cooked tick already uses, so
-  // the two facts the row reports about a meal having happened read as the
-  // same kind of fact. Semibold rather than regular because unlike a choice
-  // this is a state and not a qualifier.
+  checkDone: { backgroundColor: colors.done, borderColor: colors.doneEdge },
+  checkSelecting: { opacity: 0.35 },
+  info: { flex: 1, minWidth: 0 },
+  title: { ...rowTitle(colors) },
+  meta: { ...rowMeta(colors) },
+  facts: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.smd },
+  leftover: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  // Green, as a meal that happened. Semibold because unlike a choice this is a
+  // state and not a qualifier.
   logged: { color: colors.greenText, fontWeight: fontWeight.semibold },
-  // The same place again, in orange: something to look at before the
-  // evening, which neither the grey of a qualifier nor the green of a meal
-  // that happened would say.
+  // Orange: something to look at before the evening, which neither the gray of
+  // a qualifier nor the green of a meal that happened would say.
   busy: { color: colors.orangeText, fontWeight: fontWeight.semibold },
 });

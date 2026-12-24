@@ -93,6 +93,8 @@ interface MoodStore extends UndoHistoryActions {
   renameContextTag: (oldName: string, newName: string) => void;
 }
 
+const newestFirst = (logs: MoodLog[]) => [...logs].sort((a, b) => b.loggedAt.localeCompare(a.loggedAt));
+
 export const useMoodStore = create<MoodStore>((set, get) => ({
   logs: [],
   initialized: false,
@@ -132,8 +134,8 @@ export const useMoodStore = create<MoodStore>((set, get) => ({
     dbInsertMoodLog(log);
     // Newest first, matching what dbGetAllMoodLogs hands back on the next
     // launch: a list that reorders itself when you relaunch the app is the
-    // usual way one of these drifts.
-    set({ logs: [log, ...get().logs] });
+    // usual way one of these drifts. Sorted, since `at` can be an earlier day.
+    set({ logs: newestFirst([log, ...get().logs]) });
     return log;
   },
 
@@ -185,7 +187,7 @@ export const useMoodStore = create<MoodStore>((set, get) => ({
   restoreLog(log) {
     if (get().logs.some(l => l.id === log.id)) return;
     dbInsertMoodLog(log);
-    set({ logs: [log, ...get().logs].sort((a, b) => b.loggedAt.localeCompare(a.loggedAt)) });
+    set({ logs: newestFirst([log, ...get().logs]) });
   },
 
   registerLogUndo(log) {

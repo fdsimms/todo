@@ -1,5 +1,5 @@
 import type { Recipe, WeekPoolEntry } from '../types';
-import { POOL_DAY_KEY, describePool, isPoolEntryId, poolAsEntries, poolForWeek, poolPickEntry } from '../utils/weekPool';
+import { POOL_DAY_KEY, isPoolEntryId, poolAsEntries, poolForWeek, poolPickEntry } from '../utils/weekPool';
 
 // weekPool reaches mealPlan, which reaches dateUtils and so the settings store,
 // for a day boundary nothing here uses.
@@ -44,12 +44,5 @@ describe('poolPickEntry', () => {
     const entry = poolPickEntry(row('a', '2026-08-03', 1), 'lunch');
     expect(entry).toMatchObject({ date: POOL_DAY_KEY, slot: 'lunch' });
     expect(isPoolEntryId(entry.id)).toBe(true);
-  });
-});
-
-describe('describePool', () => {
-  it('counts meals', () => {
-    expect(describePool(1)).toBe('1 meal');
-    expect(describePool(3)).toBe('3 meals');
   });
 });

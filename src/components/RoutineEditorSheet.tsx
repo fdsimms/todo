@@ -79,7 +79,7 @@ interface Props {
   visible: boolean;
   /** The routine to edit, or null for a new one. */
   routineId: string | null;
-  /** The group a new routine is filed under when saved (an empty group's "Add new routine"). Ignored when editing. */
+  /** The group a new routine is filed under when saved (an empty group's "New routine"). Ignored when editing. */
   newInGroup?: string | null;
   /** The routine as saved, before `onClose`: for a caller that links a new one to what it was made for. */
   onSaved?: (routine: WorkoutRoutine) => void;

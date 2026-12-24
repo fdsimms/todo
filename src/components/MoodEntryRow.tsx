@@ -4,7 +4,8 @@ import { format } from 'date-fns/format';
 import type { MoodLog } from '../types';
 import { useColors } from '../theme/ThemeContext';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { spacing, radius, font, fontWeight, iconSize, interaction, type Colors } from '../theme';
+import { spacing, font, fontWeight, iconSize, interaction, type Colors } from '../theme';
+import { rowMeta, rowTitle } from '../theme/textStyles';
 import { useTextScale } from '../hooks/useTextScale';
 import { MoodFace } from './MoodFace';
 import { moodChangeLabel, moodLabel, ratingOf, severityLabel, symptomWithSeverity } from '../utils/moodLog';
@@ -23,14 +24,14 @@ const NOTE_LINES = 6;
  * One mood entry as a list row, wherever entries are listed.
  *
  * Extracted rather than copied a third time: the Mood screen's recent list, the
- * full history and the symptom page all draw the same card, and three
+ * full history and the symptom page all draw the same row, and three
  * hand-rolled copies of one row is the drift `SheetHeaderButton` and
  * `InlineAction` exist to undo. The row owns its own accessibility sentence for
- * the same reason — a card whose five `Text` nodes are announced separately is
+ * the same reason — a row whose five `Text` nodes are announced separately is
  * five announcements, and getting that right once is the point of the
  * component.
  */
-export function MoodEntryRow({ log, onPress, highlightSymptomKey, showDate = true }: {
+export function MoodEntryRow({ log, onPress, highlightSymptomKey, showDate = true, first }: {
   log: MoodLog;
   onPress?: () => void;
   /**
@@ -42,9 +43,11 @@ export function MoodEntryRow({ log, onPress, highlightSymptomKey, showDate = tru
   highlightSymptomKey?: string;
   /**
    * Off inside a day-grouped list, where the date is already the section
-   * header above the row and repeating it on every card is noise.
+   * header above the row and repeating it on every row is noise.
    */
   showDate?: boolean;
+  /** Skips the hairline over the row. Set on the first of a run. */
+  first?: boolean;
 }) {
   const timeToken = useClockTimeToken();
   const colors = useColors();
@@ -70,7 +73,7 @@ export function MoodEntryRow({ log, onPress, highlightSymptomKey, showDate = tru
 
   return (
     <TouchableOpacity
-      style={styles.row}
+      style={[styles.row, !first && styles.rule]}
       activeOpacity={interaction.activeOpacity}
       onPress={onPress}
       disabled={!onPress}
@@ -93,7 +96,7 @@ export function MoodEntryRow({ log, onPress, highlightSymptomKey, showDate = tru
         </Text>
         <Text style={styles.meta} numberOfLines={1}>{when}</Text>
         {log.change && (
-          <Text style={styles.change} numberOfLines={1}>{changeText(log.change)}</Text>
+          <Text style={styles.meta} numberOfLines={1}>{changeText(log.change)}</Text>
         )}
         {!!log.note && <Text style={styles.note} numberOfLines={NOTE_LINES}>{log.note}</Text>}
         {highlighted && (
@@ -102,12 +105,12 @@ export function MoodEntryRow({ log, onPress, highlightSymptomKey, showDate = tru
           </Text>
         )}
         {log.symptoms.length > 0 && (
-          <Text style={styles.symptoms} numberOfLines={2}>
+          <Text style={styles.meta} numberOfLines={2}>
             {log.symptoms.map(symptomWithSeverity).join(', ')}
           </Text>
         )}
         {log.contextTags.length > 0 && (
-          <Text style={styles.contextTags} numberOfLines={2}>{log.contextTags.join(', ')}</Text>
+          <Text style={styles.meta} numberOfLines={2}>{log.contextTags.join(', ')}</Text>
         )}
       </View>
     </TouchableOpacity>
@@ -118,23 +121,18 @@ const makeStyles = (colors: Colors, textScaleFactor = 1) => StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    backgroundColor: colors.bgSecondary,
-    borderRadius: radius.lg,
-    padding: spacing.md,
-    marginBottom: spacing.sm,
-    gap: spacing.sm,
+    paddingVertical: spacing.smd,
+    gap: spacing.smd,
   },
+  rule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.separator },
   face: { width: Math.round(28 * textScaleFactor), alignItems: 'center', justifyContent: 'center' },
   // Same column as the face, so a rated and an unrated entry line up.
   noMood: { width: Math.round(28 * textScaleFactor), alignItems: 'center', justifyContent: 'center' },
-  body: { flex: 1 },
-  title: { fontSize: font.md, fontWeight: fontWeight.medium, color: colors.text },
-  meta: { fontSize: font.xs, color: colors.textSecondary, marginTop: spacing.xxs },
-  change: { fontSize: font.sm, color: colors.textSecondary, marginTop: spacing.xs },
-  highlight: { fontSize: font.sm, color: colors.accent, fontWeight: fontWeight.medium, marginTop: spacing.xs },
-  symptoms: { fontSize: font.sm, color: colors.textSecondary, marginTop: spacing.xs },
-  contextTags: { fontSize: font.sm, color: colors.textTertiary, marginTop: spacing.xs },
+  body: { flex: 1, minWidth: 0 },
+  title: { ...rowTitle(colors) },
+  meta: { ...rowMeta(colors) },
+  highlight: { ...rowMeta(colors), color: colors.accentText, fontWeight: fontWeight.medium },
   // What was written is the entry, so it reads in the primary text colour at body
   // size, not as a dim footnote under the faces.
-  note: { fontSize: font.md, color: colors.text, marginTop: spacing.xs },
+  note: { fontSize: font.md, color: colors.text, marginVertical: spacing.xs },
 });

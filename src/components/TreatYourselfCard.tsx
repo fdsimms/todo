@@ -1,8 +1,7 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useColors } from '../theme/ThemeContext';
-import { font, radius, spacing, type Colors } from '../theme';
-import { sheetHead } from '../theme/textStyles';
+import { font, spacing, type Colors } from '../theme';
 import { dbGetSetting, dbSetSetting } from '../db/database';
 import { useRewardStore } from '../store/useRewardStore';
 import { useSettingsStore } from '../store/useSettingsStore';
@@ -21,6 +20,9 @@ import { taskById } from '../utils/taskRows';
 import { unlockWorldNow } from '../utils/unlockWorld';
 import { InlineAction } from './InlineAction';
 import { RewardOfferRow } from './RewardRow';
+import { SectionCardRow } from './SectionCard';
+import { SectionHeading } from './SectionHeading';
+import { SpotlightScrim } from './SpotlightOverlay';
 
 /** Device-local: the logical day "Not today" put the card away for. */
 const HIDDEN_DAY_KEY = 'treatCardHiddenDay';
@@ -76,7 +78,8 @@ export function TreatYourselfCard({ dayKey }: { dayKey: string }) {
   if (offered.length === 0) return null;
   return (
     <View>
-      <Text style={styles.sectionHeader}>Treat yourself</Text>
+      <SectionHeading title="Treat yourself" tone="gray" />
+      <SectionCardRow first={false} last line={false}>
       <View style={styles.card}>
         <Text style={styles.lead}>{`${sharePct}% of today’s work done.`}</Text>
         {offered.map((reward, i) => (
@@ -89,25 +92,15 @@ export function TreatYourselfCard({ dayKey }: { dayKey: string }) {
           <InlineAction label="Not today" variant="neutral" surface="card" onPress={putAway} />
           <InlineAction label="All rewards" icon="gift-outline" onPress={() => navigateToTabWithBack('Rewards')} />
         </View>
+        <SpotlightScrim />
       </View>
+      </SectionCardRow>
     </View>
   );
 }
 
 const makeStyles = (colors: Colors) => StyleSheet.create({
-  sectionHeader: {
-    ...sheetHead(colors),
-    paddingHorizontal: spacing.md,
-    paddingTop: spacing.md,
-    paddingBottom: spacing.sm,
-  },
-  card: {
-    marginHorizontal: spacing.md,
-    marginBottom: spacing.sm,
-    padding: spacing.md,
-    borderRadius: radius.lg,
-    backgroundColor: colors.bgSecondary,
-  },
+  card: { paddingHorizontal: spacing.md, paddingTop: spacing.smd, paddingBottom: spacing.sm },
   lead: { color: colors.textSecondary, fontSize: font.md, marginBottom: spacing.sm },
   hairline: { height: StyleSheet.hairlineWidth, backgroundColor: colors.separator, marginLeft: 44 + spacing.smd, marginVertical: spacing.xs },
   footer: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: spacing.sm, marginTop: spacing.smd },

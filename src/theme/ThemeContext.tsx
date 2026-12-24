@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useDeferredValue, useEffect, useMemo } from 'react';
 import { Appearance, useColorScheme } from 'react-native';
-import { darkColors, nightColors, lightColors, getShadows, headerColors, type Colors, type ThemeMode } from './index';
+import { darkColors, nightColors, lightColors, getShadows, cardColors, headerColors, pageColors, type Colors, type ThemeMode } from './index';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { AppFontProvider } from './AppFont';
 
@@ -8,12 +8,15 @@ type Shadows = ReturnType<typeof getShadows>;
 
 interface ThemeContextValue {
   colors: Colors;
+  /** The theme's own palette, whatever surface `colors` has been mapped onto. */
+  root: Colors;
   isDark: boolean;
   shadows: Shadows;
 }
 
 const ThemeContext = createContext<ThemeContextValue>({
   colors: darkColors,
+  root: darkColors,
   isDark: true,
   shadows: getShadows(true),
 });
@@ -45,7 +48,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     !isDark ? lightColors : themeMode === 'dark' ? darkColors : nightColors;
 
   const value = useMemo<ThemeContextValue>(
-    () => ({ colors: resolvedColors, isDark, shadows: getShadows(isDark) }),
+    () => ({ colors: resolvedColors, root: resolvedColors, isDark, shadows: getShadows(isDark) }),
     [resolvedColors, isDark]
   );
 
@@ -67,6 +70,36 @@ export function HeaderColors({ children }: { children: React.ReactNode }) {
   const theme = useContext(ThemeContext);
   const value = useMemo(() => ({ ...theme, colors: headerColors(theme.colors) }), [theme]);
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
+}
+
+// One palette per theme, so every row on a card shares one `colors` and the styles
+// each has memoized on it.
+const surfaces = new WeakMap<Colors, { card: Colors; page: Colors }>();
+function surfacesOf(root: Colors) {
+  let found = surfaces.get(root);
+  if (!found) surfaces.set(root, found = { card: cardColors(root), page: pageColors(root) });
+  return found;
+}
+
+function SurfaceColors({ colors, children }: { colors: Colors; children: React.ReactNode }) {
+  const theme = useContext(ThemeContext);
+  const value = useMemo(() => ({ ...theme, colors }), [theme, colors]);
+  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
+}
+
+/** Hands everything under it the section card's colors (`cardColors`). `SectionCardRow` is what renders it. */
+export function CardColors({ children }: { children: React.ReactNode }) {
+  return <SurfaceColors colors={surfacesOf(useContext(ThemeContext).root).card}>{children}</SurfaceColors>;
+}
+
+/** For what sits on the page between section cards: a chip, a banner (`pageColors`). */
+export function PageColors({ children }: { children: React.ReactNode }) {
+  return <SurfaceColors colors={surfacesOf(useContext(ThemeContext).root).page}>{children}</SurfaceColors>;
+}
+
+/** Back to the theme's own colors, for a sheet a row on a card raises: it isn't on the card. */
+export function RootColors({ children }: { children: React.ReactNode }) {
+  return <SurfaceColors colors={useContext(ThemeContext).root}>{children}</SurfaceColors>;
 }
 
 /**

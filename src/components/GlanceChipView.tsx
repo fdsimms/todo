@@ -14,6 +14,7 @@ import Reanimated, {
 import { PressableScale } from './PressableScale';
 import { AnimatedBarFill } from './AnimatedBarFill';
 import { AnimatedNumber } from './AnimatedNumber';
+import { SpotlightScrim } from './SpotlightOverlay';
 import { useColors } from '../theme/ThemeContext';
 import { animation, spacing, font, fontWeight, radius, border, iconSize, type Colors } from '../theme';
 import { useReduceMotion } from '../utils/useReduceMotion';
@@ -135,6 +136,7 @@ export function GlanceChipView({ chip, icon, on, onPress }: Props) {
             ))}
           </View>
         )}
+        <SpotlightScrim radius={radius.full} />
       </PressableScale>
     </Reanimated.View>
   );

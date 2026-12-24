@@ -6,13 +6,13 @@ import { format } from 'date-fns/format';
 import { useColors } from '../theme/ThemeContext';
 import { FactLines } from './FactLines';
 import { font, fontWeight, iconSize, interaction, radius, spacing, type Colors } from '../theme';
-import { sheetHead } from '../theme/textStyles';
+import { rowRun, sectionHead } from '../theme/textStyles';
 import { useWorkoutStore } from '../store/useWorkoutStore';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { useWorkoutStats } from '../hooks/useWorkoutStats';
 import { startWorkout } from '../utils/startWorkout';
 import { InlineAction } from './InlineAction';
-import { WorkoutMusclesCard, WorkoutRecordsCard, WorkoutWeeksCard } from './WorkoutStatsCards';
+import { RecentRecordRows, WorkoutMusclesCard, WorkoutWeeksCard } from './WorkoutStatsCards';
 import { WorkoutStatTiles } from './WorkoutStatTiles';
 import { catalogExercise } from '../utils/exerciseCatalog';
 import { dayKeyOf, getLogicalDayKey } from '../utils/dateUtils';
@@ -190,7 +190,7 @@ export function WorkoutOverview({ recent, live, onSeeAll, onOpenRoutine, refresh
           {stats.records.length > 0 && (
             <>
               {heading('New records')}
-              <WorkoutRecordsCard records={stats.records} unit={unit} />
+              <RecentRecordRows records={stats.records} unit={unit} />
             </>
           )}
         </>
@@ -229,9 +229,9 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm, marginTop: spacing.smd },
   headingRow: {
     flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between',
-    marginTop: spacing.lg, marginBottom: spacing.sm, paddingHorizontal: spacing.xs,
+    marginTop: spacing.lg, marginBottom: spacing.xs,
   },
-  heading: { ...sheetHead(colors) },
+  heading: { ...sectionHead(colors), flexShrink: 1 },
   seeAll: { color: colors.accentText, fontSize: font.sm, fontWeight: fontWeight.semibold },
   weekRow: { flexDirection: 'row', justifyContent: 'space-between' },
   day: { alignItems: 'center', gap: spacing.xs, flex: 1 },
@@ -240,5 +240,6 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   dot: { width: 28, height: 28, borderRadius: 14, borderWidth: 1.5, borderColor: colors.controlBorder, alignItems: 'center', justifyContent: 'center' },
   dotDone: { backgroundColor: colors.accent, borderColor: colors.accent },
   tiles: { marginTop: spacing.md },
-  recent: { gap: spacing.sm },
+  // The screen's own History rows, which run to the edges.
+  recent: { ...rowRun(spacing.md) },
 });

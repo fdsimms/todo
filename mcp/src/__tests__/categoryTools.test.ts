@@ -49,6 +49,14 @@ describe('create_category', () => {
 });
 
 describe('update_category', () => {
+  it('sets the heading color, which a rename and a reorder keep, and refuses one the app has no name for', () => {
+    updateCategory(replica, { name: 'Work', color: 'teal' });
+    updateCategory(replica, { name: 'Work', newName: 'Job' });
+    reorderCategories(replica, ['Job', 'Errands', 'Home']);
+    expect(listCategories(replica).find(c => c.name === 'Job')!.color).toBe('teal');
+    expect(() => updateCategory(replica, { name: 'Job', color: 'gray' as never })).toThrow(/color is one of/);
+  });
+
   it('renames a category on its tasks, stacks, rules and defaults', () => {
     const task = replica.createTask({ title: 'Mow', category: 'Home' });
     replica.createStack('Weekend', 'Home');
