@@ -52,7 +52,7 @@ export function CheckInPhotoCard({ targets, staged, onChange }: Props) {
 
   const options = targets.map(t => ({
     key: keyOf(t),
-    label: several ? `${t.angle} · ${t.experimentLabel}` : t.angle,
+    label: several ? `${t.angle} for ${t.experimentLabel}` : t.angle,
     selected: keyOf(t) === keyOf(target),
     onPress: () => { haptics.tap(); setPickedKey(keyOf(t)); },
   }));

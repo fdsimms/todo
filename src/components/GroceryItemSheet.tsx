@@ -123,6 +123,7 @@ import {
 import { TextField } from './TextField';
 import { BUTTON_LABEL } from '../copy/shared';
 import { HoverTouchable } from './HoverTouchable';
+import { FactLines, FactRow } from './FactLines';
 
 /** "10000.00" — the widest thing GROCERY_PRICE_MINOR_MAX allows. */
 const PRICE_INPUT_MAX_LENGTH = 8;
@@ -565,7 +566,7 @@ function GroceryItemSheetBody({
   const priceContext = describePriceContext(item, now);
   const shopPrices = shopPricesFor(item.id, ownLinks, shops);
   const cheapest = cheapestShopFor(item.id, ownLinks, shops);
-  const shopPriceLine = describeShopPrices(shopPrices, currencySymbol, cheapest?.shop.id ?? null);
+  const shopPriceLines = describeShopPrices(shopPrices, currencySymbol, cheapest?.shop.id ?? null);
 
   /**
    * Which stores the price field can be pointed at: the ones this item is
@@ -980,7 +981,7 @@ function GroceryItemSheetBody({
       label: shop.name,
       // Only an observed link shows a number. A count of 0 on a hand-marked
       // store reads as "never bought here", the opposite of what the tap meant.
-      suffix: count ? ` · ${count}` : undefined,
+      suffix: count ? ` ${count}` : undefined,
       selected: active,
       negative: absent,
       accessibilityLabel: absent
@@ -1218,7 +1219,7 @@ function GroceryItemSheetBody({
                 product.rating ? RATING_LABELS[product.rating] : null,
                 product.note || null,
                 bought,
-              ].filter(Boolean).join(' · ');
+              ].filter((fact): fact is string => !!fact);
               return (
                 <View
                   key={product.id}
@@ -1255,7 +1256,7 @@ function GroceryItemSheetBody({
                       setProductSheet(product.id);
                     }}
                     accessibilityRole="button"
-                    accessibilityLabel={`${describeProduct(product)}${meta ? `. ${meta}` : ''}`}
+                    accessibilityLabel={`${[describeProduct(product), ...meta].join('. ')}`}
                     accessibilityHint="Opens this product to rate, edit or remove it"
                   >
                     <View style={styles.subBody}>
@@ -1340,7 +1341,7 @@ function GroceryItemSheetBody({
             <View style={styles.nutritionField}>
               {/* The Stay under nutrients on their own line, so a packet
                   can be read against a limit without opening the form. */}
-              {!!limitFigures && <Text style={styles.limitFigures}>{limitFigures}</Text>}
+              {limitFigures !== null && <FactLines style={styles.limitFigures} facts={limitFigures} />}
               {item.nutrition ? (
                 item.nutrition.portions.length > 0 ? (
                   // Shows the food's actual stated portions, the same way
@@ -1354,7 +1355,7 @@ function GroceryItemSheetBody({
                       return (
                         <View key={`${portion.label}-${index}`} style={styles.infoChip}>
                           <Text style={styles.infoChipText}>
-                            {count} {portion.label} · {Math.round(portion.grams)}g
+                            {count} {portion.label} ({Math.round(portion.grams)}g)
                           </Text>
                         </View>
                       );
@@ -1651,14 +1652,14 @@ function GroceryItemSheetBody({
             summary={
               // A frozen row never shows its stored expiresAt, which is the one
               // place a suspended date could still read as a live countdown —
-              // "Aug 17 · 4 days past" on something in the freezer is the app
+              // "Aug 17 (4 days past)" on something in the freezer is the app
               // reporting a deadline it has itself stopped honouring.
               frozen
                 ? item.shelfLifeDays !== null
-                  ? `Paused · keeps ${item.shelfLifeDays} ${item.shelfLifeDays === 1 ? 'day' : 'days'} once out`
+                  ? `Paused (keeps ${item.shelfLifeDays} ${item.shelfLifeDays === 1 ? 'day' : 'days'} once out)`
                   : 'Paused'
                 : countingDown && item.expiresAt
-                  ? `${format(dayKeyToDate(item.expiresAt), 'MMM d')} · ${describeExpiry(item.expiresAt)}`
+                  ? `${format(dayKeyToDate(item.expiresAt), 'MMM d')} (${describeExpiry(item.expiresAt)})`
                   : item.shelfLifeDays !== null
                     ? `Keeps ${item.shelfLifeDays} ${item.shelfLifeDays === 1 ? 'day' : 'days'}`
                     : undefined
@@ -1744,12 +1745,10 @@ function GroceryItemSheetBody({
               >
                 <View style={styles.subBody}>
                   <Text style={styles.subName} numberOfLines={1}>{sub.item.name}</Text>
-                  {/* The note and the direction share one sub-line: they're
-                      both qualifications of the name above, and two lines of
-                      tertiary grey under every row reads as a paragraph. */}
-                  {!!describeSubstituteLink(sub) && (
-                    <Text style={styles.subMeta} numberOfLines={1}>{describeSubstituteLink(sub)}</Text>
-                  )}
+                  {/* The note and the direction sit side by side: they're both
+                      qualifications of the name above, and a line of tertiary
+                      grey for each under every row reads as a paragraph. */}
+                  <FactRow style={styles.subMeta} facts={describeSubstituteLink(sub)} />
                 </View>
                 <Ionicons name="chevron-forward" size={14} color={colors.textTertiary} />
               </TouchableOpacity>
@@ -2240,7 +2239,7 @@ function GroceryItemSheetBody({
               tracks the field the same way — dropped for the same reason
               whenever it has nothing to say. */}
           {!!priceStandingText && <Text style={styles.hint}>{priceStandingText}</Text>}
-          {!!shopPriceLine && <Text style={styles.hint}>{shopPriceLine}</Text>}
+          <FactLines style={styles.hint} numberOfLines={2} facts={shopPriceLines} />
           </>
           )}
 
@@ -2399,7 +2398,7 @@ function GroceryItemSheetBody({
               the item's count is the total and the per-store ones are partial —
               a trip finished without naming a store bumps one and not the
               other, so nothing here may reconcile them. */}
-          {!!summary && <Text style={styles.footnote}>{summary}.</Text>}
+          <FactLines style={styles.footnote} numberOfLines={2} facts={summary} />
         </ScrollView>
       </View>
 

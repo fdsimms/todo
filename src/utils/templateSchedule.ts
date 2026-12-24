@@ -148,7 +148,7 @@ export function triggerDayFor(
  */
 export function scheduledRunName(templateName: string, day: Date): string {
   const name = templateName.trim();
-  return name ? `${name} · ${format(day, 'MMM d')}` : format(day, 'MMM d');
+  return name ? `${name} (${format(day, 'MMM d')})` : format(day, 'MMM d');
 }
 
 /**
@@ -256,13 +256,13 @@ export function describeTemplateSchedule(
   if (!schedule) return 'Never';
   const at = formatClock(schedule.time, use24Hour);
   if (schedule.frequency === 'weekly') {
-    return `${WEEKDAY_NAMES[clamp(schedule.weekday, 0, 6)]}s · ${at}`;
+    return `${WEEKDAY_NAMES[clamp(schedule.weekday, 0, 6)]}s at ${at}`;
   }
   if (schedule.frequency === 'monthly') {
-    return `${ordinal(clamp(schedule.monthDay, 1, 31))} each month · ${at}`;
+    return `${ordinal(clamp(schedule.monthDay, 1, 31))} each month at ${at}`;
   }
   const month = SHORT_MONTH_NAMES[clamp(schedule.month, 1, 12) - 1];
-  return `${month} ${clamp(schedule.monthDay, 1, 31)} each year · ${at}`;
+  return `Every ${month} ${clamp(schedule.monthDay, 1, 31)} at ${at}`;
 }
 
 function formatClock(time: string, use24Hour: boolean): string {

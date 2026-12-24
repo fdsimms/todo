@@ -11,7 +11,7 @@ private let palette = WidgetPalette.dark
 
 // ==== Today's row ====
 
-/// "Workout · Push A is on today", or the workout going and the set it is on.
+/// "Workout" over "Push A is on today", or the workout going and the set it is on.
 struct WorkoutTodayRow: View {
     @EnvironmentObject private var store: WatchStore
 
@@ -98,8 +98,13 @@ struct WorkoutStartView: View {
             } else if routines.isEmpty {
                 WatchNote(text: "Add a routine in dundundun on your iPhone to start it here.")
             }
-            ForEach(routines.filter(\.fromToday)) { routine in
-                routineRow(routine, detail: "From Today · \(exercises(routine.exerciseCount))")
+            let onToday = routines.filter(\.fromToday)
+            if !onToday.isEmpty {
+                Section("From Today") {
+                    ForEach(onToday) { routine in
+                        routineRow(routine, detail: exercises(routine.exerciseCount))
+                    }
+                }
             }
             let others = routines.filter { !$0.fromToday }
             if !others.isEmpty {
@@ -303,9 +308,7 @@ struct WorkoutSetView: View {
                     // is the line a small screen couldn't spare.
                     if let bpm = store.shownHeartRate(on: screen) {
                         WatchHeartRateLine(bpm: bpm, compact: true)
-                        Text("·")
-                            .foregroundStyle(palette.textSecondary)
-                            .accessibilityHidden(true)
+                            .padding(.trailing, 6)
                     }
                     if let badge = set.badge {
                         Text(badge)
@@ -911,7 +914,7 @@ struct WorkoutFinishedView: View {
 
     private var line: String {
         let sets = summary.setsDone == 1 ? "1 set" : "\(summary.setsDone) sets"
-        let head = summary.elapsed.isEmpty ? "\(sets)." : "\(summary.elapsed) · \(sets)."
+        let head = summary.elapsed.isEmpty ? "\(sets)." : "\(sets) in \(summary.elapsed)."
         return summary.queued ? "\(head) It moves to your iPhone the next time it's nearby." : head
     }
 }

@@ -27,18 +27,17 @@ export function againFields(task: Task): AgainFields {
 }
 
 /**
- * The same fields as one line, for saying what picking a past task will fill
- * in before it is picked ("Home · 10m · #balcony"). Null when it brings
- * nothing but its title.
+ * The same fields as separate facts, for saying what picking a past task will fill
+ * in before it is picked ("Home", "10m", "#balcony"). Empty when it
+ * brings nothing but its title.
  */
-export function describeAgainFields(fields: AgainFields): string | null {
-  const parts = [
+export function describeAgainFields(fields: AgainFields): string[] {
+  return [
     fields.category,
     fields.estimatedMinutes !== null ? formatDuration(fields.estimatedMinutes) : null,
     fields.tags.length > 0 ? fields.tags.map(t => `#${t}`).join(' ') : null,
     fields.linkUrl ? 'Link' : null,
   ].filter((p): p is string => !!p);
-  return parts.length > 0 ? parts.join(' · ') : null;
 }
 
 /**

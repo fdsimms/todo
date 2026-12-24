@@ -555,7 +555,7 @@ describe('isProjectPastWindow', () => {
     });
 
     // The flag and the label render side by side on the project card, so the
-    // one failure mode worth pinning is them disagreeing: "Past window · Today".
+    // one failure mode worth pinning is them disagreeing: "Past window" and "Today".
     it('never flags a window the deadline formatter still calls Today', () => {
       const iso = noonOn(2026, 5, 15);
       expect(formatDeadlineDate(iso)).toBe('Today');

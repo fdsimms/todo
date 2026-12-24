@@ -12,7 +12,7 @@ import type { Project, Task, TaskGroup } from '../types';
  * gets the other case wrong.
  *
  * What a list changes is deliberately small, and adds no actions of its own:
- * the counts ("7 items · 1 checked" instead of progress and "Next"), what a
+ * the counts ("6 of 7 items left" instead of progress and "Next"), what a
  * row shows (no category chip), a plain add field, which editor rows show,
  * and that nothing in it is offered as complete, nudged or pulled. An item is
  * still an ordinary task underneath, so one given a date is on Today like any
@@ -81,11 +81,13 @@ export function isOpenEnded(project: Pick<Project, 'ongoing' | 'list'>): boolean
   return project.ongoing || !!project.list;
 }
 
-/** "7 items · 1 checked": a list's count, where a task project shows progress. */
+/** "7 items", or "6 of 7 items left" once some are checked: a list's count, where a task project shows progress. */
 export function listCountNote(open: number, checked: number): string {
-  if (open === 0 && checked === 0) return 'No items yet';
-  const items = `${open} ${open === 1 ? 'item' : 'items'}`;
-  return checked > 0 ? `${items} · ${checked} checked` : items;
+  const total = open + checked;
+  if (total === 0) return 'No items yet';
+  const items = `${total} ${total === 1 ? 'item' : 'items'}`;
+  if (checked === 0) return items;
+  return open === 0 ? `${items}, all checked` : `${open} of ${items} left`;
 }
 
 /**

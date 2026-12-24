@@ -184,7 +184,7 @@ describe('dueTemplateRun', () => {
 
 describe('scheduledRunName', () => {
   it('dates the run so two firings are told apart', () => {
-    expect(scheduledRunName('Sunday reset', new Date(2026, 7, 23))).toBe('Sunday reset · Aug 23');
+    expect(scheduledRunName('Sunday reset', new Date(2026, 7, 23))).toBe('Sunday reset (Aug 23)');
   });
 
   it('falls back to the date alone for an unnamed template', () => {
@@ -204,15 +204,15 @@ describe('describeTemplateSchedule', () => {
   });
 
   it('names the weekday, the month day and the yearly date', () => {
-    expect(describeTemplateSchedule(schedule())).toBe('Sundays · 9:00 AM');
+    expect(describeTemplateSchedule(schedule())).toBe('Sundays at 9:00 AM');
     expect(describeTemplateSchedule(schedule({ frequency: 'monthly', monthDay: 1 })))
-      .toBe('1st each month · 9:00 AM');
+      .toBe('1st each month at 9:00 AM');
     expect(describeTemplateSchedule(schedule({ frequency: 'yearly', month: 10, monthDay: 1 })))
-      .toBe('Oct 1 each year · 9:00 AM');
+      .toBe('Every Oct 1 at 9:00 AM');
   });
 
   it('honours 24-hour time', () => {
-    expect(describeTemplateSchedule(schedule({ time: '17:30' }), true)).toBe('Sundays · 17:30');
+    expect(describeTemplateSchedule(schedule({ time: '17:30' }), true)).toBe('Sundays at 17:30');
   });
 
   it('fits the one line it is given, in every frequency’s longest form', () => {

@@ -238,7 +238,7 @@ describe('describePriceContext', () => {
       makeItem({ lastPriceMinor: 429, lastPricedAt: pricedOn(2026, 2, 4), lastPriceQuantity: '2 lb' }),
       now
     );
-    expect(line).toBe('Last paid for 2 lb · Mar');
+    expect(line).toBe('Last paid in Mar for 2 lb');
     expect(line).not.toContain('4.29');
   });
 
@@ -248,7 +248,7 @@ describe('describePriceContext', () => {
         makeItem({ lastPriceMinor: 429, lastPricedAt: pricedOn(2026, 2, 4) }),
         now
       )
-    ).toBe('Last paid · Mar');
+    ).toBe('Last paid in Mar');
   });
 });
 
@@ -515,8 +515,8 @@ describe('describeShopPrices', () => {
       link({ itemId: 'i1', shopId: costco.id, lastPriceMinor: 319 }),
       link({ itemId: 'i1', shopId: safeway.id, lastPriceMinor: 429, lastPriceQuantity: '2 lb' }),
     ];
-    expect(describeShopPrices(shopPricesFor('i1', links, SHOPS), '$')).toBe(
-      'Costco $3.19 · Safeway $4.29 for 2 lb'
+    expect(describeShopPrices(shopPricesFor('i1', links, SHOPS), '$')).toEqual(
+      ['Costco $3.19', 'Safeway $4.29 for 2 lb']
     );
   });
 
@@ -527,8 +527,8 @@ describe('describeShopPrices', () => {
     ];
     const prices = shopPricesFor('i1', links, SHOPS);
     const cheapest = cheapestShopFor('i1', links, SHOPS);
-    expect(describeShopPrices(prices, '$', cheapest?.shop.id)).toBe(
-      'Costco $3.19 (cheapest) · Safeway $4.29'
+    expect(describeShopPrices(prices, '$', cheapest?.shop.id)).toEqual(
+      ['Costco $3.19 (cheapest)', 'Safeway $4.29']
     );
   });
 
@@ -541,8 +541,8 @@ describe('describeShopPrices', () => {
     const prices = shopPricesFor('i1', links, SHOPS);
     // Safeway's 1 lb is one display unit, so its rate is the price already
     // printed and isn't repeated.
-    expect(describeShopPrices(prices, '$', cheapestShopFor('i1', links, SHOPS)?.shop.id)).toBe(
-      'Safeway $3.19 for 1 lb · Costco $4.29 for 2 lb (≈$2.15/lb, cheapest)'
+    expect(describeShopPrices(prices, '$', cheapestShopFor('i1', links, SHOPS)?.shop.id)).toEqual(
+      ['Safeway $3.19 for 1 lb', 'Costco $4.29 for 2 lb (≈$2.15/lb, cheapest)']
     );
   });
 
@@ -552,8 +552,8 @@ describe('describeShopPrices', () => {
       link({ itemId: 'i1', shopId: safeway.id, lastPriceMinor: 700, lastPriceQuantity: '2 lb' }),
     ];
     const prices = shopPricesFor('i1', links, SHOPS);
-    expect(describeShopPrices(prices, '$', cheapestShopFor('i1', links, SHOPS)?.shop.id)).toBe(
-      'Safeway $7.00 for 2 lb (≈$3.50/lb) · Costco $9.00 for 3 lb (≈$3.00/lb, cheapest)'
+    expect(describeShopPrices(prices, '$', cheapestShopFor('i1', links, SHOPS)?.shop.id)).toEqual(
+      ['Safeway $7.00 for 2 lb (≈$3.50/lb)', 'Costco $9.00 for 3 lb (≈$3.00/lb, cheapest)']
     );
   });
 
@@ -563,8 +563,8 @@ describe('describeShopPrices', () => {
       link({ itemId: 'i1', shopId: safeway.id, lastPriceMinor: 300, lastPriceQuantity: '6' }),
     ];
     const prices = shopPricesFor('i1', links, SHOPS);
-    expect(describeShopPrices(prices, '$', cheapestShopFor('i1', links, SHOPS)?.shop.id)).toBe(
-      'Safeway $3.00 for 6 (≈$0.50 each) · Costco $4.80 for 12 (≈$0.40 each, cheapest)'
+    expect(describeShopPrices(prices, '$', cheapestShopFor('i1', links, SHOPS)?.shop.id)).toEqual(
+      ['Safeway $3.00 for 6 (≈$0.50 each)', 'Costco $4.80 for 12 (≈$0.40 each, cheapest)']
     );
   });
 
@@ -576,7 +576,7 @@ describe('describeShopPrices', () => {
     ];
     const prices = shopPricesFor('i1', links, SHOPS);
     const line = describeShopPrices(prices, '$', cheapestShopFor('i1', links, SHOPS)?.shop.id);
-    expect(line).toBe('Safeway $3.19 for a bunch · Costco $4.29 for 2 lb');
+    expect(line).toEqual(['Safeway $3.19 for a bunch', 'Costco $4.29 for 2 lb']);
     expect(line).not.toContain('cheapest');
   });
 
@@ -588,13 +588,13 @@ describe('describeShopPrices', () => {
       link({ itemId: 'i1', shopId: safeway.id, lastPriceMinor: 519, lastPriceQuantity: '2 lb' }),
     ];
     const prices = shopPricesFor('i1', links, SHOPS);
-    expect(describeShopPrices(prices, '$', cheapestShopFor('i1', links, SHOPS)?.shop.id)).toBe(
-      'Costco $4.29 for 2 lb (cheapest) · Safeway $5.19 for 2 lb'
+    expect(describeShopPrices(prices, '$', cheapestShopFor('i1', links, SHOPS)?.shop.id)).toEqual(
+      ['Costco $4.29 for 2 lb (cheapest)', 'Safeway $5.19 for 2 lb']
     );
   });
 
-  it('is null with nothing priced', () => {
-    expect(describeShopPrices([], '$')).toBeNull();
+  it('is empty with nothing priced', () => {
+    expect(describeShopPrices([], '$')).toEqual([]);
   });
 });
 
@@ -881,35 +881,35 @@ describe('describeCartTotal', () => {
 
   it('shows the total against nothing when no budget is set', () => {
     expect(describeCartTotal({ totalMinor: 2400, priced: 4, total: 4 }, null, '$'))
-      .toBe('≈ $24.00 in cart');
+      .toEqual(['≈ $24.00 in cart']);
   });
 
   it('always states coverage when it is partial', () => {
     expect(describeCartTotal({ totalMinor: 2400, priced: 3, total: 5 }, null, '$'))
-      .toBe('≈ $24.00 in cart · 3 of 5 priced');
+      .toEqual(['≈ $24.00 in cart', '3 of 5 priced']);
   });
 
   it('keeps coverage on an over verdict, since over can be claimed on a floor', () => {
     expect(describeCartTotal({ totalMinor: 7000, priced: 3, total: 9 }, 6000, '$'))
-      .toBe('≈ $70.00 of $60.00 · $10.00 over · 3 of 9 priced');
+      .toEqual(['≈ $70.00 of $60.00', '$10.00 over', '3 of 9 priced']);
   });
 
   it('drops coverage on an under verdict, which only happens at full coverage', () => {
     expect(describeCartTotal({ totalMinor: 2400, priced: 9, total: 9 }, 6000, '$'))
-      .toBe('≈ $24.00 of $60.00 · $36.00 left');
+      .toEqual(['≈ $24.00 of $60.00', '$36.00 left']);
   });
 
   it('offers no verdict when it is neither over nor fully priced', () => {
     // The third answer: budget set, not over, coverage incomplete.
     expect(describeCartTotal({ totalMinor: 2400, priced: 3, total: 9 }, 6000, '$'))
-      .toBe('≈ $24.00 of $60.00 · 3 of 9 priced');
+      .toEqual(['≈ $24.00 of $60.00', '3 of 9 priced']);
   });
 
   it('marks every figure as an estimate', () => {
     // The app's own arithmetic over prices typed on earlier trips, not a
     // figure anybody was quoted.
     for (const budget of [null, 6000]) {
-      expect(describeCartTotal({ totalMinor: 2400, priced: 3, total: 9 }, budget, '$'))
+      expect(describeCartTotal({ totalMinor: 2400, priced: 3, total: 9 }, budget, '$')?.[0])
         .toMatch(/^≈ /);
     }
   });

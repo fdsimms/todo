@@ -50,6 +50,7 @@ import { resetToPeople } from '../navigation/navigationRef';
 import { useListScrollToTop } from '../hooks/useListScrollToTop';
 import { ScrollToTopButton } from '../components/ScrollToTopButton';
 import { HoverTouchable } from '../components/HoverTouchable';
+import { joinAnd } from '../utils/joinWords';
 
 const CHECKBOX_SIZE = listRow.checkbox;
 
@@ -273,7 +274,7 @@ export function StuckScreen() {
     const parts: string[] = [];
     if (waitingTasks.length > 0) parts.push(`${waitingTasks.length} waiting`);
     if (driftEntries.length > 0) parts.push(`${driftEntries.length} drifting`);
-    return parts.length > 0 ? parts.join(' · ') : undefined;
+    return parts.length > 0 ? joinAnd(parts) : undefined;
   }, [waitingTasks.length, driftEntries.length]);
 
   const release = useCallback((task: Task) => {

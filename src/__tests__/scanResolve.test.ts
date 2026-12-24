@@ -191,7 +191,7 @@ describe('alreadyScanned', () => {
 describe('sourceLabelFor', () => {
   it('leads with the maker when the name does not say who it is', () => {
     expect(sourceLabelFor('Sun Sausage Plant-based Links Cajun', 'Beyond Meat'))
-      .toBe('Beyond Meat · Sun Sausage Plant-based Links Cajun');
+      .toBe('Beyond Meat Sun Sausage Plant-based Links Cajun');
   });
 
   it('does not repeat a brand the name already starts with', () => {

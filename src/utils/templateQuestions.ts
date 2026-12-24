@@ -25,6 +25,7 @@ import type { TaskTemplate, TemplateItem, TemplateItemCondition, TemplateItemVar
 import { onCallWarningForDays, type OnCallSpan } from './onCall';
 import type { ApplyTreeNode, TemplateAnchors } from './templateUtils';
 import { placeholderKey, answerValues, encodeAnswerValues, leafIdsUnder } from './templateUtils';
+import { joinOr } from './joinWords';
 
 export { answerValues, encodeAnswerValues };
 
@@ -565,16 +566,16 @@ export function questionLabel(question: TemplateQuestion): string {
 
 /**
  * What a question takes, for the row that lists it in the template editor —
- * "Work · Vacation", "A number, from the dates · {nights}".
+ * "Work or Vacation", or "A number, from the dates (nights)" and "{nights}".
  *
  * The answers themselves rather than "3 options", for the same reason
  * describeConditions names them: the list is where an author checks that the
  * template asks what they think it asks, and a count says nothing about that.
  */
-export function describeQuestion(question: TemplateQuestion): string {
+export function describeQuestion(question: TemplateQuestion): string[] {
   const parts: string[] = [];
   if (question.kind === 'choice') {
-    parts.push(question.options.length > 0 ? question.options.join(' · ') : 'No answers yet');
+    parts.push(question.options.length > 0 ? joinOr(question.options) : 'No answers yet');
     if (question.multiple) parts.push('Pick any');
     if (question.fromOnCall) parts.push('From your on-call shifts');
   } else if (question.kind === 'number') {
@@ -589,7 +590,7 @@ export function describeQuestion(question: TemplateQuestion): string {
     parts.push('Text');
   }
   if (question.name) parts.push(`{${question.name}}`);
-  return parts.join(' · ');
+  return parts;
 }
 
 /**
@@ -617,8 +618,9 @@ export function toggleItemCondition(
 }
 
 /**
- * The item editor's one-line summary of what an item is conditioned on —
- * "Trip type: Work", "Trip type: Work, Long trip: Yes". Null when nothing is.
+ * The item editor's summary of what an item is conditioned on, a line per
+ * condition ("Trip type: Work", "Long trip: Yes"), or one line joined with "or"
+ * when any one of them is enough. Null when nothing is.
  *
  * Named in full rather than counted ("2 conditions") because the collapsed row
  * is the only place this is visible while scanning a template, and which
@@ -637,7 +639,7 @@ export function describeConditions(
     // its answer separated by a space reads as exactly what it is.
     return `${label}${label.endsWith('?') ? '' : ':'} ${describeConditionAnswers(c)}`;
   });
-  return parts.length > 0 ? parts.join(match === 'any' ? ' or ' : ' · ') : null;
+  return parts.length > 0 ? parts.join(match === 'any' ? ' or ' : '\n') : null;
 }
 
 /**

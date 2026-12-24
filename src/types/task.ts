@@ -2314,7 +2314,7 @@ export interface Task {
   // never advanced it at all (a miss, or a mid-chain step).
   previousFollowUpTaskTally: number;
   // The spawning task's title, snapshotted at spawn time — what TaskItem's
-  // "Extra · from X" chip reads. Null on every task that isn't one of
+  // "Extra from X" chip reads. Null on every task that isn't one of
   // these. A snapshot rather than a pointer to the completed occurrence
   // that earned it: that row is exactly what completedRetentionDays
   // eventually purges, and previousOccurrenceId already exists for the
@@ -2591,7 +2591,7 @@ export interface Task {
    *
    * Deliberately *not* "first scheduled at", which #947 sketched. A stamp that
    * never resets outlives the count beside it, so a task pushed twice last week
-   * would read "pushed 2 times · since March" — which is true about the task and
+   * would read "pushed 2 times since March" — which is true about the task and
    * a lie about the drift. This is the day the current run of pushes started
    * from, so the two fields always describe the same run.
    */

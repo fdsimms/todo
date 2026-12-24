@@ -39,6 +39,7 @@ import { BUTTON_LABEL } from '../copy/shared';
 import { overlayDock } from '../utils/frameWidth';
 import { isNegativeTask } from '../utils/negativeHabits';
 import { TextField } from './TextField';
+import { FactRow } from './FactLines';
 
 /**
  * Which end of the relationship is being filled in: the task being edited is
@@ -192,7 +193,7 @@ export function TaskRelationPickerSheet({ visible, onClose, relation, taskId, co
    * shown together rather than one eclipsing the other, for the same reason
    * the ordering already floats a task's stack/project neighbours to the top.
    */
-  const subtitleFor = (task: Task): string | null => {
+  const subtitleFor = (task: Task): string[] => {
     const parts: string[] = [];
     const catLabel = categoryLabel(task.category, categories);
     if (catLabel) parts.push(catLabel);
@@ -203,7 +204,7 @@ export function TaskRelationPickerSheet({ visible, onClose, relation, taskId, co
       const project = task.projectId ? projects.find(p => p.id === task.projectId) : undefined;
       if (project) parts.push(project.title);
     }
-    return parts.length ? parts.join(' · ') : null;
+    return parts;
   };
 
   const sheet = useSheetMotion(visible);
@@ -396,7 +397,7 @@ export function TaskRelationPickerSheet({ visible, onClose, relation, taskId, co
                     </View>
                     <View style={styles.rowInfo}>
                       <Text style={styles.rowName} numberOfLines={1}>{displayTitleFor(task)}</Text>
-                      {!!subtitleFor(task) && <Text style={styles.rowHint} numberOfLines={1}>{subtitleFor(task)}</Text>}
+                      <FactRow style={styles.rowHint} facts={subtitleFor(task)} />
                     </View>
                     <Ionicons name="chevron-forward" size={14} color={colors.textTertiary} />
                   </TouchableOpacity>

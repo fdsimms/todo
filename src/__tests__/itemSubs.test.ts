@@ -141,13 +141,13 @@ describe('describeSubstituteLink', () => {
   const one = (link: ItemSubLink) => substitutesFor(butter.id, [link], ITEMS)[0];
 
   it('is silent when the name says everything', () => {
-    expect(describeSubstituteLink(one(sub(butter.id, margarine.id)))).toBeNull();
+    expect(describeSubstituteLink(one(sub(butter.id, margarine.id)))).toEqual([]);
   });
 
   it('leads with what the caller knows about having it', () => {
     expect(
       describeSubstituteLink(one(sub(butter.id, margarine.id, { note: 'Fine for frying' })), 'always have it')
-    ).toBe('always have it · Fine for frying');
+    ).toEqual(['Always have it', 'Fine for frying']);
   });
 
   it('puts the standing swap ahead of the caveats, as what it does', () => {
@@ -155,16 +155,16 @@ describe('describeSubstituteLink', () => {
       describeSubstituteLink(
         one(sub(butter.id, margarine.id, { standing: true, note: 'Fine for frying' }))
       )
-    ).toBe('always used instead · Fine for frying');
+    ).toEqual(['Always used instead', 'Fine for frying']);
   });
 
   it('names a ratio only when both halves are set', () => {
     expect(
       describeSubstituteLink(one(sub(butter.id, margarine.id, { ratioFrom: '1 cup', ratioTo: '1 cup' })))
-    ).toBe('1 cup → 1 cup');
+    ).toEqual(['1 cup → 1 cup']);
     expect(
       describeSubstituteLink(one(sub(butter.id, margarine.id, { ratioFrom: '1 cup' })))
-    ).toBeNull();
+    ).toEqual([]);
   });
 
   it('reports the reverse row rather than a stored flag', () => {
@@ -173,7 +173,7 @@ describe('describeSubstituteLink', () => {
       [sub(butter.id, margarine.id), sub(margarine.id, butter.id)],
       ITEMS
     )[0];
-    expect(describeSubstituteLink(both)).toBe('both ways');
+    expect(describeSubstituteLink(both)).toEqual(['Both ways']);
   });
 });
 

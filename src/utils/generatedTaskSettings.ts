@@ -561,7 +561,7 @@ export const TASK_SETTINGS_SPECS: Partial<Record<GeneratedKind, TaskSettingsSpec
     ],
   },
   limitWarning: {
-    example: 'Stay under 2,300 mg sodium · 1,200 mg so far',
+    example: 'Stay under 2,300 mg sodium (1,200 mg so far)',
     noun: 'Limit task',
     locks: ['time', 'ask'],
     owned: () => [
@@ -574,7 +574,7 @@ export const TASK_SETTINGS_SPECS: Partial<Record<GeneratedKind, TaskSettingsSpec
     ],
   },
   goalTarget: {
-    example: 'Aim for 120g protein · 80g so far',
+    example: 'Aim for 120g protein (80g so far)',
     noun: 'Goal task',
     locks: ['time', 'ask'],
     owned: () => [
@@ -682,8 +682,8 @@ export function describeTimeSegments(segments: readonly TimeOfDay[]): string | n
 }
 
 /**
- * The one-line summary under a kind's "Task settings" row: its category, then
- * whatever else is set, or null when nothing is.
+ * The summary under a kind's "Task settings" row, one fact per line: its
+ * category, then whatever else is set, or null when nothing is.
  */
 export function describeGeneratedTaskSettings(
   categoryLabel: string | null,
@@ -700,5 +700,5 @@ export function describeGeneratedTaskSettings(
     if (segs) parts.push(segs);
     if (extras.deliverableKind) parts.push('Asks on completion');
   }
-  return parts.length > 0 ? parts.join(' · ') : null;
+  return parts.length > 0 ? parts.join('\n') : null;
 }

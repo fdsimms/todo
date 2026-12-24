@@ -39,6 +39,7 @@ import { InlineTimePicker } from '../screens/settings/InlineTimePicker';
 import { InlineAction } from './InlineAction';
 import { hhmmToDate, dateToHHMM } from '../utils/clockTime';
 import { formatTimeOfDay } from '../utils/dateUtils';
+import { FactRow } from './FactLines';
 
 const NO_TAGS: string[] = [];
 
@@ -166,7 +167,7 @@ export function GeneratedTaskSettingsSheet({ visible, kind, spec, generatorLabel
     ...extras.tags.map(t => `#${t}`),
     timeSummary,
     defaultsSummary,
-  ].filter((p): p is string => !!p).join(' · ');
+  ].filter((p): p is string => !!p);
 
   return (
     <SheetModal
@@ -201,7 +202,7 @@ export function GeneratedTaskSettingsSheet({ visible, kind, spec, generatorLabel
               <View style={styles.exampleBox} />
               <View style={styles.exampleText}>
                 <Text style={styles.exampleTitle}>{spec.example}</Text>
-                {!!exampleMeta && <Text style={styles.exampleMeta}>{exampleMeta}</Text>}
+                <FactRow style={styles.exampleMeta} facts={exampleMeta} />
               </View>
             </View>
           </View>

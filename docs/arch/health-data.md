@@ -1609,7 +1609,7 @@ allowed only for these four reasons together:
   90 percent of the maximum divide the workout's own readings into minutes
   (`heartRateZones.ts`). The maximum decides which bar a minute lands in and
   nothing else: it is never shown as a verdict, never feeds a target, a rule,
-  a task or another screen. Zone 5 has no top ("Zone 5 · 168+"), since a
+  a task or another screen. Zone 5 has no top ("Zone 5 (168+)"), since a
   reading above the maximum is still zone 5 and a range ending at the maximum
   would say otherwise. A sample that holds a series of readings
   (`HKQuantitySample.count` above 1) carries only their average, so its

@@ -68,6 +68,7 @@ import { useFilterField } from '../hooks/useFilterField';
 import { BUTTON_LABEL } from '../copy/shared';
 import { overlaySearchCard } from '../utils/frameWidth';
 import { landingDuration } from '../utils/linkLanding';
+import { FactRow } from './FactLines';
 
 // Keeps the field's own value/onChangeText bound to the raw, fast-updating
 // `query` state below — only the quickSearch recompute waits on this delay.
@@ -159,8 +160,7 @@ function QuickSearchRow({ result, onSelect, onTicked, styles, colors }: {
   const onCallSwap = useOnCallSwapContext(task);
   const eventContext = useEventTaskContext(task) ?? onCallSwap?.label ?? null;
 
-  // Built as a list so the dots between the parts can be interleaved rather
-  // than each part having to know what's beside it. A generic-sounding title
+  // Built as a list, so nothing renders when it's empty. A generic-sounding title
   // ("Choose breakfast", "Follow up") is the case this line exists for, and
   // which of the three facts answers it varies by task, so none of them can be
   // the one that's dropped when another is present. The project and the
@@ -236,12 +236,7 @@ function QuickSearchRow({ result, onSelect, onTicked, styles, colors }: {
         </View>
         {meta.length > 0 && (
           <View style={styles.resultMeta}>
-            {meta.map((node, i) => (
-              <React.Fragment key={i}>
-                {i > 0 && <Text style={styles.metaDot}>·</Text>}
-                {node}
-              </React.Fragment>
-            ))}
+            {meta.map((node, i) => <React.Fragment key={i}>{node}</React.Fragment>)}
             {countLabel && (
               <View style={styles.countPill}>
                 <Text style={styles.countText}>{countLabel}</Text>
@@ -376,7 +371,7 @@ function QuickSearchElsewhereRow({ result, onSelect, styles, colors }: {
           highlightStyle={styles.highlight}
           numberOfLines={1}
         />
-        <Text style={styles.metaText} numberOfLines={1}>{described.cardMeta}</Text>
+        <FactRow style={styles.metaText} facts={described.cardMeta} />
       </View>
     </TouchableOpacity>
   );
@@ -918,7 +913,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   resultMeta: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: spacing.sm,
   },
   metaText: { color: colors.textSecondary, fontSize: font.xs },
   metaHighlight: { color: colors.accent, fontWeight: fontWeight.semibold },
@@ -932,7 +927,6 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   // Dots rather than the Search screen's bare gaps: that row separates its
   // parts with an icon, coloured tag dots and a "Due" prefix, and this one has
   // none of those, so "Home Friday" would read as one phrase.
-  metaDot: { color: colors.textTertiary, fontSize: font.xs },
   projectChip: {
     flexDirection: 'row',
     alignItems: 'center',

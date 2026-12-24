@@ -40,8 +40,8 @@ struct KitchenProvider: AppIntentTimelineProvider {
 ///
 /// **The two halves need telling apart on sight**, which is what `isMeal` is
 /// for. In "Both" mode a meal and a use-up row are the same shape — a name and
-/// a short word on the right — so "Spinach · Yesterday" sitting under
-/// "Overnight oats · Breakfast" reads as a meal somebody missed rather than as
+/// a short word on the right — so "Spinach (Yesterday)" sitting under
+/// "Overnight oats (Breakfast)" reads as a meal somebody missed rather than as
 /// a bag of spinach about to go off. The bullet is what separates them, and it
 /// is the cheapest thing on the row that can.
 private struct KitchenLine: Identifiable {
@@ -144,7 +144,7 @@ struct KitchenWidgetEntryView: View {
                 .font(.headline)
                 .lineLimit(1)
             ForEach(lines.prefix(2)) { line in
-                Text(line.detail == nil ? line.title : "\(line.title) · \(line.detail!)")
+                Text(line.detail == nil ? line.title : "\(line.title) (\(line.detail!))")
                     .font(.caption)
                     .lineLimit(1)
             }

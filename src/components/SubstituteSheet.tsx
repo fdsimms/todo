@@ -54,6 +54,7 @@ import { AmountUnitField } from './AmountUnitField';
 import { ingredientAmountGroups } from '../utils/amountUnit';
 import { useGroceryWhileOpen } from '../hooks/useGroceryWhileOpen';
 import { HoverTouchable } from './HoverTouchable';
+import { FactLines } from './FactLines';
 
 /** What a catalog list reads as before the sheet has ever been opened (see `useGroceryWhileOpen`). */
 const NO_ROWS: never[] = [];
@@ -762,7 +763,7 @@ export function SubstituteSheet({ visible, itemId: liveItemId, editingSubItemId 
                           setReviewingId(sub.item.id);
                         }}
                         accessibilityRole="button"
-                        accessibilityLabel={`${sub.item.name}${meta ? `, ${meta}` : ''}`}
+                        accessibilityLabel={`${[sub.item.name, ...meta].join(', ')}`}
                         accessibilityHint="Opens this substitute, where you can edit or remove it"
                       >
                         <Text style={styles.rowName} numberOfLines={1}>{sub.item.name}</Text>
@@ -770,7 +771,7 @@ export function SubstituteSheet({ visible, itemId: liveItemId, editingSubItemId 
                             caveat like "not for baking" lives, and one line
                             beside the Use instead pill cut it off at exactly
                             the moment it mattered. */}
-                        {!!meta && <Text style={styles.rowMeta}>{meta}</Text>}
+                        <FactLines style={styles.rowMeta} numberOfLines={3} facts={meta} />
                       </TouchableOpacity>
                       {/* Only where the item is on a list to be swapped — see
                           the `onSwap` prop. The tap target for reviewing the

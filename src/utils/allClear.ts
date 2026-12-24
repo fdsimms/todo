@@ -9,7 +9,7 @@ import { isRealCompletion } from './missed';
  * covers two quite different days with the same sentence: one where nothing
  * was ever on the list, and one where you finished everything that was. The
  * screen knows the difference — it already counts the day's completions for
- * the header's "40m done · 2h 15m planned" — and the second of those is the
+ * the header's "40m done" and "2h 15m planned" — and the second of those is the
  * only moment in the app where finishing a whole day is acknowledged at all.
  */
 

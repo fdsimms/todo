@@ -313,7 +313,7 @@ describe('conditions', () => {
     expect([['Yes', 'Yes'], ['Yes', 'No'], ['No', 'Yes'], ['No', 'No']].map(([f, i]) => itemMatchesAnswers(any, qs, answers(f, i))))
       .toEqual([true, true, true, false]);
     expect(describeConditions(conditions, qs, 'any')).toBe('Flying? Yes or International? Yes');
-    expect(describeConditions(conditions, qs)).toBe('Flying? Yes · International? Yes');
+    expect(describeConditions(conditions, qs)).toBe('Flying? Yes\nInternational? Yes');
   });
 
   it('reads an item stored without conditionsMatch as all', () => {
@@ -508,13 +508,13 @@ describe('labels', () => {
   });
 
   it('names a question\'s answers rather than counting them', () => {
-    expect(describeQuestion(makeQuestion())).toBe('Work · Vacation · {trip type}');
-    expect(describeQuestion(makeQuestion({ options: [] }))).toBe('No answers yet · {trip type}');
-    expect(describeQuestion(nights)).toBe('A number, from the dates (nights) · {nights}');
-    expect(describeQuestion({ ...nights, fromDates: 'none' })).toBe('A number · {nights}');
-    // No trailing '· {name}' — normalizeTemplateQuestion always clears name
+    expect(describeQuestion(makeQuestion())).toEqual(['Work or Vacation', '{trip type}']);
+    expect(describeQuestion(makeQuestion({ options: [] }))).toEqual(['No answers yet', '{trip type}']);
+    expect(describeQuestion(nights)).toEqual(['A number, from the dates (nights)', '{nights}']);
+    expect(describeQuestion({ ...nights, fromDates: 'none' })).toEqual(['A number', '{nights}']);
+    // No trailing '{name}' — normalizeTemplateQuestion always clears name
     // for this kind, so there's never a blank for it to fill.
-    expect(describeQuestion(normalizeTemplateQuestion({ kind: 'people' }))).toBe('Who');
+    expect(describeQuestion(normalizeTemplateQuestion({ kind: 'people' }))).toEqual(['Who']);
   });
 
   it('describes what an item is conditioned on, without doubling up the punctuation', () => {
@@ -530,7 +530,7 @@ describe('labels', () => {
     expect(describeConditions(
       [{ questionId: 'q-type', values: ['Work'] }, { questionId: 'q-nights', values: ['7'] }],
       questions,
-    )).toBe('What kind of trip? Work · How many nights? 7');
+    )).toBe('What kind of trip? Work\nHow many nights? 7');
   });
 });
 

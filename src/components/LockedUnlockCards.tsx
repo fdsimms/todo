@@ -8,7 +8,7 @@ import { useLockedUnlockProgress } from '../hooks/useLockedUnlockProgress';
 import { useClockTimeToken } from '../hooks/useClockTimeToken';
 import { navigateToTabWithBack } from '../navigation/navigationRef';
 import { haptics } from '../utils/haptics';
-import { lockedProgressLine } from '../utils/rewardUnlocks';
+import { lockedProgressFacts } from '../utils/rewardUnlocks';
 import { unlockWorldNow } from '../utils/unlockWorld';
 import type { RewardUnlock } from '../types';
 import { UnlockWorkSheet } from './UnlockWorkSheet';
@@ -46,7 +46,7 @@ export function LockedUnlockCards() {
             accessibilityRole="button"
             accessibilityLabel={[
               unlock.title,
-              lockedProgressLine(share, coinsShort),
+              ...lockedProgressFacts(share, coinsShort),
               pendingTitles.length > 0 ? `Still needs ${pendingTitles.join(', ')}` : null,
             ].filter(Boolean).join('. ')}
             accessibilityHint="Opens Rewards"

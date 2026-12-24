@@ -738,6 +738,12 @@ function getNextYearDayOccurrence(day: number | null, month: number | null, from
     : setDate(base, Math.min(targetDay, lastDayOfMonth(base).getDate()));
 }
 
+/** Several set days in the order they fall: "3 dates: Nov 1, Nov 3, Nov 8". */
+export function describeSetDates(dates: readonly Date[]): string {
+  const days = [...dates].sort((a, b) => a.getTime() - b.getTime()).map(d => format(d, 'MMM d'));
+  return `${days.length} ${days.length === 1 ? 'date' : 'dates'}: ${days.join(', ')}`;
+}
+
 /**
  * The day-of-month anchors implied by a hand-picked set of dates — what a
  * series repeats on once Repeat monthly is turned on (see Task.seriesMonthDays).

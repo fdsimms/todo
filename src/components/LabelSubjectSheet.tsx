@@ -165,7 +165,7 @@ export function LabelSubjectSheet({ visible, initialName, onNext, onClose, typed
           {!!trimmedName && (
             <View style={styles.preview}>
               <Text style={styles.previewLabel}>Saved as</Text>
-              <Text style={styles.previewText}>{product ? `${trimmedName} · ${product}` : trimmedName}</Text>
+              <Text style={styles.previewText}>{product ? `${trimmedName} (${product})` : trimmedName}</Text>
             </View>
           )}
         </View>

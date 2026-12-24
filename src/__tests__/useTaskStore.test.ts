@@ -17088,7 +17088,7 @@ describe('quota tasks', () => {
           log(fatEntry(12));
           run();
           const [task] = limitTasks();
-          expect(task.title).toBe('Stay under 16g sat fat · 12g so far');
+          expect(task.title).toBe('Stay under 16g sat fat (12g so far)');
           expect(task.notes).toMatch(/^Today: 12 of 16g, 4g left\.\n\nMost of it: Ice cream \(12g\)\./);
           run();
           expect(limitTasks()).toHaveLength(1);
@@ -17202,7 +17202,7 @@ describe('quota tasks', () => {
           run();
           expect(goalTasks()).toHaveLength(1);
           expect(goalTasks()[0]).toMatchObject({
-            title: 'Aim for 120g protein · 80g so far', generatedSourceId: 'proteinG|2026-10-05',
+            title: 'Aim for 120g protein (80g so far)', generatedSourceId: 'proteinG|2026-10-05',
             completed: false,
           });
           run();

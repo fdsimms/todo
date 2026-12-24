@@ -7,7 +7,7 @@
 //   makeStyles              styles, at the bottom
 import React, { useCallback, useMemo, useRef, useState, useEffect, useLayoutEffect } from 'react';
 import { useWithoutLockedTasks } from '../hooks/useWithoutLockedTasks';
-import { FactLines } from '../components/FactLines';
+import { FactLines, FactRow } from '../components/FactLines';
 import {
   View,
   Text,
@@ -124,6 +124,7 @@ import { FrankiStudyCard } from '../components/FrankiStudyCard';
 import { useFrankiStore } from '../store/useFrankiStore';
 import { frankiWeek } from '../utils/frankiStudy';
 import { WORKOUT_STATS_WEEKS, useWorkoutStats } from '../hooks/useWorkoutStats';
+import { factLines } from '../utils/factLines';
 
 const BAR_HEIGHT = 96;
 // The window the focus summary rows describe. Matches HABIT_DAYS below rather
@@ -1166,12 +1167,10 @@ export function StatsScreen() {
               <Text style={styles.sectionTitle}>Most cooked (all time)</Text>
               <View style={styles.card}>
                 {mostCooked.map((r, i) => {
-                  const meta = [
+                  const meta = factLines([
                     r.lastCookedAt ? `Last cooked ${format(new Date(r.lastCookedAt), 'MMM d')}` : null,
-                    r.avgMinutes !== null ? `avg ${formatDuration(r.avgMinutes)}` : null,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ');
+                    r.avgMinutes !== null ? `Avg ${formatDuration(r.avgMinutes)}` : null,
+                  ]);
                   return (
                     <TouchableOpacity
                       key={r.id}
@@ -1184,7 +1183,7 @@ export function StatsScreen() {
                       <Text style={styles.rank}>#{i + 1}</Text>
                       <View style={styles.instanceMain}>
                         <Text style={styles.instanceTitle} numberOfLines={1}>{r.name}</Text>
-                        {meta !== '' && <Text style={styles.instanceMeta}>{meta}</Text>}
+                        <FactRow style={styles.instanceMeta} facts={meta} />
                       </View>
                       <View style={styles.badge}>
                         <Ionicons name="restaurant" size={13} color={colors.accent} />
@@ -1374,14 +1373,15 @@ export function StatsScreen() {
                 <View style={styles.row}>
                   <View style={styles.instanceMain}>
                     <Text style={styles.rowText}>Where the figures came from</Text>
-                    <Text style={styles.mixLine}>
-                      {[
+                    <FactRow
+                      style={styles.mixLine}
+                      facts={factLines([
                         eating.mix.label > 0 ? `${eating.mix.label} label` : null,
                         eating.mix.database > 0 ? `${eating.mix.database} database` : null,
                         eating.mix.manual > 0 ? `${eating.mix.manual} typed` : null,
                         eating.mix.estimated > 0 ? `${eating.mix.estimated} estimated` : null,
-                      ].filter(Boolean).join(' · ')}
-                    </Text>
+                      ])}
+                    />
                   </View>
                 </View>
               </View>

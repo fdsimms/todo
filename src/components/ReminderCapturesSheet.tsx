@@ -291,11 +291,11 @@ export function ReminderCapturesSheet({ visible, onClose, reminderLists, reserve
           tagName: capture.filing.kind === 'tag' && allTags.includes(capture.filing.tag) ? capture.filing.tag : null,
         });
         const list = listNameFor(capture);
-        if (!list) return `${filing} · No list picked`;
+        if (!list) return `${filing}\nNo list picked`;
         // A confirmation is the difference between configured and running, so
         // the row says which it is rather than looking identical either way.
-        if (capture.confirmedListId !== capture.listId) return `${filing} · “${list}”, not confirmed`;
-        return `${filing} · “${list}”`;
+        if (capture.confirmedListId !== capture.listId) return `${filing}\nFrom “${list}”, not confirmed`;
+        return `${filing}\nFrom “${list}”`;
       }}
       editorLabel="Where it goes"
       renderEditor={(capture, update) => {

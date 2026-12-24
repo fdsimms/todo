@@ -104,7 +104,7 @@ export function biostatsCollapsed(rows: readonly ContextRow[], pinnedId: string 
   const pinned = pinnedId ? pinnedMark(rows, pinnedId) : null;
   const bars = pinned ? [pinned, ...automatic.filter(m => m.id !== pinned.id)] : automatic;
 
-  return { bars, text: rows.map(r => r.title).join(' · ') };
+  return { bars, text: rows.map(r => r.title).join(', ') };
 }
 
 /** Whether a tile can be pinned to the chip: it has a labelled bar to say a figure from. */

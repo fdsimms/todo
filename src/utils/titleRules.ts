@@ -252,7 +252,7 @@ function stripMatchedKeywords(
 }
 
 /**
- * "Work · Expenses · High · 2 tags" — what a rule does, for its row in the
+ * "Work", "Expenses", "High", "2 tags" — what a rule does, for its row in the
  * list and for the caption quick add shows after applying it.
  *
  * Names up to three things and then falls back to a count, the call
@@ -267,7 +267,7 @@ export function describeTitleRuleTargets(
   categoryName: string | null,
   projectName: string | null,
   linkLabel: string | null,
-): string {
+): string[] {
   const parts: string[] = [];
   if (target.category && categoryName) parts.push(categoryName);
   if (target.projectId && projectName) parts.push(projectName);
@@ -277,9 +277,7 @@ export function describeTitleRuleTargets(
   if (target.tags.length > 0) {
     parts.push(target.tags.length === 1 ? `#${target.tags[0]}` : `${target.tags.length} tags`);
   }
-  if (parts.length === 0) return '';
-  if (parts.length <= TARGET_NAME_LIMIT) return parts.join(' · ');
-  return `${parts.length} details`;
+  return parts.length <= TARGET_NAME_LIMIT ? parts : [`${parts.length} details`];
 }
 
 const TARGET_NAME_LIMIT = 3;

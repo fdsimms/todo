@@ -128,7 +128,7 @@ describe('time in zones', () => {
     const read = workout([[0, 120], [30, 150], [60, 150], [90, 170]], { endMs: start + 120_000 });
     const rows = zoneRows(read, { bpm: 186, source: 'age' })!;
     expect(rows.map(r => r.label)).toEqual([
-      'Zone 5 · 168+', 'Zone 4 · 149–167', 'Zone 3 · 131–148', 'Zone 2 · 112–130', 'Zone 1 · 93–111',
+      'Zone 5 (168+)', 'Zone 4 (149–167)', 'Zone 3 (131–148)', 'Zone 2 (112–130)', 'Zone 1 (93–111)',
     ]);
     expect(rows[0].spoken).toBe('Zone 5, 168 beats per minute and above, 1 minute');
     expect(rows.map(r => r.fraction)).toEqual([0.25, 0.5, 0, 0.25, 0]);

@@ -21,7 +21,7 @@ import { HoverTouchable } from './HoverTouchable';
 export interface PillGroupOption extends OverflowPill {
   /**
    * Rendered after the label and deliberately *not* matched by the filter — a
-   * purchase count ("· 3") is decoration on the name, and letting someone find
+   * purchase count ("Costco 3") is decoration on the name, and letting someone find
    * Costco by typing "3" would be nonsense.
    */
   suffix?: string;

@@ -26,6 +26,7 @@ import {
   getEffectiveTaskDate,
   formatTaskDate,
   hoursUnlockLabel,
+  describeSetDates,
   seriesMonthDaysFrom,
   getNextSeriesDates,
   recurrenceAnchorDayFor,
@@ -448,7 +449,7 @@ describe('formatGroupHeader', () => {
     expect(formatGroupHeader(new Date(2025, 5, 11, 8, 0, 0).toISOString())).toBe('Tomorrow, Jun 11');
   });
 
-  it('returns "EEEE · MMM d" for a day within the next week', () => {
+  it('returns "EEEE, MMM d" for a day within the next week', () => {
     // June 14 is Saturday, 4 days out — within the rolling next-week window
     expect(formatGroupHeader(new Date(2025, 5, 14, 8, 0, 0).toISOString())).toBe('Saturday, Jun 14');
   });
@@ -2160,5 +2161,16 @@ describe('getNextOccurrence stores a day at local noon', () => {
   it('falls back to the day start when the reset hour is after noon', () => {
     const daily = at({ recurrenceType: 'daily', recurrenceInterval: 1 }, '15:00');
     expect(daily.date.getHours()).toBe(15);
+  });
+});
+
+describe('describeSetDates', () => {
+  it('lists the days in the order they fall, whatever order they were picked in', () => {
+    expect(describeSetDates([new Date(2026, 10, 8), new Date(2026, 10, 1), new Date(2026, 10, 3)]))
+      .toBe('3 dates: Nov 1, Nov 3, Nov 8');
+  });
+
+  it('counts one date as one', () => {
+    expect(describeSetDates([new Date(2026, 10, 1)])).toBe('1 date: Nov 1');
   });
 });

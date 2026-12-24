@@ -11,7 +11,7 @@ const NO_EVENTS: BusyEvent[] = [];
 
 /**
  * The line saying which calendar event a rule-written task came from
- * ("Interview with Acme · Tomorrow 3:00 PM"), or null for any other task.
+ * ("Tomorrow 3:00 PM: Interview with Acme"), or null for any other task.
  *
  * Every row that can show a task (the task row, Search, quick search, the
  * Logbook) calls this inside the row rather than receiving events from its

@@ -75,7 +75,7 @@ struct GroceryWidgetEntryView: View {
     private var tripLine: String? {
         guard let groceries, let name = groceries.tripShopName, let started = groceries.tripStartedDate
         else { return nil }
-        return "\(name) · \(describeElapsed(since: started, now: entry.date))"
+        return "\(name) for \(describeElapsed(since: started, now: entry.date))"
     }
 
     private var emptyStateMessage: String {

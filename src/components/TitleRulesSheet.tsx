@@ -23,6 +23,8 @@ import { SheetHeader } from './SheetHeader';
 import { TitleRuleSheet } from './TitleRuleSheet';
 import { Toggle } from './Toggle';
 import { BUTTON_LABEL } from '../copy/shared';
+import { FactRow } from './FactLines';
+import { joinAnd } from '../utils/joinWords';
 
 interface Props {
   visible: boolean;
@@ -139,14 +141,14 @@ export function TitleRulesSheet({ visible, onClose }: Props) {
     setTitleRules(titleRules.map(r => (r.id === rule.id ? { ...r, enabled: !r.enabled } : r)));
   };
 
-  // "Starts with “expense”, filed as Work · #admin" — the whole rule in one
+  // "Starts with “expense”, filed as Work and #admin" — the whole rule in one
   // line. A rule whose only category or project has since been deleted has
   // nothing left to name, so it falls back to the trigger alone rather than
   // trailing off after "filed as".
   const describeBacklogRule = (rule: TitleRule) => {
     const targets = targetsOf(rule);
     const trigger = describeTitleRuleTrigger(rule);
-    return targets ? `${trigger}, filed as ${targets}` : trigger;
+    return targets.length > 0 ? `${trigger}, filed as ${joinAnd(targets)}` : trigger;
   };
 
   const targetsOf = (rule: TitleRule) => describeTitleRuleTargets(
@@ -243,15 +245,18 @@ export function TitleRulesSheet({ visible, onClose }: Props) {
                         activeOpacity={interaction.activeOpacity}
                         onPress={() => { haptics.tap(); setEditingId(rule.id); }}
                         accessibilityRole="button"
-                        accessibilityLabel={`Edit rule: ${describeTitleRuleTrigger(rule)}${targets ? `, files as ${targets}` : ''}`}
+                        accessibilityLabel={`Edit rule: ${describeTitleRuleTrigger(rule)}${targets.length > 0 ? `, files as ${joinAnd(targets)}` : ''}`}
                       >
                         <Text style={[styles.name, !rule.enabled && styles.nameOff]} numberOfLines={1}>
                           {describeTitleRuleTrigger(rule)}
                         </Text>
-                        <Text style={styles.meta} numberOfLines={1}>
-                          {targets || 'Nothing set yet. Open to finish it.'}
-                          {rule.stripKeyword ? ' · word removed' : ''}
-                        </Text>
+                        <FactRow
+                          style={styles.meta}
+                          facts={[
+                            ...(targets.length > 0 ? targets : ['Nothing set yet. Open to finish it.']),
+                            ...(rule.stripKeyword ? ['Word removed'] : []),
+                          ]}
+                        />
                       </TouchableOpacity>
                       <TouchableOpacity
                         activeOpacity={interaction.activeOpacity}

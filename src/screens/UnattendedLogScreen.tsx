@@ -393,7 +393,7 @@ const ActivityRow = React.memo(function ActivityRow({
         */}
         {entry.title !== '' && (
           <Text style={styles.rowMeta} numberOfLines={1}>
-            {`${spec.verb} · ${describeUnattendedEntry(entry)}`}
+            {`${spec.verb}: ${describeUnattendedEntry(entry)}`}
           </Text>
         )}
         {/*

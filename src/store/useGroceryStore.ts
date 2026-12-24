@@ -1688,7 +1688,7 @@ interface GroceryStore extends UndoHistoryActions {
    */
   setItemSubEither: (itemId: string, subItemId: string, either: boolean) => void;
   /**
-   * "Not at Safeway · or margarine", tapped: puts the substitute on the list
+   * "Try margarine", tapped: puts the substitute on the list
    * and takes the original off. The original's quantity carries over —
    * ratio-converted where the link names one, verbatim otherwise, since a
    * cooking amount is a floor and the best answer available — and its
@@ -1827,7 +1827,7 @@ export function describePlanAdd(result: PlanAddResult): { title: string; message
   const changed = added > 0 || toppedUp > 0;
   return {
     title: changed ? 'On the list' : 'Nothing to add',
-    message: parts.length > 0 ? parts.join(' · ') : 'Added 0',
+    message: parts.length > 0 ? parts.join('\n') : 'Added 0',
     changed,
   };
 }

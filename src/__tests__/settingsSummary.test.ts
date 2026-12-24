@@ -42,42 +42,42 @@ describe('settingsSummaries', () => {
   it('describes every group Settings draws', () => {
     const summaries = summarise();
     for (const group of settingsIndexGroups('ios')) {
-      expect(summaries[group.id].trim()).not.toBe('');
+      expect(summaries[group.id].join('').trim()).not.toBe('');
     }
   });
 
   describe('featureAreas', () => {
     it('says everything is on only when every area is', () => {
-      expect(summarise().featureAreas).toBe('Everything on');
+      expect(summarise().featureAreas).toEqual(['Everything on']);
     });
 
     it('names each switch once it is off/on', () => {
-      expect(summarise({ kitchenEnabled: false }).featureAreas).toBe('Groceries & meals off');
-      expect(summarise({ simpleMode: true }).featureAreas).toBe('Simplified mode on');
+      expect(summarise({ kitchenEnabled: false }).featureAreas).toEqual(['Groceries & meals off']);
+      expect(summarise({ simpleMode: true }).featureAreas).toEqual(['Simplified mode on']);
       expect(summarise({ kitchenEnabled: false, simpleMode: true }).featureAreas)
-        .toBe('Groceries & meals off · Simplified mode on');
+        .toEqual(['Groceries & meals off', 'Simplified mode on']);
     });
 
     // A fresh install: Rewards and Workouts both start off, and the line used
     // to say "Everything on" regardless.
     it('names Rewards and Workouts when they are off', () => {
       expect(summarise({ rewardsEnabled: false, workoutsEnabled: false }).featureAreas)
-        .toBe('Rewards and Workouts off');
-      expect(summarise({ workoutsEnabled: false }).featureAreas).toBe('Workouts off');
-      expect(summarise({ writingEnabled: false }).featureAreas).toBe('Writing off');
+        .toEqual(['Rewards and Workouts off']);
+      expect(summarise({ workoutsEnabled: false }).featureAreas).toEqual(['Workouts off']);
+      expect(summarise({ writingEnabled: false }).featureAreas).toEqual(['Writing off']);
       expect(summarise({ kitchenEnabled: false, rewardsEnabled: false, workoutsEnabled: false }).featureAreas)
-        .toBe('Groceries & meals, Rewards and Workouts off');
+        .toEqual(['Groceries & meals, Rewards and Workouts off']);
     });
   });
 
   describe('appearance', () => {
     it('names the theme and the typeface', () => {
-      expect(summarise().appearance).toBe('Black · System');
+      expect(summarise().appearance).toEqual(['Black', 'System']);
     });
 
     it('mentions haptics only when they are off', () => {
-      expect(summarise().appearance).not.toContain('haptics');
-      expect(summarise({ hapticsEnabled: false }).appearance).toBe('Black · System · No haptics');
+      expect(summarise().appearance.join('\n')).not.toContain('haptics');
+      expect(summarise({ hapticsEnabled: false }).appearance).toEqual(['Black', 'System', 'No haptics']);
     });
 
     // The stored names predate the themes they now mean (see `ThemeMode`).
@@ -86,13 +86,13 @@ describe('settingsSummaries', () => {
     });
 
     it('names the stored darkPurple theme Dark', () => {
-      expect(summarise({ themeMode: 'darkPurple' }).appearance).toMatch(/^Dark/);
+      expect(summarise({ themeMode: 'darkPurple' }).appearance[0]).toBe('Dark');
     });
   });
 
   describe('dayTime', () => {
     it('says only the day start when the formats are default', () => {
-      expect(summarise().dayTime).toBe('Day starts 6:00 AM');
+      expect(summarise().dayTime).toEqual(['Day starts 6:00 AM']);
     });
 
     it('honours the 24-hour setting', () => {
@@ -102,7 +102,7 @@ describe('settingsSummaries', () => {
     });
 
     it('names the week start only when it is Monday', () => {
-      expect(summarise().dayTime).not.toContain('Weeks from');
+      expect(summarise().dayTime.join('\n')).not.toContain('Weeks from');
       expect(summarise({ weekStartsOn: 1 }).dayTime).toContain('Weeks from Monday');
     });
   });
@@ -111,36 +111,35 @@ describe('settingsSummaries', () => {
     // Eight lines all reading "Off" makes a screen look broken rather than
     // default, so a quiet group says what it covers instead.
     it('says what tasks & projects covers', () => {
-      expect(summarise().tasksProjects).toBe('New task defaults, rescheduling, projects');
-      expect(summarise().focus).toBe('Work stretches, breaks, blocking apps');
+      expect(summarise().tasksProjects).toEqual(['New task defaults, rescheduling, projects']);
+      expect(summarise().focus).toEqual(['Work stretches, breaks, blocking apps']);
     });
 
     it('says what privacy & AI covers', () => {
-      expect(summarise().privacyAi).toBe('App lock, AI suggestions');
+      expect(summarise().privacyAi).toEqual(['App lock, AI suggestions']);
     });
 
     it('switches to naming what is on', () => {
       expect(summarise({ autoRemoveExpiredTasks: 0 }).tasksProjects)
-        .toBe('Expired tasks removed immediately');
+        .toEqual(['Expired tasks removed immediately']);
       expect(summarise({ autoRemoveExpiredTasks: 7 }).tasksProjects)
-        .toBe('Expired tasks removed after 7 days');
-      expect(summarise({ appBlocking: true }).focus).toBe('Blocking apps');
-      expect(summarise({ simpleMode: true }).focus).toBe('Timers');
-      expect(summarise({ simpleMode: true, appBlocking: true }).focus).toBe('Timers');
+        .toEqual(['Expired tasks removed after 7 days']);
+      expect(summarise({ appBlocking: true }).focus).toEqual(['Blocking apps']);
+      expect(summarise({ simpleMode: true }).focus).toEqual(['Timers']);
+      expect(summarise({ simpleMode: true, appBlocking: true }).focus).toEqual(['Timers']);
       expect(summarise({ vacationMode: true }).dayTime).toContain('Vacation on');
       expect(summarise({ appLockEnabled: true, hasApiKey: true }).privacyAi)
-        .toBe('App lock on · API key set');
+        .toEqual(['App lock on', 'API key set']);
     });
   });
 
   describe('dataReset', () => {
     it('reports the default retention as forever', () => {
-      expect(summarise().dataReset).toBe('History kept forever');
+      expect(summarise().dataReset).toEqual(['History kept forever']);
     });
 
     it('names a chosen window', () => {
-      expect(summarise({ retentionLabel: '1 year' }).dataReset).toContain('History kept');
-      expect(summarise({ retentionLabel: '1 year' }).dataReset).not.toContain('forever');
+      expect(summarise({ retentionLabel: '1 year' }).dataReset).toEqual(['History kept 1 year']);
     });
 
     it('flags demo mode, which disables the backup rows inside', () => {
@@ -149,14 +148,14 @@ describe('settingsSummaries', () => {
   });
 
   it('reports the version for About', () => {
-    expect(summarise().about).toBe('1.0.0 (214)');
+    expect(summarise().about).toEqual(['1.0.0 (214)']);
   });
 
   it('reports the notification and capture state', () => {
-    expect(summarise().notifications).toBe('Reminders only');
-    expect(summarise({ dailyAgendaEnabled: true }).notifications).toBe('Daily agenda on');
-    expect(summarise({ remindersImportEnabled: true }).capture).toContain('Importing');
-    expect(summarise({ groceryImportEnabled: true }).capture).toContain('Groceries');
+    expect(summarise().notifications).toEqual(['Reminders only']);
+    expect(summarise({ dailyAgendaEnabled: true }).notifications).toEqual(['Daily agenda on']);
+    expect(summarise({ remindersImportEnabled: true }).capture).toEqual(['Importing from Apple Reminders']);
+    expect(summarise({ groceryImportEnabled: true }).capture).toEqual(['Groceries from Apple Reminders']);
   });
 
   it('stops claiming the grocery import once the groceries area is off', () => {
@@ -164,8 +163,8 @@ describe('settingsSummaries', () => {
     // stops the drain, and the import resumes untouched when it comes back.
     // Reading the flag alone would advertise an import that isn't running.
     const off = summarise({ groceryImportEnabled: true, kitchenEnabled: false });
-    expect(off.capture).not.toContain('Groceries');
-    expect(off.capture).toBe('Off. Say “Hey Siri, remind me to…”');
+    expect(off.capture.join('\n')).not.toContain('Groceries');
+    expect(off.capture).toEqual(['Off. Say “Hey Siri, remind me to…”']);
   });
 
   it('leaves the Inbox half of the capture line alone', () => {
@@ -173,7 +172,7 @@ describe('settingsSummaries', () => {
       remindersImportEnabled: true, groceryImportEnabled: true, kitchenEnabled: false,
     });
     expect(off.capture).toContain('Importing from Apple Reminders');
-    expect(off.capture).not.toContain('Groceries');
+    expect(off.capture.join('\n')).not.toContain('Groceries');
   });
 
   it('counts the calendars being read', () => {
@@ -184,23 +183,23 @@ describe('settingsSummaries', () => {
   });
 
   it('says so when events are written to a calendar even though none is read', () => {
-    expect(summarise({ writesCalendar: true }).calendar).toBe('Writing events');
+    expect(summarise({ writesCalendar: true }).calendar).toEqual(['Writing events']);
     expect(summarise({ writesCalendar: true, calendarReadEnabled: true, calendarIds: ['a'] }).calendar)
-      .toBe('Reading 1 calendar · Writing events');
+      .toEqual(['Reading 1 calendar', 'Writing events']);
   });
 
   it('says nothing about calendars when the switch is on but none is picked', () => {
     // The two can disagree — an unreadable calendarIds row parses to none —
     // and claiming a read that isn't happening is the failure to avoid.
     const none = summarise({ calendarReadEnabled: true, calendarIds: [] });
-    expect(none.calendar).not.toContain('Reading');
-    expect(none.calendar).toBe('Off. Your calendar is not read or written');
+    expect(none.calendar.join('\n')).not.toContain('Reading');
+    expect(none.calendar).toEqual(['Off. Your calendar is not read or written']);
   });
 
   describe('workouts', () => {
     it('names the unit and the default rest', () => {
-      expect(summarise().workouts).toBe('Kilograms · 1:30 rest');
-      expect(summarise({ workoutUnit: 'lb', workoutRestLabel: '2:00' }).workouts).toBe('Pounds · 2:00 rest');
+      expect(summarise().workouts).toEqual(['Kilograms', '1:30 rest']);
+      expect(summarise({ workoutUnit: 'lb', workoutRestLabel: '2:00' }).workouts).toEqual(['Pounds', '2:00 rest']);
     });
   });
 });

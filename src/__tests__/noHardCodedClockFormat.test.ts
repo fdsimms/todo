@@ -54,7 +54,7 @@ describe('hard-coded 12-hour clock format', () => {
     // Guards the pattern itself, so the check can't go quietly vacuous.
     expect(CLOCK_FORMAT.test("format(d, 'h:mm a')")).toBe(true);
     expect(CLOCK_FORMAT.test('format(d, "h:mm a")')).toBe(true);
-    expect(CLOCK_FORMAT.test("format(d, 'EEE, MMM d · h:mm a')")).toBe(true);
+    expect(CLOCK_FORMAT.test("format(d, 'EEE, MMM d, h:mm a')")).toBe(true);
     expect(CLOCK_FORMAT.test('format(d, `MMM d, h:mm a`)')).toBe(true);
     expect(CLOCK_FORMAT.test("format(d, 'HH:mm')")).toBe(false);
     expect(CLOCK_FORMAT.test('format(d, clockTimeToken(use24Hour))')).toBe(false);

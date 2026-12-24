@@ -189,32 +189,32 @@ export function describeTitleSuggestion(
   savedLinks: readonly { url: string; name: string }[] = [],
 ): { icon: string; label: string } {
   switch (s.kind) {
-    case 'priority': return { icon: 'alert-circle-outline', label: `Priority · ${PRIORITY_LABELS_SHORT[s.hit.priority as Priority]}` };
-    case 'difficulty': return { icon: 'speedometer-outline', label: `Difficulty · ${DIFFICULTY_LABELS_SHORT[s.hit.difficulty]}` };
-    case 'project': return { icon: 'briefcase-outline', label: `Project · ${s.hit.title}` };
-    case 'chain': return { icon: 'git-commit-outline', label: `Chain · ${s.hit.steps.length} steps` };
+    case 'priority': return { icon: 'alert-circle-outline', label: `Priority: ${PRIORITY_LABELS_SHORT[s.hit.priority as Priority]}` };
+    case 'difficulty': return { icon: 'speedometer-outline', label: `Difficulty: ${DIFFICULTY_LABELS_SHORT[s.hit.difficulty]}` };
+    case 'project': return { icon: 'briefcase-outline', label: `Project: ${s.hit.title}` };
+    case 'chain': return { icon: 'git-commit-outline', label: `Chain of ${s.hit.steps.length} steps` };
     case 'link': return { icon: 'link-outline', label: linkLabel(s.hit.url, savedLinks) };
     case 'phone': return { icon: 'call-outline', label: `Call ${s.hit.number}` };
     case 'email': return { icon: 'mail-outline', label: `Email ${s.hit.address}` };
-    case 'duration': return { icon: 'timer-outline', label: `Timer · ${formatDuration(s.hit.minutes)}` };
-    case 'supply': return { icon: 'cube-outline', label: `Supply · ${formatSupplyLeft(s.hit.count, s.hit.unit)}` };
+    case 'duration': return { icon: 'timer-outline', label: `Timer: ${formatDuration(s.hit.minutes)}` };
+    case 'supply': return { icon: 'cube-outline', label: `Supply: ${formatSupplyLeft(s.hit.count, s.hit.unit)}` };
     case 'target': return {
       icon: 'speedometer-outline',
-      label: `${s.hit.period === 'week' ? 'Weekly' : 'Daily'} target · ${formatQuotaTarget(s.hit.count, null)}`,
+      label: `${s.hit.period === 'week' ? 'Weekly' : 'Daily'} target: ${formatQuotaTarget(s.hit.count, null)}`,
     };
-    case 'estimate': return { icon: 'barbell', label: `Estimate · ${formatDuration(s.hit.minutes)}` };
+    case 'estimate': return { icon: 'barbell', label: `Estimate: ${formatDuration(s.hit.minutes)}` };
     case 'weather': return { icon: 'partly-sunny-outline', label: `Wait for a ${s.hit.condition} day` };
     case 'sun': return {
       icon: s.hit.anchor === 'sunrise' ? 'sunny-outline' : 'moon-outline',
-      label: `${s.hit.bound === 'start' ? 'Hidden until' : 'Expires at'} ${s.hit.anchor} · ${formatClock(s.hit.clock)} that day`,
+      label: `${s.hit.bound === 'start' ? 'Hidden until' : 'Expires at'} ${s.hit.anchor} (${formatClock(s.hit.clock)} that day)`,
     };
-    case 'waiting': return { icon: 'hourglass-outline', label: `Waiting on · ${s.hit.title}` };
+    case 'waiting': return { icon: 'hourglass-outline', label: `Waiting on ${s.hit.title}` };
     case 'subtasks': return { icon: 'list-outline', label: `${s.hit.subtasks.length} subtasks` };
     case 'avoid': return {
       icon: 'shield-checkmark-outline',
       label: s.hit.already
         ? `Clean at ${formatClock(s.hit.endsAt!)}`
-        : s.hit.endsAt ? `Avoid this habit · clean at ${formatClock(s.hit.endsAt)}` : 'Avoid this habit',
+        : s.hit.endsAt ? `Avoid this habit (clean at ${formatClock(s.hit.endsAt)})` : 'Avoid this habit',
     };
   }
 }

@@ -3,6 +3,7 @@ import { describePreferredProduct, lacksPreferredProduct } from './groceryProduc
 import { groceryNameKey } from './groceryParse';
 import { OTHER_AISLE } from './groceryAisles';
 import { sectionsInAisleOrder } from './grocerySuggest';
+import { factLines } from './factLines';
 
 /**
  * Which stores have which items — the read side of the purchase links.
@@ -661,9 +662,9 @@ export function itemCountsByShop(
 }
 
 /**
- * The item sheet's footnote. One sentence, and deliberately never arithmetic
- * across the two numbers: "Bought 7 times · usually Costco" is true even when
- * only 6 of those 7 have a store on them, whereas anything of the form "6 of 7"
+ * The item sheet's footnote, one fact per line, and deliberately never
+ * arithmetic across the two numbers: "Bought 7 times" and "Usually Costco" are
+ * both true even when only 6 of those 7 have a store on them, whereas anything of the form "6 of 7"
  * would be claiming the app knows where the seventh happened.
  */
 export function describeShops(
@@ -671,17 +672,17 @@ export function describeShops(
   links: readonly ItemShopLink[],
   shops: readonly Shop[],
   products: readonly ItemProduct[] = []
-): string | null {
+): string[] {
   const bought = item.purchaseCount > 0
     ? `Bought ${item.purchaseCount} ${item.purchaseCount === 1 ? 'time' : 'times'}`
     : null;
 
-  // The negative claims ride as a trailing clause on whatever the positive
-  // record says, because they're a different kind of fact and must never be
-  // read as qualifying the count in front of them. An item bought 7 times that
+  // The negative claims come after whatever the positive record says, on lines
+  // of their own, because they're a different kind of fact and must never be
+  // read as qualifying the count above them. An item bought 7 times that
   // Safeway has stopped stocking is both of those things at once.
   const notAt = unavailableShopsFor(item.id, links, shops);
-  // The product-level negatives ride as their own trailing clause, after the
+  // The product-level negatives get their own line too, after the
   // not-stocked one and worded differently on purpose: "not at Safeway" and
   // "no Good Culture low fat at Safeway" are different facts, and collapsing
   // them would tell the user a shop had nothing when it had the item and not
@@ -692,19 +693,11 @@ export function describeShops(
   // ruled out — a claim is only in force while it names the preferred product,
   // and a preference that resolves to nothing can't be strict about anything.
   const wanted = describePreferredProduct(item, products);
-  const withClauses = (head: string | null): string | null => {
-    let out = head;
-    if (notAt.length > 0) {
-      const names = notAt.map(s => s.name).join(', ');
-      out = out ? `${out} · not at ${names}` : `Not at ${names}`;
-    }
-    if (withoutProduct.length > 0 && wanted) {
-      const names = withoutProduct.map(s => s.name).join(', ');
-      const clause = `no ${wanted} at ${names}`;
-      out = out ? `${out} · ${clause}` : `No ${wanted} at ${names}`;
-    }
-    return out;
-  };
+  const withClauses = (...head: (string | null)[]): string[] => factLines([
+    ...head,
+    notAt.length > 0 && `Not at ${notAt.map(s => s.name).join(', ')}`,
+    withoutProduct.length > 0 && wanted && `No ${wanted} at ${withoutProduct.map(s => s.name).join(', ')}`,
+  ]);
 
   const ranked = shopsForItem(item, links, shops);
   if (ranked.length === 0) return withClauses(bought);
@@ -714,16 +707,16 @@ export function describeShops(
     // Every link here is a hand-assertion, so say so rather than dressing it
     // up as history the app collected.
     const names = ranked.map(s => s.shop.name).join(', ');
-    return withClauses(bought ? `${bought} · you get it at ${names}` : `You get it at ${names}`);
+    return withClauses(bought, `You get it at ${names}`);
   }
 
   // "only at" needs *every* positive link to be that one store, not just every
   // observed one: with Costco bought 6× and Safeway asserted by hand, the item
   // is known to be in two places and "only at Costco" contradicts what the user
   // said. A store marked as *not* stocking it isn't a second place and doesn't
-  // spoil "only at" — it's the clause after it.
+  // spoil "only at" — it's the line after it.
   const where = ranked.length === 1
-    ? `only at ${observed[0].shop.name}`
-    : `usually ${observed[0].shop.name}`;
-  return withClauses(bought ? `${bought} · ${where}` : where);
+    ? `Only at ${observed[0].shop.name}`
+    : `Usually ${observed[0].shop.name}`;
+  return withClauses(bought, where);
 }

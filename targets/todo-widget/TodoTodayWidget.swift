@@ -209,7 +209,7 @@ struct TaskRowView: View {
             // Truncation takes the event's name before the task's own.
             (Text(task.title)
                 .foregroundColor(isDone ? palette.textTertiary : palette.text)
-                + Text(task.eventTitle.map { " · " + $0 } ?? "")
+                + Text(task.eventTitle.map { " (" + $0 + ")" } ?? "")
                 .foregroundColor(palette.textTertiary))
                 .font(.system(size: 12))
                 .strikethrough(isDone)
@@ -445,7 +445,7 @@ struct TodoTodayWidgetEntryView: View {
                 .lineLimit(1)
             // The task title before the agenda summary, deliberately: a
             // rectangular accessory is 172pt wide and something has to
-            // truncate. "4 due · 2 carried over · 1 deadline" losing its tail
+            // truncate. "4 due, 2 carried over, and 1 deadline" losing its tail
             // costs a number the headline above already implies; a task title
             // losing its tail costs the only actionable thing on the widget.
             if let first = tasks.first {
@@ -477,7 +477,7 @@ struct TodoTodayWidgetEntryView: View {
         return remaining == 0 ? "All clear" : taskCountLabel(remaining)
     }
 
-    /// "3 due · 1 carried over · 2 deadlines", or nothing worth a line.
+    /// "3 due, 1 carried over, and 2 deadlines", or nothing worth a line.
     /// Mirrors agendaBody in src/utils/dailyAgenda.ts, including its refusal to
     /// say anything at all when every count is zero.
     private func agendaLine(_ agenda: WidgetAgenda) -> String? {
@@ -487,7 +487,10 @@ struct TodoTodayWidgetEntryView: View {
         if agenda.deadlines > 0 {
             parts.append("\(agenda.deadlines) deadline\(agenda.deadlines == 1 ? "" : "s")")
         }
-        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+        guard let last = parts.last else { return nil }
+        let rest = parts.dropLast()
+        if rest.isEmpty { return last }
+        return rest.count == 1 ? "\(rest[0]) and \(last)" : "\(rest.joined(separator: ", ")), and \(last)"
     }
 
     private var gridView: some View {

@@ -102,7 +102,7 @@ export function CollapsibleField({
           activeOpacity={interaction.activeOpacity}
           accessibilityRole="button"
           accessibilityState={{ expanded }}
-          accessibilityLabel={`${label}${summary ? `: ${summary}` : ''}`}
+          accessibilityLabel={`${label}${summary ? `: ${summary.replace(/\n/g, ', ')}` : ''}`}
         >
           <Ionicons name={icon as never} size={18} color={iconColor} />
           <View style={showHint ? styles.iconContentShrink : styles.iconContent}>
@@ -112,7 +112,7 @@ export function CollapsibleField({
           <View style={[styles.iconValueRow, !!shown && styles.iconValueShown]}>
             {right}
             {!!shown && (
-              <Text style={[styles.summary, !summary && styles.summaryEmpty]} numberOfLines={1}>
+              <Text style={[styles.summary, !summary && styles.summaryEmpty]} numberOfLines={lineCount(shown)}>
                 {shown}
               </Text>
             )}
@@ -154,13 +154,13 @@ export function CollapsibleField({
         activeOpacity={interaction.activeOpacity}
         accessibilityRole="button"
         accessibilityState={{ expanded }}
-        accessibilityLabel={`${label}${summary ? `: ${summary}` : ''}`}
+        accessibilityLabel={`${label}${summary ? `: ${summary.replace(/\n/g, ', ')}` : ''}`}
       >
         <Text style={styles.label}>{label}</Text>
         <View style={styles.spacer} />
         {right}
         {!expanded && (
-          <Text style={[styles.summary, !summary && styles.summaryEmpty]} numberOfLines={1}>
+          <Text style={[styles.summary, !summary && styles.summaryEmpty]} numberOfLines={lineCount(summary)}>
             {summary || emptyText}
           </Text>
         )}
@@ -175,6 +175,9 @@ export function CollapsibleField({
     </View>
   );
 }
+
+/** A summary of several facts holds one per line, and each is shown. */
+const lineCount = (summary?: string): number => summary?.split('\n').length ?? 1;
 
 const makeStyles = (colors: Colors) => StyleSheet.create({
   section: { paddingHorizontal: spacing.md, paddingVertical: spacing.md },

@@ -13,6 +13,7 @@ import { SwipeActionButtons } from './SwipeActionButtons';
 import { usePaintSelectionRow } from './PaintSelection';
 import { useFabIntentSelector, type FabIntentChannel } from './FabDropZones';
 import { HoverTouchable } from './HoverTouchable';
+import { FactRow } from './FactLines';
 
 interface Props {
   entry: MealPlanEntry;
@@ -240,16 +241,21 @@ export function MealSlotRow({
       </View>
       <View style={styles.info}>
         <Text style={styles.title} numberOfLines={2}>{title}</Text>
-        {/* Appended to the caption rather than given a pill of its own: the row
-            is already dense, and how big a batch it is ranks with the slot it
-            sits in, not with the dish's name. */}
-        <Text style={styles.slot} numberOfLines={2}>
-          {[slotLabel(entry.slot), scaleLabel].filter(Boolean).join(' · ')}
-          {!!choices && <Text style={styles.choices}> · {choices}</Text>}
-          {!!loggedText && <Text style={styles.logged}> · {loggedText}</Text>}
-          {skipped && <Text style={styles.choices}> · Skipped</Text>}
-          {!!busyText && <Text style={styles.busy}> · {busyText}</Text>}
-        </Text>
+        {/* The batch size is in the caption rather than a pill of its own: the
+            row is already dense, and how big a batch it is ranks with the slot
+            it sits in, not with the dish's name. */}
+        <FactRow
+          style={styles.slot}
+          numberOfLines={2}
+          facts={[
+            slotLabel(entry.slot),
+            ...(scaleLabel ? [scaleLabel] : []),
+            ...(choices ? [{ text: choices, style: styles.choices }] : []),
+            ...(loggedText ? [{ text: loggedText, style: styles.logged }] : []),
+            ...(skipped ? [{ text: 'Skipped', style: styles.choices }] : []),
+            ...(busyText ? [{ text: busyText, style: styles.busy }] : []),
+          ]}
+        />
       </View>
       {/*
         The cooked control, moved out of the icon tile's corner and into the
@@ -324,7 +330,7 @@ export function MealSlotRow({
  *
  * **A release over the slot it already sits in says so**, rather than naming
  * that slot as though something were about to happen: `moveEntry` no-ops on it,
- * and a card promising "Thursday · Dinner" for a drop that writes nothing is the
+ * and a card promising "Thursday, Dinner" for a drop that writes nothing is the
  * one state where the caption would be lying about the outcome. It's also the
  * state a drag passes through on its way out of its own day, so it has to read
  * as "nothing yet" rather than as a target.
@@ -352,7 +358,7 @@ export function MealDragCard({
   const captionPrefix = useFabIntentSelector(channel, intent => {
     if (intent?.kind !== 'day') return slotLabel(entry.slot);
     if (intent.dayKey === entry.date && intent.slot === entry.slot) return 'Already here';
-    return `${intent.dayLabel} · `;
+    return `${intent.dayLabel}, `;
   });
   const captionSlot = useFabIntentSelector(channel, intent => {
     if (intent?.kind !== 'day') return null;
@@ -424,15 +430,15 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     fontWeight: fontWeight.medium,
   },
   slot: { ...fieldLabel(colors) },
-  // Nested in the slot caption rather than a third line: the row is already
+  // Beside the slot caption rather than on a third line: the row is already
   // two lines and this is a qualifier on the meal, not a fact of its own.
   choices: { color: colors.textTertiary, fontWeight: fontWeight.regular },
-  // Same nesting as `choices`, in the green the cooked tick already uses, so
+  // The same place as `choices`, in the green the cooked tick already uses, so
   // the two facts the row reports about a meal having happened read as the
   // same kind of fact. Semibold rather than regular because unlike a choice
   // this is a state and not a qualifier.
   logged: { color: colors.greenText, fontWeight: fontWeight.semibold },
-  // The same nesting again, in orange: something to look at before the
+  // The same place again, in orange: something to look at before the
   // evening, which neither the grey of a qualifier nor the green of a meal
   // that happened would say.
   busy: { color: colors.orangeText, fontWeight: fontWeight.semibold },

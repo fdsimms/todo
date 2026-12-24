@@ -3,6 +3,7 @@ import { parseQuantity, rationalToNumber, unitKey } from './quantity';
 import { scaleQuantity } from './recipeScale';
 import { unitFactor } from './unitConvert';
 import { probablyHaveReason } from './grocerySuggest';
+import { factLines } from './factLines';
 
 /**
  * Substitutes — the read side of the item-to-item links.
@@ -111,30 +112,32 @@ const NAME_LIMIT = 2;
  * swap, stated as what it does rather than as the setting's name, since it's
  * the one part here that changes what a recipe shops for. The caveats follow.
  *
- * Null when there's nothing to qualify — a bare link with no note, ratio,
+ * Empty when there's nothing to qualify — a bare link with no note, ratio,
  * reverse row or standing flag is fully described by the name above it.
  */
 export function describeSubstituteLink(
   sub: Substitute,
   onHand: string | null = null
-): string | null {
+): string[] {
   const ratio = sub.link.ratioFrom && sub.link.ratioTo
     ? `${sub.link.ratioFrom} → ${sub.link.ratioTo}`
     : null;
-  const parts = [
-    onHand,
-    sub.link.standing ? 'always used instead' : null,
-    sub.link.either ? 'either one' : null,
-    ratio,
-    sub.link.note,
+  return [
+    ...factLines([
+      onHand,
+      sub.link.standing && 'always used instead',
+      sub.link.either && 'either one',
+      ratio,
+    ]),
+    // The note keeps the case it was typed in.
+    ...(sub.link.note ? [sub.link.note] : []),
     // Either one is both ways by construction, so saying so twice is noise.
-    sub.isMutual && !sub.link.either ? 'both ways' : null,
-  ].filter(Boolean);
-  return parts.length > 0 ? parts.join(' · ') : null;
+    ...(sub.isMutual && !sub.link.either ? ['Both ways'] : []),
+  ];
 }
 
 /**
- * "Margarine" · "Margarine, ghee" · "3 substitutes".
+ * "Margarine", "Margarine, ghee" or "3 substitutes".
  *
  * One helper because more than one surface has to name a substitute in a
  * sentence, and a second phrasing is a second thing to keep true. Same call

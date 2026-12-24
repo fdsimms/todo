@@ -770,7 +770,7 @@ export function TaskGroupEditor({ visible, group: liveGroup, isNew, onClose, pro
               )}
               <Text style={styles.subtaskProgress}>
                 {members.length}
-                {dueToday.length > 0 ? ` · ${doneToday}/${dueToday.length} today` : ''}
+                {dueToday.length > 0 ? ` (${doneToday}/${dueToday.length} today)` : ''}
               </Text>
             </View>
           </View>

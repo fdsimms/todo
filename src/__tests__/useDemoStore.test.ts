@@ -1110,7 +1110,7 @@ describe('demo mode', () => {
     expect(ahead.length).toBeGreaterThan(0);
     // And one of them can say how much, rather than only shading a cell —
     // the sentence needs rows that carry an estimate between them.
-    expect(ahead.some(l => describeDayLoad(l) !== '')).toBe(true);
+    expect(ahead.some(l => describeDayLoad(l).length > 0)).toBe(true);
 
     useDemoStore.getState().exitDemoMode();
   });
@@ -1130,7 +1130,7 @@ describe('demo mode', () => {
     expect(la.totals.taskCount).toBeGreaterThan(0);
     expect(la.totals.minutes).toBeGreaterThan(0);
     expect(describeLookAheadLead(la)).toContain('land');
-    expect(describeLookAheadLoad(la)).not.toBe('');
+    expect(describeLookAheadLoad(la)).not.toEqual([]);
     // Recurrences project into it, so the day captions have a reason to exist.
     expect(la.totals.projected).toBeGreaterThan(0);
 
@@ -3353,7 +3353,7 @@ describe('demo seed — people', () => {
     const eatenOut = seededFood().filter(e => !e.itemId && !e.recipeId && !e.sourcePanel);
     expect(eatenOut.length).toBeGreaterThan(0);
     expect(eatenOut[0].nutrition.source).toBe('estimated');
-    expect(describeFoodLogEntry(eatenOut[0])).toContain('estimated');
+    expect(describeFoodLogEntry(eatenOut[0])).toContain('Estimated');
     // Absent stays absent: a short list is the ordinary case, not a thin seed.
     expect(eatenOut[0].nutrition.amounts.fiberG).toBeUndefined();
     // And it is the row "Change amount" is offered on (#2914), standing at
@@ -4398,7 +4398,7 @@ describe('demo seed — groceries, recipes, meals and the fridge', () => {
     const ricePrices = shopPricesFor(rice.id, itemShops, shops);
     expect(ricePrices.map(p => p.quantity)).toEqual(['1 lb', '5 lb']);
     expect(cheapestShopFor(rice.id, itemShops, shops)?.shop.name).toBe('Costco');
-    expect(describeShopPrices(ricePrices, '$', 'x')).toContain('≈$1.60/lb');
+    expect(describeShopPrices(ricePrices, '$', 'x').join('\n')).toContain('≈$1.60/lb');
 
     // The run this feeds: Rice's last (Trader Joe's) price reads as more than
     // usual once its own cheaper Costco price is in the mix, which is exactly
@@ -4585,7 +4585,7 @@ describe('demo seed — groceries, recipes, meals and the fridge', () => {
       const marker = tripMarkerFor(tortillas, itemShops, shops, trip, itemSubs, items)!;
       expect(marker.kind).toBe('unavailable');
       expect(marker.substitute?.id).toBe(cornTortillas.id);
-      expect(describeTripMarker(marker)).toBe('Not here · or Corn tortillas');
+      expect(describeTripMarker(marker)).toBe('Not here, try Corn tortillas');
 
       // Tapping the caption is a real swap: the substitute lands on the list
       // carrying Tortillas off it.
@@ -5195,7 +5195,7 @@ describe('demo seed — groceries, recipes, meals and the fridge', () => {
     const todayKey = dayKeyOf(getCurrentDayStart());
 
     // The meal plan's half of the join: a planned night whose slot has food in
-    // it, so its row carries "Logged · N cal" rather than looking untouched.
+    // it, so its row carries "Logged N cal" rather than looking untouched.
     // The link is the slot, not `mealPlanEntryId` — nothing in the seed logs
     // through a meal's own offer, which is exactly the gap this closes.
     const tacoNight = entries.find(e => e.title === 'Chicken tacos');
@@ -6018,7 +6018,7 @@ describe('demo seed — groceries, recipes, meals and the fridge', () => {
     expect(counts.plannedCooked).toBeGreaterThan(0);
     expect(counts.plannedCooked).toBeLessThan(counts.planned);
     expect(counts.daysCooked).toBeGreaterThan(0);
-    // Both endings, so the row reads "n eaten · n thrown out" rather than half of it.
+    // Both endings, so the row reads "n eaten" and "n thrown out" rather than half of it.
     expect(history.eaten).toBeGreaterThan(0);
     expect(history.tossed).toBeGreaterThan(0);
     // And a leaderboard that actually ranks rather than a single row.

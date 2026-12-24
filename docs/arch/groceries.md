@@ -131,7 +131,7 @@ list, which meant every feature recording a fact had to remember to promote its 
 `sourceRecipeId` is one credit and goes null when a second recipe wants the row, so the per-recipe
 amounts live in `GroceryItem.recipeSources` (`src/utils/recipeSources.ts`). The row says it one of
 two ways, picked by `recipeLedgerFor`: amounts that can't be added (`mergeQuantities` would join
-them with " · ") are drawn one per recipe, each pill with its recipe under it; amounts that add up
+them with `MERGE_SEPARATOR`) are drawn one per recipe, each pill with its recipe under it; amounts that add up
 keep the one pill and the caption reads "For N recipes", with the names and links in the item
 sheet. It is meaningful only while `quantityFromRecipe` is true, which is why it never needs
 clearing at the sites that end a shop: they already clear that flag.
@@ -285,7 +285,7 @@ times over, and the restraint that keeps it from becoming one is a single rule:
   it the *other* packet, which nothing but the item's own purchase reading covers. So
   `pantryEntries` still returns the item's own row plus a row per box, and `kitchenInventory`
   folds them into one (`mergeItemRows`): the item's name, the named boxes in the bright weight
-  ahead of the caption ("Oatly Barista · …"), the soonest use-by day, and every folded row's reason,
+  ahead of the caption ("Oatly Barista"), the soonest use-by day, and every folded row's reason,
   so a frozen or opened box still reads as such. Two rows for one food read as a bug. Where a box is
   the *only* thing answering for the item (no row of the item's own, one box), it stays the one row
   and keeps its box-specific actions. **A frozen portion is not folded**: it is stock in another
@@ -355,7 +355,7 @@ Three exclusions: the preferred box (which the caption just refused), anything r
 anything this store is *also* on record as lacking. **The `avoid` exclusion is the one place a
 rating filters rather than sorts**, and the reason is that this is the app recommending rather
 than listing: "try the one you told me you hated" is the app not having read its own record. The
-caption trades the wanted product's name for the alternative (`Yours isn’t here · try Nancy’s
+caption trades the wanted product's name for the alternative (`Yours isn’t here, try Nancy’s
 whole milk`) because the row is one line and naming both cuts off the half that says what to do —
 the same trade the `unavailable` branch makes when a substitute joins it. It is deliberately not
 that branch's "Not here": the store has the item, just not your box, and collapsing the two
@@ -375,7 +375,7 @@ of one unbranded pack could not be told apart. Leftovers already had the answer 
 unnamed box stamped frozen now, with nothing else claimed about it. The item itself is not touched,
 so its `frozenAt` stays clear, its clock keeps running and its use-up task stays (`wantsUseUpTask`
 only reads the item). The pantry shows two rows for one food: the item in its aisle, counting down,
-and "Portion · in the freezer · Frozen Sep 28" under the freezer. It lives in the item sheet's
+and "Portion", "In the freezer" and "Frozen Sep 28" under the freezer. It lives in the item sheet's
 Pantry field, which the Pantry row already opens straight into, rather than as a second control on
 the row: a swipe or a second button there is the check-in gesture this section rules out.
 
@@ -583,7 +583,7 @@ tombstone per shop. This table is bounded by (items × stores you actually shop 
   before this shipped, and any trip finished without naming a store, bump the item and write no
   link. So the item's count is the total and the per-store ones are partial: **never sum links to
   get a total, and never render "6 of 7 trips"**. `describeShops()` owns the wording so no caller
-  re-derives it — "Bought 7 times · usually Costco" is true whether or not 6+1 happens to be 7.
+  re-derives it — "Bought 7 times" and "Usually Costco" are true whether or not 6+1 happens to be 7.
 - **A store can be told it doesn't have something** (`ItemShopLink.unavailableAt`), and that's the
   only negative in the feature. An *absent* link means "never seen here", which is ignorance; a
   stamped one means the user looked and it wasn't there, which is an answer — so it's a third link
@@ -1666,7 +1666,7 @@ plumbing through the recipes JSON blob.
   difference between the funnel and an answer.
 - **"Use instead" is the one action on those rows, and it's opt-in per host.** It applies
   `swapForSubstitute` to the list row — which until then was reachable only by tapping the
-  "Not at Safeway · or margarine" caption, so it needed an active trip at a shop marked as
+  "Not here, try Margarine" caption, so it needed an active trip at a shop marked as
   not stocking the item, and was simply unavailable to someone who just found the shelf
   empty. It renders only where the host passed `onSwap` (`GroceryScreen`), because the
   same sheet opens from the item sheet and both recipe sheets over items that aren't on a

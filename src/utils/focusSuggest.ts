@@ -418,7 +418,7 @@ export function focusReason(task: Task, listed: readonly Task[], ctx: FocusConte
   // No "Estimated 45m" term, though the estimate is very much part of the
   // score (see `estimateScore`): the row prints the minutes the plan is
   // charging the task in its own slot beside this reason, so naming them here
-  // too spent the line on "Estimated 45m · 45m". Same division `pinReason` and
+  // too spent the line on "Estimated 45m" and "45m". Same division `pinReason` and
   // `SuggestedPinsSheet` already draw — the reason says why, the duration says
   // how long.
 

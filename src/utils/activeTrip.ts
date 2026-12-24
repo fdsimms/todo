@@ -5,6 +5,7 @@ import { logicalDayStart } from './clockTime';
 import { exclusiveShopFor, isOutOfRange, isUnavailable, lacksWantedProduct, primaryShopFor } from './groceryShops';
 import { describePreferredProduct, describeProduct, productsForItem } from './groceryProduct';
 import { substitutesFor } from './itemSubs';
+import { capitalize } from './capitalize';
 
 /**
  * The trip you are on right now — "I'm at this store".
@@ -351,13 +352,11 @@ export function describeTripMarker(marker: TripMarker): string {
       //
       // Drops the shop's name once a substitute joins the clause, same
       // reasoning `withoutProduct` already runs on below: you're standing in
-      // it, so naming it is the one fact on the row you don't need — and
-      // "Not at Trader Joe's · or margarine" was two facts stapled into one
-      // line before the swap could even happen. "Not here" names the same
-      // shop with a third the words, leaving room for the one that matters:
-      // what to grab instead.
+      // it, so naming it is the one fact on the row you don't need. "Not here"
+      // names the same shop with a third the words, leaving room for the one
+      // that matters: what to grab instead.
       return marker.substitute
-        ? `Not here · or ${marker.substitute.name}`
+        ? `Not here, try ${marker.substitute.name}`
         : `Not at ${marker.shop.name}`;
     // Names the product rather than the store: you're standing in the store, so
     // its name is the one fact on the row you don't need. It deliberately
@@ -382,7 +381,7 @@ export function describeTripMarker(marker: TripMarker): string {
     // and not their version of it.
     case 'withoutProduct':
       return marker.alternativeProduct
-        ? `Yours isn’t here · try ${marker.alternativeProduct}`
+        ? `Yours isn’t here, try ${marker.alternativeProduct}`
         : `No ${marker.wantedProduct} here`;
     // Names the store rather than the aisle it doesn't sell. "Not at CVS"
     // answers the question the row raises; "CVS doesn't sell Frozen" answers a
@@ -397,7 +396,7 @@ export function describeTripMarker(marker: TripMarker): string {
       // name is the one fact on the row you don't need, because you're standing
       // in it.
       return marker.substitute
-        ? `Not here · or ${marker.substitute.name}`
+        ? `Not here, try ${marker.substitute.name}`
         : `Not at ${marker.shop.name}`;
     case 'only':
       return `Only at ${marker.shop.name}`;
@@ -412,20 +411,23 @@ export function describeTripMarker(marker: TripMarker): string {
  *
  * The group's header names the store you're in, so the caption leaves that out
  * and says what a row away from its aisle can't: which aisle it belongs to,
- * which other store is on record as having it, and what to grab instead.
- * Three parts at most, each dropped when the app has nothing on record for it,
- * so a row with none of them says nothing at all (the module's silence rule).
+ * which other store is on record as having it, and what to grab instead
+ * ("Dairy: try Costco, or get margarine"). Each part is dropped when the app has
+ * nothing on record for it, so a row with none of them says nothing at all (the
+ * module's silence rule).
  * Empty for every other kind of marker, and a substitute this store also can't
  * sell has already been dropped before it gets here.
  */
 export function describeGroupedUnavailable(marker: TripMarker, aisle?: string): string {
   if (marker.kind !== 'unavailable' && marker.kind !== 'outOfRange') return '';
-  const parts: string[] = [];
-  if (aisle) parts.push(aisle);
-  if (marker.elsewhere) parts.push(`Try ${marker.elsewhere.name}`);
-  if (marker.substitute) parts.push(`or ${marker.substitute.name}`);
+  const advice = marker.elsewhere && marker.substitute
+    ? `try ${marker.elsewhere.name}, or get ${marker.substitute.name}`
+    : marker.elsewhere || marker.substitute
+      ? `try ${(marker.elsewhere ?? marker.substitute)!.name}`
+      : '';
   // An aisle alone isn't something worth a caption.
-  return parts.length > (aisle ? 1 : 0) ? parts.join(' \u00b7 ') : '';
+  if (!advice) return '';
+  return aisle ? `${aisle}: ${advice}` : capitalize(advice);
 }
 
 /**

@@ -2259,7 +2259,7 @@ const TaskItemRow = React.memo(function TaskItem({
   // row rendered in Later's Today section, where a partial target ("5/12
   // cups") would otherwise say nothing about when it comes back. Each tap
   // moves it later, being one more logged.
-  // When the next unit falls due, as the row's "· next at …" tail. A weekly
+  // When the next unit falls due, as "Next at …" beside the count. A weekly
   // target's next unit is usually days away rather than hours, and a bare
   // "next at 14:30" on one reads as *today* at 14:30 — the one thing it isn't.
   // So a due instant on another day is named by its day instead; one that
@@ -4008,17 +4008,16 @@ const TaskItemRow = React.memo(function TaskItem({
       {isQuota && (
         <View style={styles.metaChip}>
           <Ionicons name="speedometer-outline" size={iconSize.xs} color={colors.accent} />
-          {/* The count rolls as a unit lands; the rest stays put and is
-              what gives way if the chip runs out of room. */}
+          {/* The count rolls as a unit lands. */}
           <AnimatedNumber
             text={quotaProgress}
             value={quotaLogged}
             style={[styles.quotaLabel, rotationTight && styles.rotationTight]}
           />
-          {quotaReturnAt ? (
-            <Text style={[styles.quotaLabel, styles.quotaReturn]} numberOfLines={1}>{`· next ${quotaReturnAt}`}</Text>
-          ) : null}
         </View>
+      )}
+      {isQuota && !!quotaReturnAt && (
+        <Text style={styles.quotaLabel} numberOfLines={1}>{`Next ${quotaReturnAt}`}</Text>
       )}
       {rotationPlanned !== null && (
         <HoverTouchable
@@ -4152,7 +4151,7 @@ const TaskItemRow = React.memo(function TaskItem({
               piece is no help if it takes a tap to find out. */}
           {liveSegment && !timerReady && (
             <Text style={styles.countdownSegment} numberOfLines={1}>
-              · {liveSegment.title}
+              {liveSegment.title}
             </Text>
           )}
         </View>
@@ -5178,7 +5177,7 @@ const TaskItemRow = React.memo(function TaskItem({
               <Ionicons name="sparkles-outline" size={iconSize.xs} color={colors.accent} />
               {/* No "tap to set" hint beside this, deliberately. The two
                   together overflow a 390pt row on any real recurrence label
-                  ("Every Mon, Wed & Fri · reminder"), and what gets truncated
+                  ("Every Mon, Wed & Fri with a reminder"), and what gets truncated
                   is the schedule — the one thing the user has to be able to
                   read before agreeing to it. The tinted pill and the × next to
                   it already read as an offer with two answers; the wording
@@ -5735,19 +5734,13 @@ const TaskItemRow = React.memo(function TaskItem({
                   <Ionicons name="repeat" size={12} color={colors.textSecondary} />
                   <Text style={styles.expandMeta}>{describeTaskRecurrence(task)}</Text>
                   {hoursUnlockTime && (
-                    <>
-                      <Text style={styles.expandMeta}> · </Text>
-                      <Text style={styles.expandMeta}>Unlocks {hoursUnlockTime}</Text>
-                    </>
+                    <Text style={[styles.expandMeta, styles.nextFact]}>Unlocks {hoursUnlockTime}</Text>
                   )}
                   {shownStreak > 0 && (
-                    <>
-                      <Text style={styles.expandMeta}> · </Text>
-                      <View style={styles.streakBadge}>
-                        <Ionicons name="flame" size={12} color={streakColor} />
-                        <Text style={styles.expandMeta}>{shownStreak}</Text>
-                      </View>
-                    </>
+                    <View style={[styles.streakBadge, styles.nextFact]}>
+                      <Ionicons name="flame" size={12} color={streakColor} />
+                      <Text style={styles.expandMeta}>{shownStreak}</Text>
+                    </View>
                   )}
                 </View>
               )}
@@ -5775,11 +5768,11 @@ const TaskItemRow = React.memo(function TaskItem({
                   <Ionicons name="git-commit" size={12} color={colors.textSecondary} />
                   {chainStepsExpanded ? (
                     <Text style={styles.expandMeta}>
-                      {chainName ? `${chainName} · ` : ''}Chain · {chainStepPreview.total} steps
+                      {chainName || 'Chain'}: {chainStepPreview.total} steps
                     </Text>
                   ) : (
                     <Text style={styles.expandMeta} numberOfLines={1}>
-                      {chainName ? `${chainName} · ` : ''}Chain {chainStepPreview.currentIdx + 1}/{chainStepPreview.total}:{' '}
+                      {chainName || 'Chain'} {chainStepPreview.currentIdx + 1}/{chainStepPreview.total}:{' '}
                       <Text style={styles.expandMetaActive}>On: {chainStepPreview.currentTitle}</Text>
                       {chainStepPreview.nextTitle ? ` → Next: ${chainStepPreview.nextTitle}` : ''}
                     </Text>
@@ -5836,9 +5829,10 @@ const TaskItemRow = React.memo(function TaskItem({
                     calendarReviewEvents.map(event => (
                       <View key={event.id} style={styles.calendarReviewEventRow}>
                         <Ionicons name="calendar-outline" size={12} color={colors.textSecondary} />
-                        <Text style={[styles.expandMeta, styles.calendarReviewEventTitle]} numberOfLines={1}>
+                        <Text style={styles.expandMeta}>
                           {event.allDay ? 'All day' : formatTimeOfDay(new Date(event.start))}
-                          {' · '}
+                        </Text>
+                        <Text style={[styles.expandMeta, styles.nextFact, styles.calendarReviewEventTitle]} numberOfLines={1}>
                           {event.title || 'Event'}
                         </Text>
                       </View>
@@ -5878,7 +5872,7 @@ const TaskItemRow = React.memo(function TaskItem({
                     />
                     <Text style={styles.expandMeta}>
                       {timerReady
-                        ? `${isQuota ? 'Ready to log' : 'Ready to complete'} · ${formatDuration(task.timedMinutes!)} done`
+                        ? `${isQuota ? 'Ready to log' : 'Ready to complete'}: ${formatDuration(task.timedMinutes!)} done`
                         : `${formatStopwatch(remainingSeconds)} left of ${formatDuration(task.timedMinutes!)}`}
                     </Text>
                   </View>
@@ -5908,7 +5902,7 @@ const TaskItemRow = React.memo(function TaskItem({
                       {healthLabel === null
                         ? 'Nothing recorded in Apple Health for today yet'
                         : healthReady
-                          ? `Ready to complete · ${healthLabel}`
+                          ? `Ready to complete: ${healthLabel}`
                           : healthLabel}
                     </Text>
                   </View>
@@ -5928,7 +5922,7 @@ const TaskItemRow = React.memo(function TaskItem({
                   <Ionicons name="timer-outline" size={12} color={colors.textSecondary} />
                   {editingTimed ? (
                     <>
-                      <Text style={styles.expandMeta}>Timed ·</Text>
+                      <Text style={styles.expandMeta}>Timed:</Text>
                       <StepMinutes
                         value={timedDraft}
                         label={task.title}
@@ -5986,7 +5980,7 @@ const TaskItemRow = React.memo(function TaskItem({
                       accessibilityLabel={`Time spent on ${task.title}: ${formatDuration(task.actualMinutes)}. Tap to correct.`}
                     >
                       <Text style={styles.expandMeta}>
-                        Timed · {formatDuration(task.actualMinutes)}
+                        Timed: {formatDuration(task.actualMinutes)}
                       </Text>
                     </TouchableOpacity>
                   )}
@@ -7350,7 +7344,6 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     lineHeight: lineHeight.smd,
     fontWeight: fontWeight.medium,
   },
-  quotaReturn: { flexShrink: 1 },
   // Worn by the count once what's outstanding no longer fits in the days left —
   // see rotationOverCommitted, which is deliberately a harder test than "behind".
   rotationTight: { color: colors.orangeText },
@@ -7610,6 +7603,8 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     flex: 1,
     lineHeight: lineHeight.xs,
   },
+  // A second fact on the row, set off from the first by the gap alone.
+  nextFact: { marginLeft: spacing.xs },
   calendarReviewEventRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -7770,6 +7765,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   // Trails the countdown in the chip, so the number stays the thing the eye
   // lands on and a long subtask title truncates instead of pushing it out.
   countdownSegment: {
+    marginLeft: spacing.xs,
     color: colors.textSecondary,
     fontSize: font.smd,
     lineHeight: lineHeight.smd,

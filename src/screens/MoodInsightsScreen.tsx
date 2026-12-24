@@ -42,7 +42,7 @@ import { EmptyState } from '../components/EmptyState';
 import { WideScroll } from '../components/WideScroll';
 import { InlineAction } from '../components/InlineAction';
 import { animateLayout } from '../utils/layoutAnimation';
-import { joinAnd } from '../utils/workoutProgression';
+import { joinAnd } from '../utils/joinWords';
 import { USAGE_STEP_MINUTES, usageHoursLabel } from '../utils/screenTimeUsage';
 import { ContrastBars } from '../components/ContrastBars';
 import { capitalize } from '../utils/capitalize';

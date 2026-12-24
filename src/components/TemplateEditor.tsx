@@ -40,6 +40,7 @@ import { Toggle } from './Toggle';
 import { HelpText } from './HelpText';
 import { BUTTON_LABEL } from '../copy/shared';
 import { HoverTouchable } from './HoverTouchable';
+import { FactLines } from './FactLines';
 
 interface Props {
   visible: boolean;
@@ -494,7 +495,7 @@ export function TemplateEditor({ visible, template: liveTemplate, onClose }: Pro
           >
             <View style={styles.questionText}>
               <Text style={styles.questionTitle} numberOfLines={1}>{questionLabel(question)}</Text>
-              <Text style={styles.questionSub} numberOfLines={1}>{describeQuestion(question)}</Text>
+              <FactLines style={styles.questionSub} facts={describeQuestion(question)} />
             </View>
             <Ionicons name="chevron-forward" size={14} color={colors.textTertiary} />
           </TouchableOpacity>

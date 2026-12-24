@@ -63,6 +63,8 @@ import type { Task } from '../types';
 import { useSheetMotion } from '../hooks/useSheetMotion';
 import { overlayDock } from '../utils/frameWidth';
 import { HoverTouchable } from './HoverTouchable';
+import { FactLines, FactRow } from './FactLines';
+import { factLines } from '../utils/factLines';
 
 interface Props {
   visible: boolean;
@@ -333,28 +335,24 @@ export function LookAheadSheet({ visible, onClose, tripProjectId = null }: Props
     );
   };
 
-  const renderTaskRow = (task: Task, meta: string, tint?: 'red' | 'orange') => (
+  const renderTaskRow = (task: Task, meta: string | string[], tint?: 'red' | 'orange') => (
     <View key={task.id} style={styles.taskRow}>
       <View style={styles.checkbox} />
       <View style={styles.taskContent}>
         <Text style={styles.taskTitle} numberOfLines={1}>{task.title}</Text>
-        {meta ? (
-          <Text
-            style={[
-              styles.taskMeta,
-              tint === 'red' && styles.taskMetaRed,
-              tint === 'orange' && styles.taskMetaOrange,
-            ]}
-            numberOfLines={1}
-          >
-            {meta}
-          </Text>
-        ) : null}
+        <FactLines
+          style={[
+            styles.taskMeta,
+            tint === 'red' && styles.taskMetaRed,
+            tint === 'orange' && styles.taskMetaOrange,
+          ]}
+          facts={factLines([meta].flat())}
+        />
       </View>
     </View>
   );
 
-  const loadLine = describeLookAheadLoad(la);
+  const loadFacts = describeLookAheadLoad(la);
   const eventsLine = describeLookAheadEvents(la);
   const crowding = describeCrowding(la);
   const maxWeight = Math.max(1, ...la.days.map(d => d.load.rankedMinutes));
@@ -427,7 +425,7 @@ export function LookAheadSheet({ visible, onClose, tripProjectId = null }: Props
 
       <View style={styles.summaryCard}>
         <Text style={styles.lead}>{describeLookAheadLead(la)}</Text>
-        {loadLine ? <Text style={styles.sub}>{loadLine}</Text> : null}
+        <FactLines style={styles.sub} numberOfLines={2} facts={loadFacts} />
         {eventsLine ? <Text style={styles.sub}>{eventsLine}</Text> : null}
 
         {/* Bar heights come off `rankedMinutes`, which folds in a stand-in for
@@ -502,7 +500,7 @@ export function LookAheadSheet({ visible, onClose, tripProjectId = null }: Props
             la.tight.map(t =>
               renderTaskRow(
                 t.task,
-                `${formatDeadlineDate(t.task.deadline as string, dayResetTime)} · ${formatDuration(t.minutes)} · the days before it are already full`,
+                [`${formatDeadlineDate(t.task.deadline as string, dayResetTime)}, ${formatDuration(t.minutes)}`, 'The days before it are already full'],
                 'orange',
               ),
             ),
@@ -525,17 +523,15 @@ export function LookAheadSheet({ visible, onClose, tripProjectId = null }: Props
                     <Text style={styles.dayLabel}>
                       {formatGroupHeader(day.date.toISOString(), dayResetTime)}
                     </Text>
-                    {load ? (
-                      <Text
-                        style={[
-                          styles.dayValue,
-                          day.weight === 'busy' && styles.dayValueBusy,
-                          day.weight === 'full' && styles.dayValueFull,
-                        ]}
-                      >
-                        {load}
-                      </Text>
-                    ) : null}
+                    <FactRow
+                      style={[
+                        styles.dayValue,
+                        day.weight === 'busy' && styles.dayValueBusy,
+                        day.weight === 'full' && styles.dayValueFull,
+                      ]}
+                      rowStyle={styles.dayValues}
+                      facts={load}
+                    />
                   </View>
                   {day.tasks.map(task => {
                     // estimatedMinutesFor, not task.estimatedMinutes: mid-chain
@@ -597,10 +593,7 @@ export function LookAheadSheet({ visible, onClose, tripProjectId = null }: Props
           <Text style={[styles.taskTitle, !checked && styles.taskTitleUnchecked]} numberOfLines={1}>
             {p.task.title}
           </Text>
-          <Text style={styles.taskMeta} numberOfLines={1}>
-            {dayLabel(p.destination)}
-            {p.blockerLabel ? ` · ${p.blockerLabel}` : ''}
-          </Text>
+          <FactLines style={styles.taskMeta} facts={factLines([dayLabel(p.destination), p.blockerLabel])} />
         </View>
         {p.minutes > 0 && <Text style={styles.taskMeta}>{formatDuration(p.minutes)}</Text>}
       </TouchableOpacity>
@@ -871,6 +864,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     paddingBottom: 7,
   },
   dayLabel: { ...sheetHead(colors) },
+  dayValues: { flexShrink: 1, justifyContent: 'flex-end' },
   dayValue: { color: colors.textTertiary, fontSize: font.xs },
   dayValueBusy: { color: colors.orangeText },
   dayValueFull: { color: colors.redText },

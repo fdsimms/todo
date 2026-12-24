@@ -5,7 +5,7 @@ import { figure, shortName } from './limitWarningTasks';
 import { goalNutrientKeys, targetStatus, type NutritionTargets } from './nutritionTargets';
 
 /**
- * An "Aim for" task per nutrient goal: "Aim for 120g protein · 80g so far".
+ * An "Aim for" task per nutrient goal: "Aim for 120g protein (80g so far)".
  *
  * The sibling of `limitWarningTasks.ts` for the targets that are a figure to
  * reach rather than a ceiling. **A one-off task for today, not a habit**: it is
@@ -80,10 +80,10 @@ export function goalTargetDayOf(sourceId: string | null | undefined): string | n
   return parts(sourceId)?.dayKey ?? null;
 }
 
-/** "Aim for 120g protein", then " · 80g so far" once anything logged today states it. */
+/** "Aim for 120g protein", then " (80g so far)" once anything logged today states it. */
 export function goalTargetTitle(reading: GoalReading): string {
   const base = `Aim for ${figure(reading.key, reading.target)} ${shortName(reading.key)}`;
-  return reading.total > 0 ? `${base} · ${figure(reading.key, reading.total)} so far` : base;
+  return reading.total > 0 ? `${base} (${figure(reading.key, reading.total)} so far)` : base;
 }
 
 /** "Today: 80 of 120g, 40g to go.", then where the figure comes from. */

@@ -17,7 +17,7 @@ import {
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useNavigation } from '@react-navigation/native';
 import { EmbeddedPaneContext } from './EmbeddedRoute';
-import { FactLines } from './FactLines';
+import { FactLines, FactRow } from './FactLines';
 import { AmountUnitField } from './AmountUnitField';
 import { ingredientAmountGroups } from '../utils/amountUnit';
 import { useShallow } from 'zustand/react/shallow';
@@ -486,9 +486,9 @@ export function RecipeIngredientSheet({ visible, recipeId, ingredient: liveIngre
   const defaultSplitName = defaultChoiceGroupLabel(alternatives ?? []);
   const splitGroupName = cleanChoiceGroup(splitNameDraft) ?? defaultSplitName;
 
-  const catalogSummary = catalogItem
+  const catalogFacts = catalogItem
     ? describeCatalogItem(catalogItem, itemSubs, groceryItems, itemProducts, new Date())
-    : null;
+    : [];
 
   // The standing swap that reaches this line, if there is one. Shown only when
   // there's a rule to opt out of — or when this line has already opted out, so
@@ -959,15 +959,13 @@ export function RecipeIngredientSheet({ visible, recipeId, ingredient: liveIngre
             activeOpacity={interaction.activeOpacity}
             onPress={() => { haptics.tap(); setEditingItemId(catalogItem.id); }}
             accessibilityRole="button"
-            accessibilityLabel={`${catalogItem.name}${catalogSummary ? `, ${catalogSummary}` : ''}`}
+            accessibilityLabel={`${[catalogItem.name, ...catalogFacts].join(', ')}`}
             accessibilityHint="Edits the grocery item: its brand, stores, pantry and substitutes"
           >
             <Ionicons name="cart-outline" size={iconSize.md} color={colors.accent} />
             <View style={styles.catalogBody}>
               <Text style={styles.catalogName} numberOfLines={1}>{catalogItem.name}</Text>
-              {!!catalogSummary && (
-                <Text style={styles.catalogMeta} numberOfLines={2}>{catalogSummary}</Text>
-              )}
+              <FactRow style={styles.catalogMeta} facts={catalogFacts} />
             </View>
             <Ionicons name="chevron-forward" size={14} color={colors.textTertiary} />
           </TouchableOpacity>

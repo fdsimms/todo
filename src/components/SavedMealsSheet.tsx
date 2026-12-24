@@ -15,6 +15,8 @@ import { SheetHeader } from './SheetHeader';
 import { SheetHeaderButton } from './SheetHeaderButton';
 import { BUTTON_LABEL } from '../copy/shared';
 import { HoverTouchable } from './HoverTouchable';
+import { FactRow } from './FactLines';
+import { factLines } from '../utils/factLines';
 
 interface Props {
   visible: boolean;
@@ -110,10 +112,10 @@ export function SavedMealsSheet({ visible, meals, onLog, onDelete, onReview, ove
                         accessibilityLabel={onReview ? `Change ${meal.name} before logging` : `Log ${meal.name}`}
                       >
                         <Text style={styles.name}>{meal.name}</Text>
-                        <Text style={styles.meta} numberOfLines={1}>
-                          {meal.items.length} {itemWord}
-                          {calories !== null ? ` · ${calories} cal` : ''}
-                        </Text>
+                        <FactRow
+                          style={styles.meta}
+                          facts={factLines([`${meal.items.length} ${itemWord}`, calories !== null && `${calories} cal`])}
+                        />
                       </TouchableOpacity>
                       {!!onReview && (
                         <InlineAction

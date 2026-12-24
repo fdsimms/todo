@@ -304,8 +304,8 @@ export function eventPickerSections(
 }
 
 /**
- * The line under an event's title in the picker: "Fri, Dec 4 · 7:00 PM",
- * "Sat, Dec 5 · All day", "Dec 12 to Dec 17 · All day". A multi-day event
+ * The line under an event's title in the picker: "Fri, Dec 4 at 7:00 PM",
+ * "All day Sat, Dec 5", "All day Dec 12 to Dec 17". A multi-day event
  * names its last day, read the way `anchorsForEvent` does (an all-day event's
  * end is the midnight after it).
  */
@@ -316,7 +316,7 @@ export function eventPickerWhen(event: Pick<BusyEvent, 'start' | 'end' | 'allDay
   const day = (d: Date, weekday: boolean) =>
     d.toLocaleDateString('en-US', weekday ? { weekday: 'short', month: 'short', day: 'numeric' } : { month: 'short', day: 'numeric' });
   if (dayKeyOf(start) !== dayKeyOf(end)) {
-    return `${day(start, false)} to ${day(end, false)}${event.allDay ? ' · All day' : ''}`;
+    return `${event.allDay ? 'All day ' : ''}${day(start, false)} to ${day(end, false)}`;
   }
-  return `${day(start, true)} · ${event.allDay ? 'All day' : formatTimeOfDay(start, use24Hour)}`;
+  return event.allDay ? `All day ${day(start, true)}` : `${day(start, true)} at ${formatTimeOfDay(start, use24Hour)}`;
 }

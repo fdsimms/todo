@@ -13,6 +13,8 @@ import {
 } from '../utils/searchActions';
 import { SYMPTOM_SEVERITIES } from '../utils/moodLog';
 import type { SearchActionReceipt } from '../utils/searchActionRun';
+import { FactRow } from './FactLines';
+import { capitalize } from '../utils/capitalize';
 
 const PANTRY_ANSWERS: { value: PantryAnswer; label: string }[] = [
   { value: 'out', label: 'Out of it' },
@@ -132,16 +134,13 @@ export function SearchActionRow({ action, description, describe, receipt, layout
       <View style={styles.content}>
         <Text style={styles.title} numberOfLines={list ? 2 : 1}>{description.title}</Text>
         {description.meta.length > 0 && (
-          <Text style={styles.meta} numberOfLines={1}>
-            {description.meta.map((part, i) => {
-              const warn = description.warn && i === description.meta.length - 1;
-              return (
-                <Text key={i} style={warn ? styles.metaWarn : undefined}>
-                  {i > 0 ? ' · ' : ''}{part}
-                </Text>
-              );
-            })}
-          </Text>
+          <FactRow
+            style={styles.meta}
+            facts={description.meta.map((part, i) => ({
+              text: capitalize(part),
+              style: description.warn && i === description.meta.length - 1 ? styles.metaWarn : undefined,
+            }))}
+          />
         )}
       </View>
     </>

@@ -452,7 +452,7 @@ const GENERATED_KEYWORDS: Record<GeneratedKind, string[]> = {
  * **`section` is the generator's own name, not the section header.** Nine rows
  * read "File them under" and four read "Show the task", so the group title is
  * what a result needs least and the generator is what it needs most: "File them
- * under · Birthday reminders" is answerable, nine identical rows are not. The
+ * under" over "Birthday reminders" is answerable, nine identical rows are not. The
  * toggle rows take the header instead, since their label already carries the
  * generator's name.
  */

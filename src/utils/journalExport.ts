@@ -65,7 +65,7 @@ export function journalExportMarkdown(
       ...(people.length > 0 ? [`About ${people.join(', ')}`] : []),
       ...((e.tags ?? []).length > 0 ? [`Tags: ${(e.tags ?? []).join(', ')}`] : []),
     ];
-    if (meta.length > 0) lines.push(`*${meta.join(' · ')}*`, '');
+    for (const fact of meta) lines.push(`*${fact}*`, '');
   }
   return lines.join('\n').replace(/\n+$/, '\n');
 }

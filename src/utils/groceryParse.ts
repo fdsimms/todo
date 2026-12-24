@@ -1085,7 +1085,7 @@ export function resolveGroceryTokens(
     prepAccepted,
     purpose,
     purposeAccepted,
-    note: noteParts.length > 0 ? noteParts.join(' · ') : null,
+    note: noteParts.length > 0 ? noteParts.join(', ') : null,
     name: purposeAccepted ? withoutPurpose : afterPrep,
   };
 }

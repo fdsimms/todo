@@ -328,7 +328,7 @@ export function ExperimentSheet({ visible, experiment, onClose }: Props) {
             <EditorRow
               icon="flag-outline"
               label="Ends"
-              value={openEnded ? 'When you stop it' : `${format(end, 'EEE, MMM d')} · ${describeLength(datedLength)}`}
+              value={openEnded ? 'When you stop it' : `${format(end, 'EEE, MMM d')} (${describeLength(datedLength)})`}
               onPress={() => { if (openEnded) return; haptics.tap(); setPicker('end'); }}
             />
           </>

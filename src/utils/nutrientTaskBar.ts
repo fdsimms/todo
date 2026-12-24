@@ -9,7 +9,7 @@ import { limitStatus, targetProgress, type NutritionTargets } from './nutritionT
  *
  * **A nutrient is one thing on Today, not a row and a task.** Both used to be
  * drawn for the same nutrient ("Protein 51 of 150g" and "Aim for 150g protein
- * · 51g so far"), so the task now carries the bar the row had and the row
+ * (51g so far)"), so the task now carries the bar the row had and the row
  * steps aside while its task is there, the rule meal rows already follow
  * (`hasCookTask`). A nutrient with no task keeps its plain row.
  *

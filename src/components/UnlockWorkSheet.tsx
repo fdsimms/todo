@@ -71,12 +71,12 @@ export function UnlockWorkSheet({ visible, onClose, unlock, world }: Props) {
         <ScrollView style={{ maxHeight: PICKER_SHEET_LIST_MAX_HEIGHT }}>
           {unlock && breakdown ? (
             <>
-              <Text style={styles.summary}>{`${unlock.sharePct}% needed · ${share}% done`}</Text>
+              <Text style={styles.summary}>{`${share}% done of ${unlock.sharePct}% needed`}</Text>
 
-              <Text style={styles.sectionLabel}>{`Still to do · ${breakdown.todoCoins} coins`}</Text>
+              <Text style={styles.sectionLabel}>{`Still to do: ${breakdown.todoCoins} coins`}</Text>
               {workRows(breakdown.todo, 'Nothing left that counts.', false)}
 
-              <Text style={styles.sectionLabel}>{`Done today · ${breakdown.doneCoins} coins`}</Text>
+              <Text style={styles.sectionLabel}>{`Done today: ${breakdown.doneCoins} coins`}</Text>
               {workRows(breakdown.done, 'Nothing has counted yet today.', true)}
 
               {breakdown.leftOut.length > 0 && (

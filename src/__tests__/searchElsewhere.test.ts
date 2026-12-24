@@ -145,7 +145,7 @@ describe('searchElsewhere', () => {
   it('finds a setting through the same index Settings searches, naming its group', () => {
     const settings = searchElsewhere(sources(), 'quiet hours').goTo.filter(r => r.kind === 'setting');
     expect(settings.length).toBeGreaterThan(0);
-    expect(describeElsewhere(settings[0]).cardMeta).toMatch(/^Setting in /);
+    expect(describeElsewhere(settings[0]).cardMeta[0]).toMatch(/^Setting in /);
   });
 
   it('puts screens ahead of settings in Go to', () => {
@@ -171,9 +171,9 @@ describe('searchElsewhere', () => {
     }), 'tomato').groceries;
     expect(found.map(r => r.key).sort()).toEqual(['grocery:g1', 'grocery:g2']);
     const tomatoes = found.find(r => r.key === 'grocery:g1')!;
-    expect(describeElsewhere(tomatoes).sectionMeta).toBe('On your list');
+    expect(describeElsewhere(tomatoes).sectionMeta).toEqual(['On your list']);
     const paste = found.find(r => r.key === 'grocery:g2')!;
-    expect(describeElsewhere(paste).sectionMeta).toBe('Not on your list');
+    expect(describeElsewhere(paste).sectionMeta).toEqual(['Not on your list']);
   });
 });
 
@@ -261,8 +261,8 @@ describe('journal and mood notes', () => {
 
   it('describes each kind by its day', () => {
     const [dream, mood] = searchElsewhere(src, 'walk').diary;
-    expect(describeElsewhere(dream).sectionMeta).toBe('Dream · Oct 2, 2026');
-    expect(describeElsewhere(mood).sectionMeta).toBe('Mood note · Oct 1, 2026');
+    expect(describeElsewhere(dream).sectionMeta).toEqual(['Dream', 'Oct 2, 2026']);
+    expect(describeElsewhere(mood).sectionMeta).toEqual(['Mood note', 'Oct 1, 2026']);
     expect(describeElsewhere(dream).accessibilityKind).toBe('dream from Oct 2, 2026');
   });
 });

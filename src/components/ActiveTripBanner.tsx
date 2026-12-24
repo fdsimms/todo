@@ -11,6 +11,7 @@ import { useSettingsStore } from '../store/useSettingsStore';
 import { describeCartTotal, estimateCartTotal } from '../utils/groceryPrice';
 import { TripBudgetPrompt } from './TripBudgetPrompt';
 import { haptics } from '../utils/haptics';
+import { FactRow } from './FactLines';
 
 interface Props {
   shopName: string;
@@ -95,7 +96,7 @@ export function ActiveTripBanner({ shopName, onChange, onFinish, onClear }: Prop
   const currencySymbol = useSettingsStore(s => s.currencySymbol);
   const [budgetOpen, setBudgetOpen] = useState(false);
 
-  const totalLine = describeCartTotal(cart, budgetMinor, currencySymbol);
+  const totalFacts = describeCartTotal(cart, budgetMinor, currencySymbol);
 
   const handleClear = () => {
     haptics.tap();
@@ -149,7 +150,7 @@ export function ActiveTripBanner({ shopName, onChange, onFinish, onClear }: Prop
           silence. Tapping it is how a budget gets set, changed or cleared — see
           TripBudgetPrompt for why the control lives here rather than at the
           moment a trip starts. */}
-      {totalLine !== null && (
+      {totalFacts !== null && (
         <TouchableOpacity
           style={styles.totalRow}
           onPress={() => { haptics.tap(); setBudgetOpen(true); }}
@@ -157,20 +158,19 @@ export function ActiveTripBanner({ shopName, onChange, onFinish, onClear }: Prop
           accessibilityRole="button"
           accessibilityLabel={
             budgetMinor === null
-              ? `${totalLine}. Set a trip budget`
-              : `${totalLine}. Change the trip budget`
+              ? `${totalFacts.join(', ')}. Set a trip budget`
+              : `${totalFacts.join(', ')}. Change the trip budget`
           }
         >
           <Ionicons name="pricetag-outline" size={iconSize.xs} color={colors.textSecondary} />
           {/* Wraps rather than truncating, which is not a style preference
-              here. The clause most at risk of being ellipsised off the end is
-              the coverage ("3 of 9 priced"), and a total that silently drops
-              how much of the trolley it covers is the exact thing this feature
-              refuses to ship — a floor reading as a measurement. Two lines is
-              enough for the longest form at any plausible amount, and the
-              banner is a sibling of the list rather than a fixed-height row, so
-              growing costs nothing. */}
-          <Text style={styles.totalText} numberOfLines={2}>{totalLine}</Text>
+              here. The fact most at risk of falling off the end is the
+              coverage ("3 of 9 priced"), and a total that silently drops how
+              much of the trolley it covers is the exact thing this feature
+              refuses to ship — a floor reading as a measurement. The banner is
+              a sibling of the list rather than a fixed-height row, so growing
+              costs nothing. */}
+          <FactRow style={styles.totalText} rowStyle={styles.totalFacts} facts={totalFacts} />
           <Ionicons name="chevron-forward" size={iconSize.xs} color={colors.textTertiary} />
         </TouchableOpacity>
       )}
@@ -236,7 +236,8 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     marginBottom: spacing.sm,
   },
   // flex: 1 with only two fixed glyphs beside it, so the number wins the row.
-  totalText: { flex: 1, color: colors.textSecondary, fontSize: font.sm },
+  totalFacts: { flex: 1 },
+  totalText: { color: colors.textSecondary, fontSize: font.sm },
   actionRow: {
     flexDirection: 'row',
     alignItems: 'center',

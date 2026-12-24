@@ -97,8 +97,7 @@ export function ingredientCardHtml(input: IngredientPrintInput): string {
   const { line } = allergenBlock(input);
   const names = input.sections.flatMap(s => s.names);
   const meta = [input.servingsLine, input.madeBy?.trim() ? `Made by ${input.madeBy.trim()}` : null]
-    .filter(Boolean)
-    .join(' · ');
+    .filter((fact): fact is string => !!fact);
   return `<!doctype html><html><head><meta charset="utf-8"><style>
 ${BASE_CSS}
 .card{width:100%;border:1px dashed #C9C6CF;border-top:5px solid #6A3FDB;padding:20px 26px}
@@ -111,7 +110,7 @@ hr{border:0;border-top:2px solid #17131C;margin:12px 0 8px}
 .caveat{font-size:10px;margin-top:2px}
 </style></head><body><div class="card">
 <h1>${e(input.name)}</h1>
-${meta ? `<div class="sub">${e(meta)}</div>` : ''}
+${meta.map(fact => `<div class="sub">${e(fact)}</div>`).join('')}
 <hr>
 <div class="cols">${names.map(n => `<div class="ing">${e(n)}</div>`).join('')}</div>
 ${input.showAllergens ? `${line ? `<div class="allergens">${e(line)}</div>` : ''}<div class="caveat">${e(ALLERGEN_CAVEAT)}</div>` : ''}

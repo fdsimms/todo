@@ -593,7 +593,7 @@ export function isRunningLow(item: GroceryItem, now: Date): boolean {
 }
 
 /**
- * "bought 6× · last on Jul 12" — why an item off the list is treated as
+ * "Bought 6 times" and "Last on Jul 12" — why an item off the list is treated as
  * probably still in the kitchen, or null when there's no such reason.
  *
  * `item.onHandUntil` is an explicit assertion and is checked first, because

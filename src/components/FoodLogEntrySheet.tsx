@@ -23,7 +23,7 @@ import {
   View,
 } from 'react-native';
 import type { RecipePhoto } from '../utils/recipePhoto';
-import { FactLines } from './FactLines';
+import { FactLines, FactRow } from './FactLines';
 import { captureModes, type CaptureMode } from '../utils/foodCapture';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SheetModal } from './SheetModal';
@@ -168,6 +168,7 @@ import {
   type RecalledHelping,
 } from '../utils/foodRecall';
 import { HoverTouchable } from './HoverTouchable';
+import { factLines } from '../utils/factLines';
 
 /**
  * Writing down something eaten.
@@ -2180,12 +2181,12 @@ export function FoodLogEntrySheet({
   const renderRow = (item: Candidate, index: number, count: number) => {
     const recalled = editing ? null : recallFor(item);
     // The plus logs the amount last time's helping had, so the row says it.
-    const meta = [recalled ? describeRecalledAmount(recalled) : '', item.detail].filter(Boolean).join(' · ');
+    const meta = factLines([recalled && describeRecalledAmount(recalled), item.detail]);
     const body = (
       <>
         <View style={styles.rowText}>
           <Text style={styles.rowTitle}>{item.label}</Text>
-          {!!meta && <Text style={styles.rowMeta}>{meta}</Text>}
+          <FactLines style={styles.rowMeta} numberOfLines={2} facts={meta} />
         </View>
         {!recalled && <Ionicons name="chevron-forward" size={iconSize.sm} color={colors.textTertiary} />}
       </>
@@ -2256,11 +2257,11 @@ export function FoodLogEntrySheet({
               activeOpacity={interaction.activeOpacity}
               onPress={() => openHelping(entry)}
               accessibilityRole="button"
-              accessibilityLabel={`Change amount of ${entry.label}, ${meta}`}
+              accessibilityLabel={`Change amount of ${entry.label}, ${meta.join(', ')}`}
             >
               <View style={styles.rowText}>
                 <Text style={styles.rowTitle}>{entry.label}</Text>
-                <Text style={styles.rowMeta}>{meta}</Text>
+                <FactRow style={styles.rowMeta} facts={meta} />
                 {unusedWeightNote && <Text style={styles.rowMeta}>{unusedWeightNote}</Text>}
               </View>
             </TouchableOpacity>
@@ -2270,7 +2271,7 @@ export function FoodLogEntrySheet({
               activeOpacity={interaction.activeOpacity}
               onPress={() => (typed ? logHelpingTyped(entry, typed) : logHelpingAgain(entry))}
               accessibilityRole="button"
-              accessibilityLabel={`Log ${entry.label} again, ${meta}`}
+              accessibilityLabel={`Log ${entry.label} again, ${meta.join(', ')}`}
             >
               <QuickAddGlyph icon="add" colors={colors} styles={styles} />
             </HoverTouchable>
@@ -2291,7 +2292,7 @@ export function FoodLogEntrySheet({
       <Text style={[styles.label, styles.helpingsLabel]}>Saved meals</Text>
       {savedMatches.map((meal, index) => {
         const calories = savedMealCalories(meal.items);
-        const meta = `${meal.items.length} ${meal.items.length === 1 ? 'item' : 'items'}${calories !== null ? ` · ${calories} cal` : ''}`;
+        const meta = factLines([`${meal.items.length} ${meal.items.length === 1 ? 'item' : 'items'}`, calories !== null && `${calories} cal`]);
         return (
           <View key={meal.id} style={[styles.row, styles.helpingRow, ...grouped(index, savedMatches.length)]}>
             {divider(index)}
@@ -2300,11 +2301,11 @@ export function FoodLogEntrySheet({
               activeOpacity={interaction.activeOpacity}
               onPress={() => { haptics.tap(); Keyboard.dismiss(); onPickSavedMeal?.(meal); }}
               accessibilityRole="button"
-              accessibilityLabel={`Change ${meal.name} before logging, ${meta}`}
+              accessibilityLabel={`Change ${meal.name} before logging, ${meta.join(', ')}`}
             >
               <View style={styles.rowText}>
                 <Text style={styles.rowTitle}>{meal.name}</Text>
-                <Text style={styles.rowMeta}>{meta}</Text>
+                <FactRow style={styles.rowMeta} facts={meta} />
               </View>
             </TouchableOpacity>
             <HoverTouchable
@@ -2316,7 +2317,7 @@ export function FoodLogEntrySheet({
                 haptics.success(); Keyboard.dismiss(); onLogSavedMeal?.(meal, chosenSlot);
               }}
               accessibilityRole="button"
-              accessibilityLabel={`Log ${meal.name} as saved, ${meta}`}
+              accessibilityLabel={`Log ${meal.name} as saved, ${meta.join(', ')}`}
             >
               <QuickAddGlyph icon="add" colors={colors} styles={styles} />
             </HoverTouchable>
@@ -2408,9 +2409,10 @@ export function FoodLogEntrySheet({
       <View style={[styles.row, styles.yesterdayRow, ...grouped(0, 1)]}>
         <View style={styles.rowText}>
           <Text style={styles.rowTitle} numberOfLines={2}>{yesterday.map(e => e.label).join(', ')}</Text>
-          <Text style={styles.rowMeta}>
-            {`${yesterday.length} ${yesterday.length === 1 ? 'item' : 'items'}${yesterdayCalories !== null ? ` · ${yesterdayCalories} cal` : ''}`}
-          </Text>
+          <FactRow
+            style={styles.rowMeta}
+            facts={factLines([`${yesterday.length} ${yesterday.length === 1 ? 'item' : 'items'}`, yesterdayCalories !== null && `${yesterdayCalories} cal`])}
+          />
         </View>
         <InlineAction
           label="Log all"
@@ -2595,9 +2597,7 @@ export function FoodLogEntrySheet({
               {divider(index)}
               <View style={styles.rowText}>
                 <Text style={styles.rowTitle}>{row.candidate.description}</Text>
-                <Text style={styles.rowMeta}>
-                  {[row.candidate.category, `${row.candidate.reports.length} nutrients`].filter(Boolean).join(' · ')}
-                </Text>
+                <FactRow style={styles.rowMeta} facts={factLines([row.candidate.category, `${row.candidate.reports.length} nutrients`])} />
               </View>
               {db.picking === row.candidate.fdcId
                 ? <ActivityIndicator color={colors.textSecondary} />

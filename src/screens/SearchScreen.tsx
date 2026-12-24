@@ -78,6 +78,7 @@ import { LazySheet } from '../components/LazySheet';
 import { useListScrollToTop } from '../hooks/useListScrollToTop';
 import { ScrollToTopButton } from '../components/ScrollToTopButton';
 import { HoverTouchable } from '../components/HoverTouchable';
+import { FactRow } from '../components/FactLines';
 
 // How long the field waits for typing to pause before the expensive
 // fuzzySearch recompute runs. The TextInput's own value/onChangeText stay
@@ -405,7 +406,7 @@ const ElsewhereResultItem = React.memo(function ElsewhereResultItem({ result, on
         )}
         {described.sectionMeta.length > 0 && (
           <View style={styles.resultMeta}>
-            <Text style={styles.metaText} numberOfLines={1}>{described.sectionMeta}</Text>
+            <FactRow style={styles.metaText} facts={described.sectionMeta} />
           </View>
         )}
       </View>

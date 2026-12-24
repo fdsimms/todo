@@ -463,7 +463,7 @@ export function WeightChart({ points, unit, targetKg, pacePoints, onScrubChange 
             pointerEvents="none"
           >
             <Text style={styles.tooltipText}>
-              {format(dayKeyToDate(scrubbed.dayKey), 'MMM d')} · {formatWeight(scrubbed.kilograms, unit)}
+              {format(dayKeyToDate(scrubbed.dayKey), 'MMM d')}: {formatWeight(scrubbed.kilograms, unit)}
             </Text>
             {scrubbedTrend && (
               <Text style={styles.tooltipSubtext}>7-day avg {formatWeight(scrubbedTrend.kilograms, unit)}</Text>

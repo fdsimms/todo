@@ -20,11 +20,11 @@ import { haptics } from '../utils/haptics';
 import { isDemoModeActive } from '../utils/demoState';
 import { HoverTouchable } from './HoverTouchable';
 
-/** The day and time under an event's title: "Fri, Nov 20 · 7:00 PM". */
+/** The day and time under an event's title: "Fri, Nov 20 at 7:00 PM". */
 function whenLabel(event: BusyEvent): string {
   const start = new Date(event.start);
   const day = format(start, 'EEE, MMM d');
-  return event.allDay ? `${day} · All day` : `${day} · ${formatTimeOfDay(start)}`;
+  return event.allDay ? `All day ${day}` : `${day} at ${formatTimeOfDay(start)}`;
 }
 
 /**

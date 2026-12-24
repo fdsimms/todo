@@ -341,8 +341,8 @@ describe('product strictness', () => {
     const milk = item('milk', { preferredProductId: GOOD_CULTURE, productStrict: true, purchaseCount: 7 });
     const links = [gotHere(costco.id, GOOD_CULTURE, 7), noneHere(safeway.id, 0)];
     const products = [product(GOOD_CULTURE, 'milk', 'Good Culture', null)];
-    expect(describeShops(milk, links, SHOPS, products)).toBe(
-      'Bought 7 times · only at Costco · no Good Culture at Safeway'
+    expect(describeShops(milk, links, SHOPS, products)).toEqual(
+      ['Bought 7 times', 'Only at Costco', 'No Good Culture at Safeway']
     );
   });
 });
@@ -475,82 +475,82 @@ describe('describeShops', () => {
   const milk = makeItem('Milk', { id: 'milk', purchaseCount: 7 });
 
   it('says only the purchase count when no store is linked', () => {
-    expect(describeShops(milk, [], SHOPS)).toBe('Bought 7 times');
+    expect(describeShops(milk, [], SHOPS)).toEqual(['Bought 7 times']);
   });
 
-  it('is null for an item with no history at all', () => {
-    expect(describeShops(makeItem('Milk', { id: 'milk' }), [], SHOPS)).toBeNull();
+  it('is empty for an item with no history at all', () => {
+    expect(describeShops(makeItem('Milk', { id: 'milk' }), [], SHOPS)).toEqual([]);
   });
 
   it('singularises one purchase', () => {
     const once = makeItem('Milk', { id: 'milk', purchaseCount: 1 });
-    expect(describeShops(once, [], SHOPS)).toBe('Bought 1 time');
+    expect(describeShops(once, [], SHOPS)).toEqual(['Bought 1 time']);
   });
 
   it('says "only at" when the single linked store is the whole story', () => {
-    expect(describeShops(milk, [link('milk', costco.id, 7)], SHOPS)).toBe(
-      'Bought 7 times · only at Costco'
+    expect(describeShops(milk, [link('milk', costco.id, 7)], SHOPS)).toEqual(
+      ['Bought 7 times', 'Only at Costco']
     );
   });
 
   it('says "usually" once two stores are observed', () => {
     const links = [link('milk', costco.id, 6), link('milk', safeway.id, 1)];
-    expect(describeShops(milk, links, SHOPS)).toBe('Bought 7 times · usually Costco');
+    expect(describeShops(milk, links, SHOPS)).toEqual(['Bought 7 times', 'Usually Costco']);
   });
 
   // The invariant: the item's count is the total, per-store counts are partial.
   // 7 purchases with 6 recorded at Costco must not read as "6 of 7" or claim
   // anything about the seventh.
   it('does not reconcile the totals when a trip carried no store', () => {
-    expect(describeShops(milk, [link('milk', costco.id, 6)], SHOPS)).toBe(
-      'Bought 7 times · only at Costco'
+    expect(describeShops(milk, [link('milk', costco.id, 6)], SHOPS)).toEqual(
+      ['Bought 7 times', 'Only at Costco']
     );
   });
 
   it('will not say "only at" when another store is asserted by hand', () => {
     const links = [link('milk', costco.id, 6), link('milk', safeway.id, 0)];
-    expect(describeShops(milk, links, SHOPS)).toBe('Bought 7 times · usually Costco');
+    expect(describeShops(milk, links, SHOPS)).toEqual(['Bought 7 times', 'Usually Costco']);
   });
 
   it('words a purely asserted item as the user’s claim, not as history', () => {
     const fresh = makeItem('Milk', { id: 'milk' });
-    expect(describeShops(fresh, [link('milk', costco.id, 0)], SHOPS)).toBe('You get it at Costco');
+    expect(describeShops(fresh, [link('milk', costco.id, 0)], SHOPS)).toEqual(['You get it at Costco']);
   });
 
   it('lists several asserted stores', () => {
     const fresh = makeItem('Milk', { id: 'milk' });
     const links = [link('milk', costco.id, 0), link('milk', safeway.id, 0)];
-    expect(describeShops(fresh, links, SHOPS)).toBe('You get it at Costco, Safeway');
+    expect(describeShops(fresh, links, SHOPS)).toEqual(['You get it at Costco, Safeway']);
   });
 
   it('keeps the count alongside a purely asserted store', () => {
     // Bought before stores existed, then tagged by hand.
-    expect(describeShops(milk, [link('milk', costco.id, 0)], SHOPS)).toBe(
-      'Bought 7 times · you get it at Costco'
+    expect(describeShops(milk, [link('milk', costco.id, 0)], SHOPS)).toEqual(
+      ['Bought 7 times', 'You get it at Costco']
     );
   });
 
   it('adds where it is not stocked as its own trailing clause', () => {
     const links = [link('milk', costco.id, 7), notAt('milk', safeway.id)];
-    expect(describeShops(milk, links, SHOPS)).toBe(
-      'Bought 7 times · only at Costco · not at Safeway'
+    expect(describeShops(milk, links, SHOPS)).toEqual(
+      ['Bought 7 times', 'Only at Costco', 'Not at Safeway']
     );
   });
 
   it('says only that, when a negative is all there is to say', () => {
     const fresh = makeItem('Milk', { id: 'milk' });
-    expect(describeShops(fresh, [notAt('milk', safeway.id)], SHOPS)).toBe('Not at Safeway');
+    expect(describeShops(fresh, [notAt('milk', safeway.id)], SHOPS)).toEqual(['Not at Safeway']);
   });
 
   it('keeps the count when the only store on record has stopped stocking it', () => {
-    expect(describeShops(milk, [notAt('milk', costco.id, 7)], SHOPS)).toBe(
-      'Bought 7 times · not at Costco'
+    expect(describeShops(milk, [notAt('milk', costco.id, 7)], SHOPS)).toEqual(
+      ['Bought 7 times', 'Not at Costco']
     );
   });
 
   it('lists several, in store order', () => {
     const links = [notAt('milk', safeway.id), notAt('milk', costco.id)];
-    expect(describeShops(milk, links, SHOPS)).toBe('Bought 7 times · not at Costco, Safeway');
+    expect(describeShops(milk, links, SHOPS)).toEqual(['Bought 7 times', 'Not at Costco, Safeway']);
   });
 });
 

@@ -42,7 +42,7 @@ describe('source ids', () => {
 describe('title and notes', () => {
   it('names the goal, adding the total once something states it', () => {
     expect(goalTargetTitle({ key: 'proteinG', total: 0, target: 120, reached: false })).toBe('Aim for 120g protein');
-    expect(goalTargetTitle({ key: 'proteinG', total: 80, target: 120, reached: false })).toBe('Aim for 120g protein · 80g so far');
+    expect(goalTargetTitle({ key: 'proteinG', total: 80, target: 120, reached: false })).toBe('Aim for 120g protein (80g so far)');
   });
 
   it('says how far to go, then that it was reached', () => {

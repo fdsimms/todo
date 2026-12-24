@@ -55,6 +55,6 @@ describe('topAreas', () => {
   });
   it('describes the biggest few for a subtitle', () => {
     expect(describeAreas([{ name: 'tasks', bytes: 190_200_000 }, { name: 'food_logs', bytes: 12_000_000 }]))
-      .toBe('Tasks 190.2 MB · Food log 12.0 MB');
+      .toBe('Tasks 190.2 MB\nFood log 12.0 MB');
   });
 });

@@ -3448,7 +3448,7 @@ describe('addFromPlan', () => {
     expect(result.toppedUp.map(i => i.id)).toEqual([rice.id]);
     expect(describePlanAdd(result)).toEqual({
       title: 'On the list',
-      message: 'Updated 1 amount already on your list · 1 already on your list',
+      message: 'Updated 1 amount already on your list\n1 already on your list',
       changed: true,
     });
   });

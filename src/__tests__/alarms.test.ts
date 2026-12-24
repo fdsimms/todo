@@ -223,13 +223,13 @@ describe('describing time', () => {
   });
 
   it('builds the row subtitle', () => {
-    expect(alarmSubtitle(alarm({ label: 'Wake up' }), NOW)).toBe('Wake up · Weekdays');
+    expect(alarmSubtitle(alarm({ label: 'Wake up' }), NOW)).toBe('Wake up, Weekdays');
     const nap = alarm({ label: 'Nap', repeatDays: [], fireAt: new Date(NOW.getTime() + 28 * 60_000).toISOString() });
-    expect(alarmSubtitle(nap, NOW)).toBe('Nap · Once');
+    expect(alarmSubtitle(nap, NOW)).toBe('Nap, Once');
     expect(alarmCountdown(nap, NOW)).toBe('in 28 min');
     expect(alarmCountdown({ ...nap, enabled: false }, NOW)).toBeNull();
     expect(alarmCountdown(alarm({ repeatDays: [0, 1, 2, 3, 4, 5, 6] }), NOW)).toMatch(/^in /);
-    expect(alarmSubtitle({ ...nap, fireAt: new Date(2026, 9, 14, 9).toISOString() }, NOW)).toBe('Nap · Rang');
+    expect(alarmSubtitle({ ...nap, fireAt: new Date(2026, 9, 14, 9).toISOString() }, NOW)).toBe('Nap, Rang');
   });
 });
 
@@ -277,7 +277,7 @@ describe('alarmMissionLine', () => {
     expect(alarmMissionLine(alarm(), NOW)).toBeNull();
     expect(alarmMissionLine(alarm({ mission: pushups }), NOW)).toBe('20 pushups');
     const gaveUp = alarm({ mission: pushups, missionGaveUp: true, missionDoneAt: new Date(2026, 9, 14, 7, 5).toISOString() });
-    expect(alarmMissionLine(gaveUp, NOW)).toBe('20 pushups · gave up');
+    expect(alarmMissionLine(gaveUp, NOW)).toBe('20 pushups (gave up)');
     expect(alarmMissionLine(gaveUp, new Date(2026, 9, 15, 8))).toBe('20 pushups');
   });
 });

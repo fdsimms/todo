@@ -91,7 +91,7 @@ describe('describeProjectDeadline', () => {
       .toBe('Due tomorrow');
   });
 
-  // It used to read "Overdue · By 3d overdue".
+  // It used to read "Overdue, By 3d overdue".
   it('says how late once a deadline passes with work open, and says it once', () => {
     const caption = describeProjectDeadline(makeProject({ deadline: noon(subDays(new Date(), 3)) }), true);
     expect(caption).toEqual({ text: '3d overdue', overdue: true });
@@ -145,7 +145,7 @@ describe('projectProgressNote', () => {
   });
 
   it('counts items on a list, checked ones too, in place of a bar', () => {
-    expect(projectProgressNote(makeProject({ list: true }), { done: 1, total: 8 })).toBe('7 items · 1 checked');
+    expect(projectProgressNote(makeProject({ list: true }), { done: 1, total: 8 })).toBe('7 of 8 items left');
     expect(projectProgressNote(makeProject({ list: true }), { done: 0, total: 0 })).toBe('No items yet');
   });
 });

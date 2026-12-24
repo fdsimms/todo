@@ -1262,7 +1262,7 @@ export interface Replica {
 
   /** Doses between two day keys, inclusive. */
   medicationLogs(fromDayKey: string, toDayKey: string): MedicationLog[];
-  /** "Ibuprofen · 400 mg · as needed", the app's own one-line rendering of a dose. */
+  /** "Ibuprofen 400 mg as needed", the app's own one-line rendering of a dose. */
   medicationSummary(log: MedicationLog): string;
   /**
    * "Ashwagandha 80 mg, L-theanine 200 mg": what the dose took of the

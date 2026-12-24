@@ -14,6 +14,7 @@
 import type { GroceryItem, GroceryRecipeSource } from '../types';
 import { mergeQuantities } from './mealPlanGroceries';
 import { parseRecipeSources, serializeRecipeSources } from './recipeSourcesCodec';
+import { MERGE_SEPARATOR } from './quantity';
 
 export { parseRecipeSources, serializeRecipeSources };
 
@@ -76,7 +77,7 @@ export function recipeLedgerFor(
   if (!item.quantityFromRecipe || !sources || sources.length < 2) return null;
   const quantities = sources.map(s => s.quantity ?? '').filter(Boolean);
   const merged = mergeQuantities(quantities);
-  if (quantities.length < 2 || !merged.includes(' · ')) return { kind: 'count', count: sources.length };
+  if (quantities.length < 2 || !merged.includes(MERGE_SEPARATOR)) return { kind: 'count', count: sources.length };
   return { kind: 'ledger', lines: sources };
 }
 

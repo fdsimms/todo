@@ -534,12 +534,12 @@ describe('copy', () => {
       makeTask({ dueDate: iso(2026, 8, 25), estimatedMinutes: 120 }),
       makeTask({ dueDate: iso(2026, 8, 26) }),
     ]);
-    expect(describeLookAheadLoad(la)).toBe('At least 2h of work planned · 1 with no estimate');
+    expect(describeLookAheadLoad(la)).toEqual(['At least 2h of work planned', '1 with no estimate']);
   });
 
   it('says "~" when every row is estimated', () => {
     const la = build([makeTask({ dueDate: iso(2026, 8, 25), estimatedMinutes: 120 })]);
-    expect(describeLookAheadLoad(la)).toBe('~2h of work planned');
+    expect(describeLookAheadLoad(la)).toEqual(['~2h of work planned']);
   });
 
   it('drops a partial total too small to describe the window', () => {
@@ -548,7 +548,7 @@ describe('copy', () => {
       makeTask({ dueDate: iso(2026, 8, 26) }),
       makeTask({ dueDate: iso(2026, 8, 27) }),
     ]);
-    expect(describeLookAheadLoad(la)).toBe('2 with no estimate');
+    expect(describeLookAheadLoad(la)).toEqual(['2 with no estimate']);
   });
 
   it('keeps events on their own line', () => {
@@ -556,7 +556,7 @@ describe('copy', () => {
       busyEvents: [eventAt(2026, 8, 25, 9, 12)],
       busyWindow: { start: at(2026, 8, 20), end: at(2026, 9, 10) },
     });
-    expect(describeLookAheadLoad(la)).toBe('~1h of work planned');
+    expect(describeLookAheadLoad(la)).toEqual(['~1h of work planned']);
     expect(describeLookAheadEvents(la)).toBe('3h of events on your calendar');
   });
 

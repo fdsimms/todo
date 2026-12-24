@@ -5,9 +5,10 @@ import { format } from 'date-fns/format';
 import type { RewardUnlock } from '../types';
 import { useColors } from '../theme/ThemeContext';
 import { font, fontWeight, iconSize, radius, spacing, type Colors } from '../theme';
-import { describePlayMinutes, lockedProgressLine, type UnlockStatus } from '../utils/rewardUnlocks';
+import { describePlayMinutes, lockedProgressFacts, type UnlockStatus } from '../utils/rewardUnlocks';
 import { ProgressBar } from './ProgressBar';
 import { InlineAction } from './InlineAction';
+import { FactLines } from './FactLines';
 
 /**
  * The pieces of an unlock's card that the Rewards screen (`UnlocksSection`)
@@ -20,9 +21,9 @@ import { InlineAction } from './InlineAction';
 export function unlockSubtitle(unlock: RewardUnlock, status: UnlockStatus, running: boolean, timeToken: string): string {
   if (status.kind === 'free') return status.reason === 'weekend' ? 'Unlocked all day: it’s the weekend' : 'Unlocked all day: you’re on vacation';
   if (running && unlock.playStartedAt) return `Playing since ${format(new Date(unlock.playStartedAt), timeToken)}`;
-  const cap = unlock.playMinutes !== null ? ` · ${describePlayMinutes(unlock.playMinutes)}` : '';
-  if (status.kind === 'open') return `Unlocked for today${cap}`;
-  return `Unlocks at ${unlock.sharePct}% of today’s work${cap}`;
+  const cap = unlock.playMinutes !== null ? ` for ${describePlayMinutes(unlock.playMinutes)}` : '';
+  if (status.kind === 'open') return `Unlocked today${cap}`;
+  return `Unlocks${cap} at ${unlock.sharePct}% of today’s work`;
 }
 
 /** The glyph tile, name and subtitle, with whatever sits at the trailing edge (an edit button, a chevron). */
@@ -58,7 +59,7 @@ export function LockedProgress({ sharePct, share, coinsShort, pendingTitles, onS
   const styles = useMemo(() => makeStyles(colors), [colors]);
   return (
     <View style={styles.block}>
-      <Text style={styles.status}>{lockedProgressLine(share, coinsShort)}</Text>
+      <FactLines style={styles.status} facts={lockedProgressFacts(share, coinsShort)} />
       <ProgressBar progress={Math.min(1, share * 100 / sharePct)} height={6} color={colors.green} decorative />
       {pendingTitles.length > 0 && (
         <Text style={styles.meta}>{`Still needs ${pendingTitles.join(', ')}`}</Text>

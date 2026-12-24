@@ -23,6 +23,7 @@ import type { RuleTaskLog } from '../types';
 import { Toggle } from './Toggle';
 import { BUTTON_LABEL } from '../copy/shared';
 import { RotatingChevron } from './RotatingChevron';
+import { FactLines } from './FactLines';
 
 /** Same constraint EmptyState puts on its own icon. */
 type IoniconName = keyof typeof Ionicons.glyphMap;
@@ -274,7 +275,7 @@ export function RuleListSheet<T extends EditableRule>({
                         }}
                         accessibilityRole="button"
                         accessibilityLabel={[
-                          `Edit rule: ${describeRule(rule)}`,
+                          `Edit rule: ${describeRule(rule).replace(/\n/g, ', ')}`,
                           rule.title || 'no title yet',
                           rowNote?.(rule)?.text,
                         ].filter(Boolean).join(', ')}
@@ -282,7 +283,7 @@ export function RuleListSheet<T extends EditableRule>({
                         <Text style={[styles.name, !rule.enabled && styles.nameOff]} numberOfLines={1}>
                           {rule.title || 'Untitled rule'}
                         </Text>
-                        <Text style={styles.meta} numberOfLines={1}>{describeRule(rule)}</Text>
+                        <FactLines style={styles.meta} facts={describeRule(rule).split('\n')} />
                         {logOnComplete && (() => {
                           const logs = describeRuleLog(rule as T & RuleTaskLog, savedMealName);
                           return logs ? <Text style={styles.note} numberOfLines={1}>{logs}</Text> : null;

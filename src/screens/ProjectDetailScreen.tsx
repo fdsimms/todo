@@ -139,6 +139,8 @@ import { shareContent } from '../utils/shareContent';
 import { RotatingChevron } from '../components/RotatingChevron';
 import { HoverTouchable } from '../components/HoverTouchable';
 import { taskById } from '../utils/taskRows';
+import { FactRow } from '../components/FactLines';
+import { factLines } from '../utils/factLines';
 
 type RootStackParamList = {
   ProjectDetail: { projectId: string; returnTo?: string };
@@ -361,7 +363,7 @@ function NewLineField({
       </View>
       {pendingLabels.length > 0 && (
         <View style={styles.newLinePending}>
-          <Text style={styles.newLinePendingText} numberOfLines={1}>{pendingLabels.join(' · ')}</Text>
+          <FactRow style={styles.newLinePendingText} rowStyle={{ flexShrink: 1 }} facts={pendingLabels} />
           <HoverTouchable
             onPress={() => { haptics.tap(); setPendingBoth(NO_LINE_PENDING); }}
             activeOpacity={interaction.activeOpacity}
@@ -2531,10 +2533,10 @@ function ProjectDetailContent() {
               renderItem={({ item }) => {
                 // Its date and category under the title, so two tasks with the
                 // same name can be told apart before one is picked.
-                const detail = [
+                const detail = factLines([
                   item.dueDate ? formatScheduledDate(item.dueDate, dayResetTime) : null,
                   item.category ? categoryLabel(item.category, taskCategories) : null,
-                ].filter(Boolean).join(' · ');
+                ]);
                 return (
                   <TouchableOpacity
                     style={styles.pickerRow}
@@ -2544,11 +2546,11 @@ function ProjectDetailContent() {
                     }}
                     activeOpacity={interaction.activeOpacity}
                     accessibilityRole="button"
-                    accessibilityLabel={`Add ${item.title}${detail ? `, ${detail}` : ''} to this project`}
+                    accessibilityLabel={`Add ${[item.title, ...detail].join(', ')} to this project`}
                   >
                     <View style={styles.pickerRowInfo}>
                       <Text style={styles.pickerRowText} numberOfLines={1}>{item.title}</Text>
-                      {!!detail && <Text style={styles.pickerRowDetail} numberOfLines={1}>{detail}</Text>}
+                      <FactRow style={styles.pickerRowDetail} facts={detail} />
                     </View>
                     <Ionicons name="add-circle-outline" size={18} color={colors.accent} />
                   </TouchableOpacity>
@@ -2752,7 +2754,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     gap: spacing.xs,
     paddingBottom: spacing.sm,
   },
-  newLinePendingText: { flexShrink: 1, color: colors.accentText, fontSize: font.sm },
+  newLinePendingText: { color: colors.accentText, fontSize: font.sm },
   infoBlock: {
     paddingHorizontal: spacing.md,
     paddingTop: spacing.md,

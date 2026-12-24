@@ -349,7 +349,7 @@ const StackRow = React.memo(function StackRow({
 
   // Two different counts, kept labelled: the roster is membership, and
   // today's slice is the work. A member that isn't due today is still a
-  // member, so a stack can honestly read "8 tasks · nothing due today".
+  // member, so a stack can honestly read "8 tasks" and "Nothing due today".
   const dueToday = roster.filter(isRelevantToGroupToday).length;
   const memberLabel = roster.length === 0
     ? 'No tasks yet'

@@ -50,6 +50,7 @@ import { useDebouncedValue } from '../hooks/useDebouncedValue';
 import {
   resolveOffsetDate,
   formatOffsetLabel,
+  formatOffsetWithAnchor,
   anchorLabel,
   buildApplyTree,
   flattenApplyTree,
@@ -103,6 +104,8 @@ import { BUTTON_LABEL } from '../copy/shared';
 import { RotatingChevron } from './RotatingChevron';
 import { overlayDock } from '../utils/frameWidth';
 import { HoverTouchable } from './HoverTouchable';
+import { FactRow } from './FactLines';
+import { factLines } from '../utils/factLines';
 
 interface Props {
   visible: boolean;
@@ -137,7 +140,10 @@ interface Props {
 const NO_EVENTS: BusyEvent[] = [];
 
 /** Sub-label for a checklist row: live dates when its anchor is set, offset labels otherwise. */
-function itemSublabel(item: TemplateItem, anchors: TemplateAnchors, away = false, onlyDate = false): string | null {
+function itemSublabel(item: TemplateItem, anchors: TemplateAnchors, away = false, onlyDate = false): string[] {
+  // With a single date on the sheet there is nothing to tell the anchor apart from.
+  const offset = (days: number) =>
+    (onlyDate ? formatOffsetLabel(days) : formatOffsetWithAnchor(days, item.anchor, away)).toLowerCase();
   const parts: string[] = [];
   const anchor = item.anchor === 'end' ? anchors.end : anchors.start;
   const due = resolveOffsetDate(anchor, item.dueOffsetDays);
@@ -145,21 +151,17 @@ function itemSublabel(item: TemplateItem, anchors: TemplateAnchors, away = false
   if (due) {
     parts.push(`Due ${formatScheduledDate(due)}`);
   } else if (item.dueOffsetDays !== null) {
-    parts.push(`Due ${formatOffsetLabel(item.dueOffsetDays).toLowerCase()}`);
+    parts.push(`Due ${offset(item.dueOffsetDays)}`);
   }
   if (defer) {
     parts.push(`Hidden until ${formatScheduledDate(defer)}`);
   } else if (item.deferOffsetDays !== null) {
-    parts.push(`Hidden until ${formatOffsetLabel(item.deferOffsetDays).toLowerCase()}`);
+    parts.push(`Hidden until ${offset(item.deferOffsetDays)}`);
   }
   if (item.timeSegments.length > 0) {
     parts.push(item.timeSegments.join(', '));
   }
-  // With a single date on the sheet there is nothing to tell it apart from.
-  if ((item.dueOffsetDays !== null || item.deferOffsetDays !== null) && !anchor && !onlyDate) {
-    parts.push(`from ${anchorLabel(item.anchor, away).toLowerCase()}`);
-  }
-  return parts.length > 0 ? parts.join(' · ') : null;
+  return factLines(parts);
 }
 
 /** What the run name will do, given the container this apply resolves to. Doubles as the field's only in-app documentation. */
@@ -736,7 +738,7 @@ export function ApplyTemplateSheet({ visible, template: liveTemplate, onClose, p
           <Text style={[styles.itemTitle, !checked && styles.itemTitleUnchecked]} numberOfLines={1}>
             {title}
           </Text>
-          {sublabel && <Text style={styles.itemSub} numberOfLines={1}>{sublabel}</Text>}
+          <FactRow style={styles.itemSub} facts={sublabel} />
           {whyGear && (
             <View style={styles.itemWhy}>
               <Ionicons name={whyGear.icon} size={13} color={colors.textSecondary} style={styles.itemWhyIcon} />

@@ -237,8 +237,8 @@ describe('eventPickerSections', () => {
 
 describe('eventPickerWhen', () => {
   it('names the day and the time for a timed event', () => {
-    expect(eventPickerWhen(event({ start: at(26, 19), end: at(26, 20) }), false)).toBe('Sat, Sep 26 · 7:00 PM');
-    expect(eventPickerWhen(event({ start: at(26, 19), end: at(26, 20) }), true)).toBe('Sat, Sep 26 · 19:00');
+    expect(eventPickerWhen(event({ start: at(26, 19), end: at(26, 20) }), false)).toBe('Sat, Sep 26 at 7:00 PM');
+    expect(eventPickerWhen(event({ start: at(26, 19), end: at(26, 20) }), true)).toBe('Sat, Sep 26 at 19:00');
   });
 
   it('says all day for a one-day all-day event', () => {
@@ -246,7 +246,7 @@ describe('eventPickerWhen', () => {
       event({ allDay: true, start: new Date(2026, 8, 26).toISOString(), end: new Date(2026, 8, 27).toISOString() }),
       false
     );
-    expect(when).toBe('Sat, Sep 26 · All day');
+    expect(when).toBe('All day Sat, Sep 26');
   });
 
   it('names the last day of a trip, not the midnight after it', () => {
@@ -254,6 +254,6 @@ describe('eventPickerWhen', () => {
       event({ allDay: true, start: new Date(2026, 8, 28).toISOString(), end: new Date(2026, 9, 3).toISOString() }),
       false
     );
-    expect(when).toBe('Sep 28 to Oct 2 · All day');
+    expect(when).toBe('All day Sep 28 to Oct 2');
   });
 });

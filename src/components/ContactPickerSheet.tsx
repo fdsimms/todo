@@ -41,6 +41,8 @@ import { FieldClearButton } from './FieldClearButton';
 import { BUTTON_LABEL } from '../copy/shared';
 import { TextField } from './TextField';
 import { HoverTouchable } from './HoverTouchable';
+import { FactLines } from './FactLines';
+import { factLines } from '../utils/factLines';
 
 /** How long the field sits still before a search runs. */
 const SEARCH_DEBOUNCE_MS = 250;
@@ -254,7 +256,7 @@ export function ContactPickerSheet({ visible, onPick, onClose, fillingPersonId }
             <View style={styles.card}>
               {shown.map((candidate, i) => {
                 const birthday = describeCandidateBirthday(candidate);
-                const meta = [birthday, candidate.phoneNumber].filter(Boolean).join(' · ');
+                const meta = factLines([birthday, candidate.phoneNumber]);
                 return (
                   <View key={candidate.id}>
                     {i > 0 && <View style={styles.sep} />}
@@ -263,11 +265,11 @@ export function ContactPickerSheet({ visible, onPick, onClose, fillingPersonId }
                       onPress={() => pick(candidate)}
                       activeOpacity={interaction.activeOpacity}
                       accessibilityRole="button"
-                      accessibilityLabel={`${fillingPersonId ? 'Use' : 'Add'} ${candidate.name}${meta ? `, ${meta}` : ''}`}
+                      accessibilityLabel={`${fillingPersonId ? 'Use' : 'Add'} ${[candidate.name, ...meta].join(', ')}`}
                     >
                       <View style={styles.rowText}>
                         <Text style={styles.rowName} numberOfLines={1}>{candidate.name}</Text>
-                        {!!meta && <Text style={styles.rowMeta} numberOfLines={1}>{meta}</Text>}
+                        <FactLines style={styles.rowMeta} facts={meta} />
                       </View>
                       <Ionicons name={fillingPersonId ? 'checkmark-circle-outline' : 'add-circle-outline'} size={iconSize.md} color={colors.accent} />
                     </TouchableOpacity>

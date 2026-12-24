@@ -194,7 +194,7 @@ describe('summarizeAgenda', () => {
       ],
       tasks: [makeTask({ id: 'c', windowStart: '17:00' }), makeTask({ id: 'd' })],
     });
-    expect(summarizeAgenda(agenda)).toBe('2 events · 1 task');
+    expect(summarizeAgenda(agenda)).toBe('2 events and 1 task');
   });
 
   it('is empty for an empty day', () => {

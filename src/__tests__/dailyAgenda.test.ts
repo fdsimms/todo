@@ -115,7 +115,7 @@ describe('agendaCounts', () => {
 
 describe('agendaBody', () => {
   it('lists each non-zero count', () => {
-    expect(agendaBody({ due: 4, carriedOver: 2, deadlines: 1 })).toBe('4 due · 2 carried over · 1 deadline');
+    expect(agendaBody({ due: 4, carriedOver: 2, deadlines: 1 })).toBe('4 due, 2 carried over, and 1 deadline');
   });
 
   it('leaves out the zeroes', () => {
@@ -124,7 +124,7 @@ describe('agendaBody', () => {
   });
 
   it('pluralises deadlines only', () => {
-    expect(agendaBody({ due: 1, carriedOver: 1, deadlines: 1 })).toBe('1 due · 1 carried over · 1 deadline');
+    expect(agendaBody({ due: 1, carriedOver: 1, deadlines: 1 })).toBe('1 due, 1 carried over, and 1 deadline');
     expect(agendaBody({ due: 0, carriedOver: 0, deadlines: 2 })).toBe('2 deadlines');
   });
 
@@ -197,7 +197,7 @@ describe('agendaSpokenBody', () => {
   it('joins with "and" rather than the written body\'s middle dot', () => {
     // A middle dot is a mark that exists only on a screen.
     expect(agendaBody({ due: 3, carriedOver: 2, deadlines: 0 }))
-      .toBe('3 due · 2 carried over');
+      .toBe('3 due and 2 carried over');
     expect(agendaSpokenBody({ due: 3, carriedOver: 2, deadlines: 0 }))
       .toBe('Today: 3 tasks due and 2 carried over from earlier.');
   });
@@ -228,9 +228,9 @@ describe('agendaSpokenBody', () => {
     expect(spoken?.endsWith('.')).toBe(true);
   });
 
-  it('never carries the written separator', () => {
+  it('is one sentence, never the written lines', () => {
     const spoken = agendaSpokenBody({ due: 3, carriedOver: 2, deadlines: 1 });
-    expect(spoken).not.toContain('·');
+    expect(spoken).not.toContain('\n');
   });
 });
 
@@ -268,8 +268,8 @@ describe('the agenda with meetings', () => {
   const two = { count: 2, first: new Date(2026, 9, 6, 10) };
 
   it('adds them last, naming the first one\'s time', () => {
-    expect(agendaBody({ ...base, meetings: two }, true)).toBe('3 due · 2 meetings, first at 10:00');
-    expect(agendaBody({ ...base, meetings: { count: 1, first: two.first } }, true)).toBe('3 due · 1 meeting at 10:00');
+    expect(agendaBody({ ...base, meetings: two }, true)).toBe('3 due and 2 meetings, first at 10:00');
+    expect(agendaBody({ ...base, meetings: { count: 1, first: two.first } }, true)).toBe('3 due and 1 meeting at 10:00');
   });
 
   it('is worth sending on a day of meetings with no task on it', () => {

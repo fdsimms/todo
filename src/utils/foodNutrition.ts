@@ -499,8 +499,9 @@ export const NUTRITION_BASIS_LABEL: Record<FoodNutrition['basis'], string> = {
 };
 
 /**
- * "Per serving (2 cookies): Saturated fat 2.5g · Total sugars 11g", the named
- * nutrients of a stored panel as somebody holding the packet reads them.
+ * "Per serving (2 cookies)", "Saturated fat 2.5g", "Total sugars 11g": the named
+ * nutrients of a stored panel as somebody holding the packet reads them, one
+ * per line.
  *
  * Per serving where the panel can say what a serving is (stated per serving, or
  * per 100g with a serving weight), and per 100g or 100ml otherwise, since
@@ -511,7 +512,7 @@ export const NUTRITION_BASIS_LABEL: Record<FoodNutrition['basis'], string> = {
 export function describePanelFigures(
   nutrition: FoodNutrition | null,
   keys: readonly NutrientKey[],
-): string | null {
+): string[] | null {
   if (!nutrition || keys.length === 0) return null;
   let factor = 1;
   let heading: string;
@@ -530,5 +531,5 @@ export function describePanelFigures(
     const value = Math.round(amount * factor * 10) / 10;
     return `${label} ${value.toLocaleString()}${unit === 'cal' ? ' cal' : unit}`;
   });
-  return `${heading}: ${parts.join(' · ')}`;
+  return [heading, ...parts];
 }

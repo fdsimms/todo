@@ -138,8 +138,8 @@ export function MealOverrideSheet({ visible, entry: liveEntry, recipe: liveRecip
             key: t.id,
             label: t.label,
             suffix: t.replaced
-              ? '· changed'
-              : t.kind === 'dish' ? '· recipe' : t.recipeName ? `· ${t.recipeName}` : undefined,
+              ? ' (changed)'
+              : t.kind === 'dish' ? ' (recipe)' : t.recipeName ? ` (${t.recipeName})` : undefined,
             selected: targetId === t.id,
             onPress: () => pick(t.id),
           }))}

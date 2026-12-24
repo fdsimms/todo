@@ -215,15 +215,15 @@ describe('describeTaskRecurrence', () => {
   // group for it directly underneath.
   it('names the after-completion anchor', () => {
     expect(describeTaskRecurrence(rule({ recurrenceType: 'daily', recurrenceFromCompletion: true })))
-      .toBe('Daily · from completion');
+      .toBe('Daily from completion');
     expect(describeRecurrence({ type: 'daily', interval: 1 })).toBe('Every day');
   });
 
   it('names a holiday rule after everything else', () => {
     expect(describeTaskRecurrence({ ...rule({ recurrenceType: 'weekly', recurrenceDays: [2] }), recurrenceHolidays: 'move' }))
-      .toBe('Weekly on Tue · moves off holidays');
+      .toBe('Weekly on Tue, moving off holidays');
     expect(describeTaskRecurrence({ ...rule({ recurrenceType: 'daily', recurrenceFromCompletion: true }), recurrenceHolidays: 'skip' }))
-      .toBe('Daily · from completion · skips holidays');
+      .toBe('Daily from completion, skipping holidays');
   });
 
   it('reads the hours recurrence', () => {

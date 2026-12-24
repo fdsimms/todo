@@ -1588,7 +1588,7 @@ describe('scheduleDailyAgenda', () => {
     expect(arg.content.body).toBe('1 due');
     // The spoken line rides along so a tap can read it out without recounting
     // against a store that may not have loaded yet. It is the spoken wording,
-    // not the written body: the separator in "1 due · 2 carried over" is a mark
+    // not the written body: the comma in "1 due, 2 carried over" is a mark
     // that only exists on a screen.
     expect(arg.content.data).toEqual({ dailyAgenda: true, agendaSpoken: 'Today: 1 task due.' });
   });
@@ -1908,7 +1908,7 @@ describe('scheduleStepAlarm', () => {
     expect(scheduleNativeAlarm).toHaveBeenCalledWith(
       stepTimerAlarmUuid('st1'),
       expect.any(Date),
-      'Sticky, Spicy Tempeh · Step 2 of 3'
+      'Sticky, Spicy Tempeh: Step 2 of 3'
     );
     expect(Notifications.scheduleNotificationAsync).not.toHaveBeenCalled();
   });
@@ -1950,7 +1950,7 @@ describe('scheduleStepAlarm', () => {
       expect(scheduleNativeAlarm).toHaveBeenCalledWith(
         stepTimerAlarmUuid('st1', 0),
         expect.any(Date),
-        'Sticky, Spicy Tempeh · …add 1 cup hot water every 30 minutes · 1 of 5'
+        'Sticky, Spicy Tempeh: …add 1 cup hot water every 30 minutes (1 of 5)'
       );
       expect(Notifications.scheduleNotificationAsync).not.toHaveBeenCalled();
     });

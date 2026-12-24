@@ -128,7 +128,7 @@ import { describeSoundChoice, soundChoiceFrom } from '../utils/alarmSounds';
 import { NEXT_ALARM_LINK } from '../utils/morningAlarm';
 import { alarmAlertTitle } from '../utils/alarms';
 import { isStreakAtRecord, nextStreakRecord, streakHint } from '../utils/streakRecord';
-import { formatDeadlineDate, formatDeadlineLabel, formatScheduledDate, formatHHMM, formatTimeOfDay, hhmmToDate, dateToHHMM, getDeadlineFromOffset, getDeadlineFromMonthDay, describeDeadlineOffset, describeReminderOffset, describeReminderTracksVisibility, getTaskDayStart, getCurrentDayStart, getLogicalNow, getLogicalToday, seriesMonthDaysFrom, getNextDueDate, dayKeyOf, dayKeyToDate, getCurrentLogicalDayKey } from '../utils/dateUtils';
+import { formatDeadlineDate, formatDeadlineLabel, formatScheduledDate, formatHHMM, formatTimeOfDay, hhmmToDate, dateToHHMM, getDeadlineFromOffset, getDeadlineFromMonthDay, describeDeadlineOffset, describeReminderOffset, describeReminderTracksVisibility, getTaskDayStart, getCurrentDayStart, getLogicalNow, getLogicalToday, seriesMonthDaysFrom, describeSetDates, getNextDueDate, dayKeyOf, dayKeyToDate, getCurrentLogicalDayKey } from '../utils/dateUtils';
 import { generateId } from '../utils/id';
 import { findArchivedMatch } from '../utils/archiveMatch';
 import { parseTaskInput, scheduleClockInstant, stripRemindPrefix, describeSchedule, scheduleHint, detectContactIntent, matchPersonMentions, getEditorMentionSuggestions, withTrailingSpace, parseCategoryAndTagsInput, type MentionSuggestionCandidate, type ParsedCategoryAndTags } from '../utils/parseTaskInput';
@@ -4530,7 +4530,7 @@ function TaskEditorSheet({ visible, task: taskProp, initialDraft, onClose, inlin
                 ? 'repeat'
                 : activeParsedSchedule.schedule.deadline ? 'flag-outline' : 'calendar-outline'
             }
-            label={`${describeSchedule(activeParsedSchedule.schedule, getLogicalNow(dayResetTime))}${activeParsedSchedule.schedule.explicitClockTime && stripRemindPrefix(activeParsedSchedule.cleanTitle) !== null ? ' · Reminder' : ''}`}
+            label={`${describeSchedule(activeParsedSchedule.schedule, getLogicalNow(dayResetTime))}${activeParsedSchedule.schedule.explicitClockTime && stripRemindPrefix(activeParsedSchedule.cleanTitle) !== null ? ' with a reminder' : ''}`}
             hint={scheduleHint(activeParsedSchedule.schedule)}
             onApply={applyParsedSchedule}
             onDismiss={dismissParsedSchedule}
@@ -6329,7 +6329,7 @@ function TaskEditorSheet({ visible, task: taskProp, initialDraft, onClose, inlin
               hint="The same task on several set days, each checked off separately. For an ongoing schedule, use Repeat."
               value={
                 extraDates.length > 0
-                  ? `${extraDates.length + (dueDate ? 1 : 0)} dates · ${extraDates.map(d => format(d, 'MMM d')).join(', ')}`
+                  ? describeSetDates(dueDate ? [dueDate, ...extraDates] : extraDates)
                   : undefined
               }
               onPress={() => setShowDatesPicker(true)}
@@ -8203,7 +8203,7 @@ function TaskEditorSheet({ visible, task: taskProp, initialDraft, onClose, inlin
                     },
                     ...editorAlarms.filter(a => !a.quick).map(a => ({
                       key: a.id,
-                      label: `${alarmAlertTitle(a)} · ${formatTimeOfDay(new Date(2000, 0, 1, a.hour, a.minute), use24HourTime)}`,
+                      label: `${alarmAlertTitle(a)} at ${formatTimeOfDay(new Date(2000, 0, 1, a.hour, a.minute), use24HourTime)}`,
                       selected: alarmLink === a.id,
                       onPress: () => { haptics.tap(); setAlarmLink(a.id); },
                     })),

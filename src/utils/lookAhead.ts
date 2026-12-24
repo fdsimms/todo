@@ -555,15 +555,15 @@ export function describeLookAheadLead(la: LookAhead): string {
 }
 
 /**
- * "At least 26h of work planned · 9 with no estimate" — the qualifying line.
+ * "At least 26h of work planned", "9 with no estimate" — the qualifying lines.
  *
  * Every rule here is `describeDayLoad`'s, applied to a window instead of a
  * day: say "at least" the moment a counted row has no estimate to contribute,
  * drop a partial total too small to mean anything, and never fold
- * `ASSUMED_TASK_MINUTES` into a number the reader will see. Returns '' when
+ * `ASSUMED_TASK_MINUTES` into a number the reader will see. Returns none when
  * there's nothing honest to say, so the consumer renders no line at all.
  */
-export function describeLookAheadLoad(la: LookAhead): string {
+export function describeLookAheadLoad(la: LookAhead): string[] {
   const { minutes, unestimated } = la.totals;
   const parts: string[] = [];
   const partial = unestimated > 0;
@@ -575,7 +575,7 @@ export function describeLookAheadLoad(la: LookAhead): string {
   if (unestimated > 0) {
     parts.push(`${unestimated} with no estimate`);
   }
-  return parts.join(' · ');
+  return parts;
 }
 
 /**

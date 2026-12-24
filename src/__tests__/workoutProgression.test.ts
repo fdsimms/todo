@@ -4,7 +4,6 @@ import {
   LINEAR_DELOAD_AFTER,
   defaultIncrementKg,
   incrementFor,
-  joinAnd,
   loadAbove,
   loadBelow,
   loadContextFor,
@@ -486,15 +485,6 @@ describe('training maxes', () => {
     expect(suggestedTrainingMaxKg(118, 'kg')).toBe(105);
     expect(suggestedTrainingMaxKg(weightFromDisplay(300, 'lb'), 'lb')).toBe(weightFromDisplay(270, 'lb'));
     expect(suggestedTrainingMaxKg(null, 'kg')).toBeNull();
-  });
-});
-
-describe('joinAnd', () => {
-  it('lists with commas and a final and', () => {
-    expect(joinAnd([])).toBe('');
-    expect(joinAnd(['8'])).toBe('8');
-    expect(joinAnd(['8', '7'])).toBe('8 and 7');
-    expect(joinAnd(['8', '7', '6'])).toBe('8, 7 and 6');
   });
 });
 

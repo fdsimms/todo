@@ -8,6 +8,7 @@ import { parseRuleEstimate } from './ruleEstimate';
 import { parseRuleCategory } from './ruleCategory';
 import { parseRuleLog } from './ruleLog';
 import { MIN_SIMILAR_LENGTH, isSingleTransposition, withinOneEdit } from './textSimilar';
+import { joinOr } from './joinWords';
 
 /**
  * Event rules — "when something on the calendar says *flight*, add a task to
@@ -284,16 +285,14 @@ export function ruleMatchesTitle(rule: Pick<EventTaskRule, 'matches'>, title: st
 export function describeEventRule(rule: EventTaskRule): string {
   const cues = rule.matches.map(m => m.trim()).filter(Boolean);
   const words = cues.length > 0 ? cues.map(c => `“${c}”`) : ['“anything”'];
-  const cue = words.length === 1
-    ? words[0]
-    : `${words.slice(0, -1).join(', ')} or ${words[words.length - 1]}`;
+  const cue = joinOr(words);
   if (rule.afterEvent) {
-    return `${cue} · after it ends${rule.skipIfUpcoming ? ', unless another is booked' : ''}`;
+    return `After ${cue} ends${rule.skipIfUpcoming ? ', unless another is booked' : ''}`;
   }
-  if (rule.beforeLeaving) return `${cue} · before leaving`;
-  if (rule.leadDays === 0) return `${cue} · same day`;
-  if (rule.leadDays === 1) return `${cue} · 1 day before`;
-  return `${cue} · ${rule.leadDays} days before`;
+  if (rule.beforeLeaving) return `Before leaving for ${cue}`;
+  if (rule.leadDays === 0) return `Same day as ${cue}`;
+  if (rule.leadDays === 1) return `1 day before ${cue}`;
+  return `${rule.leadDays} days before ${cue}`;
 }
 
 /**
@@ -431,7 +430,7 @@ export function eventTaskEventOf(
 
 /**
  * The line a rule-written task shows so it reads as being about something:
- * "Interview with Acme · Tomorrow 3:00 PM" under "Prep for interview".
+ * "Tomorrow 3:00 PM: Interview with Acme" under "Prep for interview".
  *
  * **Derived at render and never stored on the task**, the call `projectQuietDays`
  * and the shortfall's missing-count chip make, and for their reason: the title is
@@ -460,7 +459,7 @@ export function eventTaskContextLabel(
   // with no event left to say it was all-day, a time would read "12:00 AM".
   if (!event) return `Event on ${formatDay(start)}`;
   const when = event.allDay ? formatDay(start) : `${formatDay(start)} ${formatTime(start)}`;
-  return `${event.title || 'Event'} · ${when}`;
+  return `${when}: ${event.title || 'Event'}`;
 }
 
 /**

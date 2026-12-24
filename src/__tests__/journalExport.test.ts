@@ -77,7 +77,7 @@ describe('journalExportMarkdown', () => {
     );
     expect(md).toContain('### Title');
     expect(md).not.toMatch(/^# Title/m);
-    expect(md).toContain('*About Sam · Tags: work*');
+    expect(md).toContain('*About Sam*\n\n*Tags: work*');
   });
 
   it('titles the dream log Dreams', () => {

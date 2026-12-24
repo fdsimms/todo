@@ -5,7 +5,7 @@ import { FOOD_LOG_LINK_URL } from './foodLog';
 import { LIMIT_ROW_NAME, activeLimits, describeLimit, displayFigure, limitStatus, type LimitStatus, type NutritionTargets } from './nutritionTargets';
 
 /**
- * A "don't do" task per Stay under limit: "Stay under 35g sugar · 28g so far".
+ * A "don't do" task per Stay under limit: "Stay under 35g sugar (28g so far)".
  *
  * **A negative task (`Task.polarity`), because a limit is a commitment not to
  * do something.** It sits on Today all day as the reminder, it is never
@@ -67,12 +67,12 @@ export function shortName(key: NutrientKey): string {
 }
 
 /**
- * "Stay under 35g sugar", then " · 28g so far" once anything logged today
+ * "Stay under 35g sugar", then " (28g so far)" once anything logged today
  * states it, so the row says where the day stands without being opened.
  */
 export function limitWarningTitle(reading: LimitReading): string {
   const base = `Stay under ${figure(reading.key, reading.target)} ${shortName(reading.key)}`;
-  return reading.total > 0 ? `${base} · ${figure(reading.key, reading.total)} so far` : base;
+  return reading.total > 0 ? `${base} (${figure(reading.key, reading.total)} so far)` : base;
 }
 
 /** What opens the Food log, for the task's link button. */
