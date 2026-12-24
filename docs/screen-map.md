@@ -34,10 +34,10 @@ components below.
 - `src/screens/CookbooksScreen.tsx` — CookbookEditor, EmptyState, HoverTouchable, ScreenHeader, ScrollToTopButton
 - `src/screens/ExperimentDetailScreen.tsx` — ContrastBars, DetailHeader, EmptyState, ExperimentPhotos, ExperimentSheet, HelpText, HoverTouchable, InlineAction, LazySheet, ScrollToTopButton, SegmentedControl, WhenPicker
 - `src/screens/ExperimentsScreen.tsx` — ContrastBars, ExperimentSheet, FactLines, HubPills, InlineAction, LazySheet, MilestoneSheet, ProgressBar, ScreenHeader, ScrollToTopButton, SectionHeading, SegmentedControl
-- `src/screens/FoodLogScreen.tsx` — ActionMenu, AnimatedCollapsible, AnimatedNumber, CalendarPicker, CardSheet, CatalogLinkSheet, CountStepper, CsvExportSheet, EmptyNote, EstimateAmountSheet, Fab, FabDropZones, +33 more
+- `src/screens/FoodLogScreen.tsx` — ActionMenu, AnimatedCollapsible, AnimatedNumber, CalendarPicker, CardSheet, CatalogLinkSheet, CountStepper, CsvExportSheet, EmptyNote, EstimateAmountSheet, Fab, FabDropZones, +34 more
 - `src/screens/GroceryScreen.tsx` — ActionMenu, ActiveTripBanner, BarcodeScanSheet, CardSheet, EmptyState, Fab, FabDropZones, FinishShoppingSheet, GroceryAISheet, GroceryAddSheet, GroceryAislesSheet, GroceryCatalogSheet, +26 more
 - `src/screens/JournalScreen.tsx` — ActionMenu, CardSheet, EmptyState, HoverTouchable, HubPills, JournalDaySheet, JournalEntrySheet, JournalMonthSheet, JournalPhotoStrip, JournalText, JournalWordGoalSheet, LazySheet, +5 more
-- `src/screens/KitchenScreen.tsx` — ActionMenu, ActiveTripBanner, BarcodeScanSheet, EmptyState, FactLines, FieldClearButton, GroceryItemSheet, HubPills, InlineAction, ItemDisposalOffer, LazySheet, LeftoverSheet, +16 more
+- `src/screens/KitchenScreen.tsx` — ActionMenu, ActiveTripBanner, BarcodeScanSheet, EmptyState, FactLines, FieldClearButton, GroceryItemSheet, HubPills, InlineAction, ItemDisposalOffer, LazySheet, LeftoverSheet, +17 more
 - `src/screens/LogbookScreen.tsx` — ActiveFilterPill, CardSheet, DeliverablePromptSheet, EmptyState, HighlightedText, HoverTouchable, HubPills, LazySheet, LogbookEntryMenu, LogbookFilterSheet, PaintSelection, RotationWeekSheet, +10 more
 - `src/screens/MealPlanScreen.tsx` — ActionMenu, ActiveTripBanner, AddMealsToListSheet, BlankPickerSheet, CardSheet, FabDropZones, FridgeHistorySheet, HoverTouchable, HubPills, LazySheet, LeftoverSheet, LeftoversCard, +21 more
 - `src/screens/MedicationDetailScreen.tsx` — ChartGuides, CountStepper, DetailHeader, DoseAmountField, EmptyState, FactLines, HelpText, HoverTouchable, InlineAction, MedicationLogSheet, MedicationRenameSheet, ScrollToTopButton, +6 more
@@ -49,7 +49,7 @@ components below.
 - `src/screens/PeopleScreen.tsx` — ContactPickerSheet, EmptyState, Fab, FabDropZones, HoverTouchable, HubPills, LazySheet, PaintSelection, PersonEditor, QuickAddNameSheet, ReorderableList, ScreenHeader, +6 more
 - `src/screens/PersonDetailScreen.tsx` — ActionMenu, BirthdayPicker, DetailHeader, EditorRow, EmptyState, HoverTouchable, InlineAction, JournalDaySheet, LazySheet, PersonEditor, PersonFieldSheet, PersonHistorySheet, +5 more
 - `src/screens/ProjectDetailScreen.tsx` — AddGuestsSheet, ApplyTemplateSheet, Beats, BulkActionBar, CardSheet, DeliverablePromptQueue, DeliverablePromptSheet, DetailHeader, EmptyState, Fab, FabDropZones, FactLines, +33 more
-- `src/screens/ProjectsScreen.tsx` — Beats, CardSheet, EmbeddedRoute, EmptyState, Fab, FabDropZones, HoverTouchable, LazySheet, ListBulkBar, PaintSelection, PointerView, ProjectCategoriesSheet, +14 more
+- `src/screens/ProjectsScreen.tsx` — Beats, CardSheet, EmbeddedRoute, EmptyState, Fab, FabDropZones, HoverTouchable, LazySheet, ListBulkBar, PaintSelection, PointerView, ProjectCategoriesSheet, +15 more
 - `src/screens/RecipeDetailScreen.tsx` — BlankEditorSheet, ComponentChoiceSheet, CookwareWeighIn, CountStepper, DetailHeader, EmptyState, FactLines, FadeInImage, HelpText, HoverTouchable, IngredientCatalogMatchSheet, InlineAction, +31 more
 - `src/screens/RecipesScreen.tsx` — ActiveFilterPill, ActiveTripBanner, EmbeddedRoute, EmptyState, Fab, FabDropZones, FactLines, FadeInImage, FieldClearButton, HoverTouchable, HubPills, InventRecipeSheet, +23 more
 - `src/screens/RemindersScreen.tsx` — AlarmEditorSheet, AlarmsSection, DeleteSwipeRow, EmptyNote, Fab, LazySheet, MissionSheet, QuickAlarmSheet, RemindersOffNote, ScreenHeader, ScreenSettingsSheet, ScrollToTopButton, +1 more
@@ -149,7 +149,7 @@ Where each component can appear.
 - `src/components/CoinIcon.tsx` — on ArchivedScreen, AutomationsScreen, BackfillScreen, BloodPressureScreen, CalendarScreen, CategoriesScreen, CategoryDetailScreen, CookModeScreen, CookbookDetailScreen, CookbooksScreen, ExperimentDetailScreen, ExperimentsScreen, +41 more
 - `src/components/CoinToast.tsx` — on app shell
 - `src/components/CollapsibleField.tsx` — on ArchivedScreen, AutomationsScreen, CalendarScreen, CategoryDetailScreen, GroceryScreen, JournalScreen, KitchenScreen, LogbookScreen, MedicationDetailScreen, MedicationScreen, MoodDayScreen, PersonDetailScreen, +14 more
-- `src/components/CompletionCollapse.tsx` — on GroceryScreen, MealPlanScreen, RecipesScreen, TodayScreen
+- `src/components/CompletionCollapse.tsx` — on FoodLogScreen, GroceryScreen, KitchenScreen, MealPlanScreen, ProjectsScreen, RecipesScreen, TodayScreen
 - `src/components/CompletionOptionsMenu.tsx` — on CategoryDetailScreen, ProjectDetailScreen, ProjectsScreen, StackDetailScreen, TagsScreen, TodayScreen
 - `src/components/ComplexPartsEditor.tsx` — on ArchivedScreen, CalendarScreen, CategoryDetailScreen, LogbookScreen, MedicationDetailScreen, MedicationScreen, PersonDetailScreen, ProjectDetailScreen, ProjectsScreen, RemindersScreen, SearchScreen, StackDetailScreen, +6 more
 - `src/components/ComplexRoundRow.tsx` — on WorkoutModeScreen
@@ -498,7 +498,7 @@ Where each component can appear.
 - `src/components/SearchActionRow.tsx` — on SearchScreen, TodayScreen
 - `src/components/SearchField.tsx` — on ArchivedScreen, AutomationsScreen, CalendarScreen, CategoryDetailScreen, CookbookDetailScreen, FoodLogScreen, GroceryScreen, JournalScreen, KitchenScreen, LogbookScreen, MealPlanScreen, MedicationDetailScreen, +22 more
 - `src/components/SearchSnippet.tsx` — on SearchScreen
-- `src/components/SectionCard.tsx` — on GroceryScreen, MealPlanScreen, RecipesScreen, TodayScreen
+- `src/components/SectionCard.tsx` — on FoodLogScreen, GroceryScreen, KitchenScreen, MealPlanScreen, ProjectsScreen, RecipesScreen, TodayScreen
 - `src/components/SectionColorPicker.tsx` — on CategoriesScreen
 - `src/components/SectionComposer.tsx` — on RecipeDetailScreen, RecipesScreen
 - `src/components/SectionHeading.tsx` — on ExperimentsScreen, FoodLogScreen, GroceryScreen, KitchenScreen, MealPlanScreen, MedicationScreen, MoodHistoryScreen, ProjectsScreen, RecipesScreen, StuckScreen, TodayScreen, WorkoutsScreen

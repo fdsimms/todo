@@ -7,8 +7,9 @@ import {
   dbInsertProjectCategoryRow,
   dbDeleteProjectCategory,
   dbRenameProjectCategory,
-  dbBatchUpdateProjectCategorySortOrders,
+  dbReorderProjectCategories,
 } from '../db/database';
+import { projectCategoryColorOf } from '../utils/sectionColor';
 import { keepUnchanged } from '../utils/structuralSharing';
 
 /**
@@ -105,15 +106,17 @@ export const useProjectCategoryStore = create<ProjectCategoryStore>((set, get) =
     const updates = orderedNames
       .map((name, index) => {
         const category = byName.get(name);
-        return category ? { id: category.id, sortOrder: index } : null;
+        // The color goes down with the new place, since an unwritten one comes from the
+        // old place and would otherwise change under the user (`projectCategoryColorOf`).
+        return category ? { id: category.id, sortOrder: index + 1, color: projectCategoryColorOf(category) } : null;
       })
-      .filter((u): u is { id: string; sortOrder: number } => u !== null);
+      .filter(u => u !== null);
     if (updates.length === 0) return;
-    dbBatchUpdateProjectCategorySortOrders(updates);
-    const orderById = new Map(updates.map(u => [u.id, u.sortOrder]));
+    dbReorderProjectCategories(updates);
+    const byId = new Map(updates.map(u => [u.id, u]));
     set(s => ({
       categories: s.categories
-        .map(c => (orderById.has(c.id) ? { ...c, sortOrder: orderById.get(c.id)! } : c))
+        .map(c => ({ ...c, ...byId.get(c.id) }))
         .sort((a, b) => a.sortOrder - b.sortOrder),
     }));
   },

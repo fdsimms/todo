@@ -5,9 +5,10 @@ import {
   dbInsertProjectCategoryRow,
   dbDeleteProjectCategory,
   dbRenameProjectCategory,
-  dbBatchUpdateProjectCategorySortOrders,
+  dbReorderProjectCategories,
 } from '../db/database';
 import type { ProjectCategory } from '../types';
+import { projectCategoryColorOf } from '../utils/sectionColor';
 
 jest.mock('../db/database', () => ({
   dbGetAllProjectCategories: jest.fn().mockReturnValue([]),
@@ -15,7 +16,7 @@ jest.mock('../db/database', () => ({
   dbInsertProjectCategoryRow: jest.fn(),
   dbDeleteProjectCategory: jest.fn(),
   dbRenameProjectCategory: jest.fn(),
-  dbBatchUpdateProjectCategorySortOrders: jest.fn(),
+  dbReorderProjectCategories: jest.fn(),
 }));
 
 const cat = (name: string, sortOrder: number, id = `c-${name}`): ProjectCategory => ({ id, name, sortOrder });
@@ -123,10 +124,10 @@ describe('reorderCategories', () => {
   it('renumbers to the given order and re-sorts the store', () => {
     seed(cat('Travel', 1), cat('Home', 2), cat('Ideas', 3));
     useProjectCategoryStore.getState().reorderCategories(['Ideas', 'Travel', 'Home']);
-    expect(dbBatchUpdateProjectCategorySortOrders).toHaveBeenCalledWith([
-      { id: 'c-Ideas', sortOrder: 0 },
-      { id: 'c-Travel', sortOrder: 1 },
-      { id: 'c-Home', sortOrder: 2 },
+    expect(dbReorderProjectCategories).toHaveBeenCalledWith([
+      { id: 'c-Ideas', sortOrder: 1, color: 'green' },
+      { id: 'c-Travel', sortOrder: 2, color: 'blue' },
+      { id: 'c-Home', sortOrder: 3, color: 'coral' },
     ]);
     expect(useProjectCategoryStore.getState().categories.map(c => c.name)).toEqual(['Ideas', 'Travel', 'Home']);
   });
@@ -134,17 +135,27 @@ describe('reorderCategories', () => {
   it('ignores a name with no row behind it rather than writing a gap', () => {
     seed(cat('Travel', 1), cat('Home', 2));
     useProjectCategoryStore.getState().reorderCategories(['Home', 'Ghost', 'Travel']);
-    expect(dbBatchUpdateProjectCategorySortOrders).toHaveBeenCalledWith([
-      { id: 'c-Home', sortOrder: 0 },
-      { id: 'c-Travel', sortOrder: 2 },
+    expect(dbReorderProjectCategories).toHaveBeenCalledWith([
+      { id: 'c-Home', sortOrder: 1, color: 'coral' },
+      { id: 'c-Travel', sortOrder: 3, color: 'blue' },
     ]);
     expect(useProjectCategoryStore.getState().categories.map(c => c.name)).toEqual(['Home', 'Travel']);
+  });
+
+  it('leaves every category the color it had, a saved one included', () => {
+    seed(cat('Travel', 1), { ...cat('Home', 2), color: 'rose' }, cat('Ideas', 3));
+    const colorOf = (name: string) => projectCategoryColorOf(useProjectCategoryStore.getState().getCategoryByName(name)!);
+    const before = ['Travel', 'Home', 'Ideas'].map(colorOf);
+    useProjectCategoryStore.getState().reorderCategories(['Ideas', 'Home', 'Travel']);
+    useProjectCategoryStore.getState().reorderCategories(['Home', 'Travel', 'Ideas']);
+    expect(['Travel', 'Home', 'Ideas'].map(colorOf)).toEqual(before);
+    expect(before[1]).toBe('rose');
   });
 
   it('writes nothing when none of the names resolve', () => {
     seed(cat('Travel', 1));
     useProjectCategoryStore.getState().reorderCategories(['Ghost']);
-    expect(dbBatchUpdateProjectCategorySortOrders).not.toHaveBeenCalled();
+    expect(dbReorderProjectCategories).not.toHaveBeenCalled();
   });
 });
 

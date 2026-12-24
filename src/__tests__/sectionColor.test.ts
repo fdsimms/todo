@@ -1,4 +1,4 @@
-import { PINNED_COLOR, SECTION_COLORS, aisleColorOf, categoryColorByName, categoryColorOf, colorFromKey, isSectionColor, mealTypeColorOf, projectColorOf } from '../utils/sectionColor';
+import { PINNED_COLOR, SECTION_COLORS, aisleColorOf, categoryColorByName, categoryColorOf, colorFromKey, isSectionColor, mealTypeColorOf, projectCategoryColorOf, projectColorOf } from '../utils/sectionColor';
 import { DEFAULT_AISLES, OTHER_AISLE } from '../utils/groceryAisles';
 import { RECIPE_MEAL_TYPES } from '../types';
 import type { Category } from '../types';
@@ -25,6 +25,20 @@ describe('categoryColorOf', () => {
 
   it('has a color for a place no reorder has written (0, a negative, a fraction)', () => {
     [0, -3, 1.5].forEach(place => expect(isSectionColor(categoryColorOf(category('c', place)))).toBe(true));
+  });
+});
+
+describe('projectCategoryColorOf', () => {
+  it('gives no two categories in a row the same color, numbered from 0 or from 1', () => {
+    for (let place = 0; place < 40; place++) {
+      expect(projectCategoryColorOf({ sortOrder: place })).not.toBe(projectCategoryColorOf({ sortOrder: place + 1 }));
+    }
+    expect(projectCategoryColorOf({ sortOrder: 1 })).toBe(SECTION_COLORS[0]);
+  });
+
+  it('keeps a saved color whatever its place, and has one for a place nothing has written', () => {
+    expect(projectCategoryColorOf({ sortOrder: 5, color: 'rose' })).toBe('rose');
+    [-9, 1.5].forEach(sortOrder => expect(isSectionColor(projectCategoryColorOf({ sortOrder }))).toBe(true));
   });
 });
 

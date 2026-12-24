@@ -328,7 +328,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/keyShortcuts.ts` — KeyModifier, ShortcutAction, KeyShortcut, KEY_SHORTCUTS, MENU_SHORTCUTS, GO_SHORTCUTS, goRouteFor, shortcutById, chordKey, shortcutKeys, +1 more
 - `src/utils/keyboardDone.ts` — DONE_ACCESSORY_ID, DoneBarKind, doneBarKind, setFloatingDoneFocus, floatingDoneWanted, subscribeFloatingDone, resetFloatingDone
 - `src/utils/kitchenHistory.ts` — KitchenEventKind, KitchenEvent, KitchenHistoryDay, kitchenEvents, kitchenHistoryDays, filterKitchenEvents
-- `src/utils/kitchenInventory.ts` — KitchenKind, kitchenEntryId, parseKitchenEntryId, KITCHEN_LINK_URL, kitchenLinkUrl, FRIDGE_SECTION, FREEZER_SECTION, PORTION_LABEL, KitchenEntry, KitchenSection, +6 more
+- `src/utils/kitchenInventory.ts` — KitchenKind, kitchenEntryId, parseKitchenEntryId, KITCHEN_LINK_URL, kitchenLinkUrl, FRIDGE_SECTION, FREEZER_SECTION, pantrySectionColorOf, PORTION_LABEL, KitchenEntry, +7 more
 - `src/utils/kitchenReorder.ts` — KitchenRow, kitchenRowKey, KitchenDestination, KitchenMove, buildKitchenRows, resolveKitchenDrop, kitchenDragRange
 - `src/utils/labelOcr.ts` — LabelColumn, LabelReading, readNutritionLabel, amountFromPrintedText, readLabelPhoto
 - `src/utils/lastTimeGym.ts` — LastTimeGym, lastTimeGym, LastTimeSplit, previousAtGym, lastTimeSplit
@@ -638,7 +638,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/searchPantryRun.ts` — runPantry
 - `src/utils/searchSnippet.ts` — HiddenSnippet, SNIPPET_CONTEXT, hiddenSnippet
 - `src/utils/sectionCards.ts` — CardPart, CardEdges, cardEdges, cardEdgesByKey, MIDDLE_ROW, rowEdges
-- `src/utils/sectionColor.ts` — PINNED_COLOR, SECTION_COLORS, SECTION_COLOR_LABELS, isSectionColor, categoryColorOf, categoryColorByName, projectColorOf, colorFromKey, aisleColorOf, mealTypeColorOf
+- `src/utils/sectionColor.ts` — PINNED_COLOR, SECTION_COLORS, SECTION_COLOR_LABELS, isSectionColor, categoryColorOf, projectCategoryColorOf, categoryColorByName, projectColorOf, colorFromKey, aisleColorOf, +1 more
 - `src/utils/sectionListLayout.ts` — CellLayout, sectionListCellLayout
 - `src/utils/sectionRegistry.ts` — registerSectionSource, sectionsNow, isChecklistRow
 - `src/utils/secureApiKey.ts` — API_KEY_SECURE_KEY, API_KEY_LEGACY_SETTING, loadAnthropicApiKey, saveAnthropicApiKey, FDC_KEY_SECURE_KEY, GO_UPC_KEY_SECURE_KEY, SYNC_TOKEN_SECURE_KEY, SYNC_TOKEN_READABLE_LOCKED_SETTING, FRANKI_TOKEN_SECURE_KEY, RECORDMENDATIONS_KEY_SECURE_KEY, +11 more

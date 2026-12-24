@@ -1,4 +1,4 @@
-import type { Category, RecipeMealType, SectionColor } from '../types';
+import type { Category, ProjectCategory, RecipeMealType, SectionColor } from '../types';
 import { DEFAULT_AISLES, OTHER_AISLE } from './groceryAisles';
 
 /** Pinned's own heading. */
@@ -33,6 +33,17 @@ export function categoryColorOf(category: Pick<Category, 'color' | 'sortOrder'>)
   if (isSectionColor(category.color)) return category.color;
   const place = Math.max(0, Math.round(category.sortOrder) - 1);
   return SECTION_COLORS[place % SECTION_COLORS.length];
+}
+
+/**
+ * `categoryColorOf` for a project category, by the same two rules. Apart because an
+ * older reorder numbered these from 0, so the first two would share a color if 0 and
+ * 1 were both the first place.
+ */
+export function projectCategoryColorOf(category: Pick<ProjectCategory, 'color' | 'sortOrder'>): SectionColor {
+  if (isSectionColor(category.color)) return category.color;
+  const count = SECTION_COLORS.length;
+  return SECTION_COLORS[(((Math.round(category.sortOrder) - 1) % count) + count) % count];
 }
 
 /** `categoryColorOf` by name; null for a name with no category behind it, which is drawn gray. */
@@ -105,7 +116,7 @@ const MEAL_TYPE_COLORS: Record<RecipeMealType, SectionColor> = {
   beverage: 'coral',
 };
 
-/** A kind of meal's color on Recipes. Null for a recipe with no meal type, which is drawn gray. */
+/** A kind of meal's color on Recipes and Food log. Null for one with no meal type, which is drawn gray. */
 export function mealTypeColorOf(mealType: RecipeMealType | null | undefined): SectionColor | null {
   return mealType ? MEAL_TYPE_COLORS[mealType] : null;
 }

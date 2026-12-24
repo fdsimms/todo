@@ -1367,24 +1367,6 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     flex: 1,
     backgroundColor: colors.page,
   },
-  cookbookLinksRow: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    alignItems: 'center',
-    gap: spacing.md,
-    marginHorizontal: spacing.md,
-    marginTop: spacing.xs,
-  },
-  cookbooksLink: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-  },
-  cookbooksLinkText: {
-    color: colors.textTertiary,
-    fontSize: font.xs,
-    fontWeight: fontWeight.medium,
-  },
   // Same shape as Logbook's filter bar, and pinned the same way: a ScrollView
   // grows to fill a column unless told not to.
   activeFiltersScroll: { flexGrow: 0, flexShrink: 0 },

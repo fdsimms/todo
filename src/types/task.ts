@@ -192,6 +192,8 @@ export interface ProjectCategory {
   id: string;
   name: string;
   sortOrder: number;
+  /** The color of its heading on Projects. Null (or absent) until a reorder writes it down; `projectCategoryColorOf` reads it. */
+  color?: SectionColor | null;
 }
 
 // A category for grouping TEMPLATES on the Templates page (e.g. "Trips",

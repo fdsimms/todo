@@ -2787,6 +2787,9 @@ function runInitDatabase(): void {
     // Category.color: NULL on every existing row, which takes its color from its
     // place in the order until one is picked (`categoryColorOf`).
     'ALTER TABLE categories ADD COLUMN color TEXT',
+    // ProjectCategory.color: NULL on every existing row, which takes its color from
+    // its place in the order (`projectCategoryColorOf`).
+    'ALTER TABLE project_categories ADD COLUMN color TEXT',
   ];
   // Asking SQLite for a table's columns once is cheaper than handing it every
   // ALTER for that table and catching the duplicate-column error, and by the
@@ -6762,6 +6765,7 @@ function rowToProjectCategory(row: Record<string, unknown>): ProjectCategory {
     id: row.id as string,
     name: row.name as string,
     sortOrder: row.sort_order as number,
+    color: isSectionColor(row.color) ? row.color : null,
   };
 }
 
@@ -6775,7 +6779,7 @@ export function dbInsertProjectCategory(name: string): ProjectCategory {
   const maxOrder = db.getFirstSync<{ m: number }>('SELECT COALESCE(MAX(sort_order), 0) AS m FROM project_categories')?.m ?? 0;
   const sortOrder = maxOrder + 1;
   db.runSync('INSERT INTO project_categories (id, name, sort_order) VALUES (?, ?, ?)', [id, name, sortOrder]);
-  return { id, name, sortOrder };
+  return { id, name, sortOrder, color: null };
 }
 
 /**
@@ -6794,8 +6798,8 @@ export function dbDeleteProjectCategory(name: string): void {
 /** Full-row insert, used only to restore a snapshot on undo — see dbInsertCategoryRow. */
 export function dbInsertProjectCategoryRow(category: ProjectCategory): void {
   db.runSync(
-    'INSERT INTO project_categories (id, name, sort_order) VALUES (?, ?, ?)',
-    [category.id, category.name, category.sortOrder]
+    'INSERT INTO project_categories (id, name, sort_order, color) VALUES (?, ?, ?, ?)',
+    [category.id, category.name, category.sortOrder, category.color ?? null]
   );
 }
 
@@ -6806,10 +6810,10 @@ export function dbRenameProjectCategory(id: string, oldName: string, newName: st
   });
 }
 
-export function dbBatchUpdateProjectCategorySortOrders(updates: { id: string; sortOrder: number }[]): void {
+export function dbReorderProjectCategories(updates: { id: string; sortOrder: number; color: SectionColor }[]): void {
   withTransaction(() => {
-    for (const { id, sortOrder } of updates) {
-      db.runSync('UPDATE project_categories SET sort_order = ? WHERE id = ?', [sortOrder, id]);
+    for (const { id, sortOrder, color } of updates) {
+      db.runSync('UPDATE project_categories SET sort_order = ?, color = ? WHERE id = ?', [sortOrder, color, id]);
     }
   });
 }

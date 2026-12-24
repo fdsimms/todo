@@ -68,8 +68,8 @@ import { PointerView, pointerMenuItem, type PointerMenuItem } from '../component
 import { runningOnMac } from '../utils/runningOnMac';
 import { PaintSelectionProvider, usePaintSelectionRow } from '../components/PaintSelection';
 import { useRowSelection } from '../hooks/useRowSelection';
-import { useColors } from '../theme/ThemeContext';
-import { spacing, font, fontWeight, radius, interaction, flattenOverlay, type Colors } from '../theme';
+import { PageColors, useCardColors, useColors } from '../theme/ThemeContext';
+import { spacing, font, fontWeight, radius, interaction, flattenOverlay, sectionCard, type Colors } from '../theme';
 import { rowMeta, rowTitle } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { useProjectLockStore, isProjectHidden } from '../store/useProjectLockStore';
@@ -99,6 +99,9 @@ import { isOpenEnded } from '../utils/listMode';
 import { explainRefusedDeletes } from '../utils/lockedDelete';
 import { HoverTouchable } from '../components/HoverTouchable';
 import { SectionHeading } from '../components/SectionHeading';
+import { SectionCardRow } from '../components/SectionCard';
+import { MIDDLE_ROW, cardEdgesByKey } from '../utils/sectionCards';
+import { projectCategoryColorOf } from '../utils/sectionColor';
 
 /**
  * How many projects a list holds before it grows a search bar. Below this the
@@ -145,6 +148,8 @@ function ProjectsList() {
   // The page's own settings, from the last row of its "…" menu. See SCREEN_SETTINGS.
   const screenSettings = useScreenSettings('Projects', 'Project settings');
   const styles = useMemo(() => makeStyles(colors), [colors]);
+  const cardColors = useCardColors();
+  const cardStyles = useMemo(() => makeCardStyles(cardColors), [cardColors]);
 
   // ==== navigation, and opening a project in the pane ====
   const navigation = useNavigation();
@@ -293,6 +298,15 @@ function ProjectsList() {
     }
     return counts;
   }, [projectListItems]);
+  const edges = useMemo(
+    () => cardEdgesByKey(projectListItems, item => item.key, item => (item.type === 'header' ? 'heading' : 'row')),
+    [projectListItems],
+  );
+  // A name a project still carries with no category behind it has no color, so it's gray.
+  const categoryColors = useMemo(
+    () => new Map(projectCategories.map(c => [c.name, projectCategoryColorOf(c)])),
+    [projectCategories],
+  );
   const archivedCount = useMemo(() => projects.filter(p => p.archived).length, [projects]);
   const completedCount = useMemo(() => projects.filter(p => p.completed && !p.archived).length, [projects]);
 
@@ -587,7 +601,11 @@ function ProjectsList() {
   const renderRow = (item: ProjectListItem, drag?: () => void, isActive?: boolean) => {
     if (item.type === 'header') {
       return (
-        <SectionHeading title={item.label} count={sectionCounts.get(item.label) ?? 0} />
+        <SectionHeading
+          title={item.label}
+          tone={categoryColors.get(item.label) ?? 'gray'}
+          count={sectionCounts.get(item.label) ?? 0}
+        />
       );
     }
     const project = item.project;
@@ -607,6 +625,7 @@ function ProjectsList() {
     // says nothing about what is in it: no progress, next step or dates.
     const locked = isProjectLockedAway(project.id, lockedIds, projectsUnlocked);
     return (
+      <SectionCardRow {...(edges.get(item.key) ?? MIDDLE_ROW)} lifted={isActive} lineInset={spacing.md}>
       <ProjectRow
         project={project}
         locked={locked}
@@ -624,8 +643,8 @@ function ProjectsList() {
         paneActive={pane?.selectedId === project.id}
         isActive={isActive}
         drag={canReorder ? drag : undefined}
-        colors={colors}
-        styles={styles}
+        colors={cardColors}
+        styles={cardStyles}
         onPress={handleOpenProject}
         onToggleSelect={toggleSelection}
         onSwipeSelect={enterSelectionMode}
@@ -634,6 +653,7 @@ function ProjectsList() {
         onQuickComplete={handleQuickComplete}
         onEdit={handleEditProject}
       />
+      </SectionCardRow>
     );
   };
 
@@ -668,6 +688,7 @@ function ProjectsList() {
 
       <WhichToUseSheet {...whichToUse.sheet} />
 
+      <PageColors>
       <TipHost screen="projects" />
 
       <PaintSelectionProvider {...paintProps}>
@@ -748,7 +769,6 @@ function ProjectsList() {
           scrollEnabled={!painting}
           scrollControlRef={scrollControl}
           rowScrollerRef={rowScroller}
-          contentContainerStyle={styles.list}
           ListFooterComponent={
             <View style={{ height: selectionMode ? selectionListPadding : tabBarHeight + fabClearance }} />
           }
@@ -771,6 +791,7 @@ function ProjectsList() {
       )}
       </FabDropZoneProvider>
       </PaintSelectionProvider>
+      </PageColors>
 
       {/* The bulk bar sits where the button does, and adding a project isn't
           something you're doing mid-selection anyway. */}
@@ -906,7 +927,7 @@ const ProjectRow = React.memo(function ProjectRow({
   isActive?: boolean;
   drag?: () => void;
   colors: Colors;
-  styles: ReturnType<typeof makeStyles>;
+  styles: ReturnType<typeof makeCardStyles>;
   onPress: (project: Project) => void;
   onToggleSelect: (projectId: string) => void;
   onSwipeSelect: (projectId: string) => void;
@@ -1134,11 +1155,30 @@ export function ProjectsScreen() {
 const makeStyles = (colors: Colors) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.bg,
+    backgroundColor: colors.page,
   },
-  list: {
-    paddingTop: spacing.sm,
+  dropSlot: {
+    marginHorizontal: sectionCard.inset,
+    borderWidth: spacing.xs,
+    borderColor: colors.card,
+    backgroundColor: colors.bgTertiary,
   },
+  searchBar: {
+    marginHorizontal: sectionCard.inset,
+    marginTop: spacing.sm,
+    marginBottom: spacing.sm,
+  },
+  reorderNote: {
+    marginHorizontal: spacing.md,
+    marginTop: spacing.xs,
+    marginBottom: spacing.sm,
+    color: colors.textSecondary,
+    fontSize: font.sm,
+  },
+});
+
+/** What is inside a section's card, from `useCardColors`. */
+const makeCardStyles = (colors: Colors) => StyleSheet.create({
   // Flush, so it slides over the swipe panel rather than beside it.
   projectRow: {
     flexDirection: 'row',
@@ -1166,13 +1206,6 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     outlineColor: colors.accent,
     outlineOffset: -2,
   },
-  dropSlot: {
-    marginHorizontal: spacing.md,
-    marginVertical: spacing.xxs,
-    borderRadius: radius.md,
-    backgroundColor: colors.bgTertiary,
-    opacity: 0.55,
-  },
   projectInfo: {
     flex: 1,
     gap: spacing.xxs,
@@ -1192,16 +1225,4 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     fontWeight: fontWeight.medium,
   },
   nextText: { ...rowMeta(colors) },
-  searchBar: {
-    marginHorizontal: spacing.md,
-    marginTop: spacing.sm,
-    marginBottom: spacing.sm,
-  },
-  reorderNote: {
-    marginHorizontal: spacing.md,
-    marginTop: spacing.xs,
-    marginBottom: spacing.sm,
-    color: colors.textSecondary,
-    fontSize: font.sm,
-  },
 });

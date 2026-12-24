@@ -47,7 +47,9 @@ export const DASHBOARD_ROUTES: ReadonlySet<string> = new Set(['Stats', 'Mood', '
  * the window's sides when the column doesn't fill it, or the column reads as a gray
  * stripe. A test holds this to the screens that are painted in it.
  */
-export const CARD_PAGE_ROUTES: ReadonlySet<string> = new Set(['Today', 'Groceries', 'Recipes', 'MealPlan']);
+export const CARD_PAGE_ROUTES: ReadonlySet<string> = new Set([
+  'Today', 'Groceries', 'Recipes', 'MealPlan', 'Kitchen', 'FoodLog', 'Projects',
+]);
 
 /** A cap too wide for any window to reach, in place of "no cap" (see `AppFrame`). */
 export const UNCAPPED_WIDTH = 100000;

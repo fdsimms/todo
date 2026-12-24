@@ -4,8 +4,9 @@ import type { Fast } from '../types';
 import { Beats } from './Beats';
 import { InkButton } from './InkButton';
 import { InlineAction } from './InlineAction';
+import { SectionCardRow } from './SectionCard';
 import { SectionHeading } from './SectionHeading';
-import { useColors } from '../theme/ThemeContext';
+import { useCardColors } from '../theme/ThemeContext';
 import { useBrandFace } from '../theme/AppFont';
 import { spacing, font, fontWeight, textScale, type Colors } from '../theme';
 import { rowMeta, rowTitle } from '../theme/textStyles';
@@ -41,7 +42,7 @@ interface Props {
  * `src/utils/fasting.ts` for why nothing here grades a fast.
  */
 export function FastingCard({ fasts, onStart, onEdit, onEnd, onHistory }: Props) {
-  const colors = useColors();
+  const colors = useCardColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const face = useBrandFace('heavy');
   const running = activeFast(fasts);
@@ -61,40 +62,42 @@ export function FastingCard({ fasts, onStart, onEdit, onEnd, onHistory }: Props)
     const hoursDone = fastHoursDone(running, now);
     return (
       <View>
-        <SectionHeading title="Fasting" />
-        <View style={styles.block}>
-          <View
-            style={styles.clockRow}
-            accessible
-            accessibilityLabel={`Fasting for ${describeFastLength(elapsed)}, of a ${running.goalHours} hour goal`}
-          >
-            <Text style={[styles.clock, face]} maxFontSizeMultiplier={textScale.badge} numberOfLines={1} adjustsFontSizeToFit>
-              {formatFastElapsed(elapsed)}
-            </Text>
-            <Text style={styles.of}>{`of ${running.goalHours} ${running.goalHours === 1 ? 'hour' : 'hours'}`}</Text>
-          </View>
-          <Beats
-            total={running.goalHours}
-            done={hoursDone}
-            size={14}
-            label={`${hoursDone} of ${running.goalHours} hours`}
-          />
-          <View style={styles.endRow}>
-            <View style={styles.lines}>
-              <Text style={styles.line}>
-                {reached
-                  ? `Reached ${running.goalHours} hours at ${describeFastMoment(goalAt, now, time)}`
-                  : `Goal: ${describeFastMoment(goalAt, now, time)}`}
+        <SectionHeading title="Fasting" tone="purple" />
+        <SectionCardRow first={false} last line={false}>
+          <View style={styles.block}>
+            <View
+              style={styles.clockRow}
+              accessible
+              accessibilityLabel={`Fasting for ${describeFastLength(elapsed)}, of a ${running.goalHours} hour goal`}
+            >
+              <Text style={[styles.clock, face]} maxFontSizeMultiplier={textScale.badge} numberOfLines={1} adjustsFontSizeToFit>
+                {formatFastElapsed(elapsed)}
               </Text>
-              <Text style={styles.line}>{`Started ${describeFastMoment(new Date(running.startedAt), now, time)}`}</Text>
+              <Text style={styles.of}>{`of ${running.goalHours} ${running.goalHours === 1 ? 'hour' : 'hours'}`}</Text>
             </View>
-            <InkButton label="End fast" onPress={onEnd} />
+            <Beats
+              total={running.goalHours}
+              done={hoursDone}
+              size={14}
+              label={`${hoursDone} of ${running.goalHours} hours`}
+            />
+            <View style={styles.endRow}>
+              <View style={styles.lines}>
+                <Text style={styles.line}>
+                  {reached
+                    ? `Reached ${running.goalHours} hours at ${describeFastMoment(goalAt, now, time)}`
+                    : `Goal: ${describeFastMoment(goalAt, now, time)}`}
+                </Text>
+                <Text style={styles.line}>{`Started ${describeFastMoment(new Date(running.startedAt), now, time)}`}</Text>
+              </View>
+              <InkButton label="End fast" onPress={onEnd} />
+            </View>
+            <View style={styles.actions}>
+              <InlineAction label="Edit" variant="neutral" onPress={() => onEdit(running)} />
+              {anyEnded && <InlineAction label="Past fasts" variant="neutral" onPress={onHistory} />}
+            </View>
           </View>
-          <View style={styles.actions}>
-            <InlineAction label="Edit" variant="neutral" surface="page" onPress={() => onEdit(running)} />
-            {anyEnded && <InlineAction label="Past fasts" variant="neutral" surface="page" onPress={onHistory} />}
-          </View>
-        </View>
+        </SectionCardRow>
       </View>
     );
   }
@@ -102,20 +105,22 @@ export function FastingCard({ fasts, onStart, onEdit, onEnd, onHistory }: Props)
   if (!last) return null;
   return (
     <View>
-      <SectionHeading title="Fasting" />
-      <View style={styles.block}>
-        <View style={styles.endRow}>
-          <View style={styles.lines}>
-            <Text style={styles.last}>{`Last fast: ${describeFastLength(fastElapsedMs(last, now))}`}</Text>
-            <Text style={styles.line}>{`Ended ${describeFastMoment(new Date(last.endedAt!), now, time)}`}</Text>
+      <SectionHeading title="Fasting" tone="purple" />
+      <SectionCardRow first={false} last line={false}>
+        <View style={styles.block}>
+          <View style={styles.endRow}>
+            <View style={styles.lines}>
+              <Text style={styles.last}>{`Last fast: ${describeFastLength(fastElapsedMs(last, now))}`}</Text>
+              <Text style={styles.line}>{`Ended ${describeFastMoment(new Date(last.endedAt!), now, time)}`}</Text>
+            </View>
+            <InkButton label="Start a fast" onPress={onStart} />
           </View>
-          <InkButton label="Start a fast" onPress={onStart} />
+          <View style={styles.actions}>
+            <InlineAction label="Edit" variant="neutral" onPress={() => onEdit(last)} />
+            <InlineAction label="Past fasts" variant="neutral" onPress={onHistory} />
+          </View>
         </View>
-        <View style={styles.actions}>
-          <InlineAction label="Edit" variant="neutral" surface="page" onPress={() => onEdit(last)} />
-          <InlineAction label="Past fasts" variant="neutral" surface="page" onPress={onHistory} />
-        </View>
-      </View>
+      </SectionCardRow>
     </View>
   );
 }
@@ -123,7 +128,7 @@ export function FastingCard({ fasts, onStart, onEdit, onEnd, onHistory }: Props)
 const CLOCK_SIZE = 68;
 
 const makeStyles = (colors: Colors) => StyleSheet.create({
-  block: { paddingHorizontal: spacing.md, gap: spacing.smd },
+  block: { paddingHorizontal: spacing.md, paddingTop: spacing.smd, paddingBottom: spacing.sm, gap: spacing.smd },
   clockRow: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm },
   clock: {
     color: colors.text,
