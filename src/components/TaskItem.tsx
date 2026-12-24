@@ -2775,7 +2775,7 @@ const TaskItemRow = React.memo(function TaskItem({
       }
     }
     // A missed circle shakes instead of popping, and holds for the shake. A
-    // done-by-someone-else circle just holds, its violet ring and glyph are the
+    // done-by-someone-else circle just holds, its plain ring and glyph are the
     // whole send-off.
     const shakes = kind === 'missed' && !reduceMotion;
     // Out and back on timed curves, not springs. The completion is saved when

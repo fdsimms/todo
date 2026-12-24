@@ -245,34 +245,47 @@ class ShareViewController: UIViewController {
 
   // MARK: - Confirmation card
 
-  /// A card matching the app's own sheet treatment closely enough not to look
-  /// like a different product: `bgElevated`/`textPrimary`/`textSecondary` from
-  /// src/theme/index.ts, `radius.lg`, `font.md`/`font.sm`. Hardcoded because a
-  /// separate Xcode target can't reach the JS theme, and resolved against the
-  /// system appearance so it follows dark/light the way every other surface does.
+  /// A color that follows the system appearance the way every other surface does.
+  private static func themed(light: Int, dark: Int) -> UIColor {
+    UIColor { traits in
+      let hex = traits.userInterfaceStyle == .dark ? dark : light
+      return UIColor(
+        red: CGFloat((hex >> 16) & 0xFF) / 255,
+        green: CGFloat((hex >> 8) & 0xFF) / 255,
+        blue: CGFloat(hex & 0xFF) / 255,
+        alpha: 1
+      )
+    }
+  }
+
+  // `bgSecondary`, `text` and `textSecondary` from src/theme/index.ts, hardcoded
+  // because a separate Xcode target can't reach the JS theme.
+  // `widgetPalette.test.ts` fails when one stops matching.
+  private static let bgSecondary = themed(light: 0xF6F4F7, dark: 0x221C29)
+  private static let text = themed(light: 0x17131C, dark: 0xF7F3EE)
+  private static let textSecondary = themed(light: 0x564F5F, dark: 0xB8B0BF)
+
+  /// A card matching the app's own `CardSheet` closely enough not to look like a
+  /// different product: its colors above, `radius.lg`, `font.md`/`font.sm`.
   /// Named `showCard` rather than `present` so it can't be confused at a glance
   /// with `UIViewController.present(_:animated:completion:)`, which it is not.
   private func showCard(title: String, detail: String) {
     let card = UIView()
     card.translatesAutoresizingMaskIntoConstraints = false
-    card.backgroundColor = UIColor { traits in
-      traits.userInterfaceStyle == .dark
-        ? UIColor(red: 0.11, green: 0.11, blue: 0.12, alpha: 1)
-        : UIColor.white
-    }
+    card.backgroundColor = Self.bgSecondary
     card.layer.cornerRadius = 16
 
     let titleLabel = UILabel()
     titleLabel.text = title
     titleLabel.font = .systemFont(ofSize: 17, weight: .semibold)
-    titleLabel.textColor = .label
+    titleLabel.textColor = Self.text
     titleLabel.textAlignment = .center
     titleLabel.numberOfLines = 0
 
     let detailLabel = UILabel()
     detailLabel.text = detail
     detailLabel.font = .systemFont(ofSize: 15, weight: .regular)
-    detailLabel.textColor = .secondaryLabel
+    detailLabel.textColor = Self.textSecondary
     detailLabel.textAlignment = .center
     detailLabel.numberOfLines = 0
 

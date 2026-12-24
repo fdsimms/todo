@@ -1317,16 +1317,17 @@ const makeStyles = (colors: Colors, windowWidth: number, windowHeight: number) =
   dayCircleSelected: {
     backgroundColor: colors.accentFill,
   },
-  // Neutral rather than violet, so today never competes with the accent fill
-  // on the scheduled day: two violet marks on one grid read as the same thing.
+  // A ring, as on the app's other month grids, so today never competes with the
+  // filled circle on the scheduled day: in Light both would be ink.
   dayCircleToday: {
-    backgroundColor: colors.text,
+    borderWidth: 2,
+    borderColor: colors.text,
   },
-  // Today is also the scheduled day: the accent fill wins, ringed in the
-  // neutral so it still reads as today.
+  // Today is also the scheduled day: the accent fill wins, ringed so it still
+  // reads as today.
   dayCircleTodayScheduled: {
     borderWidth: 2.5,
-    borderColor: colors.text,
+    borderColor: colors.accentRing,
   },
   todayRowBand: {
     position: 'absolute',
@@ -1380,7 +1381,7 @@ const makeStyles = (colors: Colors, windowWidth: number, windowHeight: number) =
     opacity: 0.55,
   },
   dayTextToday: {
-    color: colors.bg,
+    color: colors.text,
     fontWeight: fontWeight.bold,
   },
   dayTextSuggested: {

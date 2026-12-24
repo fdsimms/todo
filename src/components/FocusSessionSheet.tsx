@@ -964,7 +964,9 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   stackChipText: { flexShrink: 1, color: colors.accentText, fontSize: font.xs, fontWeight: fontWeight.semibold },
   stackBar: { flexDirection: 'row', gap: spacing.xs, marginLeft: spacing.xs },
   stackSeg: { width: 14, height: 4, borderRadius: 2, backgroundColor: colors.controlBorder, opacity: 0.55 },
-  stackSegDone: { backgroundColor: colors.accent, opacity: 1 },
+  // Gold for finished and the text color for the one you're on: in Light the
+  // accent is ink too, and the two would look the same.
+  stackSegDone: { backgroundColor: colors.doneMark, opacity: 1 },
   stackSegNow: { backgroundColor: colors.text, opacity: 1 },
   contactRow: {
     flexDirection: 'row',

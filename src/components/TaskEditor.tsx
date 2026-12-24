@@ -3927,7 +3927,7 @@ function TaskEditorSheet({ visible, task: taskProp, initialDraft, onClose, inlin
             style={[
               styles.timePill, styles.windowPill,
               !!windowStart && styles.timePillActive,
-              windowPickerMode === 'start' && styles.timePillEditing,
+              windowPickerMode === 'start' && (windowStart ? styles.timePillActiveEditing : styles.timePillEditing),
             ]}
             onPress={() => openWindowPicker('start')}
           >
@@ -3941,7 +3941,7 @@ function TaskEditorSheet({ visible, task: taskProp, initialDraft, onClose, inlin
             style={[
               styles.timePill, styles.windowPill,
               !!windowEnd && styles.timePillActive,
-              windowPickerMode === 'end' && styles.timePillEditing,
+              windowPickerMode === 'end' && (windowEnd ? styles.timePillActiveEditing : styles.timePillEditing),
             ]}
             onPress={() => openWindowPicker('end')}
           >
@@ -6016,7 +6016,7 @@ function TaskEditorSheet({ visible, task: taskProp, initialDraft, onClose, inlin
                     style={[
                       styles.timePill, styles.windowPill,
                       !!deadlineTime && styles.timePillActive,
-                      deadlineTimePickerOpen && styles.timePillEditing,
+                      deadlineTimePickerOpen && (deadlineTime ? styles.timePillActiveEditing : styles.timePillEditing),
                     ]}
                     onPress={openDeadlineTimePicker}
                     accessibilityRole="button"
@@ -7336,7 +7336,7 @@ function TaskEditorSheet({ visible, task: taskProp, initialDraft, onClose, inlin
                             style={[
                               styles.timePill, styles.windowPill,
                               !!penaltyCutoffTime && styles.timePillActive,
-                              penaltyPickerOpen && styles.timePillEditing,
+                              penaltyPickerOpen && (penaltyCutoffTime ? styles.timePillActiveEditing : styles.timePillEditing),
                             ]}
                             onPress={openPenaltyPicker}
                           >
@@ -9344,6 +9344,7 @@ const makeStyles = (colors: Colors, textScaleFactor = 1) => StyleSheet.create({
   // timePillActive, which just means "has a value", so a pill can show both,
   // either, or neither.
   timePillEditing: { borderColor: colors.text },
+  timePillActiveEditing: { borderColor: colors.accentRing },
   timePillText: { color: colors.textSecondary, fontSize: font.sm, fontWeight: '500' },
   timePillTextActive: { color: colors.onAccent, fontWeight: '600' },
   windowPillRow: {

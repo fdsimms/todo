@@ -99,7 +99,7 @@ struct LimitsWidgetEntryView: View {
 }
 
 /// One limit: its name and figures, a bar, and what is left or how far over.
-/// The bar follows the Food log's: violet while there is room, orange once
+/// The bar follows the Food log's: the accent while there is room, orange once
 /// close, red past the limit.
 struct LimitRowView: View {
     let limit: WidgetLimit
@@ -140,7 +140,7 @@ struct LimitRowView: View {
             .frame(height: 4)
             Text(limit.detail)
                 .font(.system(size: 11, weight: over ? .semibold : .regular))
-                .foregroundColor(over ? palette.red : palette.textSecondary)
+                .foregroundColor(over ? palette.redText : palette.textSecondary)
                 .lineLimit(1)
         }
     }
