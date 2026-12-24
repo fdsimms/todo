@@ -36,7 +36,7 @@ const routeMock = lookupSubwayRoute as jest.MockedFunction<typeof lookupSubwayRo
 const F_ROUTE = {
   legs: [
     { kind: 'walk' as const, minutes: 6 },
-    { kind: 'ride' as const, line: 'F', from: '4 Av-9 St', to: 'Jay St-MetroTech', stops: 4, minutes: 8, color: 'eb6800', textColor: 'ffffff' },
+    { kind: 'ride' as const, line: 'F', from: 'Coney Island-Stillwell Av', to: 'Jay St-MetroTech', stops: 20, minutes: 34, color: 'eb6800', textColor: 'ffffff' },
     { kind: 'walk' as const, minutes: 8 },
   ],
 };
