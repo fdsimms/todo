@@ -79,7 +79,7 @@ export function TaskDoseAmount({
 
   return (
     <View style={style}>
-      <Text style={styles.label}>AMOUNT PER DOSE</Text>
+      <Text style={styles.label}>Amount per dose</Text>
       {!showFields && usual ? (
         <View style={styles.usualRow}>
           <View style={styles.usualText}>
@@ -135,10 +135,13 @@ export function TaskDoseAmount({
 function makeStyles(colors: Colors) {
   return StyleSheet.create({
     label: {
-      color: colors.textSecondary, fontSize: font.xxs, fontWeight: '700',
-      textTransform: 'uppercase', letterSpacing: 0.8,
-      marginTop: spacing.md, marginBottom: spacing.xsm, marginLeft: spacing.xxs,
-    },
+    color: colors.textSecondary,
+    fontSize: font.xxs,
+    fontWeight: '700',
+    marginTop: spacing.md,
+    marginBottom: spacing.xsm,
+    marginLeft: spacing.xxs,
+  },
     usualRow: {
       flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
       backgroundColor: colors.bgTertiary, borderRadius: radius.sm,

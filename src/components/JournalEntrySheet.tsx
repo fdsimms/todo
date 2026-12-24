@@ -6,6 +6,7 @@ import { isSameDay } from 'date-fns/isSameDay';
 import type { JournalEntry, JournalKind } from '../types';
 import { useColors } from '../theme/ThemeContext';
 import { spacing, radius, font, fontWeight, iconSize, interaction, type Colors } from '../theme';
+import { fieldLabel } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { confirmDelete } from '../utils/confirmDelete';
 import { dayKeyOf, getLogicalToday } from '../utils/dateUtils';
@@ -266,8 +267,8 @@ export function JournalEntrySheet({ visible, kind, editing = null, dictateOnOpen
     [editing, allEntries, kind, day],
   );
   const soFarLabel = isSameDay(day, getLogicalToday())
-    ? 'SO FAR TODAY'
-    : `ALREADY WRITTEN ON ${format(day, 'EEE, MMM d').toUpperCase()}`;
+    ? 'So far today'
+    : `Already written on ${format(day, 'EEE, MMM d')}`;
 
   // The day's words, this entry's included as it is typed: the goal is a day's,
   // so the other snippets on the page count toward it. Never a sealed note.
@@ -741,13 +742,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     padding: spacing.md,
     marginBottom: spacing.md,
   },
-  soFarLabel: {
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    color: colors.textSecondary,
-    letterSpacing: 0.8,
-    marginBottom: spacing.sm,
-  },
+  soFarLabel: { ...fieldLabel(colors), marginBottom: spacing.sm },
   soFarGap: { marginTop: spacing.smd },
   soFarTime: {
     fontSize: font.xs,

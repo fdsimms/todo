@@ -12,6 +12,7 @@ import { TITLE_MAX_LENGTH } from '../types';
 import { useTemplateStore } from '../store/useTemplateStore';
 import { useColors } from '../theme/ThemeContext';
 import { spacing, radius, font, fontWeight, interaction, type Colors } from '../theme';
+import { fieldLabel } from '../theme/textStyles';
 import { canAnswerFromOnCall } from '../utils/templateQuestions';
 import { haptics } from '../utils/haptics';
 import { confirmDelete } from '../utils/confirmDelete';
@@ -199,7 +200,7 @@ export function TemplateQuestionSheet({ visible, templateId, question, onClose }
       />
 
       <View style={styles.sectionCard}>
-        <Text style={styles.fieldLabel}>ANSWER</Text>
+        <Text style={styles.fieldLabel}>Answer</Text>
         <SegmentedControl
           options={KIND_OPTIONS}
           value={kind}
@@ -211,7 +212,7 @@ export function TemplateQuestionSheet({ visible, templateId, question, onClose }
 
       {kind === 'choice' && (
         <View style={styles.sectionCard}>
-          <Text style={styles.fieldLabel}>ANSWERS</Text>
+          <Text style={styles.fieldLabel}>Answers</Text>
           <HelpText style={styles.note}>The first answer is the default.</HelpText>
           {options.map((option, index) => (
             <View key={index} style={styles.optionRow}>
@@ -308,7 +309,7 @@ export function TemplateQuestionSheet({ visible, templateId, question, onClose }
           item on until this question exists. */}
       {kind === 'choice' && question && (
         <View style={styles.sectionCard}>
-          <Text style={styles.fieldLabel}>ITEMS</Text>
+          <Text style={styles.fieldLabel}>Items</Text>
           <HelpText style={styles.note}>
             Choose which items are checked by default for each answer.
           </HelpText>
@@ -323,7 +324,7 @@ export function TemplateQuestionSheet({ visible, templateId, question, onClose }
 
       {kind === 'number' && (
         <View style={styles.sectionCard}>
-          <Text style={styles.fieldLabel}>STARTS AT</Text>
+          <Text style={styles.fieldLabel}>Starts at</Text>
           <SegmentedControl
             options={SOURCE_OPTIONS}
             value={fromDates}
@@ -336,7 +337,7 @@ export function TemplateQuestionSheet({ visible, templateId, question, onClose }
 
       {kind !== 'choice' && kind !== 'people' && fromDates === 'none' && (
         <View style={styles.sectionCard}>
-          <Text style={styles.fieldLabel}>DEFAULT</Text>
+          <Text style={styles.fieldLabel}>Default</Text>
           <TextField
             style={styles.valueInput}
             value={defaultValue}
@@ -355,7 +356,7 @@ export function TemplateQuestionSheet({ visible, templateId, question, onClose }
           text a title could sensibly inline (see personIdsForAnswers). */}
       {kind !== 'people' && (
         <View style={styles.sectionCard}>
-          <Text style={styles.fieldLabel}>FILLS THE BLANK</Text>
+          <Text style={styles.fieldLabel}>Fills the blank</Text>
           <View style={styles.blankRow}>
             <Text style={styles.brace}>{'{'}</Text>
             <TextField
@@ -442,12 +443,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     padding: spacing.md,
     gap: spacing.sm,
   },
-  fieldLabel: {
-    color: colors.textSecondary,
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    letterSpacing: 0.8,
-  },
+  fieldLabel: { ...fieldLabel(colors) },
   note: {
     color: colors.textTertiary,
     fontSize: font.xs,

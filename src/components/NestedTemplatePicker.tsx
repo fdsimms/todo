@@ -117,10 +117,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.bgSecondary,
-    marginHorizontal: spacing.md,
-    marginVertical: spacing.xxs,
-    borderRadius: radius.md,
+    backgroundColor: colors.bg,
     paddingHorizontal: spacing.md,
     paddingVertical: 10,
     gap: spacing.md,

@@ -2,7 +2,8 @@ import React, { useMemo, useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useColors } from '../../theme/ThemeContext';
-import { spacing, font, fontWeight, iconSize, interaction, type Colors } from '../../theme';
+import { spacing, font, iconSize, interaction, type Colors } from '../../theme';
+import { fieldLabel } from '../../theme/textStyles';
 import { HelpText } from '../../components/HelpText';
 import { InlineAction } from '../../components/InlineAction';
 import { CALENDAR_COLOR_CHOICES } from '../../utils/calendarColors';
@@ -109,11 +110,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     paddingHorizontal: spacing.md,
     gap: spacing.xxs,
   },
-  caption: {
-    color: colors.textSecondary, fontSize: font.xs, fontWeight: fontWeight.semibold,
-    textTransform: 'uppercase', letterSpacing: 0.8,
-    marginBottom: spacing.xs,
-  },
+  caption: { ...fieldLabel(colors), marginBottom: spacing.xs },
   option: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.smd,
     paddingVertical: 10,

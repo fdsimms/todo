@@ -39,9 +39,10 @@ import { LazySheet } from '../components/LazySheet';
 import { useStableCallback } from '../hooks/useStableCallback';
 import { haptics } from '../utils/haptics';
 import { BulkActionBar } from '../components/BulkActionBar';
+import { Beats } from '../components/Beats';
 import { DetailHeader } from '../components/DetailHeader';
-import { useColors } from '../theme/ThemeContext';
-import { spacing, font, fontWeight, interaction, type Colors } from '../theme';
+import { useColors, useHeaderColors } from '../theme/ThemeContext';
+import { spacing, font, fontWeight, interaction, lineHeight, type Colors } from '../theme';
 import { confirmBulkSetWhen } from '../utils/scheduleMovePrompt';
 import { groupRoster } from '../utils/visibilityUtils';
 import type { Task } from '../types';
@@ -86,6 +87,7 @@ export function StackDetailScreen() {
   const rewardsEnabled = useSettingsStore(s => s.rewardsEnabled);
   const group = useTaskGroupStore(s => s.groups.find(g => g.id === groupId) ?? null);
   const colors = useColors();
+  const onField = useHeaderColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
 
   const [editorVisible, setEditorVisible] = useState(false);
@@ -243,7 +245,7 @@ export function StackDetailScreen() {
 
   return (
     <SpotlightProvider progress={spotlightProgress}>
-      <View style={[styles.detailRoot, { paddingTop: insets.top + spacing.md }]}>
+      <View style={[styles.detailRoot, { paddingTop: insets.top }]}>
         {/* The tile already carries the emoji — repeating it in the title
             just doubles it up. */}
         <DetailHeader
@@ -251,11 +253,6 @@ export function StackDetailScreen() {
           onBack={onClose}
           actions={
             <View style={styles.headerActions}>
-              {roster.length > 0 && (
-                <Text style={styles.tally} accessibilityLabel={`${doneCount} of ${roster.length} done`}>
-                  {doneCount}/{roster.length}
-                </Text>
-              )}
               {!!group && (
                 <HoverTouchable
                   activeOpacity={interaction.activeOpacity}
@@ -266,12 +263,19 @@ export function StackDetailScreen() {
                 >
                   {/* A pencil, as on a project's page: it opens the editor
                       straight away, where tasks are added to the stack. */}
-                  <Ionicons name="create-outline" size={20} color={colors.textSecondary} />
+                  <Ionicons name="create-outline" size={20} color={onField.text} />
                 </HoverTouchable>
               )}
             </View>
           }
-        />
+        >
+          {roster.length > 0 && (
+            <>
+              <Beats total={roster.length} done={doneCount} size={18} label={`${doneCount} of ${roster.length} done`} style={styles.beats} />
+              <Text style={[styles.tally, { color: onField.text }]}>{doneCount} of {roster.length} done</Text>
+            </>
+          )}
+        </DetailHeader>
 
         <View
           style={{ flex: 1 }}
@@ -418,11 +422,8 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     alignItems: 'center',
     gap: spacing.md,
   },
-  tally: {
-    fontSize: font.sm,
-    fontWeight: fontWeight.semibold,
-    color: colors.textSecondary,
-  },
+  beats: { marginTop: spacing.sm, marginBottom: spacing.sm },
+  tally: { fontSize: font.smd, lineHeight: lineHeight.smd, fontWeight: fontWeight.semibold },
   // The footer stretches to fill any space left below the last task so a tap
   // anywhere under the list dismisses the expanded-task spotlight.
   listFooterCell: { flexGrow: 1 },

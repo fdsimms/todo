@@ -11,7 +11,8 @@ import { SegmentedControl } from './SegmentedControl';
 import { PillGroup, type PillGroupOption } from './PillGroup';
 import { CountStepper } from './CountStepper';
 import { useTheme } from '../theme/ThemeContext';
-import { spacing, radius, font, fontWeight, interaction, type Colors } from '../theme';
+import { spacing, radius, font, interaction, type Colors } from '../theme';
+import { fieldLabel } from '../theme/textStyles';
 import { useKeyboardInsetScroll } from '../hooks/useKeyboardInsetScroll';
 import { useSavedFocusStore } from '../store/useSavedFocusStore';
 import { useAlarmStore } from '../store/useAlarmStore';
@@ -231,11 +232,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   bodyContent: { padding: spacing.md, paddingBottom: spacing.xl * 2 },
   card: { backgroundColor: colors.bgSecondary, borderRadius: radius.md, padding: spacing.md },
   label: {
-    color: colors.textSecondary,
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
+    ...fieldLabel(colors),
     marginTop: spacing.lg,
     marginBottom: spacing.sm,
     marginLeft: spacing.md,

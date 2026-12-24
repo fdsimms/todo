@@ -16,6 +16,7 @@ import { effortRangeLabel } from '../utils/effort';
 import { TASK_TYPE_FILTERS, taskTypeFilterLabel, type TaskTypeFilter } from '../utils/taskTypeFilter';
 import { useColors } from '../theme/ThemeContext';
 import { spacing, radius, font, fontWeight, interaction, animation, type Colors } from '../theme';
+import { sheetHead } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { useScrollEdgeFade } from '../hooks/useScrollEdgeFade';
 import { useSheetMotion } from '../hooks/useSheetMotion';
@@ -45,6 +46,11 @@ const SORT_OPTIONS: { value: SortOption; label: string; icon: string }[] = [
   { value: 'due-date', label: 'Due soonest', icon: 'calendar' },
   { value: 'streak', label: 'Longest streak', icon: 'flame' },
 ];
+
+/** What an order is called, for the pill that says the list is in it. */
+export function sortOptionLabel(sort: SortOption): string {
+  return SORT_OPTIONS.find(o => o.value === sort)?.label ?? '';
+}
 
 function toggle<T>(arr: T[], item: T): T[] {
   return arr.includes(item) ? arr.filter(x => x !== item) : [...arr, item];
@@ -291,10 +297,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   // given, so `bottom: 0` would park the band in the 40pt of bare sheet
   // below the list rather than over the last of its rows.
   scrollFade: { bottom: 40 },
-  groupLabel: {
-    color: colors.textSecondary, fontSize: font.xs, fontWeight: fontWeight.semibold,
-    textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: spacing.sm,
-  },
+  groupLabel: { ...sheetHead(colors), marginBottom: spacing.sm },
   sortRow: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.md,
     paddingVertical: spacing.smd, paddingHorizontal: spacing.sm,

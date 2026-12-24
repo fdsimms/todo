@@ -65,7 +65,7 @@ export function TaskDoseSheet({ visible, medication, amount, unit, onSave, onClo
           <View style={styles.headerRow}>
             <SheetHeaderButton label={BUTTON_LABEL.cancel} role="cancel" onPress={() => dismiss(onClose)} minWidth={56} />
             <Text style={styles.heading} numberOfLines={2}>{medication}</Text>
-            <SheetHeaderButton label={BUTTON_LABEL.done} onPress={save} minWidth={56} style={styles.headerRight} />
+            <SheetHeaderButton label={BUTTON_LABEL.done} onPress={save} minWidth={56} />
           </View>
           <View style={styles.body}>
             <TaskDoseAmount
@@ -99,6 +99,5 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     fontSize: font.lg,
     fontWeight: fontWeight.semibold,
   },
-  headerRight: { textAlign: 'right' },
   body: { paddingHorizontal: spacing.md },
 });

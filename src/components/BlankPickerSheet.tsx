@@ -15,6 +15,7 @@ import { useKeyboardInsetScroll } from '../hooks/useKeyboardInsetScroll';
 import { useSheetSubject } from '../hooks/useSheetSubject';
 import { useColors } from '../theme/ThemeContext';
 import { spacing, radius, font, fontWeight, interaction, type Colors } from '../theme';
+import { sheetHead } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { confirmDiscard } from '../utils/confirmDiscard';
 import { kitchenInventory } from '../utils/kitchenInventory';
@@ -511,14 +512,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     paddingHorizontal: spacing.xs,
     marginBottom: spacing.sm,
   },
-  sectionLabel: {
-    flexShrink: 1,
-    color: colors.textSecondary,
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    textTransform: 'uppercase',
-    letterSpacing: 0.8,
-  },
+  sectionLabel: { ...sheetHead(colors), flexShrink: 1 },
   sectionRule: { color: colors.textTertiary, fontSize: font.xs },
   buyToggle: { flexDirection: 'row', marginTop: spacing.sm },
   chips: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },

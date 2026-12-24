@@ -17,6 +17,7 @@ import { useTaskStore } from '../store/useTaskStore';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { useColors } from '../theme/ThemeContext';
 import { spacing, radius, font, fontWeight, interaction, type Colors } from '../theme';
+import { sectionHead } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { dayKeyOf, dayKeyToDate, getCurrentDayStart } from '../utils/dateUtils';
 import { buildMoodDays, milestoneMoodContrast, moodBarFraction } from '../utils/moodInsights';
@@ -27,6 +28,7 @@ import {
 import { startPlannedExperiment } from '../utils/experimentStart';
 import { experimentStartedMessage } from '../utils/experimentLink';
 import { ScreenHeader } from '../components/ScreenHeader';
+import { FactLines } from '../components/FactLines';
 import { HubPills } from '../components/HubPills';
 import { InlineAction } from '../components/InlineAction';
 import { ContrastBars } from '../components/ContrastBars';
@@ -41,9 +43,9 @@ import { ScrollToTopButton } from '../components/ScrollToTopButton';
 
 /** The status groups an experiment's row is filed under, in the order they read. */
 const EXPERIMENT_GROUPS = [
-  { title: 'RUNNING', statuses: ['running'] },
-  { title: 'PLANNED', statuses: ['upcoming', 'planned'] },
-  { title: 'FINISHED', statuses: ['finished'] },
+  { title: 'Running', statuses: ['running'] },
+  { title: 'Planned', statuses: ['upcoming', 'planned'] },
+  { title: 'Finished', statuses: ['finished'] },
 ] as const;
 
 /**
@@ -93,13 +95,14 @@ export function ExperimentsScreen() {
       const status = experimentStatus(experiment, todayKey);
       const span = experimentSpan(experiment, todayKey);
       const progress = experimentProgress(experiment, todayKey);
+      // A line each.
       const meta = !span
-        ? `Planned · ${experiment.days ? describeLength(experiment.days) : 'until you stop it'} · not started`
+        ? [experiment.days ? describeLength(experiment.days) : 'Until you stop it', 'Not started']
         : status === 'running'
-          ? `Day ${describeProgress(progress)} · ${experiment.endDate ? `ends ${format(dayKeyToDate(span.endKey), 'MMM d')}` : 'until you stop it'}`
+          ? [`Day ${describeProgress(progress)}`, experiment.endDate ? `Ends ${format(dayKeyToDate(span.endKey), 'MMM d')}` : 'Until you stop it']
           : status === 'upcoming'
-            ? `Starts ${format(dayKeyToDate(span.startKey), 'MMM d')} · ${describeLength(span.lengthDays)}`
-            : `Finished ${format(dayKeyToDate(span.endKey), 'MMM d')} · ${describeLength(span.lengthDays)}`;
+            ? [`Starts ${format(dayKeyToDate(span.startKey), 'MMM d')}`, describeLength(span.lengthDays)]
+            : [`Finished ${format(dayKeyToDate(span.endKey), 'MMM d')}`, describeLength(span.lengthDays)];
       const summary = status === 'finished'
         ? experimentSummary(experimentResult(experiment, logs, todayKey)) ?? 'Not enough days logged to compare.'
         : null;
@@ -138,7 +141,7 @@ export function ExperimentsScreen() {
       >
         {experimentRows.length === 0 ? (
           <>
-            <Text style={styles.sectionTitle}>EXPERIMENTS</Text>
+            <Text style={styles.sectionTitle}>Experiments</Text>
             <View style={styles.card}>
               <Text style={[styles.pending, styles.addSpacing]}>
                 Try a change for a set number of days (cutting out caffeine, an earlier
@@ -163,11 +166,11 @@ export function ExperimentsScreen() {
                       activeOpacity={interaction.activeOpacity}
                       onPress={() => { haptics.tap(); navigation.navigate('ExperimentDetail', { experimentId: experiment.id }); }}
                       accessibilityRole="button"
-                      accessibilityLabel={`${experiment.label}, ${meta}${summary ? `. ${summary}` : ''}`}
+                      accessibilityLabel={`${experiment.label}, ${meta.join(', ')}${summary ? `. ${summary}` : ''}`}
                     >
                       <View style={styles.linkBody}>
                         <Text style={styles.linkLabel} numberOfLines={2}>{experiment.label}</Text>
-                        <Text style={styles.linkMeta}>{meta}</Text>
+                        <FactLines style={styles.linkMeta} facts={meta} />
                         {summary && <Text style={styles.experimentSummary}>{summary}</Text>}
                         {status === 'planned' && experiment.symptoms.length > 0 && (
                           <Text style={styles.experimentWatching}>Watching {experiment.symptoms.join(', ')}</Text>
@@ -204,7 +207,7 @@ export function ExperimentsScreen() {
           })
         )}
 
-        <Text style={styles.sectionTitle}>MILESTONES</Text>
+        <Text style={styles.sectionTitle}>Milestones</Text>
         <View style={styles.card}>
           {milestoneRows.length === 0 ? (
             <Text style={[styles.pending, styles.addSpacing]}>
@@ -250,9 +253,8 @@ export function ExperimentsScreen() {
                   >
                     <View style={styles.linkBody}>
                       <Text style={styles.linkLabel} numberOfLines={1}>{milestone.label}</Text>
-                      <Text style={styles.linkMeta}>
-                        {format(new Date(milestone.date), 'MMM d, yyyy')} · not enough days yet
-                      </Text>
+                      <Text style={styles.linkMeta}>{format(new Date(milestone.date), 'MMM d, yyyy')}</Text>
+                      <Text style={styles.linkMeta}>Not enough days yet</Text>
                     </View>
                     <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} />
                   </TouchableOpacity>
@@ -297,14 +299,8 @@ export function ExperimentsScreen() {
 const makeStyles = (colors: Colors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
   scroll: { flex: 1 },
-  scrollContent: { paddingHorizontal: spacing.md },
-  sectionTitle: {
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    color: colors.textSecondary,
-    letterSpacing: 0.8,
-    marginBottom: spacing.sm,
-  },
+  scrollContent: { paddingHorizontal: spacing.md, paddingTop: spacing.md },
+  sectionTitle: { ...sectionHead(colors), marginBottom: spacing.sm },
   card: {
     backgroundColor: colors.bgSecondary,
     borderRadius: radius.md,

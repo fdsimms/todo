@@ -4,6 +4,7 @@ import { CardSheet, type CardAnchor } from './CardSheet';
 import { RecordBadge } from './RecordBadge';
 import { useColors } from '../theme/ThemeContext';
 import { border, font, fontWeight, spacing, type Colors } from '../theme';
+import { fieldLabel } from '../theme/textStyles';
 
 interface Props {
   visible: boolean;
@@ -47,9 +48,10 @@ export function RecordsCard({ visible, onClose, anchor, lines }: Props) {
 
 const makeStyles = (colors: Colors) => StyleSheet.create({
   label: {
-    color: colors.textSecondary, fontSize: font.xs, fontWeight: fontWeight.semibold,
-    textTransform: 'uppercase', letterSpacing: 0.8,
-    paddingHorizontal: spacing.md, paddingTop: spacing.smd, paddingBottom: spacing.xsm,
+    ...fieldLabel(colors),
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.smd,
+    paddingBottom: spacing.xsm,
   },
   row: {
     flexDirection: 'row', alignItems: 'flex-start', gap: spacing.smd,

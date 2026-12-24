@@ -3,6 +3,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useColors } from '../theme/ThemeContext';
 import { font, fontWeight, iconSize, radius, spacing, type Colors } from '../theme';
+import { sheetHead } from '../theme/textStyles';
 import type { DayHour } from '../utils/todayGlance';
 import { HelpText } from './HelpText';
 import { ProgressBar } from './ProgressBar';
@@ -42,7 +43,7 @@ export function TodayDayPane({ done, left, summary, hours, allDay, formatTime }:
         {!!summary && <Text style={styles.summary}>{summary}</Text>}
       </View>
 
-      <Text style={styles.sectionTitle}>REST OF TODAY</Text>
+      <Text style={styles.sectionTitle}>Rest of today</Text>
       <View style={styles.card}>
         {allDay.length > 0 && (
           <View style={styles.allDay}>
@@ -84,13 +85,7 @@ export function TodayDayPane({ done, left, summary, hours, allDay, formatTime }:
 
 const makeStyles = (colors: Colors) => StyleSheet.create({
   wrap: { width: '100%', maxWidth: 560, alignSelf: 'center', paddingHorizontal: spacing.md, paddingTop: spacing.xl, paddingBottom: spacing.xl },
-  sectionTitle: {
-    color: colors.textSecondary,
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    letterSpacing: 0.8,
-    marginBottom: spacing.sm,
-  },
+  sectionTitle: { ...sheetHead(colors), marginBottom: spacing.sm },
   card: {
     backgroundColor: colors.bgSecondary,
     borderRadius: radius.md,

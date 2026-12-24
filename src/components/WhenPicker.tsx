@@ -27,6 +27,7 @@ import { isSameDay } from 'date-fns/isSameDay';
 import { format } from 'date-fns/format';
 import { useColors, useTheme } from '../theme/ThemeContext';
 import { spacing, radius, font, fontWeight, border, interaction, animation, type Colors, textScale } from '../theme';
+import { fieldLabel } from '../theme/textStyles';
 import { AnimatedText } from '../theme/AppFont';
 import { haptics } from '../utils/haptics';
 import {
@@ -216,6 +217,7 @@ interface Props {
   projectAnchor?: ProjectDateAnchor | null;
 }
 
+const DAY_LABEL = 'Pick a day';
 const CAL_PADDING = 10;
 // Rows are shorter than the columns are wide: a square cell made the month
 // grid taller than the controls above it. The circle is sized from the row.
@@ -687,7 +689,7 @@ export function WhenPicker({
           <View style={styles.header}>
             <SheetHeaderButton label={BUTTON_LABEL.cancel} role="cancel" onPress={cancel} minWidth={28} />
             <Text style={styles.headerTitle}>{title}</Text>
-            <SheetHeaderButton label={BUTTON_LABEL.save} onPress={handleSave} style={styles.headerSaveText} />
+            <SheetHeaderButton label={BUTTON_LABEL.save} onPress={handleSave} />
           </View>
 
           <ScrollView style={styles.body} bounces={false} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
@@ -758,7 +760,7 @@ export function WhenPicker({
 
           {/* Date shortcuts — separate section: choosing a day is its own thing */}
           <View style={styles.quickSection}>
-            <Text style={styles.sectionLabel}>Pick a day</Text>
+            {title !== DAY_LABEL && <Text style={styles.sectionLabel}>{DAY_LABEL}</Text>}
             <View style={styles.quickRow}>
               <QuickButton
                 styles={styles}
@@ -1116,18 +1118,7 @@ const makeStyles = (colors: Colors, windowWidth: number, windowHeight: number) =
   },
   // Right-aligned inside its own min width so the title stays centered when
   // "Save" is wider than "Cancel".
-  headerSaveText: {
-    minWidth: 28,
-    textAlign: 'right',
-  },
-  sectionLabel: {
-    color: colors.textSecondary,
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    textTransform: 'uppercase',
-    letterSpacing: 0.8,
-    marginBottom: spacing.xs + 2,
-  },
+  sectionLabel: { ...fieldLabel(colors), marginBottom: spacing.xs + 2 },
   nlSection: {
     marginHorizontal: spacing.md,
   },

@@ -1,12 +1,13 @@
 import type { FoodLogEntry, FoodNutrition, MealPlanEntry, MealSlot, NutrientKey } from '../types';
 import {
   countsAsMealLog,
-  describeDayCoverage,
   describePlannedSlot,
   describeSlotLog,
   isDishLogged,
   loggedMealSlotKeys,
   mealDayCoverage,
+  plannedMealProgress,
+  plannedSlotDish,
   unloggedPlannedSlots,
 } from '../utils/mealLogCoverage';
 import { mealSlotKey } from '../utils/mealPlan';
@@ -204,23 +205,23 @@ describe('describeSlotLog', () => {
   });
 });
 
-describe('describeDayCoverage', () => {
+describe('plannedMealProgress', () => {
   it('counts logged planned slots against planned ones', () => {
     const meals = [planned({ slot: 'breakfast' }), planned({ slot: 'lunch' }), planned({ slot: 'dinner' })];
-    expect(describeDayCoverage(meals, [logged({ slot: 'lunch' })], DAY)).toBe('1 of 3 planned meals logged');
+    expect(plannedMealProgress(meals, [logged({ slot: 'lunch' })], DAY)).toEqual({ done: 1, total: 3 });
   });
 
   it('counts slots rather than dishes, so two dinners are one meal', () => {
     const meals = [planned({ slot: 'dinner' }), planned({ slot: 'dinner', title: 'Salad' })];
-    expect(describeDayCoverage(meals, [], DAY)).toBe('0 of 1 planned meal logged');
+    expect(plannedMealProgress(meals, [], DAY)).toEqual({ done: 0, total: 1 });
   });
 
   it('says nothing about a day with no plan', () => {
-    expect(describeDayCoverage([], [logged()], DAY)).toBeNull();
+    expect(plannedMealProgress([], [logged()], DAY)).toBeNull();
   });
 
   it('ignores food logged into a slot nobody planned', () => {
-    expect(describeDayCoverage([planned()], [logged({ slot: 'snack' })], DAY)).toBe('0 of 1 planned meal logged');
+    expect(plannedMealProgress([planned()], [logged({ slot: 'snack' })], DAY)).toEqual({ done: 0, total: 1 });
   });
 });
 
@@ -239,13 +240,14 @@ describe('unloggedPlannedSlots', () => {
 describe('describePlannedSlot', () => {
   it('names the meal and its dish', () => {
     const coverage = mealDayCoverage([planned()], [], DAY);
-    expect(describePlannedSlot(coverage.get('lunch')!)).toBe('Lunch · Chicken salad');
+    expect(describePlannedSlot(coverage.get('lunch')!)).toBe('Lunch: Chicken salad');
   });
 
   it('counts the extras rather than listing them', () => {
     const meals = [planned({ slot: 'dinner', title: 'Chili' }), planned({ slot: 'dinner', title: 'Salad' })];
     const coverage = mealDayCoverage(meals, [], DAY);
-    expect(describePlannedSlot(coverage.get('dinner')!)).toBe('Dinner · Chili and 1 more');
+    expect(plannedSlotDish(coverage.get('dinner')!)).toBe('Chili and 1 more');
+    expect(describePlannedSlot(coverage.get('dinner')!)).toBe('Dinner: Chili and 1 more');
   });
 });
 

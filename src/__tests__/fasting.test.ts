@@ -8,7 +8,7 @@ import {
   describeFastMoment,
   fastElapsedMs,
   fastGoalAt,
-  fastProgress,
+  fastHoursDone,
   fastStartProblem,
   formatFastElapsed,
   lastEndedFast,
@@ -44,8 +44,8 @@ describe('the running fast', () => {
   });
 
   it('fills the bar to the goal and holds there past it', () => {
-    expect(fastProgress(fast({ startedAt: hoursAgo(8), goalHours: 16 }), now)).toBeCloseTo(0.5);
-    expect(fastProgress(fast({ startedAt: hoursAgo(20), goalHours: 16 }), now)).toBe(1);
+    expect(fastHoursDone(fast({ startedAt: hoursAgo(8.7), goalHours: 16 }), now)).toBe(8);
+    expect(fastHoursDone(fast({ startedAt: hoursAgo(20), goalHours: 16 }), now)).toBe(16);
   });
 });
 

@@ -6,6 +6,7 @@ import { useNavigation } from '@react-navigation/native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useColors } from '../theme/ThemeContext';
 import { spacing, radius, font, fontWeight, lineHeight, border, iconSize, interaction, type Colors } from '../theme';
+import { fieldLabel, pageTitle } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import {
   estimatedMinutesFor,
@@ -509,7 +510,7 @@ export function FocusSessionSheet({ visible, onClose }: Props) {
   const renderFinished = () => (
     <View style={styles.finishedBody}>
       <View style={styles.finishedIcon}>
-        <Ionicons name="checkmark-done" size={34} color={colors.done} />
+        <Ionicons name="checkmark-done" size={34} color={colors.doneMark} />
       </View>
       <Text style={styles.finishedTitle}>Session done</Text>
       <Text style={styles.finishedSub}>
@@ -527,7 +528,7 @@ export function FocusSessionSheet({ visible, onClose }: Props) {
         <View style={styles.finishedList}>
           {session.completedTaskIds.map(id => (
             <View key={id} style={styles.finishedRow}>
-              <Ionicons name="checkmark-circle" size={iconSize.sm} color={colors.done} />
+              <Ionicons name="checkmark-circle" size={iconSize.sm} color={colors.doneMark} />
               <Text style={styles.finishedRowText} numberOfLines={1}>{titleOf(id)}</Text>
             </View>
           ))}
@@ -757,7 +758,7 @@ export function FocusSessionSheet({ visible, onClose }: Props) {
                     : `Mark ${titleOf(step.taskId)} done`
                 }
               >
-                <Ionicons name="checkmark-circle-outline" size={iconSize.md} color={colors.done} />
+                <Ionicons name="checkmark-circle-outline" size={iconSize.md} color={colors.doneMark} />
                 <Text style={styles.secondaryLabel}>{quotaTask ? 'Log one' : BUTTON_LABEL.done}</Text>
               </HoverTouchable>
             )}
@@ -929,18 +930,9 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   scroll: { paddingHorizontal: spacing.md },
 
   stage: { alignItems: 'center', paddingTop: spacing.xl, paddingBottom: spacing.lg },
-  kicker: {
-    color: colors.textSecondary,
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
-  },
+  kicker: { ...fieldLabel(colors) },
   stageTitle: {
-    color: colors.text,
-    fontSize: font.xxl,
-    fontWeight: fontWeight.bold,
-    lineHeight: lineHeight.xxl,
+    ...pageTitle(colors),
     textAlign: 'center',
     marginTop: spacing.sm,
   },
@@ -1058,14 +1050,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   secondaryLabel: { color: colors.textSecondary, fontSize: font.xs, fontWeight: fontWeight.medium },
 
   upNext: { marginTop: spacing.xl },
-  upNextLabel: {
-    color: colors.textSecondary,
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
-    marginBottom: spacing.sm,
-  },
+  upNextLabel: { ...fieldLabel(colors), marginBottom: spacing.sm },
   upNextRow: {
     flexDirection: 'row',
     alignItems: 'center',

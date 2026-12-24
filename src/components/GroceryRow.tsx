@@ -959,10 +959,7 @@ function makeStyles(colors: Colors) {
     // shadow, so putting overflow:hidden directly on this same wrapper (below)
     // costs nothing.
     itemWrapper: {
-      backgroundColor: colors.bgSecondary,
-      marginHorizontal: spacing.md,
-      marginVertical: spacing.xxs,
-      borderRadius: radius.md,
+      backgroundColor: colors.bg,
       overflow: 'hidden',
     },
     // An outline, drawn inside the card, so the row is no taller than its neighbors.
@@ -1018,16 +1015,15 @@ function makeStyles(colors: Colors) {
     // for its own pill — this is a badge, not a link, so it isn't bare accent
     // text.
     choiceDividerLabel: {
-      fontSize: font.xs,
-      fontWeight: fontWeight.bold,
-      letterSpacing: 0.5,
-      color: colors.accentText,
-      backgroundColor: colors.accentSubtle,
-      paddingHorizontal: spacing.sm,
-      paddingVertical: spacing.xxs,
-      borderRadius: radius.full,
-      overflow: 'hidden',
-    },
+    fontSize: font.xs,
+    fontWeight: fontWeight.bold,
+    color: colors.accentText,
+    backgroundColor: colors.accentSubtle,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xxs,
+    borderRadius: radius.full,
+    overflow: 'hidden',
+  },
     row: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -1050,12 +1046,12 @@ function makeStyles(colors: Colors) {
     // selected tint. Flattening it against the row's own resting background
     // keeps the same look in the normal (non-swiping) selected state.
     rowSelected: {
-      backgroundColor: flattenOverlay(colors.accent + '1A', colors.bgSecondary),
+      backgroundColor: flattenOverlay(colors.accentTint + '1A', colors.bg),
     },
     // 20%, where the selected tint is 10%: this one fades away, so it starts
     // stronger to be seen at all in Light.
     swapFlash: {
-      backgroundColor: flattenOverlay(colors.accent + '33', colors.bgSecondary),
+      backgroundColor: flattenOverlay(colors.accentTint + '33', colors.bg),
     },
     checkbox: {
       width: CHECKBOX_SIZE,
@@ -1073,7 +1069,7 @@ function makeStyles(colors: Colors) {
     },
     checkboxChecked: {
       backgroundColor: colors.done,
-      borderColor: colors.done,
+      borderColor: colors.doneEdge,
       opacity: 0.7,
     },
     // The tick sits beside the box rather than in it (see CheckPop), so it

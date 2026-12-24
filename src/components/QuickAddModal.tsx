@@ -4129,7 +4129,7 @@ const makeStyles = (colors: Colors, sheetMaxHeight: number, textScaleFactor = 1)
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: radius.full,
-    backgroundColor: colors.accent + '1A',
+    backgroundColor: colors.accentTint + '1A',
     maxWidth: '100%',
   },
   seedChipText: {
@@ -4685,7 +4685,7 @@ const makeStyles = (colors: Colors, sheetMaxHeight: number, textScaleFactor = 1)
     backgroundColor: colors.bgTertiary,
   },
   keepOpenChipOn: {
-    backgroundColor: colors.accent + '22',
+    backgroundColor: colors.accentTint + '22',
   },
   keepOpenText: {
     color: colors.textSecondary,

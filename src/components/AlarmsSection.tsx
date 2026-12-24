@@ -8,6 +8,7 @@ import { InlineAction } from './InlineAction';
 import { DeleteSwipeRow } from './DeleteSwipeRow';
 import { useColors } from '../theme/ThemeContext';
 import { spacing, radius, font, fontWeight, iconSize, interaction, type Colors } from '../theme';
+import { fieldLabel, sectionHead } from '../theme/textStyles';
 import { useAlarmStore } from '../store/useAlarmStore';
 import { useAlarmSwitchToastStore } from '../store/useAlarmSwitchToastStore';
 import { useMissionStore } from '../store/useMissionStore';
@@ -316,14 +317,10 @@ function NoteBand({ note, live, onUndoSkip, undoLabel, styles }: {
 
 const makeStyles = (colors: Colors) => StyleSheet.create({
   label: {
-    color: colors.textSecondary,
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
+    ...sectionHead(colors),
     marginTop: spacing.lg,
     marginBottom: spacing.sm,
-    marginHorizontal: spacing.lg + spacing.xs,
+    marginHorizontal: spacing.md,
   },
   card: {
     marginHorizontal: spacing.md,
@@ -359,14 +356,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   dim: { color: colors.textTertiary },
   dimSecondary: { color: colors.textTertiary },
   name: { color: colors.accentText, fontSize: font.md, fontWeight: fontWeight.semibold },
-  caption: {
-    color: colors.textSecondary,
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
-    marginTop: spacing.xxs,
-  },
+  caption: { ...fieldLabel(colors), marginTop: spacing.xxs },
   dots: { flexDirection: 'row', gap: spacing.xsm, marginTop: spacing.smd },
   dot: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
   dotOn: { backgroundColor: colors.accentFill },
@@ -397,7 +387,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   bandText: { flex: 1, minWidth: 0, gap: spacing.xxs },
   bandTitle: { color: colors.accentText, fontSize: font.md, fontWeight: fontWeight.semibold },
   bandBody: { color: colors.text, fontSize: font.sm },
-  bandDay: { color: colors.accentText, fontSize: font.xs, fontWeight: fontWeight.semibold, letterSpacing: 0.8, textTransform: 'uppercase' },
+  bandDay: { color: colors.accentText, fontSize: font.xs, fontWeight: fontWeight.semibold },
   skippedLine: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.smd },
   skippedTime: { color: colors.textSecondary, fontSize: font.lg, fontWeight: fontWeight.bold, textDecorationLine: 'line-through' },
   ringing: {

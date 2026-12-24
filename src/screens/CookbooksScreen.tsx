@@ -10,7 +10,8 @@ import { ScreenHeader } from '../components/ScreenHeader';
 import { EmptyState } from '../components/EmptyState';
 import { CookbookEditor } from '../components/CookbookEditor';
 import { useColors } from '../theme/ThemeContext';
-import { spacing, font, fontWeight, radius, interaction, type Colors } from '../theme';
+import { spacing, radius, interaction, type Colors } from '../theme';
+import { rowMeta, rowTitle } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import type { Cookbook } from '../types';
 import { useListScrollToTop } from '../hooks/useListScrollToTop';
@@ -72,10 +73,7 @@ export function CookbooksScreen() {
           <Text style={styles.title} numberOfLines={1}>{item.title}</Text>
           <View style={styles.metaRow}>
             {item.author && (
-              <>
-                <Text style={styles.metaText} numberOfLines={1}>{item.author}</Text>
-                <Text style={styles.metaDot}>·</Text>
-              </>
+              <Text style={styles.metaText} numberOfLines={1}>{item.author}</Text>
             )}
             <Text style={styles.metaText}>{countLabel}</Text>
           </View>
@@ -143,10 +141,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.bgSecondary,
-    marginHorizontal: spacing.md,
-    marginVertical: spacing.xxs,
-    borderRadius: radius.md,
+    backgroundColor: colors.bg,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.smd,
     gap: spacing.md,
@@ -163,22 +158,8 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     flex: 1,
     gap: 3,
   },
-  title: {
-    color: colors.text,
-    fontSize: font.md,
-    fontWeight: fontWeight.medium,
-  },
-  metaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  metaText: {
-    color: colors.textTertiary,
-    fontSize: font.xs,
-  },
-  metaDot: {
-    color: colors.textTertiary,
-    fontSize: font.xs,
-  },
+  title: { ...rowTitle(colors) },
+  // Facts side by side, dropping to a second line whole.
+  metaRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: spacing.smd },
+  metaText: { ...rowMeta(colors) },
 });

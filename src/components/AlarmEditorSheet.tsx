@@ -15,6 +15,7 @@ import { AlarmSoundRows } from './AlarmSoundRows';
 import { RingtonePickerSheet } from './RingtonePickerSheet';
 import { useTheme } from '../theme/ThemeContext';
 import { spacing, radius, font, fontWeight, interaction, type Colors } from '../theme';
+import { fieldLabel, rowRun } from '../theme/textStyles';
 import { useKeyboardInsetScroll } from '../hooks/useKeyboardInsetScroll';
 import { useAlarmStore } from '../store/useAlarmStore';
 import { useSavedFocusStore } from '../store/useSavedFocusStore';
@@ -284,11 +285,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   },
   wheel: { alignSelf: 'center' },
   label: {
-    color: colors.textSecondary,
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
+    ...fieldLabel(colors),
     marginTop: spacing.lg,
     marginBottom: spacing.sm,
     marginLeft: spacing.md,
@@ -313,7 +310,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   hint: { color: colors.textSecondary, fontSize: font.sm, lineHeight: 18, marginBottom: spacing.smd },
   // Under the buttons rather than above a picker: space above it, none below, so the card's bottom padding matches its top.
   focusHint: { marginTop: spacing.smd, marginBottom: 0 },
-  rowsCard: { backgroundColor: colors.bgSecondary, borderRadius: radius.md, overflow: 'hidden' },
+  rowsCard: { ...rowRun(spacing.md) },
   delete: { marginTop: spacing.lg, alignItems: 'center' },
   deleteText: { color: colors.redText, fontSize: font.md },
 });

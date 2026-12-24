@@ -227,4 +227,15 @@ export const overlayDocked = { width: '100%', maxWidth: OVERLAY_SHEET_MAX_WIDTH 
  * throws. Read it through `useBottomBarHeight`, which is zero while the sidebar
  * replaces the bar.
  */
-export const TAB_BAR_HEIGHT = 49;
+export const TAB_BAR_HEIGHT = 54;
+
+/**
+ * What is under the bar's buttons: the home indicator's inset, or this much on a
+ * phone with a home button, whose inset is zero, so the add button in the bar
+ * keeps the same room around it (`FAB_BAR_DROP`).
+ */
+export const TAB_BAR_MIN_INSET = 14;
+
+export function tabBarInsetFor(safeAreaBottom: number): number {
+  return Math.max(safeAreaBottom, TAB_BAR_MIN_INSET);
+}

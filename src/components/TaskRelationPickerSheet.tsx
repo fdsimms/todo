@@ -359,7 +359,7 @@ export function TaskRelationPickerSheet({ visible, onClose, relation, taskId, co
                 accessibilityRole="button"
                 accessibilityLabel={`Create ${newTitle} and ${relation === 'waitingOn' ? 'wait on it' : 'block it'}`}
               >
-                <View style={[styles.rowIcon, { backgroundColor: colors.accent + '22' }]}>
+                <View style={[styles.rowIcon, { backgroundColor: colors.accentTint + '22' }]}>
                   <Ionicons name="add" size={18} color={colors.accent} />
                 </View>
                 <View style={styles.rowInfo}>
@@ -391,7 +391,7 @@ export function TaskRelationPickerSheet({ visible, onClose, relation, taskId, co
                     accessibilityRole="button"
                     accessibilityLabel={copy.action(displayTitleFor(task))}
                   >
-                    <View style={[styles.rowIcon, { backgroundColor: colors.accent + '22' }]}>
+                    <View style={[styles.rowIcon, { backgroundColor: colors.accentTint + '22' }]}>
                       <Ionicons name="checkbox-outline" size={16} color={colors.accent} />
                     </View>
                     <View style={styles.rowInfo}>

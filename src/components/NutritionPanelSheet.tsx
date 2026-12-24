@@ -12,6 +12,7 @@ import {
 import { SheetModal } from './SheetModal';
 import { useColors } from '../theme/ThemeContext';
 import { border, font, fontWeight, interaction, radius, spacing, type Colors } from '../theme';
+import { sheetHead } from '../theme/textStyles';
 import { type FoodNutrition, type FoodPortion, type NutrientKey } from '../types';
 import { NUTRITION_BASIS_LABEL } from '../utils/foodNutrition';
 import {
@@ -711,7 +712,7 @@ export function NutritionPanelSheet({ visible, foodName, scopeNote, nutrition, o
               </View>
             )}
 
-            <Text style={styles.groupLabel}>SERVING</Text>
+            <Text style={styles.groupLabel}>Serving</Text>
             {servingFolded ? (
               <TouchableOpacity
                 style={styles.servingRow}
@@ -807,7 +808,7 @@ export function NutritionPanelSheet({ visible, foodName, scopeNote, nutrition, o
 
             {form.basis !== 'per100ml' && (
               <>
-                <Text style={styles.groupLabel}>RAW AND COOKED</Text>
+                <Text style={styles.groupLabel}>Raw and cooked</Text>
                 {form.cookedPerRaw.trim() === '' && !cookingOpen ? (
                   <TouchableOpacity
                     style={styles.servingRow}
@@ -890,7 +891,7 @@ export function NutritionPanelSheet({ visible, foodName, scopeNote, nutrition, o
               </>
             )}
 
-            <Text style={styles.groupLabel}>NUTRIENTS</Text>
+            <Text style={styles.groupLabel}>Nutrients</Text>
             <View style={[styles.card, styles.basisCard]}>
               <SegmentedControl
                 label="The numbers on the label are"
@@ -956,13 +957,10 @@ function makeStyles(colors: Colors) {
       marginBottom: spacing.sm,
     },
     groupLabel: {
-      color: colors.textSecondary,
-      fontSize: font.xs,
-      fontWeight: fontWeight.semibold,
-      letterSpacing: 0.8,
-      marginTop: spacing.md,
-      marginBottom: spacing.xs,
-    },
+    ...sheetHead(colors),
+    marginTop: spacing.md,
+    marginBottom: spacing.xs,
+  },
     card: {
       backgroundColor: colors.bgSecondary,
       borderRadius: radius.lg,

@@ -13,7 +13,6 @@ import {
   View,
   Text,
   FlatList,
-  ScrollView,
   TouchableOpacity,
   Pressable,
   StyleSheet,
@@ -28,7 +27,6 @@ import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/nativ
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { PinIcon } from '../components/PinIcon';
 import { format } from 'date-fns/format';
 import type { ContextRow, NutrientKey, Task, TaskGroup, TaskTemplate, Category, TimeOfDay } from '../types';
 import { runAfterPaint, runAfterTransition } from '../utils/afterPaint';
@@ -97,10 +95,9 @@ import { completionTapFor } from '../utils/completionTap';
 import { useTaskSelection } from '../hooks/useTaskSelection';
 import { useStableCallback } from '../hooks/useStableCallback';
 import { featureHidden, visibleLenses } from '../utils/simpleMode';
-import { coinBalance, goalBarFill, savingForGoal, formatCoins } from '../utils/rewards';
+import { coinBalance, savingForGoal, formatCoins } from '../utils/rewards';
 import { activeGoalPlan, savingsBalance } from '../utils/rewardSavings';
 import { useRewardStore } from '../store/useRewardStore';
-import { CoinIcon } from '../components/CoinIcon';
 import { QuickClaimSheet } from '../components/QuickClaimSheet';
 import { TreatYourselfCard } from '../components/TreatYourselfCard';
 import { navigateToTab, navigateToTabWithBack, resetToMealPlan } from '../navigation/navigationRef';
@@ -143,7 +140,6 @@ import { MorningCheckInSheet } from '../components/MorningCheckInSheet';
 import { TaskItem } from '../components/TaskItem';
 import { TaskGroupHeader } from '../components/TaskGroupHeader';
 import { TaskGroupBody } from '../components/TaskGroupBody';
-import { TaskGroupTray } from '../components/TaskGroupTray';
 import { LaterStackRow, LATER_STACK_PREVIEW } from '../components/LaterStackRow';
 import { LaterDayStrip } from '../components/LaterDayStrip';
 import { TaskGroupEditor } from '../components/TaskGroupEditor';
@@ -198,7 +194,7 @@ import { ApplyTemplateSheet } from '../components/ApplyTemplateSheet';
 import { TemplateAppliedToast } from '../components/TemplateAppliedToast';
 import { templateRunDestination, templateRunDestinationLabel, type TemplateRunDestination } from '../utils/templateRunDestination';
 import { goToTemplateRun, currentTabName } from '../navigation/navigationRef';
-import { SortFilterSheet } from '../components/SortFilterSheet';
+import { SortFilterSheet, sortOptionLabel } from '../components/SortFilterSheet';
 import { WorkModeSheet } from '../components/WorkModeSheet';
 import { ActiveFilterPill } from '../components/ActiveFilterPill';
 import { matchesWorkMode, workModeActive, workModeHasPicks } from '../utils/workMode';
@@ -218,7 +214,9 @@ import { useProjectStore } from '../store/useProjectStore';
 import { buildTodayProjectBands } from '../utils/todayProjectBands';
 import type { ProjectListItem } from '../utils/projectStacks';
 import { DayContextRow } from '../components/DayContextRow';
-import { contextCardPositions, contextSectionSummaries } from '../utils/contextCards';
+import { SectionHeading } from '../components/SectionHeading';
+import { useActionMenu } from '../hooks/useActionMenu';
+import { contextSectionSummaries } from '../utils/contextCards';
 import { mealSlotSourceId } from '../utils/mealSlotTasks';
 import { useMealPlanStore } from '../store/useMealPlanStore';
 import { useRecipeStore } from '../store/useRecipeStore';
@@ -244,7 +242,6 @@ import { NUTRIENT_LABEL } from '../utils/foodNutrition';
 import { activeLimits, limitsShownOnToday } from '../utils/nutritionTargets';
 import { useWeatherStore } from '../store/useWeatherStore';
 import { weatherConditionAdjective, weatherIconFor } from '../utils/weatherCondition';
-import { capitalize } from '../utils/capitalize';
 import { busyMinutesIn, eventsIn, type BusyEvent } from '../utils/calendarBusy';
 import { useHiddenEventsStore } from '../store/useHiddenEventsStore';
 import { isEventHidden as isEventHiddenIn } from '../utils/hiddenEvents';
@@ -274,11 +271,12 @@ import { FocusBar } from '../components/FocusBar';
 import { FocusSetupSheet } from '../components/FocusSetupSheet';
 import { FocusSessionSheet } from '../components/FocusSessionSheet';
 import { useFocusStore } from '../store/useFocusStore';
+import { dayChip } from '../utils/glanceStrip';
 import { PressableScale } from '../components/PressableScale';
 import { AddTaskFab, type AddTaskType } from '../components/AddTaskFab';
-import { type FabDragHandlers, FAB_SIZE, useFabBottom } from '../components/Fab';
+import { type FabDragHandlers, useFloatBottom } from '../components/Fab';
 import { useColors, useTheme } from '../theme/ThemeContext';
-import { spacing, font, fontWeight, radius, interaction, iconSize, textScale, animation, type Colors } from '../theme';
+import { spacing, font, fontWeight, lineHeight, radius, interaction, iconSize, animation, type Colors } from '../theme';
 import { AnimatedCollapsible } from '../components/AnimatedCollapsible';
 import { haptics } from '../utils/haptics';
 import { openEventDirections, openEventJoinLink } from '../utils/eventDirections';
@@ -298,11 +296,9 @@ import { LazySheet } from '../components/LazySheet';
 import { TwoPane } from '../components/TwoPane';
 import { useTwoPane } from '../hooks/useTwoPane';
 import { deviceIsMac } from '../utils/deviceKind';
-import { ProgressBar } from '../components/ProgressBar';
-import { AnimatedNumber } from '../components/AnimatedNumber';
 import { useLingering } from '../hooks/useLingering';
-import { PillHighlightLayer, PillLabel, usePillHighlight } from '../components/SlidingPills';
-import { usePillRowReveal } from '../hooks/usePillRowReveal';
+import { HeaderTabs } from '../components/HeaderTabs';
+import { DayBeats, HeaderCoins, HeaderWeather } from '../components/TodayHeaderParts';
 import { BUTTON_LABEL } from '../copy/shared';
 import { RotatingChevron } from '../components/RotatingChevron';
 import { loadEventRowMemo, saveEventRowMemo } from '../utils/eventRowMemo';
@@ -411,93 +407,6 @@ const PINNED_DRAG_TARGET = '__pinned-header__';
 // (`syncTodayPresence`), which would hide the very task the pin put there.
 function pinnedCopyStartsOpen(group: TaskGroup, pinnedMembers: readonly Task[]): boolean {
   return !group.collapsed || pinnedMembers.some(t => t.pinEachOccurrence);
-}
-
-// Category section header. When `onToggle` is given, the header is a
-// tappable collapse/expand control for its category (chevron reflects
-// `collapsed`); otherwise it renders as static text (used for the
-// non-category "Later Today" header).
-//
-// The SpotlightScrim mirrors TaskItem's: while a task is spotlighted, this
-// header needs the same backdrop drawn over it so it recedes with the rest of
-// the list instead of sitting bright above the spotlight overlay (the list is
-// elevated above that overlay, so headers must dim themselves).
-function SectionHeader({
-  label,
-  styles,
-  colors,
-  collapsed,
-  onToggle,
-  onPin,
-  allPinned,
-  count,
-  summary,
-}: {
-  label: string;
-  styles: ReturnType<typeof makeStyles>;
-  colors: Colors;
-  collapsed?: boolean;
-  onToggle?: () => void;
-  /** Pins (or, when all already are, unpins) every task shown under it. */
-  onPin?: () => void;
-  allPinned?: boolean;
-  count?: number;
-  /** One line shown beside the label while the section is folded away. */
-  summary?: string;
-}) {
-  const scrim = <SpotlightScrim />;
-
-  if (!onToggle) {
-    return (
-      <View style={styles.sectionHeader}>
-        <Text style={styles.sectionHeaderText}>{label}</Text>
-        {scrim}
-      </View>
-    );
-  }
-  // Two touchables side by side rather than the pin nested inside the row's
-  // own: a TouchableOpacity is `accessible` by default, which would fold the
-  // pin button into the row and hide it from VoiceOver.
-  return (
-    <View style={styles.categorySectionHeader}>
-      <HoverTouchable
-        style={styles.categorySectionToggle}
-        onPress={onToggle}
-        // Still pins all, for anyone who learned it before the button below.
-        onLongPress={onPin}
-        activeOpacity={interaction.activeOpacity}
-        accessibilityRole="button"
-        accessibilityLabel={`${collapsed ? 'Expand' : 'Collapse'} ${label}`}
-      >
-        <View style={styles.categorySectionHeaderLeft}>
-          <Text style={styles.sectionHeaderText}>
-            {label}
-            {collapsed && count !== undefined ? ` (${count})` : ''}
-          </Text>
-          <RotatingChevron open={!collapsed} closed="forward" size={13} color={colors.textTertiary} />
-          {collapsed && summary ? (
-            <Text style={styles.sectionHeaderSummary} numberOfLines={1}>{summary}</Text>
-          ) : null}
-        </View>
-      </HoverTouchable>
-      {/* Pinning a whole category was a long press on this header and
-          nothing on screen said so. The button is that, visible; it's lit
-          (filled, orange) when every task shown here is already pinned,
-          which is also what the old leading pin said. */}
-      {onPin && (
-        <TouchableOpacity
-          onPress={onPin}
-          activeOpacity={interaction.activeOpacity}
-          hitSlop={{ top: 10, bottom: 10, left: 12, right: 12 }}
-          accessibilityRole="button"
-          accessibilityLabel={allPinned ? `Unpin the tasks shown under ${label}` : `Pin the tasks shown under ${label}`}
-        >
-          <PinIcon filled={!!allPinned} size={iconSize.sm} color={allPinned ? colors.orangeText : colors.textTertiary} />
-        </TouchableOpacity>
-      )}
-      {scrim}
-    </View>
-  );
 }
 
 // The two readers of the add button's drag target. Both exist as components
@@ -639,10 +548,7 @@ function LaterTodaySection({
       {expanded && sections.map(section => (
         <View key={section.key}>
           {section.label && (
-            <View style={styles.sectionHeader}>
-              <Text style={styles.sectionHeaderText}>{section.label}</Text>
-              <SpotlightScrim />
-            </View>
+            <SectionHeading title={section.label} />
           )}
           {section.groups.map(g => (
             <React.Fragment key={g.group.id}>{renderGroup(g.group, g.children)}</React.Fragment>
@@ -696,10 +602,7 @@ function HeldBackSection({
       {expanded && groups.map(group => (
         <View key={group.kind}>
           {headings && (
-            <View style={styles.sectionHeader}>
-              <Text style={styles.sectionHeaderText}>{HELD_BACK_COPY[group.kind].heading} ({group.tasks.length})</Text>
-              <SpotlightScrim />
-            </View>
+            <SectionHeading title={HELD_BACK_COPY[group.kind].heading} count={group.tasks.length} />
           )}
           {group.tasks.map(task => (
             <React.Fragment key={task.id}>{renderTask(task)}</React.Fragment>
@@ -733,22 +636,22 @@ const veilStyles = StyleSheet.create({
   hidden: { flex: 1, opacity: 0 },
 });
 
-// The view mode switcher. Its own component so a tap can light the pill on a
-// render of just this row: the switch itself (setViewMode) unmounts one list
+// The four lenses as the header's folder tabs. Its own component so a tap can
+// move the tab on a render of just this row: the switch itself (setViewMode) unmounts one list
 // and mounts another, the most expensive render this screen does, so it runs
 // as a transition and the optimistic highlight shows in the meantime. Without
-// that, the pill, the haptic's visual partner, waited out the whole new list.
+// that, the tab, the haptic's visual partner, waited out the whole new list.
 // A transition is also interruptible, so a second tap before the first list
 // has rendered abandons it rather than queueing behind it. Programmatic
 // switches (tabPress, a created task's jump) stay synchronous on purpose:
 // they scroll the destination list straight after, and need it mounted.
 // `onLeave` runs outside the transition: leaving selection mode calls
 // animateLayout(), which applies to whichever commit lands next, and inside the
-// transition that would be the pill's own render rather than the rows leaving.
+// transition that would be the tab's own render rather than the rows leaving.
 //
-// The highlight slides between pills (SlidingPills), aimed at `shownMode`, so
+// The tab slides between labels (SlidingTab), aimed at `shownMode`, so
 // it sets off on the tap rather than waiting for the list.
-function ViewModePills({
+function TodayTabs({
   modes,
   viewMode,
   inboxCount,
@@ -756,7 +659,6 @@ function ViewModePills({
   onLeave,
   onSelect,
   switchChannel,
-  styles,
 }: {
   modes: ViewMode[];
   viewMode: ViewMode;
@@ -765,95 +667,31 @@ function ViewModePills({
   onLeave: () => void;
   onSelect: (mode: ViewMode) => void;
   switchChannel: DropTargetChannel;
-  styles: ReturnType<typeof makeStyles>;
 }) {
-  const colors = useColors();
   const [shownMode, showMode] = useOptimistic(viewMode);
-  const highlight = usePillHighlight(shownMode);
-  // At large text sizes the row outgrows the screen; keep the chosen pill on it.
-  const reveal = usePillRowReveal(shownMode);
   // Clears once the new mode has committed (or the tap changed nothing).
   useEffect(() => {
     switchChannel.publish(null);
   }, [viewMode, switchChannel]);
   return (
-    <ScrollView
-      {...reveal.scrollProps}
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      style={styles.viewModePillsScroll}
-      contentContainerStyle={styles.viewModePills}
-    >
-      <PillHighlightLayer
-        highlight={highlight}
-        keys={modes}
-        restColor={colors.bgSecondary}
-        activeColor={colors.accentFill}
-      />
-      {modes.map(mode => {
-        const active = shownMode === mode;
-        const badge = mode === 'inbox'
-          ? inboxCount
-          : mode === 'unscheduled' ? unscheduledCount : 0;
-        return (
-          <HoverTouchable
-            key={mode}
-            onLayout={e => {
-              highlight.onPillLayout(mode)(e);
-              reveal.onPillLayout(mode)(e);
-            }}
-            style={[
-              styles.viewModePill,
-              active && styles.viewModePillActive,
-              // Drawn by the layers underneath once they're placed.
-              highlight.ready && styles.viewModePillLayered,
-            ]}
-            onPress={() => {
-              haptics.tap();
-              onLeave();
-              // Urgent, outside the transition, so it lands with the pill.
-              // Tapping the active pill switches nothing, so it hides nothing.
-              if (mode !== viewMode) switchChannel.publish(VIEW_SWITCHING);
-              startTransition(() => {
-                showMode(mode);
-                onSelect(mode);
-              });
-            }}
-            activeOpacity={interaction.activeOpacity}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: active }}
-            accessibilityLabel={
-              badge > 0
-                ? `${VIEW_TITLES[mode]} view, ${badge} ${VIEW_BADGE_LABELS[mode]}`
-                : `${VIEW_TITLES[mode]} view`
-            }
-          >
-            <PillLabel
-              highlight={highlight}
-              pillKey={mode}
-              active={active}
-              style={styles.viewModePillText}
-              activeStyle={styles.viewModePillTextActive}
-            >
-              {VIEW_TITLES[mode]}
-            </PillLabel>
-            {badge > 0 && (
-              <View style={[styles.viewModePillBadge, mode !== 'inbox' && styles.viewModePillBadgeQuiet]}>
-                <AnimatedNumber
-                  text={String(badge)}
-                  value={badge}
-                  style={[
-                    styles.viewModePillBadgeText,
-                    mode !== 'inbox' && styles.viewModePillBadgeTextQuiet,
-                  ]}
-                  maxFontSizeMultiplier={textScale.badge}
-                />
-              </View>
-            )}
-          </HoverTouchable>
-        );
+    <HeaderTabs
+      tabs={modes.map(mode => {
+        const count = mode === 'inbox' ? inboxCount : mode === 'unscheduled' ? unscheduledCount : 0;
+        return { key: mode, label: VIEW_TITLES[mode], count, countLabel: `${count} ${VIEW_BADGE_LABELS[mode]}` };
       })}
-    </ScrollView>
+      active={shownMode}
+      onSelect={mode => {
+        haptics.tap();
+        onLeave();
+        // Urgent, outside the transition, so it lands with the tab.
+        // Tapping the active tab switches nothing, so it hides nothing.
+        if (mode !== viewMode) switchChannel.publish(VIEW_SWITCHING);
+        startTransition(() => {
+          showMode(mode);
+          onSelect(mode);
+        });
+      }}
+    />
   );
 }
 
@@ -907,7 +745,7 @@ export function TodayScreen() {
   const route = useRoute<any>();
   const inboxTasksAll = useTaskStore(useShallow(s => s.inboxTasks()));
   const tabBarHeight = useBottomTabBarHeight();
-  const fabBottom = useFabBottom();
+  const floatBottom = useFloatBottom();
   // ==== local state (view mode, selection, expansion, sheets) ====
   const [bulkBarHeight, setBulkBarHeight] = useState(0);
   // Declared up here rather than with the rest of the sheet/selection state
@@ -1019,15 +857,6 @@ export function TodayScreen() {
   const colors = useColors();
   const { shadows } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
-  const segmentColors: Record<string, string> = useMemo(
-    () => ({
-      morning: colors.timeMorning,
-      afternoon: colors.timeAfternoon,
-      evening: colors.timeEvening,
-      night: colors.timeNight,
-    }),
-    [colors],
-  );
 
   // The quick-add and editor sheets' open state lives in a store of its own
   // rather than in this component's state (see SheetHosts), so opening one
@@ -1132,12 +961,14 @@ export function TodayScreen() {
   // The Inbox's one-card-at-a-time sort (InboxSortSheet).
   const [inboxSortVisible, setInboxSortVisible] = useState(false);
   const [filterVisible, setFilterVisible] = useState(false);
-  // Work mode (utils/workMode.ts): the header button switches it, a long press opens
-  // its sheet, and the pill under the tabs says it is narrowing the lists.
+  // Work mode (utils/workMode.ts): the "…" menu switches it and opens its sheet, and
+  // the pill under the tabs says it is narrowing the lists.
   const workMode = useSettingsStore(s => s.workMode);
   const setWorkMode = useSettingsStore(s => s.setWorkMode);
   const [workModeSheetVisible, setWorkModeSheetVisible] = useState(false);
   const [optionsMenuVisible, setOptionsMenuVisible] = useState(false);
+  const dayFigureInHeader = useSettingsStore(st => st.todayGlanceModes.day === 'chip');
+  const [dayFiguresOpen, setDayFiguresOpen] = useState(false);
   const [optionsMenuAnchor, setOptionsMenuAnchor] = useState<CardAnchor | null>(null);
   // Today's own settings, from the last row of the "…" menu rather than a
   // header icon: the header already holds up to four. See SCREEN_SETTINGS.
@@ -2164,7 +1995,8 @@ export function TodayScreen() {
     && weatherSnapshot
     && weatherSnapshotDayKey === getLogicalDayKey(new Date(), dayResetTime)
     ? {
-        label: `${Math.round(weatherSnapshot.tempF)}° ${capitalize(weatherConditionAdjective(weatherSnapshot.weatherCode, weatherSnapshot.isDay ?? true))}`,
+        temp: `${Math.round(weatherSnapshot.tempF)}°`,
+        spoken: `${Math.round(weatherSnapshot.tempF)}° ${weatherConditionAdjective(weatherSnapshot.weatherCode, weatherSnapshot.isDay ?? true)}`,
         icon: weatherIconFor(weatherSnapshot.weatherCode, weatherSnapshot.isDay ?? true),
       }
     : undefined;
@@ -2276,8 +2108,6 @@ export function TodayScreen() {
     />
   );
 
-  const activeFilterCount =
-    (sort !== 'default' ? 1 : 0) + filterPriorities.length + filterEfforts.length + filterTypes.length;
   // Only priority/effort filters narrow which tasks render — sort
   // just reorders them — so only those should suppress a stack's "N/M" tally
   // (see the filtered prop on TaskGroupHeader). Later Today's groups don't go
@@ -3459,7 +3289,6 @@ export function TodayScreen() {
   // Read off what the list is actually showing, so a collapsed section (whose
   // rows are gone from it) can't leave a row rounded for neighbours it no
   // longer has.
-  const contextPositions = useMemo(() => contextCardPositions(draggableData), [draggableData]);
 
   // The settled layout a drop hands back, with the day's context rows put back
   // into it. resolveDrop is deliberately blind to them (they carry no order to
@@ -4116,16 +3945,14 @@ export function TodayScreen() {
       const allPinned = categoryTasks.length > 0 && categoryTasks.every(t => t.pinned);
       return (
         <CompletionCollapse taskIds={sectionIds}>
-          <SectionHeader
-            label={isCategory ? categoryLabel(item.label, categories) : item.label}
-            styles={styles}
-            colors={colors}
+          <SectionHeading
+            title={isCategory ? categoryLabel(item.label, categories) : item.label}
             collapsed={isCategory ? collapsedCategories.has(item.label) : undefined}
-            onToggle={isCategory ? () => toggleCategoryCollapse(item.label) : undefined}
+            onPress={isCategory ? () => toggleCategoryCollapse(item.label) : undefined}
             // A section holding only context rows (Calendar Events) has no task
             // to pin, so it offers no pin at all rather than one that does nothing.
-            onPin={isCategory && categoryTasks.length > 0 ? () => handlePinCategory(item.label) : undefined}
-            allPinned={isCategory ? allPinned : undefined}
+            onLongPress={isCategory && categoryTasks.length > 0 ? () => handlePinCategory(item.label) : undefined}
+            longPressLabel={allPinned ? 'Unpin all' : 'Pin all'}
             count={isCategory ? sectionDisplayCounts.get(item.label) ?? 0 : undefined}
             summary={isCategory ? contextSummaries.get(item.label) : undefined}
           />
@@ -4146,7 +3973,7 @@ export function TodayScreen() {
               Its ids are the visible children only, so it never collapses
               while any member is still live. */}
           <CompletionCollapse taskIds={item.children.map(c => c.id)}>
-          <TaskGroupTray collapsed={group.collapsed}>
+          <View>
             <TaskGroupHeader
               selectionMode={selectionMode}
               group={group}
@@ -4185,7 +4012,7 @@ export function TodayScreen() {
                 )}
               />
             </TaskGroupBody>
-          </TaskGroupTray>
+          </View>
           </CompletionCollapse>
         </GroupDropTargetRow>
       );
@@ -4214,7 +4041,6 @@ export function TodayScreen() {
         <DayContextRow
           row={item.row}
           onPress={onContextPress}
-          cardPosition={contextPositions.get(item.row.id)}
           onDirections={
             item.row.kind === 'event' && item.row.location
               ? () => { void openEventDirections(item.row.sourceId, item.row.location); }
@@ -4292,7 +4118,7 @@ export function TodayScreen() {
     const group = liveGroup(structuralGroup);
     const allChildren = childrenByGroupId.get(group.id) ?? NO_GROUP_CHILDREN;
     return (
-      <TaskGroupTray collapsed={group.collapsed}>
+      <View>
         <TaskGroupHeader
           selectionMode={selectionMode}
           group={group}
@@ -4308,7 +4134,7 @@ export function TodayScreen() {
             <React.Fragment key={child.id}>{renderHiddenTask(child, { indented: true })}</React.Fragment>
           ))}
         </TaskGroupBody>
-      </TaskGroupTray>
+      </View>
     );
   };
 
@@ -4353,7 +4179,7 @@ export function TodayScreen() {
     const allChildren = childrenByGroupId.get(group.id) ?? NO_GROUP_CHILDREN;
     return (
       <CompletionCollapse taskIds={children.map(c => c.id)}>
-      <TaskGroupTray collapsed={group.collapsed}>
+      <View>
         <TaskGroupHeader
           selectionMode={selectionMode}
           group={group}
@@ -4368,7 +4194,7 @@ export function TodayScreen() {
             <React.Fragment key={child.id}>{renderInboxTask(child, { indented: true })}</React.Fragment>
           ))}
         </TaskGroupBody>
-      </TaskGroupTray>
+      </View>
       </CompletionCollapse>
     );
   };
@@ -4464,7 +4290,7 @@ export function TodayScreen() {
     const open = pinnedGroupOpen.get(group.id) ?? pinnedCopyStartsOpen(group, children);
     return (
     <CompletionCollapse taskIds={children.map(c => c.id)}>
-    <TaskGroupTray collapsed={!open}>
+    <View>
       <TaskGroupHeader
         selectionMode={selectionMode}
         group={group}
@@ -4503,7 +4329,7 @@ export function TodayScreen() {
           )}
         />
       </TaskGroupBody>
-    </TaskGroupTray>
+    </View>
     </CompletionCollapse>
     );
   };
@@ -4530,6 +4356,66 @@ export function TodayScreen() {
    * see the ListHeaderComponent prop for what a header outside it would do to
    * the drag math.
    */
+  // The heading's "…". What it does to the whole block sits here rather than as
+  // three glyphs beside the title.
+  const pinnedMenu = useActionMenu();
+  const toggleOthersHidden = () => {
+    // Same first-tap-dismisses rule every header on this screen has.
+    if (expandedTaskId !== null) {
+      setExpandedTaskId(null);
+      return;
+    }
+    haptics.tap();
+    animateLayout();
+    setOthersHidden(h => !h);
+  };
+  const openPinnedMenu = (e: GestureResponderEvent) => {
+    if (expandedTaskId !== null) {
+      setExpandedTaskId(null);
+      return;
+    }
+    haptics.tap();
+    pinnedMenu.open({
+      title: 'Pinned',
+      anchor: { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY },
+      actions: [
+        {
+          key: 'hide',
+          label: othersHidden ? 'Show everything else' : 'Hide everything else',
+          icon: othersHidden ? 'eye-outline' : 'eye-off-outline',
+          onPress: () => {
+            animateLayout();
+            setOthersHidden(h => !h);
+          },
+        },
+        // Not during a bulk edit, nor while a session is running: there is
+        // nothing to start. Opens the ordinary setup sheet seeded from this
+        // block instead of the suggester (FocusSetupSheet's pinnedSeed).
+        ...(!selectionMode && !focusSession ? [{
+          key: 'focus',
+          label: 'Start a focus session',
+          icon: 'hourglass-outline' as const,
+          onPress: () => {
+            setFocusFromReachOuts(false);
+            setFocusFromPinned(true);
+            setFocusSetupVisible(true);
+          },
+        }] : []),
+        // Not during a bulk edit: it ignores the selection, and the bulk bar's
+        // Pin / Unpin acts on what was picked. No confirm: clearAllPins puts an
+        // undo on the bar that pins the block back as it was.
+        ...(!selectionMode ? [{
+          key: 'clear',
+          label: 'Unpin all',
+          icon: 'close-circle-outline' as const,
+          onPress: () => {
+            animateLayout();
+            clearAllPins();
+          },
+        }] : []),
+      ],
+    });
+  };
   // The block is wrapped in AnimatedCollapsible (see pinnedMounted above).
     // One zone for the whole block rather than one per row: the add button only
     // ever asks "did this land on the pinned section", and the answer doesn't
@@ -4546,91 +4432,37 @@ export function TodayScreen() {
     <>
     <ChannelDropTarget channel={dropTargetChannel} id={PINNED_DRAG_TARGET}>
     <FabDropZone zone={PINNED_DROP_ZONE}>
-      <Pressable style={styles.focusSectionHeader} onPress={() => setExpandedTaskId(null)}>
-        <View style={styles.focusSectionTitleRow}>
-          <PinIcon filled size={13} color={colors.orangeText} />
-          <Text style={styles.focusSectionTitle}>Pinned Tasks</Text>
-        </View>
-        <View style={styles.pinnedSectionActions}>
-          <HoverTouchable
-            activeOpacity={interaction.activeOpacity}
-            onPress={() => {
-              // Same first-tap-dismisses rule every header on this screen has.
-              if (expandedTaskId !== null) {
-                setExpandedTaskId(null);
-                return;
-              }
-              haptics.tap();
-              animateLayout();
-              setOthersHidden(h => !h);
-            }}
-            hitSlop={8}
-            accessibilityRole="switch"
-            accessibilityState={{ checked: othersHidden }}
-            accessibilityLabel={
-              othersHidden ? 'Show everything else' : 'Hide everything but pinned tasks'
-            }
-          >
-            <Ionicons
-              name={othersHidden ? 'eye-off' : 'eye-outline'}
-              size={iconSize.sm}
-              color={othersHidden ? colors.orangeText : colors.textTertiary}
-            />
-          </HoverTouchable>
-          {/* Gone during a bulk edit (same reasoning as Clear, right below)
-              and while a session is already running — there's nothing to
-              start. Opens the ordinary setup sheet seeded from this block
-              instead of the suggester, so the window, plan preview and swap
-              still apply; see FocusSetupSheet's pinnedSeed prop. The "…" menu's
-              "Reach out to people" row is the same idea (reachOutSeed) — that
-              one lives there rather than here because it has nothing to
-              anchor a header button to; there's no pinned-tasks-style block
-              a reach-out set renders inside. */}
-          {!selectionMode && !focusSession && (
+      <SectionHeading
+        title="Pinned"
+        right={
+          <View style={styles.pinnedActions}>
+            {/* Said in words and only while it is true: with the rest of the list
+                gone, this is the one thing on screen that says it is hidden. */}
+            {othersHidden && (
+              <TouchableOpacity
+                style={styles.headingAction}
+                activeOpacity={interaction.activeOpacity}
+                onPress={toggleOthersHidden}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel="Show everything else"
+              >
+                <Text style={styles.headingActionText}>Show the rest</Text>
+              </TouchableOpacity>
+            )}
             <HoverTouchable
+              style={styles.headingAction}
               activeOpacity={interaction.activeOpacity}
-              onPress={() => {
-                haptics.tap();
-                setFocusFromReachOuts(false);
-                setFocusFromPinned(true);
-                setFocusSetupVisible(true);
-              }}
-              hitSlop={8}
+              onPress={openPinnedMenu}
+              hitSlop={{ top: 10, bottom: 10, left: 12, right: spacing.md }}
               accessibilityRole="button"
-              accessibilityLabel="Start a focus session with pinned tasks"
+              accessibilityLabel="Pinned options"
             >
-              <Ionicons name="hourglass-outline" size={iconSize.sm} color={colors.textSecondary} />
+              <Ionicons name="ellipsis-horizontal" size={iconSize.md} color={colors.textSecondary} />
             </HoverTouchable>
-          )}
-          {/* Gone during a bulk edit. It unpins every task in one tap and has
-              no undo, and it sits a thumb's width from the rows being tapped
-              in a mode whose whole gesture is tapping rows — so the one
-              control here that ignores the selection is also the most
-              expensive thing to hit by accident. A confirm is the guard for
-              that: unlike the eye (reversible by tapping again), unpinning
-              everything can't be undone, so it's the one action here worth
-              stopping to ask about. Unpinning has a home in selection mode
-              already, and it's the right one: the bulk bar's Pin/Unpin, which
-              acts on what was picked. */}
-          {!selectionMode && (
-            <TouchableOpacity
-              activeOpacity={interaction.activeOpacity}
-              // No confirm: clearAllPins puts an undo on the bar that pins the
-              // block back as it was.
-              onPress={() => {
-                haptics.tap();
-                animateLayout();
-                clearAllPins();
-              }}
-              hitSlop={8}
-              accessibilityRole="button"
-            >
-              <Text style={styles.clearText}>Clear</Text>
-            </TouchableOpacity>
-          )}
-        </View>
-        <SpotlightScrim />
-      </Pressable>
+          </View>
+        }
+      />
       <SortableList<PinnedListItem>
         data={shownPinnedItems}
         onReorder={reorderPinnedItems}
@@ -4715,37 +4547,27 @@ export function TodayScreen() {
         return (
           <React.Fragment key={band.project.id}>
             <CompletionCollapse taskIds={bandTaskIds}>
-              <View style={styles.categorySectionHeader}>
-                <TouchableOpacity
-                  style={styles.categorySectionToggle}
-                  onPress={() => toggleBandCollapsed(band.project.id)}
-                  activeOpacity={interaction.activeOpacity}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${collapsed ? 'Expand' : 'Collapse'} ${band.project.title}`}
-                >
-                  <View style={styles.categorySectionHeaderLeft}>
-                    <Ionicons name="folder-outline" size={13} color={colors.accentText} />
-                    <Text style={styles.projectBandTitle} numberOfLines={1}>
-                      {band.project.title}
-                      {collapsed ? ` (${band.taskCount})` : ''}
-                    </Text>
-                    <RotatingChevron open={!collapsed} closed="forward" size={13} color={colors.textTertiary} />
-                  </View>
-                </TouchableOpacity>
-                <HoverTouchable
-                  onPress={() => {
-                    if (expandedTaskId !== null) { setExpandedTaskId(null); return; }
-                    handleOpenProject(band.project.id);
-                  }}
-                  activeOpacity={interaction.activeOpacity}
-                  hitSlop={{ top: 10, bottom: 10, left: 12, right: 12 }}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Open ${band.project.title}`}
-                >
-                  <Ionicons name="open-outline" size={iconSize.sm} color={colors.textTertiary} />
-                </HoverTouchable>
-                <SpotlightScrim />
-              </View>
+              <SectionHeading
+                title={band.project.title}
+                count={band.taskCount}
+                collapsed={collapsed}
+                onPress={() => toggleBandCollapsed(band.project.id)}
+                right={
+                  <HoverTouchable
+                    style={styles.headingAction}
+                    onPress={() => {
+                      if (expandedTaskId !== null) { setExpandedTaskId(null); return; }
+                      handleOpenProject(band.project.id);
+                    }}
+                    activeOpacity={interaction.activeOpacity}
+                    hitSlop={{ top: 10, bottom: 10, left: 12, right: spacing.md }}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Open ${band.project.title}`}
+                  >
+                    <Ionicons name="arrow-forward" size={iconSize.md} color={colors.textSecondary} />
+                  </HoverTouchable>
+                }
+              />
             </CompletionCollapse>
             {!collapsed && (
               <SortableList<BandListItem>
@@ -5556,7 +5378,7 @@ export function TodayScreen() {
     return minutes > 0 ? formatDuration(minutes) : undefined;
   }, [todayCalendarEvents, isEventHidden, todayCalendarDayEnd, minuteTick]);
 
-  // Dropped by simplified mode: "40m done · 2h 15m planned" is a reading of the
+  // Dropped by simplified mode: "40m done, 2h 15m planned" is a reading of the
   // day rather than a part of it, and it needs the effort ratings that mode
   // also takes away. Drawn as one quiet line under the view pills rather than
   // in the header, since it's the least important thing the header held.
@@ -5564,16 +5386,10 @@ export function TodayScreen() {
     viewMode === 'today' && !featureHidden('workloadSubtitle', simpleMode)
     && (plannedLabel || completedTodayLabel || eventsLeftLabel)
       ? [
-          [
-            completedTodayLabel ? `${completedTodayLabel} done` : undefined,
-            plannedLabel ? `${plannedLabel} planned` : undefined,
-          ]
-            .filter(Boolean)
-            .join(' · '),
+          completedTodayLabel ? `${completedTodayLabel} done` : undefined,
+          plannedLabel ? `${plannedLabel} planned` : undefined,
           eventsLeftLabel ? `${eventsLeftLabel} of events left` : undefined,
-        ]
-          .filter(Boolean)
-          .join(' · ')
+        ].filter(Boolean).join(', ')
       : undefined;
 
   // On call, Biostats, the meal strip and the workload line are one row of chips
@@ -5599,16 +5415,27 @@ export function TodayScreen() {
       biostatsRows={restVisible ? biostatsRows : NO_BIOSTATS_ROWS}
       onNutrientPress={setContributorsKey}
       workload={workloadChip}
+      dayOpen={dayFiguresOpen}
     />
   ) : null;
+  // The day's time in the header, unless Settings puts its card on the page or
+  // hides it. A tap opens that card under the tabs.
+  const headerFigure = workloadChip && dayFigureInHeader ? dayChip(workloadChip.parts, workloadChip.line) : null;
   // Rewards you can claim now, once half the day's work is done (TreatYourselfCard).
   const treatBlock = viewMode === 'today' ? <TreatYourselfCard dayKey={todayKey} /> : null;
+  // Tasks with no category come first and have no heading of their own (see
+  // groupTasksByCategory). Under a pinned block or a project they would read as
+  // part of it, so there, and only there, they get one. It is part of this
+  // header rather than a row, since a row dragged below a heading takes its name
+  // as a category.
+  const looseTasksFirst = restVisible && !hideCategories && data.length > 0 && data[0].type !== 'header';
   const todayListHeader = glanceBlock === null && treatBlock === null && pinnedBlock === null && projectBandsBlock === null ? null : (
     <>
       {glanceBlock}
       {treatBlock}
       {pinnedBlock}
       {projectBandsBlock}
+      {looseTasksFirst && (pinnedBlock !== null || projectBandsBlock !== null) && <SectionHeading title="No category" />}
     </>
   );
 
@@ -5661,18 +5488,6 @@ export function TodayScreen() {
       onPress: () => setQuickSearchVisible(true),
       accessibilityLabel: 'Search',
     },
-    // Work mode narrows all four lenses, so the button is on every one of them. A tap
-    // switches it once something is picked; with nothing picked there is nothing to
-    // switch, so the tap opens the sheet where the picking is.
-    {
-      icon: 'briefcase-outline' as const,
-      onPress: () => (workModeHasPicks(workMode)
-        ? setWorkMode({ enabled: !workMode.enabled })
-        : setWorkModeSheetVisible(true)),
-      onLongPress: () => setWorkModeSheetVisible(true),
-      active: workModeActive(workMode),
-      accessibilityLabel: workModeActive(workMode) ? 'Turn off Work mode' : 'Work mode',
-    },
     // Filing the Inbox a task at a time: its date, category and project on one
     // card, where a row needs a swipe and a sheet per field and leaves the
     // Inbox after the first.
@@ -5681,103 +5496,59 @@ export function TodayScreen() {
       onPress: () => setInboxSortVisible(true),
       accessibilityLabel: 'Sort the Inbox one task at a time',
     }] : []),
-    // Sort and filter only apply to Today's own list, except the type filter,
-    // which narrows the other three lenses too. So they show the funnel while
-    // one is set, counting only that, or a narrowed list says nothing of why.
-    ...(viewMode === 'today' ? [{
-      icon: 'funnel' as const,
-      onPress: () => setFilterVisible(true),
-      active: activeFilterCount > 0,
-      badge: activeFilterCount,
-      accessibilityLabel: 'Sort and filter',
-    }] : filterTypes.length > 0 ? [{
-      icon: 'funnel' as const,
-      onPress: () => setFilterVisible(true),
-      active: true,
-      badge: filterTypes.length,
-      accessibilityLabel: 'Filter by type',
-    }] : []),
-    // Suggested pins and starting a focus session live in the "…" menu now (two
-    // more icon-only buttons on a screen whose job is the list). A *running*
-    // focus session keeps its header button whatever the mode says: only
-    // starting a new one is tucked away.
-    ...(viewMode === 'today' && focusSession
-      ? [{
-          icon: 'hourglass-outline' as const,
-          onPress: () => setFocusSessionVisible(true),
-          active: true,
-          accessibilityLabel: 'Focus session running',
-        }]
-      : []),
-    ...(viewMode === 'today'
-      ? [{
-          icon: 'ellipsis-horizontal' as const,
-          onPress: (e: GestureResponderEvent) => {
-            setOptionsMenuAnchor({ x: e.nativeEvent.pageX, y: e.nativeEvent.pageY });
-            setOptionsMenuVisible(true);
-          },
-          active: hideCategories,
-          accessibilityLabel: 'More options',
-        }]
-      // Later, Unscheduled and Inbox have no "…" menu, which is where Today's
-      // settings row lives, so they get a settings button that jumps straight
-      // into Settings, the same jump that row makes. The list is the same one:
-      // where quick add files a task, Hide categories, Day starts and vacation
-      // all apply to those lists too.
-      : screenSettings.link ? [{
-        icon: 'settings-outline' as const,
-        onPress: () => navigateToSettingsEntry(navigation, screenSettings.link!.entryId),
-        accessibilityLabel: 'Today settings',
-      }] : []),
+    // Everything else about the list is in here, on all four lenses: sorting and
+    // filtering, Work mode, a focus session, settings. What is switched on shows
+    // as a pill under the tabs instead of a lit button, so the title keeps its room.
+    {
+      icon: 'ellipsis-horizontal' as const,
+      onPress: (e: GestureResponderEvent) => {
+        setOptionsMenuAnchor({ x: e.nativeEvent.pageX, y: e.nativeEvent.pageY });
+        setOptionsMenuVisible(true);
+      },
+      accessibilityLabel: 'More options',
+    },
   ];
+  // The type filter narrows all four lenses; the order and the other filters are
+  // Today's alone.
+  const filtersHere = viewMode === 'today'
+    ? filterPriorities.length + filterEfforts.length + filterTypes.length
+    : filterTypes.length;
+  const sortedHere = viewMode === 'today' && sort !== 'default';
 
   // ==== render. Everything below is JSX ====
   const screenBody = (
     <SpotlightProvider progress={spotlightProgress}>
       <View style={[styles.container, { paddingTop: insets.top }]}>
-        {/* gridLayout gives all four lenses the same two rows (date and coin
-            pill, then title and buttons), so the header is one height and the
-            title and buttons stay put when the lens switches. */}
+        {/* The date and the day's beats are on all four lenses, though only
+            Today is about today: the header keeps one height, so the tabs stay
+            put as the lens switches. */}
         <ScreenHeader
           title={VIEW_TITLES[viewMode]}
-          gridLayout
-          overline={viewMode === 'today' ? today : undefined}
+          overline={today}
+          overlineExtra={headerWeather ? <HeaderWeather {...headerWeather} /> : undefined}
+          subtitle={headerFigure ? `${headerFigure.value} ${headerFigure.label.toLowerCase()}` : undefined}
+          onSubtitlePress={() => {
+            haptics.tap();
+            setDayFiguresOpen(open => !open);
+          }}
+          subtitleAccessibilityLabel={headerFigure?.spoken}
           topLeft={lensReturnTo ? <BackChip tab={lensReturnTo} onPress={() => setLensReturn(null)} /> : undefined}
           actions={headerActions}
-          titleAdornment={
-            viewMode === 'today' && headerWeather ? (
-              <View style={styles.headerWeather}>
-                <Ionicons name={headerWeather.icon} size={16} color={colors.textSecondary} />
-                <Text style={styles.headerWeatherText} numberOfLines={1}>{headerWeather.label}</Text>
-              </View>
-            ) : undefined
-          }
-          topRight={
-            viewMode === 'today' && showCoinPill ? (
-              <HoverTouchable
-                style={styles.coinPill}
-                onPress={() => { haptics.tap(); setQuickClaimVisible(true); }}
-                activeOpacity={interaction.activeOpacity}
-                accessibilityRole="button"
-                accessibilityLabel={savingGoal
-                  ? `${coinTotal} coins. Saving for ${savingGoal.title}: ${Math.max(0, Math.min(goalHave, savingGoal.reward.cost))} of ${formatCoins(savingGoal.reward.cost)}${goalHave >= savingGoal.reward.cost ? ', ready to claim' : ''}`
-                  : `${coinTotal} coins`}
-                accessibilityHint="Shows the rewards you can claim now."
-              >
-                <View style={styles.coinPillTop}>
-                  <CoinIcon size={iconSize.sm} color={colors.done} filled />
-                  <AnimatedNumber text={String(coinTotal)} value={coinTotal} style={styles.coinPillText} />
-                  {savingGoal && !goalPlan && <Text style={styles.coinPillGoal}>{`/ ${savingGoal.reward.cost}`}</Text>}
-                </View>
-                {savingGoal && (
-                  <ProgressBar progress={goalBarFill(goalHave, savingGoal.reward.cost)} height={4} color={colors.done} style={styles.coinPillBar} decorative />
-                )}
-              </HoverTouchable>
-            ) : undefined
-          }
-        />
+          beforeActions={showCoinPill ? (
+            <HeaderCoins
+              balance={coinTotal}
+              goal={savingGoal ? { have: goalHave, cost: savingGoal.reward.cost, showCost: !goalPlan } : null}
+              onPress={() => { haptics.tap(); setQuickClaimVisible(true); }}
+              accessibilityLabel={savingGoal
+                ? `${coinTotal} coins. Saving for ${savingGoal.title}: ${Math.max(0, Math.min(goalHave, savingGoal.reward.cost))} of ${formatCoins(savingGoal.reward.cost)}${goalHave >= savingGoal.reward.cost ? ', ready to claim' : ''}`
+                : `${coinTotal} coins`}
+            />
+          ) : undefined}
+        >
+          <DayBeats visible={showingToday ? visibleTasks : null} completed={completedToday} />
+        </ScreenHeader>
 
-        <ViewModePills
+        <TodayTabs
           modes={viewModes}
           viewMode={viewMode}
           inboxCount={inboxTasksAll.length + suggestionCount}
@@ -5785,16 +5556,29 @@ export function TodayScreen() {
           onLeave={leaveViewMode}
           onSelect={selectViewMode}
           switchChannel={viewSwitchChannel}
-          styles={styles}
         />
 
-        {workModeActive(workMode) && (
-          <View style={styles.workModePillRow}>
-            <ActiveFilterPill
-              label="Work mode"
-              color={colors.accent}
-              onRemove={() => setWorkMode({ enabled: false })}
-            />
+        {(workModeActive(workMode) || filtersHere > 0 || sortedHere) && (
+          <View style={styles.activePills}>
+            {workModeActive(workMode) && (
+              <ActiveFilterPill label="Work mode" onRemove={() => setWorkMode({ enabled: false })} />
+            )}
+            {filtersHere > 0 && (
+              <ActiveFilterPill
+                label={filtersHere === 1 ? '1 filter' : `${filtersHere} filters`}
+                onRemove={() => {
+                  animateLayout();
+                  setFilterTypes([]);
+                  if (viewMode === 'today') {
+                    setFilterPriorities([]);
+                    setFilterEfforts([]);
+                  }
+                }}
+              />
+            )}
+            {sortedHere && (
+              <ActiveFilterPill label={sortOptionLabel(sort)} onRemove={() => { animateLayout(); setSort('default'); }} />
+            )}
           </View>
         )}
 
@@ -5895,7 +5679,7 @@ export function TodayScreen() {
           <ReorderableList
             scrollEnabled={!painting && !draggingSubtask}
             rowScrollerRef={laterRowScroller}
-            scrollToTop={{ bottom: fabBottom }}
+            scrollToTop={{ bottom: floatBottom }}
             data={laterDraggableData}
             keyExtractor={item => item.key}
             // See the Today list's own note: an expanded row's card shadow
@@ -5905,20 +5689,13 @@ export function TodayScreen() {
               let content: React.ReactNode;
               if (item.type === 'header') {
                 content = (
-                  <Pressable style={styles.sectionHeader} onPress={() => setExpandedTaskId(null)}>
-                    <Text style={styles.sectionHeaderText}>{item.label}</Text>
-                    <SpotlightScrim />
+                  <Pressable onPress={() => setExpandedTaskId(null)}>
+                    <SectionHeading title={item.label} />
                   </Pressable>
                 );
               } else if (item.type === 'subheader') {
                 content = (
                   <Pressable style={styles.laterSubHeader} onPress={() => setExpandedTaskId(null)}>
-                    <View
-                      style={[
-                        styles.laterSubHeaderDot,
-                        { backgroundColor: item.segment ? segmentColors[item.segment] : colors.textTertiary },
-                      ]}
-                    />
                     <Text style={styles.laterSubHeaderText}>{item.label}</Text>
                     <SpotlightScrim />
                   </Pressable>
@@ -6073,7 +5850,7 @@ export function TodayScreen() {
             scrollEnabled={!painting && !draggingStackChildGroupId && !draggingSubtask && !draggingPin && !draggingBand}
             scrollControlRef={todayScrollControl}
             rowScrollerRef={todayRowScroller}
-            scrollToTop={{ bottom: fabBottom }}
+            scrollToTop={{ bottom: floatBottom }}
             data={draggableData}
             keyExtractor={listItemKey}
             renderItem={renderItem}
@@ -6365,14 +6142,14 @@ export function TodayScreen() {
         {viewMode === 'unscheduled' && (
           <ScrollToTopButton
             visible={unscheduledScrollTop.visible}
-            bottom={fabBottom}
+            bottom={floatBottom}
             onPress={() => unscheduledListRef.current?.scrollToOffset({ offset: 0, animated: true })}
           />
         )}
         {viewMode === 'inbox' && (
           <ScrollToTopButton
             visible={inboxScrollTop.visible}
-            bottom={fabBottom}
+            bottom={floatBottom}
             onPress={() => inboxListRef.current?.scrollToOffset({ offset: 0, animated: true })}
           />
         )}
@@ -6395,7 +6172,7 @@ export function TodayScreen() {
           <View
             style={[
               styles.stackNameBar,
-              { bottom: stackNameKeyboard.height > 0 ? stackNameKeyboard.height + spacing.sm : fabBottom },
+              { bottom: stackNameKeyboard.height > 0 ? stackNameKeyboard.height + spacing.sm : floatBottom },
             ]}
           >
             <InlineNameField
@@ -6416,7 +6193,7 @@ export function TodayScreen() {
             canUndo={createdToastShown.value.source !== 'edited'}
             dayResetTime={dayResetTime}
             projectName={projects.find(p => p.id === createdToastShown.value?.task.projectId)?.title}
-            bottom={fabBottom + FAB_SIZE + spacing.md}
+            bottom={floatBottom}
             onGoToTask={handleCreatedToastGoTo}
             onUndo={handleCreatedToastUndo}
             onDismiss={dismissCreatedToast}
@@ -6433,6 +6210,7 @@ export function TodayScreen() {
           onCreated={onQuickAddCreated}
         />
 
+        {pinnedMenu.element}
         <LazySheet open={inboxSortVisible}>
           <InboxSortSheet
             visible={inboxSortVisible}
@@ -6481,7 +6259,7 @@ export function TodayScreen() {
         {templateAppliedCount !== null && (
           <TemplateAppliedToast
             count={templateAppliedCount}
-            bottom={fabBottom + FAB_SIZE + spacing.md}
+            bottom={floatBottom}
             goTo={templateAppliedDest && !(templateAppliedDest.kind === 'view' && templateAppliedDest.mode === viewMode) ? {
             label: templateRunDestinationLabel(templateAppliedDest),
             onPress: () => goToTemplateRun(templateAppliedDest),
@@ -6550,63 +6328,82 @@ export function TodayScreen() {
           <TodayOptionsMenu
             visible={optionsMenuVisible}
             onClose={() => setOptionsMenuVisible(false)}
-            hideCategories={hideCategories}
-            onHideCategoriesChange={setHideCategories}
-            onLightenDay={visibleTasks.length > 0 && !featureHidden('deload', simpleMode) ? () => {
-              setOptionsMenuVisible(false);
-              setDeloadVisible(true);
-            } : undefined}
-            onStartFocus={!focusSession && !featureHidden('focusSessions', simpleMode) ? () => {
-              setOptionsMenuVisible(false);
-              setFocusFromPinned(false);
-              setFocusFromReachOuts(false);
-              setFocusSetupVisible(true);
-            } : undefined}
-            onSuggestPins={!featureHidden('suggestedPins', simpleMode)
-              && pinnedTasks.length < MAX_SUGGESTED_PINS && visibleTasks.length > 0 ? () => {
-              setOptionsMenuVisible(false);
-              setSuggestedPinsVisible(true);
-            } : undefined}
-            onSelectTasks={() => {
-              setOptionsMenuVisible(false);
-              setExpandedTaskId(null);
-              enterSelectionMode();
-            }}
-            plannedLabel={plannedLabel}
-            lightenNote={deloadNotes[0] ?? null}
-            onLookAhead={featureHidden('lookAhead', simpleMode) ? undefined : () => {
-              setOptionsMenuVisible(false);
-              setLookAheadVisible(true);
-            }}
-            onPullFromProjects={() => {
-              setOptionsMenuVisible(false);
-              setPullScopeProjectIds(undefined);
-              setPullVisible(true);
-            }}
-            onBatchReachOuts={reachOutTasks.length > 0 && !focusSession ? () => {
-              setOptionsMenuVisible(false);
-              setFocusFromPinned(false);
-              setFocusFromReachOuts(true);
-              setFocusSetupVisible(true);
-            } : undefined}
-            reachOutCount={reachOutTasks.length}
-            onReorderCategories={() => {
-              setOptionsMenuVisible(false);
-              setCategoryOrderVisible(true);
-            }}
-            categoryCount={allCategories.length}
-            onManageEvents={calendarReadEnabled && calendarLoaded && !demoActive ? () => {
-              setOptionsMenuVisible(false);
-              setEventsSheetFor(null);
-              setEventsSheetVisible(true);
-            } : undefined}
-            eventCount={todayCalendarEvents.length}
             anchor={optionsMenuAnchor}
+            workModeOn={workModeActive(workMode)}
+            onWorkMode={() => {
+              setOptionsMenuVisible(false);
+              // Nothing picked yet leaves nothing to switch, so it opens the sheet
+              // where the picking is.
+              if (workModeHasPicks(workMode)) setWorkMode({ enabled: !workMode.enabled });
+              else setWorkModeSheetVisible(true);
+            }}
+            onEditWorkMode={workModeHasPicks(workMode) ? () => {
+              setOptionsMenuVisible(false);
+              setWorkModeSheetVisible(true);
+            } : undefined}
+            onSortFilter={() => {
+              setOptionsMenuVisible(false);
+              setFilterVisible(true);
+            }}
+            filterTypesOnly={viewMode !== 'today'}
             onOpenSettings={screenSettings.link ? () => {
               setOptionsMenuVisible(false);
               navigateToSettingsEntry(navigation, screenSettings.link!.entryId);
             } : undefined}
             settingsHint={screenSettings.link?.hint}
+            day={viewMode !== 'today' ? undefined : {
+              hideCategories,
+              onHideCategoriesChange: setHideCategories,
+              onSelectTasks: () => {
+                setOptionsMenuVisible(false);
+                setExpandedTaskId(null);
+                enterSelectionMode();
+              },
+              onStartFocus: !focusSession && !featureHidden('focusSessions', simpleMode) ? () => {
+                setOptionsMenuVisible(false);
+                setFocusFromPinned(false);
+                setFocusFromReachOuts(false);
+                setFocusSetupVisible(true);
+              } : undefined,
+              onSuggestPins: !featureHidden('suggestedPins', simpleMode)
+                && pinnedTasks.length < MAX_SUGGESTED_PINS && visibleTasks.length > 0 ? () => {
+                setOptionsMenuVisible(false);
+                setSuggestedPinsVisible(true);
+              } : undefined,
+              onLightenDay: visibleTasks.length > 0 && !featureHidden('deload', simpleMode) ? () => {
+                setOptionsMenuVisible(false);
+                setDeloadVisible(true);
+              } : undefined,
+              plannedLabel,
+              lightenNote: deloadNotes[0] ?? null,
+              onLookAhead: featureHidden('lookAhead', simpleMode) ? undefined : () => {
+                setOptionsMenuVisible(false);
+                setLookAheadVisible(true);
+              },
+              onPullFromProjects: () => {
+                setOptionsMenuVisible(false);
+                setPullScopeProjectIds(undefined);
+                setPullVisible(true);
+              },
+              onBatchReachOuts: reachOutTasks.length > 0 && !focusSession ? () => {
+                setOptionsMenuVisible(false);
+                setFocusFromPinned(false);
+                setFocusFromReachOuts(true);
+                setFocusSetupVisible(true);
+              } : undefined,
+              reachOutCount: reachOutTasks.length,
+              onReorderCategories: () => {
+                setOptionsMenuVisible(false);
+                setCategoryOrderVisible(true);
+              },
+              categoryCount: allCategories.length,
+              onManageEvents: calendarReadEnabled && calendarLoaded && !demoActive ? () => {
+                setOptionsMenuVisible(false);
+                setEventsSheetFor(null);
+                setEventsSheetVisible(true);
+              } : undefined,
+              eventCount: todayCalendarEvents.length,
+            }}
           />
         </LazySheet>
 
@@ -6831,68 +6628,20 @@ export function TodayScreen() {
 
 const makeStyles = (colors: Colors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
-  headerWeather: { flexDirection: 'row', alignItems: 'center', gap: spacing.xxs },
-  // Column so the saving-for bar can sit under the count; with no goal it is one row, as before.
-  coinPill: { paddingHorizontal: spacing.xsm, paddingVertical: spacing.xxs, borderRadius: radius.full, backgroundColor: colors.bgSecondary, gap: spacing.xxs },
-  coinPillTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  // The pill's ends are fully rounded, so a bar running edge to edge meets the curve; inset it.
-  coinPillBar: { marginHorizontal: spacing.xs },
-  coinPillGoal: { fontSize: font.xxs, fontWeight: fontWeight.medium, color: colors.textSecondary, fontVariant: ['tabular-nums'] },
-  coinPillText: { fontSize: font.md, fontWeight: fontWeight.semibold, color: colors.textSecondary },
   boardGlance: { paddingHorizontal: spacing.md, paddingTop: spacing.sm, paddingBottom: spacing.xs },
-  headerWeatherText: { flexShrink: 1, fontSize: font.md, fontWeight: fontWeight.medium, color: colors.textSecondary },
   clearBtn: {
     paddingHorizontal: spacing.md, paddingVertical: 7,
     borderRadius: radius.full, backgroundColor: colors.bgSecondary,
   },
-  clearText: { color: colors.textSecondary, fontSize: font.sm, fontWeight: fontWeight.medium },
   selectBtn: {
     flexDirection: 'row', alignItems: 'center', gap: 4,
     paddingHorizontal: spacing.md, paddingVertical: 7,
     borderRadius: radius.full, backgroundColor: colors.accent,
   },
   selectText: { color: colors.text, fontSize: font.sm, fontWeight: fontWeight.semibold },
-  // ScrollView defaults its outer container to flexGrow/flexShrink: 1, which
-  // let it balloon to fill the screen's remaining flex space (competing with
-  // listWrapper below) instead of sizing to its own (short, pill-height)
-  // content — this pins it back to its natural height.
-  viewModePillsScroll: { flexGrow: 0, flexShrink: 0 },
-  // gap: spacing.sm, not xs. A badge hangs 4pt past its pill's right edge, which
-  // an xs gap gave it exactly nowhere to hang — fine while Inbox (the last pill)
-  // was the only badged one, but Unscheduled's landed on the Inbox pill's left
-  // edge, and RN paints later siblings on top, so the neighbour would have
-  // clipped it rather than the other way round.
-  viewModePills: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
-    paddingHorizontal: spacing.md, paddingTop: spacing.xsm, paddingBottom: 4,
-  },
-  workModePillRow: { flexDirection: 'row', paddingHorizontal: spacing.md, paddingTop: spacing.xsm, paddingBottom: spacing.xs },
-  viewModePill: {
-    paddingHorizontal: spacing.md, paddingVertical: spacing.sm,
-    borderRadius: radius.full, backgroundColor: colors.bgSecondary,
-  },
-  viewModePillActive: { backgroundColor: colors.accentFill },
-  viewModePillLayered: { backgroundColor: 'transparent' },
-  viewModePillText: { color: colors.textSecondary, fontSize: font.sm, fontWeight: fontWeight.medium },
-  viewModePillTextActive: { color: colors.onAccent, fontWeight: fontWeight.semibold },
-  viewModePillBadge: {
-    position: 'absolute', top: -4, right: -4,
-    minWidth: 16, minHeight: 16, borderRadius: radius.full, paddingHorizontal: 3,
-    backgroundColor: colors.redFill, alignItems: 'center', justifyContent: 'center',
-  },
-  viewModePillBadgeText: { color: colors.onFill, fontSize: font.xxs, fontWeight: fontWeight.bold },
-  // Same badge, muted: Unscheduled is a pile of things with no date, not a pile
-  // of things owed, so a red alert dot overstates it — and two red dots side by
-  // side stop reading as "this one needs you". Red stays the Inbox's alone.
-  viewModePillBadgeQuiet: { backgroundColor: colors.bgQuaternary },
-  viewModePillBadgeTextQuiet: { color: colors.text },
-  sectionHeader: {
-    paddingHorizontal: spacing.md, paddingTop: spacing.md, paddingBottom: spacing.xs,
-    backgroundColor: colors.bg,
-  },
-  sectionHeaderText: {
-    color: colors.textSecondary, fontSize: font.xs, fontWeight: fontWeight.semibold,
-    textTransform: 'uppercase', letterSpacing: 0.8,
+  activePills: {
+    flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm,
+    paddingHorizontal: spacing.md, paddingTop: spacing.smd, paddingBottom: spacing.xs,
   },
   // A lighter sub-grouping inside a Later day section (morning/afternoon/
   // evening/night, or a time window) — no full section break, so same-day
@@ -6902,53 +6651,16 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     paddingHorizontal: spacing.md, paddingTop: spacing.sm, paddingBottom: spacing.xxs,
     backgroundColor: colors.bg,
   },
-  laterSubHeaderDot: {
-    width: 6, height: 6, borderRadius: 3,
-  },
   laterSubHeaderText: {
-    color: colors.textTertiary, fontSize: font.xs, fontWeight: fontWeight.medium,
+    color: colors.textSecondary, fontSize: font.smd, lineHeight: lineHeight.smd, fontWeight: fontWeight.semibold,
   },
-  categorySectionHeader: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    paddingHorizontal: spacing.md, paddingTop: spacing.md, paddingBottom: spacing.xs,
-    backgroundColor: colors.bg,
-  },
-  categorySectionToggle: { flex: 1 },
-  categorySectionHeaderLeft: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.xsm,
-  },
-  // The line a folded Health or Calendar section leaves in place of its rows.
-  // Sentence case and regular weight, so it reads as the section's content
-  // rather than as a second label.
-  sectionHeaderSummary: {
-    flexShrink: 1, color: colors.textTertiary, fontSize: font.xs,
-    fontWeight: fontWeight.regular,
-  },
-  focusSectionHeader: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    paddingHorizontal: spacing.md, paddingTop: spacing.md, paddingBottom: spacing.xs,
-    backgroundColor: colors.bg,
-  },
-  projectBandTitle: {
-    flexShrink: 1,
-    color: colors.accentText, fontSize: font.xs, fontWeight: fontWeight.semibold,
-    textTransform: 'uppercase', letterSpacing: 0.8,
-  },
-  focusSectionTitleRow: {
-    flexDirection: 'row', alignItems: 'center', gap: 5,
-  },
-  focusSectionTitle: {
-    color: colors.orangeText, fontSize: font.xs, fontWeight: fontWeight.semibold,
-    textTransform: 'uppercase', letterSpacing: 0.8,
-  },
-  pinnedSectionActions: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
-  },
-  // Gap between the pinned block and whatever renders below it — see the note
-  // on pinnedBlock. Page-background colored, same as categorySectionHeader's
-  // own paddingTop, so it reads as a break rather than more card.
+  // A control at the end of a section's heading, centered on the heading's line.
+  headingAction: { minHeight: lineHeight.heading, justifyContent: 'center' },
+  headingActionText: { color: colors.text, fontSize: font.md, fontWeight: fontWeight.semibold },
+  pinnedActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  // On top of the padding the heading under it has.
   pinnedBlockFooter: {
-    height: spacing.md,
+    height: spacing.sm,
     backgroundColor: colors.bg,
   },
   emptyContainer: { flexGrow: 1 },
@@ -6980,17 +6692,16 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     marginHorizontal: spacing.md,
     marginVertical: spacing.xxs,
     borderRadius: radius.md,
-    backgroundColor: colors.bgSecondary,
+    backgroundColor: colors.bgTertiary,
     opacity: 0.55,
   },
   // Same slot for a drag inside a stack, minus the horizontal margin: an
-  // `indented` row drops its own margins so the tray's padding is its only
-  // inset (see TaskGroupTray), and a slot 16pt narrower than the row it
+  // `indented` row is already inset, and a slot 16pt narrower than the row it
   // stands in for reads as a different, smaller thing.
   stackDropSlot: {
     marginVertical: spacing.xxs,
     borderRadius: radius.md,
-    backgroundColor: colors.bgSecondary,
+    backgroundColor: colors.bgTertiary,
     opacity: 0.55,
   },
   // The footer stretches to fill any space left below the last task so a tap

@@ -1,7 +1,8 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useColors } from '../theme/ThemeContext';
-import { spacing, radius, font, fontWeight, interaction, type Colors } from '../theme';
+import { spacing, radius, font, interaction, type Colors } from '../theme';
+import { sheetHead } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { Toggle } from './Toggle';
 import { HelpText } from './HelpText';
@@ -53,7 +54,7 @@ export function CheckInFields({ kind, subject, enabled, onEnabledChange, minutes
 
   return (
     <View style={inGroup ? styles.inGroup : styles.card}>
-      {!inGroup && <Text style={styles.groupLabel}>CHECK IN LATER</Text>}
+      {!inGroup && <Text style={styles.groupLabel}>Check in later</Text>}
       <TouchableOpacity
         style={styles.row}
         onPress={() => { haptics.tap(); onEnabledChange(!enabled); }}
@@ -107,13 +108,7 @@ function makeStyles(colors: Colors) {
       marginBottom: spacing.md,
     },
     inGroup: { paddingHorizontal: spacing.md, paddingVertical: spacing.smd, minHeight: 48, justifyContent: 'center' },
-    groupLabel: {
-      color: colors.textSecondary,
-      fontSize: font.xs,
-      fontWeight: fontWeight.semibold,
-      letterSpacing: 0.8,
-      marginBottom: spacing.sm,
-    },
+    groupLabel: { ...sheetHead(colors), marginBottom: spacing.sm },
     row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
     label: { color: colors.text, fontSize: font.md, flex: 1 },
     hint: { marginTop: spacing.sm, marginBottom: spacing.sm },

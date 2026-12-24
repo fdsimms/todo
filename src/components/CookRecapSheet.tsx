@@ -19,6 +19,7 @@ import {
   animation,
   type Colors,
 } from '../theme';
+import { sheetHead } from '../theme/textStyles';
 import { SafeBlurView } from './SafeBlurView';
 import { useGroceryStore, type PlannedRow } from '../store/useGroceryStore';
 import { useSettingsStore } from '../store/useSettingsStore';
@@ -783,14 +784,8 @@ const makeStyles = (colors: Colors, sheetMaxHeight: number) => StyleSheet.create
     paddingHorizontal: spacing.md,
     paddingTop: spacing.md,
   },
-  // Uppercase textSecondary with the app's own letter spacing — the same
-  // treatment every section header and editor group label gets.
   groupLabel: {
-    color: colors.textSecondary,
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
+    ...sheetHead(colors),
     paddingHorizontal: spacing.md,
     paddingTop: spacing.lg,
     paddingBottom: spacing.sm,

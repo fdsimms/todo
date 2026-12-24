@@ -8,7 +8,8 @@ import { InlineNameField } from './InlineNameField';
 import { useDragToDay } from '../hooks/useDragToDay';
 import { useKeyboardInsetScroll } from '../hooks/useKeyboardInsetScroll';
 import { useColors, useTheme } from '../theme/ThemeContext';
-import { spacing, radius, font, fontWeight, interaction, checkboxRadius, type Colors } from '../theme';
+import { spacing, radius, font, interaction, checkboxRadius, type Colors } from '../theme';
+import { fieldLabel } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { isHeldBack } from '../utils/visibilityUtils';
 import type { ProjectListItem } from '../utils/projectStacks';
@@ -487,7 +488,7 @@ function BoardColumnView({
   const title = column.group ? (column.group.title.trim() || 'Untitled section') : 'No section';
   const header = (
     <>
-      <Text style={styles.columnTitle} numberOfLines={1}>{title.toUpperCase()}</Text>
+      <Text style={styles.columnTitle} numberOfLines={1}>{title}</Text>
       <Text style={styles.columnCount}>{column.tasks.length}</Text>
     </>
   );
@@ -650,7 +651,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm,
     paddingHorizontal: spacing.xs, paddingTop: spacing.xxs, paddingBottom: spacing.sm, minHeight: 32,
   },
-  columnTitle: { flex: 1, fontSize: font.xs, fontWeight: fontWeight.semibold, color: colors.textSecondary, letterSpacing: 0.8 },
+  columnTitle: { ...fieldLabel(colors), flex: 1 },
   columnCount: { fontSize: font.xs, color: colors.textTertiary },
   columnScroll: { flexGrow: 0, flexShrink: 1 },
   cardWrap: { marginBottom: spacing.sm },
@@ -676,7 +677,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   },
   doneToggleText: { fontSize: font.sm, color: colors.textSecondary },
   doneCard: { backgroundColor: colors.bgTertiary },
-  checkDone: { backgroundColor: colors.done, borderColor: colors.done, alignItems: 'center', justifyContent: 'center' },
+  checkDone: { backgroundColor: colors.done, borderColor: colors.doneEdge, alignItems: 'center', justifyContent: 'center' },
   doneTitle: { flex: 1, color: colors.textSecondary },
   emptyNote: { fontSize: font.sm, color: colors.textSecondary, marginTop: spacing.sm, paddingHorizontal: spacing.xs },
   dropLine: {

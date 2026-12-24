@@ -21,6 +21,7 @@ import { getLogicalToday, getLogicalTomorrow, formatTaskDate } from '../utils/da
 import { isDayBefore } from '../utils/calendarGrid';
 import { displayTitleFor } from '../utils/visibilityUtils';
 import { spacing, radius, font, fontWeight, iconSize, interaction, type Colors } from '../theme';
+import { fieldLabel } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import {
   DELIVERABLE_TEXT_MAX_LENGTH,
@@ -323,7 +324,6 @@ export function DeliverablePromptSheet({ visible, task, mode = 'complete', onCon
             onPress={() => confirm(normalized)}
             disabled={normalized === null}
             minWidth={56}
-            style={styles.headerRight}
             accessibilityLabel={mode === 'edit' ? 'Save answer' : 'Complete with this answer'}
           />
         </View>
@@ -624,7 +624,6 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     fontSize: font.lg,
     fontWeight: fontWeight.semibold,
   },
-  headerRight: { textAlign: 'right' },
   taskInfoRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -642,11 +641,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     fontSize: font.sm,
   },
   label: {
-    color: colors.textSecondary,
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
+    ...fieldLabel(colors),
     paddingHorizontal: spacing.md,
     paddingTop: spacing.md,
     paddingBottom: spacing.sm,

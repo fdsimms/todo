@@ -47,7 +47,7 @@ export function ExerciseRestSheet({ visible, exerciseName, seconds, fallbackSeco
         <View style={styles.headerRow}>
           <View style={styles.headerSpacer} />
           <Text style={styles.heading}>Rest between sets</Text>
-          <SheetHeaderButton label={BUTTON_LABEL.done} onPress={dismiss} minWidth={56} style={styles.headerRight} />
+          <SheetHeaderButton label={BUTTON_LABEL.done} onPress={dismiss} minWidth={56} />
         </View>
         <HelpText style={styles.sub}>{`${exerciseName}, for this workout only. The routine isn’t changed.`}</HelpText>
 
@@ -120,7 +120,6 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     fontSize: font.lg,
     fontWeight: fontWeight.semibold,
   },
-  headerRight: { textAlign: 'right' },
   sub: { color: colors.textTertiary, fontSize: font.xs, paddingHorizontal: spacing.md, paddingTop: spacing.xs, textAlign: 'center' },
   stepper: { alignItems: 'center', paddingTop: spacing.md, paddingHorizontal: spacing.md },
   presets: { flexDirection: 'row', gap: spacing.xs, paddingHorizontal: spacing.md, paddingTop: spacing.md },

@@ -31,6 +31,7 @@ import { CalendarAgenda, UntimedRow, type UntimedLink } from '../components/Cale
 import { EmptyNote } from '../components/EmptyNote';
 import { useColors } from '../theme/ThemeContext';
 import { border, spacing, font, fontWeight, radius, interaction, iconSize, type Colors, textScale } from '../theme';
+import { sectionHead } from '../theme/textStyles';
 import { useTextScale } from '../hooks/useTextScale';
 import { monthCellSizeFor } from '../utils/frameWidth';
 import { haptics } from '../utils/haptics';
@@ -88,7 +89,7 @@ import { LazySheet } from '../components/LazySheet';
 import { useAnswerFirstCompletion } from '../hooks/useAnswerFirstCompletion';
 import { DeliverablePromptQueue } from '../components/DeliverablePromptQueue';
 import { ReadOnlyEventBar } from '../components/ReadOnlyEventBar';
-import { Fab, FAB_SIZE } from '../components/Fab';
+import { Fab, useFabClearance } from '../components/Fab';
 import { PressableScale } from '../components/PressableScale';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { useWidePrefs } from '../hooks/useWidePrefs';
@@ -199,6 +200,7 @@ export function CalendarScreen() {
   const pullSearch = usePullToSearch();
   const insets = useSafeAreaInsets();
   const tabBarHeight = useBottomTabBarHeight();
+  const fabClearance = useFabClearance();
   const colors = useColors();
   // This screen's own settings, from a gear in its header. See SCREEN_SETTINGS.
   const screenSettings = useScreenSettings('Calendar', 'Calendar settings');
@@ -1147,7 +1149,7 @@ export function CalendarScreen() {
         ? format(from, 'EEE, MMM d')
         : `${format(from, 'EEE, MMM d')} – ${format(to, 'EEE, MMM d')}`;
       return (
-        <Text key={`quiet-${block.from}`} style={styles.quietRun}>{span} · Nothing scheduled</Text>
+        <Text key={`quiet-${block.from}`} style={styles.quietRun}>{span}: nothing scheduled</Text>
       );
     }
     const item = scheduleItems.find(it => it.key === block.key);
@@ -1268,7 +1270,7 @@ export function CalendarScreen() {
   const renderDetailHeading = (key: string, summary: string) => (
     <View style={styles.detailHeading}>
       <Text style={styles.detailDate}>
-        {format(dayKeyToDate(key), 'EEEE, MMMM d')}{key === todayKey ? ' · Today' : ''}
+        {key === todayKey ? `Today, ${format(dayKeyToDate(key), 'MMMM d')}` : format(dayKeyToDate(key), 'EEEE, MMMM d')}
       </Text>
       {summary !== '' && <Text style={styles.detailSummary}>{summary}</Text>}
     </View>
@@ -1509,7 +1511,7 @@ export function CalendarScreen() {
         {...fabDrag.scrollProps}
         scrollEnabled={!timelineDragging}
         style={styles.detail}
-        contentContainerStyle={{ paddingBottom: tabBarHeight + FAB_SIZE + spacing.xl }}
+        contentContainerStyle={{ paddingBottom: tabBarHeight + fabClearance }}
         showsVerticalScrollIndicator={false}
       >
         {viewMode === 'schedule' ? renderSchedule() : <PagerTrack pager={detailPager} renderPage={offset => offset !== 0 ? renderBodyNeighbor(offset) : viewMode === 'month' ? (
@@ -1807,12 +1809,7 @@ function makeStyles(colors: Colors, textScaleFactor = 1, cellSize = 0) {
       alignItems: 'center',
       paddingVertical: 4,
     },
-    dayHeaderText: {
-      color: colors.text,
-      fontSize: font.xs,
-      fontWeight: fontWeight.semibold,
-      letterSpacing: 0.8,
-    },
+    dayHeaderText: { ...sectionHead(colors) },
     gridRow: {
       flexDirection: 'row',
       height: cellHeight,

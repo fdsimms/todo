@@ -11,8 +11,8 @@ import { InlineAction } from './InlineAction';
 import { EmptyNote } from './EmptyNote';
 import { NumberPadAccessory, NUMBER_PAD_ACCESSORY_ID } from './NumberPadAccessory';
 import { useColors } from '../theme/ThemeContext';
-import { spacing, radius, font, fontWeight, interaction, type Colors } from '../theme';
-import { fieldWell } from '../theme/textStyles';
+import { spacing, radius, font, interaction, type Colors } from '../theme';
+import { fieldWell, sheetHead } from '../theme/textStyles';
 import { ChoiceMenuChip, type ChoiceGroup } from './ChoiceMenuChip';
 import { parseWeightText, clampCookwareWeight, groupCookwareByType, cookwareTypeOf, isCookwareType, COOKWARE_TYPES } from '../utils/cookware';
 import type { CookwareType } from '../types';
@@ -28,7 +28,7 @@ const AUTO_KEY = 'auto';
 
 const TYPE_MENU: ChoiceGroup[] = [
   { options: [{ key: AUTO_KEY, label: 'From the name' }] },
-  { heading: 'TYPE', options: COOKWARE_TYPES.map(t => ({ key: t, label: t })) },
+  { heading: 'Type', options: COOKWARE_TYPES.map(t => ({ key: t, label: t })) },
 ];
 
 /** A menu key as the stored value: null for "from the name". */
@@ -293,8 +293,9 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   scrollContent: { padding: spacing.md, paddingBottom: 120 },
   hint: { color: colors.textTertiary, fontSize: font.sm, marginBottom: spacing.md },
   groupLabel: {
-    fontSize: font.xs, fontWeight: fontWeight.semibold, color: colors.textSecondary,
-    letterSpacing: 0.8, textTransform: 'uppercase', marginBottom: spacing.sm, marginTop: spacing.sm,
+    ...sheetHead(colors),
+    marginBottom: spacing.sm,
+    marginTop: spacing.sm,
   },
   card: {
     backgroundColor: colors.bgSecondary, borderRadius: radius.md, padding: spacing.smd,

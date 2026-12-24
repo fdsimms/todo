@@ -21,6 +21,7 @@ import { addMinutes } from 'date-fns/addMinutes';
 import { addDays } from 'date-fns/addDays';
 import { useColors, useTheme } from '../theme/ThemeContext';
 import { spacing, radius, font, fontWeight, interaction, animation, type Colors, textScale } from '../theme';
+import { sheetHead } from '../theme/textStyles';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { buildCalendarGrid, dayShortcutDays, dayShortcutLabel, weekdayHeaders } from '../utils/calendarGrid';
 import { dayKeyOf, formatTimeOfDay, getLogicalToday } from '../utils/dateUtils';
@@ -243,7 +244,7 @@ export function CalendarPicker({
           <View style={styles.header}>
             <SheetHeaderButton label={BUTTON_LABEL.cancel} role="cancel" onPress={onCancel} minWidth={28} />
             <Text style={styles.headerTitle} numberOfLines={1}>{title}</Text>
-            <SheetHeaderButton label={BUTTON_LABEL.done} onPress={confirm} disabled={!canConfirm} style={styles.headerDoneText} minWidth={28} />
+            <SheetHeaderButton label={BUTTON_LABEL.done} onPress={confirm} disabled={!canConfirm} />
           </View>
 
           <ScrollView style={styles.body} bounces={false} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
@@ -502,17 +503,7 @@ const makeStyles = (colors: Colors, windowWidth: number, windowHeight: number) =
     fontSize: font.md,
     fontWeight: fontWeight.semibold,
   },
-  headerDoneText: {
-    minWidth: 28,
-    textAlign: 'right',
-  },
-  sectionLabel: {
-    color: colors.textSecondary,
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    textTransform: 'uppercase',
-    letterSpacing: 0.8,
-  },
+  sectionLabel: { ...sheetHead(colors) },
   sectionGap: {
     height: spacing.sm,
   },

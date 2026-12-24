@@ -5,6 +5,7 @@ import { CardSheet, useCardSheet, type CardAnchor } from './CardSheet';
 import { SpotlightScrim } from './SpotlightOverlay';
 import { useColors } from '../theme/ThemeContext';
 import { spacing, font, fontWeight, radius, border, interaction, type Colors } from '../theme';
+import { fieldLabel } from '../theme/textStyles';
 import { useMealPlanStore } from '../store/useMealPlanStore';
 import { useFoodLogStore } from '../store/useFoodLogStore';
 import { useMealSkipStore } from '../store/useMealSkipStore';
@@ -88,7 +89,7 @@ export function MealStrip({ dayKey, refreshKey }: Props) {
                   color={colors.textSecondary}
                 />
                 <Text style={styles.label} numberOfLines={1}>{label}</Text>
-                {done && <Ionicons name="checkmark-circle" size={14} color={colors.done} />}
+                {done && <Ionicons name="checkmark-circle" size={14} color={colors.doneMark} />}
                 {cell.state === 'skipped' && <Ionicons name="ban-outline" size={13} color={colors.textTertiary} />}
               </View>
               {cell.state === 'skipped'
@@ -343,9 +344,10 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   },
   chooseText: { fontSize: font.sm, fontWeight: fontWeight.semibold, color: colors.onAccent },
   menuTitle: {
-    color: colors.textSecondary, fontSize: font.xs, fontWeight: fontWeight.semibold,
-    textTransform: 'uppercase', letterSpacing: 0.8,
-    paddingHorizontal: spacing.md, paddingTop: spacing.smd, paddingBottom: spacing.xsm,
+    ...fieldLabel(colors),
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.smd,
+    paddingBottom: spacing.xsm,
   },
   menuSep: { height: border.hairline, backgroundColor: colors.separator, marginLeft: spacing.md },
   menuRow: {

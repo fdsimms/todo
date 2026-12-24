@@ -1117,9 +1117,8 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   rowSub: { color: colors.textTertiary, fontSize: font.xs },
   rowReason: { flexShrink: 1 },
   rowStack: { flexShrink: 1, color: colors.textSecondary, fontWeight: fontWeight.semibold },
-  // A run of one stack's rows sits in a sunken region, the way a stack does on
-  // Today (`TaskGroupTray`): enclosure, not a card-like header, is what ties
-  // the header to its rows.
+  // A run of one stack's rows sits in a sunken region: enclosure, not a
+  // card-like header, is what ties the header to its rows.
   tray: {
     backgroundColor: colors.bgSunken,
     marginHorizontal: spacing.sm,

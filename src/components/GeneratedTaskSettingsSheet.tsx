@@ -18,7 +18,8 @@ import { useSettingsStore } from '../store/useSettingsStore';
 import { useTaskStore } from '../store/useTaskStore';
 import { useCategoryStore } from '../store/useCategoryStore';
 import { useColors } from '../theme/ThemeContext';
-import { spacing, radius, font, fontWeight, checkboxRadius, type Colors } from '../theme';
+import { spacing, radius, font, checkboxRadius, type Colors } from '../theme';
+import { sheetHead } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { categoryLabel } from '../utils/categoryLabel';
 import { deliverableMeta, parseDeliverableOptions } from '../utils/deliverables';
@@ -402,9 +403,9 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     padding: spacing.smd,
   },
   groupLabel: {
-    color: colors.textSecondary, fontSize: font.xs, fontWeight: fontWeight.semibold,
-    textTransform: 'uppercase', letterSpacing: 0.8,
-    paddingHorizontal: spacing.xs, marginTop: spacing.lg, marginBottom: spacing.sm,
+    ...sheetHead(colors),
+    marginTop: spacing.lg,
+    marginBottom: spacing.sm,
   },
   card: {
     backgroundColor: colors.bgSecondary,

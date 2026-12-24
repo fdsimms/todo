@@ -19,6 +19,7 @@ import {
   checkboxRadius,
   type Colors,
 } from '../theme';
+import { fieldLabel, sheetHead } from '../theme/textStyles';
 import { trolleyStateFor } from '../utils/groceryLists';
 import { describePlanAdd, useGroceryStore, type PlannedRow } from '../store/useGroceryStore';
 import { useSettingsStore } from '../store/useSettingsStore';
@@ -918,28 +919,18 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     alignItems: 'center',
     gap: spacing.xs,
   },
-  sectionLabel: {
-    color: colors.textSecondary,
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
-  },
+  sectionLabel: { ...sheetHead(colors) },
   sectionHint: {
     color: colors.textTertiary,
     fontSize: font.xs,
     lineHeight: font.xs * 1.4,
   },
-  // Same uppercase treatment as sectionLabel, scoped to sit above one
+  // A step below sectionLabel, since it sits above one
   // component's rows inside the category's card — see
   // RecipeDetailScreen.ingredientSectionHeader, the same idea for a
   // recipe's own ingredient sections.
   recipeGroupLabel: {
-    color: colors.textSecondary,
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
+    ...fieldLabel(colors),
     paddingHorizontal: spacing.md,
     paddingTop: spacing.sm,
   },

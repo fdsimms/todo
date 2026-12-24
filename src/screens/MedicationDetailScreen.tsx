@@ -12,6 +12,7 @@ import { describeCheckIn } from '../utils/checkIns';
 import { useTaskStore } from '../store/useTaskStore';
 import { useColors } from '../theme/ThemeContext';
 import { spacing, radius, font, fontWeight, interaction, type Colors } from '../theme';
+import { sectionHead } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { dayKeyOf, getCurrentDayStart } from '../utils/dateUtils';
 import {
@@ -448,7 +449,7 @@ export function MedicationDetailScreen() {
           />
         </View>
 
-        <Text style={styles.sectionTitle}>DOSES IN THE LAST TWO WEEKS</Text>
+        <Text style={styles.sectionTitle}>Doses in the last two weeks</Text>
         <View style={styles.card}>
           <View>
             {/* Drawn before the bars so each bar sits on top of its line. */}
@@ -479,7 +480,7 @@ export function MedicationDetailScreen() {
 
         {timeOfDay.length > 0 && (
           <>
-            <Text style={styles.sectionTitle}>TIME OF DAY</Text>
+            <Text style={styles.sectionTitle}>Time of day</Text>
             <View style={styles.card}>
               {timeOfDay.map(slot => (
                 <View key={slot.label} style={styles.countRow}>
@@ -491,7 +492,7 @@ export function MedicationDetailScreen() {
           </>
         )}
 
-        <Text style={styles.sectionTitle}>HOW YOU TAKE IT</Text>
+        <Text style={styles.sectionTitle}>How you take it</Text>
         <View style={[styles.card, styles.formCard]}>
           <SegmentedControl
             options={[
@@ -596,7 +597,7 @@ export function MedicationDetailScreen() {
           </Text>
         </View>
 
-        <Text style={styles.sectionTitle}>INSTRUCTIONS</Text>
+        <Text style={styles.sectionTitle}>Instructions</Text>
         <View style={[styles.card, styles.formCard]}>
           <TextField
             style={styles.instructionsInput}
@@ -616,7 +617,7 @@ export function MedicationDetailScreen() {
           <Text style={styles.instructionsHint}>From the label or your doctor. Also shown when you record a dose.</Text>
         </View>
 
-        <Text style={styles.sectionTitle}>LIMIT</Text>
+        <Text style={styles.sectionTitle}>Limit</Text>
         <View style={[styles.card, styles.formCard]}>
           <View style={styles.fieldRow}>
             <Text style={styles.fieldLabel}>Hours apart</Text>
@@ -709,7 +710,7 @@ export function MedicationDetailScreen() {
           </Text>
         </View>
 
-        <Text style={styles.sectionTitle}>SUPPLY</Text>
+        <Text style={styles.sectionTitle}>Supply</Text>
         <View style={[styles.card, styles.formCard]}>
           {supplyTask ? (
             <Text style={styles.fieldNote}>
@@ -791,7 +792,7 @@ export function MedicationDetailScreen() {
           )}
         </View>
 
-        <Text style={styles.sectionTitle}>NUTRIENTS</Text>
+        <Text style={styles.sectionTitle}>Nutrients</Text>
         <View style={[styles.card, styles.formCard]}>
           {panelSummary ? (
             <>
@@ -815,7 +816,7 @@ export function MedicationDetailScreen() {
           </View>
         </View>
 
-        <Text style={styles.sectionTitle}>HISTORY</Text>
+        <Text style={styles.sectionTitle}>History</Text>
         <View style={[styles.card, styles.listCard]}>
           {shownEntries.map((log, index) => (
             <TouchableOpacity
@@ -938,13 +939,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   usualChip: { backgroundColor: colors.bgTertiary, borderRadius: radius.sm, paddingHorizontal: spacing.smd, paddingVertical: spacing.xsm },
   usualChipText: { color: colors.text, fontSize: font.sm },
   panelActions: { flexDirection: 'row', justifyContent: 'flex-start', paddingHorizontal: spacing.md, paddingTop: spacing.sm, paddingBottom: spacing.xs },
-  sectionTitle: {
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    color: colors.textSecondary,
-    letterSpacing: 0.8,
-    marginBottom: spacing.sm,
-  },
+  sectionTitle: { ...sectionHead(colors), marginBottom: spacing.sm },
   card: {
     backgroundColor: colors.bgSecondary,
     borderRadius: radius.md,

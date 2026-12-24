@@ -1,10 +1,9 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import Reanimated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import type { Task, TaskGroup } from '../types';
-import { useTheme } from '../theme/ThemeContext';
-import { spacing, radius, font, fontWeight, lineHeight, border, iconSize, interaction, type Colors } from '../theme';
+import { useColors } from '../theme/ThemeContext';
+import { spacing, radius, font, fontWeight, lineHeight, listRow, iconSize, interaction, type Colors } from '../theme';
 import { groupRoster, isRelevantToGroupToday } from '../utils/visibilityUtils';
 import { tagColor } from '../utils/tagColor';
 import { haptics } from '../utils/haptics';
@@ -13,7 +12,7 @@ import { SpotlightScrim } from './SpotlightOverlay';
 import { SwipeableRow } from './SwipeableRow';
 import { SwipeActionButtons } from './SwipeActionButtons';
 import { AnimatedCollapsible } from './AnimatedCollapsible';
-import { useTrayFold, useTrayRaised, useTrayRestKey, TRAY_PAD, STACK_EDGE_DEPTH } from './TaskGroupTray';
+import { StackIcon } from './StackIcon';
 import { PinIcon } from './PinIcon';
 import { useSheetMount } from '../hooks/useSheetMount';
 import { useAfterSheetDismiss } from '../hooks/useAfterSheetDismiss';
@@ -89,7 +88,7 @@ interface Props {
   onPressEdit: (groupId: string) => void;
   /**
    * Opens the stack's whole roster on a screen of its own, from a long press
-   * on the tile. Omitted (a project's section has no such screen), that long
+   * on the icon. Omitted (a project's section has no such screen), that long
    * press completes the group instead.
    */
   onPressOpen?: (groupId: string) => void;
@@ -110,8 +109,8 @@ interface Props {
 /**
  * Memoized, and that is load-bearing rather than an optimisation.
  *
- * This header folds its summary line away on the same clock the tray below it
- * runs (see the AnimatedCollapsible further down), and a React commit landing
+ * This header folds its summary line away on the same clock the rows below it
+ * run on (see the AnimatedCollapsible further down), and a React commit landing
  * inside those 250ms repaints that section at a clamp the animation has
  * already moved off — AnimatedCollapsible's own header is the long version of
  * why. Today re-renders for reasons that have nothing to do with this stack (a
@@ -139,28 +138,10 @@ export const TaskGroupHeader = React.memo(function TaskGroupHeader({
   pinDisabled = false,
   onPressPin,
 }: Props) {
-  const { colors, shadows } = useTheme();
-  const trayRaised = useTrayRaised();
-  const styles = useMemo(() => makeStyles(colors, trayRaised), [colors, trayRaised]);
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const isExpanded = expanded ?? !group.collapsed;
 
-  // ==== Deck ====
-  // Folded, this header is a card with two card edges under it, so it reads
-  // as several cards rather than as a heading over the next one (see
-  // TaskGroupTray). The tray owns the progress; outside one it stays 0 and
-  // the header keeps its open look.
-  const trayFold = useTrayFold();
-  const noFold = useSharedValue(0);
-  const fold = trayFold ?? noFold;
-  // The key for the three layers the fold fades (see useRestKey).
-  const foldKey = useTrayRestKey();
-  const deckStyle = useAnimatedStyle(() => ({ opacity: fold.value }));
-  // Only the opacity is animated. The two surfaces are plain styles stacked
-  // under it, because a colour read inside a worklet reached the UI thread a
-  // beat after a theme switch, leaving the header in the old theme's surface
-  // under the new theme's text. The row stays opaque for the swipe panels
-  // behind it (see `band`): the card layer fades in over a solid base.
-  const foldStyle = useAnimatedStyle(() => ({ opacity: fold.value }));
   const toggleCollapse = useCallback(() => onToggleCollapse(group.id), [onToggleCollapse, group.id]);
   const [showDefer, setShowDefer] = useState(false);
   // Mounted on first open and kept, so it closes through `visible` rather
@@ -212,7 +193,7 @@ export const TaskGroupHeader = React.memo(function TaskGroupHeader({
     onComplete(group.id, totalToday > 0 ? dueToday.filter(c => !c.completed).map(c => c.id) : undefined);
   };
 
-  // The tile's long press: the stack's own screen, or complete-all where the
+  // The icon's long press: the stack's own screen, or complete-all where the
   // header has none (the complete-all button is in the stack editor and the
   // screen's bulk bar).
   const openOrCompleteAll = () => {
@@ -232,7 +213,7 @@ export const TaskGroupHeader = React.memo(function TaskGroupHeader({
   };
 
   // What the header already offers, for a right-click on a Mac: a tap on the
-  // title, the tile's long press, the swipes and its buttons, each under the
+  // title, the icon's long press, the swipes and its buttons, each under the
   // condition that shows it. None while selecting, when the rows are the
   // selection targets.
   const contextMenuItems: PointerMenuItem[] | undefined = !runningOnMac() || selectionMode ? undefined : [
@@ -261,25 +242,6 @@ export const TaskGroupHeader = React.memo(function TaskGroupHeader({
   return (
     <>
       <View style={styles.band}>
-        {/* Behind the row, and wider than it by the tray's padding so the
-            folded card is as wide as the task cards around it. Each layer
-            paints its own scrim, like every other card. The edges hang below
-            this view into the room the tray makes for them, and the stack's
-            rows (later siblings) draw over them while they fold away. */}
-        {trayFold && (
-          <Reanimated.View key={foldKey} style={[styles.deck, deckStyle]} pointerEvents="none">
-            <View style={[styles.edgeFar, shadows.card]}>
-              <View style={styles.layerClip}><SpotlightScrim /></View>
-            </View>
-            <View style={[styles.edgeNear, shadows.card]}>
-              <View style={styles.layerClip}><SpotlightScrim /></View>
-            </View>
-            <View style={[styles.deckCard, shadows.card]}>
-              <View style={styles.layerClip}><SpotlightScrim /></View>
-            </View>
-          </Reanimated.View>
-        )}
-        <View style={styles.cardClip}>
           {/* Deleting a stack lives in TaskGroupEditor (behind the ⋯), not
               here. It used to be this row's swipe-left, which both put a
               destructive action one flick away and meant the gesture said
@@ -290,18 +252,10 @@ export const TaskGroupHeader = React.memo(function TaskGroupHeader({
             whenAction={swipeWhen}
           >
             <PointerView menuItems={contextMenuItems} onMenuSelect={handleContextMenu}>
-            <Reanimated.View style={styles.row}>
-              <Reanimated.View key={foldKey} style={[styles.rowCard, foldStyle]} pointerEvents="none" />
-              {/* A filled tile, deliberately not the outlined box a task row
-                  uses: this control cascades across the whole roster, and for
-                  a while it wore the exact shape, size, position and colour of
-                  a single task's checkbox while meaning something an order of
-                  magnitude bigger. Shape alone stopped carrying that once the
-                  checkboxes became rounded squares themselves — what separates
-                  them now is that this one is bigger (30 vs 20), *filled*
-                  rather than outlined, holds a layers glyph, and sits in the
-                  gutter to the left of the column its tasks occupy. Keep at
-                  least the fill and the size if either ever changes. */}
+            <View style={styles.row}>
+              {/* In the slot a task's checkbox takes, but not a checkbox: two of
+                  them, one behind the other, and it never fills. This control
+                  acts on the whole stack, so it must not pass for one task's. */}
               <HoverTouchable
                 // Tap is just the row's own expand/collapse. Tap used to
                 // cascade, which put an N-task completion (with its recurrence
@@ -314,8 +268,8 @@ export const TaskGroupHeader = React.memo(function TaskGroupHeader({
                 onLongPress={openOrCompleteAll}
                 delayLongPress={interaction.delayLongPress}
                 activeOpacity={interaction.activeOpacity}
-                hitSlop={10}
-                style={styles.glyphWrapper}
+                hitSlop={{ top: 10, bottom: 10, left: spacing.md, right: listRow.gap }}
+                style={styles.glyph}
                 // This glyph does nothing the row itself doesn't (tap collapses
                 // either way), and its one unique function is a long-press,
                 // which VoiceOver can't reach. So it stays out of the
@@ -325,10 +279,7 @@ export const TaskGroupHeader = React.memo(function TaskGroupHeader({
                 accessibilityElementsHidden
                 importantForAccessibility="no-hide-descendants"
               >
-                <View style={styles.glyph}>
-                  <Reanimated.View key={foldKey} style={[styles.glyphFolded, foldStyle]} pointerEvents="none" />
-                  <Ionicons name="layers" size={iconSize.sm} color={colors.textSecondary} />
-                </View>
+                <StackIcon size={GLYPH_SIZE} color={colors.text} />
               </HoverTouchable>
 
               <TouchableOpacity
@@ -358,11 +309,7 @@ export const TaskGroupHeader = React.memo(function TaskGroupHeader({
                 onAccessibilityAction={e => { if (e.nativeEvent.actionName === 'longpress') openOrCompleteAll(); }}
               >
                 <View style={styles.titleRow}>
-                  <Text style={styles.title} numberOfLines={1}>{group.title}</Text>
-                  {/* Bare type, not a filled pill: the header has no card
-                      behind it any more, and a tinted capsule floating on
-                      the page background was the last thing left reading as
-                      a selected chip. */}
+                  <Text style={styles.title} numberOfLines={2}>{group.title}</Text>
                   {showTally && (
                     <AnimatedNumber
                       text={`${doneToday}/${totalToday}`}
@@ -371,7 +318,6 @@ export const TaskGroupHeader = React.memo(function TaskGroupHeader({
                       containerStyle={styles.progressBox}
                     />
                   )}
-                  <RotatingChevron open={isExpanded} closed="forward" size={13} color={colors.textTertiary} />
                 </View>
                 {/* Folded away rather than unmounted, on the same clock and
                     easing TaskGroupBody's own collapse runs (AnimatedCollapsible
@@ -415,7 +361,10 @@ export const TaskGroupHeader = React.memo(function TaskGroupHeader({
                 />
               </TouchableOpacity>
 
-              {onPressPin && (
+              {/* What acts on the whole stack waits until it is open, so a folded
+                  one is its name and what is next. The swipes, the held press and
+                  a right-click reach the same things folded. */}
+              {isExpanded && onPressPin && (
                 <HoverTouchable
                   activeOpacity={interaction.activeOpacity}
                   onPress={() => { haptics.tap(); onPressPin(group.id); }}
@@ -428,11 +377,12 @@ export const TaskGroupHeader = React.memo(function TaskGroupHeader({
                 >
                   <PinIcon
                     filled={pinned}
-                    size={iconSize.sm}
+                    size={iconSize.md}
                     color={pinDisabled ? colors.textTertiary : (pinned ? colors.orangeText : colors.textSecondary)}
                   />
                 </HoverTouchable>
               )}
+              {isExpanded && (
               <HoverTouchable
                 activeOpacity={interaction.activeOpacity}
                 onPress={() => onPressEdit(group.id)}
@@ -441,14 +391,24 @@ export const TaskGroupHeader = React.memo(function TaskGroupHeader({
                 accessibilityRole="button"
                 accessibilityLabel={`Edit ${group.title} ${group.projectId ? 'section' : 'stack'}`}
               >
-                <Ionicons name="ellipsis-horizontal" size={iconSize.sm} color={colors.textTertiary} />
+                <Ionicons name="ellipsis-horizontal" size={iconSize.md} color={colors.textSecondary} />
               </HoverTouchable>
+              )}
               <SwipeActionButtons overlayOnHover enabled={!selectionMode} whenAction={swipeWhen} selectAction={swipeSelect} />
-            </Reanimated.View>
+              <TouchableOpacity
+                onPress={toggleCollapse}
+                activeOpacity={interaction.activeOpacity}
+                hitSlop={{ top: 10, bottom: 10, left: 8, right: spacing.md }}
+                style={styles.iconBtn}
+                accessibilityElementsHidden
+                importantForAccessibility="no-hide-descendants"
+              >
+                <RotatingChevron open={isExpanded} closed="forward" size={iconSize.md} color={colors.textSecondary} />
+              </TouchableOpacity>
+            </View>
             </PointerView>
           </SwipeableRow>
           <SpotlightScrim />
-        </View>
       </View>
 
       {/* Mounted on first open — see the same note in TaskItem. */}
@@ -472,203 +432,74 @@ export const TaskGroupHeader = React.memo(function TaskGroupHeader({
   );
 });
 
-// The stack's leading tile, and the gap between it and the title.
-const GLYPH_SIZE = 30;
-const GLYPH_GAP = 10;
-// The header's height with nothing under the title, and what the tile, the
-// title and the buttons are each centred on by arithmetic — see `row` for why
-// `alignItems: 'center'` no longer does that job.
-const BAND_MIN_HEIGHT = 48;
-const ICON_BTN_SIZE = iconSize.sm + spacing.sm * 2;
-// Tall enough to round both bottom corners of a card edge; all but the part
-// below the card is hidden behind it.
-const EDGE_HEIGHT = spacing.lg;
+// Drawn a little over the checkbox's size: two offset squares read smaller than one.
+const GLYPH_SIZE = 28;
 
-const makeStyles = (colors: Colors, trayRaised: boolean) => StyleSheet.create({
+const makeStyles = (colors: Colors) => StyleSheet.create({
   /**
-   * A caption, not a card — the one row in the app that isn't one.
-   *
-   * Every earlier version of this header was a filled rounded rectangle the
-   * same width and shape as the task rows below it: first on the card surface,
-   * then stepped up to bgTertiary to read as a "lid" over them. The lid is the
-   * trap. A row that looks exactly like its neighbours but a shade brighter
-   * doesn't read as *higher*, it reads as *selected* — bgTertiary is the
-   * surface this app uses for a pressed row and a dragged one, so a resting
-   * stack looked permanently mid-interaction.
-   *
-   * No amount of re-tinting fixes that; the header has to leave the card
-   * vocabulary. Nothing here is filled or rounded except the tile. What keeps
-   * it attached to its tasks is TaskGroupTray, the region both sit in — which
-   * is also why this can be transparent enough to work: the grouping doesn't
-   * depend on the header resembling anything.
-   *
-   * Three unambiguous levels end up on screen: category caption (tiny,
-   * uppercase, tertiary), stack caption (17pt regular + tile), task card.
-   *
-   * All of that is the *open* stack. Folded, there is no tray left to do the
-   * grouping, and a caption with nothing under it reads as the heading of the
-   * next card, so it becomes a card after all: the plain card surface (not a
-   * brighter one, which is the trap above) with two card edges under it. See
-   * the Deck banner in the component.
+   * A row like the tasks around it, on the page with no card. It used to be a
+   * card with two card edges under it when folded and a caption in a sunken
+   * tray when open, which was the grouping's job while every row was a box of
+   * its own. With none, the icon says "several" and the indent and rail under
+   * an open one (TaskGroupBody) say which rows are its.
    */
   band: {
-    // Geometry belongs to the tray. The one thing kept here is an opaque
-    // background — SwipeableRow renders its action panels *under* the row and
-    // slides the row off them, so a truly transparent header would show the
-    // orange panel straight through its own text. It matches the tray exactly.
-    backgroundColor: trayRaised ? colors.bgSecondary : colors.bgSunken,
-    // Matches cardClip's radius (below) so this view's own background paints
-    // rounded too — same reasoning as TaskItem's itemWrapper/cardClip split.
-    // cardClip only clips its *children* (the row content and SpotlightScrim)
-    // to a rounded rect; without a matching radius here, band's flat corners
-    // sit just outside that clip and stay unpainted by the scrim, so a
-    // spotlighted task leaves this header's corners undimmed while the rest
-    // of it recedes.
-    borderRadius: radius.md,
-  },
-  cardClip: {
-    borderRadius: radius.md,
-    overflow: 'hidden',
+    // Painted, not transparent: SwipeableRow renders its action panels under
+    // the row and slides the row off them.
+    backgroundColor: colors.bg,
   },
   row: {
     flexDirection: 'row',
-    // Top-aligned, with the tile, the title and the buttons each pinned at
-    // the offset that centres it on BAND_MIN_HEIGHT — deliberately not
-    // `alignItems: 'center'`, which is what this was. Centring measured the
-    // whole content column, and that column changes height on every frame of
-    // the summary line folding in or out (it runs alongside TaskGroupBody's
-    // own collapse): the 10pt of minHeight slack was handed back and forth,
-    // so the title crept up ~5pt through the first half of a toggle and the
-    // tile and buttons sank ~5pt through the second, in the one row the eye
-    // is on when it taps. Nothing here moves now; the summary grows under a
-    // title that stays put. The price is a collapsed header up to ~8pt
-    // taller than before (63 against 55 in a CSS mock with the real tokens),
-    // with the extra above the title, since the title no longer slides up to
-    // make room for the line under it; an expanded header is the same 48.
+    // Top-aligned, with the icon, the title and the buttons each centered on
+    // the first line (`listRow.line`) and not on the row: the content column
+    // changes height on every frame of the summary folding in or out, and
+    // centering handed that height back and forth, so the title and the
+    // buttons drifted through each toggle. Nothing here moves; the summary
+    // grows under a title that stays put.
     alignItems: 'flex-start',
-    minHeight: BAND_MIN_HEIGHT,
-    // The tray's colour open; `rowCard` fades the card colour in over it when
-    // folded (the same colour in a raised tray, so nothing changes).
-    backgroundColor: trayRaised ? colors.bgSecondary : colors.bgSunken,
-  },
-  rowCard: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: colors.bgSecondary,
-  },
-  // The tile swaps surfaces with the row so it stays a filled tile on both.
-  // Pulled out by the border width so it covers the border too.
-  glyphFolded: {
-    position: 'absolute',
-    top: -border.sm,
-    bottom: -border.sm,
-    left: -border.sm,
-    right: -border.sm,
-    borderRadius: radius.sm,
-    backgroundColor: trayRaised ? colors.bgTertiary : colors.bgSunken,
-  },
-  deck: {
-    position: 'absolute',
-    top: 0,
-    bottom: 0,
-    left: -TRAY_PAD,
-    right: -TRAY_PAD,
-  },
-  deckCard: {
-    ...StyleSheet.absoluteFill,
-    borderRadius: radius.md,
-    backgroundColor: colors.bgSecondary,
-  },
-  // Inset a step each, and only their bottoms show: the near one half the
-  // tray's room, the far one all of it.
-  edgeNear: {
-    position: 'absolute',
-    left: spacing.sm,
-    right: spacing.sm,
-    bottom: -STACK_EDGE_DEPTH / 2,
-    height: EDGE_HEIGHT,
-    borderRadius: radius.md,
-    backgroundColor: colors.stackEdge,
-  },
-  edgeFar: {
-    position: 'absolute',
-    left: spacing.md,
-    right: spacing.md,
-    bottom: -STACK_EDGE_DEPTH,
-    height: EDGE_HEIGHT,
-    borderRadius: radius.md,
-    backgroundColor: colors.stackEdgeFar,
-  },
-  // Rounds a layer's scrim without clipping the layer's own shadow, which
-  // `overflow: hidden` on the layer itself would on iOS.
-  layerClip: {
-    ...StyleSheet.absoluteFill,
-    borderRadius: radius.md,
-    overflow: 'hidden',
-  },
-  glyphWrapper: {
-    // No padding: the tile's leading edge lines up with the left edge of the
-    // cards below it, hitSlop does the finger-target work.
-    marginRight: GLYPH_GAP,
-    marginTop: (BAND_MIN_HEIGHT - GLYPH_SIZE) / 2,
+    paddingVertical: listRow.padY,
+    paddingHorizontal: spacing.md,
+    backgroundColor: colors.bg,
   },
   glyph: {
-    width: GLYPH_SIZE,
-    height: GLYPH_SIZE,
-    borderRadius: radius.sm,
-    borderWidth: border.sm,
-    // A filled tile rather than an outline, and on the *card* surface: it's
-    // the one place the stack borrows the colour of the rows it owns, which
-    // is what stops a card-less header from looking unfinished. Works in both
-    // themes for once — bgSecondary is #1C1C1E on black and #FFFFFF on grey,
-    // legible against the page either way. In a raised tray (the same colour)
-    // it steps up a shade instead.
-    backgroundColor: trayRaised ? colors.bgTertiary : colors.bgSecondary,
-    borderColor: colors.separator,
+    width: listRow.checkbox,
+    height: listRow.line,
+    marginRight: listRow.gap,
     alignItems: 'center',
     justifyContent: 'center',
   },
   content: {
     flex: 1,
-    // Asymmetric on purpose: the top inset centres the title's line box on
-    // BAND_MIN_HEIGHT (see `row`), the bottom is the gap under whatever the
-    // last line is — the title, the summary, or a row of tags.
-    paddingTop: (BAND_MIN_HEIGHT - lineHeight.lg) / 2,
-    paddingBottom: spacing.sm,
+    paddingTop: (listRow.line - lineHeight.md) / 2,
   },
   titleRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
+    alignItems: 'flex-start',
+    gap: spacing.sm,
   },
-  // Bold read as a heading for every task below it, not just a label for the
-  // stack itself (#1728) — regular weight, same as a task title, with only
-  // the larger size (still two steps up from font.md) marking it as a
-  // heading rather than one more row.
   title: {
     flexShrink: 1,
     color: colors.text,
     fontSize: font.lg,
-    // Explicit so `content`'s top inset can centre it by arithmetic rather
+    // Explicit so `content`'s top inset can center it by arithmetic rather
     // than by measurement.
-    lineHeight: lineHeight.lg,
-    fontWeight: fontWeight.regular,
-    letterSpacing: -0.2,
+    lineHeight: lineHeight.md,
+    fontWeight: fontWeight.medium,
   },
-  // Nudged onto the title's baseline; centring it on a 17pt line leaves it
-  // sitting visibly high against the cap height.
   progressBox: {
-    marginTop: spacing.xxs,
+    minHeight: lineHeight.md,
+    alignItems: 'center',
   },
   progressText: {
     color: colors.textSecondary,
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
+    fontSize: font.smd,
+    fontVariant: ['tabular-nums'],
   },
   summary: {
-    color: colors.textTertiary,
-    fontSize: font.xs,
-    lineHeight: lineHeight.xs,
-    marginTop: 3,
+    color: colors.textSecondary,
+    fontSize: font.smd,
+    lineHeight: lineHeight.smd,
+    marginTop: spacing.xxs,
   },
   tagsRow: {
     flexDirection: 'row',
@@ -687,7 +518,8 @@ const makeStyles = (colors: Colors, trayRaised: boolean) => StyleSheet.create({
     fontWeight: fontWeight.medium,
   },
   iconBtn: {
-    padding: spacing.sm,
-    marginTop: (BAND_MIN_HEIGHT - ICON_BTN_SIZE) / 2,
+    minHeight: listRow.line,
+    justifyContent: 'center',
+    marginLeft: spacing.smd,
   },
 });

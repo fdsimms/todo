@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { View, Text, FlatList, StyleSheet, TouchableOpacity, Alert } from 'react-native';
+import { View, Text, FlatList, StyleSheet, TouchableOpacity, Alert, type GestureResponderEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
 import { useRoute } from '@react-navigation/native';
@@ -10,6 +10,7 @@ import { useSettingsStore } from '../store/useSettingsStore';
 import { usePersonStore, displayNameOf } from '../store/usePersonStore';
 import { useColors } from '../theme/ThemeContext';
 import { spacing, radius, font, fontWeight, iconSize, interaction, type Colors } from '../theme';
+import { rowMeta, sectionHead } from '../theme/textStyles';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { haptics } from '../utils/haptics';
 import { dayKeyOf, getCurrentDayStart } from '../utils/dateUtils';
@@ -45,10 +46,12 @@ import { useFilterField } from '../hooks/useFilterField';
 import { useRouteArrival } from '../hooks/useRouteArrival';
 import { useKeyboardInsetScroll } from '../hooks/useKeyboardInsetScroll';
 import { useJournalAccess } from '../hooks/useJournalAccess';
-import { ScreenHeader } from '../components/ScreenHeader';
+import { HeaderFact, ScreenHeader } from '../components/ScreenHeader';
 import { HubPills } from '../components/HubPills';
 import { ScreenSettingsSheet } from '../components/ScreenSettingsSheet';
-import { useScreenSettings, withScreenSettings } from '../hooks/useScreenSettings';
+import { useScreenSettings } from '../hooks/useScreenSettings';
+import { ActionMenu, type ActionMenuAction } from '../components/ActionMenu';
+import type { CardAnchor } from '../components/CardSheet';
 import { usePullToSearch } from '../hooks/usePullToSearch';
 import { EmptyState } from '../components/EmptyState';
 import { SearchField } from '../components/SearchField';
@@ -280,6 +283,8 @@ function JournalLogContent({ kind }: { kind: JournalKind }) {
   };
 
   const [sharing, setSharing] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [moreAnchor, setMoreAnchor] = useState<CardAnchor | null>(null);
   const shareTitle = ui.shareTitle;
 
   /**
@@ -319,12 +324,11 @@ function JournalLogContent({ kind }: { kind: JournalKind }) {
     }
   };
 
-  // Each figure's words are joined with no-break spaces so a narrow header wraps between figures
-  // ("7 days ·" / "7 this month") rather than inside one ("7 this" / "month").
-  const NBSP = ' ';
-  const subtitle = stats.dayCount === 0 ? undefined
-    : `${stats.dayCount}${NBSP}${stats.dayCount === 1 ? 'day' : 'days'} · ${stats.dayCountInMonth}${NBSP}this${NBSP}month`
-      + (wordGoal === null ? '' : ` · ${goalDays}${NBSP}reached${NBSP}${wordGoal.toLocaleString('en-US')}${NBSP}words`);
+  // The header's facts: days written in, then this month's, then days that reached the goal.
+  const headerFacts = stats.dayCount === 0 ? [] : [
+    `${stats.dayCountInMonth} this month`,
+    ...(wordGoal === null ? [] : [`${goalDays} reached ${wordGoal.toLocaleString('en-US')} words`]),
+  ];
 
   /** A day's heading: its words, set against the goal when there is one. */
   const dayWordsLabel = (dayKey: string): string => {
@@ -334,41 +338,51 @@ function JournalLogContent({ kind }: { kind: JournalKind }) {
       : `${words.toLocaleString('en-US')} of ${wordGoal.toLocaleString('en-US')} words`;
   };
 
+  const moreActions: ActionMenuAction[] = [
+    ...(kind === 'journal' ? [{
+      key: 'goal', label: wordGoal === null ? 'Set a word goal' : 'Edit your word goal', icon: 'text-outline',
+      onPress: () => setGoalOpen(true),
+    } as const] : []),
+    // Only once there is something to read or share.
+    ...(entries.length > 0 ? [
+      { key: 'random', label: ui.randomLabel, icon: 'shuffle', onPress: showRandomDay },
+      { key: 'share', label: shareTitle, icon: 'share-outline', onPress: () => { void share(); } },
+    ] as const : []),
+    ...(screenSettings.hasSettings ? [{
+      key: 'settings', label: ui.settingsTitle, icon: 'settings-outline', onPress: () => screenSettings.open(moreAnchor),
+    } as const] : []),
+  ];
+
   const header = (
     <>
       <ScreenHeader
         title={copy.title}
-        subtitle={subtitle}
-        actions={withScreenSettings([
-          // Only once there is something to share, as on the medication screen.
-          ...(entries.length > 0 ? [{
-            icon: 'share-outline' as const,
-            onPress: share,
-            loading: sharing,
-            accessibilityLabel: shareTitle,
-          }] : []),
+        overline={stats.dayCount === 0 ? undefined : `${stats.dayCount} ${stats.dayCount === 1 ? 'day' : 'days'}`}
+        overlineExtra={headerFacts.map(fact => <HeaderFact key={fact} text={fact} />)}
+        actions={[
           ...(entries.length > 0 ? [{
             icon: 'calendar-outline' as const,
             onPress: () => { haptics.tap(); setMonthOpen(true); },
             accessibilityLabel: 'See the days you have written',
-          }, {
-            icon: 'shuffle' as const,
-            onPress: () => { haptics.tap(); showRandomDay(); },
-            accessibilityLabel: ui.randomLabel,
-          }] : []),
-          ...(kind === 'journal' ? [{
-            icon: 'target' as const,
-            onPress: () => { haptics.tap(); setGoalOpen(true); },
-            active: wordGoal !== null,
-            accessibilityLabel: wordGoal === null ? 'Set a word goal' : 'Edit your word goal',
           }] : []),
           {
             icon: 'add-circle-outline' as const,
             onPress: openNew,
             accessibilityLabel: ui.writeLabel,
           },
-        ], screenSettings.action)}
+          ...(moreActions.length > 0 ? [{
+            icon: 'ellipsis-horizontal' as const,
+            onPress: (e: GestureResponderEvent) => {
+              haptics.tap();
+              setMoreAnchor({ x: e.nativeEvent.pageX, y: e.nativeEvent.pageY });
+              setMoreOpen(true);
+            },
+            loading: sharing,
+            accessibilityLabel: 'More options',
+          }] : []),
+        ]}
       />
+      <ActionMenu visible={moreOpen} title={copy.title} actions={moreActions} anchor={moreAnchor} onClose={() => setMoreOpen(false)} />
       <ScreenSettingsSheet {...screenSettings.sheet} />
       <JournalWordGoalSheet visible={goalOpen} onClose={() => setGoalOpen(false)} />
       <HubPills hub={ui.hub} active={route} />
@@ -459,7 +473,7 @@ function JournalLogContent({ kind }: { kind: JournalKind }) {
           <>
             {pastYears.length > 0 && (
               <View>
-                <Text style={styles.dayLabel}>ON THIS DAY</Text>
+                <Text style={styles.dayLabel}>On this day</Text>
                 <View style={styles.card}>
                   {pastYears.map((past, index) => (
                     <TouchableOpacity
@@ -471,7 +485,7 @@ function JournalLogContent({ kind }: { kind: JournalKind }) {
                       accessibilityLabel={`${past.yearsAgo === 1 ? 'A year ago' : `${past.yearsAgo} years ago`}: ${journalSnippet(past.entries[0].text)}`}
                     >
                       <Text style={styles.entryTime}>
-                        {`${past.yearsAgo === 1 ? '1 year ago' : `${past.yearsAgo} years ago`} · ${format(new Date(`${past.dayKey}T12:00:00`), 'MMMM d, yyyy')}`}
+                        {`${past.yearsAgo === 1 ? '1 year ago' : `${past.yearsAgo} years ago`}, ${format(new Date(`${past.dayKey}T12:00:00`), 'MMMM d, yyyy')}`}
                       </Text>
                       <Text style={styles.entryText} numberOfLines={3}>{journalSnippet(past.entries[0].text)}</Text>
                     </TouchableOpacity>
@@ -499,7 +513,7 @@ function JournalLogContent({ kind }: { kind: JournalKind }) {
             )}
             {opened.length > 0 && (
               <View>
-                <Text style={styles.dayLabel}>JUST OPENED</Text>
+                <Text style={styles.dayLabel}>Just opened</Text>
                 <View style={styles.card}>
                   {opened.map((entry, index) => (
                     <TouchableOpacity
@@ -528,9 +542,8 @@ function JournalLogContent({ kind }: { kind: JournalKind }) {
         }
         renderItem={({ item: day }) => (
           <View>
-            <Text style={styles.dayLabel}>
-              {`${format(new Date(`${day.dayKey}T00:00:00`), 'EEEE, MMMM d, yyyy')} · ${dayWordsLabel(day.dayKey)}`.toUpperCase()}
-            </Text>
+            <Text style={[styles.dayLabel, styles.dayDate]}>{format(new Date(`${day.dayKey}T00:00:00`), day.dayKey.slice(0, 4) === todayKey.slice(0, 4) ? 'EEEE, MMMM d' : 'EEEE, MMMM d, yyyy')}</Text>
+            <Text style={styles.dayWords}>{dayWordsLabel(day.dayKey)}</Text>
             <View style={styles.card}>
               {day.entries.map((entry, index) => (
                 <TouchableOpacity
@@ -643,13 +656,12 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   list: { flex: 1 },
   listContent: { paddingHorizontal: spacing.md },
   dayLabel: {
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    color: colors.textSecondary,
-    letterSpacing: 0.8,
+    ...sectionHead(colors),
     marginTop: spacing.md,
     marginBottom: spacing.sm,
   },
+  dayDate: { marginBottom: 0 },
+  dayWords: { ...rowMeta(colors), marginBottom: spacing.sm },
   // One page per day: no rule between snippets, just their times, so a day
   // written in three sittings reads as one entry.
   card: {

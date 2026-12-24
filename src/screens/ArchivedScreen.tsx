@@ -19,8 +19,9 @@ import { SearchField } from '../components/SearchField';
 import { SelectionDot } from '../components/SelectionDot';
 import { SimpleBulkBar } from '../components/SimpleBulkBar';
 import { PaintSelectionProvider, usePaintSelectionRow } from '../components/PaintSelection';
-import { useTheme } from '../theme/ThemeContext';
-import { spacing, font, lineHeight, fontWeight, iconSize, radius, interaction, type Colors } from '../theme';
+import { useColors } from '../theme/ThemeContext';
+import { spacing, iconSize, radius, interaction, type Colors } from '../theme';
+import { rowMeta, rowTitle } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { animateLayout } from '../utils/layoutAnimation';
 import { displayTitleFor } from '../utils/visibilityUtils';
@@ -55,7 +56,7 @@ export function ArchivedScreen() {
   const bulkDeleteTasks = useTaskStore(s => s.bulkDeleteTasks);
   const getCategoryByName = useCategoryStore(s => s.getCategoryByName);
   const projects = useProjectStore(useShallow(s => s.projects));
-  const { colors, shadows } = useTheme();
+  const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
 
   const [editingTask, setEditingTask] = useState<Task | null>(null);
@@ -249,7 +250,6 @@ export function ArchivedScreen() {
               onRestore={restore}
               styles={styles}
               colors={colors}
-              cardShadow={shadows.card}
             />
           )}
           ListEmptyComponent={
@@ -333,12 +333,11 @@ interface RowProps {
   onRestore: (taskId: string) => void;
   styles: ReturnType<typeof makeStyles>;
   colors: Colors;
-  cardShadow: object;
 }
 
 const ArchivedRow = React.memo(function ArchivedRow({
   task, categoryLabel, projectTitle, selectionMode, selected, flashing,
-  onPress, onLongPress, onToggleSelect, onRestore, styles, colors, cardShadow,
+  onPress, onLongPress, onToggleSelect, onRestore, styles, colors,
 }: RowProps) {
   const paintRef = usePaintSelectionRow(task.id);
   const title = displayTitleFor(task);
@@ -349,7 +348,7 @@ const ArchivedRow = React.memo(function ArchivedRow({
   const pausedOn = task.archivedAt ? format(new Date(task.archivedAt), 'MMM d') : null;
 
   return (
-    <View ref={paintRef} style={[styles.card, cardShadow, (selected || flashing) && styles.cardSelected]}>
+    <View ref={paintRef} style={[styles.card, (selected || flashing) && styles.cardSelected]}>
       <TouchableOpacity
         style={styles.cardBody}
         onPress={() => onPress(task)}
@@ -391,7 +390,7 @@ const ArchivedRow = React.memo(function ArchivedRow({
               <Text style={styles.metaText} numberOfLines={1}>{projectTitle}</Text>
             </View>
           )}
-          {pausedOn && <Text style={styles.metaDim}>· Paused {pausedOn}</Text>}
+          {pausedOn && <Text style={styles.metaDim}>Paused {pausedOn}</Text>}
         </View>
       </TouchableOpacity>
 
@@ -418,28 +417,18 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   searchBar: { marginHorizontal: spacing.md, marginBottom: spacing.sm },
   listContent: { paddingTop: spacing.xxs },
   emptyContainer: { flexGrow: 1 },
-  // The same inset-grouped card footprint as TaskItem rows. These rows open
-  // the editor on tap, which is the interaction that treatment stands for —
-  // the Logbook's flat rows are flat precisely because its entries don't.
+  // The same flat footprint as TaskItem rows.
   card: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    marginHorizontal: spacing.md,
-    marginVertical: spacing.xxs,
     paddingVertical: spacing.sm + 3,
     paddingHorizontal: spacing.md,
-    borderRadius: radius.md,
-    backgroundColor: colors.bgSecondary,
+    backgroundColor: colors.bg,
   },
   cardSelected: { backgroundColor: colors.accentSubtle },
   cardBody: { flex: 1, minWidth: 0 },
-  taskTitle: {
-    color: colors.text,
-    fontSize: font.md,
-    lineHeight: lineHeight.md,
-    fontWeight: fontWeight.regular,
-  },
+  taskTitle: { ...rowTitle(colors) },
   // Wraps rather than squeezing, the same call TaskItem's own meta row makes:
   // a row carrying a schedule, a category and a project has more than fits at
   // 390pt, and three half-truncated chips say less than two whole ones and a
@@ -453,8 +442,8 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     marginTop: spacing.xxs,
   },
   metaChip: { flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 1 },
-  metaText: { color: colors.textSecondary, fontSize: font.xs },
-  metaDim: { color: colors.textTertiary, fontSize: font.xs, flexShrink: 0 },
+  metaText: { ...rowMeta(colors) },
+  metaDim: { ...rowMeta(colors), flexShrink: 0 },
   restoreButton: {
     width: 32,
     height: 32,

@@ -18,8 +18,6 @@ interface Props {
   onStartWorkout?: (itemId: string) => void;
   /** While the row is selecting or finishing, a tap on a pill must do nothing. */
   disabled?: boolean;
-  /** The row sits on `bgTertiary` (a stack's tray), so a done pill needs the next step up to show. */
-  onRaised?: boolean;
 }
 
 /**
@@ -44,7 +42,7 @@ interface Props {
  * caps. A set big enough for that to matter is one this feature is the wrong
  * shape for (see `RotationPickSheet`).
  */
-export function RotationPills({ task, onPick, onStartWorkout, disabled = false, onRaised = false }: Props) {
+export function RotationPills({ task, onPick, onStartWorkout, disabled = false }: Props) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const weekStartsOn = useSettingsStore(s => s.weekStartsOn);
@@ -68,7 +66,7 @@ export function RotationPills({ task, onPick, onStartWorkout, disabled = false, 
           key={pill.id}
           style={[
             styles.pill,
-            pill.done && (onRaised ? styles.pillDoneRaised : styles.pillDone),
+            pill.done && styles.pillDone,
             disabled && styles.pillDisabled,
           ]}
           activeOpacity={interaction.activeOpacity}
@@ -84,7 +82,7 @@ export function RotationPills({ task, onPick, onStartWorkout, disabled = false, 
                 : `Log ${pill.title}${pill.progress ? `, ${pill.progress} this week` : ''}`
           }
         >
-          {pill.done && <Ionicons name="checkmark" size={10} color={colors.done} />}
+          {pill.done && <Ionicons name="checkmark" size={10} color={colors.doneMark} />}
           {starts && <Ionicons name="play" size={9} color={pill.done ? colors.textSecondary : colors.accent} />}
           <Text style={[styles.label, pill.done && styles.labelDone]} numberOfLines={1}>
             {pill.title}
@@ -118,7 +116,6 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     borderRadius: radius.full,
   },
   pillDone: { backgroundColor: colors.bgTertiary },
-  pillDoneRaised: { backgroundColor: colors.bgQuaternary },
   pillDisabled: { opacity: 0.5 },
   label: {
     color: colors.accent,

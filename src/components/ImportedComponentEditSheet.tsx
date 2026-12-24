@@ -15,6 +15,7 @@ import { useColors } from '../theme/ThemeContext';
 import {
   spacing, radius, font, fontWeight, border, iconSize, checkboxRadius, interaction, type Colors,
 } from '../theme';
+import { fieldLabel, sheetHead } from '../theme/textStyles';
 import { RECIPE_NAME_MAX_LENGTH, TITLE_MAX_LENGTH } from '../types';
 import type { Recipe } from '../types';
 import type { ExtractedRecipe, RecipeGroceryItem } from '../services/aiSuggestions';
@@ -201,7 +202,7 @@ export function ImportedComponentEditSheet({
           {...keyboardScroll.props}
         >
           <View style={styles.nameCard}>
-            <Text style={styles.label}>NAME</Text>
+            <Text style={styles.label}>Name</Text>
             <TextField
               style={styles.nameInput}
               value={draft.name}
@@ -215,7 +216,7 @@ export function ImportedComponentEditSheet({
 
           {references.length > 0 && !!renderReference && (
             <>
-              <Text style={styles.groupLabel}>OTHER RECIPES THIS ONE USES</Text>
+              <Text style={styles.groupLabel}>Other recipes this one uses</Text>
               <HelpText style={styles.groupHint}>
                 Link the ones you already have, or photograph the page for the ones you don’t.
               </HelpText>
@@ -225,7 +226,7 @@ export function ImportedComponentEditSheet({
 
           {draft.ingredients.length > 0 && (
             <>
-              <Text style={styles.groupLabel}>INGREDIENTS</Text>
+              <Text style={styles.groupLabel}>Ingredients</Text>
               <Text style={styles.meta}>{ingredientMeta}</Text>
               {draft.ingredients.map((row, i) => (
                 <ExtractedIngredientRow
@@ -258,7 +259,7 @@ export function ImportedComponentEditSheet({
 
           {draft.steps.length > 0 && (
             <>
-              <Text style={styles.groupLabel}>METHOD</Text>
+              <Text style={styles.groupLabel}>Method</Text>
               <Text style={styles.meta}>{`${draft.acceptedSteps.size} of ${draft.steps.length} kept`}</Text>
               {draft.steps.map((step, i) => {
                 const kept = draft.acceptedSteps.has(i);
@@ -340,12 +341,7 @@ function makeStyles(colors: Colors) {
       paddingHorizontal: spacing.md,
       paddingVertical: spacing.sm,
     },
-    label: {
-      color: colors.textSecondary,
-      fontSize: font.xs,
-      fontWeight: fontWeight.semibold,
-      letterSpacing: 0.8,
-    },
+    label: { ...fieldLabel(colors) },
     nameInput: {
       color: colors.text,
       fontSize: font.lg,
@@ -354,13 +350,10 @@ function makeStyles(colors: Colors) {
       minHeight: 36,
     },
     groupLabel: {
-      color: colors.textSecondary,
-      fontSize: font.xs,
-      fontWeight: fontWeight.semibold,
-      letterSpacing: 0.8,
-      paddingHorizontal: spacing.md,
-      paddingTop: spacing.md,
-    },
+    ...sheetHead(colors),
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.md,
+  },
     groupHint: {
       color: colors.textTertiary,
       fontSize: font.xs,

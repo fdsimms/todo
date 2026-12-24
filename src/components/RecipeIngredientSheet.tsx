@@ -49,7 +49,7 @@ import { standingSwapMap } from '../utils/standingSwaps';
 import { isCookingFat, fatCooking, DEEP_FRY_SHARE, PAN_OIL_SHARE } from '../utils/panOil';
 import { recipeNutritionLines } from '../utils/recipeNutrition';
 import { panelMultiplier } from '../utils/ingredientGrams';
-import { disclosureValue } from '../theme/textStyles';
+import { disclosureValue, fieldLabel, sheetHead } from '../theme/textStyles';
 import { SheetHeaderButton } from './SheetHeaderButton';
 import { SheetHeader } from './SheetHeader';
 import { EditorSheet } from './EditorSheet';
@@ -1341,13 +1341,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     backgroundColor: colors.separator,
     marginVertical: spacing.xs,
   },
-  groupLabel: {
-    color: colors.textSecondary,
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
-  },
+  groupLabel: { ...sheetHead(colors) },
   input: {
     color: colors.text,
     fontSize: font.md,
@@ -1480,13 +1474,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     fontSize: font.md,
     minHeight: 32,
   },
-  groupNameLabel: {
-    color: colors.textSecondary,
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
-  },
+  groupNameLabel: { ...fieldLabel(colors) },
   groupNameValueRow: {
     flexDirection: 'row',
     alignItems: 'center',

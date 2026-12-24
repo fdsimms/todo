@@ -438,7 +438,7 @@ export function laterDropZones(items: LaterListItem[]): DropZone[] {
             timeSegments: item.segment ? [item.segment] : [],
             windowStart: item.windowStart,
             windowEnd: item.windowEnd,
-            label: `${dayLabel} · ${item.label}`,
+            label: `${dayLabel}: ${item.label}`,
           }
         : null;
       return current

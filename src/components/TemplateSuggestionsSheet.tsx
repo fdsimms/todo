@@ -12,7 +12,7 @@ import { SheetModal } from './SheetModal';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import {  } from '../types';
 import { useColors } from '../theme/ThemeContext';
-import { spacing, radius, font, lineHeight, interaction, type Colors } from '../theme';
+import { spacing, font, lineHeight, interaction, type Colors } from '../theme';
 import { haptics } from '../utils/haptics';
 import { confirmDiscard } from '../utils/confirmDiscard';
 import { useTemplateStore } from '../store/useTemplateStore';
@@ -254,9 +254,8 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   },
   row: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.md,
-    backgroundColor: colors.bgSecondary,
-    marginHorizontal: spacing.md, marginVertical: spacing.xxs,
-    borderRadius: radius.md, paddingHorizontal: spacing.md, paddingVertical: spacing.md,
+    backgroundColor: colors.bg,
+    paddingHorizontal: spacing.md, paddingVertical: spacing.md,
   },
   rowRejected: { opacity: 0.55 },
   rowInfo: { flex: 1, gap: spacing.xxs },

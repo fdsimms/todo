@@ -37,6 +37,7 @@ import { bestStreakOf, isStreakAtRecord } from '../utils/streakRecord';
 import { rankStreaks } from '../utils/streakLeaderboard';
 import { useColors } from '../theme/ThemeContext';
 import { spacing, font, fontWeight, radius, animation, interaction, type Colors } from '../theme';
+import { sectionHead } from '../theme/textStyles';
 import { useTextScale } from '../hooks/useTextScale';
 import { ChartGuides, BAR_GUIDE_GAP, useGuideGutter } from '../components/ChartGuides';
 import { countStripScale } from '../utils/stripScale';
@@ -710,7 +711,7 @@ export function StatsScreen() {
           {hasTaskData && (
           <StaggerIn index={1}>
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>COMPLETED PER DAY</Text>
+            <Text style={styles.sectionTitle}>Completed per day</Text>
             <View style={styles.card}>
               <View style={styles.chartInner}>
                 {chartBars.map(({ key, label, count, today }) => (
@@ -745,7 +746,7 @@ export function StatsScreen() {
           {rhythm.sampleCount > 0 && (
             <StaggerIn index={2}>
             <View style={styles.section}>
-              <Text style={styles.sectionTitle}>TASKS COMPLETED BY HOUR</Text>
+              <Text style={styles.sectionTitle}>Tasks completed by hour</Text>
               <View style={styles.card}>
                 <View style={styles.hourPlot}>
                   {/* One line per count, drawn before the bars so they sit on top. */}
@@ -806,7 +807,7 @@ export function StatsScreen() {
           {mismatches.length > 0 && (
             <StaggerIn index={3}>
             <View style={styles.section}>
-              <Text style={styles.sectionTitle}>MARKED ONE TIME, DONE ANOTHER</Text>
+              <Text style={styles.sectionTitle}>Marked one time, done another</Text>
               <View style={styles.card}>
                 {/* Title over the pill rather than beside it: the pill
                     claimed its width first and the title got what was left. */}
@@ -839,7 +840,7 @@ export function StatsScreen() {
           {onTime.total > 0 && (
             <StaggerIn index={4}>
             <View style={styles.section}>
-              <Text style={styles.sectionTitle}>ON TIME</Text>
+              <Text style={styles.sectionTitle}>On time</Text>
               <View style={styles.card}>
                 <View style={styles.row}>
                   <Text style={styles.rowText}>
@@ -860,7 +861,7 @@ export function StatsScreen() {
           {calibrationLine !== null && (
             <StaggerIn index={4}>
             <View style={styles.section}>
-              <Text style={styles.sectionTitle}>ESTIMATES AGAINST THE CLOCK</Text>
+              <Text style={styles.sectionTitle}>Estimates against the clock</Text>
               <View style={styles.card}>
                 <View style={styles.row}>
                   <Text style={styles.rowText}>{calibrationLine}</Text>
@@ -874,7 +875,7 @@ export function StatsScreen() {
           {streaks.length > 0 && (
             <StaggerIn index={5}>
             <View style={styles.section}>
-              <Text style={styles.sectionTitle}>STREAK LEADERBOARD</Text>
+              <Text style={styles.sectionTitle}>Streak leaderboard</Text>
               <View style={styles.card}>
                 {streaks.map((t, i) => (
                   <TouchableOpacity
@@ -916,7 +917,7 @@ export function StatsScreen() {
           {habits.length > 0 && (
             <StaggerIn index={6}>
             <View style={styles.section}>
-              <Text style={styles.sectionTitle}>HABIT COMPLETION (LAST 30 DAYS)</Text>
+              <Text style={styles.sectionTitle}>Habit completion (last 30 days)</Text>
               <View style={styles.card}>
                 {habits.map(({ key, title, count, expected, rate }, i) => (
                   <TouchableOpacity
@@ -957,7 +958,7 @@ export function StatsScreen() {
           {repeated.length > 0 && (
             <StaggerIn index={7}>
             <View style={styles.section}>
-              <Text style={styles.sectionTitle}>REPEATED TASKS</Text>
+              <Text style={styles.sectionTitle}>Repeated tasks</Text>
               <View style={styles.card}>
                 {repeated.map((g, i) => (
                   <TouchableOpacity
@@ -990,7 +991,7 @@ export function StatsScreen() {
           {missed.length > 0 && (
             <StaggerIn index={8}>
             <View style={styles.section}>
-              <Text style={styles.sectionTitle}>MOST MISSED</Text>
+              <Text style={styles.sectionTitle}>Most missed</Text>
               <View style={styles.card}>
                 {missed.map((g, i) => (
                   <TouchableOpacity
@@ -1024,7 +1025,7 @@ export function StatsScreen() {
           {hasFocusData && (
             <StaggerIn index={focusStagger}>
             <View style={styles.section}>
-              <Text style={styles.sectionTitle}>FOCUS TIME PER DAY</Text>
+              <Text style={styles.sectionTitle}>Focus time per day</Text>
               <View style={styles.card}>
                 <View style={styles.chartInner}>
                   {focusDays.map(({ dayKey, minutes }, i) => (
@@ -1073,7 +1074,7 @@ export function StatsScreen() {
           {hasFocusData && focusTotals.sessions > 0 && (
             <StaggerIn index={focusStagger + 1}>
             <View style={styles.section}>
-              <Text style={styles.sectionTitle}>FOCUS SESSIONS (LAST 30 DAYS)</Text>
+              <Text style={styles.sectionTitle}>Focus sessions (last 30 days)</Text>
               <View style={styles.card}>
                 <View style={[styles.row, styles.rowBorder]}>
                   <Text style={styles.rowText}>
@@ -1122,7 +1123,7 @@ export function StatsScreen() {
           {showCookingCard && cookingCounts !== null && (
             <StaggerIn index={cookingStagger}>
             <View style={styles.section}>
-              <Text style={styles.sectionTitle}>COOKING (LAST {COOKING_DAYS} DAYS)</Text>
+              <Text style={styles.sectionTitle}>Cooking (last {COOKING_DAYS} days)</Text>
               <View style={styles.card}>
                 {cookingCounts.planned > 0 && (
                   <View style={[styles.row, (cookingCounts.daysCooked > 0 || fridgeLines.length > 0) && styles.rowBorder]}>
@@ -1162,7 +1163,7 @@ export function StatsScreen() {
           {mostCooked.length > 0 && (
             <StaggerIn index={cookingStagger + 1}>
             <View style={styles.section}>
-              <Text style={styles.sectionTitle}>MOST COOKED (ALL TIME)</Text>
+              <Text style={styles.sectionTitle}>Most cooked (all time)</Text>
               <View style={styles.card}>
                 {mostCooked.map((r, i) => {
                   const meta = [
@@ -1213,7 +1214,7 @@ export function StatsScreen() {
           {hasEating && eating !== null && (
             <StaggerIn index={cookingStagger + 2}>
             <View style={styles.section}>
-              <Text style={styles.sectionTitle}>EATING (LAST {eatingDays} DAYS)</Text>
+              <Text style={styles.sectionTitle}>Eating (last {eatingDays} days)</Text>
               {/* Governs this card and MOST LOGGED below, which read the same
                   entries. See EATING_RANGES. */}
               <View style={styles.rangeRow}>
@@ -1353,7 +1354,7 @@ export function StatsScreen() {
           {hasEating && eating !== null && eating.foods.length > 0 && (
             <StaggerIn index={cookingStagger + 3}>
             <View style={styles.section}>
-              <Text style={styles.sectionTitle}>MOST LOGGED (LAST {eatingDays} DAYS)</Text>
+              <Text style={styles.sectionTitle}>Most logged (last {eatingDays} days)</Text>
               <View style={styles.card}>
                 {eating.foods.map((food, i) => (
                   <View key={food.key} style={[styles.row, styles.rowBorder]}>
@@ -1396,7 +1397,7 @@ export function StatsScreen() {
           {workoutStats && (
             <StaggerIn index={workoutStagger}>
             <View style={styles.section}>
-              <Text style={styles.sectionTitle}>WORKOUTS (LAST {WORKOUT_STATS_WEEKS} WEEKS)</Text>
+              <Text style={styles.sectionTitle}>Workouts (last {WORKOUT_STATS_WEEKS} weeks)</Text>
               <WorkoutWeeksCard weeks={workoutStats.weeks} />
             </View>
             </StaggerIn>
@@ -1404,7 +1405,7 @@ export function StatsScreen() {
           {workoutStats && workoutStats.muscles.length > 0 && (
             <StaggerIn index={workoutStagger + 1}>
             <View style={styles.section}>
-              <Text style={styles.sectionTitle}>SETS PER MUSCLE THIS WEEK</Text>
+              <Text style={styles.sectionTitle}>Sets per muscle this week</Text>
               <WorkoutMusclesCard muscles={workoutStats.muscles} allMuscles={workoutStats.allMuscles} />
             </View>
             </StaggerIn>
@@ -1412,7 +1413,7 @@ export function StatsScreen() {
           {workoutStats && workoutStats.records.length > 0 && (
             <StaggerIn index={workoutStagger + 2}>
             <View style={styles.section}>
-              <Text style={styles.sectionTitle}>RECENT PERSONAL RECORDS</Text>
+              <Text style={styles.sectionTitle}>Recent personal records</Text>
               <WorkoutRecordsCard records={workoutStats.records} unit={workoutUnit} />
             </View>
             </StaggerIn>
@@ -1421,7 +1422,7 @@ export function StatsScreen() {
           {frankiStudy !== null && (
             <StaggerIn index={frankiStagger}>
             <View style={styles.section}>
-              <Text style={styles.sectionTitle}>FLASHCARDS, LAST 7 DAYS</Text>
+              <Text style={styles.sectionTitle}>Flashcards, last 7 days</Text>
               <FrankiStudyCard week={frankiStudy} />
             </View>
             </StaggerIn>
@@ -1436,7 +1437,7 @@ export function StatsScreen() {
           {!!timeTogetherText && (
             <StaggerIn index={peopleStagger}>
             <View style={styles.section}>
-              <Text style={styles.sectionTitle}>PEOPLE THIS YEAR</Text>
+              <Text style={styles.sectionTitle}>People this year</Text>
               <View style={styles.card}>
                 <View style={styles.row}>
                   <Text style={styles.rowText}>{timeTogetherText}</Text>
@@ -1455,7 +1456,7 @@ export function StatsScreen() {
           {hasProjectData && (
             <StaggerIn index={peopleStagger + 1}>
             <View style={styles.section}>
-              <Text style={styles.sectionTitle}>PROJECTS</Text>
+              <Text style={styles.sectionTitle}>Projects</Text>
               <View style={styles.card}>
                 {projectSummary.activeTotal > 0 && (
                   <View style={[styles.row, styles.rowBorder]}>
@@ -1490,7 +1491,7 @@ export function StatsScreen() {
           {projectSummary.recentlyFinished.length > 0 && (
             <StaggerIn index={peopleStagger + 2}>
             <View style={styles.section}>
-              <Text style={styles.sectionTitle}>RECENTLY FINISHED</Text>
+              <Text style={styles.sectionTitle}>Recently finished</Text>
               <View style={styles.card}>
                 {projectSummary.recentlyFinished.map((f, i) => (
                   <TouchableOpacity
@@ -1527,7 +1528,7 @@ export function StatsScreen() {
 const makeStyles = (colors: Colors, textScaleFactor = 1) =>
   StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.bg },
-    scroll: { paddingHorizontal: spacing.md, paddingTop: spacing.sm, paddingBottom: 40 },
+    scroll: { paddingHorizontal: spacing.md, paddingTop: spacing.md, paddingBottom: 40 },
     summaryRow: {
       flexDirection: 'row',
       gap: spacing.sm,
@@ -1550,14 +1551,7 @@ const makeStyles = (colors: Colors, textScaleFactor = 1) =>
     },
     section: { marginBottom: spacing.lg },
     rangeRow: { marginBottom: spacing.sm },
-    sectionTitle: {
-      color: colors.textSecondary,
-      fontSize: font.xs,
-      fontWeight: '700',
-      textTransform: 'uppercase',
-      letterSpacing: 0.8,
-      marginBottom: spacing.sm,
-    },
+    sectionTitle: { ...sectionHead(colors), marginBottom: spacing.sm },
     card: {
       backgroundColor: colors.bgSecondary,
       borderRadius: radius.md,

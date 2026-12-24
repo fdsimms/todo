@@ -27,6 +27,7 @@ import { useGroceryStore } from '../store/useGroceryStore';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { useColors } from '../theme/ThemeContext';
 import { font, fontWeight, iconSize, interaction, radius, spacing, type Colors } from '../theme';
+import { fieldLabel } from '../theme/textStyles';
 import { groceryNameKey } from '../utils/groceryParse';
 import { catalogItemForKey } from '../utils/groceryPlural';
 import { describeSubstituteLink, substituteQuantity, substitutesFor } from '../utils/itemSubs';
@@ -549,7 +550,7 @@ export function SubstituteSheet({ visible, itemId: liveItemId, editingSubItemId 
               )}
             </View>
 
-            <Text style={styles.label}>HOW MUCH</Text>
+            <Text style={styles.label}>How much</Text>
             <View style={styles.ratioLabelRow}>
               <Text style={styles.ratioFieldLabel} numberOfLines={1}>{item.name}</Text>
               <View style={styles.ratioArrowSpacer} />
@@ -582,7 +583,7 @@ export function SubstituteSheet({ visible, itemId: liveItemId, editingSubItemId 
             </View>
             <Text style={styles.hint}>{ratioHint}</Text>
 
-            <Text style={styles.label}>NOTE</Text>
+            <Text style={styles.label}>Note</Text>
             <TextField
               style={styles.input}
               value={note}
@@ -695,7 +696,7 @@ export function SubstituteSheet({ visible, itemId: liveItemId, editingSubItemId 
                 sentence someone has to read and remember. */}
             {!!previewRows && (
               <View style={styles.previewCard}>
-                <Text style={[styles.label, styles.previewLabel]}>PREVIEW</Text>
+                <Text style={[styles.label, styles.previewLabel]}>Preview</Text>
                 {previewRows.map((row, i) => (
                   <View key={i} style={styles.previewRow}>
                     <Text style={styles.previewQuantity} numberOfLines={1}>{row.quantity}</Text>
@@ -748,7 +749,7 @@ export function SubstituteSheet({ visible, itemId: liveItemId, editingSubItemId 
                 membership. */}
             {existing.length > 0 && (
               <View style={styles.recordedSection}>
-                <Text style={styles.label}>ALREADY RECORDED</Text>
+                <Text style={styles.label}>Already recorded</Text>
                 {existing.map(sub => {
                   const meta = describeSubstituteLink(sub, probablyHaveReason(sub.item, new Date(), itemProducts));
                   return (
@@ -801,7 +802,7 @@ export function SubstituteSheet({ visible, itemId: liveItemId, editingSubItemId 
               <View style={styles.suggestedSection}>
                 {suggested.length > 0 ? (
                   <>
-                    <Text style={styles.label}>SUGGESTED</Text>
+                    <Text style={styles.label}>Suggested</Text>
                     {suggested.map(s => {
                       const resolvedKey = groceryNameKey(s.name) || s.name.toLowerCase();
                       const resolved = items.find(it => it.nameKey === resolvedKey);
@@ -992,13 +993,10 @@ function makeStyles(colors: Colors) {
     pickedName: { color: colors.text, fontSize: font.md, fontWeight: fontWeight.medium },
     pickedMeta: { color: colors.textTertiary, fontSize: font.xs, marginTop: spacing.xxs },
     label: {
-      color: colors.textSecondary,
-      fontSize: font.xs,
-      fontWeight: fontWeight.semibold,
-      letterSpacing: 0.8,
-      marginTop: spacing.lg,
-      marginBottom: spacing.sm,
-    },
+    ...fieldLabel(colors),
+    marginTop: spacing.lg,
+    marginBottom: spacing.sm,
+  },
     input: {
       backgroundColor: colors.bgSecondary,
       borderRadius: radius.md,

@@ -4,6 +4,9 @@ import { useColors } from '../theme/ThemeContext';
 import { useFocusedRouteStore } from '../store/useFocusedRouteStore';
 import { columnCapFor } from '../utils/columnCap';
 import { useWidePrefs } from '../hooks/useWidePrefs';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { sidebarWidthFor } from '../utils/frameWidth';
+import { headerBandHeight, useHeaderBandStore } from '../store/useHeaderBandStore';
 
 /**
  * Draws its children in one centered column, usually no wider than
@@ -33,12 +36,27 @@ export function AppFrame({ children, followRoute = false }: { children: React.Re
   const maxWidth = columnCapFor(width, route, widePrefs);
   return (
     <View style={[styles.window, { backgroundColor: colors.bg }]}>
+      {followRoute && width - sidebarWidthFor(width, widePrefs) > maxWidth && <HeaderBand route={route} />}
       <View style={[styles.column, { maxWidth }]}>{children}</View>
     </View>
   );
 }
 
+/**
+ * The header's color either side of the column, as far down as the header of the
+ * screen in it goes (`useHeaderBandStore`). Its own component so that measuring a
+ * header re-renders this and not the app.
+ */
+function HeaderBand({ route }: { route: string | null }) {
+  const colors = useColors();
+  const insets = useSafeAreaInsets();
+  const height = useHeaderBandStore(s => headerBandHeight(s.fields, route));
+  if (height === 0) return null;
+  return <View pointerEvents="none" style={[styles.band, { height: insets.top + height, backgroundColor: colors.header }]} />;
+}
+
 const styles = StyleSheet.create({
   window: { flex: 1, alignItems: 'center' },
   column: { flex: 1, width: '100%' },
+  band: { position: 'absolute', top: 0, left: 0, right: 0 },
 });

@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useDeferredValue, useEffect, useMemo } from 'react';
 import { Appearance, useColorScheme } from 'react-native';
-import { darkColors, nightColors, lightColors, getShadows, type Colors, type ThemeMode } from './index';
+import { darkColors, nightColors, lightColors, getShadows, headerColors, type Colors, type ThemeMode } from './index';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { AppFontProvider } from './AppFont';
 
@@ -56,6 +56,27 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       <AppFontProvider>{children}</AppFontProvider>
     </ThemeContext.Provider>
   );
+}
+
+/**
+ * Hands everything under it the header field's colors (`headerColors`), so what a
+ * screen puts in its header needs no styling of its own. Styles a screen makes
+ * from its own `useColors()` don't pass through here: use `useHeaderColors` for those.
+ */
+export function HeaderColors({ children }: { children: React.ReactNode }) {
+  const theme = useContext(ThemeContext);
+  const value = useMemo(() => ({ ...theme, colors: headerColors(theme.colors) }), [theme]);
+  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
+}
+
+/**
+ * The header field's palette, for elements a screen makes itself and hands to its
+ * header (`DetailHeader`'s `actions` and `leading`), which are built outside
+ * `HeaderColors`.
+ */
+export function useHeaderColors(): Colors {
+  const { colors } = useContext(ThemeContext);
+  return useMemo(() => headerColors(colors), [colors]);
 }
 
 export function useColors(): Colors {

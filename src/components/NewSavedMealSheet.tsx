@@ -11,6 +11,7 @@ import { TextField } from './TextField';
 import { useKeyboardInsetScroll } from '../hooks/useKeyboardInsetScroll';
 import { useColors } from '../theme/ThemeContext';
 import { border, font, fontWeight, iconSize, radius, spacing, interaction, type Colors } from '../theme';
+import { fieldLabel } from '../theme/textStyles';
 import { savedMealCalories } from '../utils/foodLog';
 import { haptics } from '../utils/haptics';
 import { confirmDiscard } from '../utils/confirmDiscard';
@@ -94,7 +95,7 @@ export function NewSavedMealSheet({ visible, slot, at, onSave, onClose }: Props)
           keyboardShouldPersistTaps="handled"
           {...keyboardScroll.props}
         >
-          <Text style={styles.fieldLabel}>NAME</Text>
+          <Text style={styles.fieldLabel}>Name</Text>
           <TextField
             style={styles.input}
             value={name}
@@ -105,7 +106,7 @@ export function NewSavedMealSheet({ visible, slot, at, onSave, onClose }: Props)
             accessibilityLabel="Meal name"
           />
 
-          <Text style={[styles.fieldLabel, styles.foodsLabel]}>FOODS</Text>
+          <Text style={[styles.fieldLabel, styles.foodsLabel]}>Foods</Text>
           {items.length === 0 ? (
             <Text style={styles.empty}>Add the foods that make up this meal. Nothing is logged until the meal is used.</Text>
           ) : (
@@ -171,13 +172,7 @@ function makeStyles(colors: Colors) {
   return StyleSheet.create({
     root: { flex: 1, backgroundColor: colors.bg },
     body: { padding: spacing.md, paddingBottom: spacing.xl },
-    fieldLabel: {
-      color: colors.textSecondary,
-      fontSize: font.xs,
-      fontWeight: fontWeight.semibold,
-      letterSpacing: 0.8,
-      marginBottom: spacing.sm,
-    },
+    fieldLabel: { ...fieldLabel(colors), marginBottom: spacing.sm },
     foodsLabel: { marginTop: spacing.md },
     input: {
       color: colors.text,

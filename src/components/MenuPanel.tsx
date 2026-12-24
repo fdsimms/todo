@@ -728,7 +728,7 @@ function rowStyle(compact: boolean, active: boolean, colors: ReturnType<typeof u
     compact && styles.itemCompact,
     // A drawer row is lit with a tint; the sidebar's with the card surface, which
     // is opaque like every selected row in a list.
-    active && { backgroundColor: compact ? colors.bgSecondary : colors.accent + '18' },
+    active && { backgroundColor: compact ? colors.bgSecondary : colors.accentTint + '18' },
   ];
 }
 
@@ -737,7 +737,7 @@ function iconWrapStyle(compact: boolean, active: boolean, colors: ReturnType<typ
     styles.iconWrap,
     compact
       ? styles.iconWrapCompact
-      : { backgroundColor: active ? colors.accent + '22' : colors.bgTertiary },
+      : { backgroundColor: active ? colors.accentTint + '22' : colors.bgTertiary },
   ];
 }
 
@@ -901,12 +901,7 @@ const styles = StyleSheet.create({
     paddingTop: spacing.xs,
     paddingBottom: spacing.smd,
   },
-  recentLabel: {
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    textTransform: 'uppercase',
-    letterSpacing: 0.8,
-  },
+  recentLabel: { fontSize: font.xs, fontWeight: fontWeight.semibold },
   hiddenToggle: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -915,12 +910,7 @@ const styles = StyleSheet.create({
     paddingTop: spacing.md,
     paddingBottom: spacing.sm,
   },
-  hiddenToggleLabel: {
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
-  },
+  hiddenToggleLabel: { fontSize: font.xs, fontWeight: fontWeight.semibold },
   hiddenToggleAction: {
     fontSize: font.sm,
     fontWeight: fontWeight.semibold,
@@ -933,8 +923,6 @@ const styles = StyleSheet.create({
   resultsCaption: {
     fontSize: font.xs,
     fontWeight: fontWeight.semibold,
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
     paddingHorizontal: spacing.sm,
     paddingTop: spacing.md,
     paddingBottom: spacing.xs,

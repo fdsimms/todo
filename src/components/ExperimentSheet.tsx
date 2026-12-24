@@ -18,7 +18,8 @@ import { PillGroup } from './PillGroup';
 import { FieldError } from './FieldError';
 import { InlineAction } from './InlineAction';
 import { useColors } from '../theme/ThemeContext';
-import { spacing, radius, font, fontWeight, interaction, type Colors } from '../theme';
+import { spacing, radius, font, interaction, type Colors } from '../theme';
+import { sheetHead } from '../theme/textStyles';
 import { useAfterSheetDismiss } from '../hooks/useAfterSheetDismiss';
 import { haptics } from '../utils/haptics';
 import { dayKeyOf, getLogicalToday } from '../utils/dateUtils';
@@ -303,7 +304,7 @@ export function ExperimentSheet({ visible, experiment, onClose }: Props) {
       />
       {nameRefused && <FieldError style={styles.error}>{refusal}</FieldError>}
 
-      <Text style={styles.groupLabel}>WHEN</Text>
+      <Text style={styles.groupLabel}>When</Text>
       <View style={styles.card}>
         {canPickWhen && (
           <View style={styles.lengths}>
@@ -370,7 +371,7 @@ export function ExperimentSheet({ visible, experiment, onClose }: Props) {
             : 'Compared with the same number of days just before it starts.'}
       </HelpText>
 
-      <Text style={styles.groupLabel}>SYMPTOMS TO WATCH</Text>
+      <Text style={styles.groupLabel}>Symptoms to watch</Text>
       <View style={[styles.card, styles.pillCard]}>
         <PillGroup
           options={symptomOptions}
@@ -389,7 +390,7 @@ export function ExperimentSheet({ visible, experiment, onClose }: Props) {
         symptoms are still shown, apart from these.
       </HelpText>
 
-      <Text style={styles.groupLabel}>PHOTOS</Text>
+      <Text style={styles.groupLabel}>Photos</Text>
       <View style={[styles.card, styles.pillCard]}>
         <PillGroup
           options={angleOptions}
@@ -413,7 +414,7 @@ export function ExperimentSheet({ visible, experiment, onClose }: Props) {
         included in backups.
       </HelpText>
 
-      <Text style={styles.groupLabel}>WHAT YOU EXPECT</Text>
+      <Text style={styles.groupLabel}>What you expect</Text>
       <TextField
         style={styles.textInput}
         value={note}
@@ -450,10 +451,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     marginBottom: spacing.md,
   },
   groupLabel: {
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    color: colors.textSecondary,
-    letterSpacing: 0.8,
+    ...sheetHead(colors),
     marginTop: spacing.sm,
     marginBottom: spacing.sm,
   },

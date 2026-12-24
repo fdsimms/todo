@@ -10,13 +10,12 @@ import { useSettingsStore } from '../store/useSettingsStore';
 import { useRecipeStore } from '../store/useRecipeStore';
 import { useFocusStore } from '../store/useFocusStore';
 import { useBulkBarPresenceStore } from '../store/useBulkBarPresenceStore';
-import { useFabPresenceStore } from '../store/useFabPresenceStore';
 import { useFloatingBarStore } from '../store/useFloatingBarStore';
 import { useTheme } from '../theme/ThemeContext';
 import { spacing, radius, font, fontWeight, border, iconSize, interaction, type Colors } from '../theme';
 import { useBottomBarHeight } from '../hooks/useBottomBarHeight';
 import { useRestTimer } from '../hooks/useRestTimer';
-import { FAB_SIZE, useFabBottom } from './Fab';
+import { FAB_SIZE, useFabBesideBars, useFabBottom } from './Fab';
 import { isCookTimerRunning } from '../utils/recipeTimer';
 import { isStepTimerReady, isStepTimerRunning, stepTimerOverSeconds, stepTimerRemaining } from '../utils/stepTimers';
 import { formatStopwatch } from '../utils/effort';
@@ -54,7 +53,7 @@ export function WorkoutBar() {
   const kitchenEnabled = useSettingsStore(s => s.kitchenEnabled);
   const cooking = cookTimerRunning && kitchenEnabled;
   const focusing = useFocusStore(s => !!s.session);
-  const fabShown = useFabPresenceStore(s => s.count > 0);
+  const fabShown = useFabBesideBars();
   const fabHand = useSettingsStore(s => s.fabHand);
   const shown = enabled && !!live && !modeOpen && !bulkSelecting;
 

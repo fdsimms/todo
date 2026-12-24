@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { useColors } from '../theme/ThemeContext';
 import { spacing, radius, font, fontWeight, border, interaction, type Colors } from '../theme';
+import { fieldLabel } from '../theme/textStyles';
 import { useFilterField } from '../hooks/useFilterField';
 import { displayNameOf } from '../store/usePersonStore';
 import { eventPeopleChoices } from '../utils/eventPeople';
@@ -85,14 +86,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   hint: { color: colors.textSecondary, fontSize: font.xs, marginBottom: spacing.sm },
   pillRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, marginBottom: spacing.smd },
   field: { marginBottom: spacing.md },
-  label: {
-    color: colors.textSecondary,
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    textTransform: 'uppercase',
-    letterSpacing: 0.8,
-    marginBottom: spacing.xsm,
-  },
+  label: { ...fieldLabel(colors), marginBottom: spacing.xsm },
   pill: {
     paddingHorizontal: spacing.smd,
     paddingVertical: spacing.xsm,

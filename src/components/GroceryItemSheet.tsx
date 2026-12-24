@@ -40,6 +40,7 @@ import {
   interaction,
   type Colors,
 } from '../theme';
+import { fieldLabel } from '../theme/textStyles';
 import { useGroceryStore } from '../store/useGroceryStore';
 import { useRecipeStore } from '../store/useRecipeStore';
 import { recipesUsingIngredient } from '../utils/recipeComponents';
@@ -1451,7 +1452,7 @@ function GroceryItemSheetBody({
             {item.productStrict && !!wantedProduct && (
               <View style={styles.brandAtBlock}>
                 <Text style={styles.label}>
-                  {`Doesn’t have ${wantedProduct}`.toUpperCase()}
+                  {`Doesn’t have ${wantedProduct}`}
                 </Text>
                 <PillGroup options={productNegativeOptions} noun="store" />
                 {/* The rule that makes the whole feature safe, said where
@@ -1980,7 +1981,7 @@ function GroceryItemSheetBody({
 
           {nameVisible && (
           <>
-          <Text style={styles.label}>NAME</Text>
+          <Text style={styles.label}>Name</Text>
           <TextField
             style={[styles.input, !!nameError && styles.inputError]}
             value={name}
@@ -2141,7 +2142,7 @@ function GroceryItemSheetBody({
 
           {quantityVisible && (
           <>
-          <Text style={styles.label}>QUANTITY</Text>
+          <Text style={styles.label}>Quantity</Text>
           <TextField
             ref={quantityInputRef}
             style={styles.input}
@@ -2172,7 +2173,7 @@ function GroceryItemSheetBody({
               third grey caption under the field is what the note below is
               already guarding against. With no linked stores there's nothing to
               choose between, so the row doesn't render at all. */}
-          <Text style={styles.label}>{linkedShops.length > 0 ? 'LAST PRICE AT' : 'LAST PRICE'}</Text>
+          <Text style={styles.label}>{linkedShops.length > 0 ? 'Last price at' : 'Last price'}</Text>
           {linkedShops.length > 0 && (
             <View style={styles.priceTargets}>
               <PillGroup options={priceTargetOptions} noun="store" surface="page" />
@@ -2245,7 +2246,7 @@ function GroceryItemSheetBody({
 
           {noteVisible && (
           <>
-          <Text style={styles.label}>NOTE</Text>
+          <Text style={styles.label}>Note</Text>
           <TextField
             ref={noteInputRef}
             style={styles.input}
@@ -2565,13 +2566,10 @@ function makeStyles(colors: Colors) {
     fieldSearch: { marginBottom: spacing.md },
     searchEmpty: { color: colors.textTertiary, fontSize: font.sm, marginBottom: spacing.md },
     label: {
-      fontSize: font.xs,
-      fontWeight: fontWeight.semibold,
-      color: colors.textSecondary,
-      letterSpacing: 0.8,
-      marginTop: spacing.md,
-      marginBottom: spacing.xs,
-    },
+    ...fieldLabel(colors),
+    marginTop: spacing.md,
+    marginBottom: spacing.xs,
+  },
     input: {
       backgroundColor: colors.bgSecondary,
       borderRadius: radius.md,

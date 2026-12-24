@@ -1,4 +1,4 @@
-// The shopping list itself, grouped by aisle. One component of ~840 lines, so
+// The shopping list itself, grouped by aisle. One big component, so
 // grep a landmark rather than reading it start to finish:
 //
 //   ==== <name> ====        the section banners through the logic half
@@ -9,8 +9,6 @@
 import React, { useMemo, useRef, useState, useCallback, useEffect } from 'react';
 import {
   View,
-  Text,
-  TouchableOpacity,
   StyleSheet,
   type GestureResponderEvent,
 } from 'react-native';
@@ -18,7 +16,8 @@ import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
 import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useShallow } from 'zustand/react/shallow';
-import { ScreenHeader, type ScreenHeaderAction } from '../components/ScreenHeader';
+import { ActionMenu, type ActionMenuAction } from '../components/ActionMenu';
+import { HeaderFact, ScreenHeader, type ScreenHeaderAction } from '../components/ScreenHeader';
 import { PIN_ICON } from '../components/PinIcon';
 import { GroceryGroupMenu } from '../components/GroceryGroupMenu';
 import type { CardAnchor } from '../components/CardSheet';
@@ -29,7 +28,7 @@ import { useStableCallback } from '../hooks/useStableCallback';
 import { TipHost } from '../components/TipHost';
 import { EmptyState } from '../components/EmptyState';
 import { GroceryAddSheet } from '../components/GroceryAddSheet';
-import { FabMenu, FAB_SIZE, type FabDragHandlers, type FabMenuItem, useFabBottom } from '../components/Fab';
+import { FabMenu, type FabDragHandlers, type FabMenuItem, useFloatBottom, useFabClearance } from '../components/Fab';
 import {
   FabDropZone,
   FabDropZoneProvider,
@@ -99,7 +98,7 @@ import { buildGrocerySections, buildGroceryRecipeSections } from '../utils/groce
 import { buildGroceryStoreSections, linksForItem, shopWalkOrder } from '../utils/groceryShops';
 import { resolveGroceryDrop, groceryDragRange, placeNewGroceryItems } from '../utils/groceryReorder';
 import { useColors } from '../theme/ThemeContext';
-import { spacing, font, fontWeight, radius, iconSize, interaction, type Colors } from '../theme';
+import { spacing, radius, type Colors } from '../theme';
 import { haptics } from '../utils/haptics';
 import { generateId } from '../utils/id';
 import { confirmDelete } from '../utils/confirmDelete';
@@ -114,8 +113,7 @@ import { SheetFlow } from '../components/SheetFlow';
 import { TwoPane } from '../components/TwoPane';
 import { useTwoPane } from '../hooks/useTwoPane';
 import { BUTTON_LABEL } from '../copy/shared';
-import { RotatingChevron } from '../components/RotatingChevron';
-import { AnimatedNumber } from '../components/AnimatedNumber';
+import { SectionHeading } from '../components/SectionHeading';
 
 /** The collapse and scroll key of one store's section in the store lens. */
 const storeSectionKey = (shopId: string | null) => `store:${shopId ?? 'none'}`;
@@ -207,7 +205,8 @@ export function GroceryScreen() {
   // On a window with room for two panes (`twoPaneFor`) the item sheet opens
   // beside the list, drawn in place, instead of as a sheet over it.
   const twoPane = useTwoPane();
-  const fabBottom = useFabBottom();
+  const floatBottom = useFloatBottom();
+  const fabClearance = useFabClearance();
   const tabBarHeight = useBottomTabBarHeight();
   const colors = useColors();
   const pullSearch = usePullToSearch();
@@ -322,6 +321,9 @@ export function GroceryScreen() {
   const [addOpen, setAddOpen] = useState(false);
   const [catalogOpen, setCatalogOpen] = useState(false);
   const [aislesOpen, setAislesOpen] = useState(false);
+  // The header's "…": sending the list somewhere, and this screen's settings.
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [moreAnchor, setMoreAnchor] = useState<CardAnchor | null>(null);
   const [groupMenuOpen, setGroupMenuOpen] = useState(false);
   const [groupMenuAnchor, setGroupMenuAnchor] = useState<CardAnchor | null>(null);
   const [tidyOpen, setTidyOpen] = useState(false);
@@ -1586,26 +1588,14 @@ export function GroceryScreen() {
       disabled: selectionMode,
       accessibilityLabel: 'Browse your grocery catalog',
     });
-    list.push({
-      icon: copied ? 'checkmark' : 'copy-outline',
-      onPress: () => copy(buildCopyText()),
-      disabled: selectionMode || !hasRowsToSend,
-      accessibilityLabel: 'Copy the list as plain text',
-    });
-    list.push({
-      icon: 'share-outline',
-      onPress: handleShare,
-      disabled: selectionMode || !hasRowsToSend,
-      accessibilityLabel: 'Share the list',
-    });
-    // Finishing the shop is deliberately not here. It was the sixth icon in
+    // Finishing the shop is deliberately not here. It used to be an icon in
     // this row, badged with the cart count, and it's the one action every shop
     // ends in — a small target behind a non-obvious glyph is the wrong home
     // for that. It lives on whichever card is above the list instead:
     // `ActiveTripBanner` during a trip, `StartTripPrompt` when rows have been
     // ticked without one. Both put it where the cart count already is.
     return list;
-  }, [selectionMode, handleShare, hasRowsToSend, copied, copy, buildCopyText, listCount, lens, filterOn, pinnedOnly, pinnedIds, colors.orangeFill]);
+  }, [selectionMode, listCount, lens, filterOn, pinnedOnly, pinnedIds, colors.orangeFill]);
 
   // Bottom-up: "Add an item" ends up closest to the button. The recipe entry
   // no longer needs a key by itself — a saved recipe imports nothing over the
@@ -1671,22 +1661,12 @@ export function GroceryScreen() {
         const label = row.type === 'aisle' ? row.aisle : row.label;
         const collapsed = collapsedGroups.has(row.key);
         return withZone(
-          <TouchableOpacity
-            style={styles.groupSectionHeader}
-            activeOpacity={interaction.activeOpacity}
+          <SectionHeading
+            title={label}
+            count={collapsed ? row.count : undefined}
+            collapsed={collapsed}
             onPress={() => toggleGroupCollapsed(row.key)}
-            accessibilityRole="button"
-            accessibilityState={{ expanded: !collapsed }}
-            accessibilityLabel={`${collapsed ? 'Expand' : 'Collapse'} ${label}`}
-          >
-            <View style={styles.groupSectionHeaderLeft}>
-              <Text style={styles.sectionTitle}>
-                {label}
-                {collapsed ? ` (${row.count})` : ''}
-              </Text>
-              <RotatingChevron open={!collapsed} size={iconSize.sm} color={colors.textTertiary} />
-            </View>
-          </TouchableOpacity>
+          />
         );
       }
       if (row.type === 'unavailableHeader') {
@@ -1698,59 +1678,39 @@ export function GroceryScreen() {
         const collapsed = collapsedGroups.has(row.key);
         const label = `Not at ${row.shopName}`;
         return withZone(
-          <TouchableOpacity
-            style={styles.groupSectionHeader}
-            activeOpacity={interaction.activeOpacity}
-            onPress={() => toggleGroupCollapsed(row.key)}
-            accessibilityRole="button"
-            accessibilityState={{ expanded: !collapsed }}
-            accessibilityLabel={`${collapsed ? 'Expand' : 'Collapse'} ${label}`}
-          >
-            <View style={styles.groupSectionHeaderLeft}>
-              <Text style={styles.sectionTitle}>{label} ({row.count})</Text>
-              <RotatingChevron open={!collapsed} size={iconSize.sm} color={colors.textTertiary} />
-            </View>
-          </TouchableOpacity>
+          <SectionHeading title={label} count={row.count} collapsed={collapsed} onPress={() => toggleGroupCollapsed(row.key)} />
         );
       }
       if (row.type === 'skippedHeader') {
         // Rows acknowledged as not here, kept one tap away rather than gone: the
         // store may still turn out to have one, and it is still on the list.
         return withZone(
-          <TouchableOpacity
-            style={styles.cartHeader}
-            activeOpacity={interaction.activeOpacity}
+          <SectionHeading
+            title="Skipped"
+            count={row.count}
+            collapsed={!skippedOpen}
             onPress={() => {
               haptics.tap();
               animateLayout();
               setSkippedOpen(o => !o);
             }}
-            accessibilityRole="button"
-            accessibilityState={{ expanded: skippedOpen }}
             accessibilityLabel={`Skipped, ${row.count} ${row.count === 1 ? 'item' : 'items'}`}
-          >
-            <AnimatedNumber text={`Skipped (${row.count})`} value={row.count} style={styles.sectionTitle} />
-            <RotatingChevron open={skippedOpen} size={iconSize.sm} color={colors.textTertiary} />
-          </TouchableOpacity>
+          />
         );
       }
       if (row.type === 'cartHeader') {
         return withZone(
-          <TouchableOpacity
-            style={styles.cartHeader}
-            activeOpacity={interaction.activeOpacity}
+          <SectionHeading
+            title="In cart"
+            count={row.count}
+            collapsed={!cartOpen}
             onPress={() => {
               haptics.tap();
               animateLayout();
               setCartOpen(o => !o);
             }}
-            accessibilityRole="button"
-            accessibilityState={{ expanded: cartOpen }}
             accessibilityLabel={`In cart, ${row.count} ${row.count === 1 ? 'item' : 'items'}`}
-          >
-            <AnimatedNumber text={`In cart (${row.count})`} value={row.count} style={styles.sectionTitle} />
-            <RotatingChevron open={cartOpen} size={iconSize.sm} color={colors.textTertiary} />
-          </TouchableOpacity>
+          />
         );
       }
       return withZone(
@@ -1864,44 +1824,31 @@ export function GroceryScreen() {
         // beside the title left it about 140pt.
         actionsBelow
         titleAccessibilityLabel={`${activeListName}. Switch shopping list`}
-        // The mode label goes in the overline rather than the subtitle, and
-        // that placement is load-bearing rather than taste: the subtitle is one
-        // reserved line, and "Away list. Purchases aren't recorded." wraps to
-        // two at 390pt — which makes the header a line taller on an away list
-        // than at home and shunts the hub pills down with it, the exact
-        // inconsistency ScreenHeader reserves both lines to prevent. The
-        // overline is already reserved and unused here, so this costs no
-        // height at all, and it keeps the counts on their own line.
-        //
-        // What being on one *means* is said where there's room to say it: the
+        // Two lines beside the buttons, whatever is in them, so an away list's
+        // header is no taller than home's and the tabs under it stay put. What
+        // being on one *means* is said where there's room to say it: the
         // switcher's hint, and the finish sheet's intro at the moment it
         // actually matters.
-        // On a home list the price estimate takes the overline, so the counts
-        // keep one line; on an away list the label has it, and the estimate
-        // stays with the counts.
-        overline={away ? 'Away list' : estimate ?? undefined}
-        subtitle={
-          listCount > 0
-            ? [
-                `${remaining} left`,
-                checkedCount > 0 ? `${checkedCount} in cart` : null,
-                // Absent until something on the list has ever been priced, so
-                // the header reads exactly as it did for anyone not using this.
-                away ? estimate : null,
-              ]
-                .filter(Boolean)
-                .join(' · ')
-            : undefined
+        overline={away ? 'Away list' : listCount > 0 ? `${remaining} left` : undefined}
+        overlineExtra={
+          <>
+            {away && listCount > 0 && <HeaderFact text={`${remaining} left`} />}
+            {checkedCount > 0 && <HeaderFact text={`${checkedCount} in cart`} />}
+          </>
         }
-        // Changes on every check-off, so the counts roll rather than jump.
-        subtitleRolls
+        // Absent until something on the list has ever been priced, so the
+        // header reads exactly as it did for anyone not using this.
+        subtitle={estimate ?? undefined}
         actions={[...actions, {
-          icon: 'settings-outline',
-          onPress: (e: GestureResponderEvent) =>
-            screenSettings.open({ x: e.nativeEvent.pageX, y: e.nativeEvent.pageY }),
-          active: screenSettings.sheet.visible,
+          // A check for a moment after Copy, which otherwise has nothing to show for itself.
+          icon: copied ? 'checkmark' : 'ellipsis-horizontal',
+          onPress: (e: GestureResponderEvent) => {
+            haptics.tap();
+            setMoreAnchor({ x: e.nativeEvent.pageX, y: e.nativeEvent.pageY });
+            setMoreOpen(true);
+          },
           disabled: selectionMode,
-          accessibilityLabel: 'Grocery settings',
+          accessibilityLabel: 'More options',
         }]}
       />
       <HubPills hub="kitchen" active="Groceries" />
@@ -1954,7 +1901,7 @@ export function GroceryScreen() {
         scrollEnabled={!painting}
         scrollControlRef={scrollControl}
         rowScrollerRef={rowScroller}
-        scrollToTop={{ bottom: fabBottom }}
+        scrollToTop={{ bottom: floatBottom }}
         // dragTick, not tap: a fast drag crosses several rows between frames
         // and unthrottled ticks run together into one long buzz. The lift
         // itself is fired by ReorderableList.
@@ -2016,7 +1963,7 @@ export function GroceryScreen() {
                 />
               </View>
             )}
-            <View style={{ height: tabBarHeight + FAB_SIZE + spacing.xl }} />
+            <View style={{ height: tabBarHeight + fabClearance }} />
           </View>
           )
         }
@@ -2096,6 +2043,19 @@ export function GroceryScreen() {
       <LazySheet open={catalogOpen}>
         <GroceryCatalogSheet visible={catalogOpen} onClose={() => setCatalogOpen(false)} />
       </LazySheet>
+      <ActionMenu
+        visible={moreOpen}
+        title={activeListName}
+        actions={[
+          ...(hasRowsToSend ? [
+            { key: 'copy', label: 'Copy the list as text', icon: 'copy-outline', onPress: () => copy(buildCopyText()) },
+            { key: 'share', label: 'Share the list', icon: 'share-outline', onPress: handleShare },
+          ] as ActionMenuAction[] : []),
+          { key: 'settings', label: 'Grocery settings', icon: 'settings-outline', onPress: () => screenSettings.open(moreAnchor) },
+        ]}
+        anchor={moreAnchor}
+        onClose={() => setMoreOpen(false)}
+      />
       <LazySheet open={groupMenuOpen}>
         <GroceryGroupMenu
           visible={groupMenuOpen}
@@ -2278,33 +2238,8 @@ function makeStyles(colors: Colors) {
       marginHorizontal: spacing.md,
       marginVertical: spacing.xxs,
       borderRadius: radius.md,
-      backgroundColor: colors.bgSecondary,
+      backgroundColor: colors.bgTertiary,
       opacity: 0.55,
-    },
-    sectionHeader: {
-      paddingHorizontal: spacing.md + spacing.xs,
-      paddingTop: spacing.md,
-      paddingBottom: spacing.xs,
-    },
-    groupSectionHeader: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      paddingHorizontal: spacing.md + spacing.xs,
-      paddingTop: spacing.md,
-      paddingBottom: spacing.xs,
-    },
-    groupSectionHeaderLeft: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: spacing.xsm,
-    },
-    cartHeader: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingHorizontal: spacing.md + spacing.xs,
-      paddingTop: spacing.lg,
-      paddingBottom: spacing.xs,
     },
     clearWrap: {
       alignItems: 'center',
@@ -2314,12 +2249,5 @@ function makeStyles(colors: Colors) {
     // on the screen's root colors.bg rather than a card, where the default
     // neutral tint (bgTertiary) is nearly indistinguishable from it.
     clearButton: { backgroundColor: colors.bgSecondary },
-    sectionTitle: {
-      fontSize: font.xs,
-      fontWeight: fontWeight.semibold,
-      color: colors.textSecondary,
-      letterSpacing: 0.8,
-      textTransform: 'uppercase',
-    },
   });
 }

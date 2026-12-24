@@ -865,7 +865,7 @@ which rows you don't usually get here.
   finish a shop nobody had started a trip for. A small target behind a non-obvious glyph is the
   wrong home for the action every shop ends in, so the card above the list carries it instead: the
   banner during a trip, `StartTripPrompt` outside one, both drawing the same filled
-  `Finish · N in cart` on the same first-ticked-row rule. **This still infers nothing** — a tick is
+  `Finish with N in cart` on the same first-ticked-row rule. **This still infers nothing** — a tick is
   not a trip, no store is assumed, and no row gets marked up; the card only stops pretending the
   cart is empty, and keeps offering "Start shopping" above the Finish button for anyone who does
   want the store known. With no suggestable stores on file it is the Finish button alone, which is

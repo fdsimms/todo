@@ -52,7 +52,7 @@ export function NutrientTaskBar({ task, streak, streakColor, done }: Props) {
       <View style={styles.line}>
         <Text style={styles.name} numberOfLines={1}>{line.name}</Text>
         {done ? (
-          <Ionicons name="checkmark-circle" size={iconSize.sm} color={colors.done} />
+          <Ionicons name="checkmark-circle" size={iconSize.sm} color={colors.doneMark} />
         ) : streak !== null ? (
           <View style={styles.streak}>
             <Ionicons name={streak > 0 ? 'flame' : 'flame-outline'} size={iconSize.xs} color={streak > 0 ? streakColor : colors.textSecondary} />

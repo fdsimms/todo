@@ -21,7 +21,7 @@ import { useNavigation, useRoute, type RouteProp } from '@react-navigation/nativ
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useTemplateStore } from '../store/useTemplateStore';
 import { EmptyState } from '../components/EmptyState';
-import { Fab, FAB_SIZE, useFabBottom, type FabDragHandlers } from '../components/Fab';
+import { Fab, FAB_SIZE, useFabBottom, type FabDragHandlers, useFloatBottom } from '../components/Fab';
 import {
   FabDropZone,
   FabDropZoneProvider,
@@ -52,8 +52,9 @@ import { useSettingsStore } from '../store/useSettingsStore';
 import { useCategoryStore } from '../store/useCategoryStore';
 import { useTaskStore } from '../store/useTaskStore';
 import { useShallow } from 'zustand/react/shallow';
-import { useColors } from '../theme/ThemeContext';
+import { useColors, useHeaderColors } from '../theme/ThemeContext';
 import { spacing, font, radius, iconSize, interaction, flattenOverlay, type Colors } from '../theme';
+import { rowMeta, rowTitle, sectionHead } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { confirmDelete } from '../utils/confirmDelete';
 import { animateLayout } from '../utils/layoutAnimation';
@@ -100,10 +101,12 @@ export function TemplateDetailScreen() {
   // ==== environment ====
   const insets = useSafeAreaInsets();
   const fabBottom = useFabBottom();
+  const floatBottom = useFloatBottom();
   const navigation = useNavigation();
   const route = useRoute<RouteProp<RootStackParamList, 'TemplateDetail'>>();
   const { templateId } = route.params;
   const colors = useColors();
+  const onField = useHeaderColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
 
   // ==== store reads ====
@@ -391,15 +394,10 @@ export function TemplateDetailScreen() {
     liveConditions(item.conditions, template?.questions ?? []).map(describeConditionAnswers);
 
   return (
-    <View style={[styles.detailRoot, { paddingTop: insets.top + spacing.md }]}>
+    <View style={[styles.detailRoot, { paddingTop: insets.top }]}>
       <DetailHeader
         title={template?.name ?? ''}
         onBack={onClose}
-        leading={
-          <View style={[styles.tplIconSm, { backgroundColor: colors.accentSubtle }]}>
-            <Ionicons name="copy" size={14} color={colors.accent} />
-          </View>
-        }
         actions={
         <View style={styles.detailHeaderActions}>
           <HoverTouchable
@@ -411,7 +409,7 @@ export function TemplateDetailScreen() {
             accessibilityLabel="Template settings"
             accessibilityHint="Rename, categorize, or delete this template"
           >
-            <Ionicons name="ellipsis-horizontal" size={22} color={colors.textSecondary} />
+            <Ionicons name="ellipsis-horizontal" size={22} color={onField.text} />
           </HoverTouchable>
           {!!anthropicApiKey && (
             <HoverTouchable
@@ -421,7 +419,7 @@ export function TemplateDetailScreen() {
               accessibilityRole="button"
               accessibilityLabel="Suggest tasks with AI"
             >
-              <Ionicons name="sparkles-outline" size={22} color={colors.purple} />
+              <Ionicons name="sparkles-outline" size={22} color={onField.text} />
             </HoverTouchable>
           )}
           <HoverTouchable
@@ -440,7 +438,7 @@ export function TemplateDetailScreen() {
             <Ionicons
               name="chevron-down-circle-outline"
               size={24}
-              color={template && template.items.length > 0 ? colors.accent : colors.textTertiary}
+              color={template && template.items.length > 0 ? onField.text : onField.textTertiary}
             />
           </HoverTouchable>
         </View>
@@ -468,7 +466,7 @@ export function TemplateDetailScreen() {
           if (!templateId) return;
           reorderItems(templateId, data.map(i => i.id));
         }}
-        scrollToTop={{ bottom: fabBottom }}
+        scrollToTop={{ bottom: floatBottom }}
         contentContainerStyle={
           (template?.items.length ?? 0) === 0
             ? styles.emptyContainer
@@ -933,13 +931,6 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     alignItems: 'center',
     gap: spacing.md,
   },
-  tplIconSm: {
-    width: 28,
-    height: 28,
-    borderRadius: 6,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   list: {
     paddingTop: spacing.sm,
   },
@@ -952,18 +943,14 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   listWithBulkBar: {
     paddingBottom: 200,
   },
-  // The inset-grouped card: margins and the corner radius that clips the
-  // swipe panel. The row inside is flush to it.
+  // Clips the swipe panel. The row inside is flush to it.
   itemCard: {
-    marginHorizontal: spacing.md,
-    marginVertical: spacing.xxs,
-    borderRadius: radius.md,
     overflow: 'hidden',
   },
   itemRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.bgSecondary,
+    backgroundColor: colors.bg,
     paddingHorizontal: spacing.md,
     paddingVertical: 10,
     gap: spacing.sm,
@@ -976,24 +963,18 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   // fill lets the swipe panel or the rows under a drag show through. See the
   // `flattenOverlay` note in CLAUDE.md.
   itemRowBroken: {
-    backgroundColor: flattenOverlay(colors.warningBg, colors.bgSecondary),
+    backgroundColor: flattenOverlay(colors.warningBg, colors.bg),
   },
   itemInfo: {
     flex: 1,
     gap: spacing.xxs,
   },
-  itemTitle: {
-    color: colors.text,
-    fontSize: font.md,
-  },
+  itemTitle: { ...rowTitle(colors) },
   itemTitleBroken: {
     color: colors.warningText,
     fontWeight: '600',
   },
-  itemHintText: {
-    color: colors.textTertiary,
-    fontSize: font.xs,
-  },
+  itemHintText: { ...rowMeta(colors) },
   itemHintBroken: {
     color: colors.warningText,
     fontSize: font.xs,
@@ -1064,14 +1045,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     paddingTop: spacing.md,
     paddingBottom: spacing.xs,
   },
-  groupHeaderText: {
-    flex: 1,
-    color: colors.textSecondary,
-    fontSize: font.xs,
-    fontWeight: '700',
-    textTransform: 'uppercase',
-    letterSpacing: 0.8,
-  },
+  groupHeaderText: { ...sectionHead(colors), flex: 1 },
   groupHeaderCount: {
     color: colors.textTertiary,
     fontSize: font.xs,

@@ -10,6 +10,7 @@ import { useTaskStore } from '../store/useTaskStore';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { useColors } from '../theme/ThemeContext';
 import { spacing, radius, font, fontWeight, interaction, type Colors } from '../theme';
+import { sectionHead } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { dayKeyOf, dayKeyToDate, getCurrentDayStart } from '../utils/dateUtils';
 import { severityLabel } from '../utils/moodLog';
@@ -208,7 +209,7 @@ export function SymptomDetailScreen() {
         style={styles.scroll}
         contentContainerStyle={[styles.scrollContent, { paddingBottom: Math.max(insets.bottom + spacing.xl, scrollTop.clearance) }]}
       >
-        <Text style={styles.sectionTitle}>ABOUT THIS SYMPTOM</Text>
+        <Text style={styles.sectionTitle}>About this symptom</Text>
         <View style={styles.card}>
           {detail?.startedOn ? (
             <View accessible accessibilityLabel={`Started ${startedLabel}`}>
@@ -283,7 +284,7 @@ export function SymptomDetailScreen() {
           </View>
         </View>
 
-        <Text style={styles.sectionTitle}>THE LAST TWO WEEKS</Text>
+        <Text style={styles.sectionTitle}>The last two weeks</Text>
         <View style={styles.card}>
           <View>
             {/* Drawn before the bars so each bar sits on top of its line. */}
@@ -323,7 +324,7 @@ export function SymptomDetailScreen() {
             different scales, and a day with only a level is a gap here. */}
         {strip.some(day => day.rating !== null) && (
           <>
-            <Text style={styles.sectionTitle}>RATED 0 TO 10</Text>
+            <Text style={styles.sectionTitle}>Rated 0 to 10</Text>
             <View style={styles.card}>
               <View>
                 <ChartGuides
@@ -351,7 +352,7 @@ export function SymptomDetailScreen() {
           </>
         )}
 
-        <Text style={styles.sectionTitle}>HOW BAD IT GETS</Text>
+        <Text style={styles.sectionTitle}>How bad it gets</Text>
         <View style={styles.card}>
           {([3, 2, 1] as SymptomSeverity[]).map(severity => (
             <View
@@ -374,7 +375,7 @@ export function SymptomDetailScreen() {
 
         {contrast && (
           <>
-            <Text style={styles.sectionTitle}>MOOD ON THOSE DAYS</Text>
+            <Text style={styles.sectionTitle}>Mood on those days</Text>
             <View style={styles.card}>
               <View style={styles.splitRow}>
                 <View
@@ -404,7 +405,7 @@ export function SymptomDetailScreen() {
 
         {foodRows.length > 0 && (
           <>
-            <Text style={styles.sectionTitle}>BY WHAT YOU ATE</Text>
+            <Text style={styles.sectionTitle}>By what you ate</Text>
             <View style={styles.card}>
               {foodRows.map((row, i) => {
                 const name = foodNames.get(row.label) ?? row.label;
@@ -451,7 +452,7 @@ export function SymptomDetailScreen() {
         )}
 
         <Text style={styles.sectionTitle}>
-          {entries.length} {entries.length === 1 ? 'ENTRY' : 'ENTRIES'}
+          {entries.length} {entries.length === 1 ? 'entry' : 'entries'}
         </Text>
         {entries.map(log => (
           <MoodEntryRow
@@ -516,13 +517,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   },
   statValue: { fontSize: font.lg, fontWeight: fontWeight.bold, color: colors.text },
   statLabel: { fontSize: font.xs, color: colors.textSecondary, marginTop: spacing.xxs, textAlign: 'center' },
-  sectionTitle: {
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    color: colors.textSecondary,
-    letterSpacing: 0.8,
-    marginBottom: spacing.sm,
-  },
+  sectionTitle: { ...sectionHead(colors), marginBottom: spacing.sm },
   card: {
     backgroundColor: colors.bgSecondary,
     borderRadius: radius.md,

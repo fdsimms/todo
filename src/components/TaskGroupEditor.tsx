@@ -20,7 +20,8 @@ import { useProjectStore } from '../store/useProjectStore';
 import { categoryLabel } from '../utils/categoryLabel';
 import { useShallow } from 'zustand/react/shallow';
 import { useColors } from '../theme/ThemeContext';
-import { spacing, radius, font, fontWeight, iconSize, interaction, type Colors } from '../theme';
+import { spacing, radius, font, lineHeight, fontWeight, iconSize, interaction, type Colors } from '../theme';
+import { editorTitle, rowRun, sectionHead } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { animateLayout } from '../utils/layoutAnimation';
 import { stackMemberIdsAToZ } from '../utils/stackSort';
@@ -560,7 +561,6 @@ export function TaskGroupEditor({ visible, group: liveGroup, isNew, onClose, pro
       header={
         <SheetHeader
           bare
-          title={isNew ? `New ${sectionWord}` : `Edit ${sectionWord}`}
           left={<SheetHeaderButton label={BUTTON_LABEL.done} onPress={saveAndClose} />}
           right={
             <View style={styles.headerRight}>
@@ -878,14 +878,14 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   header: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    paddingHorizontal: spacing.lg, paddingVertical: spacing.md,
+    paddingHorizontal: spacing.md, paddingVertical: spacing.md,
     borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.separator,
   },
   headerRight: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   scroll: { flex: 1 },
   titleInput: {
-    color: colors.text, fontSize: font.xl, fontWeight: '500',
-    paddingHorizontal: spacing.md, paddingTop: spacing.lg, paddingBottom: spacing.md, minHeight: 60,
+    ...editorTitle(colors),
+    paddingHorizontal: spacing.md, paddingTop: spacing.sm, paddingBottom: spacing.sm, minHeight: 56,
   },
   notesInput: {
     color: colors.textSecondary, fontSize: font.md,
@@ -898,10 +898,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     // empty field looked wrong too. The minHeight above is what keeps the box
     // the size the lineHeight used to imply.
   },
-  sectionCard: {
-    marginHorizontal: spacing.md, marginBottom: spacing.lg,
-    backgroundColor: colors.bgSecondary, borderRadius: radius.md, overflow: 'hidden',
-  },
+  sectionCard: { ...rowRun(), marginBottom: spacing.lg },
   cardSection: { paddingHorizontal: spacing.md, paddingVertical: spacing.md },
   cardSep: { height: StyleSheet.hairlineWidth, backgroundColor: colors.separator },
   optionRow: {
@@ -909,12 +906,9 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     paddingHorizontal: spacing.md, paddingVertical: 14,
   },
   optionContent: { flex: 1 },
-  optionLabel: { color: colors.text, fontSize: font.md },
-  optionHint: { color: colors.textTertiary, fontSize: font.xs, marginTop: spacing.xxs },
-  sectionLabel: {
-    color: colors.textSecondary, fontSize: font.xs, fontWeight: fontWeight.bold,
-    textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: spacing.sm,
-  },
+  optionLabel: { color: colors.text, fontSize: font.lg },
+  optionHint: { color: colors.textSecondary, fontSize: font.sm, lineHeight: lineHeight.sm, marginTop: 1 },
+  sectionLabel: { ...sectionHead(colors), marginBottom: spacing.sm },
   pillRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
   pill: {
     paddingHorizontal: 14, paddingVertical: 8,

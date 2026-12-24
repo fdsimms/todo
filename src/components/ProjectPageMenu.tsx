@@ -10,6 +10,7 @@ import { discussProjectHint, discussWithClaude } from '../utils/discussWithClaud
 import { useAskClaudeReady } from '../hooks/useAskClaudeReady';
 import { useProjectActions } from '../hooks/useProjectActions';
 import { useProjectStore } from '../store/useProjectStore';
+import { navigateToTab } from '../navigation/navigationRef';
 import type { Project } from '../types';
 
 interface Props {
@@ -58,7 +59,7 @@ function MenuRow({ card, icon, label, hint, onPress, destructive, checked, acces
 
 /**
  * The project page's overflow ("...") menu: how the page is drawn (a list or a
- * board, `Project.boardView`), then the one-shot actions on the page itself:
+ * board, `Project.boardView`), its history, then the one-shot actions on the page itself:
  * finish, file away, reuse and delete are the same actions the editor's bottom
  * cards run, through `useProjectActions`.
  */
@@ -87,6 +88,13 @@ export function ProjectPageMenu({ visible, onClose, anchor, project }: Props) {
         label={board ? 'View as list' : 'View as board'}
         hint={board ? 'Shows the tasks as one list again' : 'A column for each section, with tasks dragged between them'}
         onPress={() => updateProject(project.id, { boardView: !board })}
+      />
+      <View style={styles.sep} />
+      <MenuRow card={card}
+        icon="time-outline"
+        label="History"
+        hint="Everything finished in this project, in the Logbook"
+        onPress={() => navigateToTab('Logbook', { projectId: project.id, openProjectHistory: Date.now() })}
       />
       <View style={styles.sep} />
       <MenuRow card={card}

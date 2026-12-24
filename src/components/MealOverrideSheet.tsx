@@ -8,6 +8,7 @@ import { TextField } from './TextField';
 import { useSheetSubject } from '../hooks/useSheetSubject';
 import { useColors } from '../theme/ThemeContext';
 import { spacing, radius, font, fontWeight, type Colors } from '../theme';
+import { fieldLabel } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import type { MealPlanEntry, Recipe, RecipeOverride } from '../types';
 import { entryResolution } from '../utils/recipeComponents';
@@ -128,7 +129,7 @@ export function MealOverrideSheet({ visible, entry: liveEntry, recipe: liveRecip
       </View>
 
       <View style={styles.body}>
-        <Text style={styles.fieldLabel}>WHAT TO CHANGE</Text>
+        <Text style={styles.fieldLabel}>What to change</Text>
         <PillGroup
           noun="ingredient"
           surface="card"
@@ -160,7 +161,7 @@ export function MealOverrideSheet({ visible, entry: liveEntry, recipe: liveRecip
 
             {mode === 'replace' && (
               <>
-                <Text style={[styles.fieldLabel, styles.fieldLabelSpaced]}>USE INSTEAD</Text>
+                <Text style={[styles.fieldLabel, styles.fieldLabelSpaced]}>Use instead</Text>
                 <TextField
                   style={styles.input}
                   value={text}
@@ -174,7 +175,7 @@ export function MealOverrideSheet({ visible, entry: liveEntry, recipe: liveRecip
               </>
             )}
 
-            <Text style={[styles.fieldLabel, styles.fieldLabelSpaced]}>NOTE</Text>
+            <Text style={[styles.fieldLabel, styles.fieldLabelSpaced]}>Note</Text>
             <TextField
               style={styles.input}
               value={note}
@@ -206,9 +207,9 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   headerTitle: { color: colors.text, fontSize: font.md, fontWeight: fontWeight.semibold },
   body: { padding: spacing.md },
   fieldLabel: {
-    color: colors.textSecondary, fontSize: font.xs, fontWeight: fontWeight.semibold,
-    textTransform: 'uppercase', letterSpacing: 0.8,
-    paddingHorizontal: spacing.xs, marginBottom: spacing.sm,
+    ...fieldLabel(colors),
+    paddingHorizontal: spacing.xs,
+    marginBottom: spacing.sm,
   },
   fieldLabelSpaced: { marginTop: spacing.lg },
   segmentWrap: { marginTop: spacing.lg },

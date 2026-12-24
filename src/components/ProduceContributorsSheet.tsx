@@ -6,6 +6,7 @@ import { SheetHeader } from './SheetHeader';
 import { SheetHeaderButton } from './SheetHeaderButton';
 import { useColors } from '../theme/ThemeContext';
 import { font, fontWeight, iconSize, interaction, radius, spacing, type Colors } from '../theme';
+import { sheetHead } from '../theme/textStyles';
 import type { FoodLogEntry } from '../types';
 import { foodLogEntryEdit } from '../utils/foodLog';
 import { haptics } from '../utils/haptics';
@@ -158,14 +159,10 @@ function makeStyles(colors: Colors) {
       marginBottom: spacing.sm,
     },
     sectionLabel: {
-      color: colors.textSecondary,
-      fontSize: font.xs,
-      fontWeight: fontWeight.semibold,
-      letterSpacing: 0.8,
-      textTransform: 'uppercase',
-      marginTop: spacing.sm,
-      marginBottom: spacing.sm,
-    },
+    ...sheetHead(colors),
+    marginTop: spacing.sm,
+    marginBottom: spacing.sm,
+  },
     row: {
       flexDirection: 'row',
       alignItems: 'center',

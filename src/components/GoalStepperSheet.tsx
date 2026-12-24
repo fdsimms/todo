@@ -72,7 +72,7 @@ export function GoalStepperSheet({ visible, onClose, name, heading, hint, saved,
         <View style={styles.headerRow}>
           <SheetHeaderButton label={BUTTON_LABEL.cancel} role="cancel" onPress={() => dismiss()} minWidth={56} />
           <Text style={styles.heading}>{heading}</Text>
-          <SheetHeaderButton label={BUTTON_LABEL.done} onPress={save} minWidth={56} style={styles.headerRight} />
+          <SheetHeaderButton label={BUTTON_LABEL.done} onPress={save} minWidth={56} />
         </View>
         <View style={styles.body}>
           <HelpText style={styles.hint}>{hint}</HelpText>
@@ -114,7 +114,6 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     fontSize: font.lg,
     fontWeight: fontWeight.semibold,
   },
-  headerRight: { textAlign: 'right' },
   body: { paddingHorizontal: spacing.md, paddingTop: spacing.md, gap: spacing.md },
   hint: { color: colors.textSecondary, fontSize: font.sm },
   stepperRow: { alignItems: 'center' },

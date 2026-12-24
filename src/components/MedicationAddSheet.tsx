@@ -68,7 +68,7 @@ export function MedicationAddSheet({ visible, onClose, onAdded }: Props) {
         <View style={styles.headerRow}>
           <SheetHeaderButton label={BUTTON_LABEL.cancel} role="cancel" onPress={() => dismiss(onClose)} minWidth={56} />
           <Text style={styles.heading} numberOfLines={1}>Add medication</Text>
-          <SheetHeaderButton label="Add" onPress={save} disabled={!canSave} minWidth={56} style={styles.headerRight} />
+          <SheetHeaderButton label="Add" onPress={save} disabled={!canSave} minWidth={56} />
         </View>
         <View style={styles.body}>
           <TextField
@@ -112,7 +112,6 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     fontSize: font.lg,
     fontWeight: fontWeight.semibold,
   },
-  headerRight: { textAlign: 'right' },
   body: { paddingHorizontal: spacing.md, gap: spacing.sm },
   fieldBox: {
     color: colors.text, fontSize: font.md,

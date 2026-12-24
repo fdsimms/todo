@@ -32,6 +32,7 @@ import {
   deadlineMoment,
   isDeadlineTimePassed,
   formatDeadlineLabel,
+  describeDeadline,
   formatHHMM,
   formatWindowRemaining,
   getNextOccurrence,
@@ -440,22 +441,22 @@ describe('formatGroupHeader', () => {
     jest.useRealTimers();
   });
 
-  it('returns "Today · MMM d" for today', () => {
-    expect(formatGroupHeader(new Date(2025, 5, 10, 20, 0, 0).toISOString())).toBe('Today · Jun 10');
+  it('returns "Today, MMM d" for today', () => {
+    expect(formatGroupHeader(new Date(2025, 5, 10, 20, 0, 0).toISOString())).toBe('Today, Jun 10');
   });
 
-  it('returns "Tomorrow · MMM d" for tomorrow', () => {
-    expect(formatGroupHeader(new Date(2025, 5, 11, 8, 0, 0).toISOString())).toBe('Tomorrow · Jun 11');
+  it('returns "Tomorrow, MMM d" for tomorrow', () => {
+    expect(formatGroupHeader(new Date(2025, 5, 11, 8, 0, 0).toISOString())).toBe('Tomorrow, Jun 11');
   });
 
   it('returns "EEEE · MMM d" for a day within the next week', () => {
     // June 14 is Saturday, 4 days out — within the rolling next-week window
-    expect(formatGroupHeader(new Date(2025, 5, 14, 8, 0, 0).toISOString())).toBe('Saturday · Jun 14');
+    expect(formatGroupHeader(new Date(2025, 5, 14, 8, 0, 0).toISOString())).toBe('Saturday, Jun 14');
   });
 
   it('still gives the 6th day out its own header', () => {
     // June 16 is Monday, 6 days out — last day of the rolling window
-    expect(formatGroupHeader(new Date(2025, 5, 16, 8, 0, 0).toISOString())).toBe('Monday · Jun 16');
+    expect(formatGroupHeader(new Date(2025, 5, 16, 8, 0, 0).toISOString())).toBe('Monday, Jun 16');
   });
 
   it('batches dates 7+ days out by month name', () => {
@@ -1981,6 +1982,32 @@ describe('deadline time of day', () => {
   it('leaves the label alone without a time or once the day is past', () => {
     expect(formatDeadlineLabel(noon(10), null, '00:00')).toBe('Today');
     expect(formatDeadlineLabel(noon(8), '17:00', '00:00')).toBe('2d overdue');
+  });
+});
+
+describe('describeDeadline', () => {
+  beforeEach(() => {
+    jest.useFakeTimers();
+    jest.setSystemTime(new Date(2025, 5, 10, 12));
+  });
+  afterEach(() => jest.useRealTimers());
+
+  const day = (d: number) => new Date(2025, 5, d, 12).toISOString();
+
+  it('puts "Due" before the day, with a relative word in lowercase', () => {
+    expect(describeDeadline(day(10), null, '00:00')).toBe('Due today');
+    expect(describeDeadline(day(11), '09:00', '00:00')).toBe(`Due tomorrow ${formatHHMM('09:00')}`);
+    expect(describeDeadline(day(12), null, '00:00')).toBe('Due Thursday');
+  });
+
+  it('says "Was due" once the time has gone by on the day itself', () => {
+    expect(describeDeadline(day(10), '11:00', '00:00')).toBe(`Was due today ${formatHHMM('11:00')}`);
+    expect(describeDeadline(day(10), '13:00', '00:00')).toBe(`Due today ${formatHHMM('13:00')}`);
+  });
+
+  it('says a past day once, never "due 2d overdue"', () => {
+    expect(describeDeadline(day(8), null, '00:00')).toBe('2d overdue');
+    expect(describeDeadline(day(8), '17:00', '00:00')).toBe('2d overdue');
   });
 });
 

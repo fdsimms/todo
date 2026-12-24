@@ -16,6 +16,7 @@ import { retentionCutoff } from '../utils/retention';
 import { MIN_PAIRED_DAYS, buildMoodDays, healthFindings } from '../utils/moodInsights';
 import { useColors } from '../theme/ThemeContext';
 import { spacing, radius, font, fontWeight, iconSize, interaction, type Colors } from '../theme';
+import { sectionHead } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { dayKeyOf, dayKeyToDate, getLogicalDayKey } from '../utils/dateUtils';
 import { navigateToSettingsEntry } from '../navigation/openSettings';
@@ -242,7 +243,7 @@ export function SleepScreen() {
       >
         {latest && (
           <WideSpan>
-            <Text style={styles.sectionTitle}>MOST RECENT</Text>
+            <Text style={styles.sectionTitle}>Most recent</Text>
             <View
               style={styles.card}
               accessible
@@ -324,7 +325,7 @@ export function SleepScreen() {
 
         {visible.length > 0 && (
           <>
-            <Text style={styles.sectionTitle}>SLEEP TIMES BY DAY</Text>
+            <Text style={styles.sectionTitle}>Sleep times by day</Text>
             <View style={styles.card}>
               <SleepTimesChart dayKeys={dayKeys} nights={visible} use24Hour={use24Hour} onScrubChange={setScrubbing} />
               <Text style={styles.chartCaption}>
@@ -337,7 +338,7 @@ export function SleepScreen() {
 
         {visible.length > 0 && stageAverage !== null && (
           <>
-            <Text style={styles.sectionTitle}>AVERAGE STAGES</Text>
+            <Text style={styles.sectionTitle}>Average stages</Text>
             <View style={styles.card}>
               <SleepStagesBar stages={stageAverage.stages} label="Average" />
               <Text style={styles.chartCaption}>
@@ -351,7 +352,7 @@ export function SleepScreen() {
 
         {visible.length > 0 && timelineNight !== null && timelineNight.stages !== null && (
           <>
-            <Text style={styles.sectionTitle}>STAGES BY NIGHT</Text>
+            <Text style={styles.sectionTitle}>Stages by night</Text>
             <View style={styles.card}>
               <View style={styles.stepper}>
                 <PressableScale
@@ -396,7 +397,7 @@ export function SleepScreen() {
 
         {visible.length > 0 && (
           <>
-            <Text style={styles.sectionTitle}>HOURS ASLEEP BY DAY</Text>
+            <Text style={styles.sectionTitle}>Hours asleep by day</Text>
             <View style={styles.card}>
               <SleepHoursChart dayKeys={dayKeys} nights={visible} goalMinutes={goal} onScrubChange={setScrubbing} />
               <Text style={styles.chartCaption}>
@@ -418,7 +419,7 @@ export function SleepScreen() {
         )}
 
         <>
-          <Text style={styles.sectionTitle}>SLEEP, MOOD AND TASKS</Text>
+          <Text style={styles.sectionTitle}>Sleep, mood and tasks</Text>
           <View style={styles.card}>
             {findings.length > 0 ? (
               findings.map(f => <Text key={f.key} style={styles.finding}>{f.text}</Text>)
@@ -520,13 +521,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   statValue: { fontSize: font.lg, fontWeight: fontWeight.bold, color: colors.text },
   statLabel: { fontSize: font.xs, color: colors.textSecondary, marginTop: spacing.xxs, textAlign: 'center' },
   rangeRow: { marginBottom: spacing.md },
-  sectionTitle: {
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    color: colors.textSecondary,
-    letterSpacing: 0.8,
-    marginBottom: spacing.sm,
-  },
+  sectionTitle: { ...sectionHead(colors), marginBottom: spacing.sm },
   card: {
     backgroundColor: colors.bgSecondary,
     borderRadius: radius.md,

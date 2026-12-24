@@ -23,7 +23,7 @@ import {
  * keeps too): the y axis is never anchored at zero and never scaled to the data
  * alone, a break is a stretch with no sessions, and every dot is a measurement.
  *
- * The dot for the latest record is `colors.done`, the gold of finishing. Only
+ * The dot for the latest record is `colors.doneMark`, the gold of finishing. Only
  * the latest: a line of eleven gold dots says nothing, and "when did I last
  * beat it" is the question. A series that only ever fell has none.
  *
@@ -194,7 +194,7 @@ export function ExerciseProgressChart({ points, formatAxis, summary, onScrubChan
                 cx={xFor(latestRecord)}
                 cy={yFor(latestRecord.value)}
                 r={LATEST_RADIUS}
-                fill={colors.done}
+                fill={colors.doneMark}
                 stroke={colors.bgSecondary}
                 strokeWidth={2}
               />

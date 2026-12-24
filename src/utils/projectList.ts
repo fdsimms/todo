@@ -313,15 +313,15 @@ export function projectActivity(projectId: string, tasks: readonly Task[], dayRe
   return { lastDoneDays, doneLast30 };
 }
 
-/** "Last done today · 5 in the last 30 days", or null for a project nothing's been done in. */
-export function describeProjectActivity(activity: ProjectActivity): string | null {
-  if (activity.lastDoneDays === null) return null;
+/** "Last done today" and "5 done in the last 30 days", a line each. Empty for a project nothing's been done in. */
+export function describeProjectActivity(activity: ProjectActivity): string[] {
+  if (activity.lastDoneDays === null) return [];
   const last = activity.lastDoneDays === 0
     ? 'Last done today'
     : activity.lastDoneDays === 1
       ? 'Last done yesterday'
       : `Last done ${activity.lastDoneDays} days ago`;
-  return activity.doneLast30 > 0 ? `${last} · ${activity.doneLast30} in the last 30 days` : last;
+  return activity.doneLast30 > 0 ? [last, `${activity.doneLast30} done in the last 30 days`] : [last];
 }
 
 /**

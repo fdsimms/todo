@@ -14,6 +14,7 @@ import { haptics } from '../utils/haptics';
 import { openInAppUrl } from '../utils/deepLinks';
 import { plannedRotationItem, rotationLastDoneLabel, rotationMembers } from '../utils/rotation';
 import { spacing, radius, font, fontWeight, iconSize, interaction, sheetBottomInset, type Colors } from '../theme';
+import { fieldLabel } from '../theme/textStyles';
 import type { Task } from '../types';
 import { BUTTON_LABEL } from '../copy/shared';
 import { overlayDock } from '../utils/frameWidth';
@@ -178,7 +179,7 @@ export function RotationPickSheet({ visible, task, onPick, onCancel, onPlan }: P
             <Ionicons name="open-outline" size={iconSize.sm} color={colors.accentText} />
           </HoverTouchable>
         )}
-        {isDone && <Ionicons name="checkmark" size={iconSize.md} color={colors.done} />}
+        {isDone && <Ionicons name="checkmark" size={iconSize.md} color={colors.doneMark} />}
       </TouchableOpacity>
     );
   };
@@ -266,11 +267,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   scroll: { maxHeight: 420 },
   scrollContent: { paddingBottom: spacing.xs },
   label: {
-    color: colors.textSecondary,
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
+    ...fieldLabel(colors),
     paddingHorizontal: spacing.md,
     paddingTop: spacing.md,
     paddingBottom: spacing.sm,

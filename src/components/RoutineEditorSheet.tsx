@@ -50,6 +50,7 @@ import { useAiRoute } from '../hooks/useOnDeviceAi';
 import { weightHeadingSuffix, weightScale } from '../utils/dumbbellLoad';
 import { useColors } from '../theme/ThemeContext';
 import { font, fontWeight, iconSize, interaction, radius, spacing, type Colors } from '../theme';
+import { fieldLabel, rowRun, sheetHead } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { animateLayout } from '../utils/layoutAnimation';
 import { confirmDiscard } from '../utils/confirmDiscard';
@@ -986,10 +987,11 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   describeRow: { flexDirection: 'row', marginTop: spacing.smd },
   refusal: { color: colors.redText, fontSize: font.sm, marginTop: spacing.sm, marginHorizontal: spacing.xs },
   groupLabel: {
-    color: colors.textSecondary, fontSize: font.xs, fontWeight: fontWeight.semibold,
-    textTransform: 'uppercase', letterSpacing: 0.8, marginTop: spacing.lg, marginBottom: spacing.sm, marginHorizontal: spacing.xs,
+    ...sheetHead(colors),
+    marginTop: spacing.lg,
+    marginBottom: spacing.sm,
   },
-  card: { backgroundColor: colors.bgSecondary, borderRadius: radius.md, overflow: 'hidden' },
+  card: { ...rowRun(spacing.md) },
   itemGap: { paddingBottom: spacing.smd },
   itemCard: { backgroundColor: colors.bgSecondary, borderRadius: radius.md, overflow: 'hidden' },
   itemSep: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.separator },
@@ -999,8 +1001,11 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   // left edge, the way the mock draws it. 3pt of the padding goes to the rail.
   superset: { borderLeftWidth: 3, borderLeftColor: colors.accent },
   supersetTag: {
-    color: colors.accentText, fontSize: font.xxs, fontWeight: fontWeight.semibold, letterSpacing: 0.8,
-    textTransform: 'uppercase', paddingTop: spacing.sm, paddingHorizontal: spacing.md - 3,
+    color: colors.accentText,
+    fontSize: font.xxs,
+    fontWeight: fontWeight.semibold,
+    paddingTop: spacing.sm,
+    paddingHorizontal: spacing.md - 3,
   },
   slotBody: { padding: spacing.md - 3, paddingRight: spacing.md },
   itemRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.smd, paddingHorizontal: spacing.md, paddingVertical: spacing.smd, minHeight: 60 },
@@ -1023,10 +1028,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   rowLabel: { color: colors.text, fontSize: font.md },
   altValue: { color: colors.textSecondary, fontSize: font.md, flexShrink: 1, textAlign: 'right' },
   rowHint: { color: colors.textSecondary, fontSize: font.xs, marginTop: spacing.xxs, lineHeight: 16 },
-  cap: {
-    color: colors.textSecondary, fontSize: font.xs, fontWeight: fontWeight.semibold,
-    textTransform: 'uppercase', letterSpacing: 0.8,
-  },
+  cap: { ...fieldLabel(colors) },
   capRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: spacing.sm },
   glossary: { marginTop: spacing.smd, gap: spacing.sm },
   glossaryName: { color: colors.text, fontWeight: fontWeight.semibold },

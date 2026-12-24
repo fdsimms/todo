@@ -74,7 +74,7 @@ export function ActivitySourceSheet({ visible, onClose, options, selected, onSel
         <View style={styles.headerRow}>
           <View style={styles.headerSide} />
           <Text style={styles.heading}>Source</Text>
-          <SheetHeaderButton label={BUTTON_LABEL.done} onPress={() => dismiss()} minWidth={56} style={styles.headerRight} />
+          <SheetHeaderButton label={BUTTON_LABEL.done} onPress={() => dismiss()} minWidth={56} />
         </View>
         <ScrollView style={{ maxHeight: height * 0.6 }} contentContainerStyle={styles.list}>
           {row(null, 'All sources')}
@@ -103,7 +103,6 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     fontSize: font.lg,
     fontWeight: fontWeight.semibold,
   },
-  headerRight: { textAlign: 'right' },
   list: { paddingHorizontal: spacing.xs },
   row: {
     flexDirection: 'row',

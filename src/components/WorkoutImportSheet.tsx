@@ -13,6 +13,7 @@ import { useWorkoutStore } from '../store/useWorkoutStore';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { useColors } from '../theme/ThemeContext';
 import { font, fontWeight, interaction, radius, spacing, type Colors } from '../theme';
+import { sheetHead } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { PENDING_WORKOUT_WRITE_MAX_AGE_DAYS, describedWorkoutHealthOffer } from '../utils/healthWorkoutSync';
 import { confirmDiscard } from '../utils/confirmDiscard';
@@ -543,14 +544,15 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   },
   cardFlush: { backgroundColor: colors.bgSecondary, borderRadius: radius.lg, overflow: 'hidden' },
   badge: {
-    color: colors.accentText, fontSize: font.xxs, fontWeight: fontWeight.semibold,
-    letterSpacing: 0.8, textTransform: 'uppercase',
+    color: colors.accentText,
+    fontSize: font.xxs,
+    fontWeight: fontWeight.semibold,
   },
   big: { color: colors.text, fontSize: font.lg, fontWeight: fontWeight.semibold },
   groupLabel: {
-    color: colors.textSecondary, fontSize: font.xs, fontWeight: fontWeight.semibold,
-    letterSpacing: 0.8, textTransform: 'uppercase',
-    marginTop: spacing.lg, marginBottom: spacing.sm, marginHorizontal: spacing.xs,
+    ...sheetHead(colors),
+    marginTop: spacing.lg,
+    marginBottom: spacing.sm,
   },
   bulk: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginBottom: spacing.sm },
   opt: { paddingHorizontal: spacing.md, paddingVertical: spacing.smd, gap: spacing.sm },

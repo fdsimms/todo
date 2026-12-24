@@ -12,6 +12,7 @@ import { NutrientFieldsCard } from './NutrientFieldsCard';
 import { NumberPadAccessory, NUMBER_PAD_ACCESSORY_ID } from './NumberPadAccessory';
 import { useColors } from '../theme/ThemeContext';
 import { border, font, fontWeight, iconSize, interaction, radius, spacing, type Colors } from '../theme';
+import { sheetHead } from '../theme/textStyles';
 import type { NutrientKey } from '../types';
 import { INGREDIENT_UNITS, MAX_PANEL_INGREDIENTS, PANEL_UNITS, type SupplementPanel } from '../utils/medicationSettings';
 import {
@@ -273,7 +274,7 @@ export function SupplementPanelSheet({ visible, name, panel, onClose, onSave }: 
             {!!photoError && <Text style={styles.photoError}>{photoError}</Text>}
             {!!photoNote && <Text style={styles.hint}>{photoNote}</Text>}
 
-            <Text style={styles.groupLabel}>SERVING</Text>
+            <Text style={styles.groupLabel}>Serving</Text>
             <View style={styles.card}>
               <Text style={styles.fieldLabel}>The figures below are for</Text>
               <View style={styles.numberRow}>
@@ -304,10 +305,10 @@ export function SupplementPanelSheet({ visible, name, panel, onClose, onSave }: 
               </HelpText>
             </View>
 
-            <Text style={styles.groupLabel}>NUTRIENTS</Text>
+            <Text style={styles.groupLabel}>Nutrients</Text>
             <NutrientFieldsCard amounts={form.amounts} bad={bad} onChange={setAmount} primary="micro" />
 
-            <Text style={styles.groupLabel}>OTHER INGREDIENTS</Text>
+            <Text style={styles.groupLabel}>Other ingredients</Text>
             <View style={styles.card}>
               {form.others.map((row, i) => (
                 <View key={i} style={[styles.ingredient, i > 0 && styles.ingredientDivider]}>
@@ -407,13 +408,10 @@ function makeStyles(colors: Colors) {
     body: { padding: spacing.md, paddingBottom: spacing.xl, gap: spacing.sm },
     intro: { color: colors.textSecondary, fontSize: font.sm, lineHeight: 18, marginBottom: spacing.sm },
     groupLabel: {
-      color: colors.textSecondary,
-      fontSize: font.xs,
-      fontWeight: fontWeight.semibold,
-      letterSpacing: 0.8,
-      marginTop: spacing.md,
-      marginBottom: spacing.xs,
-    },
+    ...sheetHead(colors),
+    marginTop: spacing.md,
+    marginBottom: spacing.xs,
+  },
     card: {
       backgroundColor: colors.bgSecondary,
       borderRadius: radius.lg,

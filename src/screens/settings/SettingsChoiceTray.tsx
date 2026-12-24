@@ -3,6 +3,7 @@ import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useColors } from '../../theme/ThemeContext';
 import { spacing, font, fontWeight, iconSize, interaction, type Colors } from '../../theme';
+import { fieldLabel } from '../../theme/textStyles';
 import { HelpText } from '../../components/HelpText';
 
 interface Option {
@@ -44,8 +45,7 @@ interface Props<T extends Option> {
  * made them indistinguishable from the settings *above* them: the row's accent
  * "Choose" read as a button that would open something, and the options it
  * unfolded read as three more settings that had always been there. So they sit
- * in a `bgSunken` region under their row, the way `TaskGroupTray` encloses a
- * stack's tasks — enclosure is what says "these belong to the row above",
+ * in a `bgSunken` region under their row: enclosure is what says "these belong to the row above",
  * where resemblance said the opposite.
  */
 export function SettingsChoiceTray<T extends Option>({
@@ -105,11 +105,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     paddingHorizontal: spacing.md,
     gap: spacing.xxs,
   },
-  caption: {
-    color: colors.textSecondary, fontSize: font.xs, fontWeight: fontWeight.semibold,
-    textTransform: 'uppercase', letterSpacing: 0.8,
-    marginBottom: spacing.xs,
-  },
+  caption: { ...fieldLabel(colors), marginBottom: spacing.xs },
   empty: { color: colors.textTertiary, fontSize: font.sm, paddingVertical: spacing.xs },
   option: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.sm,

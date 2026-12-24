@@ -5,7 +5,8 @@ import type { Difficulty, Effort, FollowUpTaskDraft, Priority, TimeOfDay } from 
 import { PRIORITY_LABELS, TITLE_MAX_LENGTH } from '../types';
 import { formatDuration, effortTimeLabel, ESTIMATE_PRESET_MINUTES, estimatePatchForMinutes, chosenEstimateMinutes } from '../utils/effort';
 import { useColors } from '../theme/ThemeContext';
-import { spacing, radius, font, interaction, type Colors } from '../theme';
+import { spacing, radius, font, lineHeight, interaction, type Colors } from '../theme';
+import { sheetHead } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { animateLayout } from '../utils/layoutAnimation';
 import { tagColor } from '../utils/tagColor';
@@ -609,9 +610,9 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     textAlignVertical: 'top',
   },
   groupLabel: {
-    color: colors.textSecondary, fontSize: font.xs, fontWeight: '700',
-    textTransform: 'uppercase', letterSpacing: 0.8,
-    marginHorizontal: spacing.md + spacing.xs, marginBottom: spacing.xs,
+    ...sheetHead(colors),
+    marginHorizontal: spacing.md,
+    marginBottom: spacing.xs,
   },
   sectionCard: {
     marginHorizontal: spacing.md, marginBottom: spacing.lg,
@@ -683,7 +684,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     paddingHorizontal: spacing.md, paddingVertical: 13,
   },
   optionContent: { flex: 1 },
-  optionLabel: { color: colors.text, fontSize: font.md },
-  optionHint: { color: colors.textSecondary, fontSize: font.xs, marginTop: 1 },
+  optionLabel: { color: colors.text, fontSize: font.lg },
+  optionHint: { color: colors.textSecondary, fontSize: font.sm, lineHeight: lineHeight.sm, marginTop: 1 },
   addBtnSpacing: { marginTop: spacing.sm, alignSelf: 'flex-start' },
 });

@@ -30,6 +30,7 @@ import { useAmountOperators } from '../hooks/useAmountOperators';
 import { useKeyboardInsetScroll } from '../hooks/useKeyboardInsetScroll';
 import { useColors } from '../theme/ThemeContext';
 import { font, fontWeight, iconSize, interaction, radius, spacing, type Colors } from '../theme';
+import { fieldLabel, sheetHead } from '../theme/textStyles';
 import { useGroceryStore } from '../store/useGroceryStore';
 import { nutritionFor } from '../utils/foodNutrition';
 import { haptics } from '../utils/haptics';
@@ -594,7 +595,7 @@ export function SavedMealReviewSheet({ visible, meal, slot, at, servings = 1, on
             const groupHeader = grouping?.first ? (
               <View style={styles.groupHeader}>
                 <View style={styles.groupTitleRow}>
-                  <Text style={styles.groupLabel}>{grouping.group.label.toUpperCase()}</Text>
+                  <Text style={styles.groupLabel}>{grouping.group.label}</Text>
                   <InlineAction
                     label="Rename"
                     icon="pencil-outline"
@@ -669,7 +670,7 @@ export function SavedMealReviewSheet({ visible, meal, slot, at, servings = 1, on
                   <Text style={styles.meta}>Left out of this log</Text>
                 ) : edit.kind === 'measure' ? (
                   <View>
-                    <Text style={styles.fieldLabel}>AMOUNT</Text>
+                    <Text style={styles.fieldLabel}>Amount</Text>
                     {(() => {
                       // The food's own panel decides which units are offered, so
                       // an amount it can't measure isn't one to type. A food with
@@ -789,7 +790,7 @@ export function SavedMealReviewSheet({ visible, meal, slot, at, servings = 1, on
                       };
                       return (
                         <View>
-                          <Text style={styles.fieldLabel}>{counted ? 'HOW MUCH' : wholeGrams ? 'AMOUNT' : 'HOW MUCH OF IT'}</Text>
+                          <Text style={styles.fieldLabel}>{counted ? 'How much' : wholeGrams ? 'Amount' : 'How much of it'}</Text>
                           <View style={styles.inputRow}>
                             <TextField
                               style={styles.inputInRow}
@@ -952,7 +953,7 @@ export function SavedMealReviewSheet({ visible, meal, slot, at, servings = 1, on
             />
           </View>
 
-          <Text style={styles.sectionLabel}>THIS LOG</Text>
+          <Text style={styles.sectionLabel}>This log</Text>
           <View style={styles.factsCard}>
             {resolved.ok && (
               <View style={styles.factRow}>
@@ -975,7 +976,7 @@ export function SavedMealReviewSheet({ visible, meal, slot, at, servings = 1, on
           </View>
           <HoldFromHealthRow card value={holdFromHealth} onChange={setHoldFromHealth} style={styles.holdRow} />
 
-          <Text style={styles.sectionLabel}>SAVED MEAL</Text>
+          <Text style={styles.sectionLabel}>Saved meal</Text>
           <View style={styles.mealCard}>
             <Text style={styles.mealName}>{meal.name}</Text>
             <View style={styles.mealActions}>
@@ -1042,13 +1043,7 @@ function makeStyles(colors: Colors) {
     cardRemoved: { opacity: 0.6 },
     groupHeader: { marginTop: spacing.xs, marginBottom: spacing.sm },
     groupTitleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-    groupLabel: {
-      flex: 1,
-      color: colors.textSecondary,
-      fontSize: font.xs,
-      fontWeight: fontWeight.semibold,
-      letterSpacing: 0.8,
-    },
+    groupLabel: { ...sheetHead(colors), flex: 1 },
     groupHint: { color: colors.textSecondary, fontSize: font.sm, marginTop: spacing.xxs },
     optionRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.smd },
     optionText: { flex: 1 },
@@ -1057,13 +1052,10 @@ function makeStyles(colors: Colors) {
     meta: { color: colors.textSecondary, fontSize: font.sm, marginTop: spacing.xs },
     reason: { color: colors.textSecondary, fontSize: font.sm, marginTop: spacing.xs },
     fieldLabel: {
-      color: colors.textSecondary,
-      fontSize: font.xs,
-      fontWeight: fontWeight.semibold,
-      letterSpacing: 0.8,
-      marginTop: spacing.md,
-      marginBottom: spacing.sm,
-    },
+    ...fieldLabel(colors),
+    marginTop: spacing.md,
+    marginBottom: spacing.sm,
+  },
     inputRow: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -1096,13 +1088,7 @@ function makeStyles(colors: Colors) {
     choiceText: { color: colors.text, fontSize: font.sm, fontWeight: fontWeight.medium },
     actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.smd },
     addRow: { flexDirection: 'row', marginTop: spacing.smd, marginBottom: spacing.lg },
-    sectionLabel: {
-      color: colors.textSecondary,
-      fontSize: font.xs,
-      fontWeight: fontWeight.semibold,
-      letterSpacing: 0.8,
-      marginBottom: spacing.sm,
-    },
+    sectionLabel: { ...sheetHead(colors), marginBottom: spacing.sm },
     factsCard: {
       backgroundColor: colors.bgSecondary,
       borderRadius: radius.md,

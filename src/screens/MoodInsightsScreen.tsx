@@ -21,6 +21,7 @@ import { useHealthStore, HEALTH_HISTORY_DAYS } from '../store/useHealthStore';
 import { useFoodLogStore, FOOD_INSIGHT_DAYS } from '../store/useFoodLogStore';
 import { useColors } from '../theme/ThemeContext';
 import { spacing, radius, font, fontWeight, animation, type Colors } from '../theme';
+import { sectionHead } from '../theme/textStyles';
 import { useTextScale } from '../hooks/useTextScale';
 import { AnimatedBarFill } from '../components/AnimatedBarFill';
 import { haptics } from '../utils/haptics';
@@ -350,7 +351,7 @@ export function MoodInsightsScreen() {
           contentContainerStyle={[styles.scrollContent, { paddingBottom: Math.max(tabBarHeight + spacing.xl, scrollTop.clearance) }]}
         >
           <>
-            <Text style={styles.sectionTitle}>MOOD AND WHAT YOU FINISH</Text>
+            <Text style={styles.sectionTitle}>Mood and what you finish</Text>
             <View style={styles.card}>
               {completion.strength === null || completion.direction === null ? (
                 <Text style={styles.pending}>
@@ -401,7 +402,7 @@ export function MoodInsightsScreen() {
 
           {(healthFindingRows.length > 0 || averageSteps !== null || averageSleep !== null) && (
             <>
-              <Text style={styles.sectionTitle}>MOVEMENT AND SLEEP</Text>
+              <Text style={styles.sectionTitle}>Movement and sleep</Text>
               <View style={styles.card}>
                 {/* Wrapped rather than putting a margin on `finding` itself:
                     the card above renders exactly one of those and would gain a
@@ -439,7 +440,7 @@ export function MoodInsightsScreen() {
 
           {(foodFindings.length > 0 || averageCalories !== null || averageProtein !== null) && (
             <>
-              <Text style={styles.sectionTitle}>EATING</Text>
+              <Text style={styles.sectionTitle}>Eating</Text>
               <View style={styles.card}>
                 <View style={styles.findings}>
                   {foodFindings.map(finding => (
@@ -480,7 +481,7 @@ export function MoodInsightsScreen() {
 
           {foodRows.length > 0 && (
             <>
-              <Text style={styles.sectionTitle}>MOOD BY WHAT YOU ATE</Text>
+              <Text style={styles.sectionTitle}>Mood by what you ate</Text>
               <View style={styles.card}>
                 {foodRows.map((row, i) => (
                   <ContrastBars
@@ -506,7 +507,7 @@ export function MoodInsightsScreen() {
 
           {categoryRows.length > 0 && (
             <>
-              <Text style={styles.sectionTitle}>MOOD BY TASK CATEGORY</Text>
+              <Text style={styles.sectionTitle}>Mood by task category</Text>
               <View style={styles.card}>
                 {categoryRows.map((row, i) => (
                   <ContrastBars
@@ -534,7 +535,7 @@ export function MoodInsightsScreen() {
 
           {taskRows.length > 0 && (
             <>
-              <Text style={styles.sectionTitle}>MOOD AND YOUR REPEATING TASKS</Text>
+              <Text style={styles.sectionTitle}>Mood and your repeating tasks</Text>
               <View style={styles.card}>
                 {shownTaskRows.map((row, i) => (
                   <ContrastBars
@@ -571,7 +572,7 @@ export function MoodInsightsScreen() {
 
           {trainingRow && (
             <>
-              <Text style={styles.sectionTitle}>MOOD ON TRAINING DAYS</Text>
+              <Text style={styles.sectionTitle}>Mood on training days</Text>
               <View style={styles.card}>
                 <ContrastBars
                   first
@@ -595,7 +596,7 @@ export function MoodInsightsScreen() {
 
           {symptomRows.length > 0 && (
             <>
-              <Text style={styles.sectionTitle}>MOOD WITH SYMPTOMS</Text>
+              <Text style={styles.sectionTitle}>Mood with symptoms</Text>
               <View style={styles.card}>
                 {symptomRows.map((row, i) => (
                   <ContrastBars
@@ -624,7 +625,7 @@ export function MoodInsightsScreen() {
 
           {contextTagRows.length > 0 && (
             <>
-              <Text style={styles.sectionTitle}>MOOD WITH CONTEXT</Text>
+              <Text style={styles.sectionTitle}>Mood with context</Text>
               <View style={styles.card}>
                 {contextTagRows.map((row, i) => (
                   <ContrastBars
@@ -649,7 +650,7 @@ export function MoodInsightsScreen() {
 
           {screenTimeRows.length > 0 && (
             <>
-              <Text style={styles.sectionTitle}>MOOD WITH SCREEN TIME</Text>
+              <Text style={styles.sectionTitle}>Mood with screen time</Text>
               <View style={styles.card}>
                 {screenTimeRows.map((row, i) => {
                   const hours = usageHoursLabel(row.minutes);
@@ -679,7 +680,7 @@ export function MoodInsightsScreen() {
 
           {timeRows.length > 1 && (
             <>
-              <Text style={styles.sectionTitle}>MOOD BY TIME OF DAY</Text>
+              <Text style={styles.sectionTitle}>Mood by time of day</Text>
               <View style={styles.card}>
                 {timeRows.map((row, i) => (
                   <View
@@ -722,13 +723,7 @@ const makeStyles = (colors: Colors, textScaleFactor = 1) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
   scroll: { flex: 1 },
   scrollContent: { paddingHorizontal: spacing.md },
-  sectionTitle: {
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    color: colors.textSecondary,
-    letterSpacing: 0.8,
-    marginBottom: spacing.sm,
-  },
+  sectionTitle: { ...sectionHead(colors), marginBottom: spacing.sm },
   card: {
     backgroundColor: colors.bgSecondary,
     borderRadius: radius.md,

@@ -19,6 +19,7 @@ import type { Leftover, Recipe, RecipeMealType } from '../types';
 import { RECIPE_MEAL_TYPES, RECIPE_MEAL_TYPE_LABELS } from '../types';
 import { useColors } from '../theme/ThemeContext';
 import { spacing, radius, font, fontWeight, lineHeight, border, iconSize, interaction, type Colors } from '../theme';
+import { sheetHead } from '../theme/textStyles';
 import { dayKeyOf } from '../utils/dateUtils';
 import { describeLastCooked, pantryCoverageFacts, recipeFacts, recipeRowFacts, recipeInBook, sharedRecipeNameKeys, recipeNameKey, type PantryCoverage } from '../utils/recipeUtils';
 import { flattenRecipeIngredients, recipeMap, type FlatIngredient } from '../utils/recipeComponents';
@@ -868,7 +869,7 @@ export function SuggestMealsSheet({
     if (!aiIdeasEnabled || filter !== 'all') return null;
     return (
       <View style={styles.ideaSection}>
-        <Text style={styles.sectionHeader}>NEW IDEAS</Text>
+        <Text style={styles.sectionHeader}>New ideas</Text>
         {/* Stays up while the request is in flight — with no offline matches
             this section is the whole screen, and a spinner alone in it says
             nothing about what's being waited for. */}
@@ -1028,7 +1029,7 @@ export function SuggestMealsSheet({
                 reason. */}
             {filteredLeftovers.length > 0 && (
               <View style={styles.fridgeSection}>
-                <Text style={[styles.sectionHeader, styles.fridgeHeader]}>IN THE FRIDGE</Text>
+                <Text style={[styles.sectionHeader, styles.fridgeHeader]}>In the fridge</Text>
                 {filteredLeftovers.map(leftover => (
                   <React.Fragment key={`leftover:${leftover.id}`}>{renderLeftoverRow(leftover)}</React.Fragment>
                 ))}
@@ -1036,7 +1037,7 @@ export function SuggestMealsSheet({
             )}
             {filteredLeading.map(group => (
               <View key={group.title} style={styles.cookAgainSection}>
-                <Text style={[styles.sectionHeader, styles.cookAgainHeader]}>{group.title.toUpperCase()}</Text>
+                <Text style={[styles.sectionHeader, styles.cookAgainHeader]}>{group.title}</Text>
                 {group.recipes.map(recipe => (
                   <React.Fragment key={`lead:${recipe.id}`}>{renderRecipeRow(recipe)}</React.Fragment>
                 ))}
@@ -1047,7 +1048,7 @@ export function SuggestMealsSheet({
                 rank by opposite signals (see cookAgainRecipes' own doc). */}
             {filteredCookAgain.length > 0 && (
               <View style={styles.cookAgainSection}>
-                <Text style={[styles.sectionHeader, styles.cookAgainHeader]}>COOK AGAIN</Text>
+                <Text style={[styles.sectionHeader, styles.cookAgainHeader]}>Cook again</Text>
                 {filteredCookAgain.map(recipe => (
                   <React.Fragment key={`again:${recipe.id}`}>{renderRecipeRow(recipe)}</React.Fragment>
                 ))}
@@ -1122,7 +1123,7 @@ export function SuggestMealsSheet({
                 ) : previewGroups.map(group => (
                   <View key={group.recipe.id} style={styles.previewGroup}>
                     {group.recipe.id !== previewRecipe.id && (
-                      <Text style={styles.sectionHeader}>FROM {group.recipe.name.toUpperCase()}</Text>
+                      <Text style={styles.sectionHeader}>From {group.recipe.name}</Text>
                     )}
                     {group.items.map(({ flat: { ingredient, swappedFrom }, section }) => {
                       const quantity = showContainerCount(convertQuantity(ingredient.quantity, unitSystem).text);
@@ -1131,7 +1132,7 @@ export function SuggestMealsSheet({
                         <View key={ingredient.id}>
                           {!!section && (
                             <Text style={[styles.sectionHeader, styles.previewSectionHeader]}>
-                              {section.toUpperCase()}
+                              {section}
                             </Text>
                           )}
                           <View style={styles.previewIngredientRow}>
@@ -1204,10 +1205,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-    backgroundColor: colors.bgSecondary,
-    marginHorizontal: spacing.md,
-    marginVertical: spacing.xxs,
-    borderRadius: radius.md,
+    backgroundColor: colors.bg,
     paddingVertical: spacing.smd,
     paddingHorizontal: spacing.md,
   },
@@ -1267,12 +1265,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   // The same 8pt dot the fridge card uses, so one container reads the same on
   // both surfaces.
   dot: { width: 8, height: 8, borderRadius: 4 },
-  sectionHeader: {
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    color: colors.textSecondary,
-    letterSpacing: 0.8,
-  },
+  sectionHeader: { ...sheetHead(colors) },
   sectionHint: { fontSize: font.sm, color: colors.textTertiary, lineHeight: lineHeight.sm },
   // No lineHeight on a TextInput — see CLAUDE.md; minHeight is what keeps the
   // box from resizing.

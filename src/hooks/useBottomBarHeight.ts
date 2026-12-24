@@ -1,4 +1,5 @@
-import { TAB_BAR_HEIGHT } from '../utils/frameWidth';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { TAB_BAR_HEIGHT, tabBarInsetFor } from '../utils/frameWidth';
 import { useFrameWidth } from './useFrameWidth';
 
 /**
@@ -12,5 +13,6 @@ import { useFrameWidth } from './useFrameWidth';
  */
 export function useBottomBarHeight(): number {
   const { sidebar } = useFrameWidth();
-  return sidebar > 0 ? 0 : TAB_BAR_HEIGHT;
+  const { bottom } = useSafeAreaInsets();
+  return sidebar > 0 ? 0 : TAB_BAR_HEIGHT + tabBarInsetFor(bottom) - bottom;
 }

@@ -13,6 +13,7 @@ import { haptics } from '../utils/haptics';
 import { CardSheet, type CardAnchor } from './CardSheet';
 import { useColors } from '../theme/ThemeContext';
 import { font, fontWeight, iconSize, interaction, radius, spacing, type Colors } from '../theme';
+import { sheetHead } from '../theme/textStyles';
 
 export interface CookwarePickerProps {
   weighIn: WeighIn;
@@ -161,7 +162,7 @@ export function CookwarePicker({ weighIn, scaleText, surface = 'card', noun = 'p
               </TouchableOpacity>
               {recent.length > 0 && (
                 <>
-                  <Text style={styles.header}>RECENT</Text>
+                  <Text style={styles.header}>Recent</Text>
                   {recent.map(c => renderPiece(c, 'recent-', close))}
                 </>
               )}
@@ -170,13 +171,13 @@ export function CookwarePicker({ weighIn, scaleText, surface = 'card', noun = 'p
               )}
               {groups.map(group => (
                 <React.Fragment key={group.type}>
-                  <Text style={styles.header}>{group.type.toUpperCase()}</Text>
+                  <Text style={styles.header}>{group.type}</Text>
                   {group.items.map(c => renderPiece(c, '', close))}
                 </React.Fragment>
               ))}
               {onManage && (
                 <>
-                  <Text style={styles.header}>{cookware.length > 0 ? 'OTHER' : 'NONE SAVED YET'}</Text>
+                  <Text style={styles.header}>{cookware.length > 0 ? 'Other' : 'None saved yet'}</Text>
                   <TouchableOpacity
                     style={styles.row}
                     activeOpacity={interaction.activeOpacity}
@@ -228,10 +229,7 @@ const makeStyles = (colors: Colors, surface: 'page' | 'card') => StyleSheet.crea
   rowTextOn: { color: colors.accentText, fontWeight: fontWeight.semibold },
   rowWeight: { color: colors.textSecondary, fontSize: font.sm },
   header: {
-    color: colors.textSecondary,
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    letterSpacing: 0.8,
+    ...sheetHead(colors),
     paddingHorizontal: spacing.md,
     paddingTop: spacing.smd,
     paddingBottom: spacing.xs,

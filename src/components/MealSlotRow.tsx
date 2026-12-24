@@ -4,6 +4,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import type { MealPlanEntry } from '../types';
 import { useColors, useTheme } from '../theme/ThemeContext';
 import { spacing, font, fontWeight, radius, animation, interaction, iconSize, flattenOverlay, type Colors } from '../theme';
+import { fieldLabel } from '../theme/textStyles';
 import { slotLabel } from '../utils/mealPlan';
 import { formatScale, isUnscaled } from '../utils/recipeScale';
 import { SwipeableRow } from './SwipeableRow';
@@ -204,7 +205,7 @@ export function MealSlotRow({
         // panel show through for the instant between a swipe-select commit
         // and `enabled` turning the gesture off below. See the note on
         // `flattenOverlay`.
-        selectionMode && selected && { backgroundColor: flattenOverlay(colors.accent + '1A', surface ?? colors.bgSecondary) },
+        selectionMode && selected && { backgroundColor: flattenOverlay(colors.accentTint + '1A', surface ?? colors.bgSecondary) },
       ]}
       onPress={onPress}
       // Selection mode takes the row's gestures over wholesale, drag included:
@@ -422,38 +423,17 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     fontSize: font.md,
     fontWeight: fontWeight.medium,
   },
-  slot: {
-    color: colors.textSecondary,
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
-  },
+  slot: { ...fieldLabel(colors) },
   // Nested in the slot caption rather than a third line: the row is already
   // two lines and this is a qualifier on the meal, not a fact of its own.
-  choices: {
-    color: colors.textTertiary,
-    fontWeight: fontWeight.regular,
-    letterSpacing: 0,
-    textTransform: 'none',
-  },
+  choices: { color: colors.textTertiary, fontWeight: fontWeight.regular },
   // Same nesting as `choices`, in the green the cooked tick already uses, so
   // the two facts the row reports about a meal having happened read as the
   // same kind of fact. Semibold rather than regular because unlike a choice
   // this is a state and not a qualifier.
-  logged: {
-    color: colors.greenText,
-    fontWeight: fontWeight.semibold,
-    letterSpacing: 0,
-    textTransform: 'none',
-  },
+  logged: { color: colors.greenText, fontWeight: fontWeight.semibold },
   // The same nesting again, in orange: something to look at before the
   // evening, which neither the grey of a qualifier nor the green of a meal
   // that happened would say.
-  busy: {
-    color: colors.orangeText,
-    fontWeight: fontWeight.semibold,
-    letterSpacing: 0,
-    textTransform: 'none',
-  },
+  busy: { color: colors.orangeText, fontWeight: fontWeight.semibold },
 });

@@ -8,6 +8,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { useColors } from '../theme/ThemeContext';
 import { useKeyboardInsetScroll } from '../hooks/useKeyboardInsetScroll';
 import { border, font, fontWeight, iconSize, interaction, radius, spacing, type Colors } from '../theme';
+import { sheetHead } from '../theme/textStyles';
 import { EXTERNAL_NUTRIENT_KEYS, MINERAL_KEYS, VITAMIN_KEYS, type NutrientKey } from '../types';
 import { useSettingsStore } from '../store/useSettingsStore';
 import {
@@ -860,14 +861,7 @@ function makeStyles(colors: Colors) {
     body: { flex: 1 },
     bodyContent: { padding: spacing.md, paddingBottom: spacing.xl, gap: spacing.md },
     intro: { color: colors.textSecondary, fontSize: font.sm, lineHeight: 18, marginBottom: spacing.sm },
-    sectionLabel: {
-      color: colors.textSecondary,
-      fontSize: font.xs,
-      fontWeight: fontWeight.semibold,
-      letterSpacing: 0.8,
-      textTransform: 'uppercase',
-      marginBottom: spacing.xs,
-    },
+    sectionLabel: { ...sheetHead(colors), marginBottom: spacing.xs },
     pinnedCard: {
       backgroundColor: colors.bgSecondary,
       borderRadius: radius.md,

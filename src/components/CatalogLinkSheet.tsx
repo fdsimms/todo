@@ -106,7 +106,7 @@ export function CatalogLinkSheet({
               // would tick a row that isn't the one it names.
               value={chosen.id === currentItemId ? currentProductId ?? null : null}
               onPick={product => onPick(chosen, product)}
-              label={`WHICH ${chosen.name.toUpperCase()}`}
+              label={`Which ${chosen.name}`}
             />
           ) : (
             <CatalogLinkPicker

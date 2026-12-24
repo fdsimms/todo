@@ -29,6 +29,7 @@ import {
   border,
   interaction,
   type Colors, sheetBottomInset,} from '../theme';
+import { sheetHead } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { animateLayout } from '../utils/layoutAnimation';
 import { estimatedMinutesFor, formatDuration } from '../utils/effort';
@@ -814,13 +815,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     paddingHorizontal: spacing.xs,
     paddingBottom: spacing.sm,
   },
-  sectionLabel: {
-    color: colors.textSecondary,
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
-  },
+  sectionLabel: { ...sheetHead(colors) },
   sectionCount: {
     color: colors.textSecondary,
     fontSize: font.xs,
@@ -875,13 +870,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     paddingHorizontal: spacing.xs,
     paddingBottom: 7,
   },
-  dayLabel: {
-    color: colors.text,
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
-  },
+  dayLabel: { ...sheetHead(colors) },
   dayValue: { color: colors.textTertiary, fontSize: font.xs },
   dayValueBusy: { color: colors.orangeText },
   dayValueFull: { color: colors.redText },

@@ -16,6 +16,7 @@ import { retentionLabel } from '../utils/retention';
 import { formatRestSeconds } from '../utils/workoutData';
 import { useColors } from '../theme/ThemeContext';
 import { spacing, radius, font, fontWeight, interaction, type Colors } from '../theme';
+import { rowRun, sectionHead } from '../theme/textStyles';
 import { DetailHeader } from '../components/DetailHeader';
 import { SearchField } from '../components/SearchField';
 import { EmptyState } from '../components/EmptyState';
@@ -189,7 +190,7 @@ export function SettingsScreen() {
   const housekeepingGroups = useMemo(() => groups.filter(g => g.tint === 'neutral'), [groups]);
 
   return (
-    <View style={[styles.root, { paddingTop: insets.top + spacing.md }]}>
+    <View style={[styles.root, { paddingTop: insets.top }]}>
       <DetailHeader title="Settings" onBack={() => navigation.goBack()} />
 
       <SearchField
@@ -279,16 +280,10 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   search: { marginHorizontal: spacing.md, marginTop: spacing.md, marginBottom: spacing.sm },
 
-  card: {
-    backgroundColor: colors.bgSecondary,
-    borderRadius: radius.md,
-    overflow: 'hidden',
-    marginHorizontal: spacing.md,
-    marginTop: spacing.md,
-  },
+  card: { ...rowRun(), marginTop: spacing.md },
   groupRow: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.sm + spacing.xs,
-    paddingHorizontal: 14, paddingVertical: 11,
+    paddingHorizontal: spacing.md, paddingVertical: 11,
   },
   tile: {
     width: 34, height: 34, borderRadius: radius.sm,
@@ -300,11 +295,10 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
 
   resultSection: { marginTop: spacing.lg, paddingHorizontal: spacing.md },
   resultGroupLabel: {
-    color: colors.textSecondary, fontSize: font.xs, fontWeight: fontWeight.semibold,
-    textTransform: 'uppercase', letterSpacing: 0.8,
-    marginBottom: spacing.sm, paddingHorizontal: spacing.sm,
+    ...sectionHead(colors),
+    marginBottom: spacing.sm,
   },
-  resultCard: { backgroundColor: colors.bgSecondary, borderRadius: radius.md, overflow: 'hidden' },
+  resultCard: { ...rowRun(spacing.md) },
   resultRow: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.md,
     paddingHorizontal: spacing.md, paddingVertical: spacing.smd,

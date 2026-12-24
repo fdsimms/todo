@@ -11,6 +11,7 @@ import { HelpText } from './HelpText';
 import { BUTTON_LABEL } from '../copy/shared';
 import { useColors } from '../theme/ThemeContext';
 import { font, fontWeight, iconSize, interaction, lineHeight, radius, spacing, type Colors } from '../theme';
+import { fieldLabel } from '../theme/textStyles';
 import { useKeyboardHeight } from '../hooks/useKeyboardHeight';
 import { useSyncStore } from '../store/useSyncStore';
 import { askClaude, confirmPreview, describeAskError, undoConfirmed } from '../services/askClaudeCalls';
@@ -399,10 +400,7 @@ function makeStyles(colors: Colors) {
       alignSelf: 'flex-start', width: '88%', backgroundColor: colors.bgSecondary,
       padding: spacing.smd, borderRadius: radius.lg, borderBottomLeftRadius: spacing.xs,
     },
-    cardLabel: {
-      fontSize: font.xs, fontWeight: fontWeight.semibold, letterSpacing: 0.8, textTransform: 'uppercase',
-      color: colors.textSecondary, marginBottom: spacing.xs,
-    },
+    cardLabel: { ...fieldLabel(colors), marginBottom: spacing.xs },
     line: { flexDirection: 'row', gap: spacing.sm, paddingVertical: spacing.sm },
     lineSep: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.separator },
     lineText: { flex: 1, fontSize: font.md, lineHeight: lineHeight.md, color: colors.text },

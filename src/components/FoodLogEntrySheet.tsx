@@ -37,6 +37,7 @@ import { useNavigation } from '@react-navigation/native';
 import { useStoreWhileOpen } from '../hooks/useStoreWhileOpen';
 import { useColors } from '../theme/ThemeContext';
 import { border, font, fontWeight, iconSize, interaction, radius, spacing, type Colors } from '../theme';
+import { fieldLabel } from '../theme/textStyles';
 import { NUTRIENT_KEYS, MEAL_SLOT_LABELS, isPortionBox, type FoodLogEntry, type FoodNutrition, type GroceryItem, type ItemProduct, type ItemSubLink, type Leftover, type NutrientKey, type MealSlot, type Recipe, type SavedMeal, type SavedMealItem } from '../types';
 import { itemFromPick } from '../utils/savedMealReview';
 import { useGroceryStore } from '../store/useGroceryStore';
@@ -2237,7 +2238,7 @@ export function FoodLogEntrySheet({
   const helpingsAfterResults = query.trim().length > 0 && results.length > 0;
   const helpingsBlock = helpings.length > 0 ? (
     <View style={helpingsAfterResults ? styles.footerGap : undefined}>
-      <Text style={[styles.label, styles.helpingsLabel]}>RECENTLY LOGGED</Text>
+      <Text style={[styles.label, styles.helpingsLabel]}>Recently logged</Text>
       {helpings.map((entry, index) => {
         // A weight typed in the search ("181g steamed") is the amount the + logs.
         const typed = helpingAtTypedWeight(entry, query, new Date());
@@ -2277,7 +2278,7 @@ export function FoodLogEntrySheet({
         );
       })}
       {!helpingsAfterResults && results.length > 0 && (
-        <Text style={[styles.label, styles.listLabel]}>FOODS AND RECIPES</Text>
+        <Text style={[styles.label, styles.listLabel]}>Foods and recipes</Text>
       )}
     </View>
   ) : null;
@@ -2287,7 +2288,7 @@ export function FoodLogEntrySheet({
   // opens the meal for changes, the plus logs it as it was saved.
   const savedBlock = savedMatches.length > 0 ? (
     <View style={usual.length > 0 || (helpings.length > 0 && !helpingsAfterResults) ? styles.usualGap : undefined}>
-      <Text style={[styles.label, styles.helpingsLabel]}>SAVED MEALS</Text>
+      <Text style={[styles.label, styles.helpingsLabel]}>Saved meals</Text>
       {savedMatches.map((meal, index) => {
         const calories = savedMealCalories(meal.items);
         const meta = `${meal.items.length} ${meal.items.length === 1 ? 'item' : 'items'}${calories !== null ? ` · ${calories} cal` : ''}`;
@@ -2324,7 +2325,7 @@ export function FoodLogEntrySheet({
       })}
       {/* The helpings and usual blocks label the list when they are in the header; with neither, this does. */}
       {results.length > 0 && usual.length === 0 && helpings.length === 0 && fridge.length === 0 && (
-        <Text style={[styles.label, styles.listLabel]}>FOODS AND RECIPES</Text>
+        <Text style={[styles.label, styles.listLabel]}>Foods and recipes</Text>
       )}
     </View>
   ) : null;
@@ -2336,7 +2337,7 @@ export function FoodLogEntrySheet({
   // estimate rather than logging a food nobody can count.
   const fridgeBlock = fridge.length > 0 ? (
     <View style={usual.length > 0 || (helpings.length > 0 && !helpingsAfterResults) || savedMatches.length > 0 ? styles.usualGap : undefined}>
-      <Text style={[styles.label, styles.helpingsLabel]}>IN YOUR FRIDGE</Text>
+      <Text style={[styles.label, styles.helpingsLabel]}>In your fridge</Text>
       {fridge.map((l, index) => {
         const figures = fridgeFigures.get(l.id) ?? null;
         const calories = figures?.nutrition.amounts.calorieKcal;
@@ -2375,7 +2376,7 @@ export function FoodLogEntrySheet({
         );
       })}
       {usual.length === 0 && helpings.length === 0 && results.length > 0 && (
-        <Text style={[styles.label, styles.listLabel]}>FOODS AND RECIPES</Text>
+        <Text style={[styles.label, styles.listLabel]}>Foods and recipes</Text>
       )}
     </View>
   ) : null;
@@ -2403,7 +2404,7 @@ export function FoodLogEntrySheet({
   const yesterdayCalories = entriesCalories(yesterday);
   const yesterdayBlock = yesterday.length > 0 && chosenSlot ? (
     <View style={styles.usualGap}>
-      <Text style={[styles.label, styles.helpingsLabel]}>SAME AS YESTERDAY</Text>
+      <Text style={[styles.label, styles.helpingsLabel]}>Same as yesterday</Text>
       <View style={[styles.row, styles.yesterdayRow, ...grouped(0, 1)]}>
         <View style={styles.rowText}>
           <Text style={styles.rowTitle} numberOfLines={2}>{yesterday.map(e => e.label).join(', ')}</Text>
@@ -2425,12 +2426,12 @@ export function FoodLogEntrySheet({
   const usualBlock = usual.length > 0 && chosenSlot ? (
     <View style={helpings.length > 0 ? styles.usualGap : undefined}>
       <Text style={[styles.label, styles.helpingsLabel]}>
-        {`YOUR USUAL ${MEAL_SLOT_LABELS[chosenSlot].toUpperCase()}`}
+        {`Your usual ${MEAL_SLOT_LABELS[chosenSlot].toLowerCase()}`}
       </Text>
       {usual.map((item, index) => <React.Fragment key={item.key}>{renderRow(item, index, usual.length)}</React.Fragment>)}
       {/* The helpings block labels the list when it is there; with none, this does. */}
       {helpings.length === 0 && results.length > 0 && (
-        <Text style={[styles.label, styles.listLabel]}>FOODS AND RECIPES</Text>
+        <Text style={[styles.label, styles.listLabel]}>Foods and recipes</Text>
       )}
     </View>
   ) : null;
@@ -2546,7 +2547,7 @@ export function FoodLogEntrySheet({
       {dbOpen && (
         <View>
           <View style={styles.lookupHead}>
-            <Text style={[styles.label, styles.lookupTitle]}>FOOD DATABASE</Text>
+            <Text style={[styles.label, styles.lookupTitle]}>Food database</Text>
             {db.searching && <ActivityIndicator size="small" color={colors.textSecondary} />}
             <HoverTouchable
               style={styles.lookupClose}
@@ -2669,7 +2670,7 @@ export function FoodLogEntrySheet({
             <Text style={styles.foodName}>{picked.label}</Text>
             {/* A picker hands the helping back to a meal that already has its own slot. */}
             {!onPickFood && <MealPickerRow value={chosenSlot} onChange={setChosenSlot} />}
-            <Text style={[styles.label, styles.amountLabel]}>HOW MUCH</Text>
+            <Text style={[styles.label, styles.amountLabel]}>How much</Text>
             {/* Only for a dish that can answer both ways. A weighed dish with
                 no servings count has nothing to switch to, and offering the
                 switch would offer a question with no answer. */}
@@ -2926,7 +2927,7 @@ export function FoodLogEntrySheet({
 
             {unfiled && (
               <>
-                <Text style={[styles.label, styles.labelSpaced]}>KEEP THIS FOOD</Text>
+                <Text style={[styles.label, styles.labelSpaced]}>Keep this food</Text>
                 <Text style={styles.hint}>
                   Your grocery catalog doesn’t have this food yet, so the figures
                   are saved on this entry only. File it to pick it here next time
@@ -2963,7 +2964,7 @@ export function FoodLogEntrySheet({
 
             {varyingLines.length > 0 && (
               <>
-                <Text style={[styles.label, styles.labelSpaced]}>ALSO HAD</Text>
+                <Text style={[styles.label, styles.labelSpaced]}>Also had</Text>
                 <HelpText style={styles.hint}>
                   The recipe doesn’t say how much of these to use. Enter an amount
                   for anything you ate with this meal and it’s added to the totals above.
@@ -3088,7 +3089,7 @@ export function FoodLogEntrySheet({
                 use for any of them. */}
             {!onPickFood && (!!built || !editing) && (
               <>
-                <Text style={[styles.label, styles.labelSpaced]}>MORE</Text>
+                <Text style={[styles.label, styles.labelSpaced]}>More</Text>
                 <View style={styles.moreCard}>
                   {!!built && (
                     <>
@@ -3475,12 +3476,7 @@ function makeStyles(colors: Colors) {
     },
     bodyScroll: { flex: 1 },
     body: { padding: spacing.md, paddingBottom: spacing.xl, gap: spacing.xs },
-    label: {
-      color: colors.textSecondary,
-      fontSize: font.xs,
-      fontWeight: fontWeight.semibold,
-      letterSpacing: 0.8,
-    },
+    label: { ...fieldLabel(colors) },
     labelSpaced: { marginTop: spacing.lg },
     // The page's title on the amount step: the food, in full.
     foodName: { color: colors.text, fontSize: font.xl, fontWeight: fontWeight.semibold, marginTop: spacing.xs },

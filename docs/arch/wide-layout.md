@@ -13,6 +13,10 @@ that overlays it in `AppNavigator`, and `SheetModal` wraps a full-screen sheet i
 fills the window, so the column does not reach it on its own). A page sheet is sized by iOS and a
 transparent one is a backdrop with a card on it, so neither is framed.
 
+The one thing drawn past the column is the header's color, which would read as a box floating at the
+top if it stopped at the column's edges. The navigators clip to the column, so `AppFrame` draws the
+rest beside it, down to the height the screen's own header reports (`HeaderField`, `useHeaderBandStore`).
+
 Three rules follow, and each one is a place a resize or a gutter breaks something quietly:
 
 - **Never read the window's size at module load.** `Dimensions.get('window')` in a top-level `const`

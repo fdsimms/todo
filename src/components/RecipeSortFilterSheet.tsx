@@ -15,6 +15,7 @@ import { ThumbIcon } from './ThumbIcon';
 import type { RecipeSortOption } from '../types';
 import { useColors } from '../theme/ThemeContext';
 import { spacing, radius, font, fontWeight, interaction, animation, type Colors } from '../theme';
+import { sheetHead } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { tagColor } from '../utils/tagColor';
 import { toggleRecipeTag } from '../utils/recipeTags';
@@ -316,10 +317,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   // given, so `bottom: 0` would park the band in the 40pt of bare sheet
   // below the list rather than over the last of its rows.
   scrollFade: { bottom: 40 },
-  groupLabel: {
-    color: colors.textSecondary, fontSize: font.xs, fontWeight: fontWeight.semibold,
-    textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: spacing.sm,
-  },
+  groupLabel: { ...sheetHead(colors), marginBottom: spacing.sm },
   sortRow: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.md,
     paddingVertical: spacing.smd, paddingHorizontal: spacing.sm,

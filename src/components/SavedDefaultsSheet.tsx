@@ -9,6 +9,7 @@ import { useProjectStore } from '../store/useProjectStore';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { useColors } from '../theme/ThemeContext';
 import { border, font, fontWeight, interaction, radius, spacing, type Colors } from '../theme';
+import { sheetHead } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { animateLayout } from '../utils/layoutAnimation';
 import { GENERATED_KIND_SPECS } from '../utils/generatedTasks';
@@ -111,8 +112,8 @@ export function SavedDefaultsSheet({ visible, onClose }: Props) {
                 Clearing one leaves existing tasks alone.
               </Text>
             )}
-            {renderGroup('PROJECTS', rows.projects)}
-            {renderGroup('AUTOMATIC TASKS', rows.automatic)}
+            {renderGroup('Projects', rows.projects)}
+            {renderGroup('Automatic tasks', rows.automatic)}
             <Text style={styles.footnote}>
               To change an answer instead of clearing it, open the project’s “New task defaults”
               or the automatic task’s settings in Automations.
@@ -133,13 +134,10 @@ function makeStyles(colors: Colors) {
     list: { padding: spacing.md, paddingBottom: spacing.xl },
     caption: { color: colors.textSecondary, fontSize: font.sm, marginBottom: spacing.xs },
     groupLabel: {
-      color: colors.textSecondary,
-      fontSize: font.xs,
-      fontWeight: fontWeight.semibold,
-      letterSpacing: 0.8,
-      marginTop: spacing.md,
-      marginBottom: spacing.sm,
-    },
+    ...sheetHead(colors),
+    marginTop: spacing.md,
+    marginBottom: spacing.sm,
+  },
     card: { backgroundColor: colors.bgSecondary, borderRadius: radius.md },
     sep: { height: border.hairline, backgroundColor: colors.separator, marginLeft: spacing.md },
     row: { paddingHorizontal: spacing.md, paddingVertical: spacing.md },

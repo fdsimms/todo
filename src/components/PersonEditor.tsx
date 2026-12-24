@@ -18,7 +18,8 @@ import { NumberPadAccessory, NUMBER_PAD_ACCESSORY_ID } from './NumberPadAccessor
 import { EditorRow } from './EditorRow';
 import { EditorSheet } from './EditorSheet';
 import { useColors } from '../theme/ThemeContext';
-import { spacing, radius, font, fontWeight, interaction, type Colors } from '../theme';
+import { spacing, radius, font, lineHeight, fontWeight, interaction, type Colors } from '../theme';
+import { editorTitle, rowRun, sectionHead } from '../theme/textStyles';
 import { useTextScale } from '../hooks/useTextScale';
 import { haptics } from '../utils/haptics';
 import { animateLayout } from '../utils/layoutAnimation';
@@ -63,7 +64,7 @@ interface Props {
  *
  * Built on the same `EditorSheet` shape as `ProjectEditor` and following the
  * same progressive-disclosure rule the other editors do: name and notes, then
- * cards under uppercase group labels, rarely-changed rows last.
+ * rows under group headings, rarely-changed rows last.
  *
  * **What is deliberately not in here** is as much the point as what is. There
  * is no closeness, no tier, no "how often should I see them" beyond the plain
@@ -242,7 +243,6 @@ export function PersonEditor({ visible, person: livePerson, isNew, onClose }: Pr
       header={
         <SheetHeader
           bare
-          title={isNew ? 'New person' : 'Edit person'}
           left={<SheetHeaderButton label={BUTTON_LABEL.done} onPress={saveAndClose} />}
           right={
             <HoverTouchable activeOpacity={interaction.activeOpacity} onPress={handleDelete} hitSlop={8} accessibilityRole="button" accessibilityLabel="Delete person">
@@ -324,25 +324,23 @@ export function PersonEditor({ visible, person: livePerson, isNew, onClose }: Pr
         blurOnSubmit={false}
         onSubmitEditing={() => notesInputRef.current?.focus()}
       />
-      <View style={styles.notesCard}>
-        <TextField
-          ref={notesInputRef}
-          // An empty field is always the minimum height; see ProjectEditor's
-          // notes field for why the measured height can't be trusted while the
-          // sheet is still opening.
-          style={[styles.notesInput, { height: notes ? Math.max(styles.notesInput.minHeight, notesHeight) : styles.notesInput.minHeight }]}
-          value={notes}
-          onChangeText={setNotes}
-          onContentSizeChange={e => setNotesHeight(Math.ceil(e.nativeEvent.contentSize.height))}
-          placeholder="Notes"
-          placeholderTextColor={colors.textTertiary}
-          multiline
-          scrollEnabled={false}
-          textAlignVertical="top"
-        />
-      </View>
+      <TextField
+        ref={notesInputRef}
+        // An empty field is always the minimum height; see ProjectEditor's
+        // notes field for why the measured height can't be trusted while the
+        // sheet is still opening.
+        style={[styles.notesInput, { height: notes ? Math.max(styles.notesInput.minHeight, notesHeight) : styles.notesInput.minHeight }]}
+        value={notes}
+        onChangeText={setNotes}
+        onContentSizeChange={e => setNotesHeight(Math.ceil(e.nativeEvent.contentSize.height))}
+        placeholder="Notes"
+        placeholderTextColor={colors.textTertiary}
+        multiline
+        scrollEnabled={false}
+        textAlignVertical="top"
+      />
 
-      <View style={styles.sectionCard}>
+      <View style={styles.kind}>
         <SegmentedControl
           label="Type"
           value={kind}
@@ -356,7 +354,7 @@ export function PersonEditor({ visible, person: livePerson, isNew, onClose }: Pr
 
       {kind === 'individual' && (
       <>
-      <Text style={styles.groupLabel}>DATES</Text>
+      <Text style={styles.groupLabel}>Dates</Text>
       <View style={styles.sectionCard}>
         <EditorRow
           icon="gift-outline"
@@ -403,7 +401,7 @@ export function PersonEditor({ visible, person: livePerson, isNew, onClose }: Pr
         <PersonDateRows dates={dates} onChange={setDates} />
       </View>
 
-      <Text style={styles.groupLabel}>KEEPING IN TOUCH</Text>
+      <Text style={styles.groupLabel}>Keeping in touch</Text>
       <View style={styles.sectionCard}>
         <View style={styles.optionRow}>
           <View style={styles.optionContent}>
@@ -482,7 +480,7 @@ export function PersonEditor({ visible, person: livePerson, isNew, onClose }: Pr
       </>
       )}
 
-      <Text style={styles.groupLabel}>GROUP</Text>
+      <Text style={styles.groupLabel}>Group</Text>
       <View style={styles.sectionCard}>
         <EditorRow
           icon="people-circle-outline"
@@ -494,7 +492,7 @@ export function PersonEditor({ visible, person: livePerson, isNew, onClose }: Pr
         />
       </View>
 
-      <Text style={styles.groupLabel}>LOCATION</Text>
+      <Text style={styles.groupLabel}>Location</Text>
       <View style={styles.sectionCard}>
         <View style={styles.fieldRow}>
           <Text style={styles.fieldLabel}>Location</Text>
@@ -550,7 +548,7 @@ export function PersonEditor({ visible, person: livePerson, isNew, onClose }: Pr
         The town or city they live in. Used to find them when you’re planning a trip somewhere. Their full address is under Contact.
       </Text>
 
-      <Text style={styles.groupLabel}>CONTACT</Text>
+      <Text style={styles.groupLabel}>Contact</Text>
       <View style={styles.sectionCard}>
         <View style={styles.fieldRow}>
           <Text style={styles.fieldLabel}>Phone</Text>
@@ -651,7 +649,7 @@ export function PersonEditor({ visible, person: livePerson, isNew, onClose }: Pr
         A birthday task carries their number, so you can call or text from the task. Filling from Contacts only fills empty fields.
       </Text>
 
-      <Text style={styles.groupLabel}>MORE</Text>
+      <Text style={styles.groupLabel}>More</Text>
       <View style={styles.sectionCard}>
         <View style={styles.fieldRow}>
           <Text style={styles.fieldLabel}>Nickname</Text>
@@ -689,39 +687,31 @@ const makeStyles = (colors: Colors, textScaleFactor = 1) => StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   header: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    paddingHorizontal: spacing.lg, paddingVertical: spacing.md,
+    paddingHorizontal: spacing.md, paddingVertical: spacing.md,
     borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.separator,
   },
   scroll: { flex: 1 },
   fillRow: { flexDirection: 'row', marginTop: spacing.sm },
   scrollContent: { padding: spacing.md, paddingBottom: 120 },
   titleInput: {
-    color: colors.text, fontSize: font.xl, fontWeight: fontWeight.medium,
-    paddingVertical: spacing.sm, minHeight: 44,
-  },
-  notesCard: {
-    backgroundColor: colors.bgSecondary, borderRadius: radius.md,
-    paddingHorizontal: spacing.md, paddingVertical: spacing.smd,
-    marginBottom: spacing.md,
+    ...editorTitle(colors),
+    paddingVertical: spacing.sm, minHeight: 56,
   },
   notesInput: {
-    color: colors.text, fontSize: font.md,
-    padding: 0, minHeight: 120,
+    color: colors.textSecondary, fontSize: font.md,
+    padding: 0, minHeight: 48,
     // No lineHeight on a TextInput — see the note in ProjectEditor's styles.
   },
   // textSecondary rather than textTertiary: these are the app's repeated
   // section headers, and textTertiary measures under the large-text contrast
   // bar on bgSecondary in dark.
   groupLabel: {
-    color: colors.textSecondary, fontSize: font.xs, fontWeight: fontWeight.semibold,
-    letterSpacing: 0.8, marginTop: spacing.lg, marginBottom: spacing.sm,
-    paddingHorizontal: spacing.sm,
+    ...sectionHead(colors),
+    marginTop: spacing.lg,
+    marginBottom: spacing.sm,
   },
-  sectionCard: {
-    backgroundColor: colors.bgSecondary,
-    borderRadius: radius.md,
-    overflow: 'hidden',
-  },
+  sectionCard: { ...rowRun(spacing.md) },
+  kind: { marginTop: spacing.md },
   fieldRow: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.md,
     paddingHorizontal: spacing.md, paddingVertical: spacing.smd,
@@ -771,11 +761,10 @@ const makeStyles = (colors: Colors, textScaleFactor = 1) => StyleSheet.create({
     backgroundColor: colors.separator,
     marginLeft: spacing.md,
   },
-  // Outside a card, so it lines up with the uppercase group label above it.
   sectionFooter: {
-    color: colors.textTertiary,
-    fontSize: font.xs,
-    paddingHorizontal: spacing.sm,
+    color: colors.textSecondary,
+    fontSize: font.sm,
+    lineHeight: lineHeight.sm,
     marginTop: spacing.sm,
     marginBottom: spacing.xs,
   },
@@ -795,6 +784,6 @@ const makeStyles = (colors: Colors, textScaleFactor = 1) => StyleSheet.create({
     paddingHorizontal: spacing.md, paddingVertical: 14,
   },
   optionContent: { flex: 1 },
-  optionLabel: { color: colors.text, fontSize: font.md },
-  optionHint: { color: colors.textTertiary, fontSize: font.xs, marginTop: spacing.xxs },
+  optionLabel: { color: colors.text, fontSize: font.lg },
+  optionHint: { color: colors.textSecondary, fontSize: font.sm, lineHeight: lineHeight.sm, marginTop: 1 },
 });

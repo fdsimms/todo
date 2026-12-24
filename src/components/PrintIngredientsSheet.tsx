@@ -87,7 +87,7 @@ export function PrintIngredientsSheet({ visible, recipe, onClose }: Props) {
         <View style={styles.headerRow}>
           <SheetHeaderButton label={BUTTON_LABEL.cancel} role="cancel" onPress={() => dismiss(onClose)} minWidth={56} />
           <Text style={styles.heading} numberOfLines={2}>Print ingredients</Text>
-          <SheetHeaderButton label="Share" onPress={share} minWidth={56} style={styles.headerRight} />
+          <SheetHeaderButton label="Share" onPress={share} minWidth={56} />
         </View>
 
         <View style={styles.body}>
@@ -156,7 +156,6 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     fontSize: font.lg,
     fontWeight: fontWeight.semibold,
   },
-  headerRight: { textAlign: 'right' },
   body: { paddingHorizontal: spacing.md, paddingTop: spacing.md, gap: spacing.sm },
   hint: { color: colors.textSecondary, fontSize: font.sm },
   input: {

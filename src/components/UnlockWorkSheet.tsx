@@ -3,6 +3,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { RewardUnlock } from '../types';
 import { useColors } from '../theme/ThemeContext';
 import { spacing, font, fontWeight, type Colors } from '../theme';
+import { sheetHead } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { formatHHMM } from '../utils/dateUtils';
 import { displayTitleFor } from '../utils/visibilityUtils';
@@ -105,11 +106,7 @@ export function UnlockWorkSheet({ visible, onClose, unlock, world }: Props) {
 const makeStyles = (colors: Colors) => StyleSheet.create({
   summary: { color: colors.textSecondary, fontSize: font.sm },
   sectionLabel: {
-    color: colors.textSecondary,
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
+    ...sheetHead(colors),
     marginTop: spacing.md,
     marginBottom: spacing.xs,
   },

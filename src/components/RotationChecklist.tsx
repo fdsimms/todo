@@ -12,7 +12,7 @@ import type { Task } from '../types';
 interface Props {
   /** The rotation whose period is being shown. */
   task: Task;
-  /** The uppercase caption above the list. */
+  /** The caption above the list. */
   label?: string;
   /**
    * The day the period is read against. Defaults to now, which is what a live
@@ -59,7 +59,7 @@ export function RotationChecklist({ task, label = 'This week', asOf }: Props) {
         <View key={member.item.id} style={styles.row}>
           <View style={[styles.box, member.doneAt !== null && styles.boxDone]}>
             {member.doneAt !== null && (
-              <Ionicons name="checkmark" size={10} color={colors.done} />
+              <Ionicons name="checkmark" size={10} color={colors.doneMark} />
             )}
           </View>
           <Text
@@ -93,7 +93,7 @@ function whenText(
 }
 
 const makeStyles = (colors: Colors) => StyleSheet.create({
-  // A sunken region rather than a card, the same move TaskGroupTray makes: the
+  // A sunken region rather than a card: the
   // checklist belongs *to* whatever it sits under, and a card inside a card
   // reads as a second row rather than as this one's contents.
   tray: {
@@ -106,8 +106,6 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     color: colors.textSecondary,
     fontSize: font.xxs,
     fontWeight: fontWeight.semibold,
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
     marginBottom: spacing.xsm,
   },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: 3 },

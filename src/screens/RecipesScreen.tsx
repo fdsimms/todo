@@ -49,7 +49,7 @@ import { InventRecipeSheet } from '../components/InventRecipeSheet';
 import type { RecipeInputMode } from '../components/RecipeSourcePicker';
 import { RecipeSortFilterSheet, recipeSortLabel } from '../components/RecipeSortFilterSheet';
 import { ActiveFilterPill } from '../components/ActiveFilterPill';
-import { FabMenu, FAB_SIZE, type FabDragHandlers, type FabMenuItem, useFabBottom } from '../components/Fab';
+import { FabMenu, type FabDragHandlers, type FabMenuItem, useFloatBottom, useFabClearance } from '../components/Fab';
 import {
   FabDropZone,
   FabDropZoneProvider,
@@ -73,6 +73,7 @@ import { PlanMealSheet } from '../components/PlanMealSheet';
 import { usePlanMeal } from '../hooks/usePlanMeal';
 import { useColors } from '../theme/ThemeContext';
 import { spacing, font, fontWeight, radius, iconSize, interaction, flattenOverlay, type Colors } from '../theme';
+import { rowMeta, rowTitle } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { confirmDelete } from '../utils/confirmDelete';
 import { animateLayout } from '../utils/layoutAnimation';
@@ -104,9 +105,9 @@ import { usePullToSearch } from '../hooks/usePullToSearch';
 import { LazySheet } from '../components/LazySheet';
 import { FadeInImage } from '../components/FadeInImage';
 import { BUTTON_LABEL } from '../copy/shared';
-import { RotatingChevron } from '../components/RotatingChevron';
 import { TextField } from '../components/TextField';
 import { HoverTouchable } from '../components/HoverTouchable';
+import { SectionHeading } from '../components/SectionHeading';
 
 /**
  * The recipe box.
@@ -205,7 +206,8 @@ function RecipesList() {
   // ==== layout, navigation and opening a recipe in the pane ====
   const pullSearch = usePullToSearch();
   const insets = useSafeAreaInsets();
-  const fabBottom = useFabBottom();
+  const floatBottom = useFloatBottom();
+  const fabClearance = useFabClearance();
   const tabBarHeight = useBottomTabBarHeight();
   const colors = useColors();
   // This screen's own settings, from a gear in its header. See SCREEN_SETTINGS.
@@ -753,11 +755,7 @@ function RecipesList() {
    */
   const upNextBlock = (selectionMode || searched.trim() || upNextRecipes.length === 0) ? null : (
     <View style={styles.upNextBlock}>
-      <View style={styles.upNextHeader}>
-        <Ionicons name="bookmark" size={13} color={colors.accent} />
-        <Text style={styles.upNextTitle}>Up next</Text>
-        <Text style={styles.upNextCount}>{upNextRecipes.length}</Text>
-      </View>
+      <SectionHeading title="Up next" count={upNextRecipes.length} />
       <SortableList<Recipe>
         data={upNextRecipes}
         onReorder={next => reorderUpNextRecipes(next.map(r => r.id))}
@@ -872,7 +870,6 @@ function RecipesList() {
               {recipeSort !== 'default' && (
                 <ActiveFilterPill
                   label={recipeSortLabel(recipeSort)}
-                  color={colors.accent}
                   onRemove={() => { animateLayout(); setRecipeSort('default'); }}
                 />
               )}
@@ -886,7 +883,6 @@ function RecipesList() {
               {activeCookbook && (
                 <ActiveFilterPill
                   label={activeCookbook.title}
-                  color={colors.accent}
                   onRemove={() => { animateLayout(); setCookbookFilter(null); }}
                 />
               )}
@@ -930,7 +926,7 @@ function RecipesList() {
                 refreshControl={pullSearch.refreshControl}
                 data={visibleDraggableData}
                 keyExtractor={recipeListItemKey}
-                scrollToTop={{ bottom: fabBottom }}
+                scrollToTop={{ bottom: floatBottom }}
                 // The user can't scroll during an add-button drag (the
                 // button's responder has the touch); the drag scrolls it
                 // instead, through scrollControl above. Same reasoning for a
@@ -945,21 +941,12 @@ function RecipesList() {
                   // dragged in — see dropTargetsByKey above.
                   const zone = isActive ? null : dropTargetsByKey.get(recipeListItemKey(item))?.zone ?? null;
                   const row = item.type === 'header' ? (
-                    <TouchableOpacity
-                      style={styles.sectionHeader}
+                    <SectionHeading
+                      title={item.title}
+                      count={sectionCounts.get(item.mealType ?? '') ?? 0}
+                      collapsed={collapsedSections.has(recipeSectionKey(item.mealType))}
                       onPress={() => toggleSectionCollapse(recipeSectionKey(item.mealType))}
-                      activeOpacity={interaction.activeOpacity}
-                      accessibilityRole="button"
-                      accessibilityLabel={
-                        `${collapsedSections.has(recipeSectionKey(item.mealType)) ? 'Expand' : 'Collapse'} ${item.title}`
-                      }
-                    >
-                      <View style={styles.sectionHeaderLeft}>
-                        <Text style={styles.sectionHeaderText}>{item.title}</Text>
-                        <RotatingChevron open={!(collapsedSections.has(recipeSectionKey(item.mealType)))} closed="forward" size={13} color={colors.textTertiary} />
-                      </View>
-                      <Text style={styles.sectionHeaderCount}>{sectionCounts.get(item.mealType ?? '') ?? 0}</Text>
-                    </TouchableOpacity>
+                    />
                   ) : recipeRow(item.recipe, drag, isActive);
                   return <FabDropZone zone={zone}>{row}</FabDropZone>;
                 }}
@@ -984,7 +971,7 @@ function RecipesList() {
                 }}
                 contentContainerStyle={styles.list}
                 ListFooterComponent={
-                  <View style={{ height: selectionMode ? selectionListPadding : tabBarHeight + FAB_SIZE + spacing.xl }} />
+                  <View style={{ height: selectionMode ? selectionListPadding : tabBarHeight + fabClearance }} />
                 }
               />
             </FabDropZoneProvider>
@@ -1001,7 +988,7 @@ function RecipesList() {
               ListHeaderComponent={upNextBlock}
               contentContainerStyle={styles.list}
               ListFooterComponent={
-                <View style={{ height: selectionMode ? selectionListPadding : tabBarHeight + FAB_SIZE + spacing.xl }} />
+                <View style={{ height: selectionMode ? selectionListPadding : tabBarHeight + fabClearance }} />
               }
             />
             </PaintSelectionProvider>
@@ -1406,35 +1393,6 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     fontSize: font.md,
     padding: 0,
   },
-  // Same treatment as LogbookScreen's day headers — section headers app-wide
-  // are uppercase font.xs semibold textTertiary with 0.8 letterSpacing.
-  sectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing.md,
-    paddingTop: spacing.lg,
-    paddingBottom: spacing.xs,
-  },
-  // Title + collapse chevron, grouped so `justifyContent: 'space-between'`
-  // on `sectionHeader` above pushes only the count to the far edge.
-  sectionHeaderLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xsm,
-  },
-  sectionHeaderText: {
-    color: colors.textSecondary,
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    textTransform: 'uppercase',
-    letterSpacing: 0.8,
-  },
-  sectionHeaderCount: {
-    color: colors.textTertiary,
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-  },
   list: {
     paddingTop: spacing.sm,
   },
@@ -1442,26 +1400,6 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   // ListHeaderComponent — see the doc comment on upNextBlock.
   upNextBlock: {
     paddingBottom: spacing.sm,
-  },
-  upNextHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xsm,
-    paddingHorizontal: spacing.md,
-    paddingTop: spacing.sm,
-    paddingBottom: spacing.xs,
-  },
-  upNextTitle: {
-    color: colors.textSecondary,
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    textTransform: 'uppercase',
-    letterSpacing: 0.8,
-  },
-  upNextCount: {
-    color: colors.textTertiary,
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
   },
   // A bare glyph, not a tinted tile. The row already opens with an
   // accentSubtle tile carrying the recipe's own icon, and a second one at the
@@ -1473,15 +1411,12 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  // Same inset-grouped card footprint as TaskItem and the Stacks rows.
-  // The card: margin, radius and resting background, split from `row` below
+  // Same flat footprint as TaskItem and the Stacks rows.
+  // The row's resting background, split from `row` below
   // so a SwipeableRow's child renders flush — see the matching split in
   // GroceryRow.tsx (#1378).
   itemWrapper: {
-    backgroundColor: colors.bgSecondary,
-    marginHorizontal: spacing.md,
-    marginVertical: spacing.xxs,
-    borderRadius: radius.md,
+    backgroundColor: colors.bg,
     overflow: 'hidden',
   },
   itemWrapperActive: {
@@ -1498,7 +1433,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   // a swipe-select commits, while SwipeableRow's own panel is still open
   // behind this row mid-close-animation — see the note on `flattenOverlay`.
   rowSelected: {
-    backgroundColor: flattenOverlay(colors.accent + '1A', colors.bgSecondary),
+    backgroundColor: flattenOverlay(colors.accentTint + '1A', colors.bg),
   },
   // The row whose page is open beside the list. An outline rather than a tint,
   // which sits inside a SwipeableRow and so has to stay opaque, and rather than
@@ -1515,7 +1450,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     marginHorizontal: spacing.md,
     marginVertical: spacing.xxs,
     borderRadius: radius.md,
-    backgroundColor: colors.bgSecondary,
+    backgroundColor: colors.bgTertiary,
     opacity: 0.55,
   },
   icon: {
@@ -1535,13 +1470,6 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     flex: 1,
     gap: 3,
   },
-  name: {
-    color: colors.text,
-    fontSize: font.md,
-    fontWeight: fontWeight.medium,
-  },
-  meta: {
-    color: colors.textTertiary,
-    fontSize: font.xs,
-  },
+  name: { ...rowTitle(colors) },
+  meta: { ...rowMeta(colors) },
 });

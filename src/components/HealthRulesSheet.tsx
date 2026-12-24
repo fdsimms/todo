@@ -40,11 +40,11 @@ interface Props {
 // nutrient readings, which also carry a direction and a checkpoint hour.
 const METRIC_GROUPS: ChoiceGroup[] = [
   {
-    heading: 'ACTIVITY',
+    heading: 'Activity',
     options: HEALTH_METRICS.filter(m => !usesCheckpoint(m)).map(m => ({ key: m, label: healthMetricLabel(m) })),
   },
   {
-    heading: 'NUTRIENTS',
+    heading: 'Nutrients',
     options: HEALTH_METRICS.filter(m => usesCheckpoint(m)).map(m => ({ key: m, label: healthMetricLabel(m) })),
   },
 ];

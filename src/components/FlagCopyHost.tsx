@@ -8,6 +8,7 @@ import { useCopyFlagStore } from '../store/useCopyFlagStore';
 import { navigationRef } from '../navigation/navigationRef';
 import { useColors } from '../theme/ThemeContext';
 import { spacing, font, fontWeight, radius, interaction, type Colors } from '../theme';
+import { fieldLabel } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import {
   getFlagModeVersion,
@@ -111,7 +112,7 @@ export function FlagCopyHost() {
           <View style={styles.headerRow}>
             <SheetHeaderButton label={BUTTON_LABEL.cancel} role="cancel" onPress={() => dismiss()} minWidth={56} />
             <Text style={styles.heading}>{existing ? 'Flagged copy' : 'Flag copy'}</Text>
-            <SheetHeaderButton label={BUTTON_LABEL.save} onPress={save} minWidth={56} style={styles.headerRight} />
+            <SheetHeaderButton label={BUTTON_LABEL.save} onPress={save} minWidth={56} />
           </View>
           <View style={styles.body}>
             <Text style={styles.label}>Text</Text>
@@ -166,9 +167,8 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     fontSize: font.lg,
     fontWeight: fontWeight.semibold,
   },
-  headerRight: { textAlign: 'right' },
   body: { paddingHorizontal: spacing.md, paddingTop: spacing.md, gap: spacing.xs },
-  label: { color: colors.textSecondary, fontSize: font.xs, fontWeight: fontWeight.semibold, letterSpacing: 0.8, textTransform: 'uppercase' },
+  label: { ...fieldLabel(colors) },
   quote: { color: colors.text, fontSize: font.md, marginBottom: spacing.xs },
   hint: { color: colors.textSecondary, fontSize: font.sm, marginBottom: spacing.sm },
   input: {

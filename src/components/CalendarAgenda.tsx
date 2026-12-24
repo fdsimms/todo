@@ -293,7 +293,7 @@ function makeStyles(colors: Colors, textScale: number) {
     },
     checkboxDone: {
       backgroundColor: colors.done,
-      borderColor: colors.done,
+      borderColor: colors.doneEdge,
     },
     body: {
       flex: 1,

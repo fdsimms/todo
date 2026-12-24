@@ -35,8 +35,9 @@ import {
 import { PersonEditor } from '../components/PersonEditor';
 import { PersonHistorySheet } from '../components/PersonHistorySheet';
 import { PersonNoteSheet } from '../components/PersonNoteSheet';
-import { useColors } from '../theme/ThemeContext';
+import { useColors, useHeaderColors } from '../theme/ThemeContext';
 import { spacing, font, fontWeight, radius, interaction, iconSize, type Colors } from '../theme';
+import { rowRun, sectionHead } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { navigateToTab } from '../navigation/navigationRef';
 import { animateLayout } from '../utils/layoutAnimation';
@@ -126,6 +127,7 @@ export function PersonDetailScreen() {
   const navigation = useNavigation();
   const route = useRoute<RouteProp<RootStackParamList, 'PersonDetail'>>();
   const colors = useColors();
+  const onField = useHeaderColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
 
   const person = usePersonStore(s => s.people.find(p => p.id === route.params.personId) ?? null);
@@ -443,7 +445,7 @@ export function PersonDetailScreen() {
               <PinIcon
                 filled={person.pinned}
                 size={iconSize.md}
-                color={person.pinned ? colors.accent : colors.textSecondary}
+                color={person.pinned ? onField.text : onField.text}
               />
             </TouchableOpacity>
             <HoverTouchable
@@ -453,7 +455,7 @@ export function PersonDetailScreen() {
               accessibilityRole="button"
               accessibilityLabel={`Edit ${name}`}
             >
-              <Ionicons name="ellipsis-horizontal" size={iconSize.md} color={colors.textSecondary} />
+              <Ionicons name="ellipsis-horizontal" size={iconSize.md} color={onField.text} />
             </HoverTouchable>
           </View>
         }
@@ -531,7 +533,7 @@ export function PersonDetailScreen() {
             ones with a value are listed, so a person with nothing filled in
             costs one row; "Add detail" offers the rest. Type, dates, group,
             check-in cadence and archive stay in the sheet behind the "…". */}
-        <Text style={styles.groupLabel}>DETAILS</Text>
+        <Text style={styles.groupLabel}>Details</Text>
         <View style={styles.card}>
           {filledPersonFields(person).map((field, i) => (
             <React.Fragment key={field.key}>
@@ -601,7 +603,7 @@ export function PersonDetailScreen() {
 
         {comingUp.length > 0 && (
           <>
-            <Text style={styles.groupLabel}>COMING UP</Text>
+            <Text style={styles.groupLabel}>Coming up</Text>
             <View style={styles.card}>
               {comingUp.map((item, i) => (
                 <View key={item.key}>
@@ -637,7 +639,7 @@ export function PersonDetailScreen() {
             docs/arch/people.md: a number under a name reads as a tally. */}
         {waiting.length > 0 && (
           <>
-            <Text style={styles.groupLabel}>{`WAITING ON ${name.toUpperCase()}`}</Text>
+            <Text style={styles.groupLabel}>{`Waiting on ${name}`}</Text>
             <View style={styles.card}>
               {waiting.map((entry, i) => {
                 const when = entry.on
@@ -667,7 +669,7 @@ export function PersonDetailScreen() {
 
         {undated.length > 0 && (
           <>
-            <Text style={styles.groupLabel}>NO DATE</Text>
+            <Text style={styles.groupLabel}>No date</Text>
             <View style={styles.card}>
               {undated.map((entry, i) => (
                 <View key={entry.taskId}>
@@ -691,7 +693,7 @@ export function PersonDetailScreen() {
 
         {theirProjects.length > 0 && (
           <>
-            <Text style={styles.groupLabel}>PROJECTS</Text>
+            <Text style={styles.groupLabel}>Projects</Text>
             <View style={styles.card}>
               {theirProjects.map((project, i) => (
                 <View key={project.id}>
@@ -720,7 +722,7 @@ export function PersonDetailScreen() {
 
         {pages.length > 0 && (
           <>
-            <Text style={styles.groupLabel}>IN YOUR WRITING</Text>
+            <Text style={styles.groupLabel}>In your writing</Text>
             <View style={styles.card}>
               {journalLocked ? (
                 <TouchableOpacity
@@ -757,7 +759,7 @@ export function PersonDetailScreen() {
           </>
         )}
 
-        <Text style={styles.groupLabel}>HISTORY</Text>
+        <Text style={styles.groupLabel}>History</Text>
         {history.length === 0 ? (
           <View style={styles.card}>
             {/* "Nothing yet" and "0" are different claims — see the note on
@@ -804,7 +806,7 @@ export function PersonDetailScreen() {
             "Where the two lines actually fall" in docs/arch/people.md. */}
         {suggestions.length > 0 && (
           <>
-            <Text style={styles.groupLabel}>FROM YOUR CALENDAR</Text>
+            <Text style={styles.groupLabel}>From your calendar</Text>
             <View style={styles.card}>
               <Text style={styles.suggestHint}>
                 Past calendar events that mention {name}. Add any that belong here.
@@ -1016,11 +1018,11 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   },
   notes: { color: colors.textSecondary, fontSize: font.sm, lineHeight: 20 },
   groupLabel: {
-    color: colors.textSecondary, fontSize: font.xs, fontWeight: fontWeight.semibold,
-    letterSpacing: 0.8, marginTop: spacing.lg, marginBottom: spacing.sm,
-    paddingHorizontal: spacing.sm,
+    ...sectionHead(colors),
+    marginTop: spacing.lg,
+    marginBottom: spacing.sm,
   },
-  card: { backgroundColor: colors.bgSecondary, borderRadius: radius.md, overflow: 'hidden' },
+  card: { ...rowRun(spacing.md) },
   entryRow: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
     paddingHorizontal: spacing.md, paddingVertical: spacing.smd,
@@ -1061,7 +1063,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   sep: { height: StyleSheet.hairlineWidth, backgroundColor: colors.separator, marginLeft: spacing.md },
   addRow: {
     flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm,
-    marginTop: spacing.md, alignItems: 'flex-start', paddingHorizontal: spacing.sm,
+    marginTop: spacing.md, alignItems: 'flex-start',
   },
   moreRow: { alignItems: 'flex-start', paddingHorizontal: spacing.md, paddingVertical: 10 },
 });

@@ -13,6 +13,7 @@ import { useKeyboardInsetScroll } from '../hooks/useKeyboardInsetScroll';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { useColors } from '../theme/ThemeContext';
 import { font, fontWeight, spacing, type Colors } from '../theme';
+import { sectionHead } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { TIPS, TIP_AREAS, filterTips, suggestedTips, tipsFor, type Tip } from '../utils/tips';
 import { useTipSignals } from '../hooks/useTipSignals';
@@ -216,13 +217,6 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     paddingBottom: spacing.xs,
   },
   // textSecondary, not textTertiary — the app-wide section-header rule.
-  sectionHeaderText: {
-    flex: 1,
-    color: colors.textSecondary,
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
-  },
+  sectionHeaderText: { ...sectionHead(colors), flex: 1 },
   sectionHeaderCount: { color: colors.accent, fontSize: font.xs, fontWeight: fontWeight.semibold },
 });

@@ -3,6 +3,7 @@ import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useColors } from '../theme/ThemeContext';
 import { border, font, fontWeight, iconSize, interaction, radius, spacing, type Colors } from '../theme';
+import { fieldLabel } from '../theme/textStyles';
 import type { ItemProduct } from '../types';
 import { brandForNewBox, describeProduct, productsForItem } from '../utils/groceryProduct';
 import { haptics } from '../utils/haptics';
@@ -138,10 +139,10 @@ export function ProductPicker({ itemId, products, value, onPick, label, allowNon
       )}
       {!!onCreate && adding && (
         <View style={styles.form}>
-          <Text style={styles.label}>NEW BRAND OR FLAVOR</Text>
+          <Text style={styles.label}>New brand or flavor</Text>
           <View style={styles.pair}>
             <View>
-              <Text style={styles.fieldLabel}>BRAND</Text>
+              <Text style={styles.fieldLabel}>Brand</Text>
               <TextField
                 style={styles.input}
                 value={brand}
@@ -154,7 +155,7 @@ export function ProductPicker({ itemId, products, value, onPick, label, allowNon
               />
             </View>
             <View>
-              <Text style={styles.fieldLabel}>FLAVOR OR TYPE</Text>
+              <Text style={styles.fieldLabel}>Flavor or type</Text>
               <TextField
                 style={styles.input}
                 value={variant}
@@ -196,13 +197,7 @@ export function ProductPicker({ itemId, products, value, onPick, label, allowNon
 function makeStyles(colors: Colors) {
   return StyleSheet.create({
     wrap: { marginTop: spacing.sm },
-    label: {
-      color: colors.textSecondary,
-      fontSize: font.xs,
-      fontWeight: fontWeight.semibold,
-      letterSpacing: 0.8,
-      marginBottom: spacing.xs,
-    },
+    label: { ...fieldLabel(colors), marginBottom: spacing.xs },
     labelRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
     labelText: { flex: 1, marginBottom: 0 },
     row: {
@@ -227,13 +222,7 @@ function makeStyles(colors: Colors) {
     // Stacked, not side by side: a flavor name ("Tortilla Style Protein Chips")
     // is longer than half a line, and the field is a single line.
     pair: { gap: spacing.sm },
-    fieldLabel: {
-      color: colors.textSecondary,
-      fontSize: font.xs,
-      fontWeight: fontWeight.semibold,
-      letterSpacing: 0.8,
-      marginBottom: spacing.sm,
-    },
+    fieldLabel: { ...fieldLabel(colors), marginBottom: spacing.sm },
     refused: { fontSize: font.xs, color: colors.redText },
     rowText: { flex: 1, color: colors.text, fontSize: font.md },
     rowTextOn: { color: colors.accent, fontWeight: fontWeight.medium },

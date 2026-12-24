@@ -32,6 +32,7 @@ import {
 } from '../types';
 import { useColors, useTheme } from '../theme/ThemeContext';
 import { spacing, radius, font, fontWeight, border, animation, interaction, iconSize, sheetBottomInset, type Colors } from '../theme';
+import { fieldLabel } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { confirmDelete } from '../utils/confirmDelete';
 import { confirmDiscard } from '../utils/confirmDiscard';
@@ -1016,11 +1017,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     paddingBottom: spacing.md,
   },
   label: {
-    color: colors.textSecondary,
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
+    ...fieldLabel(colors),
     paddingHorizontal: spacing.md,
     paddingTop: spacing.md,
     paddingBottom: spacing.sm,
@@ -1041,8 +1038,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     paddingBottom: spacing.sm,
   },
   // A sunken region rather than a second card: these rows sit *inside* the
-  // sheet's card, and the enclosure is what ties them together — the same call
-  // TaskGroupTray makes about a stack's children.
+  // sheet's card, and the enclosure is what ties them together.
   parts: {
     marginHorizontal: spacing.md,
     backgroundColor: colors.bgSunken,

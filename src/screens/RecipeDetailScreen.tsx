@@ -91,8 +91,9 @@ import { blankFillOf, describeBlankRule, recipeBlanksIn } from '../utils/recipeB
 import { blankSuggestions } from '../utils/blankPicker';
 import { kitchenInventory } from '../utils/kitchenInventory';
 import { BlankEditorSheet } from '../components/BlankEditorSheet';
-import { useColors } from '../theme/ThemeContext';
+import { useColors, useHeaderColors } from '../theme/ThemeContext';
 import { spacing, font, fontWeight, lineHeight, radius, iconSize, interaction, flattenOverlay, type Colors } from '../theme';
+import { fieldLabel, rowRun, sectionHead } from '../theme/textStyles';
 import { useTextScale } from '../hooks/useTextScale';
 import { haptics } from '../utils/haptics';
 import { animateLayout } from '../utils/layoutAnimation';
@@ -214,6 +215,7 @@ export function RecipeDetailScreen() {
     else navigation.goBack();
   };
   const colors = useColors();
+  const onField = useHeaderColors();
   const textScaleFactor = useTextScale();
   const styles = useMemo(() => makeStyles(colors, textScaleFactor), [colors, textScaleFactor]);
 
@@ -1617,7 +1619,7 @@ export function RecipeDetailScreen() {
       <View style={choiceRuns.endsRun.has(ingredient.id) ? styles.choiceRunEnd : undefined}>
         {/* Its own treatment, deliberately not the section heading's. The two
             said entirely different things — "these belong to the frosting"
-            versus "buy exactly one of these" — in identical uppercase grey,
+            versus "buy exactly one of these" — in identical grey,
             which is most of why a choice group read as another section that
             had somehow acquired a suffix. A tinted inline label with the same
             branch glyph the split suggestion uses reads as a rule about the
@@ -2301,7 +2303,7 @@ export function RecipeDetailScreen() {
                   filled={recipe.vote === 'loved'}
                   down={recipe.vote === 'never'}
                   size={iconSize.md}
-                  color={recipe.vote ? colors.orangeText : colors.textSecondary}
+                  color={recipe.vote ? onField.orangeText : onField.text}
                 />
               </TouchableOpacity>
             )}
@@ -2327,7 +2329,7 @@ export function RecipeDetailScreen() {
                 accessibilityRole="button"
                 accessibilityLabel="More actions for this recipe"
               >
-                <Ionicons name="ellipsis-horizontal" size={iconSize.md} color={colors.textSecondary} />
+                <Ionicons name="ellipsis-horizontal" size={iconSize.md} color={onField.text} />
               </HoverTouchable>
             )}
           </View>
@@ -3519,14 +3521,7 @@ const makeStyles = (colors: Colors, textScaleFactor = 1) => StyleSheet.create({
     gap: spacing.xsm,
     marginTop: spacing.sm,
   },
-  plannedLabel: {
-    color: colors.textSecondary,
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    textTransform: 'uppercase',
-    letterSpacing: 0.8,
-    marginRight: spacing.xxs,
-  },
+  plannedLabel: { ...fieldLabel(colors), marginRight: spacing.xxs },
   plannedChip: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -3585,14 +3580,10 @@ const makeStyles = (colors: Colors, textScaleFactor = 1) => StyleSheet.create({
     fontWeight: fontWeight.medium,
   },
   sectionLabel: {
-    color: colors.textSecondary,
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
-    marginTop: spacing.md,
     // The hint or card under a label carries no top margin, so the label owns
     // the gap on both sides.
+    ...sectionHead(colors),
+    marginTop: spacing.md,
     marginBottom: spacing.sm,
   },
   hint: {
@@ -3600,25 +3591,16 @@ const makeStyles = (colors: Colors, textScaleFactor = 1) => StyleSheet.create({
     fontSize: font.sm,
     lineHeight: font.sm * 1.4,
   },
-  card: {
-    backgroundColor: colors.bgSecondary,
-    borderRadius: radius.md,
-    overflow: 'hidden',
-  },
+  card: { ...rowRun(spacing.md) },
   // Both timers, one card. The card owns the padding and the rows own their
   // own vertical rhythm, so the two sit as a pair rather than as two facts.
-  timerCard: {
-    backgroundColor: colors.bgSecondary,
-    borderRadius: radius.md,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
-  },
+  timerCard: { paddingVertical: spacing.xs },
   timerDivider: {
     height: StyleSheet.hairlineWidth,
     backgroundColor: colors.separator,
   },
-  // A component heading ("For the cake") inside the ingredients card — same
-  // uppercase treatment as sectionLabel, just scoped to sit above a run of
+  // A component heading ("For the cake") inside the ingredients card — the
+  // same treatment as sectionLabel, just scoped to sit above a run of
   // rows rather than the whole list. The wrapper carries the top breathing
   // room so it applies whether or not the divider below it renders.
   ingredientSectionHeaderWrap: {
@@ -3639,11 +3621,7 @@ const makeStyles = (colors: Colors, textScaleFactor = 1) => StyleSheet.create({
     marginBottom: spacing.md,
   },
   ingredientSectionHeader: {
-    color: colors.textSecondary,
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
+    ...sectionHead(colors),
     paddingHorizontal: spacing.md,
     paddingBottom: spacing.sm,
   },
@@ -3680,13 +3658,7 @@ const makeStyles = (colors: Colors, textScaleFactor = 1) => StyleSheet.create({
   // Same treatment as ingredientSectionHeader, minus the padding that style
   // bakes in for sitting directly in the card — this one nests inside
   // emptySectionBody instead.
-  emptySectionTitle: {
-    color: colors.textSecondary,
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
-  },
+  emptySectionTitle: { ...sectionHead(colors) },
   emptySectionTitleTarget: {
     color: colors.accent,
   },
@@ -3718,14 +3690,14 @@ const makeStyles = (colors: Colors, textScaleFactor = 1) => StyleSheet.create({
     // a SwipeableRow, whose still-closing panel would otherwise bleed through
     // for the width of the close animation — see the design-system note on
     // opaque selected-row backgrounds.
-    backgroundColor: flattenOverlay(colors.accent + '1A', colors.bgSecondary),
+    backgroundColor: flattenOverlay(colors.accentTint + '1A', colors.bgSecondary),
   },
   // The row currently loaded into the add/edit field below — same tint
   // `ingredientSelected` uses, so "this is the one you're changing" reads the
   // same way selection already does on this screen.
   stepEditing: {
     // Flattened so it stays opaque when the step is dragged mid-edit.
-    backgroundColor: flattenOverlay(colors.accent + '1A', colors.bgSecondary),
+    backgroundColor: flattenOverlay(colors.accentTint + '1A', colors.bgSecondary),
   },
   // Fixed width so a run of 1–20 doesn't shift the text beside it as the
   // digit count grows; right-aligned so the numbers themselves stay flush
@@ -4073,7 +4045,7 @@ const makeStyles = (colors: Colors, textScaleFactor = 1) => StyleSheet.create({
   // A tint rather than the filled accent the chips use: every quantity in the
   // list is scaled at once, and a column of solid accent pills would read as a
   // column of buttons.
-  qtyPillScaled: { backgroundColor: colors.accent + '26' },
+  qtyPillScaled: { backgroundColor: colors.accentTint + '26' },
   qtyText: {
     color: colors.textSecondary,
     fontSize: font.xs,
@@ -4098,13 +4070,7 @@ const makeStyles = (colors: Colors, textScaleFactor = 1) => StyleSheet.create({
     marginBottom: spacing.sm,
     gap: spacing.xs,
   },
-  overrideTitle: {
-    color: colors.textSecondary,
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
-  },
+  overrideTitle: { ...sectionHead(colors) },
   overrideLine: {
     color: colors.text,
     fontSize: font.sm,

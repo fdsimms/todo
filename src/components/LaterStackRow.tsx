@@ -1,11 +1,10 @@
 import React, { useCallback, useMemo } from 'react';
-import { Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { Text, TouchableOpacity, StyleSheet, View } from 'react-native';
 import type { Task, TaskGroup } from '../types';
 import { useTheme } from '../theme/ThemeContext';
 import { spacing, font, fontWeight, interaction, type Colors } from '../theme';
 import { TaskGroupHeader } from './TaskGroupHeader';
 import { TaskGroupBody } from './TaskGroupBody';
-import { TaskGroupTray } from './TaskGroupTray';
 
 /** Rows shown under an opened stack before "Show N more". */
 export const LATER_STACK_PREVIEW = 5;
@@ -71,7 +70,7 @@ export function LaterStackRow({
   const hidden = tasks.length - shown.length;
 
   return (
-    <TaskGroupTray collapsed={!open}>
+    <View>
       <TaskGroupHeader
         group={group}
         allChildren={tasks}
@@ -101,7 +100,7 @@ export function LaterStackRow({
           </TouchableOpacity>
         )}
       </TaskGroupBody>
-    </TaskGroupTray>
+    </View>
   );
 }
 

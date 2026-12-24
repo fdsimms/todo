@@ -2,7 +2,8 @@ import React, { useMemo, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useColors } from '../theme/ThemeContext';
-import { font, fontWeight, iconSize, interaction, radius, spacing, type Colors } from '../theme';
+import { iconSize, interaction, radius, spacing, type Colors } from '../theme';
+import { sheetHead } from '../theme/textStyles';
 import { useLockedUnlockProgress } from '../hooks/useLockedUnlockProgress';
 import { useClockTimeToken } from '../hooks/useClockTimeToken';
 import { navigateToTabWithBack } from '../navigation/navigationRef';
@@ -74,15 +75,11 @@ export function LockedUnlockCards() {
 function makeStyles(colors: Colors) {
   return StyleSheet.create({
     sectionHeader: {
-      color: colors.textSecondary,
-      fontSize: font.xs,
-      fontWeight: fontWeight.semibold,
-      letterSpacing: 0.8,
-      textTransform: 'uppercase',
-      paddingHorizontal: spacing.md,
-      paddingTop: spacing.lg,
-      paddingBottom: spacing.sm,
-    },
+    ...sheetHead(colors),
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.lg,
+    paddingBottom: spacing.sm,
+  },
     list: { gap: spacing.smd },
     card: {
       marginHorizontal: spacing.md,

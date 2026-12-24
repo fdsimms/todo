@@ -24,6 +24,7 @@ import { useFilterField } from '../hooks/useFilterField';
 import { useKeyboardInsetScroll } from '../hooks/useKeyboardInsetScroll';
 import { useColors } from '../theme/ThemeContext';
 import { font, fontWeight, interaction, radius, spacing, type Colors } from '../theme';
+import { fieldLabel, sheetHead } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { blankPart } from '../utils/workoutComplex';
 import { setFieldsFor } from '../utils/workoutSession';
@@ -545,8 +546,9 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     minHeight: 52, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.separator,
   },
   sectionLabel: {
-    color: colors.textSecondary, fontSize: font.xs, fontWeight: fontWeight.semibold,
-    textTransform: 'uppercase', letterSpacing: 0.8, marginTop: spacing.md, marginBottom: spacing.sm, marginHorizontal: spacing.xs,
+    ...sheetHead(colors),
+    marginTop: spacing.md,
+    marginBottom: spacing.sm,
   },
   rowAdded: { opacity: 0.6 },
   rowText: { flex: 1 },
@@ -574,8 +576,10 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   },
   refusal: { color: colors.redText, fontSize: font.sm, marginTop: spacing.sm, marginHorizontal: spacing.xs },
   label: {
-    color: colors.textSecondary, fontSize: font.xs, fontWeight: fontWeight.semibold,
-    textTransform: 'uppercase', letterSpacing: 0.8, marginTop: spacing.lg, marginBottom: spacing.sm, marginHorizontal: spacing.xs,
+    ...fieldLabel(colors),
+    marginTop: spacing.lg,
+    marginBottom: spacing.sm,
+    marginHorizontal: spacing.xs,
   },
   hint: { color: colors.textTertiary, fontSize: font.xs, marginTop: spacing.sm, marginHorizontal: spacing.xs },
   card: { backgroundColor: colors.bgSecondary, borderRadius: radius.md, overflow: 'hidden' },

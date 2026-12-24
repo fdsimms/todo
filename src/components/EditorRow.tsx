@@ -2,7 +2,7 @@ import React, { useMemo } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useColors } from '../theme/ThemeContext';
-import { spacing, font, interaction, type Colors } from '../theme';
+import { spacing, font, interaction, lineHeight, type Colors } from '../theme';
 import { disclosureValue } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { useSettingsStore } from '../store/useSettingsStore';
@@ -60,7 +60,7 @@ export function EditorRow({ icon, label, value, hint, caption, expanded, onPress
       </View>
       {value ? (
         <View style={styles.valueRow}>
-          <Text style={styles.value} numberOfLines={1}>{value}</Text>
+          <Text style={styles.value} numberOfLines={2}>{value}</Text>
           {onClear && (
             <HoverTouchable
               activeOpacity={interaction.activeOpacity}
@@ -88,7 +88,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   },
   // Grows to push the value column to the right when there's room, but never
   // shrinks below the label's natural width — a long value should give way
-  // first (it already truncates via numberOfLines), not force the label to
+  // first (it wraps, then truncates), not force the label to
   // wrap mid-word.
   content: { flexGrow: 1, flexShrink: 0 },
   // With no value on the row, there's nothing on the other side competing
@@ -97,8 +97,8 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   // its own unwrapped width and overflows past the screen edge instead of
   // wrapping.
   contentNoValue: { flexShrink: 1 },
-  label: { color: colors.text, fontSize: font.md },
-  hint: { color: colors.textSecondary, fontSize: font.xs, marginTop: 1 },
+  label: { color: colors.text, fontSize: font.lg },
+  hint: { color: colors.textSecondary, fontSize: font.sm, lineHeight: lineHeight.sm, marginTop: 1 },
   valueRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, flexShrink: 1 },
-  value: { ...disclosureValue(colors), flexShrink: 1 },
+  value: { ...disclosureValue(colors), fontSize: font.lg, flexShrink: 1, textAlign: 'right' },
 });

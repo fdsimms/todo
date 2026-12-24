@@ -14,6 +14,7 @@ import { InlineAction } from './InlineAction';
 import { CookbookMergeSheet } from './CookbookMergeSheet';
 import { useColors } from '../theme/ThemeContext';
 import { spacing, radius, font, fontWeight, interaction, type Colors } from '../theme';
+import { fieldLabel } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { confirmDelete } from '../utils/confirmDelete';
 import { RECIPE_SOURCE_MAX_LENGTH, type Cookbook } from '../types';
@@ -163,7 +164,7 @@ export function CookbookEditor({ visible, cookbookId: liveCookbookId, onClose }:
       </View>
 
       <View style={styles.body}>
-        <Text style={styles.fieldLabel}>TITLE</Text>
+        <Text style={styles.fieldLabel}>Title</Text>
         <TextField
           style={styles.input}
           value={title}
@@ -175,7 +176,7 @@ export function CookbookEditor({ visible, cookbookId: liveCookbookId, onClose }:
           returnKeyType="next"
           accessibilityLabel="Cookbook title"
         />
-        <Text style={[styles.fieldLabel, styles.fieldLabelSpaced]}>AUTHOR</Text>
+        <Text style={[styles.fieldLabel, styles.fieldLabelSpaced]}>Author</Text>
         <TextField
           style={styles.input}
           value={author}
@@ -217,9 +218,9 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   headerTitle: { color: colors.text, fontSize: font.md, fontWeight: fontWeight.semibold },
   body: { padding: spacing.md },
   fieldLabel: {
-    color: colors.textSecondary, fontSize: font.xs, fontWeight: fontWeight.semibold,
-    textTransform: 'uppercase', letterSpacing: 0.8,
-    paddingHorizontal: spacing.xs, marginBottom: spacing.sm,
+    ...fieldLabel(colors),
+    paddingHorizontal: spacing.xs,
+    marginBottom: spacing.sm,
   },
   fieldLabelSpaced: { marginTop: spacing.lg },
   input: {

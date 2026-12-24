@@ -114,7 +114,7 @@ export function FirstRunSheet({ visible, onClose, rerun = false }: Props) {
         <View style={styles.headerRow}>
           <SheetHeaderButton label={rerun ? BUTTON_LABEL.cancel : 'Skip'} role="cancel" onPress={skip} minWidth={56} />
           <Text style={styles.heading}>Quick setup</Text>
-          <SheetHeaderButton label={BUTTON_LABEL.done} onPress={finish} minWidth={56} style={styles.headerRight} />
+          <SheetHeaderButton label={BUTTON_LABEL.done} onPress={finish} minWidth={56} />
         </View>
         {/* Five questions can outgrow the card on a small phone, which caps it. */}
         <ScrollView style={styles.scroll} contentContainerStyle={styles.body}>
@@ -230,7 +230,6 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     fontSize: font.lg,
     fontWeight: fontWeight.semibold,
   },
-  headerRight: { textAlign: 'right' },
   body: { paddingHorizontal: spacing.md, paddingTop: spacing.md, gap: spacing.md },
   hint: { color: colors.textSecondary, fontSize: font.sm },
   question: { gap: spacing.xs },

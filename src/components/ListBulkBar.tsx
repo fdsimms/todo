@@ -328,7 +328,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   categoryChipText: { color: colors.textSecondary, fontSize: font.sm, fontWeight: fontWeight.medium },
   categoryCreateChip: {
     borderColor: colors.accent,
-    backgroundColor: colors.accent + '33',
+    backgroundColor: colors.accentTint + '33',
     maxWidth: '100%',
   },
   categoryCreateChipText: { color: colors.accent, flexShrink: 1 },

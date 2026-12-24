@@ -15,7 +15,7 @@ import { PressableScale } from './PressableScale';
 import { AnimatedBarFill } from './AnimatedBarFill';
 import { AnimatedNumber } from './AnimatedNumber';
 import { useColors } from '../theme/ThemeContext';
-import { animation, spacing, font, fontWeight, radius, iconSize, type Colors } from '../theme';
+import { animation, spacing, font, fontWeight, radius, border, iconSize, type Colors } from '../theme';
 import { useReduceMotion } from '../utils/useReduceMotion';
 import { useRestKey } from '../hooks/useRestKey';
 import type { GlanceChip, GlancePip } from '../utils/glanceStrip';
@@ -101,7 +101,7 @@ export function GlanceChipView({ chip, icon, on, onPress }: Props) {
 
   const fillColor = chip.tone === 'over'
     ? colors.red + '40'
-    : chip.tone === 'near' ? colors.orange + '40' : colors.accent + '40';
+    : chip.tone === 'near' ? colors.orange + '40' : colors.accentTint + '40';
 
   return (
     <Reanimated.View style={pulseStyle}>
@@ -140,7 +140,7 @@ export function GlanceChipView({ chip, icon, on, onPress }: Props) {
   );
 }
 
-/** One meal's dot: it pops as it fills, and sits plain when it mounts filled. A skipped meal is a ring, so it differs by shape as well as color. */
+/** One meal's dot: it pops as it fills, and sits plain when it mounts filled. An open one is an empty ring, a skipped one a dash, so all three differ by shape as well as color. */
 function Pip({ kind }: { kind: GlancePip }) {
   const filled = kind !== 'open';
   const colors = useColors();
@@ -162,8 +162,10 @@ function Pip({ kind }: { kind: GlancePip }) {
       style={[
         pipStyles.pip,
         kind === 'skipped'
-          ? { borderWidth: 1.5, borderColor: colors.done }
-          : { backgroundColor: kind === 'done' ? colors.done : colors.controlBorder },
+          ? [pipStyles.skipped, { backgroundColor: colors.textSecondary }]
+          : kind === 'done'
+            ? { backgroundColor: colors.done, borderWidth: border.sm, borderColor: colors.doneEdge }
+            : { borderWidth: border.md, borderColor: colors.controlBorder },
         style,
       ]}
     />
@@ -171,7 +173,8 @@ function Pip({ kind }: { kind: GlancePip }) {
 }
 
 const pipStyles = StyleSheet.create({
-  pip: { width: 7, height: 7, borderRadius: radius.full },
+  pip: { width: 8, height: 8, borderRadius: radius.full },
+  skipped: { height: 2, alignSelf: 'center' },
 });
 
 const makeStyles = (colors: Colors) => StyleSheet.create({

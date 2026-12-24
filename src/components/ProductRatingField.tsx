@@ -1,7 +1,8 @@
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, type NativeSyntheticEvent, type StyleProp, type TargetedEvent, type ViewStyle } from 'react-native';
 import { useColors } from '../theme/ThemeContext';
-import { font, fontWeight, radius, spacing, type Colors } from '../theme';
+import { font, radius, spacing, type Colors } from '../theme';
+import { fieldLabel } from '../theme/textStyles';
 import { useGroceryStore } from '../store/useGroceryStore';
 import { RATING_LABELS } from '../utils/groceryProduct';
 import type { ProductRating } from '../types';
@@ -57,7 +58,7 @@ export function ProductRatingField({ productId, value, onChange, note, onNoteCha
 
   return (
     <View style={[styles.root, style]}>
-      <Text style={styles.label}>HOW WAS IT?</Text>
+      <Text style={styles.label}>How was it?</Text>
       <SegmentedControl<ProductRating | null>
         options={OPTIONS}
         value={shown}
@@ -84,7 +85,7 @@ export function ProductRatingField({ productId, value, onChange, note, onNoteCha
 
 const makeStyles = (colors: Colors) => StyleSheet.create({
   root: { gap: spacing.xsm },
-  label: { color: colors.textSecondary, fontSize: font.xs, fontWeight: fontWeight.semibold, letterSpacing: 0.8 },
+  label: { ...fieldLabel(colors) },
   note: {
     color: colors.text,
     fontSize: font.md,

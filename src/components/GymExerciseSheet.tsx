@@ -11,6 +11,7 @@ import { useSettingsStore } from '../store/useSettingsStore';
 import { useSheetSubject } from '../hooks/useSheetSubject';
 import { useColors } from '../theme/ThemeContext';
 import { font, fontWeight, radius, spacing, type Colors } from '../theme';
+import { fieldLabel } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { catalogExercise } from '../utils/exerciseCatalog';
 import { barKgFor, effectivePlateInventory, isPlateLoaded } from '../utils/plateMath';
@@ -178,10 +179,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   title: { color: colors.text, fontSize: font.md, fontWeight: fontWeight.semibold },
   subtitle: { color: colors.textSecondary, fontSize: font.xs, marginTop: spacing.xxs },
   body: { padding: spacing.md },
-  label: {
-    color: colors.textSecondary, fontSize: font.xs, fontWeight: fontWeight.semibold, textTransform: 'uppercase',
-    letterSpacing: 0.8, marginBottom: spacing.sm,
-  },
+  label: { ...fieldLabel(colors), marginBottom: spacing.sm },
   spaced: { marginTop: spacing.lg },
   input: {
     color: colors.text, fontSize: font.md, backgroundColor: colors.bgTertiary, borderRadius: radius.md,

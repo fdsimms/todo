@@ -31,14 +31,15 @@ import { DeleteSwipeRow } from '../components/DeleteSwipeRow';
 import { confirmDeleteTask } from '../utils/confirmDeleteTask';
 import { BUTTON_LABEL } from '../copy/shared';
 import { haptics } from '../utils/haptics';
-import { useTheme } from '../theme/ThemeContext';
-import { spacing, font, lineHeight, fontWeight, iconSize, radius, interaction, type Colors } from '../theme';
+import { useColors } from '../theme/ThemeContext';
+import { spacing, iconSize, interaction, type Colors } from '../theme';
+import { rowMeta, rowTitle } from '../theme/textStyles';
 import { displayTitleFor } from '../utils/visibilityUtils';
 import { upcomingReminders } from '../utils/notifications';
 import type { Task } from '../types';
 import { useListScrollToTop } from '../hooks/useListScrollToTop';
 import { ScrollToTopButton } from '../components/ScrollToTopButton';
-import { Fab, FAB_SIZE } from '../components/Fab';
+import { Fab, useFabClearance } from '../components/Fab';
 import { useClockTimeToken } from '../hooks/useClockTimeToken';
 
 /**
@@ -64,12 +65,13 @@ export function RemindersScreen() {
   const insets = useSafeAreaInsets();
   const scrollTop = useListScrollToTop();
   const tabBarHeight = useBottomTabBarHeight();
+  const fabClearance = useFabClearance();
   // This screen's own settings, from a gear in its header. See SCREEN_SETTINGS.
   const screenSettings = useScreenSettings('Reminders', 'Reminder settings');
   const tasks = useWorkModeTasks(useWithoutLockedTasks(useTaskStore(useShallow(s => s.tasks))));
   const getCategoryByName = useCategoryStore(s => s.getCategoryByName);
   const projects = useProjectStore(useShallow(s => s.projects));
-  const { colors, shadows } = useTheme();
+  const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
 
   const [editingTask, setEditingTask] = useState<Task | null>(null);
@@ -119,10 +121,8 @@ export function RemindersScreen() {
     <View style={[styles.container, { paddingTop: insets.top }]}>
       <ScreenHeader
         title="Alarms & Reminders"
-        subtitle={[
-          alarmsOn > 0 ? `${alarmsOn} alarm${alarmsOn === 1 ? '' : 's'} on` : null,
-          reminders.length > 0 ? `${reminders.length} upcoming reminder${reminders.length === 1 ? '' : 's'}` : null,
-        ].filter(Boolean).join(' · ') || undefined}
+        overline={alarmsOn > 0 ? `${alarmsOn} alarm${alarmsOn === 1 ? '' : 's'} on` : undefined}
+        subtitle={reminders.length > 0 ? `${reminders.length} upcoming reminder${reminders.length === 1 ? '' : 's'}` : undefined}
         actions={withScreenSettings(undefined, screenSettings.action)}
       />
       <ScreenSettingsSheet
@@ -142,7 +142,7 @@ export function RemindersScreen() {
         refreshControl={pullSearch.refreshControl}
         data={reminders}
         keyExtractor={item => item.id}
-        contentContainerStyle={[styles.listContent, { paddingBottom: Math.max(tabBarHeight + FAB_SIZE + spacing.xl, scrollTop.clearance) }]}
+        contentContainerStyle={[styles.listContent, { paddingBottom: Math.max(tabBarHeight + fabClearance, scrollTop.clearance) }]}
         ListHeaderComponent={<AlarmsSection onEditAlarm={openAlarm} onQuickAlarm={openQuick} />}
         renderItem={({ item }) => (
           <ReminderRow
@@ -152,7 +152,6 @@ export function RemindersScreen() {
             onPress={openEditor}
             styles={styles}
             colors={colors}
-            cardShadow={shadows.card}
           />
         )}
         ListEmptyComponent={
@@ -233,19 +232,17 @@ interface RowProps {
   onPress: (task: Task) => void;
   styles: ReturnType<typeof makeStyles>;
   colors: Colors;
-  cardShadow: object;
 }
 
-const ReminderRow = React.memo(function ReminderRow({ task, categoryLabel, projectTitle, onPress, styles, colors, cardShadow }: RowProps) {
+const ReminderRow = React.memo(function ReminderRow({ task, categoryLabel, projectTitle, onPress, styles, colors }: RowProps) {
   const timeToken = useClockTimeToken();
   const title = displayTitleFor(task);
   // reminderTime is guaranteed set by upcomingReminders' own filter.
-  const when = format(new Date(task.reminderTime!), `EEE, MMM d · ${timeToken}`);
+  const when = format(new Date(task.reminderTime!), `EEE, MMM d, ${timeToken}`);
 
   return (
     <DeleteSwipeRow
-      style={[styles.swipeCard, cardShadow]}
-      faceColor={colors.bgSecondary}
+      faceColor={colors.bg}
       label="Remove"
       onDelete={() => offerRemoveReminder(task, title)}
       accessibilityLabel={`Remove the reminder for ${title}`}
@@ -289,28 +286,16 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   listContent: { paddingTop: spacing.xxs, paddingBottom: 40 },
   offNote: { marginHorizontal: spacing.md, marginBottom: spacing.sm },
   emptyNote: { marginHorizontal: spacing.md },
-  // The same inset-grouped card footprint as TaskItem rows / ArchivedScreen's.
-  // The margins and radius are on the swipe row; the card inside is flush.
-  swipeCard: {
-    marginHorizontal: spacing.md,
-    marginVertical: spacing.xxs,
-    borderRadius: radius.md,
-  },
   card: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
     paddingVertical: spacing.sm + 3,
     paddingHorizontal: spacing.md,
-    backgroundColor: colors.bgSecondary,
+    backgroundColor: colors.bg,
   },
   cardBody: { flex: 1, minWidth: 0 },
-  taskTitle: {
-    color: colors.text,
-    fontSize: font.md,
-    lineHeight: lineHeight.md,
-    fontWeight: fontWeight.regular,
-  },
+  taskTitle: { ...rowTitle(colors) },
   metaRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -319,5 +304,5 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     marginTop: spacing.xxs,
   },
   metaChip: { flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 1 },
-  metaText: { color: colors.textSecondary, fontSize: font.xs },
+  metaText: { ...rowMeta(colors) },
 });

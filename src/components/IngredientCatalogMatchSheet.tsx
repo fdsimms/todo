@@ -6,7 +6,8 @@ import type { RecipeIngredient } from '../types';
 import { useRecipeStore } from '../store/useRecipeStore';
 import { useGroceryStore } from '../store/useGroceryStore';
 import { useColors } from '../theme/ThemeContext';
-import { spacing, radius, font, fontWeight, iconSize, interaction, type Colors } from '../theme';
+import { spacing, radius, font, iconSize, interaction, type Colors } from '../theme';
+import { sheetHead } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { InlineAction } from './InlineAction';
 import { animateLayout } from '../utils/layoutAnimation';
@@ -259,14 +260,7 @@ function makeStyles(colors: Colors) {
       padding: spacing.md,
       marginBottom: spacing.md,
     },
-    groupLabel: {
-      fontSize: font.xs,
-      fontWeight: fontWeight.semibold,
-      letterSpacing: 0.8,
-      textTransform: 'uppercase',
-      color: colors.textSecondary,
-      marginBottom: spacing.sm,
-    },
+    groupLabel: { ...sheetHead(colors), marginBottom: spacing.sm },
     row: {
       flexDirection: 'row',
       alignItems: 'center',

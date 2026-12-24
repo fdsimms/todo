@@ -34,7 +34,8 @@ These are the decisions every task path leans on, and each was shipped as a bug 
 ## Pinning — a pinned task has two rows, and that's the feature
 
 Pinning adds a **copy** of a task to a "Pinned Tasks" block at the top of Today. The original row
-stays exactly where it is, in its own category section, with its pin glyph lit. Both rows are live
+stays exactly where it is, in its own category section, and carries no mark of its own (the block at
+the top is what says it is pinned; unpin from either row's menu). Both rows are live
 and interchangeable — same task, so completing or swiping either does the same thing.
 
 **Never filter pinned tasks out of the main list, except one with no category, and never render a
@@ -66,9 +67,9 @@ the block would inherit none.
   by task id, and two rows claiming one id means whichever unmounts first evicts a row still on
   screen. Same opt-out the drag overlay's floating copy already used.
 - **Expansion is keyed on the row, not the task** (`renderTaskRow`'s `rowKey`, `pin-<id>` for the
-  copy), so tapping one row doesn't also expand its twin halfway down the list. **A pinned stack's
-  tray follows the same rule** (`pinnedGroupOpen`, session-only), rather than sharing
-  `group.collapsed` with the stack's own tray.
+  copy), so tapping one row doesn't also expand its twin halfway down the list. **A pinned stack
+  opens by the same rule** (`pinnedGroupOpen`, session-only), rather than sharing
+  `group.collapsed` with the stack's own row.
 - **`pinnedTasks()` ignores the *clock* gates on purpose** — a pinned task shows in the block whether
   or not it's due today. So the copy passes `hidesWhenOnPace: false`, and a pinned task that isn't
   visible today has only the one row rather than two. It does **not** ignore the hides that aren't a

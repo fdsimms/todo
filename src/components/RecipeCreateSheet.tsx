@@ -34,6 +34,7 @@ import {
   interaction,
   type Colors,
 } from '../theme';
+import { fieldLabel, sheetHead } from '../theme/textStyles';
 import {
   RECIPE_NAME_MAX_LENGTH,
   RECIPE_SOURCE_MAX_LENGTH,
@@ -825,7 +826,7 @@ export function RecipeCreateSheet({
     if (visibleCandidates.length === 0) return null;
     return (
       <>
-        <Text style={styles.groupLabel}>OTHER RECIPES THIS ONE USES</Text>
+        <Text style={styles.groupLabel}>Other recipes this one uses</Text>
         <Text style={styles.groupHint}>
           Link the ones you already have, or photograph the page for the ones you don’t.
         </Text>
@@ -940,7 +941,7 @@ export function RecipeCreateSheet({
         {...keyboardScroll.props}
       >
         <View style={styles.nameCard}>
-          <Text style={styles.nameLabel}>NAME</Text>
+          <Text style={styles.nameLabel}>Name</Text>
           <TextField
             style={styles.nameInput}
             value={name}
@@ -1337,13 +1338,10 @@ function makeStyles(colors: Colors) {
     detailValue: { fontSize: font.sm, color: colors.text },
     detailSep: { fontSize: font.sm, color: colors.textTertiary },
     groupLabel: {
-      color: colors.textSecondary,
-      fontSize: font.xs,
-      fontWeight: fontWeight.semibold,
-      letterSpacing: 0.8,
-      paddingHorizontal: spacing.md,
-      paddingTop: spacing.md,
-    },
+    ...sheetHead(colors),
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.md,
+  },
     groupHint: {
       color: colors.textTertiary,
       fontSize: font.xs,
@@ -1371,12 +1369,7 @@ function makeStyles(colors: Colors) {
       paddingHorizontal: spacing.md,
       paddingVertical: spacing.sm,
     },
-    nameLabel: {
-      color: colors.textSecondary,
-      fontSize: font.xs,
-      fontWeight: fontWeight.semibold,
-      letterSpacing: 0.8,
-    },
+    nameLabel: { ...fieldLabel(colors) },
     nameInput: {
       color: colors.text,
       fontSize: font.lg,

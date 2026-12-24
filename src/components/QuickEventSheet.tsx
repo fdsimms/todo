@@ -38,6 +38,7 @@ import { saveOriginAsPlace } from '../utils/travelAddress';
 import { useKeyboardInsetScroll } from '../hooks/useKeyboardInsetScroll';
 import { useColors, useTheme } from '../theme/ThemeContext';
 import { spacing, radius, font, fontWeight, iconSize, interaction, animation, type Colors } from '../theme';
+import { sheetHead } from '../theme/textStyles';
 import { usePersonStore, displayNameOf } from '../store/usePersonStore';
 import { usePersonGroupStore } from '../store/usePersonGroupStore';
 import { useSettingsStore } from '../store/useSettingsStore';
@@ -2043,16 +2044,11 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
 
   scroll: { flex: 1 },
   scrollContent: { paddingHorizontal: spacing.md, paddingTop: spacing.xs },
-  // The section labels and cards every editor sheet uses: uppercase caption over an inset card.
+  // The section headings every editor sheet uses.
   groupLabel: {
-    color: colors.textSecondary,
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
+    ...sheetHead(colors),
     marginTop: spacing.md,
     marginBottom: spacing.xsm,
-    marginLeft: spacing.xs,
   },
   group: { borderRadius: radius.md, backgroundColor: colors.bgSecondary, overflow: 'hidden' },
   rowSep: { height: StyleSheet.hairlineWidth, backgroundColor: colors.separator, marginLeft: spacing.md + 18 + spacing.md },

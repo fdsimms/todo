@@ -5,7 +5,8 @@ import { useCalendarStore } from '../store/useCalendarStore';
 import { useDemoStore } from '../store/useDemoStore';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { useColors } from '../theme/ThemeContext';
-import { border, font, fontWeight, spacing, radius, type Colors } from '../theme';
+import { border, font, spacing, radius, type Colors } from '../theme';
+import { sheetHead } from '../theme/textStyles';
 import { useFilterField } from '../hooks/useFilterField';
 import { generateId } from '../utils/id';
 import { haptics } from '../utils/haptics';
@@ -104,7 +105,7 @@ export function MoodEventTagsSheet({ visible, onClose }: Props) {
     <>
       {recentLoaded && offers.length > 0 && (
         <View style={styles.block}>
-          <Text style={styles.sectionTitle}>FROM YOUR CALENDAR</Text>
+          <Text style={styles.sectionTitle}>From your calendar</Text>
           {offers.length > FIND_FIELD_FROM && (
             <SearchField field={filter} placeholder="Find an event" style={styles.find} />
           )}
@@ -149,7 +150,7 @@ export function MoodEventTagsSheet({ visible, onClose }: Props) {
           </HelpText>
         </View>
       )}
-      {rules.length > 0 && <Text style={styles.sectionTitle}>YOUR RULES</Text>}
+      {rules.length > 0 && <Text style={styles.sectionTitle}>Your rules</Text>}
     </>
   );
 
@@ -189,13 +190,10 @@ function makeStyles(colors: Colors) {
   return StyleSheet.create({
     block: { marginBottom: spacing.lg },
     sectionTitle: {
-      fontSize: font.xs,
-      fontWeight: fontWeight.semibold,
-      color: colors.textSecondary,
-      letterSpacing: 0.8,
-      marginBottom: spacing.sm,
-      marginLeft: spacing.md,
-    },
+    ...sheetHead(colors),
+    marginBottom: spacing.sm,
+    marginLeft: spacing.md,
+  },
     find: { marginBottom: spacing.sm },
     card: { backgroundColor: colors.bgSecondary, borderRadius: radius.md },
     sep: { height: border.hairline, backgroundColor: colors.separator, marginLeft: spacing.md },

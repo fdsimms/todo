@@ -3,7 +3,7 @@
 // plain data, so stubbing that one field is enough to get at them.
 jest.mock('react-native', () => ({ StyleSheet: { hairlineWidth: 1 } }));
 
-import { darkColors, nightColors, lightColors, type Colors } from '../theme';
+import { darkColors, nightColors, lightColors, type Colors, priorityInk } from '../theme';
 
 /**
  * The palettes' own contrast guarantees, so a future colour edit can't quietly
@@ -100,8 +100,8 @@ describe.each(PALETTES)('%s palette', (_name, colors) => {
       .toBeGreaterThan(contrast(colors.textTertiary, colors.bgSecondary) * 1.25);
   });
 
-  // An unchecked checkbox sits on a card, and on the pressed row's bgTertiary.
-  it.each(['bgSecondary', 'bgTertiary'] as const)('outlines an empty control (`controlBorder`) on %s', surface => {
+  // An unchecked checkbox sits on the page, on a card, and on the pressed row's bgTertiary.
+  it.each(['bg', 'bgSecondary', 'bgTertiary'] as const)('outlines an empty control (`controlBorder`) on %s', surface => {
     expect(contrast(colors.controlBorder, colors[surface])).toBeGreaterThanOrEqual(NON_TEXT);
   });
 
@@ -166,10 +166,34 @@ describe.each(PALETTES)('%s palette', (_name, colors) => {
     expect(contrast(colors.warningText, colors[surface])).toBeGreaterThanOrEqual(AA);
   });
 
-  // A checked box is a control in the checked state: the fill holds 3:1 on the
-  // card it sits on, and the check drawn on it reads as text would.
-  it('outlines a checked control (`done`) on a card', () => {
-    expect(contrast(colors.done, colors.bgSecondary)).toBeGreaterThanOrEqual(NON_TEXT);
+  // A checked box is a control in the checked state: its edge holds 3:1 on the
+  // page or card it sits on (the marigold fill alone doesn't, in Light), and the
+  // check drawn on it reads as text would.
+  it.each(['bg', 'bgSecondary', 'bgTertiary'] as const)('outlines a checked control (`doneEdge`) on %s', surface => {
+    expect(contrast(colors.doneEdge, colors[surface])).toBeGreaterThanOrEqual(NON_TEXT);
+  });
+
+  // A coin, a streak, a bare check: gold with no edge to lean on.
+  it.each(['bg', 'bgSecondary', 'bgTertiary'] as const)('reads a bare mark of finishing (`doneMark`) on %s', surface => {
+    expect(contrast(colors.doneMark, colors[surface])).toBeGreaterThanOrEqual(NON_TEXT);
+  });
+
+  // An unchecked box's outline is all that says a row's priority.
+  it.each([0, 1, 2, 3, 4])('outlines an unchecked box at priority %s', priority => {
+    expect(contrast(priorityInk(priority, colors), colors.bg)).toBeGreaterThanOrEqual(NON_TEXT);
+  });
+
+  // The header field, whose colors aren't the page's.
+  it.each(['onHeader', 'onHeaderSecondary', 'headerTitle'] as const)('reads `%s` on the header field', role => {
+    expect(contrast(colors[role], colors.header)).toBeGreaterThanOrEqual(AA);
+  });
+
+  it('outlines a beat still to come on the header field', () => {
+    expect(contrast(colors.headerBeat, colors.header)).toBeGreaterThanOrEqual(NON_TEXT);
+  });
+
+  it('reads the plus on the add button', () => {
+    expect(contrast(colors.fabGlyph, colors.accentFill)).toBeGreaterThanOrEqual(NON_TEXT);
   });
 
   it('reads onDone on a done fill', () => {

@@ -19,6 +19,7 @@ import {
   checkboxRadius,
   type Colors,
 } from '../theme';
+import { sheetHead } from '../theme/textStyles';
 import { trolleyStateFor } from '../utils/groceryLists';
 import { describePlanAdd, useGroceryStore, type PlannedRow } from '../store/useGroceryStore';
 import { useSettingsStore } from '../store/useSettingsStore';
@@ -566,18 +567,12 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     alignItems: 'center',
     gap: spacing.xs,
   },
-  sectionLabel: {
-    color: colors.textSecondary,
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
-  },
-  // Deliberately not sectionLabel's uppercase/letterSpacing treatment: this
+  sectionLabel: { ...sheetHead(colors) },
+  // Deliberately not sectionLabel's treatment: this
   // sits one level down, naming a recipe inside a category the section
   // header already named, and matching that header's weight read as one
-  // heading repeated rather than two levels of one. textTertiary + regular
-  // case keeps it legible as a sub-label without competing with the
+  // heading repeated rather than two levels of one. textTertiary + small
+  // keeps it legible as a sub-label without competing with the
   // category above it.
   recipeGroupLabel: {
     color: colors.textTertiary,

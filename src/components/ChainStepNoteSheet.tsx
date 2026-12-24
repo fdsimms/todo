@@ -4,6 +4,7 @@ import { CardSheet, useCardSheet } from './CardSheet';
 import type { ChainItem } from '../types';
 import { useColors } from '../theme/ThemeContext';
 import { spacing, radius, font, fontWeight, type Colors } from '../theme';
+import { fieldLabel } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { SheetHeaderButton } from './SheetHeaderButton';
 import { TextField } from './TextField';
@@ -57,7 +58,7 @@ export function ChainStepNoteSheet({ visible, step, onSave, onClose }: Props) {
         <View style={styles.headerRow}>
           <SheetHeaderButton label="Clear" role="cancel" onPress={() => setText('')} minWidth={56} />
           <Text style={styles.heading} numberOfLines={2}>{step?.title ?? 'Step'}</Text>
-          <SheetHeaderButton label={BUTTON_LABEL.done} onPress={save} minWidth={56} style={styles.headerRight} />
+          <SheetHeaderButton label={BUTTON_LABEL.done} onPress={save} minWidth={56} />
         </View>
         <Text style={styles.label}>Note</Text>
         <View style={styles.body}>
@@ -88,11 +89,11 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     flex: 1, textAlign: 'center', color: colors.text,
     fontSize: font.lg, fontWeight: fontWeight.semibold,
   },
-  headerRight: { textAlign: 'right' },
   label: {
-    color: colors.textSecondary, fontSize: font.xs, fontWeight: fontWeight.semibold,
-    letterSpacing: 0.8, textTransform: 'uppercase',
-    paddingHorizontal: spacing.md, paddingTop: spacing.md, paddingBottom: spacing.sm,
+    ...fieldLabel(colors),
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.sm,
   },
   body: { paddingHorizontal: spacing.md },
   input: {

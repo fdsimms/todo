@@ -4,8 +4,8 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useNavigation } from '@react-navigation/native';
 import { CardSheet, useCardSheet, type CardAnchor } from './CardSheet';
 import { useColors } from '../theme/ThemeContext';
-import { spacing, font, fontWeight, iconSize, interaction, type Colors } from '../theme';
-import { disclosureValue } from '../theme/textStyles';
+import { spacing, font, iconSize, interaction, type Colors } from '../theme';
+import { disclosureValue, fieldLabel } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { settingsGroup, type SettingsEntry } from '../utils/settingsIndex';
 import { navigateToSettingsEntry } from '../navigation/openSettings';
@@ -150,11 +150,7 @@ export function ScreenSettingsSheet({ visible, onClose, anchor, title, route, en
 
 const makeStyles = (colors: Colors) => StyleSheet.create({
   title: {
-    color: colors.textSecondary,
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    textTransform: 'uppercase',
-    letterSpacing: 0.8,
+    ...fieldLabel(colors),
     paddingHorizontal: spacing.md,
     paddingTop: spacing.smd,
     paddingBottom: spacing.xs,

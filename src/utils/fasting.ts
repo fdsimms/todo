@@ -74,11 +74,9 @@ export function fastGoalAt(fast: Pick<Fast, 'startedAt' | 'goalHours'>): Date {
   return new Date(new Date(fast.startedAt).getTime() + fast.goalHours * HOUR_MS);
 }
 
-/** How far through the goal, 0 to 1. Holds at 1 past it rather than overflowing the bar. */
-export function fastProgress(fast: Pick<Fast, 'startedAt' | 'endedAt' | 'goalHours'>, now: Date): number {
-  const goal = fast.goalHours * HOUR_MS;
-  if (goal <= 0) return 1;
-  return Math.min(1, fastElapsedMs(fast, now) / goal);
+/** Whole hours of the goal behind this fast, never past it: the dots that are filled. */
+export function fastHoursDone(fast: Pick<Fast, 'startedAt' | 'endedAt' | 'goalHours'>, now: Date): number {
+  return Math.min(fast.goalHours, Math.floor(fastElapsedMs(fast, now) / 3_600_000));
 }
 
 /** "13:42": hours and minutes, hours unpadded and allowed past 24. */

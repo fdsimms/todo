@@ -50,6 +50,7 @@ import { tagColor } from '../utils/tagColor';
 import { categoryLabel } from '../utils/categoryLabel';
 import { useColors } from '../theme/ThemeContext';
 import { spacing, font, fontWeight, radius, iconSize, interaction, type Colors } from '../theme';
+import { rowMeta, rowTitle, sectionHead } from '../theme/textStyles';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { TaskCheckbox, TASK_CHECKBOX_SIZE } from '../components/TaskCheckbox';
 import { SearchField } from '../components/SearchField';
@@ -1041,16 +1042,10 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     paddingTop: spacing.md,
     paddingBottom: spacing.xs,
   },
-  sectionHeaderText: {
-    color: colors.textSecondary,
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    textTransform: 'uppercase',
-    letterSpacing: 0.8,
-  },
+  sectionHeaderText: { ...sectionHead(colors) },
 
   // The empty-field state: what you searched for last, offered back. Rows keep
-  // the same inset-grouped footprint as a result row so the list reads as the
+  // the same flat footprint as a result row so the list reads as the
   // same kind of thing, one line each because a query is one line.
   recents: {
     paddingTop: spacing.xs,
@@ -1070,28 +1065,18 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   recentRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.bgSecondary,
-    marginHorizontal: spacing.md,
-    marginVertical: spacing.xxs,
-    borderRadius: radius.md,
+    backgroundColor: colors.bg,
     paddingVertical: spacing.smd,
     paddingHorizontal: spacing.md,
     gap: spacing.sm,
   },
-  recentText: {
-    flex: 1,
-    color: colors.text,
-    fontSize: font.md,
-  },
+  recentText: { ...rowTitle(colors), flex: 1 },
 
-  // Same inset-grouped card footprint as TaskItem rows.
+  // Same flat footprint as TaskItem rows.
   resultRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    backgroundColor: colors.bgSecondary,
-    marginHorizontal: spacing.md,
-    marginVertical: spacing.xxs,
-    borderRadius: radius.md,
+    backgroundColor: colors.bg,
     paddingVertical: spacing.smd,
     paddingRight: spacing.md,
     gap: spacing.sm,
@@ -1109,11 +1094,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     justifyContent: 'center',
   },
   resultContent: { flex: 1, gap: 3 },
-  resultTitle: {
-    color: colors.text,
-    fontSize: font.md,
-    lineHeight: 21,
-  },
+  resultTitle: { ...rowTitle(colors) },
   resultTitleDone: {
     color: colors.textTertiary,
     textDecorationLine: 'line-through',
@@ -1138,7 +1119,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     flexShrink: 1,
   },
   tagDot: { width: 7, height: 7, borderRadius: 4 },
-  metaText: { color: colors.textSecondary, fontSize: font.xs },
+  metaText: { ...rowMeta(colors) },
   // The same tinted pill the Logbook entry wears, so a decision looks like one
   // wherever it's read back. The "?" needs the enclosure: loose in a meta row
   // it reads as uncertainty about the value beside it rather than as a label
@@ -1164,12 +1145,8 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     borderRadius: radius.full,
     backgroundColor: colors.bgSunken,
   },
-  countText: { color: colors.textSecondary, fontSize: font.xs },
+  countText: { ...rowMeta(colors) },
   archivedLabel: { color: colors.orangeText, fontSize: font.xs, fontWeight: fontWeight.semibold },
-  notesPreview: {
-    color: colors.textTertiary,
-    fontSize: font.xs,
-    flex: 1,
-  },
+  notesPreview: { ...rowMeta(colors), flex: 1 },
   notesHighlight: { color: colors.accent, fontWeight: fontWeight.semibold },
 });

@@ -11,6 +11,7 @@ import { useWorkoutStore } from '../store/useWorkoutStore';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { useColors } from '../theme/ThemeContext';
 import { font, fontWeight, interaction, radius, spacing, type Colors } from '../theme';
+import { sheetHead } from '../theme/textStyles';
 import { catalogExercise } from '../utils/exerciseCatalog';
 import { routineProgress, routineSessions, volumeForChart, type RoutineExerciseProgress } from '../utils/routineProgress';
 import { formatProgressChange, formatTopSetLine, formatVolume } from '../utils/workoutRecordText';
@@ -58,7 +59,7 @@ function Sparkline({ values, latestIsRecord, colors }: { values: readonly number
       <Polyline points={points.map(p => `${p.x},${p.y}`).join(' ')} fill="none" stroke={colors.accent} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
       {points.map((p, i) => {
         const last = i === points.length - 1;
-        return <Circle key={i} cx={p.x} cy={p.y} r={last ? 4 : 2.5} fill={last && latestIsRecord ? colors.done : colors.accent} />;
+        return <Circle key={i} cx={p.x} cy={p.y} r={last ? 4 : 2.5} fill={last && latestIsRecord ? colors.doneMark : colors.accent} />;
       })}
     </Svg>
   );
@@ -217,8 +218,9 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   tileValue: { color: colors.text, fontSize: font.xl, fontWeight: fontWeight.bold, fontVariant: ['tabular-nums'] },
   tileLabel: { color: colors.textSecondary, fontSize: font.xs, marginTop: spacing.xxs },
   groupLabel: {
-    color: colors.textSecondary, fontSize: font.xs, fontWeight: fontWeight.semibold, textTransform: 'uppercase',
-    letterSpacing: 0.8, marginTop: spacing.lg, marginBottom: spacing.sm, marginHorizontal: spacing.xs,
+    ...sheetHead(colors),
+    marginTop: spacing.lg,
+    marginBottom: spacing.sm,
   },
   card: { backgroundColor: colors.bgSecondary, borderRadius: radius.md, overflow: 'hidden' },
   chart: { paddingHorizontal: spacing.md, paddingTop: spacing.smd, paddingBottom: spacing.xs },

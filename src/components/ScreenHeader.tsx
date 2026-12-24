@@ -1,10 +1,13 @@
-import React, { useContext, useEffect, useMemo } from 'react';
+import React, { useContext, useEffect, useMemo, useState } from 'react';
 import { NavigationContext, NavigationRouteContext } from '@react-navigation/native';
 import { View, Text, ActivityIndicator, TouchableOpacity, StyleSheet, type GestureResponderEvent } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useColors } from '../theme/ThemeContext';
+import { useFrameWidth } from '../hooks/useFrameWidth';
 import { useBrandFace } from '../theme/AppFont';
 import { spacing, font, fontWeight, lineHeight, iconSize, interaction, radius, textScale, type Colors } from '../theme';
+import { TITLE_TRACKING, titleSize } from '../utils/headerTitle';
+import { HeaderField } from './HeaderField';
 import { PressableScale } from './PressableScale';
 import { PointerView } from './PointerView';
 import { TargetIcon, TARGET_ICON } from './TargetIcon';
@@ -21,11 +24,11 @@ export interface ScreenHeaderAction {
   onPress: (e: GestureResponderEvent) => void;
   /** A second action on a long press, for a button whose tap is a switch (Today's Work mode). */
   onLongPress?: () => void;
-  /** Filled accent/orange background for an engaged state. */
+  /** Filled background for an engaged state. */
   active?: boolean;
   tint?: 'accent' | 'orange';
   badge?: number;
-  /** Badge fill color; defaults to colors.redFill. Use for badges that aren't reporting something dire. */
+  /** Badge fill color; defaults to the header's own ink. Use for a badge that is reporting something. */
   badgeColor?: string;
   /** Plain neutral dot instead of a numbered red badge — for a low-key "there's something here" signal. */
   badgeDot?: boolean;
@@ -47,14 +50,15 @@ function labelFromIcon(icon: string): string {
 
 interface Props {
   title: string;
-  subtitle?: string;
-  /** Small caption rendered above the title (e.g. today's date). */
+  /** The first fact under the title: the date, a price. On the left. */
   overline?: string;
+  /** The second one: a count, the time planned. On the right when there is an `overline`, else in its place. */
+  subtitle?: string;
   actions?: ScreenHeaderAction[];
-  /** Custom right-side content; rendered after icon actions. */
-  right?: React.ReactNode;
+  /** Content before the icon buttons, on the title's line: Today's coin balance. */
+  beforeActions?: React.ReactNode;
   /**
-   * Makes the title itself a control, with a disclosure chevron after it — for
+   * Makes the title itself a control, with a disclosure chevron after it, for
    * a screen whose title *is* the thing being picked (the Groceries tab, whose
    * title is the shopping list you're looking at).
    *
@@ -65,57 +69,26 @@ interface Props {
   onTitlePress?: () => void;
   /** Spoken label for the title button. Falls back to the title itself. */
   titleAccessibilityLabel?: string;
-  /**
-   * Makes the subtitle a button, with a chevron after it saying so: Today's
-   * workload line opens Lighten today, the thing to do about a total that
-   * reads too high. Plain `TouchableOpacity` for the reason `onTitlePress` is.
-   */
+  /** Makes the subtitle a button: Today's planned time opens the day's figures. */
   onSubtitlePress?: () => void;
   /** Spoken label for the subtitle button. Falls back to the subtitle itself. */
   subtitleAccessibilityLabel?: string;
   /**
    * The subtitle is a short count that changes while the screen is open
-   * (Groceries' "4 left · 2 in cart"), so its changed characters roll through
+   * (Groceries' "4 left"), so its changed characters roll through
    * `AnimatedNumber` rather than swapping in one frame. Only for a line that
    * fits on one row: while it rolls, each character is its own `Text` in a row
    * that can't wrap.
    */
   subtitleRolls?: boolean;
-  /**
-   * Small content rendered inline right after the title text, baseline-aligned
-   * — e.g. Today's concise weather reading ("68° Sunny"). Not supported
-   * alongside `onTitlePress`; nothing needs both today.
-   */
-  titleAdornment?: React.ReactNode;
-  /**
-   * Small content pinned to the screen's right edge on the overline's line,
-   * above the action buttons — e.g. Today's coin balance. It sits outside the
-   * title row so it can't take width from the title or its adornment.
-   */
-  topRight?: React.ReactNode;
-  /**
-   * `gridLayout` only: content on the top row's left edge, before the
-   * overline. Today's back chip, which keeps its own state. Kept to one short
-   * line so the header doesn't grow.
-   */
+  /** Small content beside the overline: Today's weather, or a second fact (`HeaderFact`). */
+  overlineExtra?: React.ReactNode;
+  /** A line above the title, for a way back that the screen keeps itself (Today's back chip). */
   topLeft?: React.ReactNode;
   /**
-   * Two fixed rows instead of a title block with the actions stacked beside it:
-   * the overline and `topRight` share the top row, the title (with its
-   * adornment) and the actions share the second. Both sides of the header then
-   * sit on the same lines, with no reserved empty subtitle line, so every
-   * screen using it has the same height and the title never moves. Takes a
-   * plain title plus `titleAdornment` only (no `onTitlePress`, no subtitle),
-   * which is all Today's four lenses need. Without an overline or `topRight`
-   * the top row stays empty, so the lenses without one match Today's height.
-   */
-  gridLayout?: boolean;
-  /**
-   * A single title row with the actions centered on it: no reserved overline
-   * or subtitle line and less padding below, so a screen that wants the room
-   * for content (the Calendar's hour grid) gives up about 40pt. Plain title
-   * and actions only; the reserved lines are what keep the other screens'
-   * titles at one height, so a screen using this has its own.
+   * A single row: the title, or `titleSlot` in its place, with the actions
+   * centered on it and no line of facts under it. For a screen that wants the
+   * room (the Calendar's hour grid).
    */
   compact?: boolean;
   /**
@@ -125,22 +98,54 @@ interface Props {
    */
   titleSlot?: React.ReactNode;
   /**
-   * The actions go in their own row under the title block instead of beside it,
-   * so the title gets the full width. For a title the user names (a shopping
-   * list), where five 34pt buttons beside it left about 140pt and "Thanksgiving"
-   * read "Thanksg…". Right-aligned, so the buttons stay where they were.
+   * The actions share the facts' line instead of the title's, so the title gets
+   * the full width. For a title the user names (a shopping list), where a row of
+   * buttons beside it left "Thanksgiving" reading "Thanksg…".
    */
   actionsBelow?: boolean;
+  /** Drawn under the facts, still on the field: the day's beats. */
+  children?: React.ReactNode;
+}
+
+/** The width of one icon button, which is also its touch target. */
+const ACTION = interaction.minTouchTarget;
+/** What a title gives up to the chevron after it (`onTitlePress`). */
+const CHEVRON_ROOM = iconSize.lg + spacing.xs;
+
+/** One more fact for `overlineExtra`, set as the others are. A count in it rolls to its new value. */
+export function HeaderFact({ text }: { text: string }) {
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  return <AnimatedNumber text={text} style={styles.fact} />;
 }
 
 /**
- * The standard large-title header used at the top of every screen, so
- * titles, counts and 34pt icon buttons render identically app-wide.
+ * The header at the top of every screen: a full-width color field that runs up
+ * behind the status bar, with the title as large as its line allows
+ * (`titleSize`), the actions beside it, and one line of facts under it. A row of
+ * tabs (`HeaderTabs`, `HubPills`) goes straight after it and continues the field.
+ *
+ * The facts' line keeps its height with nothing on it, and the title's line is
+ * one height whatever size the title came out at, so moving between the screens
+ * of a hub never moves the tabs.
  */
-export function ScreenHeader({ title, subtitle, overline, actions, right, onTitlePress, titleAccessibilityLabel, onSubtitlePress, subtitleAccessibilityLabel, subtitleRolls = false, titleAdornment, topRight, topLeft, gridLayout = false, compact = false, actionsBelow = false, titleSlot }: Props) {
+export function ScreenHeader(props: Props) {
+  return (
+    <HeaderField top>
+      <Header {...props} />
+    </HeaderField>
+  );
+}
+
+function Header({ title, subtitle, overline, actions, beforeActions, onTitlePress, titleAccessibilityLabel, onSubtitlePress, subtitleAccessibilityLabel, subtitleRolls = false, overlineExtra, topLeft, compact = false, actionsBelow = false, titleSlot, children }: Props) {
+  // The field's colors, not the page's (`HeaderColors`).
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const brandFace = useBrandFace('heavy');
+  // The room the title has, measured, since it depends on what is beside it. The
+  // first render guesses from the number of buttons, which is right on a phone.
+  const { width: frameWidth } = useFrameWidth();
+  const [measured, setMeasured] = useState<number | null>(null);
 
   // A screen opened from another tab's link carries `backTo` (the tab to hand
   // back to; `navigateToTabWithBack`). It belongs to that one visit, so it is
@@ -153,15 +158,17 @@ export function ScreenHeader({ title, subtitle, overline, actions, right, onTitl
     if (!backTo || !navigation) return;
     return navigation.addListener('blur', () => navigation.setParams({ backTo: undefined } as never));
   }, [backTo, navigation]);
-  const backChip = backTo ? <BackChip tab={backTo} /> : null;
+  const backChip = topLeft ?? (backTo ? <BackChip tab={backTo} /> : null);
 
-  const actionButtons = (
-      <View style={[styles.actions, (gridLayout || compact) && styles.actionsGrid]}>
+  const hasActions = (actions !== undefined && actions.length > 0) || beforeActions != null;
+  const actionButtons = !hasActions ? null : (
+      <View style={styles.actions}>
+        {beforeActions}
         {actions?.map((action, i) => {
           const tintColor = action.tint === 'orange' ? colors.orangeFill : colors.accentFill;
           const iconColor = action.disabled
-            ? colors.textTertiary
-            : !action.active ? colors.textSecondary
+            ? colors.controlBorder
+            : !action.active ? colors.text
             : action.tint === 'orange' ? colors.onFill : colors.onAccent;
           const label = action.accessibilityLabel ?? labelFromIcon(action.icon);
           return (
@@ -169,25 +176,25 @@ export function ScreenHeader({ title, subtitle, overline, actions, right, onTitl
             // guess: the same words VoiceOver reads. A plain View elsewhere.
             <PointerView key={`${action.icon}-${i}`} toolTip={label}>
             <PressableScale
-              style={[styles.iconBtn, action.active && { backgroundColor: tintColor }]}
+              style={styles.iconBtn}
               onPress={action.onPress}
               onLongPress={action.onLongPress}
               delayLongPress={interaction.delayLongPress}
               disabled={action.disabled}
               haptic
-              hitSlop={4}
               accessibilityRole="button"
               accessibilityState={{ selected: action.active, disabled: action.disabled, busy: action.loading }}
               accessibilityLabel={label}
             >
+              {action.active && <View style={[styles.iconPlate, { backgroundColor: tintColor }]} />}
               {action.loading ? (
                 <ActivityIndicator size="small" color={iconColor} />
               ) : (
                 action.icon === TARGET_ICON
-                  ? <TargetIcon size={18} color={iconColor} />
+                  ? <TargetIcon size={iconSize.lg - 1} color={iconColor} />
                   : action.icon === PIN_ICON
-                    ? <PinIcon filled={!!action.active} size={18} color={iconColor} />
-                    : <Ionicons name={action.icon} size={18} color={iconColor} />
+                    ? <PinIcon filled={!!action.active} size={iconSize.lg - 1} color={iconColor} />
+                    : <Ionicons name={action.icon} size={iconSize.lg - 1} color={iconColor} />
               )}
               {action.badgeDot ? (
                 (action.badge ?? 0) > 0 && <View style={styles.badgeDot} />
@@ -197,7 +204,7 @@ export function ScreenHeader({ title, subtitle, overline, actions, right, onTitl
                     <AnimatedNumber
                       text={String(action.badge)}
                       value={action.badge}
-                      style={styles.badgeText}
+                      style={[styles.badgeText, action.badgeColor && { color: colors.onFill }]}
                       maxFontSizeMultiplier={textScale.badge}
                     />
                   </View>
@@ -207,192 +214,138 @@ export function ScreenHeader({ title, subtitle, overline, actions, right, onTitl
             </PointerView>
           );
         })}
-        {right}
       </View>
   );
 
   if (compact) {
     return (
-      <View style={styles.compactHeader}>
-        {titleSlot != null
-          ? <View style={styles.titleSlot}>{titleSlot}</View>
-          : <Text style={[styles.title, brandFace]}>{title}</Text>}
+      <View style={styles.compactRow}>
+        <View style={styles.titleSlot}>
+          {titleSlot ?? <Text style={[styles.title, styles.titleCompact, brandFace]} numberOfLines={1} accessibilityRole="header">{title}</Text>}
+        </View>
         {actionButtons}
       </View>
     );
   }
 
-  if (gridLayout) {
-    return (
-      <View style={styles.gridHeader}>
-        <View style={styles.gridTop}>
-          {topLeft != null || backChip != null || overline != null ? (
-            <View style={styles.gridTopLeft}>
-              {topLeft ?? backChip}
-              {overline != null && <Text style={styles.gridOverline} numberOfLines={1}>{overline}</Text>}
-            </View>
-          ) : <View />}
-          {topRight}
+  const beside = actionsBelow ? 0 : (actions?.length ?? 0) * ACTION + (beforeActions != null ? 60 : 0);
+  const room = (measured ?? frameWidth - spacing.md * 2 - beside) - (onTitlePress ? CHEVRON_ROOM : 0) - spacing.xs;
+  const size = titleSize(title, room);
+  const titleText = (
+    <Text
+      style={[styles.title, { fontSize: size, lineHeight: Math.round(size * 1.18), letterSpacing: size * TITLE_TRACKING }, brandFace]}
+      numberOfLines={1}
+      // Already sized to its line, and past any accessibility size to begin with.
+      maxFontSizeMultiplier={textScale.fixed}
+      adjustsFontSizeToFit
+      minimumFontScale={0.8}
+      accessibilityRole={onTitlePress ? undefined : 'header'}
+    >
+      {title}
+    </Text>
+  );
+
+  const subtitleText = subtitle == null ? null
+    : subtitleRolls ? <AnimatedNumber text={subtitle} style={styles.fact} containerStyle={styles.factShrinks} />
+    : <Text style={[styles.fact, styles.factShrinks]}>{subtitle}</Text>;
+
+  const facts = (
+    <View style={[styles.facts, actionsBelow && styles.factsStacked]}>
+      {overline != null && (
+        <View style={styles.factLeft}>
+          <Text style={[styles.fact, styles.factShrinks]}>{overline}</Text>
+          {overlineExtra}
         </View>
-        <View style={styles.gridMain}>
-          <View style={styles.gridTitleRow}>
-            <Text style={[styles.title, brandFace, styles.titleHolds]}>{title}</Text>
-            {titleAdornment != null && <View style={styles.adornment}>{titleAdornment}</View>}
-          </View>
-          {actionButtons}
-        </View>
-      </View>
-    );
-  }
+      )}
+      {subtitleText !== null && onSubtitlePress ? (
+        <TouchableOpacity
+          onPress={onSubtitlePress}
+          activeOpacity={interaction.activeOpacity}
+          hitSlop={12}
+          accessibilityRole="button"
+          accessibilityLabel={subtitleAccessibilityLabel ?? subtitle}
+        >
+          {subtitleText}
+        </TouchableOpacity>
+      ) : subtitleText}
+    </View>
+  );
 
   return (
-    <View style={[styles.header, actionsBelow && styles.headerStacked]}>
-      <View style={[styles.titleBlock, actionsBelow && styles.titleBlockStacked]}>
-        {backChip != null ? (
-          <View style={styles.overlineRow}>
-            {backChip}
-            {overline != null && <Text style={[styles.overline, styles.overlineShrinks]} numberOfLines={1}>{overline}</Text>}
-          </View>
-        ) : overline != null ? (
-          <Text style={styles.overline} numberOfLines={1}>{overline}</Text>
-        ) : (
-          // Reserves the overline's line height even when unused, so the
-          // title sits at the same vertical position on every screen as it
-          // does on Today (where the date overline pushes it down).
-          <Text style={styles.overline} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"> </Text>
-        )}
-        {onTitlePress ? (
-          <TouchableOpacity
-            style={styles.titleRow}
-            onPress={onTitlePress}
-            activeOpacity={interaction.activeOpacity}
-            accessibilityRole="button"
-            accessibilityLabel={titleAccessibilityLabel ?? title}
-          >
-            <Text style={[styles.title, brandFace]} numberOfLines={1}>{title}</Text>
-            <Ionicons name="chevron-down" size={iconSize.sm} color={colors.textSecondary} style={styles.titleChevron} />
-          </TouchableOpacity>
-        ) : titleAdornment != null ? (
-          <View style={styles.titleRow}>
-            <Text style={[styles.title, brandFace, styles.titleHolds]}>{title}</Text>
-            <View style={styles.adornment}>{titleAdornment}</View>
-          </View>
-        ) : (
-          <Text style={[styles.title, brandFace]}>{title}</Text>
-        )}
-        {subtitle != null && onSubtitlePress ? (
-          <TouchableOpacity
-            style={styles.subtitleRow}
-            onPress={onSubtitlePress}
-            activeOpacity={interaction.activeOpacity}
-            accessibilityRole="button"
-            accessibilityLabel={subtitleAccessibilityLabel ?? subtitle}
-          >
-            {subtitleRolls
-              ? <AnimatedNumber text={subtitle} style={styles.subtitle} containerStyle={styles.subtitleShrinks} />
-              : <Text style={[styles.subtitle, styles.subtitleShrinks]}>{subtitle}</Text>}
-            <Ionicons name="chevron-forward" size={iconSize.xs} color={colors.textSecondary} style={styles.subtitleChevron} />
-          </TouchableOpacity>
-        ) : subtitle != null ? (
-          subtitleRolls
-            ? <AnimatedNumber text={subtitle} style={styles.subtitle} />
-            : <Text style={styles.subtitle}>{subtitle}</Text>
-        ) : (
-          // Same reservation, one line down: without it, any screen whose
-          // subtitle depends on data (a count that's sometimes 0, Today's
-          // workload total) has two different header heights depending on
-          // whether that data renders anything — and on Today specifically,
-          // that's what put its view-mode pills a line below Later's/
-          // Unscheduled's/Inbox's, since only the 'today' sub-view ever
-          // passes one.
-          <Text style={styles.subtitle} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"> </Text>
-        )}
+    <View style={styles.header}>
+      {backChip}
+      <View style={styles.titleRow}>
+        <View style={styles.titleBox} onLayout={e => setMeasured(e.nativeEvent.layout.width)}>
+          {onTitlePress ? (
+            <TouchableOpacity
+              style={styles.titleButton}
+              onPress={onTitlePress}
+              activeOpacity={interaction.activeOpacity}
+              accessibilityRole="button"
+              accessibilityLabel={titleAccessibilityLabel ?? title}
+            >
+              {titleText}
+              <Ionicons name="chevron-down" size={iconSize.lg} color={colors.text} style={styles.titleChevron} />
+            </TouchableOpacity>
+          ) : titleText}
+        </View>
+        {!actionsBelow && actionButtons}
       </View>
-      {actionsBelow ? <View style={styles.actionsBelow}>{actionButtons}</View> : actionButtons}
-      {topRight != null && <View style={styles.topRight}>{topRight}</View>}
+      {actionsBelow ? <View style={styles.factsWithActions}>{facts}{actionButtons}</View> : facts}
+      {children}
     </View>
   );
 }
 
 const makeStyles = (colors: Colors) => StyleSheet.create({
-  header: {
-    flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between',
-    paddingHorizontal: spacing.md, paddingBottom: spacing.md, paddingTop: spacing.xs,
+  header: { paddingHorizontal: spacing.md, paddingBottom: spacing.sm },
+  compactRow: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: ACTION,
+    paddingHorizontal: spacing.md, paddingBottom: spacing.xs,
   },
-  // The right margin is what keeps a wrapping subtitle (Today's workload line)
-  // from running up against the action buttons: the block shrinks to the
-  // space left, so without it the text ends flush with the first button.
-  // gridLayout: the top row is as tall as the coin pill so the date centers on
-  // it; the main row is as tall as the title's line and the 34pt buttons.
-  compactHeader: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    paddingHorizontal: spacing.md, paddingTop: spacing.xs, paddingBottom: spacing.sm,
-  },
-  titleSlot: { flexShrink: 1, marginRight: spacing.sm },
-  gridHeader: { paddingHorizontal: spacing.md, paddingTop: spacing.xs, paddingBottom: spacing.sm },
-  gridTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 30 },
-  gridTopLeft: { flexDirection: 'row', alignItems: 'center', flexShrink: 1 },
-  overlineRow: { flexDirection: 'row', alignItems: 'center' },
-  overlineShrinks: { flexShrink: 1 },
-  gridOverline: { flexShrink: 1, color: colors.textSecondary, fontSize: font.sm, fontWeight: fontWeight.medium, marginRight: spacing.md },
-  gridMain: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: spacing.xsm },
-  gridTitleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xsm, flexShrink: 1, marginRight: spacing.md },
-  titleBlock: { flexShrink: 1, marginRight: spacing.md },
-  headerStacked: { flexDirection: 'column', alignItems: 'stretch' },
-  titleBlockStacked: { marginRight: 0 },
-  actionsBelow: { alignSelf: 'flex-end', marginTop: spacing.sm },
-  topRight: { position: 'absolute', top: spacing.xs, right: spacing.md },
-  overline: {
-    color: colors.textTertiary, fontSize: font.xs, fontWeight: fontWeight.medium,
-    letterSpacing: 0.3, marginBottom: spacing.xxs,
-  },
+  titleSlot: { flex: 1, minWidth: 0, marginRight: spacing.sm },
+  titleRow: { flexDirection: 'row', alignItems: 'center', minHeight: 58 },
+  titleBox: { flex: 1, minWidth: 0 },
+  titleButton: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   title: {
-    color: colors.text, fontSize: font.xxl, fontWeight: fontWeight.bold,
-    lineHeight: lineHeight.xxl, letterSpacing: -0.5,
-    flexShrink: 1,
+    color: colors.accent, fontWeight: fontWeight.bold, flexShrink: 1,
+    // A capital's own side bearing at this size, so its stem lines up with the
+    // text under it; and room for the last letter, which iOS clips by the
+    // tracking it takes off after it.
+    marginLeft: -2, paddingRight: spacing.xs,
   },
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  // With an adornment beside it the title keeps its full width and the
-  // adornment is what gives way: the title is the thing the row exists to show,
-  // and five action buttons leave little room, so a shrinking title wrapped
-  // "Today" onto two lines ("Toda" / "y").
-  titleHolds: { flexShrink: 0 },
-  adornment: { flexShrink: 1, minWidth: 0 },
-  // Optically centred against the cap height rather than the line box, which
-  // the xxl line height makes noticeably taller than the glyphs.
-  titleChevron: { marginTop: 3 },
-  // textSecondary, not textTertiary: this carries information (a task count, a
-  // workload total), and textTertiary is the dimmest grey, kept for what's
-  // absent — the same reason the section-label rule moved off it.
-  subtitle: {
-    color: colors.textSecondary, fontSize: font.sm, fontWeight: fontWeight.medium,
-    marginTop: spacing.xxs,
+  titleCompact: { fontSize: font.xxl, lineHeight: lineHeight.xxl, letterSpacing: font.xxl * -0.03 },
+  titleChevron: { marginTop: spacing.xsm },
+  // Two facts, one at each end. Too long for one line (a large text size), the
+  // second drops under the first whole.
+  facts: {
+    flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center',
+    columnGap: spacing.md, minHeight: 20, marginTop: spacing.xxs,
   },
-  // The pressable subtitle: the text keeps its own top margin, so the chevron
-  // is nudged down by the same amount to sit on its line.
-  subtitleRow: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: spacing.xxs },
-  subtitleShrinks: { flexShrink: 1 },
-  subtitleChevron: { marginTop: spacing.xxs },
-  actions: { flexDirection: 'row', gap: spacing.sm, alignItems: 'center', paddingBottom: spacing.xxs },
-  actionsGrid: { paddingBottom: 0 },
-  iconBtn: {
-    width: 34, height: 34, borderRadius: 17,
-    backgroundColor: colors.bgSecondary,
-    alignItems: 'center', justifyContent: 'center',
+  factsStacked: { flex: 1, flexDirection: 'column', flexWrap: 'nowrap', alignItems: 'flex-start', justifyContent: 'center', marginTop: 0 },
+  factsWithActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  factLeft: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: spacing.smd, flexShrink: 1 },
+  fact: { color: colors.text, fontSize: font.smd, fontWeight: fontWeight.semibold, lineHeight: lineHeight.smd },
+  factShrinks: { flexShrink: 1 },
+  // The glyph sits in the middle of its target, so the last button's is pulled
+  // out until the glyph, not the target, meets the margin.
+  actions: { flexDirection: 'row', alignItems: 'center', marginRight: -(ACTION - iconSize.lg) / 2 },
+  iconBtn: { width: ACTION, height: ACTION, alignItems: 'center', justifyContent: 'center' },
+  iconPlate: {
+    position: 'absolute', top: spacing.xs, left: spacing.xs, right: spacing.xs, bottom: spacing.xs,
+    borderRadius: radius.md, borderCurve: 'continuous',
   },
-  // minWidth rather than a fixed width, matching the three sibling badges that
-  // already grow (HubPills, Today's view-mode pills, RecipeSourcePicker's
-  // thumb order): this holds an arbitrary count, and a fixed 16pt box left a
-  // two-digit one touching both edges once the text moved onto `font.xxs`.
+  // minWidth rather than a fixed width, so it grows with an arbitrary count.
   badge: {
-    position: 'absolute', top: -3, right: -3,
+    position: 'absolute', top: 3, right: 1,
     minWidth: 16, minHeight: 16, borderRadius: radius.full, paddingHorizontal: 3,
-    backgroundColor: colors.redFill, alignItems: 'center', justifyContent: 'center',
+    backgroundColor: colors.accentFill, alignItems: 'center', justifyContent: 'center',
+    borderWidth: 1, borderColor: colors.bg,
   },
-  badgeText: { color: colors.onFill, fontSize: font.xxs, fontWeight: fontWeight.bold },
+  badgeText: { color: colors.onAccent, fontSize: font.xxs, fontWeight: fontWeight.bold },
   badgeDot: {
-    position: 'absolute', top: 1, right: 1,
+    position: 'absolute', top: spacing.sm, right: spacing.sm,
     width: 8, height: 8, borderRadius: 4,
-    backgroundColor: colors.textTertiary,
+    backgroundColor: colors.accentFill,
   },
 });

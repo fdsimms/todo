@@ -103,7 +103,7 @@ export function StartTripPrompt({ suggestable, onOpenSheet, checkedCount, onFini
             accessibilityLabel={`Finish shopping, ${checkedCount} in cart`}
           >
             <Ionicons name="bag-check-outline" size={iconSize.sm} color={colors.onAccent} />
-            <Text style={styles.finishText}>Finish · {checkedCount} in cart</Text>
+            <Text style={styles.finishText}>Finish with {checkedCount} in cart</Text>
           </PressableScale>
           <PressableScale
             style={[styles.finishButton, styles.staleButton, styles.putBackButton]}
@@ -144,7 +144,7 @@ export function StartTripPrompt({ suggestable, onOpenSheet, checkedCount, onFini
           accessibilityLabel={`Finish shopping, ${checkedCount} in cart`}
         >
           <Ionicons name="bag-check-outline" size={iconSize.sm} color={colors.onAccent} />
-          <Text style={styles.finishText}>Finish · {checkedCount} in cart</Text>
+          <Text style={styles.finishText}>Finish with {checkedCount} in cart</Text>
         </PressableScale>
       )}
     </View>
@@ -162,13 +162,10 @@ function makeStyles(colors: Colors) {
     // button floating in an invisible box. Checked in mock, both themes.
     card: {
       gap: spacing.sm,
-      backgroundColor: colors.accent + '1A',
+      backgroundColor: colors.accentTint + '1A',
       borderRadius: radius.md,
       marginHorizontal: spacing.md,
-      // Small rather than spacing.md: whatever precedes this (the recipe
-      // strip, the trip banner, a tip card) already carries its own bottom
-      // margin, so a full spacing.md here on top of that doubled the gap.
-      marginTop: spacing.xs,
+      marginTop: spacing.smd,
       marginBottom: spacing.sm,
       paddingHorizontal: spacing.md,
       paddingVertical: spacing.sm + 2,

@@ -14,7 +14,8 @@ import { SheetHeader } from '../components/SheetHeader';
 import { SheetHeaderButton } from '../components/SheetHeaderButton';
 import { SearchField } from '../components/SearchField';
 import { useColors } from '../theme/ThemeContext';
-import { spacing, font, fontWeight, radius, interaction, type Colors } from '../theme';
+import { spacing, font, interaction, type Colors } from '../theme';
+import { rowMeta, rowTitle, sectionHead } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { totalMinutes } from '../utils/recipeUtils';
 import {
@@ -111,10 +112,7 @@ export function CookbookDetailScreen() {
           <Text style={styles.title} numberOfLines={1}>{item.name}</Text>
           <View style={styles.metaRow}>
             {item.sourcePage && (
-              <>
-                <Text style={styles.metaText}>Page {item.sourcePage}</Text>
-                {minutes !== null && <Text style={styles.metaDot}>·</Text>}
-              </>
+              <Text style={styles.metaText}>Page {item.sourcePage}</Text>
             )}
             {minutes !== null && <Text style={styles.metaText}>{minutes} min</Text>}
           </View>
@@ -157,7 +155,7 @@ export function CookbookDetailScreen() {
         contentContainerStyle={styles.list}
         ListHeaderComponent={
           <>
-            <Text style={styles.sectionLabel}>RECIPES</Text>
+            <Text style={styles.sectionLabel}>Recipes</Text>
             <InlineAction
               label="Link a recipe"
               icon="add"
@@ -266,11 +264,8 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     paddingTop: spacing.sm,
   },
   sectionLabel: {
-    color: colors.textSecondary,
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    letterSpacing: 0.8,
-    paddingHorizontal: spacing.lg,
+    ...sectionHead(colors),
+    paddingHorizontal: spacing.md,
     marginBottom: spacing.sm,
   },
   note: { marginHorizontal: spacing.md, marginVertical: spacing.xxs },
@@ -294,22 +289,13 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: colors.bgSecondary,
-    marginHorizontal: spacing.md,
-    marginVertical: spacing.xxs,
-    borderRadius: radius.md,
+    backgroundColor: colors.bg,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.smd,
     gap: spacing.md,
   },
-  pickerRowText: {
-    color: colors.text,
-    fontSize: font.md,
-  },
-  pickerRowNote: {
-    color: colors.textSecondary,
-    fontSize: font.xs,
-  },
+  pickerRowText: { ...rowTitle(colors) },
+  pickerRowNote: { ...rowMeta(colors) },
   pickerFooter: {
     color: colors.textSecondary,
     fontSize: font.sm,
@@ -321,10 +307,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.bgSecondary,
-    marginHorizontal: spacing.md,
-    marginVertical: spacing.xxs,
-    borderRadius: radius.md,
+    backgroundColor: colors.bg,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.smd,
     gap: spacing.md,
@@ -333,22 +316,8 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     flex: 1,
     gap: 3,
   },
-  title: {
-    color: colors.text,
-    fontSize: font.md,
-    fontWeight: fontWeight.medium,
-  },
-  metaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  metaText: {
-    color: colors.textTertiary,
-    fontSize: font.xs,
-  },
-  metaDot: {
-    color: colors.textTertiary,
-    fontSize: font.xs,
-  },
+  title: { ...rowTitle(colors) },
+  // Facts side by side, dropping to a second line whole.
+  metaRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: spacing.smd },
+  metaText: { ...rowMeta(colors) },
 });

@@ -33,9 +33,9 @@ export const COUNT_UNITS = ['clove', 'can', 'slice', 'bunch', 'head', 'sprig', '
 export function ingredientAmountGroups(): AmountUnitGroup[] {
   return [
     { heading: null, units: [NO_UNIT] },
-    { heading: 'VOLUME', units: [...VOLUME_UNITS] },
-    { heading: 'WEIGHT', units: [...WEIGHT_UNITS] },
-    { heading: 'COUNT', units: [...COUNT_UNITS] },
+    { heading: 'Volume', units: [...VOLUME_UNITS] },
+    { heading: 'Weight', units: [...WEIGHT_UNITS] },
+    { heading: 'Count', units: [...COUNT_UNITS] },
     { heading: null, units: [OTHER_UNIT] },
   ];
 }

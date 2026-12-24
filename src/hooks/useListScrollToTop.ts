@@ -1,6 +1,6 @@
 import { useCallback, useRef, type MutableRefObject } from 'react';
 import type { NativeScrollEvent, NativeSyntheticEvent } from 'react-native';
-import { useFabBottom } from '../components/Fab';
+import { useFloatBottom } from '../components/Fab';
 import { SCROLL_TO_TOP_SIZE } from '../components/ScrollToTopButton';
 import { spacing } from '../theme';
 import { selectFloatingBarsTop, useFloatingBarStore } from '../store/useFloatingBarStore';
@@ -42,11 +42,11 @@ export function useListScrollToTop<T = any>(
   const ref = keyboardScroll?.ref ?? ownRef;
   const noteScroll = keyboardScroll?.noteScroll;
   const { visible, onScroll } = useScrollToTopVisibility();
-  const fabBottom = useFabBottom();
+  const floatBottom = useFloatBottom();
   // A bar in the layout (not floating) sits where the Fab's offset assumes
   // nothing is, so the button clears it by its measured height instead.
   const footerHeight = options?.footerHeight ?? 0;
-  const restBottom = footerHeight > 0 ? footerHeight + spacing.md : fabBottom;
+  const restBottom = footerHeight > 0 ? footerHeight + spacing.md : floatBottom;
   // The cooking and focus bars float across this corner; the button rests above them.
   const barsTop = useFloatingBarStore(selectFloatingBarsTop);
   const bottom = barsTop > 0 ? Math.max(restBottom, barsTop + spacing.sm) : restBottom;

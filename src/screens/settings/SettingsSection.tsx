@@ -19,7 +19,7 @@ export interface SectionExplanation {
 
 interface Props {
   /**
-   * Uppercase header above the card.
+   * Heading above the card.
    *
    * Optional for the one case where it would only restate the screen's own
    * title: a screen holding a single section (Automations). Every group

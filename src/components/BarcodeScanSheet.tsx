@@ -39,6 +39,7 @@ import {
   checkboxRadius,
   type Colors,
 } from '../theme';
+import { fieldLabel } from '../theme/textStyles';
 import { useGroceryStore } from '../store/useGroceryStore';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { useKeyboardInsetScroll } from '../hooks/useKeyboardInsetScroll';
@@ -1228,11 +1229,11 @@ export function BarcodeScanSheet({ visible, onClose, onApply, context, onPhotogr
             <View style={styles.summary}>
               <Text style={styles.summaryText}>{rows.length} SCANNED</Text>
               {needNutritionCount > 0 && (
-                <Text style={styles.summaryWarn}>{needNutritionCount} NEED NUTRITION</Text>
+                <Text style={styles.summaryWarn}>{needNutritionCount} need nutrition</Text>
               )}
               {context === 'lookup' && (
                 <Text style={styles.summaryText}>
-                  {includedCount > 0 ? `${includedCount} TO SAVE` : 'NOTHING SAVED YET'}
+                  {includedCount > 0 ? `${includedCount} to save` : 'Nothing saved yet'}
                 </Text>
               )}
               {/* nothing else: the rows say what they need */}
@@ -1484,7 +1485,7 @@ export function BarcodeScanSheet({ visible, onClose, onApply, context, onPhotogr
                       <View style={styles.itemField}>
                         <FieldInput
                           styles={styles}
-                          label="ITEM"
+                          label="Item"
                           value={shownName}
                           placeholder="e.g. Edamame"
                           placeholderTextColor={colors.textTertiary}
@@ -1521,7 +1522,7 @@ export function BarcodeScanSheet({ visible, onClose, onApply, context, onPhotogr
                           doesn't take a row of its own. */}
                       <FieldInput
                         styles={styles}
-                        label="FLAVOR"
+                        label="Flavor"
                         accessory={
                           <InlineAction
                             icon="swap-vertical"
@@ -1543,7 +1544,7 @@ export function BarcodeScanSheet({ visible, onClose, onApply, context, onPhotogr
                       {nutritionBlock}
                       <FieldInput
                         styles={styles}
-                        label="BRAND"
+                        label="Brand"
                         value={shownBrand}
                         placeholder="e.g. Biena"
                         placeholderTextColor={colors.textTertiary}
@@ -1709,18 +1710,12 @@ function makeStyles(colors: Colors) {
     },
     hintText: { color: colors.onFill, fontSize: font.xs },
     summary: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: spacing.xsm },
-    summaryText: {
-      color: colors.textSecondary,
-      fontSize: font.xs,
-      fontWeight: fontWeight.semibold,
-      letterSpacing: 0.8,
-    },
+    summaryText: { ...fieldLabel(colors) },
     summaryWarn: {
-      color: colors.warningText,
-      fontSize: font.xs,
-      fontWeight: fontWeight.semibold,
-      letterSpacing: 0.8,
-    },
+    color: colors.warningText,
+    fontSize: font.xs,
+    fontWeight: fontWeight.semibold,
+  },
     manualBar: {
       paddingHorizontal: spacing.md,
       paddingTop: spacing.smd,
@@ -1804,12 +1799,7 @@ function makeStyles(colors: Colors) {
     // fields can share a line.
     // Stacked, not side by side: a flavor name ("Tortilla Style Protein Chips")
     // is longer than half a line, and the field is a single line.
-    fieldLabel: {
-      color: colors.textSecondary,
-      fontSize: font.xs,
-      fontWeight: fontWeight.semibold,
-      letterSpacing: 0.8,
-    },
+    fieldLabel: { ...fieldLabel(colors) },
     fieldLabelRow: {
       flexDirection: 'row',
       alignItems: 'center',

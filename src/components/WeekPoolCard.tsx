@@ -3,7 +3,8 @@ import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { WeekPoolEntry } from '../types';
 import { useColors } from '../theme/ThemeContext';
-import { spacing, radius, font, fontWeight, interaction, iconSize, type Colors } from '../theme';
+import { spacing, radius, font, interaction, iconSize, type Colors } from '../theme';
+import { fieldLabel } from '../theme/textStyles';
 import { InlineAction } from './InlineAction';
 import { HelpText } from './HelpText';
 import { describePool } from '../utils/weekPool';
@@ -81,13 +82,7 @@ export const WeekPoolCard = memo(function WeekPoolCard({ entries, onAdd, onPress
 const makeStyles = (colors: Colors) => StyleSheet.create({
   wrap: { marginHorizontal: spacing.md, marginBottom: spacing.md },
   header: { flexDirection: 'row', alignItems: 'center', gap: spacing.xsm, marginBottom: spacing.xsm },
-  caption: {
-    color: colors.textSecondary,
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
-  },
+  caption: { ...fieldLabel(colors) },
   count: { marginLeft: 'auto', color: colors.textSecondary, fontSize: font.xs },
   card: { backgroundColor: colors.bgSecondary, borderRadius: radius.md, overflow: 'hidden' },
   row: { flexDirection: 'row', alignItems: 'center' },

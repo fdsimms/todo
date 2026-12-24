@@ -350,9 +350,9 @@ export function formatGroupHeader(iso: string, dayResetTime?: string): string {
   const today = getDayStart(new Date(), dayResetTime);
   const diff = differenceInCalendarDays(d, today);
   if (diff < 7) {
-    if (isSameDay(d, today)) return `Today · ${format(d, 'MMM d')}`;
-    if (isSameDay(d, addDays(today, 1))) return `Tomorrow · ${format(d, 'MMM d')}`;
-    return format(d, 'EEEE · MMM d');
+    if (isSameDay(d, today)) return `Today, ${format(d, 'MMM d')}`;
+    if (isSameDay(d, addDays(today, 1))) return `Tomorrow, ${format(d, 'MMM d')}`;
+    return format(d, 'EEEE, MMM d');
   }
   return d.getFullYear() === today.getFullYear() ? format(d, 'MMMM') : format(d, 'MMMM yyyy');
 }
@@ -850,6 +850,25 @@ export function formatDeadlineLabel(
   const day = formatDeadlineDate(deadline, dayResetTime);
   if (!deadlineTime || getDeadlineCountdown(deadline, dayResetTime) < 0) return day;
   return `${day} ${formatHHMM(deadlineTime)}`;
+}
+
+/**
+ * A deadline as a row says it in words: "Due today 5:00 PM", "Was due today
+ * 5:00 PM" once that time has gone by, and "3d overdue" on its own once the day
+ * has, since the label already says it is late and "Due 3d overdue" says it
+ * twice.
+ */
+export function describeDeadline(
+  deadline: string,
+  deadlineTime: string | null | undefined,
+  dayResetTime?: string,
+): string {
+  const label = formatDeadlineLabel(deadline, deadlineTime, dayResetTime);
+  if (getDeadlineCountdown(deadline, dayResetTime) < 0) return label;
+  // Relative words read lowercase after "Due"; a weekday or a month is a name.
+  const when = label.replace(/^To(day|morrow)/, word => word.toLowerCase());
+  const passed = isDeadlineTimePassed(deadline, deadlineTime, new Date(), dayResetTime);
+  return `${passed ? 'Was due' : 'Due'} ${when}`;
 }
 
 /**

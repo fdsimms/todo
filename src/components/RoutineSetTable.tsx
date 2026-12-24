@@ -378,7 +378,9 @@ function CellInput({ value, field, placeholder, onCommit, onDraft, onLeave, styl
 const makeStyles = (colors: Colors, textScale: number) => StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.md, paddingBottom: spacing.xsm },
   headCell: {
-    color: colors.textSecondary, fontSize: font.xxs, fontWeight: fontWeight.semibold, letterSpacing: 0.8, textTransform: 'uppercase',
+    color: colors.textSecondary,
+    fontSize: font.xxs,
+    fontWeight: fontWeight.semibold,
   },
   // An alignment column, so it grows with the text it holds (see textScale in
   // src/theme/index.ts).

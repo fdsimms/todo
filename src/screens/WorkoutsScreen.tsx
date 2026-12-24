@@ -25,7 +25,7 @@ import { useWorkoutStore } from '../store/useWorkoutStore';
 import { useWorkoutModeStore } from '../store/useWorkoutModeStore';
 import { startWorkout as startWorkoutNow, type StartWorkoutInput } from '../utils/startWorkout';
 import { InlineAction } from '../components/InlineAction';
-import { Fab, FAB_SIZE } from '../components/Fab';
+import { Fab, useFabClearance } from '../components/Fab';
 import { RoutineEditorSheet } from '../components/RoutineEditorSheet';
 import { GroupNameSheet } from '../components/GroupNameSheet';
 import { ReorderableList } from '../components/ReorderableList';
@@ -60,6 +60,7 @@ import {
 import { dayKeyOf } from '../utils/dateUtils';
 import { useColors } from '../theme/ThemeContext';
 import { font, fontWeight, iconSize, interaction, radius, spacing, type Colors } from '../theme';
+import { sectionHead } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { openHealthApp } from '../utils/healthBridge';
 import { BUTTON_LABEL } from '../copy/shared';
@@ -179,6 +180,7 @@ export function WorkoutsScreen() {
   const pullSearch = usePullToSearch();
   const insets = useSafeAreaInsets();
   const tabBarHeight = useBottomTabBarHeight();
+  const fabClearance = useFabClearance();
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
 
@@ -374,7 +376,7 @@ export function WorkoutsScreen() {
   ), [styles, colors, openExercise, viaOtherName]);
 
   // Clears the start button floating in the corner, so the last row can scroll out from under it.
-  const listBottom = { paddingBottom: tabBarHeight + FAB_SIZE + spacing.xl };
+  const listBottom = { paddingBottom: tabBarHeight + fabClearance };
 
   // ==== routine and group actions ====
   const openEditor = useCallback((routineId: string | null, newInGroup: string | null = null) => {
@@ -1099,10 +1101,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   },
   emptyTileText: { color: colors.accentText, fontSize: font.md },
   rowMenuButton: { paddingLeft: spacing.xs },
-  groupTitle: {
-    flexShrink: 1, color: colors.textSecondary, fontSize: font.xs, fontWeight: fontWeight.semibold,
-    letterSpacing: 0.8, textTransform: 'uppercase',
-  },
+  groupTitle: { ...sectionHead(colors), flexShrink: 1 },
   groupCount: { color: colors.textTertiary, fontSize: font.xs, fontWeight: fontWeight.semibold },
   exerciseRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.smd },
   liveCard: {
@@ -1113,8 +1112,10 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     paddingHorizontal: spacing.md, paddingVertical: spacing.smd,
   },
   liveTag: {
-    color: colors.accentText, fontSize: font.xxs, fontWeight: fontWeight.semibold,
-    letterSpacing: 0.8, textTransform: 'uppercase', marginBottom: spacing.xxs,
+    color: colors.accentText,
+    fontSize: font.xxs,
+    fontWeight: fontWeight.semibold,
+    marginBottom: spacing.xxs,
   },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.xs },
   programActions: { marginTop: spacing.md },
@@ -1137,12 +1138,16 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   statValue: { color: colors.text, fontSize: font.sm, fontWeight: fontWeight.semibold, fontVariant: ['tabular-nums'] },
   fitDetail: { color: colors.orangeText, fontSize: font.sm, marginTop: spacing.xxs },
   currentTag: {
-    color: colors.accentText, fontSize: font.xxs, fontWeight: fontWeight.semibold,
-    letterSpacing: 0.8, textTransform: 'uppercase', marginBottom: spacing.xxs,
+    color: colors.accentText,
+    fontSize: font.xxs,
+    fontWeight: fontWeight.semibold,
+    marginBottom: spacing.xxs,
   },
   healthTagRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginBottom: spacing.xxs },
   healthTag: {
-    flexShrink: 1, color: colors.textSecondary, fontSize: font.xxs, fontWeight: fontWeight.semibold,
-    letterSpacing: 0.8, textTransform: 'uppercase',
+    flexShrink: 1,
+    color: colors.textSecondary,
+    fontSize: font.xxs,
+    fontWeight: fontWeight.semibold,
   },
 });

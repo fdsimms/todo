@@ -27,7 +27,7 @@ import { useWhichToUse } from '../hooks/useWhichToUse';
 import { WHICH_TO_USE_LABEL } from '../utils/organizeGuide';
 import { InlineNameField } from '../components/InlineNameField';
 import { useKeyboardInsetScroll } from '../hooks/useKeyboardInsetScroll';
-import { Fab, FAB_SIZE } from '../components/Fab';
+import { Fab, useFabClearance } from '../components/Fab';
 import { SwipeableRow } from '../components/SwipeableRow';
 import { SwipeActionButtons } from '../components/SwipeActionButtons';
 import { PointerView, pointerMenuItem, type PointerMenuItem } from '../components/PointerView';
@@ -39,7 +39,8 @@ import { CategoryPickerSheet } from '../components/CategoryPicker';
 import { useRowSelection } from '../hooks/useRowSelection';
 import { usePullToSearch } from '../hooks/usePullToSearch';
 import { useColors } from '../theme/ThemeContext';
-import { spacing, font, fontWeight, radius, interaction, flattenOverlay, type Colors } from '../theme';
+import { spacing, radius, interaction, flattenOverlay, type Colors } from '../theme';
+import { rowMeta, rowTitle } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { animateLayout } from '../utils/layoutAnimation';
 import { groupRoster, isRelevantToGroupToday } from '../utils/visibilityUtils';
@@ -69,6 +70,7 @@ export function StacksScreen() {
   const insets = useSafeAreaInsets();
   const whichToUse = useWhichToUse();
   const tabBarHeight = useBottomTabBarHeight();
+  const fabClearance = useFabClearance();
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
 
@@ -265,7 +267,7 @@ export function StacksScreen() {
               selectionMode
                 ? null
                 : (
-                  <View style={{ paddingBottom: tabBarHeight + FAB_SIZE + spacing.xl }}>
+                  <View style={{ paddingBottom: tabBarHeight + fabClearance }}>
                     {naming && (
                       <InlineNameField
                         placeholder="Stack name"
@@ -371,7 +373,6 @@ const StackRow = React.memo(function StackRow({
 
   return (
     <SwipeableRow
-      style={styles.card}
       enabled={!selectionMode}
       selectAction={swipeSelect}
     >
@@ -392,23 +393,16 @@ const StackRow = React.memo(function StackRow({
             <Text style={styles.name} numberOfLines={1}>{group.title}</Text>
             <View style={styles.metaRow}>
               <Text style={styles.metaText}>{memberLabel}</Text>
-              <Text style={styles.metaDot}>·</Text>
               <Text style={styles.metaText}>{todayLabel}</Text>
               {catLabel && (
-                <>
-                  <Text style={styles.metaDot}>·</Text>
-                  <Text style={[styles.metaText, styles.metaCategory]} numberOfLines={1}>
+                <Text style={[styles.metaText, styles.metaCategory]} numberOfLines={1}>
                     {catLabel}
                   </Text>
-                </>
               )}
               {projectLabel && (
-                <>
-                  <Text style={styles.metaDot}>·</Text>
-                  <Text style={[styles.metaText, styles.metaCategory]} numberOfLines={1}>
+                <Text style={[styles.metaText, styles.metaCategory]} numberOfLines={1}>
                     {projectLabel}
                   </Text>
-                </>
               )}
             </View>
           </View>
@@ -433,20 +427,12 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   list: {
     paddingTop: spacing.sm,
   },
-  // The card's margin and radius live here, on SwipeableRow's own `style`
-  // prop, rather than on the row below — see the note on SwipeableRow for why
-  // a rounded row leaves its revealed panel square-cornered behind it.
-  card: {
-    marginHorizontal: spacing.md,
-    marginVertical: spacing.xxs,
-    borderRadius: radius.md,
-  },
-  // Same inset-grouped card footprint as TaskItem / the Categories rows,
+  // Same flat footprint as TaskItem / the Categories rows,
   // flush so it slides over the swipe panel rather than beside it.
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.bgSecondary,
+    backgroundColor: colors.bg,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.smd,
     gap: spacing.md,
@@ -455,7 +441,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   // a swipe-select commits, while SwipeableRow's own panel is still open
   // behind this row mid-close-animation — see the note on `flattenOverlay`.
   rowSelected: {
-    backgroundColor: flattenOverlay(colors.accent + '1A', colors.bgSecondary),
+    backgroundColor: flattenOverlay(colors.accentTint + '1A', colors.bg),
   },
   rowMain: {
     flex: 1,
@@ -474,26 +460,12 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     flex: 1,
     gap: 3,
   },
-  name: {
-    color: colors.text,
-    fontSize: font.md,
-    fontWeight: fontWeight.medium,
-  },
-  metaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  metaText: {
-    color: colors.textTertiary,
-    fontSize: font.xs,
-  },
+  name: { ...rowTitle(colors) },
+  // Facts side by side, dropping to a second line whole.
+  metaRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: spacing.smd },
+  metaText: { ...rowMeta(colors) },
   // Only the category can get long enough to need truncating.
   metaCategory: {
     flexShrink: 1,
-  },
-  metaDot: {
-    color: colors.textTertiary,
-    fontSize: font.xs,
   },
 });

@@ -2,7 +2,7 @@ import React, { createContext, useContext, useEffect, useReducer, useState, useS
 import { Animated, StyleSheet, Text, type TextStyle } from 'react-native';
 import * as Font from 'expo-font';
 import { useSettingsStore } from '../store/useSettingsStore';
-import { resolveFontFace, type AppFont } from './fonts';
+import { BRAND_HEAVY_FAMILY, resolveFontFace, type AppFont } from './fonts';
 import { textScale } from './index';
 import {
   flaggableText,
@@ -149,9 +149,12 @@ function applyFontPatch() {
       // that, and it's how the picker's System row previews the real default
       // instead of whichever font is currently selected. Style flattening keeps
       // the key when the value is undefined, which is what makes it expressible.
-      if ('fontFamily' in flat) return <Base {...props} />;
+      // The brand face is the one that gives way: a stylesheet that names it
+      // (`sectionHead`) means "the display face", and a picked font is that.
+      const brand = flat.fontFamily === BRAND_HEAVY_FAMILY;
+      if ('fontFamily' in flat && !brand) return <Base {...props} />;
 
-      const fontFamily = resolveFontFace(fontId, flat.fontWeight);
+      const fontFamily = resolveFontFace(fontId, brand ? '700' : flat.fontWeight);
       if (!fontFamily) return <Base {...props} />;
 
       // fontWeight is cleared because the face already *is* the weight. Left in,
@@ -234,7 +237,7 @@ export async function preloadBrandFonts(): Promise<void> {
 // a one-face family and synthesise it.
 const BRAND_FACES = {
   bold: { fontFamily: 'BricolageGrotesque_700Bold', fontWeight: undefined },
-  heavy: { fontFamily: 'BricolageGrotesque_800ExtraBold', fontWeight: undefined },
+  heavy: { fontFamily: BRAND_HEAVY_FAMILY, fontWeight: undefined },
 } satisfies Record<string, TextStyle>;
 
 /**

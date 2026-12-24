@@ -31,6 +31,7 @@ import {
   interaction,
   type Colors,
 } from '../theme';
+import { rowMeta, rowTitle } from '../theme/textStyles';
 import { listedAnywhere } from '../utils/groceryLists';
 import { useGroceryStore } from '../store/useGroceryStore';
 import { useLeftoverStore } from '../store/useLeftoverStore';
@@ -103,7 +104,7 @@ import { FieldClearButton } from '../components/FieldClearButton';
 import { usePullToSearch } from '../hooks/usePullToSearch';
 import { isPortionBox } from '../types';
 import { LazySheet } from '../components/LazySheet';
-import { useFabBottom } from '../components/Fab';
+import { useFloatBottom } from '../components/Fab';
 import { useRowSelection } from '../hooks/useRowSelection';
 import { PaintSelectionProvider, PaintSelectionRow } from '../components/PaintSelection';
 import { ListBulkBar } from '../components/ListBulkBar';
@@ -112,6 +113,7 @@ import { SwipeActionButtons } from '../components/SwipeActionButtons';
 import { SelectionDot } from '../components/SelectionDot';
 import { applyPantryBulk, type PantryBulkAction } from '../utils/pantryBulk';
 import { TextField } from '../components/TextField';
+import { SectionHeading } from '../components/SectionHeading';
 
 /**
  * Everything the app currently thinks is in your kitchen, in one place — the
@@ -209,7 +211,7 @@ export function KitchenScreen() {
   const pullSearch = usePullToSearch();
   const insets = useSafeAreaInsets();
   const tabBarHeight = useBottomTabBarHeight();
-  const fabBottom = useFabBottom();
+  const floatBottom = useFloatBottom();
   const colors = useColors();
   // This screen's own settings, from a gear in its header. See SCREEN_SETTINGS.
   const screenSettings = useScreenSettings('Kitchen', 'Pantry settings');
@@ -415,7 +417,7 @@ export function KitchenScreen() {
   );
   const reviewCount = !query && wantsPantryReview(reviewDeck) ? reviewDeck.cards.length : 0;
   const reviewRow = reviewCount === 0 ? null : (
-    <View style={[styles.suggestWrap, shownSuggestions.length > 0 && styles.suggestWrapFollowed]}>
+    <View>
       <TouchableOpacity
         style={styles.suggestRow}
         activeOpacity={interaction.activeOpacity}
@@ -434,8 +436,8 @@ export function KitchenScreen() {
   );
 
   const suggestionHeader = shownSuggestions.length === 0 ? null : (
-    <View style={styles.suggestWrap}>
-      <Text style={styles.sectionTitle}>Recipes for what’s expiring</Text>
+    <View>
+      <SectionHeading title="Recipes for what’s expiring" />
       {shownSuggestions.map(suggestion => (
         <TouchableOpacity
           key={suggestion.recipe.id}
@@ -1056,9 +1058,7 @@ export function KitchenScreen() {
   }) => {
     if (row.type === 'header') {
       return (
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>{row.section}</Text>
-        </View>
+        <SectionHeading title={row.section} />
       );
     }
     if (row.type === 'dropHint') {
@@ -1190,7 +1190,7 @@ export function KitchenScreen() {
         data={rows}
         keyExtractor={kitchenRowKey}
         renderItem={renderRow}
-        scrollToTop={{ bottom: fabBottom }}
+        scrollToTop={{ bottom: floatBottom }}
         // dragTick, not tap: a fast drag crosses several rows between frames
         // and unthrottled ticks run together into one long buzz. The lift
         // itself is fired by ReorderableList.
@@ -1367,47 +1367,19 @@ function makeStyles(colors: Colors) {
     },
     list: { paddingTop: spacing.sm, paddingBottom: spacing.xl },
     emptyContainer: { flexGrow: 1 },
-    suggestWrap: {
-      paddingHorizontal: spacing.md,
-      // Both sides, not just the one that happened to matter: whatever
-      // follows may have no top margin of its own.
-      marginTop: spacing.md,
-      marginBottom: spacing.md,
-      gap: spacing.xs,
-    },
-    // The review row's wrap when the recipes header follows it: that one brings
-    // its own top margin, so this one drops its bottom.
-    suggestWrapFollowed: { marginBottom: 0 },
     suggestRow: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: spacing.md,
-      backgroundColor: colors.bgSecondary,
-      borderRadius: radius.md,
       paddingVertical: spacing.smd,
       paddingHorizontal: spacing.md,
     },
     suggestBody: { flex: 1, minWidth: 0 },
-    suggestName: { fontSize: font.md, fontWeight: fontWeight.medium, color: colors.text },
-    suggestMeta: { fontSize: font.xs, color: colors.textTertiary, marginTop: spacing.xxs },
-    sectionHeader: {
-      paddingHorizontal: spacing.md,
-      paddingTop: spacing.md,
-      paddingBottom: spacing.xs,
-    },
-    sectionTitle: {
-      fontSize: font.xs,
-      fontWeight: fontWeight.semibold,
-      color: colors.textSecondary,
-      letterSpacing: 0.8,
-      textTransform: 'uppercase',
-    },
+    suggestName: { ...rowTitle(colors) },
+    suggestMeta: { ...rowMeta(colors), marginTop: spacing.xxs },
     // The card: margins, corners and the clip the swipe panel reveals inside.
     rowWrapper: {
-      backgroundColor: colors.bgSecondary,
-      marginHorizontal: spacing.md,
-      marginVertical: spacing.xxs,
-      borderRadius: radius.md,
+      backgroundColor: colors.bg,
       overflow: 'hidden',
     },
     // Flush inside the card, with its own fill so the panel stays covered
@@ -1416,7 +1388,7 @@ function makeStyles(colors: Colors) {
       flexDirection: 'row',
       alignItems: 'center',
       gap: spacing.md,
-      backgroundColor: colors.bgSecondary,
+      backgroundColor: colors.bg,
       paddingVertical: spacing.smd,
       paddingHorizontal: spacing.md,
     },
@@ -1431,7 +1403,7 @@ function makeStyles(colors: Colors) {
       marginHorizontal: spacing.md,
       marginVertical: spacing.xxs,
       borderRadius: radius.md,
-      backgroundColor: colors.bgSecondary,
+      backgroundColor: colors.bgTertiary,
       opacity: 0.55,
     },
     // The empty target under a place with nothing in it. Dashed and unfilled
@@ -1450,8 +1422,8 @@ function makeStyles(colors: Colors) {
     },
     dropHintText: { fontSize: font.sm, color: colors.textTertiary },
     body: { flex: 1 },
-    name: { fontSize: font.md, fontWeight: fontWeight.medium, color: colors.text },
-    meta: { fontSize: font.xs, color: colors.textTertiary, marginTop: spacing.xxs },
+    name: { ...rowTitle(colors) },
+    meta: { ...rowMeta(colors), marginTop: spacing.xxs },
     metaBox: { color: colors.textSecondary, fontWeight: fontWeight.medium },
     marks: { flexDirection: 'row', gap: spacing.xsm, marginTop: spacing.xsm },
     mark: {

@@ -3,8 +3,8 @@ import { View, Text, StyleSheet } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { Task } from '../types';
 import { useColors } from '../theme/ThemeContext';
-import { spacing, radius, font, fontWeight, lineHeight, type Colors } from '../theme';
-import { formatDeadlineLabel, formatTaskDate } from '../utils/dateUtils';
+import { spacing, font, fontWeight, lineHeight, listRow, type Colors } from '../theme';
+import { describeDeadline, formatTaskDate } from '../utils/dateUtils';
 import { unlockProjects } from '../hooks/useProjectAccess';
 import { InlineAction } from './InlineAction';
 
@@ -21,21 +21,25 @@ export function LockedTaskRow({ task, indented = false }: { task: Task; indented
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const date = formatTaskDate(task);
-  const deadline = task.deadline ? formatDeadlineLabel(task.deadline, task.deadlineTime) : null;
-  const when = [date, deadline ? `Due ${deadline}` : null].filter(Boolean).join(' · ');
+  const deadline = task.deadline ? describeDeadline(task.deadline, task.deadlineTime) : null;
+  const facts = [deadline, date].filter((f): f is string => !!f);
 
   return (
     <View
       style={[styles.wrapper, indented && styles.wrapperIndented]}
       accessible
-      accessibilityLabel={`Locked task${when ? `, ${when}` : ''}`}
+      accessibilityLabel={['Locked task', ...facts].join(', ')}
     >
       <View style={styles.iconSlot}>
-        <Ionicons name="lock-closed" size={16} color={colors.textTertiary} />
+        <Ionicons name="lock-closed" size={18} color={colors.textSecondary} />
       </View>
       <View style={styles.body}>
         <Text style={styles.title} numberOfLines={1}>Locked task</Text>
-        {when !== '' && <Text style={styles.when} numberOfLines={1}>{when}</Text>}
+        {facts.length > 0 && (
+          <View style={styles.facts}>
+            {facts.map(fact => <Text key={fact} style={styles.when} numberOfLines={1}>{fact}</Text>)}
+          </View>
+        )}
       </View>
       <InlineAction
         label="Unlock"
@@ -48,28 +52,26 @@ export function LockedTaskRow({ task, indented = false }: { task: Task; indented
 }
 
 const makeStyles = (colors: Colors) => StyleSheet.create({
-  // The same card as TaskItem.itemWrapper, so a locked row sits among the
-  // others rather than reading as a different kind of list.
+  // The same row as TaskItem's, so a locked one sits among the others rather
+  // than reading as a different kind of list.
   wrapper: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.smd,
-    marginHorizontal: spacing.md,
-    marginVertical: spacing.xxs,
-    paddingVertical: spacing.smd,
+    alignItems: 'flex-start',
+    gap: listRow.gap,
+    paddingVertical: listRow.padY,
     paddingHorizontal: spacing.md,
-    borderRadius: radius.md,
-    backgroundColor: colors.bgSecondary,
+    backgroundColor: colors.bg,
   },
-  wrapperIndented: { marginHorizontal: 0 },
+  wrapperIndented: { marginLeft: listRow.text - spacing.md },
   // The width of a checkbox, so a locked title lines up with the real ones.
-  iconSlot: { width: 22, alignItems: 'center' },
-  body: { flex: 1 },
+  iconSlot: { width: listRow.checkbox, height: listRow.line, alignItems: 'center', justifyContent: 'center' },
+  body: { flex: 1, paddingTop: (listRow.line - lineHeight.md) / 2 },
   title: {
     color: colors.textSecondary,
-    fontSize: font.md,
+    fontSize: font.lg,
     lineHeight: lineHeight.md,
-    fontWeight: fontWeight.regular,
+    fontWeight: fontWeight.medium,
   },
-  when: { color: colors.textTertiary, fontSize: font.xs, marginTop: spacing.xxs },
+  facts: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.smd, marginTop: spacing.xxs },
+  when: { color: colors.textSecondary, fontSize: font.smd, lineHeight: lineHeight.smd },
 });

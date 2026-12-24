@@ -1,11 +1,12 @@
 import React from 'react';
 import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useColors } from '../theme/ThemeContext';
-import { font, fontWeight, spacing } from '../theme';
+import { font, spacing } from '../theme';
+import { fieldLabel } from '../theme/textStyles';
 import { HelpText } from './HelpText';
 
 /**
- * One labelled field in a form card: an uppercase label, the control, and an
+ * One labelled field in a form card: a label, the control, and an
  * optional line explaining it. The three sit `spacing.sm` apart, and the field
  * keeps `spacing.md` above itself, so in a card with `gap: spacing.sm` two
  * fields are `spacing.lg` apart. That is the point of having one: the gap
@@ -34,13 +35,7 @@ export function FormField({
   return (
     <View style={[styles.field, !first && styles.spaced, style]}>
       <Text
-        style={{
-          color: colors.textSecondary,
-          fontSize: font.xs,
-          fontWeight: fontWeight.semibold,
-          letterSpacing: 0.8,
-          textTransform: 'uppercase',
-        }}
+        style={fieldLabel(colors)}
       >
         {label}
       </Text>

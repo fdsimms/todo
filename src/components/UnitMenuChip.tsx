@@ -32,8 +32,8 @@ export function UnitMenuChip({ options, selectedKey, onSelect, name, chipBackgro
     const nutrients = options.filter(isNutrientUnitOption);
     return [
       { options: options.filter(o => !isNutrientUnitOption(o)) },
-      ...(nutrients.length > 0 ? [{ heading: 'BY NUTRIENT', options: nutrients }] : []),
-      { heading: 'OTHER', options: [{ key: OTHER_UNIT_KEY, label: 'Something else' }] },
+      ...(nutrients.length > 0 ? [{ heading: 'By nutrient', options: nutrients }] : []),
+      { heading: 'Other', options: [{ key: OTHER_UNIT_KEY, label: 'Something else' }] },
     ];
   }, [options]);
 

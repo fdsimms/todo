@@ -15,6 +15,7 @@ import { EmptyState } from './EmptyState';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useColors, useTheme } from '../theme/ThemeContext';
 import { spacing, radius, font, fontWeight, border, animation, interaction, sheetBottomInset, type Colors } from '../theme';
+import { sheetHead } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { useShallow } from 'zustand/react/shallow';
 import { useTemplateStore } from '../store/useTemplateStore';
@@ -154,7 +155,7 @@ export function TemplatePickerSheet({ visible, onClose, onSelect }: Props) {
                       accessibilityLabel={tpl.name}
                       accessibilityState={{ disabled: empty }}
                     >
-                      <View style={[styles.rowIcon, { backgroundColor: colors.accent + '22' }]}>
+                      <View style={[styles.rowIcon, { backgroundColor: colors.accentTint + '22' }]}>
                         <Ionicons name="copy" size={16} color={empty ? colors.textTertiary : colors.accent} />
                       </View>
                       <View style={styles.rowInfo}>
@@ -226,11 +227,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     maxHeight: 380,
   },
   sectionHeader: {
-    color: colors.textSecondary,
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    textTransform: 'uppercase',
-    letterSpacing: 0.8,
+    ...sheetHead(colors),
     paddingHorizontal: spacing.md,
     paddingTop: spacing.md,
     paddingBottom: spacing.xs,

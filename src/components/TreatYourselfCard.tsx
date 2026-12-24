@@ -1,7 +1,8 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useColors } from '../theme/ThemeContext';
-import { font, fontWeight, radius, spacing, type Colors } from '../theme';
+import { font, radius, spacing, type Colors } from '../theme';
+import { sheetHead } from '../theme/textStyles';
 import { dbGetSetting, dbSetSetting } from '../db/database';
 import { useRewardStore } from '../store/useRewardStore';
 import { useSettingsStore } from '../store/useSettingsStore';
@@ -95,11 +96,7 @@ export function TreatYourselfCard({ dayKey }: { dayKey: string }) {
 
 const makeStyles = (colors: Colors) => StyleSheet.create({
   sectionHeader: {
-    color: colors.textSecondary,
-    fontSize: font.xs,
-    fontWeight: fontWeight.semibold,
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
+    ...sheetHead(colors),
     paddingHorizontal: spacing.md,
     paddingTop: spacing.md,
     paddingBottom: spacing.sm,

@@ -5,7 +5,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { useColors } from '../theme/ThemeContext';
 import { border, font, fontWeight, iconSize, interaction, radius, spacing, type Colors } from '../theme';
-import { disclosureValue } from '../theme/textStyles';
+import { disclosureValue, fieldLabel } from '../theme/textStyles';
 import { confirmDelete } from '../utils/confirmDelete';
 import { haptics } from '../utils/haptics';
 import { animateLayout } from '../utils/layoutAnimation';
@@ -89,7 +89,7 @@ interface Props<T extends EditableRule> {
    */
   rowNote?: (rule: T) => { text: string; tone: 'quiet' | 'warn' } | null;
   /**
-   * Uppercase label above `renderEditor`'s control. A function when the
+   * Label above `renderEditor`'s control. A function when the
    * wording depends on the rule itself — health's ceiling rule reads "more
    * than" where every other rule here reads "less than" — a plain string
    * otherwise.
@@ -444,7 +444,7 @@ function makeStyles(colors: Colors) {
     noteWarn: { color: colors.orangeText },
     meta: { color: colors.textTertiary, fontSize: font.xs, marginTop: spacing.xxs },
     editor: { paddingHorizontal: spacing.md, paddingBottom: spacing.md, gap: spacing.xs },
-    editorLabel: { color: colors.textSecondary, fontSize: font.xs, fontWeight: fontWeight.semibold, textTransform: 'uppercase', letterSpacing: 0.8 },
+    editorLabel: { ...fieldLabel(colors) },
     editorLabelSpaced: { marginTop: spacing.sm },
     titleInput: {
       color: colors.text,
@@ -527,7 +527,7 @@ export function RuleSheetNoticeCard({
 }
 
 /**
- * The same uppercase field-header style `editorLabel` renders above
+ * The same field-header style `editorLabel` renders above
  * `renderEditor`, exported so a `renderEditor` with several controls — health
  * rules' Reading/Direction/Threshold/Checked from — can label each one the
  * same way rather than inventing its own header style per sheet.

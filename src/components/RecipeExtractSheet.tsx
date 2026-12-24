@@ -23,10 +23,10 @@ import { useColors } from '../theme/ThemeContext';
 import {
   spacing,
   font,
-  fontWeight,
   border,
   type Colors,
 } from '../theme';
+import { sheetHead } from '../theme/textStyles';
 import { useRecipeStore } from '../store/useRecipeStore';
 import { useGroceryStore } from '../store/useGroceryStore';
 import {
@@ -604,7 +604,7 @@ export function RecipeExtractSheet({ visible, recipe, onClose }: Props) {
     if (visibleCandidates.length === 0) return null;
     return (
       <>
-        <Text style={styles.groupLabel}>OTHER RECIPES THIS ONE USES</Text>
+        <Text style={styles.groupLabel}>Other recipes this one uses</Text>
         <Text style={styles.groupHint}>
           Link the ones you already have, or photograph the page for the ones you don’t.
         </Text>
@@ -955,13 +955,10 @@ function makeStyles(colors: Colors) {
     detailValue: { fontSize: font.sm, color: colors.text },
     detailSep: { fontSize: font.sm, color: colors.textTertiary },
     groupLabel: {
-      color: colors.textSecondary,
-      fontSize: font.xs,
-      fontWeight: fontWeight.semibold,
-      letterSpacing: 0.8,
-      paddingHorizontal: spacing.md,
-      paddingTop: spacing.md,
-    },
+    ...sheetHead(colors),
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.md,
+  },
     groupHint: {
       color: colors.textTertiary,
       fontSize: font.xs,

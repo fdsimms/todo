@@ -4,6 +4,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { format } from 'date-fns/format';
 import { useColors } from '../theme/ThemeContext';
 import { font, fontWeight, iconSize, interaction, radius, spacing, type Colors } from '../theme';
+import { fieldLabel } from '../theme/textStyles';
 import { animateLayout } from '../utils/layoutAnimation';
 
 /**
@@ -115,7 +116,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   pillText: { color: colors.text, fontSize: font.sm, fontWeight: fontWeight.semibold, fontVariant: ['tabular-nums'] },
   openBlock: { marginTop: spacing.smd, marginHorizontal: spacing.md, gap: spacing.sm },
   openHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.smd, minHeight: 44 },
-  headTitle: { color: colors.textSecondary, fontSize: font.xs, fontWeight: fontWeight.semibold, letterSpacing: 0.8, textTransform: 'uppercase' },
+  headTitle: { ...fieldLabel(colors) },
   detail: {
     flexDirection: 'row', alignItems: 'flex-start', gap: spacing.smd, backgroundColor: colors.bgTertiary,
     borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.separator,
@@ -123,7 +124,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   },
   detailHere: { borderWidth: 1.5, borderColor: colors.accent },
   detailText: { width: 112, gap: spacing.xxs },
-  tag: { color: colors.textSecondary, fontSize: font.xxs, fontWeight: fontWeight.bold, letterSpacing: 0.6, textTransform: 'uppercase' },
+  tag: { color: colors.textSecondary, fontSize: font.xxs, fontWeight: fontWeight.bold },
   tagHere: { color: colors.accentText },
   pills: { flex: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xsm, paddingTop: spacing.xxs },
 });

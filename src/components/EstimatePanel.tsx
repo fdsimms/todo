@@ -12,6 +12,7 @@ import { subDays } from 'date-fns/subDays';
 import { useColors } from '../theme/ThemeContext';
 import { NUMBER_PAD_ACCESSORY_ID } from './NumberPadAccessory';
 import { font, fontWeight, iconSize, interaction, radius, spacing, type Colors } from '../theme';
+import { fieldLabel } from '../theme/textStyles';
 import { EXTERNAL_NUTRIENT_KEYS, type FoodLogEntry, type FoodNutrition, type MealSlot, type NutrientKey } from '../types';
 import { useFoodLogStore } from '../store/useFoodLogStore';
 import { usePendingEstimateStore } from '../store/usePendingEstimateStore';
@@ -1115,7 +1116,7 @@ export function EstimatePanel({ description: rawDescription, onDescriptionChange
       case 'weight':
         return (
           <View>
-            <Text style={styles.confirmCaption}>HOW MUCH</Text>
+            <Text style={styles.confirmCaption}>How much</Text>
             <View style={styles.confirmInputRow}>
               <TextField
                 style={styles.confirmInput}
@@ -1139,7 +1140,7 @@ export function EstimatePanel({ description: rawDescription, onDescriptionChange
         const count = amount.count ?? ask.count.count;
         return (
           <View>
-            <Text style={styles.confirmCaption}>HOW MUCH</Text>
+            <Text style={styles.confirmCaption}>How much</Text>
             <View style={styles.confirmWeightRow}>
             <Text style={styles.confirmWeightLabel}>Amount to log</Text>
             <CountStepper
@@ -1163,7 +1164,7 @@ export function EstimatePanel({ description: rawDescription, onDescriptionChange
         const lines = 'error' in write ? null : write.nutrition.breakdown;
         return (
           <View>
-            <Text style={styles.confirmCaption}>HOW MUCH OF EACH</Text>
+            <Text style={styles.confirmCaption}>How much of each</Text>
             {ask.parts.map((part, i) => {
               const unit: AmountUnit = part.grams ? 'grams' : 'percent';
               const typed = amount.partTyped[i];
@@ -1208,7 +1209,7 @@ export function EstimatePanel({ description: rawDescription, onDescriptionChange
           // beside it, and the units as chips underneath.
           return (
             <View>
-              <Text style={styles.confirmCaption}>HOW MUCH</Text>
+              <Text style={styles.confirmCaption}>How much</Text>
               <View style={styles.confirmInputRow}>
                 <TextField
                   style={styles.confirmInput}
@@ -1258,7 +1259,7 @@ export function EstimatePanel({ description: rawDescription, onDescriptionChange
         // With no weight to speak in, the shares and a percent are all there is.
         return (
           <View style={styles.confirmMultiple}>
-            <Text style={styles.confirmCaption}>HOW MUCH</Text>
+            <Text style={styles.confirmCaption}>How much</Text>
             {/* On a card of its own colour, so the track reads as a track rather
                 than as the card it sits in. */}
             <View style={styles.confirmTrackCard}>
@@ -1414,7 +1415,7 @@ export function EstimatePanel({ description: rawDescription, onDescriptionChange
       <View style={styles.panelHead}>
         {!offersFirst && <Ionicons name="sparkles" size={iconSize.sm} color={colors.accentText} />}
         <Text style={offersFirst ? [styles.label, styles.panelLabel] : styles.panelTitle}>
-          {offersFirst ? 'YOU’VE HAD THIS BEFORE' : 'ESTIMATE'}
+          {offersFirst ? 'You’ve had this before' : 'Estimate'}
         </Text>
         <HoverTouchable
           style={styles.panelClose}
@@ -1792,20 +1793,14 @@ function makeStyles(colors: Colors) {
     root: { gap: spacing.md },
     panelHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.xsm },
     panelTitle: {
-      flex: 1,
-      color: colors.accentText,
-      fontSize: font.xs,
-      fontWeight: fontWeight.semibold,
-      letterSpacing: 0.8,
-    },
+    flex: 1,
+    color: colors.accentText,
+    fontSize: font.xs,
+    fontWeight: fontWeight.semibold,
+  },
     panelLabel: { flex: 1 },
     panelClose: { padding: spacing.xxs },
-    label: {
-      color: colors.textSecondary,
-      fontSize: font.xs,
-      fontWeight: fontWeight.semibold,
-      letterSpacing: 0.8,
-    },
+    label: { ...fieldLabel(colors) },
     labelSpaced: { marginTop: spacing.md },
     hint: { color: colors.textSecondary, fontSize: font.sm, lineHeight: 18 },
     card: {
@@ -1835,13 +1830,7 @@ function makeStyles(colors: Colors) {
     figureLabel: { color: colors.text, fontSize: font.sm },
     figureValue: { color: colors.text, fontSize: font.sm, fontWeight: fontWeight.medium },
     ingredient: { gap: spacing.xxs },
-    ingredientLabel: {
-      color: colors.textSecondary,
-      fontSize: font.xs,
-      fontWeight: fontWeight.semibold,
-      letterSpacing: 0.4,
-      marginTop: spacing.xs,
-    },
+    ingredientLabel: { ...fieldLabel(colors), marginTop: spacing.xs },
     question: { gap: spacing.sm },
     questionPrompt: { color: colors.text, fontSize: font.sm },
     options: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
@@ -1862,7 +1851,7 @@ function makeStyles(colors: Colors) {
     },
     actionOff: { opacity: interaction.activeOpacity * 0.6 },
     actionText: { color: colors.onAccent, fontSize: font.md, fontWeight: fontWeight.semibold },
-    // Rows of one inset-grouped card, the way every list in the app reads.
+    // One card: a choice inside the panel, not a list of its own.
     offerList: { backgroundColor: colors.bgSecondary, borderRadius: radius.lg, overflow: 'hidden' },
     offerRow: {
       flexDirection: 'row',
@@ -1969,13 +1958,7 @@ function makeStyles(colors: Colors) {
     confirmMultiple: { gap: spacing.smd },
     confirmMultipleLabel: { color: colors.text, fontSize: font.sm },
     confirmTrackCard: { backgroundColor: colors.bgSecondary, borderRadius: radius.md, padding: spacing.xs },
-    confirmCaption: {
-      color: colors.textSecondary,
-      fontSize: font.xs,
-      fontWeight: fontWeight.semibold,
-      letterSpacing: 0.8,
-      marginBottom: spacing.xs,
-    },
+    confirmCaption: { ...fieldLabel(colors), marginBottom: spacing.xs },
     // The food log's amount field: a number with its unit beside it.
     confirmInputRow: {
       flexDirection: 'row',

@@ -1,6 +1,7 @@
 import React from 'react';
 import { Text, StyleSheet } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { useColors } from '../theme/ThemeContext';
 import { spacing, radius, font, fontWeight, interaction } from '../theme';
 import { haptics } from '../utils/haptics';
 import { HoverTouchable } from './HoverTouchable';
@@ -21,12 +22,15 @@ export function ActiveFilterPill({
   onRemove,
 }: {
   label: string;
-  color: string;
+  /** For a filter that has a color of its own (a tag). Without it the pill is neutral. */
+  color?: string;
   onRemove: () => void;
 }) {
+  const colors = useColors();
+  const ink = color ?? colors.text;
   return (
     <HoverTouchable
-      style={[styles.pill, { backgroundColor: color + '33' }]}
+      style={[styles.pill, { backgroundColor: color ? color + '33' : colors.bgTertiary }]}
       onPress={() => {
         haptics.tap();
         onRemove();
@@ -35,8 +39,8 @@ export function ActiveFilterPill({
       accessibilityRole="button"
       accessibilityLabel={`Remove filter ${label}`}
     >
-      <Text style={[styles.text, { color }]} numberOfLines={1}>{label}</Text>
-      <Ionicons name="close" size={13} color={color} />
+      <Text style={[styles.text, { color: ink }]} numberOfLines={1}>{label}</Text>
+      <Ionicons name="close" size={14} color={ink} />
     </HoverTouchable>
   );
 }

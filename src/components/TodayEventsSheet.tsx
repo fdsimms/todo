@@ -751,15 +751,12 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   focusActions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.xs },
   headerSpacer: { width: 64 },
   list: { paddingTop: spacing.md, paddingBottom: spacing.xl },
-  // Same inset-grouped card footprint as CategoryOrderSheet's rows.
+  // Same flat footprint as CategoryOrderSheet's rows.
   row: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: spacing.md,
-    backgroundColor: colors.bgSecondary,
-    marginHorizontal: spacing.md,
-    marginVertical: spacing.xxs,
-    borderRadius: radius.md,
+    backgroundColor: colors.bg,
     paddingVertical: spacing.smd,
     paddingHorizontal: spacing.md,
   },

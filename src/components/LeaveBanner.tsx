@@ -10,12 +10,11 @@ import { useCalendarStore } from '../store/useCalendarStore';
 import { useTravelTimeStore } from '../store/useTravelTimeStore';
 import { useLeaveBannerStore } from '../store/useLeaveBannerStore';
 import { useBulkBarPresenceStore } from '../store/useBulkBarPresenceStore';
-import { useFabPresenceStore } from '../store/useFabPresenceStore';
 import { useFloatingBarStore } from '../store/useFloatingBarStore';
 import { useFocusedRouteStore } from '../store/useFocusedRouteStore';
 import { useScreenFooterStore } from '../store/useScreenFooterStore';
 import { useBottomBarHeight } from '../hooks/useBottomBarHeight';
-import { FAB_SIZE } from './Fab';
+import { FAB_SIZE, useFabBesideBars } from './Fab';
 import { GlassLayer, glassSupported } from './GlassLayer';
 import { REST_BANNER_CLEARANCE } from '../utils/restBannerLayout';
 import { isFullPageMode, resetToLocateTask } from '../navigation/navigationRef';
@@ -79,7 +78,7 @@ export function LeaveBanner() {
 
   const onFullPage = useFocusedRouteStore(s => isFullPageMode(s.route));
   const bulkSelecting = useBulkBarPresenceStore(s => s.count > 0);
-  const fabShown = useFabPresenceStore(s => s.count > 0);
+  const fabShown = useFabBesideBars();
   const footerHeight = useScreenFooterStore(s => s.height);
   const othersTop = useFloatingBarStore(s => Math.max(0, ...Object.entries(s.tops).filter(([id]) => id !== 'leave').map(([, top]) => top)));
   const shown = !!banner && !bulkSelecting;

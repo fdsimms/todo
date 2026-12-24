@@ -9,7 +9,8 @@ import { EmptyNote } from './EmptyNote';
 import { HelpText } from './HelpText';
 import { useFastStore } from '../store/useFastStore';
 import { useColors } from '../theme/ThemeContext';
-import { spacing, radius, font, fontWeight, interaction, type Colors } from '../theme';
+import { spacing, radius, font, interaction, type Colors } from '../theme';
+import { fieldLabel } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { formatTimeOfDay } from '../utils/dateUtils';
 import { describeFastLength, fastElapsedMs, formatFastLengthShort, pastFasts } from '../utils/fasting';
@@ -86,8 +87,9 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   headerSpacer: { minWidth: 56 },
   content: { padding: spacing.md, paddingBottom: spacing.xl },
   label: {
-    color: colors.textSecondary, fontSize: font.xs, fontWeight: fontWeight.semibold, letterSpacing: 0.8,
-    marginBottom: spacing.sm, marginLeft: spacing.xs,
+    ...fieldLabel(colors),
+    marginBottom: spacing.sm,
+    marginLeft: spacing.xs,
   },
   card: { backgroundColor: colors.bgSecondary, borderRadius: radius.md, overflow: 'hidden' },
   row: {

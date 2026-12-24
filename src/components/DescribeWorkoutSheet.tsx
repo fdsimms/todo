@@ -40,6 +40,7 @@ import { useSettingsStore } from '../store/useSettingsStore';
 import { useKeyboardInsetScroll } from '../hooks/useKeyboardInsetScroll';
 import { useColors } from '../theme/ThemeContext';
 import { font, fontWeight, iconSize, interaction, radius, spacing, type Colors } from '../theme';
+import { sheetHead } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { confirmDiscard } from '../utils/confirmDiscard';
 import { buildCatalog, catalogExercise } from '../utils/exerciseCatalog';
@@ -441,8 +442,9 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   item: { backgroundColor: colors.bgSecondary, borderRadius: radius.lg, marginTop: spacing.sm, overflow: 'hidden' },
   wrote: { paddingHorizontal: spacing.md, paddingTop: spacing.smd, paddingBottom: spacing.sm },
   cap: {
-    color: colors.textSecondary, fontSize: font.xxs, fontWeight: fontWeight.semibold,
-    letterSpacing: 0.8, textTransform: 'uppercase',
+    color: colors.textSecondary,
+    fontSize: font.xxs,
+    fontWeight: fontWeight.semibold,
   },
   wroteName: { color: colors.text, fontSize: font.lg, fontWeight: fontWeight.semibold, marginTop: spacing.xxs },
   option: {
@@ -456,9 +458,9 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 1.5, borderColor: colors.controlBorder },
   radioOn: { borderWidth: 6, borderColor: colors.accent },
   groupLabel: {
-    color: colors.textSecondary, fontSize: font.xs, fontWeight: fontWeight.semibold,
-    letterSpacing: 0.8, textTransform: 'uppercase',
-    marginTop: spacing.lg, marginBottom: spacing.sm, marginHorizontal: spacing.xs,
+    ...sheetHead(colors),
+    marginTop: spacing.lg,
+    marginBottom: spacing.sm,
   },
   cardFlush: { backgroundColor: colors.bgSecondary, borderRadius: radius.lg, overflow: 'hidden' },
   matched: { flexDirection: 'row', alignItems: 'center', gap: spacing.smd, paddingHorizontal: spacing.md, paddingVertical: spacing.smd },

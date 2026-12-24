@@ -11,7 +11,8 @@ import { HelpText } from './HelpText';
 import { useRecipeStore } from '../store/useRecipeStore';
 import { useKeyboardInsetScroll } from '../hooks/useKeyboardInsetScroll';
 import { useColors } from '../theme/ThemeContext';
-import { spacing, radius, font, fontWeight, iconSize, interaction, type Colors } from '../theme';
+import { spacing, radius, font, iconSize, interaction, type Colors } from '../theme';
+import { fieldLabel } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { confirmDiscard } from '../utils/confirmDiscard';
 import { changedList } from '../utils/editorChangeSummary';
@@ -257,9 +258,9 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   scroll: { flex: 1 },
   body: { padding: spacing.md },
   fieldLabel: {
-    color: colors.textSecondary, fontSize: font.xs, fontWeight: fontWeight.semibold,
-    textTransform: 'uppercase', letterSpacing: 0.8,
-    paddingHorizontal: spacing.xs, marginBottom: spacing.sm,
+    ...fieldLabel(colors),
+    paddingHorizontal: spacing.xs,
+    marginBottom: spacing.sm,
   },
   fieldLabelSpaced: { marginTop: spacing.lg },
   input: {

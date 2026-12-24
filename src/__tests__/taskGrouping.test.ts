@@ -959,7 +959,7 @@ describe('laterDropZones', () => {
         timeSegments: ['morning'],
         windowStart: null,
         windowEnd: null,
-        label: 'Thursday · Morning',
+        label: 'Thursday: Morning',
       },
     });
   });

@@ -15,6 +15,7 @@ import { allGroups, resolveGroupId } from '../utils/appGroups';
 import { AppGroupChecklist } from './AppGroupChecklist';
 import { useColors, useTheme } from '../theme/ThemeContext';
 import { font, fontWeight, iconSize, interaction, radius, spacing, type Colors } from '../theme';
+import { sectionHead } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { animateLayout } from '../utils/layoutAnimation';
 import { confirmDelete } from '../utils/confirmDelete';
@@ -618,15 +619,11 @@ function CopyCodeButton({ code, label }: { code: string; label: string }) {
 function makeStyles(colors: Colors) {
   return StyleSheet.create({
     sectionHeader: {
-      color: colors.textSecondary,
-      fontSize: font.xs,
-      fontWeight: fontWeight.semibold,
-      letterSpacing: 0.8,
-      textTransform: 'uppercase',
-      paddingHorizontal: spacing.md,
-      paddingTop: spacing.lg,
-      paddingBottom: spacing.sm,
-    },
+    ...sectionHead(colors),
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.lg,
+    paddingBottom: spacing.sm,
+  },
     emptyNote: { marginHorizontal: spacing.md },
     list: { gap: spacing.smd },
     card: {
