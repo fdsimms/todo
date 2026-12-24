@@ -170,7 +170,7 @@ function escapeRegExp(value: string): string {
  * people arrive from a contact card, and nobody writes a surname into their own
  * calendar. The first-word guess is skipped for a business, the same reason
  * `matchPersonMentions` skips it: a company name's first word isn't a first
- * name, and "Eye Q" would otherwise answer to "eye" in any event mentioning it.
+ * name, and "Eye J" would otherwise answer to "eye" in any event mentioning it.
  */
 function nameTokensOf(person: PersonName): string[] {
   const tokens: string[] = [];

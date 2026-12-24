@@ -11,6 +11,11 @@ on:
   push:
     branches: [main]
 
+permissions:
+  contents: read
+  # dorny/paths-filter lists a PR's changed files through the API.
+  pull-requests: read
+
 concurrency:
   # Each push to main gets a group of its own (its commit). Within one group
   # GitHub cancels a run that is still waiting whenever a newer one queues,

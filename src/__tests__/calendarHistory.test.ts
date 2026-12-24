@@ -105,12 +105,12 @@ describe('peopleNamedInTitle', () => {
   });
 
   // A business's name isn't "first name, last name" — matching its first word
-  // would read "Eye Q" as though "Eye" were somebody's given name in any event
+  // would read "Eye J" as though "Eye" were somebody's given name in any event
   // mentioning it. See docs/arch/people.md, "Businesses don't get check-ins".
   it('does not match the first word of a business name', () => {
-    const eyeQ: PersonName = { id: 'p9', name: 'Eye Q', nickname: '', kind: 'business' };
-    expect(peopleNamedInTitle('Eye appointment', [eyeQ])).toEqual([]);
-    expect(peopleNamedInTitle('Eye Q appointment', [eyeQ])).toEqual(['p9']);
+    const eyeJ: PersonName = { id: 'p9', name: 'Eye J', nickname: '', kind: 'business' };
+    expect(peopleNamedInTitle('Eye appointment', [eyeJ])).toEqual([]);
+    expect(peopleNamedInTitle('Eye J appointment', [eyeJ])).toEqual(['p9']);
   });
 
   it('handles an empty title and an empty list', () => {

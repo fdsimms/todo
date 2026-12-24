@@ -481,6 +481,18 @@ describe('setSymptomDetails', () => {
     expect(() => setSymptomDetails(replica, { name: 'Foot pain' })).toThrow();
     expect(() => setSymptomDetails(replica, { name: 'Foot pain', startedOn: '01/02/2030' })).toThrow(/YYYY-MM-DD/);
   });
+
+  it('refuses while the phone is not sending its health logs, since the copy here may be an old one', () => {
+    logMood(replica, { mood: 3, symptoms: [{ name: 'Foot pain', severity: 1 }] });
+    const before = replica.symptomDetails();
+    mockRaw.runSync(`INSERT OR REPLACE INTO settings (key, value) VALUES ('syncServerSharing:p1', '{"healthLogs":false,"journal":false}')`);
+    try {
+      expect(() => setSymptomDetails(replica, { name: 'Foot pain', note: 'Right foot' })).toThrow(/Include health logs is off/);
+      expect(replica.symptomDetails()).toEqual(before);
+    } finally {
+      mockRaw.runSync("DELETE FROM settings WHERE key = 'syncServerSharing:p1'");
+    }
+  });
 });
 
 describe('moving, copying and saving food', () => {

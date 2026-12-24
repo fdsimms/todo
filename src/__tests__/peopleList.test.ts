@@ -62,14 +62,14 @@ describe('sortPeopleAlphabetically', () => {
 describe('peopleSections', () => {
   it('puts people before businesses, each A to Z, whatever the hand order was', () => {
     const sections = peopleSections([
-      person({ id: 'eyeq', name: 'Eye Q', kind: 'business', sortOrder: 0 }),
+      person({ id: 'eyej', name: 'Eye J', kind: 'business', sortOrder: 0 }),
       person({ id: 'tessa', name: 'Tessa', sortOrder: 1 }),
       person({ id: 'acme', name: 'Acme Dental', kind: 'business', sortOrder: 2 }),
       person({ id: 'gideon', name: 'Gideon', sortOrder: 3 }),
     ], nameOf);
     expect(sections.map(s => [s.title, s.people.map(p => p.id)])).toEqual([
       ['People', ['gideon', 'tessa']],
-      ['Businesses', ['acme', 'eyeq']],
+      ['Businesses', ['acme', 'eyej']],
     ]);
   });
 

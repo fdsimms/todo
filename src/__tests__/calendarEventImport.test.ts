@@ -6,8 +6,8 @@ function makeEvent(overrides: Partial<ExtractedCalendarEvent> = {}): ExtractedCa
     title: 'Dentist appointment',
     date: '2026-09-28',
     time: '08:15',
-    location: '156 William Street',
-    notes: '646-962-3681',
+    location: '120 Cedar Street',
+    notes: '217-555-0142',
     ...overrides,
   };
 }
@@ -16,8 +16,8 @@ describe('draftFromExtractedEvent', () => {
   it('carries the title, notes, and location straight through', () => {
     const draft = draftFromExtractedEvent(makeEvent());
     expect(draft.title).toBe('Dentist appointment');
-    expect(draft.notes).toBe('646-962-3681');
-    expect(draft.location).toBe('156 William Street');
+    expect(draft.notes).toBe('217-555-0142');
+    expect(draft.location).toBe('120 Cedar Street');
   });
 
   it('sets dueDate to noon on the read date', () => {
@@ -101,8 +101,8 @@ describe('eventImportCreateFields', () => {
   it('carries the title, notes, and location straight through', () => {
     const fields = eventImportCreateFields(makeEvent())!;
     expect(fields.title).toBe('Dentist appointment');
-    expect(fields.notes).toBe('646-962-3681');
-    expect(fields.location).toBe('156 William Street');
+    expect(fields.notes).toBe('217-555-0142');
+    expect(fields.location).toBe('120 Cedar Street');
   });
 
   it('maps an empty location and empty notes to undefined', () => {

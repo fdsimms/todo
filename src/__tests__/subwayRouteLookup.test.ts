@@ -18,7 +18,7 @@ jest.mock('todo-eventkit-bridge', () => ({ searchPlacesRaw: (...args: unknown[])
 const demoMock = isDemoModeActive as jest.MockedFunction<typeof isDemoModeActive>;
 const departAt = new Date(2026, 11, 7, 19, 5);
 const party = { id: 'e-1', location: ' 1 Main St ' };
-const PARK_SLOPE = { latitude: 40.6702, longitude: -73.9884 };
+const CONEY_ISLAND = { latitude: 40.5774, longitude: -73.9812 };
 const DOWNTOWN_BK = { latitude: 40.6925, longitude: -73.9866 };
 
 beforeEach(() => {
@@ -28,7 +28,7 @@ beforeEach(() => {
   mockPin.mockReset();
   mockPin.mockResolvedValue(null);
   mockPosition.mockReset();
-  mockPosition.mockResolvedValue(PARK_SLOPE);
+  mockPosition.mockResolvedValue(CONEY_ISLAND);
   mockSearch.mockReset();
   mockSearch.mockResolvedValue([{ name: 'Party', address: '1 Main St', ...DOWNTOWN_BK }]);
 });
@@ -41,7 +41,7 @@ it('routes from the phone to the first Apple Maps match for the address', async 
 
 it('uses the event pin and the saved place without asking for either', async () => {
   mockPin.mockResolvedValue(DOWNTOWN_BK);
-  const route = await lookupSubwayRoute(party, departAt, { name: 'Home', ...PARK_SLOPE });
+  const route = await lookupSubwayRoute(party, departAt, { name: 'Home', ...CONEY_ISLAND });
   expect(route).not.toBeNull();
   expect(mockSearch).not.toHaveBeenCalled();
   expect(mockPosition).not.toHaveBeenCalled();
@@ -65,7 +65,7 @@ it('does nothing while estimates or travel tasks are off, in demo mode, or with 
 it('returns null when there is no position, no match, or a throw', async () => {
   mockPosition.mockResolvedValue(null);
   await expect(lookupSubwayRoute(party, departAt, null)).resolves.toBeNull();
-  mockPosition.mockResolvedValue(PARK_SLOPE);
+  mockPosition.mockResolvedValue(CONEY_ISLAND);
   mockSearch.mockResolvedValue([]);
   await expect(lookupSubwayRoute(party, departAt, null)).resolves.toBeNull();
   mockSearch.mockRejectedValue(new Error('offline'));

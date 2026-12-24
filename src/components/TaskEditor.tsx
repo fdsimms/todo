@@ -1721,7 +1721,7 @@ function TaskEditorSheet({ visible, task: taskProp, initialDraft, onClose, inlin
   // Mentions here are already linked people, so they are settled: color, no fill.
   const hasTitleOverlay = titleHighlightRanges.length > 0 || titleMentionRanges.length > 0;
 
-  // "Call Kristen", "Text the plumber", "Email the landlord" — a title that
+  // "Call Marisol", "Text the plumber", "Email the landlord" — a title that
   // implies a contact action with no data to power it. Purely a discoverability
   // nudge toward the Phone/Email rows below (see #1152/#1153); never blocking,
   // and it goes away the moment either field is set or its row is open.
@@ -4651,7 +4651,7 @@ function TaskEditorSheet({ visible, task: taskProp, initialDraft, onClose, inlin
         </View>
       )}
 
-      {/* Contact nudge — "Call Kristen"/"Text the plumber"/"Email the
+      {/* Contact nudge — "Call Marisol"/"Text the plumber"/"Email the
           landlord" with no number/email on the task yet. Tap opens the
           matching field below rather than setting anything itself.
           Suppressed while searching: it's an unprompted suggestion, and a
@@ -8074,7 +8074,7 @@ function TaskEditorSheet({ visible, task: taskProp, initialDraft, onClose, inlin
                   onChangeText={setLocationText}
                   onSubmitEditing={commitLocation}
                   onBlur={commitLocation}
-                  placeholder="e.g. 156 William Street"
+                  placeholder="e.g. 120 Cedar Street"
                   placeholderTextColor={colors.textTertiary}
                   autoCorrect={false}
                   returnKeyType="done"

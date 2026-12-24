@@ -59,12 +59,12 @@ it('returns nothing when the search fails', async () => {
 });
 
 it('biases the search to a saved Home pin and lists the closest match first', async () => {
-  mockSaved.mockReturnValue([{ id: 'a', name: 'Home', text: '1 Main St', latitude: 40.67, longitude: -73.98, moodTag: false }]);
+  mockSaved.mockReturnValue([{ id: 'a', name: 'Home', text: '1 Main St', latitude: 39.78, longitude: -89.65, moodTag: false }]);
   mockSearch.mockResolvedValue([
-    { name: 'Tend', address: 'Far Rd', latitude: 41.5, longitude: -73 },
-    { name: 'Tend', address: '215 Flatbush Ave', latitude: 40.68, longitude: -73.97 },
+    { name: 'Fernly', address: 'Far Rd', latitude: 41.5, longitude: -89 },
+    { name: 'Fernly', address: '31 Sample Ave', latitude: 39.79, longitude: -89.64 },
   ]);
-  const found = await searchPlaces('tend');
-  expect(mockSearch).toHaveBeenCalledWith('tend', { latitude: 40.67, longitude: -73.98 });
-  expect(found[0].address).toBe('215 Flatbush Ave');
+  const found = await searchPlaces('fernly');
+  expect(mockSearch).toHaveBeenCalledWith('fernly', { latitude: 39.78, longitude: -89.65 });
+  expect(found[0].address).toBe('31 Sample Ave');
 });

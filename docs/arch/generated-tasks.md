@@ -1274,7 +1274,7 @@ way: where that one reacts to use, this one asks for a block. Rules in
 `src/utils/eventDetailTasks.ts` (the rules) + `checkEventDetailsTasks` in `useTaskStore` +
 `src/store/eventDetailActions.ts` (Add and Skip) + `EventDetailsPanel` (the row's panel). One task,
 "Add details to 3 events", while upcoming events' titles name somebody on the list after "with" or
-"w/" ("Dinner with Kristen") or a place after "at" or "@" ("at Zatar", "@ Zatar") that the event
+"w/" ("Dinner with Marisol") or a place after "at" or "@" ("at Tamberly", "@ Tamberly") that the event
 doesn't carry yet. Expanded, each event lists those as rows with an Add, and a âœ• skips the event.
 
 - **It offers and never writes on its own.** This is the one generator that reads words out of a
@@ -1284,7 +1284,7 @@ doesn't carry yet. Expanded, each event lists those as rows with an Add, and a â
   the event's location (`setEventLocationDirect`). The reads are the quick-add card's own:
   `peopleAfterWith` (only people already on the list, ambiguity names nobody) and `placeInTitle`,
   which refuses a time ("at 7"), a word that names no address ("home", "work") and a person
-  ("at Kristen's").
+  ("at Marisol's").
 - **It is day-keyed like `calendarReview`, and its mark is spent the same way.**
   `eventDetailsLastDayKey` is written before the events are judged, so a row swiped away stays
   gone until tomorrow. Its source id is that day key, so `writeGeneratedOptOut` has nothing to
@@ -2317,9 +2317,26 @@ are in `src/utils/symptomTasks.ts`; the pass is `checkSymptomTasks` in
 - **Every part links to the symptom's own page** (`dundundun://symptom?key=<symptomKey>`,
   `resetToSymptom`), not the mood log, so the row opens what it is about.
 - **A symptom with `resolvedOn` asks for nothing**, which makes its live rows stale.
-- **It reads only the synced `symptomDetails` setting, never the mood log.** The
-  log stays on the device, so a second phone that could not see an entry would
-  otherwise read its absence as a reason to take a row back.
+- **It reads only the `symptomDetails` setting, never the mood log.** The dates
+  are the person's own, and nothing in the log decides one.
+- **The details stay on the phone they were entered on, and the tasks sync.**
+  `symptomDetails` is in `HEALTH_SYNC_SETTING_KEYS`, so iCloud never carries it
+  and a sync server only with "Include health logs" on. A second phone meets rows
+  for symptoms it has no details for, or an older version of, and
+  `settleSymptomDetails` is what keeps it from acting on that:
+  - Each pass compares the details with the ones it last acted on, kept on the
+    device under `symptomTasksSettled`. **Only a symptom whose details changed
+    here has its doctor and eve rows taken back or re-dated**, so two phones that
+    hold different dates don't take turns rewriting one task. The one cost is that
+    a due day moved by hand on the task stays where it was put until the date on
+    the symptom's page changes.
+  - **Details that came over iCloud write nothing** (`dbSettingArrivedOver`): they
+    are the copy from before iCloud stopped carrying them, or from a phone on an
+    older build, and nothing will bring them up to date. Editing a symptom on this
+    phone makes its details this phone's own. Details from the sync server are
+    current, so an agent's `set_symptom_details` still gets its tasks written.
+  - A check-in from a block that is over goes on any phone, since its own id says
+    so. One inside its block goes only where the details say check-ins have ended.
 - **A part whose day has passed is not started late, and not deleted.** `create`
   is false for it, but an existing row stays wanted. A row goes only when its
   reason is gone: the date was cleared, the record removed, or a check-in's block
@@ -2327,8 +2344,8 @@ are in `src/utils/symptomTasks.ts`; the pass is `checkSymptomTasks` in
 - **`blocksOnFinished` and `blocksOnDeleted`:** a finished or deleted row is not
   written again, since the ids are derived and every device would otherwise
   recreate it.
-- **Drift:** a moved doctor day rewrites the due day of a live doctor or eve row.
-  A check-in is dated by its block and never moves.
+- **Drift:** a doctor day moved on this phone rewrites the due day of a live doctor
+  or eve row. A check-in is dated by its block and never moves.
 - The switch (`symptomTasks`) ships off. Files under its own category setting
   (default Health). Doesn't pause on vacation, since a doctor day doesn't move
   because the person is away.

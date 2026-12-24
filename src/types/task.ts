@@ -548,7 +548,7 @@ export type GeneratedKind =
   // for the same reason writeGeneratedOptOut has nothing to write for it.
   | 'calendarReview'
   // A task offering to add who and where to upcoming events whose titles say
-  // ("Dinner with Kristen at Zatar") — see src/utils/eventDetailTasks.ts. Its
+  // ("Dinner with Marisol at Tamberly") — see src/utils/eventDetailTasks.ts. Its
   // source id is the day key it was written on, calendarReview's position: a
   // square on the calendar, not a row, so writeGeneratedOptOut has nothing to
   // write and `eventDetailsLastDayKey` is what keeps a swiped-away one gone.

@@ -31,6 +31,9 @@ on:
   # machine to restart onto a fresh image).
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 concurrency:
   # One deploy at a time, and never cancelled: two merges seconds apart queue
   # rather than one killing the other halfway through a release.
@@ -55,7 +58,7 @@ jobs:
           fi
       - uses: actions/checkout@v4
         if: steps.token.outputs.present == 'true'
-      - uses: superfly/flyctl-actions/setup-flyctl@master
+      - uses: superfly/flyctl-actions/setup-flyctl@bbcd1a56a152a17ba6a0f72011ea586b7364cbaa # master, December 2026. Pinned because this job holds the deploy token.
         if: steps.token.outputs.present == 'true'
       # Built on Fly's own builders, so the runner needs no Docker and the job
       # is mostly waiting.

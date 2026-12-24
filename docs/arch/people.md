@@ -266,7 +266,7 @@ Search and Quick Search, and `TaskEditor`'s own title field.
   `TaskEditor` links through its suggestion row rather than by resolving a
   token (the bullet above).
 - **A multi-word name or nickname resolves when spelled out after the "@"**
-  ("@Sam Ortiz", "@Eye Q"). `PERSON_TOKEN_PATTERN` stops at the first space, so
+  ("@Sam Ortiz", "@Eye J"). `PERSON_TOKEN_PATTERN` stops at the first space, so
   `matchPersonMentions` tries a phrase index (`buildPhraseIndex`/`phraseAt`)
   first; the prefix scan never answers a multi-word name by its first word.
   Groups have no phrase index, so a group's name still resolves one word at a
@@ -278,7 +278,7 @@ Search and Quick Search, and `TaskEditor`'s own title field.
   *answer to* takes `nicknamesOf`; the raw field would put the whole list in a
   title. A suggestion row matches the typed words in order against a
   multi-word name or nickname with periods and commas ignored, skipping words
-  between (`typedStartsPhrase`), so "@dr. kush" finds "Dr. Arielle Kushman, MD".
+  between (`typedStartsPhrase`), so "@dr. harw" finds "Dr. Renata Harwell, MD".
   Resolving without the row still needs the full spelled-out name or one nickname.
 - **A still-growing token gets a live suggestion row, not silence.**
   `getMentionSuggestions` (`src/utils/parseTaskInput.ts`) exists so someone
@@ -297,7 +297,7 @@ Search and Quick Search, and `TaskEditor`'s own title field.
 - **A row's link, call, text and mail buttons fall back to the one person it names.**
   `contactDetailsFor` (`peopleRegistry.ts`) returns the task's own number,
   address and link, else the single named person's. Generated tasks copy these onto
-  themselves at creation; a hand-typed "Call @Dr. Kushman" only links the person,
+  themselves at creation; a hand-typed "Call @Dr. Harwell" only links the person,
   so without the fallback it had no button. Read at render, so it covers existing
   tasks and follows an edited number. With two people named it offers nothing
   (the bar `stampReachOut` already sets). `TaskItem` and `FocusSessionSheet` both
@@ -1335,7 +1335,7 @@ doc's own mechanisms assumed one without saying so.
   (`nameTokensOf` in `calendarHistory.ts`) both answer to a name's first word
   on the assumption that it *is* a first name — "Gideon Reyes" answering to
   "@gideon" is the whole point of that fallback. Read a business's name the
-  same way and "Eye Q" answers to "@eye" and to any event mentioning "eye
+  same way and "Eye J" answers to "@eye" and to any event mentioning "eye
   exam", as though "Eye" were somebody's given name. Both skip the fallback
   for a business. The mention index goes one step further for a multi-word
   business name: it doesn't even index the full name for the *prefix* scan

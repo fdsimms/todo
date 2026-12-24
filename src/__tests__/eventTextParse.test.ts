@@ -7,14 +7,14 @@ const NOW = new Date(2026, 7, 27, 12, 0, 0, 0); // 27 Aug 2026
 const MYCHART = `Appointment Details
 Appointment Scheduled
 You're all set! You can review details of your upcoming appointment below.
-New Patient Visit with Abtin Tabaee, MD
+New Patient Visit with Jordan Ames, MD
 Monday September 28, 2026
 8:15 AM EDT (Estimated Visit Duration: 15 minutes)
 Add to calendar
-Weill Cornell Otolaryngology
-156 William Street, 11th Floor
-New York NY 10038-2609
-646-962-3681
+Fernly Hill Otolaryngology
+120 Cedar Street, 11th Floor
+Springfield IL 62701-0000
+217-555-0142
 Get directions
 Prepare for Your Visit`;
 
@@ -52,17 +52,17 @@ describe('parseEventText', () => {
     });
 
     it('takes the first line that is not page furniture as the title', () => {
-      expect(event?.title).toBe('New Patient Visit with Abtin Tabaee, MD');
+      expect(event?.title).toBe('New Patient Visit with Jordan Ames, MD');
     });
 
     it('assembles the address, including the venue name above it', () => {
       expect(event?.location).toBe(
-        'Weill Cornell Otolaryngology, 156 William Street, 11th Floor, New York NY 10038-2609',
+        'Fernly Hill Otolaryngology, 120 Cedar Street, 11th Floor, Springfield IL 62701-0000',
       );
     });
 
     it('keeps the phone number as a note', () => {
-      expect(event?.notes).toBe('646-962-3681');
+      expect(event?.notes).toBe('217-555-0142');
     });
 
     it('does not claim there is more than one event', () => {
@@ -193,11 +193,11 @@ describe('parseEventText', () => {
     });
 
     it('is not fooled by a phone number', () => {
-      expect(timeOf('Call 646-962-3681')).toBeNull();
+      expect(timeOf('Call 217-555-0142')).toBeNull();
     });
 
     it('is not fooled by a ZIP+4', () => {
-      expect(timeOf('New York NY 10038-2609')).toBeNull();
+      expect(timeOf('Springfield IL 62701-0000')).toBeNull();
     });
 
     it('is not fooled by a duration', () => {

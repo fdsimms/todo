@@ -764,9 +764,10 @@ export const SYNCED_SETTING_KEYS: readonly string[] = [
   'moodContextSources',
   // Calendar keyword -> mood tag rules, the same kind of preference.
   'moodEventTags',
-  // Which symptoms the check-in rates on a 0-10 slider, a preference about how the log is kept.
+  // The symptoms the check-in rates on a 0-10 slider, and each symptom's dates
+  // and note. Symptom names, so they travel with the health record
+  // (HEALTH_SYNC_SETTING_KEYS).
   'pinnedSymptoms',
-  // A symptom's start date and note, kept the same way as which symptoms are pinned.
   'symptomDetails',
   // The limit tasks deleted for good, and the slips the app logged on them.
   'limitWarningDeclined',
@@ -952,6 +953,8 @@ export const SYNCED_SETTING_KEYS: readonly string[] = [
  *   by seeing the synced tasks themselves (`hasLiveMealPlanNudgeTask`), which
  *   is the gate that already had to work cross-device, since
  *   `mealPlanNudgeLastFiredWeekKey` has never synced either.
+ * - `symptomTasksSettled` — the symptom details this device last wrote tasks
+ *   from (`symptomTasks.ts`), which is only ever about its own details.
  * - `syncDeviceId`, `syncCursor:*` — the sync machinery itself. Two devices
  *   sharing a device id would each ignore the other's payloads as their own.
  * - `syncServerHealthLogs`, `syncServerHealthResendFrom`, `syncServerJournal`,
@@ -1015,7 +1018,8 @@ export interface ServerSharing {
  * says what somebody takes as plainly as the dose log does, and
  * `medication_settings` (a limit and a pill count per medicine name) ,
  * `medication_summary_last` and `medication_milestone_dismissed` (medicine
- * names again) sit beside it for the same reason. What is not here,
+ * names again) sit beside it for the same reason, as do `pinnedSymptoms` and
+ * `symptomDetails`, which name symptoms the way the mood log does. What is not here,
  * and why: a task's `medication_name` rides on a task, and a task titled "Take
  * sertraline" says the same thing whatever column is withheld; `saved_meals`
  * are shortcuts for logging, not a record of what was eaten.
@@ -1050,6 +1054,9 @@ export const HEALTH_SYNC_SETTING_KEYS: readonly string[] = [
   'bodyProfile',
   // A weight goal, protein per body weight, and exercise's calorie and water boosts.
   'weightGoal', 'proteinPerWeight', 'activeEnergyBoost', 'waterExerciseBoost',
+  // Symptom names, with the dates and note the person gave each. What writes
+  // tasks from them allows for a phone that never gets them (symptomTasks.ts).
+  'pinnedSymptoms', 'symptomDetails',
 ];
 
 /**

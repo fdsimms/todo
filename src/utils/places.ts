@@ -50,7 +50,7 @@ export function placeSubtitle(place: PlaceResult): string | null {
 
 /**
  * The first line of a suggestion row. An address-only result comes back named
- * for its street ("225 Greenwood Ave") with the city and state only in the
+ * for its street ("48 Juniper Ave") with the city and state only in the
  * address, so the row shows the whole address rather than the bare name, which
  * is what lets two same-named streets in different towns be told apart.
  */
@@ -78,8 +78,8 @@ function distanceSquared(a: { latitude: number; longitude: number }, b: { latitu
 
 /**
  * Apple's results put in the order a person typing would expect: places that
- * contain more of the typed words first ("Tend park slope" lists Tend Park Slope
- * ahead of a street that only sounds like "Tend"), then the ones nearest
+ * contain more of the typed words first ("Fernly garden row" lists Fernly Garden Row
+ * ahead of a street that only sounds like "Fernly"), then the ones nearest
  * `near` when there is one. Nothing is dropped, since a category search
  * ("dentist") legitimately returns names that share no word with the query,
  * and ties keep Apple's own order.

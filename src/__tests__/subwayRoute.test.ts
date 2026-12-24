@@ -1,13 +1,13 @@
 import { planSubwayRoute, routeLines, subwayDayBit } from '../utils/subwayRoute';
 
-// Real places: Park Slope's 9th St corner, Jay St-MetroTech, Times Sq, Prospect Park, Astoria.
-const PARK_SLOPE = { latitude: 40.6702, longitude: -73.9884 };
+// Real places, since the route is worked out from the real subway map.
+const CONEY_ISLAND = { latitude: 40.5774, longitude: -73.9812 };
 const DOWNTOWN_BK = { latitude: 40.6925, longitude: -73.9866 };
 const TIMES_SQ = { latitude: 40.7559, longitude: -73.9871 };
 
 describe('planSubwayRoute', () => {
   it('rides one line between two stops on it', () => {
-    const route = planSubwayRoute(PARK_SLOPE, DOWNTOWN_BK, subwayDayBit(new Date(2026, 11, 7)));
+    const route = planSubwayRoute(CONEY_ISLAND, DOWNTOWN_BK, subwayDayBit(new Date(2026, 11, 7)));
     expect(route).not.toBeNull();
     const rides = route!.legs.filter(l => l.kind === 'ride');
     expect(rides).toHaveLength(1);
@@ -16,14 +16,14 @@ describe('planSubwayRoute', () => {
   });
 
   it('changes once when no single line connects', () => {
-    const route = planSubwayRoute(PARK_SLOPE, TIMES_SQ, subwayDayBit(new Date(2026, 11, 7)));
+    const route = planSubwayRoute(CONEY_ISLAND, TIMES_SQ, subwayDayBit(new Date(2026, 11, 7)));
     expect(route).not.toBeNull();
     expect(routeLines(route!).length).toBeLessThanOrEqual(2);
   });
 
   it('gives nothing when no station is within a walk of either end', () => {
     expect(planSubwayRoute({ latitude: 41.5, longitude: -72 }, DOWNTOWN_BK, 1)).toBeNull();
-    expect(planSubwayRoute(PARK_SLOPE, { latitude: 41.5, longitude: -72 }, 1)).toBeNull();
+    expect(planSubwayRoute(CONEY_ISLAND, { latitude: 41.5, longitude: -72 }, 1)).toBeNull();
   });
 });
 

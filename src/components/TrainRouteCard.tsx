@@ -31,7 +31,7 @@ function LineBadge({ line, color, textColor }: { line: string; color: string; te
 /**
  * The subway route behind a "Leave for X" row's transit time (`planSubwayRoute`): the walk, each train with
  * where to get on and off, and the walk at the end, one fact per line. It is the usual schedule, not live
- * trains, and the last line says so instead of leaving a reader to assume "F from 4 Av-9 St" is today's train.
+ * trains, and the last line says so instead of leaving a reader to assume "F from Coney Island" is today's train.
  */
 export function TrainRouteCard({ route }: { route: SubwayRoute }) {
   const colors = useColors();

@@ -27,6 +27,7 @@ import { savedMealAmounts } from '../../src/utils/foodLog';
 import { ESTIMATE_FIELD_MAX_LENGTH } from '../../src/utils/nutritionEstimate';
 import { describeProduct } from '../../src/utils/groceryProduct';
 import { itemByIdOrName } from './groceryTools';
+import { summarizeLogSync } from './logSync';
 import { describeWater, waterToMl, type WaterUnit } from '../../src/utils/waterLog';
 import { INGREDIENT_UNITS, MAX_PANEL_INGREDIENTS, MAX_INSTRUCTIONS_LENGTH, MAX_USUAL_DOSES, PANEL_UNITS, SUPPLY_UNITS, parseInstructions } from '../../src/utils/medicationSettings';
 import type { PanelIngredient } from '../../src/utils/medicationSettings';
@@ -853,7 +854,7 @@ export function renameMedication(
   return { from: out.from, to: to.trim(), doses: out.doses };
 }
 
-/** Correct a mood context tag everywhere it was logged. */
+/** Set or clear what the person says about a symptom as a whole. See `Replica.setSymptomDetail`. */
 export function setSymptomDetails(
   replica: Replica,
   input: { name: string; startedOn?: string | null; seeDoctorBy?: string | null; resolvedOn?: string | null; note?: string | null }
@@ -862,11 +863,17 @@ export function setSymptomDetails(
   if (patch.startedOn === undefined && patch.seeDoctorBy === undefined && patch.resolvedOn === undefined && patch.note === undefined) {
     throw new Error('Give at least one of startedOn, seeDoctorBy, resolvedOn or note (null clears one).');
   }
+  // One setting holds every symptom's details, and the phone stops sending it
+  // with the health logs: a save over the copy left here would replace the lot.
+  if (summarizeLogSync(replica.serverSharingReports()).healthLogs === 'off') {
+    throw new Error('Include health logs is off on the phone, so the symptom details here may be out of date, and saving would replace the ones on the phone. The person can change them on the symptom\'s page in the app.');
+  }
   const details = replica.setSymptomDetail(name, patch);
   // The log's own spelling when there is a record, the typed name once every field is cleared.
   return { name: details?.name ?? name, details };
 }
 
+/** Correct a mood context tag everywhere it was logged. */
 export function renameMoodTag(replica: Replica, from: string, to: string): { from: string; to: string; checkIns: number } {
   return { from, to: to.trim(), checkIns: replica.renameMoodTag(from, to) };
 }

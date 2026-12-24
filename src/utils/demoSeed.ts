@@ -721,10 +721,10 @@ export function seedDemoData(): void {
   // event" add-menu entry exists to create without retyping any of this.
   addTask({
     title: 'Dentist appointment',
-    notes: '646-962-3681',
+    notes: '217-555-0142',
     category: 'Health',
     dueDate: today.toISOString(),
-    location: '156 William Street, 11th Floor',
+    location: '120 Cedar Street, 11th Floor',
     effort: 1,
   });
 
@@ -3364,12 +3364,12 @@ function seedPeople(today: Date): void {
   });
 
   // A business, not a person — Person.kind exists so a company name like
-  // "Eye Q" doesn't get read as though its first word were a first name (no
+  // "Eye J" doesn't get read as though its first word were a first name (no
   // "@eye" mention, no calendar-title guess landing on "Eye"), and so it never
   // gets a reach-out nudge: see docs/arch/people.md, "Businesses don't get
   // check-ins". The editor hides the cadence field for one entirely, and this
   // row is seeded with no cadence set, same as the default for any new person.
-  const optometrist = createPerson('Eye Q');
+  const optometrist = createPerson('Eye J');
   updatePerson(optometrist.id, {
     kind: 'business',
     phoneNumber: '555 0199',

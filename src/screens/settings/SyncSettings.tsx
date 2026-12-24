@@ -136,8 +136,8 @@ export function SyncSettings() {
     Alert.alert(
       'Keep the data on this device?',
       destination === 'icloud'
-        ? 'If you keep it, it’s merged with your other devices’ data and sent to them. If you erase it, this device starts over with only what your other devices have synced. Erasing also removes the mood, medication and food logs, workouts and journal on this device, since iCloud doesn’t carry them. This can’t be undone.'
-        : 'If you keep it, it’s merged with the data on the sync server and sent to it. If you erase it, this device starts over with only what the server holds. Erasing also removes the mood, medication and food logs, workouts and journal on this device unless the server holds them too. This can’t be undone.',
+        ? 'If you keep it, it’s merged with your other devices’ data and sent to them. If you erase it, this device starts over with only what your other devices have synced. Erasing also removes the mood, medication and food logs, symptom details, workouts and journal on this device, since iCloud doesn’t carry them. This can’t be undone.'
+        : 'If you keep it, it’s merged with the data on the sync server and sent to it. If you erase it, this device starts over with only what the server holds. Erasing also removes the mood, medication and food logs, symptom details, workouts and journal on this device unless the server holds them too. This can’t be undone.',
       [
         { text: 'Keep and merge', onPress: () => { animateLayout(); void keepAndJoin(destination); } },
         { text: 'Erase and sync', style: 'destructive', onPress: () => void eraseThenJoin(destination) },
@@ -178,8 +178,8 @@ export function SyncSettings() {
     Alert.alert(
       'Replace this device’s data?',
       replaceFrom === 'icloud'
-        ? 'Everything on this device is erased and replaced with what your devices have synced to iCloud. Changes made here that haven’t synced yet are lost, and so are the mood, medication and food logs, workouts and journal on this device, since iCloud doesn’t carry them. This can’t be undone.'
-        : 'Everything on this device is erased and replaced with what the sync server holds. Changes made here that haven’t synced yet are lost. Mood, medication and food logs, workouts and the journal come back only if the server holds them. This can’t be undone.',
+        ? 'Everything on this device is erased and replaced with what your devices have synced to iCloud. Changes made here that haven’t synced yet are lost, and so are the mood, medication and food logs, symptom details, workouts and journal on this device, since iCloud doesn’t carry them. This can’t be undone.'
+        : 'Everything on this device is erased and replaced with what the sync server holds. Changes made here that haven’t synced yet are lost. Mood, medication and food logs, symptom details, workouts and the journal come back only if the server holds them. This can’t be undone.',
       [
         { text: BUTTON_LABEL.cancel, style: 'cancel' },
         { text: 'Erase and sync', style: 'destructive', onPress: () => void eraseThenJoin(replaceFrom) },
@@ -195,7 +195,7 @@ export function SyncSettings() {
         title: 'How sync works',
         paragraphs: [
           'Changes sync when you open the app on each device.',
-          'iCloud stores them in your private iCloud database and doesn’t receive your mood, medication or food logs, workouts, journal, dreams, milestones or experiments.',
+          'iCloud stores them in your private iCloud database and doesn’t receive your mood, medication or food logs, symptom details, workouts, journal, dreams, milestones or experiments.',
           'A sync server holds a full copy of everything else except recipe photos, plus your health logs if you include them, on the machine you point it at. Set one up only if you want that copy.',
         ],
       }}
@@ -303,7 +303,7 @@ export function SyncSettings() {
         icon="heart-outline"
         iconColor={serverHealthLogs ? colors.accent : undefined}
         label="Include health logs"
-        hint="Sends your mood, medication and food logs, your workouts, your milestones and your experiments to the sync server. Turning this off stops sending new entries. Entries already sent stay on the server, and the server is told this is off so Claude knows they may be incomplete."
+        hint="Sends your mood, medication and food logs, your symptom details, your workouts, your milestones and your experiments to the sync server. Turning this off stops sending new entries. Entries already sent stay on the server, and the server is told this is off so Claude knows they may be incomplete."
         toggle={serverHealthLogs}
         value={serverHealthLogs ? 'On' : 'Off'}
         onPress={() => setServerHealthLogs(!serverHealthLogs)}

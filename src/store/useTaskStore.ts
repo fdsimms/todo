@@ -8,6 +8,7 @@ import {
   ensureDatabaseReady,
   dbGetSetting,
   dbSetSetting,
+  dbSettingArrivedOver,
   dbGetAllTasks,
   dbGetTaskIds,
   dbGetTasksByIds,
@@ -443,7 +444,11 @@ import { lockedUnlockNeeding } from '../utils/rewardUnlocks';
 import { normalizeTitle } from '../utils/taskInstances';
 import { resolveTitleRules, titleRuleBacklog } from '../utils/titleRules';
 import { registerTaskSource, resolveBlocker } from '../utils/blockerRegistry';
-import { staleSymptomTasks, symptomTaskDrift, symptomWants } from '../utils/symptomTasks';
+import {
+  parseSettledSymptoms, serializeSettledSymptoms, settleSymptomDetails, SETTLED_SYMPTOMS_KEY, staleSymptomTasks,
+  symptomTaskDrift, symptomWants,
+} from '../utils/symptomTasks';
+import { CLOUDKIT_SOURCE } from '../utils/cloudKitTransport';
 import { registerPersonTaskSource } from '../utils/peopleRegistry';
 import {
   birthdayDrift,
@@ -2676,8 +2681,9 @@ interface TaskStore extends UndoHistoryActions {
   /**
    * Write the tasks a symptom's details ask for (the see-a-doctor-by day, the
    * day before it, and a check-in every few days until then), and clear the
-   * ones whose reason has gone. Reads only the synced `symptomDetails`
-   * setting, never the mood log. See src/utils/symptomTasks.ts.
+   * ones whose reason has gone. Reads only the `symptomDetails` setting, never
+   * the mood log, and leaves alone the tasks another phone wrote from details
+   * this one doesn't have. See src/utils/symptomTasks.ts.
    */
   checkSymptomTasks: () => void;
   /**
@@ -7237,18 +7243,23 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
     const tasks = get().tasks;
     // A day-placing decision, so the logical day start rather than the clock.
     const today = getCurrentDayStart();
-    const wants = symptomWants(settings.symptomDetails, today);
+    // iCloud doesn't carry the details but does carry these tasks, so this phone
+    // acts only on the symptoms it has news about (settleSymptomDetails).
+    const settledBefore = dbGetSetting(SETTLED_SYMPTOMS_KEY);
+    const settling = settleSymptomDetails(
+      parseSettledSymptoms(settledBefore),
+      settings.symptomDetails,
+      dbSettingArrivedOver('symptomDetails') === CLOUDKIT_SOURCE,
+    );
+    const wants = symptomWants(settling.current, today);
 
     // Clear first, create second, and through dropGeneratedTask: the app's own
     // tidying (a date cleared, a check-in block over) is never the person's "no".
-    staleSymptomTasks(tasks, wants).forEach(task => {
+    staleSymptomTasks(tasks, wants, settling, today).forEach(task => {
       dropGeneratedTask('symptomWatch', task.generatedSourceId);
     });
 
-    const creatable = wants.filter(want => want.create);
-    if (creatable.length === 0 && wants.length === 0) return;
-
-    ensureGeneratedTaskCategory('symptomWatch');
+    if (wants.length > 0) ensureGeneratedTaskCategory('symptomWatch');
     const category = useSettingsStore.getState().symptomTaskCategory;
 
     wants.forEach(want => {
@@ -7263,7 +7274,7 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
         // A part whose day has gone is not started late, but one already
         // written keeps its row (staleSymptomTasks is what removes a row).
         wanted: want.create || Boolean(liveGeneratedTask(tasks, 'symptomWatch', want.sourceId)),
-        drift: existing => symptomTaskDrift(existing, want),
+        drift: existing => (settling.changed.has(want.key) ? symptomTaskDrift(existing, want) : null),
         draft: () => ({
           title: want.title,
           dueDate: want.dueDate.toISOString(),
@@ -7274,6 +7285,9 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
         }),
       });
     });
+    // Last, so a pass that threw part way acts on the same changes again.
+    const settled = serializeSettledSymptoms(settling.settled);
+    if (settled !== settledBefore) dbSetSetting(SETTLED_SYMPTOMS_KEY, settled);
     // No setLastAction, same reasoning as checkBirthdayTasks above.
   },
 

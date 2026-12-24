@@ -6,9 +6,13 @@ import BetterSqlite3 from 'better-sqlite3';
 import {
   ACCESS_TTL_S,
   CODE_TTL_S,
+  MAX_CLIENT_BYTES,
+  MAX_UNAPPROVED_CLIENTS,
   MIN_PASSWORD_LENGTH,
   OAuthRefusal,
   REFRESH_TTL_S,
+  WRONG_PASSWORD_LIMIT,
+  WRONG_PASSWORD_WINDOW_S,
   oauthConfigProblem,
   openOAuthStore,
   passwordMatches,
@@ -122,6 +126,82 @@ describe('approval', () => {
     };
     expect(page(true)).toContain('name="allow_write"');
     expect(page(false)).not.toContain('name="allow_write"');
+  });
+});
+
+describe('counting wrong passwords', () => {
+  let logged: jest.SpyInstance;
+  beforeEach(() => { logged = jest.spyOn(console, 'error').mockImplementation(() => {}); });
+  afterEach(() => logged.mockRestore());
+
+  const wrong = (s: ReturnType<typeof setup>) => s.store.approve(s.form({ password: 'nope' }));
+
+  it('says so past the limit, once in the log, and still shows the page', () => {
+    const s = setup();
+    for (let i = 0; i < WRONG_PASSWORD_LIMIT; i++) expect(wrong(s)).toMatchObject({ status: 401 });
+    expect(logged).not.toHaveBeenCalled();
+    expect(wrong(s)).toMatchObject({ ok: false, status: 429, pending: { redirectUri: REDIRECT } });
+    wrong(s);
+    expect(logged).toHaveBeenCalledTimes(1);
+  });
+
+  it('never keeps the right password out, and does not count it', () => {
+    const s = setup();
+    for (let i = 0; i < WRONG_PASSWORD_LIMIT * 2; i++) wrong(s);
+    expect(s.store.approve(s.form()).ok).toBe(true);
+
+    const other = setup();
+    for (let i = 0; i <= WRONG_PASSWORD_LIMIT; i++) other.store.approve(other.form());
+    expect(wrong(other)).toMatchObject({ status: 401 });
+  });
+
+  it('starts again after the window', () => {
+    const s = setup();
+    for (let i = 0; i <= WRONG_PASSWORD_LIMIT; i++) wrong(s);
+    s.advance(WRONG_PASSWORD_WINDOW_S);
+    expect(wrong(s)).toMatchObject({ status: 401 });
+  });
+});
+
+describe('what registering can store', () => {
+  it('refuses a registration that is too large, and stores nothing of it', () => {
+    const { store } = setup();
+    const large = { client_id: 'large', redirect_uris: [REDIRECT], client_name: 'x'.repeat(MAX_CLIENT_BYTES) };
+    expect(refusal(() => store.registerClient(large))).toBe('invalid_client_metadata');
+    expect(store.getClient('large')).toBeUndefined();
+  });
+
+  it('keeps the newest clients nobody approved, and every one somebody did', () => {
+    const { store, client, advance, signIn } = setup();
+    signIn();
+    const waiting = store.registerClient({ redirect_uris: [REDIRECT] });
+    for (let i = 0; i < MAX_UNAPPROVED_CLIENTS; i++) store.registerClient({ client_id: `c${i}`, redirect_uris: [REDIRECT] });
+
+    expect(store.getClient(waiting.client_id)).toBeUndefined();
+    expect(store.getClient('c0')).toBeDefined();
+    expect(store.getClient(`c${MAX_UNAPPROVED_CLIENTS - 1}`)).toBeDefined();
+
+    // Approved once is enough: Claude still holds the id after its tokens lapse.
+    advance(REFRESH_TTL_S + 1);
+    store.registerClient({ redirect_uris: [REDIRECT] });
+    expect(store.getClient(client.client_id)).toBeDefined();
+  });
+
+  it('counts a client from before the column as approved when it holds a token', () => {
+    const path = join(mkdtempSync(join(tmpdir(), 'oauth-')), 'oauth.db');
+    const db = new BetterSqlite3(path);
+    db.exec(`
+      CREATE TABLE oauth_clients (client_id TEXT PRIMARY KEY NOT NULL, info TEXT NOT NULL, created_at INTEGER NOT NULL);
+      CREATE TABLE oauth_tokens (hash TEXT PRIMARY KEY NOT NULL, kind TEXT NOT NULL, client_id TEXT NOT NULL, scopes TEXT NOT NULL, resource TEXT, expires_at INTEGER NOT NULL);
+      INSERT INTO oauth_clients VALUES ('connected', '{"client_id":"connected","redirect_uris":[]}', 1), ('never', '{"client_id":"never","redirect_uris":[]}', 2);
+      INSERT INTO oauth_tokens VALUES ('h', 'refresh', 'connected', 'read', NULL, 9999999999);
+    `);
+    db.close();
+    const store = openOAuthStore(path, { password: PASSWORD, writesEnabled: true, resource: RESOURCE });
+    for (let i = 0; i < MAX_UNAPPROVED_CLIENTS; i++) store.registerClient({ redirect_uris: [REDIRECT] });
+    expect(store.getClient('connected')).toBeDefined();
+    expect(store.getClient('never')).toBeUndefined();
+    store.close();
   });
 });
 
