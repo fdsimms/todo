@@ -14,6 +14,7 @@ import {
   generatedTaskCounts,
   type GeneratedEnabledKey,
 } from '../utils/generatedTasks';
+import { groupAutomations } from '../utils/automationGroups';
 
 describe('settings index', () => {
   it('gives every group at least one entry', () => {
@@ -107,7 +108,9 @@ describe('settings index', () => {
     const toggleEntries = SETTINGS_ENTRIES.filter(e => e.id.startsWith('gen:') && !e.id.endsWith(':category') && !e.id.endsWith(':defaults') && !e.id.endsWith(':taskSettings'));
 
     it('indexes every generator that gets a row, in order, and nothing else', () => {
-      expect(toggleEntries.map(e => e.label)).toEqual(GENERATED_KIND_LIST.map(s => s.label));
+      const onScreen = groupAutomations(GENERATED_KIND_LIST).flatMap(({ group, specs }) => specs.map(s => [group.title, s.label]));
+      expect(onScreen).toHaveLength(GENERATED_KIND_LIST.length);
+      expect(toggleEntries.map(e => [e.section, e.label])).toEqual(onScreen);
     });
 
     it('files every generated row under the group of its own', () => {

@@ -239,7 +239,8 @@ one. Those three rules and the reasoning behind them are in
     quota, recurring, chained or in a series. A notice kind that grew one of those would need this
     to become a count.
 - **The settings keys stayed per-generator; only the UI merged.** One section
-  (`GeneratedTasksSection`, on the Automations screen in the side menu) lists every generator. It
+  (`GeneratedTasksSection`, on the Automations screen in the side menu) lists every generator, on a
+  card for each subject (`GROUP_OF` in `automationGroups.ts`, which a new generator has to be added to). It
   was a Settings group called "Automatic tasks" until it moved to the menu as a feature people
   come back to; the settings index still carries its rows (`SettingsGroup.screen`), so a Settings
   search opens Automations on the matched row. Patch-notes entries that call it "Tasks the app

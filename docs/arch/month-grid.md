@@ -138,7 +138,7 @@ completions, which made it read as one more task list. What it does now:
   foot and the line starting right under it, so the two read as one stroke. A rail's header has no
   grip. It is a line tall at the least and grows to the lines its title needs, as far as the next entry that starts in the column (`railHeaderRoomMinutes`), so it never lands on another event. The line under it starts at the header's measured foot. In 3 Day and Week the header never takes the stacking step right (`stackShift`) that an overlapped block does, because its line stays at the column's edge and the two would come apart.
 - **The header is the period**: the title slot holds the range with its arrows (`PeriodNav`'s
-  `inline`), the four views are a `SegmentedControl` under it, and adding is the add button
+  `inline`), the five views are folder tabs (`HeaderTabs`) under it, and adding is the add button
   (a new event on the selected day, with no menu; a task in demo mode, which can't write events), all so the hour grid starts as high as it can.
 - **The add button can be dragged onto the Day, 3 Day and Week grids** (`useCalendarFabDrag`,
   `useTimelineFabAim`, `aimAtGrid` in `calendarFabAim.ts`): the way to add on a slot an event covers, where a tap opens

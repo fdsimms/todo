@@ -62,6 +62,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/askClaudeChat.ts` — ASK_CLAUDE_SERVER, ASK_CLAUDE_BETA, ASK_CLAUDE_LOADED_TOOLS, ASK_CLAUDE_SYSTEM, AskTurn, mcpUrlFor, AskRequestInput, buildAskRequest, userTurn, AskPreview, +11 more
 - `src/utils/autoComplete.ts` — autoCompleteReason
 - `src/utils/autoCompleteScope.ts` — setAutoCompleteAttended, runUnattended, setAutoCompleteRowsLive, autoCompleteRowsLive, canAutoComplete
+- `src/utils/automationGroups.ts` — AutomationGroupId, AutomationGroup, AUTOMATION_GROUPS, SHOWN_ON_TODAY_TITLE, automationGroupOf, groupAutomations
 - `src/utils/awayDates.ts` — AwaySpan, AwayPhase, AwayStatus, awayNoonIso, departureFromAnswer, departureMoveFromAnswer, awaySpanOf, liveAwaySpans, isAwayDay, awayNights, +13 more
 - `src/utils/awayShift.ts` — AwayShiftProposal, AwayShiftPlan, shiftDateOf, buildAwayShiftPlan, awayShiftUpdates, describeAwayShift, hasAnchoredMember
 - `src/utils/backfillAreas.ts` — BackfillArea, BACKFILL_AREAS, isBackfillArea

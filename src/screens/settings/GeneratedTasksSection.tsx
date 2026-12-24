@@ -22,6 +22,7 @@ import {
   type GeneratedKind,
   type GeneratedKindSpec,
 } from '../../utils/generatedTasks';
+import { SHOWN_ON_TODAY_TITLE, groupAutomations } from '../../utils/automationGroups';
 import {
   MEAL_SLOTS,
   MEAL_SLOT_ICONS,
@@ -76,8 +77,8 @@ import { MEAL_PLAN_NUDGE_SLOTS } from '../../utils/mealPlanNudge';
 import { dateToHHMM, hhmmToDate } from '../../utils/clockTime';
 import { formatHHMM, formatTimeOfDay } from '../../utils/dateUtils';
 import { WAKE_UP_DEFAULT_GET_READY_MINUTES, WAKE_UP_DEFAULT_USUAL_MINUTES } from '../../utils/wakeUpTasks';
-import { useColors } from '../../theme/ThemeContext';
-import { interaction, spacing, type Colors } from '../../theme';
+import { RootColors, useCardColors } from '../../theme/ThemeContext';
+import { interaction, spacing } from '../../theme';
 import { CountStepper } from '../../components/CountStepper';
 import {
   DEFAULT_MOOD_NUDGE_AFTER_DAYS, MOOD_NUDGE_AFTER_DAYS_MAX, MOOD_NUDGE_AFTER_DAYS_MIN,
@@ -109,7 +110,8 @@ import {
 } from '../../utils/travelTasks';
 import { readSavedPlaces, savedPlaceKey, type SavedPlace } from '../../utils/savedPlaces';
 import { TRANSIT_LINES } from '../../utils/transitAlerts';
-import { SettingsSection } from './SettingsSection';
+import { SettingsCard } from './SettingsCard';
+import { CardSection } from '../../components/CardSection';
 import { SettingsRow } from './SettingsRow';
 import { SettingsNested } from './SettingsNested';
 import { TASK_SETTINGS_SPECS, describeGeneratedTaskSettings, hasTaskSettingsSheet } from '../../utils/generatedTaskSettings';
@@ -172,8 +174,8 @@ function formatMinutesOfDay(minutes: number, use24Hour: boolean): string {
  * over in Notifications — each with its own header, its own footer paragraph
  * and its own copy of the same on/off + "file them under" pair. Nowhere did the
  * app answer the one question a person actually has about them, which is *what
- * writes tasks into my list*. It does now, in the order `GENERATED_KIND_LIST`
- * declares (#1524).
+ * writes tasks into my list*. It does now (#1524), on a card for each subject
+ * (`groupAutomations`), in the order `GENERATED_KIND_LIST` declares.
  *
  * **The list is the registry, but the controls are still JSX**, which is the
  * same line `settingsIndex.ts` draws and for the same reason: a config able to
@@ -226,9 +228,9 @@ function weekdayOptions(weekStartsOn: WeekStart): SegmentOption<number>[] {
 
 export function GeneratedTasksSection({ query = '' }: { query?: string }) {
   // ==== state ====
-  const colors = useColors();
+  // Every row here is on a card.
+  const colors = useCardColors();
   const styles = useMemo(() => makeSettingsStyles(colors), [colors]);
-  const sectionStyles = useMemo(() => makeStyles(colors), [colors]);
 
   const s = useSettingsStore();
   const frankiHasToken = useFrankiStore(state => state.hasToken);
@@ -1732,254 +1734,267 @@ export function GeneratedTasksSection({ query = '' }: { query?: string }) {
   const showBackground = matchesAutomationQuery(
     query, 'Run while the app is closed', 'background refresh reminders widget',
   );
-  const showUseUpCap = (s.groceryUseUpTasks || s.leftoverUseUpTasks)
+  const showUseUpCap = s.kitchenEnabled && (s.groceryUseUpTasks || s.leftoverUseUpTasks)
     && matchesAutomationQuery(query, 'Limit use-up tasks', 'at most use-up tasks at a time');
   const showLimits = s.kitchenEnabled
     && matchesAutomationQuery(query, 'Stay under limits on Today', 'how much of each limit is used so far today');
+  const searching = query.trim() !== '';
   const nothingMatches = !showBackground && shown.length === 0 && !showUseUpCap && !showLimits;
+
+  // ==== one generator ====
+  const generatorRow = (spec: GeneratedKindSpec) => {
+    const on = enabledOf(spec.kind);
+    const open = on && isOpen(spec.kind);
+    const extras = open ? extrasFor(spec.kind) : null;
+    return (
+      <View key={spec.kind}>
+        <SettingsRow
+          // Built the same way settingsIndex builds its ids, for the reason
+          // the AI rows are: both sides map over the same registry, so
+          // neither can name a row the other hasn't got.
+          entryId={`gen:${spec.kind}`}
+          icon={spec.icon}
+          iconColor={on ? colors.accent : undefined}
+          label={spec.label}
+          hint={hintFor(spec)}
+          toggle={on}
+          onPress={() => toggle(spec.kind)}
+          trailing={on ? (
+            <TouchableOpacity
+              onPress={() => toggleOpen(spec.kind)}
+              activeOpacity={interaction.activeOpacity}
+              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+              accessibilityRole="button"
+              accessibilityLabel={`${open ? 'Hide' : 'Show'} ${spec.label} options`}
+              accessibilityState={{ expanded: open }}
+            >
+              <RotatingChevron open={open} size={16} color={colors.textSecondary} />
+            </TouchableOpacity>
+          ) : undefined}
+        />
+        {/* The generator's own options, nested under its switch. */}
+        {open && (extras != null || hasTaskSettingsSheet(spec.kind)) && (
+          <SettingsNested>
+            {extras}
+            {/* Its category, defaults and the rest of what each task starts
+                with, beside the fields the generator writes itself. */}
+            {hasTaskSettingsSheet(spec.kind) && (
+              <>
+                {extras != null && <View style={styles.sep} />}
+                <SettingsRow
+                  entryId={`gen:${spec.kind}:taskSettings`}
+                  label="Category and defaults"
+                  hint={describeGeneratedTaskSettings(
+                    categoryOptions.find(o => o.value === categoryOf(spec.kind))?.label ?? null,
+                    s.generatedTaskDefaults[spec.kind],
+                    s.generatedTaskExtras[spec.kind],
+                  ) ?? 'Category, tags, priority and more for the tasks this adds'}
+                  alwaysShowHint
+                  chevron
+                  tight
+                  onPress={() => setTaskSettingsKind(spec.kind)}
+                />
+              </>
+            )}
+          </SettingsNested>
+        )}
+      </View>
+    );
+  };
 
   // ==== render ====
   return (
     <>
-    <SettingsSection
-      // No label: this is the whole of the screen, so its own header is
-      // already saying "Automations" directly above it. No footer either: a
-      // paragraph under thirty rows is one nobody scrolls far enough to read.
-    >
-      {/* Above the generators rather than inside any one of them, because it
-          applies to all of them at once: it changes when the whole list below
-          gets a chance to run, not what any of them do. */}
-      {showBackground && (<>
-      <SettingsRow
-        entryId="backgroundRefreshEnabled"
-        icon="moon-outline"
-        iconColor={s.backgroundRefreshEnabled ? colors.accent : undefined}
-        label="Run while the app is closed"
-        hint="iOS can wake the app in the background to add the tasks below, refresh reminders and update the widget, but iOS chooses the timing and can skip it. This does not switch any automation on or off, and everything below still runs when you open the app."
-        toggle={s.backgroundRefreshEnabled}
-        onPress={() => s.setBackgroundRefreshEnabled(!s.backgroundRefreshEnabled)}
-      />
-      {shown.length > 0 && <View style={sectionStyles.groupBreak} />}
-      </>)}
-      {nothingMatches && <EmptyNote icon="search-outline">{`No automations match “${query.trim()}”.`}</EmptyNote>}
-      {shown.map((spec, i) => {
-        const on = enabledOf(spec.kind);
-        const open = on && isOpen(spec.kind);
-        const extras = open ? extrasFor(spec.kind) : null;
+      {/* On a card of its own above the rest, because it applies to all of them at
+          once: it changes when the switches below get a chance to run, not what any
+          of them do. */}
+      {showBackground && (
+        <CardSection>
+          <SettingsRow
+            entryId="backgroundRefreshEnabled"
+            icon="moon-outline"
+            iconColor={s.backgroundRefreshEnabled ? colors.accent : undefined}
+            label="Run while the app is closed"
+            hint="iOS can wake the app in the background to add the tasks below, refresh reminders and update the widget, but iOS chooses the timing and can skip it. This does not switch any automation on or off, and everything below still runs when you open the app."
+            toggle={s.backgroundRefreshEnabled}
+            onPress={() => s.setBackgroundRefreshEnabled(!s.backgroundRefreshEnabled)}
+          />
+        </CardSection>
+      )}
+      {nothingMatches && (
+        <CardSection>
+          <View style={sectionStyles.empty}>
+            <EmptyNote icon="search-outline" style={sectionStyles.emptyNote}>{`No automations match “${query.trim()}”.`}</EmptyNote>
+          </View>
+        </CardSection>
+      )}
+      {groupAutomations(listed).map(({ group, specs }) => {
+        const rows = specs.filter(spec => shown.includes(spec));
+        // Spans both use-up generators, so it is the last row of the card they are
+        // on rather than inside either one's own options: see useUpTaskCap.
+        const cap = group.id === 'groceries' && showUseUpCap;
         return (
-          <React.Fragment key={spec.kind}>
-            {/* A band, not the hairline the rows inside a generator use. With
-                two generators switched on, the card runs to four rows apiece and
-                a hairline between "File them under" and the next generator's
-                name reads exactly like the hairline above it — so the list
-                stops saying where one generator ends. Four separate cards would
-                say it too, but then the section header stops covering them all,
-                which is the whole point of gathering them. */}
-            {i > 0 && <View style={sectionStyles.groupBreak} />}
-            <SettingsRow
-              // Built the same way settingsIndex builds its ids, for the reason
-              // the AI rows are: both sides map over the same registry, so
-              // neither can name a row the other hasn't got.
-              entryId={`gen:${spec.kind}`}
-              icon={spec.icon}
-              iconColor={on ? colors.accent : undefined}
-              label={spec.label}
-              hint={hintFor(spec)}
-              toggle={on}
-              onPress={() => toggle(spec.kind)}
-              trailing={on ? (
-                <TouchableOpacity
-                  onPress={() => toggleOpen(spec.kind)}
-                  activeOpacity={interaction.activeOpacity}
-                  hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${open ? 'Hide' : 'Show'} ${spec.label} options`}
-                  accessibilityState={{ expanded: open }}
-                >
-                  <RotatingChevron open={open} size={16} color={colors.textSecondary} />
-                </TouchableOpacity>
-              ) : undefined}
-            />
-            {/* The generator's own options, nested under its switch. */}
-            {open && (extras != null || hasTaskSettingsSheet(spec.kind)) && (
-              <SettingsNested>
-                {extras}
-                {/* Its category, defaults and the rest of what each task starts
-                    with, beside the fields the generator writes itself. */}
-                {hasTaskSettingsSheet(spec.kind) && (
-                  <>
-                    {extras != null && <View style={styles.sep} />}
+          <React.Fragment key={group.id}>
+            {(rows.length > 0 || cap) && (
+              <SettingsCard
+                label={group.title}
+                tone={group.tone}
+                // Of the whole card, so it would be wrong over the few a search leaves.
+                count={searching ? undefined : `${specs.filter(spec => enabledOf(spec.kind)).length} of ${specs.length} on`}
+              >
+                {rows.map(generatorRow)}
+                {cap && (
+                  <View>
                     <SettingsRow
-                      entryId={`gen:${spec.kind}:taskSettings`}
-                      label="Category and defaults"
-                      hint={describeGeneratedTaskSettings(
-                        categoryOptions.find(o => o.value === categoryOf(spec.kind))?.label ?? null,
-                        s.generatedTaskDefaults[spec.kind],
-                        s.generatedTaskExtras[spec.kind],
-                      ) ?? 'Category, tags, priority and more for the tasks this adds'}
-                      alwaysShowHint
-                      chevron
+                      entryId="useUpTaskCap"
+                      icon="layers-outline"
+                      label="Limit use-up tasks"
+                      hint={
+                        s.useUpTaskCap === null
+                          ? 'No limit: every qualifying item and leftover gets a task'
+                          : `At most ${s.useUpTaskCap} use-up ${s.useUpTaskCap === 1 ? 'task' : 'tasks'} at a time, closest date first`
+                      }
                       tight
-                      onPress={() => setTaskSettingsKind(spec.kind)}
                     />
-                  </>
+                    <View style={styles.cadenceRow}>
+                      <CountStepper
+                        value={s.useUpTaskCap}
+                        onChange={s.setUseUpTaskCap}
+                        min={USE_UP_TASK_CAP_MIN}
+                        max={USE_UP_TASK_CAP_MAX}
+                        allowNull
+                        emptyLabel="No limit"
+                        label="Use-up task limit"
+                        describeValue={n => (n === null ? 'No limit' : `At most ${n}`)}
+                      />
+                    </View>
+                  </View>
                 )}
-              </SettingsNested>
+              </SettingsCard>
+            )}
+            {/* Not generators: what these show is computed from the food log, so they
+                have no registry entry and no task defaults, and they answer to their
+                own switches (limitsTodayShown, goalsTodayShown), whatever the "don't
+                do" and goal tasks above are set to. */}
+            {group.id === 'food' && showLimits && (
+              <SettingsCard label={SHOWN_ON_TODAY_TITLE} tone={group.tone}>
+                <View>
+                  <SettingsRow
+                    entryId="limitsToday"
+                    icon="nutrition-outline"
+                    iconColor={s.limitsTodayShown ? colors.accent : undefined}
+                    label="Stay under limits on Today"
+                    hint="Shows how much of each Stay under limit is used so far today, in the Biostats card at the top."
+                    toggle={s.limitsTodayShown}
+                    onPress={() => s.setLimitsTodayShown(!s.limitsTodayShown)}
+                  />
+                  {s.limitsTodayShown && (
+                    <SettingsNested>
+                      {activeLimits(s.nutritionTargets, s.nutritionLimits).length > 0 && (
+                        <>
+                          <SettingsRow
+                            entryId="limitsTodayNutrients"
+                            label="Nutrients shown"
+                            hint="Turn off a nutrient to leave its row off Today. Its limit still applies everywhere else."
+                            tight
+                          />
+                          <View style={styles.pillGroupRow}>
+                            <PillGroup
+                              noun="nutrient"
+                              options={activeLimits(s.nutritionTargets, s.nutritionLimits).map(key => {
+                                const label = LIMIT_ROW_NAME[key] ?? NUTRIENT_LABEL[key].label;
+                                const shown = !s.limitsTodayHidden.includes(key);
+                                return {
+                                  key,
+                                  label,
+                                  selected: shown,
+                                  accessibilityLabel: `${label} on Today: ${shown ? 'shown' : 'hidden'}`,
+                                  onPress: () => {
+                                    haptics.tap();
+                                    s.setLimitsTodayHidden(
+                                      shown ? [...s.limitsTodayHidden, key] : s.limitsTodayHidden.filter(k => k !== key),
+                                    );
+                                  },
+                                };
+                              })}
+                            />
+                          </View>
+                        </>
+                      )}
+                    </SettingsNested>
+                  )}
+                </View>
+                {goalNutrients.length > 0 && (
+                  <View>
+                    <SettingsRow
+                      entryId="goalsToday"
+                      icon="trending-up-outline"
+                      iconColor={s.goalsTodayShown ? colors.accent : undefined}
+                      label="Nutrient goals on Today"
+                      hint="Shows how much of each nutrient goal is reached so far today, in the Biostats card at the top."
+                      toggle={s.goalsTodayShown}
+                      onPress={() => s.setGoalsTodayShown(!s.goalsTodayShown)}
+                    />
+                    {s.goalsTodayShown && (
+                      <SettingsNested>
+                        <SettingsRow
+                          entryId="goalsTodayNutrients"
+                          label="Goals shown"
+                          tight
+                        />
+                        <View style={styles.pillGroupRow}>
+                          <PillGroup
+                            noun="nutrient"
+                            options={goalNutrients.map(key => {
+                              const label = LIMIT_ROW_NAME[key] ?? NUTRIENT_LABEL[key].label;
+                              const shown = !s.goalsTodayHidden.includes(key);
+                              return {
+                                key,
+                                label,
+                                selected: shown,
+                                accessibilityLabel: `${label} goal on Today: ${shown ? 'shown' : 'hidden'}`,
+                                onPress: () => {
+                                  haptics.tap();
+                                  s.setGoalsTodayHidden(
+                                    shown ? [...s.goalsTodayHidden, key] : s.goalsTodayHidden.filter(k => k !== key),
+                                  );
+                                },
+                              };
+                            })}
+                          />
+                        </View>
+                      </SettingsNested>
+                    )}
+                  </View>
+                )}
+              </SettingsCard>
             )}
           </React.Fragment>
         );
       })}
-      {showUseUpCap && (
-        <>
-          {/* Spans both use-up generators, so it sits below the loop rather
-              than inside either generator's own extras — see useUpTaskCap. */}
-          <View style={sectionStyles.groupBreak} />
-          <SettingsRow
-            entryId="useUpTaskCap"
-            icon="layers-outline"
-            label="Limit use-up tasks"
-            hint={
-              s.useUpTaskCap === null
-                ? 'No limit: every qualifying item and leftover gets a task'
-                : `At most ${s.useUpTaskCap} use-up ${s.useUpTaskCap === 1 ? 'task' : 'tasks'} at a time, closest date first`
-            }
-            tight
+      <RootColors>
+        <WeatherRulesSheet visible={weatherRulesVisible} onClose={() => setWeatherRulesVisible(false)} />
+        {shownTaskSettingsKind && TASK_SETTINGS_SPECS[shownTaskSettingsKind] && (
+          <GeneratedTaskSettingsSheet
+            visible={taskSettingsKind !== null}
+            kind={shownTaskSettingsKind}
+            spec={TASK_SETTINGS_SPECS[shownTaskSettingsKind]!}
+            generatorLabel={GENERATED_KIND_SPECS[shownTaskSettingsKind].label}
+            category={categoryOf(shownTaskSettingsKind)}
+            onSetCategory={category => setCategory(shownTaskSettingsKind, category)}
+            onClose={() => setTaskSettingsKind(null)}
           />
-          <View style={styles.cadenceRow}>
-            <CountStepper
-              value={s.useUpTaskCap}
-              onChange={s.setUseUpTaskCap}
-              min={USE_UP_TASK_CAP_MIN}
-              max={USE_UP_TASK_CAP_MAX}
-              allowNull
-              emptyLabel="No limit"
-              label="Use-up task limit"
-              describeValue={n => (n === null ? 'No limit' : `At most ${n}`)}
-            />
-          </View>
-        </>
-      )}
-      {showLimits && (
-        <>
-          {/* Not a generator: these are read-only rows computed from the food
-              log, so they have no registry entry and no task defaults. They
-              answer to their own switch (limitsTodayShown),
-              independent of the "don't do" task above. */}
-          <View style={sectionStyles.groupBreak} />
-          <SettingsRow
-            entryId="limitsToday"
-            icon="nutrition-outline"
-            iconColor={s.limitsTodayShown ? colors.accent : undefined}
-            label="Stay under limits on Today"
-            hint="Shows how much of each Stay under limit is used so far today, in the Biostats card at the top."
-            toggle={s.limitsTodayShown}
-            onPress={() => s.setLimitsTodayShown(!s.limitsTodayShown)}
-          />
-          {s.limitsTodayShown && (
-            <SettingsNested>
-              {activeLimits(s.nutritionTargets, s.nutritionLimits).length > 0 && (
-                <>
-                  <SettingsRow
-                    entryId="limitsTodayNutrients"
-                    label="Nutrients shown"
-                    hint="Turn off a nutrient to leave its row off Today. Its limit still applies everywhere else."
-                    tight
-                  />
-                  <View style={styles.pillGroupRow}>
-                    <PillGroup
-                      noun="nutrient"
-                      options={activeLimits(s.nutritionTargets, s.nutritionLimits).map(key => {
-                        const label = LIMIT_ROW_NAME[key] ?? NUTRIENT_LABEL[key].label;
-                        const shown = !s.limitsTodayHidden.includes(key);
-                        return {
-                          key,
-                          label,
-                          selected: shown,
-                          accessibilityLabel: `${label} on Today: ${shown ? 'shown' : 'hidden'}`,
-                          onPress: () => {
-                            haptics.tap();
-                            s.setLimitsTodayHidden(
-                              shown ? [...s.limitsTodayHidden, key] : s.limitsTodayHidden.filter(k => k !== key),
-                            );
-                          },
-                        };
-                      })}
-                    />
-                  </View>
-                </>
-              )}
-            </SettingsNested>
-          )}
-          {goalNutrients.length > 0 && (
-            <>
-              <View style={sectionStyles.groupBreak} />
-              <SettingsRow
-                entryId="goalsToday"
-                icon="trending-up-outline"
-                iconColor={s.goalsTodayShown ? colors.accent : undefined}
-                label="Nutrient goals on Today"
-                hint="Shows how much of each nutrient goal is reached so far today, in the Biostats card at the top."
-                toggle={s.goalsTodayShown}
-                onPress={() => s.setGoalsTodayShown(!s.goalsTodayShown)}
-              />
-              {s.goalsTodayShown && (
-                <SettingsNested>
-                  <SettingsRow
-                    entryId="goalsTodayNutrients"
-                    label="Goals shown"
-                    tight
-                  />
-                  <View style={styles.pillGroupRow}>
-                    <PillGroup
-                      noun="nutrient"
-                      options={goalNutrients.map(key => {
-                        const label = LIMIT_ROW_NAME[key] ?? NUTRIENT_LABEL[key].label;
-                        const shown = !s.goalsTodayHidden.includes(key);
-                        return {
-                          key,
-                          label,
-                          selected: shown,
-                          accessibilityLabel: `${label} goal on Today: ${shown ? 'shown' : 'hidden'}`,
-                          onPress: () => {
-                            haptics.tap();
-                            s.setGoalsTodayHidden(
-                              shown ? [...s.goalsTodayHidden, key] : s.goalsTodayHidden.filter(k => k !== key),
-                            );
-                          },
-                        };
-                      })}
-                    />
-                  </View>
-                </SettingsNested>
-              )}
-            </>
-          )}
-        </>
-      )}
-    </SettingsSection>
-    <WeatherRulesSheet visible={weatherRulesVisible} onClose={() => setWeatherRulesVisible(false)} />
-    {shownTaskSettingsKind && TASK_SETTINGS_SPECS[shownTaskSettingsKind] && (
-      <GeneratedTaskSettingsSheet
-        visible={taskSettingsKind !== null}
-        kind={shownTaskSettingsKind}
-        spec={TASK_SETTINGS_SPECS[shownTaskSettingsKind]!}
-        generatorLabel={GENERATED_KIND_SPECS[shownTaskSettingsKind].label}
-        category={categoryOf(shownTaskSettingsKind)}
-        onSetCategory={category => setCategory(shownTaskSettingsKind, category)}
-        onClose={() => setTaskSettingsKind(null)}
-      />
-    )}
-    <EventRulesSheet visible={eventRulesVisible} onClose={() => setEventRulesVisible(false)} />
-    <ScreenTimeRulesSheet visible={screenTimeRulesVisible} onClose={() => setScreenTimeRulesVisible(false)} />
-    <BlockOfferRulesSheet visible={blockOfferRulesVisible} onClose={() => setBlockOfferRulesVisible(false)} />
-    <HealthRulesSheet visible={healthRulesVisible} onClose={() => setHealthRulesVisible(false)} />
+        )}
+        <EventRulesSheet visible={eventRulesVisible} onClose={() => setEventRulesVisible(false)} />
+        <ScreenTimeRulesSheet visible={screenTimeRulesVisible} onClose={() => setScreenTimeRulesVisible(false)} />
+        <BlockOfferRulesSheet visible={blockOfferRulesVisible} onClose={() => setBlockOfferRulesVisible(false)} />
+        <HealthRulesSheet visible={healthRulesVisible} onClose={() => setHealthRulesVisible(false)} />
+      </RootColors>
     </>
   );
 }
 
-const makeStyles = (colors: Colors) => StyleSheet.create({
-  // The screen's own ground showing through the card, which is what an inset
-  // group already uses to separate one card from the next — borrowed here to
-  // separate one generator from the next inside a single card.
-  groupBreak: { height: spacing.sm, backgroundColor: colors.bg },
+const sectionStyles = StyleSheet.create({
+  empty: { padding: spacing.md, paddingBottom: spacing.smd },
+  emptyNote: { marginTop: 0 },
 });
