@@ -90,7 +90,7 @@ export function StartTripPrompt({ suggestable, onOpenSheet, checkedCount, onFini
     return (
       <View style={styles.card}>
         <View>
-          <Text style={styles.title}>Your cart is from {stale.ageLabel}</Text>
+          <Text style={styles.staleTitle}>Your cart is from {stale.ageLabel}</Text>
           <Text style={styles.staleBody}>
             {stale.count === 1 ? '1 item has' : `${stale.count} items have`} been in your cart since then.
             {' '}Finish to record {them} as bought, or put {them} back on the list.
@@ -171,6 +171,9 @@ function makeStyles(colors: Colors) {
       gap: spacing.md,
     },
     title: { flex: 1, color: colors.text, fontSize: font.md, fontWeight: fontWeight.semibold },
+    // No `flex: 1` here, unlike `title`: in the stale card's column that sizes
+    // the line to zero height and the day it names disappears.
+    staleTitle: { color: colors.text, fontSize: font.md, fontWeight: fontWeight.semibold },
     finishButton: {
       flexDirection: 'row',
       alignItems: 'center',
