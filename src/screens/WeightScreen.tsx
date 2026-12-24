@@ -12,9 +12,8 @@ import { useShallow } from 'zustand/react/shallow';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { useHealthStore, WEIGHT_HISTORY_DAYS } from '../store/useHealthStore';
 import { useDemoStore } from '../store/useDemoStore';
-import { useColors } from '../theme/ThemeContext';
-import { spacing, radius, font, fontWeight, iconSize, interaction, type Colors } from '../theme';
-import { sectionHead } from '../theme/textStyles';
+import { PageColors, useCardColors } from '../theme/ThemeContext';
+import { spacing, radius, font, fontWeight, iconSize, interaction, sectionCard, type Colors } from '../theme';
 import { haptics } from '../utils/haptics';
 import { dayKeyOf, dayKeyToDate, getCurrentDayStart, getLogicalToday } from '../utils/dateUtils';
 import { navigateToSettingsEntry } from '../navigation/openSettings';
@@ -42,6 +41,7 @@ import { useScreenSettings, withScreenSettings } from '../hooks/useScreenSetting
 import { useRouteArrival } from '../hooks/useRouteArrival';
 import { usePullToSearch } from '../hooks/usePullToSearch';
 import { HubPills } from '../components/HubPills';
+import { CardSection } from '../components/CardSection';
 import { EmptyState } from '../components/EmptyState';
 import { WeightChart } from '../components/WeightChart';
 import { LogWeightSheet } from '../components/LogWeightSheet';
@@ -126,7 +126,8 @@ export function WeightScreen() {
   const insets = useSafeAreaInsets();
   const scrollTop = useListScrollToTop();
   const tabBarHeight = useBottomTabBarHeight();
-  const colors = useColors();
+  // Everything this screen styles itself is on a card.
+  const colors = useCardColors();
   // This screen's own settings, from a gear in its header. See SCREEN_SETTINGS.
   const screenSettings = useScreenSettings('Weight', 'Weight settings');
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -297,7 +298,7 @@ export function WeightScreen() {
         ], screenSettings.action)}
       />
       <ScreenSettingsSheet {...screenSettings.sheet} />
-      <HubPills hub="health" active="Weight" />
+      <PageColors><HubPills hub="health" active="Weight" /></PageColors>
     </>
   );
 
@@ -310,12 +311,14 @@ export function WeightScreen() {
     return (
       <View style={[styles.container, { paddingTop: insets.top }]}>
         {header}
+        <PageColors>
         <EmptyState
           icon="scale-outline"
           title="Not available in demo mode"
           subtitle="Demo mode doesn’t read or write Apple Health. Leave demo mode to see your own weigh-ins."
           bottomOffset={tabBarHeight}
         />
+        </PageColors>
       </View>
     );
   }
@@ -329,6 +332,7 @@ export function WeightScreen() {
     return (
       <View style={[styles.container, { paddingTop: insets.top }]}>
         {header}
+        <PageColors>
         <EmptyState
           icon="scale-outline"
           title="Apple Health is off"
@@ -337,6 +341,7 @@ export function WeightScreen() {
           onAction={() => { haptics.tap(); navigateToSettingsEntry(navigationRef, 'healthRead'); }}
           bottomOffset={tabBarHeight}
         />
+        </PageColors>
       </View>
     );
   }
@@ -350,6 +355,7 @@ export function WeightScreen() {
     return (
       <View style={[styles.container, { paddingTop: insets.top }]}>
         {header}
+        <PageColors>
         <EmptyState
           icon="scale-outline"
           title={reading ? 'Reading Health…' : 'No weigh-ins yet'}
@@ -363,6 +369,7 @@ export function WeightScreen() {
           onAction={reading ? undefined : openLog}
           bottomOffset={tabBarHeight}
         />
+        </PageColors>
         <LogWeightSheet visible={logOpen} onClose={closeLog} />
         {/* Mounted here as well as in the main branch: the header (and so its
             goal action) is shared by every branch, and a button whose sheet
@@ -383,14 +390,16 @@ export function WeightScreen() {
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
       {header}
+      <PageColors>
       <ScrollView
         ref={scrollTop.ref}
         {...scrollTop.listProps}
         refreshControl={pullSearch.refreshControl}
         style={styles.scroll}
         scrollEnabled={!scrubbing}
-        contentContainerStyle={[styles.scrollContent, { paddingBottom: Math.max(tabBarHeight + spacing.xl, scrollTop.clearance) }]}
+        contentContainerStyle={{ paddingBottom: Math.max(tabBarHeight + spacing.xl, scrollTop.clearance) }}
       >
+        <CardSection>
         <View style={styles.statRow}>
           <Stat
             styles={styles}
@@ -423,6 +432,7 @@ export function WeightScreen() {
             accessibilityLabel={`${visibleReadings.length} weigh-ins in the ${activeRangePhrase}`}
           />
         </View>
+        </CardSection>
 
         {/* Right under the stats it changes, rather than below the goal card
             and the chart — those four numbers above are the only thing on
@@ -440,13 +450,13 @@ export function WeightScreen() {
             value={rangeId}
             onChange={next => setRangeId(next)}
             label="Chart range"
+            surface="page"
           />
         </View>
 
         {goal !== null && (
-          <>
-            <Text style={styles.sectionTitle}>Your goal</Text>
-            <View style={styles.card}>
+          <CardSection title="Your goal" tone="purple">
+            <View style={styles.block}>
               {progress === null ? (
                 <Text style={styles.finding}>
                   Nothing recorded since you set this goal. Record a weight to see
@@ -476,7 +486,7 @@ export function WeightScreen() {
                     <View style={styles.goalStatRow}>
                       <Stat
                         styles={styles}
-                        variant="card"
+                        variant="tile"
                         value={formatWeight(Math.abs(progress.remainingKg), unit)}
                         label="To go"
                         accessibilityLabel={`${formatWeight(Math.abs(progress.remainingKg), unit)} to go, from ${formatWeight(goal.startKg, unit)}`}
@@ -493,7 +503,7 @@ export function WeightScreen() {
                         return (
                           <Stat
                             styles={styles}
-                            variant="card"
+                            variant="tile"
                             value={tile.value}
                             label={tile.label}
                             accessibilityLabel={`${describePace(pace.aheadKg, unit)} Your pace would have put you at ${formatWeight(pace.paceKg, unit)} by ${readingDateLabel ?? 'now'}.`}
@@ -504,7 +514,7 @@ export function WeightScreen() {
                       {etaDate !== null && (
                         <Stat
                           styles={styles}
-                          variant="card"
+                          variant="tile"
                           value={format(
                             etaDate,
                             etaDate.getFullYear() === getLogicalToday().getFullYear() ? 'MMM d' : 'MMM d, yyyy',
@@ -522,11 +532,11 @@ export function WeightScreen() {
                 </>
               )}
             </View>
-          </>
+          </CardSection>
         )}
 
-        <Text style={styles.sectionTitle}>{activeRange.sectionTitle}</Text>
-        <View style={styles.card}>
+        <CardSection title={activeRange.sectionTitle} tone="blue">
+        <View style={styles.block}>
           {visibleReadings.length === 0 ? (
             <Text style={styles.finding}>Nothing recorded in this range.</Text>
           ) : (
@@ -547,12 +557,14 @@ export function WeightScreen() {
             </>
           )}
         </View>
+        </CardSection>
 
         {/* This screen keeps no copy of a weigh-in, so there is nothing here
             to edit or delete (see docs/arch/health-data.md). Correcting or
             removing one happens in the Health app itself, alongside whatever
             else recorded it (a smart scale, another tracker) — this just
             opens the door to it, same as the Health-permission rows do. */}
+        <CardSection>
         <TouchableOpacity
           style={styles.healthLinkRow}
           activeOpacity={interaction.activeOpacity}
@@ -565,7 +577,9 @@ export function WeightScreen() {
           <Text style={styles.healthLinkText}>View or edit past weigh-ins in Health</Text>
           <Ionicons name="chevron-forward" size={iconSize.sm} color={colors.textTertiary} />
         </TouchableOpacity>
+        </CardSection>
       </ScrollView>
+      </PageColors>
       <LogWeightSheet visible={logOpen} onClose={closeLog} />
       <WeightGoalSheet
         visible={goalOpen}
@@ -621,46 +635,38 @@ interface StatProps {
   value: string;
   label: string;
   accessibilityLabel: string;
-  /** 'card' sits inside a `bgSecondary` card, so its cell needs `bgTertiary`
-   * to read as a tile rather than disappear into the card behind it. */
-  variant?: 'screen' | 'card';
+  /** 'tile' is raised off the card, for figures that share it with a sentence. */
+  variant?: 'plain' | 'tile';
 }
 
-function Stat({ styles, value, label, accessibilityLabel, variant = 'screen' }: StatProps) {
+function Stat({ styles, value, label, accessibilityLabel, variant = 'plain' }: StatProps) {
   return (
     <View
-      style={variant === 'card' ? styles.goalStatCell : styles.statCell}
+      style={variant === 'tile' ? styles.goalStatCell : styles.statCell}
       accessible
       accessibilityLabel={accessibilityLabel}
     >
-      <Text style={variant === 'card' ? styles.goalStatValue : styles.statValue}>{value}</Text>
+      <Text style={variant === 'tile' ? styles.goalStatValue : styles.statValue}>{value}</Text>
       <Text style={styles.statLabel}>{label}</Text>
     </View>
   );
 }
 
 const makeStyles = (colors: Colors) => StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.bg },
+  container: { flex: 1, backgroundColor: colors.page },
   scroll: { flex: 1 },
-  scrollContent: { paddingHorizontal: spacing.md, paddingTop: spacing.md },
-  statRow: { flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.lg },
+  statRow: { flexDirection: 'row' },
   statCell: {
     flex: 1,
-    backgroundColor: colors.bgSecondary,
-    borderRadius: radius.md,
-    paddingVertical: spacing.md,
+    paddingVertical: spacing.smd,
     alignItems: 'center',
   },
   statValue: { fontSize: font.xl, fontWeight: fontWeight.bold, color: colors.text },
   statLabel: { fontSize: font.xs, color: colors.textSecondary, marginTop: spacing.xxs, textAlign: 'center' },
-  rangeRow: { marginBottom: spacing.md },
-  sectionTitle: { ...sectionHead(colors), marginBottom: spacing.sm },
-  card: {
-    backgroundColor: colors.bgSecondary,
-    borderRadius: radius.md,
-    padding: spacing.md,
-    marginBottom: spacing.lg,
-  },
+  // On the page, between two cards.
+  rangeRow: { marginHorizontal: sectionCard.inset, marginTop: sectionCard.gap },
+  // A section's contents, where they aren't rows.
+  block: { paddingHorizontal: spacing.md, paddingVertical: spacing.smd },
   chartCaption: { fontSize: font.xs, color: colors.textTertiary, marginTop: spacing.sm },
   // One colour and one direction. The bar is an aid to the numbers beside it,
   // which stay the record — the rule ContrastBars states for its own pair.
@@ -681,10 +687,9 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    backgroundColor: colors.bgSecondary,
-    borderRadius: radius.md,
-    padding: spacing.md,
-    marginBottom: spacing.lg,
+    minHeight: 48,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.smd,
   },
   healthLinkText: { flex: 1, fontSize: font.sm, color: colors.textSecondary },
 });

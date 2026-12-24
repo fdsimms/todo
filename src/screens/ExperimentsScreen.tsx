@@ -15,8 +15,8 @@ import { useMilestoneStore } from '../store/useMilestoneStore';
 import { useExperimentStore } from '../store/useExperimentStore';
 import { useTaskStore } from '../store/useTaskStore';
 import { useSettingsStore } from '../store/useSettingsStore';
-import { useColors } from '../theme/ThemeContext';
-import { spacing, radius, font, iconSize, interaction, type Colors } from '../theme';
+import { PageColors, useCardColors } from '../theme/ThemeContext';
+import { spacing, font, iconSize, interaction, type Colors } from '../theme';
 import { rowMeta, rowTitle } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { dayKeyOf, dayKeyToDate, getCurrentDayStart } from '../utils/dateUtils';
@@ -28,7 +28,7 @@ import {
 import { startPlannedExperiment } from '../utils/experimentStart';
 import { experimentStartedMessage } from '../utils/experimentLink';
 import { ScreenHeader } from '../components/ScreenHeader';
-import { SectionHeading } from '../components/SectionHeading';
+import { CardSection } from '../components/CardSection';
 import { ProgressBar } from '../components/ProgressBar';
 import { FactLines } from '../components/FactLines';
 import { HubPills } from '../components/HubPills';
@@ -45,9 +45,9 @@ import { ScrollToTopButton } from '../components/ScrollToTopButton';
 
 /** The status groups an experiment's row is filed under, in the order they read. */
 const EXPERIMENT_GROUPS = [
-  { title: 'Running', statuses: ['running'] },
-  { title: 'Planned', statuses: ['upcoming', 'planned'] },
-  { title: 'Finished', statuses: ['finished'] },
+  { title: 'Running', tone: 'gold', statuses: ['running'] },
+  { title: 'Planned', tone: 'blue', statuses: ['upcoming', 'planned'] },
+  { title: 'Finished', tone: 'gray', statuses: ['finished'] },
 ] as const;
 
 /**
@@ -61,7 +61,8 @@ const EXPERIMENT_GROUPS = [
 export function ExperimentsScreen() {
   const pullSearch = usePullToSearch();
   const navigation = useNavigation<{ navigate: (screen: string, params?: object) => void }>();
-  const colors = useColors();
+  // Everything this screen styles itself is on a card.
+  const colors = useCardColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
   const scrollTop = useListScrollToTop();
@@ -134,6 +135,7 @@ export function ExperimentsScreen() {
           accessibilityLabel: 'New experiment',
         }]}
       />
+      <PageColors>
       <HubPills hub="health" active="Experiments" />
 
       <ScrollView
@@ -141,11 +143,10 @@ export function ExperimentsScreen() {
         {...scrollTop.listProps}
         refreshControl={pullSearch.refreshControl}
         style={styles.scroll}
-        contentContainerStyle={[styles.scrollContent, { paddingBottom: Math.max(tabBarHeight + spacing.xl, scrollTop.clearance) }]}
+        contentContainerStyle={{ paddingBottom: Math.max(tabBarHeight + spacing.xl, scrollTop.clearance) }}
       >
         {experimentRows.length === 0 ? (
-          <>
-            <SectionHeading title="Experiments" />
+          <CardSection title="Experiments" tone="blue">
             <View style={styles.block}>
               <Text style={styles.meta}>
                 Try a change for a set number of days (cutting out caffeine, an earlier
@@ -154,18 +155,17 @@ export function ExperimentsScreen() {
               </Text>
               <InlineAction label="New experiment" onPress={openNewExperiment} surface="page" style={styles.add} />
             </View>
-          </>
+          </CardSection>
         ) : (
           EXPERIMENT_GROUPS.map(group => {
             const rows = experimentRows.filter(row => (group.statuses as readonly string[]).includes(row.status));
             if (rows.length === 0) return null;
             return (
-              <View key={group.title}>
-                <SectionHeading title={group.title} />
-                {rows.map(({ experiment, status, progress, meta, summary }, i) => (
+              <CardSection key={group.title} title={group.title} tone={group.tone} count={rows.length}>
+                {rows.map(({ experiment, status, progress, meta, summary }) => (
                   <TouchableOpacity
                     key={experiment.id}
-                    style={[styles.row, i > 0 && styles.rule]}
+                    style={styles.row}
                     activeOpacity={interaction.activeOpacity}
                     onPress={() => { haptics.tap(); navigation.navigate('ExperimentDetail', { experimentId: experiment.id }); }}
                     accessibilityRole="button"
@@ -198,12 +198,12 @@ export function ExperimentsScreen() {
                     <Ionicons name="chevron-forward" size={iconSize.sm} color={colors.textTertiary} />
                   </TouchableOpacity>
                 ))}
-              </View>
+              </CardSection>
             );
           })
         )}
 
-        <SectionHeading title="Milestones" />
+        <CardSection title="Milestones" tone="purple">
         {milestoneRows.length === 0 && (
           <Text style={[styles.meta, styles.block]}>
             Mark the day something changed (starting a medicine, a new
@@ -211,7 +211,7 @@ export function ExperimentsScreen() {
           </Text>
         )}
         {compared.length > 0 && (
-          <View style={styles.card}>
+          <View style={styles.figure}>
             <SegmentedControl
               options={[
                 { value: false, label: 'All check-ins' },
@@ -244,10 +244,10 @@ export function ExperimentsScreen() {
             </Text>
           </View>
         )}
-        {notCompared.map(({ milestone }, i) => (
+        {notCompared.map(({ milestone }) => (
           <TouchableOpacity
             key={milestone.id}
-            style={[styles.row, i > 0 && styles.rule]}
+            style={styles.row}
             activeOpacity={interaction.activeOpacity}
             onPress={() => openEditMilestone(milestone)}
             accessibilityRole="button"
@@ -266,11 +266,11 @@ export function ExperimentsScreen() {
             label="Add milestone"
             onPress={openNewMilestone}
             variant={milestoneRows.length > 0 ? 'neutral' : 'accent'}
-            surface="page"
-            style={styles.add}
           />
         </View>
+        </CardSection>
       </ScrollView>
+      </PageColors>
 
       <LazySheet open={milestoneSheetOpen}>
         <MilestoneSheet
@@ -293,9 +293,8 @@ export function ExperimentsScreen() {
 }
 
 const makeStyles = (colors: Colors) => StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.bg },
+  container: { flex: 1, backgroundColor: colors.page },
   scroll: { flex: 1 },
-  scrollContent: {},
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -304,7 +303,6 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.smd,
   },
-  rule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.separator },
   rowText: { flex: 1, minWidth: 0 },
   name: { ...rowTitle(colors) },
   meta: { ...rowMeta(colors) },
@@ -312,16 +310,10 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   summary: { ...rowMeta(colors), color: colors.text, marginTop: spacing.xs },
   progress: { marginTop: spacing.sm },
   // What a section says or offers in place of a row.
-  block: { paddingHorizontal: spacing.md },
+  block: { paddingHorizontal: spacing.md, paddingVertical: spacing.smd, alignItems: 'flex-start' },
   add: { alignSelf: 'flex-start', marginTop: spacing.smd },
-  // The milestones with enough days on each side to compare: one figure, so a card.
-  card: {
-    backgroundColor: colors.bgSecondary,
-    borderRadius: radius.md,
-    padding: spacing.md,
-    marginHorizontal: spacing.md,
-    marginTop: spacing.xs,
-  },
+  // The milestones with enough days on each side to compare.
+  figure: { paddingHorizontal: spacing.md, paddingVertical: spacing.smd },
   contrasts: { marginTop: spacing.md },
   chartCaption: { fontSize: font.xs, color: colors.textTertiary, marginTop: spacing.sm },
 });

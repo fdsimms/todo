@@ -19,9 +19,8 @@ import { useTaskStore } from '../store/useTaskStore';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { useHealthStore, HEALTH_HISTORY_DAYS } from '../store/useHealthStore';
 import { useFoodLogStore, FOOD_INSIGHT_DAYS } from '../store/useFoodLogStore';
-import { useColors } from '../theme/ThemeContext';
+import { PageColors, useCardColors } from '../theme/ThemeContext';
 import { spacing, radius, font, fontWeight, animation, type Colors } from '../theme';
-import { sectionHead } from '../theme/textStyles';
 import { useTextScale } from '../hooks/useTextScale';
 import { AnimatedBarFill } from '../components/AnimatedBarFill';
 import { haptics } from '../utils/haptics';
@@ -38,6 +37,7 @@ import { trainingDays } from '../utils/workoutRecords';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { usePullToSearch } from '../hooks/usePullToSearch';
 import { HubPills } from '../components/HubPills';
+import { CardSection } from '../components/CardSection';
 import { EmptyState } from '../components/EmptyState';
 import { WideScroll } from '../components/WideScroll';
 import { InlineAction } from '../components/InlineAction';
@@ -64,7 +64,8 @@ export function MoodInsightsScreen() {
   // ==== screen setup ====
   const pullSearch = usePullToSearch();
   const navigation = useNavigation<{ navigate: (screen: string, params?: object) => void }>();
-  const colors = useColors();
+  // Everything this screen styles itself is on a card.
+  const colors = useCardColors();
   const textScaleFactor = useTextScale();
   const styles = useMemo(() => makeStyles(colors, textScaleFactor), [colors, textScaleFactor]);
   const insets = useSafeAreaInsets();
@@ -332,6 +333,7 @@ export function MoodInsightsScreen() {
           ? `${summary.loggedDays} ${summary.loggedDays === 1 ? 'day' : 'days'} logged`
           : undefined}
       />
+      <PageColors>
       <HubPills hub="health" active="Insights" />
 
       {logs.length === 0 ? (
@@ -344,15 +346,15 @@ export function MoodInsightsScreen() {
         />
       ) : (
         <WideScroll
+          cards
           ref={scrollTop.ref}
           {...scrollTop.listProps}
           refreshControl={pullSearch.refreshControl}
           style={styles.scroll}
-          contentContainerStyle={[styles.scrollContent, { paddingBottom: Math.max(tabBarHeight + spacing.xl, scrollTop.clearance) }]}
+          contentContainerStyle={{ paddingBottom: Math.max(tabBarHeight + spacing.xl, scrollTop.clearance) }}
         >
-          <>
-            <Text style={styles.sectionTitle}>Mood and what you finish</Text>
-            <View style={styles.card}>
+          <CardSection title="Mood and what you finish" tone="blue">
+            <View style={styles.block}>
               {completion.strength === null || completion.direction === null ? (
                 <Text style={styles.pending}>
                   {daysToGo > 0
@@ -398,12 +400,11 @@ export function MoodInsightsScreen() {
                 </Text>
               )}
             </View>
-          </>
+          </CardSection>
 
           {(healthFindingRows.length > 0 || averageSteps !== null || averageSleep !== null) && (
-            <>
-              <Text style={styles.sectionTitle}>Movement and sleep</Text>
-              <View style={styles.card}>
+            <CardSection title="Movement and sleep" tone="teal">
+              <View style={styles.block}>
                 {/* Wrapped rather than putting a margin on `finding` itself:
                     the card above renders exactly one of those and would gain a
                     gap it doesn't want above its own split row, which already
@@ -435,13 +436,12 @@ export function MoodInsightsScreen() {
                   {' '}aren’t cause and effect.
                 </Text>
               </View>
-            </>
+            </CardSection>
           )}
 
           {(foodFindings.length > 0 || averageCalories !== null || averageProtein !== null) && (
-            <>
-              <Text style={styles.sectionTitle}>Eating</Text>
-              <View style={styles.card}>
+            <CardSection title="Eating" tone="coral">
+              <View style={styles.block}>
                 <View style={styles.findings}>
                   {foodFindings.map(finding => (
                     <Text key={finding.key} style={styles.finding}>{finding.text}</Text>
@@ -476,13 +476,12 @@ export function MoodInsightsScreen() {
                   {' '}These patterns don’t show cause and effect.
                 </Text>
               </View>
-            </>
+            </CardSection>
           )}
 
           {foodRows.length > 0 && (
-            <>
-              <Text style={styles.sectionTitle}>Mood by what you ate</Text>
-              <View style={styles.card}>
+            <CardSection title="Mood by what you ate" tone="green">
+              <View style={styles.block}>
                 {foodRows.map((row, i) => (
                   <ContrastBars
                     key={row.key}
@@ -502,13 +501,12 @@ export function MoodInsightsScreen() {
                   {' '}without it. Both sides are days you logged at least two meals.
                 </Text>
               </View>
-            </>
+            </CardSection>
           )}
 
           {categoryRows.length > 0 && (
-            <>
-              <Text style={styles.sectionTitle}>Mood by task category</Text>
-              <View style={styles.card}>
+            <CardSection title="Mood by task category" tone="purple">
+              <View style={styles.block}>
                 {categoryRows.map((row, i) => (
                   <ContrastBars
                     key={row.label}
@@ -530,13 +528,12 @@ export function MoodInsightsScreen() {
                   Your average mood on days you finished something in that category, against days you didn’t.
                 </Text>
               </View>
-            </>
+            </CardSection>
           )}
 
           {taskRows.length > 0 && (
-            <>
-              <Text style={styles.sectionTitle}>Mood and your repeating tasks</Text>
-              <View style={styles.card}>
+            <CardSection title="Mood and your repeating tasks" tone="rose">
+              <View style={styles.block}>
                 {shownTaskRows.map((row, i) => (
                   <ContrastBars
                     key={row.label}
@@ -567,13 +564,12 @@ export function MoodInsightsScreen() {
                   didn’t. This doesn’t show cause and effect.
                 </Text>
               </View>
-            </>
+            </CardSection>
           )}
 
           {trainingRow && (
-            <>
-              <Text style={styles.sectionTitle}>Mood on training days</Text>
-              <View style={styles.card}>
+            <CardSection title="Mood on training days" tone="blue">
+              <View style={styles.block}>
                 <ContrastBars
                   first
                   label="Workout days"
@@ -591,13 +587,12 @@ export function MoodInsightsScreen() {
                   {' '}doesn’t show cause and effect.
                 </Text>
               </View>
-            </>
+            </CardSection>
           )}
 
           {symptomRows.length > 0 && (
-            <>
-              <Text style={styles.sectionTitle}>Mood with symptoms</Text>
-              <View style={styles.card}>
+            <CardSection title="Mood with symptoms" tone="coral">
+              <View style={styles.block}>
                 {symptomRows.map((row, i) => (
                   <ContrastBars
                     key={row.label}
@@ -620,13 +615,12 @@ export function MoodInsightsScreen() {
                   Your average mood on days you logged it, against days you didn’t.
                 </Text>
               </View>
-            </>
+            </CardSection>
           )}
 
           {contextTagRows.length > 0 && (
-            <>
-              <Text style={styles.sectionTitle}>Mood with context</Text>
-              <View style={styles.card}>
+            <CardSection title="Mood with context" tone="teal">
+              <View style={styles.block}>
                 {contextTagRows.map((row, i) => (
                   <ContrastBars
                     key={row.label}
@@ -645,13 +639,12 @@ export function MoodInsightsScreen() {
                   Your average mood on days a tag applied, against days it didn’t.
                 </Text>
               </View>
-            </>
+            </CardSection>
           )}
 
           {screenTimeRows.length > 0 && (
-            <>
-              <Text style={styles.sectionTitle}>Mood with screen time</Text>
-              <View style={styles.card}>
+            <CardSection title="Mood with screen time" tone="green">
+              <View style={styles.block}>
                 {screenTimeRows.map((row, i) => {
                   const hours = usageHoursLabel(row.minutes);
                   return (
@@ -675,13 +668,12 @@ export function MoodInsightsScreen() {
                   Screen time is counted in {USAGE_STEP_MINUTES} minute steps, and days with no reading aren’t included.
                 </Text>
               </View>
-            </>
+            </CardSection>
           )}
 
           {timeRows.length > 1 && (
-            <>
-              <Text style={styles.sectionTitle}>Mood by time of day</Text>
-              <View style={styles.card}>
+            <CardSection title="Mood by time of day" tone="purple">
+              <View style={styles.block}>
                 {timeRows.map((row, i) => (
                   <View
                     key={row.segment}
@@ -707,11 +699,12 @@ export function MoodInsightsScreen() {
                   </View>
                 ))}
               </View>
-            </>
+            </CardSection>
           )}
 
         </WideScroll>
       )}
+      </PageColors>
 
       <ScrollToTopButton {...scrollTop.buttonProps} />
       {pullSearch.sheet}
@@ -720,16 +713,10 @@ export function MoodInsightsScreen() {
 }
 
 const makeStyles = (colors: Colors, textScaleFactor = 1) => StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.bg },
+  container: { flex: 1, backgroundColor: colors.page },
   scroll: { flex: 1 },
-  scrollContent: { paddingHorizontal: spacing.md, paddingTop: spacing.md },
-  sectionTitle: { ...sectionHead(colors), marginBottom: spacing.sm },
-  card: {
-    backgroundColor: colors.bgSecondary,
-    borderRadius: radius.md,
-    padding: spacing.md,
-    marginBottom: spacing.lg,
-  },
+  // A section's contents, where they aren't rows.
+  block: { paddingHorizontal: spacing.md, paddingVertical: spacing.smd },
   chartCaption: { fontSize: font.xs, color: colors.textTertiary, marginTop: spacing.sm },
   showAll: { flexDirection: 'row', marginTop: spacing.md },
   pending: { fontSize: font.sm, color: colors.textSecondary, lineHeight: 20 },

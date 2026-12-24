@@ -30,6 +30,7 @@ import { RoutineEditorSheet } from '../components/RoutineEditorSheet';
 import { GroupNameSheet } from '../components/GroupNameSheet';
 import { ReorderableList } from '../components/ReorderableList';
 import { RoutineSwipeRow } from '../components/RoutineSwipeRow';
+import { SectionCardRow } from '../components/SectionCard';
 import { SectionHeading } from '../components/SectionHeading';
 import { ProgramEditorSheet } from '../components/ProgramEditorSheet';
 import { ProgramLibrarySheet } from '../components/ProgramLibrarySheet';
@@ -58,8 +59,8 @@ import {
   type ExportedWorkout,
 } from '../utils/workoutCsv';
 import { dayKeyOf } from '../utils/dateUtils';
-import { useColors } from '../theme/ThemeContext';
-import { font, fontWeight, iconSize, interaction, lineHeight, radius, spacing, type Colors } from '../theme';
+import { PageColors, useCardColors, useColors } from '../theme/ThemeContext';
+import { border, font, fontWeight, iconSize, interaction, lineHeight, radius, sectionCard, spacing, type Colors } from '../theme';
 import { rowMeta, rowTitle } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { openHealthApp } from '../utils/healthBridge';
@@ -67,6 +68,8 @@ import { BUTTON_LABEL } from '../copy/shared';
 import { catalogExercise, exerciseFacts, searchExercises, type CatalogExercise } from '../utils/exerciseCatalog';
 import { routineFacts } from '../utils/workoutRoutine';
 import { placementsFromList, routineSections, type FlatRoutineRow } from '../utils/routineGroups';
+import { cardEdgesByKey, MIDDLE_ROW, rowEdges } from '../utils/sectionCards';
+import { routineGroupColorOf } from '../utils/sectionColor';
 import { confirmDelete } from '../utils/confirmDelete';
 import { animateLayout } from '../utils/layoutAnimation';
 import { useGymStore } from '../store/useGymStore';
@@ -126,7 +129,7 @@ interface RoutineArchivedHeaderItem { kind: 'archivedHeader'; key: string; count
 /** The New routine button an empty group shows. */
 interface RoutineEmptyItem { kind: 'empty'; key: string; group: string }
 /** `first` is the top row of its group, which has no hairline over it. */
-interface RoutineRowItem { kind: 'routine'; key: string; routine: WorkoutRoutine; first: boolean }
+interface RoutineRowItem { kind: 'routine'; key: string; routine: WorkoutRoutine }
 type RoutineListItem = RoutineHeaderItem | RoutineArchivedHeaderItem | RoutineEmptyItem | RoutineRowItem;
 
 type View_ = 'overview' | 'history' | 'routines' | 'programs' | 'exercises';
@@ -184,6 +187,8 @@ export function WorkoutsScreen() {
   const fabClearance = useFabClearance();
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
+  const cardColors = useCardColors();
+  const cardStyles = useMemo(() => makeCardStyles(cardColors), [cardColors]);
 
   // ==== store reads and the gym you are at ====
   const sessions = useWorkoutStore(s => s.sessions);
@@ -301,26 +306,26 @@ export function WorkoutsScreen() {
     [sessions, health.workouts, health.windowStart],
   );
 
-  const renderHistoryRow = useCallback(({ item, index }: { item: WorkoutHistoryRow; index: number }) => {
+  const historyRow = useCallback((item: WorkoutHistoryRow) => {
     if (item.kind === 'session') {
       const { date, stats } = sessionFigures(item.session, setCounts[item.session.id] ?? 0, volumeKgBySession[item.session.id], bodyweightVolumeKgBySession[item.session.id], workoutUnit);
       const line = figuresLabel(date, stats);
       return (
         <TouchableOpacity
-          style={[styles.row, styles.inline, index > 0 && styles.rule]}
+          style={[cardStyles.row, cardStyles.inline]}
           activeOpacity={interaction.activeOpacity}
           onPress={() => openSession(item.session)}
           accessibilityRole="button"
           accessibilityLabel={`${item.session.title}, ${line}`}
           accessibilityHint={item.session.endedAt === null ? 'Opens the workout in progress' : 'Opens its times, records and sets'}
         >
-          <View style={styles.flex}>
-            <Text style={styles.title}>{item.session.title}</Text>
-            <Text style={styles.detail}>{date}</Text>
-            <View style={styles.statRow}>
+          <View style={cardStyles.flex}>
+            <Text style={cardStyles.title}>{item.session.title}</Text>
+            <Text style={cardStyles.detail}>{date}</Text>
+            <View style={cardStyles.statRow}>
               {stats.map(stat => (
-                <Text key={stat.unit} style={styles.statUnit}>
-                  {stat.value !== null && <Text style={styles.statValue}>{`${stat.value} `}</Text>}
+                <Text key={stat.unit} style={cardStyles.statUnit}>
+                  {stat.value !== null && <Text style={cardStyles.statValue}>{`${stat.value} `}</Text>}
                   {stat.unit}
                 </Text>
               ))}
@@ -338,43 +343,48 @@ export function WorkoutsScreen() {
     const facts = healthWorkoutFacts(item.workout);
     return (
       <TouchableOpacity
-        style={[styles.row, styles.inline, index > 0 && styles.rule]}
+        style={[cardStyles.row, cardStyles.inline]}
         activeOpacity={interaction.activeOpacity}
         onPress={() => { haptics.tap(); void openHealthApp(); }}
         accessibilityRole="button"
         accessibilityLabel={`${title}, ${facts.join(', ')}. ${source}`}
         accessibilityHint="Opens the Health app"
       >
-        <View style={styles.flex}>
-          <View style={styles.healthTagRow}>
+        <View style={cardStyles.flex}>
+          <View style={cardStyles.healthTagRow}>
             <Ionicons name="heart" size={iconSize.xs} color={colors.textSecondary} />
-            <Text style={styles.healthTag} numberOfLines={1}>{source}</Text>
+            <Text style={cardStyles.healthTag} numberOfLines={1}>{source}</Text>
           </View>
-          <Text style={styles.title}>{title}</Text>
-          <FactLines style={styles.detail} facts={facts} />
+          <Text style={cardStyles.title}>{title}</Text>
+          <FactLines style={cardStyles.detail} facts={facts} />
         </View>
         <Ionicons name="open-outline" size={iconSize.sm} color={colors.textTertiary} />
       </TouchableOpacity>
     );
-  }, [styles, setCounts, volumeKgBySession, bodyweightVolumeKgBySession, workoutUnit, colors, openSession]);
+  }, [cardStyles, setCounts, volumeKgBySession, bodyweightVolumeKgBySession, workoutUnit, colors, openSession]);
+  const renderHistoryRow = useCallback(({ item, index }: { item: WorkoutHistoryRow; index: number }) => (
+    <SectionCardRow {...rowEdges(index, historyRows.length, false)} lineInset={spacing.md}>{historyRow(item)}</SectionCardRow>
+  ), [historyRow, historyRows.length]);
 
   // ==== exercise rows ====
   const renderExercise = useCallback(({ item, index }: { item: CatalogExercise; index: number }) => (
+    <SectionCardRow {...rowEdges(index, results.length, false)} lineInset={spacing.md}>
     <TouchableOpacity
-      style={[styles.row, styles.inline, index > 0 && styles.rule]}
+      style={[cardStyles.row, cardStyles.inline]}
       activeOpacity={interaction.activeOpacity}
       onPress={() => openExercise(item.id)}
       accessibilityRole="button"
       accessibilityLabel={`${item.name}. ${exerciseFacts(item).join(', ')}`}
       accessibilityHint="Opens its history and records"
     >
-      <View style={styles.flex}>
-        <Text style={styles.title}>{item.name}</Text>
-        <FactLines style={styles.detail} numberOfLines={2} facts={exerciseFacts(item, viaOtherName.get(item.id))} />
+      <View style={cardStyles.flex}>
+        <Text style={cardStyles.title}>{item.name}</Text>
+        <FactLines style={cardStyles.detail} numberOfLines={2} facts={exerciseFacts(item, viaOtherName.get(item.id))} />
       </View>
       <Ionicons name="chevron-forward" size={iconSize.sm} color={colors.textTertiary} />
     </TouchableOpacity>
-  ), [styles, colors, openExercise, viaOtherName]);
+    </SectionCardRow>
+  ), [cardStyles, colors, openExercise, viaOtherName, results.length]);
 
   // Clears the start button floating in the corner, so the last row can scroll out from under it.
   const listBottom = { paddingBottom: tabBarHeight + fabClearance };
@@ -434,13 +444,13 @@ export function WorkoutsScreen() {
   // ==== the routine list ====
   const sections = useMemo(() => routineSections(routines, routineGroups), [routines, routineGroups]);
   const routineItems = useMemo<RoutineListItem[]>(() => {
-    const out: RoutineListItem[] = sections.ungrouped.map((routine, i) => ({ kind: 'routine', key: routine.id, routine, first: i === 0 }));
+    const out: RoutineListItem[] = sections.ungrouped.map(routine => ({ kind: 'routine', key: routine.id, routine }));
     for (const g of sections.groups) {
       const folded = foldedGroups.includes(g.name);
       out.push({ kind: 'header', key: `group:${g.name}`, name: g.name, count: g.routines.length, open: !folded });
       if (folded) continue;
       if (g.routines.length === 0) out.push({ kind: 'empty', key: `empty:${g.name}`, group: g.name });
-      g.routines.forEach((routine, i) => out.push({ kind: 'routine', key: routine.id, routine, first: i === 0 }));
+      g.routines.forEach(routine => out.push({ kind: 'routine', key: routine.id, routine }));
     }
     return out;
   }, [sections, foldedGroups]);
@@ -452,7 +462,7 @@ export function WorkoutsScreen() {
     const out: RoutineListItem[] = [
       { kind: 'archivedHeader', key: 'archived', count: sections.archived.length, open: archivedOpen },
     ];
-    if (archivedOpen) sections.archived.forEach((routine, i) => out.push({ kind: 'routine', key: routine.id, routine, first: i === 0 }));
+    if (archivedOpen) sections.archived.forEach(routine => out.push({ kind: 'routine', key: routine.id, routine }));
     return out;
   }, [sections.archived, archivedOpen]);
 
@@ -482,9 +492,12 @@ export function WorkoutsScreen() {
   const renderRoutine = useCallback(({ item: entry, drag }: { item: RoutineListItem; drag: () => void }) => {
     if (entry.kind === 'header' || entry.kind === 'archivedHeader') {
       const name = entry.kind === 'header' ? entry.name : 'Archived';
+      const tone = entry.kind === 'header' ? routineGroupColorOf(entry.name) : 'gray';
       return (
         <SectionHeading
           title={name}
+          tone={tone}
+          alone={!entry.open}
           count={entry.count}
           collapsed={!entry.open}
           onPress={() => toggleHeader(entry)}
@@ -501,7 +514,7 @@ export function WorkoutsScreen() {
               accessibilityLabel={`${name} group options`}
               style={styles.groupMenu}
             >
-              <Ionicons name="ellipsis-horizontal" size={iconSize.md} color={colors.text} />
+              <Ionicons name="ellipsis-horizontal" size={iconSize.md} color={colors.sections[tone].ink} />
             </HoverTouchable>
           ) : undefined}
         />
@@ -509,7 +522,7 @@ export function WorkoutsScreen() {
     }
     if (entry.kind === 'empty') {
       return (
-        <View style={styles.emptyGroup}>
+        <View style={cardStyles.emptyGroup}>
           <InlineAction
             icon="add"
             label="New routine"
@@ -529,7 +542,7 @@ export function WorkoutsScreen() {
         onDelete={() => deleteRoutine(item)}
       >
         <TouchableOpacity
-          style={[styles.row, styles.inline, !entry.first && styles.rule, item.archived && styles.archivedRow]}
+          style={[cardStyles.row, cardStyles.inline, item.archived && cardStyles.archivedRow]}
           activeOpacity={interaction.activeOpacity}
           onPress={() => openEditor(item.id)}
           onLongPress={item.archived ? undefined : drag}
@@ -537,14 +550,14 @@ export function WorkoutsScreen() {
           accessibilityRole="button"
           accessibilityLabel={`Edit ${item.name}`}
         >
-          <View style={styles.flex}>
-            <Text style={styles.title}>{item.name}</Text>
+          <View style={cardStyles.flex}>
+            <Text style={cardStyles.title}>{item.name}</Text>
             <FactLines
-              style={styles.detail}
+              style={cardStyles.detail}
               numberOfLines={2}
               facts={routineFacts(item.items, id => catalogExercise(exercises, id)?.primaryMuscles ?? [])}
             />
-            {!item.archived && !!fitLine(item) && <Text style={styles.fitDetail}>{fitLine(item)}</Text>}
+            {!item.archived && !!fitLine(item) && <Text style={cardStyles.fitDetail}>{fitLine(item)}</Text>}
           </View>
           {item.archived ? (
             <InlineAction
@@ -566,7 +579,7 @@ export function WorkoutsScreen() {
             <HoverTouchable
               activeOpacity={interaction.activeOpacity}
               hitSlop={8}
-              style={styles.rowMenuButton}
+              style={cardStyles.rowMenuButton}
               onPress={e => {
                 haptics.tap();
                 setRowMenu({ routine: item, anchor: { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY } });
@@ -581,6 +594,25 @@ export function WorkoutsScreen() {
       </RoutineSwipeRow>
     );
   }, [styles, colors, exercises, openEditor, startWorkout, fitLine, toggleHeader, archiveRoutine, deleteRoutine, mirroringMode]);
+
+  // Two lists, each with cards of its own: Archived is outside the one that is dragged.
+  const routineEdges = useMemo(() => {
+    const edgesOf = (items: RoutineListItem[]) => cardEdgesByKey(
+      items,
+      item => item.key,
+      item => (item.kind === 'header' || item.kind === 'archivedHeader' ? 'heading' : 'row'),
+    );
+    return new Map([...edgesOf(routineItems), ...edgesOf(archivedItems)]);
+  }, [routineItems, archivedItems]);
+
+  const renderRoutineItem = ({ item, drag, isActive }: { item: RoutineListItem; drag: () => void; isActive: boolean }) => {
+    if (item.kind === 'header' || item.kind === 'archivedHeader') return renderRoutine({ item, drag });
+    return (
+      <SectionCardRow {...(routineEdges.get(item.key) ?? MIDDLE_ROW)} lifted={isActive} lineInset={spacing.md}>
+        {renderRoutine({ item, drag })}
+      </SectionCardRow>
+    );
+  };
 
   // ==== programs ====
   const openProgram = useCallback((programId: string | null) => {
@@ -609,7 +641,7 @@ export function WorkoutsScreen() {
     return name ? [{ program: p, routine: name }] : [];
   }), [livePrograms, sessions, routines, routineName]);
 
-  const renderProgram = useCallback(({ item, index }: { item: WorkoutProgram; index: number }) => {
+  const renderProgramRow = useCallback(({ item, index }: { item: WorkoutProgram; index: number }) => {
     const progress = programProgress(item, sessions, routines);
     const next = progress.nextRoutineId ? routineName(progress.nextRoutineId) : null;
     // The raised maxes for the next cycle of a percentage program, offered
@@ -627,23 +659,24 @@ export function WorkoutsScreen() {
     };
     const canMakeCurrent = choosesProgram && current?.id !== item.id && isRunnableProgram(item);
     return (
+      <SectionCardRow {...rowEdges(index, livePrograms.length, false)} lineInset={spacing.md}>
       <TouchableOpacity
-        style={[styles.row, index > 0 && styles.rule]}
+        style={cardStyles.row}
         activeOpacity={interaction.activeOpacity}
         onPress={() => openProgram(item.id)}
         accessibilityRole="button"
         accessibilityLabel={`Edit ${item.name}`}
       >
-        {choosesProgram && current?.id === item.id && <Text style={styles.currentTag}>Current</Text>}
-        <Text style={styles.title}>{item.name}</Text>
-        <FactLines style={styles.detail} numberOfLines={2} facts={programFacts(item, progress, routineName)} />
+        {choosesProgram && current?.id === item.id && <Text style={cardStyles.currentTag}>Current</Text>}
+        <Text style={cardStyles.title}>{item.name}</Text>
+        <FactLines style={cardStyles.detail} numberOfLines={2} facts={programFacts(item, progress, routineName)} />
         {raises.length > 0 && (
-          <View style={styles.notice}>
-            <Text style={styles.noticeText}>Raise the training maxes for the next cycle:</Text>
+          <View style={cardStyles.notice}>
+            <Text style={cardStyles.noticeText}>Raise the training maxes for the next cycle:</Text>
             {raises.map(r => (
-              <View key={r.exerciseId} style={styles.noticeLine}>
-                <Text style={styles.noticeName}>{catalogExercise(exercises, r.exerciseId)?.name ?? 'Unknown exercise'}</Text>
-                <Text style={styles.noticeValue}>
+              <View key={r.exerciseId} style={cardStyles.noticeLine}>
+                <Text style={cardStyles.noticeName}>{catalogExercise(exercises, r.exerciseId)?.name ?? 'Unknown exercise'}</Text>
+                <Text style={cardStyles.noticeValue}>
                   {`${formatWeightNumber(r.fromKg, workoutUnit)} → ${formatWeightNumber(r.toKg, workoutUnit)} ${workoutUnit}`}
                 </Text>
               </View>
@@ -651,7 +684,7 @@ export function WorkoutsScreen() {
           </View>
         )}
         {(next || raises.length > 0 || canMakeCurrent) && (
-          <View style={[styles.actions, styles.programActions]}>
+          <View style={[styles.actions, cardStyles.programActions]}>
             {raises.length > 0 && <InlineAction label="Start again" surface="page" onPress={startNextCycle} />}
             {next && (
               <InlineAction
@@ -675,8 +708,9 @@ export function WorkoutsScreen() {
           </View>
         )}
       </TouchableOpacity>
+      </SectionCardRow>
     );
-  }, [styles, sessions, routines, routineName, exercises, workoutUnit, openProgram, startWorkout, choosesProgram, current]);
+  }, [cardStyles, styles, sessions, routines, routineName, exercises, workoutUnit, openProgram, startWorkout, choosesProgram, current, livePrograms.length]);
 
   const programActions = (
     <View style={styles.listActions}>
@@ -732,12 +766,12 @@ export function WorkoutsScreen() {
   // ==== the live workout card ====
   const liveDone = (liveSets ?? []).filter(x => x.completedAt !== null).length;
   const liveCard = live ? (
-    <View style={styles.liveCard}>
+    <View style={cardStyles.liveCard}>
       <View>
-        <Text style={styles.liveTag}>In progress</Text>
-        <Text style={styles.title} numberOfLines={2}>{live.title}</Text>
+        <Text style={cardStyles.liveTag}>In progress</Text>
+        <Text style={cardStyles.title} numberOfLines={2}>{live.title}</Text>
         <FactLines
-          style={styles.detail}
+          style={cardStyles.detail}
           facts={[
             `${liveDone} of ${(liveSets ?? []).length} sets done`,
             `Started at ${formatTimeOfDay(new Date(live.startedAt))}`,
@@ -755,15 +789,15 @@ export function WorkoutsScreen() {
   ) : null;
 
   const routineActions = (
-    <>
+    <PageColors>
       <View style={[styles.actions, styles.listActions]}>
         <InlineAction icon="add" label="New routine" surface="page" onPress={() => openEditor(null)} />
         <InlineAction icon="folder-open-outline" label="New group" variant="neutral" surface="page" onPress={() => openGroupSheet(null)} />
       </View>
       {archivedItems.map(entry => (
-        <React.Fragment key={entry.key}>{renderRoutine({ item: entry, drag: () => {} })}</React.Fragment>
+        <React.Fragment key={entry.key}>{renderRoutineItem({ item: entry, drag: () => {}, isActive: false })}</React.Fragment>
       ))}
-    </>
+    </PageColors>
   );
 
   return (
@@ -781,6 +815,7 @@ export function WorkoutsScreen() {
           accessibilityLabel: 'More workout options',
         }]}
       />
+      <PageColors>
       <View style={styles.segments}>
         <SegmentedControl
           options={VIEW_OPTIONS}
@@ -803,11 +838,11 @@ export function WorkoutsScreen() {
         <FlatList
           data={livePrograms}
           keyExtractor={p => p.id}
-          renderItem={renderProgram}
+          renderItem={renderProgramRow}
           refreshControl={pullSearch.refreshControl}
-          contentContainerStyle={[styles.list, listBottom]}
+          contentContainerStyle={listBottom}
           ListHeaderComponent={livePrograms.length === 0 ? (
-            <EmptyNote icon="calendar-outline">
+            <EmptyNote icon="calendar-outline" style={styles.emptyNote}>
               No programs yet. Add one from the library, or make your own from your routines.
             </EmptyNote>
           ) : null}
@@ -828,11 +863,11 @@ export function WorkoutsScreen() {
           <ReorderableList
             data={routineItems}
             keyExtractor={r => r.key}
-            renderItem={({ item, drag }) => renderRoutine({ item, drag })}
+            renderItem={renderRoutineItem}
             onReorder={commitArrangement}
             placeholderStyle={styles.dropSlot}
             refreshControl={pullSearch.refreshControl}
-            contentContainerStyle={[styles.list, listBottom]}
+            contentContainerStyle={listBottom}
             ListFooterComponent={routineActions}
           />
         )
@@ -853,9 +888,9 @@ export function WorkoutsScreen() {
             onOpenRoutine={routineId => openEditor(routineId)}
             refreshControl={pullSearch.refreshControl}
             bottomPadding={listBottom.paddingBottom}
-            recent={recentSessions.map((session, index) => (
+            recent={recentSessions.map(session => (
               <React.Fragment key={session.id}>
-                {renderHistoryRow({ item: { kind: 'session', key: session.id, session }, index })}
+                {historyRow({ kind: 'session', key: session.id, session })}
               </React.Fragment>
             ))}
           />
@@ -876,7 +911,7 @@ export function WorkoutsScreen() {
             keyExtractor={r => r.key}
             renderItem={renderHistoryRow}
             refreshControl={pullSearch.refreshControl}
-            contentContainerStyle={[styles.list, listBottom]}
+            contentContainerStyle={listBottom}
             showsVerticalScrollIndicator={false}
           />
         )
@@ -902,7 +937,7 @@ export function WorkoutsScreen() {
               keyExtractor={e => e.id}
               renderItem={renderExercise}
               refreshControl={pullSearch.refreshControl}
-              contentContainerStyle={[styles.list, listBottom]}
+              contentContainerStyle={listBottom}
               keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}
               {...keyboardScroll.props}
@@ -911,6 +946,7 @@ export function WorkoutsScreen() {
           )}
         </>
       )}
+      </PageColors>
       {pullSearch.sheet}
       <Fab
         icon="play"
@@ -1076,26 +1112,33 @@ export function WorkoutsScreen() {
 }
 
 const makeStyles = (colors: Colors) => StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.bg },
-  segments: { paddingHorizontal: spacing.md, marginTop: spacing.sm, marginBottom: spacing.sm },
-  gymLine: { paddingHorizontal: spacing.md },
-  search: { marginHorizontal: spacing.md, marginTop: spacing.sm, marginBottom: spacing.sm },
-  list: { paddingTop: spacing.xs },
-  // What sits under a list of rows, which run to the edges and bring their own side padding.
-  listActions: { paddingHorizontal: spacing.md, paddingTop: spacing.sm },
+  container: { flex: 1, backgroundColor: colors.page },
+  segments: { paddingHorizontal: sectionCard.inset, marginTop: spacing.sm },
+  gymLine: { paddingHorizontal: spacing.md, marginTop: spacing.sm },
+  search: { backgroundColor: colors.card, marginHorizontal: sectionCard.inset, marginTop: spacing.sm, marginBottom: spacing.sm },
+  // What sits under a list's cards.
+  listActions: { paddingHorizontal: sectionCard.inset, paddingTop: spacing.smd },
+  emptyNote: { marginHorizontal: sectionCard.inset, marginTop: sectionCard.gap },
+  // Level with the first line of the heading beside it.
+  groupMenu: { minHeight: lineHeight.xl, justifyContent: 'center' },
+  // The card's own color around the gap a dragged row leaves, so the card doesn't come apart.
+  dropSlot: { marginHorizontal: sectionCard.inset, borderWidth: spacing.xs, borderColor: colors.card, backgroundColor: colors.bgTertiary },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.xs },
+  footHint: { color: colors.textTertiary, fontSize: font.xs, marginTop: spacing.sm },
+});
+
+/** What is inside a section's card, from `useCardColors`. */
+const makeCardStyles = (colors: Colors) => StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
   inline: { flexDirection: 'row', alignItems: 'center', gap: spacing.smd },
   archivedRow: { opacity: 0.75 },
-  // Level with the first line of the heading beside it.
-  groupMenu: { minHeight: lineHeight.heading, justifyContent: 'center' },
-  dropSlot: { borderRadius: radius.lg, backgroundColor: colors.accentSubtle, opacity: 0.7 },
   emptyGroup: { flexDirection: 'row', paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
   rowMenuButton: { paddingLeft: spacing.xs },
   liveCard: {
     gap: spacing.smd,
-    marginHorizontal: spacing.md, marginBottom: spacing.sm,
-    backgroundColor: colors.bgSecondary, borderRadius: radius.lg,
-    borderWidth: 1.5, borderColor: colors.accent,
+    marginHorizontal: sectionCard.inset, marginTop: sectionCard.gap,
+    backgroundColor: colors.bg, borderRadius: sectionCard.radius,
+    borderWidth: border.md, borderColor: colors.accent,
     paddingHorizontal: spacing.md, paddingVertical: spacing.smd,
   },
   liveTag: {
@@ -1104,18 +1147,15 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     fontWeight: fontWeight.semibold,
     marginBottom: spacing.xxs,
   },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.xs },
   programActions: { marginTop: spacing.md },
   // Opaque: a routine's row slides over its swipe panels and floats while it is dragged.
   row: { backgroundColor: colors.bg, minHeight: 56, paddingHorizontal: spacing.md, paddingVertical: spacing.smd },
-  rule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.separator },
   title: { ...rowTitle(colors) },
   notice: { backgroundColor: colors.bgSecondary, borderRadius: radius.md, paddingHorizontal: spacing.smd, paddingVertical: spacing.sm, marginTop: spacing.smd, gap: spacing.xs },
   noticeText: { color: colors.text, fontSize: font.sm },
   noticeLine: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: spacing.sm },
   noticeName: { flex: 1, color: colors.textSecondary, fontSize: font.sm },
   noticeValue: { color: colors.text, fontSize: font.sm, fontWeight: fontWeight.semibold, fontVariant: ['tabular-nums'] },
-  footHint: { color: colors.textTertiary, fontSize: font.xs, marginTop: spacing.sm },
   detail: { ...rowMeta(colors) },
   statRow: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.md },
   statUnit: { ...rowMeta(colors) },

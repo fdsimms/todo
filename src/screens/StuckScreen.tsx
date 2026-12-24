@@ -23,6 +23,7 @@ import { useScreenSettings, withScreenSettings } from '../hooks/useScreenSetting
 import { EmptyState } from '../components/EmptyState';
 import { StackRail } from '../components/TaskGroupBody';
 import { STACK_INDENT } from '../components/TaskItem';
+import { SectionCardRow } from '../components/SectionCard';
 import { SectionHeading } from '../components/SectionHeading';
 import { DeliverablePromptSheet } from '../components/DeliverablePromptSheet';
 import { DeliverablePromptQueue } from '../components/DeliverablePromptQueue';
@@ -31,7 +32,7 @@ import { hasMission } from '../utils/missions';
 import { PostponeCheckActions, type PostponeCheckAction } from '../components/PostponeCheckBanner';
 import { useSheetSubject } from '../hooks/useSheetSubject';
 import { usePullToSearch } from '../hooks/usePullToSearch';
-import { useTheme } from '../theme/ThemeContext';
+import { PageColors, useCardColors } from '../theme/ThemeContext';
 import { spacing, font, lineHeight, listRow, fontWeight, iconSize, radius, border, checkboxRadius, interaction, type Colors } from '../theme';
 import { haptics } from '../utils/haptics';
 import { animateLayout } from '../utils/layoutAnimation';
@@ -43,9 +44,10 @@ import { asksOnCompletion } from '../utils/deliverables';
 import { bountyCoinsFor, canPostBounty, isBountyLive } from '../utils/rewards';
 import { listItemFinder } from '../utils/listMode';
 import { formatTaskDate, getCurrentDayStart, getDayStart } from '../utils/dateUtils';
+import { cardEdgesByKey, MIDDLE_ROW } from '../utils/sectionCards';
 import { differenceInCalendarDays } from 'date-fns/differenceInCalendarDays';
 import type { DriftEntry } from '../utils/postpone';
-import type { Person, Task } from '../types';
+import type { Person, SectionColor, Task } from '../types';
 import { resetToPeople } from '../navigation/navigationRef';
 import { useListScrollToTop } from '../hooks/useListScrollToTop';
 import { ScrollToTopButton } from '../components/ScrollToTopButton';
@@ -108,7 +110,7 @@ type WaitSection =
  * this same union with extra ceremony around it.
  */
 type StuckRow =
-  | { kind: 'heading'; key: string; label: string }
+  | { kind: 'heading'; key: string; label: string; tone: SectionColor; count: number }
   | { kind: 'wait'; key: string; section: WaitSection }
   | { kind: 'drift'; key: string; entry: DriftEntry };
 
@@ -178,7 +180,8 @@ export function StuckScreen() {
     () => new Map(projects.map(p => [p.id, p.title])),
     [projects],
   );
-  const { colors } = useTheme();
+  // Everything this screen styles itself is on a card.
+  const colors = useCardColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
 
   const [editingTask, setEditingTask] = useState<Task | null>(null);
@@ -256,19 +259,23 @@ export function StuckScreen() {
   const rows = useMemo<StuckRow[]>(() => {
     const out: StuckRow[] = [];
     if (waitSections.length > 0) {
-      out.push({ kind: 'heading', key: 'h:waiting', label: 'Waiting' });
+      out.push({ kind: 'heading', key: 'h:waiting', label: 'Waiting', tone: 'blue', count: waitingTasks.length });
       for (const section of waitSections) {
         out.push({ kind: 'wait', key: `wait:${section.kind}:${section.key}`, section });
       }
     }
     if (driftEntries.length > 0) {
-      out.push({ kind: 'heading', key: 'h:drifting', label: 'Drifting' });
+      out.push({ kind: 'heading', key: 'h:drifting', label: 'Drifting', tone: 'coral', count: driftEntries.length });
       for (const entry of driftEntries) {
         out.push({ kind: 'drift', key: `drift:${entry.task.id}`, entry });
       }
     }
     return out;
-  }, [waitSections, driftEntries]);
+  }, [waitSections, driftEntries, waitingTasks.length]);
+  const edges = useMemo(
+    () => cardEdgesByKey(rows, row => row.key, row => (row.kind === 'heading' ? 'heading' : 'row')),
+    [rows],
+  );
 
   const subtitle = useMemo(() => {
     const parts: string[] = [];
@@ -385,7 +392,7 @@ export function StuckScreen() {
     if (section.kind === 'person') {
       const name = displayNameOf(section.person);
       return (
-        <View>
+        <View style={styles.waitSection}>
           <View style={styles.blockerHeader}>
             {/* No checkbox: nobody completes a person, so there is no
                 "finish this and release them" here. The glyph is the
@@ -444,7 +451,7 @@ export function StuckScreen() {
     const releasing = section.data.filter(t =>
       liveBlockersOf(t, resolveBlocker).length === 1 && !isWaitingOnPerson(t, resolvePerson)).length;
     return (
-      <View>
+      <View style={styles.waitSection}>
         <View style={styles.blockerHeader}>
           {blockedItself ? (
             <View style={styles.checkboxSlot}>
@@ -553,19 +560,26 @@ export function StuckScreen() {
       <ScreenHeader title="Stuck" subtitle={subtitle} actions={withScreenSettings(undefined, screenSettings.action)} />
       <ScreenSettingsSheet {...screenSettings.sheet} />
 
+      <PageColors>
       <FlatList
         ref={scrollTop.ref}
         {...scrollTop.listProps}
         refreshControl={pullSearch.refreshControl}
         data={rows}
         keyExtractor={row => row.key}
-        contentContainerStyle={rows.length === 0 ? styles.emptyContainer : [styles.listContent, { paddingBottom: Math.max(tabBarHeight + spacing.md, scrollTop.clearance) }]}
+        contentContainerStyle={rows.length === 0 ? styles.emptyContainer : { paddingBottom: Math.max(tabBarHeight + spacing.md, scrollTop.clearance) }}
         renderItem={({ item }) => {
           if (item.kind === 'heading') {
-            return <SectionHeading title={item.label} />;
+            return <SectionHeading title={item.label} tone={item.tone} count={item.count} />;
           }
-          if (item.kind === 'wait') return renderWaitSection(item.section);
-          return renderDriftRow(item.entry);
+          return (
+            <SectionCardRow
+              {...(edges.get(item.key) ?? MIDDLE_ROW)}
+              lineInset={item.kind === 'wait' ? listRow.text : spacing.md}
+            >
+              {item.kind === 'wait' ? renderWaitSection(item.section) : renderDriftRow(item.entry)}
+            </SectionCardRow>
+          );
         }}
         ListEmptyComponent={
           <EmptyState
@@ -579,6 +593,7 @@ export function StuckScreen() {
           />
         }
       />
+      </PageColors>
 
       {shownPromptTask && (
         <DeliverablePromptSheet
@@ -702,9 +717,10 @@ const WaiterRow = React.memo(function WaiterRow({ task, categoryLabel, dateLabel
 });
 
 const makeStyles = (colors: Colors) => StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.bg },
-  listContent: { paddingTop: spacing.xs, paddingBottom: 40 },
+  container: { flex: 1, backgroundColor: colors.page },
   emptyContainer: { flexGrow: 1 },
+  // A blocker and what waits on it: the last of those clears the hairline under it.
+  waitSection: { paddingBottom: spacing.xs },
   blockerHeader: {
     flexDirection: 'row',
     alignItems: 'flex-start',
@@ -778,8 +794,6 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm + 2,
     gap: spacing.sm,
-    borderBottomWidth: border.hairline,
-    borderBottomColor: colors.separator,
   },
   driftTitle: { color: colors.text, fontSize: font.lg, lineHeight: lineHeight.md, fontWeight: fontWeight.medium },
   driftFacts: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.smd, marginTop: spacing.xxs },

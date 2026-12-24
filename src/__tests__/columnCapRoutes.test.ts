@@ -21,22 +21,31 @@ import { CARD_PAGE_ROUTES, DASHBOARD_ROUTES } from '../utils/columnCap';
 const SRC = join(__dirname, '..');
 const read = (relative: string) => readFileSync(join(SRC, relative), 'utf8');
 
-/** The file a tab route's screen is imported from, read off the navigator's own imports. */
-function screenFileFor(route: string): string {
-  const navigator = read(join('navigation', 'AppNavigator.tsx'));
-  const registered = navigator.match(new RegExp(`^\\s*${route}: freezeWhenBlurred\\((\\w+)\\)`, 'm'));
-  if (!registered) throw new Error(`${route} is not a tab screen in AppNavigator`);
-  const imported = navigator.match(new RegExp(`import \\{[^}]*\\b${registered[1]}\\b[^}]*\\} from '\\.\\./screens/(\\w+)'`));
-  if (!imported) throw new Error(`could not find where ${registered[1]} is imported from`);
+const NAVIGATOR = read(join('navigation', 'AppNavigator.tsx'));
+
+/** Every route and the component it shows: the tabs, and the screens pushed over them. */
+function registeredScreens(): [route: string, component: string][] {
+  const tabs = [...NAVIGATOR.matchAll(/^\s*(\w+): freezeWhenBlurred\((\w+)\)/gm)];
+  const pushed = [...NAVIGATOR.matchAll(/^\s*name="(\w+)"\n\s*component=\{(\w+Screen)\}/gm)];
+  return [...tabs, ...pushed].map(m => [m[1], m[2]]);
+}
+
+/** The file a screen is imported from, read off the navigator's own imports. */
+function screenFileFor(component: string): string {
+  const imported = NAVIGATOR.match(new RegExp(`import \\{[^}]*\\b${component}\\b[^}]*\\} from '\\.\\./screens/([\\w/]+)'`));
+  if (!imported) throw new Error(`could not find where ${component} is imported from`);
   return join('screens', `${imported[1]}.tsx`);
 }
 
-/** Every tab route whose screen's source matches. */
+/** Every route whose screen's source matches. */
 function routesWhoseScreen(matches: RegExp): Set<string> {
-  const navigator = read(join('navigation', 'AppNavigator.tsx'));
-  const registered = [...navigator.matchAll(/^\s*(\w+): freezeWhenBlurred\(\w+\)/gm)].map(m => m[1]);
-  return new Set(registered.filter(route => matches.test(read(screenFileFor(route)))));
+  return new Set(registeredScreens().filter(([, component]) => matches.test(read(screenFileFor(component)))).map(([route]) => route));
 }
+
+it('finds both the tabs and the screens pushed over them', () => {
+  const routes = registeredScreens().map(([route]) => route);
+  expect(routes).toEqual(expect.arrayContaining(['Today', 'Workouts', 'MoodHistory', 'ProjectDetail']));
+});
 
 it('the dashboard routes are the screens that render a WideScroll', () => {
   expect(routesWhoseScreen(/<WideScroll\b/)).toEqual(new Set(DASHBOARD_ROUTES));

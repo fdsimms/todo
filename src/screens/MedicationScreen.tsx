@@ -12,8 +12,8 @@ import { FactLines } from '../components/FactLines';
 import { useMedicationStore } from '../store/useMedicationStore';
 import { useMilestoneStore } from '../store/useMilestoneStore';
 import { useTaskStore } from '../store/useTaskStore';
-import { useColors } from '../theme/ThemeContext';
-import { spacing, radius, border, checkboxRadius, iconSize, interaction, type Colors } from '../theme';
+import { PageColors, useCardColors } from '../theme/ThemeContext';
+import { spacing, radius, border, checkboxRadius, font, fontWeight, iconSize, interaction, type Colors } from '../theme';
 import { rowMeta, rowTitle } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { dayKeyOf, getCurrentDayStart } from '../utils/dateUtils';
@@ -54,7 +54,7 @@ import {
 import { ScreenHeader } from '../components/ScreenHeader';
 import { Beats } from '../components/Beats';
 import { HelpText } from '../components/HelpText';
-import { SectionHeading } from '../components/SectionHeading';
+import { CardSection } from '../components/CardSection';
 import { HubPills } from '../components/HubPills';
 import { EmptyState } from '../components/EmptyState';
 import { InlineAction } from '../components/InlineAction';
@@ -108,7 +108,8 @@ export function MedicationScreen() {
   const timeToken = useClockTimeToken();
   const actionMenu = useActionMenu();
   const pullSearch = usePullToSearch();
-  const colors = useColors();
+  // Everything this screen styles itself is on a card.
+  const colors = useCardColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
   const scrollTop = useListScrollToTop();
@@ -325,21 +326,16 @@ export function MedicationScreen() {
   };
 
   // A section that lists doses carries its own way to record one.
-  const recordHeader = (title: string) => (
-    <SectionHeading
-      title={title}
-      right={(
-        <HoverTouchable
-          onPress={openNew}
-          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-          activeOpacity={interaction.activeOpacity}
-          accessibilityRole="button"
-          accessibilityLabel="Record a dose"
-        >
-          <Ionicons name="add-circle-outline" size={iconSize.xl} color={colors.accent} />
-        </HoverTouchable>
-      )}
-    />
+  const recordAction = (tone: 'gold' | 'gray') => (
+    <HoverTouchable
+      onPress={openNew}
+      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+      activeOpacity={interaction.activeOpacity}
+      accessibilityRole="button"
+      accessibilityLabel="Record a dose"
+    >
+      <Ionicons name="add-circle" size={iconSize.lg} color={colors.sections[tone].ink} />
+    </HoverTouchable>
   );
 
   const header = (
@@ -368,7 +364,7 @@ export function MedicationScreen() {
           <Beats total={dueCount.total} done={dueCount.done} label={`${dueCount.done} of ${dueCount.total} taken today`} style={styles.beats} />
         )}
       </ScreenHeader>
-      <HubPills hub="health" active="Medications" />
+      <PageColors><HubPills hub="health" active="Medications" /></PageColors>
     </>
   );
 
@@ -391,6 +387,7 @@ export function MedicationScreen() {
     return (
       <View style={[styles.container, { paddingTop: insets.top }]}>
         {header}
+        <PageColors>
         <EmptyState
           icon="medkit-outline"
           title="No medications yet"
@@ -399,6 +396,7 @@ export function MedicationScreen() {
           onAction={() => { haptics.tap(); setAddOpen(true); }}
           bottomOffset={tabBarHeight}
         />
+        </PageColors>
         {sheets}
       </View>
     );
@@ -407,17 +405,22 @@ export function MedicationScreen() {
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
       {header}
+      <PageColors>
       <ScrollView
         ref={scrollTop.ref}
         {...scrollTop.listProps}
         refreshControl={pullSearch.refreshControl}
         style={styles.scroll}
-        contentContainerStyle={[styles.scrollContent, { paddingBottom: Math.max(tabBarHeight + spacing.xl, scrollTop.clearance) }]}
+        contentContainerStyle={{ paddingBottom: Math.max(tabBarHeight + spacing.xl, scrollTop.clearance) }}
       >
         {(dueTasks.length > 0 || takenToday.length > 0) && (
-          <>
-            {recordHeader('Today')}
-            <View>
+          <CardSection
+            title="Today"
+            tone="gold"
+            count={dueCount.total > 0 ? `${dueCount.done} of ${dueCount.total}` : undefined}
+            right={recordAction('gold')}
+            lineInset={spacing.md + CHECK_SIZE + spacing.smd}
+          >
               {takenToday.map(log => {
                 const undoable = log.taskId !== null && undoableTaskIds.has(log.taskId);
                 // A dose with no task behind it has no check to take back, so a
@@ -488,21 +491,30 @@ export function MedicationScreen() {
                   </TouchableOpacity>
                 );
               })}
-            </View>
-          </>
+          </CardSection>
         )}
 
         {offers.length > 0 && (
-          <>
-            <SectionHeading
-              title={offers.length === 1 ? 'New medication' : 'New medications'}
-              right={<InlineAction label="Not now" variant="neutral" surface="page" onPress={dismissOffers} accessibilityLabel="Not now, don’t add milestones for these" />}
-            />
+          <CardSection
+            title={offers.length === 1 ? 'New medication' : 'New medications'}
+            tone="purple"
+            right={(
+              <HoverTouchable
+                onPress={dismissOffers}
+                hitSlop={8}
+                activeOpacity={interaction.activeOpacity}
+                accessibilityRole="button"
+                accessibilityLabel="Not now, don’t add milestones for these"
+              >
+                <Text style={[styles.headingAction, { color: colors.sections.purple.ink }]}>Not now</Text>
+              </HoverTouchable>
+            )}
+          >
             <HelpText style={[styles.meta, styles.inset]}>
               Add the day you started as a milestone to compare how you felt before and after.
             </HelpText>
-            {offers.map((offer, index) => (
-              <View key={offer.key} style={[styles.row, index > 0 && styles.rule]}>
+            {offers.map(offer => (
+              <View key={offer.key} style={styles.row}>
                 <View style={styles.rowText}>
                   <Text style={styles.name} numberOfLines={2}>{offer.name}</Text>
                   <Text style={styles.meta}>Started {format(new Date(`${offer.firstDayKey}T12:00:00`), 'MMM d')}</Text>
@@ -519,19 +531,17 @@ export function MedicationScreen() {
                 />
               </View>
             ))}
-          </>
+          </CardSection>
         )}
 
         {allStats.length > 0 && (regularStats.length > 0 || stats.length === 0) && (
-          <>
-            <SectionHeading title="What you take" />
-            <View>
+          <CardSection title="What you take" tone="teal">
               {stats.length === 0 && (
                 <Text style={[styles.meta, styles.inset]}>
                   Everything is archived. Record a dose to bring a medication back.
                 </Text>
               )}
-              {regularStats.map((stat, index) => (
+              {regularStats.map(stat => (
                 <MedicationRow
                   key={stat.key}
                   stat={stat}
@@ -540,22 +550,18 @@ export function MedicationScreen() {
                   logs={logs}
                   settings={settings}
                   supplyTask={taskSupplyFor(supplyTasks, stat.name)}
-                  first={index === 0}
                   styles={styles}
                   colors={colors}
                   onPress={() => openDetail(stat)}
                   onStop={() => confirmStop(stat.name)}
                 />
               ))}
-            </View>
-          </>
+          </CardSection>
         )}
 
         {asNeededStats.length > 0 && (
-          <>
-            <SectionHeading title="As needed" />
-            <View>
-              {asNeededStats.map((stat, index) => (
+          <CardSection title="As needed" tone="blue">
+              {asNeededStats.map(stat => (
                 <MedicationRow
                   key={stat.key}
                   stat={stat}
@@ -564,7 +570,6 @@ export function MedicationScreen() {
                   logs={logs}
                   settings={settings}
                   supplyTask={taskSupplyFor(supplyTasks, stat.name)}
-                  first={index === 0}
                   styles={styles}
                   colors={colors}
                   onPress={() => openDetail(stat)}
@@ -572,15 +577,12 @@ export function MedicationScreen() {
                   onStop={() => confirmStop(stat.name)}
                 />
               ))}
-            </View>
-          </>
+          </CardSection>
         )}
 
         {archivedStats.length > 0 && (
-          <>
-            <SectionHeading title="Archived" />
-            <View>
-              {archivedStats.map((stat, index) => (
+          <CardSection title="Archived">
+              {archivedStats.map(stat => (
                 <MedicationRow
                   key={stat.key}
                   stat={stat}
@@ -590,24 +592,20 @@ export function MedicationScreen() {
                   settings={settings}
                   supplyTask={null}
                   archivedRow
-                  first={index === 0}
                   styles={styles}
                   colors={colors}
                   onPress={() => openDetail(stat)}
                 />
               ))}
-            </View>
-          </>
+          </CardSection>
         )}
 
         {recent.length > 0 && (
-          <>
-            {recordHeader('Recent')}
-            <View>
-              {recent.map((log, index) => (
+          <CardSection title="Recent" right={recordAction('gray')}>
+              {recent.map(log => (
                 <TouchableOpacity
                   key={log.id}
-                  style={[styles.row, index > 0 && styles.rule]}
+                  style={styles.row}
                   activeOpacity={interaction.activeOpacity}
                   onPress={() => openEdit(log)}
                   accessibilityRole="button"
@@ -623,7 +621,7 @@ export function MedicationScreen() {
                 </TouchableOpacity>
               ))}
               {logs.length > recentLimit && (
-                <View style={[styles.row, styles.rule]}>
+                <View style={styles.row}>
                   <Text style={[styles.meta, styles.rowText]}>
                     Showing {recentLimit} of {logs.length}.
                   </Text>
@@ -635,10 +633,10 @@ export function MedicationScreen() {
                   />
                 </View>
               )}
-            </View>
-          </>
+          </CardSection>
         )}
       </ScrollView>
+      </PageColors>
       {undoShown.value && (
         <SheetUndoBar
           label={`Recorded ${[undoShown.value.name, formatDose(undoShown.value)].filter(Boolean).join(' ')}`}
@@ -714,7 +712,7 @@ function statusParts(
  * width rather than a labelled pill, so the name keeps the row.
  */
 function MedicationRow({
-  stat, today, now, logs, settings, supplyTask, archivedRow, first, styles, colors, onPress, onRecord, onStop,
+  stat, today, now, logs, settings, supplyTask, archivedRow, styles, colors, onPress, onRecord, onStop,
 }: {
   stat: MedicationStat;
   today: string;
@@ -723,7 +721,6 @@ function MedicationRow({
   settings: MedicationSettingsMap;
   supplyTask: Task | null;
   archivedRow?: boolean;
-  first: boolean;
   styles: ReturnType<typeof makeStyles>;
   colors: Colors;
   onPress: () => void;
@@ -740,7 +737,7 @@ function MedicationRow({
     : dosesOnDay(logs, today, stat.key) > 0 ? 'Today' : format(new Date(stat.lastTakenAt), 'MMM d');
 
   const row = (
-    <View style={[styles.row, !first && styles.rule]}>
+    <View style={styles.row}>
       <TouchableOpacity
         style={styles.medBody}
         activeOpacity={interaction.activeOpacity}
@@ -792,16 +789,16 @@ function MedicationRow({
 }
 
 const makeStyles = (colors: Colors) => StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.bg },
+  container: { flex: 1, backgroundColor: colors.page },
   scroll: { flex: 1 },
-  scrollContent: {},
   beats: { marginTop: spacing.sm },
-  // Rows run to the screen's edges and are opaque, since a swiped one slides over its panel.
+  // Level with the heading it is beside.
+  headingAction: { fontSize: font.md, fontWeight: fontWeight.semibold, paddingTop: 3 },
+  // Rows run to the card's edges and are opaque, since a swiped one slides over its panel.
   row: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.smd, minHeight: 56,
     paddingHorizontal: spacing.md, paddingVertical: spacing.smd, backgroundColor: colors.bg,
   },
-  rule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.separator },
   todayRow: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.smd, minHeight: 52,
     paddingHorizontal: spacing.md, paddingVertical: 10, backgroundColor: colors.bg,
@@ -814,7 +811,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   rowText: { flex: 1, minWidth: 0 },
   name: { ...rowTitle(colors) },
   meta: { ...rowMeta(colors) },
-  inset: { paddingHorizontal: spacing.md },
+  inset: { paddingHorizontal: spacing.md, paddingVertical: spacing.smd },
   medBody: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.smd },
   recordButton: {
     width: 36,

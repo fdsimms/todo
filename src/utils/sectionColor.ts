@@ -11,7 +11,8 @@ export const PINNED_COLOR: SectionColor = 'gold';
  */
 export const SECTION_COLORS: readonly SectionColor[] = ['blue', 'coral', 'green', 'rose', 'teal', 'purple', 'gold'];
 
-const PROJECT_COLORS = SECTION_COLORS.filter(color => color !== PINNED_COLOR);
+/** For what sits near a section that is gold. */
+const NOT_GOLD = SECTION_COLORS.filter(color => color !== PINNED_COLOR);
 
 export const SECTION_COLOR_LABELS: Record<SectionColor, string> = {
   blue: 'Blue', coral: 'Coral', green: 'Green', rose: 'Rose', teal: 'Teal', purple: 'Purple', gold: 'Gold',
@@ -58,7 +59,16 @@ export function categoryColorByName(name: string, categories: readonly Category[
  * straight after Pinned, which is.
  */
 export function projectColorOf(projectId: string): SectionColor {
-  return colorFromKey(projectId, PROJECT_COLORS);
+  return colorFromKey(projectId, NOT_GOLD);
+}
+
+/**
+ * A routine group's color on Workouts, worked out from its name, which is all a group
+ * is (`routineGroups.ts`). By the name's own matching rule, so "Push" and "push " are one.
+ * Never gold, which is this week's.
+ */
+export function routineGroupColorOf(name: string): SectionColor {
+  return colorFromKey(name.trim().toLowerCase(), NOT_GOLD);
 }
 
 /**

@@ -3,16 +3,16 @@ import { ScrollView, StyleSheet, Text, TouchableOpacity, View, type RefreshContr
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { addDays } from 'date-fns/addDays';
 import { format } from 'date-fns/format';
-import { useColors } from '../theme/ThemeContext';
+import { useCardColors } from '../theme/ThemeContext';
 import { FactLines } from './FactLines';
-import { font, fontWeight, iconSize, interaction, radius, spacing, type Colors } from '../theme';
-import { rowRun, sectionHead } from '../theme/textStyles';
+import { font, fontWeight, iconSize, interaction, spacing, type Colors } from '../theme';
 import { useWorkoutStore } from '../store/useWorkoutStore';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { useWorkoutStats } from '../hooks/useWorkoutStats';
 import { startWorkout } from '../utils/startWorkout';
+import { CardSection } from './CardSection';
 import { InlineAction } from './InlineAction';
-import { RecentRecordRows, WorkoutMusclesCard, WorkoutWeeksCard } from './WorkoutStatsCards';
+import { RecentRecordRow, recordRowKey, WorkoutMusclesCard, WorkoutWeeksCard } from './WorkoutStatsCards';
 import { WorkoutStatTiles } from './WorkoutStatTiles';
 import { catalogExercise } from '../utils/exerciseCatalog';
 import { dayKeyOf, getLogicalDayKey } from '../utils/dateUtils';
@@ -43,7 +43,7 @@ const WEEKDAY_LETTERS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
  * Finished workouts only, like Stats; the live one has its own card.
  */
 export function WorkoutOverview({ recent, live, onSeeAll, onOpenRoutine, refreshControl, bottomPadding }: Props) {
-  const colors = useColors();
+  const colors = useCardColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const sessions = useWorkoutStore(s => s.sessions);
   const setCounts = useWorkoutStore(s => s.setCounts);
@@ -102,22 +102,16 @@ export function WorkoutOverview({ recent, live, onSeeAll, onOpenRoutine, refresh
     };
   }, [finished, todayKey, weekStartsOn, dayResetTime, setCounts, volumeKgBySession, bodyweightVolumeKgBySession]);
 
-  const heading = (text: string, action?: ReactNode) => (
-    <View style={styles.headingRow}>
-      <Text style={styles.heading} accessibilityRole="header">{text}</Text>
-      {action}
-    </View>
-  );
-
   return (
     <ScrollView
-      contentContainerStyle={[styles.content, { paddingBottom: bottomPadding }]}
+      contentContainerStyle={{ paddingBottom: bottomPadding }}
       refreshControl={refreshControl}
       showsVerticalScrollIndicator={false}
     >
       {!live && (
+        <CardSection>
         <TouchableOpacity
-          style={styles.card}
+          style={styles.block}
           onPress={begin}
           activeOpacity={interaction.activeOpacity}
           accessibilityRole="button"
@@ -150,10 +144,11 @@ export function WorkoutOverview({ recent, live, onSeeAll, onOpenRoutine, refresh
             )}
           </View>
         </TouchableOpacity>
+        </CardSection>
       )}
 
-      {heading('This week')}
-      <View style={styles.card}>
+      <CardSection title="This week" tone="gold">
+      <View style={styles.block}>
         <View style={styles.weekRow} accessible accessibilityLabel={`Trained on ${week.days.filter(d => d.done).length} of 7 days this week`}>
           {week.days.map(d => (
             <View key={d.key} style={styles.day}>
@@ -176,29 +171,34 @@ export function WorkoutOverview({ recent, live, onSeeAll, onOpenRoutine, refresh
           countLabel={week.workouts === 1 ? 'Workout' : 'Workouts'}
         />
       </View>
+      </CardSection>
 
       {stats && (
         <>
-          {heading('Workouts per week')}
-          <WorkoutWeeksCard weeks={stats.weeks} />
+          <CardSection title="Workouts per week" tone="blue">
+            <WorkoutWeeksCard weeks={stats.weeks} onCard />
+          </CardSection>
           {stats.muscles.length > 0 && (
-            <>
-              {heading('Sets by muscle this week')}
-              <WorkoutMusclesCard muscles={stats.muscles} allMuscles={stats.allMuscles} />
-            </>
+            <CardSection title="Sets by muscle this week" tone="purple">
+              <WorkoutMusclesCard muscles={stats.muscles} allMuscles={stats.allMuscles} onCard />
+            </CardSection>
           )}
           {stats.records.length > 0 && (
-            <>
-              {heading('New records')}
-              <RecentRecordRows records={stats.records} unit={unit} />
-            </>
+            <CardSection title="New records" tone="green">
+              {stats.records.map(record => (
+                <View key={recordRowKey(record)} style={styles.inset}>
+                  <RecentRecordRow record={record} unit={unit} first />
+                </View>
+              ))}
+            </CardSection>
           )}
         </>
       )}
 
       {finished.length > 0 && (
-        <>
-          {heading('Recent', (
+        <CardSection
+          title="Recent"
+          right={(
             <TouchableOpacity
               onPress={() => { haptics.tap(); onSeeAll(); }}
               activeOpacity={interaction.activeOpacity}
@@ -208,17 +208,19 @@ export function WorkoutOverview({ recent, live, onSeeAll, onOpenRoutine, refresh
             >
               <Text style={styles.seeAll}>See all</Text>
             </TouchableOpacity>
-          ))}
-          <View style={styles.recent}>{recent}</View>
-        </>
+          )}
+        >
+          {recent}
+        </CardSection>
       )}
     </ScrollView>
   );
 }
 
 const makeStyles = (colors: Colors) => StyleSheet.create({
-  content: { paddingHorizontal: spacing.md, paddingTop: spacing.xs },
-  card: { backgroundColor: colors.bgSecondary, borderRadius: radius.lg, padding: spacing.md },
+  // A card's contents that aren't rows. The card's own foot is under the last of them.
+  block: { padding: spacing.md, paddingBottom: spacing.smd },
+  inset: { paddingHorizontal: spacing.md },
   tag: {
     color: colors.textSecondary,
     fontSize: font.xxs,
@@ -227,12 +229,8 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   heroTitle: { color: colors.text, fontSize: font.xl, fontWeight: fontWeight.bold, marginTop: spacing.xs },
   detail: { color: colors.textSecondary, fontSize: font.sm, marginTop: spacing.xxs },
   actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm, marginTop: spacing.smd },
-  headingRow: {
-    flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between',
-    marginTop: spacing.lg, marginBottom: spacing.xs,
-  },
-  heading: { ...sectionHead(colors), flexShrink: 1 },
-  seeAll: { color: colors.accentText, fontSize: font.sm, fontWeight: fontWeight.semibold },
+  // Level with the heading it is beside.
+  seeAll: { color: colors.sections.gray.ink, fontSize: font.md, fontWeight: fontWeight.semibold, paddingTop: 3 },
   weekRow: { flexDirection: 'row', justifyContent: 'space-between' },
   day: { alignItems: 'center', gap: spacing.xs, flex: 1 },
   dayLetter: { color: colors.textSecondary, fontSize: font.xs },
@@ -240,6 +238,4 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   dot: { width: 28, height: 28, borderRadius: 14, borderWidth: 1.5, borderColor: colors.controlBorder, alignItems: 'center', justifyContent: 'center' },
   dotDone: { backgroundColor: colors.accent, borderColor: colors.accent },
   tiles: { marginTop: spacing.md },
-  // The screen's own History rows, which run to the edges.
-  recent: { ...rowRun(spacing.md) },
 });

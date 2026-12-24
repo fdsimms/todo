@@ -241,7 +241,8 @@ upright iPad keep 720. Three answers:
 Four rules for `WideScroll`, because each is a place it would break quietly:
 
 - **Each child element is a section**, dealt whole. A title `Text` beside a card `View` is two children and
-  would land in different columns, so a screen wraps the pair (`<>` is enough). `null` and `false` take no
+  would land in different columns, so a screen wraps the pair (`<>` is enough, and a `CardSection` is
+  one already). `null` and `false` take no
   place, so a hidden section leaves no hole. A `WideSpan` takes the full width: the summary row, a range
   control, a long list of entries.
 - **Sections go left, right, left, right**, not into the shorter column. Which is shorter isn't known until

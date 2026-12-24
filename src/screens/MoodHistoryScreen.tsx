@@ -6,11 +6,12 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { format } from 'date-fns/format';
 import type { MoodLevel, MoodLog } from '../types';
 import { useMoodStore } from '../store/useMoodStore';
-import { useColors, useHeaderColors } from '../theme/ThemeContext';
-import { spacing, radius, font, fontWeight, iconSize, interaction, type Colors } from '../theme';
+import { PageColors, useColors, useHeaderColors } from '../theme/ThemeContext';
+import { spacing, radius, font, fontWeight, iconSize, interaction, sectionCard, type Colors } from '../theme';
 import { haptics } from '../utils/haptics';
 import { useFilterField } from '../hooks/useFilterField';
 import { dayKeyToDate } from '../utils/dateUtils';
+import { rowEdges } from '../utils/sectionCards';
 import {
   MOOD_LEVELS, contextTagKey, contextTagVocabulary, moodLabel, symptomKey, symptomVocabulary,
 } from '../utils/moodLog';
@@ -20,7 +21,8 @@ import {
 } from '../utils/moodHistory';
 import { DetailHeader } from '../components/DetailHeader';
 import { EmptyState } from '../components/EmptyState';
-import { MoodEntryRow } from '../components/MoodEntryRow';
+import { MoodEntryRow, useMoodRowTextInset } from '../components/MoodEntryRow';
+import { SectionCardRow } from '../components/SectionCard';
 import { SectionHeading } from '../components/SectionHeading';
 import { MoodLogSheet } from '../components/MoodLogSheet';
 import { SearchField } from '../components/SearchField';
@@ -55,6 +57,7 @@ export function MoodHistoryScreen() {
   const colors = useColors();
   const onField = useHeaderColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
+  const textInset = useMoodRowTextInset();
 
   const logs = useMoodStore(s => s.logs);
 
@@ -188,6 +191,7 @@ export function MoodHistoryScreen() {
         }
       />
 
+      <PageColors>
       <SearchField
         field={search}
         placeholder="Search your notes"
@@ -237,22 +241,26 @@ export function MoodHistoryScreen() {
             <SectionHeading
               title={format(section.date, 'EEEE')}
               aside={format(section.date, 'MMM d, yyyy')}
+              tone="gray"
               onPress={() => { haptics.tap(); navigation.navigate('MoodDay', { dayKey: section.key }); }}
               accessibilityLabel={`Read ${format(section.date, 'EEEE, MMMM d, yyyy')} as a page`}
             />
           )}
-          renderItem={({ item, index }) => (
-            <View style={styles.entry}>
-              <MoodEntryRow
-                log={item}
-                first={index === 0}
-                showDate={false}
-                onPress={() => { haptics.tap(); setEditing(item); setSheetOpen(true); }}
-              />
-            </View>
+          renderItem={({ item, index, section }) => (
+            <SectionCardRow {...rowEdges(index, section.data.length, true)} lineInset={spacing.md + textInset}>
+              <View style={styles.entry}>
+                <MoodEntryRow
+                  log={item}
+                  first
+                  showDate={false}
+                  onPress={() => { haptics.tap(); setEditing(item); setSheetOpen(true); }}
+                />
+              </View>
+            </SectionCardRow>
           )}
         />
       )}
+      </PageColors>
 
       <ChipFilterSheet
         visible={filterOpen}
@@ -272,15 +280,15 @@ export function MoodHistoryScreen() {
 }
 
 const makeStyles = (colors: Colors) => StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.bg },
+  container: { flex: 1, backgroundColor: colors.page },
   entry: { paddingHorizontal: spacing.md },
-  search: { marginHorizontal: spacing.md, marginTop: spacing.sm, marginBottom: spacing.sm },
+  search: { backgroundColor: colors.card, marginHorizontal: sectionCard.inset, marginTop: spacing.sm },
   pillRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: spacing.sm,
-    paddingHorizontal: spacing.md,
-    paddingBottom: spacing.sm,
+    paddingHorizontal: sectionCard.inset,
+    paddingTop: spacing.sm,
   },
   pill: {
     flexDirection: 'row',

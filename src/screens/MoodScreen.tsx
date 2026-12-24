@@ -22,10 +22,10 @@ import { useRouteArrival } from '../hooks/useRouteArrival';
 import { journalPlainText } from '../utils/journalMarkdown';
 import { useTaskStore } from '../store/useTaskStore';
 import { useSettingsStore } from '../store/useSettingsStore';
-import { useColors } from '../theme/ThemeContext';
+import { PageColors, useCardColors } from '../theme/ThemeContext';
 import { ChartGuides, BAR_GUIDE_GAP, useGuideGutter } from '../components/ChartGuides';
 import { spacing, radius, font, fontWeight, iconSize, interaction, type Colors } from '../theme';
-import { rowMeta, rowTitle, sectionHead } from '../theme/textStyles';
+import { rowMeta, rowTitle } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { dayKeyOf, dayKeyToDate, getCurrentDayStart } from '../utils/dateUtils';
 import { diaryEntries, openEntries } from '../utils/journal';
@@ -38,10 +38,11 @@ import { ScreenSettingsSheet } from '../components/ScreenSettingsSheet';
 import { useScreenSettings, withScreenSettings } from '../hooks/useScreenSettings';
 import { usePullToSearch } from '../hooks/usePullToSearch';
 import { HubPills } from '../components/HubPills';
+import { CardSection } from '../components/CardSection';
 import { EmptyState } from '../components/EmptyState';
 import { WideScroll, WideSpan } from '../components/WideScroll';
 import { MoodLogSheet, type MoodLogPrefill } from '../components/MoodLogSheet';
-import { MoodEntryRow } from '../components/MoodEntryRow';
+import { MoodEntryRow, useMoodRowTextInset } from '../components/MoodEntryRow';
 import { MoodFace } from '../components/MoodFace';
 import { PressableScale } from '../components/PressableScale';
 import { CsvExportSheet } from '../components/CsvExportSheet';
@@ -69,7 +70,8 @@ export function MoodScreen() {
   // ==== screen setup ====
   const pullSearch = usePullToSearch();
   const navigation = useNavigation<{ navigate: (screen: string, params?: object) => void }>();
-  const colors = useColors();
+  // Everything this screen styles itself is on a card.
+  const colors = useCardColors();
   // This screen's own settings, from a gear in its header. See SCREEN_SETTINGS.
   const screenSettings = useScreenSettings('Mood', 'Mood settings');
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -118,6 +120,7 @@ export function MoodScreen() {
 
   // ==== today, and the journal looking back ====
   const todayKey = dayKeyOf(getCurrentDayStart());
+  const moodTextInset = useMoodRowTextInset();
   const journal = useJournalStore(s => s.entries);
   // A sealed note to your future self is no look back until its day (openEntries).
   // Left out entirely while the journal lock is closed, so a page from a year ago isn't quoted here.
@@ -224,6 +227,7 @@ export function MoodScreen() {
         ], screenSettings.action)}
       />
       <ScreenSettingsSheet {...screenSettings.sheet} />
+      <PageColors>
       <HubPills hub="health" active="Mood" />
 
       {logs.length === 0 ? (
@@ -236,15 +240,16 @@ export function MoodScreen() {
         />
       ) : (
         <WideScroll
+          cards
           ref={scrollTop.ref}
           {...scrollTop.listProps}
           refreshControl={pullSearch.refreshControl}
           style={styles.scroll}
-          contentContainerStyle={[styles.scrollContent, { paddingBottom: Math.max(tabBarHeight + spacing.xl, scrollTop.clearance) }]}
+          contentContainerStyle={{ paddingBottom: Math.max(tabBarHeight + spacing.xl, scrollTop.clearance) }}
         >
           <WideSpan>
-            <Text style={styles.sectionTitle}>Today</Text>
-            <View style={[styles.card, styles.todayCard]}>
+            <CardSection title="Today" tone="gold">
+            <View style={styles.block}>
               <Text style={styles.todayPrompt}>
                 {todayLogs.length === 0 ? 'How are you doing?' : 'Log another'}
               </Text>
@@ -262,14 +267,11 @@ export function MoodScreen() {
                 ))}
               </View>
             </View>
-            {todayLogs.length > 0 && (
-              <View style={styles.todayEntries}>
-                {todayLogs.map((log, i) => (
-                  <MoodEntryRow key={log.id} log={log} first={i === 0} showDate={false} onPress={() => openEdit(log)} />
-                ))}
+            {todayLogs.map(log => (
+              <View key={log.id} style={styles.entry}>
+                <MoodEntryRow log={log} first showDate={false} onPress={() => openEdit(log)} />
               </View>
-            )}
-
+            ))}
             <View style={styles.statRow}>
               <Stat
                 styles={styles}
@@ -294,16 +296,15 @@ export function MoodScreen() {
                 accessibilityLabel={`Low days, ${summary.lowDays}`}
               />
             </View>
+            </CardSection>
           </WideSpan>
 
           {lookedBack.length > 0 && (
-            <>
-              <Text style={styles.sectionTitle}>Looking back</Text>
-              <View style={styles.rows}>
-                {lookedBack.map((back, i) => (
+            <CardSection title="Looking back" tone="purple">
+                {lookedBack.map(back => (
                   <TouchableOpacity
                     key={back.dayKey}
-                    style={[styles.lookBack, i > 0 && styles.rule]}
+                    style={styles.lookBack}
                     activeOpacity={interaction.activeOpacity}
                     onPress={() => { haptics.tap(); navigation.navigate('MoodDay', { dayKey: back.dayKey }); }}
                     accessibilityRole="button"
@@ -321,13 +322,11 @@ export function MoodScreen() {
                     ))}
                   </TouchableOpacity>
                 ))}
-              </View>
-            </>
+            </CardSection>
           )}
 
-          <>
-            <Text style={styles.sectionTitle}>The last two weeks</Text>
-            <View style={styles.card}>
+          <CardSection title="The last two weeks" tone="blue">
+            <View style={styles.block}>
               <View>
                 {/* A line for each mood, labelled at the ends and the middle so five
                     labels don't crowd the 90pt track. Drawn before the bars, which
@@ -370,12 +369,11 @@ export function MoodScreen() {
                 A flat line is a day with nothing logged.
               </Text>
             </View>
-          </>
+          </CardSection>
 
           {changeCounts && (
-            <>
-              <Text style={styles.sectionTitle}>Since your last entry</Text>
-              <View style={styles.card}>
+            <CardSection title="Since your last entry" tone="teal">
+              <View style={styles.block}>
                 <View style={styles.tallyRow}>
                   {MOOD_CHANGES.map(c => (
                     <View
@@ -391,10 +389,10 @@ export function MoodScreen() {
                 </View>
                 <Text style={styles.chartCaption}>Your own answers over the last {CHART_DAYS} days.</Text>
               </View>
-            </>
+            </CardSection>
           )}
 
-          <View style={styles.rows}>
+          <CardSection>
             <TouchableOpacity
               style={styles.linkRow}
               activeOpacity={interaction.activeOpacity}
@@ -408,17 +406,15 @@ export function MoodScreen() {
               </View>
               <Ionicons name="chevron-forward" size={iconSize.sm} color={colors.textTertiary} />
             </TouchableOpacity>
-          </View>
+          </CardSection>
 
+          {recent.length > 0 && (
           <WideSpan>
-            {recent.length > 0 && <Text style={styles.sectionTitle}>Recent entries</Text>}
-            {recent.map((log, i) => (
-              <MoodEntryRow
-                key={log.id}
-                log={log}
-                first={i === 0}
-                onPress={() => openEdit(log)}
-              />
+            <CardSection title="Recent entries" lineInset={spacing.md + moodTextInset}>
+            {recent.map(log => (
+              <View key={log.id} style={styles.entry}>
+                <MoodEntryRow log={log} first onPress={() => openEdit(log)} />
+              </View>
             ))}
             {logs.length > todayLogs.length + recent.length && (
               <TouchableOpacity
@@ -432,9 +428,12 @@ export function MoodScreen() {
                 <Ionicons name="chevron-forward" size={16} color={colors.accent} />
               </TouchableOpacity>
             )}
+            </CardSection>
           </WideSpan>
+          )}
         </WideScroll>
       )}
+      </PageColors>
 
       <LazySheet open={sheetOpen}>
         <MoodLogSheet
@@ -489,10 +488,8 @@ function Stat({ styles, value, label, accessibilityLabel }: {
 }
 
 const makeStyles = (colors: Colors) => StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.bg },
+  container: { flex: 1, backgroundColor: colors.page },
   scroll: { flex: 1 },
-  scrollContent: { paddingHorizontal: spacing.md, paddingTop: spacing.md },
-  todayCard: { marginBottom: spacing.md },
   todayPrompt: { fontSize: font.md, fontWeight: fontWeight.semibold, color: colors.text, marginBottom: spacing.smd },
   faceRow: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.sm },
   faceBtn: {
@@ -503,34 +500,25 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     borderRadius: radius.md,
     backgroundColor: colors.bgTertiary,
   },
-  todayEntries: { marginBottom: spacing.md },
-  statRow: { flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.lg },
+  // An entry's row brings no side padding of its own.
+  entry: { paddingHorizontal: spacing.md },
+  statRow: { flexDirection: 'row' },
   statCell: {
     flex: 1,
-    backgroundColor: colors.bgSecondary,
-    borderRadius: radius.md,
-    paddingVertical: spacing.md,
+    paddingVertical: spacing.smd,
     alignItems: 'center',
   },
   statValue: { fontSize: font.xl, fontWeight: fontWeight.bold, color: colors.text },
   statLabel: { fontSize: font.xs, color: colors.textSecondary, marginTop: spacing.xxs, textAlign: 'center' },
-  sectionTitle: { ...sectionHead(colors), marginBottom: spacing.sm },
-  card: {
-    backgroundColor: colors.bgSecondary,
-    borderRadius: radius.md,
-    padding: spacing.md,
-    marginBottom: spacing.lg,
-  },
+  // A section's contents, where they aren't rows.
+  block: { paddingHorizontal: spacing.md, paddingVertical: spacing.smd },
   chartInner: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' },
   chartCol: { flex: 1, alignItems: 'center' },
   barTrack: { width: 12, height: BAR_HEIGHT, justifyContent: 'flex-end' },
   bar: { width: 12, borderRadius: 4 },
   barLabel: { marginTop: 4, color: colors.textTertiary, fontSize: font.xxs, fontWeight: '500' },
   barLabelToday: { color: colors.accent, fontWeight: fontWeight.semibold },
-  // Rows on the page, inside the scroll's own side padding.
-  rows: { marginBottom: spacing.lg },
-  rule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.separator },
-  lookBack: { paddingVertical: spacing.smd },
+  lookBack: { paddingHorizontal: spacing.md, paddingVertical: spacing.smd },
   lookBackWhen: { ...rowMeta(colors) },
   lookBackNote: { fontSize: font.md, color: colors.text, marginTop: spacing.xs },
   chartCaption: { fontSize: font.xs, color: colors.textTertiary, marginTop: spacing.sm },
@@ -543,6 +531,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.smd,
+    paddingHorizontal: spacing.md,
     paddingVertical: spacing.smd,
   },
   linkBody: { flex: 1, minWidth: 0 },

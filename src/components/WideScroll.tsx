@@ -5,6 +5,11 @@ import { dashboardColumnsFor } from '../utils/columnCap';
 import { dealColumns } from '../utils/columnDeal';
 import { useWidePrefs } from '../hooks/useWidePrefs';
 
+interface Props extends ScrollViewProps {
+  /** The children are section cards (`CardSection`), which bring their own side margins and need no gap between columns. */
+  cards?: boolean;
+}
+
 /**
  * A dashboard's `ScrollView`: on a window with room for two columns of cards it
  * deals its children into two (`dealColumns` holds the rule and why), and below
@@ -19,8 +24,8 @@ import { useWidePrefs } from '../hooks/useWidePrefs';
  * width (Stats' row of three figures), and the sections around it are dealt in
  * separate runs.
  */
-export const WideScroll = React.forwardRef<ScrollView, ScrollViewProps>(function WideScroll(
-  { children, ...rest },
+export const WideScroll = React.forwardRef<ScrollView, Props>(function WideScroll(
+  { children, cards = false, ...rest },
   ref,
 ) {
   const { width } = useWindowDimensions();
@@ -28,7 +33,7 @@ export const WideScroll = React.forwardRef<ScrollView, ScrollViewProps>(function
   const twoColumns = dashboardColumnsFor(width, widePrefs) === 2;
   return (
     <ScrollView ref={ref} {...rest}>
-      {twoColumns ? dealt(children) : children}
+      {twoColumns ? dealt(children, cards) : children}
     </ScrollView>
   );
 });
@@ -45,12 +50,12 @@ function spansWidth(child: React.ReactNode): boolean {
   return React.isValidElement(child) && child.type === WideSpan;
 }
 
-function dealt(children: React.ReactNode): React.ReactNode[] {
+function dealt(children: React.ReactNode, cards: boolean): React.ReactNode[] {
   return dealColumns(React.Children.toArray(children), spansWidth).map((row, i) =>
     row.kind === 'span' ? (
       row.item
     ) : (
-      <View key={`columns-${i}`} style={styles.row}>
+      <View key={`columns-${i}`} style={[styles.row, !cards && styles.rowGap]}>
         <View style={styles.column}>{row.left}</View>
         <View style={styles.column}>{row.right}</View>
       </View>
@@ -59,6 +64,7 @@ function dealt(children: React.ReactNode): React.ReactNode[] {
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', gap: spacing.md, alignItems: 'flex-start' },
+  row: { flexDirection: 'row', alignItems: 'flex-start' },
+  rowGap: { gap: spacing.md },
   column: { flex: 1, minWidth: 0 },
 });

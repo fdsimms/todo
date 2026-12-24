@@ -48,7 +48,8 @@ export const DASHBOARD_ROUTES: ReadonlySet<string> = new Set(['Stats', 'Mood', '
  * stripe. A test holds this to the screens that are painted in it.
  */
 export const CARD_PAGE_ROUTES: ReadonlySet<string> = new Set([
-  'Today', 'Groceries', 'Recipes', 'MealPlan', 'Kitchen', 'FoodLog', 'Projects',
+  'Today', 'Groceries', 'Recipes', 'MealPlan', 'Kitchen', 'FoodLog', 'Projects', 'Stuck',
+  'Mood', 'MoodHistory', 'Insights', 'Symptoms', 'Medications', 'Experiments', 'Weight', 'BloodPressure', 'Sleep', 'Workouts',
 ]);
 
 /** A cap too wide for any window to reach, in place of "no cap" (see `AppFrame`). */

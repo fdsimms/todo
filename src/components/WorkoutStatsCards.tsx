@@ -33,14 +33,19 @@ const DIAGRAM_HEIGHT = 150;
 /** Every second week is labeled, counting back from the current one: eight dates would touch. */
 const LABEL_EVERY = 2;
 
+/** `onCard` is for a caller drawing it inside a section card, which is its background already. */
+interface CardProps {
+  onCard?: boolean;
+}
+
 /** The workouts started in each of the last weeks, as the screen's bar columns. */
-export function WorkoutWeeksCard({ weeks }: { weeks: readonly WeekBar[] }) {
+export function WorkoutWeeksCard({ weeks, onCard }: CardProps & { weeks: readonly WeekBar[] }) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const max = Math.max(1, ...weeks.map(w => w.count));
   return (
     <View
-      style={styles.card}
+      style={!onCard && styles.card}
       accessible
       accessibilityLabel={`Workouts per week, ${weeks.map(w => `week of ${format(new Date(`${w.weekKey}T12:00:00`), 'MMMM d')}: ${w.count}`).join(', ')}`}
     >
@@ -70,18 +75,18 @@ export function WorkoutWeeksCard({ weeks }: { weeks: readonly WeekBar[] }) {
 }
 
 /** Sets credited to each muscle this week, on one scale. Whole numbers and halves, since a helper gets half a set. */
-export function WorkoutMusclesCard({ muscles, allMuscles }: { muscles: readonly MuscleRow[]; allMuscles: readonly MuscleRow[] }) {
+export function WorkoutMusclesCard({ muscles, allMuscles, onCard }: CardProps & { muscles: readonly MuscleRow[]; allMuscles: readonly MuscleRow[] }) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const heat = useMemo(() => muscleHeat(allMuscles), [allMuscles]);
   const max = Math.max(1, ...muscles.map(m => m.sets));
   return (
-    <View style={styles.card}>
+    <View style={!onCard && styles.card}>
       <View style={styles.diagram}>
         <MuscleDiagram
           heat={heat}
           height={DIAGRAM_HEIGHT}
-          edge={colors.bgSecondary}
+          edge={onCard ? colors.bg : colors.bgSecondary}
           label={`Muscles trained this week, shaded by sets: ${allMuscles.map(m => `${MUSCLE_LABELS[m.muscle]} ${Number(m.sets.toFixed(1))}`).join(', ')}`}
         />
       </View>
@@ -108,38 +113,45 @@ export function WorkoutMusclesCard({ muscles, allMuscles }: { muscles: readonly 
   );
 }
 
+/** A personal record's identity in a list of them. */
+export const recordRowKey = ({ event }: WorkoutStatsRecord) => `${event.exerciseId}-${event.sessionId}`;
+
 /** The newest personal records, one row per exercise and workout. */
 export function RecentRecordRows({ records, unit }: { records: readonly WorkoutStatsRecord[]; unit: WeightUnit }) {
+  return (
+    <View>
+      {records.map((record, i) => (
+        <RecentRecordRow key={recordRowKey(record)} record={record} unit={unit} first={i === 0} />
+      ))}
+    </View>
+  );
+}
+
+/** One personal record. `first` leaves off the hairline over it, which a section card draws itself. */
+export function RecentRecordRow({ record: { event, name, kind }, unit, first }: { record: WorkoutStatsRecord; unit: WeightUnit; first?: boolean }) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const exercises = useWorkoutStore(s => s.exercises);
   const dumbbellEntry = useSettingsStore(s => s.dumbbellEntry);
   const distanceUnit = useSettingsStore(s => s.workoutDistanceUnit);
+  const date = format(new Date(`${event.dayKey}T12:00:00`), 'MMM d');
+  // A pair total reads each stored one-dumbbell weight doubled (`dumbbellLoad.ts`).
+  const value = formatRecordValue(event, kind, unit, distanceUnit, weightScale(catalogExercise(exercises, event.exerciseId), dumbbellEntry));
   return (
-    <View>
-      {records.map(({ event, name, kind }, i) => {
-        const date = format(new Date(`${event.dayKey}T12:00:00`), 'MMM d');
-        // A pair total reads each stored one-dumbbell weight doubled (`dumbbellLoad.ts`).
-        const value = formatRecordValue(event, kind, unit, distanceUnit, weightScale(catalogExercise(exercises, event.exerciseId), dumbbellEntry));
-        return (
-          <View
-            key={`${event.exerciseId}-${event.sessionId}`}
-            style={[styles.recordRow, i > 0 && styles.recordSep]}
-            accessible
-            accessibilityLabel={`${name}, ${recordLabel(event.type, kind, event.reps)} ${value}, ${date}`}
-          >
-            <RecordBadge />
-            <View style={styles.recordMain}>
-              <Text style={styles.recordName}>{name}</Text>
-              <Text style={styles.recordLabel}>{recordLabel(event.type, kind, event.reps)}</Text>
-            </View>
-            <View style={styles.recordEnd}>
-              <Text style={styles.recordValue}>{value}</Text>
-              <Text style={styles.recordLabel}>{date}</Text>
-            </View>
-          </View>
-        );
-      })}
+    <View
+      style={[styles.recordRow, !first && styles.recordSep]}
+      accessible
+      accessibilityLabel={`${name}, ${recordLabel(event.type, kind, event.reps)} ${value}, ${date}`}
+    >
+      <RecordBadge />
+      <View style={styles.recordMain}>
+        <Text style={styles.recordName}>{name}</Text>
+        <Text style={styles.recordLabel}>{recordLabel(event.type, kind, event.reps)}</Text>
+      </View>
+      <View style={styles.recordEnd}>
+        <Text style={styles.recordValue}>{value}</Text>
+        <Text style={styles.recordLabel}>{date}</Text>
+      </View>
     </View>
   );
 }
