@@ -173,6 +173,14 @@ describe.each(PALETTES)('%s palette', (_name, colors) => {
     expect(contrast(colors.doneEdge, colors[surface])).toBeGreaterThanOrEqual(NON_TEXT);
   });
 
+  // A second state on an accent fill (today and scheduled, a time pill being
+  // set) shows as a ring, which has to stand off the fill or off the card round it.
+  it.each(['bg', 'bgSecondary', 'bgTertiary'] as const)('shows `accentRing` round an accent fill on %s', surface => {
+    expect(colors.accentRing).not.toBe(colors.accentFill);
+    expect(Math.max(contrast(colors.accentRing, colors.accentFill), contrast(colors.accentRing, colors[surface])))
+      .toBeGreaterThanOrEqual(NON_TEXT);
+  });
+
   // A coin, a streak, a bare check: gold with no edge to lean on.
   it.each(['bg', 'bgSecondary', 'bgTertiary'] as const)('reads a bare mark of finishing (`doneMark`) on %s', surface => {
     expect(contrast(colors.doneMark, colors[surface])).toBeGreaterThanOrEqual(NON_TEXT);

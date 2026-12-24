@@ -106,7 +106,9 @@ struct TodayView: View {
                             } label: {
                                 Label("Tomorrow", systemImage: "arrow.turn.up.right")
                             }
-                            .tint(WidgetPalette.dark.accent)
+                            // Not the accent: the system draws a swipe
+                            // button's label in white, unreadable on marigold.
+                            .tint(WidgetPalette.dark.separator)
                         }
                     }
                 }
@@ -531,6 +533,7 @@ struct UndoBar: ViewModifier {
                     store.undoLast()
                 } label: {
                     Label("Undo", systemImage: "arrow.uturn.backward")
+                        .foregroundStyle(WidgetPalette.dark.onAccent)
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(WidgetPalette.dark.accent)

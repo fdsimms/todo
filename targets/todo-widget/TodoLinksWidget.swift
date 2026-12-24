@@ -49,15 +49,11 @@ func linkTile(
     accented: Bool,
     showLabels: Bool,
     palette: WidgetPalette,
-    colorScheme: ColorScheme,
     renderingMode: WidgetRenderingMode
 ) -> some View {
     let fullColor = renderingMode == .fullColor
-    // Ink on the dark theme's pale accent, white on the light theme's deep
-    // one, the same pairing as `onAccent` in src/theme/index.ts.
-    let onAccent: Color = colorScheme == .dark ? palette.onDone : .white
-    let glyph: Color = fullColor ? (accented ? onAccent : palette.accent) : .primary
-    let label: Color = fullColor ? (accented ? onAccent : palette.text) : .primary
+    let glyph: Color = fullColor ? (accented ? palette.onAccent : palette.accent) : .primary
+    let label: Color = fullColor ? (accented ? palette.onAccent : palette.text) : .primary
     let fill: Color = fullColor
         ? (accented ? palette.accent : palette.bg)
         : Color.primary.opacity(accented ? 0.3 : 0.14)
@@ -91,7 +87,6 @@ func linksGrid(
     showLabels: Bool,
     firstAccented: Bool,
     palette: WidgetPalette,
-    colorScheme: ColorScheme,
     renderingMode: WidgetRenderingMode
 ) -> some View {
     let rows = stride(from: 0, to: screens.count, by: columns).map {
@@ -107,7 +102,6 @@ func linksGrid(
                             accented: firstAccented && r == 0 && c == 0,
                             showLabels: showLabels,
                             palette: palette,
-                            colorScheme: colorScheme,
                             renderingMode: renderingMode
                         )
                     } else {
@@ -134,7 +128,6 @@ struct LinksWidgetEntryView: View {
             showLabels: entry.configuration.showLabels,
             firstAccented: true,
             palette: WidgetPalette.forScheme(colorScheme),
-            colorScheme: colorScheme,
             renderingMode: renderingMode
         )
         .padding(10)

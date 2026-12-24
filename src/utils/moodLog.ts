@@ -500,19 +500,3 @@ export function hasLoggedSince(logs: readonly Pick<MoodLog, 'loggedAt'>[], since
 export function ratedLogs<T extends Pick<MoodLog, 'mood'>>(logs: readonly T[]): T[] {
   return logs.filter(l => l.mood !== null && l.mood !== undefined);
 }
-
-/**
- * A one-line summary of an entry, for a list row.
- *
- * Mood first because it is the thing on a fixed scale, then the symptoms by
- * name. An entry with neither can still exist (a bare note), and reads as its
- * note rather than as an empty row.
- */
-export function moodLogSummary(log: MoodLog): string {
-  const parts: string[] = [];
-  if (log.mood !== null) parts.push(moodLabel(log.mood));
-  if (log.symptoms.length > 0) parts.push(log.symptoms.map(s => s.name).join(', '));
-  if (log.contextTags.length > 0) parts.push(log.contextTags.join(', '));
-  if (parts.length === 0 && log.note) return log.note;
-  return parts.join('. ');
-}

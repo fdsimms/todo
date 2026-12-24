@@ -181,6 +181,8 @@ struct TaskRowView: View {
             if isDone {
                 RoundedRectangle(cornerRadius: 5, style: .continuous)
                     .fill(palette.done)
+                RoundedRectangle(cornerRadius: 5, style: .continuous)
+                    .stroke(palette.doneEdge, lineWidth: 2)
                 Image(systemName: "checkmark")
                     .font(.system(size: 8, weight: .bold))
                     .foregroundColor(palette.onDone)
@@ -238,7 +240,7 @@ struct TaskRowView: View {
                     if let symbol = taskRowDetailSymbol(task) {
                         Image(systemName: symbol)
                             .font(.system(size: 8))
-                            .foregroundColor(palette.orange)
+                            .foregroundColor(palette.orangeText)
                     }
                     Text(detail)
                         .font(.system(size: 10, weight: .medium))
@@ -405,7 +407,7 @@ struct TodoTodayWidgetEntryView: View {
         WidgetHeaderView(
             palette: WidgetPalette.forScheme(colorScheme),
             symbolName: entry.configuration.pinnedOnly ? "pin.fill" : "sun.max.fill",
-            symbolColor: WidgetPalette.forScheme(colorScheme).orange,
+            symbolColor: WidgetPalette.forScheme(colorScheme).orangeText,
             title: entry.configuration.categoryFilter ?? (entry.configuration.pinnedOnly ? "Pinned" : "Today"),
             // A small widget's header holds a glyph, a title and the add
             // button in 158pt. The count is what gives way: it is the one piece

@@ -207,6 +207,8 @@ struct GroceryRowView: View {
                         if isChecked {
                             RoundedRectangle(cornerRadius: 5, style: .continuous)
                                 .fill(palette.done)
+                            RoundedRectangle(cornerRadius: 5, style: .continuous)
+                                .stroke(palette.doneEdge, lineWidth: 2)
                             Image(systemName: "checkmark")
                                 .font(.system(size: 8, weight: .bold))
                                 .foregroundColor(palette.onDone)

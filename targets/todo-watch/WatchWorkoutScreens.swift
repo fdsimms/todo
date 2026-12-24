@@ -652,7 +652,9 @@ struct WorkoutListPage: View {
                     }
                 }
                 // Moves the exercise (a superset as one) a place, with its
-                // sets. Listed from the edge in: down outermost, as drawn.
+                // sets. Listed from the edge in: down outermost, as drawn. Both
+                // in the neutral, since the label is white (see Tomorrow's, in
+                // WatchScreens).
                 .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                     if screen.canMove(exercise.id, up: false) {
                         Button {
@@ -668,7 +670,7 @@ struct WorkoutListPage: View {
                         } label: {
                             Label("Move up", systemImage: "arrow.up")
                         }
-                        .tint(palette.accent)
+                        .tint(palette.separator)
                     }
                 }
             }

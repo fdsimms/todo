@@ -73,6 +73,12 @@ export type Colors = {
    */
   accentTint: string;
   /**
+   * The outline of a second state on something already filled with `accentFill`:
+   * the scheduled day that is also today, the time pill being set. `text` can't
+   * be it, because Light's `accentFill` and `text` are both ink.
+   */
+  accentRing: string;
+  /**
    * The four status hues, each in three roles — the `accent` / `accentText` /
    * `accentFill` split above, applied to every colour that is used both as
    * text and as a filled surface:
@@ -224,6 +230,7 @@ export const darkColors: Colors = {
   accentText: MARIGOLD,
   accentFill: MARIGOLD,
   accentTint: MARIGOLD,
+  accentRing: '#FFFFFF',
   green: '#4FA67F',
   greenText: '#5DB68D',
   greenFill: '#418365',
@@ -291,6 +298,7 @@ export const nightColors: Colors = {
   accentText: MARIGOLD,
   accentFill: MARIGOLD,
   accentTint: MARIGOLD,
+  accentRing: PAPER,
   green: '#4FA67F',
   greenText: '#5DB68D',
   greenFill: '#418365',
@@ -353,6 +361,7 @@ export const lightColors: Colors = {
   accentText: INK,
   accentFill: INK,
   accentTint: MARIGOLD,
+  accentRing: MARIGOLD,
   green: '#3D8563',
   greenText: '#2C6D50',
   greenFill: '#3C8362',

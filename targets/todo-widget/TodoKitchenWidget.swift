@@ -166,7 +166,7 @@ struct KitchenWidgetEntryView: View {
         let header = WidgetHeaderView(
             palette: palette,
             symbolName: entry.configuration.mode == .useUp ? "clock.badge.exclamationmark" : "fork.knife",
-            symbolColor: entry.configuration.mode == .useUp ? palette.orange : palette.green,
+            symbolColor: entry.configuration.mode == .useUp ? palette.orangeText : palette.green,
             title: title,
             countLabel: nil,
             actionURL: nil,
@@ -215,7 +215,7 @@ struct KitchenWidgetEntryView: View {
                     palette: palette,
                     title: row.title,
                     detail: row.detail,
-                    detailColor: row.overdue ? palette.red : nil,
+                    detailColor: row.overdue ? palette.redText : nil,
                     // Green for a meal, orange for something to use up, red
                     // once that has already run out. Only drawn in "Both" mode:
                     // on a widget showing one kind there is nothing to tell

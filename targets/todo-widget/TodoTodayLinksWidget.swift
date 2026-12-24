@@ -112,7 +112,7 @@ struct TodayLinksWidgetEntryView: View {
         return WidgetHeaderView(
             palette: palette,
             symbolName: entry.configuration.pinnedOnly ? "pin.fill" : "sun.max.fill",
-            symbolColor: palette.orange,
+            symbolColor: palette.orangeText,
             title: entry.configuration.categoryFilter ?? (entry.configuration.pinnedOnly ? "Pinned" : "Today"),
             countLabel: nil,
             actionURL: quickAddURL,
@@ -138,7 +138,6 @@ struct TodayLinksWidgetEntryView: View {
                 showLabels: entry.configuration.showLabels,
                 firstAccented: false,
                 palette: palette,
-                colorScheme: colorScheme,
                 renderingMode: renderingMode
             )
             .padding(10)

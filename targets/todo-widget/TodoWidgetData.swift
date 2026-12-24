@@ -755,25 +755,35 @@ extension Color {
     }
 }
 
-// Mirrors nightColors (Dark) and lightColors in src/theme/index.ts: keep in
-// sync if those change. Only the tokens these widgets and Live Activities use.
+// Mirrors nightColors (Dark) and lightColors in src/theme/index.ts, under the
+// same names: `widgetPalette.test.ts` fails when a value here isn't the theme's.
+// Only the tokens the widgets, Live Activities and watch app use.
 struct WidgetPalette {
     let bg: Color
     let bgSecondary: Color
     let text: Color
     let textSecondary: Color
     let textTertiary: Color
-    // Violet, colors.accent in the app. Glyphs and the add button.
+    // Whatever can be tapped: ink in Light, marigold in Dark. Glyphs and the
+    // add button. The pale fill behind one is `accentSubtle`, and text or a
+    // glyph on a solid accent is `onAccent` (white in Light, ink in Dark).
     let accent: Color
-    // The over-run tint, matching colors.orange in src/theme/index.ts — what
-    // FocusLiveActivity draws a focus step that has run past its target in,
-    // the same signal FocusBar and the session sheet give it in the app.
+    let accentSubtle: Color
+    let onAccent: Color
+    // The over-run tint: what FocusLiveActivity draws a focus step that has run
+    // past its target in, the same signal FocusBar and the session sheet give
+    // it in the app. As small text or an icon on a widget that can be light,
+    // use `orangeText`; the plain hue is too pale there.
     let orange: Color
+    let orangeText: Color
     let green: Color
     let red: Color
+    let redText: Color
     let separator: Color
-    // A checked box: gold with an ink check, colors.done/onDone in the app.
+    // A checked box: gold with an ink check. `doneEdge` outlines it, since gold
+    // alone is too light on Light's surfaces.
     let done: Color
+    let doneEdge: Color
     let onDone: Color
     // The mark's own gold and the ink drawn on it, colors.brand/onBrand: a Live
     // Activity's tint, keyline and button, which read as the app's own.
@@ -781,34 +791,44 @@ struct WidgetPalette {
     let onBrand: Color
 
     static let dark = WidgetPalette(
-        bg: Color(hex: "100E13"),
-        bgSecondary: Color(hex: "1B1820"),
-        text: Color(hex: "F6F3F8"),
-        textSecondary: Color(hex: "B3ADBD"),
-        textTertiary: Color(hex: "8F889A"),
-        accent: Color(hex: "9B7BFF"),
-        orange: Color(hex: "FF9F0A"),
-        green: Color(hex: "30D158"),
-        red: Color(hex: "FF453A"),
-        separator: Color(hex: "3A3541"),
+        bg: Color(hex: "141018"),
+        bgSecondary: Color(hex: "221C29"),
+        text: Color(hex: "F7F3EE"),
+        textSecondary: Color(hex: "B8B0BF"),
+        textTertiary: Color(hex: "998FA6"),
+        accent: Color(hex: "FFB020"),
+        accentSubtle: Color(hex: "FFB020").opacity(0.18),
+        onAccent: Color(hex: "17131C"),
+        orange: Color(hex: "FF8A47"),
+        orangeText: Color(hex: "FF9559"),
+        green: Color(hex: "4FA67F"),
+        red: Color(hex: "FF5A4D"),
+        redText: Color(hex: "FF7A6E"),
+        separator: Color(hex: "3A3243"),
         done: Color(hex: "FFB020"),
+        doneEdge: Color(hex: "FFB020"),
         onDone: Color(hex: "17131C"),
         brand: Color(hex: "FFB020"),
         onBrand: Color(hex: "17131C")
     )
 
     static let light = WidgetPalette(
-        bg: Color(hex: "F3F2F5"),
-        bgSecondary: Color(hex: "FFFFFF"),
+        bg: Color(hex: "FFFFFF"),
+        bgSecondary: Color(hex: "F6F4F7"),
         text: Color(hex: "17131C"),
-        textSecondary: Color(hex: "4F4A57"),
-        textTertiary: Color(hex: "6B6574"),
-        accent: Color(hex: "6A3FDB"),
-        orange: Color(hex: "FF9500"),
-        green: Color(hex: "34C759"),
-        red: Color(hex: "FF3B30"),
-        separator: Color(hex: "C9C6CF"),
-        done: Color(hex: "C98500"),
+        textSecondary: Color(hex: "564F5F"),
+        textTertiary: Color(hex: "6B6474"),
+        accent: Color(hex: "17131C"),
+        accentSubtle: Color(hex: "FFB020").opacity(0.28),
+        onAccent: Color(hex: "FFFFFF"),
+        orange: Color(hex: "F2701D"),
+        orangeText: Color(hex: "A64400"),
+        green: Color(hex: "3D8563"),
+        red: Color(hex: "E8260F"),
+        redText: Color(hex: "BC0900"),
+        separator: Color(hex: "DEDAE2"),
+        done: Color(hex: "FFB020"),
+        doneEdge: Color(hex: "17131C"),
         onDone: Color(hex: "17131C"),
         brand: Color(hex: "FFB020"),
         onBrand: Color(hex: "17131C")
@@ -821,7 +841,7 @@ struct WidgetPalette {
     // `.activityBackgroundTint(WidgetPalette.dark.bgSecondary)`, so their card
     // is dark whatever the system appearance is; reading `\.colorScheme` for
     // the content on top of it resolves `text` to black in a light scheme and
-    // puts black on #1C1C1E. They pin to `.dark` on both presentations
+    // puts ink on that dark card. They pin to `.dark` on both presentations
     // instead, which is not a choice about how they should look — it is the
     // content agreeing with the background those same files already force.
     static func forScheme(_ scheme: ColorScheme) -> WidgetPalette {

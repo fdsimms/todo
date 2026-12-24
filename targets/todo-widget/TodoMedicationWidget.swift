@@ -133,7 +133,7 @@ struct MedicationRowView: View {
         HStack(spacing: 6) {
             Button(intent: LogMedicationIntent(medication: MedicationEntity(id: row.id, name: row.name))) {
                 ZStack {
-                    Circle().fill(palette.accent.opacity(0.18))
+                    Circle().fill(palette.accentSubtle)
                     Image(systemName: "plus")
                         .font(.system(size: 9, weight: .bold))
                         .foregroundColor(palette.accent)

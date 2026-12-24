@@ -48,8 +48,8 @@ export interface ScannedItem {
   /**
    * Who makes it, when the source said.
    *
-   * Shown on the review row via `sourceLabelFor`, and written as the minted
-   * row's first `ItemProduct` — a scan is the one input path handed a brand for
+   * Shown on the review row under the name, and written as the minted row's
+   * first `ItemProduct` — a scan is the one input path handed a brand for
    * free, and `ItemProduct` is where a brand already lives.
    */
   brand: string | null;
@@ -192,31 +192,6 @@ export function nameFromScanFor(
   const name = scan.name.trim();
   if (!name) return false;
   return name === shopperNameFor(scan.label, scan.brand);
-}
-
-/**
- * The source's own words for the review row: the product name, with the brand
- * in front of it when the name doesn't already say who makes it.
- *
- * The brand goes *into* this line rather than onto one of its own because the
- * line already means "what the database called this", and the brand is the same
- * kind of fact from the same answer. A row is one to three lines as it is, and
- * the fourth is the one nobody reads (see the note on `rowGtin`).
- *
- * **The prefix is conditional, and that is the whole function.** Half of these
- * names lead with the maker already ("Great Value 2% Reduced Fat Milk"), and
- * `shopperNameFor` strips exactly that prefix off the name above — so pasting
- * the brand back on unconditionally would print "Great Value Great Value 2%
- * Reduced Fat Milk" under a row whose entire point is checking the words
- * against the box in your hand.
- */
-export function sourceLabelFor(label: string, brand: string | null): string {
-  const words = label.trim();
-  const maker = brand?.trim();
-  if (!maker) return words;
-  if (!words) return maker;
-  if (words.toLowerCase().startsWith(maker.toLowerCase())) return words;
-  return `${maker} ${words}`;
 }
 
 /**
