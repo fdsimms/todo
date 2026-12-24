@@ -28,6 +28,7 @@ import {
   milestoneOffers,
   parseArchivedMedications,
   repeatDose,
+  scheduledDosesToday,
   taskSupplyFor,
   type MedicationSource,
 } from '../utils/medicationLog';
@@ -474,6 +475,18 @@ describe('repeatDose', () => {
 
   it('falls back to the name alone', () => {
     expect(repeatDose([], ' Ibuprofen ')).toEqual({ name: 'Ibuprofen', amount: null, unit: null, asNeeded: true });
+  });
+});
+
+describe('scheduledDosesToday', () => {
+  it('counts a task once however many medicines it recorded, and leaves out doses with no task', () => {
+    const taken = [dose({ taskId: 'a' }), dose({ taskId: 'a', name: 'Zinc' }), dose({ taskId: null }), dose({ taskId: 'b' })];
+    expect(scheduledDosesToday(taken, ['c'])).toEqual({ done: 2, total: 3 });
+  });
+
+  it('keeps a task that is still open as due, whatever it has logged', () => {
+    expect(scheduledDosesToday([dose({ taskId: 'a' })], ['a'])).toEqual({ done: 0, total: 1 });
+    expect(scheduledDosesToday([dose({ taskId: null })], [])).toEqual({ done: 0, total: 0 });
   });
 });
 

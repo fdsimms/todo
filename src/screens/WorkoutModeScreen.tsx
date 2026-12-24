@@ -1,33 +1,36 @@
-// Workout mode: the live session, one exercise at a time, with the rest in
-// a floating banner at the bottom, then a summary to save it from. One component of ~1,000 lines, so
-// grep a landmark rather than reading it start to finish:
+// Workout mode: the live session, with one exercise open and the rest a row each, then a
+// summary to save it from. One component holding most of the file, so grep a landmark
+// rather than reading it start to finish:
 //
 //   ==== <name> ====        the section banners through the logic half
-//   SuggestionCard          the progression's proposal on the exercise's card
-//   SessionClock            the header's elapsed time and start time, its own tick
-//   RestStrip               the floating rest banner: countdown and its three buttons
+//   key="summary"           the finish summary
+//   key="live"              the page while the workout is going: Reorder's list, then a block per exercise
+//   SetInput                one typed cell of a set
+//   DeletableSet            a set's swipe to delete
 //   ScreenAwake             the keep-awake helper
 //   makeStyles              styles, at the bottom
+//
+// Drawn elsewhere, in src/components: the header (WorkoutModeHeader), a folded exercise
+// (WorkoutExerciseRow), the suggested load (WorkoutSuggestion) and the rest (WorkoutRestBar).
 //
 // The rules (what's next, what a tick does, what finishing writes) live in
 // src/utils/workoutSession.ts, the suggested next load in
 // src/utils/workoutProgression.ts; the design in docs/arch/workouts.md, the mocks
 // in docs/arch/workouts-mocks/workout-mode.png.
 import { REST_BANNER_CLEARANCE } from '../utils/restBannerLayout';
-import { lowerFirst } from '../utils/capitalize';
 import { FactLines } from '../components/FactLines';
 import { distanceToDisplay, formatDistance, type DistanceUnit } from '../utils/distanceUnit';
 import { format } from 'date-fns/format';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Animated, Keyboard, ScrollView, StyleProp, StyleSheet, Text, TextStyle, TouchableOpacity, View } from 'react-native';
+import { Alert, Keyboard, ScrollView, StyleProp, StyleSheet, Text, TextStyle, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Swipeable } from 'react-native-gesture-handler';
 import { useKeepAwake } from 'expo-keep-awake';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { SheetHeaderButton } from '../components/SheetHeaderButton';
-import { WorkoutVolumePill } from '../components/WorkoutVolumePill';
+import { WorkoutModeHeader } from '../components/WorkoutModeHeader';
+import { WorkoutRestBar } from '../components/WorkoutRestBar';
+import { WorkoutSuggestion } from '../components/WorkoutSuggestion';
 import { ActionMenu } from '../components/ActionMenu';
-import { PressableScale } from '../components/PressableScale';
 import { CardSheet, type CardAnchor } from '../components/CardSheet';
 import { WorkoutTimesSheet } from '../components/WorkoutTimesSheet';
 import { RecordsCard } from '../components/RecordsCard';
@@ -35,8 +38,8 @@ import { CountStepper } from '../components/CountStepper';
 import { CheckPop } from '../components/CheckPop';
 import { RecordPop } from '../components/RecordPop';
 import { InlineAction } from '../components/InlineAction';
-import { MarkDoneButton, WorkoutDoneRow } from '../components/WorkoutDoneRow';
-import { ProgressBar } from '../components/ProgressBar';
+import { InkButton } from '../components/InkButton';
+import { WorkoutExerciseRow } from '../components/WorkoutExerciseRow';
 import { EmptyNote } from '../components/EmptyNote';
 import { TextField } from '../components/TextField';
 import { HelpText } from '../components/HelpText';
@@ -48,7 +51,7 @@ import { MuscleDiagram } from '../components/MuscleDiagram';
 import { PlateLine } from '../components/PlateLine';
 import { SelectionDot } from '../components/SelectionDot';
 import { SortableList } from '../components/SortableList';
-import { WorkoutRecordsCard } from '../components/WorkoutRecordsCard';
+import { WorkoutRecordRows } from '../components/WorkoutRecordRows';
 import { WorkoutStatTiles } from '../components/WorkoutStatTiles';
 import { WorkoutCompleteHero } from '../components/WorkoutCompleteHero';
 import type { ComplexPart, ExerciseKind, ProgressionScheme, WorkoutSet, WorkoutSetKind } from '../types';
@@ -58,22 +61,18 @@ import { useDemoStore } from '../store/useDemoStore';
 import { useStepTimerStore } from '../store/useStepTimerStore';
 import { useTaskStore } from '../store/useTaskStore';
 import { useWorkoutModeStore } from '../store/useWorkoutModeStore';
-import { useRestTimer } from '../hooks/useRestTimer';
 import { ExerciseRestSheet } from '../components/ExerciseRestSheet';
 import { ManualRestSheet } from '../components/ManualRestSheet';
 import { RepRangeSheet, REP_RANGE_DEFAULT } from '../components/RepRangeSheet';
 import { useAiRoute } from '../hooks/useOnDeviceAi';
 import { useKeyboardInsetScroll } from '../hooks/useKeyboardInsetScroll';
-import { useKeyboardLift } from '../hooks/useKeyboardLift';
 import { useColors } from '../theme/ThemeContext';
-import { font, fontWeight, iconSize, interaction, lineHeight, radius, shadow, spacing, type Colors } from '../theme';
-import { fieldLabel as fieldLabelText, pageTitle, sectionHead } from '../theme/textStyles';
+import { checkboxRadius, font, fontWeight, iconSize, interaction, radius, spacing, type Colors } from '../theme';
+import { fieldLabel as fieldLabelText, pageTitle, rowMeta, rowTitle, sectionHead } from '../theme/textStyles';
 import { confirmDiscardWorkout } from '../utils/confirmDiscardWorkout';
 import { haptics } from '../utils/haptics';
 import { animateLayout } from '../utils/layoutAnimation';
-import { RotatingChevron } from '../components/RotatingChevron';
 import { formatTimeOfDay, getCurrentDayStart } from '../utils/dateUtils';
-import { formatStopwatch } from '../utils/effort';
 import { linkedTaskLine, rotationPickFor, workoutTaskEffect } from '../utils/workoutTask';
 import { displayTitleFor } from '../utils/visibilityUtils';
 import { catalogExercise } from '../utils/exerciseCatalog';
@@ -81,7 +80,7 @@ import { useWorkoutGaps } from '../hooks/useWorkoutGaps';
 import { withCreatedExercises } from '../utils/describedExercises';
 import type { RoutineDraft } from '../utils/workoutDraft';
 import { swapCandidates, swappableSets } from '../utils/exerciseSwap';
-import { GymChip, GymNoteBox, GymUnavailableBanner } from '../components/GymWorkoutParts';
+import { GymNote, GymNoteField, GymUnavailableBanner } from '../components/GymWorkoutParts';
 import { LastTimeElsewhere } from '../components/LastTimeElsewhere';
 import { GymsSheet } from '../components/GymsSheet';
 import { useGymStore } from '../store/useGymStore';
@@ -99,23 +98,16 @@ import { barKgFor, effectivePlateInventory, isPlateLoaded, plateLoad } from '../
 import { liftVolumeKg, liveSetRecords, sessionRecordSummary } from '../utils/workoutRecords';
 import { sessionBodyweightVolumeKg } from '../utils/bodyweightLoad';
 import { recordLines } from '../utils/workoutRecordText';
-import { proposalActionLabel, proposalApplied, proposalHeadline, hasRepTarget, schemeFor, schemesOffered, workingSetLogged, type Proposal } from '../utils/workoutProgression';
+import { proposalApplied, hasRepTarget, schemeFor, schemesOffered, workingSetLogged } from '../utils/workoutProgression';
 import { PROGRESSION_EXPLAINERS, PROGRESSION_LABELS } from '../utils/workoutRoutine';
 import { exerciseProposal, type ExerciseProposal } from '../utils/workoutProposal';
 import { applyProposal, liveProposal } from '../utils/workoutProposalApply';
+import { MUSCLE_LABELS, WORKOUT_EFFORT, formatRestSeconds, formatWeightNumber } from '../utils/workoutData';
 import {
-  MUSCLE_LABELS, WEIGHT_PLACES, WEIGHT_STEP, WORKOUT_EFFORT, formatRestSeconds, formatWeightNumber, weightFromDisplay,
-  weightToDisplay,
-} from '../utils/workoutData';
-import {
-  REST_NUDGE_BACK_SECONDS, REST_NUDGE_FORWARD_SECONDS, isStepTimerReady, stepTimerOverSeconds, stepTimerProgress,
-  stepTimerRemaining,
-} from '../utils/stepTimers';
-import {
-  finishPlan, formatSetLine, collapsedSetFacts, exerciseBlocks, matchPreviousByPosition, movedExerciseOrder, movedUpNextOrder, movedWithinSuperset, nextSet, previousBadge,
+  finishPlan, formatSetLine, exerciseBlocks, headlineSet, matchPreviousByPosition, movedExerciseOrder, movedUpNextOrder, movedWithinSuperset, nextSet, previousBadge,
   columnLabel, fieldLabel, sessionExercises, sessionSummary, setBadge, setFieldsFor, setLabels, setName, valuesFromLastDone,
   type SetField,
-  ALL_RESTS_OFF_KEY, partitionDone, withGroupDone, restSecondsFor, restsAreOff, supersetColor, supersetColorIndexes, supersetGroup,
+  ALL_RESTS_OFF_KEY, openExerciseId, withGroupDone, restSecondsFor, restsAreOff, supersetColor, supersetColorIndexes, supersetGroup,
 } from '../utils/workoutSession';
 import { tickSet, type TickValues } from '../utils/workoutTick';
 import type { SessionExercise } from '../utils/workoutSession';
@@ -126,8 +118,10 @@ import type { SessionExercise } from '../utils/workoutSession';
 // `amrap` is "Failure" to match the F badge and `setName`'s "To failure".
 /** Width of the set column: the set button, and the header and plate line that line up with it. */
 const SET_COL_WIDTH = 34;
-/** The muscle diagram beside an exercise's muscle names: small enough not to push the sets down. */
-const EX_MUSCLE_DIAGRAM_HEIGHT = 48;
+/** The muscle diagram beside an exercise's name: small enough not to push the sets down. */
+const EX_MUSCLE_DIAGRAM_HEIGHT = 50;
+/** A set's check, big enough to hit with a hand that just put a bar down. */
+const CHECK_SIZE = 30;
 
 const SET_KIND_ORDER: { value: WorkoutSetKind; label: string }[] = [
   { value: 'working', label: 'Working' },
@@ -194,11 +188,14 @@ import { taskById } from '../utils/taskRows';
 /** "today" is this workout's note on the exercise, "always" the exercise's own. */
 type NoteKind = 'today' | 'always';
 
+/** Where a note's editor opens: among the notes over the sets, or under the chips below them. */
+type EditorPlace = 'notes' | 'chips';
+
 const NOTE_HELP: Record<NoteKind, string> = {
   today: 'Only this workout. Shows as "Last time" next session.',
   always: 'Saved on the exercise and shown every time.',
 };
-const NO_COLLAPSED: ReadonlySet<string> = new Set();
+const NONE_DONE: ReadonlySet<string> = new Set();
 
 const NOTE_PLACEHOLDER: Record<NoteKind, string> = {
   today: 'e.g. Left shoulder felt tight',
@@ -209,14 +206,16 @@ const NOTE_PLACEHOLDER: Record<NoteKind, string> = {
  * Workout mode, modelled on cook mode: the screen kept awake, one exercise at
  * a time, the controls that matter in reach without aiming.
  *
+ * - **One exercise is open, sets first; the others are a row each.** Tapping a
+ *   row opens it in place of the one that was, and "Mark done" opens the next
+ *   (`openExerciseId`). A superset opens whole.
  * - **A tick is the only thing that moves the session.** Checking a set logs
  *   it, may turn the card to a superset partner, and starts the rest
  *   (`tickSet`, which the Lock Screen's "Done set" calls too). The rest running
  *   out chimes and counts up; it never moves anything on.
  * - **Rows are the sets.** Planned sets are rows with no `completedAt`; the
- *   expanded row (the first open one, unless another is tapped) takes the
- *   steppers, and every change is written as it is made, so leaving the page
- *   mid-set loses nothing.
+ *   next one is outlined, and every change is written as it is made, so
+ *   leaving the page mid-set loses nothing.
  * - **Leaving is not ending.** "End" asks: close and keep it running, or
  *   discard it. Finish opens the summary, and Save there ends the session,
  *   drops the planned sets never checked and completes the linked task
@@ -301,8 +300,14 @@ export function WorkoutModeScreen() {
   const candidatesFor = (exerciseId: string, taken: readonly string[] = exercises.map(e => e.exerciseId)) =>
     gymSwapCandidates(exerciseRows, exerciseId, gym, taken, doneHere, alternateOf(exerciseId));
 
-  // ==== screen state: which exercise is shown, which set is open ====
-  const [viewedId, setViewedId] = useState<string | null>(null);
+  // ==== screen state: which exercise is open, which set's menu is up ====
+  // Exercises marked done by hand, and the one that is open. Both are kept for the whole
+  // session, through leaving this page and coming back (the page unmounts, so they live in
+  // `useWorkoutModeStore`), start over for a different session, and are never saved with it.
+  const doneMarks = useWorkoutModeStore(s => s.done);
+  const doneIds = session && doneMarks?.sessionId === session.id ? doneMarks.ids : NONE_DONE;
+  const opened = useWorkoutModeStore(s => s.opened);
+  const openId = openExerciseId(exercises, doneIds, session && opened?.sessionId === session.id ? opened.exerciseId : null);
   // The set whose type popover is open, and where it opens from (the set button's touch).
   const [openSetId, setOpenSetId] = useState<string | null>(null);
   // The set whose record badge plays its entrance: the one just ticked into a record (RecordPop).
@@ -321,14 +326,15 @@ export function WorkoutModeScreen() {
   // The notes editor, open on one exercise at a time across all cards, with both
   // fields at once (see `exerciseDayNote` for "today"; "always" is
   // `Exercise.notes`). `focus` is the field that takes the keyboard, and the two
-  // drafts are what is typed in them.
-  const [noteEdit, setNoteEdit] = useState<{ exerciseId: string; focus: NoteKind } | null>(null);
+  // drafts are what is typed in them. `at` is where it opens: under the chip that
+  // was tapped, or in place of the note that was.
+  const [noteEdit, setNoteEdit] = useState<{ exerciseId: string; focus: NoteKind; at: EditorPlace } | null>(null);
   const [todayDraft, setTodayDraft] = useState('');
   // The gym's own notice and note. "Keep" dismisses a notice for this workout
   // only and is not stored. The gym note is edited on one exercise at a time.
   const [gymPickerOpen, setGymPickerOpen] = useState(false);
   const [keptIds, setKeptIds] = useState<ReadonlySet<string>>(new Set());
-  const [gymNoteEdit, setGymNoteEdit] = useState<string | null>(null);
+  const [gymNoteEdit, setGymNoteEdit] = useState<{ exerciseId: string; at: EditorPlace } | null>(null);
   const [gymNoteDraft, setGymNoteDraft] = useState('');
   const [alwaysDraft, setAlwaysDraft] = useState('');
   // The compact list the exercises are dragged in, instead of their cards, and
@@ -338,30 +344,16 @@ export function WorkoutModeScreen() {
   // The routine changes ticked on the summary. Nothing starts ticked.
   const [accepted, setAccepted] = useState<ReadonlySet<string>>(new Set());
   const [detailOpen, setDetailOpen] = useState(false);
-  // Exercises whose form photos are open. Session-only and per exercise: every
-  // exercise is a card on the page, so one flag for all of them opened the photos
-  // on the cards above too and pushed the tapped card off screen.
+  // Exercises whose form photos are open. Session-only and per exercise, since a
+  // superset has several exercises open at once.
   const [photosOpenIds, setPhotosOpenIds] = useState<ReadonlySet<string>>(new Set());
   // The exercise the detail sheet is on, kept through its close so it doesn't retitle while it slides away.
   const [detailId, setDetailId] = useState<string | null>(null);
-  // Exercises folded down to their title and a one-line summary. Per exercise
-  // and kept for the whole session, through leaving this page and coming back
-  // (the page unmounts, so it lives in `useWorkoutModeStore`); it starts over
-  // for a different session. Only the chevron folds a card; finishing its last
-  // set leaves it open.
-  const collapsed = useWorkoutModeStore(s => s.collapsed);
-  const collapsedIds = session && collapsed?.sessionId === session.id ? collapsed.ids : NO_COLLAPSED;
-  // Exercises marked done by hand, listed apart from the ones still being worked. Kept like the
-  // folded cards: for the whole session, in the store, and never saved with the workout.
-  const doneMarks = useWorkoutModeStore(s => s.done);
-  const doneIds = session && doneMarks?.sessionId === session.id ? doneMarks.ids : NO_COLLAPSED;
-  const { active: activeExercises, done: doneExercises } = useMemo(() => partitionDone(exercises, doneIds), [exercises, doneIds]);
   const keyboardScroll = useKeyboardInsetScroll<ScrollView>();
-  // Whether this workout has a rest on screen, so the list leaves room under the floating banner.
+  // Whether this workout has a rest on screen, so the list leaves room under its bar.
   const restRunning = useStepTimerStore(s => s.timers.some(t => t.kind === 'rest' && t.sessionId === session?.id));
 
   useEffect(() => {
-    setViewedId(nextSet(sets)?.exerciseId ?? exercises[0]?.exerciseId ?? null);
     setOpenSetId(null);
     setFinishing(false);
     setEffort(session?.effort ?? null);
@@ -375,22 +367,48 @@ export function WorkoutModeScreen() {
     setKeptIds(new Set());
     setAccepted(new Set());
     setDetailOpen(false);
-    // On open only: a tick re-derives the view through its own handler.
+    // On open only.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session?.id]);
 
-  // A tick made outside the sheet (the Lock Screen's "Done set") turns the card
-  // the way a tick here does. After the open effect above, so on a cold open it
-  // is the one that decides.
+  /** Opens an exercise in place of the one that is. */
+  const showExercise = (exerciseId: string) => {
+    if (!session) return;
+    useWorkoutModeStore.getState().setOpened(session.id, exerciseId);
+  };
+
+  // A tick made outside the page (the Lock Screen's "Done set") opens its exercise
+  // the way a tick here does.
   const viewRequest = useWorkoutModeStore(s => s.viewRequest);
   useEffect(() => {
-    if (!viewRequest) return;
-    setViewedId(viewRequest.exerciseId);
+    if (!viewRequest || !session) return;
+    useWorkoutModeStore.getState().setOpened(session.id, viewRequest.exerciseId);
     setOpenSetId(null);
+    // On a request only, not when the session row changes under it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [viewRequest]);
 
-  const viewIndex = Math.max(0, exercises.findIndex(e => e.exerciseId === viewedId));
-  const viewed = exercises[viewIndex] ?? null;
+  const viewed = exercises.find(e => e.exerciseId === openId) ?? null;
+
+  // Opening one exercise folds another, so the page moves under the finger and the one
+  // that opened can be left above the screen. It is scrolled to once it has been laid
+  // out (`onBlockLayout`). Keyed by block, so a superset turning to its partner stays put.
+  const openBlockId = openId === null ? null : supersetGroup(exercises, openId)[0]?.exerciseId ?? null;
+  const scrollToBlock = useRef<{ id: string; animated: boolean } | null>(null);
+  const lastOpenBlock = useRef<string | null>(null);
+  if (openBlockId !== lastOpenBlock.current) {
+    // On arrival the first exercise is already at the top, with what sits above it.
+    if (openBlockId !== null && (lastOpenBlock.current !== null || openBlockId !== exercises[0]?.exerciseId)) {
+      scrollToBlock.current = { id: openBlockId, animated: lastOpenBlock.current !== null };
+    }
+    lastOpenBlock.current = openBlockId;
+  }
+  const onBlockLayout = (id: string, y: number) => {
+    const target = scrollToBlock.current;
+    if (target?.id !== id) return;
+    scrollToBlock.current = null;
+    keyboardScroll.ref.current?.scrollTo({ y: Math.max(0, y), animated: target.animated });
+  };
   // The picker's "Fills a gap" rows: muscles this workout isn't hitting that the person usually does.
   const pickerGaps = useWorkoutGaps({
     open: picking !== null, session: session ?? null, sets, routineName: routine?.name ?? null, gym,
@@ -428,21 +446,37 @@ export function WorkoutModeScreen() {
     if (session && sessionNotes.trim() !== session.notes) useWorkoutStore.getState().updateSession(session.id, { notes: sessionNotes });
   };
 
-  const toggleCollapsed = (exerciseId: string) => {
-    haptics.tap();
-    animateLayout();
-    if (!session) return;
-    const next = new Set(collapsedIds);
-    if (!next.delete(exerciseId)) next.add(exerciseId);
-    useWorkoutModeStore.getState().setCollapsed(session.id, next);
+  // Folding an exercise unmounts its cells, so a number still being typed in one is
+  // written first: the field's own blur would land after it has gone.
+  const writeTyped = () => {
+    typedRef.current.forEach((typed, setId) => {
+      const set = sets.find(x => x.id === setId);
+      if (!set) return;
+      const values = typedTickValues({}, typed, unit, distanceUnit, weightScale(catalogExercise(exerciseRows, set.exerciseId), dumbbellEntry));
+      if (Object.keys(values).length > 0) edit(setId, values);
+    });
+    typedRef.current.clear();
   };
 
-  // Marking a superset's last card moves the whole pair, and Reopen moves it back to its planned place.
+  const openExercise = (exerciseId: string) => {
+    haptics.tap();
+    writeTyped();
+    Keyboard.dismiss();
+    animateLayout();
+    showExercise(exerciseId);
+    setOpenSetId(null);
+  };
+
+  // Marking a superset done folds the whole of it, and opens the next exercise with a set to
+  // do (`openExerciseId`). Tapping a done one takes the mark off and opens it again.
   const setMarkedDone = (exerciseId: string, done: boolean) => {
     if (!session) return;
     haptics.tap();
+    writeTyped();
+    Keyboard.dismiss();
     animateLayout();
     useWorkoutModeStore.getState().setDone(session.id, withGroupDone(exercises, exerciseId, doneIds, done));
+    if (!done) showExercise(exerciseId);
     setOpenSetId(null);
   };
 
@@ -477,8 +511,7 @@ export function WorkoutModeScreen() {
       haptics.success();
       setRecordPopId(set.id);
     }
-    if (next.showExerciseId !== viewedId) animateLayout();
-    setViewedId(next.showExerciseId);
+    showExercise(next.showExerciseId);
     setOpenSetId(null);
   };
 
@@ -586,7 +619,8 @@ export function WorkoutModeScreen() {
     if (!session) return;
     const added = useWorkoutStore.getState().addSessionExercise(session.id, exerciseId);
     if (typeof added === 'string') return;
-    setViewedId(exerciseId);
+    animateLayout();
+    showExercise(exerciseId);
     setOpenSetId(null);
   };
 
@@ -599,7 +633,7 @@ export function WorkoutModeScreen() {
     if (added.length === 0) return;
     if (asSuperset) for (const id of added.slice(1)) store.joinSessionSuperset(session.id, added[0], id);
     animateLayout();
-    setViewedId(added[0]);
+    showExercise(added[0]);
     setOpenSetId(null);
   };
 
@@ -617,7 +651,7 @@ export function WorkoutModeScreen() {
     haptics.success();
     animateLayout();
     setDescribing(false);
-    if (result.added.length > 0) { setViewedId(result.added[0]); setOpenSetId(null); }
+    if (result.added.length > 0) { showExercise(result.added[0]); setOpenSetId(null); }
     if (result.skipped.length > 0) {
       const names = result.skipped.map(id => catalogExercise(useWorkoutStore.getState().exercises, id)?.name ?? 'An exercise');
       Alert.alert(
@@ -708,7 +742,7 @@ export function WorkoutModeScreen() {
     haptics.success();
     animateLayout();
   };
-  // The view stays on the exercise that moved: `viewIndex` follows its id.
+  // The exercise that moved stays open: `openId` follows its id.
   // In a superset, `wholeBlock` false swaps it with its partner and leaves the
   // superset where it is; true moves the superset past its neighbour.
   const moveExercise = (exerciseId: string, direction: 'up' | 'down', wholeBlock = true) => {
@@ -746,7 +780,7 @@ export function WorkoutModeScreen() {
     if (typeof moved === 'string') return;
     haptics.success();
     animateLayout();
-    setViewedId(toExerciseId);
+    showExercise(toExerciseId);
     setOpenSetId(null);
     setNoteEdit(null);
   };
@@ -759,7 +793,7 @@ export function WorkoutModeScreen() {
       if (useWorkoutStore.getState().removeSessionExercise(session.id, exercise.exerciseId) !== true) return;
       haptics.success();
       animateLayout();
-      setViewedId(neighbor?.exerciseId ?? null);
+      if (neighbor) showExercise(neighbor.exerciseId);
       setOpenSetId(null);
       setNoteEdit(null);
     };
@@ -801,12 +835,12 @@ export function WorkoutModeScreen() {
   const savedNote = (exercise: SessionExercise, k: NoteKind) => (
     k === 'always' ? catalogExercise(exerciseRows, exercise.exerciseId)?.notes ?? '' : exerciseDayNote(exercise.sets)
   );
-  const openNote = (exercise: SessionExercise, focus: NoteKind) => {
+  const openNote = (exercise: SessionExercise, focus: NoteKind, at: EditorPlace) => {
     haptics.tap();
     animateLayout();
     setTodayDraft(savedNote(exercise, 'today'));
     setAlwaysDraft(savedNote(exercise, 'always'));
-    setNoteEdit({ exerciseId: exercise.exerciseId, focus });
+    setNoteEdit({ exerciseId: exercise.exerciseId, focus, at });
   };
   // Each field saves on its own blur, so one never waits on the other.
   const commitNote = (exercise: SessionExercise, k: NoteKind) => {
@@ -827,11 +861,11 @@ export function WorkoutModeScreen() {
   };
 
   // ==== the gym's note, and swapping what it lacks ====
-  const openGymNote = (exerciseId: string, current: string) => {
+  const openGymNote = (exerciseId: string, current: string, at: EditorPlace) => {
     haptics.tap();
     animateLayout();
     setGymNoteDraft(current);
-    setGymNoteEdit(exerciseId);
+    setGymNoteEdit({ exerciseId, at });
   };
   const commitGymNote = (exerciseId: string, current: string) => {
     if (gym && current.trim() !== gymNoteDraft.trim()) {
@@ -862,8 +896,7 @@ export function WorkoutModeScreen() {
   };
 
   // Leaving the page is not ending the workout: it keeps running and
-  // `WorkoutBar` is the way back, so this asks nothing. Throwing it away is
-  // the trash can beside it.
+  // `WorkoutBar` is the way back, so this asks nothing.
   const minimize = () => {
     haptics.tap();
     close();
@@ -986,92 +1019,78 @@ export function WorkoutModeScreen() {
 
   // ==== render. Everything below is JSX ====
   const headerTitle = session?.title ?? 'Workout';
-  // Lifted so far, in a pill under the header. Left off until a weighted set is logged.
+  // Lifted so far, one of the header's facts. Left off until a weighted set is logged.
   const liveVolumeKg = liftVolumeKg(sets, id => catalogExercise(exerciseRows, id)?.kind ?? 'weight_reps') || null;
   const liveBodyweightVolumeKg = sessionBodyweightVolumeKg(sets, exerciseRows, session?.bodyweightKg) || null;
+  const openBlock = openId === null ? [] : supersetGroup(exercises, openId);
+  const upNextId = nextSet(openBlock.flatMap(e => e.sets))?.id ?? null;
+
+  /** An exercise's sets from last time, here and (when a newer one differs) at another gym. */
+  const lastTimeOf = (exerciseId: string) => (session
+    ? lastTimeSplit(useWorkoutStore.getState().exerciseHistory(exerciseId), sessionsList, gyms, session.id, session.gymId ?? null)
+    : null);
+
+  /** A block that isn't open: what to lift next, or what was done. */
+  const foldedRow = (block: SessionExercise[]) => {
+    const all = block.flatMap(e => e.sets);
+    const count = all.filter(x => x.completedAt !== null).length;
+    const done = block.every(e => doneIds.has(e.exerciseId));
+    const only = block.length === 1 ? block[0] : null;
+    const info = only ? catalogExercise(exerciseRows, only.exerciseId) : undefined;
+    const last = only && info ? headlineSet(lastTimeOf(only.exerciseId)?.previous ?? []) : null;
+    const lastLine = last && info ? formatSetLine(last, info.kind, unit, distanceUnit, true, weightScale(info, dumbbellEntry)) : null;
+    const missing = !done && gym && block.some(e => unavailableIds.includes(e.exerciseId) && !keptIds.has(e.exerciseId));
+    return (
+      <WorkoutExerciseRow
+        name={block.map(e => exerciseName(e.exerciseId)).join(' + ')}
+        detail={done
+          ? `${count < all.length ? `${count} of ${all.length}` : count} ${all.length === 1 ? 'set' : 'sets'} done`
+          : lastLine ? `${lastLine} last time` : null}
+        warning={missing ? `Not at ${gym.name}` : null}
+        superset={block.length > 1}
+        setsDone={count}
+        setsTotal={all.length}
+        done={done}
+        first={block[0].exerciseId === exercises[0]?.exerciseId}
+        onPress={() => (done ? setMarkedDone(block[0].exerciseId, false) : openExercise(block[0].exerciseId))}
+      />
+    );
+  };
   return (
     <>
       <ScreenAwake />
-      <View style={[styles.root, { paddingTop: insets.top }]}>
-        <View style={styles.header}>
-          <PressableScale
-            style={styles.headerCircle}
-            onPress={minimize}
-            accessibilityRole="button"
-            accessibilityLabel="Back"
-            accessibilityHint="The workout keeps running"
-          >
-            <Ionicons name="chevron-back" size={iconSize.md} color={colors.accentText} />
-          </PressableScale>
-          {/* One line between the buttons. A long routine name shrinks a step
-              (`adjustsFontSizeToFit`) before it truncates. */}
-          <Text style={styles.title} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>{headerTitle}</Text>
-          {!finishing && session && (
-            <View style={styles.headerRight}>
-              <PressableScale
-                style={styles.headerCircle}
-                onPress={() => { haptics.tap(); Keyboard.dismiss(); setTimerOpen(true); }}
-                accessibilityRole="button"
-                accessibilityLabel={restsOff ? 'Timer, rest timers are off' : 'Start a timer'}
-              >
-                <Ionicons name="timer-outline" size={iconSize.md} color={restsOff ? colors.textTertiary : colors.accentText} />
-                {restsOff && <View style={styles.headerIconSlash} pointerEvents="none" />}
-              </PressableScale>
-              <PressableScale
-                style={styles.headerCircle}
-                onPress={e => { haptics.tap(); Keyboard.dismiss(); setHeaderMenuAnchor({ x: e.nativeEvent.pageX, y: e.nativeEvent.pageY }); }}
-                accessibilityRole="button"
-                accessibilityLabel="More workout options"
-              >
-                <Ionicons name="ellipsis-horizontal" size={iconSize.md} color={colors.textSecondary} />
-              </PressableScale>
-              <SheetHeaderButton label="Finish" onPress={() => { if (plan.loggedCount > 0) haptics.chainFinish(); else haptics.tap(); Keyboard.dismiss(); setFinishing(true); }} />
-            </View>
-          )}
-        </View>
-        {session && (
-          <View style={styles.titleBlock}>
-            <View style={styles.metaRow}>
-              {finishing ? (
-                <View style={styles.clockChip}>
-                  <SessionClock startedAt={session.startedAt} elapsedStyle={styles.elapsed} />
-                </View>
-              ) : (
-                <PressableScale
-                  style={styles.clockChip}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                  onPress={e => {
-                    haptics.tap();
-                    Keyboard.dismiss();
-                    setClockMenu({ x: e.nativeEvent.pageX, y: e.nativeEvent.pageY });
-                  }}
-                  accessibilityRole="button"
-                  accessibilityLabel="Change workout time"
-                  accessibilityHint="Change the start time or restart the timer"
-                >
-                  <SessionClock startedAt={session.startedAt} elapsedStyle={styles.elapsed} />
-                </PressableScale>
-              )}
-              <Text style={styles.subtitle} numberOfLines={1}>{`Started ${formatTimeOfDay(new Date(session.startedAt))}`}</Text>
-              {!finishing && (gym || gyms.length > 0) && (
-                <GymChip name={gym?.name ?? null} onChoose={() => setGymPickerOpen(true)} />
-              )}
-            </View>
-          </View>
-        )}
+      <View style={styles.root}>
+        <WorkoutModeHeader
+          title={headerTitle}
+          onBack={minimize}
+          live={session ? {
+            startedAt: session.startedAt,
+            setsDone: plan.loggedCount,
+            setsTotal: sets.length,
+            volumeKg: liveVolumeKg,
+            bodyweightVolumeKg: liveBodyweightVolumeKg,
+            unit,
+          } : null}
+          controls={session && !finishing ? {
+            restsOff,
+            onTimer: () => { haptics.tap(); Keyboard.dismiss(); setTimerOpen(true); },
+            onMenu: anchor => { haptics.tap(); Keyboard.dismiss(); setHeaderMenuAnchor(anchor); },
+            onClock: anchor => { haptics.tap(); Keyboard.dismiss(); setClockMenu(anchor); },
+            onFinish: () => { if (plan.loggedCount > 0) haptics.chainFinish(); else haptics.tap(); Keyboard.dismiss(); setFinishing(true); },
+            gym: gym || gyms.length > 0 ? { name: gym?.name ?? null, onChoose: () => { haptics.tap(); Keyboard.dismiss(); setGymPickerOpen(true); } } : null,
+          } : null}
+        />
 
         {session && !finishing && restsOff && (
           <View style={styles.restsOffBanner}>
             <Text style={styles.restsOffText}><Text style={styles.restsOffBold}>Rest timers off</Text> for this workout</Text>
             <InlineAction
               label="Turn on"
-              variant="neutral"
               accessibilityLabel="Turn rest timers back on"
               onPress={() => { haptics.tap(); useWorkoutStore.getState().setSessionRest(session.id, ALL_RESTS_OFF_KEY, null); }}
             />
           </View>
         )}
-        {session && !finishing && <WorkoutVolumePill volumeKg={liveVolumeKg} bodyweightVolumeKg={liveBodyweightVolumeKg} unit={unit} />}
 
         {!session ? (
           <View style={styles.emptyWrap}>
@@ -1108,11 +1127,11 @@ export function WorkoutModeScreen() {
                 {sessionRecords.length > 0 && (
                   <>
                     <Text style={styles.groupLabel}>Personal records</Text>
-                    <WorkoutRecordsCard records={sessionRecords} exercises={exerciseRows} unit={unit} distanceUnit={distanceUnit} />
+                    <WorkoutRecordRows records={sessionRecords} exercises={exerciseRows} unit={unit} distanceUnit={distanceUnit} />
                   </>
                 )}
                 <Text style={styles.groupLabel}>Exercises</Text>
-                <View style={styles.card}>
+                <View>
                   {summary.exercises.map((e, i) => {
                     const info = catalogExercise(exerciseRows, e.exerciseId);
                     const heaviest = e.heaviest && info ? heaviestLine(e.heaviest, info.kind, unit, distanceUnit, weightScale(info, dumbbellEntry)) : null;
@@ -1128,7 +1147,7 @@ export function WorkoutModeScreen() {
                   })}
                 </View>
                 <Text style={styles.groupLabel}>How it went</Text>
-                <View style={styles.card}>
+                <View>
                   <View style={styles.kv}>
                     <Text style={styles.kvLabel}>Effort</Text>
                     <CountStepper
@@ -1161,7 +1180,7 @@ export function WorkoutModeScreen() {
             {routine && versionInfo && (routineDiff.length > 0 || oldVersion) && (
               <>
                 <Text style={styles.groupLabel}>{`Update ${routine.name}?`}</Text>
-                <View style={styles.card}>
+                <View>
                   {oldVersion && (
                     <TouchableOpacity
                       style={styles.changeRow}
@@ -1205,7 +1224,7 @@ export function WorkoutModeScreen() {
                     <InlineAction
                       label={selectedTotal === changeTotal ? 'Clear all' : 'Select all'}
                       variant="neutral"
-                      surface="tray"
+                      surface="page"
                       onPress={() => {
                         haptics.tap();
                         setAccepted(selectedTotal === changeTotal
@@ -1263,28 +1282,13 @@ export function WorkoutModeScreen() {
                 <InlineAction label={`Swap all unavailable (${unavailableIds.length})`} surface="page" onPress={swapAllUnavailable} />
               </View>
             )}
-            {exercises.length > 0 && (
-              <View style={styles.position}>
-                <Text style={styles.positionText}>{`${exercises.length} exercises`}</Text>
-                <View style={styles.flex} />
-                {exercises.length > 1 && (
-                  <InlineAction
-                    icon={reordering ? undefined : 'reorder-three-outline'}
-                    label="Reorder"
-                    variant={reordering ? 'accent' : 'neutral'}
-                    surface="page"
-                    onPress={toggleReordering}
-                    accessibilityLabel={reordering ? 'Done reordering exercises' : 'Reorder exercises'}
-                  />
-                )}
-              </View>
-            )}
-
-            {/* One card per shown exercise: the one the sheet is on, or every one in All. The param keeps the name `viewed`, so the card body reads as it always has. */}
             {reordering && (
               <>
-                <Text style={styles.reorderHint}>Touch and hold, then drag to reorder</Text>
-                <View style={styles.reorderCard}>
+                <View style={styles.reorderHead}>
+                  <Text style={styles.reorderHint}>Touch and hold, then drag to reorder</Text>
+                  <InlineAction label={BUTTON_LABEL.done} surface="page" onPress={toggleReordering} accessibilityLabel="Done reordering exercises" />
+                </View>
+                <View>
                   <SortableList
                     data={reorderRows}
                     onDragStateChange={setDragging}
@@ -1318,7 +1322,10 @@ export function WorkoutModeScreen() {
                 </View>
               </>
             )}
-            {(reordering ? [] : activeExercises).map((viewed, cardIndex) => {
+            {/* A block is an exercise, or a superset's exercises together. The open one shows its sets; the rest are a row each. */}
+            {(reordering ? [] : reorderRows).map(({ id: blockId, block }) => (
+              <View key={blockId} onLayout={e => onBlockLayout(blockId, e.nativeEvent.layout.y)}>
+              {blockId !== openBlockId ? foldedRow(block) : block.map(viewed => {
               const viewedInfo = catalogExercise(exerciseRows, viewed.exerciseId);
               const kind: ExerciseKind = viewedInfo?.kind ?? 'weight_reps';
               const fields = setFieldsFor(kind);
@@ -1329,9 +1336,7 @@ export function WorkoutModeScreen() {
               const scale = weightScale(viewedInfo, dumbbellEntry);
               const noteFocus = noteEdit?.exerciseId === viewed.exerciseId ? noteEdit.focus : null;
               const todayNote = exerciseDayNote(viewed.sets);
-              const collapsed = collapsedIds.has(viewed.exerciseId);
-              const doneSets = viewed.sets.filter(s => s.completedAt !== null);
-              const collapsedFacts = collapsedSetFacts(doneSets.map(s => formatSetLine(s, kind, unit, distanceUnit, false, scale)), viewed.sets.length);
+
 
               // The first set not yet checked off shows its plates under its row without a tap, so
               // the line is found by use rather than by knowing the set button opens a popover.
@@ -1342,9 +1347,7 @@ export function WorkoutModeScreen() {
               // Last time, for this exercise: one read per exercise shown, not per row. PREVIOUS
               // prefers this gym's last session; a newer one at another gym that did something
               // different is offered beside it (`LastTimeElsewhere`).
-              const lastSplit = session
-                ? lastTimeSplit(useWorkoutStore.getState().exerciseHistory(viewed.exerciseId), sessionsList, gyms, session.id, session.gymId ?? null)
-                : null;
+              const lastSplit = lastTimeOf(viewed.exerciseId);
               const previous = lastSplit?.previous ?? [];
               const previousBySet = matchPreviousByPosition(viewed.sets, previous);
               // What was written on this exercise's sets last time, read before the first set.
@@ -1364,7 +1367,7 @@ export function WorkoutModeScreen() {
                 : null;
               // The rest comes after the round, so a superset's earlier exercises have none of their own.
               const viewedGroup = supersetGroup(exercises, viewed.exerciseId);
-              // Where this card sits in its superset: partners close up into one accent-edged block.
+              // Where this one sits in its superset, whose exercises share one colored edge.
               const pairPos = viewedGroup.length > 1 ? viewedGroup.findIndex(e => e.exerciseId === viewed.exerciseId) : -1;
               const pairColor = pairPos >= 0 ? supersetColor(colors.tagPalette, supersetColorIdx[exercises.findIndex(e => e.exerciseId === viewed.exerciseId)]) : null;
               const restChip = session && !restsOff && viewedGroup[viewedGroup.length - 1]?.exerciseId === viewed.exerciseId
@@ -1398,19 +1401,48 @@ export function WorkoutModeScreen() {
               }) : null;
               const proposal = shownProposal?.proposal ?? null;
 
+              const name = viewedInfo?.name ?? 'Unknown exercise';
+              const setsAllDone = viewedGroup.every(e => e.sets.every(s => s.completedAt !== null));
+              const endsBlock = viewedGroup[viewedGroup.length - 1]?.exerciseId === viewed.exerciseId;
+              const notesAt = noteFocus ? noteEdit?.at ?? null : null;
+              const gymNoteAt = gymNoteEdit?.exerciseId === viewed.exerciseId ? gymNoteEdit.at : null;
+              const gymNoteField = gym && (
+                <GymNoteField
+                  gymName={gym.name}
+                  draft={gymNoteDraft}
+                  onChangeDraft={setGymNoteDraft}
+                  onCommit={() => { commitGymNote(viewed.exerciseId, gymSetting?.notes ?? ''); setGymNoteEdit(null); }}
+                />
+              );
+              const noteFields = (
+                <View style={styles.noteEditor}>
+                  {(['today', 'always'] as const).map(k => (
+                    <View key={k} style={styles.noteField}>
+                      <Text style={styles.noteLabel}>{k === 'today' ? 'Today' : 'Notes'}</Text>
+                      <HelpText style={styles.noteHelp}>{NOTE_HELP[k]}</HelpText>
+                      <TextField
+                        style={styles.noteInput}
+                        value={k === 'today' ? todayDraft : alwaysDraft}
+                        onChangeText={k === 'today' ? setTodayDraft : setAlwaysDraft}
+                        onBlur={() => commitNote(viewed, k)}
+                        placeholder={NOTE_PLACEHOLDER[k]}
+                        placeholderTextColor={colors.textTertiary}
+                        multiline
+                        autoFocus={noteFocus === k}
+                        accessibilityLabel={`${k === 'today' ? 'Note for today on' : 'Notes on'} ${name}`}
+                      />
+                    </View>
+                  ))}
+                  <View style={styles.noteEditorActions}>
+                    <InlineAction label={BUTTON_LABEL.done} surface="page" onPress={() => closeNote(viewed)} />
+                  </View>
+                </View>
+              );
+
               return (
-              <View
-                key={viewed.exerciseId}
-                style={[
-                  styles.card,
-                  cardIndex > 0 && (pairPos > 0 ? styles.cardPaired : styles.cardStacked),
-                  pairPos >= 0 && styles.cardSuperset,
-                  pairColor !== null && { borderLeftColor: pairColor },
-                  pairPos > 0 && styles.cardSupersetJoinedTop,
-                  pairPos >= 0 && pairPos < viewedGroup.length - 1 && styles.cardSupersetJoinedBottom,
-                ]}
-              >
-                <View style={[styles.exHead, collapsed && styles.exHeadCollapsed]}>
+              <View key={viewed.exerciseId} style={[styles.ex, pairPos <= 0 && viewed.exerciseId !== exercises[0]?.exerciseId && styles.exRule]}>
+                {pairColor !== null && <View style={[styles.supersetEdge, { backgroundColor: pairColor }]} pointerEvents="none" />}
+                <View>
                   {pairPos >= 0 && (
                     <View style={styles.supersetTag} accessible accessibilityLabel={`Superset, exercise ${pairPos + 1} of ${viewedGroup.length}`}>
                       <Ionicons name="repeat" size={iconSize.sm} color={pairColor ?? colors.accent} />
@@ -1418,69 +1450,43 @@ export function WorkoutModeScreen() {
                     </View>
                   )}
                   <View style={styles.exTitleRow}>
-                  <TouchableOpacity
-                    style={styles.exNameRow}
-                    onPress={() => { haptics.tap(); setDetailId(viewed.exerciseId); setDetailOpen(true); }}
-                    activeOpacity={interaction.activeOpacity}
-                    accessibilityRole="button"
-                    accessibilityLabel={`${viewedInfo?.name ?? 'Unknown exercise'}, open its history and records`}
-                  >
-                    <ExerciseName name={viewedInfo?.name ?? 'Unknown exercise'} style={styles.exName} />
-                    <Ionicons name="chevron-forward" size={iconSize.sm} color={colors.textTertiary} />
-                  </TouchableOpacity>
-                  <View style={styles.exTitleSpacer} />
-                  <HoverTouchable
-                    style={styles.exMenuButton}
-                    hitSlop={8}
-                    onPress={() => toggleCollapsed(viewed.exerciseId)}
-                    activeOpacity={interaction.activeOpacity}
-                    accessibilityRole="button"
-                    accessibilityState={{ expanded: !collapsed }}
-                    accessibilityLabel={`${collapsed ? 'Show' : 'Hide'} the sets of ${viewedInfo?.name ?? 'this exercise'}`}
-                  >
-                    <RotatingChevron open={!collapsed} size={iconSize.md} color={colors.textSecondary} />
-                  </HoverTouchable>
-                  <HoverTouchable
-                    style={styles.exMenuButton}
-                    hitSlop={8}
-                    onPress={e => {
-                      haptics.tap();
-                      setExerciseMenu({ exerciseId: viewed.exerciseId, anchor: { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY } });
-                    }}
-                    activeOpacity={interaction.activeOpacity}
-                    accessibilityRole="button"
-                    accessibilityLabel={`More options for ${viewedInfo?.name ?? 'this exercise'}`}
-                  >
-                    <Ionicons name="ellipsis-horizontal" size={iconSize.md} color={colors.textSecondary} />
-                  </HoverTouchable>
-                  </View>
-                  {collapsed && (
-                    <FactLines style={styles.exMuscles} facts={collapsedFacts} />
-                  )}
-                  {!collapsed && (!!viewedInfo?.cue || (!!viewedInfo && viewedInfo.primaryMuscles.length > 0)) && (
-                    <View style={styles.exMusclesRow}>
-                      <View style={styles.exMusclesText}>
-                        {!!viewedInfo && viewedInfo.primaryMuscles.length > 0 && (
-                          <View style={styles.exMuscleLabelRow}>
-                            <View style={styles.exMuscleDot} />
-                            <Text style={styles.exMuscleLabel}>
-                              {viewedInfo.primaryMuscles.map(m => MUSCLE_LABELS[m]).join(', ')}
-                            </Text>
-                          </View>
-                        )}
-                        {!!viewedInfo?.cue && <Text style={styles.exMuscles}>{viewedInfo.cue}</Text>}
+                    <TouchableOpacity
+                      style={styles.exTitle}
+                      onPress={() => { haptics.tap(); setDetailId(viewed.exerciseId); setDetailOpen(true); }}
+                      activeOpacity={interaction.activeOpacity}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${name}, open its history and records`}
+                    >
+                      <View style={styles.exNameRow}>
+                        <ExerciseName name={name} style={styles.exName} />
+                        <Ionicons name="chevron-forward" size={iconSize.sm} color={colors.textTertiary} />
                       </View>
                       {!!viewedInfo && viewedInfo.primaryMuscles.length > 0 && (
-                        <MuscleDiagram
-                          primary={viewedInfo.primaryMuscles}
-                          secondary={viewedInfo.secondaryMuscles}
-                          height={EX_MUSCLE_DIAGRAM_HEIGHT}
-                          edge={colors.bg}
-                        />
+                        <Text style={styles.exMuscles}>{viewedInfo.primaryMuscles.map(m => MUSCLE_LABELS[m]).join(', ')}</Text>
                       )}
-                    </View>
-                  )}
-                  {!collapsed && (<>
+                    </TouchableOpacity>
+                    {!!viewedInfo && viewedInfo.primaryMuscles.length > 0 && (
+                      <MuscleDiagram
+                        primary={viewedInfo.primaryMuscles}
+                        secondary={viewedInfo.secondaryMuscles}
+                        height={EX_MUSCLE_DIAGRAM_HEIGHT}
+                        edge={colors.bg}
+                      />
+                    )}
+                    <HoverTouchable
+                      style={styles.exMenuButton}
+                      hitSlop={{ top: 4, bottom: 4, left: 4, right: 12 }}
+                      onPress={e => {
+                        haptics.tap();
+                        setExerciseMenu({ exerciseId: viewed.exerciseId, anchor: { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY } });
+                      }}
+                      activeOpacity={interaction.activeOpacity}
+                      accessibilityRole="button"
+                      accessibilityLabel={`More options for ${name}`}
+                    >
+                      <Ionicons name="ellipsis-horizontal" size={iconSize.md} color={colors.textSecondary} />
+                    </HoverTouchable>
+                  </View>
                   {gym && unavailableIds.includes(viewed.exerciseId) && !keptIds.has(viewed.exerciseId) && (() => {
                     const best = candidatesFor(viewed.exerciseId)[0] ?? null;
                     return (
@@ -1490,134 +1496,13 @@ export function WorkoutModeScreen() {
                         candidateIsAlternate={!!best && best === alternateOf(viewed.exerciseId)}
                         candidateDetail={best && session ? describeLastLoad(useWorkoutStore.getState().lastTimeFor(best, session.id, session.gymId ?? null), unit) : null}
                         onSwap={() => { if (best) swapExercise(best, viewed.exerciseId); }}
-                        onOther={() => { haptics.tap(); setViewedId(viewed.exerciseId); setPicking('swap'); }}
+                        onOther={() => { haptics.tap(); showExercise(viewed.exerciseId); setPicking('swap'); }}
                         onKeep={() => { haptics.tap(); setKeptIds(prev => new Set(prev).add(viewed.exerciseId)); }}
                       />
                     );
                   })()}
-                  <ExercisePhotos
-                    exerciseId={viewed.exerciseId}
-                    name={viewedInfo?.name ?? 'this exercise'}
-                    open={photosOpenIds.has(viewed.exerciseId)}
-                    onToggle={() => setPhotosOpenIds(prev => {
-                      const next = new Set(prev);
-                      if (!next.delete(viewed.exerciseId)) next.add(viewed.exerciseId);
-                      return next;
-                    })}
-                  />
-                  <View style={styles.exActions}>
-                    {restChip && (
-                      <InlineAction
-                        icon="timer-outline"
-                        label={`Rest ${restChip.seconds === 0 ? 'none' : formatRestSeconds(restChip.seconds)}`}
-                        variant={restChip.overridden ? undefined : 'neutral'}
-                        onPress={() => { haptics.tap(); setRestFor(viewed.exerciseId); }}
-                        accessibilityLabel={`Rest between sets of ${viewedInfo?.name ?? 'this exercise'}, ${restChip.seconds === 0 ? 'none' : formatRestSeconds(restChip.seconds)}`}
-                      />
-                    )}
-                    {!noteFocus && (!viewedInfo?.notes || !todayNote) && (
-                      <InlineAction
-                        icon="create-outline"
-                        label="Add note"
-                        variant="neutral"
-                        onPress={() => openNote(viewed, !todayNote ? 'today' : 'always')}
-                        accessibilityLabel={`Add a note on ${viewedInfo?.name ?? 'this exercise'}`}
-                      />
-                    )}
-                    {canSetProgression(viewed.exerciseId) && schemeOfExercise(viewed.exerciseId) === null && (
-                      <InlineAction
-                        icon="trending-up-outline"
-                        label="Set progression"
-                        variant="neutral"
-                        onPress={() => { haptics.tap(); setExerciseMenu({ exerciseId: viewed.exerciseId, anchor: null, open: 'progression' }); }}
-                        accessibilityLabel={`Set how ${viewedInfo?.name ?? 'this exercise'} moves on, so workout mode suggests the next weight`}
-                      />
-                    )}
-                    {gym && gymNoteEdit !== viewed.exerciseId && (
-                      <InlineAction
-                        icon="location-outline"
-                        label={gymSetting?.notes ? 'Edit gym note' : 'Add gym note'}
-                        variant="neutral"
-                        onPress={() => openGymNote(viewed.exerciseId, gymSetting?.notes ?? '')}
-                        accessibilityLabel={`${gymSetting?.notes ? 'Edit' : 'Add'} the note on ${viewedInfo?.name ?? 'this exercise'} at ${gym.name}`}
-                      />
-                    )}
-                  </View>
-                  {gym && (
-                    <GymNoteBox
-                      gymName={gym.name}
-                      note={gymSetting?.notes ?? ''}
-                      editing={gymNoteEdit === viewed.exerciseId}
-                      draft={gymNoteDraft}
-                      onChangeDraft={setGymNoteDraft}
-                      onCommit={() => { commitGymNote(viewed.exerciseId, gymSetting?.notes ?? ''); setGymNoteEdit(null); }}
-                    />
-                  )}
-                  {(!!noteFocus || !!viewedInfo?.notes || !!todayNote || !!lastNotes) && (
-                    <View style={styles.noteCard}>
-                      {noteFocus ? (
-                        <View style={styles.noteEditor}>
-                          {(['today', 'always'] as const).map(k => (
-                            <View key={k} style={styles.noteField}>
-                              <Text style={styles.noteLabel}>{k === 'today' ? 'Today' : 'Notes'}</Text>
-                              <HelpText style={styles.noteHelp}>{NOTE_HELP[k]}</HelpText>
-                              <TextField
-                                style={styles.noteInput}
-                                value={k === 'today' ? todayDraft : alwaysDraft}
-                                onChangeText={k === 'today' ? setTodayDraft : setAlwaysDraft}
-                                onBlur={() => commitNote(viewed, k)}
-                                placeholder={NOTE_PLACEHOLDER[k]}
-                                placeholderTextColor={colors.textTertiary}
-                                multiline
-                                autoFocus={noteFocus === k}
-                                accessibilityLabel={`${k === 'today' ? 'Note for today on' : 'Notes on'} ${viewedInfo?.name ?? 'this exercise'}`}
-                              />
-                            </View>
-                          ))}
-                          <View style={styles.noteEditorActions}>
-                            <InlineAction label={BUTTON_LABEL.done} onPress={() => closeNote(viewed)} />
-                          </View>
-                        </View>
-                      ) : (
-                        <>
-                          {!!viewedInfo?.notes && (
-                            <TouchableOpacity
-                              style={styles.noteRow}
-                              onPress={() => openNote(viewed, 'always')}
-                              activeOpacity={interaction.activeOpacity}
-                              accessibilityRole="button"
-                              accessibilityLabel={`Edit the exercise notes: ${viewedInfo.notes}`}
-                            >
-                              <Text style={styles.noteLabel}>Notes</Text>
-                              <Text style={styles.noteText}>{viewedInfo.notes}</Text>
-                            </TouchableOpacity>
-                          )}
-                          {!!todayNote && (
-                            <TouchableOpacity
-                              style={styles.noteRow}
-                              onPress={() => openNote(viewed, 'today')}
-                              activeOpacity={interaction.activeOpacity}
-                              accessibilityRole="button"
-                              accessibilityLabel={`Edit today’s note: ${todayNote}`}
-                            >
-                              <Text style={styles.noteLabel}>Today</Text>
-                              <Text style={styles.noteText}>{todayNote}</Text>
-                            </TouchableOpacity>
-                          )}
-                        </>
-                      )}
-                      {lastNotes && (
-                        <View style={styles.noteRow}>
-                          <Text style={[styles.noteLabel, styles.noteLabelLast]}>{`Last time on ${format(new Date(lastNotes.at), 'MMM d')}`}</Text>
-                          {lastNotes.notes.map((n, i) => (
-                            <Text key={i} style={styles.noteText}>{lastNotes.notes.length > 1 ? `${n.where}: ${n.text}` : n.text}</Text>
-                          ))}
-                        </View>
-                      )}
-                    </View>
-                  )}
                   {proposal && (
-                    <SuggestionCard
+                    <WorkoutSuggestion
                       proposal={proposal}
                       unit={unit}
                       scale={scale}
@@ -1627,13 +1512,45 @@ export function WorkoutModeScreen() {
                       // as the target being worked to.
                       offer={!workingSetLogged(viewed.sets) && !proposalApplied(viewed.sets, proposal, unit)}
                       onUse={() => useProposal(viewed.exerciseId, shownProposal)}
-                      styles={styles}
                     />
                   )}
-                  </>)}
+                  {gym && (gymNoteAt === 'notes' ? gymNoteField : (
+                    <GymNote gymName={gym.name} note={gymSetting?.notes ?? ''} onPress={() => openGymNote(viewed.exerciseId, gymSetting?.notes ?? '', 'notes')} />
+                  ))}
+                  {notesAt === 'notes' ? noteFields : (
+                    <>
+                      {!!viewedInfo?.notes && (
+                        <TouchableOpacity
+                          style={styles.noteLine}
+                          onPress={() => openNote(viewed, 'always', 'notes')}
+                          activeOpacity={interaction.activeOpacity}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Edit the exercise notes: ${viewedInfo.notes}`}
+                        >
+                          <Text style={styles.noteText}><Text style={styles.noteLead}>Notes: </Text>{viewedInfo.notes}</Text>
+                        </TouchableOpacity>
+                      )}
+                      {!!todayNote && (
+                        <TouchableOpacity
+                          style={styles.noteLine}
+                          onPress={() => openNote(viewed, 'today', 'notes')}
+                          activeOpacity={interaction.activeOpacity}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Edit today’s note: ${todayNote}`}
+                        >
+                          <Text style={styles.noteText}><Text style={styles.noteLead}>Today: </Text>{todayNote}</Text>
+                        </TouchableOpacity>
+                      )}
+                    </>
+                  )}
+                  {lastNotes && lastNotes.notes.map((n, i) => (
+                    <Text key={i} style={[styles.noteText, styles.noteLine]}>
+                      <Text style={styles.noteLead}>{`Last time on ${format(new Date(lastNotes.at), 'MMM d')}: `}</Text>
+                      {lastNotes.notes.length > 1 ? `${n.where}: ${n.text}` : n.text}
+                    </Text>
+                  ))}
                 </View>
 
-                {!collapsed && (<>
                 {lastGym && (
                   <View style={styles.lastGymLine} accessible accessibilityLabel={`Last time was at ${lastGym.name}, ${format(new Date(lastGym.at), 'MMM d')}`}>
                     <Ionicons name="location-outline" size={iconSize.xs} color={colors.textSecondary} />
@@ -1659,6 +1576,7 @@ export function WorkoutModeScreen() {
                   <View style={styles.colCheck} />
                 </View>
 
+                <View style={styles.setList}>
                 <SortableList
                   data={viewed.sets}
                   onDragStateChange={setDragging}
@@ -1666,6 +1584,8 @@ export function WorkoutModeScreen() {
                   renderItem={(set, _index, drag) => {
                   const isOpen = openSet?.id === set.id;
                   const done = set.completedAt !== null;
+                  // The set to do now: its cells are outlined and its number is filled in.
+                  const upNext = set.id === upNextId;
                   const prev = previousBySet.get(set.id);
                   const prevLine = prev ? formatSetLine(prev, kind, unit, distanceUnit, false, scale) : null;
                   const prevMark = prev ? previousBadge(prev) : null;
@@ -1689,6 +1609,7 @@ export function WorkoutModeScreen() {
                           onMenu={e => openSetMenu(set, { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY })}
                           onDrag={drag}
                           menuOpen={isOpen}
+                          upNext={upNext}
                         />
                       </DeletableSet>
                     );
@@ -1702,7 +1623,7 @@ export function WorkoutModeScreen() {
                       <View style={styles.setRow}>
                         <HoverTouchable
                           activeOpacity={interaction.activeOpacity}
-                          style={styles.setButton}
+                          style={[styles.setButton, upNext && styles.setButtonNext]}
                           onPress={e => openSetMenu(set, { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY })}
                           onLongPress={drag}
                           delayLongPress={interaction.delayLongPress}
@@ -1712,7 +1633,7 @@ export function WorkoutModeScreen() {
                           accessibilityLabel={`${setName(set.kind, label)}, set type`}
                           accessibilityHint="Changes the set type. Touch and hold, then drag to move the set"
                         >
-                          <Text style={setBadge(set.kind) ? styles.setBadge : styles.setNumber}>{label}</Text>
+                          <Text style={[setBadge(set.kind) ? styles.setBadge : styles.setNumber, upNext && styles.setNumberNext]}>{label}</Text>
                         </HoverTouchable>
                         {prev ? (
                           <TouchableOpacity
@@ -1758,6 +1679,7 @@ export function WorkoutModeScreen() {
                             distanceUnit={distanceUnit}
                             scale={scale}
                             done={done}
+                            upNext={upNext}
                             ghost={ghostText(set, viewed, f, unit, distanceUnit, scale)}
                             onEdit={patch => edit(set.id, patch)}
                             onTyping={text => noteTyping(set.id, f, text)}
@@ -1776,7 +1698,7 @@ export function WorkoutModeScreen() {
                           accessibilityLabel={`${setName(set.kind, label)} done`}
                         >
                           <CheckPop checked={done} style={styles.check} checkedStyle={styles.checkDone}>
-                            <Ionicons name="checkmark" size={14} color={colors.onDone} />
+                            <Ionicons name="checkmark" size={18} color={colors.onDone} />
                           </CheckPop>
                         </HoverTouchable>
                       </View>
@@ -1790,41 +1712,77 @@ export function WorkoutModeScreen() {
                   }}
                 />
 
-                <View style={styles.adds}>
-                  <InlineAction icon="add" label={isComplexKind(kind) ? 'Add round' : 'Add set'} onPress={() => addSet(viewed)} />
                 </View>
-                {viewedGroup[viewedGroup.length - 1]?.exerciseId === viewed.exerciseId
-                  && viewedGroup.every(e => e.sets.every(s => s.completedAt !== null)) && (
-                  <MarkDoneButton
+
+                {endsBlock && setsAllDone && (
+                  <InkButton
                     label={viewedGroup.length > 1 ? 'Mark superset done' : 'Mark done'}
                     onPress={() => setMarkedDone(viewed.exerciseId, true)}
+                    style={styles.markDone}
                   />
                 )}
-                </>)}
+                <View style={styles.chips}>
+                  <InlineAction icon="add" label={isComplexKind(kind) ? 'Add round' : 'Add set'} onPress={() => addSet(viewed)} />
+                  {restChip && (
+                    <InlineAction
+                      icon="timer-outline"
+                      label={`Rest ${restChip.seconds === 0 ? 'none' : formatRestSeconds(restChip.seconds)}`}
+                      variant={restChip.overridden ? undefined : 'neutral'}
+                      surface="page"
+                      onPress={() => { haptics.tap(); setRestFor(viewed.exerciseId); }}
+                      accessibilityLabel={`Rest between sets of ${name}, ${restChip.seconds === 0 ? 'none' : formatRestSeconds(restChip.seconds)}`}
+                    />
+                  )}
+                  {!noteFocus && (!viewedInfo?.notes || !todayNote) && (
+                    <InlineAction
+                      icon="create-outline"
+                      label="Add note"
+                      variant="neutral"
+                      surface="page"
+                      onPress={() => openNote(viewed, !todayNote ? 'today' : 'always', 'chips')}
+                      accessibilityLabel={`Add a note on ${name}`}
+                    />
+                  )}
+                  {canSetProgression(viewed.exerciseId) && schemeOfExercise(viewed.exerciseId) === null && (
+                    <InlineAction
+                      icon="trending-up-outline"
+                      label="Set progression"
+                      variant="neutral"
+                      surface="page"
+                      onPress={() => { haptics.tap(); setExerciseMenu({ exerciseId: viewed.exerciseId, anchor: null, open: 'progression' }); }}
+                      accessibilityLabel={`Set how ${name} moves on, so workout mode suggests the next weight`}
+                    />
+                  )}
+                  {gym && gymNoteAt === null && (
+                    <InlineAction
+                      icon="location-outline"
+                      label={gymSetting?.notes ? 'Edit gym note' : 'Add gym note'}
+                      variant="neutral"
+                      surface="page"
+                      onPress={() => openGymNote(viewed.exerciseId, gymSetting?.notes ?? '', 'chips')}
+                      accessibilityLabel={`${gymSetting?.notes ? 'Edit' : 'Add'} the note on ${name} at ${gym.name}`}
+                    />
+                  )}
+                </View>
+                {gymNoteAt === 'chips' && gymNoteField}
+                {notesAt === 'chips' && noteFields}
+                <ExercisePhotos
+                  exerciseId={viewed.exerciseId}
+                  name={name}
+                  open={photosOpenIds.has(viewed.exerciseId)}
+                  onToggle={() => setPhotosOpenIds(prev => {
+                    const next = new Set(prev);
+                    if (!next.delete(viewed.exerciseId)) next.add(viewed.exerciseId);
+                    return next;
+                  })}
+                />
               </View>
               );
-            })}
-            {!reordering && doneExercises.length > 0 && (
-              <View>
-                <Text style={styles.groupLabel}>{`Done: ${doneExercises.length} of ${exercises.length}`}</Text>
-                {doneExercises.map(e => {
-                  const info = catalogExercise(exerciseRows, e.exerciseId);
-                  const doneKind: ExerciseKind = info?.kind ?? 'weight_reps';
-                  const doneScale = weightScale(info, dumbbellEntry);
-                  const logged = e.sets.filter(x => x.completedAt !== null);
-                  return (
-                    <WorkoutDoneRow
-                      key={e.exerciseId}
-                      name={info?.name ?? 'Unknown exercise'}
-                      facts={collapsedSetFacts(logged.map(x => formatSetLine(x, doneKind, unit, distanceUnit, false, doneScale)), e.sets.length)}
-                      onReopen={() => setMarkedDone(e.exerciseId, false)}
-                    />
-                  );
-                })}
+              })}
               </View>
-            )}
+            ))}
             {exercises.length === 0 && (
-              <View style={styles.emptyWrap}>
+              <View style={styles.emptyList}>
                 <EmptyNote icon="barbell-outline">No exercises yet. Add the first one to start logging sets.</EmptyNote>
               </View>
             )}
@@ -1862,9 +1820,9 @@ export function WorkoutModeScreen() {
           </View>
         ) : null}
 
-        {/* Floats over the bottom of the page and rides up with the keyboard, so
-            the countdown is in view while a set is being typed. */}
-        {session && !finishing && <RestStrip sessionId={session.id} bottomInset={insets.bottom} styles={styles} />}
+        {/* Over the bottom of the page, and rides up with the keyboard, so the
+            countdown is in view while a set is being typed. */}
+        {session && !finishing && <WorkoutRestBar sessionId={session.id} bottomInset={insets.bottom} />}
       </View>
       {(() => {
         const menuExercise = exercises.find(e => e.sets.some(x => x.id === openSetId)) ?? null;
@@ -1925,6 +1883,7 @@ export function WorkoutModeScreen() {
         anchor={headerMenuAnchor}
         onClose={() => setHeaderMenuAnchor(null)}
         actions={[
+          ...(exercises.length > 1 && !reordering ? [{ key: 'reorder', label: 'Reorder exercises', icon: 'reorder-three-outline' as const, onPress: toggleReordering }] : []),
           { key: 'discard', label: 'Discard workout', icon: 'trash-outline', destructive: true, onPress: () => confirmDiscardWorkout(close) },
         ]}
       />
@@ -1981,7 +1940,7 @@ export function WorkoutModeScreen() {
                 key: 'swap',
                 label: 'Swap',
                 icon: 'swap-horizontal' as const,
-                onPress: () => { setViewedId(menuId); setPicking('swap'); },
+                onPress: () => { showExercise(menuId); setPicking('swap'); },
               }] : []),
               ...(canSetProgression(menuId) ? [{
                 key: 'progression',
@@ -2003,6 +1962,7 @@ export function WorkoutModeScreen() {
       <ActionMenu
         visible={clockMenu !== null}
         title="Workout time"
+        message={session ? `Started at ${formatTimeOfDay(new Date(session.startedAt))}` : undefined}
         anchor={clockMenu}
         onClose={() => setClockMenu(null)}
         actions={[
@@ -2133,16 +2093,18 @@ function heaviestLine(set: WorkoutSet, kind: ExerciseKind, unit: WeightUnit, dis
  * until the field loses focus, because `TextField` takes a `value` only when it
  * differs from what the field last reported, so writing each keystroke through
  * the store would turn "10." into "10" under the person's finger. A planned
- * value reads dim and a done one reads full, as the cells did before they
- * became fields.
+ * value reads dim, the set to do now is outlined, and a done one is bold with no
+ * box around it.
  */
-function SetInput({ set, field, unit, distanceUnit, scale, done, ghost, onEdit, onTyping, styles, placeholderColor, accessibilityLabel }: {
+function SetInput({ set, field, unit, distanceUnit, scale, done, upNext, ghost, onEdit, onTyping, styles, placeholderColor, accessibilityLabel }: {
   set: WorkoutSet;
   field: SetField;
   unit: WeightUnit;
   distanceUnit: DistanceUnit;
   scale: number;
   done: boolean;
+  /** The set to do now, whose cells are outlined. */
+  upNext: boolean;
   /** The last done set's number, shown dimmed in an empty cell. */
   ghost: string | null;
   onEdit: (patch: Partial<WorkoutSet>) => void;
@@ -2178,7 +2140,7 @@ function SetInput({ set, field, unit, distanceUnit, scale, done, ghost, onEdit, 
   return (
     <View style={styles.colValue}>
       <TextField
-        style={[styles.cellInput, !done && styles.valuePlanned]}
+        style={[styles.cellInput, done ? styles.cellDone : upNext && styles.cellNext, stored.length > 5 && styles.cellLong]}
         value={draft ?? stored}
         onChangeText={t => { typed.current = true; setDraft(t); onTyping(t); }}
         onBlur={commit}
@@ -2197,16 +2159,10 @@ function SetInput({ set, field, unit, distanceUnit, scale, done, ghost, onEdit, 
 }
 
 /**
- * The proposal for the shown exercise, as the mock draws it: "Today 3 × 6–8 at
- * 82.5 kg." in bold, then the reason, and a "Use 82.5 kg" button while it is
- * on offer. A proposal with nothing to propose yet (a percentage set with no
- * training max) shows only what is missing.
- */
-/**
  * A set row that swipes left to reveal Delete. The swipe only opens the panel:
  * the set goes when Delete is tapped, so a stray drag can't take a logged set
  * away. It is the one destructive swipe in the app, and it stays inside this
- * sheet because a full-swipe commit is too easy to trigger for something the
+ * page because a full-swipe commit is too easy to trigger for something the
  * app can't take back.
  */
 function DeletableSet({ label, onDelete, children, styles }: {
@@ -2242,169 +2198,6 @@ function DeletableSet({ label, onDelete, children, styles }: {
   );
 }
 
-function SuggestionCard({ proposal, unit, scale, sets, offer, onUse, styles }: {
-  proposal: Proposal;
-  sets: readonly WorkoutSet[];
-  unit: WeightUnit;
-  scale: number;
-  offer: boolean;
-  onUse: () => void;
-  styles: ReturnType<typeof makeStyles>;
-}) {
-  const headline = proposalHeadline(proposal, unit, scale);
-  const goal = proposal.goal;
-  return (
-    <View style={styles.suggest}>
-      {goal ? (
-        // The weight is staying, and why is last time's sets against the reps
-        // that would raise it: one chip each, so a set not done shows as a gap.
-        <View accessible accessibilityLabel={`${headline ?? ''} ${proposal.reason}`.trim()}>
-          <Text style={styles.suggestText}>
-            {headline && <Text style={styles.suggestHead}>{`${headline} `}</Text>}
-            Same weight.
-          </Text>
-          <View style={styles.goalRow}>
-            <Text style={styles.goalKey}>Last time</Text>
-            <View style={styles.goalChips}>
-              {goal.lastSets.map((s, i) => (
-                <View
-                  key={i}
-                  style={[styles.goalChip, s.state === 'missing' && styles.goalChipMissing, s.state === 'short' && styles.goalChipShort]}
-                >
-                  <Text style={[styles.goalChipText, s.state === 'missing' && styles.goalChipTextMissing]}>
-                    {s.reps ?? '–'}
-                  </Text>
-                  {s.state === 'hit' && <Ionicons name="checkmark" size={iconSize.xs} color={styles.goalCheck.color} />}
-                </View>
-              ))}
-            </View>
-          </View>
-          <View style={styles.goalRow}>
-            <Text style={styles.goalKey}>To go up</Text>
-            <Text style={styles.suggestText}>{goal.toGoUp}</Text>
-          </View>
-        </View>
-      ) : (
-        <Text style={styles.suggestText}>
-          {headline && <Text style={styles.suggestHead}>{`${headline} `}</Text>}
-          {proposal.reason}
-        </Text>
-      )}
-      {offer && headline && (
-        <View style={styles.suggestActions}>
-          <InlineAction
-            label={proposalActionLabel(proposal, unit, scale, sets)}
-            onPress={onUse}
-            accessibilityLabel={`${proposalActionLabel(proposal, unit, scale, sets)} on the sets not done yet`}
-          />
-        </View>
-      )}
-    </View>
-  );
-}
-
-/**
- * The header's running time, large and in the primary text color so it can be
- * read at a glance mid-set. Moves once a second. Its own component so the tick
- * re-renders this line and not the whole sheet.
- */
-function SessionClock({ startedAt, elapsedStyle }: {
-  startedAt: string;
-  elapsedStyle: object;
-}) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const interval = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(interval);
-  }, []);
-  const elapsed = formatStopwatch((now - new Date(startedAt).getTime()) / 1000);
-  return <Text style={elapsedStyle} numberOfLines={1} accessibilityLabel={`Workout time ${elapsed}`}>{elapsed}</Text>;
-}
-
-/**
- * The rest after the last set: how long is left, how long it was, and −15,
- * +30 and Skip, in a banner floating at the bottom that rides above the keyboard.
- * Once it runs out it says so and counts up, and stays until it is dismissed
- * or the next set starts another: nothing moves on by itself. Absent while
- * there is no rest. Its own component, for the per-second tick.
- */
-function RestStrip({ sessionId, bottomInset, styles }: {
-  sessionId: string | undefined;
-  bottomInset: number;
-  styles: ReturnType<typeof makeStyles>;
-}) {
-  const colors = useColors();
-  const { rest, now } = useRestTimer(sessionId);
-  const { height: keyboardHeight, offset } = useKeyboardLift(rest !== null);
-  // The banner sits `bottomInset` above the screen's edge, and the keyboard covers that inset, so the
-  // lift is the keyboard's height less the inset. Interpolated against the last height seen, so it
-  // still lands on 0 while the keyboard is leaving (the state is already 0 then, the spring is not).
-  const lastKeyboard = useRef(0);
-  if (keyboardHeight > 0) lastKeyboard.current = keyboardHeight;
-  const span = Math.max(lastKeyboard.current, 1);
-  const lift = offset.interpolate({ inputRange: [-span, 0], outputRange: [-Math.max(span - bottomInset, 0), 0] });
-  if (rest === null) return null;
-  const store = useStepTimerStore.getState();
-  const over = isStepTimerReady(rest, now);
-  const overText = over ? `+${formatStopwatch(stepTimerOverSeconds(rest, now))}` : '';
-  return (
-    <Animated.View style={[styles.restFloat, { bottom: bottomInset + spacing.sm, transform: [{ translateY: lift }] }]} pointerEvents="box-none">
-    <View style={[styles.restStrip, over && styles.restStripOver]}>
-      <View style={styles.restBody}>
-        <View style={styles.restText}>
-          {over ? (
-            <>
-              <Text style={[styles.restTime, styles.restOnDone]} accessibilityLabel={`Rest over ${stepTimerOverSeconds(rest, now)} seconds ago`}>
-                Rest over
-              </Text>
-              <Text style={[styles.restLabel, styles.restOnDone]} numberOfLines={1}>
-                {rest.label ? `${overText} ${lowerFirst(rest.label)}` : overText}
-              </Text>
-            </>
-          ) : (
-            <>
-              <Text style={styles.restTime} accessibilityLabel={`${Math.ceil(stepTimerRemaining(rest, now))} seconds of rest left`}>
-                {formatStopwatch(Math.ceil(stepTimerRemaining(rest, now)))}
-              </Text>
-              <Text style={styles.restLabel} numberOfLines={1}>
-                {`${formatRestSeconds(rest.durationSeconds)} rest${rest.label ? ` ${lowerFirst(rest.label)}` : ''}`}
-              </Text>
-            </>
-          )}
-        </View>
-        <View style={styles.restButtons}>
-          {!over && (
-            <InlineAction
-              label={`−${REST_NUDGE_BACK_SECONDS}`}
-              variant="neutral"
-              style={styles.restButton}
-              accessibilityLabel={`${REST_NUDGE_BACK_SECONDS} seconds less rest`}
-              onPress={() => { haptics.impactLight(); store.addTime(rest.id, -REST_NUDGE_BACK_SECONDS); }}
-            />
-          )}
-          <InlineAction
-            label={`+${REST_NUDGE_FORWARD_SECONDS}`}
-            variant={over ? 'accent' : 'neutral'}
-            tint={over ? colors.onDone : undefined}
-            style={styles.restButton}
-            accessibilityLabel={`${REST_NUDGE_FORWARD_SECONDS} seconds more rest`}
-            onPress={() => { haptics.impactLight(); store.addTime(rest.id, REST_NUDGE_FORWARD_SECONDS); }}
-          />
-          <InlineAction
-            label={over ? 'Dismiss' : 'Skip'}
-            tint={over ? colors.onDone : undefined}
-            style={styles.restButton}
-            accessibilityLabel={over ? 'Dismiss rest' : 'Skip rest'}
-            onPress={() => { haptics.tap(); store.remove(rest.id); }}
-          />
-        </View>
-      </View>
-      {!over && <ProgressBar progress={stepTimerProgress(rest, now)} height={3} decorative style={styles.restBar} />}
-    </View>
-    </Animated.View>
-  );
-}
-
 /**
  * Holds the screen awake for exactly as long as the page is mounted.
  */
@@ -2417,136 +2210,100 @@ function ScreenAwake() {
 const makeStyles = (colors: Colors) => StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   flex: { flex: 1 },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.md, paddingTop: spacing.sm, paddingBottom: spacing.xsm, gap: spacing.sm },
-  headerRight: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  headerCircle: { width: 36, height: 36, borderRadius: radius.full, backgroundColor: colors.bgSecondary, alignItems: 'center', justifyContent: 'center' },
-  // The slash across the timer icon while rest timers are off.
-  headerIconSlash: { position: 'absolute', width: 22, height: 2, borderRadius: 1, backgroundColor: colors.orangeText, transform: [{ rotate: '-45deg' }] },
-  restsOffBanner: { marginHorizontal: spacing.md, marginBottom: spacing.smd, backgroundColor: colors.bgSecondary, borderRadius: radius.md, paddingLeft: spacing.md, paddingRight: spacing.sm, paddingVertical: spacing.sm, flexDirection: 'row', alignItems: 'center', gap: spacing.smd },
+  restsOffBanner: { marginHorizontal: spacing.md, marginTop: spacing.smd, backgroundColor: colors.bgSecondary, borderRadius: radius.md, paddingLeft: spacing.md, paddingRight: spacing.sm, paddingVertical: spacing.sm, flexDirection: 'row', alignItems: 'center', gap: spacing.smd },
   restsOffText: { flex: 1, minWidth: 0, color: colors.textSecondary, fontSize: font.sm },
   restsOffBold: { color: colors.orangeText, fontWeight: fontWeight.semibold },
-  titleBlock: { paddingHorizontal: spacing.md + spacing.xs, paddingTop: spacing.xs, paddingBottom: spacing.smd },
-  title: { flex: 1, minWidth: 0, paddingLeft: spacing.xs, color: colors.text, fontSize: font.xl, lineHeight: lineHeight.xl, fontWeight: fontWeight.bold },
-  metaRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
-  clockChip: { backgroundColor: colors.bgSecondary, borderRadius: radius.full, paddingHorizontal: spacing.smd, paddingVertical: spacing.xs },
-  swapAllRow: { alignSelf: 'flex-start', marginBottom: spacing.sm },
-  elapsed: { color: colors.accentText, fontSize: font.md, fontWeight: fontWeight.bold, fontVariant: ['tabular-nums'] },
-  subtitle: { color: colors.textSecondary, fontSize: font.sm, fontVariant: ['tabular-nums'] },
+  swapAllRow: { alignSelf: 'flex-start', marginTop: spacing.smd },
   scroll: { paddingHorizontal: spacing.md, paddingBottom: spacing.lg },
   emptyWrap: { padding: spacing.md },
-  position: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginHorizontal: spacing.xs, marginBottom: spacing.smd },
-  positionText: { color: colors.textSecondary, fontSize: font.md },
-  card: { backgroundColor: colors.bgSecondary, borderRadius: radius.md, overflow: 'hidden' },
-  cardStacked: { marginTop: spacing.md },
-  cardPaired: { marginTop: spacing.xs },
-  cardSuperset: { borderLeftWidth: 4, borderLeftColor: colors.accent },
-  cardSupersetJoinedTop: { borderTopLeftRadius: 0, borderTopRightRadius: 0 },
-  cardSupersetJoinedBottom: { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },
-  supersetTag: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginBottom: spacing.xs },
+  emptyList: { marginTop: spacing.md },
+  // The open exercise, on the page like the rows around it.
+  ex: { paddingTop: spacing.md, paddingBottom: spacing.lg },
+  exRule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.separator },
+  // Down the screen's own edge, over the set rows, which run out to it.
+  supersetEdge: { position: 'absolute', left: -spacing.md, top: 0, bottom: 0, width: 4, zIndex: 1 },
+  supersetTag: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginBottom: spacing.xxs },
   supersetTagText: {
-    color: colors.accent,
-    fontSize: font.xs,
+    color: colors.accentText,
+    fontSize: font.sm,
     fontWeight: fontWeight.semibold,
   },
-  reorderHint: {
-    ...fieldLabelText(colors),
-    marginHorizontal: spacing.xs,
-    marginBottom: spacing.sm,
-  },
-  reorderCard: { backgroundColor: colors.bgSecondary, borderRadius: radius.md, overflow: 'hidden' },
-  reorderRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.smd, paddingHorizontal: spacing.md, paddingVertical: spacing.smd, backgroundColor: colors.bgSecondary },
+  reorderHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.smd, marginTop: spacing.smd, marginBottom: spacing.sm },
+  reorderHint: { ...rowMeta(colors), flex: 1 },
+  reorderRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.smd, paddingVertical: spacing.smd, backgroundColor: colors.bg },
   reorderRowSep: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.separator },
-  reorderSuperset: { borderLeftWidth: 3, borderLeftColor: colors.accent },
+  reorderSuperset: { borderLeftWidth: 3, borderLeftColor: colors.accent, paddingLeft: spacing.sm },
   reorderActive: { backgroundColor: colors.bgTertiary },
-  reorderName: { color: colors.text, fontSize: font.lg, fontWeight: fontWeight.semibold },
-  reorderDetail: { color: colors.textSecondary, fontSize: font.sm },
+  reorderName: { ...rowTitle(colors) },
+  reorderDetail: { ...rowMeta(colors) },
   reorderDot: { width: 14, height: 14, borderRadius: 4, borderWidth: 2, borderColor: colors.controlBorder },
   reorderDotDone: { backgroundColor: colors.done, borderColor: colors.doneEdge },
-  exHead: { paddingHorizontal: spacing.md, paddingTop: spacing.md, paddingBottom: spacing.xs },
-  // Collapsed, the summary line is the last thing in the card, so the bottom padding matches the top.
-  exHeadCollapsed: { paddingBottom: spacing.md },
-  exTitleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  exNameRow: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  exTitleSpacer: { flex: 1 },
-  exMenuButton: { padding: spacing.xs },
-  exName: { flexShrink: 1, color: colors.text, fontSize: font.xl, fontWeight: fontWeight.bold },
-  exActions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.smd },
-  noteCard: { marginTop: spacing.smd, borderRadius: radius.sm, backgroundColor: colors.bgTertiary, overflow: 'hidden' },
-  noteRow: { padding: spacing.smd, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.separator },
-  noteLabel: { ...fieldLabelText(colors), marginBottom: spacing.xxs },
-  noteLabelLast: { color: colors.warningText },
-  lastGymLine: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingHorizontal: spacing.smd, paddingTop: spacing.sm },
-  lastGymText: { flex: 1, color: colors.textSecondary, fontSize: font.xs },
-  lastGymName: { color: colors.accentText, fontWeight: fontWeight.semibold },
-  noteText: { color: colors.text, fontSize: font.sm },
-  noteEditor: { padding: spacing.smd, gap: spacing.smd },
+  exTitleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
+  exTitle: { flex: 1, minWidth: 0, minHeight: interaction.minTouchTarget, justifyContent: 'center' },
+  exNameRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  exName: { ...sectionHead(colors), flexShrink: 1 },
+  exMuscles: { ...rowMeta(colors), marginTop: spacing.xxs },
+  exMenuButton: { width: 32, height: interaction.minTouchTarget, alignItems: 'flex-end', justifyContent: 'center' },
+  // Notes read as lines under the suggestion, each tapped to edit it.
+  noteLine: { marginTop: spacing.xsm },
+  noteText: { ...rowMeta(colors) },
+  noteLead: { color: colors.text, fontWeight: fontWeight.semibold },
+  noteLabel: { ...fieldLabelText(colors) },
+  lastGymLine: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginTop: spacing.xsm },
+  lastGymText: { ...rowMeta(colors), flex: 1 },
+  lastGymName: { color: colors.text, fontWeight: fontWeight.semibold },
+  noteEditor: { marginTop: spacing.smd, gap: spacing.smd },
   noteField: { gap: spacing.xs },
-  noteHelp: { color: colors.textSecondary, fontSize: font.xs },
+  noteHelp: { ...rowMeta(colors) },
   noteInput: {
-    color: colors.text, fontSize: font.md, minHeight: 40,
-    paddingHorizontal: spacing.smd, paddingVertical: spacing.sm, backgroundColor: colors.bgSecondary, borderRadius: radius.sm,
+    color: colors.text, fontSize: font.md, minHeight: 44,
+    paddingHorizontal: spacing.smd, paddingVertical: spacing.smd, backgroundColor: colors.bgSecondary, borderRadius: radius.md,
   },
   noteEditorActions: { flexDirection: 'row', justifyContent: 'flex-end' },
-  changeRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.smd, paddingHorizontal: spacing.md, paddingVertical: spacing.smd },
-  changeTitle: { color: colors.text, fontSize: font.md, fontWeight: fontWeight.semibold },
-  changeDetail: { color: colors.textSecondary, fontSize: font.sm, marginTop: spacing.xxs },
-  changeFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
-  changeCount: { color: colors.textSecondary, fontSize: font.sm },
-  exMusclesRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: spacing.md },
-  exMusclesText: { flex: 1 },
-  exMuscles: { color: colors.textSecondary, fontSize: font.sm, marginTop: spacing.xs },
-  // The dot is the diagram's color, tying the names to it. The words stay `text`:
-  // accent text reads as something to tap.
-  exMuscleLabelRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xsm, marginTop: spacing.xs },
-  exMuscleDot: { width: spacing.sm, height: spacing.sm, borderRadius: radius.full, backgroundColor: colors.accent },
-  exMuscleLabel: { flexShrink: 1, color: colors.text, fontSize: font.sm, fontWeight: fontWeight.semibold },
-  suggest: { backgroundColor: colors.bgTertiary, borderRadius: radius.md, padding: spacing.smd, marginTop: spacing.smd, gap: spacing.sm },
-  suggestText: { color: colors.text, fontSize: font.sm },
-  suggestHead: { fontWeight: fontWeight.semibold },
-  goalRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.smd },
-  goalKey: { width: 76, color: colors.textSecondary, fontSize: font.xxs, fontWeight: fontWeight.semibold },
-  goalChips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xsm, flex: 1 },
-  goalChip: { flexDirection: 'row', alignItems: 'center', gap: spacing.xxs, minWidth: 28, justifyContent: 'center', paddingHorizontal: spacing.sm, paddingVertical: spacing.xs, borderRadius: radius.sm, backgroundColor: colors.bgQuaternary },
-  goalChipShort: { backgroundColor: 'transparent', borderWidth: 1.5, borderColor: colors.doneEdge },
-  goalChipMissing: { backgroundColor: 'transparent', borderWidth: 1, borderStyle: 'dashed', borderColor: colors.textSecondary },
-  goalChipText: { color: colors.text, fontSize: font.sm, fontWeight: fontWeight.semibold },
-  goalChipTextMissing: { color: colors.textSecondary, fontWeight: fontWeight.regular },
-  goalCheck: { color: colors.text },
-  suggestActions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  setHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.md, paddingTop: spacing.smd, paddingBottom: spacing.xsm },
+  changeRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.smd, paddingVertical: spacing.smd },
+  changeTitle: { ...rowTitle(colors) },
+  changeDetail: { ...rowMeta(colors) },
+  changeFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: spacing.smd },
+  changeCount: { ...rowMeta(colors) },
+  setHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingTop: spacing.smd, paddingBottom: spacing.xsm },
   headCell: {
     color: colors.textSecondary,
-    fontSize: font.xxs,
+    fontSize: font.xs,
     fontWeight: fontWeight.semibold,
+    textAlign: 'center',
   },
-  colSet: { width: SET_COL_WIDTH, textAlign: 'center' },
-  colPrev: { flex: 1 },
-  colValue: { width: 64 },
+  colSet: { width: SET_COL_WIDTH },
+  colPrev: { flex: 1, textAlign: 'left' },
+  colValue: { width: 70 },
+  // The border is always there, so a cell doesn't move as its set comes up or is done.
   cellInput: {
-    color: colors.text, fontSize: font.md, fontVariant: ['tabular-nums'], textAlign: 'center',
-    paddingVertical: spacing.xsm, paddingHorizontal: spacing.xs, backgroundColor: colors.bgTertiary, borderRadius: radius.sm, minHeight: 36,
+    color: colors.textTertiary, fontSize: font.xl, fontWeight: fontWeight.medium, fontVariant: ['tabular-nums'], textAlign: 'center',
+    paddingVertical: spacing.xs, paddingHorizontal: spacing.xxs, minHeight: 44,
+    backgroundColor: colors.bgSecondary, borderRadius: 10, borderWidth: 2, borderColor: colors.bgSecondary,
   },
-  colCheck: { width: 28, alignItems: 'center' },
+  cellNext: { color: colors.text, fontWeight: fontWeight.bold, borderColor: colors.accent },
+  cellDone: { color: colors.text, fontWeight: fontWeight.bold, backgroundColor: 'transparent', borderColor: 'transparent' },
+  // "1.25 km" and the like, which don't fit at the size a weight is drawn.
+  cellLong: { fontSize: font.md },
+  colCheck: { width: CHECK_SIZE, alignItems: 'center' },
   setRow: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 46,
-    paddingHorizontal: spacing.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.separator,
+    flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.xsm,
+    marginHorizontal: spacing.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.separator,
   },
-  // The set number as a button: a tile like the value cells.
-  setButton: {
-    width: SET_COL_WIDTH, minHeight: 32, alignItems: 'center', justifyContent: 'center',
-    backgroundColor: colors.bgTertiary, borderRadius: radius.sm,
-  },
-  setNumber: { color: colors.textSecondary, fontSize: font.md, fontWeight: fontWeight.semibold },
+  // The set number is a button, filled in on the set to do now.
+  setButton: { width: SET_COL_WIDTH, minHeight: 34, alignItems: 'center', justifyContent: 'center', borderRadius: 10 },
+  setButtonNext: { backgroundColor: colors.accentFill },
+  setNumber: { color: colors.textSecondary, fontSize: font.md, fontWeight: fontWeight.bold },
   setBadge: { color: colors.orangeText, fontSize: font.md, fontWeight: fontWeight.bold },
+  setNumberNext: { color: colors.onAccent },
   recordPill: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.xxs, minHeight: 22, paddingHorizontal: spacing.sm,
     borderRadius: radius.full, backgroundColor: colors.accentSubtle,
   },
   prevMark: { color: colors.orangeText, fontSize: font.sm, fontWeight: fontWeight.bold },
-  prevText: { color: colors.textTertiary, fontSize: font.md, fontVariant: ['tabular-nums'] },
-  valuePlanned: { color: colors.textTertiary },
+  prevText: { color: colors.textSecondary, fontSize: font.md, fontVariant: ['tabular-nums'] },
   check: {
-    width: 24, height: 24, borderRadius: 8, borderWidth: 1.5, borderColor: colors.controlBorder,
+    width: CHECK_SIZE, height: CHECK_SIZE, borderRadius: checkboxRadius(CHECK_SIZE), borderWidth: 2, borderColor: colors.controlBorder,
     alignItems: 'center', justifyContent: 'center',
   },
   checkDone: { backgroundColor: colors.done, borderColor: colors.doneEdge },
@@ -2566,51 +2323,38 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   kindHelp: { color: colors.textSecondary, fontSize: font.sm, marginTop: spacing.xxs },
   kindPlates: { paddingHorizontal: spacing.md, paddingVertical: spacing.smd, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.separator },
   // Lines up under the "Previous" column, past the set number's column.
-  nextPlates: { paddingLeft: spacing.md + SET_COL_WIDTH + spacing.sm, paddingRight: spacing.md, paddingBottom: spacing.smd },
-  setFace: { backgroundColor: colors.bgSecondary },
+  nextPlates: { paddingLeft: spacing.md + SET_COL_WIDTH + spacing.sm, paddingRight: spacing.md, paddingBottom: spacing.sm },
+  // Out to the screen's edges, so a set's Delete slides in from there.
+  setList: { marginHorizontal: -spacing.md },
+  setFace: { backgroundColor: colors.bg },
   deletePanel: { width: 88, alignSelf: 'stretch', backgroundColor: colors.redFill, alignItems: 'center', justifyContent: 'center', gap: spacing.xxs },
   deleteText: { color: colors.onFill, fontSize: font.sm, fontWeight: fontWeight.semibold },
-  adds: {
-    flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, padding: spacing.md,
-    borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.separator,
-  },
+  markDone: { minHeight: 48, marginTop: spacing.smd },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.smd },
   groupLabel: {
     ...sectionHead(colors),
     marginTop: spacing.lg,
     marginBottom: spacing.sm,
   },
-  addExercise: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.md },
+  addExercise: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, paddingTop: spacing.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.separator },
   footer: {
-    backgroundColor: colors.bgSecondary, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.separator,
+    backgroundColor: colors.bg, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.separator,
     paddingHorizontal: spacing.md, paddingTop: spacing.smd,
   },
-  // The shadow is on this wrapper because the strip clips its progress bar with overflow hidden, which clips a shadow too.
-  restFloat: { position: 'absolute', left: spacing.smd, right: spacing.smd, ...shadow.fab },
-  restStrip: { backgroundColor: colors.bgSecondary, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.separator, overflow: 'hidden' },
-  restBody: { flexDirection: 'row', alignItems: 'center', gap: spacing.smd, paddingLeft: spacing.md, paddingRight: spacing.sm, paddingTop: spacing.sm, paddingBottom: spacing.smd },
-  restText: { flex: 1, minWidth: 0 },
-  restLabel: { color: colors.textSecondary, fontSize: font.xs },
-  // A hero number, read from a bench at arm's length: a literal size, which
-  // the scale isn't for (see the font scale note in CLAUDE.md).
-  restTime: { color: colors.text, fontSize: 28, fontWeight: fontWeight.bold, fontVariant: ['tabular-nums'] },
-  // Once the rest ends the whole strip fills with the finished gold, so it
-  // reads as a different state from across a bench, not a recolored number.
-  restStripOver: { backgroundColor: colors.done },
-  restOnDone: { color: colors.onDone },
-  restBar: { position: 'absolute', left: 0, right: 0, bottom: 0 },
-  restButtons: { flexDirection: 'row', gap: spacing.xsm },
-  restButton: { minWidth: 48, justifyContent: 'center', minHeight: 44 },
-  summaryTitle: { ...pageTitle(colors), marginTop: spacing.xs, marginHorizontal: spacing.xs },
+  summaryTitle: { ...pageTitle(colors), marginTop: spacing.md },
   stats: { marginTop: spacing.smd },
-  summaryRow: { paddingHorizontal: spacing.md, paddingVertical: spacing.smd },
+  summaryRow: { paddingVertical: spacing.smd },
   rowSep: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.separator },
-  summaryName: { color: colors.text, fontSize: font.md },
-  summaryMeta: { color: colors.textSecondary, fontSize: font.sm, marginTop: spacing.xxs },
-  kv: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
-  kvLabel: { color: colors.text, fontSize: font.md },
-  notesLabel: { color: colors.text, fontSize: font.md, paddingHorizontal: spacing.md, paddingTop: spacing.smd },
-  notesInput: { color: colors.text, fontSize: font.md, paddingHorizontal: spacing.md, paddingTop: spacing.xs, paddingBottom: spacing.md, minHeight: 120, textAlignVertical: 'top' },
-  consequence: { color: colors.textSecondary, fontSize: font.sm, marginTop: spacing.smd, marginHorizontal: spacing.xs },
+  summaryName: { ...rowTitle(colors) },
+  summaryMeta: { ...rowMeta(colors) },
+  kv: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: spacing.sm },
+  kvLabel: { ...rowTitle(colors) },
+  notesLabel: { ...rowTitle(colors), paddingTop: spacing.smd },
+  notesInput: {
+    color: colors.text, fontSize: font.md, marginTop: spacing.sm, minHeight: 100, textAlignVertical: 'top',
+    paddingHorizontal: spacing.smd, paddingVertical: spacing.smd, backgroundColor: colors.bgSecondary, borderRadius: radius.md,
+  },
+  consequence: { color: colors.textSecondary, fontSize: font.sm, marginTop: spacing.smd },
   footRow: { flexDirection: 'row', gap: spacing.sm },
   footButton: { flex: 1, flexDirection: 'row', gap: spacing.xs, alignItems: 'center', justifyContent: 'center', minHeight: 48, borderRadius: radius.md },
   footSecondary: { backgroundColor: colors.bgTertiary },

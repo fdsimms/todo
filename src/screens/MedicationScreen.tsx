@@ -13,18 +13,19 @@ import { useMedicationStore } from '../store/useMedicationStore';
 import { useMilestoneStore } from '../store/useMilestoneStore';
 import { useTaskStore } from '../store/useTaskStore';
 import { useColors } from '../theme/ThemeContext';
-import { spacing, radius, font, fontWeight, iconSize, interaction, type Colors } from '../theme';
-import { sectionHead } from '../theme/textStyles';
+import { spacing, radius, border, checkboxRadius, iconSize, interaction, type Colors } from '../theme';
+import { rowMeta, rowTitle } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { dayKeyOf, getCurrentDayStart } from '../utils/dateUtils';
 import {
   describeDose,
+  dosesOnDay,
   formatDose,
-  frequencyTrend,
   medicationFor,
   medicationStats,
   milestoneOffers,
   repeatDose,
+  scheduledDosesToday,
   taskSupplyFor,
   type MedicationStat,
 } from '../utils/medicationLog';
@@ -51,6 +52,9 @@ import {
   writeExportFile, shareCsvFile, discardBackupFile, canShare,
 } from '../utils/backupFile';
 import { ScreenHeader } from '../components/ScreenHeader';
+import { Beats } from '../components/Beats';
+import { HelpText } from '../components/HelpText';
+import { SectionHeading } from '../components/SectionHeading';
 import { HubPills } from '../components/HubPills';
 import { EmptyState } from '../components/EmptyState';
 import { InlineAction } from '../components/InlineAction';
@@ -72,6 +76,7 @@ import { useLingering } from '../hooks/useLingering';
 import { BUTTON_LABEL } from '../copy/shared';
 import { LazySheet } from '../components/LazySheet';
 import { useClockTimeToken } from '../hooks/useClockTimeToken';
+import { animateLayout } from '../utils/layoutAnimation';
 import { useFreshNow } from '../hooks/useFreshNow';
 import { HoverTouchable } from '../components/HoverTouchable';
 
@@ -81,33 +86,23 @@ const RECENT_PAGE = 25;
 /** How long the "Recorded" undo stays up. Same as `UndoBar`'s. */
 const UNDO_MS = 6000;
 
-/**
- * The window a frequency comparison is drawn over, and the stretch it is
- * compared against.
- *
- * A fortnight rather than a week: a week is short enough that one bad weekend
- * doubles the count, and long enough stretches make the comparison too slow to
- * notice a real change in. It is one constant rather than a picker because a
- * window the reader chooses is one they can shop around until it says
- * something.
- */
-const TREND_DAYS = 14;
+/** The box a dose is checked off in, larger than a task's since it is the row's whole job. */
+const CHECK_SIZE = 26;
 
 /**
  * What you have taken — see `src/utils/medicationLog.ts` for every rule,
  * including why the scheduled half of this lives on tasks instead and what
  * this screen deliberately does not draw.
  *
- * Everything above the frequency card is a tally and has no threshold, the
- * same call `SymptomDetailScreen` makes: `moodInsights.ts`'s minimums govern
- * comparisons between two variables, and counting one is not a comparison.
- * Somebody who has taken something twice is entitled to see both of those
- * days. The one card that *is* a comparison carries its own gates.
+ * Top to bottom: Today (every dose taken today, as-needed ones included, then
+ * the scheduled doses still due, read off their tasks rather than kept as a
+ * second list), the milestone offers for medicines just started, What you take
+ * (a row per medication, opening its page, with a quick button on the as-needed
+ * ones, and a swipe left that archives it as stopped), Archived, and Recent.
  *
- * Top to bottom: the milestone offer for a medicine just started, Today (the
- * scheduled doses due, read off their tasks rather than kept as a second
- * list, then every dose taken today, as-needed ones included), What you take (a row per medication, opening its page, with a quick
- * button on the as-needed ones, and a swipe left that archives it as stopped), Archived, and Recent.
+ * A medication's row says what you'd check it for: the usual dose, the last day
+ * you took it, and anything the limit or the supply has to say now. How many
+ * doses there have been is on its own page.
  */
 export function MedicationScreen() {
   const timeToken = useClockTimeToken();
@@ -320,26 +315,38 @@ export function MedicationScreen() {
   const openEdit = (log: MedicationLog) => { haptics.tap(); setEditing(log); setSheetOpen(true); };
   const closeSheet = () => { setSheetOpen(false); setEditing(null); };
 
+  const dueCount = useMemo(() => scheduledDosesToday(takenToday, dueTasks.map(t => t.id)), [takenToday, dueTasks]);
+
+  // One answer for all of them: they are one list, asking one thing.
+  const dismissOffers = () => {
+    haptics.tap();
+    animateLayout();
+    offers.forEach(offer => dismissMilestoneOffer(offer.name));
+  };
+
   // A section that lists doses carries its own way to record one.
   const recordHeader = (title: string) => (
-    <View style={styles.sectionHeaderRow}>
-      <Text style={[styles.sectionTitle, styles.sectionTitleInRow]}>{title}</Text>
-      <HoverTouchable
-        onPress={openNew}
-        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-        activeOpacity={interaction.activeOpacity}
-        accessibilityRole="button"
-        accessibilityLabel="Record a dose"
-      >
-        <Ionicons name="add-circle-outline" size={iconSize.lg} color={colors.accent} />
-      </HoverTouchable>
-    </View>
+    <SectionHeading
+      title={title}
+      right={(
+        <HoverTouchable
+          onPress={openNew}
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          activeOpacity={interaction.activeOpacity}
+          accessibilityRole="button"
+          accessibilityLabel="Record a dose"
+        >
+          <Ionicons name="add-circle-outline" size={iconSize.xl} color={colors.accent} />
+        </HoverTouchable>
+      )}
+    />
   );
 
   const header = (
     <>
       <ScreenHeader
         title="Medications"
+        overline={dueCount.total > 0 ? `${dueCount.done} of ${dueCount.total} taken today` : undefined}
         subtitle={allStats.length > 0 ? `${stats.length} ${archivedStats.length > 0 ? 'current' : 'recorded'}` : undefined}
         actions={[
           // Only once there is something to share, the same condition the mood
@@ -356,7 +363,11 @@ export function MedicationScreen() {
             accessibilityLabel: 'Add a medication',
           },
         ]}
-      />
+      >
+        {dueCount.total > 0 && (
+          <Beats total={dueCount.total} done={dueCount.done} label={`${dueCount.done} of ${dueCount.total} taken today`} style={styles.beats} />
+        )}
+      </ScreenHeader>
       <HubPills hub="health" active="Medications" />
     </>
   );
@@ -403,35 +414,11 @@ export function MedicationScreen() {
         style={styles.scroll}
         contentContainerStyle={[styles.scrollContent, { paddingBottom: Math.max(tabBarHeight + spacing.xl, scrollTop.clearance) }]}
       >
-        {offers.map(offer => (
-          <View key={offer.key} style={[styles.card, styles.offerCard]}>
-            <Text style={styles.offerText}>
-              You started {offer.name} on {format(new Date(`${offer.firstDayKey}T12:00:00`), 'MMM d')}.
-              Mark that day as a milestone to compare how you felt before and after on the Mood screen.
-            </Text>
-            <View style={styles.offerActions}>
-              <InlineAction
-                label="Not now"
-                variant="neutral"
-                onPress={() => { haptics.tap(); dismissMilestoneOffer(offer.name); }}
-              />
-              <InlineAction
-                label="Add milestone"
-                icon="flag-outline"
-                onPress={() => {
-                  haptics.success();
-                  addMilestone(`Started ${offer.name}`, new Date(`${offer.firstDayKey}T12:00:00`));
-                }}
-              />
-            </View>
-          </View>
-        ))}
-
         {(dueTasks.length > 0 || takenToday.length > 0) && (
           <>
-            {recordHeader('TODAY')}
-            <View style={[styles.card, styles.todayCard]}>
-              {takenToday.map((log, index) => {
+            {recordHeader('Today')}
+            <View>
+              {takenToday.map(log => {
                 const undoable = log.taskId !== null && undoableTaskIds.has(log.taskId);
                 // A dose with no task behind it has no check to take back, so a
                 // tap opens it to edit or delete, the way it does under Recent.
@@ -441,84 +428,106 @@ export function MedicationScreen() {
                   accessibilityLabel: `Undo ${log.name} taken`,
                 };
                 return (
-                  <React.Fragment key={log.id}>
-                    {index > 0 && <View style={styles.todaySeparator} />}
-                    {/* Always mounted, enabled only when there is a check to take back. */}
-                    <SwipeableRow enabled={undoable} undoAction={undoAction}>
-                      <TouchableOpacity
-                        style={styles.todayRow}
-                        activeOpacity={detached ? interaction.activeOpacity : 1}
-                        disabled={!detached}
-                        onPress={() => openEdit(log)}
-                        // Off when the check below is its own control, or VoiceOver couldn't reach it.
-                        accessible={!undoable}
-                        accessibilityRole={detached ? 'button' : undefined}
-                        accessibilityLabel={`${log.name} taken`}
-                      >
-                        {undoable ? (
-                          <HoverTouchable
-                            onPress={() => { haptics.tap(); undoTaken(log); }}
-                            hitSlop={8}
-                            activeOpacity={interaction.activeOpacity}
-                            accessibilityRole="checkbox"
-                            accessibilityState={{ checked: true }}
-                            accessibilityLabel={`${log.name} taken`}
-                            accessibilityHint="Double tap to mark it not taken"
-                          >
-                            <Ionicons name="checkmark-circle" size={iconSize.lg} color={colors.doneMark} />
-                          </HoverTouchable>
-                        ) : (
-                          <Ionicons name="checkmark-circle" size={iconSize.lg} color={colors.doneMark} />
-                        )}
-                        <View style={styles.doseText}>
-                          <Text style={styles.doseName} numberOfLines={1}>{log.name}</Text>
-                          <FactLines
-                            style={styles.doseMeta}
-                            facts={factLines([describeDose(log), `Taken at ${format(new Date(log.takenAt), timeToken)}`])}
-                          />
-                        </View>
-                        <SwipeActionButtons enabled={undoable} undoAction={undoAction} />
-                      </TouchableOpacity>
-                    </SwipeableRow>
-                  </React.Fragment>
+                  // Always mounted, enabled only when there is a check to take back.
+                  <SwipeableRow key={log.id} enabled={undoable} undoAction={undoAction}>
+                    <TouchableOpacity
+                      style={styles.todayRow}
+                      activeOpacity={detached ? interaction.activeOpacity : 1}
+                      disabled={!detached}
+                      onPress={() => openEdit(log)}
+                      // Off when the check below is its own control, or VoiceOver couldn't reach it.
+                      accessible={!undoable}
+                      accessibilityRole={detached ? 'button' : undefined}
+                      accessibilityLabel={`${log.name} taken`}
+                    >
+                      {undoable ? (
+                        <HoverTouchable
+                          onPress={() => { haptics.tap(); undoTaken(log); }}
+                          hitSlop={8}
+                          activeOpacity={interaction.activeOpacity}
+                          accessibilityRole="checkbox"
+                          accessibilityState={{ checked: true }}
+                          accessibilityLabel={`${log.name} taken`}
+                          accessibilityHint="Double tap to mark it not taken"
+                        >
+                          <View style={[styles.check, styles.checkDone]}><Ionicons name="checkmark" size={iconSize.sm + 2} color={colors.onDone} /></View>
+                        </HoverTouchable>
+                      ) : (
+                        <View style={[styles.check, styles.checkDone]}><Ionicons name="checkmark" size={iconSize.sm + 2} color={colors.onDone} /></View>
+                      )}
+                      <View style={styles.rowText}>
+                        <Text style={styles.name} numberOfLines={1}>{log.name}</Text>
+                        <FactLines
+                          style={styles.meta}
+                          facts={factLines([describeDose(log), `Taken at ${format(new Date(log.takenAt), timeToken)}`])}
+                        />
+                      </View>
+                      <SwipeActionButtons enabled={undoable} undoAction={undoAction} />
+                    </TouchableOpacity>
+                  </SwipeableRow>
                 );
               })}
-              {dueTasks.map((task, index) => {
+              {dueTasks.map(task => {
                 const dose = medicationFor(task)!;
                 const amount = formatDose(dose);
                 return (
-                  <React.Fragment key={task.id}>
-                  {(index > 0 || takenToday.length > 0) && <View style={styles.todaySeparator} />}
                   <TouchableOpacity
+                    key={task.id}
                     style={styles.todayRow}
                     activeOpacity={interaction.activeOpacity}
                     onPress={() => completeDue(task)}
                     accessibilityRole="checkbox"
                     accessibilityState={{ checked: false }}
-                    accessibilityLabel={`Mark ${dose.name} taken`}
+                    accessibilityLabel={`Mark ${dose.name} taken${amount ? `, ${amount}` : ''}`}
                   >
-                    <View style={styles.emptyCheck} />
-                    <View style={styles.doseText}>
-                      <Text style={styles.doseName} numberOfLines={1}>{dose.name}</Text>
-                      <FactLines
-                        style={styles.doseMeta}
-                        facts={[...factLines([amount, 'Not yet']), ...(task.title !== dose.name ? [task.title] : [])]}
-                      />
+                    <View style={styles.check} />
+                    <View style={styles.rowText}>
+                      <Text style={styles.name} numberOfLines={1}>{dose.name}</Text>
+                      {amount && <Text style={styles.meta}>{amount}</Text>}
                     </View>
                   </TouchableOpacity>
-                  </React.Fragment>
                 );
               })}
             </View>
           </>
         )}
 
+        {offers.length > 0 && (
+          <>
+            <SectionHeading
+              title={offers.length === 1 ? 'New medication' : 'New medications'}
+              right={<InlineAction label="Not now" variant="neutral" surface="page" onPress={dismissOffers} accessibilityLabel="Not now, don’t add milestones for these" />}
+            />
+            <HelpText style={[styles.meta, styles.inset]}>
+              Add the day you started as a milestone to compare how you felt before and after.
+            </HelpText>
+            {offers.map((offer, index) => (
+              <View key={offer.key} style={[styles.row, index > 0 && styles.rule]}>
+                <View style={styles.rowText}>
+                  <Text style={styles.name} numberOfLines={2}>{offer.name}</Text>
+                  <Text style={styles.meta}>Started {format(new Date(`${offer.firstDayKey}T12:00:00`), 'MMM d')}</Text>
+                </View>
+                <InlineAction
+                  label="Add milestone"
+                  icon="flag-outline"
+                  onPress={() => {
+                    haptics.success();
+                    animateLayout();
+                    addMilestone(`Started ${offer.name}`, new Date(`${offer.firstDayKey}T12:00:00`));
+                  }}
+                  accessibilityLabel={`Add a milestone for starting ${offer.name}`}
+                />
+              </View>
+            ))}
+          </>
+        )}
+
         {allStats.length > 0 && (regularStats.length > 0 || stats.length === 0) && (
           <>
-            <Text style={styles.sectionTitle}>What you take</Text>
-            <View style={[styles.card, styles.todayCard]}>
+            <SectionHeading title="What you take" />
+            <View>
               {stats.length === 0 && (
-                <Text style={[styles.emptyNote, styles.cardInset]}>
+                <Text style={[styles.meta, styles.inset]}>
                   Everything is archived. Record a dose to bring a medication back.
                 </Text>
               )}
@@ -544,8 +553,8 @@ export function MedicationScreen() {
 
         {asNeededStats.length > 0 && (
           <>
-            <Text style={styles.sectionTitle}>As needed</Text>
-            <View style={[styles.card, styles.todayCard]}>
+            <SectionHeading title="As needed" />
+            <View>
               {asNeededStats.map((stat, index) => (
                 <MedicationRow
                   key={stat.key}
@@ -569,8 +578,8 @@ export function MedicationScreen() {
 
         {archivedStats.length > 0 && (
           <>
-            <Text style={styles.sectionTitle}>Archived</Text>
-            <View style={[styles.card, styles.todayCard]}>
+            <SectionHeading title="Archived" />
+            <View>
               {archivedStats.map((stat, index) => (
                 <MedicationRow
                   key={stat.key}
@@ -593,34 +602,35 @@ export function MedicationScreen() {
 
         {recent.length > 0 && (
           <>
-            {recordHeader('RECENT')}
-            <View style={styles.card}>
+            {recordHeader('Recent')}
+            <View>
               {recent.map((log, index) => (
                 <TouchableOpacity
                   key={log.id}
-                  style={[styles.doseRow, index === 0 && styles.firstRow]}
+                  style={[styles.row, index > 0 && styles.rule]}
                   activeOpacity={interaction.activeOpacity}
                   onPress={() => openEdit(log)}
                   accessibilityRole="button"
                   accessibilityLabel={`Edit ${log.name} on ${format(new Date(log.takenAt), 'MMM d')}`}
                 >
-                  <View style={styles.doseText}>
-                    <Text style={styles.doseName} numberOfLines={1}>{log.name}</Text>
+                  <View style={styles.rowText}>
+                    <Text style={styles.name} numberOfLines={1}>{log.name}</Text>
                     <FactLines
-                      style={styles.doseMeta}
+                      style={styles.meta}
                       facts={factLines([describeDose(log), format(new Date(log.takenAt), `EEE, MMM d 'at' ${timeToken}`)])}
                     />
                   </View>
                 </TouchableOpacity>
               ))}
               {logs.length > recentLimit && (
-                <View style={styles.moreRow}>
-                  <Text style={styles.moreNote}>
+                <View style={[styles.row, styles.rule]}>
+                  <Text style={[styles.meta, styles.rowText]}>
                     Showing {recentLimit} of {logs.length}.
                   </Text>
                   <InlineAction
                     label="Show more"
                     variant="neutral"
+                    surface="page"
                     onPress={() => { haptics.tap(); setRecentLimit(n => n + RECENT_PAGE * 2); }}
                   />
                 </View>
@@ -658,9 +668,9 @@ export function MedicationScreen() {
 }
 
 /**
- * The line under a medication's tally that says where it stands now: held
+ * The lines under a medication's name that say where it stands now: held
  * back by the limit you set, how much of that limit is used, and what's left
- * of its supply. Null when none of those apply.
+ * of its supply. Empty when none of those apply.
  */
 function statusParts(
   stat: MedicationStat,
@@ -694,13 +704,8 @@ function statusParts(
 }
 
 /**
- * One medication's tally, and its frequency comparison where there is one.
- *
- * The comparison is offered only for something taken as needed. For a
- * scheduled medicine "how often did I take it" is a question about adherence,
- * which the task carrying it already answers with a streak — and reporting a
- * fall here would read as a finding about the medicine rather than about a
- * fortnight of forgetting.
+ * One medication: its usual dose and where it stands now, with the last day it
+ * was taken at the end of the row.
  *
  * Tapping the row opens the medication's page. The round button records the
  * last dose again, and is offered only on an as-needed medicine: a scheduled
@@ -726,49 +731,41 @@ function MedicationRow({
   onStop?: () => void;
 }) {
   const timeToken = useClockTimeToken();
-  // An archived medication is not one you are taking now, so its use is not
-  // being compared against anything, and neither its limit nor its supply is
-  // a live question.
-  const trend = stat.asNeeded && !archivedRow ? frequencyTrend(logs, stat.key, today, TREND_DAYS) : null;
+  // An archived medication is not one you are taking now, so neither its limit
+  // nor its supply is a live question.
   const refills = useMedicationStore(s => s.refills);
   const status = archivedRow ? [] : statusParts(stat, logs, refills, settings, supplyTask, now, timeToken);
 
+  const last = !stat.lastTakenAt ? null
+    : dosesOnDay(logs, today, stat.key) > 0 ? 'Today' : format(new Date(stat.lastTakenAt), 'MMM d');
+
   const row = (
-    <View style={styles.medRow}>
+    <View style={[styles.row, !first && styles.rule]}>
       <TouchableOpacity
         style={styles.medBody}
         activeOpacity={interaction.activeOpacity}
         onPress={onPress}
         accessibilityRole="button"
-        accessibilityLabel={`${stat.name}, open its page`}
+        accessibilityLabel={[
+          `${stat.name}, open its page`,
+          stat.typicalDose ? `Usually ${stat.typicalDose}` : null,
+          last ? `Last taken ${last}` : null,
+          ...status.map(part => part.text),
+        ].filter(Boolean).join('. ')}
       >
-        <View style={styles.medHeader}>
-          <Text style={styles.medName} numberOfLines={1}>{stat.name}</Text>
-        </View>
-        {/* One fact per line, each short enough not to wrap, so the lines
-            stack as a list instead of one sentence breaking at random. */}
-        <Text style={styles.medLine}>
+        <View style={styles.rowText}>
+          <Text style={styles.name} numberOfLines={2}>{stat.name}</Text>
           {stat.doses === 0
-            ? 'No doses recorded yet'
-            : `${stat.doses} ${stat.doses === 1 ? 'dose' : 'doses'} over ${stat.days} ${stat.days === 1 ? 'day' : 'days'}`}
-        </Text>
-        <FactLines
-          style={styles.medLine}
-          facts={factLines([
-            stat.typicalDose ? `Usually ${stat.typicalDose}` : null,
-            stat.lastTakenAt ? `Last taken ${format(new Date(stat.lastTakenAt), 'MMM d')}` : null,
-          ])}
-        />
-        {status.map((part) => (
-          <Text key={part.text} style={[styles.medLine, part.warn && { color: colors.warningText }]}>
-            {part.text}
-          </Text>
-        ))}
-        {trend && (
-          <Text style={styles.medLine}>
-            {trend.recent} in the last {trend.days} days, {trend.previous} before
-          </Text>
-        )}
+            ? <Text style={styles.meta}>No doses recorded yet</Text>
+            : stat.typicalDose !== null && <Text style={styles.meta}>Usually {stat.typicalDose}</Text>}
+          {status.map((part) => (
+            <Text key={part.text} style={[styles.meta, part.warn && { color: colors.warningText }]}>
+              {part.text}
+            </Text>
+          ))}
+        </View>
+        {last !== null && <Text style={styles.meta}>{last}</Text>}
+        {!onRecord && <Ionicons name="chevron-forward" size={iconSize.sm} color={colors.textTertiary} />}
       </TouchableOpacity>
       {onRecord && (
         <PressableScale
@@ -784,133 +781,47 @@ function MedicationRow({
   );
 
   return (
-    <>
-      {!first && <View style={styles.todaySeparator} />}
-      {/* Always mounted, so a row doesn't remount when its swipe turns off. */}
-      <SwipeableRow
-        enabled={!!onStop}
-        stopAction={onStop ? { onStop, accessibilityLabel: `Stopped taking ${stat.name}` } : undefined}
-      >
-        {row}
-      </SwipeableRow>
-    </>
+    // Always mounted, so a row doesn't remount when its swipe turns off.
+    <SwipeableRow
+      enabled={!!onStop}
+      stopAction={onStop ? { onStop, accessibilityLabel: `Stopped taking ${stat.name}` } : undefined}
+    >
+      {row}
+    </SwipeableRow>
   );
 }
 
 const makeStyles = (colors: Colors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
   scroll: { flex: 1 },
-  scrollContent: { paddingHorizontal: spacing.md },
-  sectionTitle: {
-    ...sectionHead(colors),
-    marginTop: spacing.md,
-    marginBottom: spacing.sm,
+  scrollContent: {},
+  beats: { marginTop: spacing.sm },
+  // Rows run to the screen's edges and are opaque, since a swiped one slides over its panel.
+  row: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing.smd, minHeight: 56,
+    paddingHorizontal: spacing.md, paddingVertical: spacing.smd, backgroundColor: colors.bg,
   },
-  sectionHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: spacing.md,
-    marginBottom: spacing.sm,
-  },
-  sectionTitleInRow: { marginTop: 0, marginBottom: 0 },
-  card: {
-    backgroundColor: colors.bgSecondary,
-    borderRadius: radius.md,
-    paddingHorizontal: spacing.md,
-    marginBottom: spacing.md,
-  },
-  offerCard: { paddingVertical: spacing.md, marginTop: spacing.md, marginBottom: 0 },
-  offerText: { fontSize: font.sm, color: colors.text, lineHeight: 20 },
-  offerActions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: spacing.sm, marginTop: spacing.smd },
-  firstRow: { borderTopWidth: 0 },
-  // No horizontal padding on the card: a swiped row slides over its panel, and
-  // the panel has to start at the card's own edge. The rows carry it instead.
-  todayCard: { paddingHorizontal: 0, overflow: 'hidden' },
-  todaySeparator: {
-    height: StyleSheet.hairlineWidth,
-    marginHorizontal: spacing.md,
-    backgroundColor: colors.separator,
-  },
+  rule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.separator },
   todayRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.smd,
-    paddingVertical: spacing.smd,
-    paddingHorizontal: spacing.md,
-    backgroundColor: colors.bgSecondary,
+    flexDirection: 'row', alignItems: 'center', gap: spacing.smd, minHeight: 52,
+    paddingHorizontal: spacing.md, paddingVertical: 10, backgroundColor: colors.bg,
   },
-  emptyCheck: {
-    width: iconSize.lg - 4,
-    height: iconSize.lg - 4,
-    marginHorizontal: 2,
-    borderRadius: radius.full,
-    borderWidth: 1.5,
-    borderColor: colors.controlBorder,
+  check: {
+    width: CHECK_SIZE, height: CHECK_SIZE, borderRadius: checkboxRadius(CHECK_SIZE),
+    borderWidth: border.lg, borderColor: colors.controlBorder, alignItems: 'center', justifyContent: 'center',
   },
-  medRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    paddingHorizontal: spacing.md,
-    backgroundColor: colors.bgSecondary,
-  },
-  cardInset: { paddingHorizontal: spacing.md },
-  medBody: { flex: 1, paddingVertical: spacing.md },
-  medHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  medName: {
-    flex: 1,
-    fontSize: font.md,
-    fontWeight: fontWeight.semibold,
-    color: colors.text,
-  },
-  medLine: {
-    fontSize: font.sm,
-    color: colors.textSecondary,
-    marginTop: spacing.xxs,
-  },
+  checkDone: { backgroundColor: colors.done, borderColor: colors.doneEdge },
+  rowText: { flex: 1, minWidth: 0 },
+  name: { ...rowTitle(colors) },
+  meta: { ...rowMeta(colors) },
+  inset: { paddingHorizontal: spacing.md },
+  medBody: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.smd },
   recordButton: {
-    width: 34,
-    height: 34,
+    width: 36,
+    height: 36,
     borderRadius: radius.full,
     backgroundColor: colors.accentSubtle,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  emptyNote: {
-    fontSize: font.sm,
-    color: colors.textSecondary,
-    paddingVertical: spacing.md,
-  },
-  doseRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: spacing.md,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.separator,
-  },
-  doseText: { flex: 1 },
-  doseName: {
-    fontSize: font.md,
-    color: colors.text,
-  },
-  doseMeta: {
-    fontSize: font.sm,
-    color: colors.textSecondary,
-    marginTop: spacing.xxs,
-  },
-  moreRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.sm,
-    paddingVertical: spacing.smd,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.separator,
-  },
-  moreNote: {
-    flex: 1,
-    fontSize: font.xs,
-    color: colors.textSecondary,
   },
 });

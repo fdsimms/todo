@@ -12,11 +12,12 @@ import { describeCheckIn } from '../utils/checkIns';
 import { useTaskStore } from '../store/useTaskStore';
 import { useColors } from '../theme/ThemeContext';
 import { spacing, radius, font, fontWeight, interaction, type Colors } from '../theme';
-import { sectionHead } from '../theme/textStyles';
+import { rowMeta, sectionHead } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { dayKeyOf, getCurrentDayStart } from '../utils/dateUtils';
 import {
   dosesOnDay,
+  frequencyTrend,
   describeDose,
   formatDose,
   isCountedUnit,
@@ -166,6 +167,13 @@ export function MedicationDetailScreen() {
   }, [logs, key]);
   const scale = useMemo(() => countStripScale(Math.max(0, ...strip.map(d => d.count))), [strip]);
   const timeOfDay = useMemo(() => timeOfDayOf(entries), [entries]);
+  // Only for something taken as needed. For a scheduled medicine "how often did I
+  // take it" is a question about adherence, which its task answers with a streak, and
+  // a fall here would read as a finding about the medicine rather than two weeks of
+  // forgetting. One fixed window, so there is nothing to shop around until it says something.
+  const trend = stat?.asNeeded && !archived.includes(key)
+    ? frequencyTrend(logs, key, dayKeyOf(getCurrentDayStart()), CHART_DAYS)
+    : null;
 
   // Hooks sit above the early return, where the page may have no medication.
   const medName = stat?.name ?? key;
@@ -476,6 +484,11 @@ export function MedicationDetailScreen() {
               ))}
             </View>
           </View>
+          {trend && (
+            <Text style={styles.trend}>
+              {trend.recent} {trend.recent === 1 ? 'dose' : 'doses'} in these {trend.days} days, {trend.previous} in the {trend.days} before.
+            </Text>
+          )}
         </View>
 
         {timeOfDay.length > 0 && (
@@ -494,36 +507,40 @@ export function MedicationDetailScreen() {
 
         <Text style={styles.sectionTitle}>How you take it</Text>
         <View style={[styles.card, styles.formCard]}>
-          <SegmentedControl
-            options={[
-              { value: 'auto', label: 'Automatic' },
-              { value: 'asNeeded', label: 'As needed' },
-              { value: 'scheduled', label: 'Scheduled' },
-            ]}
-            value={howValue}
-            columns={3}
-            label="How you take it"
-            onChange={value => {
-              setAsNeeded(name, value === 'asNeeded' ? true : value === 'scheduled' ? false : null);
-            }}
-          />
+          <View style={styles.segments}>
+            <SegmentedControl
+              options={[
+                { value: 'auto', label: 'Automatic' },
+                { value: 'asNeeded', label: 'As needed' },
+                { value: 'scheduled', label: 'Scheduled' },
+              ]}
+              value={howValue}
+              columns={3}
+              label="How you take it"
+              onChange={value => {
+                setAsNeeded(name, value === 'asNeeded' ? true : value === 'scheduled' ? false : null);
+              }}
+            />
+          </View>
           <Text style={styles.fieldHint}>
             As needed shows a button on the Medications screen that records another dose, and compares how often you take it. It is not on Today until you take it; add a daily task to have it listed there every day. Automatic marks it as needed once a dose is recorded as needed.
           </Text>
           {howValue !== 'asNeeded' && (
             <>
               <Text style={[styles.fieldLabel, styles.panelHeading]}>Days</Text>
-              <SegmentedControl
-                options={[
-                  { value: 'none', label: 'No set days' },
-                  { value: 'interval', label: 'Every N days' },
-                  { value: 'weekdays', label: 'Certain days' },
-                ]}
-                value={daysMode}
-                columns={3}
-                label="Days you take it"
-                onChange={changeDaysMode}
-              />
+              <View style={styles.segments}>
+                <SegmentedControl
+                  options={[
+                    { value: 'none', label: 'No set days' },
+                    { value: 'interval', label: 'Every N days' },
+                    { value: 'weekdays', label: 'Certain days' },
+                  ]}
+                  value={daysMode}
+                  columns={3}
+                  label="Days you take it"
+                  onChange={changeDaysMode}
+                />
+              </View>
               {schedule?.kind === 'interval' && (
                 <CountStepper
                   value={schedule.everyDays}
@@ -910,6 +927,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   dimmed: { opacity: 0.45 },
   scroll: { flex: 1 },
   scrollContent: { paddingHorizontal: spacing.md, paddingTop: spacing.md },
+  trend: { ...rowMeta(colors), marginTop: spacing.smd },
   statRow: { flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.md },
   statCell: {
     flex: 1,
@@ -921,7 +939,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   },
   statValue: { fontSize: font.lg, fontWeight: fontWeight.bold, color: colors.text },
   statLabel: { fontSize: font.xs, color: colors.textSecondary, marginTop: spacing.xxs, textAlign: 'center' },
-  actionsRow: { flexDirection: 'row', justifyContent: 'flex-start', gap: spacing.sm, marginBottom: spacing.lg },
+  actionsRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-start', gap: spacing.sm, marginBottom: spacing.lg },
   panelHeading: { paddingHorizontal: spacing.md, paddingTop: spacing.sm, paddingBottom: spacing.xsm },
   // The card has no horizontal padding (rows carry their own), so the field needs its own inset.
   amountField: { marginHorizontal: spacing.md },
@@ -971,6 +989,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     color: colors.textSecondary, fontSize: font.sm, lineHeight: 19,
     paddingHorizontal: spacing.md, paddingVertical: spacing.sm,
   },
+  segments: { paddingHorizontal: spacing.md },
   unitRow: { paddingHorizontal: spacing.md, paddingTop: spacing.sm },
   supplyFooter: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',

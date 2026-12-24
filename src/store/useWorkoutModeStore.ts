@@ -19,14 +19,15 @@ interface WorkoutModeState {
    */
   viewRequest: { exerciseId: string; at: number } | null;
   /**
-   * The exercises folded on the page, kept here because leaving the page
-   * unmounts it. Tied to a session so a new workout starts with every card open.
+   * The exercise open on the page (the rest are a row each), kept here because
+   * leaving the page unmounts it, and someone doing the third exercise first
+   * comes back to that one. Tied to a session; `openExerciseId` has the last word.
    */
-  collapsed: { sessionId: string; ids: ReadonlySet<string> } | null;
+  opened: { sessionId: string; exerciseId: string } | null;
   /**
-   * The exercises marked done by hand, which the page lists apart from the ones still being
-   * worked. Kept here for the same reason as `collapsed`, and tied to a session so a new
-   * workout starts with none. Never saved with the workout.
+   * The exercises marked done by hand, which the page folds to a checked row. Kept here for
+   * the same reason as `opened`, and tied to a session so a new workout starts with none.
+   * Never saved with the workout.
    */
   done: { sessionId: string; ids: ReadonlySet<string> } | null;
   /**
@@ -41,7 +42,7 @@ interface WorkoutModeState {
   showExercise: (exerciseId: string) => void;
   /** Leaves the page. The session stays live unless it was finished or thrown away. */
   hide: () => void;
-  setCollapsed: (sessionId: string, ids: ReadonlySet<string>) => void;
+  setOpened: (sessionId: string, exerciseId: string) => void;
   setDone: (sessionId: string, ids: ReadonlySet<string>) => void;
   askAfterClose: (taskId: string) => void;
   markAskReady: () => void;
@@ -60,7 +61,7 @@ function openPage(): void {
 
 export const useWorkoutModeStore = create<WorkoutModeState>(set => ({
   viewRequest: null,
-  collapsed: null,
+  opened: null,
   done: null,
   ask: null,
   show: () => {
@@ -76,7 +77,7 @@ export const useWorkoutModeStore = create<WorkoutModeState>(set => ({
   hide: () => {
     if (onWorkoutPage() && navigationRef.canGoBack()) navigationRef.goBack();
   },
-  setCollapsed: (sessionId, ids) => set({ collapsed: { sessionId, ids } }),
+  setOpened: (sessionId, exerciseId) => set({ opened: { sessionId, exerciseId } }),
   setDone: (sessionId, ids) => set({ done: { sessionId, ids } }),
   askAfterClose: taskId => set({ ask: { taskId, ready: false } }),
   markAskReady: () => set(s => (s.ask && !s.ask.ready ? { ask: { ...s.ask, ready: true } } : s)),

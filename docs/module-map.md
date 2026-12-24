@@ -342,7 +342,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/leftoverFigures.ts` — ContainerFiguresSource, ContainerFigures, ContainerFiguresInput, containerFigures, containerPanelFromAmounts, fridgeMatches
 - `src/utils/leftoverOptOut.ts` — leftoverOptOutKey, isLeftoverOptedOut, addLeftoverOptOut, removeLeftoverOptOut, parseLeftoverOptOuts, serializeLeftoverOptOuts
 - `src/utils/leftoverTasks.ts` — wantsUseUpTask, plannedMealRowFor, useUpTaskTitle, useUpTaskFields, useUpTaskDraft, finishedLeftoverUseUpFor, useUpTaskDrift
-- `src/utils/leftovers.ts` — cleanLeftoverTitle, LeftoverPart, WHOLE_PART_KEY, LeftoverDestination, LeftoverPick, leftoverContainersFor, leftoverPartsFor, clampKeepDays, leftoverKeepDaysFor, describeKeepDays, +25 more
+- `src/utils/leftovers.ts` — cleanLeftoverTitle, LeftoverPart, WHOLE_PART_KEY, LeftoverDestination, LeftoverPick, leftoverContainersFor, leftoverPartsFor, clampKeepDays, leftoverKeepDaysFor, describeKeepDays, +27 more
 - `src/utils/limitWarningTasks.ts` — LimitReading, limitReadings, limitWarningKeyOf, figure, shortName, limitWarningTitle, LIMIT_WARNING_LINK, LIMIT_WARNING_TOP_FOODS, LIMIT_WARNING_NOTES, describeLimitContributors, +4 more
 - `src/utils/lineWeight.ts` — lineWeightGrams, lineWeightText, panelForLine, WeightLookups, weightLookups, ingredientWeightText
 - `src/utils/linkClean.ts` — cleanLinkUrl, trackingParamNames
@@ -380,7 +380,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/medicationChecklistSync.ts` — ChecklistLine, MedicationChecklistPlan, medicationChecklistPlan
 - `src/utils/medicationExport.ts` — MEDICATION_EXPORT_COLUMNS, medicationExportCsv, medicationExportFileName, medicationExportSummary
 - `src/utils/medicationIndex.ts` — MedicationIndexEntry, MAX_MEDICATION_INDEX_ENTRIES, buildMedicationIndex, QueuedDose, parseQueuedDoses, resolveQueuedDoseName
-- `src/utils/medicationLog.ts` — DOSE_UNITS, DOSE_UNIT_WORDS, normalizeDoseUnit, MIN_TREND_DOSES, MedicationDose, MedicationSource, medicationFor, MAX_MEDICATION_EXTRAS, parseMedicationExtras, medicationsFor, +32 more
+- `src/utils/medicationLog.ts` — DOSE_UNITS, DOSE_UNIT_WORDS, normalizeDoseUnit, MIN_TREND_DOSES, MedicationDose, MedicationSource, medicationFor, MAX_MEDICATION_EXTRAS, parseMedicationExtras, medicationsFor, +33 more
 - `src/utils/medicationRename.ts` — DoseFill, renamedLogs, renamedSettings, renamedKeys, renamedChain, renamedTask, renamedTemplateItem, splitStrength
 - `src/utils/medicationRenameApply.ts` — renameMedicationEverywhere
 - `src/utils/medicationSchedule.ts` — MedicationSchedule, MAX_SCHEDULE_INTERVAL, parseSchedule, describeSchedule, ScheduleState, ScheduleStatus, scheduleStatus, describeScheduleStatus
@@ -805,7 +805,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/weatherTasks.ts` — WEATHER_LINK_URL, WEATHER_RULE_TITLE_MAX_LENGTH, WEATHER_CONDITIONS, WEATHER_AHEAD_FROM_HOUR, weatherConditionLabel, defaultWeatherRules, clearWeatherMarksOnEdit, parseWeatherRules, weatherSourceId, parseWeatherSourceId, +8 more
 - `src/utils/weatherWait.ts` — WEATHER_WAIT_HORIZON_DAYS, dayMatchesCondition, WeatherWaitDecision, decideWeatherWait, weatherWaitLabel, weatherWaitChipText
 - `src/utils/weekPlan.ts` — WeekNight, weekNights, decidableNights
-- `src/utils/weekPool.ts` — POOL_DAY_KEY, poolPickEntry, POOL_ENTRY_ID_PREFIX, isPoolEntryId, poolForWeek, poolAsEntries, describePool
+- `src/utils/weekPool.ts` — POOL_DAY_KEY, poolPickEntry, POOL_ENTRY_ID_PREFIX, isPoolEntryId, poolForWeek, poolAsEntries
 - `src/utils/weekendTasks.ts` — WEEKEND_NUDGE_TITLE, WEEKEND_EVENING_SEGMENTS, WeekendWindow, upcomingWeekend, isWeekendNudgeLeadDay, clampWeekendNudgeLeadDays, describeWeekendNudgeLead, weekendNudgeWeekendKey, isWeekendEvening, weekendPlanTitles, +10 more
 - `src/utils/weightGoal.ts` — WeightGoalDirection, WeightGoal, RATE_RANGE, MAX_RATE_KG_PER_WEEK, goalDirection, signedRateKgPerWeek, autoCalorieTargetKcal, healthMaintenanceKcal, WeightGoalProgress, goalProgress, +11 more
 - `src/utils/weightLog.ts` — WeightUnit, MAX_WEIGHT_KG, WeightPoint, WeightReading, kgToUnit, unitToKg, formatWeight, parseWeightInput, weightReadings, latestWeight, +14 more
@@ -836,7 +836,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/workoutRecordText.ts` — withThousands, recordLabel, formatVolume, formatRecordFigure, formatRecordValue, formatRecordChange, recordLines, metricLabel, metricNote, metricCaption, +6 more
 - `src/utils/workoutRecords.ts` — E1RM_MAX_REPS, REP_RECORD_MAX, SECONDARY_MUSCLE_WEIGHT, NEW_RECORD_DAYS, RECENT_RECORD_DAYS, countsForRecords, estimatedOneRepMax, setVolume, liftVolumeKg, bodyweightVolumeKg, +35 more
 - `src/utils/workoutRoutine.ts` — RoutineItemShape, itemShape, MAX_ROUTINE_SETS, MAX_WARMUP_SETS, defaultTargets, newRoutineItem, withWarmups, WarmupMode, warmupMode, DEFAULT_WARMUP_SETS, +36 more
-- `src/utils/workoutSession.ts` — SessionExercise, sessionExercises, supersetGroup, isMarkedDone, partitionDone, withGroupDone, roundRobin, walkOrder, supersetColorIndexes, supersetColor, +42 more
+- `src/utils/workoutSession.ts` — SessionExercise, sessionExercises, supersetGroup, isMarkedDone, partitionDone, withGroupDone, roundRobin, walkOrder, supersetColorIndexes, supersetColor, +43 more
 - `src/utils/workoutSheet.ts` — WorkoutSheetRow, WorkoutSheetPayload, setsShorthand, workoutSheetRows, workoutSheetPayload
 - `src/utils/workoutSheetQueue.ts` — WORKOUT_SHEET_PENDING_SETTING, parsePending, withPending, withoutPending, workoutSheetUrlProblem
 - `src/utils/workoutSiri.ts` — WorkoutRoutineIndexEntry, MAX_ROUTINE_INDEX_ENTRIES, buildRoutineIndex, QueuedWorkoutStart, parseQueuedWorkoutStarts, newestWorkoutStart, WorkoutStartPlan, QUEUED_START_MAX_AGE_MS, resolveQueuedWorkoutStart, myWorkoutStart

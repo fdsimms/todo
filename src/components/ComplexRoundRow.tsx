@@ -1,5 +1,5 @@
 import { distanceToDisplay, type DistanceUnit } from '../utils/distanceUnit';
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View, type GestureResponderEvent } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { CheckPop } from './CheckPop';
@@ -7,7 +7,7 @@ import { HoverTouchable } from './HoverTouchable';
 import { TextField } from './TextField';
 import type { ComplexPart, Exercise, ExerciseKind, WorkoutSet } from '../types';
 import { useColors } from '../theme/ThemeContext';
-import { font, fontWeight, interaction, radius, spacing, type Colors } from '../theme';
+import { font, fontWeight, interaction, spacing, type Colors } from '../theme';
 import type { WeightUnit } from '../utils/weightLog';
 import { catalogExercise } from '../utils/exerciseCatalog';
 import { weightScale } from '../utils/dumbbellLoad';
@@ -37,6 +37,8 @@ interface Props {
   onMenu: (event: GestureResponderEvent) => void;
   onDrag: () => void;
   menuOpen: boolean;
+  /** The round to do now: its number is filled in and its cells outlined, as a set's are. */
+  upNext: boolean;
 }
 
 const FIELD_KEY = { weight: 'weightKg', reps: 'reps', duration: 'durationSeconds', distance: 'distanceM' } as const;
@@ -58,7 +60,7 @@ function cellText(part: ComplexPart, field: SetField, unit: WeightUnit, distance
  * Rules: docs/arch/workouts.md, "Complexes".
  */
 export function ComplexRoundRow({
-  set, label, plan, previous, unit, distanceUnit, dumbbellEntry, exerciseRows, onEdit, onToggle, onMenu, onDrag, menuOpen,
+  set, label, plan, previous, unit, distanceUnit, dumbbellEntry, exerciseRows, onEdit, onToggle, onMenu, onDrag, menuOpen, upNext,
 }: Props) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -86,6 +88,12 @@ export function ComplexRoundRow({
     return next;
   };
 
+  // Folding the exercise takes this row away before its field can blur, so what is
+  // still being typed is written on the way out.
+  const flush = useRef(() => {});
+  flush.current = () => { if (drafts.current.size > 0) onEdit(withDrafts()); };
+  useEffect(() => () => flush.current(), []);
+
   const commit = (index: number, field: SetField) => {
     const key = `${index}:${field}`;
     const text = drafts.current.get(key);
@@ -104,7 +112,7 @@ export function ComplexRoundRow({
     <View style={styles.row}>
       <HoverTouchable
         activeOpacity={interaction.activeOpacity}
-        style={styles.badgeButton}
+        style={[styles.badgeButton, upNext && styles.badgeButtonNext]}
         onPress={onMenu}
         onLongPress={onDrag}
         delayLongPress={interaction.delayLongPress}
@@ -114,7 +122,7 @@ export function ComplexRoundRow({
         accessibilityLabel={`${roundName}, round type`}
         accessibilityHint="Touch and hold, then drag to move the round"
       >
-        <Text style={setBadge(set.kind) ? styles.badge : styles.number}>{label}</Text>
+        <Text style={[setBadge(set.kind) ? styles.badge : styles.number, upNext && styles.numberNext]}>{label}</Text>
       </HoverTouchable>
 
       <View style={styles.parts}>
@@ -137,7 +145,7 @@ export function ComplexRoundRow({
                   return (
                     <View key={f} style={styles.cellWrap}>
                       <TextField
-                        style={[styles.cell, !done && styles.cellPlanned]}
+                        style={[styles.cell, done ? styles.cellDone : upNext && styles.cellNext]}
                         value={draft ?? stored}
                         onChangeText={t => { drafts.current.set(key, t); }}
                         onBlur={() => commit(i, f)}
@@ -185,7 +193,7 @@ export function ComplexRoundRow({
         accessibilityLabel={`${roundName} done`}
       >
         <CheckPop checked={done} style={styles.check} checkedStyle={styles.checkDone}>
-          <Ionicons name="checkmark" size={14} color={colors.onDone} />
+          <Ionicons name="checkmark" size={18} color={colors.onDone} />
         </CheckPop>
       </HoverTouchable>
     </View>
@@ -196,14 +204,15 @@ export function ComplexRoundRow({
 const makeStyles = (colors: Colors) => StyleSheet.create({
   row: {
     flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm,
-    paddingHorizontal: spacing.md, paddingVertical: spacing.smd,
+    marginHorizontal: spacing.md, paddingVertical: spacing.smd,
     borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.separator,
   },
   badgeButton: {
-    width: ROUND_COL_WIDTH, minHeight: 32, alignItems: 'center', justifyContent: 'center',
-    backgroundColor: colors.bgTertiary, borderRadius: radius.sm,
+    width: ROUND_COL_WIDTH, minHeight: 34, alignItems: 'center', justifyContent: 'center', borderRadius: 10,
   },
-  number: { color: colors.textSecondary, fontSize: font.md, fontWeight: fontWeight.semibold },
+  badgeButtonNext: { backgroundColor: colors.accentFill },
+  numberNext: { color: colors.onAccent },
+  number: { color: colors.textSecondary, fontSize: font.md, fontWeight: fontWeight.bold },
   badge: { color: colors.orangeText, fontSize: font.md, fontWeight: fontWeight.bold },
   parts: { flex: 1, gap: spacing.smd },
   part: { gap: spacing.xs },
@@ -213,15 +222,16 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   cells: { flexDirection: 'row', gap: spacing.sm, paddingLeft: 14 + spacing.sm },
   cellWrap: { alignItems: 'center', gap: 2 },
   cell: {
-    width: 64, minHeight: 32, borderRadius: radius.sm, backgroundColor: colors.bgTertiary,
-    color: colors.text, fontSize: font.md, fontVariant: ['tabular-nums'], paddingVertical: 0,
+    width: 64, minHeight: 40, borderRadius: 10, backgroundColor: colors.bgSecondary, borderWidth: 2, borderColor: colors.bgSecondary,
+    color: colors.textTertiary, fontSize: font.lg, fontWeight: fontWeight.medium, fontVariant: ['tabular-nums'], paddingVertical: 0,
   },
-  cellPlanned: { color: colors.textTertiary },
+  cellNext: { color: colors.text, fontWeight: fontWeight.bold, borderColor: colors.accent },
+  cellDone: { color: colors.text, fontWeight: fontWeight.bold, backgroundColor: 'transparent', borderColor: 'transparent' },
   unit: { color: colors.textTertiary, fontSize: font.xxs },
   prev: { color: colors.textTertiary, fontSize: font.sm, paddingLeft: 14 + spacing.sm, fontVariant: ['tabular-nums'] },
-  checkCol: { width: 28, alignItems: 'center', paddingTop: 4 },
+  checkCol: { width: 30, alignItems: 'center', paddingTop: 2 },
   check: {
-    width: 24, height: 24, borderRadius: 8, borderWidth: 1.5, borderColor: colors.controlBorder,
+    width: 30, height: 30, borderRadius: 10, borderWidth: 2, borderColor: colors.controlBorder,
     alignItems: 'center', justifyContent: 'center',
   },
   checkDone: { backgroundColor: colors.done, borderColor: colors.doneEdge },

@@ -13,8 +13,8 @@ import { SheetModal } from '../components/SheetModal';
 import { SheetHeader } from '../components/SheetHeader';
 import { SheetHeaderButton } from '../components/SheetHeaderButton';
 import { SearchField } from '../components/SearchField';
-import { useColors } from '../theme/ThemeContext';
-import { spacing, font, interaction, type Colors } from '../theme';
+import { useColors, useHeaderColors } from '../theme/ThemeContext';
+import { spacing, font, fontWeight, lineHeight, interaction, type Colors } from '../theme';
 import { rowMeta, rowTitle, sectionHead } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { totalMinutes } from '../utils/recipeUtils';
@@ -44,6 +44,7 @@ export function CookbookDetailScreen() {
   const route = useRoute<RouteProp<RootStackParamList, 'CookbookDetail'>>();
   const { cookbookId } = route.params;
   const colors = useColors();
+  const onField = useHeaderColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
 
   const cookbook = useRecipeStore(s => s.cookbookById(cookbookId));
@@ -139,11 +140,12 @@ export function CookbookDetailScreen() {
 
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
-      <DetailHeader title={cookbook.title} onBack={() => navigation.goBack()} />
-      <Text style={styles.subtitle}>
-        {cookbook.author ? `${cookbook.author}\n` : ''}
-        {recipes.length === 0 ? 'No recipes' : recipes.length === 1 ? '1 recipe' : `${recipes.length} recipes`}
-      </Text>
+      <DetailHeader title={cookbook.title} onBack={() => navigation.goBack()}>
+        {!!cookbook.author && <Text style={[styles.headerFact, { color: onField.text }]}>{cookbook.author}</Text>}
+        <Text style={[styles.headerFact, { color: onField.text }]}>
+          {recipes.length === 0 ? 'No recipes' : recipes.length === 1 ? '1 recipe' : `${recipes.length} recipes`}
+        </Text>
+      </DetailHeader>
 
       <FlatList
         ref={scrollTop.ref}
@@ -253,19 +255,14 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     flex: 1,
     backgroundColor: colors.bg,
   },
-  subtitle: {
-    color: colors.textTertiary,
-    fontSize: font.sm,
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.xs,
-    paddingBottom: spacing.sm,
-  },
+  headerFact: { fontSize: font.smd, lineHeight: lineHeight.smd, fontWeight: fontWeight.semibold },
   list: {
     paddingTop: spacing.sm,
   },
   sectionLabel: {
     ...sectionHead(colors),
     paddingHorizontal: spacing.md,
+    paddingTop: spacing.md,
     marginBottom: spacing.sm,
   },
   note: { marginHorizontal: spacing.md, marginVertical: spacing.xxs },

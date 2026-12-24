@@ -108,6 +108,13 @@ describe('addLog', () => {
     expect(state().logs[0].mood).toBe(5);
   });
 
+  it('puts a backdated entry in its place by date, not at the top', () => {
+    const today = state().addLog(4, [])!;
+    const old = state().addLog(1, [], null, new Date(2020, 0, 5, 9))!;
+    const older = state().addLog(2, [], null, new Date(2020, 0, 4, 9))!;
+    expect(state().logs.map(l => l.id)).toEqual([today.id, old.id, older.id]);
+  });
+
   it('collapses two spellings of one symptom, keeping the worse', () => {
     state().addLog(3, [
       { name: 'Headache', severity: 1 },

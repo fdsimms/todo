@@ -11,6 +11,8 @@ interface Props {
   title: string;
   /** What is under it: a number, or "3 of 7". Said after the title, and shown at the far end of its line. */
   count?: string | number;
+  /** A word or two right after the title, on its line: a day's date beside its name. */
+  aside?: string;
   /** One line under the title while the section is folded away, standing in for its rows. */
   summary?: string;
   /** Folded away. Leave it out for a section that doesn't fold. */
@@ -34,18 +36,19 @@ interface Props {
  * already say so and a mark on every heading is noise.
  */
 export const SectionHeading = React.memo(function SectionHeading({
-  title, count, summary, collapsed, onPress, onLongPress, longPressLabel, accessibilityLabel, right,
+  title, count, aside, summary, collapsed, onPress, onLongPress, longPressLabel, accessibilityLabel, right,
 }: Props) {
   const colors = useColors();
   const face = useBrandFace('heavy');
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const label = accessibilityLabel
-    ?? `${collapsed === undefined ? '' : collapsed ? 'Expand ' : 'Collapse '}${title}${count !== undefined ? `, ${count}` : ''}`;
+    ?? `${collapsed === undefined ? '' : collapsed ? 'Expand ' : 'Collapse '}${title}${aside ? `, ${aside}` : ''}${count !== undefined ? `, ${count}` : ''}`;
 
   const body = (
     <>
       <View style={styles.line}>
-        <Text style={[styles.title, face]} numberOfLines={2}>{title}</Text>
+        <Text style={[styles.title, !!aside && styles.titleBeside, face]} numberOfLines={2}>{title}</Text>
+        {!!aside && <Text style={styles.aside}>{aside}</Text>}
         {count !== undefined && (
           <AnimatedNumber text={String(count)} value={typeof count === 'number' ? count : 0} style={styles.count} />
         )}
@@ -107,6 +110,9 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     fontWeight: fontWeight.bold,
     letterSpacing: font.heading * -0.025,
   },
+  // As wide as its words, so what is beside it sits against them.
+  titleBeside: { flexGrow: 0, flexShrink: 1, flexBasis: 'auto' },
+  aside: { flexGrow: 1, color: colors.textSecondary, fontSize: font.md },
   count: {
     color: colors.textSecondary,
     fontSize: font.md,

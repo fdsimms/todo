@@ -115,6 +115,7 @@ function makeStyles(colors: Colors) {
     },
     input: {
       flex: 1,
+      minWidth: 0,
       color: colors.text,
       fontSize: font.md,
       // Height rather than lineHeight, see the TextInput note in CLAUDE.md.

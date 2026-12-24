@@ -8,7 +8,7 @@ import {
   currentSetOf,
   finishPlan,
   formatSetLine,
-  collapsedSetFacts,
+  headlineSet,
   matchPrevious,
   matchPreviousByPosition,
   previousBadge,
@@ -18,6 +18,7 @@ import {
   movedUpNextOrder,
   exerciseBlocks,
   nextSet,
+  openExerciseId,
   plannedSetsFor,
   plannedSetsFromHistory,
   previousSets,
@@ -111,6 +112,34 @@ describe('exercises marked done by hand', () => {
     expect(isMarkedDone(exercises, 'fly', new Set(['fly']))).toBe(false);
     expect(isMarkedDone(exercises, 'fly', new Set(['fly', 'incline']))).toBe(true);
     expect(isMarkedDone(exercises, 'nope', new Set(['nope']))).toBe(false);
+  });
+});
+
+describe('openExerciseId', () => {
+  const none = new Set<string>();
+  const logged = (...ids: string[]) => sessionExercises(session().map(x => (ids.includes(x.exerciseId) ? { ...x, completedAt: DONE } : x)));
+
+  it('opens the one asked for while it is in the workout and not marked done', () => {
+    const exercises = sessionExercises(session());
+    expect(openExerciseId(exercises, none, 'triceps')).toBe('triceps');
+    expect(openExerciseId(exercises, none, 'removed')).toBe('bench');
+    expect(openExerciseId(exercises, none, null)).toBe('bench');
+  });
+
+  it('keeps an exercise open once its sets are done, until it is marked done', () => {
+    expect(openExerciseId(logged('bench'), none, 'bench')).toBe('bench');
+    expect(openExerciseId(logged('bench'), new Set(['bench']), 'bench')).toBe('incline');
+  });
+
+  it('goes to the first with a set to do, not to the one below', () => {
+    expect(openExerciseId(logged('triceps'), new Set(['triceps']), 'triceps')).toBe('bench');
+  });
+
+  it('falls back to an exercise left unmarked, and to none when all are marked', () => {
+    const all = logged('bench', 'incline', 'fly', 'triceps');
+    expect(openExerciseId(all, new Set(['bench', 'triceps']), null)).toBe('incline');
+    expect(openExerciseId(all, new Set(['bench', 'incline', 'fly', 'triceps']), 'bench')).toBeNull();
+    expect(openExerciseId([], none, 'bench')).toBeNull();
   });
 });
 
@@ -536,11 +565,14 @@ describe('what a set records, and how it reads', () => {
     expect(setFieldsFor('weight_distance')).toEqual(['weight', 'distance']);
   });
 
-  it('says identical done sets once and lists differing ones', () => {
-    expect(collapsedSetFacts(['95 × 8', '95 × 8', '95 × 8'], 3)).toEqual(['3 of 3 sets done', '95 × 8 each']);
-    expect(collapsedSetFacts(['95 × 8', '95 × 6'], 3)).toEqual(['2 of 3 sets done', '95 × 8, 95 × 6']);
-    expect(collapsedSetFacts(['95 × 8'], 3)).toEqual(['1 of 3 sets done', '95 × 8']);
-    expect(collapsedSetFacts([], 3)).toEqual(['0 of 3 sets done']);
+  it('reads last time back by its heaviest set that was not a warm-up', () => {
+    const w = (weightKg: number | null, kind: 'working' | 'warmup' = 'working') => set('a', 0, 0, { weightKg, kind });
+    const [warm, light, heavy, same] = [w(100, 'warmup'), w(60), w(80), w(80)];
+    expect(headlineSet([warm, light, heavy, same])).toBe(heavy);
+    const [first, second] = [w(null), w(null)];
+    expect(headlineSet([first, second])).toBe(first);
+    expect(headlineSet([w(40, 'warmup')])?.weightKg).toBe(40);
+    expect(headlineSet([])).toBeNull();
   });
 
   it('writes a set as one short line, in the unit shown', () => {

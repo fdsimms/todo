@@ -12,7 +12,7 @@ import { TextField } from './TextField';
 import { HelpText } from './HelpText';
 import { NameSheet, type NameRequest } from './NameSheet';
 import { WorkoutTimesSheet, type TimeEnd } from './WorkoutTimesSheet';
-import { WorkoutRecordsCard } from './WorkoutRecordsCard';
+import { WorkoutRecordRows } from './WorkoutRecordRows';
 import { WorkoutStatTiles } from './WorkoutStatTiles';
 import { WorkoutHeartRateCard } from './WorkoutHeartRateCard';
 import { ExerciseDetailSheet } from './ExerciseDetailSheet';
@@ -481,7 +481,7 @@ export function WorkoutDetailSheet({ visible, sessionId, onClose, onOpenRoutine 
             {records.length > 0 && (
               <>
                 <Text style={styles.groupLabel}>Personal records</Text>
-                <WorkoutRecordsCard records={records} exercises={exerciseRows} unit={unit} distanceUnit={distanceUnit} />
+                <WorkoutRecordRows records={records} exercises={exerciseRows} unit={unit} distanceUnit={distanceUnit} />
               </>
             )}
 

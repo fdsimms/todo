@@ -30,7 +30,7 @@ import { RoutineEditorSheet } from '../components/RoutineEditorSheet';
 import { GroupNameSheet } from '../components/GroupNameSheet';
 import { ReorderableList } from '../components/ReorderableList';
 import { RoutineSwipeRow } from '../components/RoutineSwipeRow';
-import { RotatingChevron } from '../components/RotatingChevron';
+import { SectionHeading } from '../components/SectionHeading';
 import { ProgramEditorSheet } from '../components/ProgramEditorSheet';
 import { ProgramLibrarySheet } from '../components/ProgramLibrarySheet';
 import { EmptyNote } from '../components/EmptyNote';
@@ -59,8 +59,8 @@ import {
 } from '../utils/workoutCsv';
 import { dayKeyOf } from '../utils/dateUtils';
 import { useColors } from '../theme/ThemeContext';
-import { font, fontWeight, iconSize, interaction, radius, spacing, type Colors } from '../theme';
-import { sectionHead } from '../theme/textStyles';
+import { font, fontWeight, iconSize, interaction, lineHeight, radius, spacing, type Colors } from '../theme';
+import { rowMeta, rowTitle } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { openHealthApp } from '../utils/healthBridge';
 import { BUTTON_LABEL } from '../copy/shared';
@@ -123,9 +123,10 @@ import { HoverTouchable } from '../components/HoverTouchable';
 
 interface RoutineHeaderItem { kind: 'header'; key: string; name: string; count: number; open: boolean }
 interface RoutineArchivedHeaderItem { kind: 'archivedHeader'; key: string; count: number; open: boolean }
-/** The dashed "Add new routine" tile an empty group shows. */
+/** The New routine button an empty group shows. */
 interface RoutineEmptyItem { kind: 'empty'; key: string; group: string }
-interface RoutineRowItem { kind: 'routine'; key: string; routine: WorkoutRoutine }
+/** `first` is the top row of its group, which has no hairline over it. */
+interface RoutineRowItem { kind: 'routine'; key: string; routine: WorkoutRoutine; first: boolean }
 type RoutineListItem = RoutineHeaderItem | RoutineArchivedHeaderItem | RoutineEmptyItem | RoutineRowItem;
 
 type View_ = 'overview' | 'history' | 'routines' | 'programs' | 'exercises';
@@ -300,13 +301,13 @@ export function WorkoutsScreen() {
     [sessions, health.workouts, health.windowStart],
   );
 
-  const renderHistoryRow = useCallback(({ item }: { item: WorkoutHistoryRow }) => {
+  const renderHistoryRow = useCallback(({ item, index }: { item: WorkoutHistoryRow; index: number }) => {
     if (item.kind === 'session') {
       const { date, stats } = sessionFigures(item.session, setCounts[item.session.id] ?? 0, volumeKgBySession[item.session.id], bodyweightVolumeKgBySession[item.session.id], workoutUnit);
       const line = figuresLabel(date, stats);
       return (
         <TouchableOpacity
-          style={[styles.row, styles.exerciseRow]}
+          style={[styles.row, styles.inline, index > 0 && styles.rule]}
           activeOpacity={interaction.activeOpacity}
           onPress={() => openSession(item.session)}
           accessibilityRole="button"
@@ -337,7 +338,7 @@ export function WorkoutsScreen() {
     const facts = healthWorkoutFacts(item.workout);
     return (
       <TouchableOpacity
-        style={[styles.row, styles.exerciseRow]}
+        style={[styles.row, styles.inline, index > 0 && styles.rule]}
         activeOpacity={interaction.activeOpacity}
         onPress={() => { haptics.tap(); void openHealthApp(); }}
         accessibilityRole="button"
@@ -358,9 +359,9 @@ export function WorkoutsScreen() {
   }, [styles, setCounts, volumeKgBySession, bodyweightVolumeKgBySession, workoutUnit, colors, openSession]);
 
   // ==== exercise rows ====
-  const renderExercise = useCallback(({ item }: { item: CatalogExercise }) => (
+  const renderExercise = useCallback(({ item, index }: { item: CatalogExercise; index: number }) => (
     <TouchableOpacity
-      style={[styles.row, styles.exerciseRow]}
+      style={[styles.row, styles.inline, index > 0 && styles.rule]}
       activeOpacity={interaction.activeOpacity}
       onPress={() => openExercise(item.id)}
       accessibilityRole="button"
@@ -433,13 +434,13 @@ export function WorkoutsScreen() {
   // ==== the routine list ====
   const sections = useMemo(() => routineSections(routines, routineGroups), [routines, routineGroups]);
   const routineItems = useMemo<RoutineListItem[]>(() => {
-    const out: RoutineListItem[] = sections.ungrouped.map(routine => ({ kind: 'routine', key: routine.id, routine }));
+    const out: RoutineListItem[] = sections.ungrouped.map((routine, i) => ({ kind: 'routine', key: routine.id, routine, first: i === 0 }));
     for (const g of sections.groups) {
       const folded = foldedGroups.includes(g.name);
       out.push({ kind: 'header', key: `group:${g.name}`, name: g.name, count: g.routines.length, open: !folded });
       if (folded) continue;
       if (g.routines.length === 0) out.push({ kind: 'empty', key: `empty:${g.name}`, group: g.name });
-      for (const routine of g.routines) out.push({ kind: 'routine', key: routine.id, routine });
+      g.routines.forEach((routine, i) => out.push({ kind: 'routine', key: routine.id, routine, first: i === 0 }));
     }
     return out;
   }, [sections, foldedGroups]);
@@ -451,7 +452,7 @@ export function WorkoutsScreen() {
     const out: RoutineListItem[] = [
       { kind: 'archivedHeader', key: 'archived', count: sections.archived.length, open: archivedOpen },
     ];
-    if (archivedOpen) for (const routine of sections.archived) out.push({ kind: 'routine', key: routine.id, routine });
+    if (archivedOpen) sections.archived.forEach((routine, i) => out.push({ kind: 'routine', key: routine.id, routine, first: i === 0 }));
     return out;
   }, [sections.archived, archivedOpen]);
 
@@ -482,20 +483,13 @@ export function WorkoutsScreen() {
     if (entry.kind === 'header' || entry.kind === 'archivedHeader') {
       const name = entry.kind === 'header' ? entry.name : 'Archived';
       return (
-        <View style={styles.groupHeader}>
-          <TouchableOpacity
-            style={styles.groupHeaderMain}
-            activeOpacity={interaction.activeOpacity}
-            onPress={() => toggleHeader(entry)}
-            accessibilityRole="button"
-            accessibilityState={{ expanded: entry.open }}
-            accessibilityLabel={`${name}, ${entry.count} ${entry.count === 1 ? 'routine' : 'routines'}`}
-          >
-            <RotatingChevron open={entry.open} closed="forward" size={iconSize.xs} color={colors.textSecondary} />
-            <Text style={styles.groupTitle} numberOfLines={1}>{name}</Text>
-            <Text style={styles.groupCount}>{entry.count}</Text>
-          </TouchableOpacity>
-          {entry.kind === 'header' && (
+        <SectionHeading
+          title={name}
+          count={entry.count}
+          collapsed={!entry.open}
+          onPress={() => toggleHeader(entry)}
+          accessibilityLabel={`${name}, ${entry.count} ${entry.count === 1 ? 'routine' : 'routines'}`}
+          right={entry.kind === 'header' ? (
             <HoverTouchable
               hitSlop={8}
               activeOpacity={interaction.activeOpacity}
@@ -505,25 +499,25 @@ export function WorkoutsScreen() {
               }}
               accessibilityRole="button"
               accessibilityLabel={`${name} group options`}
+              style={styles.groupMenu}
             >
               <Ionicons name="ellipsis-horizontal" size={iconSize.md} color={colors.text} />
             </HoverTouchable>
-          )}
-        </View>
+          ) : undefined}
+        />
       );
     }
     if (entry.kind === 'empty') {
       return (
-        <TouchableOpacity
-          style={styles.emptyTile}
-          activeOpacity={interaction.activeOpacity}
-          onPress={() => openEditor(null, entry.group)}
-          accessibilityRole="button"
-          accessibilityLabel={`Add a new routine to ${entry.group}`}
-        >
-          <Ionicons name="add" size={iconSize.md} color={colors.accentText} />
-          <Text style={styles.emptyTileText}>Add new routine</Text>
-        </TouchableOpacity>
+        <View style={styles.emptyGroup}>
+          <InlineAction
+            icon="add"
+            label="New routine"
+            surface="page"
+            onPress={() => openEditor(null, entry.group)}
+            accessibilityLabel={`Add a new routine to ${entry.group}`}
+          />
+        </View>
       );
     }
     const item = entry.routine;
@@ -535,7 +529,7 @@ export function WorkoutsScreen() {
         onDelete={() => deleteRoutine(item)}
       >
         <TouchableOpacity
-          style={[styles.row, styles.routineRow, item.archived && styles.archivedRow]}
+          style={[styles.row, styles.inline, !entry.first && styles.rule, item.archived && styles.archivedRow]}
           activeOpacity={interaction.activeOpacity}
           onPress={() => openEditor(item.id)}
           onLongPress={item.archived ? undefined : drag}
@@ -556,12 +550,14 @@ export function WorkoutsScreen() {
             <InlineAction
               label="Restore"
               variant="neutral"
+              surface="page"
               onPress={() => archiveRoutine(item)}
               accessibilityLabel={`Restore ${item.name}`}
             />
           ) : (
             <InlineAction
               label="Start"
+              surface="page"
               onPress={() => startWorkout({ routineId: item.id })}
               accessibilityLabel={`Start a workout from ${item.name}`}
             />
@@ -613,7 +609,7 @@ export function WorkoutsScreen() {
     return name ? [{ program: p, routine: name }] : [];
   }), [livePrograms, sessions, routines, routineName]);
 
-  const renderProgram = useCallback(({ item }: { item: WorkoutProgram }) => {
+  const renderProgram = useCallback(({ item, index }: { item: WorkoutProgram; index: number }) => {
     const progress = programProgress(item, sessions, routines);
     const next = progress.nextRoutineId ? routineName(progress.nextRoutineId) : null;
     // The raised maxes for the next cycle of a percentage program, offered
@@ -632,7 +628,7 @@ export function WorkoutsScreen() {
     const canMakeCurrent = choosesProgram && current?.id !== item.id && isRunnableProgram(item);
     return (
       <TouchableOpacity
-        style={styles.row}
+        style={[styles.row, index > 0 && styles.rule]}
         activeOpacity={interaction.activeOpacity}
         onPress={() => openProgram(item.id)}
         accessibilityRole="button"
@@ -656,12 +652,13 @@ export function WorkoutsScreen() {
         )}
         {(next || raises.length > 0 || canMakeCurrent) && (
           <View style={[styles.actions, styles.programActions]}>
-            {raises.length > 0 && <InlineAction label="Start again" onPress={startNextCycle} />}
+            {raises.length > 0 && <InlineAction label="Start again" surface="page" onPress={startNextCycle} />}
             {next && (
               <InlineAction
                 icon="play"
                 label={`Start ${next}`}
                 variant={raises.length > 0 ? 'neutral' : undefined}
+                surface="page"
                 onPress={() => startWorkout({ programId: item.id })}
                 accessibilityLabel={`Start ${next}, the next workout of ${item.name}`}
               />
@@ -670,6 +667,7 @@ export function WorkoutsScreen() {
               <InlineAction
                 label="Make current"
                 variant="neutral"
+                surface="page"
                 onPress={() => { haptics.tap(); useSettingsStore.getState().setCurrentProgramId(item.id); }}
                 accessibilityLabel={`Make ${item.name} the current program`}
               />
@@ -681,7 +679,7 @@ export function WorkoutsScreen() {
   }, [styles, sessions, routines, routineName, exercises, workoutUnit, openProgram, startWorkout, choosesProgram, current]);
 
   const programActions = (
-    <View>
+    <View style={styles.listActions}>
       <View style={styles.actions}>
         <InlineAction icon="add" label="New program" surface="page" onPress={() => openProgram(null)} />
         <InlineAction label="From the library" variant="neutral" surface="page" onPress={() => { haptics.tap(); setLibraryOpen(true); }} />
@@ -758,7 +756,7 @@ export function WorkoutsScreen() {
 
   const routineActions = (
     <>
-      <View style={styles.actions}>
+      <View style={[styles.actions, styles.listActions]}>
         <InlineAction icon="add" label="New routine" surface="page" onPress={() => openEditor(null)} />
         <InlineAction icon="folder-open-outline" label="New group" variant="neutral" surface="page" onPress={() => openGroupSheet(null)} />
       </View>
@@ -855,9 +853,9 @@ export function WorkoutsScreen() {
             onOpenRoutine={routineId => openEditor(routineId)}
             refreshControl={pullSearch.refreshControl}
             bottomPadding={listBottom.paddingBottom}
-            recent={recentSessions.map(session => (
+            recent={recentSessions.map((session, index) => (
               <React.Fragment key={session.id}>
-                {renderHistoryRow({ item: { kind: 'session', key: session.id, session } })}
+                {renderHistoryRow({ item: { kind: 'session', key: session.id, session }, index })}
               </React.Fragment>
             ))}
           />
@@ -1082,28 +1080,17 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   segments: { paddingHorizontal: spacing.md, marginTop: spacing.sm, marginBottom: spacing.sm },
   gymLine: { paddingHorizontal: spacing.md },
   search: { marginHorizontal: spacing.md, marginTop: spacing.sm, marginBottom: spacing.sm },
-  list: { paddingHorizontal: spacing.md, paddingTop: spacing.xs, gap: spacing.sm },
-  flex: { flex: 1 },
-  // Flush: RoutineSwipeRow's clip rounds the card and its panels as one shape. A radius here opens a
-  // notch of backing between the row and the Archive panel while it slides over it.
-  routineRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.smd, borderRadius: 0 },
+  list: { paddingTop: spacing.xs },
+  // What sits under a list of rows, which run to the edges and bring their own side padding.
+  listActions: { paddingHorizontal: spacing.md, paddingTop: spacing.sm },
+  flex: { flex: 1, minWidth: 0 },
+  inline: { flexDirection: 'row', alignItems: 'center', gap: spacing.smd },
   archivedRow: { opacity: 0.75 },
-  groupHeader: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
-    paddingHorizontal: spacing.xs, paddingTop: spacing.md, paddingBottom: spacing.xs,
-  },
-  groupHeaderMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.xsm },
+  // Level with the first line of the heading beside it.
+  groupMenu: { minHeight: lineHeight.heading, justifyContent: 'center' },
   dropSlot: { borderRadius: radius.lg, backgroundColor: colors.accentSubtle, opacity: 0.7 },
-  emptyTile: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm,
-    borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.controlBorder,
-    borderRadius: radius.lg, paddingVertical: spacing.lg,
-  },
-  emptyTileText: { color: colors.accentText, fontSize: font.md },
+  emptyGroup: { flexDirection: 'row', paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
   rowMenuButton: { paddingLeft: spacing.xs },
-  groupTitle: { ...sectionHead(colors), flexShrink: 1 },
-  groupCount: { color: colors.textTertiary, fontSize: font.xs, fontWeight: fontWeight.semibold },
-  exerciseRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.smd },
   liveCard: {
     gap: spacing.smd,
     marginHorizontal: spacing.md, marginBottom: spacing.sm,
@@ -1119,30 +1106,22 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.xs },
   programActions: { marginTop: spacing.md },
-  row: {
-    backgroundColor: colors.bgSecondary,
-    borderRadius: radius.lg,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.smd,
-  },
-  title: { color: colors.text, fontSize: font.md, fontWeight: fontWeight.semibold },
-  notice: { backgroundColor: colors.bgTertiary, borderRadius: radius.md, paddingHorizontal: spacing.smd, paddingVertical: spacing.sm, marginTop: spacing.smd, gap: spacing.xs },
+  // Opaque: a routine's row slides over its swipe panels and floats while it is dragged.
+  row: { backgroundColor: colors.bg, minHeight: 56, paddingHorizontal: spacing.md, paddingVertical: spacing.smd },
+  rule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.separator },
+  title: { ...rowTitle(colors) },
+  notice: { backgroundColor: colors.bgSecondary, borderRadius: radius.md, paddingHorizontal: spacing.smd, paddingVertical: spacing.sm, marginTop: spacing.smd, gap: spacing.xs },
   noticeText: { color: colors.text, fontSize: font.sm },
   noticeLine: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: spacing.sm },
   noticeName: { flex: 1, color: colors.textSecondary, fontSize: font.sm },
   noticeValue: { color: colors.text, fontSize: font.sm, fontWeight: fontWeight.semibold, fontVariant: ['tabular-nums'] },
-  footHint: { color: colors.textTertiary, fontSize: font.xs, marginTop: spacing.sm, marginHorizontal: spacing.xs },
-  detail: { color: colors.textSecondary, fontSize: font.sm, marginTop: spacing.xxs },
-  statRow: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.md, rowGap: spacing.xxs, marginTop: spacing.xs },
-  statUnit: { color: colors.textSecondary, fontSize: font.sm },
-  statValue: { color: colors.text, fontSize: font.sm, fontWeight: fontWeight.semibold, fontVariant: ['tabular-nums'] },
-  fitDetail: { color: colors.orangeText, fontSize: font.sm, marginTop: spacing.xxs },
-  currentTag: {
-    color: colors.accentText,
-    fontSize: font.xxs,
-    fontWeight: fontWeight.semibold,
-    marginBottom: spacing.xxs,
-  },
+  footHint: { color: colors.textTertiary, fontSize: font.xs, marginTop: spacing.sm },
+  detail: { ...rowMeta(colors) },
+  statRow: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.md },
+  statUnit: { ...rowMeta(colors) },
+  statValue: { color: colors.text, fontWeight: fontWeight.semibold, fontVariant: ['tabular-nums'] },
+  fitDetail: { ...rowMeta(colors), color: colors.orangeText },
+  currentTag: { ...rowMeta(colors), color: colors.accentText, fontWeight: fontWeight.semibold },
   healthTagRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginBottom: spacing.xxs },
   healthTag: {
     flexShrink: 1,

@@ -1030,6 +1030,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
 
   searchBar: {
     marginHorizontal: spacing.md,
+    marginTop: spacing.sm,
     marginBottom: spacing.sm,
   },
 

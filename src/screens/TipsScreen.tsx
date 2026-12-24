@@ -207,7 +207,7 @@ export function TipsScreen() {
 
 const makeStyles = (colors: Colors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
-  search: { marginHorizontal: spacing.md, marginBottom: spacing.xs },
+  search: { marginHorizontal: spacing.md, marginTop: spacing.sm, marginBottom: spacing.xs },
   sectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',

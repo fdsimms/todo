@@ -454,10 +454,11 @@ export function SymptomDetailScreen() {
         <Text style={styles.sectionTitle}>
           {entries.length} {entries.length === 1 ? 'entry' : 'entries'}
         </Text>
-        {entries.map(log => (
+        {entries.map((log, i) => (
           <MoodEntryRow
             key={log.id}
             log={log}
+            first={i === 0}
             highlightSymptomKey={key}
             onPress={() => { haptics.tap(); setEditing(log); setSheetOpen(true); }}
           />

@@ -1034,7 +1034,8 @@ gesture onto it — that's the inventory again.
   exactly it (`markOutOfMany`). Closing a container out is a two-way question ("Eaten" / "Thrown
   out"), and guessing "eaten" would write a fridge-history row the user never chose — so its row
   opens `LeftoverSheet`, which asks properly.
-- **`LeftoversCard` still renders the fridge alone.** Its rows drag onto a night of the week, and
+- **`LeftoversCard` still renders the fridge alone.** It opens folded to a line of names and what needs using up, and a
+  row says the use-by line only, not the days it has been in the fridge. Its rows drag onto a night of the week, and
   a bag of spinach is not a dinner. What it shares with the kitchen is the ladder, not the list.
 - **The Pantry opens `FridgeHistorySheet` too**, from a header action shown on the card's own
   condition (something has been closed out). The Pantry lists the same live containers, so a
@@ -1147,7 +1148,7 @@ chicken too.
 - **`freshnessOf` still answers for a frozen container; `liveFreshnessOf` is what a row's colour
   uses.** A history row wants to know what state it was in, and making every colour lookup
   null-check is how one ends up not doing it. But a *live* row tinted from a suspended date is the
-  false alarm the feature exists to stop, so the fridge card and the meal-plan picker read the
+  false alarm the feature exists to stop, so the Leftovers section and the meal-plan picker read the
   nullable one and fall back to `textTertiary`.
 - **A live date is a precondition of a use-up task, not a `qualifies` argument.**
   `wantsGeneratedTask` lets an explicit `true` outrank the qualifier, which is right for a

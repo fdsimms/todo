@@ -1,9 +1,10 @@
 import type { DistanceUnit } from '../utils/distanceUnit';
 import React, { useMemo } from 'react';
-import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import type { Exercise } from '../types';
 import { useColors } from '../theme/ThemeContext';
-import { font, fontWeight, radius, spacing, type Colors } from '../theme';
+import { fontWeight, spacing, type Colors } from '../theme';
+import { rowMeta, rowTitle } from '../theme/textStyles';
 import { RecordBadge } from './RecordBadge';
 import { catalogExercise } from '../utils/exerciseCatalog';
 import type { ExerciseRecordsSummary } from '../utils/workoutRecords';
@@ -19,7 +20,6 @@ interface Props {
   exercises: readonly Exercise[];
   unit: WeightUnit;
   distanceUnit: DistanceUnit;
-  style?: StyleProp<ViewStyle>;
 }
 
 /**
@@ -29,12 +29,12 @@ interface Props {
  * caller draws the section label above it and hides the section when there
  * are none.
  */
-export function WorkoutRecordsCard({ records, exercises, unit, distanceUnit, style }: Props) {
+export function WorkoutRecordRows({ records, exercises, unit, distanceUnit }: Props) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const dumbbellEntry = useSettingsStore(st => st.dumbbellEntry);
   return (
-    <View style={[styles.card, style]}>
+    <View>
       {records.map((r, i) => {
         const info = catalogExercise(exercises, r.exerciseId);
         const kind = info?.kind ?? 'weight_reps';
@@ -74,13 +74,12 @@ export function WorkoutRecordsCard({ records, exercises, unit, distanceUnit, sty
 }
 
 const makeStyles = (colors: Colors) => StyleSheet.create({
-  card: { backgroundColor: colors.bgSecondary, borderRadius: radius.md, overflow: 'hidden' },
-  row: { paddingHorizontal: spacing.md, paddingVertical: spacing.smd },
+  row: { paddingVertical: spacing.smd },
   rowSep: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.separator },
   head: { flexDirection: 'row', alignItems: 'center', gap: spacing.smd },
-  name: { flex: 1, color: colors.text, fontSize: font.md },
+  name: { ...rowTitle(colors), flex: 1, minWidth: 0 },
   line: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: spacing.smd, marginTop: spacing.xs },
-  label: { flex: 1, color: colors.textSecondary, fontSize: font.sm },
-  value: { flexShrink: 0, color: colors.text, fontSize: font.sm, fontWeight: fontWeight.semibold, fontVariant: ['tabular-nums'], textAlign: 'right' },
+  label: { ...rowMeta(colors), flex: 1 },
+  value: { ...rowMeta(colors), flexShrink: 0, color: colors.text, fontWeight: fontWeight.semibold, fontVariant: ['tabular-nums'], textAlign: 'right' },
   before: { color: colors.textSecondary, fontWeight: fontWeight.regular },
 });

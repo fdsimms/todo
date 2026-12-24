@@ -67,11 +67,11 @@ export const makeSettingsStyles = (colors: Colors) => StyleSheet.create({
 
   // A `SegmentedControl` in the padding a settings card expects — see
   // SettingsSegments, the only thing that uses these.
-  segmentRow: { padding: spacing.sm },
+  segmentRow: { paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
   segmentRowAttached: { paddingTop: 0 },
   // The open-set case (the user's own categories), which is a `PillGroup` and
   // not a segmented control at all — this is only its padding.
-  pillGroupRow: { paddingHorizontal: spacing.sm, paddingBottom: spacing.sm },
+  pillGroupRow: { paddingHorizontal: spacing.md, paddingBottom: spacing.sm },
   // A small heading over one of several pill groups in the same row.
   pillGroupHeading: {
     ...fieldLabel(colors),

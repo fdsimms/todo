@@ -720,6 +720,21 @@ export function milestoneOffers(
 }
 
 /**
+ * How many of today's scheduled doses are in, for the Medications header. A
+ * dose counts once per task, since one checkbox can record several medicines
+ * (`medicationExtras`), and one with no task behind it isn't counted: it was
+ * never due. A task still open is still due, whatever it has logged so far.
+ */
+export function scheduledDosesToday(
+  takenToday: readonly Pick<MedicationLog, 'taskId'>[],
+  dueTaskIds: readonly string[],
+): { done: number; total: number } {
+  const due = new Set(dueTaskIds);
+  const done = new Set(takenToday.flatMap(l => (l.taskId !== null && !due.has(l.taskId) ? [l.taskId] : [])));
+  return { done: done.size, total: done.size + due.size };
+}
+
+/**
  * The live task that counts a medication's supply, when a scheduled medicine
  * has one (`supply.ts`): top-level, open, not archived, carrying a supply, and
  * recording this medication. The most recently created wins when several do.

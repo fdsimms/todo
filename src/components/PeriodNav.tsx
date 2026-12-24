@@ -2,7 +2,8 @@ import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, type GestureResponderEvent } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useColors } from '../theme/ThemeContext';
-import { spacing, font, fontWeight, iconSize, radius, type Colors } from '../theme';
+import { spacing, font, fontWeight, iconSize, interaction, type Colors } from '../theme';
+import { rowMeta, rowTitle } from '../theme/textStyles';
 import { PressableScale } from './PressableScale';
 
 interface Props {
@@ -21,19 +22,9 @@ interface Props {
    */
   sublabel?: string;
   /**
-   * Draws the arrows and label as one `bgSecondary` capsule instead of
-   * spreading the arrows to the row's full width. The plain layout reads fine
-   * under a header, where the title above already gives the row something to
-   * sit against; with nothing above it but another card (the meal plan's
-   * fridge), two arrows anchored to the edges left a wide stretch of bare
-   * background between them and the label, and looked like empty space
-   * rather than a control. Default false so Calendar's layout is unchanged.
-   */
-  grouped?: boolean;
-  /**
-   * With `grouped`: a "…" button beside the card, for what you do to the
-   * period rather than which one you're on. Omit it and nothing is drawn.
-   * The press event is handed over so a menu can open from the button.
+   * A "…" button after the arrows, for what you do to the period rather than
+   * which one you're on. Omit it and nothing is drawn. The press event is
+   * handed over so a menu can open from the button.
    */
   onMore?: (e: GestureResponderEvent) => void;
   moreAccessibilityLabel?: string;
@@ -41,16 +32,16 @@ interface Props {
    * Drawn as a screen's title rather than a row under it: the arrows hug the
    * label, which takes the title's weight, and there is no row padding. For
    * `ScreenHeader`'s `titleSlot` (the Calendar, which gives the hour grid the
-   * room a separate row took). `sublabel` and `grouped` don't apply.
+   * room a separate row took). `sublabel` and `onMore` don't apply.
    */
   inline?: boolean;
 }
 
 /**
- * The `‹ label ›` stepper that sits directly under a screen's header and
- * moves it one period at a time: the calendar's month, the meal plan's week.
+ * The `‹ label ›` stepper that moves a screen one period at a time: the
+ * calendar's month (`inline`, in its header), the meal plan's week.
  *
- * It belongs below the header rather than in its action row. `ScreenHeader`'s
+ * It is never two more buttons in the header's action row. `ScreenHeader`'s
  * actions are 34pt icon buttons in a horizontal run, so a pair of chevrons
  * there reads as two more of whatever the rest of that run is (copy, share,
  * jump to today) instead of as one control with a direction, and the period
@@ -68,34 +59,12 @@ export function PeriodNav({
   prevAccessibilityLabel,
   nextAccessibilityLabel,
   sublabel,
-  grouped = false,
   onMore,
   moreAccessibilityLabel,
   inline = false,
 }: Props) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
-
-  const labelBlock = sublabel ? (
-    <View style={styles.labelBlock}>
-      <Text style={styles.label}>{label}</Text>
-      <Text style={styles.sublabel}>{sublabel}</Text>
-    </View>
-  ) : (
-    <Text style={styles.label}>{label}</Text>
-  );
-
-  const arrows = (
-    <>
-      <PressableScale hitSlop={8} style={styles.btn} onPress={onPrev} accessibilityLabel={prevAccessibilityLabel}>
-        <Ionicons name="chevron-back" size={iconSize.md} color={colors.accent} />
-      </PressableScale>
-      {labelBlock}
-      <PressableScale hitSlop={8} style={styles.btn} onPress={onNext} accessibilityLabel={nextAccessibilityLabel}>
-        <Ionicons name="chevron-forward" size={iconSize.md} color={colors.accent} />
-      </PressableScale>
-    </>
-  );
 
   if (inline) {
     return (
@@ -111,58 +80,52 @@ export function PeriodNav({
     );
   }
 
-  if (grouped) {
-    return (
-      <View style={styles.navGrouped}>
-        <View style={styles.pill}>{arrows}</View>
-        {onMore && (
-          <PressableScale
-            style={styles.more}
-            onPress={onMore}
-            accessibilityLabel={moreAccessibilityLabel}
-          >
-            <Ionicons name="ellipsis-horizontal" size={iconSize.md} color={colors.textSecondary} />
-          </PressableScale>
-        )}
+  return (
+    <View style={styles.nav}>
+      <PressableScale style={styles.btn} onPress={onPrev} accessibilityLabel={prevAccessibilityLabel}>
+        <Ionicons name="chevron-back" size={iconSize.md} color={colors.accent} />
+      </PressableScale>
+      <View style={styles.labelBlock}>
+        <Text style={styles.label}>{label}</Text>
+        {sublabel && <Text style={styles.sublabel}>{sublabel}</Text>}
       </View>
-    );
-  }
-
-  return <View style={styles.nav}>{arrows}</View>;
+      <PressableScale style={styles.btn} onPress={onNext} accessibilityLabel={nextAccessibilityLabel}>
+        <Ionicons name="chevron-forward" size={iconSize.md} color={colors.accent} />
+      </PressableScale>
+      {onMore && (
+        <PressableScale style={styles.btn} onPress={onMore} accessibilityLabel={moreAccessibilityLabel}>
+          <Ionicons name="ellipsis-horizontal" size={iconSize.md} color={colors.textSecondary} />
+        </PressableScale>
+      )}
+    </View>
+  );
 }
 
 const makeStyles = (colors: Colors) =>
   StyleSheet.create({
+    // Full width with the arrows at its ends, on the page's own edges: the
+    // buttons are wider than their glyphs, so the padding takes that back.
     nav: {
       flexDirection: 'row',
       alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingHorizontal: spacing.md,
-      // Padded on both sides rather than only below, so this row never reads
-      // as flush with whatever precedes it — the calendar's header, the meal
-      // plan's fridge card.
-      paddingTop: spacing.xs,
-      paddingBottom: spacing.xs,
+      minHeight: 56,
+      paddingHorizontal: spacing.xs,
     },
     btn: {
-      width: 34,
-      height: 34,
-      borderRadius: 17,
+      width: interaction.minTouchTarget,
+      height: interaction.minTouchTarget,
       alignItems: 'center',
       justifyContent: 'center',
     },
-    label: {
-      color: colors.text,
-      fontSize: font.md,
-      fontWeight: fontWeight.semibold,
-      textAlign: 'center',
-    },
+    label: { ...rowTitle(colors), fontWeight: fontWeight.semibold, textAlign: 'center' },
+    sublabel: { ...rowMeta(colors), textAlign: 'center' },
+    labelBlock: { flex: 1, minWidth: 0 },
     navInline: {
       flexDirection: 'row',
       alignItems: 'center',
       flexShrink: 1,
     },
-    // Narrower than the row's 34pt buttons so the arrows sit against the
+    // Narrower than the row's buttons so the arrows sit against the
     // label; the hit slop keeps them as easy to hit.
     btnInline: {
       width: 26,
@@ -175,40 +138,5 @@ const makeStyles = (colors: Colors) =>
       color: colors.text,
       fontSize: font.xl,
       fontWeight: fontWeight.bold,
-    },
-    labelBlock: {
-      alignItems: 'center',
-    },
-    sublabel: {
-      color: colors.textSecondary,
-      fontSize: font.xxs,
-      fontWeight: fontWeight.medium,
-    },
-    // A full-width card on the same edges as the cards around it (the meal
-    // plan's fridge, its day cards), with the arrows at its ends. A shrink-
-    // wrapped centered pill sat on neither edge of a left-aligned column.
-    navGrouped: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: spacing.sm,
-      paddingHorizontal: spacing.md,
-    },
-    more: {
-      width: 52,
-      height: 52,
-      borderRadius: radius.md,
-      backgroundColor: colors.bgSecondary,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    pill: {
-      flex: 1,
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      minHeight: 52,
-      backgroundColor: colors.bgSecondary,
-      borderRadius: radius.md,
-      paddingHorizontal: spacing.sm,
     },
   });

@@ -231,7 +231,6 @@ export function ExerciseDetailSheet({ visible, exerciseId, onClose }: Props) {
 
   const name = info?.name ?? 'Exercise';
   const subtitle = info ? exerciseFacts(info) : [];
-  const about = info ? info.notes || info.cue : null;
   // A muscle listed as both main and helping is drawn, and counted, as main.
   const helpingMuscles = info ? info.secondaryMuscles.filter(m => !info.primaryMuscles.includes(m)) : [];
   const history = analysis ? [...analysis.points].reverse() : [];
@@ -241,7 +240,8 @@ export function ExerciseDetailSheet({ visible, exerciseId, onClose }: Props) {
     <View style={styles.nameBlock}>
       <Text style={styles.name}>{name}</Text>
       <FactLines style={styles.subtitle} numberOfLines={2} facts={subtitle} />
-      {!!about && <Text style={styles.about}>{about}</Text>}
+      {!!info?.cue && <Text style={styles.about}>{info.cue}</Text>}
+      {!!info?.notes && <Text style={styles.about}>{info.notes}</Text>}
       {!!info && !!exerciseId && <ExercisePhotos exerciseId={exerciseId} name={name} />}
       {!!info && (info.primaryMuscles.length > 0 || info.secondaryMuscles.length > 0) && (
         <View style={styles.gymBlock}>

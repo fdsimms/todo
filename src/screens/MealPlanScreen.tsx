@@ -71,6 +71,7 @@ import {
 } from '../components/LeftoversCard';
 import { LeftoverSheet, type LeftoverSeed } from '../components/LeftoverSheet';
 import { PlanMealSheet } from '../components/PlanMealSheet';
+import { SectionHeading } from '../components/SectionHeading';
 import { WeekPoolCard } from '../components/WeekPoolCard';
 import { POOL_DAY_KEY, isPoolEntryId, poolAsEntries, poolForWeek, poolPickEntry } from '../utils/weekPool';
 import { FridgeHistorySheet } from '../components/FridgeHistorySheet';
@@ -91,7 +92,7 @@ import { sameEntries, useFoodLogStore } from '../store/useFoodLogStore';
 import { useFocusRefreshedRead } from '../hooks/useFocusRefreshedRead';
 import { useColors } from '../theme/ThemeContext';
 import { spacing, font, fontWeight, lineHeight, radius, border, animation, interaction, iconSize, flattenOverlay, type Colors } from '../theme';
-import { fieldLabel, rowRun } from '../theme/textStyles';
+import { rowMeta } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { featureShown, screenShown } from '../utils/simpleMode';
 import { confirmDelete } from '../utils/confirmDelete';
@@ -185,11 +186,10 @@ import { HoverTouchable } from '../components/HoverTouchable';
  * place the columns need to exist. `slot` is null when the drag is aimed
  * somewhere else, which is what fades the whole thing back out.
  *
- * The labels are bottom-aligned rather than centred so they sit in the
- * section's own `paddingBottom` — the one strip of a day band that is empty on
- * every day, planned or not. Centred, they landed on top of the day name on a
- * bare day and on top of a meal title on a full one, and translucent text over
- * text is unreadable in a way a tint over a card is not.
+ * The labels are at the top rather than centred so they sit in the space over
+ * the day's heading — the one strip of a day band that is empty on every day,
+ * planned or not. Centred, they landed on top of the day name on a bare day and
+ * on top of a meal title on a full one, and text over text is unreadable.
  */
 function DayDropHighlight({ slot, children }: { slot: MealSlot | null; children: React.ReactNode }) {
   const colors = useColors();
@@ -254,8 +254,8 @@ const dropHighlightStyles = StyleSheet.create({
   },
   lane: {
     flex: 1,
-    justifyContent: 'flex-end',
     alignItems: 'center',
+    paddingTop: spacing.xxs,
   },
   laneLabel: {
     fontSize: font.xs,
@@ -790,7 +790,7 @@ export function MealPlanScreen() {
   //
   // Painting is on here too (#2944's treatment, carried to the meal rows): a
   // drag down the column of selection dots picks up a run of meals. The day
-  // headers and the gaps between day cards are answered the way the grocery
+  // headers and the gaps between days are answered the way the grocery
   // list's aisle headers already are: a drag passing over one paints nothing
   // there and carries on into the next day's meals (rowIdsBetween fills in
   // every row between two it lands on). A collapsed day renders no rows, so
@@ -861,7 +861,7 @@ export function MealPlanScreen() {
   const [editingLeftoverId, setEditingLeftoverId] = useState<string | null>(null);
   const [loggingLeftover, setLoggingLeftover] = useState<LeftoverSeed | null>(null);
   const [historyVisible, setHistoryVisible] = useState(false);
-  // The container whose night is being picked, off the fridge card's calendar
+  // The container whose night is being picked, off the Leftovers section's calendar
   // button; null closes the sheet.
   const [planningLeftover, setPlanningLeftover] = useState<Leftover | null>(null);
   const editingLeftover = leftovers.find(l => l.id === editingLeftoverId) ?? null;
@@ -914,7 +914,7 @@ export function MealPlanScreen() {
   // meaning.
   type DragPayload =
     | { kind: 'leftover'; leftover: Leftover }
-    | { kind: 'meal'; entry: MealPlanEntry; title: string; hasRecipe: boolean };
+    | { kind: 'meal'; entry: MealPlanEntry; title: string };
   const [drag, setDrag] = useState<{ payload: DragPayload; top: number } | null>(null);
   // Whether a finger is still on something, which is *not* the same question
   // as whether a card is on screen: the card outlives the gesture by the length
@@ -1067,7 +1067,6 @@ export function MealPlanScreen() {
       kind: 'meal',
       entry,
       title: titleForEntry(entry, recipesById),
-      hasRecipe: !!entry.recipeId && recipesById.has(entry.recipeId),
     }),
     (entry, intent) => {
       if (intent.kind !== 'day') return;
@@ -1628,14 +1627,9 @@ export function MealPlanScreen() {
             */}
             {isFirstPrevious && (
               /*
-                A label with a rule running off it, rather than the day header
-                shape used below. This one heads a *run* of days, and given the
-                same label-and-chevron treatment as its own children
-                it read as a fourth day between Saturday and Sunday. The rule
-                is the cheapest thing that says "group boundary" without
-                inventing a text size the app doesn't otherwise use, and it
-                carries neither of the two things every day header has (a date
-                and an add button), which is the other half of the difference.
+                A row the size of its words rather than a day's heading: this
+                one heads a *run* of days, and drawn like its own children it
+                read as a fourth day between Saturday and Sunday.
               */
               <TouchableOpacity
                 style={styles.previousHeader}
@@ -1646,58 +1640,39 @@ export function MealPlanScreen() {
                 }}
                 activeOpacity={interaction.activeOpacity}
                 accessibilityRole="button"
-                accessibilityLabel={`${previousDaysExpanded ? 'Collapse' : 'Expand'} previous days`}
+                accessibilityLabel={`${previousDaysExpanded ? 'Collapse' : 'Expand'} previous days, ${previousDaysInfo.count}`}
                 accessibilityState={{ expanded: previousDaysExpanded }}
               >
-                <Text style={styles.dayName}>Previous days</Text>
-                {!previousDaysExpanded && previousDaysInfo.count > 0 && (
-                  <Text style={styles.dayCount}>({previousDaysInfo.count})</Text>
-                )}
-                <RotatingChevron open={previousDaysExpanded} closed="forward" size={iconSize.xs} color={colors.textTertiary} />
-                <View style={styles.previousRule} />
+                <Text style={styles.previousLabel}>Previous days</Text>
+                <Text style={styles.previousCount}>{previousDaysInfo.count}</Text>
+                <RotatingChevron open={previousDaysExpanded} closed="forward" size={iconSize.sm} color={colors.textSecondary} />
               </TouchableOpacity>
             )}
             {(!isPrevious || previousDaysExpanded) && (
               <>
                 {/*
-                  Every day carries its own add button, in its header rather than
-                  under its meals. The header is a row that exists whether or not
+                  Every day carries its own add button, in its heading rather than
+                  under its meals. The heading is a row that exists whether or not
                   the day has anything in it, so the button costs no vertical
                   space and sits in the same place on every day — which is what
                   lets an empty day stay one line tall (#1374) while still being
                   directly plannable.
 
                   A sibling of the collapse toggle rather than a child of it: two
-                  nested touchables resolve fine, but "the whole header collapses
+                  nested touchables resolve fine, but "the whole heading collapses
                   except this corner of it" is a rule worth expressing in the tree
                   rather than relying on hit resolution.
                 */}
-                <View style={styles.dayHeaderRow}>
-                  <TouchableOpacity
-                    style={styles.dayHeader}
-                    onPress={() => toggleDayCollapse(key)}
-                    activeOpacity={interaction.activeOpacity}
-                    accessibilityRole="button"
-                    accessibilityLabel={`${collapsed ? 'Expand' : 'Collapse'} ${dayLabel}`}
-                    accessibilityState={{ expanded: !collapsed }}
-                  >
-                    <Text style={[styles.dayName, today && styles.dayNameToday]}>
-                      {weekdayName}
-                    </Text>
-                    {/* Beside the name rather than pushed to the far edge of
-                        the row. Split apart, the day and its date read as two
-                        unrelated things with a gap between them, and the date
-                        sat directly against the add button — the one part of
-                        the row that is a target. */}
-                    <Text style={styles.dayDate}>{today ? 'Today' : format(day, 'MMM d')}</Text>
-                    {collapsed && dayEntries.length > 0 && (
-                      <Text style={styles.dayCount}>({dayEntries.length})</Text>
-                    )}
-                    <RotatingChevron open={!collapsed} closed="forward" size={iconSize.xs} color={colors.textTertiary} />
-                  </TouchableOpacity>
-                  {/*
+                <SectionHeading
+                  title={weekdayName}
+                  aside={today ? 'Today' : format(day, 'MMM d')}
+                  count={collapsed && dayEntries.length > 0 ? dayEntries.length : undefined}
+                  collapsed={collapsed}
+                  onPress={() => toggleDayCollapse(key)}
+                  accessibilityLabel={`${collapsed ? 'Expand' : 'Collapse'} ${dayLabel}`}
+                  /*
                     Shops this day and nothing else, sitting beside the day's
-                    own + rather than under its meals: the header is the row
+                    own + rather than under its meals: the heading is the row
                     that exists whether or not the day has anything in it, so
                     a second button there costs no vertical space on a week
                     that already fights for it (#1374).
@@ -1706,25 +1681,16 @@ export function MealPlanScreen() {
                     restraint "Add week to list" takes — an always-present cart
                     that opens on "Nothing to add" is a button that lies. Grey
                     and a size down from the +, because planning a meal is
-                    still the thing you came to a day header to do.
-                  */}
-                  {!selectionMode && (
-                    /*
-                      Both trailing buttons in one group, spaced `md` rather
-                      than the row's own `sm`. Two 20-24pt glyphs need their
-                      hitSlop to reach a thumb-sized target, and at an 8pt gap
-                      those targets overlap — where the + wins, being the later
-                      sibling, and the cart's trailing half quietly opens the
-                      meal picker instead. 16pt is exactly the two 8pt slops
-                      meeting, with nothing shared.
-                    */
+                    still the thing you came to a day heading to do.
+                  */
+                  right={selectionMode ? undefined : (
                     <View style={styles.dayActions}>
                       {shoppable && (
                         <HoverTouchable
-                          style={styles.dayAdd}
+                          style={styles.dayAction}
                           onPress={() => openDayAddToList(key)}
                           activeOpacity={interaction.activeOpacity}
-                          hitSlop={{ top: 10, bottom: 10, left: 10, right: 8 }}
+                          hitSlop={{ top: 6, bottom: 6 }}
                           accessibilityRole="button"
                           accessibilityLabel={`Add ${dayLabel}’s ingredients to the grocery list`}
                         >
@@ -1732,10 +1698,10 @@ export function MealPlanScreen() {
                         </HoverTouchable>
                       )}
                       <HoverTouchable
-                        style={styles.dayAdd}
+                        style={styles.dayAction}
                         onPress={() => { haptics.tap(); setPlanningDay(key); }}
                         activeOpacity={interaction.activeOpacity}
-                        hitSlop={{ top: 10, bottom: 10, left: 8, right: 10 }}
+                        hitSlop={{ top: 6, bottom: 6 }}
                         accessibilityRole="button"
                         accessibilityLabel={`Plan a meal on ${dayLabel}`}
                       >
@@ -1743,19 +1709,15 @@ export function MealPlanScreen() {
                       </HoverTouchable>
                     </View>
                   )}
-                </View>
+                />
 
                 {/*
-                  An empty day is its header and the band under it, and nothing
-                  else. It used to carry "No meals planned yet" — plain status
-                  text since #1092 took the per-day add button away — which cost
-                  about 22pt a day for a sentence repeated up to seven times down
-                  one screen, and on a normal week (three or four dinners planned)
-                  that was most of what pushed the weekend below the fold (#1374).
-                  The band stays the size it is because it is also the drop
-                  target for a container dragged out of the fridge, and the
-                  week-level hint above says the thing the seven copies were each
-                  saying badly.
+                  An empty day is its heading and nothing else. It used to carry
+                  "No meals planned yet", which cost about 22pt a day for a
+                  sentence repeated up to seven times down one screen, and on a
+                  normal week (three or four dinners planned) that was most of
+                  what pushed the weekend below the fold (#1374). The week-level
+                  hint above says it once.
                 */}
                 {!collapsed && limitLineByDay.has(key) && (() => {
                   const line = limitLineByDay.get(key)!;
@@ -1774,7 +1736,7 @@ export function MealPlanScreen() {
                         accessibilityState={{ expanded: open }}
                         accessibilityLabel={`${summary}. ${open ? 'Hide' : 'Show'} details`}
                       >
-                        <Text style={[styles.limitLine, styles.limitSummaryText, line.overCount > 0 && styles.limitLineOver]}>
+                        <Text style={[styles.limitLine, line.overCount > 0 && styles.limitLineOver]}>
                           {summary}
                         </Text>
                         <RotatingChevron open={open} size={iconSize.xs} color={line.overCount > 0 ? colors.redText : colors.textSecondary} />
@@ -1793,65 +1755,54 @@ export function MealPlanScreen() {
                   );
                 })()}
                 {!collapsed && produceLineByDay.has(key) && (
-                  <Text style={styles.limitLine}>{produceLineByDay.get(key)}</Text>
+                  <Text style={[styles.limitLine, styles.inset]}>{produceLineByDay.get(key)}</Text>
                 )}
-                {!collapsed && skipLine && <Text style={styles.limitLine}>{skipLine}</Text>}
+                {!collapsed && skipLine && <Text style={[styles.limitLine, styles.inset]}>{skipLine}</Text>}
                 {!collapsed && dayEntries.length > 0 && (
-                  (
                     /*
-                      The responder that carries a lifted meal, on the day's
-                      card rather than on each row: it claims the touch only
+                      The responder that carries a lifted meal, around the day's
+                      meals rather than on each row: it claims the touch only
                       once a row has been held (see useDragToDay), so the rows'
                       taps, swipes and cooked toggles are untouched until then.
-                      One hook drives all seven cards — whichever one the touch
+                      One hook drives all seven days — whichever one the touch
                       starts in becomes the responder, and there is only ever
                       one meal in the air.
                     */
                     <View
-                      style={styles.card}
                       {...(selectionMode ? {} : mealDrag.panHandlers)}
                       {...(selectionMode ? {} : mealDrag.containerHandlers)}
                     >
-                      {dayEntries.map((entry, idx) => (
-                        <React.Fragment key={entry.id}>
-                          {idx > 0 && <View style={styles.sep} />}
-                          {/*
-                            A wrapper rather than a ref on the row itself, so
-                            what gets measured is a plain host view — the same
-                            reason FabDropZone wraps its rows instead of
-                            reaching into them. It carries the lifted dim too,
-                            which is why the row only needs to know that it *is*
-                            lifted (see MealSlotRow's `dragging`).
-                          */}
-                          <View
-                            ref={mealDrag.registerRow(entry.id)}
-                            collapsable={false}
-                            style={mealDrag.draggingId === entry.id && styles.rowLifted}
-                          >
-                            <PlannedMealRow
-                              entry={entry}
-                              title={titleForEntry(entry, recipesById)}
-                              hasRecipe={!!entry.recipeId && recipesById.has(entry.recipeId)}
-                              choices={describeEntryChoices(entry)}
-                              loggedText={describeSlotLog(dayCoverage?.get(entry.slot))}
-                              busyText={entry.slot === 'dinner' && !entry.cookedAt ? busyEveningByDay.get(key) : null}
-                              skipped={skips.inRows.has(entry.slot)}
-                              onPressEntry={pressMealRow}
-                              onToggleCookedEntry={selectionMode ? undefined : toggleMealCooked}
-                              selectionMode={selectionMode}
-                              selected={selectedIds.has(entry.id)}
-                              onSwipeSelect={enterSelectionMode}
-                              onDragStartEntry={mealDrag.startDrag}
-                              dragging={mealDrag.draggingId === entry.id}
-                              // Matches styles.card, so the swipe panel is uncovered
-                              // by the row rather than showing through it.
-                              surface={colors.bgSecondary}
-                            />
-                          </View>
-                        </React.Fragment>
+                      {dayEntries.map(entry => (
+                        // A wrapper rather than a ref on the row itself, so
+                        // what gets measured is a plain host view — the same
+                        // reason FabDropZone wraps its rows instead of
+                        // reaching into them. It carries the lifted dim too,
+                        // which is why the row only needs to know that it *is*
+                        // lifted (see MealSlotRow's `dragging`).
+                        <View
+                          key={entry.id}
+                          ref={mealDrag.registerRow(entry.id)}
+                          collapsable={false}
+                          style={mealDrag.draggingId === entry.id && styles.rowLifted}
+                        >
+                          <PlannedMealRow
+                            entry={entry}
+                            title={titleForEntry(entry, recipesById)}
+                            choices={describeEntryChoices(entry)}
+                            loggedText={describeSlotLog(dayCoverage?.get(entry.slot))}
+                            busyText={entry.slot === 'dinner' && !entry.cookedAt ? busyEveningByDay.get(key) : null}
+                            skipped={skips.inRows.has(entry.slot)}
+                            onPressEntry={pressMealRow}
+                            onToggleCookedEntry={selectionMode ? undefined : toggleMealCooked}
+                            selectionMode={selectionMode}
+                            selected={selectedIds.has(entry.id)}
+                            onSwipeSelect={enterSelectionMode}
+                            onDragStartEntry={mealDrag.startDrag}
+                            dragging={mealDrag.draggingId === entry.id}
+                          />
+                        </View>
                       ))}
                     </View>
-                  )
                 )}
               </>
             )}
@@ -1862,7 +1813,7 @@ export function MealPlanScreen() {
     // `leftovers` is not referenced in the JSX above and still belongs here:
     // the row's cooked toggle calls setCooked, which reads the fridge to
     // decide whether to ask "was that the last of it?". Left out, a container
-    // closed from the fridge card while this list stayed mounted is still live
+    // closed from the Leftovers section while this list stayed mounted is still live
     // to this closure, and the badge asks about a leftover that's already been
     // finished. Don't prune it as unused.
   }, [entries, recipesById, styles, collapsedDays, colors, fabIntentChannel, selectionMode, selectedIds, toggleSelection, enterSelectionMode, leftovers, describeEntryChoices, todayKey, previousDaysInfo, previousDaysExpanded, openDayAddToList, mealDrag, busyEveningByDay, limitLineByDay, produceLineByDay, expandedLimitDays, coverageByDay, weekSkips]);
@@ -2040,7 +1991,7 @@ export function MealPlanScreen() {
 
   /**
    * A container accepted from the suggestion sheet — the same
-   * planMeal({ leftoverId, title }) write the fridge card's plan action and its
+   * planMeal({ leftoverId, title }) write the Leftovers section's plan action and its
    * drag onto the week make, down to the captured title.
    *
    * Dinner, because that is what the sheet's nights *are*: `decidableNights`
@@ -2436,7 +2387,6 @@ export function MealPlanScreen() {
                     onNext={() => page(1)}
                     prevAccessibilityLabel="Previous week"
                     nextAccessibilityLabel="Next week"
-                    grouped
                     onMore={weekMenuActions.length > 0 ? openWeekMenu : undefined}
                     moreAccessibilityLabel="Week actions"
                   />
@@ -2516,7 +2466,6 @@ export function MealPlanScreen() {
               <MealDragCard
                 entry={drag.payload.entry}
                 title={drag.payload.title}
-                hasRecipe={drag.payload.hasRecipe}
                 channel={fabIntentChannel}
               />
             )}
@@ -3018,25 +2967,22 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     flex: 1,
     backgroundColor: colors.bg,
   },
+  // Today's tab bar has the header's own space over it, and the first heading
+  // brings its own.
   list: {
-    paddingTop: spacing.md,
+    paddingTop: 0,
   },
   section: {
-    paddingHorizontal: spacing.md,
-    paddingBottom: spacing.md,
+    paddingBottom: spacing.xs,
   },
-  // A planned day against the Stay under limits, under its header. Secondary
-  // grey while it fits, red text once the plan goes past one.
-  limitLine: {
-    color: colors.textSecondary,
-    fontSize: font.xs,
-    marginBottom: spacing.xs,
-  },
+  inset: { paddingHorizontal: spacing.md },
+  // A planned day against the Stay under limits, under its heading. Gray while
+  // it fits, red text once the plan goes past one.
+  limitLine: { ...rowMeta(colors) },
   limitLineOver: { color: colors.redText },
-  limitBlock: { marginBottom: spacing.xs },
+  limitBlock: { paddingHorizontal: spacing.md },
   limitSummary: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, alignSelf: 'flex-start' },
-  limitSummaryText: { marginBottom: 0 },
-  limitChips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xsm, marginTop: spacing.xsm },
+  limitChips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xsm, marginVertical: spacing.xsm },
   limitChip: {
     backgroundColor: colors.bgTertiary,
     borderRadius: radius.sm,
@@ -3045,65 +2991,35 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   },
   limitChipOver: { backgroundColor: flattenOverlay(colors.red + '26', colors.bg) },
   limitChipText: { color: colors.textSecondary, fontSize: font.xs },
-  limitNote: { color: colors.textSecondary, fontSize: font.xs, marginTop: spacing.xsm },
-  dayHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    paddingBottom: spacing.xs,
-  },
-  // Name, date and chevron in one group at the leading edge; the trailing
-  // edge carries the day's buttons (see dayActions) and nothing else.
-  dayHeader: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: spacing.xs,
-  },
+  limitNote: { color: colors.textSecondary, fontSize: font.xs, marginBottom: spacing.xsm },
+  // The glyphs' own box reaches past the row's edge by its spare width, so the
+  // add button ends in line with the chevrons under it.
   dayActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.md,
+    marginRight: -10,
   },
-  dayAdd: {
+  dayAction: {
+    width: interaction.minTouchTarget,
+    height: lineHeight.heading,
     alignItems: 'center',
     justifyContent: 'center',
   },
   previousHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.xs,
-    paddingBottom: spacing.sm,
+    gap: spacing.sm,
+    minHeight: interaction.minTouchTarget,
+    paddingHorizontal: spacing.md,
+    // Room over the words for the drop highlight's labels, as a heading has.
+    paddingTop: spacing.md,
   },
-  previousRule: {
-    flex: 1,
-    height: border.hairline,
-    backgroundColor: colors.separator,
-    marginLeft: spacing.xs,
-  },
-  dayName: { ...fieldLabel(colors) },
-  dayNameToday: {
-    color: colors.accent,
-  },
-  dayCount: {
-    color: colors.textTertiary,
-    fontSize: font.xs,
-  },
-  dayDate: {
-    color: colors.textTertiary,
-    fontSize: font.xs,
-  },
-  card: { ...rowRun(spacing.md) },
-  sep: {
-    height: border.hairline,
-    backgroundColor: colors.separator,
-    marginLeft: spacing.md + 32 + spacing.md,
-  },
+  previousLabel: { ...rowMeta(colors), fontWeight: fontWeight.semibold },
+  previousCount: { ...rowMeta(colors), flex: 1 },
   emptyWeekHint: {
-    color: colors.textTertiary,
-    fontSize: font.sm,
+    ...rowMeta(colors),
     marginHorizontal: spacing.md,
-    marginBottom: spacing.sm,
+    marginTop: spacing.md,
   },
   // Above the list and above the add button (zIndex 20), so nothing the
   // dragged container passes over is drawn on top of it.
@@ -3112,22 +3028,16 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     zIndex: 30,
   },
   // The row a drag is carrying, left behind on the week until it lands. Same
-  // dim the fridge card's own lifted row uses.
+  // dim a lifted leftover's own row uses.
   rowLifted: {
     opacity: 0.4,
   },
-  // Inset to match the fridge card's own margins, so the copy starts exactly
-  // over the row it was lifted from. The day cards carry the same
-  // marginHorizontal, so one inset serves both things that can be lifted.
+  // A little in from the screen's edges, so its corners and shadow show. Each
+  // card's own padding makes that up, so its words start over the row's.
   dragCard: {
     position: 'absolute',
-    left: spacing.md,
-    right: spacing.md,
+    left: spacing.xs,
+    right: spacing.xs,
   },
-  // The nav card has no vertical padding of its own; this is the gap to the
-  // hint or first day under it, which carry no top margin of their own.
-  weekNav: {
-    marginBottom: spacing.md,
-  },
-
+  weekNav: { marginTop: spacing.sm },
 });

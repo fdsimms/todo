@@ -36,8 +36,8 @@ import { NutrientDayChart } from '../components/NutrientDayChart';
 import { bestStreakOf, isStreakAtRecord } from '../utils/streakRecord';
 import { rankStreaks } from '../utils/streakLeaderboard';
 import { useColors } from '../theme/ThemeContext';
-import { spacing, font, fontWeight, radius, animation, interaction, type Colors } from '../theme';
-import { sectionHead } from '../theme/textStyles';
+import { spacing, font, fontWeight, iconSize, radius, animation, interaction, type Colors } from '../theme';
+import { rowMeta, rowTitle, sectionHead } from '../theme/textStyles';
 import { useTextScale } from '../hooks/useTextScale';
 import { ChartGuides, BAR_GUIDE_GAP, useGuideGutter } from '../components/ChartGuides';
 import { countStripScale } from '../utils/stripScale';
@@ -119,7 +119,7 @@ import { useListScrollToTop } from '../hooks/useListScrollToTop';
 import { ScrollToTopButton } from '../components/ScrollToTopButton';
 import { ProgressBar } from '../components/ProgressBar';
 import { AnimatedBarFill } from '../components/AnimatedBarFill';
-import { WorkoutMusclesCard, WorkoutRecordsCard, WorkoutWeeksCard } from '../components/WorkoutStatsCards';
+import { WorkoutMusclesCard, RecentRecordRows, WorkoutWeeksCard } from '../components/WorkoutStatsCards';
 import { FrankiStudyCard } from '../components/FrankiStudyCard';
 import { useFrankiStore } from '../store/useFrankiStore';
 import { frankiWeek } from '../utils/frankiStudy';
@@ -750,37 +750,39 @@ export function StatsScreen() {
               <Text style={styles.sectionTitle}>Tasks completed by hour</Text>
               <View style={styles.card}>
                 <View style={styles.hourPlot}>
-                  {/* One line per count, drawn before the bars so they sit on top. */}
-                  <ChartGuides
-                    height={HOUR_BAR_HEIGHT}
-                    gutter={hourGutter}
-                    guides={hourScale.levels.map(level => ({
-                      fraction: level / hourScale.top,
-                      label: String(level),
-                    }))}
-                  />
-                  <View style={[styles.hourChartInner, { paddingLeft: hourGutter }]}>
-                    {hourBars.map(({ hour, count, segment }) => (
-                      <View key={hour} style={styles.hourCol}>
-                        <View style={styles.hourTrack}>
-                          <Animated.View
-                            style={[
-                              styles.hourBar,
-                              {
-                                height: chartProgress.interpolate({
-                                  inputRange: [0, 1],
-                                  outputRange: [
-                                    0,
-                                    Math.max(2, (count / hourScale.top) * HOUR_BAR_HEIGHT - (count > 0 ? BAR_GUIDE_GAP : 0)),
-                                  ],
-                                }),
-                                backgroundColor: count > 0 ? segmentColors[segment] : colors.bgQuaternary,
-                              },
-                            ]}
-                          />
+                  <View>
+                    {/* One line per count, drawn before the bars so they sit on top. */}
+                    <ChartGuides
+                      height={HOUR_BAR_HEIGHT}
+                      gutter={hourGutter}
+                      guides={hourScale.levels.map(level => ({
+                        fraction: level / hourScale.top,
+                        label: String(level),
+                      }))}
+                    />
+                    <View style={[styles.hourChartInner, { paddingLeft: hourGutter }]}>
+                      {hourBars.map(({ hour, count, segment }) => (
+                        <View key={hour} style={styles.hourCol}>
+                          <View style={styles.hourTrack}>
+                            <Animated.View
+                              style={[
+                                styles.hourBar,
+                                {
+                                  height: chartProgress.interpolate({
+                                    inputRange: [0, 1],
+                                    outputRange: [
+                                      0,
+                                      Math.max(2, (count / hourScale.top) * HOUR_BAR_HEIGHT - (count > 0 ? BAR_GUIDE_GAP : 0)),
+                                    ],
+                                  }),
+                                  backgroundColor: count > 0 ? segmentColors[segment] : colors.bgQuaternary,
+                                },
+                              ]}
+                            />
+                          </View>
                         </View>
-                      </View>
-                    ))}
+                      ))}
+                    </View>
                   </View>
                 </View>
                 <View style={[styles.hourLabelRow, { paddingLeft: spacing.sm + hourGutter }]}>
@@ -795,7 +797,7 @@ export function StatsScreen() {
                     ))}
                 </View>
                 {rhythmHeadline && (
-                  <View style={[styles.row, styles.rowTopBorder]}>
+                  <View style={styles.chartNote}>
                     <Text style={styles.rowText}>{rhythmHeadline}</Text>
                   </View>
                 )}
@@ -809,30 +811,28 @@ export function StatsScreen() {
             <StaggerIn index={3}>
             <View style={styles.section}>
               <Text style={styles.sectionTitle}>Marked one time, done another</Text>
-              <View style={styles.card}>
-                {/* Title over the pill rather than beside it: the pill
-                    claimed its width first and the title got what was left. */}
-                {mismatches.map((m, i) => (
-                  <View key={m.key} style={[styles.mismatchRow, i < mismatches.length - 1 && styles.rowBorder]}>
-                    <View style={styles.mismatchMain}>
-                      <Text style={styles.instanceTitle} numberOfLines={1}>{m.title}</Text>
-                      <Text style={styles.instanceMeta}>{m.reason}</Text>
-                    </View>
-                    <PressableScale
-                      style={[styles.segmentFix, { backgroundColor: segmentColors[m.observed] + '33' }]}
-                      onPress={() => applyMismatch(m)}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Move ${m.title} to ${m.observed}`}
-                      accessibilityHint={`Currently marked ${m.declared}`}
-                    >
-                      <Ionicons name="arrow-forward" size={12} color={segmentColors[m.observed]} />
-                      <Text style={[styles.segmentFixText, { color: segmentColors[m.observed] }]}>
-                        {capitalize(m.observed)}
-                      </Text>
-                    </PressableScale>
+              {/* Title over the pill rather than beside it: the pill
+                  claimed its width first and the title got what was left. */}
+              {mismatches.map((m, i) => (
+                <View key={m.key} style={[styles.mismatchRow, i < mismatches.length - 1 && styles.rowBorder]}>
+                  <View style={styles.mismatchMain}>
+                    <Text style={styles.instanceTitle} numberOfLines={1}>{m.title}</Text>
+                    <Text style={styles.instanceMeta}>{m.reason}</Text>
                   </View>
-                ))}
-              </View>
+                  <PressableScale
+                    style={[styles.segmentFix, { backgroundColor: segmentColors[m.observed] + '33' }]}
+                    onPress={() => applyMismatch(m)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Move ${m.title} to ${m.observed}`}
+                    accessibilityHint={`Currently marked ${m.declared}`}
+                  >
+                    <Ionicons name="arrow-forward" size={12} color={segmentColors[m.observed]} />
+                    <Text style={[styles.segmentFixText, { color: segmentColors[m.observed] }]}>
+                      {capitalize(m.observed)}
+                    </Text>
+                  </PressableScale>
+                </View>
+              ))}
             </View>
             </StaggerIn>
           )}
@@ -842,15 +842,13 @@ export function StatsScreen() {
             <StaggerIn index={4}>
             <View style={styles.section}>
               <Text style={styles.sectionTitle}>On time</Text>
-              <View style={styles.card}>
-                <View style={styles.row}>
-                  <Text style={styles.rowText}>
-                    {onTime.onTime}/{onTime.total} completed by their deadline
-                  </Text>
-                  <Text style={[styles.badgeText, { color: onTime.rate >= 0.8 ? colors.greenText : onTime.rate >= 0.5 ? colors.orangeText : colors.redText }]}>
-                    {Math.round(onTime.rate * 100)}%
-                  </Text>
-                </View>
+              <View style={styles.row}>
+                <Text style={styles.rowText}>
+                  {onTime.onTime}/{onTime.total} completed by their deadline
+                </Text>
+                <Text style={[styles.badgeText, { color: onTime.rate >= 0.8 ? colors.greenText : onTime.rate >= 0.5 ? colors.orangeText : colors.redText }]}>
+                  {Math.round(onTime.rate * 100)}%
+                </Text>
               </View>
             </View>
             </StaggerIn>
@@ -863,10 +861,8 @@ export function StatsScreen() {
             <StaggerIn index={4}>
             <View style={styles.section}>
               <Text style={styles.sectionTitle}>Estimates against the clock</Text>
-              <View style={styles.card}>
-                <View style={styles.row}>
-                  <Text style={styles.rowText}>{calibrationLine}</Text>
-                </View>
+              <View style={styles.row}>
+                <Text style={styles.rowText}>{calibrationLine}</Text>
               </View>
             </View>
             </StaggerIn>
@@ -877,39 +873,37 @@ export function StatsScreen() {
             <StaggerIn index={5}>
             <View style={styles.section}>
               <Text style={styles.sectionTitle}>Streak leaderboard</Text>
-              <View style={styles.card}>
-                {streaks.map((t, i) => (
-                  <TouchableOpacity
-                    key={t.id}
-                    style={[styles.row, i < streaks.length - 1 && styles.rowBorder]}
-                    activeOpacity={interaction.activeOpacity}
-                    onPress={() => { haptics.tap(); setOpenTask(t); }}
-                    accessibilityRole="button"
-                    accessibilityLabel={`${t.title}, streak ${liveStreakCount(t, tasks)}. Open task`}
-                  >
-                    <Text style={styles.rank}>#{i + 1}</Text>
-                    <Text style={styles.rowText} numberOfLines={1}>{t.title}</Text>
-                    {/* Only where there is a longer run to compare against.
-                        A task whose current streak is its best says nothing
-                        extra, since "best 12" beside "12" is the same fact
-                        twice — the flame's own state already carries that. */}
-                    {bestStreakOf(t) > liveStreakCount(t, tasks) && (
-                      <Text style={styles.streakBest}>best {bestStreakOf(t)}</Text>
-                    )}
-                    <View style={styles.badge}>
-                      <Ionicons
-                        name="flame"
-                        size={13}
-                        color={isStreakAtRecord({ ...t, streakCount: liveStreakCount(t, tasks) }) ? colors.red : colors.orangeText}
-                      />
-                      <Text style={[styles.badgeText, { color: isStreakAtRecord({ ...t, streakCount: liveStreakCount(t, tasks) }) ? colors.redText : colors.orangeText }]}>
-                        {liveStreakCount(t, tasks)}
-                      </Text>
-                    </View>
-                    <Ionicons name="chevron-forward" size={14} color={colors.textTertiary} />
-                  </TouchableOpacity>
-                ))}
-              </View>
+              {streaks.map((t, i) => (
+                <TouchableOpacity
+                  key={t.id}
+                  style={[styles.row, i < streaks.length - 1 && styles.rowBorder]}
+                  activeOpacity={interaction.activeOpacity}
+                  onPress={() => { haptics.tap(); setOpenTask(t); }}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${t.title}, streak ${liveStreakCount(t, tasks)}. Open task`}
+                >
+                  <Text style={styles.rank}>#{i + 1}</Text>
+                  <Text style={styles.rowName} numberOfLines={1}>{t.title}</Text>
+                  {/* Only where there is a longer run to compare against.
+                      A task whose current streak is its best says nothing
+                      extra, since "best 12" beside "12" is the same fact
+                      twice — the flame's own state already carries that. */}
+                  {bestStreakOf(t) > liveStreakCount(t, tasks) && (
+                    <Text style={styles.streakBest}>best {bestStreakOf(t)}</Text>
+                  )}
+                  <View style={styles.badge}>
+                    <Ionicons
+                      name="flame"
+                      size={13}
+                      color={isStreakAtRecord({ ...t, streakCount: liveStreakCount(t, tasks) }) ? colors.red : colors.orangeText}
+                    />
+                    <Text style={[styles.badgeText, { color: isStreakAtRecord({ ...t, streakCount: liveStreakCount(t, tasks) }) ? colors.redText : colors.orangeText }]}>
+                      {liveStreakCount(t, tasks)}
+                    </Text>
+                  </View>
+                  <Ionicons name="chevron-forward" size={iconSize.sm} color={colors.textTertiary} />
+                </TouchableOpacity>
+              ))}
             </View>
             </StaggerIn>
           )}
@@ -919,38 +913,36 @@ export function StatsScreen() {
             <StaggerIn index={6}>
             <View style={styles.section}>
               <Text style={styles.sectionTitle}>Habit completion (last 30 days)</Text>
-              <View style={styles.card}>
-                {habits.map(({ key, title, count, expected, rate }, i) => (
-                  <TouchableOpacity
-                    key={key}
-                    style={[styles.habitRow, i < habits.length - 1 && styles.rowBorder]}
-                    activeOpacity={interaction.activeOpacity}
-                    onPress={() => openTaskByKey(key)}
-                    accessibilityRole="button"
-                    accessibilityLabel={`${title}, ${count} of ${expected}. Open task`}
-                  >
-                    <View style={styles.habitTop}>
-                      <Text style={styles.rowText} numberOfLines={1}>{title}</Text>
-                      <Text style={styles.habitCount}>{count}/{expected}</Text>
-                      <Ionicons name="chevron-forward" size={14} color={colors.textTertiary} />
-                    </View>
-                    <View style={styles.track}>
-                      <AnimatedBarFill
-                        percent={Math.round(rate * 100)}
-                        style={[
-                          styles.fill,
-                          {
-                            backgroundColor:
-                              rate >= 0.8 ? colors.green :
-                              rate >= 0.5 ? colors.orange : colors.red,
-                          },
-                        ]}
-                      />
-                    </View>
-                    <Text style={styles.pct}>{Math.round(rate * 100)}%</Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
+              {habits.map(({ key, title, count, expected, rate }, i) => (
+                <TouchableOpacity
+                  key={key}
+                  style={[styles.habitRow, i < habits.length - 1 && styles.rowBorder]}
+                  activeOpacity={interaction.activeOpacity}
+                  onPress={() => openTaskByKey(key)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${title}, ${count} of ${expected}. Open task`}
+                >
+                  <View style={styles.habitTop}>
+                    <Text style={styles.rowName} numberOfLines={1}>{title}</Text>
+                    <Text style={styles.habitCount}>{count}/{expected}</Text>
+                    <Ionicons name="chevron-forward" size={iconSize.sm} color={colors.textTertiary} />
+                  </View>
+                  <View style={styles.track}>
+                    <AnimatedBarFill
+                      percent={Math.round(rate * 100)}
+                      style={[
+                        styles.fill,
+                        {
+                          backgroundColor:
+                            rate >= 0.8 ? colors.green :
+                            rate >= 0.5 ? colors.orange : colors.red,
+                        },
+                      ]}
+                    />
+                  </View>
+                  <Text style={styles.pct}>{Math.round(rate * 100)}%</Text>
+                </TouchableOpacity>
+              ))}
             </View>
             </StaggerIn>
           )}
@@ -960,30 +952,28 @@ export function StatsScreen() {
             <StaggerIn index={7}>
             <View style={styles.section}>
               <Text style={styles.sectionTitle}>Repeated tasks</Text>
-              <View style={styles.card}>
-                {repeated.map((g, i) => (
-                  <TouchableOpacity
-                    key={g.key}
-                    style={[styles.row, i < repeated.length - 1 && styles.rowBorder]}
-                    activeOpacity={interaction.activeOpacity}
-                    onPress={() => openTaskByKey(g.key)}
-                    accessibilityRole="button"
-                    accessibilityLabel={`${g.title}, done ${g.count} times. Open task`}
-                  >
-                    <View style={styles.instanceMain}>
-                      <Text style={styles.instanceTitle} numberOfLines={1}>{g.title}</Text>
-                      <Text style={styles.instanceMeta}>
-                        Last done {format(new Date(g.lastCompletedAt), 'MMM d')}
-                      </Text>
-                    </View>
-                    <View style={styles.badge}>
-                      <Ionicons name="repeat" size={13} color={colors.accent} />
-                      <Text style={[styles.badgeText, { color: colors.accent }]}>{g.count}</Text>
-                    </View>
-                    <Ionicons name="chevron-forward" size={14} color={colors.textTertiary} />
-                  </TouchableOpacity>
-                ))}
-              </View>
+              {repeated.map((g, i) => (
+                <TouchableOpacity
+                  key={g.key}
+                  style={[styles.row, i < repeated.length - 1 && styles.rowBorder]}
+                  activeOpacity={interaction.activeOpacity}
+                  onPress={() => openTaskByKey(g.key)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${g.title}, done ${g.count} times. Open task`}
+                >
+                  <View style={styles.instanceMain}>
+                    <Text style={styles.instanceTitle} numberOfLines={1}>{g.title}</Text>
+                    <Text style={styles.instanceMeta}>
+                      Last done {format(new Date(g.lastCompletedAt), 'MMM d')}
+                    </Text>
+                  </View>
+                  <View style={styles.badge}>
+                    <Ionicons name="repeat" size={13} color={colors.accent} />
+                    <Text style={[styles.badgeText, { color: colors.accent }]}>{g.count}</Text>
+                  </View>
+                  <Ionicons name="chevron-forward" size={iconSize.sm} color={colors.textTertiary} />
+                </TouchableOpacity>
+              ))}
             </View>
             </StaggerIn>
           )}
@@ -993,30 +983,28 @@ export function StatsScreen() {
             <StaggerIn index={8}>
             <View style={styles.section}>
               <Text style={styles.sectionTitle}>Most missed</Text>
-              <View style={styles.card}>
-                {missed.map((g, i) => (
-                  <TouchableOpacity
-                    key={g.key}
-                    style={[styles.row, i < missed.length - 1 && styles.rowBorder]}
-                    activeOpacity={interaction.activeOpacity}
-                    onPress={() => openTaskByKey(g.key)}
-                    accessibilityRole="button"
-                    accessibilityLabel={`${g.title}, missed ${g.count} times. Open task`}
-                  >
-                    <View style={styles.instanceMain}>
-                      <Text style={styles.instanceTitle} numberOfLines={1}>{g.title}</Text>
-                      <Text style={styles.instanceMeta}>
-                        Last missed {format(new Date(g.lastMissedAt), 'MMM d')}
-                      </Text>
-                    </View>
-                    <View style={styles.badge}>
-                      <Ionicons name="close-circle" size={13} color={colors.red} />
-                      <Text style={[styles.badgeText, { color: colors.redText }]}>{g.count}</Text>
-                    </View>
-                    <Ionicons name="chevron-forward" size={14} color={colors.textTertiary} />
-                  </TouchableOpacity>
-                ))}
-              </View>
+              {missed.map((g, i) => (
+                <TouchableOpacity
+                  key={g.key}
+                  style={[styles.row, i < missed.length - 1 && styles.rowBorder]}
+                  activeOpacity={interaction.activeOpacity}
+                  onPress={() => openTaskByKey(g.key)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${g.title}, missed ${g.count} times. Open task`}
+                >
+                  <View style={styles.instanceMain}>
+                    <Text style={styles.instanceTitle} numberOfLines={1}>{g.title}</Text>
+                    <Text style={styles.instanceMeta}>
+                      Last missed {format(new Date(g.lastMissedAt), 'MMM d')}
+                    </Text>
+                  </View>
+                  <View style={styles.badge}>
+                    <Ionicons name="close-circle" size={13} color={colors.red} />
+                    <Text style={[styles.badgeText, { color: colors.redText }]}>{g.count}</Text>
+                  </View>
+                  <Ionicons name="chevron-forward" size={iconSize.sm} color={colors.textTertiary} />
+                </TouchableOpacity>
+              ))}
             </View>
             </StaggerIn>
           )}
@@ -1076,39 +1064,37 @@ export function StatsScreen() {
             <StaggerIn index={focusStagger + 1}>
             <View style={styles.section}>
               <Text style={styles.sectionTitle}>Focus sessions (last 30 days)</Text>
-              <View style={styles.card}>
-                <View style={[styles.row, styles.rowBorder]}>
-                  <Text style={styles.rowText}>
-                    {focusTotals.sessions === 1 ? '1 session' : `${focusTotals.sessions} sessions`}
-                  </Text>
-                  <Text style={[styles.badgeText, { color: colors.accent }]}>
-                    {formatDuration(focusTotals.workedMinutes)}
-                  </Text>
-                </View>
-                <View style={[styles.row, styles.rowBorder]}>
-                  <Text style={styles.rowText}>Average session</Text>
-                  <Text style={styles.badgeText}>{formatDuration(focusTotals.averageSessionMinutes)}</Text>
-                </View>
-                <View style={[styles.row, focusRatio !== null && styles.rowBorder]}>
-                  <Text style={styles.rowText}>Longest session</Text>
-                  <Text style={styles.badgeText}>{formatDuration(focusTotals.longestSessionMinutes)}</Text>
-                </View>
-                {focusRatio !== null && (
-                  <View style={[styles.row, focusBreaks.total > 0 && styles.rowBorder]}>
-                    <Text style={styles.rowText}>
-                      Work stretches run {Math.round(focusRatio.ratio * 100)}% of their planned length
-                    </Text>
-                  </View>
-                )}
-                {focusBreaks.total > 0 && (
-                  <View style={styles.row}>
-                    <Text style={styles.rowText}>Breaks taken</Text>
-                    <Text style={styles.badgeText}>
-                      {focusBreaks.taken}/{focusBreaks.total}
-                    </Text>
-                  </View>
-                )}
+              <View style={[styles.row, styles.rowBorder]}>
+                <Text style={styles.rowText}>
+                  {focusTotals.sessions === 1 ? '1 session' : `${focusTotals.sessions} sessions`}
+                </Text>
+                <Text style={[styles.badgeText, { color: colors.accent }]}>
+                  {formatDuration(focusTotals.workedMinutes)}
+                </Text>
               </View>
+              <View style={[styles.row, styles.rowBorder]}>
+                <Text style={styles.rowText}>Average session</Text>
+                <Text style={styles.badgeText}>{formatDuration(focusTotals.averageSessionMinutes)}</Text>
+              </View>
+              <View style={[styles.row, focusRatio !== null && styles.rowBorder]}>
+                <Text style={styles.rowText}>Longest session</Text>
+                <Text style={styles.badgeText}>{formatDuration(focusTotals.longestSessionMinutes)}</Text>
+              </View>
+              {focusRatio !== null && (
+                <View style={[styles.row, focusBreaks.total > 0 && styles.rowBorder]}>
+                  <Text style={styles.rowText}>
+                    Work stretches run {Math.round(focusRatio.ratio * 100)}% of their planned length
+                  </Text>
+                </View>
+              )}
+              {focusBreaks.total > 0 && (
+                <View style={styles.row}>
+                  <Text style={styles.rowText}>Breaks taken</Text>
+                  <Text style={styles.badgeText}>
+                    {focusBreaks.taken}/{focusBreaks.total}
+                  </Text>
+                </View>
+              )}
             </View>
             </StaggerIn>
           )}
@@ -1125,32 +1111,30 @@ export function StatsScreen() {
             <StaggerIn index={cookingStagger}>
             <View style={styles.section}>
               <Text style={styles.sectionTitle}>Cooking (last {COOKING_DAYS} days)</Text>
-              <View style={styles.card}>
-                {cookingCounts.planned > 0 && (
-                  <View style={[styles.row, (cookingCounts.daysCooked > 0 || fridgeLines.length > 0) && styles.rowBorder]}>
-                    <Text style={styles.rowText}>Planned meals cooked</Text>
-                    <Text style={styles.cookValue}>
-                      {cookingCounts.plannedCooked} of {cookingCounts.planned}
-                    </Text>
+              {cookingCounts.planned > 0 && (
+                <View style={[styles.row, (cookingCounts.daysCooked > 0 || fridgeLines.length > 0) && styles.rowBorder]}>
+                  <Text style={styles.rowText}>Planned meals cooked</Text>
+                  <Text style={styles.cookValue}>
+                    {cookingCounts.plannedCooked} of {cookingCounts.planned}
+                  </Text>
+                </View>
+              )}
+              {cookingCounts.daysCooked > 0 && (
+                <View style={[styles.row, fridgeLines.length > 0 && styles.rowBorder]}>
+                  <Text style={styles.rowText}>Days you cooked</Text>
+                  <Text style={styles.cookValue}>
+                    {cookingCounts.daysCooked} of {cookingCounts.days}
+                  </Text>
+                </View>
+              )}
+              {fridgeLines.length > 0 && (
+                <View style={styles.row}>
+                  <Text style={styles.rowText}>Leftovers</Text>
+                  <View style={styles.cookValues}>
+                    <FactLines style={styles.cookValue} facts={fridgeLines} />
                   </View>
-                )}
-                {cookingCounts.daysCooked > 0 && (
-                  <View style={[styles.row, fridgeLines.length > 0 && styles.rowBorder]}>
-                    <Text style={styles.rowText}>Days you cooked</Text>
-                    <Text style={styles.cookValue}>
-                      {cookingCounts.daysCooked} of {cookingCounts.days}
-                    </Text>
-                  </View>
-                )}
-                {fridgeLines.length > 0 && (
-                  <View style={styles.row}>
-                    <Text style={styles.rowText}>Leftovers</Text>
-                    <View style={styles.cookValues}>
-                      <FactLines style={styles.cookValue} facts={fridgeLines} />
-                    </View>
-                  </View>
-                )}
-              </View>
+                </View>
+              )}
             </View>
             </StaggerIn>
           )}
@@ -1165,35 +1149,33 @@ export function StatsScreen() {
             <StaggerIn index={cookingStagger + 1}>
             <View style={styles.section}>
               <Text style={styles.sectionTitle}>Most cooked (all time)</Text>
-              <View style={styles.card}>
-                {mostCooked.map((r, i) => {
-                  const meta = factLines([
-                    r.lastCookedAt ? `Last cooked ${format(new Date(r.lastCookedAt), 'MMM d')}` : null,
-                    r.avgMinutes !== null ? `Avg ${formatDuration(r.avgMinutes)}` : null,
-                  ]);
-                  return (
-                    <TouchableOpacity
-                      key={r.id}
-                      style={[styles.row, i < mostCooked.length - 1 && styles.rowBorder]}
-                      activeOpacity={interaction.activeOpacity}
-                      onPress={() => openRecipe(r.id)}
-                      accessibilityRole="button"
-                      accessibilityLabel={`${r.name}, cooked ${r.count} times. Open recipe`}
-                    >
-                      <Text style={styles.rank}>#{i + 1}</Text>
-                      <View style={styles.instanceMain}>
-                        <Text style={styles.instanceTitle} numberOfLines={1}>{r.name}</Text>
-                        <FactRow style={styles.instanceMeta} facts={meta} />
-                      </View>
-                      <View style={styles.badge}>
-                        <Ionicons name="restaurant" size={13} color={colors.accent} />
-                        <Text style={[styles.badgeText, { color: colors.accent }]}>{r.count}</Text>
-                      </View>
-                      <Ionicons name="chevron-forward" size={14} color={colors.textTertiary} />
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
+              {mostCooked.map((r, i) => {
+                const meta = factLines([
+                  r.lastCookedAt ? `Last cooked ${format(new Date(r.lastCookedAt), 'MMM d')}` : null,
+                  r.avgMinutes !== null ? `Avg ${formatDuration(r.avgMinutes)}` : null,
+                ]);
+                return (
+                  <TouchableOpacity
+                    key={r.id}
+                    style={[styles.row, i < mostCooked.length - 1 && styles.rowBorder]}
+                    activeOpacity={interaction.activeOpacity}
+                    onPress={() => openRecipe(r.id)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${r.name}, cooked ${r.count} times. Open recipe`}
+                  >
+                    <Text style={styles.rank}>#{i + 1}</Text>
+                    <View style={styles.instanceMain}>
+                      <Text style={styles.instanceTitle} numberOfLines={1}>{r.name}</Text>
+                      <FactRow style={styles.instanceMeta} facts={meta} />
+                    </View>
+                    <View style={styles.badge}>
+                      <Ionicons name="restaurant" size={13} color={colors.accent} />
+                      <Text style={[styles.badgeText, { color: colors.accent }]}>{r.count}</Text>
+                    </View>
+                    <Ionicons name="chevron-forward" size={iconSize.sm} color={colors.textTertiary} />
+                  </TouchableOpacity>
+                );
+              })}
             </View>
             </StaggerIn>
           )}
@@ -1224,107 +1206,105 @@ export function StatsScreen() {
                   label="Eating range"
                 />
               </View>
-              <View style={styles.card}>
-                <View
-                  style={[
-                    styles.row,
-                    (eating.counts.daysComplete < eating.counts.daysLogged || eating.averages.length > 0)
-                      && styles.rowBorder,
-                  ]}
-                >
-                  <Text style={styles.rowText}>Days you logged</Text>
+              <View
+                style={[
+                  styles.row,
+                  (eating.counts.daysComplete < eating.counts.daysLogged || eating.averages.length > 0)
+                    && styles.rowBorder,
+                ]}
+              >
+                <Text style={styles.rowText}>Days you logged</Text>
+                <Text style={styles.cookValue}>
+                  {eating.counts.daysLogged} of {eating.counts.days}
+                </Text>
+              </View>
+              {/* Named rather than quietly filtered out of the averages: this
+                  is how the card says what its figures are built on. */}
+              {eating.counts.daysComplete < eating.counts.daysLogged && (
+                <View style={[styles.row, eating.averages.length > 0 && styles.rowBorder]}>
+                  <Text style={styles.rowText}>Logged past one meal</Text>
                   <Text style={styles.cookValue}>
-                    {eating.counts.daysLogged} of {eating.counts.days}
+                    {eating.counts.daysComplete} of {eating.counts.daysLogged}
                   </Text>
                 </View>
-                {/* Named rather than quietly filtered out of the averages: this
-                    is how the card says what its figures are built on. */}
-                {eating.counts.daysComplete < eating.counts.daysLogged && (
-                  <View style={[styles.row, eating.averages.length > 0 && styles.rowBorder]}>
-                    <Text style={styles.rowText}>Logged past one meal</Text>
-                    <Text style={styles.cookValue}>
-                      {eating.counts.daysComplete} of {eating.counts.daysLogged}
-                    </Text>
-                  </View>
-                )}
-                {eating.averages.map((row, i) => (
-                  <View
-                    key={row.key}
-                    style={[styles.row, (i < eating.averages.length - 1 || eating.processing !== null || eating.produce !== null) && styles.rowBorder]}
-                  >
-                    <View style={styles.instanceMain}>
-                      <Text style={styles.rowText}>{NUTRIENT_LABEL[row.key].label} a day</Text>
-                      {/* Against the days the averages are drawn from,
-                          which stop at yesterday, not every complete day. */}
-                      {row.days < eating.counts.daysAveraged && (
-                        <Text style={styles.instanceMeta}>
-                          across {row.days} {row.days === 1 ? 'day' : 'days'} that stated it
-                        </Text>
-                      )}
-                      {eating.limitDays.has(row.key) && (
-                        <Text style={styles.instanceMeta}>
-                          {`Within the ${nutritionTargets[row.key]!.toLocaleString()}${NUTRIENT_LABEL[row.key].unit === 'cal' ? ' cal' : NUTRIENT_LABEL[row.key].unit} limit on ${eating.limitDays.get(row.key)!.within} of ${eating.limitDays.get(row.key)!.days} ${eating.limitDays.get(row.key)!.days === 1 ? 'day' : 'days'}`}
-                        </Text>
-                      )}
-                    </View>
-                    <Text style={styles.cookValue}>
-                      {Math.round(row.average).toLocaleString()}
-                      {NUTRIENT_LABEL[row.key].unit === 'cal' ? ' cal' : NUTRIENT_LABEL[row.key].unit}
-                    </Text>
-                  </View>
-                ))}
-                {/* A share of the classified calories, with what it was built
-                    on beside it: a share without its coverage says too much. */}
-                {eating.processing !== null && (
-                  <View style={[styles.row, eating.produce !== null && styles.rowBorder]}>
-                    <View style={styles.instanceMain}>
-                      <Text style={styles.rowText}>Ultra-processed calories</Text>
+              )}
+              {eating.averages.map((row, i) => (
+                <View
+                  key={row.key}
+                  style={[styles.row, (i < eating.averages.length - 1 || eating.processing !== null || eating.produce !== null) && styles.rowBorder]}
+                >
+                  <View style={styles.instanceMain}>
+                    <Text style={styles.rowText}>{NUTRIENT_LABEL[row.key].label} a day</Text>
+                    {/* Against the days the averages are drawn from,
+                        which stop at yesterday, not every complete day. */}
+                    {row.days < eating.counts.daysAveraged && (
                       <Text style={styles.instanceMeta}>
-                        {`NOVA group 4. ${describeProcessingCoverage(eating.processing)}`}
+                        across {row.days} {row.days === 1 ? 'day' : 'days'} that stated it
+                      </Text>
+                    )}
+                    {eating.limitDays.has(row.key) && (
+                      <Text style={styles.instanceMeta}>
+                        {`Within the ${nutritionTargets[row.key]!.toLocaleString()}${NUTRIENT_LABEL[row.key].unit === 'cal' ? ' cal' : NUTRIENT_LABEL[row.key].unit} limit on ${eating.limitDays.get(row.key)!.within} of ${eating.limitDays.get(row.key)!.days} ${eating.limitDays.get(row.key)!.days === 1 ? 'day' : 'days'}`}
+                      </Text>
+                    )}
+                  </View>
+                  <Text style={styles.cookValue}>
+                    {Math.round(row.average).toLocaleString()}
+                    {NUTRIENT_LABEL[row.key].unit === 'cal' ? ' cal' : NUTRIENT_LABEL[row.key].unit}
+                  </Text>
+                </View>
+              ))}
+              {/* A share of the classified calories, with what it was built
+                  on beside it: a share without its coverage says too much. */}
+              {eating.processing !== null && (
+                <View style={[styles.row, eating.produce !== null && styles.rowBorder]}>
+                  <View style={styles.instanceMain}>
+                    <Text style={styles.rowText}>Ultra-processed calories</Text>
+                    <Text style={styles.instanceMeta}>
+                      {`NOVA group 4. ${describeProcessingCoverage(eating.processing)}`}
+                    </Text>
+                  </View>
+                  <Text style={styles.cookValue}>{formatShare(eating.processing.ultraProcessedShare)}</Text>
+                </View>
+              )}
+              {/* Counts, never a score, and an estimate from food names and
+                  weights (`produceServings.ts`), so the rows say so. */}
+              {eating.produce !== null && (
+                <>
+                  <View style={[styles.row, styles.rowBorder]}>
+                    <View style={styles.instanceMain}>
+                      <Text style={styles.rowText}>Vegetables a day</Text>
+                      <Text style={styles.instanceMeta}>
+                        {`Servings of 80 g, across ${eating.produce.days} ${eating.produce.days === 1 ? 'day' : 'days'}`
+                          + (eating.produce.daysLeftOut > 0
+                            ? `. ${eating.produce.daysLeftOut} ${eating.produce.daysLeftOut === 1 ? 'day was' : 'days were'} left out because some entries could not be measured.`
+                            : '')}
                       </Text>
                     </View>
-                    <Text style={styles.cookValue}>{formatShare(eating.processing.ultraProcessedShare)}</Text>
+                    <Text style={styles.cookValue}>{`about ${formatServings(eating.produce.vegetable)}`}</Text>
                   </View>
-                )}
-                {/* Counts, never a score, and an estimate from food names and
-                    weights (`produceServings.ts`), so the rows say so. */}
-                {eating.produce !== null && (
-                  <>
-                    <View style={[styles.row, styles.rowBorder]}>
-                      <View style={styles.instanceMain}>
-                        <Text style={styles.rowText}>Vegetables a day</Text>
-                        <Text style={styles.instanceMeta}>
-                          {`Servings of 80 g, across ${eating.produce.days} ${eating.produce.days === 1 ? 'day' : 'days'}`
-                            + (eating.produce.daysLeftOut > 0
-                              ? `. ${eating.produce.daysLeftOut} ${eating.produce.daysLeftOut === 1 ? 'day was' : 'days were'} left out because some entries could not be measured.`
-                              : '')}
-                        </Text>
-                      </View>
-                      <Text style={styles.cookValue}>{`about ${formatServings(eating.produce.vegetable)}`}</Text>
+                  <View style={[styles.row, styles.rowBorder]}>
+                    <Text style={styles.rowText}>Fruit a day</Text>
+                    <Text style={styles.cookValue}>{`about ${formatServings(eating.produce.fruit)}`}</Text>
+                  </View>
+                  {/* The same neutral bar as the Food log's: the average
+                      day against the fixed 5 a day, no status colour. */}
+                  <View style={[styles.row, { flexDirection: 'column', alignItems: 'stretch', gap: spacing.xs }]}>
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                      <Text style={styles.rowText}>{`${DAILY_PRODUCE_SERVINGS} a day`}</Text>
+                      <Text style={styles.cookValue}>
+                        {`about ${formatServings(eating.produce.vegetable + eating.produce.fruit)} of ${DAILY_PRODUCE_SERVINGS}`}
+                      </Text>
                     </View>
-                    <View style={[styles.row, styles.rowBorder]}>
-                      <Text style={styles.rowText}>Fruit a day</Text>
-                      <Text style={styles.cookValue}>{`about ${formatServings(eating.produce.fruit)}`}</Text>
-                    </View>
-                    {/* The same neutral bar as the Food log's: the average
-                        day against the fixed 5 a day, no status colour. */}
-                    <View style={[styles.row, { flexDirection: 'column', alignItems: 'stretch', gap: spacing.xs }]}>
-                      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                        <Text style={styles.rowText}>{`${DAILY_PRODUCE_SERVINGS} a day`}</Text>
-                        <Text style={styles.cookValue}>
-                          {`about ${formatServings(eating.produce.vegetable + eating.produce.fruit)} of ${DAILY_PRODUCE_SERVINGS}`}
-                        </Text>
-                      </View>
-                      <ProgressBar
-                        progress={dailyProduceProgress(eating.produce.vegetable, eating.produce.fruit)}
-                        height={4}
-                        trackColor={colors.separator}
-                        accessibilityLabel={`Vegetables and fruit on an average day, about ${formatServings(eating.produce.vegetable + eating.produce.fruit)} of ${DAILY_PRODUCE_SERVINGS} servings`}
-                      />
-                    </View>
-                  </>
-                )}
-              </View>
+                    <ProgressBar
+                      progress={dailyProduceProgress(eating.produce.vegetable, eating.produce.fruit)}
+                      height={4}
+                      trackColor={colors.separator}
+                      accessibilityLabel={`Vegetables and fruit on an average day, about ${formatServings(eating.produce.vegetable + eating.produce.fruit)} of ${DAILY_PRODUCE_SERVINGS} servings`}
+                    />
+                  </View>
+                </>
+              )}
               {/* One nutrient a day, beside the averages above it. Days that
                   can't speak for it are gaps; see NutrientDayChart. */}
               {chartKey !== null && (
@@ -1354,35 +1334,33 @@ export function StatsScreen() {
             <StaggerIn index={cookingStagger + 3}>
             <View style={styles.section}>
               <Text style={styles.sectionTitle}>Most logged (last {eatingDays} days)</Text>
-              <View style={styles.card}>
-                {eating.foods.map((food, i) => (
-                  <View key={food.key} style={[styles.row, styles.rowBorder]}>
-                    <Text style={styles.rank}>#{i + 1}</Text>
-                    <View style={styles.instanceMain}>
-                      <Text style={styles.instanceTitle} numberOfLines={1}>{food.label}</Text>
-                    </View>
-                    <View style={styles.badge}>
-                      <Ionicons name="restaurant-outline" size={13} color={colors.accent} />
-                      <Text style={[styles.badgeText, { color: colors.accent }]}>{food.count}</Text>
-                    </View>
-                  </View>
-                ))}
-                {/* The sources under the label rather than beside it: three
-                    or four of them can't share a 390pt row with it, and the
-                    label was being crushed to a sliver. */}
-                <View style={styles.row}>
+              {eating.foods.map((food, i) => (
+                <View key={food.key} style={[styles.row, styles.rowBorder]}>
+                  <Text style={styles.rank}>#{i + 1}</Text>
                   <View style={styles.instanceMain}>
-                    <Text style={styles.rowText}>Where the figures came from</Text>
-                    <FactRow
-                      style={styles.mixLine}
-                      facts={factLines([
-                        eating.mix.label > 0 ? `${eating.mix.label} label` : null,
-                        eating.mix.database > 0 ? `${eating.mix.database} database` : null,
-                        eating.mix.manual > 0 ? `${eating.mix.manual} typed` : null,
-                        eating.mix.estimated > 0 ? `${eating.mix.estimated} estimated` : null,
-                      ])}
-                    />
+                    <Text style={styles.instanceTitle} numberOfLines={1}>{food.label}</Text>
                   </View>
+                  <View style={styles.badge}>
+                    <Ionicons name="restaurant-outline" size={13} color={colors.accent} />
+                    <Text style={[styles.badgeText, { color: colors.accent }]}>{food.count}</Text>
+                  </View>
+                </View>
+              ))}
+              {/* The sources under the label rather than beside it: three
+                  or four of them can't share a 390pt row with it, and the
+                  label was being crushed to a sliver. */}
+              <View style={styles.row}>
+                <View style={styles.instanceMain}>
+                  <Text style={styles.rowText}>Where the figures came from</Text>
+                  <FactRow
+                    style={styles.mixLine}
+                    facts={factLines([
+                      eating.mix.label > 0 ? `${eating.mix.label} label` : null,
+                      eating.mix.database > 0 ? `${eating.mix.database} database` : null,
+                      eating.mix.manual > 0 ? `${eating.mix.manual} typed` : null,
+                      eating.mix.estimated > 0 ? `${eating.mix.estimated} estimated` : null,
+                    ])}
+                  />
                 </View>
               </View>
             </View>
@@ -1414,7 +1392,7 @@ export function StatsScreen() {
             <StaggerIn index={workoutStagger + 2}>
             <View style={styles.section}>
               <Text style={styles.sectionTitle}>Recent personal records</Text>
-              <WorkoutRecordsCard records={workoutStats.records} unit={workoutUnit} />
+              <RecentRecordRows records={workoutStats.records} unit={workoutUnit} />
             </View>
             </StaggerIn>
           )}
@@ -1438,10 +1416,8 @@ export function StatsScreen() {
             <StaggerIn index={peopleStagger}>
             <View style={styles.section}>
               <Text style={styles.sectionTitle}>People this year</Text>
-              <View style={styles.card}>
-                <View style={styles.row}>
-                  <Text style={styles.rowText}>{timeTogetherText}</Text>
-                </View>
+              <View style={styles.row}>
+                <Text style={styles.rowText}>{timeTogetherText}</Text>
               </View>
             </View>
             </StaggerIn>
@@ -1457,33 +1433,31 @@ export function StatsScreen() {
             <StaggerIn index={peopleStagger + 1}>
             <View style={styles.section}>
               <Text style={styles.sectionTitle}>Projects</Text>
-              <View style={styles.card}>
-                {projectSummary.activeTotal > 0 && (
-                  <View style={[styles.row, styles.rowBorder]}>
-                    <Text style={styles.rowText}>
-                      {projectSummary.activeDone}/{projectSummary.activeTotal} tasks done across{' '}
-                      {projectSummary.activeTracked} active {projectSummary.activeTracked === 1 ? 'project' : 'projects'}
-                    </Text>
-                  </View>
-                )}
-                {projectSummary.finished > 0 && (
-                  <View style={[styles.row, projectSummary.typicalDays !== null && styles.rowBorder]}>
-                    <Text style={styles.rowText}>
-                      {projectSummary.finished} finished{projectSummary.finishedThisYear > 0
-                        ? `, ${projectSummary.finishedThisYear} of them this year`
-                        : ''}
-                    </Text>
-                  </View>
-                )}
-                {projectSummary.typicalDays !== null && (
-                  <View style={styles.row}>
-                    <Text style={styles.rowText}>
-                      Half take under {projectSummary.typicalDays}{' '}
-                      {projectSummary.typicalDays === 1 ? 'day' : 'days'} from start to finish
-                    </Text>
-                  </View>
-                )}
-              </View>
+              {projectSummary.activeTotal > 0 && (
+                <View style={[styles.row, styles.rowBorder]}>
+                  <Text style={styles.rowText}>
+                    {projectSummary.activeDone}/{projectSummary.activeTotal} tasks done across{' '}
+                    {projectSummary.activeTracked} active {projectSummary.activeTracked === 1 ? 'project' : 'projects'}
+                  </Text>
+                </View>
+              )}
+              {projectSummary.finished > 0 && (
+                <View style={[styles.row, projectSummary.typicalDays !== null && styles.rowBorder]}>
+                  <Text style={styles.rowText}>
+                    {projectSummary.finished} finished{projectSummary.finishedThisYear > 0
+                      ? `, ${projectSummary.finishedThisYear} of them this year`
+                      : ''}
+                  </Text>
+                </View>
+              )}
+              {projectSummary.typicalDays !== null && (
+                <View style={styles.row}>
+                  <Text style={styles.rowText}>
+                    Half take under {projectSummary.typicalDays}{' '}
+                    {projectSummary.typicalDays === 1 ? 'day' : 'days'} from start to finish
+                  </Text>
+                </View>
+              )}
             </View>
             </StaggerIn>
           )}
@@ -1492,24 +1466,22 @@ export function StatsScreen() {
             <StaggerIn index={peopleStagger + 2}>
             <View style={styles.section}>
               <Text style={styles.sectionTitle}>Recently finished</Text>
-              <View style={styles.card}>
-                {projectSummary.recentlyFinished.map((f, i) => (
-                  <TouchableOpacity
-                    key={f.project.id}
-                    style={[styles.row, i < projectSummary.recentlyFinished.length - 1 && styles.rowBorder]}
-                    activeOpacity={interaction.activeOpacity}
-                    onPress={() => openProject(f.project.id)}
-                    accessibilityRole="button"
-                    accessibilityLabel={`${f.project.title}. Open project`}
-                  >
-                    <Text style={styles.rowText} numberOfLines={1}>{f.project.title}</Text>
-                    <Text style={styles.badgeText}>
-                      {f.days === 0 ? 'same day' : `${f.days} ${f.days === 1 ? 'day' : 'days'}`}
-                    </Text>
-                    <Ionicons name="chevron-forward" size={14} color={colors.textTertiary} />
-                  </TouchableOpacity>
-                ))}
-              </View>
+              {projectSummary.recentlyFinished.map((f, i) => (
+                <TouchableOpacity
+                  key={f.project.id}
+                  style={[styles.row, i < projectSummary.recentlyFinished.length - 1 && styles.rowBorder]}
+                  activeOpacity={interaction.activeOpacity}
+                  onPress={() => openProject(f.project.id)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${f.project.title}. Open project`}
+                >
+                  <Text style={styles.rowName} numberOfLines={1}>{f.project.title}</Text>
+                  <Text style={styles.badgeText}>
+                    {f.days === 0 ? 'same day' : `${f.days} ${f.days === 1 ? 'day' : 'days'}`}
+                  </Text>
+                  <Ionicons name="chevron-forward" size={iconSize.sm} color={colors.textTertiary} />
+                </TouchableOpacity>
+              ))}
             </View>
             </StaggerIn>
           )}
@@ -1637,24 +1609,27 @@ const makeStyles = (colors: Colors, textScaleFactor = 1) =>
     row: {
       flexDirection: 'row',
       alignItems: 'center',
-      paddingHorizontal: spacing.md,
-      paddingVertical: spacing.sm + 2,
-      gap: spacing.sm,
+      minHeight: 48,
+      paddingVertical: spacing.smd,
+      gap: spacing.smd,
     },
     rowBorder: {
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: colors.separator,
     },
-    rowTopBorder: {
+    // What a chart comes to, under it on its card.
+    chartNote: {
+      flexDirection: 'row',
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.smd,
       borderTopWidth: StyleSheet.hairlineWidth,
       borderTopColor: colors.separator,
     },
     // Tinted like a tag chip (colour + '33'), which is the app's established
     // way of tinting a pill to a data-driven colour rather than the accent.
     mismatchRow: {
-      paddingHorizontal: spacing.md,
-      paddingVertical: spacing.sm + 2,
-      gap: spacing.xs,
+      paddingVertical: spacing.smd,
+      gap: spacing.sm,
       alignItems: 'flex-start',
     },
     mismatchMain: {
@@ -1680,6 +1655,9 @@ const makeStyles = (colors: Colors, textScaleFactor = 1) =>
       fontSize: font.sm,
       fontWeight: '600',
     },
+    // The name of a task, a recipe or a project, which opens it.
+    rowName: { ...rowTitle(colors), flex: 1, minWidth: 0 },
+    // What a figure is, or a line that says one.
     rowText: {
       flex: 1,
       color: colors.text,
@@ -1697,11 +1675,7 @@ const makeStyles = (colors: Colors, textScaleFactor = 1) =>
     badgeText: { fontSize: font.sm, fontWeight: '700', color: colors.text },
     // Sits between the title and the badge, quiet enough to read as context
     // for the number rather than as a second number competing with it.
-    streakBest: {
-      color: colors.textSecondary,
-      fontSize: font.xs,
-      fontWeight: fontWeight.medium,
-    },
+    streakBest: { ...rowMeta(colors), flexShrink: 0 },
     // A value, not a verdict — textSecondary rather than the green/orange/red
     // the rate rows above use, for the reason the cooking section's own comment
     // gives.
@@ -1714,43 +1688,25 @@ const makeStyles = (colors: Colors, textScaleFactor = 1) =>
     },
     instanceMain: {
       flex: 1,
-      gap: spacing.xxs,
+      minWidth: 0,
     },
-    instanceTitle: {
-      color: colors.text,
-      fontSize: font.md,
-    },
-    instanceMeta: {
-      color: colors.textTertiary,
-      fontSize: font.xs,
-      fontWeight: '500',
-    },
+    instanceTitle: { ...rowTitle(colors) },
+    instanceMeta: { ...rowMeta(colors) },
     // The source mix is information rather than a dim aside, so it reads in
-    // textSecondary, the grey the rest of this card uses for its figures.
-    mixLine: {
-      color: colors.textSecondary,
-      fontSize: font.sm,
-      marginTop: 2,
-    },
+    // textSecondary, the grey the rest of this section uses for its figures.
+    mixLine: { ...rowMeta(colors) },
     habitRow: {
-      paddingHorizontal: spacing.md,
-      paddingTop: spacing.sm + 2,
-      paddingBottom: spacing.sm,
+      paddingVertical: spacing.smd,
       gap: spacing.xs,
     },
     habitTop: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      gap: spacing.sm,
-      marginBottom: 4,
+      gap: spacing.smd,
+      marginBottom: spacing.xxs,
     },
-    habitCount: {
-      color: colors.textTertiary,
-      fontSize: font.xs,
-      fontWeight: '500',
-      flexShrink: 0,
-    },
+    habitCount: { ...rowMeta(colors), flexShrink: 0 },
     track: {
       height: 6,
       backgroundColor: colors.bgTertiary,
@@ -1761,11 +1717,5 @@ const makeStyles = (colors: Colors, textScaleFactor = 1) =>
       height: '100%',
       borderRadius: radius.full,
     },
-    pct: {
-      color: colors.textTertiary,
-      fontSize: font.xs,
-      fontWeight: '500',
-      textAlign: 'right',
-      marginTop: spacing.xxs,
-    },
+    pct: { ...rowMeta(colors), textAlign: 'right' },
   });

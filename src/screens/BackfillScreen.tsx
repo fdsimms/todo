@@ -18,7 +18,7 @@ import { useNavigation, useRoute } from '@react-navigation/native';
 import { useRouteArrival } from '../hooks/useRouteArrival';
 import { isBackfillArea } from '../utils/backfillTasks';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { NamedIcon } from '../components/CoinIcon';
+import { BackfillFieldRow } from '../components/BackfillFieldRow';
 import { useShallow } from 'zustand/react/shallow';
 import { format } from 'date-fns/format';
 import { offerFollowUpWriteBack } from '../utils/generatedCategoryPrompt';
@@ -2425,23 +2425,14 @@ export function BackfillScreen() {
     const rows = multiEntriesFor(kind, withGaps).length;
     const noun = rows === 1 ? ROW_NOUN[kind].one : ROW_NOUN[kind].many;
     return (
-      <TouchableOpacity
-        style={[styles.fieldRow, shadows.card]}
+      <BackfillFieldRow
+        icon="layers-outline"
+        label="All fields"
+        hint={`Fill in everything a ${ROW_NOUN[kind].one} is missing before moving to the next one.`}
+        count={`${rows} ${noun} missing something`}
         onPress={() => { haptics.tap(); setWalkChooser(kind); }}
-        activeOpacity={interaction.activeOpacity}
-        accessibilityRole="button"
         accessibilityLabel={`All fields, ${rows} ${noun} missing something`}
-      >
-        <View style={styles.fieldIcon}>
-          <Ionicons name="layers-outline" size={iconSize.md} color={colors.accent} />
-        </View>
-        <View style={styles.fieldBody}>
-          <Text style={styles.fieldLabel}>All fields</Text>
-          <Text style={styles.fieldHint}>{`Fill in everything a ${ROW_NOUN[kind].one} is missing before moving to the next one.`}</Text>
-          <Text style={styles.fieldCount}>{`${rows} ${noun} missing something`}</Text>
-        </View>
-        <Ionicons name="chevron-forward" size={iconSize.sm} color={colors.textTertiary} />
-      </TouchableOpacity>
+      />
     );
   };
   const chooserKind = walkChooser ?? shownEntityKind;
@@ -2486,29 +2477,20 @@ export function BackfillScreen() {
         {shownEntityKind === 'task' && (
           <ScrollView contentContainerStyle={[styles.fieldList, { paddingBottom: tabBarHeight + spacing.lg }]}>
             {allFieldsRow('task')}
-            {taskFields.map(field => {
+            {taskFields.map((field, i) => {
               const count = taskCounts[field.id];
               return (
-                <TouchableOpacity
+                <BackfillFieldRow
                   key={field.id}
-                  style={[styles.fieldRow, shadows.card]}
+                  icon={FIELD_ICONS[field.id]}
+                  label={field.label}
+                  hint={field.hint}
+                  count={count === 0 ? 'Every task already has one' : `${count} ${count === 1 ? 'task needs' : 'tasks need'} one`}
+                  done={count === 0}
+                  last={i === taskFields.length - 1}
                   onPress={() => chooseTaskField(field.id)}
-                  activeOpacity={interaction.activeOpacity}
-                  accessibilityRole="button"
                   accessibilityLabel={`${field.label}, ${count === 0 ? 'every task already has one' : `${count} ${count === 1 ? 'task needs' : 'tasks need'} one`}`}
-                >
-                  <View style={styles.fieldIcon}>
-                    <NamedIcon name={FIELD_ICONS[field.id]} size={iconSize.md} color={colors.accent} />
-                  </View>
-                  <View style={styles.fieldBody}>
-                    <Text style={styles.fieldLabel}>{field.label}</Text>
-                    <Text style={styles.fieldHint}>{field.hint}</Text>
-                    <Text style={count === 0 ? styles.fieldCountDone : styles.fieldCount}>
-                      {count === 0 ? 'Every task already has one' : `${count} ${count === 1 ? 'task needs' : 'tasks need'} one`}
-                    </Text>
-                  </View>
-                  <Ionicons name="chevron-forward" size={iconSize.sm} color={colors.textTertiary} />
-                </TouchableOpacity>
+                />
               );
             })}
           </ScrollView>
@@ -2516,29 +2498,20 @@ export function BackfillScreen() {
         {shownEntityKind === 'category' && (
           <ScrollView contentContainerStyle={[styles.fieldList, { paddingBottom: tabBarHeight + spacing.lg }]}>
             {allFieldsRow('category')}
-            {CATEGORY_BACKFILL_FIELDS.map(field => {
+            {CATEGORY_BACKFILL_FIELDS.map((field, i) => {
               const count = categoryCounts[field.id];
               return (
-                <TouchableOpacity
+                <BackfillFieldRow
                   key={field.id}
-                  style={[styles.fieldRow, shadows.card]}
+                  icon={CATEGORY_FIELD_ICONS[field.id].row}
+                  label={field.label}
+                  hint={field.hint}
+                  count={count === 0 ? 'Every category already has this on' : `${count} ${count === 1 ? "category hasn’t" : "categories haven’t"} turned this on`}
+                  done={count === 0}
+                  last={i === CATEGORY_BACKFILL_FIELDS.length - 1}
                   onPress={() => chooseCategoryField(field.id)}
-                  activeOpacity={interaction.activeOpacity}
-                  accessibilityRole="button"
                   accessibilityLabel={`${field.label}, ${count === 0 ? 'every category already has this on' : `${count} ${count === 1 ? "category hasn’t" : "categories haven’t"} turned this on`}`}
-                >
-                  <View style={styles.fieldIcon}>
-                    <NamedIcon name={CATEGORY_FIELD_ICONS[field.id].row} size={iconSize.md} color={colors.accent} />
-                  </View>
-                  <View style={styles.fieldBody}>
-                    <Text style={styles.fieldLabel}>{field.label}</Text>
-                    <Text style={styles.fieldHint}>{field.hint}</Text>
-                    <Text style={count === 0 ? styles.fieldCountDone : styles.fieldCount}>
-                      {count === 0 ? 'Every category already has this on' : `${count} ${count === 1 ? "category hasn’t" : "categories haven’t"} turned this on`}
-                    </Text>
-                  </View>
-                  <Ionicons name="chevron-forward" size={iconSize.sm} color={colors.textTertiary} />
-                </TouchableOpacity>
+                />
               );
             })}
           </ScrollView>
@@ -2546,29 +2519,20 @@ export function BackfillScreen() {
         {shownEntityKind === 'project' && (
           <ScrollView contentContainerStyle={[styles.fieldList, { paddingBottom: tabBarHeight + spacing.lg }]}>
             {allFieldsRow('project')}
-            {PROJECT_BACKFILL_FIELDS.map(field => {
+            {PROJECT_BACKFILL_FIELDS.map((field, i) => {
               const count = projectCounts[field.id];
               return (
-                <TouchableOpacity
+                <BackfillFieldRow
                   key={field.id}
-                  style={[styles.fieldRow, shadows.card]}
+                  icon={PROJECT_FIELD_ICONS[field.id]}
+                  label={field.label}
+                  hint={field.hint}
+                  count={count === 0 ? 'Every project already has this set' : `${count} ${count === 1 ? "project hasn’t" : "projects haven’t"} set this`}
+                  done={count === 0}
+                  last={i === PROJECT_BACKFILL_FIELDS.length - 1}
                   onPress={() => chooseProjectField(field.id)}
-                  activeOpacity={interaction.activeOpacity}
-                  accessibilityRole="button"
                   accessibilityLabel={`${field.label}, ${count === 0 ? 'every project already has this set' : `${count} ${count === 1 ? "project hasn’t" : "projects haven’t"} set this`}`}
-                >
-                  <View style={styles.fieldIcon}>
-                    <NamedIcon name={PROJECT_FIELD_ICONS[field.id]} size={iconSize.md} color={colors.accent} />
-                  </View>
-                  <View style={styles.fieldBody}>
-                    <Text style={styles.fieldLabel}>{field.label}</Text>
-                    <Text style={styles.fieldHint}>{field.hint}</Text>
-                    <Text style={count === 0 ? styles.fieldCountDone : styles.fieldCount}>
-                      {count === 0 ? 'Every project already has this set' : `${count} ${count === 1 ? "project hasn’t" : "projects haven’t"} set this`}
-                    </Text>
-                  </View>
-                  <Ionicons name="chevron-forward" size={iconSize.sm} color={colors.textTertiary} />
-                </TouchableOpacity>
+                />
               );
             })}
           </ScrollView>
@@ -2577,7 +2541,7 @@ export function BackfillScreen() {
           people.some(p => !p.archived) ? (
             <ScrollView contentContainerStyle={[styles.fieldList, { paddingBottom: tabBarHeight + spacing.lg }]}>
               {allFieldsRow('person')}
-              {PERSON_BACKFILL_FIELDS.map(field => {
+              {PERSON_BACKFILL_FIELDS.map((field, i) => {
                 const count = personCounts[field.id];
                 // Phrased about the field rather than about the people: "6
                 // people need one" reads as a list of ways you're behind on
@@ -2588,24 +2552,17 @@ export function BackfillScreen() {
                   ? 'Set for everyone'
                   : `Not set for ${count} ${count === 1 ? 'person' : 'people'}`;
                 return (
-                  <TouchableOpacity
+                  <BackfillFieldRow
                     key={field.id}
-                    style={[styles.fieldRow, shadows.card]}
+                    icon={PERSON_FIELD_ICONS[field.id]}
+                    label={field.label}
+                    hint={field.hint}
+                    count={countLabel}
+                    done={count === 0}
+                    last={i === PERSON_BACKFILL_FIELDS.length - 1}
                     onPress={() => choosePersonField(field.id)}
-                    activeOpacity={interaction.activeOpacity}
-                    accessibilityRole="button"
                     accessibilityLabel={`${field.label}, ${countLabel.toLowerCase()}`}
-                  >
-                    <View style={styles.fieldIcon}>
-                      <NamedIcon name={PERSON_FIELD_ICONS[field.id]} size={iconSize.md} color={colors.accent} />
-                    </View>
-                    <View style={styles.fieldBody}>
-                      <Text style={styles.fieldLabel}>{field.label}</Text>
-                      <Text style={styles.fieldHint}>{field.hint}</Text>
-                      <Text style={count === 0 ? styles.fieldCountDone : styles.fieldCount}>{countLabel}</Text>
-                    </View>
-                    <Ionicons name="chevron-forward" size={iconSize.sm} color={colors.textTertiary} />
-                  </TouchableOpacity>
+                  />
                 );
               })}
             </ScrollView>
@@ -2627,29 +2584,20 @@ export function BackfillScreen() {
           groceryItems.length > 0 ? (
             <ScrollView contentContainerStyle={[styles.fieldList, { paddingBottom: tabBarHeight + spacing.lg }]}>
               {allFieldsRow('item')}
-              {ITEM_BACKFILL_FIELDS.map(field => {
+              {ITEM_BACKFILL_FIELDS.map((field, i) => {
                 const count = itemCounts[field.id];
                 return (
-                  <TouchableOpacity
+                  <BackfillFieldRow
                     key={field.id}
-                    style={[styles.fieldRow, shadows.card]}
+                    icon={ITEM_FIELD_ICONS[field.id]}
+                    label={field.label}
+                    hint={field.hint}
+                    count={count === 0 ? 'Every item already has one' : `${count} ${count === 1 ? 'item needs' : 'items need'} one`}
+                    done={count === 0}
+                    last={i === ITEM_BACKFILL_FIELDS.length - 1}
                     onPress={() => chooseItemField(field.id)}
-                    activeOpacity={interaction.activeOpacity}
-                    accessibilityRole="button"
                     accessibilityLabel={`${field.label}, ${count === 0 ? 'every item already has one' : `${count} ${count === 1 ? 'item needs' : 'items need'} one`}`}
-                  >
-                    <View style={styles.fieldIcon}>
-                      <NamedIcon name={ITEM_FIELD_ICONS[field.id]} size={iconSize.md} color={colors.accent} />
-                    </View>
-                    <View style={styles.fieldBody}>
-                      <Text style={styles.fieldLabel}>{field.label}</Text>
-                      <Text style={styles.fieldHint}>{field.hint}</Text>
-                      <Text style={count === 0 ? styles.fieldCountDone : styles.fieldCount}>
-                        {count === 0 ? 'Every item already has one' : `${count} ${count === 1 ? 'item needs' : 'items need'} one`}
-                      </Text>
-                    </View>
-                    <Ionicons name="chevron-forward" size={iconSize.sm} color={colors.textTertiary} />
-                  </TouchableOpacity>
+                  />
                 );
               })}
             </ScrollView>
@@ -2668,29 +2616,20 @@ export function BackfillScreen() {
           recipes.length > 0 ? (
             <ScrollView contentContainerStyle={[styles.fieldList, { paddingBottom: tabBarHeight + spacing.lg }]}>
               {allFieldsRow('recipe')}
-              {RECIPE_BACKFILL_FIELDS.map(field => {
+              {RECIPE_BACKFILL_FIELDS.map((field, i) => {
                 const count = recipeCounts[field.id];
                 return (
-                  <TouchableOpacity
+                  <BackfillFieldRow
                     key={field.id}
-                    style={[styles.fieldRow, shadows.card]}
+                    icon={RECIPE_FIELD_ICONS[field.id]}
+                    label={field.label}
+                    hint={field.hint}
+                    count={count === 0 ? 'Every recipe already has one' : `${count} ${count === 1 ? 'recipe needs' : 'recipes need'} one`}
+                    done={count === 0}
+                    last={i === RECIPE_BACKFILL_FIELDS.length - 1}
                     onPress={() => chooseRecipeField(field.id)}
-                    activeOpacity={interaction.activeOpacity}
-                    accessibilityRole="button"
                     accessibilityLabel={`${field.label}, ${count === 0 ? 'every recipe already has one' : `${count} ${count === 1 ? 'recipe needs' : 'recipes need'} one`}`}
-                  >
-                    <View style={styles.fieldIcon}>
-                      <NamedIcon name={RECIPE_FIELD_ICONS[field.id]} size={iconSize.md} color={colors.accent} />
-                    </View>
-                    <View style={styles.fieldBody}>
-                      <Text style={styles.fieldLabel}>{field.label}</Text>
-                      <Text style={styles.fieldHint}>{field.hint}</Text>
-                      <Text style={count === 0 ? styles.fieldCountDone : styles.fieldCount}>
-                        {count === 0 ? 'Every recipe already has one' : `${count} ${count === 1 ? 'recipe needs' : 'recipes need'} one`}
-                      </Text>
-                    </View>
-                    <Ionicons name="chevron-forward" size={iconSize.sm} color={colors.textTertiary} />
-                  </TouchableOpacity>
+                  />
                 );
               })}
             </ScrollView>
@@ -4627,29 +4566,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     paddingHorizontal: spacing.md,
   },
 
-  fieldList: { paddingHorizontal: spacing.md, paddingTop: spacing.sm, gap: spacing.sm },
-  fieldRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    padding: spacing.md,
-    borderRadius: radius.md,
-    backgroundColor: colors.bgSecondary,
-  },
-  fieldIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: radius.full,
-    backgroundColor: colors.accentSubtle,
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
-  },
-  fieldBody: { flex: 1, minWidth: 0, gap: spacing.xxs },
-  fieldLabel: { color: colors.text, fontSize: font.md, fontWeight: fontWeight.semibold },
-  fieldHint: { color: colors.textSecondary, fontSize: font.xs, lineHeight: lineHeight.xs },
-  fieldCount: { color: colors.textSecondary, fontSize: font.xs, marginTop: spacing.xxs },
-  fieldCountDone: { color: colors.textTertiary, fontSize: font.xs, marginTop: spacing.xxs },
+  fieldList: { paddingTop: spacing.sm },
 
   stepRow: {
     flexDirection: 'row',

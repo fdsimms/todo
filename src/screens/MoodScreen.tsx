@@ -25,7 +25,7 @@ import { useSettingsStore } from '../store/useSettingsStore';
 import { useColors } from '../theme/ThemeContext';
 import { ChartGuides, BAR_GUIDE_GAP, useGuideGutter } from '../components/ChartGuides';
 import { spacing, radius, font, fontWeight, iconSize, interaction, type Colors } from '../theme';
-import { sectionHead } from '../theme/textStyles';
+import { rowMeta, rowTitle, sectionHead } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { dayKeyOf, dayKeyToDate, getCurrentDayStart } from '../utils/dateUtils';
 import { diaryEntries, openEntries } from '../utils/journal';
@@ -264,8 +264,8 @@ export function MoodScreen() {
             </View>
             {todayLogs.length > 0 && (
               <View style={styles.todayEntries}>
-                {todayLogs.map(log => (
-                  <MoodEntryRow key={log.id} log={log} showDate={false} onPress={() => openEdit(log)} />
+                {todayLogs.map((log, i) => (
+                  <MoodEntryRow key={log.id} log={log} first={i === 0} showDate={false} onPress={() => openEdit(log)} />
                 ))}
               </View>
             )}
@@ -299,11 +299,11 @@ export function MoodScreen() {
           {lookedBack.length > 0 && (
             <>
               <Text style={styles.sectionTitle}>Looking back</Text>
-              <View style={styles.card}>
+              <View style={styles.rows}>
                 {lookedBack.map((back, i) => (
                   <TouchableOpacity
                     key={back.dayKey}
-                    style={i > 0 ? styles.lookBackNext : undefined}
+                    style={[styles.lookBack, i > 0 && styles.rule]}
                     activeOpacity={interaction.activeOpacity}
                     onPress={() => { haptics.tap(); navigation.navigate('MoodDay', { dayKey: back.dayKey }); }}
                     accessibilityRole="button"
@@ -394,7 +394,7 @@ export function MoodScreen() {
             </>
           )}
 
-          <View style={styles.card}>
+          <View style={styles.rows}>
             <TouchableOpacity
               style={styles.linkRow}
               activeOpacity={interaction.activeOpacity}
@@ -406,16 +406,17 @@ export function MoodScreen() {
                 <Text style={styles.linkLabel}>Insights</Text>
                 <Text style={styles.linkMeta}>Your mood against what you finish, eat, sleep and train.</Text>
               </View>
-              <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} />
+              <Ionicons name="chevron-forward" size={iconSize.sm} color={colors.textTertiary} />
             </TouchableOpacity>
           </View>
 
           <WideSpan>
             {recent.length > 0 && <Text style={styles.sectionTitle}>Recent entries</Text>}
-            {recent.map(log => (
+            {recent.map((log, i) => (
               <MoodEntryRow
                 key={log.id}
                 log={log}
+                first={i === 0}
                 onPress={() => openEdit(log)}
               />
             ))}
@@ -526,9 +527,12 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   bar: { width: 12, borderRadius: 4 },
   barLabel: { marginTop: 4, color: colors.textTertiary, fontSize: font.xxs, fontWeight: '500' },
   barLabelToday: { color: colors.accent, fontWeight: fontWeight.semibold },
-  lookBackNext: { marginTop: spacing.md },
-  lookBackWhen: { fontSize: font.xs, color: colors.textSecondary, marginBottom: spacing.xs },
-  lookBackNote: { fontSize: font.md, color: colors.text, marginTop: spacing.xxs },
+  // Rows on the page, inside the scroll's own side padding.
+  rows: { marginBottom: spacing.lg },
+  rule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.separator },
+  lookBack: { paddingVertical: spacing.smd },
+  lookBackWhen: { ...rowMeta(colors) },
+  lookBackNote: { fontSize: font.md, color: colors.text, marginTop: spacing.xs },
   chartCaption: { fontSize: font.xs, color: colors.textTertiary, marginTop: spacing.sm },
   // The same cells with nothing above the row to clear.
   tallyRow: { flexDirection: 'row' },
@@ -538,12 +542,12 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   linkRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
-    paddingVertical: spacing.sm,
+    gap: spacing.smd,
+    paddingVertical: spacing.smd,
   },
-  linkBody: { flex: 1 },
-  linkLabel: { fontSize: font.sm, color: colors.text },
-  linkMeta: { fontSize: font.xs, color: colors.textSecondary, marginTop: spacing.xxs },
+  linkBody: { flex: 1, minWidth: 0 },
+  linkLabel: { ...rowTitle(colors) },
+  linkMeta: { ...rowMeta(colors) },
   seeAllRow: {
     flexDirection: 'row',
     alignItems: 'center',

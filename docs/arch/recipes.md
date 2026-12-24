@@ -1511,7 +1511,8 @@ through a locked phone, and outlives the sheet.
 
 ## The weekly pool (`WeekPoolEntry`, `weekPool.ts`) — meals chosen for a week with no day
 
-"Recipe pool": a card on the meal plan, between the week's navigation and its first day. A meal
+"Recipe pool": a section on the meal plan, between the week's navigation and its first day. It opens folded
+to its heading and the names in it, so the day's own meals are on the first screen. A meal
 chosen for the week and not yet given a night or a meal.
 
 - **A separate table, never a `MealPlanEntry` with a null `date`.** Every reader of an entry takes

@@ -13,8 +13,7 @@ import { animateLayout } from '../utils/layoutAnimation';
  * another gym did something different this says so: collapsed it is one row
  * that never names the gym (it would read as where you are now) with the first
  * set, and tapped it opens a row per gym with every set, each filling the
- * sets that are not checked off yet. It is inset by the card's own side padding
- * (`spacing.md`, as the chips and set rows are). `WorkoutModeScreen` works out what to
+ * sets that are not checked off yet. `WorkoutModeScreen` works out what to
  * show (`lastTimeSplit`) and owns the write.
  */
 
@@ -106,19 +105,19 @@ export function LastTimeElsewhere({ here, elsewhere, onFill }: {
 
 const makeStyles = (colors: Colors) => StyleSheet.create({
   row: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.smd, backgroundColor: colors.bgTertiary,
-    borderRadius: radius.md, paddingHorizontal: spacing.smd, paddingVertical: spacing.sm, marginTop: spacing.smd, marginHorizontal: spacing.md, minHeight: 44,
+    flexDirection: 'row', alignItems: 'center', gap: spacing.smd, backgroundColor: colors.bgSecondary,
+    borderRadius: radius.md, paddingHorizontal: spacing.smd, paddingVertical: spacing.sm, marginTop: spacing.smd, minHeight: 44,
   },
   text: { flex: 1, minWidth: 0, gap: spacing.xxs },
   title: { color: colors.text, fontSize: font.md, fontWeight: fontWeight.semibold },
   sub: { color: colors.textSecondary, fontSize: font.sm },
-  pill: { backgroundColor: colors.bgSecondary, borderRadius: radius.full, paddingHorizontal: spacing.sm + 2, paddingVertical: spacing.xs },
+  pill: { backgroundColor: colors.bgTertiary, borderRadius: radius.full, paddingHorizontal: spacing.sm + 2, paddingVertical: spacing.xs },
   pillText: { color: colors.text, fontSize: font.sm, fontWeight: fontWeight.semibold, fontVariant: ['tabular-nums'] },
-  openBlock: { marginTop: spacing.smd, marginHorizontal: spacing.md, gap: spacing.sm },
+  openBlock: { marginTop: spacing.smd, gap: spacing.sm },
   openHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.smd, minHeight: 44 },
   headTitle: { ...fieldLabel(colors) },
   detail: {
-    flexDirection: 'row', alignItems: 'flex-start', gap: spacing.smd, backgroundColor: colors.bgTertiary,
+    flexDirection: 'row', alignItems: 'flex-start', gap: spacing.smd, backgroundColor: colors.bgSecondary,
     borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.separator,
     paddingHorizontal: spacing.smd, paddingVertical: spacing.smd,
   },
