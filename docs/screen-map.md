@@ -52,9 +52,9 @@ components below.
 - `src/screens/ProjectsScreen.tsx` — Beats, CardSheet, EmbeddedRoute, EmptyState, Fab, FabDropZones, HoverTouchable, LazySheet, ListBulkBar, PaintSelection, PointerView, ProjectCategoriesSheet, +15 more
 - `src/screens/RecipeDetailScreen.tsx` — BlankEditorSheet, ComponentChoiceSheet, CookwareWeighIn, CountStepper, DetailHeader, EmptyState, FactLines, FadeInImage, HelpText, HoverTouchable, IngredientCatalogMatchSheet, InlineAction, +31 more
 - `src/screens/RecipesScreen.tsx` — ActiveFilterPill, ActiveTripBanner, EmbeddedRoute, EmptyState, Fab, FabDropZones, FactLines, FadeInImage, FieldClearButton, HoverTouchable, HubPills, InventRecipeSheet, +23 more
-- `src/screens/RemindersScreen.tsx` — AlarmEditorSheet, AlarmsSection, DeleteSwipeRow, EmptyNote, Fab, LazySheet, MissionSheet, QuickAlarmSheet, RemindersOffNote, ScreenHeader, ScreenSettingsSheet, ScrollToTopButton, +1 more
+- `src/screens/RemindersScreen.tsx` — AlarmEditorSheet, AlarmsSection, DeleteSwipeRow, EmptyNote, Fab, LazySheet, MissionSheet, QuickAlarmSheet, RemindersOffNote, ScreenHeader, ScreenSettingsSheet, ScrollToTopButton, +2 more
 - `src/screens/RewardsScreen.tsx` — AnimatedNumber, CardSection, CardSheet, CoinBurst, CoinIcon, CountStepper, EmptyNote, EmptyState, FactLines, FieldLabel, FoodWordsField, GoalPlanSheet, +21 more
-- `src/screens/ScreenTimeScreen.tsx` — EmergencyReleaseSheet, HoverTouchable, LockedUnlockCards, ScreenHeader, ScreenTimeSettings, SettingsFocus
+- `src/screens/ScreenTimeScreen.tsx` — CardSection, EmergencyReleaseSheet, HoverTouchable, LockedUnlockCards, ScreenHeader, ScreenTimeSettings, SettingsFocus
 - `src/screens/SearchScreen.tsx` — CardSection, CoinIcon, EmptyState, FactLines, HighlightedText, HoverTouchable, InlineAction, LazySheet, QuickAddModal, ScreenHeader, ScrollToTopButton, SearchActionRow, +7 more
 - `src/screens/SettingsGroupScreen.tsx` — AboutSettings, AppearanceSettings, CalendarSettings, ClaudeCalendarSettings, CompletionCalendarSettings, DataResetSettings, DayTimeSettings, DeadlineCalendarSettings, DetailHeader, FeatureAreasSettings, FocusSettings, HealthSettings, +12 more
 - `src/screens/SettingsScreen.tsx` — DetailHeader, EmptyState, FactLines, HighlightedText, SearchField
@@ -129,7 +129,7 @@ Where each component can appear.
 - `src/components/CalendarDayNotes.tsx` — on CalendarScreen
 - `src/components/CalendarPicker.tsx` — on ArchivedScreen, CalendarScreen, CategoryDetailScreen, FoodLogScreen, LogbookScreen, MedicationDetailScreen, MedicationScreen, PersonDetailScreen, ProjectDetailScreen, ProjectsScreen, RemindersScreen, SearchScreen, +7 more
 - `src/components/CalendarSearchPanel.tsx` — on CalendarScreen
-- `src/components/CardSection.tsx` — on BloodPressureScreen, CalendarScreen, ExperimentsScreen, JournalScreen, MedicationScreen, MoodInsightsScreen, MoodScreen, RewardsScreen, SearchScreen, SleepScreen, StatsScreen, SymptomsScreen, +2 more
+- `src/components/CardSection.tsx` — on BloodPressureScreen, CalendarScreen, ExperimentsScreen, JournalScreen, MedicationScreen, MoodInsightsScreen, MoodScreen, RemindersScreen, RewardsScreen, ScreenTimeScreen, SearchScreen, SleepScreen, +4 more
 - `src/components/CardSheet.tsx` — on ArchivedScreen, AutomationsScreen, BackfillScreen, BloodPressureScreen, CalendarScreen, CategoriesScreen, CategoryDetailScreen, CookModeScreen, CookbooksScreen, ExperimentDetailScreen, FoodLogScreen, GroceryScreen, +35 more
 - `src/components/CatalogLinkPicker.tsx` — on ArchivedScreen, CalendarScreen, CategoryDetailScreen, FoodLogScreen, GroceryScreen, KitchenScreen, LogbookScreen, MedicationDetailScreen, MedicationScreen, PersonDetailScreen, ProjectDetailScreen, ProjectsScreen, +10 more
 - `src/components/CatalogLinkSheet.tsx` — on FoodLogScreen
@@ -151,7 +151,7 @@ Where each component can appear.
 - `src/components/CoinIcon.tsx` — on ArchivedScreen, AutomationsScreen, BackfillScreen, BloodPressureScreen, CalendarScreen, CategoriesScreen, CategoryDetailScreen, CookModeScreen, CookbookDetailScreen, CookbooksScreen, ExperimentDetailScreen, ExperimentsScreen, +41 more
 - `src/components/CoinToast.tsx` — on app shell
 - `src/components/CollapsibleField.tsx` — on ArchivedScreen, AutomationsScreen, CalendarScreen, CategoryDetailScreen, GroceryScreen, JournalScreen, KitchenScreen, LogbookScreen, MedicationDetailScreen, MedicationScreen, MoodDayScreen, PersonDetailScreen, +14 more
-- `src/components/CompletionCollapse.tsx` — on BloodPressureScreen, CalendarScreen, ExperimentsScreen, FoodLogScreen, GroceryScreen, JournalScreen, KitchenScreen, LogbookScreen, MealPlanScreen, MedicationScreen, MoodHistoryScreen, MoodInsightsScreen, +16 more
+- `src/components/CompletionCollapse.tsx` — on BloodPressureScreen, CalendarScreen, ExperimentsScreen, FoodLogScreen, GroceryScreen, JournalScreen, KitchenScreen, LogbookScreen, MealPlanScreen, MedicationScreen, MoodHistoryScreen, MoodInsightsScreen, +18 more
 - `src/components/CompletionOptionsMenu.tsx` — on CategoryDetailScreen, ProjectDetailScreen, ProjectsScreen, StackDetailScreen, TagsScreen, TodayScreen
 - `src/components/ComplexPartsEditor.tsx` — on ArchivedScreen, CalendarScreen, CategoryDetailScreen, LogbookScreen, MedicationDetailScreen, MedicationScreen, PersonDetailScreen, ProjectDetailScreen, ProjectsScreen, RemindersScreen, SearchScreen, StackDetailScreen, +6 more
 - `src/components/ComplexRoundRow.tsx` — on WorkoutModeScreen
@@ -500,10 +500,10 @@ Where each component can appear.
 - `src/components/SearchActionRow.tsx` — on SearchScreen, TodayScreen
 - `src/components/SearchField.tsx` — on ArchivedScreen, AutomationsScreen, CalendarScreen, CategoryDetailScreen, CookbookDetailScreen, FoodLogScreen, GroceryScreen, JournalScreen, KitchenScreen, LogbookScreen, MealPlanScreen, MedicationDetailScreen, +22 more
 - `src/components/SearchSnippet.tsx` — on SearchScreen
-- `src/components/SectionCard.tsx` — on BloodPressureScreen, CalendarScreen, ExperimentsScreen, FoodLogScreen, GroceryScreen, JournalScreen, KitchenScreen, LogbookScreen, MealPlanScreen, MedicationScreen, MoodHistoryScreen, MoodInsightsScreen, +16 more
+- `src/components/SectionCard.tsx` — on BloodPressureScreen, CalendarScreen, ExperimentsScreen, FoodLogScreen, GroceryScreen, JournalScreen, KitchenScreen, LogbookScreen, MealPlanScreen, MedicationScreen, MoodHistoryScreen, MoodInsightsScreen, +18 more
 - `src/components/SectionColorPicker.tsx` — on CategoriesScreen
 - `src/components/SectionComposer.tsx` — on RecipeDetailScreen, RecipesScreen
-- `src/components/SectionHeading.tsx` — on BloodPressureScreen, CalendarScreen, ExperimentsScreen, FoodLogScreen, GroceryScreen, JournalScreen, KitchenScreen, LogbookScreen, MealPlanScreen, MedicationScreen, MoodHistoryScreen, MoodInsightsScreen, +16 more
+- `src/components/SectionHeading.tsx` — on BloodPressureScreen, CalendarScreen, ExperimentsScreen, FoodLogScreen, GroceryScreen, JournalScreen, KitchenScreen, LogbookScreen, MealPlanScreen, MedicationScreen, MoodHistoryScreen, MoodInsightsScreen, +18 more
 - `src/components/SegmentedControl.tsx` — on ArchivedScreen, AutomationsScreen, BackfillScreen, BloodPressureScreen, CalendarScreen, CategoryDetailScreen, CookModeScreen, ExperimentDetailScreen, ExperimentsScreen, FoodLogScreen, GroceryScreen, JournalScreen, +32 more
 - `src/components/SelectionDot.tsx` — on ArchivedScreen, CalendarScreen, CategoryDetailScreen, FoodLogScreen, GroceryScreen, KitchenScreen, LogbookScreen, MealPlanScreen, MedicationDetailScreen, MedicationScreen, PeopleScreen, PersonDetailScreen, +16 more
 - `src/components/ServingsStepper.tsx` — on CategoryDetailScreen, ProjectDetailScreen, ProjectsScreen, StackDetailScreen, TagsScreen, TodayScreen
@@ -528,7 +528,7 @@ Where each component can appear.
 - `src/components/SortFilterSheet.tsx` — on TodayScreen
 - `src/components/SortableList.tsx` — on ArchivedScreen, CalendarScreen, CategoryDetailScreen, LogbookScreen, MedicationDetailScreen, MedicationScreen, PersonDetailScreen, ProjectDetailScreen, ProjectsScreen, RecipeDetailScreen, RecipesScreen, RemindersScreen, +9 more
 - `src/components/SpeedBumpRulesSheet.tsx` — on ScreenTimeScreen
-- `src/components/SpotlightOverlay.tsx` — on BloodPressureScreen, CalendarScreen, CategoryDetailScreen, ExperimentsScreen, FoodLogScreen, GroceryScreen, JournalScreen, KitchenScreen, LogbookScreen, MealPlanScreen, MedicationScreen, MoodHistoryScreen, +20 more
+- `src/components/SpotlightOverlay.tsx` — on BloodPressureScreen, CalendarScreen, CategoryDetailScreen, ExperimentsScreen, FoodLogScreen, GroceryScreen, JournalScreen, KitchenScreen, LogbookScreen, MealPlanScreen, MedicationScreen, MoodHistoryScreen, +22 more
 - `src/components/StackIcon.tsx` — on ProjectDetailScreen, ProjectsScreen, TodayScreen
 - `src/components/StackPicker.tsx` — on ArchivedScreen, CalendarScreen, CategoryDetailScreen, LogbookScreen, MedicationDetailScreen, MedicationScreen, PersonDetailScreen, ProjectDetailScreen, ProjectsScreen, RemindersScreen, SearchScreen, StackDetailScreen, +4 more
 - `src/components/StandingSwapsSheet.tsx` — on SettingsGroupScreen
@@ -676,6 +676,7 @@ Where each component can appear.
 - `src/screens/settings/ScreenTimeSettings.tsx` — on ScreenTimeScreen
 - `src/screens/settings/ScreenTimeUsageSection.tsx` — on ScreenTimeScreen
 - `src/screens/settings/ServerLogsRemoveRow.tsx` — on SettingsGroupScreen
+- `src/screens/settings/SettingsCard.tsx` — on ScreenTimeScreen
 - `src/screens/settings/SettingsChoiceTray.tsx` — on SettingsGroupScreen
 - `src/screens/settings/SettingsDisclosure.tsx` — on SettingsGroupScreen
 - `src/screens/settings/SettingsFocus.tsx` — on AutomationsScreen, ScreenTimeScreen, SettingsGroupScreen

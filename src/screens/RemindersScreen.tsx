@@ -31,8 +31,10 @@ import { DeleteSwipeRow } from '../components/DeleteSwipeRow';
 import { confirmDeleteTask } from '../utils/confirmDeleteTask';
 import { BUTTON_LABEL } from '../copy/shared';
 import { haptics } from '../utils/haptics';
-import { useColors } from '../theme/ThemeContext';
-import { spacing, iconSize, interaction, type Colors } from '../theme';
+import { SectionCardRow } from '../components/SectionCard';
+import { rowEdges } from '../utils/sectionCards';
+import { PageColors, useCardColors, useColors } from '../theme/ThemeContext';
+import { spacing, iconSize, interaction, sectionCard, type Colors } from '../theme';
 import { rowMeta, rowTitle } from '../theme/textStyles';
 import { displayTitleFor } from '../utils/visibilityUtils';
 import { upcomingReminders } from '../utils/notifications';
@@ -73,6 +75,9 @@ export function RemindersScreen() {
   const projects = useProjectStore(useShallow(s => s.projects));
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
+  // The rows are on a card, so theirs are made from its colors.
+  const cardColors = useCardColors();
+  const rowStyles = useMemo(() => makeStyles(cardColors), [cardColors]);
 
   const [editingTask, setEditingTask] = useState<Task | null>(null);
   const [editorVisible, setEditorVisible] = useState(false);
@@ -134,32 +139,40 @@ export function RemindersScreen() {
           onPress: () => setPracticeOpen(true),
         }]}
       />
-      <RemindersOffNote plural enabled={reminders.length > 0} style={styles.offNote} />
+      <PageColors>
+        <RemindersOffNote plural enabled={reminders.length > 0} style={styles.offNote} />
 
-      <FlatList
-        ref={scrollTop.ref}
-        {...scrollTop.listProps}
-        refreshControl={pullSearch.refreshControl}
-        data={reminders}
-        keyExtractor={item => item.id}
-        contentContainerStyle={[styles.listContent, { paddingBottom: Math.max(tabBarHeight + fabClearance, scrollTop.clearance) }]}
-        ListHeaderComponent={<AlarmsSection onEditAlarm={openAlarm} onQuickAlarm={openQuick} />}
-        renderItem={({ item }) => (
-          <ReminderRow
-            task={item}
-            categoryLabel={labelForCategory(item.category, getCategoryByName)}
-            projectTitle={item.projectId ? projectTitlesById.get(item.projectId) ?? null : null}
-            onPress={openEditor}
-            styles={styles}
-            colors={colors}
-          />
-        )}
-        ListEmptyComponent={
-          <EmptyNote icon="alarm-outline" style={styles.emptyNote}>
-            No task reminders yet. Tasks with a reminder or alarm show here, soonest first.
-          </EmptyNote>
-        }
-      />
+        <FlatList
+          ref={scrollTop.ref}
+          {...scrollTop.listProps}
+          refreshControl={pullSearch.refreshControl}
+          data={reminders}
+          keyExtractor={item => item.id}
+          contentContainerStyle={{ paddingBottom: Math.max(tabBarHeight + fabClearance, scrollTop.clearance) }}
+          ListHeaderComponent={<AlarmsSection onEditAlarm={openAlarm} onQuickAlarm={openQuick} reminderCount={reminders.length} />}
+          renderItem={({ item, index }) => (
+            <SectionCardRow {...rowEdges(index, reminders.length, true)} lineInset={spacing.md}>
+              <ReminderRow
+                task={item}
+                categoryLabel={labelForCategory(item.category, getCategoryByName)}
+                projectTitle={item.projectId ? projectTitlesById.get(item.projectId) ?? null : null}
+                onPress={openEditor}
+                styles={rowStyles}
+                colors={cardColors}
+              />
+            </SectionCardRow>
+          )}
+          ListEmptyComponent={
+            <SectionCardRow {...rowEdges(0, 1, true)}>
+              <View style={styles.empty}>
+                <EmptyNote icon="alarm-outline" style={styles.emptyNote}>
+                  No task reminders yet. Tasks with a reminder or alarm show here, soonest first.
+                </EmptyNote>
+              </View>
+            </SectionCardRow>
+          }
+        />
+      </PageColors>
 
       <LazySheet open={editorVisible} warm>
         <TaskEditor
@@ -282,10 +295,10 @@ const ReminderRow = React.memo(function ReminderRow({ task, categoryLabel, proje
 });
 
 const makeStyles = (colors: Colors) => StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.bg },
-  listContent: { paddingTop: spacing.xxs, paddingBottom: 40 },
-  offNote: { marginHorizontal: spacing.md, marginBottom: spacing.sm },
-  emptyNote: { marginHorizontal: spacing.md },
+  container: { flex: 1, backgroundColor: colors.page },
+  offNote: { marginHorizontal: sectionCard.inset, marginTop: sectionCard.gap },
+  empty: { padding: spacing.md, paddingBottom: spacing.smd },
+  emptyNote: { marginTop: 0 },
   card: {
     flexDirection: 'row',
     alignItems: 'center',

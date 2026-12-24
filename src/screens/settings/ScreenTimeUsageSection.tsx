@@ -1,5 +1,4 @@
-import React, { useCallback, useMemo, useState } from 'react';
-import { View } from 'react-native';
+import React, { useCallback, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import { useSettingsStore } from '../../store/useSettingsStore';
 import { useScreenTimeStore } from '../../store/useScreenTimeStore';
@@ -9,9 +8,8 @@ import { USAGE_GROUP_ID, USAGE_STEP_MINUTES } from '../../utils/screenTimeUsage'
 import { selectionLabel } from '../../utils/shieldReasonText';
 import { alertPermissionOff } from '../../utils/permissionAlert';
 import { haptics } from '../../utils/haptics';
-import { SettingsSection } from './SettingsSection';
+import { SettingsCard } from './SettingsCard';
 import { SettingsRow } from './SettingsRow';
-import { makeSettingsStyles } from './settingsStyles';
 
 type Count = { applications: number; categories: number; websites?: number };
 
@@ -31,7 +29,6 @@ const totalOf = (c: Count) => c.applications + c.categories + (c.websites ?? 0);
  */
 export function ScreenTimeUsageSection() {
   const colors = useColors();
-  const styles = useMemo(() => makeSettingsStyles(colors), [colors]);
   const usageOn = useSettingsStore(s => s.screenTimeUsage);
   const setUsageOn = useSettingsStore(s => s.setScreenTimeUsage);
   const usageDays = useScreenTimeStore(s => s.usageDays);
@@ -87,8 +84,9 @@ export function ScreenTimeUsageSection() {
 
   const days = usageDays.length;
   return (
-    <SettingsSection
+    <SettingsCard
       label="Screen time for Mood Insights"
+      tone="green"
       footer={`Records how long you use your phone each day, in ${USAGE_STEP_MINUTES} minute steps, and compares it with your mood on the Mood Insights screen. It stays on this phone. Turning it off deletes what it recorded.`}
     >
       <SettingsRow
@@ -101,37 +99,32 @@ export function ScreenTimeUsageSection() {
         onPress={() => { void toggle(); }}
       />
       {usageOn && (
-        <>
-          <View style={styles.sep} />
-          <SettingsRow
-            entryId="screenTimeUsageApps"
-            icon="apps-outline"
-            label="What counts"
-            hint="Pick every category to count all your use."
-            value={totalOf(chosen) === 0 ? 'None' : selectionLabel(chosen.applications, chosen.categories, chosen.websites ?? 0)}
-            chevron
-            onPress={() => { haptics.tap(); void chooseApps(); }}
-          />
-          {usageArmed === false && totalOf(chosen) > 0 && (
-            <>
-              <View style={styles.sep} />
-              <SettingsRow
-                icon="warning-outline"
-                iconColor={colors.red}
-                label="Couldn’t start counting"
-                hint="iOS refused to start it, which can happen when many usage rules are running. Remove a rule or speed bump and open the app again."
-                alwaysShowHint
-              />
-            </>
-          )}
-          <View style={styles.sep} />
-          <SettingsRow
-            icon="calendar-outline"
-            label="Days counted"
-            value={days === 1 ? '1 day' : `${days} days`}
-          />
-        </>
+        <SettingsRow
+          entryId="screenTimeUsageApps"
+          icon="apps-outline"
+          label="What counts"
+          hint="Pick every category to count all your use."
+          value={totalOf(chosen) === 0 ? 'None' : selectionLabel(chosen.applications, chosen.categories, chosen.websites ?? 0)}
+          chevron
+          onPress={() => { haptics.tap(); void chooseApps(); }}
+        />
       )}
-    </SettingsSection>
+      {usageOn && usageArmed === false && totalOf(chosen) > 0 && (
+        <SettingsRow
+          icon="warning-outline"
+          iconColor={colors.red}
+          label="Couldn’t start counting"
+          hint="iOS refused to start it, which can happen when many usage rules are running. Remove a rule or speed bump and open the app again."
+          alwaysShowHint
+        />
+      )}
+      {usageOn && (
+        <SettingsRow
+          icon="calendar-outline"
+          label="Days counted"
+          value={days === 1 ? '1 day' : `${days} days`}
+        />
+      )}
+    </SettingsCard>
   );
 }
