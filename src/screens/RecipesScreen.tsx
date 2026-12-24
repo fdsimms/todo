@@ -71,8 +71,8 @@ import { PaintSelectionProvider, usePaintSelectionRow } from '../components/Pain
 import { useSettingsStore } from '../store/useSettingsStore';
 import { PlanMealSheet } from '../components/PlanMealSheet';
 import { usePlanMeal } from '../hooks/usePlanMeal';
-import { useColors } from '../theme/ThemeContext';
-import { spacing, font, fontWeight, radius, iconSize, interaction, flattenOverlay, type Colors } from '../theme';
+import { PageColors, useColors } from '../theme/ThemeContext';
+import { spacing, font, fontWeight, radius, iconSize, interaction, sectionCard, flattenOverlay, type Colors } from '../theme';
 import { rowMeta, rowTitle } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { confirmDelete } from '../utils/confirmDelete';
@@ -108,6 +108,9 @@ import { BUTTON_LABEL } from '../copy/shared';
 import { TextField } from '../components/TextField';
 import { HoverTouchable } from '../components/HoverTouchable';
 import { SectionHeading } from '../components/SectionHeading';
+import { SectionCardRow } from '../components/SectionCard';
+import { cardEdgesByKey, rowEdges, MIDDLE_ROW, type CardEdges } from '../utils/sectionCards';
+import { mealTypeColorOf, PINNED_COLOR } from '../utils/sectionColor';
 
 /**
  * The recipe box.
@@ -712,28 +715,28 @@ function RecipesList() {
   // also has its ordinary row in the box below (see the prop's note on
   // RecipeRow). Everything passed is a value or one of the stable handlers
   // above, never an arrow bound to this recipe.
-  const recipeRow = useCallback((recipe: Recipe, drag?: () => void, isActive = false, duplicateRow = false) => (
-    <RecipeRow
-      recipe={recipe}
-      // The fallback covers the one commit a just-deleted recipe can still
-      // sit in `draggableData` before its effect catches up with the store.
-      description={rowDescriptions.get(recipe.id) ?? recipeRowFacts(recipe, pantryCounts.get(recipe.id), { sharedName: sharedNames.has(recipe.nameKey), recipesById: libraryById }).join('\n')}
-      colors={colors}
-      styles={styles}
-      drag={drag}
-      isActive={isActive}
-      duplicateRow={duplicateRow}
-      selectionMode={selectionMode}
-      selected={selectedIds.has(recipe.id)}
-      paneActive={pane?.selectedId === recipe.id}
-      onOpen={openRecipe}
-      onToggleSelect={toggleSelection}
-      onSwipeSelect={enterSelectionMode}
-      onPlan={handlePlanRecipe}
-      onToggleUpNext={handleToggleUpNext}
-    />
+  const recipeRow = useCallback((recipe: Recipe, edges: CardEdges, drag?: () => void, isActive = false, duplicateRow = false) => (
+    <SectionCardRow {...edges} lineInset={ROW_TEXT} lifted={isActive}>
+      <RecipeRow
+        recipe={recipe}
+        // The fallback covers the one commit a just-deleted recipe can still
+        // sit in `draggableData` before its effect catches up with the store.
+        description={rowDescriptions.get(recipe.id) ?? recipeRowFacts(recipe, pantryCounts.get(recipe.id), { sharedName: sharedNames.has(recipe.nameKey), recipesById: libraryById }).join('\n')}
+        drag={drag}
+        isActive={isActive}
+        duplicateRow={duplicateRow}
+        selectionMode={selectionMode}
+        selected={selectedIds.has(recipe.id)}
+        paneActive={pane?.selectedId === recipe.id}
+        onOpen={openRecipe}
+        onToggleSelect={toggleSelection}
+        onSwipeSelect={enterSelectionMode}
+        onPlan={handlePlanRecipe}
+        onToggleUpNext={handleToggleUpNext}
+      />
+    </SectionCardRow>
   ), [
-    rowDescriptions, pantryCounts, colors, styles, selectionMode, selectedIds, pane?.selectedId, openRecipe, toggleSelection,
+    rowDescriptions, pantryCounts, selectionMode, selectedIds, pane?.selectedId, openRecipe, toggleSelection,
     enterSelectionMode, handlePlanRecipe, handleToggleUpNext,
   ]);
 
@@ -741,7 +744,16 @@ function RecipesList() {
   // its window whenever the screen renders (its header is rebuilt each time,
   // and it re-wraps renderItem on each of its own renders), so it's the row's
   // memo that saves the work there, as it is in the grouped box.
-  const renderFlatRecipe = useCallback(({ item }: { item: Recipe }) => recipeRow(item), [recipeRow]);
+  const renderFlatRecipe = useCallback(
+    ({ item, index }: { item: Recipe; index: number }) => recipeRow(item, rowEdges(index, visible.length, false)),
+    [recipeRow, visible.length],
+  );
+
+  // Which piece of its meal type's card each row of the grouped box is.
+  const cardEdgesFor = useMemo(
+    () => cardEdgesByKey(visibleDraggableData, recipeListItemKey, item => (item.type === 'header' ? 'heading' : 'row')),
+    [visibleDraggableData],
+  );
 
   /**
    * A small, hand-ordered queue of recipes you want to try but haven't put
@@ -754,14 +766,15 @@ function RecipesList() {
    * specific question, and reordering isn't a thing you're doing mid-bulk-edit.
    */
   const upNextBlock = (selectionMode || searched.trim() || upNextRecipes.length === 0) ? null : (
-    <View style={styles.upNextBlock}>
-      <SectionHeading title="Up next" count={upNextRecipes.length} />
+    <View>
+      <SectionHeading title="Up next" tone={PINNED_COLOR} count={upNextRecipes.length} />
       <SortableList<Recipe>
         data={upNextRecipes}
         onReorder={next => reorderUpNextRecipes(next.map(r => r.id))}
         onDragStateChange={setUpNextDragging}
         placeholderStyle={styles.dropSlot}
-        renderItem={(recipe, _displayIndex, drag, isActive) => recipeRow(recipe, drag, isActive, true)}
+        renderItem={(recipe, displayIndex, drag, isActive) =>
+          recipeRow(recipe, rowEdges(displayIndex, upNextRecipes.length, true), drag, isActive, true)}
       />
     </View>
   );
@@ -802,6 +815,7 @@ function RecipesList() {
         ], screenSettings.action)}
       />
       <ScreenSettingsSheet {...screenSettings.sheet} />
+      <PageColors>
       <HubPills hub="kitchen" active="Recipes" />
       <TipHost screen="recipes" />
       {!selectionMode && !!activeTripShop && (
@@ -939,15 +953,19 @@ function RecipesList() {
                 renderItem={({ item, drag, isActive }) => {
                   // Every row doubles as a target for the add button being
                   // dragged in — see dropTargetsByKey above.
-                  const zone = isActive ? null : dropTargetsByKey.get(recipeListItemKey(item))?.zone ?? null;
+                  const key = recipeListItemKey(item);
+                  const zone = isActive ? null : dropTargetsByKey.get(key)?.zone ?? null;
+                  const edges = cardEdgesFor.get(key) ?? MIDDLE_ROW;
                   const row = item.type === 'header' ? (
                     <SectionHeading
                       title={item.title}
+                      tone={mealTypeColorOf(item.mealType) ?? 'gray'}
+                      alone={edges.last}
                       count={sectionCounts.get(item.mealType ?? '') ?? 0}
                       collapsed={collapsedSections.has(recipeSectionKey(item.mealType))}
                       onPress={() => toggleSectionCollapse(recipeSectionKey(item.mealType))}
                     />
-                  ) : recipeRow(item.recipe, drag, isActive);
+                  ) : recipeRow(item.recipe, edges, drag, isActive);
                   return <FabDropZone zone={zone}>{row}</FabDropZone>;
                 }}
                 // Row 0 is always a header (groupRecipesByMealType never emits
@@ -995,6 +1013,7 @@ function RecipesList() {
           )}
         </>
       )}
+      </PageColors>
 
       {/* The bulk bar sits where the button does, and adding a recipe isn't
           something you're doing mid-selection anyway. */}
@@ -1107,14 +1126,12 @@ function RecipesList() {
  * same rule.
  */
 const RecipeRow = React.memo(function RecipeRow({
-  recipe, description, colors, styles, drag, isActive, duplicateRow, selectionMode, selected, paneActive,
+  recipe, description, drag, isActive, duplicateRow, selectionMode, selected, paneActive,
   onOpen, onToggleSelect, onSwipeSelect, onPlan, onToggleUpNext,
 }: {
   recipe: Recipe;
   /** recipeFacts's subtitle, pantry counts included; read by both the spoken label and the meta line. */
   description: string;
-  colors: Colors;
-  styles: ReturnType<typeof makeStyles>;
   /** The list's cached drag starter for this row; ignored while selecting. */
   drag?: () => void;
   /** The drag overlay's floating copy. */
@@ -1138,6 +1155,12 @@ const RecipeRow = React.memo(function RecipeRow({
   onPlan: (recipe: Recipe) => void;
   onToggleUpNext: (recipe: Recipe) => void;
 }) {
+  // The card's colors, not the screen's: `SectionCardRow` hands them down.
+  const colors = useColors();
+  const styles = useMemo(() => makeRowStyles(colors), [colors]);
+  // The meal type's own color, so a recipe on the Up next shelf or in the
+  // ungrouped box still shows which kind it is.
+  const tile = colors.sections[mealTypeColorOf(recipe.mealType) ?? 'gray'];
   // Registered with the screen's PaintSelectionProvider so a drag down the
   // column of dots picks up this row. Not the drag overlay's copy, which
   // would claim this row's id and evict it on unmount, nor the shelf's.
@@ -1203,8 +1226,8 @@ const RecipeRow = React.memo(function RecipeRow({
           <Ionicons name="image-outline" size={18} color={colors.textTertiary} />
         </View>
       ) : (
-        <View style={[styles.icon, { backgroundColor: colors.accentSubtle }]}>
-          <Ionicons name="restaurant-outline" size={18} color={colors.accent} />
+        <View style={[styles.icon, { backgroundColor: tile.tint }]}>
+          <Ionicons name="restaurant-outline" size={18} color={tile.ink} />
         </View>
       )}
       <View style={styles.info}>
@@ -1342,7 +1365,7 @@ export function RecipesScreen() {
 const makeStyles = (colors: Colors) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.bg,
+    backgroundColor: colors.page,
   },
   cookbookLinksRow: {
     flexDirection: 'row',
@@ -1368,7 +1391,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   activeFilters: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: spacing.md,
+    paddingHorizontal: sectionCard.inset,
     paddingBottom: spacing.sm,
     gap: spacing.sm,
   },
@@ -1376,9 +1399,9 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    backgroundColor: colors.bgSecondary,
-    marginHorizontal: spacing.md,
-    marginTop: spacing.md,
+    backgroundColor: colors.card,
+    marginHorizontal: sectionCard.inset,
+    marginTop: spacing.smd,
     marginBottom: spacing.sm,
     paddingHorizontal: spacing.md,
     borderRadius: radius.md,
@@ -1393,16 +1416,26 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     fontSize: font.md,
     padding: 0,
   },
+  // The first card brings its own gap.
   list: {
-    paddingTop: spacing.sm,
+    paddingTop: 0,
   },
-  // The Up Next shelf, sitting above the box as the list's own
-  // ListHeaderComponent — see the doc comment on upNextBlock.
-  upNextBlock: {
-    paddingBottom: spacing.sm,
+  // A dent in the section's card, the card's own color around it, as on Today.
+  dropSlot: {
+    marginHorizontal: sectionCard.inset,
+    borderWidth: spacing.xs,
+    borderColor: colors.card,
+    backgroundColor: colors.bgTertiary,
   },
-  // A bare glyph, not a tinted tile. The row already opens with an
-  // accentSubtle tile carrying the recipe's own icon, and a second one at the
+});
+
+const THUMB = 36;
+/** Where a row's name starts, for the hairline above it. */
+const ROW_TEXT = spacing.md + THUMB + spacing.md;
+
+const makeRowStyles = (colors: Colors) => StyleSheet.create({
+  // A bare glyph, not a tinted tile. The row already opens with a
+  // tinted tile carrying the recipe's own icon, and a second one at the
   // other end reads as a matching pair of *icons* rather than as a control —
   // the same trap CLAUDE.md documents for an accent InlineAction sitting at
   // the end of a row of already-tinted chips. Bare, it joins the trailing
@@ -1444,25 +1477,16 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     outlineColor: colors.accent,
     outlineOffset: -2,
   },
-  // Subtle slot marking where a dragged recipe will land; mirrors the row's
-  // own footprint (margin + radius), same treatment as Today's dropSlot.
-  dropSlot: {
-    marginHorizontal: spacing.md,
-    marginVertical: spacing.xxs,
-    borderRadius: radius.md,
-    backgroundColor: colors.bgTertiary,
-    opacity: 0.55,
-  },
   icon: {
-    width: 36,
-    height: 36,
+    width: THUMB,
+    height: THUMB,
     borderRadius: radius.sm,
     alignItems: 'center',
     justifyContent: 'center',
   },
   thumb: {
-    width: 36,
-    height: 36,
+    width: THUMB,
+    height: THUMB,
     borderRadius: radius.sm,
     backgroundColor: colors.bgSunken,
   },

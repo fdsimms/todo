@@ -1,5 +1,6 @@
-import { PINNED_COLOR, SECTION_COLORS, aisleColorOf, categoryColorByName, categoryColorOf, colorFromKey, isSectionColor, projectColorOf } from '../utils/sectionColor';
+import { PINNED_COLOR, SECTION_COLORS, aisleColorOf, categoryColorByName, categoryColorOf, colorFromKey, isSectionColor, mealTypeColorOf, projectColorOf } from '../utils/sectionColor';
 import { DEFAULT_AISLES, OTHER_AISLE } from '../utils/groceryAisles';
+import { RECIPE_MEAL_TYPES } from '../types';
 import type { Category } from '../types';
 
 const category = (name: string, sortOrder: number, color: Category['color'] = null) => ({ name, sortOrder, color }) as Category;
@@ -59,6 +60,22 @@ describe('aisleColorOf', () => {
   it('works out an added aisle from its name, the same each time', () => {
     expect(aisleColorOf('Pet food')).toBe(colorFromKey('Pet food'));
     ['', 'constructor', 'toString'].forEach(name => expect(isSectionColor(aisleColorOf(name))).toBe(true));
+  });
+});
+
+describe('mealTypeColorOf', () => {
+  it('gives every meal type a color, and none to a recipe without one', () => {
+    RECIPE_MEAL_TYPES.forEach(type => expect(isSectionColor(mealTypeColorOf(type))).toBe(true));
+    expect(mealTypeColorOf(null)).toBeNull();
+    expect(mealTypeColorOf(undefined)).toBeNull();
+  });
+
+  // A meal type with no recipes has no section, so any two can end up next to each
+  // other. Only the first and last share, which needs every one between to be empty.
+  it('repeats a color only between the first and last sections', () => {
+    const colors = RECIPE_MEAL_TYPES.map(mealTypeColorOf);
+    expect(new Set(colors.slice(0, -1)).size).toBe(colors.length - 1);
+    expect(colors[colors.length - 1]).toBe(colors[0]);
   });
 });
 

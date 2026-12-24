@@ -3,8 +3,8 @@ import { create } from 'zustand';
 /**
  * The route on show right now, whichever kind it is (a tab, or a card pushed
  * over one). Written on every navigation state change and read by `AppFrame`
- * alone, to decide whether the app's column is lifted for a two-pane screen
- * (`columnUncappedFor`). A store rather than a prop on the navigator: the
+ * alone, for how wide the app's column is and what color its sides are
+ * (`columnCap.ts`). A store rather than a prop on the navigator: the
  * navigator is memoized so a tab switch doesn't re-render it and everything it
  * overlays, and this is the one thing that has to change with every switch.
  */

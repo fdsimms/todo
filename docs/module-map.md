@@ -133,7 +133,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/clockTime.ts` — hhmmToDate, logicalDayStart, taskDayStart, carryClockTime, overdueDayCount, hhmmMinutes, effectiveWindowEndTime, formatHHMM, clockTimeToken, formatUntil, +2 more
 - `src/utils/cloudKitTransport.ts` — CLOUDKIT_SOURCE, isCloudKitSyncAvailable, cloudKitUnavailableReason, subscribeToCloudKitChanges, addCloudKitChangeListener, cloudKitChangeHandled, cloudKitTransport
 - `src/utils/coinBurst.ts` — BurstPiece, BURST_GRAVITY, burstPieces, burstOffset, burstOpacity
-- `src/utils/columnCap.ts` — WIDE_LIST_ROUTES, DASHBOARD_ROUTES, UNCAPPED_WIDTH, dashboardColumnsFor, columnCapFor
+- `src/utils/columnCap.ts` — WIDE_LIST_ROUTES, DASHBOARD_ROUTES, CARD_PAGE_ROUTES, UNCAPPED_WIDTH, dashboardColumnsFor, columnCapFor
 - `src/utils/columnDeal.ts` — DealtRow, dealColumns
 - `src/utils/completionCalendarSync.ts` — logTaskCompletionToCalendar, completionEventLink, deleteCompletionEvent
 - `src/utils/completionLogChip.ts` — CompletionLogChip, doseStep, completionLogChips
@@ -638,7 +638,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/searchPantryRun.ts` — runPantry
 - `src/utils/searchSnippet.ts` — HiddenSnippet, SNIPPET_CONTEXT, hiddenSnippet
 - `src/utils/sectionCards.ts` — CardPart, CardEdges, cardEdges, cardEdgesByKey, MIDDLE_ROW, rowEdges
-- `src/utils/sectionColor.ts` — PINNED_COLOR, SECTION_COLORS, SECTION_COLOR_LABELS, isSectionColor, categoryColorOf, categoryColorByName, projectColorOf, colorFromKey, aisleColorOf
+- `src/utils/sectionColor.ts` — PINNED_COLOR, SECTION_COLORS, SECTION_COLOR_LABELS, isSectionColor, categoryColorOf, categoryColorByName, projectColorOf, colorFromKey, aisleColorOf, mealTypeColorOf
 - `src/utils/sectionListLayout.ts` — CellLayout, sectionListCellLayout
 - `src/utils/sectionRegistry.ts` — registerSectionSource, sectionsNow, isChecklistRow
 - `src/utils/secureApiKey.ts` — API_KEY_SECURE_KEY, API_KEY_LEGACY_SETTING, loadAnthropicApiKey, saveAnthropicApiKey, FDC_KEY_SECURE_KEY, GO_UPC_KEY_SECURE_KEY, SYNC_TOKEN_SECURE_KEY, SYNC_TOKEN_READABLE_LOCKED_SETTING, FRANKI_TOKEN_SECURE_KEY, RECORDMENDATIONS_KEY_SECURE_KEY, +11 more

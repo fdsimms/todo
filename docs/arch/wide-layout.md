@@ -13,8 +13,9 @@ that overlays it in `AppNavigator`, and `SheetModal` wraps a full-screen sheet i
 fills the window, so the column does not reach it on its own). A page sheet is sized by iOS and a
 transparent one is a backdrop with a card on it, so neither is framed.
 
-The one thing drawn past the column is the header's color, which would read as a box floating at the
-top if it stopped at the column's edges. The navigators clip to the column, so `AppFrame` draws the
+Only color is drawn past the column. The sides take the page's own (`CARD_PAGE_ROUTES`, for a screen
+whose sections are cards on the darker `colors.page`), or the column reads as a stripe. The header's
+would read as a box floating at the top if it stopped at the column's edges. The navigators clip to the column, so `AppFrame` draws the
 rest beside it, down to the height the screen's own header reports (`HeaderField`, `useHeaderBandStore`).
 
 Three rules follow, and each one is a place a resize or a gutter breaks something quietly:
@@ -247,7 +248,7 @@ Four rules for `WideScroll`, because each is a place it would break quietly:
   both are laid out, and waiting for that draws the page once in the wrong shape. The columns end unevenly,
   which reads as two stacks; a grid of rows would leave a gap under every card shorter than its neighbor.
 - **A route is a dashboard if and only if its screen renders a `WideScroll`**
-  (`noDashboardWithoutWideScroll.test.ts`). Listed without one it is a single card stretched to 1040; used
+  (`columnCapRoutes.test.ts`). Listed without one it is a single card stretched to 1040; used
   without being listed it deals two 350pt columns into the 720 cap.
 - **Below two columns it is a plain `ScrollView`** with its children passed straight through, so a phone,
   an upright iPad and a narrow Mac window draw what they always did. Crossing the breakpoint remounts the
