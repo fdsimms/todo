@@ -147,14 +147,14 @@ describe('getOverview', () => {
     expect(getOverview(stub([])).logSync).toEqual({ healthLogs: 'unknown', journal: 'unknown' });
 
     const journalOff = getOverview(stub([], {
-      serverSharingReports: () => [{ healthLogs: true, journal: false }],
+      serverSharingReports: () => [{ deviceId: 'p1', healthLogs: true, journal: false }],
       moodLogs: () => [{} as never],
     }));
     expect(journalOff.logSync).toEqual({ healthLogs: 'on', journal: 'off' });
     expect(journalOff.healthLogs.note).toBeUndefined();
 
     const healthOff = getOverview(stub([], {
-      serverSharingReports: () => [{ healthLogs: false, journal: true }],
+      serverSharingReports: () => [{ deviceId: 'p1', healthLogs: false, journal: true }],
       moodLogs: () => [{} as never],
     }));
     // Entries are here, and the note still says they are only the ones from before.

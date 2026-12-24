@@ -53,6 +53,12 @@ export interface ConfirmTokens {
    * its request as `expired`, and not spent, so the caller can preview it again.
    */
   take(token: string, echoed?: readonly string[]): TakenChange;
+  /**
+   * Forgets every preview, used or waiting, and overwrites what they said. For
+   * a person removing their logs from the server, since a preview quotes the
+   * entry it is about. One still waiting then reads as unknown, and is previewed again.
+   */
+  clear(): void;
 }
 
 /**
@@ -94,6 +100,13 @@ export function createConfirmTokens(now: () => number = Date.now, path = ':memor
       }
       db.prepare('UPDATE confirm_tokens SET spent = 1 WHERE token = ?').run(token);
       return { ok: true, tool: row.tool, args: JSON.parse(row.args) as Record<string, unknown>, summary };
+    },
+    clear() {
+      const secureDelete = db.pragma('secure_delete', { simple: true });
+      db.pragma('secure_delete = ON');
+      db.exec('DELETE FROM confirm_tokens');
+      db.pragma('wal_checkpoint(TRUNCATE)');
+      db.pragma(`secure_delete = ${secureDelete}`);
     },
   };
 }
@@ -290,7 +303,7 @@ function describeOne(e: AgentLedgerEntry, dayOf: (iso: string) => string, names?
           : e.action === 'completed' ? `Check off ${t} on the grocery list`
           : e.action === 'cleared' ? `Take ${t} off the grocery list`
           : `Uncheck ${t} on the grocery list`;
-      case 'food': return `Log ${t} in the food log, marked as estimated`;
+      case 'food': return 'Change the food log';
       case 'mood': return 'Record a mood check-in';
       case 'medication': return 'Record a medication dose';
       case 'person': return `Add ${t} to someone's history`;

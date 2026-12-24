@@ -19,6 +19,11 @@
  * It also means the box holding somebody's entire database cannot read it
  * without deserialising it itself, which is not encryption and is not nothing.
  *
+ * The one thing that edits what is stored is `rewrite`, for a person asking for
+ * their logs to be taken off the server (privateLogs.ts). It is handed the text
+ * to look for and a function from one payload to another, so what a payload
+ * means is still decided outside this file.
+ *
  * ## The cursor is the sequence number, as a string
  *
  * `syncEngine` stores a cursor verbatim and never interprets it, so a store is
@@ -42,6 +47,19 @@ export interface SyncStore {
   /** Drops payloads older than the horizon. Returns how many went. */
   prune(olderThanDays: number, now?: Date): number;
   count(): number;
+  /** The newest payload's position, 0 when there is none. */
+  latestSeq(): number;
+  /** Whether any payload after position `after` contains any of `texts`, exactly as stored. */
+  holdsAny(texts: readonly string[], after?: number): boolean;
+  /** When the newest payload containing `text` arrived, looking back to `since` (ISO), or null. */
+  lastArrival(text: string, since: string): string | null;
+  /**
+   * Replaces each payload containing any of `texts` with what `edit` returns
+   * for it, all of them or none. Each keeps its position, so no device's cursor
+   * moves and nothing is skipped or sent twice. The text replaced is
+   * overwritten in the file, not only unlinked. Returns how many changed.
+   */
+  rewrite(texts: readonly string[], edit: (payload: string) => string): number;
 }
 
 /**
@@ -96,6 +114,11 @@ export function openSyncStore(filePath: string): SyncStore {
   );
   const deleteOld = db.prepare('DELETE FROM payloads WHERE created_at < ?');
   const countAll = db.prepare('SELECT COUNT(*) AS n FROM payloads');
+  const maxSeq = db.prepare('SELECT COALESCE(MAX(seq), 0) AS n FROM payloads');
+  const newestWith = db.prepare(
+    'SELECT created_at FROM payloads WHERE created_at >= ? AND instr(payload, ?) > 0 ORDER BY seq DESC LIMIT 1'
+  );
+  const containing = (texts: readonly string[]) => texts.map(() => 'instr(payload, ?) > 0').join(' OR ');
 
   return {
     push(payload: string): void {
@@ -123,6 +146,45 @@ export function openSyncStore(filePath: string): SyncStore {
     },
 
     count: () => (countAll.get() as { n: number }).n,
+
+    latestSeq: () => (maxSeq.get() as { n: number }).n,
+
+    holdsAny(texts: readonly string[], after = 0): boolean {
+      if (texts.length === 0) return false;
+      return db.prepare(`SELECT 1 FROM payloads WHERE seq > ? AND (${containing(texts)}) LIMIT 1`).get(after, ...texts) !== undefined;
+    },
+
+    lastArrival(text: string, since: string): string | null {
+      return (newestWith.get(since, text) as { created_at: string } | undefined)?.created_at ?? null;
+    },
+
+    rewrite(texts: readonly string[], edit: (payload: string) => string): number {
+      if (texts.length === 0) return 0;
+      // The positions first and the payloads one at a time: three months of
+      // them read at once is more memory than the machine has.
+      const seqs = db.prepare(`SELECT seq FROM payloads WHERE ${containing(texts)}`).pluck().all(...texts) as number[];
+      const read = db.prepare('SELECT payload FROM payloads WHERE seq = ?').pluck();
+      const write = db.prepare('UPDATE payloads SET payload = ? WHERE seq = ?');
+      const secureDelete = db.pragma('secure_delete', { simple: true });
+      db.pragma('secure_delete = ON');
+      try {
+        let changed = 0;
+        db.transaction(() => {
+          for (const seq of seqs) {
+            const before = read.get(seq) as string;
+            const after = edit(before);
+            if (after === before) continue;
+            write.run(after, seq);
+            changed++;
+          }
+        })();
+        // The log beside the file still holds the old text until this.
+        if (changed > 0) db.pragma('wal_checkpoint(TRUNCATE)');
+        return changed;
+      } finally {
+        db.pragma(`secure_delete = ${secureDelete}`);
+      }
+    },
   };
 }
 

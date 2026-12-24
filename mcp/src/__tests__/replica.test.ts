@@ -1752,7 +1752,7 @@ describe('the replica', () => {
     mockRaw.runSync("INSERT OR REPLACE INTO settings (key, value) VALUES ('syncServerSharing:p2', 'not json')");
     // The switch itself never travels, so a stray copy of it says nothing.
     mockRaw.runSync("INSERT OR REPLACE INTO settings (key, value) VALUES ('syncServerJournal', '1')");
-    expect(replica.serverSharingReports()).toEqual([{ healthLogs: true, journal: false }]);
+    expect(replica.serverSharingReports()).toEqual([{ deviceId: 'p1', healthLogs: true, journal: false }]);
   });
 
   it('reads the tombstone a deleted task leaves, and tells one deleted here from one a device sent', () => {

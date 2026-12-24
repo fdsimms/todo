@@ -39,8 +39,17 @@
  * - **The approval form's hidden fields are re-checked**, not trusted: the SDK
  *   validated the client and redirect URI on the way in, but the POST that
  *   carries the password is a fresh request anyone can forge.
+ * - **Signing in only ever returns to Claude or to this computer.** A code goes to
+ *   the redirect the client registered, and registering takes no password, so the
+ *   addresses are a fixed list (`redirectAllowed`, the same one Franki's server
+ *   keeps), checked when a client registers and again before the page is shown or
+ *   approved. Refreshing a token doesn't ask: it goes nowhere new, and a client
+ *   approved before the list existed keeps its connection.
+ * - **Changing the password signs every chat connection out**, at the next start
+ *   (`signOutOnNewPassword`). The clients stay, so Claude connects again without
+ *   being removed and added.
  */
-import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 import BetterSqlite3 from 'better-sqlite3';
 
 export const MIN_PASSWORD_LENGTH = 16;
@@ -55,6 +64,13 @@ export const MAX_UNAPPROVED_CLIENTS = 1000;
 /** Wrong passwords from everybody together, per window, before the page says so. */
 export const WRONG_PASSWORD_LIMIT = 50;
 export const WRONG_PASSWORD_WINDOW_S = 15 * 60;
+
+/** Where the Claude chat takes a sign-in, on both of its names. Compared whole. */
+export const CLAUDE_CALLBACKS: readonly string[] = [
+  'https://claude.ai/api/mcp/auth_callback',
+  'https://claude.com/api/mcp/auth_callback',
+];
+const LOOPBACK_HOSTS: readonly string[] = ['localhost', '127.0.0.1', '[::1]'];
 
 export const SCOPE_READ = 'read';
 export const SCOPE_WRITE = 'write';
@@ -89,7 +105,7 @@ export interface VerifiedToken {
  * error code it maps to.
  */
 export class OAuthRefusal extends Error {
-  constructor(readonly code: 'invalid_grant' | 'invalid_token' | 'invalid_request' | 'invalid_target' | 'invalid_client_metadata', message: string) {
+  constructor(readonly code: 'invalid_grant' | 'invalid_token' | 'invalid_request' | 'invalid_target' | 'invalid_client_metadata' | 'invalid_redirect_uri', message: string) {
     super(message);
   }
 }
@@ -100,6 +116,34 @@ const newSecret = (): string => randomBytes(32).toString('base64url');
 /** Compares by hash, so the time taken says nothing about either length. */
 export function passwordMatches(supplied: string, expected: string): boolean {
   return timingSafeEqual(createHash('sha256').update(supplied).digest(), createHash('sha256').update(expected).digest());
+}
+
+/** The address when it is this computer over plain http, any port and path (Claude Code picks a free port each time). */
+function loopbackUrl(uri: string): URL | null {
+  try {
+    const url = new URL(uri);
+    return url.protocol === 'http:' && LOOPBACK_HOSTS.includes(url.hostname) && !url.username && !url.password ? url : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Whether a sign-in may return to this address: the Claude chat's own, or an app on this computer. */
+export function redirectAllowed(uri: string): boolean {
+  return CLAUDE_CALLBACKS.includes(uri) || loopbackUrl(uri) !== null;
+}
+
+/**
+ * Whether the client registered this address. A loopback one may come back on
+ * another port (RFC 8252, and what the SDK's own /authorize accepts).
+ */
+function isRegistered(client: OAuthClient, uri: string): boolean {
+  if (client.redirect_uris.includes(uri)) return true;
+  const asked = loopbackUrl(uri);
+  return asked !== null && client.redirect_uris.some(r => {
+    const known = loopbackUrl(r);
+    return known !== null && known.hostname === asked.hostname && known.pathname === asked.pathname && known.search === asked.search;
+  });
 }
 
 export interface OAuthConfig {
@@ -129,6 +173,13 @@ export function oauthConfigProblem(password: string | undefined, publicUrl: stri
   return null;
 }
 
+/** Why the approval page can't be shown for this address, in words for the person looking at it, or null. */
+export function redirectProblem(uri: string): string | null {
+  return redirectAllowed(uri)
+    ? null
+    : 'This sign-in would go to an address this server does not connect to. Remove the connector in Claude, add it again, and press Connect.';
+}
+
 /** What the approval form posts back. Every field is untrusted. */
 export interface ApprovalForm {
   client_id?: unknown;
@@ -151,6 +202,23 @@ export interface PendingAuthorization {
   codeChallenge: string;
   state?: string;
   resource?: URL;
+}
+
+/**
+ * Signs every chat connection out when the password isn't the one the store was
+ * last opened with. What is kept is a salted scrypt hash, slow to guess from a
+ * copy of the file. A store with none yet (from before this, or new) only
+ * records it: nothing says the password changed.
+ */
+function signOutOnNewPassword(db: BetterSqlite3.Database, password: string): void {
+  const hashed = (salt: string): string => `${salt}:${scryptSync(password, salt, 32).toString('hex')}`;
+  const row = db.prepare("SELECT value FROM oauth_meta WHERE key = 'password'").get() as { value: string } | undefined;
+  if (row && row.value === hashed(row.value.split(':')[0])) return;
+  db.transaction(() => {
+    if (row) db.exec('DELETE FROM oauth_tokens; DELETE FROM oauth_codes;');
+    db.prepare("INSERT OR REPLACE INTO oauth_meta (key, value) VALUES ('password', ?)").run(hashed(randomBytes(16).toString('hex')));
+  })();
+  if (row) console.error('MCP_OAUTH_PASSWORD changed: every chat connection was signed out. Connect again with the new password.');
 }
 
 export function openOAuthStore(path: string, config: OAuthConfig) {
@@ -179,7 +247,12 @@ export function openOAuthStore(path: string, config: OAuthConfig) {
       resource TEXT,
       expires_at INTEGER NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS oauth_meta (
+      key TEXT PRIMARY KEY NOT NULL,
+      value TEXT NOT NULL
+    );
   `);
+  signOutOnNewPassword(db, config.password);
 
   // Added after the first release. A client holding a code or a token was
   // approved; any other from before reads as not, and is dropped only when more
@@ -260,6 +333,9 @@ export function openOAuthStore(path: string, config: OAuthConfig) {
 
     registerClient(client: Omit<OAuthClient, 'client_id'> & { client_id?: string }): OAuthClient {
       const full = { ...client, client_id: client.client_id ?? newSecret() } as OAuthClient;
+      if (!full.redirect_uris.every(redirectAllowed)) {
+        throw new OAuthRefusal('invalid_redirect_uri', 'This server only signs in the Claude chat (claude.ai) and apps on your own computer (localhost).');
+      }
       const info = JSON.stringify(full);
       if (Buffer.byteLength(info) > MAX_CLIENT_BYTES) {
         throw new OAuthRefusal('invalid_client_metadata', `A registration can be at most ${MAX_CLIENT_BYTES} bytes.`);
@@ -269,7 +345,10 @@ export function openOAuthStore(path: string, config: OAuthConfig) {
       return full;
     },
 
-    /** The approval page for one pending authorization. */
+    /**
+     * The approval page for one pending authorization. Callers check
+     * `redirectProblem` first and show that instead when there is one.
+     */
     approvalPage(pending: PendingAuthorization, error?: string): string {
       return renderApprovalPage(pending, config.writesEnabled, error);
     },
@@ -286,9 +365,11 @@ export function openOAuthStore(path: string, config: OAuthConfig) {
       const redirectUri = str(form.redirect_uri);
       const challenge = str(form.code_challenge);
       const client = clientId ? getClient(clientId) : undefined;
-      if (!client || !redirectUri || !challenge || !client.redirect_uris.includes(redirectUri)) {
+      if (!client || !redirectUri || !challenge || !isRegistered(client, redirectUri)) {
         return { ok: false, status: 400, error: 'This sign-in link is not valid. Start again from Claude.' };
       }
+      const problem = redirectProblem(redirectUri);
+      if (problem) return { ok: false, status: 400, error: problem };
       const resource = str(form.resource);
       try {
         checkResource(resource);
@@ -407,6 +488,8 @@ function renderApprovalPage(pending: PendingAuthorization, writesEnabled: boolea
   const hidden = (name: string, value: string | undefined): string =>
     value === undefined ? '' : `<input type="hidden" name="${name}" value="${escapeHtml(value)}">`;
   const who = escapeHtml(pending.client.client_name || 'An app');
+  const host = `<strong>${escapeHtml(new URL(pending.redirectUri).host)}</strong>`;
+  const goesTo = loopbackUrl(pending.redirectUri) ? `an app on this computer (${host})` : host;
   const write = writesEnabled
     ? `<label class="check"><input type="checkbox" name="allow_write"> Also let it make changes: add and complete tasks, and edit the grocery list</label>`
     : '';
@@ -431,6 +514,7 @@ button { width:100%; margin-top:20px; padding:14px; font-size:17px; font-weight:
 <body><main><div class="card">
 <h1>Connect to your todo app</h1>
 <p>${who} wants to read your tasks, projects, groceries and logs. Enter the password you set on the server to allow it.</p>
+<p>After you allow it, you go back to ${goesTo}.</p>
 ${error ? `<p class="error">${escapeHtml(error)}</p>` : ''}
 <form method="post" action="/oauth/approve">
 ${hidden('client_id', pending.client.client_id)}

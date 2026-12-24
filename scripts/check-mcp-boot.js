@@ -12,9 +12,11 @@
  *
  * It also checks that no route reads a request body before the token, that a
  * tool refuses an argument it doesn't take (that hook is inside the SDK), that
- * the read token is offered read-only tools alone, and that each sign-in route
- * counts attempts per caller. Jest can't check the last two either: it can't
- * load server.ts, where a tool is registered and a route is limited.
+ * the read token is offered read-only tools alone, that a request holds one
+ * message, that a sign-in only returns to an allowed address, and that each
+ * sign-in route counts attempts per caller. Jest can't check the last four
+ * either: it can't load server.ts, where a tool is registered and a route is
+ * set up.
  *
  * Needs `npm ci` and `npm ci --prefix mcp` first. Writes only to a temp dir.
  */
@@ -74,7 +76,7 @@ function finish(ok, message) {
  */
 async function bodiesReadBeforeAuth() {
   const early = [];
-  for (const path of ['/mcp', '/sync/push', '/no-such-route']) {
+  for (const path of ['/mcp', '/sync/push', '/sync/logs/check', '/sync/logs/remove', '/no-such-route']) {
     const res = await fetch(`http://127.0.0.1:${PORT}${path}`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -139,6 +141,21 @@ async function toolListProblem() {
   return null;
 }
 
+/** Whether several messages in one request are refused, and only after the token is checked. */
+async function batchProblem() {
+  const message = id => ({ jsonrpc: '2.0', id, method: 'tools/list', params: {} });
+  for (const [token, wanted] of [['wrong', 401], [WRITE_TOKEN, 400]]) {
+    const res = await fetch(`http://127.0.0.1:${PORT}/mcp`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', authorization: `Bearer ${token}` },
+      body: JSON.stringify([message(1), message(2)]),
+    });
+    await res.text();
+    if (res.status !== wanted) return `two messages in one request to /mcp answered HTTP ${res.status}, not ${wanted}`;
+  }
+  return null;
+}
+
 /** A form post as it reaches the app on Fly: the caller in Fly-Client-IP, the app's own address last. */
 function postFrom(ip, path, body, type = 'application/x-www-form-urlencoded') {
   return fetch(`http://127.0.0.1:${PORT}${path}`, {
@@ -147,6 +164,36 @@ function postFrom(ip, path, body, type = 'application/x-www-form-urlencoded') {
     headers: { 'content-type': type, 'fly-client-ip': ip, 'x-forwarded-for': `${ip}, 198.51.100.1` },
     body: type === 'application/json' ? JSON.stringify(body) : new URLSearchParams(body),
   });
+}
+
+const CLAUDE_CALLBACK = 'https://claude.ai/api/mcp/auth_callback';
+
+const register = (ip, redirect) =>
+  postFrom(ip, '/register', { redirect_uris: [redirect], token_endpoint_auth_method: 'none' }, 'application/json');
+
+/** What's wrong with where a sign-in may return to (redirectAllowed in mcp/src/oauth.ts), or null. */
+async function redirectProblem() {
+  const refused = await register('203.0.113.6', 'https://example.com/callback');
+  const { error } = await refused.json();
+  if (refused.status !== 400 || error !== 'invalid_redirect_uri') return `registering another site's address answered HTTP ${refused.status} ${error}`;
+
+  const pageFor = (client_id, redirect_uri) =>
+    fetch(`http://127.0.0.1:${PORT}/authorize?${new URLSearchParams({
+      client_id, redirect_uri, response_type: 'code', code_challenge: 'challenge', code_challenge_method: 'S256',
+    })}`, { redirect: 'manual' });
+  const { client_id } = await (await register('203.0.113.6', CLAUDE_CALLBACK)).json();
+  const page = await pageFor(client_id, CLAUDE_CALLBACK);
+  if (page.status !== 200 || !(await page.text()).includes('<strong>claude.ai</strong>')) return `the approval page for Claude answered HTTP ${page.status}, or doesn't say where it goes back to`;
+
+  // A client from before the list, put in the store by hand: registering refuses one now.
+  const db = new (require(join(mcpDir, 'node_modules', 'better-sqlite3')))(join(dataDir, 'oauth.db'));
+  const old = 'https://example.com/callback';
+  db.prepare('INSERT INTO oauth_clients (client_id, info, created_at) VALUES (?, ?, ?)')
+    .run('old', JSON.stringify({ client_id: 'old', redirect_uris: [old] }), Math.floor(Date.now() / 1000));
+  db.close();
+  const oldPage = await pageFor('old', old);
+  if (oldPage.status !== 400) return `the approval page for an address that isn't allowed answered HTTP ${oldPage.status}, not 400`;
+  return null;
 }
 
 /**
@@ -162,11 +209,9 @@ async function signInLimitProblem() {
     if (left[0] !== left[1]) return `${path} counts two callers as one (${left.join(', then ')} tries left)`;
   }
 
-  const redirect = 'https://example.com/callback';
-  const registered = await postFrom('203.0.113.3', '/register', { redirect_uris: [redirect], token_endpoint_auth_method: 'none' }, 'application/json');
-  const { client_id } = await registered.json();
+  const { client_id } = await (await register('203.0.113.3', CLAUDE_CALLBACK)).json();
   const signIn = (ip, password) =>
-    postFrom(ip, '/oauth/approve', { client_id, redirect_uri: redirect, code_challenge: 'challenge', password });
+    postFrom(ip, '/oauth/approve', { client_id, redirect_uri: CLAUDE_CALLBACK, code_challenge: 'challenge', password });
   for (const caller of [() => '203.0.113.5', i => `2001:db8:0:${i}::1`]) {
     for (let i = 0; i < 10; i++) {
       const { status } = await signIn(caller(i), 'wrong');
@@ -195,6 +240,10 @@ async function signInLimitProblem() {
       if (allowed.includes("doesn't take") || !allowed.includes('"result"')) return finish(false, `get_overview failed: ${allowed.slice(0, 300)}`);
       const tools = await toolListProblem().catch(e => e.message);
       if (tools !== null) return finish(false, tools);
+      const batch = await batchProblem().catch(e => e.message);
+      if (batch !== null) return finish(false, batch);
+      const redirect = await redirectProblem().catch(e => e.message);
+      if (redirect !== null) return finish(false, redirect);
       const limits = await signInLimitProblem().catch(e => e.message);
       if (limits !== null) return finish(false, limits);
       return finish(true, up);

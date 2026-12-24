@@ -8,7 +8,7 @@ CI fails if it is out of date. Run it after adding or growing a file.
 **Read narrowly.** 137 files are over 1,000 lines, 99 of
 them source rather than tests. The ten biggest source files:
 
-`store/useTaskStore.ts` (13.6k), `db/database.ts` (11.8k), `mcp/src/replica.ts` (10.3k),
+`store/useTaskStore.ts` (13.6k), `db/database.ts` (11.9k), `mcp/src/replica.ts` (10.3k),
 `components/TaskEditor.tsx` (9.7k), `components/TaskItem.tsx` (7.9k),
 `store/useSettingsStore.ts` (7.7k), `utils/demoSeed.ts` (7.1k),
 `screens/TodayScreen.tsx` (6.8k), `store/useGroceryStore.ts` (6.0k),

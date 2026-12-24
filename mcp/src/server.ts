@@ -23,6 +23,7 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 import { mcpAuthRouter, getOAuthProtectedResourceMetadataUrl } from '@modelcontextprotocol/sdk/server/auth/router.js';
 import type { OAuthServerProvider } from '@modelcontextprotocol/sdk/server/auth/provider.js';
 import {
+  CustomOAuthError,
   InvalidClientMetadataError,
   InvalidGrantError,
   InvalidRequestError,
@@ -36,10 +37,13 @@ import { z } from 'zod';
 
 import { authorize, bearerToken, scopeFor, type AuthScope } from './auth';
 import { clientAddress, onFly } from './clientAddress';
-import { oauthConfigProblem, openOAuthStore, OAuthRefusal, SCOPE_READ, SCOPE_WRITE, type OAuthClient, type OAuthStore } from './oauth';
+import { oauthConfigProblem, openOAuthStore, redirectProblem, OAuthRefusal, SCOPE_READ, SCOPE_WRITE, type OAuthClient, type OAuthStore } from './oauth';
 import { installExpoSqliteShim, openReplica, type Replica } from './replica';
 import { openSyncStore, DEFAULT_RETENTION_DAYS, type SyncStore } from './syncStore';
 import { pcStatus, PcStatusRefusal } from './pcStatus';
+import { createPrivateLogs, isPrivateLogKind, type PrivateLogs } from './privateLogs';
+import type { ShimDatabase } from './expoSqliteShim';
+import type { PrivateLogKind } from '../../src/db/syncTracking';
 import { createSyncGate, READ_WAIT_MS, WRITE_WAIT_MS, type SyncGate } from './syncGate';
 import { createTimingLog, noteWait, MAX_TIMINGS } from './timings';
 import {
@@ -1996,7 +2000,7 @@ function registerWriteTools(
 
   server.tool(
     'log_food',
-    `Log something the person ate, with your estimate of its nutrition for the whole amount eaten. Amounts are keyed ${ESTIMATE_KEY_LIST.join(', ')}; leave out any you cannot estimate (absent is not zero). Vitamins and minerals are not estimated: a supplement's come from its label (set_supplement_nutrients). Without apply: true it only shows the figures as the app read them: show the person, and log it once they agree, since the app never stores an estimate nobody looked at. When the description names more than one thing (a drink, a pretzel and a dessert), also give a breakdown: one line per thing, each with its own amounts, adding up to the total for every nutrient (a breakdown that does not add up is refused). It is kept on the entry so the person can see what each part contributed; skip it for a single item. The entry is marked as estimated. It is not in Apple Health when this returns: the phone writes it there the next time the app is opened, if Health writing is on there, so never say it is already in Health. It is held by default: it counts in their day but is not written to Health until they confirm it on the phone, or ${HELD_RELEASE_WORDS} passes. Pass hold: false only when the person says it is already eaten and the amount is final.`,
+    `Log something the person ate, with your estimate of its nutrition for the whole amount eaten. Amounts are keyed ${ESTIMATE_KEY_LIST.join(', ')}; leave out any you cannot estimate (absent is not zero). Vitamins and minerals are not estimated: a supplement's come from its label (set_supplement_nutrients). The preview's details give the figures as the app read them: show the person, and confirm once they agree, since the app never stores an estimate nobody looked at. When the description names more than one thing (a drink, a pretzel and a dessert), also give a breakdown: one line per thing, each with its own amounts, adding up to the total for every nutrient (a breakdown that does not add up is refused). It is kept on the entry so the person can see what each part contributed; skip it for a single item. The entry is marked as estimated. It is not in Apple Health when this returns: the phone writes it there the next time the app is opened, if Health writing is on there, so never say it is already in Health. It is held by default: it counts in their day but is not written to Health until they confirm it on the phone, or ${HELD_RELEASE_WORDS} passes. Pass hold: false only when the person says it is already eaten and the amount is final.`,
     {
       label: z.string().min(1).describe(`The entry's name, at most ${ESTIMATE_FIELD_MAX_LENGTH} characters; a longer one is refused. Put the detail of a meal with parts in breakdown.`),
       quantity: z.string().optional().describe('How much, as a number and one unit word, optionally "of" and one food: "1 piece", "2 slices", "1 bowl of pho". The phone asks "how many" from this when the person changes the amount, so keep sizes, weights and brand words out of it (they go in label). Default "1 serving".'),
@@ -2141,7 +2145,7 @@ function registerWriteTools(
 
   server.tool(
     'set_nutrition_targets',
-    `Set or clear (null) the daily figures the food log reads a day's totals against, keyed ${NUTRIENT_KEY_LIST.join(', ')} (waterMl is the water goal). Set only figures the person gives you: the app ships with no targets and never suggests one, so do not propose a number of your own. list_food_log shows the current ones.`,
+    `Set or clear (null) the daily figures the food log reads a day's totals against, keyed ${NUTRIENT_KEY_LIST.join(', ')} (waterMl is the water goal). Set only figures the person gives you: the app ships with no targets and never suggests one, so do not propose a number of your own. list_food_log shows the current ones. Refused while Include health logs is off on the phone, since the copy here may be out of date.`,
     { targets: z.record(z.number().nullable()) },
     async ({ targets }) => {
       try {
@@ -2827,7 +2831,7 @@ function registerWriteTools(
 
   server.tool(
     'batch_update_tasks',
-    `Edit, complete or reschedule up to ${MAX_BATCH} tasks in one call. Without apply: true it is a preview: each row says exactly what would change (field by field, before and after), and nothing is written. Show the preview to the person, then send the same changes with apply: true. If any change would be refused, the whole batch is refused before anything is written, and that row says why. "defer" moves one occurrence of a repeating task without moving its schedule, the same as defer_task. "complete" on a task that asks a question needs deliverableValue (or null to skip the question). ${ADVANCED_TASK_FIELDS_NOTE}`,
+    `Edit, complete or reschedule up to ${MAX_BATCH} tasks in one call. The preview's details have a row per task saying exactly what would change (field by field, before and after). If any change would be refused, the whole batch is refused before anything is written, and that row says why. "defer" moves one occurrence of a repeating task without moving its schedule, the same as defer_task. "complete" on a task that asks a question needs deliverableValue (or null to skip the question). ${ADVANCED_TASK_FIELDS_NOTE}`,
     {
       changes: z.array(z.discriminatedUnion('action', [
         z.object({ id: z.string().min(1), action: z.literal('update'), fields: z.object({ title: z.string().optional(), ...coreTaskFieldsShape }).strict() }),
@@ -2847,7 +2851,7 @@ function registerWriteTools(
 
   server.tool(
     'quick_add',
-    `Add up to ${MAX_QUICK_ADD} tasks from lines of text, each read with the app's own quick-add grammar: "Pay rent tomorrow 5pm #home !high ^easy ~30m +Moving". Dates and repeats ("every other Monday"), #category or #tag, !priority, ^difficulty (trivial, easy, normal, hard), +project, an estimate (~30m) and a date that can wait ("~fri": Friday, or later if that day is full) are read out of the title; anything that matches nothing stays in the title and the row says so. Start a line with "remind me" to set a reminder at its time. Bullets and numbering are ignored, so a pasted list works. Every task lands in a category, so a line needs #category unless a +project's default, one of the person's title rules or their new-task default supplies one; a line with none comes back as a problem and nothing is added until it has one. Without apply: true it only shows how each line reads.`,
+    `Add up to ${MAX_QUICK_ADD} tasks from lines of text, each read with the app's own quick-add grammar: "Pay rent tomorrow 5pm #home !high ^easy ~30m +Moving". Dates and repeats ("every other Monday"), #category or #tag, !priority, ^difficulty (trivial, easy, normal, hard), +project, an estimate (~30m) and a date that can wait ("~fri": Friday, or later if that day is full) are read out of the title; anything that matches nothing stays in the title and the row says so. Start a line with "remind me" to set a reminder at its time. Bullets and numbering are ignored, so a pasted list works. Every task lands in a category, so a line needs #category unless a +project's default, one of the person's title rules or their new-task default supplies one; a line with none comes back as a problem and nothing is added until it has one. The preview's details show how each line reads.`,
     {
       lines: z.array(z.string()).min(1),
       apply: z.boolean().optional(),
@@ -3070,7 +3074,7 @@ function registerWriteTools(
 
   server.tool(
     'set_supplement_nutrients',
-    'Set what one serving of a supplement contains, from its label, or clear it with clear: true. Every dose of that medicine recorded afterwards (here or on the phone) adds those vitamins and minerals to the day\'s food log, and the phone writes them to Apple Health if that is on; earlier doses keep what they added. servingAmount and servingUnit are the serving the label\'s figures are for (serving size 2 tablets: 2 and "tablet"); a dose recorded in that unit counts that many servings and any other dose counts one. amounts are keyed by nutrient name, each in the unit its name states (vitaminDMcg is micrograms, magnesiumMg milligrams). Leave out any nutrient the label does not list: a blank is unknown, and a 0 says the label stated none. otherIngredients is for what the label lists that is not one of those nutrients (ashwagandha, L-theanine, saffron, EPA/DHA): each is a name, an amount and a unit (mg, mcg, g or IU) per serving. They show with each dose in the app and are never added to the food log or Apple Health. A supplement with only such ingredients is fine. Only from a label the person gave you, never estimated.',
+    'Set what one serving of a supplement contains, from its label, or clear it with clear: true. Every dose of that medicine recorded afterwards (here or on the phone) adds those vitamins and minerals to the day\'s food log, and the phone writes them to Apple Health if that is on; earlier doses keep what they added. servingAmount and servingUnit are the serving the label\'s figures are for (serving size 2 tablets: 2 and "tablet"); a dose recorded in that unit counts that many servings and any other dose counts one. amounts are keyed by nutrient name, each in the unit its name states (vitaminDMcg is micrograms, magnesiumMg milligrams). Leave out any nutrient the label does not list: a blank is unknown, and a 0 says the label stated none. otherIngredients is for what the label lists that is not one of those nutrients (ashwagandha, L-theanine, saffron, EPA/DHA): each is a name, an amount and a unit (mg, mcg, g or IU) per serving. They show with each dose in the app and are never added to the food log or Apple Health. A supplement with only such ingredients is fine. Only from a label the person gave you, never estimated. Refused while Include health logs is off on the phone, since the copy here may be out of date.',
     {
       name: z.string().min(1),
       servingAmount: z.number().positive().optional(),
@@ -3094,7 +3098,7 @@ function registerWriteTools(
 
   server.tool(
     'archive_medication',
-    'Move a medicine out of "what you take" on the Medication screen (it stops being offered), or bring it back with archived: false. No dose is deleted.',
+    'Move a medicine out of "what you take" on the Medication screen (it stops being offered), or bring it back with archived: false. No dose is deleted. Refused while Include health logs is off on the phone, since the copy here may be out of date.',
     { name: z.string().min(1), archived: z.boolean().optional().describe('Default true.') },
     async ({ name, archived }) => {
       try {
@@ -3107,7 +3111,7 @@ function registerWriteTools(
 
   server.tool(
     'add_medication',
-    'Add a medicine to the person\'s list by name, before any dose is recorded, as Add medication does on the Medications screen. It stays listed with no doses, and one that is archived is brought back. Use it when they say they take, or are about to start, something; record actual doses with log_medication. Nothing is added twice: a name already listed (in any capitalization) changes nothing.',
+    'Add a medicine to the person\'s list by name, before any dose is recorded, as Add medication does on the Medications screen. It stays listed with no doses, and one that is archived is brought back. Use it when they say they take, or are about to start, something; record actual doses with log_medication. Nothing is added twice: a name already listed (in any capitalization) changes nothing. Refused while Include health logs is off on the phone, since the copy here may be out of date.',
     { name: z.string().min(1) },
     async ({ name }) => {
       try {
@@ -3120,7 +3124,7 @@ function registerWriteTools(
 
   server.tool(
     'set_medication_limit',
-    'Set the limit the person gave for a listed medicine, as its page does, or clear it with clear: true. Any of: minHours (fewest hours between two doses), maxPer24h (most doses in any 24 hours), maxAmount24h ({amount, unit}, e.g. 1200 and "mg": the most of one unit in any 24 hours, for a label stated as a total; only doses recorded in that unit are added up), maxDose ({amount, unit}, e.g. 2 and "tablet": the most in a single dose, for a label that says "do not exceed 2 tablets" at once). A cap you leave out keeps its current value; null removes it. It is the person\'s own limit, never a prescription and never yours to work out: set it only from figures they gave you, copied from the label or what their doctor told them, and say back what you set. The phone asks before recording a dose that goes past it, and only doses recorded after you set it are judged. The "tell me when it is OK again" notification is a switch on the phone and is left as it is.',
+    'Set the limit the person gave for a listed medicine, as its page does, or clear it with clear: true. Any of: minHours (fewest hours between two doses), maxPer24h (most doses in any 24 hours), maxAmount24h ({amount, unit}, e.g. 1200 and "mg": the most of one unit in any 24 hours, for a label stated as a total; only doses recorded in that unit are added up), maxDose ({amount, unit}, e.g. 2 and "tablet": the most in a single dose, for a label that says "do not exceed 2 tablets" at once). A cap you leave out keeps its current value; null removes it. It is the person\'s own limit, never a prescription and never yours to work out: set it only from figures they gave you, copied from the label or what their doctor told them, and say back what you set. The phone asks before recording a dose that goes past it, and only doses recorded after you set it are judged. The "tell me when it is OK again" notification is a switch on the phone and is left as it is. Refused while Include health logs is off on the phone, since the copy here may be out of date.',
     {
       name: z.string().min(1),
       clear: z.literal(true).optional(),
@@ -3140,7 +3144,7 @@ function registerWriteTools(
 
   server.tool(
     'set_medication_supply',
-    'Set how many of a listed medicine the person has, as the Left field on its page does, or stop tracking it with clear: true. count is how many they have right now, in unit (a countable unit such as tablet or capsule, or "dose", the default); what is left afterwards is that count less the doses recorded from now on, so it goes down on its own and a deleted dose puts one back. refillCount prefills the refill prompt and reorderAt is the count the phone offers a refill task at. Leave a field out to keep it. A scheduled task that records the medicine keeps its own supply, which this does not touch. Only from a count the person gave you.',
+    'Set how many of a listed medicine the person has, as the Left field on its page does, or stop tracking it with clear: true. count is how many they have right now, in unit (a countable unit such as tablet or capsule, or "dose", the default); what is left afterwards is that count less the doses recorded from now on, so it goes down on its own and a deleted dose puts one back. refillCount prefills the refill prompt and reorderAt is the count the phone offers a refill task at. Leave a field out to keep it. A scheduled task that records the medicine keeps its own supply, which this does not touch. Only from a count the person gave you. Refused while Include health logs is off on the phone, since the copy here may be out of date.',
     {
       name: z.string().min(1),
       clear: z.literal(true).optional(),
@@ -3160,7 +3164,7 @@ function registerWriteTools(
 
   server.tool(
     'delete_medication',
-    'Take a medicine off the list, with its limit and supply, as Remove on its page does. Only one with no recorded doses: doses are the person\'s record, so a medicine that has any is refused (delete_medication_log removes a dose; archive_medication moves it out of "what you take"). Use it to put right an add_medication.',
+    'Take a medicine off the list, with its limit and supply, as Remove on its page does. Only one with no recorded doses: doses are the person\'s record, so a medicine that has any is refused (delete_medication_log removes a dose; archive_medication moves it out of "what you take"). Use it to put right an add_medication. Refused while Include health logs is off on the phone, since the copy here may be out of date.',
     { name: z.string().min(1) },
     async ({ name }) => {
       try {
@@ -3173,7 +3177,7 @@ function registerWriteTools(
 
   server.tool(
     'set_medication_profile',
-    'Set how a listed medicine is taken and the amounts usually taken, as its page does. asNeeded: true for taken as needed (the Medications screen then offers a button that records another dose), false for on a schedule, null to go back to reading it off the recorded doses. usualAmounts is the whole list (e.g. [{amount: 400, unit: "mg"}, {amount: 200, unit: "mg"}], at most 6): the first is what a new dose starts from and what the round button records before any dose exists, and all of them are quick picks when recording a dose; [] clears them. strength is what one capsule, tablet, puff or drop contains (a dose of "1 capsule" then reads as 125 mcg and counts toward a limit in mcg). schedule sets the days a regular medicine is taken: { everyDays: 2 } is every other day (counted from the last dose, so a late dose moves the next one), { weekdays: [1, 3, 5] } is Monday, Wednesday and Friday (0 is Sunday); null clears it. The app shows where it stands (due today, taken today, next day) and list_medication_logs reports it as schedule and scheduleStatus. It does not create a task or a reminder. instructions is the wording from the label or the doctor as free text (see its own description). A field left out is unchanged. Only from what the person told you.',
+    'Set how a listed medicine is taken and the amounts usually taken, as its page does. asNeeded: true for taken as needed (the Medications screen then offers a button that records another dose), false for on a schedule, null to go back to reading it off the recorded doses. usualAmounts is the whole list (e.g. [{amount: 400, unit: "mg"}, {amount: 200, unit: "mg"}], at most 6): the first is what a new dose starts from and what the round button records before any dose exists, and all of them are quick picks when recording a dose; [] clears them. strength is what one capsule, tablet, puff or drop contains (a dose of "1 capsule" then reads as 125 mcg and counts toward a limit in mcg). schedule sets the days a regular medicine is taken: { everyDays: 2 } is every other day (counted from the last dose, so a late dose moves the next one), { weekdays: [1, 3, 5] } is Monday, Wednesday and Friday (0 is Sunday); null clears it. The app shows where it stands (due today, taken today, next day) and list_medication_logs reports it as schedule and scheduleStatus. It does not create a task or a reminder. instructions is the wording from the label or the doctor as free text (see its own description). A field left out is unchanged. Only from what the person told you. Refused while Include health logs is off on the phone, since the copy here may be out of date.',
     {
       name: z.string().min(1),
       asNeeded: z.boolean().nullable().optional(),
@@ -3199,7 +3203,7 @@ function registerWriteTools(
 
   server.tool(
     'rename_medication',
-    'Rename a medicine on every dose, and in its limit, supply, archive state and the tasks and templates that record it, as the Rename on its page in the app does. If `to` is already another medicine, the two are combined (that one keeps its own limit and supply): use it to turn "Ibuprofen 200" and "Ibuprofen 400" into one "Ibuprofen". Doses keep their own amounts. fillAmount and fillUnit (together) record an amount on the doses that have none, e.g. 200 and mg when the old name carried the strength. Only on the person\'s word: it changes their record of what they took.',
+    'Rename a medicine on every dose, and in its limit, supply, archive state and the tasks and templates that record it, as the Rename on its page in the app does. If `to` is already another medicine, the two are combined (that one keeps its own limit and supply): use it to turn "Ibuprofen 200" and "Ibuprofen 400" into one "Ibuprofen". Doses keep their own amounts. fillAmount and fillUnit (together) record an amount on the doses that have none, e.g. 200 and mg when the old name carried the strength. Only on the person\'s word: it changes their record of what they took. Refused while Include health logs is off on the phone, since the copy here may be out of date.',
     {
       from: z.string().min(1),
       to: z.string().min(1),
@@ -5245,13 +5249,14 @@ function registerWriteTools(
 const parseBody = express.json({ limit: '32mb' });
 
 /**
- * The two routes `httpSyncTransport` speaks to.
+ * The routes `httpSyncTransport` speaks to.
  *
- * Deliberately dumb, and deliberately not versioned: the payload is opaque and
- * the cursor is the store's own, so there is nothing here for a schema change
- * to break. See syncStore.ts.
+ * Push and pull are deliberately dumb, and deliberately not versioned: the
+ * payload is opaque and the cursor is the store's own, so there is nothing here
+ * for a schema change to break. See syncStore.ts. The `/sync/logs` ones are the
+ * person taking their health logs or journal off this server (privateLogs.ts).
  */
-function mountSyncStore(app: express.Express, store: SyncStore): void {
+function mountSyncStore(app: express.Express, store: SyncStore, logs: PrivateLogs): void {
   const guard = (req: Request, res: Response, next: NextFunction): void => {
     const verdict = authorize(req.header('authorization'), process.env.SYNC_AUTH_TOKEN);
     if (verdict.ok) return next();
@@ -5275,6 +5280,28 @@ function mountSyncStore(app: express.Express, store: SyncStore): void {
     res.json(store.pull(since));
   });
 
+  app.get('/sync/logs', guard, (_req: Request, res: Response) => {
+    res.json(logs.holds());
+  });
+
+  const logsRoute = (path: string, answer: (kind: PrivateLogKind, deviceId: string, token: string) => Promise<unknown>): void => {
+    app.post(path, guard, parseBody, async (req: Request, res: Response) => {
+      const { kind, deviceId, token } = (req.body ?? {}) as Record<string, unknown>;
+      if (!isPrivateLogKind(kind) || typeof deviceId !== 'string') {
+        res.status(400).json({ error: 'Expected a kind and a deviceId.' });
+        return;
+      }
+      try {
+        res.json(await answer(kind, deviceId, typeof token === 'string' ? token : ''));
+      } catch (e) {
+        console.error(`${path} failed`, e);
+        res.status(500).json({ error: 'Could not do that.' });
+      }
+    });
+  };
+  logsRoute('/sync/logs/check', (kind, deviceId) => logs.check(kind, deviceId));
+  logsRoute('/sync/logs/remove', (kind, deviceId, token) => logs.remove(kind, deviceId, token));
+
   // Once at boot rather than on a timer: the horizon is 90 days, so a process
   // that restarts monthly still prunes often enough, and a cron nobody can see
   // is a worse way to lose data than a restart somebody can.
@@ -5292,6 +5319,10 @@ function sdkError(e: unknown): unknown {
     invalid_request: InvalidRequestError,
     invalid_target: InvalidTargetError,
     invalid_client_metadata: InvalidClientMetadataError,
+    // The one code the SDK has no class for (RFC 7591).
+    invalid_redirect_uri: class extends CustomOAuthError {
+      constructor(message: string) { super('invalid_redirect_uri', message); }
+    },
   };
   return new byCode[e.code](e.message);
 }
@@ -5316,6 +5347,12 @@ function oauthProvider(store: OAuthStore): OAuthServerProvider {
       // The page posts to /oauth/approve, which checks the password.
       res.setHeader('Content-Security-Policy', "frame-ancestors 'none'");
       res.setHeader('X-Frame-Options', 'DENY');
+      // Answered here rather than thrown: the SDK sends a thrown error on to the redirect.
+      const problem = redirectProblem(params.redirectUri);
+      if (problem) {
+        res.status(400).type('text').send(problem);
+        return;
+      }
       res.type('html').send(
         store.approvalPage({
           client: asClient(client),
@@ -5432,7 +5469,13 @@ async function main(): Promise<void> {
   // a secret. Handing the phone's token to a model, or the reverse, is the one
   // mistake a single token would make easy.
   if (process.env.SYNC_STORE_PATH) {
-    mountSyncStore(app, openSyncStore(process.env.SYNC_STORE_PATH));
+    const store = openSyncStore(process.env.SYNC_STORE_PATH);
+    // The shim's one handle, which the replica is already on.
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const db = (require('expo-sqlite') as { openDatabaseSync(name: string): ShimDatabase }).openDatabaseSync('todo.db');
+    mountSyncStore(app, store, createPrivateLogs({
+      db, store, replica, gate: syncGateFor(replica), clearPreviews: () => confirmTokensFor(replica).clear(),
+    }));
   }
 
   // The PC lock's one question (pcStatus.ts): is this unlock open? Its own token,
@@ -5521,7 +5564,20 @@ async function main(): Promise<void> {
     next();
   };
 
-  app.post('/mcp', mcpGuard, parseBody, async (req: Request, res: Response) => {
+  // One message per request. The current MCP protocol has no batches (the SDK's
+  // spec types for 2025-11-25 define a single message only), but its transport
+  // still takes an array for older clients and starts every call in it at once, on
+  // the one server `buildMcpServer` makes. A preview is state on that server
+  // (`previewing`), so two calls side by side would share it.
+  const oneMessage = (req: Request, res: Response, next: NextFunction): void => {
+    if (Array.isArray(req.body)) {
+      res.status(400).json({ jsonrpc: '2.0', error: { code: -32600, message: 'Send one message per request. This server does not take batches.' }, id: null });
+      return;
+    }
+    next();
+  };
+
+  app.post('/mcp', mcpGuard, parseBody, oneMessage, async (req: Request, res: Response) => {
     // Stateless: a transport per request, so there is no session table to
     // outlive a restart and nothing to clean up when a client goes away. No
     // tool, read or write, depends on anything from an earlier request, so

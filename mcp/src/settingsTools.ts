@@ -3,6 +3,7 @@
  * through the settings store's own setters. See settingsSpec.ts for which and
  * why.
  */
+import { refuseHeldBackKeys } from './logSync';
 import type { Replica } from './replica';
 import { SETTINGS_SPEC } from './settingsSpec';
 
@@ -22,6 +23,7 @@ export function getSettings(replica: Replica) {
 
 export function updateSettings(replica: Replica, changes: Record<string, unknown>) {
   if (Object.keys(changes).length === 0) throw new Error('Name at least one setting. get_settings lists them.');
+  refuseHeldBackKeys(replica, Object.keys(changes));
   const result = replica.applySettings(changes);
   const adjusted = result.filter(r => JSON.stringify(r.after) !== JSON.stringify(changes[r.key]) && typeof changes[r.key] !== 'object');
   return {

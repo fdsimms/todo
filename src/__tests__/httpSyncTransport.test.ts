@@ -1,8 +1,11 @@
 import { setDemoModeActive } from '../utils/demoState';
 import {
+  checkServerLogs,
+  fetchHeldLogs,
   httpSyncTransport,
   isHttpSyncConfigured,
   readPullBody,
+  removeServerLogs,
   HTTP_SYNC_SOURCE,
   SYNC_BODY_TIMEOUT_MS,
   SYNC_RETRY_DELAY_MS,
@@ -213,5 +216,33 @@ describe('readPullBody', () => {
 
   it('drops non-string payloads rather than passing them to the parser', () => {
     expect(readPullBody({ payloads: ['a', 3, null, 'b'], cursor: '2' }).payloads).toEqual(['a', 'b']);
+  });
+});
+
+describe('the logs a server already holds', () => {
+  it('asks what is there', async () => {
+    mockFetch({ jsonBody: { healthLogs: true, journal: false } });
+    expect(await fetchHeldLogs(config)).toEqual({ healthLogs: true, journal: false });
+    expect(lastRequest?.url).toBe('https://sync.example.com/sync/logs');
+  });
+
+  it('checks and removes one group, as this device', async () => {
+    mockFetch({ jsonBody: { status: 'held', rows: [['mood_logs', 'm1', null]], token: 'abc' } });
+    expect(await checkServerLogs(config, 'healthLogs', 'phone')).toEqual({ status: 'held', rows: [['mood_logs', 'm1', null]], token: 'abc' });
+    expect(lastRequest?.url).toBe('https://sync.example.com/sync/logs/check');
+    expect(JSON.parse(String(lastRequest?.init.body))).toEqual({ kind: 'healthLogs', deviceId: 'phone' });
+
+    mockFetch({ jsonBody: { status: 'removed' } });
+    expect(await removeServerLogs(config, 'healthLogs', 'phone', 'abc')).toEqual({ status: 'removed' });
+    expect(lastRequest?.url).toBe('https://sync.example.com/sync/logs/remove');
+    expect(JSON.parse(String(lastRequest?.init.body))).toEqual({ kind: 'healthLogs', deviceId: 'phone', token: 'abc' });
+  });
+
+  it('reaches nothing in demo mode, and says so where somebody is waiting for an answer', async () => {
+    setDemoModeActive(true);
+    expect(await fetchHeldLogs(config)).toBeNull();
+    await expect(checkServerLogs(config, 'journal', 'phone')).rejects.toThrow('Demo mode');
+    await expect(removeServerLogs(config, 'journal', 'phone', 'abc')).rejects.toThrow('Demo mode');
+    expect(global.fetch).not.toHaveBeenCalled();
   });
 });

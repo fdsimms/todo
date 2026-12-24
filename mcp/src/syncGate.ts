@@ -31,6 +31,13 @@ export interface SyncGate {
    * caller answers instead of holding the request open until a client gives up.
    */
   afterWrite(): Promise<PushOutcome>;
+  /**
+   * Runs `work` with no sync beside it: behind any run in flight, with every
+   * later one behind it. For work a half-finished sync would undo (a run that
+   * has already read rows puts them back after they were deleted). It may call
+   * the sync itself, since nothing else is running one.
+   */
+  exclusive<T>(work: () => Promise<T>): Promise<T>;
 }
 
 export type PushOutcome = 'sent' | 'pending' | 'failed';
@@ -109,6 +116,16 @@ export function createSyncGate(
   };
 
   return {
+    exclusive<T>(work: () => Promise<T>): Promise<T> {
+      const run = (inFlight ?? Promise.resolve()).then(work);
+      // What waits behind this only needs to know it ended, not how.
+      const ended = run.then(() => true, () => false);
+      inFlight = ended;
+      void ended.then(() => {
+        if (inFlight === ended) inFlight = null;
+      });
+      return run;
+    },
     fresh() {
       if (inFlight) return atMost(inFlight);
       if (lastStartedAt !== null && now() - lastStartedAt <= throttleMs) return Promise.resolve();

@@ -994,6 +994,11 @@ export interface ServerSharing {
   journal: boolean;
 }
 
+/** A report with the device it is about, read back out of its key. */
+export interface DeviceSharing extends ServerSharing {
+  deviceId: string;
+}
+
 /**
  * The health record: tables and settings that are tracked like any other but
  * that iCloud never receives, and a sync server only once the person has said
@@ -1032,7 +1037,9 @@ export interface ServerSharing {
  * is behavioural health data in that use.
  *
  * Pushes only. A row of these arriving from a transport is still applied, so
- * a peer on an older build that still sends them does no harm.
+ * a peer on an older build that still sends them does no harm. A sync server is
+ * still sent their deletions, id and time only, so deleting an entry reaches a
+ * copy sent while the switch was on (`SyncWithholding.sendsDeletions`).
  */
 export const HEALTH_SYNC_TABLES: readonly string[] = [
   'mood_logs', 'milestones', 'experiments', 'medication_logs', 'medication_refills', 'check_ins', 'food_logs', 'workout_sessions', 'workout_sets',
@@ -1071,6 +1078,23 @@ export const HEALTH_SYNC_SETTING_KEYS: readonly string[] = [
  * Pushes only, like the health tables.
  */
 export const JOURNAL_SYNC_TABLES: readonly string[] = ['journal_entries'];
+
+/** One of the two private groups, named as a device's sharing report names it. */
+export type PrivateLogKind = keyof ServerSharing;
+
+/**
+ * Everything each group covers. What a transport may not send
+ * (`withholdingFor`) and what the sync server deletes when it is asked to
+ * (mcp/src/privateLogs.ts) both read it here, so a table added to one of the
+ * lists above is held back and removable without a second edit.
+ */
+export const PRIVATE_LOG_GROUPS: Record<PrivateLogKind, { tables: readonly string[]; settingKeys: readonly string[] }> = {
+  healthLogs: { tables: HEALTH_SYNC_TABLES, settingKeys: HEALTH_SYNC_SETTING_KEYS },
+  journal: { tables: JOURNAL_SYNC_TABLES, settingKeys: [] },
+};
+
+/** The `settings` key prefix of every sync cursor (`dbGetSyncCursor`). Device-local. */
+export const CURSOR_KEY_PREFIX = 'syncCursor:';
 
 /** The settings row holding whether sync is switched on ('1'). Device-local. */
 export const SYNC_ENABLED_SETTING = 'syncEnabled';
@@ -1125,10 +1149,13 @@ export const SYNC_RECEIVED_TABLE = 'sync_received';
  */
 export const SYNC_ALIASES_TABLE = 'sync_aliases';
 
-/** `NEW.id`, or `NEW.item_id || '|' || NEW.shop_id` for a composite key. */
-export function rowKeyExpr(table: SyncTable, alias: 'NEW' | 'OLD'): string {
+/**
+ * `NEW.id`, or `NEW.item_id || '|' || NEW.shop_id` for a composite key. With no
+ * alias, the same key read in an ordinary SELECT over the table.
+ */
+export function rowKeyExpr(table: SyncTable, alias?: 'NEW' | 'OLD'): string {
   return table.key
-    .map(col => `${alias}.${col}`)
+    .map(col => (alias ? `${alias}.${col}` : col))
     .join(` || '${KEY_SEPARATOR}' || `);
 }
 

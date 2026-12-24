@@ -8,7 +8,10 @@ import { openShimDatabase, type ShimDatabase } from '../expoSqliteShim';
 import { openReplica } from '../replica';
 import { listFoodLog, listFoodLogByMeal } from '../tools';
 import { useMedicationStore } from '../../../src/store/useMedicationStore';
-import { atFrom, pastAtFrom, deleteMedicationLog, deleteSavedMeal, setSupplementNutrients, duplicateFoodEntry, listSavedMeals, logFood, logRecipe, logMedication, logMood, logSavedMeal, logWater, moveFoodEntry, renameMedication, renameMoodTag, saveMeal, saveMealFromEntries, saveRecipe, patchRecipe, updateRecipe, setMedicationArchived, addMedication, removeMedication, setMedicationProfile, setMedicationLimit, setMedicationSupply, setNutritionTargets, updateFoodEntry, updateMoodLog, setSymptomDetails } from '../logTools';
+import { atFrom, pastAtFrom, deleteMedicationLog, deleteSavedMeal, setSupplementNutrients, duplicateFoodEntry, listSavedMeals, logFood, logRecipe, logMedication, logMood, logSavedMeal, logWater, moveFoodEntry, renameMedication, renameMoodTag, saveMeal, saveMealFromEntries, saveRecipe, patchRecipe, updateRecipe, setMedicationArchived, addMedication, removeMedication, setMedicationProfile, setMedicationLimit, setMedicationSupply, setNutritionTargets, updateFoodEntry, updateMedicationLog, updateMoodLog, setSymptomDetails } from '../logTools';
+import { SETTINGS_SPEC } from '../settingsSpec';
+import { updateSettings } from '../settingsTools';
+import { HEALTH_SYNC_SETTING_KEYS } from '../../../src/db/syncTracking';
 
 let mockRaw: ShimDatabase;
 
@@ -482,16 +485,83 @@ describe('setSymptomDetails', () => {
     expect(() => setSymptomDetails(replica, { name: 'Foot pain', startedOn: '01/02/2030' })).toThrow(/YYYY-MM-DD/);
   });
 
-  it('refuses while the phone is not sending its health logs, since the copy here may be an old one', () => {
+});
+
+describe('while the phone is not sending its health logs', () => {
+  /** The settings held back with them, stamps included: a save of the same value still replaces the phone's. */
+  const heldBack = () => mockRaw.getAllSync(
+    `SELECT key, value, updated_at FROM settings WHERE key IN (${HEALTH_SYNC_SETTING_KEYS.map(() => '?').join(', ')}) ORDER BY key`,
+    [...HEALTH_SYNC_SETTING_KEYS],
+  );
+  const sharing = (healthLogs: boolean) => mockRaw.runSync(
+    "INSERT OR REPLACE INTO settings (key, value) VALUES ('syncServerSharing:p1', ?)", [JSON.stringify({ healthLogs, journal: false })],
+  );
+
+  const clear = () => {
+    mockRaw.runSync('DELETE FROM medication_logs');
+    for (const key of [...HEALTH_SYNC_SETTING_KEYS, 'syncServerSharing:p1']) mockRaw.runSync('DELETE FROM settings WHERE key = ?', [key]);
+    replica.refresh();
+  };
+
+  beforeEach(() => {
+    clear();
     logMood(replica, { mood: 3, symptoms: [{ name: 'Foot pain', severity: 1 }] });
-    const before = replica.symptomDetails();
-    mockRaw.runSync(`INSERT OR REPLACE INTO settings (key, value) VALUES ('syncServerSharing:p1', '{"healthLogs":false,"journal":false}')`);
-    try {
-      expect(() => setSymptomDetails(replica, { name: 'Foot pain', note: 'Right foot' })).toThrow(/Include health logs is off/);
-      expect(replica.symptomDetails()).toEqual(before);
-    } finally {
-      mockRaw.runSync("DELETE FROM settings WHERE key = 'syncServerSharing:p1'");
-    }
+    setSymptomDetails(replica, { name: 'Foot pain', note: 'Left foot' });
+    logMedication(replica, { name: 'Advil', at: '2030-03-10T09:00:00' });
+    setMedicationLimit(replica, { name: 'Advil', minHours: 4 });
+    addMedication(replica, 'Zinc');
+    logMedication(replica, { name: 'Iron', at: '2030-03-10T09:00:00' });
+    setMedicationArchived(replica, 'Iron', true);
+    setNutritionTargets(replica, { fiberG: 30 });
+    sharing(false);
+  });
+  afterAll(clear);
+
+  // Each saves a whole setting, and the copy here may be an old one.
+  const SAVES: [string, () => unknown][] = [
+    ['set_symptom_details', () => setSymptomDetails(replica, { name: 'Foot pain', note: 'Right foot' })],
+    ['set_nutrition_targets', () => setNutritionTargets(replica, { proteinG: 90 })],
+    ['set_medication_limit', () => setMedicationLimit(replica, { name: 'Advil', minHours: 6 })],
+    ['set_medication_limit, clearing it', () => setMedicationLimit(replica, { name: 'Advil', clear: true })],
+    ['set_medication_supply', () => setMedicationSupply(replica, { name: 'Advil', count: 30 })],
+    ['set_medication_profile', () => setMedicationProfile(replica, { name: 'Advil', asNeeded: true })],
+    ['set_supplement_nutrients', () => setSupplementNutrients(replica, { name: 'Zinc', servingAmount: 1, servingUnit: 'tablet', amounts: { zincMg: 15 } })],
+    ['set_supplement_nutrients, clearing them', () => setSupplementNutrients(replica, { name: 'Zinc', clear: true })],
+    ['add_medication', () => addMedication(replica, 'Magnesium')],
+    ['archive_medication', () => setMedicationArchived(replica, 'Advil', true)],
+    ['archive_medication, bringing one back', () => setMedicationArchived(replica, 'Iron', false)],
+    ['delete_medication', () => removeMedication(replica, 'Zinc')],
+    ['rename_medication', () => renameMedication(replica, 'Advil', 'Ibuprofen')],
+    ...Object.keys(SETTINGS_SPEC).filter(k => HEALTH_SYNC_SETTING_KEYS.includes(k))
+      .map((k): [string, () => unknown] => [`update_settings with ${k}`, () => updateSettings(replica, { weekStartsOn: 1, [k]: replica.settingValues()[k] })]),
+  ];
+
+  it.each(SAVES)('%s is refused, and saves nothing', (_name, save) => {
+    const before = heldBack();
+    expect(before.length).toBeGreaterThanOrEqual(5);
+    expect(save).toThrow(/Include health logs is off on the phone, so .* The person can change them /);
+    expect(heldBack()).toEqual(before);
+    sharing(true);
+    expect(save).not.toThrow();
+  });
+
+  it('settings that travel anyway can still be changed', () => {
+    expect(updateSettings(replica, { weekStartsOn: 1 }).changed).toEqual([expect.objectContaining({ setting: 'weekStartsOn', to: 1 })]);
+  });
+
+  it('a dose is still recorded, corrected and deleted, and leaves the lists of names alone', () => {
+    const before = heldBack();
+    const dose = logMedication(replica, { name: 'Iron', at: '2030-03-11T09:00:00' });
+    updateMedicationLog(replica, dose.id, { name: 'Magnesium' });
+    deleteMedicationLog(replica, dose.id);
+    expect(replica.medicationLogs('2030-03-11', '2030-03-11')).toEqual([]);
+    updateMedicationLog(replica, logMedication(replica, { name: 'Advil', at: '2030-03-12T09:00:00' }).id, { name: 'Iron' });
+    expect(heldBack()).toEqual(before);
+
+    // Sent again, so the lists are the phone's own and follow the doses as they do there.
+    sharing(true);
+    logMedication(replica, { name: 'Iron', at: '2030-03-13T09:00:00' });
+    expect(heldBack()).not.toEqual(before);
   });
 });
 

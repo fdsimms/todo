@@ -19,14 +19,14 @@ file is reference to read narrowly: `grep -n '^## ' docs/arch/mcp-server.md` is 
 - **Inside a loop or a batch, read task rows by id and keep the cache with `keepTasksAfterWrite`; never a full read per row** (`dbGetAllTasks`, or `tasks()` after a bare `refresh()`). One costs about 3s at 5,500 tasks, and the client gives up on a call after 60s. The comment on `tasks()` in `mcp/src/replica.ts`.
 - **A write never reimplements an app rule.** It calls the core the store calls (`newTaskFromDraft`, `buildCompletion`, `planGroceryAdd`, `src/utils/pantryWrite.ts`), and a rule still fused to a store is lifted into `src/utils` unchanged, not copied. (§ Completing a task, and the core that had to move with it)
 - **The server does no device work**: no reminders, calendar events or Health writes. A food row it logs is flagged `healthWritePending` for the phone to write. (§ Creating a task, and the builder that had to move)
-- **No write tool that touches the person's data is registered outside the confirm guard.** A call without `apply` runs the write in a rolled-back transaction and returns `willDo`; only a second call carrying the single-use token for those exact arguments writes. `mcp/src/confirmWrites.ts`. The one exception is the server's own bookkeeping, kept apart from the replica: `record_audit` and `close_audit_findings` (still write-scoped). (§ Every write is previewed, and confirmed by the person, before it happens; § Content audits)
+- **No write tool that touches the person's data is registered outside the confirm guard.** Calling a write tool runs the write in a rolled-back transaction and returns `willDo`; only `confirm_change`, carrying the single-use token kept with those arguments, writes. `mcp/src/confirmWrites.ts`. The one exception is the server's own bookkeeping, kept apart from the replica: `record_audit` and `close_audit_findings` (still write-scoped). (§ Every write is previewed, and confirmed by the person, before it happens; § Content audits)
 - **Every write goes through the ledger and lands in Activity as `actor: 'agent'`**, and an undo is offered only while the record still matches the agent's "after". `withAgentLedger` (`mcp/src/agentLedger.ts`), `agentRevertPlan` (`src/utils/agentRevert.ts`). (§ Every agent write is in Activity, and a task write can be undone there)
 - **Every tool is classified in `mcp/src/toolAnnotations.ts`**; `toolAnnotations.test.ts` fails on one that isn't, because an unclassified tool reads as "may write". (§ Working as an agent's surface, not only a data API)
 - **No request body is read before its token is checked.** `parseBody` goes on a route after its guard, never on the app: parsed first, one 30 MB request from a stranger took more memory than the machine has. `scripts/check-mcp-boot.js` fails when a route answers broken JSON before it answers 401. (§ Phase 1: the payload store)
 - **The read credential never buys writing.** With `MCP_WRITE_TOKEN` unset the server is read-only, and a read-scoped request doesn't see write tools in `tools/list`. `scopeFor` (`mcp/src/auth.ts`). A tool that writes is registered in `registerWriteTools` and nowhere else, which is what gives it the write scope and the preview: `toolAnnotations.test.ts` fails on one registered outside it, and `scripts/check-mcp-boot.js` when the read token is offered a tool not marked read-only. (§ Writes have their own token)
 - **Sync transports run one after another, each with its own cursors**, and relaying between them goes by arrival, never by stamp. `runSyncAll` (`src/utils/syncEngine.ts`). (§ Phase 1: the payload store)
 - **The payload store never parses a payload, its cursor never skips, and it prunes no sooner than 90 days.** Its token lives in the keychain and `syncServerUrl` stays off `SYNCED_SETTING_KEYS`. `mcp/src/syncStore.ts`. (§ Phase 1: the payload store)
-- **Health and journal tables are withheld on push** (from iCloud always, from the sync server unless that device's switch is on), while incoming rows are still applied. `withholdChanges` (`src/utils/syncEngine.ts`). (§ The health logs have their own switch, and iCloud never gets them)
+- **Health and journal tables are withheld on push** (from iCloud always, from the sync server unless that device's switch is on), while incoming rows are still applied. The server still gets their deletions, iCloud never does. `withholdChanges` (`src/utils/syncEngine.ts`). (§ The health logs have their own switch, and iCloud never gets them)
 - **A setting reaches the phone only if its key is on `SYNCED_SETTING_KEYS`, and the server writes only its allowlist, through the store's own setters.** `SETTINGS_SPEC` (`mcp/src/settingsSpec.ts`). (§ Settings: an allowlist, through the store's own setters)
 - **Every logical-day computation runs in the phone's time zone.** `adoptTimeZone` copies `deviceTimeZone` into `process.env.TZ`, and every bare `YYYY-MM-DD` a tool writes goes through `localDateInput` (`mcp/src/timeZone.ts`). (§ The server answers in the phone's time zone)
 
@@ -314,8 +314,8 @@ until the phone sends it; its readings are 30 minute steps, so the result's rule
 than a pass-through method per function, for the static-import reason at the top of `replica.ts`.
 
 **Changing several things has one path, and it previews** (`agentTools.ts`). `batch_update_tasks`
-and `quick_add` write nothing without `apply: true`, and a batch with any change that would be
-refused is refused whole, before a write, naming the row. Each write still goes through the
+and `quick_add` preview like every write, and a batch with any change that would be refused is
+refused whole, before a write, naming the row. Each write still goes through the
 single-task function, so a batch can do nothing one call could not, and `completionProblem` runs
 `completeTask`'s own refusals without writing so the preview refuses what the write would.
 `quick_add` runs the quick-add sheet's parsers (sigils first, then the date phrase, the order the
@@ -343,11 +343,11 @@ thing itself alone (`remove_from_grocery_list` takes an item off the list but ke
 ### Every write is previewed, and confirmed by the person, before it happens
 
 `mcp/src/confirmWrites.ts`, wired in `server.ts` the way the annotations are, so a write tool cannot
-be registered without it. A write tool called without `apply` runs the real write inside a
+be registered without it. Calling a write tool runs the real write inside a
 transaction that is then rolled back (`replica.dryRun`: a nested `dbTransaction` becomes a savepoint,
 and the stores re-hydrate after), collects the Activity entries it would have made, and returns them
-as `willDo` lines with a `confirmToken`. The write happens only on a second call carrying that token,
-which is single-use, expires, and is bound to the tool and the exact arguments, so what runs is what
+as `willDo` lines with a `confirmToken`. The write happens only when `confirm_change` is called with that token,
+which is single-use, expires, and stands for the tool and the exact arguments, so what runs is what
 was shown.
 
 A dry run rather than a description each tool writes for itself, because a write's effect is not
@@ -380,6 +380,11 @@ a way to be refused for a stray difference). A client's approval prompt shows a 
 nothing else, so the confirm has to repeat the preview's `willDo` lines (`take`'s `echoed`): a call
 that does not is refused without spending the token, with the lines to copy. Write tools carry no
 `apply`, `confirmToken` or `willDo` parameters.
+
+**`/mcp` takes one message per request.** Whether a call is previewing is state on the server built
+for that request, and the SDK's transport starts every call of a JSON-RPC batch at once, so two calls
+in one would share it. The current protocol has no batches, so an array is refused with a 400 after
+the token is checked.
 
 **Tokens live in SQLite (`CONFIRM_STORE_PATH`), not memory.** A restart or crash between preview and
 confirm used to lose every token, and the agent was told "expired". Every token is kept for a day
@@ -482,7 +487,7 @@ it writes the whole settings map back. `log_food` never takes vitamins or minera
 (`ESTIMATE_KEY_LIST`): an agent's meal figures are estimates, and these are read off a label.
 
 Two rules from the food log shape `log_food`. **The model proposes and a person confirms**
-(`nutritionEstimate.ts`), so it previews until `apply: true`, and the entry is
+(`nutritionEstimate.ts`), so its preview shows the figures, and the entry is
 `source: 'estimated'` for good. And **only the phone writes a meal to Apple
 Health**, because a Node process has no HealthKit. The server sets `FoodLogEntry.healthWritePending`
 on what it logs (`log_food`, and a `log_water` row it creates or steps) and the phone writes the
@@ -504,7 +509,7 @@ samples, so `update_food_entry`, `delete_food_entry` and the rest still work on 
 
 Health rows written here reach the phone whatever its "Include health logs" switch says: the switch
 governs what the phone sends (`HEALTH_SYNC_TABLES` withholds pushes only), not what it accepts.
-The Activity entry for a mood check-in, a symptom, a dose or a medicine names the kind of record and
+The Activity entry for a mood check-in, a symptom, a dose, a medicine or a food names the kind of record and
 not its content, since the Activity list is about the app and should not show somebody's health, and
 the list syncs through iCloud, which those records are withheld from (`privateLedgerTitles.test.ts`).
 
@@ -635,6 +640,14 @@ this repo cannot produce on its own.
    Registering takes no password, so a registration has a size limit and only the newest
    `MAX_UNAPPROVED_CLIENTS` nobody has approved are kept. `check-mcp-boot.js` sends each route two
    callers and checks that they are counted apart, which Jest can't see.
+   A sign-in may only return to one of the Claude chat's two callbacks, compared whole, or to plain
+   http on this computer at any port (`redirectAllowed`, the same list Franki's server keeps). It is
+   checked when a client registers and again before the approval page is shown or approved, and the
+   page names the host it goes back to. A refresh doesn't check it, so a client approved before the
+   list existed stays connected; connecting it again is what would be refused.
+   The store keeps a salted hash of the password it was last opened with, and a different one at
+   boot deletes every code and token (`signOutOnNewPassword`), so changing the password is how to
+   sign every chat out. The clients stay, so the connector doesn't have to be added again.
 
 ## Links back into the app
 
@@ -681,7 +694,7 @@ over any *other* transport. Tombstones make the same split (`received_at`/`sourc
 newer than it was and deleting an edit made after it.
 
 **The store is deliberately dumb.** Append an opaque string, read back the ones after a cursor. It
-never parses a payload, so the merge rules stay on the devices where `syncMerge.ts` tests them
+never parses a payload (the one edit it makes, `rewrite`, is handed the function that does), so the merge rules stay on the devices where `syncMerge.ts` tests them
 without a network, a schema change is not a deployment, and the machine holding the data cannot
 read it without deserialising it itself. The cursor is the autoincrement rowid as a string, because
 `syncEngine` stores a cursor verbatim and lets each transport pick its own.
@@ -1659,6 +1672,8 @@ person's to set on the phone.
 
 `set_symptom_details` sets a symptom's start date, see-a-doctor-by day and note (`useSettingsStore.setSymptomDetail`, rules in `docs/arch/mood-log.md`). The symptom has to be in a check-in already, and the log's spelling is used; each field left out is kept and `null` clears one. `resolvedOn` is the day it went away and stops the reminders. `list_mood_logs` returns the stored `symptomDetails` next to the entries. The details travel with the health logs and are one setting holding every symptom, so with "Include health logs" off on the phone the tool refuses: the copy here may be an old one, and saving would replace the phone's.
 
+**Every tool that saves one of `HEALTH_SYNC_SETTING_KEYS` refuses the same way** (`refuseHeldBackSetting` in `mcp/src/logSync.ts`): the medicine tools that write the list, its limits, supplies, schedules or supplement figures, `set_nutrition_targets`, and `update_settings` for any key on that list. Each is one setting saved whole, so changing one medicine's limit over an old copy would replace all of them on the phone. A new tool that writes one calls it first. Recording a dose saves a row, not a setting, so it works either way; what it also does in the app, bringing an archived medicine back or keeping a medicine listed after its last dose is deleted, is left out while the settings are held back (`setDosesChangeLists`).
+
 ### Copy flags: temporary dev tooling
 
 A way to mark on-screen copy as needing a manual pass and have Claude fix it. In the app, Settings › About › Flag copy turns on a session-only mode in which a long-press on any text opens a card (`FlagCopyHost`) that files a `CopyFlag`: the rendered string, the route it was on and a note. The long-press is attached by the global `Text` patch in `src/theme/AppFont.tsx`, only while the mode is on, so taps behave as usual otherwise. Flagged text is underlined while the mode is on.
@@ -1877,6 +1892,37 @@ transport can withhold tables (`SyncTransport.withhold`, applied by `withholdCha
   somebody with no server, and the loose one risks the app. Records already pushed to CloudKit by an
   earlier build stay there: the CloudKit store holds mixed payloads, and pushing deletions to clear
   them would delete the logs on every other device.
+
+**Deletions still go to the sync server** (`SyncWithholding.sendsDeletions`, set by
+`serverTransport` only). Entries sent while a switch was on stay on the server after it is turned
+off, and with their deletions held back too, deleting one on the phone left the server's copy for
+good, where an agent could still read it. A deletion is the table, the row's id (a day for
+`screen_time_days`) and the time, never anything the row held, so with a switch off the server can
+still learn that some entry was deleted, and when. A withheld setting's deletion stays held. What was
+deleted while the switch was off before this was built goes with the next full resend
+(`settleServerSnapshot`), for as long as its tombstone is kept. The payload an entry came in stays
+in the store until it is pruned, or until the person removes the whole group (below).
+
+**What was already sent can be taken back off the server** (`ServerLogsRemoveRow`, under each
+switch while it is off and the server says it holds something). `mcp/src/privateLogs.ts` deletes the
+group's rows from the replica, takes them out of every stored payload, drops the write previews that
+may quote one, and overwrites the text in the files. The rules it can't break:
+
+- **It leaves no tombstone.** A deletion that travelled would delete the entries on every phone, so
+  the trigger's records go in the same transaction. `privateLogs.test.ts` syncs a real phone database
+  with it to hold that.
+- **It refuses while another device sends the group**, going by the sharing reports, since that
+  device would put it straight back. A device that hasn't synced for `SHARING_DEVICE_DAYS` (14) no
+  longer counts: its report outlives it, and a phone that was replaced never turns its own off.
+- **It deletes only what the person was told about.** The phone syncs, asks for the rows
+  (`/sync/logs/check`), and counts the ones only the server has, which the confirmation states. The
+  removal carries a token for exactly those rows and is refused when they have changed.
+- **It runs alone** (`SyncGate.exclusive`), and a payload keeps its position, so no cursor moves.
+- **Turning the switch back on sends the whole group** (`markNothingSent`), on every device that asks
+  the server what it holds, not only the one that removed it.
+
+Fly's own daily volume snapshots still hold the old file until they expire (5 days by default), which
+the confirmation says.
 
 Withholding is a refusal, not a deferral: the push cursor moves past a withheld row like any other.
 That is what makes turning the switch on a deliberate act rather than a free one. Turning it off

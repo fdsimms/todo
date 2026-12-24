@@ -52,7 +52,8 @@ it holds nothing, for the reason Mood is).
   iCloud, and sent to a sync server only with "Include journal, dreams and notes" on,
   separate from "Include health logs". The server is what the MCP server reads,
   so that switch is also the decision to let Claude read and write the journal
-  (`docs/arch/mcp-server.md`).
+  (`docs/arch/mcp-server.md`). With it off, a deletion still goes to the server, so
+  deleting an entry also deletes the copy sent earlier.
 
 ## Notes, the third kind
 

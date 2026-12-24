@@ -153,3 +153,45 @@ describe('prune', () => {
     expect(s.pull('1')).toEqual({ payloads: ['new'], cursor: '2' });
   });
 });
+
+describe('looking for and replacing text', () => {
+  it('replaces only what holds the text, and moves nobody\'s cursor', () => {
+    const s = store();
+    s.push('keep one');
+    s.push('drop two');
+    s.push('keep three');
+    expect(s.rewrite(['drop'], p => p.replace('drop ', ''))).toBe(1);
+    expect(s.pull(null)).toEqual({ payloads: ['keep one', 'two', 'keep three'], cursor: '3' });
+    expect(s.latestSeq()).toBe(3);
+  });
+
+  it('changes nothing when one of them cannot be rewritten', () => {
+    const s = store();
+    s.push('drop one');
+    s.push('drop two');
+    expect(() => s.rewrite(['drop'], p => {
+      if (p === 'drop two') throw new Error('unreadable');
+      return '';
+    })).toThrow('unreadable');
+    expect(s.pull(null).payloads).toEqual(['drop one', 'drop two']);
+  });
+
+  it('answers whether any text is there, from a position on', () => {
+    const s = store();
+    s.push('early');
+    s.push('late');
+    expect(s.holdsAny(['nothing', 'early'])).toBe(true);
+    expect(s.holdsAny(['early'], 1)).toBe(false);
+    expect(s.holdsAny(['late'], 1)).toBe(true);
+    expect(s.holdsAny([])).toBe(false);
+  });
+
+  it('says when text last arrived, looking back only so far', () => {
+    const s = store();
+    s.push('from the tablet');
+    expect(s.lastArrival('tablet', '2020-01-01T00:00:00.000Z')).toMatch(/^\d{4}-/);
+    expect(s.lastArrival('tablet', '2999-01-01T00:00:00.000Z')).toBeNull();
+    expect(s.lastArrival('laptop', '2020-01-01T00:00:00.000Z')).toBeNull();
+    expect(store().latestSeq()).toBe(0);
+  });
+});

@@ -53,6 +53,7 @@ jest.mock('expo-sqlite', () => ({
 
 import type { SyncLocal, SyncTransport } from '../utils/syncEngine';
 import { joinAfterErasing, runSync } from '../utils/syncEngine';
+import { HEALTH_SYNC_TABLES, JOURNAL_SYNC_TABLES } from '../db/syncTracking';
 
 type DatabaseModule = typeof import('../db/database');
 
@@ -901,5 +902,54 @@ describe('a device back after days away', () => {
     await settle(cloud, phone, laptop);
 
     expect(openIds(phone)).toEqual(['x', 'x2']);
+  });
+});
+
+describe('entries sent to the sync server before they were held back from it', () => {
+  const heldBack = { tables: [...HEALTH_SYNC_TABLES, ...JOURNAL_SYNC_TABLES], settingKeys: [] };
+
+  function addMood(d: Device, id: string, note: string): void {
+    later();
+    d.raw.prepare("INSERT INTO mood_logs (id, logged_at, day_key, mood, note, symptoms, context_tags) VALUES (?, '2026-10-01T12:00:00.000Z', '2026-10-01', 3, ?, '[]', '[]')").run(id, note);
+  }
+  const moods = (d: Device): string[] => (d.raw.prepare('SELECT id FROM mood_logs ORDER BY id').all() as { id: string }[]).map(r => r.id);
+
+  it('are deleted there when they are deleted here, and nothing newer is sent', async () => {
+    const store = fakeICloud();
+    const phone = newDevice('phone');
+    const server = newDevice('server');
+    addMood(phone, 'm1', 'Sent, then deleted');
+    addMood(phone, 'm2', 'Sent, and kept');
+    await settle(store, phone, server);
+    expect(moods(server)).toEqual(['m1', 'm2']);
+
+    const sent = store.records.length;
+    const held: SyncTransport = { ...store, withhold: { ...heldBack, sendsDeletions: true } };
+    addMood(phone, 'm3', 'Written while held back');
+    later();
+    phone.raw.prepare("UPDATE mood_logs SET note = 'Edited while held back' WHERE id = 'm2'").run();
+    phone.raw.prepare("DELETE FROM mood_logs WHERE id = 'm1'").run();
+    await sync(held, phone);
+    await sync(store, server);
+
+    expect(moods(phone)).toEqual(['m2', 'm3']);
+    expect(moods(server)).toEqual(['m2']);
+    const after = store.records.slice(sent).map(r => JSON.parse(r));
+    expect(after).toHaveLength(1);
+    expect(after[0].deletions).toEqual([{ table: 'mood_logs', rowKey: 'm1', deletedAt: expect.any(String) }]);
+    expect(after[0].tables.mood_logs).toBeUndefined();
+  });
+
+  it('say nothing about it where deletions are held back too, as on iCloud', async () => {
+    const store = fakeICloud();
+    const phone = newDevice('phone');
+    addMood(phone, 'm1', 'Never sent');
+    addTask(phone, 'a', 'Pay rent');
+    const icloud: SyncTransport = { ...store, withhold: heldBack };
+    await sync(icloud, phone);
+    later();
+    phone.raw.prepare("DELETE FROM mood_logs WHERE id = 'm1'").run();
+    await sync(icloud, phone);
+    expect(store.records.join()).not.toMatch(/mood_logs|m1/);
   });
 });

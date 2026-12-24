@@ -27,7 +27,7 @@ import {
   dbSetSyncCursor,
 } from '../db/database';
 import {
-  HEALTH_SYNC_SETTING_KEYS, HEALTH_SYNC_TABLES, JOURNAL_SYNC_TABLES, SERVER_SHARING_KEY_PREFIX, serverSharingKey, type ServerSharing,
+  PRIVATE_LOG_GROUPS, SERVER_SHARING_KEY_PREFIX, serverSharingKey, type PrivateLogKind, type ServerSharing,
   SYNC_ENABLED_SETTING,
 } from '../db/syncTracking';
 import { CLOUDKIT_SOURCE, cloudKitTransport, cloudKitUnavailableReason, isCloudKitSyncAvailable } from '../utils/cloudKitTransport';
@@ -77,11 +77,9 @@ export const SYNC_EPOCH = '1970-01-01T00:00:00.000Z';
  * either (see HEALTH_SYNC_TABLES); undefined when nothing is held back.
  */
 export function withholdingFor(opts: { healthLogs: boolean; journal: boolean }): SyncWithholding | undefined {
-  const tables = [
-    ...(opts.healthLogs ? [] : HEALTH_SYNC_TABLES),
-    ...(opts.journal ? [] : JOURNAL_SYNC_TABLES),
-  ];
-  const settingKeys = opts.healthLogs ? [] : HEALTH_SYNC_SETTING_KEYS;
+  const held = (Object.keys(PRIVATE_LOG_GROUPS) as PrivateLogKind[]).filter(kind => !opts[kind]).map(kind => PRIVATE_LOG_GROUPS[kind]);
+  const tables = held.flatMap(group => group.tables);
+  const settingKeys = held.flatMap(group => group.settingKeys);
   return tables.length + settingKeys.length > 0 ? { tables, settingKeys } : undefined;
 }
 
@@ -133,6 +131,19 @@ export function settleHealthLogResend(resendKey: string = SERVER_HEALTH_RESEND_K
   const current = dbGetSyncCursor(key);
   if (current !== null && from < current) dbSetSyncCursor(key, from);
   dbSetSetting(resendKey, NOTHING_OWED);
+}
+
+/**
+ * The sync server holds nothing of a group, so nothing counts as sent: turning
+ * its switch back on has to send all of it, not only what was written since the
+ * switch went off. Only moves a mark that is there, so a switch that is on is
+ * left alone. A device that didn't do the removing gets here too, from the
+ * server's own answer (`useServerLogsStore`).
+ */
+export function markNothingSent(kind: PrivateLogKind): void {
+  const key = kind === 'healthLogs' ? SERVER_HEALTH_RESEND_KEY : SERVER_JOURNAL_RESEND_KEY;
+  const mark = dbGetSetting(key);
+  if (mark && mark !== NOTHING_OWED && mark !== SYNC_EPOCH) dbSetSetting(key, SYNC_EPOCH);
 }
 
 /**
@@ -319,14 +330,16 @@ function iCloudTransport(): SyncTransport {
 
 /**
  * The sync server's transport, holding back what this device hasn't switched
- * on for it. No recipe photos: nothing on the server reads one, and a store
+ * on for it. Deletions from those tables still go: entries sent while a switch
+ * was on stay on the server after it is turned off, and deleting one here has
+ * to delete that copy too. No recipe photos: nothing on the server reads one, and a store
  * full of them is what a replica and every other device then has to page
  * through. iCloud still carries them between Apple devices.
  */
 function serverTransport(config: { url: string; token: string }, state: SyncConfig): SyncTransport {
   const server = { ...httpSyncTransport(config), sendsImages: false };
   const withhold = withholdingFor({ healthLogs: state.serverHealthLogs, journal: state.serverJournal });
-  return withhold ? { ...server, withhold } : server;
+  return withhold ? { ...server, withhold: { ...withhold, sendsDeletions: true } } : server;
 }
 
 async function configuredTransports(state: SyncConfig): Promise<SyncTransport[]> {
@@ -403,14 +416,22 @@ export function catchUpWaitsNow(): boolean {
  */
 export async function syncBeforeCatchUp(timeoutMs = CATCH_UP_SYNC_TIMEOUT_MS): Promise<void> {
   if (!catchUpWaitsNow()) return;
+  await syncAndWait(timeoutMs);
+}
+
+/**
+ * Syncs, joining one already running, and waits for it to end however it ends.
+ * False when it was still going after `timeoutMs`.
+ */
+export async function syncAndWait(timeoutMs: number): Promise<boolean> {
   const synced = (async () => {
     await useSyncStore.getState().syncNow();
     await whenSyncIdle();
-  })().catch(() => undefined);
+  })().then(() => true, () => true);
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const timedOut = new Promise<void>(resolve => { timer = setTimeout(resolve, timeoutMs); });
+  const timedOut = new Promise<boolean>(resolve => { timer = setTimeout(() => resolve(false), timeoutMs); });
   try {
-    await Promise.race([synced, timedOut]);
+    return await Promise.race([synced, timedOut]);
   } finally {
     clearTimeout(timer);
   }

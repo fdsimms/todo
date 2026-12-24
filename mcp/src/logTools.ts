@@ -10,8 +10,8 @@
  *
  * **The model proposes and a person confirms** (`src/utils/nutritionEstimate.ts`).
  * An agent's figures for a burrito are an estimate, and the app does not store
- * an estimate nobody looked at. So `log_food` without `apply: true` shows the
- * figures as the app read them; the person sees them, then it is written. The
+ * an estimate nobody looked at. So a preview of `log_food` shows the figures
+ * as the app read them; the person sees them, then it is written. The
  * entry carries `source: 'estimated'` for good. It is not written to Apple
  * Health from here, since a Node process has no HealthKit: the entry is flagged
  * (`healthWritePending`) and the phone writes it on its next foreground.
@@ -27,7 +27,7 @@ import { savedMealAmounts } from '../../src/utils/foodLog';
 import { ESTIMATE_FIELD_MAX_LENGTH } from '../../src/utils/nutritionEstimate';
 import { describeProduct } from '../../src/utils/groceryProduct';
 import { itemByIdOrName } from './groceryTools';
-import { summarizeLogSync } from './logSync';
+import { refuseHeldBackSetting } from './logSync';
 import { describeWater, waterToMl, type WaterUnit } from '../../src/utils/waterLog';
 import { INGREDIENT_UNITS, MAX_PANEL_INGREDIENTS, MAX_INSTRUCTIONS_LENGTH, MAX_USUAL_DOSES, PANEL_UNITS, SUPPLY_UNITS, parseInstructions } from '../../src/utils/medicationSettings';
 import type { PanelIngredient } from '../../src/utils/medicationSettings';
@@ -130,7 +130,7 @@ export interface LogFoodResult {
 
 /** How a quantity the app cannot count is fixed, in the words the app's own count reads. */
 const QUANTITY_ADVICE =
-  'The app can ask "how many" when the person changes this amount only if quantity is a number and one unit word, optionally "of" and one food: "1 piece", "3 slices", "1 bowl of pho", "2 cups". Yours reads as a description, so the phone asks about servings (or a percent for several foods). Put sizes, weights and brand words in label or in a breakdown, not in quantity, and write it that way before logging with apply: true.';
+  'The app can ask "how many" when the person changes this amount only if quantity is a number and one unit word, optionally "of" and one food: "1 piece", "3 slices", "1 bowl of pho", "2 cups". Yours reads as a description, so the phone asks about servings (or a percent for several foods). Put sizes, weights and brand words in label or in a breakdown, not in quantity, and write it that way in the call you preview.';
 
 /**
  * The app's estimate reader keeps only the first `ESTIMATE_FIELD_MAX_LENGTH`
@@ -198,8 +198,8 @@ export function logFood(replica: Replica, input: LogFoodInput): LogFoodResult {
       applied: false,
       ...base,
       note: hold
-        ? `A preview. Show the person these estimated figures; log it with apply: true once they agree. It will be marked as estimated and held: it counts in their day, but the phone writes it to Apple Health only after they confirm it there, or after ${HELD_RELEASE_WORDS} if they do not.`
-        : 'A preview. Show the person these estimated figures; log it with apply: true once they agree. It will be marked as estimated, and the phone will write it to Apple Health the next time the app is opened (if Health writing is on there).',
+        ? `A preview. Show the person these estimated figures; once they agree, confirm_change logs it. It will be marked as estimated and held: it counts in their day, but the phone writes it to Apple Health only after they confirm it there, or after ${HELD_RELEASE_WORDS} if they do not.`
+        : 'A preview. Show the person these estimated figures; once they agree, confirm_change logs it. It will be marked as estimated, and the phone will write it to Apple Health the next time the app is opened (if Health writing is on there).',
     };
   }
   const entry = replica.logFood({ label: input.label, quantity: input.quantity, amounts: input.amounts, breakdown: input.breakdown, slot: input.slot ?? null, at, hold });
@@ -535,6 +535,7 @@ export function deleteSavedMeal(replica: Replica, id: string) {
 }
 
 export function setNutritionTargets(replica: Replica, targets: Record<string, number | null>) {
+  refuseHeldBackSetting(replica, 'the daily targets', 'under Daily targets in the app');
   return { targets: replica.setNutritionTargets(targets as Partial<Record<NutrientKey, number | null>>) };
 }
 
@@ -602,6 +603,10 @@ export function deleteRecipe(replica: Replica, id: string) {
   };
 }
 
+/** Every medicine's limits, supply, schedule and amounts are one setting, and the lists of names two more. */
+const refuseHeldBackMedicines = (replica: Replica): void =>
+  refuseHeldBackSetting(replica, 'the medicines and their settings', 'on the Medications screen in the app');
+
 /**
  * Set, replace or clear what one serving of a supplement contains.
  *
@@ -622,6 +627,7 @@ export function setSupplementNutrients(
     clear?: boolean;
   },
 ) {
+  refuseHeldBackMedicines(replica);
   if (input.clear) {
     const medicine = replica.setSupplementPanel(input.name, null);
     return { medicine, cleared: true, note: 'Doses already recorded keep what they added.' };
@@ -675,11 +681,13 @@ export function setSupplementNutrients(
 
 /** Archive a medicine, or bring one back. See `Replica.setMedicationArchived`. */
 export function setMedicationArchived(replica: Replica, name: string, archived: boolean): { medicine: string; archived: boolean } {
+  refuseHeldBackMedicines(replica);
   return { medicine: replica.setMedicationArchived(name, archived), archived };
 }
 
 /** Add a medicine to the list before any dose. See `Replica.addMedication`. */
 export function addMedication(replica: Replica, name: string): { medicine: string; added: boolean; note: string } {
+  refuseHeldBackMedicines(replica);
   const out = replica.addMedication(name);
   return {
     medicine: out.name,
@@ -692,6 +700,7 @@ export function addMedication(replica: Replica, name: string): { medicine: strin
 
 /** Take a medicine with no doses off the list. See `Replica.removeMedication`. */
 export function removeMedication(replica: Replica, name: string): { removed: string } {
+  refuseHeldBackMedicines(replica);
   return { removed: replica.removeMedication(name) };
 }
 
@@ -746,6 +755,7 @@ export function setMedicationProfile(
       return { amount: d.amount, unit };
     });
   }
+  refuseHeldBackMedicines(replica);
   const medicine = replica.setMedicationProfile(input.name, {
     ...(input.asNeeded !== undefined ? { asNeeded: input.asNeeded } : {}),
     ...(usualDoses !== undefined ? { usualDoses } : {}),
@@ -791,6 +801,7 @@ export function setMedicationLimit(
       throw new Error(`${field}.unit must be one of: ${DOSE_UNITS.map(u => u.value).join(', ')}.`);
     }
   }
+  refuseHeldBackMedicines(replica);
   const out = replica.setMedicationLimit(input.name, input.clear ? null : {
     ...(input.minHours !== undefined ? { minHours: input.minHours } : {}),
     ...(input.maxPer24h !== undefined ? { maxPer24h: input.maxPer24h } : {}),
@@ -825,6 +836,7 @@ export function setMedicationSupply(
   if (input.reorderAt !== undefined && !(Number.isInteger(input.reorderAt) && input.reorderAt >= 1)) {
     throw new Error('reorderAt must be a whole number of 1 or more.');
   }
+  refuseHeldBackMedicines(replica);
   const out = replica.setMedicationSupply(input.name, input.clear ? null : {
     count: input.count!,
     ...(input.unit !== undefined ? { unit: input.unit } : {}),
@@ -850,6 +862,7 @@ export function renameMedication(
   const hasUnit = !!fill?.unit?.trim();
   if (hasAmount !== hasUnit) throw new Error('Give fillAmount and fillUnit together ("200" and "mg"), or neither.');
   if (hasAmount && !(Number.isFinite(fill!.amount) && fill!.amount! > 0)) throw new Error('fillAmount must be a number greater than 0.');
+  refuseHeldBackMedicines(replica);
   const out = replica.renameMedication(from, to, hasAmount ? { amount: fill!.amount!, unit: fill!.unit!.trim() } : null);
   return { from: out.from, to: to.trim(), doses: out.doses };
 }
@@ -863,11 +876,7 @@ export function setSymptomDetails(
   if (patch.startedOn === undefined && patch.seeDoctorBy === undefined && patch.resolvedOn === undefined && patch.note === undefined) {
     throw new Error('Give at least one of startedOn, seeDoctorBy, resolvedOn or note (null clears one).');
   }
-  // One setting holds every symptom's details, and the phone stops sending it
-  // with the health logs: a save over the copy left here would replace the lot.
-  if (summarizeLogSync(replica.serverSharingReports()).healthLogs === 'off') {
-    throw new Error('Include health logs is off on the phone, so the symptom details here may be out of date, and saving would replace the ones on the phone. The person can change them on the symptom\'s page in the app.');
-  }
+  refuseHeldBackSetting(replica, 'the symptom details', 'on the symptom\'s page in the app');
   const details = replica.setSymptomDetail(name, patch);
   // The log's own spelling when there is a record, the typed name once every field is cleared.
   return { name: details?.name ?? name, details };
