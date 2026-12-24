@@ -1,4 +1,4 @@
-import type { Category, SectionColor } from '../types';
+import type { Category, RecipeMealType, SectionColor } from '../types';
 import { DEFAULT_AISLES, OTHER_AISLE } from './groceryAisles';
 
 /** Pinned's own heading. */
@@ -90,4 +90,22 @@ export function aisleColorOf(aisle: string): SectionColor | null {
   if (aisle === OTHER_AISLE) return null;
   const builtIn = Object.prototype.hasOwnProperty.call(AISLE_COLORS, aisle);
   return builtIn ? AISLE_COLORS[aisle as BuiltInAisle] : colorFromKey(aisle);
+}
+
+// Eight types and seven colors, so two have to share: the first and the last in
+// the list, which nearly always have other sections between them.
+const MEAL_TYPE_COLORS: Record<RecipeMealType, SectionColor> = {
+  breakfast: 'coral',
+  lunch: 'green',
+  dinner: 'blue',
+  side: 'teal',
+  condiment: 'purple',
+  snack: 'gold',
+  dessert: 'rose',
+  beverage: 'coral',
+};
+
+/** A kind of meal's color on Recipes. Null for a recipe with no meal type, which is drawn gray. */
+export function mealTypeColorOf(mealType: RecipeMealType | null | undefined): SectionColor | null {
+  return mealType ? MEAL_TYPE_COLORS[mealType] : null;
 }

@@ -3,7 +3,7 @@ import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { WeekPoolEntry } from '../types';
 import { useColors } from '../theme/ThemeContext';
-import { spacing, interaction, iconSize, type Colors } from '../theme';
+import { spacing, border, interaction, iconSize, type Colors } from '../theme';
 import { rowMeta, rowTitle } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { animateLayout } from '../utils/layoutAnimation';
@@ -11,6 +11,7 @@ import { InlineAction } from './InlineAction';
 import { HelpText } from './HelpText';
 import { HoverTouchable } from './HoverTouchable';
 import { SectionHeading } from './SectionHeading';
+import { SectionCardRow } from './SectionCard';
 
 interface Props {
   /** This week's pool, in order. */
@@ -32,62 +33,79 @@ interface Props {
  * (`PlanMealSheet` on the screen) rather than opening an editor, because the
  * one thing a pool meal is waiting for is a day.
  */
-export const WeekPoolCard = memo(function WeekPoolCard({ entries, onAdd, onPress, onRemove, onCarryOver }: Props) {
-  const colors = useColors();
-  const styles = useMemo(() => makeStyles(colors), [colors]);
+export const WeekPoolCard = memo(function WeekPoolCard(props: Props) {
+  const { entries } = props;
   const [open, setOpen] = useState(false);
   return (
     <View>
       <SectionHeading
         title="Recipe pool"
+        tone="purple"
+        alone={!open}
         count={entries.length > 0 ? entries.length : undefined}
         summary={entries.length > 0 ? entries.map(e => e.title).join(', ') : 'No meals waiting for a day'}
         collapsed={!open}
         onPress={() => { haptics.tap(); animateLayout(); setOpen(o => !o); }}
       />
-      {open && entries.map((entry, i) => (
-        <View key={entry.id} style={[styles.row, i > 0 && styles.rowRule]}>
-          <TouchableOpacity
-            style={styles.rowMain}
-            onPress={() => onPress(entry)}
-            activeOpacity={interaction.activeOpacity}
-            accessibilityRole="button"
-            accessibilityLabel={`Choose a day for ${entry.title}`}
-          >
-            <Text style={styles.title} numberOfLines={2}>{entry.title}</Text>
-            <Ionicons name="calendar-outline" size={iconSize.md} color={colors.accent} />
-          </TouchableOpacity>
-          <HoverTouchable
-            onPress={() => onRemove(entry)}
-            activeOpacity={interaction.activeOpacity}
-            style={styles.remove}
-            accessibilityRole="button"
-            accessibilityLabel={`Remove ${entry.title} from this week`}
-          >
-            <Ionicons name="close" size={iconSize.md} color={colors.textTertiary} />
-          </HoverTouchable>
-        </View>
-      ))}
-      {open && entries.length === 0 && (
-        <HelpText style={styles.help}>
-          Pick the meals you want this week now and give them days later.
-        </HelpText>
-      )}
       {open && (
-        <View style={styles.actions}>
-          <InlineAction label="Add meal" icon="add" onPress={onAdd} surface="page" />
-          {onCarryOver && (
-            <InlineAction label="Move to next week" variant="neutral" onPress={onCarryOver} surface="page" />
-          )}
-        </View>
+        <SectionCardRow first={false} last line={false}>
+          <PoolRows {...props} />
+        </SectionCardRow>
       )}
     </View>
   );
 });
 
+/** What the section holds once it's opened, in the card's own colors. */
+function PoolRows({ entries, onAdd, onPress, onRemove, onCarryOver }: Props) {
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  return (
+    <>
+      {entries.map((entry, i) => (
+        <View key={entry.id}>
+          {i > 0 && <View style={styles.rule} />}
+          <View style={styles.row}>
+            <TouchableOpacity
+              style={styles.rowMain}
+              onPress={() => onPress(entry)}
+              activeOpacity={interaction.activeOpacity}
+              accessibilityRole="button"
+              accessibilityLabel={`Choose a day for ${entry.title}`}
+            >
+              <Text style={styles.title} numberOfLines={2}>{entry.title}</Text>
+              <Ionicons name="calendar-outline" size={iconSize.md} color={colors.accent} />
+            </TouchableOpacity>
+            <HoverTouchable
+              onPress={() => onRemove(entry)}
+              activeOpacity={interaction.activeOpacity}
+              style={styles.remove}
+              accessibilityRole="button"
+              accessibilityLabel={`Remove ${entry.title} from this week`}
+            >
+              <Ionicons name="close" size={iconSize.md} color={colors.textTertiary} />
+            </HoverTouchable>
+          </View>
+        </View>
+      ))}
+      {entries.length === 0 && (
+        <HelpText style={styles.help}>
+          Pick the meals you want this week now and give them days later.
+        </HelpText>
+      )}
+      <View style={styles.actions}>
+        <InlineAction label="Add meal" icon="add" onPress={onAdd} />
+        {onCarryOver && (
+          <InlineAction label="Move to next week" variant="neutral" onPress={onCarryOver} />
+        )}
+      </View>
+    </>
+  );
+}
+
 const makeStyles = (colors: Colors) => StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', paddingRight: spacing.xs },
-  rowRule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.separator },
+  rule: { height: border.hairline, marginLeft: spacing.md, backgroundColor: colors.separator },
   rowMain: {
     flex: 1,
     flexDirection: 'row',
@@ -99,13 +117,13 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   },
   title: { ...rowTitle(colors), flex: 1 },
   remove: { width: interaction.minTouchTarget, minHeight: 52, alignItems: 'center', justifyContent: 'center' },
-  help: { ...rowMeta(colors), paddingHorizontal: spacing.md },
+  help: { ...rowMeta(colors), paddingHorizontal: spacing.md, paddingTop: spacing.smd },
   actions: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: spacing.sm,
     paddingTop: spacing.smd,
-    paddingBottom: spacing.xs,
+    paddingBottom: spacing.sm,
     paddingHorizontal: spacing.md,
   },
 });

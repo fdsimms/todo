@@ -2,7 +2,7 @@ import React from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useColors } from '../theme/ThemeContext';
 import { useFocusedRouteStore } from '../store/useFocusedRouteStore';
-import { columnCapFor } from '../utils/columnCap';
+import { CARD_PAGE_ROUTES, columnCapFor } from '../utils/columnCap';
 import { useWidePrefs } from '../hooks/useWidePrefs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { sidebarWidthFor } from '../utils/frameWidth';
@@ -10,7 +10,7 @@ import { headerBandHeight, useHeaderBandStore } from '../store/useHeaderBandStor
 
 /**
  * Draws its children in one centered column, usually no wider than
- * `MAX_CONTENT_WIDTH`, on the page background. On a phone the column is the
+ * `MAX_CONTENT_WIDTH`, on the background of the page in it. On a phone the column is the
  * whole window, so this is a pair of Views that change nothing. On an iPad or a
  * resized Mac window it is what keeps a row from stretching across the display.
  *
@@ -34,8 +34,9 @@ export function AppFrame({ children, followRoute = false }: { children: React.Re
   // "unset" in the style diff, and a native view can keep the old cap, which left
   // two panes squeezed into one column's width.
   const maxWidth = columnCapFor(width, route, widePrefs);
+  const backgroundColor = route !== null && CARD_PAGE_ROUTES.has(route) ? colors.page : colors.bg;
   return (
-    <View style={[styles.window, { backgroundColor: colors.bg }]}>
+    <View style={[styles.window, { backgroundColor }]}>
       {followRoute && width - sidebarWidthFor(width, widePrefs) > maxWidth && <HeaderBand route={route} />}
       <View style={[styles.column, { maxWidth }]}>{children}</View>
     </View>

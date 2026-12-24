@@ -3,6 +3,7 @@
 //
 //   ==== <name> ====        the section banners through the logic half
 //   DayDropHighlight, DayDropTargetRow   the drop targets, at module level
+//   renderDay               one day's card: heading, PlannedDayFacts, its meals
 //   makeStyles              styles, at the bottom
 //
 // Leftovers and the fridge are planned from here too; the rules live in
@@ -71,7 +72,10 @@ import {
 } from '../components/LeftoversCard';
 import { LeftoverSheet, type LeftoverSeed } from '../components/LeftoverSheet';
 import { PlanMealSheet } from '../components/PlanMealSheet';
-import { SectionHeading } from '../components/SectionHeading';
+import { SectionHeading, type SectionTone } from '../components/SectionHeading';
+import { SectionCardRow } from '../components/SectionCard';
+import { rowEdges } from '../utils/sectionCards';
+import { PlannedDayFacts, type DayLimitLine } from '../components/PlannedDayFacts';
 import { WeekPoolCard } from '../components/WeekPoolCard';
 import { POOL_DAY_KEY, isPoolEntryId, poolAsEntries, poolForWeek, poolPickEntry } from '../utils/weekPool';
 import { FridgeHistorySheet } from '../components/FridgeHistorySheet';
@@ -90,8 +94,8 @@ import { useAiRoute } from '../hooks/useOnDeviceAi';
 import { useTaskStore } from '../store/useTaskStore';
 import { sameEntries, useFoodLogStore } from '../store/useFoodLogStore';
 import { useFocusRefreshedRead } from '../hooks/useFocusRefreshedRead';
-import { useColors } from '../theme/ThemeContext';
-import { spacing, font, fontWeight, lineHeight, radius, border, animation, interaction, iconSize, flattenOverlay, type Colors } from '../theme';
+import { PageColors, useColors, useTheme } from '../theme/ThemeContext';
+import { spacing, font, fontWeight, lineHeight, sectionCard, border, animation, interaction, iconSize, type Colors } from '../theme';
 import { rowMeta } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { featureShown, screenShown } from '../utils/simpleMode';
@@ -192,7 +196,9 @@ import { HoverTouchable } from '../components/HoverTouchable';
  * on top of a meal title on a full one, and text over text is unreadable.
  */
 function DayDropHighlight({ slot, children }: { slot: MealSlot | null; children: React.ReactNode }) {
-  const colors = useColors();
+  // The theme's own colors: the page's `accentSubtle` is solid (`pageColors`), and
+  // this is laid over the day's meals.
+  const { root: colors } = useTheme();
   const active = slot !== null;
   const progress = useRef(new Animated.Value(0)).current;
 
@@ -247,7 +253,8 @@ const dropHighlightStyles = StyleSheet.create({
   wrap: { position: 'relative' },
   highlight: {
     ...StyleSheet.absoluteFill,
-    borderRadius: radius.md,
+    marginHorizontal: sectionCard.inset,
+    borderRadius: sectionCard.radius,
     borderWidth: border.md,
     flexDirection: 'row',
     overflow: 'hidden',
@@ -644,7 +651,7 @@ export function MealPlanScreen() {
   const nutritionTargets = useSettingsStore(useShallow(s => s.nutritionTargets));
   const nutritionLimits = useSettingsStore(useShallow(s => s.nutritionLimits));
   const limitLineByDay = useMemo(() => {
-    const out = new Map<string, { label: string; items: { text: string; over: boolean }[]; overCount: number; note: string }>();
+    const out = new Map<string, DayLimitLine>();
     const keys = activeLimits(nutritionTargets, nutritionLimits);
     if (keys.length === 0) return out;
     const helpingFor = (entry: MealPlanEntry) => {
@@ -1610,6 +1617,12 @@ export function MealPlanScreen() {
     // under the header when nothing was planned for it (mealSkips.ts).
     const skips = daySkips(dayCoverage, skippedSlotsOn(weekSkips, key));
     const skipLine = skippedLine(skips.unplanned);
+    const limits = limitLineByDay.get(key);
+    const produce = produceLineByDay.get(key);
+    const hasFacts = !collapsed && (!!limits || !!produce || !!skipLine);
+    // Today's heading is the only day's with a color, so it is the one to land on.
+    const tone: SectionTone = today ? 'gold' : 'gray';
+    const ink = colors.sections[tone].ink;
     // Folded into the "Previous days" header rendered by the first previous
     // day below — every other previous day renders nothing of its own while
     // that section is collapsed.
@@ -1617,7 +1630,7 @@ export function MealPlanScreen() {
     return (
       <FabDropZone zone={zone}>
         <DayDropTargetRow channel={fabIntentChannel} dayKey={key}>
-          <View style={styles.section}>
+          <View>
             {/*
               One toggle for the whole run of already-happened days, sitting
               above the first of them — see previousDaysExpanded. Replaces
@@ -1665,6 +1678,8 @@ export function MealPlanScreen() {
                 */}
                 <SectionHeading
                   title={weekdayName}
+                  tone={tone}
+                  alone={collapsed || (!hasFacts && dayEntries.length === 0)}
                   aside={today ? 'Today' : format(day, 'MMM d')}
                   count={collapsed && dayEntries.length > 0 ? dayEntries.length : undefined}
                   collapsed={collapsed}
@@ -1679,9 +1694,9 @@ export function MealPlanScreen() {
 
                     Only rendered when the day has something to shop, the same
                     restraint "Add week to list" takes — an always-present cart
-                    that opens on "Nothing to add" is a button that lies. Grey
-                    and a size down from the +, because planning a meal is
-                    still the thing you came to a day heading to do.
+                    that opens on "Nothing to add" is a button that lies. A
+                    size down from the +, because planning a meal is still the
+                    thing you came to a day heading to do.
                   */
                   right={selectionMode ? undefined : (
                     <View style={styles.dayActions}>
@@ -1694,7 +1709,7 @@ export function MealPlanScreen() {
                           accessibilityRole="button"
                           accessibilityLabel={`Add ${dayLabel}’s ingredients to the grocery list`}
                         >
-                          <Ionicons name="cart-outline" size={iconSize.md} color={colors.textSecondary} />
+                          <Ionicons name="cart-outline" size={iconSize.md} color={ink} />
                         </HoverTouchable>
                       )}
                       <HoverTouchable
@@ -1705,7 +1720,7 @@ export function MealPlanScreen() {
                         accessibilityRole="button"
                         accessibilityLabel={`Plan a meal on ${dayLabel}`}
                       >
-                        <Ionicons name="add-circle" size={iconSize.lg} color={colors.accent} />
+                        <Ionicons name="add-circle" size={iconSize.lg} color={ink} />
                       </HoverTouchable>
                     </View>
                   )}
@@ -1719,45 +1734,17 @@ export function MealPlanScreen() {
                   what pushed the weekend below the fold (#1374). The week-level
                   hint above says it once.
                 */}
-                {!collapsed && limitLineByDay.has(key) && (() => {
-                  const line = limitLineByDay.get(key)!;
-                  const open = expandedLimitDays.has(key);
-                  const summary = line.overCount > 0
-                    ? `${line.label}: over ${line.overCount} nutrition ${line.overCount === 1 ? 'limit' : 'limits'}`
-                    : `${line.label}: under all nutrition limits`;
-                  return (
-                    <View style={styles.limitBlock}>
-                      <TouchableOpacity
-                        style={styles.limitSummary}
-                        onPress={() => toggleLimitDay(key)}
-                        activeOpacity={interaction.activeOpacity}
-                        hitSlop={{ top: 6, bottom: 6, left: 0, right: 16 }}
-                        accessibilityRole="button"
-                        accessibilityState={{ expanded: open }}
-                        accessibilityLabel={`${summary}. ${open ? 'Hide' : 'Show'} details`}
-                      >
-                        <Text style={[styles.limitLine, line.overCount > 0 && styles.limitLineOver]}>
-                          {summary}
-                        </Text>
-                        <RotatingChevron open={open} size={iconSize.xs} color={line.overCount > 0 ? colors.redText : colors.textSecondary} />
-                      </TouchableOpacity>
-                      {open && (
-                        <View style={styles.limitChips}>
-                          {line.items.map(item => (
-                            <View key={item.text} style={[styles.limitChip, item.over && styles.limitChipOver]}>
-                              <Text style={[styles.limitChipText, item.over && styles.limitLineOver]}>{item.text}</Text>
-                            </View>
-                          ))}
-                        </View>
-                      )}
-                      {open && line.note !== '' && <Text style={styles.limitNote}>{line.note}</Text>}
-                    </View>
-                  );
-                })()}
-                {!collapsed && produceLineByDay.has(key) && (
-                  <Text style={[styles.limitLine, styles.inset]}>{produceLineByDay.get(key)}</Text>
+                {hasFacts && (
+                  <SectionCardRow first={false} last={dayEntries.length === 0} line={false}>
+                    <PlannedDayFacts
+                      limits={limits}
+                      limitsOpen={expandedLimitDays.has(key)}
+                      onToggleLimits={() => toggleLimitDay(key)}
+                      produce={produce}
+                      skipped={skipLine}
+                    />
+                  </SectionCardRow>
                 )}
-                {!collapsed && skipLine && <Text style={[styles.limitLine, styles.inset]}>{skipLine}</Text>}
                 {!collapsed && dayEntries.length > 0 && (
                     /*
                       The responder that carries a lifted meal, around the day's
@@ -1772,35 +1759,37 @@ export function MealPlanScreen() {
                       {...(selectionMode ? {} : mealDrag.panHandlers)}
                       {...(selectionMode ? {} : mealDrag.containerHandlers)}
                     >
-                      {dayEntries.map(entry => (
-                        // A wrapper rather than a ref on the row itself, so
-                        // what gets measured is a plain host view — the same
-                        // reason FabDropZone wraps its rows instead of
-                        // reaching into them. It carries the lifted dim too,
-                        // which is why the row only needs to know that it *is*
-                        // lifted (see MealSlotRow's `dragging`).
-                        <View
-                          key={entry.id}
-                          ref={mealDrag.registerRow(entry.id)}
-                          collapsable={false}
-                          style={mealDrag.draggingId === entry.id && styles.rowLifted}
-                        >
-                          <PlannedMealRow
-                            entry={entry}
-                            title={titleForEntry(entry, recipesById)}
-                            choices={describeEntryChoices(entry)}
-                            loggedText={describeSlotLog(dayCoverage?.get(entry.slot))}
-                            busyText={entry.slot === 'dinner' && !entry.cookedAt ? busyEveningByDay.get(key) : null}
-                            skipped={skips.inRows.has(entry.slot)}
-                            onPressEntry={pressMealRow}
-                            onToggleCookedEntry={selectionMode ? undefined : toggleMealCooked}
-                            selectionMode={selectionMode}
-                            selected={selectedIds.has(entry.id)}
-                            onSwipeSelect={enterSelectionMode}
-                            onDragStartEntry={mealDrag.startDrag}
-                            dragging={mealDrag.draggingId === entry.id}
-                          />
-                        </View>
+                      {dayEntries.map((entry, i) => (
+                        <SectionCardRow key={entry.id} {...rowEdges(i, dayEntries.length, true)}>
+                          {/* A wrapper rather than a ref on the row itself, so
+                              what gets measured is a plain host view — the same
+                              reason FabDropZone wraps its rows instead of
+                              reaching into them. It carries the lifted dim too,
+                              inside the card so the card stays solid, which is
+                              why the row only needs to know that it *is* lifted
+                              (see MealSlotRow's `dragging`). */}
+                          <View
+                            ref={mealDrag.registerRow(entry.id)}
+                            collapsable={false}
+                            style={mealDrag.draggingId === entry.id && styles.rowLifted}
+                          >
+                            <PlannedMealRow
+                              entry={entry}
+                              title={titleForEntry(entry, recipesById)}
+                              choices={describeEntryChoices(entry)}
+                              loggedText={describeSlotLog(dayCoverage?.get(entry.slot))}
+                              busyText={entry.slot === 'dinner' && !entry.cookedAt ? busyEveningByDay.get(key) : null}
+                              skipped={skips.inRows.has(entry.slot)}
+                              onPressEntry={pressMealRow}
+                              onToggleCookedEntry={selectionMode ? undefined : toggleMealCooked}
+                              selectionMode={selectionMode}
+                              selected={selectedIds.has(entry.id)}
+                              onSwipeSelect={enterSelectionMode}
+                              onDragStartEntry={mealDrag.startDrag}
+                              dragging={mealDrag.draggingId === entry.id}
+                            />
+                          </View>
+                        </SectionCardRow>
                       ))}
                     </View>
                 )}
@@ -2300,6 +2289,7 @@ export function MealPlanScreen() {
         actions={withScreenSettings(headerActions, screenSettings.action)}
       />
       <ScreenSettingsSheet {...screenSettings.sheet} />
+      <PageColors>
       <HubPills hub="kitchen" active="MealPlan" />
       <TipHost screen="mealPlan" />
       {!selectionMode && !!activeTripShop && (
@@ -2427,6 +2417,7 @@ export function MealPlanScreen() {
         />
       </FabDropZoneProvider>
       </PaintSelectionProvider>
+      </PageColors>
 
       {/*
         The container in flight, over everything else on the screen. Always
@@ -2965,33 +2956,12 @@ export function MealPlanScreen() {
 const makeStyles = (colors: Colors) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.bg,
+    backgroundColor: colors.page,
   },
-  // Today's tab bar has the header's own space over it, and the first heading
-  // brings its own.
+  // The first card brings its own gap.
   list: {
     paddingTop: 0,
   },
-  section: {
-    paddingBottom: spacing.xs,
-  },
-  inset: { paddingHorizontal: spacing.md },
-  // A planned day against the Stay under limits, under its heading. Gray while
-  // it fits, red text once the plan goes past one.
-  limitLine: { ...rowMeta(colors) },
-  limitLineOver: { color: colors.redText },
-  limitBlock: { paddingHorizontal: spacing.md },
-  limitSummary: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, alignSelf: 'flex-start' },
-  limitChips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xsm, marginVertical: spacing.xsm },
-  limitChip: {
-    backgroundColor: colors.bgTertiary,
-    borderRadius: radius.sm,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs,
-  },
-  limitChipOver: { backgroundColor: flattenOverlay(colors.red + '26', colors.bg) },
-  limitChipText: { color: colors.textSecondary, fontSize: font.xs },
-  limitNote: { color: colors.textSecondary, fontSize: font.xs, marginBottom: spacing.xsm },
   // The glyphs' own box reaches past the row's edge by its spare width, so the
   // add button ends in line with the chevrons under it.
   dayActions: {
@@ -3032,12 +3002,12 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   rowLifted: {
     opacity: 0.4,
   },
-  // A little in from the screen's edges, so its corners and shadow show. Each
+  // A little in from the section card's edges, so its corners and shadow show. Each
   // card's own padding makes that up, so its words start over the row's.
   dragCard: {
     position: 'absolute',
-    left: spacing.xs,
-    right: spacing.xs,
+    left: sectionCard.inset + spacing.xs,
+    right: sectionCard.inset + spacing.xs,
   },
   weekNav: { marginTop: spacing.sm },
 });

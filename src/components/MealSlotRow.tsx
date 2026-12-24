@@ -329,7 +329,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   // turning the gesture off. See the note on `flattenOverlay`.
   rowSelected: { backgroundColor: flattenOverlay(colors.accentTint + '1A', colors.bg) },
   // The floating copy: a raised card, since it is the one thing here that is off
-  // the page. The screen insets it by `xs`, which this padding makes up, so its
+  // the page. The screen insets it from the card by `xs`, which this padding makes up, so its
   // box and its words start over the row's own.
   dragCard: {
     flexDirection: 'row',

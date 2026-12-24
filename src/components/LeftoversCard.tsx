@@ -4,7 +4,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import type { Leftover, LeftoverFreshness } from '../types';
 import { FactLines } from './FactLines';
 import { useColors, useTheme } from '../theme/ThemeContext';
-import { spacing, radius, fontWeight, interaction, iconSize, type Colors } from '../theme';
+import { spacing, radius, border, fontWeight, interaction, iconSize, type Colors } from '../theme';
 import { rowMeta, rowTitle } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { animateLayout } from '../utils/layoutAnimation';
@@ -22,6 +22,7 @@ import {
 } from '../utils/leftovers';
 import { HoverTouchable } from './HoverTouchable';
 import { SectionHeading } from './SectionHeading';
+import { SectionCardRow } from './SectionCard';
 
 /** How many rows an opened list shows before folding the rest behind "Show N more". */
 const FIRST_ROWS = 3;
@@ -116,9 +117,6 @@ interface Props {
  * actions beside it, not to a full empty state.
  */
 export function LeftoversCard({ leftovers, onPress, onPlan, onAdd, onHistory, drag }: Props) {
-  const colors = useColors();
-  const styles = useMemo(() => makeStyles(colors), [colors]);
-
   // The count and every row's use-by line are derived from `now` at render
   // time (leftoversCount, leftoverStatus) — this sits inside
   // MealPlanScreen, which never unmounts, so with nothing else to trigger a
@@ -127,37 +125,52 @@ export function LeftoversCard({ leftovers, onPress, onPlan, onAdd, onHistory, dr
   useNowTick();
 
   const [open, setOpen] = useState(false);
-  const [showAll, setShowAll] = useState(false);
-
-  // The hold-and-drop gesture itself, shared with the meal rows on the week
-  // below (useDragToDay) — this owns only what a row looks like while
-  // it's lifted.
-  const { draggingId, panHandlers, containerHandlers, registerRow, startDrag } =
-    useDragToDay<Leftover>(drag);
-
   const live = useMemo(() => liveLeftovers(leftovers), [leftovers]);
   const hasHistory = useMemo(() => leftovers.some(l => !!l.finishedAt), [leftovers]);
   if (live.length === 0 && !hasHistory) return null;
 
-  // Sorted by urgency (see sortLeftovers), so the ones that fold away are
-  // always the ones with the most time left — never the one about to go off.
-  const shown = showAll ? live : live.slice(0, FIRST_ROWS);
-  const hidden = live.length - shown.length;
+  const places = <FridgePlaces leftovers={leftovers} onAdd={onAdd} onHistory={hasHistory ? onHistory : undefined} />;
+  if (live.length === 0) return places;
 
-  const toggle = () => {
-    haptics.tap();
-    animateLayout();
-    setOpen(o => !o);
-    setShowAll(false);
-  };
+  return (
+    <View>
+      <SectionHeading
+        title="Leftovers"
+        tone="teal"
+        alone={!open}
+        count={leftoversCount(leftovers)}
+        summary={live.map(l => l.title).join(', ')}
+        collapsed={!open}
+        onPress={() => {
+          haptics.tap();
+          animateLayout();
+          setOpen(o => !o);
+        }}
+      />
+      {open && (
+        <SectionCardRow first={false} last line={false}>
+          {places}
+          <LeftoverRows live={live} onPress={onPress} onPlan={onPlan} drag={drag} />
+        </SectionCardRow>
+      )}
+    </View>
+  );
+}
 
-  // Where they are, with the two things done to the fridge rather than to one container.
-  const places = (
+/** Where they are, with the two things done to the fridge rather than to one container. */
+function FridgePlaces({ leftovers, onAdd, onHistory }: {
+  leftovers: readonly Leftover[];
+  onAdd: () => void;
+  onHistory?: () => void;
+}) {
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  return (
     <View style={styles.places}>
       <View style={styles.placeFacts}>
         <FactLines style={styles.meta} facts={fridgeFacts(leftovers)} />
       </View>
-      {hasHistory && (
+      {onHistory && (
         <HoverTouchable
           style={styles.icon}
           onPress={onHistory}
@@ -179,78 +192,84 @@ export function LeftoversCard({ leftovers, onPress, onPlan, onAdd, onHistory, dr
       </HoverTouchable>
     </View>
   );
+}
 
-  if (live.length === 0) return places;
+/** The rows themselves, in the card's own colors. Folding the section away resets "Show N more". */
+function LeftoverRows({ live, onPress, onPlan, drag }: Pick<Props, 'onPress' | 'onPlan' | 'drag'> & { live: Leftover[] }) {
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const [showAll, setShowAll] = useState(false);
+
+  // The hold-and-drop gesture itself, shared with the meal rows on the week
+  // below (useDragToDay) — this owns only what a row looks like while
+  // it's lifted.
+  const { draggingId, panHandlers, containerHandlers, registerRow, startDrag } =
+    useDragToDay<Leftover>(drag);
+
+  // Sorted by urgency (see sortLeftovers), so the ones that fold away are
+  // always the ones with the most time left — never the one about to go off.
+  const shown = showAll ? live : live.slice(0, FIRST_ROWS);
+  const hidden = live.length - shown.length;
 
   return (
-    <View>
-      <SectionHeading
-        title="Leftovers"
-        count={leftoversCount(leftovers)}
-        summary={live.map(l => l.title).join(', ')}
-        collapsed={!open}
-        onPress={toggle}
-      />
-      {open && places}
-      {open && (
+    <View
+      {...(drag ? panHandlers : {})}
+      // The raw touch alongside the responder — see containerHandlers in
+      // useDragToDay for why both are needed.
+      {...(drag ? containerHandlers : {})}
+    >
+      {shown.map((leftover, i) => (
+        // A wrapper rather than a ref on the Touchable itself, so what gets
+        // measured is a plain host view — the same reason FabDropZone wraps
+        // its rows instead of reaching into them.
         <View
-          {...(drag ? panHandlers : {})}
-          // The raw touch alongside the responder — see containerHandlers in
-          // useDragToDay for why both are needed.
-          {...(drag ? containerHandlers : {})}
+          key={leftover.id}
+          ref={registerRow(leftover.id)}
+          collapsable={false}
+          style={draggingId === leftover.id && styles.rowLifted}
         >
-          {shown.map((leftover, i) => (
-            // A wrapper rather than a ref on the Touchable itself, so what gets
-            // measured is a plain host view — the same reason FabDropZone wraps
-            // its rows instead of reaching into them.
-            <View
-              key={leftover.id}
-              ref={registerRow(leftover.id)}
-              collapsable={false}
-              style={draggingId === leftover.id && styles.rowLifted}
-            >
-              <TouchableOpacity
-                style={[styles.row, i > 0 && styles.rowDivided]}
-                onPress={() => { haptics.tap(); onPress(leftover); }}
-                onLongPress={drag ? () => startDrag(leftover) : undefined}
-                delayLongPress={interaction.delayLongPress}
-                activeOpacity={interaction.activeOpacity}
-                accessibilityRole="button"
-                accessibilityLabel={`${leftover.title}, ${leftoverStatus(leftover)}`}
-                accessibilityHint={drag ? 'Hold and drag onto a day to plan it there. Left to right across the day picks breakfast, lunch, dinner or a snack.' : undefined}
-              >
-                <View style={styles.rowText}>
-                  <Text style={styles.rowTitle} numberOfLines={1}>{leftover.title}</Text>
-                  <Text style={[styles.meta, statusStyle(leftover, colors)]} numberOfLines={1}>{leftoverStatus(leftover)}</Text>
-                </View>
-                {/* A bare glyph, not a tinted tile — the chevron beside it is
-                    bare too, and a filled tile here would read as a second kind
-                    of row rather than an action on this one. Same call the
-                    recipe rows make. */}
-                <HoverTouchable
-                  style={styles.icon}
-                  onPress={() => { haptics.tap(); onPlan(leftover); }}
-                  activeOpacity={interaction.activeOpacity}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Plan ${leftover.title} onto a day`}
-                >
-                  <Ionicons name="calendar-outline" size={iconSize.md} color={colors.accent} />
-                </HoverTouchable>
-                <Ionicons name="chevron-forward" size={iconSize.sm} color={colors.textTertiary} />
-              </TouchableOpacity>
+          {i > 0 && <View style={styles.rule} />}
+          <TouchableOpacity
+            style={styles.row}
+            onPress={() => { haptics.tap(); onPress(leftover); }}
+            onLongPress={drag ? () => startDrag(leftover) : undefined}
+            delayLongPress={interaction.delayLongPress}
+            activeOpacity={interaction.activeOpacity}
+            accessibilityRole="button"
+            accessibilityLabel={`${leftover.title}, ${leftoverStatus(leftover)}`}
+            accessibilityHint={drag ? 'Hold and drag onto a day to plan it there. Left to right across the day picks breakfast, lunch, dinner or a snack.' : undefined}
+          >
+            <View style={styles.rowText}>
+              <Text style={styles.rowTitle} numberOfLines={1}>{leftover.title}</Text>
+              <Text style={[styles.meta, statusStyle(leftover, colors)]} numberOfLines={1}>{leftoverStatus(leftover)}</Text>
             </View>
-          ))}
-          {hidden > 0 && (
-            <TouchableOpacity
-              style={[styles.row, styles.rowDivided, styles.moreRow]}
-              onPress={() => { haptics.tap(); animateLayout(); setShowAll(true); }}
+            {/* A bare glyph, not a tinted tile — the chevron beside it is
+                bare too, and a filled tile here would read as a second kind
+                of row rather than an action on this one. Same call the
+                recipe rows make. */}
+            <HoverTouchable
+              style={styles.icon}
+              onPress={() => { haptics.tap(); onPlan(leftover); }}
               activeOpacity={interaction.activeOpacity}
               accessibilityRole="button"
+              accessibilityLabel={`Plan ${leftover.title} onto a day`}
             >
-              <Text style={[styles.meta, styles.strong]}>{`Show ${hidden} more`}</Text>
-            </TouchableOpacity>
-          )}
+              <Ionicons name="calendar-outline" size={iconSize.md} color={colors.accent} />
+            </HoverTouchable>
+            <Ionicons name="chevron-forward" size={iconSize.sm} color={colors.textTertiary} />
+          </TouchableOpacity>
         </View>
+      ))}
+      {hidden > 0 && <View style={styles.rule} />}
+      {hidden > 0 && (
+        <TouchableOpacity
+          style={[styles.row, styles.moreRow]}
+          onPress={() => { haptics.tap(); animateLayout(); setShowAll(true); }}
+          activeOpacity={interaction.activeOpacity}
+          accessibilityRole="button"
+        >
+          <Text style={[styles.meta, styles.strong]}>{`Show ${hidden} more`}</Text>
+        </TouchableOpacity>
       )}
     </View>
   );
@@ -406,10 +425,8 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     paddingVertical: spacing.sm,
     backgroundColor: colors.bg,
   },
-  rowDivided: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.separator,
-  },
+  // From the names' own edge to the card's, as the rows of any section card are parted.
+  rule: { height: border.hairline, marginLeft: spacing.md, backgroundColor: colors.separator },
   // The row a drag picked up. It stays in place and stays legible — the
   // container isn't going anywhere, the copy on the finger is.
   rowLifted: {
@@ -417,7 +434,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   },
   moreRow: { minHeight: interaction.minTouchTarget },
   // The floating copy: a raised card, since it is the one thing here that is off
-  // the page. The screen insets it by `xs`, which this padding makes up, so its
+  // the page. The screen insets it from the card by `xs`, which this padding makes up, so its
   // words start over the row's own.
   dragCard: {
     backgroundColor: colors.bgSecondary,

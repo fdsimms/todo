@@ -11,6 +11,11 @@ interface Props extends CardEdges {
   lifted?: boolean;
   /** Off while something inside is being dragged out of the row, which clipping would cut off. */
   clip?: boolean;
+  /**
+   * Where the hairline starts: at the titles, so the checkboxes read as one column.
+   * Pass it for a row whose title isn't beside a checkbox.
+   */
+  lineInset?: number;
   /** The task at the bottom of it is the one opened up, so the card's foot isn't dimmed under it. */
   spotlit?: boolean;
   /** The section's own task ids, so the card's foot folds away with its last rows (`CompletionCollapse`). */
@@ -29,7 +34,7 @@ const NO_IDS: string[] = [];
  * Everything under it reads the card's palette (`CardColors`), so a row painted in
  * `colors.bg` is painted in the card's color.
  */
-export function SectionCardRow({ first, last, line, lifted, clip = true, spotlit = false, foldsWith = NO_IDS, children }: Props) {
+export function SectionCardRow({ first, last, line, lifted, clip = true, lineInset = listRow.text, spotlit = false, foldsWith = NO_IDS, children }: Props) {
   const colors = useColors();
   const card = { backgroundColor: colors.card };
   return (
@@ -45,7 +50,7 @@ export function SectionCardRow({ first, last, line, lifted, clip = true, spotlit
         ]}
       >
         {line && !lifted && (
-          <View style={[styles.line, card]}>
+          <View style={[card, { paddingLeft: lineInset }]}>
             <View style={[styles.hairline, { backgroundColor: colors.separator }]} />
             <SpotlightScrim />
           </View>
@@ -75,8 +80,6 @@ const styles = StyleSheet.create({
   top: { borderTopLeftRadius: sectionCard.radius, borderTopRightRadius: sectionCard.radius },
   bottom: { borderBottomLeftRadius: sectionCard.radius, borderBottomRightRadius: sectionCard.radius },
   lifted: { borderRadius: radius.md },
-  // Starts where the titles do, so the checkboxes read as one column.
-  line: { paddingLeft: listRow.text },
   hairline: { height: border.hairline },
   foot: { height: sectionCard.foot },
 });
