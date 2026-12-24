@@ -694,7 +694,7 @@ over any *other* transport. Tombstones make the same split (`received_at`/`sourc
 newer than it was and deleting an edit made after it.
 
 **The store is deliberately dumb.** Append an opaque string, read back the ones after a cursor. It
-never parses a payload, so the merge rules stay on the devices where `syncMerge.ts` tests them
+never parses a payload (the one edit it makes, `rewrite`, is handed the function that does), so the merge rules stay on the devices where `syncMerge.ts` tests them
 without a network, a schema change is not a deployment, and the machine holding the data cannot
 read it without deserialising it itself. The cursor is the autoincrement rowid as a string, because
 `syncEngine` stores a cursor verbatim and lets each transport pick its own.
@@ -1900,8 +1900,29 @@ good, where an agent could still read it. A deletion is the table, the row's id 
 `screen_time_days`) and the time, never anything the row held, so with a switch off the server can
 still learn that some entry was deleted, and when. A withheld setting's deletion stays held. What was
 deleted while the switch was off before this was built goes with the next full resend
-(`settleServerSnapshot`), for as long as its tombstone is kept. The payload store never edits what it
-holds, so the payload an entry came in stays there until it is pruned.
+(`settleServerSnapshot`), for as long as its tombstone is kept. The payload an entry came in stays
+in the store until it is pruned, or until the person removes the whole group (below).
+
+**What was already sent can be taken back off the server** (`ServerLogsRemoveRow`, under each
+switch while it is off and the server says it holds something). `mcp/src/privateLogs.ts` deletes the
+group's rows from the replica, takes them out of every stored payload, drops the write previews that
+may quote one, and overwrites the text in the files. The rules it can't break:
+
+- **It leaves no tombstone.** A deletion that travelled would delete the entries on every phone, so
+  the trigger's records go in the same transaction. `privateLogs.test.ts` syncs a real phone database
+  with it to hold that.
+- **It refuses while another device sends the group**, going by the sharing reports, since that
+  device would put it straight back. A device that hasn't synced for `SHARING_DEVICE_DAYS` (14) no
+  longer counts: its report outlives it, and a phone that was replaced never turns its own off.
+- **It deletes only what the person was told about.** The phone syncs, asks for the rows
+  (`/sync/logs/check`), and counts the ones only the server has, which the confirmation states. The
+  removal carries a token for exactly those rows and is refused when they have changed.
+- **It runs alone** (`SyncGate.exclusive`), and a payload keeps its position, so no cursor moves.
+- **Turning the switch back on sends the whole group** (`markNothingSent`), on every device that asks
+  the server what it holds, not only the one that removed it.
+
+Fly's own daily volume snapshots still hold the old file until they expire (5 days by default), which
+the confirmation says.
 
 Withholding is a refusal, not a deferral: the push cursor moves past a withheld row like any other.
 That is what makes turning the switch on a deliberate act rather than a free one. Turning it off

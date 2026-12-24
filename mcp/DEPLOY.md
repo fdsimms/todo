@@ -183,6 +183,10 @@ the repo. Decline it there: the `todo` server from step 6 already covers the lap
   merge, open **Actions → Deploy MCP server → Run workflow**.
 - **Changing a token:** run `fly secrets set` with the new value (it restarts the machine), then
   update whichever device or Claude Code config uses it.
+- **Removing health logs or the journal from it:** turn the switch off in the app under Settings >
+  Data & reset > Sync, then tap the Remove row that appears under it. Fly also takes a snapshot of the
+  volume every day and keeps each for 5 days unless you changed that (`--snapshot-retention`), so a
+  copy can last that long. `fly volumes snapshots list <volume id>` shows what is there.
 - **Starting over:** `fly apps destroy dundundun-mcp` deletes the app, the volume and the copy
   of your data on it.
 

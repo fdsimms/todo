@@ -41,6 +41,9 @@ import { oauthConfigProblem, openOAuthStore, redirectProblem, OAuthRefusal, SCOP
 import { installExpoSqliteShim, openReplica, type Replica } from './replica';
 import { openSyncStore, DEFAULT_RETENTION_DAYS, type SyncStore } from './syncStore';
 import { pcStatus, PcStatusRefusal } from './pcStatus';
+import { createPrivateLogs, isPrivateLogKind, type PrivateLogs } from './privateLogs';
+import type { ShimDatabase } from './expoSqliteShim';
+import type { PrivateLogKind } from '../../src/db/syncTracking';
 import { createSyncGate, READ_WAIT_MS, WRITE_WAIT_MS, type SyncGate } from './syncGate';
 import { createTimingLog, noteWait, MAX_TIMINGS } from './timings';
 import {
@@ -5246,13 +5249,14 @@ function registerWriteTools(
 const parseBody = express.json({ limit: '32mb' });
 
 /**
- * The two routes `httpSyncTransport` speaks to.
+ * The routes `httpSyncTransport` speaks to.
  *
- * Deliberately dumb, and deliberately not versioned: the payload is opaque and
- * the cursor is the store's own, so there is nothing here for a schema change
- * to break. See syncStore.ts.
+ * Push and pull are deliberately dumb, and deliberately not versioned: the
+ * payload is opaque and the cursor is the store's own, so there is nothing here
+ * for a schema change to break. See syncStore.ts. The `/sync/logs` ones are the
+ * person taking their health logs or journal off this server (privateLogs.ts).
  */
-function mountSyncStore(app: express.Express, store: SyncStore): void {
+function mountSyncStore(app: express.Express, store: SyncStore, logs: PrivateLogs): void {
   const guard = (req: Request, res: Response, next: NextFunction): void => {
     const verdict = authorize(req.header('authorization'), process.env.SYNC_AUTH_TOKEN);
     if (verdict.ok) return next();
@@ -5275,6 +5279,28 @@ function mountSyncStore(app: express.Express, store: SyncStore): void {
     const since = typeof req.query.since === 'string' ? req.query.since : null;
     res.json(store.pull(since));
   });
+
+  app.get('/sync/logs', guard, (_req: Request, res: Response) => {
+    res.json(logs.holds());
+  });
+
+  const logsRoute = (path: string, answer: (kind: PrivateLogKind, deviceId: string, token: string) => Promise<unknown>): void => {
+    app.post(path, guard, parseBody, async (req: Request, res: Response) => {
+      const { kind, deviceId, token } = (req.body ?? {}) as Record<string, unknown>;
+      if (!isPrivateLogKind(kind) || typeof deviceId !== 'string') {
+        res.status(400).json({ error: 'Expected a kind and a deviceId.' });
+        return;
+      }
+      try {
+        res.json(await answer(kind, deviceId, typeof token === 'string' ? token : ''));
+      } catch (e) {
+        console.error(`${path} failed`, e);
+        res.status(500).json({ error: 'Could not do that.' });
+      }
+    });
+  };
+  logsRoute('/sync/logs/check', (kind, deviceId) => logs.check(kind, deviceId));
+  logsRoute('/sync/logs/remove', (kind, deviceId, token) => logs.remove(kind, deviceId, token));
 
   // Once at boot rather than on a timer: the horizon is 90 days, so a process
   // that restarts monthly still prunes often enough, and a cron nobody can see
@@ -5443,7 +5469,13 @@ async function main(): Promise<void> {
   // a secret. Handing the phone's token to a model, or the reverse, is the one
   // mistake a single token would make easy.
   if (process.env.SYNC_STORE_PATH) {
-    mountSyncStore(app, openSyncStore(process.env.SYNC_STORE_PATH));
+    const store = openSyncStore(process.env.SYNC_STORE_PATH);
+    // The shim's one handle, which the replica is already on.
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const db = (require('expo-sqlite') as { openDatabaseSync(name: string): ShimDatabase }).openDatabaseSync('todo.db');
+    mountSyncStore(app, store, createPrivateLogs({
+      db, store, replica, gate: syncGateFor(replica), clearPreviews: () => confirmTokensFor(replica).clear(),
+    }));
   }
 
   // The PC lock's one question (pcStatus.ts): is this unlock open? Its own token,

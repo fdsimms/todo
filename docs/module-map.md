@@ -298,7 +298,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/heldBack.ts` — HeldBackKind, HeldBackGroup, HeldBackCopy, HELD_BACK_COPY, heldBackGroups, heldBackTotal, heldBackHasHeadings, heldBackToggleText, heldBackIcon
 - `src/utils/hiddenEvents.ts` — HiddenEvent, hiddenSeriesKey, hiddenSeriesFromEvent, isEventHidden, hiddenOccurrences, hiddenEventKey, hiddenEventFromEvent, isHiddenEventStale, pruneStaleHiddenEvents
 - `src/utils/holidays.ts` — HolidaySet, HOLIDAY_SETS, HOLIDAY_SET_LABELS, Holiday, HolidayConfig, holidaysInYear, holidayOn, hasAnyHolidays, nextHoliday, parseHolidaySet, +1 more
-- `src/utils/httpSyncTransport.ts` — HTTP_SYNC_SOURCE, SYNC_REQUEST_TIMEOUT_MS, SYNC_BODY_TIMEOUT_MS, HttpSyncConfig, isHttpSyncConfigured, SYNC_RETRY_DELAY_MS, httpSyncTransport, readPullBody
+- `src/utils/httpSyncTransport.ts` — HTTP_SYNC_SOURCE, SYNC_REQUEST_TIMEOUT_MS, SYNC_BODY_TIMEOUT_MS, HttpSyncConfig, isHttpSyncConfigured, SYNC_RETRY_DELAY_MS, httpSyncTransport, SERVER_LOGS_TIMEOUT_MS, fetchHeldLogs, checkServerLogs, +2 more
 - `src/utils/icsParse.ts` — parseIcs, looksLikeIcs
 - `src/utils/id.ts` — generateId
 - `src/utils/inboxSort.ts` — InboxSortWhen, inboxSortDay, inboxSortQueue
@@ -643,6 +643,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/sectionRegistry.ts` — registerSectionSource, sectionsNow, isChecklistRow
 - `src/utils/secureApiKey.ts` — API_KEY_SECURE_KEY, API_KEY_LEGACY_SETTING, loadAnthropicApiKey, saveAnthropicApiKey, FDC_KEY_SECURE_KEY, GO_UPC_KEY_SECURE_KEY, SYNC_TOKEN_SECURE_KEY, SYNC_TOKEN_READABLE_LOCKED_SETTING, FRANKI_TOKEN_SECURE_KEY, RECORDMENDATIONS_KEY_SECURE_KEY, +11 more
 - `src/utils/segmentColumns.ts` — segmentRows
+- `src/utils/serverLogs.ts` — HeldRow, StillShared, LogCheck, LogRemoval, SHARING_DEVICE_DAYS, readHeldLogs, readLogCheck, readLogRemoval, removeLogsLabel, confirmRemoval, +5 more
 - `src/utils/settingsActiveRows.ts` — SettingsGateState, SyncGateState, activeSettingsEntryIds, searchableSettingsEntries
 - `src/utils/settingsFocusScroll.ts` — SETTINGS_FOCUS_PADDING, settingsFocusScrollTarget
 - `src/utils/settingsIndex.ts` — SettingsGroupId, SettingsTint, SettingsGroup, SETTINGS_GROUPS, SettingsEntry, SETTINGS_ENTRIES, visibleSettingsGroups, visibleSettingsEntries, settingsGroup, IndexedSettingsGroup, +5 more
@@ -918,13 +919,14 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/store/useSavedMealsStore.ts` — useSavedMealsStore
 - `src/store/useScreenFooterStore.ts` — useScreenFooterStore
 - `src/store/useScreenTimeStore.ts` — useScreenTimeStore, useScreenTimeSync
+- `src/store/useServerLogsStore.ts` — SYNC_BEFORE_REMOVAL_MS, RemovalAsk, RemovalOutcome, useServerLogsStore
 - `src/store/useSettingsStore.ts` — PatchNoteQaStatus, WeekStart, FabHand, TodayWideLayout, MapsApp, MealsOnToday, NewTaskDefaults, DEFAULT_REMINDER_LEAD_OPTIONS, useSettingsStore
 - `src/store/useSharedEventStore.ts` — useSharedEventStore
 - `src/store/useSharedImageStore.ts` — useSharedImageStore
 - `src/store/useSharedLinkStore.ts` — useSharedLinkStore
 - `src/store/useShieldReleaseStore.ts` — useShieldReleaseStore
 - `src/store/useStepTimerStore.ts` — useStepTimerStore
-- `src/store/useSyncStore.ts` — SERVER_HEALTH_LOGS_KEY, SERVER_HEALTH_RESEND_KEY, NOTHING_OWED, SERVER_JOURNAL_KEY, SERVER_JOURNAL_RESEND_KEY, SYNC_EPOCH, withholdingFor, reportServerSharing, markHealthLogsWithheld, settleHealthLogResend, +20 more
+- `src/store/useSyncStore.ts` — SERVER_HEALTH_LOGS_KEY, SERVER_HEALTH_RESEND_KEY, NOTHING_OWED, SERVER_JOURNAL_KEY, SERVER_JOURNAL_RESEND_KEY, SYNC_EPOCH, withholdingFor, reportServerSharing, markHealthLogsWithheld, settleHealthLogResend, +22 more
 - `src/store/useTabHubMenuStore.ts` — TabHubMenu, useTabHubMenuStore
 - `src/store/useTaskGroupStore.ts` — useTaskGroupStore
 - `src/store/useTaskStore.ts` — InitializeOptions, offerMealLog, offerEatenDishLog, TimeBlockPlan, LENS_SETTING_KEYS, writeEditToFollowUpSource, hasEstimateSource, redoRestoringRows, captureFollowUpDrafts, useTaskStore
@@ -1086,8 +1088,8 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 
 ## `src/db`
 
-- `src/db/database.ts` — switchToDemoDatabase, switchToRealDatabase, isUsingDemoDatabase, initDatabase, ensureDatabaseReady, BACKUP_TABLES, BACKUP_EXCLUDED_TABLES, dbTableColumns, dbExportTables, dbReplaceAllData, +369 more
-- `src/db/syncTracking.ts` — SyncTable, KEY_SEPARATOR, SYNC_TRACKED_TABLES, SYNC_DEVICE_LOCAL_COLUMNS, isDeviceLocalColumn, withoutDeviceLocalColumns, SYNC_EXCLUDED_TABLES, SYNCED_SETTING_KEYS, isSyncedSettingKey, SERVER_SHARING_KEY_PREFIX, +23 more
+- `src/db/database.ts` — switchToDemoDatabase, switchToRealDatabase, isUsingDemoDatabase, initDatabase, ensureDatabaseReady, BACKUP_TABLES, BACKUP_EXCLUDED_TABLES, dbTableColumns, dbExportTables, dbReplaceAllData, +370 more
+- `src/db/syncTracking.ts` — SyncTable, KEY_SEPARATOR, SYNC_TRACKED_TABLES, SYNC_DEVICE_LOCAL_COLUMNS, isDeviceLocalColumn, withoutDeviceLocalColumns, SYNC_EXCLUDED_TABLES, SYNCED_SETTING_KEYS, isSyncedSettingKey, SERVER_SHARING_KEY_PREFIX, +27 more
 
 ## `src/services`
 

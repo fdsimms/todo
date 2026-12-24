@@ -11,6 +11,14 @@ describe('confirm tokens', () => {
     expect(tokens.take(token)).toMatchObject({ ok: false, reason: expect.stringMatching(/already used/) });
   });
 
+  it('are all forgotten when cleared', () => {
+    const tokens = createConfirmTokens();
+    const token = tokens.issue('log_mood', { note: 'slept badly' }, ['Log a mood']);
+    tokens.clear();
+    expect(tokens.take(token)).toMatchObject({ ok: false, reason: expect.stringMatching(/No preview has that/) });
+    expect(tokens.take(tokens.issue('log_mood', {}, []))).toMatchObject({ ok: true });
+  });
+
   it('tell an expired preview from one that never existed', () => {
     let now = 0;
     const tokens = createConfirmTokens(() => now);

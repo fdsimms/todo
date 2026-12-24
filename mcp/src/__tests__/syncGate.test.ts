@@ -190,3 +190,38 @@ describe('afterWrite failure', () => {
     expect(await outcome(async () => null)).toBe('sent');
   });
 });
+
+describe('exclusive', () => {
+  it('waits for the run in flight, and holds back the next one until it ends', async () => {
+    const s = controllableSync();
+    const gate = createSyncGate(s.sync, 0);
+    void gate.fresh();
+    await tick();
+
+    let finish!: () => void;
+    const work = jest.fn(() => new Promise<string>(resolve => { finish = () => resolve('done'); }));
+    const result = gate.exclusive(work);
+    await tick();
+    expect(work).not.toHaveBeenCalled();
+
+    await s.finishNext();
+    expect(work).toHaveBeenCalledTimes(1);
+    void gate.afterWrite();
+    await tick();
+    expect(s.sync).toHaveBeenCalledTimes(1);
+
+    finish();
+    expect(await result).toBe('done');
+    await tick();
+    expect(s.sync).toHaveBeenCalledTimes(2);
+    await s.finishNext();
+  });
+
+  it('hands its failure to the caller and lets syncs carry on', async () => {
+    const sync = jest.fn(async () => {});
+    const gate = createSyncGate(sync, 0);
+    await expect(gate.exclusive(async () => { throw new Error('no'); })).rejects.toThrow('no');
+    await gate.fresh();
+    expect(sync).toHaveBeenCalledTimes(1);
+  });
+});

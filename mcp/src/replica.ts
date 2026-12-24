@@ -120,7 +120,7 @@ import { rotationItemFromInput, rotationMemberTitle, rotationMembers } from '../
 import { programVersionsOf, routineVersionsOf } from '../../src/utils/routineVersions';
 import { picksFromLabels, resolveChoices } from '../../src/utils/savedMealChoice';
 import { sunAnchorHHMM } from '../../src/utils/sunTimes';
-import { SERVER_SHARING_KEY_PREFIX, type ServerSharing } from '../../src/db/syncTracking';
+import { SERVER_SHARING_KEY_PREFIX, type DeviceSharing, type ServerSharing } from '../../src/db/syncTracking';
 import type { AwaySpan } from '../../src/utils/awayDates';
 import type { WaterUnit } from '../../src/utils/waterLog';
 import type { FoodLogTotals } from '../../src/utils/foodLog';
@@ -1851,7 +1851,7 @@ export interface Replica {
    * Each device's report of its two sync switches (`SERVER_SHARING_KEY_PREFIX`),
    * one per device that has sent one. A row that doesn't parse is left out.
    */
-  serverSharingReports(): ServerSharing[];
+  serverSharingReports(): DeviceSharing[];
   writeAgentNotes(notes: readonly AgentNote[]): void;
   /**
    * Apply a validated plan, returning the template it built.
@@ -6795,14 +6795,14 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
     withBatch: () => { throw new Error('withBatch is only available on the wrapped replica.'); },
 
     agentNotes: () => notesModule().readAgentNotes(),
-    serverSharingReports(): ServerSharing[] {
-      const reports: ServerSharing[] = [];
+    serverSharingReports(): DeviceSharing[] {
+      const reports: DeviceSharing[] = [];
       for (const [key, value] of db.dbGetAllSettings()) {
         if (!key.startsWith(SERVER_SHARING_KEY_PREFIX)) continue;
         try {
           const parsed = JSON.parse(value) as Partial<ServerSharing>;
           if (typeof parsed.healthLogs === 'boolean' && typeof parsed.journal === 'boolean') {
-            reports.push({ healthLogs: parsed.healthLogs, journal: parsed.journal });
+            reports.push({ deviceId: key.slice(SERVER_SHARING_KEY_PREFIX.length), healthLogs: parsed.healthLogs, journal: parsed.journal });
           }
         } catch {
           // A report this build can't read says nothing either way.

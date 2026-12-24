@@ -6,12 +6,15 @@ import {
   useSyncStore,
   isSyncSupported,
   markHealthLogsWithheld,
+  markNothingSent,
+  syncAndWait,
   settleHealthLogResend,
   settleServerSnapshot,
   SERVER_SNAPSHOT_SENT_KEY,
   SERVER_SNAPSHOT_EVERY_MS,
   NOTHING_OWED,
   SERVER_HEALTH_RESEND_KEY,
+  SERVER_JOURNAL_RESEND_KEY,
   SYNC_EPOCH,
   SYNC_CLAIM_STALE_MS,
   selectSyncBannerProblem,
@@ -961,6 +964,36 @@ describe('settleServerSnapshot', () => {
 
   it('is a month, so it stays well inside the 90 days the server keeps', () => {
     expect(SERVER_SNAPSHOT_EVERY_MS).toBe(30 * 24 * 3_600_000);
+  });
+});
+
+describe('markNothingSent', () => {
+  it.each([['healthLogs', SERVER_HEALTH_RESEND_KEY], ['journal', SERVER_JOURNAL_RESEND_KEY]] as const)(
+    'has turning %s back on send all of it again', (kind, key) => {
+      (dbGetSetting as jest.Mock).mockReturnValue('2026-08-01T00:00:00.000Z');
+      markNothingSent(kind);
+      expect(dbSetSetting).toHaveBeenCalledWith(key, SYNC_EPOCH);
+    });
+
+  // Null is never sent, NOTHING_OWED is a switch that is on, SYNC_EPOCH is this already done.
+  it.each([null, NOTHING_OWED, SYNC_EPOCH])('leaves a mark of %s alone', mark => {
+    (dbGetSetting as jest.Mock).mockReturnValue(mark);
+    markNothingSent('healthLogs');
+    expect(dbSetSetting).not.toHaveBeenCalled();
+  });
+});
+
+describe('syncAndWait', () => {
+  it('says whether the sync ended in time, a failed one included', async () => {
+    withServer();
+    (runSyncAll as jest.Mock).mockRejectedValueOnce(new Error('offline'));
+    expect(await syncAndWait(1_000)).toBe(true);
+
+    let finish!: (r: unknown[]) => void;
+    (runSyncAll as jest.Mock).mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+    expect(await syncAndWait(5)).toBe(false);
+    finish([]);
+    await whenSyncIdle();
   });
 });
 

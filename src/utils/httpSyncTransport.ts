@@ -18,6 +18,8 @@
  */
 import { isDemoModeActive } from './demoState';
 import type { PullResult, SyncTransport } from './syncEngine';
+import type { PrivateLogKind, ServerSharing } from '../db/syncTracking';
+import { readHeldLogs, readLogCheck, readLogRemoval, type LogCheck, type LogRemoval } from './serverLogs';
 
 export const HTTP_SYNC_SOURCE = 'server';
 
@@ -87,15 +89,16 @@ async function request<T>(
   config: HttpSyncConfig,
   path: string,
   init: RequestInit,
-  read: (response: Response) => Promise<T>
+  read: (response: Response) => Promise<T>,
+  waitMs: number = SYNC_REQUEST_TIMEOUT_MS
 ): Promise<T> {
   try {
-    return await requestOnce(config, path, init, read);
+    return await requestOnce(config, path, init, read, waitMs);
   } catch (e) {
     const status = (e as StatusError | null)?.status;
     if (status === undefined || !RESTARTING_STATUSES.has(status)) throw e;
     await new Promise(resolve => setTimeout(resolve, SYNC_RETRY_DELAY_MS));
-    return requestOnce(config, path, init, read);
+    return requestOnce(config, path, init, read, waitMs);
   }
 }
 
@@ -103,12 +106,13 @@ async function requestOnce<T>(
   config: HttpSyncConfig,
   path: string,
   init: RequestInit,
-  read: (response: Response) => Promise<T>
+  read: (response: Response) => Promise<T>,
+  waitMs: number
 ): Promise<T> {
   // AbortSignal.timeout would be tidier and is not in every RN runtime this
   // ships to, so the controller is spelled out.
   const controller = new AbortController();
-  let timer = setTimeout(() => controller.abort(), SYNC_REQUEST_TIMEOUT_MS);
+  let timer = setTimeout(() => controller.abort(), waitMs);
 
   try {
     const response = await fetch(`${origin(config.url)}${path}`, {
@@ -182,6 +186,35 @@ export function httpSyncTransport(config: HttpSyncConfig): SyncTransport {
       return readPullBody(body);
     },
   };
+}
+
+/**
+ * How long the server may take over a check or a removal. It reads everything
+ * waiting in its store first, and a removal goes through three months of
+ * payloads, so the ordinary wait would give up on work that was going fine.
+ */
+export const SERVER_LOGS_TIMEOUT_MS = 120_000;
+
+/** What the sync server holds of the health logs and the journal. Null in demo mode. */
+export async function fetchHeldLogs(config: HttpSyncConfig): Promise<ServerSharing | null> {
+  if (isDemoModeActive()) return null;
+  return readHeldLogs(await request(config, '/sync/logs', { method: 'GET' }, r => r.json() as Promise<unknown>));
+}
+
+function postLogs(config: HttpSyncConfig, path: string, body: { kind: PrivateLogKind; deviceId: string; token?: string }): Promise<unknown> {
+  // Not a quiet no-op like the transport's: the caller is waiting to say what happened.
+  if (isDemoModeActive()) throw new Error('Demo mode doesn’t reach the sync server.');
+  return request(config, path, { method: 'POST', body: JSON.stringify(body) }, r => r.json() as Promise<unknown>, SERVER_LOGS_TIMEOUT_MS);
+}
+
+/** Lists the rows a removal would delete, or says why it can't happen. Deletes nothing. */
+export async function checkServerLogs(config: HttpSyncConfig, kind: PrivateLogKind, deviceId: string): Promise<LogCheck> {
+  return readLogCheck(await postLogs(config, '/sync/logs/check', { kind, deviceId }));
+}
+
+/** Deletes the server's copy of the rows `token` was given for. No device loses anything. */
+export async function removeServerLogs(config: HttpSyncConfig, kind: PrivateLogKind, deviceId: string, token: string): Promise<LogRemoval> {
+  return readLogRemoval(await postLogs(config, '/sync/logs/remove', { kind, deviceId, token }));
 }
 
 /**

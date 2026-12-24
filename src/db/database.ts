@@ -130,6 +130,7 @@ import { parseEmptySections } from '../utils/recipeSections';
 import { normalizeScale } from '../utils/recipeScale';
 import { normalizeTemplateItem, normalizeTemplateQuestion } from '../utils/templateUtils';
 import { isDeviceLocalSetting, projectRow, type BackupRow } from '../utils/backup';
+import type { HeldRow } from '../utils/serverLogs';
 import { foldRows, foldWinner, NATURAL_KEYS, REFERENCES, SETTING_REFERENCES } from '../utils/naturalKeyFold';
 import { readBodyweightFraction } from '../utils/bodyweightLoad';
 import {
@@ -138,6 +139,8 @@ import {
 } from '../utils/workoutData';
 import { readParts } from '../utils/workoutComplex';
 import {
+  CURSOR_KEY_PREFIX,
+  rowKeyExpr,
   SYNC_DELETIONS_TABLE,
   SYNC_ALIASES_TABLE,
   SYNC_RECEIVED_TABLE,
@@ -3695,6 +3698,29 @@ export function dbSyncChangesSince(since: string | null, transport?: string): Sy
 }
 
 /**
+ * How many of `rows` this device doesn't have, or has an older copy of: what
+ * would be lost with the sync server's copy (`utils/serverLogs`).
+ */
+export function dbCountRowsNotHeld(rows: readonly HeldRow[]): number {
+  const mine = new Map<string, Map<string, string | null>>();
+  let missing = 0;
+  for (const [name, key, updatedAt] of rows) {
+    let keys = mine.get(name);
+    if (!keys) {
+      // Looked up rather than used as it came: the name is a server's answer.
+      const table = SYNC_TRACKED_TABLES.find(t => t.name === name);
+      const held = table
+        ? db.getAllSync<{ key: string; updated_at: string | null }>(`SELECT ${rowKeyExpr(table)} AS key, updated_at FROM "${table.name}"`)
+        : [];
+      keys = new Map(held.map(r => [String(r.key), r.updated_at]));
+      mine.set(name, keys);
+    }
+    if (!keys.has(key) || (updatedAt !== null && (keys.get(key) ?? '') < updatedAt)) missing++;
+  }
+  return missing;
+}
+
+/**
  * Whether anything this device would send has changed after `since`: a
  * tracked row, a synced setting or a local deletion. One statement of index
  * seeks rather than `dbSyncChangesSince`'s full read, so it is cheap enough to
@@ -3792,7 +3818,6 @@ export function dbSettingArrivedOver(key: string): string | null {
 }
 
 const DEVICE_ID_KEY = 'syncDeviceId';
-const CURSOR_KEY_PREFIX = 'syncCursor:';
 
 /**
  * This device's stable id, minted on first use.

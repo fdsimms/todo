@@ -76,7 +76,7 @@ function finish(ok, message) {
  */
 async function bodiesReadBeforeAuth() {
   const early = [];
-  for (const path of ['/mcp', '/sync/push', '/no-such-route']) {
+  for (const path of ['/mcp', '/sync/push', '/sync/logs/check', '/sync/logs/remove', '/no-such-route']) {
     const res = await fetch(`http://127.0.0.1:${PORT}${path}`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },

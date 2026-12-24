@@ -160,6 +160,7 @@ import {
   dbDeleteLeftover,
   dbPurgeOldLeftovers,
   dbSyncChangesSince,
+  dbCountRowsNotHeld,
   dbHasLocalChangesSince,
   dbRecipeImagePaths,
   dbFillTaskCalendarExternalIds,
@@ -5218,6 +5219,14 @@ describe('sync change tracking', () => {
     const second = dbSyncChangesSince(first.until);
     const keys = second.deletions.filter(d => d.table === 'tasks').map(d => d.rowKey).sort();
     expect(keys).toEqual(['child', 'parent']);
+  });
+
+  it('counts the rows this device lacks or has an older copy of', () => {
+    dbInsertTask(makeTask({ id: 'held-1' }));
+    const stamp = dbSyncChangesSince(null).tables.tasks.find(r => r.id === 'held-1')!.updated_at as string;
+    expect(dbCountRowsNotHeld([['tasks', 'held-1', stamp], ['tasks', 'held-1', null]])).toBe(0);
+    expect(dbCountRowsNotHeld([['tasks', 'held-1', '2999-01-01T00:00:00.000Z']])).toBe(1);
+    expect(dbCountRowsNotHeld([['tasks', 'elsewhere', stamp], ['no_such_table', 'x', null]])).toBe(2);
   });
 
   describe('dbHasLocalChangesSince', () => {

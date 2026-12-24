@@ -20,6 +20,8 @@ import { describeLastSynced } from '../../utils/syncStatus';
 import { TextField } from '../../components/TextField';
 import { isDemoModeActive } from '../../utils/demoState';
 import { AgentNotesRows } from './AgentNotesRows';
+import { ServerLogsRemoveRow } from './ServerLogsRemoveRow';
+import { useServerLogsStore } from '../../store/useServerLogsStore';
 
 /**
  * Turning sync on, and saying honestly what it has done.
@@ -170,6 +172,19 @@ export function SyncSettings() {
   // set up but not syncing yet.
   const serverSyncing = !!serverUrl && hasServerToken && !serverHeld;
   const anyDestination = (supported && enabled) || serverSyncing;
+
+  // The remove rows show from what the server says it holds, asked again when a
+  // switch goes off, since that is when one can appear. Both switches stay put
+  // during a removal: turned on halfway, one would send back what is going.
+  const removing = useServerLogsStore(s => s.busy !== null);
+  const refreshServerLogs = useServerLogsStore(s => s.refresh);
+  const canRemoveLogs = serverSyncing && !(serverHealthLogs && serverJournal);
+  useFocusEffect(
+    React.useCallback(() => {
+      if (canRemoveLogs) void refreshServerLogs();
+    }, [canRemoveLogs, serverUrl, serverHealthLogs, serverJournal, refreshServerLogs])
+  );
+
   // What "Replace with synced data" downloads from: iCloud when it's on, since
   // the other destination then fills in from its own beginning anyway.
   const replaceFrom: SyncDestination = supported && enabled ? 'icloud' : 'server';
@@ -303,12 +318,15 @@ export function SyncSettings() {
         icon="heart-outline"
         iconColor={serverHealthLogs ? colors.accent : undefined}
         label="Include health logs"
-        hint="Sends your mood, medication and food logs, your symptom details, your workouts, your milestones and your experiments to the sync server. Turning this off stops sending new entries. Entries already sent stay on the server, and deleting one here removes it there too. The server is told this is off so Claude knows the entries may be incomplete."
+        hint="Sends your mood, medication and food logs, your symptom details, your workouts, your milestones and your experiments to the sync server. Turning this off stops sending new entries. Entries already sent stay on the server until you remove them, and deleting one here removes it there too. The server is told this is off so Claude knows the entries may be incomplete."
         toggle={serverHealthLogs}
         value={serverHealthLogs ? 'On' : 'Off'}
         onPress={() => setServerHealthLogs(!serverHealthLogs)}
+        disabled={removing}
         accessibilityLabel="Include health logs on the sync server"
       />
+
+      {serverSyncing && <ServerLogsRemoveRow kind="healthLogs" />}
 
       <View style={styles.sep} />
 
@@ -320,12 +338,15 @@ export function SyncSettings() {
         icon="book-outline"
         iconColor={serverJournal ? colors.accent : undefined}
         label="Include journal, dreams and notes"
-        hint="Sends your journal entries, dreams and notes to the sync server so Claude can read and write them. Turning this off stops sending new entries. Entries already sent stay on the server, and deleting one here removes it there too. The server is told this is off so Claude knows the entries may be incomplete."
+        hint="Sends your journal entries, dreams and notes to the sync server so Claude can read and write them. Turning this off stops sending new entries. Entries already sent stay on the server until you remove them, and deleting one here removes it there too. The server is told this is off so Claude knows the entries may be incomplete."
         toggle={serverJournal}
         value={serverJournal ? 'On' : 'Off'}
         onPress={() => setServerJournal(!serverJournal)}
+        disabled={removing}
         accessibilityLabel="Include journal, dreams and notes on the sync server"
       />
+
+      {serverSyncing && <ServerLogsRemoveRow kind="journal" />}
 
       <AgentNotesRows />
 
