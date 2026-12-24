@@ -130,10 +130,10 @@ async function processPendingWidgetCompletions(): Promise<void> {
 // to the real addTask(), the same drain-on-launch/foreground shape
 // processPendingWidgetCompletions uses above and for the same reason: the
 // intent runs before the RN JS environment is guaranteed to be up, so it can
-// only stash the dictated title. Deliberately silent on arrival — no
-// navigation — mirroring handleIncomingUrl's "silent capture" for
-// `dundundun://add?title=…` in deepLinks.ts, which this is the hardware-
-// button equivalent of.
+// only stash the dictated title. Deliberately silent on arrival: no navigation,
+// and no question. `dundundun://add?title=…` does the same job and asks first
+// (handleIncomingUrl in deepLinks.ts), since anybody's web page can open a link
+// and only the person's own Siri, Shortcuts and Action Button can run this.
 async function processPendingAddTasks(): Promise<void> {
   // Same demo-mode reasoning as processPendingWidgetCompletions: a drain is
   // the half that would lose something, so a dictated title queued while demo
