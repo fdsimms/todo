@@ -19,6 +19,8 @@ export interface HeaderTab<K extends string = string> {
   countLabel?: string;
   /** For a count that is a warning: draws it on this fill rather than as a plain number. */
   countFill?: string;
+  /** Draws a dot after the label, for something going on there, and says this after the label to a screen reader: "one is running". */
+  dotLabel?: string;
 }
 
 interface Props<K extends string> {
@@ -41,6 +43,7 @@ interface Props<K extends string> {
 export function HeaderTabs<K extends string>({ tabs, active, onSelect }: Props<K>) {
   const page = useColors();
   const styles = useMemo(() => makeStyles(page), [page]);
+  const on = headerColors(page);
   const highlight = useTabHighlight(active);
   const reveal = usePillRowReveal(active);
   const fade = useScrollEdgeFade({ axis: 'horizontal' });
@@ -63,6 +66,7 @@ export function HeaderTabs<K extends string>({ tabs, active, onSelect }: Props<K
         {tabs.map(tab => {
           const isActive = tab.key === active;
           const count = tab.count ?? 0;
+          const said = count > 0 && tab.countLabel ? tab.countLabel : tab.dotLabel;
           return (
             <HoverTouchable
               key={tab.key}
@@ -75,7 +79,7 @@ export function HeaderTabs<K extends string>({ tabs, active, onSelect }: Props<K
               activeOpacity={interaction.activeOpacity}
               accessibilityRole="tab"
               accessibilityState={{ selected: isActive }}
-              accessibilityLabel={count > 0 && tab.countLabel ? `${tab.label}, ${tab.countLabel}` : tab.label}
+              accessibilityLabel={said ? `${tab.label}, ${said}` : tab.label}
             >
               <TabLabel
                 highlight={highlight}
@@ -98,6 +102,7 @@ export function HeaderTabs<K extends string>({ tabs, active, onSelect }: Props<K
                   />
                 </View>
               )}
+              {!!tab.dotLabel && <View style={[styles.dot, { backgroundColor: isActive ? page.accent : on.accent }]} />}
             </HoverTouchable>
           );
         })}
@@ -131,6 +136,7 @@ const makeStyles = (page: Colors) => {
       minWidth: 18, minHeight: 18, borderRadius: radius.full, paddingHorizontal: spacing.xs,
       alignItems: 'center', justifyContent: 'center',
     },
+    dot: { width: 8, height: 8, borderRadius: radius.full },
     warningText: { fontSize: font.xs, fontWeight: fontWeight.bold },
   });
 };
