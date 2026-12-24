@@ -5437,7 +5437,6 @@ const TaskItemRow = React.memo(function TaskItem({
           )}
           <SegmentedControl
             label="Way of getting there"
-            fit
             value={travelOptions.find(c => c.selected)?.mode ?? null}
             options={travelOptions.map(choice => ({
               value: choice.mode,

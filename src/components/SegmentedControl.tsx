@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Animated, View, Text, TouchableOpacity, StyleSheet, type LayoutChangeEvent } from 'react-native';
 import { NamedIcon } from './CoinIcon';
 import { useColors, useTheme } from '../theme/ThemeContext';
@@ -6,6 +6,7 @@ import { animation, font, fontWeight, iconSize, interaction, radius, spacing, ty
 import { haptics } from '../utils/haptics';
 import { useReduceMotion } from '../utils/useReduceMotion';
 import { segmentRows } from '../utils/segmentColumns';
+import { segmentLayout, type SegmentRow } from '../utils/segmentLayout';
 
 export interface SegmentOption<T> {
   value: T;
@@ -42,14 +43,14 @@ interface Props<T> {
   onChange: (value: T) => void;
   /**
    * Lay the segments out as this many equal-width columns instead of one row.
-   * For a set whose labels won't fit across the screen — four options where one
-   * of them is "Same day as due date".
+   * For a set that is always better as a grid: twelve months, or four options
+   * where one of them is "Same day as due date".
    *
-   * Explicit rather than measured: a control that decides its own shape from
-   * text metrics reflows when the theme's font changes, and there are only ever
-   * a handful of these sets. Wrapping *ragged* (each segment its natural width)
-   * is the thing this exists to avoid — that's a row of pills again, just
-   * inside a box.
+   * Not needed only to keep a label from being cut: the control sees to that by
+   * itself (`segmentLayout`), here as well, since a grid set by hand at one text
+   * size cuts its labels at a larger one. Wrapping *ragged* (each segment its
+   * natural width, the line ending where it ends) is still what neither does —
+   * that's a row of pills again, just inside a box.
    *
    * The rows are built by `segmentRows`, not by wrapping one flex line; see
    * that module for why a percentage-width cell can't make this grid.
@@ -74,13 +75,6 @@ interface Props<T> {
    * chosen segment does nothing, as before.
    */
   onDeselect?: () => void;
-  /**
-   * Size each segment to its own label instead of giving all of them the same
-   * width. For a narrow track whose labels differ in length ("4m" beside
-   * "1h 10m"), where equal slots truncate the long one while the short ones
-   * have room to spare. Segments still share any leftover width equally.
-   */
-  fit?: boolean;
 }
 
 /**
@@ -162,14 +156,64 @@ interface Props<T> {
  * so it travels in two dimensions there). Until it has a frame to go to, the
  * chosen segment raises itself as it used to, so the first frame can't show
  * nothing chosen. Reduce Motion moves it without the slide.
+ *
+ * **No label is cut short.** Segments are equal while every label fits one; past
+ * that the row is shared out by label, and past that it becomes two rows or more
+ * (`segmentLayout`). Equal segments cut "Bodyweight" at the normal text size and
+ * a good share of the app's sets at a larger one. The labels are measured by a
+ * copy nobody sees, because a label that is already cut reports the width it was
+ * cut to.
  */
 export function SegmentedControl<T extends string | number | boolean | null>({
-  options, value, onChange, columns, label, surface = 'card', onDeselect, fit,
+  options, value, onChange, columns, label, surface = 'card', onDeselect,
 }: Props<T>) {
   const colors = useColors();
   const { isDark, shadows } = useTheme();
   const styles = useMemo(() => makeStyles(colors, isDark, surface), [colors, isDark, surface]);
   const reduceMotion = useReduceMotion();
+
+  // ==== whole labels ====
+  // Null while equal segments (or the grid `columns` asks for) hold every label.
+  const [fitted, setFitted] = useState<SegmentRow[] | null>(null);
+  // Rows worked out for another set of options have nothing to say about this one.
+  const rows = fitted && fitted.reduce((n, row) => n + row.indexes.length, 0) === options.length ? fitted : null;
+  const stacked = rows ? rows.length > 1 : !!columns;
+  // A picture has no label to cut, and a lone option has the whole track.
+  const measured = options.length > 1 && !options.some(o => o.node);
+  const trackRef = useRef<View>(null);
+  const rulerRef = useRef<View>(null);
+  const labelRefs = useRef(new Map<number, Text>());
+  const inner = useRef(0);
+  const labelWidths = useRef(new Map<number, number>());
+
+  const refit = () => {
+    if (!options.every((_, i) => labelWidths.current.has(i))) return;
+    const widths = options.map((o, i) => segmentWidth(labelWidths.current.get(i)!, o));
+    const next = segmentLayout(widths, inner.current, spacing.xxs, columns);
+    setFitted(prev => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
+  };
+
+  // Read before the first frame is drawn, so a set that needs two rows opens on them.
+  // The layout callbacks below keep it right after: a turned phone, a new text size.
+  const labels = options.map(o => o.label).join('\n');
+  useLayoutEffect(() => {
+    const track = trackRef.current;
+    labelWidths.current.clear();
+    if (!measured || !track) {
+      setFitted(null);
+      return;
+    }
+    // `measureLayout` and not `measure`, which counts a sheet's opening scale.
+    rulerRef.current?.measureLayout(track, (_x, _y, width) => { inner.current = width; refit(); }, () => {});
+    options.forEach((_, i) => {
+      labelRefs.current.get(i)?.measureLayout(track, (_x, _y, width) => {
+        labelWidths.current.set(i, width);
+        refit();
+      }, () => {});
+    });
+    // The labels are all of `options` this reads.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [labels, measured, columns]);
 
   // ==== the sliding thumb ====
   // Frames are measured, never computed: segments are flex: 1, so where one
@@ -186,7 +230,7 @@ export function SegmentedControl<T extends string | number | boolean | null>({
   const frameOf = (key: string) => {
     const f = frames.current.get(key);
     if (!f) return null;
-    const offset = columns ? rowOffsets.current.get(f.row) : { x: 0, y: 0 };
+    const offset = stacked ? rowOffsets.current.get(f.row) : { x: 0, y: 0 };
     if (!offset) return null;
     return { x: offset.x + f.x, y: offset.y + f.y, width: f.width, height: f.height };
   };
@@ -242,7 +286,7 @@ export function SegmentedControl<T extends string | number | boolean | null>({
   };
   const thumbReady = thumbSize !== null;
 
-  const renderSegment = (opt: SegmentOption<T>, row = 0) => {
+  const renderSegment = (opt: SegmentOption<T>, row = 0, basis?: number, alone = false) => {
     const selected = opt.value === value;
     const key = String(opt.value);
     return (
@@ -251,7 +295,7 @@ export function SegmentedControl<T extends string | number | boolean | null>({
         onLayout={onSegmentLayout(key, row)}
         style={[
           styles.segment,
-          fit && styles.segmentFit,
+          basis !== undefined && { flexBasis: basis },
           // Raised by the thumb once it's placed; by itself until then.
           selected && !thumbReady && [styles.segmentSelected, shadows.card],
           opt.disabled && styles.segmentDisabled,
@@ -281,7 +325,8 @@ export function SegmentedControl<T extends string | number | boolean | null>({
         {opt.node ? opt.node(selected) : (
           <Text
             style={[styles.segmentText, selected && styles.segmentTextSelected]}
-            numberOfLines={1}
+            // On a row of its own it has all the room there is, so it wraps.
+            numberOfLines={alone ? undefined : 1}
           >
             {opt.label}
           </Text>
@@ -292,10 +337,43 @@ export function SegmentedControl<T extends string | number | boolean | null>({
 
   return (
     <View
-      style={[styles.track, !!columns && styles.trackGrid]}
+      ref={trackRef}
+      style={[styles.track, stacked && styles.trackGrid]}
       accessibilityRole="radiogroup"
       accessibilityLabel={label}
     >
+      {measured && (
+        <View
+          ref={rulerRef}
+          style={styles.ruler}
+          pointerEvents="none"
+          collapsable={false}
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          onLayout={e => {
+            inner.current = e.nativeEvent.layout.width;
+            refit();
+          }}
+        >
+          {options.map((o, i) => (
+            <Text
+              key={i}
+              ref={node => {
+                if (node) labelRefs.current.set(i, node);
+                else labelRefs.current.delete(i);
+              }}
+              style={[styles.segmentText, styles.segmentTextSelected, styles.rulerLabel]}
+              numberOfLines={1}
+              onLayout={e => {
+                labelWidths.current.set(i, e.nativeEvent.layout.width);
+                refit();
+              }}
+            >
+              {o.label}
+            </Text>
+          ))}
+        </View>
+      )}
       {thumbReady && (
         <Animated.View
           pointerEvents="none"
@@ -312,7 +390,16 @@ export function SegmentedControl<T extends string | number | boolean | null>({
           ]}
         />
       )}
-      {columns
+      {rows
+        ? rows.length === 1
+          ? options.map((opt, i) => renderSegment(opt, 0, rows[0].basis?.[i]))
+          : rows.map((row, i) => (
+            // Keyed by what is on it, so a regrouped row measures its segments afresh.
+            <View key={row.indexes.join()} style={styles.row} onLayout={onRowLayout(i)}>
+              {row.indexes.map((at, j) => renderSegment(options[at], i, row.basis?.[j], row.indexes.length === 1))}
+            </View>
+          ))
+        : columns
         ? segmentRows(options, columns).map((row, i) => (
             <View key={i} style={styles.row} onLayout={onRowLayout(i)}>
               {row.map((opt, j) => (
@@ -325,13 +412,33 @@ export function SegmentedControl<T extends string | number | boolean | null>({
   );
 }
 
+/** Between a segment's icon or dot and its label. */
+const SEGMENT_GAP = spacing.xs + 2;
+const DOT_SIZE = 8;
+
+/** The least a segment can be with its label whole. The one over is for a width rounded down. */
+function segmentWidth<T>(label: number, option: SegmentOption<T>): number {
+  return label + spacing.xs * 2 + 1
+    + (option.icon ? iconSize.sm + SEGMENT_GAP : 0)
+    + (option.dot ? DOT_SIZE + SEGMENT_GAP : 0);
+}
+
+/**
+ * The track's gray. On a light page it steps *down* rather than up: nothing sits above
+ * `bgSecondary` in that palette, so a lighter track would leave the raised segment with
+ * no surface of its own to be raised onto. On the gray page of a card screen
+ * (`pageColors`) `bgSunken` is the card's white, the raised segment's own color, so the
+ * track is the gray that palette keeps for one.
+ */
+function trackColor(colors: Colors, isDark: boolean, surface: 'page' | 'card'): string {
+  if (isDark || surface === 'card' || colors.bgSunken === colors.bgSecondary) return colors.bgTertiary;
+  return colors.bgSunken;
+}
+
 const makeStyles = (colors: Colors, isDark: boolean, surface: 'page' | 'card') => StyleSheet.create({
   track: {
     flexDirection: 'row',
-    // On a light page the track steps *down* rather than up: nothing sits above
-    // `bgSecondary` in that palette, so a lighter track would leave the raised
-    // segment below with no surface of its own to be raised onto.
-    backgroundColor: !isDark && surface === 'page' ? colors.bgSunken : colors.bgTertiary,
+    backgroundColor: trackColor(colors, isDark, surface),
     borderRadius: radius.md,
     padding: spacing.xxs,
     gap: spacing.xxs,
@@ -339,6 +446,13 @@ const makeStyles = (colors: Colors, isDark: boolean, surface: 'page' | 'card') =
   // In grid mode the track stacks its rows; each row lays its own cells out.
   trackGrid: { flexDirection: 'column' },
   row: { flexDirection: 'row', gap: spacing.xxs },
+  // As wide as the segments' own space, and of no height, so it changes nothing.
+  ruler: {
+    position: 'absolute', left: spacing.xxs, right: spacing.xxs, top: 0, height: 0,
+    overflow: 'hidden', opacity: 0,
+  },
+  // Out of the flow, so each is as wide as its own words.
+  rulerLabel: { position: 'absolute', left: 0, top: 0 },
   segment: {
     flex: 1,
     // Not `minTouchTarget`: a segment is wide, and a stack of 44pt tracks turns
@@ -347,7 +461,7 @@ const makeStyles = (colors: Colors, isDark: boolean, surface: 'page' | 'card') =
     minHeight: interaction.pillHeight - 4,
     minWidth: 0,
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-    gap: spacing.xs + 2,
+    gap: SEGMENT_GAP,
     paddingHorizontal: spacing.xs,
     borderRadius: radius.sm,
   },
@@ -356,16 +470,15 @@ const makeStyles = (colors: Colors, isDark: boolean, surface: 'page' | 'card') =
    * the track; in dark that's the *page* colour and would read as a hole, so
    * it takes the one surface above `bgTertiary` instead.
    */
-  segmentFit: { flexBasis: 'auto' },
   segmentSelected: {
     backgroundColor: isDark ? colors.bgQuaternary : colors.bgSecondary,
   },
   segmentDisabled: { opacity: 0.4 },
   thumb: { position: 'absolute', left: 0, top: 0, borderRadius: radius.sm },
-  dot: { width: 8, height: 8, borderRadius: 4 },
+  dot: { width: DOT_SIZE, height: DOT_SIZE, borderRadius: DOT_SIZE / 2 },
   segmentText: {
     color: colors.text, fontSize: font.sm, fontWeight: fontWeight.medium,
-    flexShrink: 1,
+    flexShrink: 1, textAlign: 'center',
   },
   segmentTextSelected: { color: colors.text, fontWeight: fontWeight.semibold },
 });

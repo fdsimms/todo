@@ -171,9 +171,12 @@ Reach for one of these before hand-rolling the thing it does. Each component's o
   N free-width pills read as N objects, so an editor holding four such rows read as sixteen
   things to consider rather than four questions to answer; a track reads as one field whatever
   it contains. A weekday row next to one *should* look different — that's the rule working.
-  Sets too wide for a line take `columns` (an equal-width grid **inside the same track**, rows
-  built by `src/utils/segmentColumns.ts` — ragged wrapping is a row of pills again, just inside
-  a box). Settings gets it through `SettingsSegments`, which is only the padding. Priority is in a
+  **It never cuts a label short**: when equal segments would, the row is shared out by label, and
+  when that is too tight it goes to two rows or more, each filling the track
+  (`src/utils/segmentLayout.ts`). So don't shorten a label or split a set to make it fit. `columns`
+  is for a set that is better as a grid at any size (months), an equal-width grid **inside the
+  same track** with rows built by `src/utils/segmentColumns.ts`; ragged wrapping is a row of pills
+  again, just inside a box. Settings gets it through `SettingsSegments`, which is only the padding. Priority is in a
   track *and* keeps its colour: every segment carries its dot (`SegmentOption.dot`). The cases deliberately left as pills (effort, presets beside a
   free input, list filters, a unit beside a stepper) are listed in the component's own doc
   comment with the reason for each; read it before converting or un-converting one.
