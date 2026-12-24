@@ -69,6 +69,7 @@ import { useReminderMeetingResync } from './src/hooks/useReminderMeetingResync';
 import { usePlaceGateRefresh } from './src/hooks/usePlaceGateRefresh';
 import { useReminderWithholdSync } from './src/hooks/useReminderWithholdSync';
 import { useForegroundCatchUp } from './src/hooks/useForegroundCatchUp';
+import { useTimerStallLog } from './src/hooks/useTimerStallLog';
 import { useRetrySecrets } from './src/hooks/useRetrySecrets';
 import { useExperimentNotices } from './src/hooks/useExperimentNotices';
 import { useScreenTimeSync } from './src/store/useScreenTimeStore';
@@ -448,6 +449,7 @@ function AppRoot() {
   // Reads the person's Franki server the same way (inert until the Franki task
   // is switched on with an address and a key).
   useFrankiSync();
+  useTimerStallLog();
   useRecordmendationsSync();
   useWorkoutSheetSync();
   useEffect(() => { void removeLegacyYnabToken(); void removeLegacyWaniKaniToken(); }, []);
