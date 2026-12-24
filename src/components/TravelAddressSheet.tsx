@@ -139,7 +139,7 @@ export function TravelAddressSheet({ visible, places, onUse, onClose }: Props) {
                 key={filter.fieldKey}
                 style={styles.input}
                 onChangeText={text => { filter.props.onChangeText(text); if (picked) setPicked(null); }}
-                placeholder="e.g. 156 William St"
+                placeholder="e.g. 120 Cedar St"
                 placeholderTextColor={colors.textTertiary}
                 autoFocus
                 autoCorrect={false}

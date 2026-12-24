@@ -21,7 +21,7 @@ describe('personFields', () => {
   });
 
   it('does not offer a birthday to a business, but still lists one already set', () => {
-    const biz = { ...blankPerson('Spring Health', 1), kind: 'business' as const };
+    const biz = { ...blankPerson('Fernly Health', 1), kind: 'business' as const };
     expect(addablePersonFields(biz).map(f => f.key)).not.toContain('birthday');
     const set = { ...biz, birthdayMonth: 3, birthdayDay: 14 };
     expect(filledPersonFields(set).map(f => f.key)).toContain('birthday');

@@ -34,6 +34,7 @@ import {
   dbOptimizeStorage,
   dbReclaimFreePages,
   dbSetSetting,
+  dbSettingArrivedOver,
   dbGetAllTasks,
   dbGetAllJournalEntries,
   dbGetAllMoodLogs,
@@ -5359,6 +5360,30 @@ describe('dbApplySyncChanges', () => {
 
   const stampLocal = (id: string, at: string) =>
     mockRawDb.prepare('UPDATE tasks SET updated_at = ? WHERE id = ?').run(at, id);
+
+  it('says which transport a setting came in over until it is written here', () => {
+    const arrives = (transport: string, value: string, at: string) => dbApplySyncChanges(payload({
+      tables: { settings: [{ key: 'symptomDetails', value, updated_at: at }] },
+    }), transport);
+    try {
+      dbSetSetting('symptomDetails', '[]');
+      expect(dbSettingArrivedOver('symptomDetails')).toBeNull();
+
+      mockRawDb.exec("UPDATE settings SET updated_at = '2026-10-01T00:00:00.000Z' WHERE key = 'symptomDetails'");
+      arrives('cloudkit', '[1]', '2026-10-02T00:00:00.000Z');
+      expect(dbSettingArrivedOver('symptomDetails')).toBe('cloudkit');
+      arrives('server', '[2]', '2026-10-03T00:00:00.000Z');
+      expect(dbSettingArrivedOver('symptomDetails')).toBe('server');
+
+      const until = Date.now() + 3;
+      while (Date.now() < until) { /* spin: let SQLite's clock move on */ }
+      dbSetSetting('symptomDetails', '[3]');
+      expect(dbSettingArrivedOver('symptomDetails')).toBeNull();
+    } finally {
+      mockRawDb.exec("DELETE FROM settings WHERE key = 'symptomDetails'");
+      mockRawDb.exec('DELETE FROM sync_deletions');
+    }
+  });
 
   // A peer takes Milk off the list under the id it knows. This device folded
   // that id into another earlier and holds the entry under the survivor's, so

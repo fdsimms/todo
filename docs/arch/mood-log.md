@@ -422,13 +422,18 @@ being recomputed loosely because the page is about one symptom.
 A check-in has a note, but a symptom had nowhere to say when it began, where it
 is or when to stop waiting. Those belong to the symptom, not to one entry.
 
-**They live in a synced setting, `symptomDetails`, not a table.** The symptom
+**They live in a setting, `symptomDetails`, not a table.** The symptom
 vocabulary is derived from the log (see "The vocabulary is derived, not a
 registry"), so there is no symptom row to add columns to and no migration to
 write. The setting is a list keyed by `symptomKey`, the same shape and the same
 no-fuzzy-matching rule as `pinnedSymptoms`. `src/utils/symptomDetails.ts` holds
 the rules (`withSymptomDetail`, `cleanSymptomDetails`, `seeDoctorByCountdown`).
 
+- **They travel with the health record** (`HEALTH_SYNC_SETTING_KEYS`), as the log
+  they describe does: iCloud never gets them, and a sync server only with "Include
+  health logs" on. So each phone has the details entered on it, and the tasks
+  written from them, which do sync, allow for that (`docs/arch/generated-tasks.md`,
+  "`symptomWatch`").
 - **A date that isn't a real day throws.** Silently clearing it would let a typo
   erase a date the person set.
 - **A record with every field empty is dropped**, so clearing the last one
@@ -1337,8 +1342,8 @@ the extra grain, and it is optional per symptom, per entry.
   backup carry it as part of the row. `cleanSymptoms` and `daySymptoms` are the
   places that rebuild a symptom and must copy `rating` through; read it with
   `ratingOf`, which refuses anything that isn't a whole number 1..10.
-- **Which symptoms get a slider is `pinnedSymptoms`**, a synced setting holding
-  names (`pinnedSymptoms.ts`), matched by `symptomKey`. It is a list because the
+- **Which symptoms get a slider is `pinnedSymptoms`**, a setting that syncs with
+  the health record (`HEALTH_SYNC_SETTING_KEYS`), holding names (`pinnedSymptoms.ts`), matched by `symptomKey`. It is a list because the
   vocabulary is derived from entries and has no row to hold a flag. You pin one
   by holding a symptom in the check-in, which opens a menu: holding a picked
   chip used to remove it, and that is now the menu's second row.
@@ -1533,7 +1538,8 @@ device answered.
 **But not through iCloud.** `mood_logs`, `milestones`, `experiments`, `medication_logs` and
 `food_logs` are in `HEALTH_SYNC_TABLES`, which iCloud never receives (App Review
 5.1.3(ii): no personal health information in iCloud), and which a sync server
-receives only with "Include health logs" on. So for somebody syncing through
+receives only with "Include health logs" on. The settings that name a symptom
+or a medicine go the same way (`HEALTH_SYNC_SETTING_KEYS`). So for somebody syncing through
 iCloud alone, the split this section warns about is exactly what they get: each
 phone holds the entries and milestones made on it. That was chosen knowingly
 over the guideline risk, and the full reasoning is in `docs/arch/mcp-server.md`.

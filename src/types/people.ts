@@ -18,7 +18,7 @@ export interface Person {
   // its name the way it reads a person's: the "@" mention index and the
   // calendar-title guess in calendarHistory.ts both answer to a name's first
   // word on the assumption that it's a first name ("@gideon" for "Gideon
-  // Reyes"), which turns a company name like "Eye Q" into "Eye" as though it
+  // Reyes"), which turns a company name like "Eye J" into "Eye" as though it
   // were somebody's given name. Business entries skip that fallback. It also
   // turns the reach-out nudge off outright — see docs/arch/people.md,
   // "Businesses don't get check-ins" — because a business has no cadence to

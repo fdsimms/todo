@@ -178,7 +178,7 @@ describe('group mention tokens', () => {
 
 describe('contact details for a task row', () => {
   const withContact = (id: string, phoneNumber: string | null, email: string | null, linkUrl: string | null = null): Person => ({
-    ...person(id, 'Dr. Kushman'), phoneNumber, email, linkUrl,
+    ...person(id, 'Dr. Harwell'), phoneNumber, email, linkUrl,
   });
   const row = (personIds: string[], phoneNumber: string | null = null, emailAddress: string | null = null, linkUrl: string | null = null) =>
     ({ personIds, phoneNumber, emailAddress, linkUrl });
@@ -195,8 +195,8 @@ describe('contact details for a task row', () => {
   });
 
   it('falls back to the person\'s link, and the task\'s own link wins', () => {
-    registerPersonSource(() => [withContact('a', null, null, 'https://portal.example/kushman')]);
-    expect(contactDetailsFor(row(['a'])).linkUrl).toBe('https://portal.example/kushman');
+    registerPersonSource(() => [withContact('a', null, null, 'https://portal.example/harwell')]);
+    expect(contactDetailsFor(row(['a'])).linkUrl).toBe('https://portal.example/harwell');
     expect(contactDetailsFor(row(['a'], null, null, 'https://own.example')).linkUrl).toBe('https://own.example');
   });
 
@@ -217,17 +217,17 @@ describe('the People page link for a task row', () => {
   const row = (personIds: string[]) => ({ personIds });
 
   it("opens the person's own page when a task names one person", () => {
-    registerPersonSource(() => [person('a', 'Kristen')]);
+    registerPersonSource(() => [person('a', 'Marisol')]);
     expect(peoplePageLinkFor(row(['a']))).toBe('dundundun://people?person=a');
   });
 
   it('opens the People screen when a task names several', () => {
-    registerPersonSource(() => [person('a', 'Kristen'), person('b', 'Sam')]);
+    registerPersonSource(() => [person('a', 'Marisol'), person('b', 'Sam')]);
     expect(peoplePageLinkFor(row(['a', 'b']))).toBe('dundundun://people');
   });
 
   it('offers nothing for a task naming nobody, or only people who have gone', () => {
-    registerPersonSource(() => [person('a', 'Kristen')]);
+    registerPersonSource(() => [person('a', 'Marisol')]);
     expect(peoplePageLinkFor(row([]))).toBeNull();
     expect(peoplePageLinkFor(row(['gone']))).toBeNull();
     expect(peoplePageLinkFor(null)).toBeNull();

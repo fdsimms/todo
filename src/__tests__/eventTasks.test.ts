@@ -714,13 +714,13 @@ describe('rules tied to leaving (beforeLeaving)', () => {
 describe('follow-up rules (afterEvent)', () => {
   const visit = (over: Partial<BusyEvent> = {}) => event({
     id: 'visit1',
-    title: 'Spring Health Appointment',
+    title: 'Fernly Health Appointment',
     start: localIso('2026-10-05T11:00'),
     end: localIso('2026-10-05T11:55'),
     ...over,
   });
   const followUp = (over: Partial<EventTaskRule> = {}) => rule({
-    id: 'fu', matches: ['Spring Health Appointment'], title: 'Schedule next appointment',
+    id: 'fu', matches: ['Fernly Health Appointment'], title: 'Schedule next appointment',
     afterEvent: true, ...over,
   });
   const after = new Date('2026-10-05T13:00');

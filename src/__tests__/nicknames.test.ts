@@ -2,7 +2,7 @@ import { nicknamesOf, primaryNickname } from '../utils/nicknames';
 
 describe('nicknamesOf', () => {
   it('splits on commas and trims', () => {
-    expect(nicknamesOf('Dr. Kushman,  cardiologist ')).toEqual(['Dr. Kushman', 'cardiologist']);
+    expect(nicknamesOf('Dr. Harwell,  cardiologist ')).toEqual(['Dr. Harwell', 'cardiologist']);
   });
 
   it('drops blanks and case-insensitive repeats', () => {
@@ -17,7 +17,7 @@ describe('nicknamesOf', () => {
 
 describe('primaryNickname', () => {
   it('is the first one listed', () => {
-    expect(primaryNickname('Dr. Kushman, cardiologist')).toBe('Dr. Kushman');
+    expect(primaryNickname('Dr. Harwell, cardiologist')).toBe('Dr. Harwell');
   });
 
   it('is empty when there is none', () => {

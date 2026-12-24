@@ -341,7 +341,7 @@ describe('videoCallLink', () => {
 
 describe('hasVideoCallLink', () => {
   it('finds a call link in notes or a URL', () => {
-    expect(hasVideoCallLink('Join Zoom Meeting:\nhttps://springhealth-internal.zoom.us/j/91256396488?pwd=x')).toBe(true);
+    expect(hasVideoCallLink('Join Zoom Meeting:\nhttps://example-clinic.zoom.us/j/00000000000?pwd=x')).toBe(true);
     expect(hasVideoCallLink(null, 'https://meet.google.com/abc-defg-hij')).toBe(true);
     expect(hasVideoCallLink('https://teams.microsoft.com/l/meetup-join/abc')).toBe(true);
   });

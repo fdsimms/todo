@@ -2824,7 +2824,7 @@ export function TemplateItemEditor({ visible, templateId, templateName, item, in
               style={[styles.fieldBox, styles.deliverableOptionsInput]}
               value={locationText}
               onChangeText={setLocationText}
-              placeholder="e.g. 156 William Street"
+              placeholder="e.g. 120 Cedar Street"
               placeholderTextColor={colors.textTertiary}
               autoCorrect={false}
               returnKeyType="done"

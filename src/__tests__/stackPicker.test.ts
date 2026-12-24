@@ -5,7 +5,7 @@ const make = (n: number): StackOption[] =>
 
 describe('filterStacks', () => {
   const options: StackOption[] = [
-    { id: 'a', title: 'Questions for Dr. Zia', category: 'Health' },
+    { id: 'a', title: 'Questions for Dr. Vey', category: 'Health' },
     { id: 'b', title: 'Tidy up', category: 'Home' },
     { id: 'c', title: 'Books', category: null },
   ];
@@ -15,7 +15,7 @@ describe('filterStacks', () => {
   });
 
   it('matches the name or the category, ignoring case', () => {
-    expect(filterStacks(options, 'ZIA').map(o => o.id)).toEqual(['a']);
+    expect(filterStacks(options, 'VEY').map(o => o.id)).toEqual(['a']);
     expect(filterStacks(options, 'home').map(o => o.id)).toEqual(['b']);
   });
 

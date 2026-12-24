@@ -7,8 +7,8 @@ import { peopleAfterWith } from './quickEvent';
 
 /**
  * The "add who and where" offer: one task listing the upcoming events whose
- * titles name a person on the list ("Dinner with Kristen") or a place ("at
- * Zatar", "@ Zatar") the event doesn't carry yet, each a tap to add.
+ * titles name a person on the list ("Dinner with Marisol") or a place ("at
+ * Tamberly", "@ Tamberly") the event doesn't carry yet, each a tap to add.
  *
  * **It offers; it never writes on its own.** A title is text written for
  * another purpose, so the app may notice what it says and ask, the line
@@ -53,7 +53,7 @@ export function eventDetailsDayKey(task: Pick<Task, 'generatedKind' | 'generated
   return generatedSourceOf(task, 'eventDetails');
 }
 
-// "at Zatar", "@ Zatar", "@Zatar". The word or sign has to follow a space (or
+// "at Tamberly", "@ Tamberly", "@Tamberly". The word or sign has to follow a space (or
 // open the title), so "chat" and an email address don't count.
 const PLACE_MARKER = /(?:^|\s)(?:at\s+|@\s*)(?=\S)/gi;
 // What ends a place: another place marker, or the people after it.
@@ -71,9 +71,9 @@ const MIN_PLACE_LENGTH = 2;
  * The place a title names, or null.
  *
  * Read from the last "at" or "@" that names something that isn't a time, so
- * "Lunch at Jo's at 1pm" offers Jo's and "Meet at 7 at Zatar" offers Zatar, and
- * cut short at "with" so "Drinks at Zatar with Kristen" offers only Zatar. A
- * place that is somebody on the list ("Dinner at Kristen's") is refused: that's
+ * "Lunch at Jo's at 1pm" offers Jo's and "Meet at 7 at Tamberly" offers Tamberly, and
+ * cut short at "with" so "Drinks at Tamberly with Marisol" offers only Tamberly. A
+ * place that is somebody on the list ("Dinner at Marisol's") is refused: that's
  * a person, and the people half already asks about them.
  */
 export function placeInTitle(title: string, people: readonly PersonName[] = []): string | null {

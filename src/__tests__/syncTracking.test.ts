@@ -189,6 +189,13 @@ describe('the health record', () => {
       expect(HEALTH_SYNC_SETTING_KEYS).toContain(key);
     }
   });
+
+  // They name symptoms, as the mood log that is withheld does.
+  it('withholds the symptoms the person named', () => {
+    for (const key of ['pinnedSymptoms', 'symptomDetails']) {
+      expect(HEALTH_SYNC_SETTING_KEYS).toContain(key);
+    }
+  });
 });
 
 describe('stamping', () => {

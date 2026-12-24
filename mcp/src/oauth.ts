@@ -18,8 +18,10 @@
  *   one user. An account system would be a second copy of a fact Fly already
  *   holds (who can set secrets on this app), and more surface to get wrong.
  *   Below `MIN_PASSWORD_LENGTH` it refuses to start OAuth at all, since the
- *   approval page is on the open internet and only rate limiting stands between
- *   it and a guesser.
+ *   approval page is on the open internet. Attempts are limited per caller
+ *   (server.ts), and wrong passwords are counted across all of them
+ *   (`WRONG_PASSWORD_LIMIT`), but the right password is always let through, so
+ *   its length is what guessing runs into.
  * - **Only hashes are stored.** A code, an access token and a refresh token are
  *   random and only ever looked up, never shown again, so the table holds their
  *   SHA-256. A copy of the volume is not a copy of anyone's session.
@@ -29,6 +31,11 @@
  * - **Refresh tokens rotate.** Each use spends the old one and issues a new
  *   pair, so a leaked refresh token stops working the next time the real client
  *   refreshes, and an idle connection lapses after `REFRESH_TTL_S`.
+ * - **Registering takes no password, so what it can store is bounded.** One
+ *   registration has a size limit, and the clients nobody has approved are kept
+ *   to the newest `MAX_UNAPPROVED_CLIENTS`. A client that was ever approved is
+ *   never dropped, even after its tokens lapse: Claude keeps the id it was
+ *   given, and would have to be removed and added again.
  * - **The approval form's hidden fields are re-checked**, not trusted: the SDK
  *   validated the client and redirect URI on the way in, but the POST that
  *   carries the password is a fresh request anyone can forge.
@@ -40,6 +47,14 @@ export const MIN_PASSWORD_LENGTH = 16;
 export const CODE_TTL_S = 5 * 60;
 export const ACCESS_TTL_S = 60 * 60;
 export const REFRESH_TTL_S = 60 * 24 * 60 * 60;
+
+/** The most one registration may take up as stored. Claude's own is a few hundred bytes. */
+export const MAX_CLIENT_BYTES = 4 * 1024;
+/** How many clients that nobody has approved are kept, newest first. */
+export const MAX_UNAPPROVED_CLIENTS = 1000;
+/** Wrong passwords from everybody together, per window, before the page says so. */
+export const WRONG_PASSWORD_LIMIT = 50;
+export const WRONG_PASSWORD_WINDOW_S = 15 * 60;
 
 export const SCOPE_READ = 'read';
 export const SCOPE_WRITE = 'write';
@@ -74,7 +89,7 @@ export interface VerifiedToken {
  * error code it maps to.
  */
 export class OAuthRefusal extends Error {
-  constructor(readonly code: 'invalid_grant' | 'invalid_token' | 'invalid_request' | 'invalid_target', message: string) {
+  constructor(readonly code: 'invalid_grant' | 'invalid_token' | 'invalid_request' | 'invalid_target' | 'invalid_client_metadata', message: string) {
     super(message);
   }
 }
@@ -166,6 +181,18 @@ export function openOAuthStore(path: string, config: OAuthConfig) {
     );
   `);
 
+  // Added after the first release. A client holding a code or a token was
+  // approved; any other from before reads as not, and is dropped only when more
+  // than MAX_UNAPPROVED_CLIENTS pile up after it.
+  const columns = db.prepare('PRAGMA table_info(oauth_clients)').all() as { name: string }[];
+  if (!columns.some(c => c.name === 'approved_at')) {
+    db.exec(`
+      ALTER TABLE oauth_clients ADD COLUMN approved_at INTEGER;
+      UPDATE oauth_clients SET approved_at = created_at
+        WHERE client_id IN (SELECT client_id FROM oauth_tokens UNION SELECT client_id FROM oauth_codes);
+    `);
+  }
+
   const nowS = (): number => Math.floor((config.now ?? Date.now)() / 1000);
   const resourceHref = config.resource.href;
 
@@ -175,6 +202,27 @@ export function openOAuthStore(path: string, config: OAuthConfig) {
     db.prepare('DELETE FROM oauth_tokens WHERE expires_at <= ?').run(t);
   };
   prune();
+
+  const dropOldUnapproved = (): void => {
+    db.prepare(
+      `DELETE FROM oauth_clients WHERE approved_at IS NULL AND rowid NOT IN (
+         SELECT rowid FROM oauth_clients WHERE approved_at IS NULL ORDER BY created_at DESC, rowid DESC LIMIT ?
+       )`
+    ).run(MAX_UNAPPROVED_CLIENTS);
+  };
+  dropOldUnapproved();
+
+  let wrongPasswords = { since: 0, count: 0 };
+  /** Counts one more wrong password, and says whether there have been too many. */
+  const tooManyWrong = (): boolean => {
+    const t = nowS();
+    if (t - wrongPasswords.since >= WRONG_PASSWORD_WINDOW_S) wrongPasswords = { since: t, count: 0 };
+    wrongPasswords.count += 1;
+    if (wrongPasswords.count === WRONG_PASSWORD_LIMIT + 1) {
+      console.error(`More than ${WRONG_PASSWORD_LIMIT} wrong passwords in ${WRONG_PASSWORD_WINDOW_S / 60} minutes on the page that connects Claude.`);
+    }
+    return wrongPasswords.count > WRONG_PASSWORD_LIMIT;
+  };
 
   const getClient = (clientId: string): OAuthClient | undefined => {
     const row = db.prepare('SELECT info FROM oauth_clients WHERE client_id = ?').get(clientId) as
@@ -212,11 +260,12 @@ export function openOAuthStore(path: string, config: OAuthConfig) {
 
     registerClient(client: Omit<OAuthClient, 'client_id'> & { client_id?: string }): OAuthClient {
       const full = { ...client, client_id: client.client_id ?? newSecret() } as OAuthClient;
-      db.prepare('INSERT OR REPLACE INTO oauth_clients (client_id, info, created_at) VALUES (?, ?, ?)').run(
-        full.client_id,
-        JSON.stringify(full),
-        nowS()
-      );
+      const info = JSON.stringify(full);
+      if (Buffer.byteLength(info) > MAX_CLIENT_BYTES) {
+        throw new OAuthRefusal('invalid_client_metadata', `A registration can be at most ${MAX_CLIENT_BYTES} bytes.`);
+      }
+      db.prepare('INSERT OR REPLACE INTO oauth_clients (client_id, info, created_at) VALUES (?, ?, ?)').run(full.client_id, info, nowS());
+      dropOldUnapproved();
       return full;
     },
 
@@ -227,7 +276,9 @@ export function openOAuthStore(path: string, config: OAuthConfig) {
 
     /**
      * The approval form's POST: checks the password and, when it matches,
-     * mints a one-time code and says where to send the browser.
+     * mints a one-time code and says where to send the browser. The password is
+     * checked before the count of wrong ones, so somebody else's guesses can
+     * never keep the right one out.
      */
     approve(form: ApprovalForm): ApprovalResult {
       const str = (v: unknown): string | undefined => (typeof v === 'string' && v !== '' ? v : undefined);
@@ -245,10 +296,13 @@ export function openOAuthStore(path: string, config: OAuthConfig) {
         return { ok: false, status: 400, error: 'This sign-in link is for a different server. Start again from Claude.' };
       }
       if (typeof form.password !== 'string' || !passwordMatches(form.password, config.password)) {
+        const many = tooManyWrong();
         return {
           ok: false,
-          status: 401,
-          error: 'That password is not right.',
+          status: many ? 429 : 401,
+          error: many
+            ? 'That password is not right. There have been many wrong passwords in the last few minutes, but the right one still works.'
+            : 'That password is not right.',
           pending: { client, redirectUri, codeChallenge: challenge, state: str(form.state), resource: resource ? new URL(resource) : undefined },
         };
       }
@@ -256,6 +310,7 @@ export function openOAuthStore(path: string, config: OAuthConfig) {
       const scopes = config.writesEnabled && form.allow_write === 'on' ? [SCOPE_READ, SCOPE_WRITE] : [SCOPE_READ];
       const code = newSecret();
       prune();
+      db.prepare('UPDATE oauth_clients SET approved_at = ? WHERE client_id = ?').run(nowS(), client.client_id);
       db.prepare(
         'INSERT INTO oauth_codes (hash, client_id, challenge, redirect_uri, scopes, resource, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)'
       ).run(hash(code), client.client_id, challenge, redirectUri, scopes.join(' '), resource ?? null, nowS() + CODE_TTL_S);

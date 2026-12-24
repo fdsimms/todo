@@ -23,7 +23,7 @@ file is reference to read narrowly: `grep -n '^## ' docs/arch/mcp-server.md` is 
 - **Every write goes through the ledger and lands in Activity as `actor: 'agent'`**, and an undo is offered only while the record still matches the agent's "after". `withAgentLedger` (`mcp/src/agentLedger.ts`), `agentRevertPlan` (`src/utils/agentRevert.ts`). (§ Every agent write is in Activity, and a task write can be undone there)
 - **Every tool is classified in `mcp/src/toolAnnotations.ts`**; `toolAnnotations.test.ts` fails on one that isn't, because an unclassified tool reads as "may write". (§ Working as an agent's surface, not only a data API)
 - **No request body is read before its token is checked.** `parseBody` goes on a route after its guard, never on the app: parsed first, one 30 MB request from a stranger took more memory than the machine has. `scripts/check-mcp-boot.js` fails when a route answers broken JSON before it answers 401. (§ Phase 1: the payload store)
-- **The read credential never buys writing.** With `MCP_WRITE_TOKEN` unset the server is read-only, and a read-scoped request doesn't see write tools in `tools/list`. `scopeFor` (`mcp/src/auth.ts`). (§ Writes have their own token)
+- **The read credential never buys writing.** With `MCP_WRITE_TOKEN` unset the server is read-only, and a read-scoped request doesn't see write tools in `tools/list`. `scopeFor` (`mcp/src/auth.ts`). A tool that writes is registered in `registerWriteTools` and nowhere else, which is what gives it the write scope and the preview: `toolAnnotations.test.ts` fails on one registered outside it, and `scripts/check-mcp-boot.js` when the read token is offered a tool not marked read-only. (§ Writes have their own token)
 - **Sync transports run one after another, each with its own cursors**, and relaying between them goes by arrival, never by stamp. `runSyncAll` (`src/utils/syncEngine.ts`). (§ Phase 1: the payload store)
 - **The payload store never parses a payload, its cursor never skips, and it prunes no sooner than 90 days.** Its token lives in the keychain and `syncServerUrl` stays off `SYNCED_SETTING_KEYS`. `mcp/src/syncStore.ts`. (§ Phase 1: the payload store)
 - **Health and journal tables are withheld on push** (from iCloud always, from the sync server unless that device's switch is on), while incoming rows are still applied. `withholdChanges` (`src/utils/syncEngine.ts`). (§ The health logs have their own switch, and iCloud never gets them)
@@ -406,7 +406,7 @@ caller left out is filled with the preview's instant before the dry run, and kep
 
 A write-scoped connection sends every tool's description and input schema in front of the first message, so their size is a cost on every conversation: the server was about 490 KB (around 120k tokens) at 213 tools. Two rules keep it from growing back.
 
-- **Say the confirm flow once.** The full explanation is in the server instructions and `preview_change`. A write tool's description ends with the one-line `CONFIRM_NOTE`. It sits on 158 tools, so a sentence added to it is paid 158 times.
+- **Say the confirm flow once.** The full explanation is in the server instructions and `preview_change`. A write tool's description ends with the one-line `CONFIRM_NOTE`. It sits on 186 tools, so a sentence added to it is paid 186 times.
 - **A task nested inside another tool takes `coreTaskFieldsShape`, not `taskFieldsShape`.** A project step and a batch `update` hold a task, and the whole-object fields (repeat, target, chain, rotation, follow-up, supply, health target, timed, reminder and deadline rules, medication, onlyIfAnswer) are about 30 KB of schema that each tool would repeat. Those are set with `update_task`. The nested objects are `.strict()`, so naming one is an error that says so rather than a field quietly dropped. **`create_task` takes the core shape too**, so the 20 KB is sent once rather than with both tools: an advanced task is created and then given its repeat, target or chain with `update_task`. Its schema still lists the advanced names, as bare `unknown`s, because a tool's top level drops an unlisted field without a word; naming one is refused with that instruction (`ADVANCED_TASK_FIELD_NAMES`). `update_task` scales a new weekly target's first week (`firstWeek`), since that is now where a new task's target is set. Only `update_task` takes the full shape.
 
 To measure a change, run the server with `MCP_AUTH_TOKEN`, `MCP_WRITE_TOKEN` and `TODO_DB_PATH` set and POST `tools/list` to `/mcp` with the write token.
@@ -625,6 +625,16 @@ this repo cannot produce on its own.
    The shared secrets in `mcp/src/auth.ts` (`MCP_AUTH_TOKEN`, `MCP_WRITE_TOKEN`) still work beside
    it for Claude Code and curl; `/mcp` tries them first, then an OAuth token. `oauth.ts`'s header
    has the reasoning, including why the approval form's hidden fields are checked again.
+   Sign-in attempts are limited per caller, on the approval page and on the SDK's own routes
+   (`/authorize`, `/token`, `/register`, `/revoke`). The caller is `Fly-Client-IP`
+   (`mcp/src/clientAddress.ts`), cut to a subnet for IPv6, because `req.ip` on Fly is one address
+   for everybody, so one caller's attempts would use up everyone's. Wrong passwords are also
+   counted across all callers (`WRONG_PASSWORD_LIMIT`): past the limit the page answers 429 and the
+   log says so once, but the right password is always let through, so nobody else's guesses can
+   lock the person out. What makes guessing hopeless is the 16-character minimum, not that count.
+   Registering takes no password, so a registration has a size limit and only the newest
+   `MAX_UNAPPROVED_CLIENTS` nobody has approved are kept. `check-mcp-boot.js` sends each route two
+   callers and checks that they are counted apart, which Jest can't see.
 
 ## Links back into the app
 
@@ -1291,8 +1301,8 @@ has the rules; two decisions are specific to the server.
 
 ### The catalog: edits, delete with a snapshot, separate lists and receipts
 
-`grocery_setup`, `get_grocery_item`, `match_receipt` and the writes `update_grocery_item`, `update_grocery_items`,
-`save_grocery_box`, `catalog_audit`, `list_brands`, `rename_brand`, `save_store`, `delete_grocery_item`, `create_grocery_list`, `update_grocery_list`,
+`grocery_setup`, `get_grocery_item`, `match_receipt`, `catalog_audit`, `list_brands` and the writes `update_grocery_item`, `update_grocery_items`,
+`save_grocery_box`, `rename_brand`, `save_store`, `delete_grocery_item`, `create_grocery_list`, `update_grocery_list`,
 `delete_grocery_list`, `finish_grocery_trip` and `import_receipt` (`mcp/src/groceryTools.ts`), with a `list`
 argument on the list tools. The row rules are `src/utils/groceryItemWrite.ts` (price, boxes, rename, store and
 substitute links, list names, aliases, finishing a trip), shared with `useGroceryStore` the way `pantryWrite.ts`
@@ -1647,7 +1657,7 @@ synced with the health record), and `rename_mood_tag` renames a context tag acro
 entry that carries it, through the mood store's own `renameContextTag`, as the Mood screen does. `rename_medication` is the medication page's Rename (`useMedicationStore.renameMedication`, rules in `docs/arch/mood-log.md`), with the tasks and templates that record the medicine rewritten through `db` as the rest of the replica writes; naming an existing medicine combines the two. Gates and penalties stay read-only: they decide what the phone blocks, and that is the
 person's to set on the phone.
 
-`set_symptom_details` sets a symptom's start date, see-a-doctor-by day and note (`useSettingsStore.setSymptomDetail`, rules in `docs/arch/mood-log.md`). The symptom has to be in a check-in already, and the log's spelling is used; each field left out is kept and `null` clears one. `resolvedOn` is the day it went away and stops the reminders. `list_mood_logs` returns the stored `symptomDetails` next to the entries.
+`set_symptom_details` sets a symptom's start date, see-a-doctor-by day and note (`useSettingsStore.setSymptomDetail`, rules in `docs/arch/mood-log.md`). The symptom has to be in a check-in already, and the log's spelling is used; each field left out is kept and `null` clears one. `resolvedOn` is the day it went away and stops the reminders. `list_mood_logs` returns the stored `symptomDetails` next to the entries. The details travel with the health logs and are one setting holding every symptom, so with "Include health logs" off on the phone the tool refuses: the copy here may be an old one, and saving would replace the phone's.
 
 ### Copy flags: temporary dev tooling
 
@@ -1765,8 +1775,9 @@ Three areas had no MCP read or write, and the shape of each answer follows from 
   `delete_workout` refuse the session in progress on the phone, which only the person ends.
   `scale_workout_weights` is the one-call form of the same correction across many workouts (a pair
   total stored as one dumbbell, or the wrong unit): it multiplies the named exercises' weights over a
-  range, describes the change until `apply: true`, skips the session in progress, and rewrites sets
-  carrying every field over. `update_workout`'s `exercises` rebuilds sets from only the fields it
+  range, skips the session in progress, and rewrites sets carrying every field over. It is one
+  Activity entry and one preview line for the whole range (`replaceWorkoutSets`), with the factor, the
+  days and an example, since the confirm repeats the lines and a year of workouts would be a hundred. `update_workout`'s `exercises` rebuilds sets from only the fields it
   exposes, so an exercise already in the workout keeps its superset and a set already there keeps its
   time (`setsKeepingWhatTheInputCannotSay`), and a field the call leaves out keeps the set's value
   (null clears it), the chain-step rule: resending sets to fix one weight used to erase each set's
@@ -1774,6 +1785,10 @@ Three areas had no MCP read or write, and the shape of each answer follows from 
   time of day. Each
   write is recorded in Activity, a routine under its name and a workout titled by kind
   ("Workout"), never by what was lifted, the mood entry's reason. Weights are kilograms on the wire.
+  Like every write they preview first, and the line names what differs from what is there: a routine's
+  or program's plan in History's own words, a gym's equipment by name, a workout's old and new
+  figures, and the default gym or current program a save takes over. A save that would change nothing
+  makes no entry, so its preview says so.
   A task can name a template to run later with `templateId` (`create_task`, `update_task`; `get_task`
   reads it back as `template`, or `deleted: true` when it is gone). Use it when a template's questions
   can't be answered yet (a packing list before the trip is decided): the person answers them on the
@@ -1830,7 +1845,8 @@ Three areas had no MCP read or write, and the shape of each answer follows from 
 Decided, and built. `HEALTH_SYNC_TABLES` (`src/db/syncTracking.ts`) names the mood, medication and
 food logs, the workout sessions and their sets (`docs/arch/workouts.md`), plus the milestones and
 experiments read against the mood log ("started sertraline" is a common one), and
-`HEALTH_SYNC_SETTING_KEYS` adds `medication_archived`, a list of medicine names. A
+`HEALTH_SYNC_SETTING_KEYS` adds the settings that say as much: `medication_archived`, a list of
+medicine names, `symptomDetails` and `pinnedSymptoms`, which name symptoms, and a body's own figures. A
 transport can withhold tables (`SyncTransport.withhold`, applied by `withholdChanges` in
 `syncEngine.ts`), and two transports do:
 

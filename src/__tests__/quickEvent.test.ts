@@ -99,7 +99,7 @@ describe('parseQuickEvent', () => {
     it('links nobody without the word, before it, or for an unknown name', () => {
       expect(parseQuickEvent('Tessa birthday dinner', opts).personIds).toEqual([]);
       expect(parseQuickEvent('Tessa party with the team', opts).personIds).toEqual([]);
-      expect(parseQuickEvent('walk with Bylila', opts).personIds).toEqual([]);
+      expect(parseQuickEvent('walk with Odette', opts).personIds).toEqual([]);
       expect(parseQuickEvent('go without Tessa', opts).personIds).toEqual([]);
     });
 
@@ -156,9 +156,9 @@ describe('parseQuickEvent', () => {
     });
 
     it("keeps a name followed by 's", () => {
-      const body = "@eye q's birthday";
+      const body = "@eye j's birthday";
       expect(mentionSpansKeptInTitle(body, [[0, 6]]).size).toBe(1);
-      expect(mentionSpansKeptInTitle('Watch TV @eye q', [[9, 15]]).size).toBe(0);
+      expect(mentionSpansKeptInTitle('Watch TV @eye j', [[9, 15]]).size).toBe(0);
     });
 
     it('drops a name that is not joined to a lead-in', () => {
@@ -250,7 +250,7 @@ describe('parseQuickEvent, location and alert clauses', () => {
   });
 
   it('does not read "at some point" as a place', () => {
-    const draft = parseQuickEvent('Hang out with Cian at some point', opts);
+    const draft = parseQuickEvent('Hang out with Ravi at some point', opts);
     expect(draft.location).toBeNull();
     expect(draft.locationSpan).toBeNull();
   });
@@ -503,10 +503,10 @@ describe('parseQuickEvent, trip, calendar and availability clauses', () => {
   };
 
   it('sets a whole event from one line', () => {
-    const line = "Open mic fri 7pm at 225 Greenwood Ave walking 10 min early from home in Work calendar show as free alert 30m for 2h";
+    const line = "Open mic fri 7pm at 48 Juniper Ave walking 10 min early from home in Work calendar show as free alert 30m for 2h";
     const draft = parseQuickEvent(line, trip);
     expect(draft.title).toBe('Open mic');
-    expect(draft.location).toBe('225 Greenwood Ave');
+    expect(draft.location).toBe('48 Juniper Ave');
     expect(draft.travelMode).toBe('walking');
     expect(draft.arriveEarlyMinutes).toBe(10);
     expect(draft.travelOriginId).toBe('home1');

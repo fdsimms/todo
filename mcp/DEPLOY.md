@@ -82,7 +82,7 @@ In the app: **Settings → Data & reset → Sync**.
 - **Sync server:** `https://dundundun-mcp.fly.dev`
 - **Sync server token:** the phone sync token from step 3
 - **Include health logs:** leave it off unless you want Claude to see your mood, medication and
-  food logs, your milestones and your experiments.
+  food logs, your symptom details, your milestones and your experiments.
 
 Then tap **Sync now**. The first sync sends your whole database, so it can take a moment.
 
@@ -108,6 +108,10 @@ fly secrets set --config mcp/fly.toml MCP_OAUTH_PASSWORD="<the password>"
 ```
 
 It has to be at least 16 characters or the connector stays off (the logs say so).
+
+After 10 wrong tries from one address, that address has to wait 15 minutes. If the logs say there
+were more than 50 wrong passwords in 15 minutes, somebody is guessing. The right password keeps
+working while they do, and a long random one like the one above can't be guessed that way.
 
 Then on claude.ai: **Settings → Connectors → Add custom connector**. Name it whatever you like
 and give it `https://dundundun-mcp.fly.dev/mcp`. Leave the advanced settings empty. Press

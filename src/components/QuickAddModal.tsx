@@ -1214,7 +1214,7 @@ export const QuickAddModal = React.memo(function QuickAddModal({
   // tooltip is layered on top here instead of changing the title text — see
   // applyMentionOverrides' doc comment for why.
   const personMentions = useMemo(() => {
-    // A multi-word name ("@eye q") stays plain until its tap-to-link row is
+    // A multi-word name ("@eye j") stays plain until its tap-to-link row is
     // confirmed; see unconfirmedPhraseMentions.
     const matched = unconfirmedPhraseMentions(title, matchPersonMentions(title, people, groupTokens), personOverrides);
     return applyMentionOverrides(title, matched, personOverrides);

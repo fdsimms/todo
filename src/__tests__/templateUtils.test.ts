@@ -383,8 +383,8 @@ describe('buildDraftsFromTemplate', () => {
   });
 
   it('carries a location onto the draft, and an older item without one reads as none', () => {
-    const [draft] = buildDraftsFromTemplate([makeItem({ location: '156 William Street' })], noAnchors);
-    expect(draft.location).toBe('156 William Street');
+    const [draft] = buildDraftsFromTemplate([makeItem({ location: '120 Cedar Street' })], noAnchors);
+    expect(draft.location).toBe('120 Cedar Street');
     const [plain] = buildDraftsFromTemplate([makeItem()], noAnchors);
     expect(plain.location).toBeNull();
   });

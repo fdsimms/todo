@@ -20,8 +20,8 @@ describe('parseTaskInput — one-off dates', () => {
   });
 
   it('reads a bare trailing numeric date without "on"', () => {
-    const r = parseTaskInput('RSVP to Dustin’s birthday 12/11', NOW)!;
-    expect(r.cleanTitle).toBe('RSVP to Dustin’s birthday');
+    const r = parseTaskInput('RSVP to Walter’s birthday 12/11', NOW)!;
+    expect(r.cleanTitle).toBe('RSVP to Walter’s birthday');
     expect(r.matchedText).toBe('12/11');
     expectDay(r.schedule.dueDate, 2025, 11, 11);
   });
@@ -940,7 +940,7 @@ describe('parseEmailInput', () => {
 
 describe('detectContactIntent', () => {
   it('detects a leading "Call" as a phone intent', () => {
-    expect(detectContactIntent('Call Kristen')).toBe('phone');
+    expect(detectContactIntent('Call Marisol')).toBe('phone');
   });
 
   it('detects a leading "Text" as a phone intent', () => {
@@ -952,7 +952,7 @@ describe('detectContactIntent', () => {
   });
 
   it('detects a leading "Phone" as a phone intent', () => {
-    expect(detectContactIntent('Phone Kristen')).toBe('phone');
+    expect(detectContactIntent('Phone Marisol')).toBe('phone');
   });
 
   it('detects a leading "Message" as a phone intent', () => {
@@ -1565,23 +1565,23 @@ describe("matchPersonMentions with a possessive \"'s\"", () => {
 });
 
 describe('matchPersonMentions with several nicknames', () => {
-  const kushman = {
-    id: 'd1', name: 'Dr. Arielle Kushman, MD', nickname: 'Dr. Kushman, cardiologist', kind: 'business' as const,
+  const harwell = {
+    id: 'd1', name: 'Dr. Renata Harwell, MD', nickname: 'Dr. Harwell, cardiologist', kind: 'business' as const,
   };
-  const zia = { id: 'd2', name: 'Dr. Mohammad Zia, DO', nickname: 'pcp, primary care', kind: 'business' as const };
+  const vey = { id: 'd2', name: 'Dr. Colin Vey, DO', nickname: 'pcp, primary care', kind: 'business' as const };
 
   it('answers to each nickname', () => {
-    expect(matchPersonMentions('see @cardiologist', [kushman, zia])).toEqual([{ start: 4, end: 17, personId: 'd1' }]);
-    expect(matchPersonMentions('see @pcp', [kushman, zia])).toEqual([{ start: 4, end: 8, personId: 'd2' }]);
+    expect(matchPersonMentions('see @cardiologist', [harwell, vey])).toEqual([{ start: 4, end: 17, personId: 'd1' }]);
+    expect(matchPersonMentions('see @pcp', [harwell, vey])).toEqual([{ start: 4, end: 8, personId: 'd2' }]);
   });
 
   it('reads a nickname with a period and a space spelled out in full', () => {
-    expect(matchPersonMentions('call @Dr. Kushman today', [kushman, zia])).toEqual([{ start: 5, end: 17, personId: 'd1' }]);
-    expect(matchPersonMentions('ask @primary care', [kushman, zia])).toEqual([{ start: 4, end: 17, personId: 'd2' }]);
+    expect(matchPersonMentions('call @Dr. Harwell today', [harwell, vey])).toEqual([{ start: 5, end: 17, personId: 'd1' }]);
+    expect(matchPersonMentions('ask @primary care', [harwell, vey])).toEqual([{ start: 4, end: 17, personId: 'd2' }]);
   });
 
   it('does not tag the whole comma-joined field', () => {
-    expect(matchPersonMentions('see @Dr. Kushman, cardiologist', [kushman])).toEqual([{ start: 4, end: 16, personId: 'd1' }]);
+    expect(matchPersonMentions('see @Dr. Harwell, cardiologist', [harwell])).toEqual([{ start: 4, end: 16, personId: 'd1' }]);
   });
 });
 
@@ -1611,26 +1611,26 @@ describe('matchPersonMentions', () => {
   });
 
   // A business's name isn't "first name, last name" — matching its first word
-  // would read "Eye Q" as though "Eye" were somebody's given name. See
+  // would read "Eye J" as though "Eye" were somebody's given name. See
   // docs/arch/people.md, "Businesses don't get check-ins".
   it('does not match the first word of a business name', () => {
-    const withBusiness = [...PEOPLE, { id: 'p4', name: 'Eye Q', nickname: '', kind: 'business' as const }];
+    const withBusiness = [...PEOPLE, { id: 'p4', name: 'Eye J', nickname: '', kind: 'business' as const }];
     expect(matchPersonMentions('call @eye about the appointment', withBusiness)).toEqual([]);
   });
 
   it('matches a multi-word name typed in full after the @', () => {
-    const withBusiness = [...PEOPLE, { id: 'p4', name: 'Eye Q', nickname: '', kind: 'business' as const }];
-    const title = 'call @Eye Q about the appointment';
+    const withBusiness = [...PEOPLE, { id: 'p4', name: 'Eye J', nickname: '', kind: 'business' as const }];
+    const title = 'call @Eye J about the appointment';
     const [m] = matchPersonMentions(title, withBusiness);
     expect(m.personId).toBe('p4');
-    expect(title.slice(m.start, m.end)).toBe('@Eye Q');
+    expect(title.slice(m.start, m.end)).toBe('@Eye J');
     // Only at a word boundary, so a longer word doesn't count.
-    expect(matchPersonMentions('call @Eye Quinn', withBusiness)).toEqual([]);
+    expect(matchPersonMentions('call @Eye Jones', withBusiness)).toEqual([]);
   });
 
   it('still matches a business by its full name or nickname', () => {
-    const withBusiness = [...PEOPLE, { id: 'p4', name: 'EyeQ', nickname: 'the optometrist', kind: 'business' as const }];
-    expect(matchPersonMentions('call @eyeq about the appointment', withBusiness).map(m => m.personId)).toEqual(['p4']);
+    const withBusiness = [...PEOPLE, { id: 'p4', name: 'EyeJ', nickname: 'the optometrist', kind: 'business' as const }];
+    expect(matchPersonMentions('call @eyej about the appointment', withBusiness).map(m => m.personId)).toEqual(['p4']);
   });
 
   it('is case insensitive', () => {
@@ -1791,27 +1791,27 @@ describe('getMentionSuggestions', () => {
   ];
 
   describe('a business with a multi-word name', () => {
-    const eyeQ = { id: 'b1', name: 'Eye Q', nickname: '', kind: 'business' as const };
-    const withBiz = [...people, eyeQ];
+    const eyeJ = { id: 'b1', name: 'Eye J', nickname: '', kind: 'business' as const };
+    const withBiz = [...people, eyeJ];
 
     it('is offered by its first word, as the full name', () => {
       const r = getMentionSuggestions('Call @eye', withBiz);
-      expect(r?.candidates.map(c => c.name)).toEqual(['Eye Q']);
-      expect(r?.candidates[0].resolveKey).toBe('Eye Q');
+      expect(r?.candidates.map(c => c.name)).toEqual(['Eye J']);
+      expect(r?.candidates[0].resolveKey).toBe('Eye J');
     });
 
     it('is still offered once the space is typed, spanning the whole tail', () => {
-      const title = 'Call @eye q';
+      const title = 'Call @eye j';
       const r = getMentionSuggestions(title, withBiz);
-      expect(r?.candidates[0].resolveKey).toBe('Eye Q');
+      expect(r?.candidates[0].resolveKey).toBe('Eye J');
       expect(r?.start).toBe(5);
       expect(r?.end).toBe(title.length);
       expect(getMentionSuggestions('Call @eye ', withBiz)?.candidates[0].id).toBe('b1');
     });
 
     it('is offered to fix the casing of a name typed in full, then goes quiet', () => {
-      expect(getMentionSuggestions('Call @eye q', withBiz)).not.toBeNull();
-      expect(getMentionSuggestions('Call @Eye Q', withBiz)).toBeNull();
+      expect(getMentionSuggestions('Call @eye j', withBiz)).not.toBeNull();
+      expect(getMentionSuggestions('Call @Eye J', withBiz)).toBeNull();
     });
 
     it('stays quiet once the line moves on to other words', () => {
@@ -1823,26 +1823,26 @@ describe('getMentionSuggestions', () => {
     });
 
     describe('a doctor listed as "Dr. First Last, MD"', () => {
-      const kushman = {
-        id: 'd1', name: 'Dr. Arielle Kushman, MD', nickname: 'Dr. Kushman, cardiologist, heart doctor', kind: 'business' as const,
+      const harwell = {
+        id: 'd1', name: 'Dr. Renata Harwell, MD', nickname: 'Dr. Harwell, cardiologist, heart doctor', kind: 'business' as const,
       };
-      const zia = { id: 'd2', name: 'Dr. Mohammad Zia, DO', nickname: 'pcp', kind: 'business' as const };
-      const docs = [...people, kushman, zia];
+      const vey = { id: 'd2', name: 'Dr. Colin Vey, DO', nickname: 'pcp', kind: 'business' as const };
+      const docs = [...people, harwell, vey];
 
       it('is offered after "@dr", with the period typed, and by surname', () => {
         expect(getMentionSuggestions('Call @dr', docs)?.candidates.map(c => c.id)).toEqual(['d1', 'd2']);
         expect(getMentionSuggestions('Call @dr.', docs)?.candidates.map(c => c.id)).toEqual(['d1', 'd2']);
-        expect(getMentionSuggestions('Call @dr. kush', docs)?.candidates.map(c => c.id)).toEqual(['d1']);
-        expect(getMentionSuggestions('Call @dr kushman', docs)?.candidates.map(c => c.id)).toEqual(['d1']);
+        expect(getMentionSuggestions('Call @dr. harw', docs)?.candidates.map(c => c.id)).toEqual(['d1']);
+        expect(getMentionSuggestions('Call @dr harwell', docs)?.candidates.map(c => c.id)).toEqual(['d1']);
       });
 
       it('skips the first name but never the order of the words', () => {
-        expect(getMentionSuggestions('Call @dr. zia', docs)?.candidates.map(c => c.id)).toEqual(['d2']);
-        expect(getMentionSuggestions('Call @kushman dr', docs)).toBeNull();
+        expect(getMentionSuggestions('Call @dr. vey', docs)?.candidates.map(c => c.id)).toEqual(['d2']);
+        expect(getMentionSuggestions('Call @harwell dr', docs)).toBeNull();
       });
 
       it('writes the first nickname into the title when picked', () => {
-        expect(getMentionSuggestions('Call @dr. kush', docs)?.candidates[0].resolveKey).toBe('Dr. Kushman');
+        expect(getMentionSuggestions('Call @dr. harw', docs)?.candidates[0].resolveKey).toBe('Dr. Harwell');
       });
 
       it('is offered by any of its nicknames', () => {
@@ -2606,18 +2606,18 @@ describe('"~" before a date: wait if that day is full', () => {
 describe('a multi-word @name typed in full waits for a tap', () => {
   const PEOPLE = [
     { id: 'g1', name: 'Gideon Reyes', nickname: '', kind: 'individual' as const },
-    { id: 'eq', name: 'Eye Q', nickname: '', kind: 'business' as const },
+    { id: 'ej', name: 'Eye J', nickname: '', kind: 'business' as const },
   ];
 
   it('matchPersonMentions still resolves the full name on its own', () => {
-    expect(matchPersonMentions('Order contacts @eye q', PEOPLE)).toEqual([{ start: 15, end: 21, personId: 'eq' }]);
+    expect(matchPersonMentions('Order contacts @eye j', PEOPLE)).toEqual([{ start: 15, end: 21, personId: 'ej' }]);
   });
 
   it('unconfirmedPhraseMentions drops it until confirmed', () => {
-    const matched = matchPersonMentions('Order contacts @eye q', PEOPLE);
-    expect(unconfirmedPhraseMentions('Order contacts @eye q', matched, {})).toEqual([]);
-    const overrides = { [phraseOverrideKey('eye q')]: 'eq' };
-    expect(unconfirmedPhraseMentions('Order contacts @eye q', matched, overrides)).toEqual(matched);
+    const matched = matchPersonMentions('Order contacts @eye j', PEOPLE);
+    expect(unconfirmedPhraseMentions('Order contacts @eye j', matched, {})).toEqual([]);
+    const overrides = { [phraseOverrideKey('eye j')]: 'ej' };
+    expect(unconfirmedPhraseMentions('Order contacts @eye j', matched, overrides)).toEqual(matched);
   });
 
   it('a single-word mention is never held back', () => {
@@ -2626,10 +2626,10 @@ describe('a multi-word @name typed in full waits for a tap', () => {
   });
 
   it('offers one exact row for a finished full name, and nothing once confirmed', () => {
-    const suggestion = getPhraseMentionSuggestion('Order contacts @eye q', PEOPLE, {});
-    expect(suggestion).toMatchObject({ exact: true, start: 15, candidates: [{ id: 'eq', name: 'Eye Q' }] });
-    const overrides = { [phraseOverrideKey('eye q')]: 'eq' };
-    expect(getPhraseMentionSuggestion('Order contacts @eye q', PEOPLE, overrides)).toBeNull();
+    const suggestion = getPhraseMentionSuggestion('Order contacts @eye j', PEOPLE, {});
+    expect(suggestion).toMatchObject({ exact: true, start: 15, candidates: [{ id: 'ej', name: 'Eye J' }] });
+    const overrides = { [phraseOverrideKey('eye j')]: 'ej' };
+    expect(getPhraseMentionSuggestion('Order contacts @eye j', PEOPLE, overrides)).toBeNull();
   });
 
   it('offers the row for an individual full name too, where getMentionSuggestions stays quiet', () => {

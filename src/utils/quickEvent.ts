@@ -276,7 +276,7 @@ const VAGUE_TIME_PLACE = /^(?:some|any)\s?(?:point|time|day)(?:\s+(?:soon|later|
 const WITH_MARKER = /(?<![a-z0-9])(?:with(?![a-z0-9])|w\/)\s*/i;
 
 /**
- * The people a line names after "with" or "w/" ("Big walk with Bylila"), out
+ * The people a line names after "with" or "w/" ("Big walk with Odette"), out
  * of the people already added. Typing the word is the deliberate act an "@"
  * is, so these link on their own. Only what follows the first marker is read,
  * so a name earlier in the line ("Gideon's birthday") links nobody, and the
@@ -299,7 +299,7 @@ const POSSESSIVE = /^['\u2019]s(?![a-z0-9])/i;
 /**
  * Which "@name" spans of an event line stay in its title as the person's name.
  * The person is linked either way (the event card lists them under "With"), so
- * an "@name" that only says who is there ("Watch TV @bylila") leaves the title,
+ * an "@name" that only says who is there ("Watch TV @odette") leaves the title,
  * and one the sentence needs stays: after "for", "to", "with" or "w/" (and the
  * names chained on with "and" or a comma), or before "'s". Spans are
  * `[start, end]` of the "@" through the name, in `body`, in line order.

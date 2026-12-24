@@ -20,13 +20,16 @@
  * store swallows one: a lost line on a screen must not turn into a write that
  * looks failed to the agent and is retried.
  */
-import type { Task, UnattendedEntry, UnattendedRevert, UnattendedSubject } from '../../src/types';
+import type { Task, UnattendedEntry, UnattendedRevert, UnattendedSubject, WorkoutRoutine, WorkoutSession, WorkoutSet } from '../../src/types';
 import type { Replica } from './replica';
 import { describeSchedule } from '../../src/utils/medicationSchedule';
 import { PROJECT_REVERT_FIELDS, deletedPersonRevert, deletedProjectRevert, deletedStackRevert } from '../../src/utils/agentRecordRevert';
 import { deletedTaskRevert } from '../../src/utils/agentRevert';
 import { catalogRevertOf, catalogSnapshot, deletedItemRevert } from '../../src/utils/agentCatalogRevert';
 import { leftoverSnapshot, pantryRevertOf, pantrySnapshot, type PantryItemSnapshot } from '../../src/utils/agentPantryRevert';
+import { catalogExercise, exerciseName } from '../../src/utils/exerciseCatalog';
+import { diffPrograms, diffRoutines, summarizeDiff, summarizeProgramDiff } from '../../src/utils/routineVersions';
+import { EQUIPMENT_LABELS } from '../../src/utils/workoutData';
 
 export interface AgentLedgerEntry {
   action: UnattendedEntry['action'];
@@ -182,6 +185,56 @@ function describeRecipeOps(ops: readonly { op: string; step?: number; ingredient
 
 function same(a: unknown, b: unknown): boolean {
   return JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+}
+
+/** The fields of a patch that differ from what is there, so a preview names only what would change. */
+function realChanges<T extends object>(patch: T, before: object): Partial<T> {
+  const was = before as Record<string, unknown>;
+  return Object.fromEntries(Object.entries(patch).filter(([k, v]) => v !== undefined && !same(was[k], v))) as Partial<T>;
+}
+
+/** Up to three names and how many more, for a line about several exercises. */
+const namesOf = (names: readonly string[]) =>
+  names.length <= 3 ? names.join(', ') : `${names.slice(0, 3).join(', ')} and ${names.length - 3} more`;
+
+/** What an edit to a routine changed, its plan in History's own words (`summarizeDiff`). Empty when nothing did. */
+function routineChanges(replica: Replica, before: WorkoutRoutine, after: WorkoutRoutine): string[] {
+  const rows = replica.exercises();
+  // Superset keys are made afresh on every save, so only whether there is one counts.
+  const plan = (r: WorkoutRoutine) => r.items.map(i => ({ ...i, supersetKey: Boolean(i.supersetKey) }));
+  const summary = summarizeDiff(diffRoutines(before, after, replica.defaultRestSeconds()), id => exerciseName(rows, id), 'kg', () => 1, 20)
+    ?? (same(plan(before), plan(after)) ? null : 'details of its planned sets changed');
+  return [
+    ...(summary ? [summary] : []),
+    ...(before.name !== after.name ? [`renamed to "${after.name}"`] : []),
+    ...((before.groupName ?? null) === (after.groupName ?? null) ? [] : [after.groupName ? `moved to the group "${after.groupName}"` : `taken out of the group "${before.groupName}"`]),
+    ...(before.archived === after.archived ? [] : [after.archived ? 'archived' : 'restored from the archive']),
+  ];
+}
+
+/** A set as its figures, for a line that shows one against another. */
+const setText = (st: WorkoutSet): string => [
+  st.weightKg !== null && `${st.weightKg} kg`,
+  st.reps !== null && `${st.reps} reps`,
+  st.durationSeconds !== null && `${st.durationSeconds} seconds`,
+  st.distanceM !== null && `${st.distanceM} m`,
+].filter(Boolean).join(' × ') || 'no figures';
+
+/** How many of a workout's sets a correction changes, with the first one's old and new figures. Null when none do. */
+function setChanges(replica: Replica, before: readonly WorkoutSet[], after: readonly WorkoutSet[]): string | null {
+  const content = (st: WorkoutSet) => [st.exerciseId, st.kind, st.weightKg, st.reps, st.durationSeconds, st.distanceM, st.rpe, st.note || null, st.parts ?? null, Boolean(st.supersetKey)];
+  const changed = after.filter((st, i) => before[i] && !same(content(before[i]), content(st)));
+  const first = changed[0];
+  const was = first && before[after.indexOf(first)];
+  const nameOf = (st: WorkoutSet) => exerciseName(replica.exercises(), st.exerciseId);
+  const example = !first || !was ? ''
+    : was.exerciseId !== first.exerciseId ? ` (${nameOf(was)} ${setText(was)} to ${nameOf(first)} ${setText(first)})`
+      : setText(was) !== setText(first) ? ` (${nameOf(first)} ${setText(was)} to ${setText(first)})` : '';
+  const parts = [
+    ...(before.length !== after.length ? [`sets from ${before.length} to ${after.length}`] : []),
+    ...(changed.length > 0 ? [`${changed.length} of its ${plural(before.length, 'set')} changed${example}`] : []),
+  ];
+  return parts.length > 0 ? parts.join(', ') : null;
 }
 
 /** The fields that differ between two versions of a task, before and after. Null when nothing did. */
@@ -1591,10 +1644,13 @@ export function withAgentLedger(replica: Replica, record: (entries: AgentLedgerE
     saveRoutine(input) {
       const before = input.id ? replica.workoutRoutines().find(r => r.id === input.id) ?? null : null;
       const routine = replica.saveRoutine(input);
-      const exercises = `${routine.items.length} ${routine.items.length === 1 ? 'exercise' : 'exercises'}${routine.groupName ? `, in ${routine.groupName}` : ''}${routine.archived ? ', archived' : ''}`;
-      log(before
-        ? { action: 'edited', subject: 'routine', title: routine.name, taskId: null, recordId: routine.id, note: `Change the routine "${before.name}"${before.name !== routine.name ? ` to "${routine.name}"` : ''} (${exercises})` }
-        : { action: 'created', subject: 'routine', title: routine.name, taskId: null, recordId: routine.id, note: `Add the routine "${routine.name}" (${exercises})` });
+      if (before) {
+        const changes = routineChanges(replica, before, routine);
+        if (changes.length > 0) log({ action: 'edited', subject: 'routine', title: routine.name, taskId: null, recordId: routine.id, note: `Change the routine "${before.name}": ${changes.join('; ')}` });
+        return routine;
+      }
+      const exercises = `${plural(routine.items.length, 'exercise')}${routine.groupName ? `, in ${routine.groupName}` : ''}${routine.archived ? ', archived' : ''}`;
+      log({ action: 'created', subject: 'routine', title: routine.name, taskId: null, recordId: routine.id, note: `Add the routine "${routine.name}" (${exercises})` });
       return routine;
     },
 
@@ -1618,7 +1674,7 @@ export function withAgentLedger(replica: Replica, record: (entries: AgentLedgerE
 
     mergeRoutines(fromId, intoId) {
       const result = replica.mergeRoutines(fromId, intoId);
-      log({ action: 'edited', subject: 'routine', title: result.into.name, taskId: null, recordId: result.into.id, note: `Merge the routine "${result.from.name}" into "${result.into.name}" as its earlier history. "${result.from.name}" is deleted. It cannot be undone from here.` });
+      log({ action: 'edited', subject: 'routine', title: result.into.name, taskId: null, recordId: result.into.id, note: `Merge the routine "${result.from.name}" into "${result.into.name}" as its earlier history. Its workouts, its place in any program and its open tasks move over, and "${result.from.name}" is deleted. It cannot be undone from here.` });
       return result;
     },
 
@@ -1629,10 +1685,13 @@ export function withAgentLedger(replica: Replica, record: (entries: AgentLedgerE
     },
 
     saveRoutineGroup(name, renameTo) {
+      const isGroup = (n: string) => (g: string) => g.trim().toLowerCase() === n.trim().toLowerCase();
+      // A name another group already has joins the two, which "rename" wouldn't say.
+      const joins = renameTo !== undefined && !isGroup(name)(renameTo) && replica.routineGroups().some(isGroup(renameTo));
       const result = replica.saveRoutineGroup(name, renameTo);
       log(renameTo === undefined
         ? { action: 'created', subject: 'routine', title: result, taskId: null, recordId: result, note: `Add the routine group "${result}"` }
-        : { action: 'edited', subject: 'routine', title: result, taskId: null, recordId: result, note: `Rename the routine group "${name}" to "${result}"` });
+        : { action: 'edited', subject: 'routine', title: result, taskId: null, recordId: result, note: joins ? `Move the routines in the group "${name}" to "${result}", and remove "${name}"` : `Rename the routine group "${name}" to "${result}"` });
       return result;
     },
 
@@ -1650,21 +1709,57 @@ export function withAgentLedger(replica: Replica, record: (entries: AgentLedgerE
     },
 
     updateExercise(id, patch) {
-      const before = replica.exercises().find(e => e.id === id)?.name ?? null;
+      const before = catalogExercise(replica.exercises(), id);
       const exercise = replica.updateExercise(id, patch);
-      const renamed = before !== null && before !== exercise.name ? ` to "${exercise.name}"` : '';
-      log({ action: 'edited', subject: 'exercise', title: exercise.name, taskId: null, recordId: exercise.id, note: `Change the exercise "${before ?? exercise.name}"${renamed}${exercise.archived ? ', archived' : ''}` });
+      const { archived, ...fields } = realChanges(patch, before ?? {});
+      const changes = [
+        ...(Object.keys(fields).length > 0 ? [describePatch(fields, before)] : []),
+        ...(archived === undefined ? [] : [archived ? 'archived' : 'restored from the archive']),
+      ].join('; ');
+      if (changes) log({ action: 'edited', subject: 'exercise', title: exercise.name, taskId: null, recordId: exercise.id, note: `Change the exercise "${before?.name ?? exercise.name}": ${changes}` });
       return exercise;
     },
 
     // A gym is a plan like a routine, named by its own name.
     saveGym(input) {
       const before = input.id ? replica.gyms().find(g => g.id === input.id) ?? null : null;
+      const defaultBefore = replica.defaultGymId();
+      const settingsBefore = before ? replica.gymExercises().filter(g => g.gymId === before.id) : [];
       const gym = replica.saveGym(input);
-      const equipment = `${gym.equipment.length} ${gym.equipment.length === 1 ? 'kind' : 'kinds'} of equipment`;
-      log(before
-        ? { action: 'edited', subject: 'gym', title: gym.name, taskId: null, recordId: gym.id, note: `Change the gym "${before.name}"${before.name !== gym.name ? ` to "${gym.name}"` : ''} (${equipment})` }
-        : { action: 'created', subject: 'gym', title: gym.name, taskId: null, recordId: gym.id, note: `Add the gym "${gym.name}" (${equipment})` });
+      const defaultNow = replica.defaultGymId();
+      const other = replica.gyms().find(g => g.id === defaultBefore)?.name;
+      const rows = replica.exercises();
+      // The exercises whose note, bar or load step at this gym came out different.
+      const setting = (list: ReturnType<Replica['gymExercises']>, id: string) => {
+        const row = list.find(g => g.exerciseId === id);
+        return [row?.notes || null, row?.barKg ?? null, row?.incrementKg ?? null];
+      };
+      const settingsNow = replica.gymExercises().filter(g => g.gymId === gym.id);
+      const noted = [...new Set((input.exerciseNotes ?? []).map(n => n.exerciseId))]
+        .filter(id => !same(setting(settingsBefore, id), setting(settingsNow, id)));
+      const extras = [
+        ...(noted.length > 0 ? [`settings for ${namesOf(noted.map(id => exerciseName(rows, id)))}`] : []),
+        ...(defaultNow === gym.id && defaultBefore !== gym.id ? [`made the default gym${other ? ` in place of "${other}"` : ''}`] : []),
+        ...(defaultBefore === gym.id && defaultNow !== gym.id ? ['no longer the default gym'] : []),
+      ];
+      const rack = gym.dumbbells ? `dumbbells ${gym.dumbbells.minKg} to ${gym.dumbbells.maxKg} kg, ${gym.dumbbells.stepKg} kg apart` : 'dumbbells cleared';
+      if (before) {
+        const labels = (from: typeof gym.equipment, without: typeof gym.equipment) => from.filter(e => !without.includes(e)).map(e => EQUIPMENT_LABELS[e]);
+        const added = labels(gym.equipment, before.equipment);
+        const removed = labels(before.equipment, gym.equipment);
+        const changes = [
+          ...(before.name !== gym.name ? [`renamed to "${gym.name}"`] : []),
+          ...(added.length > 0 ? [`equipment added: ${added.join(', ')}`] : []),
+          ...(removed.length > 0 ? [`equipment removed: ${removed.join(', ')}`] : []),
+          ...(same(before.dumbbells, gym.dumbbells) ? [] : [rack]),
+          ...(before.placeText === gym.placeText ? [] : [gym.placeText ? `place to "${gym.placeText}"` : 'place cleared']),
+          ...extras,
+        ];
+        if (changes.length > 0) log({ action: 'edited', subject: 'gym', title: gym.name, taskId: null, recordId: gym.id, note: `Change the gym "${before.name}": ${changes.join('; ')}` });
+        return gym;
+      }
+      const details = [`${plural(gym.equipment.length, 'kind')} of equipment`, ...(gym.dumbbells ? [rack] : []), ...extras].join('; ');
+      log({ action: 'created', subject: 'gym', title: gym.name, taskId: null, recordId: gym.id, note: `Add the gym "${gym.name}" (${details})` });
       return gym;
     },
 
@@ -1678,11 +1773,38 @@ export function withAgentLedger(replica: Replica, record: (entries: AgentLedgerE
     saveProgram(input) {
       const before = input.id ? replica.workoutPrograms().find(p => p.id === input.id) ?? null : null;
       const program = replica.saveProgram(input);
-      const routines = `${program.rotation.length} ${program.rotation.length === 1 ? 'routine' : 'routines'}`;
-      log(before
-        ? { action: 'edited', subject: 'program', title: program.name, taskId: null, recordId: program.id, note: `Change the program "${before.name}"${before.name !== program.name ? ` to "${program.name}"` : ''} (${routines})` }
-        : { action: 'created', subject: 'program', title: program.name, taskId: null, recordId: program.id, note: `Add the program "${program.name}" (${routines})` });
+      const rows = replica.exercises();
+      const maxes = `training maxes set to ${program.trainingMaxes.map(t => `${exerciseName(rows, t.exerciseId)} ${t.kg} kg`).join(', ') || 'none'}`;
+      if (before) {
+        const routineName = (id: string) => replica.workoutRoutines().find(r => r.id === id)?.name ?? 'a deleted routine';
+        const structure = summarizeProgramDiff(diffPrograms(before, program), routineName);
+        const changes = [
+          ...(structure ? [structure] : []),
+          ...(before.name !== program.name ? [`renamed to "${program.name}"`] : []),
+          ...(same(before.trainingMaxes, program.trainingMaxes) ? [] : [maxes]),
+          ...(before.startedAt === program.startedAt || !program.startedAt ? [] : [`its weeks counted again from ${replica.logicalDayKeyOf(program.startedAt)}`]),
+        ];
+        if (changes.length > 0) log({ action: 'edited', subject: 'program', title: program.name, taskId: null, recordId: program.id, note: `Change the program "${before.name}": ${changes.join('; ')}` });
+        return program;
+      }
+      const details = [plural(program.rotation.length, 'routine'), ...(program.weeks ? [plural(program.weeks, 'week')] : []), ...(program.trainingMaxes.length > 0 ? [maxes] : [])].join('; ');
+      log({ action: 'created', subject: 'program', title: program.name, taskId: null, recordId: program.id, note: `Add the program "${program.name}" (${details})` });
       return program;
+    },
+
+    // Which program Start and next_workout default to: its own entry, since it
+    // is a setting rather than the program, and it takes it from another one.
+    setCurrentProgramId(id) {
+      const before = replica.currentProgramId();
+      replica.setCurrentProgramId(id);
+      if (before === id) return;
+      const nameOf = (programId: string | null) => replica.workoutPrograms().find(p => p.id === programId)?.name;
+      const program = nameOf(id ?? before) ?? 'Program';
+      const other = nameOf(before);
+      log({
+        action: 'edited', subject: 'program', title: program, taskId: null, recordId: id ?? before,
+        note: id === null ? `Stop "${program}" being the current program` : `Make "${program}" the current program${other ? ` in place of "${other}"` : ''}`,
+      });
     },
 
     deleteProgram(id) {
@@ -1699,9 +1821,31 @@ export function withAgentLedger(replica: Replica, record: (entries: AgentLedgerE
     },
 
     updateWorkout(id, patch) {
+      const before = replica.workoutSession(id);
+      const setsBefore = patch.sets ? replica.workoutSets(id) : [];
       const result = replica.updateWorkout(id, patch);
-      log({ action: 'edited', subject: 'workout', title: 'Workout', taskId: null, recordId: id, note: `Change the workout "${result.session.title}" on ${replica.logicalDayKeyOf(result.session.startedAt)}${patch.sets ? `, replacing its sets with ${result.sets.length}` : ''}` });
+      if (!before) return result;
+      const after = result.session;
+      const minutes = (w: WorkoutSession) => (w.endedAt ? Math.round((Date.parse(w.endedAt) - Date.parse(w.startedAt)) / 60_000) : 0);
+      const sets = patch.sets ? setChanges(replica, setsBefore, result.sets) : null;
+      const changes = [
+        ...(before.title !== after.title ? [`renamed to "${after.title}"`] : []),
+        ...(before.startedAt !== after.startedAt ? [`moved to ${replica.logicalDayKeyOf(after.startedAt)} at ${clockOf(after.startedAt)}`] : []),
+        ...(minutes(before) !== minutes(after) ? [`length from ${minutes(before)} to ${plural(minutes(after), 'minute')}`] : []),
+        ...(sets ? [sets] : []),
+        ...(before.notes !== after.notes ? [after.notes ? 'notes changed' : 'notes cleared'] : []),
+        ...(before.effort !== after.effort ? [`effort from ${before.effort ?? 'none'} to ${after.effort ?? 'none'}`] : []),
+        ...((before.bodyweightKg ?? null) !== (after.bodyweightKg ?? null) ? [`body weight from ${before.bodyweightKg ?? 'none'} to ${after.bodyweightKg ?? 'none'} (kg)`] : []),
+      ];
+      if (changes.length > 0) log({ action: 'edited', subject: 'workout', title: 'Workout', taskId: null, recordId: id, note: `Change the workout "${before.title}" on ${replica.logicalDayKeyOf(before.startedAt)}: ${changes.join('; ')}` });
       return result;
+    },
+
+    // One request over many workouts is one entry with one line, since the
+    // person has to read it and the confirm has to repeat it.
+    replaceWorkoutSets(changes, note) {
+      replica.replaceWorkoutSets(changes, note);
+      if (changes.length > 0) log({ action: 'edited', subject: 'workout', title: 'Workout', taskId: null, recordId: null, count: changes.length, note });
     },
 
     deleteWorkout(id) {

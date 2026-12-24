@@ -4,7 +4,7 @@ const NBSP = ' ';
 
 describe('keepTailTogether', () => {
   it('joins the last two words so a name wraps as a unit', () => {
-    expect(keepTailTogether('Catch up with Helen Song')).toBe(`Catch up with Helen${NBSP}Song`);
+    expect(keepTailTogether('Catch up with Nadia Reed')).toBe(`Catch up with Nadia${NBSP}Reed`);
   });
 
   it('leaves a title of two words or fewer alone', () => {

@@ -94,7 +94,7 @@ export function peopleOn(task: Pick<Task, 'personIds'>): Person[] {
  * task's own, else the one person it names.
  *
  * Generated tasks copy a person's contact details onto themselves, but a task
- * written by hand ("Call @Dr. Kushman about the referral") only links the
+ * written by hand ("Call @Dr. Harwell about the referral") only links the
  * person, so its row had no button. Read at render rather than copied at
  * creation, so it also covers tasks that already exist and follows a number
  * edited on the person afterwards. **Only when the task names exactly one

@@ -1499,15 +1499,16 @@ interface SettingsStore {
 
   /**
    * Symptoms rated on a 0 to 10 slider in the mood check-in instead of a
-   * Mild/Moderate/Severe tap (`pinnedSymptoms.ts`). Kept out of
-   * DEFAULT_SETTINGS for the reason eventRules is: String() can't round-trip
-   * an array.
+   * Mild/Moderate/Severe tap (`pinnedSymptoms.ts`). Synced with the health
+   * record (`HEALTH_SYNC_SETTING_KEYS`). Kept out of DEFAULT_SETTINGS for the
+   * reason eventRules is: String() can't round-trip an array.
    */
   pinnedSymptoms: string[];
 
   /**
    * The start date and note a person gave a symptom as a whole
-   * (`symptomDetails.ts`). Kept out of DEFAULT_SETTINGS for the reason
+   * (`symptomDetails.ts`). Synced with the health record
+   * (`HEALTH_SYNC_SETTING_KEYS`). Kept out of DEFAULT_SETTINGS for the reason
    * eventRules is: String() can't round-trip an array.
    */
   symptomDetails: SymptomDetail[];
