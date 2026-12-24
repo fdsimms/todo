@@ -60,11 +60,10 @@ private func addPendingTaskTitle(_ title: String) {
 // JS — so it only queues the dictated title and opens the app
 // (openAppWhenRun) to finish the job:
 // processPendingAddTasks() in widgetSync.ts drains the queue on launch/
-// foreground and calls the real addTask(). Deliberately silent on arrival —
-// no navigation, no sheet — mirroring handleIncomingUrl's "silent capture"
-// for `dundundun://add?title=…`, which this is the hardware-button
-// equivalent of: the whole point is a task captured without looking at the
-// screen.
+// foreground and calls the real addTask(). Deliberately silent on arrival:
+// no navigation, no sheet, no question, since the whole point is a task
+// captured without looking at the screen. `dundundun://add?title=…` asks first
+// (handleIncomingUrl in deepLinks.ts), because any web page can open a link.
 struct AddTaskIntent: AppIntent {
     static var title: LocalizedStringResource = "Add Task"
     static var description = IntentDescription("Adds a task to dundundun.")

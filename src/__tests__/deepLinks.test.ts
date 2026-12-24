@@ -133,6 +133,7 @@ jest.mock('../navigation/navigationRef', () => ({
   resetToProjects: (...args: unknown[]) => mockResetToProjects(...args),
   openQuickAddFromShortcut: (...args: unknown[]) => mockOpenQuickAdd(...args),
   openQuickAddEventFromShortcut: (...args: unknown[]) => mockOpenQuickAddEvent(...args),
+  runWhenReady: (action: () => void) => action(),
 }));
 
 jest.mock('../navigation/openScreen', () => ({
@@ -272,27 +273,50 @@ describe('parseAddTaskUrl', () => {
 });
 
 describe('handleIncomingUrl', () => {
+  type AlertButton = { text: string; style?: string; onPress?: () => void };
+  const asked = () => mockAlert.mock.calls[0] as [string, string, AlertButton[]];
+  const press = (label: string) => asked()[2].find(b => b.text === label)!.onPress?.();
+
   beforeEach(() => {
     mockAddTask.mockClear();
     mockSuccess.mockClear();
+    mockAlert.mockClear();
   });
 
-  it('adds a task and fires a success haptic for a valid link', () => {
+  it('asks before adding, and adds nothing until the answer', () => {
     expect(handleIncomingUrl('dundundun://add?title=Buy%20milk')).toBe(true);
+    expect(asked().slice(0, 2)).toEqual(['Add this task from a link?', 'Buy milk']);
+    expect(mockAddTask).not.toHaveBeenCalled();
+    expect(mockSuccess).not.toHaveBeenCalled();
+  });
+
+  it('adds the task once the answer is yes', () => {
+    handleIncomingUrl('dundundun://add?title=Buy%20milk');
+    press('Add task');
+    expect(mockAddTask).toHaveBeenCalledTimes(1);
     expect(mockAddTask).toHaveBeenCalledWith({ title: 'Buy milk', notes: undefined });
     expect(mockSuccess).toHaveBeenCalledTimes(1);
   });
 
-  it('passes notes through when present', () => {
+  it('adds nothing when the answer is no, which is the cancel button', () => {
+    handleIncomingUrl('dundundun://add?title=Buy%20milk');
+    expect(asked()[2].find(b => b.text === 'Don’t add')).toMatchObject({ style: 'cancel' });
+    press('Don’t add');
+    expect(mockAddTask).not.toHaveBeenCalled();
+  });
+
+  it('shows the notes it would write, and writes them', () => {
     handleIncomingUrl('dundundun://add?title=Groceries&notes=eggs');
+    expect(asked()[1]).toBe('Groceries\n\nNotes: eggs');
+    press('Add task');
     expect(mockAddTask).toHaveBeenCalledWith({ title: 'Groceries', notes: 'eggs' });
   });
 
-  it('ignores null and non-add urls without adding a task', () => {
+  it('ignores null and non-add urls without asking', () => {
     expect(handleIncomingUrl(null)).toBe(false);
     expect(handleIncomingUrl('dundundun://open')).toBe(false);
+    expect(mockAlert).not.toHaveBeenCalled();
     expect(mockAddTask).not.toHaveBeenCalled();
-    expect(mockSuccess).not.toHaveBeenCalled();
   });
 });
 
@@ -635,8 +659,8 @@ describe('isQuickAddUrl', () => {
     expect(isQuickAddUrl('dundundun://add?notes=orphan')).toBe(true);
   });
 
-  // The two readings of an add link are mutually exclusive: with a title it's
-  // a silent capture, so it must not also pop the composer.
+  // The two readings of an add link are mutually exclusive: with a title it
+  // asks to add that task, so it must not also pop the composer.
   it('rejects an add link that carries a title', () => {
     expect(isQuickAddUrl('dundundun://add?title=Buy%20milk')).toBe(false);
     expect(isQuickAddUrl('dundundun://add?title=Hi&notes=there')).toBe(false);
@@ -1128,7 +1152,7 @@ describe('openInAppUrl', () => {
     expect(mockAddTask).not.toHaveBeenCalled();
   });
 
-  // handleIncomingUrl has already created the task by the time this runs;
+  // handleIncomingUrl is already asking about the task by the time this runs;
   // opening the composer on top of it would be a second, empty capture.
   it('leaves an add link with a title to handleIncomingUrl', () => {
     expect(openInAppUrl('dundundun://add?title=Buy%20milk')).toBe(false);
