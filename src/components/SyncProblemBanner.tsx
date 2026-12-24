@@ -1,7 +1,7 @@
 import React from 'react';
 import { Text, View, StyleSheet } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useColors } from '../theme/ThemeContext';
+import { useBannerInset, useColors } from '../theme/ThemeContext';
 import { font, fontWeight, iconSize, radius, spacing, type Colors } from '../theme';
 import { PressableScale } from './PressableScale';
 import { haptics } from '../utils/haptics';
@@ -22,9 +22,10 @@ interface Props {
 export function SyncProblemBanner({ message, onOpen, onDismiss }: Props) {
   const colors = useColors();
   const styles = makeStyles(colors);
+  const inset = useBannerInset();
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { marginHorizontal: inset }]}>
       <View style={styles.summary}>
         <Ionicons name="warning-outline" size={iconSize.sm} color={colors.warningText} style={styles.icon} />
         <Text style={styles.text} numberOfLines={3}>
@@ -55,8 +56,7 @@ export function SyncProblemBanner({ message, onOpen, onDismiss }: Props) {
 
 const makeStyles = (colors: Colors) => StyleSheet.create({
   container: {
-    backgroundColor: colors.bgSunken,
-    marginHorizontal: spacing.md,
+    backgroundColor: colors.bgSecondary,
     marginTop: spacing.sm,
     marginBottom: spacing.xs,
     paddingVertical: spacing.sm,
@@ -71,7 +71,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   title: { fontWeight: fontWeight.bold },
   actionRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   dismissButton: {
-    backgroundColor: colors.bgSecondary,
+    backgroundColor: colors.bgTertiary,
     paddingHorizontal: spacing.md,
     paddingVertical: 7,
     minHeight: 32,

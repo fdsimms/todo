@@ -61,6 +61,13 @@ never made, and it would outrank the lexicon for ever after.
 
 `Other` can't be renamed or deleted — it's the floor `aisleForName` returning null lands on.
 
+**An aisle's color is worked out, not stored** (`aisleColorOf` in `sectionColor.ts`). The ones the app
+comes with are colored by what they hold and never match the aisle before them; one somebody adds gets
+its color from its name, so renaming an aisle can change it. A picked color would have to be stored under
+the name and follow `renameAisle` and `deleteAisle`. Other, No recipe, No store on record and the sections
+that are only a state (Not at a store, Skipped, In cart) are gray. A store's or a recipe's section takes
+its color from its id (`colorFromKey`).
+
 ## A row leaves only when asked (`hasUserFacts`)
 
 There is one catalog and it is also the shopping list: `onList` says what's on it right now, and a

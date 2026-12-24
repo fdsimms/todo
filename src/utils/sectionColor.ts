@@ -1,4 +1,5 @@
 import type { Category, SectionColor } from '../types';
+import { DEFAULT_AISLES, OTHER_AISLE } from './groceryAisles';
 
 /** Pinned's own heading. */
 export const PINNED_COLOR: SectionColor = 'gold';
@@ -46,7 +47,47 @@ export function categoryColorByName(name: string, categories: readonly Category[
  * straight after Pinned, which is.
  */
 export function projectColorOf(projectId: string): SectionColor {
+  return colorFromKey(projectId, PROJECT_COLORS);
+}
+
+/**
+ * The color of a group with none of its own to store (a store's or a recipe's
+ * section on Groceries), worked out from its id so it never changes.
+ */
+export function colorFromKey(key: string, colors: readonly SectionColor[] = SECTION_COLORS): SectionColor {
   let hash = 0;
-  for (let i = 0; i < projectId.length; i++) hash = (hash * 31 + projectId.charCodeAt(i)) >>> 0;
-  return PROJECT_COLORS[hash % PROJECT_COLORS.length];
+  for (let i = 0; i < key.length; i++) hash = (hash * 31 + key.charCodeAt(i)) >>> 0;
+  return colors[hash % colors.length];
+}
+
+type BuiltInAisle = Exclude<(typeof DEFAULT_AISLES)[number], typeof OTHER_AISLE>;
+
+// By what the aisle holds, and never the same as the aisle before it in the
+// app's own order.
+const AISLE_COLORS: Record<BuiltInAisle, SectionColor> = {
+  Produce: 'green',
+  Bakery: 'gold',
+  Deli: 'rose',
+  'Meat & Seafood': 'coral',
+  'Dairy & Eggs': 'blue',
+  Frozen: 'teal',
+  Pantry: 'purple',
+  'Canned & Jarred': 'coral',
+  Snacks: 'gold',
+  Beverages: 'teal',
+  Breakfast: 'rose',
+  'Baking & Spices': 'green',
+  Household: 'blue',
+  'Personal Care': 'purple',
+};
+
+/**
+ * An aisle's color: chosen for the ones the app comes with, worked out from the
+ * name for one somebody added or renamed. Null for Other, which is where an item
+ * waits to be sorted rather than an aisle, so it is drawn gray.
+ */
+export function aisleColorOf(aisle: string): SectionColor | null {
+  if (aisle === OTHER_AISLE) return null;
+  const builtIn = Object.prototype.hasOwnProperty.call(AISLE_COLORS, aisle);
+  return builtIn ? AISLE_COLORS[aisle as BuiltInAisle] : colorFromKey(aisle);
 }

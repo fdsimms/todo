@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef } from 'react';
 import { Animated, StyleSheet, Text, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useNavigation } from '@react-navigation/native';
-import { useColors } from '../theme/ThemeContext';
+import { useBannerInset, useColors } from '../theme/ThemeContext';
 import { animation, font, fontWeight, iconSize, lineHeight, radius, spacing, type Colors } from '../theme';
 import { PressableScale } from './PressableScale';
 import { useSettingsStore } from '../store/useSettingsStore';
@@ -113,6 +113,7 @@ export function TipCard({
 }) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
+  const inset = useBannerInset();
   const navigation = useNavigation<{ navigate: (screen: string) => void }>();
   const reduceMotion = useReduceMotion();
   const progress = useRef(new Animated.Value(0)).current;
@@ -147,6 +148,7 @@ export function TipCard({
         styles.container,
         seen && styles.containerSeen,
         {
+          marginHorizontal: inset,
           opacity: progress,
           transform: [{ translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [-8, 0] }) }],
         },
@@ -192,7 +194,6 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   container: {
     backgroundColor: colors.accentSubtle,
     gap: spacing.xs,
-    marginHorizontal: spacing.md,
     marginTop: spacing.sm,
     // Both sides, per the design-system note: the element under this one has
     // no top margin of its own to lean on.

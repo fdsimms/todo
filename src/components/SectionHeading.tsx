@@ -8,6 +8,9 @@ import { AnimatedNumber } from './AnimatedNumber';
 import { RotatingChevron } from './RotatingChevron';
 import { SpotlightScrim } from './SpotlightOverlay';
 
+/** A section's color, or gray for one that has none of its own. */
+export type SectionTone = SectionColor | 'gray';
+
 interface Props {
   title: string;
   /**
@@ -15,7 +18,7 @@ interface Props {
    * under it in `SectionCardRow`. Gray for a section with no color of its own.
    * `colors.sections[tone].ink` is the color for anything passed as `right`.
    */
-  tone?: SectionColor | 'gray';
+  tone?: SectionTone;
   /** With `tone`: no rows are showing under it, so the strip is the whole card. */
   alone?: boolean;
   /** What is under it: a number, or "3 of 7". Said after the title, and shown at the far end of its line. */

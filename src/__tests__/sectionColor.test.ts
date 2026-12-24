@@ -1,4 +1,5 @@
-import { PINNED_COLOR, SECTION_COLORS, categoryColorByName, categoryColorOf, isSectionColor, projectColorOf } from '../utils/sectionColor';
+import { PINNED_COLOR, SECTION_COLORS, aisleColorOf, categoryColorByName, categoryColorOf, colorFromKey, isSectionColor, projectColorOf } from '../utils/sectionColor';
+import { DEFAULT_AISLES, OTHER_AISLE } from '../utils/groceryAisles';
 import type { Category } from '../types';
 
 const category = (name: string, sortOrder: number, color: Category['color'] = null) => ({ name, sortOrder, color }) as Category;
@@ -42,6 +43,28 @@ describe('projectColorOf', () => {
     expect(colors).not.toContain(PINNED_COLOR);
     expect(new Set(colors).size).toBe(SECTION_COLORS.length - 1);
   });
+});
+
+describe('aisleColorOf', () => {
+  it('gives every aisle the app comes with a color but Other, which is gray', () => {
+    DEFAULT_AISLES.forEach(aisle => expect(aisleColorOf(aisle) === null).toBe(aisle === OTHER_AISLE));
+    expect(aisleColorOf('Produce')).toBe('green');
+  });
+
+  it('never gives two aisles in a row the same color in the order the app comes with', () => {
+    const colors = DEFAULT_AISLES.map(aisleColorOf);
+    colors.slice(1).forEach((color, i) => expect(color).not.toBe(colors[i]));
+  });
+
+  it('works out an added aisle from its name, the same each time', () => {
+    expect(aisleColorOf('Pet food')).toBe(colorFromKey('Pet food'));
+    ['', 'constructor', 'toString'].forEach(name => expect(isSectionColor(aisleColorOf(name))).toBe(true));
+  });
+});
+
+it('colorFromKey can hand out every color', () => {
+  const colors = Array.from({ length: 200 }, (_, i) => colorFromKey(`shop-${i}`));
+  expect(new Set(colors).size).toBe(SECTION_COLORS.length);
 });
 
 it('isSectionColor turns away anything a database or an agent could hand it', () => {

@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Text, View, StyleSheet, TouchableOpacity } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useTheme } from '../theme/ThemeContext';
+import { useBannerInset, useTheme } from '../theme/ThemeContext';
 import { useBottomBarHeight } from '../hooks/useBottomBarHeight';
 import { FAB_SIZE, useFabBesideBars } from './Fab';
 import { border, font, fontWeight, iconSize, interaction, radius, spacing, type Colors } from '../theme';
@@ -90,6 +90,7 @@ export function FocusBar({ onOpen, floating = false, lifted = false }: Props) {
   const insets = useSafeAreaInsets();
   const barHeight = useBottomBarHeight();
   const styles = useMemo(() => makeStyles(colors), [colors]);
+  const inset = useBannerInset();
 
   const { session, now } = useFocusSession();
   // Only the step's own task, so a write to any other task doesn't re-render
@@ -157,7 +158,7 @@ export function FocusBar({ onOpen, floating = false, lifted = false }: Props) {
 
   return (
     <View
-      style={floating ? [styles.container, styles.floating, shadows.fab, { bottom }, sideInset] : styles.container}
+      style={floating ? [styles.container, styles.floating, shadows.fab, { bottom }, sideInset] : [styles.container, { marginHorizontal: inset }]}
       onLayout={e => setOwnHeight(e.nativeEvent.layout.height)}
     >
       <TouchableOpacity
@@ -215,7 +216,6 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     justifyContent: 'space-between',
     gap: spacing.sm,
     backgroundColor: colors.bgSunken,
-    marginHorizontal: spacing.md,
     marginTop: spacing.md,
     marginBottom: spacing.sm,
     paddingVertical: spacing.sm,
@@ -227,7 +227,6 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     position: 'absolute',
     left: 0,
     right: 0,
-    marginHorizontal: 0,
     marginTop: 0,
     marginBottom: 0,
     borderWidth: border.md,

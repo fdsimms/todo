@@ -112,6 +112,11 @@ const ACTION = interaction.minTouchTarget;
 /** What a title gives up to the chevron after it (`onTitlePress`). */
 const CHEVRON_ROOM = iconSize.lg + spacing.xs;
 
+/** The gold line under the title, as shares of its size: it sits across the letters' feet. */
+const MARK_BOTTOM = 0.17;
+const MARK_HEIGHT = 0.3;
+const MARK_RADIUS = 5;
+
 /** One more fact for `overlineExtra`, set as the others are. A count in it rolls to its new value. */
 export function HeaderFact({ text }: { text: string }) {
   const colors = useColors();
@@ -221,7 +226,7 @@ function Header({ title, subtitle, overline, actions, beforeActions, onTitlePres
     return (
       <View style={styles.compactRow}>
         <View style={styles.titleSlot}>
-          {titleSlot ?? <Text style={[styles.title, styles.titleCompact, brandFace]} numberOfLines={1} accessibilityRole="header">{title}</Text>}
+          {titleSlot ?? <Text style={[styles.title, styles.titleBearing, styles.titleCompact, brandFace]} numberOfLines={1} accessibilityRole="header">{title}</Text>}
         </View>
         {actionButtons}
       </View>
@@ -232,17 +237,25 @@ function Header({ title, subtitle, overline, actions, beforeActions, onTitlePres
   const room = (measured ?? frameWidth - spacing.md * 2 - beside) - (onTitlePress ? CHEVRON_ROOM : 0) - spacing.xs;
   const size = titleSize(title, room);
   const titleText = (
-    <Text
-      style={[styles.title, { fontSize: size, lineHeight: Math.round(size * 1.18), letterSpacing: size * TITLE_TRACKING }, brandFace]}
-      numberOfLines={1}
-      // Already sized to its line, and past any accessibility size to begin with.
-      maxFontSizeMultiplier={textScale.fixed}
-      adjustsFontSizeToFit
-      minimumFontScale={0.8}
-      accessibilityRole={onTitlePress ? undefined : 'header'}
-    >
-      {title}
-    </Text>
+    <View style={[styles.titleBearing, styles.titleWrap]}>
+      {!!colors.headerMark && (
+        <View
+          pointerEvents="none"
+          style={[styles.titleMark, { backgroundColor: colors.headerMark, bottom: size * MARK_BOTTOM, height: size * MARK_HEIGHT }]}
+        />
+      )}
+      <Text
+        style={[styles.title, { fontSize: size, lineHeight: Math.round(size * 1.18), letterSpacing: size * TITLE_TRACKING }, brandFace]}
+        numberOfLines={1}
+        // Already sized to its line, and past any accessibility size to begin with.
+        maxFontSizeMultiplier={textScale.fixed}
+        adjustsFontSizeToFit
+        minimumFontScale={0.8}
+        accessibilityRole={onTitlePress ? undefined : 'header'}
+      >
+        {title}
+      </Text>
+    </View>
   );
 
   const subtitleText = subtitle == null ? null
@@ -309,11 +322,16 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   titleButton: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   title: {
     color: colors.accent, fontWeight: fontWeight.bold, flexShrink: 1,
-    // A capital's own side bearing at this size, so its stem lines up with the
-    // text under it; and room for the last letter, which iOS clips by the
-    // tracking it takes off after it.
-    marginLeft: -2, paddingRight: spacing.xs,
+    // Room for the last letter, which iOS clips by the tracking it takes off after it.
+    paddingRight: spacing.xs,
   },
+  // A capital's own side bearing at this size, so its stem lines up with the text
+  // under it. On the wrap, not the text: there it narrows the wrap by as much, and
+  // the title no longer fits in it.
+  titleBearing: { marginLeft: -2 },
+  // As wide as the title, which is how long the line under it is.
+  titleWrap: { alignSelf: 'flex-start', flexShrink: 1 },
+  titleMark: { position: 'absolute', left: -3, right: -1, borderRadius: MARK_RADIUS },
   titleCompact: { fontSize: font.xxl, lineHeight: lineHeight.xxl, letterSpacing: font.xxl * -0.03 },
   titleChevron: { marginTop: spacing.xsm },
   // Two facts, one at each end. Too long for one line (a large text size), the
