@@ -33,7 +33,7 @@ server needs it.** `mcp/` redeploys on every merge that touches what it runs, so
 store reaches it for free, but a new field, tool or rule does not: `serialize.ts` shows Claude only
 what it lists, `taskFields.ts` and the tool inputs write only what they name, and
 `mcp/src/instructions.ts` is where a changed cross-cutting rule (what the lenses mean, how a day or
-a reschedule works) has to be restated. For a `Task` field, `mcp/src/__tests__/taskFieldCoverage.test.ts`
+a reschedule works) has to be restated, and `mcp/src/areaGuides.ts` where one area's is. For a `Task` field, `mcp/src/__tests__/taskFieldCoverage.test.ts`
 fails until the field is exposed or added to its `NOT_EXPOSED` list, and for a synced setting
 `mcp/src/__tests__/settingsCoverage.test.ts` does the same. For anything else (a feature, a rule, a
 new area) nothing checks, so ask: does Claude need to read it, write it, or know the rule?

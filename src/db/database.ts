@@ -7312,6 +7312,10 @@ export function dbInsertErrorLog(row: ErrorLogRow): void {
   );
 }
 
+export function dbDeleteErrorLogRows(ids: readonly string[]): void {
+  for (const id of ids) db.runSync('DELETE FROM error_log WHERE id = ?', [id]);
+}
+
 /** Drops rows older than the cutoff, then everything past the newest `keep`. */
 export function dbPruneErrorLog(cutoffIso: string, keep: number): void {
   db.runSync('DELETE FROM error_log WHERE at < ?', [cutoffIso]);

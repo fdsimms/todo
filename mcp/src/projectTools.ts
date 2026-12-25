@@ -8,7 +8,7 @@ import type { ProjectPatch, ProjectPlan, ProjectPlanStep, Replica } from './repl
 import { serializeTask, type SerializedTask } from './serialize';
 import { eventNoonIso, type TaskFieldsInput } from './taskFields';
 import { localDateInput } from './timeZone';
-import { awayFields } from './tools';
+import { awayFields, taskContact, type TaskContact } from './tools';
 
 /** A plan step as the tool takes it: task fields, plus a checklist and the earlier steps it waits on. */
 export interface ProjectPlanStepInput extends TaskFieldsInput {
@@ -16,6 +16,8 @@ export interface ProjectPlanStepInput extends TaskFieldsInput {
   subtasks?: string[];
   /** Positions (from 0) of earlier steps in this plan that this one waits on. */
   after?: number[];
+  /** Ids of tasks already in the app that are to wait on this step. */
+  holdsBack?: string[];
   /** Shown only for these answers to an earlier step's question, by position. */
   onlyIfAnswerTo?: { step: number; answers: string[] };
 }
@@ -83,6 +85,8 @@ export interface ProjectTask extends SerializedTask {
   subtasks?: { id: string; title: string; done: boolean }[];
   /** Ids of the tasks still holding it back, when any are. */
   waitsOn?: string[];
+  /** Its link, phone, email and place, as get_task gives them. */
+  contact?: TaskContact;
 }
 
 export interface GetProjectResult {
@@ -153,8 +157,10 @@ function serializeProject(replica: Replica, p: Project): SerializedProjectDetail
 function projectTask(replica: Replica, t: Task, all: Task[]): ProjectTask {
   const subs = all.filter(s => s.parentId === t.id).sort((a, b) => a.sortOrder - b.sortOrder);
   const waits = replica.liveBlockers(t).map(b => b.id);
+  const contact = taskContact(replica, t);
   return {
     ...serializeTask(replica, t),
+    ...(contact ? { contact } : {}),
     ...(subs.length > 0 ? { subtasks: subs.map(s => ({ id: s.id, title: s.title, done: s.completed })) } : {}),
     ...(waits.length > 0 ? { waitsOn: waits } : {}),
   };
@@ -257,14 +263,15 @@ export function createProject(replica: Replica, input: CreateProjectInput): GetP
   return getProject(replica, project.id)!;
 }
 
-function toPlanStep({ subtasks, after, onlyIfAnswerTo, ...fields }: ProjectPlanStepInput): ProjectPlanStep {
-  return { fields, subtasks, waitsOn: after, ...(onlyIfAnswerTo ? { onlyIfAnswerTo } : {}) };
+function toPlanStep({ subtasks, after, holdsBack, onlyIfAnswerTo, ...fields }: ProjectPlanStepInput): ProjectPlanStep {
+  return { fields, subtasks, waitsOn: after, ...(holdsBack ? { holdsBack } : {}), ...(onlyIfAnswerTo ? { onlyIfAnswerTo } : {}) };
 }
 
 /**
  * Steps added to an existing project in one write: the same step shape
- * create_project takes, so `after` counts over this batch and a step's own
- * `waitsOn` names tasks already in the app. Checked in full first, so a bad
+ * create_project takes, so `after` counts over this batch, a step's own
+ * `waitsOn` names tasks already in the app, and `holdsBack` names those that
+ * are to wait on the step. Checked in full first, so a bad
  * step adds nothing.
  */
 export function addProjectSteps(

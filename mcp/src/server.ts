@@ -215,11 +215,6 @@ function confirmTokensFor(replica: Replica): ConfirmTokens {
 }
 
 /**
- * Said on every write tool, after its own description. Short on purpose: the
- * full flow is in the server instructions and in preview_change, and a
- * paragraph repeated on 158 tools was a quarter of the whole tools/list.
- */
-/**
  * The "when it happened" fields of write tools, those that default to now
  * (`happenedAt`). The write guard fills each one the caller left out with the
  * moment of the preview (`pinNow`, confirmWrites.ts), so a confirm given after
@@ -234,7 +229,12 @@ function happenedAt(description: string): z.ZodOptional<z.ZodString> {
   return schema;
 }
 
-const CONFIRM_NOTE = 'Never writes by itself: it returns a preview. Confirm with confirm_change (see the server instructions).';
+/**
+ * Said on every write tool, after its own description. Short on purpose: the
+ * full flow is in the server instructions and in preview_change, and a
+ * paragraph repeated on 158 tools was a quarter of the whole tools/list.
+ */
+const CONFIRM_NOTE = 'Returns a preview: nothing changes until confirm_change.';
 
 /** A tool result's JSON back as a value, or undefined when it is not JSON. */
 function parseToolText(out: { content: { type: string; text?: string }[] }): unknown {
@@ -339,7 +339,7 @@ const LINKS = appLinks(process.env.PUBLIC_URL);
 const LOG_TIMING = !!process.env.MCP_LOG_TIMING;
 
 /** Every tool call's timing, for `recent_timings`. Module scope: the server is rebuilt per request. */
-const timingLog = createTimingLog();
+const timingLog = createTimingLog(undefined, undefined, process.env.TIMINGS_STORE_PATH ?? ':memory:');
 
 /** `result` with a link that opens its subject in the app, when there is one. */
 function withLink<T extends object>(result: T, link: string | undefined): T | (T & { openInApp: string }) {
@@ -660,7 +660,7 @@ export function buildMcpServer(replica: Replica, scope: AuthScope = 'read'): Mcp
 
   server.tool(
     'list_journal_entries',
-    'Journal entries, dreams and notes the person wrote, over a range of days, newest first. kind narrows to one ("journal", "dream" or "note"; a note is loose writing like lyrics or ideas, not about its day). Defaults to the last 7 days. Empty unless the person has turned on Include journal, dreams and notes for the sync server on their phone (its own switch, separate from health logs), so an empty result is not evidence that nothing was written; if they want you to see it, tell them where the switch is. Quote or summarize only what they ask about; never interpret a dream or read meaning into an entry.',
+    'Journal entries, dreams and notes the person wrote, over a range of days, newest first. kind narrows to one ("journal", "dream" or "note"; a note is loose writing like lyrics or ideas, not about its day). Defaults to the last 7 days. Empty unless the person has turned on Include journal, dreams and notes for the sync server on their phone (its own switch, separate from health logs), so an empty result is not evidence that nothing was written; if they want you to see it, tell them where the switch is. Quote or summarize only what they ask about; never interpret a dream or read meaning into an entry. ||words|| is a spoiler they chose to hide: don\'t quote it back unless they ask.',
     {
       ...logRange,
       kind: z.enum(['journal', 'dream', 'note']).optional(),
@@ -812,7 +812,7 @@ export function buildMcpServer(replica: Replica, scope: AuthScope = 'read'): Mcp
 
   server.tool(
     'list_errors',
-    'Unexpected failures the phone recorded (an AI request, an import, or a file or photo pick that failed in a way nobody anticipated), newest first, each with where it was caught, the error name, a trimmed message and the top of its stack. Use it to work out why a feature the person says is not working failed. Read-only. Empty means none were recorded, and a failure the phone only showed as an alert without logging it is not here either, so ask the person for the exact wording of the alert.',
+    'Unexpected failures the phone recorded (an AI request, an import, or a file or photo pick that failed in a way nobody anticipated), newest first, one row per failure with times when it repeated, each with where it was caught, the error name, a trimmed message and the top of its stack. Use it to work out why a feature the person says is not working failed. Read-only. Empty means none were recorded, and a failure the phone only showed as an alert without logging it is not here either, so ask the person for the exact wording of the alert.',
     {
       source: z.string().optional().describe('Only errors caught in one place, e.g. "recipe-component-import".'),
       limit: z.number().int().positive().max(MAX_ERRORS).optional(),
@@ -822,7 +822,7 @@ export function buildMcpServer(replica: Replica, scope: AuthScope = 'read'): Mcp
 
   server.tool(
     'recent_timings',
-    'How long recent tool calls on this server took and where the time went: for each call its total, the wait on the sync before a read, the wait on the push after a write, and the handler itself, plus the average and slowest per tool. Use it when the person says tool calls feel slow, after a few real calls. Covers the time since this server last started. Read-only.',
+    `How long recent tool calls on this server took and where the time went: for each call its total, the wait on the sync before a read, the wait on the push after a write, and the handler itself, plus the average and slowest per tool. Use it when the person says tool calls feel slow. Covers the last ${MAX_TIMINGS} calls, from before a restart too. Read-only.`,
     {
       tool: z.string().optional().describe('Only calls of one tool, e.g. "list_tasks".'),
       limit: z.number().int().positive().max(MAX_TIMINGS).optional(),
@@ -1147,7 +1147,8 @@ export function buildMcpServer(replica: Replica, scope: AuthScope = 'read'): Mcp
       if (details && typeof details === 'object' && 'error' in details) return out;
       const described = describeEffects(effects, replica.dayKeyOf, {
         project: id => replica.projects().find(p => p.id === id)?.title,
-        task: id => replica.taskById(id)?.title,
+        // A task the preview made is gone again by now, so its name comes from the effect that made it.
+        task: id => replica.taskById(id)?.title ?? effects.find(e => e.taskId === id)?.title,
         stack: id => replica.stacks().find(g => g.id === id)?.title,
         savedMeal: id => replica.savedMeals().find(m => m.id === id)?.name,
       });
@@ -1236,7 +1237,7 @@ export function buildMcpServer(replica: Replica, scope: AuthScope = 'read'): Mcp
     // so looking at a change does not ask for the approval the change does.
     server.tool(
       'preview_change',
-      'Shows what a write tool would change, in plain words, without changing anything. Pass the write tool\'s name and the arguments you would give it (no apply). Returns willDo and a confirmToken. Write willDo in your reply to the person (not only in a tool call) and wait for their yes, then call confirm_change with the confirmToken and willDo repeated exactly.',
+      'Shows what a write tool would change, in plain words, without changing anything. Pass the write tool\'s name and the arguments you would give it (no apply). Returns willDo and a confirmToken. Write willDo in your reply to the person (not only in a tool call) and wait for their yes: never call confirm_change straight after this. Then call confirm_change with the confirmToken and willDo repeated exactly.',
       {
         tool: z.string().describe('The name of a write tool, such as update_task or complete_task.'),
         arguments: z.record(z.unknown()).optional().describe('The arguments you would pass that tool.'),
@@ -1313,7 +1314,7 @@ export function buildMcpServer(replica: Replica, scope: AuthScope = 'read'): Mcp
 
   server.tool(
     'get_dundundun_skill',
-    `Step-by-step guides for this app's longer routines. Without a name, lists them. Read the one that fits before you start: meal-plan-to-grocery-list, recipe-import, receipt-to-pantry, food-and-mood-logging. A guide holds the order of the calls and what never to do in that routine; it writes nothing.`,
+    `This app's guides. Without a name, lists them. For an area, what its fields mean and what never to do there: tasks-and-schedules, projects-and-trips, kitchen-and-recipes, workouts, coins-and-rewards, app-help-and-setup. For a routine, the order of the calls: meal-plan-to-grocery-list, recipe-import, receipt-to-pantry, food-and-mood-logging. Read the one that fits before you start; it writes nothing.`,
     { name: z.string().optional() },
     async ({ name }) => {
       if (name === undefined) return { content: [{ type: 'text' as const, text: skillCatalog() }] };
@@ -1401,7 +1402,7 @@ const itemSchema = z.object({
   weatherWait: z.enum(['sunny', 'rainy', 'snowy', 'cold', 'hot']).nullable().optional().describe('Hold the task until the next day with this forecast. Only for a one-off item.'),
   slotIn: z.boolean().nullable().optional().describe('If the day is full: true makes the task wait for a day that is not busy, false keeps its date even in a category set to wait, null follows the category.'),
   pinEachOccurrence: z.boolean().optional(),
-  weatherGear: z.enum(['sunny', 'rainy', 'snowy', 'cold', 'hot']).nullable().optional().describe('The kind of weather this packing item is for (an umbrella is rainy, a warm coat is cold, sunscreen is sunny). When the template is applied, it starts checked if the destination forecast has that weather during the run (rainy counts snow, cold is a high of 45°F or below, hot is 85°F or above), or if the forecast can\'t be checked (setting off, no destination or dates, too far out, or only part of the trip covered). It starts unchecked only when the forecast covers every day and none has that weather. It is used instead of optional for that item, and the apply sheet says on the row why it started that way. Unattended runs always check it. null clears it.'),
+  weatherGear: z.enum(['sunny', 'rainy', 'snowy', 'cold', 'hot']).nullable().optional().describe('The weather this packing item is for (umbrella rainy, coat cold, sunscreen sunny; rainy counts snow, cold is a high of 45°F or below, hot 85°F or above). It starts unchecked only when the destination forecast covers every day of the run and none has that weather; if the forecast can\'t be checked it starts checked. Used instead of optional. Unattended runs always check it. null clears it.'),
   medicationChecklist: z.boolean().optional().describe('When the template runs, add one subtask per medication the person currently takes (their medication log, archived medicines left out) after the item\'s own subtasks. Turn it on for an item like "Medications"; the list is read at run time, never stored.'),
   chain: z.object({
     steps: z.array(z.object({
@@ -1426,9 +1427,9 @@ const itemSchema = z.object({
   subtasks: z.array(z.object({ id: z.string(), title: z.string() })).optional(),
   groupKey: z.string().nullable().optional().describe('The key of a group defined in this plan. null takes the item out of its group.'),
   conditions: z.array(conditionSchema).optional()
-    .describe('Which answers to the run\'s questions tick this item by default. Several values in one entry mean any of them (OR). Entries on different questions must ALL match (AND) by default; set conditionsMatch to "any" to tick the item when any one entry matches. An item with no matching answer stays in the run unticked and can still be ticked by hand; conditions never remove it. An item with conditions ignores its optional flag. A choice question takes values, a number question takes min and/or max (both inclusive), so one item can need both a choice and a number (laundry line: laundry access = No and days min 5). Free-text and people questions cannot be named, and an unanswered question matches nothing.'),
+    .describe('Which answers to the run\'s questions tick this item by default. Values in one entry are alternatives; separate entries must all match, or any one with conditionsMatch "any". A choice question takes values, a number question min and/or max (inclusive); text and people questions can\'t be named, and an unanswered question matches nothing. An item with no match stays in the run unticked. Replaces optional.'),
   conditionsMatch: z.enum(['all', 'any']).optional().describe('How several conditions on this item combine: "all" (the default) needs every one to match, "any" needs just one, so a passport for "flying or international" is one item with two conditions and conditionsMatch "any". Does nothing with fewer than two conditions.'),
-  variants: z.array(variantSchema).optional().describe('A different title and/or notes for particular answers of a choice question, so one item can say "Pack 4 shirts" for one answer and "Pack 8" for another instead of two items. The item\'s own text is used for every other answer. Blanks work in it. With update_template, variants replace the item\'s whole list.'),
+  variants: z.array(variantSchema).optional().describe('A different title and/or notes for particular answers of a choice question ("Pack 4 shirts" or "Pack 8"); any other answer uses the item\'s own text. Blanks work in it. With update_template, replaces the item\'s whole list.'),
   key: z.string().optional().describe('Your own handle for this item, so another item\'s onlyIfAnswer can name it.'),
   deliverableKind: z.enum(DELIVERABLE_KINDS as unknown as [DeliverableKind, ...DeliverableKind[]]).nullable().optional()
     .describe('A question the task asks when completed: text, date, number, yesno or choice.'),
@@ -1458,7 +1459,7 @@ const groupsSchema = z.array(z.object({
   checklist: z.boolean().optional().describe('Run into a project, the section is a checklist.'),
 })).optional();
 const questionsSchema = z.array(z.object({
-  name: z.string().optional().describe('The {blank} this fills. Omit for a people question, which fills none. Item titles, notes, location, subtask titles and chain step titles replace {name} with the answer when the template is applied (case-insensitive; an unanswered blank is dropped). A title can do one sum on it, `{name + 1}`, `{name - 2}`, `{name * 2}` or `{name / 2}`: one operator and a literal number, no parentheses, fractions round up, never below 0. A name that no item mentions is allowed and fills nothing. A name like `days-2` is refused because it reads as a sum.'),
+  name: z.string().optional().describe('The {blank} this fills in item titles, notes, location, subtask titles and chain step titles, ignoring case; an unanswered blank is dropped. Omit for a people question. A title can do one sum on it: `{name + 1}`, `{name - 2}`, `{name * 2}` or `{name / 2}` (a literal number, fractions round up, never below 0), so a name like `days-2` is refused.'),
   key: z.string().optional().describe('For a question with no name (a people question, or a choice that only decides what is ticked): a handle conditions can name it by. get_template returns the question\'s id here; keep it to keep the question.'),
   prompt: z.string(),
   kind: z.enum(QUESTION_KINDS as unknown as [string, ...string[]]),
@@ -1466,9 +1467,9 @@ const questionsSchema = z.array(z.object({
   defaultValue: z.string().optional(),
   fromDates: z.enum(QUESTION_SOURCES as unknown as [string, ...string[]]).optional()
     .describe('A number question can take its answer off the anchor dates. nights is end minus start (the 3rd to the 10th is 7); days counts both end days (8). A typed answer wins over the dates. An item can be conditioned on a number with min/max ("only if days > 5" is min 6).'),
-  multiple: z.boolean().optional().describe('A choice question only: a run may pick several answers. An item with a condition on it is ticked when any picked answer is one of its values, and a variant applies when its answer is among those picked. A title shows the picks joined with ", ". Starts on the first option, and one pick always stays.'),
-  fromOnCall: z.boolean().optional().describe('A choice question with a Yes and a No option, one answer only: on the phone the apply sheet starts it on Yes when the run\'s dates overlap one of the person\'s on-call shifts and on No when they do not, and says so under the question. Items can then be conditioned on it like any other choice (an "On call" answer of Yes ticks the work laptop). Over MCP there is no calendar, so a run starts on the first option unless it passes an answer.'),
-  showForecast: z.boolean().optional().describe('A choice question only: the apply sheet states the destination forecast for the run\'s dates under this question ("Paris, 48 to 66°F, rain on 2 of 7 days"), to help whoever answers it. It only states; it never answers the question or ticks anything. Needs a destination and dates, and the Destination forecast setting on.'),
+  multiple: z.boolean().optional().describe('A choice question only: a run may pick several answers, and a condition or variant applies when any picked one matches. A title shows them joined with ", ". Starts on the first option, and one pick always stays.'),
+  fromOnCall: z.boolean().optional().describe('A choice question with a Yes and a No option, one answer only: on the phone it starts on Yes when the run\'s dates overlap an on-call shift. Over MCP there is no calendar, so a run starts on the first option unless it passes an answer.'),
+  showForecast: z.boolean().optional().describe('A choice question only: the apply sheet shows the destination forecast for the run\'s dates under it. It never answers the question or ticks anything. Needs a destination, dates and the Destination forecast setting.'),
 })).optional();
 const scheduleSchema = z.object({
   frequency: z.enum(SCHEDULE_FREQUENCIES as unknown as [string, ...string[]]),
@@ -1789,7 +1790,7 @@ function registerWriteTools(
 
   server.tool(
     'update_task',
-    'Edit a task. Only the fields you name change; null clears one that can be empty, and repeat, chain, target, timed, rotation, healthTarget, supply, window and followUp each replace that whole part. Uses the same rules as editing in the app: changing the repeat re-anchors the schedule, and on a task with several dates the content edit also applies to its later dates (the result says how many). A deadline written to a task whose deadline is worked out from its date (deadlineRule on get_task) replaces that rule with the fixed date, and the result says so. A target on a task that follows the food log\'s water goal (followsWaterTarget) is refused, since the app sets that count each day. Completed and archived tasks are refused. To move one occurrence of a repeating task, use defer_task instead of dueDate.',
+    'Edit a task. Only the fields you name change; null clears one that can be empty, and repeat, chain, target, timed, rotation, healthTarget, supply, window and followUp each replace that whole part. Uses the same rules as editing in the app: changing the repeat re-anchors the schedule, and on a task with several dates the content edit also applies to its later dates (the result says how many). A deadline written to a task whose deadline is worked out from its date (deadlineRule on get_task) replaces that rule with the fixed date, and the result says so. A target on a task that follows the food log\'s water goal (followsWaterTarget) is refused, since the app sets that count each day. Completed and archived tasks are refused. A checklist item is a task of its own: pass its id, from get_task\'s subtasks. To move one occurrence of a repeating task, use defer_task instead of dueDate.',
     {
       id: z.string().min(1),
       title: z.string().optional(),
@@ -2022,7 +2023,7 @@ function registerWriteTools(
 
   server.tool(
     'log_recipe',
-    'Log a helping of one of the person\'s saved recipes, with the figures worked out from the recipe as it is now, as logging a dish in the app does. Give grams for what is on the plate (their weighed portion minus the bowl, from list_cookware), measured against the dish\'s cooked weight, or servings for how many helpings. Use this rather than log_food whenever the food is a recipe they have saved (list_recipes has the id; list_food_log with a query shows whether they have logged it before): its nutrition is the recipe\'s own, not your estimate. The entry is marked as estimated and keeps its link to the recipe, so refresh_dish_entry can work it out again later. Refused, with the reason, when the recipe has no cooked weight (for grams), an either/or pair nobody has answered, or too few ingredients with known nutrition; log_food with an estimate is the fallback. For a recipe they have saved, use log_recipe instead: its figures come from the recipe, not from an estimate. For a food already in the log at another amount, duplicate_food_entry. Preview with preview_change first (see the server instructions).',
+    'Log a helping of one of the person\'s saved recipes, with the figures worked out from the recipe as it is now, as logging a dish in the app does. Give grams for what is on the plate (their weighed portion minus the bowl, from list_cookware), measured against the dish\'s cooked weight, or servings for how many helpings. Use this rather than log_food whenever the food is a recipe they have saved (list_recipes has the id; list_food_log with a query shows whether they have logged it before): its nutrition is the recipe\'s own, not your estimate. The entry is marked as estimated and keeps its link to the recipe, so refresh_dish_entry can work it out again later. Refused, with the reason, when the recipe has no cooked weight (for grams), an either/or pair nobody has answered, or too few ingredients with known nutrition; log_food with an estimate is the fallback. For a food already in the log at another amount, duplicate_food_entry.',
     {
       recipeId: z.string().min(1),
       grams: z.number().positive().optional().describe('The weight of the helping on the plate, bowl already subtracted. Give this or servings.'),
@@ -2468,7 +2469,7 @@ function registerWriteTools(
 
   server.tool(
     'add_milestone',
-    'Mark the day something changed in the person\'s life ("Started sertraline", "New job", "Moved house"), for the mood log to read mood before and after it. Only what they tell you, in their words; the date defaults to today. Record a start and a later stop as two milestones.',
+    'Mark the day something changed in the person\'s life ("Started sertraline", "New job", "Moved house"), for the mood log to read mood before and after it. Only what they tell you, in their words; the date defaults to today. Record a start and a later stop as two milestones, and never say one caused a change in mood.',
     {
       label: z.string().min(1).max(200).describe('What changed, in a few words.'),
       date: dayKey.optional().describe('The day it happened, YYYY-MM-DD. Default today.'),
@@ -2971,7 +2972,7 @@ function registerWriteTools(
 
   server.tool(
     'complete_task',
-    "Complete a task. A recurring one spawns its next occurrence, a chain advances one step, and a dated series lays out its next set, so the result says what was created rather than only that the row is done. A task that asks a question on completion is refused unless deliverableValue is given, including explicitly null to complete it without an answer. A task that names a saved meal logs it; spawned says when it could not.",
+    "Complete a task. A recurring one spawns its next occurrence, a chain advances one step, and a dated series lays out its next set, so the result says what was created rather than only that the row is done. A task that asks a question on completion is refused unless deliverableValue is given, including explicitly null to complete it without an answer. Check get_task's onCompletion first and tell the person what else completing it writes (a medication, Health or meal entry). A task that names a saved meal logs it; spawned says when it could not.",
     {
       id: z.string().min(1),
       deliverableValue: z.string().nullable().optional()
@@ -3043,7 +3044,7 @@ function registerWriteTools(
 
   server.tool(
     'defer_task',
-    'Move a task to a date, or clear its date with null. Pushing a recurring task out hides it until then without moving the schedule the rest of its occurrences come from; pulling one forward moves its date. The result is the whole task, since which field changed depends on which of those happened.',
+    'Move a task to a date, or clear its date with null. Pushing a recurring task out hides it until then without moving the schedule the rest of its occurrences come from; pulling one forward moves its date. The result is the whole task, since which field changed depends on which of those happened. Leave one with weatherWait or slotIn to the phone, which moves it itself (change that field with update_task instead), and tell the person first when get_task shows a penalty or a bounty: moving it can cost them.',
     {
       id: z.string().min(1),
       date: z.string().nullable().describe('ISO date-time, or null to leave the task with no date.'),
@@ -3639,7 +3640,7 @@ function registerWriteTools(
 
   server.tool(
     'save_grocery_box',
-    "Add, edit or delete a variant of a grocery item: one brand and variant pair, such as Miss Vickie's + spicy ketchup, which carries its own barcode and nutrition panel. Omit boxId to add one (needs a brand or a variant name; the first variant becomes the preferred one). Pass boxId (the variant's id from get_grocery_item) to edit it, or delete: true to remove it, which also clears it as a preference and from stores' claims. A frozen portion is not editable here (update_pantry_box).",
+    "Add, edit or delete a variant of a grocery item: one brand and variant pair, such as Miss Vickie's + spicy ketchup, which carries its own barcode and nutrition panel. Omit boxId to add one (needs a brand or a variant name; the first variant becomes the preferred one). Pass boxId (the variant's id from get_grocery_item) to edit it, or delete: true to remove it, which also clears it as a preference and from stores' claims. Rate one only when the person says they have tried it: buying is not liking. A frozen portion is not editable here (update_pantry_box).",
     {
       id: z.string().optional(),
       name: z.string().optional().describe('The item by name, when you have no id.'),
@@ -4027,6 +4028,8 @@ function registerWriteTools(
     subtasks: z.array(z.string()).optional().describe('A checklist under this step.'),
     after: z.array(z.number().int().min(0)).optional()
       .describe('Positions (from 0) of earlier steps in this plan that must be done first. The step stays hidden until they are.'),
+    holdsBack: z.array(z.string()).optional()
+      .describe('Ids of tasks already in the app that must wait for this step, added to what they already wait on. For a step that goes ahead of one that is already there.'),
     onlyIfAnswerTo: z.object({
       step: z.number().int().min(0).describe('Position (from 0) of an earlier step in this plan that asks a Yes/No or pick-one question.'),
       answers: z.array(z.string()).min(1),
@@ -4062,7 +4065,7 @@ function registerWriteTools(
 
   server.tool(
     'add_project_steps',
-    'Add several steps to a project that already exists, in one go: each a task, with its checklist and what it waits on. "after" names earlier steps in this same batch by position; "waitsOn" names tasks already in the app by id. Everything is checked first and written together, so a problem adds nothing and lists every issue. ' + ADVANCED_TASK_FIELDS_NOTE + ' The result is the project as get_project shows it, plus the ids of the steps added (archive_task takes any of them back).',
+    'Add several steps to a project that already exists, in one go: each a task, with its checklist and what it waits on. "after" names earlier steps in this same batch by position; "waitsOn" names tasks already in the app by id, and "holdsBack" names those that must wait for the new step. Everything is checked first and written together, so a problem adds nothing and lists every issue. ' + ADVANCED_TASK_FIELDS_NOTE + ' The result is the project as get_project shows it, plus the ids of the steps added (archive_task takes any of them back).',
     {
       projectId: z.string().min(1),
       steps: z.array(planStep).min(1),
@@ -4675,7 +4678,7 @@ function registerWriteTools(
 
   server.tool(
     'set_meal_cooked',
-    'Mark a planned meal cooked, as its checkbox on the plan does: it counts toward the recipe\'s cooking history, marks the packages it was made from opened (only ones the app already thinks the person has), and completes the meal\'s task on Today. cooked: false takes the mark back and reopens that task; the recipe\'s count and the opened packages stay. The phone\'s questions after a cooking (what got used up, whether there are leftovers) are not asked from here, so ask the person yourself if it matters.',
+    'Mark a planned meal cooked, as its checkbox on the plan does: it counts toward the recipe\'s cooking history, marks the packages it was made from opened (only ones the app already thinks the person has), and completes the meal\'s task on Today. cooked: false takes the mark back and reopens that task; the recipe\'s count and the opened packages stay. The phone\'s questions after a cooking (what got used up, whether there are leftovers) are not asked from here, so ask the person yourself if it matters. When the result says unanswered, the meal has an either/or pair: ask which they used, and record it with update_meal\'s picks.',
     { id: z.string().min(1), cooked: z.boolean() },
     async ({ id, cooked }) => {
       try {
@@ -4976,7 +4979,7 @@ function registerWriteTools(
 
   server.tool(
     'save_routine',
-    'Create a workout routine (no id) or change one (id from list_workouts). A routine is a plan: a name and its exercises in order, each with its planned sets (kind, a rep range, an optional target weight in kg), its rest in seconds, whether it is a superset with the exercise before it, whether it warms up with a ramp, and the progression scheme the person chose. A progression is how workout mode proposes the next load (next_workout reads the proposal); it is a suggestion the person accepts on the phone and nothing applies it unasked. Exercise ids come from list_exercises. exercises replaces the whole list when given; fields left out stay. To put a routine on the schedule, create or update a task with workoutRoutineId.',
+    'Create a workout routine (no id) or change one (id from list_workouts). A routine is a plan: a name and its exercises in order, each with its planned sets (kind, a rep range, an optional target weight in kg, for one dumbbell), its rest in seconds, whether it is a superset with the exercise before it, whether it warms up with a ramp, and the progression scheme the person chose. A progression is how workout mode proposes the next load (next_workout reads the proposal); it is a suggestion the person accepts on the phone and nothing applies it unasked. Exercise ids come from list_exercises. exercises replaces the whole list when given; fields left out stay. To put a routine on the schedule, create or update a task with workoutRoutineId.',
     {
       id: z.string().min(1).optional().describe('A routine id from list_workouts, to change it. Leave out to create one.'),
       name: z.string().min(1).max(80).optional().describe('Required to create one.'),
@@ -5181,7 +5184,7 @@ function registerWriteTools(
 
   server.tool(
     'log_workout',
-    'Record a workout the person did and told you about, after the fact: when it started, how long it took if they said, and each exercise with the sets they did (weights in kg; convert pounds). Log only what they described. Never fill in sets, weights or reps they did not give, never log a workout that has not happened, and never log one to stand for a task being done. It does not complete any task: if the workout was a scheduled one, complete_task does that separately, and only if they ask. A workout in progress on the phone is the phone\'s; this never starts or finishes one. Workout history syncs to the phone only with Include health logs on. If the person\'s phone saves workouts to Apple Health, it writes this one there on its next foreground, as long as it ended in the last week. One logged with no duration waits for one: a duration added later with update_workout, within that week, gets it written. A workout already starting in the same minute is refused with its id, so a retried call never logs it twice.',
+    'Record a workout the person did and told you about, after the fact: when it started, how long it took if they said, and each exercise with the sets they did (weights in kg; convert pounds, and a dumbbell weight is one dumbbell\'s, so halve a pair total). Log only what they described. Never fill in sets, weights or reps they did not give, never log a workout that has not happened, and never log one to stand for a task being done. It does not complete any task: if the workout was a scheduled one, complete_task does that separately, and only if they ask. A workout in progress on the phone is the phone\'s; this never starts or finishes one. Workout history syncs to the phone only with Include health logs on. If the person\'s phone saves workouts to Apple Health, it writes this one there on its next foreground, as long as it ended in the last week. One logged with no duration waits for one: a duration added later with update_workout, within that week, gets it written. A workout already starting in the same minute is refused with its id, so a retried call never logs it twice.',
     {
       title: z.string().min(1).max(80).optional().describe('Default the routine\'s name, or "Workout".'),
       routineId: z.string().min(1).nullable().optional().describe('The routine it followed, from list_workouts.'),

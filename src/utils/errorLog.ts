@@ -1,5 +1,6 @@
 import { subDays } from 'date-fns/subDays';
-import { dbInsertErrorLog, dbPruneErrorLog, type ErrorLogRow } from '../db/database';
+import { dbDeleteErrorLogRows, dbGetErrorLog, dbInsertErrorLog, dbPruneErrorLog, type ErrorLogRow } from '../db/database';
+import { errorKey } from './errorKey';
 import { generateId } from './id';
 import { isDemoModeActive } from './demoState';
 
@@ -19,6 +20,8 @@ import { isDemoModeActive } from './demoState';
  */
 export const ERROR_LOG_MAX_ROWS = 100;
 export const ERROR_LOG_MAX_DAYS = 30;
+/** How many of one failure are kept, so one that repeats at every launch can't push every other out of the log. */
+export const ERROR_LOG_MAX_REPEATS = 10;
 const MESSAGE_MAX = 300;
 const STACK_MAX = 800;
 const STACK_LINES = 6;
@@ -55,7 +58,10 @@ export function logError(source: string, error: unknown): void {
   if (isDemoModeActive()) return;
   try {
     const now = new Date();
-    dbInsertErrorLog(buildErrorEntry(source, error, now));
+    const entry = buildErrorEntry(source, error, now);
+    dbInsertErrorLog(entry);
+    const key = errorKey(entry);
+    dbDeleteErrorLogRows(dbGetErrorLog().filter(row => errorKey(row) === key).slice(ERROR_LOG_MAX_REPEATS).map(row => row.id));
     dbPruneErrorLog(subDays(now, ERROR_LOG_MAX_DAYS).toISOString(), ERROR_LOG_MAX_ROWS);
   } catch {
     // Nothing more can usefully be done with a failure to log a failure.

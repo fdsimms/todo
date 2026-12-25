@@ -53,6 +53,16 @@ describe('getProject', () => {
     task({ id: 'o', title: 'Elsewhere', projectId: 'p2' }),
   ];
 
+  it('gives a step its link and phone as get_task does, and nothing when it has none', () => {
+    const steps = [
+      task({ id: 'a', title: 'Call the shop', linkUrl: 'https://example.com/paint', phoneNumber: '555-0100' }),
+      task({ id: 'b', title: 'Buy paint', sortOrder: 1 }),
+    ];
+    const { open } = getProject(stub(steps, { savedLinks: () => [] }), 'p1')!;
+    expect(open[0].contact).toMatchObject({ link: 'https://example.com/paint', phone: '555-0100' });
+    expect(open[1]).not.toHaveProperty('contact');
+  });
+
   it('lists open steps in order with their checklist and blockers, and the recently done', () => {
     const result = getProject(stub(tasks), 'p1')!;
     expect(result.project).toMatchObject({ id: 'p1', done: 1, total: 3 });

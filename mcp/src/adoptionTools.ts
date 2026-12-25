@@ -30,7 +30,7 @@
  * ships such a feature adds its check and sets `since` (see CLAUDE.md).
  *
  * Suggestions, not verdicts: the result never says the person is doing it
- * wrong, and the server instructions tell the agent the same.
+ * wrong, and the app-help-and-setup guide tells the agent the same.
  */
 import { hasChoices } from '../../src/utils/savedMealChoice';
 import { likelyRoutineCopies } from '../../src/utils/routineVersions';
