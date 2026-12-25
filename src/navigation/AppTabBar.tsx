@@ -9,7 +9,7 @@ import { openBarQuickAdd, warmBarQuickAdd } from '../components/BarQuickAdd';
 import { Fab, FAB_BAR_DROP, FAB_DOCK_WIDTH } from '../components/Fab';
 import { useBulkBarPresenceStore } from '../store/useBulkBarPresenceStore';
 import { useFabDockStore } from '../store/useFabDockStore';
-import { useSettingsStore, type FabHand } from '../store/useSettingsStore';
+import type { FabHand } from '../store/useSettingsStore';
 
 /**
  * The navigator's own bar, short of the end the add button sits in.

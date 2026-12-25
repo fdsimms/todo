@@ -333,19 +333,6 @@ export function MedicationScreen() {
     offers.forEach(offer => dismissMilestoneOffer(offer.name));
   };
 
-  // A section that lists doses carries its own way to record one.
-  const recordAction = (tone: 'gold' | 'gray') => (
-    <HoverTouchable
-      onPress={() => { haptics.tap(); openNew(); }}
-      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-      activeOpacity={interaction.activeOpacity}
-      accessibilityRole="button"
-      accessibilityLabel="Record a dose"
-    >
-      <Ionicons name="add-circle" size={iconSize.lg} color={colors.sections[tone].ink} />
-    </HoverTouchable>
-  );
-
   const header = (
     <>
       <ScreenHeader
@@ -433,7 +420,6 @@ export function MedicationScreen() {
             title="Today"
             tone="gold"
             count={dueCount.total > 0 ? `${dueCount.done} of ${dueCount.total}` : undefined}
-            right={recordAction('gold')}
             lineInset={spacing.md + CHECK_SIZE + spacing.smd}
           >
               {takenToday.map(log => {
@@ -616,7 +602,7 @@ export function MedicationScreen() {
         )}
 
         {recent.length > 0 && (
-          <CardSection title="Recent" right={recordAction('gray')}>
+          <CardSection title="Recent">
               {recent.map(log => (
                 <TouchableOpacity
                   key={log.id}
