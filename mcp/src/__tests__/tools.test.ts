@@ -342,6 +342,7 @@ function stubReplica(over: Partial<Replica> = {}): Replica {
     }) as unknown as ReturnType<Replica['lib']>,
     allMoodLogs: () => [],
     screenTimeDays: () => [],
+    unloggedFoodDays: () => [],
     milestones: () => [],
     cookware: () => [],
     addCookware: () => { throw new Error('not stubbed'); },
@@ -407,6 +408,7 @@ function stubReplica(over: Partial<Replica> = {}): Replica {
     createRecipe: () => { throw new Error('not stubbed'); },
     logFood: () => { throw new Error('not stubbed'); },
     logWater: () => { throw new Error('not stubbed'); },
+    setFoodDayUnlogged: () => { throw new Error('not stubbed'); },
     logMood: () => { throw new Error('not stubbed'); },
     logMedication: () => { throw new Error('not stubbed'); },
     ruleLists: () => ({ title: [], weather: [], event: [], health: [], screenTime: [], blockOffer: [] }),
@@ -934,6 +936,11 @@ describe('listFoodLog', () => {
       recipeId: null,
       ...over,
     }) as FoodLogEntry;
+
+  it('names the days in the range marked as not fully logged', () => {
+    const replica = stubReplica({ unloggedFoodDays: () => ['2000-01-01', '2026-08-01'] });
+    expect(listFoodLog(replica, { from: '2026-08-01', to: '2026-08-02' }).notFullyLogged).toEqual(['2026-08-01']);
+  });
 
   it('reports the range it actually read, alongside the entries', () => {
     const result = listFoodLog(

@@ -1343,6 +1343,8 @@ export interface Replica {
    * time there.
    */
   screenTimeDays(): { dayKey: string; minutes: number }[];
+  /** Days marked on the phone as not fully logged. */
+  unloggedFoodDays(): string[];
   milestones(): Milestone[];
   /** Every copy flag, newest first. TEMPORARY dev tooling, see `CopyFlag`. */
   copyFlags(): CopyFlag[];
@@ -1614,6 +1616,8 @@ export interface Replica {
    * exactly as they sum two rows left by a sync. Never a Health write itself.
    */
   logWater(input: WaterInput): WaterLogOutcome;
+  /** Marks a day as not fully logged, or counts it again. False when it already was so. */
+  setFoodDayUnlogged(dayKey: string, unlogged: boolean): boolean;
   /** A mood check-in through the mood store, symptoms and tags in the spellings already in the log. */
   logMood(input: MoodInput): MoodLog;
   /** A dose through the medication store, the name in the spelling already in the log. */
@@ -5118,6 +5122,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
     },
     allMoodLogs: () => db.dbGetAllMoodLogs(),
     screenTimeDays: () => db.dbGetScreenTimeDays(),
+    unloggedFoodDays: () => db.dbGetUnloggedDays(),
     milestones: () => db.dbGetAllMilestones(),
     copyFlags: () => db.dbGetAllCopyFlags(),
     resolveCopyFlag(id: string, resolution: string): CopyFlag {
@@ -5944,6 +5949,12 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
       db.dbInsertFoodLogEntry(flagged);
       moveWaterTargets(flagged.dayKey, waterOf(flagged));
       return flagged;
+    },
+
+    setFoodDayUnlogged(dayKey: string, unlogged: boolean): boolean {
+      if (db.dbGetUnloggedDays().includes(dayKey) === unlogged) return false;
+      db.dbSetDayUnlogged(dayKey, unlogged);
+      return true;
     },
 
     logWater(input: WaterInput): WaterLogOutcome {

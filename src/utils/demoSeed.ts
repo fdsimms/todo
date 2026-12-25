@@ -3278,6 +3278,11 @@ function seedFoodLog(today: Date): void {
     at: new Date(),
     context: [],
   });
+  // One past day marked as not fully logged, so the card and its effect on the
+  // averages can be seen.
+  const unlogged = new Date(today);
+  unlogged.setDate(unlogged.getDate() - 13);
+  useFoodLogStore.getState().setDayUnlogged(dayKeyOf(unlogged), true);
 }
 
 // ---------------------------------------------------------------------------

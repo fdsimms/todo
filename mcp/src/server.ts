@@ -117,7 +117,7 @@ import { deleteRule, listAutomations, saveRule, setAutomation, RULE_TYPES } from
 import { createCategory, deleteCategory, updateCategory } from './categoryTools';
 import { REORDER_KINDS, reorder } from './reorderTools';
 import { cancelCalendarRequest, changeCalendarEvent, listCalendarRequests, proposeAlarm, proposeTaskDeviceAction, requestCalendarEvent, WEEKDAYS } from './calendarTools';
-import { ESTIMATE_KEY_LIST, NUTRIENT_KEY_LIST, atFrom, pastAtFrom, deleteSavedMeal, duplicateFoodEntry, listSavedMeals, logRecipe, logSavedMeal, moveFoodEntry, saveMeal, saveMealFromEntries, setNutritionTargets, renameMedication, renameMoodTag, setMedicationArchived, addMedication, removeMedication, setMedicationProfile, setMedicationLimit, setMedicationSupply, logFood, logMedication, setSupplementNutrients, logMood, setSymptomDetails, logWater, updateRecipe, patchRecipe, deleteRecipe, updateFoodEntry, refreshDishEntry, deleteFoodEntry, updateMoodLog, deleteMoodLog, updateMedicationLog, deleteMedicationLog, saveRecipe } from './logTools';
+import { markFoodDay, ESTIMATE_KEY_LIST, NUTRIENT_KEY_LIST, atFrom, pastAtFrom, deleteSavedMeal, duplicateFoodEntry, listSavedMeals, logRecipe, logSavedMeal, moveFoodEntry, saveMeal, saveMealFromEntries, setNutritionTargets, renameMedication, renameMoodTag, setMedicationArchived, addMedication, removeMedication, setMedicationProfile, setMedicationLimit, setMedicationSupply, logFood, logMedication, setSupplementNutrients, logMood, setSymptomDetails, logWater, updateRecipe, patchRecipe, deleteRecipe, updateFoodEntry, refreshDishEntry, deleteFoodEntry, updateMoodLog, deleteMoodLog, updateMedicationLog, deleteMedicationLog, saveRecipe } from './logTools';
 import { listErrors, MAX_ERRORS } from './errorTools';
 import { storageReport } from './storageTools';
 import { DEFAULT_PATTERN_DAYS, focusHistory, habitPatterns, moodInsights } from './patternTools';
@@ -641,7 +641,7 @@ export function buildMcpServer(replica: Replica, scope: AuthScope = 'read'): Mcp
 
   server.tool(
     'list_food_log',
-    'Logged food over a range of days, with summed nutrients and, in produce, an estimate of vegetable and fruit servings per day: 80 g servings, beans count once a day, rounded to the nearest half. It is read from food names and weights, so a food not named as produce counts as none, and unmeasured is how many entries that day hold produce that could not be weighed and is not counted (the weighed parts of an estimated meal still count). Say it is an estimate, and say when unmeasured is above zero. A nutrient nobody logged is absent rather than zero. Each entry carries its own figures as amounts (a nutrient it did not state is absent), so a surprising total can be traced to the entry behind it, and inAppleHealth: true when it was written to Apple Health, which refresh_dish_entry, update_food_entry and delete_food_entry refuse and only the phone can change. An entry the person described and the app estimated may carry a breakdown, the same estimate split across what it named (for example the beer and the pretzel); it adds up to the entry\'s own figures, so do not add it to the totals again. Defaults to the last 7 days; a long range is large, so pass query to look for one food, or byMeal for what was eaten at each meal, instead of reading it all. Empty unless the person has turned on Include health logs for the sync server on their phone, so an empty result is not evidence that nothing was logged.',
+    'Logged food over a range of days, with summed nutrients and, in produce, an estimate of vegetable and fruit servings per day: 80 g servings, beans count once a day, rounded to the nearest half. It is read from food names and weights, so a food not named as produce counts as none, and unmeasured is how many entries that day hold produce that could not be weighed and is not counted (the weighed parts of an estimated meal still count). Say it is an estimate, and say when unmeasured is above zero. A nutrient nobody logged is absent rather than zero. Each entry carries its own figures as amounts (a nutrient it did not state is absent), so a surprising total can be traced to the entry behind it, and inAppleHealth: true when it was written to Apple Health, which refresh_dish_entry, update_food_entry and delete_food_entry refuse and only the phone can change. An entry the person described and the app estimated may carry a breakdown, the same estimate split across what it named (for example the beer and the pretzel); it adds up to the entry\'s own figures, so do not add it to the totals again. notFullyLogged lists days in the range the person marked as not fully logged on their phone: what is there was eaten, but not all of what was, so leave those days out of any average or comparison. Defaults to the last 7 days; a long range is large, so pass query to look for one food, or byMeal for what was eaten at each meal, instead of reading it all. Empty unless the person has turned on Include health logs for the sync server on their phone, so an empty result is not evidence that nothing was logged.',
     {
       ...logRange,
       query: z.string().min(1).optional().describe('Only entries whose name contains every word of this ("baked beans"). Use it to find an entry to copy or correct without reading the whole range; the totals then cover only the matches.'),
@@ -2152,6 +2152,22 @@ function registerWriteTools(
         return json(await withWrite(() => setNutritionTargets(replica, targets)));
       } catch (e) {
         return json({ error: e instanceof Error ? e.message : 'Could not set those targets.' });
+      }
+    }
+  );
+
+  server.tool(
+    'mark_food_day',
+    'Mark a day of the food log as not fully logged ("I didn\'t log dinner yesterday"), which the app calls "Didn\'t log everything", or count it again with fullyLogged: true. A marked day keeps its entries and is left out of nutrition averages and comparisons. Use it only when the person says they left something out or that a marked day is complete; never guess it from low totals. If they say what they ate, offer log_food instead.',
+    {
+      day: z.string().describe('The day, YYYY-MM-DD, in their time zone.'),
+      fullyLogged: z.boolean().describe('false: something eaten that day is missing from the log. true: count the day again.'),
+    },
+    async input => {
+      try {
+        return json(await withWrite(() => markFoodDay(replica, input)));
+      } catch (e) {
+        return json({ error: e instanceof Error ? e.message : 'Could not mark that day.' });
       }
     }
   );

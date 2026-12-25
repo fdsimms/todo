@@ -215,6 +215,20 @@ export function logFood(replica: Replica, input: LogFoodInput): LogFoodResult {
 }
 
 // ---------------------------------------------------------------------------
+// mark_food_day
+
+/** The app's "Didn't log everything", for one day of the food log. */
+export function markFoodDay(replica: Replica, input: { day: string; fullyLogged: boolean }): { day: string; fullyLogged: boolean; note: string } {
+  const at = atFrom(input.day);
+  if (!at || !/^\d{4}-\d{2}-\d{2}$/.test(input.day)) throw new Error('Give the day as YYYY-MM-DD.');
+  if (input.day > replica.todayKey()) throw new Error(`"${input.day}" is in the future. Only a day that has happened can be marked.`);
+  const changed = replica.setFoodDayUnlogged(input.day, !input.fullyLogged);
+  const now = input.fullyLogged
+    ? 'The day counts in averages again, if it has food in at least two meals.'
+    : 'The day is left out of nutrition averages. What is logged on it stays.';
+  return { day: input.day, fullyLogged: input.fullyLogged, note: changed ? now : `No change: the day was already marked that way. ${now}` };
+}
+
 // log_water
 // ---------------------------------------------------------------------------
 

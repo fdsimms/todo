@@ -101,6 +101,7 @@ import { mealTypeColorOf } from '../utils/sectionColor';
 import { HubPills } from '../components/HubPills';
 import { TipHost } from '../components/TipHost';
 import { InlineAction } from '../components/InlineAction';
+import { UnloggedDayCard } from '../components/UnloggedDayCard';
 import { ScreenHeader, type ScreenHeaderAction } from '../components/ScreenHeader';
 import { ScreenSettingsSheet } from '../components/ScreenSettingsSheet';
 import { useScreenSettings, withScreenSettings } from '../hooks/useScreenSettings';
@@ -423,6 +424,9 @@ export function FoodLogScreen() {
 
   const todayKey = dayKeyOf(getCurrentDayStart());
   const isToday = dayKey === todayKey;
+  const dayUnlogged = useFoodLogStore(s => s.unloggedDays.has(dayKey));
+  const setDayUnlogged = useFoodLogStore(s => s.setDayUnlogged);
+  const dayHasEntries = useFoodLogStore(s => s.entries.some(e => e.dayKey === dayKey));
   const dayDate = dayKeyToDate(dayKey);
   // The instant a new entry is stamped with. Today logs at the real moment;
   // another day logs at midday — see `logInstantFor`, which the after-meal
@@ -1197,10 +1201,18 @@ export function FoodLogScreen() {
     { key: 'saved', label: 'Saved meals', icon: 'bookmark-outline', onPress: () => setBrowseMealsOpen(true) },
     ...(scanShown ? [{ key: 'lookup', label: 'Look up a barcode', icon: 'barcode-outline', onPress: () => setLookupOpen(true) } as ActionMenuAction] : []),
     { key: 'targets', label: 'Nutrition settings', icon: 'flag-outline', onPress: () => setTargetsOpen(true) },
+    ...(dayHasEntries || dayUnlogged
+      ? [{
+        key: 'unlogged',
+        label: dayUnlogged ? 'Count this day again' : 'Didn’t log everything',
+        icon: dayUnlogged ? 'checkmark-circle-outline' : 'remove-circle-outline',
+        onPress: () => { animateLayout(); setDayUnlogged(dayKey, !dayUnlogged); },
+      } as ActionMenuAction]
+      : []),
     ...(totalCount > 0
       ? [{ key: 'export', label: 'Export food log', icon: 'share-outline', onPress: () => setExportOpen(true) } as ActionMenuAction]
       : []),
-  ], [totalCount, fastRunning, anyFastEnded, openFastSheet, scanShown]);
+  ], [totalCount, fastRunning, anyFastEnded, openFastSheet, scanShown, dayKey, dayUnlogged, dayHasEntries, setDayUnlogged]);
 
   const plannedMenuActions = useMemo<ActionMenuAction[]>(() => {
     const coverage = plannedMenuCoverage;
@@ -1282,6 +1294,10 @@ export function FoodLogScreen() {
       onHistory={() => setFastHistoryOpen(true)}
       onEnd={() => { haptics.success(); endFast(); }}
     />
+  ) : null;
+
+  const unloggedCard = dayUnlogged ? (
+    <UnloggedDayCard onUndo={() => { animateLayout(); setDayUnlogged(dayKey, false); }} />
   ) : null;
 
   const waterCard = (
@@ -1721,6 +1737,7 @@ export function FoodLogScreen() {
               </EmptyNote>
             </View>
             <PendingEstimatesCard onRefine={setReviewing} />
+            {unloggedCard}
             {fastingCard}
             {plannedCard}
             {totalsCard}
@@ -1751,6 +1768,7 @@ export function FoodLogScreen() {
             ListHeaderComponent={
               <>
               <PendingEstimatesCard onRefine={setReviewing} />
+              {unloggedCard}
               {fastingCard}
               {plannedCard}
               {totalsCard}
