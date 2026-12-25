@@ -21,13 +21,15 @@ import { parseWorkoutHeartRate, type WorkoutHeartRate } from '../utils/heartRate
  * uses. A read that comes back after any of that changed is dropped: the
  * answer is about the id it was asked for, never shown against another.
  *
- * Null for every reason there is no card, which is one answer by Apple's
- * design: nothing measured, a refused read, the read off.
+ * `value` is null for every reason there is no card, which is one answer by
+ * Apple's design: nothing measured, a refused read, the read off. `reading` is
+ * true only until the first answer about this workout, so its card can be drawn
+ * empty while there may still be one.
  */
 export function useWorkoutHeartRate(
   session: Pick<WorkoutSession, 'healthWorkoutId' | 'measuredOnWatch'> | null,
   active: boolean,
-): WorkoutHeartRate | null {
+): { value: WorkoutHeartRate | null; reading: boolean } {
   const readOn = useSettingsStore(s => s.healthReadEnabled);
   const demo = useDemoStore(s => s.active);
   const workoutId = session?.measuredOnWatch ? session.healthWorkoutId : null;
@@ -43,8 +45,12 @@ export function useWorkoutHeartRate(
   useEffect(() => {
     if (!allowed) return;
     const health = healthBridge();
-    if (!health) return;
     const asked = workoutId!;
+    // Nothing to ask is an answer too, or the page would wait for one forever.
+    if (!health) {
+      setRead({ workoutId: asked, value: null });
+      return;
+    }
     let current = true;
     void health.readWorkoutHeartRate(asked).then(json => {
       if (current) setRead({ workoutId: asked, value: parseWorkoutHeartRate(json) });
@@ -52,5 +58,6 @@ export function useWorkoutHeartRate(
     return () => { current = false; };
   }, [allowed, workoutId, reads]);
 
-  return allowed && read?.workoutId === workoutId ? read.value : null;
+  const answered = read?.workoutId === workoutId;
+  return { value: allowed && answered ? read.value : null, reading: allowed && !answered };
 }

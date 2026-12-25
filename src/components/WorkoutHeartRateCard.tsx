@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { useColors } from '../theme/ThemeContext';
 import { font, fontWeight, radius, spacing, type Colors } from '../theme';
 import { useTextScale } from '../hooks/useTextScale';
+import { GhostBlock, GhostText, Skeleton } from './Skeleton';
 import {
   heartRateSummary,
   zoneBasisLine,
@@ -82,6 +83,38 @@ export function WorkoutHeartRateCard({ read, max }: Props) {
       </View>
       {basis !== null && <Text style={styles.basis}>{basis}</Text>}
     </>
+  );
+}
+
+const GHOST_ZONES = [0.35, 0.8, 1, 0.55, 0.15];
+
+/** The card while its readings are fetched. The zones' ranges and minutes wait with them. */
+export function WorkoutHeartRateGhost() {
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const textScale = useTextScale();
+  return (
+    <Skeleton label="Reading heart rate" style={styles.card}>
+      <View style={styles.figures}>
+        {['Average bpm', 'Max bpm'].map(label => (
+          <View key={label} style={styles.figure}>
+            <GhostText style={styles.figureValue}>142</GhostText>
+            <Text style={styles.figureLabel}>{label}</Text>
+          </View>
+        ))}
+      </View>
+      <View style={styles.zones}>
+        {GHOST_ZONES.map((share, i) => (
+          <View key={i} style={styles.zoneRow}>
+            <GhostText style={[styles.zoneLabel, { width: Math.round(118 * textScale) }]}>{`Zone ${i + 1} (112–130)`}</GhostText>
+            <View style={styles.track}>
+              <GhostBlock style={[styles.fill, { width: `${share * 100}%` }]} />
+            </View>
+            <GhostText style={[styles.zoneMinutes, { minWidth: Math.round(48 * textScale) }]}>12 min</GhostText>
+          </View>
+        ))}
+      </View>
+    </Skeleton>
   );
 }
 

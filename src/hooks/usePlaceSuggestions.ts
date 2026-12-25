@@ -19,9 +19,12 @@ export function usePlaceSuggestions(query: string, active: boolean): {
   results: PlaceResult[];
   enabled: boolean;
   wanted: boolean;
+  /** An answer for what's typed now is still on its way, the pause before asking included. */
+  searching: boolean;
 } {
   const enabled = useSettingsStore(s => s.placeSuggestionsEnabled);
   const [results, setResults] = useState<PlaceResult[]>([]);
+  const [answered, setAnswered] = useState<string | null>(null);
   const queryRef = useRef('');
   const trimmed = query.trim();
   const wanted = active && trimmed.length >= PLACE_QUERY_MIN_LENGTH;
@@ -30,15 +33,18 @@ export function usePlaceSuggestions(query: string, active: boolean): {
     queryRef.current = trimmed;
     if (!enabled || !wanted) {
       setResults([]);
+      setAnswered(null);
       return;
     }
     const timer = setTimeout(() => {
       void searchPlaces(trimmed).then(found => {
-        if (queryRef.current === trimmed) setResults(found.slice(0, PLACE_SUGGESTION_LIMIT));
+        if (queryRef.current !== trimmed) return;
+        setResults(found.slice(0, PLACE_SUGGESTION_LIMIT));
+        setAnswered(trimmed);
       });
     }, PLACE_SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(timer);
   }, [enabled, wanted, trimmed]);
 
-  return { results, enabled, wanted };
+  return { results, enabled, wanted, searching: enabled && wanted && answered !== trimmed };
 }

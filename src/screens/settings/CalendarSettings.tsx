@@ -305,7 +305,7 @@ export function CalendarSettings() {
         iconColor={calendarReadEnabled ? colors.accent : undefined}
         label="Read my calendar"
         hint={calendarReadEnabled
-          ? readingHint ?? 'The calendars it was reading are no longer on this device'
+          ? readingHint ?? (calendars === null ? 'Checking…' : 'The calendars it was reading are no longer on this device')
           : undefined}
         toggle={calendarReadEnabled}
         onPress={onToggle}

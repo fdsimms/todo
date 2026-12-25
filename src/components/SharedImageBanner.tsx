@@ -4,6 +4,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useBannerInset, useColors } from '../theme/ThemeContext';
 import { font, fontWeight, iconSize, radius, spacing, type Colors } from '../theme';
 import { PressableScale } from './PressableScale';
+import { BusyIcon } from './BusyIcon';
 import { haptics } from '../utils/haptics';
 
 interface Props {
@@ -11,6 +12,8 @@ interface Props {
   count: number;
   onRead: () => void;
   onDiscard: () => void;
+  /** The images are being opened, before the sheet that reads them. */
+  busy?: boolean;
 }
 
 /**
@@ -23,7 +26,7 @@ interface Props {
  * opens `TaskImportSheet` on the image, and the review step in it is what stands
  * between the picture and any task.
  */
-export function SharedImageBanner({ count, onRead, onDiscard }: Props) {
+export function SharedImageBanner({ count, onRead, onDiscard, busy = false }: Props) {
   const colors = useColors();
   const styles = makeStyles(colors);
   const inset = useBannerInset();
@@ -48,9 +51,13 @@ export function SharedImageBanner({ count, onRead, onDiscard }: Props) {
         <PressableScale
           style={styles.readButton}
           onPress={() => { haptics.tap(); onRead(); }}
+          disabled={busy}
+          accessibilityState={{ disabled: busy, busy }}
           accessibilityLabel={count === 1 ? 'Read tasks from the shared image' : 'Read tasks from the shared images'}
         >
-          <Ionicons name="sparkles" size={iconSize.sm} color={colors.onAccent} />
+          {busy
+            ? <BusyIcon size={iconSize.sm} color={colors.onAccent} />
+            : <Ionicons name="sparkles" size={iconSize.sm} color={colors.onAccent} />}
           <Text style={styles.readText}>Read tasks</Text>
         </PressableScale>
       </View>

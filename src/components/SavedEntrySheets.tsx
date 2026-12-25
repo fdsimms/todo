@@ -21,6 +21,7 @@ import { editSavedEvent, savedEventTitleTaken, type SavedEvent } from '../utils/
 import { ALERT_CHOICES, describeAlert } from '../utils/quickEventSave';
 import { HelpText } from './HelpText';
 import { Toggle } from './Toggle';
+import { BusyIcon } from './BusyIcon';
 import { BUTTON_LABEL } from '../copy/shared';
 
 type Pin = { latitude: number; longitude: number } | null;
@@ -44,7 +45,7 @@ interface PlaceFieldProps {
 export function PlaceAddressField({ text, onChangeText, onPickPlace, picked, placeholder, accessibilityLabel }: PlaceFieldProps) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
-  const { results } = usePlaceSuggestions(text, !picked);
+  const { results, searching } = usePlaceSuggestions(text, !picked);
 
   const pick = (place: PlaceResult) => {
     haptics.tap();
@@ -64,6 +65,11 @@ export function PlaceAddressField({ text, onChangeText, onPickPlace, picked, pla
           returnKeyType="done"
           accessibilityLabel={accessibilityLabel}
         />
+        {searching && (
+          <View style={styles.addressBusy} pointerEvents="none">
+            <BusyIcon size={iconSize.sm} color={colors.textTertiary} />
+          </View>
+        )}
         <FieldClearButton
           query={text}
           onClear={() => { onChangeText(''); onPickPlace(null); }}
@@ -384,8 +390,10 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     fontSize: font.md,
   },
   addressWrap: { justifyContent: 'center' },
-  addressInput: { paddingRight: spacing.md + iconSize.sm + spacing.sm },
+  // Room for the clear button and, beside it, the spinner while places are looked up.
+  addressInput: { paddingRight: spacing.md + (iconSize.sm + spacing.sm) * 2 },
   addressClear: { position: 'absolute', right: spacing.md },
+  addressBusy: { position: 'absolute', right: spacing.md + iconSize.sm + spacing.sm },
   hint: {
     color: colors.textTertiary,
     fontSize: font.xs,

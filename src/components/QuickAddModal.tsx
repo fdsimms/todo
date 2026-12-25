@@ -124,6 +124,7 @@ import { isDemoModeActive } from '../utils/demoState';
 import { clampSupplyCount, formatSupplyLeft, MAX_SUPPLY_COUNT } from '../utils/supply';
 import { describeTitleRuleTargets, resolveTitleRules } from '../utils/titleRules';
 import { useSavedLinks } from '../hooks/useSavedLinks';
+import { useBusy } from '../hooks/useBusy';
 import { askAboutLink, deferForLinkAnswer, linkNeedsAnswer, settledLink } from '../utils/linkCleanPrompt';
 import { LinkFieldActions, SavedLinksHint } from './SavedLinkParts';
 import { tagColor } from '../utils/tagColor';
@@ -150,6 +151,7 @@ import { overlayCard } from '../utils/frameWidth';
 import { HoverTouchable } from './HoverTouchable';
 import { landingDuration } from '../utils/linkLanding';
 import { FactRow } from './FactLines';
+import { BusyIcon } from './BusyIcon';
 import { joinAnd } from '../utils/joinWords';
 
 /** How long a draft left by tapping outside quick add waits to be picked up. */
@@ -354,6 +356,8 @@ export const QuickAddModal = React.memo(function QuickAddModal({
   // One task, dose or event per opening. "Add another" stays open, so there the
   // next one is allowed once the fields have rendered empty.
   const once = useSubmitOnce(visible);
+  // An event waits on the calendar before the sheet closes; a task doesn't.
+  const addingEvent = useBusy();
   useEffect(() => once.release(), [burstAdded, once]);
   const titleRules = useSettingsStore(useShallow(s => s.titleRules));
   const kitchenEnabled = useSettingsStore(s => s.kitchenEnabled);
@@ -2262,7 +2266,7 @@ export const QuickAddModal = React.memo(function QuickAddModal({
 
   const handleAdd = () => {
     if (activePanel === 'link' && deferForLinkAnswer(savedLinks.saved, customLinkText, linkUrl, handleAdd)) return;
-    if (eventText !== null) { void once.during(() => addAsEvent(eventText)); return; }
+    if (eventText !== null) { void addingEvent.run(() => once.during(() => addAsEvent(eventText))); return; }
     if (shownDose !== null) { void once.during(() => addAsDose(shownDose)); return; }
     const applySignature = confirmVisible ? `${rawMatchSignature}|${soleMentionCandidate?.id ?? ''}` : null;
     if (applySignature !== null && applySignature !== lastAppliedOnAdd.current) {
@@ -2824,8 +2828,11 @@ export const QuickAddModal = React.memo(function QuickAddModal({
                 disabled={!title.trim() || blocked !== null}
                 accessibilityRole="button"
                 accessibilityLabel={eventText !== null ? 'Add event' : doseParse !== null ? 'Record dose' : 'Add task'}
+                accessibilityState={{ disabled: !title.trim() || blocked !== null || addingEvent.busy, busy: addingEvent.busy }}
               >
-                <Ionicons name="arrow-up" size={18} color={!title.trim() || blocked !== null ? colors.textTertiary : colors.onAccent} />
+                {addingEvent.busy
+                  ? <BusyIcon size={18} color={colors.onAccent} />
+                  : <Ionicons name="arrow-up" size={18} color={!title.trim() || blocked !== null ? colors.textTertiary : colors.onAccent} />}
               </HoverTouchable>
             )}
           </View>
@@ -3922,10 +3929,15 @@ parsed
                 activeOpacity={interaction.activeOpacity}
                 accessibilityRole="button"
                 accessibilityLabel={eventText !== null ? 'Add event' : doseParse !== null ? 'Record dose' : 'Add task'}
+                accessibilityState={{ disabled: !title.trim() || blocked !== null || addingEvent.busy, busy: addingEvent.busy }}
               >
+                {addingEvent.busy && (
+                  <View style={[StyleSheet.absoluteFill, styles.footerAddBusy]}><BusyIcon size={iconSize.md} color={colors.onAccent} /></View>
+                )}
                 <Text style={[
                   styles.footerAddText,
                   (!title.trim() || blocked !== null) && styles.footerAddTextDisabled,
+                  addingEvent.busy && { opacity: 0 },
                 ]}>
                   {eventText !== null ? 'Add event' : doseParse !== null ? 'Record dose' : 'Add task'}
                 </Text>
@@ -4744,6 +4756,7 @@ const makeStyles = (colors: Colors, sheetMaxHeight: number, textScaleFactor = 1)
     backgroundColor: colors.accentFill,
   },
   footerAddDisabled: { backgroundColor: colors.bgTertiary },
+  footerAddBusy: { alignItems: 'center', justifyContent: 'center' },
   footerAddText: {
     color: colors.onAccent,
     fontSize: font.md,

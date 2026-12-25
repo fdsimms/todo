@@ -93,6 +93,7 @@ import { Fab, useFabClearance } from '../components/Fab';
 import { PressableScale } from '../components/PressableScale';
 import { HeaderTabs, type HeaderTab } from '../components/HeaderTabs';
 import { useWidePrefs } from '../hooks/useWidePrefs';
+import { useDebouncedValue } from '../hooks/useDebouncedValue';
 
 const NO_MEALS: MealPlanEntry[] = [];
 /** What the header keeps room for in each view, so its arrows hold still. */
@@ -129,6 +130,8 @@ interface DayEvents {
   start: Date;
   /** The day's calendar was read, so an empty list means an empty day. */
   known: boolean;
+  /** Not known yet, and the read that will say is still out. */
+  pending: boolean;
   /** Only the multi-day read reaches this day. */
   tripOnly: boolean;
   /** Everything read for the day, hidden events included (the event sheet unhides them). */
@@ -139,6 +142,8 @@ interface DayEvents {
 
 /** How long after the focus read the mount effect counts as the same arrival. */
 const GRID_READ_COVERS_MS = 250;
+/** How long a calendar read runs before the page says so. */
+const SLOW_READ_MS = 300;
 /**
  * How far past the days on screen the events read reaches, each side. The read
  * is async, so a page turned to just outside it showed empty days until the
@@ -236,6 +241,7 @@ export function CalendarScreen() {
   const gridLoaded = useCalendarStore(s => s.gridLoaded);
   const gridStart = useCalendarStore(s => s.gridStart);
   const gridEnd = useCalendarStore(s => s.gridEnd);
+  const gridUnread = useCalendarStore(s => s.gridUnread);
   // The trip read: events spanning days, ninety days out, so a far day can
   // still show the trip it falls in and the event sheet can offer to make it
   // one. Read on focus, the way PersonDetail reads its past window.
@@ -425,6 +431,8 @@ export function CalendarScreen() {
    * - `known`: "couldn't read" and "nothing on" are different answers. The
    *   fortnight read answers first, then the grid read; a day neither covers
    *   is unknown rather than confidently empty.
+   * - `pending`: unknown, but inside the days being read, so the answer is on
+   *   its way.
    * - `tripOnly`: past both, only the trip read reaches, multi-day events,
    *   and the day still reads as not known for anything else, since one long
    *   event says nothing about the meetings around it.
@@ -439,14 +447,16 @@ export function CalendarScreen() {
     const inGrid = !inFortnight && reading && gridLoaded && inWindow(gridStart, gridEnd);
     const known = inFortnight || inGrid;
     const tripOnly = !known && reading && aheadLoaded && aheadWindowEnd !== null && end <= new Date(aheadWindowEnd);
+    const [firstKey, lastKey] = gridRangeKey.split(':');
+    const pending = !known && reading && !gridUnread && key >= firstKey && key <= lastKey;
     const events = inFortnight
       ? eventsIn(calendarEvents, start, end)
       : inGrid ? eventsIn(gridEvents, start, end)
         : tripOnly ? eventsIn(aheadEvents, start, end) : [];
     const shown = events.filter(e => !isEventHidden(hiddenByKey, e));
-    return { start, known, tripOnly, events, shown };
+    return { start, known, pending, tripOnly, events, shown };
   }, [dayStartOf, calendarReadEnabled, calendarLoaded, calendarWindowStart, calendarWindowEnd, gridLoaded,
-      gridStart, gridEnd, aheadLoaded, aheadWindowEnd, calendarEvents, gridEvents, aheadEvents, hiddenByKey]);
+      gridStart, gridEnd, gridUnread, gridRangeKey, aheadLoaded, aheadWindowEnd, calendarEvents, gridEvents, aheadEvents, hiddenByKey]);
 
   // A calendar's color from whichever read last named it. EventKit can hand
   // back an empty string, which counts as none.
@@ -491,15 +501,22 @@ export function CalendarScreen() {
   const reading = calendarReadEnabled && !isDemoModeActive();
   const calendarOff = !reading && !isDemoModeActive();
 
+  // The day on screen is waiting for its read, and has been for long enough to say so.
+  const selectedPending = useMemo(() => eventsForDay(selectedKey).pending, [eventsForDay, selectedKey]);
+  const slowRead = useDebouncedValue(selectedPending, SLOW_READ_MS) && selectedPending;
+
   /** A day as a list: its events and timed tasks, its notes, and the tasks with no time. */
   const agendaDayOf = usePageCache(useCallback((key: string): AgendaDay => {
     const dayEvents = eventsForDay(key);
     const unread = calendarOff
       ? 'Turn on Read my calendar in Settings to see your events here.'
       : !reading || dayEvents.known ? null
-        : dayEvents.tripOnly
-          ? 'Only events lasting several days are read this far ahead.'
-          : 'Calendar not read for this day yet.';
+        // Said only once the read is slow, and left empty until then: most
+        // answer before it could be read, and "not read" would be wrong.
+        : dayEvents.pending ? (slowRead ? 'Reading your calendar…' : '')
+          : dayEvents.tripOnly
+            ? 'Only events lasting several days are read this far ahead.'
+            : 'Calendar not read for this day yet.';
     return {
       key,
       dayStart: dayEvents.start,
@@ -517,7 +534,7 @@ export function CalendarScreen() {
     };
     // `sunLocation` and `projects` are deps because sunLocationOn reads both.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [eventsForDay, calendarOff, reading, extras, buckets, taskById, todayKey, sunLocation, projects, mergeDuplicateEvents]));
+  }, [eventsForDay, calendarOff, reading, slowRead, extras, buckets, taskById, todayKey, sunLocation, projects, mergeDuplicateEvents]));
 
   /**
    * An event the Day or 3 Day view just moved, drawn where it was put until
@@ -543,7 +560,7 @@ export function CalendarScreen() {
 
   /** A day on the clock: all of the Day view's page, and a column of 3 Day's and Week's. */
   const clockDayOf = usePageCache(useCallback((key: string): CalendarDay => {
-    const { start, known, tripOnly, shown } = eventsForDay(key);
+    const { start, known, pending, tripOnly, shown } = eventsForDay(key);
     const dayEnd = addDays(start, 1).getTime();
     const events = withPendingMove(shown, start);
     const timeline = buildDayTimeline({
@@ -569,6 +586,7 @@ export function CalendarScreen() {
       date: dayKeyToDate(key),
       dayStart: start,
       known,
+      pending,
       tripOnly,
       timeline,
       isToday: key === todayKey,
@@ -1099,6 +1117,7 @@ export function CalendarScreen() {
         todayKey={todayKey}
         nowMinutes={day.isToday ? todayMinutes : null}
         calendarOff={calendarOff}
+        slowRead={slowRead}
         use24Hour={use24Hour}
         scroll={scrolls.propsFor(dayScroll(place))}
         scrollEnabled={offset !== 0 || !timelineDragging}

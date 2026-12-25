@@ -1,0 +1,1 @@
+{ "message": "Buttons and rows that have to wait (saving to Health, adding an event, opening a photo, looking up a place) now show a spinner until they're done, and screens no longer say \"nothing here\" while they're still loading.", "date": "2026-12-25" }

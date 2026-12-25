@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Alert } from 'react-native';
+import { ActivityIndicator, View, Text, StyleSheet, TouchableOpacity, Alert } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { format } from 'date-fns/format';
 import { useMedicationStore } from '../store/useMedicationStore';
@@ -301,12 +301,15 @@ export function MedicationSummarySheet({ visible, onClose }: Props) {
       <HelpText style={styles.hint}>Optional. Used for this summary only and not saved.</HelpText>
 
       <PressableScale
-        style={[styles.primary, (chosen.length === 0 || sharing) && styles.disabled]}
+        style={[styles.primary, chosen.length === 0 && styles.disabled]}
         onPress={() => { void sharePdf(); }}
         disabled={chosen.length === 0 || sharing}
         accessibilityLabel="Share the summary as a PDF"
+        accessibilityState={{ disabled: chosen.length === 0 || sharing, busy: sharing }}
       >
-        <Text style={styles.primaryText}>{sharing ? 'Preparing…' : 'Share PDF'}</Text>
+        {sharing
+          ? <ActivityIndicator color={colors.onAccent} />
+          : <Text style={styles.primaryText}>Share PDF</Text>}
       </PressableScale>
       <TouchableOpacity
         style={styles.secondary}

@@ -7,6 +7,7 @@ import { FadeInImage } from './FadeInImage';
 import { InlineAction } from './InlineAction';
 import { PhotoViewer } from './PhotoViewer';
 import { useSheetMount } from '../hooks/useSheetMount';
+import { useBusy } from '../hooks/useBusy';
 import { useColors } from '../theme/ThemeContext';
 import { spacing, radius, font, fontWeight, iconSize, interaction, type Colors } from '../theme';
 import { haptics } from '../utils/haptics';
@@ -46,6 +47,7 @@ export function TaskAttachmentStrip({ attachments, title, onAdd, onRemove, size 
   const [menuOpen, setMenuOpen] = useState(false);
   const mountViewer = useSheetMount(viewing !== null);
   const mountMenu = useSheetMount(menuOpen);
+  const adding = useBusy();
   const editable = !!onAdd;
 
   if (!editable && shown.length === 0) return null;
@@ -144,6 +146,7 @@ export function TaskAttachmentStrip({ attachments, title, onAdd, onRemove, size 
           label="Add photo or file"
           surface="card"
           style={styles.add}
+          busy={adding.busy}
           onPress={() => setMenuOpen(true)}
         />
       )}
@@ -151,9 +154,9 @@ export function TaskAttachmentStrip({ attachments, title, onAdd, onRemove, size 
         visible={menuOpen}
         title="Add to this task"
         actions={[
-          { key: 'camera', label: 'Take a photo', icon: 'camera-outline', onPress: () => { void pickPhoto('camera'); } },
-          { key: 'library', label: 'Choose from library', icon: 'images-outline', onPress: () => { void pickPhoto('library'); } },
-          { key: 'file', label: 'Choose a file', icon: 'document-outline', onPress: () => { void pickFile(); } },
+          { key: 'camera', label: 'Take a photo', icon: 'camera-outline', onPress: () => { void adding.run(() => pickPhoto('camera')); } },
+          { key: 'library', label: 'Choose from library', icon: 'images-outline', onPress: () => { void adding.run(() => pickPhoto('library')); } },
+          { key: 'file', label: 'Choose a file', icon: 'document-outline', onPress: () => { void adding.run(pickFile); } },
         ]}
         onClose={() => setMenuOpen(false)}
       />}

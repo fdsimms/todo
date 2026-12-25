@@ -63,7 +63,7 @@ export function agendaDayParts(
       emptyText={day.unread ?? 'Nothing scheduled.'}
       onCard={onCard}
     />,
-    day.unread !== null && day.agenda.items.length > 0
+    !!day.unread && day.agenda.items.length > 0
       ? <Text key="unread" style={unreadStyle}>{day.unread}</Text>
       : null,
   ];

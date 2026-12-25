@@ -4,7 +4,6 @@ import {
   Text,
   TouchableOpacity,
   ScrollView,
-  ActivityIndicator,
   Alert,
   StyleSheet,
 } from 'react-native';
@@ -20,6 +19,8 @@ import { suggestSubtasks, describeAIError } from '../services/aiSuggestions';
 import { SheetHeader } from './SheetHeader';
 import { SheetHeaderButton } from './SheetHeaderButton';
 import { EmptyNote } from './EmptyNote';
+import { Skeleton, WorkingLine } from './Skeleton';
+import { GhostChecklist } from './SkeletonRows';
 import { TextField } from './TextField';
 import { InlineAction } from './InlineAction';
 import { useKeyboardInsetScroll } from '../hooks/useKeyboardInsetScroll';
@@ -71,6 +72,9 @@ interface Step {
 
 let stepSeq = 0;
 const stepKey = () => `step-${++stepSeq}`;
+/** How many gray rows stand in for the steps: about as many as come back. */
+const GHOST_STEPS = 5;
+
 export function TaskBreakdownSheet({ visible, taskId, manual = false, onClose }: Props) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -241,10 +245,13 @@ export function TaskBreakdownSheet({ visible, taskId, manual = false, onClose }:
               </Text>
             ) : null
           ) : loading ? (
-            <View style={styles.loading}>
-              <ActivityIndicator size="large" color={colors.purple} />
-              <Text style={styles.loadingText}>Working out the steps for “{task?.title ?? 'this task'}”…</Text>
-            </View>
+            <>
+              <WorkingLine text={`Working out the steps for “${task?.title ?? 'this task'}”…`} />
+              {/* A regenerate keeps the last steps on screen until the new ones land. */}
+              {steps.every(s => s.own) && (
+                <Skeleton><GhostChecklist rowStyles={styles} rows={GHOST_STEPS} /></Skeleton>
+              )}
+            </>
           ) : error ? (
             <View style={styles.note}>
               <EmptyNote icon="cloud-offline-outline">
@@ -353,9 +360,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.separator,
   },
   scroll: { flex: 1 },
-  loading: { alignItems: 'center', padding: spacing.xl, gap: spacing.md },
   note: { paddingHorizontal: spacing.md, marginBottom: spacing.sm },
-  loadingText: { color: colors.textSecondary, fontSize: font.md, textAlign: 'center' },
   list: { paddingTop: spacing.md, paddingBottom: 120 },
   intro: {
     color: colors.textTertiary, fontSize: font.sm,

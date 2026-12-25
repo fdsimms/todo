@@ -267,6 +267,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/generatedCategoryPrompt.ts` — offerGeneratedCategoryWriteBack, bulkSetCategoryOffering, offerFollowUpWriteBack
 - `src/utils/generatedTaskSettings.ts` — NO_GENERATED_TASK_EXTRAS, CLOCK_TIME, hasGeneratedTaskExtras, parseGeneratedTaskExtrasValue, parseGeneratedTaskExtras, generatedExtrasFill, generatedReminderFill, OwnedTaskField, TaskSettingsContext, LockableField, +7 more
 - `src/utils/generatedTasks.ts` — GENERATED_KINDS, GeneratedEnabledKey, GeneratedKindSpec, GENERATED_KIND_SPECS, GENERATED_KIND_LIST, listedGeneratedKinds, generatedTaskCounts, matchesAutomationQuery, describeGeneratedCounts, GeneratedEnabledFlags, +22 more
+- `src/utils/ghostText.ts` — splitTextStyle, ghostAlign
 - `src/utils/glanceStrip.ts` — GlanceId, GLANCE_IDS, GlanceMode, GlanceModes, DEFAULT_GLANCE_MODES, parseGlanceModes, applyGlanceModes, GlancePip, GlanceChip, onCallChip, +8 more
 - `src/utils/goalTargetTasks.ts` — GoalReading, GOAL_TARGET_LINK, GOAL_TARGET_NOTES, goalReadings, goalTargetSourceId, goalTargetKeyOf, goalTargetDayOf, goalTargetTitle, goalTargetNotes
 - `src/utils/groceryAdd.ts` — nextSortOrder, ensureProductFor, newItemRow, GroceryAddOverride, GroceryAddContext, GroceryAddPlan, planGroceryAdd, reAddNotice
@@ -973,6 +974,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/hooks/useAskClaudeReady.ts` — useAskClaudeReady
 - `src/hooks/useBottomBarHeight.ts` — useBottomBarHeight
 - `src/hooks/useBulkBarEntrance.ts` — useBulkBarEntrance
+- `src/hooks/useBusy.ts` — useBusy
 - `src/hooks/useCalendarFabDrag.ts` — useCalendarFabDrag
 - `src/hooks/useCardPage.ts` — useCardPage
 - `src/hooks/useClipboardImage.ts` — useClipboardImage
@@ -1040,6 +1042,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/hooks/useProjectActions.ts` — useProjectActions
 - `src/hooks/usePullToSearch.tsx` — usePullToSearch
 - `src/hooks/useReachOutPrompt.ts` — useReachOutPrompt
+- `src/hooks/useReadOnFocus.ts` — useReadOnFocus
 - `src/hooks/useRecipeComponentImports.ts` — useRecipeComponentImports
 - `src/hooks/useRecipeImportSource.ts` — ResolvedRecipeSource, alertPhotoAccessDenied, useRecipeImportSource
 - `src/hooks/useRecipeTimer.ts` — RecipeTimerBinding, useRecipeTimer

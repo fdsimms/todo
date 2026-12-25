@@ -8,7 +8,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useSheetOpening } from '../hooks/useSheetOpening';
 import {
-  ActivityIndicator,
   FlatList,
   Keyboard,
   ScrollView,
@@ -47,6 +46,7 @@ import { SheetHeader } from './SheetHeader';
 import { SheetHeaderButton } from './SheetHeaderButton';
 import { useFilterField } from '../hooks/useFilterField';
 import { FieldClearButton } from './FieldClearButton';
+import { GhostText, Skeleton } from './Skeleton';
 import { TextField } from './TextField';
 import { HelpText } from './HelpText';
 import { BUTTON_LABEL } from '../copy/shared';
@@ -61,6 +61,14 @@ const NO_ROWS: never[] = [];
 
 /** The ratio's unit menu, the same one an ingredient's amount uses. */
 const RATIO_GROUPS = ingredientAmountGroups();
+
+/** Lengths for the gray rows while Claude thinks of swaps. Nobody sees the words. */
+const GHOST_SWAPS = [
+  { name: 'Greek yogurt', ratio: '1 cup for 1 cup' },
+  { name: 'Coconut cream', ratio: '3/4 cup for 1 cup' },
+  { name: 'Evaporated milk', ratio: '1 cup for 1 cup' },
+  { name: 'Silken tofu', ratio: '1 cup for 1 cup' },
+];
 
 interface Props {
   visible: boolean;
@@ -801,7 +809,19 @@ export function SubstituteSheet({ visible, itemId: liveItemId, editingSubItemId 
                 sheet is the swap glyph's destination now — see handleSuggest. */}
             {!!apiKey && !!substitutesFeature?.enabled && (
               <View style={styles.suggestedSection}>
-                {suggested.length > 0 ? (
+                {suggestLoading ? (
+                  <>
+                    <Text style={styles.label}>Suggested</Text>
+                    <Skeleton label={`Finding what to use instead of ${item.name}`}>
+                      {GHOST_SWAPS.map(({ name, ratio }) => (
+                        <View key={name} style={styles.row}>
+                          <GhostText style={styles.rowName}>{name}</GhostText>
+                          <GhostText style={styles.rowMeta}>{ratio}</GhostText>
+                        </View>
+                      ))}
+                    </Skeleton>
+                  </>
+                ) : suggested.length > 0 ? (
                   <>
                     <Text style={styles.label}>Suggested</Text>
                     {suggested.map(s => {
@@ -837,23 +857,19 @@ export function SubstituteSheet({ visible, itemId: liveItemId, editingSubItemId 
                     {!!suggestError && <Text style={styles.suggestError}>{suggestError}</Text>}
                     {/* An answered ask that came back empty says so, rather than
                         leaving a button that looks like it did nothing. */}
-                    {suggestAsked && !suggestLoading && !suggestError && (
+                    {suggestAsked && !suggestError && (
                       <Text style={styles.suggestError}>
                         Nothing to suggest for {item.name.toLowerCase()}.
                       </Text>
                     )}
-                    {suggestLoading ? (
-                      <ActivityIndicator style={styles.suggestSpinner} color={colors.textTertiary} />
-                    ) : (
-                      <InlineAction
-                        style={styles.suggestButton}
-                        label="Suggest alternatives"
-                        icon="sparkles-outline"
-                        tint={colors.purpleText}
-                        onPress={handleSuggest}
-                        accessibilityLabel={`Suggest what to use instead of ${item.name}`}
-                      />
-                    )}
+                    <InlineAction
+                      style={styles.suggestButton}
+                      label="Suggest alternatives"
+                      icon="sparkles-outline"
+                      tint={colors.purpleText}
+                      onPress={handleSuggest}
+                      accessibilityLabel={`Suggest what to use instead of ${item.name}`}
+                    />
                   </View>
                 )}
               </View>
@@ -973,7 +989,6 @@ function makeStyles(colors: Colors) {
     // this block is the first thing under the section above and needs its own.
     suggestAsk: { marginTop: spacing.lg, alignItems: 'flex-start' },
     suggestButton: { alignSelf: 'flex-end' },
-    suggestSpinner: { marginBottom: spacing.sm },
     suggestError: { color: colors.textTertiary, fontSize: font.sm, marginBottom: spacing.sm },
     footnote: {
       color: colors.textTertiary,

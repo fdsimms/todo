@@ -18,7 +18,7 @@ import { NumberPadAccessory, NUMBER_PAD_ACCESSORY_ID } from './NumberPadAccessor
 import { EditorRow } from './EditorRow';
 import { EditorSheet } from './EditorSheet';
 import { useColors } from '../theme/ThemeContext';
-import { spacing, radius, font, lineHeight, fontWeight, interaction, type Colors } from '../theme';
+import { iconSize, spacing, radius, font, lineHeight, fontWeight, interaction, type Colors } from '../theme';
 import { editorTitle, rowRun, sectionHead } from '../theme/textStyles';
 import { useTextScale } from '../hooks/useTextScale';
 import { haptics } from '../utils/haptics';
@@ -50,6 +50,7 @@ import { Toggle } from './Toggle';
 import { BUTTON_LABEL } from '../copy/shared';
 import { deferForLinkAnswer, settledLink } from '../utils/linkCleanPrompt';
 import { HoverTouchable } from './HoverTouchable';
+import { BusyIcon } from './BusyIcon';
 
 interface Props {
   visible: boolean;
@@ -496,6 +497,7 @@ export function PersonEditor({ visible, person: livePerson, isNew, onClose }: Pr
       <View style={styles.sectionCard}>
         <View style={styles.fieldRow}>
           <Text style={styles.fieldLabel}>Location</Text>
+          {placeSuggestions.searching && <BusyIcon size={iconSize.sm} color={colors.textTertiary} />}
           <TextField
             style={styles.fieldInput}
             value={location}

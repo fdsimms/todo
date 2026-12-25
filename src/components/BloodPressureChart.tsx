@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, type LayoutChangeEvent } from 'react-native';
 import Svg, { Circle, Line, Polyline } from 'react-native-svg';
 import { useColors } from '../theme/ThemeContext';
 import { useGuideGutter } from './ChartGuides';
+import { GhostLineChart } from './GhostLineChart';
 import { spacing, font, type Colors } from '../theme';
 import {
   bloodPressureDomain,
@@ -124,17 +125,40 @@ export function BloodPressureChart({ readings, startMs, endMs, summary }: Props)
           </Text>
         ))}
       </View>
-      <View style={styles.legend}>
-        <View style={styles.legendItem}>
-          <View style={[styles.swatch, { backgroundColor: colors.accent }]} />
-          <Text style={styles.legendText}>Top number</Text>
-        </View>
-        <View style={styles.legendItem}>
-          <View style={[styles.swatch, { backgroundColor: colors.textSecondary }]} />
-          <Text style={styles.legendText}>Bottom number</Text>
-        </View>
+      <Legend />
+    </View>
+  );
+}
+
+/** Which line is which: the one part of the chart that never waits for a reading. */
+function Legend() {
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  return (
+    <View style={styles.legend}>
+      <View style={styles.legendItem}>
+        <View style={[styles.swatch, { backgroundColor: colors.accent }]} />
+        <Text style={styles.legendText}>Top number</Text>
+      </View>
+      <View style={styles.legendItem}>
+        <View style={[styles.swatch, { backgroundColor: colors.textSecondary }]} />
+        <Text style={styles.legendText}>Bottom number</Text>
       </View>
     </View>
+  );
+}
+
+const GHOST_TOP = [0.24, 0.31, 0.2, 0.27, 0.35, 0.22, 0.29, 0.25, 0.33];
+const GHOST_BOTTOM = [0.7, 0.74, 0.66, 0.72, 0.79, 0.68, 0.73, 0.69, 0.76];
+
+/** The chart while Health is being read. */
+export function BloodPressureChartGhost() {
+  const gutter = useGuideGutter(LABEL_WIDTH);
+  return (
+    <>
+      <GhostLineChart height={CHART_HEIGHT} gutter={gutter} label="120" lines={[GHOST_TOP, GHOST_BOTTOM]} />
+      <Legend />
+    </>
   );
 }
 

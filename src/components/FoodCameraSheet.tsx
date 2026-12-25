@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useSheetOpening } from '../hooks/useSheetOpening';
-import { Alert, Linking, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, Linking, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -237,8 +237,9 @@ export function FoodCameraSheet({ visible, modes, onClose, onBarcode, onPhoto }:
               disabled={busy || !permission?.granted}
               accessibilityRole="button"
               accessibilityLabel={mode === 'meal' ? 'Photograph your meal' : 'Photograph the label'}
+              accessibilityState={{ disabled: busy || !permission?.granted, busy }}
             >
-              <View style={styles.shutterInner} />
+              {busy ? <ActivityIndicator color={colors.onFill} /> : <View style={styles.shutterInner} />}
             </PressableScale>
             <View style={styles.side} />
           </View>

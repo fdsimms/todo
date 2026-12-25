@@ -18,6 +18,7 @@ import { SheetHeader } from './SheetHeader';
 import { SheetHeaderButton } from './SheetHeaderButton';
 import { SegmentedControl } from './SegmentedControl';
 import { EmptyState } from './EmptyState';
+import { TaskImportRows } from './ImportSkeletons';
 import { HelpText } from './HelpText';
 import { CheckPop } from './CheckPop';
 import { WhenPicker } from './WhenPicker';
@@ -224,26 +225,33 @@ export function TaskImportSheet({ visible, onClose, onAdd, initialPhotos = NO_PH
 
   const dateRow = candidates?.find(r => r.id === dateFor) ?? null;
 
+  /** The photo beside what came of it. The same line says it is being read, then how many were found. */
+  const summary = (headline: React.ReactNode) => (
+    <View style={styles.summary}>
+      {photo && (
+        <FadeInImage
+          source={{ uri: `data:${photo.mediaType};base64,${photo.base64}` }}
+          style={styles.thumb}
+          resizeMode="cover"
+          accessibilityIgnoresInvertColors
+        />
+      )}
+      <View style={styles.summaryText}>
+        {headline}
+        <HelpText style={styles.summaryHint}>
+          Tap a title to edit it. Uncheck any you don’t want.
+        </HelpText>
+      </View>
+    </View>
+  );
+
   const reviewBody = (rows: ImportCandidate[]) => (
     <>
-      <View style={styles.summary}>
-        {photo && (
-          <FadeInImage
-            source={{ uri: `data:${photo.mediaType};base64,${photo.base64}` }}
-            style={styles.thumb}
-            resizeMode="cover"
-            accessibilityIgnoresInvertColors
-          />
-        )}
-        <View style={styles.summaryText}>
-          <Text style={styles.summaryCount}>
-            {rows.length === 1 ? '1 task found' : `${rows.length} tasks found`}
-          </Text>
-          <HelpText style={styles.summaryHint}>
-            Tap a title to edit it. Uncheck any you don’t want.
-          </HelpText>
-        </View>
-      </View>
+      {summary(
+        <Text style={styles.summaryCount}>
+          {rows.length === 1 ? '1 task found' : `${rows.length} tasks found`}
+        </Text>,
+      )}
 
       <View style={styles.card}>
         {rows.map((row, i) => (
@@ -315,12 +323,17 @@ export function TaskImportSheet({ visible, onClose, onAdd, initialPhotos = NO_PH
 
     if (loading) {
       return (
-        <View style={styles.centered}>
-          <ActivityIndicator color={colors.accent} />
-          <Text style={styles.loadingText}>
-            {mode === 'photo' ? (extraPhotos.length > 0 ? 'Reading the photos…' : 'Reading the photo…') : 'Reading the text…'}
-          </Text>
-        </View>
+        <>
+          {summary(
+            <View style={styles.working}>
+              <ActivityIndicator size="small" color={colors.accent} />
+              <Text style={styles.summaryCount}>
+                {mode === 'photo' ? (extraPhotos.length > 0 ? 'Reading the photos…' : 'Reading the photo…') : 'Reading the text…'}
+              </Text>
+            </View>,
+          )}
+          <TaskImportRows rowStyles={styles} />
+        </>
       );
     }
 
@@ -496,7 +509,6 @@ function makeStyles(colors: Colors) {
     scroll: { flex: 1 },
     body: { flexGrow: 1, padding: spacing.md, paddingBottom: spacing.xl, gap: spacing.md },
     centered: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.xl, gap: spacing.md },
-    loadingText: { color: colors.textSecondary, fontSize: font.md, textAlign: 'center' },
     intro: { color: colors.textTertiary, fontSize: font.sm, lineHeight: font.sm * 1.4 },
     pasteInput: {
       backgroundColor: colors.bgSecondary,
@@ -574,6 +586,7 @@ function makeStyles(colors: Colors) {
     summary: { flexDirection: 'row', alignItems: 'center', gap: spacing.smd },
     thumb: { width: 56, height: 72, borderRadius: radius.sm, backgroundColor: colors.bgTertiary },
     summaryText: { flex: 1, gap: spacing.xxs },
+    working: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
     summaryCount: { color: colors.text, fontSize: font.md, fontWeight: fontWeight.semibold },
     summaryHint: { color: colors.textSecondary, fontSize: font.sm },
     card: { backgroundColor: colors.bgSecondary, borderRadius: radius.md, overflow: 'hidden' },

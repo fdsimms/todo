@@ -267,7 +267,7 @@ export function SupplementPanelSheet({ visible, name, panel, onClose, onSave }: 
                   label={reading ? 'Reading the label…' : 'Read from a photo'}
                   icon="camera-outline"
                   onPress={startPhoto}
-                  disabled={reading}
+                  busy={reading}
                 />
               </View>
             )}

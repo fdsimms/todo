@@ -85,7 +85,9 @@ Reach for one of these before hand-rolling the thing it does. Each component's o
   is a button is a sheet's Cancel. Use `variant="neutral"` for the quieter half of a pair ("Add existing" beside "New
   task"), and — this is the non-obvious one — for an add button sitting at the end of a row of
   *already tinted* chips. Tag chips tint themselves `tagColor(tag) + '33'`, so a tinted accent pill
-  at the end of that row reads as one more chip rather than as a control.
+  at the end of that row reads as one more chip rather than as a control. While what it started is
+  still running, pass `busy`: a spinner takes the icon's place (or sits over the label), the pill
+  keeps its size and its label, and taps are ignored. Don't swap the label for "Saving…".
 - `SettingsRow`'s `action` and `SettingsAddRow` (`src/screens/settings/`) — how a list of settings says
   what a tap does. A row that opens where something is changed shows its value or a chevron, and a switch
   shows a switch. **A row that does something the moment it is tapped passes `action`**, a verb drawn as a
@@ -96,6 +98,18 @@ Reach for one of these before hand-rolling the thing it does. Each component's o
   `role="confirm"` (the default: Save, Done, Add) is a gold pill, the only filled thing in the row;
   `role="cancel"` is plain `text`. `minWidth` reserves matching width on the lighter side so the title
   stays centered.
+  A save that waits on anything (Health, the calendar, a request) passes `busy`, the same as above.
+- `useBusy` (`src/hooks/useBusy.ts`) and `BusyIcon` (`src/components/BusyIcon.tsx`) — what those two are
+  built on, for a control that isn't one of them. `run(work)` runs one thing at a time and clears `busy`
+  however it ends; `BusyIcon` is a spinner in exactly the box of the icon it stands in for, so nothing
+  moves. `EditorRow` and `SettingsRow` take `busy` too.
+- `Skeleton`, `GhostText` and `GhostBlock` (`src/components/Skeleton.tsx`) — a screen or a list whose
+  content is on the way. Draw **the screen's own rows with the screen's own styles**, headings, labels,
+  dates and outlines real, and `GhostText` only where a value is still loading, so nothing moves when it
+  lands and changing a row changes its skeleton. Change a screen's layout, change its skeleton. `label` is
+  what VoiceOver hears in place of the gray. A list Claude writes keeps a `WorkingLine` (spinner and what
+  it's doing) over the gray rows; `SkeletonRows.tsx` has the rows several sheets share. Never show an empty
+  state, or a zero, before the first answer. Under a `WideScroll` the gray cards are direct children too.
 - `BUTTON_LABEL` (`src/copy/shared.ts`) — the words Cancel, Delete, Done and Save, for a button
   label, an alert button or an action row. A hand-typed one fails `noHandWrittenButtonLabel.test.ts`.
   Add a word there once it is spelled out in several files and must read the same in all of them.

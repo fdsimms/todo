@@ -3,7 +3,7 @@ import { View, Text, ScrollView, StyleSheet, TouchableOpacity } from 'react-nati
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
-import { useFocusEffect, useRoute } from '@react-navigation/native';
+import { useRoute } from '@react-navigation/native';
 import { navigateToTab, navigationRef } from '../navigation/navigationRef';
 import { format } from 'date-fns/format';
 import { addDays } from 'date-fns/addDays';
@@ -33,10 +33,12 @@ import { HubPills } from '../components/HubPills';
 import { CardSection } from '../components/CardSection';
 import { EmptyState } from '../components/EmptyState';
 import { pulsesSince, standalonePulses, type PulseEntry } from '../utils/pulseLog';
-import { BloodPressureChart } from '../components/BloodPressureChart';
+import { BloodPressureChart, BloodPressureChartGhost } from '../components/BloodPressureChart';
+import { GhostText, Skeleton } from '../components/Skeleton';
 import { LogBloodPressureSheet } from '../components/LogBloodPressureSheet';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { useListScrollToTop } from '../hooks/useListScrollToTop';
+import { useReadOnFocus } from '../hooks/useReadOnFocus';
 import { Fab, useFabClearance } from '../components/Fab';
 import { ScrollToTopButton } from '../components/ScrollToTopButton';
 import { BLOOD_PRESSURE_HISTORY_DAYS } from '../store/useHealthStore';
@@ -93,16 +95,12 @@ export function BloodPressureScreen() {
   const [rangeDays, setRangeDays] = useState(DEFAULT_RANGE_DAYS);
   const activeRange = RANGES.find(r => r.days === rangeDays) ?? RANGES[1];
 
-  // On every visit, not only the first: the screen stays mounted for the
-  // session, so a reading a cuff sent to Health never showed otherwise.
-  useFocusEffect(
-    useCallback(() => {
-      if (healthReadEnabled) {
-        void refreshBloodPressure();
-        void refreshPulses();
-      }
-    }, [healthReadEnabled, refreshBloodPressure, refreshPulses]),
+  // Both, before "No readings yet" can be said: the page shows either.
+  const refresh = useCallback(
+    () => Promise.allSettled([refreshBloodPressure(), refreshPulses()]),
+    [refreshBloodPressure, refreshPulses],
   );
+  const readSettled = useReadOnFocus(healthReadEnabled, refresh);
 
   const readings = useMemo(() => bloodPressure ?? [], [bloodPressure]);
   const latest = useMemo(() => latestReading(readings), [readings]);
@@ -154,11 +152,15 @@ export function BloodPressureScreen() {
     }
   };
 
+  const waiting = healthReadEnabled && !demoActive && readings.length === 0 && standalone.length === 0
+    && (loading || (bloodPressure === null && !readSettled));
+
   const header = (
     <>
       <ScreenHeader
         title="Blood pressure"
         subtitle={latest ? `${formatReading(latest)} ${dayLabel(latest.at).toLowerCase()}` : undefined}
+        subtitleGhost={waiting ? '120/80 today' : undefined}
         actions={withScreenSettings([], screenSettings.action)}
       />
       <ScreenSettingsSheet {...screenSettings.sheet} />
@@ -205,28 +207,71 @@ export function BloodPressureScreen() {
     );
   }
 
+  // Both also on screen while Health is being read, so they are written once.
+  const rangeRow = (
+    <View style={styles.rangeRow}>
+      <SegmentedControl
+        options={RANGES.map(r => ({
+          value: r.days,
+          label: r.label,
+          accessibilityLabel: `Show the last ${r.spoken}`,
+        }))}
+        value={rangeDays}
+        onChange={next => setRangeDays(next)}
+        label="Range"
+        surface="page"
+      />
+    </View>
+  );
+  /* This screen keeps no copy of a reading, so there is nothing here to
+      edit or delete (docs/arch/health-data.md). Correcting one happens in
+      the Health app, so this opens the door to it. */
+  const healthLink = (
+    <CardSection>
+    <TouchableOpacity
+      style={styles.healthLinkRow}
+      activeOpacity={interaction.activeOpacity}
+      onPress={() => { haptics.tap(); void openHealthApp(); }}
+      accessibilityRole="button"
+      accessibilityLabel="Open the Health app"
+      accessibilityHint="View or correct a past reading in Apple Health, where your blood pressure history is kept"
+    >
+      <Ionicons name="heart-outline" size={iconSize.sm} color={colors.textSecondary} />
+      <Text style={styles.healthLinkText}>View or edit past readings in Health</Text>
+      <Ionicons name="chevron-forward" size={iconSize.sm} color={colors.textTertiary} />
+    </TouchableOpacity>
+    </CardSection>
+  );
+
   // A screen with pulses and no readings is still a screen with something to
   // show, so the empty state is for neither.
   if (readings.length === 0 && standalone.length === 0) {
-    const waiting = loading || bloodPressure === null;
     return (
       <View style={[styles.container, { paddingTop: insets.top }]}>
         {header}
         <PageColors>
-        <EmptyState
-          icon="pulse-outline"
-          title={waiting ? 'Reading Health…' : 'No readings yet'}
-          // A refused read and an empty one are the same answer from Health, so
-          // the copy covers both without claiming either. Blood pressure joined
-          // the read list after the first types, and the app never asks again
-          // on its own, so the button goes to the access row.
-          subtitle={waiting
-            ? undefined
-            : `Nothing recorded in the last ${BLOOD_PRESSURE_HISTORY_DAYS} days, or Health isn’t sharing blood pressure. If you allowed access before this was added, check Health access in Settings.`}
-          actionLabel={waiting ? undefined : 'Record blood pressure'}
-          onAction={waiting ? undefined : () => { haptics.tap(); openLog(); }}
-          bottomOffset={tabBarHeight}
-        />
+        {waiting ? (
+          <ScrollView
+            style={styles.scroll}
+            contentContainerStyle={{ paddingBottom: tabBarHeight + fabClearance }}
+          >
+            <BloodPressureSkeleton styles={styles} rangeRow={rangeRow} time={timeLabel(rangeStart)} />
+            {healthLink}
+          </ScrollView>
+        ) : (
+          <EmptyState
+            icon="pulse-outline"
+            title="No readings yet"
+            // A refused read and an empty one are the same answer from Health, so
+            // the copy covers both without claiming either. Blood pressure joined
+            // the read list after the first types, and the app never asks again
+            // on its own, so the button goes to the access row.
+            subtitle={`Nothing recorded in the last ${BLOOD_PRESSURE_HISTORY_DAYS} days, or Health isn’t sharing blood pressure. If you allowed access before this was added, check Health access in Settings.`}
+            actionLabel="Record blood pressure"
+            onAction={() => { haptics.tap(); openLog(); }}
+            bottomOffset={tabBarHeight}
+          />
+        )}
         </PageColors>
         {addButton}
         <LogBloodPressureSheet visible={logOpen} onClose={closeLog} />
@@ -264,19 +309,7 @@ export function BloodPressureScreen() {
           </CardSection>
         )}
 
-        <View style={styles.rangeRow}>
-          <SegmentedControl
-            options={RANGES.map(r => ({
-              value: r.days,
-              label: r.label,
-              accessibilityLabel: `Show the last ${r.spoken}`,
-            }))}
-            value={rangeDays}
-            onChange={next => setRangeDays(next)}
-            label="Range"
-            surface="page"
-          />
-        </View>
+        {rangeRow}
 
         {readings.length > 0 && (
         <CardSection>
@@ -365,23 +398,7 @@ export function BloodPressureScreen() {
           </CardSection>
         )}
 
-        {/* This screen keeps no copy of a reading, so there is nothing here to
-            edit or delete (docs/arch/health-data.md). Correcting one happens in
-            the Health app, so this opens the door to it. */}
-        <CardSection>
-        <TouchableOpacity
-          style={styles.healthLinkRow}
-          activeOpacity={interaction.activeOpacity}
-          onPress={() => { haptics.tap(); void openHealthApp(); }}
-          accessibilityRole="button"
-          accessibilityLabel="Open the Health app"
-          accessibilityHint="View or correct a past reading in Apple Health, where your blood pressure history is kept"
-        >
-          <Ionicons name="heart-outline" size={iconSize.sm} color={colors.textSecondary} />
-          <Text style={styles.healthLinkText}>View or edit past readings in Health</Text>
-          <Ionicons name="chevron-forward" size={iconSize.sm} color={colors.textTertiary} />
-        </TouchableOpacity>
-        </CardSection>
+        {healthLink}
       </ScrollView>
       </PageColors>
       <LogBloodPressureSheet visible={logOpen} onClose={closeLog} />
@@ -392,6 +409,65 @@ export function BloodPressureScreen() {
   );
 }
 
+/** Rows drawn while Health is being read: enough to reach the bottom of the screen. */
+const GHOST_ROWS = 8;
+
+interface SkeletonProps {
+  styles: ReturnType<typeof makeStyles>;
+  rangeRow: React.ReactNode;
+  /** A time written the way this phone writes them, for its length. */
+  time: string;
+}
+
+/** The screen's own cards while Health is being read. */
+function BloodPressureSkeleton({ styles, rangeRow, time }: SkeletonProps) {
+  return (
+    <>
+      <Skeleton label="Reading Health">
+        <CardSection title="Most recent" tone="gold">
+          <View style={styles.block}>
+            <View style={styles.ghostReading}>
+              <GhostText style={styles.latestValue}>120/80</GhostText>
+              <Text style={styles.unit}> mmHg</Text>
+            </View>
+            <GhostText style={styles.latestWhen}>{`Yesterday, ${time}`}</GhostText>
+          </View>
+        </CardSection>
+      </Skeleton>
+      {rangeRow}
+      <Skeleton>
+        <CardSection>
+          <View style={styles.statRow}>
+            <View style={styles.statCell}>
+              <GhostText style={styles.statValue}>120/80</GhostText>
+              <Text style={styles.statLabel}>Average</Text>
+            </View>
+            <View style={styles.statCell}>
+              <GhostText style={styles.statValue}>12</GhostText>
+              <Text style={styles.statLabel}>Readings</Text>
+            </View>
+          </View>
+          <View style={styles.block}><BloodPressureChartGhost /></View>
+        </CardSection>
+        <CardSection title="Readings" tone="blue">
+          {Array.from({ length: GHOST_ROWS }, (_, i) => (
+            <View key={i} style={styles.row}>
+              <View style={styles.rowWhen}>
+                <GhostText style={styles.rowDay}>Mon, Oct 12</GhostText>
+                <GhostText style={styles.rowTime}>{time}</GhostText>
+              </View>
+              <View style={styles.ghostReading}>
+                <GhostText style={styles.rowValue}>120/80</GhostText>
+                <Text style={styles.rowUnit}> mmHg</Text>
+              </View>
+            </View>
+          ))}
+        </CardSection>
+      </Skeleton>
+    </>
+  );
+}
+
 const makeStyles = (colors: Colors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.page },
   scroll: { flex: 1 },
@@ -399,6 +475,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   block: { paddingHorizontal: spacing.md, paddingVertical: spacing.smd },
   latestValue: { fontSize: font.xxl, fontWeight: fontWeight.bold, color: colors.text },
   unit: { fontSize: font.lg, fontWeight: fontWeight.medium, color: colors.textSecondary },
+  ghostReading: { flexDirection: 'row', alignItems: 'baseline' },
   latestWhen: { fontSize: font.sm, color: colors.textSecondary, marginTop: spacing.xxs },
   // On the page, between two cards.
   rangeRow: { marginHorizontal: sectionCard.inset, marginTop: sectionCard.gap },

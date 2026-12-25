@@ -83,7 +83,7 @@ export function LogBloodPressureSheet({ visible, onClose }: Props) {
 
   const reading = parseBloodPressureInput(systolicText, diastolicText, pulseText);
   const pulseAlone = parsePulseInput(pulseText);
-  const canSave = (pulseOnly ? pulseAlone !== null : reading !== null) && !saving;
+  const canSave = pulseOnly ? pulseAlone !== null : reading !== null;
 
   const close = () => {
     setSystolicText('');
@@ -231,7 +231,7 @@ export function LogBloodPressureSheet({ visible, onClose }: Props) {
           bare
           title={pulseOnly ? 'Record pulse' : 'Record blood pressure'}
           left={<SheetHeaderButton label={BUTTON_LABEL.cancel} role="cancel" onPress={close} minWidth={64} />}
-          right={<SheetHeaderButton label={BUTTON_LABEL.save} onPress={save} disabled={!canSave} minWidth={64} />}
+          right={<SheetHeaderButton label={BUTTON_LABEL.save} onPress={save} disabled={!canSave} busy={saving} minWidth={64} />}
         />
       }
       footer={

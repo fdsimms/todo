@@ -102,7 +102,7 @@ export function EventDetailsPanel({ taskId }: { taskId: string }) {
   const addPlace = async (event: BusyEvent, text: string) => {
     if (savingRef.current) return;
     savingRef.current = true;
-    setSavingPlace(event.id + event.start);
+    setSavingPlace(`${event.id}|${event.start}`);
     haptics.tap();
     const match = mapsOn ? matches[text] ?? null : null;
     const saved = await addEventDetailPlace(event, text, match, taskId);
@@ -179,7 +179,7 @@ export function EventDetailsPanel({ taskId }: { taskId: string }) {
                 ) : (
                   <InlineAction
                     label="Add"
-                    disabled={savingPlace === key}
+                    busy={savingPlace === key}
                     onPress={() => { void addPlace(event, entry.place!.text); }}
                     accessibilityLabel={`Add ${entry.place.text} as the place for ${event.title || 'this event'}`}
                   />

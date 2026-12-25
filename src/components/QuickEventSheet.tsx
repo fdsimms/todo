@@ -62,6 +62,8 @@ import {
 import { useEventPeopleStore } from '../store/useEventPeopleStore';
 import { useEventCreatedToastStore } from '../store/useEventCreatedToastStore';
 import { useTitleSelection } from '../hooks/useTitleSelection';
+import { usePlaceSuggestions } from '../hooks/usePlaceSuggestions';
+import { useBusy } from '../hooks/useBusy';
 import { groupMentionTokens } from '../utils/peopleRegistry';
 import {
   DEFAULT_EVENT_MINUTES,
@@ -109,7 +111,6 @@ import {
   type EventForEdit,
 } from '../utils/calendarSync';
 import type { Calendar as DeviceCalendar } from 'expo-calendar/legacy';
-import { searchPlaces } from '../services/placeSearch';
 import {
   addSavedPlace,
   findSavedPlace,
@@ -125,7 +126,6 @@ import {
   placeLocationText,
   placeSubtitle,
   placeRowTitle,
-  PLACE_SUGGESTION_LIMIT,
   type PlaceResult,
 } from '../utils/places';
 import {
@@ -149,10 +149,10 @@ import { BUTTON_LABEL } from '../copy/shared';
 import { confirmDiscard } from '../utils/confirmDiscard';
 import { changedSlots } from '../utils/editorChangeSummary';
 import { HoverTouchable } from './HoverTouchable';
+import { BusyIcon } from './BusyIcon';
 
 const EVENT_TOKEN_ACCESSORY_ID = 'quickEventTitleTokenAccessory';
 /** Long enough that a word being typed is one request, not one per letter. */
-const PLACE_SEARCH_DEBOUNCE_MS = 350;
 /** "#" and "!" name a category and a priority, which an event doesn't have. */
 const EVENT_TOKENS = ['@'] as const;
 
@@ -316,9 +316,7 @@ export function QuickEventSheet({ visible, onClose, seed, editing, onSaved, onDe
   // Apple Maps' answers for the location being typed, and the one picked. A
   // pick holds only while the location still reads exactly as it was written,
   // so an edit afterward saves the edited text without the old coordinate.
-  const [placeResults, setPlaceResults] = useState<PlaceResult[]>([]);
   const [pickedPlace, setPickedPlace] = useState<(PlaceResult & { text: string }) | null>(null);
-  const placeQueryRef = useRef('');
   // The user's named places ("Home"), read on open. A name typed exactly
   // resolves to its address and pin; the typed text the user waved off for
   // this event ("Use what I typed") is remembered by key so it stays off.
@@ -437,7 +435,6 @@ export function QuickEventSheet({ visible, onClose, seed, editing, onSaved, onDe
     setLocation(seed?.location ?? '');
     setNotesOrLink(seed?.notes ?? '');
     setRepeatPick(null);
-    setPlaceResults([]);
     setPickedPlace(null);
     setSavedPlaces(readSavedPlaces());
     setSavedConfirmedKey(null);
@@ -726,21 +723,7 @@ export function QuickEventSheet({ visible, onClose, seed, editing, onSaved, onDe
   const canAdd = draft.title.trim().length > 0 && startChosen && !busy && (!isEditing || original !== null);
 
   // ==== place suggestions ====
-  // Debounced, and checked against the query once the answer is back: a slow
-  // answer for an older query must not replace the list for the current one.
-  useEffect(() => {
-    placeQueryRef.current = placeQuery;
-    if (!visible || !placeSuggestionsEnabled || !wantsPlaces) {
-      setPlaceResults([]);
-      return;
-    }
-    const timer = setTimeout(() => {
-      void searchPlaces(placeQuery).then(results => {
-        if (placeQueryRef.current === placeQuery) setPlaceResults(results.slice(0, PLACE_SUGGESTION_LIMIT));
-      });
-    }, PLACE_SEARCH_DEBOUNCE_MS);
-    return () => clearTimeout(timer);
-  }, [visible, placeSuggestionsEnabled, placeQuery, wantsPlaces]);
+  const { results: placeResults, searching: placesSearching } = usePlaceSuggestions(placeQuery, visible && wantsPlaces);
 
   // ==== saved events ====
   // Listed while the line is empty, so a regular is a tap and then a day.
@@ -833,7 +816,6 @@ export function QuickEventSheet({ visible, onClose, seed, editing, onSaved, onDe
     if (draft.location !== null && draft.locationSpan) cutFromLine(draft.locationSpan);
     setLocation(placeText);
     setPickedPlace({ ...place, text: placeText });
-    setPlaceResults([]);
   };
 
   // A saved name picked from the suggestions, which is what confirms it. Like a picked place it
@@ -1138,11 +1120,14 @@ export function QuickEventSheet({ visible, onClose, seed, editing, onSaved, onDe
           text: BUTTON_LABEL.delete,
           style: 'destructive',
           onPress: async () => {
+            if (busy) return;
+            setBusy(true);
             const deleted = await deleteEvent(editing.eventId, {
               start: (original.recurring && editing.occurrenceStart) || original.start.toISOString(),
               end: original.end.toISOString(),
               title: original.title,
             });
+            setBusy(false);
             if (!deleted) {
               alertFailedWithSettings("Couldn’t delete the event", 'Check that calendar access is on in Settings, then try again.');
               return;
@@ -1155,10 +1140,11 @@ export function QuickEventSheet({ visible, onClose, seed, editing, onSaved, onDe
     );
   };
 
+  const readingCalendars = useBusy();
   const openCalendarPicker = async () => {
     haptics.tap();
     Keyboard.dismiss();
-    if (calendars.length === 0) await loadCalendars(calendarId, true);
+    if (calendars.length === 0) await readingCalendars.run(async () => { await loadCalendars(calendarId, true); });
     setCalendarPickerVisible(true);
   };
 
@@ -1295,6 +1281,7 @@ export function QuickEventSheet({ visible, onClose, seed, editing, onSaved, onDe
         accessibilityLabel="Location"
         onFocus={scrollFieldIntoView}
       />
+      {placesSearching && <BusyIcon size={iconSize.sm} color={colors.textTertiary} />}
       {placePicked && (
         <Ionicons name="checkmark-circle" size={iconSize.sm} color={colors.accent} accessibilityLabel="Place from Apple Maps" />
       )}
@@ -1369,6 +1356,7 @@ export function QuickEventSheet({ visible, onClose, seed, editing, onSaved, onDe
       icon="albums-outline"
       label="Calendar"
       value={effectiveCalendar?.title}
+      busy={readingCalendars.busy}
       onPress={() => { void openCalendarPicker(); }}
     />,
     <EditorRow
@@ -1430,7 +1418,7 @@ export function QuickEventSheet({ visible, onClose, seed, editing, onSaved, onDe
     confirmDiscard(dismiss, { changed: changedSlots(STAGED_LABELS, baseline.current, stagedSignature) });
   };
 
-  const canSubmit = !busy && draft.title.trim().length > 0 && (!isEditing || original !== null);
+  const canSubmit = draft.title.trim().length > 0 && (!isEditing || original !== null);
 
   // ==== render. Everything below is JSX ====
   return (
@@ -1451,6 +1439,8 @@ export function QuickEventSheet({ visible, onClose, seed, editing, onSaved, onDe
               label={isEditing ? BUTTON_LABEL.save : 'Add'}
               onPress={next}
               disabled={!canSubmit}
+              // Editing starts by reading the event, before there is anything to save.
+              busy={busy || (isEditing && original === null)}
               minWidth={72}
             />
           }

@@ -1,6 +1,7 @@
 import React from 'react';
-import { StyleSheet, Text, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { BusyIcon } from './BusyIcon';
 import { TargetIcon, TARGET_ICON } from './TargetIcon';
 import { PressableScale } from './PressableScale';
 import { useTheme } from '../theme/ThemeContext';
@@ -38,6 +39,12 @@ interface Props {
    */
   surface?: 'page' | 'card' | 'tray';
   disabled?: boolean;
+  /**
+   * What the last tap started is still running: a spinner stands where the icon
+   * was (over the label, when there's no icon) and taps are ignored. The pill
+   * keeps its size unless the label changes with it.
+   */
+  busy?: boolean;
   accessibilityLabel?: string;
   haptic?: boolean;
   style?: StyleProp<ViewStyle>;
@@ -65,6 +72,7 @@ export function InlineAction({
   tint,
   surface = 'card',
   disabled = false,
+  busy = false,
   accessibilityLabel,
   haptic = false,
   style,
@@ -94,20 +102,23 @@ export function InlineAction({
         label
           ? { backgroundColor: bg, paddingHorizontal: 12 }
           : { backgroundColor: bg, paddingHorizontal: spacing.sm, minWidth: 32, justifyContent: 'center' },
-        disabled && styles.disabled,
+        disabled && !busy && styles.disabled,
         style,
       ]}
       onPress={onPress}
-      disabled={disabled}
+      disabled={disabled || busy}
       haptic={haptic}
       hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
       accessibilityLabel={accessibilityLabel ?? label}
-      accessibilityState={{ disabled }}
+      accessibilityState={{ disabled: disabled || busy, busy }}
     >
-      {icon === TARGET_ICON
-        ? <TargetIcon size={14} color={fg} />
-        : icon && <Ionicons name={icon} size={14} color={fg} />}
-      {!!label && <Text style={[styles.label, { color: fg }]}>{label}</Text>}
+      {busy && icon
+        ? <BusyIcon size={14} color={fg} />
+        : icon === TARGET_ICON
+          ? <TargetIcon size={14} color={fg} />
+          : icon && <Ionicons name={icon} size={14} color={fg} />}
+      {!!label && <Text style={[styles.label, { color: fg }, busy && !icon && styles.hidden]}>{label}</Text>}
+      {busy && !icon && <View style={styles.over}><BusyIcon size={14} color={fg} /></View>}
     </PressableScale>
   );
 }
@@ -119,5 +130,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     borderRadius: radius.full,
   },
   disabled: { opacity: 0.4 },
+  hidden: { opacity: 0 },
+  over: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
   label: { fontSize: font.sm, fontWeight: fontWeight.semibold },
 });

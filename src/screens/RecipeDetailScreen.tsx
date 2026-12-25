@@ -2413,6 +2413,9 @@ export function RecipeDetailScreen() {
               resizeMode="cover"
               accessibilityIgnoresInvertColors
             />
+            {pickingImage && (
+              <View style={[StyleSheet.absoluteFill, styles.heroBusy]}><ActivityIndicator color={colors.onFill} /></View>
+            )}
           </TouchableOpacity>
         ) : recipe.imagePath && !pickingImage ? (
           // The recipe has a photo and this device hasn't got it (#2704):
@@ -3462,6 +3465,7 @@ const makeStyles = (colors: Colors, textScaleFactor = 1) => StyleSheet.create({
     width: '100%',
     height: '100%',
   },
+  heroBusy: { alignItems: 'center', justifyContent: 'center', backgroundColor: colors.backdrop },
   heroMissing: {
     minHeight: 96,
     borderRadius: radius.md,

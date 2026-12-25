@@ -192,6 +192,12 @@ interface CalendarState {
   gridLoaded: boolean;
   gridStart: string | null;
   gridEnd: string | null;
+  /**
+   * The last try at the grid read is over and there was nothing to show for it:
+   * it failed, or there was nothing to read. While this is false, a day the
+   * grid doesn't cover yet is on its way rather than unreadable.
+   */
+  gridUnread: boolean;
   refreshGrid: (start: Date, end: Date) => Promise<void>;
   /**
    * The follow-up window: a week back and `FOLLOW_UP_AHEAD_DAYS` ahead, for the
@@ -284,6 +290,7 @@ export const useCalendarStore = create<CalendarState>((set, get) => ({
   gridLoaded: false,
   gridStart: null,
   gridEnd: null,
+  gridUnread: false,
   followUpEvents: [],
   followUpLoaded: false,
   recentEvents: [],
@@ -468,14 +475,15 @@ export const useCalendarStore = create<CalendarState>((set, get) => ({
     // Demo mode in the gate, as `refreshAhead` has it: this read is only ever shown.
     if (!calendarReadEnabled || readIds.length === 0 || Platform.OS !== 'ios' || isDemoModeActive()) {
       gridGuard.invalidate();
-      set({ gridEvents: [], gridCalendarsById: {}, gridLoaded: false, gridStart: null, gridEnd: null });
+      set({ gridEvents: [], gridCalendarsById: {}, gridLoaded: false, gridStart: null, gridEnd: null, gridUnread: true });
       return;
     }
     const token = gridGuard.begin();
+    if (get().gridUnread) set({ gridUnread: false });
     const result = await fetchEvents(readIds, start, end);
     if (!gridGuard.isCurrent(token)) return;
     if (result === null) {
-      set({ gridLoaded: false });
+      set({ gridLoaded: false, gridUnread: true });
       return;
     }
     const gridStart = start.toISOString();
@@ -588,7 +596,7 @@ export const useCalendarStore = create<CalendarState>((set, get) => ({
       events: [], vacationReturnEvents: [], vacationReturnLoaded: false, perCalendar: {}, calendarsById: {}, windowStart: null, windowEnd: null, loaded: false, readFailed: false,
       pastEvents: [], pastLoaded: false, pastReadAt: null,
       aheadEvents: [], aheadLoaded: false, aheadWindowEnd: null,
-      gridEvents: [], gridCalendarsById: {}, gridLoaded: false, gridStart: null, gridEnd: null,
+      gridEvents: [], gridCalendarsById: {}, gridLoaded: false, gridStart: null, gridEnd: null, gridUnread: false,
       followUpEvents: [], followUpLoaded: false,
       recentEvents: [], recentLoaded: false,
     });

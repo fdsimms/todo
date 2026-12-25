@@ -10,7 +10,7 @@ import {
   type RecipeSourceType,
 } from '../types';
 import { type PendingEdits } from '../hooks/usePendingEdits';
-import { InlineEditableText } from './InlineEditableText';
+import { InlineEditableGhost, InlineEditableText } from './InlineEditableText';
 import { CookbookShelfChips } from './CookbookShelfChips';
 
 interface Props {
@@ -130,6 +130,29 @@ export function RecipeSourceFields({
           />
         </View>
       )}
+    </View>
+  );
+}
+
+/** The same lines while the recipe is still being read. */
+export function RecipeSourceGhost({ isBook, showUrl }: { isBook: boolean; showUrl: boolean }) {
+  const colors = useColors();
+  const scale = useTextScale();
+  const styles = useMemo(() => makeStyles(colors, scale), [colors, scale]);
+  const lines = [
+    { label: isBook ? 'Cookbook' : 'Site', value: 'Weeknight Dinners' },
+    { label: 'Author', value: 'A cook’s name' },
+    ...(isBook ? [{ label: 'Page', value: '142' }] : []),
+    ...(showUrl ? [{ label: 'Link', value: 'example.com/chili' }] : []),
+  ];
+  return (
+    <View style={styles.fields}>
+      {lines.map(({ label, value }) => (
+        <View key={label} style={styles.line}>
+          <Text style={styles.label}>{label}</Text>
+          <InlineEditableGhost fill textStyle={styles.value}>{value}</InlineEditableGhost>
+        </View>
+      ))}
     </View>
   );
 }

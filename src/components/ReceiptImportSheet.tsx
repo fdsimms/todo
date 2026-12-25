@@ -4,7 +4,6 @@ import {
   Text,
   TouchableOpacity,
   ScrollView,
-  ActivityIndicator,
   StyleSheet,
 } from 'react-native';
 import { SheetModal } from './SheetModal';
@@ -55,6 +54,7 @@ import {
 } from '../utils/receiptMatch';
 import { formatPrice } from '../utils/groceryPrice';
 import { EmptyState } from './EmptyState';
+import { ReceiptSkeleton } from './ImportSkeletons';
 import { formatScheduledDate } from '../utils/dateUtils';
 import { haptics } from '../utils/haptics';
 import { confirmDiscard } from '../utils/confirmDiscard';
@@ -1181,12 +1181,7 @@ export function ReceiptImportSheet({ visible, onClose, onApply, context }: Props
 
   const body = () => {
     if (loading) {
-      return (
-        <View style={styles.loading}>
-          <ActivityIndicator color={colors.accent} />
-          <Text style={styles.loadingText}>Reading the receipt…</Text>
-        </View>
-      );
+      return <ReceiptSkeleton rowStyles={styles} pantry={pantry} />;
     }
 
     if (!receipt) {
@@ -1527,8 +1522,6 @@ function makeStyles(colors: Colors) {
       justifyContent: 'center',
     },
     checkOn: { backgroundColor: colors.accentFill, borderColor: colors.accent },
-    loading: { alignItems: 'center', paddingVertical: spacing.xl, gap: spacing.sm },
-    loadingText: { color: colors.textSecondary, fontSize: font.sm },
     error: { color: colors.redText, fontSize: font.sm },
     // EmptyState brings its own centring, icon circle and type — this only
     // has to keep it off the sheet's edges.

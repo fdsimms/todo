@@ -35,6 +35,7 @@ import { buildMoodDays, categoryMoodContrasts, contextTagMoodContrasts, finished
 import { useWorkoutStore } from '../store/useWorkoutStore';
 import { trainingDays } from '../utils/workoutRecords';
 import { ScreenHeader } from '../components/ScreenHeader';
+import { GhostText, Skeleton } from '../components/Skeleton';
 import { usePullToSearch } from '../hooks/usePullToSearch';
 import { HubPills } from '../components/HubPills';
 import { CardSection } from '../components/CardSection';
@@ -52,6 +53,8 @@ import { ScrollToTopButton } from '../components/ScrollToTopButton';
 
 /** Repeating-task rows shown before the rest fold behind Show all. */
 const TASK_ROWS_SHOWN = 4;
+
+const HEALTH_CAPTION = `From Apple Health, last ${HEALTH_HISTORY_DAYS} days, logged days only. Patterns aren’t cause and effect.`;
 
 /**
  * What the mood log looks like against your tasks, Health, food and workouts.
@@ -84,9 +87,13 @@ export function MoodInsightsScreen() {
   const healthReadEnabled = useSettingsStore(s => s.healthReadEnabled);
   const healthHistory = useHealthStore(s => s.history);
   const refreshHealthHistory = useHealthStore(s => s.refreshHistory);
+  // Whether a read has come back, whatever it found: a refused one leaves
+  // `history` null, and its card must not wait for it forever.
+  const [historyAnswered, setHistoryAnswered] = useState(false);
   useEffect(() => {
-    if (healthReadEnabled) void refreshHealthHistory();
+    if (healthReadEnabled) void refreshHealthHistory().finally(() => setHistoryAnswered(true));
   }, [healthReadEnabled, refreshHealthHistory]);
+  const readingHistory = healthReadEnabled && healthHistory === null && !historyAnswered;
   // The food log's own window, kept apart from the day view's and from Stats'
   // — see `loadInsightWindow`. Loaded on focus rather than on mount for the
   // reason Stats loads its own that way: a blurred tab stays mounted for the
@@ -405,6 +412,29 @@ export function MoodInsightsScreen() {
             </View>
           </CardSection>
 
+          {readingHistory && (
+            <Skeleton label="Reading Health">
+              <CardSection title="Movement and sleep" tone="teal">
+                <View style={styles.block}>
+                  <View>
+                    <GhostText style={styles.finding}>On days you walked more, your mood</GhostText>
+                    <GhostText style={styles.finding}>averaged a little higher.</GhostText>
+                  </View>
+                  <View style={styles.splitRow}>
+                    <View style={styles.splitCell}>
+                      <GhostText style={styles.splitValue}>7,240</GhostText>
+                      <Text style={styles.splitLabel}>steps a day</Text>
+                    </View>
+                    <View style={styles.splitCell}>
+                      <GhostText style={styles.splitValue}>7.2</GhostText>
+                      <Text style={styles.splitLabel}>hours asleep</Text>
+                    </View>
+                  </View>
+                  <Text style={styles.chartCaption}>{HEALTH_CAPTION}</Text>
+                </View>
+              </CardSection>
+            </Skeleton>
+          )}
           {(healthFindingRows.length > 0 || averageSteps !== null || averageSleep !== null) && (
             <CardSection title="Movement and sleep" tone="teal">
               <View style={styles.block}>
@@ -434,10 +464,7 @@ export function MoodInsightsScreen() {
                     )}
                   </View>
                 )}
-                <Text style={styles.chartCaption}>
-                  From Apple Health, last {HEALTH_HISTORY_DAYS} days, logged days only. Patterns
-                  {' '}aren’t cause and effect.
-                </Text>
+                <Text style={styles.chartCaption}>{HEALTH_CAPTION}</Text>
               </View>
             </CardSection>
           )}

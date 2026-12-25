@@ -52,7 +52,7 @@ import { EditorSheet } from './EditorSheet';
 import { CountStepper } from './CountStepper';
 import { SegmentedControl, type SegmentOption } from './SegmentedControl';
 import { useColors } from '../theme/ThemeContext';
-import { spacing, font, lineHeight, fontWeight, interaction, type Colors } from '../theme';
+import { iconSize, spacing, font, lineHeight, fontWeight, interaction, type Colors } from '../theme';
 import { editorTitle, rowRun, sectionHead } from '../theme/textStyles';
 import { dayKeyOf, dayKeyToDate, formatDeadlineDate } from '../utils/dateUtils';
 import { addDays } from 'date-fns/addDays';
@@ -94,6 +94,7 @@ import { HelpText } from './HelpText';
 import { BUTTON_LABEL } from '../copy/shared';
 import { FieldLabel } from './FieldLabel';
 import { HoverTouchable } from './HoverTouchable';
+import { BusyIcon } from './BusyIcon';
 
 const NUDGE_MODE_OPTIONS: SegmentOption<NudgeMode>[] = NUDGE_MODES.map(mode => ({
   value: mode,
@@ -867,6 +868,7 @@ export function ProjectEditor({ visible, project: liveProject, isNew, onClose }:
                 maxLength={DESTINATION_MAX_LENGTH}
                 accessibilityLabel="Where you’re going"
               />
+              {placeSuggestions.searching && <BusyIcon size={iconSize.sm} color={colors.textTertiary} />}
             </View>
           </>
         )}

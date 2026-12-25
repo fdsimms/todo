@@ -14,8 +14,9 @@ import { NameSheet, type NameRequest } from './NameSheet';
 import { WorkoutTimesSheet, type TimeEnd } from './WorkoutTimesSheet';
 import { WorkoutRecordRows } from './WorkoutRecordRows';
 import { WorkoutStatTiles } from './WorkoutStatTiles';
-import { WorkoutHeartRateCard } from './WorkoutHeartRateCard';
+import { WorkoutHeartRateCard, WorkoutHeartRateGhost } from './WorkoutHeartRateCard';
 import { ExerciseDetailSheet } from './ExerciseDetailSheet';
+import { BusyIcon } from './BusyIcon';
 import type { WorkoutSet } from '../types';
 import { useWorkoutStore } from '../store/useWorkoutStore';
 import { useSettingsStore } from '../store/useSettingsStore';
@@ -134,7 +135,7 @@ export function WorkoutDetailSheet({ visible, sessionId, onClose, onOpenRoutine 
   const measuredOnWatch = (inHealth || awaitingWatch) && session?.measuredOnWatch === true;
 
   // ==== heart rate, read back from Health (phase 9) ====
-  const heartRate = useWorkoutHeartRate(session, visible);
+  const { value: heartRate, reading: readingHeartRate } = useWorkoutHeartRate(session, visible);
   const typedMaxHeartRate = useSettingsStore(s => s.maxHeartRate);
   const birthYear = useSettingsStore(s => s.bodyProfile.birthYear);
 
@@ -451,6 +452,12 @@ export function WorkoutDetailSheet({ visible, sessionId, onClose, onOpenRoutine 
               unit={unit}
             />
 
+            {readingHeartRate && (
+              <>
+                <Text style={styles.groupLabel}>Heart rate</Text>
+                <WorkoutHeartRateGhost />
+              </>
+            )}
             {heartRate && (
               <>
                 <Text style={styles.groupLabel}>Heart rate</Text>
@@ -606,8 +613,11 @@ export function WorkoutDetailSheet({ visible, sessionId, onClose, onOpenRoutine 
                 activeOpacity={interaction.activeOpacity}
                 accessibilityRole="button"
                 accessibilityHint="Adds this workout to your trainer’s Google Sheet, replacing what was sent before"
+                accessibilityState={{ disabled: sheetSending, busy: sheetSending }}
               >
-                <Text style={styles.actionText}>{sheetSending ? 'Sending…' : 'Send to sheet'}</Text>
+                {sheetSending
+                  ? <BusyIcon size={iconSize.md} color={colors.accentText} />
+                  : <Text style={styles.actionText}>Send to sheet</Text>}
               </TouchableOpacity>
             )}
 

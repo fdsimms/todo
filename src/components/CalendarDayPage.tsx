@@ -16,6 +16,8 @@ import type { MultiDayColumn } from './MultiDayTimeline';
 export interface CalendarDay extends MultiDayColumn {
   /** The day's calendar was read, so an empty list means an empty day. */
   known: boolean;
+  /** Not known yet, and the read that will say is still out. */
+  pending: boolean;
   /** Only the multi-day read reaches this day. */
   tripOnly: boolean;
   extras: DayExtras | undefined;
@@ -30,6 +32,8 @@ interface Props {
   nowMinutes: number | null;
   /** Read my calendar is off, which the page says above the hours. */
   calendarOff: boolean;
+  /** The read has been out long enough to say so. Until then a day still being read says nothing. */
+  slowRead: boolean;
   use24Hour: boolean;
   scroll: PageScrollProps;
   scrollEnabled: boolean;
@@ -61,7 +65,7 @@ interface Props {
  * one that never changes.
  */
 export const CalendarDayPage = React.memo(function CalendarDayPage({
-  day, todayKey, nowMinutes, calendarOff, use24Hour, scroll, scrollEnabled, refreshControl, contentStyle,
+  day, todayKey, nowMinutes, calendarOff, slowRead, use24Hour, scroll, scrollEnabled, refreshControl, contentStyle,
   place, onHoursLayout, timelineRef, placeholderMinutes, onPressTask, onToggleTask, onPressEvent, onPressSlot,
   onHoldLockedEvent, onCreateRange, onRescheduleEvent, onDragStateChange,
 }: Props) {
@@ -88,7 +92,8 @@ export const CalendarDayPage = React.memo(function CalendarDayPage({
       <DayBand
         allDay={day.timeline.allDay}
         meals={day.extras?.meals ?? NO_MEALS}
-        busyKnown={day.known}
+        busyKnown={day.known || (day.pending && !slowRead)}
+        busyPending={day.pending}
         tripOnly={day.tripOnly}
       />
       <View onLayout={e => onHoursLayout(place, e.nativeEvent.layout.y)}>

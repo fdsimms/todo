@@ -25,6 +25,7 @@ import { MergedCalendarsBadge } from './MergedCalendarsBadge';
 import { EventTail } from './EventTail';
 import { MIN_TAIL_HEIGHT, tailHeightFor, tailLimitMinutes } from '../utils/eventTail';
 import { TimelineTaskBox } from './TimelineTaskBox';
+import { BusyIcon } from './BusyIcon';
 import { TitleLineMeasurer, type MeasuredTitle } from './TitleLineMeasurer';
 import { useTitleLines } from '../hooks/useTitleLines';
 import { useTimelineFabAim, type TimelineFabHandle } from '../hooks/useTimelineFabAim';
@@ -188,7 +189,7 @@ export function DayTitles({ days }: { days: readonly { dayStart: Date; timeline:
  * especially is a day and a slot by construction. The screen draws it as the
  * timeline's sibling, so where the hours start is one measured view.
  */
-export function DayBand({ allDay, meals, busyKnown, tripOnly }: {
+export function DayBand({ allDay, meals, busyKnown, busyPending, tripOnly }: {
   allDay: DayTimelineData['allDay'];
   meals: readonly MealPlanEntry[];
   /**
@@ -197,6 +198,8 @@ export function DayBand({ allDay, meals, busyKnown, tripOnly }: {
    * then be a confident lie, so the band says so instead.
    */
   busyKnown: boolean;
+  /** The read for this day is still running, which the band says in place of "not read". */
+  busyPending: boolean;
   /**
    * Past the fortnight read, only events spanning several days were read for
    * this day (the trip read). The notice says that rather than "not read",
@@ -210,7 +213,8 @@ export function DayBand({ allDay, meals, busyKnown, tripOnly }: {
     ...(busyKnown ? [] : [{
       key: 'unknown',
       icon: 'help-circle-outline' as const,
-      text: tripOnly ? 'Only events lasting several days are read this far ahead' : 'Calendar not read for this day',
+      busy: busyPending,
+      text: busyPending ? 'Reading your calendar…' : tripOnly ? 'Only events lasting several days are read this far ahead' : 'Calendar not read for this day',
     }]),
     ...allDay.map(e => ({ key: `ad-${e.id}`, icon: 'calendar-outline' as const, text: e.title })),
     ...meals.map(m => ({
@@ -224,7 +228,9 @@ export function DayBand({ allDay, meals, busyKnown, tripOnly }: {
     <View style={styles.band}>
       {items.map(item => (
         <View key={item.key} style={styles.bandRow}>
-          <Ionicons name={item.icon} size={14} color={colors.textSecondary} />
+          {'busy' in item && item.busy
+            ? <BusyIcon size={14} color={colors.textSecondary} />
+            : <Ionicons name={item.icon} size={14} color={colors.textSecondary} />}
           <Text style={styles.bandText} numberOfLines={1}>{item.text}</Text>
         </View>
       ))}

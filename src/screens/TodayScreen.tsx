@@ -301,6 +301,7 @@ import { TwoPane } from '../components/TwoPane';
 import { useTwoPane } from '../hooks/useTwoPane';
 import { deviceIsMac } from '../utils/deviceKind';
 import { useLingering } from '../hooks/useLingering';
+import { useBusy } from '../hooks/useBusy';
 import { HeaderTabs } from '../components/HeaderTabs';
 import { DayBeats, HeaderCoins, HeaderWeather } from '../components/TodayHeaderParts';
 import { BUTTON_LABEL } from '../copy/shared';
@@ -967,6 +968,7 @@ export function TodayScreen() {
   // file stays in the App Group folder until the tasks are added or it is
   // discarded, so closing the sheet leaves the banner up (see SharedImageBanner).
   const sharedImageNames = useSharedImageStore(useShallow(s => s.names));
+  const openingShared = useBusy();
   const [sharedImages, setSharedImages] = useState<{ names: string[]; images: RecipeImage[] } | null>(null);
   // Events still waiting to become a task, from an itinerary import that read
   // more than one. Drained one at a time by the effect below, which opens the
@@ -5709,7 +5711,8 @@ export function TodayScreen() {
         {sharedImageNames.length > 0 && !isDemoModeActive() && (
           <SharedImageBanner
             count={sharedImageNames.length}
-            onRead={handleReadSharedImage}
+            onRead={() => { void openingShared.run(handleReadSharedImage); }}
+            busy={openingShared.busy}
             onDiscard={() => { void discardAndRefreshSharedImages(sharedImageNames.slice(0, MAX_SHARED_IMAGES_PER_READ)); }}
           />
         )}

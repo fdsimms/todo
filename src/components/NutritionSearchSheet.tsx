@@ -16,6 +16,8 @@ import { type RankedFood } from '../utils/foodSearchMatch';
 import { useFoodDatabaseSearch } from '../hooks/useFoodDatabaseSearch';
 import { haptics } from '../utils/haptics';
 import { EmptyState } from './EmptyState';
+import { Skeleton } from './Skeleton';
+import { GhostFoodRows } from './SkeletonRows';
 import { SheetHeaderButton } from './SheetHeaderButton';
 import { SheetHeader } from './SheetHeader';
 import type { FoodNutrition } from '../types';
@@ -208,7 +210,9 @@ export function NutritionSearchSheet({ visible, itemName, onClose, onPick, onOpe
           renderItem={renderRow}
           keyboardShouldPersistTaps="handled"
           ListEmptyComponent={
-            searching || !searched ? null : (
+            searching ? (
+              <Skeleton label="Searching"><GhostFoodRows rowStyles={styles} /></Skeleton>
+            ) : !searched ? null : (
               <EmptyState
                 icon="nutrition-outline"
                 title={error ? 'Nothing to show' : 'No matching foods'}

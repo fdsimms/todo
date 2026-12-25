@@ -4,7 +4,6 @@ import {
   Text,
   TouchableOpacity,
   ScrollView,
-  ActivityIndicator,
   StyleSheet,
 } from 'react-native';
 import { SheetModal } from './SheetModal';
@@ -16,6 +15,8 @@ import { confirmDiscard } from '../utils/confirmDiscard';
 import { useTaskStore } from '../store/useTaskStore';
 import { dbTransaction } from '../db/database';
 import { EmptyState } from './EmptyState';
+import { Skeleton, WorkingLine } from './Skeleton';
+import { GhostChecklist } from './SkeletonRows';
 import { suggestProjectTasks, describeAIError, type ProjectTaskSuggestion } from '../services/aiSuggestions';
 import { SheetHeader } from './SheetHeader';
 import { SheetHeaderButton } from './SheetHeaderButton';
@@ -48,7 +49,9 @@ export function ProjectTaskSuggestionsSheet({
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const addTask = useTaskStore(s => s.addTask);
 
-  const [loading, setLoading] = useState(false);
+  // True until an answer is in, closed included: the sheet asks in an effect
+  // as it opens, and the frame before that must not say nothing came back.
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [suggestions, setSuggestions] = useState<ProjectTaskSuggestion[]>([]);
   // Indices of accepted suggestions; everything starts accepted.
@@ -86,7 +89,7 @@ export function ProjectTaskSuggestionsSheet({
   useEffect(() => {
     if (!visible) {
       requestIdRef.current++;
-      setLoading(false);
+      setLoading(true);
       setSuggestions([]);
       setAccepted(new Set());
       setError(null);
@@ -151,10 +154,10 @@ export function ProjectTaskSuggestionsSheet({
         />
 
         {loading ? (
-          <View style={styles.centered}>
-            <ActivityIndicator size="large" color={colors.purple} />
-            <Text style={styles.loadingText}>Generating tasks for “{projectTitle}”…</Text>
-          </View>
+          <ScrollView contentContainerStyle={styles.list} scrollEnabled={false}>
+            <WorkingLine text={`Generating tasks for “${projectTitle}”…`} />
+            <Skeleton><GhostChecklist rowStyles={styles} /></Skeleton>
+          </ScrollView>
         ) : error ? (
           <EmptyState
             icon="cloud-offline-outline"
@@ -225,8 +228,6 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     paddingHorizontal: spacing.md, paddingVertical: spacing.md,
     borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.separator,
   },
-  centered: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.xl, gap: spacing.md },
-  loadingText: { color: colors.textSecondary, fontSize: font.md, textAlign: 'center' },
   list: { paddingTop: spacing.md, paddingBottom: 120 },
   intro: {
     color: colors.textTertiary, fontSize: font.sm,

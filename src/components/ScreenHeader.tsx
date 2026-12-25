@@ -13,6 +13,7 @@ import { PointerView } from './PointerView';
 import { BeatIcon } from './BeatIcon';
 import { AnimatedNumber } from './AnimatedNumber';
 import { BackChip } from './BackChip';
+import { GhostText, Skeleton } from './Skeleton';
 
 export interface ScreenHeaderAction {
   icon: BeatIconName;
@@ -62,6 +63,11 @@ interface Props {
   onTitlePress?: () => void;
   /** Spoken label for the title button. Falls back to the title itself. */
   titleAccessibilityLabel?: string;
+  /**
+   * Words about as long as the subtitle, while it is still being read: a gray
+   * bar holds its place. `subtitle` wins once there is one.
+   */
+  subtitleGhost?: string;
   /** Makes the subtitle a button: Today's planned time opens the day's figures. */
   onSubtitlePress?: () => void;
   /** Spoken label for the subtitle button. Falls back to the subtitle itself. */
@@ -129,7 +135,7 @@ export function ScreenHeader(props: Props) {
   );
 }
 
-function Header({ title, subtitle, overline, actions, beforeActions, onTitlePress, titleAccessibilityLabel, onSubtitlePress, subtitleAccessibilityLabel, subtitleRolls = false, overlineExtra, topLeft, compact = false, titleSlot, children }: Props) {
+function Header({ title, subtitle, subtitleGhost, overline, actions, beforeActions, onTitlePress, titleAccessibilityLabel, onSubtitlePress, subtitleAccessibilityLabel, subtitleRolls = false, overlineExtra, topLeft, compact = false, titleSlot, children }: Props) {
   // The field's colors, not the page's (`HeaderColors`).
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -241,7 +247,10 @@ function Header({ title, subtitle, overline, actions, beforeActions, onTitlePres
     </View>
   );
 
-  const subtitleText = subtitle == null ? null
+  const subtitleText = subtitle == null
+    ? (subtitleGhost === undefined ? null : (
+      <Skeleton style={styles.factShrinks}><GhostText style={styles.fact}>{subtitleGhost}</GhostText></Skeleton>
+    ))
     : subtitleRolls ? <AnimatedNumber text={subtitle} style={styles.fact} containerStyle={styles.factShrinks} />
     : <Text style={[styles.fact, styles.factShrinks]}>{subtitle}</Text>;
 

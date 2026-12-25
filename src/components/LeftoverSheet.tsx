@@ -783,6 +783,7 @@ export function LeftoverSheet({
                       icon="sparkles-outline"
                       label={estimating ? 'Estimating…' : nutrition ? 'Estimate again' : 'Estimate'}
                       onPress={runEstimate}
+                      busy={estimating}
                       accessibilityLabel={`Estimate the nutrition of ${cleanTitle || 'this container'}`}
                     />
                     {!!nutrition && (

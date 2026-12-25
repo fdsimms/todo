@@ -94,6 +94,7 @@ export function FrankiTokenRows({ entryId, linkToPrivacy = false, nested = false
         iconColor={nested || !account.hasToken ? undefined : colors.accent}
         label="Status key"
         hint={tokenHint(account.hasToken, account.snapshot, account.refreshing)}
+        busy={account.hasToken && account.refreshing}
         alwaysShowHint
       >
         <TextField

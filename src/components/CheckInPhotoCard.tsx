@@ -7,7 +7,9 @@ import { HoverTouchable } from './HoverTouchable';
 import { HelpText } from './HelpText';
 import { PillGroup } from './PillGroup';
 import { useSheetMount } from '../hooks/useSheetMount';
+import { useBusy } from '../hooks/useBusy';
 import type { CardAnchor } from './CardSheet';
+import { BusyIcon } from './BusyIcon';
 import { useColors } from '../theme/ThemeContext';
 import { spacing, radius, font, iconSize, interaction, type Colors } from '../theme';
 import { haptics } from '../utils/haptics';
@@ -44,6 +46,7 @@ export function CheckInPhotoCard({ targets, staged, onChange }: Props) {
   const [pickedKey, setPickedKey] = useState<string | null>(null);
   const [menuAnchor, setMenuAnchor] = useState<CardAnchor | null>(null);
   const mountMenu = useSheetMount(menuAnchor !== null);
+  const adding = useBusy();
 
   const keyOf = (t: PhotoTarget) => `${t.experimentId}:${t.angle}`;
   const target = targets.find(t => keyOf(t) === pickedKey) ?? targets[0];
@@ -107,10 +110,14 @@ export function CheckInPhotoCard({ targets, staged, onChange }: Props) {
             setMenuAnchor({ x: e.nativeEvent.pageX, y: e.nativeEvent.pageY });
           }}
           activeOpacity={interaction.activeOpacity}
+          disabled={adding.busy}
+          accessibilityState={{ disabled: adding.busy, busy: adding.busy }}
           accessibilityRole="button"
           accessibilityLabel={`Add a ${target.angle} photo`}
         >
-          <Ionicons name="camera-outline" size={iconSize.md} color={colors.accentText} />
+          {adding.busy
+            ? <BusyIcon size={iconSize.md} color={colors.accentText} />
+            : <Ionicons name="camera-outline" size={iconSize.md} color={colors.accentText} />}
         </HoverTouchable>
       </View>
       <HelpText style={styles.hint}>Filed under the experiment when you save. Stays on this phone.</HelpText>
@@ -119,8 +126,8 @@ export function CheckInPhotoCard({ targets, staged, onChange }: Props) {
         title={`Add a ${target.angle} photo`}
         anchor={menuAnchor}
         actions={[
-          { key: 'camera', label: 'Take a photo', icon: 'camera-outline', onPress: () => { void pick('camera'); } },
-          { key: 'library', label: 'Choose from library', icon: 'images-outline', onPress: () => { void pick('library'); } },
+          { key: 'camera', label: 'Take a photo', icon: 'camera-outline', onPress: () => { void adding.run(() => pick('camera')); } },
+          { key: 'library', label: 'Choose from library', icon: 'images-outline', onPress: () => { void adding.run(() => pick('library')); } },
         ]}
         onClose={() => setMenuAnchor(null)}
       />}

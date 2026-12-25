@@ -124,7 +124,7 @@ export function PlaceReminderPicker({ placeId, on, onChange }: Props) {
         variant="neutral"
         surface="card"
         style={styles.saveHere}
-        disabled={saving}
+        busy={saving}
         onPress={() => { void saveHere(); }}
       />
       {placeId !== null && (
