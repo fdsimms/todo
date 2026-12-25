@@ -43,6 +43,22 @@ describe('WidgetPalette', () => {
   });
 });
 
+describe('WidgetSectionColor', () => {
+  const swift = read('todo-widget/WidgetShared.swift');
+  const tones = (name: 'dark' | 'light') => {
+    const start = swift.indexOf(`private var ${name}: WidgetSectionTones`);
+    const body = swift.slice(start, swift.indexOf('\n    }\n', start));
+    return Object.fromEntries(
+      [...body.matchAll(/case \.(\w+): return WidgetSectionTones\(tint: Color\(hex: "(\w{6})"\), ink: Color\(hex: "(\w{6})"\)\)/g)]
+        .map(([, section, tint, ink]) => [section, { tint: `#${tint}`, ink: `#${ink}` }]),
+    );
+  };
+
+  it.each([['dark', nightColors], ['light', lightColors]] as const)("matches the theme's section colors in %s", (name, colors) => {
+    expect(tones(name)).toEqual(colors.sections);
+  });
+});
+
 describe("the share extension's card", () => {
   const swift = read('todo-share/ShareViewController.swift');
   const pairs = [...swift.matchAll(/private static let (\w+) = themed\(light: 0x(\w{6}), dark: 0x(\w{6})\)/g)];

@@ -130,7 +130,7 @@ export function AutomationsScreen() {
         title="Automations"
         subtitle={describeGeneratedCounts(counts)}
         actions={[{
-          icon: 'pulse-outline',
+          icon: 'activity',
           onPress: () => navigation.navigate('UnattendedLog' as never),
           accessibilityLabel: 'Activity',
         }]}

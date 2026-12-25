@@ -19,12 +19,12 @@ export type AddTaskType = 'stack' | 'template' | 'import' | 'importTasks' | 'eve
 // A tap is Task (`tapKey`), and the rest of the menu is a hold away. The FAB's
 // "Add task" label is what e2e/maestro/ taps to reach quick add.
 const ITEMS: FabMenuItem[] = [
-  { key: 'stack', label: 'Stack', icon: 'layers' },
-  { key: 'template', label: 'Template', icon: 'copy' },
-  { key: 'import', label: 'Import event', icon: 'scan-outline' },
-  { key: 'importTasks', label: 'Import tasks', icon: 'image-outline' },
-  { key: 'event', label: 'Event', icon: 'calendar-outline' },
-  { key: 'task', label: 'Task', icon: 'checkbox' },
+  { key: 'stack', label: 'Stack', icon: 'stacks' },
+  { key: 'template', label: 'Template', icon: 'templates' },
+  { key: 'import', label: 'Import event', icon: 'scan' },
+  { key: 'importTasks', label: 'Import tasks', icon: 'photo' },
+  { key: 'event', label: 'Event', icon: 'calendar' },
+  { key: 'task', label: 'Task', icon: 'today' },
 ];
 
 interface Props {

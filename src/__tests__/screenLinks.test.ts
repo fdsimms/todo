@@ -2,7 +2,7 @@ import { quickActionScreens, resolveScreen, screenKey, screenSymbol } from '../u
 import type { NavSearchResult } from '../utils/navHubs';
 
 const dest = (route: string, label: string): NavSearchResult =>
-  ({ route, label, icon: 'list-outline', hubLabel: null }) as NavSearchResult;
+  ({ route, label, icon: 'beat-list', hubLabel: null }) as NavSearchResult;
 
 const DESTINATIONS = [dest('FoodLog', 'Food log'), dest('MealPlan', 'Meal plan'), dest('Mood', 'Mood')];
 

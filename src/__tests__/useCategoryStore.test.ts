@@ -6,7 +6,7 @@ import {
   CALENDAR_EVENTS_CATEGORY,
 } from '../store/useCategoryStore';
 import { useSettingsStore } from '../store/useSettingsStore';
-import { dbGetSetting, dbInsertCategory, dbReorderCategories, dbSetCategoryColor } from '../db/database';
+import { dbGetSetting, dbInsertCategory, dbReorderCategories, dbSetCategoryColor, dbSetCategoryMark } from '../db/database';
 import { categoryColorOf } from '../utils/sectionColor';
 import type { Category } from '../types';
 
@@ -33,7 +33,7 @@ jest.mock('../db/database', () => ({
   dbSetCategoryExcludeFromSuggestions: jest.fn(),
   dbSetCategoryExcludeFromNewTasksBanner: jest.fn(),
   dbSetCategoryBackfillDismissedFields: jest.fn(),
-  dbSetCategoryEmoji: jest.fn(),
+  dbSetCategoryMark: jest.fn(),
   dbSetCategoryDefaultTimeSegments: jest.fn(),
   dbReorderCategories: jest.fn(),
   dbSetCategoryColor: jest.fn(),
@@ -168,6 +168,36 @@ describe('ensureGeneratedTaskCategory', () => {
     useSettingsStore.setState({ supplyReorderTasks: true });
     ensureGeneratedTaskCategory('supplyReorder', { force: true });
     expect(useSettingsStore.getState().supplyReorderTaskCategory).toBe('Supplies');
+  });
+});
+
+describe('a category\'s emoji and icon', () => {
+  const marks = () => useCategoryStore.getState().categories.map(c => [c.emoji, c.icon ?? null]);
+
+  beforeEach(() => {
+    useCategoryStore.setState({ categories: [{ ...category('Home'), emoji: '🏠' }] });
+  });
+
+  it('has one or the other: an icon replaces the emoji, and an emoji the icon', () => {
+    useCategoryStore.getState().setCategoryIcon('Home', 'home');
+    expect(dbSetCategoryMark).toHaveBeenLastCalledWith('cat-Home', null, 'home');
+    expect(marks()).toEqual([[null, 'home']]);
+    useCategoryStore.getState().setCategoryEmoji('Home', '🏡');
+    expect(dbSetCategoryMark).toHaveBeenLastCalledWith('cat-Home', '🏡', null);
+    expect(marks()).toEqual([['🏡', null]]);
+  });
+
+  it('leaves the other alone when one is cleared', () => {
+    useCategoryStore.getState().setCategoryIcon('Home', null);
+    expect(marks()).toEqual([['🏠', null]]);
+    useCategoryStore.getState().setCategoryIcon('Home', 'home');
+    useCategoryStore.getState().setCategoryEmoji('Home', null);
+    expect(marks()).toEqual([[null, 'home']]);
+  });
+
+  it('does nothing for a name with no category', () => {
+    useCategoryStore.getState().setCategoryIcon('Gone', 'home');
+    expect(dbSetCategoryMark).not.toHaveBeenCalled();
   });
 });
 

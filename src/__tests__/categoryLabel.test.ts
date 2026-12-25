@@ -1,4 +1,4 @@
-import { categoryLabel } from '../utils/categoryLabel';
+import { categoryIconByName, categoryLabel } from '../utils/categoryLabel';
 import type { Category } from '../types';
 
 const cat = (name: string, emoji?: string): Category =>
@@ -29,5 +29,19 @@ describe('categoryLabel', () => {
 
   it('works with no categories loaded', () => {
     expect(categoryLabel('Work', [])).toBe('Work');
+  });
+
+  it('is the bare name for a category marked with an icon, which a string can\'t hold', () => {
+    expect(categoryLabel('Home', [{ ...cat('Home'), icon: 'home' }])).toBe('Home');
+  });
+});
+
+describe('categoryIconByName', () => {
+  it('finds the icon, and is null for an emoji, for neither and for no such category', () => {
+    const all = [...categories, { ...cat('Home'), icon: 'home' as const }];
+    expect(categoryIconByName('Home', all)).toBe('home');
+    expect(categoryIconByName('Work', all)).toBeNull();
+    expect(categoryIconByName('Errands', all)).toBeNull();
+    expect(categoryIconByName('Gone', all)).toBeNull();
   });
 });

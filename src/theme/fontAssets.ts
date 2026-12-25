@@ -53,6 +53,11 @@ export const BRAND_FONT_ASSETS: Record<string, number> = {
     BricolageGrotesque_800ExtraBold: require('@expo-google-fonts/bricolage-grotesque/800ExtraBold/BricolageGrotesque_800ExtraBold.ttf'),
 };
 
+/** The app's own icons, keyed by `BEAT_FONT`. Built by scripts/beat-icons/build.py. */
+export const ICON_FONT_ASSETS: Record<string, number> = {
+  BeatIcons: require('../../assets/fonts/BeatIcons.ttf'),
+};
+
 /**
  * The regular face of each bundled font, for previewing all the options at once.
  *

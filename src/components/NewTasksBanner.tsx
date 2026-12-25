@@ -1,13 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Text, View, StyleSheet, Animated, TouchableOpacity, ScrollView, useWindowDimensions } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { CategoryName } from './CategoryMark';
 import { useBannerInset, useColors } from '../theme/ThemeContext';
 import { animation, font, fontWeight, iconSize, interaction, radius, spacing, type Colors } from '../theme';
 import { PressableScale } from './PressableScale';
 import { useReduceMotion } from '../utils/useReduceMotion';
 import { haptics } from '../utils/haptics';
 import { animateLayout } from '../utils/layoutAnimation';
-import { useCategoryStore } from '../store/useCategoryStore';
 import { useProjectStore } from '../store/useProjectStore';
 import type { Task } from '../types';
 import { RotatingChevron } from './RotatingChevron';
@@ -167,11 +167,7 @@ function NewTaskRow({
   colors: Colors;
   onPress: () => void;
 }) {
-  const categoryEmoji = useCategoryStore(s => (task.category ? s.getCategoryByName(task.category)?.emoji ?? null : null));
   const projectTitle = useProjectStore(s => (task.projectId ? s.getProjectById(task.projectId)?.title ?? null : null));
-  const categoryLabel = task.category
-    ? categoryEmoji ? `${categoryEmoji} ${task.category}` : task.category
-    : null;
 
   // The title the Today row shows: the active chain step, or the member a
   // rotation has planned for today, rather than the task's own name.
@@ -199,8 +195,8 @@ function NewTaskRow({
               project rather than trailing it, because two labels behind a
               title is what squeezed the title to an ellipsis in the first
               place — and the title is the half the user is reading. */}
-          {!projectTitle && categoryLabel && (
-            <Text style={styles.taskCategory} numberOfLines={1}>{categoryLabel}</Text>
+          {!projectTitle && task.category && (
+            <Text style={styles.taskCategory} numberOfLines={1}><CategoryName name={task.category} /></Text>
           )}
         </View>
         {projectTitle && (
@@ -209,8 +205,8 @@ function NewTaskRow({
               <Ionicons name="briefcase-outline" size={iconSize.xs} color={colors.textSecondary} />
               <Text style={styles.taskProject} numberOfLines={1}>{projectTitle}</Text>
             </View>
-            {categoryLabel && (
-              <Text style={styles.taskCategory} numberOfLines={1}>{categoryLabel}</Text>
+            {task.category && (
+              <Text style={styles.taskCategory} numberOfLines={1}><CategoryName name={task.category} /></Text>
             )}
           </View>
         )}

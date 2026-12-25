@@ -67,6 +67,7 @@ function updateCategoryResult(replica: Replica, name: string) {
   return {
     name: category.name,
     ...(category.emoji ? { emoji: category.emoji } : {}),
+    ...(category.icon ? { icon: category.icon } : {}),
     color: categoryColorOf(category),
     ...(category.scheduleDays ? { schedule: { days: category.scheduleDays, start: category.scheduleStart, end: category.scheduleEnd } } : {}),
     hideOnVacation: category.hideOnVacation,

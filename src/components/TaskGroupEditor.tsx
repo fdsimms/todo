@@ -8,6 +8,7 @@ import {
   Alert,
 } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { CategoryName } from './CategoryMark';
 import type { Task, TaskGroup } from '../types';
 import { TITLE_MAX_LENGTH } from '../types';
 import { getVisibleAt, isRelevantToGroupToday, isTaskDeferred, isTaskVisible } from '../utils/visibilityUtils';
@@ -87,8 +88,8 @@ function memberSchedule(task: Task): string {
 
 // Bottom-up: "New task" ends up closest to the button.
 const ADD_MENU_ITEMS: FabMenuItem[] = [
-  { key: 'existing', label: 'Add existing', icon: 'albums-outline' },
-  { key: 'new', label: 'New task', icon: 'checkbox' },
+  { key: 'existing', label: 'Add existing', icon: 'cards' },
+  { key: 'new', label: 'New task', icon: 'today' },
 ];
 
 // The add button, naming what a release right now would do. Same wrapper shape
@@ -688,7 +689,7 @@ export function TaskGroupEditor({ visible, group: liveGroup, isNew, onClose, pro
                 style={[styles.pill, category === cat && styles.pillActive]}
                 onPress={() => { haptics.tap(); setCategory(cat); closeField('category'); }}
               >
-                <Text style={[styles.pillText, category === cat && styles.pillTextActive]}>{categoryLabel(cat, categories)}</Text>
+                <Text style={[styles.pillText, category === cat && styles.pillTextActive]}><CategoryName name={cat} /></Text>
               </HoverTouchable>
             ))}
           </View>

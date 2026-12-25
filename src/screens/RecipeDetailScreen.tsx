@@ -29,7 +29,7 @@ import { FactLines } from '../components/FactLines';
 import { useCopyToClipboard } from '../hooks/useCopyToClipboard';
 import { useMeasuredTextWidth } from '../hooks/useMeasuredTextWidth';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { ThumbIcon } from '../components/ThumbIcon';
+import { BeatIcon } from '../components/BeatIcon';
 import { useShallow } from 'zustand/react/shallow';
 import type { ComponentPlacement, RecipeBlank, RecipeIngredient, RecipeOverride, RecipePrepTask, RecipeStep, RecipeVote } from '../types';
 import { GROCERY_NAME_MAX_LENGTH, RECIPE_CHOICE_GROUP_MAX_LENGTH, RECIPE_SECTION_MAX_LENGTH, RECIPE_VOTE_LABELS, RECIPE_STEP_NOTE_MAX_LENGTH, TITLE_MAX_LENGTH } from '../types';
@@ -2299,9 +2299,9 @@ export function RecipeDetailScreen() {
                 accessibilityRole="button"
                 accessibilityLabel={recipe.vote ? `Rating: ${RECIPE_VOTE_LABELS[recipe.vote]}. Change rating` : 'Rate this recipe'}
               >
-                <ThumbIcon
-                  filled={recipe.vote === 'loved'}
-                  down={recipe.vote === 'never'}
+                <BeatIcon
+                  name={recipe.vote === 'never' ? 'thumbDown' : 'thumbUp'}
+                  solid={recipe.vote === 'loved'}
                   size={iconSize.md}
                   color={recipe.vote ? onField.orangeText : onField.text}
                 />
@@ -2329,7 +2329,7 @@ export function RecipeDetailScreen() {
                 accessibilityRole="button"
                 accessibilityLabel="More actions for this recipe"
               >
-                <Ionicons name="ellipsis-horizontal" size={iconSize.md} color={onField.text} />
+                <BeatIcon name="dots" size={iconSize.md} color={onField.text} />
               </HoverTouchable>
             )}
           </View>
@@ -2345,7 +2345,7 @@ export function RecipeDetailScreen() {
             accessibilityRole="button"
             accessibilityLabel={`Back to ${route.params.fromName}`}
           >
-            <Ionicons name="chevron-back" size={iconSize.xs} color={onField.accentText} />
+            <BeatIcon name="back" size={iconSize.xs} color={onField.accentText} />
             <Text style={[styles.fromStripText, { color: onField.accentText }]} numberOfLines={1}>
               Back to {route.params.fromName}
             </Text>

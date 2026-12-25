@@ -22,6 +22,7 @@ import {
 } from 'react-native';
 import { SheetModal } from './SheetModal';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { CategoryMark } from './CategoryMark';
 import { SafeBlurView } from './SafeBlurView';
 import { ScrollEdgeFade } from './ScrollEdgeFade';
 import { SheetScrim } from './SheetScrim';
@@ -111,7 +112,10 @@ export function CategoryPickerList({
   const { query, clear: clearQuery, props: filterField } = useFilterField();
 
   const options: CategoryOption[] = useMemo(
-    () => names.map(name => ({ name, emoji: categories.find(c => c.name === name)?.emoji ?? null })),
+    () => names.map(name => {
+      const category = categories.find(c => c.name === name);
+      return { name, emoji: category?.emoji ?? null, icon: category?.icon ?? null };
+    }),
     [names, categories],
   );
 
@@ -171,9 +175,14 @@ export function CategoryPickerList({
             accessibilityLabel={option.name}
           >
             <View style={styles.rowIcon}>
-              {option.emoji
-                ? <Text style={styles.rowEmoji}>{option.emoji}</Text>
-                : <Ionicons name="folder-outline" size={16} color={colors.textSecondary} />}
+              <CategoryMark
+                emoji={option.emoji}
+                icon={option.icon}
+                size={16}
+                color={colors.textSecondary}
+                emojiStyle={styles.rowEmoji}
+                empty="folder-outline"
+              />
             </View>
             <Text style={[styles.rowName, selected && styles.rowNameSelected]} numberOfLines={1}>
               {option.name}

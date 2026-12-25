@@ -255,6 +255,15 @@ describe('since: features that are new to the person', () => {
     expect(ids([...pushed, ...manyOpen(1, { slotIn: true })])).not.toContain('slot_in');
   });
 
+  it('suggests category icons while several categories have an emoji and none has an icon', () => {
+    const ids = (categories: { name: string; slotIn: boolean; emoji?: string; icon?: string }[]) =>
+      unusedFeatures(fakeReplica({ categories }), { since: '2026-12-25', limit: 20 }).suggestions.map(s => s.id);
+    const withEmoji = ['Home', 'Work', 'Fun'].map(name => ({ name, slotIn: false, emoji: '⭐' }));
+    expect(ids(withEmoji)).toContain('category_icons');
+    expect(ids(withEmoji.slice(1))).not.toContain('category_icons');
+    expect(ids([...withEmoji, { name: 'Pets', slotIn: false, icon: 'paw' }])).not.toContain('category_icons');
+  });
+
   it('suggests an either/or food once several meals are saved and none has one', () => {
     const ids = (savedMeals: unknown[]) =>
       unusedFeatures(fakeReplica({ savedMeals }), { since: '2026-12-01', limit: 20 }).suggestions.map(s => s.id);

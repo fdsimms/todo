@@ -151,10 +151,23 @@ Reach for one of these before hand-rolling the thing it does. Each component's o
   scrolling sheet it towers over the two lines it is explaining and fights the content around it.
   Its text is `textSecondary` for the reason `EmptyState`'s own subtitle is — this says what's
   missing and how to fix it, which is information, not a dim aside.
+- `BeatIcon` (`src/components/BeatIcon.tsx`) — the app's own icons, drawn from the app icon: thick round
+  lines and solid dots. **The tab bar, menu, headers, add button, categories and widgets use these; the
+  small icons inside rows and editors are still Ionicons**, so don't mix the two in one row of controls.
+  Outline for something you can go to or tap, `solid` for the tab you're on and for a category. A slot that
+  only takes these names one plainly (`cart`); one that may also hold an Ionicons name (`NamedIcon`: a menu
+  row, a settings row, a search result) writes `beat-cart`. `BeatGlyph` is the same icon as a character, for
+  the inside of a `Text`. There is no picking one from another set: a missing icon is drawn, in
+  `scripts/beat-icons/drawings.json` on its 24-unit grid with the same line and dots, then built with
+  `uv run scripts/beat-icons/build.py` (`beatIcons.test.ts` fails when it wasn't).
+- `CategoryMark`, `CategoryName`, `CategoryFactIcon` (`src/components/CategoryMark.tsx`) — a category's
+  emoji or icon, in its tile, before its name inside a `Text`, and in a row of facts. A category has one or
+  the other, never both. `categoryLabel` is for text that has to be one string, which can hold an emoji and
+  not an icon, so there a category with an icon is just its name.
 - `PinIcon` (`src/components/PinIcon.tsx`) — the pin glyph everywhere pinning is shown or toggled
-  (the header's pin filter, bulk bar, editor's Pin row, a row's and a section's menu), and one of the
-  two drawn icons in the app (the other is `TargetIcon`, the bullseye for a target the user sets,
-  which `ScreenHeader`, `InlineAction` and `SettingsRow` take as `TARGET_ICON`). Ionicons has no
+  outside a header (the bulk bar, editor's Pin row, a row's and a section's menu; a header uses `BeatIcon`'s
+  `pin`). It and `TargetIcon` (the bullseye for a target the user sets, which `InlineAction` and
+  `SettingsRow` take as `TARGET_ICON`) are drawn to sit beside Ionicons. Ionicons has no
   thumbtack: its `pin`
   is a *map* pin — thin needle, round head — which reads as a location rather than "hold this at
   the top" and goes wispy at `iconSize.sm`. So it's drawn, as two `react-native-svg` paths on the

@@ -113,7 +113,7 @@ import { useCategoryStore } from '../store/useCategoryStore';
 import { offerGeneratedCategoryWriteBack, bulkSetCategoryOffering } from '../utils/generatedCategoryPrompt';
 import { bulkAddTagsAsking, bulkSetPriorityAsking, bulkSetDifficultyAsking, confirmFollowUpScope } from '../utils/bulkScopePrompt';
 import { hasFollowUpSource } from '../utils/followUpTask';
-import { categoryLabel } from '../utils/categoryLabel';
+import { categoryIconByName, categoryLabel } from '../utils/categoryLabel';
 import { useTaskGroupStore } from '../store/useTaskGroupStore';
 import { useSettingsStore, type MealsOnToday } from '../store/useSettingsStore';
 import { TodayGlanceStrip } from '../components/TodayGlanceStrip';
@@ -3974,6 +3974,7 @@ export function TodayScreen() {
         <CompletionCollapse taskIds={sectionIds}>
           <SectionHeading
             title={isCategory ? categoryLabel(item.label, categories) : item.label}
+            icon={isCategory ? categoryIconByName(item.label, categories) : null}
             tone={(isCategory ? categoryColorByName(item.label, categories) : null) ?? 'gray'}
             alone={cardEdgesFor.get(listItemKey(item))?.last}
             collapsed={isCategory ? collapsedCategories.has(item.label) : undefined}
@@ -5580,7 +5581,7 @@ export function TodayScreen() {
     // card, where a row needs a swipe and a sheet per field and leaves the
     // Inbox after the first.
     ...(viewMode === 'inbox' && inboxTasks.length > 0 ? [{
-      icon: 'albums-outline' as const,
+      icon: 'cards' as const,
       onPress: () => setInboxSortVisible(true),
       accessibilityLabel: 'Sort the Inbox one task at a time',
     }] : []),
@@ -5588,7 +5589,7 @@ export function TodayScreen() {
     // filtering, Work mode, a focus session, settings. What is switched on shows
     // as a pill under the tabs instead of a lit button, so the title keeps its room.
     {
-      icon: 'ellipsis-horizontal' as const,
+      icon: 'dots' as const,
       onPress: (e: GestureResponderEvent) => {
         setOptionsMenuAnchor({ x: e.nativeEvent.pageX, y: e.nativeEvent.pageY });
         setOptionsMenuVisible(true);

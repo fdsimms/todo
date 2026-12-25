@@ -217,7 +217,7 @@ export function MoodScreen() {
           : undefined}
         actions={withScreenSettings([
           ...(logs.length > 0 ? [{
-            icon: 'share-outline' as const,
+            icon: 'share' as const,
             onPress: () => { haptics.tap(); setExportOpen(true); },
             accessibilityLabel: 'Export your mood log',
           }] : []),

@@ -1640,20 +1640,20 @@ export function FoodLogScreen() {
           // sheet's Modal presented too, or they have no view controller to
           // present from and silently do nothing.
           ...(estimateRoute !== 'unavailable' ? [{
-            icon: 'sparkles-outline',
+            icon: 'sparkles',
             // The add sheet estimates inline: type what you ate, then Estimate.
             onPress: () => { haptics.tap(); setAddingSlot(guessedSlot); setAddOpen(true); },
             accessibilityLabel: 'Estimate a meal from a description',
           } satisfies ScreenHeaderAction] : []),
           ...(scanShown ? [{
-            icon: 'barcode-outline',
+            icon: 'scan',
             onPress: () => { haptics.tap(); setAddingSlot(guessedSlot); setAddOpen(true); setScanOpen(true); },
             accessibilityLabel: 'Scan a barcode to log',
           } satisfies ScreenHeaderAction] : []),
           // Saved meals, nutrition settings and export live in one menu: three
           // rarely-used icons beside the two logging shortcuts crowded the title.
           {
-            icon: 'ellipsis-horizontal',
+            icon: 'dots',
             onPress: (e: GestureResponderEvent) => {
               haptics.tap();
               setOptionsAnchor({ x: e.nativeEvent.pageX, y: e.nativeEvent.pageY });

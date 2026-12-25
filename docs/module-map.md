@@ -74,6 +74,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/backgroundRefresh.ts` — BACKGROUND_REFRESH_TASK, BACKGROUND_REFRESH_INTERVAL_MINUTES, BackgroundRefreshOutcome, runBackgroundRefresh, runBackgroundSync, runBackgroundFranki, runBackgroundRecordmendations, runWatchWork, useBackgroundRefresh, APP_REFRESH_INTERVAL_MINUTES, +1 more
 - `src/utils/backup.ts` — BACKUP_FORMAT, REDACTED_SETTING_KEYS, isDeviceLocalSetting, BackupRow, Backup, ParseResult, redactSettings, buildBackup, serializeBackup, parseBackup, +4 more
 - `src/utils/backupFile.ts` — writeExportFile, canShare, shareExportFile, shareBackupFile, shareCsvFile, shareMarkdownFile, writePdfFile, sharePdfFile, discardBackupFile, pickBackupFile
+- `src/utils/beatIcon.ts` — BeatIconName, BeatIconRef, isBeatIconName, beatIconFromRef, beatGlyph, beatIconWords
 - `src/utils/beatMark.ts` — BeatMarkGeometry, beatMarkGeometry, BEAT_STEP_MS
 - `src/utils/beatSound.ts` — playBeatSound
 - `src/utils/beats.ts` — BeatRow, BEAT_CHECK_SCALE, MAX_BEATS, beatRow, dayTally
@@ -120,7 +121,8 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/catalogNameHint.ts` — NameHint, nameHintFor
 - `src/utils/catchUpSync.ts` — catchUpWaitsForSync, CATCH_UP_SYNC_TIMEOUT_MS
 - `src/utils/categoryBackfill.ts` — CategoryBackfillFieldId, CategoryBackfillFieldDef, CATEGORY_BACKFILL_FIELDS, isCategoryFieldMissing, isCategoryBackfillDismissed, categoryBackfillCandidates, categoryBackfillFieldCounts, dismissCategoryBackfillField
-- `src/utils/categoryLabel.ts` — categoryLabel
+- `src/utils/categoryIcons.ts` — CategoryMarkValue, NO_MARK, CategoryIconEntry, CategoryIconGroup, CATEGORY_ICON_GROUPS, CATEGORY_ICONS, isCategoryIcon, categoryIconWord, categoryMarkLabel, searchCategoryIcons, +1 more
+- `src/utils/categoryLabel.ts` — categoryLabel, categoryIconByName
 - `src/utils/categoryOrder.ts` — moveCategory, alphabeticalCategories, sortCategoriesByTaskCount
 - `src/utils/categoryPicker.ts` — CategoryOption, CategoryFilterResult, optionLabel, filterCategories, CategorySubmit, resolveCategorySubmit
 - `src/utils/categoryRename.ts` — renameInSeriesDefaults, renameInFollowUpDraft, renameInTitleRules, renameInReminderCaptures, clearInSeriesDefaults, clearInFollowUpDraft, clearInTitleRules
@@ -331,6 +333,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/keyScanQueue.ts` — QueuedKeyScan, QUEUED_KEY_CODE_MAX_LENGTH, parseQueuedKeyScans, keyCodeToken
 - `src/utils/keyShortcuts.ts` — KeyModifier, ShortcutAction, KeyShortcut, KEY_SHORTCUTS, MENU_SHORTCUTS, GO_SHORTCUTS, goRouteFor, shortcutById, chordKey, shortcutKeys, +1 more
 - `src/utils/keyboardDone.ts` — DONE_ACCESSORY_ID, DoneBarKind, doneBarKind, setFloatingDoneFocus, floatingDoneWanted, subscribeFloatingDone, resetFloatingDone
+- `src/utils/keywordMatch.ts` — KeywordEntry, searchByKeyword, suggestByKeyword
 - `src/utils/kitchenHistory.ts` — KitchenEventKind, KitchenEvent, KitchenHistoryDay, kitchenEvents, kitchenHistoryDays, filterKitchenEvents
 - `src/utils/kitchenInventory.ts` — KitchenKind, kitchenEntryId, parseKitchenEntryId, KITCHEN_LINK_URL, kitchenLinkUrl, FRIDGE_SECTION, FREEZER_SECTION, pantrySectionColorOf, PORTION_LABEL, KitchenEntry, +7 more
 - `src/utils/kitchenReorder.ts` — KitchenRow, kitchenRowKey, KitchenDestination, KitchenMove, buildKitchenRows, resolveKitchenDrop, kitchenDragRange

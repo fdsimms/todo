@@ -113,6 +113,8 @@ import type {
 } from '../../src/types';
 import type { ExerciseInput, ExercisePatch, FinishedSessionInput, ProgramInput, SessionPatch, SetInput } from '../../src/store/useWorkoutStore';
 import { SECTION_COLORS, isSectionColor } from '../../src/utils/sectionColor';
+import { CATEGORY_ICONS, isCategoryIcon } from '../../src/utils/categoryIcons';
+import type { BeatIconName } from '../../src/utils/beatIcon';
 import { cleanLinkUrl } from '../../src/utils/linkClean';
 import { parseTaskFieldDefaults } from '../../src/utils/taskFieldDefaults';
 import { listItemFinder, sectionListPatch } from '../../src/utils/listMode';
@@ -159,6 +161,8 @@ export interface StackPatch {
 
 export interface CategorySettingsPatch {
   emoji?: string | null;
+  /** One of the app's icons in place of the emoji. A category has one or the other. */
+  icon?: BeatIconName | null;
   /** The color of its heading on Today. */
   color?: SectionColor;
   hideOnVacation?: boolean;
@@ -2336,7 +2340,7 @@ export interface Replica {
   renameCategory(name: string, newName: string): { from: string; to: string };
   /** Add a task category with nothing in it, as the app's category picker does. Refused when the name is taken. */
   createCategory(name: string): Category;
-  /** A task category's own settings: emoji, schedule, vacation, suggestions, default time of day. */
+  /** A task category's own settings: emoji or icon, schedule, vacation, suggestions, default time of day. */
   updateCategorySettings(name: string, patch: CategorySettingsPatch): Category;
   /** Put the categories (Today's sections) in this order: the named first, the rest after in their order. */
   reorderCategories(names: string[]): string[];
@@ -9251,11 +9255,15 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
       if (patch.defaultTimeSegments && patch.defaultTimeSegments.some(seg => !['morning', 'afternoon', 'evening', 'night'].includes(seg))) {
         errors.push('defaultTimeSegments are morning, afternoon, evening or night.');
       }
+      if (patch.icon && !isCategoryIcon(patch.icon)) errors.push(`icon is one of ${CATEGORY_ICONS.map(e => e.icon).join(', ')}.`);
+      if (patch.icon && patch.emoji) errors.push('A category has an emoji or an icon, not both: give one.');
       if (patch.color !== undefined && !isSectionColor(patch.color)) errors.push(`color is one of ${SECTION_COLORS.join(', ')}.`);
       if (errors.length > 0) throw new Error(errors.join(' '));
       db.dbTransaction(() => {
         if (patch.color !== undefined) cats.setCategoryColor(n, patch.color);
+        // Either one clears the other in the store, so only a value has to be written.
         if (patch.emoji !== undefined) cats.setCategoryEmoji(n, patch.emoji?.trim() || null);
+        if (patch.icon !== undefined) cats.setCategoryIcon(n, patch.icon);
         if (patch.hideOnVacation !== undefined) cats.setCategoryHideOnVacation(n, patch.hideOnVacation);
         if (patch.excludeFromSuggestions !== undefined) cats.setCategoryExcludeFromSuggestions(n, patch.excludeFromSuggestions);
         if (patch.excludeFromNewTasksBanner !== undefined) cats.setCategoryExcludeFromNewTasksBanner(n, patch.excludeFromNewTasksBanner);

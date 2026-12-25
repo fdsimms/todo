@@ -46,7 +46,7 @@ export function useScreenSettings(route: string, title: string): {
   const onClose = useCallback(() => setVisible(false), []);
 
   const action: ScreenHeaderAction | null = entries.length === 0 ? null : {
-    icon: 'settings-outline',
+    icon: 'settings',
     onPress: (e: GestureResponderEvent) => open({ x: e.nativeEvent.pageX, y: e.nativeEvent.pageY }),
     active: visible,
     accessibilityLabel: title,

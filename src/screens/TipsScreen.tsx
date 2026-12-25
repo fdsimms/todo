@@ -137,14 +137,14 @@ export function TipsScreen() {
     const list: ScreenHeaderAction[] = [];
     if (unreadCount > 0) {
       list.push({
-        icon: 'checkmark-done-outline',
+        icon: 'checkAll',
         onPress: handleMarkAllRead,
         accessibilityLabel: 'Mark every tip as read',
       });
     }
     if (unreadCount < TIPS.length) {
       list.push({
-        icon: 'refresh-outline',
+        icon: 'refresh',
         onPress: handleReset,
         accessibilityLabel: 'Show all tips again',
       });

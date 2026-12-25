@@ -13,7 +13,7 @@ import {
   subscribeFlagMode,
 } from '../utils/copyFlagMode';
 import { scaleTextStyle, sizeForCap } from '../utils/textSize';
-import { BRAND_FONT_ASSETS, FONT_ASSETS, PREVIEW_FONT_ASSETS } from './fontAssets';
+import { BRAND_FONT_ASSETS, FONT_ASSETS, ICON_FONT_ASSETS, PREVIEW_FONT_ASSETS } from './fontAssets';
 
 /**
  * The font every `Text` should render in, or `'system'` for the platform font.
@@ -229,6 +229,15 @@ export async function preloadBrandFonts(): Promise<void> {
     brandFontsLoaded = true;
   } catch (e) {
     console.warn('Could not preload the brand font', e);
+  }
+}
+
+/** Loads the app's own icons (`BeatIcon`) before the first frame, beside the fonts above. */
+export async function preloadIconFont(): Promise<void> {
+  try {
+    await Font.loadAsync(ICON_FONT_ASSETS);
+  } catch (e) {
+    console.warn('Could not preload the icon font', e);
   }
 }
 

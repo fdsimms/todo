@@ -5,6 +5,7 @@ import { View, Text, FlatList, TouchableOpacity, StyleSheet, Alert } from 'react
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { CategoryFactIcon } from '../components/CategoryMark';
 import { format } from 'date-fns/format';
 import { useShallow } from 'zustand/react/shallow';
 import { useTaskStore } from '../store/useTaskStore';
@@ -277,7 +278,7 @@ const ReminderRow = React.memo(function ReminderRow({ task, categoryLabel, proje
           </View>
           {categoryLabel && (
             <View style={styles.metaChip}>
-              <Ionicons name="folder-outline" size={iconSize.xs} color={colors.textSecondary} />
+              <CategoryFactIcon category={task.category} color={colors.textSecondary} />
               <Text style={styles.metaText} numberOfLines={1}>{categoryLabel}</Text>
             </View>
           )}

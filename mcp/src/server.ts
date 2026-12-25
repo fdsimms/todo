@@ -142,6 +142,8 @@ import { MAX_DELETE, deleteTag, deleteTasks, duplicateTask, renameTag, setComple
 import { MAX_BATCH, MAX_QUICK_ADD, batchUpdateTasks, planDay, quickAdd, rebalanceWeek, type BatchChange } from './agentTools';
 import { SERVER_ICONS } from './serverIcon';
 import { SECTION_COLORS } from '../../src/utils/sectionColor';
+import { CATEGORY_ICONS } from '../../src/utils/categoryIcons';
+import type { BeatIconName } from '../../src/utils/beatIcon';
 import { HELD_RELEASE_WORDS } from '../../src/utils/foodHold';
 import { ESTIMATE_FIELD_MAX_LENGTH } from '../../src/utils/nutritionEstimate';
 import { generateId } from '../../src/utils/id';
@@ -4206,10 +4208,11 @@ function registerWriteTools(
 
   server.tool(
     'create_category',
-    "Add a task category with nothing in it, optionally with its emoji, color, schedule, vacation and suggestion settings and default time of day. Use it when an automation or rule should file under a section that doesn't exist yet: set_automation and save_rule need the category to exist first. A name an existing category already has (any capitalization) is refused. A task can still create one with newCategory when it needs one to file into; say so to the person either way.",
+    "Add a task category with nothing in it, optionally with its emoji or icon, color, schedule, vacation and suggestion settings and default time of day. Use it when an automation or rule should file under a section that doesn't exist yet: set_automation and save_rule need the category to exist first. A name an existing category already has (any capitalization) is refused. A task can still create one with newCategory when it needs one to file into; say so to the person either way.",
     {
       name: z.string().min(1),
       emoji: z.string().nullable().optional(),
+      icon: z.enum(CATEGORY_ICONS.map(e => e.icon) as [BeatIconName, ...BeatIconName[]]).nullable().optional().describe('One of the app\'s own icons, in place of an emoji.'),
       color: z.enum(SECTION_COLORS as unknown as [SectionColor, ...SectionColor[]]).optional().describe('The color of its heading on Today. The app gives each category one until it is picked.'),
       schedule: z.object({
         days: z.array(z.number().int()).describe('0 = Sunday to 6 = Saturday.'),
@@ -4233,11 +4236,12 @@ function registerWriteTools(
 
   server.tool(
     'update_category',
-    "Rename a task category, change its settings, or both. A rename reaches everywhere it is named, as the app's rename does: its tasks and stacks, project defaults, templates, automations and rules. Settings: an emoji, the color of its heading on Today, a schedule (the days and hours its tasks show; null removes it), hiding it on vacation, leaving it out of suggestions and of the new-tasks banner, and the time of day new tasks in it start in. To merge two categories, use delete_category with moveTo.",
+    "Rename a task category, change its settings, or both. A rename reaches everywhere it is named, as the app's rename does: its tasks and stacks, project defaults, templates, automations and rules. Settings: an emoji or one of the app's icons (setting one clears the other), the color of its heading on Today, a schedule (the days and hours its tasks show; null removes it), hiding it on vacation, leaving it out of suggestions and of the new-tasks banner, and the time of day new tasks in it start in. To merge two categories, use delete_category with moveTo.",
     {
       name: z.string().min(1).describe('The category, from list_categories.'),
       newName: z.string().optional(),
       emoji: z.string().nullable().optional(),
+      icon: z.enum(CATEGORY_ICONS.map(e => e.icon) as [BeatIconName, ...BeatIconName[]]).nullable().optional().describe('One of the app\'s own icons, in place of an emoji.'),
       color: z.enum(SECTION_COLORS as unknown as [SectionColor, ...SectionColor[]]).optional().describe('The color of its heading on Today. The app gives each category one until it is picked.'),
       schedule: z.object({
         days: z.array(z.number().int()).describe('0 = Sunday to 6 = Saturday.'),

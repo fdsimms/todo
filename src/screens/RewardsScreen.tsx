@@ -582,13 +582,13 @@ export function RewardsScreen() {
     ? [
         ...(balance !== 0
           ? [{
-              icon: 'refresh-outline' as const,
+              icon: 'refresh' as const,
               onPress: confirmReset,
               accessibilityLabel: 'Reset coins to 0',
             }]
           : []),
         {
-          icon: 'help-circle-outline',
+          icon: 'help',
           onPress: (e: GestureResponderEvent) => {
             setRulesAnchor({ x: e.nativeEvent.pageX, y: e.nativeEvent.pageY });
             setRulesOpen(true);

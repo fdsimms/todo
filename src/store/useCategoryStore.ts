@@ -12,12 +12,13 @@ import {
   dbSetCategoryExcludeFromNewTasksBanner,
   dbSetCategorySlotIn,
   dbSetCategoryBackfillDismissedFields,
-  dbSetCategoryEmoji,
+  dbSetCategoryMark,
   dbSetCategoryDefaultTimeSegments,
   dbReorderCategories,
   dbSetCategoryColor,
   dbGetSetting,
 } from '../db/database';
+import type { BeatIconName } from '../utils/beatIcon';
 import { firstEmoji } from '../utils/emojiInput';
 import { categoryColorOf } from '../utils/sectionColor';
 import { useSettingsStore } from './useSettingsStore';
@@ -48,7 +49,10 @@ interface CategoryStore {
   // dismissCategoryBackfillField) computes — same split as
   // dismissBackfillField/updateTask on the task side.
   setCategoryBackfillDismissedFields: (name: string, fields: string[]) => void;
+  // A category is marked with an emoji or an icon, never both: setting one clears
+  // the other, and clearing one (null) leaves the other alone.
   setCategoryEmoji: (name: string, emoji: string | null) => void;
+  setCategoryIcon: (name: string, icon: BeatIconName | null) => void;
   setCategoryColor: (name: string, color: SectionColor) => void;
   // Only what *new* tasks in this category start with. Retroactively moving
   // the tasks that already exist is a separate, explicit act — see
@@ -180,11 +184,22 @@ export const useCategoryStore = create<CategoryStore>((set, get) => ({
     // is what keeps a two-emoji category from existing at all. See emojiInput.ts
     // for why "one emoji" can't be expressed as a string length.
     const single = firstEmoji(emoji) || null;
-    dbSetCategoryEmoji(cat.id, single);
+    const icon = single ? null : cat.icon ?? null;
+    dbSetCategoryMark(cat.id, single, icon);
     set(s => ({
       categories: s.categories.map(c =>
-        c.name === name ? { ...c, emoji: single } : c
+        c.name === name ? { ...c, emoji: single, icon } : c
       ),
+    }));
+  },
+
+  setCategoryIcon(name, icon) {
+    const cat = get().categories.find(c => c.name === name);
+    if (!cat) return;
+    const emoji = icon ? null : cat.emoji;
+    dbSetCategoryMark(cat.id, emoji, icon);
+    set(s => ({
+      categories: s.categories.map(c => (c.name === name ? { ...c, emoji, icon } : c)),
     }));
   },
 

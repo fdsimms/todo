@@ -251,45 +251,59 @@ enum LinksWidgetScreen: String, AppEnum {
         }
     }
 
-    /// An SF Symbol, since the menu's own icons are Ionicons and a widget can't draw those.
-    var symbolName: String {
+    /// The menu row's own icon. `widgetLinks.test.ts` fails when the two part.
+    var icon: BeatIcon {
         switch self {
-        case .today: return "checkmark.circle"
-        case .groceries: return "cart"
-        case .recipes: return "book"
-        case .mealPlan: return "fork.knife"
-        case .pantry: return "refrigerator"
-        case .foodLog: return "carrot"
-        case .projects: return "folder"
-        case .calendar: return "calendar"
-        case .search: return "magnifyingglass"
-        case .people: return "person.2"
-        case .stacks: return "square.stack.3d.up"
-        case .templates: return "doc.on.doc"
-        case .categories: return "square.grid.2x2"
-        case .tags: return "tag"
-        case .logbook: return "checklist"
-        case .stats: return "chart.bar"
-        case .archived: return "archivebox"
-        case .activity: return "waveform.path.ecg"
-        case .mood: return "face.smiling"
-        case .insights: return "chart.line.uptrend.xyaxis"
-        case .journal: return "book.closed"
-        case .dreams: return "cloud"
-        case .notes: return "note.text"
-        case .sleep: return "moon"
-        case .weight: return "scalemass"
-        case .bloodPressure: return "heart"
-        case .medications: return "pills"
-        case .workouts: return "dumbbell"
-        case .symptoms: return "cross.case"
-        case .experiments: return "testtube.2"
-        case .reminders: return "bell"
-        case .automations: return "bolt"
-        case .rewards: return "rosette"
-        case .screenTime: return "iphone"
-        case .stuck: return "questionmark.circle"
-        case .backfill: return "clock.arrow.circlepath"
+        case .today: return BeatIcon.today
+        case .groceries: return BeatIcon.cart
+        case .recipes: return BeatIcon.recipes
+        case .mealPlan: return BeatIcon.mealPlan
+        case .pantry: return BeatIcon.pantry
+        case .foodLog: return BeatIcon.foodLog
+        case .projects: return BeatIcon.briefcase
+        case .calendar: return BeatIcon.calendar
+        case .search: return BeatIcon.search
+        case .people: return BeatIcon.people
+        case .stacks: return BeatIcon.stacks
+        case .templates: return BeatIcon.templates
+        case .categories: return BeatIcon.categories
+        case .tags: return BeatIcon.tags
+        case .logbook: return BeatIcon.logbook
+        case .stats: return BeatIcon.stats
+        case .archived: return BeatIcon.archived
+        case .activity: return BeatIcon.activity
+        case .mood: return BeatIcon.mood
+        case .insights: return BeatIcon.insights
+        case .journal: return BeatIcon.journal
+        case .dreams: return BeatIcon.thought
+        case .notes: return BeatIcon.notes
+        case .sleep: return BeatIcon.moon
+        case .weight: return BeatIcon.scale
+        case .bloodPressure: return BeatIcon.bloodPressure
+        case .medications: return BeatIcon.pill
+        case .workouts: return BeatIcon.barbell
+        case .symptoms: return BeatIcon.activity
+        case .experiments: return BeatIcon.flask
+        case .reminders: return BeatIcon.alarm
+        case .automations: return BeatIcon.sparkles
+        case .rewards: return BeatIcon.coin
+        case .screenTime: return BeatIcon.lock
+        case .stuck: return BeatIcon.tray
+        case .backfill: return BeatIcon.bolt
+        }
+    }
+
+    /// The tile's color, by the part of the app the screen belongs to.
+    var area: WidgetSectionColor {
+        switch self {
+        case .today, .journal, .dreams, .notes, .rewards: return .gold
+        case .groceries, .recipes, .mealPlan, .pantry, .foodLog: return .green
+        case .projects, .calendar, .reminders, .stuck, .backfill: return .blue
+        case .people: return .teal
+        case .stacks, .templates, .categories, .tags: return .purple
+        case .logbook, .stats, .archived, .activity: return .coral
+        case .mood, .insights, .sleep, .weight, .bloodPressure, .medications, .workouts, .symptoms, .experiments: return .rose
+        case .search, .automations, .screenTime: return .gray
         }
     }
 

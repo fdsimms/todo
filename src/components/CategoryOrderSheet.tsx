@@ -6,11 +6,12 @@ import {
 } from 'react-native';
 import { SheetModal } from './SheetModal';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { CategoryMark } from './CategoryMark';
 import { useShallow } from 'zustand/react/shallow';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColors } from '../theme/ThemeContext';
 import { categoryColorByName } from '../utils/sectionColor';
-import { spacing, radius, font, fontWeight, interaction, type Colors, textScale } from '../theme';
+import { spacing, radius, font, fontWeight, interaction, type Colors } from '../theme';
 import { useTaskStore } from '../store/useTaskStore';
 import { useCategoryStore } from '../store/useCategoryStore';
 import { alphabeticalCategories, sortCategoriesByTaskCount } from '../utils/categoryOrder';
@@ -104,8 +105,6 @@ export function CategoryOrderSheet({ visible, onClose }: Props) {
     commit(sortCategoriesByTaskCount(order, name => tasksByCategory(name).length));
   };
 
-  const emojiFor = (name: string) => categories.find(c => c.name === name)?.emoji ?? null;
-
   // fullScreen, not a page sheet: the sheet's own pull-down pan cancels the JS
   // touches this list's drag runs on. See EditorSheet's note (#1182).
   return (
@@ -161,16 +160,18 @@ export function CategoryOrderSheet({ visible, onClose }: Props) {
               renderItem={(row, _index, drag) => {
                 const name = row.id;
                 const count = tasksByCategory(name).length;
-                const emoji = emojiFor(name);
+                const category = categories.find(c => c.name === name);
                 const tone = colors.sections[categoryColorByName(name, categories) ?? 'gray'];
                 return (
                   <View style={styles.row}>
                     <View style={[styles.rowIcon, { backgroundColor: tone.tint }]}>
-                      {emoji ? (
-                        <Text maxFontSizeMultiplier={textScale.badge} style={styles.rowIconEmoji}>{emoji}</Text>
-                      ) : (
-                        <Ionicons name="folder" size={16} color={tone.ink} />
-                      )}
+                      <CategoryMark
+                        emoji={category?.emoji}
+                        icon={category?.icon}
+                        size={16}
+                        color={tone.ink}
+                        emojiStyle={styles.rowIconEmoji}
+                      />
                     </View>
                     <View style={styles.rowInfo}>
                       <Text style={styles.rowLabel} numberOfLines={1}>{name}</Text>
