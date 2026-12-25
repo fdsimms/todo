@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColors } from '../theme/ThemeContext';
 import { border, font, fontWeight, spacing, textScale } from '../theme';
 import { TAB_BAR_HEIGHT, tabBarInsetFor } from '../utils/frameWidth';
-import { FAB_DOCK_WIDTH } from '../components/Fab';
+import { FAB_BAR_DROP, FAB_DOCK_WIDTH } from '../components/Fab';
 import { useFabDockStore } from '../store/useFabDockStore';
 import { useSettingsStore, type FabHand } from '../store/useSettingsStore';
 
@@ -49,7 +49,9 @@ export function tabBarFrame(safeAreaBottom: number, hand: FabHand) {
   return {
     position: 'absolute' as const,
     height: TAB_BAR_HEIGHT + inset,
-    paddingBottom: inset,
+    // The tabs drop as far as the add button does, so their centers line up.
+    paddingTop: FAB_BAR_DROP,
+    paddingBottom: inset - FAB_BAR_DROP,
     paddingHorizontal: spacing.xs,
     ...(hand === 'left' ? { start: FAB_DOCK_WIDTH } : { end: FAB_DOCK_WIDTH }),
   };

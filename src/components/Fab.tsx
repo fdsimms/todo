@@ -26,7 +26,7 @@ export type { FabMenuAnchor };
 export const FAB_SIZE = 54;
 
 /** How far the button hangs below the tab bar's own band, into the home indicator's inset. */
-const FAB_BAR_DROP = 7;
+export const FAB_BAR_DROP = 7;
 
 /** The end of the tab bar the button sits in: the button, the page margin outside it and a gap before the tabs. */
 export const FAB_DOCK_WIDTH = spacing.md + FAB_SIZE + spacing.sm;
