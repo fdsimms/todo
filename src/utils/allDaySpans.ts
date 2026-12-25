@@ -67,3 +67,23 @@ export function layoutAllDay(days: readonly (readonly BusyEvent[])[], maxRows: n
   rows.forEach(row => row.sort((a, b) => a.startColumn - b.startColumn));
   return { rows, hidden };
 }
+
+/**
+ * How many rows the folded all-day strip takes, whatever the page holds. The
+ * hours sit under the strip, so a strip as tall as its own page's events moved
+ * them up or down at every turn.
+ */
+export const FOLDED_ALL_DAY_SLOTS = 2;
+
+/**
+ * The all-day strip fitted into exactly `slots` rows. When every bar fits, all
+ * of them are drawn. When they don't, the last slot is kept for the days'
+ * "+N more" and `hidden` says how many each day has left out. `needed` is how
+ * many rows would show everything, which is what unfolding asks for.
+ */
+export function fitAllDay(days: readonly (readonly BusyEvent[])[], slots: number): AllDayLayout & { needed: number } {
+  const all = layoutAllDay(days, Number.MAX_SAFE_INTEGER);
+  const needed = all.rows.length;
+  if (needed <= slots) return { ...all, needed };
+  return { ...layoutAllDay(days, Math.max(1, slots - 1)), needed };
+}

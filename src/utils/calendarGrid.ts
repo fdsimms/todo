@@ -166,3 +166,29 @@ export function dayShortcutLabel(day: Date, today: Date): string {
   const weekday = day.toLocaleDateString(undefined, { weekday: 'short' });
   return away <= 6 ? weekday : `${weekday} ${day.getDate()}`;
 }
+
+/** A row of the month never gets shorter than this; past it the grid grows instead. */
+const MIN_GRID_ROW = 28;
+
+/**
+ * How tall to draw a month's rows so the grid is the same height whatever trips
+ * it holds. The bands under the rows (`tripBandLanes`) used to add their height
+ * to the grid, so everything below it moved on the way into and out of a month
+ * with a trip. Instead the rows give up the room the bands take.
+ *
+ * `height` is what the grid takes on every page: the rows at their full height,
+ * and `reservedLanes` bands besides (the single week a folded grid shows has no
+ * other rows to take the room from).
+ */
+export function fitGridRows({ rowCount, rowHeight, lanes, laneHeight, reservedLanes = 0 }: {
+  rowCount: number;
+  rowHeight: number;
+  /** Bands on the page, over all its rows. */
+  lanes: number;
+  laneHeight: number;
+  reservedLanes?: number;
+}): { height: number; rowHeight: number } {
+  const height = rowCount * rowHeight + reservedLanes * laneHeight;
+  const room = (height - lanes * laneHeight) / Math.max(1, rowCount);
+  return { height, rowHeight: Math.min(rowHeight, Math.max(MIN_GRID_ROW, room)) };
+}

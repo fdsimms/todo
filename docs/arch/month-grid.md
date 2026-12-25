@@ -42,33 +42,51 @@ completions, which made it read as one more task list. What it does now:
   shows next (Week, Month), not a bare chevron. There is no legend explaining the dots: it cost a row
   of the grid's space to say what the cells already show. The buckets are still built over the whole
   month, so nothing about the reads changes.
-- **A sideways swipe turns the page, the same as the header's arrows** (`usePagePager`, `pagePeriod`),
+- **A sideways swipe turns the page, the same as the header's arrows** (`usePagePager`, `tapPeriod`),
   and the pages beside the current one move in with the finger, as in Google Calendar: on the grid it
   turns the month (the week, collapsed); on the Day, 3 Day and Week views it moves a day, three days or a
   week, header and hours together; on the month's day list under the grid it moves the selected day.
-  Schedule doesn't page. The neighbors (`PagerTrack`, `renderGridNeighbor`, `renderBodyNeighbor`) are
-  drawn from the same data as the page they become, are never touchable, and **stay mounted** a beat
-  after a view opens (`ARM_DELAY_MS`), so a swipe never mounts them mid-drag (that stalled the JS thread
-  as the finger moved, and a neighbor that had just mounted had not measured yet, which showed as a
-  blank or half-laid-out page sliding in). Pages sit on one strip and never move on it: page `n` is drawn
+  Schedule doesn't page. The neighbors **stay mounted** a beat after a view opens (`ARM_DELAY_MS`), so a
+  swipe never mounts them mid-drag (that stalled the JS thread as the finger moved, and a neighbor that
+  had just mounted had not measured yet, which showed as a blank or half-laid-out page sliding in), and
+  are never touchable. Pages sit on one strip and never move on it: page `n` is drawn
   at `n` widths and the strip's offset goes to `-n` widths, so a turn is the slide, then the screen's
   period and the pager's `page` changing in one commit. **The offset is never reset to zero**: resetting
   it raced the commit that swapped the page in and showed one frame of the wrong page (the header
-  flashing or going missing). Each page is keyed by its place on the strip, so a neighbor becomes the
-  page showing as the same mounted instance, and the neighbor and the page showing must render the same
-  tree shape (`renderBodyNeighbor` mirrors the Day and 3 Day bodies child for child); a different shape
-  remounts it at the turn. The header's arrows slide the page the same way (`PagePager.turn`, falling back to
-  an immediate change when the neighbors aren't drawn yet). What a release does is `pageTurnFor`
+  flashing or going missing). An arrow tapped while a page is still sliding waits its turn
+  (`queueTurn`, up to three), rather than changing the page under the slide; a jump (Today, a tapped day)
+  drops what is waiting and stops the slide. What a release does is `pageTurnFor`
   (`src/utils/pagePager.ts`). The pager claims a drag only once it is
   clearly sideways, in the bubble phase, so the timelines' long-press drags (which claim in the
   capture phase) and the vertical scroll keep theirs, and it is off while a timeline drag is live.
-  The tasks are bucketed a page past the days shown (`PAGE_MARGIN_DAYS`, a month for the month grid) so
-  a neighbor has its tasks.
-- **The 3 Day and Week header holds one height across pages** (`headerNeeds`, `headerReserve` in
-  `CalendarScreen`). Each page's all-day bars, "+N more" row and task counts differ, and the hours sit
-  under it, so a page with fewer rows pulled them up and one with more pushed them down. Every page,
-  neighbors included, reserves the rows the current page and its neighbors have needed so far in this
-  view (empty slots are invisible, `spacer`), and the reserve only grows until the view changes.
+- **Nothing on a page changes as it arrives.** Each of these was a jump or a pop-in on a turn, and a
+  change to what a page draws has to keep all of them:
+  - **A neighbor is the page it becomes**: the same component (`CalendarDayPage`, `CalendarAgendaPage`,
+    `CalendarMonthGrid`, `MultiDayHeader`, `MultiDayTimeline`), keyed by its place on the strip, given the
+    same props but for its refresh control. Neighbors once took simpler props (no event colors, no note
+    on an empty day), and those arrived a frame after the page did.
+  - **A page's data is cached by the page** (`usePageCache`) **and its handlers are stable**, taking the day
+    they are about, so a turn redraws nothing but the one page that comes in at the far side. A new inline
+    handler or a fresh array on one of these memoized pages undoes that without a type error.
+  - **What sits above or beside a page is the same size on every page.** The 3 Day and Week header keeps
+    two all-day rows and the task counts whether or not a day has any (`fitAllDay`,
+    `FOLDED_ALL_DAY_SLOTS`), and unfolding it lasts through paging (`allDaySlots` is the screen's). The month's grid is
+    as tall with a trip as without (`fitGridRows` takes the band out of the rows' spare height). The title
+    keeps room for the longest one its view has (`PeriodNav`'s `widest`), so the arrows hold still.
+  - **Nothing is measured on arrival.** How many lines a short event's title takes is measured
+    off screen a page ahead (`MultiDayTitles`, `DayTitles`, kept in `titleLines.ts`), and a column's width starts
+    as the last one measured.
+  - **Each page scrolls by itself** (`usePageScrolls`), so a short list never moves the page being left.
+    The Day view's neighbors are lined up to the same time of day as a turn starts (`alignedOffset`); 3 Day
+    and Week share one scroll view, since their hours are the same height.
+  - The tasks are bucketed two pages past the days shown (`PAGE_MARGIN_DAYS`, a month for the month grid),
+    for the neighbors and the titles measured past them.
+- **Month has a pager inside a pager.** The month's slides the grid and the day's list together; the day's
+  slides only the list, and refuses (`canTurn`) a day that is off the grid's page, which the month's then
+  takes, so the grid never changes without sliding. Where a turn lands is `monthPageAt`
+  (`calendarPages.ts`), for the page drawn beside this one and the turn itself. **The outer pager refuses
+  while the inner one is `busy`**: React Native goes on offering a drag to the views above the one that has
+  it, so an outer pager that says yes takes a day swipe away and turns the month.
 - **The events read reaches six weeks past the days shown, each side** (`GRID_READ_MARGIN_DAYS`). The
   read is async and the store keeps the old window until the new one lands, so a swipe to the
   next or previous page lands on days that are already read instead of unknown (blank). Task
@@ -101,11 +119,11 @@ completions, which made it read as one more task list. What it does now:
   entries running at once during its own span, so a pair of short events stay halves even when a
   longer event in the same chain of overlaps has four beside it.
   An all-day event on several days is one bar across them (`layoutAllDay`). The header is
-  folded to one all-day row; under it, each day with more shows its own "+N more" (`+N` seven
+  folded to two all-day rows; with more than fit, the second says how many each day has left, "+N more" (`+N` seven
   across), which unfolds them all, and a chevron in the hour gutter folds them again (the bars
   stay lined up with their days, which a toggle at the row's end would not allow). One total in
-  the gutter didn't say which day, so it was easy to miss. Its parent keys it on the first day,
-  so paging folds it again. All-day events live only in the
+  the gutter didn't say which day, so it was easy to miss. Changing views folds it again; paging
+  doesn't. All-day events live only in the
   header, as Google Calendar does: the days' columns used to carry a line down their left edge for
   one, which read as a long timed event's rail and was taken out.
 - **Week** is `MultiDayTimeline` with seven columns (`narrow`), the week holding the selected day from
@@ -118,7 +136,7 @@ completions, which made it read as one more task list. What it does now:
 - **A short event's title runs on into a striped tail, in Day, 3 Day and Week** (`EventTail`,
   `tailLimitMinutes` and `tailHeightFor` in `eventTail.ts`). A block under about 36pt shows one line of
   title, so most of a half-hour event's title was an ellipsis. When the title wraps to more lines (read off
-  screen by `onTextLayout`, since React Native can't say without drawing it) and nothing else shares the
+  screen by `TitleLineMeasurer`, since React Native can't say without drawing it) and nothing else shares the
   event's column, the rest of the title continues into diagonal stripes under the block, up to three lines.
   The strip is not part of the event: it takes no time, a tap on it opens the event, and it stops
   at the next entry's start, so it never overlaps one (with no room, the block looks as it always did, and
@@ -136,7 +154,7 @@ completions, which made it read as one more task list. What it does now:
   stack their headers rather than share a line (`labelMinutes`). A header sits on its own line (its
   inset is its slot, and it wins ties for the first lane), with a left edge as wide as the line, a square
   foot and the line starting right under it, so the two read as one stroke. A rail's header has no
-  grip. It is a line tall at the least and grows to the lines its title needs, as far as the next entry that starts in the column (`railHeaderRoomMinutes`), so it never lands on another event. The line under it starts at the header's measured foot. In 3 Day and Week the header never takes the stacking step right (`stackShift`) that an overlapped block does, because its line stays at the column's edge and the two would come apart.
+  grip. It is a line tall at the least and grows to the lines its title needs, as far as the next entry that starts in the column (`railHeaderRoomMinutes`), so it never lands on another event. The line starts a one-line header's height down and a taller header is drawn over it, so nothing waits for the header to be measured. In 3 Day and Week the header never takes the stacking step right (`stackShift`) that an overlapped block does, because its line stays at the column's edge and the two would come apart.
 - **The header is the period**: the title slot holds the range with its arrows (`PeriodNav`'s
   `inline`), the five views are folder tabs (`HeaderTabs`) under it, and adding is the add button
   (a new event on the selected day, with no menu; a task in demo mode, which can't write events), all so the hour grid starts as high as it can.

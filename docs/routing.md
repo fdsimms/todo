@@ -88,7 +88,7 @@ here names a file it is the authority: the two maps are indexes, not write-ups.
 | a task that asks a question when it's completed | `src/utils/deliverables.ts` (+ `src/utils/bulkCompletion.ts` for the paths that complete several at once). |
 | a task falling on several dates | `seriesId` in `src/store/useTaskStore.ts` (`applyTaskDates`) — see Series in `.claude/rules/task-model.md` |
 | searching calendar events | `src/utils/calendarSearch.ts` (matching, ranges, grouping) + `src/components/CalendarSearchPanel.tsx`, opened from `CalendarScreen` — see `docs/arch/month-grid.md` |
-| the Calendar screen (events first, a task only when it has a time), and drawing an occurrence that has no row | `src/utils/calendarAgenda.ts` + `src/screens/CalendarScreen.tsx` (+ `src/utils/calendarMonth.ts` for projections) — see `docs/arch/month-grid.md` |
+| the Calendar screen (events first, a task only when it has a time), and drawing an occurrence that has no row | `src/utils/calendarAgenda.ts` + `src/screens/CalendarScreen.tsx` (+ `src/utils/calendarMonth.ts` for projections); its pages are `CalendarDayPage`, `CalendarAgendaPage`, `CalendarMonthGrid` and `MultiDayTimeline`, turned by `PagePager.tsx` and `src/utils/calendarPages.ts` — see `docs/arch/month-grid.md` |
 | a column, migration, or row↔object mapping | `src/db/database.ts` (`initDatabase`, `rowToTask`) |
 | any model's shape | `src/types/` — one file per area, all re-exported from `index.ts`, which lists them |
 | colors, spacing, animation | `src/theme/index.ts`, `src/theme/ThemeContext.tsx` |

@@ -5,12 +5,16 @@ import type { Task } from '../types';
 import type { BusyEvent } from '../utils/calendarBusy';
 import {
   describeGap,
+  describeUntimed,
   isAgendaItemPast,
   type AgendaItem,
+  untimedTargetFor,
   type DayAgenda,
 } from '../utils/calendarAgenda';
 import { calendarCountText } from '../utils/mergeCalendarEvents';
 import { formatTimeOfDay } from '../utils/dateUtils';
+import { haptics } from '../utils/haptics';
+import { showTodayViewMode } from '../navigation/navigationRef';
 import { useColors } from '../theme/ThemeContext';
 import { useTextScale } from '../hooks/useTextScale';
 import { checkboxRadius, flattenOverlay, font, fontWeight, iconSize, interaction, radius, spacing, type Colors } from '../theme';
@@ -26,6 +30,21 @@ export interface UntimedLink {
   /** "Open Today" / "Open in Later". */
   action: string;
   onPress: () => void;
+}
+
+/** The line under a day leading to its tasks with no time, or null with none. */
+export function untimedLinkFor(dayKey: string, count: number, todayKey: string): UntimedLink | null {
+  if (count === 0) return null;
+  const target = untimedTargetFor(dayKey, todayKey);
+  return {
+    label: describeUntimed(count),
+    action: target === 'later' ? 'Open in Later' : 'Open Today',
+    onPress: () => {
+      haptics.tap();
+      if (target === 'later') showTodayViewMode('later', dayKey, true);
+      else showTodayViewMode('today', undefined, true);
+    },
+  };
 }
 
 interface Props {
