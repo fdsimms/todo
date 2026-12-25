@@ -203,7 +203,7 @@ export function DayTimeSettings() {
           label="Location for sun times"
           hint={sunLocationHint}
           alwaysShowHint
-          value={sunLocation ? 'Saved' : 'Not set'}
+          action={sunLocation ? 'Update' : 'Set'}
           busy={sunLocationStatus === 'asking'}
           onPress={saveCurrentLocation}
         />
@@ -213,6 +213,7 @@ export function DayTimeSettings() {
             <SettingsRow
               icon="close-circle-outline"
               label="Clear location"
+              action="Clear"
               hint="A window set to follow the sun keeps the last clock time it was set to."
               onPress={() => { setSunLocation(null); setSunLocationStatus('idle'); }}
             />

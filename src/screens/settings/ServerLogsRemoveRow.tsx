@@ -4,7 +4,6 @@ import { BUTTON_LABEL } from '../../copy/shared';
 import type { PrivateLogKind } from '../../db/syncTracking';
 import { useServerLogsStore } from '../../store/useServerLogsStore';
 import { useSyncStore } from '../../store/useSyncStore';
-import { useColors } from '../../theme/ThemeContext';
 import { animateLayout } from '../../utils/layoutAnimation';
 import { confirmRemoval, nothingHeldMessage, removalFailedTitle, removeLogsLabel } from '../../utils/serverLogs';
 import { SettingsRow } from './SettingsRow';
@@ -15,7 +14,6 @@ import { SettingsRow } from './SettingsRow';
  * still holds something, so it is never a button with nothing to do.
  */
 export function ServerLogsRemoveRow({ kind }: { kind: PrivateLogKind }) {
-  const colors = useColors();
   const sending = useSyncStore(s => (kind === 'healthLogs' ? s.serverHealthLogs : s.serverJournal));
   const held = useServerLogsStore(s => s.held?.[kind] ?? false);
   const busy = useServerLogsStore(s => s.busy);
@@ -49,9 +47,9 @@ export function ServerLogsRemoveRow({ kind }: { kind: PrivateLogKind }) {
   return (
     <SettingsRow
       icon="trash-outline"
-      iconColor={colors.red}
       label={removeLogsLabel(kind)}
-      labelColor={colors.redText}
+      action="Remove"
+      destructive
       hint="Deletes the entries already sent there. Nothing on this device changes."
       busy={busy === kind}
       disabled={busy !== null}

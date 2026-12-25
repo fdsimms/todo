@@ -333,7 +333,7 @@ export function CalendarSettings() {
               : permission === 'unsupported' ? 'Not available on this platform'
               : 'Checking…'
             }
-            value={
+            action={
               permission === 'denied' ? 'Open Settings'
               : permission === 'undetermined' ? 'Allow'
               : undefined
@@ -504,8 +504,8 @@ export function CalendarSettings() {
           <SettingsRow
             entryId="calendarSyncNow"
             icon="refresh-outline"
-            iconColor={colors.accent}
             label="Sync now"
+            action="Sync"
             busy={syncingNow}
             onPress={() => void syncNow()}
             disabled={syncingNow}
