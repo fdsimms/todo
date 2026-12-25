@@ -206,7 +206,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   headerSpacer: { width: 64 },
   introWrap: { paddingHorizontal: spacing.md, paddingBottom: spacing.md },
   intro: { color: colors.textTertiary, fontSize: font.sm },
-  introActions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.md },
+  introActions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.md, justifyContent: 'flex-end' },
   // Sits directly on the sheet's root colors.bg, where the default neutral
   // tint (bgTertiary) is nearly indistinguishable from it.
   sortButton: { backgroundColor: colors.bgSecondary },

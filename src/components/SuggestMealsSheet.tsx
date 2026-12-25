@@ -906,6 +906,7 @@ export function SuggestMealsSheet({
           <View style={styles.generateError}>
             <Text style={styles.generateErrorText}>{generateError}</Text>
             <InlineAction
+              style={styles.generateRetry}
               label="Try again"
               icon="refresh"
               variant="neutral"
@@ -1282,13 +1283,14 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   generating: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.sm },
   generatingText: { fontSize: font.sm, color: colors.textSecondary },
   generateError: { gap: spacing.sm, alignItems: 'flex-start' },
+  generateRetry: { alignSelf: 'flex-end', marginTop: spacing.xs },
   generateErrorText: { fontSize: font.sm, color: colors.redText, lineHeight: lineHeight.sm },
 
   previewList: { padding: spacing.md, paddingBottom: spacing.xl, gap: spacing.md },
   previewMeta: { fontSize: font.sm, color: colors.textTertiary, lineHeight: lineHeight.sm },
   // alignItems:'flex-start' so the pill sizes to its label instead of
   // stretching to the ScrollView's full width, same as ideaCta above.
-  previewLinkRow: { alignItems: 'flex-start' },
+  previewLinkRow: { alignItems: 'flex-end' },
   previewNotes: { fontSize: font.sm, color: colors.textSecondary, lineHeight: lineHeight.sm },
   previewGroup: { gap: spacing.xs },
   // Clear of the row above it; the rows' own hairlines already separate them,

@@ -74,6 +74,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/backgroundRefresh.ts` — BACKGROUND_REFRESH_TASK, BACKGROUND_REFRESH_INTERVAL_MINUTES, BackgroundRefreshOutcome, runBackgroundRefresh, runBackgroundSync, runBackgroundFranki, runBackgroundRecordmendations, runWatchWork, useBackgroundRefresh, APP_REFRESH_INTERVAL_MINUTES, +1 more
 - `src/utils/backup.ts` — BACKUP_FORMAT, REDACTED_SETTING_KEYS, isDeviceLocalSetting, BackupRow, Backup, ParseResult, redactSettings, buildBackup, serializeBackup, parseBackup, +4 more
 - `src/utils/backupFile.ts` — writeExportFile, canShare, shareExportFile, shareBackupFile, shareCsvFile, shareMarkdownFile, writePdfFile, sharePdfFile, discardBackupFile, pickBackupFile
+- `src/utils/beatIcon.ts` — BeatIconName, BeatIconRef, isBeatIconName, beatIconFromRef, beatGlyph, beatIconWords
 - `src/utils/beatMark.ts` — BeatMarkGeometry, beatMarkGeometry, BEAT_STEP_MS
 - `src/utils/beatSound.ts` — playBeatSound
 - `src/utils/beats.ts` — BeatRow, BEAT_CHECK_SCALE, MAX_BEATS, beatRow, dayTally
@@ -120,7 +121,8 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/catalogNameHint.ts` — NameHint, nameHintFor
 - `src/utils/catchUpSync.ts` — catchUpWaitsForSync, CATCH_UP_SYNC_TIMEOUT_MS
 - `src/utils/categoryBackfill.ts` — CategoryBackfillFieldId, CategoryBackfillFieldDef, CATEGORY_BACKFILL_FIELDS, isCategoryFieldMissing, isCategoryBackfillDismissed, categoryBackfillCandidates, categoryBackfillFieldCounts, dismissCategoryBackfillField
-- `src/utils/categoryLabel.ts` — categoryLabel
+- `src/utils/categoryIcons.ts` — CategoryMarkValue, NO_MARK, CategoryIconEntry, CategoryIconGroup, CATEGORY_ICON_GROUPS, CATEGORY_ICONS, isCategoryIcon, categoryIconWord, categoryMarkLabel, searchCategoryIcons, +1 more
+- `src/utils/categoryLabel.ts` — categoryLabel, categoryIconByName
 - `src/utils/categoryOrder.ts` — moveCategory, alphabeticalCategories, sortCategoriesByTaskCount
 - `src/utils/categoryPicker.ts` — CategoryOption, CategoryFilterResult, optionLabel, filterCategories, CategorySubmit, resolveCategorySubmit
 - `src/utils/categoryRename.ts` — renameInSeriesDefaults, renameInFollowUpDraft, renameInTitleRules, renameInReminderCaptures, clearInSeriesDefaults, clearInFollowUpDraft, clearInTitleRules
@@ -160,7 +162,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/cookingStats.ts` — CookingWindow, MealCookCounts, CookedRecipe, EMPTY_MEAL_COOK_COUNTS, cookingWindow, lastDaysOf, mealCookCounts, leftoversFinishedIn, leftoverHistoryIn, mostCookedRecipes, +1 more
 - `src/utils/cookware.ts` — COOKWARE_MAX_G, clampCookwareWeight, parseWeightText, CookwareNoun, NetWeight, netWeight, COOKWARE_TYPES, isCookwareType, cookwareTypeOf, effectiveCookwareType, +8 more
 - `src/utils/copyFlagMode.ts` — isFlagMode, setFlagMode, getFlagModeVersion, subscribeFlagMode, setFlaggedTexts, isTextFlagged, setCaptureListener, requestCapture, flaggableText
-- `src/utils/createdTaskPlacement.ts` — CreatedTaskDestination, describeCreatedTaskPlacement, describeRescheduled, describeMovedTaskPlacement
+- `src/utils/createdTaskPlacement.ts` — CreatedTaskDestination, AddedTaskDestination, describeCreatedTaskPlacement, describeRescheduled, describeMovedTaskPlacement
 - `src/utils/customMinutes.ts` — MinutesRange, parseCustomMinutes, customMinutesProblem, shortMinutesLabel, isPresetMinutes
 - `src/utils/dailyAgenda.ts` — AgendaCounts, AgendaMeetings, agendaMeetings, agendaDinners, agendaBirthdays, agendaCounts, agendaBody, agendaSpokenBody, nextAgendaTime
 - `src/utils/dailyAgendaSync.ts` — useDailyAgendaSync
@@ -179,7 +181,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/demoState.ts` — isDemoModeActive, setDemoModeActive
 - `src/utils/describedExercises.ts` — withCreatedExercises
 - `src/utils/deviceKind.ts` — setDeviceIsMac, deviceIsMac, deviceHasWideWindows
-- `src/utils/deviceMetrics.ts` — startDeviceMetrics, readDevicePayloads
+- `src/utils/deviceMetrics.ts` — startDeviceMetrics, readDevicePayloads, takeTimerStallNote
 - `src/utils/deviceTimeZone.ts` — DEVICE_TIME_ZONE_KEY, isValidTimeZone, currentTimeZone, recordDeviceTimeZone
 - `src/utils/dictation.ts` — DICTATION_BARS, joinDictation, transcriptRestarted, dictationJoiner, pushLevel, barHeight, DictationRefusal, dictationRefusal
 - `src/utils/digitRoll.ts` — RollColumn, rollColumns, rollDirection
@@ -288,7 +290,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/gymLocation.ts` — defaultGymId, applyLocationGym
 - `src/utils/gyms.ts` — GYM_DEFAULT_RADIUS_M, GYM_MIN_RADIUS_M, GYM_MAX_RADIUS_M, GYM_RADIUS_STEP_M, gymExerciseId, equipmentAvailable, unavailableExerciseIds, RoutineFit, routineFit, describeRoutineFit, +13 more
 - `src/utils/haptics.ts` — haptics
-- `src/utils/headerTitle.ts` — TITLE_SIZES, TITLE_TRACKING, titleWidthEm, titleSize, PAGE_TITLE_SIZES, PAGE_TITLE_LONG, pageTitleSize
+- `src/utils/headerTitle.ts` — TITLE_SIZES, TITLE_LINE, TITLE_ROW_HEIGHT, TITLE_TRACKING, titleWidthEm, titleSize, PAGE_TITLE_SIZES, PAGE_TITLE_LONG, pageTitleSize
 - `src/utils/healthBloodPressureSync.ts` — BloodPressureWriteResult, logBloodPressureToHealth, PulseWriteResult, logPulseToHealth
 - `src/utils/healthBridge.ts` — HealthBridge, healthBridge, isHealthSupported, openHealthApp
 - `src/utils/healthCompletionSync.ts` — logTaskHealthValue, unlogTaskNutrientFromFoodLog
@@ -331,6 +333,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/keyScanQueue.ts` — QueuedKeyScan, QUEUED_KEY_CODE_MAX_LENGTH, parseQueuedKeyScans, keyCodeToken
 - `src/utils/keyShortcuts.ts` — KeyModifier, ShortcutAction, KeyShortcut, KEY_SHORTCUTS, MENU_SHORTCUTS, GO_SHORTCUTS, goRouteFor, shortcutById, chordKey, shortcutKeys, +1 more
 - `src/utils/keyboardDone.ts` — DONE_ACCESSORY_ID, DoneBarKind, doneBarKind, setFloatingDoneFocus, floatingDoneWanted, subscribeFloatingDone, resetFloatingDone
+- `src/utils/keywordMatch.ts` — KeywordEntry, searchByKeyword, suggestByKeyword
 - `src/utils/kitchenHistory.ts` — KitchenEventKind, KitchenEvent, KitchenHistoryDay, kitchenEvents, kitchenHistoryDays, filterKitchenEvents
 - `src/utils/kitchenInventory.ts` — KitchenKind, kitchenEntryId, parseKitchenEntryId, KITCHEN_LINK_URL, kitchenLinkUrl, FRIDGE_SECTION, FREEZER_SECTION, pantrySectionColorOf, PORTION_LABEL, KitchenEntry, +7 more
 - `src/utils/kitchenReorder.ts` — KitchenRow, kitchenRowKey, KitchenDestination, KitchenMove, buildKitchenRows, resolveKitchenDrop, kitchenDragRange
@@ -515,6 +518,8 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/pulseLog.ts` — PulseKind, PulseEntry, isPlausiblePulse, parsePulseInput, parsePulseSeries, standalonePulses, pulsesSince
 - `src/utils/purchaseInterval.ts` — MIN_PURCHASE_GAP_DAYS, nextPurchaseIntervalDays
 - `src/utils/pushupCounter.ts` — PUSHUP_MIN_NEAR_MS, PUSHUP_MIN_REP_MS, PUSHUP_MAX_NEAR_MS, PUSHUP_DEFAULT_COUNT, PUSHUP_MAX_COUNT, PushupMiss, PushupCounterState, initialPushupState, feedProximity, tapRep, +24 more
+- `src/utils/pushupNotes.ts` — playPushupNote
+- `src/utils/pushupScene.ts` — NEARLY_DOWN, DEEPEST, RestingHeight, restingHeight, sunDescent, inPosition, daylight, colorAt, RepBeat, repBeat, +10 more
 - `src/utils/quantity.ts` — MERGE_SEPARATOR, Rational, rational, multiplyRational, rationalToNumber, rationalFromNumber, formatRational, formatQuantityAmount, unitKey, inflectUnit, +8 more
 - `src/utils/quickActions.ts` — STATIC_ACTIONS, QuickActionScreen, quickActionsFor, handleQuickActionId, useHomeScreenQuickActions, publishQuickActions
 - `src/utils/quickAddPhrases.ts` — QuickAddPhrase, QuickAddPhraseSection, QUICK_ADD_PHRASES
@@ -733,7 +738,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/taskFileSync.ts` — routeStoredFileName, taskFileNames, readTaskFileForSync, hasTaskFileForSync, writeTaskFileFromSync
 - `src/utils/taskFiles.ts` — TASK_FILE_FOLDER, TASK_FILE_PREFIX, MAX_TASK_ATTACHMENTS, MAX_TASK_FILE_BYTES, isTaskFileName, taskFileNamesInUse, unreferencedTaskFiles, taskFileProblem, taskAttachmentsOnDevice, attachmentBadge, +1 more
 - `src/utils/taskGrouping.ts` — CategoryListItem, ContextListItem, TodayListItem, LATER_TODAY_LABEL, orderTravelRowsByTime, makeCategoryGroups, DropResolution, resolveDrop, LaterListItem, LATER_STACK_FOLD_MIN, +27 more
-- `src/utils/taskHome.ts` — TaskHome, taskHomeFor, landingFor
+- `src/utils/taskHome.ts` — TaskHome, taskHomeFor, landingFor, addedTaskDestination
 - `src/utils/taskImport.ts` — ImportCandidate, candidatesFromExtracted, candidatesToAdd, draftFromCandidate
 - `src/utils/taskInstances.ts` — InstanceGroup, normalizeTitle, getRepeatedInstances, taskForTitleKey
 - `src/utils/taskKinds.ts` — TaskKind, TASK_KIND_META, taskKindOf, QuickAddChip, QUICK_ADD_CHIP_LABELS, QUICK_ADD_CHIP_LIMIT, TASK_KINDS, DEFAULT_TIMED_MINUTES, DEFAULT_TARGET_COUNT, COUNTDOWN_LADDER, +12 more
@@ -861,6 +866,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/store/generatedTaskSync.ts` — deleteGeneratedTaskQuietly, markGeneratedReady, settleReadyMarks, ReconcileGeneratedOptions, reconcileGeneratedTask, dropGeneratedTask, forfeitUseUpCoins, restoreUseUpCoins
 - `src/store/generatorSwitch.ts` — setGeneratorEnabled
 - `src/store/onCallSwapSweep.ts` — checkOnCallSwapTasks
+- `src/store/useAddedTaskToastStore.ts` — AddedTask, useAddedTaskToastStore
 - `src/store/useAgentSuggestionStore.ts` — useAgentSuggestionStore
 - `src/store/useAlarmStore.ts` — AlarmSetup, AlarmInput, ImportSoundResult, useAlarmStore
 - `src/store/useAlarmSwitchToastStore.ts` — AlarmSwitch, useAlarmSwitchToastStore
@@ -1036,6 +1042,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/hooks/useRecordmendationsSync.ts` — useRecordmendationsSync
 - `src/hooks/useReminderMeetingResync.ts` — useReminderMeetingResync
 - `src/hooks/useReminderWithholdSync.ts` — useReminderWithholdSync
+- `src/hooks/useReportBulkBar.ts` — useReportBulkBar
 - `src/hooks/useResetOnOpen.ts` — useResetOnOpen
 - `src/hooks/useRestKey.ts` — useRestKey
 - `src/hooks/useRestTimer.ts` — useRestTimer, useRestChime

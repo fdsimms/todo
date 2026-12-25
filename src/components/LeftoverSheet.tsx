@@ -1076,7 +1076,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   },
   nutritionBlock: { paddingHorizontal: spacing.md, marginBottom: spacing.md, gap: spacing.sm },
   nutritionValue: { color: colors.text, fontSize: font.sm },
-  nutritionActions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  nutritionActions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, justifyContent: 'flex-end', marginTop: spacing.xs },
   nutritionError: { color: colors.redText, fontSize: font.sm },
   weighInWrap: { paddingHorizontal: spacing.md, marginBottom: spacing.md },
   keepText: { flex: 1, gap: spacing.xxs },

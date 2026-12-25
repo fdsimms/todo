@@ -1142,6 +1142,8 @@ function makeStyles(colors: Colors, textScaleFactor = 1) {
     cartOffer: {
       flexDirection: 'row',
       marginLeft: spacing.xs,
+      justifyContent: 'flex-end',
+      marginTop: spacing.xs,
     },
     pantryOffer: {
       // Aligned with `status` above, which is the other plain text in this
@@ -1165,7 +1167,8 @@ function makeStyles(colors: Colors, textScaleFactor = 1) {
     pantryOfferActions: {
       flexDirection: 'row',
       gap: spacing.sm,
-      marginTop: spacing.sm,
+      marginTop: spacing.smd,
+      justifyContent: 'flex-end',
     },
     tokenRow: {
       flexDirection: 'row',

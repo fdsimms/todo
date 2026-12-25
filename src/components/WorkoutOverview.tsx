@@ -225,7 +225,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   },
   heroTitle: { color: colors.text, fontSize: font.xl, fontWeight: fontWeight.bold, marginTop: spacing.xs },
   detail: { color: colors.textSecondary, fontSize: font.sm, marginTop: spacing.xxs },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm, marginTop: spacing.smd },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm, marginTop: spacing.smd, justifyContent: 'flex-end' },
   // Level with the heading it is beside.
   seeAll: { color: colors.sections.gray.ink, fontSize: font.md, fontWeight: fontWeight.semibold, paddingTop: 3 },
   weekRow: { flexDirection: 'row', justifyContent: 'space-between' },

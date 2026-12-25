@@ -277,7 +277,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   },
   field: { paddingVertical: spacing.md },
   notice: { paddingVertical: spacing.md, gap: spacing.sm },
-  noticeAction: { alignSelf: 'flex-start' },
+  noticeAction: { alignSelf: 'flex-end', marginTop: spacing.xs },
   noticeText: { fontSize: font.sm, lineHeight: 18, color: colors.textSecondary },
   fieldLabel: { ...fieldLabel(colors), marginBottom: spacing.sm },
   inputRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },

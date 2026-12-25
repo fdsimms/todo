@@ -59,10 +59,9 @@ jobs:
       # machine up). A few seconds, so it runs on every PR rather than behind a
       # path filter: the server loads most of src/.
       - run: node scripts/check-mcp-boot.js
-      # The standard hosted runner has two cores, and Jest's default is one
-      # worker fewer than that — so without this the whole suite runs in a
-      # single worker and CI pays the sum of every file rather than the longest
-      # one. Local runs keep the default.
+      # Jest's default is one worker fewer than the runner has cores, which
+      # leaves one idle. This gives it every core, however many the runner has.
+      # Local runs keep the default.
       #
       # In UTC+14 rather than the runner's own UTC, because a UTC run is the one
       # zone where a UTC/local mix-up (a day key cut out of toISOString(), a
@@ -80,7 +79,7 @@ jobs:
       # is what caught a real ordering bug in the change that first shared a
       # seeded database across a block of tests. Jest prints the seed on a
       # failure; `npx jest --randomize --seed=<n> <file>` replays it.
-      - run: npm test -- --maxWorkers=2 --randomize
+      - run: npm test -- --maxWorkers=100% --randomize
         env:
           TZ: Pacific/Kiritimati
       # The two docs that are generated from the tree rather than written by

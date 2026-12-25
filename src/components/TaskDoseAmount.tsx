@@ -151,7 +151,7 @@ function makeStyles(colors: Colors) {
     usualValue: { color: colors.text, fontSize: font.md, fontWeight: '600' },
     usualCaption: { color: colors.textSecondary, fontSize: font.sm, marginTop: spacing.xxs },
     fieldAfterPicks: { marginTop: spacing.sm },
-    useUsual: { flexDirection: 'row', marginTop: spacing.sm },
+    useUsual: { flexDirection: 'row', marginTop: spacing.smd, justifyContent: 'flex-end' },
     note: { color: colors.textSecondary, fontSize: font.sm, marginTop: spacing.sm, marginLeft: spacing.xxs },
     warn: { color: colors.warningText, fontSize: font.sm, marginTop: spacing.sm, marginLeft: spacing.xxs },
     preview: {

@@ -1095,6 +1095,7 @@ function CookModeBody({
                               on — see CookStep.note. */}
                           {!step.fromNotes && (
                             <InlineAction
+                              style={styles.keepNote}
                               icon="bookmark-outline"
                               label="Keep this note"
                               tint={colors.purpleText}
@@ -1485,6 +1486,7 @@ function ScreenAwake() {
 }
 
 const makeStyles = (colors: Colors) => StyleSheet.create({
+  keepNote: { alignSelf: 'flex-end' },
   // Two rows of StepTimerRow (about 89pt each since its controls went to
   // 44pt and its step excerpt got a line of its own) and the controls of a
   // third, so that row is still usable and the stack visibly scrolls. Past
@@ -1767,6 +1769,8 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: spacing.sm,
+    justifyContent: 'flex-end',
+    marginTop: spacing.xs,
   },
   // One block per either/or, above the list it changes. The mise en place
   // subtitle already leaves `spacing.lg` above; this leaves the same below.

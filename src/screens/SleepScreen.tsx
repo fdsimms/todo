@@ -552,7 +552,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   stepperTitle: { flex: 1, alignItems: 'center' },
   stepperDay: { fontSize: font.md, fontWeight: fontWeight.semibold, color: colors.text },
   stepperRange: { fontSize: font.sm, color: colors.textSecondary, marginTop: spacing.xxs },
-  goalAction: { flexDirection: 'row', marginTop: spacing.smd },
+  goalAction: { flexDirection: 'row', marginTop: spacing.smd, justifyContent: 'flex-end' },
   chartCaption: { fontSize: font.xs, color: colors.textSecondary, marginTop: spacing.sm },
   healthLinkRow: {
     flexDirection: 'row',

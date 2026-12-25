@@ -127,6 +127,14 @@ export function RootColors({ children }: { children: React.ReactNode }) {
 }
 
 /**
+ * Hands everything under it a palette of its own, for a screen that is a picture
+ * rather than a page and so looks the same in every theme (`PushupCounterSheet`).
+ */
+export function SceneColors({ colors, children }: { colors: Colors; children: React.ReactNode }) {
+  return <SurfaceColors colors={colors}>{children}</SurfaceColors>;
+}
+
+/**
  * The header field's palette, for elements a screen makes itself and hands to its
  * header (`DetailHeader`'s `actions` and `leading`), which are built outside
  * `HeaderColors`.

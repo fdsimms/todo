@@ -27,7 +27,7 @@ export type { FabMenuAnchor };
 export const FAB_SIZE = 54;
 
 /** How far the button hangs below the tab bar's own band, into the home indicator's inset. */
-const FAB_BAR_DROP = 7;
+export const FAB_BAR_DROP = 7;
 
 /** The end of the tab bar the button sits in: the button, the page margin outside it and a gap before the tabs. */
 export const FAB_DOCK_WIDTH = spacing.md + FAB_SIZE + spacing.sm;
@@ -89,6 +89,9 @@ export function useFabBesideBars(): boolean {
 }
 
 const FAB_BAR_GAP = 9;
+
+/** The widest the label naming a drag's drop target gets. */
+const DRAG_LABEL_MAX_WIDTH = 220;
 
 /**
  * Where a short-lived bar (undo, a toast) rests, as `BannerBar`'s `bottom` and
@@ -232,6 +235,8 @@ interface FabButtonProps {
   drag?: FabDragHandlers;
   dragHint?: string;
   dragLabel?: string | null;
+  /** Drawn by the tab bar itself rather than by a screen under it (`AppTabBar`). */
+  inBar?: boolean;
   /** A hold, for the menu behind a button whose tap adds straight away (`FabMenu`'s `tapKey`). */
   onLongPress?: () => void;
   /** Spoken name of what the hold does, offered to VoiceOver as an action too. */
@@ -253,10 +258,12 @@ interface FabButtonProps {
  */
 function FabButton({
   onPress, accessibilityLabel, icon, size, disabled, dimWhenDisabled, opacity,
-  drag, dragHint, dragLabel, onLongPress, longPressLabel, containerRef,
+  drag, dragHint, dragLabel, inBar = false, onLongPress, longPressLabel, containerRef,
 }: FabButtonProps) {
   useReportFabPresence();
-  const docked = useDocked();
+  // Only a screen's own button is reported as docked: the bar draws its own
+  // because none was, and counting that one would take it straight off again.
+  const docked = useDocked() || inBar;
   const insetBottom = useSafeAreaInsets().bottom;
   const bottom = useFabBottom();
   const colors = useColors();
@@ -384,13 +391,21 @@ function FabButton({
 
   const iconSize = fabGlyphSize(size);
 
+  const label = dragLabel ? (
+    <View style={[styles.dragLabel, cancelArmed && styles.dragLabelCancel, shadows.fab]}>
+      <Text style={[styles.dragLabelText, cancelArmed && styles.dragLabelTextCancel]} numberOfLines={1}>{dragLabel}</Text>
+    </View>
+  ) : null;
+
   return (
     <>
     {/* The bar's own surface behind the button: the bar leaves this slot open
         and is drawn over the screen, so the list would show through. Apart from
-        the button, which fades out and is dragged away while this stays. */}
+        the button, which fades out and is dragged away while this stays. The
+        bar's own takes the touches around its button, and all of them while it
+        is grayed out, which would otherwise land on the list underneath. */}
     {docked && (
-      <View pointerEvents="none" style={[styles.dock, { height: TAB_BAR_HEIGHT + tabBarInsetFor(insetBottom) }]} />
+      <View pointerEvents={inBar ? 'auto' : 'none'} style={[styles.dock, { height: TAB_BAR_HEIGHT + tabBarInsetFor(insetBottom) }]} />
     )}
     <Animated.View
       ref={containerRef as React.Ref<never>}
@@ -429,11 +444,13 @@ function FabButton({
         style={[styles.dragRow, { transform: [{ translateX: dragX }, { translateY: dragY }] }]}
         {...(drag ? panResponder.panHandlers : {})}
       >
-        {dragLabel ? (
-          <View style={[styles.dragLabel, cancelArmed && styles.dragLabelCancel, shadows.fab]}>
-            <Text style={[styles.dragLabelText, cancelArmed && styles.dragLabelTextCancel]} numberOfLines={1}>{dragLabel}</Text>
+        {/* The tab bar is drawn over the screen, so in its slot anything beside
+            the button is hidden under the tabs: the label goes above instead. */}
+        {docked && label ? (
+          <View pointerEvents="none" style={[styles.dragLabelAbove, { bottom: size + FAB_BAR_DROP + spacing.sm }]}>
+            {label}
           </View>
-        ) : null}
+        ) : label}
         <PressableScale
           style={[
             fabFace(colors, size),
@@ -490,6 +507,8 @@ interface FabProps {
   dragHint?: string;
   /** Names the drop target beside the button while dragging. */
   dragLabel?: string | null;
+  /** The tab bar's own button, on a screen with none (`AppTabBar`). A screen never passes this. */
+  inBar?: boolean;
 }
 
 /**
@@ -503,7 +522,7 @@ interface FabProps {
  */
 export function Fab({
   onPress, accessibilityLabel, icon = 'add', size = FAB_SIZE, disabled,
-  drag, dragHint, dragLabel,
+  drag, dragHint, dragLabel, inBar,
 }: FabProps) {
   return (
     <FabButton
@@ -516,6 +535,7 @@ export function Fab({
       drag={drag}
       dragHint={dragHint}
       dragLabel={dragLabel}
+      inBar={inBar}
     />
   );
 }
@@ -823,14 +843,23 @@ const makeStyles = (colors: Colors, hand: FabHand) => StyleSheet.create({
   },
   dragRow: {
     // Reversed on the left so the drop label still trails *into* the screen
-    // rather than off the edge it's parked against — the label is up to 220pt
-    // wide and the button is close to the frame.
+    // rather than off the edge it's parked against — the label is wide and the
+    // button is close to the frame.
     flexDirection: hand === 'left' ? 'row-reverse' : 'row',
     alignItems: 'center',
     gap: spacing.sm,
   },
+  // A width of its own: an absolute child is otherwise measured against the
+  // button, which would cut the label short.
+  dragLabelAbove: {
+    position: 'absolute',
+    width: DRAG_LABEL_MAX_WIDTH,
+    left: hand === 'left' ? 0 : undefined,
+    right: hand === 'left' ? undefined : 0,
+    alignItems: hand === 'left' ? 'flex-start' : 'flex-end',
+  },
   dragLabel: {
-    maxWidth: 220,
+    maxWidth: DRAG_LABEL_MAX_WIDTH,
     paddingHorizontal: spacing.md,
     height: 32,
     justifyContent: 'center',

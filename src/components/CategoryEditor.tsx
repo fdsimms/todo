@@ -603,7 +603,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   segmentPillActive: { backgroundColor: colors.accentFill },
   segmentPillText: { color: colors.text, fontSize: font.sm, fontWeight: fontWeight.medium },
   segmentPillTextActive: { color: colors.onAccent, fontWeight: fontWeight.semibold },
-  applyRow: { alignItems: 'flex-start', marginTop: spacing.sm, paddingHorizontal: spacing.xs },
+  applyRow: { alignItems: 'flex-end', marginTop: spacing.smd, paddingHorizontal: spacing.xs },
   sep: { height: StyleSheet.hairlineWidth, backgroundColor: colors.separator, marginLeft: spacing.md },
   scheduleBody: { paddingHorizontal: spacing.md, paddingBottom: spacing.md, gap: spacing.sm },
   daysRow: { flexDirection: 'row', gap: spacing.xs, justifyContent: 'space-between' },

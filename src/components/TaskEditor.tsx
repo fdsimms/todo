@@ -3961,7 +3961,7 @@ function TaskEditorSheet({ visible, task: taskProp, initialDraft, onClose, inlin
           </View>
         )}
         {windowPickerMode !== 'none' && (windowPickerMode === 'start' ? !!windowStart : !!windowEnd) && (
-          <View style={styles.windowKindRow}>
+          <View style={[styles.windowKindRow, styles.windowClearRow]}>
             <InlineAction
               label={windowPickerMode === 'start' ? 'Clear start' : 'Clear end'}
               variant="neutral"
@@ -7931,7 +7931,7 @@ function TaskEditorSheet({ visible, task: taskProp, initialDraft, onClose, inlin
                   label="Pick another question"
                   variant="neutral"
                   onPress={() => setShowAnswerGatePicker(true)}
-                  style={styles.addBtnSpacing}
+                  style={styles.anotherQuestion}
                 />
               </View>
             )}
@@ -9278,6 +9278,7 @@ const makeStyles = (colors: Colors, textScaleFactor = 1) => StyleSheet.create({
   },
   /** Lifts an InlineAction off the list it appends to, and keeps it from stretching in a column. */
   addBtnSpacing: { marginTop: spacing.sm, alignSelf: 'flex-start' },
+  anotherQuestion: { marginTop: spacing.smd, alignSelf: 'flex-end' },
   blocksBlock: { paddingHorizontal: spacing.md, paddingTop: spacing.sm, paddingBottom: spacing.sm },
   blocksRow: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
@@ -9354,6 +9355,7 @@ const makeStyles = (colors: Colors, textScaleFactor = 1) => StyleSheet.create({
   windowPill: { flex: 1 },
   // Time / Sunrise / Sunset for the open pill, above whichever control it picks.
   windowKindRow: { paddingHorizontal: spacing.md, paddingBottom: spacing.sm },
+  windowClearRow: { flexDirection: 'row', justifyContent: 'flex-end', paddingTop: spacing.xs },
   // Margin on both sides: the pill row below supplies its own top padding, but
   // the row above this one ends flush, so without the top margin the stepper
   // sits against it.

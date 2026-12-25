@@ -786,7 +786,7 @@ function OpenSlot({ role, railColor, colors, styles, onAdd, onRemove }: OpenSlot
       <View style={[styles.itemCard, styles.superset, railColor !== null && { borderLeftColor: railColor }, !empty && styles.itemSep, !empty && styles.squareTop]}>
         {empty && <Text style={[styles.supersetTag, railColor !== null && { color: railColor }]}>Superset</Text>}
         <View style={styles.slotBody}>
-          <View style={styles.itemActions}>
+          <View style={[styles.itemActions, styles.listActions]}>
             <InlineAction icon="add" label="Add exercise" onPress={onAdd} />
             <InlineAction label={empty ? 'Remove superset' : BUTTON_LABEL.done} variant="neutral" onPress={onRemove} />
           </View>
@@ -1035,7 +1035,8 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   glossaryName: { color: colors.text, fontWeight: fontWeight.semibold },
   hint: { color: colors.textSecondary, fontSize: font.xs, lineHeight: 16 },
   hintBelow: { marginTop: spacing.sm },
-  itemActions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  itemActions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, justifyContent: 'flex-end' },
+  listActions: { justifyContent: 'flex-start' },
   adds: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.xs },
   footHint: { color: colors.textTertiary, fontSize: font.xs, marginTop: spacing.sm, marginHorizontal: spacing.xs },
   deleteRow: {

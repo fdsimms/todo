@@ -314,6 +314,7 @@ export function TemplateQuestionSheet({ visible, templateId, question, onClose }
             Choose which items are checked by default for each answer.
           </HelpText>
           <InlineAction
+            style={styles.itemsAction}
             icon="checkbox-outline"
             label="Set items for each answer"
             variant="neutral"
@@ -409,6 +410,7 @@ export function TemplateQuestionSheet({ visible, templateId, question, onClose }
 }
 
 const makeStyles = (colors: Colors) => StyleSheet.create({
+  itemsAction: { alignSelf: 'flex-end', marginTop: spacing.xs },
   root: {
     flex: 1,
     backgroundColor: colors.bg,

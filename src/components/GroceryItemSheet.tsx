@@ -2092,6 +2092,7 @@ function GroceryItemSheetBody({
                 ))}
               </View>
               <InlineAction
+                style={styles.choiceClear}
                 label="Not an either/or"
                 icon="unlink-outline"
                 variant="neutral"
@@ -2516,7 +2517,7 @@ function makeStyles(colors: Colors) {
       paddingVertical: spacing.xs,
     },
     infoChipText: { color: colors.textSecondary, fontSize: font.xs },
-    nutritionActions: { flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' },
+    nutritionActions: { flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap', justifyContent: 'flex-end', marginTop: spacing.xs },
     root: { flex: 1, backgroundColor: colors.bg },
     // Same 64 width the plain spacer held, now the field-search toggle — still
     // matches Done's own minWidth, so the title stays centered the way
@@ -2548,7 +2549,8 @@ function makeStyles(colors: Colors) {
       flexWrap: 'wrap',
       alignItems: 'center',
       gap: spacing.xs,
-      marginTop: spacing.sm,
+      marginTop: spacing.smd,
+      justifyContent: 'flex-end',
     },
     // The frozen portion's line under the Pantry pills. Its own top margin to
     // clear the pills, and a bottom one so the field's edge doesn't sit on the
@@ -2625,9 +2627,10 @@ function makeStyles(colors: Colors) {
     // No lineHeight, same as `input` — see the note there.
     priceInput: { flex: 1, fontSize: font.md, color: colors.text, padding: 0 },
     error: { fontSize: font.sm, color: colors.redText, marginTop: spacing.xs },
-    mergeSuggestion: { alignSelf: 'flex-start', marginTop: spacing.sm },
+    mergeSuggestion: { alignSelf: 'flex-end', marginTop: spacing.smd },
     hint: { fontSize: font.sm, color: colors.textTertiary, marginBottom: spacing.sm },
     choiceBlock: { alignItems: 'flex-start', marginBottom: spacing.sm },
+    choiceClear: { alignSelf: 'flex-end', marginTop: spacing.xs },
     // A row rather than bare accent text: this leaves the sheet for another
     // screen, and the chevron is what says so (same shape EditorRow uses).
     recipeLink: {

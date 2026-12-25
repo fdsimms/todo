@@ -874,7 +874,7 @@ function makeStyles(colors: Colors) {
     },
     countedDetailLabel: { fontSize: font.sm, color: colors.textSecondary },
     countedDetailAmount: { fontSize: font.sm, fontWeight: fontWeight.medium, color: colors.text },
-    countedDetailActions: { flexDirection: 'row', marginTop: spacing.xs },
+    countedDetailActions: { flexDirection: 'row', marginTop: spacing.smd, justifyContent: 'flex-end' },
     gapRow: { gap: spacing.xs, paddingVertical: spacing.sm },
     // A gap row is three stacked lines rather than the one an ordinary list
     // row is, so without a rule between them two of them read as one row with
@@ -884,7 +884,7 @@ function makeStyles(colors: Colors) {
     gapReason: { fontSize: font.xs, color: colors.textSecondary, lineHeight: 16 },
     // Margin above only: the hint below the last row supplies its own top gap,
     // and the row above this one already ends on its own vertical padding.
-    gapActions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.xs },
+    gapActions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.smd, justifyContent: 'flex-end' },
     weighRow: {
       flexDirection: 'row',
       alignItems: 'center',

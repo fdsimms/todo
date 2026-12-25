@@ -1,13 +1,14 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { BottomTabBar, type BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useColors } from '../theme/ThemeContext';
-import { border, font, fontWeight, spacing, textScale } from '../theme';
+import { font, fontWeight, spacing, textScale } from '../theme';
 import { TAB_BAR_HEIGHT, tabBarInsetFor } from '../utils/frameWidth';
-import { FAB_DOCK_WIDTH } from '../components/Fab';
+import { openBarQuickAdd, warmBarQuickAdd } from '../components/BarQuickAdd';
+import { Fab, FAB_BAR_DROP, FAB_DOCK_WIDTH } from '../components/Fab';
+import { useBulkBarPresenceStore } from '../store/useBulkBarPresenceStore';
 import { useFabDockStore } from '../store/useFabDockStore';
-import { useSettingsStore, type FabHand } from '../store/useSettingsStore';
+import type { FabHand } from '../store/useSettingsStore';
 
 /**
  * The navigator's own bar, short of the end the add button sits in.
@@ -15,12 +16,13 @@ import { useSettingsStore, type FabHand } from '../store/useSettingsStore';
  * The add button is part of its screen (it can be dragged into that screen's
  * list), so it is drawn under this bar and shows through the slot left open
  * here. The slot is kept on every screen, so the tabs are in the same place
- * wherever you are, and painted by the bar on a screen that has no button.
+ * wherever you are, and it is never empty: on a screen with no button the bar
+ * draws one that adds a task (`BarAddButton`). That is the bar's job so a new
+ * screen can't leave the hole by forgetting, and so a screen whose button comes
+ * and goes (an archived list, a locked journal) needs nothing for it either.
  */
 export function AppTabBar(props: BottomTabBarProps) {
-  const colors = useColors();
   const insets = useSafeAreaInsets();
-  const hand = useSettingsStore(s => s.fabHand);
   const route = props.state.routes[props.state.index].name;
   const docked = useFabDockStore(s => (s.routes[route] ?? 0) > 0);
   return (
@@ -29,17 +31,20 @@ export function AppTabBar(props: BottomTabBarProps) {
       style={[styles.host, { height: TAB_BAR_HEIGHT + tabBarInsetFor(insets.bottom) }]}
     >
       <BottomTabBar {...props} />
-      {!docked && (
-        <View
-          style={[
-            styles.slot,
-            hand === 'left' ? styles.slotLeft : styles.slotRight,
-            { backgroundColor: colors.bg, borderTopColor: colors.separator },
-          ]}
-        />
-      )}
+      {!docked && <BarAddButton />}
     </View>
   );
+}
+
+/**
+ * Adds a task over the screen you are on. Grayed out while rows are being
+ * selected: the screens with a button take theirs away then, since a tap meant
+ * for the bulk bar above shouldn't open a sheet over the selection.
+ */
+function BarAddButton() {
+  const selecting = useBulkBarPresenceStore(s => s.count > 0);
+  useEffect(() => warmBarQuickAdd(), []);
+  return <Fab inBar disabled={selecting} onPress={openBarQuickAdd} accessibilityLabel="Add a task" />;
 }
 
 /** The bar's own frame, for the navigator's `tabBarStyle`. */
@@ -48,7 +53,9 @@ export function tabBarFrame(safeAreaBottom: number, hand: FabHand) {
   return {
     position: 'absolute' as const,
     height: TAB_BAR_HEIGHT + inset,
-    paddingBottom: inset,
+    // The tabs drop as far as the add button does, so their centers line up.
+    paddingTop: FAB_BAR_DROP,
+    paddingBottom: inset - FAB_BAR_DROP,
     paddingHorizontal: spacing.xs,
     ...(hand === 'left' ? { start: FAB_DOCK_WIDTH } : { end: FAB_DOCK_WIDTH }),
   };
@@ -70,15 +77,6 @@ export function TabLabel({ label, color, focused }: { label: string; color: stri
 
 const styles = StyleSheet.create({
   host: { position: 'absolute', left: 0, right: 0, bottom: 0 },
-  slot: {
-    position: 'absolute',
-    top: 0,
-    bottom: 0,
-    width: FAB_DOCK_WIDTH,
-    borderTopWidth: border.hairline,
-  },
-  slotLeft: { left: 0 },
-  slotRight: { right: 0 },
   label: { fontSize: font.xxs, fontWeight: fontWeight.medium, marginTop: spacing.xxs },
   labelFocused: { fontWeight: fontWeight.bold },
 });

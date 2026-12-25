@@ -2250,7 +2250,7 @@ export function TemplateItemEditor({ visible, templateId, templateName, item, in
                 </View>
               )}
               {windowPickerMode !== 'none' && (windowPickerMode === 'start' ? !!windowStart : !!windowEnd) && (
-                <View style={styles.windowKindRow}>
+                <View style={[styles.windowKindRow, styles.windowClearRow]}>
                   <InlineAction
                     label={windowPickerMode === 'start' ? 'Clear start' : 'Clear end'}
                     variant="neutral"
@@ -3318,6 +3318,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   anchorRow: { paddingHorizontal: spacing.md, paddingBottom: spacing.sm },
   // Time / Sunrise / Sunset for the open pill, above whichever control it picks.
   windowKindRow: { paddingHorizontal: spacing.md, paddingBottom: spacing.sm },
+  windowClearRow: { flexDirection: 'row', justifyContent: 'flex-end', paddingTop: spacing.xs },
   timePillRow: {
     flexDirection: 'row', gap: spacing.xs,
     paddingHorizontal: spacing.md, paddingTop: spacing.sm, paddingBottom: spacing.sm,

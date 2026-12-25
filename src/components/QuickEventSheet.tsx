@@ -2101,5 +2101,5 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   conflictItem: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingLeft: spacing.md + spacing.xs, paddingTop: spacing.xs },
   conflictTitle: { flex: 1, color: colors.text, fontSize: font.xs },
   conflictSpan: { color: colors.textSecondary, fontSize: font.xs },
-  deleteRow: { flexDirection: 'row', marginTop: spacing.lg },
+  deleteRow: { flexDirection: 'row', marginTop: spacing.lg, justifyContent: 'flex-end' },
 });

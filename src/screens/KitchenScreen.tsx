@@ -34,6 +34,7 @@ import {
 } from '../theme';
 import { rowMeta, rowTitle } from '../theme/textStyles';
 import { listedAnywhere } from '../utils/groceryLists';
+import { runAfterPaint } from '../utils/afterPaint';
 import { useGroceryStore } from '../store/useGroceryStore';
 import { useLeftoverStore } from '../store/useLeftoverStore';
 import { useRecipeStore } from '../store/useRecipeStore';
@@ -106,7 +107,7 @@ import { FieldClearButton } from '../components/FieldClearButton';
 import { usePullToSearch } from '../hooks/usePullToSearch';
 import { isPortionBox } from '../types';
 import { LazySheet } from '../components/LazySheet';
-import { useFloatBottom } from '../components/Fab';
+import { FabMenu, type FabMenuItem, useFabClearance, useFloatBottom } from '../components/Fab';
 import { useRowSelection } from '../hooks/useRowSelection';
 import { PaintSelectionProvider, PaintSelectionRow } from '../components/PaintSelection';
 import { ListBulkBar } from '../components/ListBulkBar';
@@ -215,6 +216,7 @@ export function KitchenScreen() {
   const pullSearch = usePullToSearch();
   const insets = useSafeAreaInsets();
   const tabBarHeight = useBottomTabBarHeight();
+  const fabClearance = useFabClearance();
   const floatBottom = useFloatBottom();
   const colors = useColors();
   // This screen's own settings, from a gear in its header. See SCREEN_SETTINGS.
@@ -291,7 +293,7 @@ export function KitchenScreen() {
   const deleteLeftover = useLeftoverStore(s => s.deleteLeftover);
 
   // ==== local state (the field, sheets, scan, receipt, review) ====
-  const { query, clear: clearQuery, props: filterField } = useFilterField();
+  const { query, clear: clearQuery, props: filterField, inputRef: filterInputRef } = useFilterField();
   const [openItemId, setOpenItemId] = useState<string | null>(null);
   // Which field the sheet opens on. Pantry for every row tap (see the sheet
   // below); the repeat-waste offer is the one thing that asks for another.
@@ -555,6 +557,38 @@ export function KitchenScreen() {
   const canAdd =
     !!typed &&
     !entries.some(e => e.matchKey === (typedKey || typed.toLowerCase()));
+
+  // Bottom-up, as on the shopping list: "Add an item" ends up closest to the button.
+  const addMenuItems = useMemo<FabMenuItem[]>(() => [
+    // Gated on a key for the reason the shopping list's own receipt
+    // button is: the reading is the whole feature, and without one this
+    // opens a sheet that can only apologise — which now means neither an
+    // API key nor an on-device read, since Vision reads a receipt without
+    // one.
+    // Every scan also goes with simplified mode, which drops this screen from the
+    // hub pills — a deep link (a use-up task's own link) can still land
+    // here, so the menu has to answer for the mode itself.
+    ...(receiptRoute !== 'unavailable' && !featureHidden('receiptImport', simpleMode)
+      ? [{ key: 'receipt', label: 'Scan a receipt', icon: 'receipt' } as const]
+      : []),
+    ...(featureHidden('barcodeScanning', simpleMode) ? [] : [
+      { key: 'scan', label: 'Scan a barcode', icon: 'scan' } as const,
+      // Not an add: this one only reads. Beside the scanner it shares a camera with.
+      { key: 'lookup', label: 'Look up a barcode', icon: 'search' } as const,
+    ]),
+    { key: 'item', label: 'Add an item', icon: 'addCircle' },
+  ], [receiptRoute, simpleMode]);
+
+  const handleAddMenuSelect = (key: string) => {
+    if (key === 'receipt') setReceiptOpen(true);
+    else if (key === 'scan') setScanOpen(true);
+    else if (key === 'lookup') setLookupOpen(true);
+    // The field over the list rather than a sheet of its own: it shows what is
+    // already here as you type, so nothing is added twice. A frame later, since
+    // from the hold menu this runs while the menu's Modal is still on its way out
+    // and would take the keyboard with it.
+    else runAfterPaint(() => filterInputRef.current?.focus());
+  };
 
   const handleAdd = () => {
     if (!addToPantry(typed)) {
@@ -1114,36 +1148,7 @@ export function KitchenScreen() {
         overline={kitchenFacts(entries)[1]}
         subtitle={kitchenFacts(entries)[0]}
         actions={withScreenSettings([
-          // Gated on a key for the reason the shopping list's own receipt
-          // button is: the reading is the whole feature, and without one this
-          // opens a sheet that can only apologise — which now means neither an
-          // API key nor an on-device read, since Vision reads a receipt without
-          // one.
-          // Both also go with simplified mode, which drops this screen from the
-          // hub pills — a deep link (a use-up task's own link) can still land
-          // here, so the actions have to answer for the mode themselves.
-          ...(receiptRoute !== 'unavailable' && !featureHidden('receiptImport', simpleMode)
-            ? [
-                {
-                  icon: 'receipt' as const,
-                  onPress: () => setReceiptOpen(true),
-                  accessibilityLabel: 'Scan a receipt into the pantry',
-                },
-              ]
-            : []),
-          ...(featureHidden('barcodeScanning', simpleMode)
-            ? []
-            : [{
-                icon: 'scan' as const,
-                onPress: () => setScanOpen(true),
-                accessibilityLabel: 'Scan a barcode into the pantry',
-              }, {
-                // Beside the one above so both stay a tap: this one only reads.
-                icon: 'search' as const,
-                onPress: () => setLookupOpen(true),
-                accessibilityLabel: 'Look up a barcode without adding it to the pantry',
-              }]),
-          // Ungated, unlike the two above: the review deck needs no API key and
+          // Ungated, unlike the scans in the add menu: the review deck needs no API key and
           // no camera, it writes only what this screen's own rows already write
           // (see PantryReviewSheet), and it is the one action here that is
           // useful with nothing else set up. The sheet handles an empty deck
@@ -1236,7 +1241,7 @@ export function KitchenScreen() {
               // scroll out from under it.
               paddingBottom: selectionMode
                 ? tabBarHeight + spacing.sm + bulkBarHeight + spacing.sm
-                : tabBarHeight + spacing.xl,
+                : tabBarHeight + fabClearance,
             }]
         }
         ListEmptyComponent={
@@ -1246,7 +1251,7 @@ export function KitchenScreen() {
             subtitle={
               typed
                 ? 'Nothing in the pantry has that name. Add it above if you have it.'
-                : 'Finish a shopping trip and what you bought shows up here. To add something you already have, type a name above or scan a barcode or receipt.'
+                : `Finish a shopping trip and what you bought shows up here. To add something you already have, type a name above${addMenuItems.length > 1 ? ' or hold + to scan it' : ''}.`
             }
             bottomOffset={tabBarHeight}
           />
@@ -1254,6 +1259,17 @@ export function KitchenScreen() {
       />
       </PaintSelectionProvider>
       </PageColors>
+
+      {/* The bulk bar sits where the button does, and adding something isn't
+          something you're doing mid-selection anyway. */}
+      {!selectionMode && (
+        <FabMenu
+          items={addMenuItems}
+          tapKey="item"
+          onSelect={handleAddMenuSelect}
+          accessibilityLabel="Add an item to the pantry"
+        />
+      )}
 
       {selectionMode && (
         <ListBulkBar
@@ -1448,8 +1464,11 @@ function makeCardStyles(colors: Colors) {
     // is already there — the only row on this screen that isn't a thing you
     // have.
     dropHint: {
+      // The same room on every side inside the card; the card's foot makes up
+      // the rest of the bottom.
       marginHorizontal: spacing.md,
-      marginVertical: spacing.xxs,
+      marginTop: spacing.md,
+      marginBottom: spacing.md - sectionCard.foot,
       borderRadius: radius.md,
       borderWidth: border.sm,
       borderStyle: 'dashed',

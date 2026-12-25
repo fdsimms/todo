@@ -48,6 +48,7 @@ import { LogWeightSheet } from '../components/LogWeightSheet';
 import { WeightGoalSheet } from '../components/WeightGoalSheet';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { useListScrollToTop } from '../hooks/useListScrollToTop';
+import { Fab, useFabClearance } from '../components/Fab';
 import { ScrollToTopButton } from '../components/ScrollToTopButton';
 import { ProgressBar } from '../components/ProgressBar';
 
@@ -126,6 +127,7 @@ export function WeightScreen() {
   const insets = useSafeAreaInsets();
   const scrollTop = useListScrollToTop();
   const tabBarHeight = useBottomTabBarHeight();
+  const fabClearance = useFabClearance();
   // Everything this screen styles itself is on a card.
   const colors = useCardColors();
   // This screen's own settings, from a gear in its header. See SCREEN_SETTINGS.
@@ -257,7 +259,7 @@ export function WeightScreen() {
     setGoalOpen(true);
   };
 
-  const openLog = () => { haptics.tap(); setReturnTo(undefined); setLogOpen(true); };
+  const openLog = () => { setReturnTo(undefined); setLogOpen(true); };
   const closeLog = () => {
     setLogOpen(false);
     if (returnTo) {
@@ -270,10 +272,10 @@ export function WeightScreen() {
     ? '—'
     : `${change.deltaKg > 0 ? '+' : ''}${kgToUnit(change.deltaKg, unit).toFixed(1)}`;
 
-  // Both header actions open a sheet, and neither sheet is mounted in the
-  // Health-off branch below — nor could usefully be, since a weight can only be
-  // recorded by writing it to Health and a goal has nothing to measure against.
-  // So the actions come off rather than sitting there doing nothing when
+  // The goal and the add button each open a sheet, and neither sheet is mounted
+  // in the Health-off branch below — nor could usefully be, since a weight can
+  // only be recorded by writing it to Health and a goal has nothing to measure
+  // against. So both come off rather than sitting there doing nothing when
   // tapped, which is what "Record a weight" did before this. The empty state is
   // what points at Settings. The demo branch drops them for the same reason.
   const header = (
@@ -290,17 +292,14 @@ export function WeightScreen() {
             active: goal !== null,
             accessibilityLabel: goal === null ? 'Set a weight goal' : 'Edit your weight goal',
           },
-          {
-            icon: 'addCircle' as const,
-            onPress: openLog,
-            accessibilityLabel: 'Record a weight',
-          },
         ], screenSettings.action)}
       />
       <ScreenSettingsSheet {...screenSettings.sheet} />
       <PageColors><HubPills hub="health" active="Weight" /></PageColors>
     </>
   );
+
+  const addButton = <Fab onPress={openLog} accessibilityLabel="Record a weight" />;
 
   // Demo mode never reads or writes Health (healthBridge() refuses), so the
   // Health-off copy below would send someone to a switch that cannot take
@@ -366,10 +365,11 @@ export function WeightScreen() {
             ? undefined
             : `Nothing recorded in the last ${WEIGHT_HISTORY_DAYS} days, or Health isn’t sharing weight. Record one and it’s saved to Health.`}
           actionLabel={reading ? undefined : 'Record a weight'}
-          onAction={reading ? undefined : openLog}
+          onAction={reading ? undefined : () => { haptics.tap(); openLog(); }}
           bottomOffset={tabBarHeight}
         />
         </PageColors>
+        {addButton}
         <LogWeightSheet visible={logOpen} onClose={closeLog} />
         {/* Mounted here as well as in the main branch: the header (and so its
             goal action) is shared by every branch, and a button whose sheet
@@ -397,7 +397,7 @@ export function WeightScreen() {
         refreshControl={pullSearch.refreshControl}
         style={styles.scroll}
         scrollEnabled={!scrubbing}
-        contentContainerStyle={{ paddingBottom: Math.max(tabBarHeight + spacing.xl, scrollTop.clearance) }}
+        contentContainerStyle={{ paddingBottom: Math.max(tabBarHeight + fabClearance, scrollTop.clearance) }}
       >
         <CardSection>
         <View style={styles.statRow}>
@@ -587,6 +587,7 @@ export function WeightScreen() {
         currentKg={latest?.kilograms ?? null}
         onLogWeight={openLog}
       />
+      {addButton}
       <ScrollToTopButton {...scrollTop.buttonProps} />
       {pullSearch.sheet}
     </View>

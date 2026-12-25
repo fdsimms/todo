@@ -9,7 +9,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
-import { navigateToTab } from '../navigation/navigationRef';
+import { resetToMood } from '../navigation/navigationRef';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
 import { addDays } from 'date-fns/addDays';
 import { useShallow } from 'zustand/react/shallow';
@@ -47,6 +47,7 @@ import { USAGE_STEP_MINUTES, usageHoursLabel } from '../utils/screenTimeUsage';
 import { ContrastBars } from '../components/ContrastBars';
 import { capitalize } from '../utils/capitalize';
 import { useListScrollToTop } from '../hooks/useListScrollToTop';
+import { Fab, useFabClearance } from '../components/Fab';
 import { ScrollToTopButton } from '../components/ScrollToTopButton';
 
 /** Repeating-task rows shown before the rest fold behind Show all. */
@@ -71,6 +72,7 @@ export function MoodInsightsScreen() {
   const insets = useSafeAreaInsets();
   const scrollTop = useListScrollToTop();
   const tabBarHeight = useBottomTabBarHeight();
+  const fabClearance = useFabClearance();
 
   // ==== store reads, and the Health and food windows loaded on demand ====
   const logs = useMoodStore(s => s.logs);
@@ -343,7 +345,7 @@ export function MoodInsightsScreen() {
           title="Nothing to compare yet"
           subtitle="Log how you’re feeling for a couple of weeks. Your mood is then compared with what you get done, eat and sleep."
           actionLabel="Log how you’re doing"
-          onAction={() => { haptics.tap(); navigateToTab('Mood', { openLog: Date.now() }); }}
+          onAction={() => { haptics.tap(); resetToMood(true); }}
         />
       ) : (
         <WideScroll
@@ -352,7 +354,7 @@ export function MoodInsightsScreen() {
           {...scrollTop.listProps}
           refreshControl={pullSearch.refreshControl}
           style={styles.scroll}
-          contentContainerStyle={{ paddingBottom: Math.max(tabBarHeight + spacing.xl, scrollTop.clearance) }}
+          contentContainerStyle={{ paddingBottom: Math.max(tabBarHeight + fabClearance, scrollTop.clearance) }}
         >
           <CardSection title="Mood and what you finish" tone="blue">
             <View style={styles.block}>
@@ -707,6 +709,7 @@ export function MoodInsightsScreen() {
       )}
       </PageColors>
 
+      <Fab onPress={() => resetToMood(true)} accessibilityLabel="Log how you’re feeling" />
       <ScrollToTopButton {...scrollTop.buttonProps} />
       {pullSearch.sheet}
     </View>

@@ -288,6 +288,6 @@ function makeStyles(colors: Colors) {
       paddingHorizontal: spacing.smd,
       paddingVertical: spacing.sm,
     },
-    actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.sm },
+    actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.smd, justifyContent: 'flex-end' },
   });
 }

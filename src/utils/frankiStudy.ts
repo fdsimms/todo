@@ -127,11 +127,11 @@ export function frankiWeek(days: readonly FrankiStudyDay[], now: Date, countRead
 
 /**
  * The line under the week's chart, as its total (drawn bold) and the rest:
- * "2 h 43 min" + " this week, 40 min of it in Read & Listen. 1,240 cards answered."
+ * "2 h 43 min" + " this week, 40 min of it reading and listening. 1,240 cards answered."
  */
 export function describeFrankiWeek(week: FrankiWeek): { total: string; rest: string } {
   const reading = week.readingMinutes > 0
-    ? `, ${formatStudyMinutes(week.readingMinutes)} of it in Read & Listen`
+    ? `, ${formatStudyMinutes(week.readingMinutes)} of it reading and listening`
     : '';
   const cards = `${week.cards.toLocaleString('en-US')} ${week.cards === 1 ? 'card' : 'cards'} answered`;
   return { total: formatStudyMinutes(week.totalMinutes), rest: ` this week${reading}. ${cards}.` };

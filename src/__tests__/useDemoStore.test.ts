@@ -5558,7 +5558,7 @@ describe('demo seed — groceries, recipes, meals and the fridge', () => {
     const today = dayKeyOf(getCurrentDayStart());
 
     const franki = tasks.filter(t => t.generatedKind === 'franki' && t.generatedSourceId?.startsWith('read:'));
-    expect(franki.map(t => t.title).sort()).toEqual(['Read & Listen: Polish', 'Read & Listen: Thai']);
+    expect(franki.map(t => t.title).sort()).toEqual(['Read in Polish', 'Read in Thai']);
     expect(franki.map(t => t.generatedSourceId).sort()).toEqual([`read:${today}:pl`, `read:${today}:th`]);
     for (const task of franki) {
       expect(task.linkUrl).toBe(`franki://read?language=${task.generatedSourceId?.split(':').pop()}`);

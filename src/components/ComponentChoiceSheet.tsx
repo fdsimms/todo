@@ -310,7 +310,7 @@ export function ComponentChoiceSheet({ visible, recipe, component: liveComponent
               <Text style={styles.defaultText}>The usual choice for “{clean}”</Text>
             </View>
           ) : (
-            <View style={styles.defaultRow}>
+            <View style={[styles.defaultRow, styles.defaultActions]}>
               <InlineAction
                 label="Make this the usual choice"
                 icon="checkmark-circle-outline"
@@ -359,6 +359,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   },
   groupLabel: { ...sheetHead(colors) },
   defaultRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.xs },
+  defaultActions: { justifyContent: 'flex-end' },
   defaultText: { color: colors.text, fontSize: font.sm },
   hint: { color: colors.textTertiary, fontSize: font.xs, lineHeight: font.xs * 1.4 },
   groupLabelSpaced: { marginTop: spacing.md },

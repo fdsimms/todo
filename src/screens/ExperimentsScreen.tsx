@@ -41,6 +41,7 @@ import { MilestoneSheet } from '../components/MilestoneSheet';
 import { ExperimentSheet } from '../components/ExperimentSheet';
 import { usePullToSearch } from '../hooks/usePullToSearch';
 import { useListScrollToTop } from '../hooks/useListScrollToTop';
+import { Fab, useFabClearance } from '../components/Fab';
 import { ScrollToTopButton } from '../components/ScrollToTopButton';
 
 /** The status groups an experiment's row is filed under, in the order they read. */
@@ -67,6 +68,7 @@ export function ExperimentsScreen() {
   const insets = useSafeAreaInsets();
   const scrollTop = useListScrollToTop();
   const tabBarHeight = useBottomTabBarHeight();
+  const fabClearance = useFabClearance();
 
   const logs = useMoodStore(s => s.logs);
   const milestones = useMilestoneStore(s => s.milestones);
@@ -116,7 +118,7 @@ export function ExperimentsScreen() {
     [experiments, logs, todayKey],
   );
 
-  const openNewExperiment = () => { haptics.tap(); setExperimentSheetOpen(true); };
+  const openNewExperiment = () => setExperimentSheetOpen(true);
   const openNewMilestone = () => { haptics.tap(); setEditingMilestone(null); setMilestoneSheetOpen(true); };
   const openEditMilestone = (milestone: Milestone) => {
     haptics.tap();
@@ -127,14 +129,7 @@ export function ExperimentsScreen() {
 
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
-      <ScreenHeader
-        title="Experiments"
-        actions={[{
-          icon: 'addCircle' as const,
-          onPress: openNewExperiment,
-          accessibilityLabel: 'New experiment',
-        }]}
-      />
+      <ScreenHeader title="Experiments" />
       <PageColors>
       <HubPills hub="health" active="Experiments" />
 
@@ -143,7 +138,7 @@ export function ExperimentsScreen() {
         {...scrollTop.listProps}
         refreshControl={pullSearch.refreshControl}
         style={styles.scroll}
-        contentContainerStyle={{ paddingBottom: Math.max(tabBarHeight + spacing.xl, scrollTop.clearance) }}
+        contentContainerStyle={{ paddingBottom: Math.max(tabBarHeight + fabClearance, scrollTop.clearance) }}
       >
         {experimentRows.length === 0 ? (
           <CardSection title="Experiments" tone="blue">
@@ -153,7 +148,7 @@ export function ExperimentsScreen() {
                 bedtime) and compare your mood and symptoms during it with the same number
                 of days before it.
               </Text>
-              <InlineAction label="New experiment" onPress={openNewExperiment} surface="page" style={styles.add} />
+              <InlineAction label="New experiment" onPress={() => { haptics.tap(); openNewExperiment(); }} surface="page" style={styles.add} />
             </View>
           </CardSection>
         ) : (
@@ -185,7 +180,7 @@ export function ExperimentsScreen() {
                         <InlineAction
                           label="Start today"
                           surface="page"
-                          style={styles.add}
+                          style={styles.startToday}
                           onPress={() => {
                             haptics.tap();
                             const started = startPlannedExperiment(experiment.id);
@@ -286,6 +281,7 @@ export function ExperimentsScreen() {
           onClose={() => setExperimentSheetOpen(false)}
         />
       </LazySheet>
+      <Fab onPress={openNewExperiment} accessibilityLabel="New experiment" />
       <ScrollToTopButton {...scrollTop.buttonProps} />
       {pullSearch.sheet}
     </View>
@@ -312,6 +308,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   // What a section says or offers in place of a row.
   block: { paddingHorizontal: spacing.md, paddingVertical: spacing.smd, alignItems: 'flex-start' },
   add: { alignSelf: 'flex-start', marginTop: spacing.smd },
+  startToday: { alignSelf: 'flex-end', marginTop: spacing.smd },
   // The milestones with enough days on each side to compare.
   figure: { paddingHorizontal: spacing.md, paddingVertical: spacing.smd },
   contrasts: { marginTop: spacing.md },

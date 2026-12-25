@@ -76,5 +76,5 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   body: { flex: 1, gap: spacing.xs },
   title: { fontSize: font.sm, fontWeight: fontWeight.semibold, color: colors.text },
   text: { fontSize: font.sm, color: colors.text },
-  actions: { flexDirection: 'row', marginTop: spacing.xs },
+  actions: { flexDirection: 'row', marginTop: spacing.sm, justifyContent: 'flex-end' },
 });

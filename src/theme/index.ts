@@ -575,6 +575,56 @@ export function pageColors(colors: Colors): Colors {
 }
 
 /**
+ * The pushup counter's sky (`PushupSky`), from night to morning as the reps are
+ * counted. It is a picture rather than a surface, so it is the same in every
+ * theme: it starts at night in Light too, which is where the alarm it usually
+ * belongs to starts. `stops` is how far through the set each color is reached.
+ */
+export const pushupSky = {
+  stops: [0, 0.3, 0.55, 0.8, 1],
+  top: ['#141018', '#2E2058', '#6A3A84', '#E79A8C', '#C6D8FF'],
+  bottom: ['#2C1F45', '#8A2A55', '#E8663F', '#FFD0A0', '#FFEBC4'],
+  sea: ['#0B0810', '#1D1240', '#4A1A3C', '#5A2436', '#1B3C90'],
+  star: '#FFFFFF',
+  /** The horizon where the fuse has burned away. */
+  horizon: 'rgba(255, 255, 255, 0.22)',
+  /** The part of the horizon still lit: the time before the alarm sounds again. */
+  fuse: '#FFD07A',
+  fuseLate: '#FF7A6E',
+  /** Where the header turns from white to ink. `daylight` keeps the sky itself clear of it. */
+  inkFrom: 0.63,
+} as const;
+
+/** The palette for what is written on the pushup counter's sky: paper at night, ink by day. */
+export function skyColors(day: number): Colors {
+  const ink = day >= pushupSky.inkFrom;
+  return { ...(ink ? lightColors : nightColors), separator: 'transparent' };
+}
+
+/**
+ * The palette for what is written on its water, which stays dark all the way
+ * through. A raised surface is the water a step lighter, and a miss is a pale
+ * coral, since the dark themes' orange doesn't hold up on the morning's blue.
+ */
+export const seaColors: Colors = {
+  ...nightColors,
+  bgSecondary: 'rgba(255, 255, 255, 0.12)',
+  textSecondary: '#E4DDEA',
+  redText: PAPER,
+  orangeText: '#FFC1AA',
+};
+
+/** The palette for the screen it ends on, which is the app icon: ink on marigold. */
+export const finishColors: Colors = {
+  ...lightColors,
+  bg: MARIGOLD,
+  textSecondary: '#4A3300',
+  separator: 'transparent',
+  done: INK,
+  onDone: PAPER,
+};
+
+/**
  * The spacing scale. `xs` through `xl` double at each step, which is the
  * backbone; `xxs`, `xsm` and `smd` fill the three gaps that step over the
  * values real layouts kept needing.

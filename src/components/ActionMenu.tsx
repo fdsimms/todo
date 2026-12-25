@@ -16,6 +16,8 @@ export interface ActionMenuChoice {
   detail?: string;
   /** Ticks the row as the current value. Passing it at all (even false) reserves the tick's column, so the labels of one list line up. */
   checked?: boolean;
+  /** Shown dimmed and can't be picked; `detail` says why. */
+  disabled?: boolean;
 }
 
 export interface ActionMenuAction {
@@ -126,12 +128,13 @@ export function ActionMenu({ visible, title, message, actions, anchor, startOpen
             <React.Fragment key={choice.key}>
               <View style={styles.sep} />
               <TouchableOpacity
-                style={styles.row}
+                style={[styles.row, choice.disabled && styles.rowDisabled]}
+                disabled={choice.disabled}
                 onPress={() => { haptics.tap(); card.close(choice.onPress); }}
                 activeOpacity={interaction.activeOpacity}
                 accessibilityRole="button"
                 accessibilityLabel={choice.label}
-                accessibilityState={choice.checked === undefined ? undefined : { selected: choice.checked }}
+                accessibilityState={{ selected: choice.checked, disabled: choice.disabled }}
               >
                 {choice.checked !== undefined && (
                   <View style={styles.tick}>
@@ -140,7 +143,9 @@ export function ActionMenu({ visible, title, message, actions, anchor, startOpen
                 )}
                 <View style={styles.choiceBody}>
                   <Text style={[styles.label, choice.checked === undefined && styles.choiceLabel]}>{choice.label}</Text>
-                  {choice.detail ? <HelpText style={styles.choiceDetail}>{choice.detail}</HelpText> : null}
+                  {choice.detail ? (choice.disabled
+                    ? <Text style={styles.choiceDetail}>{choice.detail}</Text>
+                    : <HelpText style={styles.choiceDetail}>{choice.detail}</HelpText>) : null}
                 </View>
               </TouchableOpacity>
             </React.Fragment>
@@ -181,6 +186,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingBottom: spacing.smd,
   },
+  rowDisabled: { opacity: 0.5 },
   row: {
     flexDirection: 'row',
     alignItems: 'center',

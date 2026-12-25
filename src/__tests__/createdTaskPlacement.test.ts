@@ -45,6 +45,16 @@ describe('describeCreatedTaskPlacement', () => {
     const task = { title: 'Book venue', dueDate: null, deferUntil: null };
     expect(describeCreatedTaskPlacement(task, 'project')).toBe('Created “Book venue” in its project');
   });
+
+  it('names today, for a task added from another screen', () => {
+    const task = { title: 'Call the vet', dueDate: null, deferUntil: null };
+    expect(describeCreatedTaskPlacement(task, 'today')).toBe('Created “Call the vet” for today');
+  });
+
+  it('says only that it was created when no list holds it yet', () => {
+    const task = { title: 'Paint the fence', dueDate: null, deferUntil: null };
+    expect(describeCreatedTaskPlacement(task, 'none')).toBe('Created “Paint the fence”');
+  });
 });
 
 describe('describeMovedTaskPlacement', () => {
@@ -75,6 +85,12 @@ describe('describeMovedTaskPlacement', () => {
   it('names Inbox', () => {
     const task = { title: 'Sort this out', dueDate: null, deferUntil: null };
     expect(describeMovedTaskPlacement(task, 'inbox')).toBe('Moved “Sort this out” to Inbox');
+  });
+
+  it('names Today, and says only that it moved when no list holds it yet', () => {
+    const task = { title: 'Paint the fence', dueDate: null, deferUntil: null };
+    expect(describeMovedTaskPlacement(task, 'today')).toBe('Moved “Paint the fence” to Today');
+    expect(describeMovedTaskPlacement(task, 'none')).toBe('Moved “Paint the fence”');
   });
 });
 

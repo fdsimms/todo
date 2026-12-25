@@ -495,7 +495,7 @@ function makeRowStyles(colors: Colors) {
     // the row — the time beside it is short and fixed, which is the only kind
     // of sibling a data-derived string may share a row with.
     rowBody: { flex: 1 },
-    rowActions: { flexDirection: 'row', flexWrap: 'wrap', marginTop: spacing.xs },
+    rowActions: { flexDirection: 'row', flexWrap: 'wrap', marginTop: spacing.smd, justifyContent: 'flex-end', gap: spacing.sm },
     rowTitle: {
       fontSize: font.md,
       lineHeight: lineHeight.md,

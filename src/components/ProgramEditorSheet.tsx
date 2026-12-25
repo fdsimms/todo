@@ -479,6 +479,7 @@ export function ProgramEditorSheet({ visible, programId, onClose }: Props) {
                         {`90% of your best estimated 1RM is ${formatWeightWithUnit(suggestion, unit)}.`}
                       </Text>
                       <InlineAction
+                        style={styles.suggestUse}
                         label={`Use ${formatWeightWithUnit(suggestion, unit)}`}
                         variant="neutral"
                         onPress={() => { haptics.tap(); setMaxes(prev => ({ ...prev, [id]: suggestion })); }}
@@ -591,6 +592,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   tmRow: { paddingHorizontal: spacing.md, paddingVertical: spacing.smd, gap: spacing.sm },
   tmName: { flex: 1, color: colors.text, fontSize: font.md },
   suggestRow: { gap: spacing.xs, alignItems: 'flex-start' },
+  suggestUse: { alignSelf: 'flex-end', marginTop: spacing.sm },
   suggestText: { color: colors.textSecondary, fontSize: font.sm },
   deleteRow: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xs,

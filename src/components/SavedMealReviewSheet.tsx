@@ -1086,7 +1086,7 @@ function makeStyles(colors: Colors) {
       paddingVertical: spacing.xsm,
     },
     choiceText: { color: colors.text, fontSize: font.sm, fontWeight: fontWeight.medium },
-    actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.smd },
+    actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.smd, justifyContent: 'flex-end' },
     addRow: { flexDirection: 'row', marginTop: spacing.smd, marginBottom: spacing.lg },
     sectionLabel: { ...sheetHead(colors), marginBottom: spacing.sm },
     factsCard: {
@@ -1109,7 +1109,7 @@ function makeStyles(colors: Colors) {
       marginBottom: spacing.md,
     },
     mealName: { color: colors.text, fontSize: font.md, fontWeight: fontWeight.medium },
-    mealActions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.smd },
+    mealActions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.smd, justifyContent: 'flex-end' },
     mealHint: { color: colors.textSecondary, fontSize: font.sm, marginTop: spacing.sm },
     savedRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xsm, marginTop: spacing.smd },
     savedText: { color: colors.greenText, fontSize: font.md, fontWeight: fontWeight.semibold },

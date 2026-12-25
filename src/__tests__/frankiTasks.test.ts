@@ -130,8 +130,8 @@ describe('source ids and titles', () => {
     expect(frankiReviewTitle(30)).toBe('Franki: 30 reviews');
     expect(frankiReviewTitle(1)).toBe('Franki: 1 review');
     expect(frankiReviewTitle(0)).toBe('Franki reviews');
-    expect(frankiReadTitle({ name: 'Thai' })).toBe('Read & Listen: Thai');
-    expect(frankiReadTitle(null)).toBe('Read & Listen');
+    expect(frankiReadTitle({ name: 'Thai' })).toBe('Read in Thai');
+    expect(frankiReadTitle(null)).toBe('Read in Franki');
   });
 });
 
