@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 import { StyleSheet } from 'react-native';
-import Svg, { Circle, Path, Rect } from 'react-native-svg';
+import Svg, { Rect } from 'react-native-svg';
 import Reanimated, {
   useAnimatedStyle,
   useSharedValue,
@@ -11,7 +11,8 @@ import Reanimated, {
 } from 'react-native-reanimated';
 import { useColors } from '../theme/ThemeContext';
 import { animation } from '../theme';
-import { BEAT_STEP_MS, beatMarkGeometry } from '../utils/beatMark';
+import { BEAT_STEP_MS } from '../utils/beatMark';
+import { BeatMarkPart } from './BeatMarkPart';
 
 /**
  * The brand mark drawn in the app: two dots and a check on a gold tile, the
@@ -23,16 +24,11 @@ import { BEAT_STEP_MS, beatMarkGeometry } from '../utils/beatMark';
  * only draws. Without `play` it sits at rest, and switching `play` off mid-way
  * (Reduce Motion resolving after the first render) snaps it to rest.
  *
- * Each part is its own layer the size of the whole mark, scaled about its own
- * centre with `transformOrigin`, because react-native-svg shapes can't take a
- * Reanimated style themselves. And the animated styles are attached on every
- * render, never conditionally, for the reason `EmptyState` gives.
+ * Each part is its own layer (`BeatMarkPart`). The animated styles are attached
+ * on every render, never conditionally, for the reason `EmptyState` gives.
  */
 
-const GEOMETRY = beatMarkGeometry(0.7);
 const TILE_RADIUS = 0.224;
-
-const pct = (n: number) => `${(n * 100).toFixed(2)}%`;
 
 interface Props {
   size: number;
@@ -71,43 +67,16 @@ export function BeatMark({ size, play }: Props) {
   }));
   const tileStyle = useAnimatedStyle(() => ({ transform: [{ scale: thump.value }] }));
 
-  const [d1, d2] = GEOMETRY.dots;
-  const [s, v, e] = GEOMETRY.check;
   const layer = { width: size, height: size };
-  const stroke = GEOMETRY.halfStroke * 2 * size;
-  const checkPath = `M${s[0] * size} ${s[1] * size} L${v[0] * size} ${v[1] * size} L${e[0] * size} ${e[1] * size}`;
 
   return (
     <Reanimated.View style={[layer, tileStyle]} accessible={false} importantForAccessibility="no-hide-descendants">
       <Svg width={size} height={size} style={StyleSheet.absoluteFill}>
         <Rect width={size} height={size} rx={size * TILE_RADIUS} fill={colors.brand} />
       </Svg>
-      <Reanimated.View style={[styles.layer, layer, { transformOrigin: `${pct(d1.x)} ${pct(d1.y)}` }, dot1Style]}>
-        <Svg width={size} height={size}>
-          <Circle cx={d1.x * size} cy={d1.y * size} r={d1.r * size} fill={colors.onBrand} />
-        </Svg>
-      </Reanimated.View>
-      <Reanimated.View style={[styles.layer, layer, { transformOrigin: `${pct(d2.x)} ${pct(d2.y)}` }, dot2Style]}>
-        <Svg width={size} height={size}>
-          <Circle cx={d2.x * size} cy={d2.y * size} r={d2.r * size} fill={colors.onBrand} />
-        </Svg>
-      </Reanimated.View>
-      <Reanimated.View style={[styles.layer, layer, { transformOrigin: `${pct(v[0])} ${pct(v[1])}` }, checkStyle]}>
-        <Svg width={size} height={size}>
-          <Path
-            d={checkPath}
-            fill="none"
-            stroke={colors.onBrand}
-            strokeWidth={stroke}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </Svg>
-      </Reanimated.View>
+      <BeatMarkPart part={0} size={size} color={colors.onBrand} style={dot1Style} />
+      <BeatMarkPart part={1} size={size} color={colors.onBrand} style={dot2Style} />
+      <BeatMarkPart part={2} size={size} color={colors.onBrand} style={checkStyle} />
     </Reanimated.View>
   );
 }
-
-const styles = StyleSheet.create({
-  layer: { position: 'absolute', top: 0, left: 0 },
-});

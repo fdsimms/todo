@@ -10,6 +10,10 @@
  * It also writes assets/sounds/rest.wav, the two rising notes a workout's rest
  * plays when it runs out (src/utils/restChime.ts): a different shape from the
  * beat so the two can't be mistaken for each other across a gym.
+ *
+ * And the pushup counter's (src/utils/pushupNotes.ts): pushup-1.wav to
+ * pushup-5.wav climb through the set (C D E G A), then pushup-dot.wav and
+ * pushup-check.wav are the beat's own C5 and held G5 for the last three.
  */
 
 const fs = require('fs');
@@ -38,6 +42,13 @@ const SOUNDS = [
       [0.2, 880.0, 0.7, 0.40],
     ],
   },
+  ...[261.63, 293.66, 329.63, 392.0, 440.0].map((freq, i) => ({
+    file: `pushup-${i + 1}.wav`,
+    length: 0.45,
+    notes: [[0.0, freq, 0.26, 0.34]],
+  })),
+  { file: 'pushup-dot.wav', length: 0.45, notes: [[0.0, 523.25, 0.26, 0.34]] },
+  { file: 'pushup-check.wav', length: 1.25, notes: [[0.0, 783.99, 0.75, 0.36]] },
 ];
 
 function render(LENGTH_S, NOTES) {
