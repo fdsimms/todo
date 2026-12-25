@@ -82,6 +82,16 @@ describe('a deadline written as a bare day', () => {
 });
 
 describe('mergeTaskUpdate', () => {
+  it('moves a miss whole when its date is changed, and leaves a completion unmissed', () => {
+    const today = new Date(2026, 1, 10, 9).toISOString();
+    const yesterday = new Date(2026, 1, 9, 12).toISOString();
+    const missed: Task = { ...make({}), completed: true, completedAt: today, missedAt: today };
+    expect(mergeTaskUpdate(missed, { completedAt: yesterday }, ctx)).toMatchObject({ completedAt: yesterday, missedAt: yesterday });
+    expect(mergeTaskUpdate({ ...missed, missedAt: null }, { completedAt: yesterday }, ctx).missedAt).toBeNull();
+    // Reopening names both, and wins.
+    expect(mergeTaskUpdate(missed, { completed: false, completedAt: null, missedAt: null }, ctx).missedAt).toBeNull();
+  });
+
   it('drops a targetCount pending in seriesDefaults from a rotation', () => {
     const rotation = make({
       recurrenceType: 'daily',

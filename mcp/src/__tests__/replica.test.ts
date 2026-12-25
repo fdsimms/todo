@@ -1918,7 +1918,9 @@ describe('the replica', () => {
       const dailyDue = new Date(Date.now() - 2 * 86_400_000).toISOString();
       const t = replica.createTask({ title: 'Stretch daily', recurrenceType: 'daily', dueDate: dailyDue, estimatedMinutes: 30 });
       const result = replica.markMissed(t.id);
-      expect(result.completed.missedAt).not.toBeNull();
+      // On the day it was due, coins included, as the app stamps it.
+      expect(new Date(result.completed.missedAt!).toDateString()).toBe(new Date(dailyDue).toDateString());
+      expect(replica.rewardState().entries.find(e => e.taskId === t.id)!.at).toBe(result.completed.missedAt);
       expect(result.nextTask).not.toBeNull();
       expect(balance()).toBeLessThan(before);
 

@@ -228,6 +228,45 @@ describe('buildCompletion', () => {
     expect(completed.missedAt).toBe(localIso('2026-03-10T09:00'));
   });
 
+  describe('the day a miss is stamped on', () => {
+    const stampOf = (over: Partial<Task>, ctx?: Partial<CompletionContext>) => {
+      const { completed } = build(makeTask(over), { missed: true }, ctx);
+      expect(completed.missedAt).toBe(completed.completedAt);
+      return completed.missedAt;
+    };
+    const yesterday = localIso('2026-03-09T12:00');
+    const now = localIso('2026-03-10T09:00');
+
+    it('is the occurrence\'s own once that day is over', () => {
+      expect(stampOf({ recurrenceType: 'daily', dueDate: yesterday })).toBe(yesterday);
+    });
+
+    it('is now for one still on its day', () => {
+      expect(stampOf({ recurrenceType: 'daily', dueDate: localIso('2026-03-10T12:00') })).toBe(now);
+    });
+
+    it('is the day it was pushed to, not the one it was pushed from', () => {
+      expect(stampOf({ recurrenceType: 'weekly', dueDate: localIso('2026-03-05T12:00'), deferUntil: yesterday })).toBe(yesterday);
+    });
+
+    it('is now before the day turns over, when yesterday is still going', () => {
+      const lateNight = new Date(localIso('2026-03-10T01:30'));
+      expect(stampOf({ recurrenceType: 'daily', dueDate: yesterday }, { dayResetTime: '04:00', now: lateNight }))
+        .toBe(lateNight.toISOString());
+    });
+
+    it('covers a meal-plan task, which has a day but no repeat', () => {
+      expect(stampOf({ generatedKind: 'mealSlot', generatedSourceId: '2026-03-09#dinner', dueDate: yesterday })).toBe(yesterday);
+    });
+
+    it('is now for a one-off, a target, an hours repeat and a task with no date', () => {
+      expect(stampOf({ dueDate: yesterday })).toBe(now);
+      expect(stampOf({ recurrenceType: 'daily', dueDate: yesterday, targetCount: 3 })).toBe(now);
+      expect(stampOf({ recurrenceType: 'hours', recurrenceInterval: 4, deferUntil: yesterday })).toBe(now);
+      expect(stampOf({ recurrenceType: 'daily' })).toBe(now);
+    });
+  });
+
   it('gives a rotation successor the set\'s total, not a stale count pending in seriesDefaults', () => {
     const items = [
       { id: 'a', title: 'Cardio', perWeek: 3 },

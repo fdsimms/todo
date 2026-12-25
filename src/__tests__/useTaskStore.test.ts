@@ -923,7 +923,8 @@ describe('completeTask: a queued widget tap', () => {
     useTaskStore.setState({ tasks: [walk()] });
     useWidgetCompletionStore.getState().enqueue(['walk'], { walk: new Date(2025, 5, 9, 22, 0, 0).toISOString() });
     useTaskStore.getState().completeTask('walk', { missed: true });
-    expect(useTaskStore.getState().tasks.find(t => t.id === 'walk')!.completedAt).toBe(new Date(2025, 5, 10, 8, 0, 0).toISOString());
+    // On the day it was due, not at the tap's own 10 PM.
+    expect(useTaskStore.getState().tasks.find(t => t.id === 'walk')!.completedAt).toBe(new Date(2025, 5, 9, 12, 0, 0).toISOString());
   });
 });
 
@@ -12741,6 +12742,32 @@ describe('groupRosterOf', () => {
       ],
     });
     expect(useTaskStore.getState().groupRosterOf('g1').map(t => t.id)).toEqual(['done']);
+  });
+
+  // The reported bug: the morning check-in marked yesterday's Metamucil missed,
+  // and the stack crossed out today's with it.
+  it('shows today\'s occurrence after yesterday\'s is marked missed', () => {
+    jest.useFakeTimers();
+    jest.setSystemTime(new Date(2025, 5, 10, 10, 0, 0));
+    try {
+      useTaskStore.setState({
+        tasks: [makeTask({
+          id: 'yesterday', groupId: 'g1', sortOrder: 1,
+          recurrenceType: 'daily', recurrenceFromCompletion: true,
+          dueDate: new Date(2025, 5, 9, 12, 0, 0).toISOString(),
+        })],
+      });
+      useTaskStore.getState().markMissed('yesterday');
+
+      const missed = useTaskStore.getState().tasks.find(t => t.id === 'yesterday')!;
+      expect(new Date(missed.missedAt!).toDateString()).toBe('Mon Jun 09 2025');
+      const roster = useTaskStore.getState().groupRosterOf('g1');
+      expect(roster.map(t => [t.previousOccurrenceId, t.completed])).toEqual([['yesterday', false]]);
+      expect(new Date(roster[0].dueDate!).toDateString()).toBe('Tue Jun 10 2025');
+    } finally {
+      jest.runOnlyPendingTimers();
+      jest.useRealTimers();
+    }
   });
 
   it('keeps a member that is not due today (iron every other day)', () => {
