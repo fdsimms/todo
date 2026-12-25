@@ -287,7 +287,7 @@ export function AppearanceSettings() {
               <SettingsRow
                 icon="refresh-outline"
                 label="Reset pane widths"
-                labelColor={colors.accent}
+                action="Reset"
                 hint="Puts the sidebar and every pane back to the width the window decides"
                 onPress={() => {
                   haptics.tap();

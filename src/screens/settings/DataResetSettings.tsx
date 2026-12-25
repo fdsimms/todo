@@ -296,9 +296,8 @@ export function DataResetSettings() {
         <SettingsRow
           entryId="exportBackup"
           icon="download-outline"
-          iconColor={demoActive ? colors.textTertiary : colors.accent}
           label="Export all data"
-          labelColor={demoActive ? colors.textTertiary : undefined}
+          action="Export"
           hint={demoActive
             ? 'Unavailable while demo mode is on'
             : 'Saves everything to a JSON file you can share'}
@@ -310,9 +309,9 @@ export function DataResetSettings() {
         <SettingsRow
           entryId="restoreBackup"
           icon="cloud-upload-outline"
-          iconColor={demoActive ? colors.textTertiary : colors.red}
           label="Restore from a backup"
-          labelColor={demoActive ? colors.textTertiary : colors.redText}
+          action="Restore"
+          destructive
           hint={demoActive
             ? 'Unavailable while demo mode is on'
             : 'Replaces everything in the app with a backup file'}
@@ -378,9 +377,9 @@ export function DataResetSettings() {
         <SettingsRow
           entryId="resetStreaks"
           icon="refresh-outline"
-          iconColor={colors.red}
           label="Reset all streaks"
-          labelColor={colors.redText}
+          action="Reset"
+          destructive
           hint="Sets every task’s streak count back to 0."
           onPress={confirmResetStreaks}
         />
@@ -388,9 +387,9 @@ export function DataResetSettings() {
         <SettingsRow
           entryId="resetDefaults"
           icon="refresh-circle-outline"
-          iconColor={colors.red}
           label="Reset to defaults"
-          labelColor={colors.redText}
+          action="Reset"
+          destructive
           hint="Puts most settings back to their defaults. Your data and a few settings, like the app lock, are kept."
           onPress={confirmResetToDefaults}
           accessibilityLabel="Reset settings to defaults"

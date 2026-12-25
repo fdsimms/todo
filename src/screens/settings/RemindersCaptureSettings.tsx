@@ -417,7 +417,7 @@ export function RemindersCaptureSettings() {
               : remindersPermission === 'unsupported' ? 'Not available on this platform'
               : 'Checking…'
             }
-            value={
+            action={
               remindersPermission === 'denied' ? 'Open Settings'
               : remindersPermission === 'undetermined' ? 'Allow'
               : undefined
@@ -682,8 +682,8 @@ export function RemindersCaptureSettings() {
           <SettingsRow
             entryId="importNow"
             icon="refresh-outline"
-            iconColor={colors.accent}
             label="Import now"
+            action="Import"
             hint={importResult ?? undefined}
             busy={importBusy}
             onPress={onImportNow}

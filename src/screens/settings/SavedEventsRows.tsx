@@ -23,6 +23,7 @@ import {
 import { useSettingsStore } from '../../store/useSettingsStore';
 import { useTaskStore } from '../../store/useTaskStore';
 import { ensureGeneratedTaskCategory } from '../../store/useCategoryStore';
+import { SettingsAddRow } from './SettingsAddRow';
 import { SettingsRow } from './SettingsRow';
 import { makeSettingsStyles } from './settingsStyles';
 import { BUTTON_LABEL } from '../../copy/shared';
@@ -141,9 +142,9 @@ export function SavedEventsRows() {
         </React.Fragment>
       ))}
       {open && (
-        <View style={styles.addRow}>
+        <SettingsAddRow>
           <InlineAction label="New favorite event" icon="add" onPress={() => setEditing('new')} />
-        </View>
+        </SettingsAddRow>
       )}
       <SavedEventSheet
         visible={editing !== null}

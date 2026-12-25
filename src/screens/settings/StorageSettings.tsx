@@ -146,9 +146,8 @@ export function StorageSettings() {
       <SettingsRow
         entryId="optimizeStorage"
         icon="contract-outline"
-        iconColor={canOptimize ? colors.accent : colors.textTertiary}
         label="Compact the database"
-        labelColor={canOptimize ? undefined : colors.textTertiary}
+        action="Compact"
         hint={compactHint}
         alwaysShowHint
         busy={busy}

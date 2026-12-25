@@ -63,6 +63,7 @@ export const CATEGORY_ICON_GROUPS: CategoryIconGroup[] = [
     bulb: 'bulb ideas idea thinking lights electricity',
     board: 'board projects project plans kanban',
     calendar: 'calendar events event schedule appointments appointment meetings',
+    stats: 'stats statistics biostats numbers data charts tracking metrics analytics',
   }),
   group('Health', {
     heart: 'heart health love wellness relationship',
@@ -95,6 +96,7 @@ export const CATEGORY_ICON_GROUPS: CategoryIconGroup[] = [
     game: 'game games gaming play video',
     joystick: 'joystick arcade retro games gaming play',
     dice: 'dice board games random chance',
+    clown: 'clown misc miscellaneous silly funny jokes other',
     film: 'film movies movie watch tv shows cinema',
     music: 'music songs song practice instrument',
     headphones: 'headphones podcasts podcast listening music audio',

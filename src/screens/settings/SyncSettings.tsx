@@ -363,8 +363,8 @@ export function SyncSettings() {
         <SettingsRow
           entryId="syncNow"
           icon="refresh-outline"
-          iconColor={colors.accent}
           label="Sync now"
+          action="Sync"
           busy={phase === 'syncing'}
           onPress={() => void syncNow()}
           disabled={phase === 'syncing'}
@@ -377,9 +377,9 @@ export function SyncSettings() {
           <SettingsRow
             entryId="syncReplaceData"
             icon="arrow-down-circle-outline"
-            iconColor={colors.red}
             label="Replace with synced data"
-            labelColor={colors.redText}
+            action="Replace"
+            destructive
             hint="Erases everything on this device and downloads what your other devices have synced."
             busy={joining}
             disabled={joining || phase === 'syncing'}
