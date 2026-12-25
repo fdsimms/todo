@@ -1,4 +1,4 @@
-import { clampPagePosition, pageTurnFor, PAGE_FLING_VELOCITY } from '../utils/pagePager';
+import { clampPagePosition, MAX_QUEUED_TURNS, pageTurnFor, PAGE_FLING_VELOCITY, queueTurn } from '../utils/pagePager';
 
 describe('pageTurnFor', () => {
   const width = 400;
@@ -30,8 +30,32 @@ describe('pageTurnFor', () => {
 
 describe('clampPagePosition', () => {
   it('holds the drag to one page either way', () => {
-    expect(clampPagePosition(-900, 400)).toBe(-400);
-    expect(clampPagePosition(900, 400)).toBe(400);
-    expect(clampPagePosition(-120, 400)).toBe(-120);
+    expect(clampPagePosition(-900, 400, () => true)).toBe(-400);
+    expect(clampPagePosition(900, 400, () => true)).toBe(400);
+    expect(clampPagePosition(-120, 400, () => true)).toBe(-120);
+  });
+
+  it('stays put on a side with no page to turn to', () => {
+    const onlyNext = (direction: 1 | -1) => direction === 1;
+    expect(clampPagePosition(120, 400, onlyNext)).toBe(0);
+    expect(clampPagePosition(-120, 400, onlyNext)).toBe(-120);
+    expect(clampPagePosition(0, 400, () => false)).toBe(0);
+  });
+});
+
+describe('queueTurn', () => {
+  it('adds up taps in one direction', () => {
+    expect(queueTurn(queueTurn(0, 1), 1)).toBe(2);
+    expect(queueTurn(queueTurn(0, -1), -1)).toBe(-2);
+  });
+
+  it('takes one back on a tap the other way', () => {
+    expect(queueTurn(queueTurn(0, 1), -1)).toBe(0);
+  });
+
+  it('stops counting at the most that can wait', () => {
+    let queued = 0;
+    for (let i = 0; i < 10; i += 1) queued = queueTurn(queued, 1);
+    expect(queued).toBe(MAX_QUEUED_TURNS);
   });
 });

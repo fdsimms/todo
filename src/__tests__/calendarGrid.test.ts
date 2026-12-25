@@ -4,7 +4,7 @@ import {
   buildCalendarGrid, buildWeekDays, weekdayHeaders,
   canPageToPreviousMonth, clampMonthToEarliest, isDayBefore,
   canPageToNextMonth, clampMonthToLatest, isDayAfter,
-  dayShortcutDays, dayShortcutLabel,
+  dayShortcutDays, dayShortcutLabel, fitGridRows,
 } from '../utils/calendarGrid';
 
 const iso = (d: Date) => format(d, 'yyyy-MM-dd');
@@ -333,5 +333,30 @@ describe('dayShortcutLabel', () => {
     expect(dayShortcutLabel(new Date(2026, 9, 20), today)).toBe('Tomorrow');
     expect(dayShortcutLabel(new Date(2026, 9, 24), today)).toMatch(/^\w+$/);
     expect(dayShortcutLabel(new Date(2026, 9, 31), today)).toMatch(/31$/);
+  });
+});
+
+describe('fitGridRows', () => {
+  const month = { rowCount: 6, rowHeight: 47, laneHeight: 18 };
+
+  it('leaves a month with no trips as it is', () => {
+    expect(fitGridRows({ ...month, lanes: 0 })).toEqual({ height: 282, rowHeight: 47 });
+  });
+
+  it('takes the room for the bands out of the rows, so the height never changes', () => {
+    const { height, rowHeight } = fitGridRows({ ...month, lanes: 3 });
+    expect(height).toBe(282);
+    expect(rowHeight * 6 + 3 * 18).toBe(282);
+  });
+
+  it('stops squeezing the rows at the shortest they can be read', () => {
+    expect(fitGridRows({ ...month, lanes: 12 }).rowHeight).toBe(28);
+  });
+
+  it('gives a single week its reserved band without shrinking it', () => {
+    const week = { rowCount: 1, rowHeight: 47, laneHeight: 18, reservedLanes: 1 };
+    expect(fitGridRows({ ...week, lanes: 0 })).toEqual({ height: 65, rowHeight: 47 });
+    expect(fitGridRows({ ...week, lanes: 1 })).toEqual({ height: 65, rowHeight: 47 });
+    expect(fitGridRows({ ...week, lanes: 2 }).rowHeight).toBe(29);
   });
 });

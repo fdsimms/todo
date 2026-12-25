@@ -45,7 +45,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/alarms.ts` — QUICK_ALARM_MINUTES, QUICK_ALARM_CHOICES, MISSED_MISSION_WINDOW_MS, QUICK_ALARM_MIN_MINUTES, QUICK_ALARM_MAX_MINUTES, describeQuickLength, formatAlarmMinutes, atTime, nextClockTime, isRepeating, +25 more
 - `src/utils/alcohol.ts` — US_STANDARD_DRINK_G, STANDARD_DRINK_SIZES, setDisplayDrinkGrams, getDisplayDrinkGrams, normalizeStandardDrinkGrams, DRINK_PRESETS, DRINK_STEP, MAX_ENTRY_DRINKS, gramsFromDrinks, drinksFromGrams, +9 more
 - `src/utils/allClear.ts` — completedOnDay, describeAllClear, shouldPlayBeat
-- `src/utils/allDaySpans.ts` — AllDayBar, AllDayLayout, layoutAllDay
+- `src/utils/allDaySpans.ts` — AllDayBar, AllDayLayout, layoutAllDay, FOLDED_ALL_DAY_SLOTS, fitAllDay
 - `src/utils/allergenGuess.ts` — Allergen, guessAllergens, describeAllergens
 - `src/utils/amountMath.ts` — resolveAmountMath, AmountOperator, AMOUNT_OPERATORS, appendOperator
 - `src/utils/amountUnit.ts` — NO_UNIT, OTHER_UNIT, AmountUnitGroup, VOLUME_UNITS, WEIGHT_UNITS, COUNT_UNITS, ingredientAmountGroups, amountUnitLabel, readAmount, writeAmount
@@ -104,10 +104,11 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/calendarEventLink.ts` — CalendarEventLink, NO_EVENT_LINK, ExternalEventMatch, readExternalEventId, canReadExternalEventIds, readExternalEventIds, withExternalEventIds, eventsWithExternalId, filledExternalId, uniqueLinks, +7 more
 - `src/utils/calendarExtras.ts` — CalendarTrip, DayExtras, calendarTrips, DayExtrasInput, buildDayExtras, hasDayNotes, TripBandSegment, tripBandLanes
 - `src/utils/calendarFabAim.ts` — FAB_AIM_OFFSET, AimGrid, AimViewport, Aim, axisTopAfterScroll, aimAtGrid
-- `src/utils/calendarGrid.ts` — weekdayHeaders, buildWeekDays, buildCalendarGrid, isDayBefore, clampMonthToEarliest, canPageToPreviousMonth, isDayAfter, clampMonthToLatest, canPageToNextMonth, dayShortcutDays, +1 more
+- `src/utils/calendarGrid.ts` — weekdayHeaders, buildWeekDays, buildCalendarGrid, isDayBefore, clampMonthToEarliest, canPageToPreviousMonth, isDayAfter, clampMonthToLatest, canPageToNextMonth, dayShortcutDays, +2 more
 - `src/utils/calendarHistory.ts` — PAST_CALENDAR_WINDOW_DAYS, MIN_CALENDAR_NAME_LENGTH, PastCalendarGate, shouldReadPastCalendar, PersonName, HistorySuggestion, HandledHistoryEvents, pastWindowStart, historyEventKey, peopleNamedInTitle, +4 more
 - `src/utils/calendarIdBackfill.ts` — CALENDAR_ID_BACKFILL_KEY, backfillCalendarExternalIds
 - `src/utils/calendarMonth.ts` — DayMarkKind, MARK_KINDS, DayMark, DotState, DayDot, DayBucket, MAX_PROJECTION_STEPS, canProject, projectOccurrences, nthOccurrence, +7 more
+- `src/utils/calendarPages.ts` — MonthTurn, monthPageAt, daySpanLabel, dayTitle, monthTitle, longestPeriodTitles, alignedOffset
 - `src/utils/calendarReadSummary.ts` — CalendarLineInput, calendarStatusLine, failedCalendarsLabel, todayFallback
 - `src/utils/calendarRequestDrain.ts` — drainCalendarRequests
 - `src/utils/calendarRequests.ts` — CALENDAR_REQUEST_RETENTION_DAYS, CALENDAR_REQUEST_PAST_REASON, CALENDAR_SUGGESTION_STALE_REASON, CALENDAR_REQUEST_REFUSED_REASON, isCalendarRequestWriter, CalendarRequestDrainPlan, planCalendarRequestDrain, requestEventIsOver, suggestionIsStale, eventFieldsForRequest, +4 more
@@ -446,7 +447,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/organizeGuide.ts` — WHICH_TO_USE_LABEL, OrganizeKind, OrganizeGuideEntry, PROJECT_DEFINITION, ORGANIZE_GUIDE, organizeGuideEntries
 - `src/utils/ovenTemp.ts` — OvenTempUnit, OVEN_TEMP_UNITS, OVEN_TEMP_RANGE, cleanOvenTemp, formatOvenTemp, parseOvenTemp, ovenTempFor, describeOvenTemp, OvenSetup, ovenSetupsFor
 - `src/utils/overdueLabel.ts` — daysOverdue, overdueLabel, landsOnToday
-- `src/utils/pagePager.ts` — PAGE_TURN_FRACTION, PAGE_FLING_VELOCITY, pageTurnFor, clampPagePosition
+- `src/utils/pagePager.ts` — PAGE_TURN_FRACTION, PAGE_FLING_VELOCITY, pageTurnFor, clampPagePosition, MAX_QUEUED_TURNS, queueTurn
 - `src/utils/paintSelect.ts` — PaintRowRect, PAINT_GUTTER_WIDTH, PAINT_HOLD_MS, ROW_HIT_SLOP, rowIdAtY, rowIdsBetween
 - `src/utils/panOil.ts` — PAN_OIL_SHARE, DEEP_FRY_SHARE, isCookingFat, CookMethod, stepsCookMethod, FatCooking, fatCooking, panOilShare
 - `src/utils/pantryBulk.ts` — PantryBulkAction, PantryBulkTargets, partitionPantryEntries, pantryBulkLabel, applyPantryBulk
@@ -612,6 +613,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/ruleEstimate.ts` — GeneratorEstimate, GeneratorEstimates, holdsKindEstimate, parseRuleEstimate, ruleEstimateDraft, withRuleEstimate, parseGeneratorEstimates, withGeneratorEstimate
 - `src/utils/ruleLog.ts` — RULE_MEDICATION_NAME_MAX_LENGTH, parseRuleLog, ruleLogDraft, ruleLogOfTask, taskLogChanged, withRuleLog, renamedRuleLogs, describeRuleLog
 - `src/utils/runningOnMac.ts` — runningOnMac
+- `src/utils/sameData.ts` — sameData
 - `src/utils/savedDefaults.ts` — SavedDefaultRow, savedDefaultRows
 - `src/utils/savedEventTasks.ts` — BOOK_LEAD_DAYS, bookSourceId, bookEventSourceOf, bookDueDay, wantsBookTask, bookTaskTitle, bookTaskNotes
 - `src/utils/savedEvents.ts` — SAVED_EVENTS_KEY, BOOK_EVERY_MONTHS_MAX, SavedEvent, SavedEventFields, parseSavedEvents, readSavedEvents, writeSavedEvents, findSavedEvent, sortedSavedEvents, saveEventAs, +12 more
@@ -768,6 +770,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/timerSegments.ts` — TimerSegment, SegmentPhase, SegmentSource, segmentMinutesOf, timerSegments, apportionedMinutes, activeSegmentIndex, activeSegment, segmentPhase, segmentRemaining
 - `src/utils/timerStall.ts` — STALL_HEARTBEAT_MS, STALL_LATE_MS, stallLateness
 - `src/utils/tips.ts` — TipArea, TipScreen, TipSignals, Tip, TipAreaInfo, TIP_AREAS, TIPS, tipsFor, tipsForArea, unseenTipsForScreen, +5 more
+- `src/utils/titleLines.ts` — MAX_TITLE_LINES, titleLineKey, titleLinesOf, noteTitleLines
 - `src/utils/titleRules.ts` — MIN_KEYWORD_LENGTH, KEYWORD_MAX_LENGTH, TITLE_RULE_MATCHES, TitleRuleMatchResult, TitleRuleFill, emptyTitleRule, titleRuleSaysNothing, titleRuleIsUseless, normalizeKeywords, matchKeyword, +7 more
 - `src/utils/titleSuggestion.ts` — TitleSuggestionContext, TitleSuggestion, pickTitleSuggestion, suggestionMatch, linkLabel, describeTitleSuggestion
 - `src/utils/titleSuggestions.ts` — TitleSuggestion, suggestTitles
@@ -1025,6 +1028,8 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/hooks/useOnCallSwapContext.ts` — useOnCallSwapContext
 - `src/hooks/useOnCallSwapSync.ts` — useOnCallSwapSync
 - `src/hooks/useOnDeviceAi.ts` — useOnDeviceAvailability, useAiRoute
+- `src/hooks/usePageCache.ts` — usePageCache, useKept
+- `src/hooks/usePageScrolls.ts` — PageScroll, PageScrollProps, usePageScrolls
 - `src/hooks/usePantryCatalog.ts` — usePantryCatalog
 - `src/hooks/usePendingEdits.ts` — PendingEdits, usePendingEdits, useRegisterPendingEdit
 - `src/hooks/usePillRowReveal.ts` — usePillRowReveal
@@ -1081,6 +1086,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/hooks/useTimelineOpenScroll.ts` — useTimelineOpenScroll
 - `src/hooks/useTimerStallLog.ts` — useTimerStallLog
 - `src/hooks/useTipSignals.ts` — useTipSignals
+- `src/hooks/useTitleLines.ts` — useTitleLines
 - `src/hooks/useTitleSelection.ts` — TitleSelection, useTitleSelection
 - `src/hooks/useTransitHeadsUpSync.ts` — useTransitHeadsUpSync
 - `src/hooks/useTravelTaskSync.ts` — useTravelTaskSync

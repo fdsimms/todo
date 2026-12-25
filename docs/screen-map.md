@@ -26,7 +26,7 @@ components below.
 - `src/screens/AutomationsScreen.tsx` — GeneratedTasksSection, PressableScale, ScreenHeader, SearchField, SettingsFocus
 - `src/screens/BackfillScreen.tsx` — AllFieldsSheet, BackfillFieldRow, BeatIcon, BirthdayPicker, CategoryMark, CategoryPicker, CountStepper, DeliverablePromptQueue, DetailHeader, EmptyState, FieldLabel, HoverTouchable, +13 more
 - `src/screens/BloodPressureScreen.tsx` — BloodPressureChart, CardSection, EmptyState, Fab, HubPills, LogBloodPressureSheet, ScreenHeader, ScreenSettingsSheet, ScrollToTopButton, SegmentedControl
-- `src/screens/CalendarScreen.tsx` — CalendarAgenda, CalendarDayNotes, CalendarSearchPanel, CardSection, DayTimeline, DeliverablePromptQueue, EmptyNote, EventPeekSheet, Fab, HeaderTabs, LazySheet, MultiDayTimeline, +13 more
+- `src/screens/CalendarScreen.tsx` — CalendarAgendaPage, CalendarDayPage, CalendarMonthGrid, CalendarSearchPanel, CalendarSettingsLink, CardSection, DayTimeline, DeliverablePromptQueue, EventPeekSheet, Fab, HeaderTabs, LazySheet, +14 more
 - `src/screens/CategoriesScreen.tsx` — CategoryEditor, CategoryMark, EmptyState, Fab, HoverTouchable, HubPills, QuickAddNameSheet, ReorderableList, ScreenHeader, ScreenSettingsSheet, WhichToUseSheet
 - `src/screens/CategoryDetailScreen.tsx` — BeatIcon, BulkActionBar, CategoryMark, DeliverablePromptQueue, DetailHeader, EmptyState, Fab, LazySheet, PaintSelection, QuickAddModal, ScrollToTopButton, SpotlightOverlay, +2 more
 - `src/screens/CookModeScreen.tsx` — BeatIcon, BlankPickerSheet, CardSheet, CheckPop, DetailHeader, EmptyState, FactLines, HoverTouchable, InlineAction, NumberPadAccessory, ProgressBar, RecipeChoiceChips, +8 more
@@ -129,10 +129,15 @@ Where each component can appear.
 - `src/components/BloodPressureChart.tsx` — on BloodPressureScreen
 - `src/components/BulkActionBar.tsx` — on CategoryDetailScreen, ProjectDetailScreen, ProjectsScreen, StackDetailScreen, TagsScreen, TodayScreen
 - `src/components/CalendarAgenda.tsx` — on CalendarScreen
+- `src/components/CalendarAgendaPage.tsx` — on CalendarScreen
 - `src/components/CalendarChoiceSheet.tsx` — on ArchivedScreen, CalendarScreen, CategoryDetailScreen, LogbookScreen, MedicationDetailScreen, MedicationScreen, PersonDetailScreen, ProjectDetailScreen, ProjectsScreen, RemindersScreen, SearchScreen, StackDetailScreen, +5 more
+- `src/components/CalendarDayExtras.tsx` — on CalendarScreen
 - `src/components/CalendarDayNotes.tsx` — on CalendarScreen
+- `src/components/CalendarDayPage.tsx` — on CalendarScreen
+- `src/components/CalendarMonthGrid.tsx` — on CalendarScreen
 - `src/components/CalendarPicker.tsx` — on ArchivedScreen, CalendarScreen, CategoryDetailScreen, FoodLogScreen, LogbookScreen, MedicationDetailScreen, MedicationScreen, PersonDetailScreen, ProjectDetailScreen, ProjectsScreen, RemindersScreen, SearchScreen, +8 more
 - `src/components/CalendarSearchPanel.tsx` — on CalendarScreen
+- `src/components/CalendarSettingsLink.tsx` — on CalendarScreen
 - `src/components/CardSection.tsx` — on AutomationsScreen, BloodPressureScreen, CalendarScreen, ExperimentsScreen, JournalScreen, MedicationScreen, MoodInsightsScreen, MoodScreen, RemindersScreen, RewardsScreen, ScreenTimeScreen, SearchScreen, +5 more
 - `src/components/CardSheet.tsx` — on ArchivedScreen, AutomationsScreen, BackfillScreen, BloodPressureScreen, CalendarScreen, CategoriesScreen, CategoryDetailScreen, CookModeScreen, CookbooksScreen, ExperimentDetailScreen, FoodLogScreen, GroceryScreen, +35 more
 - `src/components/CatalogLinkPicker.tsx` — on ArchivedScreen, CalendarScreen, CategoryDetailScreen, FoodLogScreen, GroceryScreen, KitchenScreen, LogbookScreen, MedicationDetailScreen, MedicationScreen, PersonDetailScreen, ProjectDetailScreen, ProjectsScreen, +10 more
@@ -593,6 +598,7 @@ Where each component can appear.
 - `src/components/TimelineTaskBox.tsx` — on CalendarScreen
 - `src/components/TipHost.tsx` — on FoodLogScreen, GroceryScreen, KitchenScreen, MealPlanScreen, ProjectsScreen, RecipesScreen, TodayScreen
 - `src/components/TipRow.tsx` — on TipsScreen
+- `src/components/TitleLineMeasurer.tsx` — on CalendarScreen
 - `src/components/TitleRuleSheet.tsx` — on SettingsGroupScreen
 - `src/components/TitleRulesSheet.tsx` — on SettingsGroupScreen
 - `src/components/TitleSuggestionBanner.tsx` — on ArchivedScreen, CalendarScreen, CategoryDetailScreen, LogbookScreen, MedicationDetailScreen, MedicationScreen, PersonDetailScreen, ProjectDetailScreen, ProjectsScreen, RemindersScreen, SearchScreen, StackDetailScreen, +5 more

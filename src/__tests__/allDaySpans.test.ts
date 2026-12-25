@@ -1,5 +1,5 @@
 import type { BusyEvent } from '../utils/calendarBusy';
-import { layoutAllDay } from '../utils/allDaySpans';
+import { fitAllDay, FOLDED_ALL_DAY_SLOTS, layoutAllDay } from '../utils/allDaySpans';
 
 function allDay(id: string, title: string, start = '2026-10-25T00:00:00.000Z'): BusyEvent {
   return {
@@ -62,5 +62,36 @@ describe('layoutAllDay', () => {
 
   it('answers an empty strip', () => {
     expect(layoutAllDay([[], [], []], 2)).toEqual({ rows: [], hidden: [0, 0, 0] });
+  });
+});
+
+describe('fitAllDay', () => {
+  const a = allDay('a', 'A');
+  const b = allDay('b', 'B');
+  const c = allDay('c', 'C');
+
+  it('draws every row when they fit, with nothing left over', () => {
+    const { rows, hidden, needed } = fitAllDay([[a, b], [a], []], FOLDED_ALL_DAY_SLOTS);
+    expect(rows).toHaveLength(2);
+    expect(hidden).toEqual([0, 0, 0]);
+    expect(needed).toBe(2);
+  });
+
+  it('gives the last slot to the counts when they do not', () => {
+    const { rows, hidden, needed } = fitAllDay([[a, b, c], [a], []], FOLDED_ALL_DAY_SLOTS);
+    expect(rows).toHaveLength(1);
+    expect(hidden).toEqual([2, 0, 0]);
+    expect(needed).toBe(3);
+  });
+
+  it('shows everything once given the rows it asks for', () => {
+    const days = [[a, b, c], [a], []];
+    const { rows, hidden } = fitAllDay(days, fitAllDay(days, FOLDED_ALL_DAY_SLOTS).needed);
+    expect(rows).toHaveLength(3);
+    expect(hidden).toEqual([0, 0, 0]);
+  });
+
+  it('needs nothing on days with nothing', () => {
+    expect(fitAllDay([[], []], FOLDED_ALL_DAY_SLOTS)).toEqual({ rows: [], hidden: [0, 0], needed: 0 });
   });
 });

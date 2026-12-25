@@ -17,6 +17,7 @@ import {
   slotMinutesAt,
   taskBoxFits,
   type DayTimeline as DayTimelineData,
+  type TimelineEntry,
   type TimelineDragKind,
   PLACEHOLDER_MINUTES,
 } from '../utils/dayTimeline';
@@ -24,6 +25,8 @@ import { MergedCalendarsBadge } from './MergedCalendarsBadge';
 import { EventTail } from './EventTail';
 import { MIN_TAIL_HEIGHT, tailHeightFor, tailLimitMinutes } from '../utils/eventTail';
 import { TimelineTaskBox } from './TimelineTaskBox';
+import { TitleLineMeasurer, type MeasuredTitle } from './TitleLineMeasurer';
+import { useTitleLines } from '../hooks/useTitleLines';
 import { useTimelineFabAim, type TimelineFabHandle } from '../hooks/useTimelineFabAim';
 import { MERGED_BADGE_COMPACT_GUTTER, MERGED_BADGE_ROW_HEIGHT, mergedBadgeLabel } from '../utils/mergeCalendarEvents';
 import { MEAL_SLOT_LABELS, type MealPlanEntry } from '../types';
@@ -52,6 +55,18 @@ const RAIL_STEP = 7;
 const TASK_BOX = 16;
 const TASK_BOX_GAP = spacing.xsm;
 const RAIL_HEADER_HEIGHT = Math.max(MIN_BLOCK_HEIGHT, (RAIL_HEADER_MINUTES / 60) * HOUR_HEIGHT - BLOCK_GAP);
+/** What a title's text gives up of its block's width, left and right. */
+const BLOCK_PADDING_LEFT = spacing.xsm;
+const BLOCK_PADDING_RIGHT = spacing.xs;
+/** The name these titles' line counts are kept under (`useTitleLines`). */
+const TITLE_STYLE = 'day';
+
+/**
+ * The track's width as last laid out, for a page's first render, which would
+ * otherwise draw its blocks by percentages and without their checkboxes and
+ * tails, then again once it had measured itself (as in `MultiDayTimeline`).
+ */
+let lastTrackWidth = 0;
 
 interface Props {
   /** The day's key, handed back when the add button is dropped on the grid. */
@@ -59,20 +74,10 @@ interface Props {
   /** Start of the logical day, the origin every offset is measured from. */
   dayStart: Date;
   timeline: DayTimelineData;
-  /** The day's planned meals. They have no clock time, so they ride the band. */
-  meals: readonly MealPlanEntry[];
-  /**
-   * False when the calendar could not be read for this day at all — past the
-   * store's rolling window, or with the read switched off. An empty axis would
-   * then be a confident lie, so the band says so instead.
-   */
-  busyKnown: boolean;
-  /**
-   * Past the fortnight read, only events spanning several days were read for
-   * this day (the trip read). The notice says that rather than "not read",
-   * since the band may well be showing one of them.
-   */
-  tripOnly?: boolean;
+  /** Its events' calendar colors, by event id. A block with none is drawn gray. */
+  eventColors: ReadonlyMap<string, string>;
+  /** Its events that can be dragged: wholly inside the day, so the block is the whole event, and not read-only. */
+  movable: ReadonlySet<string>;
   use24Hour: boolean;
   /** Minutes from `dayStart` to draw the now line at, or null when not today. */
   nowMinutes: number | null;
@@ -83,36 +88,28 @@ interface Props {
    * Tapping a calendar event's block. Omit to leave events inert, the way they
    * were before an event had anything to open.
    */
-  onPressEvent?: (eventId: string) => void;
+  onPressEvent?: (dayKey: string, eventId: string) => void;
   /**
    * Tapping an empty stretch of the axis, with the minute it snaps to
    * (`slotMinutesAt`) and the touch's page position for a popover. Blocks sit
    * above it and keep their own taps.
    */
-  onPressSlot?: (minutes: number, pageX: number, pageY: number) => void;
+  onPressSlot?: (dayKey: string, minutes: number, pageX: number, pageY: number) => void;
   /**
    * Minutes from `dayStart` to draw a tinted placeholder at, for the slot a
    * tap is choosing between a task and an event for. Drawn an hour long, the
    * default length of a new event. Null when nothing is being placed.
    */
   placeholderMinutes?: number | null;
-  /** An event's calendar color, by event id. A block with none is drawn grey. */
-  eventColor?: (eventId: string) => string | undefined;
-  /**
-   * Whether an event's block can be dragged: one that starts and ends on this
-   * day, so the block is the whole event rather than the part of it the day
-   * clipped. Omit to make no event movable.
-   */
-  canMoveEvent?: (eventId: string) => boolean;
   /**
    * A long-press on an event that can't be dragged. The screen decides whether
    * there is a reason worth telling the person (a read-only calendar).
    */
-  onHoldLockedEvent?: (eventId: string) => void;
+  onHoldLockedEvent?: (dayKey: string, eventId: string) => void;
   /** A long-press on an empty stretch, dragged down to where it should end: a new event. */
-  onCreateRange?: (startMinutes: number, endMinutes: number) => void;
-  /** An event's block moved, or stretched by its grip, to new minutes. */
-  onRescheduleEvent?: (eventId: string, startMinutes: number, endMinutes: number) => void;
+  onCreateRange?: (dayKey: string, startMinutes: number, endMinutes: number) => void;
+  /** An event's block moved, or stretched by its grip, to new minutes. Both days are this one, so it takes the same handler as `MultiDayTimeline`. */
+  onRescheduleEvent?: (eventId: string, fromDayKey: string, toDayKey: string, startMinutes: number, endMinutes: number) => void;
   /**
    * True while a drag holds the finger. The screen switches its scroll view
    * off for that long, or the scroll takes the touch on the first move (see
@@ -143,17 +140,112 @@ function blockTint(color: string | undefined, colors: Colors, alpha = '33'): str
 }
 
 /**
+ * How tall an entry's block is, how wide, and the room a tail under it has. The
+ * day draws by it and `DayTitles` measures by it, so a title's lines are
+ * counted at the width it is drawn at.
+ */
+function blockShape(entries: readonly TimelineEntry[], entryIndex: number, dayMinutes: number, trackWidth: number) {
+  const entry = entries[entryIndex];
+  const isRail = entry.rail !== null;
+  // A rail draws only its one-line header as a block; its line is drawn apart.
+  const rawHeight = ((isRail ? RAIL_HEADER_MINUTES : entry.endMinutes - entry.startMinutes) / 60) * HOUR_HEIGHT;
+  const blockHeight = Math.max(MIN_BLOCK_HEIGHT, rawHeight - BLOCK_GAP);
+  const blockWidth = trackWidth > 0 ? laneBox(entry, trackWidth, RAIL_STEP).width : Infinity;
+  // A rail's header grows to the lines its title needs, as far as the next entry
+  // (`railHeaderRoomMinutes`), so it never lands on another event.
+  const railRoom = isRail ? (railHeaderRoomMinutes(entries, entry) / 60) * HOUR_HEIGHT - BLOCK_GAP : 0;
+  const railLines = Math.max(1, Math.floor((railRoom - 2 * BLOCK_PADDING_Y) / lineHeight.xs));
+  const shortBlock = isRail ? railLines <= 1 : rawHeight <= MIN_BLOCK_HEIGHT * 1.6;
+  // A short event with free time under it lets a long title run on into a striped
+  // tail below the block. Only when nothing else shares its lane's stretch of the day.
+  const tailLimit = entry.kind !== 'task' && !isRail && !entry.instant && shortBlock && entry.calendarCount === 1
+    && Number.isFinite(blockWidth)
+    ? tailLimitMinutes(entries, entryIndex, dayMinutes)
+    : null;
+  const tailRoom = tailLimit === null
+    ? 0
+    : ((tailLimit - entry.labelMinutes) / 60) * HOUR_HEIGHT - BLOCK_GAP - blockHeight;
+  return { rawHeight, blockHeight, blockWidth, railRoom, railLines, shortBlock, tailRoom };
+}
+
+/** Measures the titles of days not drawn yet, so each arrives with its tails (`TitleLineMeasurer`). */
+export function DayTitles({ days }: { days: readonly { dayStart: Date; timeline: DayTimelineData }[] }) {
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  if (lastTrackWidth === 0) return null;
+  const titles = days.flatMap(({ dayStart, timeline: { entries } }) => entries.flatMap((entry, i): MeasuredTitle[] => {
+    const { tailRoom, blockWidth } = blockShape(entries, i, dayLengthMinutes(dayStart), lastTrackWidth);
+    return tailRoom >= MIN_TAIL_HEIGHT
+      ? [{ title: entry.title, width: blockWidth - BLOCK_PADDING_LEFT - BLOCK_PADDING_RIGHT }]
+      : [];
+  }));
+  return <TitleLineMeasurer titles={titles} style={styles.blockTitle} name={TITLE_STYLE} />;
+}
+
+/**
+ * What a day has that carries no clock time (all-day events, planned meals), or
+ * why its events aren't known: rows above the axis, never on it. A meal slot
+ * especially is a day and a slot by construction. The screen draws it as the
+ * timeline's sibling, so where the hours start is one measured view.
+ */
+export function DayBand({ allDay, meals, busyKnown, tripOnly }: {
+  allDay: DayTimelineData['allDay'];
+  meals: readonly MealPlanEntry[];
+  /**
+   * False when the calendar could not be read for this day at all — past the
+   * store's rolling window, or with the read switched off. An empty axis would
+   * then be a confident lie, so the band says so instead.
+   */
+  busyKnown: boolean;
+  /**
+   * Past the fortnight read, only events spanning several days were read for
+   * this day (the trip read). The notice says that rather than "not read",
+   * since the band may well be showing one of them.
+   */
+  tripOnly: boolean;
+}) {
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const items = [
+    ...(busyKnown ? [] : [{
+      key: 'unknown',
+      icon: 'help-circle-outline' as const,
+      text: tripOnly ? 'Only events lasting several days are read this far ahead' : 'Calendar not read for this day',
+    }]),
+    ...allDay.map(e => ({ key: `ad-${e.id}`, icon: 'calendar-outline' as const, text: e.title })),
+    ...meals.map(m => ({
+      key: `meal-${m.id}`,
+      icon: 'restaurant-outline' as const,
+      text: `${MEAL_SLOT_LABELS[m.slot]}: ${m.title}`,
+    })),
+  ];
+  if (items.length === 0) return null;
+  return (
+    <View style={styles.band}>
+      {items.map(item => (
+        <View key={item.key} style={styles.bandRow}>
+          <Ionicons name={item.icon} size={14} color={colors.textSecondary} />
+          <Text style={styles.bandText} numberOfLines={1}>{item.text}</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/**
  * One day drawn against a clock (#2680).
  *
  * The layout rules are all in `src/utils/dayTimeline.ts`, which is pure and
  * tested; this places what that returns and nothing more. Anything the module
  * declined to position (a task with no time, an all-day event, a planned meal)
- * is shown *off* the axis rather than given an invented slot, which is the
+ * is shown *off* the axis (`DayBand`) rather than given an invented slot, which is the
  * distinction the whole feature rests on.
+ *
+ * Memoized for the reason `MultiDayTimeline` is.
  */
-export const DayTimeline = forwardRef<TimelineFabHandle, Props>(function DayTimeline({
-  dayKey, dayStart, timeline, meals, busyKnown, tripOnly = false, use24Hour, nowMinutes, onPressTask, onToggleTask, onPressEvent, onPressSlot,
-  placeholderMinutes = null, eventColor, canMoveEvent, onHoldLockedEvent, onCreateRange, onRescheduleEvent, onDragStateChange,
+export const DayTimeline = React.memo(forwardRef<TimelineFabHandle, Props>(function DayTimeline({
+  dayKey, dayStart, timeline, eventColors, movable: movableEvents, use24Hour, nowMinutes, onPressTask, onToggleTask, onPressEvent, onPressSlot,
+  placeholderMinutes = null, onHoldLockedEvent, onCreateRange, onRescheduleEvent, onDragStateChange,
 }: Props, handleRef) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -165,20 +257,17 @@ export const DayTimeline = forwardRef<TimelineFabHandle, Props>(function DayTime
   // switched off for the drag's length (onDragStateChange). The drag's state
   // re-renders this component only, never the screen.
   const [drag, setDrag] = useState<DragState | null>(null);
-  // How tall each rail's header came out, so its line starts at the header's foot when the title took more than one line.
-  const [railHeaders, setRailHeaders] = useState<Record<string, number>>({});
-  const noteRailHeader = (key: string, height: number) =>
-    setRailHeaders(prev => (Math.abs((prev[key] ?? 0) - height) < 0.5 ? prev : { ...prev, [key]: height }));
   // The track's width, for placing a block past the rails in points; a lane's
-  // percentage can't take a fixed inset off first. 0 until it has laid out.
-  const [trackWidth, setTrackWidth] = useState(0);
-  // How many lines each short event's title wraps to at its block's width, measured off screen (see `EventTail`). Keyed by entry, width and title so an edit or a rotation measures again.
-  const [titleLineCounts, setTitleLineCounts] = useState<Record<string, number>>({});
+  // percentage can't take a fixed inset off first. 0 until one has laid out.
+  const [trackWidth, setTrackWidth] = useState(lastTrackWidth);
+  // How many lines each short event's title wraps to at its block's width (see `EventTail`).
+  const { linesOf, note: noteLines } = useTitleLines(TITLE_STYLE);
   const dragRef = useRef<DragState | null>(null);
   // Where the finger was when the responder took the touch, null until then.
   const grantYRef = useRef<number | null>(null);
-  const callbacks = useRef({ onCreateRange, onRescheduleEvent, onDragStateChange });
-  callbacks.current = { onCreateRange, onRescheduleEvent, onDragStateChange };
+  // The day too: a page keeps its timeline when the screen moves it to another day.
+  const latest = useRef({ dayKey, dayStart, onCreateRange, onRescheduleEvent, onDragStateChange });
+  latest.current = { dayKey, dayStart, onCreateRange, onRescheduleEvent, onDragStateChange };
 
   const beginDrag = (kind: TimelineDragKind, eventId: string | null, origin: { start: number; end: number }) => {
     if (dragRef.current) return;
@@ -187,7 +276,7 @@ export const DayTimeline = forwardRef<TimelineFabHandle, Props>(function DayTime
     grantYRef.current = null;
     setDrag(state);
     haptics.impactMedium();
-    callbacks.current.onDragStateChange?.(true);
+    latest.current.onDragStateChange?.(true);
   };
 
   /**
@@ -203,14 +292,14 @@ export const DayTimeline = forwardRef<TimelineFabHandle, Props>(function DayTime
     dragRef.current = null;
     grantYRef.current = null;
     setDrag(null);
-    callbacks.current.onDragStateChange?.(false);
+    latest.current.onDragStateChange?.(false);
     if (!commit) return;
     const { range, origin } = state;
     if (state.kind === 'create') {
-      callbacks.current.onCreateRange?.(range.start, range.end);
+      latest.current.onCreateRange?.(latest.current.dayKey, range.start, range.end);
     } else if (state.eventId && (range.start !== origin.start || range.end !== origin.end)) {
       haptics.success();
-      callbacks.current.onRescheduleEvent?.(state.eventId, range.start, range.end);
+      latest.current.onRescheduleEvent?.(state.eventId, latest.current.dayKey, latest.current.dayKey, range.start, range.end);
     }
   };
   const endDragRef = useRef(endDrag);
@@ -228,7 +317,7 @@ export const DayTimeline = forwardRef<TimelineFabHandle, Props>(function DayTime
         const state = dragRef.current;
         if (!state || grantYRef.current === null) return;
         const delta = ((e.nativeEvent.pageY - grantYRef.current) / HOUR_HEIGHT) * 60;
-        const range = draggedRange(state.kind, state.origin, delta, undefined, dayLengthMinutes(dayStart));
+        const range = draggedRange(state.kind, state.origin, delta, undefined, dayLengthMinutes(latest.current.dayStart));
         if (range.start === state.range.start && range.end === state.range.end) return;
         // A tick per quarter hour crossed, so the snap can be felt.
         haptics.tap();
@@ -248,7 +337,7 @@ export const DayTimeline = forwardRef<TimelineFabHandle, Props>(function DayTime
   };
   const clock = (minutes: number) => formatTimeOfDay(new Date(dayStart.getTime() + minutes * 60000), use24Hour);
 
-  const { entries, allDay, firstMinute, lastMinute } = timeline;
+  const { entries, firstMinute, lastMinute } = timeline;
   const spanMinutes = Math.max(60, lastMinute - firstMinute);
   const axisHeight = (spanMinutes / 60) * HOUR_HEIGHT;
   const offsetFor = (minutes: number) => ((minutes - firstMinute) / 60) * HOUR_HEIGHT;
@@ -269,405 +358,364 @@ export const DayTimeline = forwardRef<TimelineFabHandle, Props>(function DayTime
     return marks;
   }, [dayStart, firstMinute, lastMinute, use24Hour]);
 
-  const bandItems = [
-    ...(busyKnown ? [] : [{
-      key: 'unknown',
-      icon: 'help-circle-outline' as const,
-      text: tripOnly ? 'Only events lasting several days are read this far ahead' : 'Calendar not read for this day',
-    }]),
-    ...allDay.map(e => ({ key: `ad-${e.id}`, icon: 'calendar-outline' as const, text: e.title })),
-    ...meals.map(m => ({
-      key: `meal-${m.id}`,
-      icon: 'restaurant-outline' as const,
-      text: `${MEAL_SLOT_LABELS[m.slot]}: ${m.title}`,
-    })),
-  ];
-
   return (
-    <View>
-      {bandItems.length > 0 && (
-        // Above the axis, never on it: none of these carries a clock time, and
-        // a meal slot especially is a day and a slot by construction.
-        <View style={styles.band}>
-          {bandItems.map(item => (
-            <View key={item.key} style={styles.bandRow}>
-              <Ionicons name={item.icon} size={14} color={colors.textSecondary} />
-              <Text style={styles.bandText} numberOfLines={1}>{item.text}</Text>
-            </View>
-          ))}
+    <View
+      ref={gridRef}
+      style={[styles.axis, { height: axisHeight }]}
+      {...responder.panHandlers}
+      onTouchEnd={onAxisTouchEnd}
+      onTouchCancel={onAxisTouchCancel}
+    >
+      {/* Under everything: the hour rules and the empty track let a tap
+          through to it, and a block's own tap wins over it. */}
+      {(onPressSlot || onCreateRange) && (
+        <Pressable
+          style={StyleSheet.absoluteFill}
+          onPress={onPressSlot ? e => onPressSlot(
+            dayKey,
+            slotMinutesAt(e.nativeEvent.locationY, firstMinute, lastMinute, HOUR_HEIGHT),
+            e.nativeEvent.pageX,
+            e.nativeEvent.pageY,
+          ) : undefined}
+          onLongPress={onCreateRange ? e => {
+            const start = slotMinutesAt(e.nativeEvent.locationY, firstMinute, lastMinute, HOUR_HEIGHT);
+            beginDrag('create', null, { start, end: Math.min(dayLengthMinutes(dayStart), start + PLACEHOLDER_MINUTES) });
+          } : undefined}
+          delayLongPress={interaction.delayLongPress}
+          accessibilityRole="button"
+          accessibilityLabel="Add a task or event at a time"
+          accessibilityHint={onCreateRange
+            ? 'Tap a time to add something there, or touch and hold, then drag down, to make an event that long.'
+            : 'Tap a time on the timeline to add something there.'}
+        />
+      )}
+      {hourMarks.map(mark => (
+        <View key={mark.minutes} pointerEvents="none" style={[styles.hourRow, { top: offsetFor(mark.minutes) }]}>
+          <Text style={styles.hourLabel}>{mark.label}</Text>
+          <View style={styles.hourRule} />
+        </View>
+      ))}
+
+      <View style={styles.track} pointerEvents="box-none" onLayout={e => {
+        lastTrackWidth = e.nativeEvent.layout.width;
+        setTrackWidth(lastTrackWidth);
+      }}>
+      {/* A long entry's line down the left edge, under its header. Not a
+          touch target: it is too thin to aim at, and the header is one. */}
+      {entries.map(entry => {
+        if (entry.rail === null) return null;
+        // From a one-line header's foot, so header and line are one shape. A taller
+        // header is opaque and drawn over the line, so its height is never waited for.
+        const lineTop = offsetFor(entry.labelMinutes) + RAIL_HEADER_HEIGHT;
+        if (offsetFor(entry.endMinutes) <= lineTop) return null;
+        const color = entry.kind === 'event' && entry.eventId ? eventColors.get(entry.eventId) : undefined;
+        const base = color ?? (entry.kind === 'task' ? colors.accent : colors.textSecondary);
+        return (
+          <View
+            key={`rail:${entry.key}`}
+            pointerEvents="none"
+            accessibilityElementsHidden
+            importantForAccessibility="no"
+            style={[
+              styles.railLine,
+              { backgroundColor: blockTint(base, colors, RAIL_ALPHA) ?? base },
+              {
+                left: entry.rail * RAIL_STEP,
+                top: lineTop,
+                height: offsetFor(entry.endMinutes) - lineTop,
+              },
+            ]}
+          />
+        );
+      })}
+      {shownPlaceholder !== null && shownPlaceholder >= firstMinute && shownPlaceholder < lastMinute && (
+        <View
+          pointerEvents="none"
+          accessibilityElementsHidden
+          importantForAccessibility="no"
+          style={[
+            styles.placeholder,
+            {
+              top: offsetFor(shownPlaceholder),
+              left: railInsetFor(entries, shownPlaceholder, shownPlaceholder + PLACEHOLDER_MINUTES) * RAIL_STEP,
+              height: Math.max(
+                MIN_BLOCK_HEIGHT,
+                (Math.min(PLACEHOLDER_MINUTES, lastMinute - shownPlaceholder) / 60) * HOUR_HEIGHT - BLOCK_GAP,
+              ),
+            },
+          ]}
+        >
+          <Text style={styles.placeholderTime} numberOfLines={1}>
+            {formatTimeOfDay(new Date(dayStart.getTime() + shownPlaceholder * 60000), use24Hour)}
+          </Text>
         </View>
       )}
+      {entries.map((entry, entryIndex) => {
+        const top = offsetFor(entry.labelMinutes);
+        const isRail = entry.rail !== null;
+        const shape = blockShape(entries, entryIndex, dayLengthMinutes(dayStart), trackWidth);
+        const { rawHeight, blockHeight, blockWidth, railRoom, railLines, shortBlock } = shape;
+        const isTask = entry.kind === 'task';
+        const pressable = isTask || (!!onPressEvent && !!entry.eventId);
+        const color = !isTask && entry.eventId ? eventColors.get(entry.eventId) : undefined;
+        const railBase = color ?? (isTask ? colors.accent : colors.textSecondary);
+        const tint = blockTint(color, colors, isRail ? '4D' : '33');
+        // A block standing for several copies can't be moved: the others would stay behind.
+        const movable = !isTask && !entry.instant && !!entry.eventId && !!onRescheduleEvent
+          && entry.calendarCount === 1
+          && movableEvents.has(entry.eventId);
+        const beingDragged = drag !== null && drag.eventId !== null && drag.eventId === entry.eventId;
+        const press = () => {
+          if (isTask) { if (entry.taskId) onPressTask(entry.taskId); }
+          else if (entry.eventId) onPressEvent?.(dayKey, entry.eventId);
+        };
+        const startClock = new Date(dayStart.getTime() + entry.startMinutes * 60000);
+        const timeLabel = formatTimeOfDay(startClock, use24Hour);
+        const position = trackWidth > 0
+          ? { top, ...laneBox(entry, trackWidth, RAIL_STEP) }
+          : { top, left: `${100 * entry.laneLeft}%` as const, width: `${100 * entry.laneWidth}%` as const };
+        // A task's box needs a measured track and room beside the title.
+        const showBox = isTask && !!entry.taskId && trackWidth > 0 && taskBoxFits(laneBox(entry, trackWidth, RAIL_STEP).width);
 
-      <View
-        ref={gridRef}
-        style={[styles.axis, { height: axisHeight }]}
-        {...responder.panHandlers}
-        onTouchEnd={onAxisTouchEnd}
-        onTouchCancel={onAxisTouchCancel}
-      >
-        {/* Under everything: the hour rules and the empty track let a tap
-            through to it, and a block's own tap wins over it. */}
-        {(onPressSlot || onCreateRange) && (
-          <Pressable
-            style={StyleSheet.absoluteFill}
-            onPress={onPressSlot ? e => onPressSlot(
-              slotMinutesAt(e.nativeEvent.locationY, firstMinute, lastMinute, HOUR_HEIGHT),
-              e.nativeEvent.pageX,
-              e.nativeEvent.pageY,
-            ) : undefined}
-            onLongPress={onCreateRange ? e => {
-              const start = slotMinutesAt(e.nativeEvent.locationY, firstMinute, lastMinute, HOUR_HEIGHT);
-              beginDrag('create', null, { start, end: Math.min(dayLengthMinutes(dayStart), start + PLACEHOLDER_MINUTES) });
-            } : undefined}
-            delayLongPress={interaction.delayLongPress}
-            accessibilityRole="button"
-            accessibilityLabel="Add a task or event at a time"
-            accessibilityHint={onCreateRange
-              ? 'Tap a time to add something there, or touch and hold, then drag down, to make an event that long.'
-              : 'Tap a time on the timeline to add something there.'}
-          />
-        )}
-        {hourMarks.map(mark => (
-          <View key={mark.minutes} pointerEvents="none" style={[styles.hourRow, { top: offsetFor(mark.minutes) }]}>
-            <Text style={styles.hourLabel}>{mark.label}</Text>
-            <View style={styles.hourRule} />
-          </View>
-        ))}
-
-        <View style={styles.track} pointerEvents="box-none" onLayout={e => setTrackWidth(e.nativeEvent.layout.width)}>
-        {/* A long entry's line down the left edge, under its header. Not a
-            touch target: it is too thin to aim at, and the header is one. */}
-        {entries.map(entry => {
-          if (entry.rail === null) return null;
-          // From the header's foot, with no gap, so header and line are one shape.
-          const lineTop = offsetFor(entry.labelMinutes) + Math.max(RAIL_HEADER_HEIGHT, railHeaders[entry.key] ?? 0);
-          if (offsetFor(entry.endMinutes) <= lineTop) return null;
-          const color = entry.kind === 'event' && entry.eventId ? eventColor?.(entry.eventId) : undefined;
-          const base = color ?? (entry.kind === 'task' ? colors.accent : colors.textSecondary);
+        if (entry.instant) {
+          // No length to draw, so it is a mark rather than a block. The rule
+          // and the reason are in dayTimeline.ts.
           return (
-            <View
-              key={`rail:${entry.key}`}
-              pointerEvents="none"
-              accessibilityElementsHidden
-              importantForAccessibility="no"
+            <TouchableOpacity
+              key={entry.key}
               style={[
-                styles.railLine,
-                { backgroundColor: blockTint(base, colors, RAIL_ALPHA) ?? base },
-                {
-                  left: entry.rail * RAIL_STEP,
-                  top: lineTop,
-                  height: offsetFor(entry.endMinutes) - lineTop,
-                },
+                styles.entry,
+                styles.instant,
+                isTask && [styles.instantTask, entry.done && styles.blockTaskDone],
+                position,
               ]}
-            />
+              activeOpacity={interaction.activeOpacity}
+              disabled={!pressable}
+              onPress={press}
+              accessibilityRole={pressable ? 'button' : undefined}
+              accessibilityLabel={`${entry.title} at ${timeLabel}, no time estimate`}
+            >
+              {showBox ? (
+                <TimelineTaskBox
+                  done={entry.done}
+                  size={TASK_BOX}
+                  title={entry.title}
+                  onToggle={() => onToggleTask(entry.taskId!)}
+                />
+              ) : !isTask ? (
+                <View style={styles.instantDot} />
+              ) : null}
+              <Text style={[styles.instantText, isTask && entry.done && styles.blockTitleDone]} numberOfLines={2}>
+                {timeLabel}  {entry.title}
+              </Text>
+            </TouchableOpacity>
           );
-        })}
-        {shownPlaceholder !== null && shownPlaceholder >= firstMinute && shownPlaceholder < lastMinute && (
+        }
+
+        const baseTitleLines = isRail ? railLines : shortBlock ? 1 : 2;
+        // The full pill has a row of its own at the foot, which the address can't use.
+        const badgeLayout = entry.calendarCount > 1 && !isRail
+          ? mergedBadgeLabel(entry.calendarCount, blockHeight, blockWidth).layout
+          : 'none';
+        const badgeRow = badgeLayout === 'row' ? MERGED_BADGE_ROW_HEIGHT : 0;
+        const blockFoot = top + blockHeight;
+        const tailRoom = beingDragged ? 0 : shape.tailRoom;
+        const titleWidth = blockWidth - BLOCK_PADDING_LEFT - BLOCK_PADDING_RIGHT;
+        const measuredLines = tailRoom >= MIN_TAIL_HEIGHT ? linesOf(entry.title, titleWidth) : undefined;
+        const tail = measuredLines === undefined ? 0 : tailHeightFor({
+          lines: measuredLines, blockHeight, room: tailRoom, lineHeight: lineHeight.xs, padding: 2 * BLOCK_PADDING_Y,
+        });
+        const titleLines = tail > 0
+          ? Math.max(1, Math.min(measuredLines ?? 1, Math.floor((blockHeight + tail - 2 * BLOCK_PADDING_Y) / lineHeight.xs)))
+          : baseTitleLines;
+        return (
+          <React.Fragment key={entry.key}>
+          {tail > 0 && (
+            <EventTail
+              color={color ?? colors.textSecondary}
+              top={blockFoot}
+              left={position.left}
+              width={position.width}
+              height={tail}
+              onPress={press}
+            />
+          )}
+          <TouchableOpacity
+            key={entry.key}
+            style={[
+              styles.entry,
+              styles.block,
+              // The title runs past the foot of the block into the tail under it.
+              tail > 0 && styles.blockSpill,
+              isTask ? [styles.blockTask, entry.done && styles.blockTaskDone, showBox && styles.blockTaskBoxed] : styles.blockEvent,
+              tint !== null && { backgroundColor: tint },
+              isRail && [styles.railHeader, !isTask && { borderLeftColor: blockTint(railBase, colors, RAIL_ALPHA) ?? railBase }],
+              { ...position, ...(isRail ? { minHeight: blockHeight, maxHeight: Math.max(blockHeight, railRoom) } : { height: blockHeight }) },
+              beingDragged && styles.blockLifted,
+            ]}
+            activeOpacity={interaction.activeOpacity}
+            disabled={!pressable && !movable}
+            onPress={press}
+            onLongPress={movable
+              ? () => beginDrag('move', entry.eventId, { start: entry.startMinutes, end: entry.endMinutes })
+              : !isTask && !entry.instant && entry.eventId && onHoldLockedEvent
+                ? () => onHoldLockedEvent(dayKey, entry.eventId!)
+                : undefined}
+            delayLongPress={interaction.delayLongPress}
+            accessibilityRole={pressable ? 'button' : undefined}
+            accessibilityLabel={isRail
+              ? `${entry.title}, ${timeLabel} to ${formatTimeOfDay(new Date(dayStart.getTime() + entry.endMinutes * 60000), use24Hour)}`
+              : `${entry.title}, ${timeLabel}${isTask ? (entry.done ? ', task, done' : ', task') : ''}${entry.calendarCount > 1 ? `, on ${entry.calendarCount} calendars` : ''}`}
+            accessibilityHint={movable ? 'Touch and hold, then drag, to move it.' : undefined}
+          >
+            {tailRoom >= MIN_TAIL_HEIGHT && measuredLines === undefined && (
+              // Off screen and at the block's width, so its line count is the title's without a tail.
+              <Text
+                pointerEvents="none"
+                accessibilityElementsHidden
+                importantForAccessibility="no"
+                style={[styles.blockTitle, styles.titleMeasure]}
+                onTextLayout={e => noteLines(entry.title, titleWidth, e.nativeEvent.lines.length)}
+              >
+                {entry.title}
+              </Text>
+            )}
+            {showBox ? (
+              // The box sits on the title's first line: centred on the one
+              // line of a short block, and level with the first of several
+              // in a tall one.
+              <View style={[styles.blockRow, shortBlock && styles.blockRowCentered]}>
+                <TimelineTaskBox
+                  done={entry.done}
+                  size={TASK_BOX}
+                  title={entry.title}
+                  onToggle={() => onToggleTask(entry.taskId!)}
+                  style={!shortBlock ? styles.blockBoxFirstLine : undefined}
+                />
+                <View style={styles.blockRowText}>
+            <Text
+              style={[
+                styles.blockTitle,
+                isTask ? styles.blockTitleTask : styles.blockTitleEvent,
+                tint !== null && styles.blockTitleTask,
+                isTask && entry.done && styles.blockTitleDone,
+                badgeLayout === 'corner' && { paddingRight: MERGED_BADGE_COMPACT_GUTTER },
+              ]}
+              numberOfLines={titleLines}
+            >
+              {entry.title}
+            </Text>
+            {!isRail && rawHeight > MIN_BLOCK_HEIGHT * 1.6 && (
+              <Text style={styles.blockTime} numberOfLines={1}>{timeLabel}</Text>
+            )}
+            {/* The address, once the title, time and a line of it all fit. */}
+            {!isRail && entry.location !== null && rawHeight - badgeRow >= LOCATION_MIN_HEIGHT && (
+              <Text
+                style={styles.blockLocation}
+                numberOfLines={Math.min(MAX_LOCATION_LINES, Math.floor((rawHeight - badgeRow - LOCATION_MIN_HEIGHT) / lineHeight.xs) + 1)}
+              >
+                {entry.location}
+              </Text>
+            )}
+                </View>
+              </View>
+            ) : (
+              <>
+            <Text
+              style={[
+                styles.blockTitle,
+                isTask ? styles.blockTitleTask : styles.blockTitleEvent,
+                tint !== null && styles.blockTitleTask,
+                isTask && entry.done && styles.blockTitleDone,
+                badgeLayout === 'corner' && { paddingRight: MERGED_BADGE_COMPACT_GUTTER },
+                // Without a height of its own the title is measured at most as tall as the block's inside, and iOS cuts it to the lines that fit.
+                tail > 0 && { height: titleLines * lineHeight.xs },
+              ]}
+              numberOfLines={titleLines}
+            >
+              {entry.title}
+            </Text>
+            {!isRail && rawHeight > MIN_BLOCK_HEIGHT * 1.6 && (
+              <Text style={styles.blockTime} numberOfLines={1}>{timeLabel}</Text>
+            )}
+            {/* The address, once the title, time and a line of it all fit. */}
+            {!isRail && entry.location !== null && rawHeight - badgeRow >= LOCATION_MIN_HEIGHT && (
+              <Text
+                style={styles.blockLocation}
+                numberOfLines={Math.min(MAX_LOCATION_LINES, Math.floor((rawHeight - badgeRow - LOCATION_MIN_HEIGHT) / lineHeight.xs) + 1)}
+              >
+                {entry.location}
+              </Text>
+            )}
+              </>
+            )}
+            {entry.calendarCount > 1 && !isRail && (
+              <MergedCalendarsBadge calendarCount={entry.calendarCount} blockHeight={blockHeight} blockWidth={blockWidth} />
+            )}
+            {/* The grip at the foot of a movable event (undrawn): hold and drag
+                it to change when the event ends. Its own press target, so a hold
+                on it stretches rather than moves. */}
+            {movable && !isRail && blockHeight >= MIN_GRIP_BLOCK_HEIGHT && (
+              <Pressable
+                style={styles.gripArea}
+                onLongPress={() => beginDrag('resize', entry.eventId, { start: entry.startMinutes, end: entry.endMinutes })}
+                delayLongPress={interaction.delayLongPress}
+                hitSlop={6}
+                accessibilityRole="button"
+                accessibilityLabel={`Change when ${entry.title} ends`}
+                accessibilityHint="Touch and hold, then drag."
+              />
+            )}
+          </TouchableOpacity>
+          </React.Fragment>
+        );
+      })}
+
+      {/* The block being made, moved or stretched, where it would land now.
+          Drawn full width over whatever lanes it crosses, with its times,
+          so where it lands is never a guess. */}
+      {drag !== null && (() => {
+        const draggedColor = drag.eventId ? eventColors.get(drag.eventId) : undefined;
+        const draggedTint = blockTint(draggedColor, colors);
+        // No gap taken off: the block being placed fills its slot exactly, so its edges can be lined up with the grid.
+        const height = Math.max(MIN_BLOCK_HEIGHT, ((drag.range.end - drag.range.start) / 60) * HOUR_HEIGHT);
+        return (
           <View
             pointerEvents="none"
             accessibilityElementsHidden
             importantForAccessibility="no"
             style={[
-              styles.placeholder,
-              {
-                top: offsetFor(shownPlaceholder),
-                left: railInsetFor(entries, shownPlaceholder, shownPlaceholder + PLACEHOLDER_MINUTES) * RAIL_STEP,
-                height: Math.max(
-                  MIN_BLOCK_HEIGHT,
-                  (Math.min(PLACEHOLDER_MINUTES, lastMinute - shownPlaceholder) / 60) * HOUR_HEIGHT - BLOCK_GAP,
-                ),
-              },
+              drag.kind === 'create' ? styles.placeholder : [styles.block, styles.blockEvent, styles.ghost],
+              drag.kind !== 'create' && draggedTint !== null && { backgroundColor: draggedTint },
+              { top: offsetFor(drag.range.start), height },
+              styles.dragSquare,
+              { left: railInsetFor(entries.filter(e => e.eventId === null || e.eventId !== drag.eventId), drag.range.start, drag.range.end) * RAIL_STEP },
             ]}
           >
-            <Text style={styles.placeholderTime} numberOfLines={1}>
-              {formatTimeOfDay(new Date(dayStart.getTime() + shownPlaceholder * 60000), use24Hour)}
+            <Text style={drag.kind === 'create' ? styles.placeholderTime : styles.ghostTime} numberOfLines={1}>
+              {clock(drag.range.start)} – {clock(drag.range.end)}
             </Text>
           </View>
-        )}
-        {entries.map((entry, entryIndex) => {
-          const top = offsetFor(entry.labelMinutes);
-          const isRail = entry.rail !== null;
-          // A rail draws only its one-line header here; its line is above.
-          const rawHeight = (((isRail ? RAIL_HEADER_MINUTES : entry.endMinutes - entry.startMinutes)) / 60) * HOUR_HEIGHT;
-          const isTask = entry.kind === 'task';
-          const pressable = isTask || (!!onPressEvent && !!entry.eventId);
-          const color = !isTask && entry.eventId ? eventColor?.(entry.eventId) : undefined;
-          const railBase = color ?? (isTask ? colors.accent : colors.textSecondary);
-          const tint = blockTint(color, colors, isRail ? '4D' : '33');
-          // A block standing for several copies can't be moved: the others would stay behind.
-          const movable = !isTask && !entry.instant && !!entry.eventId && !!onRescheduleEvent
-            && entry.calendarCount === 1
-            && (canMoveEvent?.(entry.eventId) ?? false);
-          const beingDragged = drag !== null && drag.eventId !== null && drag.eventId === entry.eventId;
-          const press = () => {
-            if (isTask) { if (entry.taskId) onPressTask(entry.taskId); }
-            else if (entry.eventId) onPressEvent?.(entry.eventId);
-          };
-          const startClock = new Date(dayStart.getTime() + entry.startMinutes * 60000);
-          const timeLabel = formatTimeOfDay(startClock, use24Hour);
-          const position = trackWidth > 0
-            ? { top, ...laneBox(entry, trackWidth, RAIL_STEP) }
-            : { top, left: `${100 * entry.laneLeft}%` as const, width: `${100 * entry.laneWidth}%` as const };
-          // A task's box needs a measured track and room beside the title.
-          const showBox = isTask && !!entry.taskId && trackWidth > 0 && taskBoxFits(laneBox(entry, trackWidth, RAIL_STEP).width);
-
-          if (entry.instant) {
-            // No length to draw, so it is a mark rather than a block. The rule
-            // and the reason are in dayTimeline.ts.
-            return (
-              <TouchableOpacity
-                key={entry.key}
-                style={[
-                  styles.entry,
-                  styles.instant,
-                  isTask && [styles.instantTask, entry.done && styles.blockTaskDone],
-                  position,
-                ]}
-                activeOpacity={interaction.activeOpacity}
-                disabled={!pressable}
-                onPress={press}
-                accessibilityRole={pressable ? 'button' : undefined}
-                accessibilityLabel={`${entry.title} at ${timeLabel}, no time estimate`}
-              >
-                {showBox ? (
-                  <TimelineTaskBox
-                    done={entry.done}
-                    size={TASK_BOX}
-                    title={entry.title}
-                    onToggle={() => onToggleTask(entry.taskId!)}
-                  />
-                ) : !isTask ? (
-                  <View style={styles.instantDot} />
-                ) : null}
-                <Text style={[styles.instantText, isTask && entry.done && styles.blockTitleDone]} numberOfLines={2}>
-                  {timeLabel}  {entry.title}
-                </Text>
-              </TouchableOpacity>
-            );
-          }
-
-          const blockHeight = Math.max(MIN_BLOCK_HEIGHT, rawHeight - BLOCK_GAP);
-          // A rail's header grows to the lines its title needs, as far as the next entry
-          // (`railHeaderRoomMinutes`), so it never lands on another event.
-          const railRoom = isRail ? (railHeaderRoomMinutes(entries, entry) / 60) * HOUR_HEIGHT - BLOCK_GAP : 0;
-          const railLines = Math.max(1, Math.floor((railRoom - 2 * BLOCK_PADDING_Y) / lineHeight.xs));
-          const shortBlock = isRail ? railLines <= 1 : rawHeight <= MIN_BLOCK_HEIGHT * 1.6;
-          const baseTitleLines = isRail ? railLines : shortBlock ? 1 : 2;
-          // The full pill has a row of its own at the foot, which the address can't use.
-          const blockWidth = trackWidth > 0 ? laneBox(entry, trackWidth, RAIL_STEP).width : Infinity;
-          const badgeLayout = entry.calendarCount > 1 && !isRail
-            ? mergedBadgeLabel(entry.calendarCount, blockHeight, blockWidth).layout
-            : 'none';
-          const badgeRow = badgeLayout === 'row' ? MERGED_BADGE_ROW_HEIGHT : 0;
-          // A short event with free time under it lets a long title run on into a striped
-          // tail below the block. Only when nothing else shares its lane's stretch of the day.
-          const tailLimit = !isTask && !isRail && shortBlock && entry.calendarCount === 1 && !beingDragged
-            && Number.isFinite(blockWidth)
-            ? tailLimitMinutes(entries, entryIndex, dayLengthMinutes(dayStart))
-            : null;
-          const blockFoot = top + blockHeight;
-          const tailRoom = tailLimit === null ? 0 : offsetFor(tailLimit) - BLOCK_GAP - blockFoot;
-          const measureKey = `${entry.key}|${Math.round(blockWidth)}|${entry.title}`;
-          const measuredLines = tailRoom >= MIN_TAIL_HEIGHT ? titleLineCounts[measureKey] : undefined;
-          const tail = measuredLines === undefined ? 0 : tailHeightFor({
-            lines: measuredLines, blockHeight, room: tailRoom, lineHeight: lineHeight.xs, padding: 2 * BLOCK_PADDING_Y,
-          });
-          const titleLines = tail > 0
-            ? Math.max(1, Math.min(measuredLines ?? 1, Math.floor((blockHeight + tail - 2 * BLOCK_PADDING_Y) / lineHeight.xs)))
-            : baseTitleLines;
-          return (
-            <React.Fragment key={entry.key}>
-            {tail > 0 && (
-              <EventTail
-                color={color ?? colors.textSecondary}
-                top={blockFoot}
-                left={position.left}
-                width={position.width}
-                height={tail}
-                onPress={press}
-              />
-            )}
-            <TouchableOpacity
-              key={entry.key}
-              style={[
-                styles.entry,
-                styles.block,
-                // The title runs past the foot of the block into the tail under it.
-                tail > 0 && styles.blockSpill,
-                isTask ? [styles.blockTask, entry.done && styles.blockTaskDone, showBox && styles.blockTaskBoxed] : styles.blockEvent,
-                tint !== null && { backgroundColor: tint },
-                isRail && [styles.railHeader, !isTask && { borderLeftColor: blockTint(railBase, colors, RAIL_ALPHA) ?? railBase }],
-                { ...position, ...(isRail ? { minHeight: blockHeight, maxHeight: Math.max(blockHeight, railRoom) } : { height: blockHeight }) },
-                beingDragged && styles.blockLifted,
-              ]}
-              activeOpacity={interaction.activeOpacity}
-              disabled={!pressable && !movable}
-              onPress={press}
-              onLayout={isRail ? e => noteRailHeader(entry.key, e.nativeEvent.layout.height) : undefined}
-              onLongPress={movable
-                ? () => beginDrag('move', entry.eventId, { start: entry.startMinutes, end: entry.endMinutes })
-                : !isTask && !entry.instant && entry.eventId && onHoldLockedEvent
-                  ? () => onHoldLockedEvent(entry.eventId!)
-                  : undefined}
-              delayLongPress={interaction.delayLongPress}
-              accessibilityRole={pressable ? 'button' : undefined}
-              accessibilityLabel={isRail
-                ? `${entry.title}, ${timeLabel} to ${formatTimeOfDay(new Date(dayStart.getTime() + entry.endMinutes * 60000), use24Hour)}`
-                : `${entry.title}, ${timeLabel}${isTask ? (entry.done ? ', task, done' : ', task') : ''}${entry.calendarCount > 1 ? `, on ${entry.calendarCount} calendars` : ''}`}
-              accessibilityHint={movable ? 'Touch and hold, then drag, to move it.' : undefined}
-            >
-              {tailRoom >= MIN_TAIL_HEIGHT && measuredLines === undefined && (
-                // Off screen and at the block's width, so its line count is the title's without a tail.
-                <Text
-                  pointerEvents="none"
-                  accessibilityElementsHidden
-                  importantForAccessibility="no"
-                  style={[styles.blockTitle, styles.titleMeasure]}
-                  onTextLayout={e => {
-                    const lines = e.nativeEvent.lines.length;
-                    setTitleLineCounts(prev => (prev[measureKey] === lines ? prev : { ...prev, [measureKey]: lines }));
-                  }}
-                >
-                  {entry.title}
-                </Text>
-              )}
-              {showBox ? (
-                // The box sits on the title's first line: centred on the one
-                // line of a short block, and level with the first of several
-                // in a tall one.
-                <View style={[styles.blockRow, shortBlock && styles.blockRowCentered]}>
-                  <TimelineTaskBox
-                    done={entry.done}
-                    size={TASK_BOX}
-                    title={entry.title}
-                    onToggle={() => onToggleTask(entry.taskId!)}
-                    style={!shortBlock ? styles.blockBoxFirstLine : undefined}
-                  />
-                  <View style={styles.blockRowText}>
-              <Text
-                style={[
-                  styles.blockTitle,
-                  isTask ? styles.blockTitleTask : styles.blockTitleEvent,
-                  tint !== null && styles.blockTitleTask,
-                  isTask && entry.done && styles.blockTitleDone,
-                  badgeLayout === 'corner' && { paddingRight: MERGED_BADGE_COMPACT_GUTTER },
-                ]}
-                numberOfLines={titleLines}
-              >
-                {entry.title}
-              </Text>
-              {!isRail && rawHeight > MIN_BLOCK_HEIGHT * 1.6 && (
-                <Text style={styles.blockTime} numberOfLines={1}>{timeLabel}</Text>
-              )}
-              {/* The address, once the title, time and a line of it all fit. */}
-              {!isRail && entry.location !== null && rawHeight - badgeRow >= LOCATION_MIN_HEIGHT && (
-                <Text
-                  style={styles.blockLocation}
-                  numberOfLines={Math.min(MAX_LOCATION_LINES, Math.floor((rawHeight - badgeRow - LOCATION_MIN_HEIGHT) / lineHeight.xs) + 1)}
-                >
-                  {entry.location}
-                </Text>
-              )}
-                  </View>
-                </View>
-              ) : (
-                <>
-              <Text
-                style={[
-                  styles.blockTitle,
-                  isTask ? styles.blockTitleTask : styles.blockTitleEvent,
-                  tint !== null && styles.blockTitleTask,
-                  isTask && entry.done && styles.blockTitleDone,
-                  badgeLayout === 'corner' && { paddingRight: MERGED_BADGE_COMPACT_GUTTER },
-                  // Without a height of its own the title is measured at most as tall as the block's inside, and iOS cuts it to the lines that fit.
-                  tail > 0 && { height: titleLines * lineHeight.xs },
-                ]}
-                numberOfLines={titleLines}
-              >
-                {entry.title}
-              </Text>
-              {!isRail && rawHeight > MIN_BLOCK_HEIGHT * 1.6 && (
-                <Text style={styles.blockTime} numberOfLines={1}>{timeLabel}</Text>
-              )}
-              {/* The address, once the title, time and a line of it all fit. */}
-              {!isRail && entry.location !== null && rawHeight - badgeRow >= LOCATION_MIN_HEIGHT && (
-                <Text
-                  style={styles.blockLocation}
-                  numberOfLines={Math.min(MAX_LOCATION_LINES, Math.floor((rawHeight - badgeRow - LOCATION_MIN_HEIGHT) / lineHeight.xs) + 1)}
-                >
-                  {entry.location}
-                </Text>
-              )}
-                </>
-              )}
-              {entry.calendarCount > 1 && !isRail && (
-                <MergedCalendarsBadge calendarCount={entry.calendarCount} blockHeight={blockHeight} blockWidth={blockWidth} />
-              )}
-              {/* The grip at the foot of a movable event (undrawn): hold and drag
-                  it to change when the event ends. Its own press target, so a hold
-                  on it stretches rather than moves. */}
-              {movable && !isRail && blockHeight >= MIN_GRIP_BLOCK_HEIGHT && (
-                <Pressable
-                  style={styles.gripArea}
-                  onLongPress={() => beginDrag('resize', entry.eventId, { start: entry.startMinutes, end: entry.endMinutes })}
-                  delayLongPress={interaction.delayLongPress}
-                  hitSlop={6}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Change when ${entry.title} ends`}
-                  accessibilityHint="Touch and hold, then drag."
-                />
-              )}
-            </TouchableOpacity>
-            </React.Fragment>
-          );
-        })}
-
-        {/* The block being made, moved or stretched, where it would land now.
-            Drawn full width over whatever lanes it crosses, with its times,
-            so where it lands is never a guess. */}
-        {drag !== null && (() => {
-          const draggedColor = drag.eventId ? eventColor?.(drag.eventId) : undefined;
-          const draggedTint = blockTint(draggedColor, colors);
-          // No gap taken off: the block being placed fills its slot exactly, so its edges can be lined up with the grid.
-          const height = Math.max(MIN_BLOCK_HEIGHT, ((drag.range.end - drag.range.start) / 60) * HOUR_HEIGHT);
-          return (
-            <View
-              pointerEvents="none"
-              accessibilityElementsHidden
-              importantForAccessibility="no"
-              style={[
-                drag.kind === 'create' ? styles.placeholder : [styles.block, styles.blockEvent, styles.ghost],
-                drag.kind !== 'create' && draggedTint !== null && { backgroundColor: draggedTint },
-                { top: offsetFor(drag.range.start), height },
-                styles.dragSquare,
-                { left: railInsetFor(entries.filter(e => e.eventId === null || e.eventId !== drag.eventId), drag.range.start, drag.range.end) * RAIL_STEP },
-              ]}
-            >
-              <Text style={drag.kind === 'create' ? styles.placeholderTime : styles.ghostTime} numberOfLines={1}>
-                {clock(drag.range.start)} – {clock(drag.range.end)}
-              </Text>
-            </View>
-          );
-        })()}
-        </View>
-
-        {/* After the entries so it draws over them: a now line hidden behind a
-            block is the one line on the axis you always want to find. */}
-        {nowMinutes !== null && nowMinutes >= firstMinute && nowMinutes <= lastMinute && (
-          <View
-            style={[styles.nowLine, { top: offsetFor(nowMinutes) }]}
-            accessibilityElementsHidden
-            importantForAccessibility="no"
-            pointerEvents="none"
-          >
-            <View style={styles.nowDot} />
-            <View style={styles.nowRule} />
-          </View>
-        )}
+        );
+      })()}
       </View>
+
+      {/* After the entries so it draws over them: a now line hidden behind a
+          block is the one line on the axis you always want to find. */}
+      {nowMinutes !== null && nowMinutes >= firstMinute && nowMinutes <= lastMinute && (
+        <View
+          style={[styles.nowLine, { top: offsetFor(nowMinutes) }]}
+          accessibilityElementsHidden
+          importantForAccessibility="no"
+          pointerEvents="none"
+        >
+          <View style={styles.nowDot} />
+          <View style={styles.nowRule} />
+        </View>
+      )}
     </View>
   );
-});
+}));
 
 const makeStyles = (colors: Colors) => StyleSheet.create({
   band: {
@@ -838,8 +886,8 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   // The off-screen copy of a title that is measured for its line count, laid out at the block's text width.
   titleMeasure: {
     position: 'absolute',
-    left: spacing.xsm,
-    right: spacing.xs,
+    left: BLOCK_PADDING_LEFT,
+    right: BLOCK_PADDING_RIGHT,
     top: BLOCK_PADDING_Y,
     opacity: 0,
   },
