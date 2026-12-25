@@ -288,7 +288,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/gymLocation.ts` — defaultGymId, applyLocationGym
 - `src/utils/gyms.ts` — GYM_DEFAULT_RADIUS_M, GYM_MIN_RADIUS_M, GYM_MAX_RADIUS_M, GYM_RADIUS_STEP_M, gymExerciseId, equipmentAvailable, unavailableExerciseIds, RoutineFit, routineFit, describeRoutineFit, +13 more
 - `src/utils/haptics.ts` — haptics
-- `src/utils/headerTitle.ts` — TITLE_SIZES, TITLE_TRACKING, titleWidthEm, titleSize, PAGE_TITLE_SIZES, PAGE_TITLE_LONG, pageTitleSize
+- `src/utils/headerTitle.ts` — TITLE_SIZES, TITLE_LINE, TITLE_ROW_HEIGHT, TITLE_TRACKING, titleWidthEm, titleSize, PAGE_TITLE_SIZES, PAGE_TITLE_LONG, pageTitleSize
 - `src/utils/healthBloodPressureSync.ts` — BloodPressureWriteResult, logBloodPressureToHealth, PulseWriteResult, logPulseToHealth
 - `src/utils/healthBridge.ts` — HealthBridge, healthBridge, isHealthSupported, openHealthApp
 - `src/utils/healthCompletionSync.ts` — logTaskHealthValue, unlogTaskNutrientFromFoodLog
@@ -966,6 +966,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/hooks/useAskClaudeReady.ts` — useAskClaudeReady
 - `src/hooks/useBottomBarHeight.ts` — useBottomBarHeight
 - `src/hooks/useBulkBarEntrance.ts` — useBulkBarEntrance
+- `src/hooks/useBusy.ts` — useBusy
 - `src/hooks/useCalendarFabDrag.ts` — useCalendarFabDrag
 - `src/hooks/useCardPage.ts` — useCardPage
 - `src/hooks/useClipboardImage.ts` — useClipboardImage
@@ -1031,6 +1032,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/hooks/useProjectActions.ts` — useProjectActions
 - `src/hooks/usePullToSearch.tsx` — usePullToSearch
 - `src/hooks/useReachOutPrompt.ts` — useReachOutPrompt
+- `src/hooks/useReadOnFocus.ts` — useReadOnFocus
 - `src/hooks/useRecipeComponentImports.ts` — useRecipeComponentImports
 - `src/hooks/useRecipeImportSource.ts` — ResolvedRecipeSource, alertPhotoAccessDenied, useRecipeImportSource
 - `src/hooks/useRecipeTimer.ts` — RecipeTimerBinding, useRecipeTimer

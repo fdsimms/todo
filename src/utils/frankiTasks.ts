@@ -9,7 +9,7 @@ import { logicalDayStart } from './clockTime';
  * collection). Its reviews task works one of two ways (`frankiReviewMode`):
  * "Franki: 42 cards left" once a day, ready once every card due today is done,
  * new cards included; or "Franki: 30 reviews" in waves, whenever that many
- * come due. Beside it, "Read & Listen: Thai", a task for each language chosen
+ * come due. Beside it, "Read in Thai", a task for each language chosen
  * for the day (below) while none was read today, and "Franki: 12 of 20 min" once a day while
  * a study-time goal is set. See the `franki` section of
  * `docs/arch/generated-tasks.md`.
@@ -362,7 +362,7 @@ export function frankiReviewTitle(count: number): string {
 }
 
 export function frankiReadTitle(readListen: Pick<FrankiReadListen, 'name'> | null): string {
-  return readListen?.name ? `Read & Listen: ${readListen.name}` : 'Read & Listen';
+  return readListen?.name ? `Read in ${readListen.name}` : 'Read in Franki';
 }
 
 export function frankiDailyTitle(left: number): string {

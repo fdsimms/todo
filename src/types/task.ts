@@ -763,7 +763,7 @@ export type GeneratedKind =
   // stays deleted through the shared deletion record (blocksOnDeleted).
   | 'symptomWatch'
   // "Franki: 30 reviews" when the person's flashcards have that many cards due,
-  // and "Read & Listen: Thai" a day at a time, for each language chosen, while a text is waiting — see
+  // and "Read in Thai" a day at a time, for each language chosen, while a text is waiting — see
   // src/utils/frankiTasks.ts. Fed by a fetch of their own Franki server
   // (src/services/franki.ts). Sourced by the wave (`reviews:<hour>`) or the day
   // (`read:<day>:<language>`), with no source row; deleting one writes nothing.

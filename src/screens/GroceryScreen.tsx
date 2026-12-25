@@ -19,7 +19,6 @@ import { useShallow } from 'zustand/react/shallow';
 import { ActionMenu, type ActionMenuAction } from '../components/ActionMenu';
 import { HeaderFact, ScreenHeader, type ScreenHeaderAction } from '../components/ScreenHeader';
 import { PIN_ICON } from '../components/PinIcon';
-import { GroceryGroupMenu } from '../components/GroceryGroupMenu';
 import type { CardAnchor } from '../components/CardSheet';
 import { HubPills } from '../components/HubPills';
 import { ScreenSettingsSheet } from '../components/ScreenSettingsSheet';
@@ -104,7 +103,7 @@ import { generateId } from '../utils/id';
 import { confirmDelete } from '../utils/confirmDelete';
 import { animateLayout } from '../utils/layoutAnimation';
 import { groceriesLinkUrl, groceriesUrlShop, isGroceriesUrl } from '../utils/deepLinks';
-import type { GroceryItem, ItemProduct, Recipe, Shop } from '../types';
+import type { GroceryItem, ItemProduct, Recipe, Shop, GroceryGroupBy } from '../types';
 import { describeProduct, preferredProductOf } from '../utils/groceryProduct';
 import { entryFor, itemsOnList, listNameFor, isAwayList, HOME_LIST_NAME } from '../utils/groceryLists';
 import { shareContent } from '../utils/shareContent';
@@ -202,6 +201,12 @@ function AddGroceryFabWithDropLabel({
   });
   return <FabMenu {...props} dragLabel={label} />;
 }
+
+const GROUP_BY_OPTIONS: { value: GroceryGroupBy; label: string }[] = [
+  { value: 'aisle', label: 'Aisle' },
+  { value: 'recipe', label: 'Recipe' },
+  { value: 'store', label: 'Store' },
+];
 
 export function GroceryScreen() {
   const insets = useSafeAreaInsets();
@@ -327,8 +332,6 @@ export function GroceryScreen() {
   // The header's "…": sending the list somewhere, and this screen's settings.
   const [moreOpen, setMoreOpen] = useState(false);
   const [moreAnchor, setMoreAnchor] = useState<CardAnchor | null>(null);
-  const [groupMenuOpen, setGroupMenuOpen] = useState(false);
-  const [groupMenuAnchor, setGroupMenuAnchor] = useState<CardAnchor | null>(null);
   const [tidyOpen, setTidyOpen] = useState(false);
   const [finishOpen, setFinishOpen] = useState(false);
   const [listSheetOpen, setListSheetOpen] = useState(false);
@@ -1558,9 +1561,6 @@ export function GroceryScreen() {
     // it lives at the foot of the list instead, which is where you look when
     // you're done rather than mid-shop.
     const list: ScreenHeaderAction[] = [];
-    // How the list is grouped. Hidden on an empty list, where there is nothing
-    // to group, and lit while it isn't the default so a changed lens shows
-    // without opening the menu.
     if (listCount > 0) {
       list.push({
         icon: PIN_ICON,
@@ -1574,23 +1574,7 @@ export function GroceryScreen() {
           ? `Showing ${pinnedIds.size} pinned. Show the whole list`
           : pinnedIds.size > 0 ? `Show only the ${pinnedIds.size} pinned` : 'Pin items to show only them',
       });
-      list.push({
-        icon: 'layers-outline',
-        onPress: (e: GestureResponderEvent) => {
-          setGroupMenuAnchor({ x: e.nativeEvent.pageX, y: e.nativeEvent.pageY });
-          setGroupMenuOpen(true);
-        },
-        active: lens !== 'aisle',
-        disabled: selectionMode,
-        accessibilityLabel: `Group the list. Now grouped by ${lens}`,
-      });
     }
-    list.push({
-      icon: 'basket-outline',
-      onPress: () => setCatalogOpen(true),
-      disabled: selectionMode,
-      accessibilityLabel: 'Browse your grocery catalog',
-    });
     // Finishing the shop is deliberately not here. It used to be an icon in
     // this row, badged with the cart count, and it's the one action every shop
     // ends in — a small target behind a non-obvious glyph is the wrong home
@@ -1598,7 +1582,7 @@ export function GroceryScreen() {
     // `ActiveTripBanner` during a trip, `StartTripPrompt` when rows have been
     // ticked without one. Both put it where the cart count already is.
     return list;
-  }, [selectionMode, listCount, lens, filterOn, pinnedOnly, pinnedIds, colors.orangeFill]);
+  }, [selectionMode, listCount, filterOn, pinnedOnly, pinnedIds, colors.orangeFill]);
 
   // Bottom-up: "Add an item" ends up closest to the button. The recipe entry
   // no longer needs a key by itself — a saved recipe imports nothing over the
@@ -1839,15 +1823,7 @@ export function GroceryScreen() {
         // place on screen that answers "which list am I adding to".
         title={activeListName}
         onTitlePress={() => { haptics.tap(); setListSheetOpen(true); }}
-        // List names are the user's own ("Thanksgiving"), and five buttons
-        // beside the title left it about 140pt.
-        actionsBelow
         titleAccessibilityLabel={`${activeListName}. Switch shopping list`}
-        // Two lines beside the buttons, whatever is in them, so an away list's
-        // header is no taller than home's and the tabs under it stay put. What
-        // being on one *means* is said where there's room to say it: the
-        // switcher's hint, and the finish sheet's intro at the moment it
-        // actually matters.
         overline={away ? 'Away list' : listCount > 0 ? `${remaining} left` : undefined}
         overlineExtra={
           <>
@@ -1876,7 +1852,7 @@ export function GroceryScreen() {
       {/* Starting a shop is the first decision on the screen. The card stays
           put rather than scrolling with the rows, which also keeps the Finish
           button (which it grows once something is ticked) from being scrolled
-          out of reach. How the list is grouped is the header's layers button. */}
+          out of reach. How the list is grouped is under the header's … button. */}
       {startCard}
       {/* A sibling of the list, not its header: the one thing on screen saying
           why rows have started naming other stores has to still be there when
@@ -2067,6 +2043,25 @@ export function GroceryScreen() {
         visible={moreOpen}
         title={activeListName}
         actions={[
+          // Nothing to group on an empty list.
+          ...(listCount > 0 ? [{
+            key: 'group',
+            label: 'Group by',
+            icon: 'layers-outline',
+            choices: GROUP_BY_OPTIONS.map(option => {
+              // An away list stays grouped by aisle, so Store is shown but can't be picked.
+              const disabled = option.value === 'store' && away;
+              return {
+                key: option.value,
+                label: option.label,
+                detail: disabled ? 'Not on an away list' : undefined,
+                disabled,
+                checked: lens === option.value,
+                onPress: () => setGroceryGroupBy(option.value),
+              };
+            }),
+          }] as ActionMenuAction[] : []),
+          { key: 'catalog', label: 'Grocery catalog', icon: 'basket-outline', onPress: () => setCatalogOpen(true) },
           ...(hasRowsToSend ? [
             { key: 'copy', label: 'Copy the list as text', icon: 'copy-outline', onPress: () => copy(buildCopyText()) },
             { key: 'share', label: 'Share the list', icon: 'share-outline', onPress: handleShare },
@@ -2076,16 +2071,6 @@ export function GroceryScreen() {
         anchor={moreAnchor}
         onClose={() => setMoreOpen(false)}
       />
-      <LazySheet open={groupMenuOpen}>
-        <GroceryGroupMenu
-          visible={groupMenuOpen}
-          onClose={() => setGroupMenuOpen(false)}
-          value={lens}
-          onChange={setGroceryGroupBy}
-          storeDisabled={away}
-          anchor={groupMenuAnchor}
-        />
-      </LazySheet>
       <LazySheet open={aislesOpen}>
         <GroceryAislesSheet visible={aislesOpen} onClose={() => setAislesOpen(false)} />
       </LazySheet>
