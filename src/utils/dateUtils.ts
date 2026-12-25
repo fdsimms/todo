@@ -282,6 +282,22 @@ export function getEffectiveTaskDate(
   return task.deferUntil ?? task.dueDate;
 }
 
+/**
+ * The moment an occurrence closed after its day is stamped with: noon on the
+ * day the task reads as being on. Null for a task with no date.
+ *
+ * Not the raw `dueDate`, for two reasons. A pushed task keeps the `dueDate` it
+ * was pushed from, and a date stored at midnight reads as the day before under
+ * a later `dayResetTime` once it is treated as a moment (`getDayStart`).
+ */
+export function occurrenceMoment(
+  task: Pick<Task, 'dueDate' | 'deferUntil'>,
+  dayResetTime?: string,
+): string | null {
+  const iso = getEffectiveTaskDate(task, dayResetTime);
+  return iso ? atNoonOfDay(new Date(iso), dayResetTime).toISOString() : null;
+}
+
 /** formatScheduledDate applied to getEffectiveTaskDate — the label for a task's own date. */
 export function formatTaskDate(
   task: Pick<Task, 'dueDate' | 'deferUntil'>,

@@ -20,7 +20,7 @@ import { BUTTON_LABEL } from '../copy/shared';
 import { HoverTouchable } from './HoverTouchable';
 import { taskById } from '../utils/taskRows';
 import { skipLandsOn } from '../utils/taskSkip';
-import { formatScheduledDate } from '../utils/dateUtils';
+import { formatScheduledDate, occurrenceMoment } from '../utils/dateUtils';
 import { useSettingsStore } from '../store/useSettingsStore';
 
 interface Props {
@@ -81,7 +81,8 @@ const ANSWER_DISPLAY: Record<AnswerKind, { label: string; icon: React.ComponentP
  * done the moment this sheet was answered, and streaks land the same way
  * completing it on time would have. Someone else did it backdates the same way
  * and closes the occurrence with no coins and the streak untouched. Skip moves
- * to the next date with nothing recorded, and Missed hands it to markMissed.
+ * to the next date with nothing recorded, and Missed hands it to markMissed,
+ * which stamps the miss on that same day (missedMoment in taskCompletion.ts).
  * These are the same four ways the row's checkbox hold menu closes a repeating
  * task (CompletionOptionsMenu), so a task is never offered fewer here. Leave it
  * is the fifth and touches nothing: the task stays as it is and moves to the
@@ -171,17 +172,21 @@ export function MorningCheckInSheet({ visible, onClose, tasks }: Props) {
   const answerTint = (kind: AnswerKind) =>
     kind === 'yes' ? colors.doneMark : kind === 'missed' ? colors.red : colors.accent;
 
+  // The day being asked about, which is the day every answer is recorded on.
+  const ownDay = (task: Task) =>
+    occurrenceMoment(task, useSettingsStore.getState().dayResetTime) ?? undefined;
+
   const answerYes = (task: Task) => {
     haptics.success();
     animateLayout();
-    const coins = withCoins(task, () => completeTask(task.id, { completedAt: task.dueDate ?? undefined }));
+    const coins = withCoins(task, () => completeTask(task.id, { completedAt: ownDay(task) }));
     record(task, 'yes', coins);
   };
 
   const answerSomeoneElse = (task: Task) => {
     haptics.impactMedium();
     animateLayout();
-    completeTask(task.id, { byOther: true, completedAt: task.dueDate ?? undefined });
+    completeTask(task.id, { byOther: true, completedAt: ownDay(task) });
     record(task, 'someoneElse');
   };
 

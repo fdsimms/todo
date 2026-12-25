@@ -47,6 +47,7 @@ import {
   getDeadlineFromMonthDay,
   getReminderOffsetDate,
   getTaskDayStart,
+  occurrenceMoment,
 } from './dateUtils';
 import { carryClockTime } from './clockTime';
 import { inheritedOccurrence } from './rotation';
@@ -230,6 +231,24 @@ export function completionRefusal(task: Task, options?: CompletionOptions): stri
 }
 
 /**
+ * When a miss happened: on the occurrence's own day once that day is over, else
+ * now. "I missed yesterday's" answered this morning is about yesterday. Stamped
+ * with the tap, it read as today's, and `groupRoster` then showed it in place of
+ * the occurrence really due today, which it had just spawned.
+ *
+ * Only for a task that comes round on a day of its own. A one-off is missed when
+ * the person gives up on it, a target stands for its whole period, and an hours
+ * repeat has no day.
+ */
+function missedMoment(task: Task, now: Date, dayResetTime: string): Date {
+  const hasOwnDay = task.recurrenceType === 'none'
+    ? task.generatedKind === 'mealSlot'
+    : task.recurrenceType !== 'hours' && !isQuotaTask(task);
+  const own = hasOwnDay ? occurrenceMoment(task, dayResetTime) : null;
+  return own && getDayStart(new Date(own), dayResetTime) < getDayStart(now, dayResetTime) ? new Date(own) : now;
+}
+
+/**
  * Build every row a completion produces, writing none of them.
  *
  * Returns null when `completionRefusal` would refuse it, so a caller that has
@@ -254,7 +273,10 @@ export function buildCompletion(
   // streak's getCurrentDayStart() calls) stays keyed to the real moment; only
   // the completed row's own timestamps move, plus the date a
   // repeat-after-completion successor is measured from (see getNextDueDate).
-  const completedAt = options?.completedAt ? new Date(options.completedAt) : now;
+  // A miss places itself (see missedMoment), so no caller has to.
+  const completedAt = options?.completedAt
+    ? new Date(options.completedAt)
+    : missed ? missedMoment(task, now, dayResetTime) : now;
   // A backdated completion counts on the day it belongs to, for the streak too:
   // keyed to the real moment, "yes, I did it last night" answered the next
   // morning found a two-day gap and reset a streak the answer was meant to

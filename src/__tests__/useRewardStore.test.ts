@@ -120,6 +120,12 @@ describe('announcing a change', () => {
     expect(state().lastChange).toBeNull();
   });
 
+  it('announces a miss dated to an earlier day when it was marked just now', () => {
+    state().recordMiss('t2', 3, 'Run', AT, new Date().toISOString());
+    expect(state().lastChange).toMatchObject({ kind: 'loss', amount: 3 });
+    expect(state().entries[0].at).toBe(AT);
+  });
+
   it('does not announce a claim', () => {
     state().recordEarn('t1', 12, 'Run', AT);
     const r = state().addReward('Episode', 10)!;
