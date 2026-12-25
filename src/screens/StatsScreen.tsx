@@ -512,6 +512,7 @@ export function StatsScreen() {
   // a blurred tab stays mounted for the life of the session, so a window
   // computed at mount would still end on the day the app was opened.
   const foodEntries = useFoodLogStore(s => s.windowEntries);
+  const unloggedDays = useFoodLogStore(s => s.unloggedDays);
   const groceryItems = useGroceryStore(s => s.items);
   const itemProducts = useGroceryStore(s => s.itemProducts);
   const itemSubs = useGroceryStore(s => s.itemSubs);
@@ -572,14 +573,15 @@ export function StatsScreen() {
     if (!kitchenEnabled || !cookWindow) return null;
     const span = lastDaysOf(cookWindow, eatingDays);
     return {
-      counts: nutritionCounts(foodEntries, span),
-      averages: nutrientAverages(foodEntries, span),
+      counts: nutritionCounts(foodEntries, unloggedDays, span),
+      averages: nutrientAverages(foodEntries, unloggedDays, span),
       // Only for a target marked Stay under; see daysWithinLimits.
       limitDays: new Map(
-        daysWithinLimits(foodEntries, span, nutritionTargets, nutritionLimits).map(row => [row.key, row]),
+        daysWithinLimits(foodEntries, unloggedDays, span, nutritionTargets, nutritionLimits).map(row => [row.key, row]),
       ),
       produce: produceAverage(
         foodEntries,
+        unloggedDays,
         span,
         recipeProduceResolver(recipes, groceryItems, itemProducts, standingSwapMap(itemSubs, groceryItems)),
       ),
@@ -593,7 +595,7 @@ export function StatsScreen() {
         recipes: new Map(recipes.map(recipe => [recipe.id, recipe.name])),
       }),
     };
-  }, [kitchenEnabled, foodEntries, cookWindow, eatingDays, groceryItems, itemProducts, itemSubs, recipes, nutritionTargets, nutritionLimits]);
+  }, [kitchenEnabled, foodEntries, unloggedDays, cookWindow, eatingDays, groceryItems, itemProducts, itemSubs, recipes, nutritionTargets, nutritionLimits]);
   // Which nutrient the by-day chart draws. A choice the span can't honor (no
   // day in a week stated it) falls back to the first nutrient with an average
   // rather than an empty chart.
@@ -603,9 +605,9 @@ export function StatsScreen() {
     : eating?.averages[0]?.key ?? null;
   const nutrientChartDays = useMemo(
     () => (chartKey && cookWindow
-      ? nutrientDailySeries(foodEntries, lastDaysOf(cookWindow, eatingDays), chartKey)
+      ? nutrientDailySeries(foodEntries, unloggedDays, lastDaysOf(cookWindow, eatingDays), chartKey)
       : []),
-    [chartKey, foodEntries, cookWindow, eatingDays],
+    [chartKey, foodEntries, unloggedDays, cookWindow, eatingDays],
   );
   const chartOptions = useMemo<PillGroupOption[]>(
     () => (eating?.averages ?? []).map(row => ({
@@ -619,8 +621,8 @@ export function StatsScreen() {
   // Asked of the whole month whichever span is showing, so a week with nothing
   // logged in it keeps the section, and with it the control that switches back.
   const hasEating = useMemo(
-    () => hasNutritionData(kitchenEnabled && cookWindow ? nutritionCounts(foodEntries, cookWindow) : null),
-    [kitchenEnabled, foodEntries, cookWindow],
+    () => hasNutritionData(kitchenEnabled && cookWindow ? nutritionCounts(foodEntries, unloggedDays, cookWindow) : null),
+    [kitchenEnabled, foodEntries, unloggedDays, cookWindow],
   );
 
   // ==== which sections show, and their stagger order ====

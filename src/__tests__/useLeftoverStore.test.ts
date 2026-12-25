@@ -32,6 +32,8 @@ jest.mock('../db/database', () => ({
   dbGetFoodLogEntries: jest.fn().mockReturnValue([]),
   dbGetFoodLogEntry: jest.fn().mockReturnValue(null),
   dbCountFoodLogEntries: jest.fn().mockReturnValue(0),
+  dbGetUnloggedDays: jest.fn(() => []),
+  dbSetDayUnlogged: jest.fn(),
   dbInsertFoodLogEntry: jest.fn(),
   dbUpdateFoodLogEntry: jest.fn(),
   dbDeleteFoodLogEntry: jest.fn(),

@@ -9,6 +9,8 @@ import {
   dbCountFoodLogEntries,
   dbDeleteFoodLogEntry,
   dbGetFoodLogEntries,
+  dbGetUnloggedDays,
+  dbSetDayUnlogged,
   dbGetFoodLogEntry,
   dbGetFoodLogEntriesForTask,
   dbGetPendingHealthFoodEntries,
@@ -276,10 +278,17 @@ interface FoodLogStore extends UndoHistoryActions {
    * on any day nobody had logged yet. See `screenShown`.
    */
   totalCount: number;
+  /**
+   * Days marked as not fully logged, every one of them rather than a window:
+   * there are few, and each screen's statistics leave them out.
+   */
+  unloggedDays: ReadonlySet<string>;
   initialized: boolean;
   /** `reload` (after a sync) re-reads the days already loaded; see `StoreLoadOptions`. */
   initialize: (opts?: StoreLoadOptions) => void;
   /** Replaces `entries` with the inclusive run of logical days between the keys. */
+  /** Marks a day as not fully logged, or counts it again. */
+  setDayUnlogged: (dayKey: string, unlogged: boolean) => void;
   loadRange: (startKey: string, endKey: string) => void;
   /**
    * Every entry on or after `fromKey` (every entry at all when null), read
@@ -817,6 +826,7 @@ export const useFoodLogStore = create<FoodLogStore>((set, get, api) => withBatch
   insightStart: null,
   insightEnd: null,
   totalCount: 0,
+  unloggedDays: new Set(),
   initialized: false,
   pendingMealLog: null,
   justLogged: null,
@@ -852,8 +862,14 @@ export const useFoodLogStore = create<FoodLogStore>((set, get, api) => withBatch
         ? { insightEntries: dbGetFoodLogEntries(held.insightStart, held.insightEnd) }
         : {}),
       totalCount: dbCountFoodLogEntries(),
+      unloggedDays: new Set(dbGetUnloggedDays()),
       initialized: true,
     }));
+  },
+
+  setDayUnlogged(dayKey, unlogged) {
+    dbSetDayUnlogged(dayKey, unlogged);
+    set({ unloggedDays: new Set(dbGetUnloggedDays()) });
   },
 
   loadRange(startKey, endKey) {

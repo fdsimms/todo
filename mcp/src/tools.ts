@@ -955,6 +955,8 @@ export interface FoodLogResult {
    */
   filteredBy?: { query: string; matched: number; inRange: number };
   entries: SerializedFoodEntry[];
+  /** Days in the range the person marked as not fully logged. Absent when none. */
+  notFullyLogged?: string[];
   /**
    * Summed nutrients over the range, and how many entries stated each one.
    * A nutrient nobody logged is absent rather than zero, which is the whole
@@ -1029,8 +1031,11 @@ function foodLogSummary(replica: Replica, sel: ReturnType<typeof foodLogSelectio
   // Guarded like the entries' amounts below: a stubbed row may carry no panel.
   const mix = processingMix(entries.filter((e: FoodLogEntry) => e.nutrition), { startKey: range.from, endKey: range.to, todayKey: range.to });
 
+  const notFullyLogged = replica.unloggedFoodDays().filter(day => day >= range.from && day <= range.to);
+
   return {
     range,
+    ...(notFullyLogged.length > 0 ? { notFullyLogged } : {}),
     ...(query ? { filteredBy: { query, matched: entries.length, inRange: inRange.length } } : {}),
     totals: {
       total: totals.total as Record<string, number>,

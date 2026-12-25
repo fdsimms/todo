@@ -83,7 +83,7 @@ export const STORE_RELOAD_READS = {
   CheckIn: { tables: ['check_ins'] },
   Reward: { tables: ['coin_entries', 'rewards'] },
   Unlock: { tables: ['reward_unlocks'] },
-  FoodLog: { tables: ['food_logs'] },
+  FoodLog: { tables: ['food_logs', 'food_unlogged_days'] },
   SavedMeals: { tables: ['saved_meals'] },
   PendingEstimate: { tables: ['pending_estimates'] },
   PendingRecipeEstimate: { tables: ['pending_recipe_estimates'] },

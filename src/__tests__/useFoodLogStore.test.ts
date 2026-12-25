@@ -46,6 +46,8 @@ jest.mock('../db/database', () => ({
   dbGetFoodLogEntry: jest.fn((id: string) => mockGetRow(id)),
   dbGetFoodLogEntriesForTask: jest.fn((taskId: string) => mockRows.filter(r => (r as { taskId?: string }).taskId === taskId)),
   dbCountFoodLogEntries: jest.fn(() => 0),
+  dbGetUnloggedDays: jest.fn(() => []),
+  dbSetDayUnlogged: jest.fn(),
   dbGetPendingHealthFoodEntries: jest.fn(() => []),
   dbGetHeldFoodEntries: jest.fn(() => []),
   dbInsertFoodLogEntry: jest.fn((entry: { id: string; dayKey: string }) => { mockRows.push(entry); }),

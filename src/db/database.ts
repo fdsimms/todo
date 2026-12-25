@@ -923,6 +923,12 @@ function runInitDatabase(): void {
     -- total could use — the one thing this table exists to hold. The pointers
     -- beside it are all nullable and all dangle freely: a deleted recipe leaves
     -- an entry that still says what was eaten and still has its numbers.
+    -- Days the person marked as not fully logged. Keyed on the day, so two
+    -- phones marking one day make one row. See utils/nutritionStats.ts.
+    CREATE TABLE IF NOT EXISTS food_unlogged_days (
+      day_key TEXT PRIMARY KEY NOT NULL
+    );
+
     CREATE TABLE IF NOT EXISTS food_logs (
       id TEXT PRIMARY KEY NOT NULL,
       day_key TEXT NOT NULL,
@@ -3315,6 +3321,8 @@ export const BACKUP_TABLES = [
   'fasts',
   // Daily phone use points at nothing; it is read against the mood log above.
   'screen_time_days',
+  // Marked days name no row; they are read against the food log by day.
+  'food_unlogged_days',
   // A rule's day marks name a rule, which restores after them.
   'rule_day_marks',
   // The rules themselves point at nothing (a category or project by name or
@@ -5345,6 +5353,21 @@ export function dbPruneQuotaChanges(finishedBefore: string): void {
     `DELETE FROM quota_changes WHERE task_id NOT IN (SELECT id FROM tasks)
        OR task_id IN (SELECT id FROM tasks WHERE completed = 1 AND completed_at IS NOT NULL AND completed_at < ?)`,
     [finishedBefore]
+  );
+}
+
+/** The days marked as not fully logged, which food statistics leave out. */
+export function dbGetUnloggedDays(): string[] {
+  return db.getAllSync<{ day_key: string }>('SELECT day_key FROM food_unlogged_days ORDER BY day_key')
+    .map(row => row.day_key);
+}
+
+export function dbSetDayUnlogged(dayKey: string, unlogged: boolean): void {
+  db.runSync(
+    unlogged
+      ? 'INSERT OR IGNORE INTO food_unlogged_days (day_key) VALUES (?)'
+      : 'DELETE FROM food_unlogged_days WHERE day_key = ?',
+    [dayKey],
   );
 }
 

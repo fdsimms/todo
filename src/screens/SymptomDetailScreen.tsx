@@ -130,6 +130,7 @@ export function SymptomDetailScreen() {
   // readings card is gated on `healthReadEnabled`.
   const kitchenEnabled = useSettingsStore(s => s.kitchenEnabled);
   const foodEntries = useFoodLogStore(s => s.insightEntries);
+  const unloggedDays = useFoodLogStore(s => s.unloggedDays);
   const loadFoodInsightWindow = useFoodLogStore(s => s.loadInsightWindow);
   useFocusEffect(
     useCallback(() => {
@@ -144,8 +145,8 @@ export function SymptomDetailScreen() {
 
   const days = useMemo(() => buildMoodDays(
     logs, tasks, dayResetTime, [], null,
-    kitchenEnabled ? foodDayInputs(foodEntries) : [],
-  ), [logs, tasks, dayResetTime, kitchenEnabled, foodEntries]);
+    kitchenEnabled ? foodDayInputs(foodEntries, unloggedDays) : [],
+  ), [logs, tasks, dayResetTime, kitchenEnabled, foodEntries, unloggedDays]);
 
   // The contrast, with `moodInsights`' own gates rather than a looser read for
   // one symptom: below MIN_PAIRED_DAYS, or with too few days on either side,

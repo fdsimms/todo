@@ -227,6 +227,8 @@ jest.mock('../db/database', () => ({
   // suite is about.
   dbGetFoodLogEntries: jest.fn().mockReturnValue([]),
   dbCountFoodLogEntries: jest.fn().mockReturnValue(0),
+  dbGetUnloggedDays: jest.fn(() => []),
+  dbSetDayUnlogged: jest.fn(),
   dbInsertFoodLogEntry: jest.fn(),
   dbGetFoodLogEntriesForTask: jest.fn().mockReturnValue([]),
   dbUpdateFoodLogEntry: jest.fn(),

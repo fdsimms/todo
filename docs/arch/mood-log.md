@@ -953,6 +953,9 @@ measurement and isn't.
   is an obvious hole, where a half-logged day arrives looking like a small
   number. One constant (`COMPLETE_DAY_SLOTS`) answers for both readers, because
   a day either stands for a day's eating or it doesn't.
+- **A day marked as not fully logged is no row either** (`food_unlogged_days`, the food log's
+  ••• menu). The meal count can't see a skipped dinner after a logged lunch. Every function in
+  `nutritionStats.ts` that decides which days count takes those days as a required argument.
 - **A nutrient only counts for a day every entry stated.** A total covering five
   of seven entries is fine on the day's own card, where tapping a row lists the
   entries behind it. Across days there is nowhere to show that and the

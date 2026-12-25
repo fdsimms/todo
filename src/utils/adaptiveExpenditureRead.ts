@@ -17,7 +17,7 @@ export function readMeasuredExpenditure(weights: readonly WeightPoint[]): Expend
   const from = new Date(getCurrentDayStart());
   from.setDate(from.getDate() - EXPENDITURE_WINDOW_DAYS);
   const entries = useFoodLogStore.getState().entriesSince(dayKeyOf(from));
-  const intake = foodDayInputs(entries).map(day => ({ dayKey: day.dayKey, calorieKcal: day.nutrients.calorieKcal }));
+  const intake = foodDayInputs(entries, useFoodLogStore.getState().unloggedDays).map(day => ({ dayKey: day.dayKey, calorieKcal: day.nutrients.calorieKcal }));
   return measuredExpenditure(intake, weights, todayKey);
 }
 

@@ -289,6 +289,7 @@ const SUMMARY_LABELS: { table: string; one: string; many: string }[] = [
   // backup holding only them read as "no tasks or projects" over a restore
   // that was about to replace a year of food log.
   { table: 'food_logs', one: 'food log entry', many: 'food log entries' },
+  { table: 'food_unlogged_days', one: 'day marked not fully logged', many: 'days marked not fully logged' },
   { table: 'mood_logs', one: 'mood log entry', many: 'mood log entries' },
   { table: 'journal_entries', one: 'journal entry', many: 'journal entries' },
   { table: 'workout_sessions', one: 'workout', many: 'workouts' },

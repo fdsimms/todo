@@ -254,7 +254,7 @@ export function moodInsights(replica: Replica, input: { firstCheckInOnly?: boole
   // The phone reads 90 days of food for this, and the kitchen switch drops the lot.
   const food = settings.kitchenEnabled ? replica.foodLogEntries(replica.shiftDayKey(today, -89), today) : [];
   const days = mi.buildMoodDays(
-    logs, tasks, settings.dayResetTime, [], knownFrom, lib.nutritionStats.foodDayInputs(food), replica.screenTimeDays(),
+    logs, tasks, settings.dayResetTime, [], knownFrom, lib.nutritionStats.foodDayInputs(food, new Set(replica.unloggedFoodDays())), replica.screenTimeDays(),
   );
 
   // Milestones can be read from each day's earliest check-in that has a mood

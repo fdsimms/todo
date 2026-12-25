@@ -3124,7 +3124,7 @@ describe('demo seed — people', () => {
     // than as unused.
     const window = cookingWindow(getLogicalToday(), 30);
     useFoodLogStore.getState().loadWindow(window.startKey, window.endKey);
-    const counts = nutritionCounts(useFoodLogStore.getState().windowEntries, window);
+    const counts = nutritionCounts(useFoodLogStore.getState().windowEntries, new Set(), window);
     expect(counts.daysLogged).toBeGreaterThan(2);
     expect(hasNutritionData(counts)).toBe(true);
   });
@@ -3143,7 +3143,7 @@ describe('demo seed — people', () => {
       '00:00',
       [],
       null,
-      foodDayInputs(useFoodLogStore.getState().insightEntries),
+      foodDayInputs(useFoodLogStore.getState().insightEntries, new Set()),
     );
     expect(foodPairedDays(days).length).toBeGreaterThanOrEqual(MIN_PAIRED_DAYS);
     // Something sayable on both cards, rather than a pair of empty ones.
@@ -3162,7 +3162,7 @@ describe('demo seed — people', () => {
       '00:00',
       [],
       null,
-      foodDayInputs(useFoodLogStore.getState().insightEntries),
+      foodDayInputs(useFoodLogStore.getState().insightEntries, new Set()),
     );
     const rows = symptomFoodContrasts(days, 'headache');
     // Rows are keyed by what a food is (the seeded coffee is the Coffee
@@ -3187,7 +3187,7 @@ describe('demo seed — people', () => {
     useFoodLogStore.getState().loadInsightWindow(window.startKey, window.endKey);
     const entries = useFoodLogStore.getState().insightEntries;
     expect(entries.some(e => e.nutrition.amounts.caffeineMg !== undefined)).toBe(true);
-    const rows = foodDayInputs(entries);
+    const rows = foodDayInputs(entries, new Set());
     expect(rows.length).toBeGreaterThan(0);
     expect(rows.every(r => r.nutrients.caffeineMg === undefined)).toBe(true);
   });
@@ -3198,7 +3198,7 @@ describe('demo seed — people', () => {
     // A seed where every day was complete would hide the distinction.
     const window = cookingWindow(getLogicalToday(), 30);
     useFoodLogStore.getState().loadWindow(window.startKey, window.endKey);
-    const counts = nutritionCounts(useFoodLogStore.getState().windowEntries, window);
+    const counts = nutritionCounts(useFoodLogStore.getState().windowEntries, new Set(), window);
     expect(counts.daysComplete).toBeGreaterThan(0);
     expect(counts.daysComplete < counts.daysLogged).toBe(true);
   });
@@ -3218,6 +3218,10 @@ describe('demo seed — people', () => {
    */
   const seededFood = () => useFoodLogStore.getState().windowEntries.filter(e => !isWaterEntry(e) && !isNutrientOnlyEntry(e));
 
+  it('seeds a day marked as not fully logged', () => {
+    expect(useFoodLogStore.getState().unloggedDays.size).toBe(1);
+  });
+
   it('leaves today out of the seeded food log, so nothing averages a partial day', () => {
     const window = cookingWindow(getLogicalToday(), 30);
     useFoodLogStore.getState().loadWindow(window.startKey, window.endKey);
@@ -3228,7 +3232,7 @@ describe('demo seed — people', () => {
   it('seeds vegetables and fruit, so the servings rows have something to count', () => {
     const window = cookingWindow(getLogicalToday(), 30);
     useFoodLogStore.getState().loadWindow(window.startKey, window.endKey);
-    const average = produceAverage(useFoodLogStore.getState().windowEntries, window);
+    const average = produceAverage(useFoodLogStore.getState().windowEntries, new Set(), window);
     expect(average).not.toBeNull();
     // 85 g of spinach on every seeded lunch, a banana on alternate ones.
     expect(average!.vegetable).toBeGreaterThan(0.5);
@@ -3281,7 +3285,7 @@ describe('demo seed — people', () => {
   it('seeds enough of a log for an average to be worth reading', () => {
     const window = cookingWindow(getLogicalToday(), 30);
     useFoodLogStore.getState().loadWindow(window.startKey, window.endKey);
-    const rows = nutrientAverages(useFoodLogStore.getState().windowEntries, window);
+    const rows = nutrientAverages(useFoodLogStore.getState().windowEntries, new Set(), window);
     const calories = rows.find(r => r.key === 'calorieKcal');
     expect(calories).toBeDefined();
     expect(calories!.days).toBeGreaterThan(1);
