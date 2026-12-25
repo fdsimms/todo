@@ -1464,8 +1464,11 @@ function makeCardStyles(colors: Colors) {
     // is already there — the only row on this screen that isn't a thing you
     // have.
     dropHint: {
+      // The same room on every side inside the card; the card's foot makes up
+      // the rest of the bottom.
       marginHorizontal: spacing.md,
-      marginVertical: spacing.xxs,
+      marginTop: spacing.md,
+      marginBottom: spacing.md - sectionCard.foot,
       borderRadius: radius.md,
       borderWidth: border.sm,
       borderStyle: 'dashed',
