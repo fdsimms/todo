@@ -83,6 +83,16 @@ public class TodoMetricKitModule: Module {
       return true
     }
 
+    // Not MetricKit's: what RCTTiming noted when the display link stopped
+    // driving JS timers (the RCTTiming hunk in patches/, which writes this key),
+    // cleared as it is read. Empty when there is nothing to read.
+    Function("takeTimerStallNote") { () -> String in
+      let key = "todoTimerStallNote"
+      let note = UserDefaults.standard.string(forKey: key) ?? ""
+      if !note.isEmpty { UserDefaults.standard.removeObject(forKey: key) }
+      return note
+    }
+
     // Plain strings, the least fragile thing to send across the boundary.
     Function("payloads") { () -> [String] in
       return sharedSubscriber.allPayloads()

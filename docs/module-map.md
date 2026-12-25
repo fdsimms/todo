@@ -179,7 +179,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/demoState.ts` — isDemoModeActive, setDemoModeActive
 - `src/utils/describedExercises.ts` — withCreatedExercises
 - `src/utils/deviceKind.ts` — setDeviceIsMac, deviceIsMac, deviceHasWideWindows
-- `src/utils/deviceMetrics.ts` — startDeviceMetrics, readDevicePayloads
+- `src/utils/deviceMetrics.ts` — startDeviceMetrics, readDevicePayloads, takeTimerStallNote
 - `src/utils/deviceTimeZone.ts` — DEVICE_TIME_ZONE_KEY, isValidTimeZone, currentTimeZone, recordDeviceTimeZone
 - `src/utils/dictation.ts` — DICTATION_BARS, joinDictation, transcriptRestarted, dictationJoiner, pushLevel, barHeight, DictationRefusal, dictationRefusal
 - `src/utils/digitRoll.ts` — RollColumn, rollColumns, rollDirection

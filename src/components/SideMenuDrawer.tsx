@@ -67,6 +67,12 @@ export function SideMenuDrawer({ visible, onClose, onNavigate, onOpenSettings, o
   const dragOffsetX = useRef(new Animated.Value(0)).current;
   const [isRendered, setIsRendered] = useState(false);
   const pendingActionRef = useRef<(() => void) | null>(null);
+  // Cleared before it runs, so whichever of its two callers is second does nothing.
+  const runPendingAction = () => {
+    const go = pendingActionRef.current;
+    pendingActionRef.current = null;
+    go?.();
+  };
   // Settings navigates to a whole new screen, so the drawer's own close
   // animation is invisible to the user anyway — closing it with a quick
   // timing (instead of the spring used for a plain swipe/backdrop close)
@@ -163,8 +169,7 @@ export function SideMenuDrawer({ visible, onClose, onNavigate, onOpenSettings, o
         setIsRendered(false);
         // Let the native Modal fully unmount before presenting another one —
         // two RN Modals visible at once on iOS can leave touches inert.
-        pendingActionRef.current?.();
-        pendingActionRef.current = null;
+        runPendingAction();
       });
     }
   }, [visible, isRendered]);
@@ -176,39 +181,34 @@ export function SideMenuDrawer({ visible, onClose, onNavigate, onOpenSettings, o
   // for as long as the screen took to mount: longest on the first visit to a
   // big one, which is what the menu is mostly for. The slide runs on the UI
   // thread, so it carries on while that render holds the JS thread.
+  //
+  // The pick is also what the close runs when it finishes, whichever comes
+  // first. The slide reports back from the native side, while `runAfterPaint`
+  // waits on JS timers, which have been seen to stop with the app open
+  // (utils/timerStall.ts): the menu closed and the screen never changed.
   const leaveTimerRef = useRef<DeferredHandle | null>(null);
   useEffect(() => () => leaveTimerRef.current?.cancel(), []);
   const closeThen = (go: () => void) => {
     haptics.tap();
-    onClose();
     leaveTimerRef.current?.cancel();
-    leaveTimerRef.current = runAfterPaint(go);
+    pendingActionRef.current = go;
+    onClose();
+    leaveTimerRef.current = runAfterPaint(runPendingAction);
+  };
+
+  // Only once the drawer is gone, for what opens over it (see the close above).
+  const closeFirst = (go: () => void) => {
+    haptics.tap();
+    leaveTimerRef.current?.cancel();
+    fastCloseRef.current = true;
+    pendingActionRef.current = go;
+    onClose();
   };
 
   const handleNavigate = (tabName: string) => closeThen(() => onNavigate(tabName));
-
-  const handleSettings = () => {
-    haptics.tap();
-    fastCloseRef.current = true;
-    pendingActionRef.current = onOpenSettings;
-    onClose();
-  };
-
-  // Same order as Settings: the drawer is gone before the chat's sheet opens.
-  const handleAskClaude = () => {
-    haptics.tap();
-    fastCloseRef.current = true;
-    pendingActionRef.current = () => useAskClaudeStore.getState().show();
-    onClose();
-  };
-
-  // Same order as Settings: the drawer is gone before the row's screen opens.
-  const handleSettingsEntry = (entryId: string) => {
-    haptics.tap();
-    fastCloseRef.current = true;
-    pendingActionRef.current = () => onOpenSettingsEntry?.(entryId);
-    onClose();
-  };
+  const handleSettings = () => closeFirst(onOpenSettings);
+  const handleAskClaude = () => closeFirst(() => useAskClaudeStore.getState().show());
+  const handleSettingsEntry = (entryId: string) => closeFirst(() => onOpenSettingsEntry?.(entryId));
   const handleSearchEverything = (query: string) => closeThen(() => onSearchEverything?.(query));
 
   if (!isRendered) return null;
