@@ -141,6 +141,7 @@ export const WRITE_TOOLS: Record<string, { title: string; destructive: boolean; 
   save_rule: { title: 'Save an automation rule', destructive: true, idempotent: false },
   delete_rule: { title: 'Delete an automation rule', destructive: true, idempotent: true },
   log_food: { title: 'Log food', destructive: false, idempotent: false },
+  mark_food_day: { title: 'Mark a food log day', destructive: false, idempotent: true },
   log_water: { title: 'Log water', destructive: false, idempotent: false },
   add_milestone: { title: 'Add a milestone', destructive: false, idempotent: false },
   update_milestone: { title: 'Change a milestone', destructive: true, idempotent: true },

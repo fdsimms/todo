@@ -1521,6 +1521,14 @@ export function withAgentLedger(replica: Replica, record: (entries: AgentLedgerE
       return entry;
     },
 
+    setFoodDayUnlogged(dayKey, unlogged) {
+      const changed = replica.setFoodDayUnlogged(dayKey, unlogged);
+      if (changed) {
+        log({ action: 'edited', subject: 'food', title: 'Food log', taskId: null, recordId: dayKey, note: unlogged ? `Mark ${dayKey} as not fully logged` : `Count ${dayKey} in averages again` });
+      }
+      return changed;
+    },
+
     logWater(input) {
       const outcome = replica.logWater(input);
       // Stepping the day's row is an edit of a record the person already has;

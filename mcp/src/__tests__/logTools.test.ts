@@ -8,7 +8,7 @@ import { openShimDatabase, type ShimDatabase } from '../expoSqliteShim';
 import { openReplica } from '../replica';
 import { listFoodLog, listFoodLogByMeal } from '../tools';
 import { useMedicationStore } from '../../../src/store/useMedicationStore';
-import { atFrom, pastAtFrom, deleteMedicationLog, deleteSavedMeal, setSupplementNutrients, duplicateFoodEntry, listSavedMeals, logFood, logRecipe, logMedication, logMood, logSavedMeal, logWater, moveFoodEntry, renameMedication, renameMoodTag, saveMeal, saveMealFromEntries, saveRecipe, patchRecipe, updateRecipe, setMedicationArchived, addMedication, removeMedication, setMedicationProfile, setMedicationLimit, setMedicationSupply, setNutritionTargets, updateFoodEntry, updateMedicationLog, updateMoodLog, setSymptomDetails } from '../logTools';
+import { atFrom, pastAtFrom, deleteMedicationLog, deleteSavedMeal, setSupplementNutrients, duplicateFoodEntry, listSavedMeals, logFood, markFoodDay, logRecipe, logMedication, logMood, logSavedMeal, logWater, moveFoodEntry, renameMedication, renameMoodTag, saveMeal, saveMealFromEntries, saveRecipe, patchRecipe, updateRecipe, setMedicationArchived, addMedication, removeMedication, setMedicationProfile, setMedicationLimit, setMedicationSupply, setNutritionTargets, updateFoodEntry, updateMedicationLog, updateMoodLog, setSymptomDetails } from '../logTools';
 import { SETTINGS_SPEC } from '../settingsSpec';
 import { updateSettings } from '../settingsTools';
 import { HEALTH_SYNC_SETTING_KEYS } from '../../../src/db/syncTracking';
@@ -245,6 +245,21 @@ describe('logFood', () => {
     expect(() => logFood(replica, { label: 'Water', amounts: { waterMl: 250 }, apply: true })).toThrow(/log_water/);
     // A drink stating anything else is a food, not the day's water.
     expect(logFood(replica, { label: 'Juice', amounts: { waterMl: 200, calorieKcal: 90 } }).applied).toBe(false);
+  });
+});
+
+describe('markFoodDay', () => {
+  it('marks a day, says when nothing changed, and counts it again', () => {
+    markFoodDay(replica, { day: '2026-09-02', fullyLogged: false });
+    expect(replica.unloggedFoodDays()).toContain('2026-09-02');
+    expect(markFoodDay(replica, { day: '2026-09-02', fullyLogged: false }).note).toMatch(/^No change/);
+    markFoodDay(replica, { day: '2026-09-02', fullyLogged: true });
+    expect(replica.unloggedFoodDays()).not.toContain('2026-09-02');
+  });
+
+  it('refuses a day still to come and one that is not a date', () => {
+    expect(() => markFoodDay(replica, { day: '2099-01-01', fullyLogged: false })).toThrow(/future/);
+    expect(() => markFoodDay(replica, { day: 'yesterday', fullyLogged: false })).toThrow();
   });
 });
 

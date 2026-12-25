@@ -117,7 +117,7 @@ import { deleteRule, listAutomations, saveRule, setAutomation, RULE_TYPES } from
 import { createCategory, deleteCategory, updateCategory } from './categoryTools';
 import { REORDER_KINDS, reorder } from './reorderTools';
 import { cancelCalendarRequest, changeCalendarEvent, listCalendarRequests, proposeAlarm, proposeTaskDeviceAction, requestCalendarEvent, WEEKDAYS } from './calendarTools';
-import { ESTIMATE_KEY_LIST, NUTRIENT_KEY_LIST, atFrom, pastAtFrom, deleteSavedMeal, duplicateFoodEntry, listSavedMeals, logRecipe, logSavedMeal, moveFoodEntry, saveMeal, saveMealFromEntries, setNutritionTargets, renameMedication, renameMoodTag, setMedicationArchived, addMedication, removeMedication, setMedicationProfile, setMedicationLimit, setMedicationSupply, logFood, logMedication, setSupplementNutrients, logMood, setSymptomDetails, logWater, updateRecipe, patchRecipe, deleteRecipe, updateFoodEntry, refreshDishEntry, deleteFoodEntry, updateMoodLog, deleteMoodLog, updateMedicationLog, deleteMedicationLog, saveRecipe } from './logTools';
+import { markFoodDay, ESTIMATE_KEY_LIST, NUTRIENT_KEY_LIST, atFrom, pastAtFrom, deleteSavedMeal, duplicateFoodEntry, listSavedMeals, logRecipe, logSavedMeal, moveFoodEntry, saveMeal, saveMealFromEntries, setNutritionTargets, renameMedication, renameMoodTag, setMedicationArchived, addMedication, removeMedication, setMedicationProfile, setMedicationLimit, setMedicationSupply, logFood, logMedication, setSupplementNutrients, logMood, setSymptomDetails, logWater, updateRecipe, patchRecipe, deleteRecipe, updateFoodEntry, refreshDishEntry, deleteFoodEntry, updateMoodLog, deleteMoodLog, updateMedicationLog, deleteMedicationLog, saveRecipe } from './logTools';
 import { listErrors, MAX_ERRORS } from './errorTools';
 import { storageReport } from './storageTools';
 import { DEFAULT_PATTERN_DAYS, focusHistory, habitPatterns, moodInsights } from './patternTools';
@@ -2152,6 +2152,22 @@ function registerWriteTools(
         return json(await withWrite(() => setNutritionTargets(replica, targets)));
       } catch (e) {
         return json({ error: e instanceof Error ? e.message : 'Could not set those targets.' });
+      }
+    }
+  );
+
+  server.tool(
+    'mark_food_day',
+    'Mark a day of the food log as not fully logged ("I didn\'t log dinner yesterday"), which the app calls "Didn\'t log everything", or count it again with fullyLogged: true. A marked day keeps its entries and is left out of nutrition averages and comparisons. Use it only when the person says they left something out or that a marked day is complete; never guess it from low totals. If they say what they ate, offer log_food instead.',
+    {
+      day: z.string().describe('The day, YYYY-MM-DD, in their time zone.'),
+      fullyLogged: z.boolean().describe('false: something eaten that day is missing from the log. true: count the day again.'),
+    },
+    async input => {
+      try {
+        return json(await withWrite(() => markFoodDay(replica, input)));
+      } catch (e) {
+        return json({ error: e instanceof Error ? e.message : 'Could not mark that day.' });
       }
     }
   );

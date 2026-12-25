@@ -408,6 +408,7 @@ function stubReplica(over: Partial<Replica> = {}): Replica {
     createRecipe: () => { throw new Error('not stubbed'); },
     logFood: () => { throw new Error('not stubbed'); },
     logWater: () => { throw new Error('not stubbed'); },
+    setFoodDayUnlogged: () => { throw new Error('not stubbed'); },
     logMood: () => { throw new Error('not stubbed'); },
     logMedication: () => { throw new Error('not stubbed'); },
     ruleLists: () => ({ title: [], weather: [], event: [], health: [], screenTime: [], blockOffer: [] }),
