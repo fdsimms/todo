@@ -646,7 +646,7 @@ export const TIPS: Tip[] = [
     screen: 'groceries',
     icon: 'repeat-outline',
     title: 'The catalog remembers what you buy',
-    body: 'The basket button at the top of Groceries lists everything you’ve bought before, ranked by how often and how recently you got it, so rebuilding a weekly list is mostly tapping things you recognize.',
+    body: 'Grocery catalog, under … at the top of Groceries, lists everything you’ve bought before, ranked by how often and how recently you got it, so rebuilding a weekly list is mostly tapping things you recognize.',
     when: s => s.catalogCount >= 20,
     keywords: ['catalog', 'regular', 'usual', 'again', 'history'],
   },

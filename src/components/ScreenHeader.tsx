@@ -6,7 +6,7 @@ import { useColors } from '../theme/ThemeContext';
 import { useFrameWidth } from '../hooks/useFrameWidth';
 import { useBrandFace } from '../theme/AppFont';
 import { spacing, font, fontWeight, lineHeight, iconSize, interaction, radius, textScale, type Colors } from '../theme';
-import { TITLE_TRACKING, titleSize } from '../utils/headerTitle';
+import { TITLE_LINE, TITLE_ROW_HEIGHT, TITLE_TRACKING, titleSize } from '../utils/headerTitle';
 import { HeaderField } from './HeaderField';
 import { PressableScale } from './PressableScale';
 import { PointerView } from './PointerView';
@@ -97,12 +97,6 @@ interface Props {
    * is still required, as the name it says nothing about on screen.
    */
   titleSlot?: React.ReactNode;
-  /**
-   * The actions share the facts' line instead of the title's, so the title gets
-   * the full width. For a title the user names (a shopping list), where a row of
-   * buttons beside it left "Thanksgiving" reading "Thanksg…".
-   */
-  actionsBelow?: boolean;
   /** Drawn under the facts, still on the field: the day's beats. */
   children?: React.ReactNode;
 }
@@ -142,7 +136,7 @@ export function ScreenHeader(props: Props) {
   );
 }
 
-function Header({ title, subtitle, overline, actions, beforeActions, onTitlePress, titleAccessibilityLabel, onSubtitlePress, subtitleAccessibilityLabel, subtitleRolls = false, overlineExtra, topLeft, compact = false, actionsBelow = false, titleSlot, children }: Props) {
+function Header({ title, subtitle, overline, actions, beforeActions, onTitlePress, titleAccessibilityLabel, onSubtitlePress, subtitleAccessibilityLabel, subtitleRolls = false, overlineExtra, topLeft, compact = false, titleSlot, children }: Props) {
   // The field's colors, not the page's (`HeaderColors`).
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -233,7 +227,7 @@ function Header({ title, subtitle, overline, actions, beforeActions, onTitlePres
     );
   }
 
-  const beside = actionsBelow ? 0 : (actions?.length ?? 0) * ACTION + (beforeActions != null ? 60 : 0);
+  const beside = (actions?.length ?? 0) * ACTION + (beforeActions != null ? 60 : 0);
   const room = (measured ?? frameWidth - spacing.md * 2 - beside) - (onTitlePress ? CHEVRON_ROOM : 0) - spacing.xs;
   const size = titleSize(title, room);
   const titleText = (
@@ -245,7 +239,7 @@ function Header({ title, subtitle, overline, actions, beforeActions, onTitlePres
         />
       )}
       <Text
-        style={[styles.title, { fontSize: size, lineHeight: Math.round(size * 1.18), letterSpacing: size * TITLE_TRACKING }, brandFace]}
+        style={[styles.title, { fontSize: size, lineHeight: Math.round(size * TITLE_LINE), letterSpacing: size * TITLE_TRACKING }, brandFace]}
         numberOfLines={1}
         // Already sized to its line, and past any accessibility size to begin with.
         maxFontSizeMultiplier={textScale.fixed}
@@ -263,7 +257,7 @@ function Header({ title, subtitle, overline, actions, beforeActions, onTitlePres
     : <Text style={[styles.fact, styles.factShrinks]}>{subtitle}</Text>;
 
   const facts = (
-    <View style={[styles.facts, actionsBelow && styles.factsStacked]}>
+    <View style={styles.facts}>
       {overline != null && (
         <View style={styles.factLeft}>
           <Text style={[styles.fact, styles.factShrinks]}>{overline}</Text>
@@ -302,9 +296,9 @@ function Header({ title, subtitle, overline, actions, beforeActions, onTitlePres
             </TouchableOpacity>
           ) : titleText}
         </View>
-        {!actionsBelow && actionButtons}
+        {actionButtons}
       </View>
-      {actionsBelow ? <View style={styles.factsWithActions}>{facts}{actionButtons}</View> : facts}
+      {facts}
       {children}
     </View>
   );
@@ -317,7 +311,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     paddingHorizontal: spacing.md, paddingBottom: spacing.xs,
   },
   titleSlot: { flex: 1, minWidth: 0, marginRight: spacing.sm },
-  titleRow: { flexDirection: 'row', alignItems: 'center', minHeight: 58 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', minHeight: TITLE_ROW_HEIGHT },
   titleBox: { flex: 1, minWidth: 0 },
   titleButton: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   title: {
@@ -340,8 +334,6 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center',
     columnGap: spacing.md, minHeight: 20, marginTop: spacing.xxs,
   },
-  factsStacked: { flex: 1, flexDirection: 'column', flexWrap: 'nowrap', alignItems: 'flex-start', justifyContent: 'center', marginTop: 0 },
-  factsWithActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   factLeft: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: spacing.smd, flexShrink: 1 },
   fact: { color: colors.text, fontSize: font.smd, fontWeight: fontWeight.semibold, lineHeight: lineHeight.smd },
   factShrinks: { flexShrink: 1 },

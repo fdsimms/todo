@@ -9,6 +9,12 @@
  */
 export const TITLE_SIZES = [54, 48, 42, 36, 32, 28] as const;
 
+/** The title's line height, as a share of its size. */
+export const TITLE_LINE = 1.18;
+
+/** The height of the title's row: the largest step's line, so a screen whose title came out smaller is no shorter. */
+export const TITLE_ROW_HEIGHT = Math.round(TITLE_SIZES[0] * TITLE_LINE);
+
 /** Tracking, as a share of the size. The bigger the type, the tighter it is set. */
 export const TITLE_TRACKING = -0.045;
 
