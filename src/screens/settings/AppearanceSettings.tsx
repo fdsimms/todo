@@ -74,6 +74,8 @@ export function AppearanceSettings() {
   const setShakeToUndoEnabled = useSettingsStore(s => s.setShakeToUndoEnabled);
   const beatSoundEnabled = useSettingsStore(s => s.beatSoundEnabled);
   const setBeatSoundEnabled = useSettingsStore(s => s.setBeatSoundEnabled);
+  const pushupSoundEnabled = useSettingsStore(s => s.pushupSoundEnabled);
+  const setPushupSoundEnabled = useSettingsStore(s => s.setPushupSoundEnabled);
   const restChimeEnabled = useSettingsStore(s => s.restChimeEnabled);
   const setRestChimeEnabled = useSettingsStore(s => s.setRestChimeEnabled);
   const confirmBeforeDeleting = useSettingsStore(s => s.confirmBeforeDeleting);
@@ -345,6 +347,16 @@ export function AppearanceSettings() {
           hint="Plays three notes when you finish the last task on Today. Follows the silent switch"
           toggle={beatSoundEnabled}
           onPress={() => setBeatSoundEnabled(!beatSoundEnabled)}
+        />
+        <View style={styles.sep} />
+        <SettingsRow
+          entryId="pushupSound"
+          icon="barbell-outline"
+          iconColor={pushupSoundEnabled ? colors.accent : undefined}
+          label="Sound for each pushup"
+          hint="Plays a note for each pushup an alarm or a task asks for, higher as you get closer to done. Follows the silent switch"
+          toggle={pushupSoundEnabled}
+          onPress={() => setPushupSoundEnabled(!pushupSoundEnabled)}
         />
         <View style={styles.sep} />
         <SettingsRow

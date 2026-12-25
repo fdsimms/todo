@@ -3,7 +3,12 @@
 // plain data, so stubbing that one field is enough to get at them.
 jest.mock('react-native', () => ({ StyleSheet: { hairlineWidth: 1 } }));
 
-import { darkColors, nightColors, lightColors, cardColors, pageColors, type Colors, priorityInk } from '../theme';
+import {
+  darkColors, nightColors, lightColors, cardColors, pageColors, type Colors, priorityInk,
+  finishColors, pushupSky, seaColors, skyColors,
+} from '../theme';
+import { colorAt, daylight } from '../utils/pushupScene';
+import { PUSHUP_MAX_COUNT } from '../utils/pushupCounter';
 
 /**
  * The palettes' own contrast guarantees, so a future colour edit can't quietly
@@ -252,5 +257,43 @@ describe.each(PALETTES)('%s section cards', (_name, colors) => {
   it.each(Object.keys(colors.sections) as (keyof Colors['sections'])[])('reads a %s heading on its strip', tone => {
     const { ink, tint } = colors.sections[tone];
     expect(contrast(ink, tint)).toBeGreaterThanOrEqual(AAA);
+  });
+});
+
+// The pushup counter paints its own sky, so its words are checked against that
+// and not against a theme, at every rep of every set there can be.
+describe('the pushup counter', () => {
+  const days = new Set<number>();
+  for (let target = 1; target <= PUSHUP_MAX_COUNT; target++) {
+    for (let reps = 0; reps <= target; reps++) days.add(daylight(reps, target));
+  }
+  const worst = (measure: (day: number) => number) => Math.min(...[...days].map(measure));
+
+  it('reads the header on every sky', () => {
+    // The header sits in the top third or so of the gradient.
+    for (const down of [0, 0.2, 0.35]) {
+      const sky = (day: number) => colorAt(
+        [0, 1],
+        [colorAt(pushupSky.stops, pushupSky.top, day), colorAt(pushupSky.stops, pushupSky.bottom, day)],
+        down,
+      );
+      expect(worst(day => contrast(skyColors(day).text, sky(day)))).toBeGreaterThanOrEqual(AA);
+    }
+  });
+
+  it.each(['text', 'textSecondary', 'orangeText'] as const)('reads `%s` on the water', role => {
+    const sea = (day: number) => colorAt(pushupSky.stops, pushupSky.sea, day);
+    expect(worst(day => contrast(seaColors[role], sea(day)))).toBeGreaterThanOrEqual(AA);
+  });
+
+  it('reads a button on the water', () => {
+    const raised = (day: number) => over(seaColors.bgSecondary, colorAt(pushupSky.stops, pushupSky.sea, day));
+    expect(worst(day => contrast(seaColors.text, raised(day)))).toBeGreaterThanOrEqual(AA);
+  });
+
+  it('reads the ending on its gold', () => {
+    expect(contrast(finishColors.text, finishColors.bg)).toBeGreaterThanOrEqual(AAA);
+    expect(contrast(finishColors.textSecondary, finishColors.bg)).toBeGreaterThanOrEqual(AA);
+    expect(contrast(finishColors.onDone, finishColors.done)).toBeGreaterThanOrEqual(AA);
   });
 });

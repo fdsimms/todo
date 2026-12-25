@@ -179,7 +179,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/demoState.ts` — isDemoModeActive, setDemoModeActive
 - `src/utils/describedExercises.ts` — withCreatedExercises
 - `src/utils/deviceKind.ts` — setDeviceIsMac, deviceIsMac, deviceHasWideWindows
-- `src/utils/deviceMetrics.ts` — startDeviceMetrics, readDevicePayloads
+- `src/utils/deviceMetrics.ts` — startDeviceMetrics, readDevicePayloads, takeTimerStallNote
 - `src/utils/deviceTimeZone.ts` — DEVICE_TIME_ZONE_KEY, isValidTimeZone, currentTimeZone, recordDeviceTimeZone
 - `src/utils/dictation.ts` — DICTATION_BARS, joinDictation, transcriptRestarted, dictationJoiner, pushLevel, barHeight, DictationRefusal, dictationRefusal
 - `src/utils/digitRoll.ts` — RollColumn, rollColumns, rollDirection
@@ -288,7 +288,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/gymLocation.ts` — defaultGymId, applyLocationGym
 - `src/utils/gyms.ts` — GYM_DEFAULT_RADIUS_M, GYM_MIN_RADIUS_M, GYM_MAX_RADIUS_M, GYM_RADIUS_STEP_M, gymExerciseId, equipmentAvailable, unavailableExerciseIds, RoutineFit, routineFit, describeRoutineFit, +13 more
 - `src/utils/haptics.ts` — haptics
-- `src/utils/headerTitle.ts` — TITLE_SIZES, TITLE_TRACKING, titleWidthEm, titleSize, PAGE_TITLE_SIZES, PAGE_TITLE_LONG, pageTitleSize
+- `src/utils/headerTitle.ts` — TITLE_SIZES, TITLE_LINE, TITLE_ROW_HEIGHT, TITLE_TRACKING, titleWidthEm, titleSize, PAGE_TITLE_SIZES, PAGE_TITLE_LONG, pageTitleSize
 - `src/utils/healthBloodPressureSync.ts` — BloodPressureWriteResult, logBloodPressureToHealth, PulseWriteResult, logPulseToHealth
 - `src/utils/healthBridge.ts` — HealthBridge, healthBridge, isHealthSupported, openHealthApp
 - `src/utils/healthCompletionSync.ts` — logTaskHealthValue, unlogTaskNutrientFromFoodLog
@@ -515,6 +515,8 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/pulseLog.ts` — PulseKind, PulseEntry, isPlausiblePulse, parsePulseInput, parsePulseSeries, standalonePulses, pulsesSince
 - `src/utils/purchaseInterval.ts` — MIN_PURCHASE_GAP_DAYS, nextPurchaseIntervalDays
 - `src/utils/pushupCounter.ts` — PUSHUP_MIN_NEAR_MS, PUSHUP_MIN_REP_MS, PUSHUP_MAX_NEAR_MS, PUSHUP_DEFAULT_COUNT, PUSHUP_MAX_COUNT, PushupMiss, PushupCounterState, initialPushupState, feedProximity, tapRep, +24 more
+- `src/utils/pushupNotes.ts` — playPushupNote
+- `src/utils/pushupScene.ts` — NEARLY_DOWN, DEEPEST, RestingHeight, restingHeight, sunDescent, inPosition, daylight, colorAt, RepBeat, repBeat, +10 more
 - `src/utils/quantity.ts` — MERGE_SEPARATOR, Rational, rational, multiplyRational, rationalToNumber, rationalFromNumber, formatRational, formatQuantityAmount, unitKey, inflectUnit, +8 more
 - `src/utils/quickActions.ts` — STATIC_ACTIONS, QuickActionScreen, quickActionsFor, handleQuickActionId, useHomeScreenQuickActions, publishQuickActions
 - `src/utils/quickAddPhrases.ts` — QuickAddPhrase, QuickAddPhraseSection, QUICK_ADD_PHRASES
