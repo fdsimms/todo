@@ -24,6 +24,8 @@ describe('category icons', () => {
   it('are suggested by a category\'s name', () => {
     expect(suggestCategoryIcons('Pets')[0].icon).toBe('paw');
     expect(suggestCategoryIcons('Pay bills').map(e => e.icon)).toContain('wallet');
+    expect(suggestCategoryIcons('Misc.')[0].icon).toBe('clown');
+    expect(suggestCategoryIcons('Statistics')[0].icon).toBe('stats');
     expect(suggestCategoryIcons('Zzz')).toEqual([]);
   });
 
