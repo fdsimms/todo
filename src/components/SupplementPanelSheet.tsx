@@ -388,7 +388,7 @@ export function SupplementPanelSheet({ visible, name, panel, onClose, onSave }: 
               Applies to doses you record from now on. Past doses keep what they added.
             </HelpText>
             {!!panel && (
-              <View style={styles.removeRow}>
+              <View style={[styles.removeRow, styles.removeAllRow]}>
                 <InlineAction label="Remove nutrients" icon="trash-outline" variant="neutral" onPress={handleRemove} />
               </View>
             )}
@@ -438,6 +438,7 @@ function makeStyles(colors: Colors) {
     hint: { color: colors.textSecondary, fontSize: font.xs, lineHeight: 16 },
     error: { color: colors.redText, fontSize: font.sm, lineHeight: 18, marginTop: spacing.md },
     removeRow: { marginTop: spacing.md, alignItems: 'flex-start' },
+    removeAllRow: { alignItems: 'flex-end' },
     photoRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginBottom: spacing.sm },
     photoError: { color: colors.redText, fontSize: font.xs, lineHeight: 16, marginBottom: spacing.sm },
   });

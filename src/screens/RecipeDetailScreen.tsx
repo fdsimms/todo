@@ -3080,6 +3080,7 @@ export function RecipeDetailScreen() {
               />
               {!!editingStep.note && (
                 <InlineAction
+                  style={styles.stepNoteRemove}
                   label="Remove note"
                   icon="trash-outline"
                   variant="neutral"
@@ -3562,8 +3563,9 @@ const makeStyles = (colors: Colors, textScaleFactor = 1) => StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: spacing.sm,
-    marginTop: spacing.sm,
+    marginTop: spacing.smd,
     marginBottom: spacing.md,
+    justifyContent: 'flex-end',
   },
   notesEditCard: {
     backgroundColor: colors.bgSecondary,
@@ -3733,6 +3735,7 @@ const makeStyles = (colors: Colors, textScaleFactor = 1) => StyleSheet.create({
     padding: spacing.md,
     marginTop: spacing.sm,
   },
+  stepNoteRemove: { alignSelf: 'flex-end', marginTop: spacing.xs },
   stepNoteEditLabel: {
     color: colors.textSecondary,
     fontSize: font.sm,

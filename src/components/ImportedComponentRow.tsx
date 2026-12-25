@@ -354,6 +354,6 @@ function makeStyles(colors: Colors) {
     name: { fontSize: font.md, fontWeight: fontWeight.medium, color: colors.text },
     meta: { fontSize: font.xs, color: colors.textTertiary, marginTop: spacing.xxs },
     metaError: { color: colors.redText },
-    actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.sm },
+    actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.smd, justifyContent: 'flex-end' },
   });
 }

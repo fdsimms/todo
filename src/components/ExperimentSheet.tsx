@@ -467,7 +467,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     marginLeft: spacing.md,
   },
   lengths: { paddingHorizontal: spacing.md, paddingBottom: spacing.md },
-  endToday: { marginTop: spacing.sm, alignItems: 'flex-start' },
+  endToday: { marginTop: spacing.smd, alignItems: 'flex-end' },
   error: { marginTop: spacing.sm, paddingHorizontal: spacing.sm },
   hint: {
     color: colors.textTertiary,

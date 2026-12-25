@@ -101,6 +101,10 @@ Three decisions worth not re-deriving:
 
 **Don't put `flex: 1` on text stacked in a column.** Outside a scroll view it can take no height and vanish, and so can a `flex: 1` column in a row with `alignItems: 'center'`. A style that needs it in a row gets a second style without it for the column.
 
+## Button placement
+
+**A button that acts on the message, card or form above it sits at the right, at least `spacing.smd` below it** (the owner's choice, 25 December 2026): Undo, Try again, Open Settings, Claim, Save. In a column that is `alignSelf: 'flex-end'` on the button (with no `alignSelf` a pill stretches full width with its label at the left); in a row of buttons, `justifyContent: 'flex-end'`. The space counts the parent's `gap`. **An "Add" button stays at the left**, where the next item of its list would start, as do "Show more" and rows of chips or suggestions. Centered empty states and full-width buttons are unchanged.
+
 ## Mock a visual change
 
 **Mock a visual change instead of describing it.** There are no component tests and no way to
@@ -138,7 +142,7 @@ skipped mock is a stated decision rather than a quiet one.
 
 ## Navigation
 
-`src/navigation/AppNavigator.tsx` uses a bottom tab bar with three tabs the user picks (`tabRoutes`, default Today, Groceries, Projects; Settings › Feature areas › Tab bar) plus More, with the screen's add button at the end of the bar (`AppTabBar`, `useFabDockStore`). Every screen is a tab route in `TAB_SCREENS`; the ones without a button are hidden and reached via `SideMenuDrawer`, which overlays the full screen and is opened by tapping "More" or by edge-swipe from the left. A chosen tab whose screen is switched off (`kitchenEnabled`, simplified mode) drops out of the bar (`visibleTabRoutes`), mirroring the drawer. Jumping to a tab route from code goes through `navigateToTab` (`noBareTabNavigate.test.ts`).
+`src/navigation/AppNavigator.tsx` uses a bottom tab bar with three tabs the user picks (`tabRoutes`, default Today, Groceries, Projects; Settings › Feature areas › Tab bar) plus More, with the screen's add button at the end of the bar (`AppTabBar`, `useFabDockStore`). **That end is never empty**: a screen with something of its own to add renders a `Fab` or `FabMenu` for it (outside `PageColors`, with `useFabClearance()` in its list's bottom padding), and never puts that add in its header instead; anywhere else the bar draws an Add a task button itself (`BarAddButton`), which opens quick add over the screen you are on (`BarQuickAdd.tsx`). Every screen is a tab route in `TAB_SCREENS`; the ones without a button are hidden and reached via `SideMenuDrawer`, which overlays the full screen and is opened by tapping "More" or by edge-swipe from the left. A chosen tab whose screen is switched off (`kitchenEnabled`, simplified mode) drops out of the bar (`visibleTabRoutes`), mirroring the drawer. Jumping to a tab route from code goes through `navigateToTab` (`noBareTabNavigate.test.ts`).
 
 **What the menu contains is `src/utils/navHubs.ts`, not the drawer component.** Read it for the
 current rows: some are single destinations and some are **hubs**, one menu row standing in for

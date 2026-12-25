@@ -2778,7 +2778,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   infoLinkRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 32 },
   infoLinkText: { color: colors.accent, fontSize: font.sm, fontWeight: fontWeight.medium, flexShrink: 1 },
   infoLinkHost: { color: colors.textTertiary, fontSize: font.xs, flexShrink: 1 },
-  summaryActions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginBottom: spacing.sm },
+  summaryActions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginBottom: spacing.sm, justifyContent: 'flex-end', marginTop: spacing.xs },
   // The same drop slot Today leaves in a stack.
   sectionDropSlot: {
     marginVertical: spacing.xxs,

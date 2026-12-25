@@ -137,5 +137,5 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     paddingHorizontal: spacing.md, paddingTop: spacing.xs, paddingBottom: spacing.md,
   },
   note: { color: colors.textSecondary, fontSize: font.xs, lineHeight: 16 },
-  action: { alignSelf: 'flex-start' },
+  action: { alignSelf: 'flex-end', marginTop: spacing.xs },
 });

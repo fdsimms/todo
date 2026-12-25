@@ -219,5 +219,6 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   actions: {
     flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm,
     marginTop: spacing.smd, marginLeft: 36 + spacing.smd,
+    justifyContent: 'flex-end',
   },
 });

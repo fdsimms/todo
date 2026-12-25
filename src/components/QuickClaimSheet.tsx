@@ -197,5 +197,5 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   scrollFade: { bottom: 0 },
   sep: { height: border.hairline, backgroundColor: colors.separator, marginLeft: 44 + spacing.smd },
   emptyWrap: { paddingHorizontal: spacing.md },
-  footer: { flexDirection: 'row', paddingHorizontal: spacing.md, paddingTop: spacing.smd },
+  footer: { flexDirection: 'row', paddingHorizontal: spacing.md, paddingTop: spacing.smd, justifyContent: 'flex-end' },
 });

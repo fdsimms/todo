@@ -305,6 +305,7 @@ export function GeneratedTaskSettingsSheet({ visible, kind, spec, generatorLabel
                 />
                 {extras.reminderTime && (
                   <InlineAction
+                    style={styles.turnOff}
                     label="Turn off"
                     variant="neutral"
                     onPress={() => { setExtras(prev => ({ ...prev, reminderTime: null })); setOpen(null); }}
@@ -384,6 +385,7 @@ export function GeneratedTaskSettingsSheet({ visible, kind, spec, generatorLabel
 }
 
 const makeStyles = (colors: Colors) => StyleSheet.create({
+  turnOff: { alignSelf: 'flex-end', marginTop: spacing.smd },
   root: { flex: 1, backgroundColor: colors.bg },
   headerSubtitle: {
     color: colors.textSecondary,

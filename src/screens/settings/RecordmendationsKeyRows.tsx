@@ -98,7 +98,7 @@ export function RecordmendationsKeyRows({ entryId, nested = false }: {
           accessibilityLabel="Recordmendations status key"
         />
         {account.hasToken ? (
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.smd }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: spacing.sm, marginTop: spacing.smd }}>
             {account.hasToken && (
               <InlineAction
                 label="Remove key"

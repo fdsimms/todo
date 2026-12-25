@@ -2567,6 +2567,7 @@ export function FoodLogEntrySheet({
               <Text style={styles.lookupNoteText}>{db.error}</Text>
               {!!db.errorSettingsEntryId && (
                 <InlineAction
+                  style={styles.openSettings}
                   label="Open Settings"
                   variant="neutral"
                   onPress={() => {
@@ -2835,7 +2836,7 @@ export function FoodLogEntrySheet({
                       label="Edit nutrition facts"
                       icon="create-outline"
                       variant="neutral"
-                      style={besideHint ? styles.hintRowAction : undefined}
+                      style={besideHint ? styles.hintRowAction : styles.factsStacked}
                       onPress={() => { haptics.tap(); Keyboard.dismiss(); setFactsOpen(true); }}
                     />
                   )}
@@ -3455,6 +3456,7 @@ function QuickAddGlyph({ icon, colors, styles }: { icon: React.ComponentProps<ty
 
 function makeStyles(colors: Colors) {
   return StyleSheet.create({
+    openSettings: { alignSelf: 'flex-end', marginTop: spacing.xs },
     root: { flex: 1, backgroundColor: colors.bg },
     header: {
       paddingHorizontal: spacing.md,
@@ -3524,6 +3526,7 @@ function makeStyles(colors: Colors) {
     panelCheck: { marginTop: spacing.sm },
     hintRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.xs },
     hintRowStacked: { flexDirection: 'column', alignItems: 'flex-start' },
+    factsStacked: { alignSelf: 'flex-end', marginTop: spacing.xs },
     hintRowText: { flexShrink: 1, marginTop: 0 },
     hintRowAction: { marginLeft: 'auto' },
     inputRow: {
@@ -3722,7 +3725,7 @@ function makeStyles(colors: Colors) {
     lookupClose: { padding: spacing.xxs },
     lookupNote: { gap: spacing.sm, marginBottom: spacing.sm, alignItems: 'flex-start' },
     lookupNoteText: { color: colors.textSecondary, fontSize: font.sm, lineHeight: 18 },
-    lookupAgain: { marginTop: spacing.xs },
+    lookupAgain: { marginTop: spacing.xs, alignSelf: 'flex-end' },
     list: { flex: 1 },
     listContent: { flexGrow: 1, paddingHorizontal: spacing.md, paddingBottom: spacing.xl },
     // A row of a section's card; `grouped` rounds the first and last, and the

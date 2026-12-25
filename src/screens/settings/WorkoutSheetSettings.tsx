@@ -142,7 +142,7 @@ export function WorkoutSheetSettings(): React.ReactElement {
               accessibilityLabel="Sheet script token"
             />
             {sheet.hasToken && (
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.smd }}>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: spacing.sm, marginTop: spacing.smd }}>
                 <InlineAction
                   label="Remove token"
                   variant="neutral"

@@ -23,5 +23,5 @@ export function UnloggedDayCard({ onUndo }: { onUndo: () => void }) {
 const styles = StyleSheet.create({
   block: { paddingHorizontal: spacing.md, paddingTop: spacing.smd, paddingBottom: spacing.sm, gap: spacing.xs },
   title: { fontSize: font.md, lineHeight: lineHeight.md, fontWeight: fontWeight.semibold },
-  undo: { alignSelf: 'flex-start' },
+  undo: { alignSelf: 'flex-end', marginTop: spacing.sm },
 });

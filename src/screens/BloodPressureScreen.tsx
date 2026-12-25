@@ -38,6 +38,7 @@ import { LogBloodPressureSheet } from '../components/LogBloodPressureSheet';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { useListScrollToTop } from '../hooks/useListScrollToTop';
 import { useReadOnFocus } from '../hooks/useReadOnFocus';
+import { Fab, useFabClearance } from '../components/Fab';
 import { ScrollToTopButton } from '../components/ScrollToTopButton';
 import { BLOOD_PRESSURE_HISTORY_DAYS } from '../store/useHealthStore';
 
@@ -74,6 +75,7 @@ export function BloodPressureScreen() {
   const insets = useSafeAreaInsets();
   const scrollTop = useListScrollToTop();
   const tabBarHeight = useBottomTabBarHeight();
+  const fabClearance = useFabClearance();
   // Everything this screen styles itself is on a card.
   const colors = useCardColors();
   const screenSettings = useScreenSettings('BloodPressure', 'Blood pressure settings');
@@ -140,7 +142,7 @@ export function BloodPressureScreen() {
     setLogOpen(true);
   });
 
-  const openLog = () => { haptics.tap(); setReturnTo(undefined); setLogOpen(true); };
+  const openLog = () => { setReturnTo(undefined); setLogOpen(true); };
   const closeLog = () => {
     setLogOpen(false);
     if (returnTo) {
@@ -154,18 +156,15 @@ export function BloodPressureScreen() {
       <ScreenHeader
         title="Blood pressure"
         subtitle={latest ? `${formatReading(latest)} ${dayLabel(latest.at).toLowerCase()}` : undefined}
-        actions={withScreenSettings(!healthReadEnabled || demoActive ? [] : [
-          {
-            icon: 'add-circle-outline' as const,
-            onPress: openLog,
-            accessibilityLabel: 'Record blood pressure',
-          },
-        ], screenSettings.action)}
+        actions={withScreenSettings([], screenSettings.action)}
       />
       <ScreenSettingsSheet {...screenSettings.sheet} />
       <PageColors><HubPills hub="health" active="BloodPressure" /></PageColors>
     </>
   );
+
+  // Not in the two branches below: a reading is recorded by writing it to Health.
+  const addButton = <Fab onPress={openLog} accessibilityLabel="Record blood pressure" />;
 
   // Demo mode never reads or writes Health, so this comes before the switch
   // below, which can still be on inside the demo database (WeightScreen's order).
@@ -222,10 +221,11 @@ export function BloodPressureScreen() {
             ? undefined
             : `Nothing recorded in the last ${BLOOD_PRESSURE_HISTORY_DAYS} days, or Health isn’t sharing blood pressure. If you allowed access before this was added, check Health access in Settings.`}
           actionLabel={waiting ? undefined : 'Record blood pressure'}
-          onAction={waiting ? undefined : openLog}
+          onAction={waiting ? undefined : () => { haptics.tap(); openLog(); }}
           bottomOffset={tabBarHeight}
         />
         </PageColors>
+        {addButton}
         <LogBloodPressureSheet visible={logOpen} onClose={closeLog} />
       </View>
     );
@@ -240,7 +240,7 @@ export function BloodPressureScreen() {
         {...scrollTop.listProps}
         refreshControl={pullSearch.refreshControl}
         style={styles.scroll}
-        contentContainerStyle={{ paddingBottom: Math.max(tabBarHeight + spacing.xl, scrollTop.clearance) }}
+        contentContainerStyle={{ paddingBottom: Math.max(tabBarHeight + fabClearance, scrollTop.clearance) }}
       >
         {latest && (
           <CardSection title="Most recent" tone="gold">
@@ -382,6 +382,7 @@ export function BloodPressureScreen() {
       </ScrollView>
       </PageColors>
       <LogBloodPressureSheet visible={logOpen} onClose={closeLog} />
+      {addButton}
       <ScrollToTopButton {...scrollTop.buttonProps} />
       {pullSearch.sheet}
     </View>

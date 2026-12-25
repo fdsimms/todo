@@ -268,7 +268,7 @@ function makeStyles(colors: Colors) {
       paddingVertical: spacing.sm,
     },
     suggestedRow: { paddingVertical: spacing.sm, gap: spacing.sm },
-    rowActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
+    rowActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm, justifyContent: 'flex-end', marginTop: spacing.xs },
     rowOpen: { marginLeft: 'auto' },
     rowBody: { flex: 1, gap: spacing.xxs },
     rowName: { flex: 1, fontSize: font.md, color: colors.text },

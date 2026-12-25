@@ -227,5 +227,5 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   },
   chipText: { color: colors.textSecondary, fontSize: font.xs },
   error: { color: colors.redText, fontSize: font.sm, lineHeight: 18, marginTop: spacing.xs },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.smd },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.smd, justifyContent: 'flex-end' },
 });

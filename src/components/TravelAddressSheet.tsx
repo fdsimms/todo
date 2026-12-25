@@ -103,6 +103,7 @@ export function TravelAddressSheet({ visible, places, onUse, onClose }: Props) {
           {!suggestionsOn ? (
             <View>
               <InlineAction
+                style={styles.suggestAction}
                 icon="search-outline"
                 label="Suggest places"
                 variant="neutral"
@@ -203,6 +204,7 @@ export function TravelAddressSheet({ visible, places, onUse, onClose }: Props) {
 
 function makeStyles(colors: Colors) {
   return StyleSheet.create({
+    suggestAction: { alignSelf: 'flex-end' },
     root: { flexShrink: 1 },
     scroll: { flexGrow: 0, flexShrink: 1 },
     body: { padding: spacing.md, gap: spacing.smd },

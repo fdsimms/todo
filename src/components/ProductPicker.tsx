@@ -127,7 +127,7 @@ export function ProductPicker({ itemId, products, value, onPick, label, allowNon
         row(box.id, describeProduct(box) ?? 'Unnamed variant', value === box.id, () => onPick(box))
       )}
       {!!onCreate && !adding && (
-        <View style={styles.addRow}>
+        <View style={[styles.addRow, styles.newRow]}>
           <InlineAction
             label="New brand or flavor"
             icon="add"
@@ -208,7 +208,8 @@ function makeStyles(colors: Colors) {
       borderBottomWidth: border.hairline,
       borderBottomColor: colors.separator,
     },
-    addRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, paddingTop: spacing.sm },
+    addRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, paddingTop: spacing.sm, justifyContent: 'flex-end' },
+    newRow: { justifyContent: 'flex-start' },
     form: { gap: spacing.sm, paddingTop: spacing.sm },
     // No lineHeight on a TextInput (see CatalogLinkPicker).
     input: {

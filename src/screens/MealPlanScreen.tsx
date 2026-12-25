@@ -46,6 +46,7 @@ import { MealOverrideSheet } from '../components/MealOverrideSheet';
 import { BlankPickerSheet } from '../components/BlankPickerSheet';
 import { describeBlankFills, recipeBlanksIn } from '../utils/recipeBlanks';
 import { withoutOverride } from '../utils/mealOverrides';
+import { Fab, type FabDragHandlers, useFabClearance } from '../components/Fab';
 import { ListBulkBar } from '../components/ListBulkBar';
 import { useRowSelection } from '../hooks/useRowSelection';
 import { useSheetSubject } from '../hooks/useSheetSubject';
@@ -294,6 +295,23 @@ function DayDropTargetRow({
   return <DayDropHighlight slot={slot}>{children}</DayDropHighlight>;
 }
 
+// The add button, naming the night and meal a release right now would plan. Its
+// own component so the label changing mid-drag re-renders the button and nothing
+// else (see `useFabIntentSelector`).
+function PlanMealFabWithDropLabel({
+  channel,
+  ...props
+}: { channel: FabIntentChannel } & Omit<React.ComponentProps<typeof Fab>, 'dragLabel'>) {
+  const label = useFabIntentSelector(channel, (intent: FabDropIntent | null) => {
+    if (intent === null) return null;
+    if (intent.kind === 'cancel') return BUTTON_LABEL.cancel;
+    return intent.kind === 'day'
+      ? `Plan ${intent.dayLabel} ${slotLabel(intent.slot).toLowerCase()}`
+      : 'Plan a meal';
+  });
+  return <Fab {...props} dragLabel={label} />;
+}
+
 /**
  * The week plan.
  *
@@ -303,25 +321,23 @@ function DayDropTargetRow({
  * carries content. Content under a day already has a settled treatment in this
  * app and it's vertical.
  *
- * **Each day has its own add button, and there is no floating one.** Planning
- * a meal for a specific day used to mean dragging the screen's FAB onto that
- * day's band (#1092 removed the per-day button in favour of it, this reverses
- * #1092). That gesture had no resting affordance at all — its only explanation
- * was a `dragHint` that appeared once a drag was already under way — so the
- * one route into the feature was invisible until you guessed it, and a plain
- * tap on the button could only ever plan today. The + now sits in each day's
- * header, where it costs no vertical space and is in the same place whether or
- * not the day has anything in it.
+ * **Each day has its own add button, and the bar has the screen's.** The one in
+ * the bar was taken out once, when it was the only route: planning a particular
+ * night meant guessing that the button could be dragged onto a day (#1092), and
+ * a plain tap could only ever plan today. The + in each day's heading is what
+ * fixed that, costs no vertical space and is in the same place whether or not
+ * the day has anything in it, so it stays the way to a particular night. The
+ * bar's is back beside it because a gap at the end of the bar, where every other
+ * screen has a button, read as something missing. A tap plans today, and a drag
+ * onto a day is the shortcut rather than the explanation.
  *
- * **The button's own drag is gone, but the day drop zones aren't.** Dragging a
- * container out of the fridge onto a day, or a meal from one day to another
- * (see the "Dragging onto a day" block below), answers the same question the
- * button's drag used to — which day — so both reuse that infrastructure
- * wholesale, and there is one registry rather than three: `FabDropZone` registers
- * each day's band once in `renderDay`, `DayDropTargetRow`/`DayDropHighlight`
- * above light one up, and the autoscroll controller still runs so a card
- * lifted from above Monday can reach Sunday. Only the button-specific pieces
- * left with the button: `fabDragging`, the cancel well, `dragHint`.
+ * **Three drags answer one question.** Dragging the add button, a container out
+ * of the fridge, or a meal from one day to another (see the "Dragging onto a
+ * day" block below) all ask which day, so there is one registry rather than
+ * three: `FabDropZone` registers each day's band once in `renderDay`,
+ * `DayDropTargetRow`/`DayDropHighlight` above light one up, and the autoscroll
+ * controller runs so a card lifted from above Monday can reach Sunday. Only the
+ * button has a cancel well: it is the one with a corner to come back to.
  *
  * **It answers "which meal" too, across the band rather than down it.** The
  * band is divided into one column per meal (`slotAtX` in fabDrop.ts), which is
@@ -399,6 +415,7 @@ export function MealPlanScreen() {
   // ==== store bindings and layout insets ====
   const insets = useSafeAreaInsets();
   const tabBarHeight = useBottomTabBarHeight();
+  const fabClearance = useFabClearance();
   const colors = useColors();
   // This screen's own settings, from a gear in its header. See SCREEN_SETTINGS.
   const screenSettings = useScreenSettings('MealPlan', 'Meal plan settings');
@@ -877,11 +894,9 @@ export function MealPlanScreen() {
   // ——— Day drop zones ——————————————————————————————————————————————
   //
   // Registers each day's band as a drop target (see renderDay) and tracks
-  // which one a finger is currently over. Originally served the add button's
-  // own drag too; the button is gone (see the doc comment above), but a
-  // container dragged out of the fridge still needs to know which day it's
-  // over, so this stays as the one piece of hit-testing and the one set of
-  // highlights.
+  // which one a finger is currently over: the one piece of hit-testing and the
+  // one set of highlights for the add button, a container out of the fridge and
+  // a meal already on the week.
   const dropZonesRef = useRef<FabDropZonesHandle>(null);
   const fabIntentChannel = useFabIntentChannel();
   // Lets a drag autoscroll the day list once the finger reaches either end —
@@ -902,6 +917,33 @@ export function MealPlanScreen() {
       },
     };
   }, []);
+
+  // What the add button plans when it isn't aimed at a day: tonight, or the start
+  // of the week when another one is on screen. The sheet's day chips are right
+  // there to say otherwise.
+  const planFromAddButton = () => {
+    setPlanningSlot(null);
+    setPlanningDay(days.some(d => dayKeyOf(d) === todayKey) ? todayKey : dayKeyOf(days[0]));
+  };
+  const fabDrag: FabDragHandlers = {
+    onStart: () => dropZonesRef.current?.begin(),
+    // The x goes through too: across the band is which meal (slotAtX).
+    onMove: (pageY, home, pageX) => dropZonesRef.current?.moveTo(pageY, home, pageX),
+    onEnd: (pageY, home, pageX) => {
+      const intent = dropZonesRef.current?.end(pageY, home, pageX) ?? { kind: 'plain' as const };
+      if (intent.kind === 'cancel') {
+        haptics.tap();
+        return;
+      }
+      if (intent.kind !== 'day') {
+        planFromAddButton();
+        return;
+      }
+      setPlanningSlot(intent.slot);
+      setPlanningDay(intent.dayKey);
+    },
+    onCancel: () => dropZonesRef.current?.cancel(),
+  };
 
   // ——— Dragging onto a day ——————————————————————————————————————————————
   //
@@ -1666,7 +1708,7 @@ export function MealPlanScreen() {
             {(!isPrevious || previousDaysExpanded) && (
               <>
                 {/*
-                  Every day carries its own add button, in its heading rather than
+                  Every day carries its own + as well as the bar's, in its heading rather than
                   under its meals. The heading is a row that exists whether or not
                   the day has anything in it, so the button costs no vertical
                   space and sits in the same place on every day — which is what
@@ -2413,7 +2455,7 @@ export function MealPlanScreen() {
               style={{
                 height: selectionMode
                   ? tabBarHeight + spacing.sm + bulkBarHeight + spacing.sm
-                  : tabBarHeight + spacing.xl,
+                  : tabBarHeight + fabClearance,
               }}
             />
           }
@@ -2421,6 +2463,18 @@ export function MealPlanScreen() {
       </FabDropZoneProvider>
       </PaintSelectionProvider>
       </PageColors>
+
+      {/* The bulk bar sits where the button does, and planning a meal isn't
+          something you're doing mid-selection anyway. */}
+      {!selectionMode && (
+        <PlanMealFabWithDropLabel
+          channel={fabIntentChannel}
+          onPress={planFromAddButton}
+          accessibilityLabel="Plan a meal"
+          drag={fabDrag}
+          dragHint="Drop on a day to plan a meal there. Drop on the button to cancel."
+        />
+      )}
 
       {/*
         The container in flight, over everything else on the screen. Always

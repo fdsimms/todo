@@ -1495,7 +1495,7 @@ function makeStyles(colors: Colors) {
       paddingHorizontal: spacing.smd,
       minHeight: 44,
     },
-    rowControlsPill: { alignItems: 'flex-start' },
+    rowControlsPill: { alignItems: 'flex-end', marginTop: spacing.xs },
     // What Apply will do. Bordered rather than filled, so it reads as a
     // statement about the review and not as another row to tap.
     outcome: {

@@ -243,6 +243,8 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   },
   actionsStacked: {
     flexWrap: 'wrap',
+    justifyContent: 'flex-end',
+    marginTop: spacing.xs,
     gap: spacing.sm,
   },
 });

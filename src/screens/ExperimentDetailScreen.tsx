@@ -234,7 +234,7 @@ export function ExperimentDetailScreen() {
               >
                 <Text style={styles.startButtonText}>Start today</Text>
               </HoverTouchable>
-              <InlineAction label="Started earlier" icon="calendar-outline" variant="neutral" onPress={() => { haptics.tap(); setPickingStart(true); }} />
+              <InlineAction label="Started earlier" icon="calendar-outline" variant="neutral" onPress={() => { haptics.tap(); setPickingStart(true); }} style={styles.startedEarlier} />
             </View>
           </View>
         )}
@@ -439,6 +439,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     marginBottom: spacing.lg,
   },
   startActions: { marginTop: spacing.md, gap: spacing.sm, alignItems: 'stretch' },
+  startedEarlier: { alignSelf: 'flex-end', marginTop: spacing.xs },
   startButton: {
     backgroundColor: colors.accentFill,
     borderRadius: radius.md,
@@ -446,7 +447,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     alignItems: 'center',
   },
   startButtonText: { fontSize: font.md, fontWeight: fontWeight.semibold, color: colors.onAccent },
-  stopRow: { alignItems: 'flex-start', marginBottom: spacing.md },
+  stopRow: { alignItems: 'flex-end', marginBottom: spacing.md },
   noteLabel: { fontSize: font.xs, color: colors.textSecondary, marginBottom: spacing.xs },
   note: { fontSize: font.md, color: colors.text, lineHeight: 20 },
   pending: { fontSize: font.sm, color: colors.textSecondary, lineHeight: 20 },

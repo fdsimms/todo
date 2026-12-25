@@ -278,9 +278,8 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   // The row the container used to be. Split out so the stacked variant can put
   // a second row under it without the sentence and the answers sharing a line.
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  // Indented to the text's own left edge rather than the container's, so the
-  // answers read as belonging to the question rather than to the card.
-  answers: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, paddingBottom: spacing.xs },
+  // At the right under the question, like every card's actions.
+  answers: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, paddingBottom: spacing.xs, justifyContent: 'flex-end', marginTop: spacing.xs },
   text: { flex: 1, color: colors.text, fontSize: font.sm, lineHeight: font.sm * 1.35 },
   lead: { fontWeight: fontWeight.bold },
   button: {

@@ -736,8 +736,8 @@ function makeStyles(colors: Colors) {
       lineHeight: 21,
     },
     suggestionSub: { color: colors.textSecondary, fontSize: font.sm, marginTop: spacing.xxs, lineHeight: 19 },
-    suggestionAction: { marginTop: spacing.md },
-    startAction: { alignSelf: 'flex-start', marginTop: spacing.xs },
+    suggestionAction: { marginTop: spacing.md, alignSelf: 'flex-end' },
+    startAction: { alignSelf: 'flex-end', marginTop: spacing.smd },
     label: { ...fieldLabel(colors), marginTop: spacing.xl },
     hint: { fontSize: font.sm, color: colors.textTertiary, marginTop: spacing.xs },
     card: {
@@ -781,7 +781,7 @@ function makeStyles(colors: Colors) {
     footer: { marginTop: spacing.lg },
     // alignSelf rather than aligning the whole footer: the notes around it are
     // full-width paragraphs and must keep wrapping at the sheet's width.
-    correctAction: { alignSelf: 'flex-start', marginTop: spacing.md, marginBottom: spacing.sm },
+    correctAction: { alignSelf: 'flex-end', marginTop: spacing.md, marginBottom: spacing.sm },
     footerLine: { color: colors.textSecondary, fontSize: font.sm, lineHeight: 19 },
     footerNote: { color: colors.textTertiary, fontSize: font.sm, marginTop: spacing.xs, lineHeight: 19 },
   });

@@ -242,6 +242,6 @@ function makeStyles(colors: Colors) {
     statusRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
     hint: { color: colors.textSecondary, fontSize: font.sm, lineHeight: 18 },
     error: { color: colors.redText, fontSize: font.sm, lineHeight: 18 },
-    tryAgainRow: { flexDirection: 'row' },
+    tryAgainRow: { flexDirection: 'row', justifyContent: 'flex-end', marginTop: spacing.xs },
   });
 }

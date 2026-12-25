@@ -70,5 +70,5 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   icon: { marginTop: 2 },
   body: { flex: 1, gap: spacing.sm },
   text: { fontSize: font.sm, color: colors.text },
-  actions: { flexDirection: 'row' },
+  actions: { flexDirection: 'row', justifyContent: 'flex-end', marginTop: spacing.xs },
 });

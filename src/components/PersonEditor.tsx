@@ -693,7 +693,7 @@ const makeStyles = (colors: Colors, textScaleFactor = 1) => StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.separator,
   },
   scroll: { flex: 1 },
-  fillRow: { flexDirection: 'row', marginTop: spacing.sm },
+  fillRow: { flexDirection: 'row', marginTop: spacing.smd, justifyContent: 'flex-end' },
   scrollContent: { padding: spacing.md, paddingBottom: 120 },
   titleInput: {
     ...editorTitle(colors),

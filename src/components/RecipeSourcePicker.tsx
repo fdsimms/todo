@@ -400,7 +400,7 @@ function makeStyles(colors: Colors) {
       fontSize: font.xs,
       lineHeight: font.xs * 1.4,
     },
-    warningAction: { marginTop: spacing.xs },
+    warningAction: { marginTop: spacing.sm + spacing.xxs, alignSelf: 'flex-end' },
     pasteInput: {
       backgroundColor: colors.bgSecondary,
       borderRadius: radius.md,

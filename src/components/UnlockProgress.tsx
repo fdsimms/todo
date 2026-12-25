@@ -97,6 +97,6 @@ function makeStyles(colors: Colors) {
     block: { gap: spacing.sm },
     status: { color: colors.text, fontSize: font.sm, fontWeight: fontWeight.semibold },
     meta: { color: colors.textSecondary, fontSize: font.xs },
-    seeWhatCounts: { alignSelf: 'flex-start' },
+    seeWhatCounts: { alignSelf: 'flex-end', marginTop: spacing.xs },
   });
 }
