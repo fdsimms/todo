@@ -24,6 +24,8 @@ jest.mock('../db/database', () => ({
     mockFoodLogRows.filter(r => r.dayKey >= startKey && r.dayKey <= endKey)),
   dbGetFoodLogEntry: jest.fn(() => null),
   dbCountFoodLogEntries: jest.fn(() => 0),
+  dbGetUnloggedDays: jest.fn(() => []),
+  dbSetDayUnlogged: jest.fn(),
   dbInsertFoodLogEntry: jest.fn((entry: { dayKey: string }) => { mockFoodLogRows.push(entry); }),
   dbUpdateFoodLogEntry: jest.fn(),
   dbDeleteFoodLogEntry: jest.fn(),

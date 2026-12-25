@@ -1,5 +1,5 @@
 import type { FoodLogEntry, FoodNutritionSource, NutrientKey } from '../types';
-import { cookingWindow, lastDaysOf } from '../utils/cookingStats';
+import { cookingWindow, lastDaysOf, type CookingWindow } from '../utils/cookingStats';
 import {
   ALCOHOL_DAY_KEY,
   EMPTY_NUTRITION_COUNTS,
@@ -95,15 +95,15 @@ describe('nutritionCounts', () => {
     // week has to drop out of every figure, not just the day count.
     const week = lastDaysOf(WINDOW, 7);
     const rows = [...fullDay('2026-08-20'), ...fullDay('2026-09-08')];
-    expect(nutritionCounts(rows, week)).toMatchObject({ days: 7, daysLogged: 1, entries: 2 });
-    expect(nutritionCounts(rows, WINDOW)).toMatchObject({ days: 30, daysLogged: 2, entries: 4 });
-    expect(nutrientAverages(rows, week).find(r => r.key === 'calorieKcal')?.days).toBe(1);
+    expect(nutritionCounts(rows, new Set(), week)).toMatchObject({ days: 7, daysLogged: 1, entries: 2 });
+    expect(nutritionCounts(rows, new Set(), WINDOW)).toMatchObject({ days: 30, daysLogged: 2, entries: 4 });
+    expect(nutrientAverages(rows, new Set(), week).find(r => r.key === 'calorieKcal')?.days).toBe(1);
     expect(mostLoggedFoods(rows, week, 5)[0]?.count).toBe(2);
   });
 
   it('counts the window, the days logged and the entries', () => {
     const counts = nutritionCounts(
-      [...fullDay('2026-09-08'), ...fullDay('2026-09-09')],
+      [...fullDay('2026-09-08'), ...fullDay('2026-09-09')], new Set(),
       WINDOW,
     );
     expect(counts.days).toBe(30);
@@ -115,7 +115,7 @@ describe('nutritionCounts', () => {
     // Breakfast and nothing after is not a day's eating, and averaging it
     // beside a full day would report a calorie count nobody ate.
     const counts = nutritionCounts(
-      [...fullDay('2026-09-08'), entry('2026-09-09', { slot: 'breakfast' })],
+      [...fullDay('2026-09-08'), entry('2026-09-09', { slot: 'breakfast' })], new Set(),
       WINDOW,
     );
     expect(counts.daysLogged).toBe(2);
@@ -123,7 +123,7 @@ describe('nutritionCounts', () => {
   });
 
   it('does not count the day\'s water as a second meal', () => {
-    const counts = nutritionCounts([entry('2026-09-09'), water('2026-09-09')], WINDOW);
+    const counts = nutritionCounts([entry('2026-09-09'), water('2026-09-09')], new Set(), WINDOW);
     expect(counts.daysComplete).toBe(0);
     expect(counts.entries).toBe(2);
   });
@@ -133,20 +133,20 @@ describe('nutritionCounts', () => {
       [
         entry('2026-09-08', { slot: 'breakfast', hour: 8 }),
         entry('2026-09-08', { slot: 'breakfast', hour: 9 }),
-      ],
+      ], new Set(),
       WINDOW,
     );
     expect(counts.daysComplete).toBe(0);
   });
 
   it('counts today, since it is a day that happened', () => {
-    const counts = nutritionCounts(fullDay('2026-09-10'), WINDOW);
+    const counts = nutritionCounts(fullDay('2026-09-10'), new Set(), WINDOW);
     expect(counts.daysLogged).toBe(1);
   });
 
   it('ignores anything outside the window', () => {
     const counts = nutritionCounts(
-      [...fullDay('2026-01-01'), ...fullDay('2026-09-09')],
+      [...fullDay('2026-01-01'), ...fullDay('2026-09-09')], new Set(),
       WINDOW,
     );
     expect(counts.daysLogged).toBe(1);
@@ -154,7 +154,7 @@ describe('nutritionCounts', () => {
   });
 
   it('reads as nothing rather than as a run of zeroes', () => {
-    expect(nutritionCounts([], WINDOW).entries).toBe(0);
+    expect(nutritionCounts([], new Set(), WINDOW).entries).toBe(0);
     expect(EMPTY_NUTRITION_COUNTS.daysLogged).toBe(0);
   });
 });
@@ -164,7 +164,7 @@ describe('nutrientAverages', () => {
     // Two days of 600 calories inside a thirty-day window averages 600, not 40.
     // A day nobody logged is not a day of nothing.
     const rows = nutrientAverages(
-      [...fullDay('2026-09-08'), ...fullDay('2026-09-09')],
+      [...fullDay('2026-09-08'), ...fullDay('2026-09-09')], new Set(),
       WINDOW,
     );
     const calories = rows.find(r => r.key === 'calorieKcal');
@@ -173,7 +173,7 @@ describe('nutrientAverages', () => {
 
   it('leaves today out, since it is still being eaten', () => {
     const rows = nutrientAverages(
-      [...fullDay('2026-09-09'), ...fullDay('2026-09-10', { amounts: { calorieKcal: 10 } })],
+      [...fullDay('2026-09-09'), ...fullDay('2026-09-10', { amounts: { calorieKcal: 10 } })], new Set(),
       WINDOW,
     );
     expect(rows.find(r => r.key === 'calorieKcal')?.days).toBe(1);
@@ -182,7 +182,7 @@ describe('nutrientAverages', () => {
 
   it('leaves out a day nobody finished logging', () => {
     const rows = nutrientAverages(
-      [...fullDay('2026-09-08'), entry('2026-09-09', { amounts: { calorieKcal: 5 } })],
+      [...fullDay('2026-09-08'), entry('2026-09-09', { amounts: { calorieKcal: 5 } })], new Set(),
       WINDOW,
     );
     expect(rows.find(r => r.key === 'calorieKcal')?.days).toBe(1);
@@ -194,7 +194,7 @@ describe('nutrientAverages', () => {
       [
         ...fullDay('2026-09-08'), water('2026-09-08', 2000),
         entry('2026-09-09', { amounts: { calorieKcal: 5 } }), water('2026-09-09'),
-      ],
+      ], new Set(),
       WINDOW,
     );
     expect(rows.find(r => r.key === 'calorieKcal')).toMatchObject({ days: 1, average: 600 });
@@ -208,7 +208,7 @@ describe('nutrientAverages', () => {
       [
         ...fullDay('2026-09-08', { amounts: { calorieKcal: 300, fiberG: 4 } }),
         ...fullDay('2026-09-09', { amounts: { calorieKcal: 300 } }),
-      ],
+      ], new Set(),
       WINDOW,
     );
     expect(rows.find(r => r.key === 'calorieKcal')?.days).toBe(2);
@@ -232,7 +232,7 @@ describe('nutrientAverages', () => {
         ...partial('2026-09-07'),
         ...partial('2026-09-08'),
         ...fullDay('2026-09-09', { amounts: { calorieKcal: 400, fiberG: 5 } }),
-      ],
+      ], new Set(),
       WINDOW,
     );
     expect(rows.find(r => r.key === 'calorieKcal')).toMatchObject({ days: 3 });
@@ -244,7 +244,7 @@ describe('nutrientAverages', () => {
       [
         entry('2026-09-08', { slot: 'breakfast', hour: 8, amounts: { calorieKcal: 300, fiberG: 3 } }),
         entry('2026-09-08', { slot: 'dinner', hour: 19, amounts: { calorieKcal: 700 } }),
-      ],
+      ], new Set(),
       WINDOW,
     );
     expect(rows.some(r => r.key === 'fiberG')).toBe(false);
@@ -255,7 +255,7 @@ describe('nutrientAverages', () => {
     // The water entry states nothing but water: counted as a food it would
     // veto calories on every day somebody drank anything.
     const rows = nutrientAverages(
-      [...fullDay('2026-09-08'), water('2026-09-08', 1800)],
+      [...fullDay('2026-09-08'), water('2026-09-08', 1800)], new Set(),
       WINDOW,
     );
     expect(rows.find(r => r.key === 'calorieKcal')).toMatchObject({ days: 1, average: 600 });
@@ -264,18 +264,18 @@ describe('nutrientAverages', () => {
   });
 
   it('gives a nutrient nothing stated no average at all', () => {
-    const rows = nutrientAverages(fullDay('2026-09-08'), WINDOW);
+    const rows = nutrientAverages(fullDay('2026-09-08'), new Set(), WINDOW);
     expect(rows.some(r => r.key === 'caffeineMg')).toBe(false);
   });
 
   it('says nothing for a window with nothing finished in it', () => {
-    expect(nutrientAverages([], WINDOW)).toEqual([]);
-    expect(nutrientAverages(fullDay('2026-09-10'), WINDOW)).toEqual([]);
+    expect(nutrientAverages([], new Set(), WINDOW)).toEqual([]);
+    expect(nutrientAverages(fullDay('2026-09-10'), new Set(), WINDOW)).toEqual([]);
   });
 
   it('reports in the order a label prints them', () => {
     const rows = nutrientAverages(
-      fullDay('2026-09-08', { amounts: { proteinG: 10, calorieKcal: 300 } }),
+      fullDay('2026-09-08', { amounts: { proteinG: 10, calorieKcal: 300 } }), new Set(),
       WINDOW,
     );
     expect(rows.map(r => r.key)).toEqual(['calorieKcal', 'proteinG']);
@@ -364,7 +364,7 @@ describe('nutritionCounts, the averaged days', () => {
   it('counts the complete days the averages draw from, which stop at yesterday', () => {
     // Today's complete day is complete but not averaged, so a nutrient every
     // finished day stated no longer reads as "across fewer days".
-    const counts = nutritionCounts([...fullDay('2026-09-08'), ...fullDay('2026-09-10')], WINDOW);
+    const counts = nutritionCounts([...fullDay('2026-09-08'), ...fullDay('2026-09-10')], new Set(), WINDOW);
     expect(counts.daysComplete).toBe(2);
     expect(counts.daysAveraged).toBe(1);
   });
@@ -405,21 +405,21 @@ describe('sourceMix', () => {
 describe('hasNutritionData', () => {
   it('has nothing to say about a record of only water', () => {
     // It used to open the Eating card on "Days you logged 0 of 30".
-    expect(hasNutritionData(nutritionCounts([water('2026-09-08'), water('2026-09-09')], WINDOW))).toBe(false);
+    expect(hasNutritionData(nutritionCounts([water('2026-09-08'), water('2026-09-09')], new Set(), WINDOW))).toBe(false);
   });
 
   it('separates nothing logged from nothing looked at yet', () => {
     // A null means nothing has read yet, which is a third answer and must not
     // render as a row of zeroes.
     expect(hasNutritionData(null)).toBe(false);
-    expect(hasNutritionData(nutritionCounts([], WINDOW))).toBe(false);
-    expect(hasNutritionData(nutritionCounts(fullDay('2026-09-08'), WINDOW))).toBe(true);
+    expect(hasNutritionData(nutritionCounts([], new Set(), WINDOW))).toBe(false);
+    expect(hasNutritionData(nutritionCounts(fullDay('2026-09-08'), new Set(), WINDOW))).toBe(true);
   });
 });
 
 describe('foodDayInputs', () => {
   it('gives a day that reached two meals a row of its totals', () => {
-    const [row] = foodDayInputs(fullDay('2026-09-08'));
+    const [row] = foodDayInputs(fullDay('2026-09-08'), new Set());
     expect(row.dayKey).toBe('2026-09-08');
     expect(row.nutrients).toEqual({ calorieKcal: 600, proteinG: 20 });
   });
@@ -429,17 +429,17 @@ describe('foodDayInputs', () => {
     // got on with their life did not eat 300 calories, and a correlation fed
     // that figure manufactures "your mood is lower on the days you eat less"
     // out of the days somebody stopped logging at 11am.
-    expect(foodDayInputs([entry('2026-09-08')])).toEqual([]);
+    expect(foodDayInputs([entry('2026-09-08')], new Set())).toEqual([]);
   });
 
   it('leaves the day\'s water out: not a meal, not a food, and no veto on the rest', () => {
     // Water states nothing but water, so under the every-entry coverage rule
     // it used to erase every other nutrient from the day.
-    const [row] = foodDayInputs([...fullDay('2026-09-08'), water('2026-09-08')]);
+    const [row] = foodDayInputs([...fullDay('2026-09-08'), water('2026-09-08')], new Set());
     expect(row.nutrients).toEqual({ calorieKcal: 600, proteinG: 20 });
     expect(row.labels).toEqual(['porridge']);
     // And breakfast plus a glass of water is still breakfast alone.
-    expect(foodDayInputs([entry('2026-09-08'), water('2026-09-08')])).toEqual([]);
+    expect(foodDayInputs([entry('2026-09-08'), water('2026-09-08')], new Set())).toEqual([]);
   });
 
   it('adds a nutrient a task logged on its own to the day total, without making it a meal', () => {
@@ -449,19 +449,19 @@ describe('foodDayInputs', () => {
       slot: null,
     });
     const meals = fullDay('2026-09-08', { amounts: { calorieKcal: 300, sodiumMg: 400 } });
-    const [row] = foodDayInputs([...meals, sodium('2026-09-08', 500)]);
+    const [row] = foodDayInputs([...meals, sodium('2026-09-08', 500)], new Set());
     expect(row.nutrients.sodiumMg).toBe(1300);
     expect(row.nutrients.calorieKcal).toBe(600);
     expect(row.labels).toEqual(['porridge']);
     // Not a second meal: breakfast plus a supplement is still breakfast alone.
-    expect(foodDayInputs([entry('2026-09-08'), sodium('2026-09-08', 500)])).toEqual([]);
+    expect(foodDayInputs([entry('2026-09-08'), sodium('2026-09-08', 500)], new Set())).toEqual([]);
   });
 
   it('pools every unslotted entry into one bucket, so two snacks are not two meals', () => {
     expect(foodDayInputs([
       entry('2026-09-08', { slot: null, hour: 11 }),
       entry('2026-09-08', { slot: null, hour: 16 }),
-    ])).toEqual([]);
+    ], new Set())).toEqual([]);
   });
 
   it('keeps today, unlike the averages', () => {
@@ -470,7 +470,7 @@ describe('foodDayInputs', () => {
     // that question — so dropping today would cost somebody the day they are
     // most likely to be looking at.
     const todayKey = WINDOW.todayKey;
-    expect(foodDayInputs(fullDay(todayKey)).map(r => r.dayKey)).toEqual([todayKey]);
+    expect(foodDayInputs(fullDay(todayKey), new Set()).map(r => r.dayKey)).toEqual([todayKey]);
   });
 
   it('drops a nutrient that only some of the day stated, rather than reporting a partial total', () => {
@@ -480,7 +480,7 @@ describe('foodDayInputs', () => {
     const [row] = foodDayInputs([
       entry('2026-09-08', { slot: 'breakfast', amounts: { calorieKcal: 300, fiberG: 4 } }),
       entry('2026-09-08', { slot: 'dinner', amounts: { calorieKcal: 500 } }),
-    ]);
+    ], new Set());
     expect(row.nutrients.calorieKcal).toBe(800);
     expect(row.nutrients.fiberG).toBeUndefined();
   });
@@ -489,7 +489,7 @@ describe('foodDayInputs', () => {
     const [row] = foodDayInputs([
       entry('2026-09-08', { slot: 'breakfast', amounts: { calorieKcal: 300 } }),
       entry('2026-09-08', { slot: 'dinner', amounts: { calorieKcal: 500 } }),
-    ]);
+    ], new Set());
     expect('proteinG' in row.nutrients).toBe(false);
   });
 
@@ -499,7 +499,7 @@ describe('foodDayInputs', () => {
     const [row] = foodDayInputs([
       entry('2026-09-08', { slot: 'breakfast', label: 'Coffee' }),
       entry('2026-09-08', { slot: 'dinner', label: 'coffee' }),
-    ]);
+    ], new Set());
     expect(row.labels).toEqual(['coffee']);
   });
 
@@ -507,7 +507,7 @@ describe('foodDayInputs', () => {
     expect(foodDayInputs([
       ...fullDay('2026-09-09'),
       ...fullDay('2026-09-07'),
-    ]).map(r => r.dayKey)).toEqual(['2026-09-07', '2026-09-09']);
+    ], new Set()).map(r => r.dayKey)).toEqual(['2026-09-07', '2026-09-09']);
   });
 });
 
@@ -588,7 +588,7 @@ describe('foodDayInputs food keys', () => {
         : entry(dayKey, { label: "Bread, Dave's Killer 21 grain", itemId: 'bread', productId: 'dk', slot: 'breakfast' });
       rows.push(bread, entry(dayKey, { label: 'Soup', slot: 'dinner', hour: 19 }));
     }
-    const days = foodDayInputs(rows);
+    const days = foodDayInputs(rows, new Set());
     expect(days).toHaveLength(15);
     expect(days.every(day => day.labels.includes('item:bread'))).toBe(true);
   });
@@ -619,19 +619,19 @@ describe('produceAverage', () => {
 
   it('averages complete, finished days, and leaves today out', () => {
     const entries = [...produceDay('2026-09-08'), ...produceDay('2026-09-09'), ...produceDay('2026-09-10')];
-    expect(produceAverage(entries, WINDOW)).toEqual({ vegetable: 2, fruit: 1, days: 2, daysLeftOut: 0 });
+    expect(produceAverage(entries, new Set(), WINDOW)).toEqual({ vegetable: 2, fruit: 1, days: 2, daysLeftOut: 0 });
   });
 
   it('is null when nothing qualifies, rather than an average of zero', () => {
-    expect(produceAverage([], WINDOW)).toBeNull();
+    expect(produceAverage([], new Set(), WINDOW)).toBeNull();
     // One meal is not a day.
-    expect(produceAverage([entry('2026-09-08', { label: 'Carrots' })], WINDOW)).toBeNull();
+    expect(produceAverage([entry('2026-09-08', { label: 'Carrots' })], new Set(), WINDOW)).toBeNull();
   });
 
   it('leaves out a day with an entry it could not measure, and says so', () => {
     const unweighed = { ...entry('2026-09-08', { label: 'Broccoli', slot: 'dinner' }), grams: null };
     const entries = [...produceDay('2026-09-08', [unweighed]), ...produceDay('2026-09-09')];
-    expect(produceAverage(entries, WINDOW)).toEqual({ vegetable: 2, fruit: 1, days: 1, daysLeftOut: 1 });
+    expect(produceAverage(entries, new Set(), WINDOW)).toEqual({ vegetable: 2, fruit: 1, days: 1, daysLeftOut: 1 });
   });
 });
 
@@ -641,7 +641,7 @@ describe('daysWithinLimits', () => {
 
   it('counts the measurable days at or under each limit', () => {
     const rows = daysWithinLimits(
-      [...fullDay('2026-09-07', sat(4)), ...fullDay('2026-09-08', sat(8)), ...fullDay('2026-09-09', sat(12))],
+      [...fullDay('2026-09-07', sat(4)), ...fullDay('2026-09-08', sat(8)), ...fullDay('2026-09-09', sat(12))], new Set(),
       WINDOW,
       { satFatG: 16, proteinG: 100 },
       ['satFatG'],
@@ -656,7 +656,7 @@ describe('daysWithinLimits', () => {
         entry('2026-09-09', { slot: 'breakfast', amounts: { satFatG: 30 } }),
         entry('2026-09-09', { slot: 'dinner', amounts: { calorieKcal: 900 } }),
         ...fullDay('2026-09-10', sat(30)),
-      ],
+      ], new Set(),
       WINDOW,
       { satFatG: 16 },
       ['satFatG'],
@@ -665,8 +665,8 @@ describe('daysWithinLimits', () => {
   });
 
   it('says nothing for a goal, or a limit with nothing measured', () => {
-    expect(daysWithinLimits(fullDay('2026-09-08', sat(4)), WINDOW, { satFatG: 16 }, [])).toEqual([]);
-    expect(daysWithinLimits(fullDay('2026-09-08'), WINDOW, { sugarG: 35 }, ['sugarG'])).toEqual([]);
+    expect(daysWithinLimits(fullDay('2026-09-08', sat(4)), new Set(), WINDOW, { satFatG: 16 }, [])).toEqual([]);
+    expect(daysWithinLimits(fullDay('2026-09-08'), new Set(), WINDOW, { sugarG: 35 }, ['sugarG'])).toEqual([]);
   });
 });
 
@@ -675,7 +675,7 @@ describe('nutrientDailySeries', () => {
 
   it('gives one slot per day up to yesterday, null where a day cannot speak', () => {
     const rows = [...fullDay('2026-09-08'), entry('2026-09-09', { slot: 'breakfast' })];
-    const series = nutrientDailySeries(rows, week, 'calorieKcal');
+    const series = nutrientDailySeries(rows, new Set(), week, 'calorieKcal');
     expect(series.map(d => d.dayKey)).toEqual([
       '2026-09-04', '2026-09-05', '2026-09-06', '2026-09-07', '2026-09-08', '2026-09-09',
     ]);
@@ -685,8 +685,8 @@ describe('nutrientDailySeries', () => {
 
   it('agrees with the average it sits beside', () => {
     const rows = [...fullDay('2026-09-07'), ...fullDay('2026-09-08', { amounts: { calorieKcal: 500 } })];
-    const amounts = nutrientDailySeries(rows, WINDOW, 'calorieKcal').flatMap(d => (d.amount === null ? [] : [d.amount]));
-    const avg = nutrientAverages(rows, WINDOW).find(r => r.key === 'calorieKcal')!;
+    const amounts = nutrientDailySeries(rows, new Set(), WINDOW, 'calorieKcal').flatMap(d => (d.amount === null ? [] : [d.amount]));
+    const avg = nutrientAverages(rows, new Set(), WINDOW).find(r => r.key === 'calorieKcal')!;
     expect(amounts).toHaveLength(avg.days);
     expect(amounts.reduce((a, b) => a + b, 0) / amounts.length).toBe(avg.average);
   });
@@ -697,14 +697,14 @@ describe('nutrientDailySeries', () => {
       entry('2026-09-08', { slot: 'dinner', amounts: { calorieKcal: 700 } }),
     ];
     const at = (key: 'calorieKcal' | 'fiberG') =>
-      nutrientDailySeries(rows, week, key).find(d => d.dayKey === '2026-09-08')!.amount;
+      nutrientDailySeries(rows, new Set(), week, key).find(d => d.dayKey === '2026-09-08')!.amount;
     expect(at('calorieKcal')).toBe(1000);
     expect(at('fiberG')).toBeNull();
   });
 
   it('never includes today', () => {
     const rows = fullDay('2026-09-10');
-    const series = nutrientDailySeries(rows, week, 'calorieKcal');
+    const series = nutrientDailySeries(rows, new Set(), week, 'calorieKcal');
     expect(series.some(d => d.dayKey === '2026-09-10')).toBe(false);
   });
 });
@@ -726,18 +726,18 @@ describe('alcohol in the food log reads', () => {
 
   it('marks a complete day that stated alcohol, and only that day', () => {
     const rows = [...fullDay('2026-09-08'), lager('2026-09-08'), ...fullDay('2026-09-09')];
-    const byDay = new Map(foodDayInputs(rows).map(row => [row.dayKey, row]));
+    const byDay = new Map(foodDayInputs(rows, new Set()).map(row => [row.dayKey, row]));
     expect(byDay.get('2026-09-08')!.labels).toContain(ALCOHOL_DAY_KEY);
     expect(byDay.get('2026-09-09')!.labels).not.toContain(ALCOHOL_DAY_KEY);
   });
 
   it('does not mark a stated zero', () => {
     const rows = [...fullDay('2026-09-08', { amounts: { calorieKcal: 300, alcoholG: 0 } })];
-    expect(foodDayInputs(rows)[0].labels).not.toContain(ALCOHOL_DAY_KEY);
+    expect(foodDayInputs(rows, new Set())[0].labels).not.toContain(ALCOHOL_DAY_KEY);
   });
 
   it('does not make a thin day a day: one meal with a drink is still refused', () => {
-    expect(foodDayInputs([lager('2026-09-08')])).toEqual([]);
+    expect(foodDayInputs([lager('2026-09-08')], new Set())).toEqual([]);
   });
 
   it('names the key Alcohol, and only when something stated it', () => {
@@ -747,6 +747,27 @@ describe('alcohol in the food log reads', () => {
 
   it('has no average, since only drinking days state it', () => {
     const rows = [...fullDay('2026-09-08'), lager('2026-09-08')];
-    expect(nutrientAverages(rows, WINDOW).some(row => row.key === 'alcoholG')).toBe(false);
+    expect(nutrientAverages(rows, new Set(), WINDOW).some(row => row.key === 'alcoholG')).toBe(false);
+  });
+});
+
+describe('a day marked as not fully logged', () => {
+  const entries = [
+    entry('2026-08-01', { slot: 'breakfast' }),
+    entry('2026-08-01', { slot: 'lunch' }),
+  ];
+  const marked = new Set(['2026-08-01']);
+  const window: CookingWindow = { startKey: '2026-08-01', endKey: '2026-08-03', todayKey: '2026-08-03' };
+
+  it('is logged but not complete', () => {
+    expect(nutritionCounts(entries, marked, window)).toMatchObject({ daysLogged: 1, daysComplete: 0, daysAveraged: 0 });
+  });
+
+  it('is left out of averages, the chart and the daily inputs', () => {
+    expect(nutrientAverages(entries, new Set(), window)).not.toEqual([]);
+    expect(nutrientAverages(entries, marked, window)).toEqual([]);
+    expect(nutrientDailySeries(entries, marked, window, 'calorieKcal')[0].amount).toBeNull();
+    expect(foodDayInputs(entries, marked)).toEqual([]);
+    expect(produceAverage(entries, marked, window)).toBeNull();
   });
 });

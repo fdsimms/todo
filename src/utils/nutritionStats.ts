@@ -153,6 +153,11 @@ export const EMPTY_SOURCE_MIX: SourceMix = {
 /** How many distinct meals a day needs before its figures stand for the day. */
 const COMPLETE_DAY_SLOTS = 2;
 
+// The meal count can't see a skipped dinner after a logged breakfast and lunch,
+// so the person can mark a day as not fully logged. Every function here that
+// decides which days count takes those days as `unlogged`, required so that a
+// new reader can't leave them in.
+
 function round(amount: number): number {
   return Math.round(amount * 10) / 10;
 }
@@ -170,6 +175,7 @@ function inWindow(
 /** How much of the window was logged. */
 export function nutritionCounts(
   entries: readonly FoodLogEntry[],
+  unlogged: ReadonlySet<string>,
   window: CookingWindow,
 ): NutritionCounts {
   const slotsByDay = new Map<string, Set<string>>();
@@ -191,7 +197,7 @@ export function nutritionCounts(
   let daysComplete = 0;
   let daysAveraged = 0;
   for (const [dayKey, slots] of slotsByDay) {
-    if (slots.size < COMPLETE_DAY_SLOTS) continue;
+    if (slots.size < COMPLETE_DAY_SLOTS || unlogged.has(dayKey)) continue;
     daysComplete += 1;
     if (dayKey < window.todayKey) daysAveraged += 1;
   }
@@ -232,6 +238,7 @@ export interface ProduceAverage {
  */
 export function produceAverage(
   entries: readonly FoodLogEntry[],
+  unlogged: ReadonlySet<string>,
   window: CookingWindow,
   recipeGrams?: RecipeProduceResolver,
 ): ProduceAverage | null {
@@ -247,7 +254,8 @@ export function produceAverage(
   let fruit = 0;
   let days = 0;
   let daysLeftOut = 0;
-  for (const dayEntries of byDay.values()) {
+  for (const [dayKey, dayEntries] of byDay) {
+    if (unlogged.has(dayKey)) continue;
     const slots = new Set(
       dayEntries.filter(e => !isNutrientOnlyEntry(e)).map(e => e.slot ?? 'none'),
     );
@@ -299,9 +307,10 @@ export function produceAverage(
  */
 export function nutrientAverages(
   entries: readonly FoodLogEntry[],
+  unlogged: ReadonlySet<string>,
   window: CookingWindow,
 ): NutrientAverage[] {
-  const counted = countedDayTotals(entries, window);
+  const counted = countedDayTotals(entries, unlogged, window);
   const out: NutrientAverage[] = [];
   for (const key of NUTRIENT_KEYS) {
     // Alcohol has no average: it is averaged over the days that stated it, and
@@ -330,6 +339,7 @@ export function nutrientAverages(
  */
 function countedDayTotals(
   entries: readonly FoodLogEntry[],
+  unlogged: ReadonlySet<string>,
   window: CookingWindow,
 ): Map<string, Partial<Record<NutrientKey, number>>> {
   const totals = new Map<string, Partial<Record<NutrientKey, number>>>();
@@ -376,7 +386,7 @@ function countedDayTotals(
 
   const counted = new Map<string, Partial<Record<NutrientKey, number>>>();
   for (const [dayKey, day] of totals) {
-    if ((slotsByDay.get(dayKey)?.size ?? 0) < COMPLETE_DAY_SLOTS) continue;
+    if ((slotsByDay.get(dayKey)?.size ?? 0) < COMPLETE_DAY_SLOTS || unlogged.has(dayKey)) continue;
     const kept: Partial<Record<NutrientKey, number>> = {};
     for (const key of NUTRIENT_KEYS) {
       const amount = day[key];
@@ -411,10 +421,11 @@ export interface NutrientDay {
  */
 export function nutrientDailySeries(
   entries: readonly FoodLogEntry[],
+  unlogged: ReadonlySet<string>,
   window: CookingWindow,
   key: NutrientKey,
 ): NutrientDay[] {
-  const counted = countedDayTotals(entries, window);
+  const counted = countedDayTotals(entries, unlogged, window);
   const out: NutrientDay[] = [];
   const last = dayKeyToDate(window.endKey);
   for (let day = dayKeyToDate(window.startKey); day <= last; day = addDays(day, 1)) {
@@ -464,13 +475,14 @@ export interface LimitDays {
  */
 export function daysWithinLimits(
   entries: readonly FoodLogEntry[],
+  unlogged: ReadonlySet<string>,
   window: CookingWindow,
   targets: Partial<Record<NutrientKey, number>>,
   limits: readonly NutrientKey[],
 ): LimitDays[] {
   const keys = NUTRIENT_KEYS.filter(key => limits.includes(key) && targets[key] !== undefined);
   if (keys.length === 0) return [];
-  const counted = countedDayTotals(entries, window);
+  const counted = countedDayTotals(entries, unlogged, window);
   const out: LimitDays[] = [];
   for (const key of keys) {
     let within = 0;
@@ -712,7 +724,10 @@ export function sourceMix(
  * is therefore absent for the day rather than partial: the same refuse-rather-
  * than-approximate posture `scalePanelToAmount` takes one file over.
  */
-export function foodDayInputs(entries: readonly FoodLogEntry[]): FoodDayInput[] {
+export function foodDayInputs(
+  entries: readonly FoodLogEntry[],
+  unlogged: ReadonlySet<string>,
+): FoodDayInput[] {
   const keyOf = foodKeyResolver(entries);
   const byDay = new Map<string, FoodLogEntry[]>();
   const standaloneByDay = new Map<string, Partial<Record<NutrientKey, number>>>();
@@ -743,7 +758,7 @@ export function foodDayInputs(entries: readonly FoodLogEntry[]): FoodDayInput[] 
     // as `nutritionCounts` treats it: two snacks outside any meal are one
     // moment of logging, not two.
     const slots = new Set(dayEntries.map(e => e.slot ?? 'none'));
-    if (slots.size < COMPLETE_DAY_SLOTS) continue;
+    if (slots.size < COMPLETE_DAY_SLOTS || unlogged.has(dayKey)) continue;
 
     const nutrients: Partial<Record<NutrientKey, number>> = {};
     for (const key of NUTRIENT_KEYS) {

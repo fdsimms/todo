@@ -97,6 +97,7 @@ export function MoodInsightsScreen() {
   // same mistake as reading Health without permission.
   const kitchenEnabled = useSettingsStore(s => s.kitchenEnabled);
   const foodEntries = useFoodLogStore(s => s.insightEntries);
+  const unloggedDays = useFoodLogStore(s => s.unloggedDays);
   const loadFoodInsightWindow = useFoodLogStore(s => s.loadInsightWindow);
   useFocusEffect(
     useCallback(() => {
@@ -140,8 +141,8 @@ export function MoodInsightsScreen() {
   // off, so every food read below reports nothing to say rather than being
   // asked not to look.
   const foodDays = useMemo(
-    () => (kitchenEnabled ? foodDayInputs(foodEntries) : []),
-    [kitchenEnabled, foodEntries],
+    () => (kitchenEnabled ? foodDayInputs(foodEntries, unloggedDays) : []),
+    [kitchenEnabled, foodEntries, unloggedDays],
   );
 
   // Empty while the recording is off, so every read says nothing rather than

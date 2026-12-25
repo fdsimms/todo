@@ -1343,6 +1343,8 @@ export interface Replica {
    * time there.
    */
   screenTimeDays(): { dayKey: string; minutes: number }[];
+  /** Days marked on the phone as not fully logged. */
+  unloggedFoodDays(): string[];
   milestones(): Milestone[];
   /** Every copy flag, newest first. TEMPORARY dev tooling, see `CopyFlag`. */
   copyFlags(): CopyFlag[];
@@ -5118,6 +5120,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
     },
     allMoodLogs: () => db.dbGetAllMoodLogs(),
     screenTimeDays: () => db.dbGetScreenTimeDays(),
+    unloggedFoodDays: () => db.dbGetUnloggedDays(),
     milestones: () => db.dbGetAllMilestones(),
     copyFlags: () => db.dbGetAllCopyFlags(),
     resolveCopyFlag(id: string, resolution: string): CopyFlag {

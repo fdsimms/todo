@@ -170,6 +170,9 @@ export const SYNC_TRACKED_TABLES: readonly SyncTable[] = [
   // it describes the entry rather than the device, and a phone without it
   // would offer only a rename on an entry the other phone can correct.
   { name: 'food_logs', key: ['id'] },
+  // Days marked as not fully logged: without them the other phone's averages
+  // still count the day. Health record, so HEALTH_SYNC_TABLES below.
+  { name: 'food_unlogged_days', key: ['day_key'] },
   // Saved meals. Built from food_logs entries and read the same way they are
   // — a phone missing them offers a shorter list of "log again" shortcuts
   // than the one actually built, which is silent rather than wrong, but a
@@ -1045,6 +1048,8 @@ export const HEALTH_SYNC_TABLES: readonly string[] = [
   'mood_logs', 'milestones', 'experiments', 'medication_logs', 'medication_refills', 'check_ins', 'food_logs', 'workout_sessions', 'workout_sets',
   // A fast is a record of what a body did, beside the food log it is read with.
   'fasts',
+  // Which days of the food log are incomplete travels with the log.
+  'food_unlogged_days',
   // How long somebody used their phone each day is behavioural health data
   // once it is read against their mood.
   'screen_time_days',
