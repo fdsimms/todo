@@ -12,7 +12,6 @@ import {
   View,
   Text,
   ScrollView,
-  ActivityIndicator,
   StyleSheet,
 } from 'react-native';
 import { SheetModal } from './SheetModal';
@@ -45,6 +44,7 @@ import { allSectionsOf, sectionsOf } from '../utils/recipeSections';
 import { SheetHeader } from './SheetHeader';
 import { SheetHeaderButton } from './SheetHeaderButton';
 import { EmptyState } from './EmptyState';
+import { RecipeImportSkeleton } from './ImportSkeletons';
 import { RecipeSourcePicker } from './RecipeSourcePicker';
 import { ExtractedIngredientRow } from './ExtractedIngredientRow';
 import { ImportApplyRow } from './ImportApplyRow';
@@ -627,14 +627,15 @@ export function RecipeExtractSheet({ visible, recipe, onClose }: Props) {
   const renderBody = () => {
     if (loading) {
       return (
-        <View style={styles.centered}>
-          <ActivityIndicator color={colors.purple} />
-          <Text style={styles.loadingText}>
-            {input.fetching ? 'Opening the page…'
-              : input.usingPhoto ? `Reading the photo${input.photos.length > 1 ? 's' : ''}…`
-              : 'Reading the recipe…'}
-          </Text>
-        </View>
+        <RecipeImportSkeleton
+          rowStyles={styles}
+          working={input.fetching ? 'Opening the page…'
+            : input.usingPhoto ? `Reading the photo${input.photos.length > 1 ? 's' : ''}…`
+            : 'Reading the recipe…'}
+          isNew={false}
+          isBook={input.usingPhoto}
+          showUrl={!input.usingLink}
+        />
       );
     }
 
@@ -938,7 +939,6 @@ function makeStyles(colors: Colors) {
       borderBottomColor: colors.separator,
     },
     centered: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.xl, gap: spacing.md },
-    loadingText: { color: colors.textSecondary, fontSize: font.md, textAlign: 'center' },
     intro: {
       color: colors.textTertiary,
       fontSize: font.sm,

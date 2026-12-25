@@ -74,6 +74,7 @@ import { LimitImpactLines } from './LimitImpactLines';
 import { useLimitImpact } from '../hooks/useLimitImpact';
 import { ESTIMATE_AMOUNT_OPTIONS, UNIT_OPTIONS, amountRefusal, amountText, factorFromTyped, type AmountUnit } from './EstimateAmountSheet';
 import { InlineAction } from './InlineAction';
+import { GhostText, Skeleton } from './Skeleton';
 import { HoldFromHealthRow } from './HoldFromHealthRow';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { holdOnLog } from '../utils/foodHold';
@@ -1524,7 +1525,31 @@ export function EstimatePanel({ description: rawDescription, onDescriptionChange
             </View>
           )}
 
-          {estimate && <MealPickerRow value={chosenSlot} onChange={setChosenSlot} />}
+          {(estimate || loading) && <MealPickerRow value={chosenSlot} onChange={setChosenSlot} />}
+
+          {loading && !estimate && (
+            <Skeleton label="Estimating" style={styles.card}>
+              <View style={styles.resultHead}>
+                <GhostText style={styles.cardTitle}>Chicken burrito bowl</GhostText>
+                <Text style={styles.estimateTag}>Estimate</Text>
+              </View>
+              <GhostText style={styles.quantity}>Based on 1 bowl (450 g)</GhostText>
+              <View style={styles.ghostKcal}>
+                <GhostText style={styles.bigKcal}>640</GhostText>
+                <Text style={styles.bigKcalUnit}> cal</Text>
+              </View>
+              <View style={styles.macros}>
+                {MACRO_KEYS.map(key => (
+                  <View key={key} style={styles.macro}>
+                    <GhostText style={styles.macroValue}>38g</GhostText>
+                    <Text style={styles.macroLabel}>{MACRO_LABEL[key]}</Text>
+                  </View>
+                ))}
+              </View>
+              <GhostText style={styles.claim}>An estimate from what you typed, not a</GhostText>
+              <GhostText style={styles.claim}>measurement.</GhostText>
+            </Skeleton>
+          )}
 
           {estimate && (
             <View style={[styles.card, loading && styles.cardBusy]}>
@@ -1916,6 +1941,7 @@ function makeStyles(colors: Colors) {
     resultHead: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm },
     estimateTag: { color: colors.textSecondary, fontSize: font.xs },
     bigKcal: { color: colors.text, fontSize: 34, fontWeight: fontWeight.bold },
+    ghostKcal: { flexDirection: 'row', alignItems: 'baseline' },
     bigKcalUnit: { color: colors.textSecondary, fontSize: font.md, fontWeight: fontWeight.medium },
     macros: { flexDirection: 'row', gap: spacing.sm },
     macro: {

@@ -12,6 +12,7 @@ import { useColors } from '../theme/ThemeContext';
 import { radius, border, interaction, type Colors } from '../theme';
 import { useRegisterPendingEdit, type PendingEdits } from '../hooks/usePendingEdits';
 import { TextField } from './TextField';
+import { GhostText } from './Skeleton';
 
 // Not off `spacing`: these sit inside a line of running text rather than
 // between blocks, so the box wants to be tight to its own glyphs — a chip
@@ -167,6 +168,23 @@ export function InlineEditableText({
         </Text>
       </View>
     </TouchableOpacity>
+  );
+}
+
+/** The same chip while its value is still on the way. `children` is a value about as long as the real one. */
+export function InlineEditableGhost({ textStyle, fill = false, children }: {
+  textStyle?: StyleProp<TextStyle>;
+  fill?: boolean;
+  children: string;
+}) {
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  return (
+    <View style={fill ? styles.fill : undefined}>
+      <View style={[styles.readWrap, fill && styles.readWrapFill]}>
+        <GhostText style={textStyle}>{children}</GhostText>
+      </View>
+    </View>
   );
 }
 

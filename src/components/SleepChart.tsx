@@ -2,6 +2,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import { View, Text, StyleSheet, PanResponder, type GestureResponderEvent, type LayoutChangeEvent } from 'react-native';
 import Svg, { Line, Rect } from 'react-native-svg';
 import { format } from 'date-fns/format';
+import { GhostBlock, GhostPulse, GhostText } from './Skeleton';
 import { useColors } from '../theme/ThemeContext';
 import { spacing, font, fontWeight, radius, type Colors } from '../theme';
 import { haptics } from '../utils/haptics';
@@ -518,6 +519,61 @@ export function SleepStageTimeline({ night, use24Hour }: TimelineProps) {
   );
 }
 
+/** A bar's top and bottom in the plot, from the top (0) to the bottom (1), repeated over the window's days. */
+const GHOST_TIMES = [[0.12, 0.86], [0.2, 0.92], [0.05, 0.78], [0.16, 0.88], [0.1, 0.83], [0.26, 0.95], [0.18, 0.9]];
+const GHOST_HOURS = [[0.2, 1], [0.12, 1], [0.27, 1], [0.16, 1], [0.32, 1], [0.1, 1], [0.22, 1]];
+const GHOST_LINES = [0, 0.25, 0.5, 0.75, 1];
+
+/** Either chart while Health is being read: which days it covers is known, how long each night was isn't. */
+export function SleepChartGhost({ dayKeys, chart }: { dayKeys: readonly string[]; chart: 'times' | 'hours' }) {
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const bars = chart === 'times' ? GHOST_TIMES : GHOST_HOURS;
+  return (
+    <View>
+      <View style={{ height: CHART_HEIGHT }}>
+        {GHOST_LINES.map(at => (
+          <React.Fragment key={at}>
+            <GhostText style={[styles.axisLabel, { top: at * CHART_HEIGHT - 7 }]}>{chart === 'times' ? '10 PM' : '8h'}</GhostText>
+            <View style={[styles.ghostLine, { top: at * CHART_HEIGHT }]} />
+          </React.Fragment>
+        ))}
+        <GhostPulse style={styles.ghostBars}>
+          {dayKeys.map((key, i) => {
+            const [top, bottom] = bars[i % bars.length];
+            return (
+              <View key={key} style={styles.ghostSlot}>
+                <View style={[styles.ghostBar, { top: top * CHART_HEIGHT, height: (bottom - top) * CHART_HEIGHT }]} />
+              </View>
+            );
+          })}
+        </GhostPulse>
+      </View>
+      <DayAxis dayKeys={dayKeys} styles={styles} />
+    </View>
+  );
+}
+
+/** A night's stages while Health is being read: their names and colors are fixed, their times aren't. */
+export function SleepStagesGhost() {
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  return (
+    <View>
+      <GhostBlock style={styles.stageTrack} />
+      <View style={styles.stageLegend}>
+        {SLEEP_STAGE_ORDER.map(k => (
+          <View key={k} style={styles.stageItem}>
+            <View style={[styles.stageDot, { backgroundColor: sleepStageColor(k, colors) }]} />
+            <Text style={styles.stageName}>{SLEEP_STAGE_LABEL[k]}</Text>
+            <GhostText style={styles.stageValue}>{formatSleepDuration(72)}</GhostText>
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+}
+
 /** The window's first and last day under the plot. */
 function DayAxis({ dayKeys, styles }: { dayKeys: readonly string[]; styles: ReturnType<typeof makeStyles> }) {
   if (dayKeys.length === 0) return null;
@@ -532,6 +588,16 @@ function DayAxis({ dayKeys, styles }: { dayKeys: readonly string[]; styles: Retu
 const makeStyles = (colors: Colors) => StyleSheet.create({
   svg: { position: 'absolute', left: AXIS_WIDTH, top: 0 },
   touch: { position: 'absolute', left: AXIS_WIDTH, right: 0, top: 0, bottom: 0 },
+  ghostLine: { position: 'absolute', left: AXIS_WIDTH, right: 0, height: 1, backgroundColor: colors.separator },
+  ghostBars: { position: 'absolute', left: AXIS_WIDTH, right: 0, top: 0, bottom: 0, flexDirection: 'row' },
+  ghostSlot: { flex: 1, alignItems: 'center' },
+  ghostBar: {
+    position: 'absolute',
+    width: `${BAR_FILL * 100}%`,
+    minWidth: MIN_BAR_WIDTH,
+    borderRadius: 3,
+    backgroundColor: colors.bgQuaternary,
+  },
   tooltip: {
     position: 'absolute',
     width: TOOLTIP_WIDTH,

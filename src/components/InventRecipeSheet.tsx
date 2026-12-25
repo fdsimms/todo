@@ -24,6 +24,8 @@ import { useGroceryStore } from '../store/useGroceryStore';
 import { SheetHeader } from './SheetHeader';
 import { SheetHeaderButton } from './SheetHeaderButton';
 import { InlineAction } from './InlineAction';
+import { Skeleton } from './Skeleton';
+import { GhostIdeaRows } from './SkeletonRows';
 import { useKeyboardInsetScroll } from '../hooks/useKeyboardInsetScroll';
 import { haptics } from '../utils/haptics';
 import { recipeInBook, recipeNameKey } from '../utils/recipeUtils';
@@ -325,10 +327,17 @@ export function InventRecipeSheet({ visible, onClose, onCreated }: Props) {
           )}
 
           {generating ? (
-            <View style={styles.generating}>
-              <ActivityIndicator color={colors.purple} />
-              <Text style={styles.generatingText}>Thinking up recipes…</Text>
-            </View>
+            <>
+              <View style={styles.generating}>
+                <ActivityIndicator color={colors.purple} />
+                <Text style={styles.generatingText}>Thinking up recipes…</Text>
+              </View>
+              {ideas.length === 0 && (
+                <Skeleton style={styles.ghosts}>
+                  <GhostIdeaRows rowStyles={styles} />
+                </Skeleton>
+              )}
+            </>
           ) : generateError ? (
             <View style={styles.generateError}>
               <Text style={styles.generateErrorText}>{generateError}</Text>
@@ -393,6 +402,8 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   ideaCta: { alignItems: 'flex-start' },
   generating: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.sm },
   generatingText: { fontSize: font.sm, color: colors.textSecondary },
+  // The list's own gap, which the gray rows are one level too deep to get.
+  ghosts: { gap: spacing.sm },
   generateError: { gap: spacing.sm, alignItems: 'flex-start' },
   generateRetry: { alignSelf: 'flex-end', marginTop: spacing.xs },
   generateErrorText: { fontSize: font.sm, color: colors.redText, lineHeight: lineHeight.sm },

@@ -14,7 +14,7 @@ import { NameSheet, type NameRequest } from './NameSheet';
 import { WorkoutTimesSheet, type TimeEnd } from './WorkoutTimesSheet';
 import { WorkoutRecordRows } from './WorkoutRecordRows';
 import { WorkoutStatTiles } from './WorkoutStatTiles';
-import { WorkoutHeartRateCard } from './WorkoutHeartRateCard';
+import { WorkoutHeartRateCard, WorkoutHeartRateGhost } from './WorkoutHeartRateCard';
 import { ExerciseDetailSheet } from './ExerciseDetailSheet';
 import { BusyIcon } from './BusyIcon';
 import type { WorkoutSet } from '../types';
@@ -135,7 +135,7 @@ export function WorkoutDetailSheet({ visible, sessionId, onClose, onOpenRoutine 
   const measuredOnWatch = (inHealth || awaitingWatch) && session?.measuredOnWatch === true;
 
   // ==== heart rate, read back from Health (phase 9) ====
-  const heartRate = useWorkoutHeartRate(session, visible);
+  const { value: heartRate, reading: readingHeartRate } = useWorkoutHeartRate(session, visible);
   const typedMaxHeartRate = useSettingsStore(s => s.maxHeartRate);
   const birthYear = useSettingsStore(s => s.bodyProfile.birthYear);
 
@@ -452,6 +452,12 @@ export function WorkoutDetailSheet({ visible, sessionId, onClose, onOpenRoutine 
               unit={unit}
             />
 
+            {readingHeartRate && (
+              <>
+                <Text style={styles.groupLabel}>Heart rate</Text>
+                <WorkoutHeartRateGhost />
+              </>
+            )}
             {heartRate && (
               <>
                 <Text style={styles.groupLabel}>Heart rate</Text>

@@ -5,7 +5,6 @@ import {
   Text,
   TouchableOpacity,
   ScrollView,
-  ActivityIndicator,
   StyleSheet,
 } from 'react-native';
 import { SheetModal } from './SheetModal';
@@ -17,6 +16,8 @@ import { haptics } from '../utils/haptics';
 import { confirmDiscard } from '../utils/confirmDiscard';
 import { useTemplateStore } from '../store/useTemplateStore';
 import { EmptyState } from './EmptyState';
+import { Skeleton, WorkingLine } from './Skeleton';
+import { GhostChecklist } from './SkeletonRows';
 import { suggestTemplateItems, describeAIError, type TemplateItemSuggestion } from '../services/aiSuggestions';
 import { SheetHeader } from './SheetHeader';
 import { SheetHeaderButton } from './SheetHeaderButton';
@@ -173,10 +174,10 @@ export function TemplateSuggestionsSheet({ visible, templateId, templateName, ex
         />
 
         {loading ? (
-          <View style={styles.centered}>
-            <ActivityIndicator size="large" color={colors.purple} />
-            <Text style={styles.loadingText}>Generating tasks for “{templateName}”…</Text>
-          </View>
+          <ScrollView contentContainerStyle={styles.list} scrollEnabled={false}>
+            <WorkingLine text={`Generating tasks for “${templateName}”…`} />
+            <Skeleton><GhostChecklist rowStyles={styles} /></Skeleton>
+          </ScrollView>
         ) : error ? (
           <EmptyState
             icon="cloud-offline-outline"
@@ -247,8 +248,6 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.separator,
   },
   disabled: { opacity: 0.4 },
-  centered: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.xl, gap: spacing.md },
-  loadingText: { color: colors.textSecondary, fontSize: font.md, textAlign: 'center' },
   list: { paddingTop: spacing.md, paddingBottom: 120 },
   intro: {
     color: colors.textTertiary, fontSize: font.sm,

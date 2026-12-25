@@ -7,7 +7,7 @@ import { useFocusEffect } from '@react-navigation/native';
  *
  * Until one has, a null series is "not read yet" rather than "nothing there".
  * A read that throws, or that has no bridge to ask, still counts as answered,
- * so an empty state can't be stuck behind "Reading Health…".
+ * so an empty state can't be stuck behind a loading one.
  *
  * On every visit, not only the first: the screen stays mounted for the
  * session, so what a scale, a cuff or a watch sent to Health while the app was

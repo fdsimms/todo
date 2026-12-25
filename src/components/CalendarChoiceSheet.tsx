@@ -12,11 +12,15 @@ import {
 } from '../utils/calendarSync';
 import { EmptyNote } from './EmptyNote';
 import { InlineAction } from './InlineAction';
+import { GhostText, Skeleton } from './Skeleton';
 import { SheetHeader } from './SheetHeader';
 import { SheetHeaderButton } from './SheetHeaderButton';
 import { CardSheet, useCardSheet } from './CardSheet';
 import { HelpText } from './HelpText';
 import { BUTTON_LABEL } from '../copy/shared';
+
+/** Lengths for the gray rows while the calendars are read. Nobody sees the words. */
+const GHOST_CALENDARS = ['Home', 'Work', 'Family plans', 'Birthdays'];
 
 interface Props {
   visible: boolean;
@@ -103,7 +107,13 @@ export function CalendarChoiceSheet({ visible, title, selectedId, onSelect, onCl
         />
         <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
           {state === 'loading' && (
-            <EmptyNote icon="calendar-outline" busy>Looking for calendars you can write to…</EmptyNote>
+            <Skeleton label="Looking for calendars you can write to" style={styles.card}>
+              {GHOST_CALENDARS.map((name, i) => (
+                <View key={name} style={[styles.row, i > 0 && styles.rowRuled]}>
+                  <GhostText style={styles.rowTitle}>{name}</GhostText>
+                </View>
+              ))}
+            </Skeleton>
           )}
 
           {state === 'denied' && (

@@ -43,7 +43,8 @@ import { usePullToSearch } from '../hooks/usePullToSearch';
 import { HubPills } from '../components/HubPills';
 import { CardSection } from '../components/CardSection';
 import { EmptyState } from '../components/EmptyState';
-import { WeightChart } from '../components/WeightChart';
+import { WeightChart, WeightChartGhost } from '../components/WeightChart';
+import { GhostBlock, GhostText, Skeleton } from '../components/Skeleton';
 import { LogWeightSheet } from '../components/LogWeightSheet';
 import { WeightGoalSheet } from '../components/WeightGoalSheet';
 import { SegmentedControl } from '../components/SegmentedControl';
@@ -101,6 +102,9 @@ function daysSinceYearStart(today: Date): number {
 // element rather than a bar. Display only: the accessibility label still
 // reports the real percentage.
 const GOAL_BAR_MIN_FILL = 0.05;
+const GOAL_BAR_HEIGHT = 8;
+
+const GOAL_CAPTION = 'Based on your weigh-ins in Apple Health.';
 
 /**
  * Body weight over a selectable window, read from Apple Health.
@@ -242,6 +246,13 @@ export function WeightScreen() {
     [goal, visiblePoints],
   );
 
+  // `weightSeries` is null until the first read of the session lands, and
+  // `loadingWeight` only turns on in the focus effect after the first commit, so
+  // null has to read as loading until a read settles, or the first frame claims
+  // there are no weigh-ins.
+  const reading = healthReadEnabled && !demoActive && readings.length === 0
+    && (loadingWeight || (weightSeries === null && !readSettled));
+
   const openGoal = () => {
     haptics.tap();
     setGoalOpen(true);
@@ -271,6 +282,7 @@ export function WeightScreen() {
       <ScreenHeader
         title="Weight"
         subtitle={latest ? formatWeight(latest.kilograms, unit) : undefined}
+        subtitleGhost={reading ? `180.0 ${unit}` : undefined}
         actions={withScreenSettings(!healthReadEnabled || demoActive ? [] : [
           {
             icon: 'target' as const,
@@ -333,29 +345,87 @@ export function WeightScreen() {
     );
   }
 
+  // All three also on screen while Health is being read, so they are written once.
+  const rangeRow = (
+    <View style={styles.rangeRow}>
+      <SegmentedControl
+        options={WEIGHT_CHART_RANGES.map(r => ({
+          value: r.id,
+          label: r.label,
+          // A spoken label, so a screen reader doesn't read "1M" or "YTD" as letters.
+          accessibilityLabel: r.spoken,
+        }))}
+        value={rangeId}
+        onChange={next => setRangeId(next)}
+        label="Chart range"
+        surface="page"
+      />
+    </View>
+  );
+  // This screen keeps no copy of a weigh-in, so there is nothing here to edit or
+  // delete (see docs/arch/health-data.md). Correcting or removing one happens in
+  // the Health app itself, alongside whatever else recorded it (a smart scale,
+  // another tracker) — this just opens the door to it, same as the
+  // Health-permission rows do.
+  const healthLink = (
+    <CardSection>
+    <TouchableOpacity
+      style={styles.healthLinkRow}
+      activeOpacity={interaction.activeOpacity}
+      onPress={() => { haptics.tap(); void openHealthApp(); }}
+      accessibilityRole="button"
+      accessibilityLabel="Open the Health app"
+      accessibilityHint="View or correct a past weigh-in in Apple Health, where your weight history is kept"
+    >
+      <Ionicons name="heart-outline" size={iconSize.sm} color={colors.textSecondary} />
+      <Text style={styles.healthLinkText}>View or edit past weigh-ins in Health</Text>
+      <Ionicons name="chevron-forward" size={iconSize.sm} color={colors.textTertiary} />
+    </TouchableOpacity>
+    </CardSection>
+  );
+  const chartCaption = (
+    <Text style={styles.chartCaption}>
+      Each dot is a day you weighed in. The line breaks where more than
+      two weeks passed without one. The fainter line is a 7-day average.
+      {goal !== null && ' The dashed lines are your target and the pace you set.'}
+      {' '}Touch and drag along the line to see a day’s exact reading. Pinch to zoom in on a stretch, and double-tap to zoom back out.
+    </Text>
+  );
+
   if (readings.length === 0) {
-    // `weightSeries` is null until the first read of the session lands, and
-    // `loadingWeight` only turns on in the focus effect after the first
-    // commit, so null has to read as loading until a read settles, or the
-    // first frame claims there are no weigh-ins.
-    const reading = loadingWeight || (weightSeries === null && healthReadEnabled && !readSettled);
     return (
       <View style={[styles.container, { paddingTop: insets.top }]}>
         {header}
         <PageColors>
-        <EmptyState
-          icon="scale-outline"
-          title={reading ? 'Reading Health…' : 'No weigh-ins yet'}
-          // "Nothing recorded" and "Health did not share it" are the same
-          // answer from HealthKit and there is no way to tell them apart, so
-          // the copy has to cover both without claiming either.
-          subtitle={reading
-            ? undefined
-            : `Nothing recorded in the last ${WEIGHT_HISTORY_DAYS} days, or Health isn’t sharing weight. Record one and it’s saved to Health.`}
-          actionLabel={reading ? undefined : 'Record a weight'}
-          onAction={reading ? undefined : () => { haptics.tap(); openLog(); }}
-          bottomOffset={tabBarHeight}
-        />
+        {reading ? (
+          <ScrollView
+            style={styles.scroll}
+            contentContainerStyle={{ paddingBottom: tabBarHeight + fabClearance }}
+          >
+            <WeightSkeleton
+              styles={styles}
+              unit={unit}
+              range={activeRange}
+              rangePhrase={activeRangePhrase}
+              goalKg={goal?.targetKg ?? null}
+              rangeRow={rangeRow}
+              chartCaption={chartCaption}
+            />
+            {healthLink}
+          </ScrollView>
+        ) : (
+          <EmptyState
+            icon="scale-outline"
+            title="No weigh-ins yet"
+            // "Nothing recorded" and "Health did not share it" are the same
+            // answer from HealthKit and there is no way to tell them apart, so
+            // the copy has to cover both without claiming either.
+            subtitle={`Nothing recorded in the last ${WEIGHT_HISTORY_DAYS} days, or Health isn’t sharing weight. Record one and it’s saved to Health.`}
+            actionLabel="Record a weight"
+            onAction={() => { haptics.tap(); openLog(); }}
+            bottomOffset={tabBarHeight}
+          />
+        )}
         </PageColors>
         {addButton}
         <LogWeightSheet visible={logOpen} onClose={closeLog} />
@@ -427,20 +497,7 @@ export function WeightScreen() {
             this screen a range switch visibly changes before you scroll
             further, so the control has to sit next to them or the two read
             as unrelated. */}
-        <View style={styles.rangeRow}>
-          <SegmentedControl
-            options={WEIGHT_CHART_RANGES.map(r => ({
-              value: r.id,
-              label: r.label,
-              // A spoken label, so a screen reader doesn't read "1M" or "YTD" as letters.
-              accessibilityLabel: r.spoken,
-            }))}
-            value={rangeId}
-            onChange={next => setRangeId(next)}
-            label="Chart range"
-            surface="page"
-          />
-        </View>
+        {rangeRow}
 
         {goal !== null && (
           <CardSection title="Your goal" tone="purple">
@@ -461,7 +518,7 @@ export function WeightScreen() {
                       the same call targetProgress makes about its own. */}
                   <ProgressBar
                     progress={Math.max(progress.fraction, GOAL_BAR_MIN_FILL)}
-                    height={8}
+                    height={GOAL_BAR_HEIGHT}
                     style={styles.goalTrack}
                     accessibilityLabel={`${Math.round(progress.fraction * 100)} percent of the way from ${formatWeight(goal.startKg, unit)} to ${formatWeight(goal.targetKg, unit)}`}
                   />
@@ -514,9 +571,7 @@ export function WeightScreen() {
                     </View>
                   )}
 
-                  <Text style={styles.chartCaption}>
-                    Based on your weigh-ins in Apple Health.
-                  </Text>
+                  <Text style={styles.chartCaption}>{GOAL_CAPTION}</Text>
                 </>
               )}
             </View>
@@ -536,36 +591,13 @@ export function WeightScreen() {
         pacePoints={pacePoints}
         onScrubChange={setScrubbing}
       />
-              <Text style={styles.chartCaption}>
-                Each dot is a day you weighed in. The line breaks where more than
-                two weeks passed without one. The fainter line is a 7-day average.
-                {goal !== null && ' The dashed lines are your target and the pace you set.'}
-                {' '}Touch and drag along the line to see a day’s exact reading. Pinch to zoom in on a stretch, and double-tap to zoom back out.
-              </Text>
+              {chartCaption}
             </>
           )}
         </View>
         </CardSection>
 
-        {/* This screen keeps no copy of a weigh-in, so there is nothing here
-            to edit or delete (see docs/arch/health-data.md). Correcting or
-            removing one happens in the Health app itself, alongside whatever
-            else recorded it (a smart scale, another tracker) — this just
-            opens the door to it, same as the Health-permission rows do. */}
-        <CardSection>
-        <TouchableOpacity
-          style={styles.healthLinkRow}
-          activeOpacity={interaction.activeOpacity}
-          onPress={() => { haptics.tap(); void openHealthApp(); }}
-          accessibilityRole="button"
-          accessibilityLabel="Open the Health app"
-          accessibilityHint="View or correct a past weigh-in in Apple Health, where your weight history is kept"
-        >
-          <Ionicons name="heart-outline" size={iconSize.sm} color={colors.textSecondary} />
-          <Text style={styles.healthLinkText}>View or edit past weigh-ins in Health</Text>
-          <Ionicons name="chevron-forward" size={iconSize.sm} color={colors.textTertiary} />
-        </TouchableOpacity>
-        </CardSection>
+        {healthLink}
       </ScrollView>
       </PageColors>
       <LogWeightSheet visible={logOpen} onClose={closeLog} />
@@ -623,21 +655,80 @@ interface StatProps {
   styles: ReturnType<typeof makeStyles>;
   value: string;
   label: string;
-  accessibilityLabel: string;
+  accessibilityLabel?: string;
+  /** Still being read: `value` is only as long as the real one, and a gray bar covers it. */
+  ghost?: boolean;
+  /** The label is gray too, where which one it is depends on the answer (ahead or behind). */
+  ghostLabel?: boolean;
   /** 'tile' is raised off the card, for figures that share it with a sentence. */
   variant?: 'plain' | 'tile';
 }
 
-function Stat({ styles, value, label, accessibilityLabel, variant = 'plain' }: StatProps) {
+function Stat({ styles, value, label, accessibilityLabel, ghost = false, ghostLabel = false, variant = 'plain' }: StatProps) {
+  const valueStyle = variant === 'tile' ? styles.goalStatValue : styles.statValue;
   return (
     <View
       style={variant === 'tile' ? styles.goalStatCell : styles.statCell}
-      accessible
+      accessible={!ghost}
       accessibilityLabel={accessibilityLabel}
     >
-      <Text style={variant === 'tile' ? styles.goalStatValue : styles.statValue}>{value}</Text>
-      <Text style={styles.statLabel}>{label}</Text>
+      {ghost ? <GhostText style={valueStyle}>{value}</GhostText> : <Text style={valueStyle}>{value}</Text>}
+      {ghostLabel ? <GhostText style={styles.statLabel}>{label}</GhostText> : <Text style={styles.statLabel}>{label}</Text>}
     </View>
+  );
+}
+
+interface SkeletonProps {
+  styles: ReturnType<typeof makeStyles>;
+  unit: WeightUnit;
+  range: { sectionTitle: string };
+  rangePhrase: string;
+  /** The goal's target, which is known before Health answers, or null with no goal set. */
+  goalKg: number | null;
+  rangeRow: React.ReactNode;
+  chartCaption: React.ReactNode;
+}
+
+/** The screen's own cards while Health is being read. */
+function WeightSkeleton({ styles, unit, range, rangePhrase, goalKg, rangeRow, chartCaption }: SkeletonProps) {
+  return (
+    <>
+      <Skeleton label="Reading Health">
+        <CardSection>
+          <View style={styles.statRow}>
+            <Stat styles={styles} ghost value="180.0" label={`Latest (${unit})`} />
+            <Stat styles={styles} ghost value="180.0" label={`7-day avg (${unit})`} />
+            <Stat styles={styles} ghost value="-1.0" label={`Change (${unit}), ${rangePhrase}`} />
+            <Stat styles={styles} ghost value="24" label={`Weigh-ins, ${rangePhrase}`} />
+          </View>
+        </CardSection>
+      </Skeleton>
+      {rangeRow}
+      {goalKg !== null && (
+        <Skeleton>
+          <CardSection title="Your goal" tone="purple">
+            <View style={styles.block}>
+              <GhostText style={styles.finding}>{`180.0 ${unit} now, aiming for ${formatWeight(goalKg, unit)}.`}</GhostText>
+              <GhostBlock style={[styles.goalTrack, styles.goalTrackGhost]} />
+              <View style={styles.goalStatRow}>
+                <Stat styles={styles} ghost variant="tile" value={`10.0 ${unit}`} label="To go" />
+                <Stat styles={styles} ghost variant="tile" value={`1.0 ${unit}`} label="Behind pace" ghostLabel />
+                <Stat styles={styles} ghost variant="tile" value="Mar 24" label="At this rate" />
+              </View>
+              <Text style={styles.chartCaption}>{GOAL_CAPTION}</Text>
+            </View>
+          </CardSection>
+        </Skeleton>
+      )}
+      <Skeleton>
+        <CardSection title={range.sectionTitle} tone="blue">
+          <View style={styles.block}>
+            <WeightChartGhost unit={unit} />
+            {chartCaption}
+          </View>
+        </CardSection>
+      </Skeleton>
+    </>
   );
 }
 
@@ -660,6 +751,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   // One colour and one direction. The bar is an aid to the numbers beside it,
   // which stay the record — the rule ContrastBars states for its own pair.
   goalTrack: { marginTop: spacing.md, marginBottom: spacing.sm },
+  goalTrackGhost: { height: GOAL_BAR_HEIGHT, borderRadius: GOAL_BAR_HEIGHT / 2 },
   goalLine: { fontSize: font.sm, color: colors.textSecondary, lineHeight: 20 },
   goalStatRow: { flexDirection: 'row', gap: spacing.sm },
   goalStatCell: {

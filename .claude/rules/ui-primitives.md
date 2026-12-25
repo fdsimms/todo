@@ -96,7 +96,14 @@ Reach for one of these before hand-rolling the thing it does. Each component's o
 - `useBusy` (`src/hooks/useBusy.ts`) and `BusyIcon` (`src/components/BusyIcon.tsx`) — what those two are
   built on, for a control that isn't one of them. `run(work)` runs one thing at a time and clears `busy`
   however it ends; `BusyIcon` is a spinner in exactly the box of the icon it stands in for, so nothing
-  moves. `EditorRow`, `EmptyNote` and `SettingsRow` take `busy` too.
+  moves. `EditorRow` and `SettingsRow` take `busy` too.
+- `Skeleton`, `GhostText` and `GhostBlock` (`src/components/Skeleton.tsx`) — a screen or a list whose
+  content is on the way. Draw **the screen's own rows with the screen's own styles**, headings, labels,
+  dates and outlines real, and `GhostText` only where a value is still loading, so nothing moves when it
+  lands and changing a row changes its skeleton. Change a screen's layout, change its skeleton. `label` is
+  what VoiceOver hears in place of the gray. A list Claude writes keeps a `WorkingLine` (spinner and what
+  it's doing) over the gray rows; `SkeletonRows.tsx` has the rows several sheets share. Never show an empty
+  state, or a zero, before the first answer. Under a `WideScroll` the gray cards are direct children too.
 - `BUTTON_LABEL` (`src/copy/shared.ts`) — the words Cancel, Delete, Done and Save, for a button
   label, an alert button or an action row. A hand-typed one fails `noHandWrittenButtonLabel.test.ts`.
   Add a word there once it is spelled out in several files and must read the same in all of them.

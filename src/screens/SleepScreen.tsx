@@ -39,7 +39,10 @@ import { EmptyState } from '../components/EmptyState';
 import { WideScroll, WideSpan } from '../components/WideScroll';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { PressableScale } from '../components/PressableScale';
-import { SleepHoursChart, SleepStageTimeline, SleepStagesBar, SleepTimesChart } from '../components/SleepChart';
+import {
+  SleepChartGhost, SleepHoursChart, SleepStageTimeline, SleepStagesBar, SleepStagesGhost, SleepTimesChart,
+} from '../components/SleepChart';
+import { GhostText, Skeleton } from '../components/Skeleton';
 import { SleepGoalSheet } from '../components/SleepGoalSheet';
 import { InlineAction } from '../components/InlineAction';
 import { useListScrollToTop } from '../hooks/useListScrollToTop';
@@ -69,6 +72,12 @@ const SLEEP_RANGES: { days: SleepRangeDays; label: string; spoken: string }[] = 
 ];
 
 const DEFAULT_RANGE_DAYS: SleepRangeDays = 14;
+
+const TIMES_CAPTION = 'Each bar is a day’s main stretch of sleep, from falling asleep (top) to waking (bottom). '
+  + 'Blank days have nothing recorded. Touch and drag over the chart to see a day’s times.';
+const HOURS_CAPTION = 'Time asleep recorded against each day, naps included.';
+const FINDINGS_CAPTION = `Looks at the last ${SLEEP_HISTORY_DAYS} days. A night of sleep counts toward the day you woke up. `
+  + 'A pattern here doesn’t mean one caused the other.';
 
 export function SleepScreen() {
   const pullSearch = usePullToSearch();
@@ -145,11 +154,16 @@ export function SleepScreen() {
 
   const openGoal = () => { haptics.tap(); setGoalOpen(true); };
 
+  // Never read, and a read that could still bring something. Once one has come
+  // back empty, a later visit keeps saying so while it looks again.
+  const reading = healthReadEnabled && !demoActive && allNights === null && (loadingSleep || !readSettled);
+
   const header = (
     <>
       <ScreenHeader
         title="Sleep"
         subtitle={latest ? `${formatSleepDuration(latest.minutes)} ${relativeDay(latest.dayKey, todayKey)}` : undefined}
+        subtitleGhost={reading ? `${formatSleepDuration(443)} today` : undefined}
         actions={withScreenSettings(!healthReadEnabled || demoActive ? [] : [
           {
             icon: 'target' as const,
@@ -200,26 +214,78 @@ export function SleepScreen() {
     );
   }
 
+  // Both also on screen while Health is being read, so they are written once.
+  const rangeRow = (
+    <View style={styles.rangeRow}>
+      <SegmentedControl
+        options={SLEEP_RANGES.map(r => ({
+          value: r.days,
+          label: r.label,
+          accessibilityLabel: `Show the last ${r.spoken}`,
+        }))}
+        value={rangeDays}
+        onChange={next => setRangeDays(next)}
+        label="Chart range"
+        surface="page"
+      />
+    </View>
+  );
+  const healthLink = (
+    <WideSpan>
+      {/* Nothing here is kept, so there is nothing to edit or delete on this
+          screen; correcting a night happens in Health, beside whatever
+          recorded it. Same door the Weight screen opens. */}
+      <CardSection>
+      <TouchableOpacity
+        style={styles.healthLinkRow}
+        activeOpacity={interaction.activeOpacity}
+        onPress={() => { haptics.tap(); void openHealthApp(); }}
+        accessibilityRole="button"
+        accessibilityLabel="Open the Health app"
+        accessibilityHint="View or correct your sleep in Apple Health, where it is kept"
+      >
+        <Ionicons name="heart-outline" size={iconSize.sm} color={colors.textSecondary} />
+        <Text style={styles.healthLinkText}>View or edit sleep in Health</Text>
+        <Ionicons name="chevron-forward" size={iconSize.sm} color={colors.textTertiary} />
+      </TouchableOpacity>
+      </CardSection>
+    </WideSpan>
+  );
+
+  if (reading) {
+    return (
+      <View style={[styles.container, { paddingTop: insets.top }]}>
+        {header}
+        <PageColors>
+        <WideScroll
+          cards
+          style={styles.scroll}
+          contentContainerStyle={{ paddingBottom: tabBarHeight + spacing.xl }}
+        >
+          {skeletonCards({ styles, rangeRow, dayKeys, hasGoal: goal !== null, use24Hour })}
+          {healthLink}
+        </WideScroll>
+        </PageColors>
+        <SleepGoalSheet visible={goalOpen} onClose={() => setGoalOpen(false)} />
+      </View>
+    );
+  }
+
   if (nights.length === 0) {
-    const reading = loadingSleep || (allNights === null && !readSettled);
     return (
       <View style={[styles.container, { paddingTop: insets.top }]}>
         {header}
         <PageColors>
         <EmptyState
           icon="moon-outline"
-          title={reading ? 'Reading Health…' : 'No sleep recorded'}
+          title="No sleep recorded"
           // A refused read and an empty one are the same answer from Health.
           // Sleep was added to the read list after steps, and the app never
           // asks again on its own, so an install that allowed steps earlier
           // gets no sleep until the access row is tapped. The button goes there.
-          subtitle={reading
-            ? undefined
-            : `Nothing recorded in the last ${SLEEP_HISTORY_DAYS} days, or Health isn’t sharing sleep. If you allowed access before sleep was added, check Health access in Settings.`}
-          actionLabel={reading ? undefined : 'Check Health access'}
-          onAction={reading
-            ? undefined
-            : () => { haptics.tap(); navigateToSettingsEntry(navigationRef, 'healthAccess'); }}
+          subtitle={`Nothing recorded in the last ${SLEEP_HISTORY_DAYS} days, or Health isn’t sharing sleep. If you allowed access before sleep was added, check Health access in Settings.`}
+          actionLabel="Check Health access"
+          onAction={() => { haptics.tap(); navigateToSettingsEntry(navigationRef, 'healthAccess'); }}
           bottomOffset={tabBarHeight}
         />
         </PageColors>
@@ -280,19 +346,7 @@ export function SleepScreen() {
         )}
 
         <WideSpan>
-          <View style={styles.rangeRow}>
-            <SegmentedControl
-              options={SLEEP_RANGES.map(r => ({
-                value: r.days,
-                label: r.label,
-                accessibilityLabel: `Show the last ${r.spoken}`,
-              }))}
-              value={rangeDays}
-              onChange={next => setRangeDays(next)}
-              label="Chart range"
-              surface="page"
-            />
-          </View>
+          {rangeRow}
 
           <CardSection>
           <View style={styles.statRow}>
@@ -337,8 +391,7 @@ export function SleepScreen() {
             <View style={styles.block}>
               <SleepTimesChart dayKeys={dayKeys} nights={visible} use24Hour={use24Hour} onScrubChange={setScrubbing} />
               <Text style={styles.chartCaption}>
-                Each bar is a day’s main stretch of sleep, from falling asleep (top) to waking (bottom).
-                Blank days have nothing recorded. Touch and drag over the chart to see a day’s times.
+                {TIMES_CAPTION}
               </Text>
             </View>
           </CardSection>
@@ -406,7 +459,7 @@ export function SleepScreen() {
             <View style={styles.block}>
               <SleepHoursChart dayKeys={dayKeys} nights={visible} goalMinutes={goal} onScrubChange={setScrubbing} />
               <Text style={styles.chartCaption}>
-                Time asleep recorded against each day, naps included.
+                {HOURS_CAPTION}
                 {goal !== null && ' The dashed line is your goal.'}
               </Text>
               {goal !== null && summary.atGoal !== null ? (
@@ -433,31 +486,12 @@ export function SleepScreen() {
               </Text>
             )}
             <Text style={styles.chartCaption}>
-              Looks at the last {SLEEP_HISTORY_DAYS} days. A night of sleep counts toward the day you woke up.
-              A pattern here doesn’t mean one caused the other.
+              {FINDINGS_CAPTION}
             </Text>
           </View>
         </CardSection>
 
-        <WideSpan>
-          {/* Nothing here is kept, so there is nothing to edit or delete on this
-              screen; correcting a night happens in Health, beside whatever
-              recorded it. Same door the Weight screen opens. */}
-          <CardSection>
-          <TouchableOpacity
-            style={styles.healthLinkRow}
-            activeOpacity={interaction.activeOpacity}
-            onPress={() => { haptics.tap(); void openHealthApp(); }}
-            accessibilityRole="button"
-            accessibilityLabel="Open the Health app"
-            accessibilityHint="View or correct your sleep in Apple Health, where it is kept"
-          >
-            <Ionicons name="heart-outline" size={iconSize.sm} color={colors.textSecondary} />
-            <Text style={styles.healthLinkText}>View or edit sleep in Health</Text>
-            <Ionicons name="chevron-forward" size={iconSize.sm} color={colors.textTertiary} />
-          </TouchableOpacity>
-          </CardSection>
-        </WideSpan>
+        {healthLink}
       </WideScroll>
       </PageColors>
       <SleepGoalSheet visible={goalOpen} onClose={() => setGoalOpen(false)} />
@@ -500,16 +534,88 @@ interface StatProps {
   styles: ReturnType<typeof makeStyles>;
   value: string;
   label: string;
-  accessibilityLabel: string;
+  accessibilityLabel?: string;
+  /** Still being read: `value` is only as long as the real one, and a gray bar covers it. */
+  ghost?: boolean;
 }
 
-function Stat({ styles, value, label, accessibilityLabel }: StatProps) {
+function Stat({ styles, value, label, accessibilityLabel, ghost = false }: StatProps) {
   return (
-    <View style={styles.statCell} accessible accessibilityLabel={accessibilityLabel}>
-      <Text style={styles.statValue}>{value}</Text>
+    <View style={styles.statCell} accessible={!ghost} accessibilityLabel={accessibilityLabel}>
+      {ghost ? <GhostText style={styles.statValue}>{value}</GhostText> : <Text style={styles.statValue}>{value}</Text>}
       <Text style={styles.statLabel}>{label}</Text>
     </View>
   );
+}
+
+interface SkeletonProps {
+  styles: ReturnType<typeof makeStyles>;
+  rangeRow: React.ReactNode;
+  dayKeys: readonly string[];
+  hasGoal: boolean;
+  use24Hour: boolean;
+}
+
+/**
+ * The screen's own cards while Health is being read. A list rather than a
+ * component, because `WideScroll` deals out its direct children: a component
+ * holding them all would land in one column.
+ */
+function skeletonCards({ styles, rangeRow, dayKeys, hasGoal, use24Hour }: SkeletonProps): React.ReactElement[] {
+  const bedtime = formatClockMinutes(23 * 60 + 12, use24Hour);
+  const wake = formatClockMinutes(6 * 60 + 41, use24Hour);
+  return [
+    <WideSpan key="latest">
+      <Skeleton label="Reading Health">
+        <CardSection title="Most recent" tone="gold">
+          <View style={styles.block}>
+            <GhostText style={styles.latestDay}>Ended today</GhostText>
+            <GhostText style={styles.latestRange}>{`${bedtime} to ${wake}`}</GhostText>
+            <GhostText style={styles.finding}>{`${formatSleepDuration(443)} asleep`}</GhostText>
+            {hasGoal && <GhostText style={styles.chartCaption}>{describeAgainstGoal(443, 480)}</GhostText>}
+            <View style={styles.stages}><SleepStagesGhost /></View>
+          </View>
+        </CardSection>
+      </Skeleton>
+    </WideSpan>,
+    <WideSpan key="averages">
+      {rangeRow}
+      <Skeleton>
+        <CardSection>
+          <View style={styles.statRow}>
+            <Stat styles={styles} ghost value="7h 12m" label="Average asleep" />
+            <Stat styles={styles} ghost value={bedtime} label="Fell asleep" />
+            <Stat styles={styles} ghost value={wake} label="Woke up" />
+          </View>
+        </CardSection>
+      </Skeleton>
+    </WideSpan>,
+    <Skeleton key="times">
+      <CardSection title="Sleep times by day" tone="blue">
+        <View style={styles.block}>
+          <SleepChartGhost dayKeys={dayKeys} chart="times" />
+          <Text style={styles.chartCaption}>{TIMES_CAPTION}</Text>
+        </View>
+      </CardSection>
+    </Skeleton>,
+    <Skeleton key="hours">
+      <CardSection title="Hours asleep by day" tone="green">
+        <View style={styles.block}>
+          <SleepChartGhost dayKeys={dayKeys} chart="hours" />
+          <Text style={styles.chartCaption}>{HOURS_CAPTION}</Text>
+        </View>
+      </CardSection>
+    </Skeleton>,
+    <Skeleton key="findings">
+      <CardSection title="Sleep, mood and tasks" tone="coral">
+        <View style={styles.block}>
+          <GhostText style={styles.finding}>On days after more sleep, you finished</GhostText>
+          <GhostText style={styles.finding}>about 2 more tasks.</GhostText>
+          <Text style={styles.chartCaption}>{FINDINGS_CAPTION}</Text>
+        </View>
+      </CardSection>
+    </Skeleton>,
+  ];
 }
 
 const makeStyles = (colors: Colors) => StyleSheet.create({

@@ -40,6 +40,8 @@ import { freshnessColor } from './LeftoversCard';
 import { SheetHeaderButton } from './SheetHeaderButton';
 import { SheetHeader } from './SheetHeader';
 import { InlineAction } from './InlineAction';
+import { Skeleton } from './Skeleton';
+import { GhostIdeaRows } from './SkeletonRows';
 import { EmptyState } from './EmptyState';
 import { useKeyboardInsetScroll } from '../hooks/useKeyboardInsetScroll';
 import { haptics } from '../utils/haptics';
@@ -53,6 +55,8 @@ import { HoverTouchable } from './HoverTouchable';
 
 /** What a catalog list reads as before the sheet has ever been opened (see `useGroceryWhileOpen`). */
 const NO_ROWS: never[] = [];
+
+const IDEA_TAG = 'AI idea with no recipe yet';
 
 /**
  * A row Save can commit, in the order the days are handed out. The two the
@@ -829,7 +833,7 @@ export function SuggestMealsSheet({
           {!landedDay && (
             <View style={styles.signalRow}>
               <View style={styles.ideaTag}>
-                <Text style={styles.ideaTagText}>AI idea with no recipe yet</Text>
+                <Text style={styles.ideaTagText}>{IDEA_TAG}</Text>
               </View>
             </View>
           )}
@@ -1074,6 +1078,10 @@ export function SuggestMealsSheet({
                 {item.kind === 'recipe' ? renderRecipeRow(item.recipe) : renderIdeaRow(item.idea)}
               </React.Fragment>
             ))}
+            {/* Where the ideas will land, above the section that asked for them. */}
+            {generating && ideas.length === 0 && filter === 'all' && (
+              <Skeleton label="Thinking up meals"><GhostIdeaRows rowStyles={styles} tag={IDEA_TAG} /></Skeleton>
+            )}
             {renderIdeaSection()}
           </ScrollView>
         )}

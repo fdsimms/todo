@@ -4,7 +4,6 @@ import {
   Text,
   TouchableOpacity,
   ScrollView,
-  ActivityIndicator,
   StyleSheet,
 } from 'react-native';
 import { SheetModal } from './SheetModal';
@@ -36,6 +35,7 @@ import { catalogItemForKey } from '../utils/groceryPlural';
 import { SheetHeader } from './SheetHeader';
 import { SheetHeaderButton } from './SheetHeaderButton';
 import { EmptyState } from './EmptyState';
+import { GhostText, Skeleton, WorkingLine } from './Skeleton';
 import { RecipeSourcePicker } from './RecipeSourcePicker';
 import { describeImportError, isRetryableImportError } from '../services/recipePage';
 import { useRecipeImportSource } from '../hooks/useRecipeImportSource';
@@ -51,6 +51,11 @@ import { useGroceryWhileOpen } from '../hooks/useGroceryWhileOpen';
 const NO_ROWS: never[] = [];
 
 const CHECKBOX_SIZE = 22;
+
+/** Lengths for the gray rows while a recipe is read. Nobody sees the words. */
+const GHOST_ITEMS = [
+  'Chicken thighs', 'Yellow onions', 'Crushed tomatoes', 'Garlic', 'Heavy cream', 'Smoked paprika', 'Flat-leaf parsley',
+];
 
 /** `tidy` files the Other pile into real aisles; `recipe` turns pasted text into items. */
 export type GroceryAIMode = 'tidy' | 'recipe';
@@ -307,15 +312,32 @@ export function GroceryAISheet({ visible, mode, onClose }: Props) {
   const renderBody = () => {
     if (loading || (mode === 'tidy' && unsorted.length > 0 && !tidyAnswered && !error)) {
       return (
-        <View style={styles.centered}>
-          <ActivityIndicator color={colors.purple} />
-          <Text style={styles.loadingText}>
-            {mode === 'tidy' ? 'Sorting into aisles…'
+        <ScrollView contentContainerStyle={styles.list} scrollEnabled={mode === 'tidy'}>
+          <WorkingLine
+            style={styles.working}
+            text={mode === 'tidy' ? 'Sorting into aisles…'
               : recipeInput.fetching ? 'Opening the page…'
               : recipeInput.usingPhoto ? `Reading the photo${recipeInput.photos.length > 1 ? 's' : ''}…`
               : 'Reading the recipe…'}
-          </Text>
-        </View>
+          />
+          <Skeleton>
+            {/* What is being sorted is already known: only the aisle it goes to isn't. */}
+            {(mode === 'tidy' ? unsorted.map(i => i.name) : GHOST_ITEMS).map((name, i) => (
+              <View key={`${name}-${i}`} style={styles.row}>
+                <View style={styles.checkbox} />
+                <View style={styles.body}>
+                  {mode === 'tidy'
+                    ? <Text style={styles.name} numberOfLines={1}>{name}</Text>
+                    : <GhostText style={styles.name}>{name}</GhostText>}
+                  <View style={styles.move}>
+                    {mode === 'tidy' && <Text style={styles.meta}>Other → </Text>}
+                    <GhostText style={styles.meta}>Dairy and eggs</GhostText>
+                  </View>
+                </View>
+              </View>
+            ))}
+          </Skeleton>
+        </ScrollView>
       );
     }
 
@@ -482,7 +504,9 @@ function makeStyles(colors: Colors) {
       borderBottomColor: colors.separator,
     },
     centered: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.xl, gap: spacing.md },
-    loadingText: { color: colors.textSecondary, fontSize: font.md, textAlign: 'center' },
+    // The one-line intro's room, which takes its place.
+    working: { minHeight: 0 },
+    move: { flexDirection: 'row' },
     intro: {
       color: colors.textTertiary,
       fontSize: font.sm,

@@ -114,6 +114,8 @@ import { useKeyboardHeight } from '../hooks/useKeyboardHeight';
 import { CatalogLinkPicker } from './CatalogLinkPicker';
 import { EmptyNote } from './EmptyNote';
 import { InlineAction } from './InlineAction';
+import { Skeleton } from './Skeleton';
+import { GhostFoodRows } from './SkeletonRows';
 import { GlassLayer, glassSupported } from './GlassLayer';
 import { NutritionPanelSheet } from './NutritionPanelSheet';
 import { LabelSubjectSheet, type LabelSubject } from './LabelSubjectSheet';
@@ -2584,6 +2586,15 @@ export function FoodLogEntrySheet({
             <Text style={[styles.lookupNoteText, styles.lookupNote]}>
               No matching foods. Try a plainer name, like “Onions, raw”. This database doesn’t list foods by brand.
             </Text>
+          )}
+          {db.searching && dbRows.length === 0 && (
+            <Skeleton label="Searching">
+              <GhostFoodRows
+                rowStyles={styles}
+                rows={DB_ROWS_SHOWN}
+                joined={(index, count) => ({ style: grouped(index, count), divider: divider(index) })}
+              />
+            </Skeleton>
           )}
           {dbRows.map((row, index) => (
             <TouchableOpacity

@@ -10,7 +10,8 @@ import { sheetHead } from '../theme/textStyles';
 import { GROCERY_NAME_MAX_LENGTH, RECIPE_INGREDIENT_QUANTITY_MAX_LENGTH, RECIPE_SECTION_MAX_LENGTH } from '../types';
 import type { GroceryItem } from '../types';
 import type { RecipeGroceryItem } from '../services/aiSuggestions';
-import { InlineEditableText } from './InlineEditableText';
+import { InlineEditableGhost, InlineEditableText } from './InlineEditableText';
+import { GhostText } from './Skeleton';
 import { PillGroup } from './PillGroup';
 import { CatalogLinkPicker } from './CatalogLinkPicker';
 import { InlineAction } from './InlineAction';
@@ -270,6 +271,26 @@ export function ExtractedIngredientRow({
         </View>
       )}
     </>
+  );
+}
+
+/** The row while its recipe is still being read. The words only set how long the gray bars are. */
+export function GhostIngredientRow({ name, aisle, quantity }: { name: string; aisle: string; quantity: string }) {
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  return (
+    <View style={styles.row}>
+      <View style={styles.checkbox} />
+      <View style={styles.body}>
+        <InlineEditableGhost textStyle={styles.name}>{name}</InlineEditableGhost>
+        <GhostText style={styles.meta}>{aisle}</GhostText>
+      </View>
+      <View style={styles.qtyPill}>
+        <InlineEditableGhost textStyle={styles.qtyText}>{quantity}</InlineEditableGhost>
+      </View>
+      <Ionicons name="link-outline" size={iconSize.sm} color={colors.textTertiary} />
+      <Ionicons name="pricetag-outline" size={iconSize.sm} color={colors.textTertiary} />
+    </View>
   );
 }
 

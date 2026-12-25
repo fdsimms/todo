@@ -4,6 +4,7 @@ import Svg, { Circle, ClipPath, Defs, G, Line, Polyline, Rect } from 'react-nati
 import { format } from 'date-fns/format';
 import { useColors } from '../theme/ThemeContext';
 import { useGuideGutter } from './ChartGuides';
+import { GhostLineChart } from './GhostLineChart';
 import { spacing, font, fontWeight, radius, type Colors } from '../theme';
 import { haptics } from '../utils/haptics';
 import { dayKeyToDate } from '../utils/dateUtils';
@@ -473,6 +474,14 @@ export function WeightChart({ points, unit, targetKg, pacePoints, onScrubChange 
       </View>
     </View>
   );
+}
+
+const GHOST_LINE = [0.28, 0.24, 0.35, 0.31, 0.42, 0.38, 0.5, 0.46, 0.44, 0.57, 0.53, 0.66, 0.6, 0.72];
+
+/** The chart while Health is being read. */
+export function WeightChartGhost({ unit }: { unit: WeightUnit }) {
+  const gutter = useGuideGutter(GUIDE_LABEL_WIDTH);
+  return <GhostLineChart height={CHART_HEIGHT} gutter={gutter} label={`180 ${unit}`} lines={[GHOST_LINE]} />;
 }
 
 const makeStyles = (colors: Colors) => StyleSheet.create({

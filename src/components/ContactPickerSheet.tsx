@@ -38,6 +38,7 @@ import { usePersonStore } from '../store/usePersonStore';
 import { useShallow } from 'zustand/react/shallow';
 import { useFilterField } from '../hooks/useFilterField';
 import { FieldClearButton } from './FieldClearButton';
+import { GhostText, Skeleton } from './Skeleton';
 import { BUTTON_LABEL } from '../copy/shared';
 import { TextField } from './TextField';
 import { HoverTouchable } from './HoverTouchable';
@@ -46,6 +47,15 @@ import { factLines } from '../utils/factLines';
 
 /** How long the field sits still before a search runs. */
 const SEARCH_DEBOUNCE_MS = 250;
+
+/** Lengths for the gray rows while contacts are looked up. Nobody sees the words. */
+const GHOST_CONTACTS = [
+  { name: 'Jamie Rivera', birthday: 'Birthday Mar 4' },
+  { name: 'Sam Okafor' },
+  { name: 'Alexandra Whitfield', birthday: 'Birthday Nov 21' },
+  { name: 'Lee Park' },
+  { name: 'Morgan Castellano' },
+];
 
 interface Props {
   visible: boolean;
@@ -214,12 +224,7 @@ export function ContactPickerSheet({ visible, onPick, onClose, fillingPersonId }
         />
       }
     >
-      {permission === 'granted' && scope === null ? (
-        // Scope not resolved yet — one more async step past "granted" — so
-        // there's nothing to commit to rendering (search-only vs. browsable)
-        // until it lands.
-        <View style={styles.spinner}><ActivityIndicator color={colors.textTertiary} /></View>
-      ) : permission === 'granted' ? (
+      {permission === 'granted' ? (
         <>
           <View style={styles.searchWrap}>
             <Ionicons name="search" size={iconSize.sm} color={colors.textTertiary} style={styles.searchIcon} />
@@ -244,8 +249,26 @@ export function ContactPickerSheet({ visible, onPick, onClose, fillingPersonId }
             <Text style={styles.note}>
               Type a name to find somebody. Nothing is read from your contacts until you do.
             </Text>
-          ) : scope === null || (scope === 'limited' ? limitedLoading : searchedFor !== query && shown.length === 0) ? (
+          ) : scope === null ? (
+            // One more async step past "granted", and whether a list or a note
+            // goes here depends on it.
             <View style={styles.spinner}><ActivityIndicator color={colors.textTertiary} /></View>
+          ) : (scope === 'limited' ? limitedLoading : searchedFor !== query && shown.length === 0) ? (
+            <Skeleton label="Searching your contacts" style={styles.card}>
+              {GHOST_CONTACTS.map(({ name, birthday }, i) => (
+                <View key={name}>
+                  {i > 0 && <View style={styles.sep} />}
+                  <View style={styles.row}>
+                    <View style={styles.rowText}>
+                      <GhostText style={styles.rowName}>{name}</GhostText>
+                      {!!birthday && <GhostText style={styles.rowMeta}>{birthday}</GhostText>}
+                      <GhostText style={styles.rowMeta}>(555) 010-0100</GhostText>
+                    </View>
+                    <Ionicons name={fillingPersonId ? 'checkmark-circle-outline' : 'add-circle-outline'} size={iconSize.md} color={colors.textTertiary} />
+                  </View>
+                </View>
+              ))}
+            </Skeleton>
           ) : shown.length === 0 ? (
             <Text style={styles.note}>
               {scope === 'limited' && !query.trim()
