@@ -936,6 +936,11 @@ describe('listFoodLog', () => {
       ...over,
     }) as FoodLogEntry;
 
+  it('names the days in the range marked as not fully logged', () => {
+    const replica = stubReplica({ unloggedFoodDays: () => ['2000-01-01', '2026-08-01'] });
+    expect(listFoodLog(replica, { from: '2026-08-01', to: '2026-08-02' }).notFullyLogged).toEqual(['2026-08-01']);
+  });
+
   it('reports the range it actually read, alongside the entries', () => {
     const result = listFoodLog(
       stubReplica({ foodLogEntries: () => [entry({ id: 'f1', label: 'Porridge', slot: 'breakfast' })] })
