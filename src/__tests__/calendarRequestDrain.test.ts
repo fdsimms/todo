@@ -5,6 +5,8 @@ let mockDemo = false;
 let mockPermission = 'granted';
 let mockSettings = { calendarRequestDeviceId: 'me' as string | null, calendarRequestCalendarId: 'cal-1' as string | null };
 const mockSave = jest.fn();
+const mockUpdate = jest.fn();
+let mockEvent: unknown = null;
 
 jest.mock('react-native', () => ({ Platform: { OS: 'ios' } }));
 jest.mock('../db/database', () => ({
@@ -24,9 +26,13 @@ jest.mock('../store/useSettingsStore', () => ({
 jest.mock('../utils/calendarSync', () => ({
   getCalendarPermission: () => Promise.resolve(mockPermission),
   saveEventDirect: (fields: unknown) => mockSave(fields),
+  readEventForEdit: () => Promise.resolve(mockEvent),
+  updateEventDirect: (id: string, fields: unknown) => mockUpdate(id, fields),
 }));
 jest.mock('../utils/calendarEventLink', () => ({
   readExternalEventId: () => Promise.resolve('server-1'),
+  eventsWithExternalId: () => Promise.resolve([{ id: 'local-1', calendarId: 'cal-1' }]),
+  requestEventMatch: (matches: { id: string }[]) => matches[0]?.id ?? null,
 }));
 jest.mock('../utils/demoState', () => ({ isDemoModeActive: () => mockDemo }));
 
@@ -57,6 +63,8 @@ beforeEach(() => {
   mockPermission = 'granted';
   mockSettings = { calendarRequestDeviceId: 'me', calendarRequestCalendarId: 'cal-1' };
   mockSave.mockReset().mockResolvedValue({ id: 'local-1', calendarId: 'cal-1' });
+  mockUpdate.mockReset().mockResolvedValue('local-1');
+  mockEvent = null;
 });
 
 describe('drainCalendarRequests', () => {
@@ -86,6 +94,18 @@ describe('drainCalendarRequests', () => {
     await drainCalendarRequests();
     expect(mockSave).not.toHaveBeenCalled();
     expect(mockRows[0].status).toBe('pending');
+  });
+
+  it('changes an event from how it stands on the calendar, not from the first request', async () => {
+    const start = new Date(2026, 9, 7, 15);
+    mockEvent = { title: 'Dentist', start, end: new Date(2026, 9, 7, 16), allDay: false, location: '12 High St', availability: 'free', calendarId: 'cal-home' };
+    mockRows = [
+      request({ status: 'written', eventExternalId: 'server-1' }),
+      request({ id: 'c1', action: 'update', targetRequestId: 'r1', changes: { title: 'Dentist (moved)' } }),
+    ];
+    await drainCalendarRequests();
+    expect(mockUpdate).toHaveBeenCalledWith('local-1', expect.objectContaining({ title: 'Dentist (moved)', start, location: '12 High St', availability: 'free' }));
+    expect(mockRows[1].status).toBe('written');
   });
 
   it('marks a refused write as failed with a reason', async () => {

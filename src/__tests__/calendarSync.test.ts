@@ -71,8 +71,9 @@ beforeEach(() => {
 });
 
 describe('carriedEventFields', () => {
-  it('carries the location, notes, availability and all-day flag the event holds', () => {
+  it('carries the title, location, notes, availability and all-day flag the event holds', () => {
     expect(carriedEventFields(readEvent())).toEqual({
+      title: 'Pay taxes',
       location: 'Tax office, 2nd floor',
       notes: 'Bring the blue folder',
       alarms: [{ relativeOffset: -1440 }],
@@ -91,7 +92,7 @@ describe('carriedEventFields', () => {
       timeZone: 'PST',
       recurrenceRule: { frequency: 'weekly' },
     }));
-    expect(Object.keys(carried).sort()).toEqual(['alarms', 'allDay', 'availability', 'location', 'notes']);
+    expect(Object.keys(carried).sort()).toEqual(['alarms', 'allDay', 'availability', 'location', 'notes', 'title']);
   });
 
   it('never sends a null, which the native record refuses for a non-optional field', () => {
@@ -355,6 +356,11 @@ describe('editing an event from the card', () => {
       location: '', alarms: [], notes: 'Bring the blue folder', availability: 'busy',
     });
     expect(options).toEqual({ futureEvents: false, instanceStartDate: '2026-08-20T00:00:00.000Z' });
+  });
+
+  it('leaves the alerts alone unless the save names them', async () => {
+    await updateEventDirect('evt-1', { title: 'Pay taxes', start: new Date(), end: new Date() });
+    expect(mockCalendar.updateEventAsync.mock.calls[0][1].alarms).toEqual([{ relativeOffset: -1440 }]);
   });
 
   it('turns an event into a series when the edit carries a repeat, and otherwise leaves repeats alone', async () => {

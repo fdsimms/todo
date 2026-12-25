@@ -367,6 +367,11 @@ export function withAgentLedger(replica: Replica, record: (entries: AgentLedgerE
       const parts = [
         result.nextTask ? `creates the next one${result.nextTask.dueDate ? ` for ${replica.dayKeyOf(result.nextTask.dueDate)}` : ''}` : null,
         result.loggedDose ? `records a dose of ${result.loggedDoses.join(' and ')}` : null,
+        result.loggedMeal ? `logs "${result.loggedMeal.name}" in the food log` : null,
+        result.supplyOrder && result.supplyOrder.ordered !== null ? `puts ${result.supplyOrder.ordered} on order for "${result.supplyOrder.title}"` : null,
+        result.caughtUpWith.length > 0 ? `adds it to the history of ${result.caughtUpWith.join(' and ')}` : null,
+        result.awayDates ? `sets the Leaving date of "${result.awayDates.project}" to ${replica.dayKeyOf(result.awayDates.awayStart)}${result.awayDates.awayEnd ? ` and Coming back to ${replica.dayKeyOf(result.awayDates.awayEnd)}` : ''}` : null,
+        result.projectCompleted !== null ? `marks "${result.projectCompleted}" complete` : null,
         result.followUpTask ? `adds the follow-up "${result.followUpTask.title}"` : null,
         result.rolledOver.length > 0 ? `starts the next set of dates (${plural(result.rolledOver.length, 'task')})` : null,
         c.deliverableValue !== undefined && c.deliverableValue !== null && c.deliverableValue !== '' ? `records the answer ${snippet(String(c.deliverableValue))}` : null,
@@ -386,7 +391,7 @@ export function withAgentLedger(replica: Replica, record: (entries: AgentLedgerE
       const result = replica.reopenTask(id);
       log({
         action: 'edited', subject: 'task', title: result.task.title, taskId: id,
-        note: `Reopen "${result.task.title}"${result.removed.length ? `, and remove the ${result.removed.length === 1 ? 'task' : 'tasks'} its completion created` : ''}`,
+        note: `Reopen "${result.task.title}"${result.removed.length ? `, and remove the ${result.removed.length === 1 ? 'task' : 'tasks'} its completion created` : ''}${result.foodRemoved.length ? `, and remove the food it logged (${result.foodRemoved.join(', ')})` : ''}${result.projectReopened !== null ? `, and reopen the project "${result.projectReopened}"` : ''}`,
       });
       return result;
     },

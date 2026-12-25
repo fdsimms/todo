@@ -1,5 +1,6 @@
 import { useFoodLogStore, writingForTask, type FoodLogDraft } from '../store/useFoodLogStore';
 import { cancelCheckInFor } from '../utils/checkInRecording';
+import { useCheckInStore } from '../store/useCheckInStore';
 import {
   dbBulkDeleteFoodLogEntries,
   dbBulkSetFoodLogSlot,
@@ -57,6 +58,7 @@ jest.mock('../db/database', () => ({
   dbBulkSetFoodLogSlot: jest.fn(),
   dbBulkUpdateFoodLogPlacement: jest.fn(),
   dbRestoreFoodLogSavedMeals: jest.fn(),
+  dbUpdateCheckIn: jest.fn(),
 }));
 
 // Real module reaches healthBridge.ts, which imports react-native — irrelevant
@@ -544,9 +546,15 @@ describe('addEntry, what a person just logged', () => {
 
   it('names a person’s own log for the reward prompt, until the prompt clears it', () => {
     state().addEntry(draft({ label: 'Brownie' }));
-    expect(state().justLogged?.label).toBe('Brownie');
+    expect(state().justLogged?.labels).toEqual(['Brownie']);
     state().clearJustLogged();
     expect(state().justLogged).toBeNull();
+  });
+
+  it('names every food of a saved meal, logged one after another', () => {
+    state().addEntry(draft({ label: 'Brownie' }));
+    state().addEntry(draft({ label: 'Black coffee' }));
+    expect(state().justLogged?.labels).toEqual(['Brownie', 'Black coffee']);
   });
 
   it('names nothing for a log that is one step of a bigger action', () => {
@@ -660,6 +668,23 @@ describe('addEntry undo', () => {
     const ids = state().entries.map(e => e.id);
     expect(ids).toContain(original.id);
     expect(ids).not.toContain(moved.id);
+  });
+
+  it('moveEntry hands the food\'s "How do you feel?" question to the row that replaces it', () => {
+    state().loadRange('2026-04-01', '2026-04-03');
+    const original = state().addEntry(draft())!;
+    (dbGetFoodLogEntry as jest.Mock).mockImplementation((id: string) => mockGetRow(id) ?? (id === original.id ? original : null));
+    (cancelCheckInFor as jest.Mock).mockClear();
+    useCheckInStore.setState({ checkIns: [{ id: 'c1', sourceKind: 'food', sourceId: original.id, subject: 'Porridge', about: null, dueAt: '2026-04-02T12:00:00.000Z', dayKey: original.dayKey, answer: null, answeredAt: null }] });
+    const moved = state().moveEntry(original.id, new Date(2026, 3, 1, 9, 0))!;
+    expect(cancelCheckInFor).not.toHaveBeenCalled();
+    expect(useCheckInStore.getState().checkIns[0]).toMatchObject({ id: 'c1', sourceId: moved.id, dayKey: moved.dayKey });
+
+    mockRows.length = 0;
+    (dbGetFoodLogEntry as jest.Mock).mockImplementation((id: string) => mockGetRow(id));
+    state().undoLastAction();
+    expect(useCheckInStore.getState().checkIns[0]).toMatchObject({ id: 'c1', sourceId: original.id, dayKey: original.dayKey });
+    useCheckInStore.setState({ checkIns: [] });
   });
 });
 

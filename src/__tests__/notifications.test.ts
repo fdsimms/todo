@@ -2188,6 +2188,22 @@ describe('scheduleQuotaNudges', () => {
     });
   });
 
+  // Finishing a target writes the row for its next day, which is nudged at once.
+  it('waits for the day the row is for', async () => {
+    await scheduleQuotaNudges(paced({ dueDate: new Date(2026, 7, 27, 12).toISOString() }));
+    const dates = (Notifications.scheduleNotificationAsync as jest.Mock).mock.calls.map(([arg]) => arg.trigger.date as Date);
+    expect(dates[0]).toEqual(new Date(2026, 7, 27, 9, 0, 0));
+
+    (Notifications.scheduleNotificationAsync as jest.Mock).mockClear();
+    await scheduleQuotaNudges(paced({ dueDate: new Date(2026, 7, 26, 12).toISOString(), deferUntil: new Date(2026, 7, 28).toISOString() }));
+    expect((Notifications.scheduleNotificationAsync as jest.Mock).mock.calls[0][0].trigger.date).toEqual(new Date(2026, 7, 28, 9, 0, 0));
+
+    // One left over from yesterday is still owed today.
+    (Notifications.scheduleNotificationAsync as jest.Mock).mockClear();
+    await scheduleQuotaNudges(paced({ dueDate: new Date(2026, 7, 25, 12).toISOString() }));
+    expect((Notifications.scheduleNotificationAsync as jest.Mock).mock.calls[0][0].trigger.date).toEqual(new Date(2026, 7, 26, 9, 20, 0));
+  });
+
   it('carries the look-away countdown on each nudge, and only when the task has one', async () => {
     await scheduleQuotaNudges(paced({ quotaCountdownSeconds: 20 }));
     const withCountdown = (Notifications.scheduleNotificationAsync as jest.Mock).mock.calls.map(([arg]) => arg.content.data);

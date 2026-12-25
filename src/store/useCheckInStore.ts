@@ -29,6 +29,11 @@ interface CheckInStore {
   /** Deletes every check-in about one dose or food, returning the ids removed. */
   removeForSource: (kind: CheckIn['sourceKind'], sourceId: string) => string[];
   forSource: (kind: CheckIn['sourceKind'], sourceId: string) => CheckIn | null;
+  /**
+   * Points a check-in at the row that replaced its dose or food (moving a food
+   * to another time writes a new one). The question and when it is asked stay.
+   */
+  moveSource: (kind: CheckIn['sourceKind'], fromId: string, toId: string, dayKey: string) => void;
 }
 
 export const useCheckInStore = create<CheckInStore>((set, get) => ({
@@ -79,5 +84,15 @@ export const useCheckInStore = create<CheckInStore>((set, get) => ({
 
   forSource(kind, sourceId) {
     return get().checkIns.find(c => c.sourceKind === kind && c.sourceId === sourceId) ?? null;
+  },
+
+  moveSource(kind, fromId, toId, dayKey) {
+    const moved = get().checkIns
+      .filter(c => c.sourceKind === kind && c.sourceId === fromId)
+      .map(c => ({ ...c, sourceId: toId, dayKey }));
+    if (moved.length === 0) return;
+    moved.forEach(dbUpdateCheckIn);
+    const byId = new Map(moved.map(c => [c.id, c]));
+    set(s => ({ checkIns: s.checkIns.map(c => byId.get(c.id) ?? c) }));
   },
 }));

@@ -545,13 +545,15 @@ export function sortCoinEntries(entries: readonly CoinEntry[]): CoinEntry[] {
 
 /**
  * The entry a slip undo should take back: the newest loss recorded against
- * this task. Null when there is none (rewards were off when the slip was
- * logged), in which case there is nothing to refund.
+ * this task today. Null when there is none (rewards were off when the slip was
+ * logged, or the habit is one that costs nothing), in which case there is
+ * nothing to refund: only today's slip can be undone, so a loss from before
+ * `dayStart` belongs to a slip that stands.
  */
-export function latestLossFor(entries: readonly CoinEntry[], taskId: string): CoinEntry | null {
+export function latestLossFor(entries: readonly CoinEntry[], taskId: string, dayStart: Date): CoinEntry | null {
   let latest: CoinEntry | null = null;
   for (const e of entries) {
-    if (e.kind !== 'loss' || e.taskId !== taskId) continue;
+    if (e.kind !== 'loss' || e.taskId !== taskId || new Date(e.at) < dayStart) continue;
     if (!latest || e.at > latest.at) latest = e;
   }
   return latest;

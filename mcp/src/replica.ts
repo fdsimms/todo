@@ -380,6 +380,7 @@ export interface ReplicaLib {
   screenTimeRules: typeof import('../../src/utils/screenTimeRules');
   blockOfferTasks: typeof import('../../src/utils/blockOfferTasks');
   rewards: typeof import('../../src/utils/rewards');
+  completionCoins: typeof import('../../src/utils/completionCoins');
   rewardSavings: typeof import('../../src/utils/rewardSavings');
   rewardUnlocks: typeof import('../../src/utils/rewardUnlocks');
   grocerySuggest: typeof import('../../src/utils/grocerySuggest');
@@ -970,6 +971,29 @@ export interface CompletedResult {
   loggedDose: boolean;
   /** The medicines it recorded, main dose first. */
   loggedDoses: string[];
+  /** The saved meal it put in the food log, and how many foods that wrote. */
+  loggedMeal: { name: string; foods: number } | null;
+  /** The saved meal it names but did not log, because one of its either/or foods has no answer. */
+  unloggedMeal: { id: string; name: string } | null;
+  /** For an "Order more" task: the task whose supply it is, and how many are on their way (null when it closed with no number). */
+  supplyOrder: { title: string; ordered: number | null } | null;
+  /** The people a catch-up task's answer was put in the history of. */
+  caughtUpWith: string[];
+  /** The Leaving date (and Coming back) its answer filled in on the project. */
+  awayDates: { project: string; awayStart: string; awayEnd: string | null } | null;
+  /** The project it finished, with "complete projects when their tasks are done" on. */
+  projectCompleted: string | null;
+}
+
+/** What reopening a task took back with it. */
+export interface ReopenedResult {
+  task: Task;
+  /** The occurrences its completion created, with their subtasks. */
+  removed: Task[];
+  /** The food its completion logged, by name. */
+  foodRemoved: string[];
+  /** The project its completion had finished. */
+  projectReopened: string | null;
 }
 
 /** One task the way `fuzzySearch` ranked it, without the highlight ranges. */
@@ -1979,7 +2003,7 @@ export interface Replica {
    * unless that one was itself completed since. Refuses what leaves something on
    * the phone this server cannot take back (see `reopenRefusal`).
    */
-  reopenTask(id: string): { task: Task; removed: Task[] };
+  reopenTask(id: string): ReopenedResult;
   /** What `completeTask` would refuse, without writing anything; null when it would go through. */
   completionProblem(id: string, options?: CompletionOptions): string | null;
 
@@ -2784,6 +2808,12 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
   const projectPause = require('../../src/utils/projectPause') as typeof import('../../src/utils/projectPause');
   const { generateId } = require('../../src/utils/id') as IdModule;
   const { reopenedTask, reopenBlockedByLater } = require('../../src/utils/taskReopen') as typeof import('../../src/utils/taskReopen');
+  const completionCoins = require('../../src/utils/completionCoins') as typeof import('../../src/utils/completionCoins');
+  const projectBonus = require('../../src/utils/projectBonus') as typeof import('../../src/utils/projectBonus');
+  const supplyLib = require('../../src/utils/supply') as typeof import('../../src/utils/supply');
+  const reachOut = require('../../src/utils/reachOutTasks') as typeof import('../../src/utils/reachOutTasks');
+  const awayDates = require('../../src/utils/awayDates') as typeof import('../../src/utils/awayDates');
+  const taskTimer = require('../../src/utils/timer') as typeof import('../../src/utils/timer');
   const { generatedSourceOf, liveGeneratedTask, latestCompletedTaskIdFor } = require('../../src/utils/generatedTasks') as typeof import('../../src/utils/generatedTasks');
   const { completesMealSlot, mealSlotSourceId, parseMealSlotSource } = require('../../src/utils/mealSlotTasks') as typeof import('../../src/utils/mealSlotTasks');
   const mealPlanGroceries = require('../../src/utils/mealPlanGroceries') as typeof import('../../src/utils/mealPlanGroceries');
@@ -2802,13 +2832,14 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
    * A food entry built by `buildFoodLogEntry`, the app's own row and refusals,
    * and inserted flagged `healthWritePending`: this process has no HealthKit,
    * so the phone writes it to Apple Health on its next foreground, if Health
-   * writing is on there.
+   * writing is on there. A held entry is not flagged: the phone writes it once
+   * the person confirms it, or the hold runs out (FoodLogEntry.healthHeldUntil).
    */
   function buildFood(draft: Parameters<typeof import('../../src/utils/foodLogEntry').buildFoodLogEntry>[0]): FoodLogEntry | null {
     const builder = require('../../src/utils/foodLogEntry') as typeof import('../../src/utils/foodLogEntry'); // eslint-disable-line @typescript-eslint/no-require-imports
     const entry = builder.buildFoodLogEntry(draft, dayKey => db.dbGetFoodLogEntries(dayKey, dayKey), generateId);
     if (!entry) return null;
-    const flagged = { ...entry, healthWritePending: true };
+    const flagged = entry.healthHeldUntil ? entry : { ...entry, healthWritePending: true };
     db.dbInsertFoodLogEntry(flagged);
     moveWaterTargets(flagged.dayKey, waterOf(flagged));
     return flagged;
@@ -2892,23 +2923,44 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
     return entry;
   }
 
-  /** The same food at another moment, the draft `moveEntry` and `duplicateEntry` build. */
-  function insertFoodCopy(e: FoodLogEntry, at: Date, slot: MealSlot | null, mealPlanEntryId: string | null): FoodLogEntry {
-    const entry = buildFood({
-      label: e.label,
-      quantity: e.quantity,
-      grams: e.grams,
-      nutrition: e.nutrition,
-      sourcePanel: e.sourcePanel ?? null,
-      slot,
-      recipeId: e.recipeId,
-      itemId: e.itemId,
-      productId: e.productId,
-      mealPlanEntryId,
-      at,
-    });
+  /** The entry written at another moment, from the drafts the app's `moveEntry` and `duplicateEntry` log. */
+  function insertFoodAgain(kind: 'move' | 'copy', e: FoodLogEntry, at: Date): FoodLogEntry {
+    const builder = require('../../src/utils/foodLogEntry') as typeof import('../../src/utils/foodLogEntry'); // eslint-disable-line @typescript-eslint/no-require-imports
+    const entry = buildFood(kind === 'move' ? builder.foodMoveDraft(e, at) : builder.foodCopyDraft(e, at));
     if (!entry) throw new Error('That entry could not be logged again.');
     return entry;
+  }
+
+  /** One food entry per food of a saved meal, as the app's `logMeal` writes them. `meal` has its choices answered. */
+  function writeSavedMeal(
+    saved: SavedMeal,
+    slot: MealSlot | null,
+    at: Date,
+    opts: { taskId?: string; servings?: number } = {},
+  ): FoodLogEntry[] {
+    const scale = require('../../src/utils/savedMealScale') as typeof import('../../src/utils/savedMealScale'); // eslint-disable-line @typescript-eslint/no-require-imports
+    // Each food as it stands now, as the app's `logMeal` measures it.
+    const meal = scale.scaleSavedMeal(savedMealFigures().currentSavedMeal(saved, savedMealSourcesNow(), at), opts.servings ?? 1);
+    const written: FoodLogEntry[] = [];
+    for (const item of meal.items) {
+      const entry = buildFood({
+        taskId: opts.taskId,
+        savedMealId: meal.id,
+        savedMealName: meal.name,
+        label: item.label,
+        quantity: item.quantity,
+        grams: item.grams,
+        nutrition: item.nutrition,
+        sourcePanel: item.sourcePanel ?? null,
+        slot,
+        recipeId: item.recipeId,
+        itemId: item.itemId,
+        productId: item.productId,
+        at,
+      });
+      if (entry) written.push(entry);
+    }
+    return written;
   }
 
   /**
@@ -3307,6 +3359,9 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
     }
     if (generatedSourceOf(task, 'mealCook') || generatedSourceOf(task, 'mealLogNudge') || (generatedSourceOf(task, 'mealSlot') && completesMealSlot(task))) {
       return 'That completion marked a meal on the plan cooked. set_meal_cooked with cooked: false un-cooks the meal and reopens this task with it.';
+    }
+    if (task.logSavedMealId && db.dbGetFoodLogEntriesForTask(task.id).some(e => e.healthSampleIds.length > 0)) {
+      return 'That completion logged food that is now in Apple Health, which only the phone can take back out. Reopen it in the app.';
     }
     return null;
   }
@@ -4318,11 +4373,27 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
    * same walk with `missed: true`, so the streak breaks and the next occurrence
    * is created by the one rule that does both.
    */
-  const finishCompletion = (task: Task, options: CompletionOptions | undefined, mode: 'completed' | 'missed' | 'neutral' | 'other'): CompletedResult => {
+  const finishCompletion = (found: Task, options: CompletionOptions | undefined, mode: 'completed' | 'missed' | 'neutral' | 'other'): CompletedResult => {
+    let task = found;
     const id = task.id;
     const missed = mode === 'missed';
     const settings = useSettingsStore.getState();
     const before = tasks();
+    // A timer still going, or paused with time banked, ends with the task: the
+    // row would otherwise stay completed with its clock running. A target's
+    // clock belongs to one unit, so it is spent rather than recorded as what
+    // the whole task took.
+    const stopped = taskTimer.stoppedTimerPatch(task);
+    const timed: string[] = [];
+    if (stopped) {
+      const patch: Partial<Task> = visibility.isQuotaTask(task) ? { timerStartedAt: null, timerElapsedSeconds: 0 } : stopped;
+      task = taskUpdate.mergeTaskUpdate(found, patch, { scope: 'series', freshPinnedOrder: 0, dayResetTime: settings.dayResetTime });
+      // What it took is the estimate for the set's later dates too, as in the app.
+      for (const row of taskUpdate.seriesFanOutRows(task, patch, before, found)) {
+        db.dbUpdateTask(row);
+        timed.push(row.id);
+      }
+    }
     const built = completion.buildCompletion(task, missed ? { missed: true } : mode === 'neutral' ? { ...options, neutral: true } : mode === 'other' ? { byOther: true } : options, {
       dayResetTime: settings.dayResetTime,
       vacationMode: settings.vacationMode,
@@ -4335,16 +4406,30 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
     // the other surfaces as a refusal rather than as a crash.
     if (!built) throw new Error('That task cannot be completed.');
 
+    // An answered catch-up task is the record of it, so its people are named on
+    // the row and it joins their history. A tick alone claims nothing.
+    const caughtUp = missed ? [] : catchUpIdsOf(task, built.completed.deliverableValue);
+    if (caughtUp.length > 0) built.completed.personIds = caughtUp;
     db.dbUpdateTask(built.completed);
-    const inserted = [
-      ...(built.nextTask ? [built.nextTask] : []),
-      ...built.nextSubtasks,
+    // A successor's id is derived from this row's, so reopening an occurrence
+    // and completing it again derives one that may already be here. When that
+    // row is done the schedule has moved past it, and it stays as it is; one
+    // still open is the other device's copy, and is written over. The app's
+    // completeTask does the same (`successorSettled`, `writeSpawnedTask`).
+    const settledSuccessor = built.nextTask !== null && db.dbGetTasksByIds([built.nextTask.id])[0]?.completed === true;
+    const nextTask = settledSuccessor ? null : built.nextTask;
+    const spawned = [
+      ...(nextTask ? [nextTask, ...built.nextSubtasks] : []),
       ...(built.followUpTask ? [built.followUpTask] : []),
       ...built.followUpSubtasks,
       ...built.rolledOver,
     ];
-    for (const row of inserted) db.dbInsertTask(row);
-    const written = [id, ...inserted.map(r => r.id)];
+    const held = new Set(db.dbGetTasksByIds(spawned.map(r => r.id)).map(r => r.id));
+    for (const row of spawned) {
+      if (held.has(row.id)) db.dbUpdateTask(row);
+      else db.dbInsertTask(row);
+    }
+    const written = [id, ...timed, ...spawned.map(r => r.id)];
     // The task list has to show these writes before cookMeal below reads it:
     // reading the list from before them, it found this task still open and
     // completed it a second time.
@@ -4364,8 +4449,8 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
         : medication.medicationsFor(task);
     // At the completion's own moment, as the app's completeTask logs it: a
     // completion recorded after the fact (completedAt) took its dose now.
-    const doseAt = options?.completedAt ? new Date(options.completedAt) : new Date();
-    for (const dose of doses) useMedicationStore.getState().addLog({ ...dose, taskId: id, at: doseAt, useUsualDose: true });
+    const doneAt = options?.completedAt ? new Date(options.completedAt) : new Date();
+    for (const dose of doses) useMedicationStore.getState().addLog({ ...dose, taskId: id, at: doneAt, useUsualDose: true });
 
     // Coins, kept for the same reason: the ledger is a record, and a task
     // finished here should earn what it would have earned on the phone.
@@ -4380,9 +4465,77 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
     if (mode !== 'neutral' && mode !== 'other' && rewards.taskEarnsCoins(task, isListItem)) {
       const store = useRewardStore.getState();
       const title = visibility.displayTitleFor(task);
-      const at = new Date().toISOString();
-      if (missed) store.recordMiss(id, rewards.coinsForMiss(task, prevId => tasks().find(t => t.id === prevId)), title, at);
-      else store.recordEarn(id, rewards.coinsForCompletion(task, built.completed.streakCount), title, at, rewards.streakCoinsFor(task, built.completed.streakCount));
+      // At the completion's own moment: coins dated now for something finished
+      // yesterday would count toward today's unlocks.
+      const at = doneAt.toISOString();
+      if (missed) store.recordMiss(id, completionCoins.missCoinsFor(task, prevId => tasks().find(t => t.id === prevId)), title, at);
+      else {
+        const { coins, streakBonus } = completionCoins.completionCoinsFor(task, built.completed.streakCount, {
+          tapCoinsPaid: store.tapCoinsPaid(id),
+          // Accepted offers stay on the phone that blocked, so the rule's own
+          // figure answers here (`blockOfferCoinsFor`).
+          blockOfferRuns: () => [],
+          blockOfferRules: settings.blockOfferRules,
+        });
+        store.recordEarn(id, coins, title, at, streakBonus);
+      }
+    }
+
+    // The project's last task, with "complete projects when their tasks are
+    // done" on. Before the meal below, as in the app. Its coins are in already.
+    let projectCompleted: string | null = null;
+    const project = task.projectId ? useProjectStore.getState().getProjectById(task.projectId) : undefined;
+    if (!missed && project && settings.autoCompleteProjectsOnDone && projectBonus.finishesProject(project, projectProgress(project.id, tasks()))) {
+      // The task's own time, which is how reopening it finds this project again.
+      useProjectStore.getState().applyProjectCompleted(project.id, true, built.completed.completedAt);
+      projectBonus.payProjectBonus(project, tasks());
+      projectCompleted = project.title;
+    }
+
+    // "Order more filters", answered: what is on its way goes on the task whose
+    // supply it is, or the decline does, or the next sweep writes the same task.
+    let supplyOrder: CompletedResult['supplyOrder'] = null;
+    const supplied = missed ? null : supplyLib.supplyReorderSourceId(task);
+    const source = supplied ? db.dbGetTasksByIds([supplied])[0] : undefined;
+    const supplyPatch = source ? supplyLib.supplyOrderPatch(source, built.completed.deliverableValue) : null;
+    if (source && supplyPatch) {
+      db.dbUpdateTask({ ...source, ...supplyPatch });
+      written.push(source.id);
+      supplyOrder = { title: visibility.displayTitleFor(source), ordered: supplyPatch.supplyOnOrder ?? null };
+    }
+
+    // "Pick dates for Lisbon", answered: the project's empty Leaving date (and
+    // Coming back, for a range). A date already set is never moved.
+    const away = !missed && project && task.deliverableSetsAway
+      ? awayDates.awayDatesFromAnswer(project, deliverables.deliverableKindFor(task), built.completed.deliverableValue)
+      : null;
+    if (away && project) {
+      useProjectStore.getState().updateProject(project.id, away.awayEnd ? away : { awayStart: away.awayStart });
+    }
+
+    // A task that names its food ("Metamucil") logs it, stamped with the task so
+    // reopening takes it back. Only the person can answer an either/or in it, so
+    // a meal with one open is left for them, and the result says so. A meal's own
+    // task opens a sheet on the phone instead (offerMealLog), and nothing here.
+    let loggedMeal: CompletedResult['loggedMeal'] = null;
+    let unloggedMeal: CompletedResult['unloggedMeal'] = null;
+    const plannedMealId = (completesMealSlot(task) ? mealSlotEntryIdOf(task) : null) ?? generatedSourceOf(task, 'mealLogNudge');
+    const named = mode === 'completed' && task.logSavedMealId && !(plannedMealId && db.dbGetMealPlanEntry(plannedMealId))
+      ? db.dbGetSavedMeals().find(m => m.id === task.logSavedMealId)
+      : undefined;
+    if (named) {
+      const answered = resolveChoices(named.items, {});
+      if (answered.ok) {
+        const mealLog = mealLogUtils();
+        const slot = task.logMealSlotByTime && task.logMealSlot
+          ? mealLog.slotForHour(doneAt.getHours())
+          : task.logMealSlot ? mealLog.logSlotToMealSlot(task.logMealSlot) : null;
+        const { savedMealServings } = require('../../src/utils/savedMealScale') as typeof import('../../src/utils/savedMealScale'); // eslint-disable-line @typescript-eslint/no-require-imports
+        const foods = writeSavedMeal({ ...named, items: answered.items }, slot, doneAt, { taskId: id, servings: savedMealServings(task) });
+        loggedMeal = { name: named.name, foods: foods.length };
+      } else {
+        unloggedMeal = { id: named.id, name: named.name };
+      }
     }
 
     // A meal's task finishing is that meal being cooked, as on the phone
@@ -4398,17 +4551,28 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
       if (entryId) cooked = cookMeal(entryId) !== null;
     }
 
+    // Food logged can move a water target, a row `written` doesn't name.
     refresh();
-    if (!cooked) keepTasksAfterWrite(before, written);
+    if (!cooked && !loggedMeal) keepTasksAfterWrite(before, written);
     return {
       completed: built.completed,
-      nextTask: built.nextTask,
+      nextTask,
       followUpTask: built.followUpTask,
       rolledOver: built.rolledOver,
       loggedDose: doses.length > 0,
       loggedDoses: doses.map(d => d.name),
+      loggedMeal,
+      unloggedMeal,
+      supplyOrder,
+      caughtUpWith: caughtUp.flatMap(pid => db.dbGetAllPeople().find(p => p.id === pid)?.name ?? []),
+      awayDates: away && project ? { project: project.title, ...away } : null,
+      projectCompleted,
     };
   };
+
+  /** `catchUpLogIds` against the people and groups in the database. */
+  const catchUpIdsOf = (task: Task, answer: string | null | undefined): string[] =>
+    reachOut.reachOutPersonId(task) ? reachOut.catchUpLogIds(task, answer, db.dbGetAllPeople(), db.dbGetAllPersonGroups()) : [];
 
   /** The planned meal a meal slot task is about: the first in its slot, as the phone reads it. */
   const mealSlotEntryIdOf = (task: Task): string | null => {
@@ -4517,9 +4681,10 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
   };
 
   /** Reopening once the refusals are past; see `reopenTask`. */
-  const reopenCore = (task: Task): { task: Task; removed: Task[] } => {
+  const reopenCore = (task: Task): ReopenedResult => {
     const id = task.id;
-    const updated = reopenedTask(task);
+    // A catch-up task is in a person's history only while answered and done.
+    const updated = reachOut.reachOutPersonId(task) ? { ...reopenedTask(task), personIds: [] } : reopenedTask(task);
 
     // Coins and the dose first, as the store does: both are records this
     // replica wrote when it completed the task, so they go back with it.
@@ -4528,6 +4693,22 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
       const log = useMedicationStore.getState();
       if (visibility.isQuotaTask(task) && !visibility.isMissed(task)) log.removeLatestLogForTask(id);
       else log.removeLogsForTask(id);
+    }
+    // The food it logged too, on whatever day it was written: a task completed
+    // by mistake means it wasn't eaten. Matched on the task it carries, so food
+    // logged by hand stays. `reopenRefusal` has already turned down one that is
+    // in Apple Health.
+    const food = task.logSavedMealId ? db.dbGetFoodLogEntriesForTask(id) : [];
+    for (const entry of food) {
+      db.dbDeleteFoodLogEntry(entry.id);
+      moveWaterTargets(entry.dayKey, -waterOf(entry));
+    }
+    // And a project this completion finished: it has an open task again.
+    const project = task.projectId ? useProjectStore.getState().getProjectById(task.projectId) : undefined;
+    const reopensProject = !!project && projectBonus.completedByTask(project, task);
+    if (project && reopensProject) {
+      useProjectStore.getState().applyProjectCompleted(project.id, false);
+      projectBonus.takeBackProjectBonus(project.id);
     }
 
     // A repeating series rolls over as a set, so every unfinished row that
@@ -4542,7 +4723,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
     }
     db.dbUpdateTask(updated);
     refresh();
-    return { task: updated, removed };
+    return { task: updated, removed, foodRemoved: food.map(e => e.label), projectReopened: reopensProject ? project!.title : null };
   };
 
   /**
@@ -4569,6 +4750,12 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
     // else would be recorded and then counted as "no answer".
     const offered = deliverables.deliverableOptionsFor(task);
     const given = options?.deliverableValue;
+    // "Maybe" doesn't finish a pick-one task: the app keeps the answer and leaves
+    // the task open to be answered again. Refused here rather than reported as a
+    // completion that did not happen.
+    if (deliverables.deliverableKindFor(task) === 'choice' && deliverables.isTentativeAnswer(given)) {
+      throw new Error(`"${given!.trim()}" isn't a final answer, so the task stays open, as it does in the app. Save it with update_answer, and complete the task once they decide.`);
+    }
     if (offered.length > 0 && typeof given === 'string') {
       const match = offered.find(o => o.toLowerCase() === given.trim().toLowerCase());
       if (!match) {
@@ -5097,6 +5284,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
         screenTimeRules: require('../../src/utils/screenTimeRules'),
         blockOfferTasks: require('../../src/utils/blockOfferTasks'),
         rewards: require('../../src/utils/rewards'),
+        completionCoins,
         rewardSavings: require('../../src/utils/rewardSavings'),
         rewardUnlocks: require('../../src/utils/rewardUnlocks'),
         grocerySuggest,
@@ -6092,9 +6280,17 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
       let moved: FoodLogEntry | null = null;
       db.dbTransaction(() => {
         db.dbDeleteFoodLogEntry(id);
-        moved = insertFoodCopy(entry, at, entry.slot, entry.mealPlanEntryId);
+        // Before the new row is in, so each step reads the day's total as it
+        // stands at that step.
+        moveWaterTargets(entry.dayKey, -waterOf(entry));
+        moved = insertFoodAgain('move', entry, at);
+        // Its "How do you feel?" question goes with it. The phone's notification
+        // is named by the question's own id, so it still arrives.
+        const { id: sourceId, dayKey } = moved;
+        db.dbGetAllCheckIns()
+          .filter(c => c.sourceKind === 'food' && c.sourceId === id)
+          .forEach(c => db.dbUpdateCheckIn({ ...c, sourceId, dayKey }));
       });
-      moveWaterTargets(entry.dayKey, -waterOf(entry));
       return { from: entry, to: moved! };
     },
 
@@ -6103,7 +6299,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
       // The copy is a new row, so Health and the original's samples are not in
       // play; only the figures change, re-measured as an edit would.
       const copy = amount ? { ...entry, ...remeasuredFields(entry, foodAmountText(amount)) } : entry;
-      return insertFoodCopy(copy, at, entry.slot, null);
+      return insertFoodAgain('copy', copy, at);
     },
 
     savedMeals(): SavedMeal[] {
@@ -6174,27 +6370,9 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
       if (!chosen.ok) throw new Error(chosen.reason);
       const answered = resolveChoices(saved.items, chosen.picks);
       if (!answered.ok) throw new Error('Pick one option for each choice in this meal.');
-      // Each food as it stands now, as the app's `logMeal` measures it.
-      const meal = savedMealFigures().currentSavedMeal({ ...saved, items: answered.items }, savedMealSourcesNow(), at);
-      const written: FoodLogEntry[] = [];
+      let written: FoodLogEntry[] = [];
       db.dbTransaction(() => {
-        for (const item of meal.items) {
-          const entry = buildFood({
-            savedMealId: meal.id,
-            savedMealName: meal.name,
-            label: item.label,
-            quantity: item.quantity,
-            grams: item.grams,
-            nutrition: item.nutrition,
-            sourcePanel: item.sourcePanel ?? null,
-            slot,
-            recipeId: item.recipeId,
-            itemId: item.itemId,
-            productId: item.productId,
-            at,
-          });
-          if (entry) written.push(entry);
-        }
+        written = writeSavedMeal({ ...saved, items: answered.items }, slot, at);
       });
       if (written.length === 0) throw new Error('Nothing in that saved meal could be logged.');
       return written;
@@ -7117,7 +7295,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
       return finishCompletion(task, undefined, 'other');
     },
 
-    reopenTask(id: string): { task: Task; removed: Task[] } {
+    reopenTask(id: string): ReopenedResult {
       const task = tasks().find(t => t.id === id);
       if (!task) throw new Error(missingTask(id));
       if (!task.completed) throw new Error('That task is not completed, so there is nothing to reopen.');
@@ -7168,7 +7346,12 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
       if (answer === null && (edit.why || edit.revisitIf)) {
         throw new Error('Reasoning goes with an answer, and this task has none. Give the answer too.');
       }
-      const updated: Task = { ...task, deliverableValue: answer, deliverableWhy: reasoning.why, deliverableRevisitIf: reasoning.revisitIf };
+      // A finished catch-up task is in its people's history by its answer, so
+      // answering one late puts it there and clearing the answer takes it out.
+      const personIds = task.completed && !visibility.isMissed(task) && reachOut.reachOutPersonId(task)
+        ? catchUpIdsOf(task, answer)
+        : task.personIds;
+      const updated: Task = { ...task, personIds, deliverableValue: answer, deliverableWhy: reasoning.why, deliverableRevisitIf: reasoning.revisitIf };
       db.dbUpdateTask(updated);
       refresh();
       return updated;
@@ -8870,10 +9053,9 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
           useProjectStore.getState().applyProjectCompleted(id, completed);
           // The same bonus the phone pays, through the same function, so the
           // replica's completion and the app's can't disagree (rewards.md, "Finishing a project").
-          const bonus = require('../../src/utils/projectBonus') as typeof import('../../src/utils/projectBonus'); // eslint-disable-line @typescript-eslint/no-require-imports
           const current = useProjectStore.getState().getProjectById(id);
-          if (completed && !wasCompleted && current) bonus.payProjectBonus(current, tasks());
-          else if (!completed && wasCompleted) bonus.takeBackProjectBonus(id);
+          if (completed && !wasCompleted && current) projectBonus.payProjectBonus(current, tasks());
+          else if (!completed && wasCompleted) projectBonus.takeBackProjectBonus(id);
         }
         if (archived !== undefined) useProjectStore.getState().applyProjectArchived(id, archived);
       });
@@ -9603,7 +9785,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
             visibility.displayTitleFor(updated), new Date().toISOString(), rewards.streakCoinsFor(updated, updated.streakCount));
         }
         const seed = rewardGuard.guardChargeSeed(id, dayStart, negativeHabits.slipsToday(task, dayStart) - 1);
-        if (!store.takeBackGuardCharge(seed) && !rewardGuard.guardingReward(store.rewards, id)) store.takeBackSlip(id);
+        if (!store.takeBackGuardCharge(seed) && !rewardGuard.guardingReward(store.rewards, id)) store.takeBackSlip(id, dayStart);
       }
       refresh();
       return updated;

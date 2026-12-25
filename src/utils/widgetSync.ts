@@ -841,7 +841,7 @@ function writeSnapshotNow(): void {
         : null,
     events: widgetEvents(settings.calendarReadEnabled),
     medications: medications.initialized
-      ? { logs: medications.logs, archived: medications.archived }
+      ? { logs: medications.logs, archived: medications.archived, settings: medications.settings }
       : null,
     // Read fresh for today rather than from the Food log's window, which holds
     // whatever day that screen last showed.
@@ -1163,13 +1163,16 @@ function subscribeToStores(): () => void {
         s.workMode !== p.workMode ||
         // The Calendar widget reads these calendars itself.
         s.calendarReadEnabled !== p.calendarReadEnabled ||
-        s.calendarIds !== p.calendarIds
+        s.calendarIds !== p.calendarIds ||
+        s.mergeDuplicateEvents !== p.mergeDuplicateEvents ||
+        // Whether a meal task's checkbox has to open the app to ask what was eaten.
+        s.mealLogPrompt !== p.mealLogPrompt
       ) {
         scheduleSnapshotWrite();
       }
     }),
     useMedicationStore.subscribe((s, p) => {
-      if (s.logs !== p.logs || s.archived !== p.archived || s.registered !== p.registered || s.initialized !== p.initialized) {
+      if (s.logs !== p.logs || s.archived !== p.archived || s.settings !== p.settings || s.registered !== p.registered || s.initialized !== p.initialized) {
         // The Medications widget reads the snapshot, Siri reads the index.
         scheduleSnapshotWrite();
         scheduleMedicationIndexWrite();

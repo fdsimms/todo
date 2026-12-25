@@ -1767,6 +1767,11 @@ describe('getDeadlineFromMonthDay', () => {
     expect(result.getDate()).toBe(31);
   });
 
+  // At midnight it read as the day before under a day that starts at 4 AM.
+  it('keeps the due date\'s own time on the last day', () => {
+    expect(getDeadlineFromMonthDay(new Date(2026, 0, 20, 12), -1)).toEqual(new Date(2026, 0, 31, 12));
+  });
+
   it('resolves the last day correctly for a shorter month', () => {
     const result = getDeadlineFromMonthDay(new Date(2026, 1, 20), -1); // Feb 20, 2026 (not a leap year)
     expect(result.getMonth()).toBe(1);

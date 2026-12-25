@@ -325,11 +325,17 @@ describe('latestLossFor', () => {
       entry({ id: 'c', kind: 'earn', taskId: 't', at: '2026-10-01T11:00:00.000Z' }),
       entry({ id: 'd', kind: 'loss', taskId: 'other', at: '2026-10-01T12:00:00.000Z' }),
     ];
-    expect(latestLossFor(entries, 't')?.id).toBe('b');
+    expect(latestLossFor(entries, 't', new Date('2026-10-01T00:00:00.000Z'))?.id).toBe('b');
+  });
+
+  // A slip that cost nothing writes no loss, so its undo found an older one.
+  it('is null when the only losses are from before today', () => {
+    const entries = [entry({ id: 'a', kind: 'loss', taskId: 't', at: '2026-10-01T09:00:00.000Z' })];
+    expect(latestLossFor(entries, 't', new Date('2026-10-02T00:00:00.000Z'))).toBeNull();
   });
 
   it('is null when nothing was charged', () => {
-    expect(latestLossFor([], 't')).toBeNull();
+    expect(latestLossFor([], 't', new Date('2026-10-01T00:00:00.000Z'))).toBeNull();
   });
 });
 

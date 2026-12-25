@@ -978,10 +978,33 @@ describe('removeEntry', () => {
     expect(getEntries()).toEqual([dinner]);
   });
 
+  // Today's meal picker takes a meal back off with the plan never opened.
+  it('removes a meal from a day that was never loaded, and can put it back', () => {
+    const offscreen = entry('2026-08-20', 'dinner');
+    loadWeek();
+    (dbGetMealPlanEntry as jest.Mock).mockReturnValue(offscreen);
+
+    useMealPlanStore.getState().removeEntry(offscreen.id);
+    expect(useMealPlanStore.getState().lastAction?.label).toBe(`Removed “${offscreen.title}”`);
+    useMealPlanStore.getState().undoLastAction();
+    expect(dbInsertMealPlanEntry).toHaveBeenCalledWith(offscreen);
+  });
+
   it('does not register an undo for an id it does not hold', () => {
     loadWeek();
     useMealPlanStore.getState().removeEntry('gone');
     expect(useMealPlanStore.getState().lastAction).toBeNull();
+  });
+});
+
+describe('setItemPicks', () => {
+  it('saves a pick for a meal on a day that was never loaded', () => {
+    const offscreen = entry('2026-08-20', 'dinner');
+    loadWeek();
+    (dbGetMealPlanEntry as jest.Mock).mockReturnValue(offscreen);
+    const picks = [{ rowId: 'r1', itemId: 'oat' }] as unknown as Parameters<ReturnType<typeof useMealPlanStore.getState>['setItemPicks']>[1];
+    useMealPlanStore.getState().setItemPicks(offscreen.id, picks);
+    expect(dbUpdateMealPlanEntry).toHaveBeenCalledWith({ ...offscreen, itemPicks: picks });
   });
 });
 
@@ -2441,6 +2464,18 @@ describe('bulkSetCooked', () => {
 
     useMealPlanStore.getState().bulkSetCooked([alreadyRaw.id], false);
     expect(dbUpdateMealPlanEntry).not.toHaveBeenCalled();
+  });
+
+  it('moves the meal strip coins of each day it changed, and again on undo', () => {
+    const a = entry('2026-08-05', 'dinner');
+    const b = entry('2026-08-06', 'lunch');
+    loadWeek([a, b]);
+    mockTaskState.syncMealStripCoins.mockClear();
+
+    useMealPlanStore.getState().bulkSetCooked([a.id, b.id], true);
+    expect(mockTaskState.syncMealStripCoins.mock.calls).toEqual([['2026-08-05', true], ['2026-08-06', true]]);
+    useMealPlanStore.getState().undoLastAction();
+    expect(mockTaskState.syncMealStripCoins).toHaveBeenCalledTimes(4);
   });
 
   it('does nothing for an empty selection', () => {

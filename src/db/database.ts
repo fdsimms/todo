@@ -10289,8 +10289,8 @@ export function dbInsertCheckIn(c: CheckIn): void {
 
 export function dbUpdateCheckIn(c: CheckIn): void {
   db.runSync(
-    `UPDATE check_ins SET subject=?, about=?, due_at=?, day_key=?, answer=?, answered_at=? WHERE id=?`,
-    [c.subject, c.about, c.dueAt, c.dayKey, c.answer, c.answeredAt, c.id]
+    `UPDATE check_ins SET source_id=?, subject=?, about=?, due_at=?, day_key=?, answer=?, answered_at=? WHERE id=?`,
+    [c.sourceId, c.subject, c.about, c.dueAt, c.dayKey, c.answer, c.answeredAt, c.id]
   );
 }
 

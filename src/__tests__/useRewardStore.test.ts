@@ -158,7 +158,7 @@ describe('taking back', () => {
   it('refunds only the newest slip', () => {
     state().recordSlip('neg', 2, 'Smoke');
     state().recordSlip('neg', 2, 'Smoke');
-    state().takeBackSlip('neg');
+    state().takeBackSlip('neg', new Date(Date.now() - 60_000));
     expect(state().entries).toHaveLength(1);
     expect(state().balance()).toBe(-2);
   });

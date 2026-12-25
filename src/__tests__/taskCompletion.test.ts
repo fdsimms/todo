@@ -787,6 +787,15 @@ describe('buildCompletion', () => {
       expect(rolledOver.every(r => r.previousOccurrenceId === 'b')).toBe(true);
     });
 
+    // types/task.ts: a fixed deadline doesn't carry forward.
+    it('leaves a fixed deadline with the set it was for', () => {
+      const only = makeTask({
+        id: 'a', seriesId: 's1', seriesMonthDays: [12], seriesRepeatMonths: 1,
+        dueDate: localIso('2026-03-12T12:00'), deadline: localIso('2026-03-20T12:00'),
+      });
+      expect(build(only, {}, { allTasks: [only] }).rolledOver[0].deadline).toBeNull();
+    });
+
     it('rebuilds from the stored day numbers rather than shifting the dates', () => {
       const only = makeTask({
         id: 'a', seriesId: 's1', seriesMonthDays: [31], seriesRepeatMonths: 1,

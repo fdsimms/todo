@@ -27,10 +27,11 @@ import {
 import { useSettingsStore } from './useSettingsStore';
 import { useHealthStore } from './useHealthStore';
 import { useTaskStore } from './useTaskStore';
-import { buildFoodLogEntry } from '../utils/foodLogEntry';
+import { buildFoodLogEntry, foodCopyDraft, foodMoveDraft } from '../utils/foodLogEntry';
 import { waterTotalMl } from '../utils/waterLog';
 import { heldEntryDue, holdOnLog } from '../utils/foodHold';
 import { cancelCheckInFor } from '../utils/checkInRecording';
+import { useCheckInStore } from './useCheckInStore';
 import {
   type UndoableAction,
   type UndoHistoryActions,
@@ -390,8 +391,11 @@ interface FoodLogStore extends UndoHistoryActions {
    * are retracted, which is what `FoodLogEntry.healthSampleIds` exists for. A
    * typo'd entry that cannot be unwritten from a medical record is the failure
    * the whole feature is arranged around.
+   *
+   * `keepCheckIn` leaves its "How do you feel?" question in place, for a move,
+   * which hands the question to the row that replaces this one.
    */
-  removeEntry: (id: string, opts?: { undoable?: boolean }) => void;
+  removeEntry: (id: string, opts?: { undoable?: boolean; keepCheckIn?: boolean }) => void;
   /** Forget several entries at once — the bulk bar's Delete. */
   removeEntries: (ids: string[]) => void;
   /**
@@ -454,7 +458,7 @@ interface FoodLogStore extends UndoHistoryActions {
    * action (`undoable: false`, a moved entry). The prompt clears it once it
    * has read it, and so does the demo seed once it has logged its week of meals.
    */
-  justLogged: { label: string; at: number } | null;
+  justLogged: { labels: string[]; at: number } | null;
   clearJustLogged: () => void;
 
   /**
@@ -551,6 +555,8 @@ function restoreEntries(rows: FoodLogEntry[], get: () => FoodLogStore, set: Food
   }
   // The meal strip's coins, taken back by the delete, come back with the rows.
   new Set(rows.map(r => r.dayKey)).forEach(day => useTaskStore.getState().syncMealStripCoins(day, true));
+  // So does a meal task's mark that its food is logged.
+  useTaskStore.getState().syncLoggedMealSlotTasks(true);
   const todayKey = dayKeyOf(getCurrentDayStart());
   const today = rows.filter(r => r.dayKey === todayKey);
   if (today.length > 0) {
@@ -912,7 +918,9 @@ export const useFoodLogStore = create<FoodLogStore>((set, get, api) => withBatch
     syncWaterQuotaTasksIfToday(entry.dayKey, () => waterTotalMl([entry]));
 
     if (opts?.undoable !== false) {
-      set({ justLogged: { label: entry.label, at: Date.now() } });
+      // Added to, since a saved meal logs its foods one after another and the
+      // prompt only looks once they are all in.
+      set(s => ({ justLogged: { labels: [...(s.justLogged?.labels ?? []), entry.label], at: Date.now() } }));
       get().setLastAction({
         label: `Logged “${entry.label}” in the food log`,
         // removeEntry also retracts what was written to Health.
@@ -938,7 +946,8 @@ export const useFoodLogStore = create<FoodLogStore>((set, get, api) => withBatch
    * patching the row and leaving Health stating the meal as first typed.
    */
   updateEntry(id, patch) {
-    const entry = get().entries.find(e => e.id === id);
+    // From SQLite when it isn't on screen: an undo can come after the day changed.
+    const entry = get().entries.find(e => e.id === id) ?? dbGetFoodLogEntry(id);
     if (!entry) return;
     // `atISO` and `dayKey` are deliberately not patchable. They were stamped
     // together from one instant under one reset time, and letting an edit move
@@ -1134,7 +1143,7 @@ export const useFoodLogStore = create<FoodLogStore>((set, get, api) => withBatch
     if (removed) syncWaterQuotaTasksIfToday(removed.dayKey, () => -waterTotalMl([removed]));
     // "How do you feel after this?" is about a meal that is gone now; without
     // this the notification still arrived and the tap found nothing to ask.
-    if (removed) cancelCheckInFor('food', id);
+    if (removed && !opts?.keepCheckIn) cancelCheckInFor('food', id);
     if (removed && opts?.undoable !== false) {
       get().setLastAction({
         label: `Deleted “${removed.label}”`,
@@ -1282,31 +1291,19 @@ export const useFoodLogStore = create<FoodLogStore>((set, get, api) => withBatch
   moveEntry(id, at) {
     const current = dbGetFoodLogEntry(id);
     if (!current) return null;
-    get().removeEntry(id, { undoable: false });
-    const moved = get().addEntry({
-      label: current.label,
-      quantity: current.quantity,
-      grams: current.grams,
-      nutrition: current.nutrition,
-      // The same food, so the same panel to correct it against later.
-      sourcePanel: current.sourcePanel ?? null,
-      slot: current.slot,
-      recipeId: current.recipeId,
-      itemId: current.itemId,
-      productId: current.productId,
-      mealPlanEntryId: current.mealPlanEntryId,
-      // A held entry stays held when it is re-dated; the wait starts over.
-      holdFromHealth: !!current.healthHeldUntil,
-      at,
-    }, { undoable: false });
+    get().removeEntry(id, { undoable: false, keepCheckIn: true });
+    const moved = get().addEntry(foodMoveDraft(current, at), { undoable: false });
+    if (moved) useCheckInStore.getState().moveSource('food', id, moved.id, moved.dayKey);
+    else cancelCheckInFor('food', id);
     // One step for the pair. Undoing puts the original row back under its own
     // id and drops the re-dated copy; redoing runs the move again from it.
     if (moved) {
       get().setLastAction({
         label: `Moved “${current.label}”`,
         undo: () => {
-          get().removeEntry(moved.id);
+          get().removeEntry(moved.id, { keepCheckIn: true });
           restoreEntries([current], get, set);
+          useCheckInStore.getState().moveSource('food', moved.id, id, current.dayKey);
         },
         redo: () => { get().moveEntry(id, at); },
       });
@@ -1318,18 +1315,7 @@ export const useFoodLogStore = create<FoodLogStore>((set, get, api) => withBatch
     const current = dbGetFoodLogEntry(id);
     if (!current) return null;
     return get().addEntry({
-      label: current.label,
-      quantity: current.quantity,
-      grams: current.grams,
-      nutrition: current.nutrition,
-      // The same food, so the same panel to correct it against later.
-      sourcePanel: current.sourcePanel ?? null,
-      slot: current.slot,
-      recipeId: current.recipeId,
-      itemId: current.itemId,
-      productId: current.productId,
-      mealPlanEntryId: null,
-      at,
+      ...foodCopyDraft(current, at),
       ...holdOnLog(true, useSettingsStore.getState().healthWriteEnabled),
     });
   },

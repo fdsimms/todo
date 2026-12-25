@@ -1,6 +1,6 @@
 import type { CalendarRequest } from '../../src/types';
 import type { AlarmProposalInput, CalendarRequestInput, Replica } from './replica';
-import { requestEventIsOver } from '../../src/utils/calendarRequests';
+import { requestAsChanged, requestEventIsOver } from '../../src/utils/calendarRequests';
 
 /**
  * Asking the phone to put an event on the calendar. This server cannot reach a
@@ -357,10 +357,18 @@ export interface CalendarChangeInput {
   notes?: string | null;
 }
 
+/** The last day of an all-day event moved to `start`, which covers as many days as it did. */
+function lastDayFrom(start: string, event: CalendarRequest): string | undefined {
+  const first = localDay(start);
+  // Rounded, since a clock change in between makes the hours uneven.
+  const days = Math.round((new Date(event.endAt).getTime() - new Date(event.startAt).getTime()) / 86400000);
+  return first ? dayKey(addLocalDays(first, Math.max(1, days) - 1)) : undefined;
+}
+
 /**
  * Ask the phone to change or remove an event an earlier request added. New
- * times are checked the way a new request's are, against the event as it was
- * asked for, so a moved start keeps the length the event had.
+ * times are checked the way a new request's are, against the event as the
+ * changes so far leave it, so a moved start keeps the length the event had.
  */
 export function changeCalendarEvent(replica: Replica, input: CalendarChangeInput) {
   const target = replica.calendarRequests().find(r => r.id === input.requestId);
@@ -372,17 +380,24 @@ export function changeCalendarEvent(replica: Replica, input: CalendarChangeInput
     return { request: serializeCalendarRequest(request), note: noteFor(request) };
   }
   if (Object.keys(fields).length === 0) throw new Error('Nothing to change: give title, start, end, location or notes, or delete: true.');
-  const was = serializeCalendarRequest(target);
+  // As the changes since have left it, so a title change after a move doesn't
+  // put a later "start 30 min later" back on the first day.
+  const now = requestAsChanged(target, replica.calendarRequests());
+  const was = serializeCalendarRequest(now);
   let startAt: string | undefined;
   let endAt: string | undefined;
   let allDay: boolean | undefined;
   if (fields.start !== undefined || fields.end !== undefined) {
     // A new start with no end keeps the event's length.
-    const length = new Date(target.endAt).getTime() - new Date(target.startAt).getTime();
+    const length = new Date(now.endAt).getTime() - new Date(now.startAt).getTime();
     const start = fields.start ?? was.start;
-    const end = fields.end ?? (fields.start !== undefined && !DAY.test(start) ? new Date(new Date(start).getTime() + length).toISOString() : fields.start !== undefined ? undefined : was.end);
+    const end = fields.end ?? (
+      fields.start === undefined ? was.end
+        : !DAY.test(start) ? new Date(new Date(start).getTime() + length).toISOString()
+          : now.allDay ? lastDayFrom(start, now) : undefined
+    );
     const parsed = parseCalendarRequest(
-      { title: fields.title ?? target.title, start, ...(end !== undefined ? { end } : {}) },
+      { title: fields.title ?? now.title, start, ...(end !== undefined ? { end } : {}) },
       new Date(),
       replica.settings().dayResetTime,
     );

@@ -14,7 +14,7 @@ import { useRewardFunds } from '../hooks/useRewardFunds';
 import type { Reward } from '../types';
 import { claimRewardFromApp } from '../utils/claimRewardFromApp';
 import { getCurrentDayStart } from '../utils/dateUtils';
-import { foodClaimOffer, foodClaimText, rewardForFood, type FoodClaimOffer } from '../utils/rewardSurfacing';
+import { foodClaimOffer, foodClaimText, rewardForFoods, type FoodClaimOffer } from '../utils/rewardSurfacing';
 import { formatCoins, rewardDisplay, rewardIsOpen } from '../utils/rewards';
 import { featureHidden } from '../utils/simpleMode';
 import { taskById } from '../utils/taskRows';
@@ -39,7 +39,7 @@ interface Asking {
  * Mounted once at the app's root, beside `LogMealPrompt`: a food can be logged
  * from the food log, a scan, a described meal, a saved meal or a meal task,
  * and every one of them goes through `useFoodLogStore.addEntry`, which names
- * the food in `justLogged`. The card waits for the logging sheet to close
+ * the foods in `justLogged`, a saved meal's together. The card waits for the logging sheet to close
  * before it opens (SheetModal holds an open whose place is taken).
  */
 export function FoodRewardPrompt() {
@@ -60,10 +60,11 @@ export function FoodRewardPrompt() {
     const { rewards, entries } = useRewardStore.getState();
     const { tasks } = useTaskStore.getState();
     const sourceOf = (r: Reward) => (r.taskId ? taskById(tasks, r.taskId) ?? null : null);
-    const reward = rewardForFood(rewards.filter(r => rewardIsOpen(r, entries, sourceOf(r))), justLogged.label);
-    if (!reward) return;
+    const match = rewardForFoods(rewards.filter(r => rewardIsOpen(r, entries, sourceOf(r))), justLogged.labels);
+    if (!match) return;
+    const { reward, foodName } = match;
     const offer = foodClaimOffer(reward, entries, getCurrentDayStart(), fundsFor(reward));
-    setAsking({ reward, title: rewardDisplay(reward, sourceOf(reward)).title, foodName: justLogged.label, offer });
+    setAsking({ reward, title: rewardDisplay(reward, sourceOf(reward)).title, foodName, offer });
     setOpen(true);
     // `fundsFor` is read at the moment of the log; a later change to it must not ask again.
     // eslint-disable-next-line react-hooks/exhaustive-deps

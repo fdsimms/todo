@@ -519,6 +519,7 @@ export function MealPlanScreen() {
   const [placingPool, setPlacingPool] = useState<WeekPoolEntry | null>(null);
   const markRecipeCooked = useRecipeStore(s => s.markCooked);
   const stopCookTimer = useRecipeStore(s => s.stopCookTimer);
+  const stopPrepTimer = useRecipeStore(s => s.stopPrepTimer);
   const restoreCookStats = useRecipeStore(s => s.restoreCookStats);
 
   const leftovers = useLeftoverStore(useShallow(s => s.leftovers));
@@ -1454,6 +1455,7 @@ export function MealPlanScreen() {
       recipeIds.forEach(id => {
         markRecipeCooked(id);
         stopCookTimer(id);
+        stopPrepTimer(id);
       });
     }
     bulkSetCooked(selectedIdList, cooked);

@@ -1,4 +1,4 @@
-import { alertMinutesFromOffset, describeAlert, quickEventFromLine, quickEventSaveFields, splitNotesAndLink } from '../utils/quickEventSave';
+import { alertMinutesFromOffset, allDayLength, describeAlert, editedAlarms, quickEventFromLine, quickEventSaveFields, splitNotesAndLink } from '../utils/quickEventSave';
 
 jest.mock('../store/useSettingsStore', () => ({
   useSettingsStore: {
@@ -149,5 +149,36 @@ describe('alertMinutesFromOffset', () => {
   it('never answers a negative lead, for an alert after the start', () => {
     expect(alertMinutesFromOffset(30, false)).toBe(0);
     expect(alertMinutesFromOffset(null, false)).toBeNull();
+  });
+});
+
+describe('editedAlarms', () => {
+  const two = { alarms: [{ relativeOffset: -1440 }, { relativeOffset: -60 }], alertOffset: -1440, allDay: false };
+
+  it('leaves the alerts alone when the one shown was not changed', () => {
+    expect(editedAlarms(two, 1440, false)).toBeUndefined();
+    expect(editedAlarms({ alarms: [], alertOffset: null, allDay: false }, null, true)).toBeUndefined();
+  });
+
+  it('replaces the one shown and keeps the rest', () => {
+    expect(editedAlarms(two, 30, false)).toEqual([{ relativeOffset: -30 }, { relativeOffset: -60 }]);
+  });
+
+  it('clears them all for None', () => {
+    expect(editedAlarms(two, null, false)).toEqual([]);
+  });
+
+  it('works the offset out again when the event becomes all-day', () => {
+    expect(editedAlarms(two, 1440, true)).toEqual([{ relativeOffset: -900 }, { relativeOffset: -60 }]);
+  });
+});
+
+describe('allDayLength', () => {
+  it('counts the days covered, however the end is given', () => {
+    const start = new Date(2026, 7, 20);
+    expect(allDayLength(start, new Date(2026, 7, 22, 23, 59, 59))).toBe(3);
+    expect(allDayLength(start, new Date(2026, 7, 23))).toBe(3);
+    expect(allDayLength(start, new Date(2026, 7, 21))).toBe(1);
+    expect(allDayLength(start, start)).toBe(1);
   });
 });

@@ -4,6 +4,46 @@ import { getLogicalDayKey } from './dateUtils';
 import { heldUntilFor } from './foodHold';
 
 /**
+ * The same food at another moment, as a new occurrence: what Duplicate logs.
+ * It keeps what the food is and drops what only the original was part of (its
+ * planned meal, its saved meal, the task that wrote it).
+ */
+export function foodCopyDraft(entry: FoodLogEntry, at: Date): FoodLogDraft {
+  return {
+    label: entry.label,
+    quantity: entry.quantity,
+    grams: entry.grams,
+    nutrition: entry.nutrition,
+    // The same food, so the same panel to correct it against later.
+    sourcePanel: entry.sourcePanel ?? null,
+    slot: entry.slot,
+    recipeId: entry.recipeId,
+    itemId: entry.itemId,
+    productId: entry.productId,
+    mealPlanEntryId: null,
+    itemPicks: entry.itemPicks,
+    at,
+  };
+}
+
+/**
+ * The same entry re-dated: still the meal it was, only its moment was wrong.
+ * So it also keeps its planned meal, the saved meal it came from, the task
+ * whose completion wrote it (unticking that task takes the food back by it),
+ * and a hold from Apple Health, whose wait starts over.
+ */
+export function foodMoveDraft(entry: FoodLogEntry, at: Date): FoodLogDraft {
+  return {
+    ...foodCopyDraft(entry, at),
+    mealPlanEntryId: entry.mealPlanEntryId,
+    savedMealId: entry.savedMealId,
+    savedMealName: entry.savedMealName,
+    taskId: entry.taskId,
+    holdFromHealth: !!entry.healthHeldUntil,
+  };
+}
+
+/**
  * A food log row from a draft, or null for one the log refuses.
  *
  * `useFoodLogStore.addEntry`'s core, lifted out so the MCP server can write an

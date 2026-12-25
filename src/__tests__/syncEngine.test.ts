@@ -725,6 +725,16 @@ describe('summarizeRuns', () => {
     expect(summary.problem).toBeNull();
   });
 
+  // Each list here is work for a pass after the sync, and one left out of the
+  // sum is work that never happens: a target two devices met stayed open.
+  it('keeps every list a store reports, whatever it is for', () => {
+    const lists = Object.entries(emptyApplyReport()).filter(([, v]) => Array.isArray(v)).map(([k]) => k);
+    const marked = Object.fromEntries(lists.map(k => [k, [`from ${k}`]]));
+    const summary = summarizeRuns([run('fake', { applied: { ...emptyApplyReport(), ...marked } })]);
+    expect(lists).toContain('quotaTallied');
+    expect(summary.applied).toMatchObject(marked);
+  });
+
   // #2950: the meal calendar reconcile after a sync reads these, and a meal
   // moved on one store and removed on the other has to reach it from both.
   it('keeps every store\'s changed meals and removed meal events', () => {

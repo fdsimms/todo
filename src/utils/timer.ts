@@ -1,4 +1,5 @@
 import type { Task } from '../types';
+import { applyMeasuredTime } from './effort';
 
 /**
  * Countdown math for timed tasks ("play violin for 15 minutes").
@@ -37,6 +38,24 @@ export function timerElapsed(task: TimerState, now: number = Date.now()): number
   // A clock that moved backwards (timezone change, manual set) would otherwise
   // hand back a negative segment and rewind the countdown.
   return banked + Math.max(0, (now - started) / 1000);
+}
+
+/**
+ * What stopping a task's timer writes: the clock cleared, and the time it ran
+ * recorded as what the task took. Banked time from earlier segments counts too,
+ * so pausing a countdown and then completing the task records the full session.
+ * Null when there is no timer to stop.
+ */
+export function stoppedTimerPatch(
+  task: TimerState & Parameters<typeof applyMeasuredTime>[1],
+  now: number = Date.now(),
+): ({ timerStartedAt: null; timerElapsedSeconds: 0 } & ReturnType<typeof applyMeasuredTime>) | null {
+  if (task.timerStartedAt === null && !(task.timerElapsedSeconds > 0)) return null;
+  return {
+    timerStartedAt: null,
+    timerElapsedSeconds: 0,
+    ...applyMeasuredTime(timerElapsed(task, now) / 60, task),
+  };
 }
 
 /**

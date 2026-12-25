@@ -743,3 +743,25 @@ export function restockedSupplyCount(current: number | null, bought: number | nu
   if (bought === null || Number.isNaN(bought) || bought <= 0) return current;
   return clampSupplyCount(current + Math.floor(bought));
 }
+
+/**
+ * What answering "Order more filters" writes on the task whose supply it is.
+ *
+ * Ordering is not having: the answer is what is on its way, and the count only
+ * rises when `receivedSupplyUpdates` is told it arrived. Completing it without
+ * an answer is not a no-op: left alone the supply would still be under its
+ * threshold, so the next sweep would write an identical row. It stamps the
+ * decline instead, which lapses by itself once a restock raises the count.
+ * Null for a source that no longer tracks a supply.
+ */
+export function supplyOrderPatch(
+  source: Pick<Task, 'supplyCount'>,
+  answer: string | null | undefined,
+): Pick<Partial<Task>, 'supplyOnOrder' | 'supplyDeclinedAtCount'> | null {
+  if (source.supplyCount === null) return null;
+  const bought = answer === null || answer === undefined ? null : Number(answer);
+  const ordered = restockedSupplyCount(0, bought);
+  return ordered !== null && ordered > 0
+    ? { supplyOnOrder: ordered }
+    : { supplyDeclinedAtCount: source.supplyCount };
+}

@@ -478,10 +478,20 @@ describe('buildWidgetMedications', () => {
       log('Sertraline', '2026-09-14T09:00:00.000Z', { asNeeded: false, taskId: 't' }),
       log('Amoxicillin', '2026-09-14T09:00:00.000Z'),
     ];
-    expect(buildWidgetMedications(logs, ['amoxicillin'])).toEqual([
+    expect(buildWidgetMedications(logs, ['amoxicillin'], {})).toEqual([
       { id: 'zyrtec', name: 'Zyrtec', dose: null, lastTakenAt: '2026-09-13T09:00:00.000Z' },
       { id: 'ibuprofen', name: 'Ibuprofen', dose: '400 mg', lastTakenAt: '2026-09-12T09:00:00.000Z' },
     ]);
+  });
+
+  // The Medications screen reads the same setting, and the two disagreed.
+  it('goes by "How it’s taken" over what the last dose was logged as', () => {
+    const logs = [
+      log('Albuterol', '2026-09-12T09:00:00.000Z', { asNeeded: false }),
+      log('Sertraline', '2026-09-14T09:00:00.000Z', { asNeeded: true }),
+    ];
+    expect(buildWidgetMedications(logs, [], { albuterol: { asNeeded: true }, sertraline: { asNeeded: false } }).map(m => m.name))
+      .toEqual(['Albuterol']);
   });
 });
 

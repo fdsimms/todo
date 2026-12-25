@@ -298,7 +298,6 @@ import {
   canPostBounty,
   coinsForCompletion,
   streakCoinsFor,
-  coinsForMiss,
   coinsForSlip,
   slipStreakBefore,
   coinsForTap,
@@ -313,7 +312,7 @@ import { eventsIn } from '../utils/calendarBusy';
 import { isDemoModeActive } from '../utils/demoState';
 import type { Category, GeneratedKind, JournalKind, MealSlot, Project, TaskGroup, WeatherCondition, WeatherRule, NutrientKey } from '../types';
 import { MEAL_SLOT_LABELS } from '../types';
-import { awayNoonIso, awayPauseDriver, departureFromAnswer, departureMoveFromAnswer, isProjectAwayNow, liveAwaySpans } from '../utils/awayDates';
+import { answeredDeparture, awayDatesFromAnswer, awayPauseDriver, departureMoveFromAnswer, isProjectAwayNow, liveAwaySpans } from '../utils/awayDates';
 import { generateId } from '../utils/id';
 import {
   applyTitleRulesToDraft,
@@ -333,7 +332,7 @@ import {
 } from '../utils/ruleEstimate';
 import { ruleLogDraft, ruleLogOfTask, taskLogChanged, withRuleLog } from '../utils/ruleLog';
 import { chainStepsLeft } from '../utils/chain';
-import { chainStepDatedByAnswer, cleanDeliverableReasoning, deliverableDate, deliverableDateRange, deliverableKindFor, isTentativeAnswer, reasoningOf, type DeliverableReasoning } from '../utils/deliverables';
+import { chainStepDatedByAnswer, cleanDeliverableReasoning, deliverableKindFor, isTentativeAnswer, reasoningOf, type DeliverableReasoning } from '../utils/deliverables';
 import { totalMinutes } from '../utils/recipeUtils';
 import { normalizeTargetUnit } from '../utils/quotaUnit';
 import {
@@ -357,7 +356,7 @@ import {
   clampSupplyReorderAt,
   DEFAULT_SUPPLY_REORDER_AT,
   receivedSupplyUpdates,
-  restockedSupplyCount,
+  supplyOrderPatch,
   staleSupplyReorderTasks,
   suppliesWantingList,
   supplyReorderRepoints,
@@ -365,7 +364,7 @@ import {
   supplyRestockReleasesItem,
   wantedSupplyReorders,
 } from '../utils/supply';
-import { formatTimeOfDay, getNextDueDate, getNextOccurrence, getCurrentDayStart, getDayStart, getCurrentLogicalDayKey, getLogicalDayKey, getLogicalToday, getLogicalTomorrow, getTaskDayStart, getEffectiveTaskDate, dayKeyOf, dayKeyToDate, getDeadlineFromOffset, getDeadlineFromMonthDay, getReminderOffsetDate, getStreakOutcome, getNextSeriesDates, recurrenceAnchorDayFor, captureReminderOffset, reanchorReminderToWallClock } from '../utils/dateUtils';
+import { formatTimeOfDay, getNextOccurrence, getCurrentDayStart, getDayStart, getCurrentLogicalDayKey, getLogicalDayKey, getLogicalToday, getLogicalTomorrow, getTaskDayStart, getEffectiveTaskDate, dayKeyOf, dayKeyToDate, getDeadlineFromOffset, getDeadlineFromMonthDay, getReminderOffsetDate, getStreakOutcome, getNextSeriesDates, recurrenceAnchorDayFor, captureReminderOffset, reanchorReminderToWallClock } from '../utils/dateUtils';
 import { describeRescheduled } from '../utils/createdTaskPlacement';
 import { entriesForSlot, shiftDayKey } from '../utils/mealPlan';
 import { mealStripCoins, mealStripDoneSlots, mealStripOn, mealStripSlots } from '../utils/mealStrip';
@@ -478,7 +477,7 @@ import {
   wantedReachOuts,
   collapseGroupedReachOuts,
   reachOutHistoryIds,
-  reachOutNamedPeopleIds,
+  catchUpLogIds,
   reachOutPersonId as reachOutSourceId,
   sharedReachOutGroupId,
   latestHistoryWrite,
@@ -589,7 +588,7 @@ import {
 import { leavePrepLine, openLeavePrep } from '../utils/leavePrep';
 import { describeDisruptions, disruptionHeadlines, journeyDisruptions } from '../utils/transitAlerts';
 import { carryClockTime, dateToHHMM, onLogicalDay } from '../utils/clockTime';
-import { reminderOnto as reminderOntoDay, skipPatch, uncheckedForSkip } from '../utils/taskSkip';
+import { deadlineOnto, reminderOnto as reminderOntoDay, skipPatch, uncheckedForSkip } from '../utils/taskSkip';
 import { datesAnchorStep, datesReconcile } from '../utils/taskDates';
 import { duplicateRows } from '../utils/taskDuplicate';
 import { useTransitStore } from './useTransitStore';
@@ -601,7 +600,7 @@ import { useScreenTimeStore } from './useScreenTimeStore';
 import { useHealthStore } from './useHealthStore';
 import { screenTimeSourceId, parseScreenTimeSourceId, crossingWantsTask, screenTimeRuleIdOf } from '../utils/screenTimeRules';
 import {
-  blockOfferCoinsFor, isBlockOfferTask, blockOfferRunOutcome, blockOfferSourceId, describeOfferCoins, blockOfferOpenNotes, clearsOfferWithoutRun,
+  blockOfferRunOutcome, blockOfferSourceId, describeOfferCoins, blockOfferOpenNotes, clearsOfferWithoutRun,
 } from '../utils/blockOfferTasks';
 import { readWeatherWrittenHere, writeWeatherWrittenHere } from './weatherWrittenHere';
 import { readBlockOfferRuns, writeBlockOfferRuns } from './blockOfferRuns';
@@ -617,7 +616,7 @@ import {
   healthTaskLinkUrl,
   healthRuleIdOf,
 } from '../utils/healthRules';
-import { isTimedTask, timerElapsed } from '../utils/timer';
+import { isTimedTask, stoppedTimerPatch, timerElapsed } from '../utils/timer';
 import { apportionedMinutes, segmentMinutesOf } from '../utils/timerSegments';
 
 import {
@@ -626,7 +625,8 @@ import {
   undoHistoryActions,
 } from '../utils/undoHistory';
 import { isOpenEnded, listItemFinder } from '../utils/listMode';
-import { payProjectBonus, takeBackProjectBonus } from '../utils/projectBonus';
+import { completionCoinsFor, missCoinsFor } from '../utils/completionCoins';
+import { completedByTask, finishesProject, payProjectBonus, takeBackProjectBonus } from '../utils/projectBonus';
 import { describeReschedule } from '../utils/rescheduleLabel';
 import { timedPart } from '../utils/perfLog';
 import { mergeTaskDelta } from '../utils/taskDeltaReload';
@@ -834,14 +834,9 @@ function reminderOnto(effective: Task, due: Date, overrides: Partial<Task> = {})
  * undoes that completion. Without it, tick-then-untick shortened a block with
  * the task still undone.
  */
-/**
- * The people a catch-up task's answer logs it against, or none when it isn't a
- * catch-up task, has no answer, or its person is gone. See `CATCH_UP_PROMPT`.
- */
-function catchUpLogIds(task: Task, answer: string | null | undefined): string[] {
-  const sourceId = reachOutSourceId(task);
-  if (!sourceId || !answer?.trim()) return [];
-  return reachOutNamedPeopleIds(sourceId, usePersonStore.getState().people, usePersonGroupStore.getState().groups);
+/** `catchUpLogIds` (reachOutTasks.ts) against the people and groups the app has loaded. */
+function catchUpIdsFor(task: Task, answer: string | null | undefined): string[] {
+  return catchUpLogIds(task, answer, usePersonStore.getState().people, usePersonGroupStore.getState().groups);
 }
 
 function uncreditPenaltyShield(task: Task, now: Date): void {
@@ -3739,18 +3734,30 @@ function payCleanDays(before: Task, patch: Partial<Task> | null, now: Date): voi
  * habit slipped today reads as due today until the day turns. One-offs and
  * hour-based repeats have no next day to move to, so they are left alone.
  */
-function negativeHabitDuePatch(task: Task, todayStart: Date, resetTime: string): Partial<Task> | null {
+function negativeHabitDuePatch(task: Task, todayStart: Date, resetTime: string): (Partial<Task> & { dueDate: string }) | null {
   if (!task.dueDate || task.recurrenceType === 'none' || task.recurrenceType === 'hours') return null;
   if (getTaskDayStart(new Date(task.dueDate), resetTime) >= todayStart) return null;
   // From-completion measures from the day it was last done rather than a grid,
   // and a "don't" habit owes today's occurrence, not tomorrow's successor.
   const next = task.recurrenceFromCompletion
-    ? (task.recurrenceEndDate && todayStart > new Date(task.recurrenceEndDate) ? null : todayStart)
-    : getNextDueDate(task, resetTime, { catchUp: true });
+    ? (task.recurrenceEndDate && todayStart > new Date(task.recurrenceEndDate) ? null : { date: todayStart, gridDate: null })
+    : getNextOccurrence(task, resetTime, { catchUp: true });
   if (!next) return null;
-  // Written the way `updateTask` writes any dueDate: the pinned grid anchor
-  // belonged to the occurrence being left behind.
-  return { dueDate: next.toISOString(), recurrenceAnchorDate: null };
+  return occurrencePlacement(task, next);
+}
+
+/**
+ * The fields that go with a repeating row moved in place onto `next`: its
+ * date, the rule's own day when a holiday moved it off that, and a reminder or
+ * a deadline set relative to the date, which otherwise stay on the day it left.
+ */
+function occurrencePlacement(task: Task, next: { date: Date; gridDate: Date | null }): Partial<Task> & { dueDate: string } {
+  return {
+    dueDate: next.date.toISOString(),
+    recurrenceAnchorDate: next.gridDate?.toISOString() ?? null,
+    ...reminderOnto(task, next.date),
+    deadline: deadlineOnto(task, next.date),
+  };
 }
 
 /**
@@ -3940,8 +3947,7 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
       // app moved this row, so updateTask must not read a clamped Feb 28 off
       // it and turn a routine on the 31st into one on the 28th for good.
       get().updateTask(task.id, {
-        dueDate: occurrence.date.toISOString(),
-        recurrenceAnchorDate: occurrence.gridDate?.toISOString() ?? null,
+        ...occurrencePlacement(task, occurrence),
         recurrenceAnchorDay: task.recurrenceAnchorDay,
         deferUntil: null,
       }, { skipPostponeCount: true });
@@ -4789,9 +4795,13 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
           cancelTaskReminder(t.id);
           cancelQuotaNudges(t.id);
           scheduleTaskReminder(t);
+          if (t.quotaReminders) scheduleQuotaNudges(t);
         });
         const byId = new Map(patched.map(t => [t.id, t]));
         set(s => ({ tasks: s.tasks.map(t => byId.get(t.id) ?? t) }));
+        // Each date has events of its own, with this title and length on them.
+        // After the rows are in the store, which is where the link is written back.
+        patched.forEach(t => { reconcileDeadlineEvent(t); reconcileTimeBlockEvent(t); });
       }
     }
   },
@@ -5123,20 +5133,14 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
       if (!neutral && earnsCoins(task)) {
         const rewards = useRewardStore.getState();
         const label = displayTitleFor(task);
-        // Declining an offer is not failing a task, so a block offer costs nothing to miss.
-        if (missed) rewards.recordMiss(id, task.generatedKind === 'blockOffer' ? 0 : coinsForMiss(task, prevId => taskById(get().tasks, prevId)), label, completedAt.toISOString());
+        if (missed) rewards.recordMiss(id, missCoinsFor(task, prevId => taskById(get().tasks, prevId)), label, completedAt.toISOString());
         else {
-          // Taps on a task paid per tap (Task.coinsPerTap) were paid as they
-          // happened, so the completion earns the rest of the total.
-          // A block offer pays the amount its rule promised, and only once the
-          // block has run (blockOfferCoinsFor is zero before that), whatever
-          // route completed it.
-          // The runs are a settings read, so only a block offer asks for them.
-          const offerCoins = isBlockOfferTask(task)
-            ? blockOfferCoinsFor(task, readBlockOfferRuns(), useSettingsStore.getState().blockOfferRules)
-            : null;
-          const owed = offerCoins ?? coinsForCompletion(task, completed.streakCount) - rewards.tapCoinsPaid(id);
-          rewards.recordEarn(id, owed, label, completedAt.toISOString(), offerCoins === null ? streakCoinsFor(task, completed.streakCount) : 0);
+          const { coins, streakBonus } = completionCoinsFor(task, completed.streakCount, {
+            tapCoinsPaid: rewards.tapCoinsPaid(id),
+            blockOfferRuns: readBlockOfferRuns,
+            blockOfferRules: useSettingsStore.getState().blockOfferRules,
+          });
+          rewards.recordEarn(id, coins, label, completedAt.toISOString(), streakBonus);
         }
       }
       // A completed row has nothing left to be late for — its deadline event,
@@ -5161,7 +5165,8 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
       // A target records one dose per unit logged, so its extras are left out:
       // `uncompleteTask` takes back only the last of those, which would strand the
       // others' doses. Every other task records its main dose and its extras.
-      const completedDoses = options?.missed || options?.swept || options?.skipLogs
+      // Nor when somebody else did it: that is their dose, not this person's.
+      const completedDoses = options?.missed || options?.swept || options?.skipLogs || byOther
         ? []
         : isQuotaTask(task) ? [medicationFor(task)].filter(d => d !== null) : medicationsFor(task);
       if (completedDoses.length > 0) {
@@ -5215,6 +5220,7 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
       rolledOver.forEach(row => {
         writeSpawnedTask(row, held);
         scheduleTaskReminder(row);
+        reconcileDeadlineEvent(row);
       });
     });
 
@@ -5262,17 +5268,16 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
     // exists for exactly this, because the automatic path filed it somewhere
     // else. Archiving is still available afterwards, and is still a separate
     // decision (see Project.completed).
-    let autoCompletedProjectId: string | null = null;
+    //
+    // Stamped with the task's own time, which is how un-ticking it knows to
+    // reopen the project as well (completedByTask).
     if (!missed && task.projectId && useSettingsStore.getState().autoCompleteProjectsOnDone) {
       const progress = projectProgress(task.projectId, get().tasks);
       const project = useProjectStore.getState().getProjectById(task.projectId);
-      // Never an ongoing one or a list (isOpenEnded): a running list has no finish
-      // line, and every other "you're done" path already refuses it.
-      if (progress.total > 0 && progress.done === progress.total && project && !project.completed && !project.archived && !isOpenEnded(project)) {
-        useProjectStore.getState().applyProjectCompleted(task.projectId, true);
+      if (project && finishesProject(project, progress)) {
+        useProjectStore.getState().applyProjectCompleted(task.projectId, true, completed.completedAt);
         // This tick's own coins are already in the ledger (recordEarn above).
         payProjectBonus(project, get().tasks);
-        autoCompletedProjectId = task.projectId;
       }
     }
 
@@ -5337,7 +5342,8 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
     // same reason mealSlotDrift withholds the chain once it is under way.
     // Never on a miss, matching the cook pairing above: a missed deadline did
     // not feed anybody.
-    if (!missed && !options?.swept && !options?.skipLogs) {
+    // Nor when somebody else did it, which says nothing about what this person ate.
+    if (!missed && !byOther && !options?.swept && !options?.skipLogs) {
       // A cook task's tick says the food is made, not eaten, so it asks
       // nothing: the Eat step or the meal's own Log button does, later.
       const eatenEntryId = generatedSourceOf(task, 'mealCook') ? null : cookedEntryId;
@@ -5433,13 +5439,9 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
     // reorder task is generated, so its `deliverableKind: 'number'` is set by
     // the generator rather than by a user who could point it anywhere.
     //
-    // **Completing it without an answer is not a no-op.** Left alone the supply
-    // would still be under its threshold, so the very next sweep would write an
-    // identical row and the tick would achieve nothing — the unrefusable-offer
-    // trap `projectsReviewedToday` exists to close. So an unanswered tick
-    // stamps the decline instead: a tick means "I've dealt with this" and
-    // nothing more, exactly the reading `pantryCheckTasks` gives one, and the
-    // stamp lapses by itself the moment a real restock raises the count.
+    // **Completing it without an answer is not a no-op** (see supplyOrderPatch):
+    // a tick means "I've dealt with this" and nothing more, exactly the reading
+    // `pantryCheckTasks` gives one.
     // What the restock below overwrote on its source, for this completion's
     // undo: unticking the reorder reopened it but left the supply topped up,
     // so completing it again added the same order a second time.
@@ -5457,16 +5459,9 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
             supplyDeclinedAtCount: source.supplyDeclinedAtCount,
             supplyOnOrder: source.supplyOnOrder ?? null,
           };
-          const answered = completed.deliverableValue;
-          const bought = answered === null ? null : Number(answered);
-          // Ordering is not having: the answer is what is on its way, and the
-          // count only rises when `receiveSupplyOrder` is told it arrived.
-          const ordered = restockedSupplyCount(0, bought);
           get().updateTask(
             restockTaskId,
-            ordered !== null && ordered > 0
-              ? { supplyOnOrder: ordered }
-              : { supplyDeclinedAtCount: source.supplyCount },
+            supplyOrderPatch(source, completed.deliverableValue) ?? {},
             // The reorder task's date is the app's, not a schedule the user
             // picked, and this write moves no date at all — same reasoning
             // reconcileGeneratedTask passes it for a source-owned field.
@@ -5481,27 +5476,20 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
     // history. Left unnamed when unanswered, which is the whole rule: a tick
     // alone claims nothing. Reversed by `uncompleteTask`.
     if (!missed) {
-      const logged = catchUpLogIds(task, completed.deliverableValue);
+      const logged = catchUpIdsFor(task, completed.deliverableValue);
       if (logged.length > 0) get().updateTask(id, { personIds: logged }, { skipPostponeCount: true });
     }
 
     // A date answer that opted into being the trip's departure fills the
-    // project's empty Leaving date. See departureFromAnswer. Remembered for
+    // project's empty Leaving date. See awayDatesFromAnswer. Remembered for
     // this completion's undo, which empties it again.
     let departureSet: { projectId: string; awayStart: string; awayEnd: string | null } | null = null;
     const answerKind = deliverableKindFor(task);
     if (!missed && task.deliverableSetsAway && task.projectId && (answerKind === 'date' || answerKind === 'dateRange')) {
       const project = useProjectStore.getState().projects.find(p => p.id === task.projectId);
-      // A range names both ends; a single date is the start alone.
-      const range = answerKind === 'dateRange' ? deliverableDateRange(completed.deliverableValue) : null;
-      const answerStart = range ? range.start : deliverableDate(completed.deliverableValue);
-      const awayStart = project ? departureFromAnswer(project, answerStart) : null;
-      if (project && awayStart) {
-        // Coming back is filled in only when the range really spans days: an
-        // end on the leaving day is not a shorter trip (awaySpanOf drops it).
-        const awayEnd = range && !project.awayEnd && differenceInCalendarDays(range.end, range.start) > 0
-          ? awayNoonIso(range.end)
-          : null;
+      const dates = project ? awayDatesFromAnswer(project, answerKind, completed.deliverableValue) : null;
+      if (project && dates) {
+        const { awayStart, awayEnd } = dates;
         useProjectStore.getState().updateProject(project.id, awayEnd ? { awayStart, awayEnd } : { awayStart });
         departureSet = { projectId: project.id, awayStart, awayEnd };
         // "Pick dates" is both ends: with only the leaving day in, ask for the
@@ -5510,7 +5498,7 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
       } else if (project) {
         // A trip that already has a Leaving date isn't moved by an answer on
         // its own; a different day is offered instead.
-        const moveTo = departureMoveFromAnswer(project, answerStart);
+        const moveTo = departureMoveFromAnswer(project, answeredDeparture(answerKind, completed.deliverableValue));
         if (moveTo) set({ tripDatePrompt: { kind: 'moveLeaving', projectId: project.id, awayStart: moveTo, at: Date.now() } });
       }
     }
@@ -5627,10 +5615,6 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
           : loggedLabel ?? 'Task completed',
       redo: () => get().completeTask(id, options),
       undo: () => {
-        if (autoCompletedProjectId) {
-          useProjectStore.getState().applyProjectCompleted(autoCompletedProjectId, false);
-          takeBackProjectBonus(autoCompletedProjectId);
-        }
         // Before uncompleteTask, which would otherwise un-cook the meal on its
         // own and leave the recipe's counters bumped — this closure puts both
         // back together, and by then the entry is no longer cooked so
@@ -5712,6 +5696,11 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
     // Matched on FoodLogEntry.taskId, so it finds the entries on whatever day
     // they were written and touches nothing the person logged by hand.
     const removedFood = task.logSavedMealId ? useFoodLogStore.getState().removeEntriesForTask(id) : [];
+    // A project this completion finished has an open task again, so it reopens too.
+    const holder = task.projectId ? useProjectStore.getState().getProjectById(task.projectId) : undefined;
+    const reopenedProject = holder && completedByTask(holder, task) ? holder : null;
+    if (reopenedProject) useProjectStore.getState().applyProjectCompleted(reopenedProject.id, false);
+    const projectCoins = reopenedProject ? takeBackProjectBonus(reopenedProject.id) : [];
     dbUpdateTask(updated, task);
     // Reopened, so a deadline it still carries is live again, and so is a
     // reminder or nudge still ahead: completing it cancelled both.
@@ -5820,6 +5809,10 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
         removedDoses.forEach(log => useMedicationStore.getState().restoreLog(log));
         resyncOkAgain(removedDoses.map(l => l.name));
         if (takenBackCoins.length > 0) useRewardStore.getState().restoreEntries(takenBackCoins);
+        if (reopenedProject) {
+          useProjectStore.getState().applyProjectCompleted(reopenedProject.id, true, reopenedProject.completedAt);
+          if (projectCoins.length > 0) useRewardStore.getState().restoreEntries(projectCoins);
+        }
         if (removedFood.length > 0) useFoodLogStore.getState().restoreRemovedEntries(removedFood);
         [...followUps, ...followUpSubtasks].forEach(t => {
           dbInsertTask(t);
@@ -5861,7 +5854,7 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
     // A done catch-up task follows its answer: correcting one in the Logbook
     // keeps it in the history, and clearing it takes it back out.
     const personIds = task.completed && !task.missedAt && reachOutSourceId(task)
-      ? catchUpLogIds(task, value)
+      ? catchUpIdsFor(task, value)
       : task.personIds;
     const updated = { ...task, personIds, deliverableValue: value, deliverableWhy: nextReasoning.why, deliverableRevisitIf: nextReasoning.revisitIf };
     dbUpdateTask(updated);
@@ -5877,8 +5870,7 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
     const editedKind = deliverableKindFor(task);
     if (task.completed && task.deliverableSetsAway && task.projectId && (editedKind === 'date' || editedKind === 'dateRange')) {
       const project = useProjectStore.getState().projects.find(p => p.id === task.projectId);
-      const editedStart = editedKind === 'dateRange' ? deliverableDateRange(value)?.start ?? null : deliverableDate(value);
-      const moveTo = project ? departureMoveFromAnswer(project, editedStart) : null;
+      const moveTo = project ? departureMoveFromAnswer(project, answeredDeparture(editedKind, value)) : null;
       if (project && moveTo) set({ tripDatePrompt: { kind: 'moveLeaving', projectId: project.id, awayStart: moveTo, at: Date.now() } });
     }
   },
@@ -5981,7 +5973,7 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
       rewardStore.recordCleanDay(id, dayKeyOf(dayStart), coinsForCompletion(updated, updated.streakCount), displayTitleFor(updated), new Date().toISOString(), streakCoinsFor(updated, updated.streakCount));
     }
     const seed = guardChargeSeed(id, dayStart, slipsToday(task, dayStart) - 1);
-    if (!rewardStore.takeBackGuardCharge(seed) && !guardingReward(rewardStore.rewards, id)) rewardStore.takeBackSlip(id);
+    if (!rewardStore.takeBackGuardCharge(seed) && !guardingReward(rewardStore.rewards, id)) rewardStore.takeBackSlip(id, dayStart);
   },
 
   sweepTaskPenalties() {
@@ -6058,6 +6050,7 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
     // Clean days this pass credited, paid once the rows are written. Each is
     // the row as it stood before that step plus the step's own patch.
     const toPay: { before: Task; patch: Partial<Task> }[] = [];
+    const moved: string[] = [];
     const patched = get().tasks.flatMap(t => {
       if (!isNegativeTask(t) || t.archived || t.completed) return [];
       // Vacation protects the run rather than growing it, which is the call
@@ -6101,12 +6094,19 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
       // pays once whether or not the person got to it.
       if (streak) toPay.push({ before: counted, patch: streak });
       if (closing) toPay.push({ before: rolled, patch: closing });
+      if (due && !ended) moved.push(t.id);
       return [{ ...rolled, ...closing, ...due, ...ended }];
     });
     if (patched.length === 0) return;
     dbTransaction(() => patched.forEach(row => dbUpdateTask(row)));
     const byId = new Map(patched.map(t => [t.id, t]));
     set(s => ({ tasks: s.tasks.map(t => byId.get(t.id) ?? t) }));
+    // A row moved to a new day takes its reminder and deadline event with it.
+    moved.forEach(id => {
+      const row = byId.get(id)!;
+      scheduleTaskReminder(row);
+      reconcileDeadlineEvent(row);
+    });
     toPay.forEach(({ before, patch }) => payCleanDays(before, patch, now));
   },
 
@@ -11112,20 +11112,14 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
 
   stopTimer(id) {
     const task = taskById(get().tasks, id);
-    // Finish and log: banked time from earlier segments counts too, so pausing
-    // a countdown and then completing the task still records the full session.
-    if (!task || (task.timerStartedAt === null && task.timerElapsedSeconds <= 0)) return;
-    const minutes = timerElapsed(task) / 60;
+    // Built from the row as it stands before the overwrite, which is what
+    // applyMeasuredTime needs to keep the guess being replaced.
+    const stopped = task ? stoppedTimerPatch(task) : null;
+    if (!stopped) return;
     cancelTimerAlarm(id);
     // scope 'series': a measured run is the estimate learned, so it goes to the
     // generator that wrote the task without asking (see writeEstimateToSource).
-    get().updateTask(id, {
-      timerStartedAt: null,
-      timerElapsedSeconds: 0,
-      // `task` is the row as it stands before the overwrite, which is exactly
-      // what applyMeasuredTime needs to keep the guess being replaced.
-      ...applyMeasuredTime(minutes, task),
-    }, { scope: 'series' });
+    get().updateTask(id, stopped, { scope: 'series' });
   },
 
   discardTimer(id) {

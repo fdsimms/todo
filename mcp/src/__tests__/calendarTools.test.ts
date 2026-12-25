@@ -176,6 +176,31 @@ describe('change_calendar_event', () => {
     expect(changeCalendarEvent(replica, { requestId: target.id, delete: true }).request.change).toBe('delete');
   });
 
+  it('starts from where the last change left the event', () => {
+    const target = written();
+    const at = (h: number) => new Date(new Date(target.start).getTime() + h * 3600_000).toISOString();
+    changeCalendarEvent(replica, { requestId: target.id, start: at(4), end: at(6) });
+    // Only the end: the start is the moved one, not the first one.
+    changeCalendarEvent(replica, { requestId: target.id, end: at(7) });
+    const rows = replica.calendarRequests().filter(r => r.action === 'update').map(r => r.changes!);
+    expect(rows).toContainEqual(expect.objectContaining({ startAt: at(4), endAt: at(7) }));
+  });
+
+  it('keeps the days an all-day event covers when only its start moves', () => {
+    writerOn();
+    const day = (n: number) => {
+      const d = new Date();
+      d.setDate(d.getDate() + n);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    };
+    const { request } = requestCalendarEvent(replica, { title: 'Away', start: day(3), end: day(5) });
+    mockRaw.runSync("UPDATE calendar_requests SET status = 'written', event_external_id = 'ext-1' WHERE id = ?", [request.id]);
+    changeCalendarEvent(replica, { requestId: request.id, start: day(10) });
+    const { startAt, endAt, allDay } = replica.calendarRequests().find(r => r.action === 'update')!.changes!;
+    expect(allDay).toBe(true);
+    expect(Math.round((new Date(endAt!).getTime() - new Date(startAt!).getTime()) / 86400000)).toBe(3);
+  });
+
   it('refuses a request whose event is not written, or not findable again', () => {
     writerOn();
     const { request } = requestCalendarEvent(replica, { title: 'Call', start: ahead() });

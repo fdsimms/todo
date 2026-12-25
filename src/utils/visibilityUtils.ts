@@ -479,15 +479,16 @@ function streakWindowEnd(task: Task): Date | null {
   return hhmmToDate(segmentStartHHMM('morning'), addDays(dayStart, 1));
 }
 
-// Whether completing the task right now lands inside its own intended window
+// Whether completing the task at `at` lands inside its own intended window
 // (see streakWindowEnd) — used to gate a streak's continuation when
 // Task.streakRequiresWindow is on. A task with no window has nothing to be
 // late against, so every completion counts as on-time; that's what makes the
-// setting inert on such a task.
-export function isCompletionOnTime(task: Task): boolean {
+// setting inert on such a task. `at` is when it was done, not the tap: a
+// completion logged afterward with its real time is judged by that time.
+export function isCompletionOnTime(task: Task, at: Date): boolean {
   const end = streakWindowEnd(task);
   if (!end) return true;
-  return new Date() < end;
+  return at < end;
 }
 
 // True while a task with a time window is currently inside that window
@@ -1161,7 +1162,11 @@ export function isUpcomingToday(task: Task): boolean {
   }
 
   const threshold = earliestSegmentThreshold(task.timeSegments)!;
-  return now < threshold;
+  if (now >= threshold) return false;
+  // Its category has to be open once that time comes, or it stays hidden then too.
+  const cat = task.category ? useCategoryStore.getState().getCategoryByName(task.category) : undefined;
+  if (!cat?.scheduleDays || !cat.scheduleStart || !cat.scheduleEnd) return true;
+  return cat.scheduleDays.includes(todayStart.getDay()) && threshold < categoryWindowEnd(todayStart, cat);
 }
 
 export function getVisibleAt(task: Task, pass: VisibleAtPass = beginVisibleAtPass()): Date {

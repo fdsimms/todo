@@ -445,6 +445,22 @@ describe('isUpcomingToday', () => {
     expect(isUpcomingToday({ ...baseTask, timeSegments: ['evening'] })).toBe(true);
   });
 
+  it('leaves out one whose category is closed when its time comes', () => {
+    const evening = { ...baseTask, category: 'Work', timeSegments: ['evening'] as Task['timeSegments'] };
+    // Tuesday June 10; evening starts at 18:00.
+    const work = { name: 'Work', scheduleDays: [1, 2, 3, 4, 5], scheduleStart: '09:00', scheduleEnd: '20:00' } as Category;
+    try {
+      mockCategorySchedule(work);
+      expect(isUpcomingToday(evening)).toBe(true);
+      mockCategorySchedule({ ...work, scheduleEnd: '17:00' });
+      expect(isUpcomingToday(evening)).toBe(false);
+      mockCategorySchedule({ ...work, scheduleDays: [0, 6] });
+      expect(isUpcomingToday(evening)).toBe(false);
+    } finally {
+      mockCategorySchedule(null);
+    }
+  });
+
   it('is false once the segment threshold has passed', () => {
     expect(isUpcomingToday({ ...baseTask, timeSegments: ['morning'] })).toBe(false);
   });
@@ -697,47 +713,54 @@ describe('isCompletionOnTime', () => {
   it('is true for a task with no window at all', () => {
     jest.useFakeTimers();
     jest.setSystemTime(new Date(2025, 5, 10, 23, 59, 0));
-    expect(isCompletionOnTime(baseTask)).toBe(true);
+    expect(isCompletionOnTime(baseTask, new Date())).toBe(true);
   });
 
   it('follows an explicit windowStart/windowEnd, same as effectiveWindowEnd', () => {
     const windowed = { ...baseTask, windowStart: '08:00', windowEnd: '13:00' };
     jest.useFakeTimers();
     jest.setSystemTime(new Date(2025, 5, 10, 12, 59, 0));
-    expect(isCompletionOnTime(windowed)).toBe(true);
+    expect(isCompletionOnTime(windowed, new Date())).toBe(true);
     jest.setSystemTime(new Date(2025, 5, 10, 13, 0, 0));
-    expect(isCompletionOnTime(windowed)).toBe(false);
+    expect(isCompletionOnTime(windowed, new Date())).toBe(false);
+  });
+
+  it('goes by when it was done, not when it was recorded', () => {
+    jest.useFakeTimers();
+    jest.setSystemTime(new Date(2025, 5, 10, 18, 0, 0));
+    const morningHabit = { ...baseTask, timeSegments: ['morning'] as Task['timeSegments'] };
+    expect(isCompletionOnTime(morningHabit, new Date(2025, 5, 10, 8, 0, 0))).toBe(true);
   });
 
   it('is true for a windowStart with no windowEnd (open-ended, nothing to be late against)', () => {
     jest.useFakeTimers();
     jest.setSystemTime(new Date(2030, 5, 10, 18, 0, 0));
-    expect(isCompletionOnTime({ ...baseTask, windowStart: '08:00', windowEnd: null })).toBe(true);
+    expect(isCompletionOnTime({ ...baseTask, windowStart: '08:00', windowEnd: null }, new Date())).toBe(true);
   });
 
   it('a morning-only task is on time up to afternoonStart', () => {
     const morningHabit: Task = { ...baseTask, timeSegments: ['morning'] };
     jest.useFakeTimers();
     jest.setSystemTime(new Date(2025, 5, 10, 11, 59, 0));
-    expect(isCompletionOnTime(morningHabit)).toBe(true);
+    expect(isCompletionOnTime(morningHabit, new Date())).toBe(true);
     jest.setSystemTime(new Date(2025, 5, 10, 12, 0, 0));
-    expect(isCompletionOnTime(morningHabit)).toBe(false);
+    expect(isCompletionOnTime(morningHabit, new Date())).toBe(false);
   });
 
   // The brush-teeth-at-11pm example from #1255 itself.
   it('a morning-only task completed at 11pm is late', () => {
     jest.useFakeTimers();
     jest.setSystemTime(new Date(2025, 5, 10, 23, 0, 0));
-    expect(isCompletionOnTime({ ...baseTask, timeSegments: ['morning'] })).toBe(false);
+    expect(isCompletionOnTime({ ...baseTask, timeSegments: ['morning'] }, new Date())).toBe(false);
   });
 
   it('uses the latest of several segments', () => {
     const morningAndEvening: Task = { ...baseTask, timeSegments: ['morning', 'evening'] };
     jest.useFakeTimers();
     jest.setSystemTime(new Date(2025, 5, 10, 20, 59, 0)); // before nightStart
-    expect(isCompletionOnTime(morningAndEvening)).toBe(true);
+    expect(isCompletionOnTime(morningAndEvening, new Date())).toBe(true);
     jest.setSystemTime(new Date(2025, 5, 10, 21, 0, 0)); // nightStart
-    expect(isCompletionOnTime(morningAndEvening)).toBe(false);
+    expect(isCompletionOnTime(morningAndEvening, new Date())).toBe(false);
   });
 
   // Anchored to the task's own dueDate (June 10), not to "today" at
@@ -749,11 +772,11 @@ describe('isCompletionOnTime', () => {
     const nightHabit: Task = { ...baseTask, timeSegments: ['night'], dueDate: new Date(2025, 5, 10).toISOString() };
     jest.useFakeTimers();
     jest.setSystemTime(new Date(2025, 5, 10, 23, 0, 0));
-    expect(isCompletionOnTime(nightHabit)).toBe(true);
+    expect(isCompletionOnTime(nightHabit, new Date())).toBe(true);
     jest.setSystemTime(new Date(2025, 5, 11, 5, 59, 0));
-    expect(isCompletionOnTime(nightHabit)).toBe(true);
+    expect(isCompletionOnTime(nightHabit, new Date())).toBe(true);
     jest.setSystemTime(new Date(2025, 5, 11, 6, 0, 0));
-    expect(isCompletionOnTime(nightHabit)).toBe(false);
+    expect(isCompletionOnTime(nightHabit, new Date())).toBe(false);
   });
 
   // The window sits on the day the task was moved to. Measured from the old
@@ -766,16 +789,16 @@ describe('isCompletionOnTime', () => {
     };
     jest.useFakeTimers();
     jest.setSystemTime(new Date(2025, 5, 10, 12, 0, 0));
-    expect(isCompletionOnTime(deferred)).toBe(true);
+    expect(isCompletionOnTime(deferred, new Date())).toBe(true);
     jest.setSystemTime(new Date(2025, 5, 10, 13, 0, 0));
-    expect(isCompletionOnTime(deferred)).toBe(false);
+    expect(isCompletionOnTime(deferred, new Date())).toBe(false);
   });
 
   it('an explicit windowEnd takes precedence over timeSegments when both are set', () => {
     const both: Task = { ...baseTask, timeSegments: ['morning'], windowStart: '08:00', windowEnd: '20:00' };
     jest.useFakeTimers();
     jest.setSystemTime(new Date(2025, 5, 10, 15, 0, 0)); // past the morning segment, before windowEnd
-    expect(isCompletionOnTime(both)).toBe(true);
+    expect(isCompletionOnTime(both, new Date())).toBe(true);
   });
 });
 

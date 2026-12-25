@@ -1102,7 +1102,9 @@ export const useMealPlanStore = create<MealPlanStore>((set, get, api) => withBat
   },
 
   removeEntry(id) {
-    const entry = get().entries.find(e => e.id === id);
+    // Through SQLite like the setters below: Today's meal picker takes a meal
+    // back off a day the plan screen never loaded.
+    const entry = resolveEntry(get, id);
     // Before the row goes: the meal is the only thing that knows this task was
     // its. A cook task already completed is left alone — it's history now, the
     // same call deleteGroup makes about a stack's past occurrences.
@@ -1161,8 +1163,8 @@ export const useMealPlanStore = create<MealPlanStore>((set, get, api) => withBat
     });
   },
 
-  // These three resolve through SQLite, since the recipe page can set up a meal
-  // on a day the plan screen never loaded.
+  // These four resolve through SQLite, since the recipe page and Today's log
+  // prompt can set up a meal on a day the plan screen never loaded.
   setRecipeChoices(id, recipeChoices) {
     const entry = resolveEntry(get, id);
     if (!entry) return;
@@ -1180,7 +1182,7 @@ export const useMealPlanStore = create<MealPlanStore>((set, get, api) => withBat
   },
 
   setItemPicks(id, itemPicks) {
-    const entry = get().entries.find(e => e.id === id);
+    const entry = resolveEntry(get, id);
     if (!entry) return;
     const next: MealPlanEntry = { ...entry, itemPicks };
     dbUpdateMealPlanEntry(next);
@@ -1557,6 +1559,9 @@ export const useMealPlanStore = create<MealPlanStore>((set, get, api) => withBat
     const byId = new Map(updated.map(e => [e.id, e]));
     set(s => ({ entries: s.entries.map(e => byId.get(e.id) ?? e) }));
     updated.forEach(e => syncCookTaskCompletion(e, cooked));
+    // As setCooked: with the meal strip on, the meals' coins move here.
+    const days = new Set(updated.map(e => e.date));
+    days.forEach(day => useTaskStore.getState().syncMealStripCoins(day, true));
 
     // Restores each entry's own original cookedAt, not just the opposite of
     // `cooked` — same reasoning as bulkMoveEntries' `originals`. Never touches
@@ -1571,6 +1576,7 @@ export const useMealPlanStore = create<MealPlanStore>((set, get, api) => withBat
         const originalById = new Map(toUpdate.map(e => [e.id, e]));
         set(s => ({ entries: s.entries.map(e => originalById.get(e.id) ?? e) }));
         toUpdate.forEach(e => syncCookTaskCompletion(e, !!e.cookedAt));
+        days.forEach(day => useTaskStore.getState().syncMealStripCoins(day, true));
       },
     });
   },
