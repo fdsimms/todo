@@ -8,7 +8,7 @@ import { useNavigation } from '@react-navigation/native';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
 import { format } from 'date-fns/format';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { navigateToTab } from '../navigation/navigationRef';
+import { resetToMood } from '../navigation/navigationRef';
 import { useMoodStore } from '../store/useMoodStore';
 import { PageColors, useCardColors } from '../theme/ThemeContext';
 import { spacing, iconSize, interaction, type Colors } from '../theme';
@@ -22,10 +22,12 @@ import { CardSection } from '../components/CardSection';
 import { EmptyState } from '../components/EmptyState';
 import { usePullToSearch } from '../hooks/usePullToSearch';
 import { useListScrollToTop } from '../hooks/useListScrollToTop';
+import { Fab, useFabClearance } from '../components/Fab';
 import { ScrollToTopButton } from '../components/ScrollToTopButton';
 import { FactRow } from '../components/FactLines';
 
-const openMoodLog = () => { haptics.tap(); navigateToTab('Mood', { openLog: Date.now() }); };
+/** The Mood log, which comes back here once it closes. */
+const openMoodLog = () => resetToMood(true);
 
 /**
  * Every symptom the log holds, most days first.
@@ -44,19 +46,13 @@ export function SymptomsScreen() {
   const insets = useSafeAreaInsets();
   const scrollTop = useListScrollToTop();
   const tabBarHeight = useBottomTabBarHeight();
+  const fabClearance = useFabClearance();
   const logs = useMoodStore(s => s.logs);
   const symptomList = useMemo(() => symptomStats(logs), [logs]);
 
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
-      <ScreenHeader
-        title="Symptoms"
-        actions={[{
-          icon: 'add-circle-outline' as const,
-          onPress: openMoodLog,
-          accessibilityLabel: 'Log how you’re feeling',
-        }]}
-      />
+      <ScreenHeader title="Symptoms" />
       <PageColors>
       <HubPills hub="health" active="Symptoms" />
 
@@ -66,7 +62,7 @@ export function SymptomsScreen() {
           title="No symptoms yet"
           subtitle="Add a symptom to a mood entry and it gets its own page here, with how often it happens and how bad it gets."
           actionLabel="Log how you’re doing"
-          onAction={openMoodLog}
+          onAction={() => { haptics.tap(); openMoodLog(); }}
         />
       ) : (
         <ScrollView
@@ -74,7 +70,7 @@ export function SymptomsScreen() {
           {...scrollTop.listProps}
           refreshControl={pullSearch.refreshControl}
           style={styles.scroll}
-          contentContainerStyle={{ paddingBottom: Math.max(tabBarHeight + spacing.xl, scrollTop.clearance) }}
+          contentContainerStyle={{ paddingBottom: Math.max(tabBarHeight + fabClearance, scrollTop.clearance) }}
         >
           <CardSection>
           {symptomList.map(stat => (
@@ -103,6 +99,7 @@ export function SymptomsScreen() {
         </ScrollView>
       )}
       </PageColors>
+      <Fab onPress={openMoodLog} accessibilityLabel="Log how you’re feeling" />
       <ScrollToTopButton {...scrollTop.buttonProps} />
       {pullSearch.sheet}
     </View>

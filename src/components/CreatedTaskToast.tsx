@@ -5,12 +5,17 @@ import type { Task } from '../types';
 import {
   describeCreatedTaskPlacement,
   describeMovedTaskPlacement,
-  type CreatedTaskDestination,
+  type AddedTaskDestination,
 } from '../utils/createdTaskPlacement';
+
+// How long the created-task toast stays up before it dismisses itself —
+// same span UndoBar uses, long enough to read and act on, short enough not
+// to overstay a moment already passed.
+export const CREATED_TOAST_VISIBLE_MS = 6000;
 
 interface Props {
   task: Task;
-  destination: CreatedTaskDestination;
+  destination: AddedTaskDestination;
   /**
    * 'created' (the default) is a task that just came into existence;
    * 'moved' is one that was already in the Inbox and left it by taking an
@@ -41,6 +46,7 @@ interface Props {
  * adding several tasks their place on Today after every one that wasn't
  * due today. This names where the task went and offers a way to it and a
  * way to undo the creation, so staying put costs nothing either.
+ * `AddedTaskToast` is the same toast over every other screen.
  */
 export function CreatedTaskToast({ task, destination, mode = 'created', dayResetTime, projectName, bottom, onGoToTask, canUndo = true, onUndo, onDismiss, leaving, onLeft }: Props) {
   const message = mode === 'moved'

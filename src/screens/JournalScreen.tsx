@@ -64,6 +64,7 @@ import { JournalMonthSheet } from '../components/JournalMonthSheet';
 import { SheetFlow } from '../components/SheetFlow';
 import { journalPlainText } from '../utils/journalMarkdown';
 import { useListScrollToTop } from '../hooks/useListScrollToTop';
+import { Fab, useFabClearance } from '../components/Fab';
 import { ScrollToTopButton } from '../components/ScrollToTopButton';
 import { BUTTON_LABEL } from '../copy/shared';
 import { LazySheet } from '../components/LazySheet';
@@ -152,6 +153,7 @@ function JournalLogContent({ kind }: { kind: JournalKind }) {
   const rowStyles = useMemo(() => makeRowStyles(cardColors), [cardColors]);
   const insets = useSafeAreaInsets();
   const tabBarHeight = useBottomTabBarHeight();
+  const fabClearance = useFabClearance();
   const copy = JOURNAL_KIND_COPY[kind];
   const ui = KIND_UI[kind];
   const route = ui.route;
@@ -272,7 +274,7 @@ function JournalLogContent({ kind }: { kind: JournalKind }) {
     );
   };
 
-  const openNew = () => { haptics.tap(); setReturnTo(undefined); setEditing(null); setSheetOpen(true); };
+  const openNew = () => { setReturnTo(undefined); setEditing(null); setSheetOpen(true); };
   const openEdit = (entry: JournalEntry) => { haptics.tap(); setReturnTo(undefined); setEditing(entry); setSheetOpen(true); };
   const closeSheet = () => {
     setSheetOpen(false);
@@ -373,11 +375,6 @@ function JournalLogContent({ kind }: { kind: JournalKind }) {
             onPress: () => { haptics.tap(); setMonthOpen(true); },
             accessibilityLabel: 'See the days you have written',
           }] : []),
-          {
-            icon: 'add-circle-outline' as const,
-            onPress: openNew,
-            accessibilityLabel: ui.writeLabel,
-          },
           ...(moreActions.length > 0 ? [{
             icon: 'ellipsis-horizontal' as const,
             onPress: (e: GestureResponderEvent) => {
@@ -396,6 +393,7 @@ function JournalLogContent({ kind }: { kind: JournalKind }) {
     </>
   );
   const tabs = <HubPills hub={ui.hub} active={route} />;
+  const addButton = <Fab onPress={openNew} accessibilityLabel={ui.writeLabel} />;
 
   const sheet = (
     <>
@@ -438,10 +436,11 @@ function JournalLogContent({ kind }: { kind: JournalKind }) {
           title={copy.emptyTitle}
           subtitle={copy.emptySubtitle}
           actionLabel={ui.emptyAction}
-          onAction={openNew}
+          onAction={() => { haptics.tap(); openNew(); }}
           bottomOffset={tabBarHeight}
         />
         </PageColors>
+        {addButton}
         {sheet}
       </View>
     );
@@ -480,7 +479,7 @@ function JournalLogContent({ kind }: { kind: JournalKind }) {
         style={styles.list}
         data={days}
         keyExtractor={day => day.dayKey}
-        contentContainerStyle={{ paddingBottom: Math.max(tabBarHeight + spacing.xl, scrollTop.clearance) }}
+        contentContainerStyle={{ paddingBottom: Math.max(tabBarHeight + fabClearance, scrollTop.clearance) }}
         keyboardShouldPersistTaps="handled"
         ListHeaderComponent={search.query || tagFilter ? null : (
           <>
@@ -576,6 +575,7 @@ function JournalLogContent({ kind }: { kind: JournalKind }) {
         )}
       />
       </PageColors>
+      {addButton}
       {sheet}
       <ScrollToTopButton {...scrollTop.buttonProps} />
       {pullSearch.sheet}
