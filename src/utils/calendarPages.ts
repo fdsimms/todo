@@ -47,8 +47,9 @@ export function dayTitle(day: Date, isToday: boolean): string {
   return `${isToday ? 'Today' : format(day, 'EEE')}, ${format(day, 'MMM d')}`;
 }
 
+/** Three-letter months: beside the header's buttons "December 2026" was cut off at "December 2…". */
 export function monthTitle(month: Date): string {
-  return format(month, 'MMMM yyyy');
+  return format(month, 'MMM yyyy');
 }
 
 /**

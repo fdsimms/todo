@@ -702,6 +702,7 @@ export function CalendarScreen() {
   const openSearchResult = (key: string, event: BusyEvent) => {
     setSearchOpen(false);
     setDisplayMonth(startOfMonth(dayKeyToDate(key)));
+    setSelectedKey(key);
     openEvent(key, event);
   };
 
@@ -918,9 +919,14 @@ export function CalendarScreen() {
   const [peekVisible, setPeekVisible] = useState(false);
   // The other calendars a merged event is on, named for the peek sheet's "Also on".
   const [peekAlsoOn, setPeekAlsoOn] = useState<string[]>([]);
+  // The day the event sheet is about. Not always the selected one: 3 Day starts
+  // at that, so selecting the day of an event tapped in its second column would
+  // move the columns under the card that opens.
+  const [eventDayKey, setEventDayKey] = useState(selectedKey);
   const openEvent = useCallback((key: string, event: BusyEvent | null = null) => {
     haptics.tap();
-    setSelectedKey(key);
+    setEventDayKey(key);
+    if (viewMode !== 'threeDay') setSelectedKey(key);
     if (event) {
       setPeekAlsoOn(mergeDuplicateEvents
         ? otherCopiesOf(eventsForDay(key).shown, event.id)
@@ -933,7 +939,7 @@ export function CalendarScreen() {
     }
     setFocusEvent(null);
     setEventsSheetVisible(true);
-  }, [mergeDuplicateEvents, eventsForDay, calendarsById, gridCalendarsById]);
+  }, [viewMode, mergeDuplicateEvents, eventsForDay, calendarsById, gridCalendarsById]);
   // Edit from the peek card opens the event's edit card straight away.
   const [editTarget, setEditTarget] = useState<{ eventId: string; occurrenceStart: string } | null>(null);
   const [editVisible, setEditVisible] = useState(false);
@@ -1452,10 +1458,10 @@ export function CalendarScreen() {
         <TodayEventsSheet
           visible={eventsSheetVisible}
           onClose={() => setEventsSheetVisible(false)}
-          events={eventsForDay(selectedKey).events}
+          events={eventsForDay(eventDayKey).events}
           calendarsById={eventCalendarTags}
-          title={format(dayKeyToDate(selectedKey), 'EEEE, MMM d')}
-          day={dayKeyToDate(selectedKey)}
+          title={format(dayKeyToDate(eventDayKey), 'EEEE, MMM d')}
+          day={dayKeyToDate(eventDayKey)}
           focus={focusEvent}
         />
       </LazySheet>

@@ -50,12 +50,12 @@ describe('period titles', () => {
   it('says Today for today and the weekday for any other day', () => {
     expect(dayTitle(today, true)).toBe('Today, Dec 25');
     expect(dayTitle(new Date(2026, 11, 26), false)).toBe('Sat, Dec 26');
-    expect(monthTitle(today)).toBe('December 2026');
+    expect(monthTitle(today)).toBe('Dec 2026');
   });
 
   it('gives one candidate a month, in the shape its view uses', () => {
     expect(longestPeriodTitles('month')).toHaveLength(12);
-    expect(longestPeriodTitles('month')[8]).toBe('September 2000');
+    expect(longestPeriodTitles('month')[8]).toBe('Sep 2000');
     expect(longestPeriodTitles('days')[8]).toBe('Sep 28 – Oct 8');
     expect(longestPeriodTitles('days')[11]).toBe('Dec 28 – Jan 8');
     expect(longestPeriodTitles('day')[1]).toBe('Today, Feb 28');
