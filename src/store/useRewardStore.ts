@@ -93,8 +93,12 @@ interface RewardStore {
    * Keyed by the completed row.
    */
   recordEarn: (taskId: string, amount: number, label: string, at: string, streakBonus?: number) => void;
-  /** Marking an occurrence missed cost `amount`. Keyed by the missed row. */
-  recordMiss: (taskId: string, amount: number, label: string, at: string) => void;
+  /**
+   * Marking an occurrence missed cost `amount`. Keyed by the missed row. `at` is
+   * the day it was missed on; `tappedAt` is when the person said so, which is
+   * what decides whether the change is announced.
+   */
+  recordMiss: (taskId: string, amount: number, label: string, at: string, tappedAt?: string) => void;
   /**
    * One tap on a target paid `amount` (`Task.coinsPerTap`). Keyed by the
    * occurrence and the tap number, so the tap that is undone names its entry.
@@ -261,10 +265,11 @@ export const useRewardStore = create<RewardStore>((set, get) => {
   // check-in, a widget tap drained later, the demo seed) is something nobody
   // is watching happen, and a "+3" for it would land on whatever screen
   // they've since moved to.
-  const announce = (entry: CoinEntry) => {
+  // `tappedAt` is when the person acted, for an entry dated to an earlier day.
+  const announce = (entry: CoinEntry, tappedAt: string = entry.at) => {
     if (entry.kind === 'spend') return;
     const now = Date.now();
-    if (Math.abs(now - Date.parse(entry.at)) > ANNOUNCE_WINDOW_MS) return;
+    if (Math.abs(now - Date.parse(tappedAt)) > ANNOUNCE_WINDOW_MS) return;
     // A change landing while the previous one is still on screen is part of
     // the same burst (a bulk or stack completion writes one entry per task),
     // so the pill shows the running total instead of only the last entry.
@@ -337,11 +342,11 @@ export const useRewardStore = create<RewardStore>((set, get) => {
       announce(entry);
     },
 
-    recordMiss(taskId, amount, label, at) {
+    recordMiss(taskId, amount, label, at, tappedAt) {
       if (!enabled() || amount <= 0) return;
       const entry = losing({ id: derivedId(spawnSeed.coinMiss(taskId)), kind: 'loss', amount, at, taskId, rewardId: null, label });
       write(entry);
-      announce(entry);
+      announce(entry, tappedAt);
     },
 
     recordTap(taskId, tapId, amount, label) {

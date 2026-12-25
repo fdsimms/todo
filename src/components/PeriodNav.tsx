@@ -35,6 +35,12 @@ interface Props {
    * room a separate row took). `sublabel` and `onMore` don't apply.
    */
   inline?: boolean;
+  /**
+   * With `inline`, labels to keep room for: the longest ones this view can show.
+   * The arrows hug the label, so without this they step sideways as its width
+   * changes, and the next tap lands beside the one it was aimed at.
+   */
+  widest?: readonly string[];
 }
 
 /**
@@ -62,6 +68,7 @@ export function PeriodNav({
   onMore,
   moreAccessibilityLabel,
   inline = false,
+  widest,
 }: Props) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -72,7 +79,21 @@ export function PeriodNav({
         <PressableScale hitSlop={8} style={styles.btnInline} onPress={onPrev} accessibilityLabel={prevAccessibilityLabel}>
           <Ionicons name="chevron-back" size={iconSize.md} color={colors.accent} />
         </PressableScale>
-        <Text style={styles.labelInline} numberOfLines={1} accessibilityRole="header">{label}</Text>
+        <View style={styles.labelInlineBox}>
+          {/* Laid out for their width alone. */}
+          {widest?.map(text => (
+            <Text
+              key={text}
+              style={[styles.labelInline, styles.widest]}
+              numberOfLines={1}
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+            >
+              {text}
+            </Text>
+          ))}
+          <Text style={styles.labelInline} numberOfLines={1} accessibilityRole="header">{label}</Text>
+        </View>
         <PressableScale hitSlop={8} style={styles.btnInline} onPress={onNext} accessibilityLabel={nextAccessibilityLabel}>
           <Ionicons name="chevron-forward" size={iconSize.md} color={colors.accent} />
         </PressableScale>
@@ -133,8 +154,15 @@ const makeStyles = (colors: Colors) =>
       alignItems: 'center',
       justifyContent: 'center',
     },
-    labelInline: {
+    labelInlineBox: {
       flexShrink: 1,
+      alignItems: 'center',
+    },
+    widest: {
+      height: 0,
+      opacity: 0,
+    },
+    labelInline: {
       color: colors.text,
       fontSize: font.xl,
       fontWeight: fontWeight.bold,

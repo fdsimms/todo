@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useReducer, useState, useSyncExternalStore } from 'react';
-import { Animated, StyleSheet, Text, type TextStyle } from 'react-native';
+import { Animated, StyleSheet, Text, useWindowDimensions, type TextStyle } from 'react-native';
 import * as Font from 'expo-font';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { BRAND_HEAVY_FAMILY, resolveFontFace, type AppFont } from './fonts';
@@ -263,6 +263,18 @@ const BRAND_FACES = {
 export function useBrandFace(weight: keyof typeof BRAND_FACES): TextStyle | null {
   const appFont = useContext(AppFontContext);
   return appFont === 'system' && brandFontsLoaded ? BRAND_FACES[weight] : null;
+}
+
+/**
+ * The typeface and text size app text is drawn at, as one string: what a cached
+ * text measurement has to be filed under, since a change to either one wraps
+ * the same words differently.
+ */
+export function useTextFace(): string {
+  const appFont = useContext(AppFontContext);
+  const appTextSize = useContext(TextSizeContext);
+  const { fontScale } = useWindowDimensions();
+  return `${appFont}:${appTextSize}:${fontScale}`;
 }
 
 export function AppFontProvider({ children }: { children: React.ReactNode }) {

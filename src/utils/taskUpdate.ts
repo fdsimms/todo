@@ -397,6 +397,10 @@ export function mergeTaskUpdate(t: Task, patch: Partial<Task>, ctx: TaskUpdateCo
     ),
     ...(derivedPostpone ?? {}),
     ...(waitingOnPersonChange ?? {}),
+    // A miss carries its day twice (see Task.missedAt), and the Logbook's date
+    // edit names only `completedAt`: left behind, the medication summary went on
+    // counting the miss on the day it was moved off.
+    ...(updates.completedAt && t.missedAt && !('missedAt' in updates) ? { missedAt: updates.completedAt } : {}),
     ...(takenOver ? { autoScheduledAt: null } : {}),
     // Only on the transition, never on a re-save of an already-pinned
     // task: the editor writes `pinned: true` on every save of a pinned

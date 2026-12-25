@@ -25,6 +25,7 @@ import {
   getLogicalDayKey,
   isBeforeDayReset,
   getEffectiveTaskDate,
+  occurrenceMoment,
   formatTaskDate,
   hoursUnlockLabel,
   describeSetDates,
@@ -347,6 +348,26 @@ describe('pastDayHeading', () => {
 
   it('is still today before the day resets', () => {
     expect(pastDayHeading('2026-09-14', new Date('2026-09-15T01:00:00'), '04:00').isToday).toBe(true);
+  });
+});
+
+describe('occurrenceMoment', () => {
+  const noon = (day: number) => new Date(2025, 5, day, 12, 0, 0).toISOString();
+
+  it('is noon on the day the task is due', () => {
+    expect(occurrenceMoment({ dueDate: new Date(2025, 5, 9, 18, 30, 0).toISOString(), deferUntil: null }, '04:00')).toBe(noon(9));
+  });
+
+  it('keeps a date stored at midnight on its own day under a later reset', () => {
+    expect(occurrenceMoment({ dueDate: new Date(2025, 5, 9, 0, 0, 0).toISOString(), deferUntil: null }, '04:00')).toBe(noon(9));
+  });
+
+  it('reads a pushed task on the day it was pushed to', () => {
+    expect(occurrenceMoment({ dueDate: noon(5), deferUntil: new Date(2025, 5, 9, 4, 0, 0).toISOString() }, '04:00')).toBe(noon(9));
+  });
+
+  it('is null with no date', () => {
+    expect(occurrenceMoment({ dueDate: null, deferUntil: null }, '04:00')).toBeNull();
   });
 });
 

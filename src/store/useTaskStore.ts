@@ -5091,7 +5091,6 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
     // calls) stays keyed to the real moment; only the completed row's own
     // timestamps move, and the date a repeat-after-completion successor is
     // measured from (see buildCompletion).
-    const completedAt = options?.completedAt ? new Date(options.completedAt) : now;
     const { dayResetTime } = useSettingsStore.getState();
 
     // Every row this completion produces, computed before any of them is
@@ -5111,6 +5110,9 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
     // rule and only one of them may be the authority on it.
     if (!built) return;
     const { completed, followUpTask, followUpSubtasks, rolledOver } = built;
+    // Read off the row rather than worked out again here: a miss is stamped on
+    // the day it belongs to, which only buildCompletion decides.
+    const completedAt = new Date(completed.completedAt!);
     // The successor's id is derived from this row's, so reopening an older
     // occurrence and completing it again derives the id of one that already
     // exists. When that row is done, the schedule has moved on past it (it has
@@ -5150,7 +5152,7 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
       if (!neutral && earnsCoins(task)) {
         const rewards = useRewardStore.getState();
         const label = displayTitleFor(task);
-        if (missed) rewards.recordMiss(id, missCoinsFor(task, prevId => taskById(get().tasks, prevId)), label, completedAt.toISOString());
+        if (missed) rewards.recordMiss(id, missCoinsFor(task, prevId => taskById(get().tasks, prevId)), label, completedAt.toISOString(), now.toISOString());
         else {
           const { coins, streakBonus } = completionCoinsFor(task, completed.streakCount, {
             tapCoinsPaid: rewards.tapCoinsPaid(id),

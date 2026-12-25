@@ -510,7 +510,9 @@ gives. The rules are pure, in `src/utils/rewardSurfacing.ts`.
 - **`CoinToast`**, mounted at the navigator root beside `UndoBar`: a "+3 coins" pill after a
   completion, red for a loss. It is driven by `lastChange`, which the store sets only for an entry
   dated within the last minute, so a backdated one (the morning check-in, a widget tap drained
-  later, the demo seed) never announces itself on whatever screen comes next.
+  later, the demo seed) never announces itself on whatever screen comes next. A miss is the one
+  exception: it is dated to the day it belongs to but always comes from a tap, so `recordMiss` is
+  judged by `tappedAt`.
 - **The MCP replica** earns through the same store and rules when it completes a task
   (`mcp/src/replica.ts`), keyed by the completed row like everything else. It can also manage
   rewards, claim, post bounties, mark a miss and log a slip, but only because the person asked

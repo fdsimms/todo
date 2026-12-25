@@ -23,7 +23,23 @@ export function pageTurnFor(position: number, velocity: number, width: number): 
   return 0;
 }
 
-/** A drag's position held to one page either side, so the neighbors never leave a gap. */
-export function clampPagePosition(position: number, width: number): number {
+/**
+ * A drag's position held to one page either side, so the neighbors never leave
+ * a gap, and to where it is on a side `canTurn` says has no page of its own.
+ */
+export function clampPagePosition(position: number, width: number, canTurn: (direction: 1 | -1) => boolean): number {
+  if (position !== 0 && !canTurn(position < 0 ? 1 : -1)) return 0;
   return Math.max(-width, Math.min(width, position));
+}
+
+/** How many arrow taps wait their turn while a page is sliding. More than this and a run of taps would play on after the finger stopped. */
+export const MAX_QUEUED_TURNS = 3;
+
+/**
+ * The turns still to make after an arrow is tapped while a page is sliding:
+ * positive for later pages, negative for earlier ones. A tap the other way
+ * takes one back, so the screen ends where the taps add up to.
+ */
+export function queueTurn(queued: number, direction: 1 | -1): number {
+  return Math.max(-MAX_QUEUED_TURNS, Math.min(MAX_QUEUED_TURNS, queued + direction));
 }
