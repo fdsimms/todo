@@ -1,6 +1,6 @@
 import React, { useContext, useMemo } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import { BeatIcon } from './BeatIcon';
 import { PressableScale } from './PressableScale';
 import { EmbeddedPaneContext } from './EmbeddedRoute';
 import { HeaderField } from './HeaderField';
@@ -70,7 +70,7 @@ function Bar({
       accessibilityRole="button"
       accessibilityLabel={backAccessibilityLabel ?? (backIcon === 'close' ? 'Close' : 'Back')}
     >
-      <Ionicons name={backIcon === 'close' ? 'chevron-down' : 'chevron-back'} size={iconSize.lg} color={colors.text} />
+      <BeatIcon name={backIcon === 'close' ? 'down' : 'back'} size={iconSize.lg} color={colors.text} />
     </PressableScale>
   );
 

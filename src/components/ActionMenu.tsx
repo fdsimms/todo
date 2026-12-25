@@ -1,13 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, TouchableOpacity, ScrollView, StyleSheet } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { NamedIcon, type IconName } from './CoinIcon';
 import { CardSheet, useCardSheet, type CardAnchor } from './CardSheet';
 import { HelpText } from './HelpText';
 import { useColors } from '../theme/ThemeContext';
 import { spacing, font, fontWeight, interaction, border, type Colors } from '../theme';
 import { haptics } from '../utils/haptics';
-
-type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
 export interface ActionMenuChoice {
   key: string;
@@ -95,7 +94,7 @@ export function ActionMenu({ visible, title, message, actions, anchor, startOpen
         accessibilityRole="button"
         accessibilityLabel={action.label}
       >
-        {action.icon && <Ionicons name={action.icon} size={18} color={action.destructive ? colors.red : colors.accent} />}
+        {action.icon && <NamedIcon name={action.icon} size={18} color={action.destructive ? colors.red : colors.accent} />}
         <Text style={[styles.label, action.destructive && styles.labelDestructive]}>{action.label}</Text>
         {action.choices && <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} style={styles.chevron} />}
       </TouchableOpacity>

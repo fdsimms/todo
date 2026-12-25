@@ -131,7 +131,7 @@ interface Props<T> {
  *   accent-filled, selection would look identical at 1× and at 3×, breaking
  *   that echo for the one control in the app where "not the recipe's own
  *   number" is the entire point of the row. Stays pills.
- * - **`EmojiPickerSheet`'s group tabs** (People · Nature · Food · Activity ·
+ * - **`CategoryMarkSheet`'s group tabs** (People · Nature · Food · Activity ·
  *   Places · Objects · Symbols). Seven options, and they are *icon-only on
  *   purpose*: labelled tabs ran off the right edge and buried Objects and
  *   Symbols, the two groups a category is most often named from. This control

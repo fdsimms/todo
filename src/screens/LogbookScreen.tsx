@@ -24,6 +24,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
 import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { CategoryFactIcon } from '../components/CategoryMark';
 import { ActiveFilterPill } from '../components/ActiveFilterPill';
 import { useTaskStore } from '../store/useTaskStore';
 import { useCategoryStore } from '../store/useCategoryStore';
@@ -609,14 +610,14 @@ export function LogbookScreen() {
         // the fridge, and clearing them would mean deleting the plan.
         actions={withScreenSettings([
           ...(hasSearchableRows ? [{
-            icon: 'search-outline' as const,
+            icon: 'search' as const,
             onPress: toggleSearch,
             active: searchVisible,
             accessibilityLabel: searchVisible ? 'Close search' : 'Search the Logbook',
           }] : []),
           ...(activeLens === 'tasks' && completedTasks.length > 0 ? [
             ...(hasFilterOptions ? [{
-              icon: 'funnel-outline' as const,
+              icon: 'filter' as const,
               onPress: () => {
                 haptics.tap();
                 setFilterVisible(true);
@@ -628,7 +629,7 @@ export function LogbookScreen() {
               accessibilityLabel: 'Filter Logbook',
             }] : []),
             {
-              icon: 'trash-outline' as const,
+              icon: 'trash' as const,
               onPress: handleClearLogbook,
               disabled: selectionMode,
               accessibilityLabel: 'Clear Logbook',
@@ -1176,7 +1177,7 @@ const LogbookRow = React.memo(function LogbookRow({
             )}
             {categoryLabel && (
               <View style={styles.categoryChip}>
-                <Ionicons name="folder-outline" size={iconSize.xs} color={colors.textTertiary} />
+                <CategoryFactIcon category={task.category} color={colors.textTertiary} />
                 <Text style={styles.categoryChipText} numberOfLines={1}>{categoryLabel}</Text>
               </View>
             )}

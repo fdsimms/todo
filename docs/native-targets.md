@@ -109,6 +109,13 @@ the two runs compare exactly, which is how to prove a refactor left a target unc
   to alpha, so an opaque tile with a coloured glyph came out as a blank white block. Each tile opens
   `dundundun://open?screen=<route>`; `LinksWidgetScreen`'s raw values are routes, and `widgetLinks.test.ts`
   fails for one the app no longer resolves. Add a screen to the picker by adding a case there.
+  A tile's icon is its menu row's, checked by the same test, and its color is the section color of its part of
+  the app (`area`).
+- **A widget draws the app's own icons as shapes, not from the font.** `BeatIconShape` (`WidgetShared.swift`)
+  fills an outline from `BeatIcons.swift`, which `uv run scripts/beat-icons/build.py` writes for the icons the
+  widgets' Swift names as `BeatIcon.<name>`. Rerun it after naming a new one: without the case the build fails
+  in Xcode, and `beatIcons.test.ts` fails first. Checkmarks in rows, Lock Screen sizes, Live Activities and the
+  watch app still use SF Symbols.
 - **The widget bundle is two nested bundles** (`TodoWidgetBundle.swift`), because there are more
   than ten widgets and a builder block past ten needs the parameter-pack `buildBlock` an older SDK
   may lack. A new widget goes in `TodoHomeScreenWidgets` or `TodoLiveActivities`, not the outer one.

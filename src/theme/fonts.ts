@@ -27,6 +27,9 @@ export type AppFont = 'system' | 'bricolage' | 'spaceGrotesk' | 'nunito' | 'outf
 /** The brand's display face, as a family a stylesheet can name (`sectionHead` in `textStyles.ts`). */
 export const BRAND_HEAVY_FAMILY = 'BricolageGrotesque_800ExtraBold';
 
+/** The app's own icons, as a family (`BeatIcon`). It has no letters, so only a glyph from `beatGlyph` is set in it. */
+export const BEAT_FONT = 'BeatIcons';
+
 /** The weights the app actually uses. Every bundled family ships a face for each. */
 export type FontWeightKey = 400 | 500 | 600 | 700;
 

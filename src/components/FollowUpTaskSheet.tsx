@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { CategoryName } from './CategoryMark';
 import type { Difficulty, Effort, FollowUpTaskDraft, Priority, TimeOfDay } from '../types';
 import { PRIORITY_LABELS, TITLE_MAX_LENGTH } from '../types';
 import { formatDuration, effortTimeLabel, ESTIMATE_PRESET_MINUTES, estimatePatchForMinutes, chosenEstimateMinutes } from '../utils/effort';
@@ -251,7 +252,7 @@ export function FollowUpTaskSheet({ visible, taskTitle, draft, onSave, onClose }
                 onPress={() => { haptics.tap(); setCategory(cat); closeField('category'); }}
               >
                 <Text style={[styles.pillText, category === cat && styles.pillTextActive]}>
-                  {categoryLabel(cat, categories)}
+                  <CategoryName name={cat} />
                 </Text>
               </HoverTouchable>
             ))}

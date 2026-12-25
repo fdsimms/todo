@@ -89,8 +89,8 @@ const UNDO_MS = 6000;
 
 /** What the add button's hold offers. The last sits closest to the button. */
 const ADD_MENU: FabMenuItem[] = [
-  { key: 'medication', label: 'Add a medication', icon: 'medkit-outline' },
-  { key: 'dose', label: 'Record a dose', icon: 'add-circle-outline' },
+  { key: 'medication', label: 'Add a medication', icon: 'pill' },
+  { key: 'dose', label: 'Record a dose', icon: 'addCircle' },
 ];
 
 /** The box a dose is checked off in, larger than a task's since it is the row's whole job. */
@@ -343,7 +343,7 @@ export function MedicationScreen() {
           // Only once there is something to share, the same condition the mood
           // screen's own share action carries.
           ...(logs.length > 0 ? [{
-            icon: 'share-outline' as const,
+            icon: 'share' as const,
             onPress: share,
             loading: sharing,
             accessibilityLabel: 'Share your medication log',

@@ -3,7 +3,8 @@ import { NavigationContext, NavigationRouteContext } from '@react-navigation/nat
 import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
 import { Animated, PanResponder, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SheetModal } from './SheetModal';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import { BeatIcon } from './BeatIcon';
+import type { BeatIconName } from '../utils/beatIcon';
 import { PressableScale } from './PressableScale';
 import { SheetScrim } from './SheetScrim';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -225,7 +226,7 @@ function useDocked(): boolean {
 interface FabButtonProps {
   onPress: () => void;
   accessibilityLabel: string;
-  icon: React.ComponentProps<typeof Ionicons>['name'];
+  icon: BeatIconName;
   size: number;
   disabled?: boolean;
   /** Greys the circle out while disabled; the menu variant fades via `opacity` instead. */
@@ -432,7 +433,7 @@ function FabButton({
             },
           ]}
         >
-          <Ionicons
+          <BeatIcon
             name="close"
             size={iconSize}
             color={cancelArmed ? colors.red : colors.textTertiary}
@@ -477,7 +478,7 @@ function FabButton({
           accessibilityActions={onLongPress && longPressLabel ? [{ name: 'longpress', label: longPressLabel }] : undefined}
           onAccessibilityAction={onLongPress ? e => { if (e.nativeEvent.actionName === 'longpress') onLongPress(); } : undefined}
         >
-          <Ionicons
+          <BeatIcon
             name={cancelArmed ? 'close' : icon}
             size={iconSize}
             color={
@@ -497,7 +498,7 @@ interface FabProps {
   onPress: () => void;
   /** Spoken label — these buttons are icon-only. */
   accessibilityLabel: string;
-  icon?: React.ComponentProps<typeof Ionicons>['name'];
+  icon?: BeatIconName;
   size?: number;
   disabled?: boolean;
   /** Lets the button be dragged into the list behind it. Omit for tap-only. */
@@ -542,7 +543,7 @@ export function Fab({
 export interface FabMenuItem {
   key: string;
   label: string;
-  icon: React.ComponentProps<typeof Ionicons>['name'];
+  icon: BeatIconName;
 }
 
 interface FabMenuOverlayProps {
@@ -607,7 +608,7 @@ export function FabMenuOverlay({
                 accessibilityRole="button"
                 accessibilityLabel={item.label}
               >
-                <Ionicons name={item.icon} size={20} color={colors.fabGlyph} />
+                <BeatIcon name={item.icon} size={20} color={colors.fabGlyph} />
                 <Text style={styles.menuItemText}>{item.label}</Text>
               </PressableScale>
             </Animated.View>
@@ -619,7 +620,7 @@ export function FabMenuOverlay({
           onPress={onDismiss}
           accessibilityLabel="Close"
         >
-          <Ionicons name="close" size={fabGlyphSize(size)} color={colors.fabGlyph} />
+          <BeatIcon name="close" size={fabGlyphSize(size)} color={colors.fabGlyph} />
         </PressableScale>
       </View>
     </SheetModal>

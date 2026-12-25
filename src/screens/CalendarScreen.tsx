@@ -1250,7 +1250,7 @@ export function CalendarScreen() {
           // Re-reads the system calendar now, for an event just changed in
           // another app. Absent when nothing is being read (or in a demo).
           ...(reading ? [{
-            icon: 'sync-outline' as const,
+            icon: 'sync' as const,
             onPress: async () => {
               haptics.tap();
               setSyncingCalendar(true);
@@ -1273,7 +1273,7 @@ export function CalendarScreen() {
             accessibilityLabel: 'Search events',
           }] : []),
           {
-            icon: 'today-outline',
+            icon: 'toToday',
             onPress: goToToday,
             accessibilityLabel: 'Go to today',
           },

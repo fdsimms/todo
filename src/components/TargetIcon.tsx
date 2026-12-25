@@ -3,7 +3,7 @@ import Svg, { Circle } from 'react-native-svg';
 
 /**
  * The `icon` value that means "draw a `TargetIcon`" in the components that
- * otherwise take an Ionicons name (`ScreenHeader`, `InlineAction`,
+ * otherwise take an Ionicons name (`InlineAction`,
  * `SettingsRow`). Not a real Ionicons glyph, which is why it needs naming.
  */
 export const TARGET_ICON = 'target' as const;

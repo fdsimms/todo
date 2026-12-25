@@ -18,6 +18,8 @@ import { useNavigation, useRoute } from '@react-navigation/native';
 import { useRouteArrival } from '../hooks/useRouteArrival';
 import { isBackfillArea } from '../utils/backfillTasks';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { CategoryFactIcon } from '../components/CategoryMark';
+import { BeatIcon } from '../components/BeatIcon';
 import { BackfillFieldRow } from '../components/BackfillFieldRow';
 import { useShallow } from 'zustand/react/shallow';
 import { format } from 'date-fns/format';
@@ -2455,7 +2457,7 @@ export function BackfillScreen() {
           title="Backfill"
           subtitle="Choose a field to fill in, one item at a time"
           actions={[{
-            icon: 'options-outline',
+            icon: 'options',
             onPress: () => setDefaultsOpen(true),
             accessibilityLabel: 'Defaults you’ve set',
           }]}
@@ -2668,7 +2670,7 @@ export function BackfillScreen() {
       accessibilityRole="button"
       accessibilityLabel={`Redo ${redoLabel.toLowerCase()} from scratch`}
     >
-      <Ionicons name="refresh-outline" size={iconSize.md} color={colors.textSecondary} />
+      <BeatIcon name="refresh" size={iconSize.md} color={colors.textSecondary} />
     </HoverTouchable>
   );
 
@@ -2776,7 +2778,7 @@ export function BackfillScreen() {
                 accessibilityRole="button"
                 accessibilityLabel="Previous task"
               >
-                <Ionicons name="play-skip-back-outline" size={iconSize.sm} color={colors.textSecondary} />
+                <BeatIcon name="skipBack" size={iconSize.sm} color={colors.textSecondary} />
               </HoverTouchable>
             )}
             <Text style={styles.progress}>{doneCount} of {sessionTotal} done</Text>
@@ -2960,7 +2962,7 @@ export function BackfillScreen() {
                 accessibilityRole="button"
                 accessibilityLabel="Previous category"
               >
-                <Ionicons name="play-skip-back-outline" size={iconSize.sm} color={colors.textSecondary} />
+                <BeatIcon name="skipBack" size={iconSize.sm} color={colors.textSecondary} />
               </HoverTouchable>
             )}
             <Text style={styles.progress}>{doneCount} of {sessionTotal} done</Text>
@@ -3087,7 +3089,7 @@ export function BackfillScreen() {
                 accessibilityRole="button"
                 accessibilityLabel="Previous person"
               >
-                <Ionicons name="play-skip-back-outline" size={iconSize.sm} color={colors.textSecondary} />
+                <BeatIcon name="skipBack" size={iconSize.sm} color={colors.textSecondary} />
               </HoverTouchable>
             )}
             <Text style={styles.progress}>{doneCount} of {sessionTotal} done</Text>
@@ -3405,7 +3407,7 @@ export function BackfillScreen() {
                 accessibilityRole="button"
                 accessibilityLabel="Previous project"
               >
-                <Ionicons name="play-skip-back-outline" size={iconSize.sm} color={colors.textSecondary} />
+                <BeatIcon name="skipBack" size={iconSize.sm} color={colors.textSecondary} />
               </HoverTouchable>
             )}
             <Text style={styles.progress}>{doneCount} of {sessionTotal} done</Text>
@@ -3570,7 +3572,7 @@ export function BackfillScreen() {
                 accessibilityRole="button"
                 accessibilityLabel="Previous recipe"
               >
-                <Ionicons name="play-skip-back-outline" size={iconSize.sm} color={colors.textSecondary} />
+                <BeatIcon name="skipBack" size={iconSize.sm} color={colors.textSecondary} />
               </HoverTouchable>
             )}
             <Text style={styles.progress}>{doneCount} of {sessionTotal} done</Text>
@@ -3786,7 +3788,7 @@ export function BackfillScreen() {
               accessibilityRole="button"
               accessibilityLabel="Previous item"
             >
-              <Ionicons name="play-skip-back-outline" size={iconSize.sm} color={colors.textSecondary} />
+              <BeatIcon name="skipBack" size={iconSize.sm} color={colors.textSecondary} />
             </HoverTouchable>
           )}
           <Text style={styles.progress}>{doneCount} of {sessionTotal} done</Text>
@@ -4221,7 +4223,7 @@ function TaskContextRow({
       )}
       {categoryLabel && (
         <View style={styles.metaChip}>
-          <Ionicons name="folder-outline" size={iconSize.xs} color={colors.textSecondary} />
+          <CategoryFactIcon category={task.category} color={colors.textSecondary} />
           <Text style={styles.metaText} numberOfLines={1}>{categoryLabel}</Text>
         </View>
       )}

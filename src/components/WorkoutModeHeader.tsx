@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import { BeatIcon } from './BeatIcon';
 import { Beats } from './Beats';
 import { type CardAnchor } from './CardSheet';
 import { HeaderField } from './HeaderField';
@@ -69,7 +69,7 @@ function Header({ title, onBack, live, controls }: Props) {
           accessibilityLabel="Back"
           accessibilityHint="The workout keeps running"
         >
-          <Ionicons name="chevron-back" size={iconSize.lg} color={colors.text} />
+          <BeatIcon name="back" size={iconSize.lg} color={colors.text} />
         </PressableScale>
         {/* A long routine name shrinks before it is cut short. */}
         <Text
@@ -89,7 +89,7 @@ function Header({ title, onBack, live, controls }: Props) {
               onPress={controls.onTimer}
               accessibilityLabel={controls.restsOff ? 'Timer, rest timers are off' : 'Start a timer'}
             >
-              <Ionicons name="timer-outline" size={iconSize.lg} color={controls.restsOff ? colors.textSecondary : colors.text} />
+              <BeatIcon name="timer" size={iconSize.lg} color={controls.restsOff ? colors.textSecondary : colors.text} />
               {controls.restsOff && <View style={styles.slash} pointerEvents="none" />}
             </PressableScale>
             <PressableScale
@@ -97,7 +97,7 @@ function Header({ title, onBack, live, controls }: Props) {
               onPress={e => controls.onMenu({ x: e.nativeEvent.pageX, y: e.nativeEvent.pageY })}
               accessibilityLabel="More workout options"
             >
-              <Ionicons name="ellipsis-horizontal" size={iconSize.lg} color={colors.text} />
+              <BeatIcon name="dots" size={iconSize.lg} color={colors.text} />
             </PressableScale>
             <SheetHeaderButton label="Finish" onPress={controls.onFinish} />
           </>
@@ -141,7 +141,7 @@ function Header({ title, onBack, live, controls }: Props) {
                 accessibilityLabel={controls.gym.name ? `Gym: ${controls.gym.name}. Change it.` : 'No gym chosen. Choose one.'}
               >
                 <Text style={[styles.fact, styles.gymName]} numberOfLines={1}>{controls.gym.name ?? 'Choose a gym'}</Text>
-                <Ionicons name="chevron-down" size={iconSize.xs} color={colors.text} />
+                <BeatIcon name="down" size={iconSize.xs} color={colors.text} />
               </HoverTouchable>
             )}
           </View>

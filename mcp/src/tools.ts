@@ -719,6 +719,8 @@ export interface SerializedCategory {
   /** A few of them, so what belongs here can be judged from more than the name. */
   examples?: string[];
   emoji?: string;
+  /** One of the app's own icons, where it has one in place of an emoji. */
+  icon?: string;
   /** The color of its heading on Today. */
   color: SectionColor;
   /** The days (0 = Sunday) and hours its tasks show, where it has a schedule. */
@@ -744,6 +746,7 @@ export function listCategories(replica: Replica): SerializedCategory[] {
       openTasks: mine.length,
       ...(examples.length > 0 ? { examples } : {}),
       ...(c.emoji ? { emoji: c.emoji } : {}),
+      ...(c.icon ? { icon: c.icon } : {}),
       color: categoryColorOf(c),
       ...(c.scheduleDays ? { schedule: { days: c.scheduleDays, start: c.scheduleStart, end: c.scheduleEnd } } : {}),
       ...(c.hideOnVacation ? { hideOnVacation: true as const } : {}),

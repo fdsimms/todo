@@ -4,8 +4,8 @@ import { Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View, type Ge
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ScrollEdgeFade } from './ScrollEdgeFade';
 import { SearchField } from './SearchField';
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { useAskClaudeReady } from '../hooks/useAskClaudeReady';
+import { BeatIcon } from './BeatIcon';
 import { NamedIcon } from './CoinIcon';
 import { useColors } from '../theme/ThemeContext';
 import { animation, font, fontWeight, interaction, radius, spacing } from '../theme';
@@ -286,6 +286,7 @@ export function MenuPanel({ variant, onScreen, activeTab, onNavigate, onOpenSett
               name={icon}
               size={compact ? COMPACT_ICON : 20}
               color={isActive ? colors.accent : colors.textSecondary}
+              solid={isActive}
             />
           </View>
           <View style={styles.itemBody}>
@@ -406,7 +407,7 @@ export function MenuPanel({ variant, onScreen, activeTab, onNavigate, onOpenSett
             accessibilityLabel={`${area.label} is off. Turn it on in Feature areas settings`}
           >
             <View style={iconWrapStyle(compact, false, colors)}>
-              <Ionicons name="eye-off-outline" size={compact ? COMPACT_ICON : 18} color={colors.textSecondary} />
+              <BeatIcon name="eyeOff" size={compact ? COMPACT_ICON : 18} color={colors.textSecondary} />
             </View>
             <View style={styles.itemBody}>
               <Text style={[styles.itemLabel, { color: colors.text }]}>{area.label} is off</Text>
@@ -427,7 +428,7 @@ export function MenuPanel({ variant, onScreen, activeTab, onNavigate, onOpenSett
                 accessibilityLabel={`${result.entry.label}, in ${result.groupTitle} settings`}
               >
                 <View style={iconWrapStyle(compact, false, colors)}>
-                  <Ionicons name="settings-outline" size={compact ? COMPACT_ICON : 18} color={colors.textSecondary} />
+                  <BeatIcon name="settings" size={compact ? COMPACT_ICON : 18} color={colors.textSecondary} />
                 </View>
                 <View style={styles.itemBody}>
                   <Text style={[styles.itemLabel, { color: colors.text }]}>{result.entry.label}</Text>
@@ -455,7 +456,7 @@ export function MenuPanel({ variant, onScreen, activeTab, onNavigate, onOpenSett
             accessibilityLabel={`Search everything for ${query.trim()}`}
           >
             <View style={iconWrapStyle(compact, false, colors)}>
-              <Ionicons name="search" size={compact ? COMPACT_ICON : 18} color={colors.accent} />
+              <BeatIcon name="search" size={compact ? COMPACT_ICON : 18} color={colors.accent} />
             </View>
             <View style={styles.itemBody}>
               <Text style={[styles.itemLabel, { color: colors.accent }]} numberOfLines={2}>
@@ -487,7 +488,7 @@ export function MenuPanel({ variant, onScreen, activeTab, onNavigate, onOpenSett
               accessibilityLabel="Ask Claude"
             >
               <View style={iconWrapStyle(compact, false, colors)}>
-                <Ionicons name="sparkles" size={compact ? COMPACT_ICON : 20} color={colors.purple} />
+                <BeatIcon name="sparkles" size={compact ? COMPACT_ICON : 20} color={colors.purple} solid />
               </View>
               <Text style={[styles.itemLabel, { color: colors.text }]}>Ask Claude</Text>
             </TouchableOpacity>
@@ -503,7 +504,7 @@ export function MenuPanel({ variant, onScreen, activeTab, onNavigate, onOpenSett
               accessibilityLabel="Settings"
             >
               <View style={iconWrapStyle(compact, false, colors)}>
-                <Ionicons name="settings-outline" size={compact ? COMPACT_ICON : 20} color={colors.textSecondary} />
+                <BeatIcon name="settings" size={compact ? COMPACT_ICON : 20} color={colors.textSecondary} />
               </View>
               <Text style={[styles.itemLabel, { color: colors.text }]}>Settings</Text>
             </TouchableOpacity>
@@ -518,7 +519,7 @@ export function MenuPanel({ variant, onScreen, activeTab, onNavigate, onOpenSett
                   accessibilityRole="button"
                   accessibilityLabel="Collapse sidebar"
                 >
-                  <Ionicons name="chevron-back" size={COMPACT_ICON} color={colors.textSecondary} />
+                  <BeatIcon name="back" size={COMPACT_ICON} color={colors.textSecondary} />
                 </HoverTouchable>
               </PointerView>
             )}
@@ -557,10 +558,11 @@ function ResultRow({
       accessibilityLabel={result.hubLabel ? `${result.label}, in ${result.hubLabel}` : result.label}
     >
       <View style={iconWrapStyle(compact, active, colors)}>
-        <Ionicons
-          name="arrow-forward"
+        <NamedIcon
+          name={result.icon}
           size={compact ? COMPACT_ICON : 18}
           color={active ? colors.accent : colors.textSecondary}
+          solid={active}
         />
       </View>
       <View style={styles.itemBody}>
@@ -614,6 +616,7 @@ function MenuChip({
         name={destination.icon}
         size={size === 'recent' ? 13 : 12}
         color={active ? colors.accent : colors.textSecondary}
+        solid={active}
       />
       <Text
         style={[
@@ -678,6 +681,7 @@ function HubRow({
             name={hub.icon}
             size={compact ? COMPACT_ICON : 20}
             color={active ? colors.accent : colors.textSecondary}
+            solid={active}
           />
         </View>
       </TouchableOpacity>

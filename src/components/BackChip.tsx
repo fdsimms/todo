@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { Text, StyleSheet } from 'react-native';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import { BeatIcon } from './BeatIcon';
 import { useColors } from '../theme/ThemeContext';
 import { font, fontWeight, spacing, type Colors } from '../theme';
 import { PressableScale } from './PressableScale';
@@ -26,7 +26,7 @@ export function BackChip({ tab, onPress }: { tab: string; onPress?: () => void }
       accessibilityRole="button"
       accessibilityLabel={`Back to ${label}`}
     >
-      <Ionicons name="chevron-back" size={font.sm + 2} color={colors.accent} />
+      <BeatIcon name="back" size={font.sm + 2} color={colors.accent} />
       <Text style={styles.label} numberOfLines={1}>{label}</Text>
     </PressableScale>
   );

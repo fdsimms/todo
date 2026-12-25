@@ -165,8 +165,8 @@ struct KitchenWidgetEntryView: View {
         let shown = Array(lines.prefix(perColumn * columns))
         let header = WidgetHeaderView(
             palette: palette,
-            symbolName: entry.configuration.mode == .useUp ? "clock.badge.exclamationmark" : "fork.knife",
-            symbolColor: entry.configuration.mode == .useUp ? palette.orangeText : palette.green,
+            icon: entry.configuration.mode == .useUp ? BeatIcon.clock : BeatIcon.mealPlan,
+            iconColor: entry.configuration.mode == .useUp ? palette.orangeText : palette.green,
             title: title,
             countLabel: nil,
             actionURL: nil,

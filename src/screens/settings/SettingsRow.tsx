@@ -4,8 +4,7 @@ import {
 } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { TargetIcon, TARGET_ICON } from '../../components/TargetIcon';
-import { CoinIcon } from '../../components/CoinIcon';
-import { COIN_ICON } from '../../constants/coinIcon';
+import { NamedIcon } from '../../components/CoinIcon';
 import { useColors } from '../../theme/ThemeContext';
 import { interaction, spacing } from '../../theme';
 import { useSettingsStore } from '../../store/useSettingsStore';
@@ -128,19 +127,12 @@ export function SettingsRow({
 
   const body = (
     <>
-      {icon === undefined ? null : icon === TARGET_ICON || icon === COIN_ICON ? (
+      {icon !== undefined && (
         <View style={children != null ? { marginTop: spacing.xxs } : undefined}>
-          {icon === COIN_ICON
-            ? <CoinIcon size={18} color={iconColor ?? colors.textSecondary} />
-            : <TargetIcon size={18} color={iconColor ?? colors.textSecondary} />}
+          {icon === TARGET_ICON
+            ? <TargetIcon size={18} color={iconColor ?? colors.textSecondary} />
+            : <NamedIcon name={icon} size={18} color={iconColor ?? colors.textSecondary} />}
         </View>
-      ) : (
-        <Ionicons
-          name={icon as never}
-          size={18}
-          color={iconColor ?? colors.textSecondary}
-          style={children != null ? { marginTop: spacing.xxs } : undefined}
-        />
       )}
       <View style={styles.rowContent}>
         {badge ? (

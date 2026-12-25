@@ -11,14 +11,13 @@ import {
 import { SheetModal } from './SheetModal';
 import { SafeBlurView } from './SafeBlurView';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { CategoryName } from './CategoryMark';
 import { useColors, useTheme } from '../theme/ThemeContext';
 import { spacing, radius, font, fontWeight, border, animation, interaction, type Colors } from '../theme';
 import { haptics } from '../utils/haptics';
 import { animateLayout } from '../utils/layoutAnimation';
-import { categoryLabel } from '../utils/categoryLabel';
 import { formatOffsetWithAnchor } from '../utils/templateUtils';
 import { useTaskStore } from '../store/useTaskStore';
-import { useCategoryStore } from '../store/useCategoryStore';
 import { useTemplateStore } from '../store/useTemplateStore';
 import { useShallow } from 'zustand/react/shallow';
 import type { Priority, TemplateAnchor, TemplateItem } from '../types';
@@ -76,7 +75,6 @@ export function TemplateItemQuickAdd({ visible, templateId, templateName, onClos
   const { isDark, shadows } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const allCategories = useTaskStore(useShallow(s => s.allCategories()));
-  const categories = useCategoryStore(useShallow(s => s.categories));
   const addItem = useTemplateStore(s => s.addItem);
   const inputRef = useRef<TextInput>(null);
 
@@ -334,7 +332,7 @@ export function TemplateItemQuickAdd({ visible, templateId, templateName, onClos
                 onPress={() => togglePanel('category')}
                 activeOpacity={interaction.activeOpacity}
                 accessibilityRole="button"
-                accessibilityLabel={category !== null ? `Category: ${categoryLabel(category, categories)}` : 'Set category'}
+                accessibilityLabel={category !== null ? `Category: ${category}` : 'Set category'}
               >
                 <Ionicons
                   name="folder-outline"
@@ -343,7 +341,7 @@ export function TemplateItemQuickAdd({ visible, templateId, templateName, onClos
                 />
                 {category !== null && (
                   <Text style={[styles.toolChipText, styles.toolChipTextSet, styles.toolChipTextTruncate]} numberOfLines={1}>
-                    {categoryLabel(category, categories)}
+                    <CategoryName name={category} />
                   </Text>
                 )}
               </HoverTouchable>
@@ -447,7 +445,7 @@ export function TemplateItemQuickAdd({ visible, templateId, templateName, onClos
                     activeOpacity={interaction.activeOpacity}
                   >
                     <Text style={[styles.presetChipText, category === cat && styles.presetChipTextActive]}>
-                      {categoryLabel(cat, categories)}
+                      <CategoryName name={cat} />
                     </Text>
                   </HoverTouchable>
                 ))}

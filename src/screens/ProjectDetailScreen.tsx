@@ -28,6 +28,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import { navigateToTab } from '../navigation/navigationRef';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { BeatIcon } from '../components/BeatIcon';
 import { useShallow } from 'zustand/react/shallow';
 import { useAnswerFirstCompletion } from '../hooks/useAnswerFirstCompletion';
 import { DeliverablePromptQueue } from '../components/DeliverablePromptQueue';
@@ -173,11 +174,11 @@ function projectListItemKey(item: ProjectListItem): string {
 // category header this screen doesn't have.
 // Bottom-up: "New task" ends up closest to the button.
 const ADD_MENU_ITEMS: FabMenuItem[] = [
-  { key: 'existing', label: 'Add existing task', icon: 'albums-outline' },
-  { key: 'replies', label: 'Track replies', icon: 'people-outline' },
-  { key: 'stack', label: 'New section', icon: 'layers' },
-  { key: 'template', label: 'Template', icon: 'copy' },
-  { key: 'new', label: 'New task', icon: 'checkbox' },
+  { key: 'existing', label: 'Add existing task', icon: 'cards' },
+  { key: 'replies', label: 'Track replies', icon: 'people' },
+  { key: 'stack', label: 'New section', icon: 'stacks' },
+  { key: 'template', label: 'Template', icon: 'templates' },
+  { key: 'new', label: 'New task', icon: 'today' },
 ];
 
 // The add button, naming what a release right now would do — same wrapper
@@ -1936,7 +1937,7 @@ function ProjectDetailContent() {
                   accessibilityLabel="Share task names"
                   accessibilityHint="Long press to copy instead"
                 >
-                  <Ionicons name={copied ? 'checkmark' : 'share-outline'} size={20} color={onField.text} />
+                  <BeatIcon name={copied ? 'check' : 'share'} size={20} color={onField.text} />
                 </HoverTouchable>
               )}
               {!!anthropicApiKey && (
@@ -1947,7 +1948,7 @@ function ProjectDetailContent() {
                   accessibilityRole="button"
                   accessibilityLabel="Suggest tasks with AI"
                 >
-                  <Ionicons name="sparkles-outline" size={20} color={onField.text} />
+                  <BeatIcon name="sparkles" size={20} color={onField.text} />
                 </HoverTouchable>
               )}
               <HoverTouchable activeOpacity={interaction.activeOpacity} hitSlop={12}
@@ -1957,7 +1958,7 @@ function ProjectDetailContent() {
               >
                 {/* A pencil, not "…": it opens the editor straight away, and
                     three dots promise a menu of choices first. */}
-                <Ionicons name="create-outline" size={20} color={onField.text} />
+                <BeatIcon name="pencil" size={20} color={onField.text} />
               </HoverTouchable>
               {!!project && (
                 <HoverTouchable
@@ -1970,7 +1971,7 @@ function ProjectDetailContent() {
                   accessibilityRole="button"
                   accessibilityLabel="Project options"
                 >
-                  <Ionicons name="ellipsis-horizontal" size={20} color={onField.text} />
+                  <BeatIcon name="dots" size={20} color={onField.text} />
                 </HoverTouchable>
               )}
             </View>

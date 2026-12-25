@@ -382,23 +382,23 @@ struct TodoTodayWidgetEntryView: View {
         let config = entry.configuration
         var links: [WidgetHeaderShortcut] = []
         if config.showGroceriesShortcut {
-            links.append(WidgetHeaderShortcut(symbolName: "cart.fill", label: "Groceries", destination: groceriesURL))
+            links.append(WidgetHeaderShortcut(icon: BeatIcon.cart, label: "Groceries", destination: groceriesURL))
         }
         if config.showMealPlanShortcut {
-            links.append(WidgetHeaderShortcut(symbolName: "fork.knife", label: "Meal plan", destination: mealPlanURL))
+            links.append(WidgetHeaderShortcut(icon: BeatIcon.mealPlan, label: "Meal plan", destination: mealPlanURL))
         }
         if config.showMoodShortcut {
-            links.append(WidgetHeaderShortcut(symbolName: "face.smiling", label: "Mood", destination: logMoodURL))
+            links.append(WidgetHeaderShortcut(icon: BeatIcon.mood, label: "Mood", destination: logMoodURL))
         }
         if config.showFoodLogShortcut {
-            links.append(WidgetHeaderShortcut(symbolName: "fork.knife.circle", label: "Food log", destination: addFoodURL))
+            links.append(WidgetHeaderShortcut(icon: BeatIcon.foodLog, label: "Food log", destination: addFoodURL))
         }
         if config.showAddEventShortcut {
             // Opens QuickEventSheet — a separate glyph from the "+" add
             // button, since that one adds a *task* and this adds a calendar
             // event (see AddTaskFab's own "Event" row, its own entry beside
             // "Task" rather than a variant of it).
-            links.append(WidgetHeaderShortcut(symbolName: "calendar.badge.plus", label: "Add event", destination: addEventURL))
+            links.append(WidgetHeaderShortcut(icon: BeatIcon.calendarAdd, label: "Add event", destination: addEventURL))
         }
         return links
     }
@@ -406,8 +406,8 @@ struct TodoTodayWidgetEntryView: View {
     private var header: WidgetHeaderView {
         WidgetHeaderView(
             palette: WidgetPalette.forScheme(colorScheme),
-            symbolName: entry.configuration.pinnedOnly ? "pin.fill" : "sun.max.fill",
-            symbolColor: WidgetPalette.forScheme(colorScheme).orangeText,
+            icon: entry.configuration.pinnedOnly ? BeatIcon.pin : BeatIcon.sun,
+            iconColor: WidgetPalette.forScheme(colorScheme).orangeText,
             title: entry.configuration.categoryFilter ?? (entry.configuration.pinnedOnly ? "Pinned" : "Today"),
             // A small widget's header holds a glyph, a title and the add
             // button in 158pt. The count is what gives way: it is the one piece

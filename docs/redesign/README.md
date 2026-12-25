@@ -117,6 +117,12 @@ The header went next. With color in the sections, a whole field of gold above th
 so in Light it is now gray (`#DDD7E3`) with a gold line under the title. A paler gold, the dark themes' plum
 header and a shorter gold one were mocked beside it. The dark themes kept theirs.
 
+The icons came after the header. The Ionicons outlines were thinner and finer than everything around them, so the
+places you navigate by (tabs, menu, headers, the add button, widget tiles) got a set drawn from the app icon:
+the same thick round line and the same dots. A two-tone set and a plain solid one were mocked beside it. A
+category can use one in place of its emoji, in its heading's own color; nobody's emoji changed. Widget tiles
+took their area's section color at the same time. The small icons inside rows and editors are still Ionicons.
+
 ## Switching later
 
 A's colors are in `src/theme/index.ts` and its shapes are in the shared components (`ScreenHeader`,

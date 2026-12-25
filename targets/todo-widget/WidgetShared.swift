@@ -105,10 +105,103 @@ struct AddButtonShape: Shape {
     }
 }
 
-/// One entry in a header's `shortcutLinks`: a plain SF Symbol, no background,
+/// One of the app's own icons, drawn from the outlines in `BeatIcons.swift`, which
+/// `scripts/beat-icons/build.py` writes for every icon named here as `BeatIcon.<name>`.
+/// Name a new one that way and rerun the script, or it isn't in the file.
+///
+/// An icon fills less of its square than an SF Symbol does of its point size, so
+/// it takes a frame about a third larger than the font size it stands in for.
+struct BeatIconShape: Shape {
+    let icon: BeatIcon
+    var solid: Bool = false
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        guard let outline = solid ? beatIconSolids[icon] : beatIconOutlines[icon] else { return path }
+        let words = outline.split(separator: " ")
+        let side = min(rect.width, rect.height)
+        let scale = side / 2400
+        let left = rect.midX - side / 2
+        let top = rect.midY - side / 2
+        var next = 0
+
+        func point() -> CGPoint {
+            guard next + 1 < words.count else { return CGPoint(x: left, y: top) }
+            let x = CGFloat(Double(words[next]) ?? 0)
+            let y = CGFloat(Double(words[next + 1]) ?? 0)
+            next += 2
+            return CGPoint(x: left + x * scale, y: top + y * scale)
+        }
+
+        while next < words.count {
+            let command = String(words[next])
+            next += 1
+            switch command {
+            case "M":
+                path.move(to: point())
+            case "L":
+                path.addLine(to: point())
+            case "Q":
+                let control = point()
+                path.addQuadCurve(to: point(), control: control)
+            case "C":
+                let first = point()
+                let second = point()
+                path.addCurve(to: point(), control1: first, control2: second)
+            default:
+                path.closeSubpath()
+            }
+        }
+        return path
+    }
+}
+
+/// The app's section colors (`colors.sections`): a pale ground, and what is drawn
+/// on it. Mirrors LIGHT_SECTIONS and DARK_SECTIONS in src/theme/index.ts, which
+/// `widgetPalette.test.ts` checks.
+struct WidgetSectionTones {
+    let tint: Color
+    let ink: Color
+}
+
+enum WidgetSectionColor {
+    case gold, teal, blue, coral, green, rose, purple, gray
+
+    func tones(for scheme: ColorScheme) -> WidgetSectionTones {
+        scheme == .dark ? dark : light
+    }
+
+    private var light: WidgetSectionTones {
+        switch self {
+        case .gold: return WidgetSectionTones(tint: Color(hex: "FFEBC4"), ink: Color(hex: "6A4300"))
+        case .teal: return WidgetSectionTones(tint: Color(hex: "CDEFEA"), ink: Color(hex: "07504B"))
+        case .blue: return WidgetSectionTones(tint: Color(hex: "DBE5FF"), ink: Color(hex: "1B3C90"))
+        case .coral: return WidgetSectionTones(tint: Color(hex: "FFE0D5"), ink: Color(hex: "85290F"))
+        case .green: return WidgetSectionTones(tint: Color(hex: "DCF2D1"), ink: Color(hex: "1F5216"))
+        case .rose: return WidgetSectionTones(tint: Color(hex: "FFDCE9"), ink: Color(hex: "861B4B"))
+        case .purple: return WidgetSectionTones(tint: Color(hex: "E9E0FF"), ink: Color(hex: "4A2A8C"))
+        case .gray: return WidgetSectionTones(tint: Color(hex: "E1DCE6"), ink: Color(hex: "17131C"))
+        }
+    }
+
+    private var dark: WidgetSectionTones {
+        switch self {
+        case .gold: return WidgetSectionTones(tint: Color(hex: "3A2A08"), ink: Color(hex: "FFD07A"))
+        case .teal: return WidgetSectionTones(tint: Color(hex: "0B332F"), ink: Color(hex: "8FE3DA"))
+        case .blue: return WidgetSectionTones(tint: Color(hex: "1A2A5C"), ink: Color(hex: "B6CAFF"))
+        case .coral: return WidgetSectionTones(tint: Color(hex: "4A2012"), ink: Color(hex: "FFC1AA"))
+        case .green: return WidgetSectionTones(tint: Color(hex: "1B3A12"), ink: Color(hex: "B2E59C"))
+        case .rose: return WidgetSectionTones(tint: Color(hex: "42142A"), ink: Color(hex: "FFB4D0"))
+        case .purple: return WidgetSectionTones(tint: Color(hex: "2E2058"), ink: Color(hex: "CDB8FF"))
+        case .gray: return WidgetSectionTones(tint: Color(hex: "322C3A"), ink: Color(hex: "F7F3EE"))
+        }
+    }
+}
+
+/// One entry in a header's `shortcutLinks`: a plain icon, no background,
 /// jumping straight to another part of the app.
 struct WidgetHeaderShortcut {
-    let symbolName: String
+    let icon: BeatIcon
     let label: String
     let destination: URL
 }
@@ -117,8 +210,8 @@ struct WidgetHeaderShortcut {
 /// shortcut links, and an optional round button on the trailing edge.
 struct WidgetHeaderView: View {
     let palette: WidgetPalette
-    let symbolName: String
-    let symbolColor: Color
+    let icon: BeatIcon
+    let iconColor: Color
     let title: String
     let countLabel: String?
     /// Icon-only buttons to other screens, shown before the add button.
@@ -132,8 +225,8 @@ struct WidgetHeaderView: View {
 
     init(
         palette: WidgetPalette,
-        symbolName: String,
-        symbolColor: Color,
+        icon: BeatIcon,
+        iconColor: Color,
         title: String,
         countLabel: String?,
         shortcutLinks: [WidgetHeaderShortcut] = [],
@@ -141,8 +234,8 @@ struct WidgetHeaderView: View {
         actionLabel: String
     ) {
         self.palette = palette
-        self.symbolName = symbolName
-        self.symbolColor = symbolColor
+        self.icon = icon
+        self.iconColor = iconColor
         self.title = title
         self.countLabel = countLabel
         self.shortcutLinks = shortcutLinks
@@ -152,9 +245,11 @@ struct WidgetHeaderView: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            Image(systemName: symbolName)
-                .foregroundColor(symbolColor)
-                .font(.system(size: 12))
+            // Hidden from VoiceOver: the title beside it says the same thing.
+            BeatIconShape(icon: icon, solid: true)
+                .fill(iconColor)
+                .frame(width: 16, height: 16)
+                .accessibilityHidden(true)
             // layoutPriority for the same reason the task rows have it: the
             // title names the widget, and the count and the buttons beside it
             // are short and fixed. Without it a small family's 158pt row let
@@ -185,9 +280,9 @@ struct WidgetHeaderView: View {
             // matches it.
             ForEach(shortcutLinks, id: \.label) { shortcut in
                 Link(destination: shortcut.destination) {
-                    Image(systemName: shortcut.symbolName)
-                        .font(.system(size: 13))
-                        .foregroundColor(palette.textSecondary)
+                    BeatIconShape(icon: shortcut.icon)
+                        .fill(palette.textSecondary)
+                        .frame(width: 18, height: 18)
                         .frame(width: WidgetLayout.headerHeight, height: WidgetLayout.headerHeight)
                         .contentShape(Rectangle())
                 }

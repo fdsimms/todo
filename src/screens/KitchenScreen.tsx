@@ -569,14 +569,14 @@ export function KitchenScreen() {
     // hub pills — a deep link (a use-up task's own link) can still land
     // here, so the menu has to answer for the mode itself.
     ...(receiptRoute !== 'unavailable' && !featureHidden('receiptImport', simpleMode)
-      ? [{ key: 'receipt', label: 'Scan a receipt', icon: 'receipt-outline' } as const]
+      ? [{ key: 'receipt', label: 'Scan a receipt', icon: 'receipt' } as const]
       : []),
     ...(featureHidden('barcodeScanning', simpleMode) ? [] : [
-      { key: 'scan', label: 'Scan a barcode', icon: 'barcode-outline' } as const,
+      { key: 'scan', label: 'Scan a barcode', icon: 'scan' } as const,
       // Not an add: this one only reads. Beside the scanner it shares a camera with.
-      { key: 'lookup', label: 'Look up a barcode', icon: 'search-outline' } as const,
+      { key: 'lookup', label: 'Look up a barcode', icon: 'search' } as const,
     ]),
-    { key: 'item', label: 'Add an item', icon: 'add-circle-outline' },
+    { key: 'item', label: 'Add an item', icon: 'addCircle' },
   ], [receiptRoute, simpleMode]);
 
   const handleAddMenuSelect = (key: string) => {
@@ -1155,7 +1155,7 @@ export function KitchenScreen() {
           // itself rather than the button hiding, so the answer to "is there
           // anything to check" is given where it was asked.
           {
-            icon: 'albums-outline' as const,
+            icon: 'cards' as const,
             onPress: () => setReviewOpen(true),
             accessibilityLabel: 'Go through the pantry one thing at a time',
           },

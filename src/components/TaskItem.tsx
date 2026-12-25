@@ -36,6 +36,7 @@ import Reanimated, {
   runOnJS,
 } from 'react-native-reanimated';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { CategoryName } from './CategoryMark';
 import { format } from 'date-fns/format';
 import { describePlaceReminder } from '../utils/placeReminders';
 import { savedPlaceName, readSavedPlaces } from '../utils/savedPlaces';
@@ -652,7 +653,6 @@ const TaskItemRow = React.memo(function TaskItem({
   // The keyboard's row cursor is on this task. Asked as a selector, so a key moving it re-renders the
   // row it left and the row it lands on and no other. A pinned copy never shows it: it is the same task.
   const cursorOn = useRowCursorStore(s => !duplicateRow && s.cursorId === task.id);
-  const categoryEmoji = useCategoryStore(s => task.category ? s.getCategoryByName(task.category)?.emoji ?? null : null);
   const projectTitle = useProjectStore(s => task.projectId ? s.getProjectById(task.projectId)?.title ?? null : null);
   const groupTitle = useTaskGroupStore(s => task.groupId ? s.getGroupById(task.groupId)?.title ?? null : null);
   // The set's other dates still to come (see Task.seriesId), preformatted so
@@ -3965,13 +3965,13 @@ const TaskItemRow = React.memo(function TaskItem({
             accessibilityLabel={`Open category ${task.category}`}
           >
             <Text style={styles.categoryLabel} numberOfLines={1}>
-              {categoryEmoji ? `${categoryEmoji} ${task.category}` : task.category}
+              <CategoryName name={task.category} />
             </Text>
           </PressableScale>
         ) : (
           <View style={styles.metaChip}>
             <Text style={styles.categoryLabel} numberOfLines={1}>
-              {categoryEmoji ? `${categoryEmoji} ${task.category}` : task.category}
+              <CategoryName name={task.category} />
             </Text>
           </View>
         )

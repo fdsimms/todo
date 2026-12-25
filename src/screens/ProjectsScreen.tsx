@@ -675,7 +675,7 @@ function ProjectsList() {
           ...(selectionMode
             ? []
             : [{
-                icon: 'ellipsis-horizontal' as const,
+                icon: 'dots' as const,
                 onPress: (e: GestureResponderEvent) => {
                   setOptionsMenuAnchor({ x: e.nativeEvent.pageX, y: e.nativeEvent.pageY });
                   setOptionsMenuVisible(true);

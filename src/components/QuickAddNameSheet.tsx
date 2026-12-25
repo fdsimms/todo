@@ -13,15 +13,17 @@ import {
 import { SheetModal } from './SheetModal';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { SafeBlurView } from './SafeBlurView';
-import { EmojiPickerSheet } from './EmojiPickerSheet';
+import { CategoryMark } from './CategoryMark';
+import { CategoryMarkSheet } from './CategoryMarkSheet';
 import { SheetScrim } from './SheetScrim';
 import { useColors, useTheme } from '../theme/ThemeContext';
-import { spacing, radius, font, fontWeight, animation, interaction, type Colors, textScale } from '../theme';
+import { spacing, radius, font, fontWeight, animation, interaction, type Colors } from '../theme';
 import { haptics } from '../utils/haptics';
 import { TextField } from './TextField';
 import { overlayCard } from '../utils/frameWidth';
 import { HoverTouchable } from './HoverTouchable';
 import { landingDuration } from '../utils/linkLanding';
+import { NO_MARK, categoryMarkLabel, type CategoryMarkValue } from '../utils/categoryIcons';
 
 interface Props {
   visible: boolean;
@@ -33,14 +35,14 @@ interface Props {
    * nothing about which of these five sheets it landed in.
    */
   noun: string;
-  /** Adds a small emoji button ahead of the name — for things that carry one. */
-  withEmoji?: boolean;
+  /** Adds a small button ahead of the name for an emoji or an icon: a category. */
+  withMark?: boolean;
   /** Label for the secondary "open the full editor" button; omit to hide it. */
   moreLabel?: string;
   autoCapitalize?: 'none' | 'words';
-  /** The trimmed name, plus the trimmed emoji when `withEmoji` is set. */
-  onSubmit: (name: string, emoji: string | null) => void;
-  onOpenFull?: (name: string, emoji: string | null) => void;
+  /** The trimmed name, plus the emoji or icon picked when `withMark` is set. */
+  onSubmit: (name: string, mark: CategoryMarkValue) => void;
+  onOpenFull?: (name: string, mark: CategoryMarkValue) => void;
   onClose: () => void;
 }
 
@@ -49,10 +51,10 @@ interface Props {
  * (categories, tags, templates). Same centered card, entrance spring and
  * keyboard behaviour as QuickAddModal/QuickAddProjectModal — those two carry
  * enough per-type fields to be worth their own components, while everything
- * that's just "a name, maybe an emoji" shares this one.
+ * that's just "a name, maybe an emoji or icon" shares this one.
  */
 export function QuickAddNameSheet({
-  visible, placeholder, noun, withEmoji, moreLabel, autoCapitalize = 'words',
+  visible, placeholder, noun, withMark, moreLabel, autoCapitalize = 'words',
   onSubmit, onOpenFull, onClose,
 }: Props) {
   const colors = useColors();
@@ -70,8 +72,8 @@ export function QuickAddNameSheet({
 
   const [name, setName] = useState('');
   const once = useSubmitOnce(visible);
-  const [emoji, setEmoji] = useState('');
-  const [emojiPickerOpen, setEmojiPickerOpen] = useState(false);
+  const [mark, setMark] = useState<CategoryMarkValue>(NO_MARK);
+  const [markPickerOpen, setMarkPickerOpen] = useState(false);
 
   useEffect(() => {
     const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
@@ -93,8 +95,8 @@ export function QuickAddNameSheet({
   useEffect(() => {
     if (!visible) return;
     setName('');
-    setEmoji('');
-    setEmojiPickerOpen(false);
+    setMark(NO_MARK);
+    setMarkPickerOpen(false);
     scaleAnim.setValue(0.95);
     translateYAnim.setValue(16);
     sheetOpacity.setValue(0);
@@ -127,22 +129,21 @@ export function QuickAddNameSheet({
   };
 
   const trimmedName = name.trim();
-  const trimmedEmoji = withEmoji ? emoji.trim() || null : null;
 
   const handleAdd = () => {
     // Return on an empty name used to do nothing at all.
     if (!trimmedName) { haptics.error(); return; }
     if (!once.claim()) return;
     haptics.success();
-    onSubmit(trimmedName, trimmedEmoji);
+    onSubmit(trimmedName, mark);
     dismiss();
   };
 
   const handleOpenFull = () => {
     if (!onOpenFull || !once.claim()) return;
     haptics.tap();
-    const captured = { name: trimmedName, emoji: trimmedEmoji };
-    dismiss(() => onOpenFull(captured.name, captured.emoji));
+    const captured = { name: trimmedName, mark };
+    dismiss(() => onOpenFull(captured.name, captured.mark));
   };
 
   return (
@@ -164,20 +165,23 @@ export function QuickAddNameSheet({
           ]}
         >
           <View style={styles.row}>
-            {withEmoji && (
+            {withMark && (
               <TouchableOpacity
-                style={styles.emojiWell}
-                onPress={() => { haptics.tap(); Keyboard.dismiss(); setEmojiPickerOpen(true); }}
+                style={styles.markWell}
+                onPress={() => { haptics.tap(); Keyboard.dismiss(); setMarkPickerOpen(true); }}
                 activeOpacity={interaction.activeOpacity}
                 accessibilityRole="button"
-                accessibilityLabel={emoji ? `Emoji, ${emoji}` : 'Emoji, none set'}
-                accessibilityHint="Opens the emoji picker"
+                accessibilityLabel={categoryMarkLabel(mark)}
+                accessibilityHint="Opens the emoji and icon picker"
               >
-                {emoji ? (
-                  <Text maxFontSizeMultiplier={textScale.badge} style={styles.emojiGlyph}>{emoji}</Text>
-                ) : (
-                  <Ionicons name="happy-outline" size={18} color={colors.textTertiary} />
-                )}
+                <CategoryMark
+                  emoji={mark.emoji}
+                  icon={mark.icon}
+                  size={mark.icon ? 22 : 18}
+                  color={mark.icon ? colors.text : colors.textTertiary}
+                  emojiStyle={styles.emojiGlyph}
+                  empty="happy-outline"
+                />
               </TouchableOpacity>
             )}
             <TextField
@@ -218,14 +222,13 @@ export function QuickAddNameSheet({
         </Animated.View>
       </View>
 
-      {withEmoji && (
-        <EmojiPickerSheet
-          visible={emojiPickerOpen}
-          value={emoji || null}
-          title="Emoji"
+      {withMark && (
+        <CategoryMarkSheet
+          visible={markPickerOpen}
+          value={mark}
           suggestFor={name}
-          onSelect={picked => setEmoji(picked ?? '')}
-          onClose={() => { setEmojiPickerOpen(false); inputRef.current?.focus(); }}
+          onSelect={setMark}
+          onClose={() => { setMarkPickerOpen(false); inputRef.current?.focus(); }}
         />
       )}
     </SheetModal>
@@ -252,7 +255,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
   },
-  emojiWell: {
+  markWell: {
     width: 38, height: 38, borderRadius: radius.sm,
     backgroundColor: colors.bgTertiary,
     alignItems: 'center', justifyContent: 'center',

@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
 import { useRoute } from '@react-navigation/native';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { CategoryFactIcon } from '../components/CategoryMark';
 import { format } from 'date-fns/format';
 import { useTaskStore } from '../store/useTaskStore';
 import { resumeTasks } from '../utils/resumePrompt';
@@ -196,7 +197,7 @@ export function ArchivedScreen() {
         }
         actions={archivedTasks.length > 0 && !selectionMode ? [
           {
-            icon: 'checkmark-circle-outline',
+            icon: 'checkCircle',
             onPress: () => enterSelectionMode(),
             accessibilityLabel: 'Select tasks',
           },
@@ -380,7 +381,7 @@ const ArchivedRow = React.memo(function ArchivedRow({
           )}
           {categoryLabel && (
             <View style={styles.metaChip}>
-              <Ionicons name="folder-outline" size={iconSize.xs} color={colors.textSecondary} />
+              <CategoryFactIcon category={task.category} color={colors.textSecondary} />
               <Text style={styles.metaText} numberOfLines={1}>{categoryLabel}</Text>
             </View>
           )}

@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import { useFocusEffect, useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import { BeatIcon } from '../components/BeatIcon';
 import { useAnswerFirstCompletion } from '../hooks/useAnswerFirstCompletion';
 import { DeliverablePromptQueue } from '../components/DeliverablePromptQueue';
 import { useTaskStore } from '../store/useTaskStore';
@@ -263,7 +263,7 @@ export function StackDetailScreen() {
                 >
                   {/* A pencil, as on a project's page: it opens the editor
                       straight away, where tasks are added to the stack. */}
-                  <Ionicons name="create-outline" size={20} color={onField.text} />
+                  <BeatIcon name="pencil" size={20} color={onField.text} />
                 </HoverTouchable>
               )}
             </View>
