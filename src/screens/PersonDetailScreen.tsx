@@ -5,9 +5,9 @@ import { View, Text, TouchableOpacity, ScrollView, StyleSheet } from 'react-nati
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { BeatIcon } from '../components/BeatIcon';
 import { useShallow } from 'zustand/react/shallow';
 import { usePersonStore, displayNameOf } from '../store/usePersonStore';
-import { PinIcon } from '../components/PinIcon';
 import { useCalendarStore } from '../store/useCalendarStore';
 import { usePersonNoteStore } from '../store/usePersonNoteStore';
 import { format } from 'date-fns/format';
@@ -442,10 +442,11 @@ export function PersonDetailScreen() {
               accessibilityState={{ checked: person.pinned }}
               accessibilityLabel={`Pin ${name} to the top of the list`}
             >
-              <PinIcon
-                filled={person.pinned}
+              <BeatIcon
+                name="pin"
+                solid={person.pinned}
                 size={iconSize.md}
-                color={person.pinned ? onField.text : onField.text}
+                color={onField.text}
               />
             </TouchableOpacity>
             <HoverTouchable
@@ -455,7 +456,7 @@ export function PersonDetailScreen() {
               accessibilityRole="button"
               accessibilityLabel={`Edit ${name}`}
             >
-              <Ionicons name="ellipsis-horizontal" size={iconSize.md} color={onField.text} />
+              <BeatIcon name="dots" size={iconSize.md} color={onField.text} />
             </HoverTouchable>
           </View>
         }

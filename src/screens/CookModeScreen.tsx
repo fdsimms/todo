@@ -26,6 +26,7 @@ import { FactLines } from '../components/FactLines';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useKeepAwake } from 'expo-keep-awake';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { BeatIcon } from '../components/BeatIcon';
 import { useShallow } from 'zustand/react/shallow';
 import type { Recipe, RecipeOverride } from '../types';
 import { useGroceryStore } from '../store/useGroceryStore';
@@ -667,7 +668,7 @@ function CookModeBody({
                 accessibilityLabel="Text size"
                 accessibilityHint="Changes how big the step is drawn"
               >
-                <Ionicons name="text-outline" size={iconSize.md} color={onField.text} />
+                <BeatIcon name="textSize" size={iconSize.md} color={onField.text} />
               </HoverTouchable>
               {/* Only when it says something: at 1× the recipe is being read as
                   written, and a chip repeating that is chrome. When it isn't, this
@@ -699,7 +700,7 @@ function CookModeBody({
                   accessibilityLabel="Cancel this cook"
                   accessibilityHint="Stops the timer without logging a cook time and closes cook mode"
                 >
-                  <Ionicons name="trash-outline" size={iconSize.md} color={onField.text} />
+                  <BeatIcon name="trash" size={iconSize.md} color={onField.text} />
                 </HoverTouchable>
               )}
             </View>

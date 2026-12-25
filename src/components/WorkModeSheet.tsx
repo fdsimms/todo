@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { View, Text, ScrollView, StyleSheet, TouchableOpacity } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { CategoryName } from './CategoryMark';
 import { useShallow } from 'zustand/react/shallow';
 import { SheetModal } from './SheetModal';
 import { SheetHeader } from './SheetHeader';
@@ -210,7 +211,7 @@ export function WorkModeSheet({ visible, onClose }: Props) {
                     accessibilityLabel={row.label}
                   >
                     <Text style={[styles.rowName, selected && styles.rowNameSelected]} numberOfLines={2}>
-                      {row.label}
+                      {tab === 'categories' ? <CategoryName name={row.key} /> : row.label}
                     </Text>
                     {selected && <Ionicons name="checkmark" size={17} color={colors.accent} />}
                   </TouchableOpacity>

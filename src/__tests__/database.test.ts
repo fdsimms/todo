@@ -51,6 +51,7 @@ import {
   dbBulkSetDefer,
   dbBulkSetTimeSegments,
   dbSetCategoryDefaultTimeSegments,
+  dbSetCategoryMark,
   dbBulkAddTags,
   dbRemoveTagFromAllTasks,
   dbGetTagRegistry,
@@ -2916,8 +2917,28 @@ describe('Categories', () => {
       color: 'teal',
       backfillDismissedFields: ['vacation'],
     };
+    // Read back with the icon it has none of.
     dbInsertCategoryRow(category);
-    expect(dbGetAllCategories()).toEqual([category]);
+    expect(dbGetAllCategories()).toEqual([{ ...category, icon: null }]);
+  });
+
+  it('keeps a category\'s icon, through an undone delete too', () => {
+    const { id } = dbInsertCategory('Home');
+    dbSetCategoryMark(id, null, 'home');
+    const [saved] = dbGetAllCategories();
+    expect(saved).toMatchObject({ emoji: null, icon: 'home' });
+    dbDeleteCategory('Home');
+    dbInsertCategoryRow(saved);
+    expect(dbGetAllCategories()).toEqual([saved]);
+  });
+
+  // A device on an older version sets an emoji without knowing there is an icon to clear.
+  it('reads the emoji when a row has both, and no icon for a name that isn\'t one', () => {
+    const { id } = dbInsertCategory('Home');
+    dbSetCategoryMark(id, '🏠', 'home');
+    expect(dbGetAllCategories()[0]).toMatchObject({ emoji: '🏠', icon: null });
+    dbSetCategoryMark(id, null, 'notAnIcon' as never);
+    expect(dbGetAllCategories()[0]).toMatchObject({ emoji: null, icon: null });
   });
 
   it('keeps a project category\'s color through a reorder and an undone delete', () => {

@@ -2,7 +2,7 @@ import React, { createContext, useContext, useEffect, useMemo, useRef } from 're
 import { Animated, Dimensions, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import type { BottomTabBarButtonProps } from '@react-navigation/bottom-tabs';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import { NamedIcon } from './CoinIcon';
 import { useColors, useTheme } from '../theme/ThemeContext';
 import { animation, font, iconSize, interaction, radius, spacing } from '../theme';
 import { haptics } from '../utils/haptics';
@@ -191,10 +191,11 @@ function HubMenuCard({ menu }: { menu: TabHubMenu }) {
               accessibilityLabel={item.label}
               accessibilityState={{ selected: isCurrent }}
             >
-              <Ionicons
-                name={item.icon as React.ComponentProps<typeof Ionicons>['name']}
+              <NamedIcon
+                name={item.icon}
                 size={iconSize.md}
                 color={hot ? colors.onAccent : colors.textSecondary}
+                solid={isCurrent}
               />
               <Text
                 style={[styles.label, { color: ink }]}

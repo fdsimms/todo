@@ -11,11 +11,10 @@ import { navigateToSettingsEntry } from './openSettings';
 import { BottomTabBarHeightCallbackContext, createBottomTabNavigator, type BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import Ionicons from '@expo/vector-icons/Ionicons';
-import { CoinIcon } from '../components/CoinIcon';
-import { COIN_ICON } from '../constants/coinIcon';
+import { BeatIcon } from '../components/BeatIcon';
+import { NamedIcon } from '../components/CoinIcon';
 import { clearUnprovenScreen, markScreenUnproven, readUnprovenScreen, screenToRestore } from '../utils/launchGuard';
-import { AppTabBar, TabLabel, filledIcon, tabBarFrame } from './AppTabBar';
+import { AppTabBar, TabLabel, tabBarFrame } from './AppTabBar';
 import { TodayScreen } from '../screens/TodayScreen';
 import { TagsScreen } from '../screens/TagsScreen';
 import { PeopleScreen } from '../screens/PeopleScreen';
@@ -286,7 +285,7 @@ const MenuOpenContext = React.createContext(false);
 
 function MoreMenuGlyph({ color, accentColor }: { color: string; accentColor: string }) {
   const menuOpen = useContext(MenuOpenContext);
-  return <Ionicons name="menu" size={25} color={menuOpen ? accentColor : color} />;
+  return <BeatIcon name="more" size={25} color={menuOpen ? accentColor : color} solid={menuOpen} />;
 }
 
 interface MainTabsProps {
@@ -361,17 +360,9 @@ const MainTabs = React.memo(function MainTabs({
               tabBarLabel: ({ color, focused }) => (
                 <TabLabel label={destination?.label ?? route} color={color} focused={focused} />
               ),
-              tabBarIcon: ({ color, size, focused }) => {
-                if (destination?.icon === COIN_ICON) return <CoinIcon size={size} color={color} />;
-                const icon = destination?.icon ?? 'ellipse-outline';
-                return (
-                  <Ionicons
-                    name={focused ? filledIcon(icon) : icon as React.ComponentProps<typeof Ionicons>['name']}
-                    size={size}
-                    color={color}
-                  />
-                );
-              },
+              tabBarIcon: ({ color, size, focused }) => (
+                <NamedIcon name={destination?.icon ?? 'ellipse-outline'} size={size} color={color} solid={focused} />
+              ),
             }}
           />
         );

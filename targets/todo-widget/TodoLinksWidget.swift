@@ -43,30 +43,34 @@ struct LinksProvider: AppIntentTimelineProvider {
 /// nothing on it (the same failure `AddButtonShape` explains). In those modes
 /// the tile is a translucent fill with `.primary` content, and the glyph is
 /// accentable so the system tints it.
+///
+/// In full color a tile takes its area's section color, the one its part of the
+/// app reads as, so a tile is found by color before its label is read.
 @ViewBuilder
 func linkTile(
     _ screen: LinksWidgetScreen,
     accented: Bool,
     showLabels: Bool,
-    palette: WidgetPalette,
+    colorScheme: ColorScheme,
     renderingMode: WidgetRenderingMode
 ) -> some View {
+    let palette = WidgetPalette.forScheme(colorScheme)
+    let tones = screen.area.tones(for: colorScheme)
     let fullColor = renderingMode == .fullColor
-    let glyph: Color = fullColor ? (accented ? palette.onAccent : palette.accent) : .primary
-    let label: Color = fullColor ? (accented ? palette.onAccent : palette.text) : .primary
+    let ink: Color = fullColor ? (accented ? palette.onAccent : tones.ink) : .primary
     let fill: Color = fullColor
-        ? (accented ? palette.accent : palette.bg)
+        ? (accented ? palette.accent : tones.tint)
         : Color.primary.opacity(accented ? 0.3 : 0.14)
     Link(destination: screen.url) {
-        VStack(spacing: 3) {
-            Image(systemName: screen.symbolName)
-                .font(.system(size: showLabels ? 16 : 22, weight: .medium))
-                .foregroundStyle(glyph)
+        VStack(spacing: 1) {
+            BeatIconShape(icon: screen.icon)
+                .fill(ink)
+                .frame(width: showLabels ? 22 : 29, height: showLabels ? 22 : 29)
                 .widgetAccentable()
             if showLabels {
                 Text(screen.label)
                     .font(.system(size: 8.5, weight: .semibold))
-                    .foregroundStyle(label)
+                    .foregroundStyle(ink)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
             }
@@ -86,7 +90,7 @@ func linksGrid(
     columns: Int,
     showLabels: Bool,
     firstAccented: Bool,
-    palette: WidgetPalette,
+    colorScheme: ColorScheme,
     renderingMode: WidgetRenderingMode
 ) -> some View {
     let rows = stride(from: 0, to: screens.count, by: columns).map {
@@ -101,7 +105,7 @@ func linksGrid(
                             rows[r][c],
                             accented: firstAccented && r == 0 && c == 0,
                             showLabels: showLabels,
-                            palette: palette,
+                            colorScheme: colorScheme,
                             renderingMode: renderingMode
                         )
                     } else {
@@ -127,7 +131,7 @@ struct LinksWidgetEntryView: View {
             columns: 6,
             showLabels: entry.configuration.showLabels,
             firstAccented: true,
-            palette: WidgetPalette.forScheme(colorScheme),
+            colorScheme: colorScheme,
             renderingMode: renderingMode
         )
         .padding(10)

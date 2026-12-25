@@ -74,8 +74,8 @@ struct MedicationWidgetEntryView: View {
         let shown = Array(medications.prefix(perColumn * columns))
         let header = WidgetHeaderView(
             palette: palette,
-            symbolName: "pills",
-            symbolColor: palette.accent,
+            icon: BeatIcon.pill,
+            iconColor: palette.accent,
             title: "Medications",
             countLabel: nil,
             actionURL: nil,

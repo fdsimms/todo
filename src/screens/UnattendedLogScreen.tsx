@@ -233,9 +233,9 @@ export function UnattendedLogScreen() {
         subtitle={entries.length === 0 ? undefined : unattendedSummary(filtered)}
         actions={withScreenSettings([
           ...(entries.length > 0
-            ? [{ icon: 'trash-outline' as const, onPress: handleClear, accessibilityLabel: 'Clear activity' }]
+            ? [{ icon: 'trash' as const, onPress: handleClear, accessibilityLabel: 'Clear activity' }]
             : []),
-          { icon: 'sparkles-outline', onPress: openAutomations, accessibilityLabel: 'Automations' },
+          { icon: 'sparkles', onPress: openAutomations, accessibilityLabel: 'Automations' },
         ], screenSettings.action)}
       />
       <ScreenSettingsSheet {...screenSettings.sheet} />

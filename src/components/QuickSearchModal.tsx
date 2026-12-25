@@ -26,6 +26,7 @@ import {
 } from '../utils/swipeDismiss';
 import { SheetModal } from './SheetModal';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { CategoryName } from './CategoryMark';
 import { NamedIcon } from './CoinIcon';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SafeBlurView } from './SafeBlurView';
@@ -41,9 +42,7 @@ import { useEventTaskContext } from '../hooks/useEventTaskContext';
 import { useOnCallSwapContext } from '../hooks/useOnCallSwapContext';
 import { useProjectStore, projectProgress } from '../store/useProjectStore';
 import { useTaskGroupStore } from '../store/useTaskGroupStore';
-import { useCategoryStore } from '../store/useCategoryStore';
 import { useSettingsStore } from '../store/useSettingsStore';
-import { categoryLabel } from '../utils/categoryLabel';
 import { quickSearch, QUICK_SEARCH_LIMIT } from '../utils/quickSearch';
 import { allElsewhere, describeElsewhere, leadingElsewhere, quickElsewhere, QUICK_ELSEWHERE_LIMIT, type ElsewhereResult } from '../utils/searchElsewhere';
 import { useElsewhereSearch } from '../hooks/useElsewhereSearch';
@@ -129,7 +128,6 @@ function QuickSearchRow({ result, onSelect, onTicked, styles, colors }: {
   colors: Colors;
 }) {
   const { task, titleMatches, projectName, projectMatches, notesExcerpt, occurrenceCount } = result;
-  const categories = useCategoryStore(s => s.categories);
   const displayTitle = displayTitleFor(task);
   // An "@name" mention stays literal in the title (see matchPersonMentions'
   // doc comment) and is tinted the same as a matched query term — merged into
@@ -139,7 +137,6 @@ function QuickSearchRow({ result, onSelect, onTicked, styles, colors }: {
     () => mergeRanges([...titleMatches, ...matchPersonMentions(displayTitle, peopleOn(task), groupMentionTokens(task.personIds)).map((m): [number, number] => [m.start, m.end])]),
     [titleMatches, displayTitle, task.personIds]
   );
-  const category = categoryLabel(task.category, categories);
 
   // A completed row is placed by when it was done; a live one by the date it
   // sits on (formatTaskDate reads the defer/due rule, so the label can't name a
@@ -183,10 +180,10 @@ function QuickSearchRow({ result, onSelect, onTicked, styles, colors }: {
       </View>
     );
   }
-  if (category) {
-    // Plain text with its emoji, no icon — the pairing NewTasksBanner and the
+  if (task.category) {
+    // Plain text with its emoji or icon — the pairing NewTasksBanner and the
     // Search screen's rows already use for a category beside a project chip.
-    meta.push(<Text style={styles.categoryText} numberOfLines={1}>{category}</Text>);
+    meta.push(<Text style={styles.categoryText} numberOfLines={1}><CategoryName name={task.category} /></Text>);
   }
   // Shrinks and truncates like the category, so the date stays whole.
   if (eventContext) meta.push(<Text style={styles.categoryText} numberOfLines={1}>{eventContext}</Text>);

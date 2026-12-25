@@ -3,6 +3,7 @@ import { format } from 'date-fns/format';
 import type { GroceryItem, JournalEntry, JournalKind, MoodLog, Person, Recipe } from '../types';
 import { menuSearchTerms, searchMenu, type NavSearchResult } from './navHubs';
 import { searchSettings } from './settingsSearch';
+import type { BeatIconRef } from './beatIcon';
 import type { SettingsEntry } from './settingsIndex';
 import { rankRecipes } from './recipeUtils';
 import { rankGrocerySuggestions } from './grocerySuggest';
@@ -247,8 +248,7 @@ export function searchElsewhere(sources: ElsewhereSources, query: string): Elsew
 }
 
 export interface ElsewhereDescription {
-  /** Ionicons glyph name. */
-  icon: string;
+  icon: BeatIconRef;
   /** The card's meta line, which has no section headers, so it names the kind. */
   cardMeta: string[];
   /** The Search screen's meta line, under a header that already names the kind. Empty means none. */
@@ -258,10 +258,10 @@ export interface ElsewhereDescription {
 }
 
 const JOURNAL_KIND_LABEL: Record<JournalKind, string> = { journal: 'Journal', dream: 'Dream', note: 'Note' };
-const JOURNAL_KIND_ICON: Record<JournalKind, string> = {
-  journal: 'book-outline',
-  dream: 'cloudy-night-outline',
-  note: 'document-text-outline',
+const JOURNAL_KIND_ICON: Record<JournalKind, BeatIconRef> = {
+  journal: 'beat-journal',
+  dream: 'beat-thought',
+  note: 'beat-notes',
 };
 
 /** How a result describes itself under its title, in the card and on the Search screen. */
@@ -278,7 +278,7 @@ export function describeElsewhere(result: ElsewhereResult): ElsewhereDescription
     }
     case 'setting':
       return {
-        icon: 'settings-outline',
+        icon: 'beat-settings',
         cardMeta: [`Setting in ${result.groupTitle}`],
         sectionMeta: [`Setting in ${result.groupTitle}`],
         accessibilityKind: `setting, in ${result.groupTitle}`,
@@ -287,7 +287,7 @@ export function describeElsewhere(result: ElsewhereResult): ElsewhereDescription
       const nickname = primaryNickname(result.person.nickname);
       const also = nickname && nickname !== result.person.name ? nickname : '';
       return {
-        icon: 'person-outline',
+        icon: 'beat-person',
         cardMeta: also ? ['Person', also] : ['Person'],
         sectionMeta: also ? [also] : [],
         accessibilityKind: 'person',
@@ -296,7 +296,7 @@ export function describeElsewhere(result: ElsewhereResult): ElsewhereDescription
     case 'recipe': {
       const by = (result.recipe.sourceName ?? result.recipe.author ?? '').trim();
       return {
-        icon: 'book-outline',
+        icon: 'beat-recipes',
         cardMeta: by ? ['Recipe', by] : ['Recipe'],
         sectionMeta: by ? [by] : [],
         accessibilityKind: 'recipe',
@@ -305,7 +305,7 @@ export function describeElsewhere(result: ElsewhereResult): ElsewhereDescription
     case 'grocery': {
       const where = result.onList ? 'On your list' : 'Not on your list';
       return {
-        icon: 'cart-outline',
+        icon: 'beat-cart',
         cardMeta: ['Grocery', where],
         sectionMeta: [where],
         accessibilityKind: `grocery item, ${where.toLowerCase()}`,
@@ -322,7 +322,7 @@ export function describeElsewhere(result: ElsewhereResult): ElsewhereDescription
     }
     case 'mood':
       return {
-        icon: 'happy-outline',
+        icon: 'beat-mood',
         cardMeta: ['Mood note', result.title],
         sectionMeta: ['Mood note', result.title],
         accessibilityKind: `mood note from ${result.title}`,

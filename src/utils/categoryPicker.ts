@@ -1,3 +1,5 @@
+import type { BeatIconName } from './beatIcon';
+
 /**
  * Filtering and keyboard rules for the category picker (see
  * `src/components/CategoryPicker.tsx`).
@@ -17,6 +19,8 @@ export interface CategoryOption {
   name: string;
   /** Shown in place of the folder glyph, and matched by the filter. */
   emoji: string | null;
+  /** One of the app's icons in place of the emoji. */
+  icon?: BeatIconName | null;
 }
 
 export interface CategoryFilterResult {

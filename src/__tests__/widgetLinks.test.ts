@@ -30,12 +30,23 @@ describe('Links widget screens', () => {
     expect(resolveScreen(route, destinations)).toBe(route);
   });
 
-  it('gives every case a label and a symbol', () => {
+  it('gives every case a label', () => {
     for (const { name } of cases) {
-      expect(enumBody).toContain(`case .${name}: return "`);
-      expect(enumBody.match(new RegExp(`case \\.${name}: return "[^"]+"`, 'g'))?.length).toBe(2);
+      expect(enumBody.match(new RegExp(`case \\.${name}: return "[^"]+"`, 'g'))?.length).toBe(1);
     }
     expect(enumBody).toMatch(/\.today: "Today"/);
+  });
+
+  it('draws each tile with the icon its menu row has', () => {
+    const drawn = Object.fromEntries([...enumBody.matchAll(/case \.(\w+): return BeatIcon\.(\w+)$/gm)].map(m => [m[1], `beat-${m[2]}`]));
+    const menu = Object.fromEntries(cases.map(c => [c.name, destinations.find(d => d.route === c.route)?.icon]));
+    expect(drawn).toEqual(menu);
+  });
+
+  it('gives every case one area color', () => {
+    const area = enumBody.slice(enumBody.indexOf('var area: WidgetSectionColor'));
+    const named = [...area.matchAll(/^\s*case ((?:\.\w+(?:, )?)+): return \.\w+$/gm)].flatMap(m => m[1].split(', ').map(n => n.slice(1)));
+    expect(named.sort()).toEqual(cases.map(c => c.name).sort());
   });
 
   it('lists each route once', () => {

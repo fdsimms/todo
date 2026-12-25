@@ -23,7 +23,7 @@ export function useWhichToUse(): {
   const open = useCallback(() => { haptics.tap(); setVisible(true); }, []);
   const onClose = useCallback(() => setVisible(false), []);
   const action = useMemo<ScreenHeaderAction>(
-    () => ({ icon: 'help-circle-outline', onPress: open, accessibilityLabel: WHICH_TO_USE_LABEL }),
+    () => ({ icon: 'help', onPress: open, accessibilityLabel: WHICH_TO_USE_LABEL }),
     [open],
   );
   return { action, open, sheet: { visible, onClose } };

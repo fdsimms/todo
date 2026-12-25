@@ -18,6 +18,7 @@ import {
   type LayoutChangeEvent,
 } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { CategoryName } from './CategoryMark';
 import { PinIcon } from './PinIcon';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import type { HolidayRule, Priority, Effort, TimeOfDay, TemplateAnchor, TemplateItem, TemplateItemCondition, TemplateItemVariant, TemplateAnswerGate, RecurrenceType, ChainItem, RotationItem, DeliverableKind, Polarity, Difficulty, LogMealSlot, WeatherCondition, QuotaPeriod } from '../types';
@@ -2664,7 +2665,7 @@ export function TemplateItemEditor({ visible, templateId, templateName, item, in
                   style={[styles.pill, category === cat && styles.pillActiveNeutral]}
                   onPress={() => { haptics.tap(); setCategory(cat); closeField('category'); }}
                 >
-                  <Text style={[styles.pillText, category === cat && styles.pillTextActive]}>{categoryLabel(cat, categories)}</Text>
+                  <Text style={[styles.pillText, category === cat && styles.pillTextActive]}><CategoryName name={cat} /></Text>
                 </HoverTouchable>
               ))}
             </View>

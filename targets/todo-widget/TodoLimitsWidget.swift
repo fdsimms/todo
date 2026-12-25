@@ -63,8 +63,8 @@ struct LimitsWidgetEntryView: View {
         let shown = Array(limits.prefix(family == .systemSmall ? 2 : 4))
         let header = WidgetHeaderView(
             palette: palette,
-            symbolName: "chart.bar.fill",
-            symbolColor: palette.accent,
+            icon: BeatIcon.stats,
+            iconColor: palette.accent,
             title: "Limits",
             countLabel: nil,
             actionURL: nil,

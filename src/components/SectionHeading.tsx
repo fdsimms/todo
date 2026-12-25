@@ -4,7 +4,9 @@ import { useColors } from '../theme/ThemeContext';
 import { useBrandFace } from '../theme/AppFont';
 import { font, fontWeight, interaction, lineHeight, sectionCard, spacing, type Colors } from '../theme';
 import type { SectionColor } from '../types';
+import type { BeatIconName } from '../utils/beatIcon';
 import { AnimatedNumber } from './AnimatedNumber';
+import { BeatGlyph } from './BeatIcon';
 import { RotatingChevron } from './RotatingChevron';
 import { SpotlightScrim } from './SpotlightOverlay';
 
@@ -13,6 +15,8 @@ export type SectionTone = SectionColor | 'gray';
 
 interface Props {
   title: string;
+  /** One of the app's icons in front of the title, in the title's color: a category's own. */
+  icon?: BeatIconName | null;
   /**
    * Draws it as the colored strip across the top of a section card, with its rows
    * under it in `SectionCardRow`. Gray for a section with no color of its own.
@@ -58,7 +62,7 @@ export function sectionStripHeight(textScale: number): number {
  * already say so and a mark on every heading is noise.
  */
 export const SectionHeading = React.memo(function SectionHeading({
-  title, tone, alone, count, aside, oneLine, summary, collapsed, onPress, onLongPress, longPressLabel, accessibilityLabel, right,
+  title, icon, tone, alone, count, aside, oneLine, summary, collapsed, onPress, onLongPress, longPressLabel, accessibilityLabel, right,
 }: Props) {
   const colors = useColors();
   const face = useBrandFace('heavy');
@@ -68,16 +72,18 @@ export const SectionHeading = React.memo(function SectionHeading({
   const label = accessibilityLabel
     ?? `${collapsed === undefined ? '' : collapsed ? 'Expand ' : 'Collapse '}${title}${aside ? `, ${aside}` : ''}${count !== undefined ? `, ${count}` : ''}`;
 
+  const name = icon ? <><BeatGlyph name={icon} solid />{` ${title}`}</> : title;
+
   const body = (
     <>
       <View style={styles.line}>
         {aside ? (
           <View style={[styles.named, oneLine && styles.namedOneLine]}>
-            <Text style={[styles.title, strip && styles.titleStrip, ink, styles.titleBeside, face]} numberOfLines={oneLine ? 1 : 2}>{title}</Text>
+            <Text style={[styles.title, strip && styles.titleStrip, ink, styles.titleBeside, face]} numberOfLines={oneLine ? 1 : 2}>{name}</Text>
             <Text style={[styles.aside, ink]} numberOfLines={1}>{aside}</Text>
           </View>
         ) : (
-          <Text style={[styles.title, strip && styles.titleStrip, ink, face]} numberOfLines={oneLine ? 1 : 2}>{title}</Text>
+          <Text style={[styles.title, strip && styles.titleStrip, ink, face]} numberOfLines={oneLine ? 1 : 2}>{name}</Text>
         )}
         {count !== undefined && (
           <AnimatedNumber text={String(count)} value={typeof count === 'number' ? count : 0} style={[styles.count, ink]} />

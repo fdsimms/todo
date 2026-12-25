@@ -10,6 +10,7 @@ import { useNavigation, useRoute } from '@react-navigation/native';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { CategoryMark } from '../components/CategoryMark';
 import { useTaskStore } from '../store/useTaskStore';
 import { useCategoryStore } from '../store/useCategoryStore';
 import { useSettingsStore } from '../store/useSettingsStore';
@@ -29,8 +30,9 @@ import { CategoryEditor } from '../components/CategoryEditor';
 import { QuickAddNameSheet } from '../components/QuickAddNameSheet';
 import { Fab, useFloatBottom, useFabClearance } from '../components/Fab';
 import { useColors } from '../theme/ThemeContext';
+import type { CategoryMarkValue } from '../utils/categoryIcons';
 import { categoryColorOf } from '../utils/sectionColor';
-import { spacing, radius, interaction, type Colors, textScale } from '../theme';
+import { spacing, radius, interaction, type Colors } from '../theme';
 import { rowMeta, rowTitle } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { animateLayout } from '../utils/layoutAnimation';
@@ -57,6 +59,7 @@ export function CategoriesScreen() {
   const categories = useCategoryStore(useShallow(s => s.categories));
   const reorderCategories = useCategoryStore(s => s.reorderCategories);
   const setCategoryEmoji = useCategoryStore(s => s.setCategoryEmoji);
+  const setCategoryIcon = useCategoryStore(s => s.setCategoryIcon);
   const colors = useColors();
   // This screen's own settings, from a gear in its header. See SCREEN_SETTINGS.
   const screenSettings = useScreenSettings('Categories', 'Category settings');
@@ -83,10 +86,11 @@ export function CategoriesScreen() {
 
   const getCategoryObj = (name: string) => categories.find(c => c.name === name) ?? null;
 
-  const createCategory = (name: string, emoji: string | null) => {
+  const createCategory = (name: string, mark: CategoryMarkValue) => {
     animateLayout();
     addCategory(name);
-    if (emoji) setCategoryEmoji(name, emoji);
+    if (mark.emoji) setCategoryEmoji(name, mark.emoji);
+    else if (mark.icon) setCategoryIcon(name, mark.icon);
   };
 
   return (
@@ -159,11 +163,13 @@ export function CategoriesScreen() {
                 accessibilityHint="Shows tasks in this category. Long press to reorder."
               >
                 <View style={[styles.catIcon, { backgroundColor: tone.tint }]}>
-                  {catObj?.emoji ? (
-                    <Text maxFontSizeMultiplier={textScale.badge} style={styles.catIconEmoji}>{catObj.emoji}</Text>
-                  ) : (
-                    <Ionicons name="folder" size={18} color={tone.ink} />
-                  )}
+                  <CategoryMark
+                    emoji={catObj?.emoji}
+                    icon={catObj?.icon}
+                    size={18}
+                    color={tone.ink}
+                    emojiStyle={styles.catIconEmoji}
+                  />
                 </View>
                 <View style={styles.catInfo}>
                   <Text style={styles.catName} numberOfLines={1}>{cat}</Text>
@@ -212,12 +218,12 @@ export function CategoriesScreen() {
         visible={quickAddVisible}
         placeholder="New category…"
         noun="category"
-        withEmoji
+        withMark
         moreLabel="More details"
         onSubmit={createCategory}
         // "More details" creates it first, then hands straight over to the
         // editor — same move Projects makes from its quick add.
-        onOpenFull={(name, emoji) => { createCategory(name, emoji); setEditingCategory(name); }}
+        onOpenFull={(name, mark) => { createCategory(name, mark); setEditingCategory(name); }}
         onClose={() => setQuickAddVisible(false)}
       />
 

@@ -89,7 +89,7 @@ import { expiryPasses, launchCatchUpPasses, retentionPasses } from './src/utils/
 import { adoptRetiredLinkApps } from './src/utils/savedLinks';
 import { useAppRefresh, useBackgroundRefresh } from './src/utils/backgroundRefresh';
 import { ThemeProvider, useTheme } from './src/theme/ThemeContext';
-import { preloadAppFont, preloadBrandFonts } from './src/theme/AppFont';
+import { preloadAppFont, preloadBrandFonts, preloadIconFont } from './src/theme/AppFont';
 import { animation } from './src/theme';
 import { AppState, View } from 'react-native';
 import { runPendingHealthFoodWrites } from './src/utils/pendingHealthFoodWrites';
@@ -213,7 +213,7 @@ function AppGate() {
       // After settings, which say whether the weather feature is on: puts the
       // last reading in place so Today's header chip is on the first frame.
       runStartupStep('load cached weather', () => useWeatherStore.getState().hydrateCache());
-      await Promise.all([preloadAppFont(useSettingsStore.getState().appFont), preloadBrandFonts()]);
+      await Promise.all([preloadAppFont(useSettingsStore.getState().appFont), preloadBrandFonts(), preloadIconFont()]);
       markMilestone('splash can hide');
       if (!cancelled) setReady(true);
     })();

@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { View, Text, ScrollView, StyleSheet, Alert } from 'react-native';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import { BeatIcon } from '../components/BeatIcon';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import { format } from 'date-fns/format';
@@ -206,7 +206,7 @@ export function ExperimentDetailScreen() {
             accessibilityRole="button"
             accessibilityLabel="Edit experiment"
           >
-            <Ionicons name="create-outline" size={iconSize.md} color={onField.text} />
+            <BeatIcon name="pencil" size={iconSize.md} color={onField.text} />
           </HoverTouchable>
         }
       />

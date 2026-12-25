@@ -13,6 +13,7 @@ import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
 import { useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { CategoryName } from '../components/CategoryMark';
 import { useShallow } from 'zustand/react/shallow';
 import { useProjectStore } from '../store/useProjectStore';
 import type { Category, Task, TaskGroup } from '../types';
@@ -396,7 +397,7 @@ const StackRow = React.memo(function StackRow({
               <Text style={styles.metaText}>{todayLabel}</Text>
               {catLabel && (
                 <Text style={[styles.metaText, styles.metaCategory]} numberOfLines={1}>
-                    {catLabel}
+                    <CategoryName name={group.category!} />
                   </Text>
               )}
               {projectLabel && (

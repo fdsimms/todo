@@ -25,17 +25,17 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation, useRoute, useFocusEffect } from '@react-navigation/native';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { CategoryName } from '../components/CategoryMark';
 import { NamedIcon } from '../components/CoinIcon';
 import { useTaskStore } from '../store/useTaskStore';
 import { useProjectStore, projectProgress } from '../store/useProjectStore';
 import { useTaskGroupStore } from '../store/useTaskGroupStore';
-import { useCategoryStore } from '../store/useCategoryStore';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { useShallow } from 'zustand/react/shallow';
 import { TaskEditor, type TaskDraft } from '../components/TaskEditor';
 import { QuickAddModal } from '../components/QuickAddModal';
 import { TaskGroupEditor } from '../components/TaskGroupEditor';
-import type { Category, Task, TaskGroup } from '../types';
+import type { Task, TaskGroup } from '../types';
 import type { SearchResult, GroupSearchResult, ProjectSearchResult } from '../utils/fuzzySearch';
 import { fuzzySearch, ranksAsActive, searchGroups, searchProjects } from '../utils/fuzzySearch';
 import { collapseOccurrences, formatOccurrenceCount, type CollapsedOccurrence } from '../utils/searchCollapse';
@@ -47,7 +47,6 @@ import { asksOnCompletion, formatTaskDeliverable } from '../utils/deliverables';
 import { formatQuotaProgress } from '../utils/quotaUnit';
 import { hoursUnlockLabel } from '../utils/dateUtils';
 import { tagColor } from '../utils/tagColor';
-import { categoryLabel } from '../utils/categoryLabel';
 import { CardSection } from '../components/CardSection';
 import { SectionCardRow } from '../components/SectionCard';
 import { SectionHeading, type SectionTone } from '../components/SectionHeading';
@@ -98,14 +97,13 @@ const SEARCH_DEBOUNCE_MS = 180;
  * their identity, so `onPress` takes what it opens rather than the screen
  * closing over it per row.
  */
-const SearchResultItem = React.memo(function SearchResultItem({ result, onPress, onOpenProject, onOpenCategory, onTicked, categories, styles, colors }: {
+const SearchResultItem = React.memo(function SearchResultItem({ result, onPress, onOpenProject, onOpenCategory, onTicked, styles, colors }: {
   result: CollapsedOccurrence<SearchResult>;
   onPress: (task: Task) => void;
   /** Opens the project a result is filed under, from its chip. */
   onOpenProject: (projectId: string) => void;
   onOpenCategory: (category: string) => void;
   onTicked: (taskId: string) => void;
-  categories: Category[];
   styles: ReturnType<typeof makeStyles>;
   colors: Colors;
 }) {
@@ -130,7 +128,6 @@ const SearchResultItem = React.memo(function SearchResultItem({ result, onPress,
     [titleMatches, displayTitle, task.personIds]
   );
   const answer = formatTaskDeliverable(task);
-  const category = categoryLabel(task.category, categories);
   // An "every N hours" task never carries a dueDate (see hoursUnlockLabel's
   // own comment), so the "Due" chip below never fires for one — this is the
   // only fact this row has to say when it comes back.
@@ -234,7 +231,7 @@ const SearchResultItem = React.memo(function SearchResultItem({ result, onPress,
               and a task with no project has only this to say where it lives. */}
           {/* Opens the category's page, the way the project chip above opens
               the project. */}
-          {category !== '' && task.category && (
+          {task.category && (
             <TouchableOpacity
               onPress={() => onOpenCategory(task.category!)}
               hitSlop={6}
@@ -242,7 +239,7 @@ const SearchResultItem = React.memo(function SearchResultItem({ result, onPress,
               accessibilityRole="button"
               accessibilityLabel={`Open category ${task.category}`}
             >
-              <Text style={styles.metaText} numberOfLines={1}>{category}</Text>
+              <Text style={styles.metaText} numberOfLines={1}><CategoryName name={task.category} /></Text>
             </TouchableOpacity>
           )}
           {task.tags.slice(0, 3).map(tag => (
@@ -488,7 +485,6 @@ export function SearchScreen() {
   const tasks = useWorkModeTasks(useWithoutLockedTasks(useTaskStore(s => s.tasks)));
   const projects = useProjectStore(s => s.projects);
   const groups = useTaskGroupStore(s => s.groups);
-  const categories = useCategoryStore(s => s.categories);
   // Everything this screen draws but the page itself is on a card.
   const colors = useCardColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -886,7 +882,6 @@ export function SearchScreen() {
         onOpenProject={openProject}
         onOpenCategory={openCategory}
         onTicked={hold}
-        categories={categories}
         styles={styles}
         colors={colors}
       />

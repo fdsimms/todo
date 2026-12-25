@@ -806,7 +806,7 @@ export function WorkoutsScreen() {
         title="Workouts"
         subtitle={sessions.length > 0 ? `${sessions.length} ${sessions.length === 1 ? 'workout' : 'workouts'}` : undefined}
         actions={[{
-          icon: 'ellipsis-horizontal' as const,
+          icon: 'dots' as const,
           onPress: (e: GestureResponderEvent) => {
             haptics.tap();
             setMenuAnchor({ x: e.nativeEvent.pageX, y: e.nativeEvent.pageY });

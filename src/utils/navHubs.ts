@@ -40,7 +40,7 @@
  */
 
 import { screenShown } from './simpleMode';
-import { COIN_ICON } from '../constants/coinIcon';
+import type { BeatIconRef } from './beatIcon';
 
 /** Counts `screenShown` needs to decide whether a content screen survives simplified mode. */
 export interface NavContentCounts {
@@ -63,7 +63,7 @@ export interface NavDestination {
   /** Route name in the bottom-tab navigator. */
   route: string;
   /**
-   * Ionicons glyph name.
+   * One of the app's own icons, drawn by `NamedIcon`.
    *
    * It lives on the destination rather than on the menu row because a hub's
    * *members* need one too: the drawer never drew them (a hub row shows the
@@ -72,7 +72,7 @@ export interface NavDestination {
    * row's icon is this one, so there is no second field on `NavMenuRow` to
    * disagree with it.
    */
-  icon: string;
+  icon: BeatIconRef;
   /** What the user calls it: the pill label, and the row label where it stands alone. */
   label: string;
   /**
@@ -99,8 +99,7 @@ export interface NavHub {
   id: NavHubId;
   /** The menu row's label. */
   label: string;
-  /** Ionicons glyph name. */
-  icon: string;
+  icon: BeatIconRef;
   /** Dropped from the menu entirely while `kitchenEnabled` is off. */
   kitchen?: boolean;
   /** Dropped from the menu entirely while `writingEnabled` is off. */
@@ -119,16 +118,16 @@ export type NavMenuRow =
 const KITCHEN_HUB: NavHub = {
   id: 'kitchen',
   label: 'Groceries & meals',
-  icon: 'cart-outline',
+  icon: 'beat-cart',
   kitchen: true,
   members: [
-    { route: 'Groceries', label: 'Groceries', icon: 'cart-outline', keywords: ['shopping', 'list', 'cart', 'trolley', 'buy'] },
-    { route: 'Recipes', label: 'Recipes', icon: 'book-outline', keywords: ['cook', 'cooking', 'ingredients'] },
-    { route: 'MealPlan', label: 'Meal plan', icon: 'restaurant-outline', keywords: ['meals', 'week', 'dinner', 'leftovers'] },
+    { route: 'Groceries', label: 'Groceries', icon: 'beat-cart', keywords: ['shopping', 'list', 'cart', 'trolley', 'buy'] },
+    { route: 'Recipes', label: 'Recipes', icon: 'beat-recipes', keywords: ['cook', 'cooking', 'ingredients'] },
+    { route: 'MealPlan', label: 'Meal plan', icon: 'beat-mealPlan', keywords: ['meals', 'week', 'dinner', 'leftovers'] },
     // "Pantry" is the display label; the route and everything behind it is
     // still `Kitchen` — the same split as "Stack" over `TaskGroup`, and the
     // reason is written up where the label was chosen.
-    { route: 'Kitchen', label: 'Pantry', icon: 'basket-outline', keywords: ['fridge', 'freezer', 'kitchen', 'inventory', 'use by'] },
+    { route: 'Kitchen', label: 'Pantry', icon: 'beat-pantry', keywords: ['fridge', 'freezer', 'kitchen', 'inventory', 'use by'] },
     // Food log moved back here from its own Health hub: what you log there is
     // what you planned and shopped for here, and a tap from Meal plan landing
     // on a screen with no way back to the other three kitchen pills read as
@@ -136,31 +135,31 @@ const KITCHEN_HUB: NavHub = {
     // take it with the rest of the hub, same as the other three — a food
     // diary tied to groceries you've switched off is the accepted cost of
     // that connection.
-    { route: 'FoodLog', label: 'Food log', icon: 'nutrition-outline', keywords: ['ate', 'eaten', 'calories', 'diary', 'nutrition', 'macros', 'water', 'hydration', 'drink'] },
+    { route: 'FoodLog', label: 'Food log', icon: 'beat-foodLog', keywords: ['ate', 'eaten', 'calories', 'diary', 'nutrition', 'macros', 'water', 'hydration', 'drink'] },
   ],
 };
 
 const ORGANIZE_HUB: NavHub = {
   id: 'organize',
   label: 'Organize',
-  icon: 'albums-outline',
+  icon: 'beat-cards',
   members: [
-    { route: 'Categories', label: 'Categories', icon: 'folder-outline', keywords: ['areas', 'lists', 'groups'] },
-    { route: 'Tags', label: 'Tags', icon: 'pricetag-outline', keywords: ['labels'] },
-    { route: 'People', label: 'People', icon: 'people-outline', keywords: ['contacts', 'birthdays', 'friends', 'family'] },
-    { route: 'Stacks', label: 'Stacks', icon: 'layers-outline', keywords: ['groups', 'routines', 'bundles'] },
-    { route: 'Templates', label: 'Templates', icon: 'copy-outline', keywords: ['presets', 'checklists', 'reusable'] },
+    { route: 'Categories', label: 'Categories', icon: 'beat-categories', keywords: ['areas', 'lists', 'groups'] },
+    { route: 'Tags', label: 'Tags', icon: 'beat-tags', keywords: ['labels'] },
+    { route: 'People', label: 'People', icon: 'beat-people', keywords: ['contacts', 'birthdays', 'friends', 'family'] },
+    { route: 'Stacks', label: 'Stacks', icon: 'beat-stacks', keywords: ['groups', 'routines', 'bundles'] },
+    { route: 'Templates', label: 'Templates', icon: 'beat-templates', keywords: ['presets', 'checklists', 'reusable'] },
   ],
 };
 
 const HISTORY_HUB: NavHub = {
   id: 'history',
   label: 'History',
-  icon: 'time-outline',
+  icon: 'beat-clock',
   members: [
-    { route: 'Logbook', label: 'Logbook', icon: 'checkmark-done-outline', keywords: ['done', 'completed', 'finished'] },
-    { route: 'Stats', label: 'Stats', icon: 'stats-chart-outline', keywords: ['numbers', 'charts', 'streaks', 'progress', 'habits'] },
-    { route: 'Archived', label: 'Archived', icon: 'archive-outline', keywords: ['paused', 'filed', 'put away'] },
+    { route: 'Logbook', label: 'Logbook', icon: 'beat-logbook', keywords: ['done', 'completed', 'finished'] },
+    { route: 'Stats', label: 'Stats', icon: 'beat-stats', keywords: ['numbers', 'charts', 'streaks', 'progress', 'habits'] },
+    { route: 'Archived', label: 'Archived', icon: 'beat-archived', keywords: ['paused', 'filed', 'put away'] },
     // What the app did unattended — the generators, the expiry sweep and the
     // completed-task purge. In History because it is a record of things that
     // happened, which is what the other three here are; the generators' own
@@ -170,7 +169,7 @@ const HISTORY_HUB: NavHub = {
     {
       route: 'UnattendedLog',
       label: 'Activity',
-      icon: 'pulse-outline',
+      icon: 'beat-activity',
       keywords: ['automatic', 'generated', 'added', 'ledger', 'why', 'where from', 'audit', 'expired', 'purged'],
     },
   ],
@@ -191,16 +190,16 @@ const HISTORY_HUB: NavHub = {
 const HEALTH_HUB: NavHub = {
   id: 'health',
   label: 'Health',
-  icon: 'heart-outline',
+  icon: 'beat-heart',
   members: [
-    { route: 'Mood', label: 'Mood', icon: 'happy-outline', keywords: ['feelings', 'how i feel'] },
-    { route: 'Insights', label: 'Insights', icon: 'analytics-outline', keywords: ['compare', 'correlation', 'patterns', 'what moves my mood', 'mood against'] },
-    { route: 'Symptoms', label: 'Symptoms', icon: 'pulse-outline', keywords: ['headache', 'fatigue', 'pain', 'side effects', 'how often'] },
-    { route: 'Experiments', label: 'Experiments', icon: 'flask-outline', keywords: ['trial', 'milestones', 'before and after', 'cutting out'] },
-    { route: 'Medications', label: 'Medications', icon: 'medkit-outline', keywords: ['medicine', 'pills', 'tablets', 'dose', 'supplement', 'vitamin', 'inhaler', 'painkiller'] },
-    { route: 'Weight', label: 'Weight', icon: 'scale-outline', keywords: ['scale', 'kg', 'lb', 'pounds', 'body', 'mass'] },
-    { route: 'BloodPressure', label: 'Blood pressure', icon: 'pulse-outline', keywords: ['bp', 'systolic', 'diastolic', 'mmhg', 'cuff', 'hypertension', 'heart'] },
-    { route: 'Sleep', label: 'Sleep', icon: 'moon-outline', keywords: ['bedtime', 'asleep', 'night', 'rest', 'tired', 'woke'] },
+    { route: 'Mood', label: 'Mood', icon: 'beat-mood', keywords: ['feelings', 'how i feel'] },
+    { route: 'Insights', label: 'Insights', icon: 'beat-insights', keywords: ['compare', 'correlation', 'patterns', 'what moves my mood', 'mood against'] },
+    { route: 'Symptoms', label: 'Symptoms', icon: 'beat-activity', keywords: ['headache', 'fatigue', 'pain', 'side effects', 'how often'] },
+    { route: 'Experiments', label: 'Experiments', icon: 'beat-flask', keywords: ['trial', 'milestones', 'before and after', 'cutting out'] },
+    { route: 'Medications', label: 'Medications', icon: 'beat-pill', keywords: ['medicine', 'pills', 'tablets', 'dose', 'supplement', 'vitamin', 'inhaler', 'painkiller'] },
+    { route: 'Weight', label: 'Weight', icon: 'beat-scale', keywords: ['scale', 'kg', 'lb', 'pounds', 'body', 'mass'] },
+    { route: 'BloodPressure', label: 'Blood pressure', icon: 'beat-bloodPressure', keywords: ['bp', 'systolic', 'diastolic', 'mmhg', 'cuff', 'hypertension', 'heart'] },
+    { route: 'Sleep', label: 'Sleep', icon: 'beat-moon', keywords: ['bedtime', 'asleep', 'night', 'rest', 'tired', 'woke'] },
   ],
 };
 
@@ -210,12 +209,12 @@ const HEALTH_HUB: NavHub = {
 const WRITING_HUB: NavHub = {
   id: 'writing',
   label: 'Writing',
-  icon: 'create-outline',
+  icon: 'beat-pencil',
   writing: true,
   members: [
-    { route: 'Journal', label: 'Journal', icon: 'book-outline', keywords: ['diary', 'write', 'writing', 'notes', 'reflect'] },
-    { route: 'Dreams', label: 'Dreams', icon: 'cloudy-night-outline', keywords: ['dream journal', 'nightmare', 'asleep', 'woke'] },
-    { route: 'Notes', label: 'Notes', icon: 'document-text-outline', keywords: ['lyrics', 'song', 'ideas', 'snippets', 'jot', 'write', 'writing'] },
+    { route: 'Journal', label: 'Journal', icon: 'beat-journal', keywords: ['diary', 'write', 'writing', 'notes', 'reflect'] },
+    { route: 'Dreams', label: 'Dreams', icon: 'beat-thought', keywords: ['dream journal', 'nightmare', 'asleep', 'woke'] },
+    { route: 'Notes', label: 'Notes', icon: 'beat-notes', keywords: ['lyrics', 'song', 'ideas', 'snippets', 'jot', 'write', 'writing'] },
   ],
 };
 
@@ -226,7 +225,7 @@ export const NAV_MENU_ROWS: readonly NavMenuRow[] = [
     kind: 'screen',
     destination: {
             route: 'Today',
-      icon: 'checkbox-outline',
+      icon: 'beat-today',
       label: 'Tasks',
       keywords: ['today', 'later', 'unscheduled', 'inbox', 'list'],
     },
@@ -239,7 +238,7 @@ export const NAV_MENU_ROWS: readonly NavMenuRow[] = [
     kind: 'screen',
     destination: {
       route: 'Rewards',
-      icon: COIN_ICON,
+      icon: 'beat-coin',
       label: 'Rewards',
       keywords: ['coins', 'points', 'gold', 'treat', 'shop', 'habitica', 'gamification', 'earn'],
     },
@@ -255,7 +254,7 @@ export const NAV_MENU_ROWS: readonly NavMenuRow[] = [
     screenTime: true,
     destination: {
       route: 'ScreenTime',
-      icon: 'lock-closed-outline',
+      icon: 'beat-lock',
       label: 'Screen Time',
       keywords: ['block apps', 'shield', 'distraction', 'social media', 'nfc', 'tag', 'key tag', 'penalty', 'gate', 'restrict', 'lock'],
     },
@@ -265,7 +264,7 @@ export const NAV_MENU_ROWS: readonly NavMenuRow[] = [
   // full screen.
   {
     kind: 'screen',
-    destination: { route: 'Search', label: 'Search', icon: 'search-outline', keywords: ['find', 'look up'] },
+    destination: { route: 'Search', label: 'Search', icon: 'beat-search', keywords: ['find', 'look up'] },
   },
   // A tab, but not otherwise reachable from the drawer or its search — the one
   // main surface that wasn't. Placed with the other questions about your own
@@ -273,11 +272,11 @@ export const NAV_MENU_ROWS: readonly NavMenuRow[] = [
   // task list, not something a task belongs to after the fact.
   {
     kind: 'screen',
-    destination: { route: 'Projects', label: 'Projects', icon: 'briefcase-outline' },
+    destination: { route: 'Projects', label: 'Projects', icon: 'beat-briefcase' },
   },
   {
     kind: 'screen',
-    destination: { route: 'Calendar', label: 'Calendar', icon: 'calendar-outline', keywords: ['month', 'dates', 'schedule'] },
+    destination: { route: 'Calendar', label: 'Calendar', icon: 'beat-calendar', keywords: ['month', 'dates', 'schedule'] },
   },
   // The fourth question about your own tasks, and the last one that gets a row
   // of its own: what has stopped moving. Waiting and Drift were two rows and
@@ -286,7 +285,7 @@ export const NAV_MENU_ROWS: readonly NavMenuRow[] = [
     kind: 'screen',
     destination: {
       route: 'Stuck',
-      icon: 'file-tray-full-outline',
+      icon: 'beat-tray',
       label: 'Stuck',
       keywords: ['waiting', 'blocked', 'drift', 'drifting', 'postponed', 'pushed', 'stalled', 'on hold'],
     },
@@ -295,7 +294,7 @@ export const NAV_MENU_ROWS: readonly NavMenuRow[] = [
     kind: 'screen',
     destination: {
       route: 'Reminders',
-      icon: 'alarm-outline',
+      icon: 'beat-alarm',
       label: 'Alarms & Reminders',
       keywords: ['upcoming', 'alerts', 'notifications', 'clock', 'wake up', 'nap', 'mission', 'pushups'],
     },
@@ -309,7 +308,7 @@ export const NAV_MENU_ROWS: readonly NavMenuRow[] = [
     kind: 'screen',
     destination: {
       route: 'Automations',
-      icon: 'sparkles-outline',
+      icon: 'beat-sparkles',
       label: 'Automations',
       keywords: ['automatic', 'automatic tasks', 'generated', 'rules', 'weather', 'health rules',
         'screen time', 'calendar events', 'birthdays', 'leave by', 'use up', 'nudges'],
@@ -323,7 +322,7 @@ export const NAV_MENU_ROWS: readonly NavMenuRow[] = [
     kind: 'screen',
     destination: {
       route: 'Backfill',
-      icon: 'flash-outline',
+      icon: 'beat-bolt',
       label: 'Backfill',
       keywords: ['fill in', 'missing', 'empty fields', 'estimates', 'categories', 'tidy up'],
     },
@@ -338,7 +337,7 @@ export const NAV_MENU_ROWS: readonly NavMenuRow[] = [
     destination: {
       route: 'Workouts',
       label: 'Workouts',
-      icon: 'barbell-outline',
+      icon: 'beat-barbell',
       keywords: ['gym', 'lifting', 'strength', 'training', 'exercise', 'exercises', 'sets', 'reps', 'weights', 'routine', 'program'],
       workouts: true,
     },
@@ -349,7 +348,7 @@ export const NAV_MENU_ROWS: readonly NavMenuRow[] = [
   { kind: 'hub', hub: WRITING_HUB },
   {
     kind: 'screen',
-    destination: { route: 'Tips', label: 'Tips', icon: 'bulb-outline', keywords: ['help', 'how to', 'guide'] },
+    destination: { route: 'Tips', label: 'Tips', icon: 'beat-bulb', keywords: ['help', 'how to', 'guide'] },
   },
 ];
 
@@ -454,7 +453,7 @@ export const NAV_EXTRA_DESTINATIONS: readonly NavDestination[] = [
   {
     // Otherwise reached only from an icon in the Recipes header.
     route: 'Cookbooks',
-    icon: 'library-outline',
+    icon: 'beat-cookbooks',
     label: 'Cookbooks',
     keywords: ['collection', 'recipe book'],
     kitchen: true,

@@ -13,7 +13,8 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useTaskStore } from '../store/useTaskStore';
 import { useCategoryStore } from '../store/useCategoryStore';
 import { EditorRow } from './EditorRow';
-import { EmojiPickerSheet } from './EmojiPickerSheet';
+import { CategoryMark } from './CategoryMark';
+import { CategoryMarkSheet } from './CategoryMarkSheet';
 import { InlineAction } from './InlineAction';
 import { PressableScale } from './PressableScale';
 import { useColors, useTheme } from '../theme/ThemeContext';
@@ -30,6 +31,7 @@ import {
 } from '../utils/categorySchedule';
 import { dateToHHMM, hhmmToDate } from '../utils/clockTime';
 import { firstEmoji } from '../utils/emojiInput';
+import { categoryMarkLabel, NO_MARK, type CategoryMarkValue } from '../utils/categoryIcons';
 import { sameTimeSegments } from '../utils/visibilityUtils';
 import { SheetHeaderButton } from './SheetHeaderButton';
 import { FieldError } from './FieldError';
@@ -91,6 +93,7 @@ export function CategoryEditor({ visible, category: liveCategory, onClose }: Pro
   const setCategoryExcludeFromNewTasksBanner = useCategoryStore(s => s.setCategoryExcludeFromNewTasksBanner);
   const setCategorySlotIn = useCategoryStore(s => s.setCategorySlotIn);
   const setCategoryEmoji = useCategoryStore(s => s.setCategoryEmoji);
+  const setCategoryIcon = useCategoryStore(s => s.setCategoryIcon);
   const setCategoryColor = useCategoryStore(s => s.setCategoryColor);
   const setCategoryDefaultTimeSegments = useCategoryStore(s => s.setCategoryDefaultTimeSegments);
   const renameCategory = useTaskStore(s => s.renameCategory);
@@ -99,7 +102,7 @@ export function CategoryEditor({ visible, category: liveCategory, onClose }: Pro
   const taskCount = useTaskStore(s => (category ? s.tasksByCategory(category).length : 0));
 
   const [name, setName] = useState('');
-  const [emoji, setEmoji] = useState('');
+  const [mark, setMark] = useState<CategoryMarkValue>(NO_MARK);
   const [color, setColor] = useState<SectionColor>(SECTION_COLORS[0]);
   const [scheduleOn, setScheduleOn] = useState(false);
   const [scheduleOpen, setScheduleOpen] = useState(false);
@@ -114,7 +117,7 @@ export function CategoryEditor({ visible, category: liveCategory, onClose }: Pro
   const [segmentsOpen, setSegmentsOpen] = useState(false);
   const [picker, setPicker] = useState<'start' | 'end' | null>(null);
   const [pickerDate, setPickerDate] = useState(() => new Date());
-  const [emojiPickerOpen, setEmojiPickerOpen] = useState(false);
+  const [markPickerOpen, setMarkPickerOpen] = useState(false);
 
   // Reload from the store each time the sheet opens on a category, so a
   // half-finished edit from last time never leaks into the next one. Keyed on
@@ -123,7 +126,7 @@ export function CategoryEditor({ visible, category: liveCategory, onClose }: Pro
     if (!visible || !category) return;
     const hasSchedule = !!(cat?.scheduleDays && cat.scheduleStart && cat.scheduleEnd);
     setName(category);
-    setEmoji(cat?.emoji ?? '');
+    setMark({ emoji: cat?.emoji ?? null, icon: cat?.icon ?? null });
     setColor(shownColor);
     setScheduleOn(hasSchedule);
     setScheduleOpen(false);
@@ -137,7 +140,7 @@ export function CategoryEditor({ visible, category: liveCategory, onClose }: Pro
     setDefaultSegments(cat?.defaultTimeSegments ?? []);
     setSegmentsOpen(false);
     setPicker(null);
-    setEmojiPickerOpen(false);
+    setMarkPickerOpen(false);
     // Intentionally keyed on the category name only — `cat` changes on every
     // store write, and re-syncing on those would stomp in-progress edits.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -268,10 +271,9 @@ export function CategoryEditor({ visible, category: liveCategory, onClose }: Pro
     }
     // Clamped on the way out as well as on the way in — a category saved before
     // the picker existed can still be holding two emoji from the old text field.
-    const singleEmoji = firstEmoji(emoji);
-    if (singleEmoji !== (cat?.emoji ?? '')) {
-      setCategoryEmoji(category, singleEmoji || null);
-    }
+    const singleEmoji = firstEmoji(mark.emoji) || null;
+    if (singleEmoji !== (cat?.emoji ?? null)) setCategoryEmoji(category, singleEmoji);
+    if (mark.icon !== (cat?.icon ?? null)) setCategoryIcon(category, mark.icon);
     if (color !== shownColor) setCategoryColor(category, color);
 
     const trimmedName = name.trim();
@@ -319,17 +321,20 @@ export function CategoryEditor({ visible, category: liveCategory, onClose }: Pro
         >
           <View style={styles.identityRow}>
             <PressableScale
-              style={[styles.emojiWell, { backgroundColor: colors.sections[color].tint }]}
-              onPress={() => { Keyboard.dismiss(); setEmojiPickerOpen(true); }}
+              style={[styles.markWell, { backgroundColor: colors.sections[color].tint }]}
+              onPress={() => { Keyboard.dismiss(); setMarkPickerOpen(true); }}
               haptic
-              accessibilityLabel={emoji ? `Category emoji, ${emoji}` : 'Category emoji, none set'}
-              accessibilityHint="Opens the emoji picker"
+              accessibilityLabel={categoryMarkLabel(mark)}
+              accessibilityHint="Opens the emoji and icon picker"
             >
-              {emoji ? (
-                <Text maxFontSizeMultiplier={textScale.badge} style={styles.emojiDisplay}>{emoji}</Text>
-              ) : (
-                <Ionicons name="happy-outline" size={26} color={colors.sections[color].ink} />
-              )}
+              <CategoryMark
+                emoji={mark.emoji}
+                icon={mark.icon}
+                size={mark.icon ? 32 : 26}
+                color={colors.sections[color].ink}
+                emojiStyle={styles.emojiDisplay}
+                empty="happy-outline"
+              />
             </PressableScale>
             <TextField
               style={styles.nameInput}
@@ -344,7 +349,7 @@ export function CategoryEditor({ visible, category: liveCategory, onClose }: Pro
           </View>
           {nameTaken && <FieldError>{`A category named “${name.trim()}” already exists.`}</FieldError>}
           <Text style={styles.identityHint}>
-            {taskCount === 1 ? '1 task' : `${taskCount} tasks`} in this category. Tap the icon to pick an emoji.
+            {taskCount === 1 ? '1 task' : `${taskCount} tasks`} in this category. Tap the square to pick an emoji or an icon.
           </Text>
 
           <Text style={styles.groupLabel}>Color</Text>
@@ -543,13 +548,12 @@ export function CategoryEditor({ visible, category: liveCategory, onClose }: Pro
           )}
         </ScrollView>
 
-        <EmojiPickerSheet
-          visible={emojiPickerOpen}
-          value={emoji || null}
-          title="Category emoji"
+        <CategoryMarkSheet
+          visible={markPickerOpen}
+          value={mark}
           suggestFor={name}
-          onSelect={picked => setEmoji(picked ?? '')}
-          onClose={() => setEmojiPickerOpen(false)}
+          onSelect={setMark}
+          onClose={() => setMarkPickerOpen(false)}
         />
       </View>
     </SheetModal>
@@ -567,7 +571,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   scroll: { flex: 1 },
   scrollContent: { padding: spacing.md, paddingBottom: 120 },
   identityRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  emojiWell: {
+  markWell: {
     width: 56, height: 56, borderRadius: radius.md,
     alignItems: 'center', justifyContent: 'center',
   },

@@ -1,9 +1,10 @@
 import React, { useState, useMemo, useRef, useCallback } from 'react';
+import { CategoryMark } from '../components/CategoryMark';
+import { BeatIcon } from '../components/BeatIcon';
 import { useWithoutLockedTasks } from '../hooks/useWithoutLockedTasks';
 import { useWorkModeTasks } from '../hooks/useWorkModeTasks';
 import {
   View,
-  Text,
   FlatList,
   TouchableOpacity,
   StyleSheet,
@@ -11,7 +12,6 @@ import {
 } from 'react-native';
 import { useFocusEffect, useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { PinIcon } from '../components/PinIcon';
 import { useAnswerFirstCompletion } from '../hooks/useAnswerFirstCompletion';
 import { DeliverablePromptQueue } from '../components/DeliverablePromptQueue';
 import { useTaskStore } from '../store/useTaskStore';
@@ -38,7 +38,7 @@ import { Fab } from '../components/Fab';
 import { QuickAddModal } from '../components/QuickAddModal';
 import { LazySheet } from '../components/LazySheet';
 import { useColors, useHeaderColors } from '../theme/ThemeContext';
-import { spacing, interaction, type Colors, textScale } from '../theme';
+import { spacing, iconSize, interaction, type Colors } from '../theme';
 import { haptics } from '../utils/haptics';
 import { confirmBulkSetWhen } from '../utils/scheduleMovePrompt';
 import { animateLayout } from '../utils/layoutAnimation';
@@ -244,8 +244,8 @@ export function CategoryDetailScreen() {
         <DetailHeader
           title={category}
           onBack={onClose}
-          leading={catObj?.emoji
-            ? <Text maxFontSizeMultiplier={textScale.badge} style={styles.titleEmoji}>{catObj.emoji}</Text>
+          leading={catObj?.emoji || catObj?.icon
+            ? <CategoryMark emoji={catObj.emoji} icon={catObj.icon} size={iconSize.xl} color={onField.accent} emojiStyle={styles.titleEmoji} />
             : undefined}
           actions={
             <TouchableOpacity
@@ -257,8 +257,9 @@ export function CategoryDetailScreen() {
               accessibilityState={{ disabled: categoryTasks.length === 0, selected: categoryAllPinned }}
               accessibilityLabel={categoryAllPinned ? `Unpin all tasks in ${category}` : `Pin all tasks in ${category}`}
             >
-              <PinIcon
-                filled={categoryAllPinned}
+              <BeatIcon
+                name="pin"
+                solid={categoryAllPinned}
                 size={22}
                 color={categoryTasks.length === 0 ? onField.textTertiary : (categoryAllPinned ? onField.orangeText : onField.text)}
               />
