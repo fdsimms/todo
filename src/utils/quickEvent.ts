@@ -687,7 +687,7 @@ export function parseQuickEvent(
     // day read (or today).
     start = defaultNewEventSpan(day ?? opts.today, opts.today, opts.wallClock).start;
   }
-  // A clock time said with no day ("Frankie italki 9am") that has already gone
+  // A clock time said with no day ("Maya italki 9am") that has already gone
   // by today means the next time that clock comes round. A task keeps today
   // (it is simply overdue); an event in the past is never what was meant. A
   // phrase that names a day ("today 9am", "fri 9am") is taken as written.

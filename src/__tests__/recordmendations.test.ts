@@ -15,7 +15,7 @@ const body = {
   dayKey: '2026-12-08',
   groups: [
     { id: 'g1', name: 'Friends', today: { kind: 'album', title: 'In Rainbows', artist: 'Radiohead', from: 'Ana', done: true, url: 'https://open.spotify.com/album/1' }, pick: null },
-    { id: 'g2', name: 'Us', today: null, pick: { forName: 'Brittany', club: false, dayKey: '2026-12-09' } },
+    { id: 'g2', name: 'Us', today: null, pick: { forName: 'Maya', club: false, dayKey: '2026-12-09' } },
     { id: 'g1', name: 'Duplicate', today: null, pick: null },
     { name: 'No id', today: null, pick: null },
   ],
@@ -27,7 +27,7 @@ describe('recordmendationsSnapshotFrom', () => {
     expect(snap.dayKey).toBe('2026-12-08');
     expect(snap.groups.map(g => g.id)).toEqual(['g1', 'g2']);
     expect(snap.groups[0].today).toEqual({ kind: 'album', title: 'In Rainbows', artist: 'Radiohead', from: 'Ana', done: true, url: 'https://open.spotify.com/album/1' });
-    expect(snap.groups[1].pick).toEqual({ forName: 'Brittany', club: false });
+    expect(snap.groups[1].pick).toEqual({ forName: 'Maya', club: false });
   });
 
   it('is null when the body is not a status', () => {

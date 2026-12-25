@@ -24672,7 +24672,7 @@ describe('checkRecordmendationsTasks', () => {
     ...overrides,
   });
   const us = (overrides: Record<string, unknown> = {}) => ({
-    id: 'g2', name: 'Us', today: null, pick: { forName: 'Brittany', club: false }, ...overrides,
+    id: 'g2', name: 'Us', today: null, pick: { forName: 'Maya', club: false }, ...overrides,
   });
   const setSnapshot = (groups: unknown[], dayKey = DAY) =>
     useRecordmendationsStore.getState.mockReturnValue({ snapshot: { fetchedAt: NOW.toISOString(), dayKey, groups } });
@@ -24708,7 +24708,7 @@ describe('checkRecordmendationsTasks', () => {
   it('writes a listen task once the album has arrived and a pick task while a pick is theirs', () => {
     check();
     const tasks = live();
-    expect(tasks.map(t => t.title).sort()).toEqual(['Line up an album for Brittany', 'Recordmendations: In Rainbows by Radiohead']);
+    expect(tasks.map(t => t.title).sort()).toEqual(['Line up an album for Maya', 'Recordmendations: In Rainbows by Radiohead']);
     expect(tasks.map(t => t.generatedSourceId).sort()).toEqual([`listen:${DAY}:g1`, `pick:${DAY}:g2`]);
     for (const t of tasks) {
       expect(t.category).toBe('Personal');

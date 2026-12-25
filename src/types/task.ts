@@ -769,7 +769,7 @@ export type GeneratedKind =
   // (`read:<day>:<language>`), with no source row; deleting one writes nothing.
   | 'franki'
   // "Recordmendations: In Rainbows by Radiohead" when the person's album for
-  // the day has arrived, and "Line up an album for Brittany" when a pick is
+  // the day has arrived, and "Line up an album for Maya" when a pick is
   // theirs. See src/utils/recordmendationsTasks.ts.
   | 'recordmendations';
 

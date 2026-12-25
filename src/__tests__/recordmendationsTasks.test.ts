@@ -59,7 +59,7 @@ describe('titles', () => {
   });
 
   it('names who the pick is for, or the club whose turn it is', () => {
-    expect(recordmendationsPickTitle({ name: 'Us' }, { forName: 'Brittany', club: false })).toBe('Line up an album for Brittany');
+    expect(recordmendationsPickTitle({ name: 'Us' }, { forName: 'Maya', club: false })).toBe('Line up an album for Maya');
     expect(recordmendationsPickTitle({ name: 'Team Tunes' }, { forName: null, club: true })).toBe('Your turn to pick in Team Tunes');
   });
 });
@@ -98,12 +98,12 @@ describe('recordmendationsSetupNeeded', () => {
 });
 
 describe('recordmendationsRowPills', () => {
-  const today = { kind: 'album', title: 'In Rainbows', artist: 'Radiohead', from: 'Brittany', done: false, url: '' };
+  const today = { kind: 'album', title: 'In Rainbows', artist: 'Radiohead', from: 'Maya', done: false, url: '' };
   const us = { id: 'us', name: 'Us', today, pick: null };
   const club = { id: 'club', name: 'Friday Club', today: { ...today, from: 'Sam' }, pick: null };
 
   it('names the sender and no group when it is the only one', () => {
-    expect(recordmendationsRowPills(task('listen:2026-12-08:us'), snapshot([us]))).toEqual({ from: 'Brittany', group: null });
+    expect(recordmendationsRowPills(task('listen:2026-12-08:us'), snapshot([us]))).toEqual({ from: 'Maya', group: null });
   });
 
   it('adds the group once there is more than one', () => {
