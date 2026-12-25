@@ -103,7 +103,7 @@ export function CalendarChoiceSheet({ visible, title, selectedId, onSelect, onCl
         />
         <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
           {state === 'loading' && (
-            <EmptyNote icon="calendar-outline">Looking for calendars you can write to…</EmptyNote>
+            <EmptyNote icon="calendar-outline" busy>Looking for calendars you can write to…</EmptyNote>
           )}
 
           {state === 'denied' && (

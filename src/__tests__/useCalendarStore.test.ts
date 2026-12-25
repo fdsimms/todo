@@ -43,7 +43,7 @@ beforeEach(() => {
     readFailed: false,
     pastEvents: [], pastLoaded: false, pastReadAt: null, handledHistory: {}, handledLoaded: false,
     aheadEvents: [], aheadLoaded: false, aheadWindowEnd: null,
-    gridEvents: [], gridCalendarsById: {}, gridLoaded: false, gridStart: null, gridEnd: null,
+    gridEvents: [], gridCalendarsById: {}, gridLoaded: false, gridStart: null, gridEnd: null, gridUnread: false,
   });
   useSettingsStore.setState({
     calendarReadEnabled: true, calendarIds: ['cal-1'], dayResetTime: '00:00', calendarPeopleHistory: true,
@@ -377,6 +377,24 @@ describe('refreshGrid', () => {
     await useCalendarStore.getState().refreshGrid(start, end);
     expect(useCalendarStore.getState().gridLoaded).toBe(false);
     expect(useCalendarStore.getState().gridEvents.map(e => e.id)).toEqual(['a']);
+  });
+
+  it('says a day is unread only once the read is over with nothing to show', async () => {
+    let finish: (result: unknown) => void = () => {};
+    (fetchEvents as jest.Mock).mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+    const failing = useCalendarStore.getState().refreshGrid(start, end);
+    expect(useCalendarStore.getState().gridUnread).toBe(false);
+    finish(null);
+    await failing;
+    expect(useCalendarStore.getState().gridUnread).toBe(true);
+
+    // The next try takes it back while it runs, and for good once it works.
+    (fetchEvents as jest.Mock).mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+    const working = useCalendarStore.getState().refreshGrid(start, end);
+    expect(useCalendarStore.getState().gridUnread).toBe(false);
+    finish(readResult());
+    await working;
+    expect(useCalendarStore.getState().gridUnread).toBe(false);
   });
 });
 

@@ -11,7 +11,9 @@ import { PillGroup } from './PillGroup';
 import { HoverTouchable } from './HoverTouchable';
 import { HelpText } from './HelpText';
 import { useSheetMount } from '../hooks/useSheetMount';
+import { useBusy } from '../hooks/useBusy';
 import type { CardAnchor } from './CardSheet';
+import { BusyIcon } from './BusyIcon';
 import { useColors } from '../theme/ThemeContext';
 import { spacing, radius, font, iconSize, interaction, type Colors } from '../theme';
 import { sheetHead } from '../theme/textStyles';
@@ -63,6 +65,7 @@ export function ExperimentPhotos({ experiment, todayKey }: Props) {
   const [viewing, setViewing] = useState<number | null>(null);
   const [menuAnchor, setMenuAnchor] = useState<CardAnchor | null>(null);
   const mountViewer = useSheetMount(viewing !== null);
+  const adding = useBusy();
   const mountMenu = useSheetMount(menuAnchor !== null);
 
   const onDevice: Shown[] = useMemo(() => experimentPhotosOnDevice(experiment.photos ?? []), [experiment.photos]);
@@ -186,10 +189,14 @@ export function ExperimentPhotos({ experiment, todayKey }: Props) {
               setMenuAnchor({ x: e.nativeEvent.pageX, y: e.nativeEvent.pageY });
             }}
             activeOpacity={interaction.activeOpacity}
+            disabled={adding.busy}
+            accessibilityState={{ disabled: adding.busy, busy: adding.busy }}
             accessibilityRole="button"
             accessibilityLabel={`Add a ${angle} photo`}
           >
-            <Ionicons name="camera-outline" size={iconSize.md} color={colors.accentText} />
+            {adding.busy
+              ? <BusyIcon size={iconSize.md} color={colors.accentText} />
+              : <Ionicons name="camera-outline" size={iconSize.md} color={colors.accentText} />}
           </HoverTouchable>
         </View>
         {series.length > 0 && <HelpText style={styles.hint}>Hold a photo to remove it. Photos stay on this phone and are included in backups.</HelpText>}
@@ -199,8 +206,8 @@ export function ExperimentPhotos({ experiment, todayKey }: Props) {
         title={`Add a ${angle} photo`}
         anchor={menuAnchor}
         actions={[
-          { key: 'camera', label: 'Take a photo', icon: 'camera-outline', onPress: () => { void pick('camera'); } },
-          { key: 'library', label: 'Choose from library', icon: 'images-outline', onPress: () => { void pick('library'); } },
+          { key: 'camera', label: 'Take a photo', icon: 'camera-outline', onPress: () => { void adding.run(() => pick('camera')); } },
+          { key: 'library', label: 'Choose from library', icon: 'images-outline', onPress: () => { void adding.run(() => pick('library')); } },
         ]}
         onClose={() => setMenuAnchor(null)}
       />}

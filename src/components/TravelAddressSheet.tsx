@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { CardSheet, useCardSheet } from './CardSheet';
 import { SheetHeader } from './SheetHeader';
@@ -8,17 +8,16 @@ import { FieldError } from './FieldError';
 import { TextField } from './TextField';
 import { InlineAction } from './InlineAction';
 import { Toggle } from './Toggle';
+import { BusyIcon } from './BusyIcon';
 import { useResetOnOpen } from '../hooks/useResetOnOpen';
 import { useFilterField } from '../hooks/useFilterField';
+import { usePlaceSuggestions } from '../hooks/usePlaceSuggestions';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { useColors } from '../theme/ThemeContext';
-import { font, interaction, radius, spacing, type Colors } from '../theme';
+import { font, iconSize, interaction, radius, spacing, type Colors } from '../theme';
 import { BUTTON_LABEL } from '../copy/shared';
 import { haptics } from '../utils/haptics';
-import { searchPlaces } from '../services/placeSearch';
 import {
-  PLACE_QUERY_MIN_LENGTH,
-  PLACE_SUGGESTION_LIMIT,
   placeLocationText,
   placeRowTitle,
   placeSubtitle,
@@ -39,8 +38,6 @@ interface Props {
   onUse: (address: TravelCustomOrigin, saveAs: string | null) => void;
   onClose: () => void;
 }
-
-const SEARCH_DEBOUNCE_MS = 350;
 
 /**
  * "Other address" under an event's Start from: search Apple Maps for an
@@ -65,36 +62,19 @@ export function TravelAddressSheet({ visible, places, onUse, onClose }: Props) {
   // move the caret mid-word (`noControlledFilterField.test.ts`).
   const filter = useFilterField();
   const query = filter.query;
-  const [results, setResults] = useState<PlaceResult[]>([]);
   const [picked, setPicked] = useState<PlaceResult | null>(null);
   const [saveOn, setSaveOn] = useState(false);
   const [name, setName] = useState('');
-  const queryRef = useRef('');
 
   useResetOnOpen(visible, () => {
     filter.setQuery('');
-    setResults([]);
     setPicked(null);
     setSaveOn(false);
     setName('');
   });
 
-  // Debounced, and checked against the query once the answer is back: a slow
-  // answer for an older query must not replace the list for the current one.
   // Nothing searches once a result is picked, since the field then holds its address.
-  useEffect(() => {
-    queryRef.current = query;
-    if (!visible || !suggestionsOn || picked || query.trim().length < PLACE_QUERY_MIN_LENGTH) {
-      setResults([]);
-      return;
-    }
-    const timer = setTimeout(() => {
-      void searchPlaces(query).then(found => {
-        if (queryRef.current === query) setResults(found.slice(0, PLACE_SUGGESTION_LIMIT));
-      });
-    }, SEARCH_DEBOUNCE_MS);
-    return () => clearTimeout(timer);
-  }, [visible, suggestionsOn, query, picked]);
+  const { results, searching } = usePlaceSuggestions(query, visible && !picked);
 
   const address = picked ? customOriginFromPlace(picked) : null;
   const typedName = name.trim();
@@ -105,7 +85,6 @@ export function TravelAddressSheet({ visible, places, onUse, onClose }: Props) {
     haptics.tap();
     setPicked(place);
     filter.seed(placeLocationText(place));
-    setResults([]);
   };
   const use = () => {
     if (!address || !canUse) return;
@@ -134,18 +113,26 @@ export function TravelAddressSheet({ visible, places, onUse, onClose }: Props) {
             </View>
           ) : (
             <>
-              <TextField
-                {...filter.props}
-                key={filter.fieldKey}
-                style={styles.input}
-                onChangeText={text => { filter.props.onChangeText(text); if (picked) setPicked(null); }}
-                placeholder="e.g. 120 Cedar St"
-                placeholderTextColor={colors.textTertiary}
-                autoFocus
-                autoCorrect={false}
-                returnKeyType="search"
-                accessibilityLabel="Address to start from"
-              />
+              <View style={styles.inputWrap}>
+                <TextField
+                  {...filter.props}
+                  key={filter.fieldKey}
+                  style={styles.input}
+                  onChangeText={text => { filter.props.onChangeText(text); if (picked) setPicked(null); }}
+                  placeholder="e.g. 120 Cedar St"
+                  placeholderTextColor={colors.textTertiary}
+                  autoFocus
+                  autoCorrect={false}
+                  returnKeyType="search"
+                  accessibilityLabel="Address to start from"
+                />
+                {searching && (
+                  <View style={styles.inputBusy} pointerEvents="none">
+                    <BusyIcon size={iconSize.sm} color={colors.textSecondary} />
+   
+              </View>
+              )}
+              </View>
               {results.length > 0 && (
                 <View style={styles.list}>
                   {results.map((place, index) => {
@@ -221,8 +208,12 @@ function makeStyles(colors: Colors) {
     body: { padding: spacing.md, gap: spacing.smd },
     input: {
       color: colors.text, fontSize: font.md, backgroundColor: colors.bgTertiary,
-      borderRadius: radius.md, paddingHorizontal: spacing.md, minHeight: 44,
+      borderRadius: radius.md, paddingLeft: spacing.md, minHeight: 44,
+      // Room for the spinner while places are looked up.
+      paddingRight: spacing.md + iconSize.sm + spacing.sm,
     },
+    inputWrap: { justifyContent: 'center' },
+    inputBusy: { position: 'absolute', right: spacing.md },
     list: { backgroundColor: colors.bgTertiary, borderRadius: radius.md, overflow: 'hidden' },
     row: { paddingHorizontal: spacing.md, paddingVertical: spacing.smd, gap: spacing.xxs },
     rowRuled: { borderTopWidth: 1, borderTopColor: colors.separator },

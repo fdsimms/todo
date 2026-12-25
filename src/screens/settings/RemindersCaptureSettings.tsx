@@ -23,6 +23,7 @@ import { ReminderCapturesSheet } from '../../components/ReminderCapturesSheet';
 import { activeReminderCaptures, captureListIds } from '../../utils/reminderCaptures';
 import { alertPermissionOff } from '../../utils/permissionAlert';
 import { BUTTON_LABEL } from '../../copy/shared';
+import { useBusy } from '../../hooks/useBusy';
 
 /**
  * Apple Reminders import — labelled in full throughout, because "reminders"
@@ -136,6 +137,13 @@ export function RemindersCaptureSettings() {
     : activeCaptureCount === reminderCaptures.length
       ? `${activeCaptureCount} on`
       : `${activeCaptureCount} of ${reminderCaptures.length} on`;
+
+  // Turning an import on reads the lists, and picking one counts what's in it
+  // before asking. The row that was tapped spins until then.
+  const turningOnImport = useBusy();
+  const turningOnGroceries = useBusy();
+  const countingList = useBusy();
+  const countingGroceryList = useBusy();
 
   // The list row is also shown while its picker is open with the import still
   // off — that's the first-enable sequence, where choosing a list comes
@@ -379,11 +387,12 @@ export function RemindersCaptureSettings() {
         icon="arrow-down-circle-outline"
         iconColor={remindersImportEnabled ? colors.accent : undefined}
         label="Import from Reminders"
-        hint={remindersImportEnabled && !selectedReminderList
+        hint={remindersImportEnabled && reminderLists !== null && !selectedReminderList
           ? 'The list it was importing from is no longer available'
           : 'Adds each reminder in the list you pick to your Inbox. When off, nothing is read from the Reminders app'}
         toggle={remindersImportEnabled}
-        onPress={onToggleRemindersImport}
+        busy={turningOnImport.busy}
+        onPress={() => { void turningOnImport.run(onToggleRemindersImport); }}
         accessibilityLabel="Import from the Reminders app"
       />
 
@@ -440,7 +449,8 @@ export function RemindersCaptureSettings() {
             iconColor={colors.accent}
             label="List"
             hint={selectedReminderList || remindersImportListId ? undefined : 'Which Reminders list to take from'}
-            value={selectedReminderList?.title ?? (remindersImportListId ? 'Unavailable' : undefined)}
+            value={selectedReminderList?.title ?? (!remindersImportListId ? undefined : reminderLists === null ? 'Checking…' : 'Unavailable')}
+            busy={countingList.busy}
             expanded={listPickerOpen}
             onPress={() => togglePicker(setListPickerOpen, listPickerOpen)}
             accessibilityLabel="Choose the list to import from"
@@ -450,7 +460,7 @@ export function RemindersCaptureSettings() {
               caption="Import from"
               options={taskListChoices}
               selectedId={remindersImportListId}
-              onSelect={confirmList}
+              onSelect={list => { void countingList.run(() => confirmList(list)); }}
               emptyText={groceryImportListId
                 ? 'Every available list already imports into your grocery list. A list can import into only one place.'
                 : 'No Reminders lists on this device can be changed from here.'}
@@ -528,7 +538,8 @@ export function RemindersCaptureSettings() {
         label="Send a list to Groceries"
         hint="Reminders in the list you pick become grocery items instead of tasks. Point a second list at your grocery list, so “add milk to my Groceries list” lands there."
         toggle={groceryImportEnabled}
-        onPress={onToggleGroceryImport}
+        busy={turningOnGroceries.busy}
+        onPress={() => { void turningOnGroceries.run(onToggleGroceryImport); }}
       />
 
       {showGroceryListRow && (
@@ -540,7 +551,8 @@ export function RemindersCaptureSettings() {
             iconColor={colors.accent}
             label="Grocery list"
             hint={selectedGroceryList || groceryImportListId ? undefined : 'Which Reminders list becomes groceries'}
-            value={selectedGroceryList?.title ?? (groceryImportListId ? 'Unavailable' : undefined)}
+            value={selectedGroceryList?.title ?? (!groceryImportListId ? undefined : reminderLists === null ? 'Checking…' : 'Unavailable')}
+            busy={countingGroceryList.busy}
             expanded={groceryPickerOpen}
             onPress={() => togglePicker(setGroceryPickerOpen, groceryPickerOpen)}
             accessibilityLabel="Choose the list to import into groceries"
@@ -550,7 +562,7 @@ export function RemindersCaptureSettings() {
               caption="Send to groceries"
               options={groceryListChoices}
               selectedId={groceryImportListId}
-              onSelect={confirmGroceryList}
+              onSelect={list => { void countingGroceryList.run(() => confirmGroceryList(list)); }}
               emptyText={remindersImportListId
                 ? 'The only available list already imports into your Inbox. A list can import into only one place.'
                 : 'No Reminders lists on this device can be changed from here.'}

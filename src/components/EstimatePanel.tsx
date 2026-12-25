@@ -1686,9 +1686,10 @@ export function EstimatePanel({ description: rawDescription, onDescriptionChange
                   </View>
                 </View>
               ))}
-              {answersPending && !loading && (
+              {answersPending && (
                 <InlineAction
                   label="Update estimate"
+                  busy={loading}
                   onPress={handleUpdate}
                   accessibilityLabel="Update the estimate with your answers"
                 />

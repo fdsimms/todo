@@ -33,6 +33,7 @@ import { useSettingsStore } from '../store/useSettingsStore';
 import { GYM_DEFAULT_RADIUS_M, GYM_MAX_RADIUS_M, GYM_MIN_RADIUS_M, GYM_RADIUS_STEP_M } from '../utils/gyms';
 import { BUTTON_LABEL } from '../copy/shared';
 import { HoverTouchable } from './HoverTouchable';
+import { BusyIcon } from './BusyIcon';
 
 interface Props {
   visible: boolean;
@@ -296,8 +297,11 @@ export function GymEditorSheet({ visible, subject, onClose }: Props) {
                 activeOpacity={interaction.activeOpacity}
                 accessibilityRole="button"
                 accessibilityLabel="Use my current location for this gym"
+                accessibilityState={{ disabled: locating, busy: locating }}
               >
-                <Ionicons name="navigate" size={iconSize.md} color={colors.accentText} />
+                {locating
+                  ? <BusyIcon size={iconSize.md} color={colors.accentText} />
+                  : <Ionicons name="navigate" size={iconSize.md} color={colors.accentText} />}
                 <Text style={styles.actionText}>{locating ? 'Finding…' : 'Use my current location'}</Text>
               </TouchableOpacity>
               <HelpText style={styles.hint}>Used to pick this gym when you start a workout.</HelpText>

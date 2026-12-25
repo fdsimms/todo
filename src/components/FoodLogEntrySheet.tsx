@@ -2579,7 +2579,7 @@ export function FoodLogEntrySheet({
               )}
             </View>
           )}
-          {db.searched && !db.error && db.ranked.length === 0 && (
+          {db.searched && !db.searching && !db.error && db.ranked.length === 0 && (
             <Text style={[styles.lookupNoteText, styles.lookupNote]}>
               No matching foods. Try a plainer name, like “Onions, raw”. This database doesn’t list foods by brand.
             </Text>

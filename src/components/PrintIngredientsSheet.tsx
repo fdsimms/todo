@@ -87,7 +87,7 @@ export function PrintIngredientsSheet({ visible, recipe, onClose }: Props) {
         <View style={styles.headerRow}>
           <SheetHeaderButton label={BUTTON_LABEL.cancel} role="cancel" onPress={() => dismiss(onClose)} minWidth={56} />
           <Text style={styles.heading} numberOfLines={2}>Print ingredients</Text>
-          <SheetHeaderButton label="Share" onPress={share} minWidth={56} />
+          <SheetHeaderButton label="Share" onPress={share} busy={busy} minWidth={56} />
         </View>
 
         <View style={styles.body}>

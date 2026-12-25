@@ -87,7 +87,7 @@ export function PendingEstimatesCard({ onRefine }: Props) {
             label={draining ? 'Trying…' : 'Try now'}
             icon="refresh-outline"
             variant="neutral"
-            disabled={draining}
+            busy={draining}
             onPress={() => { haptics.tap(); void usePendingEstimateStore.getState().drain(); }}
             accessibilityLabel="Try to estimate the waiting meals now"
           />

@@ -140,6 +140,7 @@ import { RotatingChevron } from '../components/RotatingChevron';
 import { HoverTouchable } from '../components/HoverTouchable';
 import { taskById } from '../utils/taskRows';
 import { FactRow } from '../components/FactLines';
+import { BusyIcon } from '../components/BusyIcon';
 import { factLines } from '../utils/factLines';
 
 type RootStackParamList = {
@@ -663,7 +664,7 @@ function ProjectDetailContent() {
     const pin = current ? destinationPinUpdate(current, askedFor, place) : null;
     if (pin) useProjectStore.getState().updateProject(projectId, pin);
   }, [projectId]);
-  const { line: forecastLine, gap: forecastGap } = useDestinationForecast(
+  const { line: forecastLine, gap: forecastGap, loading: forecastLoading } = useDestinationForecast(
     destination, spanStartKey, spanEndKey, awayNights(awaySpan), pinDestination,
   );
   // One row per member, as progress counts them — see projectCompletedRows.
@@ -1886,11 +1887,13 @@ function ProjectDetailContent() {
           ))}
         </View>
       )}
-      {forecastLine && (
+      {(forecastLine || forecastLoading) && (
         <View style={styles.forecastRow}>
-          <Ionicons name="partly-sunny-outline" size={16} color={colors.textSecondary} />
+          {forecastLoading
+            ? <BusyIcon size={16} color={colors.textSecondary} />
+            : <Ionicons name="partly-sunny-outline" size={16} color={colors.textSecondary} />}
           <View style={styles.forecastContent}>
-            <Text style={styles.forecastLine}>{forecastLine}</Text>
+            <Text style={styles.forecastLine}>{forecastLine ?? 'Checking the forecast…'}</Text>
             {forecastGap && <Text style={styles.forecastGap}>{forecastGap}</Text>}
           </View>
         </View>

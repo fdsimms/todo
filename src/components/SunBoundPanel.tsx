@@ -75,7 +75,7 @@ export function SunBoundPanel({
               icon="locate-outline"
               label={locationStatus === 'asking' ? 'Finding your location' : 'Use my current location'}
               onPress={onUseLocation}
-              disabled={locationStatus === 'asking'}
+              busy={locationStatus === 'asking'}
               style={styles.action}
             />
             {locationStatus === 'failed' && (

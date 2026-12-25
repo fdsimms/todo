@@ -668,7 +668,7 @@ export function NutritionPanelSheet({ visible, foodName, scopeNote, nutrition, o
                   icon="camera-outline"
                   variant="neutral"
                   onPress={startPhoto}
-                  disabled={reading}
+                  busy={reading}
                 />
               )}
               <InlineAction

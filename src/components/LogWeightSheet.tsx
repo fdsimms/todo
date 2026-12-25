@@ -76,7 +76,7 @@ export function LogWeightSheet({ visible, onClose }: Props) {
   }, [visible]);
 
   const kilograms = parseWeightInput(text, unit);
-  const canSave = kilograms !== null && !saving;
+  const canSave = kilograms !== null;
 
   const close = () => {
     setText('');
@@ -176,7 +176,7 @@ export function LogWeightSheet({ visible, onClose }: Props) {
           bare
           title="Record a weight"
           left={<SheetHeaderButton label={BUTTON_LABEL.cancel} role="cancel" onPress={close} minWidth={64} />}
-          right={<SheetHeaderButton label={BUTTON_LABEL.save} onPress={save} disabled={!canSave} minWidth={64} />}
+          right={<SheetHeaderButton label={BUTTON_LABEL.save} onPress={save} disabled={!canSave} busy={saving} minWidth={64} />}
         />
       }
       footer={

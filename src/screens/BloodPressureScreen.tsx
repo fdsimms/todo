@@ -3,7 +3,7 @@ import { View, Text, ScrollView, StyleSheet, TouchableOpacity } from 'react-nati
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
-import { useFocusEffect, useRoute } from '@react-navigation/native';
+import { useRoute } from '@react-navigation/native';
 import { navigateToTab, navigationRef } from '../navigation/navigationRef';
 import { format } from 'date-fns/format';
 import { addDays } from 'date-fns/addDays';
@@ -37,6 +37,7 @@ import { BloodPressureChart } from '../components/BloodPressureChart';
 import { LogBloodPressureSheet } from '../components/LogBloodPressureSheet';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { useListScrollToTop } from '../hooks/useListScrollToTop';
+import { useReadOnFocus } from '../hooks/useReadOnFocus';
 import { ScrollToTopButton } from '../components/ScrollToTopButton';
 import { BLOOD_PRESSURE_HISTORY_DAYS } from '../store/useHealthStore';
 
@@ -91,16 +92,12 @@ export function BloodPressureScreen() {
   const [rangeDays, setRangeDays] = useState(DEFAULT_RANGE_DAYS);
   const activeRange = RANGES.find(r => r.days === rangeDays) ?? RANGES[1];
 
-  // On every visit, not only the first: the screen stays mounted for the
-  // session, so a reading a cuff sent to Health never showed otherwise.
-  useFocusEffect(
-    useCallback(() => {
-      if (healthReadEnabled) {
-        void refreshBloodPressure();
-        void refreshPulses();
-      }
-    }, [healthReadEnabled, refreshBloodPressure, refreshPulses]),
+  // Both, before "No readings yet" can be said: the page shows either.
+  const refresh = useCallback(
+    () => Promise.allSettled([refreshBloodPressure(), refreshPulses()]),
+    [refreshBloodPressure, refreshPulses],
   );
+  const readSettled = useReadOnFocus(healthReadEnabled, refresh);
 
   const readings = useMemo(() => bloodPressure ?? [], [bloodPressure]);
   const latest = useMemo(() => latestReading(readings), [readings]);
@@ -209,7 +206,7 @@ export function BloodPressureScreen() {
   // A screen with pulses and no readings is still a screen with something to
   // show, so the empty state is for neither.
   if (readings.length === 0 && standalone.length === 0) {
-    const waiting = loading || bloodPressure === null;
+    const waiting = loading || (bloodPressure === null && !readSettled);
     return (
       <View style={[styles.container, { paddingTop: insets.top }]}>
         {header}

@@ -48,7 +48,9 @@ export function ProjectTaskSuggestionsSheet({
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const addTask = useTaskStore(s => s.addTask);
 
-  const [loading, setLoading] = useState(false);
+  // True until an answer is in, closed included: the sheet asks in an effect
+  // as it opens, and the frame before that must not say nothing came back.
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [suggestions, setSuggestions] = useState<ProjectTaskSuggestion[]>([]);
   // Indices of accepted suggestions; everything starts accepted.
@@ -86,7 +88,7 @@ export function ProjectTaskSuggestionsSheet({
   useEffect(() => {
     if (!visible) {
       requestIdRef.current++;
-      setLoading(false);
+      setLoading(true);
       setSuggestions([]);
       setAccepted(new Set());
       setError(null);

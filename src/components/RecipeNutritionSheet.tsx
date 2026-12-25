@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useNavigation } from '@react-navigation/native';
 import { NUTRIENT_KEYS, type FoodNutrition, type NutrientKey } from '../types';
@@ -511,9 +511,8 @@ export function RecipeNutritionSheet({ visible, reading, recipeId, recipeName, s
                       label="Estimate again"
                       variant="neutral"
                       onPress={runEstimate}
-                      disabled={estimating}
+                      busy={estimating}
                     />
-                    {estimating && <ActivityIndicator color={colors.textSecondary} />}
                   </View>
                 </>
               ) : (
@@ -522,10 +521,9 @@ export function RecipeNutritionSheet({ visible, reading, recipeId, recipeName, s
                     label="Estimate with AI"
                     icon="sparkles"
                     onPress={runEstimate}
-                    disabled={estimating}
+                    busy={estimating}
                     accessibilityLabel="Estimate this recipe’s nutrition with AI"
                   />
-                  {estimating && <ActivityIndicator color={colors.textSecondary} />}
                 </View>
               )}
               {!!estimateError && <Text style={styles.gapReason}>{estimateError}</Text>}

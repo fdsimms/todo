@@ -104,9 +104,11 @@ export function ContactPickerSheet({ visible, onPick, onClose, fillingPersonId }
   const [scope, setScope] = useState<ContactsAccessScope | null>(null);
   const { query, clear: clearQuery, inputRef, props: filterField } = useFilterField();
   const [results, setResults] = useState<ContactCandidate[]>([]);
-  const [searching, setSearching] = useState(false);
   const [limited, setLimited] = useState<ContactCandidate[]>([]);
-  const [limitedLoading, setLimitedLoading] = useState(false);
+  const [limitedLoading, setLimitedLoading] = useState(true);
+  // The text the results on screen answer, so the frame between a keystroke
+  // and the search starting doesn't say nobody matches.
+  const [searchedFor, setSearchedFor] = useState('');
   const [added, setAdded] = useState<string[]>([]);
 
   useEffect(() => {
@@ -116,6 +118,8 @@ export function ContactPickerSheet({ visible, onPick, onClose, fillingPersonId }
     setAdded([]);
     setScope(null);
     setLimited([]);
+    setLimitedLoading(true);
+    setSearchedFor('');
     let live = true;
     getContactsPermission().then(p => { if (live) setPermission(p); });
     return () => { live = false; };
@@ -131,7 +135,6 @@ export function ContactPickerSheet({ visible, onPick, onClose, fillingPersonId }
       if (!live) return;
       setScope(s);
       if (s !== 'limited') return;
-      setLimitedLoading(true);
       const all = await fetchLimitedContacts();
       if (live) { setLimited(all); setLimitedLoading(false); }
     });
@@ -155,14 +158,13 @@ export function ContactPickerSheet({ visible, onPick, onClose, fillingPersonId }
   const searchToken = useRef(0);
   useEffect(() => {
     if (!visible || permission !== 'granted' || scope !== 'all') return;
-    if (!canSearchContacts(query)) { setResults([]); setSearching(false); return; }
+    if (!canSearchContacts(query)) { setResults([]); setSearchedFor(''); return; }
     const token = ++searchToken.current;
-    setSearching(true);
     const timer = setTimeout(async () => {
       const found = await searchContacts(query);
       if (searchToken.current !== token) return;
       setResults(found);
-      setSearching(false);
+      setSearchedFor(query);
     }, SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(timer);
   }, [query, visible, permission, scope]);
@@ -242,7 +244,7 @@ export function ContactPickerSheet({ visible, onPick, onClose, fillingPersonId }
             <Text style={styles.note}>
               Type a name to find somebody. Nothing is read from your contacts until you do.
             </Text>
-          ) : (scope === 'limited' ? limitedLoading : searching) ? (
+          ) : scope === null || (scope === 'limited' ? limitedLoading : searchedFor !== query && shown.length === 0) ? (
             <View style={styles.spinner}><ActivityIndicator color={colors.textTertiary} /></View>
           ) : shown.length === 0 ? (
             <Text style={styles.note}>

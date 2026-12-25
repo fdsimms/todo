@@ -24,6 +24,7 @@ import { MergedCalendarsBadge } from './MergedCalendarsBadge';
 import { EventTail } from './EventTail';
 import { MIN_TAIL_HEIGHT, tailHeightFor, tailLimitMinutes } from '../utils/eventTail';
 import { TimelineTaskBox } from './TimelineTaskBox';
+import { BusyIcon } from './BusyIcon';
 import { useTimelineFabAim, type TimelineFabHandle } from '../hooks/useTimelineFabAim';
 import { MERGED_BADGE_COMPACT_GUTTER, MERGED_BADGE_ROW_HEIGHT, mergedBadgeLabel } from '../utils/mergeCalendarEvents';
 import { MEAL_SLOT_LABELS, type MealPlanEntry } from '../types';
@@ -67,6 +68,8 @@ interface Props {
    * then be a confident lie, so the band says so instead.
    */
   busyKnown: boolean;
+  /** The read for this day is still running, which the band says in place of "not read". */
+  busyPending?: boolean;
   /**
    * Past the fortnight read, only events spanning several days were read for
    * this day (the trip read). The notice says that rather than "not read",
@@ -152,7 +155,7 @@ function blockTint(color: string | undefined, colors: Colors, alpha = '33'): str
  * distinction the whole feature rests on.
  */
 export const DayTimeline = forwardRef<TimelineFabHandle, Props>(function DayTimeline({
-  dayKey, dayStart, timeline, meals, busyKnown, tripOnly = false, use24Hour, nowMinutes, onPressTask, onToggleTask, onPressEvent, onPressSlot,
+  dayKey, dayStart, timeline, meals, busyKnown, busyPending = false, tripOnly = false, use24Hour, nowMinutes, onPressTask, onToggleTask, onPressEvent, onPressSlot,
   placeholderMinutes = null, eventColor, canMoveEvent, onHoldLockedEvent, onCreateRange, onRescheduleEvent, onDragStateChange,
 }: Props, handleRef) {
   const colors = useColors();
@@ -273,7 +276,8 @@ export const DayTimeline = forwardRef<TimelineFabHandle, Props>(function DayTime
     ...(busyKnown ? [] : [{
       key: 'unknown',
       icon: 'help-circle-outline' as const,
-      text: tripOnly ? 'Only events lasting several days are read this far ahead' : 'Calendar not read for this day',
+      busy: busyPending,
+      text: busyPending ? 'Reading your calendar…' : tripOnly ? 'Only events lasting several days are read this far ahead' : 'Calendar not read for this day',
     }]),
     ...allDay.map(e => ({ key: `ad-${e.id}`, icon: 'calendar-outline' as const, text: e.title })),
     ...meals.map(m => ({
@@ -291,7 +295,9 @@ export const DayTimeline = forwardRef<TimelineFabHandle, Props>(function DayTime
         <View style={styles.band}>
           {bandItems.map(item => (
             <View key={item.key} style={styles.bandRow}>
-              <Ionicons name={item.icon} size={14} color={colors.textSecondary} />
+              {'busy' in item && item.busy
+                ? <BusyIcon size={14} color={colors.textSecondary} />
+                : <Ionicons name={item.icon} size={14} color={colors.textSecondary} />}
               <Text style={styles.bandText} numberOfLines={1}>{item.text}</Text>
             </View>
           ))}

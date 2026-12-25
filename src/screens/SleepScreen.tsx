@@ -1,9 +1,8 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
-import { useFocusEffect } from '@react-navigation/native';
 import { navigationRef } from '../navigation/navigationRef';
 import { format } from 'date-fns/format';
 import { addDays } from 'date-fns/addDays';
@@ -44,6 +43,7 @@ import { SleepHoursChart, SleepStageTimeline, SleepStagesBar, SleepTimesChart } 
 import { SleepGoalSheet } from '../components/SleepGoalSheet';
 import { InlineAction } from '../components/InlineAction';
 import { useListScrollToTop } from '../hooks/useListScrollToTop';
+import { useReadOnFocus } from '../hooks/useReadOnFocus';
 import { ScrollToTopButton } from '../components/ScrollToTopButton';
 
 /**
@@ -100,14 +100,7 @@ export function SleepScreen() {
   const [stageDayKey, setStageDayKey] = useState<string | null>(null);
   const activeRange = SLEEP_RANGES.find(r => r.days === rangeDays) ?? SLEEP_RANGES[1];
 
-  // On every visit, for `WeightScreen`'s reason: the screen stays mounted for
-  // the session, and a night the watch synced while the app was open would
-  // otherwise never show. refreshSleep guards itself against overlapping reads.
-  useFocusEffect(
-    useCallback(() => {
-      if (healthReadEnabled) void refreshSleep();
-    }, [healthReadEnabled, refreshSleep]),
-  );
+  const readSettled = useReadOnFocus(healthReadEnabled, refreshSleep);
 
   const nights = allNights ?? [];
   const todayKey = getLogicalDayKey(new Date());
@@ -208,22 +201,23 @@ export function SleepScreen() {
   }
 
   if (nights.length === 0) {
+    const reading = loadingSleep || (allNights === null && !readSettled);
     return (
       <View style={[styles.container, { paddingTop: insets.top }]}>
         {header}
         <PageColors>
         <EmptyState
           icon="moon-outline"
-          title={loadingSleep || allNights === null ? 'Reading Health…' : 'No sleep recorded'}
+          title={reading ? 'Reading Health…' : 'No sleep recorded'}
           // A refused read and an empty one are the same answer from Health.
           // Sleep was added to the read list after steps, and the app never
           // asks again on its own, so an install that allowed steps earlier
           // gets no sleep until the access row is tapped. The button goes there.
-          subtitle={loadingSleep || allNights === null
+          subtitle={reading
             ? undefined
             : `Nothing recorded in the last ${SLEEP_HISTORY_DAYS} days, or Health isn’t sharing sleep. If you allowed access before sleep was added, check Health access in Settings.`}
-          actionLabel={loadingSleep || allNights === null ? undefined : 'Check Health access'}
-          onAction={loadingSleep || allNights === null
+          actionLabel={reading ? undefined : 'Check Health access'}
+          onAction={reading
             ? undefined
             : () => { haptics.tap(); navigateToSettingsEntry(navigationRef, 'healthAccess'); }}
           bottomOffset={tabBarHeight}

@@ -961,10 +961,10 @@ export function SuggestMealsSheet({
           left={<SheetHeaderButton label={BUTTON_LABEL.cancel} role="cancel" onPress={handleCancel} disabled={saving} minWidth={72} />}
           right={
             <SheetHeaderButton
-              label={saving ? 'Saving…' : selected.size > 0 ? `Save (${selected.size})` : BUTTON_LABEL.save}
+              label={selected.size > 0 ? `Save (${selected.size})` : BUTTON_LABEL.save}
               role="confirm"
               onPress={handleSave}
-              disabled={saving}
+              busy={saving}
               minWidth={72}
               accessibilityLabel={selected.size > 0 ? `Save ${selected.size} selected meals` : BUTTON_LABEL.save}
             />

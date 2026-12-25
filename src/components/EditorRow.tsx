@@ -8,6 +8,7 @@ import { haptics } from '../utils/haptics';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { RotatingChevron } from './RotatingChevron';
 import { HoverTouchable } from './HoverTouchable';
+import { BusyIcon } from './BusyIcon';
 
 interface Props {
   icon: string;
@@ -23,6 +24,8 @@ interface Props {
    * swaps the disclosure chevron for an up/down one.
    */
   expanded?: boolean;
+  /** What the picker needs is being read: a spinner takes the chevron's place. */
+  busy?: boolean;
   onPress: () => void;
   onClear?: () => void;
 }
@@ -32,14 +35,16 @@ interface Props {
  * Lives here rather than in each editor so the task, project and template
  * forms can't drift apart in padding, chevron or clear-button behaviour.
  */
-export function EditorRow({ icon, label, value, hint, caption, expanded, onPress, onClear }: Props) {
+export function EditorRow({ icon, label, value, hint, caption, expanded, busy = false, onPress, onClear }: Props) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const hideHelpText = useSettingsStore(s => s.hideHelpText);
 
   // A row that opens a picker points forward; one whose controls unfold in
   // place turns its chevron as it opens.
-  const chevron = expanded === undefined
+  const chevron = busy
+    ? <BusyIcon size={14} color={colors.textSecondary} />
+    : expanded === undefined
     ? <Ionicons name="chevron-forward" size={14} color={colors.textSecondary} />
     : <RotatingChevron open={expanded} size={14} color={colors.textSecondary} />;
 
@@ -50,7 +55,7 @@ export function EditorRow({ icon, label, value, hint, caption, expanded, onPress
       activeOpacity={interaction.activeOpacity}
       accessibilityRole="button"
       accessibilityLabel={`${label}${value ? `: ${value.replace(/\n/g, ', ')}` : ''}${caption && value ? `. ${caption}` : ''}`}
-      accessibilityState={expanded === undefined ? undefined : { expanded }}
+      accessibilityState={expanded === undefined && !busy ? undefined : { expanded, busy }}
     >
       <Ionicons name={icon as never} size={18} color={value ? colors.accent : colors.textSecondary} />
       <View style={[styles.content, !value && styles.contentNoValue]}>

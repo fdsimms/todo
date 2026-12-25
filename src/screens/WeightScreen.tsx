@@ -1,9 +1,9 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, ScrollView, StyleSheet, TouchableOpacity } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
-import { useFocusEffect, useRoute } from '@react-navigation/native';
+import { useRoute } from '@react-navigation/native';
 import { navigateToTab, navigationRef } from '../navigation/navigationRef';
 import { format } from 'date-fns/format';
 import { addDays } from 'date-fns/addDays';
@@ -48,6 +48,7 @@ import { LogWeightSheet } from '../components/LogWeightSheet';
 import { WeightGoalSheet } from '../components/WeightGoalSheet';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { useListScrollToTop } from '../hooks/useListScrollToTop';
+import { useReadOnFocus } from '../hooks/useReadOnFocus';
 import { ScrollToTopButton } from '../components/ScrollToTopButton';
 import { ProgressBar } from '../components/ProgressBar';
 
@@ -175,20 +176,7 @@ export function WeightScreen() {
   // for a weight goal lands on. No `returnTo`: see `resetToWeightGoal`.
   useRouteArrival(route.params?.openGoal, () => setGoalOpen(true));
 
-  // On every visit, not only the first: the screen stays mounted for the
-  // session, so a weigh-in the scale sent to Health, or a day rolling over,
-  // never showed while the app stayed open. refreshWeight guards itself
-  // against overlapping reads.
-  // Whether a read has come back this session, whatever it found. Until one
-  // has, a null series is "not read yet" rather than "nothing there"; a read
-  // that throws or has no bridge still settles it, so the empty state can't
-  // be stuck behind "Reading Health…".
-  const [readSettled, setReadSettled] = useState(false);
-  useFocusEffect(
-    useCallback(() => {
-      if (healthReadEnabled) void refreshWeight().finally(() => setReadSettled(true));
-    }, [healthReadEnabled, refreshWeight]),
-  );
+  const readSettled = useReadOnFocus(healthReadEnabled, refreshWeight);
 
   const points = weightSeries ?? [];
   // Whether Health has anything at all, over the full fetch window — this is

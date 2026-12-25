@@ -5,6 +5,7 @@ import { ActionMenu } from './ActionMenu';
 import { FadeInImage } from './FadeInImage';
 import { PhotoViewer } from './PhotoViewer';
 import { useSheetMount } from '../hooks/useSheetMount';
+import { useBusy } from '../hooks/useBusy';
 import type { CardAnchor } from './CardSheet';
 import { useColors } from '../theme/ThemeContext';
 import { spacing, radius, iconSize, interaction, type Colors } from '../theme';
@@ -14,6 +15,7 @@ import { alertPermissionOff } from '../utils/permissionAlert';
 import { pickPhotoIntoFolder, storedFileName, type RecipePhotoSource } from '../utils/recipePhoto';
 import { JOURNAL_PHOTO_FOLDER, MAX_JOURNAL_PHOTOS, journalPhotosOnDevice } from '../utils/journalPhotos';
 import { HoverTouchable } from './HoverTouchable';
+import { BusyIcon } from './BusyIcon';
 
 interface Props {
   /** File names in the journal photo folder. Names whose file isn't here are left out. */
@@ -40,6 +42,7 @@ export function JournalPhotoStrip({ photos, title, onAdd, onRemove, size = 64 }:
   const [viewing, setViewing] = useState<number | null>(null);
   const [menuAnchor, setMenuAnchor] = useState<CardAnchor | null>(null);
   const editable = !!onAdd;
+  const adding = useBusy();
   // Mounted on first use and kept: in the journal list every row has a strip,
   // and a closed viewer still costs a mounted component per row.
   const mountViewer = useSheetMount(viewing !== null);
@@ -100,10 +103,14 @@ export function JournalPhotoStrip({ photos, title, onAdd, onRemove, size = 64 }:
             setMenuAnchor({ x: e.nativeEvent.pageX, y: e.nativeEvent.pageY });
           }}
           activeOpacity={interaction.activeOpacity}
+          disabled={adding.busy}
+          accessibilityState={{ disabled: adding.busy, busy: adding.busy }}
           accessibilityRole="button"
           accessibilityLabel="Add a photo"
         >
-          <Ionicons name="camera-outline" size={iconSize.md} color={colors.accentText} />
+          {adding.busy
+            ? <BusyIcon size={iconSize.md} color={colors.accentText} />
+            : <Ionicons name="camera-outline" size={iconSize.md} color={colors.accentText} />}
         </HoverTouchable>
       )}
       {mountMenu && <ActionMenu
@@ -111,8 +118,8 @@ export function JournalPhotoStrip({ photos, title, onAdd, onRemove, size = 64 }:
         title="Add a photo"
         anchor={menuAnchor}
         actions={[
-          { key: 'camera', label: 'Take a photo', icon: 'camera-outline', onPress: () => { void pick('camera'); } },
-          { key: 'library', label: 'Choose from library', icon: 'images-outline', onPress: () => { void pick('library'); } },
+          { key: 'camera', label: 'Take a photo', icon: 'camera-outline', onPress: () => { void adding.run(() => pick('camera')); } },
+          { key: 'library', label: 'Choose from library', icon: 'images-outline', onPress: () => { void adding.run(() => pick('library')); } },
         ]}
         onClose={() => setMenuAnchor(null)}
       />}
