@@ -145,6 +145,97 @@ index 917dc6d..9cb123d 100644
      _backedTextInputView.inputAccessoryViewID = RCTNSStringFromString(newTextInputProps.inputAccessoryViewID);
    }
  
+diff --git a/node_modules/react-native/React/Fabric/Mounting/ComponentViews/View/RCTViewComponentView.mm b/node_modules/react-native/React/Fabric/Mounting/ComponentViews/View/RCTViewComponentView.mm
+index b033b7c..cd88cf1 100644
+--- a/node_modules/react-native/React/Fabric/Mounting/ComponentViews/View/RCTViewComponentView.mm
++++ b/node_modules/react-native/React/Fabric/Mounting/ComponentViews/View/RCTViewComponentView.mm
+@@ -867,6 +867,40 @@ static CALayerCornerCurve CornerCurveFromBorderCurve(BorderCurve borderCurve)
+   }
+ }
+ 
++// Patched (see patches/ in the app): a view with only some corners rounded was drawn through a
++// CAShapeLayer mask, once for its background and once more when it clips. iOS renders a masked layer off
++// screen on every frame, so a list of partly rounded rows had several of those to do while it scrolled.
++// A CALayer can round just some of its corners by itself, as long as they share one circular radius.
++static const CACornerMask kAllCorners =
++    kCALayerMinXMinYCorner | kCALayerMaxXMinYCorner | kCALayerMinXMaxYCorner | kCALayerMaxXMaxYCorner;
++
++// The corners to round, all by `radius`, or 0 when the shape still needs a mask: radii that differ, an
++// elliptical corner, or a radius past half the shorter side, which Core Animation doesn't draw the way
++// the mask does.
++static CACornerMask RoundedCornersWithoutMask(const BorderRadii &radii, CGSize size, CGFloat *radius)
++{
++  const CornerRadii corners[] = {radii.topLeft, radii.topRight, radii.bottomLeft, radii.bottomRight};
++  const CACornerMask masks[] = {
++      kCALayerMinXMinYCorner, kCALayerMaxXMinYCorner, kCALayerMinXMaxYCorner, kCALayerMaxXMaxYCorner};
++  CACornerMask rounded = 0;
++  CGFloat shared = 0;
++  for (int i = 0; i < 4; i++) {
++    if (corners[i].horizontal == 0 && corners[i].vertical == 0) {
++      continue;
++    }
++    if (corners[i].horizontal != corners[i].vertical || (rounded != 0 && corners[i].horizontal != shared)) {
++      return 0;
++    }
++    shared = corners[i].horizontal;
++    rounded |= masks[i];
++  }
++  if (shared * 2 > MIN(size.width, size.height)) {
++    return 0;
++  }
++  *radius = shared;
++  return rounded;
++}
++
+ static RCTBorderStyle RCTBorderStyleFromBorderStyle(BorderStyle borderStyle)
+ {
+   switch (borderStyle) {
+@@ -1299,16 +1333,26 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
+ 
+   // clipping
+   self.currentContainerView.layer.mask = nil;
++  layer.maskedCorners = kAllCorners;
++  self.currentContainerView.layer.maskedCorners = kAllCorners;
+   if (self.currentContainerView.clipsToBounds) {
+     BOOL clipToPaddingBox = ReactNativeFeatureFlags::enableIOSViewClipToPaddingBox();
+     if (!clipToPaddingBox) {
++      CGFloat partRadius = 0;
+       if (borderMetrics.borderRadii.isUniform()) {
+         self.currentContainerView.layer.cornerRadius = borderMetrics.borderRadii.topLeft.horizontal;
++      } else if (
++          CACornerMask rounded =
++              RoundedCornersWithoutMask(borderMetrics.borderRadii, self.bounds.size, &partRadius)) {
++        self.currentContainerView.layer.cornerRadius = partRadius;
++        self.currentContainerView.layer.cornerCurve = CornerCurveFromBorderCurve(BorderCurve::Circular);
++        self.currentContainerView.layer.maskedCorners = rounded;
+       } else {
+         CALayer *maskLayer =
+             [self createMaskLayer:self.bounds
+                      cornerInsets:RCTGetCornerInsets(
+                                       RCTCornerRadiiFromBorderRadii(borderMetrics.borderRadii), UIEdgeInsetsZero)];
++        self.currentContainerView.layer.cornerRadius = 0;
+         self.currentContainerView.layer.mask = maskLayer;
+       }
+ 
+@@ -1344,10 +1388,18 @@ static RCTBorderStyle RCTBorderStyleFromOutlineStyle(OutlineStyle outlineStyle)
+   // Bounds is needed here to account for scaling transforms properly and ensure
+   // we do not scale twice
+   layer.frame = CGRectMake(0, 0, self.layer.bounds.size.width, self.layer.bounds.size.height);
++  layer.maskedCorners = kAllCorners;
++  CGFloat partRadius = 0;
+   if (borderMetrics.borderRadii.isUniform()) {
+     layer.mask = nil;
+     layer.cornerRadius = borderMetrics.borderRadii.topLeft.horizontal;
+     layer.cornerCurve = CornerCurveFromBorderCurve(borderMetrics.borderCurves.topLeft);
++  } else if (
++      CACornerMask rounded = RoundedCornersWithoutMask(borderMetrics.borderRadii, self.bounds.size, &partRadius)) {
++    layer.mask = nil;
++    layer.cornerRadius = partRadius;
++    layer.cornerCurve = CornerCurveFromBorderCurve(BorderCurve::Circular);
++    layer.maskedCorners = rounded;
+   } else {
+     CAShapeLayer *maskLayer = [self
+         createMaskLayer:self.bounds
 diff --git a/node_modules/react-native/ReactCommon/react/nativemodule/core/platform/ios/ReactCommon/RCTTurboModule.mm b/node_modules/react-native/ReactCommon/react/nativemodule/core/platform/ios/ReactCommon/RCTTurboModule.mm
 index 516ae35..8d5d9ea 100644
 --- a/node_modules/react-native/ReactCommon/react/nativemodule/core/platform/ios/ReactCommon/RCTTurboModule.mm
