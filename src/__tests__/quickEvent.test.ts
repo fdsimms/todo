@@ -38,34 +38,34 @@ describe('parseQuickEvent', () => {
 
   // Friday Sep 25 2026, 2:25pm: 9am has gone by, so it is Saturday's.
   it('puts a bare clock time that already passed on tomorrow', () => {
-    expect(parseQuickEvent('Frankie italki 9am', opts).start).toEqual(new Date(2026, 8, 26, 9, 0));
-    expect(parseQuickEvent('Frankie italki at 9am', opts).start).toEqual(new Date(2026, 8, 26, 9, 0));
-    expect(parseQuickEvent('Frankie italki 9am for 2h', opts).end).toEqual(new Date(2026, 8, 26, 11, 0));
+    expect(parseQuickEvent('Maya italki 9am', opts).start).toEqual(new Date(2026, 8, 26, 9, 0));
+    expect(parseQuickEvent('Maya italki at 9am', opts).start).toEqual(new Date(2026, 8, 26, 9, 0));
+    expect(parseQuickEvent('Maya italki 9am for 2h', opts).end).toEqual(new Date(2026, 8, 26, 11, 0));
   });
 
   it('keeps a bare clock time that is still ahead on today', () => {
-    expect(parseQuickEvent('Frankie italki 5pm', opts).start).toEqual(new Date(2026, 8, 25, 17, 0));
+    expect(parseQuickEvent('Maya italki 5pm', opts).start).toEqual(new Date(2026, 8, 25, 17, 0));
   });
 
   it('keeps a past time when the line names the day', () => {
-    expect(parseQuickEvent('Frankie italki today 9am', opts).start).toEqual(new Date(2026, 8, 25, 9, 0));
+    expect(parseQuickEvent('Maya italki today 9am', opts).start).toEqual(new Date(2026, 8, 25, 9, 0));
   });
 
   it('puts a bare clock range that already passed on tomorrow', () => {
-    expect(parseQuickEvent('Frankie italki 9-10am', opts).start).toEqual(new Date(2026, 8, 26, 9, 0));
+    expect(parseQuickEvent('Maya italki 9-10am', opts).start).toEqual(new Date(2026, 8, 26, 9, 0));
   });
 
   // The sheet already has Sunday Sep 27: a bare time belongs to it, passed or not.
   it('puts a bare clock time on the day already chosen', () => {
     const chosenDay = new Date(2026, 8, 27, 18, 0);
-    expect(parseQuickEvent('Frankie italki 9:30am', { ...opts, chosenDay }).start).toEqual(new Date(2026, 8, 27, 9, 30));
-    expect(parseQuickEvent('Frankie italki 9-10am', { ...opts, chosenDay }).start).toEqual(new Date(2026, 8, 27, 9, 0));
-    expect(parseQuickEvent('Frankie italki 9am', { ...opts, chosenDay: now }).start).toEqual(new Date(2026, 8, 25, 9, 0));
+    expect(parseQuickEvent('Maya italki 9:30am', { ...opts, chosenDay }).start).toEqual(new Date(2026, 8, 27, 9, 30));
+    expect(parseQuickEvent('Maya italki 9-10am', { ...opts, chosenDay }).start).toEqual(new Date(2026, 8, 27, 9, 0));
+    expect(parseQuickEvent('Maya italki 9am', { ...opts, chosenDay: now }).start).toEqual(new Date(2026, 8, 25, 9, 0));
   });
 
   it('lets a day named in the line win over the chosen day', () => {
     const chosenDay = new Date(2026, 8, 27, 18, 0);
-    expect(parseQuickEvent('Frankie italki sat 9am', { ...opts, chosenDay }).start).toEqual(new Date(2026, 8, 26, 9, 0));
+    expect(parseQuickEvent('Maya italki sat 9am', { ...opts, chosenDay }).start).toEqual(new Date(2026, 8, 26, 9, 0));
   });
 
   it('names everybody mentioned', () => {

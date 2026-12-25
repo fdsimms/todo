@@ -12,7 +12,7 @@ import { generatedSourceOf } from './generatedTasks';
  * - **Listen** (`listen:<day>:<group>`): "Recordmendations: <album>", written
  *   once the album has arrived, ready (never completed for them) once they have
  *   rated it or written a note. The tap stays a person's.
- * - **Pick** (`pick:<day>:<group>`): "Line up an album for Brittany" or "Your
+ * - **Pick** (`pick:<day>:<group>`): "Line up an album for Maya" or "Your
  *   turn to pick in <club>", written while a pick is theirs, ready once
  *   something is lined up.
  * - **Each is written once a day**: its source id names the day and the group,

@@ -5573,7 +5573,7 @@ describe('demo seed — groceries, recipes, meals and the fridge', () => {
     const today = dayKeyOf(getCurrentDayStart());
 
     const rec = tasks.filter(t => t.generatedKind === 'recordmendations');
-    expect(rec.map(t => t.title).sort()).toEqual(['Line up an album for Brittany', 'Recordmendations: In Rainbows by Radiohead']);
+    expect(rec.map(t => t.title).sort()).toEqual(['Line up an album for Maya', 'Recordmendations: In Rainbows by Radiohead']);
     expect(rec.map(t => t.generatedSourceId).sort()).toEqual([`listen:${today}:demo-friends`, `pick:${today}:demo-us`]);
     for (const task of rec) {
       expect(task.category).toBe('Personal');

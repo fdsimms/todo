@@ -2227,7 +2227,7 @@ export function seedDemoData(): void {
     ...generatedBy('recordmendations', recordmendationsListenSourceId(dayKeyOf(today), 'demo-friends')),
   });
   addTask({
-    title: recordmendationsPickTitle({ name: 'Us' }, { forName: 'Brittany', club: false }),
+    title: recordmendationsPickTitle({ name: 'Us' }, { forName: 'Maya', club: false }),
     dueDate: today.toISOString(),
     category: 'Personal',
     linkUrl: RECORDMENDATIONS_LINK,
