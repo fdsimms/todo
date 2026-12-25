@@ -1,13 +1,14 @@
 /**
  * Notices that JS timers stopped while the app was open, so it can be read back
- * from the error log. The native side restarts them (the RCTTiming hunk in
- * patches/); this is the only record that it had to.
+ * from the error log. The native side runs them itself within about half a
+ * second (the RCTTiming hunk in patches/) and leaves a note saying so, which
+ * `useTimerStallLog` logs too. A late heartbeat therefore means a stall that
+ * the native side missed, or a long stretch of busy JavaScript.
  */
 
 export const STALL_HEARTBEAT_MS = 5000;
 
-// The native check restarts a timer once it is 2 seconds overdue, so a smaller
-// threshold than this would sit above what a recovered stall looks like.
+// Well past the half second a stall the native side caught takes to recover from.
 export const STALL_LATE_MS = 1800;
 
 /** How late a heartbeat ran, in ms, when it was late enough to log. Null otherwise. */

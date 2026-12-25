@@ -18,3 +18,8 @@ export function startDeviceMetrics(): void {
 export function readDevicePayloads(): string[] {
   return bridge().readMetricPayloads();
 }
+
+/** Why JS timers last had to be run without the display link, read once. Null when they haven't. */
+export function takeTimerStallNote(): string | null {
+  return bridge().takeTimerStallNote();
+}
