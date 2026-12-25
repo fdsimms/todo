@@ -333,6 +333,7 @@ export function InventRecipeSheet({ visible, onClose, onCreated }: Props) {
             <View style={styles.generateError}>
               <Text style={styles.generateErrorText}>{generateError}</Text>
               <InlineAction
+                style={styles.generateRetry}
                 label="Try again"
                 icon="refresh"
                 variant="neutral"
@@ -393,6 +394,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   generating: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.sm },
   generatingText: { fontSize: font.sm, color: colors.textSecondary },
   generateError: { gap: spacing.sm, alignItems: 'flex-start' },
+  generateRetry: { alignSelf: 'flex-end', marginTop: spacing.xs },
   generateErrorText: { fontSize: font.sm, color: colors.redText, lineHeight: lineHeight.sm },
 
   row: {

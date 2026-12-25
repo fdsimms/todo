@@ -2213,7 +2213,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   restsOffBanner: { marginHorizontal: spacing.md, marginTop: spacing.smd, backgroundColor: colors.bgSecondary, borderRadius: radius.md, paddingLeft: spacing.md, paddingRight: spacing.sm, paddingVertical: spacing.sm, flexDirection: 'row', alignItems: 'center', gap: spacing.smd },
   restsOffText: { flex: 1, minWidth: 0, color: colors.textSecondary, fontSize: font.sm },
   restsOffBold: { color: colors.orangeText, fontWeight: fontWeight.semibold },
-  swapAllRow: { alignSelf: 'flex-start', marginTop: spacing.smd },
+  swapAllRow: { alignSelf: 'flex-end', marginTop: spacing.smd },
   scroll: { paddingHorizontal: spacing.md, paddingBottom: spacing.lg },
   emptyWrap: { padding: spacing.md },
   emptyList: { marginTop: spacing.md },

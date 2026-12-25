@@ -502,7 +502,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   },
   lastLabel: { color: colors.textSecondary, fontSize: font.xs },
   lastText: { color: colors.text, fontSize: font.md, marginTop: spacing.xxs },
-  lastAction: { flexDirection: 'row', marginTop: spacing.smd },
+  lastAction: { flexDirection: 'row', marginTop: spacing.smd, justifyContent: 'flex-end' },
   section: { marginTop: spacing.lg },
   sectionHead: {
     flexDirection: 'row',
@@ -557,7 +557,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   },
   staleText: { color: colors.text, fontSize: font.sm },
   staleCaption: { color: colors.warningText, fontSize: font.xs },
-  staleActions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  staleActions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, justifyContent: 'flex-end', marginTop: spacing.xs },
   amountRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',

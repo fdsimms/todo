@@ -192,11 +192,11 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   title: { flex: 1, color: colors.text, fontSize: font.md, fontWeight: fontWeight.semibold },
   body: { color: colors.textSecondary, fontSize: font.sm, lineHeight: lineHeight.sm },
   dismiss: { padding: spacing.xs },
-  // Aligned left rather than stretched: it's an offer to go somewhere, not the
+  // Content width rather than stretched: it's an offer to go somewhere, not the
   // card's primary action, and a full-width button would read as one.
   linkButton: {
-    alignSelf: 'flex-start',
-    marginTop: spacing.xs,
+    alignSelf: 'flex-end',
+    marginTop: spacing.sm,
     backgroundColor: colors.accentFill,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,

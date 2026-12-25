@@ -507,7 +507,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   detailValue: { fontSize: font.md, color: colors.text, marginTop: spacing.xxs },
   detailNote: { marginTop: spacing.md },
   detailEmpty: { color: colors.textTertiary, fontSize: font.sm },
-  detailAction: { alignSelf: 'flex-start', marginTop: spacing.md },
+  detailAction: { alignSelf: 'flex-end', marginTop: spacing.md },
   statRow: { flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.lg },
   statCell: {
     flex: 1,

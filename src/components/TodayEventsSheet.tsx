@@ -748,7 +748,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   focusCalendarRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xsm },
   focusCalendar: { flex: 1, color: colors.textSecondary, fontSize: font.md },
   focusTiming: { color: colors.accentText, fontSize: font.sm, fontWeight: fontWeight.semibold },
-  focusActions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.xs },
+  focusActions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.sm, justifyContent: 'flex-end' },
   headerSpacer: { width: 64 },
   list: { paddingTop: spacing.md, paddingBottom: spacing.xl },
   // Same flat footprint as CategoryOrderSheet's rows.
@@ -780,7 +780,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   rowEstimate: { color: colors.textSecondary, fontSize: font.xs, marginTop: spacing.xxs },
   rowPeople: { color: colors.textSecondary, fontSize: font.xs },
   panelHint: { color: colors.textSecondary, fontSize: font.xs, marginBottom: spacing.sm },
-  pillRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
+  pillRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, justifyContent: 'flex-end', marginTop: spacing.sm },
   // The "Who it's with" row below draws a hairline on its top edge, so the
   // pills need their own gap above it or they sit right on the line.
   pillRowAboveDivider: { marginBottom: spacing.smd },

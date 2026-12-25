@@ -909,5 +909,5 @@ const makeStyles = (colors: Colors, sheetMaxHeight: number) => StyleSheet.create
     backgroundColor: colors.accentFill,
   },
   haveOnLabel: { fontSize: font.sm, fontWeight: fontWeight.semibold, color: colors.onAccent },
-  restockAdd: { alignSelf: 'flex-start', marginHorizontal: spacing.md, marginTop: spacing.md },
+  restockAdd: { alignSelf: 'flex-end', marginHorizontal: spacing.md, marginTop: spacing.md },
 });

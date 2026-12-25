@@ -1494,7 +1494,7 @@ export function EstimatePanel({ description: rawDescription, onDescriptionChange
                     : 'Type anything it can’t show, like a sauce or what’s inside, then estimate again.'}
                 </Text>
                 {!loading && !!error && !estimate && !trimmed && (
-                  <InlineAction label="Try again" onPress={handleEstimate} style={styles.offerChange} />
+                  <InlineAction label="Try again" onPress={handleEstimate} style={styles.estimateRetry} />
                 )}
               </View>
               {loading && !estimate && <ActivityIndicator size="small" color={colors.accent} />}
@@ -1512,6 +1512,7 @@ export function EstimatePanel({ description: rawDescription, onDescriptionChange
           {queueableText != null && !loading && !reviewing && (
             <View style={styles.queueRow}>
               <InlineAction
+                style={styles.queueButton}
                 label="Save for later"
                 icon="time-outline"
                 onPress={handleSaveForLater}
@@ -1648,6 +1649,7 @@ export function EstimatePanel({ description: rawDescription, onDescriptionChange
                 <Text style={styles.hint}>Saved. Next time, find it under Log a saved meal.</Text>
               ) : (
                 <InlineAction
+                  style={styles.cardEnd}
                   label="Save as meal"
                   onPress={handleSaveMeal}
                   variant="neutral"
@@ -1688,6 +1690,7 @@ export function EstimatePanel({ description: rawDescription, onDescriptionChange
               ))}
               {answersPending && !loading && (
                 <InlineAction
+                  style={styles.cardEnd}
                   label="Update estimate"
                   onPress={handleUpdate}
                   accessibilityLabel="Update the estimate with your answers"
@@ -1790,6 +1793,7 @@ function PendingRecallCard({ styles, label, meta, amount, preview, error, onCanc
 
 function makeStyles(colors: Colors) {
   return StyleSheet.create({
+    cardEnd: { alignSelf: 'flex-end', marginTop: spacing.xs },
     root: { gap: spacing.md },
     panelHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.xsm },
     panelTitle: {
@@ -1814,7 +1818,7 @@ function makeStyles(colors: Colors) {
     amountRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xsm },
     amountWeighIn: { marginTop: spacing.sm },
     descriptionWeighIn: { marginBottom: spacing.md },
-    descriptionWeighInApply: { alignSelf: 'flex-start', marginTop: spacing.sm },
+    descriptionWeighInApply: { alignSelf: 'flex-end', marginTop: spacing.smd },
     amountInput: {
       flex: 1,
       backgroundColor: colors.bgSecondary,
@@ -1871,6 +1875,7 @@ function makeStyles(colors: Colors) {
     offerRowTop: { alignItems: 'flex-start' },
     offerMeta: { color: colors.textSecondary, fontSize: font.xs },
     offerChange: { alignSelf: 'flex-start', marginTop: spacing.xsm },
+    estimateRetry: { alignSelf: 'flex-end', marginTop: spacing.smd },
     offerAdd: {
       width: 32,
       height: 32,
@@ -1986,6 +1991,7 @@ function makeStyles(colors: Colors) {
     confirmActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: spacing.sm },
     error: { color: colors.redText, fontSize: font.sm, lineHeight: 18 },
     queueRow: { gap: spacing.xsm, alignItems: 'flex-start', marginTop: spacing.xsm },
+    queueButton: { alignSelf: 'flex-end', marginTop: spacing.xsm },
     queueHint: { color: colors.textSecondary, fontSize: font.sm, lineHeight: 18 },
   });
 }

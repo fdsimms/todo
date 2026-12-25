@@ -60,9 +60,9 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     lineHeight: lineHeight.sm,
   },
   link: {
-    alignSelf: 'flex-start',
+    alignSelf: 'flex-end',
     marginLeft: iconSize.sm + spacing.sm,
-    marginTop: spacing.sm,
+    marginTop: spacing.smd,
     minHeight: 32,
     justifyContent: 'center',
     paddingHorizontal: spacing.smd,

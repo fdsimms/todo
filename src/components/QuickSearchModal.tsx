@@ -978,5 +978,6 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     paddingHorizontal: spacing.xs,
     borderTopWidth: border.hairline,
     borderTopColor: colors.separator,
+    justifyContent: 'flex-end',
   },
 });

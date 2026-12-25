@@ -155,6 +155,6 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   pillText: { color: colors.text, fontSize: font.sm, fontWeight: fontWeight.medium },
   pillTextOn: { color: colors.onAccent, fontWeight: fontWeight.semibold },
   empty: { color: colors.textSecondary, fontSize: font.sm },
-  saveHere: { alignSelf: 'flex-start' },
+  saveHere: { alignSelf: 'flex-end' },
   hint: { color: colors.textSecondary, fontSize: font.xs },
 });

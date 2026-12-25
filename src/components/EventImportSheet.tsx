@@ -381,6 +381,7 @@ export function EventImportSheet({ visible, onClose, onImported }: Props) {
             photo without the network. */}
         {!!error && mode === 'paste' && !!text.trim() && (
           <InlineAction
+            style={styles.offlineAction}
             label="Read it without Claude"
             icon="flash-off-outline"
             variant="neutral"
@@ -429,6 +430,7 @@ export function EventImportSheet({ visible, onClose, onImported }: Props) {
 
 function makeStyles(colors: Colors) {
   return StyleSheet.create({
+    offlineAction: { alignSelf: 'flex-end' },
     root: { flex: 1, backgroundColor: colors.bg },
     header: {
       flexDirection: 'row',

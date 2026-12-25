@@ -396,7 +396,7 @@ function makeStyles(colors: Colors) {
     stepBody: { flex: 1 },
     stepText: { color: colors.text, fontSize: font.md },
     dropped: { color: colors.textTertiary, textDecorationLine: 'line-through' },
-    swap: { paddingHorizontal: spacing.md, paddingTop: spacing.lg, alignItems: 'flex-start' },
+    swap: { paddingHorizontal: spacing.md, paddingTop: spacing.lg, alignItems: 'flex-end' },
     swapHint: { color: colors.textTertiary, fontSize: font.xs, paddingTop: spacing.xs },
   });
 }

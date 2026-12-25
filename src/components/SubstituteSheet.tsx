@@ -846,6 +846,7 @@ export function SubstituteSheet({ visible, itemId: liveItemId, editingSubItemId 
                       <ActivityIndicator style={styles.suggestSpinner} color={colors.textTertiary} />
                     ) : (
                       <InlineAction
+                        style={styles.suggestButton}
                         label="Suggest alternatives"
                         icon="sparkles-outline"
                         tint={colors.purpleText}
@@ -966,11 +967,12 @@ function makeStyles(colors: Colors) {
       marginBottom: spacing.sm,
     },
     recordedBody: {},
-    recordedActions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+    recordedActions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, justifyContent: 'flex-end', marginTop: spacing.xs },
     suggestedSection: { paddingHorizontal: spacing.md },
     // The label carries the top margin when there are results; without one
     // this block is the first thing under the section above and needs its own.
     suggestAsk: { marginTop: spacing.lg, alignItems: 'flex-start' },
+    suggestButton: { alignSelf: 'flex-end' },
     suggestSpinner: { marginBottom: spacing.sm },
     suggestError: { color: colors.textTertiary, fontSize: font.sm, marginBottom: spacing.sm },
     footnote: {

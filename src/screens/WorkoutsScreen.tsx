@@ -684,7 +684,7 @@ export function WorkoutsScreen() {
           </View>
         )}
         {(next || raises.length > 0 || canMakeCurrent) && (
-          <View style={[styles.actions, cardStyles.programActions]}>
+          <View style={[styles.actions, cardStyles.programActions, styles.cardActions]}>
             {raises.length > 0 && <InlineAction label="Start again" surface="page" onPress={startNextCycle} />}
             {next && (
               <InlineAction
@@ -778,7 +778,7 @@ export function WorkoutsScreen() {
           ]}
         />
       </View>
-      <View style={styles.actions}>
+      <View style={[styles.actions, styles.cardActions]}>
         <InlineAction
           label="Resume"
           onPress={() => { haptics.tap(); useWorkoutModeStore.getState().show(); }}
@@ -1115,6 +1115,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   // The card's own color around the gap a dragged row leaves, so the card doesn't come apart.
   dropSlot: { marginHorizontal: sectionCard.inset, borderWidth: spacing.xs, borderColor: colors.card, backgroundColor: colors.bgTertiary },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.xs },
+  cardActions: { justifyContent: 'flex-end' },
   footHint: { color: colors.textTertiary, fontSize: font.xs, marginTop: spacing.sm },
 });
 

@@ -185,7 +185,7 @@ export function ExperimentsScreen() {
                         <InlineAction
                           label="Start today"
                           surface="page"
-                          style={styles.add}
+                          style={styles.startToday}
                           onPress={() => {
                             haptics.tap();
                             const started = startPlannedExperiment(experiment.id);
@@ -312,6 +312,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   // What a section says or offers in place of a row.
   block: { paddingHorizontal: spacing.md, paddingVertical: spacing.smd, alignItems: 'flex-start' },
   add: { alignSelf: 'flex-start', marginTop: spacing.smd },
+  startToday: { alignSelf: 'flex-end', marginTop: spacing.smd },
   // The milestones with enough days on each side to compare.
   figure: { paddingHorizontal: spacing.md, paddingVertical: spacing.smd },
   contrasts: { marginTop: spacing.md },

@@ -100,5 +100,5 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   name: { color: colors.text, fontSize: font.md, fontWeight: fontWeight.semibold },
   summary: { color: colors.textSecondary, fontSize: font.sm, marginTop: spacing.xxs },
   meta: { color: colors.textSecondary, fontSize: font.sm, marginTop: spacing.xxs },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.smd },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.smd, justifyContent: 'flex-end' },
 });

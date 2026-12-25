@@ -595,7 +595,7 @@ export function MoodLogSheet({ visible, editing = null, prefill = null, onClose 
           <Ionicons name="restaurant-outline" size={iconSize.md} color={colors.orangeText} style={styles.foodReminderIcon} />
           <View style={styles.foodReminderBody}>
             <Text style={styles.foodReminderText}>{foodReminderText(foodReminderHours)}</Text>
-            <InlineAction label="Log food" onPress={openFoodLog} surface="card" />
+            <InlineAction label="Log food" onPress={openFoodLog} surface="card" style={styles.logFood} />
           </View>
         </View>
       )}
@@ -759,6 +759,7 @@ export function MoodLogSheet({ visible, editing = null, prefill = null, onClose 
 }
 
 const makeStyles = (colors: Colors) => StyleSheet.create({
+  logFood: { alignSelf: 'flex-end', marginTop: spacing.xs },
   root: { flex: 1, backgroundColor: colors.bg },
   header: {
     flexDirection: 'row',

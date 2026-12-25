@@ -4788,7 +4788,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     backgroundColor: colors.purple + '26',
   },
   suggestValueText: { flex: 1, color: colors.text, fontSize: font.md, fontWeight: fontWeight.semibold },
-  suggestActions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  suggestActions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, justifyContent: 'flex-end', marginTop: spacing.xs },
   suggestStatusRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   suggestNote: { color: colors.textSecondary, fontSize: font.sm, lineHeight: lineHeight.sm },
   suggestError: { color: colors.redText, fontSize: font.sm, lineHeight: lineHeight.sm },

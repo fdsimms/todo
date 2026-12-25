@@ -1072,6 +1072,6 @@ function makeStyles(colors: Colors) {
     // textSecondary rather than the intro's tertiary: this says which walk a
     // drag changes, which is information, not an aside.
     tripCardText: { fontSize: font.sm, color: colors.textSecondary, lineHeight: 19 },
-    tripCardAction: { alignSelf: 'flex-start', marginTop: spacing.xxs },
+    tripCardAction: { alignSelf: 'flex-end', marginTop: spacing.xs },
   });
 }

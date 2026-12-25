@@ -146,7 +146,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   bannerHint: { color: colors.textSecondary, fontSize: font.sm, marginTop: spacing.xs },
   candidate: { color: colors.text, fontSize: font.md, fontWeight: fontWeight.semibold, marginTop: spacing.xs },
   candidateDetail: { color: colors.textSecondary, fontWeight: fontWeight.regular },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.smd },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.smd, justifyContent: 'flex-end' },
   noteLine: { marginTop: spacing.xsm },
   noteText: { ...rowMeta(colors) },
   noteLead: { color: colors.text, fontWeight: fontWeight.semibold },
