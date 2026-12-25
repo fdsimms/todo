@@ -1,24 +1,79 @@
 diff --git a/node_modules/react-native/React/CoreModules/RCTTiming.mm b/node_modules/react-native/React/CoreModules/RCTTiming.mm
-index 14ee784..69381c6 100644
+index 14ee784..4413ca0 100644
 --- a/node_modules/react-native/React/CoreModules/RCTTiming.mm
 +++ b/node_modules/react-native/React/CoreModules/RCTTiming.mm
-@@ -98,6 +98,7 @@ static const NSTimeInterval kIdleCallbackFrameDeadline = 0.001;
+@@ -26,6 +26,16 @@ static const NSTimeInterval kFrameDuration = 1.0 / 60.0;
+ // The minimum time left in a frame to trigger the idle callback.
+ static const NSTimeInterval kIdleCallbackFrameDeadline = 0.001;
+ 
++// Patched (see patches/ in the app): how often to look for a stalled timer, and
++// how overdue one has to be to count.
++static const NSTimeInterval kStallCheckInterval = 0.25;
++static const NSTimeInterval kStallOverdue = 0.25;
++// Frames the fallback runs with no sign of the display link before it's noted as
++// silent. A long render holds both back, and the link catches up well before this.
++static const NSUInteger kSilentFramesToNote = 30;
++// Read by todo-metrickit-bridge, which hands it to the app's error log.
++static NSString *const kStallNoteKey = @"todoTimerStallNote";
++
+ @interface _RCTTimer : NSObject
+ 
+ @property (nonatomic, strong, readonly) NSDate *target;
+@@ -98,6 +108,15 @@ static const NSTimeInterval kIdleCallbackFrameDeadline = 0.001;
  @implementation RCTTiming {
    NSMutableDictionary<NSNumber *, _RCTTimer *> *_timers;
    NSTimer *_sleepTimer;
++  // Patched. The run loop of the thread JS makes timers on. Everything below but
++  // the stall check runs there.
++  CFRunLoopRef _timingRunLoop;
 +  NSTimer *_stallTimer;
++  NSTimer *_fallbackTimer;
++  BOOL _displayLinkSilent;
++  CFTimeInterval _lastDisplayLinkFrame;
++  NSUInteger _framesSinceDisplayLink;
++  NSString *_stallNote;
    BOOL _sendIdleEvents;
    BOOL _inBackground;
    id<RCTTimingDelegate> _timingDelegate;
-@@ -134,6 +135,7 @@ RCT_EXPORT_MODULE()
-          [UIDevice currentDevice].proximityState)) {
-       [self appDidMoveToBackground];
+@@ -128,12 +147,16 @@ RCT_EXPORT_MODULE()
+   _paused = YES;
+   _timers = [NSMutableDictionary new];
+   _inBackground = NO;
++  _lastDisplayLinkFrame = CACurrentMediaTime();
+   RCTExecuteOnMainQueue(^{
+-    if (!self->_inBackground &&
+-        ([RCTSharedApplication() applicationState] == UIApplicationStateBackground ||
+-         [UIDevice currentDevice].proximityState)) {
+-      [self appDidMoveToBackground];
++    if ([RCTSharedApplication() applicationState] == UIApplicationStateBackground || [self isHeldNearProximitySensor]) {
++      [self performOnTimingThread:^(RCTTiming *timing) {
++        if (!timing->_inBackground) {
++          [timing appDidMoveToBackground];
++        }
++      }];
      }
 +    [self startStallCheck];
    });
  
    for (NSString *name in @[
-@@ -163,6 +165,64 @@ RCT_EXPORT_MODULE()
+@@ -142,14 +165,14 @@ RCT_EXPORT_MODULE()
+          UIApplicationWillTerminateNotification
+        ]) {
+     [[NSNotificationCenter defaultCenter] addObserver:self
+-                                             selector:@selector(appDidMoveToBackground)
++                                             selector:@selector(appDidMoveToBackgroundNotification)
+                                                  name:name
+                                                object:nil];
+   }
+ 
+   for (NSString *name in @[ UIApplicationDidBecomeActiveNotification, UIApplicationWillEnterForegroundNotification ]) {
+     [[NSNotificationCenter defaultCenter] addObserver:self
+-                                             selector:@selector(appDidMoveToForeground)
++                                             selector:@selector(appDidMoveToForegroundNotification)
+                                                  name:name
+                                                object:nil];
+   }
+@@ -163,6 +186,170 @@ RCT_EXPORT_MODULE()
  - (void)dealloc
  {
    [_sleepTimer invalidate];
@@ -26,18 +81,85 @@ index 14ee784..69381c6 100644
 +  dispatch_async(dispatch_get_main_queue(), ^{
 +    [stallTimer invalidate];
 +  });
++  if (_timingRunLoop) {
++    CFRelease(_timingRunLoop);
++  }
 +}
 +
-+// Patched (see patches/ in the app): JS timers have been seen to stop while the
-+// app stayed open and took taps, until it was sent to the background and
-+// reopened. The cause isn't known. Once a second, on the main run loop (which
-+// depends on neither the display link nor the sleep timer), look for a timer
-+// that is overdue and do what reopening the app does.
++// Patched (see patches/ in the app), from here to restartStalledTimers.
++//
++// JS timers have been seen to stop while the app stayed open and took taps: each
++// time it was sent to the background the overdue ones ran, and then they stopped
++// again. Short timers run only from the display link's frames, so a display link
++// that iOS has stopped calling holds every one of them, and asking it to resume
++// changes nothing. Why it stops isn't known. So a timer found overdue runs right
++// away, and a plain timer on the same run loop stands in for the display link
++// until it next calls.
++
++// The lifecycle and proximity notifications arrive on the main thread while
++// everything else here runs on the JS thread, and the two raced over _paused and
++// _sleepTimer (react/react-native#58976). They're handed over to the JS thread.
++// In place before the first timer is made, when there is nothing to race with.
++- (void)performOnTimingThread:(void (^)(RCTTiming *timing))block
++{
++  CFRunLoopRef runLoop = NULL;
++  @synchronized(self) {
++    if (_timingRunLoop) {
++      runLoop = (CFRunLoopRef)CFRetain(_timingRunLoop);
++    }
++  }
++  if (!runLoop || runLoop == CFRunLoopGetCurrent()) {
++    block(self);
++  } else {
++    __weak RCTTiming *weakSelf = self;
++    CFRunLoopPerformBlock(runLoop, kCFRunLoopCommonModes, ^{
++      @autoreleasepool {
++        RCTTiming *strongSelf = weakSelf;
++        if (strongSelf) {
++          block(strongSelf);
++        }
++      }
++    });
++    CFRunLoopWakeUp(runLoop);
++  }
++  if (runLoop) {
++    CFRelease(runLoop);
++  }
++}
++
++- (void)addToTimingRunLoop:(NSTimer *)timer
++{
++  CFRunLoopRef runLoop = _timingRunLoop ?: CFRunLoopGetCurrent();
++  CFRunLoopAddTimer(runLoop, (__bridge CFRunLoopTimerRef)timer, kCFRunLoopDefaultMode);
++  CFRunLoopWakeUp(runLoop);
++}
++
++// Main thread. The sensor only means the phone is against something while it's
++// being monitored; what it last said can outlive that.
++- (BOOL)isHeldNearProximitySensor
++{
++  UIDevice *device = [UIDevice currentDevice];
++  return device.proximityMonitoringEnabled && device.proximityState;
++}
++
++- (BOOL)hasOverdueTimer
++{
++  NSDate *cutoff = [NSDate dateWithTimeIntervalSinceNow:-kStallOverdue];
++  @synchronized(_timers) {
++    for (_RCTTimer *timer in _timers.allValues) {
++      if ([timer shouldFire:cutoff]) {
++        return YES;
++      }
++    }
++  }
++  return NO;
++}
++
 +- (void)startStallCheck
 +{
 +  [_stallTimer invalidate];
 +  __weak RCTTiming *weakSelf = self;
-+  _stallTimer = [NSTimer timerWithTimeInterval:1
++  _stallTimer = [NSTimer timerWithTimeInterval:kStallCheckInterval
 +                                       repeats:YES
 +                                         block:^(NSTimer *timer) {
 +                                           RCTTiming *strongSelf = weakSelf;
@@ -45,44 +167,184 @@ index 14ee784..69381c6 100644
 +                                             [timer invalidate];
 +                                             return;
 +                                           }
-+                                           [strongSelf restartStalledTimers];
++                                           [strongSelf checkForStalledTimers];
 +                                         }];
++  _stallTimer.tolerance = kStallCheckInterval / 5;
 +  [[NSRunLoop mainRunLoop] addTimer:_stallTimer forMode:NSRunLoopCommonModes];
++}
++
++// Main thread, whose run loop depends on neither the display link nor the sleep timer.
++- (void)checkForStalledTimers
++{
++  if ([RCTSharedApplication() applicationState] != UIApplicationStateActive || [self isHeldNearProximitySensor] ||
++      ![self hasOverdueTimer]) {
++    return;
++  }
++  [self performOnTimingThread:^(RCTTiming *timing) {
++    [timing restartStalledTimers];
++  }];
 +}
 +
 +- (void)restartStalledTimers
 +{
-+  if ([RCTSharedApplication() applicationState] != UIApplicationStateActive ||
-+      [UIDevice currentDevice].proximityState) {
++  // Checked again: a long render makes timers late too, and they may have run by now.
++  if ((!_bridge && !_timingDelegate) || ![self hasOverdueTimer]) {
 +    return;
 +  }
 +
-+  NSDate *cutoff = [NSDate dateWithTimeIntervalSinceNow:-2];
-+  BOOL overdue = NO;
-+  @synchronized(_timers) {
-+    for (_RCTTimer *timer in _timers.allValues) {
-+      if ([timer shouldFire:cutoff]) {
-+        overdue = YES;
-+        break;
-+      }
-+    }
++  if (!_displayLinkSilent) {
++    _stallNote = [NSString stringWithFormat:@"background=%d paused=%d lastFrame=%.1fs lowPower=%d",
++                                            _inBackground,
++                                            _paused,
++                                            CACurrentMediaTime() - _lastDisplayLinkFrame,
++                                            [NSProcessInfo processInfo].lowPowerModeEnabled];
++    _framesSinceDisplayLink = 0;
++    _displayLinkSilent = YES;
 +  }
-+  if (!overdue) {
-+    return;
-+  }
-+
-+  NSLog(@"[RCTTiming] Restarting overdue timers (inBackground=%d paused=%d)", _inBackground, _paused);
-+  // Dropped, not invalidated: it may belong to another thread's run loop. If it
-+  // does fire later, timerDidFire is safe to run.
 +  @synchronized(self) {
++    [_sleepTimer invalidate];
 +    _sleepTimer = nil;
 +  }
 +  _inBackground = NO;
 +  _paused = YES;
 +  [self startTimers];
++  [self didUpdateFrame:nil];
++}
++
++// Runs while the display link should be running and isn't. Ends itself once timers
++// pause, as the display link does, and startTimers brings it back.
++- (void)startFallbackTimer
++{
++  if (_fallbackTimer.valid) {
++    return;
++  }
++  __weak RCTTiming *weakSelf = self;
++  _fallbackTimer = [NSTimer timerWithTimeInterval:kFrameDuration
++                                          repeats:YES
++                                            block:^(NSTimer *timer) {
++                                              RCTTiming *strongSelf = weakSelf;
++                                              if (!strongSelf || strongSelf->_paused ||
++                                                  !strongSelf->_displayLinkSilent) {
++                                                [timer invalidate];
++                                                return;
++                                              }
++                                              [strongSelf fallbackTimerDidFire];
++                                            }];
++  [self addToTimingRunLoop:_fallbackTimer];
++}
++
++- (void)fallbackTimerDidFire
++{
++  _framesSinceDisplayLink += 1;
++  if (_stallNote && _framesSinceDisplayLink >= kSilentFramesToNote) {
++    [[NSUserDefaults standardUserDefaults] setObject:_stallNote forKey:kStallNoteKey];
++    _stallNote = nil;
++  }
++  [self didUpdateFrame:nil];
  }
  
  - (dispatch_queue_t)methodQueue
+@@ -177,6 +364,20 @@ RCT_EXPORT_MODULE()
+   _timingDelegate = nil;
+ }
+ 
++- (void)appDidMoveToBackgroundNotification
++{
++  [self performOnTimingThread:^(RCTTiming *timing) {
++    [timing appDidMoveToBackground];
++  }];
++}
++
++- (void)appDidMoveToForegroundNotification
++{
++  [self performOnTimingThread:^(RCTTiming *timing) {
++    [timing appDidMoveToForeground];
++  }];
++}
++
+ - (void)appDidMoveToBackground
+ {
+   // Deactivate the CADisplayLink while in the background.
+@@ -196,12 +397,14 @@ RCT_EXPORT_MODULE()
+ 
+ - (void)proximityChanged
+ {
+-  BOOL isClose = [UIDevice currentDevice].proximityState;
+-  if (isClose) {
+-    [self appDidMoveToBackground];
+-  } else {
+-    [self appDidMoveToForeground];
+-  }
++  BOOL isClose = [self isHeldNearProximitySensor];
++  [self performOnTimingThread:^(RCTTiming *timing) {
++    if (isClose) {
++      [timing appDidMoveToBackground];
++    } else {
++      [timing appDidMoveToForeground];
++    }
++  }];
+ }
+ 
+ - (void)stopTimers
+@@ -229,6 +432,9 @@ RCT_EXPORT_MODULE()
+     if (_pauseCallback) {
+       _pauseCallback();
+     }
++    if (_displayLinkSilent) {
++      [self startFallbackTimer];
++    }
+   }
+ }
+ 
+@@ -241,6 +447,13 @@ RCT_EXPORT_MODULE()
+ 
+ - (void)didUpdateFrame:(RCTFrameUpdate *)update
+ {
++  // Patched: only the display link passes an update, so it's running (again).
++  if (update) {
++    _lastDisplayLinkFrame = CACurrentMediaTime();
++    _displayLinkSilent = NO;
++    _stallNote = nil;
++  }
++
+   NSDate *nextScheduledTarget = [NSDate distantFuture];
+   NSMutableArray<_RCTTimer *> *timersToCall = [NSMutableArray new];
+   NSDate *now = [NSDate date]; // compare all the timers to the same base time
+@@ -268,7 +481,10 @@ RCT_EXPORT_MODULE()
+ 
+   for (_RCTTimer *timer in timersToCall) {
+     if (timer.repeats) {
+-      [timer reschedule];
++      // Patched: the stall check reads the target from the main thread.
++      @synchronized(_timers) {
++        [timer reschedule];
++      }
+       nextScheduledTarget = [nextScheduledTarget earlierDate:timer.target];
+     } else {
+       @synchronized(_timers) {
+@@ -325,7 +541,7 @@ RCT_EXPORT_MODULE()
+                                              selector:@selector(timerDidFire)
+                                              userInfo:nil
+                                               repeats:NO];
+-      [[NSRunLoop currentRunLoop] addTimer:_sleepTimer forMode:NSDefaultRunLoopMode];
++      [self addToTimingRunLoop:_sleepTimer];
+     } else {
+       _sleepTimer.fireDate = [_sleepTimer.fireDate earlierDate:sleepTarget];
+     }
+@@ -381,6 +597,13 @@ RCT_EXPORT_METHOD(
+                jsSchedulingTime:(NSDate *)jsSchedulingTime
+                         repeats:(BOOL)repeats
+ {
++  // Patched: the thread that makes the first timer is the JS thread.
++  @synchronized(self) {
++    if (!_timingRunLoop) {
++      _timingRunLoop = (CFRunLoopRef)CFRetain(CFRunLoopGetCurrent());
++    }
++  }
++
+   NSTimeInterval jsSchedulingOverhead = MAX(-jsSchedulingTime.timeIntervalSinceNow, 0);
+ 
+   NSTimeInterval targetTime = jsDuration - jsSchedulingOverhead;
 diff --git a/node_modules/react-native/React/Fabric/Mounting/ComponentViews/InputAccessory/RCTInputAccessoryContentView.mm b/node_modules/react-native/React/Fabric/Mounting/ComponentViews/InputAccessory/RCTInputAccessoryContentView.mm
 index cd75536..a53dce2 100644
 --- a/node_modules/react-native/React/Fabric/Mounting/ComponentViews/InputAccessory/RCTInputAccessoryContentView.mm
