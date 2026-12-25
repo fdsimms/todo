@@ -69,6 +69,7 @@ import { MedicationSummarySheet } from '../components/MedicationSummarySheet';
 import { DeliverablePromptQueue } from '../components/DeliverablePromptQueue';
 import { useAnswerFirstCompletion } from '../hooks/useAnswerFirstCompletion';
 import { useListScrollToTop } from '../hooks/useListScrollToTop';
+import { FabMenu, type FabMenuItem, useFabClearance } from '../components/Fab';
 import { ScrollToTopButton } from '../components/ScrollToTopButton';
 import { usePullToSearch } from '../hooks/usePullToSearch';
 import { useActionMenu } from '../hooks/useActionMenu';
@@ -85,6 +86,12 @@ const RECENT_PAGE = 25;
 
 /** How long the "Recorded" undo stays up. Same as `UndoBar`'s. */
 const UNDO_MS = 6000;
+
+/** What the add button's hold offers. The last sits closest to the button. */
+const ADD_MENU: FabMenuItem[] = [
+  { key: 'medication', label: 'Add a medication', icon: 'medkit-outline' },
+  { key: 'dose', label: 'Record a dose', icon: 'add-circle-outline' },
+];
 
 /** The box a dose is checked off in, larger than a task's since it is the row's whole job. */
 const CHECK_SIZE = 26;
@@ -114,6 +121,7 @@ export function MedicationScreen() {
   const insets = useSafeAreaInsets();
   const scrollTop = useListScrollToTop();
   const tabBarHeight = useBottomTabBarHeight();
+  const fabClearance = useFabClearance();
   const navigation = useNavigation<{ navigate: (screen: string, params?: object) => void }>();
   const logs = useMedicationStore(s => s.logs);
   const archived = useMedicationStore(s => s.archived);
@@ -312,7 +320,7 @@ export function MedicationScreen() {
     navigation.navigate('MedicationDetail', { medicationKey: stat.key });
   };
 
-  const openNew = () => { haptics.tap(); setEditing(null); setSheetOpen(true); };
+  const openNew = () => { setEditing(null); setSheetOpen(true); };
   const openEdit = (log: MedicationLog) => { haptics.tap(); setEditing(log); setSheetOpen(true); };
   const closeSheet = () => { setSheetOpen(false); setEditing(null); };
 
@@ -328,7 +336,7 @@ export function MedicationScreen() {
   // A section that lists doses carries its own way to record one.
   const recordAction = (tone: 'gold' | 'gray') => (
     <HoverTouchable
-      onPress={openNew}
+      onPress={() => { haptics.tap(); openNew(); }}
       hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
       activeOpacity={interaction.activeOpacity}
       accessibilityRole="button"
@@ -353,11 +361,6 @@ export function MedicationScreen() {
             loading: sharing,
             accessibilityLabel: 'Share your medication log',
           }] : []),
-          {
-            icon: 'medkit-outline' as const,
-            onPress: () => { haptics.tap(); setAddOpen(true); },
-            accessibilityLabel: 'Add a medication',
-          },
         ]}
       >
         {dueCount.total > 0 && (
@@ -383,6 +386,17 @@ export function MedicationScreen() {
     </>
   );
 
+  // A dose is what nearly every press is for, so the tap records one and a hold
+  // opens the menu.
+  const addButton = (
+    <FabMenu
+      items={ADD_MENU}
+      tapKey="dose"
+      onSelect={key => (key === 'medication' ? setAddOpen(true) : openNew())}
+      accessibilityLabel="Record a dose"
+    />
+  );
+
   if (logs.length === 0 && registered.length === 0 && dueTasks.length === 0) {
     return (
       <View style={[styles.container, { paddingTop: insets.top }]}>
@@ -397,6 +411,7 @@ export function MedicationScreen() {
           bottomOffset={tabBarHeight}
         />
         </PageColors>
+        {addButton}
         {sheets}
       </View>
     );
@@ -411,7 +426,7 @@ export function MedicationScreen() {
         {...scrollTop.listProps}
         refreshControl={pullSearch.refreshControl}
         style={styles.scroll}
-        contentContainerStyle={{ paddingBottom: Math.max(tabBarHeight + spacing.xl, scrollTop.clearance) }}
+        contentContainerStyle={{ paddingBottom: Math.max(tabBarHeight + fabClearance, scrollTop.clearance) }}
       >
         {(dueTasks.length > 0 || takenToday.length > 0) && (
           <CardSection
@@ -657,6 +672,7 @@ export function MedicationScreen() {
           onLeft={deletedShown.onLeft}
         />
       )}
+      {addButton}
       {sheets}
       <ScrollToTopButton {...scrollTop.buttonProps} />
       {pullSearch.sheet}

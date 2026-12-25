@@ -11,6 +11,13 @@ import { formatScheduledDate, formatTaskDate } from './dateUtils';
 export type CreatedTaskDestination = 'later' | 'unscheduled' | 'inbox' | 'project' | 'workHidden';
 
 /**
+ * The same, for a task added from a screen that isn't Today (`AddedTaskToast`),
+ * where landing on Today is news too. 'none' is a task no list holds yet (its
+ * project is paused, or it waits for another task).
+ */
+export type AddedTaskDestination = CreatedTaskDestination | 'today' | 'none';
+
+/**
  * The toast's message for a task that didn't land on Today — names where it
  * went, so staying put still answers "did that work" without having to go
  * look. `formatTaskDate` can come back null for a 'later' task placed by a
@@ -20,11 +27,15 @@ export type CreatedTaskDestination = 'later' | 'unscheduled' | 'inbox' | 'projec
  */
 export function describeCreatedTaskPlacement(
   task: Pick<Task, 'title' | 'dueDate' | 'deferUntil'>,
-  destination: CreatedTaskDestination,
+  destination: AddedTaskDestination,
   dayResetTime?: string,
   projectName?: string,
 ): string {
   switch (destination) {
+    case 'today':
+      return `Created “${task.title}” for today`;
+    case 'none':
+      return `Created “${task.title}”`;
     case 'later':
       return `Created “${task.title}” for ${formatTaskDate(task, dayResetTime) ?? 'later'}`;
     case 'unscheduled':
@@ -59,11 +70,15 @@ export function describeRescheduled(count: number, until: Date, dayResetTime?: s
  */
 export function describeMovedTaskPlacement(
   task: Pick<Task, 'title' | 'dueDate' | 'deferUntil'>,
-  destination: CreatedTaskDestination,
+  destination: AddedTaskDestination,
   dayResetTime?: string,
   projectName?: string,
 ): string {
   switch (destination) {
+    case 'today':
+      return `Moved “${task.title}” to Today`;
+    case 'none':
+      return `Moved “${task.title}”`;
     case 'later':
       return `Moved “${task.title}” to ${formatTaskDate(task, dayResetTime) ?? 'Later'}`;
     case 'unscheduled':

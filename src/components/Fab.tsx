@@ -231,6 +231,8 @@ interface FabButtonProps {
   drag?: FabDragHandlers;
   dragHint?: string;
   dragLabel?: string | null;
+  /** Drawn by the tab bar itself rather than by a screen under it (`AppTabBar`). */
+  inBar?: boolean;
   /** A hold, for the menu behind a button whose tap adds straight away (`FabMenu`'s `tapKey`). */
   onLongPress?: () => void;
   /** Spoken name of what the hold does, offered to VoiceOver as an action too. */
@@ -252,10 +254,12 @@ interface FabButtonProps {
  */
 function FabButton({
   onPress, accessibilityLabel, icon, size, disabled, dimWhenDisabled, opacity,
-  drag, dragHint, dragLabel, onLongPress, longPressLabel, containerRef,
+  drag, dragHint, dragLabel, inBar = false, onLongPress, longPressLabel, containerRef,
 }: FabButtonProps) {
   useReportFabPresence();
-  const docked = useDocked();
+  // Only a screen's own button is reported as docked: the bar draws its own
+  // because none was, and counting that one would take it straight off again.
+  const docked = useDocked() || inBar;
   const insetBottom = useSafeAreaInsets().bottom;
   const bottom = useFabBottom();
   const colors = useColors();
@@ -387,9 +391,11 @@ function FabButton({
     <>
     {/* The bar's own surface behind the button: the bar leaves this slot open
         and is drawn over the screen, so the list would show through. Apart from
-        the button, which fades out and is dragged away while this stays. */}
+        the button, which fades out and is dragged away while this stays. The
+        bar's own takes the touches around its button, and all of them while it
+        is grayed out, which would otherwise land on the list underneath. */}
     {docked && (
-      <View pointerEvents="none" style={[styles.dock, { height: TAB_BAR_HEIGHT + tabBarInsetFor(insetBottom) }]} />
+      <View pointerEvents={inBar ? 'auto' : 'none'} style={[styles.dock, { height: TAB_BAR_HEIGHT + tabBarInsetFor(insetBottom) }]} />
     )}
     <Animated.View
       ref={containerRef as React.Ref<never>}
@@ -489,6 +495,8 @@ interface FabProps {
   dragHint?: string;
   /** Names the drop target beside the button while dragging. */
   dragLabel?: string | null;
+  /** The tab bar's own button, on a screen with none (`AppTabBar`). A screen never passes this. */
+  inBar?: boolean;
 }
 
 /**
@@ -502,7 +510,7 @@ interface FabProps {
  */
 export function Fab({
   onPress, accessibilityLabel, icon = 'add', size = FAB_SIZE, disabled,
-  drag, dragHint, dragLabel,
+  drag, dragHint, dragLabel, inBar,
 }: FabProps) {
   return (
     <FabButton
@@ -515,6 +523,7 @@ export function Fab({
       drag={drag}
       dragHint={dragHint}
       dragLabel={dragLabel}
+      inBar={inBar}
     />
   );
 }

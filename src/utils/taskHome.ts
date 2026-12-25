@@ -1,4 +1,6 @@
 import type { Task } from '../types';
+import type { AddedTaskDestination } from './createdTaskPlacement';
+import { matchesWorkMode, type WorkMode } from './workMode';
 import {
   isInboxTask,
   isTaskDeferred,
@@ -46,4 +48,11 @@ export function landingFor(task: Task): Exclude<TaskHome, 'archived'> | 'project
   if (home === 'archived') return null;
   if (home !== null) return home;
   return task.projectId && !task.dueDate && !task.parentId && !task.completed ? 'project' : null;
+}
+
+/** `landingFor` for a task added from a screen other than Today, where every answer needs words. */
+export function addedTaskDestination(task: Task, workMode: WorkMode): AddedTaskDestination {
+  // Work mode hides it on every list, so that comes before which list it would be on.
+  if (!matchesWorkMode(task, workMode)) return 'workHidden';
+  return landingFor(task) ?? 'none';
 }

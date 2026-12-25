@@ -1,6 +1,7 @@
-import { landingFor, taskHomeFor } from '../utils/taskHome';
+import { addedTaskDestination, landingFor, taskHomeFor } from '../utils/taskHome';
 import * as vis from '../utils/visibilityUtils';
 import type { Task } from '../types';
+import { DEFAULT_WORK_MODE } from '../utils/workMode';
 
 jest.mock('../utils/visibilityUtils', () => ({
   isInboxTask: jest.fn(),
@@ -74,5 +75,26 @@ describe('landingFor', () => {
   it('is null for an archived task, which is never announced as arriving', () => {
     only(null);
     expect(landingFor(task({ archived: true, projectId: 'proj1', dueDate: null }))).toBeNull();
+  });
+});
+
+describe('addedTaskDestination', () => {
+  it('names the list the task landed on, Today included', () => {
+    only('isTaskVisible');
+    expect(addedTaskDestination(task(), DEFAULT_WORK_MODE)).toBe('today');
+    only('isTaskDeferred');
+    expect(addedTaskDestination(task(), DEFAULT_WORK_MODE)).toBe('later');
+  });
+
+  it('is none when no list holds the task', () => {
+    only(null);
+    expect(addedTaskDestination(task({ projectId: null, dueDate: null }), DEFAULT_WORK_MODE)).toBe('none');
+  });
+
+  it('says Work mode is hiding it before saying which list it is on', () => {
+    only('isTaskVisible');
+    const work = { enabled: true, categories: ['Work'], projectIds: [] };
+    expect(addedTaskDestination(task({ category: 'Home' }), work)).toBe('workHidden');
+    expect(addedTaskDestination(task({ category: 'Work' }), work)).toBe('today');
   });
 });

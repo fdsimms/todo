@@ -103,6 +103,7 @@ import { TreatYourselfCard } from '../components/TreatYourselfCard';
 import { navigateToTab, navigateToTabWithBack, resetToMealPlan } from '../navigation/navigationRef';
 import { BackChip } from '../components/BackChip';
 import { KeyboardInsetFlatList } from '../components/KeyboardInsetFlatList';
+import { useReportBulkBar } from '../hooks/useReportBulkBar';
 import { useKeyboardLift } from '../hooks/useKeyboardLift';
 import { InlineNameField } from '../components/InlineNameField';
 import { useScrollToTopVisibility } from '../hooks/useScrollToTopVisibility';
@@ -266,7 +267,7 @@ import { AgentSuggestionCards, useSuggestionCount } from '../components/AgentSug
 import { AllClearMark } from '../components/AllClearMark';
 import { CompletionCollapse } from '../components/CompletionCollapse';
 import { NewTasksBanner } from '../components/NewTasksBanner';
-import { CreatedTaskToast } from '../components/CreatedTaskToast';
+import { CREATED_TOAST_VISIBLE_MS, CreatedTaskToast } from '../components/CreatedTaskToast';
 import { TipHost } from '../components/TipHost';
 import { FocusBar } from '../components/FocusBar';
 import { FocusSetupSheet } from '../components/FocusSetupSheet';
@@ -358,11 +359,6 @@ const LATER_END_REACHED_THRESHOLD = 900;
  */
 const EVENT_PLACEHOLDER_MAX_MS = 3000;
 const TODAY_INITIAL_TASK_LIMIT = 15;
-
-// How long the created-task toast stays up before it dismisses itself —
-// same span UndoBar uses, long enough to read and act on, short enough not
-// to overstay a moment already passed.
-const CREATED_TOAST_VISIBLE_MS = 6000;
 
 /** A parent's subtasks plus their done tally — see subtasksByParent. */
 interface SubtaskEntry {
@@ -1168,6 +1164,8 @@ export function TodayScreen() {
   // createNamedStack.
   const [namingStack, setNamingStack] = useState(false);
   const stackNameKeyboard = useKeyboardLift(namingStack);
+  // Its field waits where the floating bars sit, and the add button has gone.
+  useReportBulkBar(namingStack);
   // A stack just named there, while the quick add it opened is still up. An
   // empty stack never draws on Today, so one left with no tasks when that
   // sheet closes is dropped again (closeQuickAdd) rather than kept where

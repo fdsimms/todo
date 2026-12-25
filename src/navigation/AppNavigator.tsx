@@ -79,6 +79,8 @@ import { SettingsGroupScreen } from '../screens/SettingsGroupScreen';
 import { DemoBanner } from '../components/DemoBanner';
 import { UndoBar } from '../components/UndoBar';
 import { CoinToast } from '../components/CoinToast';
+import { AddedTaskToast } from '../components/AddedTaskToast';
+import { BarQuickAddHost } from '../components/BarQuickAdd';
 import { EventCreatedToast } from '../components/EventCreatedToast';
 import { AlarmSwitchToast } from '../components/AlarmSwitchToast';
 import { ReadyOfferBar } from '../components/ReadyOfferBar';
@@ -435,6 +437,10 @@ const NAVIGATION_HOSTS = (
         can't present a second Modal for the same cooking. */}
     <UseUpResolveSheet />
     <CookRecap />
+    {/* Quick add for the button the tab bar draws on a screen with none
+        (AppTabBar). Its sheets read a navigation object too, and the point
+        is that the screen underneath stays put. */}
+    <BarQuickAddHost />
   </>
 );
 
@@ -467,6 +473,9 @@ const FLOATING_OVERLAYS = (
     {/* And the event a person just added: a moment with one tap to see it
         in the system calendar. See EventCreatedToast. */}
     <EventCreatedToast />
+    {/* And the task a person just added from a screen that has nowhere to
+        show it. See AddedTaskToast. */}
+    <AddedTaskToast />
     {/* And an alarm just switched on or off: when it rings next, with an
         Undo. See AlarmSwitchToast. */}
     <AlarmSwitchToast />

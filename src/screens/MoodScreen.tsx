@@ -47,6 +47,7 @@ import { MoodFace } from '../components/MoodFace';
 import { PressableScale } from '../components/PressableScale';
 import { CsvExportSheet } from '../components/CsvExportSheet';
 import { useListScrollToTop } from '../hooks/useListScrollToTop';
+import { Fab, useFabClearance } from '../components/Fab';
 import { ScrollToTopButton } from '../components/ScrollToTopButton';
 import { LazySheet } from '../components/LazySheet';
 
@@ -79,6 +80,7 @@ export function MoodScreen() {
   const insets = useSafeAreaInsets();
   const scrollTop = useListScrollToTop();
   const tabBarHeight = useBottomTabBarHeight();
+  const fabClearance = useFabClearance();
 
   // ==== store reads, and the sheet state ====
   const logs = useMoodStore(s => s.logs);
@@ -189,7 +191,7 @@ export function MoodScreen() {
   const recent = useMemo(() => logs.filter(l => l.dayKey !== todayKey).slice(0, 20), [logs, todayKey]);
 
   // ==== opening and closing the sheets ====
-  const openNew = () => { haptics.tap(); setReturnTo(undefined); setPrefill(null); setEditing(null); setSheetOpen(true); };
+  const openNew = () => { setReturnTo(undefined); setPrefill(null); setEditing(null); setSheetOpen(true); };
   // A face opens the sheet with that mood already picked rather than saving
   // on the tap: the sheet is where symptoms, tags and the note go, and saving
   // through it keeps the tag seeding and the mood task's auto-complete.
@@ -219,11 +221,6 @@ export function MoodScreen() {
             onPress: () => { haptics.tap(); setExportOpen(true); },
             accessibilityLabel: 'Export your mood log',
           }] : []),
-          {
-            icon: 'add-circle-outline' as const,
-            onPress: openNew,
-            accessibilityLabel: 'Log how you’re feeling',
-          },
         ], screenSettings.action)}
       />
       <ScreenSettingsSheet {...screenSettings.sheet} />
@@ -236,7 +233,7 @@ export function MoodScreen() {
           title="Nothing logged yet"
           subtitle="Log how you’re feeling and anything else you want to track. After a couple of weeks, it’s compared with what you get done."
           actionLabel="Log how you’re doing"
-          onAction={openNew}
+          onAction={() => { haptics.tap(); openNew(); }}
         />
       ) : (
         <WideScroll
@@ -245,7 +242,7 @@ export function MoodScreen() {
           {...scrollTop.listProps}
           refreshControl={pullSearch.refreshControl}
           style={styles.scroll}
-          contentContainerStyle={{ paddingBottom: Math.max(tabBarHeight + spacing.xl, scrollTop.clearance) }}
+          contentContainerStyle={{ paddingBottom: Math.max(tabBarHeight + fabClearance, scrollTop.clearance) }}
         >
           <WideSpan>
             <CardSection title="Today" tone="gold">
@@ -458,6 +455,7 @@ export function MoodScreen() {
         />
       </LazySheet>
 
+      <Fab onPress={openNew} accessibilityLabel="Log how you’re feeling" />
       <ScrollToTopButton {...scrollTop.buttonProps} />
       {pullSearch.sheet}
     </View>
