@@ -392,17 +392,17 @@ function RecipesList() {
   // offered a sheet that can only say the feature is off.
   const addMenuItems = useMemo<FabMenuItem[]>(() => {
     const list: FabMenuItem[] = [];
-    if (canInvent) list.push({ key: 'invent', label: 'Suggest a recipe', icon: 'sparkles-outline' });
+    if (canInvent) list.push({ key: 'invent', label: 'Suggest a recipe', icon: 'sparkles' });
     if (canImport) {
       list.push(
-        { key: 'paste', label: 'Paste text', icon: 'clipboard-outline' },
-        { key: 'link', label: 'From a link', icon: 'link-outline' },
-        { key: 'import', label: 'From a photo', icon: 'camera-outline' },
+        { key: 'paste', label: 'Paste text', icon: 'clipboard' },
+        { key: 'link', label: 'From a link', icon: 'link' },
+        { key: 'import', label: 'From a photo', icon: 'camera' },
       );
     } else if (keylessLinkImport) {
-      list.push({ key: 'link', label: 'From a link', icon: 'link-outline' });
+      list.push({ key: 'link', label: 'From a link', icon: 'link' });
     }
-    list.push({ key: 'name', label: 'New recipe', icon: 'add-circle-outline' });
+    list.push({ key: 'name', label: 'New recipe', icon: 'addCircle' });
     return list;
   }, [canInvent, canImport, keylessLinkImport]);
 
@@ -795,19 +795,19 @@ function RecipesList() {
           // A shelf for recipes rather than a fifth Kitchen-hub tab: it isn't
           // a working surface the way Groceries/Recipes/Meal plan/Pantry are.
           {
-            icon: 'book-outline',
+            icon: 'cookbooks',
             onPress: () => { haptics.tap(); navigation.navigate('Cookbooks'); },
             accessibilityLabel: 'Open cookbooks',
           },
           ...(recipes.length > 0 ? [{
-            icon: 'funnel' as const,
+            icon: 'filter' as const,
             onPress: () => { haptics.tap(); setSortFilterVisible(true); },
             active: activeFilterCount > 0,
             badge: activeFilterCount,
             accessibilityLabel: 'Sort and filter recipes',
           },
           {
-            icon: 'grid-outline' as const,
+            icon: 'grid' as const,
             onPress: () => { haptics.tap(); setGroupByMealType(g => !g); },
             active: groupByMealType,
             accessibilityLabel: groupByMealType ? 'Ungroup recipes' : 'Group recipes by meal type',

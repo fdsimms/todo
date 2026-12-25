@@ -130,7 +130,7 @@ export function ExperimentsScreen() {
       <ScreenHeader
         title="Experiments"
         actions={[{
-          icon: 'add-circle-outline' as const,
+          icon: 'addCircle' as const,
           onPress: openNewExperiment,
           accessibilityLabel: 'New experiment',
         }]}

@@ -52,7 +52,7 @@ export function SymptomsScreen() {
       <ScreenHeader
         title="Symptoms"
         actions={[{
-          icon: 'add-circle-outline' as const,
+          icon: 'addCircle' as const,
           onPress: openMoodLog,
           accessibilityLabel: 'Log how you’re feeling',
         }]}

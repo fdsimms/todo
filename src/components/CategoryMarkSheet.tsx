@@ -10,9 +10,12 @@ import {
   Keyboard,
   Platform,
   StyleSheet,
+  useWindowDimensions,
 } from 'react-native';
 import { SheetModal } from './SheetModal';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { BeatIcon } from './BeatIcon';
+import { SegmentedControl, type SegmentOption } from './SegmentedControl';
 import { SafeBlurView } from './SafeBlurView';
 import { SheetScrim } from './SheetScrim';
 import { useColors, useTheme } from '../theme/ThemeContext';
@@ -20,6 +23,11 @@ import { spacing, radius, font, fontWeight, border, animation, interaction, shee
 import { fieldLabel } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { EMOJI_GROUPS, searchEmoji, suggestEmoji } from '../utils/emojiCatalog';
+import { useKeyboardHeight } from '../hooks/useKeyboardHeight';
+import {
+  CATEGORY_ICON_GROUPS, NO_MARK, searchCategoryIcons, suggestCategoryIcons,
+  type CategoryIconEntry, type CategoryMarkValue,
+} from '../utils/categoryIcons';
 import { firstEmoji } from '../utils/emojiInput';
 import { useSheetMotion } from '../hooks/useSheetMotion';
 import { useFilterField } from '../hooks/useFilterField';
@@ -28,23 +36,31 @@ import { BUTTON_LABEL } from '../copy/shared';
 import { overlayDock } from '../utils/frameWidth';
 import { HoverTouchable } from './HoverTouchable';
 
+type Tab = 'emoji' | 'icons';
+
+const TABS: SegmentOption<Tab>[] = [
+  { value: 'emoji', label: 'Emoji' },
+  { value: 'icons', label: 'Icons' },
+];
+
 interface Props {
   visible: boolean;
-  /** The emoji currently set, so it can be shown as selected and cleared. */
-  value?: string | null;
-  title?: string;
-  hint?: string;
-  /** The name being typed alongside the emoji; matching emoji are offered in a Suggested row. */
+  /** What the category is marked with now, so it can be shown as selected and cleared. */
+  value: CategoryMarkValue;
+  /** The category's name; matching emoji and icons are offered in a Suggested row. */
   suggestFor?: string;
-  /** Fires with the chosen emoji, or `null` when the user clears it. */
-  onSelect: (emoji: string | null) => void;
+  /** Fires with the one thing chosen, or `NO_MARK` when the user removes it. */
+  onSelect: (mark: CategoryMarkValue) => void;
   onClose: () => void;
 }
 
 /**
- * Picks the single emoji that stands in for a category.
+ * Picks the one emoji, or the one of the app's own icons, that marks a category.
  *
- * This replaces focusing a hidden `TextInput` and hoping the system keyboard
+ * It opens on the kind the category already has, and on Emoji for one with neither.
+ * What was typed in the search field carries across the two tabs.
+ *
+ * The emoji grid replaces focusing a hidden `TextInput` and hoping the system keyboard
  * comes up on its emoji page. It can't be made to: iOS exposes no keyboard type
  * for emoji and `UITextInputMode` is read-only, so a raw field opens on
  * whichever page the keyboard was last left on — usually letters, which is how
@@ -56,24 +72,34 @@ interface Props {
  * keyboard. The keyboard is still reachable from the footer for anything the
  * curated catalog doesn't carry, and `firstEmoji` clamps whatever comes back.
  */
-export function EmojiPickerSheet({ visible, value, title = 'Choose an emoji', hint, suggestFor, onSelect, onClose }: Props) {
+export function CategoryMarkSheet({ visible, value, suggestFor, onSelect, onClose }: Props) {
   const colors = useColors();
   const { isDark } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
 
   const { query, clear: clearQuery, props: filterField } = useFilterField();
+  const [tab, setTab] = useState<Tab>('emoji');
   const [groupIndex, setGroupIndex] = useState(0);
   const keyboardInputRef = useRef<TextInput>(null);
 
-  const results = useMemo(() => (query.trim() ? searchEmoji(query) : null), [query]);
-  const shown = results ?? EMOJI_GROUPS[groupIndex].entries;
+  const onIcons = tab === 'icons';
+  const searching = query.trim() !== '';
+  const emojiShown = useMemo(
+    () => (searching ? searchEmoji(query) : EMOJI_GROUPS[groupIndex].entries),
+    [searching, query, groupIndex],
+  );
+  const iconResults = useMemo(() => (searching ? searchCategoryIcons(query) : null), [searching, query]);
   // One grid row, and gone while searching: the results already answer the query.
   const suggestions = useMemo(() => (suggestFor ? suggestEmoji(suggestFor, 8) : []), [suggestFor]);
+  const iconSuggestions = useMemo(() => (suggestFor ? suggestCategoryIcons(suggestFor, 8) : []), [suggestFor]);
 
   const sheet = useSheetMotion(visible);
   const { translateY, backdropOpacity } = sheet;
   // The sheet lifts as a whole so the grid stays visible while the search field
-  // (or the keyboard fallback) has focus.
+  // (or the keyboard fallback) has focus, and its grid gives up height so the field
+  // isn't lifted off the top of the screen.
+  const { height: windowHeight } = useWindowDimensions();
+  const keyboardHeight = useKeyboardHeight(visible);
   const keyboardOffset = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
@@ -96,6 +122,7 @@ export function EmojiPickerSheet({ visible, value, title = 'Choose an emoji', hi
     if (!visible) return;
     clearQuery();
     setGroupIndex(0);
+    setTab(value.icon ? 'icons' : 'emoji');
     keyboardOffset.setValue(0);
     sheet.show();
   }, [visible]);
@@ -126,15 +153,42 @@ export function EmojiPickerSheet({ visible, value, title = 'Choose an emoji', hi
     })
   ).current;
 
-  const choose = (emoji: string | null) => {
+  const choose = (mark: CategoryMarkValue) => {
     haptics.tap();
-    dismiss(() => onSelect(emoji));
+    dismiss(() => onSelect(mark));
   };
 
   const switchGroup = (index: number) => {
     haptics.tap();
     setGroupIndex(index);
   };
+
+  const iconCell = (entry: CategoryIconEntry, suggested = false) => {
+    const selected = entry.icon === value.icon;
+    const word = entry.keywords.split(' ')[0];
+    return (
+      <TouchableOpacity
+        key={entry.icon}
+        style={[styles.cell, selected && styles.cellSelected]}
+        onPress={() => choose({ emoji: null, icon: entry.icon })}
+        activeOpacity={interaction.activeOpacity}
+        accessibilityRole="button"
+        accessibilityState={{ selected }}
+        accessibilityLabel={suggested ? `Suggested: ${word}` : word}
+      >
+        <BeatIcon name={entry.icon} size={ICON_SIZE} color={colors.text} solid />
+      </TouchableOpacity>
+    );
+  };
+
+  const nothingFound = (
+    <View style={styles.emptyWrap}>
+      <Text style={styles.emptyTitle}>No matches</Text>
+      <Text style={styles.emptySub}>
+        {onIcons ? 'Try another word, or look under Emoji.' : 'Try another word, or use the keyboard below.'}
+      </Text>
+    </View>
+  );
 
   return (
     <SheetModal visible={visible} animationType="none" transparent onRequestClose={() => dismiss()}>
@@ -146,7 +200,11 @@ export function EmojiPickerSheet({ visible, value, title = 'Choose an emoji', hi
 
       <Animated.View
         onLayout={sheet.onCardLayout}
-        style={[styles.sheetOuter, { transform: [{ translateY: Animated.add(translateY, keyboardOffset) }] }]}
+        style={[
+          styles.sheetOuter,
+          { maxHeight: windowHeight - keyboardHeight - TOP_INSET },
+          { transform: [{ translateY: Animated.add(translateY, keyboardOffset) }] },
+        ]}
       >
         <View style={styles.handleArea} {...panResponder.panHandlers}>
           <View style={styles.handle} />
@@ -155,20 +213,23 @@ export function EmojiPickerSheet({ visible, value, title = 'Choose an emoji', hi
         <View style={styles.card}>
           <View style={styles.titleRow}>
             <View style={styles.titleText}>
-              <Text style={styles.sheetTitle}>{title}</Text>
-              {!!hint && <Text style={styles.sheetHint}>{hint}</Text>}
+              <Text style={styles.sheetTitle}>Emoji or icon</Text>
             </View>
-            {!!value && (
+            {(!!value.emoji || !!value.icon) && (
               <TouchableOpacity
-                onPress={() => choose(null)}
+                onPress={() => choose(NO_MARK)}
                 activeOpacity={interaction.activeOpacity}
                 hitSlop={8}
                 accessibilityRole="button"
-                accessibilityLabel="Remove emoji"
+                accessibilityLabel={value.icon ? 'Remove icon' : 'Remove emoji'}
               >
                 <Text style={styles.removeLabel}>Remove</Text>
               </TouchableOpacity>
             )}
+          </View>
+
+          <View style={styles.kindRow}>
+            <SegmentedControl options={TABS} value={tab} onChange={setTab} label="Emoji or icons" surface="card" />
           </View>
 
           <View style={styles.searchWrap}>
@@ -176,13 +237,13 @@ export function EmojiPickerSheet({ visible, value, title = 'Choose an emoji', hi
             <TextField
               style={styles.searchInput}
               {...filterField}
-              placeholder="Search emoji"
+              placeholder={onIcons ? 'Search icons' : 'Search emoji'}
               placeholderTextColor={colors.textTertiary}
               autoCorrect={false}
               spellCheck={false}
               autoCapitalize="none"
               returnKeyType="search"
-              accessibilityLabel="Search emoji"
+              accessibilityLabel={onIcons ? 'Search icons' : 'Search emoji'}
             />
             {!!query && (
               <HoverTouchable
@@ -197,17 +258,46 @@ export function EmojiPickerSheet({ visible, value, title = 'Choose an emoji', hi
             )}
           </View>
 
-          {!results && suggestions.length > 0 && (
+          {onIcons && (
+            iconResults && iconResults.length === 0 ? nothingFound : (
+              <ScrollView
+                style={iconResults ? styles.grid : [styles.iconList, suggestions.length > 0 && styles.iconListTall]}
+                contentContainerStyle={styles.iconListContent}
+                keyboardShouldPersistTaps="handled"
+              >
+                {iconResults ? (
+                  <View style={styles.iconGroup}>{iconResults.map(entry => iconCell(entry))}</View>
+                ) : (
+                  <>
+                    {iconSuggestions.length > 0 && (
+                      <>
+                        <Text style={styles.groupName}>Suggested</Text>
+                        <View style={styles.iconGroup}>{iconSuggestions.map(entry => iconCell(entry, true))}</View>
+                      </>
+                    )}
+                    {CATEGORY_ICON_GROUPS.map(group => (
+                      <React.Fragment key={group.name}>
+                        <Text style={styles.groupName}>{group.name}</Text>
+                        <View style={styles.iconGroup}>{group.entries.map(entry => iconCell(entry))}</View>
+                      </React.Fragment>
+                    ))}
+                  </>
+                )}
+              </ScrollView>
+            )
+          )}
+
+          {!onIcons && !searching && suggestions.length > 0 && (
             <>
               <Text style={styles.groupName}>Suggested</Text>
               <View style={styles.suggestRow}>
                 {suggestions.map(entry => {
-                  const selected = entry.char === value;
+                  const selected = entry.char === value.emoji;
                   return (
                     <TouchableOpacity
                       key={entry.char}
                       style={[styles.cell, selected && styles.cellSelected]}
-                      onPress={() => choose(entry.char)}
+                      onPress={() => choose({ emoji: entry.char, icon: null })}
                       activeOpacity={interaction.activeOpacity}
                       accessibilityRole="button"
                       accessibilityState={{ selected }}
@@ -224,7 +314,7 @@ export function EmojiPickerSheet({ visible, value, title = 'Choose an emoji', hi
           {/* Icon-only, and all of them on screen at once: labelled tabs ran off
               the right edge, which buried Objects and Symbols — the two groups a
               category is most often named from. */}
-          {!results && (
+          {!onIcons && !searching && (
             <View style={styles.tabRow}>
               {EMOJI_GROUPS.map((group, index) => {
                 const active = index === groupIndex;
@@ -248,28 +338,23 @@ export function EmojiPickerSheet({ visible, value, title = 'Choose an emoji', hi
               })}
             </View>
           )}
-          {!results && (
+          {!onIcons && !searching && (
             <Text style={styles.groupName}>{EMOJI_GROUPS[groupIndex].name}</Text>
           )}
 
-          {shown.length === 0 ? (
-            <View style={styles.emptyWrap}>
-              <Text style={styles.emptyTitle}>No matches</Text>
-              <Text style={styles.emptySub}>Try another word, or use the keyboard below.</Text>
-            </View>
-          ) : (
+          {onIcons ? null : emojiShown.length === 0 ? nothingFound : (
             <ScrollView
               style={styles.grid}
               contentContainerStyle={styles.gridContent}
               keyboardShouldPersistTaps="handled"
             >
-              {shown.map(entry => {
-                const selected = entry.char === value;
+              {emojiShown.map(entry => {
+                const selected = entry.char === value.emoji;
                 return (
                   <TouchableOpacity
                     key={entry.char}
                     style={[styles.cell, selected && styles.cellSelected]}
-                    onPress={() => choose(entry.char)}
+                    onPress={() => choose({ emoji: entry.char, icon: null })}
                     activeOpacity={interaction.activeOpacity}
                     accessibilityRole="button"
                     accessibilityState={{ selected }}
@@ -282,19 +367,22 @@ export function EmojiPickerSheet({ visible, value, title = 'Choose an emoji', hi
             </ScrollView>
           )}
 
-          <View style={styles.sep} />
-
-          <TouchableOpacity
-            style={styles.keyboardRow}
-            onPress={() => { haptics.tap(); keyboardInputRef.current?.focus(); }}
-            activeOpacity={interaction.activeOpacity}
-            accessibilityRole="button"
-            accessibilityLabel="Type an emoji using the keyboard"
-          >
-            <Ionicons name="create-outline" size={15} color={colors.textSecondary} />
-            <Text style={styles.keyboardLabel}>Type one instead</Text>
-            <Text style={styles.keyboardSub}>anything not listed</Text>
-          </TouchableOpacity>
+          {!onIcons && (
+            <>
+              <View style={styles.sep} />
+              <TouchableOpacity
+                style={styles.keyboardRow}
+                onPress={() => { haptics.tap(); keyboardInputRef.current?.focus(); }}
+                activeOpacity={interaction.activeOpacity}
+                accessibilityRole="button"
+                accessibilityLabel="Type an emoji using the keyboard"
+              >
+                <Ionicons name="create-outline" size={15} color={colors.textSecondary} />
+                <Text style={styles.keyboardLabel}>Type one instead</Text>
+                <Text style={styles.keyboardSub}>anything not listed</Text>
+              </TouchableOpacity>
+            </>
+          )}
           {/* Invisible: the row above owns the tap and only raises the keyboard.
               Value stays empty so every keystroke arrives on its own, and
               anything that isn't an emoji is dropped rather than stored. */}
@@ -304,7 +392,7 @@ export function EmojiPickerSheet({ visible, value, title = 'Choose an emoji', hi
             value=""
             onChangeText={text => {
               const picked = firstEmoji(text);
-              if (picked) choose(picked);
+              if (picked) choose({ emoji: picked, icon: null });
             }}
             caretHidden
             autoCorrect={false}
@@ -321,6 +409,10 @@ export function EmojiPickerSheet({ visible, value, title = 'Choose an emoji', hi
   );
 }
 
+const ICON_SIZE = 25;
+/** Room kept above the sheet, for the status bar and a strip of the page. */
+const TOP_INSET = 72;
+
 const makeStyles = (colors: Colors) => StyleSheet.create({
   backdropDim: { backgroundColor: colors.backdrop },
   sheetOuter: {
@@ -331,7 +423,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   handle: { width: 36, height: 4, borderRadius: 2, backgroundColor: colors.bgQuaternary },
   card: {
     backgroundColor: colors.bgSecondary, borderRadius: radius.lg,
-    overflow: 'hidden', marginBottom: spacing.sm,
+    overflow: 'hidden', marginBottom: spacing.sm, flexShrink: 1,
   },
   titleRow: {
     flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm,
@@ -339,8 +431,8 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   },
   titleText: { flex: 1 },
   sheetTitle: { color: colors.text, fontSize: font.lg, fontWeight: fontWeight.semibold },
-  sheetHint: { color: colors.textTertiary, fontSize: font.xs, paddingTop: spacing.xxs },
   removeLabel: { color: colors.redText, fontSize: font.sm, fontWeight: fontWeight.medium, paddingTop: 3 },
+  kindRow: { paddingHorizontal: spacing.md, paddingTop: spacing.smd, paddingBottom: spacing.xs },
   searchWrap: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.xs,
     backgroundColor: colors.bgTertiary, borderRadius: radius.md,
@@ -376,13 +468,20 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     flexDirection: 'row', flexWrap: 'wrap',
     paddingHorizontal: spacing.sm, paddingBottom: spacing.sm,
   },
+  // As tall as the emoji tab's group buttons, heading, grid and keyboard row, so the
+  // sheet stays put when the tab changes.
+  iconList: { height: 338 },
+  // With the emoji tab's Suggested row, which is outside its grid.
+  iconListTall: { height: 412 },
+  iconListContent: { paddingBottom: spacing.sm },
+  iconGroup: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: spacing.sm, paddingBottom: spacing.xs },
   cell: {
     width: '12.5%', aspectRatio: 1,
     alignItems: 'center', justifyContent: 'center', borderRadius: radius.sm,
     borderWidth: border.sm, borderColor: 'transparent',
   },
   // An emoji glyph can't be recolored or reweighted to show state, so the
-  // border is the only cue available that isn't hue alone.
+  // border is the only cue available that isn't hue alone. An icon matches it.
   cellSelected: { backgroundColor: colors.accentSubtle, borderColor: colors.accent },
   // Emoji sit high in their line box; a little extra height keeps the descender
   // of the glyph from clipping the way it did on task rows.

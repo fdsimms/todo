@@ -291,7 +291,7 @@ export function WeightScreen() {
             accessibilityLabel: goal === null ? 'Set a weight goal' : 'Edit your weight goal',
           },
           {
-            icon: 'add-circle-outline' as const,
+            icon: 'addCircle' as const,
             onPress: openLog,
             accessibilityLabel: 'Record a weight',
           },

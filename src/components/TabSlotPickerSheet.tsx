@@ -90,6 +90,7 @@ export function TabSlotPickerSheet({ visible, onClose, slot, tabRoutes, onSelect
                       name={destination.icon}
                       size={iconSize.sm}
                       color={on ? colors.accent : colors.textSecondary}
+                      solid={on}
                     />
                     <Text style={[styles.rowText, on && styles.rowTextOn]} numberOfLines={1}>
                       {destination.label}

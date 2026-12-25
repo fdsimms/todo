@@ -16,6 +16,7 @@ import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { BeatIcon } from '../components/BeatIcon';
 import { useAnswerFirstCompletion } from '../hooks/useAnswerFirstCompletion';
 import { DeliverablePromptQueue } from '../components/DeliverablePromptQueue';
 import { useTaskStore } from '../store/useTaskStore';
@@ -435,7 +436,7 @@ export function TagsScreen() {
                     accessibilityRole="button"
                     accessibilityLabel={`Rename ${selectedTag}`}
                   >
-                    <Ionicons name="create-outline" size={22} color={onField.text} />
+                    <BeatIcon name="pencil" size={22} color={onField.text} />
                   </HoverTouchable>
                   <HoverTouchable
                     activeOpacity={interaction.activeOpacity}
@@ -444,7 +445,7 @@ export function TagsScreen() {
                     accessibilityRole="button"
                     accessibilityLabel={`Add a task tagged ${selectedTag}`}
                   >
-                    <Ionicons name="add" size={24} color={onField.text} />
+                    <BeatIcon name="add" size={24} color={onField.text} />
                   </HoverTouchable>
                 </View>
               ) : undefined}

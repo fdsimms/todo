@@ -42,6 +42,11 @@ describe('create_category', () => {
     expect(listCategories(replica).find(c => c.name === 'Leave By')).toMatchObject({ openTasks: 0, emoji: '🚶' });
   });
 
+  it('takes one of the app\'s icons in place of an emoji, and shows it', () => {
+    expect(createCategory(replica, { name: 'Garden', icon: 'leaf' })).toMatchObject({ icon: 'leaf' });
+    expect(listCategories(replica).find(c => c.name === 'Garden')).toMatchObject({ icon: 'leaf' });
+  });
+
   it('refuses a name a category already has, in any capitalization, and an empty one', () => {
     expect(() => createCategory(replica, { name: 'home' })).toThrow(/already a category called "Home"/);
     expect(() => createCategory(replica, { name: '  ' })).toThrow(/needs a name/);
@@ -88,5 +93,27 @@ describe('update_category', () => {
 describe('reorder_categories', () => {
   it('puts the named first and keeps the rest in order', () => {
     expect(reorderCategories(replica, ['errands']).order).toEqual(['Errands', 'Home', 'Work']);
+  });
+});
+
+describe('a category\'s icon', () => {
+  const home = () => listCategories(replica).find(c => c.name === 'Home');
+
+  it('replaces the emoji, is replaced by one, and can be cleared', () => {
+    updateCategory(replica, { name: 'Home', emoji: '🏠' });
+    updateCategory(replica, { name: 'Home', icon: 'home' });
+    expect(home()).toMatchObject({ icon: 'home' });
+    expect(home()).not.toHaveProperty('emoji');
+    updateCategory(replica, { name: 'Home', emoji: '🏡' });
+    expect(home()).toMatchObject({ emoji: '🏡' });
+    expect(home()).not.toHaveProperty('icon');
+    updateCategory(replica, { name: 'Home', icon: 'home' });
+    updateCategory(replica, { name: 'Home', icon: null });
+    expect(home()).not.toHaveProperty('icon');
+  });
+
+  it('refuses both at once, and an icon a category can\'t have', () => {
+    expect(() => updateCategory(replica, { name: 'Home', emoji: '🏠', icon: 'home' })).toThrow(/not both/);
+    expect(() => updateCategory(replica, { name: 'Home', icon: 'back' })).toThrow(/icon is one of/);
   });
 });

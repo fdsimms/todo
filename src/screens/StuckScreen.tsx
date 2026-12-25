@@ -5,6 +5,7 @@ import { View, Text, FlatList, TouchableOpacity, Alert, StyleSheet } from 'react
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { CategoryFactIcon } from '../components/CategoryMark';
 import { format } from 'date-fns/format';
 import { useShallow } from 'zustand/react/shallow';
 import { useTaskStore, redoRestoringRows } from '../store/useTaskStore';
@@ -537,7 +538,7 @@ export function StuckScreen() {
             <View style={styles.metaRow}>
               {categoryLabel && (
                 <View style={styles.metaChip}>
-                  <Ionicons name="folder-outline" size={iconSize.xs} color={colors.textSecondary} />
+                  <CategoryFactIcon category={entry.task.category} color={colors.textSecondary} />
                   <Text style={styles.metaText} numberOfLines={1}>{categoryLabel}</Text>
                 </View>
               )}
@@ -689,7 +690,7 @@ const WaiterRow = React.memo(function WaiterRow({ task, categoryLabel, dateLabel
             )}
             {categoryLabel && (
               <View style={styles.metaChip}>
-                <Ionicons name="folder-outline" size={iconSize.xs} color={colors.textSecondary} />
+                <CategoryFactIcon category={task.category} color={colors.textSecondary} />
                 <Text style={styles.metaText} numberOfLines={1}>{categoryLabel}</Text>
               </View>
             )}

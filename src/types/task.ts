@@ -1,3 +1,4 @@
+import type { BeatIconName } from '../utils/beatIcon';
 import type { AlarmMission } from './alarms';
 import type { LogMealSlot } from './mealPlan';
 import type { NutrientKey } from './nutrition';
@@ -168,6 +169,11 @@ export interface Category {
   slotIn: boolean;
   sortOrder: number;
   emoji: string | null;            // shown in place of the folder icon, and prefixed to the name wherever it appears
+  /**
+   * One of the app's own icons in place of an emoji. A category has one or the
+   * other: `setCategoryIcon` and `setCategoryEmoji` each clear the other.
+   */
+  icon?: BeatIconName | null;
   /**
    * The color of its heading on Today. Null (or absent) until one is picked or the
    * categories are reordered, and then it comes from its place in the order: read it

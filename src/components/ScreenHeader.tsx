@@ -1,22 +1,21 @@
 import React, { useContext, useEffect, useMemo, useState } from 'react';
 import { NavigationContext, NavigationRouteContext } from '@react-navigation/native';
 import { View, Text, ActivityIndicator, TouchableOpacity, StyleSheet, type GestureResponderEvent } from 'react-native';
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { useColors } from '../theme/ThemeContext';
 import { useFrameWidth } from '../hooks/useFrameWidth';
 import { useBrandFace } from '../theme/AppFont';
 import { spacing, font, fontWeight, lineHeight, iconSize, interaction, radius, textScale, type Colors } from '../theme';
 import { TITLE_TRACKING, titleSize } from '../utils/headerTitle';
+import { beatIconWords, type BeatIconName } from '../utils/beatIcon';
 import { HeaderField } from './HeaderField';
 import { PressableScale } from './PressableScale';
 import { PointerView } from './PointerView';
-import { TargetIcon, TARGET_ICON } from './TargetIcon';
-import { PinIcon, PIN_ICON } from './PinIcon';
+import { BeatIcon } from './BeatIcon';
 import { AnimatedNumber } from './AnimatedNumber';
 import { BackChip } from './BackChip';
 
 export interface ScreenHeaderAction {
-  icon: keyof typeof Ionicons.glyphMap | typeof TARGET_ICON | typeof PIN_ICON;
+  icon: BeatIconName;
   /**
    * Gets the press event, whose `pageX`/`pageY` is what an overflow menu opens
    * from (see `CardSheet`'s `anchor`).
@@ -40,12 +39,6 @@ export interface ScreenHeaderAction {
    * form of the icon name when omitted.
    */
   accessibilityLabel?: string;
-}
-
-// "settings-outline" -> "settings", "time-outline" -> "time". A last-resort
-// label when a call site doesn't provide an explicit one.
-function labelFromIcon(icon: string): string {
-  return icon.replace(/-(outline|sharp)$/, '').replace(/-/g, ' ');
 }
 
 interface Props {
@@ -175,7 +168,7 @@ function Header({ title, subtitle, overline, actions, beforeActions, onTitlePres
             ? colors.controlBorder
             : !action.active ? colors.text
             : action.tint === 'orange' ? colors.onFill : colors.onAccent;
-          const label = action.accessibilityLabel ?? labelFromIcon(action.icon);
+          const label = action.accessibilityLabel ?? beatIconWords(action.icon);
           return (
             // A tooltip on a Mac, where an icon with no words is otherwise a
             // guess: the same words VoiceOver reads. A plain View elsewhere.
@@ -195,11 +188,7 @@ function Header({ title, subtitle, overline, actions, beforeActions, onTitlePres
               {action.loading ? (
                 <ActivityIndicator size="small" color={iconColor} />
               ) : (
-                action.icon === TARGET_ICON
-                  ? <TargetIcon size={iconSize.lg - 1} color={iconColor} />
-                  : action.icon === PIN_ICON
-                    ? <PinIcon filled={!!action.active} size={iconSize.lg - 1} color={iconColor} />
-                    : <Ionicons name={action.icon} size={iconSize.lg - 1} color={iconColor} />
+                <BeatIcon name={action.icon} size={iconSize.lg - 1} color={iconColor} solid={action.active} />
               )}
               {action.badgeDot ? (
                 (action.badge ?? 0) > 0 && <View style={styles.badgeDot} />
@@ -298,7 +287,7 @@ function Header({ title, subtitle, overline, actions, beforeActions, onTitlePres
               accessibilityLabel={titleAccessibilityLabel ?? title}
             >
               {titleText}
-              <Ionicons name="chevron-down" size={iconSize.lg} color={colors.text} style={styles.titleChevron} />
+              <BeatIcon name="down" size={iconSize.lg} color={colors.text} style={styles.titleChevron} />
             </TouchableOpacity>
           ) : titleText}
         </View>

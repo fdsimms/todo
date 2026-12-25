@@ -19,6 +19,8 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { CategoryFactIcon } from '../components/CategoryMark';
+import { BeatIcon } from '../components/BeatIcon';
 import { useTemplateStore } from '../store/useTemplateStore';
 import { EmptyState } from '../components/EmptyState';
 import { Fab, FAB_SIZE, useFabBottom, type FabDragHandlers, useFloatBottom } from '../components/Fab';
@@ -410,7 +412,7 @@ export function TemplateDetailScreen() {
             accessibilityLabel="Template settings"
             accessibilityHint="Rename, categorize, or delete this template"
           >
-            <Ionicons name="ellipsis-horizontal" size={22} color={onField.text} />
+            <BeatIcon name="dots" size={22} color={onField.text} />
           </HoverTouchable>
           {!!anthropicApiKey && (
             <HoverTouchable
@@ -420,7 +422,7 @@ export function TemplateDetailScreen() {
               accessibilityRole="button"
               accessibilityLabel="Suggest tasks with AI"
             >
-              <Ionicons name="sparkles-outline" size={22} color={onField.text} />
+              <BeatIcon name="sparkles" size={22} color={onField.text} />
             </HoverTouchable>
           )}
           <HoverTouchable
@@ -436,8 +438,8 @@ export function TemplateDetailScreen() {
             accessibilityLabel="Apply template"
             accessibilityState={{ disabled: !template || template.items.length === 0 }}
           >
-            <Ionicons
-              name="chevron-down-circle-outline"
+            <BeatIcon
+              name="downCircle"
               size={24}
               color={template && template.items.length > 0 ? onField.text : onField.textTertiary}
             />
@@ -786,7 +788,7 @@ const TemplateItemRow = React.memo(function TemplateItemRow({
               </View>
             ) : categoryEmoji !== null || item.category ? (
               <View style={styles.categoryRow}>
-                <Ionicons name="folder-outline" size={iconSize.xs} color={colors.textTertiary} />
+                <CategoryFactIcon category={item.category} color={colors.textTertiary} />
                 <Text style={styles.itemHintText} numberOfLines={1}>
                   {categoryEmoji ? `${categoryEmoji} ${item.category}` : item.category}
                 </Text>

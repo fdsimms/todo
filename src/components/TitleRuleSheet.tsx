@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { CategoryName } from './CategoryMark';
 import type { Effort, Priority, TitleRule, TitleRuleMatch } from '../types';
 import { PRIORITY_LABELS } from '../types';
 import { effortTimeLabel } from '../utils/effort';
@@ -273,7 +274,7 @@ export function TitleRuleSheet({ visible, rule, onSave, onDelete, onClose }: Pro
                 onPress={() => { haptics.tap(); patch({ category: cat }); closeField('category'); }}
               >
                 <Text style={[styles.pillText, draft.category === cat && styles.pillTextActive]}>
-                  {categoryLabel(cat, categories)}
+                  <CategoryName name={cat} />
                 </Text>
               </HoverTouchable>
             ))}

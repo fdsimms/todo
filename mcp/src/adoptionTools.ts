@@ -546,6 +546,17 @@ export const ADOPTION_CHECKS: readonly AdoptionCheck[] = [
     },
   },
   {
+    id: 'category_icons',
+    title: 'Icons for categories',
+    benefit: 'A category can have one of the app\u2019s own icons in place of its emoji, drawn in the color of its heading. Tap the square at the top of the category to pick one.',
+    since: '2026-12-25',
+    evidence: ({ replica }) => {
+      const categories = replica.categories();
+      const withEmoji = categories.filter(c => c.emoji).length;
+      return withEmoji >= 3 && categories.every(c => !c.icon) ? `${withEmoji} categories have an emoji and none has an icon.` : null;
+    },
+  },
+  {
     id: 'retention',
     title: 'Keeping completed tasks',
     benefit: 'Every completion leaves a row behind, so repeating tasks pile up. A retention window clears old ones and keeps the app quick.',

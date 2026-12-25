@@ -3,6 +3,7 @@ import { View, Text, SectionList, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { BeatIcon } from '../components/BeatIcon';
 import { format } from 'date-fns/format';
 import type { MoodLevel, MoodLog } from '../types';
 import { useMoodStore } from '../store/useMoodStore';
@@ -182,8 +183,8 @@ export function MoodHistoryScreen() {
             accessibilityRole="button"
             accessibilityLabel="Filter entries"
           >
-            <Ionicons
-              name={isMoodFilterActive(filter) ? 'filter' : 'filter-outline'}
+            <BeatIcon
+              name="filter"
               size={iconSize.md}
               color={onField.text}
             />

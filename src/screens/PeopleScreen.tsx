@@ -292,12 +292,12 @@ export function PeopleScreen() {
           // same reason the FAB is. See docs/arch/people.md, "Where the two
           // lines actually fall".
           ...(showArchived ? [] : [{
-            icon: 'person-add-outline' as const,
+            icon: 'personAdd' as const,
             onPress: () => { haptics.tap(); setContactPickerVisible(true); },
             accessibilityLabel: 'Add someone from Contacts',
           }]),
           {
-            icon: 'reorder-three-outline',
+            icon: 'reorder',
             onPress: () => { haptics.tap(); animateLayout(); setHandOrder(v => !v); },
             active: handOrder,
             accessibilityLabel: handOrder ? 'Sort alphabetically' : 'Sort by hand order',
@@ -305,12 +305,12 @@ export function PeopleScreen() {
           // Only once somebody actually has a location on file — a row that
           // opens onto an empty search is a feature with nothing to offer yet.
           ...(showArchived || !anyoneHasLocation(people) ? [] : [{
-            icon: 'airplane-outline' as const,
+            icon: 'plane' as const,
             onPress: () => { haptics.tap(); setTripPlannerVisible(true); },
             accessibilityLabel: 'Plan a trip',
           }]),
           {
-            icon: 'archive-outline',
+            icon: 'archived',
             onPress: () => { haptics.tap(); animateLayout(); setShowArchived(v => !v); },
             active: showArchived,
             accessibilityLabel: showArchived ? 'Show current people' : 'Show archived people',

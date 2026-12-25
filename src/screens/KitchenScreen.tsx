@@ -1125,7 +1125,7 @@ export function KitchenScreen() {
           ...(receiptRoute !== 'unavailable' && !featureHidden('receiptImport', simpleMode)
             ? [
                 {
-                  icon: 'receipt-outline' as const,
+                  icon: 'receipt' as const,
                   onPress: () => setReceiptOpen(true),
                   accessibilityLabel: 'Scan a receipt into the pantry',
                 },
@@ -1134,12 +1134,12 @@ export function KitchenScreen() {
           ...(featureHidden('barcodeScanning', simpleMode)
             ? []
             : [{
-                icon: 'barcode-outline' as const,
+                icon: 'scan' as const,
                 onPress: () => setScanOpen(true),
                 accessibilityLabel: 'Scan a barcode into the pantry',
               }, {
                 // Beside the one above so both stay a tap: this one only reads.
-                icon: 'search-outline' as const,
+                icon: 'search' as const,
                 onPress: () => setLookupOpen(true),
                 accessibilityLabel: 'Look up a barcode without adding it to the pantry',
               }]),
@@ -1150,7 +1150,7 @@ export function KitchenScreen() {
           // itself rather than the button hiding, so the answer to "is there
           // anything to check" is given where it was asked.
           {
-            icon: 'albums-outline' as const,
+            icon: 'cards' as const,
             onPress: () => setReviewOpen(true),
             accessibilityLabel: 'Go through the pantry one thing at a time',
           },

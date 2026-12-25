@@ -10,7 +10,6 @@ import { SIMPLE_AREAS, SIMPLE_AREA_LABELS, SIMPLE_FEATURES, simpleFeaturesIn } f
 import { DEFAULT_TAB_ROUTES, NAV_MENU_ROWS, type NavDestination } from '../../utils/navHubs';
 import { TabSlotPickerSheet, TAB_SLOT_NAMES } from '../../components/TabSlotPickerSheet';
 import { haptics } from '../../utils/haptics';
-import { COIN_ICON } from '../../constants/coinIcon';
 import { FirstRunSheet } from '../../components/FirstRunSheet';
 
 const DESTINATION_BY_ROUTE: ReadonlyMap<string, NavDestination> = new Map(
@@ -78,7 +77,7 @@ export function FeatureAreasSettings() {
     >
       <SettingsRow
         entryId="kitchenEnabled"
-        icon="cart-outline"
+        icon="beat-cart"
         iconColor={kitchenEnabled ? colors.accent : undefined}
         label="Groceries & meals"
         hint="Groceries, recipes, the meal plan, the pantry and the food log. When off, they are hidden from the menu and the tab bar"
@@ -88,7 +87,7 @@ export function FeatureAreasSettings() {
       <View style={styles.sep} />
       <SettingsRow
         entryId="rewardsEnabled"
-        icon={COIN_ICON}
+        icon="beat-coin"
         iconColor={rewardsEnabled ? colors.accent : undefined}
         label="Coins and rewards"
         hint="Finishing a task earns coins you can spend on rewards you set. When off, no coins are earned or shown"
@@ -98,7 +97,7 @@ export function FeatureAreasSettings() {
       <View style={styles.sep} />
       <SettingsRow
         entryId="workoutsEnabled"
-        icon="barbell-outline"
+        icon="beat-barbell"
         iconColor={workoutsEnabled ? colors.accent : undefined}
         label="Workouts"
         hint="Workouts and their history. When off, they are hidden from the menu and the tab bar"
@@ -108,7 +107,7 @@ export function FeatureAreasSettings() {
       <View style={styles.sep} />
       <SettingsRow
         entryId="writingEnabled"
-        icon="create-outline"
+        icon="beat-pencil"
         iconColor={writingEnabled ? colors.accent : undefined}
         label="Writing"
         hint="Journal, Dreams and Notes. When off, they are hidden from the menu and the tab bar, and the journal and dream reminders pause"

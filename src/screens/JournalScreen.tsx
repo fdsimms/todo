@@ -369,17 +369,17 @@ function JournalLogContent({ kind }: { kind: JournalKind }) {
         overlineExtra={headerFacts.map(fact => <HeaderFact key={fact} text={fact} />)}
         actions={[
           ...(entries.length > 0 ? [{
-            icon: 'calendar-outline' as const,
+            icon: 'calendar' as const,
             onPress: () => { haptics.tap(); setMonthOpen(true); },
             accessibilityLabel: 'See the days you have written',
           }] : []),
           {
-            icon: 'add-circle-outline' as const,
+            icon: 'addCircle' as const,
             onPress: openNew,
             accessibilityLabel: ui.writeLabel,
           },
           ...(moreActions.length > 0 ? [{
-            icon: 'ellipsis-horizontal' as const,
+            icon: 'dots' as const,
             onPress: (e: GestureResponderEvent) => {
               haptics.tap();
               setMoreAnchor({ x: e.nativeEvent.pageX, y: e.nativeEvent.pageY });

@@ -348,13 +348,13 @@ export function MedicationScreen() {
           // Only once there is something to share, the same condition the mood
           // screen's own share action carries.
           ...(logs.length > 0 ? [{
-            icon: 'share-outline' as const,
+            icon: 'share' as const,
             onPress: share,
             loading: sharing,
             accessibilityLabel: 'Share your medication log',
           }] : []),
           {
-            icon: 'medkit-outline' as const,
+            icon: 'pill' as const,
             onPress: () => { haptics.tap(); setAddOpen(true); },
             accessibilityLabel: 'Add a medication',
           },

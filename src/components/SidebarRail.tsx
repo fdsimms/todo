@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { ScrollView, StyleSheet, View, type GestureResponderEvent } from 'react-native';
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { BeatIcon } from './BeatIcon';
 import { NamedIcon } from './CoinIcon';
 import { PointerView } from './PointerView';
 import { useColors } from '../theme/ThemeContext';
@@ -67,7 +67,7 @@ export function SidebarRail({ activeTab, onNavigate, onOpenSettings, onOpenAskCl
     const actions: ActionMenuAction[] = row.hub.members.map(member => ({
       key: member.route,
       label: member.label,
-      icon: ionicon(member.icon),
+      icon: member.icon,
       onPress: () => onNavigate(member.route),
     }));
     hubMenu.open({
@@ -96,7 +96,7 @@ export function SidebarRail({ activeTab, onNavigate, onOpenSettings, onOpenAskCl
           accessibilityState={{ selected: active }}
           accessibilityLabel={row.kind === 'hub' ? `${label}. Shows its screens` : label}
         >
-          <NamedIcon name={icon} size={RAIL_ICON} color={active ? colors.accent : colors.textSecondary} />
+          <NamedIcon name={icon} size={RAIL_ICON} color={active ? colors.accent : colors.textSecondary} solid={active} />
           {badge && <View style={[styles.dot, { backgroundColor: colors.accent }]} />}
         </HoverTouchable>
       </PointerView>
@@ -114,7 +114,7 @@ export function SidebarRail({ activeTab, onNavigate, onOpenSettings, onOpenAskCl
           accessibilityLabel="Find a screen or setting"
           accessibilityHint="Expands the sidebar"
         >
-          <Ionicons name="search" size={RAIL_ICON} color={colors.textSecondary} />
+          <BeatIcon name="search" size={RAIL_ICON} color={colors.textSecondary} />
         </HoverTouchable>
       </PointerView>
       <ScrollView style={styles.rows} contentContainerStyle={styles.rowsContent} showsVerticalScrollIndicator={false}>
@@ -130,7 +130,7 @@ export function SidebarRail({ activeTab, onNavigate, onOpenSettings, onOpenAskCl
               accessibilityRole="button"
               accessibilityLabel="Ask Claude"
             >
-              <Ionicons name="sparkles" size={RAIL_ICON} color={colors.purple} />
+              <BeatIcon name="sparkles" size={RAIL_ICON} color={colors.purple} solid />
             </HoverTouchable>
           </PointerView>
         )}
@@ -142,7 +142,7 @@ export function SidebarRail({ activeTab, onNavigate, onOpenSettings, onOpenAskCl
             accessibilityRole="button"
             accessibilityLabel="Settings"
           >
-            <Ionicons name="settings-outline" size={RAIL_ICON} color={colors.textSecondary} />
+            <BeatIcon name="settings" size={RAIL_ICON} color={colors.textSecondary} />
           </HoverTouchable>
         </PointerView>
         <PointerView toolTip="Expand sidebar (⌃⌘S)">
@@ -153,18 +153,13 @@ export function SidebarRail({ activeTab, onNavigate, onOpenSettings, onOpenAskCl
             accessibilityRole="button"
             accessibilityLabel="Expand sidebar"
           >
-            <Ionicons name="chevron-forward" size={RAIL_ICON} color={colors.textSecondary} />
+            <BeatIcon name="forward" size={RAIL_ICON} color={colors.textSecondary} />
           </HoverTouchable>
         </PointerView>
       </View>
       {hubMenu.element}
     </View>
   );
-}
-
-/** A menu icon as the action menu can draw it: an Ionicons name, or none for the app's own drawn ones. */
-function ionicon(name: string): keyof typeof Ionicons.glyphMap | undefined {
-  return name in Ionicons.glyphMap ? (name as keyof typeof Ionicons.glyphMap) : undefined;
 }
 
 const styles = StyleSheet.create({

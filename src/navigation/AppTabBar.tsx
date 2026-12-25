@@ -1,6 +1,5 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { BottomTabBar, type BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColors } from '../theme/ThemeContext';
@@ -67,12 +66,6 @@ export function TabLabel({ label, color, focused }: { label: string; color: stri
       {label}
     </Text>
   );
-}
-
-/** The filled version of a menu icon when there is one, for the current tab. */
-export function filledIcon(icon: string): React.ComponentProps<typeof Ionicons>['name'] {
-  const filled = icon.replace(/-outline$/, '');
-  return (filled in Ionicons.glyphMap ? filled : icon) as React.ComponentProps<typeof Ionicons>['name'];
 }
 
 const styles = StyleSheet.create({

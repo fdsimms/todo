@@ -159,7 +159,7 @@ export function BloodPressureScreen() {
         subtitle={latest ? `${formatReading(latest)} ${dayLabel(latest.at).toLowerCase()}` : undefined}
         actions={withScreenSettings(!healthReadEnabled || demoActive ? [] : [
           {
-            icon: 'add-circle-outline' as const,
+            icon: 'addCircle' as const,
             onPress: openLog,
             accessibilityLabel: 'Record blood pressure',
           },

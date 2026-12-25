@@ -101,6 +101,7 @@ import { HEALTH_TARGET_METRICS } from '../utils/healthTarget';
 import { DEFAULT_NUDGE_CADENCE_DAYS, LOG_MEAL_SLOTS, MEAL_SLOTS, NUTRIENT_KEYS, PERSON_NOTE_KINDS, RECIPE_MEAL_TYPES, RECIPE_SOURCE_TYPES, isReceiptStyle } from '../types';
 import { generateId } from '../utils/id';
 import { isSectionColor } from '../utils/sectionColor';
+import { isBeatIconName, type BeatIconName } from '../utils/beatIcon';
 import { derivedId, spawnSeed } from '../utils/syncIds';
 import { countMatches, latestLiveTap, quotaTally, tallyMatches, type QuotaChange, type QuotaTally } from '../utils/quotaLedger';
 import { tallyValue, type TallyChange } from '../utils/tallyLedger';
@@ -2796,6 +2797,8 @@ function runInitDatabase(): void {
     // ProjectCategory.color: NULL on every existing row, which takes its color from
     // its place in the order (`projectCategoryColorOf`).
     'ALTER TABLE project_categories ADD COLUMN color TEXT',
+    // Category.icon: NULL on every existing row, which keeps its emoji (or the folder).
+    'ALTER TABLE categories ADD COLUMN icon TEXT',
   ];
   // Asking SQLite for a table's columns once is cheaper than handing it every
   // ALTER for that table and catching the duplicate-column error, and by the
@@ -6792,6 +6795,9 @@ function rowToCategory(row: Record<string, unknown>): Category {
     slotIn: Boolean(row.slot_in),
     sortOrder: row.sort_order as number,
     emoji: (row.emoji as string | null) ?? null,
+    // Both at once can only be an emoji picked after the icon, on a phone still
+    // running a version that doesn't know icons, so the emoji is the newer choice.
+    icon: !row.emoji && isBeatIconName(row.icon) ? row.icon : null,
     color: isSectionColor(row.color) ? row.color : null,
     backfillDismissedFields: JSON.parse((row.backfill_dismissed_fields as string) ?? '[]') as string[],
   };
@@ -6807,7 +6813,7 @@ export function dbInsertCategory(name: string): Category {
   const maxOrder = db.getFirstSync<{ m: number }>('SELECT COALESCE(MAX(sort_order), 0) AS m FROM categories')?.m ?? 0;
   const sortOrder = maxOrder + 1;
   db.runSync('INSERT INTO categories (id, name, sort_order) VALUES (?, ?, ?)', [id, name, sortOrder]);
-  return { id, name, scheduleDays: null, scheduleStart: null, scheduleEnd: null, hideOnVacation: false, excludeFromSuggestions: false, excludeFromNewTasksBanner: false, defaultTimeSegments: [], slotIn: false, sortOrder, emoji: null, color: null, backfillDismissedFields: [] };
+  return { id, name, scheduleDays: null, scheduleStart: null, scheduleEnd: null, hideOnVacation: false, excludeFromSuggestions: false, excludeFromNewTasksBanner: false, defaultTimeSegments: [], slotIn: false, sortOrder, emoji: null, icon: null, color: null, backfillDismissedFields: [] };
 }
 
 export function dbReorderCategories(updates: { id: string; sortOrder: number; color: SectionColor }[]): void {
@@ -6845,8 +6851,8 @@ export function dbSetCategoryBackfillDismissedFields(id: string, fields: string[
   db.runSync('UPDATE categories SET backfill_dismissed_fields = ? WHERE id = ?', [JSON.stringify(fields), id]);
 }
 
-export function dbSetCategoryEmoji(id: string, emoji: string | null): void {
-  db.runSync('UPDATE categories SET emoji = ? WHERE id = ?', [emoji, id]);
+export function dbSetCategoryMark(id: string, emoji: string | null, icon: BeatIconName | null): void {
+  db.runSync('UPDATE categories SET emoji = ?, icon = ? WHERE id = ?', [emoji, icon, id]);
 }
 
 export function dbSetCategoryColor(id: string, color: SectionColor): void {
@@ -6887,7 +6893,7 @@ export function dbDeleteCategory(name: string): void {
 // the schedule/vacation fields a deleted category carried.
 export function dbInsertCategoryRow(category: Category): void {
   db.runSync(
-    'INSERT INTO categories (id, name, schedule_days, schedule_start, schedule_end, hide_on_vacation, exclude_from_pin_suggestions, exclude_from_new_tasks_banner, default_time_segments, sort_order, emoji, backfill_dismissed_fields, slot_in, color) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+    'INSERT INTO categories (id, name, schedule_days, schedule_start, schedule_end, hide_on_vacation, exclude_from_pin_suggestions, exclude_from_new_tasks_banner, default_time_segments, sort_order, emoji, backfill_dismissed_fields, slot_in, color, icon) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
     [
       category.id,
       category.name,
@@ -6903,6 +6909,7 @@ export function dbInsertCategoryRow(category: Category): void {
       JSON.stringify(category.backfillDismissedFields),
       category.slotIn ? 1 : 0,
       category.color ?? null,
+      category.icon ?? null,
     ]
   );
 }

@@ -2039,7 +2039,7 @@ export function MealPlanScreen() {
       // Offered exactly while the menu offers the screen, so simplified mode
       // can't be walked past from here into a Food log it hides.
       ...(screenShown('FoodLog', simpleMode, { stacks: 0, templates: 0, foodLog: foodLogCount }) ? [{
-        icon: 'nutrition-outline',
+        icon: 'foodLog',
         onPress: () => {
           haptics.tap();
           navigation.navigate('FoodLog', { openAdd: Date.now() });
@@ -2049,13 +2049,13 @@ export function MealPlanScreen() {
       {
         // Not copy-outline: that glyph is the copy-meals pill right under the
         // header, which copies a week of meals into this one rather than text.
-        icon: copiedWeek ? 'checkmark' : 'document-text-outline',
+        icon: copiedWeek ? 'check' : 'notes',
         onPress: () => copyWeekText(weekShareText),
         disabled: !weekShareText,
         accessibilityLabel: `Copy ${weekMealsLabel} as plain text`,
       },
       {
-        icon: 'share-outline',
+        icon: 'share',
         onPress: handleShareWeek,
         disabled: !weekShareText,
         accessibilityLabel: `Share ${weekMealsLabel}`,
@@ -2065,7 +2065,7 @@ export function MealPlanScreen() {
     // isn't carrying a permanently inert button.
     if (!onThisWeek) {
       actions.push({
-        icon: 'today-outline',
+        icon: 'toToday',
         onPress: () => {
           haptics.tap();
           if (selectionMode) exitSelection();

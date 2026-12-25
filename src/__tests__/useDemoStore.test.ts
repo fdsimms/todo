@@ -641,6 +641,7 @@ describe('demo mode', () => {
     expect(s.deferredTasks().filter(t => t.groupId === poconos?.id).length).toBeGreaterThanOrEqual(3);
     expect(useCategoryStore.getState().categories.length).toBeGreaterThan(0);
     expect(useCategoryStore.getState().categories.find(c => c.name === 'Errands')?.color).toBe('purple');
+    expect(useCategoryStore.getState().categories.find(c => c.name === 'Work')).toMatchObject({ icon: 'briefcase', emoji: null });
     expect(s.tagRegistry.length).toBeGreaterThan(0);
 
     useDemoStore.getState().exitDemoMode();

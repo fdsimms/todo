@@ -133,8 +133,8 @@ struct GroceryWidgetEntryView: View {
         let shown = Array(rows.prefix(perColumn * columns))
         let header = WidgetHeaderView(
             palette: palette,
-            symbolName: tripLine == nil ? "cart.fill" : "figure.walk",
-            symbolColor: tripLine == nil ? palette.accent : palette.green,
+            icon: tripLine == nil ? BeatIcon.cart : BeatIcon.walk,
+            iconColor: tripLine == nil ? palette.accent : palette.green,
             title: tripLine ?? (list?.name ?? "Groceries"),
             countLabel: rows.isEmpty ? nil : "\(remaining)",
             // Straight to the list rather than to a composer: there is no

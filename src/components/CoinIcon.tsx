@@ -1,12 +1,14 @@
 import React from 'react';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { BeatIcon } from './BeatIcon';
 import { ThumbIcon } from './ThumbIcon';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { useColors } from '../theme/ThemeContext';
 import { COIN_ICON } from '../constants/coinIcon';
+import { beatIconFromRef, type BeatIconRef } from '../utils/beatIcon';
 
-/** An Ionicons name, or the drawn coin. */
-export type IconName = keyof typeof Ionicons.glyphMap | typeof COIN_ICON;
+/** An Ionicons name, one of the app's own (`beat-cart`), or the drawn coin. */
+export type IconName = keyof typeof Ionicons.glyphMap | BeatIconRef | typeof COIN_ICON;
 
 interface Props {
   size: number;
@@ -60,12 +62,16 @@ export function CoinIcon({ size, color, filled = false, markColor }: Props) {
 }
 
 /**
- * An icon named by `IconName`: the coin when it says so, the drawn thumb for
- * any Ionicons `thumbs-*` name (`-outline` is the outline, bare is solid), an
- * Ionicons glyph otherwise. The one place a name is turned into a picture, so a
- * surface that takes an icon name doesn't each learn about the drawn ones.
+ * An icon named by `IconName`: one of the app's own for a `beat-` name, the coin
+ * when it says so, the drawn thumb for any Ionicons `thumbs-*` name (`-outline`
+ * is the outline, bare is solid), an Ionicons glyph otherwise. The one place a
+ * name is turned into a picture, so a surface that takes an icon name doesn't
+ * each learn about the drawn ones. `solid` fills one of the app's own; the others
+ * say it in their names.
  */
-export function NamedIcon({ name, size, color }: { name: string; size: number; color: string }) {
+export function NamedIcon({ name, size, color, solid }: { name: string; size: number; color: string; solid?: boolean }) {
+  const beat = beatIconFromRef(name);
+  if (beat) return <BeatIcon name={beat} size={size} color={color} solid={solid} />;
   if (name === COIN_ICON) return <CoinIcon size={size} color={color} />;
   if (name.startsWith('thumbs-')) {
     return (

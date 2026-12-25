@@ -194,6 +194,7 @@ export function seedDemoData(): void {
   const {
     addCategory,
     setCategoryEmoji,
+    setCategoryIcon,
     setCategoryColor,
     setCategorySchedule,
     setCategoryHideOnVacation,
@@ -220,6 +221,8 @@ export function seedDemoData(): void {
     addCategory(name);
     setCategoryEmoji(name, emoji);
   });
+  // One with the app's own icon in place of an emoji.
+  setCategoryIcon('Work', 'briefcase');
   // One picked by hand; the rest take the color of their place in the order.
   setCategoryColor('Errands', 'purple');
   ['bills', 'quick', 'reading', 'admin'].forEach(addTag);

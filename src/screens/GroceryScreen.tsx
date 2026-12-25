@@ -18,7 +18,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useShallow } from 'zustand/react/shallow';
 import { ActionMenu, type ActionMenuAction } from '../components/ActionMenu';
 import { HeaderFact, ScreenHeader, type ScreenHeaderAction } from '../components/ScreenHeader';
-import { PIN_ICON } from '../components/PinIcon';
 import { GroceryGroupMenu } from '../components/GroceryGroupMenu';
 import type { CardAnchor } from '../components/CardSheet';
 import { HubPills } from '../components/HubPills';
@@ -1563,7 +1562,7 @@ export function GroceryScreen() {
     // without opening the menu.
     if (listCount > 0) {
       list.push({
-        icon: PIN_ICON,
+        icon: 'pin',
         onPress: () => setPinnedOnly(v => !v),
         active: filterOn,
         tint: 'orange',
@@ -1575,7 +1574,7 @@ export function GroceryScreen() {
           : pinnedIds.size > 0 ? `Show only the ${pinnedIds.size} pinned` : 'Pin items to show only them',
       });
       list.push({
-        icon: 'layers-outline',
+        icon: 'stacks',
         onPress: (e: GestureResponderEvent) => {
           setGroupMenuAnchor({ x: e.nativeEvent.pageX, y: e.nativeEvent.pageY });
           setGroupMenuOpen(true);
@@ -1586,7 +1585,7 @@ export function GroceryScreen() {
       });
     }
     list.push({
-      icon: 'basket-outline',
+      icon: 'basket',
       onPress: () => setCatalogOpen(true),
       disabled: selectionMode,
       accessibilityLabel: 'Browse your grocery catalog',
@@ -1608,7 +1607,7 @@ export function GroceryScreen() {
   const addMenuItems = useMemo<FabMenuItem[]>(() => {
     const list: FabMenuItem[] = [];
     if (recipes.length > 0 || canImportRecipe) {
-      list.push({ key: 'recipe', label: 'From a recipe', icon: 'restaurant-outline' });
+      list.push({ key: 'recipe', label: 'From a recipe', icon: 'recipes' });
     }
     // In the add menu rather than the header. The header is already five
     // actions wide, and this is an add: it's the one entry point that has to
@@ -1616,17 +1615,17 @@ export function GroceryScreen() {
     // exactly the case it's for. Gone in simplified mode, which takes the
     // scanner with it.
     if (!featureHidden('barcodeScanning', simpleMode)) {
-      list.push({ key: 'scan', label: 'Scan what you bought', icon: 'barcode-outline' });
+      list.push({ key: 'scan', label: 'Scan what you bought', icon: 'scan' });
       // Not an add: it only reads a product. Here because the header is full and
       // this is the menu the scanner is already in.
-      list.push({ key: 'lookup', label: 'Look up a barcode', icon: 'search-outline' });
+      list.push({ key: 'lookup', label: 'Look up a barcode', icon: 'search' });
     }
-    list.push({ key: 'item', label: 'Add an item', icon: 'add-circle-outline' });
+    list.push({ key: 'item', label: 'Add an item', icon: 'addCircle' });
     // Closest to the button while shopping, since that is when it is wanted:
     // only offered once a trip is running or something is already in the cart,
     // so it never sits beside "Add an item" on a list nobody is shopping from.
     if (shopping) {
-      list.push({ key: 'cart', label: 'Add to cart', icon: 'cart-outline' });
+      list.push({ key: 'cart', label: 'Add to cart', icon: 'cart' });
     }
     return list;
   }, [recipes.length, canImportRecipe, simpleMode, shopping]);
@@ -1860,7 +1859,7 @@ export function GroceryScreen() {
         subtitle={estimate ?? undefined}
         actions={[...actions, {
           // A check for a moment after Copy, which otherwise has nothing to show for itself.
-          icon: copied ? 'checkmark' : 'ellipsis-horizontal',
+          icon: copied ? 'check' : 'dots',
           onPress: (e: GestureResponderEvent) => {
             haptics.tap();
             setMoreAnchor({ x: e.nativeEvent.pageX, y: e.nativeEvent.pageY });
