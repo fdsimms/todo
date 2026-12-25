@@ -198,7 +198,7 @@ export function PermissionsSettings() {
                   }
                   alwaysShowHint
                   busy={busyIndex === index}
-                  value={
+                  action={
                     status === 'undetermined' ? 'Allow'
                       : status === 'denied' ? 'Open Settings'
                         : undefined

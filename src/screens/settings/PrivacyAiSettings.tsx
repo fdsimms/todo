@@ -528,6 +528,7 @@ export function PrivacyAiSettings() {
                 entryId="clearGtinLookups"
                 icon="refresh-outline"
                 label="Forget saved barcodes"
+                action="Forget"
                 hint={`${cachedBarcodes.toLocaleString()} saved on this device. Clear them to look up every barcode again.`}
                 onPress={confirmClearBarcodes}
                 accessibilityLabel="Forget saved barcodes"

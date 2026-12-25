@@ -11,6 +11,7 @@ import { useSettingsStore } from '../../store/useSettingsStore';
 import { haptics } from '../../utils/haptics';
 import { makeSettingsStyles } from './settingsStyles';
 import { useSettingsFocusFlash } from './SettingsFocus';
+import { InlineAction } from '../../components/InlineAction';
 import { Toggle } from '../../components/Toggle';
 import { RotatingChevron } from '../../components/RotatingChevron';
 
@@ -19,7 +20,7 @@ const AnimatedTouchable = Animated.createAnimatedComponent(TouchableOpacity);
 interface Props {
   /** Omit for a row nested under its parent (see `SettingsNested`): it has no icon of its own. */
   icon?: string;
-  /** Defaults to secondary; pass accent for an active row, red for a destructive one. */
+  /** Defaults to secondary; pass accent for a row that is on or set, never to say it can be tapped (`action` does). */
   iconColor?: string;
   label: string;
   labelColor?: string;
@@ -59,6 +60,18 @@ interface Props {
    * nothing to squeeze, so the value goes back to the right edge.
    */
   stackValue?: boolean;
+  /**
+   * The verb on a small button at the row's end ("Sync", "Export"), for a row
+   * whose tap does something rather than opening where a setting is changed.
+   * Without it such a row looks just like the ones that only show a value.
+   *
+   * The whole row is still what gets tapped, and it is announced by its label,
+   * so the button is only drawn. Something that adds to the list above it isn't
+   * this: it is an `InlineAction` in a `SettingsAddRow`.
+   */
+  action?: string;
+  /** The `action` deletes or replaces something, so its button is red. */
+  destructive?: boolean;
   /** Renders the standard switch, and makes the row announce itself as one. */
   toggle?: boolean;
   chevron?: boolean;
@@ -102,7 +115,7 @@ interface Props {
  * semantic would reach into all five editors.
  */
 export function SettingsRow({
-  icon, iconColor, label, labelColor, badge, hint, alwaysShowHint, value, stackValue, toggle, chevron, expanded, busy,
+  icon, iconColor, label, labelColor, badge, hint, alwaysShowHint, value, stackValue, action, destructive, toggle, chevron, expanded, busy,
   trailing, children, onPress, disabled, tight, entryId,
   accessibilityLabel, accessibilityHint,
 }: Props) {
@@ -111,6 +124,7 @@ export function SettingsRow({
   const hideHelpText = useSettingsStore(s => s.hideHelpText);
   const showHint = !!hint && (alwaysShowHint || !hideHelpText);
   const valueBelow = !!stackValue && showHint && !!value;
+  const showAction = !!action && !!onPress;
 
   const role: AccessibilityRole | undefined =
     toggle !== undefined ? 'switch' : onPress && !disabled ? 'button' : undefined;
@@ -149,7 +163,24 @@ export function SettingsRow({
       </View>
       {!!value && !valueBelow && <Text style={styles.rowValue}>{value}</Text>}
       {trailing}
-      {busy && <ActivityIndicator size="small" color={colors.textSecondary} />}
+      {showAction && (
+        // The row takes the tap: a second touchable inside it would still fire
+        // while the row is disabled.
+        <View pointerEvents="none">
+          <InlineAction
+            label={action}
+            tint={destructive ? colors.redText : undefined}
+            onPress={onPress}
+            style={busy && styles.rowActionHidden}
+          />
+          {busy && (
+            <View style={styles.rowActionBusy}>
+              <ActivityIndicator size="small" color={colors.textSecondary} />
+            </View>
+          )}
+        </View>
+      )}
+      {busy && !showAction && <ActivityIndicator size="small" color={colors.textSecondary} />}
       {toggle !== undefined && (
         <Toggle value={toggle} look="settings" />
       )}

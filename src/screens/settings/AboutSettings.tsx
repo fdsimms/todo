@@ -56,7 +56,7 @@ export function AboutSettings() {
           icon="speedometer-outline"
           label="Copy performance log"
           hint="Copies how long each launch step took, plus the launch and hang times iOS measures. Stays on this device until you paste it."
-          value={perfCopied ? 'Copied' : undefined}
+          action={perfCopied ? 'Copied' : 'Copy'}
           onPress={() => copyPerf(perfReportText())}
         />
         <View style={styles.sep} />

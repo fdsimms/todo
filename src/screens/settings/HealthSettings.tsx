@@ -463,7 +463,7 @@ export function HealthSettings() {
                     : 'Checking…'
             }
             alwaysShowHint
-            value={
+            action={
               demoActive ? undefined
               : requestStatus === 'shouldRequest' ? 'Allow'
                 : requestStatus === 'unnecessary' ? 'Open Health'
@@ -870,7 +870,7 @@ function WriteAccessRow({ entryId, label, deniedHint, status: realStatus, demoAc
                 : 'Checking…'
       }
       alwaysShowHint
-      value={
+      action={
         status === 'notDetermined' ? 'Allow'
           : status === 'sharingDenied' ? 'Open Health'
             : undefined
