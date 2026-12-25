@@ -429,6 +429,10 @@ interface SettingsStore {
   // moment on its own, and a sound nobody asked for is the fastest way to get
   // one muted. Device-local, like hapticsEnabled.
   beatSoundEnabled: boolean;
+  // Whether each counted pushup of a mission plays a note
+  // (src/utils/pushupNotes.ts). Off by default and device-local, for the
+  // reasons beatSoundEnabled is.
+  pushupSoundEnabled: boolean;
   // Whether a workout's rest running out plays two notes (src/utils/restChime.ts)
   // with the app in front. On by default, unlike beatSoundEnabled: a rest is
   // something the person is standing there waiting on, and the sound follows
@@ -2541,6 +2545,7 @@ interface SettingsStore {
   setHapticsEnabled: (on: boolean) => void;
   setShakeToUndoEnabled: (on: boolean) => void;
   setBeatSoundEnabled: (on: boolean) => void;
+  setPushupSoundEnabled: (on: boolean) => void;
   setRestChimeEnabled: (on: boolean) => void;
   setConfirmBeforeDeleting: (on: boolean) => void;
   setMealsOnToday: (mode: MealsOnToday) => void;
@@ -3020,6 +3025,7 @@ const DEFAULT_SETTINGS = {
   hapticsEnabled: true,
   shakeToUndoEnabled: true,
   beatSoundEnabled: false,
+  pushupSoundEnabled: false,
   restChimeEnabled: true,
   confirmBeforeDeleting: true,
   dailyAgendaEnabled: false,
@@ -3479,6 +3485,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
   hapticsEnabled: true,
   shakeToUndoEnabled: true,
   beatSoundEnabled: false,
+  pushupSoundEnabled: false,
   restChimeEnabled: true,
   confirmBeforeDeleting: true,
   sortOption: 'default',
@@ -3926,6 +3933,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
     // predates the setting keeps shake-to-undo working.
     const shakeToUndoEnabled = dbGetSetting('shakeToUndoEnabled') !== 'false';
     const beatSoundEnabled = dbGetSetting('beatSoundEnabled') === 'true';
+    const pushupSoundEnabled = dbGetSetting('pushupSoundEnabled') === 'true';
     const restChimeEnabled = dbGetSetting('restChimeEnabled') !== 'false';
     const beatLastDayKey = dbGetSetting('beatLastDayKey') || null;
     const confirmBeforeDeleting = dbGetSetting('confirmBeforeDeleting') !== 'false';
@@ -4915,6 +4923,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
       projectReviewTasks,
       projectSortOption,
       proteinPerWeight,
+      pushupSoundEnabled,
       quietHoursEnd,
       quietHoursStart,
       reachOutTaskCategory,
@@ -5230,6 +5239,11 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
   setBeatSoundEnabled(on: boolean) {
     dbSetSetting('beatSoundEnabled', on ? 'true' : 'false');
     set({ beatSoundEnabled: on });
+  },
+
+  setPushupSoundEnabled(on: boolean) {
+    dbSetSetting('pushupSoundEnabled', on ? 'true' : 'false');
+    set({ pushupSoundEnabled: on });
   },
 
   setRestChimeEnabled(on: boolean) {

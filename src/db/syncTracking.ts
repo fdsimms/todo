@@ -875,7 +875,7 @@ export const SYNCED_SETTING_KEYS: readonly string[] = [
  * Deliberately absent, and why — kept as prose rather than a denylist so it
  * can't be mistaken for something the code enforces:
  *
- * - `hapticsEnabled`, `shakeToUndoEnabled`, `beatSoundEnabled`,
+ * - `hapticsEnabled`, `shakeToUndoEnabled`, `beatSoundEnabled`, `pushupSoundEnabled`,
  *   `restChimeEnabled`, `beatLastDayKey`, `timerLiveActivity`,
  *   `tripLiveActivity`, `leaveLiveActivity`, `leaveBanner`, `leaveWindowMinutes`, `alarmLiveActivity`, `focusLiveActivity`,
  *   `workoutLiveActivity`, `fabHand`, `mapsApp`,

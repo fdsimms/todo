@@ -1770,6 +1770,25 @@ describe('beatSoundEnabled', () => {
   });
 });
 
+describe('pushupSoundEnabled', () => {
+  // Off by default for beatSoundEnabled's reason: every rep has its haptic already.
+  it('is off unless stored as "true"', () => {
+    useSettingsStore.getState().initialize();
+    expect(useSettingsStore.getState().pushupSoundEnabled).toBe(false);
+    (dbGetSetting as jest.Mock).mockImplementation((key: string) =>
+      key === 'pushupSoundEnabled' ? 'true' : null,
+    );
+    useSettingsStore.getState().initialize();
+    expect(useSettingsStore.getState().pushupSoundEnabled).toBe(true);
+  });
+
+  it('round-trips through setPushupSoundEnabled', () => {
+    useSettingsStore.getState().setPushupSoundEnabled(true);
+    expect(dbSetSetting).toHaveBeenCalledWith('pushupSoundEnabled', 'true');
+    expect(useSettingsStore.getState().pushupSoundEnabled).toBe(true);
+  });
+});
+
 describe('restChimeEnabled', () => {
   // On unless stored as "false": a rest is something the person is waiting on,
   // and the chime follows the silent switch, so an install predating it gets it.
