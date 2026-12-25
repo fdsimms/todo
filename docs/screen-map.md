@@ -35,7 +35,7 @@ components below.
 - `src/screens/ExperimentDetailScreen.tsx` — ContrastBars, DetailHeader, EmptyState, ExperimentPhotos, ExperimentSheet, HelpText, HoverTouchable, InlineAction, LazySheet, ScrollToTopButton, SegmentedControl, WhenPicker
 - `src/screens/ExperimentsScreen.tsx` — CardSection, ContrastBars, ExperimentSheet, Fab, FactLines, HubPills, InlineAction, LazySheet, MilestoneSheet, ProgressBar, ScreenHeader, ScrollToTopButton, +1 more
 - `src/screens/FoodLogScreen.tsx` — ActionMenu, AnimatedCollapsible, AnimatedNumber, CalendarPicker, CardSheet, CatalogLinkSheet, CountStepper, CsvExportSheet, EmptyNote, EstimateAmountSheet, Fab, FabDropZones, +35 more
-- `src/screens/GroceryScreen.tsx` — ActionMenu, ActiveTripBanner, BarcodeScanSheet, CardSheet, EmptyState, Fab, FabDropZones, FinishShoppingSheet, GroceryAISheet, GroceryAddSheet, GroceryAislesSheet, GroceryCatalogSheet, +26 more
+- `src/screens/GroceryScreen.tsx` — ActionMenu, ActiveTripBanner, BarcodeScanSheet, CardSheet, EmptyState, Fab, FabDropZones, FinishShoppingSheet, GroceryAISheet, GroceryAddSheet, GroceryAislesSheet, GroceryCatalogSheet, +25 more
 - `src/screens/JournalScreen.tsx` — ActionMenu, CardSection, CardSheet, EmptyState, Fab, HoverTouchable, HubPills, JournalDaySheet, JournalEntrySheet, JournalMonthSheet, JournalPhotoStrip, JournalText, +7 more
 - `src/screens/KitchenScreen.tsx` — ActionMenu, ActiveTripBanner, BarcodeScanSheet, EmptyState, Fab, FactLines, FieldClearButton, GroceryItemSheet, HubPills, InlineAction, ItemDisposalOffer, LazySheet, +18 more
 - `src/screens/LogbookScreen.tsx` — ActiveFilterPill, CardSheet, DeliverablePromptSheet, EmptyState, HighlightedText, HoverTouchable, HubPills, LazySheet, LogbookEntryMenu, LogbookFilterSheet, PaintSelection, RotationWeekSheet, +12 more
@@ -262,7 +262,6 @@ Where each component can appear.
 - `src/components/GroceryAddSheet.tsx` — on GroceryScreen
 - `src/components/GroceryAislesSheet.tsx` — on GroceryScreen
 - `src/components/GroceryCatalogSheet.tsx` — on GroceryScreen
-- `src/components/GroceryGroupMenu.tsx` — on GroceryScreen
 - `src/components/GroceryItemSheet.tsx` — on GroceryScreen, KitchenScreen, RecipeDetailScreen, RecipesScreen
 - `src/components/GroceryListSheet.tsx` — on GroceryScreen
 - `src/components/GroceryRow.tsx` — on GroceryScreen

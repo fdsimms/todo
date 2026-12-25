@@ -2485,7 +2485,7 @@ lands. The rules are in `src/utils/frankiTasks.ts`.
   no `TZ` in its .env the server rolls its day over at 11 PM Eastern and picks a new rotation
   language then, and this app would write that pick into a day that still has hours to run.
   `frankiReadTasks` switches all of them off inside the generator.
-  Which languages is set in Franki's Settings, Read & Listen, Daily reading tasks, not here: the
+  Which languages is set in Franki's Settings, Reading and listening, Daily reading tasks, not here: the
   `frankiReadLanguages` and `frankiReadRotateCount` settings this app had were removed.
   - **A task from before this** (`read:<day>`, no language) is deleted at the first pass and its
     language's own written in its place.

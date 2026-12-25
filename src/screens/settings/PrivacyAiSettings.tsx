@@ -541,7 +541,7 @@ export function PrivacyAiSettings() {
           findable among the other keys. Both write one keychain entry. */}
       <SettingsSection
         label="Franki"
-        footer="Used for the Franki task in Automations. The key stays in this device’s keychain and is sent only to your own Franki server, which answers with how many cards are due and whether a Read & Listen text is waiting."
+        footer="Used for the Franki task in Automations. The key stays in this device’s keychain and is sent only to your own Franki server, which answers with how many cards are due and whether a text to read is waiting."
       >
         <FrankiTokenRows entryId="frankiTokenPrivacy" />
       </SettingsSection>

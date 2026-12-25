@@ -77,7 +77,7 @@ describe('the week', () => {
   it('says the week in a line, the reading only when there was some', () => {
     expect(describeFrankiWeek(frankiWeek(WEEK, NOW, true)!)).toEqual({
       total: '2 h 43 min',
-      rest: ' this week, 11 min of it in Read & Listen. 60 cards answered.',
+      rest: ' this week, 11 min of it reading and listening. 60 cards answered.',
     });
     expect(describeFrankiWeek({ bars: [], totalMinutes: 40, readingMinutes: 0, cards: 1 })).toEqual({
       total: '40 min',

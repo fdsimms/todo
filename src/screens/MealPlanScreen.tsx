@@ -20,7 +20,7 @@ import { format } from 'date-fns/format';
 import { isSameWeek } from 'date-fns/isSameWeek';
 import { isBefore } from 'date-fns/isBefore';
 import { MEAL_SLOTS, type FoodLogEntry, type Leftover, type MealPlanEntry, type MealSlot, type Recipe, type RecipeOverride, type WeekPoolEntry } from '../types';
-import { HeaderFact, ScreenHeader, type ScreenHeaderAction } from '../components/ScreenHeader';
+import { ScreenHeader, type ScreenHeaderAction } from '../components/ScreenHeader';
 import { ScreenSettingsSheet } from '../components/ScreenSettingsSheet';
 import { useScreenSettings, withScreenSettings } from '../hooks/useScreenSettings';
 import { HubPills } from '../components/HubPills';
@@ -2306,13 +2306,14 @@ export function MealPlanScreen() {
       : null),
     [entriesWithPool, recipesById, groceryItems, range, itemProducts, standingSwaps, onHand, showsWeekNutrition]
   );
-  // The plan reads first, with cost, nutrition and the added stamp after it as
-  // facts of their own, and the dinners at the far end.
+  // The header says what's planned and the dinners, on one line so it is as tall
+  // as the other hub screens'. Cost, nutrition and the added stamp are under the
+  // week's arrows, on the page.
   // Left off for an empty week: the hint under the header already says
   // "Nothing planned this week", and the two read as one line said twice.
   const subtitle = (entries.length > 0 && describeDinnerCoverage(entries, days.map(dayKeyOf))) || undefined;
-  const [overline, ...moreFacts] = [
-    entries.length > 0 ? describeWeekPlan(entries) : null,
+  const overline = entries.length > 0 ? describeWeekPlan(entries) ?? undefined : undefined;
+  const weekFacts = [
     ...weekCostFacts(weekCost, currencySymbol, new Date()),
     describeWeekNutrition(weekNutritionEstimate),
     addedStamp ? describeAddedToList(addedStamp, new Date(), weekStartsOn) : null,
@@ -2321,15 +2322,10 @@ export function MealPlanScreen() {
   // ==== render. Everything below is JSX ====
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
-      {/* The overline carries the week's cost and nutrition, never the week
-          range: that is PeriodNav's label below, and naming it twice on the
-          same screen is what a caption above the title becomes once the
-          arrows that move it are no longer beside the title. */}
       <ScreenHeader
         title="Meal plan"
         overline={overline}
         subtitle={subtitle}
-        overlineExtra={moreFacts.map(fact => <HeaderFact key={fact} text={fact} />)}
         actions={withScreenSettings(headerActions, screenSettings.action)}
       />
       <ScreenSettingsSheet {...screenSettings.sheet} />
@@ -2425,6 +2421,11 @@ export function MealPlanScreen() {
                     moreAccessibilityLabel="Week actions"
                   />
                 </View>
+                {weekFacts.length > 0 && (
+                  <View style={styles.weekFacts}>
+                    {weekFacts.map(fact => <Text key={fact} style={styles.weekFact}>{fact}</Text>)}
+                  </View>
+                )}
                 <WeekPoolCard
                   entries={weekPool}
                   onAdd={() => setPlanningDay(POOL_DAY_KEY)}
@@ -3066,4 +3067,6 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     right: sectionCard.inset + spacing.xs,
   },
   weekNav: { marginTop: spacing.sm },
+  weekFacts: { marginHorizontal: spacing.md, marginTop: spacing.sm, gap: spacing.xxs },
+  weekFact: { ...rowMeta(colors), textAlign: 'center' },
 });

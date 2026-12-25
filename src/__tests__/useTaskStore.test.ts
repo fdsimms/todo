@@ -25062,7 +25062,7 @@ describe('checkFrankiTasks', () => {
   it('writes the Read & Listen task once a day for a language Franki lists', () => {
     check();
     const [task] = live('read:');
-    expect(task.title).toBe('Read & Listen: Thai');
+    expect(task.title).toBe('Read in Thai');
     expect(task.linkUrl).toBe('franki://read?language=th');
     expect(task.generatedSourceId).toBe('read:2026-10-18:th');
     expect(current.frankiReadSpent).toEqual({ dayKey: '2026-10-18', languages: ['th'] });
@@ -25091,7 +25091,7 @@ describe('checkFrankiTasks', () => {
     setSnapshot({ readToday: [todayThai, todayFrench] });
     check();
     expect(live('read:').map(t => t.generatedSourceId).sort()).toEqual(['read:2026-10-18:fr', 'read:2026-10-18:th']);
-    expect(live('read:').map(t => t.title).sort()).toEqual(['Read & Listen: French', 'Read & Listen: Thai']);
+    expect(live('read:').map(t => t.title).sort()).toEqual(['Read in French', 'Read in Thai']);
     expect(current.frankiReadSpent).toEqual({ dayKey: '2026-10-18', languages: expect.arrayContaining(['th', 'fr']) });
 
     // Reading Thai leaves its task for the person to check off, and French being set to Off in Franki takes its task away.

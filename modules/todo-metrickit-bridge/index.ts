@@ -5,6 +5,7 @@ interface TodoMetricKitNativeModule {
   isAvailable(): boolean;
   start(): boolean;
   payloads(): unknown;
+  takeTimerStallNote(): unknown;
 }
 
 // Same lazy resolve the Vision bridge uses: requireNativeModule throws outright
@@ -50,4 +51,16 @@ export function readMetricPayloads(): string[] {
   const raw = degradeOnThrow<unknown>(() => nativeModule!.payloads(), []);
   if (!Array.isArray(raw)) return [];
   return raw.filter((p): p is string => typeof p === 'string' && p.length > 0);
+}
+
+/**
+ * What React Native's timers noted when the display link stopped driving them
+ * (the RCTTiming hunk in patches/), once: reading it clears it. Null when there
+ * is nothing to read, or the build can't say.
+ */
+export function takeTimerStallNote(): string | null {
+  // A build from before the function has no such member, and this is polled.
+  if (typeof nativeModule?.takeTimerStallNote !== 'function') return null;
+  const note = degradeOnThrow<unknown>(() => nativeModule!.takeTimerStallNote(), null);
+  return typeof note === 'string' && note.length > 0 ? note : null;
 }
