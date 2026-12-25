@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync } from 'fs';
+import { tmpdir } from 'os';
+import { join } from 'path';
 import { createTimingLog, noteWait } from '../timings';
 
 function clock() {
@@ -55,6 +58,25 @@ describe('timing log', () => {
 
   it('ignores a wait noted outside a timed call', () => {
     expect(() => noteWait('sync', 5)).not.toThrow();
+  });
+
+  it('still has the calls from before a restart', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'timings-'));
+    const path = join(dir, 'timings.db');
+    await createTimingLog(10, clock().now, path).time('before', async () => {});
+    const restarted = createTimingLog(10, clock().now, path);
+    await restarted.time('after', async () => {});
+    expect(restarted.recent().calls.map(s => s.tool)).toEqual(['after', 'before']);
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('keeps the log in memory when its file cannot be opened', async () => {
+    const said = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const log = createTimingLog(10, clock().now, join(tmpdir(), 'no-such-folder', 'timings.db'));
+    await log.time('x', async () => {});
+    expect(log.recent().kept).toBe(1);
+    expect(said).toHaveBeenCalledWith(expect.stringContaining("couldn't be opened"));
+    said.mockRestore();
   });
 
   it('drops the oldest past its cap, filters by tool and ranks tools by average', async () => {

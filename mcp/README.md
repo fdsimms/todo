@@ -51,14 +51,14 @@ crash-looping the machine.
 which is deliberate: the alternative default is a server that serves an entire task history to
 anyone who asks. The shared secrets are for Claude Code and curl; the Claude chat signs in with
 OAuth instead, which is on when `MCP_OAUTH_PASSWORD` (16+ characters) and `PUBLIC_URL` are set
-(`OAUTH_STORE_PATH` keeps its connections across restarts; `CONFIRM_STORE_PATH` keeps write previews across them). See `src/oauth.ts` and DEPLOY.md.
+(`OAUTH_STORE_PATH` keeps its connections across restarts; `CONFIRM_STORE_PATH` keeps write previews across them, and `TIMINGS_STORE_PATH` the timings `recent_timings` reads). See `src/oauth.ts` and DEPLOY.md.
 
 ## Tools
 
 Read-only except those marked **Write**, which need `MCP_WRITE_TOKEN`.
 
-The server sends the model a short primer on connect (MCP `instructions`, in `src/instructions.ts`)
-and annotates every tool as read-only or not (`src/toolAnnotations.ts`), so the Claude apps can run
+The server sends the model a short primer on connect (MCP `instructions`, in `src/instructions.ts`, under
+the 4,096 characters Claude Code keeps), has a guide for each area (`src/areaGuides.ts`), and annotates every tool as read-only or not (`src/toolAnnotations.ts`), so the Claude apps can run
 reads without asking. A new tool needs a line in that table; `toolAnnotations.test.ts` fails
 without one.
 
@@ -85,13 +85,13 @@ only the fallback until the first sync.
 | `completion_history` | What got done over a range, with a summary by day, weekday, hour, category, project and tag. Missed occurrences are counted separately. |
 | `review_tasks` | Overdue tasks, stale Inbox and Unscheduled items, likely duplicates, quiet projects, tasks pushed to a later day three or more times and the most-missed repeats. Lists, does not judge. |
 | `app_help` | The matching Settings rows (with the path to each) and release notes, for explaining a feature in the app's own words. |
-| `get_dundundun_skill` | Step-by-step guides for the longer routines (meal plan to grocery list, recipe import, receipt to pantry, food and mood logging), also served as `skill://dundundun/<name>/SKILL.md` resources. |
+| `get_dundundun_skill` | The guides: what an area's fields mean and what never to do there (tasks and schedules, projects and trips, kitchen and recipes, workouts, coins and rewards, app help and setup), and the longer routines step by step (meal plan to grocery list, recipe import, receipt to pantry, food and mood logging). Also served as `skill://dundundun/<name>/SKILL.md` resources. |
 | `unused_features` | Features the person's own data suggests they would benefit from and are not using (many tasks and no estimates, saved recipes and no planned meals, people and no birthdays), with what was seen, what the feature does and the Settings path. Declined ones are silenced by an agent note naming the id. Pass `since` (a date) for "what is new that I have not tried": only checks with a recorded ship date, newest first. |
 | `habit_patterns` | Each habit's streak, pace, how often done or missed, and when it actually gets done; how timed work compares with estimates. |
 | `mood_insights` | The Mood screen's findings, held to its minimum-days rules, with those rules stated. Includes mood on the days a workout was finished against the other days since the first one (absent when Workouts is off or workout history does not reach the server), and mood on days phone use reached 4 and 2 hours (`byScreenTime`, absent until the phone sends its screen time). |
 | `focus_history` | Finished focus sessions over a range, as the Stats screen reads them: minutes worked and rested, how stretches ran against their plan (once there are enough), breaks taken, and each session's steps. History only: a session in progress stays on the phone. |
-| `list_errors` | Unexpected failures the phone recorded (AI requests, imports, file and photo picks), newest first: where each was caught, the error name, a trimmed message and the top of its stack. For working out why a feature failed. Read-only. |
-| `recent_timings` | How long recent tool calls took, split into the wait on the sync before a read, the wait on the push after a write, and the handler itself, with the average and slowest per tool. For working out why calls feel slow. In memory since the server last started. Read-only. |
+| `list_errors` | Unexpected failures the phone recorded (AI requests, imports, file and photo picks), newest first, one row per failure with how often it repeated: where each was caught, the error name, a trimmed message and the top of its stack. For working out why a feature failed. Read-only. |
+| `recent_timings` | How long recent tool calls took, split into the wait on the sync before a read, the wait on the push after a write, and the handler itself, with the average and slowest per tool. For working out why calls feel slow. The last 200 calls, kept across restarts. Read-only. |
 | `storage_report` | How much task data is stored: open and completed task counts (with the oldest completion), the completed-task retention window, and the largest areas of this server's copy by size. The phone's own file size doesn't sync, so it points to Settings › Data & reset › Storage for the exact figure. Read-only. |
 | `list_copy_flags` | Lines of on-screen copy the person flagged in the app as needing a manual pass (temporary dev tooling), with the text, screen, their note and a `find` command (`npm run copy -- --grep …`) to run in the source checkout, which lists the matching strings with file and line. |
 | `list_cookware` | The pots, pans, lids and tubs the person has weighed empty, each with its empty weight in grams and the type it is listed under. |
@@ -153,7 +153,7 @@ only the fallback until the first sync.
 | `search_tasks` | The app's own fuzzy ranking over titles, notes and project names. `exact` keeps only tasks holding every word of the query, so a phrase that matches nothing says so. |
 | `get_task` | One task, with its subtasks, chain steps, repeat rule, target, window, blockers, follow-up, project, and why it is not on Today (`hiddenUntil`, or `hiddenReason` for a task held while vacation mode is on). Also, where the task has them: who it waits on, contact details, streak, what completing it also logs (medication, Health, a meal), timer and Health target, postponement history, supply (with the catalog row it reorders) and rotation, the rule behind a recomputed deadline or reminder, whether a water target follows the food log's goal, and the people it is about. For an id the replica doesn't hold, says whether it was deleted (`deleted`: when, when it arrived, and whether a device or this server deleted it), since a copy a device last changed before then is refused on the way in. Every other tool that takes a task id says the same in its not-found error (`mcp/src/missingTask.ts`). |
 | `list_projects` | Active projects and how far through each one is, counting a recurring member once rather than once per completion, with each trip's away dates and destination. |
-| `get_project` | One project: its open tasks in order (each with its checklist and blockers), the most recently finished, its decisions, and its away dates, destination and whether it pauses tasks while away. |
+| `get_project` | One project: its open tasks in order (each with its checklist, blockers, link and contact details), the most recently finished, its decisions, and its away dates, destination and whether it pauses tasks while away. |
 | `next_in_project` | The next unchecked checklist item in one project step (the first open step not waiting on anything, unless one is named), with how many items are checked. |
 | `list_recipes` / `get_recipe` | Recipes by name, tag or ingredient (paged, 50 a page; filters for a missing field or no meal type); one recipe's ingredients, steps and source. |
 | `lint_recipes` | Formatting problems across all recipes at once: notes or prep in an amount, truncated amounts, tracking links in a source, empty recipes. |
@@ -188,7 +188,7 @@ only the fallback until the first sync.
 | `apply_template` | **Write.** Runs a template: creates its tasks (and stack, project or parent task) from dates and answers, the way the apply sheet does. Reports what it left out and why, and any blanks left empty. |
 | `delete_template` | **Write.** Deletes a template. Templates have no archive, so it cannot be undone from here. |
 | `create_task` | **Write.** Adds one task, with the app's own defaults and title rules applied. Takes every repeat rule the app has, chains, daily or weekly targets (optionally ramping up), time windows, blockers, follow-ups and "don't do this" habits, the people it is about, a link, phone, email and location, vacation pause, a medication dose or a meal (a saved meal, or the phone asks) its completion logs, and a deadline or reminder placed by rule. |
-| `add_project_steps` | **Write.** Several steps added to an existing project in one go, each a task with its checklist and what it waits on, checked first and written together. |
+| `add_project_steps` | **Write.** Several steps added to an existing project in one go, each a task with its checklist, what it waits on, and which existing tasks it holds back (`holdsBack`), checked first and written together. |
 | `update_task` | **Write.** Edits a task by the app's own rules (`src/utils/taskUpdate.ts`), including the "this and later dates" fan-out on a dated series. On a follow-up task (`addedByFollowUp` on `get_task`), `futureFollowUps: true` is the app's "This and future tasks": the changed fields also go into the repeating task's follow-up rule, and Activity can undo that separately. A fixed deadline replaces a deadline rule and the result says so; a target on a task that follows the water goal is refused. `logsMeal` sets or (with `null`) clears the meal a completion logs, which is how a saved meal comes off a task. |
 | `create_project` | **Write.** A project and its whole plan in one transaction: steps, their checklists, and which steps wait on which. |
 | `update_project` | **Write.** Rename, re-date, re-file, complete (optionally archiving what is left) or archive a project, pause it until a day, set its people, links, step order and nudge settings, set or clear its away dates and destination (what scheduled vacation mode and the away grocery list run on), or set the priority, difficulty, estimate, streak chip, vacation pause and skip-in-suggestions its new tasks start with (`taskDefaults`). |

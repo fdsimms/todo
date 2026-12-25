@@ -13,8 +13,9 @@
  * It also checks that no route reads a request body before the token, that a
  * tool refuses an argument it doesn't take (that hook is inside the SDK), that
  * the read token is offered read-only tools alone, that a request holds one
- * message, that a sign-in only returns to an allowed address, and that each
- * sign-in route counts attempts per caller. Jest can't check the last four
+ * message, that the tool list and each description stay under their size
+ * limits, that a sign-in only returns to an allowed address, and that each
+ * sign-in route counts attempts per caller. Jest can't check the last five
  * either: it can't load server.ts, where a tool is registered and a route is
  * set up.
  *
@@ -120,6 +121,15 @@ async function toolsFor(token) {
 }
 
 /**
+ * The most the write token's tools/list may weigh, in characters of JSON. A client that loads every tool puts
+ * all of it in front of the first message, and it grew from 370,000 to 482,000 in two months with nothing to
+ * notice. Trim before raising it: docs/arch/mcp-server.md, "Keep `tools/list` small".
+ */
+const TOOL_LIST_MAX = 485_000;
+/** Where Claude Code cuts a tool's description, saying so to nobody (code.claude.com/docs/en/mcp). */
+const DESCRIPTION_MAX = 4_096;
+
+/**
  * What's wrong with the tools each token is offered, or null. The read token
  * gets only tools marked read-only, since a write tool it can see skips both
  * the write token and the preview. The write token gets those and the write
@@ -138,6 +148,13 @@ async function toolListProblem() {
   const missing = read.filter(t => !offered.has(t.name)).map(t => t.name);
   if (missing.length > 0) return `the write token is not offered ${missing.join(', ')}`;
   if (!write.some(t => !isRead(t))) return 'the write token is offered no write tools';
+  const long = write.filter(t => (t.description ?? '').length > DESCRIPTION_MAX).map(t => t.name);
+  if (long.length > 0) return `these descriptions are over ${DESCRIPTION_MAX} characters, where Claude Code cuts them: ${long.join(', ')}`;
+  const size = JSON.stringify(write).length;
+  if (size > TOOL_LIST_MAX) {
+    const biggest = write.map(t => [JSON.stringify(t).length, t.name]).sort((a, b) => b[0] - a[0]).slice(0, 5);
+    return `tools/list is ${size} characters, over the ${TOOL_LIST_MAX} limit. Shorten what this change added, or something else on the list (the biggest are ${biggest.map(([n, name]) => `${name} ${n}`).join(', ')})`;
+  }
   return null;
 }
 

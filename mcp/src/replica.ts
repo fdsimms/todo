@@ -1008,6 +1008,8 @@ export interface ProjectPlanStep {
   fields: TaskFieldsInput;
   subtasks?: string[];
   waitsOn?: number[];
+  /** Ids of tasks already in the app that wait on this step, on top of whatever they already wait on. */
+  holdsBack?: string[];
   /** Shown only for these answers to an earlier step's question, by position. */
   onlyIfAnswerTo?: { step: number; answers: string[] };
 }
@@ -2301,7 +2303,7 @@ export interface Replica {
    * Steps added to a project that already exists, checked and written together
    * the way `createProjectPlan` writes a new one's. A step's `waitsOn` names
    * earlier steps in this batch by position; its `fields.waitsOn` names tasks
-   * already in the app by id.
+   * already in the app by id, and its `holdsBack` those that are to wait on it.
    */
   addProjectSteps(projectId: string, steps: ProjectPlanStep[]): Task[];
   /** Rename, re-date, re-file, complete or archive a project. Its tasks are untouched. */
@@ -4784,6 +4786,13 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
         if (!Number.isInteger(n) || n < 0 || n >= i) errors.push(`steps[${i}].waitsOn: ${n} is not an earlier step. Steps can only wait on steps before them.`);
       }
       if (!step.fields.title?.trim()) errors.push(`steps[${i}] needs a title.`);
+      for (const id of step.holdsBack ?? []) {
+        const held = tasks().find(t => t.id === id);
+        if (!held) errors.push(`steps[${i}].holdsBack: no task with id ${id}.`);
+        else if (held.completed || held.archived || held.parentId) {
+          errors.push(`steps[${i}].holdsBack: "${held.title}" can't be held back: it is ${held.parentId ? 'a checklist item' : held.completed ? 'done' : 'archived'}.`);
+        }
+      }
       try {
         return taskPatch({ ...step.fields, projectId: undefined }, null, false, { eventDate, projectCategory });
       } catch (e) {
@@ -4845,6 +4854,43 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
       });
     });
     return created;
+  };
+
+  /**
+   * Makes the tasks each new step holds back wait on it, added to what they already wait on. Call inside the
+   * transaction that wrote the steps: a loop (a step that itself waits on the task it is to hold back) can only
+   * be seen once the steps' ids exist, and throwing there takes the steps back too.
+   */
+  const holdBack = (steps: ProjectPlanStep[], created: readonly Task[]): void => {
+    if (!steps.some(s => s.holdsBack?.length)) return;
+    const stepRows = created.filter(t => !t.parentId);
+    steps.forEach((step, i) => {
+      for (const id of new Set(step.holdsBack ?? [])) {
+        taskCache = null;
+        const all = tasks();
+        const held = all.find(t => t.id === id)!;
+        if (!blocking.canBeBlockerOf(stepRows[i], id, blocking.resolverFor(all))) {
+          throw new Error(`steps[${i}].holdsBack: "${held.title}" can't wait on "${stepRows[i].title}", which already waits on it. Nothing was added.`);
+        }
+        writeTaskUpdate(held, blocking.blockerFields([...blocking.blockerIdsOf(held), stepRows[i].id]), all);
+      }
+    });
+  };
+
+  /** Writes an edit to a task, and to its later dates where the edit applies to them, by the app's own rules. */
+  const writeTaskUpdate = (task: Task, patch: Partial<Task>, all: Task[]): { updated: Task; siblings: Task[] } => {
+    const updated = taskUpdate.mergeTaskUpdate(task, patch, {
+      scope: 'series',
+      freshPinnedOrder: patch.pinned === true ? taskUpdate.nextPinnedOrder(all) : 0,
+      dayResetTime: useSettingsStore.getState().dayResetTime,
+    });
+    const siblings = taskUpdate.seriesFanOutRows(updated, patch, all, task);
+    db.dbTransaction(() => {
+      ensureCategory(updated.category);
+      db.dbUpdateTask(updated);
+      for (const row of siblings) db.dbUpdateTask(row);
+    });
+    return { updated, siblings };
   };
 
   /** The next free `sortOrder` across every task, which is where a new one goes. */
@@ -8871,17 +8917,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
       if (task.archived) throw new Error('That task is archived. Restore it in the app before editing it.');
 
       const all = tasks();
-      const updated = taskUpdate.mergeTaskUpdate(task, patch, {
-        scope: 'series',
-        freshPinnedOrder: patch.pinned === true ? taskUpdate.nextPinnedOrder(all) : 0,
-        dayResetTime: useSettingsStore.getState().dayResetTime,
-      });
-      const siblings = taskUpdate.seriesFanOutRows(updated, patch, all, task);
-      db.dbTransaction(() => {
-        ensureCategory(updated.category);
-        db.dbUpdateTask(updated);
-        for (const row of siblings) db.dbUpdateTask(row);
-      });
+      const { updated, siblings } = writeTaskUpdate(task, patch, all);
       let followUpRule: { before: Task; after: Task } | undefined;
       if (options?.futureFollowUps) {
         const source = followUp.liveFollowUpSource(updated, all);
@@ -8931,6 +8967,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
             });
           }
           created.push(...writeSteps(project.id, plan.steps, checked));
+          holdBack(plan.steps, created);
         });
       } finally {
         // Also what puts the store back if the transaction rolled back.
@@ -8948,6 +8985,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
       try {
         db.dbTransaction(() => {
           created = writeSteps(projectId, steps, checked);
+          holdBack(steps, created);
         });
       } finally {
         refresh();

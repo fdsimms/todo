@@ -246,12 +246,18 @@ way people *use* the app, which asks more of it: an agent needs to know what the
 can explain it, needs the questions that cut across records answered without re-deriving the app's
 rules, and needs the client to know which calls are safe to make without asking.
 
-**The instructions are the app's model, said once** (`mcp/src/instructions.ts`). MCP's
-`instructions` reach the model before any tool does, so that is where the cross-cutting rules go:
-the four lenses are disjoint, the day starts at `dayResetTime`, a reschedule is a defer, a
-completion that asks a question needs the person's answer, a missed occurrence is not a completion,
-and nothing is graded. Keep it short, since every conversation pays for its length; a rule that a
-single tool's description or result can carry belongs there instead.
+**The instructions are the rules every conversation needs, and stay under 4,096 characters**
+(`mcp/src/instructions.ts`). MCP's `instructions` reach the model before any tool does, so that is where
+the cross-cutting rules go: how a change is confirmed, the four lenses are disjoint, the day starts at
+`dayResetTime`, a reschedule is a defer, a completion that asks a question needs the person's answer, a
+missed occurrence is not a completion, and nothing is graded. Claude Code cuts a server's instructions at
+4,096 characters and tells nobody. These had grown to 29,889, so the writing rule near the end never
+arrived. `instructions.test.ts` fails past the limit, or when the writing rule leaves the first half. So a
+new rule goes to the first of these that fits:
+1. The one tool it is about: its description, read at the moment it matters.
+2. An area's guide (`mcp/src/areaGuides.ts`): what a field means, or what never to conclude, across the
+   tools of one area.
+3. The instructions, only when a model would get it wrong whatever it was asked, without being able to tell.
 
 **Every tool is annotated from one table** (`mcp/src/toolAnnotations.ts`). The Claude apps decide
 from `readOnlyHint` whether a call needs approval, so an unannotated read asked permission to look
@@ -328,10 +334,11 @@ and week, clean up a project, and how do I. They exist because the useful things
 app are sequences, and each puts "show me first" where it cannot be skipped. `prompts.test.ts`
 fails on a script naming a tool the server does not register.
 
-**Skills are the routines too long for the instructions** (`skills.ts`): meal plan to grocery list, recipe
-import, receipt to pantry, and food and mood logging. Each is a `skill://dundundun/<name>/SKILL.md`
+**Skills are what is too long for the instructions** (`skills.ts`): the routines (meal plan to grocery list,
+recipe import, receipt to pantry, food and mood logging) and the area guides (`areaGuides.ts`: tasks and
+schedules, projects and trips, kitchen and recipes, workouts, coins and rewards, app help and setup). Each is a `skill://dundundun/<name>/SKILL.md`
 resource and the answer of `get_dundundun_skill`, for a client that doesn't list a server's skills. A
-skill holds the order of the calls and the "never" rules of one routine; the writing rule (preview, the
+routine holds the order of its calls and its "never" rules, a guide what its area's fields mean; the writing rule (preview, the
 person's yes, confirm) stays in `SERVER_INSTRUCTIONS`. `skills.test.ts` fails on a skill naming a tool the
 server does not register.
 
@@ -409,7 +416,7 @@ caller left out is filled with the preview's instant before the dry run, and kep
 
 ### Keep `tools/list` small
 
-A write-scoped connection sends every tool's description and input schema in front of the first message, so their size is a cost on every conversation: the server was about 490 KB (around 120k tokens) at 213 tools. Two rules keep it from growing back.
+A write-scoped connection sends every tool's description and input schema in front of the first message, so their size is a cost on every conversation: the server was about 490 KB (around 120k tokens) at 213 tools. `scripts/check-mcp-boot.js` fails when the list passes `TOOL_LIST_MAX`, or one description passes the 4,096 characters Claude Code cuts it at. Trim before raising the limit: a long rule about an area goes in its guide (`mcp/src/areaGuides.ts`). Two more rules keep it from growing back.
 
 - **Say the confirm flow once.** The full explanation is in the server instructions and `preview_change`. A write tool's description ends with the one-line `CONFIRM_NOTE`. It sits on 186 tools, so a sentence added to it is paid 186 times.
 - **A task nested inside another tool takes `coreTaskFieldsShape`, not `taskFieldsShape`.** A project step and a batch `update` hold a task, and the whole-object fields (repeat, target, chain, rotation, follow-up, supply, health target, timed, reminder and deadline rules, medication, onlyIfAnswer) are about 30 KB of schema that each tool would repeat. Those are set with `update_task`. The nested objects are `.strict()`, so naming one is an error that says so rather than a field quietly dropped. **`create_task` takes the core shape too**, so the 20 KB is sent once rather than with both tools: an advanced task is created and then given its repeat, target or chain with `update_task`. Its schema still lists the advanced names, as bare `unknown`s, because a tool's top level drops an unlisted field without a word; naming one is refused with that instruction (`ADVANCED_TASK_FIELD_NAMES`). `update_task` scales a new weekly target's first week (`firstWeek`), since that is now where a new task's target is set. Only `update_task` takes the full shape.
@@ -1002,7 +1009,8 @@ A project scoped with Claude is rarely written once. Four tools exist for coming
 
 - **`add_project_steps`** is `create_project`'s step writer pointed at a project that already
   exists: one call, validated in full first, written in one transaction. `after` counts over the
-  batch; `waitsOn` names tasks already there.
+  batch; `waitsOn` names tasks already there, and `holdsBack` those that must wait on the new step. Each
+  task held back is an edit of its own in the preview and Activity, and a loop takes the whole batch back.
 - **`reopen_task`** is the undo for a completion made by mistake. The row half is
   `reopenedTask` (`src/utils/taskReopen.ts`), lifted out of `useTaskStore.uncompleteTask` for the
   reason `taskCompletion.ts` was lifted out of `completeTask`, so the store and the replica share
@@ -1715,16 +1723,20 @@ Three areas had no MCP read or write, and the shape of each answer follows from 
 - **The error log exists because a replica cannot read a console.** `list_errors` reads `error_log`,
   rows the phone writes through `logError` (`src/utils/errorLog.ts`) when it catches a failure it
   doesn't recognize (`describeAIError`'s fallthrough, which names its caller through a `source`) and
-  syncs like any other table. What goes in is the error's name, a message trimmed to 300
+  syncs like any other table. A failure that repeats is one row there with `times` and `firstAt`: `errorKey`
+  (`src/utils/errorKey.ts`) blanks the addresses and ids that differ between copies, and the phone keeps
+  only the newest 10 of one failure by the same key, so a failure at every launch can't push the rest out.
+  What goes in is the error's name, a message trimmed to 300
   characters and the top six stack lines, never a request body, and an API key in a message is
   blanked. It is capped at 100 rows and 30 days, is excluded from backups, and demo mode writes
   nothing. A new catch site that wants to be readable here passes its `source` to
   `describeImportError`/`describeAIError`, or calls `logError` directly.
 - **Timings are measured in the server and read back through a tool, because a model cannot read
-  stderr.** `recent_timings` (`timings.ts`) returns the last 200 calls in memory: total, the sync wait
+  stderr.** `recent_timings` (`timings.ts`) returns the last 200 calls: total, the sync wait
   before a read, the push wait after a write, and the rest (the handler). Every handler is wrapped
   where `server.tool` registers it, and `withFresh`/`withWrite` report their waits through
-  `noteWait`, so a new tool is timed with no change of its own. Per process, never persisted.
+  `noteWait`, so a new tool is timed with no change of its own. Kept in `TIMINGS_STORE_PATH`, since every deploy
+  restarts the server and an in-memory log was empty most times anyone asked. Tool names and times only.
   `MCP_LOG_TIMING=1` also prints each call's phases to stderr.
 - **Storage is counts here and the file size only on the phone.** `storage_report`
   (`storageTools.ts`) reads the replica's own `dbStorageStats` and the task counts. The phone's
@@ -1844,7 +1856,7 @@ Three areas had no MCP read or write, and the shape of each answer follows from 
   built") is fed by two fields the server may write only when the person gives the figure:
   `bodyweightKg` on `log_workout`/`update_workout` (the phone stamps its own on a workout it
   starts) and `bodyweightFraction` on `create_exercise`/`update_exercise` (allowed on a built-in).
-  `list_workouts` and `list_exercises` read them back, and `instructions.ts` says never to guess
+  `list_workouts` and `list_exercises` read them back, and the workouts guide says never to guess
   either or to present that volume as weight lifted.
 - **The vacation switch is the settings store's own setter**, so what `set_vacation_mode` does is
   what the Settings toggle does. The rule every off-path shares, that the protected streaks are

@@ -21,7 +21,7 @@
  * looks failed to the agent and is retried.
  */
 import type { Task, UnattendedEntry, UnattendedRevert, UnattendedSubject, WorkoutRoutine, WorkoutSession, WorkoutSet } from '../../src/types';
-import type { Replica } from './replica';
+import type { ProjectPlanStep, Replica } from './replica';
 import { describeSchedule } from '../../src/utils/medicationSchedule';
 import { PROJECT_REVERT_FIELDS, deletedPersonRevert, deletedProjectRevert, deletedStackRevert } from '../../src/utils/agentRecordRevert';
 import { deletedTaskRevert } from '../../src/utils/agentRevert';
@@ -317,6 +317,16 @@ export function withAgentLedger(replica: Replica, record: (entries: AgentLedgerE
   };
   const snapshot = (id: string): Task | null => replica.taskById(id);
 
+  /** The tasks new project steps are to hold back, as they are before: each is an edit of its own, with its own undo. */
+  const heldBefore = (steps: readonly ProjectPlanStep[]): Task[] =>
+    [...new Set(steps.flatMap(s => s.holdsBack ?? []))].map(snapshot).filter((t): t is Task => t !== null);
+  const logHeld = (held: readonly Task[]): void => {
+    for (const before of held) {
+      const after = snapshot(before.id);
+      if (after) log({ action: 'edited', subject: 'task', title: after.title, taskId: after.id, revert: taskRevert(before, after) });
+    }
+  };
+
   return {
     ...replica,
 
@@ -505,11 +515,13 @@ export function withAgentLedger(replica: Replica, record: (entries: AgentLedgerE
     },
 
     addProjectSteps(projectId, steps) {
+      const held = heldBefore(steps);
       const created = replica.addProjectSteps(projectId, steps);
       const project = replica.projects().find(p => p.id === projectId)?.title ?? 'the project';
       for (const task of created) {
         if (!task.parentId) log({ action: 'created', subject: 'task', title: task.title, taskId: task.id, note: `Add "${task.title}" to the project "${project}"${task.dueDate ? ` on ${replica.dayKeyOf(task.dueDate)}` : ''}` });
       }
+      logHeld(held);
       return created;
     },
 
@@ -524,6 +536,7 @@ export function withAgentLedger(replica: Replica, record: (entries: AgentLedgerE
     },
 
     createProjectPlan(plan) {
+      const held = heldBefore(plan.steps);
       const result = replica.createProjectPlan(plan);
       const top = result.tasks.filter(t => !t.parentId).length;
       const subs = result.tasks.length - top;
@@ -535,6 +548,7 @@ export function withAgentLedger(replica: Replica, record: (entries: AgentLedgerE
         p.eventDate ? `event on ${replica.dayKeyOf(p.eventDate)}` : null,
       ].filter(Boolean).join(', ');
       log({ action: 'created', subject: 'project', title: p.title, taskId: null, count: 1 + result.tasks.length, note: `Create the project "${p.title}" with ${extra}` });
+      logHeld(held);
       return result;
     },
 

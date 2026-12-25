@@ -25,6 +25,8 @@ primary_region = "ewr"
   CONFIRM_STORE_PATH = "/data/confirm.db"
   # Content audits' records (contentAudits.ts): what's been checked, and what was found.
   AUDIT_STORE_PATH = "/data/audits.db"
+  # How long recent tool calls took (timings.ts), so a deploy doesn't empty recent_timings.
+  TIMINGS_STORE_PATH = "/data/timings.db"
 
 # Both SQLite files live here. One volume means one machine, which is the
 # only shape that works: SQLite can't be shared between machines.

@@ -1,5 +1,6 @@
 /**
- * Skills: step-by-step guides for the routines that don't fit in SERVER_INSTRUCTIONS.
+ * Skills: what doesn't fit in SERVER_INSTRUCTIONS. The ones here are step-by-step guides for a routine;
+ * areaGuides.ts has the ones that say what an area's fields mean.
  *
  * Each is served as a `skill://dundundun/<name>/SKILL.md` resource, for a client that lists a
  * server's skills, and by `get_dundundun_skill`, for one that doesn't. They hold the sequence and the
@@ -10,6 +11,8 @@
  * Plain data, so `skills.test.ts` can check that every tool a guide names is one the server registers.
  */
 
+import { AREA_GUIDES } from './areaGuides';
+
 export interface SkillDef {
   name: string;
   /** What the client reads to decide when to use it. */
@@ -17,7 +20,7 @@ export interface SkillDef {
   body: string;
 }
 
-export const SKILLS: SkillDef[] = [
+const ROUTINES: SkillDef[] = [
   {
     name: 'meal-plan-to-grocery-list',
     description: 'Plan the week\'s meals and put what is needed on the grocery list. Use when the person says what they want to eat this week, asks what to cook, or asks for a shopping list for meals or a recipe.',
@@ -93,24 +96,33 @@ These are health logs. get_overview's logSync says whether their switch is on; a
 
 Food:
 1. A food saved as a recipe is log_recipe, not log_food. Give grams for what is on the plate (a weighed portion minus the bowl; list_cookware has the weights) or servings. Its figures come from the recipe, not your estimate.
-2. Anything else is log_food, with a quantity the phone can count ("1 piece", "3 slices", "1 bowl of pho"), sizes and weights in the label.
+2. Anything else is log_food, with a quantity the phone can count ("1 piece", "3 slices", "1 bowl of pho"), sizes and weights in the label. The person changes the amount on the phone by that count; a description in quantity gets a percent or a servings stepper instead.
 3. log_food holds the entry by default: it counts in their day but isn't written to Apple Health until they confirm on the phone or an hour passes. Pass hold: false only when they say it is already eaten and the amount is final.
 4. Water is log_water, never log_food.
-5. Alcohol is alcoholG, grams of pure ethanol. Work it out from the drink ("a beer" is one standard drink: standardDrinkGrams in get_settings) and tell them the drink count back, not the grams.
-6. To find an entry, pass query to list_food_log.
-7. A nutrient nobody recorded is unknown, not zero.
+5. Alcohol is alcoholG, grams of pure ethanol. Work it out from the drink ("a beer" is one standard drink: standardDrinkGrams in get_settings, 14 US, 10 Australia, 8 UK) and tell them the drink count back, not the grams. A target or limit on it is in grams too: two US drinks is 28.
+6. To find an entry, pass query to list_food_log instead of reading a long range. duplicate_food_entry logs a food again at another amount, but refuses an entry logged from a recipe.
+7. A nutrient nobody recorded is unknown, not zero. One in list_food_log's limits is a ceiling the person set (nutritionLimits in update_settings): read its target as a number to stay under, not to reach.
+8. A day the person says they didn't log fully is marked with mark_food_day, so their averages leave it out.
 
 Mood:
 1. log_mood takes a rating from 1 to 5 only if they gave one. An unrated check-in is not a 3.
 2. change (worse, same, better) is only what they say about their previous check-in. Never work it out from two ratings.
 3. Symptoms, context tags and the note are their words. Never add one to describe how they seem.
-4. Dreams and longer writing are log_journal_entry. Never interpret a dream. Don't quote ||spoiler|| text back.
-5. Milestones (add_milestone) and experiments (add_experiment, plan_experiment) are only what they tell you. mood_insights reads before and after each milestone on its own: never pair a start with a later stop, and never say a milestone or experiment caused a change.
+4. Dreams and longer writing (a journal entry, or loose writing such as lyrics, kind "note") are log_journal_entry, apart from the check-in's short note. They reach this server only with the phone's Include journal, dreams and notes switch on, separate from Include health logs. Write only what the person gave you, tags and people included. Never interpret a dream. ||words|| is a spoiler they chose to hide: don't quote it back unless they ask.
+5. Milestones (add_milestone) are the days something changed, only as they tell you. mood_insights reads before and after each one on its own: never pair a start with a later stop, and never say a milestone caused a change.
+
+Experiments (a change tried for a set stretch of days, compared with the same number of days before):
+1. When the start day isn't known yet (a prescription still to arrive, a referral to wait for), it is planned, not dated: add_experiment with planned: true, or plan_experiment to make it together with a task linked by experimentId, whose row offers "Start <label>". That starts the experiment today and checks the task off; a plain check-off asks first.
+2. A planned experiment is compared with nothing. start_experiment (today, or an earlier day they really began) begins the comparison, and stop_experiment ends one with no end.
+3. For one change at a time, give each start task waitsOn the one before. get_task shows it as experiment, or deleted: true when it is gone.
+4. Report a symptom the person did not pick as what it was meant to change as possibly chance, and never say the experiment caused a difference.
 
 Never infer a rating, a symptom or a quantity, grade a day, or say they rarely log from what this server holds: ask them.
 `,
   },
 ];
+
+export const SKILLS: SkillDef[] = [...ROUTINES, ...AREA_GUIDES];
 
 export const SKILLS_BY_NAME = new Map(SKILLS.map(skill => [skill.name, skill]));
 

@@ -2203,6 +2203,35 @@ describe('the replica', () => {
     expect(text).toMatchObject({ title: 'Text family', parentId: guests.id });
   });
 
+  it('makes a task that is already there wait on a new step, on top of what it waited on', () => {
+    const { project, tasks: [secrets, deploy] } = replica.createProjectPlan({ defaultTaskCategory: 'Home', title: 'App', steps: [
+      { fields: { title: 'Add the secrets' } },
+      { fields: { title: 'Deploy' }, waitsOn: [0] },
+    ] });
+    const [backups] = replica.addProjectSteps(project.id, [{ fields: { title: 'Turn on backups' }, holdsBack: [deploy.id] }]);
+    replica.refresh();
+    expect(replica.liveBlockers(replica.taskById(deploy.id)!).map(t => t.id)).toEqual([secrets.id, backups.id]);
+  });
+
+  it('adds nothing when a step would hold back a task it waits on, or one that cannot wait', () => {
+    const { project, tasks: [first, done] } = replica.createProjectPlan({ defaultTaskCategory: 'Home', title: 'App', steps: [
+      { fields: { title: 'First' } }, { fields: { title: 'Already done' } },
+    ] });
+    replica.completeTask(done.id);
+    replica.refresh();
+    const before = replica.tasks().length;
+    const loop = [
+      { fields: { title: 'A', waitsOn: [first.id] } },
+      { fields: { title: 'B' }, waitsOn: [0], holdsBack: [first.id] },
+    ];
+    expect(() => replica.addProjectSteps(project.id, loop)).toThrow(/steps\[1\]\.holdsBack: "First" can't wait on "B"/);
+    expect(() => replica.addProjectSteps(project.id, [{ fields: { title: 'C' }, holdsBack: [done.id, 'nope'] }]))
+      .toThrow(/"Already done" can't be held back: it is done\. .*no task with id nope/);
+    replica.refresh();
+    expect(replica.tasks().length).toBe(before);
+    expect(replica.isBlocked(replica.taskById(first.id)!)).toBe(false);
+  });
+
   it('adds nothing when one step in the batch is bad', () => {
     const { project } = replica.createProjectPlan({ defaultTaskCategory: 'Home', title: 'Wedding', steps: [] });
     const before = replica.tasks().length;

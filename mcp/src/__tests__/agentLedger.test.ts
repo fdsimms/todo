@@ -67,6 +67,21 @@ describe('the agent ledger', () => {
     expect(completed).toMatchObject({ action: 'completed', actor: 'agent' });
   });
 
+  it('records a task that new project steps hold back as an edit of its own, which the preview says by name', () => {
+    const { project, tasks: [install] } = replica.createProjectPlan({ title: 'App', defaultTaskCategory: 'Home', newCategory: true, steps: [{ fields: { title: 'Install it' } }] });
+    mockRaw.runSync('DELETE FROM unattended_log');
+    const [build] = replica.addProjectSteps(project.id, [{ fields: { title: 'Build it' }, holdsBack: [install.id] }]);
+
+    const entries = ledger();
+    const held = entries.find(e => e.taskId === install.id)!;
+    expect(held).toMatchObject({ action: 'edited', actor: 'agent', revert: { before: { blockedById: null }, after: { blockedById: build.id } } });
+    expect(entries.find(e => e.taskId === build.id)).toMatchObject({ action: 'created' });
+    const [line] = describeEffects([held as unknown as AgentLedgerEntry], replica.dayKeyOf, {
+      project: () => undefined, stack: () => undefined, task: id => replica.taskById(id)?.title,
+    });
+    expect(line).toContain('waits on from none to "Build it"');
+  });
+
   it('hands the phone an edit it can undo while the task is unchanged since', () => {
     const task = replica.createTask({ title: 'Water plants' });
     replica.updateTask(task.id, { notes: 'Twice a week' });

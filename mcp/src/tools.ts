@@ -310,7 +310,7 @@ export interface GetTaskResult {
   /** Somebody this task is waiting on. A person, as opposed to `waitsOn`, which is other tasks. */
   waitingOnPerson?: { personId: string; name?: string; since?: string; followUpOn?: string };
   /** Where to reach or find what the task is about. */
-  contact?: { link?: string; linkName?: string; phone?: string; email?: string; location?: string };
+  contact?: TaskContact;
   /** The app's own run count for a habit: days in a row, and the last day it was kept. */
   streak?: { days: number; lastDay?: string };
   /** What completing this task also writes elsewhere, so completing it is not a surprise. */
@@ -388,17 +388,8 @@ function taskExtras(replica: Replica, task: Task): Partial<GetTaskResult> {
     };
   }
 
-  const contact = {
-    ...(task.linkUrl ? { link: task.linkUrl } : {}),
-    // What the app calls the link ("Spotify", or a name the person saved), when it has a name for it.
-    ...(task.linkUrl && linkAppLabel(task.linkUrl, replica.savedLinks()) !== task.linkUrl
-      ? { linkName: linkAppLabel(task.linkUrl, replica.savedLinks()) }
-      : {}),
-    ...(task.phoneNumber ? { phone: task.phoneNumber } : {}),
-    ...(task.emailAddress ? { email: task.emailAddress } : {}),
-    ...(task.location ? { location: task.location } : {}),
-  };
-  if (Object.keys(contact).length > 0) out.contact = contact;
+  const contact = taskContact(replica, task);
+  if (contact) out.contact = contact;
 
   if ((task.streakCount ?? 0) > 0) {
     out.streak = { days: task.streakCount, ...(task.streakDate ? { lastDay: task.streakDate } : {}) };
@@ -481,6 +472,22 @@ export interface TaskNotFound {
     arrivedAt?: string;
     by: string;
   };
+}
+
+export interface TaskContact { link?: string; linkName?: string; phone?: string; email?: string; location?: string }
+
+/** A task's link, phone, email and place, or undefined when it has none. One shape for get_task and a project's steps. */
+export function taskContact(replica: Replica, task: Task): TaskContact | undefined {
+  const name = task.linkUrl ? linkAppLabel(task.linkUrl, replica.savedLinks()) : undefined;
+  const contact: TaskContact = {
+    ...(task.linkUrl ? { link: task.linkUrl } : {}),
+    // What the app calls the link ("Spotify", or a name the person saved), when it has a name for it.
+    ...(name !== undefined && name !== task.linkUrl ? { linkName: name } : {}),
+    ...(task.phoneNumber ? { phone: task.phoneNumber } : {}),
+    ...(task.emailAddress ? { email: task.emailAddress } : {}),
+    ...(task.location ? { location: task.location } : {}),
+  };
+  return Object.keys(contact).length > 0 ? contact : undefined;
 }
 
 /**

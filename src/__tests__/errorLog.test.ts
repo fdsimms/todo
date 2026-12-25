@@ -1,10 +1,12 @@
-import { buildErrorEntry, logError, ERROR_LOG_MAX_DAYS, ERROR_LOG_MAX_ROWS } from '../utils/errorLog';
-import { dbInsertErrorLog, dbPruneErrorLog } from '../db/database';
+import { buildErrorEntry, logError, ERROR_LOG_MAX_DAYS, ERROR_LOG_MAX_REPEATS, ERROR_LOG_MAX_ROWS } from '../utils/errorLog';
+import { dbDeleteErrorLogRows, dbGetErrorLog, dbInsertErrorLog, dbPruneErrorLog } from '../db/database';
 import { isDemoModeActive } from '../utils/demoState';
 
 jest.mock('../db/database', () => ({
   dbInsertErrorLog: jest.fn(),
   dbPruneErrorLog: jest.fn(),
+  dbGetErrorLog: jest.fn(() => []),
+  dbDeleteErrorLogRows: jest.fn(),
 }));
 jest.mock('../utils/demoState', () => ({ isDemoModeActive: jest.fn(() => false) }));
 
@@ -46,6 +48,16 @@ describe('logError', () => {
     expect(keep).toBe(ERROR_LOG_MAX_ROWS);
     const ageDays = (Date.now() - new Date(cutoff).getTime()) / 86_400_000;
     expect(Math.round(ageDays)).toBe(ERROR_LOG_MAX_DAYS);
+  });
+
+  it('keeps only the newest few of one failure, and every other failure', () => {
+    // As the log reads after the insert: newest first, one other failure among the repeats.
+    const repeats = Array.from({ length: ERROR_LOG_MAX_REPEATS + 2 }, (_, i) =>
+      ({ id: `r${i}`, at: '', source: 'sync', name: 'Error', message: `failed at 0x10${i}`, stack: '' }));
+    const other = { id: 'other', at: '', source: 'ai', name: 'Error', message: 'boom', stack: '' };
+    (dbGetErrorLog as jest.Mock).mockReturnValueOnce([repeats[0], other, ...repeats.slice(1)]);
+    logError('sync', new Error('failed at 0x10a'));
+    expect(dbDeleteErrorLogRows).toHaveBeenCalledWith([`r${ERROR_LOG_MAX_REPEATS}`, `r${ERROR_LOG_MAX_REPEATS + 1}`]);
   });
 
   it('writes nothing in demo mode', () => {
