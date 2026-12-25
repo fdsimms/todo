@@ -86,6 +86,12 @@ Reach for one of these before hand-rolling the thing it does. Each component's o
   task"), and — this is the non-obvious one — for an add button sitting at the end of a row of
   *already tinted* chips. Tag chips tint themselves `tagColor(tag) + '33'`, so a tinted accent pill
   at the end of that row reads as one more chip rather than as a control.
+- `SettingsRow`'s `action` and `SettingsAddRow` (`src/screens/settings/`) — how a list of settings says
+  what a tap does. A row that opens where something is changed shows its value or a chevron, and a switch
+  shows a switch. **A row that does something the moment it is tapped passes `action`**, a verb drawn as a
+  pill at its end ("Sync", "Export"), with `destructive` for a red one; its icon and label stay plain, since
+  a red label is an error. What adds to the list above it is an `InlineAction` in a `SettingsAddRow`, never
+  one more row with a plus icon: "New group" under a list of groups read as another group.
 - `SheetHeaderButton` (`src/components/SheetHeaderButton.tsx`) — the button in a sheet's header.
   `role="confirm"` (the default: Save, Done, Add) is a gold pill, the only filled thing in the row;
   `role="cancel"` is plain `text`. `minWidth` reserves matching width on the lighter side so the title

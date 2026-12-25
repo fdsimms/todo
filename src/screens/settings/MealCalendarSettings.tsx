@@ -147,7 +147,7 @@ export function MealCalendarSettings() {
               iconColor={colors.warningText}
               label="Calendar access"
               hint="Blocked. Nothing can be written until you turn it back on in Settings."
-              value="Open Settings"
+              action="Open Settings"
               onPress={() => Linking.openSettings()}
               accessibilityLabel="Calendar access is blocked. Opens Settings."
             />

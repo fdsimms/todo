@@ -15,7 +15,9 @@ import {
   writeAgentNotes,
   type AgentNote,
 } from '../../utils/agentNotes';
+import { InlineAction } from '../../components/InlineAction';
 import { NameSheet, type NameRequest } from '../../components/NameSheet';
+import { SettingsAddRow } from './SettingsAddRow';
 import { SettingsRow } from './SettingsRow';
 import { makeSettingsStyles } from './settingsStyles';
 import { BUTTON_LABEL } from '../../copy/shared';
@@ -107,6 +109,7 @@ export function AgentNotesRows() {
           ? 'Things for Claude to keep in mind when it works with your list through the sync server, like “errands happen on Saturdays”. Claude adds them when you ask it to remember something.'
           : 'Claude reads these every time it starts working with your list.'}
         value={notes.length > 0 ? String(notes.length) : undefined}
+        action={notes.length > 0 ? undefined : 'Add'}
         expanded={notes.length > 0 ? open : undefined}
         onPress={notes.length > 0 ? () => { animateLayout(); setOpen(v => !v); } : add}
         accessibilityLabel="Notes for Claude"
@@ -134,16 +137,9 @@ export function AgentNotesRows() {
         </React.Fragment>
       ))}
       {open && (
-        <>
-          <View style={styles.sep} />
-          <SettingsRow
-            icon="add"
-            iconColor={colors.accent}
-            label="Add a note"
-            onPress={add}
-            accessibilityLabel="Add a note for Claude"
-          />
-        </>
+        <SettingsAddRow>
+          <InlineAction icon="add" label="Add a note" onPress={add} accessibilityLabel="Add a note for Claude" />
+        </SettingsAddRow>
       )}
       <NameSheet request={asking} onClose={() => setAsking(null)} />
     </>

@@ -359,7 +359,7 @@ export function BlockScheduleSheet({ visible, onClose, scheduleId }: Props) {
 
           {scheduleId && (
             <SettingsSection>
-              <SettingsRow icon="trash-outline" iconColor={colors.red} label="Delete schedule" labelColor={colors.redText} onPress={remove} />
+              <SettingsRow icon="trash-outline" label="Delete schedule" action={BUTTON_LABEL.delete} destructive onPress={remove} />
             </SettingsSection>
           )}
         </ScrollView>

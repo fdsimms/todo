@@ -14,6 +14,7 @@ import {
   writeSavedPlaces,
   type SavedPlace,
 } from '../../utils/savedPlaces';
+import { SettingsAddRow } from './SettingsAddRow';
 import { SettingsRow } from './SettingsRow';
 import { makeSettingsStyles } from './settingsStyles';
 import { BUTTON_LABEL } from '../../copy/shared';
@@ -95,9 +96,9 @@ export function SavedPlacesRows() {
         </React.Fragment>
       ))}
       {open && (
-        <View style={styles.addRow}>
+        <SettingsAddRow>
           <InlineAction label="New place" icon="add" onPress={() => setEditing('new')} />
-        </View>
+        </SettingsAddRow>
       )}
       <SavedPlaceSheet
         visible={editing !== null}

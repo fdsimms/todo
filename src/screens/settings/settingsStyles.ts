@@ -59,6 +59,9 @@ export const makeSettingsStyles = (colors: Colors) => StyleSheet.create({
   /** Only when the row has its own control under the hint rather than beside it. */
   rowHintSpaced: { marginBottom: spacing.sm },
   rowValue: disclosureValue(colors),
+  /** The spinner over a row's button (`action`), which keeps its place while it is hidden. */
+  rowActionBusy: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
+  rowActionHidden: { opacity: 0 },
   /** A value stacked under the hint (`stackValue`), left-aligned with the label. */
   rowValueBelow: { textAlign: 'left', marginTop: spacing.xsm },
   sep: { height: StyleSheet.hairlineWidth, backgroundColor: colors.separator },
@@ -100,8 +103,11 @@ export const makeSettingsStyles = (colors: Colors) => StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap',
     gap: spacing.sm, paddingHorizontal: spacing.md, paddingBottom: spacing.md,
   },
-  // The add button under an expandable list of rows.
-  addRow: { alignItems: 'flex-start', paddingHorizontal: spacing.md, paddingVertical: spacing.smd },
+  /** The add buttons under a list of rows, see `SettingsAddRow`. */
+  addRow: {
+    flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm,
+    paddingHorizontal: spacing.md, paddingVertical: spacing.smd,
+  },
   cadenceUnitRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
   // The one pill left in Settings: the unit beside a `CountStepper`, which is
   // deliberately not a segmented control — it has a fourth state (no unit at

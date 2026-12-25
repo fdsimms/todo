@@ -232,7 +232,7 @@ export function NotificationSettings() {
           : notifPermission === 'unsupported' ? 'Not available on this platform'
           : 'Checking…'
         }
-        value={
+        action={
           notifPermission === 'denied' ? 'Open Settings'
           : notifPermission === 'undetermined' ? 'Allow'
           : undefined
@@ -367,6 +367,7 @@ export function NotificationSettings() {
           <SettingsRow
             entryId="quietHoursFromAwake"
             label="Set from awake hours"
+            action="Set"
             hint="Sets quiet hours to the hours outside your awake hours in Day & time."
             onPress={matchAwakeHours}
           />

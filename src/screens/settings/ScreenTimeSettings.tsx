@@ -8,6 +8,7 @@ import { BlockScheduleSheet } from '../../components/BlockScheduleSheet';
 import { SpeedBumpRulesSheet } from '../../components/SpeedBumpRulesSheet';
 import { ManualBlockSheet } from '../../components/ManualBlockSheet';
 import { SupergroupMembersSheet } from '../../components/SupergroupMembersSheet';
+import { InlineAction } from '../../components/InlineAction';
 import { NameSheet, type NameRequest } from '../../components/NameSheet';
 import { useShieldReleaseStore } from '../../store/useShieldReleaseStore';
 import { describeEnded, releasesThisMonth, timesWord } from '../../utils/shieldRelease';
@@ -28,6 +29,7 @@ import { RootColors, useColors } from '../../theme/ThemeContext';
 import { interaction } from '../../theme';
 import { Toggle } from '../../components/Toggle';
 import { SettingsCard } from './SettingsCard';
+import { SettingsAddRow } from './SettingsAddRow';
 import { SettingsRow } from './SettingsRow';
 import { ScreenTimeUsageSection } from './ScreenTimeUsageSection';
 import { haptics } from '../../utils/haptics';
@@ -708,6 +710,7 @@ export function ScreenTimeSettings({ reasons, counts, pending, onChooseApps, onE
             entryId="manualBlock"
             icon="hourglass-outline"
             label="Block apps now"
+            action="Block"
             onPress={() => { void handleBlockNow(); }}
           />
         )}
@@ -753,7 +756,7 @@ export function ScreenTimeSettings({ reasons, counts, pending, onChooseApps, onE
       <SettingsCard
         label="App groups"
         tone="blue"
-        footer="iOS doesn’t share which apps you picked, so only the count shows here. The default group is used when a group is deleted. A group can also allow only its apps, which blocks everything else."
+        footer="iOS doesn’t share which apps you picked, so only the count shows here. The default group is used when a group is deleted. A group can also allow only its apps, which blocks everything else. A supergroup combines groups you already made."
       >
         <SettingsRow
           entryId="screenTimeApps"
@@ -794,20 +797,10 @@ export function ScreenTimeSettings({ reasons, counts, pending, onChooseApps, onE
             onPress={() => handleGroupRow(group.id, group.name)}
           />
         ))}
-        <SettingsRow
-          icon="add-circle-outline"
-          iconColor={colors.accent}
-          label="New group"
-          hint="Make another list of apps, for example Social or Games."
-          onPress={handleNewGroup}
-        />
-        <SettingsRow
-          icon="add-circle-outline"
-          iconColor={colors.accent}
-          label="New supergroup"
-          hint="Combine groups you already made into one, for example Social and News."
-          onPress={handleNewSupergroup}
-        />
+        <SettingsAddRow>
+          <InlineAction icon="add" label="New group" onPress={handleNewGroup} />
+          <InlineAction icon="add" label="New supergroup" variant="neutral" onPress={handleNewSupergroup} />
+        </SettingsAddRow>
       </SettingsCard>
 
       <SettingsCard label="Reasons to block" tone="purple">
@@ -941,13 +934,9 @@ export function ScreenTimeSettings({ reasons, counts, pending, onChooseApps, onE
             )}
           />
         ))}
-        <SettingsRow
-          entryId="blockSchedules"
-          icon="add-circle-outline"
-          iconColor={colors.accent}
-          label="Add a schedule"
-          onPress={() => { void handleAddSchedule(); }}
-        />
+        <SettingsAddRow entryId="blockSchedules">
+          <InlineAction icon="add" label="Add a schedule" onPress={() => { void handleAddSchedule(); }} />
+        </SettingsAddRow>
       </SettingsCard>
 
       <SettingsCard
@@ -967,7 +956,7 @@ export function ScreenTimeSettings({ reasons, counts, pending, onChooseApps, onE
               : !hasProvenKey(nfcKeys)
                 ? 'Your link tag hasn’t been tapped yet. Tap it once to check that it works.'
                 : 'Blocks your apps until you hold your phone to a key tag.'}
-          value={keyLocked ? 'Scan tag' : undefined}
+          action={keyLocked ? 'Scan tag' : 'Lock'}
           onPress={handleKeyLock}
         />
         {nfcKeys.map(key => (
@@ -980,16 +969,9 @@ export function ScreenTimeSettings({ reasons, counts, pending, onChooseApps, onE
             onPress={() => handleKeyRow(key)}
           />
         ))}
-        <SettingsRow
-          entryId="nfcKey"
-          icon="add-circle-outline"
-          iconColor={colors.accent}
-          label="Add a key tag"
-          hint={nfcSupported
-            ? 'Scan a tag to use as a key, or write a link to a tag so a tap works with the app closed.'
-            : 'This phone can’t scan tags in the app. Write a link to a tag so a tap works with the app closed.'}
-          onPress={handleAddKey}
-        />
+        <SettingsAddRow entryId="nfcKey">
+          <InlineAction icon="add" label="Add a key tag" onPress={handleAddKey} />
+        </SettingsAddRow>
       </SettingsCard>
 
       <SettingsCard label="Usage rules" tone="green">
@@ -1016,6 +998,8 @@ export function ScreenTimeSettings({ reasons, counts, pending, onChooseApps, onE
             iconColor={colors.red}
             label="End all blocks now"
             hint="Ends every block that is on, and is saved in the record."
+            action="End"
+            destructive
             onPress={() => { haptics.tap(); onEndAllBlocks(); }}
           />
         </SettingsCard>

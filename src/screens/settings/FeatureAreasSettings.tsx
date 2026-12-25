@@ -129,6 +129,7 @@ export function FeatureAreasSettings() {
         entryId="firstRunSetup"
         icon="help-circle-outline"
         label="Run setup again"
+        action="Run"
         hint="Asks the first-launch questions again: groceries and meals, simplified mode, reminders, workouts, and coins and rewards."
         onPress={() => { haptics.tap(); setSetupOpen(true); }}
       />
@@ -169,7 +170,7 @@ export function FeatureAreasSettings() {
           <SettingsRow
             icon="refresh-outline"
             label="Use the default tabs"
-            labelColor={colors.accent}
+            action="Reset"
             hint="Today, Groceries and Projects"
             onPress={() => { haptics.tap(); resetTabRoutes(); }}
           />
