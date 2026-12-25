@@ -1370,7 +1370,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   },
   linkAction: {
     marginTop: spacing.sm,
-    alignSelf: 'flex-start',
+    alignSelf: 'flex-end',
   },
   altRow: {
     flexDirection: 'row',
@@ -1412,6 +1412,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   panReset: {
     flexDirection: 'row',
     marginTop: spacing.smd,
+    justifyContent: 'flex-end',
   },
   panReadout: {
     color: colors.text,
@@ -1424,7 +1425,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   },
   addToCatalogButton: {
     marginTop: spacing.xs,
-    alignSelf: 'flex-start',
+    alignSelf: 'flex-end',
   },
   catalogName: {
     color: colors.text,

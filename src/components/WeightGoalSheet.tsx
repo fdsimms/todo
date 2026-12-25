@@ -521,6 +521,7 @@ export function WeightGoalSheet({ visible, onClose, currentKg, onLogWeight }: Pr
           </Text>
           {onLogWeight && (
             <InlineAction
+              style={styles.cardEnd}
               icon="add-circle-outline"
               label="Record a weight"
               onPress={() => { haptics.tap(); onClose(); onLogWeight(); }}
@@ -614,6 +615,7 @@ export function WeightGoalSheet({ visible, onClose, currentKg, onLogWeight }: Pr
             {maintaining && currentKg !== null && formatWeight(currentKg, unit) !== formatWeight(holdKg ?? currentKg, unit) && (
               <View style={styles.field}>
                 <InlineAction
+                  style={styles.cardEnd}
                   variant="neutral"
                   surface="card"
                   icon="locate-outline"
@@ -1051,6 +1053,7 @@ export function WeightGoalSheet({ visible, onClose, currentKg, onLogWeight }: Pr
                       </Text>
                     )}
                     <InlineAction
+                      style={styles.targetsAction}
                       icon="target"
                       label="Use these as my targets"
                       onPress={applyMacroTargets}
@@ -1066,6 +1069,7 @@ export function WeightGoalSheet({ visible, onClose, currentKg, onLogWeight }: Pr
 
           {storedGoal && (
             <InlineAction
+              style={styles.cardEnd}
               icon="trash-outline"
               label="Remove this goal"
               variant="neutral"
@@ -1118,6 +1122,8 @@ function round(value: number, step: number): number {
 }
 
 const makeStyles = (colors: Colors) => StyleSheet.create({
+  targetsAction: { alignSelf: 'flex-end', marginTop: spacing.sm },
+  cardEnd: { alignSelf: 'flex-end' },
   root: { flex: 1, backgroundColor: colors.bg },
   header: {
     flexDirection: 'row',

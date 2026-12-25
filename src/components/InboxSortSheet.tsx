@@ -250,7 +250,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   notes: { fontSize: font.sm, color: colors.textSecondary, marginTop: spacing.xs },
   sectionTitle: { ...sheetHead(colors), marginBottom: spacing.sm },
   fields: { backgroundColor: colors.bgSecondary, borderRadius: radius.md, marginTop: spacing.lg, overflow: 'hidden' },
-  deleteRow: { flexDirection: 'row', marginTop: spacing.lg },
+  deleteRow: { flexDirection: 'row', marginTop: spacing.lg, justifyContent: 'flex-end' },
   footer: { paddingHorizontal: spacing.md, paddingTop: spacing.sm, paddingBottom: spacing.lg },
   primaryBtn: {
     alignSelf: 'stretch',

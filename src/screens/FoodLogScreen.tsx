@@ -2324,7 +2324,7 @@ function makeCardStyles(colors: Colors) {
     entryBreakdownHeader: { ...fieldLabel(colors), marginBottom: spacing.xs },
     // A component's name can be long, so it takes the row and the figure stays short.
     entryBreakdownLabel: { flex: 1, marginRight: spacing.md },
-    entryEdit: { alignSelf: 'flex-start', marginTop: spacing.sm },
+    entryEdit: { alignSelf: 'flex-end', marginTop: spacing.smd },
   });
 }
 

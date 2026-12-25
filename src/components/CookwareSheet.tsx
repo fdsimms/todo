@@ -306,7 +306,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   input: { flex: 1, color: colors.text, fontSize: font.md, padding: 0, minHeight: 44 },
   unit: { color: colors.textSecondary, fontSize: font.sm },
   error: { color: colors.redText, fontSize: font.sm, marginTop: spacing.xs },
-  add: { alignSelf: 'flex-start', marginTop: spacing.sm },
+  add: { alignSelf: 'flex-end', marginTop: spacing.smd },
   rowBlock: { paddingVertical: spacing.xs },
   typeRow: { flexDirection: 'row', marginTop: spacing.xs, marginBottom: spacing.xs },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.xs },

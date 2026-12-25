@@ -196,7 +196,7 @@ function makeStyles(colors: Colors) {
     rowRuled: { borderTopWidth: 1, borderTopColor: colors.separator },
     rowTitle: { flex: 1, color: colors.text, fontSize: font.md },
     rowOff: { color: colors.textSecondary },
-    deniedAction: { alignItems: 'flex-start', marginTop: spacing.sm },
+    deniedAction: { alignItems: 'flex-end', marginTop: spacing.smd },
     hint: {
       marginTop: spacing.md,
       color: colors.textSecondary,

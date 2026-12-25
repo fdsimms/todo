@@ -1630,7 +1630,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   detailBody: { padding: spacing.md, gap: spacing.smd },
   detailHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.smd },
   detailTitle: { flex: 1 },
-  rewardActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
+  rewardActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm, justifyContent: 'flex-end' },
   // Delete (edit only) sits under the Linked habit field, which has no bottom margin of its own.
   draftActions: { marginTop: spacing.md },
   fieldLabel: { ...fieldLabel(colors), marginTop: spacing.md },
@@ -1659,7 +1659,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   switchText: { flex: 1 },
   switchLabel: { color: colors.text, fontSize: font.md },
   guardName: { color: colors.text, fontSize: font.md, marginTop: spacing.xs },
-  guardActions: { marginTop: spacing.xs },
+  guardActions: { marginTop: spacing.xs, justifyContent: 'flex-start' },
   costRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginTop: spacing.xxs },
   rewardCost: { color: colors.textSecondary, fontSize: font.sm },
   // A dollar price on its own line, above the coins (costRow).
@@ -1675,7 +1675,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   },
   addRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, paddingHorizontal: spacing.md, marginTop: spacing.sm },
   listPrompt: { gap: spacing.xxs },
-  addRowUnderHint: { marginTop: 0 },
+  addRowUnderHint: { marginTop: spacing.smd, justifyContent: 'flex-end' },
   emptyNote: { marginHorizontal: spacing.md },
   // The note introduces the suggested-bounty card right under it, so the two need a gap.
   emptyNoteAboveList: { marginBottom: spacing.smd },

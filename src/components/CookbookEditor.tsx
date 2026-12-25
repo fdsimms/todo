@@ -238,7 +238,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     marginTop: spacing.lg,
   },
   mergeRow: {
-    alignItems: 'flex-start',
+    alignItems: 'flex-end',
     marginTop: spacing.md,
     paddingHorizontal: spacing.xs,
   },

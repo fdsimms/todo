@@ -689,6 +689,6 @@ function makeStyles(colors: Colors) {
     taskChipText: { color: colors.text, fontSize: font.sm, flexShrink: 1 },
     switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 },
     switchLabel: { color: colors.text, fontSize: font.md },
-    formActions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.sm },
+    formActions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.smd, justifyContent: 'flex-end' },
   });
 }

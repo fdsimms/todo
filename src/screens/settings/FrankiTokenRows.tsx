@@ -115,7 +115,7 @@ export function FrankiTokenRows({ entryId, linkToPrivacy = false, nested = false
           accessibilityLabel="Franki status key"
         />
         {(linkToPrivacy && !account.hasToken) || account.hasToken ? (
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.smd }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: spacing.sm, marginTop: spacing.smd }}>
             {linkToPrivacy && !account.hasToken && (
               <InlineAction
                 label="Open in Privacy & AI"

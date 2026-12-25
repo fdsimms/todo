@@ -319,7 +319,7 @@ function makeStyles(colors: Colors) {
     backlogHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
     backlogTitle: { color: colors.text, fontSize: font.md, fontWeight: fontWeight.semibold },
     backlogBody: { color: colors.textSecondary, fontSize: font.sm, marginTop: spacing.xs, lineHeight: 18 },
-    backlogActions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
+    backlogActions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md, justifyContent: 'flex-end' },
     sep: { height: border.hairline, backgroundColor: colors.separator, marginLeft: spacing.md },
     row: {
       flexDirection: 'row',

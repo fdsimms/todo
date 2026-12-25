@@ -1110,8 +1110,8 @@ function makeStyles(colors: Colors) {
     // a colour — it appears only while a rename is being refused, and it goes
     // away as soon as the text changes.
     mergeAction: {
-      alignSelf: 'flex-start',
-      marginTop: spacing.xsm,
+      alignSelf: 'flex-end',
+      marginTop: spacing.smd,
     },
     nameError: {
       fontSize: font.sm,

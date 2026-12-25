@@ -1025,7 +1025,7 @@ export function ProjectEditor({ visible, project: liveProject, isNew, onClose }:
         >
           <TaskFieldDefaultsFields value={taskDefaults} onChange={setTaskDefaults} showDifficulty={rewardsEnabled} />
           {applyableCount > 0 && (
-            <View style={{ marginTop: spacing.md, alignItems: 'flex-start' }}>
+            <View style={{ marginTop: spacing.md, alignItems: 'flex-end' }}>
               <InlineAction
                 label={`Apply to ${applyableCount} existing ${applyableCount === 1 ? 'task' : 'tasks'}`}
                 icon="checkmark-done-outline"

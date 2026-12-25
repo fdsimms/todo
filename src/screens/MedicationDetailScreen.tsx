@@ -604,7 +604,7 @@ export function MedicationDetailScreen() {
             onChangeUnit={setUsualUnit}
             style={styles.amountField}
           />
-          <View style={styles.panelActions}>
+          <View style={[styles.panelActions, styles.amountActions]}>
             <InlineAction label="Add amount" icon="add" onPress={addUsual} disabled={!canAddUsual} />
           </View>
           <Text style={styles.fieldHint}>
@@ -876,7 +876,7 @@ export function MedicationDetailScreen() {
         </View>
 
         {hiddenEntries > 0 && (
-          <View style={styles.actionsRow}>
+          <View style={[styles.actionsRow, styles.showMoreRow]}>
             <InlineAction
               label={`Show ${Math.min(HISTORY_PAGE, hiddenEntries)} more`}
               icon="chevron-down"
@@ -950,7 +950,8 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   },
   statValue: { fontSize: font.lg, fontWeight: fontWeight.bold, color: colors.text },
   statLabel: { fontSize: font.xs, color: colors.textSecondary, marginTop: spacing.xxs, textAlign: 'center' },
-  actionsRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-start', gap: spacing.sm, marginBottom: spacing.lg },
+  actionsRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: spacing.sm, marginBottom: spacing.lg },
+  showMoreRow: { justifyContent: 'flex-start' },
   panelHeading: { paddingHorizontal: spacing.md, paddingTop: spacing.sm, paddingBottom: spacing.xsm },
   // The card has no horizontal padding (rows carry their own), so the field needs its own inset.
   amountField: { marginHorizontal: spacing.md },
@@ -967,7 +968,8 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   usualChips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, paddingHorizontal: spacing.md, paddingBottom: spacing.sm },
   usualChip: { backgroundColor: colors.bgTertiary, borderRadius: radius.sm, paddingHorizontal: spacing.smd, paddingVertical: spacing.xsm },
   usualChipText: { color: colors.text, fontSize: font.sm },
-  panelActions: { flexDirection: 'row', justifyContent: 'flex-start', paddingHorizontal: spacing.md, paddingTop: spacing.sm, paddingBottom: spacing.xs },
+  panelActions: { flexDirection: 'row', justifyContent: 'flex-end', paddingHorizontal: spacing.md, paddingTop: spacing.sm, paddingBottom: spacing.xs, marginTop: spacing.xs },
+  amountActions: { justifyContent: 'flex-start' },
   sectionTitle: { ...sectionHead(colors), marginBottom: spacing.sm },
   card: {
     backgroundColor: colors.bgSecondary,

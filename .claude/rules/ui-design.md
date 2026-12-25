@@ -101,6 +101,10 @@ Three decisions worth not re-deriving:
 
 **Don't put `flex: 1` on text stacked in a column.** Outside a scroll view it can take no height and vanish, and so can a `flex: 1` column in a row with `alignItems: 'center'`. A style that needs it in a row gets a second style without it for the column.
 
+## Button placement
+
+**A button that acts on the message, card or form above it sits at the right, at least `spacing.smd` below it** (the owner's choice, 25 December 2026): Undo, Try again, Open Settings, Claim, Save. In a column that is `alignSelf: 'flex-end'` on the button (with no `alignSelf` a pill stretches full width with its label at the left); in a row of buttons, `justifyContent: 'flex-end'`. The space counts the parent's `gap`. **An "Add" button stays at the left**, where the next item of its list would start, as do "Show more" and rows of chips or suggestions. Centered empty states and full-width buttons are unchanged.
+
 ## Mock a visual change
 
 **Mock a visual change instead of describing it.** There are no component tests and no way to

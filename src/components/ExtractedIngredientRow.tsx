@@ -333,8 +333,8 @@ function makeStyles(colors: Colors) {
       borderBottomRightRadius: 0,
     },
     alreadyHaveAction: {
-      alignSelf: 'flex-start',
-      marginTop: spacing.xs,
+      alignSelf: 'flex-end',
+      marginTop: spacing.smd,
       marginHorizontal: spacing.xs,
     },
     expandedHint: {
