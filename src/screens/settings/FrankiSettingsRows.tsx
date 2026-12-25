@@ -24,7 +24,7 @@ import { makeSettingsStyles } from './settingsStyles';
 /**
  * The Franki generator's options, under its row on Automations: the server's
  * address and status key, how the reviews task works (once a day, or in waves
- * of how many cards), the Read & Listen task's own switch, the study-time goal
+ * of how many cards), the reading task's own switch, the study-time goal
  * and whether reading counts toward it. `WaniKaniSettingsRows`' shape, for its
  * reason.
  */
@@ -87,7 +87,7 @@ export function FrankiSettingsRows(): React.ReactElement {
         entryId="frankiReviewMode"
         label="Reviews task"
         hint={s.mode === 'daily'
-          ? 'One task a day for all of today’s cards, ready once they’re done. New cards count once Share today’s counts is on in Franki, under Settings, Read & Listen.'
+          ? 'One task a day for all of today’s cards, ready once they’re done. New cards count once Share today’s counts is on in Franki, under Settings, Reading and listening.'
           : 'A task each time enough cards are due.'}
         alwaysShowHint
         tight
@@ -125,8 +125,8 @@ export function FrankiSettingsRows(): React.ReactElement {
       <View style={styles.sep} />
       <SettingsRow
         entryId="frankiReadTasks"
-        label="Read & Listen"
-        hint="Adds a task each day for each language Franki lists for today. Choose the languages in Franki, Settings, Read & Listen, Daily reading tasks. When off, no reading task is added."
+        label="Daily reading"
+        hint="Adds a task each day for each language Franki lists for today. Choose the languages in Franki, Settings, Reading and listening, Daily reading tasks. When off, no reading task is added."
         toggle={s.readTasks}
         onPress={() => s.setReadTasks(!s.readTasks)}
       />
@@ -135,7 +135,7 @@ export function FrankiSettingsRows(): React.ReactElement {
       <SettingsRow
         entryId="frankiCramTasks"
         label="Crams"
-        hint="Adds a task each day a cram runs in Franki, to practice for it. Turn on “Share today’s counts and crams” in Franki, Settings, Read & Listen."
+        hint="Adds a task each day a cram runs in Franki, to practice for it. Turn on “Share today’s counts and crams” in Franki, Settings, Reading and listening."
         toggle={s.cramTasks}
         onPress={() => s.setCramTasks(!s.cramTasks)}
       />
@@ -166,7 +166,7 @@ export function FrankiSettingsRows(): React.ReactElement {
       <View style={styles.sep} />
       <SettingsRow
         entryId="frankiCountReading"
-        label="Count Read & Listen time"
+        label="Count reading and listening time"
         hint="Counts time reading and listening as study time: toward the goal, on the tasks and in Stats. When off, only time answering cards counts."
         toggle={s.countReading}
         onPress={() => s.setCountReading(!s.countReading)}
