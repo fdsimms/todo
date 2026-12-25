@@ -26,7 +26,7 @@ export type { FabMenuAnchor };
 export const FAB_SIZE = 54;
 
 /** How far the button hangs below the tab bar's own band, into the home indicator's inset. */
-const FAB_BAR_DROP = 7;
+export const FAB_BAR_DROP = 7;
 
 /** The end of the tab bar the button sits in: the button, the page margin outside it and a gap before the tabs. */
 export const FAB_DOCK_WIDTH = spacing.md + FAB_SIZE + spacing.sm;
@@ -88,6 +88,9 @@ export function useFabBesideBars(): boolean {
 }
 
 const FAB_BAR_GAP = 9;
+
+/** The widest the label naming a drag's drop target gets. */
+const DRAG_LABEL_MAX_WIDTH = 220;
 
 /**
  * Where a short-lived bar (undo, a toast) rests, as `BannerBar`'s `bottom` and
@@ -383,6 +386,12 @@ function FabButton({
 
   const iconSize = fabGlyphSize(size);
 
+  const label = dragLabel ? (
+    <View style={[styles.dragLabel, cancelArmed && styles.dragLabelCancel, shadows.fab]}>
+      <Text style={[styles.dragLabelText, cancelArmed && styles.dragLabelTextCancel]} numberOfLines={1}>{dragLabel}</Text>
+    </View>
+  ) : null;
+
   return (
     <>
     {/* The bar's own surface behind the button: the bar leaves this slot open
@@ -428,11 +437,13 @@ function FabButton({
         style={[styles.dragRow, { transform: [{ translateX: dragX }, { translateY: dragY }] }]}
         {...(drag ? panResponder.panHandlers : {})}
       >
-        {dragLabel ? (
-          <View style={[styles.dragLabel, cancelArmed && styles.dragLabelCancel, shadows.fab]}>
-            <Text style={[styles.dragLabelText, cancelArmed && styles.dragLabelTextCancel]} numberOfLines={1}>{dragLabel}</Text>
+        {/* The tab bar is drawn over the screen, so in its slot anything beside
+            the button is hidden under the tabs: the label goes above instead. */}
+        {docked && label ? (
+          <View pointerEvents="none" style={[styles.dragLabelAbove, { bottom: size + FAB_BAR_DROP + spacing.sm }]}>
+            {label}
           </View>
-        ) : null}
+        ) : label}
         <PressableScale
           style={[
             fabFace(colors, size),
@@ -822,14 +833,23 @@ const makeStyles = (colors: Colors, hand: FabHand) => StyleSheet.create({
   },
   dragRow: {
     // Reversed on the left so the drop label still trails *into* the screen
-    // rather than off the edge it's parked against — the label is up to 220pt
-    // wide and the button is close to the frame.
+    // rather than off the edge it's parked against — the label is wide and the
+    // button is close to the frame.
     flexDirection: hand === 'left' ? 'row-reverse' : 'row',
     alignItems: 'center',
     gap: spacing.sm,
   },
+  // A width of its own: an absolute child is otherwise measured against the
+  // button, which would cut the label short.
+  dragLabelAbove: {
+    position: 'absolute',
+    width: DRAG_LABEL_MAX_WIDTH,
+    left: hand === 'left' ? 0 : undefined,
+    right: hand === 'left' ? undefined : 0,
+    alignItems: hand === 'left' ? 'flex-start' : 'flex-end',
+  },
   dragLabel: {
-    maxWidth: 220,
+    maxWidth: DRAG_LABEL_MAX_WIDTH,
     paddingHorizontal: spacing.md,
     height: 32,
     justifyContent: 'center',

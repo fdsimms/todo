@@ -505,6 +505,8 @@ export const SETTINGS_ENTRIES: SettingsEntry[] = [
     keywords: ['hint', 'description', 'explanation', 'subtitle', 'terse', 'declutter'] },
   { id: 'beatSound', groupId: 'appearance', label: 'Sound when Today is clear', section: 'Feedback',
     keywords: ['audio', 'chime', 'notes', 'all clear', 'finished', 'done', 'celebrate'] },
+  { id: 'pushupSound', groupId: 'appearance', label: 'Sound for each pushup', section: 'Feedback',
+    keywords: ['audio', 'chime', 'notes', 'mission', 'alarm', 'count', 'rep'] },
   { id: 'restChime', groupId: 'appearance', label: 'Sound when a rest ends', section: 'Feedback',
     keywords: ['audio', 'chime', 'workout', 'timer', 'headphones', 'airpods', 'silent', 'sets'] },
   { id: 'shakeToUndo', groupId: 'appearance', label: 'Shake to undo', section: 'Feedback',
