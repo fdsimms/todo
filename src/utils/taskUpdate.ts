@@ -33,6 +33,7 @@ import { canHoldFollowUpTask } from './followUpTask';
 import { isTaskNew, windowBoundsFor } from './visibilityUtils';
 import { postponeOutcome, nextPostponeCount, nextDriftingSince } from './postpone';
 import { nextBountyPushes } from './rewards';
+import { movedWithTask } from './datedWithTask';
 import { reanchorReminder } from './taskDraft';
 import { blockerFields, blockerIdsOf } from './blocking';
 
@@ -576,6 +577,19 @@ export function mergeTaskUpdate(t: Task, patch: Partial<Task>, ctx: TaskUpdateCo
         }
       : {}),
   };
+
+  // A reminder or deadline measured from the task's date moves with it. One the
+  // patch sets to something else wins outright, as the rules above have it. Set
+  // to what it already was, it is the editor naming every field on a save, and
+  // left there the "1 day before" it shows rang on the old date.
+  const follows = movedWithTask(t, next, ctx.dayResetTime);
+  if (!('reminderTime' in updates) || updates.reminderTime === t.reminderTime) {
+    if (follows.reminderTime) {
+      next.reminderTime = follows.reminderTime;
+      next.reminderUtcOffsetMinutes = follows.reminderUtcOffsetMinutes ?? next.reminderUtcOffsetMinutes;
+    }
+  }
+  if (follows.deadline && (!('deadline' in updates) || updates.deadline === t.deadline)) next.deadline = follows.deadline;
 
   // Re-filing a task must not, on its own, make it read as "new".
   // isTaskNew answers "has a day gate let this through since you last

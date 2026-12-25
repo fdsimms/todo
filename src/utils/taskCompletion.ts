@@ -337,7 +337,7 @@ export function buildCompletion(
     // logs (see `completed` below), it just can't continue or preserve the
     // streak the way an on-time one does. isCompletionOnTime is vacuously
     // true for a task with no window, so the setting is inert there.
-    const onTime = !task.streakRequiresWindow || isCompletionOnTime(task);
+    const onTime = !task.streakRequiresWindow || isCompletionOnTime(task, new Date(completedAt));
     const outcome = onTime ? getStreakOutcome(task, allTasks, dayResetTime, backdated ? completedAt : undefined) : 'reset';
     if (outcome === 'same-day') {
       newStreakCount = task.streakCount;
@@ -993,7 +993,9 @@ export function buildCompletion(
         order += 1;
         rolledOver.push({
           ...buildSeriesRow(
-            inheritedOccurrence(task),
+            // A fixed deadline was the finished set's own date, so the next set
+            // starts without it, as a repeat's successor does.
+            { ...inheritedOccurrence(task), deadline: null },
             date,
             task.seriesId,
             { monthDays: task.seriesMonthDays, repeatMonths: task.seriesRepeatMonths },

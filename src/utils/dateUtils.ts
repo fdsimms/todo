@@ -1015,7 +1015,10 @@ export function reanchorReminderToWallClock(reminderTime: string, originalOffset
 }
 
 export function getDeadlineFromMonthDay(dueDate: Date, day: number): Date {
-  return day === -1 ? lastDayOfMonth(dueDate) : setDate(dueDate, Math.min(day, lastDayOfMonth(dueDate).getDate()));
+  // setDate for the last day too, never lastDayOfMonth's own result: that is
+  // midnight, which before the day reset is the day before.
+  const last = lastDayOfMonth(dueDate).getDate();
+  return setDate(dueDate, day === -1 ? last : Math.min(day, last));
 }
 
 /**

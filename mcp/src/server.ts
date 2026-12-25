@@ -2971,7 +2971,7 @@ function registerWriteTools(
 
   server.tool(
     'complete_task',
-    "Complete a task. A recurring one spawns its next occurrence, a chain advances one step, and a dated series lays out its next set, so the result says what was created rather than only that the row is done. A task that asks a question on completion is refused unless deliverableValue is given, including explicitly null to complete it without an answer.",
+    "Complete a task. A recurring one spawns its next occurrence, a chain advances one step, and a dated series lays out its next set, so the result says what was created rather than only that the row is done. A task that asks a question on completion is refused unless deliverableValue is given, including explicitly null to complete it without an answer. A task that names a saved meal logs it; spawned says when it could not.",
     {
       id: z.string().min(1),
       deliverableValue: z.string().nullable().optional()
@@ -3011,7 +3011,7 @@ function registerWriteTools(
 
   server.tool(
     'reopen_task',
-    "Reopen a completed or missed task: it goes back on the list as outstanding, its streak and daily-target count go back to what they were, the coins and any dose its completion recorded are taken back, and the next occurrence the completion created is removed (unless that one was completed since). Use it when something was completed by mistake. Refused, with the reason, when the completion left something only the phone can undo: a calendar event, a screen-time credit or a meal marked cooked.",
+    "Reopen a completed or missed task: it goes back on the list as outstanding, its streak and daily-target count go back to what they were, the coins and any dose or food its completion recorded are taken back, a project it finished reopens, and the next occurrence the completion created is removed (unless that one was completed since). Use it when something was completed by mistake. Refused, with the reason, when the completion left something only the phone can undo: a calendar event, a screen-time credit, food already in Apple Health or a meal marked cooked.",
     { id: z.string().min(1) },
     async ({ id }) => {
       try {
@@ -3025,7 +3025,7 @@ function registerWriteTools(
 
   server.tool(
     'update_answer',
-    'Correct the answer a completed task recorded, or add or change the reasoning given with it: why it was chosen, and what would reopen it. Only the fields given change; null clears one. Clearing the answer clears its reasoning. Nothing is completed or reopened.',
+    'Correct the answer a completed task recorded, or add or change the reasoning given with it: why it was chosen, and what would reopen it. Also how a "Maybe" is saved on a task that is still open, since complete_task refuses one. Only the fields given change; null clears one. Clearing the answer clears its reasoning. Nothing is completed or reopened.',
     {
       id: z.string().min(1),
       answer: z.string().nullable().optional(),

@@ -94,6 +94,22 @@ export function reachOutNamedPeopleIds(
 }
 
 /**
+ * The people a catch-up task's answer logs it against, or none when it isn't a
+ * catch-up task, has no answer, or its person is gone. Those ids go on the
+ * completed row, which is what puts it in their history. See `CATCH_UP_PROMPT`.
+ */
+export function catchUpLogIds(
+  task: Pick<Task, 'generatedKind' | 'generatedSourceId'>,
+  answer: string | null | undefined,
+  people: readonly Pick<Person, 'id' | 'groupId'>[],
+  groups: readonly Pick<PersonGroup, 'id'>[],
+): string[] {
+  const sourceId = reachOutPersonId(task);
+  if (!sourceId || !answer?.trim()) return [];
+  return reachOutNamedPeopleIds(sourceId, people, groups);
+}
+
+/**
  * The prompt a catch-up task asks when it is ticked, in place of the generic
  * "Answer". **The answer is the log**: a catch-up task carries no `personIds`
  * (see `checkReachOutTasks`), and `completeTask` stamps them only when this

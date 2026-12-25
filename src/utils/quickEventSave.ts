@@ -1,5 +1,6 @@
 import { addHours } from 'date-fns/addHours';
 import { addMinutes } from 'date-fns/addMinutes';
+import { differenceInCalendarDays } from 'date-fns/differenceInCalendarDays';
 import { alertRelativeOffset, DEFAULT_EVENT_MINUTES, type EventRecurrence, type QuickEventDraft } from './quickEvent';
 import type { RememberedEvent } from './eventMemory';
 import type { QuickEventDefaults } from './quickEventDefaults';
@@ -71,6 +72,32 @@ export function quickEventSaveFields(input: QuickEventSaveInput): EventSaveField
 export function alertMinutesFromOffset(offset: number | null, allDay: boolean): number | null {
   if (offset === null || !Number.isFinite(offset)) return null;
   return Math.max(0, Math.round((allDay ? 9 * 60 : 0) - offset));
+}
+
+/**
+ * The alerts an edit saves, or undefined to leave them as they are. The card
+ * shows one alert and an event can have several, so changing it replaces the
+ * first and keeps the rest, and picking None clears them all. Compared as the
+ * offset saved, since "at the start" means 9:00 AM once an event is all-day.
+ */
+export function editedAlarms<A extends { relativeOffset?: number }>(
+  before: { alarms: readonly A[]; alertOffset: number | null; allDay: boolean },
+  alertMinutes: number | null,
+  allDay: boolean,
+): (A | { relativeOffset: number })[] | undefined {
+  const was = alertMinutesFromOffset(before.alertOffset, before.allDay);
+  if (alertMinutes === was && (was === null || allDay === before.allDay)) return undefined;
+  if (alertMinutes === null) return [];
+  return [{ relativeOffset: alertRelativeOffset(alertMinutes, allDay) }, ...before.alarms.slice(1)];
+}
+
+/**
+ * How many days an all-day event covers. Counted from just before its end,
+ * since EventKit answers with either the last second of the last day or the
+ * midnight after it.
+ */
+export function allDayLength(start: Date, end: Date): number {
+  return Math.max(1, differenceInCalendarDays(new Date(end.getTime() - 1000), start) + 1);
 }
 
 /** "None", "At start", "30 min before", "1 hour before", "2 days before". */

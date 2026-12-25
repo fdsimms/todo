@@ -65,6 +65,7 @@ const mockTaskState = {
   checkAwayVacation: mockRecord('checkAwayVacation'),
   checkScheduledVacation: mockRecord('checkScheduledVacation'),
   rolloverQuotas: mockRecord('rolloverQuotas'),
+  recloseQuotas: mockRecord('recloseQuotas'),
   sweepOvershootQuotas: mockRecord('sweepOvershootQuotas'),
   syncWaterQuotaTasks: mockRecord('syncWaterQuotaTasks'),
   syncSnackNudgeTasks: mockRecord('syncSnackNudgeTasks'),
@@ -576,7 +577,7 @@ describe('the reload after a sync', () => {
     mockRegistered.reload(applied);
 
     expect(mockCalls).toEqual([
-      'initialize', 'initializeSettings', 'reconcileSyncedTaskEvents', 'reconcileSyncedMealEvents', 'scheduleWidgetSnapshot',
+      'initialize', 'initializeSettings', 'recloseQuotas', 'reconcileSyncedTaskEvents', 'reconcileSyncedMealEvents', 'scheduleWidgetSnapshot',
     ]);
     // The task store is handed the whole report, which is what narrows its reload.
     expect(mockInitializedWith).toEqual({ reload: true, applied });

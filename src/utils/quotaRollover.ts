@@ -18,7 +18,7 @@ import {
 import { derivedId, spawnSeed } from './syncIds';
 import { nextStreakRecord } from './streakRecord';
 import { countsUnits } from './streakUnits';
-import { deadlineOnto, reminderOnto as reminderOntoDay } from './taskSkip';
+import { deadlineOnto, reminderOnto as reminderOntoDay } from './datedWithTask';
 import {
   isCategoryScheduledDay, isHiddenForVacation, isInPausedProject, isQuotaTask, isWithheld, quotaRidesOutTheDay,
 } from './visibilityUtils';

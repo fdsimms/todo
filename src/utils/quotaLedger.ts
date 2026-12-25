@@ -9,7 +9,7 @@
  * recomputed after every sync (`recomputeQuotaTallies`), so both phones' taps
  * survive.
  *
- * Three kinds of row:
+ * Four kinds of row:
  * - `set`: a writer that puts the count somewhere outright (a new day's reset,
  *   a completion filling it to the target, a reopen, the water log moving it).
  *   Everything before the latest one is history and no longer counted.
@@ -17,19 +17,24 @@
  * - `undo`: one unit taken back. It names the tap it undoes when there is one
  *   after the latest `set`, under an id derived from that tap, so two phones
  *   undoing the same tap write one row between them.
+ * - `close`: the day ended (`dbClosingDay`), which moves the streak and not
+ *   the count. It is dated just after the last change the device closing it
+ *   knew of, so a tap or a finish it hadn't heard of yet still counts. Stored as
+ *   a `set` under a derived id, and read only while the task is closed: a day
+ *   that turns out to be open again closes afresh.
  */
 
 /** How many tap times a task keeps (Task.quotaTapTimes). */
 export const QUOTA_TAP_HISTORY = 50;
 
-export type QuotaChangeKind = 'set' | 'tap' | 'undo';
+export type QuotaChangeKind = 'set' | 'tap' | 'undo' | 'close';
 
 export interface QuotaChange {
   id: string;
   kind: QuotaChangeKind;
   /** `set`: the count. `tap`: 1. `undo`: -1. */
   count: number;
-  /** `set`: the streak. `tap`/`undo`: what it added or takes back. */
+  /** `set`/`close`: the streak. `tap`/`undo`: what it added or takes back. */
   streak: number;
   /** `set` only: the tap times it carries forward. */
   tapTimes: string[];
@@ -85,6 +90,8 @@ export function quotaTally(changes: readonly QuotaChange[]): QuotaTally | null {
       streak += c.streak;
       times.push(c.at);
       timeOf.set(c.id, c.at);
+    } else if (c.kind === 'close') {
+      streak = c.streak;
     } else if (c.kind === 'undo') {
       if (c.undoes !== null) {
         if (!tapIds.has(c.undoes) || undone.has(c.undoes)) continue;
@@ -114,15 +121,18 @@ export function latestLiveTap(changes: readonly QuotaChange[]): QuotaChange | nu
   return null;
 }
 
+type TalliedTask = { progressCount: number; streakCount: number; quotaTapTimes?: readonly string[] | null };
+
 /** Whether a task's own columns already say what `tally` says. */
-export function tallyMatches(
-  task: { progressCount: number; streakCount: number; quotaTapTimes?: readonly string[] | null },
-  tally: QuotaTally | null,
-): boolean {
+export function tallyMatches(task: TalliedTask, tally: QuotaTally | null): boolean {
+  return countMatches(task, tally) && task.streakCount === tally?.streakCount;
+}
+
+/** `tallyMatches`, but for the streak: the same count, tapped at the same times. */
+export function countMatches(task: TalliedTask, tally: QuotaTally | null): boolean {
   if (!tally) return false;
   const times = task.quotaTapTimes ?? [];
   return task.progressCount === tally.progressCount
-    && task.streakCount === tally.streakCount
     && times.length === tally.tapTimes.length
     && times.every((t, i) => t === tally.tapTimes[i]);
 }

@@ -903,10 +903,18 @@ drifted from the first the next time any one of them changed.
 
 What stayed in the store is device and UI work: the reminder cancel and reschedule, the deadline
 and completion calendar events, the HealthKit write, the pending-prompt ids behind the meal-log and
-use-up sheets, the completion hold timers, and the undo. The replica does none of it. The one
-cross-store write it keeps is the medication dose, because that is a record rather than an effect —
-a dose taken is a fact about the person, and a medication task completed here would otherwise be
-invisible in the log that exists to count exactly these.
+use-up sheets, the completion hold timers, and the undo. The replica does none of it.
+
+**A completion's records are not device work, and the replica writes every one of them.** A record
+is a fact about the person that another row keeps: the medication dose, the food of the saved meal
+the task logs, the timer's minutes, the coins, the supply an "Order more" answer put on the way, the
+catch-up's note on its person, the trip dates an answer gave its project, and the project the last
+step finished. For a while only the dose was, and each of the others was a completion that looked
+right on Today and was missing from the screen it belongs to. Each is worked out by a function both
+sides call (`completionCoinsFor`, `stoppedTimerPatch`, `supplyOrderPatch`, `catchUpLogIds`,
+`awayDatesFromAnswer`, `finishesProject`), and reopening takes the same records back. **A record
+added to the store's `completeTask` is added to the replica's in the same change**, through a shared
+function, with a case in `completionRecords.test.ts`.
 
 The extraction changed one thing and only one: every row is now computed before any is written,
 where the store used to interleave `dbUpdateTask(completed)` with the successor's computation.

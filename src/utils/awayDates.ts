@@ -1,6 +1,7 @@
 import { differenceInCalendarDays } from 'date-fns/differenceInCalendarDays';
-import type { Project } from '../types';
+import type { DeliverableKind, Project } from '../types';
 import { formatDeadlineDate, getDayStart, getTaskDayStart } from './dateUtils';
+import { deliverableDate, deliverableDateRange } from './deliverables';
 import { roundSunLocation } from './sunTimes';
 
 /**
@@ -78,6 +79,31 @@ export function departureFromAnswer(
   if (!answer || project.awayStart) return null;
   if (project.awayEnd && getDayStart(answer).getTime() > getDayStart(new Date(project.awayEnd)).getTime()) return null;
   return awayNoonIso(answer);
+}
+
+/** The leaving day a stored date answer names: a range's first day, a single date itself. */
+export function answeredDeparture(kind: DeliverableKind | null, value: string | null | undefined): Date | null {
+  return kind === 'dateRange' ? deliverableDateRange(value)?.start ?? null : deliverableDate(value);
+}
+
+/**
+ * The away dates completing a "Pick dates" task writes on its project, or null
+ * when it writes none (no date in the answer, or a Leaving date already set).
+ * A range names both ends; a single date is the start alone. Coming back is
+ * filled in only when the range really spans days: an end on the leaving day
+ * is not a shorter trip (`awaySpanOf` drops it).
+ */
+export function awayDatesFromAnswer(
+  project: Pick<Project, 'awayStart' | 'awayEnd'>,
+  kind: DeliverableKind | null,
+  value: string | null | undefined,
+): { awayStart: string; awayEnd: string | null } | null {
+  if (kind !== 'date' && kind !== 'dateRange') return null;
+  const awayStart = departureFromAnswer(project, answeredDeparture(kind, value));
+  if (!awayStart) return null;
+  const range = kind === 'dateRange' ? deliverableDateRange(value) : null;
+  const spans = range && !project.awayEnd && differenceInCalendarDays(range.end, range.start) > 0;
+  return { awayStart, awayEnd: spans ? awayNoonIso(range.end) : null };
 }
 
 /**

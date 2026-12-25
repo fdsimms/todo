@@ -2068,8 +2068,10 @@ describe('the replica', () => {
       title: 'Dana', deliverableKind: 'choice', deliverableOptions: ['Yes', 'No', 'Maybe'],
     });
     expect(() => replica.completeTask(task.id, { deliverableValue: 'Coming' })).toThrow(/Yes, No, Maybe/);
-    const result = replica.completeTask(task.id, { deliverableValue: 'maybe' });
-    expect(result.completed.deliverableValue).toBe('Maybe');
+    // The app keeps a "Maybe" and leaves the task open, to be answered again.
+    expect(() => replica.completeTask(task.id, { deliverableValue: 'maybe' })).toThrow(/isn't a final answer/);
+    const result = replica.completeTask(task.id, { deliverableValue: 'yes' });
+    expect(result.completed.deliverableValue).toBe('Yes');
   });
 
   it('keeps an option that has a comma in it whole', () => {

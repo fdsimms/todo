@@ -99,7 +99,7 @@ import {
   writeQuickEventDefaults,
   type EventAvailability,
 } from '../utils/quickEventDefaults';
-import { ALERT_CHOICES, alertAfterArrival, alertMinutesFromOffset, describeAlert, quickEventSaveFields } from '../utils/quickEventSave';
+import { ALERT_CHOICES, alertAfterArrival, alertMinutesFromOffset, allDayLength, describeAlert, editedAlarms, quickEventSaveFields } from '../utils/quickEventSave';
 import {
   getCalendarPermission,
   listWritableCalendars,
@@ -289,6 +289,8 @@ export function QuickEventSheet({ visible, onClose, seed, editing, onSaved, onDe
   // A length read from the line and kept once its words leave it (the
   // tooltip, or a date picked by hand), the way repeatPick keeps a repeat.
   const [durationPick, setDurationPick] = useState<number | null>(null);
+  // The days an all-day event covers: one, or what the edited event already has.
+  const [allDayDays, setAllDayDays] = useState(1);
   const [eventMemory, setEventMemory] = useState<EventMemory>({});
   // Events kept for re-adding (`savedEvents.ts`), read on open since a sync can change them.
   const [savedEventList, setSavedEventList] = useState<SavedEvent[]>([]);
@@ -410,7 +412,8 @@ export function QuickEventSheet({ visible, onClose, seed, editing, onSaved, onDe
     titleCaret.resetCaret(event.title);
     setStartOverride(event.start);
     setAllDay(event.allDay);
-    if (!event.allDay) setDurationPick(Math.max(1, Math.round((event.end.getTime() - event.start.getTime()) / 60000)));
+    if (event.allDay) setAllDayDays(allDayLength(event.start, event.end));
+    else setDurationPick(Math.max(1, Math.round((event.end.getTime() - event.start.getTime()) / 60000)));
     setLocation(event.location ?? '');
     setNotesOrLink(notesField);
     setCalendarPick(event.calendarId);
@@ -447,6 +450,7 @@ export function QuickEventSheet({ visible, onClose, seed, editing, onSaved, onDe
     setCalendarPick(null);
     setAvailabilityPick(null);
     setDurationPick(null);
+    setAllDayDays(1);
     setEventMemory(readEventMemory());
     setSavedEventList(readSavedEvents());
     setSavedOpen(false);
@@ -645,8 +649,9 @@ export function QuickEventSheet({ visible, onClose, seed, editing, onSaved, onDe
   // to a default so the pickers have somewhere to open, but it never saves.
   const startChosen = isEditing || phrase !== null || startOverride !== null;
   // All-day events are exclusive on the end date in EventKit: one full day
-  // is [date, date + 1), same convention as createAllDayEvent.
-  const effectiveEnd = allDay ? addDays(effectiveStart, 1) : addMinutes(effectiveStart, effectiveDuration);
+  // is [date, date + 1), same convention as createAllDayEvent. One being
+  // edited keeps the number of days it already covers.
+  const effectiveEnd = allDay ? addDays(effectiveStart, allDayDays) : addMinutes(effectiveStart, effectiveDuration);
   const conflicts = useMemo(
     () => (allDay || !startChosen || !calendarCovers(calendarWindowStart, calendarWindowEnd, effectiveStart, effectiveEnd)
       ? []
@@ -1087,6 +1092,9 @@ export function QuickEventSheet({ visible, onClose, seed, editing, onSaved, onDe
       calendarId: effectiveCalendar?.id ?? before.calendarId,
       repeat: before.recurring ? null : effectiveRepeat,
     });
+    const alarms = editedAlarms(before, effectiveAlert, allDay);
+    if (alarms) fields.alarms = alarms;
+    else delete fields.alarms;
     if (effectiveNotes.trim() === originalNotesField.trim()) {
       delete fields.notes;
       delete fields.url;

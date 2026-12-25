@@ -2,6 +2,7 @@ import {
   requestEventIsOver,
   changeRequestProblem,
   eventFieldsForChange,
+  requestAsChanged,
   CALENDAR_REQUEST_RETENTION_DAYS,
   eventFieldsForRequest,
   isCalendarRequestWriter,
@@ -124,11 +125,35 @@ describe('a change to an event an earlier request wrote', () => {
     expect(changeRequestProblem({ ...change, changes: null }, written)).toMatch(/nothing to change/);
   });
 
-  it('lays the change over the target\'s own fields', () => {
-    const fields = eventFieldsForChange(written, { title: 'Dentist (moved)', location: null }, 'cal');
-    expect(fields).toMatchObject({ title: 'Dentist (moved)', calendarId: 'cal' });
-    expect(fields).not.toHaveProperty('location');
-    expect(fields.start).toEqual(new Date(written.startAt));
+  // Laid over the request that made the event, a title change put an event the
+  // person had moved back where it started and cleared its place and alerts.
+  it('lays only what it names over the event as it is now', () => {
+    const event = {
+      title: 'Dentist', start: new Date(2026, 9, 7, 15), end: new Date(2026, 9, 7, 16), allDay: false,
+      location: '12 High St', notes: 'Bring the form', url: null, alertOffset: -60, alarms: [{ relativeOffset: -60 }],
+      availability: 'free' as const, calendarId: 'cal-home', recurring: false, editable: true,
+    };
+    const fields = eventFieldsForChange(event, { title: 'Dentist (moved)' });
+    expect(fields).toEqual({
+      title: 'Dentist (moved)', start: event.start, end: event.end, allDay: false,
+      location: '12 High St', availability: 'free', calendarId: 'cal-home',
+    });
+    // Cleared, not skipped, when the change says so.
+    expect(eventFieldsForChange(event, { location: null, notes: null })).toMatchObject({ location: '', notes: '' });
+  });
+
+  it('counts the changes asked for since, oldest first, and not the ones that failed', () => {
+    const at = (h: number) => new Date(2026, 9, 6, h).toISOString();
+    const change = (id: string, minute: number, over: Partial<CalendarRequest>) => request({
+      id, action: 'update', targetRequestId: 'r1', status: 'written', createdAt: new Date(2026, 9, 1, 9, minute).toISOString(), ...over,
+    });
+    const now = requestAsChanged(written, [
+      change('c3', 3, { changes: { title: 'Never happened' }, status: 'failed' }),
+      change('c2', 2, { changes: { startAt: at(14), endAt: at(15), allDay: false }, status: 'pending' }),
+      change('c1', 1, { changes: { title: 'Dentist (moved)', startAt: at(9), endAt: at(10), allDay: false } }),
+      change('cx', 4, { changes: { title: 'Another event' }, targetRequestId: 'r2' }),
+    ]);
+    expect(now).toMatchObject({ id: 'r1', title: 'Dentist (moved)', startAt: at(14), endAt: at(15) });
   });
 });
 

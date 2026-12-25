@@ -133,6 +133,18 @@ export function rewardForFood<T extends Pick<Reward, 'foodWords' | 'oneTime' | '
   return null;
 }
 
+/** `rewardForFood` over the foods one log wrote: the first of them that names a reward. */
+export function rewardForFoods<T extends Pick<Reward, 'foodWords' | 'oneTime' | 'taskId'>>(
+  rewards: readonly T[],
+  foodNames: readonly string[],
+): { reward: T; foodName: string } | null {
+  for (const foodName of foodNames) {
+    const reward = rewardForFood(rewards, foodName);
+    if (reward) return { reward, foodName };
+  }
+  return null;
+}
+
 /** What the ask after a log says: claim it, or why it can't be claimed now. */
 export type FoodClaimOffer =
   | { kind: 'claim'; left: number }

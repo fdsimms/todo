@@ -102,7 +102,7 @@ import { DEFAULT_NUDGE_CADENCE_DAYS, LOG_MEAL_SLOTS, MEAL_SLOTS, NUTRIENT_KEYS, 
 import { generateId } from '../utils/id';
 import { isSectionColor } from '../utils/sectionColor';
 import { derivedId, spawnSeed } from '../utils/syncIds';
-import { latestLiveTap, quotaTally, tallyMatches, type QuotaChange, type QuotaTally } from '../utils/quotaLedger';
+import { countMatches, latestLiveTap, quotaTally, tallyMatches, type QuotaChange, type QuotaTally } from '../utils/quotaLedger';
 import { tallyValue, type TallyChange } from '../utils/tallyLedger';
 import type { MedicationRefill } from '../utils/medicationSettings';
 import { cleanRack } from '../utils/dumbbellRack';
@@ -3769,6 +3769,9 @@ export function dbHasLocalChangesSince(since: string): boolean {
     if (name === 'settings') params.push(...synced);
   }
   params.push(since);
+  // And a row this device worked out that goes out under an old stamp (stampDerivedRow).
+  probes.push(`SELECT 1 FROM ${SYNC_RECEIVED_TABLE} WHERE source IS NULL AND received_at > ? AND received_at <= ${NOW_EXPR}`);
+  params.push(since);
   // Each arm is wrapped so its own LIMIT is legal inside the compound select.
   const sql = probes.map(p => `SELECT * FROM (${p} LIMIT 1)`).join(' UNION ALL ');
   const found = db.getFirstSync(`${sql} LIMIT 1`, params) !== null;
@@ -5167,16 +5170,18 @@ export function dbPruneRuleMarks(beforeDayKey: string): void {
 
 // ==== Daily-target change records (quota_changes, utils/quotaLedger.ts) ====
 
-/** A task's change records, as `quotaTally` reads them. */
-function quotaChangesOf(taskId: string): QuotaChange[] {
+/** A task's change records, as `quotaTally` reads them. The row that ended its day counts only while it is `closed`. */
+function quotaChangesOf(taskId: string, closed: boolean): QuotaChange[] {
+  const closeId = derivedId(spawnSeed.quotaClose(taskId));
   return db
     .getAllSync<{ id: string; kind: string; count: number; streak: number; tap_times: string | null; undoes: string | null; at: string }>(
       'SELECT id, kind, count, streak, tap_times, undoes, at FROM quota_changes WHERE task_id = ?',
       [taskId]
     )
+    .filter(r => closed || r.id !== closeId)
     .map(r => ({
       id: r.id,
-      kind: r.kind === 'set' || r.kind === 'undo' ? r.kind : 'tap',
+      kind: r.id === closeId ? 'close' : r.kind === 'set' || r.kind === 'undo' ? r.kind : 'tap',
       count: Number(r.count) || 0,
       streak: Number(r.streak) || 0,
       tapTimes: parseIdList(r.tap_times),
@@ -5187,11 +5192,15 @@ function quotaChangesOf(taskId: string): QuotaChange[] {
 
 /** What a task's change records add up to, or null when it has none to start from. */
 export function dbQuotaTally(taskId: string): QuotaTally | null {
-  return quotaTallyOf(taskId);
+  return quotaTallyOf(taskId, isStoredTaskCompleted(taskId));
 }
 
-function quotaTallyOf(taskId: string): QuotaTally | null {
-  return quotaTally(quotaChangesOf(taskId));
+function quotaTallyOf(taskId: string, closed: boolean): QuotaTally | null {
+  return quotaTally(quotaChangesOf(taskId, closed));
+}
+
+function isStoredTaskCompleted(taskId: string): boolean {
+  return db.getFirstSync<{ completed: number | null }>('SELECT completed FROM tasks WHERE id = ?', [taskId])?.completed === 1;
 }
 
 type QuotaColumns = Pick<Task, 'progressCount' | 'streakCount' | 'quotaTapTimes'>;
@@ -5226,11 +5235,116 @@ function insertQuotaSet(taskId: string, values: QuotaColumns, at: string, id: st
  * two phones starting the same task write one row.
  */
 function ensureQuotaBase(taskId: string): void {
-  const hasSet = db.getFirstSync(`SELECT 1 AS one FROM quota_changes WHERE task_id = ? AND kind = 'set'`, [taskId]);
-  if (hasSet) return;
   const stored = storedQuotaColumns(taskId);
-  if (!stored) return;
-  insertQuotaSet(taskId, stored, OLDEST_STAMP, derivedId(spawnSeed.quotaBase(taskId)));
+  if (stored) startQuotaFrom(taskId, stored);
+}
+
+function startQuotaFrom(taskId: string, values: QuotaColumns): void {
+  const hasSet = db.getFirstSync(
+    `SELECT 1 AS one FROM quota_changes WHERE task_id = ? AND kind = 'set' AND id <> ?`,
+    [taskId, derivedId(spawnSeed.quotaClose(taskId))]
+  );
+  if (!hasSet) insertQuotaSet(taskId, values, OLDEST_STAMP, derivedId(spawnSeed.quotaBase(taskId)));
+}
+
+// While true, a task closed by the writes under way is closed by the day ending (dbClosingDay).
+let closingDay = false;
+
+/**
+ * Runs the writes that end a target's day. A completion a person makes says
+ * what the count is; a day going by doesn't, and this device may not have
+ * heard of every tap yet: one that was offline overnight recorded its own old
+ * count as the latest word, and a target the phone had finished went back to
+ * 0 with its streak gone. So here a close records the streak it leaves and no
+ * count, dated by what this device knew (`close` in utils/quotaLedger.ts).
+ */
+export function dbClosingDay<T>(fn: () => T): T {
+  const was = closingDay;
+  closingDay = true;
+  try {
+    return fn();
+  } finally {
+    closingDay = was;
+  }
+}
+
+function writeQuotaClose(task: Task): void {
+  const id = derivedId(spawnSeed.quotaClose(task.id));
+  const last = db.getFirstSync<{ at: string | null }>(
+    'SELECT MAX(at) AS at FROM quota_changes WHERE task_id = ? AND id <> ?', [task.id, id]
+  )?.at ?? OLDEST_STAMP;
+  db.runSync(
+    `INSERT INTO quota_changes (id, task_id, kind, count, streak, tap_times, undoes, at)
+     VALUES (?, ?, 'set', ?, ?, ?, NULL, ?)
+     ON CONFLICT (id) DO UPDATE SET count = excluded.count, streak = excluded.streak, tap_times = excluded.tap_times, at = excluded.at`,
+    [id, task.id, task.progressCount, task.streakCount, task.quotaTapTimes?.length ? JSON.stringify(task.quotaTapTimes) : null, justAfter(last)]
+  );
+}
+
+/** One millisecond on: the first stamp that beats `stamp`, and the last that loses to anything written after it. */
+function justAfter(stamp: string): string {
+  return new Date(Date.parse(stamp) + 1).toISOString();
+}
+
+/**
+ * Writes the rows a target's day ending leaves (`planQuotaRollover`): the ones
+ * it closes, updated, and the new day's, inserted (the caller leaves out any
+ * already here).
+ *
+ * Each goes out stamped just after the row it was worked out from, not now.
+ * The merge keeps the later stamp (`remoteRowWins`), and this is only what the
+ * day looked like from here: stamped now, a device that was offline overnight
+ * beat the phone that had finished the target, and reset its streak. What a
+ * person did elsewhere since is later than what this device knew, so it wins,
+ * and a day it leaves open is closed again (`recloseQuotas`). An old stamp
+ * falls outside the next push's window, so each row is listed as received,
+ * from nowhere, for the push to pick up (`relayReceivedRows`).
+ */
+export function dbWriteQuotaRollover(closed: readonly Task[], spawned: readonly Task[]): void {
+  withTransaction(() => dbClosingDay(() => {
+    const stamps = new Map<string, string>();
+    for (const row of closed) {
+      const known = db.getFirstSync<{ updated_at: string | null }>('SELECT updated_at FROM tasks WHERE id = ?', [row.id])?.updated_at;
+      dbUpdateTask(row);
+      if (known) stamps.set(row.id, justAfter(known));
+    }
+    for (const row of spawned) {
+      dbInsertTask(row);
+      if (row.targetCount !== null) startQuotaFrom(row.id, row);
+      const from = stamps.get(row.parentId ?? row.previousOccurrenceId ?? '');
+      if (from) stamps.set(row.id, from);
+    }
+    for (const [id, stamp] of stamps) stampDerivedRow('tasks', id, stamp);
+    for (const row of spawned) {
+      const stamp = stamps.get(row.id);
+      if (stamp && row.targetCount !== null) stampDerivedRow('quota_changes', derivedId(spawnSeed.quotaBase(row.id)), stamp);
+    }
+  }));
+}
+
+/**
+ * Starts the day after `closed` from the streak `closed` ended with, when that
+ * day is already here: it synced in from a device that closed the one before
+ * without its last units. Its own taps stand. Returns whether anything changed.
+ */
+export function dbCarryQuotaStreak(closed: Task, nextId: string): boolean {
+  const baseId = derivedId(spawnSeed.quotaBase(nextId));
+  const base = db.getFirstSync<{ streak: number }>('SELECT streak FROM quota_changes WHERE id = ?', [baseId]);
+  if (!base || Number(base.streak) === closed.streakCount) return false;
+  withTransaction(() => {
+    db.runSync('UPDATE quota_changes SET streak = ? WHERE id = ?', [closed.streakCount, baseId]);
+    recomputeQuotaTallies([nextId]);
+  });
+  return true;
+}
+
+/** Puts a row's stamp at `stamp`, and has the next push to every transport send it though the stamp is old. */
+function stampDerivedRow(table: 'tasks' | 'quota_changes', id: string, stamp: string): void {
+  restoreStamp(table, 'id = ?', [id], stamp);
+  db.runSync(
+    `INSERT OR REPLACE INTO ${SYNC_RECEIVED_TABLE} (table_name, row_key, source, received_at) VALUES (?, ?, NULL, ${NOW_EXPR})`,
+    [table, id]
+  );
 }
 
 /**
@@ -5260,7 +5374,7 @@ export function dbLogQuotaTap(taskId: string, at: string, streak: number): strin
  */
 export function dbUndoQuotaTap(taskId: string, at: string, streak: number): string | null {
   ensureQuotaBase(taskId);
-  const tap = latestLiveTap(quotaChangesOf(taskId));
+  const tap = latestLiveTap(quotaChangesOf(taskId, isStoredTaskCompleted(taskId)));
   db.runSync(
     `INSERT OR IGNORE INTO quota_changes (id, task_id, kind, count, streak, tap_times, undoes, at)
      VALUES (?, ?, 'undo', -1, ?, NULL, ?, ?)`,
@@ -5277,7 +5391,8 @@ export function dbUndoQuotaTap(taskId: string, at: string, streak: number): stri
  * so a sync's recompute starts from it rather than putting the old count back.
  * Called by `dbInsertTask` and `dbUpdateTask` for every task with a target, and
  * a no-op when nothing changed or when the rows already add up to the new
- * values (a tap's own write, which `dbLogQuotaTap` recorded first).
+ * values (a tap's own write, which `dbLogQuotaTap` recorded first). A day that
+ * ended with its count as it stood records only the streak (`dbClosingDay`).
  */
 function noteQuotaWrite(task: Task, previous: QuotaColumns | null): void {
   if (task.targetCount === null) return;
@@ -5286,13 +5401,24 @@ function noteQuotaWrite(task: Task, previous: QuotaColumns | null): void {
     streakCount: previous.streakCount,
     tapTimes: [...(previous.quotaTapTimes ?? [])],
   })) return;
-  const tally = quotaTallyOf(task.id);
-  // A task that has never had a row and still holds nothing needs no start.
+  if (closingDay && task.completed && previous) startQuotaFrom(task.id, previous);
+  const tally = quotaTallyOf(task.id, task.completed);
+  // A task that has never had a row and still holds nothing needs no start,
+  // but for a streak it is carrying on. That one starts from the row every
+  // device derives, so one that started the same day from an older streak,
+  // offline, has it put right and keeps its own taps.
   if (!tally && !previous && task.progressCount === 0 && !(task.quotaTapTimes?.length)) {
     const any = db.getFirstSync('SELECT 1 AS one FROM quota_changes WHERE task_id = ?', [task.id]);
-    if (!any) return;
+    if (!any) {
+      if (task.streakCount !== 0) startQuotaFrom(task.id, task);
+      return;
+    }
   }
   if (tallyMatches(task, tally)) return;
+  if (closingDay && task.completed && countMatches(task, tally)) {
+    writeQuotaClose(task);
+    return;
+  }
   insertQuotaSet(task.id, task, new Date().toISOString());
 }
 
@@ -5322,21 +5448,33 @@ function restoreStamp(table: string, whereSql: string, whereValues: SQLite.SQLit
 function recomputeQuotaTallies(taskIds: Iterable<string>): string[] {
   const changed: string[] = [];
   for (const id of new Set(taskIds)) {
-    const tally = quotaTallyOf(id);
+    const row = db.getFirstSync<{
+      updated_at: string | null; target_count: number | null; completed: number | null; streak_date: string | null; previous_occurrence_id: string | null;
+    }>(
+      'SELECT updated_at, target_count, completed, streak_date, previous_occurrence_id FROM tasks WHERE id = ?',
+      [id]
+    );
+    const tally = quotaTallyOf(id, row?.completed === 1);
     if (!tally) continue;
     const stored = storedQuotaColumns(id);
     if (!stored || tallyMatches(stored, tally)) continue;
-    const row = db.getFirstSync<{ updated_at: string | null; target_count: number | null }>(
-      'SELECT updated_at, target_count FROM tasks WHERE id = ?',
-      [id]
-    );
     // A target taken off the task leaves its rows behind; they no longer count.
     if (row?.target_count === null || row?.target_count === undefined) continue;
     db.runSync(
       'UPDATE tasks SET progress_count = ?, streak_count = ?, quota_tap_times = ? WHERE id = ?',
       [tally.progressCount, tally.streakCount, tally.tapTimes.length ? JSON.stringify(tally.tapTimes) : null, id]
     );
-    restoreStamp('tasks', 'id = ?', [id], row?.updated_at ?? null);
+    // A streak given back needs the day it was last met, or the next finish starts it over at 1.
+    if (tally.streakCount > 0 && !row.streak_date && row.previous_occurrence_id) {
+      const before = db.getFirstSync<{ streak_date: string | null; prior_best_streak: number | null }>(
+        'SELECT streak_date, prior_best_streak FROM tasks WHERE id = ?', [row.previous_occurrence_id]
+      );
+      db.runSync(
+        'UPDATE tasks SET streak_date = ?, prior_best_streak = MAX(prior_best_streak, ?) WHERE id = ?',
+        [before?.streak_date ?? null, Number(before?.prior_best_streak) || 0, id]
+      );
+    }
+    restoreStamp('tasks', 'id = ?', [id], row.updated_at ?? null);
     changed.push(id);
   }
   return changed;
@@ -10312,8 +10450,8 @@ export function dbInsertCheckIn(c: CheckIn): void {
 
 export function dbUpdateCheckIn(c: CheckIn): void {
   db.runSync(
-    `UPDATE check_ins SET subject=?, about=?, due_at=?, day_key=?, answer=?, answered_at=? WHERE id=?`,
-    [c.subject, c.about, c.dueAt, c.dayKey, c.answer, c.answeredAt, c.id]
+    `UPDATE check_ins SET source_id=?, subject=?, about=?, due_at=?, day_key=?, answer=?, answered_at=? WHERE id=?`,
+    [c.sourceId, c.subject, c.about, c.dueAt, c.dayKey, c.answer, c.answeredAt, c.id]
   );
 }
 

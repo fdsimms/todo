@@ -43,7 +43,7 @@ import { experimentNoticeContent, experimentNoticeDayKey } from './experiments';
 import { onLogicalDay, taskDayStart } from './clockTime';
 import { quotaRunSpan, quotaDueTimesAfter } from './quotaSchedule';
 import { addDays } from 'date-fns/addDays';
-import { dayKeyOf, formatTimeOfDay, getCurrentDayStart, getDayStart } from './dateUtils';
+import { dayKeyOf, formatTimeOfDay, getCurrentDayStart, getDayStart, getEffectiveTaskDate, getTaskDayStart } from './dateUtils';
 import { focusMeetingHeadsUp } from './focusWindow';
 import { resolveActiveTrip } from './activeTrip';
 import type { Shop } from '../types';
@@ -1521,10 +1521,14 @@ function quotaNudgeInstants(
 
   const { activeHoursStart, activeHoursEnd, quietHoursStart, quietHoursEnd, dayResetTime } =
     useSettingsStore.getState();
-  // getDayStart(now, …) rather than getCurrentDayStart() so the day the run
-  // is anchored to follows the `now` being asked about — the same logical-day
-  // helper either way, just not pinned to the wall clock.
-  const dayStart = getDayStart(now, dayResetTime);
+  // The later of the day `now` is in and the row's own day. A finished target
+  // hands over to a row dated for its next day, and anchoring that one to today
+  // rang "one is due now" for the rest of a day already done, and all weekend
+  // for a Monday to Friday target.
+  const today = getDayStart(now, dayResetTime);
+  const date = getEffectiveTaskDate(task, dayResetTime);
+  const own = date ? getTaskDayStart(new Date(date), dayResetTime) : today;
+  const dayStart = own > today ? own : today;
   const window = windowBoundsFor(task, dayStart);
   const span = quotaRunSpan({
     windowStart: window.start,

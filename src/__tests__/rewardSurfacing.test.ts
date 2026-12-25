@@ -12,6 +12,7 @@ import {
   parseFoodWordsInput,
   quickClaimRewards,
   rewardForFood,
+  rewardForFoods,
   showTreatCard,
   treatCardRewards,
 } from '../utils/rewardSurfacing';
@@ -120,6 +121,14 @@ describe('foodWordMatches', () => {
 
   it('never matches an empty word', () => {
     expect(foodWordMatches('  ', 'Brownie')).toBe(false);
+  });
+});
+
+describe('rewardForFoods', () => {
+  it('asks about the first food of a meal that names a reward, not only the last', () => {
+    const treat = { foodWords: ['brownie'], oneTime: false, taskId: null };
+    expect(rewardForFoods([treat], ['Oatmeal', 'Brownie', 'Black coffee'])).toEqual({ reward: treat, foodName: 'Brownie' });
+    expect(rewardForFoods([treat], ['Black coffee'])).toBeNull();
   });
 });
 

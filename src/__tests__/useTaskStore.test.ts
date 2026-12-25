@@ -283,6 +283,14 @@ jest.mock('../db/database', () => ({
   dbMarkTaskSeen: jest.fn(),
   // As the real one does, a call made inside another joins it, and
   // `outermostTransaction` counts the ones that open a transaction of their own.
+  dbClosingDay: jest.fn((fn: () => unknown) => fn()),
+  dbCarryQuotaStreak: jest.fn().mockReturnValue(false),
+  // The rows it writes, through the two writes the suite watches.
+  dbWriteQuotaRollover: jest.fn((closed: Task[], spawned: Task[]) => {
+    const db = jest.requireMock('../db/database') as { dbUpdateTask: jest.Mock; dbInsertTask: jest.Mock };
+    closed.forEach(row => db.dbUpdateTask(row));
+    spawned.forEach(row => db.dbInsertTask(row));
+  }),
   ...(() => {
     let depth = 0;
     const outermostTransaction = jest.fn();
@@ -2232,6 +2240,18 @@ describe('completeTask', () => {
     expect(useTaskStore.getState().tasks[0].dueDate).toBe(due);
   });
 
+  it('takes a routine\'s reminder and relative deadline to the day it moves to', () => {
+    useTaskStore.setState({ tasks: [makeTask({
+      id: 'water', recurrenceType: 'weekly', recurrenceInterval: 1, dueDate: new Date(2025, 4, 20, 12).toISOString(),
+      reminderTime: new Date(2025, 4, 20, 21).toISOString(), deadlineOffsetDays: 1, deadline: new Date(2025, 4, 21, 12).toISOString(),
+    } as Partial<Task>)] });
+    useTaskStore.getState().redateRoutines(['water']);
+    const moved = useTaskStore.getState().tasks[0];
+    expect(new Date(moved.reminderTime!)).toEqual(new Date(2025, 5, 10, 21));
+    // A deadline one day before the task's own day.
+    expect(dayKeyOf(new Date(moved.deadline!))).toBe('2025-06-09');
+  });
+
   it('keeps a routine on the 31st when moving it onto a shorter month', () => {
     // Monthly from March 31; today is June 10, so the next one is June 30.
     useTaskStore.setState({ tasks: [makeTask({
@@ -2516,7 +2536,7 @@ describe('completeTask', () => {
     const next = useTaskStore.getState().tasks.find(t => t.id !== 'recurring');
     expect(next?.deadlineMonthDay).toBe(-1);
     expect(new Date(next!.dueDate!).toISOString()).toBe(new Date(2026, 1, 20, 12, 0, 0).toISOString()); // Feb 20
-    expect(new Date(next!.deadline!).toISOString()).toBe(new Date(2026, 1, 28, 0, 0, 0).toISOString()); // last day of Feb (2026 not leap)
+    expect(new Date(next!.deadline!).toISOString()).toBe(new Date(2026, 1, 28, 12, 0, 0).toISOString()); // last day of Feb (2026 not leap)
   });
 
   it('recomputes a relative reminder against the next occurrence\'s dueDate', () => {
@@ -16206,6 +16226,41 @@ describe('completeTask auto-completing a finished project', () => {
   });
 });
 
+describe('a reminder measured from the date, when a task is moved', () => {
+  const at = (day: number, hour: number) => new Date(2025, 5, day, hour).toISOString();
+  const dayBefore = (id: string) => makeTask({ id, dueDate: at(10, 12), reminderTime: at(9, 9), reminderOffsetDays: 1 });
+  const reminder = (id: string) => useTaskStore.getState().tasks.find(t => t.id === id)!.reminderTime;
+  beforeEach(() => {
+    jest.useFakeTimers();
+    jest.setSystemTime(new Date(2025, 5, 5, 9, 0, 0));
+    useTaskStore.setState({ tasks: [dayBefore('a'), dayBefore('b')] });
+    (scheduleTaskReminder as jest.Mock).mockClear();
+    (dbUpdateTask as jest.Mock).mockClear();
+  });
+  afterEach(() => jest.useRealTimers());
+
+  it('is rescheduled for the day before the new date', () => {
+    useTaskStore.getState().updateTask('a', { dueDate: at(20, 12) });
+    expect(reminder('a')).toBe(at(19, 9));
+    expect(scheduleTaskReminder).toHaveBeenCalledWith(expect.objectContaining({ id: 'a', reminderTime: at(19, 9) }));
+  });
+
+  it('is rescheduled for every task in a bulk defer, and put back by undo', () => {
+    useTaskStore.getState().bulkDefer(['a', 'b'], new Date(2025, 5, 14, 12));
+    expect([reminder('a'), reminder('b')]).toEqual([at(13, 9), at(13, 9)]);
+    expect(dbUpdateTask).toHaveBeenCalledWith(expect.objectContaining({ id: 'b', reminderTime: at(13, 9) }), expect.anything());
+    expect(scheduleTaskReminder).toHaveBeenCalledTimes(2);
+    useTaskStore.getState().undoLastAction();
+    expect([reminder('a'), reminder('b')]).toEqual([at(9, 9), at(9, 9)]);
+  });
+
+  it('is left alone, and not rescheduled, by an edit that moves nothing', () => {
+    useTaskStore.getState().updateTask('a', { priority: 2 });
+    expect(reminder('a')).toBe(at(9, 9));
+    expect(scheduleTaskReminder).not.toHaveBeenCalled();
+  });
+});
+
 describe('quota tasks', () => {
   const quota = (overrides: Partial<Task> = {}) =>
     makeTask({
@@ -17895,6 +17950,37 @@ describe('quota tasks', () => {
     });
   });
 
+  // A tap logged elsewhere can reopen a day this device had already closed and
+  // replaced. Left open, the habit showed twice.
+  describe('recloseQuotas', () => {
+    const yesterdays = (changes: Partial<Task> = {}) => quota({
+      recurrenceType: 'daily', targetCount: 2, progressCount: 1,
+      dueDate: new Date(2025, 5, 13, 12, 0, 0).toISOString(), ...changes,
+    });
+    const next = (from: Task) => quota({
+      id: derivedId(spawnSeed.occurrence(from.id)), previousOccurrenceId: from.id,
+      dueDate: new Date(2025, 5, 14, 12, 0, 0).toISOString(),
+    });
+    beforeEach(() => jest.setSystemTime(new Date(2025, 5, 14, 9, 0, 0)));
+
+    it('closes a day a sync reopened once its next one is there', () => {
+      const stale = yesterdays();
+      useTaskStore.setState({ tasks: [stale, next(stale)] });
+      useTaskStore.getState().recloseQuotas([stale.id]);
+      expect(useTaskStore.getState().tasks.filter(t => !t.completed).map(t => t.id)).toEqual([next(stale).id]);
+    });
+
+    it('leaves alone a day with no next one, one already closed, and one it was not asked about', () => {
+      const alone = yesterdays();
+      const closed = yesterdays({ id: 'closed', completed: true });
+      const other = yesterdays({ id: 'other' });
+      const before = [alone, closed, next(closed), other, next(other)];
+      useTaskStore.setState({ tasks: before });
+      useTaskStore.getState().recloseQuotas([alone.id, closed.id]);
+      expect(useTaskStore.getState().tasks).toBe(before);
+    });
+  });
+
   // The other device rolled over first and the person logged on the new day's
   // row there; this device, offline, rolls over the same stale row later.
   describe('rolloverQuotas: a successor already open elsewhere', () => {
@@ -19291,6 +19377,22 @@ describe('updateTask series fan-out', () => {
     expect(later.title).toBe('Walk the neighbour dog');
   });
 
+  it('brings the later dates\' nudges, deadline events and time blocks along', () => {
+    const sync = jest.requireMock('../utils/calendarSync') as { readTimeBlockEvent: jest.Mock };
+    const rows = useTaskStore.getState().addTaskSeries({ title: 'Dog', targetCount: 3, quotaReminders: true, deadlineOffsetDays: 1, deadlineOnCalendar: true }, [
+      new Date(2025, 8, 10, 12, 0, 0),
+      new Date(2025, 8, 15, 12, 0, 0),
+    ]);
+    useTaskStore.setState(s => ({ tasks: s.tasks.map(t => (t.id === rows[1].id ? { ...t, timeBlockEventId: 'block-2' } : t)) }));
+    [syncDeadlineEvent, scheduleQuotaNudges, sync.readTimeBlockEvent].forEach(f => (f as jest.Mock).mockClear());
+    useTaskStore.getState().updateTask(rows[0].id, { title: 'Walk the dog' });
+
+    const later = expect.objectContaining({ id: rows[1].id, title: 'Walk the dog' });
+    expect(syncDeadlineEvent).toHaveBeenCalledWith(later);
+    expect(scheduleQuotaNudges).toHaveBeenCalledWith(later);
+    expect(sync.readTimeBlockEvent).toHaveBeenCalledWith('block-2');
+  });
+
   it('leaves earlier dates alone — "this and later", not the whole set', () => {
     const rows = useTaskStore.getState().addTaskSeries({ title: 'Dog' }, [
       new Date(2025, 8, 10, 12, 0, 0),
@@ -19470,6 +19572,21 @@ describe('completeTask — series rollover', () => {
     expect(next.map(d => d.getMonth())).toEqual([9, 9]); // October
     expect(next.map(d => d.getDate())).toEqual([10, 15]);
     expect(live.every(t => t.seriesId === rows[0].seriesId)).toBe(true);
+  });
+
+  it("puts next month's deadlines on the calendar", () => {
+    const rows = useTaskStore.getState().addTaskSeries(
+      { title: 'Dog', deadlineOffsetDays: 1, deadlineOnCalendar: true },
+      [new Date(2025, 8, 10, 12, 0, 0), new Date(2025, 8, 15, 12, 0, 0)],
+      { monthDays: [10, 15], repeatMonths: 1 },
+    );
+    useTaskStore.getState().completeTask(rows[0].id);
+    (syncDeadlineEvent as jest.Mock).mockClear();
+    useTaskStore.getState().completeTask(rows[1].id);
+
+    const next = useTaskStore.getState().tasks.filter(t => !t.completed);
+    expect(next).toHaveLength(2);
+    next.forEach(t => expect(syncDeadlineEvent).toHaveBeenCalledWith(expect.objectContaining({ id: t.id, deadline: t.deadline })));
   });
 
   it('rolls over regardless of the order the dates are finished in', () => {
@@ -23068,6 +23185,29 @@ describe('negative habits', () => {
         seed(daily({ dueDate: new Date(2026, 0, 8, 9, 0, 0).toISOString() }));
         useTaskStore.getState().rolloverNegativeStreaks();
         expect(new Date(get().dueDate!)).toEqual(new Date(2026, 0, 10, 12, 0, 0));
+      });
+
+      // It rang once, on the first day, and never again.
+      it('takes its reminder along, and schedules it', () => {
+        jest.setSystemTime(new Date(2026, 0, 10, 9, 0, 0));
+        seed(daily({ dueDate: new Date(2026, 0, 9, 12).toISOString(), reminderTime: new Date(2026, 0, 9, 21).toISOString() }));
+        (scheduleTaskReminder as jest.Mock).mockClear();
+        useTaskStore.getState().rolloverNegativeStreaks();
+        expect(new Date(get().reminderTime!)).toEqual(new Date(2026, 0, 10, 21));
+        expect(scheduleTaskReminder).toHaveBeenCalledWith(expect.objectContaining({ id: 'smoke', reminderTime: get().reminderTime }));
+      });
+
+      // Thursdays, moved off Christmas and New Year: back on Thursday after.
+      it('keeps to its own weekday after a holiday moved it', () => {
+        seed(avoid({
+          recurrenceType: 'weekly', recurrenceInterval: 1, recurrenceDays: [4], recurrenceHolidays: 'move',
+          dueDate: new Date(2025, 11, 18, 12).toISOString(),
+        } as Partial<Task>));
+        for (const day of [new Date(2025, 11, 24, 9), new Date(2025, 11, 31, 9), new Date(2026, 0, 7, 9)]) {
+          jest.setSystemTime(day);
+          useTaskStore.getState().rolloverNegativeStreaks();
+        }
+        expect(new Date(get().dueDate!).getDay()).toBe(4);
       });
 
       it('leaves a date that is already today alone', () => {

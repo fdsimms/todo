@@ -30,7 +30,7 @@ import { eventTaskEventOf } from './eventTasks';
 import { addDays } from 'date-fns/addDays';
 import type { WidgetCalendar } from './widgetCalendar';
 import { watchQuestionFor, widgetTapNeedsAppReason, type WatchQuestion, type WidgetNeedsAppReason } from './widgetQuietTaps';
-import { formatDose, medicationStats, repeatDose } from './medicationLog';
+import { formatDose, medicationStats, repeatDose, type MedicationTallyPrefs } from './medicationLog';
 import { NUTRIENT_LABEL } from './foodNutrition';
 import {
   LIMIT_ROW_NAME,
@@ -368,8 +368,10 @@ export const MAX_WIDGET_MEDICATIONS = 6;
 export function buildWidgetMedications(
   logs: readonly MedicationLog[],
   archived: readonly string[],
+  // Required: "How it's taken" in here is what makes a medicine as-needed.
+  settings: MedicationTallyPrefs,
 ): WidgetMedication[] {
-  return medicationStats(logs)
+  return medicationStats(logs, [], settings)
     .filter(stat => stat.asNeeded && stat.lastTakenAt !== null && !archived.includes(stat.key))
     .slice(0, MAX_WIDGET_MEDICATIONS)
     .map(stat => ({
@@ -560,7 +562,7 @@ export interface SnapshotInput {
   /** The "what did you eat?" setting, which decides whether a tap needs the app. */
   mealLogPrompt: boolean;
   /** The medication log and its archived names, or null before it has loaded. */
-  medications?: { logs: readonly MedicationLog[]; archived: readonly string[] } | null;
+  medications?: { logs: readonly MedicationLog[]; archived: readonly string[]; settings: MedicationTallyPrefs } | null;
   /** Today's food log totals and the limits to read them against, or null before the log has loaded. */
   limits?: {
     totals: Partial<Record<NutrientKey, number>>;
@@ -664,7 +666,7 @@ export function buildWidgetSnapshot(input: SnapshotInput): WidgetSnapshot {
     kitchen: input.kitchen ? buildKitchen(input.kitchen) : [],
     upcomingEvents: input.events ? buildUpcomingEvents(input.events, input.now, input.dayEnd) : null,
     medications: input.medications
-      ? buildWidgetMedications(input.medications.logs, input.medications.archived)
+      ? buildWidgetMedications(input.medications.logs, input.medications.archived, input.medications.settings)
       : null,
     limits: input.limits
       ? buildWidgetLimits(input.limits.totals, input.limits.targets, input.limits.limits, input.limits.warnPercent)

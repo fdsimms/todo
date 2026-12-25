@@ -1459,6 +1459,24 @@ export function completeTask(
     spawned.push(`The last date of the series was completed, so the next set of ${result.rolledOver.length} was created.`);
   }
   if (result.loggedDose) spawned.push('A dose was recorded in the medication log.');
+  if (result.loggedMeal) {
+    spawned.push(`"${result.loggedMeal.name}" was logged in the food log${result.loggedMeal.foods > 1 ? ` (${result.loggedMeal.foods} foods)` : ''}.`);
+  }
+  if (result.unloggedMeal) {
+    spawned.push(`Its saved meal "${result.unloggedMeal.name}" was not logged, because one of its foods is an either/or. Ask which they had, then log it with log_saved_meal (id ${result.unloggedMeal.id}).`);
+  }
+  if (result.supplyOrder) {
+    const { title, ordered } = result.supplyOrder;
+    spawned.push(ordered !== null
+      ? `${ordered} are on order for "${title}". They count as in stock once the person says they arrived.`
+      : `No number was given, so nothing is on order for "${title}", and the app won't ask again until its supply changes.`);
+  }
+  if (result.caughtUpWith.length > 0) spawned.push(`It was added to the history of ${result.caughtUpWith.join(' and ')}.`);
+  if (result.awayDates) {
+    const { project, awayStart, awayEnd } = result.awayDates;
+    spawned.push(`The answer set the Leaving date of "${project}" to ${replica.dayKeyOf(awayStart)}${awayEnd ? `, and Coming back to ${replica.dayKeyOf(awayEnd)}` : ''}.`);
+  }
+  if (result.projectCompleted !== null) spawned.push(`That was the last task in "${result.projectCompleted}", so the project was marked complete.`);
   return {
     completed: serializeTasks(replica, [result.completed])[0],
     spawned,
@@ -1689,10 +1707,12 @@ export interface ReopenTaskResult {
 
 /** Reopen a completed task. The refusals (device state it cannot undo) come from the replica. */
 export function reopenTask(replica: Replica, id: string): ReopenTaskResult {
-  const { task, removed } = replica.reopenTask(id);
+  const { task, removed, foodRemoved, projectReopened } = replica.reopenTask(id);
   const tookBack: string[] = [];
   const top = removed.filter(r => !r.parentId);
   if (top.length > 0) tookBack.push(`Removed the ${top.length === 1 ? 'occurrence' : `${top.length} occurrences`} its completion created.`);
+  if (foodRemoved.length > 0) tookBack.push(`Removed the food its completion logged: ${foodRemoved.join(', ')}.`);
+  if (projectReopened !== null) tookBack.push(`Reopened the project "${projectReopened}", which its completion had finished.`);
   return { task: serializeTasks(replica, [task])[0], tookBack };
 }
 

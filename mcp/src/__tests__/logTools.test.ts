@@ -588,7 +588,9 @@ describe('moving, copying and saving food', () => {
     const out = moveFoodEntry(replica, logged.id!, '2030-03-09');
     expect(out).toMatchObject({ fromDay: '2030-03-10', moved: { day: '2030-03-09', label: 'Soup' } });
     expect(all().map(e => e.id)).toEqual([out.moved.id]);
-    expect(all()[0].healthWritePending).toBe(true);
+    // Still held back from Apple Health, as the app keeps it: moving it isn't the person's go-ahead.
+    expect(all()[0].healthHeldUntil).toBeTruthy();
+    expect(all()[0].healthWritePending).toBe(false);
 
     mockRaw.runSync(`UPDATE food_logs SET health_sample_ids = '["s1"]' WHERE id = ?`, [out.moved.id]);
     replica.refresh();

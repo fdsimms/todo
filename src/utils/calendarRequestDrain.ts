@@ -7,7 +7,7 @@ import {
   dbResolveCalendarRequest,
 } from '../db/database';
 import { useSettingsStore } from '../store/useSettingsStore';
-import { deleteEventDirect, getCalendarPermission, saveEventDirect, updateEventDirect } from './calendarSync';
+import { deleteEventDirect, getCalendarPermission, readEventForEdit, saveEventDirect, updateEventDirect } from './calendarSync';
 import { eventsWithExternalId, readExternalEventId, requestEventMatch } from './calendarEventLink';
 import { isDemoModeActive } from './demoState';
 import {
@@ -136,9 +136,15 @@ async function drainOnce(): Promise<void> {
     const eventId = requestEventMatch(await eventsWithExternalId(target!.eventExternalId!), calendarId);
     if (isDemoModeActive()) return;
     if (!eventId) { fail(CALENDAR_CHANGE_NO_EVENT_REASON); continue; }
-    const done = current.action === 'delete'
-      ? await deleteEventDirect(eventId)
-      : (await updateEventDirect(eventId, eventFieldsForChange(target!, current.changes!, calendarId))) !== null;
+    let done: boolean;
+    if (current.action === 'delete') {
+      done = await deleteEventDirect(eventId);
+    } else {
+      const event = await readEventForEdit(eventId);
+      if (isDemoModeActive()) return;
+      if (!event) { fail(CALENDAR_CHANGE_NO_EVENT_REASON); continue; }
+      done = (await updateEventDirect(eventId, eventFieldsForChange(event, current.changes!))) !== null;
+    }
     if (isDemoModeActive()) return;
     if (!done) { fail(CALENDAR_REQUEST_REFUSED_REASON); continue; }
     dbResolveCalendarRequest(current.id, {

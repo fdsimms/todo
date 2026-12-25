@@ -331,10 +331,11 @@ export async function createAllDayEvent(
  * the shape the save takes.
  *
  * **Why an update has to send them at all.** expo-calendar's save
- * (`initializeEvent` in its `CalendarModule.swift`) assigns `location`,
+ * (`initializeEvent` in its `CalendarModule.swift`) assigns `title`, `location`,
  * `notes`, `alarms`, `isAllDay` and `availability` on every save, not only
- * when the details carry them, and its `Event` record declares the first
- * three non-optional with defaults of "" and [] (`Records/CalendarRecords.swift`).
+ * when the details carry them, so an update naming only a place left the event
+ * with no title. Its `Event` record declares `location`, `notes` and `alarms`
+ * non-optional with defaults of "" and [] (`Records/CalendarRecords.swift`).
  * So an update naming only the title and the day reset a location, a note or
  * an alert the user had added to the event by hand in the Calendar app, every
  * time the app rewrote it. Everything else the save touches (the calendar, the
@@ -356,23 +357,26 @@ export async function createAllDayEvent(
  */
 export type CarriedEventFields = Pick<
   Partial<Event>,
-  'location' | 'notes' | 'alarms' | 'availability' | 'allDay'
+  'title' | 'location' | 'notes' | 'alarms' | 'availability' | 'allDay'
 >;
 
 export function carriedEventFields(existing: unknown): CarriedEventFields {
   if (!existing || typeof existing !== 'object') return {};
   const event = existing as Record<string, unknown>;
   const carried: CarriedEventFields = {};
+  if (typeof event.title === 'string') carried.title = event.title;
   if (typeof event.location === 'string') carried.location = event.location;
   if (typeof event.notes === 'string') carried.notes = event.notes;
-  if (Array.isArray(event.alarms)) {
-    carried.alarms = event.alarms.map(writableAlarm).filter((a): a is Alarm => a !== null);
-  }
+  if (Array.isArray(event.alarms)) carried.alarms = writableAlarms(event.alarms);
   if (typeof event.availability === 'string' && event.availability) {
     carried.availability = event.availability as Event['availability'];
   }
   if (typeof event.allDay === 'boolean') carried.allDay = event.allDay;
   return carried;
+}
+
+function writableAlarms(raw: readonly unknown[]): Alarm[] {
+  return raw.map(writableAlarm).filter((a): a is Alarm => a !== null);
 }
 
 function writableAlarm(raw: unknown): Alarm | null {
@@ -789,6 +793,8 @@ export interface EventForEdit {
   url: string | null;
   /** The first alert's offset, as EventKit stores it (minutes, negative before the start). Null for none. */
   alertOffset: number | null;
+  /** Every alert, as a save takes them. The card shows the first; `editedAlarms` keeps the rest. */
+  alarms: Alarm[];
   availability: 'busy' | 'free';
   calendarId: string | null;
   /** Whether the event repeats; an edit then applies to the occurrence opened. */
@@ -827,6 +833,7 @@ export async function readEventForEdit(eventId: string, occurrenceStart?: string
       notes: text(event.notes),
       url: text(event.url),
       alertOffset: offset,
+      alarms: Array.isArray(event.alarms) ? writableAlarms(event.alarms) : [],
       availability: event.availability === calendar().Availability.FREE ? 'free' : 'busy',
       calendarId,
       recurring: event.recurrenceRule != null,
@@ -846,9 +853,9 @@ function occurrenceOptions(occurrenceStart?: string | null): RecurringEventOptio
  * Saves the edit card's changes to an existing event, through `rewriteEvent`
  * so anything the card doesn't show (invitees, a repeat rule, a time zone,
  * every alert past the first) is sent back unchanged. The fields the card
- * does show are written as they stand: an emptied location or alert clears
- * it. Notes and the URL are written only when given, so the card can leave
- * them alone when nobody touched the field. Resolves the event's id (EventKit
+ * does show are written as they stand: an emptied location clears it. Alerts,
+ * notes and the URL are written only when given (`[]` clears the alerts), so a
+ * caller can leave them alone when nobody touched them. Resolves the event's id (EventKit
  * can hand back a new one for a moved occurrence), or null on any failure.
  */
 export async function updateEventDirect(
@@ -867,7 +874,7 @@ export async function updateEventDirect(
       endDate: fields.end,
       allDay: fields.allDay === true,
       location: fields.location ?? '',
-      alarms: fields.alarms ?? [],
+      ...(fields.alarms !== undefined ? { alarms: fields.alarms } : {}),
       availability: fields.availability === 'free' ? calendar().Availability.FREE : calendar().Availability.BUSY,
       ...(calendarId ? { calendarId } : {}),
       ...(fields.notes !== undefined ? { notes: fields.notes } : {}),

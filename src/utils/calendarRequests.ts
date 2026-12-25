@@ -1,5 +1,5 @@
 import type { CalendarRequest, CalendarRequestChanges } from '../types';
-import type { EventSaveFields } from './calendarSync';
+import type { EventForEdit, EventSaveFields } from './calendarSync';
 import { logicalDayStart } from './clockTime';
 
 /**
@@ -160,15 +160,34 @@ export function changeRequestProblem(change: CalendarRequest, target: CalendarRe
   return change.action === 'update' && !change.changes ? 'It named nothing to change.' : null;
 }
 
-/** The fields an update writes: the target request's own, with the change laid over them. */
-export function eventFieldsForChange(target: CalendarRequest, changes: CalendarRequestChanges, calendarId: string | null): EventSaveFields {
-  return eventFieldsForRequest({
-    ...target,
-    ...(changes.title !== undefined ? { title: changes.title } : {}),
-    ...(changes.startAt !== undefined ? { startAt: changes.startAt } : {}),
-    ...(changes.endAt !== undefined ? { endAt: changes.endAt } : {}),
-    ...(changes.allDay !== undefined ? { allDay: changes.allDay } : {}),
-    ...(changes.location !== undefined ? { location: changes.location } : {}),
-    ...(changes.notes !== undefined ? { notes: changes.notes } : {}),
-  }, calendarId);
+/**
+ * The fields an update writes: the event as it is on the calendar now, with
+ * only what the change names laid over it. Never the request that made the
+ * event, which is out of date once an earlier change or the person has moved
+ * it. Alerts and unnamed notes are left out, so the save keeps them.
+ */
+export function eventFieldsForChange(event: EventForEdit, changes: CalendarRequestChanges): EventSaveFields {
+  return {
+    title: changes.title ?? event.title,
+    start: changes.startAt !== undefined ? new Date(changes.startAt) : event.start,
+    end: changes.endAt !== undefined ? new Date(changes.endAt) : event.end,
+    allDay: changes.allDay ?? event.allDay,
+    location: (changes.location !== undefined ? changes.location : event.location) ?? '',
+    ...(changes.notes !== undefined ? { notes: changes.notes ?? '' } : {}),
+    availability: event.availability,
+    calendarId: event.calendarId,
+  };
+}
+
+/**
+ * What a created event's title and times come to once the changes asked for
+ * since are counted, oldest first: what the next change starts from when it
+ * names only a new start. A change that failed, or is only proposed, moved
+ * nothing.
+ */
+export function requestAsChanged(target: CalendarRequest, all: readonly CalendarRequest[]): CalendarRequest {
+  return all
+    .filter(r => r.targetRequestId === target.id && r.action === 'update' && (r.status === 'written' || r.status === 'pending'))
+    .sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1))
+    .reduce((now, r) => ({ ...now, ...r.changes }), target);
 }

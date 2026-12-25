@@ -144,7 +144,7 @@ interface RewardStore {
   /** Writes back entries `takeBackTask` returned, for the undo of an action that took them. */
   restoreEntries: (entries: readonly CoinEntry[]) => void;
   /** Undoing a slip: drop the newest slip entry for the task. */
-  takeBackSlip: (taskId: string) => void;
+  takeBackSlip: (taskId: string, dayStart: Date) => void;
   /**
    * A slip on a habit a reward guards cost `amount` (the reward's price, down
    * to the balance). Keyed by `guardChargeSeed`, so its undo can name it.
@@ -438,8 +438,8 @@ export const useRewardStore = create<RewardStore>((set, get) => {
       entries.forEach(write);
     },
 
-    takeBackSlip(taskId) {
-      const entry = latestLossFor(get().entries, taskId);
+    takeBackSlip(taskId, dayStart) {
+      const entry = latestLossFor(get().entries, taskId, dayStart);
       if (entry) remove([entry.id]);
     },
 
