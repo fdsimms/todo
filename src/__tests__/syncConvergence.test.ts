@@ -54,6 +54,7 @@ jest.mock('expo-sqlite', () => ({
 import type { SyncLocal, SyncTransport } from '../utils/syncEngine';
 import { joinAfterErasing, runSync } from '../utils/syncEngine';
 import { HEALTH_SYNC_TABLES, JOURNAL_SYNC_TABLES } from '../db/syncTracking';
+import { derivedId, spawnSeed } from '../utils/syncIds';
 
 type DatabaseModule = typeof import('../db/database');
 
@@ -902,6 +903,171 @@ describe('a device back after days away', () => {
     await settle(cloud, phone, laptop);
 
     expect(openIds(phone)).toEqual(['x', 'x2']);
+  });
+});
+
+/**
+ * A tablet offline overnight ends yesterday from its own old copy, while the
+ * phone did things to it the tablet hasn't heard of. What a person did wins,
+ * and the tablet's guess at the day fills in only what nobody touched.
+ */
+describe('a target whose day is ended by a device that was offline', () => {
+  // Loaded here and not at the top: they open the settings store's own database.
+  /* eslint-disable @typescript-eslint/no-require-imports */
+  const { dayKeyOf } = require('../utils/dateUtils') as typeof import('../utils/dateUtils');
+  const { planQuotaRollover } = require('../utils/quotaRollover') as typeof import('../utils/quotaRollover');
+  const { buildCompletion } = require('../utils/taskCompletion') as typeof import('../utils/taskCompletion');
+  /* eslint-enable @typescript-eslint/no-require-imports */
+
+  const at = (days: number, hour: number): Date => {
+    const d = new Date();
+    d.setDate(d.getDate() + days);
+    d.setHours(hour, 0, 0, 0);
+    return d;
+  };
+  const nextId = derivedId(spawnSeed.occurrence('w'));
+
+  const row = (d: Device, id: string) => d.db.dbGetAllTasks().find(t => t.id === id)!;
+
+  /** What the store's `applyQuotaPlan` writes. */
+  function endDay(d: Device): void {
+    later();
+    const tasks = d.db.dbGetAllTasks();
+    const { closed, spawned } = planQuotaRollover(tasks);
+    d.db.dbWriteQuotaRollover(closed, spawned.filter(s => !tasks.some(t => t.id === s.id)));
+    for (const c of closed) d.db.dbCarryQuotaStreak(c, derivedId(spawnSeed.occurrence(c.id)));
+  }
+
+  /** The last tap of the day meets the target, as `completeTask` writes it. */
+  function finish(d: Device, when: Date): void {
+    later();
+    const task = row(d, 'w');
+    const { completed, nextTask } = buildCompletion(
+      { ...task, progressCount: task.targetCount! - 1 }, { completedAt: when.toISOString() },
+      { dayResetTime: '00:00', vacationMode: false, now: when, allTasks: [task], subtasks: [] },
+    )!;
+    d.db.dbTransaction(() => { d.db.dbUpdateTask(completed, task); d.db.dbInsertTask(nextTask!); });
+  }
+
+  async function pair(extra: Record<string, unknown> = {}) {
+    const cloud = fakeICloud();
+    const phone = newDevice('phone');
+    const tablet = newDevice('tablet');
+    addTask(phone, 'w', 'Drink water', {
+      target_count: 3, due_date: at(-1, 12).toISOString(), recurrence_type: 'daily', recurrence_interval: 1,
+      streak_count: 5, streak_date: at(-2, 0).toISOString(), prior_best_streak: 5, ...extra,
+    });
+    await settle(cloud, phone, tablet);
+    return { cloud, phone, tablet };
+  }
+
+  const summary = (d: Device, id: string) => {
+    const { completed, progressCount, streakCount, streakDate } = row(d, id);
+    return { completed, progressCount, streakCount, streakDate: streakDate && dayKeyOf(new Date(streakDate)) };
+  };
+
+  it('leaves one the phone finished as it was finished', async () => {
+    const { cloud, phone, tablet } = await pair();
+    tap(phone, 'w');
+    tap(phone, 'w');
+    finish(phone, at(-1, 20));
+    await sync(cloud, phone);
+    endDay(tablet);
+    expect(summary(tablet, 'w')).toMatchObject({ completed: true, progressCount: 0, streakCount: 0 });
+    await settle(cloud, tablet, phone);
+
+    for (const d of [phone, tablet]) {
+      expect(summary(d, 'w')).toEqual({ completed: true, progressCount: 3, streakCount: 6, streakDate: dayKeyOf(at(-1, 0)) });
+      expect(row(d, 'w').completedAt).toBe(at(-1, 20).toISOString());
+      expect(summary(d, nextId)).toEqual({ completed: false, progressCount: 0, streakCount: 6, streakDate: dayKeyOf(at(-1, 0)) });
+    }
+  });
+
+  it("keeps the new day's taps made on the offline device, on the streak the phone kept", async () => {
+    const { cloud, phone, tablet } = await pair();
+    finish(phone, at(-1, 20));
+    await sync(cloud, phone);
+    endDay(tablet);
+    tap(tablet, nextId);
+    expect(summary(tablet, nextId)).toMatchObject({ progressCount: 1, streakCount: 0 });
+    await settle(cloud, tablet, phone);
+
+    for (const d of [phone, tablet]) {
+      expect(summary(d, nextId)).toEqual({ completed: false, progressCount: 1, streakCount: 6, streakDate: dayKeyOf(at(-1, 0)) });
+      expect(row(d, nextId).priorBestStreak).toBe(row(d, 'w').priorBestStreak);
+    }
+  });
+
+  it('counts the taps on one left short, once the day is closed again', async () => {
+    const { cloud, phone, tablet } = await pair();
+    tap(phone, 'w');
+    tap(phone, 'w');
+    await sync(cloud, phone);
+    endDay(tablet);
+    await settle(cloud, tablet, phone);
+    endDay(tablet);
+    endDay(phone);
+    await settle(cloud, tablet, phone);
+
+    for (const d of [phone, tablet]) {
+      expect(summary(d, 'w')).toEqual({ completed: true, progressCount: 2, streakCount: 0, streakDate: null });
+      expect(row(d, 'w').previousStreakCount).toBe(5);
+      expect(d.db.dbGetAllTasks()).toHaveLength(2);
+    }
+  });
+
+  it('adds the units it had not heard of to a total that carries on', async () => {
+    const { cloud, phone, tablet } = await pair({ streak_counts_units: 1, quota_period: 'week', due_date: at(-7, 12).toISOString() });
+    const unit = (d: Device): void => {
+      later();
+      const task = row(d, 'w');
+      const now = new Date().toISOString();
+      d.db.dbTransaction(() => {
+        d.db.dbLogQuotaTap('w', now, 1);
+        d.db.dbUpdateTask({ ...task, progressCount: task.progressCount + 1, streakCount: task.streakCount + 1, quotaTapTimes: [...(task.quotaTapTimes ?? []), now] }, task);
+      });
+    };
+    unit(phone);
+    unit(phone);
+    await sync(cloud, phone);
+    endDay(tablet);
+    await settle(cloud, tablet, phone);
+    endDay(tablet);
+    endDay(phone);
+    await settle(cloud, tablet, phone);
+
+    for (const d of [phone, tablet]) {
+      expect(summary(d, 'w')).toMatchObject({ completed: true, progressCount: 2, streakCount: 7 });
+      expect(summary(d, nextId)).toMatchObject({ completed: false, progressCount: 0, streakCount: 7 });
+    }
+  });
+
+  it("still ends the day on a device that didn't, when nothing else happened", async () => {
+    const { cloud, phone, tablet } = await pair();
+    const since = new Date().toISOString();
+    expect(tablet.db.dbHasLocalChangesSince(since)).toBe(false);
+    endDay(tablet);
+    expect(tablet.db.dbHasLocalChangesSince(since)).toBe(true);
+    await settle(cloud, tablet, phone);
+
+    for (const d of [phone, tablet]) {
+      expect(summary(d, 'w')).toMatchObject({ completed: true, progressCount: 0, streakCount: 0 });
+      expect(summary(d, nextId)).toMatchObject({ completed: false, progressCount: 0, streakCount: 0 });
+    }
+  });
+
+  it('keeps every tap when a sweep ends a day that counts past its target', async () => {
+    const { cloud, phone, tablet } = await pair({ allow_overshoot: 1 });
+    for (let i = 0; i < 5; i++) tap(phone, 'w');
+    await sync(cloud, phone);
+    for (const d of [phone, tablet]) {
+      later();
+      const task = row(d, 'w');
+      d.db.dbClosingDay(() => d.db.dbUpdateTask({ ...task, completed: true, completedAt: at(-1, 23).toISOString(), streakCount: 6 }, task));
+    }
+    await settle(cloud, phone, tablet);
+
+    for (const d of [phone, tablet]) expect(summary(d, 'w')).toMatchObject({ completed: true, progressCount: 5, streakCount: 6 });
   });
 });
 

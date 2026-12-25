@@ -38,7 +38,11 @@ import {
   dbRemoveTagFromAllTasks,
   dbMarkTaskSeen,
   dbTransaction,
+  dbCarryQuotaStreak,
+  dbClosingDay,
   dbLogQuotaTap,
+  dbWriteQuotaRollover,
+  dbQuotaTally,
   dbUndoQuotaTap,
   dbGetMealPlanEntries,
   dbGetMealSkipsSince,
@@ -588,7 +592,8 @@ import {
 import { leavePrepLine, openLeavePrep } from '../utils/leavePrep';
 import { describeDisruptions, disruptionHeadlines, journeyDisruptions } from '../utils/transitAlerts';
 import { carryClockTime, dateToHHMM, onLogicalDay } from '../utils/clockTime';
-import { deadlineOnto, reminderOnto as reminderOntoDay, skipPatch, uncheckedForSkip } from '../utils/taskSkip';
+import { deadlineOnto, movedWithTask, reminderOnto as reminderOntoDay } from '../utils/datedWithTask';
+import { skipPatch, uncheckedForSkip } from '../utils/taskSkip';
 import { datesAnchorStep, datesReconcile } from '../utils/taskDates';
 import { duplicateRows } from '../utils/taskDuplicate';
 import { useTransitStore } from './useTransitStore';
@@ -774,17 +779,24 @@ function applyQuotaPlan({ closed, spawned: planned, scaled = [] }: QuotaRollover
   // A held successor's subtasks came with it, so none are added to it here.
   const spawned = planned.filter(row => !held.has(row.id) && !(row.parentId && held.has(row.parentId)));
   const kept = new Set(planned.filter(row => held.has(row.id)).map(row => row.id));
+  // Except its streak, when the day closed here ends on another one than the
+  // day that successor was started from.
+  const carried = new Map<string, Task>();
   dbTransaction(() => {
-    closed.forEach(row => dbUpdateTask(row));
-    spawned.forEach(row => dbInsertTask(row));
+    dbWriteQuotaRollover(closed, spawned);
     scaled.filter(row => !kept.has(row.id)).forEach(row => dbUpdateTask(row));
+    for (const row of closed) {
+      const next = taskById(useTaskStore.getState().tasks, derivedId(spawnSeed.occurrence(row.id)));
+      if (!next || next.completed || !dbCarryQuotaStreak(row, next.id)) continue;
+      carried.set(next.id, { ...next, streakCount: dbQuotaTally(next.id)?.streakCount ?? next.streakCount });
+    }
   });
   spawned.forEach(scheduleTaskReminder);
   // The day's nudges belong to the row that just closed; the new day's come
   // from its successor.
   closed.forEach(t => { if (t.quotaReminders) cancelQuotaNudges(t.id); });
   spawned.forEach(t => { scheduleQuotaNudges(t); });
-  const rewritten = new Map([...closed, ...scaled.filter(row => !kept.has(row.id))].map(t => [t.id, t]));
+  const rewritten = new Map([...carried.values(), ...closed, ...scaled.filter(row => !kept.has(row.id))].map(t => [t.id, t]));
   useTaskStore.setState(s => ({
     tasks: withSpawnedTasks(s.tasks.map(t => rewritten.get(t.id) ?? t), spawned),
   }));
@@ -824,7 +836,7 @@ function chargePenaltyShield(until: Date, reason: string): void {
  * end of the block, and a credit that shortens the block without ending it has
  * not changed whose block it is.
  */
-/** `reminderOnto` (taskSkip.ts) against the logical day the app keeps. */
+/** `reminderOnto` (datedWithTask.ts) against the logical day the app keeps. */
 function reminderOnto(effective: Task, due: Date, overrides: Partial<Task> = {}): Pick<Task, 'reminderTime' | 'reminderUtcOffsetMinutes'> {
   return reminderOntoDay(effective, due, useSettingsStore.getState().dayResetTime, overrides);
 }
@@ -2580,6 +2592,8 @@ interface TaskStore extends UndoHistoryActions {
   holdQuotaOnToday: (id: string) => void;
   releaseQuotaHold: (id: string) => void;
   rolloverQuotas: () => void;
+  /** Closes the days a sync left open beside the day after them: see its doc comment. */
+  recloseQuotas: (ids: readonly string[]) => void;
   /** What a vacation ending owes weekly targets: see its doc comment in the implementation. */
   prorateQuotasForVacationEnd: (startedAt: string | null) => void;
   /** Opt-in counterpart to rolloverQuotas for allowOvershoot tasks — see its doc comment. */
@@ -4680,6 +4694,8 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
       dbUpdateTask(updated, t);
       if (
         'reminderTime' in updates ||
+        // Moved along with the date (movedWithTask).
+        updated.reminderTime !== t.reminderTime ||
         'reminderKind' in updates ||
         'alarmSound' in updates ||
         'alarmSoundPool' in updates ||
@@ -4728,6 +4744,7 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
       }
       if (
         'deadline' in updates ||
+        updated.deadline !== t.deadline ||
         'deadlineOffsetDays' in updates ||
         'deadlineMonthDay' in updates ||
         'deadlineTime' in updates ||
@@ -6450,6 +6467,19 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
     applyQuotaPlan(planQuotaRollover(get().tasks));
   },
 
+  // A day closed here before another device's taps on it had arrived, or closed
+  // there and still open here, comes out of the sync open (dbWriteQuotaRollover),
+  // beside the day after it. Closed again now, with every tap counted, rather
+  // than left on Today until the app next comes to the front.
+  recloseQuotas(ids) {
+    const { tasks } = get();
+    const reopened = ids.flatMap(id => {
+      const task = taskById(tasks, id);
+      return task && !task.completed && taskById(tasks, derivedId(spawnSeed.occurrence(id))) ? [task] : [];
+    });
+    if (reopened.length > 0) applyQuotaPlan(planQuotaRollover(reopened));
+  },
+
   // What a vacation ending owes weekly targets (see planVacationEndQuotas):
   // weeks left behind closed and replaced, the rest scaled to the days that
   // weren't vacation. Run before vacation mode is switched off, as
@@ -6595,11 +6625,11 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
     stale.forEach(t => {
       const ownDayStart = getTaskDayStart(new Date(t.dueDate!), dayResetTime);
       const ownPeriodStart = periodStartOf(new Date(t.dueDate!), t.quotaPeriod);
-      get().completeTask(t.id, {
+      dbClosingDay(() => get().completeTask(t.id, {
         swept: true,
         neutral: !isCategoryScheduledDay(t.category, ownDayStart),
         completedAt: new Date(+addDays(ownPeriodStart, t.quotaPeriod === 'week' ? 7 : 1) - 1).toISOString(),
-      });
+      }));
     });
   },
 
@@ -6670,11 +6700,11 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
     // today and its successor landed on tomorrow, so today had no run.
     finished.forEach(t => {
       const day = runDayOf(t);
-      get().completeTask(t.id, {
+      dbClosingDay(() => get().completeTask(t.id, {
         swept: true,
         neutral: !isCategoryScheduledDay(t.category, day),
         ...(day < todayStart ? { completedAt: new Date(+addDays(day, 1) - 1).toISOString() } : {}),
-      });
+      }));
     });
   },
 
@@ -12947,6 +12977,11 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
       })
       .map(t => t.id);
     dbBulkSetDefer(ids, deferUntil);
+    // What a task's own defer takes with it (mergeTaskUpdate), for the few
+    // tasks with a reminder measured from their date.
+    const follows = new Map(snapshots.map(t => [t.id, movedWithTask(t, { ...t, deferUntil }, dayResetTime)]));
+    const reminded = snapshots.filter(t => follows.get(t.id)!.reminderTime);
+    dbTransaction(() => reminded.forEach(t => dbUpdateTask({ ...t, deferUntil, ...follows.get(t.id) }, { ...t, deferUntil })));
     if (unpinIds.length > 0) dbBulkSetPinned(unpinIds, false);
     if (counts.size > 0) {
       dbBatchUpdatePostponeCounts([...counts].map(([id, moved]) => ({ id, ...moved })));
@@ -12954,10 +12989,15 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
     set(s => ({
       tasks: patchTasks(s.tasks, ids, t => ({
         deferUntil,
+        ...follows.get(t.id),
         ...(unpinIds.includes(t.id) ? { pinned: false } : {}),
         ...(counts.get(t.id) ?? {}),
       })),
     }));
+    reminded.forEach(({ id }) => {
+      cancelTaskReminder(id);
+      scheduleTaskReminder(taskById(get().tasks, id)!);
+    });
     get().markTasksSeen(staleNew);
     if (snapshots.length > 0) {
       get().setLastAction({

@@ -294,3 +294,48 @@ describe('a window bound that follows the sun', () => {
     expect(make({ windowStart: '09:00' }).windowStartSun).toBeNull();
   });
 });
+
+// "1 day before, 9 AM" is stored as the instant it comes to, so a move that
+// left it alone rang the day before the old date.
+describe('what moves with a task', () => {
+  const at = (day: number, hour: number) => new Date(2026, 2, day, hour).toISOString();
+  const when = (iso: string | null) => { const d = new Date(iso!); return [d.getMonth(), d.getDate(), d.getHours()]; };
+  const dayBefore = () => make({ dueDate: at(10, 12), reminderTime: at(9, 9), reminderOffsetDays: 1 });
+
+  it('takes a "1 day before" reminder to the day before the new date', () => {
+    expect(when(mergeTaskUpdate(dayBefore(), { dueDate: at(20, 12) }, ctx).reminderTime)).toEqual([2, 19, 9]);
+  });
+
+  it('takes it along with a snooze, and back when the snooze is taken off', () => {
+    const snoozed = mergeTaskUpdate(dayBefore(), { deferUntil: at(14, 12) }, ctx);
+    expect(when(snoozed.reminderTime)).toEqual([2, 13, 9]);
+    expect(when(mergeTaskUpdate(snoozed, { deferUntil: null }, ctx).reminderTime)).toEqual([2, 9, 9]);
+  });
+
+  it('moves it on a save that names every field, as the editor does', () => {
+    const task = dayBefore();
+    expect(when(mergeTaskUpdate(task, { ...task, dueDate: at(20, 12) }, ctx).reminderTime)).toEqual([2, 19, 9]);
+  });
+
+  it('keeps a reminder set in the same edit, and puts back the one an undo recorded', () => {
+    const task = dayBefore();
+    expect(mergeTaskUpdate(task, { dueDate: at(20, 12), reminderTime: at(18, 8) }, ctx).reminderTime).toBe(at(18, 8));
+    const moved = mergeTaskUpdate(task, { dueDate: at(20, 12) }, ctx);
+    expect(mergeTaskUpdate(moved, { ...task }, ctx).reminderTime).toBe(task.reminderTime);
+  });
+
+  it('leaves a reminder on a day of its own, one with no date to measure from, and a time change within the day', () => {
+    const own = make({ dueDate: at(10, 12), reminderTime: at(9, 9) });
+    expect(mergeTaskUpdate(own, { dueDate: at(20, 12) }, ctx).reminderTime).toBe(at(9, 9));
+    expect(mergeTaskUpdate(dayBefore(), { dueDate: null }, ctx).reminderTime).toBe(at(9, 9));
+    expect(mergeTaskUpdate(dayBefore(), { dueDate: at(10, 18) }, ctx).reminderTime).toBe(at(9, 9));
+  });
+
+  it('moves a relative deadline with the date but not with a snooze, and a fixed one with neither', () => {
+    const task = { ...make({ dueDate: at(10, 12) }), deadline: at(8, 12), deadlineOffsetDays: 2 };
+    expect(when(mergeTaskUpdate(task, { dueDate: at(20, 12) }, ctx).deadline).slice(0, 2)).toEqual([2, 18]);
+    expect(mergeTaskUpdate(task, { deferUntil: at(14, 12) }, ctx).deadline).toBe(at(8, 12));
+    const fixed = make({ dueDate: at(10, 12), deadline: at(12, 12) });
+    expect(mergeTaskUpdate(fixed, { dueDate: at(20, 12) }, ctx).deadline).toBe(fixed.deadline);
+  });
+});

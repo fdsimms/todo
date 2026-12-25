@@ -283,6 +283,14 @@ jest.mock('../db/database', () => ({
   dbMarkTaskSeen: jest.fn(),
   // As the real one does, a call made inside another joins it, and
   // `outermostTransaction` counts the ones that open a transaction of their own.
+  dbClosingDay: jest.fn((fn: () => unknown) => fn()),
+  dbCarryQuotaStreak: jest.fn().mockReturnValue(false),
+  // The rows it writes, through the two writes the suite watches.
+  dbWriteQuotaRollover: jest.fn((closed: Task[], spawned: Task[]) => {
+    const db = jest.requireMock('../db/database') as { dbUpdateTask: jest.Mock; dbInsertTask: jest.Mock };
+    closed.forEach(row => db.dbUpdateTask(row));
+    spawned.forEach(row => db.dbInsertTask(row));
+  }),
   ...(() => {
     let depth = 0;
     const outermostTransaction = jest.fn();
@@ -16218,6 +16226,41 @@ describe('completeTask auto-completing a finished project', () => {
   });
 });
 
+describe('a reminder measured from the date, when a task is moved', () => {
+  const at = (day: number, hour: number) => new Date(2025, 5, day, hour).toISOString();
+  const dayBefore = (id: string) => makeTask({ id, dueDate: at(10, 12), reminderTime: at(9, 9), reminderOffsetDays: 1 });
+  const reminder = (id: string) => useTaskStore.getState().tasks.find(t => t.id === id)!.reminderTime;
+  beforeEach(() => {
+    jest.useFakeTimers();
+    jest.setSystemTime(new Date(2025, 5, 5, 9, 0, 0));
+    useTaskStore.setState({ tasks: [dayBefore('a'), dayBefore('b')] });
+    (scheduleTaskReminder as jest.Mock).mockClear();
+    (dbUpdateTask as jest.Mock).mockClear();
+  });
+  afterEach(() => jest.useRealTimers());
+
+  it('is rescheduled for the day before the new date', () => {
+    useTaskStore.getState().updateTask('a', { dueDate: at(20, 12) });
+    expect(reminder('a')).toBe(at(19, 9));
+    expect(scheduleTaskReminder).toHaveBeenCalledWith(expect.objectContaining({ id: 'a', reminderTime: at(19, 9) }));
+  });
+
+  it('is rescheduled for every task in a bulk defer, and put back by undo', () => {
+    useTaskStore.getState().bulkDefer(['a', 'b'], new Date(2025, 5, 14, 12));
+    expect([reminder('a'), reminder('b')]).toEqual([at(13, 9), at(13, 9)]);
+    expect(dbUpdateTask).toHaveBeenCalledWith(expect.objectContaining({ id: 'b', reminderTime: at(13, 9) }), expect.anything());
+    expect(scheduleTaskReminder).toHaveBeenCalledTimes(2);
+    useTaskStore.getState().undoLastAction();
+    expect([reminder('a'), reminder('b')]).toEqual([at(9, 9), at(9, 9)]);
+  });
+
+  it('is left alone, and not rescheduled, by an edit that moves nothing', () => {
+    useTaskStore.getState().updateTask('a', { priority: 2 });
+    expect(reminder('a')).toBe(at(9, 9));
+    expect(scheduleTaskReminder).not.toHaveBeenCalled();
+  });
+});
+
 describe('quota tasks', () => {
   const quota = (overrides: Partial<Task> = {}) =>
     makeTask({
@@ -17904,6 +17947,37 @@ describe('quota tasks', () => {
       expect(tasks.find(t => t.id === stale.id)!.completed).toBe(true);
       expect(tasks.find(t => t.id === successorId)!.completed).toBe(true);
       expect(tasks.filter(t => !t.completed)).toHaveLength(0);
+    });
+  });
+
+  // A tap logged elsewhere can reopen a day this device had already closed and
+  // replaced. Left open, the habit showed twice.
+  describe('recloseQuotas', () => {
+    const yesterdays = (changes: Partial<Task> = {}) => quota({
+      recurrenceType: 'daily', targetCount: 2, progressCount: 1,
+      dueDate: new Date(2025, 5, 13, 12, 0, 0).toISOString(), ...changes,
+    });
+    const next = (from: Task) => quota({
+      id: derivedId(spawnSeed.occurrence(from.id)), previousOccurrenceId: from.id,
+      dueDate: new Date(2025, 5, 14, 12, 0, 0).toISOString(),
+    });
+    beforeEach(() => jest.setSystemTime(new Date(2025, 5, 14, 9, 0, 0)));
+
+    it('closes a day a sync reopened once its next one is there', () => {
+      const stale = yesterdays();
+      useTaskStore.setState({ tasks: [stale, next(stale)] });
+      useTaskStore.getState().recloseQuotas([stale.id]);
+      expect(useTaskStore.getState().tasks.filter(t => !t.completed).map(t => t.id)).toEqual([next(stale).id]);
+    });
+
+    it('leaves alone a day with no next one, one already closed, and one it was not asked about', () => {
+      const alone = yesterdays();
+      const closed = yesterdays({ id: 'closed', completed: true });
+      const other = yesterdays({ id: 'other' });
+      const before = [alone, closed, next(closed), other, next(other)];
+      useTaskStore.setState({ tasks: before });
+      useTaskStore.getState().recloseQuotas([alone.id, closed.id]);
+      expect(useTaskStore.getState().tasks).toBe(before);
     });
   });
 

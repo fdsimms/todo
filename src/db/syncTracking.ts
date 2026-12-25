@@ -1140,6 +1140,9 @@ export const TOMBSTONE_RETENTION_DAYS = 90;
  * never passed it on to the store. This records the arrival separately, so
  * the push can relay it to the transports it didn't come from without touching
  * the stamp the merge is decided by.
+ *
+ * A row with no transport is this device's own, written under an old stamp on
+ * purpose (`dbWriteQuotaRollover`), and goes to every transport.
  */
 export const SYNC_RECEIVED_TABLE = 'sync_received';
 

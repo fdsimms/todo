@@ -164,6 +164,8 @@ export const spawnSeed = {
    * starting the same task write one row.
    */
   quotaBase: (taskId: string) => `quota-base:${taskId}`,
+  /** The end of a daily target's day in `quota_changes` (`dbClosingDay`): one row, however many devices close it. */
+  quotaClose: (taskId: string) => `quota-close:${taskId}`,
   /**
    * The coins one clean day on a "don't do" habit earned. Keyed by the habit
    * and the day, so collecting a day by hand and the rollover finding it later

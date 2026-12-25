@@ -322,6 +322,9 @@ registerSyncReload(applied => {
   if (reloadReachesSettings(syncReloadScope(applied))) {
     timed('sync reload: settings', () => useSettingsStore.getState().initialize());
   }
+  // And a target's day can come back open that was already closed. After the
+  // settings, which say when a day ends.
+  if (applied.taskIds.length > 0) timed('sync reload: days closed', () => useTaskStore.getState().recloseQuotas(applied.taskIds));
   if (reloadReaches(syncReloadScope(applied), 'Medication')) {
     timed('sync reload: medication notices', () => syncAllOkAgainNotifications());
   }

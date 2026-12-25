@@ -1522,7 +1522,8 @@ export interface Task {
   // Alternative to a fixed reminderTime, the same way deadlineOffsetDays is to
   // a fixed deadline: when set, reminderTime is recomputed as this many days
   // before dueDate (at reminderTime's own time-of-day) on every future
-  // occurrence — buildSeriesRow, completeTask's successor, skipNextRecurrence.
+  // occurrence — buildSeriesRow, completeTask's successor, skipNextRecurrence —
+  // and whenever this one is moved (movedWithTask, utils/datedWithTask.ts).
   // Only meaningful (and only editable) when dueDate is set. Null keeps
   // today's behaviour: a reminder that just tracks the due date's own day.
   reminderOffsetDays: number | null;

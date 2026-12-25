@@ -61,6 +61,21 @@ describe('quotaTally', () => {
   });
 });
 
+describe('a day closed by a device that was behind', () => {
+  const close = (id: string, at: string, streak: number): QuotaChange =>
+    ({ id, kind: 'close', count: 0, streak, tapTimes: [], undoes: null, at });
+
+  it('moves the streak and leaves the count', () => {
+    expect(quotaTally([set('s', '2026-12-03T04:00', 0, 5), tap('a', '2026-12-03T09:00'), close('c', '2026-12-03T09:01', 0)]))
+      .toEqual({ progressCount: 1, streakCount: 0, tapTimes: ['2026-12-03T09:00'] });
+  });
+
+  it('gives way to a finish it had not heard of, dated after what it knew', () => {
+    const rows = [set('s', '2026-12-03T04:00', 0, 5), close('c', '2026-12-03T04:01', 0), set('done', '2026-12-03T20:00', 1, 6, ['x'])];
+    expect(quotaTally(rows)).toEqual({ progressCount: 1, streakCount: 6, tapTimes: ['x'] });
+  });
+});
+
 describe('latestLiveTap', () => {
   it('is the newest tap since the latest set that nothing has undone', () => {
     const rows = [set('s', '2026-12-03T04:00', 0), tap('a', '2026-12-03T09:00'), tap('b', '2026-12-03T10:00'), undo('u', '2026-12-03T11:00', 'b')];

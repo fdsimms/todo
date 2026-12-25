@@ -2,7 +2,8 @@
  * The skip rule on its own, since the MCP server calls it with no store around
  * it. useTaskStore.test.ts still covers skipNextRecurrence through the store.
  */
-import { deadlineOnto, skipLandsOn, skipPatch } from '../utils/taskSkip';
+import { deadlineOnto } from '../utils/datedWithTask';
+import { skipLandsOn, skipPatch } from '../utils/taskSkip';
 import { newTaskFromDraft } from '../utils/taskDraft';
 import type { Task, TaskDraft } from '../types';
 
