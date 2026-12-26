@@ -237,7 +237,7 @@ export function FastSheet({ visible, fast, lastMealAt, onClose }: Props) {
 
 const makeStyles = (colors: Colors) => StyleSheet.create({
   card: { padding: spacing.md },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: spacing.smd },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: spacing.lg },
   headerEnd: { minWidth: 64, alignItems: 'flex-end' },
   title: { color: colors.text, fontSize: font.md, fontWeight: fontWeight.semibold },
   quickRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginBottom: spacing.smd },
