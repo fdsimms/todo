@@ -515,7 +515,7 @@ export interface CascadePlacement {
  * columns, for a column too narrow to halve (the three-day view).
  *
  * An entry takes the smallest offset not held by something still running when
- * it starts, so a short entry after a long one reuses the left edge once the
+ * it starts (a slight overlap doesn't hold one, as in `needsOwnLane`), so a short entry after a long one reuses the left edge once the
  * earlier one finishes and sits on top of it at full width. The one that starts
  * last paints last. An earlier entry's title starts at its top while nothing
  * covers a full line of it; when a later entry starts within that line, the title
@@ -542,11 +542,15 @@ export function cascadeEntries(entries: readonly TimelineEntry[]): CascadePlacem
   const depths: number[] = [];
   sorted.forEach(({ entry, index }, rank) => {
     const running: number[] = [];
+    // Offsets held against this entry: not by one only running into it with its empty tail.
+    const held: number[] = [];
     for (let i = 0; i < rank; i += 1) {
-      if (laneEnd(sorted[i].entry) > laneStart(entry)) running.push(depths[i]);
+      if (laneEnd(sorted[i].entry) <= laneStart(entry)) continue;
+      running.push(depths[i]);
+      if (needsOwnLane(sorted[i].entry, entry)) held.push(depths[i]);
     }
     let depth = 0;
-    while (running.includes(depth)) depth += 1;
+    while (held.includes(depth)) depth += 1;
     depths[rank] = depth;
 
     // What starts on top of this entry while it is still running.
