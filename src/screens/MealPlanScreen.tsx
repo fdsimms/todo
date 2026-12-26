@@ -3028,7 +3028,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   },
   dayAction: {
     width: interaction.minTouchTarget,
-    height: lineHeight.heading,
+    height: sectionCard.headLine,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -3037,7 +3037,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
     minHeight: interaction.minTouchTarget,
-    paddingHorizontal: spacing.md,
+    paddingHorizontal: sectionCard.textInset,
     // Room over the words for the drop highlight's labels, as a heading has.
     paddingTop: spacing.md,
   },
@@ -3045,7 +3045,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   previousCount: { ...rowMeta(colors), flex: 1 },
   emptyWeekHint: {
     ...rowMeta(colors),
-    marginHorizontal: spacing.md,
+    marginHorizontal: sectionCard.textInset,
     marginTop: spacing.md,
   },
   // Above the list and above the add button (zIndex 20), so nothing the

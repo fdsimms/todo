@@ -164,7 +164,7 @@ export function BloodPressureScreen() {
         actions={withScreenSettings([], screenSettings.action)}
       />
       <ScreenSettingsSheet {...screenSettings.sheet} />
-      <PageColors><HubPills hub="health" active="BloodPressure" /></PageColors>
+      <HubPills hub="health" active="BloodPressure" />
     </>
   );
 

@@ -60,7 +60,7 @@ import {
 } from '../utils/workoutCsv';
 import { dayKeyOf } from '../utils/dateUtils';
 import { PageColors, useCardColors, useColors } from '../theme/ThemeContext';
-import { border, font, fontWeight, iconSize, interaction, lineHeight, radius, sectionCard, spacing, type Colors } from '../theme';
+import { border, font, fontWeight, iconSize, interaction, radius, sectionCard, spacing, type Colors } from '../theme';
 import { rowMeta, rowTitle } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { openHealthApp } from '../utils/healthBridge';
@@ -1105,13 +1105,13 @@ export function WorkoutsScreen() {
 
 const makeStyles = (colors: Colors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.page },
-  gymLine: { paddingHorizontal: spacing.md, marginTop: spacing.sm },
+  gymLine: { paddingHorizontal: sectionCard.textInset, marginTop: spacing.sm },
   search: { backgroundColor: colors.card, marginHorizontal: sectionCard.inset, marginTop: spacing.sm, marginBottom: spacing.sm },
   // What sits under a list's cards.
   listActions: { paddingHorizontal: sectionCard.inset, paddingTop: spacing.smd },
   emptyNote: { marginHorizontal: sectionCard.inset, marginTop: sectionCard.gap },
   // Level with the first line of the heading beside it.
-  groupMenu: { minHeight: lineHeight.xl, justifyContent: 'center' },
+  groupMenu: { minHeight: sectionCard.headLine, justifyContent: 'center' },
   // The card's own color around the gap a dragged row leaves, so the card doesn't come apart.
   dropSlot: { marginHorizontal: sectionCard.inset, borderWidth: spacing.xs, borderColor: colors.card, backgroundColor: colors.bgTertiary },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.xs },

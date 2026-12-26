@@ -44,11 +44,14 @@ interface Props {
   right?: React.ReactNode;
 }
 
-const STRIP_PADDING = { top: spacing.sm, bottom: 7 };
+/** Above and below a strip's title. Short, because on a day of small sections the strips are as much of the screen as the tasks. */
+const STRIP_PADDING = 5;
+/** A press reaches the strip's edges, not only the words. */
+const STRIP_SLOP = { top: STRIP_PADDING, bottom: STRIP_PADDING };
 
 /** How tall a one-line strip is with the gap above it, at a text size (`useTextScale`). */
 export function sectionStripHeight(textScale: number): number {
-  return sectionCard.gap + STRIP_PADDING.top + Math.ceil(lineHeight.xl * textScale) + STRIP_PADDING.bottom;
+  return sectionCard.gap + STRIP_PADDING * 2 + Math.ceil(sectionCard.headLine * textScale);
 }
 
 /**
@@ -103,6 +106,7 @@ export const SectionHeading = React.memo(function SectionHeading({
       {onPress ? (
         <TouchableOpacity
           style={styles.press}
+          hitSlop={strip ? STRIP_SLOP : undefined}
           onPress={onPress}
           onLongPress={onLongPress}
           delayLongPress={interaction.delayLongPress}
@@ -138,8 +142,8 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   strip: {
     marginHorizontal: sectionCard.inset,
     marginTop: sectionCard.gap,
-    paddingTop: STRIP_PADDING.top,
-    paddingBottom: STRIP_PADDING.bottom,
+    paddingTop: STRIP_PADDING,
+    paddingBottom: STRIP_PADDING,
     borderTopLeftRadius: sectionCard.radius,
     borderTopRightRadius: sectionCard.radius,
     overflow: 'hidden',
@@ -156,8 +160,8 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     fontWeight: fontWeight.bold,
     letterSpacing: font.heading * -0.025,
   },
-  // The strip already sets it apart, so it needn't be as large as one on the page.
-  titleStrip: { fontSize: font.xl, lineHeight: lineHeight.xl, letterSpacing: font.xl * -0.02 },
+  // The strip already sets it apart, so it is no larger than the tasks under it.
+  titleStrip: { fontSize: font.lg, lineHeight: sectionCard.headLine, letterSpacing: -0.2 },
   // As wide as its words, so what is beside it sits against them.
   titleBeside: { flexGrow: 0, flexShrink: 1, flexBasis: 'auto' },
   // The aside goes under the title when a narrow phone or large text leaves no room beside it.

@@ -1,20 +1,19 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, StyleSheet, View, type LayoutChangeEvent, type StyleProp, type TextStyle } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
 import { animation } from '../theme';
 import { AnimatedText } from '../theme/AppFont';
 import { useReduceMotion } from '../utils/useReduceMotion';
 
 /**
- * The folder tab under a header's tab row: a page-colored shape that slides from
- * one label to the next, rather than one label restyling itself in a frame.
+ * The gold line under the chosen tab of a header's tab row, which slides from
+ * one label to the next rather than jumping there in a frame.
  * `HeaderTabs` draws the labels over it; `SegmentedControl` is the same idea for
  * a track.
  *
- * Once the labels are measured the row is two layers: the shape, then the labels
- * on top with no background of their own, each crossfading to the page's text
- * color as the shape passes under it. Until then the chosen label draws a plain
- * tab itself, so nothing depends on a layout having happened.
+ * Once the labels are measured the row is two layers: the line, then the labels
+ * on top, each crossfading to its bold copy as the line passes under it. Until
+ * then the chosen label draws a line itself, so nothing depends on a layout
+ * having happened.
  *
  * **Everything that moves is a transform or an opacity on Animated's native
  * driver, and that is the whole design.** The tabs differ in width, and the
@@ -24,7 +23,7 @@ import { useReduceMotion } from '../utils/useReduceMotion';
  * starts: Today mounts a whole new list as it switches. The slide dropped
  * frames for as long as that render ran. The native driver writes transforms
  * and opacity straight to the views on the UI thread, so a busy JS thread or a
- * long commit can't touch it. Hence the shape is drawn in three pieces (two
+ * long commit can't touch it. Hence the line is drawn in three pieces (two
  * ends that translate and a middle that translates and scales, so the ends
  * never stretch), and each label is drawn twice and crossfaded rather than
  * recolored.
@@ -35,14 +34,14 @@ import { useReduceMotion } from '../utils/useReduceMotion';
 export interface TabFrame { x: number; y: number; width: number; height: number }
 
 export interface TabHighlight {
-  /** Measured and placed: draw the shape, and labels without backgrounds. */
+  /** Measured and placed: draw the sliding line, and no label draws its own. */
   ready: boolean;
   frames: ReadonlyMap<string, TabFrame>;
-  /** The shape's left and right edges, in the row's content coordinates. */
+  /** The chosen tab's left and right edges, in the row's content coordinates. */
   left: Animated.Value;
   right: Animated.Value;
   onTabLayout: (key: string) => (e: LayoutChangeEvent) => void;
-  /** The tab the shape is aimed at. */
+  /** The tab the line is aimed at. */
   activeKey: string;
 }
 
@@ -107,61 +106,48 @@ export function useTabHighlight(activeKey: string): TabHighlight {
 
 /** The middle piece's drawn width, scaled to whatever the gap between the ends is. */
 const MIDDLE_BASE = 100;
-/** The tab's top corners, and how far its foot flares out into the page on each side. */
-export const TAB_RADIUS = 14;
-export const TAB_FLARE = 12;
-const END_WIDTH = TAB_RADIUS + TAB_FLARE;
-
-/** One end of the tab: the flare at its foot, the side, and the rounded top corner. */
-function TabEnd({ height, color, right }: { height: number; color: string; right: boolean }) {
-  const h = height;
-  const d = `M0 ${h} A${TAB_FLARE} ${TAB_FLARE} 0 0 0 ${TAB_FLARE} ${h - TAB_FLARE} V${TAB_RADIUS} A${TAB_RADIUS} ${TAB_RADIUS} 0 0 1 ${END_WIDTH} 0 V${h} Z`;
-  return (
-    <Svg width={END_WIDTH} height={h} style={right ? styles.mirrored : undefined}>
-      <Path d={d} fill={color} />
-    </Svg>
-  );
-}
+/** The line's thickness, and how far it is from the bottom of the tab. */
+const LINE = 4;
+const LINE_BOTTOM = 5;
 
 /**
- * The page-colored tab itself. Rendered first inside the row's content
- * container, so the labels sit on top.
+ * The line itself, as wide as the tab's label and count. Rendered first inside the
+ * row's content container, so the labels sit on top. `inset` is the tab's own side
+ * padding, which the line leaves out.
  */
-export function TabShape({ highlight, color }: { highlight: TabHighlight; color: string }) {
+export function TabLine({ highlight, color, inset }: { highlight: TabHighlight; color: string; inset: number }) {
   const { left, right } = highlight;
   // The row is one line, so every tab shares the active one's top and height.
   const base = highlight.frames.get(highlight.activeKey) ?? { x: 0, y: 0, width: 0, height: 0 };
   const motion = useMemo(() => ({
-    leftEnd: Animated.subtract(left, TAB_FLARE),
-    rightEnd: Animated.subtract(right, TAB_RADIUS),
-    // Runs half a point into each end, so no seam shows where the pieces meet.
+    leftEnd: Animated.add(left, inset),
+    rightEnd: Animated.subtract(right, inset + LINE),
+    // From the center of one end to the center of the other.
     middleCentre: Animated.add(Animated.multiply(Animated.add(left, right), 0.5), -MIDDLE_BASE / 2),
-    middleScale: Animated.multiply(Animated.subtract(Animated.subtract(right, left), TAB_RADIUS * 2 - 1), 1 / MIDDLE_BASE),
-  }), [left, right]);
+    middleScale: Animated.multiply(Animated.subtract(Animated.subtract(right, left), inset * 2 + LINE), 1 / MIDDLE_BASE),
+  }), [left, right, inset]);
   if (!highlight.ready) return null;
-  const piece = { top: base.y, height: base.height };
+  const piece = { top: base.y + base.height - LINE_BOTTOM - LINE, backgroundColor: color };
   return (
     <>
-      <Animated.View pointerEvents="none" style={[styles.piece, piece, { transform: [{ translateX: motion.leftEnd }] }]}>
-        <TabEnd height={base.height} color={color} right={false} />
-      </Animated.View>
-      <Animated.View pointerEvents="none" style={[styles.piece, piece, { transform: [{ translateX: motion.rightEnd }] }]}>
-        <TabEnd height={base.height} color={color} right />
-      </Animated.View>
+      <Animated.View pointerEvents="none" style={[styles.end, piece, { transform: [{ translateX: motion.leftEnd }] }]} />
+      <Animated.View pointerEvents="none" style={[styles.end, piece, { transform: [{ translateX: motion.rightEnd }] }]} />
       {/* Translate and scale on separate views, so the order the two compose
           in can't be got wrong. */}
-      <Animated.View
-        pointerEvents="none"
-        style={[styles.piece, piece, { width: MIDDLE_BASE, transform: [{ translateX: motion.middleCentre }] }]}
-      >
-        <Animated.View style={[styles.middle, { backgroundColor: color, transform: [{ scaleX: motion.middleScale }] }]} />
+      <Animated.View pointerEvents="none" style={[styles.middle, { top: piece.top, transform: [{ translateX: motion.middleCentre }] }]}>
+        <Animated.View style={[styles.middleFill, { backgroundColor: color, transform: [{ scaleX: motion.middleScale }] }]} />
       </Animated.View>
     </>
   );
 }
 
+/** The line drawn by the chosen tab itself, before the row has been measured. */
+export function TabLineAtRest({ color, inset }: { color: string; inset: number }) {
+  return <View pointerEvents="none" style={[styles.atRest, { backgroundColor: color, left: inset, right: inset }]} />;
+}
+
 /**
- * A tab's label, crossfading to `activeStyle` as the shape passes under
+ * A tab's label, crossfading to `activeStyle` as the line passes under
  * it: fully over its own tab it's the active copy, a tab's width away the
  * resting one. Before the row is ready, `active` alone decides.
  *
@@ -205,8 +191,9 @@ export function TabLabel({ highlight, tabKey, active, style, activeStyle, childr
 }
 
 const styles = StyleSheet.create({
-  piece: { position: 'absolute', left: 0 },
-  mirrored: { transform: [{ scaleX: -1 }] },
-  middle: { flex: 1 },
+  end: { position: 'absolute', left: 0, width: LINE, height: LINE, borderRadius: LINE / 2 },
+  middle: { position: 'absolute', left: 0, width: MIDDLE_BASE, height: LINE },
+  middleFill: { flex: 1 },
+  atRest: { position: 'absolute', bottom: LINE_BOTTOM, height: LINE, borderRadius: LINE / 2 },
   restLabel: { position: 'absolute', left: 0, right: 0, textAlign: 'center' },
 });

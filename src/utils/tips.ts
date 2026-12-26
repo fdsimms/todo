@@ -188,7 +188,7 @@ export const TIPS: Tip[] = [
     screen: 'today',
     icon: 'apps-outline',
     title: 'Today, Later, Unscheduled and Inbox',
-    body: 'The pills under the title switch between four lists of the same tasks, and no task appears in more than one. Later holds tasks hidden until a date or a time of day. Unscheduled holds tasks with no date.',
+    body: 'The tabs under the title switch between four lists of the same tasks, and no task appears in more than one. Later holds tasks hidden until a date or a time of day. Unscheduled holds tasks with no date.',
     keywords: ['tabs', 'segments', 'filter', 'views'],
   },
   {
@@ -796,7 +796,7 @@ export const TIPS: Tip[] = [
     screen: 'groceries',
     icon: 'calendar-outline',
     title: 'There’s a meal plan in here',
-    body: 'The pills under the header switch between Groceries, Recipes, Meal plan and Pantry. The meal plan is a week of dinners you can fill from your own recipes, and it can send the whole week to the shopping list at once.',
+    body: 'The tabs under the title switch between Groceries, Recipes, Meal plan and Pantry. The meal plan is a week of dinners you can fill from your own recipes, and it can send the whole week to the shopping list at once.',
     link: { label: 'Open Meal plan', screen: 'MealPlan' },
     keywords: ['meal plan', 'week', 'dinners', 'planning', 'menu'],
   },

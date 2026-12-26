@@ -3,9 +3,11 @@ import { NavigationContext, NavigationRouteContext } from '@react-navigation/nat
 import { View, Text, ActivityIndicator, TouchableOpacity, StyleSheet, type GestureResponderEvent } from 'react-native';
 import { useColors } from '../theme/ThemeContext';
 import { useFrameWidth } from '../hooks/useFrameWidth';
+import { useHeaderInset } from '../hooks/useHeaderInset';
+import { useTextScale } from '../hooks/useTextScale';
 import { useBrandFace } from '../theme/AppFont';
 import { spacing, font, fontWeight, lineHeight, iconSize, interaction, radius, textScale, type Colors } from '../theme';
-import { TITLE_LINE, TITLE_ROW_HEIGHT, TITLE_TRACKING, titleSize } from '../utils/headerTitle';
+import { TITLE_LINE, TITLE_SIZES, TITLE_TRACKING, titleSize } from '../utils/headerTitle';
 import { beatIconWords, type BeatIconName } from '../utils/beatIcon';
 import { HeaderField } from './HeaderField';
 import { PressableScale } from './PressableScale';
@@ -105,11 +107,6 @@ const ACTION = interaction.minTouchTarget;
 /** What a title gives up to the chevron after it (`onTitlePress`). */
 const CHEVRON_ROOM = iconSize.lg + spacing.xs;
 
-/** The gold line under the title, as shares of its size: it sits across the letters' feet. */
-const MARK_BOTTOM = 0.17;
-const MARK_HEIGHT = 0.3;
-const MARK_RADIUS = 5;
-
 /** One more fact for `overlineExtra`, set as the others are. A count in it rolls to its new value. */
 export function HeaderFact({ text }: { text: string }) {
   const colors = useColors();
@@ -119,9 +116,9 @@ export function HeaderFact({ text }: { text: string }) {
 
 /**
  * The header at the top of every screen: a full-width color field that runs up
- * behind the status bar, with the title as large as its line allows
- * (`titleSize`), the actions beside it, and one line of facts under it. A row of
- * tabs (`HeaderTabs`, `HubPills`) goes straight after it and continues the field.
+ * behind the status bar, with the title (`titleSize`), the actions beside it, and
+ * one line of facts under it. A row of tabs (`HeaderTabs`, `HubPills`) goes
+ * straight after it and continues the field.
  *
  * The facts' line keeps its height with nothing on it, and the title's line is
  * one height whatever size the title came out at, so moving between the screens
@@ -144,6 +141,8 @@ function Header({ title, subtitle, subtitleGhost, overline, actions, beforeActio
   // first render guesses from the number of buttons, which is right on a phone.
   const { width: frameWidth } = useFrameWidth();
   const [measured, setMeasured] = useState<number | null>(null);
+  const inset = useHeaderInset();
+  const scale = Math.min(useTextScale(), textScale.badge);
 
   // A screen opened from another tab's link carries `backTo` (the tab to hand
   // back to; `navigateToTabWithBack`). It belongs to that one visit, so it is
@@ -213,7 +212,7 @@ function Header({ title, subtitle, subtitleGhost, overline, actions, beforeActio
 
   if (compact) {
     return (
-      <View style={styles.compactRow}>
+      <View style={[styles.compactRow, { paddingHorizontal: inset }]}>
         <View style={styles.titleSlot}>
           {titleSlot ?? <Text style={[styles.title, styles.titleBearing, styles.titleCompact, brandFace]} numberOfLines={1} accessibilityRole="header">{title}</Text>}
         </View>
@@ -223,23 +222,16 @@ function Header({ title, subtitle, subtitleGhost, overline, actions, beforeActio
   }
 
   const beside = (actions?.length ?? 0) * ACTION + (beforeActions != null ? 60 : 0);
-  const room = (measured ?? frameWidth - spacing.md * 2 - beside) - (onTitlePress ? CHEVRON_ROOM : 0) - spacing.xs;
-  const size = titleSize(title, room);
+  const room = (measured ?? frameWidth - inset * 2 - beside) - (onTitlePress ? CHEVRON_ROOM : 0) - spacing.xs;
+  const size = titleSize(title, room / scale);
   const titleText = (
     <View style={[styles.titleBearing, styles.titleWrap]}>
-      {!!colors.headerMark && (
-        <View
-          pointerEvents="none"
-          style={[styles.titleMark, { backgroundColor: colors.headerMark, bottom: size * MARK_BOTTOM, height: size * MARK_HEIGHT }]}
-        />
-      )}
       <Text
         style={[styles.title, { fontSize: size, lineHeight: Math.round(size * TITLE_LINE), letterSpacing: size * TITLE_TRACKING }, brandFace]}
         numberOfLines={1}
-        // Already sized to its line, and past any accessibility size to begin with.
-        maxFontSizeMultiplier={textScale.fixed}
+        maxFontSizeMultiplier={textScale.badge}
         adjustsFontSizeToFit
-        minimumFontScale={0.8}
+        minimumFontScale={0.7}
         accessibilityRole={onTitlePress ? undefined : 'header'}
       >
         {title}
@@ -277,9 +269,10 @@ function Header({ title, subtitle, subtitleGhost, overline, actions, beforeActio
   );
 
   return (
-    <View style={styles.header}>
+    <View style={[styles.header, { paddingHorizontal: inset }]}>
       {backChip}
-      <View style={styles.titleRow}>
+      {/* As tall as the largest step's line, or the buttons where those are taller. */}
+      <View style={[styles.titleRow, { minHeight: Math.max(ACTION, Math.ceil(TITLE_SIZES[0] * TITLE_LINE * scale)) }]}>
         <View style={styles.titleBox} onLayout={e => setMeasured(e.nativeEvent.layout.width)}>
           {onTitlePress ? (
             <TouchableOpacity
@@ -303,13 +296,13 @@ function Header({ title, subtitle, subtitleGhost, overline, actions, beforeActio
 }
 
 const makeStyles = (colors: Colors) => StyleSheet.create({
-  header: { paddingHorizontal: spacing.md, paddingBottom: spacing.sm },
+  header: { paddingBottom: spacing.sm },
   compactRow: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: ACTION,
-    paddingHorizontal: spacing.md, paddingBottom: spacing.xs,
+    paddingBottom: spacing.xs,
   },
   titleSlot: { flex: 1, minWidth: 0, marginRight: spacing.sm },
-  titleRow: { flexDirection: 'row', alignItems: 'center', minHeight: TITLE_ROW_HEIGHT },
+  titleRow: { flexDirection: 'row', alignItems: 'center' },
   titleBox: { flex: 1, minWidth: 0 },
   titleButton: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   title: {
@@ -320,10 +313,8 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   // A capital's own side bearing at this size, so its stem lines up with the text
   // under it. On the wrap, not the text: there it narrows the wrap by as much, and
   // the title no longer fits in it.
-  titleBearing: { marginLeft: -2 },
-  // As wide as the title, which is how long the line under it is.
-  titleWrap: { alignSelf: 'flex-start', flexShrink: 1 },
-  titleMark: { position: 'absolute', left: -3, right: -1, borderRadius: MARK_RADIUS },
+  titleBearing: { marginLeft: -1 },
+  titleWrap: { flexShrink: 1 },
   titleCompact: { fontSize: font.xxl, lineHeight: lineHeight.xxl, letterSpacing: font.xxl * -0.03 },
   titleChevron: { marginTop: spacing.xsm },
   // Two facts, one at each end. Too long for one line (a large text size), the

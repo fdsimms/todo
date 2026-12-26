@@ -656,7 +656,7 @@ const veilStyles = StyleSheet.create({
   hidden: { flex: 1, opacity: 0 },
 });
 
-// The four lenses as the header's folder tabs. Its own component so a tap can
+// The four lenses as the header's tabs. Its own component so a tap can
 // move the tab on a render of just this row: the switch itself (setViewMode) unmounts one list
 // and mounts another, the most expensive render this screen does, so it runs
 // as a transition and the optimistic highlight shows in the meantime. Without
@@ -669,7 +669,7 @@ const veilStyles = StyleSheet.create({
 // animateLayout(), which applies to whichever commit lands next, and inside the
 // transition that would be the tab's own render rather than the rows leaving.
 //
-// The tab slides between labels (SlidingTab), aimed at `shownMode`, so
+// The line under the tab slides between labels (SlidingTab), aimed at `shownMode`, so
 // it sets off on the tap rather than waiting for the list.
 function TodayTabs({
   modes,
@@ -6740,7 +6740,7 @@ export function TodayScreen() {
 
 const makeStyles = (colors: Colors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.page },
-  boardGlance: { paddingHorizontal: spacing.md, paddingTop: spacing.sm, paddingBottom: spacing.xs },
+  boardGlance: { paddingHorizontal: sectionCard.textInset, paddingTop: spacing.sm, paddingBottom: spacing.xs },
   clearBtn: {
     paddingHorizontal: spacing.md, paddingVertical: 7,
     borderRadius: radius.full, backgroundColor: colors.bgSecondary,
@@ -6753,7 +6753,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   selectText: { color: colors.text, fontSize: font.sm, fontWeight: fontWeight.semibold },
   activePills: {
     flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm,
-    paddingHorizontal: spacing.md, paddingTop: spacing.smd, paddingBottom: spacing.xs,
+    paddingHorizontal: sectionCard.inset, paddingTop: spacing.smd, paddingBottom: spacing.xs,
   },
   // A lighter sub-grouping inside a Later day section (morning/afternoon/
   // evening/night, or a time window) — no full section break, so same-day
@@ -6767,7 +6767,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     color: colors.textSecondary, fontSize: font.smd, lineHeight: lineHeight.smd, fontWeight: fontWeight.semibold,
   },
   // A control at the end of a section's heading, centered on the heading's line.
-  headingAction: { minHeight: lineHeight.heading, justifyContent: 'center' },
+  headingAction: { minHeight: sectionCard.headLine, justifyContent: 'center' },
   headingActionText: { color: colors.text, fontSize: font.md, fontWeight: fontWeight.semibold },
   pinnedActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   emptyContainer: { flexGrow: 1 },

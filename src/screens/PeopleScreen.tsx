@@ -654,7 +654,7 @@ const PersonRow = React.memo(function PersonRow({
 const makeStyles = (colors: Colors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.page },
   reorderNote: {
-    marginHorizontal: spacing.md, marginTop: spacing.smd,
+    marginHorizontal: sectionCard.textInset, marginTop: spacing.smd,
     color: colors.textSecondary, fontSize: font.sm, lineHeight: lineHeight.sm,
   },
   dropSlot: {

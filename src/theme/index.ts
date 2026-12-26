@@ -34,10 +34,11 @@ export type Colors = {
   textTertiary: string;
   /**
    * The header field every screen opens with (`ScreenHeader`, `HubPills`), full
-   * width and up behind the status bar: a gray a step below the page in Light, a
-   * lifted plum in the dark themes. The gold is on the title, a line under it in
-   * Light (`headerMark`) and the title's own color in the dark themes. A whole
-   * field of it was the loudest thing on every screen.
+   * width and up behind the status bar: the same gray as `page` in Light, so over
+   * section cards it isn't a block of its own, and a lifted plum in the dark
+   * themes. The gold is a line under the chosen tab (`HeaderTabs`), and the
+   * title's own color in the dark themes. A whole field of gold, and then a darker
+   * gray one, was the loudest thing on every screen.
    *
    * Everything drawn on it takes one of the four below. A component that reads
    * its colours itself gets them for free: `HeaderColors` hands anything under
@@ -50,15 +51,14 @@ export type Colors = {
   onHeaderSecondary: string;
   /** The title: ink on gray, marigold on plum. */
   headerTitle: string;
-  /** The line under a hub screen's title (`ScreenHeader`). Null where the title itself is gold. */
-  headerMark: string | null;
+  /** The line under the chosen tab (`HeaderTabs`): gold in every theme. Too pale in Light to say it alone, so the label is also bolder. */
+  headerMark: string;
   /** The outline of a beat still to come on the field (`Beats`). */
   headerBeat: string;
   /**
    * The interactive colour: ink in Light, marigold in Dark and Black. It is the
    * selected state of every chip, pill and segment, the filled "Add"/"Save"
-   * buttons and every glyph, border and bar that marks a control. The marigold
-   * header is what keeps an ink accent from reading as black and white.
+   * buttons and every glyph, border and bar that marks a control.
    */
   accent: string;
   accentSubtle: string;
@@ -214,8 +214,8 @@ export type ThemeMode = 'dark' | 'light' | 'system' | 'darkPurple';
 // Ink and paper: the text colours, and what sits on an accent or `done` fill.
 const INK = '#17131C';
 const PAPER = '#F7F3EE';
-// The icon's ground. The line under a title in Light, the accent in the dark
-// themes, and finishing everywhere.
+// The icon's ground. The line under the chosen tab and finishing everywhere, and
+// the accent in the dark themes.
 const MARIGOLD = '#FFB020';
 
 /** A section card's strip and the text on it. */
@@ -267,7 +267,7 @@ export const darkColors: Colors = {
   onHeader: PAPER,
   onHeaderSecondary: '#C3BBC9',
   headerTitle: MARIGOLD,
-  headerMark: null,
+  headerMark: MARIGOLD,
   headerBeat: '#8F8399',
   accent: MARIGOLD,
   accentSubtle: 'rgba(255, 176, 32, 0.18)',
@@ -339,7 +339,7 @@ export const nightColors: Colors = {
   onHeader: PAPER,
   onHeaderSecondary: '#C3BBC9',
   headerTitle: MARIGOLD,
-  headerMark: null,
+  headerMark: MARIGOLD,
   headerBeat: '#8F8399',
   accent: MARIGOLD,
   accentSubtle: 'rgba(255, 176, 32, 0.18)',
@@ -388,7 +388,7 @@ export const nightColors: Colors = {
   ],
 };
 
-/** Light: ink on a white page under a gray header, with ink for whatever can be tapped. */
+/** Light: ink on white, under a header in the pale gray that is behind section cards, with ink for whatever can be tapped. */
 export const lightColors: Colors = {
   bg: '#FFFFFF',
   bgSecondary: '#F6F4F7',
@@ -402,7 +402,7 @@ export const lightColors: Colors = {
   text: INK,
   textSecondary: '#564F5F',
   textTertiary: '#6B6474',
-  header: '#DDD7E3',
+  header: '#EFECF1',
   onHeader: INK,
   onHeaderSecondary: '#4A4353',
   headerTitle: INK,
@@ -780,8 +780,12 @@ export const listRow = {
 export const sectionCard = {
   /** From the screen's edge to the card's. */
   inset: 10,
+  /** From the screen's edge to the text on a card. The header (`headerInsetFor`) and any loose line between cards start here too. */
+  textInset: 10 + spacing.md,
   /** Between one card and the next. */
   gap: 12,
+  /** The height of the heading's line. A control at its end is centered in this, so it can't make the strip taller. */
+  headLine: 24,
   radius: 18,
   /** Below the last row. */
   foot: 4,

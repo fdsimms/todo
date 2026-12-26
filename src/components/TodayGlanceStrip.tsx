@@ -9,7 +9,7 @@ import { OnCallStrip } from './OnCallStrip';
 import { BiostatsWidget } from './BiostatsWidget';
 import { MealStrip } from './MealStrip';
 import { SpotlightScrim } from './SpotlightOverlay';
-import { useColors } from '../theme/ThemeContext';
+import { useBannerInset, useColors } from '../theme/ThemeContext';
 import { animation, spacing, font, fontWeight, radius, border, type Colors } from '../theme';
 import { useOnCallLines } from '../hooks/useOnCallLines';
 import { useMealStripCells } from '../hooks/useMealStripCells';
@@ -80,6 +80,7 @@ const ICONS: Record<GlanceId, keyof typeof Ionicons.glyphMap> = {
 export function TodayGlanceStrip({ dayKey, refreshKey, mealsOn, biostatsRows, onNutrientPress, workload, dayOpen }: Props) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
+  const inset = useBannerInset();
   const onCallLines = useOnCallLines(refreshKey);
   const { cells } = useMealStripCells(dayKey, refreshKey);
   const [opened, setOpened] = useState<GlanceId | null>(null);
@@ -264,7 +265,7 @@ export function TodayGlanceStrip({ dayKey, refreshKey, mealsOn, biostatsRows, on
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.row}
+          contentContainerStyle={[styles.row, { paddingHorizontal: inset }]}
           accessibilityRole="toolbar"
         >
           {chips.map(chip => (
@@ -301,13 +302,14 @@ export function TodayGlanceStrip({ dayKey, refreshKey, mealsOn, biostatsRows, on
 function DayFigures({ parts, spoken }: { parts: WorkloadParts; spoken: string }) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
+  const inset = useBannerInset();
   const lines = [
     [BUTTON_LABEL.done, parts.done],
     ['Planned', parts.planned],
     ['Events left', parts.eventsLeft],
   ].filter((line): line is [string, string] => !!line[1]);
   return (
-    <View style={styles.dayCard} accessible accessibilityLabel={spoken}>
+    <View style={[styles.dayCard, { marginHorizontal: inset }]} accessible accessibilityLabel={spoken}>
       {lines.map(([label, value]) => (
         <View key={label} style={styles.dayLine}>
           <Text style={styles.dayLabel}>{label}</Text>
@@ -321,7 +323,7 @@ function DayFigures({ parts, spoken }: { parts: WorkloadParts; spoken: string })
 
 const makeStyles = (colors: Colors) => StyleSheet.create({
   wrap: { marginTop: spacing.sm, marginBottom: spacing.xs },
-  row: { paddingHorizontal: spacing.md, gap: spacing.sm },
+  row: { gap: spacing.sm },
   ring: {
     position: 'absolute',
     borderRadius: radius.full,
@@ -330,7 +332,6 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   },
   body: { overflow: 'hidden' },
   dayCard: {
-    marginHorizontal: spacing.md,
     marginTop: spacing.sm,
     padding: spacing.smd,
     borderRadius: radius.md,

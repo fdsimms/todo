@@ -8,9 +8,15 @@ describe('titleSize', () => {
     expect(titleSize('Today', 200)).toBe(LARGEST);
   });
 
+  // 320pt less the margins and the one button beside it.
+  it('fits the longest title on the narrowest phone', () => {
+    const title = 'Alarms & Reminders';
+    expect(titleWidthEm(title) * titleSize(title, 220)).toBeLessThanOrEqual(220);
+  });
+
   it('steps down for a long title, or for less room', () => {
-    expect(titleSize('Unscheduled', 260)).toBeLessThan(LARGEST);
-    expect(titleSize('Today', 110)).toBeLessThan(titleSize('Today', 200));
+    expect(titleSize('Alarms & Reminders', 260)).toBeLessThan(LARGEST);
+    expect(titleSize('Today', 80)).toBeLessThan(titleSize('Today', 200));
   });
 
   it('only ever returns one of the steps', () => {
@@ -54,6 +60,10 @@ describe('pageTitleSize', () => {
 
   it('wraps a longer name at the last step', () => {
     expect(pageTitleSize('Slow-cooked white bean stew with greens', width)).toBe(PAGE_TITLE_SIZES[2]);
+  });
+
+  it('is never larger than the title of the screen it was opened from', () => {
+    expect(Math.max(...PAGE_TITLE_SIZES, PAGE_TITLE_LONG)).toBeLessThanOrEqual(LARGEST);
   });
 
   it('steps down once more for a name that would run past two lines', () => {

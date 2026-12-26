@@ -2215,7 +2215,7 @@ function makeStyles(colors: Colors) {
     emptyScroll: { flex: 1 },
     emptyScrollContent: { flexGrow: 1 },
     totalsEmptyNote: { marginHorizontal: sectionCard.inset, marginTop: sectionCard.gap },
-    sectionAdd: { alignSelf: 'center' },
+    sectionAdd: { height: sectionCard.headLine, justifyContent: 'center' },
     dropSlot: {
       marginHorizontal: sectionCard.inset,
       borderWidth: spacing.xs,
