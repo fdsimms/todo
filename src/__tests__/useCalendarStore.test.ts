@@ -6,6 +6,7 @@ import { dayKeyOf } from '../utils/dateUtils';
 import { fetchEvents } from '../utils/calendarSync';
 import { isDemoModeActive } from '../utils/demoState';
 import type { BusyEvent } from '../utils/calendarBusy';
+import { resetStore } from '../testSupport/resetStore';
 
 jest.mock('react-native', () => ({
   Platform: { OS: 'ios' },
@@ -38,13 +39,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   (dbGetSetting as jest.Mock).mockReturnValue(null);
   (isDemoModeActive as jest.Mock).mockReturnValue(false);
-  useCalendarStore.setState({
-    events: [], perCalendar: {}, calendarsById: {}, windowStart: null, windowEnd: null, loaded: false,
-    readFailed: false,
-    pastEvents: [], pastLoaded: false, pastReadAt: null, handledHistory: {}, handledLoaded: false,
-    aheadEvents: [], aheadLoaded: false, aheadWindowEnd: null,
-    gridEvents: [], gridCalendarsById: {}, gridLoaded: false, gridStart: null, gridEnd: null, gridUnread: false,
-  });
+  resetStore(useCalendarStore);
   useSettingsStore.setState({
     calendarReadEnabled: true, calendarIds: ['cal-1'], dayResetTime: '00:00', calendarPeopleHistory: true,
     vacationMode: false, vacationHiddenCalendarIds: [], vacationEnd: null,

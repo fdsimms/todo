@@ -90,6 +90,7 @@ import { deleteCalendarEvent } from '../utils/calendarSync';
 import { setDemoModeActive } from '../utils/demoState';
 import { blockOfferOpenNotes } from '../utils/blockOfferTasks';
 import type { FoodLogEntry, FoodNutrition, GroceryItem, Person, Project, Task, TaskGroup, TitleRule } from '../types';
+import { resetStore } from '../testSupport/resetStore';
 
 // The rule day marks (`rule_day_marks`) and the weather rows this phone wrote,
 // kept in memory so a pass's spend and check meet the same set; cleared in the
@@ -734,10 +735,7 @@ beforeEach(() => {
   useWaniKaniStore.getState.mockReturnValue({ snapshot: null });
   const { useTravelTimeStore } = jest.requireMock('../store/useTravelTimeStore') as { useTravelTimeStore: { getState: jest.Mock } };
   useTravelTimeStore.getState.mockReturnValue({ estimates: {} });
-  useTaskStore.setState({
-    tasks: [], tagRegistry: [], initialized: false, lastAction: null, undoStack: [], redoStack: [],
-    readyOffer: null, completionHoldIds: [], completionCollapseIds: [], quotaHoldIds: [],
-  });
+  resetStore(useTaskStore);
   useTaskGroupStore.setState({ groups: [], initialized: false });
   useProjectStore.setState({ projects: [], initialized: false });
   useTemplateStore.setState({ templates: [], initialized: false });

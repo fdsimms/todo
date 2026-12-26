@@ -11,6 +11,7 @@ import { addDays } from 'date-fns/addDays';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { getCurrentDayStart } from '../utils/dateUtils';
 import { healthBridge } from '../utils/healthBridge';
+import { resetStore } from '../testSupport/resetStore';
 
 // Same reason every other store test stubs it: the real module drags
 // expo-sqlite into the graph, and nothing here touches the database.
@@ -70,16 +71,7 @@ beforeEach(() => {
     readBloodPressureSeries: jest.fn().mockResolvedValue('[]'),
   };
   (healthBridge as jest.Mock).mockReturnValue(bridge);
-  useHealthStore.setState({
-    today: null,
-    refreshing: false,
-    history: null,
-    loadingHistory: false,
-    weightSeries: null,
-    loadingWeight: false,
-    sleepNights: null,
-    loadingSleep: false,
-  });
+  resetStore(useHealthStore);
   // A goal on the Health basis makes refreshWeight read active energy, which a
   // test holding readDailyHealth open would then wait on for ever.
   useSettingsStore.setState({ dayResetTime: '00:00', weightGoal: null });

@@ -4,6 +4,10 @@ paths:
   - "src/utils/*CalendarSync.ts"
   - "src/utils/remindersImport*.ts"
   - "src/utils/groceryReminderMirror.ts"
+  - "src/utils/quickEvent*.ts"
+  - "src/utils/savedEvents.ts"
+  - "src/components/QuickEventSheet.tsx"
+  - "mcp/src/calendarTools.ts"
 ---
 
 # Writing to the system calendar and Reminders
@@ -21,3 +25,6 @@ written over the top. Reminders have no such helper, so `mirrorOnce` (`reminders
 keeps the location it read and passes it along. A new `updateEventAsync` goes through
 `rewriteEvent`, and a new `updateReminderAsync` sends back every field the native save assigns,
 not only the one it means to change.
+
+**An edit starts from the event as it is on the calendar now and lays only the changed fields over
+it.** A control that can't show everything the event has leaves that part alone.

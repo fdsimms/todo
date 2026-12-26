@@ -7,6 +7,7 @@
  */
 import { useScreenTimeStore } from '../store/useScreenTimeStore';
 import { screenTimeBridge } from '../utils/screenTimeBridge';
+import { resetStore } from '../testSupport/resetStore';
 
 // Same reason every other store test stubs it: the real module drags
 // expo-sqlite into the graph, and nothing here touches the database.
@@ -39,7 +40,7 @@ beforeEach(() => {
     stopMonitoring: jest.fn(),
   };
   (screenTimeBridge as jest.Mock).mockReturnValue(bridge);
-  useScreenTimeStore.setState({ crossings: [], refreshing: false });
+  resetStore(useScreenTimeStore);
 });
 
 describe('refresh', () => {

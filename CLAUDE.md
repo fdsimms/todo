@@ -304,7 +304,7 @@ npm run verify       # the whole verification loop, below
 **The verification loop is `npm run verify`**, which is:
 
 ```bash
-node scripts/check-node-modules.js && tsc --noEmit && tsc -p mcp/tsconfig.json && npm test && npm run docs && git status --short
+node scripts/check-node-modules.js && tsc --noEmit && tsc -p mcp/tsconfig.json && npm test && npm run docs && node scripts/removed-decisions.cjs && git status --short
 ```
 
 The first step fails when `node_modules` (or `mcp/node_modules`) no longer matches its lockfile, a
@@ -320,14 +320,12 @@ the suite is about a minute. Run one test file while iterating, and the whole lo
 commit. All of it is green on `main`; if anything is red, it's you.
 
 **"It's you" still holds when the loop is red before you've touched anything.** Several sessions
-land PRs into this repo close together, and one of them can merge with a break the others'
-verification loops hadn't caught yet — a type left stale by a sibling change, a test asserting a
-shape a merge removed. Running the loop on an unrelated branch and seeing it fail is how that
-surfaces, and the fix is exactly "Bugs found in passing" above, not a separate case: small,
-one place, obvious right answer → fix it in the same PR and say so in the description. Don't shrug it off as "not my diff" and
-push anyway; a red `main` blocks every branch cut afterward until someone notices and fixes it,
-and "someone" is whoever's loop happens to hit it next. Ambiguous or multi-file → same as any
-other passing-bug call, ask rather than guess or widen the PR.
+land PRs close together, and one can merge with a break the others' loops hadn't caught yet: a type
+left stale by a sibling change, a test asserting a shape a merge removed. That is "Bugs found in
+passing" above, not a separate case: small, one place, obvious right answer → fix it in the same PR
+and say so in the description; ambiguous or multi-file → ask rather than guess or widen the PR. Don't
+shrug it off as "not my diff" and push anyway: a red `main` blocks every branch cut afterward until
+somebody fixes it.
 
 Don't run `npx expo export` locally to check your work — it's the slowest thing CI does and only
 catches bundle-time breakage (a bad import path, a missing asset, a native config change), so run
@@ -436,7 +434,7 @@ file named here.
 | `database.md` | `src/db`, `src/types`, the MCP serializer | Database schema / migrations, new-field parity, sync stamps |
 | `native.md` | `modules`, `targets`, `plugins`, `patches`, `app.json`, `App.tsx` | iOS native extension targets, verifying an unfamiliar API |
 | `generated-tasks.md` | the generators and their rule sheets | a generated task the app deletes, day-keyed rule marks |
-| `calendar-and-reminders.md` | calendar and Reminders sync | every event update goes through `rewriteEvent` |
+| `calendar-and-reminders.md` | calendar and Reminders sync, the event sheet, the MCP's calendar tools | every event update goes through `rewriteEvent`, an edit changes only its own fields |
 
 A new rule about one layer or folder goes in its rules file, or in a new one with its own `paths:`; this
 file is for rules that cut across features. `check-doc-stats.js --check` (run by CI and `npm run docs`)
@@ -456,18 +454,16 @@ whole diff is what keeps it coherent.
 **Reach for Explore, not a manual read, on the big files `docs/repo-stats.md` names.**
 Grepping and reading the surrounding range is still the right move (see above), but for an
 unfamiliar change to `useTaskStore.ts`, `TaskEditor.tsx`, `TodayScreen.tsx`, or any of the others
-it lists, running that grep-then-read loop through an Explore agent keeps the raw file
-content out of your own context
-— you get the relevant chunk and a citation, not the whole file. Reach for it especially when
-you expect more than one round trip into the same file.
+it lists, an Explore agent running that loop keeps the raw file out of your own context: you get the
+relevant chunk and a citation. Reach for it especially when you expect more than one round trip into
+the same file.
 
 **Say the sequence before a change that spans layers.** Anything touching db + store + UI
 should be planned in a sentence or two first, because the constraint almost always lives
 downstream: the schema and the visibility rules decide what the UI is allowed to do, not the
-other way round. When the plan requires understanding current behavior in each layer first,
-fan that out — one Explore agent per layer, run in parallel — rather than reading them
-sequentially yourself; the layers are independent to read even though the change across them
-isn't.
+other way round. When the plan needs each layer's current behavior first, fan that
+out, one Explore agent per layer in parallel, rather than reading them in turn yourself: the layers
+are independent to read even though the change across them isn't.
 
 **Recommend the best option.** When there's a choice between several ways to do something,
 recommend the best one, even if another option would be simpler. Don't steer toward the simpler
@@ -480,16 +476,20 @@ Adjacent code that looks improvable isn't the task; don't rewrite it. If it's a 
 follow-up worth doing, ask (see "Bugs found in passing" and "Follow-up and out-of-scope work").
 
 **This file and `docs/arch/` are strong defaults, not settled decisions.** Most carry the
-reasoning that led to them — read it before deviating, since a "don't do X" note usually means X
-was tried and failed for a stated reason, and silently redoing X wastes a round trip. But these
-get overridden often in practice, so don't treat the presence of a rule as the end of the
-conversation: if a case doesn't seem to fit the stated reasoning, or there's a genuinely better
-approach, say so and ask rather than either blindly complying or silently ignoring it. The bar is
-explaining why the reasoning doesn't apply here, not just disliking the rule. That applies to the
-`docs/arch/` files too: they were part of this file until they made it too expensive to load,
-being in another file doesn't make them any less worth reading, and the routing table says which
-one to read first for a given change. When the user agrees to a change that goes against one of
-these rules, rewrite or delete the rule in the same PR, so the guidance says what the code does.
+reasoning that led to them. Read it before deviating, since a "don't do X" note usually means X
+was tried and failed for a stated reason, and silently redoing X wastes a round trip. But they get
+overridden often in practice, so a rule isn't the end of the conversation: if a case doesn't seem to
+fit the stated reasoning, or there's a genuinely better approach, say so and ask rather than either
+blindly complying or silently ignoring it. The bar is explaining why the reasoning doesn't apply
+here, not just disliking the rule. The `docs/arch/` files count as much as this one: they were part
+of it until they made it too expensive to load, and the routing table says which to read first for a
+given change. When the user agrees to a change that goes against one of these rules, rewrite or
+delete the rule in the same PR, so the guidance says what the code does.
+
+**"The owner's choice" in a comment or doc marks a decision: ask before changing what it describes.**
+When the owner picks between options and a later session could undo it without noticing, leave a mark
+at the site: what was picked, what was turned down, and the date. `npm run verify` prints any such
+line your branch removes.
 
 ## Architecture
 

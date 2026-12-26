@@ -921,7 +921,8 @@ right on Today and was missing from the screen it belongs to. Each is worked out
 sides call (`completionCoinsFor`, `stoppedTimerPatch`, `supplyOrderPatch`, `catchUpLogIds`,
 `awayDatesFromAnswer`, `finishesProject`), and reopening takes the same records back. **A record
 added to the store's `completeTask` is added to the replica's in the same change**, through a shared
-function, with a case in `completionRecords.test.ts`.
+function, with a case in `completionRecords.test.ts`. `storeParity.test.ts` runs both sides on the demo
+data and fails on any row they write differently; what differs on purpose is listed there with its reason.
 
 The extraction changed one thing and only one: every row is now computed before any is written,
 where the store used to interleave `dbUpdateTask(completed)` with the successor's computation.
@@ -1144,12 +1145,14 @@ A dollar-priced reward can be `taxable`: `create_reward`/`update_reward` add the
 - **A wish-list claim checks its item off neutrally**, as `RewardsScreen`'s `claim` does (no coins on
   top of the spend), inside one transaction with the spend. `unclaim_reward` reopens the item only if
   it was checked off at or after the claim, so an item the person finished earlier is left alone.
-- **Refused rather than half-done.** A habit with a penalty (a slip also charges an app block, which only the phone can set), a one-off
-  task or a not-yet-due repeat for `mark_missed` (the app silently skips it), and anything while
-  rewards are switched off.
+- **Refused rather than half-done.** A habit with a penalty (a slip also charges an app block, which only the phone can set), a
+  not-yet-due repeat for `mark_missed` (the app silently skips it) or a planned meal's task before its
+  day (the app does nothing), and anything while rewards are switched off. `mark_missed` takes a
+  one-off, a mission or a record task, as the app does.
 - **`mark_done_by_other` is the same walk with `byOther: true`**, in `tools.ts` rather than
   `rewardTools.ts` since it moves no coins: it completes the occurrence (and a one-off), writes no
-  coin entry, logs no dose and leaves the streak alone, stamping `Task.doneByOtherAt`. It asks no
+  coin entry, logs no dose and leaves the streak alone, stamping `Task.doneByOtherAt`. The last step
+  of a planned meal still marks the meal cooked: somebody cooked it, whoever it was. It asks no
   question, because nobody here did the thing the question is about.
 - **Undo is the paired tool.** `unclaim_reward` takes a claim back by the id `claim_reward` returned,
   `reopen_task` takes back a miss and its coins, `undo_slip` a slip. `withdraw` of a bounty is not
@@ -1494,8 +1497,9 @@ the tool says they were not asked. The other direction clears the stamp and reop
 finished the meal; the recipe's count and the opened packets stay, the app's rules. The phone does
 not re-tick a meal's task when a cooked meal arrives by sync, which is why the server completes it
 here rather than leaving it to catch up. The same pairing runs the other way: completing the last
-step of a meal's task here marks the meal cooked, as `completeTask` does on the phone, and
-`reopen_task` on that step points at `set_meal_cooked`.
+step of a meal's task here, or marking it done by somebody else, marks the meal cooked, as
+`completeTask` does on the phone, and `reopen_task` on that step points at `set_meal_cooked`. A
+missed step cooked nothing, and neither does a "Log dinner" task, so `reopen_task` puts those back itself.
 
 `set_meal_skipped` is the meal strip's Skip and Not skipped (`MealSkip`, a row per day and meal
 under `spawnSeed.mealSkip`'s derived id, so a skip made here and on the phone is one row). It writes

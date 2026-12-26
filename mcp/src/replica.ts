@@ -2455,15 +2455,17 @@ export interface Replica {
    * Mark a repeating task's occurrence missed: `useTaskStore.markMissed`, which
    * is `completeTask` with `missed: true`. The streak breaks, the next
    * occurrence is created, and the coins it costs are written. `reopenTask`
-   * undoes it. Refused for a one-off task and for one that is not due yet, where
-   * the app would silently skip it instead.
+   * undoes it. A one-off closes with no successor. Refused for a repeat that is
+   * not due yet, where the app would silently skip it instead, and for a planned
+   * meal whose day hasn't come, where the app does nothing.
    */
   markMissed(id: string): CompletedResult;
   /**
    * Close a task as done by somebody else: `completeTask` with `byOther: true`.
    * The occurrence is completed and any next one created, but it earns no coins,
-   * the streak neither advances nor breaks, and no dose is logged. Works on a
-   * one-off too. `reopenTask` undoes it. No answer is asked for: nobody here did
+   * the streak neither advances nor breaks, and no dose is logged. The last step
+   * of a planned meal still marks the meal cooked, since somebody cooked it.
+   * Works on a one-off too. `reopenTask` undoes it. No answer is asked for: nobody here did
    * the thing the question is about.
    */
   markDoneByOther(id: string): CompletedResult;
@@ -3357,7 +3359,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
   /**
    * What reopening cannot undo from here. Each is state on the phone or in a
    * store this server has no copy of: a calendar event the completion logged, a
-   * screen-time credit, and a meal marked cooked or logged by a meal task. The
+   * screen-time credit, and a meal marked cooked by its task. The
    * app's own Logbook undoes all of them, so the answer is to do it there.
    */
   function reopenRefusal(task: Task): string | null {
@@ -3367,7 +3369,9 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
     if (task.penaltyCreditedAt) {
       return 'That completion credited a screen-time penalty, which only the phone can take back. Reopen it in the app.';
     }
-    if (generatedSourceOf(task, 'mealCook') || generatedSourceOf(task, 'mealLogNudge') || (generatedSourceOf(task, 'mealSlot') && completesMealSlot(task))) {
+    // A miss cooked nothing, so there is no meal to take back with it, and neither
+    // does "Log dinner" (mealLogNudge), which only asks about a meal already past.
+    if (!visibility.isMissed(task) && (generatedSourceOf(task, 'mealCook') || (generatedSourceOf(task, 'mealSlot') && completesMealSlot(task)))) {
       return 'That completion marked a meal on the plan cooked. set_meal_cooked with cooked: false un-cooks the meal and reopens this task with it.';
     }
     if (task.logSavedMealId && db.dbGetFoodLogEntriesForTask(task.id).some(e => e.healthSampleIds.length > 0)) {
@@ -4550,13 +4554,14 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
 
     // A meal's task finishing is that meal being cooked, as on the phone
     // (useTaskStore's cookedEntryId): a legacy cook task, or the step that ends
-    // a meal slot's chain. Never on a miss. `cookMeal` stamps the meal before
+    // a meal slot's chain. Whoever cooked it, so somebody else's counts too, but
+    // never a miss. `cookMeal` stamps the meal before
     // it completes anything, so the tasks it finishes in turn find it cooked
     // and stop here.
     // A cooking completes other tasks of its own, which this list doesn't name,
     // so after one the cache is left empty for a full reload.
     let cooked = false;
-    if (mode === 'completed') {
+    if (!missed) {
       const entryId = generatedSourceOf(task, 'mealCook') ?? (completesMealSlot(task) ? mealSlotEntryIdOf(task) : null);
       if (entryId) cooked = cookMeal(entryId) !== null;
     }
@@ -7343,15 +7348,20 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
       // markMissed. Refused here instead (completionRefusal), because a tool that
       // says "missed" and rolls the task forward unmissed is a claim the person
       // did not make. A one-off closes as missed with no successor.
-      const refusal = completion.completionRefusal(task);
+      const refusal = completion.completionRefusal(task, { missed: true });
       if (refusal) throw new Error(refusal);
+      // A planned meal's task has no repeat to be early for, so it needs the
+      // app's own test: it can't be missed before its day.
+      if (task.generatedKind === 'mealSlot' && !visibility.isMissableMealPlanTask(task)) {
+        throw new Error("That task is for a planned meal whose day hasn't come yet, so it can't be missed yet.");
+      }
       return finishCompletion(task, undefined, 'missed');
     },
 
     markDoneByOther(id: string): CompletedResult {
       const task = tasks().find(t => t.id === id);
       if (!task) throw new Error(missingTask(id));
-      const refusal = completion.completionRefusal(task);
+      const refusal = completion.completionRefusal(task, { byOther: true });
       if (refusal) throw new Error(refusal);
       return finishCompletion(task, undefined, 'other');
     },

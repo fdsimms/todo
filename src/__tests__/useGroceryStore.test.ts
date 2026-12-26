@@ -57,6 +57,7 @@ import type { PantryAction } from '../utils/searchActions';
 import { expiresAtForPurchase, expiryDaysFromNow, expiryKeyFor, openShelfLifeDaysFor } from '../utils/groceryShelfLife';
 import { FROZEN_REASON, PORTION_PRODUCT_KEY } from '../types';
 import type { GroceryItem, GroceryList, GroceryListEntry, ItemProduct, ItemShopLink, ItemSubLink, Shop, StoreAlias, Task } from '../types';
+import { resetStore } from '../testSupport/resetStore';
 
 jest.mock('../db/database', () => ({
   dbTaskWasDeleted: jest.fn().mockReturnValue(false),
@@ -417,11 +418,8 @@ beforeEach(() => {
   mockLeftovers = [];
   mockLeftoverReconciles.length = 0;
   mockCollapsedGroceryGroups = [];
+  resetStore(useGroceryStore);
   seed([]);
-  // Every test starts with an empty history. Undo used to null a single slot,
-  // so a test that ended on an undo left one behind that looked clean; a stack
-  // resurfaces whatever was under it in the next test instead.
-  useGroceryStore.getState().clearUndoHistory();
 });
 
 // ─── initialize ──────────────────────────────────────────────────────────────
