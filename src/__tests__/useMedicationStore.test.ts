@@ -10,6 +10,7 @@ import {
   dbGetSetting,
   dbSetSetting,
 } from '../db/database';
+import { resetStore } from '../testSupport/resetStore';
 
 jest.mock('../db/database', () => ({
   dbGetAllMedicationLogs: jest.fn(() => []),
@@ -35,7 +36,7 @@ jest.mock('../utils/dateUtils', () => ({
 
 beforeEach(() => {
   jest.clearAllMocks();
-  useMedicationStore.setState({ logs: [], archived: [], registered: [], settings: {}, refills: [], milestoneDismissed: [], initialized: false });
+  resetStore(useMedicationStore);
 });
 
 const state = () => useMedicationStore.getState();
@@ -286,10 +287,6 @@ describe('removeLatestLogForTask', () => {
 });
 
 describe('limits and supply', () => {
-  beforeEach(() => {
-    useMedicationStore.setState({ settings: {}, lastSummaryAt: null });
-  });
-
   it('stores a limit under the match key with a since stamp', () => {
     state().setLimit(' Ibuprofen ', { minHours: 6, maxPer24h: 4, notify: true });
     const limit = state().settings.ibuprofen.limit!;

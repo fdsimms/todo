@@ -12,6 +12,7 @@ import {
 import type { Leftover, Task } from '../types';
 import { daysInFridge, isLiveLeftover, keepDaysBetween, needsAttention } from '../utils/leftovers';
 import { dayKeyOf, getLogicalToday } from '../utils/dateUtils';
+import { resetStore } from '../testSupport/resetStore';
 
 /** A local wall-clock time as the ISO instant the app stores, so the suite reads the same in any zone. */
 const localIso = (local: string) => new Date(local).toISOString();
@@ -138,6 +139,7 @@ beforeEach(() => {
   mockLeftoverUseUpTasks = false;
   mockLeftoverUseUpTaskCategory = null;
   mockTaskState.tasks = [];
+  resetStore(useLeftoverStore);
   seed([]);
 });
 
@@ -196,10 +198,6 @@ describe('setPendingFinishLeftover', () => {
 });
 
 describe('askFinishLeftover', () => {
-  beforeEach(() => {
-    useLeftoverStore.setState({ pendingFinishLeftoverId: null, pendingUseUpLeftoverId: null });
-  });
-
   it('asks about a live leftover', () => {
     const live = useLeftoverStore.getState().logLeftover({ title: 'Chili' })!;
     useLeftoverStore.getState().askFinishLeftover(live.id);

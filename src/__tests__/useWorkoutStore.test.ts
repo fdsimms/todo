@@ -30,6 +30,7 @@ import {
   workoutExportCsv,
   type PlannedImportSession,
 } from '../utils/workoutCsv';
+import { resetStore } from '../testSupport/resetStore';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 let mockRawDb: any;
@@ -105,8 +106,8 @@ beforeEach(() => {
   for (const t of ['exercises', 'workout_routines', 'workout_programs', 'workout_routine_versions', 'workout_program_versions', 'workout_sessions', 'workout_sets']) {
     mockRawDb.exec(`DELETE FROM ${t}`);
   }
+  resetStore(useWorkoutStore);
   useWorkoutStore.getState().initialize();
-  useWorkoutStore.setState({ pendingHealthWriteRefusal: false });
   mockTasks = [];
   jest.clearAllMocks();
   mockWrite.mockResolvedValue({ outcome: 'off', workoutId: null, sampleIds: [] });

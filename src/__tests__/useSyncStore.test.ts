@@ -29,6 +29,7 @@ import { joinAfterErasing, runSyncAll } from '../utils/syncEngine';
 import { loadSecureKey, makeSecureKeyReadableWhileLocked, saveSecureKey } from '../utils/secureApiKey';
 import { logError } from '../utils/errorLog';
 import { emptyApplyReport } from '../utils/syncMerge';
+import { resetStore } from '../testSupport/resetStore';
 
 jest.mock('../db/database', () => ({
   dbGetDeviceId: jest.fn().mockReturnValue('phone1'),
@@ -104,21 +105,7 @@ beforeEach(() => {
   (makeSecureKeyReadableWhileLocked as jest.Mock).mockResolvedValue(true);
   (cloudKitUnavailableReason as jest.Mock).mockResolvedValue(null);
   (isCloudKitSyncAvailable as jest.Mock).mockReturnValue(true);
-  useSyncStore.setState({
-    initialized: false,
-    enabled: false,
-    supported: false,
-    phase: 'idle',
-    lastSyncedAt: null,
-    problem: null,
-    lastSummary: null,
-    recipeImagesVersion: 0,
-    serverUrl: '',
-    hasServerToken: false,
-    serverHealthLogs: false,
-    serverJournal: false,
-    serverHeld: false,
-  });
+  resetStore(useSyncStore);
   // A device with nothing of its own, so a server set up below syncs at once;
   // the cases about the question turn this on.
   (dbHasOwnSyncData as jest.Mock).mockReturnValue(false);

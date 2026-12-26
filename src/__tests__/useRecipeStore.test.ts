@@ -11,6 +11,7 @@ import { LEFTOVER_KEEP_DAYS_MAX, RECIPE_STEP_NOTE_MAX_LENGTH } from '../types';
 import { groceryNameKey } from '../utils/groceryParse';
 import { makeIngredient } from '../utils/recipeUtils';
 import { deleteRecipeImage } from '../utils/recipePhoto';
+import { resetStore } from '../testSupport/resetStore';
 
 // Only the file delete is stubbed, so a test can see which photos a delete
 // cleans up; everything else in the module is the real thing.
@@ -111,6 +112,7 @@ function seed(recipes: Recipe[]) {
 beforeEach(() => {
   jest.clearAllMocks();
   (dbGetAllRecipes as jest.Mock).mockReturnValue([]);
+  resetStore(useRecipeStore);
   seed([]);
 });
 

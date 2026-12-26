@@ -17,6 +17,7 @@ import {
 import { logFoodEntryToHealth, pendingWriteAction, retractFoodEntryFromHealth } from '../utils/healthFoodSync';
 import { estimateAmountPatch } from '../utils/foodLog';
 import type { FoodLogEntry, FoodNutrition } from '../types';
+import { resetStore } from '../testSupport/resetStore';
 
 jest.mock('react-native', () => ({ Platform: { OS: 'ios' } }));
 jest.mock('../utils/checkInRecording', () => ({ cancelCheckInFor: jest.fn() }));
@@ -159,10 +160,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockRows.length = 0;
   (dbGetFoodLogEntry as jest.Mock).mockImplementation((id: string) => mockGetRow(id));
-  useFoodLogStore.setState({
-    entries: [], rangeStart: null, rangeEnd: null, totalCount: 0, initialized: false,
-    lastAction: null, undoStack: [], redoStack: [],
-  });
+  resetStore(useFoodLogStore);
 });
 
 const state = () => useFoodLogStore.getState();
@@ -255,7 +253,6 @@ describe('addEntry, when Health refuses the write', () => {
   beforeEach(() => {
     mockSettingsState.healthFoodWriteRefusalSeen = false;
     (mockSettingsState.setHealthFoodWriteRefusalSeen as jest.Mock).mockClear();
-    useFoodLogStore.setState({ pendingHealthWriteRefusal: false });
   });
 
   it('tells subscribers once for an added entry, however many times it sets', () => {
@@ -544,8 +541,6 @@ describe('syncing water-quota tasks after a food-log write', () => {
 });
 
 describe('addEntry, what a person just logged', () => {
-  beforeEach(() => useFoodLogStore.setState({ justLogged: null }));
-
   it('names a person’s own log for the reward prompt, until the prompt clears it', () => {
     state().addEntry(draft({ label: 'Brownie' }));
     expect(state().justLogged?.labels).toEqual(['Brownie']);
