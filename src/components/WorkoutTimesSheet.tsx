@@ -200,7 +200,7 @@ export function WorkoutTimesSheet({ visible, start, end, initial, healthLimited,
 
 const makeStyles = (colors: Colors) => StyleSheet.create({
   card: { padding: spacing.md },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: spacing.smd },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: spacing.lg },
   headerEnd: { minWidth: 64, alignItems: 'flex-end' },
   title: { color: colors.text, fontSize: font.md, fontWeight: fontWeight.semibold },
   day: {
