@@ -694,6 +694,17 @@ describe('cascadeEntries', () => {
     expect(cascade.map(c => c.overlays)).toEqual([false, true]);
   });
 
+  it('keeps the left edge for an entry that only meets the empty tail of an earlier one', () => {
+    // A five-minute entry is packed as 24 minutes, so it runs a little past 1:30.
+    const { cascade } = place([
+      makeEvent(at(13, 10), at(13, 15), { id: 'leave' }),
+      makeEvent(at(13, 30), at(16, 15), { id: 'hangout' }),
+    ]);
+    expect(cascade.map(c => c.depth)).toEqual([0, 0]);
+    expect(cascade.map(c => c.overlays)).toEqual([false, true]);
+    expect(cascade.map(c => c.split)).toEqual([false, false]);
+  });
+
   it('says how much of an earlier entry its title keeps before a later one starts', () => {
     const { cascade } = place([
       makeEvent(at(9), at(12), { id: 'a' }),
