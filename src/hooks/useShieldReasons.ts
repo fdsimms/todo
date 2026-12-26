@@ -68,11 +68,6 @@ export function useShieldReasons(): ShieldReasonEntry[] {
   const vacationStart = useSettingsStore(s => s.vacationStart);
   const vacationEnd = useSettingsStore(s => s.vacationEnd);
   const [now, setNow] = useState(() => new Date());
-  // The same pause `buildShieldState` applies, so the page agrees with the shield.
-  const schedules = useMemo(
-    () => withVacationPause(storedSchedules, { on: vacationOn, start: vacationStart, end: vacationEnd }, now),
-    [storedSchedules, vacationOn, vacationStart, vacationEnd, now],
-  );
   // Bumped by the timer below so the effect re-arms for the following boundary.
   const [tick, setTick] = useState(0);
   // A speed bump is raised by the monitor extension, often with the app closed,
@@ -96,6 +91,10 @@ export function useShieldReasons(): ShieldReasonEntry[] {
     const bumpAt = bump ? new Date(bump.untilIso) : null;
     const penaltyAt = penaltyUntil ? new Date(penaltyUntil) : null;
     const manualAt = manualBlock?.untilIso ? new Date(manualBlock.untilIso) : null;
+    // The same pause `buildShieldState` applies, so the page agrees with the shield.
+    // Worked out in here and never a dependency: it is a new array every time, so
+    // with `now` set above the effect would run itself again for as long as the page is open.
+    const schedules = withVacationPause(storedSchedules, { on: vacationOn, start: vacationStart, end: vacationEnd }, current);
     const boundary = nextScheduleBoundary(schedules, current);
     const next = [penaltyAt, manualAt, bumpAt, boundary].filter((d): d is Date => d !== null && d > current)
       .reduce<Date | null>((a, d) => (a === null || d < a ? d : a), null);
@@ -104,12 +103,12 @@ export function useShieldReasons(): ShieldReasonEntry[] {
     if (remaining <= 0 || remaining > MAX_TIMER_MS) return;
     const timer = setTimeout(() => setTick(t => t + 1), remaining + 50);
     return () => clearTimeout(timer);
-  }, [penaltyUntil, manualBlock, schedules, tick]);
+  }, [penaltyUntil, manualBlock, storedSchedules, vacationOn, vacationStart, vacationEnd, tick]);
 
   // Every input buildShieldState reads, so the list is asked for again when one
   // changes. None is read here: the answer comes from the stores themselves.
   return useMemo(
     () => currentShieldReasons(now),
-    [session, focusEnabled, penaltyUntil, penaltyEnabled, penaltyReason, gateEnabled, locked, keys, gateKey, unlockKey, manualBlock, speedBump, now, groups, assignments, schedules],
+    [session, focusEnabled, penaltyUntil, penaltyEnabled, penaltyReason, gateEnabled, locked, keys, gateKey, unlockKey, manualBlock, speedBump, now, groups, assignments, storedSchedules, vacationOn, vacationStart, vacationEnd],
   );
 }

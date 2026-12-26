@@ -174,7 +174,7 @@ export function SleepScreen() {
         ], screenSettings.action)}
       />
       <ScreenSettingsSheet {...screenSettings.sheet} />
-      <PageColors><HubPills hub="health" active="Sleep" /></PageColors>
+      <HubPills hub="health" active="Sleep" />
     </>
   );
 

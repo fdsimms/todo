@@ -7,6 +7,7 @@ import { HeaderField } from './HeaderField';
 import { useBrandFace } from '../theme/AppFont';
 import { useColors } from '../theme/ThemeContext';
 import { useFrameWidth } from '../hooks/useFrameWidth';
+import { useHeaderInset } from '../hooks/useHeaderInset';
 import { spacing, font, fontWeight, iconSize, interaction, lineHeight, textScale, type Colors } from '../theme';
 import { TITLE_TRACKING, pageTitleSize } from '../utils/headerTitle';
 
@@ -60,6 +61,7 @@ function Bar({
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const brandFace = useBrandFace('heavy');
   const { width: frameWidth } = useFrameWidth();
+  const inset = useHeaderInset();
 
   // In a pane there is nowhere to go back to: the list is still beside it.
   const embedded = useContext(EmbeddedPaneContext);
@@ -76,7 +78,7 @@ function Bar({
 
   if (compact) {
     return (
-      <View style={styles.compactRow}>
+      <View style={[styles.compactRow, { paddingHorizontal: inset }]}>
         {backButton}
         <Text style={styles.compactTitle} numberOfLines={2} accessibilityRole="header">{title}</Text>
         {actions ?? <View style={styles.spacer} />}
@@ -84,9 +86,9 @@ function Bar({
     );
   }
 
-  const size = pageTitleSize(title, frameWidth - spacing.md * 2 - (leading ? LEADING_ROOM : 0));
+  const size = pageTitleSize(title, frameWidth - inset * 2 - (leading ? LEADING_ROOM : 0));
   return (
-    <View style={styles.header}>
+    <View style={[styles.header, { paddingHorizontal: inset }]}>
       <View style={styles.bar}>
         {backButton}
         <View style={styles.actions}>{actions}</View>
@@ -111,17 +113,17 @@ function Bar({
 const LEADING_ROOM = 40;
 
 const makeStyles = (colors: Colors) => StyleSheet.create({
-  header: { paddingHorizontal: spacing.md, paddingBottom: spacing.md },
+  header: { paddingBottom: spacing.md },
   bar: { flexDirection: 'row', alignItems: 'center', minHeight: BACK },
   // Pulled out by the space around the glyph, so the glyph meets the margin.
   back: { width: BACK, height: BACK, marginLeft: -(BACK - iconSize.lg) / 2 - 3, alignItems: 'center', justifyContent: 'center' },
   actions: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end' },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.smd },
   // The side bearing and the last letter's clipping, as on `ScreenHeader`'s title.
-  title: { color: colors.accent, fontWeight: fontWeight.bold, flexShrink: 1, marginLeft: -2, paddingRight: spacing.xs },
+  title: { color: colors.accent, fontWeight: fontWeight.bold, flexShrink: 1, marginLeft: -1, paddingRight: spacing.xs },
   compactRow: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: BACK,
-    paddingHorizontal: spacing.md, paddingBottom: spacing.sm,
+    paddingBottom: spacing.sm,
   },
   compactTitle: { flex: 1, color: colors.text, fontSize: font.lg, lineHeight: lineHeight.lg, fontWeight: fontWeight.semibold, textAlign: 'center' },
   // Matches the chevron, so a title with no actions beside it still centers.

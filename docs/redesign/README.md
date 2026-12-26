@@ -123,13 +123,20 @@ the same thick round line and the same dots. A two-tone set and a plain solid on
 category can use one in place of its emoji, in its heading's own color; nobody's emoji changed. Widget tiles
 took their area's section color at the same time. The small icons inside rows and editors are still Ionicons.
 
+Then the header again, because it still belonged to the first version while the lists had moved on. A 54pt title
+over a gray block with a gold line was the loudest thing on a screen whose sections now had headings and colors
+of their own, and it sat on a different left edge from the cards. The title is 34pt and starts where the text on a
+card does, Light's field is the page's own gray, and the gold line is under the chosen tab in place of the folder
+shape. The sections' strips went from 43pt tall to 34, since on a day of small sections they were as much of the
+screen as the tasks. The header alone, with the strips left as they were, was mocked beside it.
+
 ## Switching later
 
 A's colors are in `src/theme/index.ts` and its shapes are in the shared components (`ScreenHeader`,
 `HubPills`, the tab bar, the task row), so another direction starts in the same places.
 
-- **C from A** is the smaller move: the colors above, the header field set to the page color, the folder
-  tabs swapped for a segmented control, and a list surface drawn behind each section.
+- **C from A** is the smaller move: the colors above, the header's tabs swapped for a
+  segmented control, and a list surface drawn behind each section.
 - **B from A** has the thing it needed first, a hue for every category and project (`src/utils/sectionColor.ts`).
   The panels and tinted pages follow from it.
 - Pieces can cross over. B's meal tiles and its tile-grid editor, and C's two-icon header, work in A's

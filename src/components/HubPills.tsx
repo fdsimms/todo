@@ -25,7 +25,7 @@ interface Props {
 }
 
 /**
- * The folder tabs under a hub screen's header (`HeaderTabs` draws them), and the
+ * The tabs under a hub screen's header (`HeaderTabs` draws them), and the
  * only way between the screens sharing one side-menu row.
  *
  * This was `GroceriesHubPills`, hard-coded to the four kitchen routes. Three

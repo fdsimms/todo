@@ -354,7 +354,7 @@ export function MedicationScreen() {
           <Beats total={dueCount.total} done={dueCount.done} label={`${dueCount.done} of ${dueCount.total} taken today`} style={styles.beats} />
         )}
       </ScreenHeader>
-      <PageColors><HubPills hub="health" active="Medications" /></PageColors>
+      <HubPills hub="health" active="Medications" />
     </>
   );
 

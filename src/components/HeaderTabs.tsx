@@ -8,7 +8,8 @@ import { useScrollEdgeFade } from '../hooks/useScrollEdgeFade';
 import { ScrollEdgeFade } from './ScrollEdgeFade';
 import { HoverTouchable } from './HoverTouchable';
 import { HeaderField } from './HeaderField';
-import { TabLabel, TabShape, TAB_FLARE, TAB_RADIUS, useTabHighlight } from './SlidingTab';
+import { useHeaderInset } from '../hooks/useHeaderInset';
+import { TabLabel, TabLine, TabLineAtRest, useTabHighlight } from './SlidingTab';
 
 export interface HeaderTab<K extends string = string> {
   key: K;
@@ -29,11 +30,14 @@ interface Props<K extends string> {
   onSelect: (key: K) => void;
 }
 
+/** Each side of a tab's label, and in a row of five or more. */
+const TAB_PADDING = 14;
+const TAB_PADDING_TIGHT = 9;
+
 /**
- * The folder tabs at the bottom of a header: the views of one screen (Today's
- * lenses) or the screens of one hub (`HubPills`). The chosen one is cut out of
- * the color field in the page's own color, so the list under it reads as its
- * contents.
+ * The tabs at the bottom of a header: the views of one screen (Today's lenses) or
+ * the screens of one hub (`HubPills`). The chosen one is bold with a gold line
+ * under it, and the first one's label starts where the title does.
  *
  * Goes straight after the `ScreenHeader` with nothing between, since it is the
  * bottom of the same field. Five tabs or more are set a little tighter, which is
@@ -48,6 +52,8 @@ export function HeaderTabs<K extends string>({ tabs, active, onSelect }: Props<K
   const reveal = usePillRowReveal(active);
   const fade = useScrollEdgeFade({ axis: 'horizontal' });
   const tight = tabs.length > 4;
+  const padding = tight ? TAB_PADDING_TIGHT : TAB_PADDING;
+  const inset = useHeaderInset();
   return (
     <HeaderField>
       <ScrollView
@@ -59,10 +65,10 @@ export function HeaderTabs<K extends string>({ tabs, active, onSelect }: Props<K
         horizontal
         showsHorizontalScrollIndicator={false}
         style={styles.scroll}
-        contentContainerStyle={styles.row}
+        contentContainerStyle={[styles.row, { paddingHorizontal: inset - padding }]}
         accessibilityRole="tablist"
       >
-        <TabShape highlight={highlight} color={page.bg} />
+        <TabLine highlight={highlight} color={page.headerMark} inset={padding} />
         {tabs.map(tab => {
           const isActive = tab.key === active;
           const count = tab.count ?? 0;
@@ -74,13 +80,14 @@ export function HeaderTabs<K extends string>({ tabs, active, onSelect }: Props<K
                 highlight.onTabLayout(tab.key)(e);
                 reveal.onPillLayout(tab.key)(e);
               }}
-              style={[styles.tab, tight && styles.tabTight, isActive && !highlight.ready && styles.tabUnplaced]}
+              style={[styles.tab, tight && styles.tabTight]}
               onPress={() => onSelect(tab.key)}
               activeOpacity={interaction.activeOpacity}
               accessibilityRole="tab"
               accessibilityState={{ selected: isActive }}
               accessibilityLabel={said ? `${tab.label}, ${said}` : tab.label}
             >
+              {isActive && !highlight.ready && <TabLineAtRest color={page.headerMark} inset={padding} />}
               <TabLabel
                 highlight={highlight}
                 tabKey={tab.key}
@@ -97,12 +104,12 @@ export function HeaderTabs<K extends string>({ tabs, active, onSelect }: Props<K
                     value={count}
                     style={tab.countFill
                       ? [styles.warningText, { color: textOnFill(tab.countFill, page) }]
-                      : [styles.count, tight && styles.labelTight, isActive && styles.countActive]}
+                      : [styles.count, tight && styles.labelTight]}
                     maxFontSizeMultiplier={textScale.badge}
                   />
                 </View>
               )}
-              {!!tab.dotLabel && <View style={[styles.dot, { backgroundColor: isActive ? page.accent : on.accent }]} />}
+              {!!tab.dotLabel && <View style={[styles.dot, { backgroundColor: on.accent }]} />}
             </HoverTouchable>
           );
         })}
@@ -118,20 +125,17 @@ const makeStyles = (page: Colors) => {
   return StyleSheet.create({
     // A ScrollView grows to fill its parent unless it's told not to.
     scroll: { flexGrow: 0, flexShrink: 0 },
-    // Starts where the first tab's flare meets the screen's edge.
-    row: { flexDirection: 'row', alignItems: 'flex-end', paddingHorizontal: TAB_FLARE },
+    row: { flexDirection: 'row', alignItems: 'flex-end' },
     tab: {
       flexDirection: 'row', alignItems: 'center', gap: spacing.xsm,
-      paddingHorizontal: TAB_RADIUS, paddingTop: 11, paddingBottom: spacing.smd,
+      paddingHorizontal: TAB_PADDING, paddingTop: 11, paddingBottom: spacing.smd,
       minHeight: interaction.minTouchTarget,
     },
-    tabTight: { paddingHorizontal: 9, gap: spacing.xs },
-    tabUnplaced: { backgroundColor: page.bg, borderTopLeftRadius: TAB_RADIUS, borderTopRightRadius: TAB_RADIUS },
+    tabTight: { paddingHorizontal: TAB_PADDING_TIGHT, gap: spacing.xs },
     label: { color: on.text, fontSize: font.md, lineHeight: 20, fontWeight: fontWeight.semibold, letterSpacing: -0.15 },
     labelTight: { fontSize: font.smd },
-    labelActive: { color: page.text, fontWeight: fontWeight.bold },
+    labelActive: { fontWeight: fontWeight.bold },
     count: { color: on.textSecondary, fontSize: font.md, lineHeight: 20, fontWeight: fontWeight.medium, fontVariant: ['tabular-nums'] },
-    countActive: { color: page.textSecondary },
     warning: {
       minWidth: 18, minHeight: 18, borderRadius: radius.full, paddingHorizontal: spacing.xs,
       alignItems: 'center', justifyContent: 'center',

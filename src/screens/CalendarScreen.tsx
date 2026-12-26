@@ -1307,9 +1307,7 @@ export function CalendarScreen() {
       <ScreenSettingsSheet {...screenSettings.sheet} />
       {searchOpen && <CalendarSearchPanel onClose={() => setSearchOpen(false)} onSelect={openSearchResult} />}
 
-      <PageColors on={onCardPage}>
-        <HeaderTabs tabs={VIEW_TABS} active={viewMode} onSelect={switchViewMode} />
-      </PageColors>
+      <HeaderTabs tabs={VIEW_TABS} active={viewMode} onSelect={switchViewMode} />
 
       {/* In each view one frame around everything that slides, so a swipe
           anywhere on it turns the page. */}
@@ -1495,7 +1493,7 @@ function makeStyles(colors: Colors) {
       flex: 1,
       backgroundColor: colors.bg,
     },
-    // Clear of the folder tabs above them.
+    // Clear of the tabs above them.
     calendar: {
       paddingTop: spacing.sm,
     },

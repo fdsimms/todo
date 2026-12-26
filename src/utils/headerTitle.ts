@@ -1,19 +1,17 @@
 /**
  * How large a screen's title is drawn (`ScreenHeader`): the largest step that
  * fits on one line beside the header's buttons. The titles are the brand's
- * heavy display face, set tight, so "Today" fills the space a poster would give
- * it and "Alarms & Reminders" still fits beside a button.
+ * heavy display face, set tight. The largest is twice a task's size: it was 54
+ * while the lists were plain, and over section cards with headings of their own
+ * that made the screen's name the only thing you saw.
  *
  * Steps rather than an exact fit, so the screens of one hub land on the same
  * one or two sizes instead of each having its own.
  */
-export const TITLE_SIZES = [54, 48, 42, 36, 32, 28] as const;
+export const TITLE_SIZES = [34, 30, 26, 22] as const;
 
 /** The title's line height, as a share of its size. */
 export const TITLE_LINE = 1.18;
-
-/** The height of the title's row: the largest step's line, so a screen whose title came out smaller is no shorter. */
-export const TITLE_ROW_HEIGHT = Math.round(TITLE_SIZES[0] * TITLE_LINE);
 
 /** Tracking, as a share of the size. The bigger the type, the tighter it is set. */
 export const TITLE_TRACKING = -0.045;
@@ -43,10 +41,11 @@ export function titleSize(title: string, available: number): number {
 /**
  * A pushed page's title (`DetailHeader`): a name somebody gave a project or a
  * recipe, so it may wrap. The largest step it fits on one line at, then the
- * wrapping step, and one smaller for a name that would run past two lines.
+ * wrapping step, and one smaller for a name that would run past two lines. Never
+ * larger than the title of the screen it was opened from.
  */
-export const PAGE_TITLE_SIZES = [44, 38, 32] as const;
-export const PAGE_TITLE_LONG = 26;
+export const PAGE_TITLE_SIZES = [TITLE_SIZES[0], 30, 28] as const;
+export const PAGE_TITLE_LONG = 24;
 /** How much of two lines a name can really fill, since it breaks at a space. */
 const TWO_LINES = 1.75;
 

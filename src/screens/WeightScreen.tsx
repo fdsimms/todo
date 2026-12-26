@@ -295,7 +295,7 @@ export function WeightScreen() {
         ], screenSettings.action)}
       />
       <ScreenSettingsSheet {...screenSettings.sheet} />
-      <PageColors><HubPills hub="health" active="Weight" /></PageColors>
+      <HubPills hub="health" active="Weight" />
     </>
   );
 

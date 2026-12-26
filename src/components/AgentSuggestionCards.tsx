@@ -193,7 +193,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   block: { marginBottom: spacing.md },
   labelRow: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.xsm,
-    marginHorizontal: sectionCard.inset + spacing.md, marginBottom: spacing.sm,
+    marginHorizontal: sectionCard.textInset, marginBottom: spacing.sm,
   },
   label: { ...fieldLabel(colors) },
   card: {
