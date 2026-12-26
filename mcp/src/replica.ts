@@ -3359,7 +3359,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
   /**
    * What reopening cannot undo from here. Each is state on the phone or in a
    * store this server has no copy of: a calendar event the completion logged, a
-   * screen-time credit, and a meal marked cooked or logged by a meal task. The
+   * screen-time credit, and a meal marked cooked by its task. The
    * app's own Logbook undoes all of them, so the answer is to do it there.
    */
   function reopenRefusal(task: Task): string | null {
@@ -3369,8 +3369,9 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
     if (task.penaltyCreditedAt) {
       return 'That completion credited a screen-time penalty, which only the phone can take back. Reopen it in the app.';
     }
-    // A miss cooked nothing, so there is no meal to take back with it.
-    if (!visibility.isMissed(task) && (generatedSourceOf(task, 'mealCook') || generatedSourceOf(task, 'mealLogNudge') || (generatedSourceOf(task, 'mealSlot') && completesMealSlot(task)))) {
+    // A miss cooked nothing, so there is no meal to take back with it, and neither
+    // does "Log dinner" (mealLogNudge), which only asks about a meal already past.
+    if (!visibility.isMissed(task) && (generatedSourceOf(task, 'mealCook') || (generatedSourceOf(task, 'mealSlot') && completesMealSlot(task)))) {
       return 'That completion marked a meal on the plan cooked. set_meal_cooked with cooked: false un-cooks the meal and reopens this task with it.';
     }
     if (task.logSavedMealId && db.dbGetFoodLogEntriesForTask(task.id).some(e => e.healthSampleIds.length > 0)) {

@@ -1499,7 +1499,7 @@ not re-tick a meal's task when a cooked meal arrives by sync, which is why the s
 here rather than leaving it to catch up. The same pairing runs the other way: completing the last
 step of a meal's task here, or marking it done by somebody else, marks the meal cooked, as
 `completeTask` does on the phone, and `reopen_task` on that step points at `set_meal_cooked`. A
-missed step cooked nothing, so `reopen_task` puts that one back itself.
+missed step cooked nothing, and neither does a "Log dinner" task, so `reopen_task` puts those back itself.
 
 `set_meal_skipped` is the meal strip's Skip and Not skipped (`MealSkip`, a row per day and meal
 under `spawnSeed.mealSkip`'s derived id, so a skip made here and on the phone is one row). It writes

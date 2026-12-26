@@ -87,6 +87,7 @@ const FROM_THE_DEMO: (Subject & { pick: (t: Task) => boolean })[] = [
   { name: 'one date of a set', pick: t => t.seriesId !== null },
   { name: 'the first step of a meal', pick: t => t.generatedKind === 'mealSlot' && isToday(t) && t.chainIndex === 0 },
   { name: 'a meal on a later day', pick: t => t.generatedKind === 'mealSlot' && !isToday(t) && t.chainItems.length === 1 },
+  { name: 'a meal to log', pick: t => t.generatedKind === 'mealLogNudge' },
   { name: 'a mission', pick: t => t.mission != null },
   { name: 'a record task', pick: t => t.generatedKind === 'weighIn' },
   { name: 'a medication with extras', pick: t => (t.medicationExtras ?? []).length > 0 },
