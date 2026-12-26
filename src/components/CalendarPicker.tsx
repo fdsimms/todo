@@ -493,7 +493,7 @@ const makeStyles = (colors: Colors, windowWidth: number, windowHeight: number) =
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingTop: spacing.md,
-    paddingBottom: spacing.sm,
+    paddingBottom: spacing.lg,
     paddingHorizontal: spacing.md,
   },
   headerTitle: {

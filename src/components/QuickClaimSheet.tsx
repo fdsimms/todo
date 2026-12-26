@@ -185,7 +185,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     gap: spacing.sm,
     paddingHorizontal: spacing.md,
     paddingTop: spacing.md,
-    paddingBottom: spacing.sm,
+    paddingBottom: spacing.lg,
   },
   headerText: { flexShrink: 1, gap: spacing.xs },
   balanceRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xsm },

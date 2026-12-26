@@ -350,7 +350,7 @@ function makeStyles(colors: Colors) {
       justifyContent: 'flex-end',
       paddingHorizontal: spacing.md,
       paddingTop: spacing.md,
-      paddingBottom: spacing.sm,
+      paddingBottom: spacing.lg,
     },
     titleBlock: { paddingHorizontal: spacing.md, paddingBottom: spacing.md },
     title: { ...pageTitle(colors) },
