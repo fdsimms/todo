@@ -31,6 +31,10 @@ paths:
 Moved out of `CLAUDE.md`, verbatim, so it loads only with the code it governs (see "Rules that load by path" there).
 These are the decisions every task path leans on, and each was shipped as a bug at least once first.
 
+**The MCP has its own copy of what completing, missing, skipping, reopening a task and deleting a category or tag write** (`mcp/src/replica.ts`).
+A record or setting added to the store's action goes in the replica's in the same change, or better in a shared function in `src/utils`;
+`storeParity.test.ts` fails when they differ.
+
 ## Pinning — a pinned task has two rows, and that's the feature
 
 Pinning adds a **copy** of a task to a "Pinned Tasks" block at the top of Today. The original row

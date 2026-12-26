@@ -921,7 +921,8 @@ right on Today and was missing from the screen it belongs to. Each is worked out
 sides call (`completionCoinsFor`, `stoppedTimerPatch`, `supplyOrderPatch`, `catchUpLogIds`,
 `awayDatesFromAnswer`, `finishesProject`), and reopening takes the same records back. **A record
 added to the store's `completeTask` is added to the replica's in the same change**, through a shared
-function, with a case in `completionRecords.test.ts`.
+function, with a case in `completionRecords.test.ts`. `storeParity.test.ts` runs both sides on the demo
+data and fails on any row they write differently; what differs on purpose is listed there with its reason.
 
 The extraction changed one thing and only one: every row is now computed before any is written,
 where the store used to interleave `dbUpdateTask(completed)` with the successor's computation.
