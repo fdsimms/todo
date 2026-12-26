@@ -292,7 +292,8 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/gymLocation.ts` — defaultGymId, applyLocationGym
 - `src/utils/gyms.ts` — GYM_DEFAULT_RADIUS_M, GYM_MIN_RADIUS_M, GYM_MAX_RADIUS_M, GYM_RADIUS_STEP_M, gymExerciseId, equipmentAvailable, unavailableExerciseIds, RoutineFit, routineFit, describeRoutineFit, +13 more
 - `src/utils/haptics.ts` — haptics
-- `src/utils/headerTitle.ts` — TITLE_SIZES, TITLE_LINE, TITLE_ROW_HEIGHT, TITLE_TRACKING, titleWidthEm, titleSize, PAGE_TITLE_SIZES, PAGE_TITLE_LONG, pageTitleSize
+- `src/utils/headerInset.ts` — headerInsetFor
+- `src/utils/headerTitle.ts` — TITLE_SIZES, TITLE_LINE, TITLE_TRACKING, titleWidthEm, titleSize, PAGE_TITLE_SIZES, PAGE_TITLE_LONG, pageTitleSize
 - `src/utils/healthBloodPressureSync.ts` — BloodPressureWriteResult, logBloodPressureToHealth, PulseWriteResult, logPulseToHealth
 - `src/utils/healthBridge.ts` — HealthBridge, healthBridge, isHealthSupported, openHealthApp
 - `src/utils/healthCompletionSync.ts` — logTaskHealthValue, unlogTaskNutrientFromFoodLog
@@ -1006,6 +1007,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/hooks/useFreshNow.ts` — useFreshNow
 - `src/hooks/useGroceryWhileOpen.ts` — useGroceryWhileOpen
 - `src/hooks/useGroupSelectionCounts.ts` — useGroupSelectionCounts
+- `src/hooks/useHeaderInset.ts` — useHeaderInset
 - `src/hooks/useHealthWorkoutHistory.ts` — useHealthWorkoutHistory
 - `src/hooks/useJournalAccess.ts` — useJournalAccess
 - `src/hooks/useKeyShortcuts.ts` — hiddenActions, runShortcut, useKeyShortcuts
