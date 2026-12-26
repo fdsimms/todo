@@ -3000,7 +3000,7 @@ function registerWriteTools(
 
   server.tool(
     'mark_done_by_other',
-    "Close a task as done by somebody else (a partner did the dishes). Only when the person says so. The occurrence is completed and a repeating task's next one is created, but it earns no coins, its streak is neither advanced nor broken, and no dose is logged. Works on a one-off task too. It shows as done by someone else in the Logbook and is left out of the person's own stats. A task that is not due yet is refused. reopen_task puts it back.",
+    "Close a task as done by somebody else (a partner did the dishes). Only when the person says so. The occurrence is completed and a repeating task's next one is created, but it earns no coins, its streak is neither advanced nor broken, and no dose is logged. The last step of a planned meal still marks the meal cooked. Works on a one-off task too. It shows as done by someone else in the Logbook and is left out of the person's own stats. A repeat that is not due yet is refused. reopen_task puts it back, or set_meal_cooked with cooked: false after a meal.",
     { id: z.string().min(1) },
     async ({ id }) => {
       try {
@@ -4524,7 +4524,7 @@ function registerWriteTools(
 
   server.tool(
     'mark_missed',
-    "Mark a task, or an occurrence of a repeating task, as missed. Only when the person says they missed it or gave up on it: the app never decides that for them, and an overdue task costs nothing until they say so. A repeat breaks its streak and gets its next occurrence; a one-off just closes, with no successor. It costs coins when rewards are on (the result says how many). A repeat that is not due yet is refused. reopen_task puts it back and returns the coins.",
+    "Mark a task, or an occurrence of a repeating task, as missed. Only when the person says they missed it or gave up on it: the app never decides that for them, and an overdue task costs nothing until they say so. A repeat breaks its streak and gets its next occurrence; a one-off just closes, with no successor. It costs coins when rewards are on (the result says how many). A repeat that is not due yet is refused, and so is a planned meal's task before its day. reopen_task puts it back and returns the coins.",
     { id: z.string().min(1) },
     async ({ id }) => {
       try {

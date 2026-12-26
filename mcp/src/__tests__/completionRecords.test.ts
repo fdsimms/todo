@@ -217,6 +217,35 @@ describe('the rows a completion writes', () => {
   });
 });
 
+describe('a miss, and somebody else doing it', () => {
+  it('refuses to miss a planned meal before its day, and says why', () => {
+    const meal = task({ title: 'Eat lunch', dueDate: noon(1) });
+    rewrite(meal.id, { generatedKind: 'mealSlot', generatedSourceId: 'x#lunch' });
+    expect(() => replica.markMissed(meal.id)).toThrow(/planned meal whose day hasn't come yet/);
+    rewrite(meal.id, { dueDate: noon() });
+    replica.markMissed(meal.id);
+    expect(row(meal.id).missedAt).not.toBeNull();
+  });
+
+  it('takes both for a mission, which still only the phone can complete', () => {
+    const mission: Task['mission'] = { kind: 'pushups', count: 5 };
+    const [missed, done] = ['Get up', 'Get up again'].map(title => task({ title }).id);
+    [missed, done].forEach(id => rewrite(id, { mission }));
+    expect(() => replica.completeTask(missed)).toThrow(/doing its mission/);
+    replica.markMissed(missed);
+    replica.markDoneByOther(done);
+    expect([row(missed).missedAt, row(done).doneByOtherAt]).not.toContain(null);
+  });
+
+  it('takes a miss for a record task, and still nobody else doing it', () => {
+    const { id } = task({ title: 'Record weight' });
+    rewrite(id, { generatedKind: 'weighIn', generatedSourceId: 'x' });
+    expect(() => replica.markDoneByOther(id)).toThrow(/answered by saving the entry/);
+    replica.markMissed(id);
+    expect(row(id).missedAt).not.toBeNull();
+  });
+});
+
 describe('move_food_entry', () => {
   it('keeps the hold from Health and what the entry was part of', () => {
     const held = replica.logFood({ label: 'Pizza', quantity: '1 slice', amounts: { calorieKcal: 600 }, slot: null, at: new Date(), hold: true } as never);
