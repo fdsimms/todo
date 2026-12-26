@@ -434,7 +434,7 @@ file named here.
 | `database.md` | `src/db`, `src/types`, the MCP serializer | Database schema / migrations, new-field parity, sync stamps |
 | `native.md` | `modules`, `targets`, `plugins`, `patches`, `app.json`, `App.tsx` | iOS native extension targets, verifying an unfamiliar API |
 | `generated-tasks.md` | the generators and their rule sheets | a generated task the app deletes, day-keyed rule marks |
-| `calendar-and-reminders.md` | calendar and Reminders sync | every event update goes through `rewriteEvent` |
+| `calendar-and-reminders.md` | calendar and Reminders sync, the event sheet, the MCP's calendar tools | every event update goes through `rewriteEvent`, an edit changes only its own fields |
 
 A new rule about one layer or folder goes in its rules file, or in a new one with its own `paths:`; this
 file is for rules that cut across features. `check-doc-stats.js --check` (run by CI and `npm run docs`)
