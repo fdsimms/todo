@@ -100,6 +100,8 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   label: { color: colors.text, fontSize: font.md, fontWeight: fontWeight.medium },
   // Taller than the line of text the row was sized for, so it takes the
   // difference back out of the row's padding and no header grows.
+  // So the pill hangs 9 below the title's line: a row with one needs more than
+  // that under it (spacing.lg) or the pill touches what comes next.
   pill: {
     minHeight: PILL_HEIGHT, marginVertical: -(PILL_HEIGHT - 18) / 2,
     paddingHorizontal: spacing.md, borderRadius: 12,
