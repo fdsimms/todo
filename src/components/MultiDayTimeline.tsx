@@ -700,8 +700,7 @@ export const MultiDayTimeline = React.memo(forwardRef<TimelineFabHandle, Props>(
 interface HeaderProps {
   columns: readonly MultiDayColumn[];
   /**
-   * How many rows the all-day events get, the same on every page, so the hours
-   * under the header never move on a turn: `FOLDED_ALL_DAY_SLOTS`, more once
+   * The most rows the all-day events get: `FOLDED_ALL_DAY_SLOTS`, more once
    * unfolded, 0 when no calendar is read. The screen holds it, so it stays
    * through paging.
    */
@@ -719,9 +718,8 @@ interface HeaderProps {
  * counts. It is its own component so the screen can draw it above the scrolling
  * timeline and keep it in view, as Google Calendar does.
  *
- * It is the same height whatever its days hold (at one `allDaySlots`): a row with nothing in it is
- * kept, undrawn, and every kind of row is one chip tall. Give a new row the
- * same, or the hours below go back to jumping as the page turns.
+ * It is only as tall as its own days need (`headerRowCount`, which the screen reads to animate a
+ * turn that changes it). Count a new kind of row there too.
  */
 export const MultiDayHeader = React.memo(function MultiDayHeader({
   columns, allDaySlots, onChangeAllDaySlots, onPressDay, onPressAllDay, onPressUntimed, narrow = false,
@@ -734,8 +732,8 @@ export const MultiDayHeader = React.memo(function MultiDayHeader({
   );
   // With more all-day events than rows, the last row says how many each day has left out.
   const hiddenCount = hidden.reduce((n, day) => n + day, 0);
-  const barSlots = hiddenCount > 0 ? allDaySlots - 1 : allDaySlots;
-  const unfolded = allDaySlots > FOLDED_ALL_DAY_SLOTS;
+  const barSlots = hiddenCount > 0 ? allDaySlots - 1 : allDayRows.length;
+  const unfolded = allDaySlots > FOLDED_ALL_DAY_SLOTS && needed > FOLDED_ALL_DAY_SLOTS;
   const changeSlots = (slots: number) => { haptics.tap(); animateLayout(); onChangeAllDaySlots(slots); };
   // An empty slot keeps a row's height without drawing anything.
   const ghostChip = (withIcon: boolean) => (
@@ -813,10 +811,9 @@ export const MultiDayHeader = React.memo(function MultiDayHeader({
           }
           // The days after the last bar. Without this spacer the bar's own flex
           // is all that's left to share, so it stretches to the end of the row.
-          // A row with no bars at all is this and nothing else, as tall as one with some.
           if (cursor < columns.length) {
             segments.push(
-              <View key="tail" style={{ flex: columns.length - cursor }}>{cursor === 0 && ghostChip(false)}</View>,
+              <View key="tail" style={{ flex: columns.length - cursor }} />,
             );
           }
           return (
@@ -864,6 +861,7 @@ export const MultiDayHeader = React.memo(function MultiDayHeader({
             ))}
           </View>
         )}
+        {columns.some(column => column.untimed > 0) && (
         <View style={styles.offAxisRow}>
           <View style={styles.gutter} />
           {columns.map(column => {
@@ -893,6 +891,7 @@ export const MultiDayHeader = React.memo(function MultiDayHeader({
             );
           })}
         </View>
+        )}
       </View>
     </View>
   );

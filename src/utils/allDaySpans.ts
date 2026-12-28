@@ -69,14 +69,13 @@ export function layoutAllDay(days: readonly (readonly BusyEvent[])[], maxRows: n
 }
 
 /**
- * How many rows the folded all-day strip takes, whatever the page holds. The
- * hours sit under the strip, so a strip as tall as its own page's events moved
- * them up or down at every turn.
+ * The most rows the folded all-day strip takes. A page with fewer events takes
+ * fewer, down to none.
  */
 export const FOLDED_ALL_DAY_SLOTS = 2;
 
 /**
- * The all-day strip fitted into exactly `slots` rows. When every bar fits, all
+ * The all-day strip fitted into at most `slots` rows. When every bar fits, all
  * of them are drawn. When they don't, the last slot is kept for the days'
  * "+N more" and `hidden` says how many each day has left out. `needed` is how
  * many rows would show everything, which is what unfolding asks for.
@@ -86,4 +85,20 @@ export function fitAllDay(days: readonly (readonly BusyEvent[])[], slots: number
   const needed = all.rows.length;
   if (needed <= slots) return { ...all, needed };
   return { ...layoutAllDay(days, Math.max(1, slots - 1)), needed };
+}
+
+/**
+ * How many rows a page's header has under its day names: the all-day rows it
+ * needs (at most `slots`), and one for the untimed counts where any day has
+ * one. The owner's choice, 28 December 2026: the header fits its own page, so
+ * the hours move when a turn lands on a page with more or fewer rows. Turned
+ * down: the same height on every page, which left empty rows.
+ */
+export function headerRowCount(
+  days: readonly (readonly BusyEvent[])[],
+  untimed: readonly number[],
+  slots: number,
+): number {
+  const allDayRows = slots === 0 ? 0 : Math.min(fitAllDay(days, slots).needed, slots);
+  return allDayRows + (untimed.some(count => count > 0) ? 1 : 0);
 }
