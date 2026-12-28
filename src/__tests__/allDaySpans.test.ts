@@ -1,5 +1,5 @@
 import type { BusyEvent } from '../utils/calendarBusy';
-import { fitAllDay, FOLDED_ALL_DAY_SLOTS, layoutAllDay } from '../utils/allDaySpans';
+import { fitAllDay, FOLDED_ALL_DAY_SLOTS, headerRowCount, layoutAllDay } from '../utils/allDaySpans';
 
 function allDay(id: string, title: string, start = '2026-10-25T00:00:00.000Z'): BusyEvent {
   return {
@@ -93,5 +93,26 @@ describe('fitAllDay', () => {
 
   it('needs nothing on days with nothing', () => {
     expect(fitAllDay([[], []], FOLDED_ALL_DAY_SLOTS)).toEqual({ rows: [], hidden: [0, 0], needed: 0 });
+  });
+});
+
+describe('headerRowCount', () => {
+  const [a, b, c] = ['a', 'b', 'c'].map(id => allDay(id, id));
+
+  it('has no rows for a page with nothing untimed', () => {
+    expect(headerRowCount([[], []], [0, 0], FOLDED_ALL_DAY_SLOTS)).toBe(0);
+  });
+
+  it('has one row per all-day row needed, plus the task counts', () => {
+    expect(headerRowCount([[a], []], [0, 0], FOLDED_ALL_DAY_SLOTS)).toBe(1);
+    expect(headerRowCount([[a], []], [0, 3], FOLDED_ALL_DAY_SLOTS)).toBe(2);
+  });
+
+  it('stops at the slots it is given', () => {
+    expect(headerRowCount([[a, b, c]], [1], FOLDED_ALL_DAY_SLOTS)).toBe(3);
+  });
+
+  it('has no all-day rows when no calendar is read', () => {
+    expect(headerRowCount([[]], [2], 0)).toBe(1);
   });
 });

@@ -68,9 +68,11 @@ completions, which made it read as one more task list. What it does now:
   - **A page's data is cached by the page** (`usePageCache`) **and its handlers are stable**, taking the day
     they are about, so a turn redraws nothing but the one page that comes in at the far side. A new inline
     handler or a fresh array on one of these memoized pages undoes that without a type error.
-  - **What sits above or beside a page is the same size on every page.** The 3 Day and Week header keeps
-    two all-day rows and the task counts whether or not a day has any (`fitAllDay`,
-    `FOLDED_ALL_DAY_SLOTS`), and unfolding it lasts through paging (`allDaySlots` is the screen's). The month's grid is
+  - **What sits above or beside a page is the same size on every page**, but for the 3 Day and Week
+    header, which has only the rows its days need (`headerRowCount`; the owner's choice, 28 December 2026,
+    over a fixed height that left empty rows). A turn that changes the count goes through `animateLayout`, so
+    the hours slide. A taller neighbor's last row is clipped until the swipe lands, since the page showing
+    gives the track its height. Unfolding lasts through paging (`allDaySlots` is the screen's). The month's grid is
     as tall with a trip as without (`fitGridRows` takes the band out of the rows' spare height). The title
     keeps room for the longest one its view has (`PeriodNav`'s `widest`), so the arrows hold still.
   - **Nothing is measured on arrival.** How many lines a short event's title takes is measured
@@ -119,7 +121,7 @@ completions, which made it read as one more task list. What it does now:
   entries running at once during its own span, so a pair of short events stay halves even when a
   longer event in the same chain of overlaps has four beside it.
   An all-day event on several days is one bar across them (`layoutAllDay`). The header is
-  folded to two all-day rows; with more than fit, the second says how many each day has left, "+N more" (`+N` seven
+  folded to at most two all-day rows; with more than fit, the second says how many each day has left, "+N more" (`+N` seven
   across), which unfolds them all, and a chevron in the hour gutter folds them again (the bars
   stay lined up with their days, which a toggle at the row's end would not allow). One total in
   the gutter didn't say which day, so it was easy to miss. Changing views folds it again; paging

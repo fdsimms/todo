@@ -61,7 +61,7 @@ import { useFocusRefreshedRead } from '../hooks/useFocusRefreshedRead';
 import { usePullToSearch } from '../hooks/usePullToSearch';
 import { usePageCache, useKept } from '../hooks/usePageCache';
 import { usePageScrolls } from '../hooks/usePageScrolls';
-import { FOLDED_ALL_DAY_SLOTS } from '../utils/allDaySpans';
+import { FOLDED_ALL_DAY_SLOTS, headerRowCount } from '../utils/allDaySpans';
 import { DayTitles, DAY_HOUR_HEIGHT } from '../components/DayTimeline';
 import { MultiDayHeader, MultiDayTimeline, MultiDayTitles, MULTI_DAY_HOUR_HEIGHT } from '../components/MultiDayTimeline';
 import { useCalendarFabDrag } from '../hooks/useCalendarFabDrag';
@@ -745,7 +745,8 @@ export function CalendarScreen() {
   // (`usePagePager`), so nothing on a page may change as it arrives: the pages
   // beside this one are the same components with the same props as the page they
   // become, their data is cached by page (`usePageCache`), their handlers never
-  // change, and what sits above or below a page is the same size on all of them.
+  // change, and what sits above or below a page is the same size on all of them
+  // (but for the 3 Day and Week header, which fits its page: `headerRowCount`).
   //
   // Schedule doesn't page. Neither pager buzzes: a swipe is silent, and the
   // arrows tap in `tapPeriod`.
@@ -782,7 +783,18 @@ export function CalendarScreen() {
     canTurn: direction => !detailPager.busy() && (monthTouch.current === 'grid' || dayLeavesGrid(direction)),
   });
   // Off while a timeline drag is live, which owns sideways moves in 3 Day and Week.
-  const turnDetail = (direction: 1 | -1) => stepDay((multiDay ? multiDayCount : 1) * direction);
+  const turnDetail = (direction: 1 | -1) => {
+    // The 3 Day and Week header fits its page, so a turn onto a taller or
+    // shorter one slides the hours to their new place.
+    if (multiDay) {
+      const rowsAt = (offset: number) => {
+        const columns = columnsAt(offset);
+        return headerRowCount(columns.map(c => c.timeline.allDay), columns.map(c => c.untimed), reading ? allDaySlots : 0);
+      };
+      if (rowsAt(direction) !== rowsAt(0)) animateLayout();
+    }
+    stepDay((multiDay ? multiDayCount : 1) * direction);
+  };
   const detailPager = usePagePager({
     enabled: viewMode !== 'schedule' && !timelineDragging,
     pages: viewMode !== 'schedule',
