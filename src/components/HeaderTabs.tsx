@@ -76,6 +76,7 @@ export function HeaderTabs<K extends string>({ tabs, active, onSelect }: Props<K
           return (
             <HoverTouchable
               key={tab.key}
+              ref={isActive ? reveal.activePillRef : undefined}
               onLayout={e => {
                 highlight.onTabLayout(tab.key)(e);
                 reveal.onPillLayout(tab.key)(e);
