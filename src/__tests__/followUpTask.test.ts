@@ -1,5 +1,6 @@
 import type { FollowUpTaskDraft, Task } from '@/types';
 import {
+  isSkippableFollowUp,
   MIN_FOLLOW_UP_TASK_EVERY_N,
   advanceFollowUpTaskTally,
   completionsUntilFollowUpTask,
@@ -17,6 +18,20 @@ import {
   followUpDraftFieldsChanged,
   hasFollowUpSource,
 } from '@/utils/followUpTask';
+
+describe('isSkippableFollowUp', () => {
+  const row = { followUpTaskSourceTitle: 'Water the plants', recurrenceType: 'none' as const, completed: false };
+
+  it('takes an open follow-up that does not repeat', () => {
+    expect(isSkippableFollowUp(row)).toBe(true);
+  });
+
+  it('leaves out other tasks, repeating ones and finished ones', () => {
+    expect(isSkippableFollowUp({ ...row, followUpTaskSourceTitle: null })).toBe(false);
+    expect(isSkippableFollowUp({ ...row, recurrenceType: 'daily' })).toBe(false);
+    expect(isSkippableFollowUp({ ...row, completed: true })).toBe(false);
+  });
+});
 
 describe('followUpTaskRule', () => {
   const rule = (followUpTaskEveryN: number | null, followUpTaskTitle: string | null) =>

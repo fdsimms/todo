@@ -2340,7 +2340,7 @@ interface TaskStore extends UndoHistoryActions {
    * (`lockedUnlockNeeding`). Callers say so to the person; `ignoreUnlockLock` is
    * for the app's own tidy-up (generated-task sync), which must not wait on a lock.
    */
-  deleteTask: (id: string, opts?: { skipGeneratedOptOut?: boolean; stopGenerator?: boolean; ignoreUnlockLock?: boolean }) => boolean;
+  deleteTask: (id: string, opts?: { skipGeneratedOptOut?: boolean; stopGenerator?: boolean; ignoreUnlockLock?: boolean; asSkip?: boolean }) => boolean;
   /**
    * Put deleted rows back exactly as they were, with their reminders and
    * deadline events: Activity's restore of a task an agent deleted
@@ -4903,7 +4903,7 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
     if (stoppedKind) setGeneratorEnabled(stoppedKind, false);
 
     get().setLastAction({
-      label: 'Task deleted',
+      label: opts.asSkip ? 'Task skipped' : 'Task deleted',
       destructive: true,
       redo: () => get().deleteTask(id, opts),
       undo: () => {
