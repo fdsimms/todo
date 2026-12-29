@@ -52,6 +52,17 @@ export interface FollowUpTaskRule {
 }
 
 /**
+ * Whether a follow-up rule added this task and it doesn't repeat on its own. It
+ * has no next date, but its rule adds another later, so it can still be skipped:
+ * the row is removed with nothing recorded.
+ */
+export function isSkippableFollowUp(
+  task: Pick<Task, 'followUpTaskSourceTitle' | 'recurrenceType' | 'completed'>,
+): boolean {
+  return !!task.followUpTaskSourceTitle && task.recurrenceType === 'none' && !task.completed;
+}
+
+/**
  * The rule this task actually has, or null.
  *
  * Both halves are required: a count with no title would add a task with no

@@ -102,7 +102,7 @@ import { offersBlockStart } from '../utils/blockOfferTasks';
 import { useRecordTaskReady } from '../hooks/useRecordTaskReady';
 import { formatQuotaProgress } from '../utils/quotaUnit';
 import { clampSupplyReorderAt, describeSupply, describeSupplyOnOrder, supplyUnitsOnOrder } from '../utils/supply';
-import { followUpTaskRule, completionsUntilFollowUpTask } from '../utils/followUpTask';
+import { followUpTaskRule, completionsUntilFollowUpTask, isSkippableFollowUp } from '../utils/followUpTask';
 import { haptics } from '../utils/haptics';
 import { openInAppUrl, linkIconFor, isDeloadUrl } from '../utils/deepLinks';
 import { MealThawSheet, mealThawTargetsNow } from './MealThawSheet';
@@ -2300,12 +2300,13 @@ const TaskItemRow = React.memo(function TaskItem({
   // The long-press menu is for a task that can be closed out right now. A
   // negative habit keeps its own long press; one that isn't due yet has nothing
   // to close (completionLocked). A target's menu also carries "Take one off",
-  // which used to be the whole of its long press. Skip and Mark Missed are
-  // offered only when there is a next date to move to.
+  // which used to be the whole of its long press. Skip is offered when there
+  // is a next date to move to, or another will be added (isSkippableFollowUp).
   const completionMenuOffered =
     !selectionMode && !isNegative && !completing && (!showQuotaMeter || meterInteractive) &&
     !completionLocked;
   const completionMenuRepeats = task.recurrenceType !== 'none';
+  const skipRemoves = isSkippableFollowUp(task);
   // Missed is open to a one-off task too: it closes with no successor. A
   // meal-plan task is the exception until its own day has come.
   const canMiss = !isNegative && (task.generatedKind !== 'mealSlot' || isMissableMealPlanTask(task));
@@ -6287,7 +6288,13 @@ const TaskItemRow = React.memo(function TaskItem({
     : null;
   const completionActions = {
     nextDateLabel: skipLandsOnIso ? formatScheduledDate(skipLandsOnIso) : undefined,
-    onSkip: completionMenuRepeats ? () => { skipNextRecurrence(task.id); afterCompletionMenuChoice(); } : undefined,
+    onSkip: completionMenuRepeats ? () => { skipNextRecurrence(task.id); afterCompletionMenuChoice(); }
+      : skipRemoves ? () => {
+        animateLayout();
+        if (!deleteTask(task.id, { asSkip: true })) explainLockedDelete();
+      }
+      : undefined,
+    skipRemoves,
     onMiss: canMiss ? () => handleMiss() : undefined,
     onSomeoneElse: isAnsweredByRecord(task) ? undefined : handleSomeoneElse,
     // Offered only where the tick would log something, which the row's chips already say.
