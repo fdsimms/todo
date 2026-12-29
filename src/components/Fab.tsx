@@ -132,9 +132,6 @@ export interface FabDragHandlers {
   onCancel: () => void;
 }
 
-/** How far the well behind the dragged button extends past the button itself. */
-export const WELL_PADDING = 8;
-
 /** The button's corner, in proportion at any size: 18 at the standard one. */
 const fabRadius = (size: number) => Math.round(size / 3);
 
@@ -425,10 +422,9 @@ function FabButton({
             styles.well,
             cancelArmed && styles.wellArmed,
             {
-              width: size + WELL_PADDING * 2,
-              height: size + WELL_PADDING * 2,
-              borderRadius: fabRadius(size) + WELL_PADDING,
-              bottom: -WELL_PADDING,
+              width: size,
+              height: size,
+              borderRadius: fabRadius(size),
               opacity: wellOpacity,
             },
           ]}
@@ -877,12 +873,14 @@ const makeStyles = (colors: Colors, hand: FabHand) => StyleSheet.create({
   dragLabelTextCancel: { color: colors.onFill },
   well: {
     position: 'absolute',
-    // Pinned to the same edge as the button, so the spot it left behind stays
-    // under it — which is what makes bringing it home cover the well again.
-    left: hand === 'left' ? -WELL_PADDING : undefined,
-    right: hand === 'left' ? undefined : -WELL_PADDING,
+    // The button's own footprint, so it keeps the button's margin from the
+    // screen edge and bringing the button home covers it again.
+    bottom: 0,
+    left: hand === 'left' ? 0 : undefined,
+    right: hand === 'left' ? undefined : 0,
     alignItems: 'center',
     justifyContent: 'center',
+    borderCurve: 'continuous',
     borderWidth: border.md,
     borderColor: colors.separator,
     backgroundColor: colors.bgSecondary,
