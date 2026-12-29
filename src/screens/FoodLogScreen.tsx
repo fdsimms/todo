@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View, type GestureResponderEvent } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
 import { useFocusEffect, useRoute } from '@react-navigation/native';
 import { useShallow } from 'zustand/react/shallow';
@@ -224,6 +224,7 @@ function atTimeOf(entry: FoodLogEntry, day: Date): Date {
 
 export function FoodLogScreen() {
   const pullSearch = usePullToSearch();
+  const insets = useSafeAreaInsets();
   const colors = useColors();
   // This screen's own settings, from a gear in its header. See SCREEN_SETTINGS.
   const screenSettings = useScreenSettings('FoodLog', 'Food log settings');
@@ -556,9 +557,7 @@ export function FoodLogScreen() {
       // A stale arrival lands at the top. The list keeps the offset it was
       // left at while the tab is blurred, and today can be shorter than the
       // day it was left on. Not on the first arrival: a list that has just
-      // mounted is already at the top, and a scrollTo issued before its first
-      // layout moved it instead, so the content painted off the top and
-      // snapped down a beat later on every cold start.
+      // mounted is already at the top.
       if (stale && arrivedBefore.current) foodScrollControl.current?.scrollToOffset(0);
       arrivedBefore.current = true;
       return () => {
@@ -1618,7 +1617,9 @@ export function FoodLogScreen() {
   );
 
   return (
-    <SafeAreaView style={styles.root} edges={['top']}>
+    // Never a `SafeAreaView`: its inset arrives after the first frame is drawn, so the
+    // whole page opened under the status bar and dropped into place.
+    <View style={[styles.root, { paddingTop: insets.top }]}>
       <ScreenHeader
         title="Food log"
         overline={format(dayDate, 'EEEE, MMMM d')}
@@ -2166,7 +2167,7 @@ export function FoodLogScreen() {
         />
       </LazySheet>
       {pullSearch.sheet}
-    </SafeAreaView>
+    </View>
   );
 }
 

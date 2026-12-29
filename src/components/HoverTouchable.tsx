@@ -1,5 +1,5 @@
 import React from 'react';
-import { TouchableOpacity, type TouchableOpacityProps } from 'react-native';
+import { TouchableOpacity, type TouchableOpacityProps, type View } from 'react-native';
 import { interaction } from '../theme';
 import { Hoverable } from './Hoverable';
 
@@ -9,7 +9,7 @@ import { Hoverable } from './Hoverable';
  * stays a plain `TouchableOpacity`: a swipe row tints itself under a pointer (`SwipeableRow`), and a
  * lift on a row looks wrong. Nothing is lifted while `disabled`.
  */
-export function HoverTouchable({ activeOpacity = interaction.activeOpacity, ...props }: TouchableOpacityProps) {
+export function HoverTouchable({ activeOpacity = interaction.activeOpacity, ...props }: TouchableOpacityProps & { ref?: React.Ref<View> }) {
   return (
     <Hoverable effect={props.disabled ? 'none' : 'lift'}>
       <TouchableOpacity activeOpacity={activeOpacity} {...props} />
