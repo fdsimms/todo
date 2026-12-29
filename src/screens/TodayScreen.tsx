@@ -513,7 +513,6 @@ function VacationHiddenSection({
 function LaterTodaySection({
   sections,
   expanded,
-  openTaskId,
   onToggle,
   renderTask,
   renderGroup,
@@ -522,8 +521,6 @@ function LaterTodaySection({
 }: {
   sections: LaterTodaySectionData[];
   expanded: boolean;
-  /** The task opened up, if any. */
-  openTaskId: string | null;
   onToggle: () => void;
   renderTask: (task: Task) => React.ReactNode;
   renderGroup: (group: TaskGroup, children: Task[]) => React.ReactNode;
@@ -557,7 +554,6 @@ function LaterTodaySection({
             <SectionCardRow
               key={g.group.id}
               {...rowEdges(i, section.groups.length + section.tasks.length, !!section.label)}
-              spotlit={g.children[g.children.length - 1]?.id === openTaskId}
             >
               {renderGroup(g.group, g.children)}
             </SectionCardRow>
@@ -566,7 +562,6 @@ function LaterTodaySection({
             <SectionCardRow
               key={task.id}
               {...rowEdges(section.groups.length + i, section.groups.length + section.tasks.length, !!section.label)}
-              spotlit={task.id === openTaskId}
             >
               {renderTask(task)}
             </SectionCardRow>
@@ -588,7 +583,6 @@ function LaterTodaySection({
 function HeldBackSection({
   groups,
   expanded,
-  openTaskId,
   onToggle,
   renderTask,
   styles,
@@ -596,8 +590,6 @@ function HeldBackSection({
 }: {
   groups: HeldBackGroup<Task>[];
   expanded: boolean;
-  /** The task opened up, if any. */
-  openTaskId: string | null;
   onToggle: () => void;
   renderTask: (task: Task) => React.ReactNode;
   styles: ReturnType<typeof makeStyles>;
@@ -623,7 +615,7 @@ function HeldBackSection({
             <SectionHeading title={HELD_BACK_COPY[group.kind].heading} count={group.tasks.length} tone="gray" />
           )}
           {group.tasks.map((task, i) => (
-            <SectionCardRow key={task.id} {...rowEdges(i, group.tasks.length, headings)} spotlit={task.id === openTaskId}>
+            <SectionCardRow key={task.id} {...rowEdges(i, group.tasks.length, headings)}>
               {renderTask(task)}
             </SectionCardRow>
           ))}
@@ -4093,13 +4085,6 @@ export function TodayScreen() {
     return renderTaskRow(item.task, { drag, isActive });
   };
 
-  // Whether the opened task is the last thing in this row: the row itself, or a stack's last child.
-  const opensAtFoot = (item: ListItem | PinnedListItem | BandListItem, keyPrefix = '') => {
-    if (expandedTaskId === null) return false;
-    const foot = item.type === 'task' ? item.task : item.type === 'group' ? item.children[item.children.length - 1] : undefined;
-    return foot !== undefined && `${keyPrefix}${foot.id}` === expandedTaskId;
-  };
-
   // Every row doubles as a target for the add button being dragged in. The
   // wrapper only measures — it adds no styling and claims no touches — so a row
   // behaves exactly as it did without one.
@@ -4118,7 +4103,6 @@ export function TodayScreen() {
           lifted={info.isActive}
           // A stack's child follows the finger out over the cards around it.
           clip={info.item.type !== 'group' || info.item.group.id !== draggingStackChildGroupId}
-          spotlit={opensAtFoot(info.item)}
           foldsWith={foldsWithSection.get(key)}
         >
           {content}
@@ -4526,7 +4510,6 @@ export function TodayScreen() {
           <SectionCardRow
             {...rowEdges(displayIndex, shownPinnedItems.length, true)}
             lifted={isActive}
-            spotlit={opensAtFoot(item, 'pin-')}
             clip={!draggingPin}
           >
             {item.type === 'group'
@@ -4641,7 +4624,6 @@ export function TodayScreen() {
                   <SectionCardRow
                     {...rowEdges(displayIndex, bandRows.length, true)}
                     lifted={isActive}
-                    spotlit={opensAtFoot(item)}
                     clip={item.type !== 'group' || item.group.id !== draggingStackChildGroupId}
                     foldsWith={bandTaskIds}
                   >
@@ -4667,7 +4649,6 @@ export function TodayScreen() {
         <LaterTodaySection
           sections={laterTodaySections}
           expanded={showUpcoming}
-          openTaskId={expandedTaskId}
           onToggle={() => {
             haptics.tap();
             animateLayout();
@@ -4684,7 +4665,6 @@ export function TodayScreen() {
         <HeldBackSection
           groups={heldBack}
           expanded={showHeldBack}
-          openTaskId={expandedTaskId}
           onToggle={() => {
             haptics.tap();
             animateLayout();
@@ -5852,8 +5832,6 @@ export function TodayScreen() {
                   <SectionCardRow
                     {...(laterCardEdges.get(item.key) ?? MIDDLE_ROW)}
                     lifted={isActive}
-                    spotlit={expandedTaskId !== null && (item.type === 'task' ? item.task.id
-                      : item.type === 'stack' ? item.tasks[item.tasks.length - 1]?.id : null) === expandedTaskId}
                   >
                     {content}
                   </SectionCardRow>
@@ -6099,7 +6077,7 @@ export function TodayScreen() {
               const subs = subtasksByParent.get(item.id) ?? NO_SUBTASKS;
               return (
                 <FabDropZone zone={unscheduledZoneByKey.get(item.id) ?? null}>
-                  <SectionCardRow {...rowEdges(index, unscheduledTasks.length, false)} spotlit={item.id === expandedTaskId}>
+                  <SectionCardRow {...rowEdges(index, unscheduledTasks.length, false)}>
                   <TaskItem
                     task={item}
                     onPress={handleRowPress}
@@ -6200,7 +6178,7 @@ export function TodayScreen() {
               if (content === null) return null;
               return (
                 <FabDropZone zone={inboxZoneByKey.get(listItemKey(item)) ?? null}>
-                  <SectionCardRow {...rowEdges(index, inboxData.length, false)} spotlit={opensAtFoot(item)}>{content}</SectionCardRow>
+                  <SectionCardRow {...rowEdges(index, inboxData.length, false)}>{content}</SectionCardRow>
                 </FabDropZone>
               );
             }}

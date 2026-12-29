@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useDeferredValue, useEffect, useMemo } from 'react';
 import { Appearance, useColorScheme } from 'react-native';
-import { darkColors, nightColors, lightColors, getShadows, cardColors, headerColors, pageColors, sectionCard, spacing, type Colors, type ThemeMode } from './index';
+import { darkColors, nightColors, lightColors, getShadows, cardColors, headerColors, liftedColors, pageColors, sectionCard, spacing, type Colors, type ThemeMode } from './index';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { AppFontProvider } from './AppFont';
 
@@ -90,6 +90,26 @@ function SurfaceColors({ colors, children }: { colors: Colors; children: React.R
 /** Hands everything under it the section card's colors (`cardColors`). `SectionCardRow` is what renders it. */
 export function CardColors({ children }: { children: React.ReactNode }) {
   return <SurfaceColors colors={surfacesOf(useContext(ThemeContext).root).card}>{children}</SurfaceColors>;
+}
+
+// Kept per palette for the same reason as `surfaces`.
+const lifted = new WeakMap<Colors, Colors>();
+
+/**
+ * The palette for a row that is lifted while its task is open (`liftedColors`), and
+ * its own palette otherwise. `LiftedColors` hands the same one to what is under it.
+ */
+export function useLiftedColors(on: boolean): Colors {
+  const { colors, isDark } = useContext(ThemeContext);
+  if (!on) return colors;
+  let found = lifted.get(colors);
+  if (!found) lifted.set(colors, found = liftedColors(colors, isDark));
+  return found;
+}
+
+/** Stays mounted with `on` false, so opening a row doesn't remount it. */
+export function LiftedColors({ on, children }: { on: boolean; children: React.ReactNode }) {
+  return <SurfaceColors colors={useLiftedColors(on)}>{children}</SurfaceColors>;
 }
 
 /**

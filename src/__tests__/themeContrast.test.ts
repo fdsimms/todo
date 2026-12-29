@@ -4,7 +4,7 @@
 jest.mock('react-native', () => ({ StyleSheet: { hairlineWidth: 1 } }));
 
 import {
-  darkColors, nightColors, lightColors, cardColors, pageColors, type Colors, priorityInk,
+  darkColors, nightColors, lightColors, cardColors, liftedColors, pageColors, type Colors, priorityInk,
   finishColors, pushupSky, seaColors, skyColors,
 } from '../theme';
 import { colorAt, daylight } from '../utils/pushupScene';
@@ -220,8 +220,9 @@ describe.each(PALETTES)('%s palette', (_name, colors) => {
 
 // Today's section cards: every row is drawn in `cardColors`, what sits beside them
 // in `pageColors`, and a section's heading on its own strip.
-describe.each(PALETTES)('%s section cards', (_name, colors) => {
-  describe.each([['a card', cardColors(colors)], ['the page', pageColors(colors)]] as const)('on %s', (_where, on) => {
+describe.each(PALETTES)('%s section cards', (name, colors) => {
+  const lifted = liftedColors(cardColors(colors), name !== 'light');
+  describe.each([['a card', cardColors(colors)], ['the page', pageColors(colors)], ['the opened task', lifted]] as const)('on %s', (_where, on) => {
     it('reads the text greys, there and on what is raised off it', () => {
       expect(contrast(on.text, on.bg)).toBeGreaterThanOrEqual(AA);
       expect(contrast(on.textSecondary, on.bg)).toBeGreaterThanOrEqual(AA);

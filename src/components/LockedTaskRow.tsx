@@ -7,6 +7,7 @@ import { spacing, font, fontWeight, lineHeight, listRow, type Colors } from '../
 import { describeDeadline, formatTaskDate } from '../utils/dateUtils';
 import { unlockProjects } from '../hooks/useProjectAccess';
 import { InlineAction } from './InlineAction';
+import { SpotlightScrim } from './SpotlightOverlay';
 
 /**
  * A task in a locked project, drawn in place of its real row. The title, notes,
@@ -25,6 +26,7 @@ export function LockedTaskRow({ task, indented = false }: { task: Task; indented
   const facts = [deadline, date].filter((f): f is string => !!f);
 
   return (
+    <View>
     <View
       style={[styles.wrapper, indented && styles.wrapperIndented]}
       accessible
@@ -47,6 +49,9 @@ export function LockedTaskRow({ task, indented = false }: { task: Task; indented
         accessibilityLabel="Unlock locked projects with Face ID"
         haptic
       />
+    </View>
+    {/* Over the indent too, so a stack's gutter dims with its rows. */}
+    <SpotlightScrim />
     </View>
   );
 }
