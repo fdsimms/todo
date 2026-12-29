@@ -56,7 +56,7 @@ components below.
 - `src/screens/RewardsScreen.tsx` — AnimatedNumber, CardSection, CardSheet, CoinBurst, CoinIcon, CountStepper, EmptyNote, EmptyState, Fab, FactLines, FieldLabel, FoodWordsField, +22 more
 - `src/screens/ScreenTimeScreen.tsx` — CardSection, EmergencyReleaseSheet, HoverTouchable, LockedUnlockCards, ScreenHeader, ScreenTimeSettings, SettingsFocus
 - `src/screens/SearchScreen.tsx` — CardSection, CategoryMark, CoinIcon, EmptyState, FactLines, HighlightedText, HoverTouchable, InlineAction, LazySheet, QuickAddModal, ScreenHeader, ScrollToTopButton, +8 more
-- `src/screens/SettingsGroupScreen.tsx` — AboutSettings, AppearanceSettings, CalendarSettings, ClaudeCalendarSettings, CompletionCalendarSettings, DataResetSettings, DayTimeSettings, DeadlineCalendarSettings, DetailHeader, FeatureAreasSettings, FocusSettings, HealthSettings, +12 more
+- `src/screens/SettingsGroupScreen.tsx` — AboutSettings, AppearanceSettings, CalendarSettings, ClaudeCalendarSettings, CompletionCalendarSettings, DataResetSettings, DayTimeSettings, DeadlineCalendarSettings, DetailHeader, FeatureAreasSettings, FocusSettings, HealthSettings, +13 more
 - `src/screens/SettingsScreen.tsx` — DetailHeader, EmptyState, FactLines, HighlightedText, SearchField
 - `src/screens/SleepScreen.tsx` — CardSection, EmptyState, HubPills, InlineAction, PressableScale, ScreenHeader, ScreenSettingsSheet, ScrollToTopButton, SegmentedControl, Skeleton, SleepChart, SleepGoalSheet, +1 more
 - `src/screens/StackDetailScreen.tsx` — BeatIcon, Beats, BulkActionBar, DeliverablePromptQueue, DetailHeader, EmptyState, Fab, HoverTouchable, LazySheet, PaintSelection, QuickAddModal, ScrollToTopButton, +4 more
@@ -708,6 +708,7 @@ Where each component can appear.
 - `src/screens/settings/SyncSettings.tsx` — on SettingsGroupScreen
 - `src/screens/settings/TasksProjectsSettings.tsx` — on SettingsGroupScreen
 - `src/screens/settings/VacationTripsSettings.tsx` — on SettingsGroupScreen
+- `src/screens/settings/WandermentSettings.tsx` — on SettingsGroupScreen
 - `src/screens/settings/WaniKaniSettingsRows.tsx` — on AutomationsScreen
 - `src/screens/settings/WorkoutSheetSettings.tsx` — on SettingsGroupScreen
 - `src/screens/settings/WorkoutsSettings.tsx` — on SettingsGroupScreen

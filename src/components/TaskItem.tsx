@@ -8,6 +8,7 @@
 // The row is rendered on several screens, and `duplicateRow` marks the pinned
 // copy so two rows never claim one task id in the paint-select registry (see
 // the Pinning note in CLAUDE.md).
+import { isWandermentLink } from '../utils/wandermentSync';
 import { countsUnits } from '../utils/streakUnits';
 import { reopenWithExplanation } from '../utils/reopenTask';
 import React, { createContext, useContext, useRef, useState, useMemo, useEffect } from 'react';
@@ -3702,7 +3703,8 @@ const TaskItemRow = React.memo(function TaskItem({
   // marker. The notes icon alone is a bare glyph, so it never takes a line
   // of its own (see `notesStayInTitle`).
   const penaltyLabel = penaltyChipLabel(task, penaltyShieldEnabled);
-  const hasOtherMeta = (task.generatedKind != null && !nutrientRow) || logChips.length > 0 || mealChoice !== null || penaltyLabel !== null || morning !== null || isQuota || supplyLabel !== null || timed || healthLabel !== null || mealSlot !== null || plannedMeals !== undefined || quietDays !== null || missingCount !== null || eventTaskContext !== null || onCallSwap !== null || windowActive || windowExpired || (showStreakChip && !nutrientRow) || isDrifting || bountyCoins > 0 || guardTitle !== null || waitingCount > 0 || !!blockerTitle || notNeeded || !!waitingPersonName || autoScheduled || scheduledIso !== null || lateLabel !== null || weatherWaitText !== null || slotInText !== null || reminderTimeLabel !== null || (travelNote !== null && travelOptions.length === 0) || frankiMinutes !== null || recordmendationsFrom !== null || recordmendationsGroup !== null || travelDisruption !== null || leavePrep !== null || hoursUnlockTime !== null || !!task.followUpTaskSourceTitle || (showGroup && groupTitle) || !!chainName || (showProject && projectTitle) || (showCategory && task.category) || subtaskCount > 0 || task.generatedKind === 'calendarReview' || task.generatedKind === 'eventDetails' || placeReminderLabel !== null;
+  const fromWanderment = isWandermentLink(task.linkUrl);
+  const hasOtherMeta = (task.generatedKind != null && !nutrientRow) || logChips.length > 0 || mealChoice !== null || penaltyLabel !== null || morning !== null || isQuota || supplyLabel !== null || timed || healthLabel !== null || mealSlot !== null || plannedMeals !== undefined || quietDays !== null || missingCount !== null || eventTaskContext !== null || onCallSwap !== null || windowActive || windowExpired || (showStreakChip && !nutrientRow) || isDrifting || bountyCoins > 0 || guardTitle !== null || waitingCount > 0 || !!blockerTitle || notNeeded || !!waitingPersonName || autoScheduled || scheduledIso !== null || lateLabel !== null || weatherWaitText !== null || slotInText !== null || reminderTimeLabel !== null || (travelNote !== null && travelOptions.length === 0) || frankiMinutes !== null || recordmendationsFrom !== null || recordmendationsGroup !== null || travelDisruption !== null || leavePrep !== null || hoursUnlockTime !== null || !!task.followUpTaskSourceTitle || (showGroup && groupTitle) || !!chainName || (showProject && projectTitle) || (showCategory && task.category) || subtaskCount > 0 || task.generatedKind === 'calendarReview' || task.generatedKind === 'eventDetails' || placeReminderLabel !== null || fromWanderment;
   // A task the app wrote by itself says so in words on its row. Only a small
   // sparkle inside the expanded panel did, so a "Review tomorrow's calendar"
   // looked hand-made. Not on the nutrient rows, which are a different shape.
@@ -3912,6 +3914,12 @@ const TaskItemRow = React.memo(function TaskItem({
         <View style={styles.metaChip} accessible accessibilityLabel="Added automatically">
           <Ionicons name="sparkles-outline" size={iconSize.xs} color={colors.textSecondary} />
           <Text style={styles.scheduledLabel} numberOfLines={1}>Auto</Text>
+        </View>
+      )}
+      {fromWanderment && (
+        <View style={styles.metaChip} accessible accessibilityLabel="From Wanderment">
+          <Ionicons name="open-outline" size={iconSize.xs} color={colors.textSecondary} />
+          <Text style={styles.scheduledLabel} numberOfLines={1}>Wanderment</Text>
         </View>
       )}
       {morning && (

@@ -1,3 +1,4 @@
+import { isWandermentCallback } from './wandermentSync';
 import { isBackfillArea, type BackfillArea } from './backfillAreas';
 import { useEffect } from 'react';
 import { Alert, Linking } from 'react-native';
@@ -1244,6 +1245,11 @@ export function openInAppUrl(url: string | null | undefined): boolean {
     if (id && taskUrlWantsLocate(url)) resetToLocateTask(id, false);
     else if (id) resetToTask(id);
     else resetToToday();
+    return true;
+  }
+  if (isWandermentCallback(url)) {
+    // Required, like openedAlarmSound: the MCP server loads this file.
+    void (require('../store/useWandermentStore') as typeof import('../store/useWandermentStore')).useWandermentStore.getState().finishConnect(url);
     return true;
   }
   if (isProjectUrl(url)) {

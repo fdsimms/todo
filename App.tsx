@@ -60,6 +60,7 @@ import { useWakeUpTaskSync } from './src/hooks/useWakeUpTaskSync';
 import { useWaniKaniSync } from './src/hooks/useWaniKaniSync';
 import { useFrankiSync } from './src/hooks/useFrankiSync';
 import { useRecordmendationsSync } from './src/hooks/useRecordmendationsSync';
+import { useWandermentSync } from './src/hooks/useWandermentSync';
 import { useWorkoutSheetSync } from './src/hooks/useWorkoutSheetSync';
 import { useAskClaudeStore } from './src/store/useAskClaudeStore';
 import { removeLegacyWaniKaniToken, removeLegacyYnabToken } from './src/utils/secureApiKey';
@@ -451,6 +452,7 @@ function AppRoot() {
   useFrankiSync();
   useTimerStallLog();
   useRecordmendationsSync();
+  useWandermentSync();
   useWorkoutSheetSync();
   useEffect(() => { void removeLegacyYnabToken(); void removeLegacyWaniKaniToken(); }, []);
   // Whether Ask Claude has its server's write token, for its entry points.

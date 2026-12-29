@@ -9,6 +9,7 @@
  * are genuinely separate stores and a leak between them would show up as a
  * real test failure rather than being papered over by a shared handle.
  */
+import { isWandermentLink } from '../utils/wandermentSync';
 import { auditCatalog } from '../utils/catalogAudit';
 import { listItemFinder } from '../utils/listMode';
 import { splitIngredientAnd } from '../utils/recipeUtils';
@@ -667,6 +668,11 @@ describe('demo mode', () => {
   // A running collection (no finish line, never nudged) is an ordinary project.
   // Its members are undated, which is what keeps them off Today and out of
   // Inbox without any code of their own.
+  it('seeds a task from a Wanderment trip', () => {
+    useDemoStore.getState().enterDemoMode();
+    expect(useTaskStore.getState().tasks.some(t => isWandermentLink(t.linkUrl))).toBe(true);
+  });
+
   it('seeds running collections, with undated members', () => {
     useDemoStore.getState().enterDemoMode();
     const projects = useProjectStore.getState().projects;
