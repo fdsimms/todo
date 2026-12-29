@@ -1,4 +1,5 @@
 import type { Task } from '../types';
+import { isWandermentLink } from '../utils/wandermentSync';
 import { activeChainStep, type ChainCarrier } from '../utils/chain';
 
 export interface LinkApp {
@@ -89,6 +90,7 @@ export function knownLinkAppFor(url: string | null | undefined): LinkApp | null 
 export function linkAppLabel(url: string, saved: readonly { url: string; name: string }[] = []): string {
   return (
     knownLinkAppFor(url)?.name
+    ?? (isWandermentLink(url) ? 'Wanderment' : undefined)
     ?? saved.find(l => l.url === url)?.name
     ?? RETIRED_LINK_APPS.find(app => app.scheme === url)?.name
     ?? url

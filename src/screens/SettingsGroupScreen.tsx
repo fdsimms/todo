@@ -20,6 +20,7 @@ import { ClaudeCalendarSettings } from './settings/ClaudeCalendarSettings';
 import { TasksProjectsSettings } from './settings/TasksProjectsSettings';
 import { FocusSettings } from './settings/FocusSettings';
 import { VacationTripsSettings } from './settings/VacationTripsSettings';
+import { WandermentSettings } from './settings/WandermentSettings';
 import { HealthSettings } from './settings/HealthSettings';
 import { PermissionsSettings } from './settings/PermissionsSettings';
 import { KitchenSettings } from './settings/KitchenSettings';
@@ -102,6 +103,7 @@ export function SettingsGroupScreen() {
           {groupId === 'appearance' && <AppearanceSettings />}
           {groupId === 'dayTime' && <DayTimeSettings />}
           {groupId === 'dayTime' && <VacationTripsSettings />}
+          {groupId === 'dayTime' && <WandermentSettings />}
           {groupId === 'notifications' && <NotificationSettings />}
           {groupId === 'capture' && <RemindersCaptureSettings />}
           {groupId === 'calendar' && <CalendarSettings />}

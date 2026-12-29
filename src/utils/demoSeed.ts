@@ -1702,6 +1702,11 @@ export function seedDemoData(): void {
     const t = addTask({ title, dueDate: addDays(today, 10 + i * 4).toISOString() });
     addExistingToProject(t.id, lisbon.id);
   });
+  // A task from the trip in Wanderment, which the row says by the link it carries.
+  addTask({
+    title: 'Book: Tram museum', projectId: lisbon.id, dueDate: addDays(today, 8).toISOString(),
+    linkUrl: 'https://trips.example.com/#/t/demo/item/tram',
+  }, undefined, { skipTitleRules: true });
   const asked = addTask({
     title: 'Is the new dose meant to make me this tired?',
     deliverableKind: 'text',

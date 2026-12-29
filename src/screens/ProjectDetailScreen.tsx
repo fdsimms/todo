@@ -79,6 +79,7 @@ import { ProjectTaskSuggestionsSheet } from '../components/ProjectTaskSuggestion
 import { EmptyState } from '../components/EmptyState';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { InlineAction } from '../components/InlineAction';
+import { useWandermentStore } from '../store/useWandermentStore';
 import { ProjectDecisions } from '../components/ProjectDecisions';
 import { DeliverablePromptSheet } from '../components/DeliverablePromptSheet';
 import { FabMenu, FAB_SIZE, type FabDragHandlers, type FabMenuItem, useFabBottom, useFloatBottom } from '../components/Fab';
@@ -1624,6 +1625,11 @@ function ProjectDetailContent() {
     waitingHere > 0 ? `${waitingHere} waiting` : null,
     notNeededHere > 0 ? `${notNeededHere} not needed` : null,
   ].filter(Boolean).join(', ');
+  // The Wanderment trip this project is paired with, if any.
+  const wandermentUrl = useWandermentStore(s => {
+    const tripId = s.connected ? Object.keys(s.pairs).find(id => s.pairs[id].project === projectId) : undefined;
+    return tripId ? `${s.server}/#/t/${tripId}` : null;
+  });
   // The trip's own dates, which the card's "Leaves in 45 days" never names.
   const tripLine = project?.awayStart
     ? `Away ${format(new Date(project.awayStart), 'MMM d')}${project.awayEnd ? ` to ${format(new Date(project.awayEnd), 'MMM d')}` : ''}`
@@ -1677,7 +1683,7 @@ function ProjectDetailContent() {
     () => projectAnswerTallies(projectId, allTasks).map(answerTallyParts).filter(parts => parts.length > 0),
     [projectId, allTasks],
   );
-  const showSummary = !!project && (routinesToCatchUp.length > 0 || heldLine !== '' || tripLine !== null || paused || project.archived || project.completed || activityLines.length > 0 || answerTallies.length > 0);
+  const showSummary = !!project && (wandermentUrl !== null || routinesToCatchUp.length > 0 || heldLine !== '' || tripLine !== null || paused || project.archived || project.completed || activityLines.length > 0 || answerTallies.length > 0);
 
   /**
    * One task per guest, each asking the given options on completion, under a
@@ -1769,6 +1775,12 @@ function ProjectDetailContent() {
         <View style={styles.summaryBlock}>
           {heldLine !== '' && <Text style={styles.summaryText}>{heldLine}</Text>}
           {tripLine && <Text style={styles.summaryText}>{tripLine}</Text>}
+          {wandermentUrl && (
+            <InlineAction
+              label="Open trip in Wanderment"
+              onPress={() => { haptics.tap(); void openExternalUrl(wandermentUrl); }}
+            />
+          )}
           {/* Each count is a button naming who it counts: "3 Maybe"
               is a question about which three. Keyed by place, since
               two sets can read the same ("1 Yes"). */}
