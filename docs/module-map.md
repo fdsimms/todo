@@ -809,6 +809,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/waitingFollowUpTasks.ts` — MAX_WAITING_FOLLOW_UP_TASKS, WAITING_FOLLOW_UP_DECLINE_DAYS, WAITING_FOLLOW_UP_THRESHOLD_DAYS, waitingFollowUpTaskId, waitingFollowUpTitle, waitingFollowUpsHandledRecently, followUpDue, WaitingFollowUpWant, wantedWaitingFollowUps, staleWaitingFollowUpTasks
 - `src/utils/wakeUpAlarm.ts` — syncWakeUpAlarm
 - `src/utils/wakeUpTasks.ts` — WAKE_UP_DEFAULT_USUAL_MINUTES, WAKE_UP_DEFAULT_GET_READY_MINUTES, WAKE_UP_ROUND_MINUTES, clampWakeUpMinutes, WakeUpSettings, wakeUpInputs, WakeUpPrefs, wakeUpTitle, wakeUpSourceId, wakeUpSourceOf, +10 more
+- `src/utils/wandermentSync.ts` — WandermentTripTask, WandermentTodo, WandermentTrip, LocalTask, Agreed, TripBase, emptyBase, LocalChange, SyncPlan, tripTaskId, +10 more
 - `src/utils/wanikaniTasks.ts` — WaniKaniSnapshot, WaniKaniReviewState, WANIKANI_INITIAL_REVIEW_STATE, WANIKANI_REVIEW_THRESHOLD_DEFAULT, WANIKANI_REVIEW_THRESHOLD_MIN, WANIKANI_REVIEW_THRESHOLD_MAX, WANIKANI_LESSONS_PER_DAY_MIN, WANIKANI_LESSONS_PER_DAY_MAX, WANIKANI_LESSONS_ALL, WANIKANI_APPRENTICE_CAP_DEFAULT, +27 more
 - `src/utils/watchHealthWorkout.ts` — WATCH_HEALTH_REQUESTS_SETTING, WATCH_RETRACT_LIMIT, WATCH_DROP_HOURS, RECENTLY_FINISHED_HOURS, RECENTLY_FINISHED_LIMIT, WatchHealthRequest, WatchHealthRequests, NO_WATCH_HEALTH_REQUESTS, parseWatchHealthRequests, withRetractions, +9 more
 - `src/utils/watchWorkout.ts` — MAX_WATCH_ROUTINES, MAX_WATCH_PLAN_SETS, MAX_WATCH_LIVE_SETS, MAX_WATCH_RECENT, WATCH_RECENT_DAYS, WatchSuggestion, WatchWorkoutExercise, WatchRecentExercise, WatchWorkoutSet, WatchLiveWorkout, +10 more
@@ -955,6 +956,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/store/useTravelTimeStore.ts` — travelEstimatesWanted, travelOriginOfEvent, useTravelTimeStore
 - `src/store/useUnattendedStore.ts` — UnattendedRecord, useUnattendedStore
 - `src/store/useUnlockStore.ts` — useUnlockStore
+- `src/store/useWandermentStore.ts` — WandermentPair, useWandermentStore
 - `src/store/useWaniKaniStore.ts` — useWaniKaniStore
 - `src/store/useWatchClashStore.ts` — useWatchClashStore
 - `src/store/useWatchHealthStore.ts` — useWatchHealthStore
@@ -1098,6 +1100,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/hooks/useTwoPane.ts` — useTwoPane
 - `src/hooks/useViewableRange.ts` — useViewableRange
 - `src/hooks/useWakeUpTaskSync.ts` — useWakeUpTaskSync
+- `src/hooks/useWandermentSync.ts` — useWandermentSync
 - `src/hooks/useWaniKaniSync.ts` — useWaniKaniSync
 - `src/hooks/useWatchClashPrompt.ts` — useWatchClashPrompt
 - `src/hooks/useWatchRetractNotice.ts` — useWatchRetractNotice
@@ -1133,5 +1136,6 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/services/subwayRouteLookup.ts` — lookupSubwayRoute
 - `src/services/transitLookup.ts` — fetchTransitSnapshot
 - `src/services/travelTime.ts` — estimateTravelMinutes
+- `src/services/wanderment.ts` — WandermentTripCard, WandermentError, beginWandermentSignIn, finishWandermentSignIn, hasWandermentSignIn, forgetWandermentSignIn, fetchWandermentTrips, fetchWandermentTrip, saveWandermentTrip, unpairWandermentTrip
 - `src/services/weatherLookup.ts` — WeatherHour, WeatherSnapshot, snapshotFromResponse, fetchWeatherSnapshot, ForecastDay, fetchDestinationForecast
 - `src/services/workoutSheet.ts` — WorkoutSheetProblem, WorkoutSheetSend, postWorkoutSheet, workoutSheetConfigured, refreshWorkoutSheetWaiting, flushWorkoutSheet, queueWorkoutSheet
