@@ -3714,39 +3714,47 @@ const TaskItemRow = React.memo(function TaskItem({
   const travelTimeline = travelFold && travelOpen && travelArrival !== null && reminderTimeLabel !== null;
   const notesStayInTitle = markersOnMeta && (hasNotes || hasAttachments) && !hasOtherMeta && !hasDeadline;
 
-  // On the open row only. A pinned task already sits in the block at the top of
-  // Today, so a glyph on every closed row said nothing and took title width.
-  const pinButton = showActions && showPin && canPinTask(task) && !pinWaiting ? (
-      <PressableScale
-        onPress={() => {
-          haptics.tap();
-          setPinOverride(!(pinOverride ?? pinLit));
-          pinWritesPending.current += 1;
-          // A frame later, so the glyph commits and paints before the
-          // screen-wide render the write causes. animateLayout goes with the
-          // write, since it applies to the next layout pass and would
-          // otherwise be spent on the glyph's own commit.
-          requestAnimationFrame(() => {
-            animateLayout();
-            togglePin(task.id);
-            pinWritesPending.current -= 1;
-            if (pinWritesPending.current === 0) setPinOverride(null);
-          });
-        }}
+  // On the open row, except in a stack, whose rows carry it closed too (the
+  // owner's choice, 29 December 2026). Elsewhere a pinned task already sits in
+  // the block at the top of Today, so a glyph on every closed row took title
+  // width to say nothing.
+  const canShowPin = showActions && showPin && canPinTask(task) && !pinWaiting;
+  const pinShown = pinOverride ?? pinLit;
+  const handlePinPress = () => {
+    haptics.tap();
+    setPinOverride(!(pinOverride ?? pinLit));
+    pinWritesPending.current += 1;
+    // A frame later, so the glyph commits and paints before the
+    // screen-wide render the write causes. animateLayout goes with the
+    // write, since it applies to the next layout pass and would
+    // otherwise be spent on the glyph's own commit.
+    requestAnimationFrame(() => {
+      animateLayout();
+      togglePin(task.id);
+      pinWritesPending.current -= 1;
+      if (pinWritesPending.current === 0) setPinOverride(null);
+    });
+  };
+  const pinButtonFor = (onRow: boolean) => {
+    const Button = onRow ? HoverTouchable : PressableScale;
+    return (
+      <Button
+        activeOpacity={interaction.activeOpacity}
+        onPress={handlePinPress}
         hitSlop={8}
-        style={styles.iconActionBtn}
-        accessibilityState={{ selected: pinOverride ?? pinLit }}
-        accessibilityLabel={
-          (pinOverride ?? pinLit) ? `Unpin ${task.title}` : `Pin ${task.title}`
-        }
+        style={onRow ? styles.mapBtn : styles.iconActionBtn}
+        accessibilityRole="button"
+        accessibilityState={{ selected: pinShown }}
+        accessibilityLabel={pinShown ? `Unpin ${task.title}` : `Pin ${task.title}`}
       >
         <PinIcon
-          filled={pinOverride ?? pinLit}
-          size={iconSize.sm}
-          color={(pinOverride ?? pinLit) ? colors.orangeText : colors.textSecondary}
+          filled={pinShown}
+          size={onRow ? iconSize.md : iconSize.sm}
+          color={pinShown ? colors.orangeText : colors.textSecondary}
         />
-      </PressableScale>
-  ) : null;
+      </Button>
+    );
+  };
 
   // The calendar and directions buttons.
   const trailingActions = (
@@ -5362,6 +5370,8 @@ const TaskItemRow = React.memo(function TaskItem({
         )
       ) : trailingActions}
 
+      {!selectionMode && indented && canShowPin && pinButtonFor(true)}
+
       {showActions && (
         <SpotlitSwipeActionButtons
           overlayOnHover
@@ -6238,7 +6248,7 @@ const TaskItemRow = React.memo(function TaskItem({
                       panel rather than on the collapsed row, whose width is the
                       title's and its own link's. */}
                   {automationLinkButton}
-                  {pinButton}
+                  {canShowPin && !indented && pinButtonFor(false)}
                   <PressableScale
                     style={[styles.iconActionBtn, styles.iconActionBtnAccent]}
                     onPress={() => onEdit(task.id)}
