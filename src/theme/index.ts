@@ -563,6 +563,17 @@ export function cardColors(colors: Colors): Colors {
 }
 
 /**
+ * The palette for the opened task's row, which is drawn as a card lifted off the one
+ * it sits on. In the dark themes every surface moves up one more step from `colors`
+ * (the row's own, so usually `cardColors`). Light's lifted card stays white, and its
+ * shadow is what lifts it.
+ */
+export function liftedColors(colors: Colors, isDark: boolean): Colors {
+  if (!isDark) return colors;
+  return { ...colors, bg: colors.bgSecondary, bgSecondary: colors.bgTertiary, bgTertiary: colors.bgQuaternary };
+}
+
+/**
  * The palette for what sits on `page` beside the section cards (a chip, a banner):
  * raised things take the card's color, and a pill or a track is a gray that shows on
  * both. An accent tint is mixed over the card's color, since over Light's gray it

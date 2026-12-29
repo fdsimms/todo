@@ -51,7 +51,7 @@ import { isProjectLockedAway } from '../utils/projectLock';
 import { CoinIcon } from './CoinIcon';
 import type { Alarm, AlarmSoundFile, Task, GroceryItem, ItemSubLink, ItemProduct, Recipe, ChainItem, Experiment } from '../types';
 import { MEAL_SLOT_ICONS, MEAL_SLOT_LABELS, TITLE_MAX_LENGTH } from '../types';
-import { RootColors, useColors } from '../theme/ThemeContext';
+import { RootColors, useColors, useLiftedColors, LiftedColors } from '../theme/ThemeContext';
 import { useTheme } from '../theme/ThemeContext';
 import { spacing, radius, font, fontWeight, lineHeight, border, iconSize, animation, interaction, checkboxRadius, listRow, priorityInk, type Colors, textScale } from '../theme';
 import { AnimatedText } from '../theme/AppFont';
@@ -275,6 +275,8 @@ const CIRCLE_PAD = spacing.xxs;
 export const STACK_INDENT = listRow.text - spacing.md;
 // From the panel's own padding to under the title.
 const PANEL_INSET = listRow.text - spacing.md;
+// From the edge of what holds a row to the edge of its card while its task is open.
+const LIFT_INSET = spacing.xsm;
 // Peak scale of the completion circle's pop bounce (see circleScale below).
 const CIRCLE_POP_SCALE = 1.35;
 // The second, smaller pulse a routine's last step gets, carrying the heavy
@@ -852,7 +854,26 @@ const TaskItemRow = React.memo(function TaskItem({
     if (!url) return;
     await openExternalUrl(url, 'directions');
   };
-  const colors = useColors();
+  // The spotlighted row stays bright while the rest of the screen dims, and
+  // has to keep doing so until the mask has faded back out — dropping the
+  // exemption the moment it collapses would flash a scrim over it at full
+  // strength and fade *that* out instead.
+  //
+  // The linger alone isn't enough, because it runs the mask's clock (150ms) and
+  // the collapse below runs its own (250ms): the scrim would mount back onto a
+  // card that is still shrinking. That mount is what reads as a flash. A newly
+  // mounted Animated.View takes its first frame from the *JS* value of the
+  // screen's spotlight progress, and that value never moves — the fade is
+  // `useNativeDriver: true`, and native-driven animations don't report frames
+  // back to JS (see the comment in AnimatedValue.animate) — so the scrim paints
+  // once at a stale 0 before the native node connects and overwrites it with
+  // the real one. Staying exempt until this row's own collapse has settled puts
+  // that mount somewhere both animations have finished, where every value
+  // agrees and the extra layer is invisible.
+  const [collapsing, setCollapsing] = useState(false);
+  const wasExpandedRef = useRef(expanded);
+  const isSpotlighted = useSpotlightLinger(expanded) || collapsing;
+  const colors = useLiftedColors(isSpotlighted);
   const { shadows } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const reduceMotion = useReduceMotion();
@@ -1286,24 +1307,6 @@ const TaskItemRow = React.memo(function TaskItem({
   // two discrete steps. Running it on the UI thread keeps it smooth regardless
   // of how many tasks sit below.
   const expansionProgress = useSharedValue(expanded ? 1 : 0);
-  // The spotlighted row stays bright while the rest of the screen dims, and
-  // has to keep doing so until the mask has faded back out — dropping the
-  // exemption the moment it collapses would flash a scrim over it at full
-  // strength and fade *that* out instead.
-  //
-  // The linger alone isn't enough, because it runs the mask's clock (150ms) and
-  // the collapse below runs its own (250ms): the scrim would mount back onto a
-  // card that is still shrinking. That mount is what reads as a flash. A newly
-  // mounted Animated.View takes its first frame from the *JS* value of the
-  // screen's spotlight progress, and that value never moves — the fade is
-  // `useNativeDriver: true`, and native-driven animations don't report frames
-  // back to JS (see the comment in AnimatedValue.animate) — so the scrim paints
-  // once at a stale 0 before the native node connects and overwrites it with
-  // the real one. Staying exempt until this row's own collapse has settled puts
-  // that mount somewhere both animations have finished, where every value
-  // agrees and the extra layer is invisible.
-  const [collapsing, setCollapsing] = useState(false);
-  const wasExpandedRef = useRef(expanded);
   // Whether the expanded panel has been built yet: false until the row first
   // expands, true from then on (see `expandedPanel`). Set during render, so
   // the panel mounts in the same commit as the expansion it is for.
@@ -1316,7 +1319,6 @@ const TaskItemRow = React.memo(function TaskItem({
   // a row that has left the list. Read the live value instead.
   const expandedRef = useRef(expanded);
   expandedRef.current = expanded;
-  const isSpotlighted = useSpotlightLinger(expanded) || collapsing;
   // Lets a paint-select drag find this row by its on-screen position. A no-op
   // on screens whose list isn't wrapped in a PaintSelectionProvider — and for
   // the floating copy of a row being dragged, which would otherwise take the
@@ -6397,26 +6399,37 @@ const TaskItemRow = React.memo(function TaskItem({
           // exactly the band a finger painting down the list should hit, with
           // the inter-row margins left out.
           ref={paintRowRef}
-          style={[
-            styles.itemWrapper,
-            isActive && shadows.card,
-            { opacity: isActive ? 1 : rowOpacity },
-            isActive && styles.itemWrapperActive,
-            paneActive && styles.itemWrapperPaneActive,
-            // Dashed, so a row the cursor is on reads as different from the one open in the pane.
-            cursorOn && !paneActive && styles.itemWrapperCursor,
-            indented && styles.itemWrapperIndented,
-          ]}
+          style={{ opacity: isActive ? 1 : rowOpacity }}
           // Screens collapse the spotlight on any touch in the list area;
           // touches inside the expanded card must not bubble up to that.
           onTouchEnd={expanded ? e => e.stopPropagation() : undefined}
         >
+          {/* Dims what is round the row's own box: a stack's gutter, and the edges
+              of the card an opened row is lifted off. The row is painted over the rest. */}
+          {(indented || isSpotlighted) && <SpotlightScrim />}
+          {/* The row's box. While its task is open it is a card of its own, inset
+              from the one it sits on. */}
+          <View
+            style={[
+              !indented && !isSpotlighted && styles.itemWrapper,
+              indented && !isSpotlighted && styles.itemWrapperIndented,
+              isSpotlighted && [styles.itemWrapper, styles.itemWrapperLifted, shadows.card],
+              isActive && [shadows.card, styles.itemWrapperActive],
+              paneActive && styles.itemWrapperPaneActive,
+              // Dashed, so a row the cursor is on reads as different from the one open in the pane.
+              cursorOn && !paneActive && styles.itemWrapperCursor,
+            ]}
+          >
+          {/* Rounds the lifted card. The row under it keeps its full width, pulled
+              out past these edges, so its checkbox and title stay where they were. */}
+          <View style={isSpotlighted && styles.liftedClip}>
+          <LiftedColors on={isSpotlighted}>
           {/* Clips the row + panel together as one card. Because this view is
               never shorter than the row, its corner radius never clamps, so
               the card silhouette stays rounded at every animation frame.
               (Separate from itemWrapper: overflow hidden there would clip the
               card shadow on iOS.) */}
-          <View style={styles.rowClip}>
+          <View style={[styles.rowClip, isSpotlighted && (indented ? styles.liftedRowIndented : styles.liftedRow)]}>
           {/* The row is wrapped bare, with no corner radius of its own. It
               slides sideways over the swipe panels, so its leading and
               trailing edges are *interior seams* against a panel whenever one
@@ -6473,6 +6486,9 @@ const TaskItemRow = React.memo(function TaskItem({
               pointerEvents="none"
             />
           )}
+          </View>
+          </LiftedColors>
+          </View>
           </View>
         </Animated.View>
       </Reanimated.View>
@@ -6755,7 +6771,20 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   // row, so the swipe panels stop at the stack's rail too.
   itemWrapperIndented: {
     marginLeft: STACK_INDENT,
+    backgroundColor: colors.bg,
   },
+  // The opened task. `bg` here is the raised surface (`useLiftedColors`).
+  itemWrapperLifted: {
+    marginHorizontal: LIFT_INSET,
+    borderRadius: radius.lg,
+  },
+  // Its own view: clipping the one with the shadow would cut the shadow off.
+  liftedClip: {
+    borderRadius: radius.lg,
+    overflow: 'hidden',
+  },
+  liftedRow: { marginHorizontal: -LIFT_INSET },
+  liftedRowIndented: { marginLeft: STACK_INDENT - LIFT_INSET, marginRight: -LIFT_INSET },
   // Lifted look while being dragged: elevated background so the floating card
   // reads as clearly distinct from the resting rows.
   itemWrapperActive: {
