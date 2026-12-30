@@ -934,7 +934,8 @@ export function EstimatePanel({ description: rawDescription, onDescriptionChange
    * renamed, and an estimate at a new count keeps the whole it was taken of so
    * it can be changed again. `mealPlanEntryId` is dropped for the reason
    * `duplicateEntry` drops it (this is a fresh eating, not the planned meal
-   * again) unless the caller named one.   */
+   * again) unless the caller named one.
+   */
   const logStaged = (staged: PendingRecallLog, amount: StagedAmount): string | null => {
     const write = stagedWrite(staged, amount);
     if ('error' in write) { haptics.error(); return write.error; }
