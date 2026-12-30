@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SheetModal } from './SheetModal';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -17,7 +17,8 @@ import { useRewardStore } from '../store/useRewardStore';
 import { formatCoinChange, netCoinsForTask } from '../utils/rewards';
 import { isAnsweredByRecord } from '../utils/recordTasks';
 import { BUTTON_LABEL } from '../copy/shared';
-import { HoverTouchable } from './HoverTouchable';
+import { CheckInChoice } from './CheckInChoice';
+import { withHeldRows, type HeldRow } from '../utils/heldRows';
 import { taskById } from '../utils/taskRows';
 import { skipLandsOn } from '../utils/taskSkip';
 import { skipsWholeChain } from '../utils/chain';
@@ -38,6 +39,13 @@ interface SheetGroup {
 }
 
 type AnswerKind = 'yes' | 'someoneElse' | 'skip' | 'missed' | 'leave';
+
+/** How long an answered row stays, showing what was tapped, before it moves. */
+const ANSWER_HOLD_MS = 500;
+
+interface Held extends HeldRow<Task> {
+  kind: AnswerKind;
+}
 
 /**
  * What was said about one task, kept here because answering it removes it from
@@ -90,6 +98,10 @@ const ANSWER_DISPLAY: Record<AnswerKind, { label: string; icon: React.ComponentP
  * Answered card until the sheet closes. The sheet opens once a day, so a task
  * left here is asked about again at the next check-in.
  *
+ * A tap is written at once, but the row stays for ANSWER_HOLD_MS with the
+ * tapped button filled, then moves. Without that the next row, with the same
+ * buttons, slid into its place and the tap looked like it had done nothing.
+ *
  * An answered task moves to an Answered card under the open ones, showing what
  * was said (and the coins it earned or cost) with an Undo that reopens the task
  * and puts it back in the list above.
@@ -111,9 +123,21 @@ export function MorningCheckInSheet({ visible, onClose, tasks }: Props) {
   // Answers given since the sheet last opened. Cleared on open rather than on
   // close, so the review doesn't empty itself while the sheet is sliding away.
   const [answers, setAnswers] = useState<Answer[]>([]);
+  // Rows just answered, still drawn in the list. `heldRef` is the same set
+  // readable before the next render, so a second tap can't answer twice.
+  const [held, setHeld] = useState<Held[]>([]);
+  const heldRef = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+  const dropHolds = () => {
+    heldRef.current.forEach(clearTimeout);
+    heldRef.current.clear();
+  };
   useEffect(() => {
-    if (visible) setAnswers([]);
+    if (!visible) return;
+    dropHolds();
+    setHeld([]);
+    setAnswers([]);
   }, [visible]);
+  useEffect(() => dropHolds, []);
 
   // Runs the store action and reads what it did to the task's coin ledger.
   const withCoins = (task: Task, act: () => void) => {
@@ -155,20 +179,23 @@ export function MorningCheckInSheet({ visible, onClose, tasks }: Props) {
   // A left task is still in `tasks` (nothing was written), so it is filtered out
   // here rather than by the store dropping it.
   const openTasks = useMemo(() => tasks.filter(t => !leftIds.has(t.id)), [tasks, leftIds]);
-  const total = openTasks.length;
+  const shownTasks = useMemo(() => withHeldRows(openTasks, held), [openTasks, held]);
+  const total = shownTasks.length;
+  // A row still held in the list isn't listed under Answered as well.
+  const answered = answers.filter(a => !held.some(h => h.row.id === a.taskId));
 
   const sheetGroups = useMemo(() => {
     const byKey = new Map<string, SheetGroup>();
-    for (const task of openTasks) {
+    for (const task of shownTasks) {
       const { key, label } = groupOfTask(task, groups);
       const existing = byKey.get(key);
       if (existing) existing.tasks.push(task);
       else byKey.set(key, { key, label, tasks: [task] });
     }
     return Array.from(byKey.values());
-  }, [openTasks, groups]);
+  }, [shownTasks, groups]);
 
-  const showAnswered = answers.length > 0;
+  const showAnswered = answered.length > 0;
 
   const answerTint = (kind: AnswerKind) =>
     kind === 'yes' ? colors.doneMark : kind === 'missed' ? colors.red : colors.accent;
@@ -177,16 +204,30 @@ export function MorningCheckInSheet({ visible, onClose, tasks }: Props) {
   const ownDay = (task: Task) =>
     occurrenceMoment(task, useSettingsStore.getState().dayResetTime) ?? undefined;
 
+  // Keeps the row where it is for a moment. False when it is already held.
+  // Called before the write, so the row never leaves the list in between.
+  const hold = (task: Task, kind: AnswerKind) => {
+    if (heldRef.current.has(task.id)) return false;
+    const index = shownTasks.findIndex(t => t.id === task.id);
+    setHeld(prev => [...prev, { row: task, index, kind }]);
+    heldRef.current.set(task.id, setTimeout(() => {
+      heldRef.current.delete(task.id);
+      animateLayout();
+      setHeld(prev => prev.filter(h => h.row.id !== task.id));
+    }, ANSWER_HOLD_MS));
+    return true;
+  };
+
   const answerYes = (task: Task) => {
+    if (!hold(task, 'yes')) return;
     haptics.success();
-    animateLayout();
     const coins = withCoins(task, () => completeTask(task.id, { completedAt: ownDay(task) }));
     record(task, 'yes', coins);
   };
 
   const answerSomeoneElse = (task: Task) => {
+    if (!hold(task, 'someoneElse')) return;
     haptics.impactMedium();
-    animateLayout();
     completeTask(task.id, { byOther: true, completedAt: ownDay(task) });
     record(task, 'someoneElse');
   };
@@ -198,45 +239,53 @@ export function MorningCheckInSheet({ visible, onClose, tasks }: Props) {
   };
 
   const answerSkip = (task: Task) => {
+    if (!hold(task, 'skip')) return;
     haptics.tap();
-    animateLayout();
     const before = taskById(useTaskStore.getState().tasks, task.id) ?? task;
     skipNextRecurrence(task.id, { wholeChain: skipsWholeChain(task) });
     record(task, 'skip', 0, { ...before });
   };
 
   const answerMissed = (task: Task) => {
+    if (!hold(task, 'missed')) return;
     haptics.impactMedium();
-    animateLayout();
     const coins = withCoins(task, () => markMissed(task.id));
     record(task, 'missed', coins);
   };
 
   const answerLeave = (task: Task) => {
+    if (!hold(task, 'leave')) return;
     haptics.tap();
-    animateLayout();
     record(task, 'leave');
   };
 
   const renderChoice = (
+    kind: AnswerKind,
+    pickedKind: AnswerKind | undefined,
     label: string,
     icon: React.ComponentProps<typeof Ionicons>['name'],
     tint: string,
+    [fill, onFill]: [string, string],
     onPress: () => void,
     accessibilityLabel: string,
   ) => (
-    <HoverTouchable
-      key={label}
-      style={[styles.choiceBtn, { borderColor: tint }]}
-      activeOpacity={interaction.activeOpacity}
+    <CheckInChoice
+      key={kind}
+      label={label}
+      icon={icon}
+      tint={tint}
+      fill={fill}
+      onFill={onFill}
+      picked={pickedKind === kind}
+      faded={pickedKind !== undefined && pickedKind !== kind}
       onPress={onPress}
-      accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
-    >
-      <Ionicons name={icon} size={iconSize.sm} color={tint} />
-      <Text style={styles.choiceLabel}>{label}</Text>
-    </HoverTouchable>
+    />
   );
+
+  const doneFill: [string, string] = [colors.done, colors.onDone];
+  const accentFill: [string, string] = [colors.accentFill, colors.onAccent];
+  const redFill: [string, string] = [colors.redFill, colors.onFill];
 
   return (
     <SheetModal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
@@ -267,7 +316,9 @@ export function MorningCheckInSheet({ visible, onClose, tasks }: Props) {
             <View key={group.key} style={styles.groupBlock}>
               <Text style={styles.groupLabel}>{group.label}</Text>
               <View style={styles.card}>
-                {group.tasks.map((task, i) => (
+                {group.tasks.map((task, i) => {
+                  const picked = held.find(h => h.row.id === task.id)?.kind;
+                  return (
                   <View key={task.id}>
                     <View style={styles.row}>
                       <View style={styles.rowHead}>
@@ -276,10 +327,11 @@ export function MorningCheckInSheet({ visible, onClose, tasks }: Props) {
                           activeOpacity={interaction.activeOpacity}
                           onPress={() => answerLeave(task)}
                           hitSlop={8}
+                          style={[styles.leaveBtn, picked === 'leave' && styles.leavePicked]}
                           accessibilityRole="button"
                           accessibilityLabel={`Leave ${task.title} as it is. Nothing changes, and it comes up again at the next check-in.`}
                         >
-                          <Text style={styles.undoText}>Leave it</Text>
+                          <Text style={[styles.undoText, picked === 'leave' && styles.leavePickedText]}>Leave it</Text>
                         </TouchableOpacity>
                       </View>
                       <View style={styles.choice}>
@@ -287,17 +339,18 @@ export function MorningCheckInSheet({ visible, onClose, tasks }: Props) {
                             completeTask refuses a tick the mission didn't
                             make, so a task with one has no Did it. Someone
                             else and a miss are the exceptions it allows. */}
-                        {!hasMission(task) && renderChoice('Did it', 'checkmark', colors.doneMark, () => answerYes(task), `Did ${task.title}`)}
+                        {!hasMission(task) && renderChoice('yes', picked, 'Did it', 'checkmark', colors.doneMark, doneFill, () => answerYes(task), `Did ${task.title}`)}
                         {/* A task only its own record can complete has no
                             someone-else answer, as in the hold menu. */}
-                        {!isAnsweredByRecord(task) && renderChoice('Someone else', 'people-outline', colors.accent, () => answerSomeoneElse(task), `Someone else did ${task.title}. No coins, and your streak is unchanged.`)}
-                        {renderChoice('Skip', 'play-skip-forward-outline', colors.accent, () => answerSkip(task), `Skip ${task.title}. Moves to ${skipTarget(task)} and nothing is recorded.`)}
-                        {renderChoice('Missed', 'close', colors.red, () => answerMissed(task), `Didn’t do ${task.title}`)}
+                        {!isAnsweredByRecord(task) && renderChoice('someoneElse', picked, 'Someone else', 'people-outline', colors.accent, accentFill, () => answerSomeoneElse(task), `Someone else did ${task.title}. No coins, and your streak is unchanged.`)}
+                        {renderChoice('skip', picked, 'Skip', 'play-skip-forward-outline', colors.accent, accentFill, () => answerSkip(task), `Skip ${task.title}. Moves to ${skipTarget(task)} and nothing is recorded.`)}
+                        {renderChoice('missed', picked, 'Missed', 'close', colors.red, redFill, () => answerMissed(task), `Didn’t do ${task.title}`)}
                       </View>
                     </View>
                     {i < group.tasks.length - 1 && <View style={styles.sep} />}
                   </View>
-                ))}
+                  );
+                })}
               </View>
             </View>
           ))}
@@ -305,7 +358,7 @@ export function MorningCheckInSheet({ visible, onClose, tasks }: Props) {
             <View style={styles.groupBlock}>
               <Text style={styles.groupLabel}>Answered</Text>
               <View style={styles.card}>
-                {answers.map((a, i) => (
+                {answered.map((a, i) => (
                   <View key={a.taskId}>
                     <View style={styles.answeredRow}>
                       <View style={styles.answeredBody}>
@@ -330,7 +383,7 @@ export function MorningCheckInSheet({ visible, onClose, tasks }: Props) {
                         <Text style={styles.undoText}>Undo</Text>
                       </TouchableOpacity>
                     </View>
-                    {i < answers.length - 1 && <View style={styles.sep} />}
+                    {i < answered.length - 1 && <View style={styles.sep} />}
                   </View>
                 ))}
               </View>
@@ -385,21 +438,15 @@ function makeStyles(colors: Colors) {
     undoText: { color: colors.accent, fontSize: font.sm, fontWeight: fontWeight.semibold },
     answerLine: { flexDirection: 'row', alignItems: 'center', gap: spacing.xsm },
     answerText: { color: colors.textSecondary, fontSize: font.sm },
-    choiceBtn: {
-      flex: 1,
-      minHeight: 52,
-      borderRadius: radius.md,
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: spacing.xxs,
-      paddingHorizontal: spacing.xs,
-      borderWidth: border.hairline,
+    // The padding is taken back by the margins, so filling it moves nothing.
+    leaveBtn: {
+      paddingHorizontal: spacing.sm,
+      paddingVertical: spacing.xs,
+      marginHorizontal: -spacing.sm,
+      marginVertical: -spacing.xs,
+      borderRadius: radius.full,
     },
-    choiceLabel: {
-      color: colors.text,
-      fontSize: font.xs,
-      fontWeight: fontWeight.semibold,
-      textAlign: 'center',
-    },
+    leavePicked: { backgroundColor: colors.accentFill },
+    leavePickedText: { color: colors.onAccent },
   });
 }
