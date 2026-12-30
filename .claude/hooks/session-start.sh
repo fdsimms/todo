@@ -3,9 +3,9 @@
 # web, then warms the two caches the verification loop depends on.
 #
 # node_modules is not checked in, and postinstall does three required steps:
-#   patch-package         — applies patches/react-native+<version>.patch, which is
-#                           named for the exact RN version and re-cut on every
-#                           bump (see CLAUDE.md)
+#   apply-patches         — applies patches/ with patch-package, react-native's
+#                           being named for the exact RN version and re-cut on
+#                           every bump (see .claude/rules/native.md)
 #   build:patchnotes      — generates src/utils/patchNotes*.ts, which are gitignored
 #                           but imported by app code, so tsc fails without them
 #   setup-git-hooks       — points core.hooksPath at .githooks/, which regenerates
