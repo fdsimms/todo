@@ -2421,6 +2421,9 @@ interface SettingsStore {
   // side menu reaches can be one. Device-local, like the rest of how this
   // phone's screen is laid out.
   tabRoutes: string[];
+  // Whether each bottom tab bar button has its screen's name under the icon.
+  // Device-local, like tabRoutes.
+  showTabNames: boolean;
   // Rows pinned to the top of the side menu or hidden from it (see
   // arrangeMenuRows in utils/navHubs.ts). Device-local, like tabRoutes.
   menuArrangement: MenuArrangement;
@@ -2540,6 +2543,7 @@ interface SettingsStore {
   setUse24HourTime: (on: boolean) => void;
   setWeekStartsOn: (day: WeekStart) => void;
   setFabHand: (hand: FabHand) => void;
+  setShowTabNames: (on: boolean) => void;
   setMapsApp: (app: MapsApp) => void;
   setPlaceSuggestionsEnabled: (on: boolean) => void;
   setHapticsEnabled: (on: boolean) => void;
@@ -3154,6 +3158,7 @@ const DEFAULT_SETTINGS = {
   mealPlanNudgeIgnoresVacation: false,
   mealPlanNudgeSlots: [...MEAL_PLAN_NUDGE_SLOTS],
   tabRoutes: [...DEFAULT_TAB_ROUTES],
+  showTabNames: true,
   menuArrangement: EMPTY_MENU_ARRANGEMENT,
   mealPlanNudgeWeekday: DEFAULT_MEAL_PLAN_NUDGE_WEEKDAY,
   mealPlanNudgeTime: DEFAULT_MEAL_PLAN_NUDGE_TIME,
@@ -3865,6 +3870,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
   mealPlanNudgeIgnoresVacation: false,
   mealPlanNudgeSlots: [...MEAL_PLAN_NUDGE_SLOTS],
   tabRoutes: [...DEFAULT_TAB_ROUTES],
+  showTabNames: true,
   menuArrangement: EMPTY_MENU_ARRANGEMENT,
   mealPlanNudgeWeekday: DEFAULT_MEAL_PLAN_NUDGE_WEEKDAY,
   mealPlanNudgeTime: DEFAULT_MEAL_PLAN_NUDGE_TIME,
@@ -4560,6 +4566,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
     const mealPlanNudgeIgnoresVacation = dbGetSetting('mealPlanNudgeIgnoresVacation') === 'true';
     const mealPlanNudgeSlots = parseMealPlanNudgeSlots(dbGetSetting('mealPlanNudgeSlots'));
     const tabRoutes = parseTabRoutes(dbGetSetting('tabRoutes'));
+    const showTabNames = dbGetSetting('showTabNames') !== 'false';
     const menuArrangement = parseMenuArrangement(dbGetSetting('menuArrangement'));
     // Never picked, it's the first day of the user's week (see pickedNudgeWeekday).
     const mealPlanNudgeWeekday = pickedNudgeWeekday() ?? weekStartsOn;
@@ -4960,6 +4967,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
       shakeToUndoEnabled,
       shortNightMinutes,
       shortNightNoteEnabled,
+      showTabNames,
       sidebarCollapsed,
       sidebarWidth,
       simpleMode,
@@ -5214,6 +5222,11 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
     // pick.
     if (pickedNudgeWeekday() === null) set({ weekStartsOn: day, mealPlanNudgeWeekday: day });
     else set({ weekStartsOn: day });
+  },
+
+  setShowTabNames(on: boolean) {
+    dbSetSetting('showTabNames', on ? 'true' : 'false');
+    set({ showTabNames: on });
   },
 
   setFabHand(hand: FabHand) {

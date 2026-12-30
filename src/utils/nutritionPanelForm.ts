@@ -39,6 +39,12 @@ export interface PanelForm {
   servingGrams: string;
   /** What the whole package weighs. Blank is ordinary, and a pack sold by volume has none. */
   packageGrams: string;
+  /**
+   * What the serving holds in millilitres, when the person typed it or the
+   * record states it apart from the serving text. Null means nobody has said, so
+   * the text's volume (or, to convert, the weight) stands in; '' is cleared.
+   */
+  servingMl: string | null;
   amounts: Record<NutrientKey, string>;
   /**
    * The NOVA processing group as '1' to '4', or '' for none. Blank is ordinary
@@ -64,7 +70,7 @@ export function novaGroupToText(group: NovaGroup | null | undefined): NovaGroupT
 }
 
 /** Which field a read failed on — the nutrient's own key, or the serving weight. */
-export type PanelFieldKey = NutrientKey | 'servingGrams' | 'packageGrams' | 'cookedPerRaw';
+export type PanelFieldKey = NutrientKey | 'servingGrams' | 'servingMl' | 'packageGrams' | 'cookedPerRaw';
 
 /**
  * Every text field, blank. Used for a food with no record and as the reset.
@@ -74,7 +80,7 @@ export type PanelFieldKey = NutrientKey | 'servingGrams' | 'packageGrams' | 'coo
 export function emptyPanelForm(): PanelForm {
   const amounts = {} as Record<NutrientKey, string>;
   for (const key of NUTRIENT_KEYS) amounts[key] = '';
-  return { basis: 'perServing', servingText: '', servingGrams: '', packageGrams: '', amounts, novaGroup: '', cookedState: 'raw', cookedPerRaw: '' };
+  return { basis: 'perServing', servingText: '', servingGrams: '', packageGrams: '', servingMl: null, amounts, novaGroup: '', cookedState: 'raw', cookedPerRaw: '' };
 }
 
 /**
@@ -92,6 +98,7 @@ export function panelFormFrom(nutrition: FoodNutrition | null): PanelForm {
   form.servingGrams = nutrition.servingGrams === null ? '' : String(nutrition.servingGrams);
   form.packageGrams = nutrition.packageGrams ? String(nutrition.packageGrams) : '';
   form.novaGroup = novaGroupToText(nutrition.novaGroup);
+  if (nutrition.servingMl && servingMillilitres(form.servingText) === null) form.servingMl = String(nutrition.servingMl);
   if (nutrition.cooking) {
     form.cookedState = nutrition.cooking.panelState;
     form.cookedPerRaw = String(nutrition.cooking.cookedPerRaw);
@@ -110,76 +117,165 @@ export interface BasisSwitch {
   note: string | null;
   /** Whether the figures were rewritten for the new basis. */
   converted: boolean;
+  /**
+   * Set when the figures can't be converted for want of the serving's size. The
+   * form is then returned as it was, basis included.
+   */
+  needs?: 'size';
 }
 
-/** Four decimals keeps 83.3333 and still brings 99.99996 back to 100, so a round trip doesn't drift. */
+/**
+ * The serving's volume: typed or recorded, else read from the serving text.
+ * Null when nobody has said.
+ */
+export function statedServingMl(form: PanelForm): number | null {
+  if (form.servingMl !== null) {
+    const typed = readPanelNumber(form.servingMl);
+    if (typeof typed === 'number' && typed > 0) return typed;
+    if (form.servingMl.trim() !== '') return null;
+  }
+  const read = servingMillilitres(form.servingText);
+  return read !== null && read > 0 ? read : null;
+}
+
+function statedServingGrams(form: PanelForm): number | null {
+  const grams = readPanelNumber(form.servingGrams);
+  return typeof grams === 'number' && grams > 0 ? grams : null;
+}
+
+/**
+ * What a figure is multiplied by to move from one basis to another, or null when
+ * the serving's size needed for it isn't known.
+ *
+ * **1 g counts as 1 ml when only one of the two is stated** (the owner's choice,
+ * 30 December 2026, over leaving the figures unconverted). `assumed` says that
+ * happened, so the screen can call it a guess. With both stated, they are used.
+ */
+export function basisFactor(
+  form: PanelForm,
+  from: FoodNutrition['basis'],
+  to: FoodNutrition['basis'],
+): { factor: number; assumed: boolean; grams: number | null; ml: number | null } | null {
+  const grams = statedServingGrams(form);
+  const ml = statedServingMl(form);
+  if (from === to) return { factor: 1, assumed: false, grams, ml };
+  const pair = new Set([from, to]);
+  if (pair.has('per100g') && pair.has('per100ml')) {
+    // The serving's own density when both are known.
+    const gramsPerMl = grams !== null && ml !== null ? grams / ml : 1;
+    return {
+      factor: from === 'per100g' ? gramsPerMl : 1 / gramsPerMl,
+      assumed: grams === null || ml === null,
+      grams,
+      ml,
+    };
+  }
+  const stated = pair.has('per100ml') ? ml : grams;
+  const size = stated ?? (pair.has('per100ml') ? grams : ml);
+  if (size === null) return null;
+  return { factor: to === 'perServing' ? size / 100 : 100 / size, assumed: stated === null, grams, ml };
+}
+
+/** How many decimals a number was written with. */
+function decimalsOf(value: number): number {
+  const text = String(value);
+  const dot = text.indexOf('.');
+  return dot < 0 ? 0 : text.length - dot - 1;
+}
+
+/**
+ * A converted figure as text. Scaling up (per 100 to a bigger serving) takes the
+ * shortest figure that still converts back to what it came from, so 55.5556 per
+ * 100 ml of a 414 ml serving reads 230 and not 230.0002. Scaling down keeps four
+ * decimals: they are what brings it back.
+ */
 function convertedFigure(value: number, factor: number): string {
-  return String(Number((value * factor).toFixed(4)));
+  const exact = value * factor;
+  if (factor > 1) {
+    const precision = Math.min(4, Math.max(2, decimalsOf(value)));
+    for (let d = 0; d < 4; d++) {
+      const rounded = Number(exact.toFixed(d));
+      if ((rounded / factor).toFixed(precision) === value.toFixed(precision)) return String(rounded);
+    }
+  }
+  return String(Number(exact.toFixed(4)));
+}
+
+function sizeText(value: number): string {
+  return String(Number(value.toFixed(2)));
 }
 
 /**
  * The form after the basis selector moved to `to`.
  *
- * **Typed figures are converted when the serving's size says how, and left alone
- * with a reason when it doesn't.** The selector reads as a unit switch, so a
- * switch that left 83.3333 standing under a new heading read as a bug. Per
- * serving to or from per 100 g needs the serving's weight; per serving to or
- * from per 100 ml needs its volume (`servingMillilitres`). **Grams and
- * milliliters are never converted into each other**, since that needs a density
- * this app does not have (`FoodNutrition.basis`). Every refusal still changes
- * the basis, because the person picked it, and says why the figures stayed.
+ * **Typed figures are converted, never relabeled.** The selector reads as a unit
+ * switch. When the serving's size isn't known the form stays as it was and
+ * `needs` says so: moving the basis anyway once left per 100 ml figures standing
+ * under "per serving". Saying the figures already are in another basis is
+ * `relabelPanelBasis`, a separate button.
  *
  * Blank figures stay blank (an unknown is not a zero), and one unreadable figure
  * refuses the whole conversion rather than converting some and not others.
  */
 export function switchPanelBasis(form: PanelForm, to: FoodNutrition['basis']): BasisSwitch {
   if (to === form.basis) return { form, note: null, converted: false };
-  const moved: PanelForm = { ...form, basis: to };
   const typed = NUTRIENT_KEYS.filter(key => form.amounts[key].trim() !== '');
-  if (typed.length === 0) return { form: moved, note: null, converted: false };
-  const kept = (why: string): BasisSwitch => ({ form: moved, note: `Figures not changed. ${why}`, converted: false });
+  if (typed.length === 0) return { form: { ...form, basis: to }, note: null, converted: false };
 
-  const pair = new Set([form.basis, to]);
-  if (pair.has('per100g') && pair.has('per100ml')) return kept('Grams and milliliters can’t be converted into each other.');
-  const byVolume = pair.has('per100ml');
-
-  let size: number | null;
-  if (byVolume) {
-    size = servingMillilitres(form.servingText);
-    if (size === null || size <= 0) return kept('Include the volume in the serving size (e.g. 1 cup (240 ml)) to convert them.');
-  } else {
-    const grams = readPanelNumber(form.servingGrams);
-    if (typeof grams !== 'number' || grams <= 0) return kept('Enter the serving weight to convert them.');
-    size = grams;
+  const byVolume = to === 'per100ml' || form.basis === 'per100ml';
+  const found = basisFactor(form, form.basis, to);
+  if (!found) {
+    return {
+      form,
+      note: `Enter the serving ${byVolume ? 'volume' : 'weight'} to convert these.`,
+      converted: false,
+      needs: 'size',
+    };
   }
 
   const values = typed.map(key => readPanelNumber(form.amounts[key]));
-  if (values.some(value => typeof value !== 'number')) return kept('One of the figures isn’t a number.');
+  if (values.some(value => typeof value !== 'number')) {
+    return { form, note: 'One of the figures isn’t a number. Fix it to convert them.', converted: false };
+  }
 
-  const factor = to === 'perServing' ? size / 100 : 100 / size;
   const amounts = { ...form.amounts };
-  typed.forEach((key, i) => { amounts[key] = convertedFigure(values[i] as number, factor); });
-  return {
-    form: { ...moved, amounts },
-    note: `Converted using the ${Number(size.toFixed(2))} ${byVolume ? 'ml' : 'g'} serving.`,
-    converted: true,
-  };
+  typed.forEach((key, i) => { amounts[key] = convertedFigure(values[i] as number, found.factor); });
+
+  const { grams, ml, assumed } = found;
+  const perHundred = form.basis !== 'perServing' && to !== 'perServing';
+  let note: string;
+  if (perHundred) {
+    note = assumed
+      ? 'Converted treating 1 g as 1 ml. That’s a guess.'
+      : `Converted using the ${sizeText(grams as number)} g, ${sizeText(ml as number)} ml serving.`;
+  } else if (!assumed) {
+    note = `Converted using the ${sizeText((byVolume ? ml : grams) as number)} ${byVolume ? 'ml' : 'g'} serving.`;
+  } else if (byVolume) {
+    note = `Converted using a ${sizeText(grams as number)} ml serving. That’s a guess from the ${sizeText(grams as number)} g weight, so change it if the label says otherwise.`;
+  } else {
+    note = `Converted using a ${sizeText(ml as number)} g serving, a guess from the ${sizeText(ml as number)} ml volume.`;
+  }
+  return { form: { ...form, basis: to, amounts }, note, converted: true };
+}
+
+/** The person saying the figures already are in `to`: the basis moves and nothing else. */
+export function relabelPanelBasis(form: PanelForm, to: FoodNutrition['basis']): PanelForm {
+  return { ...form, basis: to };
 }
 
 /**
  * A form a scan or search just filled, shown per serving when that can be done
  * exactly, since that is the column a US label prints.
  *
- * **Only when the figures really convert.** `switchPanelBasis` also moves the
- * basis when it can't convert, because there the person picked it; here nobody
- * did, so a source with no serving weight is left per 100 g rather than
- * relabeled. Nothing stored changes: the saved record is whichever basis the
- * form ends on, with figures that match it.
+ * **Only when the figures convert with no guess.** Nobody picked this tab, so a
+ * source with no serving size is left in its own basis, and 1 g is not taken for
+ * 1 ml here.
  */
 export function preferPerServing(form: PanelForm): BasisSwitch {
   if (form.basis === 'perServing') return { form, note: null, converted: false };
+  const found = basisFactor(form, form.basis, 'perServing');
   const switched = switchPanelBasis(form, 'perServing');
-  return switched.converted ? switched : { form, note: null, converted: false };
+  return found && !found.assumed && switched.converted ? switched : { form, note: null, converted: false };
 }
 
 /**
@@ -213,6 +309,10 @@ export function invalidPanelFields(form: PanelForm): PanelFieldKey[] {
   if (grams === 'invalid' || grams === 0) bad.push('servingGrams');
   const pack = readPanelNumber(form.packageGrams);
   if (pack === 'invalid' || pack === 0) bad.push('packageGrams');
+  if (form.servingMl !== null) {
+    const ml = readPanelNumber(form.servingMl);
+    if (ml === 'invalid' || ml === 0) bad.push('servingMl');
+  }
   for (const key of NUTRIENT_KEYS) {
     if (readPanelNumber(form.amounts[key]) === 'invalid') bad.push(key);
   }
@@ -263,6 +363,7 @@ export function panelFormChanges(form: PanelForm, baseline: PanelForm): string {
     ['basis', form.basis !== baseline.basis],
     ['serving size', form.servingText.trim() !== baseline.servingText.trim()],
     ['serving weight', form.servingGrams.trim() !== baseline.servingGrams.trim()],
+    ['serving volume', (form.servingMl?.trim() ?? null) !== (baseline.servingMl?.trim() ?? null)],
     ['package weight', form.packageGrams.trim() !== baseline.packageGrams.trim()],
     ['NOVA group', form.novaGroup !== baseline.novaGroup],
     ['cooked weight', form.cookedPerRaw.trim() !== baseline.cookedPerRaw.trim()
@@ -320,8 +421,11 @@ export function buildPanelNutrition(
   // serving line is honored here; a stored one is kept only while the line it
   // came from is unchanged (a barcode source can state a volume its serving
   // text doesn't repeat), so editing the line never leaves a stale volume.
-  const ml = servingMillilitres(servingText)
-    ?? (previous?.servingMl && previous.servingText?.trim() === servingText ? previous.servingMl : null);
+  const typedMl = form.servingMl === null ? null : readPanelNumber(form.servingMl);
+  const ml = (typeof typedMl === 'number' && typedMl > 0 ? typedMl : null)
+    ?? servingMillilitres(servingText)
+    // A cleared field clears a volume the serving text never stated.
+    ?? (form.servingMl !== '' && previous?.servingMl && previous.servingText?.trim() === servingText ? previous.servingMl : null);
   const ratio = readPanelNumber(form.cookedPerRaw);
   const cooking = typeof ratio === 'number' && form.basis !== 'per100ml'
     ? readCooking({ panelState: form.cookedState, cookedPerRaw: ratio })
@@ -395,6 +499,8 @@ export function applyLabelReading(
   return {
     basis: column.basis ?? form.basis,
     servingText: reading.servingText ?? form.servingText,
+    // A read serving line states its own volume or none.
+    servingMl: reading.servingText === null || reading.servingText === undefined ? form.servingMl : null,
     servingGrams: reading.servingGrams === null ? form.servingGrams : String(reading.servingGrams),
     // A photograph or barcode never states a package weight: what was typed stays.
     packageGrams: form.packageGrams,
@@ -437,6 +543,9 @@ export function applyFoodNutrition(form: PanelForm, nutrition: FoodNutrition): P
   return {
     basis: nutrition.basis,
     servingText: nutrition.servingText ?? form.servingText,
+    servingMl: nutrition.servingMl && servingMillilitres(nutrition.servingText ?? '') === null
+      ? String(nutrition.servingMl)
+      : nutrition.servingText ? null : form.servingMl,
     servingGrams: nutrition.servingGrams === null ? form.servingGrams : String(nutrition.servingGrams),
     packageGrams: form.packageGrams,
     amounts,

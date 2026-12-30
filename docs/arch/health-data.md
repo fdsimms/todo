@@ -2118,13 +2118,21 @@ and they are deliberately different kinds.
 - **`panelWarnings` (`nutritionSanity.ts`) flags the implausible, and a person
   answers.** It runs when `NutritionPanelSheet` saves, offering Edit or Save
   anyway, and where a food is being logged (`PanelCheckNote`, in the scan sheet
-  and the log sheet's amount step), as a note with a way to correct the panel.
-  The note stops nothing. It is skipped for a panel with `source: 'manual'`
+  and the log sheet's amount step), as a note with a way to correct the panel:
+  fields for the doubted figures where there are few (`panelFix`), and the full
+  sheet. The note stops nothing. It is skipped for a panel with `source: 'manual'`
   (`unreviewedPanelWarnings`), because a person has already been asked about
-  that one and "Save anyway" is an answer. It never drops a figure and never edits one, because the packet in
+  that one and "Save anyway" is an answer. It never drops a figure and never edits one by itself, because the packet in
   the person's hand is the only authority on whether the label itself is
   wrong. Its rules use the panel's own figures and serving weight and nothing
   else: a bound is set so salt, bouillon and pure oil still pass.
+
+**Moving a panel between bases converts it, and takes 1 g as 1 ml when only one
+size is stated** (`basisFactor`, the owner's choice, 30 December 2026, over
+leaving the figures as they were). The screen says it is a guess, and the
+guessed volume is never stored. With neither size the figures and the basis stay
+put, and saying they already are in the other basis is a separate button: moving
+the basis anyway once left per 100 ml figures saved as per serving.
 
 A new check goes in `panelWarnings` if it needs a person to judge it, and in
 `PER_100_CEILING` only if it is arithmetically impossible. A barcode lookup, a
