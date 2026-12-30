@@ -135,6 +135,7 @@ import { useSheetSubject } from '../hooks/useSheetSubject';
 import { NumberPadAccessory, NUMBER_PAD_ACCESSORY_ID } from './NumberPadAccessory';
 import { SegmentedControl, type SegmentOption } from './SegmentedControl';
 import { MealPickerRow } from './MealPickerRow';
+import { MealPillRow } from './MealPillRow';
 import { CountStepper } from './CountStepper';
 import { Toggle } from './Toggle';
 import { NameSheet, type NameRequest } from './NameSheet';
@@ -1929,14 +1930,13 @@ export function FoodLogEntrySheet({
    * (#2914). The same figures under the same claim, and the panel it kept if
    * it kept one, the way `duplicateEntry` copies an entry; see
    * `recentUnlinkedHelpings` for why these are offered at all. It lands in the
-   * meal the sheet was opened for, or the one it was eaten at last time when
-   * the sheet names none, the call `EstimatePanel`'s recall makes.
+   * meal the sheet's pills show, "Other" included.
    */
   const logHelpingAgain = (entry: FoodLogEntry) => {
     const again = helpingAgain(entry);
     const logged = logNew({
       ...again,
-      slot: chosenSlot ?? entry.slot,
+      slot: chosenSlot,
       recipeId: null,
       itemId: null,
       productId: null,
@@ -1952,7 +1952,7 @@ export function FoodLogEntrySheet({
       grams: helping.grams,
       nutrition: helping.nutrition,
       sourcePanel: helping.sourcePanel,
-      slot: chosenSlot ?? entry.slot,
+      slot: chosenSlot,
       recipeId: null,
       itemId: null,
       productId: null,
@@ -3301,6 +3301,9 @@ export function FoodLogEntrySheet({
               ListHeaderComponent={
                 <>
                   {lookupOffers}
+                  {/* The meal every + below files under. A picker hands the
+                      food back to a meal that already has its own. */}
+                  {!onPickFood && !editing && <MealPillRow value={chosenSlot} onChange={setChosenSlot} />}
                   {lookupBlock}
                   {yesterdayBlock}
                   {savedBlock}
@@ -3353,7 +3356,7 @@ export function FoodLogEntrySheet({
         saveLabel="Log"
         allowUnchanged
         openAtFactor={amountHelpingFactor}
-        slot={chosenSlot ?? amountHelping?.slot ?? null}
+        slot={chosenSlot}
         onSave={(patch, slot) => { if (amountHelping) logHelpingAtAmount(amountHelping, patch, slot); }}
         onClose={() => setAmountHelping(null)}
       />
